@@ -72,8 +72,9 @@ Status labels: **Live** runs in production for users; a note in parentheses, suc
 | Component | Status | Notes |
 | --- | --- | --- |
 | Signed catalog hash check | **Live** | A provider's reported model hash must match the signed catalog to route. Provider-reported, not attested |
-| Apple hardware attestation | **Beta (limited)** | Apple Managed Device Attestation reported for 1 node at the snapshot below. No effect on routing or settlement yet |
-| Relay-blind request encryption | **Default-off** | Built; disabled in production. Prompts are plaintext to the serving provider today. See [Security & trust model](/network/security) |
+| Privacy class (`operator_constrained_beta_v1`) | **Live (Beta, opt-in)** | Default-on fail-soft on gateway & coordinator (`accounts.privacy_required` for account-level enforcement), chat completions only. Clients (`relay-blind-client`, `macprovider-cli consume`, `malibu-privacy-proxy`) encrypt requests/responses so the gateway and coordinator cannot read content, with `MPD1`/`MPR1` padding and 100 ms stream tick coalescing. Serving provider runtime still reads plaintext (no Apple Silicon GPU enclave; `compliance.zdr` is `false`). See [Security & trust model](/network/security) |
+| Code-bound provider attestation (`code_bound_attested`) | **Live (privacy class)** | Required for `operator_constrained_beta_v1` routing (macOS 27+ `Malibu.app` Apple App Attest after kernel code-identity check; `device_bound_self_attested_beta` retired). Buyers verify the Apple App Attest CBOR chain, RFC 6962-style transparency log STH (`GET /v1/privacy-class/directory/log`), and offline-signed approved `cdhash` manifest (`privacy-approved-cdhashes-v1`) directly |
+| Keyed content hashes | **Live** | Stored `prompt_hash`, `output_hash`, `body_sha256`, and `raw_body_hash` use per-account keyed HMAC-SHA256 mixed with an out-of-DB master key (`MACPROVIDER_CONTENT_HASH_MASTER_KEY`) |
 | Trusted pools | **Default-off** | Built; not enabled in production |
 | Continuous batching | **Default-off** | Built in the provider runtime; production seats serve independent single-stream requests |
 | Compute-integrity sampling | **Default-off** | Reported as `unavailable` in the trust disclosure; no settlement effect |

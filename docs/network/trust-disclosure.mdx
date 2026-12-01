@@ -29,7 +29,7 @@ curl -s https://api.malibu.tech/v1/models \
 | `untrusted_provider_safety` | Behavioral safety checks on providers | Reported from live metadata |
 | `sticky_affinity` | Whether requests with the same conversation tag are preferentially routed back to one provider, and for how long | `enabled: true`, `ttl_seconds: 1800` |
 | `prefix_cache` | Automatic KV-cache reuse on the serving Mac, with a plain-language description. It does not pin routing | `enabled: true` |
-| `relay_blind_request_encryption` | Request encryption hidden from the relay. Present only when enabled | Omitted (default-off pilot) |
+| `relay_blind_request_encryption` | Legacy request-only encryption (retired when the `operator_constrained_beta_v1` privacy class is enabled) | Retired in favor of `operator_constrained_beta_v1` |
 | `model_verification_limit` | Plain-language limit of model verification | Text |
 | `verified_model_settlement` | Which paid entrypoints settle on receipts, the outcome meanings, and the claim limits | Object |
 | `compute_integrity` | Status of sampled compute-integrity checks | `unavailable`, with no settlement effect |

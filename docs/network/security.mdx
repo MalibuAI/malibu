@@ -12,11 +12,23 @@ Malibu is a cooperative-trust network. Cryptography protects specific boundaries
 
 ## What the coordinator sees
 
-Prompts and responses pass through the gateway and coordinator so they can be routed and metered. **Model weights stay on the provider Mac and never leave it.** Buyer prompts and model outputs are processed as plaintext on provider hardware, so providers can technically see the prompts and outputs that pass through their Mac.
+In **default mode**, prompts and responses pass through the gateway and coordinator in plaintext so they can be routed and metered. **Model weights stay on the provider Mac and never leave it.** Buyer prompts and model outputs are processed as plaintext on provider hardware, so providers can technically see the prompts and outputs that pass through their Mac.
 
 That fits cooperative deployments where buyer and provider already trust each other. **It is NOT a private-inference guarantee.**
 
-Encryption that hides request bodies from the relay (relay-blind request encryption) has been built but is **default-off and not enabled in production**. The `tier1_disclosure.plaintext_to_provider` field in `GET /v1/models` reports the live state. See [Trust disclosure](/network/trust-disclosure).
+### Opt-in privacy class (`operator_constrained_beta_v1`)
+
+The Beta privacy class (`operator_constrained_beta_v1`) is **live and enabled by default** on the gateway and coordinator (fail-soft for ordinary requests, with optional account-level enforcement via `accounts.privacy_required`) for **chat completions only**. Buyers use `relay-blind-client`, `macprovider-cli consume` (both default to the privacy class on), or the `malibu-privacy-proxy` loopback sidecar for standard OpenAI-compatible SDKs. Legacy request-only encryption is retired when the privacy class is enabled.
+
+Under `operator_constrained_beta_v1`:
+
+* **Relay-blind encryption:** The client encrypts the request to the reserved provider and the provider runtime encrypts the response back to the client. **The gateway and coordinator cannot read request or response content.** Requests and responses use canonical padding (`MPD1` power-of-two request buckets with a 256 B minimum, `MPR1` 256 B response blocks) and 100 ms stream tick coalescing to reduce traffic-analysis leakage.
+* **Buyer-verifiable trust root (`code_bound_attested` only):** Routing requires `code_bound_attested` assurance (a macOS 27+ `Malibu.app` Apple App Attest assertion after a kernel code-identity check); the older `device_bound_self_attested_beta` assurance is retired. Buyers verify the Apple App Attest CBOR certificate chain directly rather than trusting the coordinator alone, resolve provider keys from an RFC 6962-style transparency log (`GET /v1/privacy-class/directory/log`) with an Ed25519 Signed Tree Head (STH), and can verify provider `code_cdhash` values against an offline-signed approved `cdhash` manifest (`privacy-approved-cdhashes-v1`, no expiry). Static `operator_pin` and `provider_se_public_keys` overrides are removed.
+* **Provider hardening:** Approved signed runtimes enforce locked zeroed memory buffers (`mlock`/`munlock` + `memset_s`), Mach crash-report opt-out (`EXC_MASK_CRASH` / `EXC_MASK_CORPSE_NOTIFY`), `RLIMIT_CORE=0`, `PT_DENY_ATTACH`, redacted privacy stderr logs, and bypass provider KV disk and conversation caches.
+* **Keyed content hashes:** Stored content hashes (`prompt_hash`, `output_hash`, `body_sha256`, and `raw_body_hash`) use per-account keyed HMAC-SHA256 mixed with an out-of-database master key (`MACPROVIDER_CONTENT_HASH_MASTER_KEY`), preventing offline dictionary or rainbow-table probing of stored hashes.
+* **Honest hardware boundary:** Apple Silicon has no confidential-compute enclave for GPU inference, so **the serving provider runtime still reads plaintext to run inference**. This is **not** provider-blind inference, confidential compute, a hardware enclave, or zero data retention (`compliance.zdr` remains `false`). It does not protect against root or kernel compromise, physical attacks, or a malicious signed release.
+
+The `tier1_disclosure.plaintext_to_provider` field in `GET /v1/models` reports the live state. See [Trust disclosure](/network/trust-disclosure).
 
 ## What a valid receipt proves
 
