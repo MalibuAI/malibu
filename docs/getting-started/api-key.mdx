@@ -25,7 +25,7 @@ One GitHub account maps to one Malibu account. A coding agent can also read [htt
 
 ## First request
 
-The set of models being served changes. This example uses a model that several providers served on 23 Sep 2026. Confirm with `client.models.list()` first.
+This example uses the uncensored GLM-5.3-Flash. The set of models being served changes, and in pre-beta a model may be served by a single Mac, so confirm with `client.models.list()` first and swap in any live ID.
 
 ```python theme={null}
 from openai import OpenAI
@@ -36,7 +36,7 @@ client = OpenAI(
 )
 
 response = client.chat.completions.create(
-    model="mlx-community/Llama-3.2-3B-Instruct-4bit",
+    model="zai-org/glm-5.3-flash-uncensored",
     messages=[{"role": "user", "content": "Hello"}],
 )
 print(response.choices[0].message.content)

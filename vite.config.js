@@ -21,8 +21,32 @@ function blogInputs() {
   return inputs;
 }
 
+// Prerender live routability, rate-card, network and Mac-fit data into the
+// static HTML (scripts/prerender-live.mjs). One fetch per build or dev server.
+function liveDataPrerender() {
+  let dataPromise = null;
+  let mod = null;
+  const load = async () => {
+    mod ||= await import(pathToFileURL(resolve(__dirname, 'scripts/prerender-live.mjs')).href);
+    dataPromise ||= mod.loadLiveData();
+    return dataPromise;
+  };
+  return {
+    name: 'malibu-live-prerender',
+    transformIndexHtml: {
+      order: 'pre',
+      async handler(html) {
+        if (!html.includes('<!--live:') && !html.includes('data-metric=')) return html;
+        const data = await load();
+        return mod.transformLiveHtml(html, data);
+      },
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
+    liveDataPrerender(),
     {
       name: 'malibu-release-api',
       configureServer(server) {
@@ -126,6 +150,7 @@ export default defineConfig({
         hostTroubleshoot: resolve(__dirname, 'host/troubleshoot/index.html'),
         join: resolve(__dirname, 'j/index.html'),
         network: resolve(__dirname, 'network/index.html'),
+        models: resolve(__dirname, 'models/index.html'),
         sellerPortal: resolve(__dirname, 'seller-portal/index.html'),
         privacy: resolve(__dirname, 'privacy/index.html'),
         terms: resolve(__dirname, 'terms/index.html'),

@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Every model Malibu serves, uncensored (abliterated) or stock: where the weights come from, the MLX build, license, base model, Mac memory fit, list price and whether a Mac is serving it now." />
+  <link rel="canonical" href="https://malibu.tech/models/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Malibu" />
+  <meta property="og:url" content="https://malibu.tech/models/" />
+  <meta property="og:title" content="Malibu · Uncensored and stock models on Apple Silicon" />
+  <meta property="og:description" content="Every model Malibu serves, uncensored (abliterated) or stock: where the weights come from, the MLX build, license, base model, Mac memory fit, list price and whether a Mac is serving it now." />
+  <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@malibuonbase" />
+  <meta name="twitter:title" content="Malibu · Uncensored and stock models on Apple Silicon" />
+  <meta name="twitter:description" content="Every model Malibu serves, uncensored (abliterated) or stock: where the weights come from, the MLX build, license, base model, Mac memory fit, list price and whether a Mac is serving it now." />
+  <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg" />
+  <title>Malibu · Uncensored and stock models on Apple Silicon</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="icon" href="/favicon.png" type="image/png" sizes="512x512" />
+  <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+  <link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body style="margin: 0; padding: 0; background: #143A45; color: #FAFBFF; font-family: 'Hanken Grotesk', system-ui, sans-serif; -webkit-font-smoothing: antialiased; min-height: 100vh;">
+
+<nav data-nav-pill aria-label="Primary navigation" style="position: fixed; top: 22px; left: 50%; transform: translateX(-50%); z-index: 100; display: flex; align-items: center; gap: 28px; height: 56px; padding: 0 10px 0 20px; background: #143A45; border-radius: 9999px; box-shadow: 0 18px 50px -22px rgba(20, 58, 69,0.55), 0 2px 6px rgba(20, 58, 69,0.18);">
+  <a href="/" class="brand-lockup" style="padding-right: 10px; border-right: 1px solid rgba(250, 251, 255,0.12);">
+    <span class="brand-mark-circle">
+      <img src="/logo-mark.png" width="28" height="28" alt="" aria-hidden="true" />
+    </span>
+    <span class="brand-wordmark">Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span></span>
+  </a>
+  <button type="button" data-nav-toggle aria-expanded="false" aria-controls="models-nav-menu" aria-label="Menu" class="nav-toggle">
+    <svg width="18" height="14" viewBox="0 0 18 14" fill="none" aria-hidden="true"><path d="M1 1 H17 M1 7 H17 M1 13 H17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+  </button>
+  <div data-nav-menu id="models-nav-menu" class="nav-menu">
+    <div class="nav-links" style="display: flex; align-items: center; gap: 22px; font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; color: rgba(250, 251, 255,0.72);">
+      <a href="/models/" style="color: #FAFBFF;">Models</a>
+      <a href="https://malibu.tech/docs">Docs</a>
+      <a href="/#use">Use cases</a>
+      <a href="/network/">Network</a>
+      <a href="/host/">Earn with your Mac</a>
+    </div>
+    <a href="/host/" class="nav-cta">
+      Download for Mac
+      <svg width="11" height="8" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>
+  </div>
+</nav>
+
+<main class="models-page">
+  <h1>Uncensored and stock models on Apple Silicon.</h1>
+  <p class="lede">Uncensored models are open models with their refusal behaviour removed (abliterated). Stock models are served as their authors released them. Each card names the weights, the MLX build Malibu serves, the license and the base model, so you can check them yourself on Hugging Face.</p>
+  <p class="lede">Every model is free in pre-beta: 100k tokens a day with GitHub sign-in, no card. List prices are from the public <a href="https://api.malibu.tech/v1/rate-card">rate card</a> and apply once paid use opens. <a href="/console/">Chat now, free</a> or <a href="/console/keys/">get an API key</a>.</p>
+  <p class="home-asof" style="margin-top: 18px;" data-live-models-asof><!--live:models-asof--><!--/live:models-asof--></p>
+
+  <div class="model-cards" data-live-model-cards><!--live:model-cards--><!--/live:model-cards--></div>
+
+  <section class="models-notes" aria-label="How to read this page">
+    <h2>What "live" means</h2>
+    <p>A model is live when the public routability feed (<code>GET https://api.malibu.tech/v1/stats/routability</code>) shows a Mac that can take a request for it now. The network is small in pre-beta, so a model can come and go as Macs join, leave or switch models. A model with no Mac serving it returns an error until one does.</p>
+    <h2>Mac fit</h2>
+    <p>The catalog floor is the memory the model needs. Malibu also keeps 4 GB free for macOS, so the smallest Mac is the next memory size above floor + 4 GB.</p>
+    <h2>Privacy</h2>
+    <p>Local chat in the Malibu app stays on your Mac. Requests through the API or the web console go to a provider's Mac, which reads the prompt as plain text to run the model. Malibu makes no zero-data-retention claim; see the <a href="/privacy/">privacy policy</a>.</p>
+    <h2>Using a model</h2>
+    <p>Send the request ID shown on the card as <code>model</code> to <code>https://api.malibu.tech/v1/chat/completions</code>. The <a href="https://malibu.tech/docs/guides/openai-sdk">OpenAI SDK guide</a> has full examples, and the <a href="https://malibu.tech/docs/operations/model-catalog">model catalog doc</a> lists every signed catalog row.</p>
+  </section>
+</main>
+
+<script type="module" src="/src/nav.js"></script>
+<script type="module" src="/src/models-live.mjs"></script>
+</body>
+</html>

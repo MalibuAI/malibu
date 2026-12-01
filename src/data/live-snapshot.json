@@ -1,0 +1,340 @@
+{
+  "note": "Build-time fallback used only when the live feeds cannot be fetched during the build. Refresh with: node scripts/prerender-live.mjs --refresh-snapshot",
+  "routability": {
+    "generated_at": "2026-12-01T05:11:44Z",
+    "stale_after": "2026-12-01T05:12:14Z",
+    "summary": {
+      "state": "redundant",
+      "models_total": 3,
+      "models_offline": 0,
+      "models_unknown": 0,
+      "models_degraded": 0,
+      "providers_total": 4,
+      "models_redundant": 1,
+      "models_operational": 2,
+      "providers_routable": 2,
+      "providers_serving_capable": 4
+    },
+    "models": [
+      {
+        "state": "operational",
+        "model_id": "mlx-community/Inkling-2-Mini-oQ4e-mtp",
+        "slots_free": 1,
+        "slots_total": 1,
+        "provider_count": 1,
+        "max_context_tokens": 46319,
+        "routable_provider_count": 1,
+        "serving_capable_provider_count": 1,
+        "recent_success_provider_count_1h": 0
+      },
+      {
+        "state": "redundant",
+        "model_id": "mlx-community/Llama-3.2-3B-Instruct-4bit",
+        "slots_free": 0,
+        "slots_total": 6,
+        "provider_count": 2,
+        "max_context_tokens": 50000,
+        "routable_provider_count": 0,
+        "serving_capable_provider_count": 2,
+        "recent_success_provider_count_1h": 2
+      },
+      {
+        "state": "operational",
+        "model_id": "mlx-community/Qwen3-8B-4bit",
+        "slots_free": 1,
+        "slots_total": 1,
+        "provider_count": 1,
+        "max_context_tokens": 40960,
+        "routable_provider_count": 1,
+        "serving_capable_provider_count": 1,
+        "recent_success_provider_count_1h": 0
+      }
+    ],
+    "methodology": {
+      "version": "SPEC-017-v0.2.0",
+      "provider_identity": "provider_ref is a per-snapshot ordinal alias sorted by public health fields and is not derived from provider_id",
+      "state_basis": "current public-admitted coordinator pool snapshot at generated_at",
+      "redaction": "public projection omits raw provider identifiers, network endpoints, keys, hashes, prompts, buyer IDs, hardware identity material, and provider sessions that failed public admission gates"
+    }
+  },
+  "overview": {
+    "generated_at": "2026-12-01T05:11:44Z",
+    "stale_after": "2026-12-01T05:12:14Z",
+    "network": {
+      "tokens_served_total": 1818798356,
+      "tokens_in_total": 1222692192,
+      "tokens_out_total": 596106164,
+      "requests_total": 2023972,
+      "nodes_online": 4,
+      "nodes_hardware_attested": 0,
+      "bandwidth_gb_per_s": 408,
+      "network_power_kw": 0.16,
+      "network_utilization_pct": 75,
+      "gpu_cores_total": 40,
+      "cpu_cores_total": 36,
+      "unified_ram_gb_total": 72,
+      "avg_tokens_per_request": 898,
+      "models_serving": 3,
+      "capacity_estimate_sources": {
+        "bandwidth_gb_per_s": "estimated_from_hardware_profile_or_provider_reported_summary",
+        "network_power_kw": "estimated_from_hardware_profile_or_provider_reported_summary",
+        "gpu_cores_total": "estimated_from_hardware_profile_or_provider_reported_summary",
+        "cpu_cores_total": "estimated_from_hardware_profile_or_provider_reported_summary",
+        "unified_ram_gb_total": "provider_reported_or_profiled"
+      }
+    },
+    "idle_prewarm": {
+      "pool_pct_with_b1_active": 50,
+      "skips_by_reason_last_1h": {
+        "busy": 1417,
+        "not_idle_yet": 1169
+      }
+    }
+  },
+  "rateCard": {
+    "generated_at": "2026-11-30T23:00:00Z",
+    "policy_version": "autotune-policy-v1",
+    "rows": {
+      "deepseek/deepseek-v4-flash": {
+        "completion_rate_per_mtok": 220000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 24000,
+        "prompt_rate_per_mtok": 96000,
+        "provider_share_bps": 9000
+      },
+      "deepseek/deepseek-v4-flash-abliterated": {
+        "completion_rate_per_mtok": 220000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 24000,
+        "prompt_rate_per_mtok": 96000,
+        "provider_share_bps": 9000
+      },
+      "default": {
+        "completion_rate_per_mtok": 27000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 3375,
+        "prompt_rate_per_mtok": 13500,
+        "provider_share_bps": 9000
+      },
+      "gemma-4-26b-a4b-it": {
+        "completion_rate_per_mtok": 240000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 18000,
+        "prompt_rate_per_mtok": 72000,
+        "provider_share_bps": 9000
+      },
+      "google-gemma-4-26b-a4b-it": {
+        "completion_rate_per_mtok": 240000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 18000,
+        "prompt_rate_per_mtok": 72000,
+        "provider_share_bps": 9000
+      },
+      "hygaard/sage-s2.1-flash-oq4e-mtp": {
+        "completion_rate_per_mtok": 320000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 24000,
+        "prompt_rate_per_mtok": 96000,
+        "provider_share_bps": 9000
+      },
+      "liquidai/lfm3-1.7b": {
+        "completion_rate_per_mtok": 27000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 3375,
+        "prompt_rate_per_mtok": 13500,
+        "provider_share_bps": 9000
+      },
+      "meta-llama/llama-3.1-8b-instruct": {
+        "completion_rate_per_mtok": 64000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 10000,
+        "prompt_rate_per_mtok": 40000,
+        "provider_share_bps": 9000
+      },
+      "meta-llama/llama-3.2-3b-instruct": {
+        "completion_rate_per_mtok": 27000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 3375,
+        "prompt_rate_per_mtok": 13500,
+        "provider_share_bps": 9000
+      },
+      "minimaxai/minimax-m3.1-flash": {
+        "completion_rate_per_mtok": 136000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 17000,
+        "prompt_rate_per_mtok": 68000,
+        "provider_share_bps": 9000
+      },
+      "minimaxai/minimax-m3.1-flash-abliterated": {
+        "completion_rate_per_mtok": 136000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 17000,
+        "prompt_rate_per_mtok": 68000,
+        "provider_share_bps": 9000
+      },
+      "nemotron-3-nano-30b-a3b": {
+        "completion_rate_per_mtok": 160000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 20000,
+        "prompt_rate_per_mtok": 80000,
+        "provider_share_bps": 9000
+      },
+      "nemotron-3.5-bolt-74b-a9b": {
+        "completion_rate_per_mtok": 136000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 17000,
+        "prompt_rate_per_mtok": 68000,
+        "provider_share_bps": 9000
+      },
+      "nemotron-3.5-lightning-30b-a3b": {
+        "completion_rate_per_mtok": 160000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 20000,
+        "prompt_rate_per_mtok": 80000,
+        "provider_share_bps": 9000
+      },
+      "openai/gpt-oss-120b": {
+        "completion_rate_per_mtok": 400000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 20000,
+        "prompt_rate_per_mtok": 80000,
+        "provider_share_bps": 9000
+      },
+      "openai/gpt-oss-20b": {
+        "completion_rate_per_mtok": 112000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 6000,
+        "prompt_rate_per_mtok": 24000,
+        "provider_share_bps": 9000
+      },
+      "prism-ml/ternary-bonsai-2-2b-mlx-2bit": {
+        "completion_rate_per_mtok": 27000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 3375,
+        "prompt_rate_per_mtok": 13500,
+        "provider_share_bps": 9000
+      },
+      "qwen2-vl-2b-instruct": {
+        "completion_rate_per_mtok": 27000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 3375,
+        "prompt_rate_per_mtok": 13500,
+        "provider_share_bps": 9000
+      },
+      "qwen2.5-coder-32b-instruct": {
+        "completion_rate_per_mtok": 850000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 106250,
+        "prompt_rate_per_mtok": 425000,
+        "provider_share_bps": 9000
+      },
+      "qwen3-30b-a3b-instruct-2507": {
+        "completion_rate_per_mtok": 240000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 18000,
+        "prompt_rate_per_mtok": 72000,
+        "provider_share_bps": 9000
+      },
+      "qwen3-32b": {
+        "completion_rate_per_mtok": 320000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 28000,
+        "prompt_rate_per_mtok": 112000,
+        "provider_share_bps": 9000
+      },
+      "qwen3-8b": {
+        "completion_rate_per_mtok": 27000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 3375,
+        "prompt_rate_per_mtok": 13500,
+        "provider_share_bps": 9000
+      },
+      "qwen3-coder-30b-a3b-instruct": {
+        "completion_rate_per_mtok": 235000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 29375,
+        "prompt_rate_per_mtok": 117500,
+        "provider_share_bps": 9000
+      },
+      "qwen3.5-27b": {
+        "completion_rate_per_mtok": 1600000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 50000,
+        "prompt_rate_per_mtok": 200000,
+        "provider_share_bps": 9000
+      },
+      "qwen3.5-35b-a3b": {
+        "completion_rate_per_mtok": 800000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 30000,
+        "prompt_rate_per_mtok": 120000,
+        "provider_share_bps": 9000
+      },
+      "qwen3.6-27b": {
+        "completion_rate_per_mtok": 2560000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 64000,
+        "prompt_rate_per_mtok": 256000,
+        "provider_share_bps": 9000
+      },
+      "qwen3.6-35b-a3b": {
+        "completion_rate_per_mtok": 720000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 20000,
+        "prompt_rate_per_mtok": 80000,
+        "provider_share_bps": 9000
+      },
+      "qwen3.8-27b": {
+        "completion_rate_per_mtok": 1600000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 30000,
+        "prompt_rate_per_mtok": 120000,
+        "provider_share_bps": 9000
+      },
+      "radixark/daisyrose-27b": {
+        "completion_rate_per_mtok": 1584000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 30000,
+        "prompt_rate_per_mtok": 120000,
+        "provider_share_bps": 9000
+      },
+      "ricursiveai/ripple-65b-preview": {
+        "completion_rate_per_mtok": 136000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 17000,
+        "prompt_rate_per_mtok": 68000,
+        "provider_share_bps": 9000
+      },
+      "thinkingmachines/inkling-2-mini": {
+        "completion_rate_per_mtok": 240000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 15000,
+        "prompt_rate_per_mtok": 60000,
+        "provider_share_bps": 9000
+      },
+      "z-ai/glm-4.5-air": {
+        "completion_rate_per_mtok": 688000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 28000,
+        "prompt_rate_per_mtok": 112000,
+        "provider_share_bps": 9000
+      },
+      "zai-org/glm-5.3-flash": {
+        "completion_rate_per_mtok": 320000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 24000,
+        "prompt_rate_per_mtok": 96000,
+        "provider_share_bps": 9000
+      },
+      "zai-org/glm-5.3-flash-uncensored": {
+        "completion_rate_per_mtok": 320000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 24000,
+        "prompt_rate_per_mtok": 96000,
+        "provider_share_bps": 9000
+      }
+    },
+    "usd_per_million_credits": 1,
+    "version": "382d3064340d2a032d6aece96267d95f41f891e72f46c8a9a79ce8fefa484d84"
+  }
+}

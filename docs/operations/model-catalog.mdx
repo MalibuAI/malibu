@@ -18,52 +18,70 @@ Malibu keeps three lists, each with its own job:
 
 A catalog model only routes when an eligible Mac with enough unified memory is online and serving it, and the rate card prices it. Check the live list with the public `GET https://api.malibu.tech/v1/status` or `GET https://api.malibu.tech/v1/stats/models`, or the authenticated `GET /v1/models`, before you depend on a specific ID in production.
 
-## Signed network catalog (23 September 2026)
+## Signed network catalog (30 November 2026)
 
-The signed network catalog lists **17 models**. Each row carries the exact artifact identity (SHA-256) a provider must serve, a minimum unified-memory floor, and benchmark gates. The catalog was re-signed on 23 September 2026 to cover all 17 recommendable models, and that signed catalog is live.
+The signed network catalog `published-2026-11-30-glm53-sampled-uncapped-v299` (generated 2026-11-30) lists **32 models**: 24 recommendable and 8 listed. **Recommendable** rows are ones autotune can pick for a provider Mac. **Listed** rows are signed and priced, but autotune does not pick them yet. 3 rows are **uncensored**: abliterated builds with the refusal behaviour removed, each under its own labelled ID next to its stock model.
 
-Prices are from the live rate card (`generated_at` **2026-09-22**), in USD per million tokens.
+Prices are from the live rate card (`generated_at` **2026-11-30**, version `382d3064340d`), in USD per million tokens. They are list prices: buyer use is free in pre-beta.
 
-| Serve ID (MLX) | Rate-card row | Min unified memory | USD / 1M prompt | USD / 1M completion |
-| --- | --- | --- | --- | --- |
-| `mlx-community/Llama-3.2-3B-Instruct-4bit` | `meta-llama/llama-3.2-3b-instruct` | 4 GB | $0.0135 | $0.027 |
-| `mlx-community/Meta-Llama-3.1-8B-Instruct-4bit` | `meta-llama/llama-3.1-8b-instruct` | 12 GB | $0.0135 | $0.027 |
-| `mlx-community/Qwen3-8B-4bit` | `qwen3-8b` | 12 GB | $0.0135 | $0.027 |
-| `mlx-community/gpt-oss-20b-MXFP4-Q8` | `openai/gpt-oss-20b` | 24 GB | $0.05 | $0.10 |
-| `mlx-community/Qwen3.5-27B-4bit` | `qwen3.5-27b` | 24 GB | $0.208 | $1.728 |
-| `mlx-community/Qwen3.6-27B-4bit` | `qwen3.6-27b` | 24 GB | $0.24 | $2.16 |
-| `mlx-community/Qwen3.8-27B-4bit` | `qwen3.8-27b` | 24 GB | $0.192 | $2.00 |
-| `mlx-community/gemma-4-26b-a4b-it-4bit` | `google-gemma-4-26b-a4b-it` | 28 GB | $0.06 | $0.24 |
-| `mlx-community/Qwen3-30B-A3B-Instruct-2507-4bit` | `qwen3-30b-a3b-instruct-2507` | 28 GB | $0.072 | $0.24 |
-| `mlx-community/Qwen3-Coder-30B-A3B-Instruct-4bit` | `qwen3-coder-30b-a3b-instruct` | 28 GB | $0.1175 | $0.235 |
-| `mlx-community/Qwen3.5-35B-A3B-4bit` | `qwen3.5-35b-a3b` | 28 GB | $0.13 | $1.00 |
-| `mlx-community/Qwen3.6-35B-A3B-4bit` | `qwen3.6-35b-a3b` | 28 GB | $0.1488 | $0.80 |
-| `mlx-community/NVIDIA-Nemotron-3-Nano-30B-A3B-4bit` | `nemotron-3-nano-30b-a3b` | 32 GB | $0.08 | $0.16 |
-| `mlx-community/Qwen3-32B-4bit` | `qwen3-32b` | 48 GB | $0.11 | $0.22 |
-| `mlx-community/Qwen2.5-Coder-32B-Instruct-4bit` | `qwen2.5-coder-32b-instruct` | 48 GB | $0.425 | $0.85 |
-| `mlx-community/GLM-4.5-Air-4bit` | `z-ai/glm-4.5-air` | 80 GB | $0.112 | $0.688 |
-| `mlx-community/gpt-oss-120b-4bit` | `openai/gpt-oss-120b` | 90 GB | $0.068 | $0.136 |
+| Serve ID (MLX) | Request / rate-card ID | Type | Min unified memory | Status | USD / 1M prompt | USD / 1M completion |
+| --- | --- | --- | --- | --- | --- | --- |
+| `LiquidAI/LFM3-1.7B-MLX-4bit` | `liquidai/lfm3-1.7b` | Stock | 3 GB | Listed | $0.0135 | $0.027 |
+| `prism-ml/Ternary-Bonsai-2-2B-mlx-2bit` | `prism-ml/ternary-bonsai-2-2b-mlx-2bit` | Stock | 3 GB | Listed | $0.0135 | $0.027 |
+| `mlx-community/Llama-3.2-3B-Instruct-4bit` | `meta-llama/llama-3.2-3b-instruct` | Stock | 4 GB | Recommendable | $0.0135 | $0.027 |
+| `mlx-community/Qwen2-VL-2B-Instruct-4bit` | `qwen2-vl-2b-instruct` | Stock | 8 GB | Recommendable | $0.0135 | $0.027 |
+| `mlx-community/Meta-Llama-3.1-8B-Instruct-4bit` | `meta-llama/llama-3.1-8b-instruct` | Stock | 12 GB | Recommendable | $0.04 | $0.064 |
+| `mlx-community/Qwen3-8B-4bit` | `qwen3-8b` | Stock | 12 GB | Recommendable | $0.0135 | $0.027 |
+| `mlx-community/gpt-oss-20b-MXFP4-Q8` | `openai/gpt-oss-20b` | Stock | 24 GB | Recommendable | $0.024 | $0.112 |
+| `mlx-community/Qwen3.5-27B-4bit` | `qwen3.5-27b` | Stock | 24 GB | Recommendable | $0.20 | $1.60 |
+| `mlx-community/Qwen3.6-27B-4bit` | `qwen3.6-27b` | Stock | 24 GB | Recommendable | $0.256 | $2.56 |
+| `mlx-community/Qwen3.8-27B-4bit` | `qwen3.8-27b` | Stock | 24 GB | Recommendable | $0.12 | $1.60 |
+| `mlx-community/DaisyRose-27B-4bit` | `radixark/daisyrose-27b` | Stock | 24 GB | Listed | $0.12 | $1.584 |
+| `mlx-community/gemma-4-26b-a4b-it-4bit` | `google-gemma-4-26b-a4b-it` | Stock | 28 GB | Recommendable | $0.072 | $0.24 |
+| `mlx-community/Qwen3-30B-A3B-Instruct-2507-4bit` | `qwen3-30b-a3b-instruct-2507` | Stock | 28 GB | Recommendable | $0.072 | $0.24 |
+| `mlx-community/Qwen3.5-35B-A3B-4bit` | `qwen3.5-35b-a3b` | Stock | 28 GB | Recommendable | $0.12 | $0.80 |
+| `mlx-community/Qwen3.6-35B-A3B-4bit` | `qwen3.6-35b-a3b` | Stock | 28 GB | Recommendable | $0.08 | $0.72 |
+| `mlx-community/Qwen3-Coder-30B-A3B-Instruct-4bit` | `qwen3-coder-30b-a3b-instruct` | Stock | 28 GB | Recommendable | $0.1175 | $0.235 |
+| `mlx-community/Inkling-2-Mini-oQ4e-mtp` | `thinkingmachines/inkling-2-mini` | Stock | 28 GB | Recommendable | $0.06 | $0.24 |
+| `mlx-community/NVIDIA-Nemotron-3-Nano-30B-A3B-4bit` | `nemotron-3-nano-30b-a3b` | Stock | 32 GB | Recommendable | $0.08 | $0.16 |
+| `mlx-community/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-4bit` | `nemotron-3.5-lightning-30b-a3b` | Stock | 32 GB | Listed | $0.08 | $0.16 |
+| `mlx-community/Qwen2.5-Coder-32B-Instruct-4bit` | `qwen2.5-coder-32b-instruct` | Stock | 48 GB | Recommendable | $0.425 | $0.85 |
+| `mlx-community/Qwen3-32B-4bit` | `qwen3-32b` | Stock | 48 GB | Recommendable | $0.112 | $0.32 |
+| `frogggias/Ripple-65B-Preview-MLX-4bit` | `ricursiveai/ripple-65b-preview` | Stock | 64 GB | Listed | $0.068 | $0.136 |
+| `mlx-community/GLM-4.5-Air-4bit` | `z-ai/glm-4.5-air` | Stock | 80 GB | Recommendable | $0.112 | $0.688 |
+| `rapid-mlx/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-MLX-4bit` | `nemotron-3.5-bolt-74b-a9b` | Stock | 84 GB | Listed | $0.068 | $0.136 |
+| `mlx-community/gpt-oss-120b-4bit` | `openai/gpt-oss-120b` | Stock | 90 GB | Recommendable | $0.08 | $0.40 |
+| `TensorFold/DeepSeek-V4-Flash-0731-MXFP4-MLX` | `deepseek/deepseek-v4-flash` | Stock | 195 GB | Recommendable | $0.096 | $0.22 |
+| `aug11/DeepSeek-V4-Flash-0731-MXFP4-MLX-abliterated` | `deepseek/deepseek-v4-flash-abliterated` | Uncensored | 195 GB | Recommendable | $0.096 | $0.22 |
+| `mlx-community/MiniMax-M3.1-Flash-oQ3e-mtp` | `minimaxai/minimax-m3.1-flash` | Stock | 230 GB | Recommendable | $0.068 | $0.136 |
+| `aug11/MiniMax-M3.1-Flash-oQ3e-mtp-abliterated` | `minimaxai/minimax-m3.1-flash-abliterated` | Uncensored | 230 GB | Listed | $0.068 | $0.136 |
+| `Jundot/GLM-5.3-Flash-oQ4e-mtp` | `zai-org/glm-5.3-flash` | Stock | 234 GB | Recommendable | $0.096 | $0.32 |
+| `Hygaard/Sage-S2.1-Flash-oQ4e-mtp` | `hygaard/sage-s2.1-flash-oq4e-mtp` | Stock | 235 GB | Listed | $0.096 | $0.32 |
+| `Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2` | `zai-org/glm-5.3-flash-uncensored` | Uncensored | 243 GB | Recommendable | $0.096 | $0.32 |
 
-The minimum-memory column is the catalog floor. A Mac must also meet the row's memory-bandwidth tier (the two 32B rows need a higher tier than the rest) and its throughput and time-to-first-token gates before autotune recommends it. In practice, an 8 GB Mac serves the 3B row, a 16 GB Mac serves 8B-class rows, 24–32 GB Macs open the 20B–35B rows, and the largest rows need Max or Ultra chips with 80 GB or more.
+The minimum-memory column is the catalog floor. Autotune also keeps 4 GB free for macOS, so a 28 GB row needs a 32 GB Mac, and the GLM-5.3-Flash rows need a 256 GB Mac. A Mac must also meet the row's memory-bandwidth tier and its throughput and time-to-first-token gates before autotune recommends it.
 
-Rate-card IDs are **slugs**, while chat requests use **MLX serve IDs**. Map one to the other with the table above. Gemma also has an alias row, `gemma-4-26b-a4b-it`, at the same price. Rates on the card are credits per million tokens (1,000,000 credits = $1.00, `usd_per_million_credits = 1`). Sticky-conversation cache hits bill at 25% of the prompt rate on every row. Every row pays the provider **90%** (`provider_share_bps: 9000`). A `default` row ($0.50 / $1.00) applies only if no row matches.
+The console and the API examples on malibu.tech send the rate-card ID as `model`, for example `zai-org/glm-5.3-flash-uncensored`. Rates on the card are credits per million tokens (1,000,000 credits = $1.00, `usd_per_million_credits = 1`). Every row pays the provider **90%** (`provider_share_bps: 9000`). A `default` row applies only if no row matches.
+
+Weights, MLX build, license and base model for the models on the network are on [malibu.tech/models](https://malibu.tech/models/).
 
 ## Which models a provider is recommended
 
 Autotune on the provider picks the best paid row that fits the Mac's unified memory and clears the benchmark gates. At recommend time the provider downloads the current signed catalog feed from Malibu and checks its signature against keys compiled into the release. It falls back to the copy compiled into its release if the download fails, the signature does not verify, the feed is older than the compiled-in copy, or the feed is more than 30 days old.
 
-So recommendations follow the signed feed, not the release number. Stable provider **v1.8.123** fetches the live 17-row signed feed. The copy compiled into v1.8.123 has 10 of the 17 rows (it predates the Qwen3-30B-2507, Qwen3.5, Qwen3.6, Qwen3.8 and GLM-4.5-Air rows). A v1.8.123 Mac that cannot fetch a current feed recommends only from those 10.
+So recommendations follow the signed feed, not the release number.
 
-## Warm now (23 September 2026, 04:59 UTC)
+## Warm now (2026-12-01, 05:11 UTC)
 
-`GET https://api.malibu.tech/v1/stats/models` listed two warm models:
+`GET https://api.malibu.tech/v1/stats/routability` listed 3 models with a serving Mac:
 
 | Serve ID | Providers serving | Routable providers |
 | --- | --- | --- |
-| `mlx-community/Llama-3.2-3B-Instruct-4bit` | 6 | 5 |
-| `mlx-community/Qwen3.6-27B-4bit` | 1 | 1 |
+| `mlx-community/Inkling-2-Mini-oQ4e-mtp` | 1 | 1 |
+| `mlx-community/Llama-3.2-3B-Instruct-4bit` | 2 | 0 |
+| `mlx-community/Qwen3-8B-4bit` | 1 | 1 |
 
-The other 15 catalog models are priced and signed but had no Mac serving them at that moment. A model that no routable Mac is serving is not advertised, and requests for it return `404 model_not_found` until one does. The warm set changes as Macs join, leave, and switch models. Treat this table as a snapshot, not a guarantee.
+The other catalog models are priced and signed but had no Mac serving them at that moment, including GLM-5.3-Flash Uncensored, which runs on a single 256 GB Mac and comes and goes. Requests for a model no routable Mac is serving fail until one is. The warm set changes as Macs join, leave, and switch models. Treat this table as a snapshot, not a guarantee; [malibu.tech/models](https://malibu.tech/models/) shows the live state.
 
 ## What a catalog entry contains
 

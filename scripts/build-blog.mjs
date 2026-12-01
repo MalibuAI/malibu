@@ -317,14 +317,14 @@ const nav = (menuId) => `<nav data-nav-pill aria-label="Primary navigation" styl
   </button>
   <div data-nav-menu id="${menuId}" class="nav-menu">
     <div class="nav-links" style="display: flex; align-items: center; gap: 22px; font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; color: rgba(250, 251, 255,0.72);">
-      <a href="/network/">Network</a>
-      <a href="/blog/" style="color: #FAFBFF;">Blog</a>
-      <a href="https://malibu.tech/docs/litepaper#the-token-flywheel">$MALIBU</a>
+      <a href="/models/">Models</a>
       <a href="https://malibu.tech/docs">Docs</a>
-      <a href="/console/">Console</a>
+      <a href="/#use">Use cases</a>
+      <a href="/network/">Network</a>
+      <a href="/host/">Earn with your Mac</a>
     </div>
     <a href="/host/" class="nav-cta">
-      Host a model
+      Download for Mac
       <svg width="11" height="8" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </a>
   </div>
@@ -778,7 +778,7 @@ ${footer()}
 // ---------------------------------------------------------------------------
 
 function renderSitemap(posts) {
-  const staticRoutes = ['/', '/blog/', '/network/', '/host/'];
+  const staticRoutes = ['/', '/models/', '/blog/', '/network/', '/host/'];
   const urls = [
     ...staticRoutes.map((path) => `  <url>\n    <loc>${escXml(SITE + path)}</loc>\n  </url>`),
     ...posts.map(
