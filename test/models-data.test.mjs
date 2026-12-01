@@ -1,0 +1,105 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  liveModelsFromRoutability,
+  listPrice,
+  macFitLabel,
+  renderHomeModelRows,
+  snippetModelId,
+} from '../src/models-data.mjs';
+import { transformLiveHtml } from '../scripts/prerender-live.mjs';
+
+const RATE_CARD = {
+  usd_per_million_credits: 1,
+  rows: {
+    'zai-org/glm-5.3-flash-uncensored': { prompt_rate_per_mtok: 96000, completion_rate_per_mtok: 320000 },
+    'thinkingmachines/inkling-2-mini': { prompt_rate_per_mtok: 60000, completion_rate_per_mtok: 240000 },
+    'qwen3-8b': { prompt_rate_per_mtok: 13500, completion_rate_per_mtok: 27000 },
+    'minimaxai/minimax-m3.1-flash-abliterated': { prompt_rate_per_mtok: 68000, completion_rate_per_mtok: 136000 },
+    default: { prompt_rate_per_mtok: 13500, completion_rate_per_mtok: 27000 },
+  },
+};
+
+function model(id, routable, capable = routable, state = 'operational') {
+  return {
+    model_id: id,
+    state,
+    routable_provider_count: routable,
+    serving_capable_provider_count: capable,
+  };
+}
+
+test('only models the routability feed confirms are listed', () => {
+  const rows = liveModelsFromRoutability({
+    models: [
+      model('mlx-community/Inkling-2-Mini-oQ4e-mtp', 1),
+      model('mlx-community/Llama-3.2-3B-Instruct-4bit', 0, 2, 'redundant'),
+      model('Jundot/GLM-5.3-Flash-oQ4e-mtp', 0, 0, 'offline'),
+      model('mlx-community/Qwen3-8B-4bit', 0, 0, 'unknown'),
+    ],
+  });
+  assert.deepEqual(rows.map((r) => [r.modelId, r.status]), [
+    ['mlx-community/Inkling-2-Mini-oQ4e-mtp', 'live'],
+    ['mlx-community/Llama-3.2-3B-Instruct-4bit', 'busy'],
+  ]);
+});
+
+test('rate card rows never make a model live', () => {
+  const html = renderHomeModelRows({ models: [] }, RATE_CARD);
+  assert.match(html, /No model is taking network requests/);
+  assert.doesNotMatch(html, /MiniMax|GLM/);
+});
+
+test('uncensored rows sort first and carry the uncensored label', () => {
+  const routability = {
+    models: [
+      model('mlx-community/Qwen3-8B-4bit', 1),
+      model('Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2', 1),
+    ],
+  };
+  const html = renderHomeModelRows(routability, RATE_CARD);
+  assert.ok(html.indexOf('GLM-5.3-Flash Uncensored') < html.indexOf('Qwen3 8B'));
+  assert.match(html, /data-kind="uncensored"/);
+  assert.match(html, /Free in pre-beta/);
+});
+
+test('snippet model prefers a live uncensored model, then any live model', () => {
+  assert.equal(snippetModelId({ models: [
+    model('mlx-community/Qwen3-8B-4bit', 1),
+    model('Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2', 1),
+  ] }), 'zai-org/glm-5.3-flash-uncensored');
+  assert.equal(snippetModelId({ models: [
+    model('mlx-community/Inkling-2-Mini-oQ4e-mtp', 1),
+    model('Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2', 0, 1),
+  ] }), 'thinkingmachines/inkling-2-mini');
+});
+
+test('list prices come from the model row only, never the default row', () => {
+  assert.deepEqual(listPrice(RATE_CARD, 'thinkingmachines/inkling-2-mini'), { prompt: '$0.06', completion: '$0.24' });
+  assert.deepEqual(listPrice(RATE_CARD, 'qwen3-8b'), { prompt: '$0.0135', completion: '$0.027' });
+  assert.equal(listPrice(RATE_CARD, 'some/unpriced-model'), null);
+});
+
+test('Mac fit adds the 4 GB planner margin and rounds up to a Mac size', () => {
+  assert.equal(macFitLabel(4), 'Runs on Macs with 8 GB+ memory');
+  assert.equal(macFitLabel(12), 'Runs on Macs with 16 GB+ memory');
+  assert.equal(macFitLabel(28), 'Runs on Macs with 32 GB+ memory');
+  assert.equal(macFitLabel(243), 'Runs on Macs with 256 GB+ memory');
+});
+
+test('prerender fills marked regions and network counters', () => {
+  const html = '<div><!--live:home-models-->old<!--/live:home-models--></div>'
+    + '<b data-metric="nodes_online">—</b>'
+    + '<i><!--live:dev-model-id--><!--/live:dev-model-id--></i>';
+  const out = transformLiveHtml(html, {
+    routability: { generated_at: '2026-12-01T05:00:00Z', models: [model('mlx-community/Qwen3-8B-4bit', 1)] },
+    rateCard: RATE_CARD,
+    overview: { network: { nodes_online: 4 } },
+    sources: { routability: 'live', overview: 'live', rateCard: 'live' },
+  });
+  assert.match(out, /Qwen3 8B/);
+  assert.doesNotMatch(out, />old</);
+  assert.match(out, /data-metric="nodes_online">4</);
+  assert.match(out, /<i><!--live:dev-model-id-->qwen3-8b<!--\/live:dev-model-id--><\/i>/);
+});

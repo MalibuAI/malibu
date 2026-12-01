@@ -1,23 +1,43 @@
 # Malibu
 
-> Malibu is a coordinated inference network that turns idle Apple Silicon Macs into AI inference providers. Providers keep open-source models warm and earn credits for verified inference; USDC-on-Base payouts are planned for public beta. Buyers use an OpenAI-compatible gateway at api.malibu.tech, and paid requests settle on signed inference receipts checked by the network.
+> Malibu runs uncensored (abliterated) and stock open AI models on Apple Silicon. Use them in the Malibu app on your own Mac, where local chat stays on that Mac, or through an OpenAI-compatible API at https://api.malibu.tech/v1, served by Macs on the Malibu network. Free in pre-beta: 100k tokens a day with GitHub sign-in, no card.
 
-## Blog
+## Models
 
-- [Turning on the world's biggest AI cloud](https://malibu.tech/blog/turning-on-the-worlds-biggest-ai-cloud/): The manifesto — why 200M idle Apple Silicon Macs already hold more consumer AI compute than the top three hyperscalers combined, and how Malibu turns it on.
+- [Models](https://malibu.tech/models/): Every model Malibu serves, uncensored or stock, with the weights, the MLX build, license, base model, Mac memory fit, list price and whether a Mac is serving it now.
+- Uncensored: GLM-5.3-Flash Uncensored, request ID `zai-org/glm-5.3-flash-uncensored`. Weights `dealignai/GLM-5.3-Flash-UNCENSORED-FP8` (abliterated from `zai-org/GLM-5.3-Flash`, MIT), MLX build `Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2`. Needs a 256 GB Mac.
+- Stock: GLM-5.3-Flash (`zai-org/glm-5.3-flash`), Inkling 2 Mini (`thinkingmachines/inkling-2-mini`), Qwen3 8B (`qwen3-8b`), Llama 3.2 3B Instruct (`meta-llama/llama-3.2-3b-instruct`).
+- Which models are live changes as Macs join and leave. Check the public feed before relying on one: https://api.malibu.tech/v1/stats/models (no key) or GET /v1/models (with a key).
 
-## Product
+## Use it
 
-- [Host a model](https://malibu.tech/host/): Turn a stock Apple Silicon Mac into an inference provider. Invite required in pre-beta.
-- [Agent-readable onboarding](https://get.malibu.tech/skill.md): Point a coding agent here to install the provider CLI, check status, recover a broken setup, update or uninstall, and connect apps to the OpenAI-compatible API at api.malibu.tech.
-- [Console](https://malibu.tech/console/): Point any OpenAI SDK client at Malibu; nothing else changes.
-- [Network](https://malibu.tech/network/): Live network stats and coverage.
+- [Chat now, free](https://malibu.tech/console/): Web chat. Works without signing in; GitHub sign-in raises the quota to 100k tokens a day.
+- [Get a free API key](https://malibu.tech/console/keys/): Keys for the OpenAI-compatible API. Set base_url to https://api.malibu.tech/v1 and pass a model ID from the list above.
+- [OpenAI SDK guide](https://malibu.tech/docs/guides/openai-sdk): Python and TypeScript examples, streaming, tool calls.
+- [Download for Mac](https://malibu.tech/host/): The Malibu app for local chat on your Mac.
+- [Agent-readable onboarding](https://get.malibu.tech/skill.md): Point a coding agent here to install Malibu and connect apps to the API.
+
+## Pricing
+
+- Free in pre-beta. There is no paid buyer plan yet.
+- List prices per model are on the public rate card: https://api.malibu.tech/v1/rate-card (credits per million tokens; 1,000,000 credits = $1).
+
+## Privacy
+
+- Local chat in the Malibu app runs on your Mac and is not sent to the network for inference.
+- API and console requests go through Malibu's gateway to a provider's Mac, which reads the prompt as plain text. Malibu makes no zero-data-retention claim. Details: https://malibu.tech/privacy/
+
+## Earn with your Mac
+
+- [Host models](https://malibu.tech/host/): Serve models from an Apple Silicon Mac. Invite required in pre-beta. Billed requests credit the provider 90% of list price; payouts are not live yet (USDC payout planned for public beta).
+- [Network](https://malibu.tech/network/): Live network counters and per-model availability.
 
 ## Docs
 
-- [Litepaper](https://malibu.tech/docs/litepaper): The full technical and economic design.
-- [Documentation](https://malibu.tech/docs): Getting started, API reference, and guides.
-- [Network status](https://malibu.tech/docs/status): What is live today vs planned.
+- [Documentation](https://malibu.tech/docs): Getting started, API reference and guides.
+- [Model catalog](https://malibu.tech/docs/operations/model-catalog): Every signed catalog row with RAM floor and price.
+- [Network status](https://malibu.tech/docs/status): What is live today and what is planned.
+- [Litepaper](https://malibu.tech/docs/litepaper): Technical and economic design.
 
 ## Feeds
 

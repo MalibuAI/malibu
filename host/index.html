@@ -201,11 +201,11 @@
   </button>
   <div data-nav-menu id="host-nav-menu" class="nav-menu">
     <div class="links nav-links">
-      <a href="/network/">Network</a>
-      <a href="/blog/">Blog</a>
-      <a href="https://malibu.tech/docs/litepaper#the-token-flywheel">$MALIBU</a>
+      <a href="/models/">Models</a>
       <a href="https://malibu.tech/docs">Docs</a>
-      <a href="/console/">Console</a>
+      <a href="/#use">Use cases</a>
+      <a href="/network/">Network</a>
+      <a href="/host/" style="color: #FAFBFF;">Earn with your Mac</a>
     </div>
     <a href="/console/" class="cta nav-cta">
       Open console
@@ -346,13 +346,13 @@
           <span class="fit-status" id="fit-status">Checking this browser...</span>
         </div>
 
-        <p class="fit-profile" id="fit-profile">Checking this Mac...</p>
+        <p class="fit-profile" id="fit-profile"><!--live:host-fit-profile-->Checking this Mac...<!--/live:host-fit-profile--></p>
 
         <p class="fit-note">This preview stays scoped to Malibu's public pre-beta rows. The app still runs local autotune and verifies the exact model artifact before serving paid traffic.</p>
-        <p class="fit-source" id="fit-source">Catalog snapshot loading...</p>
+        <p class="fit-source" id="fit-source"><!--live:host-fit-source-->Catalog snapshot loading...<!--/live:host-fit-source--></p>
       </div>
 
-      <div class="fit-results" id="fit-results" aria-live="polite"></div>
+      <div class="fit-results" id="fit-results" aria-live="polite"><!--live:host-fit--><!--/live:host-fit--></div>
     </div>
   </section>
 
@@ -458,6 +458,7 @@
   // request time; no-JS / first-paint is the deploy-time pin.
   const { loadPublicMalibuRelease } = await import('/j/release.mjs');
   const { enrichCompatibilityWithCanIRunSpeeds, evaluateHostCompatibility } = await import('/j/host-compatibility.mjs');
+  const { hostFitProfileText, hostFitSourceText, renderHostFitResults } = await import('/j/host-fit-render.mjs');
   const release = await loadPublicMalibuRelease();
   const dl = document.getElementById('mac-download');
   const ver = document.getElementById('mac-version');
@@ -573,64 +574,9 @@
   };
 
   const renderCompatibility = (data) => {
-    fitEls.profile.textContent = `${data.hardware.chip} · ${data.hardware.ramGb} GB unified memory`;
-    fitEls.source.textContent = `Malibu signed candidate feed · ${data.catalog.candidateCatalogSha256.slice(0, 12)}...`;
-    fitEls.results.innerHTML = '';
-
-    const eligibleRows = data.rows.filter((row) => row.eligiblePreview);
-    const bestRow = eligibleRows[0];
-    const summary = document.createElement('div');
-    summary.className = 'fit-summary';
-    const allFit = data.compatibleCount === data.rows.length;
-    const highCeiling = data.catalogCeiling.state === 'above_current_preview';
-    const headline = bestRow
-      ? `Best pick: ${bestRow.name}`
-      : `No current Malibu pick for this profile`;
-    const detail = highCeiling
-      ? `This Mac fits every current preview pick. More catalog rows can appear here after Malibu publishes their benchmark-backed host recommendations.`
-      : allFit
-        ? `This Mac fits every current preview pick in the signed candidate feed.`
-        : bestRow
-          ? `These are the strongest current preview picks for this Mac. More catalog rows appear here after Malibu benchmarks and signs their host recommendations.`
-          : data.catalogCeiling.message;
-    summary.innerHTML = '<div class="big"></div><div class="small"></div>';
-    summary.querySelector('.big').textContent = headline;
-    summary.querySelector('.small').textContent = detail;
-    fitEls.results.appendChild(summary);
-
-    const visibleRows = eligibleRows.slice(0, 3);
-    const speedTitle = (speed) => {
-      if (!speed) return 'Waiting for a public oMLX or CanIRun speed match. This does not affect Malibu preview fit.';
-      if (speed.source === 'omlx') {
-        return `${speed.modelName} on ${speed.benchmarkChip} ${speed.benchmarkRamGb} GB, ${Math.round(speed.contextTokens / 1024)}k context, observed ${speed.observedAt}.`;
-      }
-      if (speed.source === 'canirun') {
-        return `${speed.modelName || 'Model'} ${speed.quantization || ''}, estimated by CanIRun from hardware memory bandwidth.`;
-      }
-      return '';
-    };
-
-    visibleRows.forEach((row, index) => {
-      const card = document.createElement('div');
-      card.className = 'fit-card';
-      card.dataset.fit = row.fit;
-      card.innerHTML = `
-        <div class="fit-grade">${row.grade}</div>
-        <div class="fit-model">
-          <div class="name"></div>
-          <div class="meta"></div>
-          <div class="speed"></div>
-        </div>
-        <div class="fit-pill"></div>
-      `;
-      card.querySelector('.name').textContent = row.name;
-      card.querySelector('.meta').textContent = `${row.minRamGb} GB min · current Malibu preview`;
-      const speed = card.querySelector('.speed');
-      speed.textContent = row.speedLabel || 'Speed estimate pending';
-      speed.title = speedTitle(row.advisorySpeed);
-      card.querySelector('.fit-pill').textContent = index === 0 ? 'Best pick' : row.label;
-      fitEls.results.appendChild(card);
-    });
+    fitEls.profile.textContent = hostFitProfileText(data);
+    fitEls.source.textContent = hostFitSourceText(data);
+    fitEls.results.innerHTML = renderHostFitResults(data);
   };
 
   const selectedHardware = () => ({

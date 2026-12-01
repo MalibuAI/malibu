@@ -42,14 +42,14 @@
   </button>
   <div data-nav-menu id="network-nav-menu" class="nav-menu">
     <div class="nav-links" style="display: flex; align-items: center; gap: 22px; font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; color: rgba(250, 251, 255,0.72);">
-      <a href="/network/" style="color: #FAFBFF;">Network</a>
-      <a href="/blog/">Blog</a>
-      <a href="https://malibu.tech/docs/litepaper#the-token-flywheel">$MALIBU</a>
+      <a href="/models/">Models</a>
       <a href="https://malibu.tech/docs">Docs</a>
-      <a href="/console/">Console</a>
+      <a href="/#use">Use cases</a>
+      <a href="/network/" style="color: #FAFBFF;">Network</a>
+      <a href="/host/">Earn with your Mac</a>
     </div>
     <a href="/host/" class="nav-cta">
-      Host a model
+      Download for Mac
       <svg width="11" height="8" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </a>
   </div>
@@ -99,10 +99,10 @@
     <div style="position: relative; max-width: 1240px; margin: 0 auto;">
       <div class="net-verify">
         <div class="net-verify-copy">
-          <div class="net-verify-eyebrow">Signed &amp; verifiable</div>
-          <h2 class="net-verify-headline">Every response is signed on-node. You can check it yourself.</h2>
-          <p class="net-verify-teeth">You're only billed when the receipt verifies — settlement refunds anything it can't.</p>
-          <p class="net-verify-bound">A receipt proves <em>who</em> served the response and that it wasn't altered — not that the answer is correct. Forward-pass attestation (TOPLOC) is planned for v1.</p>
+          <div class="net-verify-eyebrow">Receipts, partly</div>
+          <h2 class="net-verify-headline">Some responses carry a receipt signed by the provider's Mac.</h2>
+          <p class="net-verify-teeth">Receipts are not on every response yet: some non-streaming responses carry one, streams never do. Each provider signs with its own key; there is no hardware attestation today (the feed reports <code>self_signed</code>).</p>
+          <p class="net-verify-bound">A receipt shows which provider key signed the response and that the signed output was not changed afterwards. It does not prove the answer is correct or that a given model produced it. Forward-pass attestation (TOPLOC) is planned.</p>
           <div class="net-verify-actions">
             <button type="button" class="net-verify-btn" data-verify-run>Verify a receipt in your browser →</button>
             <a href="https://malibu.tech/docs/network/receipts" class="net-verify-link">How receipts work →</a>
@@ -114,7 +114,7 @@
             <span class="net-verify-demo-status" data-verify-status role="status" aria-live="polite" aria-atomic="true">—</span>
           </div>
           <pre class="net-verify-demo-tuple" data-verify-tuple tabindex="0" role="group" aria-label="Signed receipt tuple (scrollable)"></pre>
-          <div class="net-verify-demo-note">Live demo: we generate a keypair, sign a sample receipt tuple, and verify the signature in your browser — the Ed25519 primitive at the core of every Malibu receipt. Production receipts add RFC 8785 canonicalization; verify a real one with <code>malibu-verify</code>.</div>
+          <div class="net-verify-demo-note">Live demo: we generate a keypair, sign a sample receipt tuple, and verify the signature in your browser — the Ed25519 primitive Malibu receipts use. Production receipts add RFC 8785 canonicalization; verify a real one with <code>malibu-verify</code>.</div>
         </div>
       </div>
     </div>
@@ -145,6 +145,7 @@
           <div class="net-counter-sub">Aggregate pool capacity</div>
         </div>
       </div>
+      <p class="home-asof" style="margin-top: 14px;"><!--live:network-asof--><!--/live:network-asof--></p>
     </div>
   </section>
 
@@ -255,7 +256,7 @@
               <path data-chart-area d="" fill="url(#grad-rpm)"/>
               <path data-chart-line d="" fill="none" stroke="#F76B57" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
-            <div class="net-chart-empty" data-chart-empty="rpm" hidden>Awaiting first traffic — every prompt lands here, signed.</div>
+            <div class="net-chart-empty" data-chart-empty="rpm" hidden>Awaiting first traffic.</div>
           </div>
           <div class="net-chart-foot">
             <span>Peak <strong data-chart-peak="rpm">—</strong></span>

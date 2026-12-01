@@ -1,0 +1,168 @@
+#!/usr/bin/env node
+/**
+ * Build-time prerender of live network data into static HTML.
+ *
+ * vite.config.js calls loadLiveData() once per build and transformLiveHtml()
+ * on every HTML page. Regions marked <!--live:NAME-->…<!--/live:NAME--> are
+ * replaced, and network counters marked data-metric="…" get their values, so
+ * crawlers and no-JS visitors see real rows. Page scripts refresh the same
+ * regions from the live feeds after load.
+ *
+ * If a feed cannot be fetched during the build, the committed snapshot in
+ * src/data/live-snapshot.json is used and the page says which time it shows.
+ *
+ *   node scripts/prerender-live.mjs --refresh-snapshot   # rewrite the snapshot
+ */
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import {
+  renderHomeModelRows,
+  renderModelCards,
+  renderSnippetPanels,
+  snippetModelId,
+  escapeHtml,
+} from '../src/models-data.mjs';
+import { evaluateHostCompatibility } from '../j/host-compatibility.mjs';
+import {
+  hostFitProfileText,
+  hostFitSourceText,
+  renderHostFitResults,
+} from '../j/host-fit-render.mjs';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const SNAPSHOT_PATH = join(root, 'src', 'data', 'live-snapshot.json');
+const API = 'https://api.malibu.tech';
+const FEEDS = {
+  routability: `${API}/v1/stats/routability`,
+  overview: `${API}/v1/stats/overview`,
+  rateCard: `${API}/v1/rate-card`,
+};
+// Default profile the /host fit preview shows before the visitor's Mac is
+// detected; matches the page's preselected options.
+const HOST_DEFAULT_PROFILE = { chip: 'Apple Silicon', ramGb: 16 };
+
+async function fetchJson(url, timeoutMs, attempts = 2) {
+  let lastErr;
+  for (let i = 0; i < attempts; i += 1) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+      if (!res.ok) throw new Error(`${url} → HTTP ${res.status}`);
+      return await res.json();
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr;
+}
+
+function readSnapshot() {
+  return JSON.parse(readFileSync(SNAPSHOT_PATH, 'utf8'));
+}
+
+export async function loadLiveData({ timeoutMs = 15000, offline = process.env.MALIBU_PRERENDER_OFFLINE === '1' } = {}) {
+  const snapshot = readSnapshot();
+  const data = {};
+  const sources = {};
+  for (const [key, url] of Object.entries(FEEDS)) {
+    if (!offline) {
+      try {
+        data[key] = await fetchJson(url, timeoutMs);
+        sources[key] = 'live';
+        continue;
+      } catch (err) {
+        console.warn(`[prerender-live] ${key}: ${err.message}; using committed snapshot`);
+      }
+    }
+    data[key] = snapshot[key];
+    sources[key] = 'snapshot';
+  }
+  data.sources = sources;
+  return data;
+}
+
+function replaceRegion(html, name, content) {
+  const re = new RegExp(`(<!--live:${name}-->)[\\s\\S]*?(<!--/live:${name}-->)`, 'g');
+  return html.replace(re, (_, open, close) => `${open}${content}${close}`);
+}
+
+// Same compact format as nfmt() in src/network.js.
+function nfmt(n) {
+  if (n === null || n === undefined || n === '') return '—';
+  const num = Number(n);
+  if (!Number.isFinite(num)) return '—';
+  const abs = Math.abs(num);
+  if (abs >= 1e12) return (num / 1e12).toFixed(2).replace(/\.?0+$/, '') + 'T';
+  if (abs >= 1e9) return (num / 1e9).toFixed(2).replace(/\.?0+$/, '') + 'B';
+  if (abs >= 1e6) return (num / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M';
+  if (abs >= 1e4) return num.toLocaleString('en-US', { maximumFractionDigits: 0 });
+  return num.toLocaleString('en-US', { maximumFractionDigits: 2 });
+}
+
+const NETWORK_METRICS = [
+  'tokens_served_total', 'requests_total', 'nodes_online', 'bandwidth_gb_per_s',
+  'gpu_cores_total', 'cpu_cores_total', 'unified_ram_gb_total', 'models_serving',
+  'tokens_in_total', 'tokens_out_total',
+];
+
+function fillNetworkMetrics(html, overview) {
+  const n = overview?.network || {};
+  let out = html;
+  for (const name of NETWORK_METRICS) {
+    if (!(name in n)) continue;
+    const re = new RegExp(`(data-metric="${name}"[^>]*>)—(<)`, 'g');
+    out = out.replace(re, `$1${escapeHtml(nfmt(n[name]))}$2`);
+  }
+  return out;
+}
+
+function asOfText(feed, source) {
+  const at = typeof feed?.generated_at === 'string' ? feed.generated_at : null;
+  if (!at) return '';
+  const when = at.replace('T', ' ').replace(/:\d\dZ$/, ' UTC').replace(/Z$/, ' UTC');
+  return source === 'live'
+    ? `Snapshot from the live feed at ${when}. Refreshes in your browser.`
+    : `Saved snapshot from ${when}. Refreshes in your browser.`;
+}
+
+export function transformLiveHtml(html, data) {
+  if (!html.includes('<!--live:') && !html.includes('data-metric=')) return html;
+  const { routability, rateCard, overview, sources = {} } = data;
+  let out = html;
+  out = replaceRegion(out, 'home-models', renderHomeModelRows(routability, rateCard));
+  out = replaceRegion(out, 'model-cards', renderModelCards(routability, rateCard));
+  out = replaceRegion(out, 'models-asof', escapeHtml(asOfText(routability, sources.routability)));
+  const modelId = snippetModelId(routability);
+  out = replaceRegion(out, 'dev-snippets', renderSnippetPanels(modelId));
+  out = replaceRegion(out, 'dev-model-id', escapeHtml(modelId));
+  if (out.includes('<!--live:host-fit')) {
+    const fit = evaluateHostCompatibility(HOST_DEFAULT_PROFILE);
+    out = replaceRegion(out, 'host-fit', renderHostFitResults(fit));
+    out = replaceRegion(out, 'host-fit-profile', escapeHtml(hostFitProfileText(fit)));
+    out = replaceRegion(out, 'host-fit-source', escapeHtml(hostFitSourceText(fit)));
+  }
+  if (out.includes('data-metric=')) {
+    out = fillNetworkMetrics(out, overview);
+    out = replaceRegion(out, 'network-asof', escapeHtml(asOfText(overview, sources.overview)));
+  }
+  return out;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] || '').href && process.argv.includes('--refresh-snapshot')) {
+  const data = await loadLiveData({ timeoutMs: 15000 });
+  if (Object.values(data.sources).some((s) => s !== 'live')) {
+    console.error('A live feed failed; snapshot not rewritten.');
+    process.exit(1);
+  }
+  delete data.overview.timeseries;
+  delete data.routability.providers;
+  const snapshot = {
+    note: 'Build-time fallback used only when the live feeds cannot be fetched during the build. Refresh with: node scripts/prerender-live.mjs --refresh-snapshot',
+    routability: data.routability,
+    overview: data.overview,
+    rateCard: data.rateCard,
+  };
+  writeFileSync(SNAPSHOT_PATH, JSON.stringify(snapshot, null, 2) + '\n');
+  console.log(`Snapshot written: routability ${data.routability.generated_at}`);
+}
