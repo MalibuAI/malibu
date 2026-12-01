@@ -17,9 +17,8 @@ These are planned or built but **not live** for users today. They ship when they
 - **Wallet-authenticated buyer sessions.** In development, not live
 - **Bring your own model (BYOM).** Providers can inventory non-catalog local models today. Offering them to buyers and earning on them needs a separate admission path and is not live
 - **Continuous batching.** Serving several requests per model on one Mac at once. Built in the provider runtime, default-off
-- **Relay-blind request encryption.** Hides request bodies from the relay. Built, default-off
 - **Trusted pools.** Built, default-off
-- **Broader hardware attestation.** Apple device attestation covers one provider today, with no routing or settlement effect
+- **Broader hardware attestation.** `code_bound_attested` (macOS 27+ `Malibu.app` Apple App Attest) is live and required for `operator_constrained_beta_v1` privacy-class routing; expanding attestation coverage across the broader non-privacy pool and settlement remains in progress
 
 ## v0 — Mining launch
 

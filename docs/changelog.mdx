@@ -8,6 +8,17 @@ icon: list
 
 > API field additions, receipt version bumps, and docs semantic changes.
 
+## December 2026
+
+### Privacy class & attestation (`v1.8.305` CLI/Malibu.app + `v1.8.306` coordinator/gateway)
+
+- **Beta privacy class (`operator_constrained_beta_v1`) is live.** Enabled by default (fail-soft) on the gateway and coordinator, with optional account-level enforcement via `accounts.privacy_required`, for chat completions only. Plain request-only encryption is retired when the privacy class is enabled.
+- **`code_bound_attested`-only routing.** `device_bound_self_attested_beta` is retired. Privacy-class routing requires `code_bound_attested` (macOS 27+ `Malibu.app` Apple App Attest assertion after a kernel code-identity check).
+- **Buyer-verifiable trust root.** Buyers verify the Apple App Attest CBOR certificate chain directly, resolve provider keys from an RFC 6962-style transparency log (`GET /v1/privacy-class/directory/log`) with an Ed25519 Signed Tree Head (STH), and can verify provider `code_cdhash` values against an offline-signed approved `cdhash` manifest (`privacy-approved-cdhashes-v1`, no expiry). Static `operator_pin` and `provider_se_public_keys` overrides are removed.
+- **Traffic-analysis mitigations & clients.** Canonical `MPD1` request padding (power-of-two buckets, min 256 B), `MPR1` response padding (256 B blocks), and 100 ms stream tick coalescing. Available through `relay-blind-client`, `macprovider-cli consume` (both default to privacy class on), and the `malibu-privacy-proxy` loopback sidecar for standard OpenAI-compatible SDKs.
+- **Provider hardening & keyed content hashes.** Provider runtimes enforce `PrivacyLockedBuffer` (`mlock`/`munlock` + `memset_s` zeroing), Mach crash-report opt-out (`EXC_MASK_CRASH` / `EXC_MASK_CORPSE_NOTIFY`), `RLIMIT_CORE=0`, `PT_DENY_ATTACH`, redacted privacy stderr logs, and bypassed KV disk/conversation caches. Stored `prompt_hash`, `output_hash`, `body_sha256`, and `raw_body_hash` use per-account keyed HMAC-SHA256 mixed with out-of-DB `MACPROVIDER_CONTENT_HASH_MASTER_KEY`.
+- **Unchanged hardware boundary.** Apple Silicon has no confidential-compute enclave for GPU inference, so the serving provider runtime still reads plaintext to run inference. This is not provider-blind inference, confidential compute, a hardware enclave, or ZDR (`compliance.zdr` remains `false`). See [Security & trust model](/network/security) and [Threat model](/network/threat-model).
+
 ## September 2026
 
 ### Buyer API

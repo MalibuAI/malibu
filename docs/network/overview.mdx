@@ -63,7 +63,7 @@ Provider Mac (MLX)
 * **Provider Macs** hold their own model weights and receipt signing keys. They never open an inbound port.
 * **The coordinator** sees prompts and responses in plaintext, because it routes and meters them. It does not hold model weights.
 * **The gateway** sees the same, plus buyer identity.
-* **Provider Macs** process prompts in plaintext too. Encryption that hides requests from the relay exists only as a default-off pilot.
+* **Provider Macs** process prompts in plaintext to run inference (Apple Silicon has no confidential-compute enclave for GPU inference). Under the live opt-in Beta privacy class (`operator_constrained_beta_v1`), requests and responses are encrypted between the client (`relay-blind-client`, `macprovider-cli consume`, or `malibu-privacy-proxy`) and a `code_bound_attested` hardened provider runtime so the gateway and coordinator cannot read content.
 * **Buyers** can read the live trust posture from the `tier1_disclosure` object in `GET /v1/models`. See [Trust disclosure](/network/trust-disclosure).
 
 Full trust boundary: [Security & trust model](/network/security).

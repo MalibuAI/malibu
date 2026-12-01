@@ -6,7 +6,7 @@ icon: triangle-alert
 
 # Threat model
 
-> Who can cheat, what breaks, and what cryptography actually bounds. **Last reviewed:** September 2026.
+> Who can cheat, what breaks, and what cryptography actually bounds. **Last reviewed:** December 2026.
 
 This page complements [Security & trust model](/network/security) with a view organized by adversary. It is the canonical list of what could go wrong. The Litepaper stays narrative; this page stays falsifiable.
 
@@ -14,12 +14,12 @@ This page complements [Security & trust model](/network/security) with a view or
 
 | Participant | Sees | Cryptographic bound |
 | --- | --- | --- |
-| Buyer | Prompts and responses via the gateway | Receipt metadata (`GET /v1/receipts/{request_id}`); v0.3 receipt headers on some responses (offline verification pending a verifier update) |
-| Provider | Plaintext prompts on their Mac | Signs receipts with an Ed25519 key |
-| Coordinator | Plaintext, for routing and metering | Holds provider receipt keys; issues settlement verdicts |
+| Buyer | Prompts and responses via the gateway | Receipt metadata (`GET /v1/receipts/{request_id}`); v0.3 receipt headers on some responses (offline verification pending a verifier update); direct Apple App Attest CBOR chain, transparency-log STH, and `cdhash` manifest verification under `operator_constrained_beta_v1` |
+| Provider | Plaintext prompts on their Mac (in both default mode and `operator_constrained_beta_v1`) | Signs receipts with an Ed25519 key; under `operator_constrained_beta_v1`, `code_bound_attested` (macOS 27+ `Malibu.app` App Attest) and runtime hardening constrain ordinary operator access paths |
+| Coordinator | Plaintext in default mode; ciphertext + metadata only under `operator_constrained_beta_v1` | Holds provider receipt keys; issues settlement verdicts; serves RFC 6962-style transparency log with Ed25519 STH |
 | Verifier (`macprovider-verify`) | Receipt plus an optional explicit public key | Offline signature and catalog `model_hash` check. Pending: the released verifier cannot parse current receipts |
 
-**Not in scope today:** confidential compute, private inference, and forward-pass honesty (TOPLOC is planned). Hardware attestation exists for a small number of Macs but does not affect routing or settlement (see the matrix below).
+**Not in scope today:** confidential compute, provider-blind inference, zero data retention (`compliance.zdr` is `false`), and forward-pass honesty (TOPLOC is planned). Apple Silicon has no confidential-compute enclave for GPU inference, so the serving provider runtime still reads plaintext even under `operator_constrained_beta_v1`.
 
 ## Adversary catalog
 
@@ -115,17 +115,18 @@ This page complements [Security & trust model](/network/security) with a view or
 
 ### A7: privacy expectation mismatch
 
-**Goal:** none. This is a buyer mistake: assuming prompts are private.
+**Goal:** none. This is a buyer mistake: assuming prompts are hidden from the serving provider or protected by a hardware enclave.
 
-**Mechanism:** misreading marketing copy. Prompts cross the gateway, the coordinator and the provider as plaintext.
+**Mechanism:** misreading marketing copy. In default mode, prompts cross the gateway, the coordinator, and the provider as plaintext. Under the live opt-in privacy class (`operator_constrained_beta_v1`), request and response content is encrypted between client and provider so the gateway and coordinator cannot read it, but the serving provider runtime still reads plaintext on Apple Silicon to run inference.
 
 **Mitigations:**
 
-- The security page and the Introduction state the cooperative-trust boundary explicitly.
+- The security page and the Introduction state the cooperative-trust and Apple Silicon hardware boundaries explicitly.
 - `GET /v1/models` returns `tier1_disclosure.plaintext_to_provider: true` ([Trust disclosure](/network/trust-disclosure)).
+- The opt-in privacy class (`operator_constrained_beta_v1`) adds relay-blind encryption with `MPD1`/`MPR1` padding and 100 ms stream tick coalescing, `code_bound_attested`-only routing with buyer-verifiable Apple App Attest CBOR chains, an RFC 6962-style transparency log (`GET /v1/privacy-class/directory/log`) with Ed25519 STH, offline-signed approved `cdhash` manifests (`privacy-approved-cdhashes-v1`), provider runtime hardening (`mlock`/`memset_s`, `PT_DENY_ATTACH`, `RLIMIT_CORE=0`, Mach crash opt-out, bypassed disk/KV caches), and keyed content hashes (`MACPROVIDER_CONTENT_HASH_MASTER_KEY`).
 - The Litepaper says "Cooperative trust", not "Private".
 
-**Residual risk:** buyers who need confidential compute must not use Malibu as it stands. Relay-blind request encryption is a default-off pilot.
+**Residual risk:** buyers who need confidential compute, provider-blind inference, or zero data retention (`compliance.zdr` is `false`) must not rely on Malibu. `operator_constrained_beta_v1` does not protect against root or kernel compromise, physical attacks, or a malicious signed release.
 
 ### A8: overstated hardware or capacity
 
@@ -147,10 +148,10 @@ This page complements [Security & trust model](/network/security) with a view or
 | Signed legacy receipt (v0.3) | **Live**; offline verification pending a verifier update | Unsigned or forged tuple without the key | Dishonest forward pass |
 | Verified model settlement | **Live** | Provider credit for bad or missing receipts | Buyer latency damage |
 | Signed-catalog hash routing | **Live** | Routing to providers reporting an off-catalog hash | Providers that report the right hash but serve something else |
-| Hardware attestation (Apple managed device attestation) | **Limited**: count shown as `nodes_hardware_attested` | Nothing in routing or settlement yet | Anything about the served computation |
+| Privacy class (`operator_constrained_beta_v1`) | **Live (Beta, opt-in)** | Gateway/coordinator reading prompt or response content; ordinary provider operator access paths on genuine signed runtimes; offline probing of stored content hashes | Plaintext at the serving provider runtime (no Apple Silicon GPU enclave); root/kernel compromise; physical attacks; malicious signed release; ZDR |
+| Code-bound provider attestation (`code_bound_attested`) | **Live (required for privacy class)** | Unattested or `device_bound_self_attested_beta` providers entering privacy-class routing; coordinator-only trust via buyer-verified Apple App Attest CBOR chain, transparency log STH, and approved `cdhash` manifest | Root/kernel compromise; malicious signed release; forward-pass dishonesty |
 | Compute-integrity sampling | **Built, not active** | Nothing. Buyer-visible status is `unavailable` | Everything |
 | Canary and losslessness probes | **Built, disabled** | — | — |
-| Relay-blind request encryption | **Default-off pilot** | — | Plaintext at the provider |
 | PoMW walk | **Prototype** | Nothing in the production path | Inference equivalence |
 | TOPLOC | **Planned v1** | Served-output attestation (design target) | Readiness before buyers arrive |
 
