@@ -128,7 +128,7 @@ test('landing route keeps referral material away from Vercel and unsafe browser 
   assert.equal(packageJSON.scripts.prebuild, 'node scripts/verify-referral-download.mjs');
   assert.equal(
     MALIBU_DOWNLOAD_URL,
-    'https://github.com/Augustas11/macprovider/releases/download/v1.8.305/Malibu-v1.8.305.dmg',
+    'https://github.com/Augustas11/macprovider/releases/download/v1.8.308/Malibu-v1.8.308.dmg',
   );
   assert.match(runtime, /loadPublicMalibuRelease/);
   assert.doesNotMatch(runtime, /Malibu-v1\.8\.49\.dmg/);
@@ -164,21 +164,21 @@ test('landing route keeps referral material away from Vercel and unsafe browser 
 });
 
 test('production download gate accepts only the frozen commit and asset digests', () => {
-  const sourceCommit = '332bb33c067f19b345adb9b1b9324002c128a5aa';
-  const dmgAsset = 'Malibu-v1.8.305.dmg';
+  const sourceCommit = 'dbbf77ae2dabe03912c03cc462c2816e98507b19';
+  const dmgAsset = 'Malibu-v1.8.308.dmg';
   const checksumAsset = 'checksums.txt';
   const checksumSigAsset = 'checksums.txt.sig';
   const provenanceAsset = 'release-provenance.json';
   const githubDownloadBase =
-    'https://github.com/Augustas11/macprovider/releases/download/v1.8.305/';
+    'https://github.com/Augustas11/macprovider/releases/download/v1.8.308/';
   const acceptedDigests = new Map([
-    [dmgAsset, 'ca9874a3f49560580d176a9e40904bc950604dde08c2a245e0537fcfd74c706a'],
-    [checksumAsset, 'fb345a99cba45a4778f12a43e25dcfcd8565dee09a78659ce6a6dc6b937c56b5'],
-    [checksumSigAsset, 'e6bdaf553e9ed5a20a149a922b27e373a7c2e44721fa3b44ff7fb35509a222fa'],
-    [provenanceAsset, '3c3d4ba31f1103f3e61e4b49596c85b64f5486bfa4dd87aa54d535ef9f85b303'],
+    [dmgAsset, '1afd06bd5897adce24dab52f71695eec053f619924e26ed9d259abc5cd13d5a4'],
+    [checksumAsset, 'eb3c00ec1d9e2ad85c76ae2a5acd743432feeeeacd9f0dae10a005a9bef5570f'],
+    [checksumSigAsset, '0485f33314c085bc4bdb11d97c832871799f392f21c0e39ea99feab9f1f6375d'],
+    [provenanceAsset, '3e0b6ca2a8e67f72375054f217658d34f00b00398ac568def9ef59b3e30499bb'],
   ]);
   const release = {
-    tag_name: 'v1.8.305',
+    tag_name: 'v1.8.308',
     draft: false,
     prerelease: false,
     immutable: true,
@@ -188,9 +188,9 @@ test('production download gate accepts only the frozen commit and asset digests'
       browser_download_url: githubDownloadBase + name,
       digest: `sha256:${digest}`,
     })).concat({
-      name: 'macprovider-cli-v1.8.305-darwin-arm64.tar.gz',
+      name: 'macprovider-cli-v1.8.308-darwin-arm64.tar.gz',
       browser_download_url:
-        githubDownloadBase + 'macprovider-cli-v1.8.305-darwin-arm64.tar.gz',
+        githubDownloadBase + 'macprovider-cli-v1.8.308-darwin-arm64.tar.gz',
       digest: `sha256:${'b'.repeat(64)}`,
     }),
   };
@@ -231,7 +231,7 @@ test('production download gate accepts only the frozen commit and asset digests'
 });
 
 test('production download gate refuses a fallback pin that is not GitHub Latest', () => {
-  assert.equal(MALIBU_RELEASE_TAG, 'v1.8.305');
+  assert.equal(MALIBU_RELEASE_TAG, 'v1.8.308');
   assert.doesNotThrow(() => assertFallbackPinMatchesResolvedLatest(MALIBU_RELEASE_TAG));
   assert.throws(
     () => assertFallbackPinMatchesResolvedLatest('v1.8.276'),
@@ -351,9 +351,9 @@ test('verifyReferralDownload fail-closes when resolved Latest is a different Mal
   };
   await assert.rejects(
     () => verifyReferralDownload(fetchImpl),
-    /fallback pin v1\.8\.305 does not match resolved GitHub Latest v1\.8\.208/,
+    /fallback pin v1\.8\.308 does not match resolved GitHub Latest v1\.8\.208/,
   );
-  assert.equal(seen.some((href) => href.includes('/releases/tags/v1.8.305')), false);
+  assert.equal(seen.some((href) => href.includes('/releases/tags/v1.8.308')), false);
 });
 
 test('verifyReferralDownload keeps the pin byte gate when GitHub Latest cannot resolve', async () => {
@@ -363,7 +363,7 @@ test('verifyReferralDownload keeps the pin byte gate when GitHub Latest cannot r
     if (href === LATEST_RELEASE_API_URL) {
       throw new Error('latest-release request failed for /releases/latest: HTTP 502');
     }
-    if (href.includes('/releases/tags/v1.8.305')) {
+    if (href.includes('/releases/tags/v1.8.308')) {
       sawPinTag = true;
       throw new Error('pin probe');
     }
