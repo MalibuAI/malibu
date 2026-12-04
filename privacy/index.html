@@ -100,8 +100,8 @@
         How Malibu collects, uses, and protects personal data across malibu.tech, the console, the provider app, and community channels.
       </p>
       <div class="legal-meta">
-        <div><strong>Last updated</strong> December 3, 2026</div>
-        <div><strong>Effective</strong> December 3, 2026</div>
+        <div><strong>Last updated</strong> December 4, 2026</div>
+        <div><strong>Effective</strong> December 4, 2026</div>
       </div>
       <div class="region-tabs" role="tablist" aria-label="Policy region">
         <button type="button" role="tab" id="tab-global" aria-selected="true" aria-controls="region-global" data-region-tab="global">Global</button>
@@ -159,10 +159,10 @@
       <ul>
         <li>API keys, daily-quota consumption, and usage history. Prepaid credit balances and USDC top-up history are on the roadmap; when they become available we will process the same billing information about them.</li>
         <li>Prompt routing metadata (such as the model requested, token counts, response latency, and provider assignment)</li>
-        <li>Prompt inputs and model outputs, in transit through Malibu&rsquo;s gateway and coordinator in default mode, for the purposes of routing your request, metering usage, settling payments, and verifying inference receipts. When you use the opt-in Beta privacy class (<code>operator_constrained_beta_v1</code>) through a privacy-capable client (<code>relay-blind-client</code>, <code>macprovider-cli consume</code>, or <code>malibu-privacy-proxy</code>), request and response content is encrypted between your client and the serving provider so the gateway and coordinator cannot read it. In both modes, prompt content is still processed as plaintext by the independent provider runtime selected to serve your request (see Section 07). Beyond what is needed for these purposes, and beyond what you explicitly save in the console, Malibu does not retain prompt content or model outputs.</li>
+        <li>Prompt inputs and model outputs, in transit through Malibu&rsquo;s gateway and coordinator in default mode, for the purposes of routing your request, metering usage, settling payments, and verifying inference receipts. When you use the opt-in Beta privacy class (<code>operator_constrained_beta_v1</code>) through a privacy-capable client (<code>relay-blind-client</code>, <code>macprovider-cli consume</code>, or <code>malibu-privacy-proxy</code>), request and response content is encrypted between your client and the serving provider so the gateway and coordinator cannot read it. In both modes, prompt content is still processed as plaintext by the provider that serves your request (see Section 07). Beyond what is needed for these purposes, and beyond what you explicitly save in the console, Malibu does not retain prompt content or model outputs.</li>
         <li>Console session state, feature usage, and support interactions</li>
       </ul>
-      <div class="legal-callout"><strong>The Services are not private-inference infrastructure.</strong> Buyer prompts and model outputs are processed as plaintext on independent provider hardware, and providers can technically observe what routes through their machine. Do not submit content you would not share with an independent provider. A self-hosted coordinator for buyers who need local-only trust is on the roadmap.</div>
+      <div class="legal-callout"><strong>The Services are not private-inference infrastructure.</strong> Buyer prompts and model outputs are processed as plaintext on hardware run by independent Mac providers or third-party inference providers, and they can technically observe what routes through it. Do not submit content you would not share with them. A self-hosted coordinator for buyers who need local-only trust is on the roadmap.</div>
       <p><strong>Local chat is different.</strong> Chat that runs in the Malibu app on your own Mac uses that Mac&rsquo;s memory and GPU. The prompt is not sent to the network or to a provider for inference. This section covers requests sent through the console or the API.</p>
       <p>For providers running the Malibu Mac application, we may process:</p>
       <ul>
@@ -220,6 +220,7 @@
       <p>Personal data may be disclosed:</p>
       <ul>
         <li>To the independent Mac provider selected to serve your inference request. Prompt inputs and model outputs pass through the provider&rsquo;s hardware in plaintext for the purpose of generating and returning results. Providers can technically observe the prompts and outputs that route through their machine.</li>
+        <li>To third-party inference providers that run some of our models. When you use one of these models, we send them your prompt so they can generate the answer. Their own policies govern how they handle and keep that data.</li>
         <li>To service providers that support hosting, analytics, security, communications, or infrastructure</li>
         <li>To professional advisors, including legal and accounting firms</li>
         <li>To comply with applicable law, regulation, subpoena, or legal process</li>
@@ -320,11 +321,11 @@
         <li>Public wallet addresses and other blockchain identifiers you connect to the Services</li>
         <li>API keys, daily-quota consumption, and usage history. Prepaid credit balances and USDC top-up history are on the roadmap; when they become available we will process the same billing information about them.</li>
         <li>Prompt routing metadata (model requested, token counts, response latency, provider assignment)</li>
-        <li>Prompt inputs and model outputs, processed in transit through Malibu&rsquo;s gateway and coordinator in default mode (or encrypted between client and provider under the opt-in Beta privacy class <code>operator_constrained_beta_v1</code> so the gateway and coordinator cannot read content), and processed as plaintext by the independent provider runtime selected to serve the request (see Section 07)</li>
+        <li>Prompt inputs and model outputs, processed in transit through Malibu&rsquo;s gateway and coordinator in default mode (or encrypted between client and provider under the opt-in Beta privacy class <code>operator_constrained_beta_v1</code> so the gateway and coordinator cannot read content), and processed as plaintext by the provider that serves the request (see Section 07)</li>
         <li>Node telemetry from the provider app, including hardware and OS characteristics, uptime, latency, and throughput</li>
         <li>Technical data, including IP address, browser type and version, operating system, device identifiers, access times, and usage logs</li>
       </ul>
-      <div class="legal-callout"><strong>The Services are not private-inference infrastructure.</strong> Prompt and output content is processed as plaintext on independent provider hardware, and providers can technically observe what routes through their machine. Do not submit content you would not share with an independent provider. A self-hosted coordinator for buyers who need local-only trust is on the roadmap.</div>
+      <div class="legal-callout"><strong>The Services are not private-inference infrastructure.</strong> Prompt and output content is processed as plaintext on hardware run by independent Mac providers or third-party inference providers, and they can technically observe what routes through it. Do not submit content you would not share with them. A self-hosted coordinator for buyers who need local-only trust is on the roadmap.</div>
       <p><strong>Local chat is different.</strong> Chat that runs in the Malibu app on your own Mac uses that Mac&rsquo;s memory and GPU. The prompt is not sent to the network or to a provider for inference. This section covers requests sent through the console or the API.</p>
       <p>Malibu does not intentionally process special categories of personal data under Article 9 GDPR. If you submit special-category information within a prompt, it will be processed as part of that prompt through the flows described above.</p>
 
@@ -353,6 +354,7 @@
       <p>Personal data may be disclosed to:</p>
       <ul>
         <li>The independent Mac provider selected to serve your inference request &mdash; prompt inputs and model outputs are transmitted to and processed as plaintext on the provider&rsquo;s hardware in order to generate and return results</li>
+        <li>Third-party inference providers that run some of our models &mdash; when you use one of these models, we send them your prompt so they can generate the answer. Their own policies govern how they handle and keep that data</li>
         <li>Infrastructure, hosting, analytics, and security service providers</li>
         <li>Professional advisors, including legal and accounting firms</li>
         <li>Public authorities or regulators where required by law</li>
