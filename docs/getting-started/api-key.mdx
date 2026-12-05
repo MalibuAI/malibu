@@ -23,6 +23,10 @@ Buyers call Malibu at `https://api.malibu.tech/v1` with the OpenAI SDK. To get a
 
 One GitHub account maps to one Malibu account. A coding agent can also read [https://get.malibu.tech/skill.md](https://get.malibu.tech/skill.md) and wire the OpenAI SDK for you. See [Agent-readable onboarding](/getting-started/agent-onboarding).
 
+## What providers can see
+
+In default mode, the gateway and the Mac that serves your request read your prompt and the answer as plain text. A provider can technically read what passes through it, so default mode is not private inference. Providers report which model they run; Malibu can match that report to its signed catalog, but can't catch a provider that misreports its model. Default mode has no hardware attestation or runtime check. Verified settlement only matches the reported model hash to the catalog; it doesn't prove honest computation. If you send a conversation tag, related requests may go to the same provider for up to 30 minutes, so it can see and link more of your traffic. See [Default mode in full](/network/trust-disclosure#default-mode-in-full).
+
 ## First request
 
 This example uses the uncensored GLM-5.3-Flash. The set of models being served changes, and in pre-beta a model may be served by a single Mac, so confirm with `client.models.list()` first and swap in any live ID.
@@ -42,6 +46,15 @@ response = client.chat.completions.create(
 print(response.choices[0].message.content)
 ```
 
+With curl:
+
+```bash theme={null}
+curl https://api.malibu.tech/v1/chat/completions \
+  -H "Authorization: Bearer $MALIBU_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "zai-org/glm-5.3-flash-uncensored", "messages": [{"role": "user", "content": "Hello"}]}'
+```
+
 TypeScript:
 
 ```typescript theme={null}
@@ -52,6 +65,8 @@ const client = new OpenAI({
   apiKey: process.env.MALIBU_API_KEY,
 });
 ```
+
+This is a live pool of Macs, so expect an occasional `503` and retry after `Retry-After`. Known limitations: provider availability can change as Macs sleep, wake, or disconnect from the network.
 
 ## What the API surface covers
 
@@ -85,4 +100,16 @@ Usage is metered against the public rate card:
 curl -s https://api.malibu.tech/v1/rate-card
 ```
 
-To pay as you go, add USDC on Base from a wallet on the [console balance](https://malibu.tech/console/?view=balance) page. A balance can't be withdrawn. There is no card payment. For a dated price comparison, see [Pricing comparison](/guides/pricing-comparison).
+To pay as you go, add USDC on Base from a wallet on the [console balance](https://malibu.tech/console/?view=balance) page. A balance can't be withdrawn. There is no card payment.
+
+Any x402 client can do the same through the API:
+
+* `POST /v1/balance/account` gives you an API key without signing in. Save it: it is the only way to its balance.
+* `POST /v1/balance/topup?amount=5` answers `402` with x402 payment terms. Send the same request again with the signed payment in `PAYMENT-SIGNATURE`.
+* `GET /v1/balance` shows what is available, held by running requests, and spent.
+
+Send your API key with the top-up and balance calls.
+
+A request holds its maximum cost until it is settled. `402 insufficient_balance` means the balance can't cover that maximum: add funds or lower `max_tokens`.
+
+For a dated price comparison, see [Pricing comparison](/guides/pricing-comparison).

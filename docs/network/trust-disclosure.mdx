@@ -42,6 +42,22 @@ curl -s https://api.malibu.tech/v1/models \
 * **`model_identity: provider_reported`** means the model hash is measured and reported by the provider. Matching the signed catalog does not prove the provider ran that model honestly.
 * **`verified_model_settlement.model_identity_caveat`** states the settlement claim limit: verified settlement means the provider-reported model hash matched the route-time catalog snapshot and the settlement receipt. It is not hardware attestation, runtime-binary attestation, private prompts, malicious-output prevention, or detection of a provider falsifying its own hash.
 
+## Default mode in full
+
+Default mode is cooperative inference. It suits work where it's acceptable that the provider can read your prompts. The opt-in privacy class has separate, limited protections, described in [Security & trust model](/network/security).
+
+* **Plain text.** Prompts and answers are plain text to the gateway and the serving Mac. Providers can technically observe what routes through their machine.
+* **No hardware check.** Default mode has no hardware attestation and no runtime integrity check. An admitted provider is trusted to serve requests faithfully.
+* **Reported model identity.** The provider reports the model ID and the model hash. Settlement receipts check that hash against the catalog snapshot taken when the request was routed. They can't detect a provider that falsifies its own measurement.
+* **What settlement covers.** Receipt checks decide charges only where verified-model settlement is enforced, and only for paid requests through `/v1/chat/completions` and, when enabled, `/v1/responses` and `/v1/messages`. Legacy direct provider tunnels and the coordinator's own buyer listener bypass the gateway's paid ledger and are not covered. In observe mode, receipt results are diagnostics: they change neither your charge nor the provider's payout. A pool that mixes both is not fully verified.
+* **Outcomes.** While a request is `pending`, part of your quota or balance can stay reserved. `verified` makes the charge final. `quarantined` and `zero_settled` are not charged and are not your fault. `relay_blind_settled` is charged for encrypted requests, whose usage is signed by the provider and capped by the limits you declared; it is never reported as verified. Receipts and statuses never contain raw prompts or answers.
+* **Partial answers.** If you cancel, or a timeout, provider error or disconnect cuts an answer short, you can be charged for the delivered part only, and only when a receipt covers it. Another provider can take over only before the first byte reaches you. After that the stream ends with `provider_disconnected`. A retry is a new request with its own charge, and text that overlaps between the two is not deducted.
+* **Sampled checks.** Malibu can sample providers for unusual output. These checks don't affect what you're charged today.
+* **Prompt cache.** For signed-in chat requests, the serving Mac may reuse an encrypted local cache under an opaque identifier, for 12 hours by default (up to 3 days on older provider versions). The identifier doesn't pin routing or reveal your account ID. `DELETE /v1/sticky` revokes your cache scopes. A disconnected provider can delay the confirmation, which `GET /v1/sticky` reports.
+* **Conversation tags.** A tag prefers the same provider for up to 30 minutes, so that provider can see and link more of your traffic.
+
+None of this is proof of honest computation, hardware integrity, binary integrity, private inference, or resistance to a malicious provider.
+
 ## Related
 
 * [Receipts](/network/receipts)

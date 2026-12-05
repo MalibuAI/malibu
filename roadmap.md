@@ -116,7 +116,6 @@
 | 3.3 | Model allow/block lists | Done (local policy in Settings) |
 | 3.4 | $MALIBU token credits integration | Stub (dashboard wallet card; gateway API pending) |
 | 3.5 | Server-side encrypted thread sync | Partial (JSON export/import; sync API pending) |
-| 3.6 | Embeddable chat widget | Done (`/widget/` demo embed) |
 | 3.7 | Provider transparency (hardware, region) | Partial (provider IDs + network stats; per-node disclosure pending) |
 
 ---
@@ -129,10 +128,8 @@
 /console/?view=team       Team workspace (stub)
 /console/?view=keys       API keys
 /console/?view=settings   Settings, model policy, thread backup
-/widget/                  Embeddable demo chat
 /network/                 Public pool stats
 /host/                    Provider onboarding
-/seller-portal/           Provider dashboard
 /docs/                    API reference
 ```
 
@@ -169,7 +166,7 @@ Week 1–2:  Phase 0 — alive product ✓
 Week 3–4:  Phase 1 dashboard, keys, settings, rate card ✓
 Week 5–6:  Billing/credits + rate card + receipt viewer (credits pending gateway)
 Week 7–10: Phase 2 agent mode v1 ✓
-Week 11+:  Phase 3 platform — teams stub, surface analytics, model policy, widget ✓
+Week 11+:  Phase 3 platform — teams stub, surface analytics, model policy ✓
 ```
 
 ---
