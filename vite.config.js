@@ -107,10 +107,6 @@ export default defineConfig({
         target: 'https://api.malibu.tech',
         changeOrigin: true,
       },
-      '/account': {
-        target: 'https://api.malibu.tech',
-        changeOrigin: true,
-      },
       '/api/mp': {
         target: 'https://api.malibu.tech',
         changeOrigin: true,
@@ -121,15 +117,7 @@ export default defineConfig({
         changeOrigin: true,
       },
       '/v1/rate-card': {
-        target: 'https://coordinator.streamvc.live',
-        changeOrigin: true,
-      },
-      '/v1/pool/check': {
-        target: 'https://coordinator.streamvc.live',
-        changeOrigin: true,
-      },
-      '^/providers/[^/]+/earnings$': {
-        target: 'https://coordinator.streamvc.live',
+        target: 'https://api.malibu.tech',
         changeOrigin: true,
       },
     },

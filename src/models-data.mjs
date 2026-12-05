@@ -6,6 +6,8 @@
 // "Live" comes only from the routability feed. The rate card says what a
 // model would cost; it never says a model is being served.
 
+import { modelDisplayName } from '../j/network-routability.mjs';
+
 export const API_BASE_URL = 'https://api.malibu.tech/v1';
 export const FREE_TIER_TOKENS_PER_DAY = 100000;
 
@@ -22,12 +24,12 @@ const PLANNER_MARGIN_GB = 4;
 export const MODEL_CATALOG = Object.freeze([
   {
     slug: 'zai-org/glm-5.3-flash-uncensored',
-    name: 'GLM-5.3-Flash Uncensored',
+    name: 'GLM 5.3 Flash Uncensored',
     kind: 'uncensored',
     serveIds: ['Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2'],
     minRamGb: 243,
     capabilities: ['reasoning', 'tools'],
-    summary: 'GLM-5.3-Flash with its refusal behaviour removed. Reasoning and tool calls.',
+    summary: 'GLM 5.3 Flash with its refusal behaviour removed. Reasoning and tool calls.',
     provenance: {
       weights: 'dealignai/GLM-5.3-Flash-UNCENSORED-FP8',
       weightsNote: 'Uncensored (abliterated) weights published by dealignai',
@@ -40,12 +42,12 @@ export const MODEL_CATALOG = Object.freeze([
   },
   {
     slug: 'zai-org/glm-5.3-flash',
-    name: 'GLM-5.3-Flash',
+    name: 'GLM 5.3 Flash',
     kind: 'stock',
     serveIds: ['Jundot/GLM-5.3-Flash-oQ4e-mtp'],
     minRamGb: 234,
     capabilities: ['reasoning', 'tools'],
-    summary: 'Z.ai GLM-5.3-Flash as released. Agentic coding, reasoning and tool calls.',
+    summary: 'Z.ai GLM 5.3 Flash as released. Agentic coding, reasoning and tool calls.',
     provenance: {
       weights: 'zai-org/GLM-5.3-Flash',
       weightsNote: 'Original weights from Z.ai',
@@ -220,11 +222,6 @@ export function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-function fallbackName(modelId) {
-  const slug = modelId.split('/').pop() || modelId;
-  return slug.replace(/-(?:[234568]bit|mlx)$/i, '').replace(/-/g, ' ');
-}
-
 function statusPill(status, providers) {
   if (status === 'live') {
     const who = providers === 1 ? '1 Mac' : `${providers} Macs`;
@@ -262,7 +259,7 @@ export function renderHomeModelRows(routability, rateCard) {
   }
   return rows.map((row) => {
     const entry = row.entry;
-    const name = entry ? entry.name : fallbackName(row.modelId);
+    const name = entry ? entry.name : modelDisplayName(row.modelId);
     const requestId = entry ? entry.slug : row.modelId;
     const price = entry ? listPrice(rateCard, entry.slug) : null;
     return `<div class="home-model-chip" data-model-id="${escapeHtml(row.modelId)}">`

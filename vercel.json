@@ -71,6 +71,7 @@
       "destination": "https://hgkdfutu6jsprxz5.public.blob.vercel-storage.com/:path*",
       "permanent": false
     },
+    { "source": "/account", "destination": "/console/", "permanent": true },
     { "source": "/network/proposal", "destination": "/network/", "permanent": true },
     { "source": "/network/proposal/", "destination": "/network/", "permanent": true },
     { "source": "/skill.md", "destination": "https://get.malibu.tech/skill.md", "permanent": true },
@@ -80,13 +81,9 @@
     { "source": "/j", "destination": "/j/index.html" },
     { "source": "/j/", "destination": "/j/index.html" },
     { "source": "/auth/:path*", "destination": "https://api.malibu.tech/auth/:path*" },
-    { "source": "/account", "destination": "https://api.malibu.tech/account" },
-    { "source": "/account/:path*", "destination": "https://api.malibu.tech/account/:path*" },
     { "source": "/api/mp/:path*", "destination": "https://api.malibu.tech/:path*" },
     { "source": "/v1/stats/:path*", "destination": "https://api.malibu.tech/v1/stats/:path*" },
-    { "source": "/v1/rate-card", "destination": "https://coordinator.streamvc.live/v1/rate-card" },
-    { "source": "/v1/pool/check", "destination": "https://coordinator.streamvc.live/v1/pool/check" },
-    { "source": "/providers/:provider_id/earnings", "destination": "https://coordinator.streamvc.live/providers/:provider_id/earnings" },
+    { "source": "/v1/rate-card", "destination": "https://api.malibu.tech/v1/rate-card" },
     { "source": "/docs", "destination": "/docs/litepaper" }
   ]
 }

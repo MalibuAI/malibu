@@ -15,7 +15,7 @@ const DISPLAY_NAMES = Object.freeze({
   'qwen/qwen3.6-35b-a3b': 'Qwen3.6 35B-A3B',
   'qwen/qwen3.8-27b': 'Qwen3.8 27B',
   'z-ai/glm-4.5-air': 'GLM-4.5 Air',
-  'zai-org/glm-5.3-flash': 'GLM-5.3-Flash',
+  'zai-org/glm-5.3-flash': 'GLM 5.3 Flash',
   'google-gemma-4-26b-a4b-it': 'Gemma 4 26B-A4B',
   'meta-llama/llama-3.1-8b-instruct': 'Llama 3.1 8B Instruct',
   'meta-llama/llama-3.2-3b-instruct': 'Llama 3.2 3B Instruct',
