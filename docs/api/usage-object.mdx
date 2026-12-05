@@ -94,4 +94,4 @@ curl -s -H "Authorization: Bearer $MALIBU_API_KEY" https://api.malibu.tech/v1/us
 
 The response also lists your API keys by prefix and status (never the full key) and includes a `settlement_disclosure` block. The endpoint takes no date-range parameters and returns no per-day history. The same quota numbers come back on every chat response as `X-RateLimit-*` headers.
 
-When the daily quota runs out, chat requests return `429 quota_exhausted` until `X-RateLimit-Reset` (UTC midnight).
+When the daily quota runs out and the account has no prepaid balance, chat requests return `429 quota_exhausted` until `X-RateLimit-Reset` (UTC midnight).

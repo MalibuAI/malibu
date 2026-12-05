@@ -1,4 +1,5 @@
 import * as dashboard from './views/dashboard.js';
+import * as balance from './views/balance.js';
 import * as keys from './views/keys.js';
 import * as settings from './views/settings.js';
 import * as agentDocs from './views/agent-docs.js';
@@ -6,6 +7,7 @@ import * as team from './views/team.js';
 
 const VIEWS = {
   dashboard,
+  balance,
   keys,
   settings,
   'agent-docs': agentDocs,

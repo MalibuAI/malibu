@@ -30,7 +30,7 @@ Status labels: **Live** runs in production for users; a note in parentheses, suc
 | Provider pinning by buyers | **Not available** | Buyers cannot steer a request to a specific provider. See [Provider attribution](/guides/pinning) |
 | Multi-turn tool calling | **Live** | Qwen-family models multi-turn; gpt-oss first turn only. See [Tool calling](/agentic/tool-calling) |
 | Structured output (`json_schema`) | **Live** | Strict schema subset, validated after generation (not constrained decoding). See [Structured output](/agentic/structured-output) |
-| Buyer billing | **Live (free quota)** | Public buyers are not charged money in pre-beta. Each account gets a daily token quota. Card checkout and prepaid top-up are not live. See [Economics](/guides/economics#what-buyers-pay-today) |
+| Buyer billing | **Live** | Each account gets a free daily token quota. After that, buyers can pay as they go from a prepaid USDC balance. Card checkout is not live. See [Economics](/guides/economics#what-buyers-pay-today) |
 
 ## Providers
 
@@ -92,7 +92,7 @@ Status labels: **Live** runs in production for users; a note in parentheses, suc
 
 ## Economics — today vs launch
 
-**Today (pre-beta marketplace):** providers earn **90%** of gross credits; operator retains 10%. Credits accrue on the billing ledger. Public buyers use a free daily quota and are not charged. **USDC-on-Base payout is off** and planned for public beta. Details: [Economics](/guides/economics), [Payments & payouts](/guides/payments).
+**Today (pre-beta marketplace):** providers earn **90%** of gross credits; operator retains 10%. Credits accrue on the billing ledger. Public buyers use a free daily quota, then a prepaid USDC balance if they topped one up. **USDC-on-Base payout is off** and planned for public beta. Details: [Economics](/guides/economics), [Payments & payouts](/guides/payments).
 
 **At token launch (planned):** buyer USDC splits **70%** provider / **12%** reserves / **18%** market-buy-and-burn. Described in the Litepaper flywheel section; not active in production billing.
 
