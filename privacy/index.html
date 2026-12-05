@@ -100,8 +100,8 @@
         How Malibu collects, uses, and protects personal data across malibu.tech, the console, the provider app, and community channels.
       </p>
       <div class="legal-meta">
-        <div><strong>Last updated</strong> December 4, 2026</div>
-        <div><strong>Effective</strong> December 4, 2026</div>
+        <div><strong>Last updated</strong> December 5, 2026</div>
+        <div><strong>Effective</strong> December 5, 2026</div>
       </div>
       <div class="region-tabs" role="tablist" aria-label="Policy region">
         <button type="button" role="tab" id="tab-global" aria-selected="true" aria-controls="region-global" data-region-tab="global">Global</button>
@@ -159,7 +159,7 @@
       <ul>
         <li>API keys, daily-quota consumption, and usage history. Prepaid credit balances and USDC top-up history are on the roadmap; when they become available we will process the same billing information about them.</li>
         <li>Prompt routing metadata (such as the model requested, token counts, response latency, and provider assignment)</li>
-        <li>Prompt inputs and model outputs, in transit through Malibu&rsquo;s gateway and coordinator in default mode, for the purposes of routing your request, metering usage, settling payments, and verifying inference receipts. When you use the opt-in Beta privacy class (<code>operator_constrained_beta_v1</code>) through a privacy-capable client (<code>relay-blind-client</code>, <code>macprovider-cli consume</code>, or <code>malibu-privacy-proxy</code>), request and response content is encrypted between your client and the serving provider so the gateway and coordinator cannot read it. In both modes, prompt content is still processed as plaintext by the provider that serves your request (see Section 07). Beyond what is needed for these purposes, and beyond what you explicitly save in the console, Malibu does not retain prompt content or model outputs.</li>
+        <li>Prompt inputs and model outputs, in transit through Malibu&rsquo;s gateway and coordinator in default mode, for the purposes of routing your request, metering usage, settling payments, and verifying inference receipts. When you use the opt-in Beta privacy class (<code>operator_constrained_beta_v1</code>) through a privacy-capable client (<code>relay-blind-client</code>, <code>macprovider-cli consume</code>, or <code>malibu-privacy-proxy</code>), request and response content is encrypted between your client and the serving provider so the gateway and coordinator cannot read it. In both modes, prompt content is still processed as plaintext by the provider that serves your request (see Section 07). Some prompt and output content is kept for a limited time after a request finishes; Section 08 lists what and for how long.</li>
         <li>Console session state, feature usage, and support interactions</li>
       </ul>
       <div class="legal-callout"><strong>The Services are not private-inference infrastructure.</strong> Buyer prompts and model outputs are processed as plaintext on hardware run by independent Mac providers or third-party inference providers, and they can technically observe what routes through it. Do not submit content you would not share with them. A self-hosted coordinator for buyers who need local-only trust is on the roadmap.</div>
@@ -236,6 +236,17 @@
         <li>Resolve disputes</li>
         <li>Enforce agreements</li>
       </ul>
+      <p>For requests sent through the console or the API, this is what is kept after a request finishes:</p>
+      <ul>
+        <li><strong>Prompt caches:</strong> the Mac that serves your request can keep prompt and conversation content so follow-up requests run faster. By default it can be reused for up to 12 hours after your last message, and can stay in memory longer if the Mac is idle. The Mac can also keep an encrypted copy on disk, which is deleted about 12 hours after it is first written, or after a restart if the provider software was stopped. Requests that use the opt-in Beta privacy class skip these caches.</li>
+        <li><strong>Recent responses:</strong> the Mac keeps a limited number of recent outputs in memory until newer ones replace them. Malibu&rsquo;s gateway can reuse a response for 60 seconds to answer an identical retry, and may hold it in memory longer when idle.</li>
+        <li><strong>Databases:</strong> Malibu does not store full prompts or outputs in its databases. Stored error messages can contain short fragments. Console chat history is saved in your browser.</li>
+        <li><strong>Request logs and performance records:</strong> 14 days.</li>
+        <li><strong>Web server logs, including IP addresses:</strong> about 14 days.</li>
+        <li><strong>Service logs:</strong> up to about 5 weeks.</li>
+        <li><strong>Billing and usage records, one-way hashes of requests and outputs, and database backups:</strong> no fixed deletion date.</li>
+      </ul>
+      <p>Models run by third-party inference providers follow those providers&rsquo; own retention policies.</p>
       <p>Public blockchain data is retained indefinitely by the applicable blockchain networks and is not subject to our retention controls.</p>
 
       <h2><span class="n">09</span>Your privacy rights</h2>
@@ -371,6 +382,17 @@
 
       <h2><span class="n">09</span>Data retention</h2>
       <p>Personal data is retained only for as long as reasonably necessary to fulfill the purposes described in this Privacy Notice, including compliance with legal obligations and resolution of disputes.</p>
+      <p>For requests sent through the console or the API, this is what is kept after a request finishes:</p>
+      <ul>
+        <li><strong>Prompt caches:</strong> the Mac that serves your request can keep prompt and conversation content so follow-up requests run faster. By default it can be reused for up to 12 hours after your last message, and can stay in memory longer if the Mac is idle. The Mac can also keep an encrypted copy on disk, which is deleted about 12 hours after it is first written, or after a restart if the provider software was stopped. Requests that use the opt-in Beta privacy class skip these caches.</li>
+        <li><strong>Recent responses:</strong> the Mac keeps a limited number of recent outputs in memory until newer ones replace them. Malibu&rsquo;s gateway can reuse a response for 60 seconds to answer an identical retry, and may hold it in memory longer when idle.</li>
+        <li><strong>Databases:</strong> Malibu does not store full prompts or outputs in its databases. Stored error messages can contain short fragments. Console chat history is saved in your browser.</li>
+        <li><strong>Request logs and performance records:</strong> 14 days.</li>
+        <li><strong>Web server logs, including IP addresses:</strong> about 14 days.</li>
+        <li><strong>Service logs:</strong> up to about 5 weeks.</li>
+        <li><strong>Billing and usage records, one-way hashes of requests and outputs, and database backups:</strong> no fixed deletion date.</li>
+      </ul>
+      <p>Models run by third-party inference providers follow those providers&rsquo; own retention policies.</p>
       <p>Information recorded on public blockchain networks is retained permanently by those networks and is not subject to Malibu&rsquo;s retention controls.</p>
 
       <h2><span class="n">10</span>Your GDPR rights</h2>
