@@ -152,6 +152,27 @@ export async function getUsage() {
   return j;
 }
 
+export async function getBalance() {
+  const r = await fetch(`${BASE}/v1/balance`, {
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load the balance.');
+  return j;
+}
+
+/** Without a payment, returns the payment terms. With one, returns the new balance. */
+export async function topUpBalance(amount, payment) {
+  const r = await fetch(`${BASE}/v1/balance/topup?amount=${encodeURIComponent(amount)}`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', ...authHeaders(), ...(payment && { 'PAYMENT-SIGNATURE': payment }) },
+  });
+  const j = await readJSON(r);
+  if (!payment && r.status === 402 && j.accepts?.length) return j;
+  if (!r.ok) throwGatewayError(r, typeof j.error === 'string' ? { error: { message: j.error } } : j, 'The payment failed.');
+  return j;
+}
+
 export async function getRateCard() {
   const r = await fetch(RATE_CARD_URL, { headers: { Accept: 'application/json' } });
   if (!r.ok) throw new Error(`rate-card ${r.status}`);

@@ -162,9 +162,9 @@ export function mount(root, { navigate, esc, openAccount, onAuthChanged }) {
         </div>
         <div class="panel">
           <h2>Billing</h2>
-          <p class="hint" style="margin:0 0 10px;">USDC top-up and prepaid credits are on the roadmap.</p>
-          <span class="badge soon">Top-up coming soon</span>
+          <p class="hint" style="margin:0;">Add USDC from a wallet to keep going after your free daily tokens.</p>
           <div class="nav-links">
+            <button type="button" class="linkish" data-workspace-link="balance">Balance and top-up</button>
             <button type="button" class="linkish" data-workspace-link="keys">API keys</button>
             <button type="button" class="linkish" data-workspace-link="settings">Settings</button>
             <a href="/docs">API docs</a>

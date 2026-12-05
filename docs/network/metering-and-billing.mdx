@@ -97,7 +97,7 @@ Full detail: [Operations → Verified model settlement](/operations/verified-mod
 
 ## Buyer quota
 
-Buyers do not hold a prepaid balance on the gateway. Each API account has a **daily token quota**. The gateway reserves tokens when a request starts and settles the reservation against actual usage. `GET https://api.malibu.tech/v1/usage` returns today's quota window (`daily_tokens_used`, `daily_tokens_reserved`, `daily_tokens_remaining`, `daily_tokens_limit`), your API keys, and the settlement disclosure. It does not return credit or dollar amounts.
+Each API account has a free **daily token quota**. After that, requests are paid from the account's prepaid USDC balance, if it has one. `GET https://api.malibu.tech/v1/balance` returns that balance. The gateway reserves tokens when a request starts and settles the reservation against actual usage. `GET https://api.malibu.tech/v1/usage` returns today's quota window (`daily_tokens_used`, `daily_tokens_reserved`, `daily_tokens_remaining`, `daily_tokens_limit`), your API keys, and the settlement disclosure. It does not return credit or dollar amounts.
 
 ## Settlement cadence
 

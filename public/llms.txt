@@ -19,7 +19,7 @@
 
 ## Pricing
 
-- Console and API (https://api.malibu.tech/v1): free in pre-beta, with a daily quota. No card.
+- Console and API (https://api.malibu.tech/v1): free daily quota, then pay as you go from a prepaid USDC balance (https://malibu.tech/console/?view=balance). No card.
 - [Pay per request, no account or API key](https://x402.malibu.tech/llms.txt): from $0.002 in USDC on Base per call, paid over x402. Long requests cost more. POST https://x402.malibu.tech/v1/chat/completions with model `zai-org/glm-5.3-flash-uncensored`. Discovery: https://x402.malibu.tech/.well-known/x402
 - List prices per model are on the public rate card: https://api.malibu.tech/v1/rate-card (credits per million tokens; 1,000,000 credits = $1).
 
