@@ -11,11 +11,10 @@ import {
   invalidLocalKeyRecovery,
   containsFullKeyMaterial,
 } from '../credential-state.mjs';
-import { startGitHubSignIn } from '../auth.js';
 
 export const title = 'API keys';
 
-export function mount(root, { navigate, esc, toast, onAuthChanged }) {
+export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn }) {
   root.innerHTML = `
     <p class="sub">Create, rotate, and revoke keys via the Malibu gateway. Keys are shown once — save immediately.</p>
     <div data-content class="empty">Loading…</div>`;
@@ -36,7 +35,7 @@ export function mount(root, { navigate, esc, toast, onAuthChanged }) {
 
   function bindNoKeyActions() {
     el.querySelector('[data-signin]')?.addEventListener('click', () => {
-      startGitHubSignIn();
+      openSignIn();
     });
     el.querySelector('[data-action="chat"]')?.addEventListener('click', () => navigate('chat'));
   }
@@ -114,7 +113,7 @@ export function mount(root, { navigate, esc, toast, onAuthChanged }) {
       el.innerHTML = html;
 
       el.querySelector('[data-mint]')?.addEventListener('click', () => {
-        startGitHubSignIn();
+        openSignIn();
       });
       el.querySelector('[data-copy-device-key]')?.addEventListener('click', async () => {
         const key = loadKey();

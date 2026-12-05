@@ -151,9 +151,10 @@
     .receipt-link:hover { color: #FAFBFF; }
     .receipt-pre { background: #0C3A45; border: 1px solid rgba(250, 251, 255,0.10); border-radius: 8px; padding: 12px; font-family: 'JetBrains Mono', monospace; font-size: 11px; word-break: break-all; max-height: 200px; overflow: auto; color: rgba(250, 251, 255,0.88); }
     .modal-backdrop.receipt .modal { width: min(560px, 92vw); }
-    .modal { width: min(440px, 92vw); background: #143A45; border: 1px solid rgba(250, 251, 255,0.10); border-radius: 14px; padding: 22px; }
+    .modal { max-height: 92vh; overflow-y: auto; width: min(440px, 92vw); background: #143A45; border: 1px solid rgba(250, 251, 255,0.10); border-radius: 14px; padding: 22px; }
     .modal h2 { margin: 0 0 6px; font-family: 'Hanken Grotesk', sans-serif; font-weight: 500; font-size: 20px; letter-spacing: -0.01em; }
     .modal p { margin: 0 0 14px; font-size: 13.5px; color: rgba(250, 251, 255,0.7); line-height: 1.5; }
+    .modal .disclosure { font-size: 12.5px; }
     .modal label { display: block; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(250, 251, 255,0.5); margin: 12px 0 6px; }
     .modal input { width: 100%; padding: 10px 12px; background: #0C3A45; border: 1px solid rgba(250, 251, 255,0.10); border-radius: 8px; color: #FAFBFF; font-family: 'JetBrains Mono', monospace; font-size: 12.5px; outline: 0; }
     .modal input:focus { border-color: rgba(255,198,41,0.55); box-shadow: 0 0 0 4px rgba(255,198,41,0.08); }
@@ -355,12 +356,15 @@
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <h2 id="modal-title">Unlock full quota</h2>
     <p data-modal-desc>Start chatting instantly with a demo session. For full quota (100k tokens/day), sign in with GitHub — you'll return here automatically.</p>
-    <div class="actions" data-signin-actions>
+    <div data-signin-actions>
+      <p class="disclosure">Before you get a key: providers process your prompts and answers as plain text on their Macs, so a provider can read what passes through. Providers report which model they run. Where model checks are enforced, a covered paid request is charged only if the reported model matches our catalog. We may also send providers our own test prompts to spot unusual output, which doesn't affect billing. These checks don't prove that the hardware, software or answer is genuine, don't make prompts private, and can't catch a provider that misreports its model. If you tag a conversation, related requests may go to the same provider for up to 30 minutes, so it can see and link more of your traffic.</p>
+      <div class="actions">
       <button class="btn primary" type="button" data-github-signin>
         Sign in with GitHub
         <svg width="11" height="11" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M5 3 H11 V9 M11 3 L3 11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
       </button>
       <button class="btn ghost" type="button" data-toggle-advanced>Paste an API key instead</button>
+      </div>
     </div>
     <form data-advanced hidden onsubmit="return false;">
       <div data-saved-key hidden>
@@ -649,6 +653,7 @@
     toast,
     onSettingsSaved: () => setChatMode(loadSettings().chatMode || 'chat'),
     openAccount: openSettings,
+    openSignIn,
     onAuthChanged: () => refreshAuthBadge(),
   });
 
@@ -664,9 +669,9 @@
     modelPriceEl.textContent = formatModelPrice(modelEl.value, rateCard);
   }
 
-  function syncAuthModal() {
+  function syncAuthModal(newKey = false) {
     const mode = authMode();
-    const signedIn = mode === 'key';
+    const signedIn = mode === 'key' && !newKey;
     if (signedIn) {
       modalTitleEl.textContent = 'Account';
       modalDescEl.textContent = 'Signed in. Usage and quota are on the Dashboard. Replace the key below only if you have another one.';
@@ -677,15 +682,17 @@
       clearKeyBtn.hidden = false;
       return;
     }
-    modalTitleEl.textContent = 'Unlock full quota';
-    modalDescEl.textContent = mode === 'demo'
+    modalTitleEl.textContent = newKey ? 'Sign in with GitHub' : 'Unlock full quota';
+    modalDescEl.textContent = newKey
+      ? 'Signing in creates a new API key and saves it in this browser.'
+      : mode === 'demo'
       ? 'You\'re on a demo session with limited quota. Sign in with GitHub for full quota (100k tokens/day) — you\'ll return here automatically.'
       : 'Start chatting instantly with a demo session. For full quota (100k tokens/day), sign in with GitHub — you\'ll return here automatically.';
     signinActionsEl.hidden = false;
     toggleAdvancedBtn.hidden = false;
     if (accountActionsEl) accountActionsEl.hidden = mode !== 'demo';
     clearKeyBtn.hidden = mode !== 'demo';
-    if (!loadKey() && !advancedEl.hasAttribute('hidden')) {
+    if ((newKey || !loadKey()) && !advancedEl.hasAttribute('hidden')) {
       advancedEl.setAttribute('hidden', '');
       toggleAdvancedBtn.textContent = 'Paste an API key instead';
     }
@@ -727,12 +734,15 @@
     if (!ok) throw new Error('copy failed');
   }
 
-  function openSettings() {
-    syncAuthModal();
+  function openSettings() { openAccountDialog(false); }
+  // Every GitHub sign-in starts here, so the buyer reads the disclosure first.
+  function openSignIn() { openAccountDialog(true); }
+  function openAccountDialog(newKey) {
+    syncAuthModal(newKey);
     keyInput.value = '';
     renderSavedKey();
     modalEl.classList.add('open');
-    const focusEl = authMode() === 'key' ? keyInput : githubSignInBtn;
+    const focusEl = authMode() === 'key' && !newKey ? keyInput : githubSignInBtn;
     setTimeout(() => focusEl?.focus(), 30);
   }
   function closeSettings() { modalEl.classList.remove('open'); }
@@ -1384,7 +1394,7 @@
         upsell.className = 'btn primary';
         upsell.style.cssText = 'margin-top:4px;padding:8px 12px;background:#F76B57;color:#FAFBFF;border-radius:8px;font-size:12.5px;';
         upsell.textContent = 'Unlock full quota →';
-        upsell.addEventListener('click', startGitHubSignIn);
+        upsell.addEventListener('click', openSignIn);
         textEl.appendChild(document.createTextNode('Quota used. '));
         textEl.appendChild(upsell);
       } else if (kind === 'upstream') {
@@ -1469,7 +1479,7 @@
     const returnView = takeReturnView();
     if (returnView) workspace.open(returnView);
   } else if (authParam === 'retry') {
-    openSettings();
+    openSignIn();
     history.replaceState({}, '', location.pathname);
   }
 </script>

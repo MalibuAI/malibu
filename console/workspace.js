@@ -31,6 +31,7 @@ export function createWorkspace({
   toast,
   onSettingsSaved,
   openAccount,
+  openSignIn,
   onAuthChanged,
 }) {
   let activeView = null;
@@ -93,6 +94,7 @@ export function createWorkspace({
       esc,
       toast,
       openAccount,
+      openSignIn,
       onAuthChanged,
     });
   }

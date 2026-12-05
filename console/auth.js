@@ -20,12 +20,26 @@ export function takeReturnView() {
   } catch { return null; }
 }
 
-export function startGitHubSignIn() {
+const SIGNIN_STATE = 'malibu.signin.state';
+
+// True only for the sign-in this tab started, once. Without it, someone else's
+// callback link could sign the buyer in to that person's account.
+export function takeSignInState(state) {
   try {
+    const started = sessionStorage.getItem(SIGNIN_STATE);
+    sessionStorage.removeItem(SIGNIN_STATE);
+    return Boolean(started) && started === state;
+  } catch { return false; }
+}
+
+export function startGitHubSignIn() {
+  const state = crypto.randomUUID();
+  try {
+    sessionStorage.setItem(SIGNIN_STATE, state);
     sessionStorage.setItem(RETURN_VIEW, new URLSearchParams(location.search).get('view') || '');
-  } catch { /* sign-in still works, and returns to the chat */ }
+  } catch { /* the callback page explains that storage is blocked */ }
   const params = new URLSearchParams({
-    return_to: authCallbackUrl(),
+    return_to: `${authCallbackUrl()}?signin=${state}`,
     action: 'mint',
   });
   location.assign(`${OAUTH_ORIGIN}/auth/github/start?${params}`);

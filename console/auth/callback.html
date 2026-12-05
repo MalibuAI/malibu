@@ -64,6 +64,7 @@
   </div>
   <script type="module">
     import { exchangeHandoff, saveKey } from '../api.js';
+    import { takeSignInState } from '../auth.js';
 
     const panel = document.querySelector('[data-panel]');
     const spinner = document.querySelector('[data-spinner]');
@@ -86,8 +87,10 @@
 
     if (error === 'no_key') {
       fail('Your GitHub account is linked but no API key was issued. Try again from Malibu.');
-    } else if (!handoff) {
-      fail('Missing sign-in token. Start again from Malibu.');
+    } else if (error || !handoff) {
+      fail('Sign-in did not finish. No key was created.');
+    } else if (!takeSignInState(params.get('signin'))) {
+      fail('This sign-in was not started in this tab, or your browser blocks site data. No key was created.');
     } else {
       try {
         const { api_key: apiKey } = await exchangeHandoff(handoff);
