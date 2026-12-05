@@ -20,11 +20,11 @@ import {
   verifyReleaseChecksumsSignature,
 } from './release-signature.mjs';
 
-export const MALIBU_RELEASE_TAG = 'v1.8.312';
+export const MALIBU_RELEASE_TAG = 'v1.8.316';
 export const MALIBU_DMG_SHA256 =
-  '43e497f012af7293e0aebc3c5adf11f15109d604d65118b76b230050a9dafe46';
+  '80c3feba92d0b5213841557e05203f72e5bea6eddb83b0193e19181b59ff6528';
 export const MALIBU_DOWNLOAD_URL =
-  'https://github.com/Augustas11/macprovider/releases/download/v1.8.312/Malibu-v1.8.312.dmg';
+  'https://github.com/Augustas11/macprovider/releases/download/v1.8.316/Malibu-v1.8.316.dmg';
 
 const TAG_RE = /^v\d+\.\d+\.\d+$/;
 const SHA256_RE = /^[0-9a-f]{64}$/;
