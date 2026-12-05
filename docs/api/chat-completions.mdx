@@ -169,6 +169,7 @@ Honor `retryable`. When it is `true`, the same request can succeed later without
 | ------ | --------------------------------------------------------------------------------------------------------- |
 | 400    | `invalid_request`, `max_tokens_exceeded`, `n_must_be_1`, `unsupported_content_shape`, `invalid_conversation_tag`, `ambiguous_credentials` |
 | 401    | `missing_bearer_token`, `invalid_api_key`                                                                 |
+| 402    | `insufficient_balance`: add funds or lower `max_tokens` |
 | 403    | `api_key_revoked`, `account_blocked`                                                                      |
 | 404    | `model_not_found`: no connected provider advertises that model                                            |
 | 409    | `duplicate_request_id`, `idempotency_key_replayed`, `idempotency_key_body_mismatch`                       |
@@ -179,3 +180,15 @@ Honor `retryable`. When it is `true`, the same request can succeed later without
 | 504    | `provider_timeout`                                                                                        |
 
 Streaming errors after headers are sent arrive as an SSE `data:` frame that holds the same error object, followed by `data: [DONE]`.
+
+## Feedback
+
+Rate a request from 1 to 4:
+
+```bash theme={null}
+curl -s https://api.malibu.tech/v1/feedback \
+  -H "Authorization: Bearer $MALIBU_API_KEY" \
+  -H "X-Feedback-Source: my-app" \
+  -H "Content-Type: application/json" \
+  -d '{"rating": 4, "request_id": "<X-Request-ID>", "comment": "Fast"}'
+```

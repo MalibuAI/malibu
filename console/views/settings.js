@@ -96,7 +96,6 @@ export function mount(root, { navigate, toast }) {
       <button type="button" class="linkish" data-workspace-link="dashboard">Dashboard</button>
       <button type="button" class="linkish" data-workspace-link="team">Team</button>
       <button type="button" class="linkish" data-workspace-link="keys">API keys</button>
-      <a href="/widget/" target="_blank" rel="noopener">Embed widget</a>
     </div>`;
 
   const form = root.querySelector('[data-form]');
