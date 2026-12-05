@@ -1,3 +1,4 @@
+import { modelDisplayName } from '../j/network-routability.mjs';
 import {
   createThinkingContentFilter,
   sanitizeStoredThread,
@@ -255,7 +256,11 @@ export function normalizeModelKey(model) {
 export function lookupModelRate(modelId, rateCard) {
   const rows = rateCard?.rows || {};
   const key = normalizeModelKey(modelId);
-  return rows[key] || rows.default || null;
+  if (rows[key]) return rows[key];
+  // Served ids name the packaged weights; the rate card names the model.
+  const name = modelDisplayName(modelId);
+  const match = Object.keys(rows).find((row) => modelDisplayName(row) === name);
+  return match ? rows[match] : null;
 }
 
 export function creditsToUsd(credits, usdPerMillion = 1) {

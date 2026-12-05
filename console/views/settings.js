@@ -1,3 +1,4 @@
+import { modelDisplayName } from '../../j/network-routability.mjs';
 import {
   getStatus, loadSettings, saveSettings, resetQuotaAlert,
   exportThreadsBundle, importThreadsBundle, filterPoolModels, MAX_REPLY_TOKENS,
@@ -112,11 +113,6 @@ export function mount(root, { navigate, toast }) {
   const blockBox = root.querySelector('[data-block-models]');
   let poolModels = [];
 
-  function modelLabel(id) {
-    const tail = id.split('/').pop() || id;
-    return tail.replace(/-Instruct-4bit$/i, '').replace(/-/g, ' ');
-  }
-
   function renderModelChecks() {
     const s = loadSettings();
     const mkCheck = (container, listKey) => {
@@ -130,7 +126,7 @@ export function mount(root, { navigate, toast }) {
         box.value = m.id;
         box.id = id;
         box.checked = (s[listKey] || []).includes(m.id);
-        label.append(box, document.createTextNode(` ${modelLabel(m.id)}`));
+        label.append(box, document.createTextNode(` ${modelDisplayName(m.id)}`));
         container.appendChild(label);
       }
     };
@@ -156,7 +152,7 @@ export function mount(root, { navigate, toast }) {
       for (const m of poolModels) {
         const opt = document.createElement('option');
         opt.value = m.id;
-        opt.textContent = modelLabel(m.id);
+        opt.textContent = modelDisplayName(m.id);
         modelEl.appendChild(opt);
       }
       renderModelChecks();

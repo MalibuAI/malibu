@@ -87,6 +87,9 @@ test('preserves degraded and offline model states with buyer-readable meanings',
 test('formats model ids as buyer-facing model names', () => {
   assert.equal(modelDisplayName('mlx-community/Llama-3.2-3B-Instruct-4bit'), 'Llama 3.2 3B Instruct');
   assert.equal(modelDisplayName('mlx-community/Qwen3-8B-4bit'), 'Qwen3 8B');
+  assert.equal(modelDisplayName('qwen3-8b'), 'Qwen3 8B');
+  assert.equal(modelDisplayName('Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2'), 'GLM 5.3 Flash Uncensored');
+  assert.equal(modelDisplayName('aug11/Inkling-2-Mini-oQ4e-mtp-uncensored'), 'Inkling 2 Mini Uncensored');
   assert.equal(modelDisplayName('unknown model'), 'Unknown model');
 });
 
@@ -233,9 +236,9 @@ test('console and same-origin gateway proxies target api.malibu.tech, not the pa
 
   assert.equal(vercel.includes('"destination": "https://api.malibu.tech/:path*"'), true);
   assert.equal(vercel.includes('"destination": "https://api.malibu.tech/auth/:path*"'), true);
-  assert.equal(vercel.includes('api.streamvc.live'), false);
+  assert.equal(vercel.includes('streamvc.live'), false);
   assert.match(vite, /'\/api\/mp': \{\s*target: 'https:\/\/api\.malibu\.tech'/);
-  assert.equal(vite.includes('api.streamvc.live'), false);
+  assert.equal(vite.includes('streamvc.live'), false);
   assert.match(auth, /const OAUTH_ORIGIN = 'https:\/\/api\.malibu\.tech'/);
   assert.equal(auth.includes('api.streamvc.live'), false);
 });

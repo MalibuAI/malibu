@@ -416,8 +416,9 @@
     checkQuotaAlert, estimateLocalSpendUsd, quotaPct, filterPoolModels, isModelAllowed,
     isInvalidLocalCredential, fetchNetworkOverview, shouldClearInvalidKeyAfterUsageFailure,
   } from './api.js';
+  import { modelDisplayName } from '../j/network-routability.mjs';
   import { runAgentLoop } from './agent.js';
-  import { startGitHubSignIn } from './auth.js';
+  import { startGitHubSignIn, takeReturnView } from './auth.js';
   import { toolsForMode } from './tools.js';
   import { createWorkspace } from './workspace.js';
   import {
@@ -770,6 +771,7 @@
     renderSavedKey();
     closeSettings();
     toast('API key saved.');
+    if (workspace.activeView() === 'balance') workspace.open('balance');
     refreshStatus();
     refreshUsage({ userJustSaved: true });
   }
@@ -806,6 +808,7 @@
     syncAuthModal();
     renderSavedKey();
     toast('Signed out.');
+    if (workspace.activeView() === 'balance') workspace.open('balance');
     refreshStatus();
     refreshUsage();
   });
@@ -831,11 +834,6 @@
   if (q || demoParam === 'agent') grow();
   input.addEventListener('input', grow);
 
-  function modelLabel(id) {
-    const tail = id.split('/').pop() || id;
-    return tail.replace(/-Instruct-4bit$/i, '').replace(/-/g, ' ');
-  }
-
   function setPoolDot(kind) {
     if (!poolDotEl) return;
     poolDotEl.classList.remove('warn', 'bad');
@@ -858,7 +856,7 @@
     for (const m of pick) {
       const opt = document.createElement('option');
       opt.value = m.id;
-      opt.textContent = modelLabel(m.id);
+      opt.textContent = modelDisplayName(m.id);
       if (m.available === false) opt.disabled = true;
       modelEl.appendChild(opt);
 
@@ -872,7 +870,7 @@
       const meta = document.createElement('span');
       meta.className = 'meta';
       meta.textContent = total ? `${free}/${total}` : '—';
-      item.append(dot, document.createTextNode(` ${modelLabel(m.id)}`), meta);
+      item.append(dot, document.createTextNode(` ${modelDisplayName(m.id)}`), meta);
       item.addEventListener('click', () => { modelEl.value = m.id; });
       railModelsEl.appendChild(item);
     }
@@ -1468,6 +1466,8 @@
     refreshStatus();
     refreshUsage();
     history.replaceState({}, '', location.pathname);
+    const returnView = takeReturnView();
+    if (returnView) workspace.open(returnView);
   } else if (authParam === 'retry') {
     openSettings();
     history.replaceState({}, '', location.pathname);

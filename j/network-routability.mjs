@@ -71,23 +71,22 @@ export function modelRoutingMeaning(state) {
   }
 }
 
+// Parts of a model id that say how the weights are packaged, not which model it is.
+const PACKAGING = /^(?:mlx|gguf|dwq|awq|gptq|mtp|dflash\d*|\d+bit|o?q\d\w*|b?fp?16)$/i;
+const SPELLING = { uncensored: 'Uncensored', abliterated: 'Abliterated', deepseek: 'DeepSeek', minimax: 'MiniMax' };
+const ACRONYM = /^(?:glm|gpt|oss|it|vl|lfm\d*|a?\d+(?:\.\d+)?b)$/i;
+
 export function modelDisplayName(modelId) {
   const raw = cleanString(modelId);
   if (!raw || raw === 'unknown model') return 'Unknown model';
 
-  const slug = raw.split('/').pop() || raw;
-  const withoutQuantization = slug
-    .replace(/-(?:[234568]|[0-9]{2})bit$/i, '')
-    .replace(/-mlx$/i, '');
-
-  return withoutQuantization
-    .replace(/-/g, ' ')
-    .replace(/\bqwen(\d)/gi, 'Qwen$1')
-    .replace(/\bllama\b/gi, 'Llama')
-    .replace(/\binstruct\b/gi, 'Instruct')
-    .replace(/\b(\d+(?:\.\d+)?)\s*b\b/gi, '$1B')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const words = (raw.split('/').pop() || raw).split('-').filter((word) => word && !PACKAGING.test(word));
+  return words.map((word) => {
+    const known = SPELLING[word.toLowerCase()];
+    if (known) return known;
+    if (ACRONYM.test(word)) return word.toUpperCase();
+    return word[0].toUpperCase() + word.slice(1);
+  }).join(' ') || raw;
 }
 
 function normalizeModel(model) {

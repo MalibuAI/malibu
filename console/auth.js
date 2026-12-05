@@ -9,7 +9,21 @@ export function authCallbackUrl() {
   return `${location.origin}/console/auth/callback.html`;
 }
 
+const RETURN_VIEW = 'malibu.signin.view';
+
+// The console view the buyer signed in from, read once.
+export function takeReturnView() {
+  try {
+    const view = sessionStorage.getItem(RETURN_VIEW);
+    sessionStorage.removeItem(RETURN_VIEW);
+    return view;
+  } catch { return null; }
+}
+
 export function startGitHubSignIn() {
+  try {
+    sessionStorage.setItem(RETURN_VIEW, new URLSearchParams(location.search).get('view') || '');
+  } catch { /* sign-in still works, and returns to the chat */ }
   const params = new URLSearchParams({
     return_to: authCallbackUrl(),
     action: 'mint',

@@ -59,7 +59,7 @@ test('uncensored rows sort first and carry the uncensored label', () => {
     ],
   };
   const html = renderHomeModelRows(routability, RATE_CARD);
-  assert.ok(html.indexOf('GLM-5.3-Flash Uncensored') < html.indexOf('Qwen3 8B'));
+  assert.ok(html.indexOf('GLM 5.3 Flash Uncensored') < html.indexOf('Qwen3 8B'));
   assert.match(html, /data-kind="uncensored"/);
   assert.match(html, /Free in pre-beta/);
 });
