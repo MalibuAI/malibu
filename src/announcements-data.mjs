@@ -14,7 +14,7 @@ export const DEFAULT_ANNOUNCEMENTS = [
   {
     id: 'malibu-mac-app-2026-12',
     badge: 'MAC APP',
-    text: 'Redesigned Malibu for Mac: local Chat, Swarms, Coding Apps & Earn',
+    text: 'Malibu for Mac: local AI (Chat, Swarms, Models) & join the network as a node',
     href: '/#app-tour',
   },
 ];
