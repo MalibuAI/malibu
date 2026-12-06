@@ -13,6 +13,57 @@ function isIsoDay(value) {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
 
+const ALLOWED_MODALITIES = new Set(['text', 'image', 'video']);
+
+export function normalizeRouterModels(models) {
+  if (!Array.isArray(models)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const item of models) {
+    if (!item || typeof item !== 'object') continue;
+    const id = typeof item.id === 'string' ? item.id.trim() : '';
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    const name = typeof item.name === 'string' && item.name.trim() ? item.name.trim() : id;
+    const modality = ALLOWED_MODALITIES.has(item.modality) ? item.modality : 'text';
+    out.push({
+      id,
+      name,
+      modality,
+      uncensored: Boolean(item.uncensored),
+      tee: Boolean(item.tee),
+      tokens_24h: nonNegativeInt(item.tokens_24h),
+      requests_24h: nonNegativeInt(item.requests_24h),
+      tokens_total: nonNegativeInt(item.tokens_total),
+      requests_total: nonNegativeInt(item.requests_total),
+    });
+  }
+  return out;
+}
+
+export function todayPaceSummary(todayUtc) {
+  if (!todayUtc || typeof todayUtc !== 'object' || !isIsoDay(todayUtc.t)) return null;
+  const input = nonNegativeInt(todayUtc.input_tokens);
+  const output = nonNegativeInt(todayUtc.output_tokens);
+  const tokens = nonNegativeInt(todayUtc.tokens) || (input + output);
+  const requests = nonNegativeInt(todayUtc.requests);
+  const elapsedSeconds = nonNegativeInt(todayUtc.elapsed_seconds);
+  if (tokens <= 0 && requests <= 0) return null;
+  // Only project a 24h pace once at least 30 minutes of the UTC day have elapsed.
+  const projectedTokens = elapsedSeconds >= 1800 && tokens > 0
+    ? Math.round((tokens / elapsedSeconds) * 86400)
+    : null;
+  return {
+    t: todayUtc.t,
+    tokens,
+    input_tokens: input,
+    output_tokens: output,
+    requests,
+    elapsed_seconds: elapsedSeconds,
+    projected_tokens: projectedTokens,
+  };
+}
+
 function mergeDailySeries(baseSeries, routerSeries) {
   const basePoints = baseSeries && Array.isArray(baseSeries.points) ? baseSeries.points : [];
   const routerPoints = routerSeries && Array.isArray(routerSeries.points) ? routerSeries.points : [];
@@ -58,13 +109,17 @@ export function mergeRouterStats(overview, routerStats) {
   const extraOut = nonNegativeInt(routerStats.tokens_out_total);
   const extraTotal = nonNegativeInt(routerStats.tokens_total) || (extraIn + extraOut);
   const extraReqs = nonNegativeInt(routerStats.requests_total);
+  const tokens24h = nonNegativeInt(routerStats.tokens_24h);
+  const requests24h = nonNegativeInt(routerStats.requests_24h);
+  const today = todayPaceSummary(routerStats.today_utc);
+  const models = normalizeRouterModels(routerStats.models);
   const hasDaily = Boolean(
     routerStats.daily_90d &&
     Array.isArray(routerStats.daily_90d.points) &&
     routerStats.daily_90d.points.length > 0,
   );
 
-  if (!extraIn && !extraOut && !extraTotal && !extraReqs && !hasDaily) {
+  if (!extraIn && !extraOut && !extraTotal && !extraReqs && !tokens24h && !requests24h && !today && !models.length && !hasDaily) {
     return overview;
   }
 
@@ -83,6 +138,15 @@ export function mergeRouterStats(overview, routerStats) {
   if (extraReqs > 0 || 'requests_total' in baseNet) {
     network.requests_total = nonNegativeInt(baseNet.requests_total) + extraReqs;
   }
+  if (tokens24h > 0) {
+    network.tokens_24h = tokens24h;
+  }
+  if (requests24h > 0) {
+    network.requests_24h = requests24h;
+  }
+  if (models.length > 0 || 'models_serving' in baseNet) {
+    network.models_total_count = nonNegativeInt(baseNet.models_serving) + models.length;
+  }
 
   const baseTs = overview.timeseries && typeof overview.timeseries === 'object' ? overview.timeseries : null;
   const mergedDaily = hasDaily
@@ -96,6 +160,14 @@ export function mergeRouterStats(overview, routerStats) {
   return {
     ...overview,
     network,
+    router: {
+      tokens_total: extraTotal,
+      requests_total: extraReqs,
+      tokens_24h: tokens24h,
+      requests_24h: requests24h,
+      today_utc: today,
+      models,
+    },
     ...(timeseries ? { timeseries } : {}),
   };
 }

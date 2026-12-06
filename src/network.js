@@ -49,7 +49,8 @@ let latestFetchedAt = 0;
 let latestHealth = null;
 let staleTimer = null;
 let healthStaleTimer = null;
-let growthDays = DEFAULT_GROWTH_DAYS;
+let growthDays = 30;
+let activeModelFilter = 'all';
 
 function nfmt(n) {
   if (n === null || n === undefined || Number.isNaN(n)) return '—';
@@ -147,16 +148,46 @@ function hideCardWhen(name, shouldHide) {
 
 function paintOverview(data) {
   const n = data.network || {};
+  const router = data.router || {};
 
   paintMetric('tokens_served_total', nfmt(n.tokens_served_total));
   paintMetric('requests_total', nfmt(n.requests_total));
   paintMetric('nodes_online', nfmt(n.nodes_online));
   paintMetric('bandwidth_gb_per_s', nfmt(n.bandwidth_gb_per_s));
+  paintMetric('network_power_kw', n.network_power_kw != null ? fmtDecimal(n.network_power_kw, 2) : '—');
 
   paintMetric('gpu_cores_total', nfmt(n.gpu_cores_total));
   paintMetric('cpu_cores_total', nfmt(n.cpu_cores_total));
   paintMetric('unified_ram_gb_total', nfmt(n.unified_ram_gb_total));
   paintMetric('models_serving', nfmt(n.models_serving));
+
+  const tok24 = Number(n.tokens_24h || router.tokens_24h || 0);
+  const req24 = Number(n.requests_24h || router.requests_24h || 0);
+  paintMetric('tokens_24h', tok24 > 0 ? nfmt(tok24) : '—');
+  const pill24 = document.querySelector('[data-metric="tokens_24h_pill"]');
+  if (pill24) {
+    if (tok24 > 0) {
+      pill24.textContent = '+' + nfmt(tok24) + ' / 24h';
+      pill24.hidden = false;
+    } else {
+      pill24.hidden = true;
+    }
+  }
+  const runRateSub = document.querySelector('[data-metric="run_rate_sub"]');
+  if (runRateSub) {
+    runRateSub.textContent = tok24 > 0
+      ? '~' + nfmt(tok24 * 30) + '/mo pace · ' + nfmt(req24) + ' req'
+      : 'Live router velocity';
+  }
+
+  const macModelsCount = latestHealth?.models?.length ?? Number(n.models_serving || 0);
+  const routerModelsCount = Array.isArray(router.models) ? router.models.length : 0;
+  const totalModels = Number(n.models_total_count || (macModelsCount + routerModelsCount));
+  paintMetric('models_total_count', totalModels > 0 ? nfmt(totalModels) : '—');
+  const splitSub = document.querySelector('[data-metric="models_split_sub"]');
+  if (splitSub && (macModelsCount > 0 || routerModelsCount > 0)) {
+    splitSub.textContent = nfmt(macModelsCount) + ' Apple Silicon · ' + nfmt(routerModelsCount) + ' Malibu Router';
+  }
 
   paintMetric('tokens_in_total', nfmt(n.tokens_in_total));
   paintMetric('tokens_out_total', nfmt(n.tokens_out_total));
@@ -195,12 +226,15 @@ function paintOverview(data) {
   if (outPctEl) outPctEl.textContent = total > 0 ? outPct.toFixed(1) + '% out' : '—';
 
   // Charts
-  paintDaily(data.timeseries && data.timeseries.daily_90d);
+  paintDaily(data.timeseries && data.timeseries.daily_90d, router.today_utc || null);
   paintRpm(data.timeseries && data.timeseries.rpm_30m);
   paintTpm(data.timeseries && data.timeseries.tpm_30m);
 
   // Per-request decode speed (the single-stream number, opposite of aggregate).
   paintDecodeSpeed(n.decode_tok_s);
+
+  // Unified models catalog (Apple Silicon + Malibu Router)
+  renderUnifiedModels();
 }
 
 // Minimum decode samples before an honest median + range can be shown. Below
@@ -312,12 +346,37 @@ function drawGrid(gridEl, w, h, pad, lines = 4) {
   }
 }
 
-function paintDaily(series) {
+function paintDaily(series, todayUtc = null) {
   const svg = document.querySelector('[data-growth-chart]');
   if (!svg) return;
   const view = growthWindow(series, growthDays);
-  const dailyValues = view.current.map((point) => point.tokens);
-  const cumulativeValues = cumulativeTokens(view.current);
+  const pointsWithToday = view.current.map((pt) => ({ ...pt, isToday: false }));
+  const hasToday = Boolean(todayUtc && todayUtc.t && Number(todayUtc.tokens) > 0);
+  if (hasToday && !pointsWithToday.some((pt) => pt.t === todayUtc.t)) {
+    pointsWithToday.push({
+      t: todayUtc.t,
+      requests: Number(todayUtc.requests || 0),
+      tokens: Number(todayUtc.tokens || 0),
+      isToday: true,
+    });
+  }
+
+  const todayPill = document.querySelector('[data-growth-today]');
+  const todayText = document.querySelector('[data-growth-today-text]');
+  if (todayPill && todayText) {
+    if (hasToday) {
+      const pace = todayUtc.projected_tokens
+        ? ' · → ' + formatCompact(todayUtc.projected_tokens) + ' at current pace'
+        : '';
+      todayText.textContent = 'Today (UTC): ' + formatCompact(todayUtc.tokens) + ' routed' + pace;
+      todayPill.hidden = false;
+    } else {
+      todayPill.hidden = true;
+    }
+  }
+
+  const dailyValues = pointsWithToday.map((point) => point.tokens);
+  const cumulativeValues = cumulativeTokens(pointsWithToday);
   const count = dailyValues.length;
   const geo = growthChartGeometry(dailyValues, cumulativeValues);
   svg.setAttribute('viewBox', '0 0 ' + geo.width + ' ' + geo.height);
@@ -326,9 +385,9 @@ function paintDaily(series) {
   const totalEl = document.querySelector('[data-growth-total]');
   const compareEl = document.querySelector('[data-growth-compare]');
   if (titleEl) titleEl.textContent = count
-    ? 'Last ' + count + ' complete UTC ' + (count === 1 ? 'day' : 'days')
-    : 'Cumulative token volume';
-  if (totalEl) totalEl.textContent = count ? formatCompact(sumTokens(view.current)) : '—';
+    ? 'Last ' + view.current.length + ' UTC days' + (hasToday ? ' + today live' : '')
+    : 'Cumulative tokens routed';
+  if (totalEl) totalEl.textContent = count ? formatCompact(sumTokens(pointsWithToday)) : '—';
   if (compareEl) compareEl.textContent = compareText(view);
 
   const bars = svg.querySelector('[data-growth-bars]');
@@ -348,13 +407,13 @@ function paintDaily(series) {
   endLabel.textContent = '';
   endLabel.setAttribute('visibility', 'hidden');
 
-  const first = view.current[0];
-  const lastPoint = view.current[count - 1];
-  const totalText = count ? formatCompact(sumTokens(view.current)) : '';
+  const first = pointsWithToday[0];
+  const lastPoint = pointsWithToday[count - 1];
+  const totalText = count ? formatCompact(sumTokens(pointsWithToday)) : '';
   svg.setAttribute(
     'aria-label',
     count
-      ? 'Running total of ' + totalText + ' tokens from ' + formatDay(first.t) + ' to ' + formatDay(lastPoint.t) + '. The line is the running total. Bars below are each day on a separate scale. Complete UTC days; today is not included.'
+      ? 'Running total of ' + totalText + ' tokens from ' + formatDay(first.t) + ' to ' + formatDay(lastPoint.t) + '. The line is the running total. Bars below are each day on a separate scale.'
       : 'Cumulative token history is not in this snapshot.',
   );
   if (!count) return;
@@ -410,16 +469,16 @@ function paintDaily(series) {
   band.setAttribute('fill', 'rgba(75, 184, 208, 0.06)');
   bars.appendChild(band);
 
-  for (const point of geo.points) {
+  geo.points.forEach((point, i) => {
     const rect = document.createElementNS(ns, 'rect');
     rect.setAttribute('x', point.barX.toFixed(1));
     rect.setAttribute('y', point.barY.toFixed(1));
     rect.setAttribute('width', point.barWidth.toFixed(1));
     rect.setAttribute('height', point.barHeight.toFixed(1));
     rect.setAttribute('rx', String(Math.min(2, point.barWidth / 2)));
-    rect.setAttribute('fill', 'rgba(75, 184, 208, 0.82)');
+    rect.setAttribute('fill', pointsWithToday[i]?.isToday ? 'rgba(247, 107, 87, 0.92)' : 'rgba(75, 184, 208, 0.82)');
     bars.appendChild(rect);
-  }
+  });
 
   const firstPoint = geo.points[0];
   const lastGeom = geo.points[geo.points.length - 1];
@@ -442,7 +501,8 @@ function paintDaily(series) {
   const tickIdx = [...new Set([0, Math.floor((count - 1) / 2), count - 1])];
   tickIdx.forEach((i, idx) => {
     const anchor = idx === 0 ? 'start' : idx === tickIdx.length - 1 ? 'end' : 'middle';
-    addText(formatDay(view.current[i].t), geo.points[i].x, geo.axisY, { 'text-anchor': anchor });
+    const label = pointsWithToday[i]?.isToday ? 'Today' : formatDay(pointsWithToday[i].t);
+    addText(label, geo.points[i].x, geo.axisY, { 'text-anchor': anchor });
   });
 }
 
@@ -613,15 +673,82 @@ function modelStatusLabel(model, view) {
   return 'Available';
 }
 
-function paintModelHealth(view) {
+function routeBadge(text, variant) {
+  const span = document.createElement('span');
+  span.className = 'net-route-badge' + (variant ? ' net-route-badge--' + variant : '');
+  span.textContent = text;
+  return span;
+}
+
+function buildUnifiedModelList() {
+  const macModels = (latestHealth?.models || []).map((model) => ({
+    kind: 'apple_silicon',
+    id: model.modelId,
+    name: model.displayName || model.modelId,
+    modality: 'text',
+    uncensored: /uncensored|abliterated/i.test(model.modelId || ''),
+    tee: false,
+    state: model.state,
+    slotsFree: model.slotsFree,
+    slotsTotal: model.slotsTotal,
+    maxContextTokens: model.maxContextTokens,
+    routingMeaning: model.routingMeaning,
+  }));
+
+  const routerModels = (latestData?.router?.models || []).map((m) => ({
+    kind: 'router',
+    id: m.id,
+    name: m.name || m.id,
+    modality: m.modality || 'text',
+    uncensored: Boolean(m.uncensored),
+    tee: Boolean(m.tee),
+    state: 'operational',
+    tokens24h: Number(m.tokens_24h || 0),
+    requests24h: Number(m.requests_24h || 0),
+    tokensTotal: Number(m.tokens_total || 0),
+  }));
+
+  return [...macModels, ...routerModels];
+}
+
+function matchesModelFilter(item, filter) {
+  if (filter === 'all') return true;
+  if (filter === 'apple_silicon') return item.kind === 'apple_silicon';
+  if (filter === 'router') return item.kind === 'router';
+  if (filter === 'uncensored') return item.uncensored;
+  return item.modality === filter;
+}
+
+function renderUnifiedModels() {
   if (!els.healthModels) return;
+  const all = buildUnifiedModelList();
+
+  const filters = ['all', 'apple_silicon', 'router', 'text', 'image', 'video', 'uncensored'];
+  for (const f of filters) {
+    const countEl = document.querySelector(`[data-filter-count="${f}"]`);
+    if (countEl) countEl.textContent = String(all.filter((m) => matchesModelFilter(m, f)).length);
+  }
+
+  const macCount = all.filter((m) => m.kind === 'apple_silicon').length;
+  const routerCount = all.filter((m) => m.kind === 'router').length;
+  if (all.length > 0) {
+    paintMetric('models_total_count', nfmt(all.length));
+    const splitSub = document.querySelector('[data-metric="models_split_sub"]');
+    if (splitSub) splitSub.textContent = nfmt(macCount) + ' Apple Silicon · ' + nfmt(routerCount) + ' Malibu Router';
+    if (els.healthFreshness && latestHealth?.status !== 'error') {
+      els.healthFreshness.textContent =
+        nfmt(all.length) + ' models live (' + nfmt(macCount) + ' Apple Silicon · ' + nfmt(routerCount) + ' Malibu Router)';
+    }
+  }
+
+  const visible = all.filter((item) => matchesModelFilter(item, activeModelFilter));
   els.healthModels.innerHTML = '';
-  const models = view?.models || [];
-  if (els.healthModelsEmpty) els.healthModelsEmpty.hidden = models.length > 0 || view?.status === 'error';
-  for (const model of models) {
+  if (els.healthModelsEmpty) els.healthModelsEmpty.hidden = visible.length > 0;
+
+  for (const item of visible) {
     const card = document.createElement('article');
     card.className = 'net-model-card';
-    card.dataset.state = model.state;
+    card.dataset.state = item.state;
 
     const head = document.createElement('div');
     head.className = 'net-model-card-head';
@@ -629,48 +756,91 @@ function paintModelHealth(view) {
     titleRow.className = 'net-model-title-row';
     const dot = document.createElement('span');
     dot.className = 'net-model-dot';
-    dot.dataset.state = model.state;
+    dot.dataset.state = item.state;
     const title = document.createElement('h3');
-    title.textContent = model.displayName || model.modelId;
+    title.textContent = item.name;
     titleRow.appendChild(dot);
     titleRow.appendChild(title);
     head.appendChild(titleRow);
-    head.appendChild(stateChip(model.state));
+    head.appendChild(routeBadge(item.kind === 'apple_silicon' ? 'Apple Silicon' : 'Malibu Router', item.kind === 'apple_silicon' ? 'mac' : 'router'));
     card.appendChild(head);
 
-    const metrics = document.createElement('div');
-    metrics.className = 'net-model-metrics';
-    metrics.appendChild(metricLine('capacity', model.slotsFree === null && model.slotsTotal === null ? '—' : nfmt(model.slotsFree) + '/' + nfmt(model.slotsTotal)));
-    if (model.maxContextTokens !== null) metrics.appendChild(metricLine('context', nfmt(model.maxContextTokens)));
-    card.appendChild(metrics);
-
-    const load = document.createElement('div');
-    load.className = 'net-model-capacity-bar';
-    const total = Number(model.slotsTotal);
-    const free = Number(model.slotsFree);
-    const fillPct = Number.isFinite(total) && total > 0 && Number.isFinite(free)
-      ? Math.max(0, Math.min(100, (free / total) * 100))
-      : 0;
-    load.style.setProperty('--capacity-pct', fillPct + '%');
-    load.dataset.state = model.state;
-    load.setAttribute('role', 'meter');
-    load.setAttribute('aria-label', (model.displayName || model.modelId) + ' available capacity');
-    if (Number.isFinite(total) && total > 0) {
-      load.setAttribute('aria-valuemin', '0');
-      load.setAttribute('aria-valuemax', String(total));
-      load.setAttribute('aria-valuenow', Number.isFinite(free) ? String(Math.max(0, free)) : '0');
+    const badges = document.createElement('div');
+    badges.className = 'net-badge-row';
+    badges.appendChild(routeBadge(item.modality, ''));
+    if (item.uncensored) badges.appendChild(routeBadge('Uncensored', 'uncensored'));
+    if (item.tee) badges.appendChild(routeBadge('TEE', 'tee'));
+    if (item.kind === 'apple_silicon' && item.maxContextTokens !== null) {
+      badges.appendChild(routeBadge(nfmt(item.maxContextTokens) + ' ctx', ''));
     }
-    const fill = document.createElement('span');
-    load.appendChild(fill);
-    card.appendChild(load);
+    card.appendChild(badges);
 
-    const meaning = document.createElement('p');
-    meaning.className = 'net-model-status-copy';
-    meaning.innerHTML = '<span>Now</span><strong></strong>';
-    meaning.querySelector('strong').textContent = model.routingMeaning;
-    card.appendChild(meaning);
+    if (item.kind === 'apple_silicon') {
+      const metrics = document.createElement('div');
+      metrics.className = 'net-model-metrics';
+      metrics.appendChild(metricLine('slots', item.slotsFree === null && item.slotsTotal === null ? '—' : nfmt(item.slotsFree) + '/' + nfmt(item.slotsTotal)));
+      card.appendChild(metrics);
+
+      const load = document.createElement('div');
+      load.className = 'net-model-capacity-bar';
+      const total = Number(item.slotsTotal);
+      const free = Number(item.slotsFree);
+      const fillPct = Number.isFinite(total) && total > 0 && Number.isFinite(free)
+        ? Math.max(0, Math.min(100, (free / total) * 100))
+        : 0;
+      load.style.setProperty('--capacity-pct', fillPct + '%');
+      load.dataset.state = item.state;
+      load.setAttribute('role', 'meter');
+      load.setAttribute('aria-label', item.name + ' available capacity');
+      if (Number.isFinite(total) && total > 0) {
+        load.setAttribute('aria-valuemin', '0');
+        load.setAttribute('aria-valuemax', String(total));
+        load.setAttribute('aria-valuenow', Number.isFinite(free) ? String(Math.max(0, free)) : '0');
+      }
+      const fill = document.createElement('span');
+      load.appendChild(fill);
+      card.appendChild(load);
+    }
+
+    const foot = document.createElement('div');
+    foot.className = 'net-model-foot';
+    const vol = document.createElement('span');
+    if (item.kind === 'router') {
+      if (item.tokens24h > 0) {
+        vol.textContent = '24h routed: ' + nfmt(item.tokens24h) + ' tok';
+      } else if (item.requests24h > 0) {
+        vol.textContent = '24h routed: ' + nfmt(item.requests24h) + ' req';
+      } else {
+        vol.textContent = 'Routed live';
+      }
+    } else {
+      vol.textContent = item.routingMeaning || 'Available';
+    }
+    const link = document.createElement('a');
+    link.href = '/console/?mode=agent';
+    link.textContent = 'Console →';
+    foot.appendChild(vol);
+    foot.appendChild(link);
+    card.appendChild(foot);
+
     els.healthModels.appendChild(card);
   }
+}
+
+function bindModelFilters() {
+  document.querySelectorAll('[data-model-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeModelFilter = btn.getAttribute('data-model-filter') || 'all';
+      document.querySelectorAll('[data-model-filter]').forEach((other) => {
+        other.setAttribute('aria-pressed', other === btn ? 'true' : 'false');
+      });
+      renderUnifiedModels();
+    });
+  });
+}
+
+function paintModelHealth() {
+  renderUnifiedModels();
 }
 
 function paintMethodology(view) {
@@ -846,85 +1016,8 @@ if (els.refresh) {
 
 setInterval(updateUpdatedLabel, 15000);
 
-// ---- Verify-a-receipt demo -------------------------------------------------
-// Runs a REAL Ed25519 sign + verify in the browser over a sample receipt tuple
-// — the Ed25519 primitive behind every Malibu receipt. NOTE: production receipts
-// canonicalize with RFC 8785 (JCS) and carry trust/hash checks, so this is a
-// demonstration of the signature scheme, not a byte-for-byte `malibu-verify`
-// run. The keypair is ephemeral and the tuple is a sample: not production
-// traffic, and it attests provenance + integrity only (not that the answer is
-// correct — that is TOPLOC, planned v1).
-(function initVerifyDemo() {
-  const btn = document.querySelector('[data-verify-run]');
-  const panel = document.querySelector('[data-verify-demo]');
-  const statusEl = document.querySelector('[data-verify-status]');
-  const tupleEl = document.querySelector('[data-verify-tuple]');
-  if (!btn || !panel || !tupleEl) return;
-
-  const toHex = (buf) =>
-    [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
-
-  async function sha256Hex(str) {
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
-    return toHex(digest);
-  }
-
-  function setStatus(text, state) {
-    if (!statusEl) return;
-    statusEl.textContent = text;
-    statusEl.dataset.state = state || '';
-  }
-
-  async function run() {
-    panel.hidden = false;
-    btn.disabled = true;
-    setStatus('running…', 'running');
-    try {
-      const [promptHash, outputHash, modelHash] = await Promise.all([
-        sha256Hex('Summarize the Malibu litepaper in one line.'),
-        sha256Hex('A verifiable inference network on idle Apple silicon.'),
-        sha256Hex('Qwen3 8B'),
-      ]);
-
-      const keyPair = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
-      const providerPubkey = toHex(await crypto.subtle.exportKey('raw', keyPair.publicKey));
-
-      // v0.3 tuple, canonicalized in fixed field order.
-      const fields = [
-        ['model_hash', 'sha256:' + modelHash],
-        ['model_id', 'qwen3-8b'],
-        ['prompt_hash', 'sha256:' + promptHash],
-        ['output_hash', 'sha256:' + outputHash],
-        ['provider_pubkey', providerPubkey],
-        ['receipt_version', '0.3.3'],
-        ['tokens_out', '12'],
-        ['ttft_ms', '214'],
-        ['unix_ts', String(Math.floor(Date.now() / 1000))],
-      ];
-      const msg = new TextEncoder().encode(fields.map(([k, v]) => k + '=' + v).join('\n'));
-      const sig = await crypto.subtle.sign({ name: 'Ed25519' }, keyPair.privateKey, msg);
-      const ok = await crypto.subtle.verify({ name: 'Ed25519' }, keyPair.publicKey, sig, msg);
-
-      const short = (v) => (v.length > 44 ? v.slice(0, 41) + '…' : v);
-      tupleEl.textContent =
-        fields.map(([k, v]) => k.padEnd(16) + short(v)).join('\n') +
-        '\n' + 'signature'.padEnd(16) + short(toHex(sig));
-      setStatus(ok ? 'signature valid ✓' : 'signature invalid ✕', ok ? 'ok' : 'bad');
-    } catch {
-      // Ed25519 in WebCrypto isn't available in every browser — the CLI still verifies.
-      tupleEl.textContent =
-        'Ed25519 verification is not available in this browser.\n' +
-        'Run `malibu-verify` on any X-Malibu-Receipt header to check it offline.';
-      setStatus('use malibu-verify', 'bad');
-    } finally {
-      btn.disabled = false;
-    }
-  }
-
-  btn.addEventListener('click', run);
-})();
-
 bindGrowthWindows();
 bindLivePanel();
+bindModelFilters();
 fetchAll();
 startPolling();
