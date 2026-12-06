@@ -226,3 +226,24 @@ test('public pages, src modules, and docs contain zero forbidden supplier or res
   }
   assert.deepEqual(hits, []);
 });
+
+test('Malibu app walkthrough screenshots and GIF exist and are wired into / and /host/', () => {
+  const stems = ['chat', 'swarms', 'apps', 'models', 'earn'];
+  for (const stem of stems) {
+    const webp = join(process.cwd(), 'public', 'images', 'app', `malibu-app-${stem}.webp`);
+    const png = join(process.cwd(), 'public', 'images', 'app', `malibu-app-${stem}.png`);
+    assert.ok(statSync(webp).size > 5000, `missing or empty ${webp}`);
+    assert.ok(statSync(png).size > 10000, `missing or empty ${png}`);
+  }
+  const gif = join(process.cwd(), 'public', 'images', 'app', 'malibu-app-walkthrough.gif');
+  assert.ok(statSync(gif).size > 50000, 'missing or empty walkthrough GIF');
+
+  for (const page of ['index.html', 'host/index.html']) {
+    const html = readFileSync(join(process.cwd(), page), 'utf8');
+    assert.match(html, /data-app-tour/);
+    assert.match(html, /\/images\/app\/malibu-app-walkthrough\.gif/);
+    for (const stem of stems) {
+      assert.match(html, new RegExp(`/images/app/malibu-app-${stem}\\.(webp|png)`));
+    }
+  }
+});

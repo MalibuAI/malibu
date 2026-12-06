@@ -3311,4 +3311,196 @@ nav[data-nav-pill] .nav-links a { white-space: nowrap; }
   .topo-edge { animation: none; }
   .rr-stage { transition: none; }
   .copy-icon-stack svg { transition: none; }
+  .app-tour-frame { transition: none; }
+}
+
+/* Malibu for Mac Interactive Walkthrough (#app-tour & /host/ .app-preview) */
+.app-preview {
+  max-width: 1080px;
+  margin: clamp(44px, 7vw, 72px) auto 0;
+  padding: 0 clamp(28px, 5vw, 64px);
+  text-align: left;
+}
+
+.app-tour-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.app-tour-head h2 {
+  margin-bottom: 10px;
+}
+
+.app-tour-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.app-tour-toggle,
+.app-tour-gif-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  border: 1px solid rgba(250, 251, 255, 0.2);
+  background: rgba(250, 251, 255, 0.04);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(250, 251, 255, 0.86);
+  transition: background-color 140ms ease-out, border-color 140ms ease-out, transform 120ms var(--ease-out);
+}
+
+.app-tour-toggle:hover,
+.app-tour-gif-link:hover {
+  border-color: rgba(250, 251, 255, 0.44);
+  background: rgba(250, 251, 255, 0.1);
+  color: #FAFBFF;
+}
+
+.app-tour-toggle[aria-pressed="true"] {
+  border-color: rgba(255, 198, 41, 0.45);
+  color: #FFC629;
+}
+
+.app-tour-toggle:active,
+.app-tour-gif-link:active,
+.app-tour-tab:active {
+  transform: scale(0.97);
+}
+
+.app-tour-shell {
+  margin-top: 24px;
+  padding: 18px;
+  border-radius: 20px;
+  border: 1px solid rgba(250, 251, 255, 0.14);
+  background: rgba(12, 58, 69, 0.56);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.app-tour-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.app-tour-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  border: 1px solid rgba(250, 251, 255, 0.16);
+  background: rgba(250, 251, 255, 0.04);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: rgba(250, 251, 255, 0.8);
+  transition: background-color 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out, transform 120ms var(--ease-out);
+}
+
+.app-tour-tab-num {
+  font-size: 10px;
+  color: rgba(255, 198, 41, 0.88);
+}
+
+.app-tour-tab:hover {
+  border-color: rgba(250, 251, 255, 0.36);
+  color: #FAFBFF;
+}
+
+.app-tour-tab[aria-selected="true"] {
+  background: #FAFBFF;
+  border-color: #FAFBFF;
+  color: #101D29;
+  font-weight: 600;
+}
+
+.app-tour-tab[aria-selected="true"] .app-tour-tab-num {
+  color: #C73E2C;
+}
+
+.app-tour-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(250, 251, 255, 0.12);
+  background: #1B1B1B;
+  box-shadow: 0 24px 64px -32px rgba(0, 0, 0, 0.72);
+}
+
+.app-tour-frame {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 260ms var(--ease-out);
+}
+
+.app-tour-frame.is-active {
+  opacity: 1;
+  pointer-events: auto;
+  z-index: 2;
+}
+
+.app-tour-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.app-tour-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+
+.app-tour-caption {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: rgba(250, 251, 255, 0.86);
+  max-width: 66ch;
+}
+
+.app-tour-note {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: rgba(250, 251, 255, 0.62);
+}
+
+@media (max-width: 760px) {
+  .app-tour-shell {
+    padding: 12px;
+    border-radius: 16px;
+  }
+  .app-tour-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: thin;
+  }
+  .app-tour-tab {
+    flex-shrink: 0;
+  }
 }

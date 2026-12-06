@@ -410,6 +410,121 @@ function initTopology() {
   setMode('all');
 }
 
+// ---------------------------------------------------------------------------
+// 4. Malibu for Mac App Walkthrough (#app-tour on / and .app-preview on /host/)
+// ---------------------------------------------------------------------------
+
+const APP_TOUR_CAPTIONS = {
+  chat: 'Quiet local chat with tool calls, Agent mode, Knowledge, and Web search — zero telemetry leaves your Mac.',
+  swarms: 'Multi-stage Flow DAGs (research → draft_a, draft_b → reviewer) orchestrate parallel agent seats on Apple Silicon.',
+  apps: 'Point Claude Code, Codex, OpenCode, Cursor, Pi, Hermes, Crush, or Goose at This Mac or the Malibu Network in one click.',
+  models: 'Inspect resident MLX weights, unified memory footprint, and live catalog rates — switch models without re-downloading.',
+  earn: 'Serve verified network requests when your Mac is idle, track USDC credits and points, and pause customer work in one click.',
+};
+
+export function initAppTour(root = document) {
+  const containers = [...root.querySelectorAll('[data-app-tour]')];
+  if (!containers.length) return;
+
+  for (const container of containers) {
+    if (container.dataset.appTourBound === 'true') continue;
+    container.dataset.appTourBound = 'true';
+
+    const tabs = [...container.querySelectorAll('[data-app-tour-tab]')];
+    const frames = [...container.querySelectorAll('[data-app-tour-frame]')];
+    const captionEl = container.querySelector('[data-app-tour-caption]');
+    const toggleBtn = container.querySelector('[data-app-tour-toggle]');
+    if (!tabs.length || !frames.length) continue;
+
+    let activeIdx = Math.max(0, tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true'));
+    let autoplay = !REDUCED_MOTION;
+    let timer = null;
+
+    const updateToggle = () => {
+      if (!toggleBtn) return;
+      toggleBtn.setAttribute('aria-pressed', autoplay ? 'true' : 'false');
+      toggleBtn.textContent = autoplay ? 'Pause tour' : 'Play tour';
+      container.dataset.autoplay = autoplay ? 'on' : 'off';
+    };
+
+    const selectIndex = (nextIdx) => {
+      activeIdx = ((nextIdx % tabs.length) + tabs.length) % tabs.length;
+      const activeKey = tabs[activeIdx]?.dataset.appTourTab || 'chat';
+      tabs.forEach((tab, idx) => {
+        const on = idx === activeIdx;
+        tab.setAttribute('aria-selected', on ? 'true' : 'false');
+        tab.tabIndex = on ? 0 : -1;
+      });
+      frames.forEach((frame) => {
+        const on = frame.dataset.appTourFrame === activeKey;
+        frame.classList.toggle('is-active', on);
+        frame.setAttribute('aria-hidden', on ? 'false' : 'true');
+      });
+      if (captionEl) {
+        captionEl.textContent = APP_TOUR_CAPTIONS[activeKey] || '';
+      }
+    };
+
+    const stopTimer = () => {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+    };
+
+    const startTimer = () => {
+      stopTimer();
+      if (!autoplay) return;
+      timer = setInterval(() => {
+        selectIndex(activeIdx + 1);
+      }, 4500);
+    };
+
+    tabs.forEach((tab, idx) => {
+      tab.addEventListener('click', () => {
+        autoplay = false;
+        updateToggle();
+        stopTimer();
+        selectIndex(idx);
+      });
+      tab.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          autoplay = false;
+          updateToggle();
+          stopTimer();
+          selectIndex(idx + 1);
+          tabs[activeIdx]?.focus();
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          autoplay = false;
+          updateToggle();
+          stopTimer();
+          selectIndex(idx - 1);
+          tabs[activeIdx]?.focus();
+        }
+      });
+    });
+
+    toggleBtn?.addEventListener('click', () => {
+      autoplay = !autoplay;
+      updateToggle();
+      if (autoplay) startTimer();
+      else stopTimer();
+    });
+
+    container.addEventListener('mouseenter', stopTimer);
+    container.addEventListener('mouseleave', () => { if (autoplay) startTimer(); });
+    container.addEventListener('focusin', stopTimer);
+    container.addEventListener('focusout', () => { if (autoplay) startTimer(); });
+
+    selectIndex(activeIdx);
+    updateToggle();
+    startTimer();
+  }
+}
+
 initComparator();
 initPlayground();
 initTopology();
+initAppTour();

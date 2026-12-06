@@ -291,6 +291,59 @@
     </div>
   </section>
 
+  <section class="app-preview" aria-label="Inside Malibu for Mac">
+    <div data-app-tour>
+      <div class="app-tour-head">
+        <div>
+          <h2 style="margin-top:0;">Inside the redesigned Malibu app.</h2>
+          <p class="home-strip-lead" style="margin-bottom: 0;">Walk through local uncensored Chat, multi-seat Swarms, Coding Apps, resident MLX Models, and the Earn dashboard before you install.</p>
+        </div>
+        <div class="app-tour-actions">
+          <button type="button" class="app-tour-toggle" data-app-tour-toggle aria-pressed="true">Pause tour</button>
+          <a href="/images/app/malibu-app-walkthrough.gif" target="_blank" rel="noopener" class="app-tour-gif-link">Animated GIF ↗</a>
+        </div>
+      </div>
+
+      <div class="app-tour-shell">
+        <div class="app-tour-tabs" role="tablist" aria-label="Malibu app walkthrough">
+          <button type="button" role="tab" aria-selected="true" class="app-tour-tab" data-app-tour-tab="chat"><span class="app-tour-tab-num">01</span>Chat</button>
+          <button type="button" role="tab" aria-selected="false" class="app-tour-tab" data-app-tour-tab="swarms"><span class="app-tour-tab-num">02</span>Swarms</button>
+          <button type="button" role="tab" aria-selected="false" class="app-tour-tab" data-app-tour-tab="apps"><span class="app-tour-tab-num">03</span>Coding Apps</button>
+          <button type="button" role="tab" aria-selected="false" class="app-tour-tab" data-app-tour-tab="models"><span class="app-tour-tab-num">04</span>Local Models</button>
+          <button type="button" role="tab" aria-selected="false" class="app-tour-tab" data-app-tour-tab="earn"><span class="app-tour-tab-num">05</span>Earn</button>
+        </div>
+
+        <div class="app-tour-stage">
+          <picture class="app-tour-frame is-active" data-app-tour-frame="chat">
+            <source srcset="/images/app/malibu-app-chat.webp" type="image/webp" />
+            <img src="/images/app/malibu-app-chat.png" width="1280" height="800" loading="eager" alt="Malibu for Mac Chat screen." />
+          </picture>
+          <picture class="app-tour-frame" data-app-tour-frame="swarms" aria-hidden="true">
+            <source srcset="/images/app/malibu-app-swarms.webp" type="image/webp" />
+            <img src="/images/app/malibu-app-swarms.png" width="1280" height="800" loading="lazy" alt="Malibu for Mac Automations Swarms screen." />
+          </picture>
+          <picture class="app-tour-frame" data-app-tour-frame="apps" aria-hidden="true">
+            <source srcset="/images/app/malibu-app-apps.webp" type="image/webp" />
+            <img src="/images/app/malibu-app-apps.png" width="1280" height="800" loading="lazy" alt="Malibu for Mac Coding Apps integration screen." />
+          </picture>
+          <picture class="app-tour-frame" data-app-tour-frame="models" aria-hidden="true">
+            <source srcset="/images/app/malibu-app-models.webp" type="image/webp" />
+            <img src="/images/app/malibu-app-models.png" width="1280" height="800" loading="lazy" alt="Malibu for Mac Local Models screen." />
+          </picture>
+          <picture class="app-tour-frame" data-app-tour-frame="earn" aria-hidden="true">
+            <source srcset="/images/app/malibu-app-earn.webp" type="image/webp" />
+            <img src="/images/app/malibu-app-earn.png" width="1280" height="800" loading="lazy" alt="Malibu for Mac Earn dashboard screen." />
+          </picture>
+        </div>
+
+        <div class="app-tour-foot">
+          <p class="app-tour-caption" data-app-tour-caption aria-live="polite">Quiet local chat with tool calls, Agent mode, Knowledge, and Web search — zero telemetry leaves your Mac.</p>
+          <span class="app-tour-note">macOS 14+ · Apple Silicon</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section class="fit" aria-label="Mac model fit preview">
     <div class="fit-panel">
       <div>
@@ -459,6 +512,8 @@
   const { loadPublicMalibuRelease } = await import('/j/release.mjs');
   const { enrichCompatibilityWithCanIRunSpeeds, evaluateHostCompatibility } = await import('/j/host-compatibility.mjs');
   const { hostFitProfileText, hostFitSourceText, renderHostFitResults } = await import('/j/host-fit-render.mjs');
+  const { initAppTour } = await import('/src/home-router.mjs');
+  initAppTour();
   const release = await loadPublicMalibuRelease();
   const dl = document.getElementById('mac-download');
   const ver = document.getElementById('mac-version');
