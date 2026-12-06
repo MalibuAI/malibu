@@ -87,6 +87,21 @@ export const MODEL_CATALOG = Object.freeze([
     },
   },
   {
+    slug: 'openuncensored/inkling-2-mini-uncensored',
+    name: 'Inkling 2 Mini Uncensored',
+    kind: 'uncensored',
+    serveIds: ['aug11/Inkling-2-Mini-oQ4e-mtp-uncensored'],
+    minRamGb: 28,
+    capabilities: ['reasoning', 'tools'],
+    summary: 'Thinking Machines Inkling 2 Mini with refusal vectors removed (abliterated). 26.4B total, 3.4B active MoE.',
+    provenance: {
+      mlx: 'aug11/Inkling-2-Mini-oQ4e-mtp-uncensored',
+      mlxNote: 'MLX oQ4e MTP uncensored conversion in signed catalog',
+      base: 'thinkingmachines/Inkling-2-Mini',
+      license: 'Apache-2.0, plus the Thinking Machines Model Acceptable Use Policy',
+    },
+  },
+  {
     slug: 'thinkingmachines/inkling-2-mini',
     name: 'Inkling 2 Mini',
     kind: 'stock',
@@ -186,14 +201,20 @@ function fmtUsd(value) {
 export function listPrice(rateCard, slug) {
   const rows = rateCard?.rows;
   if (!rows || !slug) return null;
-  const row = rows[slug] || rows[slug.replace(/^[^/]+\//, '')];
+  const bare = slug.replace(/^[^/]+\//, '');
+  const row = rows[slug] || rows[bare] || rows[bare.replace(/^google-/, '')];
   if (!row) return null;
   const promptNum = usdPerMtok(row.prompt_rate_per_mtok, rateCard.usd_per_million_credits);
   const completionNum = usdPerMtok(row.completion_rate_per_mtok, rateCard.usd_per_million_credits);
   const prompt = fmtUsd(promptNum);
   const completion = fmtUsd(completionNum);
   if (!prompt || !completion) return null;
-  return { prompt, completion };
+  if (row.prompt_cache_hit_rate_per_mtok == null) {
+    return { prompt, completion };
+  }
+  const cachedNum = usdPerMtok(row.prompt_cache_hit_rate_per_mtok, rateCard.usd_per_million_credits);
+  const cached = fmtUsd(cachedNum);
+  return cached ? { prompt, completion, cached } : { prompt, completion };
 }
 
 function num(value) {
@@ -370,7 +391,76 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, includ
     if (teeDiff !== 0) return teeDiff;
     const volDiff = (b.tokens24h || 0) - (a.tokens24h || 0);
     if (volDiff !== 0) return volDiff;
-    return (b.minRamGb ?? 0) - (a.minRamGb ?? 0);
+    const ramDiff = (b.minRamGb ?? 0) - (a.minRamGb ?? 0);
+    if (ramDiff !== 0) return ramDiff;
+    return a.name.localeCompare(b.name);
+  });
+
+  return items;
+}
+
+function canonicalPricingKey(slug) {
+  return String(slug || '').toLowerCase().replace(/^[^/]+\//, '').replace(/^google-/, '');
+}
+
+// Complete pricing catalog merging live Apple Silicon routability, signed MLX
+// entries, live Router/TEE models, and every distinct model row from rateCard.
+export function buildPricingCatalog({ routability, routerStats, rateCard } = {}) {
+  const items = buildUnifiedCatalog({ routability, routerStats, rateCard, includeOffline: true });
+  const seenKeys = new Set();
+  for (const it of items) {
+    seenKeys.add(it.id.toLowerCase());
+    seenKeys.add(canonicalPricingKey(it.id));
+  }
+
+  for (const slug of Object.keys(rateCard?.rows || {})) {
+    if (slug === 'default') continue;
+    const lower = slug.toLowerCase();
+    const canon = canonicalPricingKey(slug);
+    if (seenKeys.has(lower) || seenKeys.has(canon)) continue;
+    seenKeys.add(lower);
+    seenKeys.add(canon);
+
+    const price = listPrice(rateCard, slug);
+    const kind = /uncensored|abliterated|dolphin/i.test(slug) ? 'uncensored' : 'stock';
+    items.push({
+      id: slug,
+      serveId: slug,
+      name: modelDisplayName(slug),
+      source: 'apple_silicon',
+      kind,
+      tee: false,
+      modality: 'text',
+      status: 'off',
+      routableProviders: 0,
+      servingProviders: 0,
+      slotsFree: null,
+      slotsTotal: null,
+      maxContextTokens: null,
+      tokens24h: 0,
+      requests24h: 0,
+      minRamGb: null,
+      smallestMacGb: null,
+      capabilities: ['chat'],
+      price,
+      summary: 'Listed open-weight model with published per-token pricing across Malibu nodes.',
+      provenance: null,
+    });
+  }
+
+  const statusRank = (s) => (s === 'live' ? 0 : s === 'busy' ? 1 : 2);
+  items.sort((a, b) => {
+    const kindDiff = (a.kind === 'uncensored' ? 0 : 1) - (b.kind === 'uncensored' ? 0 : 1);
+    if (kindDiff !== 0) return kindDiff;
+    const statusDiff = statusRank(a.status) - statusRank(b.status);
+    if (statusDiff !== 0) return statusDiff;
+    const teeDiff = (a.tee ? 0 : 1) - (b.tee ? 0 : 1);
+    if (teeDiff !== 0) return teeDiff;
+    const volDiff = (b.tokens24h || 0) - (a.tokens24h || 0);
+    if (volDiff !== 0) return volDiff;
+    const ramDiff = (b.minRamGb ?? 0) - (a.minRamGb ?? 0);
+    if (ramDiff !== 0) return ramDiff;
+    return a.name.localeCompare(b.name);
   });
 
   return items;
@@ -463,8 +553,54 @@ function routeBadgesHtml(item) {
 }
 
 function listPriceText(price) {
-  if (!price) return 'See /v1/rate-card';
+  if (!price) return 'Free in pre-beta';
   return `${price.prompt} in · ${price.completion} out / 1M`;
+}
+
+function parseUsdNum(usdStr) {
+  if (!usdStr) return NaN;
+  const n = Number(String(usdStr).replace(/^\$/, ''));
+  return Number.isFinite(n) ? n : NaN;
+}
+
+function itemSearchBlob(item) {
+  const p = item.provenance;
+  return [
+    item.name,
+    item.id,
+    item.serveId,
+    item.summary,
+    item.kind,
+    item.modality,
+    item.tee ? 'tee nvidia confidential' : '',
+    item.source === 'apple_silicon' ? 'apple silicon mac mlx' : 'malibu router',
+    p?.weights || '',
+    p?.mlx || '',
+    p?.base || '',
+    p?.license || '',
+  ].join(' ').toLowerCase();
+}
+
+function detailsHtmlFor(item) {
+  const p = item.provenance;
+  if (!p) return '';
+  let provRows = '';
+  if (p.weights) {
+    provRows += `<dt>Weights</dt><dd>${hfLink(p.weights)}${p.weightsNote ? `<br><span class="note">${escapeHtml(p.weightsNote)}</span>` : ''}</dd>`;
+  }
+  if (p.mlx) {
+    const revNote = p.revision ? ` · revision <code>${escapeHtml(p.revision.slice(0, 12))}</code>` : '';
+    provRows += `<dt>MLX build</dt><dd>${hfLink(p.mlx)}${p.mlxNote || revNote ? `<br><span class="note">${escapeHtml(p.mlxNote || '')}${revNote}</span>` : ''}</dd>`;
+  }
+  if (p.base) {
+    provRows += `<dt>Base model</dt><dd>${hfLink(p.base)}</dd>`;
+  }
+  if (p.license) {
+    provRows += `<dt>License</dt><dd>${escapeHtml(p.license)}</dd>`;
+  }
+  return provRows
+    ? `<details class="model-provenance"><summary>Weights, MLX build &amp; license</summary><dl class="model-provenance-dl">${provRows}</dl></details>`
+    : '';
 }
 
 function factRows(item) {
@@ -522,9 +658,8 @@ function copyIconSvg() {
 }
 
 export function renderModelCards(routability, rateCard, routerStats = null) {
-  const items = buildUnifiedCatalog({ routability, routerStats, rateCard, includeOffline: true });
+  const items = buildPricingCatalog({ routability, routerStats, rateCard });
   return items.map((item) => {
-    const p = item.provenance;
     const caps = item.capabilities.length ? item.capabilities.join(', ') : 'chat';
     const consoleHref = `/console/?model=${encodeURIComponent(item.id)}`;
     const privacyText = item.source === 'router'
@@ -533,46 +668,12 @@ export function renderModelCards(routability, rateCard, routerStats = null) {
         : 'Routed endpoint (check Privacy Policy)')
       : 'Local Mac app stays local; network Macs see plaintext';
 
-    let detailsHtml = '';
-    if (p) {
-      let provRows = '';
-      if (p.weights) {
-        provRows += `<dt>Weights</dt><dd>${hfLink(p.weights)}${p.weightsNote ? `<br><span class="note">${escapeHtml(p.weightsNote)}</span>` : ''}</dd>`;
-      }
-      if (p.mlx) {
-        const revNote = p.revision ? ` · revision <code>${escapeHtml(p.revision.slice(0, 12))}</code>` : '';
-        provRows += `<dt>MLX build</dt><dd>${hfLink(p.mlx)}${p.mlxNote || revNote ? `<br><span class="note">${escapeHtml(p.mlxNote || '')}${revNote}</span>` : ''}</dd>`;
-      }
-      if (p.base) {
-        provRows += `<dt>Base model</dt><dd>${hfLink(p.base)}</dd>`;
-      }
-      if (p.license) {
-        provRows += `<dt>License</dt><dd>${escapeHtml(p.license)}</dd>`;
-      }
-      if (provRows) {
-        detailsHtml = `<details class="model-provenance"><summary>Weights, MLX build &amp; license</summary><dl class="model-provenance-dl">${provRows}</dl></details>`;
-      }
-    }
-
-    const searchBlob = [
-      item.name,
-      item.id,
-      item.serveId,
-      item.summary,
-      item.kind,
-      item.modality,
-      item.tee ? 'tee nvidia confidential' : '',
-      item.source === 'apple_silicon' ? 'apple silicon mac mlx' : 'malibu router',
-      p?.weights || '',
-      p?.mlx || '',
-      p?.base || '',
-      p?.license || '',
-    ].join(' ').toLowerCase();
-
-    const parsedPrice = item.price?.completion
-      ? Number(String(item.price.completion).replace(/^\$/, ''))
-      : NaN;
-    const priceAttr = Number.isFinite(parsedPrice) ? parsedPrice : 99999;
+    const detailsHtml = detailsHtmlFor(item);
+    const searchBlob = itemSearchBlob(item);
+    const parsedOut = parseUsdNum(item.price?.completion);
+    const parsedIn = parseUsdNum(item.price?.prompt);
+    const priceAttr = Number.isFinite(parsedOut) ? parsedOut : 99999;
+    const priceInAttr = Number.isFinite(parsedIn) ? parsedIn : 99999;
 
     return `<article class="model-card" id="${escapeHtml(item.id.replace(/[^a-z0-9]+/gi, '-'))}"`
       + ` data-model-slug="${escapeHtml(item.id)}"`
@@ -583,6 +684,7 @@ export function renderModelCards(routability, rateCard, routerStats = null) {
       + ` data-live="${item.status !== 'off' ? 'true' : 'false'}"`
       + ` data-ram="${item.minRamGb ?? 99999}"`
       + ` data-price="${priceAttr}"`
+      + ` data-price-in="${priceInAttr}"`
       + ` data-vol="${item.tokens24h || 0}"`
       + ` data-search="${escapeHtml(searchBlob)}">`
       + `<header class="model-card-head"><div><h2>${escapeHtml(item.name)}</h2><div class="model-badges">${routeBadgesHtml(item)}</div></div></header>`
@@ -601,13 +703,81 @@ export function renderModelCards(routability, rateCard, routerStats = null) {
       + (item.slotsTotal != null && item.slotsTotal > 0
         ? `<dt>Live slots</dt><dd>${escapeHtml(`${item.slotsFree ?? 0}/${item.slotsTotal} free`)}${item.maxContextTokens ? ` · ${escapeHtml(compactNum(item.maxContextTokens))} ctx` : ''}</dd>`
         : '')
-      + `<dt>List price</dt><dd>${escapeHtml(listPriceText(item.price))}</dd>`
+      + `<dt>List price</dt><dd>${escapeHtml(listPriceText(item.price))}${item.price?.cached ? ` · ${escapeHtml(item.price.cached)} cached` : ''}</dd>`
       + '<dt>Price now</dt><dd class="model-free">Free in pre-beta (100k/day)</dd>'
       + `<dt>Can do</dt><dd>${escapeHtml(caps)}</dd>`
       + '</dl>'
       + detailsHtml
       + `<footer class="model-card-foot"><a class="model-launch-btn" href="${escapeHtml(consoleHref)}">Chat in console →</a></footer>`
       + '</article>';
+  }).join('');
+}
+
+export function renderPricingTable(routability, rateCard, routerStats = null) {
+  const items = buildPricingCatalog({ routability, routerStats, rateCard });
+  return items.map((item) => {
+    const consoleHref = `/console/?model=${encodeURIComponent(item.id)}`;
+    const detailsHtml = detailsHtmlFor(item);
+    const searchBlob = itemSearchBlob(item);
+    const inNum = parseUsdNum(item.price?.prompt);
+    const outNum = parseUsdNum(item.price?.completion);
+    const cacheNum = parseUsdNum(item.price?.cached);
+    const priceAttr = Number.isFinite(outNum) ? outNum : 99999;
+    const priceInAttr = Number.isFinite(inNum) ? inNum : 99999;
+
+    const discountPct = Number.isFinite(inNum) && inNum > 0 && Number.isFinite(cacheNum)
+      ? Math.round((1 - (cacheNum / inNum)) * 100)
+      : null;
+
+    const inputCell = item.price?.prompt
+      ? `<span class="pricing-price-main">${escapeHtml(item.price.prompt)}</span><span class="pricing-price-sub">$0 pre-beta</span>`
+      : '<span class="pricing-price-main pricing-price-free">$0</span><span class="pricing-price-sub">Pre-beta free</span>';
+    const outputCell = item.price?.completion
+      ? `<span class="pricing-price-main pricing-price-out">${escapeHtml(item.price.completion)}</span><span class="pricing-price-sub">$0 pre-beta</span>`
+      : '<span class="pricing-price-main pricing-price-free">$0</span><span class="pricing-price-sub">Pre-beta free</span>';
+    const cachedCell = item.price?.cached
+      ? `<span class="pricing-price-main">${escapeHtml(item.price.cached)}</span>${discountPct && discountPct > 0 ? `<span class="pricing-cache-badge">-${discountPct}%</span>` : ''}`
+      : '<span class="pricing-price-muted">—</span>';
+
+    const specs = [];
+    if (item.maxContextTokens) specs.push(`${compactNum(item.maxContextTokens)} ctx`);
+    if (item.source === 'apple_silicon' && item.smallestMacGb) specs.push(`${item.smallestMacGb} GB+ Mac`);
+    else if (item.tee) specs.push('NVIDIA TEE');
+    if (item.tokens24h > 0) specs.push(`${compactNum(item.tokens24h)} tok/24h`);
+    const specText = specs.length ? specs.join(' · ') : (item.modality !== 'text' ? item.modality : 'Standard route');
+
+    return `<tr class="pricing-row"`
+      + ` data-model-slug="${escapeHtml(item.id)}"`
+      + ` data-model-name="${escapeHtml(item.name)}"`
+      + ` data-source="${escapeHtml(item.source)}"`
+      + ` data-kind="${escapeHtml(item.kind)}"`
+      + ` data-tee="${item.tee ? 'true' : 'false'}"`
+      + ` data-modality="${escapeHtml(item.modality)}"`
+      + ` data-live="${item.status !== 'off' ? 'true' : 'false'}"`
+      + ` data-ram="${item.minRamGb ?? 99999}"`
+      + ` data-price="${priceAttr}"`
+      + ` data-price-in="${priceInAttr}"`
+      + ` data-price-in-num="${Number.isFinite(inNum) ? inNum : ''}"`
+      + ` data-price-out-num="${Number.isFinite(outNum) ? outNum : ''}"`
+      + ` data-price-cache-num="${Number.isFinite(cacheNum) ? cacheNum : ''}"`
+      + ` data-vol="${item.tokens24h || 0}"`
+      + ` data-search="${escapeHtml(searchBlob)}">`
+      + `<td class="pricing-cell-model" data-label="Model">`
+      + `<div class="pricing-model-top">`
+      + `<strong class="pricing-model-name">${escapeHtml(item.name)}</strong>`
+      + `<div class="model-badges">${routeBadgesHtml(item)}</div>`
+      + `</div>`
+      + `<div class="pricing-model-status">${statusPill(item)}</div>`
+      + `<div class="pricing-id-row"><code>${escapeHtml(item.id)}</code>`
+      + `<button type="button" class="copy-id-btn copy-id-btn--compact" data-copy-id="${escapeHtml(item.id)}" aria-label="Copy Request ID ${escapeHtml(item.id)}">${copyIconSvg()}<span class="copy-label">Copy ID</span></button></div>`
+      + detailsHtml
+      + `</td>`
+      + `<td class="pricing-cell-num" data-label="Input / 1M">${inputCell}</td>`
+      + `<td class="pricing-cell-num" data-label="Output / 1M">${outputCell}</td>`
+      + `<td class="pricing-cell-num" data-label="Cached / 1M">${cachedCell}</td>`
+      + `<td class="pricing-cell-meta" data-label="Specs / Pool">${escapeHtml(specText)}</td>`
+      + `<td class="pricing-cell-action" data-label="Action"><a class="pricing-chat-btn" href="${escapeHtml(consoleHref)}">Chat →</a></td>`
+      + `</tr>`;
   }).join('');
 }
 

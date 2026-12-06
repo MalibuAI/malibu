@@ -4,23 +4,23 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143A45" />
-  <meta name="description" content="Unified directory of uncensored (abliterated) and stock open-weight models routed on Malibu across Apple Silicon Macs and NVIDIA TEE enclaves. Weights provenance, memory fit, live status, and rate-card pricing." />
+  <meta name="description" content="Transparent pay-as-you-go token pricing and model catalog across uncensored (abliterated) and stock open weights routed on Apple Silicon Macs and NVIDIA TEE enclaves." />
   <link rel="canonical" href="https://malibu.tech/models/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Malibu" />
   <meta property="og:url" content="https://malibu.tech/models/" />
-  <meta property="og:title" content="Malibu · Uncensored and stock models across TEE and Apple Silicon" />
-  <meta property="og:description" content="Every uncensored and stock model routed on Malibu across Apple Silicon MLX and NVIDIA TEE nodes, with Request IDs, provenance, and live rate-card pricing." />
+  <meta property="og:title" content="Malibu · Models &amp; Transparent Token Pricing" />
+  <meta property="og:description" content="Every uncensored and stock model routed on Malibu across Apple Silicon MLX and NVIDIA TEE enclaves, with per-million input, output, and prompt-cache pricing." />
   <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="Malibu — uncensored AI models router on TEE, powered by Apple Silicon and NVIDIA nodes" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@malibuonbase" />
-  <meta name="twitter:title" content="Malibu · Uncensored and stock models across TEE and Apple Silicon" />
-  <meta name="twitter:description" content="Uncensored and stock open-weight models routed across Apple Silicon MLX and NVIDIA TEE nodes." />
+  <meta name="twitter:title" content="Malibu · Models &amp; Pricing across TEE and Apple Silicon" />
+  <meta name="twitter:description" content="Pay-as-you-go per-token pricing for uncensored and stock open-weight models routed across Apple Silicon MLX and NVIDIA TEE nodes." />
   <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg" />
-  <title>Malibu · Models across TEE and Apple Silicon</title>
+  <title>Malibu · Models &amp; Pricing</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -58,78 +58,180 @@
 </nav>
 
 <main id="models-main" class="models-page">
-  <h1>Uncensored and stock models across TEE and Apple Silicon.</h1>
-  <p class="lede">Uncensored models are open weights with their refusal behaviour removed (abliterated). Stock models run untouched as released. Malibu routes across Apple Silicon Macs running MLX and NVIDIA TEE confidential-compute enclaves through one OpenAI-compatible API.</p>
-  <p class="lede">Every model is free in pre-beta: 100,000 tokens a day with GitHub sign-in, no card. List prices come from the public <a href="https://api.malibu.tech/v1/rate-card">rate card</a>. <a href="/console/">Chat in console</a> or <a href="/console/keys/">get a free API key</a>.</p>
+  <div class="pricing-eyebrow">MODELS &amp; PAY-AS-YOU-GO PRICING</div>
+  <h1>Transparent token pricing across uncensored &amp; stock models.</h1>
+  <p class="lede">Uncensored open weights (abliterated) and untouched stock releases, routed across Apple Silicon MLX Macs and NVIDIA TEE confidential-compute enclaves through one OpenAI-compatible API. Every model starts free in pre-beta, then bills strictly per million tokens processed.</p>
 
-  <div class="models-summary-strip">
-    <p class="home-asof" data-live-models-asof><!--live:models-asof--><!--/live:models-asof--></p>
-    <div class="models-summary-counts">
-      <span><strong data-models-summary-total>—</strong> catalog &amp; routed</span>
-      <span><strong data-models-summary-live>—</strong> live now</span>
-    </div>
-  </div>
+  <section class="pricing-tiers" aria-label="Plans and pricing tiers">
+    <article class="pricing-tier-card">
+      <div class="pricing-tier-kicker">Pre-Beta Access</div>
+      <div class="pricing-tier-price">$0 <span>/ day</span></div>
+      <p class="pricing-tier-desc">100,000 free tokens every day across every routed and Apple Silicon model with GitHub sign-in — no card required. Browser chat works without signing in.</p>
+      <a href="/console/keys/" class="home-btn home-btn-ghost">Get a free API key →</a>
+    </article>
+    <article class="pricing-tier-card pricing-tier-card--featured">
+      <div class="pricing-tier-kicker">Pay-As-You-Go API</div>
+      <div class="pricing-tier-price">From $0.0135 <span>/ 1M in</span></div>
+      <p class="pricing-tier-desc">Per-million input, output, and 75% discounted prompt-cache pricing below. Zero subscriptions or minimums — top up credits or pay per call with USDC on Base (x402).</p>
+      <a href="/console/" class="home-btn home-btn-primary">Open Console →</a>
+    </article>
+    <article class="pricing-tier-card">
+      <div class="pricing-tier-kicker">Local Mac App &amp; Hosting</div>
+      <div class="pricing-tier-price">$0 <span>local forever</span></div>
+      <p class="pricing-tier-desc">Run local AI privately on Apple Silicon (32 GB+ · macOS 27+), or join the network as a node and earn 90% provider share on idle requests.</p>
+      <a href="/host/" class="home-btn home-btn-ghost">Host a Mac →</a>
+    </article>
+  </section>
 
-  <div class="models-controls">
-    <div class="models-controls-top">
-      <div class="models-search-wrap">
-        <label for="model-search" class="sr-only">Search models by name, Request ID, or Hugging Face repo</label>
-        <input id="model-search" type="search" data-model-search placeholder="Search model name, Request ID, weights repo, or license…" autocomplete="off" spellcheck="false" />
-        <button type="button" class="models-search-clear" data-search-clear hidden aria-label="Clear search">Clear</button>
+  <section id="pricing-table" aria-label="Per-model token pricing and live availability">
+    <div class="models-summary-strip">
+      <p class="home-asof" data-live-models-asof><!--live:models-asof--><!--/live:models-asof--></p>
+      <div class="models-summary-counts">
+        <span><strong data-models-summary-total>—</strong> priced models</span>
+        <span><strong data-models-summary-live>—</strong> live now</span>
       </div>
-      <div class="models-controls-right">
-        <button type="button" class="models-live-toggle" data-live-only-toggle aria-pressed="false">
-          <span class="live-toggle-dot" aria-hidden="true"></span>
-          Routable now
-        </button>
-        <label for="model-sort" class="sr-only">Sort models</label>
-        <select id="model-sort" class="models-sort-select" data-model-sort>
-          <option value="default">Sort: Uncensored &amp; live first</option>
-          <option value="vol-desc">Sort: Highest 24h volume</option>
-          <option value="price-asc">Sort: Lowest completion rate</option>
-          <option value="ram-asc">Sort: Smallest Mac memory</option>
-        </select>
+    </div>
+
+    <div class="models-controls">
+      <div class="models-controls-top">
+        <div class="models-search-wrap">
+          <label for="model-search" class="sr-only">Search models by name, Request ID, or Hugging Face repo</label>
+          <input id="model-search" type="search" data-model-search placeholder="Search model name, Request ID, weights repo, or license…" autocomplete="off" spellcheck="false" />
+          <button type="button" class="models-search-clear" data-search-clear hidden aria-label="Clear search">Clear</button>
+        </div>
+        <div class="models-controls-right">
+          <button type="button" class="models-live-toggle" data-live-only-toggle aria-pressed="false">
+            <span class="live-toggle-dot" aria-hidden="true"></span>
+            Routable now
+          </button>
+          <label for="model-sort" class="sr-only">Sort models</label>
+          <select id="model-sort" class="models-sort-select" data-model-sort>
+            <option value="default">Sort: Uncensored &amp; live first</option>
+            <option value="price-asc">Sort: Lowest output price</option>
+            <option value="price-in-asc">Sort: Lowest input price</option>
+            <option value="vol-desc">Sort: Highest 24h volume</option>
+            <option value="ram-asc">Sort: Smallest Mac memory</option>
+          </select>
+          <div class="models-view-toggle" role="group" aria-label="Layout view">
+            <button type="button" class="models-view-btn" data-models-view="table" aria-pressed="true">Table</button>
+            <button type="button" class="models-view-btn" data-models-view="cards" aria-pressed="false">Cards</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="models-filter-bar" role="group" aria-label="Filter models">
+        <button type="button" class="net-filter-pill" data-dir-filter="all" aria-pressed="true">All <span data-dir-count="all">0</span></button>
+        <button type="button" class="net-filter-pill" data-dir-filter="uncensored" aria-pressed="false">Uncensored <span data-dir-count="uncensored">0</span></button>
+        <button type="button" class="net-filter-pill" data-dir-filter="tee" aria-pressed="false">TEE Attested <span data-dir-count="tee">0</span></button>
+        <button type="button" class="net-filter-pill" data-dir-filter="router" aria-pressed="false">NVIDIA TEE / Router <span data-dir-count="router">0</span></button>
+        <button type="button" class="net-filter-pill" data-dir-filter="apple_silicon" aria-pressed="false">Apple Silicon MLX <span data-dir-count="apple_silicon">0</span></button>
+        <button type="button" class="net-filter-pill" data-dir-filter="text" aria-pressed="false">Text <span data-dir-count="text">0</span></button>
+        <button type="button" class="net-filter-pill" data-dir-filter="image" aria-pressed="false">Image <span data-dir-count="image">0</span></button>
+        <button type="button" class="net-filter-pill" data-dir-filter="video" aria-pressed="false">Video <span data-dir-count="video">0</span></button>
+      </div>
+
+      <div class="models-results-count" data-models-count aria-live="polite">Loading pricing catalog…</div>
+    </div>
+
+    <div class="pricing-table-wrap" data-models-table-view>
+      <table class="pricing-table">
+        <thead>
+          <tr>
+            <th scope="col">Model &amp; Request ID</th>
+            <th scope="col" class="pricing-th-num">Input / 1M</th>
+            <th scope="col" class="pricing-th-num">Output / 1M</th>
+            <th scope="col" class="pricing-th-num">Cached In / 1M</th>
+            <th scope="col">Context / Pool</th>
+            <th scope="col" class="pricing-th-action"><span class="sr-only">Console action</span></th>
+          </tr>
+        </thead>
+        <tbody data-live-pricing-rows aria-live="polite"><!--live:pricing-rows--><!--/live:pricing-rows--></tbody>
+      </table>
+    </div>
+
+    <div class="model-cards" data-live-model-cards hidden aria-live="polite"><!--live:model-cards--><!--/live:model-cards--></div>
+
+    <div class="models-empty" data-models-empty hidden>
+      <p>No models match your current filter or search query.</p>
+      <button type="button" class="home-btn home-btn-ghost" data-reset-model-filters>Reset filters</button>
+    </div>
+  </section>
+
+  <section id="cost-estimator" class="cost-estimator" data-cost-estimator aria-label="Monthly token cost estimator">
+    <div class="cost-estimator-head">
+      <div class="pricing-eyebrow">MONTHLY COST ESTIMATOR</div>
+      <h2>Estimate your token spend.</h2>
+      <p class="lede" style="margin: 0; max-width: 60ch;">Calculate post-beta monthly API spend using live per-million-token and prompt-cache list prices.</p>
+    </div>
+
+    <div class="cost-estimator-grid">
+      <div class="est-controls">
+        <div class="pg-field">
+          <label for="est-model">Model</label>
+          <select id="est-model" data-est-model></select>
+        </div>
+
+        <div class="est-slider-field">
+          <div class="est-slider-head">
+            <label for="est-input-m">Input tokens / month</label>
+            <output for="est-input-m" data-est-input-label>10M tokens</output>
+          </div>
+          <input id="est-input-m" type="range" min="1" max="100" step="1" value="10" data-est-input-m />
+        </div>
+
+        <div class="est-slider-field">
+          <div class="est-slider-head">
+            <label for="est-output-m">Output tokens / month</label>
+            <output for="est-output-m" data-est-output-label>2M tokens</output>
+          </div>
+          <input id="est-output-m" type="range" min="0.5" max="50" step="0.5" value="2" data-est-output-m />
+        </div>
+
+        <div class="est-cache-field">
+          <span class="pg-field-lbl">Prompt cache hit rate</span>
+          <div class="est-cache-pills" role="group" aria-label="Prompt cache hit percentage">
+            <button type="button" data-est-cache="0" aria-pressed="false">0%</button>
+            <button type="button" data-est-cache="50" aria-pressed="true">50%</button>
+            <button type="button" data-est-cache="75" aria-pressed="false">75%</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="est-summary">
+        <div class="est-summary-kicker">Estimated monthly list spend</div>
+        <div class="est-total" data-est-total>—</div>
+        <p class="est-rate-line" data-est-rate-line>Select a priced model to calculate cost.</p>
+
+        <dl class="est-breakdown">
+          <div><dt>Uncached input</dt><dd data-est-uncached-cost>—</dd></div>
+          <div><dt>Cached input</dt><dd data-est-cached-cost>—</dd></div>
+          <div><dt>Output completion</dt><dd data-est-output-cost>—</dd></div>
+          <div><dt>Cache savings</dt><dd class="est-savings" data-est-savings>—</dd></div>
+        </dl>
+
+        <div class="est-prebeta-note">Pre-beta today: <strong>$0</strong> (up to 100k tokens/day with GitHub sign-in, no card).</div>
+        <a href="/console/" class="home-btn home-btn-primary" data-est-console-link>Open in console →</a>
       </div>
     </div>
+  </section>
 
-    <div class="models-filter-bar" role="group" aria-label="Filter models">
-      <button type="button" class="net-filter-pill" data-dir-filter="all" aria-pressed="true">All <span data-dir-count="all">0</span></button>
-      <button type="button" class="net-filter-pill" data-dir-filter="uncensored" aria-pressed="false">Uncensored <span data-dir-count="uncensored">0</span></button>
-      <button type="button" class="net-filter-pill" data-dir-filter="tee" aria-pressed="false">TEE Attested <span data-dir-count="tee">0</span></button>
-      <button type="button" class="net-filter-pill" data-dir-filter="router" aria-pressed="false">NVIDIA TEE / Router <span data-dir-count="router">0</span></button>
-      <button type="button" class="net-filter-pill" data-dir-filter="apple_silicon" aria-pressed="false">Apple Silicon MLX <span data-dir-count="apple_silicon">0</span></button>
-      <button type="button" class="net-filter-pill" data-dir-filter="text" aria-pressed="false">Text <span data-dir-count="text">0</span></button>
-      <button type="button" class="net-filter-pill" data-dir-filter="image" aria-pressed="false">Image <span data-dir-count="image">0</span></button>
-      <button type="button" class="net-filter-pill" data-dir-filter="video" aria-pressed="false">Video <span data-dir-count="video">0</span></button>
-    </div>
-
-    <div class="models-results-count" data-models-count aria-live="polite">Loading catalog…</div>
-  </div>
-
-  <div class="model-cards" data-live-model-cards aria-live="polite"><!--live:model-cards--><!--/live:model-cards--></div>
-
-  <div class="models-empty" data-models-empty hidden>
-    <p>No models match your current filter or search query.</p>
-    <button type="button" class="home-btn home-btn-ghost" data-reset-model-filters>Reset filters</button>
-  </div>
-
-  <section class="models-notes" aria-label="How to read this directory">
+  <section class="models-notes" aria-label="Pricing, billing, and privacy details">
     <div class="models-notes-grid">
       <div>
-        <h2>What "live" means</h2>
-        <p>Apple Silicon availability comes from <code>GET https://api.malibu.tech/v1/stats/routability</code> and reflects Macs ready to serve now. Router and NVIDIA TEE availability comes from <code>GET https://api.malibu.tech/v1/stats/router.json</code> across text, image, and video endpoints. Requests for an unserved Apple Silicon row return an error until a Mac serving it connects.</p>
+        <h2>Pre-beta free allowance</h2>
+        <p>Every model listed on Malibu includes 100,000 free tokens per day when you sign in with GitHub — no credit card required. Browser chat in the Console also works without signing in.</p>
+      </div>
+      <div>
+        <h2>Automatic prompt-cache discounts</h2>
+        <p>Repeated system prompts and multi-turn conversation prefixes automatically hit host KV cache and bill at the discounted <code>Cached In</code> rate listed in the table above.</p>
+      </div>
+      <div>
+        <h2>Pay-as-you-go &amp; x402 USDC</h2>
+        <p>Post-beta API usage bills strictly per token settled — no seat fees or monthly commitments. Fund an account balance or settle per request with USDC on Base via x402 (HTTP <code>402</code>), with 90% routed to admitted Mac hosts.</p>
       </div>
       <div>
         <h2>Privacy &amp; TEE boundaries</h2>
-        <p>Chat inside the local Malibu Mac app stays on your Mac. Requests to <code>NVIDIA TEE</code> routes execute inside hardware-isolated confidential compute enclaves. Requests to Apple Silicon community Macs arrive as plaintext in the serving Mac's unified memory; opt-in <code>operator_constrained_beta_v1</code> hides content from the gateway and coordinator only. See the <a href="/privacy/">Privacy Policy</a>.</p>
-      </div>
-      <div>
-        <h2>Mac memory fit</h2>
-        <p>Each Apple Silicon row lists a catalog floor plus a 4 GB macOS headroom reserve, rounded up to the smallest Apple Silicon unified memory tier that fits (<code>8</code> to <code>512 GB</code>). Frontier models larger than a single Mac route to Malibu Router / NVIDIA TEE nodes.</p>
-      </div>
-      <div>
-        <h2>Safety &amp; API usage</h2>
-        <p>Send any card's Request ID as <code>model</code> to <code>POST https://api.malibu.tech/v1/chat/completions</code>. CSAM and illegal harm remain strictly prohibited under the <a href="/terms/">Terms of Service</a>. Read the <a href="https://malibu.tech/docs/guides/openai-sdk">OpenAI SDK guide</a> or <a href="https://malibu.tech/docs/operations/model-catalog">signed model catalog</a>.</p>
+        <p>Chat inside the local Malibu Mac app stays on your Mac. Requests to <code>NVIDIA TEE</code> routes execute inside hardware-isolated confidential compute enclaves. Apple Silicon community nodes process prompts in host memory; CSAM and illegal harm remain strictly prohibited under the <a href="/terms/">Terms of Service</a> and <a href="/privacy/">Privacy Policy</a>.</p>
       </div>
     </div>
   </section>

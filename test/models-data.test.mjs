@@ -4,12 +4,14 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
+  buildPricingCatalog,
   buildUnifiedCatalog,
   liveModelsFromRoutability,
   listPrice,
   macFitLabel,
   renderHomeModelRows,
   renderModelCards,
+  renderPricingTable,
   snippetModelId,
   unifiedModelMatchesFilter,
 } from '../src/models-data.mjs';
@@ -176,7 +178,7 @@ test('unifiedModelMatchesFilter filters by tee, uncensored, source, modality, qu
 
   assert.equal(unified.filter((m) => unifiedModelMatchesFilter(m, 'tee')).length, 2);
   assert.equal(unified.filter((m) => unifiedModelMatchesFilter(m, 'image')).length, 1);
-  assert.equal(unified.filter((m) => unifiedModelMatchesFilter(m, 'uncensored')).length, 4);
+  assert.equal(unified.filter((m) => unifiedModelMatchesFilter(m, 'uncensored')).length, 5);
   assert.ok(unified.filter((m) => unifiedModelMatchesFilter(m, 'apple_silicon', '', true)).every((m) => m.status !== 'off'));
   assert.equal(unified.filter((m) => unifiedModelMatchesFilter(m, 'all', 'hermes-4-405b')).length, 1);
 });
@@ -308,4 +310,56 @@ test('live proof captures cover all 4 scenarios × 3 policies with verified meta
     const src = readFileSync(join(process.cwd(), filePath), 'utf8');
     assert.equal(forbiddenCopy.test(src), false, `unexpected placeholder copy in ${filePath}`);
   }
+});
+
+test('pricing catalog and /models/ page surface real USD pricing without linking to raw JSON rate-card', () => {
+  const rateCardWithCache = {
+    usd_per_million_credits: 1,
+    rows: {
+      ...RATE_CARD.rows,
+      'zai-org/glm-5.3-flash-uncensored': {
+        prompt_rate_per_mtok: 96000,
+        completion_rate_per_mtok: 320000,
+        prompt_cache_hit_rate_per_mtok: 24000,
+      },
+      'openai/gpt-oss-120b': {
+        prompt_rate_per_mtok: 80000,
+        completion_rate_per_mtok: 400000,
+        prompt_cache_hit_rate_per_mtok: 20000,
+      },
+    },
+  };
+
+  assert.deepEqual(listPrice(rateCardWithCache, 'zai-org/glm-5.3-flash-uncensored'), {
+    prompt: '$0.096',
+    completion: '$0.32',
+    cached: '$0.024',
+  });
+
+  const pricingItems = buildPricingCatalog({
+    routability: { models: [model('Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2', 1)] },
+    routerStats: ROUTER_STATS,
+    rateCard: rateCardWithCache,
+  });
+  const gptOss = pricingItems.find((it) => it.id === 'openai/gpt-oss-120b');
+  assert.ok(gptOss);
+  assert.equal(gptOss.status, 'off');
+  assert.equal(gptOss.price?.cached, '$0.02');
+
+  const tableHtml = renderPricingTable(
+    { models: [model('Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2', 1)] },
+    rateCardWithCache,
+    ROUTER_STATS,
+  );
+  assert.match(tableHtml, /\$0\.096/);
+  assert.match(tableHtml, /\$0\.32/);
+  assert.match(tableHtml, /\$0\.024/);
+  assert.match(tableHtml, /-75%/);
+  assert.doesNotMatch(tableHtml, /See \/v1\/rate-card/);
+
+  const modelsHtml = readFileSync(join(process.cwd(), 'models', 'index.html'), 'utf8');
+  assert.doesNotMatch(modelsHtml, /api\.malibu\.tech\/v1\/rate-card/);
+  assert.match(modelsHtml, /class="pricing-tiers"/);
+  assert.match(modelsHtml, /data-live-pricing-rows/);
+  assert.match(modelsHtml, /data-cost-estimator/);
 });

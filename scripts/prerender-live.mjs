@@ -20,6 +20,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   renderHomeModelRows,
   renderModelCards,
+  renderPricingTable,
   renderSnippetPanels,
   snippetModelId,
   escapeHtml,
@@ -153,6 +154,7 @@ export function transformLiveHtml(html, data) {
   const { routability, rateCard, overview, routerStats = null, sources = {} } = data;
   let out = html;
   out = replaceRegion(out, 'home-models', renderHomeModelRows(routability, rateCard, routerStats));
+  out = replaceRegion(out, 'pricing-rows', renderPricingTable(routability, rateCard, routerStats));
   out = replaceRegion(out, 'model-cards', renderModelCards(routability, rateCard, routerStats));
   out = replaceRegion(out, 'models-asof', escapeHtml(asOfText(routability, sources.routability)));
   const modelId = snippetModelId(routability, routerStats);

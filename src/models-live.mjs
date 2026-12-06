@@ -1,9 +1,10 @@
 // Browser refresh for the prerendered unified model ledger, /models/ directory,
 // filter/search/sort controls, Request ID copy buttons, and developer snippets.
 import {
-  buildUnifiedCatalog,
+  buildPricingCatalog,
   renderHomeModelRows,
   renderModelCards,
+  renderPricingTable,
   renderSnippetPanels,
   snippetModelId,
 } from './models-data.mjs';
@@ -35,6 +36,15 @@ let modelsState = {
   query: '',
   liveOnly: false,
   sort: 'default',
+  view: 'table',
+};
+
+let estimatorState = {
+  modelId: '',
+  inputM: 10,
+  outputM: 2,
+  cachePct: 50,
+  pricedModels: [],
 };
 
 function applyHomeFilter() {
@@ -52,11 +62,41 @@ function applyHomeFilter() {
   if (emptyEl) emptyEl.hidden = chips.length === 0 || visible > 0;
 }
 
+function itemMatchesDirectoryState(el) {
+  const isLive = el.dataset.live === 'true';
+  if (modelsState.liveOnly && !isLive) return false;
+  if (modelsState.filter === 'uncensored' && el.dataset.kind !== 'uncensored') return false;
+  if (modelsState.filter === 'tee' && el.dataset.tee !== 'true') return false;
+  if (modelsState.filter === 'apple_silicon' && el.dataset.source !== 'apple_silicon') return false;
+  if (modelsState.filter === 'router' && el.dataset.source !== 'router') return false;
+  if (['text', 'image', 'video'].includes(modelsState.filter) && el.dataset.modality !== modelsState.filter) return false;
+
+  const q = modelsState.query.trim().toLowerCase();
+  if (!q) return true;
+  const hay = el.dataset.search || el.textContent.toLowerCase();
+  return hay.includes(q);
+}
+
+function sortDirectoryElements(container, list) {
+  if (modelsState.sort === 'default') return;
+  const sorted = [...list].sort((a, b) => {
+    if (modelsState.sort === 'ram-asc') return Number(a.dataset.ram) - Number(b.dataset.ram);
+    if (modelsState.sort === 'price-asc') return Number(a.dataset.price) - Number(b.dataset.price);
+    if (modelsState.sort === 'price-in-asc') return Number(a.dataset.priceIn) - Number(b.dataset.priceIn);
+    if (modelsState.sort === 'vol-desc') return Number(b.dataset.vol) - Number(a.dataset.vol);
+    return 0;
+  });
+  for (const el of sorted) container.appendChild(el);
+}
+
 function applyModelsDirectoryFilters() {
-  const container = document.querySelector('[data-live-model-cards]');
-  if (!container) return;
-  const cards = [...container.querySelectorAll('.model-card')];
-  if (!cards.length) return;
+  const tableBody = document.querySelector('[data-live-pricing-rows]');
+  const cardGrid = document.querySelector('[data-live-model-cards]');
+  const tableWrap = document.querySelector('[data-models-table-view]');
+  const rows = tableBody ? [...tableBody.querySelectorAll('.pricing-row')] : [];
+  const cards = cardGrid ? [...cardGrid.querySelectorAll('.model-card')] : [];
+  const sourceItems = rows.length ? rows : cards;
+  if (!sourceItems.length) return;
 
   // Update live filter badge counts
   const counts = {
@@ -71,16 +111,16 @@ function applyModelsDirectoryFilters() {
   };
   let liveCount = 0;
 
-  for (const card of cards) {
-    const isLive = card.dataset.live === 'true';
+  for (const el of sourceItems) {
+    const isLive = el.dataset.live === 'true';
     if (isLive) liveCount += 1;
     if (modelsState.liveOnly && !isLive) continue;
     counts.all += 1;
-    if (card.dataset.kind === 'uncensored') counts.uncensored += 1;
-    if (card.dataset.tee === 'true') counts.tee += 1;
-    if (card.dataset.source === 'apple_silicon') counts.apple_silicon += 1;
-    if (card.dataset.source === 'router') counts.router += 1;
-    if (counts[card.dataset.modality] !== undefined) counts[card.dataset.modality] += 1;
+    if (el.dataset.kind === 'uncensored') counts.uncensored += 1;
+    if (el.dataset.tee === 'true') counts.tee += 1;
+    if (el.dataset.source === 'apple_silicon') counts.apple_silicon += 1;
+    if (el.dataset.source === 'router') counts.router += 1;
+    if (counts[el.dataset.modality] !== undefined) counts[el.dataset.modality] += 1;
   }
 
   for (const [k, v] of Object.entries(counts)) {
@@ -89,48 +129,141 @@ function applyModelsDirectoryFilters() {
     });
   }
 
-  // Filter visibility
-  const q = modelsState.query.trim().toLowerCase();
-  const visibleCards = [];
+  let visibleTotal = 0;
+  for (const row of rows) {
+    const match = itemMatchesDirectoryState(row);
+    row.hidden = !match;
+    if (match) visibleTotal += 1;
+  }
+
+  let visibleCardsCount = 0;
   for (const card of cards) {
-    const isLive = card.dataset.live === 'true';
-    let match = true;
-    if (modelsState.liveOnly && !isLive) match = false;
-    else if (modelsState.filter === 'uncensored' && card.dataset.kind !== 'uncensored') match = false;
-    else if (modelsState.filter === 'tee' && card.dataset.tee !== 'true') match = false;
-    else if (modelsState.filter === 'apple_silicon' && card.dataset.source !== 'apple_silicon') match = false;
-    else if (modelsState.filter === 'router' && card.dataset.source !== 'router') match = false;
-    else if (['text', 'image', 'video'].includes(modelsState.filter) && card.dataset.modality !== modelsState.filter) match = false;
-
-    if (match && q) {
-      const hay = card.dataset.search || card.textContent.toLowerCase();
-      if (!hay.includes(q)) match = false;
-    }
-
+    const match = itemMatchesDirectoryState(card);
     card.hidden = !match;
-    if (match) visibleCards.push(card);
+    if (match) visibleCardsCount += 1;
   }
 
-  // Sort visible cards cleanly in DOM order when user selects non-default sort
-  if (modelsState.sort !== 'default') {
-    const sorted = [...cards].sort((a, b) => {
-      if (modelsState.sort === 'ram-asc') return Number(a.dataset.ram) - Number(b.dataset.ram);
-      if (modelsState.sort === 'price-asc') return Number(a.dataset.price) - Number(b.dataset.price);
-      if (modelsState.sort === 'vol-desc') return Number(b.dataset.vol) - Number(a.dataset.vol);
-      return 0;
-    });
-    for (const card of sorted) container.appendChild(card);
-  }
+  if (tableBody && rows.length) sortDirectoryElements(tableBody, rows);
+  if (cardGrid && cards.length) sortDirectoryElements(cardGrid, cards);
 
-  setText('[data-models-summary-total]', String(cards.length));
+  const visibleCount = rows.length ? visibleTotal : visibleCardsCount;
+  const totalCount = sourceItems.length;
+
+  setText('[data-models-summary-total]', String(totalCount));
   setText('[data-models-summary-live]', String(liveCount));
-  const countText = visibleCards.length === cards.length
-    ? `Showing all ${cards.length} models`
-    : `Showing ${visibleCards.length} of ${cards.length} models`;
+  const countText = visibleCount === totalCount
+    ? `Showing all ${totalCount} models`
+    : `Showing ${visibleCount} of ${totalCount} models`;
   setText('[data-models-count]', countText);
 
+  if (tableWrap && cardGrid) {
+    tableWrap.hidden = modelsState.view !== 'table' || visibleCount === 0;
+    cardGrid.hidden = modelsState.view !== 'cards' || visibleCount === 0;
+  }
+
   const emptyEl = document.querySelector('[data-models-empty]');
-  if (emptyEl) emptyEl.hidden = visibleCards.length > 0;
+  if (emptyEl) emptyEl.hidden = visibleCount > 0;
+}
+
+function fmtCurrency(amount) {
+  if (!Number.isFinite(amount)) return '—';
+  if (amount >= 10) return `$${amount.toFixed(2)}`;
+  if (amount >= 0.1) return `$${amount.toFixed(2)}`;
+  return `$${amount.toFixed(3)}`;
+}
+
+function readPricedModelsFromDom() {
+  const rows = [...document.querySelectorAll('[data-live-pricing-rows] .pricing-row')];
+  return rows.map((row) => {
+    const inRate = Number(row.dataset.priceInNum);
+    const outRate = Number(row.dataset.priceOutNum);
+    if (!Number.isFinite(inRate) || !Number.isFinite(outRate)) return null;
+    const rawCache = row.dataset.priceCacheNum;
+    const cacheRate = rawCache !== '' && Number.isFinite(Number(rawCache)) ? Number(rawCache) : null;
+    return {
+      id: row.dataset.modelSlug || '',
+      name: row.dataset.modelName || row.dataset.modelSlug || '',
+      inRate,
+      outRate,
+      cacheRate,
+    };
+  }).filter(Boolean);
+}
+
+function refreshEstimatorOptions(itemsFromCatalog = null) {
+  const select = document.querySelector('[data-est-model]');
+  if (!select) return;
+
+  let priced = [];
+  if (Array.isArray(itemsFromCatalog) && itemsFromCatalog.length) {
+    priced = itemsFromCatalog.map((it) => {
+      if (!it.price?.prompt || !it.price?.completion) return null;
+      const inRate = Number(String(it.price.prompt).replace(/^\$/, ''));
+      const outRate = Number(String(it.price.completion).replace(/^\$/, ''));
+      const cacheRate = it.price.cached ? Number(String(it.price.cached).replace(/^\$/, '')) : null;
+      if (!Number.isFinite(inRate) || !Number.isFinite(outRate)) return null;
+      return { id: it.id, name: it.name, inRate, outRate, cacheRate };
+    }).filter(Boolean);
+  } else {
+    priced = readPricedModelsFromDom();
+  }
+
+  if (!priced.length) return;
+  estimatorState.pricedModels = priced;
+
+  const prev = estimatorState.modelId || select.value;
+  select.innerHTML = priced.map((m) => (
+    `<option value="${m.id.replace(/"/g, '&quot;')}">${m.name.replace(/</g, '&lt;')} ($${m.inRate} in / $${m.outRate} out)</option>`
+  )).join('');
+
+  if (priced.some((m) => m.id === prev)) {
+    estimatorState.modelId = prev;
+  } else {
+    estimatorState.modelId = priced[0].id;
+  }
+  select.value = estimatorState.modelId;
+  renderCostEstimator();
+}
+
+function renderCostEstimator() {
+  const root = document.querySelector('[data-cost-estimator]');
+  if (!root) return;
+  const model = estimatorState.pricedModels.find((m) => m.id === estimatorState.modelId)
+    || estimatorState.pricedModels[0];
+
+  const inputM = estimatorState.inputM;
+  const outputM = estimatorState.outputM;
+  const cacheFrac = estimatorState.cachePct / 100;
+
+  setText('[data-est-input-label]', `${inputM}M tokens`);
+  setText('[data-est-output-label]', `${outputM}M tokens`);
+
+  if (!model) {
+    setText('[data-est-total]', '$0.00');
+    return;
+  }
+
+  const uncachedInM = inputM * (1 - cacheFrac);
+  const cachedInM = inputM * cacheFrac;
+  const effectiveCacheRate = model.cacheRate != null ? model.cacheRate : model.inRate;
+
+  const uncachedCost = uncachedInM * model.inRate;
+  const cachedCost = cachedInM * effectiveCacheRate;
+  const outputCost = outputM * model.outRate;
+  const totalCost = uncachedCost + cachedCost + outputCost;
+  const baselineNoCacheCost = inputM * model.inRate + outputCost;
+  const savings = Math.max(0, baselineNoCacheCost - totalCost);
+
+  setText('[data-est-total]', fmtCurrency(totalCost));
+  const cacheStr = model.cacheRate != null ? `$${model.cacheRate} cached` : 'standard input rate';
+  setText('[data-est-rate-line]', `${model.name} · $${model.inRate}/1M in · $${model.outRate}/1M out · ${cacheStr}`);
+  setText('[data-est-uncached-cost]', fmtCurrency(uncachedCost));
+  setText('[data-est-cached-cost]', fmtCurrency(cachedCost));
+  setText('[data-est-output-cost]', fmtCurrency(outputCost));
+  setText('[data-est-savings]', savings > 0 ? `-${fmtCurrency(savings)} saved` : '$0.00');
+
+  const link = root.querySelector('[data-est-console-link]');
+  if (link) link.href = `/console/?model=${encodeURIComponent(model.id)}`;
 }
 
 async function refresh() {
@@ -145,26 +278,31 @@ async function refresh() {
   if (routerRes.status === 'fulfilled') routerStatsCache = routerRes.value;
   if (cardRes.status === 'fulfilled' && cardRes.value) rateCardCache = cardRes.value;
 
-  if (!routability && !routerStatsCache) return; // keep prerendered HTML
+  if (!routability && !routerStatsCache && !rateCardCache) return; // keep prerendered HTML
 
   if (document.querySelector('[data-live-home-models]')) {
     setHtml('[data-live-home-models]', renderHomeModelRows(routability, rateCardCache, routerStatsCache));
     applyHomeFilter();
   }
+  if (document.querySelector('[data-live-pricing-rows]')) {
+    setHtml('[data-live-pricing-rows]', renderPricingTable(routability, rateCardCache, routerStatsCache));
+  }
   if (document.querySelector('[data-live-model-cards]')) {
     setHtml('[data-live-model-cards]', renderModelCards(routability, rateCardCache, routerStatsCache));
+  }
+  if (document.querySelector('[data-live-pricing-rows]') || document.querySelector('[data-live-model-cards]')) {
     applyModelsDirectoryFilters();
   }
-  setText('[data-live-models-asof]', 'Live from the routability and router feeds. Updates every minute.');
+  setText('[data-live-models-asof]', 'Live from the routability, router, and pricing feeds. Updates every minute.');
 
-  // Notify playground if present on homepage
-  const unified = buildUnifiedCatalog({
+  // Notify playground & cost estimator
+  const pricingCatalog = buildPricingCatalog({
     routability,
     routerStats: routerStatsCache,
     rateCard: rateCardCache,
-    includeOffline: true,
   });
-  window.dispatchEvent(new CustomEvent('malibu:models-updated', { detail: { items: unified } }));
+  refreshEstimatorOptions(pricingCatalog);
+  window.dispatchEvent(new CustomEvent('malibu:models-updated', { detail: { items: pricingCatalog } }));
 
   // Fallback snippet sync if home-router.mjs is not loaded
   const snippetsEl = document.querySelector('[data-live-dev-snippets]');
@@ -189,24 +327,32 @@ function bindHomeFilters() {
 
 function bindModelsDirectoryControls() {
   const filterBtns = [...document.querySelectorAll('[data-dir-filter]')];
+  const viewBtns = [...document.querySelectorAll('[data-models-view]')];
   const searchInput = document.querySelector('[data-model-search]');
   const clearBtn = document.querySelector('[data-search-clear]');
   const liveToggle = document.querySelector('[data-live-only-toggle]');
   const sortSelect = document.querySelector('[data-model-sort]');
   const resetBtn = document.querySelector('[data-reset-model-filters]');
 
-  if (!document.querySelector('[data-live-model-cards]')) return;
+  if (!document.querySelector('[data-live-pricing-rows]') && !document.querySelector('[data-live-model-cards]')) return;
 
-  // Read URL query filter (?filter=tee or ?pool=tee)
+  // Read URL query filter (?filter=tee or ?pool=tee) and view (?view=cards)
   const params = new URLSearchParams(window.location.search);
   const initialFilter = params.get('filter') || params.get('pool');
   if (initialFilter && filterBtns.some((b) => b.dataset.dirFilter === initialFilter)) {
     modelsState.filter = initialFilter;
   }
+  const initialView = params.get('view');
+  if (initialView === 'cards' || initialView === 'table') {
+    modelsState.view = initialView;
+  }
 
   function syncButtons() {
     filterBtns.forEach((b) => {
       b.setAttribute('aria-pressed', b.dataset.dirFilter === modelsState.filter ? 'true' : 'false');
+    });
+    viewBtns.forEach((b) => {
+      b.setAttribute('aria-pressed', b.dataset.modelsView === modelsState.view ? 'true' : 'false');
     });
     if (liveToggle) {
       liveToggle.setAttribute('aria-pressed', modelsState.liveOnly ? 'true' : 'false');
@@ -219,6 +365,14 @@ function bindModelsDirectoryControls() {
   filterBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
       modelsState.filter = btn.dataset.dirFilter || 'all';
+      syncButtons();
+      applyModelsDirectoryFilters();
+    });
+  });
+
+  viewBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      modelsState.view = btn.dataset.modelsView || 'table';
       syncButtons();
       applyModelsDirectoryFilters();
     });
@@ -252,7 +406,7 @@ function bindModelsDirectoryControls() {
   });
 
   resetBtn?.addEventListener('click', () => {
-    modelsState = { filter: 'all', query: '', liveOnly: false, sort: 'default' };
+    modelsState = { filter: 'all', query: '', liveOnly: false, sort: 'default', view: modelsState.view };
     if (searchInput) searchInput.value = '';
     if (sortSelect) sortSelect.value = 'default';
     syncButtons();
@@ -304,8 +458,40 @@ function bindCopyButtons() {
   });
 }
 
+function initCostEstimator() {
+  const root = document.querySelector('[data-cost-estimator]');
+  if (!root) return;
+  const select = root.querySelector('[data-est-model]');
+  const inSlider = root.querySelector('[data-est-input-m]');
+  const outSlider = root.querySelector('[data-est-output-m]');
+  const cacheBtns = [...root.querySelectorAll('[data-est-cache]')];
+
+  refreshEstimatorOptions();
+
+  select?.addEventListener('change', () => {
+    estimatorState.modelId = select.value;
+    renderCostEstimator();
+  });
+  inSlider?.addEventListener('input', () => {
+    estimatorState.inputM = Number(inSlider.value) || 10;
+    renderCostEstimator();
+  });
+  outSlider?.addEventListener('input', () => {
+    estimatorState.outputM = Number(outSlider.value) || 2;
+    renderCostEstimator();
+  });
+  cacheBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      estimatorState.cachePct = Number(btn.dataset.estCache) || 0;
+      cacheBtns.forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+      renderCostEstimator();
+    });
+  });
+}
+
 bindHomeFilters();
 bindModelsDirectoryControls();
 bindCopyButtons();
+initCostEstimator();
 refresh();
 setInterval(() => { if (!document.hidden) refresh(); }, POLL_MS);
