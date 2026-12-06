@@ -50,16 +50,19 @@ let estimatorState = {
 function applyHomeFilter() {
   const container = document.querySelector('[data-live-home-models]');
   if (!container) return;
-  const chips = [...container.querySelectorAll('.home-model-chip')];
+  const rows = [...container.querySelectorAll('[data-route-tags]')];
+  const wrap = document.querySelector('[data-home-models-wrap]');
   let visible = 0;
-  for (const chip of chips) {
-    const tags = (chip.dataset.routeTags || '').split(/\s+/);
+  for (const row of rows) {
+    const tags = (row.dataset.routeTags || '').split(/\s+/);
     const match = homeFilter === 'all' || tags.includes(homeFilter);
-    chip.hidden = !match;
+    row.hidden = !match;
     if (match) visible += 1;
   }
+  const hasFilterMismatch = rows.length > 0 && visible === 0;
+  if (wrap) wrap.hidden = hasFilterMismatch;
   const emptyEl = document.querySelector('[data-home-models-empty]');
-  if (emptyEl) emptyEl.hidden = chips.length === 0 || visible > 0;
+  if (emptyEl) emptyEl.hidden = !hasFilterMismatch;
 }
 
 function itemMatchesDirectoryState(el) {
@@ -165,6 +168,16 @@ function applyModelsDirectoryFilters() {
   if (emptyEl) emptyEl.hidden = visibleCount > 0;
 }
 
+function fmtRate(rate) {
+  if (!Number.isFinite(rate)) return '—';
+  if (rate >= 0.01) {
+    const fixed2 = rate.toFixed(2);
+    const exact = Number(rate.toPrecision(4)).toString();
+    return `$${exact.length > fixed2.length ? exact : fixed2}`;
+  }
+  return `$${Number(rate.toPrecision(3))}`;
+}
+
 function fmtCurrency(amount) {
   if (!Number.isFinite(amount)) return '—';
   if (amount >= 10) return `$${amount.toFixed(2)}`;
@@ -213,7 +226,7 @@ function refreshEstimatorOptions(itemsFromCatalog = null) {
 
   const prev = estimatorState.modelId || select.value;
   select.innerHTML = priced.map((m) => (
-    `<option value="${m.id.replace(/"/g, '&quot;')}">${m.name.replace(/</g, '&lt;')} ($${m.inRate} in / $${m.outRate} out)</option>`
+    `<option value="${m.id.replace(/"/g, '&quot;')}">${m.name.replace(/</g, '&lt;')} (${fmtRate(m.inRate)} in / ${fmtRate(m.outRate)} out)</option>`
   )).join('');
 
   if (priced.some((m) => m.id === prev)) {
@@ -255,8 +268,8 @@ function renderCostEstimator() {
   const savings = Math.max(0, baselineNoCacheCost - totalCost);
 
   setText('[data-est-total]', fmtCurrency(totalCost));
-  const cacheStr = model.cacheRate != null ? `$${model.cacheRate} cached` : 'standard input rate';
-  setText('[data-est-rate-line]', `${model.name} · $${model.inRate}/1M in · $${model.outRate}/1M out · ${cacheStr}`);
+  const cacheStr = model.cacheRate != null ? `${fmtRate(model.cacheRate)} cached` : 'standard input rate';
+  setText('[data-est-rate-line]', `${model.name} · ${fmtRate(model.inRate)}/1M in · ${fmtRate(model.outRate)}/1M out · ${cacheStr}`);
   setText('[data-est-uncached-cost]', fmtCurrency(uncachedCost));
   setText('[data-est-cached-cost]', fmtCurrency(cachedCost));
   setText('[data-est-output-cost]', fmtCurrency(outputCost));

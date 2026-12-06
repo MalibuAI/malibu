@@ -4060,6 +4060,95 @@ body.has-news-banner .net-hero {
   border-color: #FFC629;
 }
 
+.pricing-table--home {
+  margin-top: 18px;
+}
+
+.pricing-table--home th,
+.pricing-table--home td {
+  padding: 12px 10px;
+  vertical-align: middle;
+}
+
+.pricing-table--home th:first-child,
+.pricing-table--home td:first-child {
+  padding-left: 16px;
+}
+
+.pricing-table--home th:last-child,
+.pricing-table--home td:last-child {
+  padding-right: 16px;
+}
+
+.pricing-table--home .pricing-cell-model {
+  min-width: 230px;
+}
+
+.pricing-table--home .pricing-cell-meta {
+  min-width: 105px;
+  white-space: nowrap;
+}
+
+.pricing-table--home .pricing-cell-action {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.pricing-table--home .model-load-btn {
+  min-height: 32px;
+  padding: 0 11px;
+  white-space: nowrap;
+}
+
+.pricing-table--home .pricing-chat-btn {
+  min-height: 32px;
+  padding: 0 11px;
+  white-space: nowrap;
+}
+
+.pricing-live-dot,
+.pricing-busy-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.pricing-live-dot {
+  background: #60AB9A;
+}
+
+.pricing-busy-dot {
+  background: #FFC629;
+}
+
+.pricing-tee-shield {
+  display: inline-flex;
+  align-items: center;
+  color: #87CEB5;
+  flex-shrink: 0;
+}
+
+.pricing-row-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.home-models-empty-cell {
+  padding: 22px 18px !important;
+  font-size: 14px;
+  color: rgba(250, 251, 255, 0.78);
+}
+
+.home-models-empty-cell a {
+  color: #FFC629;
+  text-decoration: underline;
+}
+
 /* Interactive Cost Estimator */
 .cost-estimator {
   margin-top: 44px;

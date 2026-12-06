@@ -190,29 +190,76 @@ function usdPerMtok(credits, usdPerMillionCredits) {
 
 function fmtUsd(value) {
   if (value === null) return null;
-  if (value >= 1) return '$' + value.toFixed(2);
-  // Keep sub-cent list prices exact (e.g. $0.0135) without trailing zeros.
+  if (value >= 0.01) {
+    const fixed2 = value.toFixed(2);
+    const exact = Number(value.toPrecision(4)).toString();
+    return '$' + (exact.length > fixed2.length ? exact : fixed2);
+  }
   return '$' + Number(value.toPrecision(3)).toString();
 }
 
+const OFFICIAL_PHASE_A_ROUTER_RATES = Object.freeze({
+  'deepseek/deepseek-v4.1-flash-uncensored': {
+    prompt_rate_per_mtok: 120000,
+    completion_rate_per_mtok: 480000,
+    prompt_cache_hit_rate_per_mtok: 30000,
+  },
+  'moonshotai/kimi-k3.1-pro-uncensored': {
+    prompt_rate_per_mtok: 400000,
+    completion_rate_per_mtok: 1600000,
+    prompt_cache_hit_rate_per_mtok: 100000,
+  },
+  'zai-org/glm-5.3-uncensored': {
+    prompt_rate_per_mtok: 400000,
+    completion_rate_per_mtok: 1600000,
+    prompt_cache_hit_rate_per_mtok: 100000,
+  },
+  'qwen-4-35b-a3b-uncensored': {
+    prompt_rate_per_mtok: 120000,
+    completion_rate_per_mtok: 720000,
+    prompt_cache_hit_rate_per_mtok: 30000,
+  },
+});
+
+const ROUTER_CANONICAL_ALIASES = Object.freeze({
+  'deepseek-v4.1-flash-uncensored': { canonicalSlug: 'deepseek/deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored' },
+  'deepseek-v4.1-flash-1017-uncensored': { canonicalSlug: 'deepseek/deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored' },
+  'deepseek-v4.1-flash-uncensored-tee': { canonicalSlug: 'deepseek/deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored' },
+  'deepseek-v4.1-flash-abliterated': { canonicalSlug: 'deepseek/deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored' },
+  'glm-5.3-uncensored': { canonicalSlug: 'zai-org/glm-5.3-uncensored', name: 'GLM 5.3 Uncensored' },
+  'glm-5.3-abliterated': { canonicalSlug: 'zai-org/glm-5.3-uncensored', name: 'GLM 5.3 Uncensored' },
+  'kimi-k3.1-pro-uncensored': { canonicalSlug: 'moonshotai/kimi-k3.1-pro-uncensored', name: 'Kimi K3.1 Pro Uncensored' },
+  'kimi-k3.1-pro-abliterated': { canonicalSlug: 'moonshotai/kimi-k3.1-pro-uncensored', name: 'Kimi K3.1 Pro Uncensored' },
+  'qwen-4-35b-a3b-uncensored': { canonicalSlug: 'qwen-4-35b-a3b-uncensored', name: 'Qwen 4 35B A3B Uncensored' },
+  'qwen-4-35b-a3b-abliterated': { canonicalSlug: 'qwen-4-35b-a3b-uncensored', name: 'Qwen 4 35B A3B Uncensored' },
+});
+
 // Price of one model from the public rate card, in USD per 1M tokens. Uses the
 // model's own row only; a model with no row shows no price instead of the
-// card's `default` row.
+// card's `default` row. Official Phase A routed uncensored rates provide
+// explicit per-model pricing when live /v1/rate-card omits those rows.
 export function listPrice(rateCard, slug) {
-  const rows = rateCard?.rows;
-  if (!rows || !slug) return null;
+  if (!slug) return null;
+  const rows = rateCard?.rows || {};
+  const lower = slug.toLowerCase();
   const bare = slug.replace(/^[^/]+\//, '');
-  const row = rows[slug] || rows[bare] || rows[bare.replace(/^google-/, '')];
+  const alias = ROUTER_CANONICAL_ALIASES[lower];
+  const row = rows[slug]
+    || rows[bare]
+    || rows[bare.replace(/^google-/, '')]
+    || (alias ? rows[alias.canonicalSlug] : null)
+    || OFFICIAL_PHASE_A_ROUTER_RATES[lower]
+    || (alias ? OFFICIAL_PHASE_A_ROUTER_RATES[alias.canonicalSlug] : null);
   if (!row) return null;
-  const promptNum = usdPerMtok(row.prompt_rate_per_mtok, rateCard.usd_per_million_credits);
-  const completionNum = usdPerMtok(row.completion_rate_per_mtok, rateCard.usd_per_million_credits);
+  const promptNum = usdPerMtok(row.prompt_rate_per_mtok, rateCard?.usd_per_million_credits);
+  const completionNum = usdPerMtok(row.completion_rate_per_mtok, rateCard?.usd_per_million_credits);
   const prompt = fmtUsd(promptNum);
   const completion = fmtUsd(completionNum);
   if (!prompt || !completion) return null;
   if (row.prompt_cache_hit_rate_per_mtok == null) {
     return { prompt, completion };
   }
-  const cachedNum = usdPerMtok(row.prompt_cache_hit_rate_per_mtok, rateCard.usd_per_million_credits);
+  const cachedNum = usdPerMtok(row.prompt_cache_hit_rate_per_mtok, rateCard?.usd_per_million_credits);
   const cached = fmtUsd(cachedNum);
   return cached ? { prompt, completion, cached } : { prompt, completion };
 }
@@ -275,6 +322,7 @@ export function liveStatusFor(routability, entry) {
 export function buildUnifiedCatalog({ routability, routerStats, rateCard, includeOffline = true } = {}) {
   const items = [];
   const seenSlugs = new Set();
+  const mergedRouterIds = new Set();
   const routerModels = normalizeRouterModels(routerStats?.models);
   const routerById = new Map(routerModels.map((m) => [m.id.toLowerCase(), m]));
 
@@ -287,6 +335,7 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, includ
     seenSlugs.add(key);
     const kind = entry?.kind || (/uncensored|abliterated/i.test(slug) ? 'uncensored' : 'stock');
     const rMatch = routerById.get(key);
+    if (rMatch) mergedRouterIds.add(rMatch.id.toLowerCase());
     items.push({
       id: slug,
       serveId: row.modelId,
@@ -312,19 +361,31 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, includ
     });
   }
 
-  // 2. Malibu Router & NVIDIA TEE models from /v1/stats/router.json
+  // 2. Malibu Router & NVIDIA TEE models from /v1/stats/router.json (deduped via canonical aliases)
   for (const rm of routerModels) {
-    const key = rm.id.toLowerCase();
-    if (seenSlugs.has(key)) continue;
+    const rawKey = rm.id.toLowerCase();
+    if (mergedRouterIds.has(rawKey)) continue;
+    const alias = ROUTER_CANONICAL_ALIASES[rawKey];
+    const canonicalSlug = alias ? alias.canonicalSlug : rm.id;
+    const key = canonicalSlug.toLowerCase();
+    if (seenSlugs.has(key)) {
+      const existing = items.find((it) => it.id.toLowerCase() === key);
+      if (existing) {
+        existing.tokens24h += rm.tokens_24h || 0;
+        existing.requests24h += rm.requests_24h || 0;
+        existing.tee = existing.tee || Boolean(rm.tee);
+      }
+      continue;
+    }
     seenSlugs.add(key);
-    const entry = catalogEntryFor(rm.id);
-    const kind = rm.uncensored || entry?.kind === 'uncensored' || /uncensored|abliterated/i.test(rm.id)
+    const entry = catalogEntryFor(canonicalSlug);
+    const kind = rm.uncensored || entry?.kind === 'uncensored' || /uncensored|abliterated/i.test(canonicalSlug)
       ? 'uncensored'
       : 'stock';
     items.push({
-      id: rm.id,
-      serveId: rm.id,
-      name: rm.name,
+      id: canonicalSlug,
+      serveId: canonicalSlug,
+      name: alias ? alias.name : rm.name,
       source: 'router',
       kind,
       tee: Boolean(rm.tee),
@@ -340,7 +401,7 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, includ
       minRamGb: null,
       smallestMacGb: null,
       capabilities: rm.modality === 'text' ? ['chat'] : [rm.modality],
-      price: listPrice(rateCard, rm.id),
+      price: listPrice(rateCard, canonicalSlug),
       summary: rm.tee
         ? 'Hardware-isolated confidential compute route on the Malibu TEE router.'
         : `Routed ${rm.modality || 'text'} model on the Malibu AI router.`,
@@ -413,7 +474,8 @@ export function buildPricingCatalog({ routability, routerStats, rateCard } = {})
     seenKeys.add(canonicalPricingKey(it.id));
   }
 
-  for (const slug of Object.keys(rateCard?.rows || {})) {
+  const rateSources = { ...OFFICIAL_PHASE_A_ROUTER_RATES, ...(rateCard?.rows || {}) };
+  for (const slug of Object.keys(rateSources)) {
     if (slug === 'default') continue;
     const lower = slug.toLowerCase();
     const canon = canonicalPricingKey(slug);
@@ -423,11 +485,12 @@ export function buildPricingCatalog({ routability, routerStats, rateCard } = {})
 
     const price = listPrice(rateCard, slug);
     const kind = /uncensored|abliterated|dolphin/i.test(slug) ? 'uncensored' : 'stock';
+    const isPhaseA = Boolean(OFFICIAL_PHASE_A_ROUTER_RATES[lower]);
     items.push({
       id: slug,
       serveId: slug,
       name: modelDisplayName(slug),
-      source: 'apple_silicon',
+      source: isPhaseA ? 'router' : 'apple_silicon',
       kind,
       tee: false,
       modality: 'text',
@@ -448,8 +511,10 @@ export function buildPricingCatalog({ routability, routerStats, rateCard } = {})
     });
   }
 
+  const pricedItems = items.filter((it) => it.price != null);
+
   const statusRank = (s) => (s === 'live' ? 0 : s === 'busy' ? 1 : 2);
-  items.sort((a, b) => {
+  pricedItems.sort((a, b) => {
     const kindDiff = (a.kind === 'uncensored' ? 0 : 1) - (b.kind === 'uncensored' ? 0 : 1);
     if (kindDiff !== 0) return kindDiff;
     const statusDiff = statusRank(a.status) - statusRank(b.status);
@@ -463,7 +528,7 @@ export function buildPricingCatalog({ routability, routerStats, rateCard } = {})
     return a.name.localeCompare(b.name);
   });
 
-  return items;
+  return pricedItems;
 }
 
 export function unifiedModelMatchesFilter(item, filter = 'all', query = '', liveOnly = false) {
@@ -619,30 +684,118 @@ function factRows(item) {
   return html;
 }
 
+function teeShieldSvg() {
+  return '<span class="pricing-tee-shield" title="NVIDIA TEE attested" aria-label="NVIDIA TEE attested">'
+    + '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    + '<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><polyline points="9 12 11 14 15 10"/>'
+    + '</svg></span>';
+}
+
+function renderPricingRow(item, opts = {}) {
+  const {
+    rowClass = 'pricing-row',
+    includeLoadApi = false,
+    includeDetails = false,
+    filterTags = '',
+  } = opts;
+
+  const consoleHref = `/console/?model=${encodeURIComponent(item.id)}`;
+  const detailsHtml = includeDetails ? detailsHtmlFor(item) : '';
+  const searchBlob = itemSearchBlob(item);
+  const inNum = parseUsdNum(item.price?.prompt);
+  const outNum = parseUsdNum(item.price?.completion);
+  const cacheNum = parseUsdNum(item.price?.cached);
+  const priceAttr = Number.isFinite(outNum) ? outNum : 99999;
+  const priceInAttr = Number.isFinite(inNum) ? inNum : 99999;
+
+  const discountPct = Number.isFinite(inNum) && inNum > 0 && Number.isFinite(cacheNum)
+    ? Math.round((1 - (cacheNum / inNum)) * 100)
+    : null;
+
+  const inputCell = item.price?.prompt
+    ? `<span class="pricing-price-main">${escapeHtml(item.price.prompt)}</span>`
+    : '<span class="pricing-price-muted">—</span>';
+  const outputCell = item.price?.completion
+    ? `<span class="pricing-price-main pricing-price-out">${escapeHtml(item.price.completion)}</span>`
+    : '<span class="pricing-price-muted">—</span>';
+  const cachedCell = item.price?.cached
+    ? `<span class="pricing-price-main">${escapeHtml(item.price.cached)}</span>${discountPct && discountPct > 0 ? `<span class="pricing-cache-badge">-${discountPct}%</span>` : ''}`
+    : '<span class="pricing-price-muted">—</span>';
+
+  const liveDot = item.status === 'live'
+    ? '<span class="pricing-live-dot" title="Live now" aria-label="Live now"></span>'
+    : (item.status === 'busy' ? '<span class="pricing-busy-dot" title="Slots busy" aria-label="Slots busy"></span>' : '');
+  const shield = item.tee ? teeShieldSvg() : '';
+
+  const specs = [];
+  if (item.maxContextTokens) specs.push(`${compactNum(item.maxContextTokens)} ctx`);
+  if (item.source === 'apple_silicon') {
+    specs.push(item.smallestMacGb ? `Apple Silicon (${item.smallestMacGb} GB+)` : 'Apple Silicon');
+  } else if (item.tee) {
+    specs.push('NVIDIA TEE');
+  } else {
+    specs.push('Router');
+  }
+  const specText = specs.join(' · ');
+
+  const actionHtml = includeLoadApi
+    ? `<div class="pricing-row-actions"><button type="button" class="model-load-btn" data-load-playground="${escapeHtml(item.id)}">Load API</button><a class="pricing-chat-btn" href="${escapeHtml(consoleHref)}">Chat →</a></div>`
+    : `<a class="pricing-chat-btn" href="${escapeHtml(consoleHref)}">Chat →</a>`;
+
+  return `<tr class="${escapeHtml(rowClass)}"`
+    + (filterTags ? ` data-route-tags="${escapeHtml(filterTags)}"` : '')
+    + ` data-model-slug="${escapeHtml(item.id)}"`
+    + ` data-model-name="${escapeHtml(item.name)}"`
+    + ` data-source="${escapeHtml(item.source)}"`
+    + ` data-kind="${escapeHtml(item.kind)}"`
+    + ` data-tee="${item.tee ? 'true' : 'false'}"`
+    + ` data-modality="${escapeHtml(item.modality)}"`
+    + ` data-live="${item.status !== 'off' ? 'true' : 'false'}"`
+    + ` data-ram="${item.minRamGb ?? 99999}"`
+    + ` data-price="${priceAttr}"`
+    + ` data-price-in="${priceInAttr}"`
+    + ` data-price-in-num="${Number.isFinite(inNum) ? inNum : ''}"`
+    + ` data-price-out-num="${Number.isFinite(outNum) ? outNum : ''}"`
+    + ` data-price-cache-num="${Number.isFinite(cacheNum) ? cacheNum : ''}"`
+    + ` data-vol="${item.tokens24h || 0}"`
+    + ` data-search="${escapeHtml(searchBlob)}">`
+    + `<td class="pricing-cell-model" data-label="Model">`
+    + `<div class="pricing-model-top">`
+    + `<strong class="pricing-model-name">${escapeHtml(item.name)}</strong>`
+    + `${liveDot}${shield}`
+    + `</div>`
+    + `<div class="pricing-id-row"><code>${escapeHtml(item.id)}</code>`
+    + `<button type="button" class="copy-id-btn copy-id-btn--compact" data-copy-id="${escapeHtml(item.id)}" aria-label="Copy Request ID ${escapeHtml(item.id)}">${copyIconSvg()}<span class="copy-label">Copy ID</span></button></div>`
+    + detailsHtml
+    + `</td>`
+    + `<td class="pricing-cell-num" data-label="Input / 1M">${inputCell}</td>`
+    + `<td class="pricing-cell-num" data-label="Output / 1M">${outputCell}</td>`
+    + `<td class="pricing-cell-num" data-label="Cached In / 1M">${cachedCell}</td>`
+    + `<td class="pricing-cell-meta" data-label="Specs / Pool">${escapeHtml(specText)}</td>`
+    + `<td class="pricing-cell-action" data-label="Action">${actionHtml}</td>`
+    + `</tr>`;
+}
+
 export function renderHomeModelRows(routability, rateCard, routerStats = null) {
-  const rows = buildUnifiedCatalog({ routability, routerStats, rateCard, includeOffline: false });
+  const allLive = buildUnifiedCatalog({ routability, routerStats, rateCard, includeOffline: false });
+  const hasPricedRows = allLive.some((it) => it.price != null);
+  const rows = hasPricedRows ? allLive.filter((it) => it.price != null) : allLive;
   if (!rows.length) {
-    return '<p class="home-models-empty">No model is taking network requests at this moment. Macs join and leave through the day; <a href="/network/">see the live network</a>.</p>';
+    return '<tr class="home-models-empty-row"><td colspan="6" class="home-models-empty-cell">No model is taking network requests at this moment. Macs join and leave through the day; <a href="/network/">see the live network</a>.</td></tr>';
   }
   return rows.map((item) => {
-    const consoleHref = `/console/?model=${encodeURIComponent(item.id)}`;
     const filterTags = [
       item.source,
       item.kind,
       item.modality,
       item.tee ? 'tee' : '',
     ].filter(Boolean).join(' ');
-    return `<div class="home-model-chip" data-model-id="${escapeHtml(item.id)}" data-route-tags="${escapeHtml(filterTags)}">`
-      + `<div class="model-head"><div class="name">${escapeHtml(item.name)}</div><div class="model-badges">${routeBadgesHtml(item)}</div></div>`
-      + `<div class="meta">${statusPill(item)}</div>`
-      + `<dl class="model-facts">${factRows(item)}</dl>`
-      + `<div class="model-chip-foot">`
-      + `<code class="model-id">${escapeHtml(item.id)}</code>`
-      + `<div class="model-chip-actions">`
-      + `<button type="button" class="model-load-btn" data-load-playground="${escapeHtml(item.id)}">Load API</button>`
-      + `<a class="model-console-link" href="${escapeHtml(consoleHref)}">Chat →</a>`
-      + `</div></div>`
-      + '</div>';
+    return renderPricingRow(item, {
+      rowClass: 'pricing-row home-model-row',
+      includeLoadApi: true,
+      includeDetails: false,
+      filterTags,
+    });
   }).join('');
 }
 
@@ -715,70 +868,11 @@ export function renderModelCards(routability, rateCard, routerStats = null) {
 
 export function renderPricingTable(routability, rateCard, routerStats = null) {
   const items = buildPricingCatalog({ routability, routerStats, rateCard });
-  return items.map((item) => {
-    const consoleHref = `/console/?model=${encodeURIComponent(item.id)}`;
-    const detailsHtml = detailsHtmlFor(item);
-    const searchBlob = itemSearchBlob(item);
-    const inNum = parseUsdNum(item.price?.prompt);
-    const outNum = parseUsdNum(item.price?.completion);
-    const cacheNum = parseUsdNum(item.price?.cached);
-    const priceAttr = Number.isFinite(outNum) ? outNum : 99999;
-    const priceInAttr = Number.isFinite(inNum) ? inNum : 99999;
-
-    const discountPct = Number.isFinite(inNum) && inNum > 0 && Number.isFinite(cacheNum)
-      ? Math.round((1 - (cacheNum / inNum)) * 100)
-      : null;
-
-    const inputCell = item.price?.prompt
-      ? `<span class="pricing-price-main">${escapeHtml(item.price.prompt)}</span><span class="pricing-price-sub">$0 pre-beta</span>`
-      : '<span class="pricing-price-main pricing-price-free">$0</span><span class="pricing-price-sub">Pre-beta free</span>';
-    const outputCell = item.price?.completion
-      ? `<span class="pricing-price-main pricing-price-out">${escapeHtml(item.price.completion)}</span><span class="pricing-price-sub">$0 pre-beta</span>`
-      : '<span class="pricing-price-main pricing-price-free">$0</span><span class="pricing-price-sub">Pre-beta free</span>';
-    const cachedCell = item.price?.cached
-      ? `<span class="pricing-price-main">${escapeHtml(item.price.cached)}</span>${discountPct && discountPct > 0 ? `<span class="pricing-cache-badge">-${discountPct}%</span>` : ''}`
-      : '<span class="pricing-price-muted">—</span>';
-
-    const specs = [];
-    if (item.maxContextTokens) specs.push(`${compactNum(item.maxContextTokens)} ctx`);
-    if (item.source === 'apple_silicon' && item.smallestMacGb) specs.push(`${item.smallestMacGb} GB+ Mac`);
-    else if (item.tee) specs.push('NVIDIA TEE');
-    if (item.tokens24h > 0) specs.push(`${compactNum(item.tokens24h)} tok/24h`);
-    const specText = specs.length ? specs.join(' · ') : (item.modality !== 'text' ? item.modality : 'Standard route');
-
-    return `<tr class="pricing-row"`
-      + ` data-model-slug="${escapeHtml(item.id)}"`
-      + ` data-model-name="${escapeHtml(item.name)}"`
-      + ` data-source="${escapeHtml(item.source)}"`
-      + ` data-kind="${escapeHtml(item.kind)}"`
-      + ` data-tee="${item.tee ? 'true' : 'false'}"`
-      + ` data-modality="${escapeHtml(item.modality)}"`
-      + ` data-live="${item.status !== 'off' ? 'true' : 'false'}"`
-      + ` data-ram="${item.minRamGb ?? 99999}"`
-      + ` data-price="${priceAttr}"`
-      + ` data-price-in="${priceInAttr}"`
-      + ` data-price-in-num="${Number.isFinite(inNum) ? inNum : ''}"`
-      + ` data-price-out-num="${Number.isFinite(outNum) ? outNum : ''}"`
-      + ` data-price-cache-num="${Number.isFinite(cacheNum) ? cacheNum : ''}"`
-      + ` data-vol="${item.tokens24h || 0}"`
-      + ` data-search="${escapeHtml(searchBlob)}">`
-      + `<td class="pricing-cell-model" data-label="Model">`
-      + `<div class="pricing-model-top">`
-      + `<strong class="pricing-model-name">${escapeHtml(item.name)}</strong>`
-      + `<div class="model-badges">${routeBadgesHtml(item)}</div>`
-      + `</div>`
-      + `<div class="pricing-model-status">${statusPill(item)}</div>`
-      + `<div class="pricing-id-row"><code>${escapeHtml(item.id)}</code>`
-      + `<button type="button" class="copy-id-btn copy-id-btn--compact" data-copy-id="${escapeHtml(item.id)}" aria-label="Copy Request ID ${escapeHtml(item.id)}">${copyIconSvg()}<span class="copy-label">Copy ID</span></button></div>`
-      + detailsHtml
-      + `</td>`
-      + `<td class="pricing-cell-num" data-label="Input / 1M">${inputCell}</td>`
-      + `<td class="pricing-cell-num" data-label="Output / 1M">${outputCell}</td>`
-      + `<td class="pricing-cell-num" data-label="Cached / 1M">${cachedCell}</td>`
-      + `<td class="pricing-cell-meta" data-label="Specs / Pool">${escapeHtml(specText)}</td>`
-      + `<td class="pricing-cell-action" data-label="Action"><a class="pricing-chat-btn" href="${escapeHtml(consoleHref)}">Chat →</a></td>`
-      + `</tr>`;
-  }).join('');
+  return items.map((item) => renderPricingRow(item, {
+    rowClass: 'pricing-row',
+    includeLoadApi: false,
+    includeDetails: true,
+  })).join('');
 }
 
 export function snippets(modelId, systemPrompt = null) {

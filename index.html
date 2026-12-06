@@ -283,7 +283,21 @@
         </div>
       </div>
 
-      <div class="home-models-grid home-models-grid--3col" data-live-home-models><!--live:home-models--><!--/live:home-models--></div>
+      <div class="pricing-table-wrap" data-home-models-wrap>
+        <table class="pricing-table pricing-table--home" aria-label="Routable models and official per-million-token pricing">
+          <thead>
+            <tr>
+              <th scope="col">Model &amp; Request ID</th>
+              <th scope="col" class="pricing-th-num">Input / 1M</th>
+              <th scope="col" class="pricing-th-num">Output / 1M</th>
+              <th scope="col" class="pricing-th-num">Cached In / 1M</th>
+              <th scope="col">Context / Pool</th>
+              <th scope="col" class="pricing-th-action">Action</th>
+            </tr>
+          </thead>
+          <tbody data-live-home-models><!--live:home-models--><!--/live:home-models--></tbody>
+        </table>
+      </div>
       <p class="home-models-empty" data-home-models-empty hidden>No live models match that filter right now. <a href="/models/">View the full catalog</a>.</p>
       <p class="home-asof" data-live-models-asof><!--live:models-asof--><!--/live:models-asof--></p>
 

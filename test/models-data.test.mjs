@@ -25,6 +25,7 @@ const RATE_CARD = {
     'thinkingmachines/inkling-2-mini': { prompt_rate_per_mtok: 60000, completion_rate_per_mtok: 240000 },
     'qwen3-8b': { prompt_rate_per_mtok: 13500, completion_rate_per_mtok: 27000 },
     'minimaxai/minimax-m3.1-flash-abliterated': { prompt_rate_per_mtok: 68000, completion_rate_per_mtok: 136000 },
+    'nousresearch/hermes-4-405b-tee': { prompt_rate_per_mtok: 400000, completion_rate_per_mtok: 1600000 },
     default: { prompt_rate_per_mtok: 13500, completion_rate_per_mtok: 27000 },
   },
 };
@@ -69,7 +70,9 @@ test('uncensored rows sort first and carry the uncensored label', () => {
   const html = renderHomeModelRows(routability, RATE_CARD);
   assert.ok(html.indexOf('GLM 5.3 Flash Uncensored') < html.indexOf('Qwen3 8B'));
   assert.match(html, /data-kind="uncensored"/);
-  assert.match(html, /Free in pre-beta/);
+  assert.match(html, /\$0\.096/);
+  assert.match(html, /\$0\.32/);
+  assert.doesNotMatch(html, /Free in pre-beta|\$0 pre-beta/);
 });
 
 test('snippet model prefers a live uncensored model, then any live model', () => {
@@ -354,12 +357,32 @@ test('pricing catalog and /models/ page surface real USD pricing without linking
   assert.match(tableHtml, /\$0\.096/);
   assert.match(tableHtml, /\$0\.32/);
   assert.match(tableHtml, /\$0\.024/);
+  assert.match(tableHtml, /\$0\.12/);
+  assert.match(tableHtml, /\$0\.48/);
+  assert.match(tableHtml, /\$0\.40/);
+  assert.match(tableHtml, /\$1\.60/);
+  assert.match(tableHtml, /\$0\.72/);
   assert.match(tableHtml, /-75%/);
-  assert.doesNotMatch(tableHtml, /See \/v1\/rate-card/);
+  assert.doesNotMatch(tableHtml, /See \/v1\/rate-card|\$0 pre-beta|Pre-beta free/);
 
   const modelsHtml = readFileSync(join(process.cwd(), 'models', 'index.html'), 'utf8');
   assert.doesNotMatch(modelsHtml, /api\.malibu\.tech\/v1\/rate-card/);
   assert.match(modelsHtml, /class="pricing-tiers"/);
   assert.match(modelsHtml, /data-live-pricing-rows/);
   assert.match(modelsHtml, /data-cost-estimator/);
+
+  const homeRowsHtml = renderHomeModelRows(
+    { models: [model('Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2', 1)] },
+    rateCardWithCache,
+    ROUTER_STATS,
+  );
+  assert.match(homeRowsHtml, /<tr class="pricing-row home-model-row"/);
+  assert.match(homeRowsHtml, /\$0\.096/);
+  assert.match(homeRowsHtml, /\$0\.32/);
+  assert.match(homeRowsHtml, /\$0\.024/);
+  assert.match(homeRowsHtml, /data-load-playground="zai-org\/glm-5\.3-flash-uncensored"/);
+  assert.doesNotMatch(homeRowsHtml, /See \/v1\/rate-card|\$0 pre-beta/);
+
+  const homeHtml = readFileSync(join(process.cwd(), 'index.html'), 'utf8');
+  assert.match(homeHtml, /class="pricing-table pricing-table--home"/);
 });
