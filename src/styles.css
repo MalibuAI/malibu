@@ -2054,69 +2054,110 @@ nav[data-nav-pill] .nav-links a { white-space: nowrap; }
   color: rgba(250, 251, 255, 0.82);
 }
 
-/* Manifesto + Accountability + Refused vs Routed */
-.manifesto-split {
-  display: grid;
-  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.25fr);
-  gap: clamp(28px, 4vw, 48px);
-  align-items: start;
+/* Use Cases Centered Layout, Caller Policy & Small-Print Legal Boundary */
+.manifesto-flow {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
-.accountability-wrap {
-  margin-top: 24px;
-  border: 1px solid rgba(250, 251, 255, 0.14);
-  border-radius: 18px;
-  background: rgba(20, 58, 69, 0.56);
-  overflow: hidden;
+.manifesto-head {
+  text-align: center;
+  max-width: 72ch;
+  margin: 0 auto 28px;
 }
 
-.accountability-table {
+.manifesto-head h2 {
+  max-width: none;
+  margin: 0 auto 12px;
+}
+
+.manifesto-head .home-strip-lead {
+  max-width: 64ch;
+  margin: 0 auto;
+}
+
+.manifesto-flow .refused-routed {
   width: 100%;
-  border-collapse: collapse;
-  font-size: 13.5px;
-  line-height: 1.5;
+  max-width: 980px;
+  margin: 0 auto;
 }
 
-.accountability-table thead th {
-  text-align: left;
-  padding: 14px 16px;
+.caller-control-wrap {
+  width: 100%;
+  max-width: 980px;
+  margin: 28px auto 0;
+}
+
+.caller-control-label {
+  display: inline-flex;
+  align-items: center;
   font-family: 'JetBrains Mono', monospace;
   font-size: 10.5px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #FAFBFF;
-  background: rgba(250, 251, 255, 0.04);
-  border-bottom: 1px solid rgba(250, 251, 255, 0.12);
+  color: rgba(250, 251, 255, 0.78);
+  margin-bottom: 12px;
 }
 
-.accountability-table thead th:first-child {
+.caller-control-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid rgba(250, 251, 255, 0.14);
+  border-radius: 16px;
+  background: rgba(20, 58, 69, 0.56);
+  overflow: hidden;
+}
+
+.caller-control-item {
+  padding: 16px 18px;
   border-right: 1px solid rgba(250, 251, 255, 0.1);
 }
 
-.accountability-table tbody td {
-  padding: 13px 16px;
-  vertical-align: top;
-  color: rgba(250, 251, 255, 0.82);
-  border-bottom: 1px solid rgba(250, 251, 255, 0.08);
+.caller-control-item:last-child {
+  border-right: 0;
 }
 
-.accountability-table tbody td:first-child {
-  border-right: 1px solid rgba(250, 251, 255, 0.08);
-}
-
-.accountability-table tbody tr:last-child td {
-  border-bottom: 0;
-}
-
-.accountability-table strong {
-  color: #FAFBFF;
+.caller-control-item h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
   font-weight: 600;
+  color: #FAFBFF;
 }
 
-.accountability-table code {
+.caller-control-item p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: rgba(250, 251, 255, 0.78);
+}
+
+.caller-control-item code {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 12px;
+  font-size: 11.5px;
   color: #FFC629;
+}
+
+.policy-smallprint {
+  width: 100%;
+  max-width: 980px;
+  margin: 18px auto 0;
+  padding-top: 14px;
+  border-top: 1px solid rgba(250, 251, 255, 0.1);
+  font-size: 12px;
+  line-height: 1.55;
+  color: rgba(250, 251, 255, 0.62);
+}
+
+.policy-smallprint a {
+  color: rgba(250, 251, 255, 0.84);
+  text-decoration: underline;
+  text-decoration-color: rgba(250, 251, 255, 0.32);
+}
+
+.policy-smallprint a:hover {
+  color: #FFC629;
+  text-decoration-color: #FFC629;
 }
 
 .status-dot {
@@ -3239,7 +3280,6 @@ nav[data-nav-pill] .nav-links a { white-space: nowrap; }
 }
 
 @media (max-width: 960px) {
-  .manifesto-split,
   .pg-grid,
   .arch-intro,
   .work-host-split,
@@ -3247,6 +3287,16 @@ nav[data-nav-pill] .nav-links a { white-space: nowrap; }
   .models-controls-top,
   .models-notes-grid {
     grid-template-columns: 1fr;
+  }
+
+  .caller-control-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .caller-control-item:nth-child(2n) {
+    border-right: 0;
+  }
+  .caller-control-item:nth-child(-n+2) {
+    border-bottom: 1px solid rgba(250, 251, 255, 0.1);
   }
 
   .topo-grid {
@@ -3263,12 +3313,17 @@ nav[data-nav-pill] .nav-links a { white-space: nowrap; }
     grid-template-columns: 1fr;
   }
 
-  .accountability-table,
-  .accountability-table thead,
-  .accountability-table tbody,
-  .accountability-table tr,
-  .accountability-table th,
-  .accountability-table td,
+  .caller-control-grid {
+    grid-template-columns: 1fr;
+  }
+  .caller-control-item {
+    border-right: 0;
+    border-bottom: 1px solid rgba(250, 251, 255, 0.1);
+  }
+  .caller-control-item:last-child {
+    border-bottom: 0;
+  }
+
   .privacy-matrix,
   .privacy-matrix thead,
   .privacy-matrix tbody,
@@ -3277,11 +3332,6 @@ nav[data-nav-pill] .nav-links a { white-space: nowrap; }
   .privacy-matrix td {
     display: block;
     width: 100%;
-  }
-
-  .accountability-table thead th:first-child,
-  .accountability-table tbody td:first-child {
-    border-right: 0;
   }
 
   .privacy-matrix thead {

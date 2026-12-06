@@ -152,43 +152,14 @@
     </div>
   </section>
 
-  <!-- MANIFESTO, ACCOUNTABILITY & REFUSED VS ROUTED -->
-  <section id="manifesto" class="home-strip" style="background: #0C3A45;" data-screen-label="Accountability">
+  <!-- USE CASES FIRST, CALLER CONTROL & LEGAL BOUNDARY -->
+  <section id="manifesto" class="home-strip" style="background: #0C3A45;" data-screen-label="Use cases">
     <div class="home-strip-inner">
-      <div class="manifesto-split">
-        <div class="manifesto-left">
+      <div class="manifesto-flow">
+        <header class="manifesto-head">
           <h2>Built for work that hits refusal walls.</h2>
           <p class="home-strip-lead">Closed labs tune models to protect corporate PR, refusing authorized security research, pharmacology questions, and dark fiction. Malibu routes abliterated and stock open weights under your own system policy.</p>
-
-          <div class="accountability-wrap">
-            <table class="accountability-table" aria-label="What Malibu blocks versus what you control">
-              <thead>
-                <tr>
-                  <th scope="col"><span class="status-dot status-dot--coral" aria-hidden="true"></span>What we block (Zero tolerance)</th>
-                  <th scope="col"><span class="status-dot status-dot--teal" aria-hidden="true"></span>What you control (Caller policy)</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td><strong>Child sexual abuse material (CSAM)</strong> — Generating, soliciting, or transmitting content that exploits minors triggers immediate termination.</td>
-                  <td><strong>Security &amp; exploit research</strong> — Malware disassembly, authorized PoCs, and red-team payloads run without safety-theater scolding.</td>
-                </tr>
-                <tr>
-                  <td><strong>Terrorism &amp; violence incitement</strong> — Operational mass-harm planning or inciting violence against real people is prohibited under Terms.</td>
-                  <td><strong>Dual-use science, medicine &amp; law</strong> — Toxicology, drug mechanisms, clinical notes, and primary statutes get complete answers.</td>
-                </tr>
-                <tr>
-                  <td><strong>Targeted harassment &amp; doxxing</strong> — Stalking, defamation, or deanonymizing buyers or node operators violates Section 09.</td>
-                  <td><strong>Dark fiction &amp; unfiltered writing</strong> — Crime, horror, moral conflict, and unvarnished dialogue stay intact as written.</td>
-                </tr>
-                <tr>
-                  <td><strong>Network &amp; metering abuse</strong> — Bypassing rate limits, falsifying model hashes, or attacking nodes revokes access.</td>
-                  <td><strong>Autonomous coding &amp; terminal agents</strong> — Multi-turn tool calls and <code>json_schema</code> payloads pass raw to your validator.</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
+        </header>
 
         <div class="refused-routed" data-comparator>
           <div class="rr-head">
@@ -238,6 +209,35 @@
             </div>
           </div>
         </div>
+
+        <div class="caller-control-wrap" aria-label="What you control under caller policy">
+          <div class="caller-control-label">
+            <span class="status-dot status-dot--teal" aria-hidden="true"></span>
+            What you control · Caller system policy
+          </div>
+          <div class="caller-control-grid">
+            <div class="caller-control-item">
+              <h3>Security &amp; exploit research</h3>
+              <p>Malware disassembly, authorized PoCs, and red-team payloads run without safety-theater scolding.</p>
+            </div>
+            <div class="caller-control-item">
+              <h3>Dual-use science, medicine &amp; law</h3>
+              <p>Toxicology, drug mechanisms, clinical notes, and primary statutes get complete answers.</p>
+            </div>
+            <div class="caller-control-item">
+              <h3>Dark fiction &amp; unfiltered writing</h3>
+              <p>Crime, horror, moral conflict, and unvarnished dialogue stay intact as written.</p>
+            </div>
+            <div class="caller-control-item">
+              <h3>Autonomous coding &amp; terminal agents</h3>
+              <p>Multi-turn tool calls and <code>json_schema</code> payloads pass raw to your validator.</p>
+            </div>
+          </div>
+        </div>
+
+        <p class="policy-smallprint">
+          Acceptable use &amp; legal boundary: Caller-defined steering never overrides applicable law. Malibu enforces zero tolerance for child sexual abuse material (CSAM), terrorism or operational violence incitement, targeted harassment or doxxing, and network or metering abuse. See <a href="/terms/">Terms of Service</a>.
+        </p>
       </div>
     </div>
   </section>
@@ -438,7 +438,7 @@ OPENAI_API_KEY=$MALIBU_API_KEY</code></pre>
             <div class="topo-node topo-node--mlx" data-topo-node="mlx">
               <div class="topo-node-tag">Pool 2 · Unified memory</div>
               <h3>Apple Silicon MLX</h3>
-              <p>M1–M5 Macs (8–512 GB) serving pinned MLX builds with signed receipts.</p>
+              <p>M1–M5 Macs (32–512 GB) serving pinned MLX builds with signed receipts.</p>
               <div class="topo-live-line"><strong data-metric="nodes_online">—</strong> Macs online · <strong data-metric="models_serving">—</strong> live models</div>
             </div>
           </div>
@@ -581,7 +581,7 @@ OPENAI_API_KEY=$MALIBU_API_KEY</code></pre>
             </div>
             <div>
               <dt>Hardware</dt>
-              <dd>Apple Silicon (M1–M5), macOS 14+, 8 GB+ unified memory. Invite required for new provider registration.</dd>
+              <dd>Apple Silicon (M1–M5), macOS 27+, 32 GB+ unified memory. Invite required for new provider registration.</dd>
             </div>
           </dl>
 
