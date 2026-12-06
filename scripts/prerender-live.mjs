@@ -118,7 +118,8 @@ function nfmt(n) {
 const NETWORK_METRICS = [
   'tokens_served_total', 'requests_total', 'nodes_online', 'bandwidth_gb_per_s',
   'gpu_cores_total', 'cpu_cores_total', 'unified_ram_gb_total', 'models_serving',
-  'tokens_in_total', 'tokens_out_total',
+  'tokens_in_total', 'tokens_out_total', 'tokens_24h', 'models_total_count',
+  'network_power_kw',
 ];
 
 function fillNetworkMetrics(html, overview) {

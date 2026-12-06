@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { mergeRouterStats } from '../src/network-router.mjs';
+import {
+  mergeRouterStats,
+  normalizeRouterModels,
+  todayPaceSummary,
+} from '../src/network-router.mjs';
 
 test('mergeRouterStats returns overview unchanged when router feed is missing or empty', () => {
   const base = {
@@ -12,6 +16,7 @@ test('mergeRouterStats returns overview unchanged when router feed is missing or
       tokens_out_total: 50_000_000,
       requests_total: 2_070_000,
       nodes_online: 5,
+      models_serving: 4,
     },
     timeseries: {
       daily_90d: {
@@ -27,7 +32,7 @@ test('mergeRouterStats returns overview unchanged when router feed is missing or
   assert.equal(mergeRouterStats(base, {}), base);
 });
 
-test('mergeRouterStats adds routed totals and merges overlapping and new daily points', () => {
+test('mergeRouterStats adds routed totals, 24h velocity, models count, and merges daily points', () => {
   const base = {
     generated_at: '2026-12-06T05:00:00Z',
     network: {
@@ -36,6 +41,7 @@ test('mergeRouterStats adds routed totals and merges overlapping and new daily p
       tokens_out_total: 50_000_000,
       requests_total: 2_070_000,
       nodes_online: 5,
+      models_serving: 4,
     },
     timeseries: {
       daily_90d: {
@@ -53,6 +59,20 @@ test('mergeRouterStats adds routed totals and merges overlapping and new daily p
     tokens_out_total: 2_000_000,
     tokens_total: 502_000_000,
     requests_total: 2_500,
+    tokens_24h: 465_000_000,
+    requests_24h: 2_100,
+    today_utc: {
+      t: '2026-12-06',
+      tokens: 320_000_000,
+      input_tokens: 319_000_000,
+      output_tokens: 1_000_000,
+      requests: 1_050,
+      elapsed_seconds: 21_600,
+    },
+    models: [
+      { id: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored', modality: 'text', uncensored: true, tee: false, tokens_24h: 400_000_000, requests_24h: 1_800 },
+      { id: 'seedance-2.5', name: 'Seedance 2.5', modality: 'video', uncensored: false, tee: false, tokens_24h: 0, requests_24h: 12 },
+    ],
     daily_90d: {
       points: [
         { t: '2026-12-04', requests: 250, input_tokens: 6_000_000, output_tokens: 40_000 },
@@ -66,7 +86,12 @@ test('mergeRouterStats adds routed totals and merges overlapping and new daily p
   assert.equal(merged.network.tokens_in_total, 2_300_000_000);
   assert.equal(merged.network.tokens_out_total, 52_000_000);
   assert.equal(merged.network.requests_total, 2_072_500);
+  assert.equal(merged.network.tokens_24h, 465_000_000);
+  assert.equal(merged.network.requests_24h, 2_100);
+  assert.equal(merged.network.models_total_count, 6);
   assert.equal(merged.network.nodes_online, 5);
+  assert.equal(merged.router.models.length, 2);
+  assert.equal(merged.router.today_utc.projected_tokens, 1_280_000_000);
 
   assert.deepEqual(merged.timeseries.daily_90d.points, [
     { t: '2026-12-03', requests: 50, input_tokens: 500_000, output_tokens: 10_000 },
@@ -74,9 +99,28 @@ test('mergeRouterStats adds routed totals and merges overlapping and new daily p
     { t: '2026-12-05', requests: 1_200, input_tokens: 170_000_000, output_tokens: 1_300_000 },
   ]);
 
-  // Does not mutate the original snapshot.
   assert.equal(base.network.tokens_served_total, 1_850_000_000);
   assert.equal(base.timeseries.daily_90d.points.length, 2);
+});
+
+test('todayPaceSummary suppresses pace extrapolation in the first 30 minutes of UTC day', () => {
+  const early = todayPaceSummary({ t: '2026-12-06', tokens: 5_000_000, requests: 20, elapsed_seconds: 900 });
+  assert.equal(early.tokens, 5_000_000);
+  assert.equal(early.projected_tokens, null);
+
+  const later = todayPaceSummary({ t: '2026-12-06', tokens: 100_000_000, requests: 200, elapsed_seconds: 21_600 });
+  assert.equal(later.projected_tokens, 400_000_000);
+});
+
+test('normalizeRouterModels deduplicates and defaults invalid modalities to text', () => {
+  const models = normalizeRouterModels([
+    { id: 'm1', name: 'Model One', modality: 'unknown', uncensored: true, tee: false, tokens_24h: 1000 },
+    { id: 'm1', name: 'Duplicate', modality: 'video' },
+    { id: '', name: 'Empty' },
+  ]);
+  assert.equal(models.length, 1);
+  assert.equal(models[0].modality, 'text');
+  assert.equal(models[0].uncensored, true);
 });
 
 test('mergeRouterStats ignores negative or invalid router numbers', () => {

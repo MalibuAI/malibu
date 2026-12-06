@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Malibu network stats — live tokens routed, requests routed, nodes online, and bandwidth across the Malibu AI router and network." />
+  <meta name="description" content="Malibu network stats — live tokens routed, 24h run-rate, active models, nodes online, and bandwidth across Apple Silicon and the Malibu AI router." />
   <link rel="canonical" href="https://malibu.tech/network/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Malibu" />
   <meta property="og:url" content="https://malibu.tech/network/" />
   <meta property="og:title" content="Malibu · Network stats" />
-  <meta property="og:description" content="Live view of the Malibu AI network. Tokens, requests, nodes, bandwidth, and daily history." />
+  <meta property="og:description" content="Live view of the Malibu AI router and Apple Silicon network. Routed tokens, 24h run-rate, live models, and daily growth." />
   <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -17,7 +17,7 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@malibuonbase" />
   <meta name="twitter:title" content="Malibu · Network stats" />
-  <meta name="twitter:description" content="Live view of the Malibu AI network. Tokens, requests, nodes, bandwidth, and daily history." />
+  <meta name="twitter:description" content="Live view of the Malibu AI router and Apple Silicon network. Routed tokens, 24h run-rate, live models, and daily growth." />
   <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg" />
   <title>Malibu · Network</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -58,18 +58,18 @@
 <main id="top" style="background: #143A45; color: #FAFBFF; min-height: 100vh;">
 
   <!-- ============ HEADER ============ -->
-  <section style="position: relative; padding: clamp(120px, 18vh, 200px) clamp(20px, 5vw, 80px) clamp(32px, 5vh, 56px);">
-    <div aria-hidden="true" style="position: absolute; top: 0; left: 30%; right: 30%; height: 260px; background: radial-gradient(ellipse at top, rgba(255, 198, 41,0.18), transparent 70%); pointer-events: none;"></div>
+  <section style="position: relative; padding: clamp(104px, 12vh, 144px) clamp(20px, 5vw, 80px) clamp(24px, 3.5vh, 38px);">
+    <div aria-hidden="true" style="position: absolute; top: 0; left: 26%; right: 26%; height: 240px; background: radial-gradient(ellipse at top, rgba(255, 198, 41,0.18), transparent 70%); pointer-events: none;"></div>
 
     <div style="position: relative; max-width: 1240px; margin: 0 auto;">
       <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap;">
         <div>
-          <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.28em; text-transform: uppercase; color: #FFC629; margin-bottom: 18px;">Early network · building in public</div>
-          <h1 style="font-family: 'Hanken Grotesk', sans-serif; font-weight: 500; font-size: clamp(56px, 8vw, 128px); line-height: 0.9; letter-spacing: -0.035em; color: #FAFBFF; margin: 0;">
+          <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.28em; text-transform: uppercase; color: #FFC629; margin-bottom: 14px;">Live network · Apple Silicon + Malibu Router</div>
+          <h1 style="font-family: 'Hanken Grotesk', sans-serif; font-weight: 500; font-size: clamp(48px, 6.5vw, 96px); line-height: 0.92; letter-spacing: -0.035em; color: #FAFBFF; margin: 0;">
             Malibu <em style="font-style: normal; color: #F76B57;">runs.</em>
           </h1>
-          <p style="font-family: 'Hanken Grotesk', sans-serif; font-size: clamp(16px, 1.4vw, 20px); line-height: 1.5; color: rgba(250, 251, 255,0.72); margin: 22px 0 0; max-width: 60ch;">
-            Every number below reads straight off Malibu routing and coordinator feeds — no dashboards, no theater. Early network, building in the open.
+          <p style="font-family: 'Hanken Grotesk', sans-serif; font-size: clamp(15px, 1.3vw, 18px); line-height: 1.48; color: rgba(250, 251, 255,0.74); margin: 16px 0 0; max-width: 62ch;">
+            Live inference routed across Apple Silicon nodes and the Malibu AI router — real tokens, real capacity, updated every 20 seconds.
           </p>
         </div>
 
@@ -88,112 +88,57 @@
         </div>
       </div>
 
-      <div data-net-banner hidden style="margin-top: 28px; padding: 14px 18px; border-radius: 12px; border: 1px solid rgba(255, 198, 41,0.35); background: rgba(255, 198, 41,0.08); font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; color: rgba(250, 251, 255,0.88);">
+      <div data-net-banner hidden style="margin-top: 20px; padding: 14px 18px; border-radius: 12px; border: 1px solid rgba(255, 198, 41,0.35); background: rgba(255, 198, 41,0.08); font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; color: rgba(250, 251, 255,0.88);">
         <span data-net-banner-text></span>
       </div>
     </div>
   </section>
 
-  <!-- ============ VERIFIABILITY BAND ============ -->
-  <section style="position: relative; padding: 0 clamp(20px, 5vw, 80px) clamp(40px, 5vh, 64px);">
-    <div style="position: relative; max-width: 1240px; margin: 0 auto;">
-      <div class="net-verify">
-        <div class="net-verify-copy">
-          <div class="net-verify-eyebrow">Receipts, partly</div>
-          <h2 class="net-verify-headline">Some responses carry a receipt signed by the provider's Mac.</h2>
-          <p class="net-verify-teeth">Receipts are not on every response yet: some non-streaming responses carry one, streams never do. Each provider signs with its own key; there is no hardware attestation today (the feed reports <code>self_signed</code>).</p>
-          <p class="net-verify-bound">A receipt shows which provider key signed the response and that the signed output was not changed afterwards. It does not prove the answer is correct or that a given model produced it. Forward-pass attestation (TOPLOC) is planned.</p>
-          <div class="net-verify-actions">
-            <button type="button" class="net-verify-btn" data-verify-run>Verify a receipt in your browser →</button>
-            <a href="https://malibu.tech/docs/network/receipts" class="net-verify-link">How receipts work →</a>
-          </div>
-        </div>
-        <div class="net-verify-demo" data-verify-demo hidden>
-          <div class="net-verify-demo-head">
-            <span class="net-verify-demo-title">Ed25519 signature check</span>
-            <span class="net-verify-demo-status" data-verify-status role="status" aria-live="polite" aria-atomic="true">—</span>
-          </div>
-          <pre class="net-verify-demo-tuple" data-verify-tuple tabindex="0" role="group" aria-label="Signed receipt tuple (scrollable)"></pre>
-          <div class="net-verify-demo-note">Live demo: we generate a keypair, sign a sample receipt tuple, and verify the signature in your browser — the Ed25519 primitive Malibu receipts use. Production receipts add RFC 8785 canonicalization; verify a real one with <code>malibu-verify</code>.</div>
-        </div>
-      </div>
-    </div>
-  </section>
-
   <!-- ============ PRIMARY COUNTERS ============ -->
-  <section style="position: relative; padding: 0 clamp(20px, 5vw, 80px) clamp(48px, 6vh, 80px);">
+  <section style="position: relative; padding: 0 clamp(20px, 5vw, 80px) clamp(28px, 4vh, 44px);">
     <div style="position: relative; max-width: 1240px; margin: 0 auto;">
       <div class="net-counter-grid">
         <div class="net-counter" data-accent="coral">
           <div class="net-counter-label">Tokens routed</div>
           <div class="net-counter-value" data-metric="tokens_served_total">—</div>
-          <div class="net-counter-sub">All-time · in + out</div>
+          <div class="net-counter-sub">
+            All-time · in + out
+            <span class="net-kpi-pill" data-metric="tokens_24h_pill" hidden></span>
+          </div>
         </div>
         <div class="net-counter" data-accent="yellow">
+          <div class="net-counter-label">24h routed volume</div>
+          <div class="net-counter-value" data-metric="tokens_24h">—</div>
+          <div class="net-counter-sub" data-metric="run_rate_sub">Live router velocity</div>
+        </div>
+        <div class="net-counter" data-accent="aqua">
+          <div class="net-counter-label">Models live</div>
+          <div class="net-counter-value" data-metric="models_total_count">—</div>
+          <div class="net-counter-sub" data-metric="models_split_sub">Apple Silicon + Malibu Router</div>
+        </div>
+        <div class="net-counter" data-accent="cream">
           <div class="net-counter-label">Requests routed</div>
           <div class="net-counter-value" data-metric="requests_total">—</div>
           <div class="net-counter-sub">Prompts routed across the network</div>
         </div>
-        <div class="net-counter" data-accent="aqua">
-          <div class="net-counter-label">Nodes online</div>
-          <div class="net-counter-value" data-metric="nodes_online">—</div>
-          <div class="net-counter-sub"><a href="/host/" style="color: #4BB8D0;">Add your Mac →</a></div>
-        </div>
-        <div class="net-counter" data-accent="cream">
-          <div class="net-counter-label">Bandwidth</div>
-          <div class="net-counter-value"><span data-metric="bandwidth_gb_per_s">—</span><span class="net-counter-unit">GB/s</span></div>
-          <div class="net-counter-sub">Aggregate pool capacity</div>
-        </div>
       </div>
-      <p class="home-asof" style="margin-top: 14px;"><!--live:network-asof--><!--/live:network-asof--></p>
+      <p class="home-asof" style="margin-top: 12px;"><!--live:network-asof--><!--/live:network-asof--></p>
     </div>
   </section>
 
-  <!-- ============ ROUTABILITY ============ -->
-  <section class="net-health-section" data-health-panel data-state="loading">
-    <div class="net-health-inner">
-      <div class="net-health-head">
-        <div>
-          <div class="net-chart-eyebrow">Model availability · public health feed</div>
-          <h2 class="net-health-title">Which models are available now?</h2>
-        </div>
-        <div class="net-health-status" data-health-status>Loading health feed…</div>
-      </div>
-
-      <div class="net-health-summary">
-        <div class="net-health-summary-main">
-          <span class="net-state-chip" data-health-state>Unknown</span>
-          <strong data-health-routable>Checking availability</strong>
-          <span data-health-freshness>Awaiting first snapshot</span>
-        </div>
-      </div>
-
-      <div class="net-health-models" data-health-models aria-live="polite"></div>
-      <div class="net-health-empty" data-health-models-empty hidden>No model availability is published yet. The counters above still update independently.</div>
-
-      <details class="net-health-method">
-        <summary>Methodology</summary>
-        <div class="net-health-method-body">
-          <span data-health-method-version>SPEC-017 public projection</span>
-          <p data-health-method-copy>Availability combines the public coordinator snapshot, recent success, capacity, and freshness. If capacity is tight or the snapshot is stale, the model may be shown as limited until the next fresh update.</p>
-        </div>
-      </details>
-    </div>
-  </section>
-
-  <!-- ============ CHARTS ============ -->
-  <section style="position: relative; padding: 0 clamp(20px, 5vw, 80px) clamp(56px, 8vh, 96px);">
+  <!-- ============ GROWTH & LIVE CHARTS ============ -->
+  <section style="position: relative; padding: 0 clamp(20px, 5vw, 80px) clamp(40px, 5.5vh, 64px);">
     <div style="position: relative; max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px;">
       <article class="net-growth-card">
         <div class="net-chart-head">
           <div>
-            <div class="net-chart-eyebrow">Network growth · cumulative</div>
+            <div class="net-chart-eyebrow">Routing growth · cumulative + daily</div>
             <div class="net-chart-title" data-growth-title>Cumulative tokens routed</div>
           </div>
           <div class="net-growth-tools">
             <button type="button" class="net-growth-window" data-growth-window="7" aria-pressed="false">7d</button>
-            <button type="button" class="net-growth-window" data-growth-window="30" aria-pressed="false">30d</button>
-            <button type="button" class="net-growth-window" data-growth-window="90" aria-pressed="true">90d</button>
+            <button type="button" class="net-growth-window" data-growth-window="30" aria-pressed="true">30d</button>
+            <button type="button" class="net-growth-window" data-growth-window="90" aria-pressed="false">90d</button>
             <button type="button" class="net-growth-live" data-growth-live aria-expanded="false">Live · last 30 min</button>
           </div>
         </div>
@@ -204,9 +149,13 @@
             </div>
             <div class="net-growth-compare" data-growth-compare>Loading daily history…</div>
           </div>
+          <div class="net-today-pill" data-growth-today hidden>
+            <span class="net-today-dot" aria-hidden="true"></span>
+            <span data-growth-today-text></span>
+          </div>
         </div>
         <div class="net-growth-plot">
-          <svg data-growth-chart viewBox="0 0 720 372" role="img" aria-label="Cumulative token volume">
+          <svg data-growth-chart viewBox="0 0 720 372" role="img" aria-label="Cumulative tokens routed">
             <defs>
               <linearGradient id="growth-area" x1="0" x2="0" y1="0" y2="1">
                 <stop offset="0%" stop-color="#FFC629" stop-opacity="0.42"/>
@@ -226,131 +175,177 @@
           <span class="net-chart-legend-dot" style="background: #FFC629;"></span>
           <span>Running total</span>
           <span class="net-chart-legend-dot" style="background: #4BB8D0; margin-left: 14px;"></span>
-          <span>Each day</span>
+          <span>Complete UTC day</span>
+          <span class="net-chart-legend-dot" style="background: #F76B57; margin-left: 14px;"></span>
+          <span>Today (live UTC)</span>
         </div>
-        <p class="net-growth-note">The line is the running total for these days. Bars below are tokens each day, on their own scale. Today enters the chart after midnight UTC.</p>
+        <p class="net-growth-note">The gold line tracks the running total over the selected window. Bars below show daily routed tokens on their own scale, with today's live UTC bar highlighted in coral.</p>
       </article>
+
       <div class="net-live-panel" data-live-panel hidden>
         <div class="net-live-kicker">Last 30 minutes · live</div>
         <div class="net-chart-grid">
-        <div class="net-chart-card">
-          <div class="net-chart-head">
-            <div>
-              <div class="net-chart-eyebrow">Requests / min · last 30m</div>
-              <div class="net-chart-title">Traffic</div>
+          <div class="net-chart-card">
+            <div class="net-chart-head">
+              <div>
+                <div class="net-chart-eyebrow">Requests / min · last 30m</div>
+                <div class="net-chart-title">Traffic</div>
+              </div>
+              <div class="net-chart-legend">
+                <span class="net-chart-legend-dot" style="background: #F76B57;"></span>
+                <span>rpm</span>
+              </div>
             </div>
-            <div class="net-chart-legend">
-              <span class="net-chart-legend-dot" style="background: #F76B57;"></span>
-              <span>rpm</span>
+            <div class="net-chart-body">
+              <svg data-chart="rpm" viewBox="0 0 600 220" preserveAspectRatio="none" role="img" aria-label="Requests per minute over the last 30 minutes">
+                <defs>
+                  <linearGradient id="grad-rpm" x1="0" x2="0" y1="0" y2="1">
+                    <stop offset="0%" stop-color="#F76B57" stop-opacity="0.55"/>
+                    <stop offset="100%" stop-color="#F76B57" stop-opacity="0"/>
+                  </linearGradient>
+                </defs>
+                <g data-chart-grid></g>
+                <path data-chart-area d="" fill="url(#grad-rpm)"/>
+                <path data-chart-line d="" fill="none" stroke="#F76B57" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <div class="net-chart-empty" data-chart-empty="rpm" hidden>Awaiting first traffic.</div>
+            </div>
+            <div class="net-chart-foot">
+              <span>Peak <strong data-chart-peak="rpm">—</strong></span>
+              <span>Now <strong data-chart-now="rpm">—</strong></span>
             </div>
           </div>
-          <div class="net-chart-body">
-            <svg data-chart="rpm" viewBox="0 0 600 220" preserveAspectRatio="none" role="img" aria-label="Requests per minute over the last 30 minutes">
-              <defs>
-                <linearGradient id="grad-rpm" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0%" stop-color="#F76B57" stop-opacity="0.55"/>
-                  <stop offset="100%" stop-color="#F76B57" stop-opacity="0"/>
-                </linearGradient>
-              </defs>
-              <g data-chart-grid></g>
-              <path data-chart-area d="" fill="url(#grad-rpm)"/>
-              <path data-chart-line d="" fill="none" stroke="#F76B57" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            <div class="net-chart-empty" data-chart-empty="rpm" hidden>Awaiting first traffic.</div>
-          </div>
-          <div class="net-chart-foot">
-            <span>Peak <strong data-chart-peak="rpm">—</strong></span>
-            <span>Now <strong data-chart-now="rpm">—</strong></span>
-          </div>
-        </div>
 
-        <div class="net-chart-card" data-chart-card="tpm" hidden>
-          <div class="net-chart-head">
-            <div>
-              <div class="net-chart-eyebrow">Tokens / min · last 30m</div>
-              <div class="net-chart-title">Aggregate network throughput</div>
+          <div class="net-chart-card" data-chart-card="tpm" hidden>
+            <div class="net-chart-head">
+              <div>
+                <div class="net-chart-eyebrow">Tokens / min · last 30m</div>
+                <div class="net-chart-title">Aggregate network throughput</div>
+              </div>
+              <div class="net-chart-legend">
+                <span class="net-chart-legend-dot" style="background: #4BB8D0;"></span><span>in</span>
+                <span class="net-chart-legend-dot" style="background: #FFC629; margin-left: 12px;"></span><span>out</span>
+              </div>
             </div>
-            <div class="net-chart-legend">
-              <span class="net-chart-legend-dot" style="background: #4BB8D0;"></span><span>in</span>
-              <span class="net-chart-legend-dot" style="background: #FFC629; margin-left: 12px;"></span><span>out</span>
+            <div class="net-chart-body">
+              <svg data-chart="tpm" viewBox="0 0 600 220" preserveAspectRatio="none" role="img" aria-label="Tokens per minute, input and output, over the last 30 minutes">
+                <defs>
+                  <linearGradient id="grad-tpm-in" x1="0" x2="0" y1="0" y2="1">
+                    <stop offset="0%" stop-color="#4BB8D0" stop-opacity="0.42"/>
+                    <stop offset="100%" stop-color="#4BB8D0" stop-opacity="0"/>
+                  </linearGradient>
+                  <linearGradient id="grad-tpm-out" x1="0" x2="0" y1="0" y2="1">
+                    <stop offset="0%" stop-color="#FFC629" stop-opacity="0.42"/>
+                    <stop offset="100%" stop-color="#FFC629" stop-opacity="0"/>
+                  </linearGradient>
+                </defs>
+                <g data-chart-grid></g>
+                <path data-chart-area-in d="" fill="url(#grad-tpm-in)"/>
+                <path data-chart-area-out d="" fill="url(#grad-tpm-out)"/>
+                <path data-chart-line-in d="" fill="none" stroke="#4BB8D0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path data-chart-line-out d="" fill="none" stroke="#FFC629" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <div class="net-chart-empty" data-chart-empty="tpm" hidden>No throughput in the last 30 minutes.</div>
             </div>
+            <div class="net-chart-foot">
+              <span>In peak <strong data-chart-peak="tpm-in">—</strong></span>
+              <span>Out peak <strong data-chart-peak="tpm-out">—</strong></span>
+            </div>
+            <p class="net-decode-note" style="margin-top: 14px;">Total tokens across every request running at once — it rises as the pool absorbs concurrent load.</p>
           </div>
-          <div class="net-chart-body">
-            <svg data-chart="tpm" viewBox="0 0 600 220" preserveAspectRatio="none" role="img" aria-label="Tokens per minute, input and output, over the last 30 minutes">
-              <defs>
-                <linearGradient id="grad-tpm-in" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0%" stop-color="#4BB8D0" stop-opacity="0.42"/>
-                  <stop offset="100%" stop-color="#4BB8D0" stop-opacity="0"/>
-                </linearGradient>
-                <linearGradient id="grad-tpm-out" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0%" stop-color="#FFC629" stop-opacity="0.42"/>
-                  <stop offset="100%" stop-color="#FFC629" stop-opacity="0"/>
-                </linearGradient>
-              </defs>
-              <g data-chart-grid></g>
-              <path data-chart-area-in d="" fill="url(#grad-tpm-in)"/>
-              <path data-chart-area-out d="" fill="url(#grad-tpm-out)"/>
-              <path data-chart-line-in d="" fill="none" stroke="#4BB8D0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-              <path data-chart-line-out d="" fill="none" stroke="#FFC629" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            <div class="net-chart-empty" data-chart-empty="tpm" hidden>No throughput in the last 30 minutes.</div>
-          </div>
-          <div class="net-chart-foot">
-            <span>In peak <strong data-chart-peak="tpm-in">—</strong></span>
-            <span>Out peak <strong data-chart-peak="tpm-out">—</strong></span>
-          </div>
-          <p class="net-decode-note" style="margin-top: 14px;">Total tokens across every request running at once — it rises as the pool absorbs concurrent load. It is <strong>not</strong> the speed of a single stream, which moves the opposite way as the network fills.</p>
-        </div>
 
-        <!-- Per-request decode speed: the single-stream number, distinct from
-             aggregate throughput. Dormant by design — the backend field it reads
-             (network.decode_tok_s) was found infeasible to publish safely and its
-             dependency issue #55 was closed not-planned (no coordinator-side decode
-             measurement, no privacy-safe shape for the current pool). Kept hidden,
-             not removed, per that resolution; the honest fix for #48 is the
-             "Aggregate network throughput" relabel above. Gate lives in
-             src/network.js — the card only renders if the field ever ships. -->
-        <div class="net-chart-card net-decode-card" data-chart-card="decode" hidden>
-          <div class="net-chart-head">
-            <div>
-              <div class="net-chart-eyebrow">Per-request · decode</div>
-              <div class="net-chart-title">Stream speed</div>
+          <div class="net-chart-card net-decode-card" data-chart-card="decode" hidden>
+            <div class="net-chart-head">
+              <div>
+                <div class="net-chart-eyebrow">Per-request · decode</div>
+                <div class="net-chart-title">Stream speed</div>
+              </div>
+              <div class="net-chart-legend"><span>single stream</span></div>
             </div>
-            <div class="net-chart-legend"><span>single stream</span></div>
-          </div>
-          <div class="net-decode-body">
-            <div class="net-decode-median">
-              <span data-decode-median>—</span><span class="net-decode-unit">tok/s</span><span class="net-decode-median-label">median</span>
+            <div class="net-decode-body">
+              <div class="net-decode-median">
+                <span data-decode-median>—</span><span class="net-decode-unit">tok/s</span><span class="net-decode-median-label">median</span>
+              </div>
+              <div class="net-decode-range">
+                <span class="net-decode-range-label">p10–p90</span>
+                <strong data-decode-range>—</strong>
+              </div>
             </div>
-            <div class="net-decode-range">
-              <span class="net-decode-range-label">p10–p90</span>
-              <strong data-decode-range>—</strong>
+            <div class="net-decode-foot">
+              <p class="net-decode-note">The speed a single stream sees — separate from the aggregate throughput total, and typically lower as the pool fills.</p>
+              <span data-decode-samples class="net-decode-samples"></span>
             </div>
-          </div>
-          <div class="net-decode-foot">
-            <p class="net-decode-note">The speed a single stream sees — separate from the aggregate throughput total, and typically lower as the pool fills.</p>
-            <span data-decode-samples class="net-decode-samples"></span>
           </div>
         </div>
-      </div>
       </div>
     </div>
   </section>
 
-  <!-- ============ SECONDARY CARDS ============ -->
-  <section style="position: relative; padding: 0 clamp(20px, 5vw, 80px) clamp(72px, 10vh, 120px);">
-    <div style="position: relative; max-width: 1240px; margin: 0 auto;">
-      <div style="margin-bottom: 32px;">
-        <div class="net-chart-eyebrow">Under the hood</div>
-        <h2 style="font-family: 'Hanken Grotesk', sans-serif; font-weight: 400; font-size: clamp(28px, 3vw, 40px); line-height: 1.1; letter-spacing: -0.02em; color: #FAFBFF; margin: 8px 0 0;">The pool, right now.</h2>
+  <!-- ============ UNIFIED MODELS (APPLE SILICON + MALIBU ROUTER) ============ -->
+  <section class="net-health-section" data-health-panel data-state="loading">
+    <div class="net-health-inner">
+      <div class="net-health-head">
+        <div>
+          <div class="net-chart-eyebrow">Live models · Apple Silicon + Malibu Router</div>
+          <h2 class="net-health-title">Every model routed on Malibu.</h2>
+        </div>
+        <div class="net-health-status" data-health-status>Loading live catalog…</div>
       </div>
 
-      <div class="net-card-grid">
-        <div class="net-card" hidden>
-          <div class="net-card-label">Capacity headroom</div>
-          <div class="net-card-value"><span data-metric="capacity_ready_pct">—</span><span class="net-card-unit">%</span></div>
-          <div class="net-util-bar" aria-hidden="true"><div class="net-util-fill" data-util-fill style="width: 0%;"></div></div>
-          <div class="net-card-sub">Share of the pool sitting idle, ready for new work.</div>
+      <div class="net-health-summary">
+        <div class="net-health-summary-main">
+          <span class="net-state-chip" data-health-state>Unknown</span>
+          <strong data-health-routable>Checking availability</strong>
+          <span data-health-freshness>Awaiting first snapshot</span>
+        </div>
+      </div>
+
+      <div class="net-filter-bar" data-model-filters role="tablist" aria-label="Filter models">
+        <button type="button" class="net-filter-pill" data-model-filter="all" aria-pressed="true">All <span data-filter-count="all">0</span></button>
+        <button type="button" class="net-filter-pill" data-model-filter="apple_silicon" aria-pressed="false">Apple Silicon <span data-filter-count="apple_silicon">0</span></button>
+        <button type="button" class="net-filter-pill" data-model-filter="router" aria-pressed="false">Malibu Router <span data-filter-count="router">0</span></button>
+        <button type="button" class="net-filter-pill" data-model-filter="text" aria-pressed="false">Text <span data-filter-count="text">0</span></button>
+        <button type="button" class="net-filter-pill" data-model-filter="image" aria-pressed="false">Image <span data-filter-count="image">0</span></button>
+        <button type="button" class="net-filter-pill" data-model-filter="video" aria-pressed="false">Video <span data-filter-count="video">0</span></button>
+        <button type="button" class="net-filter-pill" data-model-filter="uncensored" aria-pressed="false">Uncensored <span data-filter-count="uncensored">0</span></button>
+      </div>
+
+      <div class="net-health-models" data-health-models aria-live="polite"></div>
+      <div class="net-health-empty" data-health-models-empty hidden>No live models match this filter right now.</div>
+
+      <details class="net-health-method">
+        <summary>Methodology</summary>
+        <div class="net-health-method-body">
+          <span data-health-method-version>SPEC-017 public projection + Malibu Router feed</span>
+          <p data-health-method-copy>Apple Silicon availability combines the public coordinator snapshot, recent success, slot capacity, and freshness. Malibu Router volume reflects live non-overlapping routed traffic across text, image, and video endpoints.</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ============ APPLE SILICON POOL HARDWARE STRIP ============ -->
+  <section style="position: relative; padding: 0 clamp(20px, 5vw, 80px) clamp(56px, 8vh, 96px);">
+    <div style="position: relative; max-width: 1240px; margin: 0 auto;">
+      <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px;">
+        <div>
+          <div class="net-chart-eyebrow">Apple Silicon pool · right now</div>
+          <h2 style="font-family: 'Hanken Grotesk', sans-serif; font-weight: 500; font-size: clamp(24px, 2.6vw, 34px); line-height: 1.1; letter-spacing: -0.02em; color: #FAFBFF; margin: 6px 0 0;">Real Macs powering the network.</h2>
+        </div>
+        <a href="/host/" style="font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #4BB8D0;">Add your Mac →</a>
+      </div>
+
+      <div class="net-pool-strip">
+        <div class="net-card">
+          <div class="net-card-label">Nodes online</div>
+          <div class="net-card-value" data-metric="nodes_online">—</div>
+        </div>
+        <div class="net-card">
+          <div class="net-card-label">Bandwidth</div>
+          <div class="net-card-value"><span data-metric="bandwidth_gb_per_s">—</span><span class="net-card-unit">GB/s</span></div>
+        </div>
+        <div class="net-card">
+          <div class="net-card-label">Power draw</div>
+          <div class="net-card-value"><span data-metric="network_power_kw">—</span><span class="net-card-unit">kW</span></div>
         </div>
         <div class="net-card">
           <div class="net-card-label">GPU cores</div>
@@ -364,16 +359,17 @@
           <div class="net-card-label">Unified RAM</div>
           <div class="net-card-value"><span data-metric="unified_ram_gb_total">—</span><span class="net-card-unit">GB</span></div>
         </div>
-        <div class="net-card">
-          <div class="net-card-label">Models serving</div>
-          <div class="net-card-value" data-metric="models_serving">—</div>
+        <div class="net-card" hidden>
+          <div class="net-card-label">Capacity headroom</div>
+          <div class="net-card-value"><span data-metric="capacity_ready_pct">—</span><span class="net-card-unit">%</span></div>
+          <div class="net-util-bar" aria-hidden="true"><div class="net-util-fill" data-util-fill style="width: 0%;"></div></div>
         </div>
       </div>
     </div>
   </section>
 
   <!-- ============ CTAs ============ -->
-  <section style="position: relative; padding: 0 clamp(20px, 5vw, 80px) clamp(96px, 14vh, 160px);">
+  <section style="position: relative; padding: 0 clamp(20px, 5vw, 80px) clamp(80px, 10vh, 128px);">
     <div style="position: relative; max-width: 1240px; margin: 0 auto;">
       <div class="net-cta-grid">
         <a href="/console/?mode=agent" class="net-cta net-cta-coral">
