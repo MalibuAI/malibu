@@ -1,0 +1,418 @@
+import {
+  buildPricingCatalog,
+  escapeHtml,
+  findCatalogItemBySlug,
+  isConsoleRoutable,
+  macFitLabel,
+  modelFamilyBadge,
+  modelPageHref,
+  snippets,
+} from './models-data.mjs';
+
+const ROUTABILITY_URL = '/v1/stats/routability';
+const ROUTER_STATS_URL = '/v1/stats/router.json';
+const RATE_CARD_URL = '/v1/rate-card';
+
+async function getJson(url) {
+  const res = await fetch(url, { cache: 'no-store' });
+  if (!res.ok) throw new Error(`${url} ${res.status}`);
+  return res.json();
+}
+
+function requestedSlug() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('model')) return params.get('model').trim();
+  const path = window.location.pathname.replace(/\/+$/, '');
+  const match = path.match(/^\/models\/(.+)$/i);
+  if (!match) return '';
+  const seg = decodeURIComponent(match[1]);
+  if (!seg || seg === 'detail' || seg === 'index.html') return '';
+  return seg;
+}
+
+function parseUsdNum(str) {
+  if (!str) return NaN;
+  const n = Number(String(str).replace(/^\$/, ''));
+  return Number.isFinite(n) ? n : NaN;
+}
+
+function compactNum(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return '—';
+  if (n >= 1e9) return (n / 1e9).toFixed(2).replace(/\.?0+$/, '') + 'B';
+  if (n >= 1e6) return (n / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M';
+  if (n >= 1e4) return n.toLocaleString('en-US', { maximumFractionDigits: 0 });
+  return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+}
+
+function fmtEstUsd(n) {
+  if (!Number.isFinite(n)) return '—';
+  if (n < 0.01) return '$' + n.toFixed(4);
+  if (n < 10) return '$' + n.toFixed(2);
+  return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function renderPriceValue(current, original, extra = '') {
+  if (!current) return '<span class="pricing-price-muted">—</span>';
+  if (original) {
+    return `<s class="pricing-price-orig">${escapeHtml(original)}</s> <span class="pricing-price-sale">${escapeHtml(current)}</span>`;
+  }
+  return `<span class="${escapeHtml(extra)}">${escapeHtml(current)}</span>`;
+}
+
+function copyIconSvg() {
+  return '<span class="copy-icon-stack" aria-hidden="true">'
+    + '<svg class="icon-copy" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="9" height="9" rx="1.6"/><path d="M3 11H2.6A1.6 1.6 0 0 1 1 9.4V2.6A1.6 1.6 0 0 1 2.6 1h6.8A1.6 1.6 0 0 1 11 2.6V3"/></svg>'
+    + '<svg class="icon-check" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5L6.5 12L13 4.5"/></svg>'
+    + '</span>';
+}
+
+function bindCopyHandlers(root) {
+  root.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-copy-text]');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const val = btn.dataset.copyText;
+    if (!val) return;
+    try {
+      await navigator.clipboard.writeText(val);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = val;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    btn.classList.add('is-copied');
+    const lbl = btn.querySelector('[data-copy-label]');
+    const prev = lbl?.textContent;
+    if (lbl) lbl.textContent = 'Copied';
+    setTimeout(() => {
+      btn.classList.remove('is-copied');
+      if (lbl && prev) lbl.textContent = prev;
+    }, 1600);
+  });
+}
+
+function renderNotFound(root, slug) {
+  document.title = 'Malibu · Model Not Found';
+  root.innerHTML = `
+    <section class="model-detail-hero">
+      <h1 style="margin:0 0 10px;">Model not found</h1>
+      <p class="model-detail-summary">No model matching <code>${escapeHtml(slug || 'unknown')}</code> is published in the current pricing catalog.</p>
+      <div class="model-detail-actions">
+        <a href="/models/" class="home-btn home-btn-primary">Browse all models →</a>
+        <a href="/console/" class="home-btn home-btn-ghost">Open Console</a>
+      </div>
+    </section>`;
+}
+
+function renderDetail(root, item, allItems) {
+  document.title = `${item.name} · Pricing & API · Malibu`;
+  const badge = modelFamilyBadge(item);
+  const consoleOk = isConsoleRoutable(item);
+  const consoleHref = `/console/?model=${encodeURIComponent(item.serveId || item.id)}`;
+  const snips = snippets(item.id);
+  const poolLabel = item.source === 'apple_silicon'
+    ? 'Apple Silicon MLX'
+    : (item.tee ? 'NVIDIA TEE' : 'Malibu Router');
+  const statusLabel = item.status === 'live'
+    ? 'Live now'
+    : (item.status === 'busy' ? 'Slots busy' : 'Listed API rate');
+  const capacitySub = item.source === 'apple_silicon'
+    ? (item.slotsTotal
+      ? `${item.slotsFree ?? 0}/${item.slotsTotal} free slots${item.smallestMacGb ? ` · Macs ${item.smallestMacGb} GB+` : ''}`
+      : (item.smallestMacGb ? macFitLabel(item.smallestMacGb) : 'Apple Silicon community pool'))
+    : (item.tokens24h > 0
+      ? `${compactNum(item.tokens24h)} tok · ${compactNum(item.requests24h)} req (24h)`
+      : (item.tee ? 'Hardware-isolated TEE enclave' : 'OpenAI-compatible Malibu Router'));
+
+  const quotaTitle = item.source === 'apple_silicon' ? '100K/day Mac Pool' : 'Pay-As-You-Go';
+  const quotaSub = item.source === 'apple_silicon'
+    ? 'Free daily tokens with GitHub (subject to live slots), then USDC Base x402'
+    : 'Bills per million tokens via USDC Base x402 or Enterprise USD';
+
+  const prov = item.provenance;
+  const inRate = parseUsdNum(item.price?.prompt);
+  const outRate = parseUsdNum(item.price?.completion);
+  const cacheRateRaw = parseUsdNum(item.price?.cached);
+  const cacheRate = Number.isFinite(cacheRateRaw) ? cacheRateRaw : inRate;
+
+  const related = allItems
+    .filter((it) => it.id !== item.id)
+    .filter((it) => it.kind === item.kind || it.source === item.source)
+    .slice(0, 4);
+
+  root.innerHTML = `
+    <section class="model-detail-hero">
+      <div class="model-detail-hero-top">
+        <div class="model-detail-title-wrap">
+          <span class="pricing-monogram pricing-monogram--lg" data-family="${escapeHtml(badge.family)}" aria-hidden="true">${escapeHtml(badge.letter)}</span>
+          <div style="min-width:0;">
+            <div class="model-detail-badges">
+              <span class="payg-pill ${item.status === 'live' ? 'payg-pill--live' : ''}">${item.status === 'live' ? '<span class="payg-dot"></span>' : ''}${escapeHtml(statusLabel)}</span>
+              <span class="payg-pill">${escapeHtml(poolLabel)}</span>
+              ${item.kind === 'uncensored' ? '<span class="model-kind" data-kind="uncensored">Uncensored</span>' : '<span class="model-kind" data-kind="stock">Stock</span>'}
+              ${item.tee ? '<span class="payg-pill">TEE Attested</span>' : ''}
+              ${item.price?.discountPct > 0 ? `<span class="pricing-discount-sale">${item.price.discountPct}% off</span>` : ''}
+            </div>
+            <h1>${escapeHtml(item.name)}</h1>
+            <button type="button" class="pricing-id-copy" data-copy-text="${escapeHtml(item.id)}" aria-label="Copy Request ID ${escapeHtml(item.id)}" title="Click to copy model ID">
+              <code class="pricing-id-code" style="color:#FFC629;font-size:13px;">${escapeHtml(item.id)}</code>${copyIconSvg()}<span class="pricing-copied-tag" data-copy-label>Click to copy</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <p class="model-detail-summary">${escapeHtml(item.summary || 'Open-weight model available through the unified OpenAI-compatible Malibu API.')}</p>
+
+      <div class="model-detail-actions">
+        ${consoleOk ? `<a class="home-btn home-btn-primary" href="${escapeHtml(consoleHref)}">Chat in Console →</a>` : ''}
+        <a class="home-btn ${consoleOk ? 'home-btn-ghost' : 'home-btn-primary'}" href="/console/keys/">Get API key →</a>
+        <a class="home-btn home-btn-ghost" href="/console/?view=balance">Add USDC credits →</a>
+        ${item.source === 'apple_silicon' ? '<a class="home-btn home-btn-ghost" href="/host/">Run local on Mac →</a>' : ''}
+      </div>
+    </section>
+
+    <section class="model-detail-stats" aria-label="Token pricing and specifications">
+      <div class="model-detail-stat">
+        <div class="model-detail-stat-lbl">Input / 1M</div>
+        <div class="model-detail-stat-val">${renderPriceValue(item.price?.prompt, item.price?.originalPrompt)}</div>
+        <div class="model-detail-stat-sub">Standard prompt tokens</div>
+      </div>
+      <div class="model-detail-stat">
+        <div class="model-detail-stat-lbl">Output / 1M</div>
+        <div class="model-detail-stat-val">${renderPriceValue(item.price?.completion, item.price?.originalCompletion, 'pricing-price-out')}</div>
+        <div class="model-detail-stat-sub">Generated tokens</div>
+      </div>
+      <div class="model-detail-stat">
+        <div class="model-detail-stat-lbl">Cached Input / 1M</div>
+        <div class="model-detail-stat-val">${renderPriceValue(item.price?.cached, item.price?.originalCached)}</div>
+        <div class="model-detail-stat-sub">With <code>X-MacProvider-Conversation</code></div>
+      </div>
+      <div class="model-detail-stat">
+        <div class="model-detail-stat-lbl">Context Window</div>
+        <div class="model-detail-stat-val">${escapeHtml(item.maxContextTokens ? compactNum(item.maxContextTokens) : '—')}</div>
+        <div class="model-detail-stat-sub">${escapeHtml(item.capabilities?.join(' · ') || 'chat')}</div>
+      </div>
+      <div class="model-detail-stat">
+        <div class="model-detail-stat-lbl">Routing Pool</div>
+        <div class="model-detail-stat-val" style="font-size:16px;">${escapeHtml(poolLabel)}</div>
+        <div class="model-detail-stat-sub">${escapeHtml(capacitySub)}</div>
+      </div>
+      <div class="model-detail-stat">
+        <div class="model-detail-stat-lbl">Payment &amp; Quota</div>
+        <div class="model-detail-stat-val" style="font-size:16px;">${escapeHtml(quotaTitle)}</div>
+        <div class="model-detail-stat-sub">${escapeHtml(quotaSub)}</div>
+      </div>
+    </section>
+
+    <section class="model-detail-section" aria-label="One-line API integration">
+      <h2>One-line API switch</h2>
+      <p class="hint" style="margin:0;">OpenAI-compatible endpoint at <code>https://api.malibu.tech/v1</code>. Pass your Malibu key via <code>Authorization: Bearer ...</code>.</p>
+      <div class="model-detail-code-tabs">
+        <div class="est-cache-pills" role="group" aria-label="Snippet language">
+          <button type="button" data-snip-tab="curl" aria-pressed="true">curl</button>
+          <button type="button" data-snip-tab="python" aria-pressed="false">Python</button>
+          <button type="button" data-snip-tab="typescript" aria-pressed="false">TypeScript</button>
+        </div>
+        <button type="button" class="copy-id-btn" data-copy-snippet><span data-copy-label>Copy snippet</span></button>
+      </div>
+      <pre class="dev-code" data-snip-panel="curl"><code>${escapeHtml(snips.curl)}</code></pre>
+      <pre class="dev-code" data-snip-panel="python" hidden><code>${escapeHtml(snips.python)}</code></pre>
+      <pre class="dev-code" data-snip-panel="typescript" hidden><code>${escapeHtml(snips.typescript)}</code></pre>
+    </section>
+
+    ${Number.isFinite(inRate) && Number.isFinite(outRate) ? `
+    <section class="cost-estimator" data-detail-estimator aria-label="Model monthly cost estimator">
+      <div class="cost-estimator-head">
+        <h2>Estimate monthly spend for ${escapeHtml(item.name)}</h2>
+        <p class="hint" style="margin:0;">Exact Pay-As-You-Go math at listed rates${item.source === 'apple_silicon' ? ' (after optional 100K/day GitHub Mac pool tokens)' : ''}.</p>
+      </div>
+      <div class="cost-estimator-grid">
+        <div class="est-controls">
+          <div class="est-slider-field">
+            <div class="est-slider-head">
+              <label for="detail-in-m">Input volume</label>
+              <output for="detail-in-m" data-d-in-val>10M tokens</output>
+            </div>
+            <input id="detail-in-m" type="range" min="1" max="500" step="1" value="10" data-d-in />
+          </div>
+          <div class="est-slider-field">
+            <div class="est-slider-head">
+              <label for="detail-out-m">Output volume</label>
+              <output for="detail-out-m" data-d-out-val>2M tokens</output>
+            </div>
+            <input id="detail-out-m" type="range" min="1" max="200" step="1" value="2" data-d-out />
+          </div>
+          <div class="est-slider-field">
+            <div class="est-slider-head">
+              <label>Sticky conversation cache hit</label>
+            </div>
+            <div class="est-cache-pills" role="group">
+              <button type="button" data-d-cache="0" aria-pressed="false">0%</button>
+              <button type="button" data-d-cache="50" aria-pressed="true">50%</button>
+              <button type="button" data-d-cache="80" aria-pressed="false">80%</button>
+            </div>
+          </div>
+        </div>
+        <div class="est-summary">
+          <div class="est-summary-kicker">Monthly pay-as-you-go estimate</div>
+          <div class="est-total" data-d-total>—</div>
+          <dl class="est-breakdown">
+            <div><dt>Input cost</dt><dd data-d-in-cost>—</dd></div>
+            <div><dt>Output cost</dt><dd data-d-out-cost>—</dd></div>
+            <div><dt>Cache savings</dt><dd class="est-savings" data-d-savings>—</dd></div>
+          </dl>
+          <a href="/console/?view=balance" class="home-btn home-btn-primary">Fund USDC balance →</a>
+        </div>
+      </div>
+    </section>` : ''}
+
+    ${(prov || item.minRamGb != null) ? `
+    <section class="model-detail-section" aria-label="Weights provenance and local compatibility">
+      <h2>Weights provenance &amp; Apple Silicon fit</h2>
+      <dl class="model-detail-prov-dl">
+        ${prov?.weights ? `<dt>Weights</dt><dd><a href="https://huggingface.co/${escapeHtml(prov.weights)}" target="_blank" rel="noopener"><code>${escapeHtml(prov.weights)}</code></a>${prov.weightsNote ? `<br><span class="hint">${escapeHtml(prov.weightsNote)}</span>` : ''}</dd>` : ''}
+        ${prov?.mlx ? `<dt>MLX Conversion</dt><dd><a href="https://huggingface.co/${escapeHtml(prov.mlx)}" target="_blank" rel="noopener"><code>${escapeHtml(prov.mlx)}</code></a>${prov.revision ? `<br><span class="hint">Revision <code>${escapeHtml(prov.revision.slice(0, 12))}</code></span>` : ''}</dd>` : ''}
+        ${prov?.base ? `<dt>Base Release</dt><dd><a href="https://huggingface.co/${escapeHtml(prov.base)}" target="_blank" rel="noopener"><code>${escapeHtml(prov.base)}</code></a></dd>` : ''}
+        ${prov?.license ? `<dt>License</dt><dd>${escapeHtml(prov.license)}</dd>` : ''}
+        ${item.minRamGb != null ? `<dt>Local Mac Fit</dt><dd>${escapeHtml(macFitLabel(item.minRamGb))} (minimum floor ${escapeHtml(String(item.minRamGb))} GB). <a href="/host/">Download Malibu for Mac →</a></dd>` : ''}
+      </dl>
+    </section>` : ''}
+
+    ${related.length ? `
+    <section class="model-detail-section" aria-label="Other models on Malibu">
+      <div class="models-results-row" style="margin-bottom:12px;">
+        <h2 style="margin:0;">Related models</h2>
+        <a href="/models/" style="color:#FFC629;font-size:13.5px;">Full pricing directory →</a>
+      </div>
+      <div class="pricing-table-wrap">
+        <table class="pricing-table">
+          <thead>
+            <tr>
+              <th scope="col">Model</th>
+              <th scope="col" class="pricing-th-num">Input</th>
+              <th scope="col" class="pricing-th-num">Output</th>
+              <th scope="col">Pool</th>
+              <th scope="col" class="pricing-th-action"><span class="sr-only">Details</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            ${related.map((r) => {
+              const rHref = modelPageHref(r);
+              const rBadge = modelFamilyBadge(r);
+              const rPool = r.source === 'apple_silicon' ? 'Apple Silicon' : (r.tee ? 'NVIDIA TEE' : 'Router');
+              return `<tr class="pricing-row" data-model-href="${escapeHtml(rHref)}">
+                <td class="pricing-cell-model">
+                  <div class="pricing-model-cell-flex">
+                    <span class="pricing-monogram" data-family="${escapeHtml(rBadge.family)}" aria-hidden="true">${escapeHtml(rBadge.letter)}</span>
+                    <div class="pricing-model-stack">
+                      <a class="pricing-row-link" href="${escapeHtml(rHref)}">${escapeHtml(r.name)}</a>
+                      <code class="pricing-id-code" style="font-size:11.5px;color:rgba(250,251,255,0.52);">${escapeHtml(r.id)}</code>
+                    </div>
+                  </div>
+                </td>
+                <td class="pricing-cell-num">${escapeHtml(r.price?.prompt || '—')}</td>
+                <td class="pricing-cell-num"><span class="pricing-price-out">${escapeHtml(r.price?.completion || '—')}</span></td>
+                <td class="pricing-cell-meta">${escapeHtml(rPool)}</td>
+                <td class="pricing-cell-action"><a class="pricing-row-chevron" href="${escapeHtml(rHref)}" aria-label="View ${escapeHtml(r.name)}">›</a></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </section>` : ''}
+  `;
+
+  // Snippet tab wiring
+  let activeLang = 'curl';
+  root.querySelectorAll('[data-snip-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeLang = btn.dataset.snipTab;
+      root.querySelectorAll('[data-snip-tab]').forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+      root.querySelectorAll('[data-snip-panel]').forEach((p) => {
+        p.hidden = p.dataset.snipPanel !== activeLang;
+      });
+    });
+  });
+  const copySnipBtn = root.querySelector('[data-copy-snippet]');
+  copySnipBtn?.addEventListener('click', async () => {
+    const code = snips[activeLang] || '';
+    try { await navigator.clipboard.writeText(code); } catch {}
+    const lbl = copySnipBtn.querySelector('[data-copy-label]');
+    if (lbl) lbl.textContent = 'Copied';
+    setTimeout(() => { if (lbl) lbl.textContent = 'Copy snippet'; }, 1500);
+  });
+
+  // Related row clicks
+  root.querySelectorAll('tr[data-model-href]').forEach((tr) => {
+    tr.addEventListener('click', (e) => {
+      if (e.target.closest('a, button')) return;
+      window.location.assign(tr.dataset.modelHref);
+    });
+  });
+
+  // Scoped Cost Estimator
+  if (Number.isFinite(inRate) && Number.isFinite(outRate)) {
+    let inM = 10;
+    let outM = 2;
+    let cachePct = 50;
+    const inEl = root.querySelector('[data-d-in]');
+    const outEl = root.querySelector('[data-d-out]');
+    const cacheBtns = [...root.querySelectorAll('[data-d-cache]')];
+
+    const paintEst = () => {
+      const hitFrac = cachePct / 100;
+      const inCost = inM * ((1 - hitFrac) * inRate + hitFrac * cacheRate);
+      const outCost = outM * outRate;
+      const uncachedIn = inM * inRate;
+      const saved = Math.max(0, uncachedIn - inCost);
+      root.querySelector('[data-d-in-val]').textContent = `${inM}M tokens`;
+      root.querySelector('[data-d-out-val]').textContent = `${outM}M tokens`;
+      root.querySelector('[data-d-total]').textContent = fmtEstUsd(inCost + outCost);
+      root.querySelector('[data-d-in-cost]').textContent = fmtEstUsd(inCost);
+      root.querySelector('[data-d-out-cost]').textContent = fmtEstUsd(outCost);
+      root.querySelector('[data-d-savings]').textContent = saved > 0 ? `-${fmtEstUsd(saved)}` : '$0.00';
+    };
+    inEl?.addEventListener('input', () => { inM = Number(inEl.value) || 1; paintEst(); });
+    outEl?.addEventListener('input', () => { outM = Number(outEl.value) || 1; paintEst(); });
+    cacheBtns.forEach((b) => {
+      b.addEventListener('click', () => {
+        cachePct = Number(b.dataset.dCache) || 0;
+        cacheBtns.forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+        paintEst();
+      });
+    });
+    paintEst();
+  }
+}
+
+async function init() {
+  const root = document.querySelector('[data-model-detail-root]');
+  if (!root) return;
+  bindCopyHandlers(root);
+  const slug = requestedSlug();
+
+  const initialItems = buildPricingCatalog({});
+  const initialMatch = findCatalogItemBySlug(initialItems, slug);
+  if (initialMatch) renderDetail(root, initialMatch, initialItems);
+
+  const [routability, routerStats, rateCard] = await Promise.all([
+    getJson(ROUTABILITY_URL).catch(() => null),
+    getJson(ROUTER_STATS_URL).catch(() => null),
+    getJson(RATE_CARD_URL).catch(() => null),
+  ]);
+
+  const items = buildPricingCatalog({ routability, routerStats, rateCard });
+  const match = findCatalogItemBySlug(items, slug);
+  if (!match) {
+    renderNotFound(root, slug);
+    return;
+  }
+  renderDetail(root, match, items);
+}
+
+init();

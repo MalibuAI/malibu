@@ -44,8 +44,34 @@ function liveDataPrerender() {
   };
 }
 
+function modelDetailRewritePlugin() {
+  const rewrite = (req, _res, next) => {
+    const raw = req.url || '';
+    const [pathOnly, query] = raw.split('?');
+    const match = pathOnly.match(/^\/models\/([^/]+)\/?$/);
+    if (
+      match &&
+      match[1] !== 'detail' &&
+      !/\.(?:html|mjs|js|css|json|png|jpg|jpeg|webp|svg|ico|woff2?|txt|xml|map)$/i.test(match[1])
+    ) {
+      req.url = `/models/detail/index.html${query ? `?${query}` : ''}`;
+    }
+    next();
+  };
+  return {
+    name: 'malibu-model-detail-rewrites',
+    configureServer(server) {
+      server.middlewares.use(rewrite);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(rewrite);
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
+    modelDetailRewritePlugin(),
     liveDataPrerender(),
     {
       name: 'malibu-release-api',
@@ -143,6 +169,7 @@ export default defineConfig({
         join: resolve(__dirname, 'j/index.html'),
         network: resolve(__dirname, 'network/index.html'),
         models: resolve(__dirname, 'models/index.html'),
+        modelDetail: resolve(__dirname, 'models/detail/index.html'),
         privacy: resolve(__dirname, 'privacy/index.html'),
         terms: resolve(__dirname, 'terms/index.html'),
         ...blogInputs(),

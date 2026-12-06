@@ -6,9 +6,12 @@ import { join } from 'node:path';
 import {
   buildPricingCatalog,
   buildUnifiedCatalog,
+  findCatalogItemBySlug,
   liveModelsFromRoutability,
   listPrice,
   macFitLabel,
+  modelPageHref,
+  modelPageSlug,
   renderHomeModelRows,
   renderModelCards,
   renderPricingTable,
@@ -186,14 +189,15 @@ test('unifiedModelMatchesFilter filters by tee, uncensored, source, modality, qu
   assert.equal(unified.filter((m) => unifiedModelMatchesFilter(m, 'all', 'hermes-4-405b')).length, 1);
 });
 
-test('renderHomeModelRows and renderModelCards expose Load API, Copy ID, and console or API links for routerStats', () => {
+test('renderHomeModelRows and renderModelCards expose clean /models/<slug> links and hover-copy IDs', () => {
   const routability = { models: [model('mlx-community/Qwen3-8B-4bit', 1)] };
   const homeHtml = renderHomeModelRows(routability, RATE_CARD, ROUTER_STATS);
   assert.match(homeHtml, /Hermes 4 405B/);
   assert.match(homeHtml, /Qwen3 8B/);
-  assert.match(homeHtml, /data-load-playground="nousresearch\/hermes-4-405b-tee"/);
-  assert.match(homeHtml, /href="\/console\/\?model=mlx-community%2FQwen3-8B-4bit"/);
-  assert.doesNotMatch(homeHtml, /href="\/console\/\?model=nousresearch%2Fhermes-4-405b-tee"/);
+  assert.match(homeHtml, /data-copy-id="nousresearch\/hermes-4-405b-tee"/);
+  assert.match(homeHtml, /data-model-href="\/models\/qwen3-8b"/);
+  assert.match(homeHtml, /data-model-href="\/models\/hermes-4-405b-tee"/);
+  assert.doesNotMatch(homeHtml, /data-load-playground|pricing-chat-btn|pricing-api-btn/);
   assert.match(homeHtml, /NVIDIA TEE/);
 
   const cardsHtml = renderModelCards(routability, RATE_CARD, ROUTER_STATS);
@@ -207,6 +211,7 @@ test('public pages, src modules, and docs contain zero forbidden supplier or res
   const targets = [
     'index.html',
     'models/index.html',
+    'models/detail/index.html',
     'network/index.html',
     'host/index.html',
     'privacy/index.html',
@@ -365,7 +370,7 @@ test('pricing catalog and /models/ page surface real USD pricing without linking
   assert.match(tableHtml, /\$0\.40/);
   assert.match(tableHtml, /\$1\.60/);
   assert.match(tableHtml, /\$0\.72/);
-  assert.doesNotMatch(tableHtml, /pricing-cache-badge/);
+  assert.doesNotMatch(tableHtml, /pricing-cache-badge|data-load-playground|pricing-chat-btn|pricing-api-btn/);
   assert.doesNotMatch(tableHtml, /See \/v1\/rate-card|\$0 pre-beta|Pre-beta free/);
 
   const modelsHtml = readFileSync(join(process.cwd(), 'models', 'index.html'), 'utf8');
@@ -383,9 +388,41 @@ test('pricing catalog and /models/ page surface real USD pricing without linking
   assert.match(homeRowsHtml, /\$0\.096/);
   assert.match(homeRowsHtml, /\$0\.32/);
   assert.match(homeRowsHtml, /\$0\.024/);
-  assert.match(homeRowsHtml, /data-load-playground="zai-org\/glm-5\.3-flash-uncensored"/);
+  assert.match(homeRowsHtml, /data-model-href="\/models\/glm-5\.3-flash-uncensored"/);
   assert.doesNotMatch(homeRowsHtml, /See \/v1\/rate-card|\$0 pre-beta/);
 
   const homeHtml = readFileSync(join(process.cwd(), 'index.html'), 'utf8');
   assert.match(homeHtml, /class="pricing-table pricing-table--home"/);
+
+  // Slug helpers + promotional strikethrough pricing
+  assert.equal(modelPageSlug('zai-org/glm-5.3-flash-uncensored'), 'glm-5.3-flash-uncensored');
+  assert.equal(modelPageHref('deepseek/deepseek-v4.1-flash-uncensored'), '/models/deepseek-v4.1-flash-uncensored');
+  assert.equal(findCatalogItemBySlug(pricingItems, 'glm-5.3-flash-uncensored')?.id, 'zai-org/glm-5.3-flash-uncensored');
+
+  const promoRateCard = {
+    usd_per_million_credits: 1,
+    rows: {
+      'moonshotai/kimi-k3.1-pro-uncensored': {
+        prompt_rate_per_mtok: 1250000,
+        original_prompt_rate_per_mtok: 1500000,
+        completion_rate_per_mtok: 2500000,
+        original_completion_rate_per_mtok: 3000000,
+        prompt_cache_hit_rate_per_mtok: 140000,
+        original_prompt_cache_hit_rate_per_mtok: 150000,
+      },
+    },
+  };
+  assert.deepEqual(listPrice(promoRateCard, 'moonshotai/kimi-k3.1-pro-uncensored'), {
+    prompt: '$1.25',
+    completion: '$2.50',
+    cached: '$0.14',
+    originalPrompt: '$1.50',
+    originalCompletion: '$3.00',
+    originalCached: '$0.15',
+    discountPct: 17,
+  });
+  const promoTable = renderPricingTable({ models: [] }, promoRateCard, null);
+  assert.match(promoTable, /pricing-price-orig">\$1\.50<\/s>/);
+  assert.match(promoTable, /pricing-price-sale">\$2\.50<\/span>/);
+  assert.match(promoTable, /pricing-discount-sale">17% off<\/span>/);
 });

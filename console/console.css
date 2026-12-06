@@ -553,6 +553,33 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 }
 .filter-bar input { flex: 1; min-width: 200px; }
 
+/* Compact Console Models listing matching /models/ */
+.c-model-row { cursor: pointer; transition: background 140ms ease; }
+.c-model-row:hover { background: rgba(250, 251, 255, 0.035); }
+.c-model-flex { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.c-monogram {
+  width: 28px; height: 28px; border-radius: 7px;
+  background: #0C3A45; border: 1px solid rgba(250, 251, 255, 0.14);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: 'JetBrains Mono', monospace; font-size: 12.5px; font-weight: 600; color: #FAFBFF;
+  flex-shrink: 0;
+}
+.c-model-link { color: #FAFBFF; font-weight: 600; text-decoration: none; }
+.c-model-link:hover { color: #FFC629; text-decoration: none; }
+.c-id-copy {
+  display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0;
+  background: transparent; color: rgba(250, 251, 255, 0.50);
+  font-family: 'JetBrains Mono', monospace; font-size: 11.5px; cursor: pointer;
+}
+.c-id-copy .c-copy-ico { opacity: 0; color: #FFC629; transition: opacity 140ms ease; }
+.c-model-row:hover .c-copy-ico, .c-id-copy:hover .c-copy-ico, .c-id-copy.is-copied .c-copy-ico { opacity: 0.95; }
+.c-id-copy:hover { color: #FAFBFF; }
+.c-id-copy.is-copied { color: #60AB9A; }
+.c-orig-price { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: rgba(250, 251, 255, 0.42); text-decoration: line-through; margin-right: 6px; }
+.c-sale-price { color: #60AB9A; font-weight: 600; }
+.c-chevron { font-size: 17px; color: rgba(250, 251, 255, 0.38); text-decoration: none; }
+.c-model-row:hover .c-chevron { color: #FFC629; }
+
 @media (max-width: 820px) {
   .workspace-scroll { padding: 18px 16px 36px !important; }
   .ws-head-actions { gap: 6px; }

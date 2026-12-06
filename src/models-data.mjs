@@ -238,6 +238,61 @@ const ROUTER_CANONICAL_ALIASES = Object.freeze({
 // model's own row only; a model with no row shows no price instead of the
 // card's `default` row. Official Phase A routed uncensored rates provide
 // explicit per-model pricing when live /v1/rate-card omits those rows.
+export function modelPageSlug(id) {
+  const raw = String(id || '').trim().toLowerCase();
+  const bare = raw.includes('/') ? raw.split('/').slice(1).join('/') : raw;
+  return bare
+    .replace(/[^a-z0-9.-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+export function modelPageHref(itemOrId) {
+  const raw = typeof itemOrId === 'string'
+    ? itemOrId
+    : (itemOrId?.id || itemOrId?.serveId || '');
+  const slug = modelPageSlug(raw);
+  return slug ? `/models/${encodeURIComponent(slug)}` : '/models/';
+}
+
+export function findCatalogItemBySlug(items, slug) {
+  const list = Array.isArray(items) ? items : [];
+  const raw = decodeURIComponent(String(slug || '')).trim().toLowerCase().replace(/^\/+|\/+$/g, '');
+  if (!raw) return null;
+  const norm = modelPageSlug(raw);
+  return list.find((it) => {
+    const idSlug = modelPageSlug(it.id);
+    const serveSlug = modelPageSlug(it.serveId);
+    return idSlug === norm
+      || serveSlug === norm
+      || String(it.id || '').toLowerCase() === raw
+      || String(it.serveId || '').toLowerCase() === raw;
+  }) || null;
+}
+
+export function modelFamilyBadge(itemOrSlug) {
+  const s = typeof itemOrSlug === 'string'
+    ? itemOrSlug
+    : `${itemOrSlug?.id || ''} ${itemOrSlug?.name || ''}`;
+  const lower = String(s || '').toLowerCase();
+  if (/\bglm\b|zai-org/.test(lower)) return { letter: 'Z', family: 'zai' };
+  if (/deepseek/.test(lower)) return { letter: 'D', family: 'deepseek' };
+  if (/kimi|moonshot/.test(lower)) return { letter: 'K', family: 'moonshot' };
+  if (/qwen/.test(lower)) return { letter: 'Q', family: 'qwen' };
+  if (/minimax/.test(lower)) return { letter: 'M', family: 'minimax' };
+  if (/inkling|thinkingmachines/.test(lower)) return { letter: 'I', family: 'inkling' };
+  if (/llama|meta-llama/.test(lower)) return { letter: 'L', family: 'llama' };
+  if (/gemma|google/.test(lower)) return { letter: 'G', family: 'google' };
+  if (/hermes|nousresearch/.test(lower)) return { letter: 'H', family: 'nous' };
+  if (/flux|black-forest/.test(lower)) return { letter: 'F', family: 'flux' };
+  if (/veo|wan|video|sora|kling/.test(lower)) return { letter: 'V', family: 'video' };
+  if (/gpt-oss|openai/.test(lower)) return { letter: 'O', family: 'openai' };
+  if (/dolphin|mistral/.test(lower)) return { letter: 'M', family: 'mistral' };
+  const name = typeof itemOrSlug === 'string' ? itemOrSlug : (itemOrSlug?.name || 'M');
+  const ch = String(name).trim().charAt(0).toUpperCase();
+  return { letter: /[A-Z0-9]/.test(ch) ? ch : 'M', family: 'default' };
+}
+
 export function listPrice(rateCard, slug) {
   if (!slug) return null;
   const rows = rateCard?.rows || {};
@@ -251,17 +306,52 @@ export function listPrice(rateCard, slug) {
     || OFFICIAL_PHASE_A_ROUTER_RATES[lower]
     || (alias ? OFFICIAL_PHASE_A_ROUTER_RATES[alias.canonicalSlug] : null);
   if (!row) return null;
-  const promptNum = usdPerMtok(row.prompt_rate_per_mtok, rateCard?.usd_per_million_credits);
-  const completionNum = usdPerMtok(row.completion_rate_per_mtok, rateCard?.usd_per_million_credits);
+  const scale = rateCard?.usd_per_million_credits;
+  const promptNum = usdPerMtok(row.prompt_rate_per_mtok, scale);
+  const completionNum = usdPerMtok(row.completion_rate_per_mtok, scale);
   const prompt = fmtUsd(promptNum);
   const completion = fmtUsd(completionNum);
   if (!prompt || !completion) return null;
-  if (row.prompt_cache_hit_rate_per_mtok == null) {
-    return { prompt, completion };
+
+  const out = { prompt, completion };
+  if (row.prompt_cache_hit_rate_per_mtok != null) {
+    const cachedNum = usdPerMtok(row.prompt_cache_hit_rate_per_mtok, scale);
+    const cached = fmtUsd(cachedNum);
+    if (cached) out.cached = cached;
   }
-  const cachedNum = usdPerMtok(row.prompt_cache_hit_rate_per_mtok, rateCard?.usd_per_million_credits);
-  const cached = fmtUsd(cachedNum);
-  return cached ? { prompt, completion, cached } : { prompt, completion };
+
+  const origPromptNum = row.original_prompt_rate_per_mtok != null ? usdPerMtok(row.original_prompt_rate_per_mtok, scale) : null;
+  const origCompletionNum = row.original_completion_rate_per_mtok != null ? usdPerMtok(row.original_completion_rate_per_mtok, scale) : null;
+  const origCachedNum = row.original_prompt_cache_hit_rate_per_mtok != null ? usdPerMtok(row.original_prompt_cache_hit_rate_per_mtok, scale) : null;
+
+  if (origPromptNum != null && origPromptNum > promptNum) {
+    const p = fmtUsd(origPromptNum);
+    if (p) out.originalPrompt = p;
+  }
+  if (origCompletionNum != null && origCompletionNum > completionNum) {
+    const p = fmtUsd(origCompletionNum);
+    if (p) out.originalCompletion = p;
+  }
+  if (origCachedNum != null && row.prompt_cache_hit_rate_per_mtok != null) {
+    const cachedNum = usdPerMtok(row.prompt_cache_hit_rate_per_mtok, scale);
+    if (cachedNum != null && origCachedNum > cachedNum) {
+      const p = fmtUsd(origCachedNum);
+      if (p) out.originalCached = p;
+    }
+  }
+
+  let discountPct = Number(row.discount_pct);
+  if (!Number.isFinite(discountPct) || discountPct <= 0) {
+    if (origCompletionNum && completionNum && origCompletionNum > completionNum) {
+      discountPct = Math.round(((origCompletionNum - completionNum) / origCompletionNum) * 100);
+    } else if (origPromptNum && promptNum && origPromptNum > promptNum) {
+      discountPct = Math.round(((origPromptNum - promptNum) / origPromptNum) * 100);
+    }
+  }
+  if (Number.isFinite(discountPct) && discountPct > 0) {
+    out.discountPct = Math.round(discountPct);
+  }
+  return out;
 }
 
 function num(value) {
@@ -695,16 +785,23 @@ export function isConsoleRoutable(item) {
   return item.source === 'apple_silicon' && item.status === 'live' && item.modality === 'text';
 }
 
+function formatPriceCell(current, original, extraClass = '') {
+  if (!current) return '<span class="pricing-price-muted">—</span>';
+  if (original) {
+    return `<span class="pricing-price-pair"><s class="pricing-price-orig">${escapeHtml(original)}</s><span class="pricing-price-sale">${escapeHtml(current)}</span></span>`;
+  }
+  return `<span class="pricing-price-main${extraClass ? ` ${extraClass}` : ''}">${escapeHtml(current)}</span>`;
+}
+
 function renderPricingRow(item, opts = {}) {
   const {
     rowClass = 'pricing-row',
-    includeLoadApi = false,
     includeDetails = false,
     filterTags = '',
   } = opts;
 
-  const consoleRoutable = isConsoleRoutable(item);
-  const consoleHref = `/console/?model=${encodeURIComponent(item.serveId || item.id)}`;
+  const pageHref = modelPageHref(item);
+  const badge = modelFamilyBadge(item);
   const detailsHtml = includeDetails ? detailsHtmlFor(item) : '';
   const searchBlob = itemSearchBlob(item);
   const inNum = parseUsdNum(item.price?.prompt);
@@ -713,49 +810,30 @@ function renderPricingRow(item, opts = {}) {
   const priceAttr = Number.isFinite(outNum) ? outNum : 99999;
   const priceInAttr = Number.isFinite(inNum) ? inNum : 99999;
 
-  const inputCell = item.price?.prompt
-    ? `<span class="pricing-price-main">${escapeHtml(item.price.prompt)}</span>`
-    : '<span class="pricing-price-muted">—</span>';
-  const outputCell = item.price?.completion
-    ? `<span class="pricing-price-main pricing-price-out">${escapeHtml(item.price.completion)}</span>`
-    : '<span class="pricing-price-muted">—</span>';
-  const cachedCell = item.price?.cached
-    ? `<span class="pricing-price-main">${escapeHtml(item.price.cached)}</span>`
-    : '<span class="pricing-price-muted">—</span>';
+  const inputCell = formatPriceCell(item.price?.prompt, item.price?.originalPrompt);
+  const outputCell = formatPriceCell(item.price?.completion, item.price?.originalCompletion, 'pricing-price-out');
+  const cachedCell = formatPriceCell(item.price?.cached, item.price?.originalCached);
 
   const liveDot = item.status === 'live'
     ? '<span class="pricing-live-dot" title="Live now" aria-label="Live now"></span>'
     : (item.status === 'busy' ? '<span class="pricing-busy-dot" title="Slots busy" aria-label="Slots busy"></span>' : '');
   const shield = item.tee ? teeShieldSvg() : '';
 
-  const specs = [];
-  if (item.maxContextTokens) specs.push(`${compactNum(item.maxContextTokens)} ctx`);
-  if (item.source === 'apple_silicon') {
-    specs.push(item.smallestMacGb ? `Apple Silicon (${item.smallestMacGb} GB+)` : 'Apple Silicon');
-  } else if (item.tee) {
-    specs.push('NVIDIA TEE');
-  } else {
-    specs.push('Router');
-  }
-  const specText = specs.join(' · ');
+  const contextText = item.maxContextTokens ? compactNum(item.maxContextTokens) : '—';
+  const poolBase = item.source === 'apple_silicon'
+    ? (item.smallestMacGb ? `Apple Silicon (${item.smallestMacGb} GB+)` : 'Apple Silicon')
+    : (item.tee ? 'NVIDIA TEE' : 'Router');
+  const poolText = item.modality && item.modality !== 'text'
+    ? `${poolBase} · ${item.modality[0].toUpperCase()}${item.modality.slice(1)}`
+    : poolBase;
 
-  let primaryAction = '';
-  if (consoleRoutable) {
-    primaryAction = `<a class="pricing-chat-btn" href="${escapeHtml(consoleHref)}">Chat →</a>`;
-  } else if (item.status === 'busy') {
-    primaryAction = '<span class="pricing-action-muted">Slots busy</span>';
-  } else if (item.status === 'live') {
-    primaryAction = '<a class="pricing-api-btn" href="/console/keys/">API →</a>';
-  } else {
-    primaryAction = '<span class="pricing-action-muted">API rate</span>';
-  }
-
-  const actionHtml = includeLoadApi
-    ? `<div class="pricing-row-actions"><button type="button" class="model-load-btn" data-load-playground="${escapeHtml(item.id)}">Load API</button>${primaryAction}</div>`
-    : primaryAction;
+  const discountCell = item.price?.discountPct > 0
+    ? `<span class="pricing-discount-sale">${item.price.discountPct}% off</span>`
+    : '<span class="pricing-price-muted">—</span>';
 
   return `<tr class="${escapeHtml(rowClass)}"`
     + (filterTags ? ` data-route-tags="${escapeHtml(filterTags)}"` : '')
+    + ` data-model-href="${escapeHtml(pageHref)}"`
     + ` data-model-slug="${escapeHtml(item.id)}"`
     + ` data-model-name="${escapeHtml(item.name)}"`
     + ` data-source="${escapeHtml(item.source)}"`
@@ -772,19 +850,27 @@ function renderPricingRow(item, opts = {}) {
     + ` data-vol="${item.tokens24h || 0}"`
     + ` data-search="${escapeHtml(searchBlob)}">`
     + `<td class="pricing-cell-model" data-label="Model">`
+    + `<div class="pricing-model-cell-flex">`
+    + `<span class="pricing-monogram" data-family="${escapeHtml(badge.family)}" aria-hidden="true">${escapeHtml(badge.letter)}</span>`
+    + `<div class="pricing-model-stack">`
     + `<div class="pricing-model-top">`
-    + `<strong class="pricing-model-name">${escapeHtml(item.name)}</strong>`
+    + `<a class="pricing-row-link" href="${escapeHtml(pageHref)}">${escapeHtml(item.name)}</a>`
     + `${liveDot}${shield}`
     + `</div>`
-    + `<div class="pricing-id-row"><code>${escapeHtml(item.id)}</code>`
-    + `<button type="button" class="copy-id-btn copy-id-btn--compact" data-copy-id="${escapeHtml(item.id)}" aria-label="Copy Request ID ${escapeHtml(item.id)}">${copyIconSvg()}<span class="copy-label">Copy ID</span></button></div>`
+    + `<button type="button" class="pricing-id-copy" data-copy-id="${escapeHtml(item.id)}" aria-label="Copy model ID ${escapeHtml(item.id)}" title="Click to copy model ID">`
+    + `<code class="pricing-id-code">${escapeHtml(item.id)}</code>${copyIconSvg()}<span class="pricing-copied-tag" aria-hidden="true">Copied</span>`
+    + `</button>`
     + detailsHtml
+    + `</div>`
+    + `</div>`
     + `</td>`
-    + `<td class="pricing-cell-num" data-label="Input / 1M">${inputCell}</td>`
-    + `<td class="pricing-cell-num" data-label="Output / 1M">${outputCell}</td>`
-    + `<td class="pricing-cell-num" data-label="Cached In / 1M">${cachedCell}</td>`
-    + `<td class="pricing-cell-meta" data-label="Specs / Pool">${escapeHtml(specText)}</td>`
-    + `<td class="pricing-cell-action" data-label="Action">${actionHtml}</td>`
+    + `<td class="pricing-cell-num" data-label="Input">${inputCell}</td>`
+    + `<td class="pricing-cell-num" data-label="Output">${outputCell}</td>`
+    + `<td class="pricing-cell-num" data-label="Cached input">${cachedCell}</td>`
+    + `<td class="pricing-cell-num pricing-cell-ctx" data-label="Context">${escapeHtml(contextText)}</td>`
+    + `<td class="pricing-cell-meta" data-label="Pool">${escapeHtml(poolText)}</td>`
+    + `<td class="pricing-cell-num pricing-cell-discount" data-label="Discount">${discountCell}</td>`
+    + `<td class="pricing-cell-action"><a class="pricing-row-chevron" href="${escapeHtml(pageHref)}" aria-label="View ${escapeHtml(item.name)} details">›</a></td>`
     + `</tr>`;
 }
 
@@ -793,7 +879,7 @@ export function renderHomeModelRows(routability, rateCard, routerStats = null) {
   const hasPricedRows = allLive.some((it) => it.price != null);
   const rows = hasPricedRows ? allLive.filter((it) => it.price != null) : allLive;
   if (!rows.length) {
-    return '<tr class="home-models-empty-row"><td colspan="6" class="home-models-empty-cell">No model is taking network requests at this moment. Macs join and leave through the day; <a href="/network/">see the live network</a>.</td></tr>';
+    return '<tr class="home-models-empty-row"><td colspan="8" class="home-models-empty-cell">No model is taking network requests at this moment. Macs join and leave through the day; <a href="/network/">see the live network</a>.</td></tr>';
   }
   return rows.map((item) => {
     const filterTags = [
@@ -804,7 +890,6 @@ export function renderHomeModelRows(routability, rateCard, routerStats = null) {
     ].filter(Boolean).join(' ');
     return renderPricingRow(item, {
       rowClass: 'pricing-row home-model-row',
-      includeLoadApi: true,
       includeDetails: false,
       filterTags,
     });
@@ -841,6 +926,7 @@ export function renderModelCards(routability, rateCard, routerStats = null) {
     const priceAttr = Number.isFinite(parsedOut) ? parsedOut : 99999;
     const priceInAttr = Number.isFinite(parsedIn) ? parsedIn : 99999;
 
+    const pageHref = modelPageHref(item);
     return `<article class="model-card" id="${escapeHtml(item.id.replace(/[^a-z0-9]+/gi, '-'))}"`
       + ` data-model-slug="${escapeHtml(item.id)}"`
       + ` data-source="${escapeHtml(item.source)}"`
@@ -853,7 +939,7 @@ export function renderModelCards(routability, rateCard, routerStats = null) {
       + ` data-price-in="${priceInAttr}"`
       + ` data-vol="${item.tokens24h || 0}"`
       + ` data-search="${escapeHtml(searchBlob)}">`
-      + `<header class="model-card-head"><div><h2>${escapeHtml(item.name)}</h2><div class="model-badges">${routeBadgesHtml(item)}</div></div></header>`
+      + `<header class="model-card-head"><div><h2><a class="pricing-row-link" href="${escapeHtml(pageHref)}">${escapeHtml(item.name)}</a></h2><div class="model-badges">${routeBadgesHtml(item)}</div></div></header>`
       + `<p class="model-summary">${escapeHtml(item.summary)}</p>`
       + `<div class="model-live" data-model-live>${statusPill(item)}</div>`
       + `<div class="model-id-bar"><code>${escapeHtml(item.id)}</code>`
@@ -874,11 +960,11 @@ export function renderModelCards(routability, rateCard, routerStats = null) {
       + `<dt>Can do</dt><dd>${escapeHtml(caps)}</dd>`
       + '</dl>'
       + detailsHtml
-      + `<footer class="model-card-foot">${consoleRoutable
+      + `<footer class="model-card-foot"><a class="model-launch-btn" href="${escapeHtml(pageHref)}">Model page →</a>${consoleRoutable
         ? `<a class="model-launch-btn" href="${escapeHtml(consoleHref)}">Chat in console →</a>`
         : (item.status === 'live'
           ? '<a class="model-launch-btn model-launch-btn--api" href="/console/keys/">Get API key →</a>'
-          : '<span class="pricing-action-muted">API rate · offline right now</span>')}</footer>`
+          : '')}</footer>`
       + '</article>';
   }).join('');
 }
@@ -887,8 +973,7 @@ export function renderPricingTable(routability, rateCard, routerStats = null) {
   const items = buildPricingCatalog({ routability, routerStats, rateCard });
   return items.map((item) => renderPricingRow(item, {
     rowClass: 'pricing-row',
-    includeLoadApi: false,
-    includeDetails: true,
+    includeDetails: false,
   })).join('');
 }
 

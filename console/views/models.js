@@ -1,8 +1,9 @@
 import { getStatus, getRateCard, formatTokenCount } from '../api.js';
 import {
   buildPricingCatalog,
+  modelFamilyBadge,
+  modelPageHref,
   unifiedModelMatchesFilter,
-  isConsoleRoutable,
 } from '../../src/models-data.mjs';
 
 export const title = 'Models';
@@ -14,9 +15,9 @@ export function mount(root, { navigate, esc, toast }) {
 
   root.innerHTML = `
     <div class="home-top-bar">
-      <p class="sub">Unified live pricing across Apple Silicon MLX nodes and Malibu Router / TEE endpoints.</p>
+      <p class="sub">Unified pay-as-you-go token pricing across Apple Silicon MLX nodes and Malibu Router / TEE endpoints. Hover any ID to copy or click a row for specs &amp; snippets.</p>
       <div class="home-top-actions">
-        <a class="btn ghost" href="/models/">Full Rate Card ↗</a>
+        <a class="btn ghost" href="/models/">Full Catalog ↗</a>
         <button class="btn" type="button" data-go="balance">+ Add credits</button>
       </div>
     </div>
@@ -36,61 +37,73 @@ export function mount(root, { navigate, esc, toast }) {
   const searchEl = root.querySelector('[data-search]');
   const filterEl = root.querySelector('[data-filter]');
 
+  function fmtPrice(cur, orig, extra = '') {
+    if (!cur) return '<span style="color:rgba(250,251,255,0.42);">—</span>';
+    if (orig) return `<s class="c-orig-price">${esc(orig)}</s><span class="c-sale-price">${esc(cur)}</span>`;
+    return `<span${extra ? ` style="${extra}"` : ''}>${esc(cur)}</span>`;
+  }
+
   function draw() {
     const filtered = allItems.filter((it) => unifiedModelMatchesFilter(it, activeFilter, searchQuery, false));
     if (!filtered.length) {
       el.className = 'empty';
-      el.innerHTML = `<p>No models match that filter.</p>`;
+      el.innerHTML = '<p>No models match that filter.</p>';
       return;
     }
 
     el.className = 'panel';
     el.innerHTML = `
-      <div class="hint" style="margin:0 0 10px;">
-        Showing <strong>${filtered.length}</strong> models. Interactive <strong>Chat →</strong> routes directly to live Apple Silicon MLX nodes; Malibu Router / TEE models bill via API key or x402 USDC.
+      <div class="models-results-row" style="margin-bottom:10px;">
+        <span class="hint" style="margin:0;">Showing <strong>${filtered.length}</strong> models · click a row for its model page, or hover an ID to copy</span>
+        <span class="models-unit-label">USD per 1M tokens</span>
       </div>
       <div class="table-scroll">
         <table class="table">
           <thead>
             <tr>
               <th>Model</th>
-              <th>Pool / Privacy</th>
-              <th>Capacity</th>
-              <th>Input / 1M</th>
-              <th>Output / 1M</th>
-              <th>Cached / 1M</th>
-              <th>Context</th>
-              <th>Action</th>
+              <th style="text-align:right;">Input</th>
+              <th style="text-align:right;">Output</th>
+              <th style="text-align:right;">Cached input</th>
+              <th style="text-align:right;">Context</th>
+              <th>Pool</th>
+              <th style="text-align:right;">Discount</th>
+              <th></th>
             </tr>
           </thead>
           <tbody>
             ${filtered.map((item) => {
-              const consoleOk = isConsoleRoutable(item);
+              const badge = modelFamilyBadge(item);
+              const pageHref = modelPageHref(item);
               const poolLabel = item.source === 'apple_silicon'
-                ? 'Apple Silicon MLX'
+                ? 'Apple Silicon'
                 : (item.tee ? 'NVIDIA TEE' : 'Malibu Router');
-              const capLabel = item.source === 'apple_silicon'
-                ? (item.slotsTotal ? `${item.slotsFree ?? 0}/${item.slotsTotal} slots` : (item.status === 'live' ? 'Live' : 'Offline'))
-                : (item.status === 'live' ? 'Router Live' : 'Listed');
               const ctxLabel = item.maxContextTokens ? formatTokenCount(item.maxContextTokens) : '—';
-              const actionHtml = consoleOk
-                ? `<button type="button" class="btn" style="padding:6px 10px;font-size:12px;" data-chat-model="${esc(item.serveId || item.id)}">Chat →</button>`
-                : (item.source === 'apple_silicon'
-                    ? `<button type="button" class="btn ghost" style="padding:6px 10px;font-size:12px;" data-copy-id="${esc(item.serveId || item.id)}">Copy ID</button>`
-                    : `<button type="button" class="btn ghost" style="padding:6px 10px;font-size:12px;" data-sdk-model="${esc(item.serveId || item.id)}">API →</button>`);
-              return `<tr>
+              const discountHtml = item.price?.discountPct > 0
+                ? `<span class="c-sale-price">${item.price.discountPct}% off</span>`
+                : '<span style="color:rgba(250,251,255,0.42);">—</span>';
+              return `<tr class="c-model-row" data-model-href="${esc(pageHref)}">
                 <td>
-                  <strong>${esc(item.name)}</strong>
-                  ${item.kind === 'uncensored' ? '<span class="badge" style="margin-left:6px;">Uncensored</span>' : ''}
-                  <span class="req-id">${esc(item.serveId || item.id)}</span>
+                  <div class="c-model-flex">
+                    <span class="c-monogram" aria-hidden="true">${esc(badge.letter)}</span>
+                    <div style="min-width:0;">
+                      <div>
+                        <a class="c-model-link" href="${esc(pageHref)}">${esc(item.name)}</a>
+                      </div>
+                      <button type="button" class="c-id-copy" data-copy-id="${esc(item.id)}" title="Click to copy model ID">
+                        <span>${esc(item.id)}</span>
+                        <span class="c-copy-ico" aria-hidden="true">⧉</span>
+                      </button>
+                    </div>
+                  </div>
                 </td>
+                <td class="mono-cell" style="text-align:right;">${fmtPrice(item.price?.prompt, item.price?.originalPrompt)}</td>
+                <td class="mono-cell" style="text-align:right;">${fmtPrice(item.price?.completion, item.price?.originalCompletion, 'color:#FFC629;')}</td>
+                <td class="mono-cell" style="text-align:right;">${fmtPrice(item.price?.cached, item.price?.originalCached)}</td>
+                <td class="mono-cell" style="text-align:right;">${esc(ctxLabel)}</td>
                 <td>${esc(poolLabel)}</td>
-                <td class="mono-cell">${esc(capLabel)}</td>
-                <td class="mono-cell">${esc(item.price?.prompt || '—')}</td>
-                <td class="mono-cell">${esc(item.price?.completion || '—')}</td>
-                <td class="mono-cell">${esc(item.price?.cached || '—')}</td>
-                <td class="mono-cell">${esc(ctxLabel)}</td>
-                <td>${actionHtml}</td>
+                <td class="mono-cell" style="text-align:right;">${discountHtml}</td>
+                <td style="text-align:right;"><a class="c-chevron" href="${esc(pageHref)}" aria-label="View ${esc(item.name)}">›</a></td>
               </tr>`;
             }).join('')}
           </tbody>
@@ -107,7 +120,6 @@ export function mount(root, { navigate, esc, toast }) {
         getStatus().catch(() => null),
       ]);
       const items = buildPricingCatalog({ routability, routerStats, rateCard });
-      // Ensure any live /v1/status Mac pool model missing from routability snapshot is marked routable.
       const statusMap = new Map((status?.models || []).map((m) => [String(m.id || '').toLowerCase(), m]));
       for (const item of items) {
         const s = statusMap.get(String(item.serveId || item.id || '').toLowerCase());
@@ -134,24 +146,24 @@ export function mount(root, { navigate, esc, toast }) {
     draw();
   };
   const onClick = (e) => {
-    const chatBtn = e.target.closest('[data-chat-model]');
-    if (chatBtn) {
-      navigate('chat', { model: chatBtn.dataset.chatModel });
-      return;
-    }
-    const sdkBtn = e.target.closest('[data-sdk-model]');
-    if (sdkBtn) {
-      navigator.clipboard?.writeText(sdkBtn.dataset.sdkModel).catch(() => {});
-      toast?.(`Copied ${sdkBtn.dataset.sdkModel} · opening Agent SDK`);
-      navigate('agent-docs');
-      return;
-    }
     const copyBtn = e.target.closest('[data-copy-id]');
     if (copyBtn) {
-      navigator.clipboard?.writeText(copyBtn.dataset.copyId).then(
-        () => toast?.('Copied model ID'),
+      e.preventDefault();
+      e.stopPropagation();
+      const id = copyBtn.dataset.copyId;
+      navigator.clipboard?.writeText(id).then(
+        () => {
+          copyBtn.classList.add('is-copied');
+          toast?.(`Copied ${id}`);
+          setTimeout(() => copyBtn.classList.remove('is-copied'), 1500);
+        },
         () => toast?.('Could not copy model ID', 'error'),
       );
+      return;
+    }
+    const row = e.target.closest('tr[data-model-href]');
+    if (row && !e.target.closest('a, button')) {
+      window.location.assign(row.dataset.modelHref);
       return;
     }
     const go = e.target.closest('[data-go]');

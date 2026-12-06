@@ -135,19 +135,24 @@
         <button type="button" class="net-filter-pill" data-dir-filter="video" aria-pressed="false">Video <span data-dir-count="video">0</span></button>
       </div>
 
-      <div class="models-results-count" data-models-count aria-live="polite">Loading pricing catalog…</div>
+      <div class="models-results-row">
+        <div class="models-results-count" data-models-count aria-live="polite">Loading pricing catalog…</div>
+        <span class="models-unit-label">USD per 1M tokens</span>
+      </div>
     </div>
 
     <div class="pricing-table-wrap" data-models-table-view>
       <table class="pricing-table">
         <thead>
           <tr>
-            <th scope="col">Model &amp; Request ID</th>
-            <th scope="col" class="pricing-th-num">Input / 1M</th>
-            <th scope="col" class="pricing-th-num">Output / 1M</th>
-            <th scope="col" class="pricing-th-num">Cached In / 1M</th>
-            <th scope="col">Context / Pool</th>
-            <th scope="col" class="pricing-th-action"><span class="sr-only">Action</span></th>
+            <th scope="col">Model</th>
+            <th scope="col" class="pricing-th-num">Input</th>
+            <th scope="col" class="pricing-th-num">Output</th>
+            <th scope="col" class="pricing-th-num">Cached input</th>
+            <th scope="col" class="pricing-th-num">Context</th>
+            <th scope="col">Pool</th>
+            <th scope="col" class="pricing-th-num">Discount</th>
+            <th scope="col" class="pricing-th-action"><span class="sr-only">Details</span></th>
           </tr>
         </thead>
         <tbody data-live-pricing-rows aria-live="polite"><!--live:pricing-rows--><!--/live:pricing-rows--></tbody>
