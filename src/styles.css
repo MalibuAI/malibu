@@ -1112,6 +1112,115 @@ nav[data-nav-pill] .nav-cta:active { transform: scale(0.97); }
   min-height: 92px;
   padding: 16px 18px;
 }
+.net-health-slots-pill {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: #60AB9A;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  border: 1px solid rgba(96, 171, 154, 0.34);
+  background: rgba(96, 171, 154, 0.12);
+}
+.net-health-slots-pill:empty {
+  display: none;
+}
+.net-capacity-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 18px;
+  align-items: start;
+}
+.net-health-slots-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 12px;
+}
+.net-router-health-card {
+  padding: 18px;
+  border-radius: 16px;
+  border: 1px solid rgba(250, 251, 255, 0.10);
+  background: rgba(12, 58, 69, 0.6);
+}
+.net-router-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.net-router-mix {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.net-router-mix-cell {
+  padding: 10px;
+  border-radius: 10px;
+  background: rgba(10, 47, 56, 0.72);
+  border: 1px solid rgba(250, 251, 255, 0.08);
+}
+.net-router-mix-cell span {
+  display: block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(250, 251, 255, 0.56);
+}
+.net-router-mix-cell strong {
+  display: block;
+  margin-top: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px;
+  font-weight: 600;
+  color: #FAFBFF;
+}
+.net-router-top-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.net-router-top-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+}
+.net-router-top-name {
+  color: #FAFBFF;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.net-router-top-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: #FFC629;
+  flex-shrink: 0;
+}
+.net-router-top-bar {
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 9999px;
+  background: rgba(250, 251, 255, 0.08);
+  overflow: hidden;
+}
+.net-router-top-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #4BB8D0, #FFC629);
+}
+@media (max-width: 900px) {
+  .net-capacity-grid {
+    grid-template-columns: 1fr;
+  }
+}
 .net-health-empty {
   margin-top: 16px;
   padding: 14px 16px;
@@ -2179,6 +2288,7 @@ nav[data-nav-pill] .nav-links a { white-space: nowrap; }
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
 }
 
 .rr-head {
@@ -2311,6 +2421,7 @@ nav[data-nav-pill] .nav-links a { white-space: nowrap; }
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
   transition: opacity 150ms var(--ease-out), filter 150ms var(--ease-out);
 }
 
@@ -2324,6 +2435,7 @@ nav[data-nav-pill] .nav-links a { white-space: nowrap; }
   border-radius: 12px;
   background: #0C3A45;
   border: 1px solid rgba(250, 251, 255, 0.10);
+  min-width: 0;
 }
 
 .rr-prompt-kicker {
@@ -2340,6 +2452,8 @@ nav[data-nav-pill] .nav-links a { white-space: nowrap; }
   font-size: 14px;
   line-height: 1.5;
   color: #FAFBFF;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .rr-system-pill {
@@ -4020,18 +4134,6 @@ body.has-news-banner .net-hero {
   color: rgba(250, 251, 255, 0.45);
 }
 
-.pricing-cache-badge {
-  display: inline-block;
-  margin-top: 4px;
-  padding: 2px 6px;
-  border-radius: 9999px;
-  background: rgba(96, 171, 154, 0.18);
-  border: 1px solid rgba(96, 171, 154, 0.42);
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
-  color: #87CEB5;
-}
-
 .pricing-cell-meta {
   font-family: 'JetBrains Mono', monospace;
   font-size: 12px;
@@ -4058,6 +4160,120 @@ body.has-news-banner .net-hero {
 .pricing-chat-btn:hover {
   background: rgba(255, 198, 41, 0.22);
   border-color: #FFC629;
+}
+
+.pricing-api-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 0 11px;
+  border-radius: 9999px;
+  border: 1px solid rgba(75, 184, 208, 0.42);
+  background: rgba(75, 184, 208, 0.10);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  color: #7AD6EA;
+  white-space: nowrap;
+  transition: background-color 140ms ease-out, border-color 140ms ease-out;
+}
+
+.pricing-api-btn:hover {
+  background: rgba(75, 184, 208, 0.20);
+  border-color: #7AD6EA;
+}
+
+.pricing-action-muted {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: rgba(250, 251, 255, 0.48);
+  white-space: nowrap;
+}
+
+.model-launch-btn--api {
+  border-color: rgba(75, 184, 208, 0.42);
+  color: #7AD6EA;
+}
+
+.payg-tier-rails {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.payg-strip {
+  margin-top: 14px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(250, 251, 255, 0.12);
+  background: #0C3A45;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+  flex-wrap: wrap;
+}
+
+.payg-strip-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+  color: rgba(250, 251, 255, 0.80);
+}
+
+.payg-strip-eyebrow {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #FFC629;
+}
+
+.payg-strip-methods {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.payg-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 9999px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  border: 1px solid rgba(250, 251, 255, 0.14);
+  background: rgba(250, 251, 255, 0.04);
+  color: rgba(250, 251, 255, 0.84);
+}
+
+.payg-pill--soon {
+  color: rgba(250, 251, 255, 0.48);
+  border-style: dashed;
+}
+
+.payg-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #60AB9A;
+  flex-shrink: 0;
+}
+
+.payg-cta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  color: #FFC629;
+  text-decoration: none;
+  padding: 4px 6px;
+}
+
+.payg-cta:hover {
+  text-decoration: underline;
 }
 
 .pricing-table--home {

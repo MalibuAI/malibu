@@ -1,14 +1,20 @@
 import * as dashboard from './views/dashboard.js';
+import * as models from './views/models.js';
 import * as balance from './views/balance.js';
 import * as keys from './views/keys.js';
+import * as activity from './views/activity.js';
+import * as limits from './views/limits.js';
 import * as settings from './views/settings.js';
 import * as agentDocs from './views/agent-docs.js';
 import * as team from './views/team.js';
 
 const VIEWS = {
   dashboard,
+  models,
   balance,
   keys,
+  activity,
+  limits,
   settings,
   'agent-docs': agentDocs,
   team,
@@ -33,21 +39,28 @@ export function createWorkspace({
   openAccount,
   openSignIn,
   onAuthChanged,
+  onSelectModel,
 }) {
   let activeView = null;
   let cleanup = null;
 
   function setRailActive(viewId) {
+    const effective = viewId || 'chat';
     railEl?.querySelectorAll('[data-workspace]').forEach((item) => {
-      item.classList.toggle('active', item.dataset.workspace === viewId);
+      item.classList.toggle('active', item.dataset.workspace === effective);
     });
   }
 
   function updateUrl(viewId) {
     const params = new URLSearchParams(location.search);
     const thread = params.get('thread');
-    if (viewId && viewId !== 'chat') params.set('view', viewId);
-    else params.delete('view');
+    if (viewId === 'chat') {
+      params.set('view', 'chat');
+    } else if (viewId && viewId !== 'dashboard') {
+      params.set('view', viewId);
+    } else {
+      params.delete('view');
+    }
     const qs = params.toString();
     const path = location.pathname;
     history.replaceState({}, '', qs ? `${path}?${qs}` : path + (thread ? `?thread=${thread}` : ''));
@@ -61,7 +74,7 @@ export function createWorkspace({
     activeView = null;
     panelEl?.classList.remove('workspace-open');
     workspaceContentEl.innerHTML = '';
-    setRailActive('');
+    setRailActive('chat');
     updateUrl('chat');
   }
 
@@ -86,9 +99,13 @@ export function createWorkspace({
     updateUrl(viewId);
 
     cleanup = mod.mount(workspaceContentEl, {
-      navigate: (id) => {
-        if (id === 'chat') close();
-        else open(id);
+      navigate: (id, opts) => {
+        if (id === 'chat') {
+          if (opts?.model && onSelectModel) onSelectModel(opts.model);
+          close();
+        } else {
+          open(id);
+        }
         if (id === 'settings' && onSettingsSaved) onSettingsSaved();
       },
       esc,
@@ -96,6 +113,7 @@ export function createWorkspace({
       openAccount,
       openSignIn,
       onAuthChanged,
+      selectModel: onSelectModel,
     });
   }
 
@@ -105,14 +123,27 @@ export function createWorkspace({
     btn.addEventListener('click', (e) => {
       e.preventDefault();
       const id = btn.dataset.workspace;
-      if (activeView === id) close();
-      else open(id);
+      if (id === 'chat') {
+        close();
+        return;
+      }
+      open(id);
     });
   });
 
   const params = new URLSearchParams(location.search);
   const viewParam = params.get('view');
+  const wantsChat = viewParam === 'chat'
+    || params.has('model')
+    || params.has('q')
+    || params.has('mode')
+    || params.has('thread')
+    || params.has('demo')
+    || params.get('embed') === '1';
+
   if (viewParam && VIEWS[viewParam]) open(viewParam);
+  else if (wantsChat) close();
+  else open('dashboard');
 
   return { open, close, activeView: () => activeView };
 }

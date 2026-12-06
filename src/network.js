@@ -33,8 +33,10 @@ const els = {
   healthState: document.querySelector('[data-health-state]'),
   healthRoutable: document.querySelector('[data-health-routable]'),
   healthFreshness: document.querySelector('[data-health-freshness]'),
-  healthModels: document.querySelector('[data-health-models]'),
-  healthModelsEmpty: document.querySelector('[data-health-models-empty]'),
+  healthSlots: document.querySelector('[data-health-slots]'),
+  healthSlotsList: document.querySelector('[data-health-slots-list]'),
+  healthSlotsEmpty: document.querySelector('[data-health-slots-empty]'),
+  routerHealth: document.querySelector('[data-router-health]'),
   healthMethodVersion: document.querySelector('[data-health-method-version]'),
   healthMethodCopy: document.querySelector('[data-health-method-copy]'),
 };
@@ -54,7 +56,6 @@ let latestHealth = null;
 let staleTimer = null;
 let healthStaleTimer = null;
 let growthDays = 30;
-let activeModelFilter = 'all';
 
 function nfmt(n) {
   if (n === null || n === undefined || Number.isNaN(n)) return '—';
@@ -237,8 +238,9 @@ function paintOverview(data) {
   // Per-request decode speed (the single-stream number, opposite of aggregate).
   paintDecodeSpeed(n.decode_tok_s);
 
-  // Unified models catalog (Apple Silicon + Malibu Router)
-  renderUnifiedModels();
+  // Live pool capacity & router health (without duplicating the full /models/ directory)
+  renderPoolCapacity();
+  renderRouterHealth();
 }
 
 // Minimum decode samples before an honest median + range can be shown. Below
@@ -658,8 +660,14 @@ function paintHealthSummary(view) {
       els.healthFreshness.textContent = 'Refresh failed; counters continue independently.';
     } else {
       els.healthFreshness.textContent =
-        plural(view.summary.modelsTotal, 'model') + ' published · availability updates live';
+        plural(view.summary.modelsTotal, 'model') + ' warm on Apple Silicon · live slots update every 20s';
     }
+  }
+  const providersTotal = Number(view.summary?.providersTotal);
+  const providersRoutable = Number(view.summary?.providersRoutable);
+  if (Number.isFinite(providersTotal) && providersTotal > 0 && Number.isFinite(providersRoutable)) {
+    const busyCount = Math.max(0, providersTotal - providersRoutable);
+    paintMetric('nodes_breakdown', busyCount > 0 ? `${nfmt(providersRoutable)} ready · ${nfmt(busyCount)} busy` : `${nfmt(providersRoutable)} ready`);
   }
 }
 
@@ -695,76 +703,34 @@ function routeBadge(text, variant) {
   return span;
 }
 
-function buildUnifiedModelList() {
-  const macModels = (latestHealth?.models || []).map((model) => ({
-    kind: 'apple_silicon',
-    id: model.modelId,
-    name: model.displayName || model.modelId,
-    modality: 'text',
-    uncensored: /uncensored|abliterated/i.test(model.modelId || ''),
-    tee: false,
-    state: model.state,
-    slotsFree: model.slotsFree,
-    slotsTotal: model.slotsTotal,
-    maxContextTokens: model.maxContextTokens,
-    routingMeaning: model.routingMeaning,
-  }));
+function renderPoolCapacity() {
+  const macModels = Array.isArray(latestHealth?.models) ? latestHealth.models : [];
+  const totalSlots = macModels.reduce((acc, m) => acc + (Number(m.slotsTotal) || 0), 0);
+  const freeSlots = macModels.reduce((acc, m) => acc + Math.max(0, Number(m.slotsFree) || 0), 0);
 
-  const routerModels = (latestData?.router?.models || []).map((m) => ({
-    kind: 'router',
-    id: m.id,
-    name: m.name || m.id,
-    modality: m.modality || 'text',
-    uncensored: Boolean(m.uncensored),
-    tee: Boolean(m.tee),
-    state: 'operational',
-    tokens24h: Number(m.tokens_24h || 0),
-    requests24h: Number(m.requests_24h || 0),
-    tokensTotal: Number(m.tokens_total || 0),
-  }));
-
-  return [...macModels, ...routerModels];
-}
-
-function matchesModelFilter(item, filter) {
-  if (filter === 'all') return true;
-  if (filter === 'apple_silicon') return item.kind === 'apple_silicon';
-  if (filter === 'router') return item.kind === 'router';
-  if (filter === 'uncensored') return item.uncensored;
-  if (filter === 'tee') return item.tee;
-  return item.modality === filter;
-}
-
-function renderUnifiedModels() {
-  if (!els.healthModels) return;
-  const all = buildUnifiedModelList();
-
-  const filters = ['all', 'apple_silicon', 'router', 'tee', 'text', 'image', 'video', 'uncensored'];
-  for (const f of filters) {
-    const countEl = document.querySelector(`[data-filter-count="${f}"]`);
-    if (countEl) countEl.textContent = String(all.filter((m) => matchesModelFilter(m, f)).length);
+  if (els.healthSlots) {
+    els.healthSlots.textContent = totalSlots > 0
+      ? `${nfmt(freeSlots)} / ${nfmt(totalSlots)} slots free`
+      : '';
   }
 
-  const macCount = all.filter((m) => m.kind === 'apple_silicon').length;
-  const routerCount = all.filter((m) => m.kind === 'router').length;
-  if (all.length > 0) {
-    paintMetric('models_total_count', nfmt(all.length));
+  const macCount = macModels.length;
+  const routerCount = Array.isArray(latestData?.router?.models) ? latestData.router.models.length : 0;
+  const totalCount = macCount + routerCount;
+  if (totalCount > 0) {
+    paintMetric('models_total_count', nfmt(totalCount));
     const splitSub = document.querySelector('[data-metric="models_split_sub"]');
     if (splitSub) splitSub.textContent = nfmt(macCount) + ' Apple Silicon · ' + nfmt(routerCount) + ' Malibu Router';
-    if (els.healthFreshness && latestHealth?.status !== 'error') {
-      els.healthFreshness.textContent =
-        nfmt(all.length) + ' models live (' + nfmt(macCount) + ' Apple Silicon · ' + nfmt(routerCount) + ' Malibu Router)';
-    }
   }
 
-  const visible = all.filter((item) => matchesModelFilter(item, activeModelFilter));
-  els.healthModels.innerHTML = '';
-  if (els.healthModelsEmpty) els.healthModelsEmpty.hidden = visible.length > 0;
+  if (!els.healthSlotsList) return;
+  els.healthSlotsList.innerHTML = '';
+  if (els.healthSlotsEmpty) els.healthSlotsEmpty.hidden = macModels.length > 0;
 
-  for (const item of visible) {
+  for (const model of macModels) {
     const card = document.createElement('article');
     card.className = 'net-model-card';
-    card.dataset.state = item.state;
+    card.dataset.state = model.state;
 
     const head = document.createElement('div');
     head.className = 'net-model-card-head';
@@ -772,101 +738,188 @@ function renderUnifiedModels() {
     titleRow.className = 'net-model-title-row';
     const dot = document.createElement('span');
     dot.className = 'net-model-dot';
-    dot.dataset.state = item.state;
+    dot.dataset.state = model.state;
     const title = document.createElement('h3');
-    title.textContent = item.name;
+    title.textContent = model.displayName || model.modelId;
     titleRow.appendChild(dot);
     titleRow.appendChild(title);
     head.appendChild(titleRow);
-    head.appendChild(routeBadge(item.kind === 'apple_silicon' ? 'Apple Silicon' : 'Malibu Router', item.kind === 'apple_silicon' ? 'mac' : 'router'));
+    head.appendChild(stateChip(model.state));
     card.appendChild(head);
 
     const badges = document.createElement('div');
     badges.className = 'net-badge-row';
-    badges.appendChild(routeBadge(item.modality, ''));
-    if (item.uncensored) badges.appendChild(routeBadge('Uncensored', 'uncensored'));
-    if (item.tee) badges.appendChild(routeBadge('TEE', 'tee'));
-    if (item.kind === 'apple_silicon' && item.maxContextTokens !== null) {
-      badges.appendChild(routeBadge(nfmt(item.maxContextTokens) + ' ctx', ''));
+    if (/uncensored|abliterated/i.test(model.modelId || '')) {
+      badges.appendChild(routeBadge('Uncensored', 'uncensored'));
+    }
+    if (model.maxContextTokens !== null) {
+      badges.appendChild(routeBadge(nfmt(model.maxContextTokens) + ' ctx', ''));
+    }
+    if (model.providerCount > 0) {
+      badges.appendChild(routeBadge(plural(model.providerCount, 'Mac'), 'mac'));
     }
     card.appendChild(badges);
 
-    if (item.kind === 'apple_silicon') {
-      const metrics = document.createElement('div');
-      metrics.className = 'net-model-metrics';
-      metrics.appendChild(metricLine('slots', item.slotsFree === null && item.slotsTotal === null ? '—' : nfmt(item.slotsFree) + '/' + nfmt(item.slotsTotal)));
-      card.appendChild(metrics);
+    const metrics = document.createElement('div');
+    metrics.className = 'net-model-metrics';
+    metrics.appendChild(metricLine('slots free', model.slotsFree === null && model.slotsTotal === null ? '—' : nfmt(model.slotsFree) + '/' + nfmt(model.slotsTotal)));
+    metrics.appendChild(metricLine('routable', `${nfmt(model.routableProviderCount)}/${nfmt(model.providerCount)}`));
+    card.appendChild(metrics);
 
-      const load = document.createElement('div');
-      load.className = 'net-model-capacity-bar';
-      const total = Number(item.slotsTotal);
-      const free = Number(item.slotsFree);
-      const fillPct = Number.isFinite(total) && total > 0 && Number.isFinite(free)
-        ? Math.max(0, Math.min(100, (free / total) * 100))
-        : 0;
-      load.style.setProperty('--capacity-pct', fillPct + '%');
-      load.dataset.state = item.state;
-      load.setAttribute('role', 'meter');
-      load.setAttribute('aria-label', item.name + ' available capacity');
-      if (Number.isFinite(total) && total > 0) {
-        load.setAttribute('aria-valuemin', '0');
-        load.setAttribute('aria-valuemax', String(total));
-        load.setAttribute('aria-valuenow', Number.isFinite(free) ? String(Math.max(0, free)) : '0');
-      }
-      const fill = document.createElement('span');
-      load.appendChild(fill);
-      card.appendChild(load);
+    const load = document.createElement('div');
+    load.className = 'net-model-capacity-bar';
+    const total = Number(model.slotsTotal);
+    const free = Number(model.slotsFree);
+    const fillPct = Number.isFinite(total) && total > 0 && Number.isFinite(free)
+      ? Math.max(0, Math.min(100, (free / total) * 100))
+      : 0;
+    load.style.setProperty('--capacity-pct', fillPct + '%');
+    load.dataset.state = model.state;
+    load.setAttribute('role', 'meter');
+    load.setAttribute('aria-label', (model.displayName || model.modelId) + ' slot availability');
+    if (Number.isFinite(total) && total > 0) {
+      load.setAttribute('aria-valuemin', '0');
+      load.setAttribute('aria-valuemax', String(total));
+      load.setAttribute('aria-valuenow', Number.isFinite(free) ? String(Math.max(0, free)) : '0');
     }
+    load.appendChild(document.createElement('span'));
+    card.appendChild(load);
 
     const foot = document.createElement('div');
     foot.className = 'net-model-foot';
-    const vol = document.createElement('span');
-    if (item.kind === 'router') {
-      if (item.tokens24h > 0) {
-        vol.textContent = '24h routed: ' + nfmt(item.tokens24h) + ' tok';
-      } else if (item.requests24h > 0) {
-        vol.textContent = '24h routed: ' + nfmt(item.requests24h) + ' req';
-      } else {
-        vol.textContent = 'Routed live';
-      }
+    const msg = document.createElement('span');
+    msg.textContent = model.routingMeaning || 'Available';
+    foot.appendChild(msg);
+    if (Number(model.slotsFree) > 0 && model.state !== 'offline') {
+      const link = document.createElement('a');
+      link.href = `/console/?model=${encodeURIComponent(model.modelId)}`;
+      link.textContent = 'Chat →';
+      foot.appendChild(link);
     } else {
-      vol.textContent = item.routingMeaning || 'Available';
+      const link = document.createElement('a');
+      link.href = '/models/';
+      link.textContent = 'Catalog →';
+      foot.appendChild(link);
     }
-    const link = document.createElement('a');
-    link.href = '/console/?mode=agent';
-    link.textContent = 'Console →';
-    foot.appendChild(vol);
-    foot.appendChild(link);
     card.appendChild(foot);
-
-    els.healthModels.appendChild(card);
+    els.healthSlotsList.appendChild(card);
   }
 }
 
-function bindModelFilters() {
-  document.querySelectorAll('[data-model-filter]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      activeModelFilter = btn.getAttribute('data-model-filter') || 'all';
-      document.querySelectorAll('[data-model-filter]').forEach((other) => {
-        other.setAttribute('aria-pressed', other === btn ? 'true' : 'false');
-      });
-      renderUnifiedModels();
-    });
-  });
+function renderRouterHealth() {
+  const host = els.routerHealth;
+  if (!host) return;
+  const router = latestData?.router || {};
+  const models = Array.isArray(router.models) ? router.models : [];
+  if (!models.length) {
+    host.innerHTML = '<div class="net-chart-eyebrow">Malibu Router &amp; TEE traffic</div>'
+      + '<p style="margin:8px 0 0;font-size:13.5px;color:rgba(250,251,255,0.65);">Awaiting live router summary. <a href="/models/" style="color:#FFC629;text-decoration:underline;">View full catalog &amp; pricing →</a></p>';
+    return;
+  }
+
+  const uncensoredCount = models.filter((m) => m.uncensored || /uncensored|abliterated/i.test(m.id || '')).length;
+  const teeCount = models.filter((m) => m.tee).length;
+  const textCount = models.filter((m) => (m.modality || 'text') === 'text').length;
+  const imgCount = models.filter((m) => m.modality === 'image').length;
+  const vidCount = models.filter((m) => m.modality === 'video').length;
+  const top5 = [...models]
+    .sort((a, b) => Number(b.tokens_24h || 0) - Number(a.tokens_24h || 0))
+    .slice(0, 5);
+  const maxTok = Math.max(1, Number(top5[0]?.tokens_24h || 1));
+
+  host.innerHTML = '';
+
+  const head = document.createElement('div');
+  head.className = 'net-router-head';
+  const eyebrow = document.createElement('div');
+  eyebrow.className = 'net-chart-eyebrow';
+  eyebrow.textContent = 'Malibu Router & TEE telemetry';
+  const countBadge = routeBadge(`${nfmt(models.length)} endpoints`, 'router');
+  head.append(eyebrow, countBadge);
+  host.appendChild(head);
+
+  const mix = document.createElement('div');
+  mix.className = 'net-router-mix';
+  const stats = [
+    ['Uncensored', nfmt(uncensoredCount)],
+    ['NVIDIA TEE', nfmt(teeCount)],
+    ['Text', nfmt(textCount)],
+    ['Image / Video', `${nfmt(imgCount)} / ${nfmt(vidCount)}`],
+    ['24h Volume', router.tokens_24h > 0 ? `${nfmt(router.tokens_24h)} tok` : '—'],
+    ['24h Requests', router.requests_24h > 0 ? nfmt(router.requests_24h) : '—'],
+  ];
+  for (const [label, val] of stats) {
+    const cell = document.createElement('div');
+    cell.className = 'net-router-mix-cell';
+    const k = document.createElement('span');
+    k.textContent = label;
+    const v = document.createElement('strong');
+    v.textContent = val;
+    cell.append(k, v);
+    mix.appendChild(cell);
+  }
+  host.appendChild(mix);
+
+  const sub = document.createElement('div');
+  sub.className = 'net-chart-eyebrow';
+  sub.style.margin = '14px 0 8px';
+  sub.textContent = 'Top routed endpoints (24h)';
+  host.appendChild(sub);
+
+  const list = document.createElement('ul');
+  list.className = 'net-router-top-list';
+  for (const m of top5) {
+    const li = document.createElement('li');
+    const top = document.createElement('div');
+    top.className = 'net-router-top-row';
+    const nameEl = document.createElement('span');
+    nameEl.className = 'net-router-top-name';
+    nameEl.textContent = m.name || m.id;
+    const tokEl = document.createElement('span');
+    tokEl.className = 'net-router-top-val';
+    tokEl.textContent = Number(m.tokens_24h) > 0
+      ? `${nfmt(m.tokens_24h)} tok`
+      : (Number(m.requests_24h) > 0 ? `${nfmt(m.requests_24h)} req` : 'Live');
+    top.append(nameEl, tokEl);
+
+    const bar = document.createElement('div');
+    bar.className = 'net-router-top-bar';
+    const fill = document.createElement('span');
+    const pct = Number(m.tokens_24h) > 0 ? Math.max(4, Math.min(100, (Number(m.tokens_24h) / maxTok) * 100)) : 4;
+    fill.style.width = `${pct.toFixed(1)}%`;
+    bar.appendChild(fill);
+    li.append(top, bar);
+    list.appendChild(li);
+  }
+  host.appendChild(list);
+
+  const foot = document.createElement('div');
+  foot.className = 'net-model-foot';
+  foot.style.marginTop = '14px';
+  const note = document.createElement('span');
+  note.textContent = 'Full pricing, provenance & IDs live on Models';
+  const link = document.createElement('a');
+  link.href = '/models/';
+  link.textContent = 'Browse all models & pricing →';
+  foot.append(note, link);
+  host.appendChild(foot);
 }
 
 function paintModelHealth() {
-  renderUnifiedModels();
+  renderPoolCapacity();
+  renderRouterHealth();
 }
 
 function paintMethodology(view) {
   const method = view?.methodology || {};
   if (els.healthMethodVersion) {
-    els.healthMethodVersion.textContent = method.version || 'SPEC-017 public projection';
+    els.healthMethodVersion.textContent = method.version
+      ? `${method.version} + Malibu Router feed`
+      : 'SPEC-017 public projection + Malibu Router feed';
   }
   if (els.healthMethodCopy) {
     els.healthMethodCopy.textContent =
-      'Availability combines the public coordinator snapshot, recent success, capacity, and freshness. If capacity is tight or the snapshot is stale, the model may be shown as limited until the next fresh update.';
+      'Apple Silicon slot availability reflects real-time coordinator capacity across warm Mac nodes. Router metrics summarize 24h traffic across text, image, and video endpoints.';
   }
 }
 
@@ -1054,6 +1107,5 @@ setInterval(updateUpdatedLabel, 15000);
 
 bindGrowthWindows();
 bindLivePanel();
-bindModelFilters();
 fetchAll();
 startPolling();

@@ -72,18 +72,28 @@ async function refreshLiveStats() {
     const n = merged?.network || {};
     const router = merged?.router || {};
 
-    let nodes = null;
+    let poolReady = null;
+    let poolBusy = null;
+    let poolTotal = null;
     if (statusRes?.ok) {
       const s = await statusRes.json().catch(() => null);
-      const ready = s?.pool?.ready;
-      const total = s?.pool?.total_providers;
-      if (ready > 0) nodes = ready;
-      else if (total > 0) nodes = total;
+      const ready = Number(s?.pool?.ready);
+      const busy = Number(s?.pool?.busy);
+      const total = Number(s?.pool?.total_providers);
+      if (Number.isFinite(ready) && ready >= 0) poolReady = ready;
+      if (Number.isFinite(busy) && busy >= 0) poolBusy = busy;
+      if (Number.isFinite(total) && total > 0) poolTotal = total;
     }
-    if (nodes == null && n.nodes_online > 0) nodes = n.nodes_online;
+    const nodes = (n.nodes_online > 0 ? n.nodes_online : null) ?? poolTotal ?? poolReady;
 
     if (nodes != null) {
       paintMetric('nodes_online', nfmt(nodes));
+    }
+    if (poolReady != null && poolTotal != null && poolTotal > 0) {
+      const breakdown = poolBusy > 0
+        ? `${nfmt(poolReady)} ready · ${nfmt(poolBusy)} busy`
+        : `${nfmt(poolReady)} ready`;
+      paintMetric('nodes_breakdown', breakdown);
     }
     if (n.tokens_served_total != null) {
       paintMetric('tokens_served_total', nfmt(n.tokens_served_total));

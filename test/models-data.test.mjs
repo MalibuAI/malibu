@@ -186,17 +186,20 @@ test('unifiedModelMatchesFilter filters by tee, uncensored, source, modality, qu
   assert.equal(unified.filter((m) => unifiedModelMatchesFilter(m, 'all', 'hermes-4-405b')).length, 1);
 });
 
-test('renderHomeModelRows and renderModelCards expose Load API, Copy ID, and console links for routerStats', () => {
+test('renderHomeModelRows and renderModelCards expose Load API, Copy ID, and console or API links for routerStats', () => {
   const routability = { models: [model('mlx-community/Qwen3-8B-4bit', 1)] };
   const homeHtml = renderHomeModelRows(routability, RATE_CARD, ROUTER_STATS);
   assert.match(homeHtml, /Hermes 4 405B/);
+  assert.match(homeHtml, /Qwen3 8B/);
   assert.match(homeHtml, /data-load-playground="nousresearch\/hermes-4-405b-tee"/);
-  assert.match(homeHtml, /href="\/console\/\?model=nousresearch%2Fhermes-4-405b-tee"/);
+  assert.match(homeHtml, /href="\/console\/\?model=mlx-community%2FQwen3-8B-4bit"/);
+  assert.doesNotMatch(homeHtml, /href="\/console\/\?model=nousresearch%2Fhermes-4-405b-tee"/);
   assert.match(homeHtml, /NVIDIA TEE/);
 
   const cardsHtml = renderModelCards(routability, RATE_CARD, ROUTER_STATS);
   assert.match(cardsHtml, /data-copy-id="nousresearch\/hermes-4-405b-tee"/);
   assert.match(cardsHtml, /Chat in console →/);
+  assert.match(cardsHtml, /Get API key →/);
 });
 
 test('public pages, src modules, and docs contain zero forbidden supplier or reseller terms', () => {
@@ -362,7 +365,7 @@ test('pricing catalog and /models/ page surface real USD pricing without linking
   assert.match(tableHtml, /\$0\.40/);
   assert.match(tableHtml, /\$1\.60/);
   assert.match(tableHtml, /\$0\.72/);
-  assert.match(tableHtml, /-75%/);
+  assert.doesNotMatch(tableHtml, /pricing-cache-badge/);
   assert.doesNotMatch(tableHtml, /See \/v1\/rate-card|\$0 pre-beta|Pre-beta free/);
 
   const modelsHtml = readFileSync(join(process.cwd(), 'models', 'index.html'), 'utf8');

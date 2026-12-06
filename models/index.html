@@ -60,26 +60,31 @@
 <main id="models-main" class="models-page">
   <div class="pricing-eyebrow">MODELS &amp; PAY-AS-YOU-GO PRICING</div>
   <h1>Transparent token pricing across uncensored &amp; stock models.</h1>
-  <p class="lede">Uncensored open weights (abliterated) and untouched stock releases, routed across Apple Silicon MLX Macs and NVIDIA TEE confidential-compute enclaves through one OpenAI-compatible API. Every model starts free in pre-beta, then bills strictly per million tokens processed.</p>
+  <p class="lede">Uncensored open weights (abliterated) and untouched stock releases, routed across Apple Silicon MLX Macs and NVIDIA TEE confidential-compute enclaves through one OpenAI-compatible API. GitHub accounts get 100,000 free tokens/day on available Apple Silicon models (subject to live slots); overflow and pay-as-you-go traffic bill per million tokens.</p>
 
   <section class="pricing-tiers" aria-label="Plans and pricing tiers">
     <article class="pricing-tier-card">
-      <div class="pricing-tier-kicker">Pre-Beta Allowance</div>
+      <div class="pricing-tier-kicker">Apple Silicon Free Allowance</div>
       <div class="pricing-tier-price">100K <span>tokens / day</span></div>
-      <p class="pricing-tier-desc">100,000 free tokens every day across routed and Apple Silicon models with GitHub sign-in — no card required. Browser chat works without signing in.</p>
+      <p class="pricing-tier-desc">100,000 free tokens/day (in + out, UTC reset) on available Apple Silicon Mac pool models with GitHub sign-in — no card required, subject to live node slots.</p>
       <a href="/console/keys/" class="home-btn home-btn-ghost">Get a free API key →</a>
     </article>
     <article class="pricing-tier-card pricing-tier-card--featured">
-      <div class="pricing-tier-kicker">Official Pay-As-You-Go API</div>
+      <div class="pricing-tier-kicker">Pay-As-You-Go API</div>
       <div class="pricing-tier-price">From $0.0135 <span>/ 1M in</span></div>
-      <p class="pricing-tier-desc">Per-million input, output, and discounted prompt-cache list rates below. Zero subscriptions — top up credits or settle per call with USDC on Base (x402).</p>
-      <a href="/console/" class="home-btn home-btn-primary">Open Console →</a>
+      <p class="pricing-tier-desc">Zero subscriptions or minimums. After daily quota — or on routed endpoints — bills strictly at list rates via prepaid <strong>USDC on Base (x402, 0 gas)</strong> or enterprise USD invoice.</p>
+      <div class="payg-tier-rails">
+        <span class="payg-pill payg-pill--live"><span class="payg-dot"></span>USDC (Base x402)</span>
+        <span class="payg-pill payg-pill--live"><span class="payg-dot"></span>Enterprise USD</span>
+        <span class="payg-pill payg-pill--soon">Card (Soon)</span>
+      </div>
+      <a href="/console/?view=balance" class="home-btn home-btn-primary">Top up USDC credits →</a>
     </article>
     <article class="pricing-tier-card">
-      <div class="pricing-tier-kicker">Local Mac App &amp; Hosting</div>
+      <div class="pricing-tier-kicker">Local Mac App &amp; Node</div>
       <div class="pricing-tier-price">Local <span>on Apple Silicon</span></div>
-      <p class="pricing-tier-desc">Run local AI privately on Apple Silicon (32 GB+ · macOS 27+), or join the network as a node and earn 90% provider share on idle requests.</p>
-      <a href="/host/" class="home-btn home-btn-ghost">Host a Mac →</a>
+      <p class="pricing-tier-desc">Run local AI privately on Apple Silicon (32 GB+ · macOS 27+) with zero cloud egress, or optionally join the network and earn 90% provider share.</p>
+      <a href="/host/" class="home-btn home-btn-ghost">Download Malibu for Mac →</a>
     </article>
   </section>
 
@@ -142,7 +147,7 @@
             <th scope="col" class="pricing-th-num">Output / 1M</th>
             <th scope="col" class="pricing-th-num">Cached In / 1M</th>
             <th scope="col">Context / Pool</th>
-            <th scope="col" class="pricing-th-action"><span class="sr-only">Console action</span></th>
+            <th scope="col" class="pricing-th-action"><span class="sr-only">Action</span></th>
           </tr>
         </thead>
         <tbody data-live-pricing-rows aria-live="polite"><!--live:pricing-rows--><!--/live:pricing-rows--></tbody>
@@ -161,7 +166,7 @@
     <div class="cost-estimator-head">
       <div class="pricing-eyebrow">MONTHLY COST ESTIMATOR</div>
       <h2>Estimate your token spend.</h2>
-      <p class="lede" style="margin: 0; max-width: 60ch;">Calculate post-beta monthly API spend using live per-million-token and prompt-cache list prices.</p>
+      <p class="lede" style="margin: 0; max-width: 60ch;">Calculate monthly pay-as-you-go API spend using live per-million-token and sticky prompt-cache list prices.</p>
     </div>
 
     <div class="cost-estimator-grid">
@@ -209,25 +214,28 @@
           <div><dt>Cache savings</dt><dd class="est-savings" data-est-savings>—</dd></div>
         </dl>
 
-        <div class="est-prebeta-note">Pre-beta allowance: <strong>100,000 free tokens/day</strong> with GitHub sign-in (no card) applies before metered list rates.</div>
-        <a href="/console/" class="home-btn home-btn-primary" data-est-console-link>Open in console →</a>
+        <div class="est-prebeta-note">Daily quota: <strong>100,000 free tokens/day</strong> (in + out) on available Apple Silicon models with GitHub sign-in applies first before prepaid USDC list rates.</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;">
+          <a href="/console/" class="home-btn home-btn-primary" data-est-console-link>Open in console →</a>
+          <a href="/console/?view=balance" class="home-btn home-btn-ghost">Top up USDC →</a>
+        </div>
       </div>
     </div>
   </section>
 
-  <section class="models-notes" aria-label="Pricing, billing, and privacy details">
+  <section class="models-notes" aria-label="Pricing, billing, payment methods, and privacy details">
     <div class="models-notes-grid">
       <div>
-        <h2>Pre-beta free allowance</h2>
-        <p>Every model listed on Malibu includes 100,000 free tokens per day when you sign in with GitHub — no credit card required. Browser chat in the Console also works without signing in.</p>
+        <h2>Apple Silicon 100K/day quota</h2>
+        <p>GitHub accounts get 100,000 free tokens per day (input + output combined, UTC reset) across available Apple Silicon Mac pool models — subject to live node slot capacity.</p>
       </div>
       <div>
-        <h2>Automatic prompt-cache discounts</h2>
-        <p>Repeated system prompts and multi-turn conversation prefixes automatically hit host KV cache and bill at the discounted <code>Cached In</code> rate listed in the table above.</p>
+        <h2>Pay-as-you-go payment methods</h2>
+        <p><strong>Live today:</strong> Prepaid <strong>USDC on Base (x402 / EIP-3009)</strong> in <a href="/console/?view=balance">Console Billing</a> (1–1,000 USDC, gasless wallet signature), keyless USDC accounts via <code>/v1/balance/account</code>, and wholesale USD invoicing (<a href="mailto:team@malibu.tech">team@malibu.tech</a>). Credit/debit cards are not live yet.</p>
       </div>
       <div>
-        <h2>Pay-as-you-go &amp; x402 USDC</h2>
-        <p>Post-beta API usage bills strictly per token settled — no seat fees or monthly commitments. Fund an account balance or settle per request with USDC on Base via x402 (HTTP <code>402</code>), with 90% routed to admitted Mac hosts.</p>
+        <h2>Sticky prompt-cache discounts</h2>
+        <p>Cached input discounts apply to sticky conversation prefix hits when passing <code>X-MacProvider-Conversation</code> (1,800 s TTL); unpinned prefix calls bill at standard input rates.</p>
       </div>
       <div>
         <h2>Privacy &amp; TEE boundaries</h2>

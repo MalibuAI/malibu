@@ -691,6 +691,10 @@ function teeShieldSvg() {
     + '</svg></span>';
 }
 
+export function isConsoleRoutable(item) {
+  return item.source === 'apple_silicon' && item.status === 'live' && item.modality === 'text';
+}
+
 function renderPricingRow(item, opts = {}) {
   const {
     rowClass = 'pricing-row',
@@ -699,7 +703,8 @@ function renderPricingRow(item, opts = {}) {
     filterTags = '',
   } = opts;
 
-  const consoleHref = `/console/?model=${encodeURIComponent(item.id)}`;
+  const consoleRoutable = isConsoleRoutable(item);
+  const consoleHref = `/console/?model=${encodeURIComponent(item.serveId || item.id)}`;
   const detailsHtml = includeDetails ? detailsHtmlFor(item) : '';
   const searchBlob = itemSearchBlob(item);
   const inNum = parseUsdNum(item.price?.prompt);
@@ -708,10 +713,6 @@ function renderPricingRow(item, opts = {}) {
   const priceAttr = Number.isFinite(outNum) ? outNum : 99999;
   const priceInAttr = Number.isFinite(inNum) ? inNum : 99999;
 
-  const discountPct = Number.isFinite(inNum) && inNum > 0 && Number.isFinite(cacheNum)
-    ? Math.round((1 - (cacheNum / inNum)) * 100)
-    : null;
-
   const inputCell = item.price?.prompt
     ? `<span class="pricing-price-main">${escapeHtml(item.price.prompt)}</span>`
     : '<span class="pricing-price-muted">—</span>';
@@ -719,7 +720,7 @@ function renderPricingRow(item, opts = {}) {
     ? `<span class="pricing-price-main pricing-price-out">${escapeHtml(item.price.completion)}</span>`
     : '<span class="pricing-price-muted">—</span>';
   const cachedCell = item.price?.cached
-    ? `<span class="pricing-price-main">${escapeHtml(item.price.cached)}</span>${discountPct && discountPct > 0 ? `<span class="pricing-cache-badge">-${discountPct}%</span>` : ''}`
+    ? `<span class="pricing-price-main">${escapeHtml(item.price.cached)}</span>`
     : '<span class="pricing-price-muted">—</span>';
 
   const liveDot = item.status === 'live'
@@ -738,9 +739,20 @@ function renderPricingRow(item, opts = {}) {
   }
   const specText = specs.join(' · ');
 
+  let primaryAction = '';
+  if (consoleRoutable) {
+    primaryAction = `<a class="pricing-chat-btn" href="${escapeHtml(consoleHref)}">Chat →</a>`;
+  } else if (item.status === 'busy') {
+    primaryAction = '<span class="pricing-action-muted">Slots busy</span>';
+  } else if (item.status === 'live') {
+    primaryAction = '<a class="pricing-api-btn" href="/console/keys/">API →</a>';
+  } else {
+    primaryAction = '<span class="pricing-action-muted">API rate</span>';
+  }
+
   const actionHtml = includeLoadApi
-    ? `<div class="pricing-row-actions"><button type="button" class="model-load-btn" data-load-playground="${escapeHtml(item.id)}">Load API</button><a class="pricing-chat-btn" href="${escapeHtml(consoleHref)}">Chat →</a></div>`
-    : `<a class="pricing-chat-btn" href="${escapeHtml(consoleHref)}">Chat →</a>`;
+    ? `<div class="pricing-row-actions"><button type="button" class="model-load-btn" data-load-playground="${escapeHtml(item.id)}">Load API</button>${primaryAction}</div>`
+    : primaryAction;
 
   return `<tr class="${escapeHtml(rowClass)}"`
     + (filterTags ? ` data-route-tags="${escapeHtml(filterTags)}"` : '')
@@ -814,7 +826,8 @@ export function renderModelCards(routability, rateCard, routerStats = null) {
   const items = buildPricingCatalog({ routability, routerStats, rateCard });
   return items.map((item) => {
     const caps = item.capabilities.length ? item.capabilities.join(', ') : 'chat';
-    const consoleHref = `/console/?model=${encodeURIComponent(item.id)}`;
+    const consoleRoutable = isConsoleRoutable(item);
+    const consoleHref = `/console/?model=${encodeURIComponent(item.serveId || item.id)}`;
     const privacyText = item.source === 'router'
       ? (item.tee
         ? 'Hardware-isolated NVIDIA TEE enclave'
@@ -857,11 +870,15 @@ export function renderModelCards(routability, rateCard, routerStats = null) {
         ? `<dt>Live slots</dt><dd>${escapeHtml(`${item.slotsFree ?? 0}/${item.slotsTotal} free`)}${item.maxContextTokens ? ` · ${escapeHtml(compactNum(item.maxContextTokens))} ctx` : ''}</dd>`
         : '')
       + `<dt>List price</dt><dd>${escapeHtml(listPriceText(item.price))}${item.price?.cached ? ` · ${escapeHtml(item.price.cached)} cached` : ''}</dd>`
-      + '<dt>Price now</dt><dd class="model-free">Free in pre-beta (100k/day)</dd>'
+      + `<dt>Quota tier</dt><dd class="model-free">${escapeHtml(item.source === 'apple_silicon' ? '100K/day on Mac pool (GitHub)' : 'Pay-as-you-go API rate')}</dd>`
       + `<dt>Can do</dt><dd>${escapeHtml(caps)}</dd>`
       + '</dl>'
       + detailsHtml
-      + `<footer class="model-card-foot"><a class="model-launch-btn" href="${escapeHtml(consoleHref)}">Chat in console →</a></footer>`
+      + `<footer class="model-card-foot">${consoleRoutable
+        ? `<a class="model-launch-btn" href="${escapeHtml(consoleHref)}">Chat in console →</a>`
+        : (item.status === 'live'
+          ? '<a class="model-launch-btn model-launch-btn--api" href="/console/keys/">Get API key →</a>'
+          : '<span class="pricing-action-muted">API rate · offline right now</span>')}</footer>`
       + '</article>';
   }).join('');
 }

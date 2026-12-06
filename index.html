@@ -138,13 +138,15 @@
           Get a free API key
           <svg width="13" height="10" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </a>
-        <a href="/console/" class="home-btn home-btn-ghost">Chat in console</a>
+        <a href="/console/?mode=chat" class="home-btn home-btn-ghost">Chat in console</a>
       </div>
 
       <div class="hero-meta-row">
-        <p class="home-hero-note">100,000 free tokens daily in pre-beta with GitHub sign-in, no card. Browser chat works without signing in.</p>
+        <p class="home-hero-note">100,000 free tokens/day on available Apple Silicon models (GitHub, no card) · Pay-as-you-go overflow &amp; routed endpoints with USDC on Base (x402).</p>
         <div class="hero-quiet-links">
-          <a href="/models/">Explore models</a>
+          <a href="/models/">Models &amp; pricing</a>
+          <span aria-hidden="true">·</span>
+          <a href="/console/?view=balance">Add USDC credits</a>
           <span aria-hidden="true">·</span>
           <a href="/host/">Have a Mac? Earn credits</a>
         </div>
@@ -269,7 +271,7 @@
         <div class="net-counter" data-accent="cream">
           <dt class="net-counter-label">Macs online</dt>
           <dd class="net-counter-value" data-metric="nodes_online">—</dd>
-          <dd class="net-counter-sub"><span data-metric="unified_ram_gb_total">—</span> GB unified memory · <span data-metric="requests_total">—</span> req</dd>
+          <dd class="net-counter-sub"><span data-metric="nodes_breakdown">Live pool</span> · <span data-metric="unified_ram_gb_total">—</span> GB unified RAM · <span data-metric="requests_total">—</span> req</dd>
         </div>
       </dl>
 
@@ -299,6 +301,18 @@
         </table>
       </div>
       <p class="home-models-empty" data-home-models-empty hidden>No live models match that filter right now. <a href="/models/">View the full catalog</a>.</p>
+      <div class="payg-strip" aria-label="Pay-as-you-go payment methods">
+        <div class="payg-strip-copy">
+          <span class="payg-strip-eyebrow">Pay-As-You-Go · Zero Subscriptions</span>
+          <span>100K free tokens/day on available Apple Silicon models with GitHub. Overflow bills exact USD list rates above.</span>
+        </div>
+        <div class="payg-strip-methods">
+          <span class="payg-pill payg-pill--live"><span class="payg-dot"></span>USDC on Base (x402 · 0 gas)</span>
+          <span class="payg-pill payg-pill--live"><span class="payg-dot"></span>Enterprise USD</span>
+          <span class="payg-pill payg-pill--soon">Card (Planned)</span>
+          <a href="/console/?view=balance" class="payg-cta">Add USDC credits →</a>
+        </div>
+      </div>
       <p class="home-asof" data-live-models-asof><!--live:models-asof--><!--/live:models-asof--></p>
 
       <div class="home-strip-actions">
@@ -334,7 +348,7 @@
           <dl class="pg-spec-dl">
             <div><dt>Active route</dt><dd data-pg-route-label>Apple Silicon MLX / Malibu Router</dd></div>
             <div><dt>Privacy posture</dt><dd data-pg-privacy-label>Host Mac memory or hardware TEE</dd></div>
-            <div><dt>Pricing</dt><dd data-pg-rate-label>Free up to 100k tokens/day in pre-beta</dd></div>
+            <div><dt>Pricing</dt><dd data-pg-rate-label>Official USD list rates per 1M · 100K/day Mac quota</dd></div>
           </dl>
 
           <div class="home-strip-actions" style="margin-top: 8px;">

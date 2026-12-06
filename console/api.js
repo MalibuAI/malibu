@@ -144,8 +144,9 @@ function throwGatewayError(r, payload, fallback) {
 
 export { isInvalidLocalCredential, shouldClearInvalidKeyAfterUsageFailure };
 
-export async function getUsage() {
-  const r = await fetch(`${BASE}/v1/usage`, {
+export async function getUsage(window = 'today') {
+  const qs = window ? `?window=${encodeURIComponent(window)}` : '';
+  const r = await fetch(`${BASE}/v1/usage${qs}`, {
     headers: { Accept: 'application/json', ...authHeaders() },
   });
   const j = await readJSON(r);
@@ -159,6 +160,25 @@ export async function getBalance() {
   });
   const j = await readJSON(r);
   if (!r.ok) throwGatewayError(r, j, 'Could not load the balance.');
+  return j;
+}
+
+export async function getStake() {
+  const r = await fetch(`${BASE}/v1/stake`, {
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load stake allowance.');
+  return j;
+}
+
+export async function createPrepaidAccount() {
+  const r = await fetch(`${BASE}/v1/balance/account`, {
+    method: 'POST',
+    headers: { Accept: 'application/json' },
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, typeof j.error === 'string' ? { error: { message: j.error } } : j, 'Could not create prepaid account.');
   return j;
 }
 
@@ -275,6 +295,38 @@ export function formatUsd(n) {
   if (v >= 1) return '$' + v.toFixed(2);
   if (v >= 0.01) return '$' + v.toFixed(3);
   return '$' + v.toFixed(4);
+}
+
+export function formatMicroUsd(n) {
+  const v = Number(n);
+  if (!Number.isFinite(v)) return '—';
+  if (v === 0) return '$0.00';
+  if (v >= 1) return '$' + v.toFixed(2);
+  if (v >= 0.01) return '$' + v.toFixed(4);
+  return '$' + v.toFixed(6).replace(/0+$/, '').replace(/\.$/, '.00');
+}
+
+export function estimateUsageRowUsd(entry, rateCard) {
+  if (!entry || !rateCard) return null;
+  if (entry.cost_usd != null && Number.isFinite(Number(entry.cost_usd))) {
+    return Number(entry.cost_usd);
+  }
+  const row = lookupModelRate(entry.model, rateCard);
+  if (!row) return null;
+  const usd = rateCard?.usd_per_million_credits ?? 1;
+  const prompt = Number(entry.prompt_tokens) || 0;
+  const cached = Math.min(prompt, Number(entry.cached_prompt_tokens) || 0);
+  const uncached = Math.max(0, prompt - cached);
+  const completion = Number(entry.completion_tokens) || 0;
+  const inpRate = (creditsToUsd(row.prompt_rate_per_mtok, usd) || 0) / 1e6;
+  const cachedRawRate = row.prompt_cache_hit_rate_per_mtok
+    ?? row.cached_prompt_rate_per_mtok
+    ?? row.cached_input_rate_per_mtok;
+  const cachedRate = cachedRawRate != null
+    ? (creditsToUsd(cachedRawRate, usd) || 0) / 1e6
+    : inpRate * 0.25;
+  const outRate = (creditsToUsd(row.completion_rate_per_mtok, usd) || 0) / 1e6;
+  return (uncached * inpRate) + (cached * cachedRate) + (completion * outRate);
 }
 
 export function formatModelPrice(modelId, rateCard) {
@@ -580,8 +632,14 @@ async function fetchChatCompletions({ headers, body, signal }) {
     }
     break;
   }
+  const errCode = chatErrorCode(lastText);
+  if (lastStatus === 401 && errCode === 'invalid_demo_token') {
+    saveDemoToken('');
+    demoMintPromise = null;
+  }
   const err = new Error(`chat ${lastStatus}: ${lastText.slice(0, 200)}`);
   err.status = lastStatus;
+  err.code = errCode;
   throw err;
 }
 

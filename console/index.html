@@ -53,10 +53,10 @@
     .panel.workspace-open [data-chat-shell] { display: none; }
     [data-workspace-pane] { display: none; flex: 1; min-height: 0; overflow-y: auto; }
     .panel.workspace-open [data-workspace-pane] { display: block; }
-    .model-pick { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; background: #0C3A45; border: 1px solid rgba(250, 251, 255,0.08); border-radius: 9px; font-size: 13px; color: #FAFBFF; flex-shrink: 0; }
-    .model-pick select { background: transparent; border: 0; color: inherit; font-family: inherit; font-size: inherit; outline: 0; -webkit-appearance: none; -moz-appearance: none; appearance: none; padding-right: 0; }
+    .model-pick { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; background: #0C3A45; border: 1px solid rgba(250, 251, 255,0.08); border-radius: 9px; font-size: 13px; color: #FAFBFF; flex: 0 1 auto; min-width: 0; max-width: 370px; }
+    .model-pick select { background: transparent; border: 0; color: inherit; font-family: inherit; font-size: inherit; outline: 0; -webkit-appearance: none; -moz-appearance: none; appearance: none; padding-right: 0; min-width: 0; max-width: 225px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .model-pick select::-ms-expand { display: none; }
-    .status { margin-left: auto; display: inline-flex; align-items: center; gap: 14px; height: 36px; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(250, 251, 255,0.62); flex-shrink: 0; white-space: nowrap; }
+    .status { margin-left: auto; display: inline-flex; align-items: center; gap: 14px; height: 36px; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(250, 251, 255,0.62); flex: 0 1 auto; min-width: 0; white-space: nowrap; }
     .status .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #60AB9A; box-shadow: 0 0 8px rgba(96,171,154,0.7); animation: dotPulse 2.4s ease-in-out infinite; }
     .status .dot.warn { background: #FFC629; box-shadow: 0 0 8px rgba(255,198,41,0.5); }
     .status .dot.bad { background: #F76B57; box-shadow: 0 0 8px rgba(247, 107, 87, 0.5); animation: none; opacity: 1; }
@@ -90,11 +90,11 @@
     .msg-meta-links { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.06em; color: rgba(250, 251, 255,0.55); }
     .msg-meta-links:empty { display: none; }
 
-    .welcome { padding: 14px 0 6px; text-align: center; }
-    .welcome h1 { margin: 0 0 8px; font-family: 'Hanken Grotesk', sans-serif; font-weight: 400; font-size: clamp(36px, 4vw, 56px); line-height: 1; letter-spacing: -0.03em; color: #FAFBFF; }
+    .welcome { padding: 8px 0 4px; text-align: center; }
+    .welcome h1 { margin: 0 0 8px; font-family: 'Hanken Grotesk', sans-serif; font-weight: 400; font-size: clamp(32px, 3.6vw, 48px); line-height: 1.05; letter-spacing: -0.03em; color: #FAFBFF; }
     .welcome h1 em { color: #F76B57; }
 
-    .starters { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; max-width: 820px; margin: 22px auto 4px; }
+    .starters { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; max-width: 820px; margin: 14px auto 4px; }
     .starter { padding: 14px 14px 12px; background: rgba(250, 251, 255,0.04); border: 1px solid rgba(250, 251, 255,0.10); border-radius: 12px; text-align: left; transition: background 140ms ease, border-color 140ms ease; }
     .starter:hover { background: rgba(250, 251, 255,0.07); border-color: rgba(255, 198, 41,0.34); }
     .starter .lbl { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: #FFC629; margin-bottom: 6px; }
@@ -146,7 +146,7 @@
 
     .modal-backdrop { position: fixed; inset: 0; background: rgba(15,27,38,0.72); display: none; align-items: center; justify-content: center; z-index: 50; backdrop-filter: blur(4px); }
     .modal-backdrop.open { display: flex; }
-    .model-pick .price { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: rgba(255,198,41,0.75); margin-left: 6px; }
+    .model-pick .price { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: rgba(255,198,41,0.75); margin-left: 6px; white-space: nowrap; flex-shrink: 0; }
     .receipt-link { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; color: #FFC629; }
     .receipt-link:hover { color: #FAFBFF; }
     .receipt-pre { background: #0C3A45; border: 1px solid rgba(250, 251, 255,0.10); border-radius: 8px; padding: 12px; font-family: 'JetBrains Mono', monospace; font-size: 11px; word-break: break-all; max-height: 200px; overflow: auto; color: rgba(250, 251, 255,0.88); }
@@ -171,7 +171,7 @@
     .modal .btn.danger:hover { color: #F76B57; }
     .modal a.github { color: #FFC629; }
 
-    .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); padding: 10px 16px; background: #0C3A45; border: 1px solid rgba(250, 251, 255,0.12); border-radius: 9px; font-size: 13px; color: #FAFBFF; z-index: 60; opacity: 0; transition: opacity 200ms ease; pointer-events: none; max-width: 80vw; }
+    .toast { position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%); padding: 10px 16px; background: #0C3A45; border: 1px solid rgba(250, 251, 255,0.12); border-radius: 9px; font-size: 13px; color: #FAFBFF; z-index: 60; opacity: 0; transition: opacity 200ms ease; pointer-events: none; max-width: 80vw; }
     .toast.show { opacity: 1; }
     .toast.error { border-color: rgba(247, 107, 87, 0.5); color: #FFC0B0; }
 
@@ -219,7 +219,7 @@
         </span>
         <span class="brand-wordmark">Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span></span>
       </a>
-      <div class="name"><span>chat</span></div>
+      <div class="name"><span>console</span></div>
     </div>
 
     <button class="new-chat" data-new-chat type="button" style="margin-top: 14px;">
@@ -228,29 +228,45 @@
     </button>
 
     <div class="scroll">
+      <div class="rail-section">
+        <h3>Console</h3>
+        <button class="item" type="button" data-workspace="dashboard"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6.5 L7 2 L12 6.5 V12 H9 V8.5 H5 V12 H2 Z"/></svg> Home</button>
+        <button class="item" type="button" data-workspace="models"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="4.2" height="4.2" rx="1"/><rect x="7.8" y="2" width="4.2" height="4.2" rx="1"/><rect x="2" y="7.8" width="4.2" height="4.2" rx="1"/><rect x="7.8" y="7.8" width="4.2" height="4.2" rx="1"/></svg> Models</button>
+        <button class="item" type="button" data-workspace="chat"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2.5 H12 V9.5 H5.5 L2.5 12 V9.5 H2 Z"/></svg> Chat</button>
+        <button class="item" type="button" data-workspace="keys"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4.8" cy="7" r="2.3"/><path d="M7.1 7 H12 M10 7 V9 M12 7 V9"/></svg> API keys</button>
+        <button class="item" type="button" data-workspace="activity"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 7 H4 L5.8 3 L8.2 11 L10 7 H12.5"/></svg> Activity</button>
+        <button class="item" type="button" data-workspace="limits"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 10.5 A5.5 5.5 0 1 1 11.5 10.5"/><path d="M7 7 L9.5 4.5"/></svg> Limits</button>
+      </div>
+
+      <div class="rail-section">
+        <h3>Account</h3>
+        <button class="item" type="button" data-workspace="balance"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4 H12 V11 H2 Z M2 4 L9 2 V4 M9 7.5 H12"/></svg> Billing</button>
+        <button class="item" type="button" data-workspace="team"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4.5" cy="5" r="2"/><circle cx="9.5" cy="5" r="2"/><path d="M2 11 C2 9 3.5 8 4.5 8 H9.5 C10.5 8 12 9 12 11"/></svg> Team</button>
+        <button class="item" type="button" data-workspace="settings"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="M7 4 V7 L9 9"/></svg> Settings</button>
+        <button class="item" type="button" data-workspace="agent-docs"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3 H11 V11 H3 Z M5 5 H9 M5 8 H9"/></svg> Agent SDK</button>
+        <a class="item" href="/docs"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2 H9 L11 4 V12 H3 Z"/></svg> API Docs ↗</a>
+        <a class="item" href="https://malibu.tech/docs/litepaper#the-token-flywheel"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="5.5"/><path d="M7 3 V11 M5 5 H9 M5 9 H9"/></svg> $MALIBU</a>
+      </div>
+
       <div class="rail-section" data-recent-section hidden>
-        <h3>Recent</h3>
+        <h3>Recent chats</h3>
         <div data-recent></div>
         <button class="item recent-toggle" type="button" data-recent-toggle hidden></button>
       </div>
+    </div>
 
-      <div class="rail-section">
-        <h3>Models</h3>
-        <div data-rail-models>
-          <div class="item" style="opacity:0.6;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:rgba(250, 251, 255,0.3);"></span> checking pool…</div>
+    <div class="rail-footer">
+      <button type="button" class="rail-balance-pill" data-workspace="balance">
+        <div class="rbp-row">
+          <span class="rbp-lbl">Balance</span>
+          <span class="rbp-val" data-rail-balance>Pay-As-You-Go</span>
         </div>
-      </div>
-
-      <div class="rail-section">
-        <h3>Workspace</h3>
-        <button class="item" type="button" data-workspace="dashboard"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="10" height="10" rx="1.4"/><path d="M2 6 H12"/></svg> Dashboard</button>
-        <button class="item" type="button" data-workspace="balance"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4 H12 V11 H2 Z M2 4 L9 2 V4 M9 7.5 H12"/></svg> Balance</button>
-        <button class="item" type="button" data-workspace="keys"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3 H12 V11 H2 Z M2 6 H12"/></svg> API keys</button>
-        <button class="item" type="button" data-workspace="settings"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="M7 4 V7 L9 9"/></svg> Settings</button>
-        <button class="item" type="button" data-workspace="team"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4.5" cy="5" r="2"/><circle cx="9.5" cy="5" r="2"/><path d="M2 11 C2 9 3.5 8 4.5 8 H9.5 C10.5 8 12 9 12 11"/></svg> Team</button>
-        <button class="item" type="button" data-workspace="agent-docs"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3 H11 V11 H3 Z M5 5 H9 M5 8 H9"/></svg> Agent SDK</button>
-        <a class="item" href="https://malibu.tech/docs/litepaper#the-token-flywheel"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="5.5"/><path d="M7 3 V11 M5 5 H9 M5 9 H9"/></svg> $MALIBU</a>
-      </div>
+        <div class="rbp-sub" data-rail-quota>100K/day GitHub Mac quota</div>
+      </button>
+      <button type="button" class="rail-account-btn" data-open-settings>
+        <span class="auth-dot"></span>
+        <span class="rbp-acct" data-rail-account>Guest · Sign in</span>
+      </button>
     </div>
   </aside>
 
@@ -292,8 +308,18 @@
     </div>
 
     <div class="panel-head workspace-head" data-workspace-head>
-      <button type="button" class="ws-close" data-close-workspace>← Console</button>
-      <span class="ws-title" data-workspace-title>Dashboard</span>
+      <button type="button" class="rail-toggle" data-rail-toggle aria-label="Open menu" aria-controls="console-rail" aria-expanded="false">
+        <svg width="16" height="13" viewBox="0 0 18 14" fill="none" aria-hidden="true"><path d="M1 1 H17 M1 7 H17 M1 13 H17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+      <span class="ws-title" data-workspace-title>Home</span>
+      <div class="ws-head-actions">
+        <span class="status ws-head-status"><span><span class="dot" data-pool-dot></span> <span data-live-nodes class="skeleton-pulse">checking pool…</span></span></span>
+        <button type="button" class="ws-close" data-close-workspace>Chat →</button>
+        <button class="settings-btn" data-open-settings type="button" title="Sign in">
+          <span class="auth-dot"></span>
+          <span data-auth-label>Guest</span>
+        </button>
+      </div>
     </div>
 
     <div class="panel-body">
@@ -414,7 +440,7 @@
 
 <script type="module">
   import {
-    getStatus, getUsage, getRateCard, chatStream, loadKey, saveKey, saveDemoToken, authMode,
+    getStatus, getUsage, getBalance, getRateCard, chatStream, loadKey, saveKey, saveDemoToken, authMode,
     ensureDemoToken, createThreadId, loadThreads, upsertThread, getThread,
     formatBillMeta, formatTokenCount, formatModelPrice, loadSettings, saveSettings,
     checkQuotaAlert, estimateLocalSpendUsd, quotaPct, filterPoolModels, isModelAllowed,
@@ -445,9 +471,13 @@
   const modelEl = document.querySelector('[data-model]');
   const railModelsEl = document.querySelector('[data-rail-models]');
   const liveNodesEls = document.querySelectorAll('[data-live-nodes]');
-  const poolDotEl = document.querySelector('[data-pool-dot]');
-  const authLabelEl = document.querySelector('[data-auth-label]');
-  const settingsBtn = document.querySelector('[data-open-settings]');
+  const poolDotEls = document.querySelectorAll('[data-pool-dot]');
+  const authLabelEls = document.querySelectorAll('[data-auth-label]');
+  const settingsBtns = document.querySelectorAll('[data-open-settings]');
+  const railBalanceEl = document.querySelector('[data-rail-balance]');
+  const railQuotaEl = document.querySelector('[data-rail-quota]');
+  const railAccountEl = document.querySelector('[data-rail-account]');
+  const railAccountBtn = document.querySelector('.rail-account-btn');
   const modalEl = document.querySelector('[data-modal]');
   const keyInput = document.getElementById('mp-key');
   const saveKeyBtn = document.querySelector('[data-save-key]');
@@ -506,22 +536,42 @@
 
   function refreshAuthBadge() {
     const mode = authMode();
-    settingsBtn.classList.toggle('signed-in', mode === 'key');
-    settingsBtn.title = mode === 'key' ? 'Account session' : 'Sign in';
-    if (mode === 'key') authLabelEl.textContent = 'Signed in';
-    else if (mode === 'demo') authLabelEl.textContent = 'Demo';
-    else authLabelEl.textContent = 'Guest';
+    settingsBtns.forEach((btn) => {
+      btn.classList.toggle('signed-in', mode === 'key');
+      btn.title = mode === 'key' ? 'Account session' : 'Sign in';
+    });
+    const label = mode === 'key' ? 'Signed in' : (mode === 'demo' ? 'Demo' : 'Guest');
+    authLabelEls.forEach((el) => { el.textContent = label; });
+    if (railAccountBtn) railAccountBtn.classList.toggle('signed-in', mode === 'key');
+    if (railAccountEl) {
+      const k = loadKey();
+      railAccountEl.textContent = mode === 'key'
+        ? (k ? `Key · ${k.slice(0, 7)}…${k.slice(-4)}` : 'Signed in')
+        : (mode === 'demo' ? 'Demo session · Sign in' : 'Guest · Sign in');
+    }
+    if (mode !== 'key') {
+      if (railBalanceEl) railBalanceEl.textContent = 'Pay-As-You-Go';
+      if (railQuotaEl) railQuotaEl.textContent = '100K/day GitHub Mac quota';
+    }
   }
 
   function formatChatError(e) {
     const status = e?.status;
     const raw = e?.message || '';
-    let code = '';
-    try {
-      const match = raw.match(/\{[\s\S]*\}/);
-      if (match) code = JSON.parse(match[0])?.error?.code || '';
-    } catch { /* ignore malformed body */ }
+    let code = e?.code || '';
+    if (!code) {
+      try {
+        const match = raw.match(/\{[\s\S]*\}/);
+        if (match) code = JSON.parse(match[0])?.error?.code || '';
+      } catch { /* ignore malformed body */ }
+    }
 
+    if (code === 'invalid_demo_token') {
+      return {
+        kind: 'session',
+        msg: 'Guest demo token expired or could not verify across edge IP — sign in with GitHub or retry.',
+      };
+    }
     if (status === 401 || status === 429) {
       return { kind: 'quota', msg: 'Quota used. Sign in with GitHub to unlock full quota.' };
     }
@@ -620,19 +670,21 @@
   });
 
   // Mobile rail drawer — the rail is hidden on narrow screens, so give it a toggle.
-  const railToggleEl = document.querySelector('[data-rail-toggle]');
+  const railToggleEls = document.querySelectorAll('[data-rail-toggle]');
   const railDrawerEl = document.querySelector('[data-rail]');
   const railBackdropEl = document.querySelector('[data-rail-backdrop]');
   function setRailOpen(open) {
     railDrawerEl?.classList.toggle('open', open);
     if (railBackdropEl) { railBackdropEl.classList.toggle('open', open); railBackdropEl.hidden = !open; }
-    railToggleEl?.setAttribute('aria-expanded', open ? 'true' : 'false');
+    railToggleEls.forEach((el) => el.setAttribute('aria-expanded', open ? 'true' : 'false'));
   }
-  railToggleEl?.addEventListener('click', () => setRailOpen(!railDrawerEl?.classList.contains('open')));
+  railToggleEls.forEach((el) => {
+    el.addEventListener('click', () => setRailOpen(!railDrawerEl?.classList.contains('open')));
+  });
   railBackdropEl?.addEventListener('click', () => setRailOpen(false));
   // Close the drawer after any navigation choice inside the rail.
   railDrawerEl?.addEventListener('click', (e) => {
-    if (e.target.closest('[data-workspace], [data-new-chat], .item, .mark')) setRailOpen(false);
+    if (e.target.closest('[data-workspace], [data-new-chat], .item, .mark, .rail-balance-pill')) setRailOpen(false);
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && railDrawerEl?.classList.contains('open')) setRailOpen(false);
@@ -654,7 +706,16 @@
     onSettingsSaved: () => setChatMode(loadSettings().chatMode || 'chat'),
     openAccount: openSettings,
     openSignIn,
-    onAuthChanged: () => refreshAuthBadge(),
+    onAuthChanged: () => {
+      refreshAuthBadge();
+      refreshUsage();
+    },
+    onSelectModel: (id) => {
+      if (id && [...modelEl.options].some((o) => o.value === id && !o.disabled)) {
+        modelEl.value = id;
+        updateModelPrice();
+      }
+    },
   });
 
   function openReceipt(receipt) {
@@ -846,10 +907,11 @@
   input.addEventListener('input', grow);
 
   function setPoolDot(kind) {
-    if (!poolDotEl) return;
-    poolDotEl.classList.remove('warn', 'bad');
-    if (kind === 'warn') poolDotEl.classList.add('warn');
-    if (kind === 'bad') poolDotEl.classList.add('bad');
+    poolDotEls.forEach((el) => {
+      el.classList.remove('warn', 'bad');
+      if (kind === 'warn') el.classList.add('warn');
+      if (kind === 'bad') el.classList.add('bad');
+    });
   }
 
   function populateModels(models) {
@@ -858,12 +920,12 @@
     const available = policyFiltered.filter((m) => m.available !== false);
     const pick = available.length ? available : policyFiltered;
     if (!pick.length) {
-      railModelsEl.innerHTML = '<div class="item skeleton">No models in pool</div>';
+      if (railModelsEl) railModelsEl.innerHTML = '<div class="item skeleton">No models in pool</div>';
       return;
     }
     const prev = modelEl.value;
     modelEl.innerHTML = '';
-    railModelsEl.innerHTML = '';
+    if (railModelsEl) railModelsEl.innerHTML = '';
     for (const m of pick) {
       const opt = document.createElement('option');
       opt.value = m.id;
@@ -871,19 +933,21 @@
       if (m.available === false) opt.disabled = true;
       modelEl.appendChild(opt);
 
-      const item = document.createElement('div');
-      item.className = 'item';
-      const free = m.slots_free ?? 0;
-      const total = m.total_slots ?? m.provider_count ?? 0;
-      const dotColor = m.degraded || m.available === false ? '#E05A48' : (free > 0 ? '#60AB9A' : '#FFC629');
-      const dot = document.createElement('span');
-      dot.style.cssText = `display:inline-block;width:8px;height:8px;border-radius:50%;background:${dotColor};`;
-      const meta = document.createElement('span');
-      meta.className = 'meta';
-      meta.textContent = total ? `${free}/${total}` : '—';
-      item.append(dot, document.createTextNode(` ${modelDisplayName(m.id)}`), meta);
-      item.addEventListener('click', () => { modelEl.value = m.id; });
-      railModelsEl.appendChild(item);
+      if (railModelsEl) {
+        const item = document.createElement('div');
+        item.className = 'item';
+        const free = m.slots_free ?? 0;
+        const total = m.total_slots ?? m.provider_count ?? 0;
+        const dotColor = m.degraded || m.available === false ? '#E05A48' : (free > 0 ? '#60AB9A' : '#FFC629');
+        const dot = document.createElement('span');
+        dot.style.cssText = `display:inline-block;width:8px;height:8px;border-radius:50%;background:${dotColor};`;
+        const meta = document.createElement('span');
+        meta.className = 'meta';
+        meta.textContent = total ? `${free}/${total}` : '—';
+        item.append(dot, document.createTextNode(` ${modelDisplayName(m.id)}`), meta);
+        item.addEventListener('click', () => { modelEl.value = m.id; });
+        railModelsEl.appendChild(item);
+      }
     }
     if (prev && [...modelEl.options].some((o) => o.value === prev && !o.disabled)) modelEl.value = prev;
     else if (modelParam && [...modelEl.options].some((o) => o.value === modelParam && !o.disabled)) modelEl.value = modelParam;
@@ -909,12 +973,25 @@
       const q = u?.quota || {};
       const used = Number(q.daily_tokens_used) || 0;
       const reserved = Number(q.daily_tokens_reserved) || 0;
-      const limit = Number(q.daily_tokens_limit) || 100000;
+      const limit = Number(q.daily_tokens_limit) || 0;
       const remaining = Math.max(0, limit - used - reserved);
       const pct = quotaPct(u);
-      if (quotaBarEl) quotaBarEl.hidden = false;
+      if (quotaBarEl) quotaBarEl.hidden = limit <= 0;
       if (quotaFillEl) quotaFillEl.style.width = pct.toFixed(1) + '%';
       if (quotaLabelEl) quotaLabelEl.textContent = `${formatTokenCount(remaining)} left`;
+      if (railQuotaEl) {
+        railQuotaEl.textContent = limit > 0
+          ? `${formatTokenCount(remaining)} / ${formatTokenCount(limit)} Mac quota`
+          : 'Pay-As-You-Go USDC account';
+      }
+      if (railBalanceEl) {
+        getBalance().then((bal) => {
+          const avail = Number(bal?.available);
+          if (Number.isFinite(avail) && railBalanceEl) {
+            railBalanceEl.textContent = `$${avail.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} USDC`;
+          }
+        }).catch(() => {});
+      }
       const alert = checkQuotaAlert(u);
       if (alert != null) toast(`Daily quota at ${alert}%`, alert >= 100 ? 'error' : undefined);
       const settings = loadSettings();
@@ -941,10 +1018,10 @@
       const total = s?.pool?.total_providers ?? 0;
       const modelCount = Array.isArray(s?.models) ? s.models.length : 0;
       let label;
-      if (s?.status === 'idle' && total > 0) label = `${total} provider${total === 1 ? '' : 's'} · warming up`;
-      else if (s?.degraded) label = `${ready} live · degraded`;
-      else if (ready > 0) label = `${ready} node${ready === 1 ? '' : 's'} · ${modelCount} model${modelCount === 1 ? '' : 's'}`;
-      else if (total > 0) label = `${total} provider${total === 1 ? '' : 's'} · none ready`;
+      if (s?.status === 'idle' && total > 0) label = `${total} node${total === 1 ? '' : 's'} · warming up`;
+      else if (s?.degraded) label = `${total || ready} node${(total || ready) === 1 ? '' : 's'} · ${ready} ready (degraded)`;
+      else if (ready > 0) label = `${total || ready} node${(total || ready) === 1 ? '' : 's'} · ${ready} ready`;
+      else if (total > 0) label = `${total} node${total === 1 ? '' : 's'} · ${modelCount} model${modelCount === 1 ? '' : 's'}`;
       else label = 'pool idle';
       liveNodesEls.forEach((el) => {
         el.textContent = label;
@@ -1399,6 +1476,16 @@
         upsell.addEventListener('click', openSignIn);
         textEl.appendChild(document.createTextNode('Quota used. '));
         textEl.appendChild(upsell);
+      } else if (kind === 'session') {
+        refreshAuthBadge();
+        const signInBtn = document.createElement('button');
+        signInBtn.type = 'button';
+        signInBtn.className = 'btn primary';
+        signInBtn.style.cssText = 'margin-top:6px;padding:8px 12px;background:#F76B57;color:#101D29;font-weight:600;border-radius:8px;font-size:12.5px;';
+        signInBtn.textContent = 'Sign in with GitHub →';
+        signInBtn.addEventListener('click', openSignIn);
+        textEl.appendChild(document.createTextNode(msg + ' '));
+        textEl.appendChild(signInBtn);
       } else if (kind === 'upstream') {
         textEl.textContent = msg;
         const newChat = document.createElement('button');

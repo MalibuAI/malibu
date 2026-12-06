@@ -195,10 +195,12 @@ function readPricedModelsFromDom() {
     const cacheRate = rawCache !== '' && Number.isFinite(Number(rawCache)) ? Number(rawCache) : null;
     return {
       id: row.dataset.modelSlug || '',
+      serveId: row.dataset.modelSlug || '',
       name: row.dataset.modelName || row.dataset.modelSlug || '',
       inRate,
       outRate,
       cacheRate,
+      consoleRoutable: row.dataset.source === 'apple_silicon' && row.dataset.live === 'true' && row.dataset.modality === 'text',
     };
   }).filter(Boolean);
 }
@@ -215,7 +217,15 @@ function refreshEstimatorOptions(itemsFromCatalog = null) {
       const outRate = Number(String(it.price.completion).replace(/^\$/, ''));
       const cacheRate = it.price.cached ? Number(String(it.price.cached).replace(/^\$/, '')) : null;
       if (!Number.isFinite(inRate) || !Number.isFinite(outRate)) return null;
-      return { id: it.id, name: it.name, inRate, outRate, cacheRate };
+      return {
+        id: it.id,
+        serveId: it.serveId || it.id,
+        name: it.name,
+        inRate,
+        outRate,
+        cacheRate,
+        consoleRoutable: it.source === 'apple_silicon' && it.status === 'live' && it.modality === 'text',
+      };
     }).filter(Boolean);
   } else {
     priced = readPricedModelsFromDom();
@@ -276,7 +286,15 @@ function renderCostEstimator() {
   setText('[data-est-savings]', savings > 0 ? `-${fmtCurrency(savings)} saved` : '$0.00');
 
   const link = root.querySelector('[data-est-console-link]');
-  if (link) link.href = `/console/?model=${encodeURIComponent(model.id)}`;
+  if (link) {
+    if (model.consoleRoutable) {
+      link.href = `/console/?model=${encodeURIComponent(model.serveId || model.id)}`;
+      link.textContent = 'Open in console →';
+    } else {
+      link.href = '/console/keys/';
+      link.textContent = 'Get API key →';
+    }
+  }
 }
 
 async function refresh() {
