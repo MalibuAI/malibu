@@ -9,13 +9,14 @@ import {
   growthWindow,
   sumTokens,
 } from './network-daily.mjs';
-import { DEFAULT_ROUTER_STATS_URL, mergeRouterStats } from './network-router.mjs';
+import { mergeRouterStats } from './network-router.mjs';
 
 const STATS_BASE = (import.meta.env.VITE_MACPROVIDER_STATS_BASE_URL || '').replace(/\/+$/, '');
 const OVERVIEW_URL = STATS_BASE + '/v1/stats/overview';
 const ROUTABILITY_URL = STATS_BASE + '/v1/stats/routability';
-const ROUTER_STATS_URL = (import.meta.env.VITE_MALIBU_ROUTER_STATS_URL || DEFAULT_ROUTER_STATS_URL).trim();
+const ROUTER_STATS_URL = (import.meta.env.VITE_MALIBU_ROUTER_STATS_URL || (STATS_BASE + '/v1/stats/router.json')).trim();
 const POLL_MS = 20000;
+const ROUTER_POLL_MS = 60000;
 const HEALTH_POLL_MS = 30000;
 const MIN_MANUAL_MS = 3000;
 
@@ -46,6 +47,9 @@ let lastFetchAt = 0;
 let lastHealthFetchAt = 0;
 let latestData = null;
 let latestFetchedAt = 0;
+let latestRouterStats = null;
+let latestRouterFetchedAt = 0;
+let latestRouterEtag = '';
 let latestHealth = null;
 let staleTimer = null;
 let healthStaleTimer = null;
@@ -888,15 +892,34 @@ async function fetchOverview({ manual } = {}) {
   if (!latestData) setStatus('idle', 'Connecting…');
 
   try {
-    const routerPromise = ROUTER_STATS_URL
+    const needRouterFetch =
+      ROUTER_STATS_URL &&
+      (manual || !latestRouterStats || (now - latestRouterFetchedAt >= ROUTER_POLL_MS));
+
+    const routerPromise = needRouterFetch
       ? fetch(ROUTER_STATS_URL, {
           signal: currentAbort.signal,
-          headers: { 'Accept': 'application/json' },
-          cache: 'no-store',
+          headers: {
+            'Accept': 'application/json',
+            ...(latestRouterEtag ? { 'If-None-Match': latestRouterEtag } : {}),
+          },
+          cache: 'no-cache',
           mode: 'cors',
           credentials: 'omit',
-        }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
-      : Promise.resolve(null);
+        }).then(async (r) => {
+          if (r.status === 304) {
+            latestRouterFetchedAt = Date.now();
+            return latestRouterStats;
+          }
+          if (!r.ok) return latestRouterStats;
+          const etag = r.headers.get('etag');
+          if (etag) latestRouterEtag = etag;
+          const parsed = await r.json();
+          latestRouterStats = parsed;
+          latestRouterFetchedAt = Date.now();
+          return parsed;
+        }).catch(() => latestRouterStats)
+      : Promise.resolve(latestRouterStats);
 
     const res = await fetch(OVERVIEW_URL, {
       signal: currentAbort.signal,
