@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Malibu network stats — live tokens served, requests, nodes online, and bandwidth across the Malibu AI network." />
+  <meta name="description" content="Malibu network stats — live tokens routed, requests routed, nodes online, and bandwidth across the Malibu AI router and network." />
   <link rel="canonical" href="https://malibu.tech/network/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Malibu" />
@@ -69,7 +69,7 @@
             Malibu <em style="font-style: normal; color: #F76B57;">runs.</em>
           </h1>
           <p style="font-family: 'Hanken Grotesk', sans-serif; font-size: clamp(16px, 1.4vw, 20px); line-height: 1.5; color: rgba(250, 251, 255,0.72); margin: 22px 0 0; max-width: 60ch;">
-            Every number below reads straight off the coordinator — no dashboards, no theater. Early network, building in the open.
+            Every number below reads straight off Malibu routing and coordinator feeds — no dashboards, no theater. Early network, building in the open.
           </p>
         </div>
 
@@ -125,14 +125,14 @@
     <div style="position: relative; max-width: 1240px; margin: 0 auto;">
       <div class="net-counter-grid">
         <div class="net-counter" data-accent="coral">
-          <div class="net-counter-label">Tokens served</div>
+          <div class="net-counter-label">Tokens routed</div>
           <div class="net-counter-value" data-metric="tokens_served_total">—</div>
           <div class="net-counter-sub">All-time · in + out</div>
         </div>
         <div class="net-counter" data-accent="yellow">
-          <div class="net-counter-label">Requests</div>
+          <div class="net-counter-label">Requests routed</div>
           <div class="net-counter-value" data-metric="requests_total">—</div>
-          <div class="net-counter-sub">Prompts routed by the coordinator</div>
+          <div class="net-counter-sub">Prompts routed across the network</div>
         </div>
         <div class="net-counter" data-accent="aqua">
           <div class="net-counter-label">Nodes online</div>
@@ -188,7 +188,7 @@
         <div class="net-chart-head">
           <div>
             <div class="net-chart-eyebrow">Network growth · cumulative</div>
-            <div class="net-chart-title" data-growth-title>Cumulative token volume</div>
+            <div class="net-chart-title" data-growth-title>Cumulative tokens routed</div>
           </div>
           <div class="net-growth-tools">
             <button type="button" class="net-growth-window" data-growth-window="7" aria-pressed="false">7d</button>

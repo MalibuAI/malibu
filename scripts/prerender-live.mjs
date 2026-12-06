@@ -30,6 +30,7 @@ import {
   hostFitSourceText,
   renderHostFitResults,
 } from '../j/host-fit-render.mjs';
+import { DEFAULT_ROUTER_STATS_URL, mergeRouterStats } from '../src/network-router.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SNAPSHOT_PATH = join(root, 'src', 'data', 'live-snapshot.json');
@@ -39,6 +40,7 @@ const FEEDS = {
   overview: `${API}/v1/stats/overview`,
   rateCard: `${API}/v1/rate-card`,
 };
+const ROUTER_STATS_URL = process.env.VITE_MALIBU_ROUTER_STATS_URL || DEFAULT_ROUTER_STATS_URL;
 // Default profile the /host fit preview shows before the visitor's Mac is
 // detected; matches the page's preselected options.
 const HOST_DEFAULT_PROFILE = { chip: 'Apple Silicon', ramGb: 16 };
@@ -77,6 +79,19 @@ export async function loadLiveData({ timeoutMs = 15000, offline = process.env.MA
     }
     data[key] = snapshot[key];
     sources[key] = 'snapshot';
+  }
+  if (!offline && ROUTER_STATS_URL) {
+    try {
+      data.routerStats = await fetchJson(ROUTER_STATS_URL, timeoutMs);
+      sources.routerStats = 'live';
+    } catch (err) {
+      console.warn(`[prerender-live] routerStats: ${err.message}; continuing without router stats`);
+      data.routerStats = snapshot.routerStats || null;
+      sources.routerStats = 'snapshot';
+    }
+  } else {
+    data.routerStats = snapshot.routerStats || null;
+    sources.routerStats = 'snapshot';
   }
   data.sources = sources;
   return data;
@@ -143,7 +158,8 @@ export function transformLiveHtml(html, data) {
     out = replaceRegion(out, 'host-fit-source', escapeHtml(hostFitSourceText(fit)));
   }
   if (out.includes('data-metric=')) {
-    out = fillNetworkMetrics(out, overview);
+    const combinedOverview = mergeRouterStats(overview, data.routerStats);
+    out = fillNetworkMetrics(out, combinedOverview);
     out = replaceRegion(out, 'network-asof', escapeHtml(asOfText(overview, sources.overview)));
   }
   return out;
