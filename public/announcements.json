@@ -1,0 +1,23 @@
+{
+  "updated_at": "2026-12-06",
+  "items": [
+    {
+      "id": "deepseek-v41-tee-2026-12",
+      "badge": "NEW",
+      "text": "DeepSeek V4.1 Flash Uncensored on NVIDIA TEE — try it free (100k tokens/day)",
+      "href": "/console/?model=deepseek-v4.1-flash-uncensored-tee"
+    },
+    {
+      "id": "glm53-uncensored-2026-12",
+      "badge": "LIVE",
+      "text": "GLM 5.3 Flash Uncensored live on Malibu Router — chat in console, no card",
+      "href": "/console/?model=zai-org%2Fglm-5.3-flash-uncensored"
+    },
+    {
+      "id": "malibu-mac-app-2026-12",
+      "badge": "MAC APP",
+      "text": "Redesigned Malibu for Mac: local Chat, Swarms, Coding Apps & Earn",
+      "href": "/#app-tour"
+    }
+  ]
+}

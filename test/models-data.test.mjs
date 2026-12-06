@@ -14,6 +14,7 @@ import {
   unifiedModelMatchesFilter,
 } from '../src/models-data.mjs';
 import { transformLiveHtml } from '../scripts/prerender-live.mjs';
+import { DEFAULT_ANNOUNCEMENTS, normalizeAnnouncements } from '../src/announcements-data.mjs';
 
 const RATE_CARD = {
   usd_per_million_credits: 1,
@@ -246,4 +247,26 @@ test('Malibu app walkthrough screenshots and GIF exist and are wired into / and 
       assert.match(html, new RegExp(`/images/app/malibu-app-${stem}\\.(webp|png)`));
     }
   }
+});
+
+test('announcements feed normalizes cleanly, blocks unsafe hrefs, and contains no forbidden terms', () => {
+  const raw = JSON.parse(readFileSync(join(process.cwd(), 'public', 'announcements.json'), 'utf8'));
+  const normalized = normalizeAnnouncements(raw);
+  assert.ok(normalized.length >= 1);
+  assert.deepEqual(normalized, DEFAULT_ANNOUNCEMENTS);
+
+  const forbidden = /\b(partner|partners|upstream|reseller|third-party|third parties|openrouter|chutes|phala|venice)\b/i;
+  for (const item of normalized) {
+    assert.equal(forbidden.test(item.text), false);
+    assert.equal(forbidden.test(item.badge), false);
+  }
+
+  const filtered = normalizeAnnouncements([
+    { id: 'bad1', badge: 'XSS', text: 'Bad link', href: 'javascript:alert(1)' },
+    { id: 'bad2', badge: 'PROTO', text: 'Protocol relative', href: '//evil.example' },
+    { id: 'ok1', badge: 'NEW', text: 'Valid route', href: '/models/' },
+    { id: 'ok2', badge: 'DOCS', text: 'Valid https', href: 'https://malibu.tech/docs' },
+  ]);
+  assert.equal(filtered.length, 2);
+  assert.deepEqual(filtered.map((x) => x.id), ['ok1', 'ok2']);
 });
