@@ -9,10 +9,12 @@ import {
   growthWindow,
   sumTokens,
 } from './network-daily.mjs';
+import { DEFAULT_ROUTER_STATS_URL, mergeRouterStats } from './network-router.mjs';
 
 const STATS_BASE = (import.meta.env.VITE_MACPROVIDER_STATS_BASE_URL || '').replace(/\/+$/, '');
 const OVERVIEW_URL = STATS_BASE + '/v1/stats/overview';
 const ROUTABILITY_URL = STATS_BASE + '/v1/stats/routability';
+const ROUTER_STATS_URL = (import.meta.env.VITE_MALIBU_ROUTER_STATS_URL || DEFAULT_ROUTER_STATS_URL).trim();
 const POLL_MS = 20000;
 const HEALTH_POLL_MS = 30000;
 const MIN_MANUAL_MS = 3000;
@@ -716,6 +718,16 @@ async function fetchOverview({ manual } = {}) {
   if (!latestData) setStatus('idle', 'Connecting…');
 
   try {
+    const routerPromise = ROUTER_STATS_URL
+      ? fetch(ROUTER_STATS_URL, {
+          signal: currentAbort.signal,
+          headers: { 'Accept': 'application/json' },
+          cache: 'no-store',
+          mode: 'cors',
+          credentials: 'omit',
+        }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      : Promise.resolve(null);
+
     const res = await fetch(OVERVIEW_URL, {
       signal: currentAbort.signal,
       headers: { 'Accept': 'application/json' },
@@ -740,7 +752,8 @@ async function fetchOverview({ manual } = {}) {
       throw new Error('HTTP ' + res.status);
     }
 
-    const data = await res.json();
+    const [rawOverview, routerStats] = await Promise.all([res.json(), routerPromise]);
+    const data = mergeRouterStats(rawOverview, routerStats);
     latestData = data;
     latestFetchedAt = Date.now();
     paintOverview(data);
