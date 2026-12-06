@@ -1,38 +1,35 @@
 ---
 title: Introduction
-description: Malibu turns any Apple Silicon Mac into a remote-addressable, OpenAI-compatible AI inference endpoint.
+description: Malibu is an uncensored AI models router on TEE, powered by Apple Silicon Macs and NVIDIA confidential compute nodes.
 icon: compass
 ---
 
 # Introduction
 
-> Malibu turns any Apple Silicon Mac into a remote-addressable, OpenAI-compatible AI inference endpoint.
+> Malibu is an uncensored AI models router on TEE, powered by Apple Silicon Macs and NVIDIA confidential compute nodes.
 
 <Columns cols={3}>
   <Card title="I'm a provider" icon="apple" href="/getting-started/download-malibu" color="#FF6E5B">
     Invite-gated pre-beta. Download the app, pick a model, start serving.
   </Card>
   <Card title="I'm a buyer" icon="terminal" href="/getting-started/api-key" color="#143A45">
-    Get an API key, hit the OpenAI-compatible endpoint.
+    Get an API key, hit the OpenAI-compatible uncensored router.
   </Card>
   <Card title="I'm an agent" icon="bot" href="/getting-started/agent-onboarding" color="#143A45">
     Point at `get.malibu.tech/skill.md` — install, recover, connect.
   </Card>
 </Columns>
 
-Malibu is a coordinated inference network built on Apple Silicon — distributed providers, centralized routing and billing. Providers run open-source models on their Macs. Buyers call an OpenAI-compatible API. A buyer is charged only when a signed receipt binds `(prompt, output, model, provider)`. Receipt-verified settlement, without a datacenter. What's live vs planned: [Network status](/status).
+Malibu unifies open-weight and abliterated uncensored AI models behind a single OpenAI-compatible router (`https://api.malibu.tech/v1`). Traffic routes across hardware-attested **NVIDIA TEE** confidential compute nodes and distributed **Apple Silicon MLX** provider Macs — or runs completely offline on your own Mac. A buyer is charged only when a signed receipt binds `(prompt, output, model, provider)` on settled Apple Silicon traffic. See [Uncensored router & TEE](/network/router-and-tee) and [Network status](/status).
 
 ## Architecture
 
 ```
-Provider Mac (MLX)
-  └── outbound WS ──▶ Malibu
-                      (pool · routing · billing)
-                             │
-               ┌─────────────┴─────────────┐
-               │                           │
-    api.malibu.tech/v1            malibu.tech/console
-    (OpenAI-compatible)                (web front end)
+                     ┌──▶ NVIDIA TEE Confidential Compute (hardware enclave)
+Client / SDK / Agent │
+  └── api.malibu.tech/v1
+                     └──▶ Malibu Coordinator ◀── outbound WS ── Apple Silicon Mac (MLX)
+                              (routing · ledger · settlement)
 ```
 
 Provider Macs open an **outbound** WebSocket to Malibu, so you need no port forwarding, static IP, or reverse proxy. Buyers call `https://api.malibu.tech/v1/*` and get OpenAI wire-shape responses. Some non-streaming responses carry a v0.3 receipt in the `X-MacProvider-Receipt` header, signed with the provider's Ed25519 receipt key (currently roughly a quarter to a third); streams never do. For the rest, use `GET /v1/receipts`. Separately, paid requests settle against signed receipts checked by the network. See [Verified model settlement](/operations/verified-model-settlement).

@@ -13,7 +13,7 @@
   <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Malibu — open AI on real Macs" />
+  <meta property="og:image:alt" content="Malibu — uncensored AI models router on TEE, powered by Apple Silicon and NVIDIA nodes" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@malibuonbase" />
   <meta name="twitter:title" content="Malibu · Terms of Service" />
@@ -36,7 +36,7 @@
     .legal-prose li { margin-bottom: 6px; }
     .legal-prose a { color: #FFC7B8; border-bottom: 1px solid rgba(255, 198, 41,0.35); }
     .legal-prose a:hover { color: #FAFBFF; border-bottom-color: #F76B57; }
-    .legal-callout { margin: 20px 0 24px; padding: 18px 22px; border-left: 3px solid #F76B57; background: rgba(247, 107, 87,0.06); border-radius: 0 12px 12px 0; font-size: 15.5px; color: rgba(250, 251, 255,0.9); }
+    .legal-callout { margin: 20px 0 24px; padding: 18px 22px; border: 1px solid rgba(247, 107, 87,0.35); background: rgba(247, 107, 87,0.06); border-radius: 12px; font-size: 15.5px; color: rgba(250, 251, 255,0.9); }
     .legal-callout strong { color: #FAFBFF; }
     .legal-emph { font-family: 'Hanken Grotesk', sans-serif; text-transform: uppercase; letter-spacing: 0.02em; font-weight: 600; color: #FAFBFF; }
     .legal-meta { display: flex; gap: 22px; flex-wrap: wrap; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(250, 251, 255,0.55); margin-top: 22px; }
@@ -57,16 +57,16 @@
     <svg width="18" height="14" viewBox="0 0 18 14" fill="none" aria-hidden="true"><path d="M1 1 H17 M1 7 H17 M1 13 H17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
   </button>
   <div data-nav-menu id="terms-nav-menu" class="nav-menu">
-    <div class="nav-links" style="display: flex; align-items: center; gap: 22px; font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; color: rgba(250, 251, 255,0.72);">
+    <div class="nav-links" style="display: flex; align-items: center; gap: 22px; font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; color: rgba(250, 251, 255,0.78);">
       <a href="/models/">Models</a>
+      <a href="/console/">Console</a>
       <a href="https://malibu.tech/docs">Docs</a>
-      <a href="/#use">Use cases</a>
       <a href="/network/">Network</a>
-      <a href="/host/">Earn with your Mac</a>
+      <a href="/host/">Host a Mac</a>
     </div>
-    <a href="/host/" class="nav-cta">
-      Download for Mac
-      <svg width="11" height="8" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <a href="/console/keys/" class="nav-cta">
+      Get API key
+      <svg width="11" height="8" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </a>
   </div>
 </nav>
@@ -100,7 +100,7 @@
       <p>By accessing or using the Services, you agree to be bound by these Terms and by our <a href="/privacy/">Privacy Policy</a>. If you do not agree, do not use the Services.</p>
 
       <h2><span class="n">02</span>What Malibu is</h2>
-      <p>Malibu is a network that connects buyers of AI inference with independent providers who host open-source models on their own hardware (primarily Apple Silicon Macs). Buyer usage is currently metered as a daily quota against a granted allowance; there is no paid buyer plan in pre-beta. Providers accrue credits for billed requests they serve; USDC payouts to providers are not live and are planned for public beta. Prepaid credit balances, USDC top-ups, and on-chain $MALIBU rewards for provider activity are on the roadmap and will become subject to these Terms when they launch. Malibu operates the coordination layer, the console, and the provider desktop app; Malibu does not itself run inference on your prompts &mdash; providers do.</p>
+      <p>Malibu is an uncensored AI models router and inference network connecting buyers with independent Apple Silicon Mac nodes and hardware-isolated NVIDIA TEE confidential-compute nodes running open-weight models. Buyer usage is currently metered as a daily quota against a granted allowance; there is no paid buyer plan in pre-beta. Providers accrue credits for billed requests they serve; USDC payouts to providers are not live and are planned for public beta. Prepaid credit balances, USDC top-ups, and on-chain $MALIBU rewards for provider activity are on the roadmap and will become subject to these Terms when they launch. Malibu operates the routing layer, the console, and the provider desktop app.</p>
       <div class="legal-callout"><strong>The Services are pre-1.0.</strong> Features, rate cards, verification rules, token mechanics, and available payment rails are actively evolving. What runs today versus what is planned is tracked on the public status page in the Malibu docs.</div>
 
       <h2><span class="n">03</span>Eligibility and accounts</h2>
@@ -110,16 +110,16 @@
       <h2><span class="n">04</span>Using the Services as a buyer</h2>
       <h3>API keys and billing</h3>
       <p>Buyers use API keys issued through the console to submit inference requests. You are responsible for keeping your API keys confidential and for any usage attributable to them.</p>
-      <p>Buyer usage today is metered as a daily quota against a granted allowance, based on model, input tokens, output tokens, and the applicable rate card at the time of the request. Prepaid credit balances, USDC top-ups, and fiat top-ups through a third-party payment processor are on the roadmap; when they become available, consumption will continue to be metered against them per request under these Terms.</p>
+      <p>Buyer usage today is metered as a daily quota against a granted allowance, based on model, input tokens, output tokens, and the applicable rate card at the time of the request. Prepaid credit balances, USDC top-ups, and fiat top-ups through a dedicated payment processor are on the roadmap; when they become available, consumption will continue to be metered against them per request under these Terms.</p>
       <h3>Your prompts and outputs</h3>
       <p>You retain all rights in the prompts you submit and the model outputs you receive through the Services. Malibu does not claim ownership of your prompts or outputs.</p>
-      <p>Prompt content flows through Malibu&rsquo;s gateway and coordinator to route your request, meter usage, and enable settlement and verification. The independent provider selected to serve your request receives your prompt in plaintext on its hardware and generates the output there. Providers can technically observe the prompts and outputs that route through their machine.</p>
-      <div class="legal-callout"><strong>The Services are not private-inference infrastructure.</strong> Do not submit content you would not be willing to share with an independent provider. A self-hosted coordinator for buyers who need local-only trust is on the roadmap.</div>
+      <p>Prompt content flows through Malibu&rsquo;s gateway and router to dispatch your request, meter usage, and enable settlement and verification. For enclave-attested TEE routes, execution runs inside hardware-isolated confidential compute. For community Apple Silicon Mac nodes, the selected node receives your prompt in plaintext on its hardware and can technically observe prompts and outputs that route through that machine.</p>
+      <div class="legal-callout"><strong>Know your route&rsquo;s privacy posture.</strong> Local chat in the Malibu Mac app stays on your Mac. TEE-attested routes run inside hardware-isolated enclaves. Do not submit confidential content to non-TEE community Mac nodes. A self-hosted coordinator for local-only network trust is on the roadmap.</div>
       <h3>No warranty on outputs</h3>
-      <p>Model outputs are generated by third-party open-source models running on independent providers. Outputs may be inaccurate, incomplete, offensive, or unsuitable for your use case. You are responsible for evaluating outputs before relying on them, and for complying with the license of any model you use.</p>
+      <p>Model outputs are generated by open-weight models running on independent compute nodes. Outputs may be inaccurate, incomplete, offensive, or unsuitable for your use case. You are responsible for evaluating outputs before relying on them, and for complying with the license of any model you use.</p>
 
       <h2><span class="n">05</span>Using the Services as a provider</h2>
-      <p><span class="legal-emph">Providers are independent operators</span> &mdash; not employees, agents, contractors, or partners of Malibu. You choose whether to run the provider app, when to be online, which supported models to host, and on what hardware.</p>
+      <p><span class="legal-emph">Providers are independent operators</span> &mdash; not employees, agents, or contractors of Malibu. You choose whether to run the provider app, when to be online, which supported models to host, and on what hardware.</p>
       <p>By operating a provider node, you represent that:</p>
       <ul>
         <li>You own or are authorized to use the hardware you connect to the network</li>
@@ -130,10 +130,10 @@
       <p>Currently, providers accrue credits for billed requests they serve. Credits are not paid out yet; USDC payout to a wallet address you provide is planned for public beta, and will follow verified-model settlement on your inference receipts. $MALIBU-denominated rewards and reward multipliers are planned and will follow the network rules described in the docs and the provider app once on-chain emission is live. Malibu may adjust verification requirements, rate cards, reward parameters, and other network rules from time to time to keep the network working correctly.</p>
 
       <h2><span class="n">06</span>Payments and on-chain transactions</h2>
-      <p>Today, provider credits follow verified-model settlement: a provider's credit balance is debited or credited based on the verdict returned by the inference-receipt verifier for each request. No USDC is paid out to providers yet; USDC payout is planned for public beta. Prepaid credit balances, direct USDC top-ups for buyers, and fiat top-ups through a third-party payment processor are on the roadmap; when they become available, they will be governed by these Terms.</p>
+      <p>Today, provider credits follow verified-model settlement: a provider's credit balance is debited or credited based on the verdict returned by the inference-receipt verifier for each request. No USDC is paid out to providers yet; USDC payout is planned for public beta. Prepaid credit balances, direct USDC top-ups for buyers, and fiat top-ups through a dedicated payment processor are on the roadmap; when they become available, they will be governed by these Terms.</p>
       <p>On-chain $MALIBU rewards for provider activity are planned (currently &ldquo;Planned v0&rdquo; on the public status page). Once emission is live, $MALIBU rewards will be settled on-chain to the wallet address you provide, according to the network rules described in the docs and provider app at that time.</p>
       <div class="legal-callout"><strong>On-chain transactions are final.</strong> Once a transaction is confirmed on a public blockchain, it cannot be reversed by Malibu.</div>
-      <p>You are responsible for the accuracy of any wallet address you provide. Malibu is not responsible for funds sent to a wrong or otherwise incorrect address, for network congestion, for gas fees, for token price movements, or for the availability of any third-party bridge, wallet, exchange, or payment processor.</p>
+      <p>You are responsible for the accuracy of any wallet address you provide. Malibu is not responsible for funds sent to a wrong or otherwise incorrect address, for network congestion, for gas fees, for token price movements, or for the availability of any independent bridge, wallet, exchange, or payment processor.</p>
 
       <h2><span class="n">07</span>Wallets, keys, and security</h2>
       <p>The Services are non-custodial with respect to your crypto assets: Malibu does not hold your private keys and cannot recover them. If you lose access to a wallet you use with the Services, we cannot restore access, undo transactions, or reissue funds routed through that wallet.</p>
@@ -150,17 +150,17 @@
       <h2><span class="n">09</span>Acceptable use</h2>
       <p>You agree not to use the Services to:</p>
       <ul>
-        <li>Violate any applicable law, regulation, or third-party right</li>
-        <li>Generate, request, or transmit content that sexually exploits or endangers minors, incites violence, harasses or defames a specific person, or promotes terrorism</li>
+        <li>Violate any applicable law, regulation, or another party&rsquo;s legal right</li>
+        <li>Generate, request, or transmit child sexual abuse material (CSAM) or content that sexually exploits or endangers minors, incites violence, harasses or defames a specific person, or promotes terrorism</li>
         <li>Attempt to identify a natural person from a wallet address, IP address, or other pseudonymous identifier without a lawful basis</li>
         <li>Reverse engineer, decompile, or attempt to derive the source of any non-open-source component of the Services</li>
         <li>Interfere with, overload, or attack the Services, or bypass rate limits, authentication, or metering</li>
-        <li>Use the Services to build or train a directly competing inference network by scraping or systematically re-selling outputs beyond ordinary end-use</li>
+        <li>Use the Services to build or train a directly competing inference network by scraping or systematically redistributing outputs beyond ordinary end-use</li>
       </ul>
       <p>We may suspend or terminate access, revoke API keys, disable provider nodes, or withhold undistributed rewards where we reasonably believe these Terms have been violated.</p>
 
-      <h2><span class="n">10</span>Third-party models and content</h2>
-      <p>The Services route requests to open-source models operated by independent providers. Those models are licensed by their respective authors under their own terms. You are responsible for reviewing and complying with the license of any model you use, including any restrictions on commercial use, output attribution, or redistribution.</p>
+      <h2><span class="n">10</span>Open-weight models and content</h2>
+      <p>The Services route requests to open-weight models operated by independent compute nodes. Those models are licensed by their respective authors under their own terms. You are responsible for reviewing and complying with the license of any model you use, including any restrictions on commercial use, output attribution, or redistribution.</p>
 
       <h2><span class="n">11</span>Intellectual property</h2>
       <p>Malibu, the Malibu name, the Malibu logo, malibu.tech, the console, the provider app, and all associated code, designs, and documentation are owned by Malibu or its licensors. Except for open-source components released under their own licenses, nothing in these Terms grants you any right in Malibu&rsquo;s trademarks or proprietary code.</p>
@@ -175,7 +175,7 @@
       <p class="legal-emph" style="max-width:68ch;">Malibu&rsquo;s aggregate liability for any claim arising out of or related to the Services is limited to the greater of (a) the total fees you paid to Malibu in the three months preceding the event giving rise to the claim, or (b) one hundred U.S. dollars ($100).</p>
 
       <h2><span class="n">14</span>Indemnification</h2>
-      <p>You agree to defend, indemnify, and hold harmless Malibu and its officers, directors, employees, and agents from any claim, loss, or expense (including reasonable attorneys&rsquo; fees) arising out of your use of the Services, your content, your operation of a provider node, or your violation of these Terms, applicable law, or any third-party right.</p>
+      <p>You agree to defend, indemnify, and hold harmless Malibu and its officers, directors, employees, and agents from any claim, loss, or expense (including reasonable attorneys&rsquo; fees) arising out of your use of the Services, your content, your operation of a provider node, or your violation of these Terms, applicable law, or another party&rsquo;s legal right.</p>
 
       <h2><span class="n">15</span>Termination</h2>
       <p>You may stop using the Services at any time. We may suspend or terminate your access to the Services, revoke API keys, disable provider nodes, or refuse settlement of contested amounts if we reasonably believe you have violated these Terms, created legal or security risk for Malibu or other users, or become unavailable to us for a period we determine impracticable to continue serving.</p>

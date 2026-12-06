@@ -1,3 +1,5 @@
+import { mergeRouterStats } from './network-router.mjs';
+
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isTouch = matchMedia('(hover: none)').matches || matchMedia('(pointer: coarse)').matches;
 
@@ -14,122 +16,125 @@ if (hero && !isTouch && !reduced) {
 }
 
 const STATS_URL = '/v1/stats/overview';
+const ROUTER_STATS_URL = '/v1/stats/router.json';
 const STATUS_URL = '/api/mp/v1/status';
-const AGENT_DEMO = 'Plan a coastal drive from Malibu to Hearst Castle — distance, time, and stops. Use tools if helpful.';
 
-function fmtCompact(n) {
-  const v = Number(n);
-  if (!Number.isFinite(v)) return '—';
-  if (v >= 1_000_000) return (v / 1_000_000).toFixed(2).replace(/\.?0+$/, '') + 'M';
-  if (v >= 10_000) return Math.round(v / 1000) + 'K';
-  if (v >= 1000) return (v / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
-  return v.toLocaleString();
+function nfmt(n) {
+  if (n === null || n === undefined || Number.isNaN(Number(n))) return '—';
+  const num = Number(n);
+  if (!Number.isFinite(num)) return '—';
+  const abs = Math.abs(num);
+  if (abs >= 1e12) return (num / 1e12).toFixed(2).replace(/\.?0+$/, '') + 'T';
+  if (abs >= 1e9) return (num / 1e9).toFixed(2).replace(/\.?0+$/, '') + 'B';
+  if (abs >= 1e6) return (num / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M';
+  if (abs >= 1e4) return num.toLocaleString('en-US', { maximumFractionDigits: 0 });
+  return num.toLocaleString('en-US', { maximumFractionDigits: 2 });
 }
 
-function consoleUrl(prompt) {
-  const params = new URLSearchParams({ mode: 'agent' });
-  const text = (prompt || '').trim();
-  if (text) params.set('q', text);
-  else params.set('demo', 'agent');
-  return '/console/?' + params.toString();
+function paintMetric(name, value) {
+  document.querySelectorAll(`[data-metric="${name}"]`).forEach((el) => {
+    el.textContent = value;
+  });
+}
+
+let routerEtag = '';
+let cachedRouterStats = null;
+
+async function fetchRouterStats() {
+  try {
+    const headers = { Accept: 'application/json' };
+    if (routerEtag) headers['If-None-Match'] = routerEtag;
+    const res = await fetch(ROUTER_STATS_URL, { headers, cache: 'no-cache' });
+    if (res.status === 304) return cachedRouterStats;
+    if (!res.ok) return cachedRouterStats;
+    const etag = res.headers.get('etag');
+    if (etag) routerEtag = etag;
+    cachedRouterStats = await res.json();
+    return cachedRouterStats;
+  } catch {
+    return cachedRouterStats;
+  }
 }
 
 async function refreshLiveStats() {
   try {
-    const [statsRes, statusRes] = await Promise.all([
-      fetch(STATS_URL).catch(() => null),
-      fetch(STATUS_URL).catch(() => null),
+    const [statsRes, statusRes, routerStats] = await Promise.all([
+      fetch(STATS_URL, { cache: 'no-store' }).catch(() => null),
+      fetch(STATUS_URL, { cache: 'no-store' }).catch(() => null),
+      fetchRouterStats(),
     ]);
-    let nodes = null;
-    let requestsTotal = null;
-    let tokensTotal = null;
 
+    let overview = statsRes?.ok ? await statsRes.json().catch(() => null) : null;
+    if (!overview && routerStats) {
+      overview = { network: {} };
+    }
+    const merged = overview ? mergeRouterStats(overview, routerStats) : null;
+    const n = merged?.network || {};
+    const router = merged?.router || {};
+
+    let nodes = null;
     if (statusRes?.ok) {
-      const s = await statusRes.json();
+      const s = await statusRes.json().catch(() => null);
       const ready = s?.pool?.ready;
       const total = s?.pool?.total_providers;
       if (ready > 0) nodes = ready;
       else if (total > 0) nodes = total;
     }
-    let networkStats = null;
-    if (statsRes?.ok) {
-      const stats = await statsRes.json();
-      const n = stats?.network || {};
-      networkStats = n;
-      if (nodes == null && n.nodes_online > 0) nodes = n.nodes_online;
-      requestsTotal = n.requests_total;
-      tokensTotal = n.tokens_served_total;
-    }
+    if (nodes == null && n.nodes_online > 0) nodes = n.nodes_online;
 
     if (nodes != null) {
-      document.querySelectorAll('[data-live-nodes]').forEach((el) => {
-        el.textContent = Number(nodes).toLocaleString() + ' nodes';
-      });
-      document.querySelectorAll('[data-live-nodes-count]').forEach((el) => {
-        el.textContent = Number(nodes).toLocaleString();
-      });
-      document.querySelectorAll('[data-proof-nodes]').forEach((el) => {
-        el.textContent = Number(nodes).toLocaleString();
-      });
+      paintMetric('nodes_online', nfmt(nodes));
     }
-    if (requestsTotal != null) {
-      document.querySelectorAll('[data-proof-requests]').forEach((el) => {
-        el.textContent = fmtCompact(requestsTotal);
-      });
+    if (n.tokens_served_total != null) {
+      paintMetric('tokens_served_total', nfmt(n.tokens_served_total));
     }
-    if (tokensTotal != null) {
-      document.querySelectorAll('[data-proof-tokens]').forEach((el) => {
-        el.textContent = fmtCompact(tokensTotal);
-      });
+    if (n.requests_total != null) {
+      paintMetric('requests_total', nfmt(n.requests_total));
+    }
+    if (n.models_serving != null) {
+      paintMetric('models_serving', nfmt(n.models_serving));
+    }
+    if (n.unified_ram_gb_total != null) {
+      paintMetric('unified_ram_gb_total', nfmt(n.unified_ram_gb_total));
+    }
+    if (n.bandwidth_gb_per_s != null) {
+      paintMetric('bandwidth_gb_per_s', nfmt(n.bandwidth_gb_per_s));
     }
 
-    if (networkStats) {
-      const merged = { ...networkStats };
-      if (nodes != null && merged.nodes_online == null) merged.nodes_online = nodes;
-      const fmtMetric = (name, v) => {
-        if (v == null || !Number.isFinite(Number(v))) return '—';
-        const num = Number(v);
-        if (name === 'bandwidth_gb_per_s') return num < 10 ? num.toFixed(2).replace(/\.?0+$/, '') : fmtCompact(num);
-        if (['tokens_served_total', 'requests_total'].includes(name)) return fmtCompact(num);
-        return num.toLocaleString();
-      };
-      // A proof stat of zero (or one that rounds to zero, like a lone 0.035 kW
-      // node) reads as broken, so hide the whole item until it has real signal.
-      const isZeroish = (text) => {
-        if (text === '—') return true;
-        const num = parseFloat(text);
-        return Number.isFinite(num) && num === 0;
-      };
-      document.querySelectorAll('[data-proof-metric]').forEach((el) => {
-        const name = el.dataset.proofMetric;
-        if (!(name in merged)) return;
-        const text = fmtMetric(name, merged[name]);
-        el.textContent = text;
-        const item = el.closest('.home-proof-item');
-        if (item) item.hidden = isZeroish(text);
-      });
+    const tok24 = Number(n.tokens_24h || router.tokens_24h || 0);
+    const req24 = Number(n.requests_24h || router.requests_24h || 0);
+    if (tok24 > 0) {
+      paintMetric('tokens_24h', nfmt(tok24));
+      const runRateSub = document.querySelector('[data-metric="run_rate_sub"]');
+      if (runRateSub) {
+        runRateSub.textContent = '~' + nfmt(tok24 * 30) + '/mo pace · ' + nfmt(req24) + ' req';
+      }
     }
-  } catch {}
+
+    const macCount = Number(n.models_serving || 0);
+    const routerModels = Array.isArray(router.models) ? router.models : [];
+    const routerCount = routerModels.length;
+    const totalModels = Number(n.models_total_count || (macCount + routerCount));
+    if (totalModels > 0) {
+      paintMetric('models_total_count', nfmt(totalModels));
+      const splitSub = document.querySelector('[data-metric="models_split_sub"]');
+      if (splitSub && (macCount > 0 || routerCount > 0)) {
+        splitSub.textContent = nfmt(macCount) + ' Apple Silicon · ' + nfmt(routerCount) + ' Malibu Router';
+      }
+    }
+
+    if (routerModels.length) {
+      paintMetric('router_models_count', nfmt(routerModels.length));
+      paintMetric('router_tee_count', nfmt(routerModels.filter((m) => m.tee).length));
+    }
+  } catch {
+    // Keep prerendered metrics on transient network errors
+  }
 }
 
 refreshLiveStats();
-if (!reduced) setInterval(refreshLiveStats, 20000);
-
-const chatForm = document.querySelector('[data-hero-chat]');
-const chatInput = document.querySelector('[data-hero-chat-input]');
-const chatSubmit = document.querySelector('[data-hero-chat-submit]');
-
-function handleSubmit(e) {
-  if (e) e.preventDefault();
-  const v = (chatInput && chatInput.value) || '';
-  window.location.href = consoleUrl(v || AGENT_DEMO);
+if (!reduced) {
+  setInterval(() => {
+    if (!document.hidden) refreshLiveStats();
+  }, 20000);
 }
-
-chatForm && chatForm.addEventListener('submit', handleSubmit);
-chatSubmit && chatSubmit.addEventListener('click', handleSubmit);
-chatInput && chatInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey) {
-    e.preventDefault();
-    handleSubmit();
-  }
-});

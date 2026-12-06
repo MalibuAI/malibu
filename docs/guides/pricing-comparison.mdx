@@ -1,6 +1,6 @@
 ---
 title: Pricing comparison
-description: Dated Malibu rate-card snapshot vs OpenRouter list prices on comparable OSS models.
+description: Dated Malibu rate-card snapshot vs commercial aggregator list prices on comparable OSS models.
 icon: scale
 ---
 
@@ -8,7 +8,7 @@ icon: scale
 
 > Evidence for buyer-cost claims in the [Litepaper](/litepaper). **Last reviewed:** 11 November 2026.
 
-Savings depend on the model. Malibu is not uniformly cheaper. This page compares a dated snapshot of the Malibu rate card with public OpenRouter list prices for the same model family.
+Savings depend on the model. Malibu is not uniformly cheaper. This page compares a dated snapshot of the Malibu rate card with public commercial aggregator list prices for the same model family.
 
 <Note>
   Usage runs against a free daily token quota first. After that, you pay these rates from a prepaid USDC balance. See [Get an API key → Quota and billing](/getting-started/api-key#quota-and-billing).
@@ -25,11 +25,11 @@ Rates are credits per million tokens, and `usd_per_million_credits` converts the
 ## Dated snapshot: 11 November 2026
 
 **Malibu card:** `generated_at` 2026-11-11T04:00:00Z, `version` `e43ae996…`.
-**OpenRouter:** public `GET https://openrouter.ai/api/v1/models` on 11 Nov 2026. Each listing's `pricing.prompt` / `pricing.completion` × 1e6 gives USD per 1M tokens.
+**Commercial aggregator:** public aggregator `/v1/models` list pricing captured on 11 Nov 2026. Each listing's `pricing.prompt` / `pricing.completion` × 1e6 gives USD per 1M tokens.
 
 The blend columns price **1M prompt + 0.5M completion** tokens.
 
-| Model family | Malibu in / out ($/1M) | OpenRouter in / out ($/1M) | Blend Malibu | Blend OpenRouter | Blend vs OpenRouter |
+| Model family | Malibu in / out ($/1M) | Aggregator in / out ($/1M) | Blend Malibu | Blend Aggregator | Blend vs Aggregator |
 | --- | --- | --- | --- | --- | --- |
 | Llama 3.2 3B ● | 0.0135 / 0.027 | 0.05 / 0.33 | $0.027 | $0.215 | **87% lower** |
 | Ripple 65B Preview | 0.068 / 0.136 | 0.20 / 0.60 | $0.136 | $0.500 | **73% lower** |
@@ -52,18 +52,18 @@ The blend columns price **1M prompt + 0.5M completion** tokens.
 
 ● = listed by `GET /v1/stats/models` on 11 Nov 2026 (`mlx-community/Llama-3.2-3B-Instruct-4bit`, `mlx-community/Meta-Llama-3.1-8B-Instruct-4bit`). Every other row is priced but was **not listed as served** at snapshot time.
 
-Malibu rate-card keys: `meta-llama/llama-3.2-3b-instruct`, `ricursiveai/ripple-65b-preview`, `openai/gpt-oss-120b`, `qwen3-coder-30b-a3b-instruct`, `z-ai/glm-4.5-air`, `deepseek/deepseek-v4-flash`, `meta-llama/llama-3.1-8b-instruct`, `qwen3.5-27b`, `qwen3.6-27b`, `qwen3-30b-a3b-instruct-2507`, `zai-org/glm-5.3-flash`, `nemotron-3-nano-30b-a3b`, `qwen3.5-35b-a3b`, `qwen3.6-35b-a3b`, `qwen3-32b`, `openai/gpt-oss-20b`, `qwen3.8-27b`, `google-gemma-4-26b-a4b-it`. OpenRouter IDs use the same family names under their vendor namespaces (`meta-llama/`, `ricursiveai/`, `openai/`, `qwen/`, `z-ai/`, `deepseek/`, `nvidia/`, `google/`).
+Malibu rate-card keys: `meta-llama/llama-3.2-3b-instruct`, `ricursiveai/ripple-65b-preview`, `openai/gpt-oss-120b`, `qwen3-coder-30b-a3b-instruct`, `z-ai/glm-4.5-air`, `deepseek/deepseek-v4-flash`, `meta-llama/llama-3.1-8b-instruct`, `qwen3.5-27b`, `qwen3.6-27b`, `qwen3-30b-a3b-instruct-2507`, `zai-org/glm-5.3-flash`, `nemotron-3-nano-30b-a3b`, `qwen3.5-35b-a3b`, `qwen3.6-35b-a3b`, `qwen3-32b`, `openai/gpt-oss-20b`, `qwen3.8-27b`, `google-gemma-4-26b-a4b-it`. Public aggregator IDs use the same family names under their vendor namespaces (`meta-llama/`, `ricursiveai/`, `openai/`, `qwen/`, `z-ai/`, `deepseek/`, `nvidia/`, `google/`).
 
-Priced Malibu rows with no OpenRouter listing on 11 Nov 2026 are left out: `qwen3-8b` and `qwen2.5-coder-32b-instruct` ($0.0135 / $0.027 and $0.425 / $0.85), `qwen2-vl-2b-instruct`, `prism-ml/ternary-bonsai-2-2b-mlx-2bit` and `zai-org/glm-5.3-flash-uncensored` (same rate as GLM-5.3-Flash). Qwen3 8B is also served (`mlx-community/Qwen3-8B-4bit`).
+Priced Malibu rows with no matching aggregator listing on 11 Nov 2026 are left out: `qwen3-8b` and `qwen2.5-coder-32b-instruct` ($0.0135 / $0.027 and $0.425 / $0.85), `qwen2-vl-2b-instruct`, `prism-ml/ternary-bonsai-2-2b-mlx-2bit` and `zai-org/glm-5.3-flash-uncensored` (same rate as GLM-5.3-Flash). Qwen3 8B is also served (`mlx-community/Qwen3-8B-4bit`).
 
 <Warning>
-  A cheaper rate-card row does not mean the model can take requests today. Check `GET /v1/models` (with a key) or `GET /v1/stats/models` (without one). Quantization, latency, and receipt semantics also differ from OpenRouter, even when the family name matches. OpenRouter's `/models` price is one listed price per model. Individual OpenRouter endpoints, and OpenRouter `:batch` variants, can be cheaper or more expensive.
+  A cheaper rate-card row does not mean the model can take requests today. Check `GET /v1/models` (with a key) or `GET /v1/stats/models` (without one). Quantization, latency, and receipt semantics also differ from commercial aggregators, even when the family name matches. An aggregator `/models` row shows one listed price per model; individual backends and `:batch` variants can be cheaper or more expensive.
 </Warning>
 
 ## How to rerun the comparison
 
 1. Download `https://api.malibu.tech/v1/rate-card` and record `generated_at` and `version`.
-2. Download OpenRouter (or another aggregator's) list prices and record the date.
+2. Download a public commercial aggregator's list prices and record the date.
 3. Convert Malibu credits: `usd_per_mtok = credits_per_mtok / 1e6 * usd_per_million_credits`.
 4. Compare the same token mix. If your agent replays context with a [sticky conversation tag](/guides/sticky-conversations), include `prompt_cache_hit_rate_per_mtok`.
 5. Leave out closed flagship models that have no OSS equivalent.
@@ -75,7 +75,7 @@ A request for a model with no matching rate-card row bills at the `default` row:
 ## When Malibu is not cheaper
 
 - **Rows no provider is serving.** A price without supply saves nothing.
-- **Two rows.** In this snapshot, Gemma 4 26B A4B and gpt-oss-20b are above OpenRouter list, and Qwen3 32B is even. Gemma's OpenRouter list price comes from one low-priced provider; the median across its 15 OpenRouter providers is $0.081 / $0.30, which Malibu's $0.06 / $0.24 undercuts.
+- **Two rows.** In this snapshot, Gemma 4 26B A4B and gpt-oss-20b are above the aggregator list, and Qwen3 32B is even. Gemma's snapshot list price came from one low-priced backend; the median across its 15 backends was $0.081 / $0.30, which Malibu's $0.06 / $0.24 undercuts.
 - **Latency and availability.** Requests route to consumer Macs, not dedicated GPU clusters.
 - **Confidential compute.** Providers read prompts in plaintext, with no TEE. This page compares price only.
 

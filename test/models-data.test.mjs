@@ -1,12 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 
 import {
+  buildUnifiedCatalog,
   liveModelsFromRoutability,
   listPrice,
   macFitLabel,
   renderHomeModelRows,
+  renderModelCards,
   snippetModelId,
+  unifiedModelMatchesFilter,
 } from '../src/models-data.mjs';
 import { transformLiveHtml } from '../scripts/prerender-live.mjs';
 
@@ -102,4 +107,122 @@ test('prerender fills marked regions and network counters', () => {
   assert.doesNotMatch(out, />old</);
   assert.match(out, /data-metric="nodes_online">4</);
   assert.match(out, /<i><!--live:dev-model-id-->qwen3-8b<!--\/live:dev-model-id--><\/i>/);
+});
+
+const ROUTER_STATS = {
+  tokens_total: 2360000000,
+  tokens_24h: 463000000,
+  models_count: 2,
+  models: [
+    {
+      id: 'zai-org/glm-5.3-flash-uncensored',
+      name: 'GLM 5.3 Flash Uncensored',
+      uncensored: true,
+      tee: true,
+      modality: 'text',
+      tokens_24h: 120000000,
+      requests_24h: 98000,
+    },
+    {
+      id: 'nousresearch/hermes-4-405b-tee',
+      name: 'Hermes 4 405B',
+      uncensored: true,
+      tee: true,
+      modality: 'text',
+      tokens_24h: 85000000,
+      requests_24h: 42000,
+    },
+    {
+      id: 'black-forest-labs/flux-2-pro',
+      name: 'FLUX.2 Pro',
+      uncensored: false,
+      tee: false,
+      modality: 'image',
+      tokens_24h: 5000000,
+      requests_24h: 3100,
+    },
+  ],
+};
+
+test('buildUnifiedCatalog merges Apple Silicon routability and routerStats without duplicates', () => {
+  const unified = buildUnifiedCatalog({
+    routability: { models: [model('Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2', 1)] },
+    routerStats: ROUTER_STATS,
+    rateCard: RATE_CARD,
+    includeOffline: false,
+  });
+
+  const glmMatches = unified.filter((m) => m.id === 'zai-org/glm-5.3-flash-uncensored');
+  assert.equal(glmMatches.length, 1);
+  assert.equal(glmMatches[0].source, 'apple_silicon');
+  assert.equal(glmMatches[0].tee, true);
+  assert.equal(glmMatches[0].tokens24h, 120000000);
+
+  const hermes = unified.find((m) => m.id === 'nousresearch/hermes-4-405b-tee');
+  assert.ok(hermes);
+  assert.equal(hermes.source, 'router');
+  assert.equal(hermes.kind, 'uncensored');
+  assert.equal(hermes.tee, true);
+});
+
+test('unifiedModelMatchesFilter filters by tee, uncensored, source, modality, query, and liveOnly', () => {
+  const unified = buildUnifiedCatalog({
+    routability: { models: [model('mlx-community/Qwen3-8B-4bit', 1)] },
+    routerStats: ROUTER_STATS,
+    rateCard: RATE_CARD,
+    includeOffline: true,
+  });
+
+  assert.equal(unified.filter((m) => unifiedModelMatchesFilter(m, 'tee')).length, 2);
+  assert.equal(unified.filter((m) => unifiedModelMatchesFilter(m, 'image')).length, 1);
+  assert.equal(unified.filter((m) => unifiedModelMatchesFilter(m, 'uncensored')).length, 4);
+  assert.ok(unified.filter((m) => unifiedModelMatchesFilter(m, 'apple_silicon', '', true)).every((m) => m.status !== 'off'));
+  assert.equal(unified.filter((m) => unifiedModelMatchesFilter(m, 'all', 'hermes-4-405b')).length, 1);
+});
+
+test('renderHomeModelRows and renderModelCards expose Load API, Copy ID, and console links for routerStats', () => {
+  const routability = { models: [model('mlx-community/Qwen3-8B-4bit', 1)] };
+  const homeHtml = renderHomeModelRows(routability, RATE_CARD, ROUTER_STATS);
+  assert.match(homeHtml, /Hermes 4 405B/);
+  assert.match(homeHtml, /data-load-playground="nousresearch\/hermes-4-405b-tee"/);
+  assert.match(homeHtml, /href="\/console\/\?model=nousresearch%2Fhermes-4-405b-tee"/);
+  assert.match(homeHtml, /NVIDIA TEE/);
+
+  const cardsHtml = renderModelCards(routability, RATE_CARD, ROUTER_STATS);
+  assert.match(cardsHtml, /data-copy-id="nousresearch\/hermes-4-405b-tee"/);
+  assert.match(cardsHtml, /Chat in console →/);
+});
+
+test('public pages, src modules, and docs contain zero forbidden supplier or reseller terms', () => {
+  const forbidden = /\b(partner|partners|upstream|reseller|third-party|third parties|openrouter|chutes|phala|venice)\b/i;
+  const targets = [
+    'index.html',
+    'models/index.html',
+    'network/index.html',
+    'host/index.html',
+    'privacy/index.html',
+    'terms/index.html',
+    'blog/index.html',
+    'src',
+    'docs',
+  ];
+
+  const files = [];
+  const walk = (p) => {
+    const st = statSync(p);
+    if (st.isDirectory()) {
+      for (const name of readdirSync(p)) walk(join(p, name));
+    } else if (/\.(html|mjs|js|css|md|mdx|json)$/.test(p)) {
+      files.push(p);
+    }
+  };
+  for (const t of targets) walk(join(process.cwd(), t));
+
+  const hits = [];
+  for (const f of files) {
+    const text = readFileSync(f, 'utf8');
+    const m = text.match(forbidden);
+    if (m) hits.push(`${f}: ${m[0]}`);
+  }
+  assert.deepEqual(hits, []);
 });

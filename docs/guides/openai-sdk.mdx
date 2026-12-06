@@ -8,7 +8,7 @@ icon: code
 
 > The OpenAI SDK is the Malibu SDK. Every buyer-facing pattern in one page.
 
-Malibu speaks OpenAI-compatible `/v1/chat/completions`. If you have `openai-python` or `openai-node` installed, you already have a Malibu client: set the base URL and use your Malibu API key. This page collects copy-paste patterns for streaming, tool calling, structured output, prompt-cache reuse, provider attribution, and signed-receipt capture.
+Malibu speaks OpenAI-compatible `/v1/chat/completions` across uncensored abliterated weights, NVIDIA TEE confidential compute nodes, and distributed Apple Silicon Macs. If you have `openai-python` or `openai-node` installed, you already have a Malibu client: set the base URL and use your Malibu API key. This page collects copy-paste patterns for streaming, tool calling, structured output, prompt-cache reuse, caller-defined `system` policies, provider attribution, and signed-receipt capture.
 
 There is no `malibu` SDK, by design. Nearly every agent framework already targets `openai`, and a wrapper would only add friction. For the few Malibu-specific pieces (one header, a receipt), you set a header on the client or run the receipt verifier.
 
@@ -48,7 +48,7 @@ resp = client.chat.completions.create(
 print(resp.choices[0].message.content)
 ```
 
-Examples on this page use `zai-org/glm-5.3-flash-uncensored`, the uncensored (abliterated) GLM-5.3-Flash. It supports reasoning and tool calls. The set of models being served changes as Macs connect and disconnect, and in pre-beta a model can be served by a single Mac. List what is routable now with `client.models.list()` (needs your key) or the public `GET https://api.malibu.tech/v1/stats/models`, and swap in any live ID, such as `thinkingmachines/inkling-2-mini` or `qwen3-8b`. See [Models](https://malibu.tech/models/) for every model and its provenance.
+Examples on this page use `zai-org/glm-5.3-flash-uncensored`, the uncensored (abliterated) GLM-5.3-Flash. It supports reasoning and tool calls, and follows your `system` prompt directly without injected corporate lecturing (CSAM and illegal harm remain strictly prohibited under [Terms](https://malibu.tech/terms)). Inspect live router and TEE endpoints without a key via `GET https://api.malibu.tech/v1/stats/router.json`, list warm models with `client.models.list()` (needs your key) or `GET https://api.malibu.tech/v1/stats/models`, and swap in any live ID, such as `thinkingmachines/inkling-2-mini` or `qwen3-8b`. See [Models](https://malibu.tech/models/) for every routed and catalog model and its provenance.
 
 ## Streaming
 

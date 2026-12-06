@@ -13,7 +13,7 @@
   <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Malibu — open AI on real Macs" />
+  <meta property="og:image:alt" content="Malibu — uncensored AI models router on TEE, powered by Apple Silicon and NVIDIA nodes" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@malibuonbase" />
   <meta name="twitter:title" content="Malibu · Privacy Policy" />
@@ -36,7 +36,7 @@
     .legal-prose li { margin-bottom: 6px; }
     .legal-prose a { color: #FFC7B8; border-bottom: 1px solid rgba(255, 198, 41,0.35); }
     .legal-prose a:hover { color: #FAFBFF; border-color: #F76B57; }
-    .legal-callout { margin: 20px 0 24px; padding: 18px 22px; border-left: 3px solid #F76B57; background: rgba(247, 107, 87,0.06); border-radius: 0 12px 12px 0; font-size: 15.5px; color: rgba(250, 251, 255,0.9); }
+    .legal-callout { margin: 20px 0 24px; padding: 18px 22px; border: 1px solid rgba(247, 107, 87,0.35); background: rgba(247, 107, 87,0.06); border-radius: 12px; font-size: 15.5px; color: rgba(250, 251, 255,0.9); }
     .legal-callout strong { color: #FAFBFF; }
     .legal-meta { display: flex; gap: 22px; flex-wrap: wrap; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(250, 251, 255,0.55); margin-top: 22px; }
     .legal-meta strong { font-weight: 500; color: #FFC629; margin-right: 8px; }
@@ -72,16 +72,16 @@
     <svg width="18" height="14" viewBox="0 0 18 14" fill="none" aria-hidden="true"><path d="M1 1 H17 M1 7 H17 M1 13 H17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
   </button>
   <div data-nav-menu id="privacy-nav-menu" class="nav-menu">
-    <div class="nav-links" style="display: flex; align-items: center; gap: 22px; font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; color: rgba(250, 251, 255,0.72);">
+    <div class="nav-links" style="display: flex; align-items: center; gap: 22px; font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; color: rgba(250, 251, 255,0.78);">
       <a href="/models/">Models</a>
+      <a href="/console/">Console</a>
       <a href="https://malibu.tech/docs">Docs</a>
-      <a href="/#use">Use cases</a>
       <a href="/network/">Network</a>
-      <a href="/host/">Earn with your Mac</a>
+      <a href="/host/">Host a Mac</a>
     </div>
-    <a href="/host/" class="nav-cta">
-      Download for Mac
-      <svg width="11" height="8" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <a href="/console/keys/" class="nav-cta">
+      Get API key
+      <svg width="11" height="8" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </a>
   </div>
 </nav>
@@ -123,7 +123,7 @@
         <li>Community communication channels administered by Malibu, including forums, GitHub Discussions, and messaging platforms</li>
         <li>Analytics, support, and technical tools associated with the foregoing (collectively, the &ldquo;Services&rdquo;)</li>
       </ul>
-      <p>This Privacy Policy does not apply to third-party websites, public blockchain networks not controlled by Malibu, or activities conducted entirely outside the Services.</p>
+      <p>This Privacy Policy does not apply to outside websites, public blockchain networks not controlled by Malibu, or activities conducted entirely outside the Services.</p>
 
       <h2><span class="n">02</span>Important notice regarding blockchain technology</h2>
       <div class="legal-callout"><strong>Transactions conducted on public blockchain networks are public, immutable, and irreversible.</strong></div>
@@ -133,7 +133,7 @@
         <li>Transaction hashes, receipts, and related metadata</li>
         <li>Timestamps and protocol-level interaction data</li>
       </ul>
-      <p>Malibu does not control public blockchain networks and cannot modify, obscure, anonymize, or delete information recorded on-chain. Any personal data written to a public blockchain or otherwise disclosed through on-chain activity may remain permanently accessible and may be processed by third parties outside Malibu&rsquo;s control.</p>
+      <p>Malibu does not control public blockchain networks and cannot modify, obscure, anonymize, or delete information recorded on-chain. Any personal data written to a public blockchain or otherwise disclosed through on-chain activity may remain permanently accessible and may be processed by outside parties beyond Malibu&rsquo;s control.</p>
       <p>This Privacy Policy applies only to personal data collected off-chain through the Services. It does not apply to information publicly available on blockchain networks.</p>
 
       <h2><span class="n">03</span>Personal data we collect</h2>
@@ -162,7 +162,7 @@
         <li>Prompt inputs and model outputs, in transit through Malibu&rsquo;s gateway and coordinator in default mode, for the purposes of routing your request, metering usage, settling payments, and verifying inference receipts. When you use the opt-in Beta privacy class (<code>operator_constrained_beta_v1</code>) through a privacy-capable client (<code>relay-blind-client</code>, <code>macprovider-cli consume</code>, or <code>malibu-privacy-proxy</code>), request and response content is encrypted between your client and the serving provider so the gateway and coordinator cannot read it. In both modes, prompt content is still processed as plaintext by the provider that serves your request (see Section 07). Some prompt and output content is kept for a limited time after a request finishes; Section 08 lists what and for how long.</li>
         <li>Console session state, feature usage, and support interactions</li>
       </ul>
-      <div class="legal-callout"><strong>The Services are not private-inference infrastructure.</strong> Buyer prompts and model outputs are processed as plaintext on hardware run by independent Mac providers or third-party inference providers, and they can technically observe what routes through it. Do not submit content you would not share with them. A self-hosted coordinator for buyers who need local-only trust is on the roadmap.</div>
+      <div class="legal-callout"><strong>Know the execution boundary for your route.</strong> Local chat in the Malibu Mac app stays on your Mac. Requests routed to NVIDIA TEE enclaves run inside hardware-isolated confidential compute memory. Requests routed to independent Apple Silicon Macs arrive as plaintext in the serving Mac&rsquo;s memory (the Mac owner could observe them); opt-in <code>operator_constrained_beta_v1</code> hides content from the gateway and coordinator in transit.</div>
       <p><strong>Local chat is different.</strong> Chat that runs in the Malibu app on your own Mac uses that Mac&rsquo;s memory and GPU. The prompt is not sent to the network or to a provider for inference. This section covers requests sent through the console or the API.</p>
       <p>For providers running the Malibu Mac application, we may process:</p>
       <ul>
@@ -196,7 +196,7 @@
         <li>Precise geolocation data</li>
         <li>Health or medical information</li>
       </ul>
-      <p>The Services are non-custodial with respect to your crypto assets. Fiat top-ups, where offered, are handled by third-party payment processors; Malibu does not itself store card or bank data.</p>
+      <p>The Services are non-custodial with respect to your crypto assets. Fiat top-ups, where offered, are handled by dedicated card or wallet payment processors; Malibu does not itself store card or bank data.</p>
 
       <h2><span class="n">05</span>How we use personal data</h2>
       <p>We use personal data for the following purposes:</p>
@@ -212,15 +212,15 @@
       <p>Malibu does not use personal data for targeted advertising. Malibu does not use prompts or model outputs to train models.</p>
 
       <h2><span class="n">06</span>Cookies and analytics</h2>
-      <p>The Services currently use only strictly necessary storage &mdash; such as session and API-key state on the console &mdash; required to keep you signed in and to operate features you have requested. We do not use third-party analytics or advertising cookies.</p>
+      <p>The Services currently use only strictly necessary storage &mdash; such as session and API-key state on the console &mdash; required to keep you signed in and to operate features you have requested. We do not use cross-site analytics or advertising cookies.</p>
       <p>If we introduce non-essential cookies or similar technologies in the future, we will update this section, provide notice, and (where required by applicable law) obtain your consent before setting them.</p>
       <p>You may disable cookies through your browser settings. Certain features of the Services may not function properly if you do.</p>
 
       <h2><span class="n">07</span>How we share information</h2>
       <p>Personal data may be disclosed:</p>
       <ul>
-        <li>To the independent Mac provider selected to serve your inference request. Prompt inputs and model outputs pass through the provider&rsquo;s hardware in plaintext for the purpose of generating and returning results. Providers can technically observe the prompts and outputs that route through their machine.</li>
-        <li>To third-party inference providers that run some of our models. When you use one of these models, we send them your prompt so they can generate the answer. Their own policies govern how they handle and keep that data.</li>
+        <li>To the independent Mac node selected to serve your inference request. Prompt inputs and model outputs pass through the node&rsquo;s hardware in plaintext for the purpose of generating and returning results. Node operators can technically observe the prompts and outputs that route through their machine.</li>
+        <li>To independent TEE and GPU inference nodes that run router models. When you route to an enclave-attested TEE model, execution is hardware-isolated; non-TEE router endpoints follow the retention posture listed on the model directory.</li>
         <li>To service providers that support hosting, analytics, security, communications, or infrastructure</li>
         <li>To professional advisors, including legal and accounting firms</li>
         <li>To comply with applicable law, regulation, subpoena, or legal process</li>
@@ -246,7 +246,7 @@
         <li><strong>Service logs:</strong> up to about 5 weeks.</li>
         <li><strong>Billing and usage records, one-way hashes of requests and outputs, and database backups:</strong> no fixed deletion date.</li>
       </ul>
-      <p>Models run by third-party inference providers follow those providers&rsquo; own retention policies.</p>
+      <p>Router nodes outside community Macs follow the zero-retention or TEE enclave posture declared for that route.</p>
       <p>Public blockchain data is retained indefinitely by the applicable blockchain networks and is not subject to our retention controls.</p>
 
       <h2><span class="n">09</span>Your privacy rights</h2>
@@ -303,7 +303,7 @@
       <p>For purposes of this Privacy Notice, &ldquo;process&rdquo; has the meaning given in Article 4(2) GDPR and includes the collection, use, disclosure, storage, and other handling of personal data.</p>
       <p>This Privacy Notice does not apply to:</p>
       <ul>
-        <li>Third-party websites, applications, or services not operated by Malibu</li>
+        <li>Outside websites, applications, or services not operated by Malibu</li>
         <li>Public blockchain networks or protocols not controlled by Malibu</li>
         <li>Activities conducted entirely outside the Services</li>
       </ul>
@@ -320,7 +320,7 @@
         <li>Transaction hashes, receipts, and related metadata</li>
         <li>Timestamps and protocol-level interaction data</li>
       </ul>
-      <p>Malibu does not control public blockchain networks and cannot modify, obscure, anonymize, or delete information recorded on-chain. Any personal data written to a public blockchain or otherwise disclosed through on-chain activity may remain permanently accessible and may be processed by third parties outside Malibu&rsquo;s control.</p>
+      <p>Malibu does not control public blockchain networks and cannot modify, obscure, anonymize, or delete information recorded on-chain. Any personal data written to a public blockchain or otherwise disclosed through on-chain activity may remain permanently accessible and may be processed by outside parties beyond Malibu&rsquo;s control.</p>
       <p>This Privacy Notice applies only to personal data collected and processed off-chain through the Services and does not apply to information that is publicly available on blockchain networks or other decentralized systems.</p>
 
       <h2><span class="n">04</span>Categories of personal data processed</h2>
@@ -336,7 +336,7 @@
         <li>Node telemetry from the provider app, including hardware and OS characteristics, uptime, latency, and throughput</li>
         <li>Technical data, including IP address, browser type and version, operating system, device identifiers, access times, and usage logs</li>
       </ul>
-      <div class="legal-callout"><strong>The Services are not private-inference infrastructure.</strong> Prompt and output content is processed as plaintext on hardware run by independent Mac providers or third-party inference providers, and they can technically observe what routes through it. Do not submit content you would not share with them. A self-hosted coordinator for buyers who need local-only trust is on the roadmap.</div>
+      <div class="legal-callout"><strong>Know the execution boundary for your route.</strong> Local chat in the Malibu Mac app stays on your Mac. Requests routed to NVIDIA TEE enclaves run inside hardware-isolated confidential compute memory. Requests routed to independent Apple Silicon Macs arrive as plaintext in the serving Mac&rsquo;s memory (the Mac owner could observe them); opt-in <code>operator_constrained_beta_v1</code> hides content from the gateway and coordinator in transit.</div>
       <p><strong>Local chat is different.</strong> Chat that runs in the Malibu app on your own Mac uses that Mac&rsquo;s memory and GPU. The prompt is not sent to the network or to a provider for inference. This section covers requests sent through the console or the API.</p>
       <p>Malibu does not intentionally process special categories of personal data under Article 9 GDPR. If you submit special-category information within a prompt, it will be processed as part of that prompt through the flows described above.</p>
 
@@ -358,14 +358,14 @@
       <p>Where processing is based on consent, you may withdraw your consent at any time. Where processing is based on legitimate interests, you may object under Article 21 GDPR; we will assess objections on a case-by-case basis in line with GDPR requirements.</p>
 
       <h2><span class="n">06</span>Cookies and similar technologies</h2>
-      <p>The Services currently use only strictly necessary storage &mdash; such as session and API-key state on the console &mdash; required to keep you signed in and to operate features you have requested. We do not use third-party analytics or advertising cookies, and the Services do not currently display a consent banner because no consent is required for the storage in use.</p>
+      <p>The Services currently use only strictly necessary storage &mdash; such as session and API-key state on the console &mdash; required to keep you signed in and to operate features you have requested. We do not use cross-site analytics or advertising cookies, and the Services do not currently display a consent banner because no consent is required for the storage in use.</p>
       <p>If we introduce non-essential cookies or similar technologies in the future, we will provide notice and obtain your consent, where required by applicable law, before setting them. You may manage storage through your browser settings; certain features of the Services may not function properly if you do.</p>
 
       <h2><span class="n">07</span>Data recipients</h2>
       <p>Personal data may be disclosed to:</p>
       <ul>
-        <li>The independent Mac provider selected to serve your inference request &mdash; prompt inputs and model outputs are transmitted to and processed as plaintext on the provider&rsquo;s hardware in order to generate and return results</li>
-        <li>Third-party inference providers that run some of our models &mdash; when you use one of these models, we send them your prompt so they can generate the answer. Their own policies govern how they handle and keep that data</li>
+        <li>The independent Mac node selected to serve your inference request &mdash; prompt inputs and model outputs are transmitted to and processed as plaintext on the node&rsquo;s hardware in order to generate and return results</li>
+        <li>Independent TEE and GPU inference nodes that run router models &mdash; when you route to an enclave-attested TEE model, execution is hardware-isolated; non-TEE router endpoints follow the retention posture listed on the model directory</li>
         <li>Infrastructure, hosting, analytics, and security service providers</li>
         <li>Professional advisors, including legal and accounting firms</li>
         <li>Public authorities or regulators where required by law</li>
@@ -392,7 +392,7 @@
         <li><strong>Service logs:</strong> up to about 5 weeks.</li>
         <li><strong>Billing and usage records, one-way hashes of requests and outputs, and database backups:</strong> no fixed deletion date.</li>
       </ul>
-      <p>Models run by third-party inference providers follow those providers&rsquo; own retention policies.</p>
+      <p>Router nodes outside community Macs follow the zero-retention or TEE enclave posture declared for that route.</p>
       <p>Information recorded on public blockchain networks is retained permanently by those networks and is not subject to Malibu&rsquo;s retention controls.</p>
 
       <h2><span class="n">10</span>Your GDPR rights</h2>

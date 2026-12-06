@@ -4,22 +4,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Writing from the Malibu team — network updates, engineering notes, and the ideas behind turning idle Apple Silicon into the world's largest AI cloud." />
+  <meta name="description" content="Writing from the Malibu team — notes on uncensored AI routing, TEE confidential compute, Apple Silicon + NVIDIA nodes, and open-weight models." />
   <link rel="canonical" href="https://malibu.tech/blog/" />
   <meta property="og:title" content="Malibu · Blog" />
-  <meta property="og:description" content="Writing from the Malibu team — network updates, engineering notes, and the ideas behind the network." />
+  <meta property="og:description" content="Writing from the Malibu team — notes on uncensored AI routing, TEE confidential compute, and open-weight models." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://malibu.tech/blog/" />
   <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Malibu — open AI on real Macs" />
+  <meta property="og:image:alt" content="Malibu — uncensored AI models router on TEE" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@malibuonbase" />
   <meta name="twitter:title" content="Malibu · Blog" />
-  <meta name="twitter:description" content="Writing from the Malibu team — network updates, engineering notes, and the ideas behind the network." />
+  <meta name="twitter:description" content="Writing from the Malibu team — notes on uncensored AI routing, TEE confidential compute, and open-weight models." />
   <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg" />
-  <title>Malibu Blog · Apple Silicon AI inference and network notes</title>
+  <title>Malibu Blog · Uncensored AI routing, TEE, and Apple Silicon</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
@@ -121,16 +121,16 @@
     <svg width="18" height="14" viewBox="0 0 18 14" fill="none" aria-hidden="true"><path d="M1 1 H17 M1 7 H17 M1 13 H17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
   </button>
   <div data-nav-menu id="blog-nav-menu" class="nav-menu">
-    <div class="nav-links" style="display: flex; align-items: center; gap: 22px; font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; color: rgba(250, 251, 255,0.72);">
+    <div class="nav-links" style="display: flex; align-items: center; gap: 22px; font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; color: rgba(250, 251, 255,0.78);">
       <a href="/models/">Models</a>
+      <a href="/console/">Console</a>
       <a href="https://malibu.tech/docs">Docs</a>
-      <a href="/#use">Use cases</a>
       <a href="/network/">Network</a>
-      <a href="/host/">Earn with your Mac</a>
+      <a href="/host/">Host a Mac</a>
     </div>
-    <a href="/host/" class="nav-cta">
-      Download for Mac
-      <svg width="11" height="8" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <a href="/console/keys/" class="nav-cta">
+      Get API key
+      <svg width="11" height="8" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </a>
   </div>
 </nav>
@@ -141,12 +141,11 @@
   <section style="position: relative; padding: clamp(120px, 18vh, 200px) clamp(20px, 5vw, 80px) clamp(48px, 6vh, 72px);">
     <div aria-hidden="true" style="position: absolute; top: 0; left: 30%; right: 30%; height: 260px; background: radial-gradient(ellipse at top, rgba(247, 107, 87,0.18), transparent 70%); pointer-events: none;"></div>
     <div style="position: relative; max-width: 900px; margin: 0 auto;">
-      <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.28em; text-transform: uppercase; color: #FFC629; margin-bottom: 18px;">The Malibu blog</div>
       <h1 style="font-family: 'Hanken Grotesk', sans-serif; font-weight: 500; font-size: clamp(56px, 8vw, 128px); line-height: 0.9; letter-spacing: -0.035em; color: #FAFBFF; margin: 0;">
-        Writing <em style="font-style: normal; color: #F76B57;">from the network.</em>
+        Writing <em style="font-style: normal; color: #F76B57;">from the router.</em>
       </h1>
       <p style="font-family: 'Hanken Grotesk', sans-serif; font-size: clamp(16px, 1.4vw, 20px); line-height: 1.5; color: rgba(250, 251, 255,0.72); margin: 22px 0 0; max-width: 60ch;">
-        Network updates, engineering notes, and the ideas behind turning every idle Apple Silicon Mac into part of the world's biggest AI cloud.
+        Engineering notes and announcements on uncensored AI routing, hardware-enforced TEE compute, and the Apple Silicon + NVIDIA fleet behind Malibu.
       </p>
     </div>
   </section>
@@ -206,8 +205,9 @@
         <div>
           <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: #FFC629; margin-bottom: 22px;">Product</div>
           <div style="display: flex; flex-direction: column; gap: 12px; font-size: 14px; color: rgba(250, 251, 255,0.78);">
+            <a href="/models/">Models</a>
             <a href="/console/">Console</a>
-            <a href="/host/">Host a model</a>
+            <a href="/host/">Host a Mac</a>
             <a href="/network/">Network</a>
             <a href="https://malibu.tech/docs/litepaper#the-token-flywheel">$MALIBU</a>
           </div>

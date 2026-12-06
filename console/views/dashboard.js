@@ -29,7 +29,7 @@ export function mount(root, { navigate, esc, openAccount, onAuthChanged }) {
     const rows = [
       ['chat', 'Chat'],
       ['agent', 'Agent · tools & code'],
-      ['api', 'API (external)'],
+      ['api', 'API (direct SDK)'],
     ];
     return `<table class="table"><thead><tr><th>Surface</th><th>Requests</th><th>Tokens</th></tr></thead><tbody>${
       rows.map(([k, label]) => {

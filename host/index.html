@@ -3,21 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Host open AI models on your Mac. Credits now; USDC payout at public beta. $MALIBU at token launch. Private pre-beta: download Malibu for macOS, then register with a valid invite." />
+  <meta name="description" content="Power the Apple Silicon supply pool for Malibu's uncensored AI router. Host open-weight MLX models on your Mac, accrue 90% of billed credits in pre-beta (USDC at public beta, $MALIBU planned at mining launch)." />
   <link rel="canonical" href="https://malibu.tech/host/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Malibu" />
   <meta property="og:url" content="https://malibu.tech/host/" />
-  <meta property="og:title" content="Malibu · Host a model" />
-  <meta property="og:description" content="Host open AI models on your Mac. Credits now; USDC payout at public beta. $MALIBU at token launch. Private pre-beta: download Malibu for macOS, then register with a valid invite." />
+  <meta property="og:title" content="Malibu · Host on Apple Silicon" />
+  <meta property="og:description" content="Power the Apple Silicon supply pool for Malibu's uncensored AI router. Credits now; USDC payout at public beta; $MALIBU at token launch." />
   <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Malibu — open AI on real Macs" />
+  <meta property="og:image:alt" content="Malibu — uncensored AI models router on TEE, powered by Apple Silicon and NVIDIA nodes" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@malibuonbase" />
-  <meta name="twitter:title" content="Malibu · Host a model" />
-  <meta name="twitter:description" content="Host open AI models on your Mac. Credits now; USDC payout at public beta. $MALIBU at token launch. Private pre-beta: download Malibu for macOS, then register with a valid invite." />
+  <meta name="twitter:title" content="Malibu · Host on Apple Silicon" />
+  <meta name="twitter:description" content="Power the Apple Silicon supply pool for Malibu's uncensored AI router. Invite required in private pre-beta." />
   <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg" />
   <title>Malibu · Host a model</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -107,9 +107,9 @@
     .install-body code .prompt { color: rgba(250, 251, 255,0.45); margin-right: 10px; }
     .install-body code .cmd { color: #FFC629; }
     .install-body code .url { color: #FAFBFF; }
-    .copy { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; padding: 12px 18px; background: #F76B57; color: #FAFBFF; border-radius: 10px; font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; font-weight: 500; letter-spacing: -0.005em; transition: background 140ms ease, transform 200ms ease; }
-    .copy:hover { background: #E05A48; }
-    .copy.ok { background: #28A56C; animation: copyOk 360ms ease; }
+    .copy { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; padding: 12px 18px; background: #F76B57; color: #101D29; border-radius: 10px; font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; font-weight: 600; letter-spacing: -0.005em; transition: background-color 140ms ease, transform 140ms ease; }
+    .copy:hover { background: #FF836F; color: #101D29; }
+    .copy.ok { background: #28A56C; color: #101D29; animation: copyOk 360ms ease; }
     .install-foot { padding: 12px 22px; border-top: 1px solid rgba(250, 251, 255,0.08); font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: rgba(250, 251, 255,0.5); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     .install-foot .verify { color: rgba(255, 198, 41,0.85); }
 
@@ -121,10 +121,10 @@
     .fit-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
     .fit-field { min-width: 0; }
     .fit-field label { display: block; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(250, 251, 255,0.52); margin-bottom: 8px; }
-    .fit-field select { width: 100%; height: 42px; border-radius: 10px; border: 1px solid rgba(250, 251, 255,0.16); background: #0C3A45; color: #FAFBFF; padding: 0 12px; font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; }
+    .fit-field select { width: 100%; height: 44px; line-height: 1.25; border-radius: 10px; border: 1px solid rgba(250, 251, 255,0.16); background: #0C3A45; color: #FAFBFF; padding: 8px 12px; font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; }
     .fit-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
-    .fit-button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border-radius: 10px; background: #F76B57; color: #FAFBFF; font-size: 14px; font-weight: 600; transition: background 140ms ease, transform 180ms ease; }
-    .fit-button:hover { background: #E05A48; transform: translateY(-1px); }
+    .fit-button { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border-radius: 10px; background: #F76B57; color: #101D29; font-size: 14px; font-weight: 600; transition: background-color 140ms ease, transform 140ms ease; }
+    .fit-button:hover { background: #FF836F; color: #101D29; transform: translateY(-1px); }
     .fit-status { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(250, 251, 255,0.52); }
     .fit-profile { margin: 16px 0 0; padding: 12px 14px; border-radius: 10px; background: rgba(12, 58, 69,0.58); border: 1px solid rgba(250, 251, 255,0.08); font-size: 15px; font-weight: 600; color: #FAFBFF; overflow-wrap: anywhere; }
     .fit-note { margin: 14px 0 0; font-size: 12.5px; line-height: 1.45; color: rgba(250, 251, 255,0.56); }
@@ -202,14 +202,14 @@
   <div data-nav-menu id="host-nav-menu" class="nav-menu">
     <div class="links nav-links">
       <a href="/models/">Models</a>
+      <a href="/console/">Console</a>
       <a href="https://malibu.tech/docs">Docs</a>
-      <a href="/#use">Use cases</a>
       <a href="/network/">Network</a>
-      <a href="/host/" style="color: #FAFBFF;">Earn with your Mac</a>
+      <a href="/host/" style="color: #FAFBFF;" aria-current="page">Host a Mac</a>
     </div>
-    <a href="/console/" class="cta nav-cta">
-      Open console
-      <svg width="11" height="8" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <a href="/console/keys/" class="cta nav-cta">
+      Get API key
+      <svg width="11" height="8" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </a>
   </div>
 </nav>
@@ -221,7 +221,7 @@
       <span>Private pre-beta · invite required</span>
     </div>
     <h1>Put your Mac to work<span class="brand-period brand-period--square" aria-hidden="true"></span></h1>
-    <p class="sub">Host open AI models on your Apple Silicon Mac. Earn 90% of billed credits (USDC payout at public beta). $MALIBU for uptime, latency, and stake ships at mining launch. Fresh providers need a valid invite to register; the download alone is not open admission.</p>
+    <p class="sub">Power the Apple Silicon MLX supply pool behind Malibu's uncensored AI router alongside NVIDIA TEE nodes. Earn 90% of billed credits (USDC payout at public beta). $MALIBU for uptime, latency, and stake ships at mining launch. Fresh providers need a valid invite to register; the download alone is not open admission.</p>
 
     <div class="download-card" role="region" aria-label="Download Malibu for macOS">
       <div class="app-icon" aria-hidden="true">
@@ -585,10 +585,11 @@
   });
 
   const refreshCompatibility = async (finalStatus = 'Preview ready') => {
+    const statusLabel = typeof finalStatus === 'string' ? finalStatus : 'Preview ready';
     const hardware = selectedHardware();
     fitEls.status.textContent = 'Checking catalog...';
     renderCompatibility(await enrichCompatibilityWithCanIRunSpeeds(evaluateHostCompatibility(hardware)));
-    fitEls.status.textContent = finalStatus;
+    fitEls.status.textContent = statusLabel;
   };
 
   const detectHardware = async () => {
@@ -606,8 +607,8 @@
     await refreshCompatibility('Confirm values');
   };
 
-  fitEls.chip.addEventListener('change', refreshCompatibility);
-  fitEls.ram.addEventListener('change', refreshCompatibility);
+  fitEls.chip.addEventListener('change', () => refreshCompatibility('Updated'));
+  fitEls.ram.addEventListener('change', () => refreshCompatibility('Updated'));
   fitEls.detect.addEventListener('click', detectHardware);
   detectHardware();
 </script>

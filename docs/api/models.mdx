@@ -95,7 +95,7 @@ For the same availability without a key, use the public [routability snapshot](/
 
 `/v1/models` shows only what is **routable right now**: models with at least one routable provider. Both warm models in the response above are covered by the live 17-model signed catalog (`catalogued: true`). For priced rows and the signed catalog, including models no provider has loaded, see [Operations → Model catalog](/operations/model-catalog).
 
-A public, OpenRouter-format listing of every priced catalog row is at `GET https://api.malibu.tech/v1/openrouter/models` (no key needed). A row there does not mean a provider is serving it.
+A public listing of routed models across NVIDIA TEE nodes and Apple Silicon (with 24h token velocity and modality flags) is at `GET https://api.malibu.tech/v1/stats/router.json` (no key needed). You can also browse `GET https://api.malibu.tech/v1/rate-card` for every priced catalog row. A row there does not mean an Apple Silicon Mac is serving it locally right now.
 
 ## Rate card
 

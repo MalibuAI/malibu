@@ -95,7 +95,7 @@ A signed receipt on every response reshapes a handful of things at once.
 - **Audit trail.** A buyer can prove, months later, that a given response ran on the model it claims to have run on, from the provider it claims to have come from. The proof survives the vendor going away.
 - **Disputes.** Arguments over output quality, downtime, or wrong-model routing stop being arguments about anyone's memory. They become a signature check.
 - **Settlement.** Coordinator receipt verdicts are what will drive debit and refund once the on-chain payout leg is live; missing or invalid receipts are already ineligible for provider credit inside the ledger.
-- **Composition.** Receipts can be replayed into systems that don't trust the issuer but do trust the signature. Escrow, reputation, on-chain settlement, and third-party audit all become straightforward to layer on.
+- **Composition.** Receipts can be replayed into systems that don't trust the issuer but do trust the signature. Escrow, reputation, on-chain settlement, and independent audit all become straightforward to layer on.
 
 The bigger the model you're paying for, the more each of those is worth. When you're routing serious volume against a frontier open-source model, a signed attestation is the only way to know the endpoint ran the weights you paid for and not a cheaper stand-in. Signed receipts are the same idea, one layer down.
 

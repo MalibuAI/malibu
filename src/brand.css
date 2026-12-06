@@ -4,11 +4,14 @@
   --ocean-night-muted: #113540;
   --ocean-night-deep: #0C3A45;
   --sunset-coral: #F76B57;
-  --sunset-coral-hover: #E05A48;
+  --sunset-coral-hover: #FF836F;
+  --sunset-coral-text: #FFB3A6;
   --ocean-breeze: #4BB8D0;
   --malibu-gold: #FFC629;
   --seafoam-teal: #60AB9A;
   --ink-blue: #101D29;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-ui: cubic-bezier(0.2, 0, 0, 1);
   --ice-white-72: rgba(250, 251, 255, 0.72);
   --ice-white-82: rgba(250, 251, 255, 0.82);
   --ice-white-50: rgba(250, 251, 255, 0.5);

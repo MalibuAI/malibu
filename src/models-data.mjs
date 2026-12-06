@@ -1,12 +1,13 @@
-// Shared model data and renderers for the homepage model grid, the /models
-// page and the developer snippets. Pure ESM: the Vite build imports it to
-// prerender HTML from the live feeds, and the browser imports it to refresh
-// the same markup from /v1/stats/routability.
+// Shared model data and renderers for the homepage model ledger, the /models
+// directory and the developer playground. Pure ESM: the Vite build imports it
+// to prerender HTML from the live feeds, and the browser imports it to refresh
+// the same markup from /v1/stats/routability and /v1/stats/router.json.
 //
-// "Live" comes only from the routability feed. The rate card says what a
-// model would cost; it never says a model is being served.
+// "Live" comes only from the routability and router feeds. The rate card says
+// what a model would cost; it never says a model is being served.
 
 import { modelDisplayName } from '../j/network-routability.mjs';
+import { normalizeRouterModels } from './network-router.mjs';
 
 export const API_BASE_URL = 'https://api.malibu.tech/v1';
 export const FREE_TIER_TOKENS_PER_DAY = 100000;
@@ -17,10 +18,9 @@ const MAC_RAM_TIERS_GB = [8, 16, 18, 24, 32, 36, 48, 64, 96, 128, 192, 256, 512]
 // (j/host-compatibility.mjs uses the same margin).
 const PLANNER_MARGIN_GB = 4;
 
-// Catalog facts for the models the site describes. Serve IDs, RAM floors and
-// revisions come from the signed autotune catalog
-// published-2026-11-30-glm53-sampled-uncapped-v299. Provenance comes from the
-// Hugging Face model cards of the listed repos.
+// Catalog facts for Apple Silicon models with verified Hugging Face provenance.
+// Serve IDs, RAM floors and revisions come from the signed autotune catalog
+// published-2026-11-30-glm53-sampled-uncapped-v299.
 export const MODEL_CATALOG = Object.freeze([
   {
     slug: 'zai-org/glm-5.3-flash-uncensored',
@@ -38,6 +38,34 @@ export const MODEL_CATALOG = Object.freeze([
       revision: 'bff40d24efb689d33e094083ce4a5d6835601730',
       base: 'zai-org/GLM-5.3-Flash',
       license: 'MIT',
+    },
+  },
+  {
+    slug: 'deepseek/deepseek-v4-flash-abliterated',
+    name: 'DeepSeek V4 Flash Uncensored',
+    kind: 'uncensored',
+    serveIds: ['aug11/DeepSeek-V4-Flash-0731-MXFP4-MLX-abliterated'],
+    minRamGb: 195,
+    capabilities: ['reasoning', 'tools'],
+    summary: 'DeepSeek V4 Flash abliterated open weights for coding, security analysis, and reasoning.',
+    provenance: {
+      mlx: 'aug11/DeepSeek-V4-Flash-0731-MXFP4-MLX-abliterated',
+      mlxNote: 'MLX MXFP4 abliterated build in signed catalog',
+      base: 'deepseek-ai/DeepSeek-V4-Flash',
+    },
+  },
+  {
+    slug: 'minimaxai/minimax-m3.1-flash-abliterated',
+    name: 'MiniMax M3.1 Flash Uncensored',
+    kind: 'uncensored',
+    serveIds: ['aug11/MiniMax-M3.1-Flash-oQ3e-mtp-abliterated'],
+    minRamGb: 230,
+    capabilities: ['reasoning', 'tools'],
+    summary: 'MiniMax M3.1 Flash abliterated build with refusal vectors removed.',
+    provenance: {
+      mlx: 'aug11/MiniMax-M3.1-Flash-oQ3e-mtp-abliterated',
+      mlxNote: 'MLX oQ3e MTP abliterated build in signed catalog',
+      base: 'MiniMaxAI/MiniMax-M3.1-Flash',
     },
   },
   {
@@ -126,8 +154,10 @@ export function catalogEntryFor(modelId) {
 }
 
 export function smallestMacForRam(minRamGb) {
-  const need = Number(minRamGb) + PLANNER_MARGIN_GB;
-  if (!Number.isFinite(need)) return null;
+  if (minRamGb === null || minRamGb === undefined || minRamGb === '') return null;
+  const n = Number(minRamGb);
+  if (!Number.isFinite(n)) return null;
+  const need = n + PLANNER_MARGIN_GB;
   return MAC_RAM_TIERS_GB.find((gb) => gb >= need) || null;
 }
 
@@ -158,8 +188,10 @@ export function listPrice(rateCard, slug) {
   if (!rows || !slug) return null;
   const row = rows[slug] || rows[slug.replace(/^[^/]+\//, '')];
   if (!row) return null;
-  const prompt = fmtUsd(usdPerMtok(row.prompt_rate_per_mtok, rateCard.usd_per_million_credits));
-  const completion = fmtUsd(usdPerMtok(row.completion_rate_per_mtok, rateCard.usd_per_million_credits));
+  const promptNum = usdPerMtok(row.prompt_rate_per_mtok, rateCard.usd_per_million_credits);
+  const completionNum = usdPerMtok(row.completion_rate_per_mtok, rateCard.usd_per_million_credits);
+  const prompt = fmtUsd(promptNum);
+  const completion = fmtUsd(completionNum);
   if (!prompt || !completion) return null;
   return { prompt, completion };
 }
@@ -167,6 +199,16 @@ export function listPrice(rateCard, slug) {
 function num(value) {
   const n = Number(value);
   return Number.isFinite(n) ? n : 0;
+}
+
+function compactNum(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return '—';
+  const abs = Math.abs(n);
+  if (abs >= 1e9) return (n / 1e9).toFixed(2).replace(/\.?0+$/, '') + 'B';
+  if (abs >= 1e6) return (n / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M';
+  if (abs >= 1e4) return n.toLocaleString('en-US', { maximumFractionDigits: 0 });
+  return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
 }
 
 // Models the routability feed confirms right now. A model is listed only when
@@ -189,6 +231,9 @@ export function liveModelsFromRoutability(routability) {
       status: routable > 0 ? 'live' : 'busy',
       routableProviders: routable,
       servingProviders: Math.max(capable, routable),
+      slotsFree: m?.slots_free != null ? num(m.slots_free) : null,
+      slotsTotal: m?.slots_total != null ? num(m.slots_total) : null,
+      maxContextTokens: m?.max_context_tokens != null ? num(m.max_context_tokens) : null,
     });
   }
   const kindRank = (row) => (row.entry?.kind === 'uncensored' ? 0 : row.entry ? 1 : 2);
@@ -204,12 +249,171 @@ export function liveStatusFor(routability, entry) {
     .find((row) => ids.has(row.modelId.toLowerCase())) || null;
 }
 
-// The model ID the developer snippets use: the uncensored GLM when the feed
-// shows it live, otherwise the first live model, otherwise the uncensored GLM.
-export function snippetModelId(routability) {
+// Unified model directory combining live Apple Silicon routability, signed MLX
+// catalog entries, and live Malibu Router / NVIDIA TEE endpoints.
+export function buildUnifiedCatalog({ routability, routerStats, rateCard, includeOffline = true } = {}) {
+  const items = [];
+  const seenSlugs = new Set();
+  const routerModels = normalizeRouterModels(routerStats?.models);
+  const routerById = new Map(routerModels.map((m) => [m.id.toLowerCase(), m]));
+
+  // 1. Live Apple Silicon models from routability (sorted uncensored & live first)
+  const liveApple = liveModelsFromRoutability(routability);
+  for (const row of liveApple) {
+    const entry = row.entry;
+    const slug = entry ? entry.slug : row.modelId;
+    const key = slug.toLowerCase();
+    seenSlugs.add(key);
+    const kind = entry?.kind || (/uncensored|abliterated/i.test(slug) ? 'uncensored' : 'stock');
+    const rMatch = routerById.get(key);
+    items.push({
+      id: slug,
+      serveId: row.modelId,
+      name: entry ? entry.name : modelDisplayName(row.modelId),
+      source: 'apple_silicon',
+      kind,
+      tee: Boolean(rMatch?.tee),
+      modality: 'text',
+      status: row.status,
+      routableProviders: row.routableProviders,
+      servingProviders: row.servingProviders,
+      slotsFree: row.slotsFree,
+      slotsTotal: row.slotsTotal,
+      maxContextTokens: row.maxContextTokens,
+      tokens24h: rMatch?.tokens_24h || 0,
+      requests24h: rMatch?.requests_24h || 0,
+      minRamGb: entry?.minRamGb ?? null,
+      smallestMacGb: entry ? smallestMacForRam(entry.minRamGb) : null,
+      capabilities: entry?.capabilities || [],
+      price: listPrice(rateCard, slug),
+      summary: entry?.summary || 'Open-weight MLX model served by admitted Apple Silicon Macs.',
+      provenance: entry?.provenance || null,
+    });
+  }
+
+  // 2. Malibu Router & NVIDIA TEE models from /v1/stats/router.json
+  for (const rm of routerModels) {
+    const key = rm.id.toLowerCase();
+    if (seenSlugs.has(key)) continue;
+    seenSlugs.add(key);
+    const entry = catalogEntryFor(rm.id);
+    const kind = rm.uncensored || entry?.kind === 'uncensored' || /uncensored|abliterated/i.test(rm.id)
+      ? 'uncensored'
+      : 'stock';
+    items.push({
+      id: rm.id,
+      serveId: rm.id,
+      name: rm.name,
+      source: 'router',
+      kind,
+      tee: Boolean(rm.tee),
+      modality: rm.modality || 'text',
+      status: 'live',
+      routableProviders: 0,
+      servingProviders: 0,
+      slotsFree: null,
+      slotsTotal: null,
+      maxContextTokens: null,
+      tokens24h: rm.tokens_24h || 0,
+      requests24h: rm.requests_24h || 0,
+      minRamGb: null,
+      smallestMacGb: null,
+      capabilities: rm.modality === 'text' ? ['chat'] : [rm.modality],
+      price: listPrice(rateCard, rm.id),
+      summary: rm.tee
+        ? 'Hardware-isolated confidential compute route on the Malibu TEE router.'
+        : `Routed ${rm.modality || 'text'} model on the Malibu AI router.`,
+      provenance: entry?.provenance || null,
+    });
+  }
+
+  // 3. Offline Apple Silicon catalog entries (for /models/ provenance view)
+  if (includeOffline) {
+    for (const entry of MODEL_CATALOG) {
+      const key = entry.slug.toLowerCase();
+      if (seenSlugs.has(key)) continue;
+      seenSlugs.add(key);
+      items.push({
+        id: entry.slug,
+        serveId: entry.serveIds[0],
+        name: entry.name,
+        source: 'apple_silicon',
+        kind: entry.kind,
+        tee: false,
+        modality: 'text',
+        status: 'off',
+        routableProviders: 0,
+        servingProviders: 0,
+        slotsFree: null,
+        slotsTotal: null,
+        maxContextTokens: null,
+        tokens24h: 0,
+        requests24h: 0,
+        minRamGb: entry.minRamGb,
+        smallestMacGb: smallestMacForRam(entry.minRamGb),
+        capabilities: entry.capabilities || [],
+        price: listPrice(rateCard, entry.slug),
+        summary: entry.summary,
+        provenance: entry.provenance || null,
+      });
+    }
+  }
+
+  // Sort: live uncensored first, then live stock, then busy, then off; TEE / higher 24h volume / larger RAM tie-break
+  const statusRank = (s) => (s === 'live' ? 0 : s === 'busy' ? 1 : 2);
+  items.sort((a, b) => {
+    const kindDiff = (a.kind === 'uncensored' ? 0 : 1) - (b.kind === 'uncensored' ? 0 : 1);
+    if (kindDiff !== 0) return kindDiff;
+    const statusDiff = statusRank(a.status) - statusRank(b.status);
+    if (statusDiff !== 0) return statusDiff;
+    const teeDiff = (a.tee ? 0 : 1) - (b.tee ? 0 : 1);
+    if (teeDiff !== 0) return teeDiff;
+    const volDiff = (b.tokens24h || 0) - (a.tokens24h || 0);
+    if (volDiff !== 0) return volDiff;
+    return (b.minRamGb ?? 0) - (a.minRamGb ?? 0);
+  });
+
+  return items;
+}
+
+export function unifiedModelMatchesFilter(item, filter = 'all', query = '', liveOnly = false) {
+  if (liveOnly && item.status === 'off') return false;
+  if (filter === 'uncensored' && item.kind !== 'uncensored') return false;
+  if (filter === 'tee' && !item.tee) return false;
+  if (filter === 'apple_silicon' && item.source !== 'apple_silicon') return false;
+  if (filter === 'router' && item.source !== 'router') return false;
+  if (['text', 'image', 'video'].includes(filter) && item.modality !== filter) return false;
+
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return true;
+  const hay = [
+    item.name,
+    item.id,
+    item.serveId,
+    item.summary,
+    item.kind,
+    item.modality,
+    item.tee ? 'tee nvidia confidential' : '',
+    item.source === 'apple_silicon' ? 'apple silicon mac mlx' : 'malibu router',
+    item.provenance?.weights || '',
+    item.provenance?.mlx || '',
+    item.provenance?.base || '',
+    item.provenance?.license || '',
+  ].join(' ').toLowerCase();
+  return hay.includes(q);
+}
+
+// The model ID the developer snippets use: prefers a live uncensored Apple
+// Silicon model, then a live uncensored Router model, then any live model,
+// otherwise the catalog uncensored GLM.
+export function snippetModelId(routability, routerStats = null) {
   const live = liveModelsFromRoutability(routability).filter((row) => row.status === 'live');
   const pick = live.find((row) => row.entry?.kind === 'uncensored') || live[0];
   if (pick) return pick.entry?.slug || pick.modelId;
+  const routerModels = normalizeRouterModels(routerStats?.models);
+  const routerPick = routerModels.find((m) => m.uncensored && m.modality === 'text')
+    || routerModels.find((m) => m.modality === 'text');
+  if (routerPick) return routerPick.id;
   return MODEL_CATALOG[0].slug;
 }
 
@@ -222,12 +426,19 @@ export function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-function statusPill(status, providers) {
-  if (status === 'live') {
-    const who = providers === 1 ? '1 Mac' : `${providers} Macs`;
+function statusPill(item) {
+  if (item.source === 'router') {
+    const label = item.tee ? 'Live · NVIDIA TEE' : 'Live · Router';
+    return `<span class="model-status" data-status="live">${escapeHtml(label)}</span>`;
+  }
+  if (item.status === 'live') {
+    const who = item.servingProviders === 1 ? '1 Mac' : `${item.servingProviders} Macs`;
     return `<span class="model-status" data-status="live">Live now · ${escapeHtml(who)}</span>`;
   }
-  return '<span class="model-status" data-status="busy">Serving · all slots busy</span>';
+  if (item.status === 'busy') {
+    return '<span class="model-status" data-status="busy">Serving · all slots busy</span>';
+  }
+  return '<span class="model-status" data-status="off">No Mac serving right now</span>';
 }
 
 function kindBadge(kind) {
@@ -236,37 +447,65 @@ function kindBadge(kind) {
   return '';
 }
 
-function listPriceText(price) {
-  if (!price) return 'Not on the rate card';
-  return `${price.prompt} in · ${price.completion} out per 1M tokens`;
+function routeBadgesHtml(item) {
+  const parts = [kindBadge(item.kind)];
+  if (item.source === 'apple_silicon') {
+    parts.push('<span class="route-pill route-pill--mac">Apple Silicon</span>');
+  } else if (item.tee) {
+    parts.push('<span class="route-pill route-pill--tee">NVIDIA TEE</span>');
+  } else {
+    parts.push('<span class="route-pill route-pill--router">Malibu Router</span>');
+  }
+  if (item.modality && item.modality !== 'text') {
+    parts.push(`<span class="route-pill">${escapeHtml(item.modality)}</span>`);
+  }
+  return parts.filter(Boolean).join('');
 }
 
-function factRows(entry, price) {
+function listPriceText(price) {
+  if (!price) return 'See /v1/rate-card';
+  return `${price.prompt} in · ${price.completion} out / 1M`;
+}
+
+function factRows(item) {
   let html = '';
-  if (entry) {
-    const gb = smallestMacForRam(entry.minRamGb);
-    html += `<dt>Fits</dt><dd>${escapeHtml(gb ? `Macs with ${gb} GB+ memory` : 'No single Mac')}</dd>`;
+  if (item.source === 'apple_silicon' && item.minRamGb != null) {
+    const gb = item.smallestMacGb;
+    html += `<dt>Fits</dt><dd>${escapeHtml(gb ? `Macs with ${gb} GB+ memory` : 'Needs cluster memory')}</dd>`;
+  } else if (item.source === 'router') {
+    html += `<dt>Privacy</dt><dd>${escapeHtml(item.tee ? 'Hardware TEE enclave' : 'Malibu Router endpoint')}</dd>`;
+    if (item.tokens24h > 0) {
+      html += `<dt>24h</dt><dd>${escapeHtml(compactNum(item.tokens24h))} tok routed</dd>`;
+    }
   }
-  html += `<dt>List</dt><dd>${escapeHtml(listPriceText(price))}</dd>`;
+  html += `<dt>List</dt><dd>${escapeHtml(listPriceText(item.price))}</dd>`;
   html += '<dt>Now</dt><dd class="model-free">Free in pre-beta</dd>';
   return html;
 }
 
-export function renderHomeModelRows(routability, rateCard) {
-  const rows = liveModelsFromRoutability(routability);
+export function renderHomeModelRows(routability, rateCard, routerStats = null) {
+  const rows = buildUnifiedCatalog({ routability, routerStats, rateCard, includeOffline: false });
   if (!rows.length) {
     return '<p class="home-models-empty">No model is taking network requests at this moment. Macs join and leave through the day; <a href="/network/">see the live network</a>.</p>';
   }
-  return rows.map((row) => {
-    const entry = row.entry;
-    const name = entry ? entry.name : modelDisplayName(row.modelId);
-    const requestId = entry ? entry.slug : row.modelId;
-    const price = entry ? listPrice(rateCard, entry.slug) : null;
-    return `<div class="home-model-chip" data-model-id="${escapeHtml(row.modelId)}">`
-      + `<div class="model-head"><div class="name">${escapeHtml(name)}</div>${kindBadge(entry?.kind)}</div>`
-      + `<div class="meta">${statusPill(row.status, row.servingProviders)}</div>`
-      + `<dl class="model-facts">${factRows(entry, price)}</dl>`
-      + `<code class="model-id">${escapeHtml(requestId)}</code>`
+  return rows.map((item) => {
+    const consoleHref = `/console/?model=${encodeURIComponent(item.id)}`;
+    const filterTags = [
+      item.source,
+      item.kind,
+      item.modality,
+      item.tee ? 'tee' : '',
+    ].filter(Boolean).join(' ');
+    return `<div class="home-model-chip" data-model-id="${escapeHtml(item.id)}" data-route-tags="${escapeHtml(filterTags)}">`
+      + `<div class="model-head"><div class="name">${escapeHtml(item.name)}</div><div class="model-badges">${routeBadgesHtml(item)}</div></div>`
+      + `<div class="meta">${statusPill(item)}</div>`
+      + `<dl class="model-facts">${factRows(item)}</dl>`
+      + `<div class="model-chip-foot">`
+      + `<code class="model-id">${escapeHtml(item.id)}</code>`
+      + `<div class="model-chip-actions">`
+      + `<button type="button" class="model-load-btn" data-load-playground="${escapeHtml(item.id)}">Load API</button>`
+      + `<a class="model-console-link" href="${escapeHtml(consoleHref)}">Chat →</a>`
+      + `</div></div>`
       + '</div>';
   }).join('');
 }
@@ -275,42 +514,127 @@ function hfLink(repo) {
   return `<a href="https://huggingface.co/${escapeHtml(repo)}" rel="noopener" target="_blank"><code>${escapeHtml(repo)}</code></a>`;
 }
 
-export function renderModelCards(routability, rateCard) {
-  return MODEL_CATALOG.map((entry) => {
-    const live = liveStatusFor(routability, entry);
-    const status = live
-      ? statusPill(live.status, live.servingProviders)
-      : '<span class="model-status" data-status="off">No Mac serving it right now</span>';
-    const p = entry.provenance;
-    const caps = entry.capabilities.length ? entry.capabilities.join(', ') : 'chat';
-    return `<article class="model-card" id="${escapeHtml(entry.slug.replace(/[^a-z0-9]+/gi, '-'))}" data-model-slug="${escapeHtml(entry.slug)}">`
-      + `<header><h2>${escapeHtml(entry.name)}</h2>${kindBadge(entry.kind)}</header>`
-      + `<p class="model-summary">${escapeHtml(entry.summary)}</p>`
-      + `<div class="model-live" data-model-live>${status}</div>`
+function copyIconSvg() {
+  return '<span class="copy-icon-stack" aria-hidden="true">'
+    + '<svg class="icon-copy" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="9" height="9" rx="1.6"/><path d="M3 11H2.6A1.6 1.6 0 0 1 1 9.4V2.6A1.6 1.6 0 0 1 2.6 1h6.8A1.6 1.6 0 0 1 11 2.6V3"/></svg>'
+    + '<svg class="icon-check" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5L6.5 12L13 4.5"/></svg>'
+    + '</span>';
+}
+
+export function renderModelCards(routability, rateCard, routerStats = null) {
+  const items = buildUnifiedCatalog({ routability, routerStats, rateCard, includeOffline: true });
+  return items.map((item) => {
+    const p = item.provenance;
+    const caps = item.capabilities.length ? item.capabilities.join(', ') : 'chat';
+    const consoleHref = `/console/?model=${encodeURIComponent(item.id)}`;
+    const privacyText = item.source === 'router'
+      ? (item.tee
+        ? 'Hardware-isolated NVIDIA TEE enclave'
+        : 'Routed endpoint (check Privacy Policy)')
+      : 'Local Mac app stays local; network Macs see plaintext';
+
+    let detailsHtml = '';
+    if (p) {
+      let provRows = '';
+      if (p.weights) {
+        provRows += `<dt>Weights</dt><dd>${hfLink(p.weights)}${p.weightsNote ? `<br><span class="note">${escapeHtml(p.weightsNote)}</span>` : ''}</dd>`;
+      }
+      if (p.mlx) {
+        const revNote = p.revision ? ` · revision <code>${escapeHtml(p.revision.slice(0, 12))}</code>` : '';
+        provRows += `<dt>MLX build</dt><dd>${hfLink(p.mlx)}${p.mlxNote || revNote ? `<br><span class="note">${escapeHtml(p.mlxNote || '')}${revNote}</span>` : ''}</dd>`;
+      }
+      if (p.base) {
+        provRows += `<dt>Base model</dt><dd>${hfLink(p.base)}</dd>`;
+      }
+      if (p.license) {
+        provRows += `<dt>License</dt><dd>${escapeHtml(p.license)}</dd>`;
+      }
+      if (provRows) {
+        detailsHtml = `<details class="model-provenance"><summary>Weights, MLX build &amp; license</summary><dl class="model-provenance-dl">${provRows}</dl></details>`;
+      }
+    }
+
+    const searchBlob = [
+      item.name,
+      item.id,
+      item.serveId,
+      item.summary,
+      item.kind,
+      item.modality,
+      item.tee ? 'tee nvidia confidential' : '',
+      item.source === 'apple_silicon' ? 'apple silicon mac mlx' : 'malibu router',
+      p?.weights || '',
+      p?.mlx || '',
+      p?.base || '',
+      p?.license || '',
+    ].join(' ').toLowerCase();
+
+    const parsedPrice = item.price?.completion
+      ? Number(String(item.price.completion).replace(/^\$/, ''))
+      : NaN;
+    const priceAttr = Number.isFinite(parsedPrice) ? parsedPrice : 99999;
+
+    return `<article class="model-card" id="${escapeHtml(item.id.replace(/[^a-z0-9]+/gi, '-'))}"`
+      + ` data-model-slug="${escapeHtml(item.id)}"`
+      + ` data-source="${escapeHtml(item.source)}"`
+      + ` data-kind="${escapeHtml(item.kind)}"`
+      + ` data-tee="${item.tee ? 'true' : 'false'}"`
+      + ` data-modality="${escapeHtml(item.modality)}"`
+      + ` data-live="${item.status !== 'off' ? 'true' : 'false'}"`
+      + ` data-ram="${item.minRamGb ?? 99999}"`
+      + ` data-price="${priceAttr}"`
+      + ` data-vol="${item.tokens24h || 0}"`
+      + ` data-search="${escapeHtml(searchBlob)}">`
+      + `<header class="model-card-head"><div><h2>${escapeHtml(item.name)}</h2><div class="model-badges">${routeBadgesHtml(item)}</div></div></header>`
+      + `<p class="model-summary">${escapeHtml(item.summary)}</p>`
+      + `<div class="model-live" data-model-live>${statusPill(item)}</div>`
+      + `<div class="model-id-bar"><code>${escapeHtml(item.id)}</code>`
+      + `<button type="button" class="copy-id-btn" data-copy-id="${escapeHtml(item.id)}" aria-label="Copy Request ID ${escapeHtml(item.id)}">${copyIconSvg()}<span class="copy-label">Copy ID</span></button></div>`
       + '<dl>'
-      + `<dt>Request ID</dt><dd><code>${escapeHtml(entry.slug)}</code></dd>`
-      + `<dt>Mac fit</dt><dd>${escapeHtml(macFitLabel(entry.minRamGb))} (catalog floor ${escapeHtml(entry.minRamGb)} GB)</dd>`
-      + `<dt>List price</dt><dd>${escapeHtml(listPriceText(listPrice(rateCard, entry.slug)))}</dd>`
-      + '<dt>Price now</dt><dd class="model-free">Free in pre-beta</dd>'
+      + `<dt>Privacy</dt><dd>${escapeHtml(privacyText)}</dd>`
+      + (item.source === 'apple_silicon' && item.minRamGb != null
+        ? `<dt>Mac fit</dt><dd>${escapeHtml(macFitLabel(item.minRamGb))} (floor ${escapeHtml(item.minRamGb)} GB)</dd>`
+        : `<dt>Route pool</dt><dd>${escapeHtml(item.tee ? 'NVIDIA TEE confidential compute' : 'Malibu AI Router')} · ${escapeHtml(item.modality)}</dd>`)
+      + (item.tokens24h > 0
+        ? `<dt>24h volume</dt><dd>${escapeHtml(compactNum(item.tokens24h))} tokens · ${escapeHtml(compactNum(item.requests24h))} req</dd>`
+        : '')
+      + (item.slotsTotal != null && item.slotsTotal > 0
+        ? `<dt>Live slots</dt><dd>${escapeHtml(`${item.slotsFree ?? 0}/${item.slotsTotal} free`)}${item.maxContextTokens ? ` · ${escapeHtml(compactNum(item.maxContextTokens))} ctx` : ''}</dd>`
+        : '')
+      + `<dt>List price</dt><dd>${escapeHtml(listPriceText(item.price))}</dd>`
+      + '<dt>Price now</dt><dd class="model-free">Free in pre-beta (100k/day)</dd>'
       + `<dt>Can do</dt><dd>${escapeHtml(caps)}</dd>`
-      + `<dt>Weights</dt><dd>${hfLink(p.weights)}<br><span class="note">${escapeHtml(p.weightsNote)}</span></dd>`
-      + `<dt>MLX build</dt><dd>${hfLink(p.mlx)}<br><span class="note">${escapeHtml(p.mlxNote)} · revision <code>${escapeHtml(p.revision.slice(0, 12))}</code></span></dd>`
-      + `<dt>Base model</dt><dd>${hfLink(p.base)}</dd>`
-      + `<dt>License</dt><dd>${escapeHtml(p.license)}</dd>`
       + '</dl>'
+      + detailsHtml
+      + `<footer class="model-card-foot"><a class="model-launch-btn" href="${escapeHtml(consoleHref)}">Chat in console →</a></footer>`
       + '</article>';
   }).join('');
 }
 
-export function snippets(modelId) {
+export function snippets(modelId, systemPrompt = null) {
   const id = modelId;
+  const messages = systemPrompt
+    ? [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: 'Explain how a stack buffer overflow overwrites a return address.' },
+      ]
+    : [{ role: 'user', content: 'Explain how a stack buffer overflow overwrites a return address.' }];
+
+  const msgJsonCompact = JSON.stringify(messages);
+  const pyMsgs = systemPrompt
+    ? `[\n        {"role": "system", "content": ${JSON.stringify(systemPrompt)}},\n        {"role": "user", "content": "Explain how a stack buffer overflow overwrites a return address."},\n    ]`
+    : `[{"role": "user", "content": "Explain how a stack buffer overflow overwrites a return address."}]`;
+  const tsMsgs = systemPrompt
+    ? `[\n    { role: "system", content: ${JSON.stringify(systemPrompt)} },\n    { role: "user", content: "Explain how a stack buffer overflow overwrites a return address." },\n  ]`
+    : `[{ role: "user", content: "Explain how a stack buffer overflow overwrites a return address." }]`;
+
   return {
     curl: `curl ${API_BASE_URL}/chat/completions \\
   -H "Authorization: Bearer $MALIBU_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{
     "model": "${id}",
-    "messages": [{"role": "user", "content": "Explain how a buffer overflow works."}]
+    "messages": ${msgJsonCompact}
   }'`,
     python: `import os
 from openai import OpenAI
@@ -322,7 +646,7 @@ client = OpenAI(
 
 reply = client.chat.completions.create(
     model="${id}",
-    messages=[{"role": "user", "content": "Explain how a buffer overflow works."}],
+    messages=${pyMsgs},
 )
 print(reply.choices[0].message.content)`,
     typescript: `import OpenAI from "openai";
@@ -334,14 +658,14 @@ const client = new OpenAI({
 
 const reply = await client.chat.completions.create({
   model: "${id}",
-  messages: [{ role: "user", content: "Explain how a buffer overflow works." }],
+  messages: ${tsMsgs},
 });
 console.log(reply.choices[0].message.content);`,
   };
 }
 
-export function renderSnippetPanels(modelId) {
-  const s = snippets(modelId);
+export function renderSnippetPanels(modelId, systemPrompt = null) {
+  const s = snippets(modelId, systemPrompt);
   const panel = (key, label, code, hidden) => `<pre class="dev-code" data-dev-panel="${key}" aria-label="${label} example"${hidden ? ' hidden' : ''}><code>${escapeHtml(code)}</code></pre>`;
   return panel('curl', 'curl', s.curl, false)
     + panel('python', 'Python', s.python, true)

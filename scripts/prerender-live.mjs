@@ -124,11 +124,17 @@ const NETWORK_METRICS = [
 
 function fillNetworkMetrics(html, overview) {
   const n = overview?.network || {};
+  const router = overview?.router || {};
+  const derived = {
+    ...n,
+    router_models_count: Array.isArray(router.models) ? router.models.length : undefined,
+    router_tee_count: Array.isArray(router.models) ? router.models.filter((m) => m.tee).length : undefined,
+  };
   let out = html;
-  for (const name of NETWORK_METRICS) {
-    if (!(name in n)) continue;
+  for (const name of [...NETWORK_METRICS, 'router_models_count', 'router_tee_count']) {
+    if (derived[name] === undefined) continue;
     const re = new RegExp(`(data-metric="${name}"[^>]*>)—(<)`, 'g');
-    out = out.replace(re, `$1${escapeHtml(nfmt(n[name]))}$2`);
+    out = out.replace(re, `$1${escapeHtml(nfmt(derived[name]))}$2`);
   }
   return out;
 }
@@ -144,12 +150,12 @@ function asOfText(feed, source) {
 
 export function transformLiveHtml(html, data) {
   if (!html.includes('<!--live:') && !html.includes('data-metric=')) return html;
-  const { routability, rateCard, overview, sources = {} } = data;
+  const { routability, rateCard, overview, routerStats = null, sources = {} } = data;
   let out = html;
-  out = replaceRegion(out, 'home-models', renderHomeModelRows(routability, rateCard));
-  out = replaceRegion(out, 'model-cards', renderModelCards(routability, rateCard));
+  out = replaceRegion(out, 'home-models', renderHomeModelRows(routability, rateCard, routerStats));
+  out = replaceRegion(out, 'model-cards', renderModelCards(routability, rateCard, routerStats));
   out = replaceRegion(out, 'models-asof', escapeHtml(asOfText(routability, sources.routability)));
-  const modelId = snippetModelId(routability);
+  const modelId = snippetModelId(routability, routerStats);
   out = replaceRegion(out, 'dev-snippets', renderSnippetPanels(modelId));
   out = replaceRegion(out, 'dev-model-id', escapeHtml(modelId));
   if (out.includes('<!--live:host-fit')) {
@@ -159,7 +165,7 @@ export function transformLiveHtml(html, data) {
     out = replaceRegion(out, 'host-fit-source', escapeHtml(hostFitSourceText(fit)));
   }
   if (out.includes('data-metric=')) {
-    const combinedOverview = mergeRouterStats(overview, data.routerStats);
+    const combinedOverview = mergeRouterStats(overview, routerStats);
     out = fillNetworkMetrics(out, combinedOverview);
     out = replaceRegion(out, 'network-asof', escapeHtml(asOfText(overview, sources.overview)));
   }
@@ -179,6 +185,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href && process.arg
     routability: data.routability,
     overview: data.overview,
     rateCard: data.rateCard,
+    ...(data.routerStats ? { routerStats: data.routerStats } : {}),
   };
   writeFileSync(SNAPSHOT_PATH, JSON.stringify(snapshot, null, 2) + '\n');
   console.log(`Snapshot written: routability ${data.routability.generated_at}`);

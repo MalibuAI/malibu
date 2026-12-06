@@ -1,0 +1,40 @@
+---
+title: Uncensored router & TEE
+description: Unified routing across NVIDIA confidential compute TEEs, Apple Silicon MLX nodes, and local Mac inference.
+icon: shield-check
+---
+
+# Uncensored router & TEE
+
+> One OpenAI-compatible router across confidential NVIDIA TEE nodes, distributed Apple Silicon MLX Macs, and local weights.
+
+Malibu routes your inference across open-weight and abliterated models without corporate refusal layers overriding your system prompt. The router unifies two remote supply pools alongside local Apple Silicon execution:
+
+## Three execution tiers
+
+| Route pool | Hardware | Privacy & trust boundary | Typical use |
+| --- | --- | --- | --- |
+| **NVIDIA TEE** | Confidential Compute GPUs in hardware-attested Trusted Execution Environments | Hardware-enforced memory encryption; prompts and outputs stay isolated inside the enclave | Uncensored models, frontier open weights, private enterprise & agent traffic |
+| **Apple Silicon MLX** | Admitted Macs connected over outbound WebSockets | Cooperative trust & Ed25519 settlement receipts; `operator_constrained_beta_v1` adds relay-blind gateway/coordinator encryption (`tier1_disclosure.plaintext_to_provider: true`) | Cost-efficient OSS inference, uncensored MLX abliterated builds, local-resident warm routing |
+| **Malibu Mac app (local)** | Your own Apple Silicon Mac | Zero network egress; prompts and weights never leave your hardware | Offline coding, sensitive documents, local model evaluation |
+
+## Uncensored routing without refusal theater
+
+Mainstream closed APIs inject corporate policy wrappers that scold users or refuse legitimate security research, red-teaming, fiction, and dual-use coding tasks. Malibu serves both **stock open-weight releases** and **abliterated uncensored builds** (where directional refusal vectors are removed) and routes your explicit `system` policy cleanly to the model.
+
+- **User-controlled guardrails:** Define the exact safety, formatting, and domain boundaries inside your own `system` prompt or agent harness.
+- **Unmodified legal boundaries:** User control over model steering never overrides applicable law. **CSAM, CSES, non-consensual exploitation, and illegal harm remain strictly prohibited and enforced** under the [Terms of Service](https://malibu.tech/terms).
+
+## Live router discovery
+
+Inspect both active router endpoints and Apple Silicon routability without an API key:
+
+- `GET https://api.malibu.tech/v1/stats/router.json` — live routed model catalog (`id`, `name`, `tee`, `uncensored`, `modality`, `tokens_24h`, `requests_24h`) plus network velocity.
+- `GET https://api.malibu.tech/v1/stats/routability` — live Apple Silicon provider seat counts and states.
+- `GET https://api.malibu.tech/v1/models` — authenticated OpenAI-compatible model list (pass your `Authorization: Bearer <key>`).
+
+## Related
+
+- [Security & trust model](/network/security) — relay-blind Apple Silicon privacy class (`operator_constrained_beta_v1`) and receipt cryptography
+- [Using Malibu with the OpenAI SDK](/guides/openai-sdk) — calling `api.malibu.tech/v1` from Python, TypeScript, Claude Code, Codex, and agent frameworks
+- [Model catalog](/operations/model-catalog) — signed Apple Silicon catalog rows alongside routed models

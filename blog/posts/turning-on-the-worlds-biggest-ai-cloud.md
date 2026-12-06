@@ -58,7 +58,7 @@ This is not a whitepaper for something we intend to build. Every component below
 - An OpenAI-compatible gateway. Point any OpenAI SDK client at one URL and it works — Cursor, Aider, Claude Code SDK, plain `curl`. Streaming, tool calling, JSON-schema structured output, sticky conversations, prefix-cache reuse.
 - A signed public installer that turns a stock Apple Silicon Mac into a provider in one command. Auto-detects the memory tier, pulls the right MLX model, registers, and starts serving.
 - A signed inference receipt on every response. Nine fields — model hash, output hash, prompt hash, provider pubkey, token count, latency, timestamp, version — signed with the provider's Ed25519 key. Verifiable in microseconds with our open-source `malibu-verify` CLI.
-- Weekly automated USDC payouts to providers, 90% default provider share, priced live against the OpenRouter frontier.
+- Weekly automated USDC payouts to providers, 90% default provider share, priced live against commercial aggregator list rates.
 
 Here is what pointing a client at Malibu looks like from the buyer side:
 

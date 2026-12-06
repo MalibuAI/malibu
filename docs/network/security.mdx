@@ -1,14 +1,14 @@
 ---
 title: Security & trust model
-description: What the coordinator sees, what receipts prove, and what they don't.
+description: Execution trust boundaries across NVIDIA TEE nodes and Apple Silicon MLX providers, what receipts prove, and mandatory safety boundaries.
 icon: shield
 ---
 
 # Security & trust model
 
-> What the coordinator sees, what receipts prove, and what they don't.
+> Execution trust boundaries across NVIDIA TEE nodes and Apple Silicon MLX providers, what receipts prove, and what they don't.
 
-Malibu is a cooperative-trust network. Cryptography protects specific boundaries. This page sets out what each participant sees and what a signed receipt does and does not prove.
+Malibu distinguishes clearly between hardware-enforced confidential compute on **NVIDIA TEE** routes and cooperative-trust routing on **Apple Silicon MLX** Macs. This page sets out what each participant sees, what a signed receipt does and does not prove, and our unchanged legal safety boundary (CSAM and illegal exploitation remain strictly prohibited under the [Terms of Service](https://malibu.tech/terms)). See [Uncensored router & TEE](/network/router-and-tee) for the route comparison.
 
 ## What the coordinator sees
 

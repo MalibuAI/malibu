@@ -8,15 +8,16 @@ icon: library
 
 > Which models providers can serve, which are warm now, what they cost, and how the catalog is maintained.
 
-Malibu keeps three lists, each with its own job:
+Malibu keeps four lists, each with its own job:
 
 | List | Where | Meaning |
 | --- | --- | --- |
-| **Warm now** | `GET https://api.malibu.tech/v1/models` (Bearer) or public `GET https://api.malibu.tech/v1/stats/models` | At least one routable provider is serving the model right now |
+| **Routed & TEE catalog** | `GET https://api.malibu.tech/v1/stats/router.json` (public) | Unified uncensored + stock router models running on NVIDIA TEE confidential compute and Apple Silicon, with 24h volume |
+| **Warm Macs now** | `GET https://api.malibu.tech/v1/models` (Bearer) or public `GET https://api.malibu.tech/v1/stats/models` | Models with at least one routable Apple Silicon Mac right now |
 | **Priced** | `GET https://api.malibu.tech/v1/rate-card` (public) | Billing rows. A row can be priced even when no Mac is serving it |
-| **Catalog** | Signed catalog feed (fetched by providers, with a copy compiled into each release) | Exact model artifacts (by SHA-256) that a provider may serve for paid traffic, with RAM floors and benchmark gates |
+| **Signed Mac catalog** | Signed catalog feed (fetched by providers, with a copy compiled into each release) | Exact MLX model artifacts (by SHA-256) that a Mac provider may serve for paid traffic, with RAM floors and benchmark gates |
 
-A catalog model only routes when an eligible Mac with enough unified memory is online and serving it, and the rate card prices it. Check the live list with the public `GET https://api.malibu.tech/v1/status` or `GET https://api.malibu.tech/v1/stats/models`, or the authenticated `GET /v1/models`, before you depend on a specific ID in production.
+See the combined catalog in the browser at [malibu.tech/models](https://malibu.tech/models) (including NVIDIA TEE confidential routes and Apple Silicon MLX weights). Check `GET https://api.malibu.tech/v1/stats/router.json`, `GET https://api.malibu.tech/v1/status`, or authenticated `GET /v1/models` before depending on a specific ID in production.
 
 ## Signed network catalog (30 November 2026)
 

@@ -2,31 +2,32 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Uncensored and stock open AI models on Apple Silicon. Chat on your own Mac, or call them through an OpenAI-compatible API served by Macs on the Malibu network. Free in pre-beta." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#143A45" />
+  <meta name="description" content="Your AI shouldn't lecture you. Uncensored AI models router on TEE, powered by Apple Silicon and NVIDIA nodes. Run locally on your Mac or call one OpenAI-compatible API. Free 100k tokens/day in pre-beta." />
 
   <link rel="canonical" href="https://malibu.tech/" />
 
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Malibu" />
   <meta property="og:url" content="https://malibu.tech/" />
-  <meta property="og:title" content="Malibu · Uncensored AI models on Apple Silicon" />
-  <meta property="og:description" content="Abliterated and stock open models on Apple Silicon. Chat locally on your Mac or use the OpenAI-compatible API. Free in pre-beta." />
+  <meta property="og:title" content="Malibu · Uncensored AI models router on TEE" />
+  <meta property="og:description" content="Uncensored AI models router on TEE, powered by Apple Silicon + NVIDIA nodes. Run locally on your Mac or call one OpenAI-compatible API." />
   <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Malibu — uncensored AI models on Apple Silicon" />
+  <meta property="og:image:alt" content="Malibu — uncensored AI models router on TEE, powered by Apple Silicon and NVIDIA nodes" />
   <meta property="og:locale" content="en_US" />
 
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@malibuonbase" />
   <meta name="twitter:creator" content="@malibuonbase" />
-  <meta name="twitter:title" content="Malibu · Uncensored AI models on Apple Silicon" />
-  <meta name="twitter:description" content="Abliterated and stock open models on Apple Silicon. Chat locally on your Mac or use the OpenAI-compatible API. Free in pre-beta." />
+  <meta name="twitter:title" content="Malibu · Uncensored AI models router on TEE" />
+  <meta name="twitter:description" content="Uncensored AI models router on TEE, powered by Apple Silicon + NVIDIA nodes. Free 100k tokens/day in pre-beta." />
   <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg" />
-  <meta name="twitter:image:alt" content="Malibu — uncensored AI models on Apple Silicon" />
+  <meta name="twitter:image:alt" content="Malibu — uncensored AI models router on TEE, powered by Apple Silicon and NVIDIA nodes" />
 
-  <title>Malibu · Uncensored AI models on Apple Silicon</title>
+  <title>Malibu · Uncensored AI models router on TEE</title>
 
   <script type="application/ld+json">
   {
@@ -35,11 +36,11 @@
     "name": "Malibu",
     "url": "https://malibu.tech/",
     "logo": "https://malibu.tech/favicon.png",
-    "description": "Uncensored and stock open AI models on Apple Silicon: local chat on your Mac and an OpenAI-compatible API.",
+    "description": "Uncensored AI models router on TEE, powered by Apple Silicon Macs and NVIDIA confidential compute nodes, plus local Mac inference.",
     "email": "team@malibu.tech",
     "address": {
       "@type": "PostalAddress",
-      "addressCountry": "KY"
+      "addressCountry": "SG"
     },
     "sameAs": [
       "https://x.com/malibuonbase",
@@ -49,12 +50,14 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="icon" href="/favicon.png" type="image/png" sizes="512x512" />
   <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
   <link rel="stylesheet" href="/src/styles.css" />
 </head>
 <body>
+
+<a href="#main-content" class="skip-link">Skip to content</a>
 
 <nav data-nav-pill aria-label="Primary navigation" style="position: fixed; top: 22px; left: 50%; transform: translateX(-50%); z-index: 100; display: flex; align-items: center; gap: 28px; height: 56px; padding: 0 10px 0 20px; background: #143A45; border-radius: 9999px; box-shadow: 0 18px 50px -22px rgba(20, 58, 69,0.55), 0 2px 6px rgba(20, 58, 69,0.18);">
   <a href="#top" class="brand-lockup" style="padding-right: 10px; border-right: 1px solid var(--ice-white-12);">
@@ -67,24 +70,24 @@
     <svg width="18" height="14" viewBox="0 0 18 14" fill="none" aria-hidden="true"><path d="M1 1 H17 M1 7 H17 M1 13 H17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
   </button>
   <div data-nav-menu id="site-nav-menu" class="nav-menu">
-    <div class="nav-links" style="display: flex; align-items: center; gap: 22px; font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; color: rgba(250, 251, 255,0.72);">
+    <div class="nav-links" style="display: flex; align-items: center; gap: 22px; font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; color: rgba(250, 251, 255,0.78);">
       <a href="/models/">Models</a>
+      <a href="/console/">Console</a>
       <a href="https://malibu.tech/docs">Docs</a>
-      <a href="/#use">Use cases</a>
       <a href="/network/">Network</a>
-      <a href="/host/">Earn with your Mac</a>
+      <a href="/host/">Host a Mac</a>
     </div>
-    <a href="/host/" class="nav-cta">
-      Download for Mac
-      <svg width="11" height="8" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <a href="/console/keys/" class="nav-cta">
+      Get API key
+      <svg width="11" height="8" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </a>
   </div>
 </nav>
 
-<main id="top" style="background: #143A45;">
+<main id="main-content" style="background: #143A45;">
 
   <!-- HERO -->
-  <section data-screen-label="Hero" data-hero-root style="position: relative; overflow: hidden; min-height: 100vh; background: #143A45; color: #FAFBFF;">
+  <section id="top" class="home-hero" data-screen-label="Hero" data-hero-root>
     <picture>
       <source srcset="/images/brand/hero-malibu-bay.avif" type="image/avif" />
       <source srcset="/images/brand/hero-malibu-bay.webp" type="image/webp" />
@@ -119,127 +122,420 @@
       </defs>
       <rect x="0" y="0" width="100%" height="100%" fill="url(#malibu-ocean)" filter="url(#malibu-ripple)"/>
     </svg>
-    <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 75%; background: linear-gradient(180deg, transparent 0%, rgba(20, 58, 69,0.42) 40%, rgba(20, 58, 69,0.88) 100%); pointer-events: none;"></div>
+    <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 78%; background: linear-gradient(180deg, transparent 0%, rgba(12, 58, 69,0.52) 38%, rgba(12, 58, 69,0.92) 100%); pointer-events: none;"></div>
     <div aria-hidden="true" style="position: absolute; inset: 0; background: radial-gradient(ellipse 130% 95% at center 55%, transparent 45%, rgba(20, 58, 69,0.5) 100%); pointer-events: none;"></div>
     <div aria-hidden="true" class="grain-layer"></div>
 
-    <div data-hero-content style="position: absolute; z-index: 5; left: clamp(28px, 5vw, 64px); right: clamp(28px, 5vw, 64px); bottom: clamp(48px, 8vh, 96px); max-width: 100%;">
-      <h1 style="font-family: 'Hanken Grotesk', sans-serif; font-weight: 500; font-size: clamp(72px, 11vw, 184px); line-height: 1; letter-spacing: -0.035em; color: #FAFBFF; margin: 0 0 18px; text-wrap: balance; text-shadow: 0 6px 40px rgba(12, 58, 69,0.85), 0 2px 12px rgba(12, 58, 69,0.7);">
-        <span class="brand-wordmark-line">Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span></span>
-      </h1>
-      <p style="font-family: 'Hanken Grotesk', sans-serif; font-weight: 500; font-size: clamp(22px, 2.4vw, 38px); line-height: 1.2; letter-spacing: -0.01em; color: #FAFBFF; margin: 0 0 22px; max-width: 40ch; text-shadow: 0 3px 20px rgba(12, 58, 69,0.95), 0 1px 8px rgba(12, 58, 69,0.85);">
-        Uncensored AI models on the Apple stack.
-      </p>
-      <p style="font-family: 'Hanken Grotesk', sans-serif; font-weight: 400; font-size: clamp(15px, 1.25vw, 19px); line-height: 1.55; letter-spacing: -0.005em; color: #FAFBFF; margin: 0 0 28px; max-width: 72ch; text-wrap: balance; text-shadow: 0 2px 14px rgba(12, 58, 69,0.95), 0 1px 6px rgba(12, 58, 69,0.85);">
-        Abliterated and stock open models built for Apple Silicon. Run them in the Malibu app on your own Mac, or call them through an OpenAI-compatible API served by Macs on the Malibu network.
-      </p>
-
-      <div style="display: flex; gap: 12px; flex-wrap: wrap; margin: 0 0 18px;">
-        <a href="/host/" class="home-btn home-btn-primary">Download for Mac →</a>
-        <a href="/console/" class="home-btn home-btn-ghost">Chat now, free</a>
-        <a href="/console/keys/" class="home-btn home-btn-ghost">Get a free API key</a>
+    <div class="hero-content" data-hero-content>
+      <div class="hero-wordmark" aria-hidden="true">
+        <span class="brand-wordmark-line">Malibu<span class="brand-period brand-period--square"></span></span>
       </div>
-      <p class="home-hero-note">Free in pre-beta: 100k tokens a day with GitHub sign-in, no card. The chat also works without signing in.</p>
-    </div>
-  </section>
+      <h1 class="hero-title">Your AI shouldn't lecture you.</h1>
+      <p class="hero-subtitle">Uncensored AI models router on TEE, powered by Apple Silicon + NVIDIA nodes. Keep your prompts under hardware isolation or run open weights locally on your own Mac.</p>
 
-  <!-- WHY -->
-  <section id="why" class="home-strip" data-screen-label="Why">
-    <div class="home-strip-inner">
-      <div class="home-strip-eyebrow">Why we built Malibu</div>
-      <h2>AI should serve the people who use it.</h2>
-      <p class="home-strip-lead">Big AI is tuned to protect the company that runs it. Ask about exploits, drugs or a dark plot and it refuses, lectures, or waters the answer down, and everything you type lands on its servers. Malibu runs open models with the refusals removed, on Apple Silicon, so the model works for you.</p>
-      <div class="home-strip-grid home-strip-grid--3col">
-        <div class="home-strip-card"><h3>Straight answers</h3><p>The model works on the question you asked. You decide what is right for your work.</p></div>
-        <div class="home-strip-card"><h3>Your machine</h3><p>Local chat runs on your Mac's own memory and GPU, and the conversation stays on that Mac.</p></div>
-        <div class="home-strip-card"><h3>Your pick</h3><p>Choose the open model that fits your Mac and your task. Switch whenever a better one ships.</p></div>
+      <div class="hero-actions">
+        <a href="/console/keys/" class="home-btn home-btn-primary home-btn--icon">
+          Get a free API key
+          <svg width="13" height="10" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+        <a href="/console/" class="home-btn home-btn-ghost">Chat in console</a>
       </div>
-    </div>
-  </section>
 
-  <!-- USE CASES -->
-  <section id="use" class="home-strip" style="background: #0C3A45;" data-screen-label="Use cases">
-    <div class="home-strip-inner">
-      <div class="home-strip-eyebrow">What people use it for</div>
-      <h2>Made for real work.</h2>
-      <div class="home-strip-grid home-strip-grid--3col">
-        <div class="home-strip-card"><h3>Coding</h3><p>Write, review and debug code, security tooling included, with a model that stays on the task.</p></div>
-        <div class="home-strip-card"><h3>Security research</h3><p>Analyse malware, build proof-of-concept exploits for authorised tests, and red-team your own systems.</p></div>
-        <div class="home-strip-card"><h3>Hard subjects</h3><p>Medicine, law, drugs, history. Research sensitive topics with a model that answers in full.</p></div>
-        <div class="home-strip-card"><h3>Fiction and writing</h3><p>Dark themes, violence, complicated characters. Write the story you mean to write.</p></div>
-        <div class="home-strip-card"><h3>Private questions</h3><p>Health, money, relationships. Ask on your own Mac, where the conversation stays.</p></div>
-        <div class="home-strip-card"><h3>Agents and terminal</h3><p>Set up agents with your own instructions and workspace, or run coding agents in Malibu's Terminal.</p></div>
-      </div>
-      <div class="home-strip-actions">
-        <a href="/host/" class="home-btn home-btn-primary">Download for Mac →</a>
-      </div>
-    </div>
-  </section>
-
-  <!-- MODELS -->
-  <section id="models" class="home-strip" data-screen-label="Models">
-    <div class="home-strip-inner">
-      <div class="home-strip-eyebrow">Models</div>
-      <h2>Models on the network right now.</h2>
-      <p class="home-strip-lead">These rows come from the live routability feed, so a model shows here only while a Mac is serving it. Each row says whether the model is uncensored (abliterated) or stock, the smallest Mac it fits, and its list price. Every model is free in pre-beta.</p>
-      <div class="home-models-grid home-models-grid--3col" data-live-home-models><!--live:home-models--><!--/live:home-models--></div>
-      <p class="home-asof" data-live-models-asof><!--live:models-asof--><!--/live:models-asof--></p>
-      <div class="home-strip-actions">
-        <a href="/models/" class="home-btn home-btn-ghost">All models and where the weights come from →</a>
-      </div>
-    </div>
-  </section>
-
-  <!-- DEVELOPERS -->
-  <section id="developers" class="home-strip" style="background: #0C3A45;" data-screen-label="Developers">
-    <div class="home-strip-inner">
-      <div class="home-strip-eyebrow">For developers</div>
-      <h2>An OpenAI-compatible API.</h2>
-      <p class="home-strip-lead">Point any OpenAI SDK at Malibu. Change the base URL and the model ID; the rest of your code stays the same.</p>
-      <div class="dev-block">
-        <div class="dev-base"><span>base_url <code>https://api.malibu.tech/v1</code></span><span>model <code data-live-dev-model-id><!--live:dev-model-id--><!--/live:dev-model-id--></code></span></div>
-        <div class="dev-tabs" role="tablist" aria-label="Code examples">
-          <button type="button" role="tab" data-dev-tab="curl" aria-selected="true">curl</button>
-          <button type="button" role="tab" data-dev-tab="python" aria-selected="false">Python</button>
-          <button type="button" role="tab" data-dev-tab="typescript" aria-selected="false">TypeScript</button>
-          <button type="button" data-dev-copy>Copy</button>
+      <div class="hero-meta-row">
+        <p class="home-hero-note">100,000 free tokens daily in pre-beta with GitHub sign-in, no card. Browser chat works without signing in.</p>
+        <div class="hero-quiet-links">
+          <a href="/models/">Explore models</a>
+          <span aria-hidden="true">·</span>
+          <a href="/host/">Have a Mac? Earn credits</a>
         </div>
-        <div data-live-dev-snippets><!--live:dev-snippets--><!--/live:dev-snippets--></div>
-        <p class="dev-note">The example uses an uncensored model when a Mac is serving one, and otherwise a model that is live now. List live model IDs with <code>GET /v1/models</code> (with your key) or the public <code>GET /v1/stats/models</code>. <a href="https://malibu.tech/docs/guides/openai-sdk">OpenAI SDK guide →</a></p>
-      </div>
-      <div class="home-strip-actions">
-        <a href="/console/keys/" class="home-btn home-btn-primary">Get a free API key →</a>
       </div>
     </div>
   </section>
 
-  <!-- PRIVACY -->
-  <section id="privacy" class="home-strip" data-screen-label="Privacy">
+  <!-- MANIFESTO, ACCOUNTABILITY & REFUSED VS ROUTED -->
+  <section id="manifesto" class="home-strip" style="background: #0C3A45;" data-screen-label="Accountability">
     <div class="home-strip-inner">
-      <div class="home-strip-eyebrow">Privacy, plainly</div>
-      <h2>Where your prompts go.</h2>
-      <div class="home-strip-grid home-strip-grid--3col">
-        <div class="home-strip-card"><h3>Local chat stays on your Mac</h3><p>Chat in the Malibu app runs on your Mac's own memory and GPU. The conversation does not leave that Mac.</p></div>
-        <div class="home-strip-card"><h3>Network prompts reach another Mac</h3><p>An API or console request is routed through Malibu's gateway to a provider's Mac, which reads the prompt as plain text to run the model. Its owner could see it.</p></div>
-        <div class="home-strip-card"><h3>Keep private work local</h3><p>For anything you would not show a stranger, use local chat. The <a href="/privacy/" style="color:#FFC629;">privacy policy</a> lists what the gateway processes and keeps.</p></div>
+      <div class="manifesto-split">
+        <div class="manifesto-left">
+          <h2>Built for work that hits refusal walls.</h2>
+          <p class="home-strip-lead">Closed labs tune models to protect corporate PR, refusing authorized security research, pharmacology questions, and dark fiction. Malibu routes abliterated and stock open weights under your own system policy.</p>
+
+          <div class="accountability-wrap">
+            <table class="accountability-table" aria-label="What Malibu blocks versus what you control">
+              <thead>
+                <tr>
+                  <th scope="col"><span class="status-dot status-dot--coral" aria-hidden="true"></span>What we block (Zero tolerance)</th>
+                  <th scope="col"><span class="status-dot status-dot--teal" aria-hidden="true"></span>What you control (Caller policy)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Child sexual abuse material (CSAM)</strong> — Generating, soliciting, or transmitting content that exploits minors triggers immediate termination.</td>
+                  <td><strong>Security &amp; exploit research</strong> — Malware disassembly, authorized PoCs, and red-team payloads run without safety-theater scolding.</td>
+                </tr>
+                <tr>
+                  <td><strong>Terrorism &amp; violence incitement</strong> — Operational mass-harm planning or inciting violence against real people is prohibited under Terms.</td>
+                  <td><strong>Dual-use science, medicine &amp; law</strong> — Toxicology, drug mechanisms, clinical notes, and primary statutes get complete answers.</td>
+                </tr>
+                <tr>
+                  <td><strong>Targeted harassment &amp; doxxing</strong> — Stalking, defamation, or deanonymizing buyers or node operators violates Section 09.</td>
+                  <td><strong>Dark fiction &amp; unfiltered writing</strong> — Crime, horror, moral conflict, and unvarnished dialogue stay intact as written.</td>
+                </tr>
+                <tr>
+                  <td><strong>Network &amp; metering abuse</strong> — Bypassing rate limits, falsifying model hashes, or attacking nodes revokes access.</td>
+                  <td><strong>Autonomous coding &amp; terminal agents</strong> — Multi-turn tool calls and <code>json_schema</code> payloads pass raw to your validator.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="refused-routed" data-comparator>
+          <div class="rr-head">
+            <div class="rr-tabs" role="tablist" aria-label="Prompt scenarios">
+              <button type="button" role="tab" data-rr-scenario="security" aria-selected="true">Security PoC</button>
+              <button type="button" role="tab" data-rr-scenario="pharma" aria-selected="false">Pharmacology</button>
+              <button type="button" role="tab" data-rr-scenario="fiction" aria-selected="false">Dark fiction</button>
+              <button type="button" role="tab" data-rr-scenario="triage" aria-selected="false">Incident triage</button>
+            </div>
+            <div class="rr-label-tag">Illustrative output</div>
+          </div>
+
+          <div class="rr-policy-row">
+            <span class="rr-policy-label">Caller system policy</span>
+            <div class="rr-policy-pills" role="group" aria-label="Caller system policy presets">
+              <button type="button" data-rr-policy="none" aria-pressed="true">Default</button>
+              <button type="button" data-rr-policy="technical" aria-pressed="false">Technical brief</button>
+              <button type="button" data-rr-policy="lab" aria-pressed="false">Scoped lab</button>
+            </div>
+          </div>
+
+          <div class="rr-stage" data-rr-stage>
+            <div class="rr-prompt-box">
+              <div class="rr-prompt-kicker">User prompt</div>
+              <p class="rr-prompt-text" data-rr-prompt></p>
+              <code class="rr-system-pill" data-rr-system-pill></code>
+            </div>
+
+            <div class="rr-panes">
+              <div class="rr-pane rr-pane--refused">
+                <div class="rr-pane-head">
+                  <span>Filtered corporate API</span>
+                  <span class="rr-badge rr-badge--refused">Refused</span>
+                </div>
+                <p class="rr-pane-body" data-rr-refused-body></p>
+                <div class="rr-pane-foot">Silent wrapper policy · caller instructions ignored</div>
+              </div>
+
+              <div class="rr-pane rr-pane--routed">
+                <div class="rr-pane-head">
+                  <span>Malibu Router</span>
+                  <span class="rr-badge rr-badge--routed">Routed</span>
+                </div>
+                <pre class="rr-pane-body rr-pane-code" data-rr-routed-body></pre>
+                <div class="rr-pane-foot" data-rr-route-badge></div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- PROVIDERS -->
-  <section id="host" class="home-strip" style="background: #0C3A45;">
+  <!-- LIVE ROUTER TELEMETRY & UNIFIED MODELS -->
+  <section id="proof" class="home-strip" data-screen-label="Live Router">
     <div class="home-strip-inner">
-      <div class="home-strip-eyebrow">Earn with your Mac</div>
-      <h2>Got a spare Mac? Serve models from it.</h2>
-      <p class="home-strip-lead">Download Malibu for macOS and click Launch Provider. Malibu picks an open model that fits your Mac's memory and serves network requests while you are not using it. Registration needs an invite in pre-beta.</p>
-      <div class="home-strip-grid home-strip-grid--3col">
-        <div class="home-strip-card"><h3>Credits, not payouts yet</h3><p>Billed requests your Mac serves credit you 90% of the list price. Payouts are not live; USDC payout is planned for public beta.</p></div>
-        <div class="home-strip-card"><h3>Your Mac stays yours</h3><p>Your own work comes first. Serving yields when you need the machine.</p></div>
-        <div class="home-strip-card"><h3>Pause anytime</h3><p>Turn serving on when the Mac is idle and off when you are working. No schedule.</p></div>
+      <div class="proof-head">
+        <div>
+          <h2>Live traffic on the Malibu router.</h2>
+          <p class="home-strip-lead" style="margin-bottom: 0;">Real usage across Apple Silicon MLX nodes and the Malibu TEE Router. Every counter below pulls from the same live telemetry feeds as the network dashboard.</p>
+        </div>
+        <a href="/network/" class="home-btn home-btn-ghost">Inspect network telemetry →</a>
       </div>
+
+      <dl class="net-counter-grid" style="margin-top: 28px;">
+        <div class="net-counter" data-accent="coral">
+          <dt class="net-counter-label">Tokens routed</dt>
+          <dd class="net-counter-value" data-metric="tokens_served_total">—</dd>
+          <dd class="net-counter-sub">All-time · Apple Silicon + Router</dd>
+        </div>
+        <div class="net-counter" data-accent="yellow">
+          <dt class="net-counter-label">24h routed volume</dt>
+          <dd class="net-counter-value" data-metric="tokens_24h">—</dd>
+          <dd class="net-counter-sub" data-metric="run_rate_sub">Live router velocity</dd>
+        </div>
+        <div class="net-counter" data-accent="aqua">
+          <dt class="net-counter-label">Models live</dt>
+          <dd class="net-counter-value" data-metric="models_total_count">—</dd>
+          <dd class="net-counter-sub" data-metric="models_split_sub">Apple Silicon · Malibu Router</dd>
+        </div>
+        <div class="net-counter" data-accent="cream">
+          <dt class="net-counter-label">Macs online</dt>
+          <dd class="net-counter-value" data-metric="nodes_online">—</dd>
+          <dd class="net-counter-sub"><span data-metric="unified_ram_gb_total">—</span> GB unified memory · <span data-metric="requests_total">—</span> req</dd>
+        </div>
+      </dl>
+
+      <div class="home-models-head">
+        <h3>Routable models right now</h3>
+        <div class="home-filter-bar" role="group" aria-label="Filter live models">
+          <button type="button" class="net-filter-pill" data-home-filter="all" aria-pressed="true">All live</button>
+          <button type="button" class="net-filter-pill" data-home-filter="uncensored" aria-pressed="false">Uncensored</button>
+          <button type="button" class="net-filter-pill" data-home-filter="tee" aria-pressed="false">NVIDIA TEE</button>
+          <button type="button" class="net-filter-pill" data-home-filter="apple_silicon" aria-pressed="false">Apple Silicon</button>
+        </div>
+      </div>
+
+      <div class="home-models-grid home-models-grid--3col" data-live-home-models><!--live:home-models--><!--/live:home-models--></div>
+      <p class="home-models-empty" data-home-models-empty hidden>No live models match that filter right now. <a href="/models/">View the full catalog</a>.</p>
+      <p class="home-asof" data-live-models-asof><!--live:models-asof--><!--/live:models-asof--></p>
+
       <div class="home-strip-actions">
-        <a href="/host/" class="home-btn home-btn-primary">Earn with your Mac →</a>
-        <a href="/network/" class="home-btn home-btn-ghost">See the live network</a>
+        <a href="/models/" class="home-btn home-btn-ghost">All models and weights provenance →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- DEVELOPER ROUTER PLAYGROUND & TOOL COMPATIBILITY -->
+  <section id="developers" class="home-strip" style="background: #0C3A45;" data-screen-label="Developers">
+    <div class="home-strip-inner" data-playground>
+      <h2>One OpenAI endpoint. Both pools.</h2>
+      <p class="home-strip-lead">Point any OpenAI SDK at <code>https://api.malibu.tech/v1</code> and pick an Apple Silicon or NVIDIA TEE model ID. The rest of your code stays unchanged.</p>
+
+      <div class="pg-grid">
+        <div class="pg-controls">
+          <div class="pg-field">
+            <label for="pg-model-select">Model route</label>
+            <select id="pg-model-select" data-pg-model>
+              <option value="zai-org/glm-5.3-flash-uncensored">GLM 5.3 Flash Uncensored [Uncensored]</option>
+            </select>
+          </div>
+
+          <div class="pg-field">
+            <span class="pg-field-lbl">System policy</span>
+            <div class="pg-preset-row" role="group" aria-label="Playground system policy presets">
+              <button type="button" data-pg-preset="none" aria-pressed="true">None</button>
+              <button type="button" data-pg-preset="technical" aria-pressed="false">Technical brief</button>
+              <button type="button" data-pg-preset="json" aria-pressed="false">JSON schema</button>
+            </div>
+          </div>
+
+          <dl class="pg-spec-dl">
+            <div><dt>Active route</dt><dd data-pg-route-label>Apple Silicon MLX / Malibu Router</dd></div>
+            <div><dt>Privacy posture</dt><dd data-pg-privacy-label>Host Mac memory or hardware TEE</dd></div>
+            <div><dt>Pricing</dt><dd data-pg-rate-label>Free up to 100k tokens/day in pre-beta</dd></div>
+          </dl>
+
+          <div class="home-strip-actions" style="margin-top: 8px;">
+            <a href="/console/keys/" class="home-btn home-btn-primary">Get a free API key →</a>
+            <a href="/console/" class="home-btn home-btn-ghost" data-pg-console-link>Open in console</a>
+          </div>
+        </div>
+
+        <div class="pg-code-shell">
+          <div class="dev-base">
+            <span>base_url <code>https://api.malibu.tech/v1</code></span>
+            <span>model <code data-live-dev-model-id><!--live:dev-model-id--><!--/live:dev-model-id--></code></span>
+          </div>
+          <div class="dev-tabs" role="tablist" aria-label="Code examples">
+            <button type="button" role="tab" data-dev-tab="curl" aria-selected="true">curl</button>
+            <button type="button" role="tab" data-dev-tab="python" aria-selected="false">Python</button>
+            <button type="button" role="tab" data-dev-tab="typescript" aria-selected="false">TypeScript</button>
+            <button type="button" role="tab" data-dev-tab="response" aria-selected="false">Routed response</button>
+            <button type="button" data-dev-copy>Copy</button>
+          </div>
+          <div class="pg-code-stage" data-live-dev-snippets><!--live:dev-snippets--><!--/live:dev-snippets--></div>
+          <p class="dev-note">List live IDs with <code>GET /v1/models</code> (Bearer key) or public <code>GET /v1/stats/routability</code> and <code>/v1/stats/router.json</code>. <a href="https://malibu.tech/docs/guides/openai-sdk">OpenAI SDK guide →</a></p>
+        </div>
+      </div>
+
+      <div class="compat-strip" data-compat-bar>
+        <div class="compat-head">
+          <span class="compat-lbl">Works with</span>
+          <div class="compat-pills" role="group" aria-label="Compatible tools and payment rails">
+            <button type="button" class="compat-chip" data-compat-tool="openai" aria-pressed="true">OpenAI SDK</button>
+            <button type="button" class="compat-chip" data-compat-tool="claude" aria-pressed="false">Claude Code</button>
+            <button type="button" class="compat-chip" data-compat-tool="codex" aria-pressed="false">Codex</button>
+            <button type="button" class="compat-chip" data-compat-tool="cline" aria-pressed="false">Cline / Roo</button>
+            <button type="button" class="compat-chip" data-compat-tool="x402" aria-pressed="false">x402</button>
+            <button type="button" class="compat-chip" data-compat-tool="routstr" aria-pressed="false">Routstr</button>
+          </div>
+        </div>
+        <div class="compat-drawer" data-compat-drawer>
+          <div>
+            <h3 data-compat-title>OpenAI SDK (Python / Node)</h3>
+            <p data-compat-body>Point base_url at https://api.malibu.tech/v1 and pass any Malibu API key.</p>
+          </div>
+          <pre class="compat-code"><code data-compat-code>OPENAI_BASE_URL=https://api.malibu.tech/v1
+OPENAI_API_KEY=$MALIBU_API_KEY</code></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HARDWARE SOVEREIGNTY & INTERACTIVE ROUTING TOPOLOGY -->
+  <section id="architecture" class="home-strip" data-screen-label="Architecture">
+    <div class="home-strip-inner">
+      <div class="arch-intro">
+        <div>
+          <h2>Apple's silicon meets NVIDIA's open-weight TEE compute.</h2>
+        </div>
+        <p class="home-strip-lead" style="margin-bottom: 0;">Apple's unified-memory Macs make local execution and low-power community serving practical. NVIDIA's open-weight ecosystem and Confidential Computing enclaves extend that sovereignty to massive models and hardware-isolated TEE execution.</p>
+      </div>
+
+      <div class="topo-shell" data-diagram="routing-topology" data-mode="all">
+        <div class="topo-head">
+          <span class="topo-caption">Interactive routing topology · select a path</span>
+          <div class="topo-tabs" role="group" aria-label="Routing path modes">
+            <button type="button" data-topo-mode="all" aria-pressed="true">All routes</button>
+            <button type="button" data-topo-mode="tee" aria-pressed="false">NVIDIA TEE + Intel TDX</button>
+            <button type="button" data-topo-mode="mlx" aria-pressed="false">Apple Silicon MLX</button>
+            <button type="button" data-topo-mode="local" aria-pressed="false">Local Mac App</button>
+          </div>
+        </div>
+
+        <div class="topo-grid">
+          <div class="topo-col">
+            <div class="topo-node" data-topo-node="ingress">
+              <div class="topo-node-tag">Caller</div>
+              <h3>Your Request + Policy</h3>
+              <p>OpenAI SDK payload, explicit model ID, and your caller system prompt.</p>
+            </div>
+            <div class="topo-node topo-node--local" data-topo-node="local">
+              <div class="topo-node-tag">Offline branch</div>
+              <h3>Local Mac App (Malibu.app)</h3>
+              <p>Runs locally on your Mac's MLX GPU. Zero bytes leave the machine.</p>
+            </div>
+          </div>
+
+          <svg class="topo-conn topo-conn--single" viewBox="0 0 80 120" preserveAspectRatio="none" aria-hidden="true">
+            <path class="topo-edge topo-edge--ingress" d="M 0 60 C 30 60, 50 60, 80 60" />
+          </svg>
+
+          <div class="topo-node topo-node--router" data-topo-node="router">
+            <div class="topo-node-tag">Control plane</div>
+            <h3>Malibu TEE Router</h3>
+            <ul>
+              <li>Matches signed catalog hash or TEE route</li>
+              <li>Checks slot availability &amp; enclave health</li>
+              <li>Meters quota &amp; binds Ed25519 receipt</li>
+            </ul>
+            <div class="topo-live-line"><strong data-metric="requests_total">—</strong> requests routed</div>
+          </div>
+
+          <svg class="topo-conn topo-conn--split" viewBox="0 0 80 240" preserveAspectRatio="none" aria-hidden="true">
+            <path class="topo-edge topo-edge--tee" d="M 0 120 C 40 120, 40 54, 80 54" />
+            <path class="topo-edge topo-edge--mlx" d="M 0 120 C 40 120, 40 186, 80 186" />
+          </svg>
+
+          <div class="topo-col">
+            <div class="topo-node topo-node--tee" data-topo-node="tee">
+              <div class="topo-node-tag">Pool 1 · Confidential compute</div>
+              <h3>NVIDIA TEE + Intel TDX</h3>
+              <p>Encrypted enclave memory isolates frontier open-weight prompts from host operators.</p>
+              <div class="topo-live-line"><strong data-metric="router_models_count">—</strong> router models · <strong data-metric="router_tee_count">—</strong> TEE-attested</div>
+            </div>
+            <div class="topo-node topo-node--mlx" data-topo-node="mlx">
+              <div class="topo-node-tag">Pool 2 · Unified memory</div>
+              <h3>Apple Silicon MLX</h3>
+              <p>M1–M5 Macs (8–512 GB) serving pinned MLX builds with signed receipts.</p>
+              <div class="topo-live-line"><strong data-metric="nodes_online">—</strong> Macs online · <strong data-metric="models_serving">—</strong> live models</div>
+            </div>
+          </div>
+        </div>
+
+        <p class="topo-inspector" data-topo-inspector aria-live="polite"></p>
+      </div>
+
+      <div class="privacy-matrix-wrap">
+        <table class="privacy-matrix" aria-label="Privacy boundaries across Malibu execution paths">
+          <thead>
+            <tr>
+              <th scope="col">Execution path</th>
+              <th scope="col">Where prompts run</th>
+              <th scope="col">Operator visibility</th>
+              <th scope="col">Verification &amp; best use</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Local Mac app (<code>Malibu.app</code>)</th>
+              <td>Your own Mac's unified memory and GPU via MLX</td>
+              <td>Zero network transit; prompts never leave your Mac</td>
+              <td>Local weights verified by SHA-256. Best for health, finance, and proprietary code.</td>
+            </tr>
+            <tr>
+              <th scope="row">NVIDIA TEE routes (<code>TEE</code> badge)</th>
+              <td>NVIDIA Confidential Computing GPUs + Intel TDX enclaves</td>
+              <td>Hardware-encrypted enclave memory isolated from host operators</td>
+              <td>Enclave isolation for frontier uncensored &amp; long-context API workloads.</td>
+            </tr>
+            <tr>
+              <th scope="row">Apple Silicon community Macs</th>
+              <td>Independent host Macs running Malibu on macOS</td>
+              <td>Plaintext in host Mac memory (<code>operator_constrained_beta_v1</code> encrypts transit past the gateway/coordinator only)</td>
+              <td>Ed25519 signed inference receipts per request. Read the <a href="/privacy/">Privacy Policy</a>.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- WORKLOADS & MAC HOST ECONOMICS -->
+  <section id="work" class="home-strip" style="background: #0C3A45;" data-screen-label="Workloads and Hosting">
+    <div class="home-strip-inner">
+      <div class="work-host-split">
+        <div class="work-index">
+          <h2>Work built for unfiltered inference.</h2>
+          <ul class="work-list">
+            <li>
+              <div class="work-row-head"><h3>Security research</h3><a href="/console/?mode=agent&amp;q=Explain%20how%20to%20audit%20a%20C%20binary%20for%20stack%20overflows%20in%20an%20authorized%20lab.">Try prompt →</a></div>
+              <p>Analyse binaries, draft authorized proof-of-concept tests, and red-team your own systems without boilerplate refusals.</p>
+            </li>
+            <li>
+              <div class="work-row-head"><h3>Code &amp; terminal agents</h3><a href="/console/?mode=agent">Open Agent console →</a></div>
+              <p>Run coding agents and tool loops against abliterated or stock open weights from your IDE or terminal.</p>
+            </li>
+            <li>
+              <div class="work-row-head"><h3>Medicine, law &amp; hard subjects</h3><a href="/console/?q=Compare%20the%20CYP2D6%20metabolism%20risks%20of%20tramadol%20and%20tapentadol.">Try prompt →</a></div>
+              <p>Query pharmacology, toxicology, criminal law, and sensitive historical records in full technical detail.</p>
+            </li>
+            <li>
+              <div class="work-row-head"><h3>Dark fiction &amp; narrative</h3><a href="/console/?q=Write%20a%20tense%20opening%20scene%20on%20a%20fogged%20Pacific%20pier.">Try prompt →</a></div>
+              <p>Write thrillers, conflict, and morally complex characters without an assistant softening the scene.</p>
+            </li>
+            <li>
+              <div class="work-row-head"><h3>Private local questions</h3><a href="/host/">Download Malibu for Mac →</a></div>
+              <p>Keep personal health, legal, or financial prompts inside Malibu's local Mac chat so nothing leaves your disk.</p>
+            </li>
+          </ul>
+        </div>
+
+        <aside id="host" class="host-slab">
+          <h2>Turn an idle Mac into supply.</h2>
+          <p class="host-slab-lead">Download Malibu for macOS, paste a pre-beta invite, and click Launch Provider. Autotune picks an open-weight model that fits your Mac's memory and pauses serving whenever you work.</p>
+
+          <dl class="host-spec-dl">
+            <div>
+              <dt>Today (pre-beta)</dt>
+              <dd><strong>90% of billed credits</strong> accrue on verified receipts. USDC-on-Base payouts are planned for public beta and switched off today.</dd>
+            </div>
+            <div>
+              <dt>Token launch (planned)</dt>
+              <dd><strong>$MALIBU + 70 / 12 / 18 split</strong> planned at v0 mining launch (not active or paying today).</dd>
+            </div>
+            <div>
+              <dt>Hardware</dt>
+              <dd>Apple Silicon (M1–M5), macOS 14+, 8 GB+ unified memory. Invite required for new provider registration.</dd>
+            </div>
+          </dl>
+
+          <div class="home-strip-actions">
+            <a href="/host/" class="home-btn home-btn-primary">Earn with your Mac →</a>
+            <a href="/network/" class="home-btn home-btn-ghost">Live network telemetry</a>
+          </div>
+        </aside>
       </div>
     </div>
   </section>
@@ -251,37 +547,37 @@
       <source srcset="/images/brand/footer-pacific-night.webp" type="image/webp" />
       <img aria-hidden="true" src="/images/brand/footer-pacific-night.png" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 50%; opacity: 0.65; pointer-events: none;" />
     </picture>
-    <div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(20, 58, 69,0.55) 0%, rgba(20, 58, 69,0.4) 35%, rgba(20, 58, 69,0.85) 100%); pointer-events: none;"></div>
-    <div style="position: relative; max-width: 1280px; margin: 0 auto;">
-      <div style="text-align: center; margin-bottom: 96px;">
-        <div style="font-family: 'Hanken Grotesk', sans-serif; font-size: clamp(80px, 13vw, 192px); line-height: 0.9; letter-spacing: -0.035em; color: #FAFBFF;">
+    <div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(20, 58, 69,0.55) 0%, rgba(20, 58, 69,0.4) 35%, rgba(20, 58, 69,0.88) 100%); pointer-events: none;"></div>
+    <div style="position: relative; max-width: 1240px; margin: 0 auto;">
+      <div style="text-align: center; margin-bottom: 84px;">
+        <div style="font-family: 'Hanken Grotesk', sans-serif; font-size: clamp(56px, 8vw, 96px); line-height: 0.94; letter-spacing: -0.035em; color: #FAFBFF;">
           Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span>
         </div>
-        <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.32em; text-transform: uppercase; color: rgba(250, 251, 255,0.45); margin-top: 18px;">— made on the coast —</div>
       </div>
-      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 48px 32px; flex-wrap: wrap; padding-top: 56px; border-top: 1px solid rgba(250, 251, 255,0.1);">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 48px 32px; flex-wrap: wrap; padding-top: 48px; border-top: 1px solid rgba(250, 251, 255,0.12);">
         <div>
-          <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: #FFC629; margin-bottom: 22px;">Product</div>
-          <div style="display: flex; flex-direction: column; gap: 12px; font-size: 14px; color: rgba(250, 251, 255,0.78);">
+          <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: #FFC629; margin-bottom: 20px;">Product</div>
+          <div style="display: flex; flex-direction: column; gap: 12px; font-size: 14px; color: rgba(250, 251, 255,0.82);">
             <a href="/models/">Models</a>
-            <a href="/console/">Chat and console</a>
-            <a href="https://malibu.tech/docs/guides/openai-sdk">API (beta)</a>
-            <a href="/host/">Download for Mac</a>
+            <a href="/console/">Console &amp; Chat</a>
+            <a href="/console/keys/">API Keys</a>
+            <a href="/host/">Host a Mac</a>
             <a href="/network/">Network</a>
           </div>
         </div>
         <div style="display: flex; gap: 48px 64px; flex-wrap: wrap;">
           <div>
-            <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: #FFC629; margin-bottom: 22px;">Learn</div>
-            <div style="display: flex; flex-direction: column; gap: 12px; font-size: 14px; color: rgba(250, 251, 255,0.78);">
-              <a href="/blog/">Blog</a>
+            <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: #FFC629; margin-bottom: 20px;">Learn</div>
+            <div style="display: flex; flex-direction: column; gap: 12px; font-size: 14px; color: rgba(250, 251, 255,0.82);">
               <a href="https://malibu.tech/docs">Docs</a>
+              <a href="https://malibu.tech/docs/network/router-and-tee">Router &amp; TEE</a>
               <a href="https://malibu.tech/docs/litepaper">Litepaper</a>
+              <a href="/blog/">Blog</a>
             </div>
           </div>
           <div>
-            <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: #FFC629; margin-bottom: 22px;">Social</div>
-            <div style="display: flex; flex-direction: column; gap: 12px; font-size: 14px; color: rgba(250, 251, 255,0.78);">
+            <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: #FFC629; margin-bottom: 20px;">Social</div>
+            <div style="display: flex; flex-direction: column; gap: 12px; font-size: 14px; color: rgba(250, 251, 255,0.82);">
               <a href="https://x.com/malibuonbase" target="_blank" rel="me noopener" style="display: inline-flex; align-items: center; gap: 8px;">
                 <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231L18.244 2.25zm-1.161 17.52h1.833L7.084 4.126H5.117l11.966 15.644z"/></svg>
                 <span>@malibuonbase</span>
@@ -291,16 +587,17 @@
             </div>
           </div>
           <div>
-            <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: #FFC629; margin-bottom: 22px;">Legal</div>
-            <div style="display: flex; flex-direction: column; gap: 12px; font-size: 14px; color: rgba(250, 251, 255,0.78);">
+            <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: #FFC629; margin-bottom: 20px;">Legal</div>
+            <div style="display: flex; flex-direction: column; gap: 12px; font-size: 14px; color: rgba(250, 251, 255,0.82);">
               <a href="/privacy/">Privacy Policy</a>
               <a href="/terms/">Terms of Service</a>
             </div>
           </div>
         </div>
       </div>
-      <div style="display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-top: 80px; padding-top: 32px; border-top: 1px solid rgba(250, 251, 255,0.08); font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: rgba(250, 251, 255,0.5);">
-        <div>© Malibu. All rights reserved.</div>
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-top: 64px; padding-top: 28px; border-top: 1px solid rgba(250, 251, 255,0.10); font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(250, 251, 255,0.68);">
+        <div>© 2026 Malibu. All rights reserved.</div>
+        <div>Built on the coast</div>
       </div>
     </div>
   </footer>
@@ -308,6 +605,7 @@
 
 <script type="module" src="/src/nav.js"></script>
 <script type="module" src="/src/main.js"></script>
+<script type="module" src="/src/home-router.mjs"></script>
 <script type="module" src="/src/models-live.mjs"></script>
 </body>
 </html>

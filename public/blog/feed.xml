@@ -3,7 +3,7 @@
   <channel>
     <title>Malibu · Blog</title>
     <link>https://malibu.tech/blog/</link>
-    <description>Network updates, engineering notes, and the ideas behind turning idle Apple Silicon into the world's biggest AI cloud.</description>
+    <description>Engineering notes and network updates on uncensored AI routing, TEE confidential compute, and the Apple Silicon + NVIDIA fleet behind Malibu.</description>
     <language>en-us</language>
     <lastBuildDate>Sat, 01 Aug 2026 00:00:00 GMT</lastBuildDate>
     <atom:link href="https://malibu.tech/blog/feed.xml" rel="self" type="application/rss+xml" />

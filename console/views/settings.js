@@ -84,7 +84,7 @@ export function mount(root, { navigate, toast }) {
         <div class="field">
           <label for="mcp-url">MCP server URL</label>
           <input id="mcp-url" name="mcpServerUrl" type="url" placeholder="https://mcp.example.com/sse" data-mcp-url />
-          <p class="hint" style="margin-top:8px;">Optional connector for external MCP tools (Phase 3 stub).</p>
+          <p class="hint" style="margin-top:8px;">Optional connector for remote MCP tools (Phase 3 stub).</p>
         </div>
       </div>
       <div class="row">

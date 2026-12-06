@@ -626,22 +626,33 @@ function healthStatusText(view) {
 
 function paintHealthSummary(view) {
   if (!view) return;
+  const routerModelsCount = Array.isArray(latestData?.router_models) ? latestData.router_models.length : 0;
+  const hasActiveRouterFeed = view.status === 'error' && routerModelsCount > 0;
   if (els.healthPanel) {
     els.healthPanel.dataset.state =
+      hasActiveRouterFeed ? 'stale' :
       view.status === 'error' ? 'error' :
       view.status === 'stale' ? 'stale' :
       view.isEmpty ? 'empty' : 'live';
   }
-  if (els.healthStatus) els.healthStatus.textContent = healthStatusText(view);
+  if (els.healthStatus) {
+    els.healthStatus.textContent = hasActiveRouterFeed
+      ? 'Apple Silicon feed unavailable'
+      : healthStatusText(view);
+  }
   if (els.healthState) {
-    els.healthState.textContent = stateLabel(view.summary.state);
-    els.healthState.dataset.state = view.summary.state;
+    els.healthState.textContent = hasActiveRouterFeed ? 'Router live' : stateLabel(view.summary.state);
+    els.healthState.dataset.state = hasActiveRouterFeed ? 'degraded' : view.summary.state;
   }
   if (els.healthRoutable) {
-    els.healthRoutable.textContent = view.summary.routable ? 'Ready for buyer requests' : 'No models available right now';
+    els.healthRoutable.textContent = hasActiveRouterFeed
+      ? plural(routerModelsCount, 'router model') + ' live now'
+      : (view.summary.routable ? 'Ready for buyer requests' : 'No models available right now');
   }
   if (els.healthFreshness) {
-    if (view.status === 'error') {
+    if (hasActiveRouterFeed) {
+      els.healthFreshness.textContent = 'Apple Silicon routability feed paused; Malibu Router endpoints remain active.';
+    } else if (view.status === 'error') {
       els.healthFreshness.textContent = 'No health snapshot loaded.';
     } else if (view.status === 'stale' && view.errorMessage) {
       els.healthFreshness.textContent = 'Refresh failed; counters continue independently.';
@@ -720,6 +731,7 @@ function matchesModelFilter(item, filter) {
   if (filter === 'apple_silicon') return item.kind === 'apple_silicon';
   if (filter === 'router') return item.kind === 'router';
   if (filter === 'uncensored') return item.uncensored;
+  if (filter === 'tee') return item.tee;
   return item.modality === filter;
 }
 
@@ -727,7 +739,7 @@ function renderUnifiedModels() {
   if (!els.healthModels) return;
   const all = buildUnifiedModelList();
 
-  const filters = ['all', 'apple_silicon', 'router', 'text', 'image', 'video', 'uncensored'];
+  const filters = ['all', 'apple_silicon', 'router', 'tee', 'text', 'image', 'video', 'uncensored'];
   for (const f of filters) {
     const countEl = document.querySelector(`[data-filter-count="${f}"]`);
     if (countEl) countEl.textContent = String(all.filter((m) => matchesModelFilter(m, f)).length);
@@ -950,6 +962,7 @@ async function fetchOverview({ manual } = {}) {
     latestData = data;
     latestFetchedAt = Date.now();
     paintOverview(data);
+    if (latestHealth) paintHealthSummary(latestHealth);
     setStatus('live', 'Live');
     showBanner('');
     updateUpdatedLabel();

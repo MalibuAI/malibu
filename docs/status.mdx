@@ -65,7 +65,7 @@ Status labels: **Live** runs in production for users; a note in parentheses, suc
 | Payout wallet registration | **Live** | Add a payout address in the Malibu dashboard. Registering does not send funds |
 | USDC-on-Base payouts | **Off (planned for public beta)** | The payout pipeline is built but switched off. No USDC is paid in pre-beta. See [Payments & payouts](/guides/payments) |
 | Off-chain reward ledger | **Preview** | A $MALIBU reward ledger for verified work, shown in the dashboard. Not withdrawable and not a token |
-| Wholesale partner traffic | **Live (partners)** | Selected partners send traffic under postpaid invoicing. Not a public buyer option |
+| Wholesale account traffic | **Live (wholesale accounts)** | Selected enterprise accounts send traffic under postpaid invoicing. Not a public buyer option |
 
 ## Trust and privacy
 
@@ -115,7 +115,7 @@ Full trust boundaries: [Security & trust model](/network/security) and [Trust di
 | `GET https://api.malibu.tech/v1/stats/overview` | **Live**: pool size, tokens, requests, models serving. Cached ~30 s; can return `503 stats_stale` briefly while it refreshes. `/v1/network-stats` is an alias. See [Network stats](/api/network-stats) |
 | `GET https://api.malibu.tech/v1/stats/models`, `/v1/stats/routability`, `/v1/stats/providers` | **Live**: per-model and redacted per-provider routability. No key |
 | `GET https://api.malibu.tech/v1/rate-card` | **Live**: per-model credit rates. No key |
-| `GET https://api.malibu.tech/v1/openrouter/models` | **Live**: OpenRouter-format listing of priced catalog rows. No key |
+| `GET https://api.malibu.tech/v1/stats/router.json` | **Live**: Unified uncensored + TEE router models, modality metadata, and 24h routed volume. No key |
 | `GET https://api.malibu.tech/v1/models` | **Live**: warm models only; **requires** a Bearer token |
 
 ### Snapshot (23 September 2026)
