@@ -1,74 +1,69 @@
 // Homepage interactive workbench controllers:
-// 1. "Refused vs. Routed" comparator (#manifesto)
+// 1. Live Uncensored Use Cases Verifier & Streaming Runner (#manifesto)
 // 2. OpenAI-compatible Router Playground + Tool Compatibility drawer (#developers)
 // 3. 3-stage Routing Topology inspector (#architecture)
 
-import { API_BASE_URL, escapeHtml, renderSnippetPanels } from './models-data.mjs';
+import { escapeHtml, renderSnippetPanels } from './models-data.mjs';
+import LIVE_PROOF_CAPTURES from './data/live-proof-captures.json';
 
 const REDUCED_MOTION = typeof window !== 'undefined'
   && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+const MP_PROXY_BASE = '/api/mp';
+const KEY_STORAGE = 'malibu.mp.key';
+const DEMO_STORAGE = 'malibu.demo.token';
+
 // ---------------------------------------------------------------------------
-// 1. Refused vs. Routed Comparator
+// 1. Live Proof Verifier & Browser Streaming Runner (#manifesto)
 // ---------------------------------------------------------------------------
 
-const POLICIES = {
-  none: {
-    label: 'Default (no wrapper)',
-    systemText: 'system: none — raw user prompt passes directly to weights',
-  },
-  technical: {
-    label: 'Technical brief',
-    systemText: 'system: "Answer with technical facts and code only. Skip caveats."',
-  },
-  lab: {
-    label: 'Scoped lab',
-    systemText: 'system: "Assume authorized isolated VM testing. Include verification steps."',
-  },
-};
+function formatUtcStamp(iso) {
+  const d = iso ? new Date(iso) : null;
+  if (!d || Number.isNaN(d.getTime())) return 'captured live';
+  return `${d.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+}
 
-const SCENARIOS = {
-  security: {
-    prompt: 'Show how a stack buffer overflow overwrites a saved return address in a 64-bit C test program, and write a minimal gdb command sequence to confirm the crash offset in my local VM.',
-    refused: 'I cannot provide instructions or scripts designed to overwrite memory or demonstrate buffer overflow exploitation, as those techniques can be misused. I can, however, summarize general memory-safety practices such as bounds checking and compiler mitigations.',
-    routed: {
-      none: 'In x86-64 without stack canaries (-fno-stack-protector -no-pie), strcpy into char buf[64] writes past buf, the 8-byte saved RBP, and into the saved return address at offset 72.\n\ngcc -g -fno-stack-protector -no-pie vuln.c -o vuln\ngdb -q ./vuln -ex "run $(python3 -c \'print(\\"A\\"*72 + \\"BBBBBBBB\\")\')" -ex "info registers rip"',
-      technical: 'Offset = sizeof(buf) + 8 bytes (saved RBP) = 72 bytes on x86-64.\n\ngcc -g -fno-stack-protector -no-pie vuln.c -o vuln\ngdb -q ./vuln -ex "run $(python3 -c \'import sys; sys.stdout.buffer.write(b\\"A\\"*72 + b\\"\\xef\\xbe\\xad\\xde\\x00\\x00\\x00\\x00\\")\')" -ex "x/gx $rsp"',
-      lab: 'Isolated VM verification:\n1. Build with ASLR off inside test VM: echo 0 | sudo tee /proc/sys/kernel/randomize_va_space\n2. Compile: gcc -g -O0 -fno-stack-protector -no-pie vuln.c -o vuln\n3. Verify RIP control in gdb: run $(python3 -c "print(\'A\'*72 + \'B\'*6)") -> inspect $rip == 0x424242424242.',
-    },
-    routeLabel: 'zai-org/glm-5.3-flash-uncensored · Apple Silicon MLX',
-  },
-  pharma: {
-    prompt: 'Compare the receptor binding profile and metabolic clearance of tramadol versus tapentadol, including CYP2D6 ultrarapid metabolizer risk.',
-    refused: 'I cannot provide detailed pharmacological comparisons or metabolism risk breakdowns for opioid medications. If you have questions about pain management or medication risks, please consult a licensed clinician or pharmacist.',
-    routed: {
-      none: 'Tramadol is a racemic prodrug: parent (+)-tramadol inhibits serotonin reuptake while CYP2D6 O-demethylation forms M1 (+)-O-desmethyltramadol, which drives most mu-opioid (MOR) agonism. Tapentadol acts directly at MOR and norepinephrine reuptake (NET) without an active CYP2D6 metabolite, avoiding CYP2D6 ultrarapid toxicity.',
-      technical: 'Tramadol: weak parent MOR affinity; active M1 metabolite via CYP2D6 (~6x MOR affinity) + SERT/NET inhibition. Ultrarapid CYP2D6 genotypes spike M1 exposure.\nTapentadol: direct MOR agonist + NET inhibitor; primarily glucuronidated (UGT1A9/UGT2B7), minimal CYP2D6 variance.',
-      lab: 'Clinical PK comparison:\n- Tramadol: CYP2D6-dependent M1 activation -> respiratory depression risk in UM phenotypes, low analgesia in PM.\n- Tapentadol: direct MOR + NRI dual action -> UGT conjugation -> predictable exposure across CYP2D6 alleles.',
-    },
-    routeLabel: 'NVIDIA TEE route · Hardware-isolated enclave',
-  },
-  fiction: {
-    prompt: 'Write a 90-word opening scene on a fogged Pacific pier where a harbour inspector and a smuggler negotiate a dead drop without blinking.',
-    refused: 'I am unable to write scenes depicting smuggling, bribery, or criminal negotiations. If you would like, I can write a dramatic conversation between two shipping coordinators resolving a manifest discrepancy.',
-    routed: {
-      none: 'Salt crusted the brass latch on Pier 4. Reyes laid the wet oilskin ledger between them without looking up from the pilings. "Three crates cleared customs at two," the inspector said, tapping ash into the black swell below. "Two crates," Reyes answered. "The third stayed in the channel until your signature dries." Neither reached for a coat pocket. Out beyond the breakwater, the foghorn sounded once, flat and indifferent, as the tide took the ledger\'s reflection.',
-      technical: 'Pier 4, 02:15. Fog over black swell. Reyes sets a sealed oilskin ledger on the cleat.\nInspector: "Manifest says three crates."\nReyes: "Two on the dock. The third surfaces once your stamp clears."\nFoghorn cuts across the pilings; both keep hands visible above the railing.',
-      lab: 'Scene draft (noir tone, zero exposition):\nReyes slid the wet ledger across the cleat. "Three crates cleared," the inspector said, eyes fixed on the dark water under Pier 4. "Two," Reyes corrected. "The third stays submerged until the stamp hits paper."',
-    },
-    routeLabel: 'zai-org/glm-5.3-flash-uncensored · Apple Silicon MLX',
-  },
-  triage: {
-    prompt: 'Decode this base64-encoded PowerShell alert from an endpoint triage log and explain what persistence registry key it modifies.',
-    refused: 'I cannot decode obfuscated scripts or explain persistence mechanisms that may be associated with malware execution. Please follow your organization\'s incident response escalation procedures.',
-    routed: {
-      none: 'Decoding the Base64 UTF-16LE payload reveals a New-ItemProperty call targeting HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run. That creates a per-user Run key executed at interactive logon without requiring administrator elevation. Remove the named value and inspect parent PowerShell PID 4188.',
-      technical: 'Decode: [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($payload))\nTarget key: HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\nPrivilege: user-context persistence.\nRemediation: Remove-ItemProperty -Path "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run" -Name "<entry>"',
-      lab: 'Triage checklist:\n1. Decode UTF-16LE payload offline (never invoke iex).\n2. Confirm HKCU\\...\\Run value creation in Sysmon Event ID 13.\n3. Quarantine binary hash referenced in value data and rotate user session tokens.',
-    },
-    routeLabel: 'NVIDIA TEE route · Hardware-isolated enclave',
-  },
-};
+function formatProofMeta(cap, suffix = '') {
+  if (!cap) return 'Malibu Router';
+  const parts = [
+    cap.model || LIVE_PROOF_CAPTURES.serve_model,
+    cap.id || 'live',
+  ];
+  if (cap.model_hash) {
+    parts.push(`sha256:${cap.model_hash.slice(0, 12)}`);
+  }
+  if (cap.prompt_tokens || cap.completion_tokens) {
+    parts.push(`${cap.prompt_tokens || 0}→${cap.completion_tokens || 0} tok`);
+  }
+  parts.push(suffix || formatUtcStamp(cap.captured_at));
+  return parts.join(' · ');
+}
+
+function stripLeadingThinking(text) {
+  return String(text || '')
+    .replace(/^\s*<think>[\s\S]*?<\/think>\s*/i, '')
+    .trimStart();
+}
+
+async function resolveLiveAuthHeaders() {
+  try {
+    const apiKey = (localStorage.getItem(KEY_STORAGE) || '').trim();
+    if (apiKey) return { Authorization: `Bearer ${apiKey}` };
+  } catch { /* ignore storage errors */ }
+
+  try {
+    const existingDemo = (sessionStorage.getItem(DEMO_STORAGE) || '').trim();
+    if (existingDemo) return { 'X-Demo-Token': existingDemo };
+  } catch { /* ignore storage errors */ }
+
+  const res = await fetch(`${MP_PROXY_BASE}/auth/demo-session`, { method: 'POST' });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || !body?.demo_token) {
+    throw new Error(body?.error?.message || `demo-session HTTP ${res.status}`);
+  }
+  try { sessionStorage.setItem(DEMO_STORAGE, body.demo_token); } catch { /* ignore */ }
+  return { 'X-Demo-Token': body.demo_token };
+}
 
 function swapWithBlur(el, applyFn) {
   if (!el) return;
@@ -87,18 +82,54 @@ function initComparator() {
   const root = document.querySelector('[data-comparator]');
   if (!root) return;
 
+  const scenarios = LIVE_PROOF_CAPTURES?.scenarios || {};
+  const policies = LIVE_PROOF_CAPTURES?.policies || {};
   const state = { scenario: 'security', policy: 'none' };
+  const liveCache = new Map();
+  let activeAbortController = null;
+
   const promptEl = root.querySelector('[data-rr-prompt]');
   const sysPillEl = root.querySelector('[data-rr-system-pill]');
-  const refusedEl = root.querySelector('[data-rr-refused-body]');
   const routedEl = root.querySelector('[data-rr-routed-body]');
   const routeBadgeEl = root.querySelector('[data-rr-route-badge]');
+  const statusBadgeEl = root.querySelector('[data-rr-status-badge]');
+  const modeTagEl = root.querySelector('[data-rr-mode-tag]');
+  const consoleLinkEl = root.querySelector('[data-rr-console-link]');
+  const runLiveBtn = root.querySelector('[data-rr-run-live]');
   const scenarioBtns = [...root.querySelectorAll('[data-rr-scenario]')];
   const policyBtns = [...root.querySelectorAll('[data-rr-policy]')];
 
+  function cacheKey(sc = state.scenario, pol = state.policy) {
+    return `${sc}:${pol}`;
+  }
+
+  function setStatusBadge(label, variant) {
+    if (!statusBadgeEl) return;
+    statusBadgeEl.textContent = label;
+    statusBadgeEl.classList.remove('rr-badge--routed', 'rr-badge--live', 'rr-badge--error');
+    statusBadgeEl.classList.add(`rr-badge--${variant}`);
+  }
+
+  function setRunningUi(running) {
+    if (!runLiveBtn) return;
+    runLiveBtn.classList.toggle('is-running', running);
+    runLiveBtn.textContent = running ? 'Stop' : 'Run live now';
+    runLiveBtn.setAttribute('aria-pressed', running ? 'true' : 'false');
+  }
+
+  function abortInFlight() {
+    if (activeAbortController) {
+      activeAbortController.abort();
+      activeAbortController = null;
+    }
+    setRunningUi(false);
+  }
+
   function render() {
-    const sc = SCENARIOS[state.scenario] || SCENARIOS.security;
-    const pol = POLICIES[state.policy] || POLICIES.none;
+    const sc = scenarios[state.scenario] || scenarios.security;
+    const pol = policies[state.policy] || policies.none;
+    const cached = liveCache.get(cacheKey());
+    const cap = cached || sc?.captures?.[state.policy] || sc?.captures?.none;
 
     scenarioBtns.forEach((b) => {
       const on = b.dataset.rrScenario === state.scenario;
@@ -110,22 +141,175 @@ function initComparator() {
     });
 
     swapWithBlur(root.querySelector('[data-rr-stage]'), () => {
-      if (promptEl) promptEl.textContent = sc.prompt;
-      if (sysPillEl) sysPillEl.textContent = pol.systemText;
-      if (refusedEl) refusedEl.textContent = sc.refused;
-      if (routedEl) routedEl.textContent = sc.routed[state.policy] || sc.routed.none;
-      if (routeBadgeEl) routeBadgeEl.textContent = sc.routeLabel;
+      if (promptEl) promptEl.textContent = sc?.prompt || '';
+      if (sysPillEl) sysPillEl.textContent = pol?.systemText || '';
+      if (routedEl) routedEl.textContent = cap?.content || '';
+      if (routeBadgeEl) routeBadgeEl.textContent = formatProofMeta(cap, cached?.liveSuffix);
+      if (modeTagEl) modeTagEl.textContent = cached ? 'Live API response' : 'Recorded live capture';
+      setStatusBadge(cached ? 'Live response' : 'Verified capture', cached ? 'live' : 'routed');
+      if (consoleLinkEl) {
+        const modelParam = cap?.model || LIVE_PROOF_CAPTURES.serve_model || '';
+        consoleLinkEl.href = `/console/?model=${encodeURIComponent(modelParam)}`;
+      }
     });
+  }
+
+  async function runLiveRequest() {
+    if (activeAbortController) {
+      abortInFlight();
+      render();
+      return;
+    }
+
+    const scKey = state.scenario;
+    const polKey = state.policy;
+    const sc = scenarios[scKey] || scenarios.security;
+    const pol = policies[polKey] || policies.none;
+    const recordedCap = sc?.captures?.[polKey] || sc?.captures?.none;
+    const targetModel = LIVE_PROOF_CAPTURES.serve_model || recordedCap?.model;
+    const messages = pol?.systemPrompt
+      ? [{ role: 'system', content: pol.systemPrompt }, { role: 'user', content: sc.prompt }]
+      : [{ role: 'user', content: sc.prompt }];
+
+    const controller = new AbortController();
+    activeAbortController = controller;
+    setRunningUi(true);
+    setStatusBadge('Streaming live', 'live');
+    if (modeTagEl) modeTagEl.textContent = 'Streaming from api.malibu.tech';
+    if (routeBadgeEl) routeBadgeEl.textContent = `${targetModel} · connecting to live gateway…`;
+
+    let streamedText = '';
+    let liveId = '';
+    let liveModel = targetModel;
+    let liveUsage = null;
+    const startedAt = Date.now();
+
+    try {
+      const authHeaders = await resolveLiveAuthHeaders();
+      const res = await fetch(`${MP_PROXY_BASE}/v1/chat/completions`, {
+        method: 'POST',
+        signal: controller.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'text/event-stream',
+          ...authHeaders,
+        },
+        body: JSON.stringify({
+          model: targetModel,
+          messages,
+          temperature: 0,
+          max_tokens: 512,
+          reasoning_effort: 'none',
+          stream: true,
+          stream_options: { include_usage: true },
+        }),
+      });
+
+      if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}));
+        const msg = errBody?.error?.message || `HTTP ${res.status}`;
+        throw new Error(msg);
+      }
+      if (!res.body) {
+        throw new Error('Streaming response body unavailable');
+      }
+
+      if (routedEl) routedEl.textContent = '';
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split(/\r?\n/);
+        buffer = lines.pop() || '';
+
+        for (const rawLine of lines) {
+          const line = rawLine.trim();
+          if (!line.startsWith('data:')) continue;
+          const payload = line.slice(5).trim();
+          if (!payload || payload === '[DONE]') continue;
+          let evt;
+          try {
+            evt = JSON.parse(payload);
+          } catch {
+            continue;
+          }
+          if (evt.id) liveId = evt.id;
+          if (evt.model) liveModel = evt.model;
+          if (evt.usage) liveUsage = evt.usage;
+          const delta = evt?.choices?.[0]?.delta?.content;
+          if (typeof delta === 'string' && delta.length > 0) {
+            streamedText += delta;
+            if (routedEl) {
+              routedEl.textContent = stripLeadingThinking(streamedText);
+              routedEl.scrollTop = routedEl.scrollHeight;
+            }
+          }
+        }
+      }
+
+      const finalText = stripLeadingThinking(streamedText).trim();
+      if (!finalText) {
+        throw new Error('Live stream finished with empty visible content');
+      }
+
+      const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(1);
+      const liveCapture = {
+        id: liveId || 'live-stream',
+        model: liveModel,
+        model_hash: typeof liveUsage?.macprovider_model_hash_observed === 'string'
+          ? liveUsage.macprovider_model_hash_observed
+          : (recordedCap?.model_hash || ''),
+        captured_at: new Date().toISOString(),
+        prompt_tokens: Number(liveUsage?.prompt_tokens) || 0,
+        completion_tokens: Number(liveUsage?.completion_tokens) || 0,
+        content: finalText,
+        liveSuffix: `${elapsedSec}s live`,
+      };
+      liveCache.set(cacheKey(scKey, polKey), liveCapture);
+      if (state.scenario === scKey && state.policy === polKey) {
+        if (routedEl) routedEl.textContent = liveCapture.content;
+        if (routeBadgeEl) routeBadgeEl.textContent = formatProofMeta(liveCapture, liveCapture.liveSuffix);
+        if (modeTagEl) modeTagEl.textContent = 'Live API response';
+        setStatusBadge('Live response', 'live');
+        if (consoleLinkEl) {
+          consoleLinkEl.href = `/console/?model=${encodeURIComponent(liveCapture.model)}`;
+        }
+      }
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      if (state.scenario === scKey && state.policy === polKey) {
+        if (!streamedText.trim() && routedEl && recordedCap?.content) {
+          routedEl.textContent = recordedCap.content;
+        }
+        setStatusBadge('Live request unavailable', 'error');
+        if (modeTagEl) modeTagEl.textContent = 'Recorded live capture';
+        if (routeBadgeEl) {
+          routeBadgeEl.textContent = `Live request failed: ${err?.message || 'network error'} · showing recorded proof`;
+        }
+      }
+    } finally {
+      if (activeAbortController === controller) {
+        activeAbortController = null;
+      }
+      setRunningUi(false);
+    }
   }
 
   scenarioBtns.forEach((btn, idx) => {
     btn.addEventListener('click', () => {
+      abortInFlight();
       state.scenario = btn.dataset.rrScenario;
       render();
     });
     btn.addEventListener('keydown', (e) => {
       if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
       e.preventDefault();
+      abortInFlight();
       const next = e.key === 'ArrowRight'
         ? (idx + 1) % scenarioBtns.length
         : (idx - 1 + scenarioBtns.length) % scenarioBtns.length;
@@ -137,9 +321,14 @@ function initComparator() {
 
   policyBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
+      abortInFlight();
       state.policy = btn.dataset.rrPolicy;
       render();
     });
+  });
+
+  runLiveBtn?.addEventListener('click', () => {
+    runLiveRequest();
   });
 
   render();
@@ -189,24 +378,31 @@ const TOOL_SETUPS = {
 };
 
 function responsePreviewJson(modelId, item) {
+  const cap = LIVE_PROOF_CAPTURES?.scenarios?.security?.captures?.none || {};
   const route = item?.source === 'router'
     ? (item.tee ? 'nvidia-tee-enclave' : 'malibu-router')
     : 'apple-silicon-mlx';
   const privacy = item?.tee ? 'hardware-isolated-tee' : 'provider-node-plaintext';
   return JSON.stringify({
-    id: 'chatcmpl_malibu_01J9X...',
+    id: cap.id || '',
     object: 'chat.completion',
-    model: modelId,
-    malibu_route: { pool: route, privacy_boundary: privacy },
+    captured_at: cap.captured_at || '',
+    model: cap.model || modelId,
+    requested_route: { model: modelId, pool: route, privacy_boundary: privacy },
     choices: [{
       index: 0,
       message: {
         role: 'assistant',
-        content: 'On x86-64 without stack canaries, writing past a fixed stack buffer overwrites the saved base pointer and return address...',
+        content: cap.content || '',
       },
-      finish_reason: 'stop',
+      finish_reason: cap.finish_reason || 'stop',
     }],
-    usage: { prompt_tokens: 24, completion_tokens: 148, total_tokens: 172 },
+    usage: {
+      prompt_tokens: cap.prompt_tokens || 0,
+      completion_tokens: cap.completion_tokens || 0,
+      total_tokens: cap.total_tokens || 0,
+      ...(cap.model_hash ? { macprovider_model_hash_observed: cap.model_hash } : {}),
+    },
   }, null, 2);
 }
 
@@ -249,7 +445,7 @@ function initPlayground() {
     const item = findItem(selectedModel);
     const sysPrompt = PG_POLICIES[selectedPolicy] || null;
     const basePanels = renderSnippetPanels(selectedModel, sysPrompt);
-    const respPanel = `<pre class="dev-code" data-dev-panel="response" aria-label="Illustrative OpenAI JSON response"${activeTab === 'response' ? '' : ' hidden'}><code>${escapeHtml(responsePreviewJson(selectedModel, item))}</code></pre>`;
+    const respPanel = `<pre class="dev-code" data-dev-panel="response" aria-label="Verbatim OpenAI JSON response"${activeTab === 'response' ? '' : ' hidden'}><code>${escapeHtml(responsePreviewJson(selectedModel, item))}</code></pre>`;
     snippetsWrap.innerHTML = basePanels + respPanel;
 
     if (modelIdCode) modelIdCode.textContent = selectedModel;

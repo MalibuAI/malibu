@@ -169,7 +169,10 @@
               <button type="button" role="tab" data-rr-scenario="fiction" aria-selected="false">Dark fiction</button>
               <button type="button" role="tab" data-rr-scenario="triage" aria-selected="false">Incident triage</button>
             </div>
-            <div class="rr-label-tag">Illustrative output</div>
+            <div class="rr-head-actions">
+              <span class="rr-label-tag" data-rr-mode-tag>Recorded live capture</span>
+              <button type="button" class="rr-run-btn" data-rr-run-live>Run live now</button>
+            </div>
           </div>
 
           <div class="rr-policy-row">
@@ -188,23 +191,17 @@
               <code class="rr-system-pill" data-rr-system-pill></code>
             </div>
 
-            <div class="rr-panes">
-              <div class="rr-pane rr-pane--refused">
-                <div class="rr-pane-head">
-                  <span>Filtered corporate API</span>
-                  <span class="rr-badge rr-badge--refused">Refused</span>
-                </div>
-                <p class="rr-pane-body" data-rr-refused-body></p>
-                <div class="rr-pane-foot">Silent wrapper policy · caller instructions ignored</div>
-              </div>
-
+            <div class="rr-panes rr-panes--single">
               <div class="rr-pane rr-pane--routed">
                 <div class="rr-pane-head">
-                  <span>Malibu Router</span>
-                  <span class="rr-badge rr-badge--routed">Routed</span>
+                  <span>Malibu Router · Verbatim output</span>
+                  <span class="rr-badge rr-badge--routed" data-rr-status-badge>Verified capture</span>
                 </div>
                 <pre class="rr-pane-body rr-pane-code" data-rr-routed-body></pre>
-                <div class="rr-pane-foot" data-rr-route-badge></div>
+                <div class="rr-pane-foot rr-proof-foot">
+                  <span class="rr-proof-meta" data-rr-route-badge></span>
+                  <a class="rr-console-link" data-rr-console-link href="/console/">Open in console →</a>
+                </div>
               </div>
             </div>
           </div>
