@@ -2,7 +2,7 @@
 // router volume. Both feeds are disjoint by design; when the router feed is
 // unavailable or malformed, the base overview snapshot is returned unchanged.
 
-export const DEFAULT_ROUTER_STATS_URL = 'https://x402.malibu.tech/v1/router-stats.json';
+export const DEFAULT_ROUTER_STATS_URL = 'https://api.malibu.tech/v1/stats/router.json';
 
 function nonNegativeInt(value) {
   const n = Number(value);
