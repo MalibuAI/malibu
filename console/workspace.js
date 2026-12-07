@@ -1,6 +1,7 @@
 import * as dashboard from './views/dashboard.js';
 import * as models from './views/models.js';
 import * as balance from './views/balance.js';
+import * as affiliates from './views/affiliates.js';
 import * as keys from './views/keys.js';
 import * as activity from './views/activity.js';
 import * as limits from './views/limits.js';
@@ -12,6 +13,8 @@ const VIEWS = {
   dashboard,
   models,
   balance,
+  affiliates,
+  referrals: affiliates,
   keys,
   activity,
   limits,

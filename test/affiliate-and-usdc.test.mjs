@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import test from 'node:test';
+
+import {
+  REFERRAL_STORAGE_KEY,
+  REFERRAL_WINDOW_MS,
+  captureFirstTouchReferral,
+  extractRefFromSearch,
+  markReferralAttributed,
+  normalizeReferralSlug,
+  readStoredReferral,
+} from '../src/referral-attribution.mjs';
+import { encodeQRMatrix, renderQRSvg } from '../src/qr-svg.mjs';
+import {
+  canWithdrawSummary,
+  encodeErc20TransferCalldata,
+  formatUsd,
+  usdcToUnits,
+} from '../console/views/balance-helpers.mjs';
+import { computeAffiliateProjection } from '../src/affiliate-page.mjs';
+
+function makeMemoryStorage() {
+  const map = new Map();
+  return {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => { map.set(k, String(v)); },
+    removeItem: (k) => { map.delete(k); },
+  };
+}
+
+test('referral attribution enforces 90-day first-touch and rejects reserved slugs', () => {
+  assert.equal(normalizeReferralSlug('DRJ'), 'drj');
+  assert.equal(normalizeReferralSlug('console'), '');
+  assert.equal(normalizeReferralSlug('a'), '');
+  assert.equal(normalizeReferralSlug('bad--slug'), '');
+  assert.equal(extractRefFromSearch('?foo=1&ref=Alex_99'), 'alex_99');
+
+  const storage = makeMemoryStorage();
+  const doc = { cookie: '' };
+  const clicks = [];
+  const fetchFn = async (url, opts) => { clicks.push({ url, body: JSON.parse(opts.body) }); return { ok: true }; };
+  const t0 = Date.UTC(2026, 11, 1, 12, 0, 0);
+
+  const first = captureFirstTouchReferral({
+    search: '?ref=drj',
+    pathname: '/models/',
+    nowMs: t0,
+    storage,
+    doc,
+    fetchFn,
+  });
+  assert.equal(first?.code, 'drj');
+  assert.equal(clicks.length, 1);
+  assert.equal(clicks[0].body.code, 'drj');
+  assert.ok(doc.cookie.includes('malibu_ref=drj'));
+
+  // Subsequent visit with different ?ref within 90 days must keep first-touch ("drj").
+  const second = captureFirstTouchReferral({
+    search: '?ref=otheruser',
+    pathname: '/',
+    nowMs: t0 + 10 * 86400 * 1000,
+    storage,
+    doc,
+    fetchFn,
+  });
+  assert.equal(second?.code, 'drj');
+  assert.equal(clicks.length, 1);
+
+  // Marking attributed persists flag cleanly.
+  const marked = markReferralAttributed({ storage, cookieStr: doc.cookie, nowMs: t0 + 1000 });
+  assert.equal(marked?.attributed, true);
+
+  // Past 90 days resets and captures new referral code.
+  const expiredDoc = { cookie: '' };
+  const third = captureFirstTouchReferral({
+    search: '?ref=newcreator',
+    pathname: '/',
+    nowMs: t0 + REFERRAL_WINDOW_MS + 60_000,
+    storage,
+    doc: expiredDoc,
+    fetchFn,
+  });
+  assert.equal(third?.code, 'newcreator');
+  assert.equal(clicks.length, 2);
+  assert.equal(readStoredReferral({ storage, nowMs: t0 + REFERRAL_WINDOW_MS + 120_000 })?.code, 'newcreator');
+});
+
+test('QR SVG encoder renders valid matrix with finder patterns for 42-char Base address', () => {
+  const addr = '0x742d35Cc6634C0532925a3b844Bc9e7595f2bD6e';
+  const matrix = encodeQRMatrix(addr);
+  const n = matrix.length;
+  assert.equal(n, 29); // Version 3 (29x29) holds 42-byte EVM address cleanly.
+  assert.equal(matrix[0][0], 1);
+  assert.equal(matrix[0][6], 1);
+  assert.equal(matrix[1][1], 0);
+  assert.equal(matrix[3][3], 1);
+  assert.equal(matrix[n - 1][0], 1);
+  assert.equal(matrix[0][n - 1], 1);
+
+  const svg = renderQRSvg(addr, { size: 164, label: 'Base address' });
+  assert.ok(svg.startsWith('<svg '));
+  assert.ok(svg.includes('<path d="M'));
+  assert.ok(svg.includes('aria-label="Base address"'));
+});
+
+test('USDC transfer ABI encoding and withdrawal eligibility helpers', () => {
+  assert.equal(usdcToUnits('12.5'), 12_500_000n);
+  assert.equal(formatUsd('12.500000'), '$12.50');
+  const calldata = encodeErc20TransferCalldata('0x742d35Cc6634C0532925a3b844Bc9e7595f2bD6e', 25_000_000n);
+  assert.equal(calldata.length, 2 + 8 + 64 + 64);
+  assert.ok(calldata.startsWith('0xa9059cbb000000000000000000000000742d35cc6634c0532925a3b844bc9e7595f2bd6e'));
+
+  assert.equal(canWithdrawSummary({ node_provider_eligible: true, affiliate_available_credits: 0 }), true);
+  assert.equal(canWithdrawSummary({ node_provider_eligible: false, affiliate_available_credits: 10_000_000 }), true);
+  assert.equal(canWithdrawSummary({ node_provider_eligible: false, affiliate_available_credits: 0 }), false);
+});
+
+test('Affiliate projection math computes Starter vs Partner rates and +10% credit bonus', () => {
+  const starter = computeAffiliateProjection({ users: 4, spend: 100, routedPct: 0, tier: 'starter' });
+  assert.equal(starter.effectiveRatePct, 10);
+  assert.equal(Math.round(starter.monthlyUsdc), 40);
+  assert.equal(Math.round(starter.monthlyCredit), 44);
+
+  const partner = computeAffiliateProjection({ users: 10, spend: 100, routedPct: 50, tier: 'partner' });
+  assert.equal(partner.effectiveRatePct, 15);
+  assert.equal(Math.round(partner.monthlyUsdc), 150);
+  assert.equal(Math.round(partner.yearlyUsdc), 1800);
+});
+
+test('Billing view is 100% Base USDC native (no Stripe/Card checkout) and /affiliate page uses local assets', () => {
+  const root = resolve(import.meta.dirname, '..');
+  const balanceJs = readFileSync(resolve(root, 'console/views/balance.js'), 'utf8');
+  assert.ok(!/Stripe coming soon|Credit \/ Debit Card/i.test(balanceJs), 'balance.js must not include Stripe/Card UI');
+  assert.ok(balanceJs.includes('I understand. I will only send USDC on the Base network.'));
+
+  const affHtml = readFileSync(resolve(root, 'affiliate/index.html'), 'utf8');
+  assert.ok(affHtml.includes('/images/brand/hero-malibu-bay.png'), 'affiliate/index.html must use local /images/brand assets');
+  assert.ok(!affHtml.includes('IP/device fingerprints'), 'affiliate/index.html must state real self-referral controls');
+  assert.ok(affHtml.includes('/src/affiliate-page.mjs'));
+});
