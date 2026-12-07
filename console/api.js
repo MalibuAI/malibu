@@ -203,7 +203,7 @@ export async function topUpBalance(amount, payment) {
   return j;
 }
 
-export async function createDepositIntent({ mode = 'address', senderAddress = '', amount = '10' } = {}) {
+export async function createDepositIntent({ mode = 'address', senderAddress = '', amount = '10', senderSignature = '', tsUtc = 0 } = {}) {
   const r = await fetch(`${BASE}/v1/balance/deposit-intent`, {
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
@@ -211,6 +211,8 @@ export async function createDepositIntent({ mode = 'address', senderAddress = ''
       mode,
       ...(senderAddress ? { sender_address: senderAddress } : {}),
       amount: String(amount || '10'),
+      ...(senderSignature ? { sender_signature: senderSignature } : {}),
+      ...(tsUtc ? { ts_utc: Number(tsUtc) } : {}),
     }),
   });
   const j = await readJSON(r);
@@ -218,7 +220,7 @@ export async function createDepositIntent({ mode = 'address', senderAddress = ''
   return j;
 }
 
-export async function submitDepositTx({ intentId = '', txHash, signature = '' }) {
+export async function submitDepositTx({ intentId = '', txHash, signature = '', tsUtc = 0 }) {
   const r = await fetch(`${BASE}/v1/balance/deposit-tx`, {
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
@@ -226,6 +228,7 @@ export async function submitDepositTx({ intentId = '', txHash, signature = '' })
       ...(intentId ? { intent_id: intentId } : {}),
       tx_hash: txHash,
       ...(signature ? { signature } : {}),
+      ...(tsUtc ? { ts_utc: Number(tsUtc) } : {}),
     }),
   });
   const j = await readJSON(r);

@@ -384,7 +384,10 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       badge.className = 'badge soon';
     }
 
-    if (!eligible && affPending === 0) {
+    const payoutsEnabled = sum.payouts_enabled !== false;
+    if (!payoutsEnabled) {
+      desc.textContent = 'Base USDC withdrawal payouts are temporarily paused while automated settlement is offline. Your earned balance remains intact.';
+    } else if (!eligible && affPending === 0) {
       desc.innerHTML = 'Deposited inference USDC is non-withdrawable. Run an <a href="/host/">Apple Silicon or NVIDIA node</a> or <button type="button" class="linkish" data-open-affiliates>earn Affiliate USDC</button> to unlock Base withdrawals.';
     } else {
       desc.textContent = `Minimum withdrawal: ${formatUsd(sum.min_withdrawal_usdc || 10)} · Zero gas fees.`;
@@ -400,7 +403,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     if (!withdrawInput.value && totalReady > 0) withdrawInput.value = maxUsdc;
 
     const reviewBtn = el('review-withdraw');
-    reviewBtn.disabled = !eligible || totalReady <= 0;
+    reviewBtn.disabled = !payoutsEnabled || !eligible || totalReady <= 0;
 
     const recent = sum.recent_withdrawals || [];
     if (recent.length) {
@@ -452,10 +455,62 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     const [from] = await wallet.request({ method: 'eth_requestAccounts' });
     await ensureBaseChain(wallet);
 
+    const payTo = lastBalance?.deposit_address;
+    const verifyingContract = lastBalance?.verifying_contract;
+    const accountId = lastBalance?.account_id;
+    if (!payTo || !verifyingContract || !accountId) {
+      throw new Error('Base deposit verification metadata is unavailable right now. Refresh and try again.');
+    }
+
+    const tsUtc = Math.floor(Date.now() / 1000);
+    const typedData = {
+      types: {
+        EIP712Domain: [
+          { name: 'name', type: 'string' },
+          { name: 'version', type: 'string' },
+          { name: 'chainId', type: 'uint256' },
+          { name: 'verifyingContract', type: 'address' },
+        ],
+        WalletDepositIntent: [
+          { name: 'accountId', type: 'string' },
+          { name: 'sender', type: 'address' },
+          { name: 'payTo', type: 'address' },
+          { name: 'amountUnits', type: 'uint256' },
+          { name: 'tsUtc', type: 'uint64' },
+        ],
+      },
+      primaryType: 'WalletDepositIntent',
+      domain: {
+        name: 'malibu-payout',
+        version: '1',
+        chainId: BASE_CHAIN_ID,
+        verifyingContract,
+      },
+      message: {
+        accountId,
+        sender: from,
+        payTo,
+        amountUnits: units.toString(),
+        tsUtc,
+      },
+    };
+
+    sayDeposit('Sign wallet ownership proof in your wallet (zero gas)…');
+    const senderSignature = await wallet.request({
+      method: 'eth_signTypedData_v4',
+      params: [from, JSON.stringify(typedData)],
+    });
+
     sayDeposit('Creating verified deposit intent…');
-    const intent = await createDepositIntent({ mode: 'wallet', senderAddress: from, amount: amt });
-    const payTo = intent.pay_to || lastBalance?.deposit_address;
-    if (!payTo) throw new Error('Base deposit address is unavailable right now.');
+    const intent = await createDepositIntent({
+      mode: 'wallet',
+      senderAddress: from,
+      amount: amt,
+      senderSignature,
+      tsUtc,
+    });
+    const resolvedPayTo = intent.pay_to || payTo;
+    if (!resolvedPayTo) throw new Error('Base deposit address is unavailable right now.');
 
     sayDeposit('Confirm Base USDC transfer in your wallet…');
     const txHash = await wallet.request({
@@ -463,7 +518,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       params: [{
         from,
         to: intent.usdc_contract || BASE_USDC_CONTRACT,
-        data: encodeErc20TransferCalldata(payTo, units),
+        data: encodeErc20TransferCalldata(resolvedPayTo, units),
       }],
     });
 
