@@ -87,7 +87,12 @@ export function normalizeGenesisPayload(payload, { nowMs = Date.now() } = {}) {
         tokens24h: toInt(node.tokens_24h),
         tokensTotal: toInt(node.tokens_total),
         liveTokS: toNonNegNumber(node.live_tok_s),
-        usdcEarned: toNonNegNumber(node.usdc_earned),
+        usdcBucket: typeof node.usdc_bucket === 'string' && node.usdc_bucket.trim()
+          ? node.usdc_bucket.trim()
+          : '$0',
+        usdcEarned: node.usdc_earned === null || node.usdc_earned === undefined
+          ? null
+          : toNonNegNumber(node.usdc_earned),
         referralBonusPoints: toNonNegNumber(node.referral_bonus_points),
         genesisPoints: toNonNegNumber(node.genesis_points),
         online: Boolean(node.online),

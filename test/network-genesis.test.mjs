@@ -44,6 +44,7 @@ const SAMPLE_PAYLOAD = {
       tokens_24h: 3000,
       tokens_total: 3000,
       live_tok_s: 62.4,
+      usdc_bucket: '$1-$10',
       usdc_earned: 1.25,
       referral_bonus_points: 0.31,
       genesis_points: 4.9,
@@ -63,7 +64,8 @@ const SAMPLE_PAYLOAD = {
       tokens_24h: 3000,
       tokens_total: 3000,
       live_tok_s: 94.8,
-      usdc_earned: 0.5,
+      usdc_bucket: '<$1',
+      usdc_earned: null,
       referral_bonus_points: 0,
       genesis_points: 3.06,
       online: true,
@@ -82,7 +84,11 @@ test('normalizeGenesisPayload normalizes summary, nodes, and freshness', () => {
   assert.equal(view.summary.genesisSlotsTotal, 100);
   assert.equal(view.nodes.length, 2);
   assert.equal(view.nodes[0].genesisBadge, '2x_genesis');
+  assert.equal(view.nodes[0].usdcEarned, 1.25);
+  assert.equal(view.nodes[0].usdcBucket, '$1-$10');
   assert.equal(view.nodes[1].hardwareClass, 'nvidia');
+  assert.equal(view.nodes[1].usdcEarned, null);
+  assert.equal(view.nodes[1].usdcBucket, '<$1');
 
   const staleView = normalizeGenesisPayload(SAMPLE_PAYLOAD, { nowMs: Date.parse('2026-12-07T12:01:00Z') });
   assert.equal(staleView.freshness, 'stale');

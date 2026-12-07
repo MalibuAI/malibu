@@ -1210,6 +1210,7 @@ function paintGenesisLeaderboard(view) {
         : '';
       const slotMeta = n.genesisSlot > 0 ? `#${n.genesisSlot}` : `${n.multiplier}×`;
 
+      const usdcDisplay = n.usdcEarned !== null ? formatUSDC(n.usdcEarned) : n.usdcBucket;
       return `<tr>
         <td><span class="net-genesis-rank">#${escHtml(rank)}</span></td>
         <td>
@@ -1231,7 +1232,7 @@ function paintGenesisLeaderboard(view) {
           <span class="net-mono">${escHtml(formatCompactCount(n.tokens24h))}</span>
           <span class="net-genesis-meta-inline">/ ${escHtml(formatCompactCount(n.tokensTotal))}</span>
         </td>
-        <td><span class="net-mono">${escHtml(formatUSDC(n.usdcEarned))}</span></td>
+        <td><span class="net-mono">${escHtml(usdcDisplay)}</span></td>
         <td class="num">
           <div class="net-genesis-pts">${escHtml(formatPoints(n.genesisPoints))}</div>
           ${refHtml}
