@@ -68,8 +68,17 @@
             Malibu <em style="font-style: normal; color: #F76B57;">runs.</em>
           </h1>
           <p style="font-family: 'Hanken Grotesk', sans-serif; font-size: clamp(15px, 1.3vw, 18px); line-height: 1.5; color: rgba(250, 251, 255,0.82); margin: 16px 0 0; max-width: 64ch;">
-            Live inference routed across Apple Silicon MLX nodes and the Malibu TEE router — real tokens, real capacity, updated every 20 seconds.
+            Live inference routed across Apple Silicon &amp; NVIDIA nodes and the Malibu TEE router — real tokens, real capacity, updated every 20 seconds.
           </p>
+          <div class="net-hero-jumps">
+            <a href="#genesis-leaderboard" class="net-hero-jump net-hero-jump-gold">
+              <span class="net-hero-jump-badge">2× GENESIS</span>
+              Season 1 Leaderboard ↓
+            </a>
+            <a href="#join-genesis" class="net-hero-jump">
+              Join as a Genesis Node (Apple 64 GB+ / NVIDIA 16 GB+) →
+            </a>
+          </div>
         </div>
 
         <div data-net-status-wrap style="display: flex; flex-direction: column; align-items: flex-end; gap: 10px; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(250, 251, 255,0.72);">
@@ -366,6 +375,197 @@
           <div class="net-card-label">Capacity headroom</div>
           <div class="net-card-value"><span data-metric="capacity_ready_pct">—</span><span class="net-card-unit">%</span></div>
           <div class="net-util-bar" aria-hidden="true"><div class="net-util-fill" data-util-fill style="width: 0%;"></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SEASON 1: GENESIS NODES LEADERBOARD ============ -->
+  <section id="genesis-leaderboard" class="net-genesis-section" data-genesis-panel data-state="loading">
+    <div style="position: relative; max-width: 1240px; margin: 0 auto;">
+      <div class="net-genesis-head">
+        <div>
+          <div class="net-chart-eyebrow">Season 1 · Genesis Nodes · Anti-Farming Public Leaderboard</div>
+          <h2>Genesis Nodes Leaderboard.</h2>
+          <p class="net-genesis-sub">
+            Season 1 Genesis Points accrue strictly from <strong>verified served tokens on settled paid buyer traffic</strong> across attested Apple Silicon (64 GB+) and NVIDIA (16 GB+) nodes — zero points for idle uptime, demo traffic, free allowances, or self-dealing.
+          </p>
+        </div>
+        <a href="#join-genesis" class="net-genesis-join-btn">Join as a Genesis Node →</a>
+      </div>
+
+      <div class="net-genesis-summary">
+        <div class="net-card">
+          <div class="net-card-label">2× Genesis Slots</div>
+          <div class="net-card-value" data-genesis-metric="slots">— / 100</div>
+          <div class="net-genesis-card-note">First 100 verified nodes</div>
+        </div>
+        <div class="net-card">
+          <div class="net-card-label">Apple 64GB+ · NVIDIA 16GB+</div>
+          <div class="net-card-value" data-genesis-metric="split">— · —</div>
+          <div class="net-genesis-card-note" data-genesis-metric="online_sub">Connecting…</div>
+        </div>
+        <div class="net-card">
+          <div class="net-card-label">Verified Paid Tokens</div>
+          <div class="net-card-value" data-genesis-metric="tokens">—</div>
+          <div class="net-genesis-card-note" data-genesis-metric="tokens_24h_sub">24h: —</div>
+        </div>
+        <div class="net-card">
+          <div class="net-card-label">Base USDC Settled</div>
+          <div class="net-card-value" data-genesis-metric="usdc">—</div>
+          <div class="net-genesis-card-note" data-genesis-metric="points_sub">Season 1 points: —</div>
+        </div>
+      </div>
+
+      <div class="net-genesis-toolbar">
+        <div class="net-genesis-filters" role="group" aria-label="Filter Genesis Nodes leaderboard">
+          <button type="button" class="net-genesis-filter" data-genesis-filter="all" aria-pressed="true">All nodes</button>
+          <button type="button" class="net-genesis-filter" data-genesis-filter="apple_silicon" aria-pressed="false">Apple Silicon (64 GB+)</button>
+          <button type="button" class="net-genesis-filter" data-genesis-filter="nvidia" aria-pressed="false">NVIDIA (16 GB+)</button>
+          <button type="button" class="net-genesis-filter" data-genesis-filter="2x_genesis" aria-pressed="false">2× Genesis</button>
+        </div>
+        <div class="net-genesis-status" data-genesis-status>Loading live Season 1 rankings…</div>
+      </div>
+
+      <div class="net-genesis-table-shell" data-genesis-table-wrap hidden>
+        <table class="net-genesis-table">
+          <thead>
+            <tr>
+              <th scope="col">Rank</th>
+              <th scope="col">Node Handle</th>
+              <th scope="col">Hardware &amp; Tier</th>
+              <th scope="col">Live Speed</th>
+              <th scope="col">Served (24h / All)</th>
+              <th scope="col">USDC Earned</th>
+              <th scope="col" class="num">Genesis Points</th>
+            </tr>
+          </thead>
+          <tbody data-genesis-tbody></tbody>
+        </table>
+      </div>
+
+      <div class="net-genesis-empty" data-genesis-empty>
+        Checking live Season 1 Genesis Nodes feed…
+      </div>
+
+      <div class="net-genesis-rules">
+        <div class="net-genesis-rule-card">
+          <div class="net-genesis-rule-kicker">01 · Real Buyer Traffic</div>
+          <h3>Anti-farming verification</h3>
+          <p>Only cryptographically verified completions funded by settled prepaid or paid buyer traffic score points. Idle connections, demo keys, owner self-tests, and shared-owner wallets earn zero points.</p>
+        </div>
+        <div class="net-genesis-rule-card">
+          <div class="net-genesis-rule-kicker">02 · 2× Genesis Badge</div>
+          <h3>First 100 nodes locked in</h3>
+          <p>The first 100 hardware-attested Apple Silicon (64 GB+) and verified NVIDIA (16 GB+) nodes earn a permanent Season 1 <strong>2× Genesis</strong> multiplier across all Season 1 served tokens.</p>
+        </div>
+        <div class="net-genesis-rule-card">
+          <div class="net-genesis-rule-kicker">03 · +10% Referral Loop</div>
+          <h3>Grow verified capacity</h3>
+          <p>Invite another 64 GB+ Mac or 16 GB+ NVIDIA operator to earn <strong>+10%</strong> of their Season 1 base Genesis Points alongside live <a href="/console/">Base USDC affiliate rebates</a> on buyer volume.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ JOIN AS A GENESIS NODE ============ -->
+  <section id="join-genesis" class="net-join-section">
+    <div style="position: relative; max-width: 1240px; margin: 0 auto;">
+      <div class="net-genesis-head">
+        <div>
+          <div class="net-chart-eyebrow">Public Onboarding · Season 1</div>
+          <h2>Join as a Genesis Node.</h2>
+          <p class="net-genesis-sub">
+            Contribute Apple Silicon (64 GB+ unified memory) or NVIDIA GPU (16 GB+ VRAM) capacity to serve live API traffic with Base USDC payouts and Season 1 Genesis Points.
+          </p>
+        </div>
+        <div class="net-join-tabs" role="tablist" aria-label="Choose node hardware platform">
+          <button type="button" class="net-join-tab" role="tab" data-genesis-setup-tab="apple" aria-selected="true">Apple Silicon (64 GB+)</button>
+          <button type="button" class="net-join-tab" role="tab" data-genesis-setup-tab="nvidia" aria-selected="false">NVIDIA GPU (16 GB+)</button>
+        </div>
+      </div>
+
+      <div class="net-join-panel" data-genesis-setup-panel="apple">
+        <div class="net-join-grid">
+          <div class="net-join-info">
+            <div class="net-join-badge-row">
+              <span class="net-hw-pill net-hw-apple">Apple Silicon · 64 GB+ Unified Memory</span>
+              <span class="net-genesis-badge">2× Genesis Eligible</span>
+            </div>
+            <h3>Run Malibu on Apple Silicon Mac Studio, MacBook Pro, or Mac mini.</h3>
+            <ul class="net-join-list">
+              <li><strong>Hardware floor:</strong> M1/M2/M3/M4 Max or Ultra (or M4 Pro 64 GB+) with <strong>64 GB+ unified memory</strong>.</li>
+              <li><strong>Attestation:</strong> Native Apple App Attest / MDM hardware verification confirms genuine silicon automatically.</li>
+              <li><strong>Settlement:</strong> Earn Base mainnet USDC settlements per verified completion plus 2× Season 1 Genesis Points if inside the first 100 slots.</li>
+            </ul>
+            <div class="net-join-actions">
+              <a href="/host/" class="net-btn-primary">Check Mac compatibility &amp; install →</a>
+              <a href="/console/" class="net-btn-secondary">Open Console &amp; bind Base wallet →</a>
+            </div>
+          </div>
+          <div class="net-join-steps">
+            <div class="net-join-step">
+              <span>01</span>
+              <div>
+                <strong>Install Malibu for Mac</strong>
+                <p>Verify your Mac memory &amp; bandwidth tier on <a href="/host/">malibu.tech/host</a> and download the signed release.</p>
+              </div>
+            </div>
+            <div class="net-join-step">
+              <span>02</span>
+              <div>
+                <strong>Sign in &amp; bind Base USDC payout wallet</strong>
+                <p>Link GitHub ownership in <a href="/console/">Console</a> and register your Base mainnet USDC receiving address.</p>
+              </div>
+            </div>
+            <div class="net-join-step">
+              <span>03</span>
+              <div>
+                <strong>Pin a 64 GB+ catalog model &amp; serve</strong>
+                <p>Keep hardware attestation green; verified paid buyer requests automatically accrue Base USDC and Genesis Points.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="net-join-panel" data-genesis-setup-panel="nvidia" hidden>
+        <div class="net-join-grid">
+          <div class="net-join-info">
+            <div class="net-join-badge-row">
+              <span class="net-hw-pill net-hw-nvidia">NVIDIA CUDA · 16 GB+ VRAM</span>
+              <span class="net-genesis-badge">2× Genesis Eligible</span>
+            </div>
+            <h3>Connect any 16 GB+ NVIDIA GPU on Linux or WSL2 via <code>malibu-connector</code>.</h3>
+            <ul class="net-join-list">
+              <li><strong>Hardware floor:</strong> NVIDIA GPU with <strong>16 GB+ VRAM</strong> (RTX 4080/4090/5090, L40S, A100, H100) and active <code>nvidia-smi</code> driver.</li>
+              <li><strong>Supported loopback engines:</strong> <code>llama-server</code> (GGUF), <code>TensorFold</code>, or <code>vLLM</code> running on loopback HTTP.</li>
+              <li><strong>Encrypted &amp; receipt-signed:</strong> <code>malibu-connector</code> verifies your pinned model hash, terminates encrypted legs locally, and signs every settlement receipt.</li>
+            </ul>
+            <div class="net-join-actions">
+              <a href="/console/" class="net-btn-primary">Mint provider token &amp; bind Base wallet →</a>
+              <a href="https://malibu.tech/docs" class="net-btn-secondary">Read node docs →</a>
+            </div>
+          </div>
+          <div class="net-join-code-card">
+            <div class="net-join-code-head">
+              <span>Loopback connector quickstart (Linux / WSL2)</span>
+              <button type="button" class="net-copy-btn" data-genesis-copy data-copy-target="#genesis-nvidia-cmd">Copy command</button>
+            </div>
+            <pre id="genesis-nvidia-cmd" class="net-join-pre"><code># 1. Start your local engine on loopback (16 GB+ GPU, e.g. llama-server / vLLM)
+llama-server -m /models/qwen3-14b-q4_k_m.gguf --host 127.0.0.1 --port 8080
+
+# 2. Bridge to Malibu Season 1 pool with pinned model verification
+malibu-connector \
+  -coordinator https://coordinator.malibu.tech \
+  -provider-id &lt;your-provider-id&gt; \
+  -token-file ~/.malibu/provider.token \
+  -state-dir ~/.malibu/state \
+  -model &lt;catalog-model-id&gt; \
+  -model-path /models/qwen3-14b-q4_k_m.gguf \
+  -engine http://127.0.0.1:8080</code></pre>
+            <p class="net-join-code-note"><code>malibu-connector</code> automatically detects NVIDIA GPU telemetry via <code>nvidia-smi</code> and binds payouts to the Base address configured on your provider account.</p>
+          </div>
         </div>
       </div>
     </div>

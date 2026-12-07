@@ -9,11 +9,22 @@ import {
   growthWindow,
   sumTokens,
 } from './network-daily.mjs';
+import {
+  filterGenesisNodes,
+  formatCompactCount,
+  formatPoints,
+  formatTokRate,
+  formatUSDC,
+  genesisErrorView,
+  hardwareClassLabel,
+  normalizeGenesisPayload,
+} from './network-genesis.mjs';
 import { mergeRouterStats } from './network-router.mjs';
 
 const STATS_BASE = (import.meta.env.VITE_MACPROVIDER_STATS_BASE_URL || '').replace(/\/+$/, '');
 const OVERVIEW_URL = STATS_BASE + '/v1/stats/overview';
 const ROUTABILITY_URL = STATS_BASE + '/v1/stats/routability';
+const GENESIS_LEADERBOARD_URL = STATS_BASE + '/v1/stats/genesis-leaderboard';
 const ROUTER_STATS_URL = (import.meta.env.VITE_MALIBU_ROUTER_STATS_URL || (STATS_BASE + '/v1/stats/router.json')).trim();
 const POLL_MS = 20000;
 const ROUTER_POLL_MS = 60000;
@@ -1071,12 +1082,16 @@ async function fetchRoutability({ manual } = {}) {
 function fetchAll(opts) {
   fetchOverview(opts);
   fetchRoutability(opts);
+  fetchGenesisLeaderboard(opts);
 }
 
 function startPolling() {
   stopPolling();
   pollTimer = setInterval(() => {
-    if (document.visibilityState === 'visible') fetchOverview();
+    if (document.visibilityState === 'visible') {
+      fetchOverview();
+      fetchGenesisLeaderboard();
+    }
   }, POLL_MS);
   healthPollTimer = setInterval(() => {
     if (document.visibilityState === 'visible') fetchRoutability();
@@ -1096,6 +1111,7 @@ document.addEventListener('visibilitychange', () => {
     stopPolling();
     if (currentAbort) currentAbort.abort();
     if (currentHealthAbort) currentHealthAbort.abort();
+    if (currentGenesisAbort) currentGenesisAbort.abort();
   }
 });
 
@@ -1103,9 +1119,200 @@ if (els.refresh) {
   els.refresh.addEventListener('click', () => fetchAll({ manual: true }));
 }
 
+const genesisEls = {
+  panel: document.querySelector('[data-genesis-panel]'),
+  slots: document.querySelector('[data-genesis-metric="slots"]'),
+  split: document.querySelector('[data-genesis-metric="split"]'),
+  onlineSub: document.querySelector('[data-genesis-metric="online_sub"]'),
+  tokens: document.querySelector('[data-genesis-metric="tokens"]'),
+  tokens24hSub: document.querySelector('[data-genesis-metric="tokens_24h_sub"]'),
+  usdc: document.querySelector('[data-genesis-metric="usdc"]'),
+  pointsSub: document.querySelector('[data-genesis-metric="points_sub"]'),
+  status: document.querySelector('[data-genesis-status]'),
+  tableWrap: document.querySelector('[data-genesis-table-wrap]'),
+  tbody: document.querySelector('[data-genesis-tbody]'),
+  empty: document.querySelector('[data-genesis-empty]'),
+  filters: Array.from(document.querySelectorAll('[data-genesis-filter]')),
+  setupTabs: Array.from(document.querySelectorAll('[data-genesis-setup-tab]')),
+  setupPanels: Array.from(document.querySelectorAll('[data-genesis-setup-panel]')),
+  copyBtns: Array.from(document.querySelectorAll('[data-genesis-copy]')),
+};
+
+let currentGenesisAbort = null;
+let lastGenesisFetchAt = 0;
+let latestGenesisView = null;
+let selectedGenesisFilter = 'all';
+
+function escHtml(v) {
+  return String(v ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function paintGenesisLeaderboard(view) {
+  if (!genesisEls.panel) return;
+  if (!view || view.status === 'error') {
+    genesisEls.panel.dataset.state = 'error';
+    if (genesisEls.status) genesisEls.status.textContent = view?.error || 'Live leaderboard temporarily unavailable';
+    if (genesisEls.tableWrap) genesisEls.tableWrap.hidden = true;
+    if (genesisEls.empty) {
+      genesisEls.empty.hidden = false;
+      genesisEls.empty.textContent = 'Season 1 Genesis leaderboard feed could not be reached. Please refresh shortly.';
+    }
+    return;
+  }
+
+  genesisEls.panel.dataset.state = view.freshness === 'stale' ? 'stale' : 'live';
+  const sum = view.summary || {};
+  if (genesisEls.slots) genesisEls.slots.textContent = `${sum.genesisSlotsClaimed ?? 0} / ${sum.genesisSlotsTotal ?? 100}`;
+  if (genesisEls.split) genesisEls.split.textContent = `${sum.appleNodes ?? 0} · ${sum.nvidiaNodes ?? 0}`;
+  if (genesisEls.onlineSub) genesisEls.onlineSub.textContent = `${sum.nodesOnline ?? 0} online right now`;
+  if (genesisEls.tokens) genesisEls.tokens.textContent = formatCompactCount(sum.tokensTotal ?? 0);
+  if (genesisEls.tokens24hSub) genesisEls.tokens24hSub.textContent = `24h: ${formatCompactCount(sum.tokens24h ?? 0)}`;
+  if (genesisEls.usdc) genesisEls.usdc.textContent = formatUSDC(sum.usdcEarnedTotal ?? 0);
+  if (genesisEls.pointsSub) genesisEls.pointsSub.textContent = `Season 1 points: ${formatPoints(sum.totalGenesisPoints ?? 0)}`;
+
+  const filtered = filterGenesisNodes(view.nodes, selectedGenesisFilter);
+  if (genesisEls.status) {
+    const countCopy = `${filtered.length} ${filtered.length === 1 ? 'node' : 'nodes'}`;
+    genesisEls.status.textContent = view.freshness === 'stale'
+      ? `Stale snapshot · ${countCopy}`
+      : `Live · ${countCopy} shown`;
+  }
+
+  if (!filtered.length) {
+    if (genesisEls.tableWrap) genesisEls.tableWrap.hidden = true;
+    if (genesisEls.empty) {
+      genesisEls.empty.hidden = false;
+      genesisEls.empty.textContent = view.nodes.length === 0
+        ? 'No Genesis Nodes registered yet — claim one of the first 100 2× Genesis slots below.'
+        : 'No verified nodes match the current hardware or badge filter.';
+    }
+    return;
+  }
+
+  if (genesisEls.empty) genesisEls.empty.hidden = true;
+  if (genesisEls.tableWrap) genesisEls.tableWrap.hidden = false;
+  if (genesisEls.tbody) {
+    genesisEls.tbody.innerHTML = filtered.map((n, i) => {
+      const rank = selectedGenesisFilter === 'all' ? n.rank : i + 1;
+      const hwBadgeClass = n.hardwareClass === 'nvidia' ? 'net-hw-nvidia' : 'net-hw-apple';
+      const hwTag = hardwareClassLabel(n.hardwareClass);
+      const badgeHtml = n.genesisBadge === '2x_genesis'
+        ? `<span class="net-genesis-badge" title="Permanent Season 1 Slot #${n.genesisSlot || rank}">2× GENESIS</span>`
+        : '';
+      const statusDotClass = n.online ? 'is-online' : 'is-offline';
+      const statusLabel = n.online ? 'online' : escHtml(n.lastActiveBucket || 'offline');
+      const refHtml = n.referralBonusPoints > 0
+        ? `<div class="net-genesis-ref-sub">+${escHtml(formatPoints(n.referralBonusPoints))} referral</div>`
+        : '';
+      const slotMeta = n.genesisSlot > 0 ? `#${n.genesisSlot}` : `${n.multiplier}×`;
+
+      return `<tr>
+        <td><span class="net-genesis-rank">#${escHtml(rank)}</span></td>
+        <td>
+          <div class="net-genesis-node-cell">
+            <span class="net-genesis-dot ${statusDotClass}" aria-hidden="true"></span>
+            <span class="net-genesis-handle">${escHtml(n.handle)}</span>
+            ${badgeHtml}
+          </div>
+          <div class="net-genesis-meta-sub">Slot ${escHtml(slotMeta)} · ${statusLabel}</div>
+        </td>
+        <td>
+          <div class="net-genesis-hw-cell">
+            <span class="net-hw-pill ${hwBadgeClass}">${escHtml(hwTag)}</span>
+            <span>${escHtml(n.gpuTier)}</span>
+          </div>
+        </td>
+        <td><span class="net-mono">${escHtml(formatTokRate(n.liveTokS))}</span></td>
+        <td>
+          <span class="net-mono">${escHtml(formatCompactCount(n.tokens24h))}</span>
+          <span class="net-genesis-meta-inline">/ ${escHtml(formatCompactCount(n.tokensTotal))}</span>
+        </td>
+        <td><span class="net-mono">${escHtml(formatUSDC(n.usdcEarned))}</span></td>
+        <td class="num">
+          <div class="net-genesis-pts">${escHtml(formatPoints(n.genesisPoints))}</div>
+          ${refHtml}
+        </td>
+      </tr>`;
+    }).join('');
+  }
+}
+
+async function fetchGenesisLeaderboard({ manual = false } = {}) {
+  if (!genesisEls.panel) return;
+  const now = Date.now();
+  if (manual && now - lastGenesisFetchAt < MIN_MANUAL_MS) return;
+  lastGenesisFetchAt = now;
+
+  if (currentGenesisAbort) currentGenesisAbort.abort();
+  currentGenesisAbort = new AbortController();
+
+  try {
+    const res = await fetch(GENESIS_LEADERBOARD_URL, {
+      cache: 'no-store',
+      signal: currentGenesisAbort.signal,
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const view = normalizeGenesisPayload(data);
+    if (!view) throw new Error('Invalid genesis leaderboard payload');
+    latestGenesisView = view;
+    paintGenesisLeaderboard(latestGenesisView);
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+    console.warn('[network genesis] fetch failed', err);
+    latestGenesisView = genesisErrorView(err, latestGenesisView);
+    paintGenesisLeaderboard(latestGenesisView);
+  }
+}
+
+function bindGenesisControls() {
+  for (const btn of genesisEls.filters) {
+    btn.addEventListener('click', () => {
+      selectedGenesisFilter = btn.dataset.genesisFilter || 'all';
+      for (const b of genesisEls.filters) {
+        b.setAttribute('aria-pressed', String(b === btn));
+      }
+      if (latestGenesisView) paintGenesisLeaderboard(latestGenesisView);
+    });
+  }
+
+  for (const tab of genesisEls.setupTabs) {
+    tab.addEventListener('click', () => {
+      const target = tab.dataset.genesisSetupTab || 'apple';
+      for (const t of genesisEls.setupTabs) {
+        t.setAttribute('aria-selected', String(t === tab));
+      }
+      for (const panel of genesisEls.setupPanels) {
+        panel.hidden = panel.dataset.genesisSetupPanel !== target;
+      }
+    });
+  }
+
+  for (const btn of genesisEls.copyBtns) {
+    btn.addEventListener('click', async () => {
+      const sel = btn.dataset.copyTarget;
+      const target = sel ? document.querySelector(sel) : null;
+      if (!target) return;
+      try {
+        await navigator.clipboard.writeText(target.textContent || '');
+        const prev = btn.textContent;
+        btn.textContent = 'Copied';
+        setTimeout(() => { btn.textContent = prev; }, 1600);
+      } catch {
+        // Ignore clipboard denial on non-HTTPS previews.
+      }
+    });
+  }
+}
+
 setInterval(updateUpdatedLabel, 15000);
 
 bindGrowthWindows();
 bindLivePanel();
+bindGenesisControls();
 fetchAll();
 startPolling();

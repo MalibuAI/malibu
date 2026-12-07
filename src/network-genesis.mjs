@@ -1,0 +1,155 @@
+const DEFAULT_SLOTS_TOTAL = 100;
+
+function toNonNegNumber(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : 0;
+}
+
+function toInt(value) {
+  return Math.round(toNonNegNumber(value));
+}
+
+export function formatUSDC(amount) {
+  const num = Number(amount);
+  if (!Number.isFinite(num) || num < 0) return '—';
+  if (num === 0) return '$0.00';
+  if (num < 0.01) return '$' + num.toFixed(4);
+  return '$' + num.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+export function formatPoints(points) {
+  const num = Number(points);
+  if (!Number.isFinite(num) || num < 0) return '—';
+  if (num === 0) return '0.00';
+  if (num >= 10000) return num.toLocaleString('en-US', { maximumFractionDigits: 0 });
+  return num.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+export function formatTokRate(tokS) {
+  const num = Number(tokS);
+  if (!Number.isFinite(num) || num <= 0) return '—';
+  return num.toFixed(1) + ' tok/s';
+}
+
+export function formatCompactCount(n) {
+  if (n === null || n === undefined || n === '') return '—';
+  const num = Number(n);
+  if (!Number.isFinite(num) || num < 0) return '—';
+  if (num >= 1e9) return (num / 1e9).toFixed(2).replace(/\.?0+$/, '') + 'B';
+  if (num >= 1e6) return (num / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M';
+  if (num >= 1e4) return Math.round(num).toLocaleString('en-US');
+  return num.toLocaleString('en-US', { maximumFractionDigits: 0 });
+}
+
+export function hardwareClassLabel(hardwareClass) {
+  if (hardwareClass === 'apple_silicon') return 'Apple Silicon';
+  if (hardwareClass === 'nvidia') return 'NVIDIA';
+  return 'Verified Node';
+}
+
+export function normalizeGenesisPayload(payload, { nowMs = Date.now() } = {}) {
+  if (!payload || typeof payload !== 'object' || !Array.isArray(payload.nodes)) {
+    return null;
+  }
+
+  const generatedAt = typeof payload.generated_at === 'string' ? payload.generated_at : '';
+  const staleAfter = typeof payload.stale_after === 'string' ? payload.stale_after : '';
+  const staleAfterMs = staleAfter ? Date.parse(staleAfter) : NaN;
+  const freshness = Number.isFinite(staleAfterMs) && nowMs > staleAfterMs ? 'stale' : 'fresh';
+
+  const rawSummary = payload.summary && typeof payload.summary === 'object' ? payload.summary : {};
+  const nodes = payload.nodes
+    .filter((node) => node && typeof node === 'object')
+    .map((node, idx) => {
+      const hardwareClass = node.hardware_class === 'apple_silicon' || node.hardware_class === 'nvidia'
+        ? node.hardware_class
+        : 'unknown';
+      const multiplier = toInt(node.multiplier) >= 2 ? 2 : 1;
+      const genesisBadge = node.genesis_badge === '2x_genesis' || multiplier === 2 ? '2x_genesis' : '';
+      return {
+        rank: toInt(node.rank) || idx + 1,
+        handle: typeof node.handle === 'string' && node.handle.trim() ? node.handle.trim() : `node-${idx + 1}`,
+        hardwareClass,
+        gpuTier: typeof node.gpu_tier === 'string' && node.gpu_tier.trim()
+          ? node.gpu_tier.trim()
+          : hardwareClassLabel(hardwareClass),
+        ramGb: toInt(node.ram_gb),
+        attested: Boolean(node.attested),
+        genesisBadge,
+        genesisSlot: toInt(node.genesis_slot),
+        multiplier,
+        tokens24h: toInt(node.tokens_24h),
+        tokensTotal: toInt(node.tokens_total),
+        liveTokS: toNonNegNumber(node.live_tok_s),
+        usdcEarned: toNonNegNumber(node.usdc_earned),
+        referralBonusPoints: toNonNegNumber(node.referral_bonus_points),
+        genesisPoints: toNonNegNumber(node.genesis_points),
+        online: Boolean(node.online),
+        status: node.online ? 'online' : 'offline',
+        lastActiveBucket: typeof node.last_active_bucket === 'string' ? node.last_active_bucket : '',
+      };
+    });
+
+  const summary = {
+    genesisSlotsTotal: toInt(rawSummary.genesis_slots_total) || DEFAULT_SLOTS_TOTAL,
+    genesisSlotsClaimed: toInt(rawSummary.genesis_slots_claimed),
+    eligibleNodesTotal: toInt(rawSummary.eligible_nodes_total),
+    nodesOnline: toInt(rawSummary.nodes_online),
+    appleNodes: toInt(rawSummary.apple_nodes),
+    nvidiaNodes: toInt(rawSummary.nvidia_nodes),
+    tokens24h: toInt(rawSummary.tokens_24h),
+    tokensTotal: toInt(rawSummary.tokens_total),
+    usdcEarnedTotal: toNonNegNumber(rawSummary.usdc_earned_total),
+    totalGenesisPoints: toNonNegNumber(rawSummary.total_genesis_points),
+  };
+
+  return {
+    status: 'success',
+    freshness,
+    season: toInt(payload.season) || 1,
+    seasonName: typeof payload.season_name === 'string' && payload.season_name ? payload.season_name : 'Season 1: Genesis Nodes',
+    generatedAt,
+    staleAfterMs: Number.isFinite(staleAfterMs) ? staleAfterMs : null,
+    summary,
+    nodes,
+    methodology: payload.methodology && typeof payload.methodology === 'object' ? payload.methodology : null,
+  };
+}
+
+export function genesisErrorView(err, previousView = null) {
+  const message = err && err.message ? err.message : 'Genesis leaderboard temporarily unavailable';
+  if (previousView && previousView.status === 'success') {
+    return {
+      ...previousView,
+      freshness: 'stale',
+      error: message,
+    };
+  }
+  return {
+    status: 'error',
+    freshness: 'error',
+    error: message,
+    summary: null,
+    nodes: [],
+  };
+}
+
+export function filterGenesisNodes(nodes, filter = 'all') {
+  if (!Array.isArray(nodes)) return [];
+  switch (filter) {
+    case 'apple_silicon':
+      return nodes.filter((n) => n.hardwareClass === 'apple_silicon');
+    case 'nvidia':
+      return nodes.filter((n) => n.hardwareClass === 'nvidia');
+    case '2x_genesis':
+      return nodes.filter((n) => n.multiplier >= 2 || n.genesisBadge === '2x_genesis');
+    default:
+      return nodes.slice();
+  }
+}
