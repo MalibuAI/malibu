@@ -110,7 +110,9 @@ export function normalizeGenesisPayload(payload, { nowMs = Date.now() } = {}) {
     nvidiaNodes: toInt(rawSummary.nvidia_nodes),
     tokens24h: toInt(rawSummary.tokens_24h),
     tokensTotal: toInt(rawSummary.tokens_total),
-    usdcEarnedTotal: toNonNegNumber(rawSummary.usdc_earned_total),
+    usdcEarnedBucket: typeof rawSummary.usdc_earned_bucket === 'string' && rawSummary.usdc_earned_bucket.trim()
+      ? rawSummary.usdc_earned_bucket.trim()
+      : formatUSDC(toNonNegNumber(rawSummary.usdc_earned_total)),
     totalGenesisPoints: toNonNegNumber(rawSummary.total_genesis_points),
   };
 

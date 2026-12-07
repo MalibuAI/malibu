@@ -27,7 +27,7 @@ const SAMPLE_PAYLOAD = {
     nvidia_nodes: 1,
     tokens_24h: 6000,
     tokens_total: 6000,
-    usdc_earned_total: 1.75,
+    usdc_earned_bucket: '<$10',
     total_genesis_points: 7.96,
   },
   nodes: [
@@ -82,6 +82,7 @@ test('normalizeGenesisPayload normalizes summary, nodes, and freshness', () => {
   assert.equal(view.freshness, 'fresh');
   assert.equal(view.summary.genesisSlotsClaimed, 2);
   assert.equal(view.summary.genesisSlotsTotal, 100);
+  assert.equal(view.summary.usdcEarnedBucket, '<$10');
   assert.equal(view.nodes.length, 2);
   assert.equal(view.nodes[0].genesisBadge, '2x_genesis');
   assert.equal(view.nodes[0].usdcEarned, 1.25);

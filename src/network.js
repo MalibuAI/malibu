@@ -1171,7 +1171,7 @@ function paintGenesisLeaderboard(view) {
   if (genesisEls.onlineSub) genesisEls.onlineSub.textContent = `${sum.nodesOnline ?? 0} online right now`;
   if (genesisEls.tokens) genesisEls.tokens.textContent = formatCompactCount(sum.tokensTotal ?? 0);
   if (genesisEls.tokens24hSub) genesisEls.tokens24hSub.textContent = `24h: ${formatCompactCount(sum.tokens24h ?? 0)}`;
-  if (genesisEls.usdc) genesisEls.usdc.textContent = formatUSDC(sum.usdcEarnedTotal ?? 0);
+  if (genesisEls.usdc) genesisEls.usdc.textContent = sum.usdcEarnedBucket || '$0';
   if (genesisEls.pointsSub) genesisEls.pointsSub.textContent = `Season 1 points: ${formatPoints(sum.totalGenesisPoints ?? 0)}`;
 
   const filtered = filterGenesisNodes(view.nodes, selectedGenesisFilter);
