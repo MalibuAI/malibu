@@ -1,16 +1,64 @@
 import {
-  authMode, getBalance, topUpBalance, getStake, createPrepaidAccount, saveKey, formatTokenCount,
+  authMode,
+  bindPayoutWallet,
+  createDepositIntent,
+  createPayoutWalletChallenge,
+  createPrepaidAccount,
+  formatTokenCount,
+  getBalance,
+  getPayoutSummary,
+  getStake,
+  requestUSDCWithdrawal,
+  saveKey,
+  submitDepositTx,
+  topUpBalance,
 } from '../api.js';
+import { renderQRSvg } from '../../src/qr-svg.mjs';
+import {
+  BASE_CHAIN_HEX,
+  BASE_CHAIN_ID,
+  BASE_USDC_CONTRACT,
+  canWithdrawSummary,
+  encodeErc20TransferCalldata,
+  formatUsd,
+  formatUsdAmount,
+  normalizeWalletError,
+  usdcToUnits,
+} from './balance-helpers.mjs';
 
 export const title = 'Billing';
 
-const BASE_CHAIN_ID = 8453;
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
 
-// Signs the USDC transfer the payment terms ask for (x402 "exact", EIP-3009).
-// The wallet only signs: the buyer pays no network fee.
-async function signPayment(wallet, { accepts: [terms], resource }) {
+async function ensureBaseChain(wallet) {
+  try {
+    await wallet.request({
+      method: 'wallet_switchEthereumChain',
+      params: [{ chainId: BASE_CHAIN_HEX }],
+    });
+  } catch (err) {
+    if (err?.code === 4902) {
+      await wallet.request({
+        method: 'wallet_addEthereumChain',
+        params: [{
+          chainId: BASE_CHAIN_HEX,
+          chainName: 'Base',
+          nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
+          rpcUrls: ['https://mainnet.base.org'],
+          blockExplorerUrls: ['https://basescan.org'],
+        }],
+      });
+      return;
+    }
+    throw err;
+  }
+}
+
+async function signX402Payment(wallet, { accepts: [terms], resource }) {
   const [from] = await wallet.request({ method: 'eth_requestAccounts' });
-  await wallet.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: `0x${BASE_CHAIN_ID.toString(16)}` }] });
+  await ensureBaseChain(wallet);
   const random = crypto.getRandomValues(new Uint8Array(32));
   const authorization = {
     from,
@@ -37,32 +85,14 @@ async function signPayment(wallet, { accepts: [terms], resource }) {
   return btoa(JSON.stringify({ x402Version: 2, resource, accepted: terms, payload: { signature, authorization } }));
 }
 
-function renderPaymentMethodsHtml(signedIn) {
+function renderSignedOutHtml() {
   return `
-    <div class="panel">
-      <h2>Payment methods</h2>
-      <p class="hint" style="margin:0 0 10px;">Your free Apple Silicon daily quota (when signed in with GitHub) is used first. Pay-As-You-Go credits take over automatically for overflow and API routing.</p>
-      <div class="method-grid">
-        <div class="method-card">
-          <h3>USDC on Base (x402) <span class="badge pro">Live</span></h3>
-          <p>Zero-gas EIP-3009 wallet signature right in this browser ($1 to $1,000 USDC per top-up).</p>
-          ${signedIn ? '<span class="hint" style="color:#60AB9A;">Ready above</span>' : '<button class="btn" type="button" data-account>Sign in to top up</button>'}
-        </div>
-        <div class="method-card">
-          <h3>Keyless Prepaid Account <span class="badge pro">Live</span></h3>
-          <p>Mint an isolated prepaid <code>prepaid_*</code> API key via <code>POST /v1/balance/account</code> without GitHub OAuth.</p>
-          <button class="btn ghost" type="button" data-prepaid>${signedIn ? 'Create separate prepaid key' : 'Create keyless USDC key'}</button>
-        </div>
-        <div class="method-card">
-          <h3>Enterprise Postpaid USD <span class="badge pro">Live</span></h3>
-          <p>Monthly USD invoicing, dedicated throughput SLAs, and higher concurrency for teams.</p>
-          <a class="btn ghost" href="mailto:team@malibu.tech?subject=Malibu%20Enterprise%20Billing">Contact team@malibu.tech</a>
-        </div>
-        <div class="method-card">
-          <h3>Credit / Debit Card <span class="badge soon">Planned</span></h3>
-          <p>Stripe card checkout is planned. Today, top up instantly with USDC on Base or request an Enterprise invoice.</p>
-          <button class="btn ghost" type="button" disabled>Stripe coming soon</button>
-        </div>
+    <div class="panel" style="margin-top:0;">
+      <h2>Sign in to fund or withdraw Base USDC</h2>
+      <p class="hint">Sign in with GitHub for 100K/day free tokens + Base USDC deposits, affiliate earnings, and Apple Silicon / NVIDIA node withdrawals, or create a keyless Base USDC API key.</p>
+      <div class="row">
+        <button class="btn" type="button" data-account>Sign in with GitHub</button>
+        <button class="btn ghost" type="button" data-prepaid>Create keyless USDC key</button>
       </div>
     </div>`;
 }
@@ -70,23 +100,16 @@ function renderPaymentMethodsHtml(signedIn) {
 export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   const signedIn = authMode() === 'key';
 
-  async function handlePrepaid(btn) {
+  async function handleCreatePrepaid(btn) {
     btn.disabled = true;
     try {
       const res = await createPrepaidAccount();
       const apiKey = res?.api_key || res?.key || '';
-      if (!apiKey) {
-        toast?.('Prepaid endpoint returned no key.', 'error');
-        btn.disabled = false;
-        return;
-      }
-      if (!saveKey(apiKey)) {
-        toast?.('Could not store API key in this browser.', 'error');
-        btn.disabled = false;
-        return;
+      if (!apiKey || !saveKey(apiKey)) {
+        throw new Error('Could not save prepaid API key.');
       }
       onAuthChanged?.();
-      toast?.('Keyless prepaid API key created and saved. Copy and store it safely in API keys.');
+      toast?.('Keyless Base USDC API key created and saved.');
       navigate?.('keys');
     } catch (err) {
       toast?.(err?.message || 'Could not create prepaid account.', 'error');
@@ -95,124 +118,648 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   }
 
   if (!signedIn) {
-    root.innerHTML = `
-      <div class="panel" style="margin-top:0;">
-        <h2>Sign in or start Pay-As-You-Go</h2>
-        <p class="hint">Sign in with GitHub for 100K/day free Mac tokens + USDC top-ups, or create a keyless prepaid USDC account.</p>
-        <div class="row">
-          <button class="btn" type="button" data-account>Sign in with GitHub</button>
-          <button class="btn ghost" type="button" data-prepaid>Create keyless USDC key</button>
-        </div>
-      </div>
-      ${renderPaymentMethodsHtml(false)}`;
+    root.innerHTML = renderSignedOutHtml();
     root.addEventListener('click', (e) => {
       if (e.target.closest('[data-account]')) openAccount?.();
       const pre = e.target.closest('[data-prepaid]');
-      if (pre) handlePrepaid(pre);
+      if (pre) handleCreatePrepaid(pre);
     });
     return () => {};
   }
 
   root.innerHTML = `
-    <p class="sub">Your free Apple Silicon daily tokens are used first. After that, each request bills strictly per token from your USDC balance.</p>
-    <div class="grid">
-      <div class="card"><div class="lbl">Available</div><div class="val" data-available>—</div><div class="hint">USDC</div></div>
-      <div class="card"><div class="lbl">On hold</div><div class="val" data-held>—</div><div class="hint">for requests not yet billed</div></div>
-      <div class="card"><div class="lbl">Spent</div><div class="val" data-spent>—</div><div class="hint">USDC total</div></div>
-      <div class="card"><div class="lbl">$MALIBU Stake</div><div class="val" data-stake-val style="font-size:20px;">—</div><div class="hint" data-stake-hint>Daily stake allowance</div></div>
+    <div class="balance-strip" data-balance-strip>
+      <div class="card balance-card">
+        <div class="balance-card-head">
+          <span class="lbl">Credit / Allowance</span>
+          <span class="badge">Spent first · Not withdrawable</span>
+        </div>
+        <div class="val" data-credit-val>—</div>
+        <div class="hint" data-allowance-hint>Bonus credits + daily quota are used before USDC.</div>
+      </div>
+      <div class="card balance-card">
+        <div class="balance-card-head">
+          <span class="lbl">USDC (Base)</span>
+          <span class="badge pro" data-usdc-badge>Base Mainnet</span>
+        </div>
+        <div class="val" data-usdc-val>—</div>
+        <div class="hint" data-usdc-hint>Spent in order: credit, then USDC.</div>
+      </div>
     </div>
-    <form class="panel" data-topup>
-      <h2>Add USDC credits</h2>
-      <div class="preset-chips" role="group" aria-label="Quick amounts">
-        ${[5, 10, 25, 50, 100].map((amt) => `<button type="button" class="preset-chip ${amt === 5 ? 'active' : ''}" data-preset="${amt}">$${amt}</button>`).join('')}
+
+    <div class="billing-two-col">
+      <!-- LEFT COLUMN: ADD FUNDS (USDC ON BASE ONLY) -->
+      <section class="panel billing-col" aria-labelledby="add-funds-title">
+        <div class="billing-col-head">
+          <h2 id="add-funds-title">Add Funds</h2>
+          <span class="badge pro">USDC · Base</span>
+        </div>
+
+        <form data-deposit-form>
+          <div class="preset-chips" role="group" aria-label="Quick deposit amounts">
+            ${[10, 25, 50, 100, 250].map((amt) => `<button type="button" class="preset-chip ${amt === 25 ? 'active' : ''}" data-preset="${amt}">$${amt}</button>`).join('')}
+          </div>
+
+          <div class="field" style="margin-top:12px;">
+            <label for="deposit-amount">Amount in USDC (Base)</label>
+            <input id="deposit-amount" type="number" inputmode="decimal" min="1" max="10000" step="0.01" value="25" required />
+          </div>
+
+          <div class="row" style="margin-top:10px;">
+            <button class="btn" type="submit" data-wallet-send>Send from your wallet</button>
+            <button class="btn ghost" type="button" data-x402-pay hidden>Gasless sign (x402)</button>
+          </div>
+          <p class="hint" data-deposit-status role="status" style="min-height:1.4em;margin-top:8px;"></p>
+        </form>
+
+        <div class="billing-divider"><span>Or send to your deposit address</span></div>
+
+        <div class="base-warning-box" role="note">
+          <div class="base-warning-title">Base network USDC only</div>
+          <p>Only send <strong>USDC on the Base network</strong> (Chain ID 8453). Sending Ethereum L1, Arbitrum, Optimism, Solana, or other tokens will result in permanent loss.</p>
+          <label class="ack-check">
+            <input type="checkbox" data-ack-base />
+            <span>I understand. I will only send USDC on the Base network.</span>
+          </label>
+        </div>
+
+        <div class="deposit-address-box" data-deposit-box hidden>
+          <div class="qr-row">
+            <div class="qr-frame" data-qr-frame aria-label="Base USDC deposit address QR"></div>
+            <div class="deposit-addr-meta">
+              <div class="lbl">Your deposit address · Base</div>
+              <div class="key-box address-readout">
+                <code data-deposit-address>Loading…</code>
+                <button class="btn ghost sm" type="button" data-copy-deposit>Copy</button>
+              </div>
+              <div class="hint" data-quote-hint style="font-size:12px;">Credits automatically after 2 Base confirmations (~5s).</div>
+            </div>
+          </div>
+
+          <div class="verify-tx-row">
+            <input type="text" data-tx-hash placeholder="Already sent? Paste Base tx hash (0x…)" aria-label="Base transaction hash" />
+            <button class="btn ghost sm" type="button" data-verify-tx>Verify tx</button>
+          </div>
+        </div>
+
+        <details class="need-usdc-details">
+          <summary>Need USDC?</summary>
+          <div class="need-usdc-body">
+            <p><strong>1. From Coinbase:</strong> Choose <em>Send → USDC</em> and select <strong>Base</strong> as the network (zero Coinbase withdrawal fee).</p>
+            <p><strong>2. From another wallet / exchange:</strong> Bridge USDC to Base, or keep API keys funded via your 1-click browser wallet above.</p>
+            <p><strong>3. Isolated agent key:</strong> <button type="button" class="linkish" data-prepaid>Create a separate keyless Base USDC key</button>.</p>
+          </div>
+        </details>
+      </section>
+
+      <!-- RIGHT COLUMN: WITHDRAW USDC (APPLE/NVIDIA NODES + AFFILIATE USDC) -->
+      <section class="panel billing-col" aria-labelledby="withdraw-title">
+        <div class="billing-col-head">
+          <h2 id="withdraw-title">Withdraw USDC</h2>
+          <span class="badge" data-elig-badge>Checking eligibility…</span>
+        </div>
+
+        <p class="hint" data-elig-desc style="margin:0 0 12px;">
+          Enabled for verified Apple Silicon &amp; NVIDIA node providers and matured Affiliate USDC earners.
+        </p>
+
+        <div class="withdraw-breakdown">
+          <div class="wb-row"><span>Node earnings (ready)</span><strong data-node-ready>$0.00</strong></div>
+          <div class="wb-row"><span>Affiliate USDC (cleared)</span><strong data-aff-ready>$0.00</strong></div>
+          <div class="wb-row total"><span>Withdrawable</span><strong data-withdraw-max>$0.00</strong></div>
+          <div class="wb-pending" data-withdraw-pending hidden></div>
+        </div>
+
+        <form data-withdraw-form>
+          <div class="field" style="margin-top:14px;">
+            <div class="field-label-row">
+              <label for="withdraw-amount">Amount to withdraw (USDC)</label>
+              <button type="button" class="linkish" data-fill-max>Max</button>
+            </div>
+            <div class="input-with-max">
+              <input id="withdraw-amount" type="number" inputmode="decimal" min="1" step="0.01" placeholder="10.00" />
+              <button type="button" class="btn ghost sm" data-fill-max>Max</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>To wallet · Base</label>
+            <div class="key-box address-readout" data-bound-wallet-box>
+              <code data-bound-wallet>No Base wallet bound yet</code>
+              <button class="btn ghost sm" type="button" data-copy-bound hidden>Copy</button>
+            </div>
+            <div class="row" style="margin-top:8px;">
+              <button class="btn ghost sm" type="button" data-bind-wallet>Connect &amp; bind wallet (EIP-712)</button>
+            </div>
+          </div>
+
+          <div class="fee-arrival-note">
+            <span>✓ Network fee’s on us</span>
+            <span>· Base USDC arrives in ~5s once processed</span>
+          </div>
+
+          <div class="row" style="margin-top:12px;">
+            <button class="btn" type="submit" data-review-withdraw disabled>Review withdrawal</button>
+          </div>
+          <p class="hint" data-withdraw-status role="status" style="min-height:1.4em;margin-top:8px;"></p>
+        </form>
+
+        <div class="spend-order-card">
+          <div class="lbl">Which balance is spent first?</div>
+          <p><strong>1. Credit / Allowance:</strong> +10% referral deposit bonuses, affiliate credit conversions, and daily quotas spend first and cannot be withdrawn.</p>
+          <p><strong>2. Deposited Base USDC:</strong> Covers overflow requests after credits are used. Earned Node &amp; Affiliate USDC can be withdrawn here via EIP-712.</p>
+          <p style="margin-bottom:0;"><button type="button" class="linkish" data-open-affiliates>Open Referrals &amp; Affiliates →</button></p>
+        </div>
+
+        <div data-recent-withdrawals-wrap hidden style="margin-top:16px;">
+          <div class="lbl" style="margin-bottom:6px;">Recent Base USDC withdrawals</div>
+          <div data-recent-withdrawals></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- REVIEW WITHDRAWAL MODAL -->
+    <div class="modal-backdrop" data-withdraw-modal hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="rw-title">
+        <h2 id="rw-title">Confirm Base USDC withdrawal</h2>
+        <p class="hint">Review your destination address and amounts before submitting.</p>
+        <div class="withdraw-breakdown" data-review-details></div>
+        <div class="actions" style="margin-top:16px;">
+          <button class="btn" type="button" data-confirm-withdraw>Confirm &amp; submit</button>
+          <button class="btn ghost" type="button" data-cancel-withdraw>Cancel</button>
+        </div>
       </div>
-      <div class="field">
-        <label for="topup-amount">Amount in USDC</label>
-        <input id="topup-amount" type="number" inputmode="decimal" min="1" max="1000" step="0.01" value="5" required />
-      </div>
-      <button class="btn" type="submit" data-pay>Pay with wallet (Base USDC)</button>
-      <p class="hint" data-status role="status"></p>
-      <p class="hint">Settled in USDC on Base (x402 EIP-3009), from 1 to 1,000 USDC. Zero network gas fee to sign; balance is non-withdrawable.</p>
-    </form>
-    ${renderPaymentMethodsHtml(true)}`;
+    </div>`;
 
   const el = (name) => root.querySelector(`[data-${name}]`);
-  const say = (text) => { el('status').textContent = text; };
-  const amountInput = root.querySelector('#topup-amount');
-  const show = (balance) => {
-    for (const name of ['available', 'held', 'spent']) {
-      el(name).textContent = Number(balance[name]).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
-    }
-  };
-
-  async function pay() {
-    const wallet = window.ethereum;
-    if (!wallet) return say('No wallet found. Open this page in a browser with a wallet such as MetaMask.');
-    const amount = amountInput.value;
-    say('Confirm the payment in your wallet.');
-    const payment = await signPayment(wallet, await topUpBalance(amount));
-    say('Payment sent. Waiting for it to settle…');
-    const balance = await topUpBalance(amount, payment);
-    show(balance);
-    say(balance.payment === 'credited'
-      ? `Added ${amount} USDC.`
-      : 'The payment is settling. Your balance updates by itself.');
-  }
-
-  root.addEventListener('click', (e) => {
-    const chip = e.target.closest('[data-preset]');
-    if (chip) {
-      amountInput.value = chip.dataset.preset;
-      root.querySelectorAll('[data-preset]').forEach((c) => c.classList.toggle('active', c === chip));
-      return;
-    }
-    const pre = e.target.closest('[data-prepaid]');
-    if (pre) handlePrepaid(pre);
-  });
-
-  el('topup').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const button = el('pay');
-    button.disabled = true;
-    try {
-      await pay();
-    } catch (err) {
-      say(err?.code === 4001 ? 'Payment cancelled.' : err?.message || 'The payment failed.');
-    }
-    button.disabled = false;
-  });
+  const amountInput = root.querySelector('#deposit-amount');
+  const withdrawInput = root.querySelector('#withdraw-amount');
 
   let closed = false;
-  const refresh = () => getBalance().then((balance) => {
-    if (!closed) show(balance);
-    return balance;
-  });
-  refresh().then((balance) => {
-    if (!closed && !balance.payments_open) {
-      el('pay').disabled = true;
-      say('Top-ups are closed right now.');
-    }
-  }).catch((err) => { if (!closed) say(err?.message || 'Could not load the balance.'); });
+  let lastBalance = null;
+  let lastSummary = null;
+  let activeAddressIntent = null;
+  let pendingWithdrawAmount = '';
 
-  getStake().then((stake) => {
-    if (closed) return;
-    const val = stake?.daily_tokens_limit ?? stake?.allowance ?? stake?.staked_amount;
-    if (val != null) {
-      el('stake-val').textContent = `+${formatTokenCount(Number(val) || 0)}/d`;
-      el('stake-hint').textContent = 'Active gateway stake bonus';
+  const sayDeposit = (msg, isErr = false) => {
+    const target = el('deposit-status');
+    target.textContent = msg || '';
+    target.classList.toggle('err', isErr);
+  };
+  const sayWithdraw = (msg, isErr = false) => {
+    const target = el('withdraw-status');
+    target.textContent = msg || '';
+    target.classList.toggle('err', isErr);
+  };
+
+  function paintBalance(b) {
+    lastBalance = b;
+    const creditVal = Number(b.credit_balance ?? 0);
+    const usdcVal = Number(b.usdc_available ?? b.available ?? 0);
+    const heldVal = Number(b.held ?? 0);
+
+    el('credit-val').textContent = formatUsd(creditVal);
+    el('usdc-val').textContent = formatUsd(usdcVal);
+
+    if (heldVal > 0) {
+      el('usdc-hint').textContent = `${formatUsd(heldVal)} held in-flight · Spent after credits.`;
     } else {
-      el('stake-val').textContent = 'Active';
-      el('stake-hint').textContent = 'Connected via /v1/stake';
+      el('usdc-hint').textContent = 'Spent in order: credit, then USDC.';
     }
-  }).catch(() => {
+
+    el('x402-pay').hidden = !b.payments_open;
+    const depositAddr = b.deposit_address || '';
+    if (depositAddr) {
+      el('deposit-address').textContent = depositAddr;
+      el('qr-frame').innerHTML = renderQRSvg(depositAddr, {
+        size: 164,
+        label: `Base USDC deposit address ${depositAddr}`,
+      });
+    } else {
+      el('deposit-address').textContent = 'Unavailable — check RPC/deposit config';
+    }
+  }
+
+  function paintSummary(sum) {
+    lastSummary = sum;
+    const nodeReady = Number(sum.node_withdrawable_usdc || 0);
+    const affReady = Number(sum.affiliate_available_usdc || 0);
+    const totalReady = Number(sum.total_withdrawable_usdc || 0);
+    const nodePending = Number(sum.node_pending_usdc || 0);
+    const affPending = Number(sum.affiliate_pending_usdc || 0);
+
+    el('node-ready').textContent = formatUsd(nodeReady);
+    el('aff-ready').textContent = formatUsd(affReady);
+    el('withdraw-max').textContent = formatUsd(totalReady);
+
+    const pendingParts = [];
+    if (nodePending > 0) pendingParts.push(`${formatUsd(nodePending)} node pending`);
+    if (affPending > 0) pendingParts.push(`${formatUsd(affPending)} affiliate in 7-day hold`);
+    if (pendingParts.length) {
+      el('withdraw-pending').textContent = `Pending: ${pendingParts.join(' · ')}`;
+      el('withdraw-pending').hidden = false;
+    } else {
+      el('withdraw-pending').hidden = true;
+    }
+
+    const badge = el('elig-badge');
+    const desc = el('elig-desc');
+    const hws = (sum.hardware_classes || []).map((c) => (c === 'nvidia' ? 'NVIDIA GPU' : 'Apple Silicon'));
+    const eligible = canWithdrawSummary(sum);
+
+    if (sum.node_provider_eligible && sum.affiliate_available_credits > 0) {
+      badge.textContent = `${hws.join(' / ')} + Affiliate`;
+      badge.className = 'badge pro';
+    } else if (sum.node_provider_eligible) {
+      badge.textContent = `${hws.join(' / ')} Node`;
+      badge.className = 'badge pro';
+    } else if (Number(sum.affiliate_available_credits || 0) > 0) {
+      badge.textContent = 'Affiliate USDC';
+      badge.className = 'badge pro';
+    } else if (affPending > 0) {
+      badge.textContent = '7-day hold active';
+      badge.className = 'badge';
+    } else {
+      badge.textContent = 'Node / Affiliate only';
+      badge.className = 'badge soon';
+    }
+
+    const payoutsEnabled = sum.payouts_enabled !== false;
+    if (!payoutsEnabled) {
+      desc.textContent = 'Base USDC withdrawal payouts are temporarily paused while automated settlement is offline. Your earned balance remains intact.';
+    } else if (!eligible && affPending === 0) {
+      desc.innerHTML = 'Deposited inference USDC is non-withdrawable. Run an <a href="/host/">Apple Silicon or NVIDIA node</a> or <button type="button" class="linkish" data-open-affiliates>earn Affiliate USDC</button> to unlock Base withdrawals.';
+    } else {
+      desc.textContent = `Minimum withdrawal: ${formatUsd(sum.min_withdrawal_usdc || 10)} · Zero gas fees.`;
+    }
+
+    const boundAddr = sum.bound_wallet?.wallet_address || '';
+    el('bound-wallet').textContent = boundAddr || 'No Base wallet bound yet';
+    el('copy-bound').hidden = !boundAddr;
+    el('bind-wallet').textContent = boundAddr ? 'Update Base wallet (EIP-712)' : 'Connect & bind wallet (EIP-712)';
+
+    const maxUsdc = formatUsdAmount(totalReady);
+    withdrawInput.placeholder = Number(sum.min_withdrawal_usdc || 10).toFixed(2);
+    if (!withdrawInput.value && totalReady > 0) withdrawInput.value = maxUsdc;
+
+    const reviewBtn = el('review-withdraw');
+    reviewBtn.disabled = !payoutsEnabled || !eligible || totalReady <= 0;
+
+    const recent = sum.recent_withdrawals || [];
+    if (recent.length) {
+      el('recent-withdrawals-wrap').hidden = false;
+      el('recent-withdrawals').innerHTML = recent.slice(0, 5).map((w) => `
+        <div class="key-box" style="margin-bottom:8px;padding:10px 12px;">
+          <div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;">
+            <strong>${formatUsd((w.total_credits || 0) / 1_000_000)} USDC</strong>
+            <span class="badge ${w.status === 'completed' ? 'pro' : ''}">${esc(w.status)}</span>
+          </div>
+          <div class="hint" style="font-size:11.5px;margin-top:4px;">To ${esc(w.destination_wallet)} · ${new Date(w.created_at_utc).toLocaleDateString()}</div>
+        </div>`).join('');
+    } else {
+      el('recent-withdrawals-wrap').hidden = true;
+    }
+  }
+
+  async function refreshAll() {
+    const [balRes, sumRes, stakeRes] = await Promise.allSettled([
+      getBalance(),
+      getPayoutSummary(),
+      getStake(),
+    ]);
     if (closed) return;
-    el('stake-val').textContent = 'None';
-    el('stake-hint').innerHTML = '<a href="https://malibu.tech/docs/litepaper#the-token-flywheel">Learn about $MALIBU →</a>';
+    if (balRes.status === 'fulfilled') paintBalance(balRes.value);
+    else sayDeposit(balRes.reason?.message || 'Could not load Base USDC balance.', true);
+
+    if (sumRes.status === 'fulfilled') paintSummary(sumRes.value);
+    else sayWithdraw(sumRes.reason?.message || 'Could not load payout eligibility.', true);
+
+    if (stakeRes.status === 'fulfilled') {
+      const stake = stakeRes.value;
+      const val = stake?.daily_tokens_limit ?? stake?.allowance ?? stake?.staked_amount;
+      if (val != null) {
+        el('allowance-hint').textContent = `${formatTokenCount(val)} daily allowance tokens + promo credits spent before USDC.`;
+      }
+    }
+  }
+
+  async function sendFromWallet() {
+    const wallet = window.ethereum;
+    if (!wallet) {
+      sayDeposit('No browser wallet found. Open in MetaMask / Coinbase Wallet / Rabby, or use your Base deposit address below.', true);
+      return;
+    }
+    const amt = amountInput.value.trim();
+    const units = usdcToUnits(amt);
+    sayDeposit('Connecting wallet on Base…');
+    const [from] = await wallet.request({ method: 'eth_requestAccounts' });
+    await ensureBaseChain(wallet);
+
+    const payTo = lastBalance?.deposit_address;
+    const verifyingContract = lastBalance?.verifying_contract;
+    const accountId = lastBalance?.account_id;
+    if (!payTo || !verifyingContract || !accountId) {
+      throw new Error('Base deposit verification metadata is unavailable right now. Refresh and try again.');
+    }
+
+    const tsUtc = Math.floor(Date.now() / 1000);
+    const typedData = {
+      types: {
+        EIP712Domain: [
+          { name: 'name', type: 'string' },
+          { name: 'version', type: 'string' },
+          { name: 'chainId', type: 'uint256' },
+          { name: 'verifyingContract', type: 'address' },
+        ],
+        WalletDepositIntent: [
+          { name: 'accountId', type: 'string' },
+          { name: 'sender', type: 'address' },
+          { name: 'payTo', type: 'address' },
+          { name: 'amountUnits', type: 'uint256' },
+          { name: 'tsUtc', type: 'uint64' },
+        ],
+      },
+      primaryType: 'WalletDepositIntent',
+      domain: {
+        name: 'malibu-payout',
+        version: '1',
+        chainId: BASE_CHAIN_ID,
+        verifyingContract,
+      },
+      message: {
+        accountId,
+        sender: from,
+        payTo,
+        amountUnits: units.toString(),
+        tsUtc,
+      },
+    };
+
+    sayDeposit('Sign wallet ownership proof in your wallet (zero gas)…');
+    const senderSignature = await wallet.request({
+      method: 'eth_signTypedData_v4',
+      params: [from, JSON.stringify(typedData)],
+    });
+
+    sayDeposit('Creating verified deposit intent…');
+    const intent = await createDepositIntent({
+      mode: 'wallet',
+      senderAddress: from,
+      amount: amt,
+      senderSignature,
+      tsUtc,
+    });
+    const resolvedPayTo = intent.pay_to || payTo;
+    if (!resolvedPayTo) throw new Error('Base deposit address is unavailable right now.');
+
+    sayDeposit('Confirm Base USDC transfer in your wallet…');
+    const txHash = await wallet.request({
+      method: 'eth_sendTransaction',
+      params: [{
+        from,
+        to: intent.usdc_contract || BASE_USDC_CONTRACT,
+        data: encodeErc20TransferCalldata(resolvedPayTo, units),
+      }],
+    });
+
+    sayDeposit('Transfer sent. Waiting for 2 Base confirmations (~5s)…');
+    for (let attempt = 0; attempt < 15; attempt++) {
+      if (closed) return;
+      await new Promise((r) => setTimeout(r, attempt === 0 ? 2000 : 2500));
+      const res = await submitDepositTx({ intentId: intent.id, txHash });
+      if (!res.pending && res.status === 'credited') {
+        const bonusNote = Number(res.referral_bonus_usdc || 0) > 0
+          ? ` (+${formatUsd(res.referral_bonus_usdc)} first-deposit referral bonus!)`
+          : '';
+        sayDeposit(`Credited ${formatUsd(res.credited_usdc)} Base USDC${bonusNote}`);
+        toast?.(`Added ${formatUsd(res.credited_usdc)} Base USDC`);
+        await refreshAll();
+        return;
+      }
+    }
+    sayDeposit('Transfer submitted on Base — balance will credit automatically after confirmation.');
+  }
+
+  async function payWithX402() {
+    const wallet = window.ethereum;
+    if (!wallet) {
+      sayDeposit('No browser wallet found for gasless x402 signing.', true);
+      return;
+    }
+    const amt = amountInput.value.trim();
+    sayDeposit('Preparing x402 payment authorization…');
+    const payment = await signX402Payment(wallet, await topUpBalance(amt));
+    sayDeposit('Settling x402 authorization on Base…');
+    const res = await topUpBalance(amt, payment);
+    paintBalance(res);
+    sayDeposit(res.payment === 'credited' ? `Credited ${formatUsd(amt)} Base USDC.` : 'Settling on Base — updates automatically.');
+    await refreshAll();
+  }
+
+  async function bindBaseWallet() {
+    const wallet = window.ethereum;
+    if (!wallet) {
+      sayWithdraw('Connect a browser wallet (MetaMask, Coinbase Wallet, Rabby) to sign the EIP-712 binding message.', true);
+      return;
+    }
+    sayWithdraw('Connecting wallet…');
+    const [addr] = await wallet.request({ method: 'eth_requestAccounts' });
+    await ensureBaseChain(wallet);
+
+    sayWithdraw('Requesting EIP-712 challenge…');
+    const ch = await createPayoutWalletChallenge(addr);
+    sayWithdraw('Sign wallet binding message in your wallet (zero gas)…');
+    const signature = await wallet.request({
+      method: 'eth_signTypedData_v4',
+      params: [addr, JSON.stringify(ch.typed_data)],
+    });
+
+    await bindPayoutWallet({
+      wallet: addr,
+      chain: ch.challenge.chain,
+      nonce: ch.challenge.nonce,
+      tsUtc: ch.ts_utc,
+      signature,
+    });
+    sayWithdraw(`Bound Base wallet ${addr}.`);
+    toast?.('Base withdrawal wallet verified via EIP-712.');
+    await refreshAll();
+  }
+
+  async function copyText(text, btn, idleLabel = 'Copy') {
+    if (!text) return;
+    await navigator.clipboard?.writeText(text).catch(() => {});
+    if (btn) {
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = idleLabel; }, 1400);
+    }
+  }
+
+  // Event wiring
+  el('ack-base').addEventListener('change', async (e) => {
+    const checked = e.target.checked;
+    el('deposit-box').hidden = !checked;
+    if (!checked) return;
+    try {
+      const intent = await createDepositIntent({ mode: 'address', amount: amountInput.value || '25' });
+      activeAddressIntent = intent;
+      const addr = intent.pay_to || lastBalance?.deposit_address || '';
+      if (addr) {
+        el('deposit-address').textContent = addr;
+        el('qr-frame').innerHTML = renderQRSvg(addr, { size: 164, label: `Base USDC deposit address ${addr}` });
+      }
+      if (intent.unique_usdc) {
+        el('quote-hint').innerHTML = `Tip: sending exact <code>${esc(formatUsdAmount(intent.unique_usdc))} USDC</code> on Base matches your account automatically (~5s after 2 confirmations).`;
+      }
+    } catch (err) {
+      el('quote-hint').textContent = err?.message || 'Send USDC on Base network only.';
+    }
   });
 
-  const timer = setInterval(() => refresh().catch(() => {}), 15_000);
+  root.addEventListener('click', (e) => {
+    const preset = e.target.closest('[data-preset]');
+    if (preset) {
+      amountInput.value = preset.dataset.preset;
+      root.querySelectorAll('[data-preset]').forEach((c) => c.classList.toggle('active', c === preset));
+      return;
+    }
+    if (e.target.closest('[data-prepaid]')) {
+      handleCreatePrepaid(e.target.closest('[data-prepaid]'));
+      return;
+    }
+    if (e.target.closest('[data-open-affiliates]')) {
+      navigate?.('affiliates');
+      return;
+    }
+    if (e.target.closest('[data-copy-deposit]')) {
+      copyText(el('deposit-address').textContent.trim(), el('copy-deposit'));
+      return;
+    }
+    if (e.target.closest('[data-copy-bound]')) {
+      copyText(el('bound-wallet').textContent.trim(), el('copy-bound'));
+      return;
+    }
+    if (e.target.closest('[data-fill-max]') && lastSummary) {
+      withdrawInput.value = formatUsdAmount(lastSummary.total_withdrawable_usdc || 0);
+    }
+  });
+
+  el('deposit-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = el('wallet-send');
+    btn.disabled = true;
+    try {
+      await sendFromWallet();
+    } catch (err) {
+      sayDeposit(normalizeWalletError(err), true);
+    }
+    btn.disabled = false;
+  });
+
+  el('x402-pay').addEventListener('click', async () => {
+    const btn = el('x402-pay');
+    btn.disabled = true;
+    try {
+      await payWithX402();
+    } catch (err) {
+      sayDeposit(normalizeWalletError(err), true);
+    }
+    btn.disabled = false;
+  });
+
+  el('verify-tx').addEventListener('click', async () => {
+    const txHash = el('tx-hash').value.trim();
+    if (!/^0x[0-9a-fA-F]{64}$/.test(txHash)) {
+      sayDeposit('Paste a valid 0x-prefixed Base transaction hash.', true);
+      return;
+    }
+    const btn = el('verify-tx');
+    btn.disabled = true;
+    try {
+      sayDeposit('Verifying transaction on Base…');
+      const res = await submitDepositTx({ intentId: activeAddressIntent?.id || '', txHash });
+      if (res.pending) {
+        sayDeposit(res.message || 'Transaction is awaiting Base confirmations (~5s).');
+      } else {
+        sayDeposit(`Credited ${formatUsd(res.credited_usdc)} Base USDC!`);
+        el('tx-hash').value = '';
+        await refreshAll();
+      }
+    } catch (err) {
+      sayDeposit(err?.message || 'Transaction verification failed.', true);
+    }
+    btn.disabled = false;
+  });
+
+  el('bind-wallet').addEventListener('click', async () => {
+    const btn = el('bind-wallet');
+    btn.disabled = true;
+    try {
+      await bindBaseWallet();
+    } catch (err) {
+      sayWithdraw(normalizeWalletError(err), true);
+    }
+    btn.disabled = false;
+  });
+
+  el('withdraw-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!lastSummary?.bound_wallet?.wallet_address) {
+      sayWithdraw('Bind your Base withdrawal wallet via EIP-712 first.', true);
+      return;
+    }
+    const amt = withdrawInput.value.trim();
+    try {
+      const units = usdcToUnits(amt);
+      const minUnits = BigInt(lastSummary.min_withdrawal_credits || 1_000_000);
+      const availUnits = BigInt(lastSummary.total_withdrawable_credits || 0);
+      if (units < minUnits) {
+        sayWithdraw(`Minimum withdrawal is ${formatUsd(Number(minUnits) / 1_000_000)} USDC.`, true);
+        return;
+      }
+      if (units > availUnits) {
+        sayWithdraw('Amount exceeds withdrawable Base USDC balance.', true);
+        return;
+      }
+    } catch (err) {
+      sayWithdraw(err.message, true);
+      return;
+    }
+    pendingWithdrawAmount = amt;
+    el('review-details').innerHTML = `
+      <div class="wb-row"><span>Withdraw amount</span><strong>${formatUsd(amt)} USDC</strong></div>
+      <div class="wb-row"><span>Network</span><strong>Base (Chain ID 8453)</strong></div>
+      <div class="wb-row"><span>To wallet</span><code>${esc(lastSummary.bound_wallet.wallet_address)}</code></div>
+      <div class="wb-row"><span>Network fee</span><strong style="color:#60AB9A;">$0.00 (On us)</strong></div>
+      <div class="wb-row total"><span>You receive</span><strong>${formatUsd(amt)} Base USDC</strong></div>
+    `;
+    el('withdraw-modal').hidden = false;
+  });
+
+  el('cancel-withdraw').addEventListener('click', () => {
+    el('withdraw-modal').hidden = true;
+  });
+
+  el('confirm-withdraw').addEventListener('click', async () => {
+    const btn = el('confirm-withdraw');
+    btn.disabled = true;
+    try {
+      const res = await requestUSDCWithdrawal(pendingWithdrawAmount);
+      el('withdraw-modal').hidden = true;
+      sayWithdraw(`Submitted withdrawal ${res.withdrawal?.id || ''} (${formatUsd(res.total_usdc)} Base USDC).`);
+      toast?.(`Submitted ${formatUsd(res.total_usdc)} Base USDC withdrawal.`);
+      withdrawInput.value = '';
+      await refreshAll();
+    } catch (err) {
+      sayWithdraw(err?.message || 'Withdrawal failed.', true);
+      el('withdraw-modal').hidden = true;
+    }
+    btn.disabled = false;
+  });
+
+  refreshAll();
+
   return () => {
     closed = true;
-    clearInterval(timer);
   };
 }

@@ -12,6 +12,11 @@ import {
   publicCredentialErrorMessage,
   shouldClearInvalidKeyAfterUsageFailure,
 } from './credential-state.mjs';
+import {
+  captureFirstTouchReferral,
+  markReferralAttributed,
+  readStoredReferral,
+} from '../src/referral-attribution.mjs';
 
 const BASE = '/api/mp';
 const RATE_CARD_URL = '/v1/rate-card';
@@ -173,12 +178,16 @@ export async function getStake() {
 }
 
 export async function createPrepaidAccount() {
-  const r = await fetch(`${BASE}/v1/balance/account`, {
+  const ref = readStoredReferral();
+  const opts = {
     method: 'POST',
-    headers: { Accept: 'application/json' },
-  });
+    headers: { Accept: 'application/json', ...(ref ? { 'Content-Type': 'application/json' } : {}) },
+    ...(ref ? { body: JSON.stringify({ ref: ref.code, first_click_at: ref.firstClickAt }) } : {}),
+  };
+  const r = await fetch(`${BASE}/v1/balance/account`, opts);
   const j = await readJSON(r);
   if (!r.ok) throwGatewayError(r, typeof j.error === 'string' ? { error: { message: j.error } } : j, 'Could not create prepaid account.');
+  if (ref) markReferralAttributed();
   return j;
 }
 
@@ -194,6 +203,136 @@ export async function topUpBalance(amount, payment) {
   return j;
 }
 
+export async function createDepositIntent({ mode = 'address', senderAddress = '', amount = '10', senderSignature = '', tsUtc = 0 } = {}) {
+  const r = await fetch(`${BASE}/v1/balance/deposit-intent`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({
+      mode,
+      ...(senderAddress ? { sender_address: senderAddress } : {}),
+      amount: String(amount || '10'),
+      ...(senderSignature ? { sender_signature: senderSignature } : {}),
+      ...(tsUtc ? { ts_utc: Number(tsUtc) } : {}),
+    }),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not prepare Base USDC deposit.');
+  return j;
+}
+
+export async function submitDepositTx({ intentId = '', txHash, signature = '', tsUtc = 0 }) {
+  const r = await fetch(`${BASE}/v1/balance/deposit-tx`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({
+      ...(intentId ? { intent_id: intentId } : {}),
+      tx_hash: txHash,
+      ...(signature ? { signature } : {}),
+      ...(tsUtc ? { ts_utc: Number(tsUtc) } : {}),
+    }),
+  });
+  const j = await readJSON(r);
+  if (!r.ok && r.status !== 202) throwGatewayError(r, j, 'Could not verify Base USDC deposit.');
+  return { ...j, pending: r.status === 202 };
+}
+
+export async function getPayoutSummary() {
+  const r = await fetch(`${BASE}/v1/payout/summary`, {
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load payout eligibility.');
+  return j;
+}
+
+export async function createPayoutWalletChallenge(wallet) {
+  const r = await fetch(`${BASE}/v1/payout/wallet-challenge`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ wallet }),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not create wallet binding challenge.');
+  return j;
+}
+
+export async function bindPayoutWallet({ wallet, chain = 'base-mainnet', nonce, tsUtc, signature }) {
+  const r = await fetch(`${BASE}/v1/payout/wallet`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ wallet, chain, nonce, ts_utc: tsUtc, signature }),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not bind Base payout wallet.');
+  return j;
+}
+
+export async function requestUSDCWithdrawal(amount = '') {
+  const r = await fetch(`${BASE}/v1/payout/withdraw`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify(amount ? { amount: String(amount) } : {}),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not submit Base USDC withdrawal.');
+  return j;
+}
+
+export async function getAffiliateDashboard() {
+  const r = await fetch(`${BASE}/v1/affiliate/me`, {
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load affiliate dashboard.');
+  return j;
+}
+
+export async function claimAffiliateVanityCode(code) {
+  const r = await fetch(`${BASE}/v1/affiliate/claim-code`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ code }),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not claim vanity link.');
+  return j;
+}
+
+export async function convertAffiliateToCredit(amount = '') {
+  const r = await fetch(`${BASE}/v1/affiliate/convert-to-credit`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify(amount ? { amount: String(amount) } : {}),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not convert affiliate balance.');
+  return j;
+}
+
+export async function syncStoredReferralIfNeeded() {
+  captureFirstTouchReferral();
+  if (!loadKey()) return null;
+  const ref = readStoredReferral();
+  if (!ref || ref.attributed) return null;
+  try {
+    const r = await fetch(`${BASE}/v1/affiliate/attribute`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify({
+        code: ref.code,
+        first_click_at: ref.firstClickAt,
+        source: 'console_sync',
+      }),
+    });
+    if (r.ok || r.status === 403 || r.status === 404) {
+      markReferralAttributed();
+    }
+    return r.ok ? r.json().catch(() => null) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getRateCard() {
   const r = await fetch(RATE_CARD_URL, { headers: { Accept: 'application/json' } });
   if (!r.ok) throw new Error(`rate-card ${r.status}`);
@@ -201,13 +340,18 @@ export async function getRateCard() {
 }
 
 export async function exchangeHandoff(handoff) {
+  const ref = readStoredReferral();
   const r = await fetch(`${BASE}/auth/handoff/exchange`, {
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ handoff }),
+    body: JSON.stringify({
+      handoff,
+      ...(ref ? { ref: ref.code, first_click_at: ref.firstClickAt } : {}),
+    }),
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j?.error?.message || `handoff ${r.status}`);
+  if (ref) markReferralAttributed();
   return j;
 }
 

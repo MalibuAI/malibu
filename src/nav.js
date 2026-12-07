@@ -1,4 +1,9 @@
 import { DEFAULT_ANNOUNCEMENTS, normalizeAnnouncements } from './announcements-data.mjs';
+import { captureFirstTouchReferral } from './referral-attribution.mjs';
+
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  captureFirstTouchReferral();
+}
 
 const NEWS_DISMISS_KEY = 'malibu_dismissed_news';
 
