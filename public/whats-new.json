@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "items": [
+    {
+      "id": "tee-routing-2026-12",
+      "kind": "feature",
+      "date": "2026-12-08",
+      "title": "Intel TDX and NVIDIA TEE routing",
+      "summary": "TEE-labeled models run on hardware-attested Intel TDX and NVIDIA Confidential Compute, with zero-data-retention routing.",
+      "cta": "Verify TEE",
+      "href": "/verify/"
+    },
+    {
+      "id": "ehbp-verify-2026-12",
+      "kind": "feature",
+      "date": "2026-12-08",
+      "title": "EHBP key binding on Intel TDX",
+      "summary": "The verification center checks RAM-only HPKE keys against Intel TDX quote bindings. Live TDX cutover is still pending.",
+      "cta": "Verify TEE",
+      "href": "/verify/"
+    },
+    {
+      "id": "base-usdc-2026-12",
+      "kind": "feature",
+      "date": "2026-12-08",
+      "title": "Pay-as-you-go Base USDC",
+      "summary": "After 1,000,000 free tokens a day, add Base USDC in Console. Deposits and withdrawals are live.",
+      "cta": "Open Console",
+      "href": "/console/?view=balance"
+    },
+    {
+      "id": "catalog-frontier-2026-12",
+      "kind": "feature",
+      "date": "2026-12-08",
+      "title": "Frontier models on one key",
+      "summary": "Claude Opus 5.5, GPT-6.2 Astra, and the rest of the routed catalog are listed with live per-token prices.",
+      "cta": "View Models",
+      "href": "/console/?view=models"
+    },
+    {
+      "id": "model-deepseek-v41-tee-2026-12",
+      "kind": "model",
+      "date": "2026-12-08",
+      "title": "DeepSeek V4.1 Flash Uncensored",
+      "model_id": "deepseek/deepseek-v4.1-flash-uncensored-tee",
+      "summary": "Uncensored DeepSeek V4.1 Flash on Intel TDX and NVIDIA TEE.",
+      "pill": "from $0.29 / 1M",
+      "cta": "Try it",
+      "href": "/console/?model=deepseek%2Fdeepseek-v4.1-flash-uncensored-tee"
+    },
+    {
+      "id": "model-glm53-flash-uncensored-2026-12",
+      "kind": "model",
+      "date": "2026-12-08",
+      "title": "GLM 5.3 Flash Uncensored",
+      "model_id": "zai-org/glm-5.3-flash-uncensored",
+      "summary": "GLM 5.3 Flash with refusal behavior removed. Reasoning and tool calls.",
+      "pill": "from $0.096 / 1M",
+      "cta": "Try it",
+      "href": "/console/?model=zai-org%2Fglm-5.3-flash-uncensored"
+    },
+    {
+      "id": "model-claude-opus-55-2026-12",
+      "kind": "model",
+      "date": "2026-12-08",
+      "title": "Claude Opus 5.5",
+      "model_id": "anthropic/claude-opus-5.5",
+      "summary": "Frontier Claude model on the Malibu router.",
+      "pill": "from $2.10 / 1M",
+      "cta": "Try it",
+      "href": "/console/?model=anthropic%2Fclaude-opus-5.5"
+    },
+    {
+      "id": "model-gpt-62-astra-2026-12",
+      "kind": "model",
+      "date": "2026-12-08",
+      "title": "GPT-6.2 Astra",
+      "model_id": "gpt-6.2-astra",
+      "summary": "Frontier GPT model on the Malibu router.",
+      "pill": "from $3.99 / 1M",
+      "cta": "Try it",
+      "href": "/console/?model=gpt-6.2-astra"
+    }
+  ]
+}

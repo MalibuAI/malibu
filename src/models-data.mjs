@@ -298,6 +298,12 @@ export function modelFamilyBadge(itemOrSlug) {
   return { letter: /[A-Z0-9]/.test(ch) ? ch : 'M', family: 'default' };
 }
 
+export function canonicalCatalogId(id) {
+  const lower = String(id || '').trim().toLowerCase();
+  if (!lower) return '';
+  return ROUTER_CANONICAL_ALIASES[lower]?.canonicalSlug?.toLowerCase() || lower;
+}
+
 export function listPrice(rateCard, slug) {
   if (!slug) return null;
   const rows = rateCard?.rows || {};
