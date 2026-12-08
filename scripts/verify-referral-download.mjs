@@ -5,10 +5,15 @@ import { pathToFileURL } from 'node:url';
 
 import { resolveLatestMalibuRelease } from '../j/latest-release.mjs';
 import {
+  isTagAtLeast,
   MALIBU_DMG_SHA256,
   MALIBU_DOWNLOAD_URL,
   MALIBU_RELEASE_TAG,
 } from '../j/release.mjs';
+import {
+  signedDmgSha256,
+  verifyReleaseChecksumsSignature,
+} from '../j/release-signature.mjs';
 
 const TAG = MALIBU_RELEASE_TAG;
 const VERSION = TAG.replace(/^v/, '');
@@ -103,17 +108,74 @@ function decodeJSON(bytes, label) {
   }
 }
 
-// When GitHub Latest successfully binds as a Malibu GUI release, the deploy-time
-// no-JS pin must be that same tag. A lagging pin is the #1604 skew: curl of
-// /host and a click before JS still serve the older DMG. If Latest cannot
-// resolve (outage, non-GUI latest pointer), the accepted pin remains deploy
-// authority — do not hostage production to /releases/latest.
-export function assertFallbackPinMatchesResolvedLatest(resolvedTag) {
-  if (typeof resolvedTag !== 'string' || resolvedTag !== MALIBU_RELEASE_TAG) {
+function isUnresolvedLatestError(error) {
+  const message = error instanceof Error ? error.message : String(error);
+  return (
+    message.startsWith('latest-release request failed')
+    || message.startsWith('latest-release response ')
+    || message === 'latest-release received invalid release JSON'
+    || message === 'latest-release tag is not a Malibu version'
+    || !(error instanceof Error)
+    || !message.startsWith('latest-release ')
+  );
+}
+
+// MALIBU_RELEASE_TAG is the minimum trusted fallback floor for no-JS first
+// paint and outages. /host and /j upgrade at runtime via /api/malibu-release,
+// which enforces isTagAtLeast + ECDSA signature verification on checksums.txt.
+//
+// - Older tag (< floor): fail closed (anti-downgrade).
+// - Exact match (=== floor): pass and continue to full pin verification.
+// - Newer tag (> floor): cryptographically verify checksums.txt +
+//   checksums.txt.sig against the committed release public key and confirm the
+//   signed checksum list binds the DMG digest. Pass if valid; fail closed
+//   otherwise.
+export async function verifyResolvedLatest(
+  latest,
+  {
+    floorTag = MALIBU_RELEASE_TAG,
+    verifySignature = verifyReleaseChecksumsSignature,
+  } = {},
+) {
+  const resolvedTag = latest?.tag;
+  if (typeof resolvedTag !== 'string' || !isTagAtLeast(resolvedTag, floorTag)) {
     throw new Error(
-      `fallback pin ${MALIBU_RELEASE_TAG} does not match resolved GitHub Latest ${resolvedTag}; bump MALIBU_RELEASE_TAG, host/index.html, and ACCEPTED_* before production deploy`,
+      `resolved GitHub Latest ${resolvedTag} is older than fallback pin ${floorTag}; refusing downgrade`,
     );
   }
+
+  if (resolvedTag === floorTag) {
+    return { status: 'matched', tag: resolvedTag };
+  }
+
+  if (
+    typeof latest.checksums !== 'string'
+    || typeof latest.checksumsSig !== 'string'
+    || typeof latest.sha256 !== 'string'
+  ) {
+    throw new Error(
+      `newer GitHub Latest ${resolvedTag} is missing signed checksum data`,
+    );
+  }
+
+  const signatureValid = await verifySignature(latest.checksums, latest.checksumsSig);
+  if (!signatureValid) {
+    throw new Error(
+      `newer GitHub Latest ${resolvedTag} failed checksum signature verification`,
+    );
+  }
+
+  const signedSha = signedDmgSha256(latest.checksums, resolvedTag);
+  if (!signedSha || signedSha !== latest.sha256) {
+    throw new Error(
+      `newer GitHub Latest ${resolvedTag} signed checksums do not bind DMG digest`,
+    );
+  }
+
+  console.log(
+    `GitHub Latest ${resolvedTag} is newer than fallback pin ${floorTag} and passed cryptographic signature verification; continuing with fallback pin gate.`,
+  );
+  return { status: 'newer-signed', tag: resolvedTag, sha256: signedSha };
 }
 
 export function validateReferralRelease(release) {
@@ -163,19 +225,24 @@ function verifyAssetDigest(name, bytes, assets) {
   return actual;
 }
 
-export async function verifyReferralDownload(fetchImpl = fetch) {
+export async function verifyReferralDownload(fetchImpl = fetch, options = {}) {
   let latest = null;
   try {
     latest = await resolveLatestMalibuRelease(fetchImpl);
   } catch (error) {
-    // Pin remains the deploy authority when Latest is down or is not a
-    // conforming Malibu GUI release. Fail-close only on a successful Latest
-    // that is a different tag. Log the message only — never headers or tokens.
+    // Pin remains the deploy authority when Latest cannot be resolved (GitHub
+    // outage, non-Malibu latest pointer). Fail closed when Latest resolves to a
+    // Malibu release tag that is missing assets, not immutable, or fails
+    // digest/provenance validation. Log the message only — never headers or
+    // tokens.
+    if (!isUnresolvedLatestError(error)) {
+      throw error;
+    }
     const message = error instanceof Error ? error.message : String(error);
     console.warn(`GitHub Latest unresolved; keeping pin: ${message}`);
   }
   if (latest !== null) {
-    assertFallbackPinMatchesResolvedLatest(latest.tag);
+    await verifyResolvedLatest(latest, options);
   }
 
   const releaseBytes = await fetchBounded(

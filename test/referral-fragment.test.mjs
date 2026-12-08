@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
@@ -12,9 +13,9 @@ import {
 } from '../j/referral-fragment.mjs';
 import { LATEST_RELEASE_API_URL } from '../j/latest-release.mjs';
 import {
-  assertFallbackPinMatchesResolvedLatest,
   validateReferralRelease,
   verifyReferralDownload,
+  verifyResolvedLatest,
 } from '../scripts/verify-referral-download.mjs';
 import {
   MALIBU_DMG_SHA256,
@@ -230,20 +231,74 @@ test('production download gate accepts only the frozen commit and asset digests'
   }
 });
 
-test('production download gate refuses a fallback pin that is not GitHub Latest', () => {
+test('verifyResolvedLatest enforces floor anti-downgrade and cryptographic signature for newer tags', async () => {
   assert.equal(MALIBU_RELEASE_TAG, 'v1.8.328');
-  assert.doesNotThrow(() => assertFallbackPinMatchesResolvedLatest(MALIBU_RELEASE_TAG));
-  assert.throws(
-    () => assertFallbackPinMatchesResolvedLatest('v1.8.276'),
-    /does not match resolved GitHub Latest v1\.8\.276/,
+
+  // Exact match with the fallback floor passes.
+  assert.deepEqual(
+    await verifyResolvedLatest({ tag: MALIBU_RELEASE_TAG }),
+    { status: 'matched', tag: MALIBU_RELEASE_TAG },
   );
-  assert.throws(
-    () => assertFallbackPinMatchesResolvedLatest('v1.8.208'),
-    /does not match resolved GitHub Latest v1\.8\.208/,
+
+  // Downgrade or invalid tags fail closed.
+  for (const older of ['v1.8.276', 'v1.8.208', null]) {
+    await assert.rejects(
+      () => verifyResolvedLatest({ tag: older }),
+      new RegExp(`resolved GitHub Latest ${older} is older than fallback pin v1\\.8\\.328; refusing downgrade`),
+    );
+  }
+
+  // Real signed release fixture (v1.8.123 > floor v1.8.122) passes real ECDSA
+  // P-256 verification against the committed public key.
+  const fixtureChecksums = readFileSync(
+    new URL('./fixtures/release-v1.8.123.checksums.txt', import.meta.url),
+    'utf8',
   );
-  assert.throws(
-    () => assertFallbackPinMatchesResolvedLatest(null),
-    /does not match resolved GitHub Latest null/,
+  const fixtureSigBase64 = readFileSync(
+    new URL('./fixtures/release-v1.8.123.checksums.txt.sig.base64', import.meta.url),
+    'utf8',
+  ).trim();
+  const fixtureDmgSha = '9c3538bf5ac620f3d0e576576f7c8761b965c8405ed24b0a410cbb7826d77947';
+
+  assert.deepEqual(
+    await verifyResolvedLatest(
+      {
+        tag: 'v1.8.123',
+        sha256: fixtureDmgSha,
+        checksums: fixtureChecksums,
+        checksumsSig: fixtureSigBase64,
+      },
+      { floorTag: 'v1.8.122' },
+    ),
+    { status: 'newer-signed', tag: 'v1.8.123', sha256: fixtureDmgSha },
+  );
+
+  // Tampered checksums or wrong signature fail closed.
+  await assert.rejects(
+    () => verifyResolvedLatest(
+      {
+        tag: 'v1.8.123',
+        sha256: fixtureDmgSha,
+        checksums: fixtureChecksums.replace(fixtureDmgSha, 'a'.repeat(64)),
+        checksumsSig: fixtureSigBase64,
+      },
+      { floorTag: 'v1.8.122' },
+    ),
+    /newer GitHub Latest v1\.8\.123 failed checksum signature verification/,
+  );
+
+  // Valid signature but mismatched advertised DMG digest fails closed.
+  await assert.rejects(
+    () => verifyResolvedLatest(
+      {
+        tag: 'v1.8.123',
+        sha256: 'c'.repeat(64),
+        checksums: fixtureChecksums,
+        checksumsSig: fixtureSigBase64,
+      },
+      { floorTag: 'v1.8.122' },
+    ),
+    /newer GitHub Latest v1\.8\.123 signed checksums do not bind DMG digest/,
   );
 });
 
@@ -329,31 +384,95 @@ function bindableLatest(tag) {
   };
 }
 
-test('verifyReferralDownload fail-closes when resolved Latest is a different Malibu tag', async () => {
-  const other = bindableLatest('v1.8.208');
+function mockLatestFetch(latestFixture, onPinRequest) {
   const seen = [];
   const fetchImpl = async (url) => {
     const href = String(url);
     seen.push(href);
     if (href === LATEST_RELEASE_API_URL) {
-      return fakeGitHubResponse(href, JSON.stringify(other.release));
+      return fakeGitHubResponse(href, JSON.stringify(latestFixture.release));
     }
-    if (href === `${other.base}checksums.txt`) {
-      return fakeGitHubResponse(href, other.checksumText, 'text/plain');
+    if (href === `${latestFixture.base}checksums.txt`) {
+      return fakeGitHubResponse(href, latestFixture.checksumText, 'text/plain');
     }
-    if (href === `${other.base}checksums.txt.sig`) {
-      return fakeGitHubResponse(href, other.checksumSig, 'application/octet-stream');
+    if (href === `${latestFixture.base}checksums.txt.sig`) {
+      return fakeGitHubResponse(href, latestFixture.checksumSig, 'application/octet-stream');
     }
-    if (href === `${other.base}release-provenance.json`) {
-      return fakeGitHubResponse(href, JSON.stringify(other.provenance));
+    if (href === `${latestFixture.base}release-provenance.json`) {
+      return fakeGitHubResponse(href, JSON.stringify(latestFixture.provenance));
+    }
+    if (onPinRequest && href.includes(`/releases/tags/${MALIBU_RELEASE_TAG}`)) {
+      return onPinRequest(href);
     }
     throw new Error(`unexpected fetch ${href}`);
   };
+  return { fetchImpl, seen };
+}
+
+test('verifyReferralDownload fail-closes when resolved Latest is older than the fallback pin', async () => {
+  const older = bindableLatest('v1.8.208');
+  const { fetchImpl, seen } = mockLatestFetch(older);
   await assert.rejects(
     () => verifyReferralDownload(fetchImpl),
-    /fallback pin v1\.8\.328 does not match resolved GitHub Latest v1\.8\.208/,
+    /resolved GitHub Latest v1\.8\.208 is older than fallback pin v1\.8\.328; refusing downgrade/,
   );
   assert.equal(seen.some((href) => href.includes('/releases/tags/v1.8.328')), false);
+});
+
+test('verifyReferralDownload fail-closes when newer Latest has a bad signature', async () => {
+  const newer = bindableLatest('v1.8.999');
+  const { fetchImpl, seen } = mockLatestFetch(newer);
+  await assert.rejects(
+    () => verifyReferralDownload(fetchImpl),
+    /newer GitHub Latest v1\.8\.999 failed checksum signature verification/,
+  );
+  assert.equal(seen.some((href) => href.includes('/releases/tags/v1.8.328')), false);
+});
+
+test('verifyReferralDownload fail-closes when newer Latest is missing signature asset or not immutable', async () => {
+  const unsigned = bindableLatest('v1.8.999');
+  unsigned.release.assets = unsigned.release.assets.filter((a) => a.name !== 'checksums.txt.sig');
+  const unsignedMock = mockLatestFetch(unsigned);
+  await assert.rejects(
+    () => verifyReferralDownload(unsignedMock.fetchImpl),
+    /latest-release is missing checksums, signature, or provenance/,
+  );
+  assert.equal(unsignedMock.seen.some((href) => href.includes('/releases/tags/v1.8.328')), false);
+
+  const mutable = bindableLatest('v1.8.999');
+  mutable.release.immutable = false;
+  const mutableMock = mockLatestFetch(mutable);
+  await assert.rejects(
+    () => verifyReferralDownload(mutableMock.fetchImpl),
+    /latest-release is not an immutable published Malibu tag/,
+  );
+  assert.equal(mutableMock.seen.some((href) => href.includes('/releases/tags/v1.8.328')), false);
+});
+
+test('verifyReferralDownload accepts a newer cryptographically signed Latest and still enforces the fallback pin gate', async () => {
+  const newer = bindableLatest('v1.8.999');
+  let sawPinTag = false;
+  const { fetchImpl } = mockLatestFetch(newer, (href) => {
+    sawPinTag = true;
+    // Return a tampered fallback pin release to prove the pin gate still fails closed.
+    return fakeGitHubResponse(
+      href,
+      JSON.stringify({
+        tag_name: MALIBU_RELEASE_TAG,
+        draft: false,
+        prerelease: false,
+        immutable: true,
+        target_commitish: 'd'.repeat(40),
+        assets: [],
+      }),
+    );
+  });
+
+  await assert.rejects(
+    () => verifyReferralDownload(fetchImpl, { verifySignature: async () => true }),
+    /Malibu release does not match the accepted immutable source/,
+  );
+  assert.equal(sawPinTag, true);
 });
 
 test('verifyReferralDownload keeps the pin byte gate when GitHub Latest cannot resolve', async () => {

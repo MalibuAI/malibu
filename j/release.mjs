@@ -1,10 +1,11 @@
-// Fallback pin for no-JS first paint and for when live Latest resolution
-// fails. The /host button and /j invite flow upgrade at request time via
-// /api/malibu-release, which binds GitHub Latest (immutable tag + checksums +
-// provenance). Production prebuild fail-closes if Latest resolves to a
-// different Malibu GUI tag than this pin; if Latest cannot resolve, this pin
-// remains deploy authority. The same script still gates the GitHub bytes so a
-// broken pin cannot ship.
+// Minimum trusted fallback pin for no-JS first paint and for when live Latest
+// resolution fails. The /host button and /j invite flow upgrade at request time
+// via /api/malibu-release, which binds GitHub Latest (immutable tag + signed
+// checksums + provenance). Production prebuild fail-closes if Latest resolves
+// to a downgrade below this pin or to an unsigned/invalid newer release; a
+// cryptographically verified newer Latest passes prebuild while this pin still
+// undergoes full immutable/digest/byte verification so the fallback cannot
+// break. If Latest cannot resolve, this pin remains deploy authority.
 //
 // Downloads are served from the immutable GitHub release asset, with the URL
 // always constructed locally (githubMalibuDownloadUrl) from a trusted host and a
