@@ -100,7 +100,7 @@ function initCalculator() {
     }
     if (ctaEl) {
       ctaEl.setAttribute('href', `/console/balance/?plan=${encodeURIComponent(res.tier.id)}`);
-      ctaEl.textContent = `Activate ${res.tier.shortName} ($${res.budgetUsd}) →`;
+      ctaEl.textContent = `Get ${res.tier.shortName} ($${res.budgetUsd}) →`;
     }
   };
 
