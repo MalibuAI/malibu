@@ -5,6 +5,7 @@ import {
   getAffiliateDashboard,
 } from '../api.js';
 import { formatUsd } from './balance-helpers.mjs';
+import { readWalletAuthSession, formatShortAddress } from '../../src/wallet-auth.mjs';
 
 export const title = 'Referrals & Affiliates';
 
@@ -17,9 +18,9 @@ export function mount(root, { openAccount, toast, navigate }) {
     root.innerHTML = `
       <div class="panel" style="margin-top:0;">
         <h2>Earn Base USDC on every referral</h2>
-        <p class="hint">Sign in to generate your instant referral link (<code>malibu.tech/?ref=…</code>). Earn 10% Fleet / 5% Routed on Starter, or unlock 20% Fleet / 10% Routed + custom vanity links at 5 active paying referrals.</p>
+        <p class="hint">Sign in with Phantom, MetaMask, Rabby, Coinbase Wallet, or GitHub to generate your instant referral link (<code>malibu.tech/?ref=…</code>). Earn 10% Fleet / 5% Routed on Starter, or unlock 20% Fleet / 10% Routed + custom vanity links at 5 active paying referrals.</p>
         <div class="row">
-          <button class="btn" type="button" data-account>Sign in with GitHub</button>
+          <button class="btn" type="button" data-account>Sign in with Wallet or GitHub</button>
           <a class="btn ghost" href="/affiliate/">View full program</a>
         </div>
       </div>`;
@@ -85,6 +86,12 @@ export function mount(root, { openAccount, toast, navigate }) {
         <button class="btn" type="button" data-withdraw-usdc>Withdraw Base USDC</button>
         <button class="btn ghost" type="button" data-convert-credit disabled>Convert to Credit (+10%)</button>
       </div>
+      ${readWalletAuthSession()?.chain === 'evm'
+        ? `<div class="wallet-prefill-note" data-evm-payout-banner>
+            <span>Signed in with EVM wallet <code>${esc(formatShortAddress(readWalletAuthSession().address))}</code> — ready for 1-click Base payout binding.</span>
+            <button class="btn ghost sm" type="button" data-withdraw-usdc>Bind payout wallet →</button>
+          </div>`
+        : ''}
       <p class="hint" data-action-status role="status" style="margin:10px 0 0;min-height:1.3em;"></p>
     </div>
 

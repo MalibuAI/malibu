@@ -240,10 +240,10 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         <div class="auth-banner">
           <div>
             <h2>Sign in or fund a Pay-As-You-Go account</h2>
-            <p>Sign in with GitHub to unlock <strong>100,000 free tokens/day</strong> across available Apple Silicon Mac pool models (no card required), or create a keyless USDC prepaid API account for uninterrupted pay-per-token routing.</p>
+            <p>Sign in with GitHub to unlock <strong>100,000 free tokens/day</strong> across available Apple Silicon Mac pool models (no card required), or sign in with Phantom / EVM wallet or create a keyless USDC prepaid API account for affiliate links and pay-per-token routing.</p>
           </div>
           <div class="row" style="margin-top:0;">
-            <button class="btn" type="button" data-action="signin">Sign in with GitHub</button>
+            <button class="btn" type="button" data-action="signin">Sign in (GitHub or Wallet)</button>
             <button class="btn ghost" type="button" data-action="prepaid">Create keyless USDC key</button>
             <button class="btn ghost" type="button" data-go="chat">Open Chat →</button>
           </div>
@@ -366,14 +366,14 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
 
             <div class="quota-well">
               <div class="quota-well-head">
-                <span>Mac Pool Quota (${esc(q.billing_class || plan.label)})</span>
+                <span>Mac Pool Quota (${esc(usage?.billing_class || q.billing_class || plan.label)})</span>
                 <strong>${limit > 0 ? `${formatTokenCount(remaining)} left` : 'Prepaid ledger'}</strong>
               </div>
               ${limit > 0 ? `
               <div class="bar-track" style="margin:8px 0 6px;"><div class="bar-fill ${pct >= 80 ? 'warn' : ''}" style="width:${pct.toFixed(1)}%"></div></div>
               <div class="hint" style="font-size:11.5px;margin:0;">${formatTokenCount(used + reserved)} of ${formatTokenCount(limit)} daily tokens · applies to available Apple Silicon Mac pool models.</div>
               ` : `
-              <div class="hint" style="font-size:11.5px;margin:6px 0 0;">Keyless prepaid accounts bill strictly from your USDC balance with zero daily free grant.</div>`}
+              <div class="hint" style="font-size:11.5px;margin:6px 0 0;">Pay-as-you-go accounts bill strictly from your Base USDC / credit balance with zero daily free grant.</div>`}
               ${stakeAllowance != null ? `<div class="hint" style="font-size:11.5px;margin:6px 0 0;color:#FFC629;">$MALIBU stake allowance: +${formatTokenCount(Number(stakeAllowance) || 0)}/day</div>` : ''}
             </div>
 

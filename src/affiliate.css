@@ -183,6 +183,7 @@
 .aff-btn-ghost {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   padding: 12px 18px;
   border-radius: 9999px;
@@ -984,4 +985,119 @@
   .aff-proof-cell:last-child {
     border-bottom: none;
   }
+}
+
+/* ── INSTANT WALLET SIGN-IN INSIDE REFERRAL CONSOLE ── */
+.aff-wallet-panel {
+  margin: 0 0 12px;
+}
+
+.aff-wallet-head {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ice-white-72);
+  margin-bottom: 8px;
+}
+
+.aff-wallet-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.aff-wallet-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 1 1 calc(50% - 4px);
+  min-width: 140px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--ice-white-18);
+  background: rgba(16, 29, 41, 0.72);
+  color: var(--ice-white);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, transform 140ms ease;
+}
+
+.aff-wallet-btn:hover:not(:disabled) {
+  border-color: var(--sunset-coral);
+  background: rgba(235, 111, 90, 0.12);
+  transform: translateY(-1px);
+}
+
+.aff-wallet-btn.is-detected {
+  border-color: rgba(94, 234, 212, 0.42);
+  background: rgba(94, 234, 212, 0.08);
+}
+
+.aff-wallet-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.aff-wallet-chain {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--ice-white-72);
+  background: rgba(250, 251, 255, 0.08);
+  padding: 2px 6px;
+  border-radius: 999px;
+}
+
+.aff-wallet-status {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ice-white-72);
+}
+
+.aff-wallet-status.is-err {
+  color: var(--sunset-coral-text);
+}
+
+.aff-wallet-session-pill[hidden],
+.aff-wallet-status[hidden],
+.aff-link-signout[hidden] {
+  display: none !important;
+}
+
+.aff-wallet-session-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  margin-bottom: 10px;
+  border-radius: 999px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: #DDFBF4;
+  background: rgba(94, 234, 212, 0.12);
+  border: 1px solid rgba(94, 234, 212, 0.3);
+}
+
+.aff-link-console-foot {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.aff-link-signout {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--ice-white-72);
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  flex-shrink: 0;
+}
+
+.aff-link-signout:hover {
+  color: var(--ice-white);
 }

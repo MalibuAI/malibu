@@ -15,6 +15,11 @@ import {
 } from '../api.js';
 import { renderQRSvg } from '../../src/qr-svg.mjs';
 import {
+  readWalletAuthSession,
+  findEvmProviderForWallet,
+  formatShortAddress,
+} from '../../src/wallet-auth.mjs';
+import {
   BASE_CHAIN_HEX,
   BASE_CHAIN_ID,
   BASE_USDC_CONTRACT,
@@ -56,8 +61,22 @@ async function ensureBaseChain(wallet) {
   }
 }
 
-async function signX402Payment(wallet, { accepts: [terms], resource }) {
-  const [from] = await wallet.request({ method: 'eth_requestAccounts' });
+async function selectEvmAccount(wallet, wSession = null, { requireSessionMatch = false } = {}) {
+  const accounts = await wallet.request({ method: 'eth_requestAccounts' });
+  const list = Array.isArray(accounts) ? accounts.map((a) => String(a || '').trim()).filter(Boolean) : [];
+  if (!list.length) throw new Error('Wallet did not return an EVM account.');
+  if (wSession?.chain === 'evm' && wSession?.address) {
+    const matched = list.find((a) => a.toLowerCase() === wSession.address.toLowerCase());
+    if (matched) return matched;
+    if (requireSessionMatch) {
+      throw new Error(`Active account (${formatShortAddress(list[0])}) does not match your signed-in EVM wallet (${formatShortAddress(wSession.address)}). Switch account in ${wSession.walletName || 'your wallet'} first.`);
+    }
+  }
+  return list[0];
+}
+
+async function signX402Payment(wallet, { accepts: [terms], resource }, wSession = null) {
+  const from = await selectEvmAccount(wallet, wSession);
   await ensureBaseChain(wallet);
   const random = crypto.getRandomValues(new Uint8Array(32));
   const authorization = {
@@ -89,9 +108,9 @@ function renderSignedOutHtml() {
   return `
     <div class="panel" style="margin-top:0;">
       <h2>Sign in to fund or withdraw Base USDC</h2>
-      <p class="hint">Sign in with GitHub for 100K/day free tokens + Base USDC deposits, affiliate earnings, and Apple Silicon / NVIDIA node withdrawals, or create a keyless Base USDC API key.</p>
+      <p class="hint">Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) for Base USDC deposits, affiliate earnings, and node withdrawals — or create a keyless Base USDC API key.</p>
       <div class="row">
-        <button class="btn" type="button" data-account>Sign in with GitHub</button>
+        <button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button>
         <button class="btn ghost" type="button" data-prepaid>Create keyless USDC key</button>
       </div>
     </div>`;
@@ -394,9 +413,16 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     }
 
     const boundAddr = sum.bound_wallet?.wallet_address || '';
+    const wSession = readWalletAuthSession();
     el('bound-wallet').textContent = boundAddr || 'No Base wallet bound yet';
     el('copy-bound').hidden = !boundAddr;
-    el('bind-wallet').textContent = boundAddr ? 'Update Base wallet (EIP-712)' : 'Connect & bind wallet (EIP-712)';
+    if (!boundAddr && wSession?.chain === 'evm') {
+      el('bind-wallet').textContent = `Bind ${formatShortAddress(wSession.address)} (1-click EIP-712)`;
+      el('bind-wallet').classList.remove('ghost');
+    } else {
+      el('bind-wallet').textContent = boundAddr ? 'Update Base wallet (EIP-712)' : 'Connect & bind wallet (EIP-712)';
+      el('bind-wallet').classList.add('ghost');
+    }
 
     const maxUsdc = formatUsdAmount(totalReady);
     withdrawInput.placeholder = Number(sum.min_withdrawal_usdc || 10).toFixed(2);
@@ -444,15 +470,21 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   }
 
   async function sendFromWallet() {
-    const wallet = window.ethereum;
+    const wSession = readWalletAuthSession();
+    const wallet = await findEvmProviderForWallet(wSession);
     if (!wallet) {
-      sayDeposit('No browser wallet found. Open in MetaMask / Coinbase Wallet / Rabby, or use your Base deposit address below.', true);
+      sayDeposit(
+        wSession?.chain === 'evm'
+          ? `Signed-in wallet (${wSession.walletName || wSession.walletId}) was not detected. Unlock that extension or use your Base deposit address below.`
+          : 'No EVM browser wallet found. Open in MetaMask, Phantom EVM, Coinbase Wallet, or Rabby, or use your Base deposit address below.',
+        true,
+      );
       return;
     }
     const amt = amountInput.value.trim();
     const units = usdcToUnits(amt);
     sayDeposit('Connecting wallet on Base…');
-    const [from] = await wallet.request({ method: 'eth_requestAccounts' });
+    const from = await selectEvmAccount(wallet, wSession);
     await ensureBaseChain(wallet);
 
     const payTo = lastBalance?.deposit_address;
@@ -541,14 +573,20 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   }
 
   async function payWithX402() {
-    const wallet = window.ethereum;
+    const wSession = readWalletAuthSession();
+    const wallet = await findEvmProviderForWallet(wSession);
     if (!wallet) {
-      sayDeposit('No browser wallet found for gasless x402 signing.', true);
+      sayDeposit(
+        wSession?.chain === 'evm'
+          ? `Signed-in wallet (${wSession.walletName || wSession.walletId}) was not detected for x402 signing.`
+          : 'No EVM browser wallet found for gasless x402 signing.',
+        true,
+      );
       return;
     }
     const amt = amountInput.value.trim();
     sayDeposit('Preparing x402 payment authorization…');
-    const payment = await signX402Payment(wallet, await topUpBalance(amt));
+    const payment = await signX402Payment(wallet, await topUpBalance(amt), wSession);
     sayDeposit('Settling x402 authorization on Base…');
     const res = await topUpBalance(amt, payment);
     paintBalance(res);
@@ -557,13 +595,19 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   }
 
   async function bindBaseWallet() {
-    const wallet = window.ethereum;
+    const wSession = readWalletAuthSession();
+    const wallet = await findEvmProviderForWallet(wSession);
     if (!wallet) {
-      sayWithdraw('Connect a browser wallet (MetaMask, Coinbase Wallet, Rabby) to sign the EIP-712 binding message.', true);
+      sayWithdraw(
+        wSession?.chain === 'evm'
+          ? `Unlock ${wSession.walletName || 'your signed-in EVM wallet'} (${formatShortAddress(wSession.address)}) to sign the EIP-712 binding message.`
+          : 'Connect a browser wallet (MetaMask, Phantom EVM, Coinbase Wallet, Rabby) to sign the EIP-712 binding message.',
+        true,
+      );
       return;
     }
     sayWithdraw('Connecting wallet…');
-    const [addr] = await wallet.request({ method: 'eth_requestAccounts' });
+    const addr = await selectEvmAccount(wallet, wSession, { requireSessionMatch: wSession?.chain === 'evm' });
     await ensureBaseChain(wallet);
 
     sayWithdraw('Requesting EIP-712 challenge…');
