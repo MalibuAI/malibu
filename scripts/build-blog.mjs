@@ -318,6 +318,7 @@ const nav = (menuId) => `<nav data-nav-pill aria-label="Primary navigation" styl
   <div data-nav-menu id="${menuId}" class="nav-menu">
     <div class="nav-links" style="display: flex; align-items: center; gap: 22px; font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; color: rgba(250, 251, 255,0.78);">
       <a href="/models/">Models</a>
+      <a href="/verify/">Verify</a>
       <a href="/console/">Console</a>
       <a href="/affiliate/">Affiliate</a>
       <a href="/network/">Network</a>
@@ -337,6 +338,7 @@ const footer = () => `  <footer style="position: relative; overflow: hidden; bac
           <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: #FFC629; margin-bottom: 22px;">Product</div>
           <div style="display: flex; flex-direction: column; gap: 12px; font-size: 14px; color: rgba(250, 251, 255,0.78);">
             <a href="/models/">Models</a>
+      <a href="/verify/">Verify</a>
             <a href="/console/">Console</a>
             <a href="/affiliate/">Affiliate Program</a>
             <a href="/network/">Network</a>
@@ -364,6 +366,7 @@ const footer = () => `  <footer style="position: relative; overflow: hidden; bac
           <div>
             <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: #FFC629; margin-bottom: 22px;">Legal</div>
             <div style="display: flex; flex-direction: column; gap: 12px; font-size: 14px; color: rgba(250, 251, 255,0.78);">
+              <a href="/verify/">Verify</a>
               <a href="/privacy/">Privacy Policy</a>
               <a href="/terms/">Terms of Service</a>
             </div>
@@ -783,6 +786,7 @@ function renderSitemap(posts) {
     '/',
     '/models/',
     '/plans/',
+    '/verify/',
     '/affiliate/',
     '/console/',
     '/network/',

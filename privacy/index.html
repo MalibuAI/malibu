@@ -76,6 +76,7 @@
   <div data-nav-menu id="privacy-nav-menu" class="nav-menu">
     <div class="nav-links" style="display: flex; align-items: center; gap: 22px; font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; color: rgba(250, 251, 255,0.78);">
       <a href="/models/">Models</a>
+      <a href="/verify/">Verify</a>
       <a href="/console/">Console</a>
       <a href="https://malibu.tech/docs">Docs</a>
       <a href="/network/">Network</a>
@@ -163,13 +164,13 @@
         <li>Prompt routing metadata (such as the model requested, token counts, response latency, and provider assignment)</li>
         <li>Prompt inputs and model outputs, processed according to the route tier you select:
           <ul>
-            <li><strong>Confidential TEE routes:</strong> Run inside hardware-attested <strong>Intel TDX and NVIDIA Confidential Compute TEEs</strong> with zero-data-retention routing. End-to-end TDX-bound EHBP and formal zero-data-retention confinement are tracked publicly in <a href="https://github.com/MalibuAI/malibu-core" target="_blank" rel="noopener"><code>MalibuAI/malibu-core</code></a>.</li>
+            <li><strong>Confidential TEE routes:</strong> Run inside hardware-attested <strong>Intel TDX and NVIDIA Confidential Compute TEEs</strong> with zero-data-retention routing. RFC 9458 EHBP body encryption and Confined ZDR Tier 1/2 (OS sandboxing, RAM zeroization, formal BFS proofs) are merged and inspectable at <a href="/verify/">malibu.tech/verify</a> (live Intel TDX cutover on <code>api.malibu.tech</code> pending).</li>
             <li><strong>Standard / Community Apple Silicon pool routes:</strong> Clearly labeled per route in the model directory and console. Prompt content flows through Malibu&rsquo;s gateway and coordinator in default mode (or encrypted between client and provider under opt-in <code>operator_constrained_beta_v1</code> via <code>relay-blind-client</code> or <code>malibu-privacy-proxy</code>), and is processed in host memory (not a hardware TEE) by the serving community Apple Silicon node (see Sections 07 and 08).</li>
           </ul>
         </li>
         <li>Console session state, feature usage, and support interactions</li>
       </ul>
-      <div class="legal-callout"><strong>Know the execution boundary for your route.</strong> Local chat in the Malibu Mac app stays on your Mac. <strong>Confidential TEE routes</strong> run inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing (with end-to-end TDX-bound EHBP &amp; formal ZDR confinement tracked publicly in <code>MalibuAI/malibu-core</code>). <strong>Standard / Community Apple Silicon pool routes</strong> are clearly labeled per route and process prompts in host memory (not a hardware TEE), meaning the serving Mac operator can technically observe them.</div>
+      <div class="legal-callout"><strong>Know the execution boundary for your route.</strong> Local chat in the Malibu Mac app stays on your Mac. <strong>Confidential TEE routes</strong> run inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing (backed by merged RFC 9458 EHBP and Confined ZDR Tier 1/2 proofs at <a href="/verify/">malibu.tech/verify</a>; live Intel TDX cutover pending). <strong>Standard / Community Apple Silicon pool routes</strong> are clearly labeled per route and process prompts in host memory (not a hardware TEE), meaning the serving Mac operator can technically observe them.</div>
       <p><strong>Local chat is different.</strong> Chat that runs in the Malibu app on your own Mac uses that Mac&rsquo;s memory and GPU. The prompt is not sent to the network or to a provider for inference. This section covers requests sent through the console or the API.</p>
       <p>For providers running the Malibu Mac application, we may process:</p>
       <ul>
@@ -226,7 +227,7 @@
       <h2><span class="n">07</span>How we share information</h2>
       <p>Personal data may be disclosed:</p>
       <ul>
-        <li>To <strong>Confidential TEE routes</strong> running inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing (end-to-end TDX-bound EHBP and formal ZDR confinement are tracked publicly in <code>MalibuAI/malibu-core</code>).</li>
+        <li>To <strong>Confidential TEE routes</strong> running inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing (backed by merged RFC 9458 EHBP and Confined ZDR Tier 1/2 proofs at <a href="/verify/">malibu.tech/verify</a>; live Intel TDX cutover pending).</li>
         <li>To <strong>Standard / Community Apple Silicon pool routes</strong> (clearly labeled per route). Community Apple Silicon nodes process prompt inputs and model outputs in host memory (not a hardware TEE) to generate and return results; node operators can technically observe prompts and outputs that route through their machine.</li>
         <li>To service providers that support hosting, analytics, security, communications, or infrastructure</li>
         <li>To professional advisors, including legal and accounting firms</li>
@@ -339,11 +340,11 @@
         <li>Public wallet addresses and other blockchain identifiers you connect to the Services</li>
         <li>API keys, daily-quota consumption, usage history, prepaid USD-denominated credit balances, Base USDC deposit and withdrawal history, x402 pay-per-request settlement records, and Affiliate referral and Base USDC payout records</li>
         <li>Prompt routing metadata (model requested, token counts, response latency, provider assignment)</li>
-        <li>Prompt inputs and model outputs, processed according to the route tier you select: <strong>Confidential TEE routes</strong> run inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing (end-to-end TDX-bound EHBP and formal ZDR confinement are tracked publicly in <a href="https://github.com/MalibuAI/malibu-core" target="_blank" rel="noopener"><code>MalibuAI/malibu-core</code></a>); <strong>Standard / Community Apple Silicon pool routes</strong> (clearly labeled per route) process prompts in host memory (not a hardware TEE) on the serving community Mac, with opt-in <code>operator_constrained_beta_v1</code> hiding transit content from the gateway and coordinator (see Section 07)</li>
+        <li>Prompt inputs and model outputs, processed according to the route tier you select: <strong>Confidential TEE routes</strong> run inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing (backed by merged RFC 9458 EHBP and Confined ZDR Tier 1/2 proofs at <a href="/verify/">malibu.tech/verify</a>; live Intel TDX cutover pending); <strong>Standard / Community Apple Silicon pool routes</strong> (clearly labeled per route) process prompts in host memory (not a hardware TEE) on the serving community Mac, with opt-in <code>operator_constrained_beta_v1</code> hiding transit content from the gateway and coordinator (see Section 07)</li>
         <li>Node telemetry from the provider app, including hardware and OS characteristics, uptime, latency, and throughput</li>
         <li>Technical data, including IP address, browser type and version, operating system, device identifiers, access times, and usage logs</li>
       </ul>
-      <div class="legal-callout"><strong>Know the execution boundary for your route.</strong> Local chat in the Malibu Mac app stays on your Mac. <strong>Confidential TEE routes</strong> run inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing (with end-to-end TDX-bound EHBP &amp; formal ZDR confinement tracked publicly in <code>MalibuAI/malibu-core</code>). <strong>Standard / Community Apple Silicon pool routes</strong> are clearly labeled per route and process prompts in host memory (not a hardware TEE), meaning the serving Mac operator can technically observe them.</div>
+      <div class="legal-callout"><strong>Know the execution boundary for your route.</strong> Local chat in the Malibu Mac app stays on your Mac. <strong>Confidential TEE routes</strong> run inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing (backed by merged RFC 9458 EHBP and Confined ZDR Tier 1/2 proofs at <a href="/verify/">malibu.tech/verify</a>; live Intel TDX cutover pending). <strong>Standard / Community Apple Silicon pool routes</strong> are clearly labeled per route and process prompts in host memory (not a hardware TEE), meaning the serving Mac operator can technically observe them.</div>
       <p><strong>Local chat is different.</strong> Chat that runs in the Malibu app on your own Mac uses that Mac&rsquo;s memory and GPU. The prompt is not sent to the network or to a provider for inference. This section covers requests sent through the console or the API.</p>
       <p>Malibu does not intentionally process special categories of personal data under Article 9 GDPR. If you submit special-category information within a prompt, it will be processed as part of that prompt through the flows described above.</p>
 
@@ -371,7 +372,7 @@
       <h2><span class="n">07</span>Data recipients</h2>
       <p>Personal data may be disclosed to:</p>
       <ul>
-        <li><strong>Confidential TEE routes</strong> running inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing (end-to-end TDX-bound EHBP and formal ZDR confinement are tracked publicly in <code>MalibuAI/malibu-core</code>)</li>
+        <li><strong>Confidential TEE routes</strong> running inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing (backed by merged RFC 9458 EHBP and Confined ZDR Tier 1/2 proofs at <a href="/verify/">malibu.tech/verify</a>; live Intel TDX cutover pending)</li>
         <li><strong>Standard / Community Apple Silicon pool routes</strong> (clearly labeled per route) &mdash; prompt inputs and model outputs are processed in host memory (not a hardware TEE) on the serving Mac in order to generate and return results</li>
         <li>Infrastructure, hosting, analytics, and security service providers</li>
         <li>Professional advisors, including legal and accounting firms</li>

@@ -23,6 +23,7 @@
   "navbar": {
     "links": [
       { "label": "Models", "href": "https://malibu.tech/models" },
+      { "label": "Verify", "href": "https://malibu.tech/verify/" },
       { "label": "Console", "href": "https://malibu.tech/console" },
       { "label": "Affiliate", "href": "https://malibu.tech/affiliate/" },
       { "label": "Host", "href": "https://malibu.tech/host" }
@@ -83,10 +84,12 @@
       {
         "group": "Privacy & security",
         "pages": [
+          "network/confined-zdr",
           "network/router-and-tee",
           "network/security",
           "network/trust-disclosure",
           "network/threat-model",
+          "cli/malibu-verify",
           "network/overview",
           "network/discovery-and-routing",
           "network/metering-and-billing",
@@ -109,7 +112,6 @@
           "guides/economics",
           "guides/provider-economics",
           "cli/malibu-cli",
-          "cli/malibu-verify",
           "cli/headless-install",
           "cli/flags-and-config",
           "operations/model-catalog",

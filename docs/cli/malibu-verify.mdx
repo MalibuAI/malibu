@@ -1,133 +1,53 @@
 ---
-title: Receipt verifier (legacy)
-description: Legacy buyer-side receipt verifier CLI (macprovider-verify v1.1.0, deprecated).
-icon: badge-check
+title: "CLI: malibu-verify"
+description: "Verify Intel TDX + EHBP report_data binding with malibu-verify tee (and historical reference for legacy v1.1.0 receipt verification)."
 ---
 
-# Receipt verifier (legacy)
+## Verifying TEE & EHBP Attestation (`malibu-verify tee`)
 
-> Legacy buyer-side receipt verifier CLI (`macprovider-verify v1.1.0`). **Deprecated: do not install for current receipts.**
+The `tee` subcommand is Malibu's zero-dependency verifier for RFC 9458 EHBP HPKE keys and 64-byte Intel TDX v4/v5 `report_data` channel binding (`SHA256(ohttp-keys) || confinement_hash`). You can also run the same checks in your browser at the **[Public Verification Center](https://malibu.tech/verify/)**.
+
+```bash
+malibu-verify tee --url https://api.malibu.tech --json
+```
+
+### What `malibu-verify tee` checks
+
+1. Fetches `GET /.well-known/hpke-keys` (`application/ohttp-keys`) and `GET /v1/ehbp/attestation` (`application/json`) over HTTPS with HTTP redirects disabled.
+2. Verifies in constant time that `ohttp_keys_sha256 == SHA256(ohttp-keys)` and `report_data[0:32] == SHA256(ohttp-keys)`.
+3. Verifies `report_data[32:64] == confinement_hash` (and matches `--expected-confinement-hash` when pinned).
+4. Validates `boundary` is `"tee"` or `"enclave"` and `ram_only_key == true`.
+5. Parses the Intel TDX v4/v5 quote header (`tee_type == 0x00000081`, v5 `body_type` TD 1.0/TD 1.5 and `body_size`) and checks that the quote's embedded `report_data` matches `report_data_hex`.
+
+<Note>
+**Scope disclosure:** `malibu-verify tee` verifies structural Intel TDX v4/v5 quote parsing and constant-time `report_data` binding. It does **not** yet verify the Intel DCAP ECDSA-P256 / PCK certificate chain (`quote_signature_verified` is explicitly reported as `false`).
+</Note>
+
+### Flags
+
+| Flag | Default | Description |
+| :--- | :--- | :--- |
+| `--url <baseURL>` | *(required)* | Base URL of the Malibu TEE gateway/enclave (HTTPS required for non-loopback hosts) |
+| `--expected-confinement-hash <hex64>` | *(empty)* | Optional 64-hex SHA-256 confinement profile digest to pin |
+| `--require-attested` | `true` | Require `attested=true`, enclave boundary, and matching TDX quote `report_data` |
+| `--require-ram-only` | `true` | Require `ram_only_key=true` |
+| `--json` | `false` | Emit structured JSON verification report |
+| `--quiet` | `false` | Suppress stdout (exit code only) |
+| `--timeout <duration>` | `10s` | HTTP fetch timeout |
+
+### Exit codes
+
+- `0` — `VALID` (all structural and cryptographic binding checks passed)
+- `1` — `INVALID` (binding, boundary, quote structure, or pinned confinement hash failed)
+- `2` — `INCONCLUSIVE` (network/HTTP/remote fetch error)
+- `64` — Usage error (missing `--url`, stray positional args, or invalid flag format)
+
+---
+
+## Legacy v1.1.0 Receipt Verifier (Deprecated)
 
 <Warning>
-**Legacy / Deprecated (`macprovider-verify v1.1.0`).** Do not install this binary for current production receipts. The legacy `verify-v1.1.0` binary cannot parse current receipts (it exits with code 65: `unknown field "model_hash"`), and its built-in default receipt-key host is retired. Use `GET https://api.malibu.tech/v1/receipts/{request_id}` to inspect settlement status instead. This page is kept as a historical reference for the CLI flags and exit codes.
+The older standalone `macprovider-verify v1.1.0` receipt-verification binary is deprecated for current production receipts (`v0.3`/`v0.4` settlement receipts). Use `GET https://api.malibu.tech/v1/receipts/{request_id}` to inspect settlement receipt status.
 </Warning>
 
-The legacy verifier binary is `macprovider-verify`. It was designed to check a signed receipt against a recorded request and response, resolve the provider's receipt key, and return `valid`, `invalid`, or `inconclusive`.
-
-Some non-streaming responses carry a v0.3 receipt in the `X-MacProvider-Receipt` response header. Streams never do. For settlement status on all requests, use `GET /v1/receipts`. See [Signed receipts](/guides/receipts).
-
-## Legacy install (archived)
-
-Historical releases were published on GitHub (`MalibuAI/malibu-apple`) under tags named `verify-v<version>`. The last published legacy binary is `verify-v1.1.0`.
-
-### macOS Apple Silicon
-
-```sh theme={null}
-VERSION=1.1.0
-gh release download "verify-v${VERSION}" --repo MalibuAI/malibu-apple \
-  --pattern "macprovider-verify-${VERSION}-darwin-arm64" \
-  --pattern "macprovider-verify-${VERSION}-darwin-arm64.sha256"
-shasum -a 256 -c "macprovider-verify-${VERSION}-darwin-arm64.sha256"
-chmod +x "macprovider-verify-${VERSION}-darwin-arm64"
-sudo install -m 0755 "macprovider-verify-${VERSION}-darwin-arm64" /usr/local/bin/macprovider-verify
-```
-
-### macOS Intel
-
-```sh theme={null}
-VERSION=1.1.0
-gh release download "verify-v${VERSION}" --repo MalibuAI/malibu-apple \
-  --pattern "macprovider-verify-${VERSION}-darwin-amd64" \
-  --pattern "macprovider-verify-${VERSION}-darwin-amd64.sha256"
-shasum -a 256 -c "macprovider-verify-${VERSION}-darwin-amd64.sha256"
-chmod +x "macprovider-verify-${VERSION}-darwin-amd64"
-sudo install -m 0755 "macprovider-verify-${VERSION}-darwin-amd64" /usr/local/bin/macprovider-verify
-```
-
-### Linux amd64
-
-```sh theme={null}
-VERSION=1.1.0
-gh release download "verify-v${VERSION}" --repo MalibuAI/malibu-apple \
-  --pattern "macprovider-verify-${VERSION}-linux-amd64" \
-  --pattern "macprovider-verify-${VERSION}-linux-amd64.sha256"
-sha256sum -c "macprovider-verify-${VERSION}-linux-amd64.sha256"
-chmod +x "macprovider-verify-${VERSION}-linux-amd64"
-sudo install -m 0755 "macprovider-verify-${VERSION}-linux-amd64" /usr/local/bin/macprovider-verify
-```
-
-The release also ships `output.schema.json`, the JSON Schema for `--json` output.
-
-## Usage (pending)
-
-The verifier takes either a captured header value plus canonical prompt and output hashes (`--receipt`, `--prompt-hash`, `--output-hash`), or a bundle JSON file with the receipt, the OpenAI request body, the OpenAI response body, and optionally `provider_id` (`--bundle`). With the released 1.1.0 binary, both modes stop at the input-format error above for current receipts. Instructions will return here once an updated verifier ships.
-
-## CLI reference
-
-| Flag | Semantics |
-| --- | --- |
-| `--version` | Print `macprovider-verify <binary-version> (verifies up to SPEC-015 v<max-spec-version>)` and exit 0 |
-| `--help` | Print usage and all supported flags, then exit 0 |
-| `--bundle <path\|->` | Verify a bundle JSON file. `-` reads stdin. Cannot be combined with `--receipt` |
-| `--receipt <value>` | Verify a raw receipt header value. Requires `--prompt-hash` and `--output-hash`. Cannot be combined with `--bundle` |
-| `--prompt-hash <hex>` | Expected canonical prompt SHA-256 hex. Required with `--receipt` |
-| `--output-hash <hex>` | Expected canonical output SHA-256 hex. Required with `--receipt` |
-| `--pubkey <base64>` | Explicit base64 Ed25519 public key. Use it as the trust root for offline or air-gapped verification |
-| `--provider-id <id>` | Provider id used to look up `/v1/receipt-keys/<provider_id>`. Required online unless `--pubkey` is given |
-| `--json` | Emit exactly one line of JSON |
-| `--offline` | Disable live network fetches. Needs `--pubkey` to reach `valid` |
-| `--quiet` | Suppress stderr diagnostics. The exit code is unchanged |
-| `--coordinator <host>` | Receipt-key host, or `MACPROVIDER_COORDINATOR` if set. The built-in default in 1.1.0 is no longer valid |
-| `--explain` | After a `valid` result, print the trust-boundary text to stderr |
-| `--catalog <path>` | Local signed model catalog, used to check the receipt's `model_hash`. Cannot be combined with `--catalog-url` |
-| `--catalog-url <url>` | Fetch the signed catalog. Cannot be used with `--offline` |
-| `--catalog-pubkey <b64url>` | Ed25519 catalog signing key (43-character base64url) |
-| `--catalog-pubkey-url <url>` | Fetch the catalog signing key. Cannot be used with `--offline` |
-| `--require-model-hash` | Fail closed (exit 1) when the receipt's `model_hash` is null |
-
-### Environment
-
-| Env | Purpose |
-| --- | --- |
-| `MACPROVIDER_COORDINATOR` | Default for `--coordinator` |
-| `MACPROVIDER_VERIFY_ALLOW_PRIVATE_COORDINATOR` | Set to `1` to allow loopback / RFC1918 receipt-key hosts |
-
-### Running against a private receipt-key host
-
-By default, `--coordinator` rejects literal loopback, RFC1918, link-local, and unspecified IP hosts. This stops you from verifying against a private endpoint when you expected the public one.
-
-For local development or an explicitly private deployment, set `MACPROVIDER_VERIFY_ALLOW_PRIVATE_COORDINATOR=1`. The guard checks literal IPs only. It does not block hostnames, so you are responsible for choosing trusted DNS names.
-
-## Input modes
-
-| Mode | Required flags |
-| --- | --- |
-| Header + hashes | `--receipt`, `--prompt-hash`, `--output-hash`, and `--provider-id` unless `--pubkey` is supplied |
-| Bundle file | `--bundle <path>`. The JSON contains `bundle_version`, `receipt`, `request`, `response`, and optionally `provider_id` |
-| Stdin bundle | `--bundle -` with the same JSON shape as bundle mode |
-
-`--bundle` and `--receipt` cannot be combined. `--offline` prevents live fetches. With `--pubkey`, a resolver failure cannot downgrade an otherwise valid explicit-key verification.
-
-## Exit codes
-
-| Code | Meaning |
-| --- | --- |
-| 0 | `valid` |
-| 1 | `invalid`: bad signature or canonicalization, rejected pubkey, or a previous key used outside its grace window |
-| 2 | `inconclusive`: pubkey unresolvable, `/v1/receipt-keys` 404, or stale cache with the live service unreachable |
-| 64 | Usage error |
-| 65 | Input format error (current receipts hit this in 1.1.0) |
-| 70 | Internal software error |
-
-## Version compatibility
-
-| Verifier | Receipt versions verified |
-| --- | --- |
-| 1.0.x | 0.2.0 – 0.2.4 |
-| 1.1.x | 0.2.0 – 0.3.3 as specified, but 1.1.0 rejects current v0.3 buyer receipts (exit 65) |
-
-1.0.x verifiers report v0.3 receipts as `invalid`. Neither release verifies the v0.4 settlement receipts the network uses internally. Those are never sent in buyer response headers. See [Verified model settlement](/operations/verified-model-settlement).
-
-## Trust boundary
-
-A `valid` result proves two things: the tuple was signed by a holder of the provider's receipt key, and the verifier resolved that key through the trust source you configured. It does not prove model honesty, timestamp honesty, response uniqueness, privacy, or replay resistance. See [Security & trust model](/network/security).
+See [Confined ZDR & EHBP](/network/confined-zdr) and [Signed receipts](/guides/receipts) for details.

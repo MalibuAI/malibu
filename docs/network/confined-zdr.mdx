@@ -1,0 +1,56 @@
+---
+title: "Confined ZDR & EHBP"
+description: "RFC 9458 EHBP end-to-end encrypted inference, OS-level confinement (Linux seccomp/Landlock, macOS Seatbelt), Tier 2 formal BFS proofs, and public verification."
+---
+
+Malibu implements **Confined Zero-Data-Retention (Confined ZDR)** and **RFC 9458 Encrypted HTTP Body Protocol (EHBP, SPEC-054)** across both the Go router/coordinator/node stack (`MalibuAI/malibu-core`) and the Swift macOS runtime (`MalibuAI/malibu-apple`).
+
+Inspect live and offline binding checks at the **[Public Verification Center](https://malibu.tech/verify/)**.
+
+<Note>
+**Current deployment & verification scope:**
+- **Merged in code:** RFC 9458 EHBP (Go & Swift), Confined ZDR Tier 1 (OS sandboxing, RAM-only HPKE keys, RAM zeroization, CI non-logging guards), Confined ZDR Tier 2 (formal BFS spec + reproducible Go Linux builds), `malibu-verify tee`, and `https://malibu.tech/verify/`.
+- **Pending live cutover:** Live Intel TDX enclave cutover on `api.malibu.tech` is pending; `/verify/` honestly displays `PENDING CUTOVER` until active.
+- **Not yet verified locally:** Both `/verify/` and `malibu-verify tee` verify structural Intel TDX v4/v5 quote headers (`tee_type`, v5 `body_type`/`body_size`) and constant-time `report_data` binding (`SHA256(ohttp-keys) || confinement_hash`). Full Intel DCAP ECDSA-P256 / PCK certificate chain signature verification is planned and explicitly reported as `quote_signature_verified: false`.
+</Note>
+
+## 1. End-to-End Encrypted Inference (EHBP, SPEC-054)
+
+EHBP encrypts HTTP request and streaming/non-streaming response bodies using **RFC 9458 HPKE** (`DHKEM(X25519, HKDF-SHA256)`, `HKDF-SHA256`, `AES-256-GCM`):
+
+- **Key discovery:** `GET /.well-known/hpke-keys` (`application/ohttp-keys`)
+- **Attestation bundle:** `GET /v1/ehbp/attestation` (`application/json`) returning `key_id`, `ohttp_keys_sha256`, `report_data_hex`, `confinement_hash`, `boundary`, `ram_only_key`, `attested`, and `quote`
+- **Channel binding:** 64-byte Intel TDX `report_data` commits to `SHA256(ohttp-keys)` in bytes `[0:32]` and `SHA256(confinement_profile)` in bytes `[32:64]`
+
+## 2. Confined ZDR Tier 1 — OS & Runtime Hardening
+
+- **RAM-only ephemeral HPKE keys:** Private keys are generated in volatile RAM only; enclave/TEE boundaries reject disk key files.
+- **Post-request RAM zeroization:** Decrypted request and response plaintext buffers are cleared with Go `clear(buf)` immediately on completion or abort.
+- **Strict-ZDR cache & store isolation:** Strips cross-request cache/store fields while preserving user tool-schema properties.
+- **CI non-logging guards:** Multi-line static lint rules block prompt/completion logging in `gateway`, `coordinator`, and `tee-router`.
+- **Linux OS confinement:** Default-deny OCI `seccomp-bpf` profiles (`SCMP_ACT_ERRNO`), hardened Compose overlay (`read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, `ulimits.core: 0`, `logging: driver: none`, `internal: true` inference network), plus pure-Go `prctl(PR_SET_DUMPABLE=0, PR_SET_NO_NEW_PRIVS=1)` and Linux Landlock ABI v1–v3 (`REFER`, `TRUNCATE`) across OS threads.
+- **macOS OS confinement:** Default-deny Seatbelt (`sandbox-exec`) profile (`malibu-engine.sb`) with read-only pinned `MODEL_DIR`, socket-vnode-only writes inside `SOCKET_DIR` (`(require-all (subpath (param "SOCKET_DIR")) (vnode-type SOCKET))`), loopback-only HTTP bind/inbound, and an S-expression AST profile validator backed by live `/usr/bin/sandbox-exec` negative tests.
+
+## 3. Confined ZDR Tier 2 — Formal Proofs & Reproducible Builds
+
+- **Exhaustive BFS state-machine verification (`golden/specs/zdr-confinement.spec.json`):** Every CI run exhaustively explores the enclave lifecycle (including key rotation and error-abort zeroization) and proves 4 safety invariants:
+  1. `NoPersistence` — prompt/completion plaintext and HPKE private keys never touch disk.
+  2. `HPKEChannelBinding` — inference only executes with ephemeral RAM HPKE keys + OS confinement bound into TDX `report_data`.
+  3. `SessionKVIsolation` — active strict-ZDR inference always enforces cross-request cache/store isolation.
+  4. `ZeroizedLeavesNoPlaintextInRAM` — completed or aborted requests zeroize plaintext buffers from RAM.
+- **Planted-defect proof (`zdr-confinement.broken.json`):** Proves the verifier fails closed if a code/spec change introduces disk persistence.
+- **Reproducible Linux builds:** `CGO_ENABLED=0`, `-trimpath`, `-buildvcs=false`, `GOENV=off GOFLAGS='' GOWORK=off`, plus deterministic confinement SHA-256 manifest generation for release signing.
+
+## 4. Planned (Not Yet Shipped)
+
+- **Intel DCAP ECDSA-P256 / PCK certificate chain verification** inside `/verify/` and `malibu-verify tee`
+- **GPU-TEE `dm-verity` reproducible model weights** (`MalibuAI/malibu-core#18`)
+- **Confined ZDR Tier 3 binary-level ZDR verification** (`MalibuAI/malibu-core#15`)
+
+## Related
+
+- [Public Verification Center](https://malibu.tech/verify/)
+- [CLI: `malibu-verify`](https://malibu.tech/docs/cli/malibu-verify)
+- [Router & TEE](/network/router-and-tee)
+- [Security](/network/security)
+- [Status](/status)

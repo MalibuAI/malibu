@@ -57,7 +57,7 @@ Client / SDK / Agent     │
 
 ## Two-tier privacy posture
 
-* **Confidential TEE routes:** Prompts and completions execute inside hardware-attested **Intel TDX and NVIDIA Confidential Compute TEEs** with zero-data-retention routing. End-to-end TDX-bound EHBP and formal ZDR confinement are tracked openly in `MalibuAI/malibu-core` (`#13`–`#15`).
+* **Confidential TEE routes:** Prompts and completions execute inside hardware-attested **Intel TDX and NVIDIA Confidential Compute TEEs** with zero-data-retention routing. RFC 9458 EHBP and Confined ZDR Tier 1/2 are merged and inspectable at [malibu.tech/verify](https://malibu.tech/verify/) (live Intel TDX cutover pending; see [Confined ZDR & EHBP](/network/confined-zdr)).
 * **Community Apple Silicon pool:** Admitted Macs hold their own model weights and receipt signing keys and never open an inbound port. Because Apple Silicon has no confidential-compute GPU enclave, community Macs process prompts in host memory. Under the live opt-in Beta privacy class (`operator_constrained_beta_v1`), requests and responses are encrypted between the client (`relay-blind-client`, `macprovider-cli consume`, or `malibu-privacy-proxy`) and a `code_bound_attested` hardened provider runtime so the gateway and coordinator cannot read content.
 * **Live disclosure:** `GET /v1/models` returns `tier1_disclosure` for the community Apple Silicon pool. See [Trust disclosure](/network/trust-disclosure) and [Security & trust model](/network/security).
 
