@@ -58,8 +58,9 @@
 
 ## Comparisons
 
-- [Compare Malibu](https://malibu.tech/vs/): Side-by-side matrix comparing Malibu against Boundless and direct cloud APIs.
+- [Compare Malibu](https://malibu.tech/vs/): Side-by-side matrix comparing Malibu against Boundless, Venice AI, and direct cloud APIs.
 - [Malibu vs. Boundless](https://malibu.tech/vs/boundless/): Head-to-head per-million-token pricing, instant uncensored access, and hardware TEE privacy.
+- [Malibu vs. Venice AI](https://malibu.tech/vs/venice/): Free daily quota, pure PAYG uncensored and frontier pricing, Intel TDX and NVIDIA TEE privacy, and native x402 Base USDC billing.
 - [Malibu vs. Direct Cloud APIs](https://malibu.tech/vs/cloud-apis/): Claude and GPT savings, uncensored models, unified OpenAI and Anthropic endpoints, and zero card or KYC barriers.
 
 ## Feeds

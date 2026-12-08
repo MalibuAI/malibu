@@ -789,6 +789,7 @@ function renderSitemap(posts) {
     '/blog/',
     '/vs/',
     '/vs/boundless/',
+    '/vs/venice/',
     '/vs/cloud-apis/',
     '/privacy/',
     '/terms/',
