@@ -86,6 +86,6 @@
     { "source": "/v1/rate-card", "destination": "https://api.malibu.tech/v1/rate-card" },
     { "source": "/models/:slug", "destination": "/models/detail/index.html" },
     { "source": "/models/:slug/", "destination": "/models/detail/index.html" },
-    { "source": "/docs", "destination": "/docs/litepaper" }
+    { "source": "/docs", "destination": "/docs/getting-started/introduction" }
   ]
 }
