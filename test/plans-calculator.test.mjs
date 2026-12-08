@@ -163,8 +163,8 @@ test('tiers, models, workloads, and SSR calculator parity invariants hold', () =
   assert.ok(html.includes(`${formatBlendedUsd(initial.malibuBlendedPerM)} / 1M blended`));
   assert.ok(html.includes(`${formatBlendedUsd(initial.boundlessBlendedPerM)} / 1M blended`));
   assert.ok(html.includes(`$${initial.budgetUsd} non-expiring universal credits`));
-  assert.ok(html.includes(`$${Math.round(initial.boundlessEquivUsd)} worth on Boundless for $${initial.budgetUsd}`));
-  assert.ok(html.includes('$257 worth on Boundless for $19'));
+  assert.ok(html.includes(`$${Math.round(initial.boundlessEquivUsd)} worth at market PAYG for $${initial.budgetUsd}`));
+  assert.ok(html.includes('$257 worth at market PAYG for $19'));
   assert.ok(html.includes(`${formatCompactTokens(initial.paygTokens)} tokens (${formatBlendedUsd(initial.paygBlendedPerM)} / 1M blended)`));
   assert.ok(!html.includes('+30.0M'));
   assert.ok(!html.includes('853M total tokens'));
@@ -179,6 +179,13 @@ test('tiers, models, workloads, and SSR calculator parity invariants hold', () =
   assert.equal(html.match(/[—–]/), null, 'Found em/en dash in plans/index.html');
   const pageJs = readFileSync(join(process.cwd(), 'src/plans-page.mjs'), 'utf8');
   assert.equal(pageJs.match(/[—–]/), null, 'Found em/en dash in src/plans-page.mjs');
+
+  // Verify zero visible "Boundless" or "Wholesale" copy in plans/index.html (and head metadata).
+  const visibleText = html.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/<[^>]+>/g, ' ');
+  assert.equal(visibleText.match(/boundless/i), null, 'Found "Boundless" in visible plans/index.html text');
+  assert.equal(visibleText.match(/wholesale/i), null, 'Found "Wholesale" in visible plans/index.html text');
+  const headSection = html.split('</head>')[0];
+  assert.equal(headSection.match(/boundless|wholesale/i), null, 'Found "Boundless" or "Wholesale" in plans/index.html <head>');
 
   // Verify CRO mental accounting flip, Builder risk-reversal microcopy, and progressive disclosure of API slugs.
   assert.ok(html.includes('Effective membership fee: $0'));

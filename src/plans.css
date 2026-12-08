@@ -28,11 +28,12 @@ body.has-news-banner .plans-hero { padding-top: 178px; }
 .plans-hero-h1 {
   font-family: 'Hanken Grotesk', sans-serif;
   font-weight: 600;
-  font-size: clamp(38px, 4.6vw, 60px);
+  font-size: clamp(40px, 5vw, 64px);
   line-height: 1.02;
   letter-spacing: -0.03em;
   color: var(--ice-white);
   margin: 0 0 14px;
+  max-width: 18ch;
 }
 .plans-hero-sub { font-size: clamp(16.5px, 1.3vw, 18.5px); line-height: 1.52; color: var(--ice-white-82); max-width: 58ch; margin: 0; }
 
@@ -62,12 +63,12 @@ body.has-news-banner .plans-hero { padding-top: 178px; }
     linear-gradient(180deg, #143A45 0%, #6E4A4B 36%, #F76B57 62%, #143A45 78%, #101D29 100%);
 }
 .plans-plate--pro {
-  background: radial-gradient(80% 90% at 88% 18%, rgba(255, 198, 41, 0.28) 0%, transparent 55%),
-    linear-gradient(135deg, #F76B57 0%, #9E8A98 44%, #4BBBD0 100%);
+  background: radial-gradient(85% 95% at 18% 22%, rgba(255, 224, 130, 0.92) 0%, rgba(255, 198, 41, 0.72) 38%, transparent 70%),
+    linear-gradient(125deg, #FFC629 0%, #60AB9A 56%, #4BBBD0 100%);
 }
 .plans-plate--max {
-  background: radial-gradient(70% 50% at 62% 84%, rgba(255, 226, 198, 0.85) 0%, rgba(247, 107, 87, 0.82) 38%, transparent 75%),
-    linear-gradient(180deg, #101D29 0%, #143A45 56%, #F76B57 94%);
+  background: radial-gradient(80% 60% at 75% 78%, rgba(75, 187, 208, 0.55) 0%, rgba(96, 171, 154, 0.25) 45%, transparent 75%),
+    linear-gradient(180deg, #09131C 0%, #101D29 48%, #143A45 100%);
 }
 
 .plans-card-body { padding: 20px 22px 24px; display: flex; flex-direction: column; flex: 1; }
@@ -243,4 +244,5 @@ body.has-news-banner .plans-hero { padding-top: 178px; }
 }
 @media (max-width: 640px) {
   .plans-tier-grid { grid-template-columns: 1fr; }
+  .plans-icp { min-height: 0; }
 }
