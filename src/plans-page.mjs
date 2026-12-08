@@ -29,6 +29,7 @@ function initCalculator() {
   const boundlessTokensEl = document.getElementById('calc-boundless-tokens');
   const boundlessMetaEl = document.getElementById('calc-boundless-meta');
   const multiplierEl = document.getElementById('calc-multiplier');
+  const boundlessEquivEl = document.getElementById('calc-boundless-equiv');
   const creditBudgetEl = document.getElementById('calc-credit-budget');
   const paygTokensEl = document.getElementById('calc-payg-tokens');
   const malibuBarEl = document.getElementById('calc-bar-malibu');
@@ -74,6 +75,10 @@ function initCalculator() {
         multiplierEl.textContent = `${res.multiplier.toFixed(2)}x ratio · instant uncensored access (no application)`;
       }
     }
+    if (boundlessEquivEl) {
+      const equivDollars = Math.round(res.boundlessEquivUsd).toLocaleString('en-US');
+      boundlessEquivEl.textContent = `$${equivDollars} worth on Boundless for $${res.budgetUsd}`;
+    }
     if (creditBudgetEl) {
       creditBudgetEl.textContent = `$${res.budgetUsd} non-expiring universal credits`;
     }
@@ -89,11 +94,13 @@ function initCalculator() {
       boundlessBarEl.style.width = `${Math.max(4, Math.min(100, (res.boundlessTokens / maxTokens) * 100)).toFixed(1)}%`;
     }
     if (footnoteEl) {
-      footnoteEl.textContent = `Workload mix: ${res.workload.mixText}. Budget: $${res.budgetUsd} universal credits on ${res.model.name} (${res.model.apiId}) using live prompt and completion rates. Displays credit-purchased wholesale tokens only; 100% of your pass deposit remains spendable as non-expiring universal credits.`;
+      const promptPct = Math.round(res.workload.promptPct * 100);
+      const completionPct = Math.round(res.workload.completionPct * 100);
+      footnoteEl.textContent = `${promptPct}% prompt / ${completionPct}% completion on ${res.model.name} (${res.model.apiId}). Credit-purchased wholesale tokens only; 100% of deposit stays spendable forever.`;
     }
     if (ctaEl) {
       ctaEl.setAttribute('href', `/console/balance/?plan=${encodeURIComponent(res.tier.id)}`);
-      ctaEl.textContent = `Review ${res.tier.shortName} ($${res.budgetUsd} / 30d) →`;
+      ctaEl.textContent = `Activate ${res.tier.shortName} ($${res.budgetUsd}) →`;
     }
   };
 

@@ -182,6 +182,9 @@ export function computeTokenPower({
   const savingsPct = boundlessBlendedPerM > 0
     ? ((boundlessBlendedPerM - malibuBlendedPerM) / boundlessBlendedPerM) * 100
     : 0;
+  const boundlessEquivUsd = boundlessBlendedPerM > 0
+    ? (malibuTokens / 1_000_000) * boundlessBlendedPerM
+    : 0;
 
   return {
     tier,
@@ -197,6 +200,7 @@ export function computeTokenPower({
     paygTokens,
     multiplier,
     savingsPct,
+    boundlessEquivUsd,
   };
 }
 

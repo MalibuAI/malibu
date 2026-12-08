@@ -86,293 +86,165 @@
 
 <main id="main-content" class="plans-main">
 
-  <!-- HERO -->
-  <section id="top" class="plans-hero" data-screen-label="Wholesale Pass Hero">
-    <div class="plans-hero-media" aria-hidden="true">
-      <picture>
-        <source srcset="/images/brand/hero-malibu-bay.avif" type="image/avif" />
-        <source srcset="/images/brand/hero-malibu-bay.webp" type="image/webp" />
-        <img src="/images/brand/hero-malibu-bay.png" alt="" />
-      </picture>
-    </div>
-    <div class="plans-hero-scrim" aria-hidden="true"></div>
-    <div class="section-grain" aria-hidden="true"></div>
-
-    <div class="plans-container">
-      <div class="plans-hero-inner">
-        <div class="plans-kicker">30-Day Wholesale Pass</div>
-        <h1 class="plans-hero-h1">Wholesale Pass. <span>Keep 100% of your credits.</span></h1>
-        <p class="plans-hero-sub">
-          Each 30-day activation, renewal, or upgrade requires a fresh uncommitted Base USDC deposit equal to the tier price ($9, $19, $49, or $149). 100% of that deposit remains spendable as non-expiring universal credits across all 52+ models, while unlocking uncapped Member Wholesale Tier 1 or Tier 2 rates for 30 days on prepaid spend for 3 covered wholesale models: <code>deepseek/deepseek-v4.1-flash</code>, <code>deepseek/deepseek-v4.1-flash-uncensored</code>, and <code>qwen-4-35b-a3b-uncensored</code>.
-        </p>
-        <div class="plans-callout-strip">
-          <span class="plans-callout-dot" aria-hidden="true"></span>
-          <span><strong>Commitment &amp; scope:</strong> Previously committed unspent balance stays spendable forever on all models and does not renew a new 30-day pass. While active, additional prepaid deposits spent on those 3 covered wholesale models also bill at your Member Wholesale rate. Claude, GPT, Gemini, TEE SKUs (<code>deepseek/deepseek-v4.1-flash-uncensored-tee</code>), and all other catalog models bill at Malibu's standard PAYG rate card.</span>
-        </div>
-        <div class="plans-hero-actions">
-          <a href="#tiers" class="plans-btn-primary">Choose your pass ↓</a>
-          <a href="#calculator" class="plans-btn-ghost">Compare token power</a>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 4-COLUMN PROOF STRIP -->
-  <section class="plans-proof-band" aria-label="Wholesale Pass guarantees">
-    <div class="plans-container">
-      <div class="plans-proof-grid">
-        <div class="plans-proof-cell">
-          <div class="plans-proof-metric">100% credits kept</div>
-          <p class="plans-proof-desc">100% of each fresh $9, $19, $49, or $149 pass deposit remains spendable as non-expiring universal credits.</p>
-        </div>
-        <div class="plans-proof-cell">
-          <div class="plans-proof-metric">$0.014 / $0.105</div>
-          <p class="plans-proof-desc">Uncapped Member Wholesale Tier 1 and Tier 2 rates apply to prepaid spend on the 3 covered wholesale models.</p>
-        </div>
-        <div class="plans-proof-cell">
-          <div class="plans-proof-metric">52+ models on PAYG</div>
-          <p class="plans-proof-desc">Claude, GPT, Gemini, TEE SKUs, and all other catalog models bill at Malibu's standard PAYG rate card with your credits.</p>
-        </div>
-        <div class="plans-proof-cell">
-          <div class="plans-proof-metric">Zero 5h throttles</div>
-          <p class="plans-proof-desc">Run autonomous coding agents continuously without 5-hour lockouts, weekly caps, or application gates.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 4 TIER CARDS -->
-  <section id="tiers" class="plans-section" aria-labelledby="tiers-heading">
-    <div class="plans-container">
-      <div class="plans-section-head">
-        <div class="plans-kicker">Membership Tiers</div>
-        <h2 id="tiers-heading" class="plans-h2">Four 30-day passes, 100% universal credit value</h2>
-        <p class="plans-lead">Each 30-day activation, renewal, or upgrade commits a fresh uncommitted Base USDC deposit in Console Billing. 100% of that deposit remains spendable as non-expiring universal credits across all 52+ models.</p>
+  <!-- SECTION 1: HEADER + MICRO-BAR + 4 TIER CARDS (#143A45) -->
+  <section id="top" class="plans-hero-band" data-screen-label="Wholesale Pass">
+    <div class="home-strip-inner">
+      <div class="home-strip-eyebrow">30-Day Wholesale Pass</div>
+      <h1>Wholesale API rates. Keep 100% of your deposit.</h1>
+      <p class="home-strip-lead">
+        Commit a fresh Base USDC deposit ($9 to $149) to unlock 30 days of uncapped wholesale rates on 3 core models. Every dollar stays spendable forever across all 52+ models.
+      </p>
+      <div class="plans-micro-bar">
+        <strong>Builder ($19):</strong> 823M tokens vs 60.9M on Boundless · 13.5x more ($257 equivalent value) · Zero 5h caps
       </div>
 
-      <div class="plans-tier-grid">
-        <!-- STARTER -->
-        <article class="plans-tier-card">
-          <div class="plans-tier-top">
-            <h3 class="plans-tier-name">Starter Pass</h3>
-            <span class="plans-tier-badge">Tier 1 Rates</span>
-          </div>
-          <div class="plans-tier-price-row">
-            <span class="plans-tier-price">$9</span>
-            <span class="plans-tier-period">/ 30 days</span>
-          </div>
-          <div class="plans-tier-credit-pill">$9 non-expiring universal credits</div>
-          <div class="plans-tier-tokens">
-            <div class="plans-tier-tokens-num">354M tokens</div>
-            <div class="plans-tier-tokens-sub">From $9 credits · 9:1 coding DeepSeek V4.1 Flash</div>
-          </div>
+      <div id="tiers" class="pricing-tiers pricing-tiers--4col" aria-label="Wholesale Pass tiers">
+        <article class="pricing-tier-card">
+          <div class="pricing-tier-kicker">Tier 1 Rates</div>
+          <h2 class="plans-tier-name">Starter</h2>
+          <div class="pricing-tier-price">$9 <span>/ 30d</span></div>
+          <p class="plans-tier-tokens-line"><strong>354M tokens</strong> · 9:1 coding · DeepSeek V4.1 Flash</p>
           <ul class="plans-tier-list">
-            <li>$9 non-expiring universal credits across all 52+ models</li>
-            <li>Wholesale Tier 1 rates on the 3 covered wholesale models (30 days)</li>
-            <li>DeepSeek V4.1 Flash: $0.016 / $0.110 per 1M</li>
-            <li>DeepSeek V4.1 Uncensored: $0.095 / $0.440 · Qwen4-35B: $0.095 / $0.450</li>
+            <li>$9 non-expiring universal credits (52+ models)</li>
+            <li>Tier 1 wholesale on 3 covered models (30d)</li>
+            <li>Flash $0.016 / $0.110 per 1M</li>
           </ul>
-          <a href="/console/balance/?plan=starter" class="plans-btn-ghost plans-tier-cta">
-            Review Starter ($9 / 30d)
-          </a>
+          <a href="/console/balance/?plan=starter" class="home-btn home-btn-ghost">Activate Starter ($9)</a>
         </article>
 
-        <!-- BUILDER (MOST POPULAR) -->
-        <article class="plans-tier-card plans-tier-card--featured">
-          <div class="plans-tier-top">
-            <h3 class="plans-tier-name">Builder Pass</h3>
-            <span class="plans-tier-badge plans-tier-badge--pop">Most Popular</span>
-          </div>
-          <div class="plans-tier-price-row">
-            <span class="plans-tier-price">$19</span>
-            <span class="plans-tier-period">/ 30 days</span>
-          </div>
-          <div class="plans-tier-credit-pill">$19 non-expiring universal credits</div>
-          <div class="plans-tier-tokens">
-            <div class="plans-tier-tokens-num">823M tokens</div>
-            <div class="plans-tier-tokens-sub">From $19 credits · 9:1 coding DeepSeek V4.1 Flash</div>
-          </div>
+        <article class="pricing-tier-card pricing-tier-card--featured">
+          <div class="pricing-tier-kicker">Most Popular · Tier 2</div>
+          <h2 class="plans-tier-name">Builder</h2>
+          <div class="pricing-tier-price">$19 <span>/ 30d</span></div>
+          <p class="plans-tier-tokens-line"><strong>823M tokens</strong> · 9:1 coding · DeepSeek V4.1 Flash</p>
           <ul class="plans-tier-list">
-            <li>$19 non-expiring universal credits across all 52+ models</li>
-            <li>Wholesale Tier 2 rates on the 3 covered wholesale models (30 days)</li>
-            <li>DeepSeek V4.1 Flash: $0.014 / $0.105 per 1M</li>
-            <li>DeepSeek V4.1 Uncensored: $0.080 / $0.420</li>
-            <li>Qwen4-35B Uncensored: $0.082 / $0.280</li>
+            <li>$19 non-expiring universal credits (52+ models)</li>
+            <li>Lowest Tier 2 wholesale on 3 covered models (30d)</li>
+            <li>Flash $0.014 / $0.105 · Qwen4-35B $0.082 / $0.280</li>
           </ul>
-          <a href="/console/balance/?plan=builder" class="plans-btn-primary plans-tier-cta">
-            Review Builder ($19 / 30d)
-          </a>
+          <a href="/console/balance/?plan=builder" class="home-btn home-btn-primary">Activate Builder ($19)</a>
         </article>
 
-        <!-- PRO -->
-        <article class="plans-tier-card">
-          <div class="plans-tier-top">
-            <h3 class="plans-tier-name">Pro Pass</h3>
-            <span class="plans-tier-badge">High Volume</span>
-          </div>
-          <div class="plans-tier-price-row">
-            <span class="plans-tier-price">$49</span>
-            <span class="plans-tier-period">/ 30 days</span>
-          </div>
-          <div class="plans-tier-credit-pill">$49 non-expiring universal credits</div>
-          <div class="plans-tier-tokens">
-            <div class="plans-tier-tokens-num">2.12B tokens</div>
-            <div class="plans-tier-tokens-sub">From $49 credits · 9:1 coding DeepSeek V4.1 Flash</div>
-          </div>
+        <article class="pricing-tier-card">
+          <div class="pricing-tier-kicker">Tier 2 · Credit Runway</div>
+          <h2 class="plans-tier-name">Pro</h2>
+          <div class="pricing-tier-price">$49 <span>/ 30d</span></div>
+          <p class="plans-tier-tokens-line"><strong>2.12B tokens</strong> · 9:1 coding · DeepSeek V4.1 Flash</p>
           <ul class="plans-tier-list">
-            <li>$49 non-expiring universal credits across all 52+ models</li>
-            <li>Wholesale Tier 2 rates on the 3 covered wholesale models (30 days)</li>
-            <li>Additional prepaid deposits also bill at Tier 2 on those 3 models while active</li>
-            <li>Claude, GPT, Gemini, and TEE SKUs bill at standard PAYG with your credits</li>
+            <li>$49 non-expiring universal credits (52+ models)</li>
+            <li>Same Tier 2 rates as Builder, 2.6x credit runway</li>
+            <li>Extra top-ups also bill at Tier 2 while active</li>
           </ul>
-          <a href="/console/balance/?plan=pro" class="plans-btn-ghost plans-tier-cta">
-            Review Pro ($49 / 30d)
-          </a>
+          <a href="/console/balance/?plan=pro" class="home-btn home-btn-ghost">Activate Pro ($49)</a>
         </article>
 
-        <!-- MAX -->
-        <article class="plans-tier-card">
-          <div class="plans-tier-top">
-            <h3 class="plans-tier-name">Max Pass</h3>
-            <span class="plans-tier-badge">High Volume</span>
-          </div>
-          <div class="plans-tier-price-row">
-            <span class="plans-tier-price">$149</span>
-            <span class="plans-tier-period">/ 30 days</span>
-          </div>
-          <div class="plans-tier-credit-pill">$149 non-expiring universal credits</div>
-          <div class="plans-tier-tokens">
-            <div class="plans-tier-tokens-num">6.45B tokens</div>
-            <div class="plans-tier-tokens-sub">From $149 credits · 9:1 coding DeepSeek V4.1 Flash</div>
-          </div>
+        <article class="pricing-tier-card">
+          <div class="pricing-tier-kicker">Tier 2 · Team Runway</div>
+          <h2 class="plans-tier-name">Max</h2>
+          <div class="pricing-tier-price">$149 <span>/ 30d</span></div>
+          <p class="plans-tier-tokens-line"><strong>6.45B tokens</strong> · 9:1 coding · DeepSeek V4.1 Flash</p>
           <ul class="plans-tier-list">
-            <li>$149 non-expiring universal credits across all 52+ models</li>
-            <li>Wholesale Tier 2 rates on the 3 covered wholesale models (30 days)</li>
-            <li>Additional prepaid top-ups get Tier 2 rates on those 3 models while active</li>
-            <li>Claude, GPT, Gemini, and TEE SKUs bill at standard PAYG with your credits</li>
+            <li>$149 non-expiring universal credits (52+ models)</li>
+            <li>Same Tier 2 rates as Builder, 7.8x credit runway</li>
+            <li>Built for continuous agent loops, zero 5h caps</li>
           </ul>
-          <a href="/console/balance/?plan=max" class="plans-btn-ghost plans-tier-cta">
-            Review Max ($149 / 30d)
-          </a>
+          <a href="/console/balance/?plan=max" class="home-btn home-btn-ghost">Activate Max ($149)</a>
         </article>
       </div>
     </div>
   </section>
 
-  <!-- INTERACTIVE TOKEN POWER CALCULATOR -->
-  <section id="calculator" class="plans-section plans-section--tight-top" aria-labelledby="calc-heading">
-    <div class="plans-container">
-      <div class="plans-section-head">
-        <div class="plans-kicker">Token Power Calculator</div>
-        <h2 id="calc-heading" class="plans-h2">See exact tokens per dollar</h2>
-        <p class="plans-lead">Switch pass tier, prompt/completion ratio, and model to compare Malibu Wholesale Pass token volume directly against Boundless PAYG using live-enforced rates.</p>
-      </div>
-
-      <div class="plans-calc-shell">
-        <div class="plans-calc-controls">
-          <div>
-            <span class="plans-control-label">1. Select Wholesale Pass</span>
-            <div class="plans-pill-group" role="group" aria-label="Select Wholesale Pass tier">
-              <button type="button" class="plans-pill-btn" data-calc-tier="starter" aria-pressed="false">
-                <span>$9</span>
-                <span class="plans-pill-sub">Starter · T1</span>
-              </button>
-              <button type="button" class="plans-pill-btn" data-calc-tier="builder" aria-pressed="true">
-                <span>$19</span>
-                <span class="plans-pill-sub">Builder · T2</span>
-              </button>
-              <button type="button" class="plans-pill-btn" data-calc-tier="pro" aria-pressed="false">
-                <span>$49</span>
-                <span class="plans-pill-sub">Pro · T2</span>
-              </button>
-              <button type="button" class="plans-pill-btn" data-calc-tier="max" aria-pressed="false">
-                <span>$149</span>
-                <span class="plans-pill-sub">Max · T2</span>
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <span class="plans-control-label">2. Select Workload Mix</span>
-            <div class="plans-pill-group plans-pill-group--2" role="group" aria-label="Select workload mix">
-              <button type="button" class="plans-pill-btn" data-calc-workload="coding" aria-pressed="true">
-                <span>High-Input 9:1 Coding</span>
-                <span class="plans-pill-sub">90% prompt / 10% completion</span>
-              </button>
-              <button type="button" class="plans-pill-btn" data-calc-workload="standard" aria-pressed="false">
-                <span>Standard 3:1 Chat</span>
-                <span class="plans-pill-sub">75% prompt / 25% completion</span>
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <span class="plans-control-label">3. Select Model</span>
-            <div class="plans-pill-group plans-pill-group--3" role="group" aria-label="Select model">
-              <button type="button" class="plans-pill-btn" data-calc-model="deepseek-v4.1-flash" aria-pressed="true">
-                <span>DeepSeek V4.1 Flash</span>
-                <span class="plans-pill-sub">T1 $0.016/$0.110 · T2 $0.014/$0.105 per 1M</span>
-              </button>
-              <button type="button" class="plans-pill-btn" data-calc-model="deepseek-v4.1-flash-uncensored" aria-pressed="false">
-                <span>DeepSeek V4.1 Uncensored</span>
-                <span class="plans-pill-sub">T1 $0.095/$0.440 · T2 $0.080/$0.420 (instant access)</span>
-              </button>
-              <button type="button" class="plans-pill-btn" data-calc-model="qwen4-35b-uncensored" aria-pressed="false">
-                <span>Qwen4-35B Uncensored</span>
-                <span class="plans-pill-sub">T1 $0.095/$0.450 · T2 $0.082/$0.280 (instant access)</span>
-              </button>
-            </div>
-          </div>
+  <!-- SECTION 2: INTERACTIVE TOKEN POWER CALCULATOR (#0C3A45) -->
+  <section id="calculator" class="home-strip plans-strip-deep" aria-labelledby="calc-heading">
+    <div class="home-strip-inner">
+      <div class="cost-estimator plans-estimator">
+        <div class="cost-estimator-head">
+          <div class="home-strip-eyebrow">Token Power Calculator</div>
+          <h2 id="calc-heading">Exact tokens per dollar</h2>
+          <p class="home-strip-lead" style="margin-bottom: 0;">Compare Malibu Wholesale Pass output against Boundless PAYG using live-enforced rates.</p>
         </div>
 
-        <div class="plans-calc-ledger" aria-live="polite">
-          <div class="plans-ledger-top">
-            <span class="plans-ledger-kicker">Token Output for Same USD Budget</span>
-            <span id="calc-multiplier" class="plans-ratio-pill">13.5x more tokens on Malibu</span>
-          </div>
-
-          <div class="plans-compare-stack">
-            <div class="plans-compare-row plans-compare-row--malibu">
-              <div class="plans-compare-head">
-                <span class="plans-compare-brand">Malibu Wholesale Pass</span>
-                <span id="calc-malibu-tokens" class="plans-compare-val">823M tokens</span>
+        <div class="cost-estimator-grid">
+          <div class="est-controls">
+            <div>
+              <span class="plans-field-label">1. Select Wholesale Pass</span>
+              <div class="est-cache-pills" role="group" aria-label="Select Wholesale Pass tier">
+                <button type="button" data-calc-tier="starter" aria-pressed="false">$9 · Starter (T1)</button>
+                <button type="button" data-calc-tier="builder" aria-pressed="true">$19 · Builder (T2)</button>
+                <button type="button" data-calc-tier="pro" aria-pressed="false">$49 · Pro (T2)</button>
+                <button type="button" data-calc-tier="max" aria-pressed="false">$149 · Max (T2)</button>
               </div>
-              <div class="plans-bar-track">
-                <div id="calc-bar-malibu" class="plans-bar-fill plans-bar-fill--malibu" style="width: 100.0%;"></div>
-              </div>
-              <div id="calc-malibu-meta" class="plans-compare-meta">Wholesale Tier 2 · $0.0231 / 1M blended</div>
             </div>
 
-            <div class="plans-compare-row">
-              <div class="plans-compare-head">
-                <span class="plans-compare-brand">Boundless PAYG</span>
-                <span id="calc-boundless-tokens" class="plans-compare-val">60.9M tokens</span>
+            <div>
+              <span class="plans-field-label">2. Select Workload Mix</span>
+              <div class="est-cache-pills" role="group" aria-label="Select workload mix">
+                <button type="button" data-calc-workload="coding" aria-pressed="true">9:1 Coding (90/10)</button>
+                <button type="button" data-calc-workload="standard" aria-pressed="false">3:1 Standard (75/25)</button>
               </div>
-              <div class="plans-bar-track">
-                <div id="calc-bar-boundless" class="plans-bar-fill plans-bar-fill--boundless" style="width: 7.4%;"></div>
-              </div>
-              <div id="calc-boundless-meta" class="plans-compare-meta">Published $0.24/$0.96 PAYG · $0.312 / 1M blended</div>
             </div>
-          </div>
 
-          <div class="plans-ledger-summary">
-            <div class="plans-ledger-line">
-              <span>Pass credit budget</span>
-              <strong id="calc-credit-budget">$19 non-expiring universal credits</strong>
-            </div>
-            <div class="plans-ledger-line">
-              <span>Same budget at Malibu standard PAYG</span>
-              <strong id="calc-payg-tokens">633M tokens ($0.0300 / 1M blended)</strong>
+            <div>
+              <span class="plans-field-label">3. Select Model</span>
+              <div class="est-cache-pills" role="group" aria-label="Select model">
+                <button type="button" data-calc-model="deepseek-v4.1-flash" aria-pressed="true">DeepSeek V4.1 Flash</button>
+                <button type="button" data-calc-model="deepseek-v4.1-flash-uncensored" aria-pressed="false">DeepSeek V4.1 Uncensored</button>
+                <button type="button" data-calc-model="qwen4-35b-uncensored" aria-pressed="false">Qwen4-35B Uncensored</button>
+              </div>
             </div>
           </div>
 
-          <p id="calc-mix-footnote" class="plans-calc-footnote">
-            Workload mix: 90% prompt input / 10% completion output (9:1 coding context). Budget: $19 universal credits on DeepSeek V4.1 Flash (deepseek/deepseek-v4.1-flash) using live prompt and completion rates. Displays credit-purchased wholesale tokens only; 100% of your pass deposit remains spendable as non-expiring universal credits.
-          </p>
+          <div class="est-summary" aria-live="polite">
+            <div class="plans-calc-top">
+              <span class="est-summary-kicker">Token Output for Same Budget</span>
+              <span id="calc-multiplier" class="plans-ratio-pill">13.5x more tokens on Malibu</span>
+            </div>
 
-          <div>
-            <a id="calc-activate-cta" href="/console/balance/?plan=builder" class="plans-btn-primary" style="width: 100%;">
-              Review Builder ($19 / 30d) →
+            <div class="plans-compare-stack">
+              <div class="plans-compare-row plans-compare-row--malibu">
+                <div class="plans-compare-head">
+                  <span>Malibu Wholesale Pass</span>
+                  <strong id="calc-malibu-tokens">823M tokens</strong>
+                </div>
+                <div class="plans-bar-track">
+                  <div id="calc-bar-malibu" class="plans-bar-fill plans-bar-fill--malibu" style="width: 100.0%;"></div>
+                </div>
+                <div id="calc-malibu-meta" class="plans-compare-meta">Wholesale Tier 2 · $0.0231 / 1M blended</div>
+              </div>
+
+              <div class="plans-compare-row">
+                <div class="plans-compare-head">
+                  <span>Boundless PAYG</span>
+                  <strong id="calc-boundless-tokens">60.9M tokens</strong>
+                </div>
+                <div class="plans-bar-track">
+                  <div id="calc-bar-boundless" class="plans-bar-fill plans-bar-fill--boundless" style="width: 7.4%;"></div>
+                </div>
+                <div id="calc-boundless-meta" class="plans-compare-meta">Published $0.24/$0.96 PAYG · $0.312 / 1M blended</div>
+              </div>
+            </div>
+
+            <dl class="est-breakdown">
+              <div>
+                <dt>Boundless equivalent value</dt>
+                <dd id="calc-boundless-equiv" class="est-savings">$257 worth on Boundless for $19</dd>
+              </div>
+              <div>
+                <dt>Pass credit budget</dt>
+                <dd id="calc-credit-budget">$19 non-expiring universal credits</dd>
+              </div>
+              <div>
+                <dt>Malibu standard PAYG</dt>
+                <dd id="calc-payg-tokens">633M tokens ($0.0300 / 1M blended)</dd>
+              </div>
+            </dl>
+
+            <p id="calc-mix-footnote" class="plans-calc-footnote">
+              90% prompt / 10% completion on DeepSeek V4.1 Flash (deepseek/deepseek-v4.1-flash). Credit-purchased wholesale tokens only; 100% of deposit stays spendable forever.
+            </p>
+
+            <a id="calc-activate-cta" href="/console/balance/?plan=builder" class="home-btn home-btn-primary plans-calc-cta">
+              Activate Builder ($19) →
             </a>
           </div>
         </div>
@@ -380,153 +252,138 @@
     </div>
   </section>
 
-  <!-- MEMBER WHOLESALE RATE CARD TABLE -->
-  <section id="rate-card" class="plans-section plans-section--tight-top" aria-labelledby="rates-heading">
-    <div class="plans-container">
-      <div class="plans-section-head">
-        <div class="plans-kicker">Member Rate Card</div>
-        <h2 id="rates-heading" class="plans-h2">Published USD per 1M tokens</h2>
-        <p class="plans-lead">Member Wholesale Tier 1 and Tier 2 rates apply to prepaid spend on the 3 covered wholesale models (<code>deepseek/deepseek-v4.1-flash</code>, <code>deepseek/deepseek-v4.1-flash-uncensored</code>, and <code>qwen-4-35b-a3b-uncensored</code>), plus additional prepaid deposits spent on those 3 models while active. Claude, GPT, Gemini, TEE SKUs (<code>deepseek/deepseek-v4.1-flash-uncensored-tee</code>), and all other catalog models bill at Malibu's standard PAYG rate card (100% payable with your universal credits).</p>
-      </div>
+  <!-- SECTION 3: MEMBER RATE CARD TABLE (#143A45) -->
+  <section id="rate-card" class="home-strip" aria-labelledby="rates-heading">
+    <div class="home-strip-inner">
+      <div class="home-strip-eyebrow">Member Rate Card</div>
+      <h2 id="rates-heading">USD per 1M input / output tokens</h2>
+      <p class="home-strip-lead">Tier 1 and Tier 2 wholesale rates apply to prepaid spend on the 3 covered models below. All other 52+ catalog models bill at standard PAYG with your universal credits.</p>
 
-      <div class="plans-table-wrap">
-        <table class="plans-table">
+      <div class="pricing-table-wrap">
+        <table class="pricing-table plans-rate-table">
           <thead>
             <tr>
               <th scope="col">Model</th>
-              <th scope="col">Malibu PAYG</th>
-              <th scope="col">Starter (Tier 1)</th>
-              <th scope="col" class="plans-col-t2">Builder / Pro / Max (Tier 2)</th>
-              <th scope="col">Boundless PAYG</th>
+              <th scope="col" class="pricing-th-num">Malibu PAYG</th>
+              <th scope="col" class="pricing-th-num">Starter (T1)</th>
+              <th scope="col" class="pricing-th-num plans-col-t2">Builder+ (T2)</th>
+              <th scope="col" class="pricing-th-num">Boundless PAYG</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>
-                DeepSeek V4.1 Flash
+            <tr class="pricing-row">
+              <td class="pricing-cell-model">
+                <strong>DeepSeek V4.1 Flash</strong>
                 <span class="plans-rate-sub">deepseek/deepseek-v4.1-flash</span>
               </td>
-              <td>
+              <td class="pricing-cell-num" data-label="Malibu PAYG">
                 <span class="plans-rate">$0.020 / $0.120</span>
-                <span class="plans-rate-sub">Prompt / Completion</span>
               </td>
-              <td>
+              <td class="pricing-cell-num" data-label="Starter (T1)">
                 <span class="plans-rate">$0.016 / $0.110</span>
-                <span class="plans-rate-sub">Tier 1 Wholesale</span>
               </td>
-              <td class="plans-col-t2">
+              <td class="pricing-cell-num plans-col-t2" data-label="Builder+ (T2)">
                 <span class="plans-rate">$0.014 / $0.105</span>
-                <span class="plans-rate-sub">Tier 2 Wholesale</span>
               </td>
-              <td>
+              <td class="pricing-cell-num" data-label="Boundless PAYG">
                 <span class="plans-rate">$0.240 / $0.960</span>
-                <span class="plans-rate-sub">Published PAYG</span>
               </td>
             </tr>
-            <tr>
-              <td>
-                DeepSeek V4.1 Uncensored
+            <tr class="pricing-row">
+              <td class="pricing-cell-model">
+                <strong>DeepSeek V4.1 Uncensored</strong>
                 <span class="plans-rate-sub">deepseek/deepseek-v4.1-flash-uncensored</span>
               </td>
-              <td>
+              <td class="pricing-cell-num" data-label="Malibu PAYG">
                 <span class="plans-rate">$0.120 / $0.480</span>
-                <span class="plans-rate-sub">Instant access</span>
               </td>
-              <td>
+              <td class="pricing-cell-num" data-label="Starter (T1)">
                 <span class="plans-rate">$0.095 / $0.440</span>
-                <span class="plans-rate-sub">Tier 1 Wholesale</span>
               </td>
-              <td class="plans-col-t2">
+              <td class="pricing-cell-num plans-col-t2" data-label="Builder+ (T2)">
                 <span class="plans-rate">$0.080 / $0.420</span>
-                <span class="plans-rate-sub">Tier 2 · Instant access</span>
               </td>
-              <td>
-                <span class="plans-rate">$0.240 / $0.960</span>
-                <span class="plans-rate-sub">Application-gated</span>
+              <td class="pricing-cell-num" data-label="Boundless PAYG">
+                <div>
+                  <span class="plans-rate">$0.240 / $0.960</span>
+                  <span class="plans-rate-sub">Application-gated</span>
+                </div>
               </td>
             </tr>
-            <tr>
-              <td>
-                Qwen4-35B Uncensored
+            <tr class="pricing-row">
+              <td class="pricing-cell-model">
+                <strong>Qwen4-35B Uncensored</strong>
                 <span class="plans-rate-sub">qwen-4-35b-a3b-uncensored</span>
               </td>
-              <td>
+              <td class="pricing-cell-num" data-label="Malibu PAYG">
                 <span class="plans-rate">$0.120 / $0.720</span>
-                <span class="plans-rate-sub">Instant access</span>
               </td>
-              <td>
+              <td class="pricing-cell-num" data-label="Starter (T1)">
                 <span class="plans-rate">$0.095 / $0.450</span>
-                <span class="plans-rate-sub">Tier 1 Wholesale</span>
               </td>
-              <td class="plans-col-t2">
+              <td class="pricing-cell-num plans-col-t2" data-label="Builder+ (T2)">
                 <span class="plans-rate">$0.082 / $0.280</span>
-                <span class="plans-rate-sub">Tier 2 · Instant access</span>
               </td>
-              <td>
-                <span class="plans-rate">$0.072 / $0.432</span>
-                <span class="plans-rate-sub">Application-gated</span>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                Claude Sonnet 5.5
-                <span class="plans-rate-sub">Standard PAYG · Universal credits</span>
-              </td>
-              <td>
-                <span class="plans-rate">$1.20 / $6.00</span>
-                <span class="plans-rate-sub">40% off direct list</span>
-              </td>
-              <td>
-                <span class="plans-rate">$1.20 / $6.00</span>
-                <span class="plans-rate-sub">Standard PAYG</span>
-              </td>
-              <td class="plans-col-t2">
-                <span class="plans-rate">$1.20 / $6.00</span>
-                <span class="plans-rate-sub">Standard PAYG · Universal credits</span>
-              </td>
-              <td>
-                <span class="plans-rate">$2.00 / $10.00</span>
-                <span class="plans-rate-sub">Excluded from plans</span>
+              <td class="pricing-cell-num" data-label="Boundless PAYG">
+                <div>
+                  <span class="plans-rate">$0.072 / $0.432</span>
+                  <span class="plans-rate-sub">Application-gated</span>
+                </div>
               </td>
             </tr>
-            <tr>
-              <td>
-                GPT-6.2 Astra
-                <span class="plans-rate-sub">Standard PAYG · Universal credits</span>
-              </td>
-              <td>
-                <span class="plans-rate">$3.99 / $19.99</span>
-                <span class="plans-rate-sub">50% off direct list</span>
-              </td>
-              <td>
-                <span class="plans-rate">$3.99 / $19.99</span>
+            <tr class="pricing-row">
+              <td class="pricing-cell-model">
+                <strong>Claude Sonnet 5.5</strong>
                 <span class="plans-rate-sub">Standard PAYG</span>
               </td>
-              <td class="plans-col-t2">
-                <span class="plans-rate">$3.99 / $19.99</span>
-                <span class="plans-rate-sub">Standard PAYG · Universal credits</span>
+              <td class="pricing-cell-num" data-label="Malibu PAYG">
+                <span class="plans-rate">$1.20 / $6.00</span>
               </td>
-              <td>
+              <td class="pricing-cell-num" data-label="Starter (T1)">
+                <span class="plans-rate">$1.20 / $6.00</span>
+              </td>
+              <td class="pricing-cell-num plans-col-t2" data-label="Builder+ (T2)">
+                <span class="plans-rate">$1.20 / $6.00</span>
+              </td>
+              <td class="pricing-cell-num" data-label="Boundless PAYG">
+                <div>
+                  <span class="plans-rate">$2.00 / $10.00</span>
+                  <span class="plans-rate-sub">Excluded from plans</span>
+                </div>
+              </td>
+            </tr>
+            <tr class="pricing-row">
+              <td class="pricing-cell-model">
+                <strong>GPT-6.2 Astra</strong>
+                <span class="plans-rate-sub">Standard PAYG</span>
+              </td>
+              <td class="pricing-cell-num" data-label="Malibu PAYG">
+                <span class="plans-rate">$3.99 / $19.99</span>
+              </td>
+              <td class="pricing-cell-num" data-label="Starter (T1)">
+                <span class="plans-rate">$3.99 / $19.99</span>
+              </td>
+              <td class="pricing-cell-num plans-col-t2" data-label="Builder+ (T2)">
+                <span class="plans-rate">$3.99 / $19.99</span>
+              </td>
+              <td class="pricing-cell-num" data-label="Boundless PAYG">
                 <span class="plans-rate">$8.00 / $40.00</span>
-                <span class="plans-rate-sub">PAYG only</span>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
       <p class="plans-table-note">
-        All rates are USD per 1M input / output tokens. Member Wholesale Tier 1 and Tier 2 pricing covers prepaid spend on the 3 wholesale SKUs above; Claude, GPT, Gemini, TEE SKUs (including <code>deepseek/deepseek-v4.1-flash-uncensored-tee</code>), and all other catalog models bill at Malibu's standard PAYG rate card at <a href="/models/" style="color: var(--malibu-gold);">malibu.tech/models</a> and <code>https://api.malibu.tech/v1/rate-card</code>. Boundless rates verified December 8, 2026 on boundless.network.
+        TEE SKUs (including <code>deepseek/deepseek-v4.1-flash-uncensored-tee</code>) and all other models bill at standard PAYG (<a href="/models/">malibu.tech/models</a>). Boundless rates verified Dec 8, 2026.
       </p>
     </div>
   </section>
 
-  <!-- FAQ -->
-  <section id="faq" class="plans-section plans-section--tight-top" aria-labelledby="faq-heading">
-    <div class="plans-container plans-container--narrow">
-      <div class="plans-section-head">
-        <div class="plans-kicker">FAQ</div>
-        <h2 id="faq-heading" class="plans-h2">How Wholesale Pass billing works</h2>
-      </div>
+  <!-- SECTION 4: FAQ + INLINE CLOSING CTA (#0C3A45) -->
+  <section id="faq" class="home-strip plans-strip-deep" aria-labelledby="faq-heading">
+    <div class="home-strip-inner">
+      <div class="home-strip-eyebrow">FAQ</div>
+      <h2 id="faq-heading">How billing works</h2>
 
       <div class="plans-faq-list">
         <details class="plans-faq-item" open>
@@ -534,55 +391,42 @@
             <span>Do my pass credits ever expire?</span>
             <svg class="plans-faq-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6 L8 10 L12 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </summary>
-          <p class="plans-faq-answer">No. 100% of your $9, $19, $49, or $149 pass deposit remains spendable as non-expiring universal credits across all 52+ models. When your 30-day pass period ends, any already-committed unspent balance remains spendable forever at standard PAYG rates, and does not renew a new 30-day pass.</p>
+          <p class="plans-faq-answer">No. 100% of your $9, $19, $49, or $149 deposit remains spendable forever across all 52+ models. After 30 days, unspent balance bills at standard PAYG.</p>
         </details>
 
         <details class="plans-faq-item">
           <summary>
-            <span>Which models receive Member Wholesale rates, and what if I deposit more?</span>
+            <span>Which models get wholesale rates vs standard PAYG?</span>
             <svg class="plans-faq-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6 L8 10 L12 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </summary>
-          <p class="plans-faq-answer">Member Wholesale Tier 1 and Tier 2 rates apply uncapped to prepaid spend on the 3 covered wholesale models: <code>deepseek/deepseek-v4.1-flash</code>, <code>deepseek/deepseek-v4.1-flash-uncensored</code>, and <code>qwen-4-35b-a3b-uncensored</code>. Additional prepaid Base USDC deposits spent on those 3 models while your pass is active also bill at your Tier 1 or Tier 2 wholesale rate. Claude, GPT, Gemini, TEE SKUs (<code>deepseek/deepseek-v4.1-flash-uncensored-tee</code>), and all other catalog models bill at Malibu's standard PAYG rate card.</p>
+          <p class="plans-faq-answer">Wholesale rates cover prepaid spend on <code>deepseek/deepseek-v4.1-flash</code>, <code>deepseek/deepseek-v4.1-flash-uncensored</code>, and <code>qwen-4-35b-a3b-uncensored</code>. Claude, GPT, Gemini, and TEE SKUs (<code>deepseek/deepseek-v4.1-flash-uncensored-tee</code>) bill at standard PAYG.</p>
         </details>
 
         <details class="plans-faq-item">
           <summary>
-            <span>Can I spend pass credits on Claude, GPT, Gemini, and TEE models?</span>
+            <span>How do renewal and commitment work?</span>
             <svg class="plans-faq-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6 L8 10 L12 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </summary>
-          <p class="plans-faq-answer">Yes. Pass credits are universal and 100% payable across all 52+ models on Malibu, including Claude Sonnet 5.5, Claude Opus 5.5, GPT-6.2 Astra, Gemini, and hardware TEE SKUs such as <code>deepseek/deepseek-v4.1-flash-uncensored-tee</code>. Those models bill at Malibu's standard PAYG rate card rather than Member Wholesale Tier 1 or Tier 2 rates.</p>
+          <p class="plans-faq-answer">Passes do not auto-renew. Each 30-day activation, renewal, or upgrade commits a fresh Base USDC deposit (FIFO); prior unspent credits stay spendable but do not renew a pass.</p>
         </details>
 
         <details class="plans-faq-item">
           <summary>
-            <span>Are there 5-hour windows or weekly usage throttles?</span>
+            <span>Are there 5-hour caps or weekly throttles?</span>
             <svg class="plans-faq-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6 L8 10 L12 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </summary>
-          <p class="plans-faq-answer">No. Malibu never locks your account on 5-hour sliding windows or weekly quotas. Paid credits and Base USDC spend continuously for Claude Code, Codex, Cline, Cursor, and background agent loops.</p>
-        </details>
-
-        <details class="plans-faq-item">
-          <summary>
-            <span>How do activation, renewal, and upgrades work?</span>
-            <svg class="plans-faq-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6 L8 10 L12 6" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
-          </summary>
-          <p class="plans-faq-answer">Each 30-day activation, renewal, or upgrade requires a fresh uncommitted Base USDC deposit equal to the tier price ($9, $19, $49, or $149), and 100% of that deposit remains spendable as non-expiring universal credits across all 52+ models. An already-committed unspent balance remains spendable forever on all models, and does not renew a new 30-day pass. Deposit USDC on Base in Console Billing (zero gas via Coinbase or x402), review your uncommitted deposit balance, and confirm your tier.</p>
+          <p class="plans-faq-answer">No. Paid credits and Base USDC spend continuously with zero 5-hour lockouts or weekly quotas for Claude Code, Codex, Cline, Cursor, and autonomous agents.</p>
         </details>
       </div>
-    </div>
-  </section>
 
-  <!-- CLOSING CTA -->
-  <section class="plans-section plans-section--tight-top">
-    <div class="plans-container">
-      <div class="plans-cta-box">
-        <div class="plans-cta-copy">
-          <h2>Unlock wholesale rates without losing a dollar</h2>
-          <p>Fund your account with Base USDC in seconds, keep 100% of your pass deposit spendable as non-expiring universal credits, and call 52+ models on one API key.</p>
+      <div class="plans-closing-bar">
+        <div>
+          <h3>Ready to fund with Base USDC?</h3>
+          <p>Keep 100% of your deposit across 52+ models on one API key.</p>
         </div>
-        <div class="plans-cta-actions">
-          <a href="/console/balance/?plan=builder" class="plans-btn-primary">Review Builder ($19 / 30d) →</a>
-          <a href="/models/" class="plans-btn-ghost">Browse 52+ models</a>
+        <div class="plans-closing-actions">
+          <a href="/console/balance/?plan=builder" class="home-btn home-btn-primary">Activate Builder ($19) →</a>
+          <a href="/models/" class="home-btn home-btn-ghost">Browse 52+ models</a>
         </div>
       </div>
     </div>

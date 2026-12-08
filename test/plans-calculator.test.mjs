@@ -83,6 +83,7 @@ test('high-input 9:1 coding context DeepSeek V4.1 Flash credit-only token counts
   assert.ok(Math.abs(builder.boundlessBlendedPerM - 0.312) < 1e-9);
   assert.equal(formatCompactTokens(builder.boundlessTokens), '60.9M');
   assert.equal(builder.multiplier.toFixed(1), '13.5');
+  assert.equal(Math.round(builder.boundlessEquivUsd), 257);
 });
 
 test('standard 3:1 chat (75% prompt / 25% completion) token counts across all models and tiers', () => {
@@ -162,6 +163,8 @@ test('tiers, models, workloads, and SSR calculator parity invariants hold', () =
   assert.ok(html.includes(`${formatBlendedUsd(initial.malibuBlendedPerM)} / 1M blended`));
   assert.ok(html.includes(`${formatBlendedUsd(initial.boundlessBlendedPerM)} / 1M blended`));
   assert.ok(html.includes(`$${initial.budgetUsd} non-expiring universal credits`));
+  assert.ok(html.includes(`$${Math.round(initial.boundlessEquivUsd)} worth on Boundless for $${initial.budgetUsd}`));
+  assert.ok(html.includes('$257 worth on Boundless for $19'));
   assert.ok(html.includes(`${formatCompactTokens(initial.paygTokens)} tokens (${formatBlendedUsd(initial.paygBlendedPerM)} / 1M blended)`));
   assert.ok(!html.includes('+30.0M'));
   assert.ok(!html.includes('853M total tokens'));
@@ -172,11 +175,15 @@ test('tiers, models, workloads, and SSR calculator parity invariants hold', () =
   assert.ok(html.includes('deepseek/deepseek-v4.1-flash-uncensored-tee'));
   assert.ok(!html.includes('qwen/qwen4-35b-a3b-uncensored'));
 
+  // Verify zero em/en dashes in plans/index.html and src/plans-page.mjs.
+  assert.equal(html.match(/[—–]/), null, 'Found em/en dash in plans/index.html');
+  const pageJs = readFileSync(join(process.cwd(), 'src/plans-page.mjs'), 'utf8');
+  assert.equal(pageJs.match(/[—–]/), null, 'Found em/en dash in src/plans-page.mjs');
+
   // Verify /plans/ routes all tier CTAs cleanly to /console/balance/?plan=<id> without direct POST subscribe.
   for (const tier of WHOLESALE_TIERS) {
     assert.ok(html.includes(`/console/balance/?plan=${tier.id}`));
   }
-  const pageJs = readFileSync(join(process.cwd(), 'src/plans-page.mjs'), 'utf8');
   assert.ok(!pageJs.includes('/v1/plans/subscribe'));
 
   // Verify console balance handles server-returned tier and 409 idempotency conflicts.
