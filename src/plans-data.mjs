@@ -53,10 +53,9 @@ export const WHOLESALE_TIERS = Object.freeze([
     headlineTokens: '2.12B',
     summary: 'Commit a fresh $49 Base USDC deposit to unlock Tier 2 wholesale rates for 30 days on the 3 covered wholesale models. 100% remains spendable as non-expiring universal credits across all 52+ models.',
     highlights: [
-      '$49 non-expiring universal credits across all 52+ models',
-      'Wholesale Tier 2 rates on the 3 covered wholesale models (30 days)',
-      'Additional prepaid deposits also bill at Tier 2 on those 3 models while active',
-      'Claude, GPT, Gemini, and TEE SKUs bill at standard PAYG with your credits',
+      'All Builder Tier 2 rates',
+      '$49 non-expiring universal credits (2.6x Builder)',
+      '2.12B Flash tokens · zero mid-month top-ups',
     ],
   },
   {
@@ -72,10 +71,8 @@ export const WHOLESALE_TIERS = Object.freeze([
     headlineTokens: '6.45B',
     summary: 'Commit a fresh $149 Base USDC deposit to unlock Tier 2 wholesale rates for 30 days on the 3 covered wholesale models. 100% remains spendable as non-expiring universal credits.',
     highlights: [
-      '$149 non-expiring universal credits across all 52+ models',
-      'Wholesale Tier 2 rates on the 3 covered wholesale models (30 days)',
-      'Additional prepaid top-ups get Tier 2 rates on those 3 models while active',
-      'Claude, GPT, Gemini, and TEE SKUs bill at standard PAYG with your credits',
+      '$149 non-expiring universal credits (7.8x Builder)',
+      '6.45B Flash tokens · single Base USDC tx for 24/7 swarms',
     ],
   },
 ]);
