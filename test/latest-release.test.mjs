@@ -28,16 +28,16 @@ const CHECKSUM_TEXT = `${DMG_SHA}  ${DMG}\n`;
 // cryptographic verification happens client-side and is covered with real signed
 // data in release-signature.test.mjs and the loadPublicMalibuRelease test below.
 const CHECKSUM_SIG = 'test-detached-signature-bytes';
-// Real, immutable signed sample from release v1.8.327 (verifies against the
+// Real, immutable signed sample from release v1.8.328 (verifies against the
 // release public key committed in j/release-signature.mjs).
-const SIGNED_TAG = 'v1.8.327';
-const SIGNED_DMG_SHA = '1bd605a1a65a8ad7371d1f3c6dadcb5eb86a01c209c081a732ea0a04f1cdfd69';
+const SIGNED_TAG = 'v1.8.328';
+const SIGNED_DMG_SHA = 'e2fe10c1f3ba4548b07e63497a4ee2d6afb9bb9ed880cc4c5661bb34e228b147';
 const SIGNED_CHECKSUMS = readFileSync(
-  new URL('./fixtures/release-v1.8.327.checksums.txt', import.meta.url),
+  new URL('./fixtures/release-v1.8.328.checksums.txt', import.meta.url),
   'utf8',
 );
 const SIGNED_CHECKSUMS_SIG = readFileSync(
-  new URL('./fixtures/release-v1.8.327.checksums.txt.sig.base64', import.meta.url),
+  new URL('./fixtures/release-v1.8.328.checksums.txt.sig.base64', import.meta.url),
   'utf8',
 ).trim();
 const PROVENANCE = {

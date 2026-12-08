@@ -20,11 +20,11 @@ import {
   verifyReleaseChecksumsSignature,
 } from './release-signature.mjs';
 
-export const MALIBU_RELEASE_TAG = 'v1.8.327';
+export const MALIBU_RELEASE_TAG = 'v1.8.328';
 export const MALIBU_DMG_SHA256 =
-  '1bd605a1a65a8ad7371d1f3c6dadcb5eb86a01c209c081a732ea0a04f1cdfd69';
+  'e2fe10c1f3ba4548b07e63497a4ee2d6afb9bb9ed880cc4c5661bb34e228b147';
 export const MALIBU_DOWNLOAD_URL =
-  'https://github.com/MalibuAI/malibu-apple/releases/download/v1.8.327/Malibu-v1.8.327.dmg';
+  'https://github.com/MalibuAI/malibu-apple/releases/download/v1.8.328/Malibu-v1.8.328.dmg';
 
 const TAG_RE = /^v\d+\.\d+\.\d+$/;
 const SHA256_RE = /^[0-9a-f]{64}$/;
