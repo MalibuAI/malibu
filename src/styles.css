@@ -5465,3 +5465,277 @@ body.has-news-banner .net-hero {
     grid-template-columns: 1fr;
   }
 }
+
+/* ============ HARDWARE BENCH · SEASON 1 & WEEK 1 $250 SPRINT ============ */
+.net-sprint-cta-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.net-sprint-countdown {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 198, 41, 0.42);
+  background: rgba(255, 198, 41, 0.12);
+  color: #FFC629;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.net-sprint-prizes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(220px, 1.35fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.net-prize-chip {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(250, 251, 255, 0.12);
+  background: rgba(12, 58, 69, 0.55);
+}
+
+.net-prize-gold { border-color: rgba(255, 198, 41, 0.48); background: linear-gradient(135deg, rgba(255, 198, 41, 0.14), rgba(12, 58, 69, 0.65)); }
+.net-prize-silver { border-color: rgba(203, 213, 225, 0.34); }
+.net-prize-bronze { border-color: rgba(247, 107, 87, 0.36); }
+
+.net-prize-rank {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(250, 251, 255, 0.66);
+}
+.net-prize-gold .net-prize-rank { color: #FFC629; }
+.net-prize-chip strong {
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 26px;
+  font-weight: 700;
+  color: #FAFBFF;
+  letter-spacing: -0.02em;
+}
+.net-prize-chip span:last-child {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: rgba(250, 251, 255, 0.62);
+  text-transform: uppercase;
+}
+
+.net-prize-meta {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(75, 184, 208, 0.28);
+  background: rgba(75, 184, 208, 0.08);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: rgba(250, 251, 255, 0.78);
+}
+.net-prize-meta strong { color: #FAFBFF; font-weight: 600; }
+
+.net-wanted-value {
+  font-size: clamp(18px, 1.8vw, 24px) !important;
+  color: #4BB8D0 !important;
+}
+
+.net-podium-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 18px 0;
+}
+
+.net-podium-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  border: 1px solid rgba(250, 251, 255, 0.14);
+  background: rgba(12, 58, 69, 0.72);
+}
+.net-podium-gold {
+  border-color: rgba(255, 198, 41, 0.55);
+  box-shadow: 0 14px 36px -22px rgba(255, 198, 41, 0.45);
+  background: linear-gradient(160deg, rgba(255, 198, 41, 0.12), rgba(12, 58, 69, 0.85));
+}
+.net-podium-silver { border-color: rgba(203, 213, 225, 0.35); }
+.net-podium-bronze { border-color: rgba(247, 107, 87, 0.35); }
+
+.net-podium-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: 'JetBrains Mono', monospace;
+}
+.net-podium-rank { font-size: 14px; font-weight: 700; color: #FFC629; }
+.net-podium-prize {
+  padding: 3px 9px;
+  border-radius: 9999px;
+  background: rgba(255, 198, 41, 0.16);
+  color: #FFC629;
+  font-size: 11px;
+  font-weight: 600;
+}
+.net-podium-handle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 15px;
+  color: #FAFBFF;
+}
+.net-podium-hw {
+  font-size: 13.5px;
+  color: rgba(250, 251, 255, 0.82);
+}
+.net-podium-model {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: #4BB8D0;
+}
+.net-podium-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(250, 251, 255, 0.08);
+}
+.net-podium-metrics span {
+  display: block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(250, 251, 255, 0.52);
+}
+.net-podium-metrics strong {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px;
+  color: #FAFBFF;
+}
+.net-podium-pts { color: #FFC629 !important; }
+
+.net-podium-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: rgba(250, 251, 255, 0.6);
+  margin-top: auto;
+}
+
+.net-mynode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(250, 251, 255, 0.12);
+  background: rgba(12, 58, 69, 0.55);
+}
+.net-mynode-search input {
+  width: 280px;
+  max-width: 100%;
+  padding: 8px 12px;
+  border-radius: 9999px;
+  border: 1px solid rgba(250, 251, 255, 0.2);
+  background: rgba(20, 58, 69, 0.85);
+  color: #FAFBFF;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+}
+.net-mynode-search input::placeholder { color: rgba(250, 251, 255, 0.48); }
+.net-mynode-readout {
+  font-size: 13.5px;
+  color: rgba(250, 251, 255, 0.86);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.net-mynode-readout code {
+  font-family: 'JetBrains Mono', monospace;
+  color: #FFC629;
+}
+
+.net-filter-sep {
+  display: inline-block;
+  width: 1px;
+  height: 20px;
+  background: rgba(250, 251, 255, 0.16);
+  margin: 0 4px;
+}
+
+.net-rank-prize {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 6px;
+  border-radius: 9999px;
+  background: rgba(255, 198, 41, 0.18);
+  color: #FFC629;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.net-share-rig-btn {
+  padding: 4px 10px;
+  border-radius: 9999px;
+  border: 1px solid rgba(75, 184, 208, 0.42);
+  background: rgba(75, 184, 208, 0.1);
+  color: #4BB8D0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.net-share-rig-btn:hover {
+  background: rgba(75, 184, 208, 0.22);
+  color: #FAFBFF;
+}
+
+.net-standby-wrap {
+  margin-top: 14px;
+  text-align: center;
+}
+.net-standby-toggle {
+  padding: 8px 18px;
+  border-radius: 9999px;
+  border: 1px solid rgba(250, 251, 255, 0.18);
+  background: rgba(250, 251, 255, 0.04);
+  color: rgba(250, 251, 255, 0.72);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.net-standby-toggle:hover {
+  border-color: rgba(250, 251, 255, 0.35);
+  color: #FAFBFF;
+}
+
+@media (max-width: 900px) {
+  .net-sprint-prizes { grid-template-columns: 1fr 1fr; }
+  .net-podium-grid { grid-template-columns: 1fr; }
+  .net-sprint-cta-col { align-items: flex-start; }
+}
