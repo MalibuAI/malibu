@@ -102,6 +102,13 @@ export default defineConfig({
             await handler(req, res);
             return;
           }
+          if (path === '/api/tee-attestation') {
+            const { default: handler } = await import(
+              `${pathToFileURL(resolve(__dirname, 'api/tee-attestation.js')).href}?dev=${Date.now()}`
+            );
+            await handler(req, res);
+            return;
+          }
           if (path !== '/api/malibu-release') {
             next();
             return;
@@ -191,6 +198,7 @@ export default defineConfig({
         modelDetail: resolve(__dirname, 'models/detail/index.html'),
         privacy: resolve(__dirname, 'privacy/index.html'),
         terms: resolve(__dirname, 'terms/index.html'),
+        verify: resolve(__dirname, 'verify/index.html'),
         ...blogInputs(),
         ...vsInputs(),
       },

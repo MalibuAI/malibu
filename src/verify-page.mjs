@@ -1,0 +1,175 @@
+import { verifyAttestationBundle, hexToBytes } from './verify-tee.mjs';
+
+function base64ToBytes(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function makeEl(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text !== undefined) el.textContent = String(text);
+  return el;
+}
+
+function makeCheckRow(passed, name, detail) {
+  const row = makeEl('div', `verify-check-row ${passed ? 'is-pass' : 'is-fail'}`);
+  row.appendChild(makeEl('span', 'verify-check-pill', passed ? 'PASS' : 'FAIL'));
+  row.appendChild(makeEl('span', 'verify-check-name', name));
+  row.appendChild(makeEl('span', 'verify-check-detail', detail || ''));
+  return row;
+}
+
+function renderChecks(container, verification) {
+  if (!container) return;
+  container.replaceChildren();
+  if (!verification || !Array.isArray(verification.checks) || verification.checks.length === 0) {
+    container.appendChild(makeEl('div', 'verify-empty', 'No cryptographic checks recorded yet.'));
+    return;
+  }
+  for (const c of verification.checks) {
+    container.appendChild(makeCheckRow(c.passed === true, c.name, c.detail));
+  }
+}
+
+function renderKVFields(container, pairs) {
+  if (!container) return;
+  container.replaceChildren();
+  for (const [k, v] of pairs) {
+    const kv = makeEl('div', 'verify-kv');
+    kv.appendChild(makeEl('div', 'verify-k', k));
+    kv.appendChild(makeEl('div', 'verify-v', v));
+    container.appendChild(kv);
+  }
+}
+
+async function loadLiveAttestation() {
+  const badgeEl = document.getElementById('live-status-badge');
+  const summaryEl = document.getElementById('live-status-summary');
+  const fieldsEl = document.getElementById('live-binding-fields');
+  const checksEl = document.getElementById('live-checks-list');
+  const checkedEl = document.getElementById('live-checked-at');
+
+  if (badgeEl) {
+    badgeEl.textContent = 'VERIFYING...';
+    badgeEl.className = 'verify-badge is-pending';
+  }
+
+  try {
+    const resp = await fetch('/api/tee-attestation', { headers: { Accept: 'application/json' } });
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}`);
+    }
+    const data = await resp.json();
+    if (checkedEl && data.checked_at) {
+      checkedEl.textContent = `Checked ${new Date(data.checked_at).toLocaleString()}`;
+    }
+
+    if (data.status === 'UNAVAILABLE' || !data.bundle || !data.ohttp_keys_base64) {
+      if (badgeEl) {
+        badgeEl.textContent = 'PENDING CUTOVER';
+        badgeEl.className = 'verify-badge is-warn';
+      }
+      if (summaryEl) {
+        summaryEl.textContent = data.detail || 'Live Intel TDX attestation endpoint is not yet active on api.malibu.tech.';
+      }
+      if (fieldsEl) {
+        fieldsEl.replaceChildren(
+          makeEl('div', 'verify-empty', 'Awaiting live TDX enclave cutover on api.malibu.tech. You can test offline verification below with any TDX attestation bundle.')
+        );
+      }
+      renderChecks(checksEl, null);
+      return;
+    }
+
+    // Re-verify independently inside the browser via Web Crypto
+    const keysBytes = base64ToBytes(data.ohttp_keys_base64);
+    const localResult = await verifyAttestationBundle(keysBytes, data.bundle, {
+      requireAttested: true,
+      requireRAMOnlyKey: true,
+    });
+
+    if (badgeEl) {
+      badgeEl.textContent = localResult.valid ? 'BINDING VERIFIED' : 'VERIFICATION FAILED';
+      badgeEl.className = `verify-badge ${localResult.valid ? 'is-pass' : 'is-fail'}`;
+    }
+    if (summaryEl) {
+      summaryEl.textContent = localResult.valid
+        ? `Browser Web Crypto verified SHA256(ohttp-keys) and Intel TDX v${localResult.quote_version || 4} report_data binding for ${data.origin}. Note: Intel DCAP ECDSA/PCK certificate chain verification is not performed in-browser.`
+        : `Verification failed: ${(localResult.reasons || []).join('; ')}`;
+    }
+    const b = data.bundle;
+    renderKVFields(fieldsEl, [
+      ['Origin', data.origin],
+      ['Boundary', localResult.boundary || 'unknown'],
+      ['EHBP Key ID', localResult.key_id || '—'],
+      ['RAM-Only HPKE Key', localResult.ram_only_key ? 'true (ephemeral)' : 'false'],
+      ['DCAP Signature Verified', 'false (structural report_data binding only)'],
+      ['SHA256(ohttp-keys)', localResult.ohttp_keys_sha256 || '—'],
+      ['TDX report_data', localResult.report_data_hex || b.report_data_hex || '—'],
+      ['Confinement Profile Hash', localResult.confinement_hash || 'unset (zeroed)'],
+    ]);
+    renderChecks(checksEl, localResult);
+  } catch {
+    if (badgeEl) {
+      badgeEl.textContent = 'UNAVAILABLE';
+      badgeEl.className = 'verify-badge is-warn';
+    }
+    if (summaryEl) {
+      summaryEl.textContent = 'Could not reach /api/tee-attestation.';
+    }
+  }
+}
+
+function wireManualVerifier() {
+  const form = document.getElementById('manual-verify-form');
+  const keysInput = document.getElementById('manual-ohttp-keys');
+  const bundleInput = document.getElementById('manual-bundle-json');
+  const confInput = document.getElementById('manual-expected-conf');
+  const outEl = document.getElementById('manual-verify-output');
+  if (!form || !keysInput || !bundleInput || !outEl) return;
+
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const keysBytes = hexToBytes(keysInput.value);
+    if (!keysBytes) {
+      outEl.replaceChildren(makeCheckRow(false, 'ohttp_keys_hex', 'Paste valid hex bytes from /.well-known/hpke-keys'));
+      return;
+    }
+    let bundle;
+    try {
+      bundle = JSON.parse(bundleInput.value);
+    } catch {
+      outEl.replaceChildren(makeCheckRow(false, 'attestation_json', 'Invalid JSON payload'));
+      return;
+    }
+    const res = await verifyAttestationBundle(keysBytes, bundle, {
+      expectedConfinementHash: confInput?.value || '',
+      requireAttested: true,
+      requireRAMOnlyKey: true,
+    });
+    renderChecks(outEl, res);
+  });
+}
+
+function wireCopyCLI() {
+  const btn = document.getElementById('copy-cli-btn');
+  const cmd = document.getElementById('cli-cmd-text');
+  if (!btn || !cmd) return;
+  btn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(cmd.textContent.trim());
+      btn.textContent = 'Copied';
+      setTimeout(() => { btn.textContent = 'Copy'; }, 1800);
+    } catch {
+      btn.textContent = 'Select & Copy';
+    }
+  });
+}
+
+document.getElementById('refresh-live-btn')?.addEventListener('click', loadLiveAttestation);
+wireManualVerifier();
+wireCopyCLI();
+loadLiveAttestation();
