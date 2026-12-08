@@ -43,15 +43,18 @@ rmSync(zipPath, { force: true });
 
 function prefixAbsolutePaths(content) {
   // Only rewrite root-relative URL paths inside quoted strings (HTML attrs, JS string literals).
+  // Exclude backtick template literals (so MDX code examples like `/v1/chat/completions` stay untouched)
+  // and skip API endpoint paths (/v1/*).
   // Require a path-like character after `/` so grammar tokens like `"/>"` and `"/**"` stay intact.
   // Skip comment delimiters like `"//"` and `"///"` used in syntax-highlighter grammars.
   // Skip regex closing delimiters like `/="([^"]*)"/g` where `/` is preceded by `"`.
   // Do NOT rewrite `/` inside regex literals like .replace(/^\/+/, '').
   return content
     .replace(
-      /(?<=["'`])\/(?!docs\/)(?![a-z]+:)(?!\/)(?=[a-zA-Z0-9_/.])(?![gimsuvy]+[,;)\s\]])/g,
+      /(?<=["'])\/(?!docs\/)(?!v1\/)(?![a-z]+:)(?!\/)(?=[a-zA-Z0-9_/.])(?![gimsuvy]+[,;)\s\]])/g,
       '/docs/',
     )
+    .replace(/url\((&quot;|["']?)\/_mintlify\//g, 'url($1/docs/_mintlify/')
     .replace(/\/docs\/docs\//g, '/docs/');
 }
 
@@ -71,6 +74,8 @@ function assertNoPathRewriteCorruption(dir) {
     /\/docs\/[gimsuvy]+[,;)\s\]]/,
     /\/docs\/\/[*/]/,
     /"\/docs\/\/"/,
+    /\/docs\/v1\/(?:chat\/completions|responses|messages)/,
+    /url\((?:&quot;|["']?)\/_mintlify\//,
   ];
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
