@@ -336,52 +336,6 @@
     </div>
   </section>
 
-  <!-- ============ APPLE SILICON POOL HARDWARE STRIP ============ -->
-  <section style="position: relative; padding: 0 clamp(20px, 5vw, 80px) clamp(56px, 8vh, 96px);">
-    <div style="position: relative; max-width: 1240px; margin: 0 auto;">
-      <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px;">
-        <div>
-          <div class="net-chart-eyebrow">Apple Silicon pool · right now</div>
-          <h2 style="font-family: 'Hanken Grotesk', sans-serif; font-weight: 500; font-size: clamp(24px, 2.6vw, 34px); line-height: 1.1; letter-spacing: -0.02em; color: #FAFBFF; margin: 6px 0 0;">Real Macs powering the network.</h2>
-        </div>
-        <a href="/host/" style="font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #4BB8D0;">Add your Mac →</a>
-      </div>
-
-      <div class="net-pool-strip">
-        <div class="net-card">
-          <div class="net-card-label">Nodes online</div>
-          <div class="net-card-value" data-metric="nodes_online">—</div>
-          <div class="net-card-sub" data-metric="nodes_breakdown" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(250,251,255,0.62);margin-top:6px;"></div>
-        </div>
-        <div class="net-card">
-          <div class="net-card-label">Bandwidth</div>
-          <div class="net-card-value"><span data-metric="bandwidth_gb_per_s">—</span><span class="net-card-unit">GB/s</span></div>
-        </div>
-        <div class="net-card">
-          <div class="net-card-label">Power draw</div>
-          <div class="net-card-value"><span data-metric="network_power_kw">—</span><span class="net-card-unit">kW</span></div>
-        </div>
-        <div class="net-card">
-          <div class="net-card-label">GPU cores</div>
-          <div class="net-card-value" data-metric="gpu_cores_total">—</div>
-        </div>
-        <div class="net-card">
-          <div class="net-card-label">CPU cores</div>
-          <div class="net-card-value" data-metric="cpu_cores_total">—</div>
-        </div>
-        <div class="net-card">
-          <div class="net-card-label">Unified RAM</div>
-          <div class="net-card-value"><span data-metric="unified_ram_gb_total">—</span><span class="net-card-unit">GB</span></div>
-        </div>
-        <div class="net-card" hidden>
-          <div class="net-card-label">Capacity headroom</div>
-          <div class="net-card-value"><span data-metric="capacity_ready_pct">—</span><span class="net-card-unit">%</span></div>
-          <div class="net-util-bar" aria-hidden="true"><div class="net-util-fill" data-util-fill style="width: 0%;"></div></div>
-        </div>
-      </div>
-    </div>
-  </section>
-
   <!-- ============ SEASON 1: GENESIS NODES LEADERBOARD ============ -->
   <section id="genesis-leaderboard" class="net-genesis-section" data-genesis-panel data-state="loading">
     <div style="position: relative; max-width: 1240px; margin: 0 auto;">
@@ -390,7 +344,7 @@
           <div class="net-chart-eyebrow">Season 1 · Genesis Nodes · Anti-Farming Public Leaderboard</div>
           <h2>Genesis Nodes Leaderboard.</h2>
           <p class="net-genesis-sub">
-            Season 1 Genesis Points accrue strictly from <strong>verified served tokens on settled paid buyer traffic</strong> across attested Apple Silicon (64 GB+) and NVIDIA (16 GB+) nodes — zero points for idle uptime, demo traffic, free allowances, or self-dealing.
+            Season 1 Genesis Points accrue strictly from <strong>verified served tokens on settled paid buyer traffic</strong> across verified Apple Silicon and NVIDIA (16 GB+) nodes — zero points for idle uptime, demo traffic, free allowances, or self-dealing.
           </p>
         </div>
         <a href="#join-genesis" class="net-genesis-join-btn">Join as a Genesis Node →</a>
@@ -403,7 +357,7 @@
           <div class="net-genesis-card-note">First 100 verified nodes</div>
         </div>
         <div class="net-card">
-          <div class="net-card-label">Apple 64GB+ · NVIDIA 16GB+</div>
+          <div class="net-card-label">Apple Silicon · NVIDIA 16GB+</div>
           <div class="net-card-value" data-genesis-metric="split">— · —</div>
           <div class="net-genesis-card-note" data-genesis-metric="online_sub">Connecting…</div>
         </div>
@@ -422,7 +376,7 @@
       <div class="net-genesis-toolbar">
         <div class="net-genesis-filters" role="group" aria-label="Filter Genesis Nodes leaderboard">
           <button type="button" class="net-genesis-filter" data-genesis-filter="all" aria-pressed="true">All nodes</button>
-          <button type="button" class="net-genesis-filter" data-genesis-filter="apple_silicon" aria-pressed="false">Apple Silicon (64 GB+)</button>
+          <button type="button" class="net-genesis-filter" data-genesis-filter="apple_silicon" aria-pressed="false">Apple Silicon</button>
           <button type="button" class="net-genesis-filter" data-genesis-filter="nvidia" aria-pressed="false">NVIDIA (16 GB+)</button>
           <button type="button" class="net-genesis-filter" data-genesis-filter="2x_genesis" aria-pressed="false">2× Genesis</button>
         </div>
