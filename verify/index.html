@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Verify Malibu's live Intel TDX hardware attestation, RFC 9458 EHBP HPKE key binding, Confined ZDR OS sandboxing, and formal state-machine proofs." />
+  <meta name="robots" content="index,follow" />
+  <link rel="canonical" href="https://malibu.tech/verify/" />
+  <meta property="og:title" content="Malibu · Public Verification Center" />
+  <meta property="og:description" content="Independently verify Malibu's Intel TDX quotes, RAM-only EHBP HPKE keys, and Confined ZDR proofs in your browser or CLI." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://malibu.tech/verify/" />
+  <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+  <title>Malibu · Public Verification Center</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" href="/favicon.png" type="image/png" sizes="512x512" />
+  <link rel="stylesheet" href="/src/styles.css" />
+  <style>
+    .verify-shell { max-width: 980px; margin: 0 auto; padding: 132px 24px 96px; }
+    .verify-kicker { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; color: #FFC629; margin-bottom: 14px; }
+    .verify-title { font-size: clamp(34px, 5vw, 52px); font-weight: 700; line-height: 1.06; letter-spacing: -0.025em; margin: 0 0 18px; color: #FAFBFF; }
+    .verify-lead { font-size: 18px; line-height: 1.55; color: rgba(250, 251, 255, 0.78); max-width: 64ch; margin: 0 0 36px; }
+    .verify-card { background: rgba(250, 251, 255, 0.04); border: 1px solid rgba(250, 251, 255, 0.12); border-radius: 16px; padding: 26px; margin-bottom: 24px; }
+    .verify-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+    .verify-card h2 { font-size: 20px; font-weight: 600; margin: 0; color: #FAFBFF; }
+    .verify-badge { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; padding: 6px 12px; border-radius: 9999px; border: 1px solid transparent; }
+    .verify-badge.is-pass { background: rgba(52, 211, 153, 0.14); color: #6EE7B7; border-color: rgba(52, 211, 153, 0.35); }
+    .verify-badge.is-fail { background: rgba(247, 107, 87, 0.16); color: #FCA5A5; border-color: rgba(247, 107, 87, 0.4); }
+    .verify-badge.is-warn, .verify-badge.is-pending { background: rgba(255, 198, 41, 0.14); color: #FFC629; border-color: rgba(255, 198, 41, 0.35); }
+    .verify-summary { color: rgba(250, 251, 255, 0.82); font-size: 15px; line-height: 1.55; margin: 0 0 18px; }
+    .verify-kv-grid { display: grid; gap: 10px; margin-bottom: 18px; }
+    .verify-kv { display: grid; grid-template-columns: 220px 1fr; gap: 12px; padding: 10px 14px; background: rgba(10, 31, 38, 0.55); border-radius: 10px; border: 1px solid rgba(250, 251, 255, 0.08); }
+    .verify-k { font-family: 'JetBrains Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: rgba(250, 251, 255, 0.56); }
+    .verify-v { font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: #FAFBFF; word-break: break-all; }
+    .verify-check-row { display: grid; grid-template-columns: 60px 240px 1fr; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 10px; margin-bottom: 8px; background: rgba(10, 31, 38, 0.45); border: 1px solid rgba(250, 251, 255, 0.08); font-size: 13px; }
+    .verify-check-pill { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600; text-align: center; padding: 3px 8px; border-radius: 6px; }
+    .verify-check-row.is-pass .verify-check-pill { background: rgba(52, 211, 153, 0.16); color: #6EE7B7; }
+    .verify-check-row.is-fail .verify-check-pill { background: rgba(247, 107, 87, 0.2); color: #FCA5A5; }
+    .verify-check-name { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #FAFBFF; }
+    .verify-check-detail { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: rgba(250, 251, 255, 0.72); word-break: break-all; }
+    .verify-empty { font-size: 14px; color: rgba(250, 251, 255, 0.62); padding: 10px 0; }
+    .verify-btn { background: rgba(255, 198, 41, 0.14); color: #FFC629; border: 1px solid rgba(255, 198, 41, 0.4); border-radius: 10px; padding: 8px 14px; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; }
+    .verify-btn:hover { background: rgba(255, 198, 41, 0.22); }
+    .verify-code-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; background: rgba(10, 31, 38, 0.75); border: 1px solid rgba(250, 251, 255, 0.12); border-radius: 10px; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #FFC629; overflow-x: auto; }
+    .verify-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .verify-proof-tile { padding: 16px; border-radius: 12px; background: rgba(10, 31, 38, 0.5); border: 1px solid rgba(250, 251, 255, 0.09); }
+    .verify-proof-tile h3 { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #FFC629; margin: 0 0 6px; }
+    .verify-proof-tile p { font-size: 13.5px; line-height: 1.5; color: rgba(250, 251, 255, 0.78); margin: 0; }
+    .verify-form label { display: block; font-family: 'JetBrains Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em; color: rgba(250, 251, 255, 0.65); margin: 12px 0 6px; }
+    .verify-form input, .verify-form textarea { width: 100%; box-sizing: border-box; background: rgba(10, 31, 38, 0.72); border: 1px solid rgba(250, 251, 255, 0.15); border-radius: 10px; padding: 10px 12px; color: #FAFBFF; font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+    .verify-meta { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: rgba(250, 251, 255, 0.52); }
+    @media (max-width: 680px) {
+      .verify-kv, .verify-check-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body style="margin: 0; padding: 0; background: #143A45; color: #FAFBFF; font-family: 'Hanken Grotesk', system-ui, sans-serif; -webkit-font-smoothing: antialiased; min-height: 100vh;">
+
+<nav data-nav-pill aria-label="Primary navigation" style="position: fixed; top: 22px; left: 50%; transform: translateX(-50%); z-index: 100; display: flex; align-items: center; gap: 28px; height: 56px; padding: 0 10px 0 20px; background: #143A45; border-radius: 9999px; box-shadow: 0 18px 50px -22px rgba(20, 58, 69,0.55), 0 2px 6px rgba(20, 58, 69,0.18);">
+  <a href="/" class="brand-lockup" style="padding-right: 10px; border-right: 1px solid rgba(250, 251, 255,0.12);">
+    <span class="brand-mark-circle">
+      <img src="/logo-mark.png" width="28" height="28" alt="" aria-hidden="true" />
+    </span>
+    <span class="brand-wordmark">Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span></span>
+  </a>
+  <div class="nav-links" style="display: flex; align-items: center; gap: 22px; font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; color: rgba(250, 251, 255,0.78);">
+    <a href="/models/">Models</a>
+    <a href="/verify/" style="color: #FFC629; font-weight: 600;">Verify</a>
+    <a href="/console/">Console</a>
+    <a href="https://malibu.tech/docs">Docs</a>
+  </div>
+</nav>
+
+<main class="verify-shell">
+  <div class="verify-kicker">Confined ZDR · Intel TDX · RFC 9458 EHBP</div>
+  <h1 class="verify-title">Public Verification Center</h1>
+  <p class="verify-lead">
+    Don&rsquo;t trust a privacy policy. Verify in your browser or CLI that Malibu&rsquo;s ephemeral RAM-only HPKE keys and OS confinement policy are cryptographically bound into live Intel TDX hardware quotes.
+  </p>
+
+  <section class="verify-card" aria-labelledby="live-heading">
+    <div class="verify-card-head">
+      <div>
+        <h2 id="live-heading">Live Enclave Attestation</h2>
+        <div id="live-checked-at" class="verify-meta">Checking api.malibu.tech...</div>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span id="live-status-badge" class="verify-badge is-pending">VERIFYING...</span>
+        <button id="refresh-live-btn" type="button" class="verify-btn">Re-verify</button>
+      </div>
+    </div>
+    <p id="live-status-summary" class="verify-summary">Fetching /.well-known/hpke-keys and /v1/ehbp/attestation and verifying SHA256(ohttp-keys) || confinement_hash in browser Web Crypto...</p>
+    <div id="live-binding-fields" class="verify-kv-grid"></div>
+    <div id="live-checks-list"></div>
+  </section>
+
+  <section class="verify-card" aria-labelledby="zdr-proofs-heading">
+    <div class="verify-card-head">
+      <h2 id="zdr-proofs-heading">Confined ZDR Invariants &amp; Proofs</h2>
+      <span class="verify-badge is-pass">TIER 1 + TIER 2</span>
+    </div>
+    <div class="verify-grid-2">
+      <div class="verify-proof-tile">
+        <h3>NoPersistence</h3>
+        <p>Prompt/completion plaintext and HPKE private keys are strictly RAM-resident, never written to disk, and guarded by CI non-logging lints.</p>
+      </div>
+      <div class="verify-proof-tile">
+        <h3>HPKEChannelBinding</h3>
+        <p>64-byte Intel TDX <code>report_data</code> commits to <code>SHA256(ohttp-keys) || SHA256(confinement_profile)</code> in hardware.</p>
+      </div>
+      <div class="verify-proof-tile">
+        <h3>SessionKVIsolation</h3>
+        <p>Strict-ZDR strips cross-request cache/store fields and isolates inference workers behind default-deny Linux seccomp/Landlock or macOS Seatbelt.</p>
+      </div>
+      <div class="verify-proof-tile">
+        <h3>ZeroizedLeavesNoPlaintextInRAM</h3>
+        <p>Go <code>clear(buf)</code> zeroizes decrypted request and response plaintext buffers immediately on completion, plus exhaustive BFS model checking in CI.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="verify-card" aria-labelledby="cli-heading">
+    <div class="verify-card-head">
+      <h2 id="cli-heading">Verify Independently via CLI</h2>
+    </div>
+    <p class="verify-summary">Run Malibu&rsquo;s zero-dependency open-source verifier directly against the live enclave:</p>
+    <div class="verify-code-box">
+      <code id="cli-cmd-text">macprovider-verify tee --url https://api.malibu.tech --json</code>
+      <button id="copy-cli-btn" type="button" class="verify-btn">Copy</button>
+    </div>
+  </section>
+
+  <section class="verify-card" aria-labelledby="manual-heading">
+    <div class="verify-card-head">
+      <h2 id="manual-heading">Offline Browser Verifier</h2>
+    </div>
+    <p class="verify-summary">Paste raw hex bytes from <code>/.well-known/hpke-keys</code> and JSON from <code>/v1/ehbp/attestation</code> to verify locally using Web Crypto (zero network calls).</p>
+    <form id="manual-verify-form" class="verify-form">
+      <label for="manual-ohttp-keys">ohttp-keys (hex)</label>
+      <input id="manual-ohttp-keys" type="text" placeholder="002d010020..." autocomplete="off" />
+      <label for="manual-bundle-json">/v1/ehbp/attestation (JSON)</label>
+      <textarea id="manual-bundle-json" rows="5" placeholder='{"key_id":"...","ohttp_keys_sha256":"...","report_data_hex":"...","ram_only_key":true,"attested":true,"quote":"..."}'></textarea>
+      <label for="manual-expected-conf">Optional pinned confinement_hash (64 hex)</label>
+      <input id="manual-expected-conf" type="text" placeholder="optional 64-hex SHA-256" autocomplete="off" />
+      <div style="margin-top:14px;">
+        <button type="submit" class="verify-btn">Verify Locally</button>
+      </div>
+    </form>
+    <div id="manual-verify-output" style="margin-top:14px;"></div>
+  </section>
+</main>
+
+<script type="module" src="/src/verify-page.mjs"></script>
+</body>
+</html>
