@@ -139,4 +139,12 @@ test('Billing view is 100% Base USDC native (no Stripe/Card checkout) and /affil
   assert.ok(affHtml.includes('/images/brand/hero-malibu-bay.png'), 'affiliate/index.html must use local /images/brand assets');
   assert.ok(!affHtml.includes('IP/device fingerprints'), 'affiliate/index.html must state real self-referral controls');
   assert.ok(affHtml.includes('/src/affiliate-page.mjs'));
+  assert.ok(affHtml.includes('/src/styles.css'), 'affiliate/index.html must import canonical /src/styles.css');
+  assert.ok(affHtml.includes('/src/nav.js'), 'affiliate/index.html must load canonical /src/nav.js');
+  assert.ok(affHtml.includes('data-nav-pill') && affHtml.includes('brand-lockup'), 'affiliate/index.html must use canonical floating pill nav and brand-lockup');
+  assert.ok(affHtml.includes('href="/favicon.ico"') && affHtml.includes('href="/favicon.png"') && affHtml.includes('rel="apple-touch-icon"'), 'affiliate/index.html must declare favicons and apple-touch-icon');
+  assert.ok(!affHtml.includes('value="drj"'), 'affiliate/index.html must not hardcode a fake logged-out drj referral link');
+  assert.ok(!affHtml.includes('href="/ehbp/"'), 'affiliate/index.html must not link to removed /ehbp/ route');
+  assert.ok(!affHtml.includes('Base USDC on Base'), 'affiliate/index.html must not repeat redundant Base USDC on Base copy');
+  assert.ok(!affHtml.includes('#ef8170'), 'affiliate/index.html must not use eye-burn #ef8170 text on teal');
 });
