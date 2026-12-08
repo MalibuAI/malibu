@@ -22,25 +22,30 @@
 </head>
 <body class="verify-body">
 
-<nav data-nav-pill aria-label="Primary navigation" class="verify-nav">
-  <a href="/" class="brand-lockup verify-nav-brand">
+<nav data-nav-pill aria-label="Primary navigation">
+  <a href="/" class="brand-lockup" aria-label="Malibu home">
     <span class="brand-mark-circle">
       <img src="/logo-mark.png" width="28" height="28" alt="" aria-hidden="true" />
     </span>
     <span class="brand-wordmark">Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span></span>
   </a>
-  <button type="button" data-nav-toggle aria-expanded="false" aria-controls="verify-nav-menu" aria-label="Menu" class="nav-toggle">
+  <button type="button" data-nav-toggle aria-expanded="false" aria-controls="site-nav-menu" aria-label="Menu" class="nav-toggle">
     <svg width="18" height="14" viewBox="0 0 18 14" fill="none" aria-hidden="true"><path d="M1 1 H17 M1 7 H17 M1 13 H17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
   </button>
-  <div data-nav-menu id="verify-nav-menu" class="nav-menu">
-    <div class="nav-links verify-nav-links">
+  <div data-nav-menu id="site-nav-menu" class="nav-menu">
+    <div class="nav-links">
       <a href="/models/">Models</a>
       <a href="/plans/">Plans</a>
-      <a href="/verify/" class="is-active">Verify</a>
+      <a href="/verify/" aria-current="page">Verify</a>
       <a href="/console/">Console</a>
+      <a href="/affiliate/">Affiliate</a>
+      <a href="/network/">Network</a>
       <a href="https://malibu.tech/docs">Docs</a>
     </div>
-    <a href="/console/" class="verify-nav-cta">Get API key</a>
+    <a href="/console/keys/" class="nav-cta">
+      Get API key
+      <svg width="11" height="8" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>
   </div>
 </nav>
 
@@ -133,20 +138,70 @@
   </section>
 </main>
 
-<footer class="verify-footer">
-  <div class="verify-footer-inner">
-    <span>Malibu · Public Verification Center</span>
-    <div class="verify-footer-links">
-      <a href="/">Home</a>
-      <a href="/models/">Models</a>
-      <a href="/vs/">Compare</a>
-      <a href="/privacy/">Privacy</a>
-      <a href="/terms/">Terms</a>
-      <a href="https://malibu.tech/docs/network/confined-zdr">Confined ZDR Docs</a>
-      <a href="https://malibu.tech/docs/status">Status</a>
+<footer data-screen-label="Footer" class="site-footer">
+    <picture>
+      <source srcset="/images/brand/footer-pacific-night.avif" type="image/avif" />
+      <source srcset="/images/brand/footer-pacific-night.webp" type="image/webp" />
+      <img aria-hidden="true" src="/images/brand/footer-pacific-night.png" alt="" class="site-footer-media" />
+    </picture>
+    <div aria-hidden="true" class="site-footer-scrim"></div>
+    <div class="site-footer-inner">
+      <div class="site-footer-mark-wrap">
+        <div class="site-footer-mark">
+          Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span>
+        </div>
+      </div>
+      <div class="site-footer-grid">
+        <div>
+          <div class="site-footer-col-title">Product</div>
+          <div class="site-footer-links">
+            <a href="/models/">Models</a>
+            <a href="/plans/">Plans</a>
+            <a href="/verify/" aria-current="page">Verify</a>
+            <a href="/console/">Console &amp; Chat</a>
+            <a href="/console/keys/">API Keys</a>
+            <a href="/host/">Host a Mac</a>
+            <a href="/network/">Network</a>
+            <a href="/affiliate/">Affiliate Program</a>
+          </div>
+        </div>
+        <div class="site-footer-col-group">
+          <div>
+            <div class="site-footer-col-title">Learn</div>
+            <div class="site-footer-links">
+            <a href="https://malibu.tech/docs">Docs</a>
+            <a href="https://malibu.tech/docs/network/router-and-tee">Router &amp; TEE</a>
+            <a href="https://malibu.tech/docs/litepaper">Litepaper</a>
+            <a href="/blog/">Blog</a>
+            <a href="/vs/">Compare</a>
+            </div>
+          </div>
+          <div>
+            <div class="site-footer-col-title">Social</div>
+            <div class="site-footer-links">
+              <a href="https://x.com/malibuonbase" target="_blank" rel="me noopener" class="site-footer-social-x">
+                <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231L18.244 2.25zm-1.161 17.52h1.833L7.084 4.126H5.117l11.966 15.644z"/></svg>
+                <span>@malibuonbase</span>
+              </a>
+              <a href="https://github.com/MalibuAI/malibu" target="_blank" rel="noopener">GitHub</a>
+              <a href="mailto:team@malibu.tech">Contact</a>
+            </div>
+          </div>
+          <div>
+            <div class="site-footer-col-title">Legal</div>
+            <div class="site-footer-links">
+            <a href="/privacy/">Privacy Policy</a>
+            <a href="/terms/">Terms of Service</a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="site-footer-bottom">
+        <div>© 2026 Malibu. All rights reserved.</div>
+        <div>Built on the coast</div>
+      </div>
     </div>
-  </div>
-</footer>
+  </footer>
 
 <script type="module" src="/src/nav.js"></script>
 <script type="module" src="/src/verify-page.mjs"></script>

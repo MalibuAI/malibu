@@ -105,12 +105,13 @@
 
 .aff-hero-h1 {
   font-family: 'Hanken Grotesk', sans-serif;
-  font-size: clamp(42px, 5vw, 72px);
+  font-size: clamp(34px, 8vw, 72px);
   font-weight: 600;
   line-height: 1.0;
   letter-spacing: -0.03em;
   color: var(--ice-white);
   margin: 0 0 22px;
+  overflow-wrap: break-word;
 }
 
 .aff-hero-sub {
@@ -122,7 +123,7 @@
 }
 
 .aff-perk-callout {
-  display: inline-flex;
+  display: flex;
   align-items: flex-start;
   gap: 10px;
   padding: 12px 16px;
@@ -133,7 +134,7 @@
   font-size: 14px;
   line-height: 1.45;
   margin-bottom: 28px;
-  max-width: 54ch;
+  max-width: min(54ch, 100%);
 }
 
 .aff-perk-dot {
@@ -977,7 +978,12 @@
 /* ── RESPONSIVE ── */
 @media (max-width: 960px) {
   .aff-hero-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .aff-hero-grid > * {
+    min-width: 0;
+    max-width: 100%;
   }
 
   .aff-proof-grid {
