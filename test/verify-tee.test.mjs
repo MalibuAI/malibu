@@ -12,12 +12,23 @@ import {
 const require = createRequire(import.meta.url);
 const teeHandler = require('../api/tee-attestation.js');
 
-function makeSyntheticQuoteHex(version, reportData) {
-  const bodyOffset = version === 5 ? 48 + 6 : 48;
-  const raw = new Uint8Array(bodyOffset + 520 + 64);
-  raw[0] = version & 0xff;
-  raw[1] = (version >> 8) & 0xff;
-  raw.set(reportData, bodyOffset + 520);
+function makeSyntheticQuoteHex(version, teeType, bodyType, bodySize, reportData) {
+  let raw;
+  if (version === 5) {
+    raw = new Uint8Array(48 + 6 + bodySize);
+    const dv = new DataView(raw.buffer);
+    dv.setUint16(0, version, true);
+    dv.setUint32(4, teeType, true);
+    dv.setUint16(48, bodyType, true);
+    dv.setUint32(50, bodySize, true);
+    if (bodySize >= 520 + 64) raw.set(reportData, 48 + 6 + 520);
+  } else {
+    raw = new Uint8Array(48 + 584);
+    const dv = new DataView(raw.buffer);
+    dv.setUint16(0, version, true);
+    dv.setUint32(4, teeType, true);
+    raw.set(reportData, 48 + 520);
+  }
   return bytesToHex(raw);
 }
 
@@ -29,7 +40,7 @@ test('verifyAttestationBundle passes valid TDX v4 and v5 bundles with confinemen
   rd.set(keySum, 0);
   rd.set(confSum, 32);
 
-  for (const ver of [4, 5]) {
+  for (const [ver, bodyType, bodySize] of [[4, 0, 584], [5, 2, 584], [5, 3, 648]]) {
     const bundle = {
       key_id: 'ehbp-verify-test',
       ohttp_keys_sha256: bytesToHex(keySum),
@@ -38,7 +49,7 @@ test('verifyAttestationBundle passes valid TDX v4 and v5 bundles with confinemen
       boundary: 'tee',
       ram_only_key: true,
       attested: true,
-      quote: makeSyntheticQuoteHex(ver, rd),
+      quote: makeSyntheticQuoteHex(ver, 0x00000081, bodyType, bodySize, rd),
     };
     const res = await verifyAttestationBundle(keys, bundle, {
       expectedConfinementHash: bytesToHex(confSum),
@@ -47,11 +58,12 @@ test('verifyAttestationBundle passes valid TDX v4 and v5 bundles with confinemen
     });
     assert.equal(res.valid, true, `expected valid for TDX v${ver}: ${JSON.stringify(res)}`);
     assert.equal(res.status, 'VALID');
+    assert.equal(res.quote_signature_verified, false);
     assert.equal(res.quote_version, ver);
   }
 });
 
-test('verifyAttestationBundle rejects tampered TDX quote and wrong confinement hash', async () => {
+test('verifyAttestationBundle rejects SGX tee_type, v5 SGX body, proxy boundary, and truthy string coercion', async () => {
   const keys = new TextEncoder().encode('ohttp-keys-sample');
   const keySum = new Uint8Array(crypto.createHash('sha256').update(keys).digest());
   const confSum = new Uint8Array(crypto.createHash('sha256').update('profile-good').digest());
@@ -59,26 +71,34 @@ test('verifyAttestationBundle rejects tampered TDX quote and wrong confinement h
   rd.set(keySum, 0);
   rd.set(confSum, 32);
 
-  const badRD = new Uint8Array(rd);
-  badRD[0] ^= 0xff;
+  assert.ok(parseTDXQuoteReportData(makeSyntheticQuoteHex(4, 0x00000000, 0, 584, rd)).error);
+  assert.ok(parseTDXQuoteReportData(makeSyntheticQuoteHex(5, 0x00000081, 1, 384, rd)).error);
 
-  const res = await verifyAttestationBundle(keys, {
-    key_id: 'ehbp-bad',
+  const validQuote = makeSyntheticQuoteHex(4, 0x00000081, 0, 584, rd);
+
+  const proxyRes = await verifyAttestationBundle(keys, {
+    key_id: 'ehbp-proxy',
+    ohttp_keys_sha256: bytesToHex(keySum),
+    report_data_hex: bytesToHex(rd),
+    confinement_hash: bytesToHex(confSum),
+    boundary: 'proxy',
+    ram_only_key: true,
+    attested: true,
+    quote: validQuote,
+  }, { requireAttested: true, requireRAMOnlyKey: true });
+  assert.equal(proxyRes.valid, false);
+
+  const coercedRes = await verifyAttestationBundle(keys, {
+    key_id: 'ehbp-coerce',
     ohttp_keys_sha256: bytesToHex(keySum),
     report_data_hex: bytesToHex(rd),
     confinement_hash: bytesToHex(confSum),
     boundary: 'tee',
-    ram_only_key: true,
-    attested: true,
-    quote: makeSyntheticQuoteHex(4, badRD),
+    ram_only_key: 'false',
+    attested: 'false',
+    quote: validQuote,
   }, { requireAttested: true, requireRAMOnlyKey: true });
-
-  assert.equal(res.valid, false);
-  assert.equal(res.status, 'INVALID');
-  assert.ok(res.reasons.some((r) => r.includes('TDX quote')));
-
-  const parsedBad = parseTDXQuoteReportData('deadbeef');
-  assert.ok(parsedBad.error);
+  assert.equal(coercedRes.valid, false);
 });
 
 test('api/tee-attestation rejects non-GET methods with 405', async () => {

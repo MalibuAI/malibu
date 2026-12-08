@@ -7,27 +7,42 @@ function base64ToBytes(b64) {
   return out;
 }
 
-function escapeHTML(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+function makeEl(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text !== undefined) el.textContent = String(text);
+  return el;
+}
+
+function makeCheckRow(passed, name, detail) {
+  const row = makeEl('div', `verify-check-row ${passed ? 'is-pass' : 'is-fail'}`);
+  row.appendChild(makeEl('span', 'verify-check-pill', passed ? 'PASS' : 'FAIL'));
+  row.appendChild(makeEl('span', 'verify-check-name', name));
+  row.appendChild(makeEl('span', 'verify-check-detail', detail || ''));
+  return row;
 }
 
 function renderChecks(container, verification) {
   if (!container) return;
+  container.replaceChildren();
   if (!verification || !Array.isArray(verification.checks) || verification.checks.length === 0) {
-    container.innerHTML = '<div class="verify-empty">No cryptographic checks recorded yet.</div>';
+    container.appendChild(makeEl('div', 'verify-empty', 'No cryptographic checks recorded yet.'));
     return;
   }
-  container.innerHTML = verification.checks.map((c) => `
-    <div class="verify-check-row ${c.passed ? 'is-pass' : 'is-fail'}">
-      <span class="verify-check-pill">${c.passed ? 'PASS' : 'FAIL'}</span>
-      <span class="verify-check-name">${escapeHTML(c.name)}</span>
-      <span class="verify-check-detail">${escapeHTML(c.detail || '')}</span>
-    </div>
-  `).join('');
+  for (const c of verification.checks) {
+    container.appendChild(makeCheckRow(c.passed === true, c.name, c.detail));
+  }
+}
+
+function renderKVFields(container, pairs) {
+  if (!container) return;
+  container.replaceChildren();
+  for (const [k, v] of pairs) {
+    const kv = makeEl('div', 'verify-kv');
+    kv.appendChild(makeEl('div', 'verify-k', k));
+    kv.appendChild(makeEl('div', 'verify-v', v));
+    container.appendChild(kv);
+  }
 }
 
 async function loadLiveAttestation() {
@@ -44,6 +59,9 @@ async function loadLiveAttestation() {
 
   try {
     const resp = await fetch('/api/tee-attestation', { headers: { Accept: 'application/json' } });
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}`);
+    }
     const data = await resp.json();
     if (checkedEl && data.checked_at) {
       checkedEl.textContent = `Checked ${new Date(data.checked_at).toLocaleString()}`;
@@ -58,7 +76,9 @@ async function loadLiveAttestation() {
         summaryEl.textContent = data.detail || 'Live Intel TDX attestation endpoint is not yet active on api.malibu.tech.';
       }
       if (fieldsEl) {
-        fieldsEl.innerHTML = '<div class="verify-empty">Awaiting live TDX enclave cutover on api.malibu.tech. You can test offline verification below with any TDX attestation bundle.</div>';
+        fieldsEl.replaceChildren(
+          makeEl('div', 'verify-empty', 'Awaiting live TDX enclave cutover on api.malibu.tech. You can test offline verification below with any TDX attestation bundle.')
+        );
       }
       renderChecks(checksEl, null);
       return;
@@ -72,31 +92,25 @@ async function loadLiveAttestation() {
     });
 
     if (badgeEl) {
-      badgeEl.textContent = localResult.valid ? 'VERIFIED IN BROWSER' : 'VERIFICATION FAILED';
+      badgeEl.textContent = localResult.valid ? 'BINDING VERIFIED' : 'VERIFICATION FAILED';
       badgeEl.className = `verify-badge ${localResult.valid ? 'is-pass' : 'is-fail'}`;
     }
     if (summaryEl) {
       summaryEl.textContent = localResult.valid
-        ? `Browser Web Crypto verified SHA256(ohttp-keys) and Intel TDX v${localResult.quote_version || 4} report_data binding for ${data.origin}.`
+        ? `Browser Web Crypto verified SHA256(ohttp-keys) and Intel TDX v${localResult.quote_version || 4} report_data binding for ${data.origin}. Note: Intel DCAP ECDSA/PCK certificate chain verification is not performed in-browser.`
         : `Verification failed: ${(localResult.reasons || []).join('; ')}`;
     }
-    if (fieldsEl) {
-      const b = data.bundle;
-      fieldsEl.innerHTML = [
-        ['Origin', data.origin],
-        ['Boundary', b.boundary || 'unknown'],
-        ['EHBP Key ID', b.key_id || '—'],
-        ['RAM-Only HPKE Key', b.ram_only_key ? 'true (ephemeral)' : 'false'],
-        ['SHA256(ohttp-keys)', localResult.ohttp_keys_sha256 || '—'],
-        ['TDX report_data', b.report_data_hex || '—'],
-        ['Confinement Profile Hash', b.confinement_hash || 'unset (zeroed)'],
-      ].map(([k, v]) => `
-        <div class="verify-kv">
-          <div class="verify-k">${escapeHTML(k)}</div>
-          <div class="verify-v">${escapeHTML(v)}</div>
-        </div>
-      `).join('');
-    }
+    const b = data.bundle;
+    renderKVFields(fieldsEl, [
+      ['Origin', data.origin],
+      ['Boundary', localResult.boundary || 'unknown'],
+      ['EHBP Key ID', localResult.key_id || '—'],
+      ['RAM-Only HPKE Key', localResult.ram_only_key ? 'true (ephemeral)' : 'false'],
+      ['DCAP Signature Verified', 'false (structural report_data binding only)'],
+      ['SHA256(ohttp-keys)', localResult.ohttp_keys_sha256 || '—'],
+      ['TDX report_data', localResult.report_data_hex || b.report_data_hex || '—'],
+      ['Confinement Profile Hash', localResult.confinement_hash || 'unset (zeroed)'],
+    ]);
     renderChecks(checksEl, localResult);
   } catch {
     if (badgeEl) {
@@ -121,14 +135,14 @@ function wireManualVerifier() {
     ev.preventDefault();
     const keysBytes = hexToBytes(keysInput.value);
     if (!keysBytes) {
-      outEl.innerHTML = '<div class="verify-check-row is-fail"><span class="verify-check-pill">FAIL</span><span class="verify-check-name">ohttp_keys_hex</span><span class="verify-check-detail">Paste valid hex bytes from /.well-known/hpke-keys</span></div>';
+      outEl.replaceChildren(makeCheckRow(false, 'ohttp_keys_hex', 'Paste valid hex bytes from /.well-known/hpke-keys'));
       return;
     }
     let bundle;
     try {
       bundle = JSON.parse(bundleInput.value);
     } catch {
-      outEl.innerHTML = '<div class="verify-check-row is-fail"><span class="verify-check-pill">FAIL</span><span class="verify-check-name">attestation_json</span><span class="verify-check-detail">Invalid JSON payload</span></div>';
+      outEl.replaceChildren(makeCheckRow(false, 'attestation_json', 'Invalid JSON payload'));
       return;
     }
     const res = await verifyAttestationBundle(keysBytes, bundle, {
