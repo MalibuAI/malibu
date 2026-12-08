@@ -352,6 +352,10 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   let pendingWithdrawAmount = '';
   let planInFlight = false;
   let pendingConfirmTierId = '';
+  let pendingIdempotencyKey = '';
+  const nextIdempotencyKey = () => (globalThis.crypto?.randomUUID
+    ? crypto.randomUUID()
+    : `plan_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`);
   let requestedPlanId = (() => {
     try {
       const p = new URLSearchParams(window.location.search).get('plan') || '';
@@ -698,6 +702,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
               amountInput.value = shortfall.toFixed(2);
               sayPass(`Deposit ${formatUsd(shortfall)} more Base USDC below to activate ${reqTier.name} (${formatUsd(uncommittedUsd)} uncommitted of ${formatUsd(reqTier.priceUsd)} required).`);
             } else {
+              if (pendingConfirmTierId !== reqTier.id || !pendingIdempotencyKey) {
+                pendingIdempotencyKey = nextIdempotencyKey();
+              }
               pendingConfirmTierId = reqTier.id;
               paintConfirmBar();
               sayPass(`Review and confirm ${reqTier.name} ($${reqTier.priceUsd} / 30d) above.`);
@@ -934,6 +941,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       const tierId = subBtn.dataset.passSubscribe;
       const tierObj = WHOLESALE_TIERS.find((t) => t.id === tierId);
       if (!tierObj) return;
+      if (pendingConfirmTierId !== tierId || !pendingIdempotencyKey) {
+        pendingIdempotencyKey = nextIdempotencyKey();
+      }
       pendingConfirmTierId = tierId;
       const { uncommittedUsd } = parsePlanSummary(lastPlan);
       const shortfall = computeShortfallUsd(tierObj.priceUsd, uncommittedUsd);
@@ -949,6 +959,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     const confirmCancelBtn = e.target.closest('[data-pass-confirm-cancel]');
     if (confirmCancelBtn && !planInFlight) {
       pendingConfirmTierId = '';
+      pendingIdempotencyKey = '';
       paintConfirmBar();
       sayPass('');
       return;
@@ -957,14 +968,16 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     if (confirmSubmitBtn && !confirmSubmitBtn.disabled && !planInFlight && pendingConfirmTierId) {
       const tierId = pendingConfirmTierId;
       const tierObj = WHOLESALE_TIERS.find((t) => t.id === tierId);
-      const idempotencyKey = globalThis.crypto?.randomUUID
-        ? crypto.randomUUID()
-        : `plan_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+      if (!pendingIdempotencyKey) {
+        pendingIdempotencyKey = nextIdempotencyKey();
+      }
+      const idempotencyKey = pendingIdempotencyKey;
       setPlanBusy(true);
       sayPass(`Activating ${tierObj?.name || tierId}…`);
       subscribePlan(tierId, { autoRenew: false, idempotencyKey })
         .then(async (res) => {
           pendingConfirmTierId = '';
+          pendingIdempotencyKey = '';
           clearRequestedPlan();
           planInFlight = false;
           paintPlan(res);
@@ -990,6 +1003,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
             sayPass(`Insufficient uncommitted Base USDC deposit. Deposit ${formatUsd(needed)} more Base USDC below to activate ${tierObj.name} (previously committed balance stays spendable forever but does not fund a new 30-day cycle).`, true);
           } else if (err?.status === 409) {
             pendingConfirmTierId = '';
+            pendingIdempotencyKey = '';
             if (err?.code === 'plan_downgrade_not_allowed') {
               sayPass('Cannot downgrade while a higher Wholesale Pass tier is active.', true);
             } else if (err?.code === 'plan_already_active') {
