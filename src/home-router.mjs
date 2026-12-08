@@ -459,13 +459,15 @@ function initPlayground() {
     }
     if (privacyLabelEl) {
       privacyLabelEl.textContent = item?.tee
-        ? 'Hardware-isolated confidential compute'
-        : 'Host Mac memory (or local in Malibu.app)';
+        ? 'Hardware-isolated confidential compute (TEE)'
+        : (item?.source === 'router'
+          ? 'Malibu AI Router endpoint'
+          : 'Host Mac memory (or local in Malibu.app)');
     }
     if (rateLabelEl) {
       rateLabelEl.textContent = item?.price
-        ? `${item.price.prompt} in · ${item.price.completion} out / 1M (Free in pre-beta)`
-        : 'Free up to 100k tokens/day in pre-beta';
+        ? `${item.price.prompt} in · ${item.price.completion} out / 1M${item.source === 'apple_silicon' ? ' · 100k/day free on Mac pool' : ''}`
+        : 'Pay-as-you-go API rates · 100k/day free on Mac pool';
     }
     showTab(activeTab);
   }

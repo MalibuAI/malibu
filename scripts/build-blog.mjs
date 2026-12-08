@@ -319,9 +319,9 @@ const nav = (menuId) => `<nav data-nav-pill aria-label="Primary navigation" styl
     <div class="nav-links" style="display: flex; align-items: center; gap: 22px; font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; color: rgba(250, 251, 255,0.78);">
       <a href="/models/">Models</a>
       <a href="/console/">Console</a>
-      <a href="https://malibu.tech/docs">Docs</a>
+      <a href="/affiliate/">Affiliate</a>
       <a href="/network/">Network</a>
-      <a href="/host/">Host a Mac</a>
+      <a href="https://malibu.tech/docs">Docs</a>
     </div>
     <a href="/console/keys/" class="nav-cta">
       Get API key
@@ -338,8 +338,9 @@ const footer = () => `  <footer style="position: relative; overflow: hidden; bac
           <div style="display: flex; flex-direction: column; gap: 12px; font-size: 14px; color: rgba(250, 251, 255,0.78);">
             <a href="/models/">Models</a>
             <a href="/console/">Console</a>
-            <a href="/host/">Host a Mac</a>
+            <a href="/affiliate/">Affiliate Program</a>
             <a href="/network/">Network</a>
+            <a href="/host/">Host a Mac</a>
             <a href="https://malibu.tech/docs/litepaper#the-token-flywheel">$MALIBU</a>
           </div>
         </div>
@@ -678,7 +679,7 @@ function indexJsonLd(posts) {
     name: 'Malibu · Blog',
     url: `${SITE}/blog/`,
     description:
-      "Network updates, engineering notes, and the ideas behind turning idle Apple Silicon into the world's biggest AI cloud.",
+      "Engineering notes, releases, and updates from Malibu's uncensored and private AI router.",
     publisher: { ...PUBLISHER },
     blogPost: posts.map((p) => ({
       '@type': 'BlogPosting',
@@ -778,7 +779,7 @@ ${footer()}
 // ---------------------------------------------------------------------------
 
 function renderSitemap(posts) {
-  const staticRoutes = ['/', '/models/', '/blog/', '/network/', '/host/'];
+  const staticRoutes = ['/', '/models/', '/affiliate/', '/console/', '/network/', '/host/', '/blog/', '/privacy/', '/terms/'];
   const urls = [
     ...staticRoutes.map((path) => `  <url>\n    <loc>${escXml(SITE + path)}</loc>\n  </url>`),
     ...posts.map(

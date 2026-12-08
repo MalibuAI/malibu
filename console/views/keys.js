@@ -96,7 +96,7 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
         </div>
         <div class="row">
           <button class="btn" type="button" data-rotate>Rotate key</button>
-          <button class="btn ghost" type="button" data-mint>Mint via GitHub</button>
+          <button class="btn ghost" type="button" data-mint>Sign in to mint key</button>
         </div>
         <p class="hint" style="margin-top:8px;">Rotating issues a new key and revokes the one used for this request.</p>`;
       if (keys.length) {

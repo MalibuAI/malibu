@@ -4,7 +4,7 @@ import { loadKey } from '../api.js';
 export const title = 'Agent SDK';
 
 export function mount(root, { navigate }) {
-  const base = `${location.origin}/api/mp/v1`;
+  const base = 'https://api.malibu.tech/v1';
   const snippet = buildSdkSnippet({
     model: DEFAULT_MODEL,
     apiKey: loadKey() || 'mp_YOUR_KEY',
