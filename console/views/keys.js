@@ -45,7 +45,7 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
     el.innerHTML = `
       <p>${esc(copy.title)}</p>
       <p class="hint">${esc(copy.hint)}</p>
-      <button class="btn" type="button" data-signin>Sign in with GitHub</button>
+      <button class="btn" type="button" data-signin>Sign in (GitHub or Wallet)</button>
       <p style="margin-top:16px;"><button type="button" class="linkish" data-action="chat">Return to chat</button> or paste a key via the Signed in badge above.</p>`;
     bindNoKeyActions();
   }
@@ -55,7 +55,7 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
     el.innerHTML = `
       <p class="err">${esc(copy.title)}</p>
       <p class="hint">${esc(copy.hint)}</p>
-      <button class="btn" type="button" data-signin>Sign in with GitHub</button>
+      <button class="btn" type="button" data-signin>Sign in (GitHub or Wallet)</button>
       <p style="margin-top:16px;"><button type="button" class="linkish" data-action="chat">Return to chat</button></p>`;
     bindNoKeyActions();
   }

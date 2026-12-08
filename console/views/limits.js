@@ -38,7 +38,7 @@ export function mount(root, { navigate, esc, openSignIn, openAccount, onAuthChan
           <h2>Sign in to inspect your account rate limits</h2>
           <p class="hint">Authenticated accounts see exact concurrency, per-second RPS, daily Mac quota reset time, and USDC billing class.</p>
           <div class="row">
-            <button class="btn" type="button" data-signin>Sign in with GitHub</button>
+            <button class="btn" type="button" data-signin>Sign in (GitHub or Wallet)</button>
             <button class="btn ghost" type="button" data-go="balance">View Payment Methods</button>
           </div>
         </div>`;
@@ -59,13 +59,13 @@ export function mount(root, { navigate, esc, openSignIn, openAccount, onAuthChan
       const pct = limit > 0 ? quotaPct(usage) : 0;
       const concurrency = q.concurrency_limit ?? '—';
       const rps = q.request_rate_per_second ?? '—';
-      const billingClass = q.billing_class || plan.label || 'Standard';
+      const billingClass = usage?.billing_class || q.billing_class || plan.label || 'Standard';
       const resetsAt = q.resets_at ? new Date(q.resets_at).toLocaleString() : '00:00 UTC';
 
       el.className = '';
       el.innerHTML = `
         <div class="grid">
-          <div class="card"><div class="lbl">Billing class</div><div class="val" style="font-size:22px;">${esc(String(billingClass))}</div><div class="hint">${limit > 0 ? 'GitHub + Pay-As-You-Go' : 'Keyless prepaid USDC ledger'}</div></div>
+          <div class="card"><div class="lbl">Billing class</div><div class="val" style="font-size:22px;">${esc(String(billingClass))}</div><div class="hint">${limit > 0 ? 'GitHub + Pay-As-You-Go' : 'Pay-as-you-go USDC ledger'}</div></div>
           <div class="card"><div class="lbl">Concurrency limit</div><div class="val">${esc(String(concurrency))}</div><div class="hint">Simultaneous active requests</div></div>
           <div class="card"><div class="lbl">Request rate</div><div class="val">${esc(String(rps))}${rps !== '—' ? ' req/s' : ''}</div><div class="hint">Gateway burst rate</div></div>
           <div class="card"><div class="lbl">Soft spend alert</div><div class="val">${settings.softSpendLimitUsd ? `$${Number(settings.softSpendLimitUsd).toFixed(2)}` : 'Off'}</div><div class="hint"><button type="button" class="linkish" data-go="settings">Configure in Settings</button></div></div>
@@ -77,7 +77,7 @@ export function mount(root, { navigate, esc, openSignIn, openAccount, onAuthChan
             <div class="bar-track"><div class="bar-fill ${pct >= 80 ? 'warn' : ''}" style="width:${pct.toFixed(1)}%"></div></div>
             <div class="hint">${formatTokenCount(used + reserved)} used (${formatTokenCount(reserved)} reserved) · ${formatTokenCount(remaining)} of ${formatTokenCount(limit)} left (${pct.toFixed(0)}%)</div>
           ` : `
-            <p class="hint" style="margin:0;">Your current API key is a prepaid-only ledger with <code>daily_tokens_limit = 0</code>. Sign in with GitHub or top up USDC to keep routing uninterrupted.</p>
+            <p class="hint" style="margin:0;">Your current API key is a pay-as-you-go ledger with <code>daily_tokens_limit = 0</code>. Sign in with GitHub or deposit Base USDC to route paid inference.</p>
           `}
         </div>
         ${stake ? `

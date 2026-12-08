@@ -394,6 +394,14 @@
       </button>
       <button class="btn ghost" type="button" data-toggle-advanced>Paste an API key instead</button>
       </div>
+      <div class="wallet-signin-section" data-wallet-signin>
+        <div class="wallet-signin-head">
+          <span>Or sign in with Wallet</span>
+          <span class="wallet-signin-sub">Affiliates &amp; Base USDC · No free 100K/day quota</span>
+        </div>
+        <div class="wallet-btn-row" data-wallet-buttons></div>
+        <p class="wallet-signin-status" data-wallet-status role="status" hidden></p>
+      </div>
     </div>
     <form data-advanced hidden onsubmit="return false;">
       <div data-saved-key hidden>
@@ -453,6 +461,12 @@
   import { modelDisplayName } from '../j/network-routability.mjs';
   import { runAgentLoop } from './agent.js';
   import { startGitHubSignIn, takeReturnView } from './auth.js';
+  import {
+    mountWalletSignInButtons,
+    readWalletAuthSession,
+    clearWalletAuthSession,
+    formatShortAddress,
+  } from '../src/wallet-auth.mjs';
   import { toolsForMode } from './tools.js';
   import { createWorkspace } from './workspace.js';
   import {
@@ -490,6 +504,8 @@
   const keyMaskEl = document.querySelector('[data-key-mask]');
   const clearKeyBtn = document.querySelector('[data-clear-key]');
   const githubSignInBtn = document.querySelector('[data-github-signin]');
+  const walletButtonsEl = document.querySelector('[data-wallet-buttons]');
+  const walletStatusEl = document.querySelector('[data-wallet-status]');
   const toggleAdvancedBtn = document.querySelector('[data-toggle-advanced]');
   const advancedEl = document.querySelector('[data-advanced]');
   const modalTitleEl = document.getElementById('modal-title');
@@ -544,13 +560,18 @@
       btn.classList.toggle('signed-in', mode === 'key');
       btn.title = mode === 'key' ? 'Account session' : 'Sign in';
     });
-    const label = mode === 'key' ? 'Signed in' : (mode === 'demo' ? 'Demo' : 'Guest');
+    const wSession = readWalletAuthSession();
+    const label = mode === 'key'
+      ? (wSession ? formatShortAddress(wSession.address) : 'Signed in')
+      : (mode === 'demo' ? 'Demo' : 'Guest');
     authLabelEls.forEach((el) => { el.textContent = label; });
     if (railAccountBtn) railAccountBtn.classList.toggle('signed-in', mode === 'key');
     if (railAccountEl) {
       const k = loadKey();
       railAccountEl.textContent = mode === 'key'
-        ? (k ? `Key · ${k.slice(0, 7)}…${k.slice(-4)}` : 'Signed in')
+        ? (wSession
+            ? `${wSession.walletName || (wSession.chain === 'solana' ? 'Solana' : 'EVM')} · ${formatShortAddress(wSession.address)}`
+            : (k ? `Key · ${k.slice(0, 7)}…${k.slice(-4)}` : 'Signed in'))
         : (mode === 'demo' ? 'Demo session · Sign in' : 'Guest · Sign in');
     }
     if (mode !== 'key') {
@@ -579,6 +600,14 @@
       };
     }
     if (status === 401 || status === 429) {
+      if (authMode() === 'key') {
+        return {
+          kind: 'quota',
+          msg: readWalletAuthSession()
+            ? 'Balance or free quota exhausted. Deposit Base USDC or sign in with GitHub to unlock daily tokens.'
+            : 'Quota or balance exhausted. Check your Balance or Limits view.',
+        };
+      }
       return { kind: 'quota', msg: 'Quota used. Sign in with GitHub to unlock full quota.' };
     }
     if (status === 404) {
@@ -801,6 +830,36 @@
     if (!ok) throw new Error('copy failed');
   }
 
+  function setWalletStatus(msg, isErr = false) {
+    if (!walletStatusEl) return;
+    walletStatusEl.textContent = msg || '';
+    walletStatusEl.hidden = !msg;
+    walletStatusEl.classList.toggle('err', Boolean(isErr));
+  }
+
+  async function renderWalletSignInButtons() {
+    await mountWalletSignInButtons({
+      container: walletButtonsEl,
+      buttonClass: 'wallet-btn',
+      badgeClass: 'wallet-btn-badge',
+      detectedClass: 'detected',
+      notDetectedMessage: (w) => `${w.name} wasn't detected in this browser. Unlock/install the extension or sign in with GitHub.`,
+      onSaveKey: (k) => saveKey(k),
+      onStatus: (msg, isErr) => setWalletStatus(msg, isErr),
+      onSignedIn: (res) => {
+        refreshAuthBadge();
+        syncAuthModal();
+        renderSavedKey();
+        closeSettings();
+        toast(`Signed in with ${res.wallet.name} (${formatShortAddress(res.address)}).`);
+        const activeView = workspace.activeView();
+        if (activeView) workspace.open(activeView);
+        refreshStatus();
+        refreshUsage({ userJustSaved: true });
+      },
+    });
+  }
+
   function openSettings() { openAccountDialog(false); }
   // Every GitHub sign-in starts here, so the buyer reads the disclosure first.
   function openSignIn() { openAccountDialog(true); }
@@ -808,6 +867,8 @@
     syncAuthModal(newKey);
     keyInput.value = '';
     renderSavedKey();
+    setWalletStatus('');
+    void renderWalletSignInButtons();
     modalEl.classList.add('open');
     const focusEl = authMode() === 'key' && !newKey ? keyInput : githubSignInBtn;
     setTimeout(() => focusEl?.focus(), 30);
@@ -842,13 +903,14 @@
       toast('Could not save API key in this browser.', 'error');
       return;
     }
+    clearWalletAuthSession();
     keyInput.value = '';
     refreshAuthBadge();
     syncAuthModal();
     renderSavedKey();
     closeSettings();
     toast('API key saved.');
-    if (workspace.activeView() === 'balance') workspace.open('balance');
+    if (workspace.activeView()) workspace.open(workspace.activeView());
     refreshStatus();
     refreshUsage({ userJustSaved: true });
   }
@@ -880,12 +942,13 @@
       refreshAuthBadge();
       return;
     }
+    clearWalletAuthSession();
     keyInput.value = '';
     refreshAuthBadge();
     syncAuthModal();
     renderSavedKey();
     toast('Signed out.');
-    if (workspace.activeView() === 'balance') workspace.open('balance');
+    if (workspace.activeView()) workspace.open(workspace.activeView());
     refreshStatus();
     refreshUsage();
   });

@@ -131,8 +131,13 @@
             <div class="aff-url-box aff-url-box--preview" aria-label="Referral link preview">
               <span class="aff-url-prefix">malibu.tech/?ref=</span><span class="aff-url-placeholder">your-handle</span>
             </div>
-            <a href="/console/?view=affiliates" class="aff-btn-primary aff-link-console-cta">
-              Sign in to get your link →
+            <div class="aff-wallet-panel" data-aff-wallet-signin>
+              <div class="aff-wallet-head">1-click instant link with your wallet</div>
+              <div id="aff-wallet-buttons" class="aff-wallet-grid"></div>
+              <p id="aff-wallet-status" class="aff-wallet-status" role="status" hidden></p>
+            </div>
+            <a href="/console/?view=affiliates" class="aff-btn-ghost aff-link-console-cta">
+              Or sign in with GitHub →
             </a>
             <p class="aff-link-console-meta">
               Activated immediately on sign-in with zero application process. Unlock a custom vanity slug automatically at 5 paying referrals.
@@ -140,6 +145,7 @@
           </div>
 
           <div data-state-signed-in>
+            <div id="ref-wallet-badge" class="aff-wallet-session-pill" hidden></div>
             <div class="aff-url-box">
               <span class="aff-url-prefix">malibu.tech/?ref=</span>
               <input id="ref-code-input" class="aff-url-live-input" type="text" readonly aria-label="Your active referral slug" value="" />
@@ -147,9 +153,12 @@
             <button id="ref-copy-btn" type="button" class="aff-btn-primary aff-link-console-cta" aria-live="polite">
               Copy referral link
             </button>
-            <p class="aff-link-console-meta">
-              Track live clicks, attribution, and cleared payouts in the <a href="/console/?view=affiliates">Affiliate Console →</a>
-            </p>
+            <div class="aff-link-console-foot">
+              <p class="aff-link-console-meta">
+                Track live clicks, attribution, and cleared payouts in the <a href="/console/?view=affiliates">Affiliate Console →</a>
+              </p>
+              <button id="aff-wallet-signout" type="button" class="aff-link-signout" hidden>Disconnect</button>
+            </div>
           </div>
         </aside>
       </div>

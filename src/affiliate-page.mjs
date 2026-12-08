@@ -1,4 +1,11 @@
 import { captureFirstTouchReferral, normalizeReferralSlug } from './referral-attribution.mjs';
+import {
+  API_KEY_STORAGE_KEY,
+  clearWalletAuthSession,
+  formatShortAddress,
+  mountWalletSignInButtons,
+  readWalletAuthSession,
+} from './wallet-auth.mjs';
 
 export function computeAffiliateProjection({ users = 25, spend = 150, routedPct = 30, tier = 'pro' } = {}) {
   const cleanUsers = Math.max(1, Number(users) || 0);
@@ -106,15 +113,79 @@ function initReferralConsole() {
   const copyBtn = document.getElementById('ref-copy-btn');
   const tierBadge = document.getElementById('ref-tier-badge');
   const heroPrimaryCta = document.getElementById('hero-primary-cta');
+  const walletBtnsEl = document.getElementById('aff-wallet-buttons');
+  const walletStatusEl = document.getElementById('aff-wallet-status');
+  const walletBadgeEl = document.getElementById('ref-wallet-badge');
+  const signoutBtn = document.getElementById('aff-wallet-signout');
   if (!consoleEl) return;
+
+  const setWalletStatus = (msg, isErr = false) => {
+    if (!walletStatusEl) return;
+    walletStatusEl.textContent = msg || '';
+    walletStatusEl.hidden = !msg;
+    walletStatusEl.classList.toggle('is-err', Boolean(isErr));
+  };
+
+  const syncWalletBadge = () => {
+    const wSession = readWalletAuthSession();
+    if (walletBadgeEl) {
+      if (wSession) {
+        walletBadgeEl.textContent = `${wSession.walletName || (wSession.chain === 'solana' ? 'Solana' : 'EVM')} · ${formatShortAddress(wSession.address)}`;
+        walletBadgeEl.hidden = false;
+      } else {
+        walletBadgeEl.hidden = true;
+      }
+    }
+    if (signoutBtn) {
+      let hasKey = false;
+      try {
+        hasKey = Boolean(localStorage.getItem(API_KEY_STORAGE_KEY));
+      } catch {
+        hasKey = false;
+      }
+      signoutBtn.hidden = !hasKey;
+    }
+  };
 
   const setSignedIn = (slug, tierLabel) => {
     if (codeInput) codeInput.value = slug;
     if (tierBadge && tierLabel) tierBadge.textContent = tierLabel;
     consoleEl.dataset.authState = 'signed-in';
+    syncWalletBadge();
     if (heroPrimaryCta) {
       heroPrimaryCta.setAttribute('href', '#aff-link-console');
       heroPrimaryCta.textContent = 'Copy your referral link →';
+    }
+  };
+
+  const setSignedOut = () => {
+    if (codeInput) codeInput.value = '';
+    consoleEl.dataset.authState = 'signed-out';
+    if (walletBadgeEl) walletBadgeEl.hidden = true;
+    if (signoutBtn) signoutBtn.hidden = true;
+    setWalletStatus('');
+    if (heroPrimaryCta) {
+      heroPrimaryCta.setAttribute('href', '/console/?view=affiliates');
+      heroPrimaryCta.textContent = 'Get your referral link →';
+    }
+  };
+
+  const loadAffiliateForKey = async (key) => {
+    if (!key) return false;
+    try {
+      const r = await fetch('/api/mp/v1/affiliate/me', {
+        headers: { Accept: 'application/json', Authorization: `Bearer ${key}` },
+      });
+      if (!r.ok) return false;
+      const data = await r.json();
+      const clean = normalizeReferralSlug(data?.code || '');
+      if (!clean) return false;
+      const activePaying = Number(data?.active_paying_referrals ?? data?.active_referrals ?? 0);
+      const isBoosted = (data?.tier && String(data.tier).toLowerCase() !== 'starter') || activePaying >= 5;
+      setSignedIn(clean, isBoosted ? 'TIER 2 · 20%' : 'STARTER · 10%');
+      return true;
+    } catch {
+      return false;
     }
   };
 
@@ -126,31 +197,59 @@ function initReferralConsole() {
       try {
         await navigator.clipboard.writeText(fullUrl);
       } catch {
-        codeInput.select();
+        const tmp = document.createElement('textarea');
+        tmp.value = fullUrl;
+        tmp.setAttribute('readonly', '');
+        tmp.style.position = 'fixed';
+        tmp.style.opacity = '0';
+        document.body.appendChild(tmp);
+        tmp.select();
         document.execCommand('copy');
+        tmp.remove();
       }
       const prev = copyBtn.textContent;
       copyBtn.textContent = 'Copied ✓';
       setTimeout(() => {
-        copyBtn.textContent = prev || 'Copy link';
+        copyBtn.textContent = prev || 'Copy referral link';
       }, 1800);
     });
   }
 
+  signoutBtn?.addEventListener('click', () => {
+    try {
+      localStorage.removeItem(API_KEY_STORAGE_KEY);
+    } catch {
+      // non-fatal
+    }
+    clearWalletAuthSession();
+    setSignedOut();
+  });
+
+  if (walletBtnsEl) {
+    void mountWalletSignInButtons({
+      container: walletBtnsEl,
+      buttonClass: 'aff-wallet-btn',
+      detectedClass: 'is-detected',
+      badgeClass: 'aff-wallet-chain',
+      notDetectedMessage: (w) => `${w.name} not detected — install/unlock the browser extension or use GitHub below.`,
+      onStatus: (m, isErr) => setWalletStatus(m, isErr),
+      onSignedIn: async (verified) => {
+        const immediateSlug = normalizeReferralSlug(verified?.referral_code || '');
+        if (immediateSlug) {
+          setSignedIn(immediateSlug, 'STARTER · 10%');
+        }
+        const loaded = await loadAffiliateForKey(verified.api_key);
+        if (!loaded && !immediateSlug) {
+          syncWalletBadge();
+          setWalletStatus('Signed in, but could not load your referral link yet — refresh or open Console.', true);
+        }
+      },
+    }).catch(() => {});
+  }
+
   try {
-    const key = localStorage.getItem('malibu.mp.key');
-    if (!key) return;
-    fetch('/api/mp/v1/affiliate/me', {
-      headers: { Accept: 'application/json', Authorization: `Bearer ${key}` },
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        const clean = normalizeReferralSlug(data?.code || '');
-        if (!clean) return;
-        const isBoosted = (data?.tier && String(data.tier).toLowerCase() !== 'starter') || Number(data?.active_referrals || 0) >= 5;
-        setSignedIn(clean, isBoosted ? 'TIER 2 · 20%' : 'STARTER · 10%');
-      })
-      .catch(() => {});
+    const key = localStorage.getItem(API_KEY_STORAGE_KEY);
+    if (key) void loadAffiliateForKey(key);
   } catch {
     // non-fatal on restricted storage
   }

@@ -117,7 +117,7 @@ export function mount(root, { navigate, esc, openSignIn, openAccount, onAuthChan
     if (authMode() !== 'key') {
       el.className = 'empty';
       el.innerHTML = `
-        <p>Sign in with GitHub or save an API key to inspect account request logs.</p>
+        <p>Sign in with GitHub, Phantom/EVM wallet, or save an API key to inspect account request logs.</p>
         <button class="btn" type="button" data-signin>Sign in</button>`;
       return;
     }

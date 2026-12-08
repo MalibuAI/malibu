@@ -76,8 +76,10 @@
       spinner?.remove();
       panel.innerHTML = `
         <h1>Sign-in failed</h1>
-        <p>${message}</p>
+        <p data-fail-msg></p>
         <button class="btn" type="button" data-retry>Try again</button>`;
+      const msgEl = panel.querySelector('[data-fail-msg]');
+      if (msgEl) msgEl.textContent = String(message || 'Sign-in failed.');
       panel.querySelector('[data-retry]')?.addEventListener('click', () => {
         location.replace('/console/?auth=retry');
       });
