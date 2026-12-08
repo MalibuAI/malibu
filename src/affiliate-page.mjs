@@ -69,7 +69,7 @@ function initCalculator() {
 
     const res = computeAffiliateProjection({ users, spend, routedPct, tier: selectedTier });
 
-    if (usersOut) usersOut.textContent = `${users} ${users === 1 ? 'developer' : 'developers'}`;
+    if (usersOut) usersOut.textContent = `${users} ${users === 1 ? 'user' : 'users'}`;
     if (spendOut) spendOut.textContent = `${formatWholeUsd(spend)} / mo`;
     if (mixOut) mixOut.textContent = `${fleetPct}% Fleet / ${routedPct}% Routed`;
     if (monthlyOut) monthlyOut.textContent = formatWholeUsd(res.monthlyUsdc);
