@@ -31,6 +31,13 @@
 - Pay-as-you-go API: Zero subscriptions or monthly minimums. Fund and withdraw prepaid balances in USD via USDC on Base (0 gas via EIP-3009) at https://malibu.tech/console/?view=balance, or pay per request without an account over x402.
 - [x402 pay-per-request](https://x402.malibu.tech/llms.txt): Pay per call in USDC on Base via HTTP 402 at https://x402.malibu.tech/v1/chat/completions. Discovery: https://x402.malibu.tech/.well-known/x402
 
+## Wholesale Pass Plans
+
+- [Wholesale Pass Plans](https://malibu.tech/plans/): 30-day Wholesale Pass ($9 Starter, $19 Builder, $49 Pro, $149 Max). Each 30-day activation, renewal, or upgrade requires a fresh uncommitted Base USDC deposit equal to the tier price ($9 / $19 / $49 / $149), and 100% of that deposit remains spendable as non-expiring universal credits across all 52+ models. An already-committed unspent balance remains spendable forever on all models and does not renew a new 30-day pass.
+- Covered wholesale scope: Member Wholesale Tier 1 / Tier 2 rates apply uncapped to prepaid spend on the 3 covered wholesale models (`deepseek/deepseek-v4.1-flash`, `deepseek/deepseek-v4.1-flash-uncensored`, `qwen-4-35b-a3b-uncensored`), including additional prepaid deposits spent on those 3 models while active. Claude, GPT, Gemini, TEE SKUs (`deepseek/deepseek-v4.1-flash-uncensored-tee`), and all other catalog models bill at Malibu's standard PAYG rate card (still 100% payable with universal credits).
+- Tier 1 (Starter $9 / 30d): `deepseek/deepseek-v4.1-flash` $0.016 in / $0.110 out, `deepseek/deepseek-v4.1-flash-uncensored` $0.095 in / $0.440 out, `qwen-4-35b-a3b-uncensored` $0.095 in / $0.450 out per 1M tokens.
+- Tier 2 (Builder $19 / 30d, Pro $49 / 30d, Max $149 / 30d): `deepseek/deepseek-v4.1-flash` $0.014 in / $0.105 out, `deepseek/deepseek-v4.1-flash-uncensored` $0.080 in / $0.420 out, `qwen-4-35b-a3b-uncensored` $0.082 in / $0.280 out per 1M tokens.
+
 ## Privacy & TEE Architecture
 
 - Hardware-attested TEE routes: Private router routes run inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing (with Confined ZDR and TDX-bound EHBP tracked in MalibuAI/malibu-core).

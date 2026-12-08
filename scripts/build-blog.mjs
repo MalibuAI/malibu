@@ -782,6 +782,7 @@ function renderSitemap(posts) {
   const staticRoutes = [
     '/',
     '/models/',
+    '/plans/',
     '/affiliate/',
     '/console/',
     '/network/',

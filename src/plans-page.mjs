@@ -1,0 +1,128 @@
+import {
+  WHOLESALE_MODELS,
+  WHOLESALE_TIERS,
+  WORKLOAD_PRESETS,
+  blendedRatePerMillion,
+  computeTokenPower,
+  formatBlendedUsd,
+  formatCompactTokens,
+} from './plans-data.mjs';
+
+export {
+  WHOLESALE_MODELS,
+  WHOLESALE_TIERS,
+  WORKLOAD_PRESETS,
+  blendedRatePerMillion,
+  computeTokenPower,
+  formatBlendedUsd,
+  formatCompactTokens,
+};
+
+function initCalculator() {
+  const tierBtns = [...document.querySelectorAll('[data-calc-tier]')];
+  const workloadBtns = [...document.querySelectorAll('[data-calc-workload]')];
+  const modelBtns = [...document.querySelectorAll('[data-calc-model]')];
+  if (!tierBtns.length || !workloadBtns.length || !modelBtns.length) return;
+
+  const malibuTokensEl = document.getElementById('calc-malibu-tokens');
+  const malibuMetaEl = document.getElementById('calc-malibu-meta');
+  const boundlessTokensEl = document.getElementById('calc-boundless-tokens');
+  const boundlessMetaEl = document.getElementById('calc-boundless-meta');
+  const multiplierEl = document.getElementById('calc-multiplier');
+  const creditBudgetEl = document.getElementById('calc-credit-budget');
+  const paygTokensEl = document.getElementById('calc-payg-tokens');
+  const malibuBarEl = document.getElementById('calc-bar-malibu');
+  const boundlessBarEl = document.getElementById('calc-bar-boundless');
+  const footnoteEl = document.getElementById('calc-mix-footnote');
+  const ctaEl = document.getElementById('calc-activate-cta');
+
+  let state = {
+    tierId: 'builder',
+    workloadId: 'coding',
+    modelId: 'deepseek-v4.1-flash',
+  };
+
+  const syncPressed = () => {
+    for (const btn of tierBtns) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.calcTier === state.tierId));
+    }
+    for (const btn of workloadBtns) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.calcWorkload === state.workloadId));
+    }
+    for (const btn of modelBtns) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.calcModel === state.modelId));
+    }
+  };
+
+  const render = () => {
+    const res = computeTokenPower(state);
+
+    if (malibuTokensEl) malibuTokensEl.textContent = `${formatCompactTokens(res.malibuTokens)} tokens`;
+    if (malibuMetaEl) {
+      malibuMetaEl.textContent = `${res.tier.rateTierLabel} · ${formatBlendedUsd(res.malibuBlendedPerM)} / 1M blended`;
+    }
+    if (boundlessTokensEl) boundlessTokensEl.textContent = `${formatCompactTokens(res.boundlessTokens)} tokens`;
+    if (boundlessMetaEl) {
+      boundlessMetaEl.textContent = `${res.model.boundlessNote} · ${formatBlendedUsd(res.boundlessBlendedPerM)} / 1M blended`;
+    }
+    if (multiplierEl) {
+      if (res.multiplier >= 1.02) {
+        multiplierEl.textContent = `${res.multiplier.toFixed(1)}x more tokens on Malibu`;
+      } else if (res.multiplier >= 0.98) {
+        multiplierEl.textContent = 'Parity per token + instant uncensored access';
+      } else {
+        multiplierEl.textContent = `${res.multiplier.toFixed(2)}x ratio · instant uncensored access (no application)`;
+      }
+    }
+    if (creditBudgetEl) {
+      creditBudgetEl.textContent = `$${res.budgetUsd} non-expiring universal credits`;
+    }
+    if (paygTokensEl) {
+      paygTokensEl.textContent = `${formatCompactTokens(res.paygTokens)} tokens (${formatBlendedUsd(res.paygBlendedPerM)} / 1M blended)`;
+    }
+
+    const maxTokens = Math.max(res.malibuTokens, res.boundlessTokens, 1);
+    if (malibuBarEl) {
+      malibuBarEl.style.width = `${Math.max(4, Math.min(100, (res.malibuTokens / maxTokens) * 100)).toFixed(1)}%`;
+    }
+    if (boundlessBarEl) {
+      boundlessBarEl.style.width = `${Math.max(4, Math.min(100, (res.boundlessTokens / maxTokens) * 100)).toFixed(1)}%`;
+    }
+    if (footnoteEl) {
+      footnoteEl.textContent = `Workload mix: ${res.workload.mixText}. Budget: $${res.budgetUsd} universal credits on ${res.model.name} (${res.model.apiId}) using live prompt and completion rates. Displays credit-purchased wholesale tokens only; 100% of your pass deposit remains spendable as non-expiring universal credits.`;
+    }
+    if (ctaEl) {
+      ctaEl.setAttribute('href', `/console/balance/?plan=${encodeURIComponent(res.tier.id)}`);
+      ctaEl.textContent = `Review ${res.tier.shortName} ($${res.budgetUsd} / 30d) →`;
+    }
+  };
+
+  for (const btn of tierBtns) {
+    btn.addEventListener('click', () => {
+      state = { ...state, tierId: btn.dataset.calcTier || 'builder' };
+      syncPressed();
+      render();
+    });
+  }
+  for (const btn of workloadBtns) {
+    btn.addEventListener('click', () => {
+      state = { ...state, workloadId: btn.dataset.calcWorkload || 'coding' };
+      syncPressed();
+      render();
+    });
+  }
+  for (const btn of modelBtns) {
+    btn.addEventListener('click', () => {
+      state = { ...state, modelId: btn.dataset.calcModel || 'deepseek-v4.1-flash' };
+      syncPressed();
+      render();
+    });
+  }
+
+  syncPressed();
+  render();
+}
+
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  initCalculator();
+}

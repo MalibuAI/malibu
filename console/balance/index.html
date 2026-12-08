@@ -2,9 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="refresh" content="0;url=/console/?view=balance" />
+  <noscript><meta http-equiv="refresh" content="0;url=/console/?view=balance" /></noscript>
   <title>Malibu · Billing</title>
-  <script>location.replace('/console/?view=balance');</script>
+  <script>
+    (function () {
+      var params = new URLSearchParams(location.search);
+      params.set('view', 'balance');
+      location.replace('/console/?' + params.toString());
+    })();
+  </script>
 </head>
 <body></body>
 </html>

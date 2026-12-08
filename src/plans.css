@@ -1,0 +1,912 @@
+/* Malibu Wholesale Pass (/plans/) — Scoped styles built on /src/brand.css & /src/styles.css */
+
+.plans-main {
+  background: var(--ocean-night);
+  color: var(--ice-white);
+  overflow-x: clip;
+}
+
+.plans-container {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 clamp(20px, 4vw, 40px);
+}
+
+.plans-container--narrow {
+  max-width: 840px;
+}
+
+.plans-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--malibu-gold);
+  margin-bottom: 16px;
+}
+
+.plans-section {
+  padding: clamp(64px, 8.5vh, 104px) 0;
+}
+
+.plans-section--tight-top {
+  padding-top: 0;
+}
+
+.plans-section-head {
+  max-width: 720px;
+  margin-bottom: clamp(28px, 4vw, 44px);
+}
+
+.plans-h2 {
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: clamp(30px, 3.8vw, 46px);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  color: var(--ice-white);
+  margin: 0 0 14px;
+}
+
+.plans-lead {
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: clamp(16px, 1.3vw, 18.5px);
+  line-height: 1.55;
+  color: var(--ice-white-82);
+  margin: 0;
+}
+
+/* ── HERO ── */
+.plans-hero {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(132px, 15vh, 168px) 0 clamp(60px, 7.5vh, 88px);
+  background: var(--ocean-night);
+}
+
+.plans-hero-media {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.plans-hero-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 45%;
+  opacity: 0.32;
+  filter: saturate(0.92) contrast(1.04);
+}
+
+.plans-hero-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background:
+    radial-gradient(ellipse 80% 60% at 20% 10%, rgba(12, 58, 69, 0.35), transparent 70%),
+    linear-gradient(180deg, rgba(20, 58, 69, 0.62) 0%, rgba(20, 58, 69, 0.8) 58%, #143A45 100%);
+}
+
+.plans-hero .plans-container {
+  position: relative;
+  z-index: 2;
+}
+
+.plans-hero-inner {
+  max-width: 820px;
+}
+
+.plans-hero-h1 {
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: clamp(40px, 5vw, 68px);
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  color: var(--ice-white);
+  margin: 0 0 20px;
+}
+
+.plans-hero-h1 span {
+  color: var(--sunset-coral);
+}
+
+.plans-hero-sub {
+  font-size: clamp(17px, 1.35vw, 20px);
+  line-height: 1.55;
+  color: var(--ice-white-82);
+  max-width: 60ch;
+  margin: 0 0 24px;
+}
+
+.plans-callout-strip {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: rgba(16, 29, 41, 0.78);
+  border: 1px solid rgba(255, 198, 41, 0.28);
+  color: var(--ice-white-82);
+  font-size: 14px;
+  line-height: 1.48;
+  margin-bottom: 28px;
+  max-width: 62ch;
+}
+
+.plans-callout-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--malibu-gold);
+  flex: 0 0 auto;
+  margin-top: 6px;
+}
+
+.plans-callout-strip strong {
+  color: var(--malibu-gold);
+  font-weight: 600;
+}
+
+.plans-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.plans-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 13px 22px;
+  border-radius: 9999px;
+  background: var(--sunset-coral);
+  color: var(--ink-blue);
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  border: none;
+  cursor: pointer;
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+
+.plans-btn-primary:hover:not(:disabled) {
+  background: var(--sunset-coral-hover);
+  transform: translateY(-1px);
+}
+
+.plans-btn-primary:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.plans-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 18px;
+  border-radius: 9999px;
+  background: rgba(16, 29, 41, 0.55);
+  border: 1px solid var(--ice-white-18);
+  color: var(--ice-white);
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.plans-btn-ghost:hover:not(:disabled) {
+  border-color: var(--ice-white-50);
+  background: rgba(16, 29, 41, 0.85);
+}
+
+.plans-btn-ghost:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* ── 4-COLUMN PROOF STRIP ── */
+.plans-proof-band {
+  background: var(--ocean-night-deep);
+  border-top: 1px solid var(--ice-white-10);
+  border-bottom: 1px solid var(--ice-white-10);
+}
+
+.plans-proof-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.plans-proof-cell {
+  padding: 26px 22px;
+  border-right: 1px solid var(--ice-white-10);
+}
+
+.plans-proof-cell:first-child {
+  padding-left: 0;
+}
+
+.plans-proof-cell:last-child {
+  border-right: none;
+  padding-right: 0;
+}
+
+.plans-proof-metric {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--malibu-gold);
+  margin-bottom: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.plans-proof-desc {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ice-white-72);
+  margin: 0;
+}
+
+/* ── 4 TIER CARDS ── */
+.plans-tier-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  align-items: stretch;
+}
+
+.plans-tier-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--ocean-night-deep);
+  border: 1px solid var(--ice-white-12);
+  border-radius: 18px;
+  padding: 24px 22px;
+  box-shadow: 0 22px 54px -32px rgba(6, 18, 26, 0.72);
+  transition: border-color 180ms ease, transform 180ms ease;
+}
+
+.plans-tier-card:hover {
+  border-color: rgba(250, 251, 255, 0.24);
+  transform: translateY(-2px);
+}
+
+.plans-tier-card--featured {
+  background: var(--ink-blue);
+  border-color: rgba(247, 107, 87, 0.55);
+  box-shadow: 0 28px 64px -28px rgba(6, 18, 26, 0.88), inset 0 2px 0 var(--sunset-coral);
+}
+
+.plans-tier-card--featured:hover {
+  border-color: var(--sunset-coral);
+}
+
+.plans-tier-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.plans-tier-name {
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ice-white);
+  margin: 0;
+}
+
+.plans-tier-badge {
+  display: inline-flex;
+  align-items: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 4px 9px;
+  border-radius: 9999px;
+  background: rgba(250, 251, 255, 0.08);
+  border: 1px solid var(--ice-white-12);
+  color: var(--ice-white-82);
+  white-space: nowrap;
+}
+
+.plans-tier-badge--pop {
+  background: rgba(247, 107, 87, 0.18);
+  border-color: rgba(247, 107, 87, 0.45);
+  color: #FFB3A6;
+}
+
+.plans-tier-price-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.plans-tier-price {
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--ice-white);
+  font-variant-numeric: tabular-nums;
+}
+
+.plans-tier-period {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: var(--ice-white-50);
+}
+
+.plans-tier-credit-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--malibu-gold);
+  margin-bottom: 14px;
+}
+
+.plans-tier-tokens {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(16, 29, 41, 0.65);
+  border: 1px solid var(--ice-white-10);
+  margin-bottom: 16px;
+}
+
+.plans-tier-card--featured .plans-tier-tokens {
+  background: rgba(12, 58, 69, 0.52);
+}
+
+.plans-tier-tokens-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--ice-white);
+  font-variant-numeric: tabular-nums;
+}
+
+.plans-tier-tokens-sub {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ice-white-72);
+  margin-top: 3px;
+}
+
+.plans-tier-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  flex: 1 1 auto;
+}
+
+.plans-tier-list li {
+  position: relative;
+  padding-left: 16px;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ice-white-82);
+}
+
+.plans-tier-list li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 7px;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--seafoam-teal);
+}
+
+.plans-tier-card--featured .plans-tier-list li::before {
+  background: var(--malibu-gold);
+}
+
+.plans-tier-cta {
+  width: 100%;
+  margin-top: auto;
+}
+
+.plans-tier-status {
+  margin: 10px 0 0;
+  padding: 9px 11px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  background: rgba(16, 29, 41, 0.72);
+  border: 1px solid var(--ice-white-12);
+  color: var(--ice-white-82);
+}
+
+.plans-tier-status[data-tone="ok"] {
+  border-color: rgba(96, 171, 154, 0.45);
+  color: #8FE0CC;
+}
+
+.plans-tier-status[data-tone="warn"] {
+  border-color: rgba(255, 198, 41, 0.4);
+  color: var(--malibu-gold);
+}
+
+.plans-tier-status[data-tone="err"] {
+  border-color: rgba(247, 107, 87, 0.45);
+  color: #FFB3A6;
+}
+
+.plans-status-link {
+  color: var(--ice-white);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-weight: 600;
+}
+
+/* ── INTERACTIVE TOKEN POWER CALCULATOR ── */
+.plans-calc-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr);
+  gap: 24px;
+  background: var(--ocean-night-deep);
+  border: 1px solid var(--ice-white-12);
+  border-radius: 20px;
+  padding: clamp(22px, 3vw, 34px);
+  box-shadow: 0 28px 64px -32px rgba(6, 18, 26, 0.78);
+}
+
+.plans-calc-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.plans-control-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ice-white-72);
+  margin-bottom: 10px;
+  display: block;
+}
+
+.plans-pill-group {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.plans-pill-group--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.plans-pill-group--3 {
+  grid-template-columns: 1fr;
+}
+
+.plans-pill-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: rgba(16, 29, 41, 0.65);
+  border: 1px solid var(--ice-white-12);
+  color: var(--ice-white-82);
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
+}
+
+.plans-pill-btn:hover {
+  border-color: var(--ice-white-50);
+  color: var(--ice-white);
+}
+
+.plans-pill-btn[aria-pressed="true"] {
+  background: rgba(247, 107, 87, 0.16);
+  border-color: var(--sunset-coral);
+  color: var(--ice-white);
+}
+
+.plans-pill-sub {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--ice-white-50);
+}
+
+.plans-pill-btn[aria-pressed="true"] .plans-pill-sub {
+  color: #FFB3A6;
+}
+
+.plans-calc-ledger {
+  background: var(--ink-blue);
+  border: 1px solid var(--ice-white-12);
+  border-radius: 16px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.plans-ledger-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.plans-ledger-kicker {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--malibu-gold);
+}
+
+.plans-ratio-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 11px;
+  border-radius: 9999px;
+  background: rgba(96, 171, 154, 0.16);
+  border: 1px solid rgba(96, 171, 154, 0.4);
+  color: #8FE0CC;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.plans-compare-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.plans-compare-row {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(12, 58, 69, 0.45);
+  border: 1px solid var(--ice-white-10);
+}
+
+.plans-compare-row--malibu {
+  border-color: rgba(247, 107, 87, 0.35);
+  background: rgba(20, 58, 69, 0.72);
+}
+
+.plans-compare-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.plans-compare-brand {
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ice-white);
+}
+
+.plans-compare-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--malibu-gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.plans-compare-row:not(.plans-compare-row--malibu) .plans-compare-val {
+  color: var(--ice-white-82);
+  font-size: 19px;
+}
+
+.plans-bar-track {
+  height: 8px;
+  border-radius: 9999px;
+  background: rgba(250, 251, 255, 0.08);
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+
+.plans-bar-fill {
+  height: 100%;
+  border-radius: 9999px;
+  transition: width 220ms ease;
+}
+
+.plans-bar-fill--malibu {
+  background: linear-gradient(90deg, var(--sunset-coral), var(--malibu-gold));
+}
+
+.plans-bar-fill--boundless {
+  background: rgba(250, 251, 255, 0.38);
+}
+
+.plans-compare-meta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  color: var(--ice-white-72);
+}
+
+.plans-ledger-summary {
+  border-top: 1px solid var(--ice-white-10);
+  padding-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.plans-ledger-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13.5px;
+  color: var(--ice-white-72);
+}
+
+.plans-ledger-line strong {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  color: var(--ice-white);
+}
+
+.plans-calc-footnote {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ice-white-50);
+}
+
+/* ── RATE CARD TABLE ── */
+.plans-table-wrap {
+  background: var(--ocean-night-deep);
+  border: 1px solid var(--ice-white-12);
+  border-radius: 18px;
+  overflow-x: auto;
+  box-shadow: 0 24px 60px -32px rgba(6, 18, 26, 0.72);
+}
+
+.plans-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 760px;
+}
+
+.plans-table thead th {
+  background: rgba(16, 29, 41, 0.72);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ice-white-72);
+  text-align: left;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--ice-white-12);
+  white-space: nowrap;
+}
+
+.plans-table thead th.plans-col-t2 {
+  background: var(--ink-blue);
+  color: var(--malibu-gold);
+  box-shadow: inset 0 3px 0 var(--sunset-coral);
+}
+
+.plans-table tbody td {
+  padding: 16px 18px;
+  font-size: 14px;
+  line-height: 1.48;
+  color: var(--ice-white-82);
+  border-bottom: 1px solid var(--ice-white-10);
+  font-variant-numeric: tabular-nums;
+  vertical-align: top;
+}
+
+.plans-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.plans-table tbody td:first-child {
+  color: var(--ice-white);
+  font-weight: 600;
+}
+
+.plans-table tbody td.plans-col-t2 {
+  background: rgba(16, 29, 41, 0.62);
+  color: var(--ice-white);
+  font-weight: 500;
+}
+
+.plans-rate {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.plans-rate-sub {
+  display: block;
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ice-white-50);
+  margin-top: 3px;
+}
+
+.plans-table-note {
+  margin-top: 14px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ice-white-50);
+}
+
+/* ── FAQ ── */
+.plans-faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.plans-faq-item {
+  background: var(--ocean-night-deep);
+  border: 1px solid var(--ice-white-12);
+  border-radius: 14px;
+  padding: 18px 22px;
+}
+
+.plans-faq-item summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  cursor: pointer;
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ice-white);
+}
+
+.plans-faq-item summary::-webkit-details-marker {
+  display: none;
+}
+
+.plans-faq-chevron {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  color: var(--malibu-gold);
+  transition: transform 180ms ease;
+}
+
+.plans-faq-item[open] .plans-faq-chevron {
+  transform: rotate(180deg);
+}
+
+.plans-faq-answer {
+  margin: 12px 0 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--ice-white-82);
+}
+
+/* ── CLOSING CTA ── */
+.plans-cta-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  flex-wrap: wrap;
+  padding: clamp(28px, 4vw, 44px);
+  border-radius: 20px;
+  background: var(--ink-blue);
+  border: 1px solid rgba(247, 107, 87, 0.28);
+  box-shadow: 0 28px 64px -32px rgba(6, 18, 26, 0.8);
+}
+
+.plans-cta-copy h2 {
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: clamp(26px, 3vw, 36px);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  color: var(--ice-white);
+  margin: 0 0 10px;
+}
+
+.plans-cta-copy p {
+  font-size: 15.5px;
+  line-height: 1.55;
+  color: var(--ice-white-72);
+  margin: 0;
+  max-width: 54ch;
+}
+
+.plans-cta-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* ── RESPONSIVE ── */
+@media (max-width: 1080px) {
+  .plans-tier-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .plans-calc-shell {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 960px) {
+  .plans-proof-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .plans-proof-cell:nth-child(2n) {
+    border-right: none;
+    padding-right: 0;
+  }
+  .plans-proof-cell:nth-child(2n + 1) {
+    padding-left: 0;
+  }
+  .plans-proof-cell:nth-child(-n + 2) {
+    border-bottom: 1px solid var(--ice-white-10);
+  }
+}
+
+@media (max-width: 720px) {
+  .plans-tier-grid {
+    grid-template-columns: 1fr;
+  }
+  .plans-pill-group {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .plans-proof-grid {
+    grid-template-columns: 1fr;
+  }
+  .plans-proof-cell {
+    padding: 20px 0;
+    border-right: none;
+    border-bottom: 1px solid var(--ice-white-10);
+  }
+  .plans-proof-cell:last-child {
+    border-bottom: none;
+  }
+}

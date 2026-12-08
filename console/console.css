@@ -931,3 +931,108 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   gap: 10px;
   flex-wrap: wrap;
 }
+
+/* Wholesale Pass section in Console Billing */
+.wholesale-pass-panel {
+  margin-top: 16px;
+}
+.pass-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #0C3A45;
+  border: 1px solid rgba(250, 251, 255, 0.08);
+  font-size: 13px;
+  color: rgba(250, 251, 255, 0.82);
+}
+.pass-meta-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+.pass-tier-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.pass-tier-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border-radius: 12px;
+  background: #0C3A45;
+  border: 1px solid rgba(250, 251, 255, 0.1);
+}
+.pass-tier-card.is-requested {
+  border-color: rgba(255, 198, 41, 0.55);
+}
+.pass-tier-card.is-active {
+  background: #101D29;
+  border-color: rgba(96, 171, 154, 0.55);
+}
+.pass-tier-card.is-included {
+  opacity: 0.72;
+}
+.pass-confirm-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #101D29;
+  border: 1px solid rgba(255, 198, 41, 0.45);
+  font-size: 13px;
+  color: rgba(250, 251, 255, 0.9);
+}
+.pass-confirm-copy {
+  flex: 1 1 260px;
+  line-height: 1.45;
+}
+.pass-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.pass-tier-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.pass-tier-head strong {
+  font-size: 14px;
+  color: #FAFBFF;
+}
+.pass-tier-price {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 18px;
+  font-weight: 600;
+  color: #FFC629;
+}
+.pass-tier-desc {
+  font-size: 12px;
+  line-height: 1.45;
+  color: rgba(250, 251, 255, 0.72);
+  flex: 1 1 auto;
+}
+@media (max-width: 960px) {
+  .pass-tier-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .pass-tier-grid {
+    grid-template-columns: 1fr;
+  }
+}
