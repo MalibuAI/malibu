@@ -275,7 +275,7 @@ export function buildSdkSnippet({ model, threadId, apiKey }) {
 
 client = OpenAI(
     api_key="${key}",
-    base_url="${location.origin}/api/mp/v1",${conv}
+    base_url="https://api.malibu.tech/v1",${conv}
 )
 
 # Agent loop: pass tools= and handle tool_calls in your client.

@@ -1,43 +1,59 @@
 # Malibu
 
-> Malibu runs uncensored (abliterated) and stock open AI models on Apple Silicon. Use them in the Malibu app on your own Mac, where local chat stays on that Mac, or through an OpenAI-compatible API at https://api.malibu.tech/v1, served by Macs on the Malibu network. Free in pre-beta: 100k tokens a day with GitHub sign-in, no card.
+> Malibu is an uncensored and private AI router. Call 52+ uncensored and frontier models through one OpenAI and Anthropic-compatible API at https://api.malibu.tech/v1, with hardware-attested Intel TDX and NVIDIA Confidential Compute TEE private routes, an optional community Apple Silicon pool, and local Mac inference in Malibu.app. Sign in in 1 click with Phantom/EVM wallet or GitHub.
 
 ## Models
 
-- [Models](https://malibu.tech/models/): Every model Malibu serves, uncensored or stock, with the weights, the MLX build, license, base model, Mac memory fit, list price and whether a Mac is serving it now.
-- Uncensored: GLM-5.3-Flash Uncensored, request ID `zai-org/glm-5.3-flash-uncensored`. Weights `dealignai/GLM-5.3-Flash-UNCENSORED-FP8` (abliterated from `zai-org/GLM-5.3-Flash`, MIT), MLX build `Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2`. Needs a 256 GB Mac.
-- Stock: GLM-5.3-Flash (`zai-org/glm-5.3-flash`), Inkling 2 Mini (`thinkingmachines/inkling-2-mini`), Qwen3 8B (`qwen3-8b`), Llama 3.2 3B Instruct (`meta-llama/llama-3.2-3b-instruct`).
-- Which models are live changes as Macs join and leave. Check the public feed before relying on one: https://api.malibu.tech/v1/stats/models (no key) or GET /v1/models (with a key).
+- [Models & Pricing](https://malibu.tech/models/): 52+ uncensored (abliterated) and frontier models across text, code, reasoning, and tools, with published USD per-million-token rates and cached prompt discounts.
+- Highlighted uncensored & TEE routes:
+  - `deepseek/deepseek-v4.1-flash`: $0.020 in / $0.120 out per 1M tokens.
+  - `deepseek/deepseek-v4.1-flash-uncensored`: $0.120 in / $0.480 out per 1M tokens.
+  - `deepseek/deepseek-v4.1-flash-uncensored-tee`: $0.29 in / $1.19 out per 1M tokens (hardware-attested TEE route).
+  - `zai-org/glm-5.3-flash-uncensored`: $0.096 in / $0.32 out per 1M tokens.
+  - `moonshotai/kimi-k3.1-pro-uncensored`: $0.40 in / $1.60 out per 1M tokens.
+  - Frontier models including Claude, GPT, Gemini, DeepSeek V4.1, Kimi K3/K3.1, GLM 5.2/5.3, and Qwen 3/4.
+- Live availability and pricing feeds:
+  - Public rate card: https://api.malibu.tech/v1/rate-card (no key; 1,000,000 credits = $1 USD).
+  - Live Apple Silicon warm pool: https://api.malibu.tech/v1/stats/models (no key).
+  - Authenticated model list: `GET https://api.malibu.tech/v1/models` (with Bearer key).
 
 ## Use it
 
-- [Chat now, free](https://malibu.tech/console/): Web chat. Works without signing in; GitHub sign-in raises the quota to 100k tokens a day.
-- [Get a free API key](https://malibu.tech/console/keys/): Keys for the OpenAI-compatible API. Set base_url to https://api.malibu.tech/v1 and pass a model ID from the list above.
-- [OpenAI SDK guide](https://malibu.tech/docs/guides/openai-sdk): Python and TypeScript examples, streaming, tool calls.
-- [Download for Mac](https://malibu.tech/host/): The Malibu app for local chat on your Mac.
-- [Agent-readable onboarding](https://get.malibu.tech/skill.md): Point a coding agent here to install Malibu and connect apps to the API.
+- [Console & Chat](https://malibu.tech/console/): Web chat, Agent mode, Billing, API keys, and Affiliate dashboard. Sign in in 1 click with a Phantom or EVM wallet, or with GitHub.
+- [API Keys](https://malibu.tech/console/keys/): Mint `mp_*` keys for the OpenAI-compatible API (`base_url = https://api.malibu.tech/v1`) and Anthropic Messages facade (`ANTHROPIC_BASE_URL = https://api.malibu.tech`). Works with Claude Code, Codex, Cline, Roo Code, Cursor, and OpenAI SDKs.
+- [OpenAI SDK guide](https://malibu.tech/docs/guides/openai-sdk): Python and TypeScript examples, streaming, and tool calls.
+- [Download for Mac](https://malibu.tech/host/): Malibu for Mac runs local AI privately on Apple Silicon and lets eligible Macs join the community pool.
+- [Agent-readable onboarding](https://get.malibu.tech/skill.md): Point a coding agent here to connect apps to `api.malibu.tech` or manage a provider node.
 
-## Pricing
+## Pricing & Payments
 
-- Console and API (https://api.malibu.tech/v1): free daily quota, then pay as you go from a prepaid USDC balance (https://malibu.tech/console/?view=balance). No card.
-- [Pay per request, no account or API key](https://x402.malibu.tech/llms.txt): from $0.002 in USDC on Base per call, paid over x402. Long requests cost more. POST https://x402.malibu.tech/v1/chat/completions with model `zai-org/glm-5.3-flash-uncensored`. Discovery: https://x402.malibu.tech/.well-known/x402
-- List prices per model are on the public rate card: https://api.malibu.tech/v1/rate-card (credits per million tokens; 1,000,000 credits = $1).
+- Free daily allowance: 100,000 free tokens per day (input + output, UTC reset) on available standard Apple Silicon pool models, no card required.
+- Pay-as-you-go API: Zero subscriptions or monthly minimums. Fund and withdraw prepaid balances in USD via USDC on Base (0 gas via EIP-3009) at https://malibu.tech/console/?view=balance, or pay per request without an account over x402.
+- [x402 pay-per-request](https://x402.malibu.tech/llms.txt): Pay per call in USDC on Base via HTTP 402 at https://x402.malibu.tech/v1/chat/completions. Discovery: https://x402.malibu.tech/.well-known/x402
 
-## Privacy
+## Privacy & TEE Architecture
 
-- Local chat in the Malibu app runs on your Mac and is not sent to the network for inference.
-- API and console requests go through Malibu's gateway to a provider's Mac, which reads the prompt as plain text. Malibu makes no zero-data-retention claim. Details: https://malibu.tech/privacy/
+- Hardware-attested TEE routes: Private router routes run inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing (with Confined ZDR and TDX-bound EHBP tracked in MalibuAI/malibu-core).
+- Community Apple Silicon pool: Optional community Mac routes are clearly labeled per model and run in host Mac memory with Ed25519 signed inference receipts.
+- Local Mac app: Local chat in Malibu.app runs on your own Mac with zero network transit.
+- Full details: https://malibu.tech/privacy/ and https://malibu.tech/terms/
 
-## Earn with your Mac
+## Affiliate Program
 
-- [Host models](https://malibu.tech/host/): Serve models from an Apple Silicon Mac. Invite required in pre-beta. Billed requests credit the provider 90% of list price; payouts are not live yet (USDC payout planned for public beta).
-- [Network](https://malibu.tech/network/): Live network counters and per-model availability.
+- [Affiliate Program](https://malibu.tech/affiliate/): Earn up to 20% lifetime commission in USD (paid in Base USDC with 0 gas, $10 minimum payout, or convert to API credit for +10% bonus) on settled paid usage from referred accounts.
+- Referred users receive +10% bonus inference credit (up to $20) on their first deposit.
+- 90-day first-touch attribution, 7-day clearing hold, automatic upgrade from Starter (10% Fleet / 5% Routed) to Tier 2 (20% Fleet / 10% Routed) at 5 active paying referrals.
+
+## Network & Node Operators
+
+- [Network telemetry](https://malibu.tech/network/): Live tokens routed, 24h volume, active models, warm Apple Silicon capacity, and Season 1 Genesis Nodes leaderboard.
+- [Host a Mac](https://malibu.tech/host/): Serve verified open-weight MLX models from an Apple Silicon Mac (32 GB+ unified memory, macOS 27+) and earn 90% of billed inference credits with Base USDC payouts.
 
 ## Docs
 
-- [Documentation](https://malibu.tech/docs): Getting started, API reference and guides.
-- [Model catalog](https://malibu.tech/docs/operations/model-catalog): Every signed catalog row with RAM floor and price.
-- [Network status](https://malibu.tech/docs/status): What is live today and what is planned.
+- [Documentation](https://malibu.tech/docs): Getting started, API reference, and guides.
+- [Router & TEE](https://malibu.tech/docs/network/router-and-tee): Architecture of the Malibu router and TEE confidential compute paths.
+- [Model catalog](https://malibu.tech/docs/operations/model-catalog): Signed catalog rows with RAM floors and published rates.
 - [Litepaper](https://malibu.tech/docs/litepaper): Technical and economic design.
 
 ## Feeds

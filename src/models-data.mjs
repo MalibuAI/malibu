@@ -204,6 +204,11 @@ const OFFICIAL_PHASE_A_ROUTER_RATES = Object.freeze({
     completion_rate_per_mtok: 480000,
     prompt_cache_hit_rate_per_mtok: 30000,
   },
+  'deepseek/deepseek-v4.1-flash-uncensored-tee': {
+    prompt_rate_per_mtok: 290000,
+    completion_rate_per_mtok: 1190000,
+    prompt_cache_hit_rate_per_mtok: 29000,
+  },
   'moonshotai/kimi-k3.1-pro-uncensored': {
     prompt_rate_per_mtok: 400000,
     completion_rate_per_mtok: 1600000,
@@ -224,7 +229,7 @@ const OFFICIAL_PHASE_A_ROUTER_RATES = Object.freeze({
 const ROUTER_CANONICAL_ALIASES = Object.freeze({
   'deepseek-v4.1-flash-uncensored': { canonicalSlug: 'deepseek/deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored' },
   'deepseek-v4.1-flash-1017-uncensored': { canonicalSlug: 'deepseek/deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored' },
-  'deepseek-v4.1-flash-uncensored-tee': { canonicalSlug: 'deepseek/deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored' },
+  'deepseek-v4.1-flash-uncensored-tee': { canonicalSlug: 'deepseek/deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek V4.1 Flash Uncensored TEE' },
   'deepseek-v4.1-flash-abliterated': { canonicalSlug: 'deepseek/deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored' },
   'glm-5.3-uncensored': { canonicalSlug: 'zai-org/glm-5.3-uncensored', name: 'GLM 5.3 Uncensored' },
   'glm-5.3-abliterated': { canonicalSlug: 'zai-org/glm-5.3-uncensored', name: 'GLM 5.3 Uncensored' },
@@ -575,14 +580,16 @@ export function buildPricingCatalog({ routability, routerStats, rateCard } = {})
 
     const price = listPrice(rateCard, slug);
     const kind = /uncensored|abliterated|dolphin/i.test(slug) ? 'uncensored' : 'stock';
-    const isPhaseA = Boolean(OFFICIAL_PHASE_A_ROUTER_RATES[lower]);
+    const isAppleMlx = Boolean(catalogEntryFor(slug)) || /-mlx\b/i.test(slug);
+    const isTee = /-tee$/i.test(slug);
+    const source = isAppleMlx ? 'apple_silicon' : 'router';
     items.push({
       id: slug,
       serveId: slug,
       name: modelDisplayName(slug),
-      source: isPhaseA ? 'router' : 'apple_silicon',
+      source,
       kind,
-      tee: false,
+      tee: isTee,
       modality: 'text',
       status: 'off',
       routableProviders: 0,
@@ -596,7 +603,11 @@ export function buildPricingCatalog({ routability, routerStats, rateCard } = {})
       smallestMacGb: null,
       capabilities: ['chat'],
       price,
-      summary: 'Listed open-weight model with published per-token pricing across Malibu nodes.',
+      summary: isTee
+        ? 'Hardware-isolated confidential compute route on the Malibu TEE router.'
+        : (source === 'router'
+          ? 'Routed model with published per-token pricing on the Malibu AI router.'
+          : 'Listed open-weight MLX model with published per-token pricing on Apple Silicon nodes.'),
       provenance: null,
     });
   }
@@ -673,8 +684,12 @@ export function escapeHtml(value) {
 
 function statusPill(item) {
   if (item.source === 'router') {
-    const label = item.tee ? 'Live · NVIDIA TEE' : 'Live · Router';
-    return `<span class="model-status" data-status="live">${escapeHtml(label)}</span>`;
+    if (item.status === 'live') {
+      const label = item.tee ? 'Live · NVIDIA TEE' : 'Live · Router';
+      return `<span class="model-status" data-status="live">${escapeHtml(label)}</span>`;
+    }
+    const label = item.tee ? 'TEE Router · Listed' : 'Malibu Router · Listed';
+    return `<span class="model-status" data-status="off">${escapeHtml(label)}</span>`;
   }
   if (item.status === 'live') {
     const who = item.servingProviders === 1 ? '1 Mac' : `${item.servingProviders} Macs`;
@@ -708,7 +723,7 @@ function routeBadgesHtml(item) {
 }
 
 function listPriceText(price) {
-  if (!price) return 'Free in pre-beta';
+  if (!price) return 'See rate card';
   return `${price.prompt} in · ${price.completion} out / 1M`;
 }
 
@@ -770,7 +785,7 @@ function factRows(item) {
     }
   }
   html += `<dt>List</dt><dd>${escapeHtml(listPriceText(item.price))}</dd>`;
-  html += '<dt>Now</dt><dd class="model-free">Free in pre-beta</dd>';
+  html += `<dt>Quota</dt><dd class="model-free">${escapeHtml(item.source === 'apple_silicon' ? '100K/day on Mac pool' : 'Pay-as-you-go API rate')}</dd>`;
   return html;
 }
 
@@ -956,7 +971,7 @@ export function renderModelCards(routability, rateCard, routerStats = null) {
         ? `<dt>Live slots</dt><dd>${escapeHtml(`${item.slotsFree ?? 0}/${item.slotsTotal} free`)}${item.maxContextTokens ? ` · ${escapeHtml(compactNum(item.maxContextTokens))} ctx` : ''}</dd>`
         : '')
       + `<dt>List price</dt><dd>${escapeHtml(listPriceText(item.price))}${item.price?.cached ? ` · ${escapeHtml(item.price.cached)} cached` : ''}</dd>`
-      + `<dt>Quota tier</dt><dd class="model-free">${escapeHtml(item.source === 'apple_silicon' ? '100K/day on Mac pool (GitHub)' : 'Pay-as-you-go API rate')}</dd>`
+      + `<dt>Quota tier</dt><dd class="model-free">${escapeHtml(item.source === 'apple_silicon' ? '100K/day on Mac pool (Wallet or GitHub)' : 'Pay-as-you-go API rate')}</dd>`
       + `<dt>Can do</dt><dd>${escapeHtml(caps)}</dd>`
       + '</dl>'
       + detailsHtml

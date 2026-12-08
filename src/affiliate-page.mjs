@@ -231,7 +231,7 @@ function initReferralConsole() {
       buttonClass: 'aff-wallet-btn',
       detectedClass: 'is-detected',
       badgeClass: 'aff-wallet-chain',
-      notDetectedMessage: (w) => `${w.name} not detected — install/unlock the browser extension or use GitHub below.`,
+      notDetectedMessage: (w) => `${w.name} not detected. Install or unlock the browser extension, or use GitHub below.`,
       onStatus: (m, isErr) => setWalletStatus(m, isErr),
       onSignedIn: async (verified) => {
         const immediateSlug = normalizeReferralSlug(verified?.referral_code || '');
@@ -241,7 +241,7 @@ function initReferralConsole() {
         const loaded = await loadAffiliateForKey(verified.api_key);
         if (!loaded && !immediateSlug) {
           syncWalletBadge();
-          setWalletStatus('Signed in, but could not load your referral link yet — refresh or open Console.', true);
+          setWalletStatus('Signed in, but could not load your referral link yet. Refresh or open Console.', true);
         }
       },
     }).catch(() => {});

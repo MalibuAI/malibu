@@ -13,7 +13,7 @@
   <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Malibu — open AI on real Macs" />
+  <meta property="og:image:alt" content="Malibu uncensored and private AI router on Intel TDX and NVIDIA TEE" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@malibuonbase" />
   <meta name="twitter:title" content="Malibu · Host troubleshoot" />
@@ -65,13 +65,13 @@
   <div data-nav-menu id="host-nav-menu" class="nav-menu">
     <div class="links nav-links">
       <a href="/models/">Models</a>
-      <a href="https://malibu.tech/docs">Docs</a>
-      <a href="/#use">Use cases</a>
+      <a href="/console/">Console</a>
+      <a href="/affiliate/">Affiliate</a>
       <a href="/network/">Network</a>
-      <a href="/host/" style="color: #FAFBFF;">Earn with your Mac</a>
+      <a href="https://malibu.tech/docs">Docs</a>
     </div>
-    <a href="/console/" class="cta nav-cta">
-      Open console
+    <a href="/console/keys/" class="cta nav-cta">
+      Get API key
       <svg width="11" height="8" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </a>
   </div>
@@ -141,8 +141,8 @@
         <li>Quit Malibu from the menu bar.</li>
         <li>Drag <strong>Malibu.app</strong> from Applications to Trash.</li>
         <li>Remove the login item in <strong>System Settings → Login Items</strong> if still listed.</li>
-        <li>Optional — remove local data: <code>~/Library/Application Support/Malibu</code> and <code>~/macprovider</code> (CLI track only).</li>
-        <li>CLI track only: <code>launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/live.streamvc.macprovider.plist</code></li>
+        <li>Optional: remove local data in <code>~/Library/Application Support/Malibu</code> and <code>~/.malibu</code> (CLI track only).</li>
+        <li>CLI track only: stop any background LaunchAgent via <code>malibu-node uninstall</code> or remove the Malibu plist from <code>~/Library/LaunchAgents/</code>.</li>
       </ol>
       <p class="note">Wallet keys and earnings history live on-chain / coordinator-side — uninstalling the app does not delete your provider identity.</p>
     </article>
