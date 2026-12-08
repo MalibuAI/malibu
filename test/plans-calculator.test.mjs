@@ -34,7 +34,7 @@ test('exact rate card and model ID parity with billing rate table', () => {
   assert.deepEqual(byApiId['qwen-4-35b-a3b-uncensored'].t2, { in: 0.082, out: 0.280 });
 });
 
-test('high-input 9:1 coding context DeepSeek V4.1 Flash token counts for Starter, Builder, Pro, Max', () => {
+test('high-input 9:1 coding context DeepSeek V4.1 Flash credit-only token counts for Starter, Builder, Pro, Max', () => {
   const starter = computeTokenPower({
     tierId: 'starter',
     modelId: 'deepseek-v4.1-flash',
@@ -44,7 +44,8 @@ test('high-input 9:1 coding context DeepSeek V4.1 Flash token counts for Starter
   assert.ok(Math.abs(starter.malibuBlendedPerM - 0.0254) < 1e-9);
   assert.ok(Math.abs(starter.malibuTokens - (9 / 0.0254) * 1e6) < 1);
   assert.equal(formatCompactTokens(starter.malibuTokens), '354M');
-  assert.equal(starter.bonusMonthlyTokens, 30_000_000);
+  assert.equal(starter.bonusMonthlyTokens, undefined);
+  assert.equal(starter.totalWithBonusTokens, undefined);
 
   const builder = computeTokenPower({
     tierId: 'builder',
@@ -55,8 +56,9 @@ test('high-input 9:1 coding context DeepSeek V4.1 Flash token counts for Starter
   assert.ok(Math.abs(builder.malibuBlendedPerM - 0.0231) < 1e-9);
   assert.ok(Math.abs(builder.malibuTokens - (19 / 0.0231) * 1e6) < 1);
   assert.equal(formatCompactTokens(builder.malibuTokens), '823M');
-  assert.equal(builder.bonusMonthlyTokens, 30_000_000);
-  assert.equal(formatCompactTokens(builder.totalWithBonusTokens), '853M');
+  // Standard PAYG: 0.90 * 0.020 + 0.10 * 0.120 = 0.030 / 1M
+  assert.ok(Math.abs(builder.paygBlendedPerM - 0.030) < 1e-9);
+  assert.equal(formatCompactTokens(builder.paygTokens), '633M');
 
   const pro = computeTokenPower({
     tierId: 'pro',
@@ -66,8 +68,6 @@ test('high-input 9:1 coding context DeepSeek V4.1 Flash token counts for Starter
   assert.ok(Math.abs(pro.malibuBlendedPerM - 0.0231) < 1e-9);
   assert.ok(Math.abs(pro.malibuTokens - (49 / 0.0231) * 1e6) < 1);
   assert.equal(formatCompactTokens(pro.malibuTokens), '2.12B');
-  assert.equal(pro.bonusMonthlyTokens, 30_000_000);
-  assert.equal(formatCompactTokens(pro.totalWithBonusTokens), '2.15B');
 
   const max = computeTokenPower({
     tierId: 'max',
@@ -77,8 +77,6 @@ test('high-input 9:1 coding context DeepSeek V4.1 Flash token counts for Starter
   assert.ok(Math.abs(max.malibuBlendedPerM - 0.0231) < 1e-9);
   assert.ok(Math.abs(max.malibuTokens - (149 / 0.0231) * 1e6) < 1);
   assert.equal(formatCompactTokens(max.malibuTokens), '6.45B');
-  assert.equal(max.bonusMonthlyTokens, 30_000_000);
-  assert.equal(formatCompactTokens(max.totalWithBonusTokens), '6.48B');
 
   // Boundless PAYG on DeepSeek V4.1 Flash 9:1 coding:
   // 0.90 * 0.240 + 0.10 * 0.960 = 0.312 / 1M
@@ -163,8 +161,15 @@ test('tiers, models, workloads, and SSR calculator parity invariants hold', () =
   assert.ok(html.includes(`${initial.multiplier.toFixed(1)}x more tokens on Malibu`));
   assert.ok(html.includes(`${formatBlendedUsd(initial.malibuBlendedPerM)} / 1M blended`));
   assert.ok(html.includes(`${formatBlendedUsd(initial.boundlessBlendedPerM)} / 1M blended`));
-  assert.ok(html.includes(`${formatCompactTokens(initial.totalWithBonusTokens)} total tokens`));
+  assert.ok(html.includes(`$${initial.budgetUsd} non-expiring universal credits`));
+  assert.ok(html.includes(`${formatCompactTokens(initial.paygTokens)} tokens (${formatBlendedUsd(initial.paygBlendedPerM)} / 1M blended)`));
+  assert.ok(!html.includes('+30.0M'));
+  assert.ok(!html.includes('853M total tokens'));
+  assert.ok(!html.includes('1M/day free pool'));
+  assert.ok(!html.includes('every Base USDC top-up'));
+  assert.ok(!html.includes('all open-weight models'));
   assert.ok(html.includes('qwen-4-35b-a3b-uncensored'));
+  assert.ok(html.includes('deepseek/deepseek-v4.1-flash-uncensored-tee'));
   assert.ok(!html.includes('qwen/qwen4-35b-a3b-uncensored'));
 
   // Verify /plans/ routes all tier CTAs cleanly to /console/balance/?plan=<id> without direct POST subscribe.
@@ -173,6 +178,11 @@ test('tiers, models, workloads, and SSR calculator parity invariants hold', () =
   }
   const pageJs = readFileSync(join(process.cwd(), 'src/plans-page.mjs'), 'utf8');
   assert.ok(!pageJs.includes('/v1/plans/subscribe'));
+
+  // Verify console balance handles server-returned tier and 409 idempotency conflicts.
+  const balanceJs = readFileSync(join(process.cwd(), 'console/views/balance.js'), 'utf8');
+  assert.ok(balanceJs.includes('res?.subscription?.tier'));
+  assert.ok(balanceJs.includes('plan_idempotency_conflict'));
 });
 
 test('Wholesale Pass page and modules contain zero forbidden supplier terms', () => {

@@ -177,7 +177,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       </div>
       <div class="pass-meta-row" data-pass-meta>
         <div class="pass-meta-items">
-          <span data-pass-expiry>30-day Wholesale Pass. 100% of your pass deposit remains spendable as non-expiring universal credits.</span>
+          <span data-pass-expiry>30-day Wholesale Pass. Each activation, renewal, or upgrade commits a fresh Base USDC deposit ($9/$19/$49/$149); 100% remains spendable as non-expiring universal credits.</span>
           <span data-pass-bonus></span>
         </div>
         <div class="row" style="margin:0;">
@@ -440,9 +440,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     const { uncommittedUsd } = parsePlanSummary(lastPlan);
     const shortfall = computeShortfallUsd(tierObj.priceUsd, uncommittedUsd);
     if (shortfall > 0) {
-      copy.textContent = `You need ${formatUsd(shortfall)} more Base USDC deposit to activate ${tierObj.name} (${formatUsd(uncommittedUsd)} uncommitted of ${formatUsd(tierObj.priceUsd)} required). Deposit below first, or confirm once funded. 100% of your pass deposit remains spendable as non-expiring universal credits.`;
+      copy.textContent = `You need ${formatUsd(shortfall)} more uncommitted Base USDC deposit to activate ${tierObj.name} (${formatUsd(uncommittedUsd)} uncommitted of ${formatUsd(tierObj.priceUsd)} required). Previously committed unspent balance stays spendable forever and does not fund a new 30-day cycle. Deposit below first, then confirm.`;
     } else {
-      copy.textContent = `Confirm ${tierObj.name} ($${tierObj.priceUsd} for 30 days) using your uncommitted Base USDC deposit (${formatUsd(uncommittedUsd)} available). 100% of your pass deposit remains spendable as non-expiring universal credits.`;
+      copy.textContent = `Confirm ${tierObj.name} ($${tierObj.priceUsd} for 30 days) by committing ${formatUsd(tierObj.priceUsd)} of your uncommitted Base USDC deposit (${formatUsd(uncommittedUsd)} available). 100% of that deposit remains spendable as non-expiring universal credits across all models.`;
     }
     submitBtn.textContent = `Confirm ${tierObj.shortName} ($${tierObj.priceUsd})`;
     submitBtn.disabled = planInFlight;
@@ -495,11 +495,11 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
 
     const expiryEl = el('pass-expiry');
     if (isActive && formattedDate) {
-      expiryEl.textContent = `Active 30-day Wholesale Pass through ${formattedDate} (manual renewal from Base USDC; auto-renew preference: ${autoRenew ? 'on' : 'off'}).`;
+      expiryEl.textContent = `Active 30-day Wholesale Pass through ${formattedDate}. Each renewal or upgrade commits a fresh Base USDC deposit ($9/$19/$49/$149); previously committed balance stays spendable forever and does not fund a new 30-day cycle (auto-renew preference: ${autoRenew ? 'on' : 'off'}).`;
     } else if (isActive) {
-      expiryEl.textContent = `Active 30-day Wholesale Pass (manual renewal from Base USDC; auto-renew preference: ${autoRenew ? 'on' : 'off'}).`;
+      expiryEl.textContent = `Active 30-day Wholesale Pass. Each renewal or upgrade commits a fresh Base USDC deposit ($9/$19/$49/$149); previously committed balance stays spendable forever and does not fund a new 30-day cycle (auto-renew preference: ${autoRenew ? 'on' : 'off'}).`;
     } else {
-      expiryEl.textContent = '30-day Wholesale Pass. 100% of your pass deposit remains spendable as non-expiring universal credits.';
+      expiryEl.textContent = '30-day Wholesale Pass. Each activation or upgrade commits a fresh Base USDC deposit ($9/$19/$49/$149); 100% remains spendable as non-expiring universal credits, and previously committed balance stays spendable forever without funding a new 30-day cycle.';
     }
 
     const bonusEl = el('pass-bonus');
@@ -969,8 +969,12 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
           clearRequestedPlan();
           planInFlight = false;
           paintPlan(res);
-          sayPass(`${tierObj?.name || 'Wholesale Pass'} active. 100% of your pass deposit remains spendable as non-expiring universal credits.`);
-          toast?.(`${tierObj?.name || 'Wholesale Pass'} activated.`);
+          const serverTierId = String(res?.subscription?.tier || '').trim().toLowerCase();
+          const activeTierLabel = serverTierId
+            ? (WHOLESALE_TIERS.find((t) => t.id === serverTierId)?.name || serverTierId)
+            : (tierObj?.name || 'Wholesale Pass');
+          sayPass(`${activeTierLabel} active. 100% of your committed deposit remains spendable as non-expiring universal credits.`);
+          toast?.(`${activeTierLabel} activated.`);
           await refreshAll();
         })
         .catch((err) => {
@@ -984,13 +988,15 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
               : computeShortfallUsd(tierObj.priceUsd, uncommittedUsd);
             const needed = shortfall > 0 ? shortfall : tierObj.priceUsd;
             amountInput.value = needed.toFixed(2);
-            sayPass(`Insufficient uncommitted Base USDC deposit. Deposit ${formatUsd(needed)} more Base USDC below to activate ${tierObj.name}.`, true);
+            sayPass(`Insufficient uncommitted Base USDC deposit. Deposit ${formatUsd(needed)} more Base USDC below to activate ${tierObj.name} (previously committed balance stays spendable forever but does not fund a new 30-day cycle).`, true);
           } else if (err?.status === 409) {
             pendingConfirmTierId = '';
             if (err?.code === 'plan_downgrade_not_allowed') {
               sayPass('Cannot downgrade while a higher Wholesale Pass tier is active.', true);
             } else if (err?.code === 'plan_already_active') {
               sayPass(`${tierObj?.name || 'This Wholesale Pass'} is already active on your account.`, true);
+            } else if (err?.code === 'plan_idempotency_conflict') {
+              sayPass('Activation request conflicted with a previous attempt. Refresh your pass status and try again.', true);
             } else {
               sayPass(err?.message || 'Wholesale Pass cannot be updated right now.', true);
             }

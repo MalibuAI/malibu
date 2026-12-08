@@ -29,8 +29,8 @@ function initCalculator() {
   const boundlessTokensEl = document.getElementById('calc-boundless-tokens');
   const boundlessMetaEl = document.getElementById('calc-boundless-meta');
   const multiplierEl = document.getElementById('calc-multiplier');
-  const bonusEl = document.getElementById('calc-bonus-pool');
-  const totalWithBonusEl = document.getElementById('calc-total-bonus');
+  const creditBudgetEl = document.getElementById('calc-credit-budget');
+  const paygTokensEl = document.getElementById('calc-payg-tokens');
   const malibuBarEl = document.getElementById('calc-bar-malibu');
   const boundlessBarEl = document.getElementById('calc-bar-boundless');
   const footnoteEl = document.getElementById('calc-mix-footnote');
@@ -74,11 +74,11 @@ function initCalculator() {
         multiplierEl.textContent = `${res.multiplier.toFixed(2)}x ratio · instant uncensored access (no application)`;
       }
     }
-    if (bonusEl) {
-      bonusEl.textContent = `+${formatCompactTokens(res.bonusMonthlyTokens)} / 30d (1M/day included for all accounts)`;
+    if (creditBudgetEl) {
+      creditBudgetEl.textContent = `$${res.budgetUsd} non-expiring universal credits`;
     }
-    if (totalWithBonusEl) {
-      totalWithBonusEl.textContent = `${formatCompactTokens(res.totalWithBonusTokens)} total tokens`;
+    if (paygTokensEl) {
+      paygTokensEl.textContent = `${formatCompactTokens(res.paygTokens)} tokens (${formatBlendedUsd(res.paygBlendedPerM)} / 1M blended)`;
     }
 
     const maxTokens = Math.max(res.malibuTokens, res.boundlessTokens, 1);
@@ -89,7 +89,7 @@ function initCalculator() {
       boundlessBarEl.style.width = `${Math.max(4, Math.min(100, (res.boundlessTokens / maxTokens) * 100)).toFixed(1)}%`;
     }
     if (footnoteEl) {
-      footnoteEl.textContent = `Workload mix: ${res.workload.mixText}. Budget: $${res.budgetUsd} universal credits on ${res.model.name} using live prompt and completion rates. 100% of your pass deposit remains spendable as non-expiring universal credits.`;
+      footnoteEl.textContent = `Workload mix: ${res.workload.mixText}. Budget: $${res.budgetUsd} universal credits on ${res.model.name} (${res.model.apiId}) using live prompt and completion rates. Displays credit-purchased wholesale tokens only; 100% of your pass deposit remains spendable as non-expiring universal credits.`;
     }
     if (ctaEl) {
       ctaEl.setAttribute('href', `/console/balance/?plan=${encodeURIComponent(res.tier.id)}`);

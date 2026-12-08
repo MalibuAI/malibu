@@ -1,8 +1,6 @@
 // Malibu Wholesale Pass canonical tier, rate card, and token calculator data.
 // Rates and model IDs match coordinator/internal/billing/plans.go byte-for-byte.
 
-export const DAILY_FREE_UNCENSORED_TOKENS = 1_000_000;
-
 export const WHOLESALE_TIERS = Object.freeze([
   {
     id: 'starter',
@@ -12,17 +10,15 @@ export const WHOLESALE_TIERS = Object.freeze([
     creditsUsd: 9,
     rateTier: 't1',
     rateTierLabel: 'Wholesale Tier 1',
-    dailyBonusTokens: DAILY_FREE_UNCENSORED_TOKENS,
-    dailyBonusLabel: '1M/day',
     recommended: false,
     badge: 'Tier 1 Rates',
     headlineTokens: '354M',
-    summary: '100% of your $9 pass deposit remains spendable as non-expiring universal credits while unlocking Tier 1 wholesale rates for 30 days.',
+    summary: 'Commit a fresh $9 Base USDC deposit to unlock Tier 1 wholesale rates for 30 days on the 3 covered wholesale models. 100% remains spendable as non-expiring universal credits across all 52+ models.',
     highlights: [
-      '$9 non-expiring universal credits across 52+ models',
-      'Wholesale Tier 1 rates (uncapped for 30 days)',
+      '$9 non-expiring universal credits across all 52+ models',
+      'Wholesale Tier 1 rates on the 3 covered wholesale models (30 days)',
       'DeepSeek V4.1 Flash $0.016 / $0.110 per 1M',
-      '1M free uncensored tokens/day included for all accounts',
+      'DeepSeek V4.1 Uncensored $0.095 / $0.440 · Qwen4-35B $0.095 / $0.450',
     ],
   },
   {
@@ -33,18 +29,15 @@ export const WHOLESALE_TIERS = Object.freeze([
     creditsUsd: 19,
     rateTier: 't2',
     rateTierLabel: 'Wholesale Tier 2',
-    dailyBonusTokens: DAILY_FREE_UNCENSORED_TOKENS,
-    dailyBonusLabel: '1M/day',
     recommended: true,
     badge: 'Most Popular',
     headlineTokens: '823M',
-    summary: '100% of your $19 pass deposit remains spendable as non-expiring universal credits while unlocking Tier 2 wholesale rates for 30 days.',
+    summary: 'Commit a fresh $19 Base USDC deposit to unlock Tier 2 wholesale rates for 30 days on the 3 covered wholesale models. 100% remains spendable as non-expiring universal credits across all 52+ models.',
     highlights: [
-      '$19 non-expiring universal credits across 52+ models',
-      'Wholesale Tier 2 rates (lowest member rates, uncapped for 30 days)',
+      '$19 non-expiring universal credits across all 52+ models',
+      'Wholesale Tier 2 rates on the 3 covered wholesale models (30 days)',
       'DeepSeek V4.1 Flash $0.014 / $0.105 per 1M',
       'DeepSeek V4.1 Uncensored $0.080 / $0.420 · Qwen4-35B $0.082 / $0.280',
-      '1M free uncensored tokens/day included for all accounts',
     ],
   },
   {
@@ -55,17 +48,15 @@ export const WHOLESALE_TIERS = Object.freeze([
     creditsUsd: 49,
     rateTier: 't2',
     rateTierLabel: 'Wholesale Tier 2',
-    dailyBonusTokens: DAILY_FREE_UNCENSORED_TOKENS,
-    dailyBonusLabel: '1M/day',
     recommended: false,
     badge: 'High Volume',
     headlineTokens: '2.12B',
-    summary: '100% of your $49 pass deposit remains spendable as non-expiring universal credits with uncapped Tier 2 wholesale rates for 30 days.',
+    summary: 'Commit a fresh $49 Base USDC deposit to unlock Tier 2 wholesale rates for 30 days on the 3 covered wholesale models. 100% remains spendable as non-expiring universal credits across all 52+ models.',
     highlights: [
-      '$49 non-expiring universal credits across 52+ models',
-      'Wholesale Tier 2 rates (uncapped for 30 days)',
-      'Covers sustained coding and uncensored workloads on one balance',
-      '1M free uncensored tokens/day included for all accounts',
+      '$49 non-expiring universal credits across all 52+ models',
+      'Wholesale Tier 2 rates on the 3 covered wholesale models (30 days)',
+      'Additional prepaid deposits also bill at Tier 2 on those 3 models while active',
+      'Claude, GPT, Gemini, and TEE SKUs bill at standard PAYG with your credits',
     ],
   },
   {
@@ -76,17 +67,15 @@ export const WHOLESALE_TIERS = Object.freeze([
     creditsUsd: 149,
     rateTier: 't2',
     rateTierLabel: 'Wholesale Tier 2',
-    dailyBonusTokens: DAILY_FREE_UNCENSORED_TOKENS,
-    dailyBonusLabel: '1M/day',
     recommended: false,
     badge: 'Founder Support',
     headlineTokens: '6.45B',
-    summary: '100% of your $149 pass deposit remains spendable as non-expiring universal credits with uncapped Tier 2 wholesale rates and direct founder support.',
+    summary: 'Commit a fresh $149 Base USDC deposit to unlock Tier 2 wholesale rates for 30 days on the 3 covered wholesale models plus direct founder support. 100% remains spendable as non-expiring universal credits.',
     highlights: [
-      '$149 non-expiring universal credits across 52+ models',
-      'Wholesale Tier 2 rates (uncapped for 30 days)',
+      '$149 non-expiring universal credits across all 52+ models',
+      'Wholesale Tier 2 rates on the 3 covered wholesale models (30 days)',
       'Direct founder support',
-      '1M free uncensored tokens/day included for all accounts',
+      'Claude, GPT, Gemini, and TEE SKUs bill at standard PAYG with your credits',
     ],
   },
 ]);
@@ -189,8 +178,6 @@ export function computeTokenPower({
   const boundlessTokens = boundlessBlendedPerM > 0 ? (budgetUsd / boundlessBlendedPerM) * 1_000_000 : 0;
   const paygTokens = paygBlendedPerM > 0 ? (budgetUsd / paygBlendedPerM) * 1_000_000 : 0;
 
-  const bonusMonthlyTokens = tier.dailyBonusTokens * 30;
-  const totalWithBonusTokens = malibuTokens + bonusMonthlyTokens;
   const multiplier = boundlessTokens > 0 ? malibuTokens / boundlessTokens : 0;
   const savingsPct = boundlessBlendedPerM > 0
     ? ((boundlessBlendedPerM - malibuBlendedPerM) / boundlessBlendedPerM) * 100
@@ -208,8 +195,6 @@ export function computeTokenPower({
     malibuTokens,
     boundlessTokens,
     paygTokens,
-    bonusMonthlyTokens,
-    totalWithBonusTokens,
     multiplier,
     savingsPct,
   };
