@@ -1,2123 +1,583 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Malibu Affiliate — Earn Lifetime Recurring Base USDC</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#143A45" />
+  <meta name="description" content="Earn up to 20% lifetime commission by referring users to Malibu's uncensored AI inference router. Referred buyers get +10% bonus credit up to $20." />
+
+  <link rel="canonical" href="https://malibu.tech/affiliate/" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Malibu" />
+  <meta property="og:url" content="https://malibu.tech/affiliate/" />
+  <meta property="og:title" content="Malibu Affiliate Program · Up to 20% lifetime commission" />
+  <meta property="og:description" content="Refer anyone to Malibu and earn up to 20% lifetime commission on settled paid usage. Referred accounts get +10% bonus credit up to $20." />
+  <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Malibu Affiliate Program — up to 20% lifetime commission" />
+  <meta property="og:locale" content="en_US" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@malibuonbase" />
+  <meta name="twitter:creator" content="@malibuonbase" />
+  <meta name="twitter:title" content="Malibu Affiliate Program · Up to 20% lifetime commission" />
+  <meta name="twitter:description" content="Earn up to 20% lifetime commission on settled paid AI usage. Referred buyers get +10% bonus inference credit up to $20." />
+  <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+  <meta name="twitter:image:alt" content="Malibu Affiliate Program — up to 20% lifetime commission" />
+
+  <title>Malibu Affiliate Program · Up to 20% lifetime commission</title>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "Malibu Affiliate Program",
+    "url": "https://malibu.tech/affiliate/",
+    "description": "Earn up to 20% lifetime commission in Base USDC by referring developers to Malibu's OpenAI-compatible TEE inference router.",
+    "isPartOf": {
+      "@type": "WebSite",
+      "name": "Malibu",
+      "url": "https://malibu.tech/"
+    }
+  }
+  </script>
+
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <style>
-    :root {
-      --bg-page: #143a45;
-      --bg-deep: #0c3a45;
-      --bg-ink: #101d29;
-      --ink-white: #fafbff;
-      --ink-teal: #60ab9a;
-      --ink-muted: #6a95a0;
-      --coral: #f76b57;
-      --coral-active: #e86856;
-      --coral-icon: #d65b4a;
-      --coral-tint: #ef8170;
-      --gold: #ffc629;
-      --gold-warm: #ffcf42;
-      --mint: #51d9b8;
-      --copied: #36b996;
-      --track-bg: #2c515c;
-      --line-nav: #2d535d;
-      --line-card: #2f5560;
-      --line-grid: #31545e;
-      --line-comp: #355660;
-      --line-footer: #365660;
-      --font-sans: 'Hanken Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-    }
-
-    *, *::before, *::after {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
-
-    html {
-      scroll-behavior: smooth;
-      background-color: var(--bg-page);
-      color: var(--ink-white);
-      font-family: var(--font-sans);
-      -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
-    }
-
-    body {
-      background-color: var(--bg-page);
-      color: var(--ink-white);
-      font-size: 15px;
-      line-height: 23px;
-      overflow-x: hidden;
-    }
-
-    a {
-      color: inherit;
-      text-decoration: none;
-    }
-
-    button {
-      font-family: inherit;
-      cursor: pointer;
-      border: none;
-      background: none;
-    }
-
-    /* Layout containers */
-    .nav-wrap {
-      width: 100%;
-      background-color: var(--bg-deep);
-      border-bottom: 1px solid var(--line-nav);
-    }
-
-    .nav-inner {
-      max-width: 1144px;
-      margin: 0 auto;
-      min-height: 51px;
-      padding: 0 22px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 24px;
-    }
-
-    .brand-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      flex-shrink: 0;
-    }
-
-    .brand-wordmark {
-      font-size: 15px;
-      line-height: 23px;
-      font-weight: 600;
-      color: var(--ink-white);
-      letter-spacing: -0.01em;
-    }
-
-    .nav-right {
-      display: flex;
-      align-items: center;
-      gap: 28px;
-    }
-
-    .nav-links {
-      display: flex;
-      align-items: center;
-      gap: 28px;
-      list-style: none;
-    }
-
-    .nav-links a {
-      font-size: 13px;
-      line-height: 18px;
-      font-weight: 400;
-      color: var(--ink-teal);
-      transition: color 150ms ease;
-    }
-
-    .nav-links a:hover,
-    .nav-links a.active {
-      color: var(--ink-white);
-    }
-
-    .pill-cta {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      height: 42px;
-      padding: 0 20px;
-      border-radius: 28px;
-      background-color: var(--coral);
-      color: var(--bg-ink);
-      font-size: 13px;
-      line-height: 18px;
-      font-weight: 500;
-      transition: background-color 160ms ease, transform 160ms ease;
-      white-space: nowrap;
-    }
-
-    .nav-inner .pill-cta {
-      height: 34px;
-      padding: 0 16px;
-    }
-
-    .pill-cta:hover {
-      background-color: #ff7c69;
-    }
-
-    .pill-cta .arrow-icon {
-      display: inline-flex;
-      transition: transform 160ms ease;
-    }
-
-    .pill-cta:hover .arrow-icon {
-      transform: translate(2px, -2px);
-    }
-
-    .pill-cta.arrow-right:hover .arrow-icon {
-      transform: translateX(3px);
-    }
-
-    .container {
-      max-width: 1104px;
-      margin: 0 auto;
-      padding: 0 24px;
-    }
-
-    /* Hero */
-    .hero-section {
-      position: relative;
-      padding-top: 78px;
-      overflow: hidden;
-    }
-
-    .hero-backdrop {
-      position: absolute;
-      inset: 0 0 auto 0;
-      height: 460px;
-      pointer-events: none;
-      z-index: 0;
-      overflow: hidden;
-    }
-
-    .hero-backdrop img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: center 40%;
-      opacity: 0.11;
-      filter: saturate(0.75) contrast(1.05);
-      mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.35) 55%, transparent 100%);
-      -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.35) 55%, transparent 100%);
-    }
-
-    .hero-inner {
-      position: relative;
-      z-index: 1;
-      text-align: center;
-    }
-
-    .hero-title {
-      font-size: 46px;
-      line-height: 54px;
-      font-weight: 500;
-      letter-spacing: -0.9px;
-      color: var(--ink-white);
-    }
-
-    .hero-title .line-mask {
-      display: block;
-      overflow: hidden;
-    }
-
-    .hero-title .line-inner {
-      display: block;
-      transform: translateY(0);
-      opacity: 1;
-    }
-
-    .hero-lead {
-      max-width: 610px;
-      margin: 18px auto 0;
-      font-size: 16px;
-      line-height: 25px;
-      font-weight: 400;
-      color: var(--ink-teal);
-    }
-
-    .hero-perk {
-      margin: 10px auto 0;
-      font-size: 13px;
-      line-height: 20px;
-      color: var(--ink-white);
-      opacity: 0.9;
-    }
-
-    .hero-perk strong {
-      color: var(--gold);
-      font-weight: 500;
-    }
-
-    .hero-cta-wrap {
-      margin-top: 30px;
-    }
-
-    /* Link Generator Card */
-    .link-card {
-      max-width: 428px;
-      margin: 58px auto 0;
-      background-color: var(--bg-ink);
-      border: 1px solid var(--line-card);
-      border-radius: 12px;
-      padding: 14px;
-      text-align: left;
-    }
-
-    .link-card-label {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 13px;
-      line-height: 20px;
-      font-weight: 400;
-      color: var(--ink-teal);
-      margin-bottom: 10px;
-    }
-
-    .link-card-row {
-      display: flex;
-      align-items: stretch;
-      gap: 14px;
-    }
-
-    .link-field {
-      flex: 1;
-      min-width: 0;
-      height: 42px;
-      background-color: var(--bg-deep);
-      border: 1px solid var(--line-grid);
-      border-radius: 8px;
-      padding: 0 12px;
-      display: flex;
-      align-items: center;
-      overflow: hidden;
-      white-space: nowrap;
-    }
-
-    .link-prefix {
-      font-size: 13px;
-      line-height: 18px;
-      color: var(--ink-teal);
-    }
-
-    .link-code {
-      font-family: var(--font-mono);
-      font-size: 13px;
-      line-height: 18px;
-      letter-spacing: 0.5px;
-      color: var(--ink-white);
-      background: transparent;
-      border: none;
-      outline: none;
-      width: 100%;
-      min-width: 36px;
-    }
-
-    .copy-btn {
-      height: 42px;
-      padding: 0 16px;
-      border-radius: 8px;
-      background-color: var(--coral);
-      color: var(--bg-ink);
-      font-size: 13px;
-      line-height: 18px;
-      font-weight: 500;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      flex-shrink: 0;
-      transition: background-color 140ms ease, color 140ms ease;
-    }
-
-    .copy-btn:hover {
-      background-color: #ff7c69;
-    }
-
-    .copy-btn:active {
-      background-color: #d65b4a;
-    }
-
-    .copy-btn.is-copied {
-      background-color: var(--copied);
-      color: var(--bg-ink);
-    }
-
-    /* Proof Strip */
-    .proof-strip {
-      margin-top: 80px;
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-    }
-
-    .proof-col {
-      border: 1px solid var(--line-nav);
-      padding: 20px 14px;
-      min-height: 126px;
-      text-align: left;
-      background: transparent;
-      position: relative;
-    }
-
-    .proof-head {
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-    }
-
-    .proof-icon {
-      flex-shrink: 0;
-      margin-top: 3px;
-      display: inline-flex;
-    }
-
-    .proof-icon.muted {
-      color: var(--ink-muted);
-    }
-
-    .proof-icon.coral {
-      color: var(--coral-icon);
-    }
-
-    .proof-title {
-      font-size: 16px;
-      line-height: 22px;
-      font-weight: 500;
-      color: var(--ink-white);
-    }
-
-    .proof-desc {
-      margin-top: 10px;
-      font-size: 13px;
-      line-height: 20px;
-      font-weight: 400;
-      color: var(--ink-teal);
-    }
-
-    /* Commission Calculator */
-    .calc-section {
-      margin-top: 96px;
-      display: flex;
-      justify-content: center;
-    }
-
-    .calc-frame {
-      width: 100%;
-      max-width: 454px;
-      background-color: var(--coral);
-      padding: 12px;
-      border-radius: 14px;
-      position: relative;
-    }
-
-    .calc-inner {
-      background-color: var(--bg-deep);
-      border-radius: 12px;
-      overflow: hidden;
-      border: 1px solid var(--line-grid);
-    }
-
-    .calc-top-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      border-bottom: 1px solid var(--line-grid);
-    }
-
-    .calc-top-cell {
-      padding: 12px;
-      border-right: 1px solid var(--line-grid);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 6px;
-      min-width: 0;
-    }
-
-    .calc-top-cell:last-child {
-      border-right: none;
-    }
-
-    .calc-heading {
-      font-size: 16px;
-      line-height: 20px;
-      font-weight: 500;
-      color: var(--ink-white);
-    }
-
-    .calc-top-label {
-      font-size: 12px;
-      line-height: 16px;
-      color: var(--ink-teal);
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      white-space: nowrap;
-    }
-
-    .calc-top-val {
-      font-family: var(--font-mono);
-      font-size: 18px;
-      line-height: 24px;
-      font-weight: 400;
-      color: var(--ink-white);
-      transition: opacity 120ms ease;
-    }
-
-    .calc-top-val.small {
-      font-size: 12px;
-      line-height: 18px;
-      color: var(--mint);
-    }
-
-    .calc-controls {
-      padding: 20px 12px;
-      border-bottom: 1px solid var(--line-grid);
-      display: flex;
-      flex-direction: column;
-      gap: 22px;
-    }
-
-    .slider-row {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .slider-meta {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .slider-label {
-      font-size: 13px;
-      line-height: 18px;
-      font-weight: 400;
-      color: var(--ink-teal);
-    }
-
-    .slider-readout {
-      font-size: 14px;
-      line-height: 18px;
-      font-weight: 400;
-      color: var(--ink-white);
-      font-family: var(--font-mono);
-      text-align: right;
-    }
-
-    .slider-track-wrap {
-      position: relative;
-      height: 20px;
-      display: flex;
-      align-items: center;
-    }
-
-    .slider-track-bg {
-      position: absolute;
-      left: 0;
-      right: 0;
-      height: 4px;
-      border-radius: 2px;
-      background-color: var(--track-bg);
-      pointer-events: none;
-    }
-
-    .slider-track-fill {
-      position: absolute;
-      left: 0;
-      height: 4px;
-      border-radius: 2px;
-      background-color: var(--coral-active);
-      pointer-events: none;
-      transition: width 60ms linear;
-    }
-
-    input[type="range"].malibu-range {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 100%;
-      height: 20px;
-      background: transparent;
-      position: relative;
-      z-index: 2;
-      margin: 0;
-      cursor: pointer;
-    }
-
-    input[type="range"].malibu-range:focus {
-      outline: none;
-    }
-
-    input[type="range"].malibu-range::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 18px;
-      height: 18px;
-      border-radius: 2px;
-      background-color: var(--gold);
-      border: 1px solid var(--bg-ink);
-      cursor: grab;
-    }
-
-    input[type="range"].malibu-range::-webkit-slider-thumb:active {
-      cursor: grabbing;
-    }
-
-    input[type="range"].malibu-range::-moz-range-thumb {
-      width: 18px;
-      height: 18px;
-      border-radius: 2px;
-      background-color: var(--gold);
-      border: 1px solid var(--bg-ink);
-      cursor: grab;
-    }
-
-    .tier-toggle-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .tier-switch {
-      display: inline-flex;
-      background-color: var(--bg-ink);
-      border: 1px solid var(--line-grid);
-      border-radius: 6px;
-      padding: 2px;
-    }
-
-    .tier-switch button {
-      padding: 4px 12px;
-      font-size: 12px;
-      line-height: 16px;
-      color: var(--ink-teal);
-      border-radius: 4px;
-      transition: background-color 140ms ease, color 140ms ease;
-    }
-
-    .tier-switch button.active {
-      background-color: var(--coral);
-      color: var(--bg-ink);
-      font-weight: 500;
-    }
-
-    .calc-earnings {
-      padding: 18px 12px;
-      background-color: var(--bg-deep);
-    }
-
-    .calc-earnings-main {
-      font-size: 16px;
-      line-height: 22px;
-      font-weight: 500;
-      color: var(--ink-white);
-    }
-
-    .calc-earnings-main .mono-val {
-      font-family: var(--font-mono);
-      font-size: 24px;
-      line-height: 30px;
-      font-weight: 400;
-      transition: opacity 120ms ease;
-    }
-
-    .calc-earnings-sub {
-      margin-top: 8px;
-      font-size: 13px;
-      line-height: 20px;
-      color: var(--ink-teal);
-    }
-
-    .calc-earnings-sub .mono-inline {
-      font-family: var(--font-mono);
-      color: var(--ink-white);
-    }
-
-    .calc-payout-line {
-      margin-top: 16px;
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 6px;
-      font-size: 14px;
-      line-height: 20px;
-    }
-
-    .calc-payout-line strong {
-      color: var(--ink-white);
-      font-weight: 500;
-    }
-
-    .calc-payout-line span {
-      color: var(--ink-teal);
-    }
-
-    .calc-disclaimer {
-      margin-top: 10px;
-      font-size: 11px;
-      line-height: 16px;
-      color: var(--ink-muted);
-    }
-
-    /* Section Headings */
-    .section-title {
-      font-size: 36px;
-      line-height: 42px;
-      font-weight: 500;
-      letter-spacing: -0.7px;
-      color: var(--ink-white);
-    }
-
-    /* Comparison Section */
-    .comparison-section {
-      margin-top: 130px;
-    }
-
-    .comparison-grid {
-      margin-top: 66px;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      align-items: stretch;
-    }
-
-    .malibu-col {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      min-height: 382px;
-    }
-
-    .brand-cell {
-      background-color: var(--bg-deep);
-      border: 1px solid var(--line-comp);
-      border-radius: 6px;
-      padding: 28px 20px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      flex: 1;
-    }
-
-    .brand-cell-top {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .brand-cell-name {
-      font-size: 15px;
-      line-height: 23px;
-      font-weight: 600;
-      color: var(--gold-warm);
-    }
-
-    .brand-cell-sub {
-      margin-top: 8px;
-      font-size: 12px;
-      line-height: 18px;
-      color: var(--ink-teal);
-    }
-
-    .advantage-cell {
-      background-color: var(--mint);
-      border-radius: 10px;
-      padding: 20px 14px;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .advantage-title {
-      font-size: 16px;
-      line-height: 22px;
-      font-weight: 500;
-      color: var(--bg-ink);
-    }
-
-    .advantage-desc {
-      margin-top: 10px;
-      font-size: 12px;
-      line-height: 18px;
-      font-weight: 400;
-      color: var(--bg-page);
-    }
-
-    .other-cell {
-      background-color: var(--bg-deep);
-      border: 1px solid var(--line-comp);
-      border-radius: 6px;
-      padding: 20px 14px;
-      min-height: 382px;
-      display: flex;
-      flex-direction: column;
-    }
-
-    .other-title {
-      font-size: 16px;
-      line-height: 22px;
-      font-weight: 500;
-      color: var(--ink-white);
-      margin-bottom: 20px;
-    }
-
-    .other-list {
-      display: flex;
-      flex-direction: column;
-      flex: 1;
-    }
-
-    .other-row {
-      padding: 12px 0;
-      border-top: 1px solid var(--line-grid);
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .other-row:first-child {
-      border-top: none;
-      padding-top: 0;
-    }
-
-    .other-name {
-      font-size: 14px;
-      line-height: 20px;
-      font-weight: 500;
-      color: var(--ink-white);
-    }
-
-    .other-detail {
-      font-size: 14px;
-      line-height: 20px;
-      font-weight: 400;
-      color: var(--ink-teal);
-    }
-
-    /* Tiers Section */
-    .tiers-section {
-      margin-top: 110px;
-    }
-
-    .tiers-grid {
-      margin-top: 66px;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
-
-    .tier-table {
-      background-color: var(--bg-deep);
-      border: 1px solid var(--line-comp);
-      border-radius: 6px;
-      overflow: hidden;
-    }
-
-    .tier-header {
-      padding: 20px 14px;
-      border-bottom: 1px solid var(--line-grid);
-    }
-
-    .tier-name {
-      font-size: 16px;
-      line-height: 22px;
-      font-weight: 500;
-      color: var(--ink-white);
-    }
-
-    .tier-qual {
-      margin-top: 6px;
-      font-size: 12px;
-      line-height: 18px;
-      color: var(--ink-teal);
-    }
-
-    .tier-rows {
-      padding: 0 14px;
-    }
-
-    .tier-row {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 16px;
-      padding: 12px 0;
-      border-bottom: 1px solid var(--line-grid);
-      font-size: 14px;
-      line-height: 20px;
-    }
-
-    .tier-row:last-child {
-      border-bottom: none;
-    }
-
-    .tier-row-label {
-      color: var(--ink-teal);
-    }
-
-    .tier-row-val {
-      color: var(--ink-white);
-      text-align: right;
-    }
-
-    .tier-row-val.mono {
-      font-family: var(--font-mono);
-      font-size: 13px;
-    }
-
-    /* Partner Coral Tint */
-    .tier-table.partner .tier-name,
-    .tier-table.partner .tier-qual,
-    .tier-table.partner .tier-row-label,
-    .tier-table.partner .tier-row-val {
-      color: var(--coral-tint);
-    }
-
-    /* Onboarding Steps */
-    .steps-section {
-      margin-top: 110px;
-    }
-
-    .steps-grid {
-      margin-top: 84px;
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 32px;
-    }
-
-    .step-item {
-      text-align: left;
-    }
-
-    .step-num {
-      font-family: var(--font-mono);
-      font-size: 13px;
-      line-height: 18px;
-      color: var(--ink-teal);
-    }
-
-    .step-title {
-      margin-top: 12px;
-      font-size: 16px;
-      line-height: 22px;
-      font-weight: 500;
-      color: var(--ink-white);
-    }
-
-    .step-desc {
-      margin-top: 10px;
-      font-size: 13px;
-      line-height: 20px;
-      color: var(--ink-teal);
-    }
-
-    /* FAQ Section */
-    .faq-section {
-      margin-top: 120px;
-    }
-
-    .faq-container {
-      max-width: 672px;
-      margin: 0 auto;
-    }
-
-    .faq-list {
-      margin-top: 64px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .faq-item {
-      background-color: var(--bg-deep);
-      border: 1px solid var(--line-grid);
-      border-radius: 6px;
-      transition: border-color 160ms ease;
-    }
-
-    .faq-item:hover,
-    .faq-item.open {
-      border-color: var(--ink-teal);
-    }
-
-    .faq-trigger {
-      width: 100%;
-      min-height: 69px;
-      padding: 22px 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      text-align: left;
-    }
-
-    .faq-question {
-      font-size: 16px;
-      line-height: 22px;
-      font-weight: 500;
-      color: var(--ink-white);
-    }
-
-    .faq-plus {
-      width: 18px;
-      height: 18px;
-      flex-shrink: 0;
-      color: var(--ink-teal);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      transition: transform 200ms ease, color 160ms ease;
-    }
-
-    .faq-item.open .faq-plus {
-      transform: rotate(45deg);
-      color: var(--ink-white);
-    }
-
-    .faq-answer-wrap {
-      display: grid;
-      grid-template-rows: 0fr;
-      transition: grid-template-rows 220ms ease;
-    }
-
-    .faq-item.open .faq-answer-wrap {
-      grid-template-rows: 1fr;
-    }
-
-    .faq-answer-inner {
-      overflow: hidden;
-    }
-
-    .faq-answer {
-      padding: 0 14px 20px;
-      font-size: 14px;
-      line-height: 22px;
-      color: var(--ink-teal);
-    }
-
-    /* Closing CTA */
-    .closing-section {
-      padding: 96px 24px 110px;
-      text-align: center;
-    }
-
-    .closing-desc {
-      max-width: 480px;
-      margin: 18px auto 0;
-      font-size: 14px;
-      line-height: 22px;
-      color: var(--ink-teal);
-    }
-
-    .closing-cta-wrap {
-      margin-top: 30px;
-    }
-
-    /* Footer */
-    .footer-wrap {
-      max-width: 1144px;
-      margin: 0 auto 48px;
-      padding: 0 24px;
-    }
-
-    .footer-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-    }
-
-    .footer-cell {
-      background-color: var(--bg-deep);
-      border: 1px solid var(--line-footer);
-      margin-left: -1px;
-      margin-top: -1px;
-      padding: 20px 14px;
-      min-height: 160px;
-    }
-
-    .footer-heading {
-      font-size: 13px;
-      line-height: 18px;
-      font-weight: 500;
-      color: var(--ink-white);
-      margin-bottom: 22px;
-    }
-
-    .footer-links {
-      list-style: none;
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-    }
-
-    .footer-links a {
-      font-size: 12px;
-      line-height: 16px;
-      color: var(--ink-teal);
-      transition: color 150ms ease;
-    }
-
-    .footer-links a:hover {
-      color: var(--ink-white);
-    }
-
-    .footer-brand-cell {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-    }
-
-    .footer-credit {
-      margin-top: 14px;
-      font-size: 11px;
-      line-height: 16px;
-      color: var(--ink-teal);
-    }
-
-    .footer-socials {
-      margin-top: 14px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 16px;
-    }
-
-    .footer-socials a {
-      font-family: var(--font-mono);
-      font-size: 13px;
-      line-height: 18px;
-      color: var(--ink-white);
-      transition: color 150ms ease;
-    }
-
-    .footer-socials a:hover {
-      color: var(--gold);
-    }
-
-    /* Motion states (progressive enhancement) */
-    .js-ready .hero-title .line-inner {
-      transform: translateY(105%);
-      opacity: 0;
-      transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1), opacity 500ms ease;
-    }
-
-    .js-ready .hero-title.is-visible .line-inner {
-      transform: translateY(0);
-      opacity: 1;
-    }
-
-    .js-ready .hero-title.is-visible .line-2 {
-      transition-delay: 90ms;
-    }
-
-    .js-ready .hero-fade {
-      opacity: 0;
-      transform: translateY(6px);
-      transition: opacity 420ms ease, transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .js-ready .hero-fade.is-visible {
-      opacity: 1;
-      transform: translateY(0);
-    }
-
-    .js-ready .link-card {
-      opacity: 0;
-      transform: translateY(8px);
-      transition: opacity 400ms ease, transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .js-ready .link-card.is-visible {
-      opacity: 1;
-      transform: translateY(0);
-    }
-
-    .js-ready .proof-col {
-      opacity: 0;
-      transform: translateY(6px);
-      transition: opacity 450ms ease, transform 450ms cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .js-ready .proof-col.is-visible {
-      opacity: 1;
-      transform: translateY(0);
-    }
-
-    .js-ready .reveal-up {
-      opacity: 0;
-      transform: translateY(8px);
-      transition: opacity 420ms ease, transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .js-ready .reveal-up.is-visible {
-      opacity: 1;
-      transform: translateY(0);
-    }
-
-    .js-ready .advantage-cell {
-      clip-path: inset(0 100% 0 0);
-      transition: clip-path 450ms cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    .js-ready .advantage-cell.is-visible {
-      clip-path: inset(0 0 0 0);
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      html {
-        scroll-behavior: auto;
-      }
-      .js-ready .hero-title .line-inner,
-      .js-ready .hero-fade,
-      .js-ready .link-card,
-      .js-ready .proof-col,
-      .js-ready .reveal-up,
-      .js-ready .advantage-cell {
-        opacity: 1 !important;
-        transform: none !important;
-        clip-path: none !important;
-        transition: none !important;
-      }
-    }
-
-    /* Responsive */
-    @media (max-width: 1024px) {
-      .nav-links {
-        gap: 18px;
-      }
-      .nav-right {
-        gap: 18px;
-      }
-      .proof-strip {
-        grid-template-columns: repeat(2, 1fr);
-      }
-      .comparison-grid,
-      .tiers-grid {
-        grid-template-columns: 1fr;
-        gap: 16px;
-      }
-      .malibu-col,
-      .other-cell {
-        min-height: auto;
-      }
-      .steps-grid {
-        grid-template-columns: 1fr;
-        gap: 28px;
-      }
-      .footer-grid {
-        grid-template-columns: repeat(2, 1fr);
-      }
-    }
-
-    @media (max-width: 700px) {
-      .nav-inner {
-        flex-wrap: wrap;
-        padding: 10px 16px;
-        gap: 10px;
-      }
-      .nav-right {
-        display: contents;
-      }
-      .brand-link {
-        order: 1;
-      }
-      .nav-inner .pill-cta {
-        order: 2;
-        height: 32px;
-        padding: 0 12px;
-        font-size: 12px;
-      }
-      .nav-links {
-        order: 3;
-        width: 100%;
-        justify-content: space-between;
-        gap: 8px;
-        padding-top: 6px;
-        border-top: 1px solid var(--line-nav);
-      }
-      .nav-links a {
-        font-size: 11px;
-      }
-      .hero-section {
-        padding-top: 52px;
-      }
-      .hero-title {
-        font-size: 34px;
-        line-height: 40px;
-      }
-      .section-title {
-        font-size: 28px;
-        line-height: 34px;
-      }
-      .link-card-row {
-        flex-direction: column;
-      }
-      .copy-btn {
-        width: 100%;
-      }
-      .calc-top-grid {
-        grid-template-columns: repeat(2, 1fr);
-      }
-      .calc-top-cell:nth-child(2) {
-        border-right: none;
-      }
-      .calc-top-cell:nth-child(1),
-      .calc-top-cell:nth-child(2) {
-        border-bottom: 1px solid var(--line-grid);
-      }
-      .proof-strip {
-        grid-template-columns: 1fr;
-      }
-      .footer-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-  </style>
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" href="/favicon.png" type="image/png" sizes="512x512" />
+  <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+  <link rel="apple-touch-icon" href="/favicon-192.png" />
+  <link rel="stylesheet" href="/src/styles.css" />
+  <link rel="stylesheet" href="/src/affiliate.css" />
 </head>
 <body>
 
-  <!-- Navigation -->
-  <header class="nav-wrap">
-    <nav class="nav-inner" aria-label="Primary">
-      <a href="/" class="brand-link" aria-label="Malibu home">
-        <svg width="26" height="19" viewBox="0 0 26 19" fill="none" aria-hidden="true">
-          <g fill="#f76b57">
-            <path d="M7.5 18C7.5 14.96 9.96 12.5 13 12.5C16.04 12.5 18.5 14.96 18.5 18H7.5Z" />
-            <polygon points="13,1 12.1,10.5 13.9,10.5" />
-            <polygon points="9.2,1.6 10.6,10.7 12.1,10.3" />
-            <polygon points="16.8,1.6 13.9,10.3 15.4,10.7" />
-            <polygon points="5.6,3.4 9.2,11.3 10.5,10.6" />
-            <polygon points="20.4,3.4 15.5,10.6 16.8,11.3" />
-            <polygon points="2.7,6.3 8.0,12.2 9.1,11.3" />
-            <polygon points="23.3,6.3 16.9,11.3 18.0,12.2" />
-            <polygon points="0.9,10.1 7.2,13.6 8.0,12.5" />
-            <polygon points="25.1,10.1 18.0,12.5 18.8,13.6" />
-            <polygon points="0.2,14.2 6.8,15.4 7.3,14.2" />
-            <polygon points="25.8,14.2 18.7,14.2 19.2,15.4" />
-            <polygon points="0,18 6.8,17.2 6.8,18" />
-            <polygon points="26,18 19.2,17.2 19.2,18" />
-          </g>
-        </svg>
-        <span class="brand-wordmark">malibu</span>
-      </a>
+<a href="#main-content" class="skip-link">Skip to content</a>
 
-      <div class="nav-right">
-        <ul class="nav-links">
-          <li><a href="/models/">Models</a></li>
-          <li><a href="/console/">Console</a></li>
-          <li><a href="https://malibu.tech/docs">Docs</a></li>
-          <li><a href="/network/">Network</a></li>
-          <li><a href="#top" class="active">Affiliate</a></li>
-        </ul>
-        <a href="/console/?view=affiliates" class="pill-cta">
-          <span>Open Console</span>
-          <span class="arrow-icon" aria-hidden="true">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="7" y1="17" x2="17" y2="7"></line>
-              <polyline points="7 7 17 7 17 17"></polyline>
-            </svg>
-          </span>
-        </a>
-      </div>
-    </nav>
-  </header>
+<nav data-nav-pill aria-label="Primary navigation" style="position: fixed; top: 22px; left: 50%; transform: translateX(-50%); z-index: 100; display: flex; align-items: center; gap: 28px; height: 56px; padding: 0 10px 0 20px; background: #143A45; border-radius: 9999px; box-shadow: 0 18px 50px -22px rgba(20, 58, 69,0.55), 0 2px 6px rgba(20, 58, 69,0.18);">
+  <a href="/" class="brand-lockup" style="padding-right: 10px; border-right: 1px solid var(--ice-white-12);">
+    <span class="brand-mark-circle">
+      <img src="/logo-mark.png" width="28" height="28" alt="" aria-hidden="true" />
+    </span>
+    <span class="brand-wordmark">Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span></span>
+  </a>
+  <button type="button" data-nav-toggle aria-expanded="false" aria-controls="site-nav-menu" aria-label="Menu" class="nav-toggle">
+    <svg width="18" height="14" viewBox="0 0 18 14" fill="none" aria-hidden="true"><path d="M1 1 H17 M1 7 H17 M1 13 H17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+  </button>
+  <div data-nav-menu id="site-nav-menu" class="nav-menu">
+    <div class="nav-links" style="display: flex; align-items: center; gap: 22px; font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; color: rgba(250, 251, 255,0.78);">
+      <a href="/models/">Models</a>
+      <a href="/console/">Console</a>
+      <a href="https://malibu.tech/docs">Docs</a>
+      <a href="/network/">Network</a>
+      <a href="/host/">Host a Mac</a>
+    </div>
+    <a href="/console/keys/" class="nav-cta">
+      Get API key
+      <svg width="11" height="8" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>
+  </div>
+</nav>
 
-  <main id="top">
-    <!-- Hero Section -->
-    <section class="hero-section">
-      <div class="hero-backdrop" aria-hidden="true">
+<main id="main-content" class="aff-main">
+
+  <!-- HERO -->
+  <section id="top" class="aff-hero" data-screen-label="Affiliate Hero">
+    <div class="aff-hero-media" aria-hidden="true">
+      <picture>
+        <source srcset="/images/brand/hero-malibu-bay.avif" type="image/avif" />
+        <source srcset="/images/brand/hero-malibu-bay.webp" type="image/webp" />
         <img src="/images/brand/hero-malibu-bay.png" alt="" />
-      </div>
+      </picture>
+    </div>
+    <div class="aff-hero-scrim" aria-hidden="true"></div>
+    <div class="section-grain" aria-hidden="true"></div>
 
-      <div class="container hero-inner">
-        <h1 class="hero-title" id="hero-title">
-          <span class="line-mask"><span class="line-inner line-1">Earn lifetime recurring</span></span>
-          <span class="line-mask"><span class="line-inner line-2">Base USDC on every request</span></span>
-        </h1>
-
-        <p class="hero-lead hero-fade">
-          Share your link. When a buyer signs up and makes paid API calls through it, you earn a cut of their spend — paid in Base USDC, for as long as they stay active.
-        </p>
-
-        <p class="hero-perk hero-fade">
-          Double-sided buyer perk: referred developers get <strong>+10% bonus inference credit</strong> (up to $20) on their first Base USDC deposit.
-        </p>
-
-        <div class="hero-cta-wrap hero-fade">
-          <a href="#link-generator" class="pill-cta">Get Your Affiliate Link</a>
-        </div>
-
-        <!-- Instant 1-Click Referral Link Generator Card -->
-        <div class="link-card" id="link-generator">
-          <div class="link-card-label">
-            <span>Your affiliate link</span>
-            <span>Instant 1-click copy</span>
+    <div class="aff-container">
+      <div class="aff-hero-grid">
+        <div>
+          <div class="aff-kicker">Affiliate Program</div>
+          <h1 class="aff-hero-h1">Earn up to 20% lifetime commission.</h1>
+          <p class="aff-hero-sub">
+            Refer anyone to Malibu and earn recurring payouts on their settled paid usage for as long as their account stays active.
+          </p>
+          <div class="aff-perk-callout">
+            <span class="aff-perk-dot" aria-hidden="true"></span>
+            <span>Referred accounts receive <strong>+10% bonus inference credit (up to $20)</strong> on their first deposit.</span>
           </div>
-          <div class="link-card-row">
-            <div class="link-field">
-              <span class="link-prefix">malibu.tech/?ref=</span>
-              <input
-                type="text"
-                id="ref-code-input"
-                class="link-code"
-                value="drj"
-                aria-label="Referral code"
-                spellcheck="false"
-                autocomplete="off"
-              />
-            </div>
-            <button type="button" class="copy-btn" id="copy-link-btn">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-              </svg>
-              <span id="copy-btn-label">Copy link</span>
-            </button>
+          <div class="aff-hero-actions">
+            <a id="hero-primary-cta" href="/console/?view=affiliates" class="aff-btn-primary">
+              Get your referral link →
+            </a>
+            <a href="#calculator" class="aff-btn-ghost">
+              Estimate monthly payout ↓
+            </a>
           </div>
         </div>
 
-        <!-- Proof Strip -->
-        <div class="proof-strip" id="proof-strip">
-          <div class="proof-col">
-            <div class="proof-head">
-              <span class="proof-icon muted" aria-hidden="true">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                </svg>
-              </span>
-              <h2 class="proof-title">90-day first-touch cookie</h2>
-            </div>
-            <p class="proof-desc">First-touch attribution, no race to the bottom</p>
+        <!-- STATE-AWARE REFERRAL LINK CONSOLE -->
+        <aside id="aff-link-console" class="aff-link-console" data-auth-state="signed-out" aria-label="Referral link console">
+          <div class="aff-link-console-head">
+            <span class="aff-console-label">Your Referral Link</span>
+            <span class="aff-status-pill" data-state-signed-out>Sign in required</span>
+            <span id="ref-tier-badge" class="aff-status-pill aff-status-pill--active" data-state-signed-in>Starter · 10%</span>
           </div>
 
-          <div class="proof-col">
-            <div class="proof-head">
-              <span class="proof-icon coral" aria-hidden="true">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="12" r="9"></circle>
-                  <circle cx="12" cy="12" r="4"></circle>
-                  <line x1="12" y1="2" x2="12" y2="5"></line>
-                  <line x1="12" y1="19" x2="12" y2="22"></line>
-                </svg>
-              </span>
-              <h2 class="proof-title">Paid API spend only</h2>
+          <div data-state-signed-out>
+            <div class="aff-url-box aff-url-box--preview" aria-label="Referral link preview">
+              <span class="aff-url-prefix">malibu.tech/?ref=</span><span class="aff-url-placeholder">your-handle</span>
             </div>
-            <p class="proof-desc">Free quota and bonus credits never pay affiliate commissions</p>
-          </div>
-
-          <div class="proof-col">
-            <div class="proof-head">
-              <span class="proof-icon coral" aria-hidden="true">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="12" r="9"></circle>
-                  <path d="M14.5 9.5a2.5 2.5 0 0 0-5 0c0 2 5 2 5 4.5a2.5 2.5 0 0 1-5 0"></path>
-                  <line x1="12" y1="6" x2="12" y2="18"></line>
-                </svg>
-              </span>
-              <h2 class="proof-title">Instant link, no application</h2>
-            </div>
-            <p class="proof-desc">Sign in, copy your link, start sharing today — paid in real Base USDC</p>
-          </div>
-
-          <div class="proof-col">
-            <div class="proof-head">
-              <span class="proof-icon coral" aria-hidden="true">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="9" cy="8" r="4"></circle>
-                  <path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"></path>
-                  <polyline points="16 11 18 13 22 9"></polyline>
-                </svg>
-              </span>
-              <h2 class="proof-title">7-day settlement hold</h2>
-            </div>
-            <p class="proof-desc">Standard fraud hold, then payouts land in your Base wallet</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Interactive Commission Calculator -->
-    <section class="container calc-section" id="calculator" aria-label="Commission calculator">
-      <div class="calc-frame reveal-up">
-        <div class="calc-inner">
-          <!-- Top 4-cell summary -->
-          <div class="calc-top-grid">
-            <div class="calc-top-cell">
-              <div class="calc-heading">Estimate your<br />affiliate earnings</div>
-            </div>
-            <div class="calc-top-cell">
-              <div class="calc-top-label">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#51d9b8" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <circle cx="12" cy="12" r="9"></circle>
-                  <path d="M14.5 9.5a2.5 2.5 0 0 0-5 0c0 2 5 2 5 4.5a2.5 2.5 0 0 1-5 0"></path>
-                  <line x1="12" y1="6" x2="12" y2="18"></line>
-                </svg>
-                <span>Base USDC</span>
-              </div>
-              <div class="calc-top-val" id="calc-top-mo">$2,400</div>
-            </div>
-            <div class="calc-top-cell">
-              <div class="calc-top-label">annualized</div>
-              <div class="calc-top-val" id="calc-top-yr">$28,800</div>
-            </div>
-            <div class="calc-top-cell">
-              <div class="calc-top-label">≈ API credit</div>
-              <div class="calc-top-val small" id="calc-top-bonus">+$240 /mo</div>
-            </div>
-          </div>
-
-          <!-- Controls -->
-          <div class="calc-controls">
-            <div class="slider-row">
-              <div class="slider-meta">
-                <label for="slider-users" class="slider-label">Active Paying Referrals</label>
-                <span class="slider-readout" id="readout-users">100 users</span>
-              </div>
-              <div class="slider-track-wrap">
-                <div class="slider-track-bg"></div>
-                <div class="slider-track-fill" id="fill-users" style="width: 39.7%;"></div>
-                <input type="range" id="slider-users" class="malibu-range" min="1" max="250" step="1" value="100" />
-              </div>
-            </div>
-
-            <div class="slider-row">
-              <div class="slider-meta">
-                <label for="slider-spend" class="slider-label">Average Monthly Paid API Spend / user</label>
-                <span class="slider-readout" id="readout-spend">$120 / user / mo</span>
-              </div>
-              <div class="slider-track-wrap">
-                <div class="slider-track-bg"></div>
-                <div class="slider-track-fill" id="fill-spend" style="width: 5.5%;"></div>
-                <input type="range" id="slider-spend" class="malibu-range" min="10" max="2000" step="10" value="120" />
-              </div>
-            </div>
-
-            <div class="slider-row">
-              <div class="slider-meta">
-                <label for="slider-mix" class="slider-label">Model Mix (Fleet vs Routed)</label>
-                <span class="slider-readout" id="readout-mix">100% Fleet</span>
-              </div>
-              <div class="slider-track-wrap">
-                <div class="slider-track-bg"></div>
-                <div class="slider-track-fill" id="fill-mix" style="width: 0%;"></div>
-                <input type="range" id="slider-mix" class="malibu-range" min="0" max="100" step="10" value="0" />
-              </div>
-            </div>
-
-            <div class="tier-toggle-row">
-              <span class="slider-label">Commission Tier</span>
-              <div class="tier-switch" role="group" aria-label="Select commission tier">
-                <button type="button" id="tier-btn-starter" data-tier="starter">Starter (10% / 5%)</button>
-                <button type="button" id="tier-btn-partner" data-tier="partner" class="active">Partner (20% / 10%)</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Earnings readout -->
-          <div class="calc-earnings">
-            <div class="calc-earnings-main">
-              ≈ <span class="mono-val" id="calc-main-mo">$2,400</span> / month
-            </div>
-            <div class="calc-earnings-sub">
-              ≈ <span class="mono-inline" id="calc-main-yr">$28,800</span> / year · Illustrative rate: <span class="mono-inline" id="calc-main-rate">20.0%</span> effective revshare
-            </div>
-            <div class="calc-payout-line">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#51d9b8" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="9"></circle>
-                <path d="M14.5 9.5a2.5 2.5 0 0 0-5 0c0 2 5 2 5 4.5a2.5 2.5 0 0 1-5 0"></path>
-                <line x1="12" y1="6" x2="12" y2="18"></line>
-              </svg>
-              <strong>Pay in Base USDC</strong>
-              <span>or convert to <strong id="calc-credit-total">$2,640 / mo</strong> (+10% API credit)</span>
-            </div>
-            <p class="calc-disclaimer">Illustrative calculation based on settled paid API usage only. Actual commissions depend on referred user activity.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Comparison Section -->
-    <section class="container comparison-section" id="comparison">
-      <h2 class="section-title">Why creators &amp; builders refer<br />traffic to Malibu</h2>
-
-      <div class="comparison-grid">
-        <div class="malibu-col">
-          <div class="brand-cell">
-            <div class="brand-cell-top">
-              <svg width="22" height="16" viewBox="0 0 26 19" fill="none" aria-hidden="true">
-                <g fill="#ffcf42">
-                  <path d="M7.5 18C7.5 14.96 9.96 12.5 13 12.5C16.04 12.5 18.5 14.96 18.5 18H7.5Z" />
-                  <polygon points="13,1 12.1,10.5 13.9,10.5" />
-                  <polygon points="9.2,1.6 10.6,10.7 12.1,10.3" />
-                  <polygon points="16.8,1.6 13.9,10.3 15.4,10.7" />
-                  <polygon points="5.6,3.4 9.2,11.3 10.5,10.6" />
-                  <polygon points="20.4,3.4 15.5,10.6 16.8,11.3" />
-                  <polygon points="2.7,6.3 8.0,12.2 9.1,11.3" />
-                  <polygon points="23.3,6.3 16.9,11.3 18.0,12.2" />
-                  <polygon points="0.9,10.1 7.2,13.6 8.0,12.5" />
-                  <polygon points="25.1,10.1 18.0,12.5 18.8,13.6" />
-                  <polygon points="0.2,14.2 6.8,15.4 7.3,14.2" />
-                  <polygon points="25.8,14.2 18.7,14.2 19.2,15.4" />
-                  <polygon points="0,18 6.8,17.2 6.8,18" />
-                  <polygon points="26,18 19.2,17.2 19.2,18" />
-                </g>
-              </svg>
-              <span class="brand-cell-name">malibu</span>
-            </div>
-            <p class="brand-cell-sub">built on<br />Apple Silicon + NVIDIA TEE nodes</p>
-          </div>
-
-          <div class="advantage-cell">
-            <h3 class="advantage-title">Lifetime Base USDC revshare on paid API spend</h3>
-            <p class="advantage-desc">
-              Share your link. When a buyer signs up and makes paid API calls through it, you earn a cut of their spend — paid in Base USDC, for as long as they stay active.
+            <a href="/console/?view=affiliates" class="aff-btn-primary aff-link-console-cta">
+              Sign in to get your link →
+            </a>
+            <p class="aff-link-console-meta">
+              Activated immediately on sign-in with zero application process. Unlock a custom vanity slug automatically at 5 paying referrals.
             </p>
           </div>
-        </div>
 
-        <div class="other-cell">
-          <h3 class="other-title">Other platforms</h3>
-          <div class="other-list">
-            <div class="other-row">
-              <div class="other-name">Other AI inference APIs</div>
-              <div class="other-detail">Public affiliate commission: $0</div>
+          <div data-state-signed-in>
+            <div class="aff-url-box">
+              <span class="aff-url-prefix">malibu.tech/?ref=</span>
+              <input id="ref-code-input" class="aff-url-live-input" type="text" readonly aria-label="Your active referral slug" value="" />
             </div>
-            <div class="other-row">
-              <div class="other-name">Replit</div>
-              <div class="other-detail">Referrals pay store credit only — not Base USDC</div>
-            </div>
-            <div class="other-row">
-              <div class="other-name">RunPod</div>
-              <div class="other-detail">25-user minimum gate, 6-month cap</div>
-            </div>
-            <div class="other-row">
-              <div class="other-name">ElevenLabs, Lovable</div>
-              <div class="other-detail">12-month cap, not lifetime</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Tiers Section -->
-    <section class="container tiers-section" id="tiers">
-      <h2 class="section-title">One link. Two tiers.</h2>
-
-      <div class="tiers-grid">
-        <!-- Starter Tier -->
-        <div class="tier-table reveal-up">
-          <div class="tier-header">
-            <h3 class="tier-name">Starter</h3>
-            <p class="tier-qual">Any signed-in account</p>
-          </div>
-          <div class="tier-rows">
-            <div class="tier-row">
-              <span class="tier-row-label">Fleet Models revshare</span>
-              <span class="tier-row-val mono">10%</span>
-            </div>
-            <div class="tier-row">
-              <span class="tier-row-label">Routed Models revshare</span>
-              <span class="tier-row-val mono">5%</span>
-            </div>
-            <div class="tier-row">
-              <span class="tier-row-label">Link</span>
-              <span class="tier-row-val">Auto-generated on sign-in</span>
-            </div>
-            <div class="tier-row">
-              <span class="tier-row-label">Payout</span>
-              <span class="tier-row-val">Base USDC on Base</span>
-            </div>
-            <div class="tier-row">
-              <span class="tier-row-label">Minimum payout</span>
-              <span class="tier-row-val mono">$10 Base USDC</span>
-            </div>
-            <div class="tier-row">
-              <span class="tier-row-label">Credit conversion</span>
-              <span class="tier-row-val">+10% API credit option</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Partner Tier -->
-        <div class="tier-table partner reveal-up">
-          <div class="tier-header">
-            <h3 class="tier-name">Partner</h3>
-            <p class="tier-qual">Unlocked at ≥ 5 active paying referrals</p>
-          </div>
-          <div class="tier-rows">
-            <div class="tier-row">
-              <span class="tier-row-label">Fleet Models revshare</span>
-              <span class="tier-row-val mono">20%</span>
-            </div>
-            <div class="tier-row">
-              <span class="tier-row-label">Routed Models revshare</span>
-              <span class="tier-row-val">10% (capped ≤ 50% net margin)</span>
-            </div>
-            <div class="tier-row">
-              <span class="tier-row-label">Link</span>
-              <span class="tier-row-val">Custom vanity slug (e.g., malibu.tech/?ref=drj)</span>
-            </div>
-            <div class="tier-row">
-              <span class="tier-row-label">Payout</span>
-              <span class="tier-row-val">Base USDC on Base</span>
-            </div>
-            <div class="tier-row">
-              <span class="tier-row-label">Minimum payout</span>
-              <span class="tier-row-val mono">$10 Base USDC</span>
-            </div>
-            <div class="tier-row">
-              <span class="tier-row-label">Credit conversion</span>
-              <span class="tier-row-val">+10% API credit option</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Onboarding Steps -->
-    <section class="container steps-section" id="onboarding">
-      <h2 class="section-title">Start earning in under a minute</h2>
-
-      <div class="steps-grid">
-        <div class="step-item reveal-up">
-          <div class="step-num">01</div>
-          <h3 class="step-title">Sign in to Malibu</h3>
-          <p class="step-desc">Authenticate with your existing account.</p>
-        </div>
-
-        <div class="step-item reveal-up">
-          <div class="step-num">02</div>
-          <h3 class="step-title">Copy your link</h3>
-          <p class="step-desc">Your unique malibu.tech/?ref=... URL appears instantly.</p>
-        </div>
-
-        <div class="step-item reveal-up">
-          <div class="step-num">03</div>
-          <h3 class="step-title">Share it</h3>
-          <p class="step-desc">Drop it in your bio, docs, or API tutorials.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- FAQ Section -->
-    <section class="container faq-section" id="faq">
-      <div class="faq-container">
-        <h2 class="section-title">Frequently asked questions</h2>
-
-        <div class="faq-list">
-          <div class="faq-item">
-            <button type="button" class="faq-trigger" aria-expanded="false">
-              <span class="faq-question">What does “paid spend only” mean?</span>
-              <span class="faq-plus" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
-                  <line x1="12" y1="5" x2="12" y2="19"></line>
-                  <line x1="5" y1="12" x2="19" y2="12"></line>
-                </svg>
-              </span>
+            <button id="ref-copy-btn" type="button" class="aff-btn-primary aff-link-console-cta" aria-live="polite">
+              Copy referral link
             </button>
-            <div class="faq-answer-wrap">
-              <div class="faq-answer-inner">
-                <p class="faq-answer">Commissions accrue strictly on settled, paid API requests funded by real deposits. Free 100k/day quota usage, promotional grants, and +10% bonus inference credits pay $0 in affiliate commission.</p>
-              </div>
-            </div>
+            <p class="aff-link-console-meta">
+              Track live clicks, attribution, and cleared payouts in the <a href="/console/?view=affiliates">Affiliate Console →</a>
+            </p>
           </div>
+        </aside>
+      </div>
+    </div>
+  </section>
 
-          <div class="faq-item">
-            <button type="button" class="faq-trigger" aria-expanded="false">
-              <span class="faq-question">How is attribution tracked?</span>
-              <span class="faq-plus" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
-                  <line x1="12" y1="5" x2="12" y2="19"></line>
-                  <line x1="5" y1="12" x2="19" y2="12"></line>
-                </svg>
-              </span>
-            </button>
-            <div class="faq-answer-wrap">
-              <div class="faq-answer-inner">
-                <p class="faq-answer">Malibu uses a 90-day first-touch cookie. The first referral link a visitor clicks sets their attribution for 90 days, so subsequent clicks cannot overwrite your credit. Once they sign up, the link is bound to their account for life.</p>
-              </div>
-            </div>
-          </div>
-
-          <div class="faq-item">
-            <button type="button" class="faq-trigger" aria-expanded="false">
-              <span class="faq-question">What prevents self-referral abuse?</span>
-              <span class="faq-plus" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
-                  <line x1="12" y1="5" x2="12" y2="19"></line>
-                  <line x1="5" y1="12" x2="19" y2="12"></line>
-                </svg>
-              </span>
-            </button>
-            <div class="faq-answer-wrap">
-              <div class="faq-answer-inner">
-                <p class="faq-answer">Self-referrals are automatically blocked across shared account IDs, linked GitHub identities, Base deposit wallets, and bound EIP-712 payout wallets. Accounts attempting circular self-referrals forfeit unpaid commissions.</p>
-              </div>
-            </div>
-          </div>
-
-          <div class="faq-item">
-            <button type="button" class="faq-trigger" aria-expanded="false">
-              <span class="faq-question">When do I get paid?</span>
-              <span class="faq-plus" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
-                  <line x1="12" y1="5" x2="12" y2="19"></line>
-                  <line x1="5" y1="12" x2="19" y2="12"></line>
-                </svg>
-              </span>
-            </button>
-            <div class="faq-answer-wrap">
-              <div class="faq-answer-inner">
-                <p class="faq-answer">Once your cleared balance reaches the $10 Base USDC minimum after the 7-day settlement hold, you can withdraw directly to your Base wallet from the Malibu Console.</p>
-              </div>
-            </div>
-          </div>
-
-          <div class="faq-item">
-            <button type="button" class="faq-trigger" aria-expanded="false">
-              <span class="faq-question">Do free-tier users generate commissions?</span>
-              <span class="faq-plus" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
-                  <line x1="12" y1="5" x2="12" y2="19"></line>
-                  <line x1="5" y1="12" x2="19" y2="12"></line>
-                </svg>
-              </span>
-            </button>
-            <div class="faq-answer-wrap">
-              <div class="faq-answer-inner">
-                <p class="faq-answer">No. Free-tier requests (including the 100k/day free quota) generate $0 commission. As soon as a referred user deposits Base USDC and makes paid API calls, your revshare begins automatically.</p>
-              </div>
-            </div>
-          </div>
-
-          <div class="faq-item">
-            <button type="button" class="faq-trigger" aria-expanded="false">
-              <span class="faq-question">What is the 7-day settlement hold?</span>
-              <span class="faq-plus" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
-                  <line x1="12" y1="5" x2="12" y2="19"></line>
-                  <line x1="5" y1="12" x2="19" y2="12"></line>
-                </svg>
-              </span>
-            </button>
-            <div class="faq-answer-wrap">
-              <div class="faq-answer-inner">
-                <p class="faq-answer">Each day’s accrued commissions enter a 7-day settlement window to verify settled usage and clear any disputes or self-referral checks before moving to your withdrawable Base USDC balance.</p>
-              </div>
-            </div>
-          </div>
-
-          <div class="faq-item">
-            <button type="button" class="faq-trigger" aria-expanded="false">
-              <span class="faq-question">What’s the difference between Starter and Partner?</span>
-              <span class="faq-plus" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
-                  <line x1="12" y1="5" x2="12" y2="19"></line>
-                  <line x1="5" y1="12" x2="19" y2="12"></line>
-                </svg>
-              </span>
-            </button>
-            <div class="faq-answer-wrap">
-              <div class="faq-answer-inner">
-                <p class="faq-answer">Starter is active immediately for every signed-in account at 10% on Fleet models and 5% on Routed models. Once you have at least 5 active paying referrals, you unlock Partner automatically: 20% on Fleet models, 10% on Routed models (capped at ≤ 50% net margin), and a custom vanity slug like malibu.tech/?ref=drj.</p>
-              </div>
-            </div>
-          </div>
-
-          <div class="faq-item">
-            <button type="button" class="faq-trigger" aria-expanded="false">
-              <span class="faq-question">Can I convert commissions to API credits instead of USDC?</span>
-              <span class="faq-plus" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
-                  <line x1="12" y1="5" x2="12" y2="19"></line>
-                  <line x1="5" y1="12" x2="19" y2="12"></line>
-                </svg>
-              </span>
-            </button>
-            <div class="faq-answer-wrap">
-              <div class="faq-answer-inner">
-                <p class="faq-answer">Yes. Inside the Malibu Console, you can convert any cleared commission balance into Malibu API inference credit at a +10% bonus rate instead of withdrawing Base USDC.</p>
-              </div>
-            </div>
-          </div>
+  <!-- 4-COLUMN PROOF STRIP -->
+  <section class="aff-proof-band" aria-label="Program rules">
+    <div class="aff-container">
+      <div class="aff-proof-grid">
+        <div class="aff-proof-cell">
+          <div class="aff-proof-metric">90-day attribution</div>
+          <p class="aff-proof-desc">First-touch cookie holds your credit for 90 days before signup and binds the account for life.</p>
         </div>
-      </div>
-    </section>
-
-    <!-- Closing CTA -->
-    <section class="closing-section">
-      <h2 class="section-title">Start earning Base USDC<br />on every request</h2>
-      <p class="closing-desc">No application. No approval wait. Sign in, copy your link, start sharing.</p>
-      <div class="closing-cta-wrap">
-        <a href="/console/?view=affiliates" class="pill-cta arrow-right">
-          <span>Start on Malibu</span>
-          <span class="arrow-icon" aria-hidden="true">→</span>
-        </a>
-      </div>
-    </section>
-  </main>
-
-  <!-- Footer -->
-  <footer class="footer-wrap">
-    <div class="footer-grid">
-      <div class="footer-cell">
-        <h3 class="footer-heading">Product</h3>
-        <ul class="footer-links">
-          <li><a href="/models/">Models</a></li>
-          <li><a href="/console/">Console &amp; Chat</a></li>
-          <li><a href="/console/keys/">API Keys</a></li>
-          <li><a href="/host/">Host a Mac</a></li>
-          <li><a href="/network/">Network</a></li>
-        </ul>
-      </div>
-
-      <div class="footer-cell">
-        <h3 class="footer-heading">Learn</h3>
-        <ul class="footer-links">
-          <li><a href="https://malibu.tech/docs">Docs</a></li>
-          <li><a href="/ehbp/">EHBP</a></li>
-          <li><a href="https://malibu.tech/docs/litepaper">Litepaper</a></li>
-          <li><a href="/blog/">Blog</a></li>
-          <li><a href="mailto:team@malibu.tech">Contact</a></li>
-        </ul>
-      </div>
-
-      <div class="footer-cell">
-        <h3 class="footer-heading">Legal</h3>
-        <ul class="footer-links">
-          <li><a href="/terms/">Terms of Service</a></li>
-          <li><a href="/privacy/">Privacy Policy</a></li>
-          <li><a href="/console/?view=balance">Base USDC Billing</a></li>
-        </ul>
-      </div>
-
-      <div class="footer-cell footer-brand-cell">
-        <svg width="58" height="42" viewBox="0 0 26 19" fill="none" aria-hidden="true">
-          <g fill="#f76b57">
-            <path d="M7.5 18C7.5 14.96 9.96 12.5 13 12.5C16.04 12.5 18.5 14.96 18.5 18H7.5Z" />
-            <polygon points="13,1 12.1,10.5 13.9,10.5" />
-            <polygon points="9.2,1.6 10.6,10.7 12.1,10.3" />
-            <polygon points="16.8,1.6 13.9,10.3 15.4,10.7" />
-            <polygon points="5.6,3.4 9.2,11.3 10.5,10.6" />
-            <polygon points="20.4,3.4 15.5,10.6 16.8,11.3" />
-            <polygon points="2.7,6.3 8.0,12.2 9.1,11.3" />
-            <polygon points="23.3,6.3 16.9,11.3 18.0,12.2" />
-            <polygon points="0.9,10.1 7.2,13.6 8.0,12.5" />
-            <polygon points="25.1,10.1 18.0,12.5 18.8,13.6" />
-            <polygon points="0.2,14.2 6.8,15.4 7.3,14.2" />
-            <polygon points="25.8,14.2 18.7,14.2 19.2,15.4" />
-            <polygon points="0,18 6.8,17.2 6.8,18" />
-            <polygon points="26,18 19.2,17.2 19.2,18" />
-          </g>
-        </svg>
-        <p class="footer-credit">malibu · built on Apple Silicon + NVIDIA nodes</p>
-        <div class="footer-socials" aria-label="Social links">
-          <a href="https://x.com/malibuonbase" target="_blank" rel="me noopener" aria-label="X">X</a>
-          <a href="https://github.com/MalibuAI/malibu" target="_blank" rel="noopener" aria-label="GitHub">GH</a>
-          <a href="mailto:team@malibu.tech" aria-label="Email">EM</a>
+        <div class="aff-proof-cell">
+          <div class="aff-proof-metric">Paid usage only</div>
+          <p class="aff-proof-desc">Commissions accrue strictly on settled deposits. Free 100k daily tokens and bonus credits pay $0.</p>
+        </div>
+        <div class="aff-proof-cell">
+          <div class="aff-proof-metric">$10 minimum payout</div>
+          <p class="aff-proof-desc">Withdraw cleared earnings anytime (settled in USDC on Base, 0 gas), or convert to API credit for +10%.</p>
+        </div>
+        <div class="aff-proof-cell">
+          <div class="aff-proof-metric">7-day clearing hold</div>
+          <p class="aff-proof-desc">Accrued earnings clear after 7 days to verify settled usage and block self-referrals.</p>
         </div>
       </div>
     </div>
+  </section>
+
+  <!-- INTERACTIVE PAYOUT CALCULATOR -->
+  <section id="calculator" class="aff-section" aria-labelledby="calc-heading">
+    <div class="aff-container">
+      <div class="aff-section-head">
+        <div class="aff-kicker">Payout Calculator</div>
+        <h2 id="calc-heading" class="aff-h2">Estimate your monthly payouts</h2>
+        <p class="aff-lead">Model recurring revenue across active paying referrals, average monthly spend, and Fleet vs. Routed model mix.</p>
+      </div>
+
+      <div class="aff-calc-shell">
+        <div class="aff-calc-controls">
+          <div>
+            <div class="aff-slider-row" style="margin-bottom: 10px;">
+              <span class="aff-slider-label">Commission tier</span>
+              <span class="aff-slider-label" style="color: var(--ice-white-50);">Auto-upgrades at 5+ users</span>
+            </div>
+            <div class="aff-tier-toggle" role="group" aria-label="Commission tier">
+              <button id="tier-btn-starter" type="button" class="aff-tier-btn" aria-pressed="false">Starter (10% / 5%)</button>
+              <button id="tier-btn-pro" type="button" class="aff-tier-btn" aria-pressed="true">Partner (20% / 10%)</button>
+            </div>
+          </div>
+
+          <div class="aff-slider-group">
+            <div class="aff-slider-row">
+              <label for="calc-users" class="aff-slider-label">Active paying referrals</label>
+              <output id="calc-users-val" for="calc-users" class="aff-slider-value">25 users</output>
+            </div>
+            <input id="calc-users" class="aff-range" type="range" min="1" max="250" step="1" value="25" />
+          </div>
+
+          <div class="aff-slider-group">
+            <div class="aff-slider-row">
+              <label for="calc-spend" class="aff-slider-label">Average monthly spend per user</label>
+              <output id="calc-spend-val" for="calc-spend" class="aff-slider-value">$150 / mo</output>
+            </div>
+            <input id="calc-spend" class="aff-range" type="range" min="10" max="2000" step="10" value="150" />
+          </div>
+
+          <div class="aff-slider-group">
+            <div class="aff-slider-row">
+              <label for="calc-mix" class="aff-slider-label">Model mix (Fleet vs. Routed)</label>
+              <output id="calc-mix-val" for="calc-mix" class="aff-slider-value">70% Fleet / 30% Routed</output>
+            </div>
+            <input id="calc-mix" class="aff-range" type="range" min="0" max="100" step="10" value="30" />
+          </div>
+        </div>
+
+        <div class="aff-calc-ledger" aria-live="polite">
+          <div>
+            <div class="aff-ledger-hero-label">Estimated Monthly Payout</div>
+            <div class="aff-ledger-hero-val">
+              <span id="calc-monthly-val">$638</span><span class="aff-ledger-hero-unit">/ mo</span>
+            </div>
+          </div>
+
+          <div class="aff-ledger-rows">
+            <div class="aff-ledger-row">
+              <span class="aff-ledger-row-label">Annualized run-rate</span>
+              <span id="calc-yearly-val" class="aff-ledger-row-val">$7,650 / yr</span>
+            </div>
+            <div class="aff-ledger-row">
+              <span class="aff-ledger-row-label">Effective commission rate</span>
+              <span id="calc-rate-val" class="aff-ledger-row-val">17.0%</span>
+            </div>
+            <div class="aff-ledger-row">
+              <span class="aff-ledger-row-label">Converted to API credit (+10%)</span>
+              <span id="calc-credit-val" class="aff-ledger-row-val aff-ledger-row-val--gold">$701 / mo</span>
+            </div>
+          </div>
+
+          <p class="aff-calc-note">
+            Illustrative estimate on settled paid API usage. Routed commissions are capped at 50% of net margin; free daily quota and bonus credits pay $0.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- COMMISSION TIERS -->
+  <section id="tiers" class="aff-section" style="padding-top: 0;" aria-labelledby="tiers-heading">
+    <div class="aff-container">
+      <div class="aff-section-head">
+        <div class="aff-kicker">Commission Schedule</div>
+        <h2 id="tiers-heading" class="aff-h2">Two commission tiers with automatic upgrades</h2>
+        <p class="aff-lead">Every authenticated account starts on Starter right away and moves to Partner automatically at five active paying referrals.</p>
+      </div>
+
+      <div class="aff-tiers-grid">
+        <article class="aff-tier-card aff-tier-card--starter">
+          <div class="aff-tier-top">
+            <h3 class="aff-tier-name">Starter</h3>
+            <span class="aff-tier-badge">Default</span>
+          </div>
+          <p class="aff-tier-qual">Active on every Malibu account</p>
+
+          <div class="aff-tier-rate-block">
+            <span class="aff-tier-rate-num">10%</span>
+            <span class="aff-tier-rate-caption">Fleet models · 5% Routed models</span>
+          </div>
+
+          <ul class="aff-tier-list">
+            <li class="aff-tier-row">
+              <span class="aff-tier-row-label">Fleet models commission</span>
+              <span class="aff-tier-row-val aff-tier-row-val--mono">10% lifetime</span>
+            </li>
+            <li class="aff-tier-row">
+              <span class="aff-tier-row-label">Routed models commission</span>
+              <span class="aff-tier-row-val aff-tier-row-val--mono">5% lifetime</span>
+            </li>
+            <li class="aff-tier-row">
+              <span class="aff-tier-row-label">Referral link</span>
+              <span class="aff-tier-row-val">Auto-generated on sign-in</span>
+            </li>
+            <li class="aff-tier-row">
+              <span class="aff-tier-row-label">Payout rail</span>
+              <span class="aff-tier-row-val">Base USDC (0 gas)</span>
+            </li>
+            <li class="aff-tier-row">
+              <span class="aff-tier-row-label">Minimum payout</span>
+              <span class="aff-tier-row-val aff-tier-row-val--mono">$10 USDC</span>
+            </li>
+            <li class="aff-tier-row">
+              <span class="aff-tier-row-label">Credit conversion</span>
+              <span class="aff-tier-row-val">+10% API credit bonus</span>
+            </li>
+          </ul>
+        </article>
+
+        <article class="aff-tier-card aff-tier-card--boosted">
+          <div class="aff-tier-top">
+            <h3 class="aff-tier-name">Partner</h3>
+            <span class="aff-tier-badge aff-tier-badge--boosted">5+ Paying Referrals</span>
+          </div>
+          <p class="aff-tier-qual">Unlocked automatically at 5 active paying referrals</p>
+
+          <div class="aff-tier-rate-block">
+            <span class="aff-tier-rate-num">20%</span>
+            <span class="aff-tier-rate-caption">Fleet models · 10% Routed models</span>
+          </div>
+
+          <ul class="aff-tier-list">
+            <li class="aff-tier-row">
+              <span class="aff-tier-row-label">Fleet models commission</span>
+              <span class="aff-tier-row-val aff-tier-row-val--mono">20% lifetime</span>
+            </li>
+            <li class="aff-tier-row">
+              <span class="aff-tier-row-label">Routed models commission</span>
+              <span class="aff-tier-row-val aff-tier-row-val--mono">10% (≤ 50% net margin)</span>
+            </li>
+            <li class="aff-tier-row">
+              <span class="aff-tier-row-label">Referral link</span>
+              <span class="aff-tier-row-val">Custom vanity slug</span>
+            </li>
+            <li class="aff-tier-row">
+              <span class="aff-tier-row-label">Payout rail</span>
+              <span class="aff-tier-row-val">Base USDC (0 gas)</span>
+            </li>
+            <li class="aff-tier-row">
+              <span class="aff-tier-row-label">Minimum payout</span>
+              <span class="aff-tier-row-val aff-tier-row-val--mono">$10 USDC</span>
+            </li>
+            <li class="aff-tier-row">
+              <span class="aff-tier-row-label">Credit conversion</span>
+              <span class="aff-tier-row-val">+10% API credit bonus</span>
+            </li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- UNIFIED COMPARISON MATRIX -->
+  <section id="comparison" class="aff-section" style="padding-top: 0;" aria-labelledby="comp-heading">
+    <div class="aff-container">
+      <div class="aff-section-head">
+        <div class="aff-kicker">Benchmark</div>
+        <h2 id="comp-heading" class="aff-h2">How Malibu compares to other AI inference platforms</h2>
+        <p class="aff-lead">Most AI routers pay nothing, lock rewards to non-withdrawable credits, or exclude private TEE models from commissions.</p>
+      </div>
+
+      <div class="aff-comp-wrap">
+        <table class="aff-comp-table">
+          <thead>
+            <tr>
+              <th scope="col">Platform</th>
+              <th scope="col">Commission</th>
+              <th scope="col">Duration</th>
+              <th scope="col">Payout Rail</th>
+              <th scope="col">Limits &amp; Gates</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="aff-comp-row--malibu">
+              <td>
+                <span class="aff-comp-platform">
+                  <span>Malibu</span>
+                  <span class="aff-lifetime-pill">Lifetime</span>
+                </span>
+              </td>
+              <td>10%–20% Fleet · 5%–10% Routed</td>
+              <td>Lifetime of account</td>
+              <td>USD (USDC on Base, 0 gas) or +10% credit</td>
+              <td>None (Starter instant; Partner at 5)</td>
+            </tr>
+            <tr>
+              <td>Lyber.ai</td>
+              <td>Bonus credits only</td>
+              <td>Per paid month</td>
+              <td>Platform credit only (no cash withdrawal)</td>
+              <td>Account required</td>
+            </tr>
+            <tr>
+              <td>NanoGPT</td>
+              <td>10% usage · 5% subscriptions</td>
+              <td>Recurring</td>
+              <td>USD / crypto</td>
+              <td>TEE &amp; private models excluded</td>
+            </tr>
+            <tr>
+              <td>RunPod</td>
+              <td>Tiered revshare</td>
+              <td>6-month cap</td>
+              <td>Credit / payout</td>
+              <td>25-user minimum gate</td>
+            </tr>
+            <tr>
+              <td>Major AI Routers &amp; Frontier APIs</td>
+              <td>0% (no public program)</td>
+              <td>—</td>
+              <td>—</td>
+              <td>No public affiliate program</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3-STEP LAUNCH RAIL -->
+  <section class="aff-section aff-steps-band" aria-labelledby="steps-heading">
+    <div class="aff-container">
+      <div class="aff-section-head">
+        <div class="aff-kicker">How It Works</div>
+        <h2 id="steps-heading" class="aff-h2">Start earning in under a minute</h2>
+      </div>
+
+      <div class="aff-steps-grid">
+        <div class="aff-step-card">
+          <div class="aff-step-num">01</div>
+          <h3 class="aff-step-title">Sign in to Console</h3>
+          <p class="aff-step-body">Open your Malibu account to unlock your referral link immediately.</p>
+        </div>
+        <div class="aff-step-card">
+          <div class="aff-step-num">02</div>
+          <h3 class="aff-step-title">Copy your link</h3>
+          <p class="aff-step-body">Share your malibu.tech/?ref= link, or claim a custom slug at 5 paying referrals.</p>
+        </div>
+        <div class="aff-step-card">
+          <div class="aff-step-num">03</div>
+          <h3 class="aff-step-title">Withdraw or convert</h3>
+          <p class="aff-step-body">Claim cleared payouts directly (settled in USDC on Base, 0 gas), or convert to credit for a +10% bonus.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq" class="aff-section" aria-labelledby="faq-heading">
+    <div class="aff-container aff-container--narrow">
+      <div class="aff-section-head">
+        <div class="aff-kicker">FAQ</div>
+        <h2 id="faq-heading" class="aff-h2">Program rules and settlement details</h2>
+      </div>
+
+      <div class="aff-faq-list">
+        <details class="aff-faq-item" open>
+          <summary>
+            <span>What counts as paid API spend?</span>
+            <svg class="aff-faq-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6 L8 10 L12 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </summary>
+          <p class="aff-faq-answer">Commissions accrue only on settled API requests funded by real Base USDC deposits. Free 100k daily token quota, promotional grants, and +10% bonus credits pay $0 commission.</p>
+        </details>
+
+        <details class="aff-faq-item">
+          <summary>
+            <span>How does 90-day first-touch attribution work?</span>
+            <svg class="aff-faq-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6 L8 10 L12 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </summary>
+          <p class="aff-faq-answer">When someone visits any malibu.tech URL with your ?ref= code, a first-touch cookie stores your attribution for 90 days. Later referral links cannot overwrite your credit, and once they sign up their account stays bound to you for life.</p>
+        </details>
+
+        <details class="aff-faq-item">
+          <summary>
+            <span>How are self-referrals prevented?</span>
+            <svg class="aff-faq-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6 L8 10 L12 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </summary>
+          <p class="aff-faq-answer">Self-referrals are blocked automatically by matching account IDs, verified emails, GitHub identities, and funding/payout wallet addresses, backed by the 7-day settlement hold before commissions become withdrawable.</p>
+        </details>
+
+        <details class="aff-faq-item">
+          <summary>
+            <span>What is the difference between Fleet and Routed models?</span>
+            <svg class="aff-faq-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6 L8 10 L12 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </summary>
+          <p class="aff-faq-answer">Fleet models execute directly on Malibu's Apple Silicon and NVIDIA node network and pay 10% on Starter or 20% on Partner. Routed models forward to upstream providers with thinner margins and pay 5% on Starter or 10% on Partner (capped at 50% of net margin).</p>
+        </details>
+
+        <details class="aff-faq-item">
+          <summary>
+            <span>How do withdrawals and +10% API credit conversions work?</span>
+            <svg class="aff-faq-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6 L8 10 L12 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </summary>
+          <p class="aff-faq-answer">Once your cleared commission balance reaches $10 USDC, withdraw directly to any Base wallet from the Affiliate Console with zero gas fees, or convert any cleared amount into Malibu API inference credit at a +10% bonus.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- CLOSING CTA -->
+  <section class="aff-section" style="padding-top: 0;">
+    <div class="aff-container">
+      <div class="aff-cta-box">
+        <div class="aff-cta-copy">
+          <h2>Start earning on every paid referral</h2>
+          <p>Sign in to copy your referral link right away, with zero application process.</p>
+        </div>
+        <a href="/console/?view=affiliates" class="aff-btn-primary">
+          Open Affiliate Console →
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- CANONICAL PACIFIC-NIGHT FOOTER -->
+  <footer data-screen-label="Footer" style="position: relative; overflow: hidden; background: #143A45; color: #FAFBFF; padding: clamp(96px, 12vh, 140px) clamp(28px, 5vw, 80px) 48px;">
+    <picture>
+      <source srcset="/images/brand/footer-pacific-night.avif" type="image/avif" />
+      <source srcset="/images/brand/footer-pacific-night.webp" type="image/webp" />
+      <img aria-hidden="true" src="/images/brand/footer-pacific-night.png" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 50%; opacity: 0.65; pointer-events: none;" />
+    </picture>
+    <div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(20, 58, 69,0.55) 0%, rgba(20, 58, 69,0.4) 35%, rgba(20, 58, 69,0.88) 100%); pointer-events: none;"></div>
+    <div style="position: relative; max-width: 1240px; margin: 0 auto;">
+      <div style="text-align: center; margin-bottom: 84px;">
+        <div style="font-family: 'Hanken Grotesk', sans-serif; font-size: clamp(56px, 8vw, 96px); line-height: 0.94; letter-spacing: -0.035em; color: #FAFBFF;">
+          Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span>
+        </div>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 48px 32px; flex-wrap: wrap; padding-top: 48px; border-top: 1px solid rgba(250, 251, 255,0.12);">
+        <div>
+          <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: #FFC629; margin-bottom: 20px;">Product</div>
+          <div style="display: flex; flex-direction: column; gap: 12px; font-size: 14px; color: rgba(250, 251, 255,0.82);">
+            <a href="/models/">Models</a>
+            <a href="/console/">Console &amp; Chat</a>
+            <a href="/console/keys/">API Keys</a>
+            <a href="/host/">Host a Mac</a>
+            <a href="/network/">Network</a>
+            <a href="/affiliate/">Affiliate Program</a>
+          </div>
+        </div>
+        <div style="display: flex; gap: 48px 64px; flex-wrap: wrap;">
+          <div>
+            <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: #FFC629; margin-bottom: 20px;">Learn</div>
+            <div style="display: flex; flex-direction: column; gap: 12px; font-size: 14px; color: rgba(250, 251, 255,0.82);">
+              <a href="https://malibu.tech/docs">Docs</a>
+              <a href="https://malibu.tech/docs/network/router-and-tee">Router &amp; TEE</a>
+              <a href="https://malibu.tech/docs/litepaper">Litepaper</a>
+              <a href="/blog/">Blog</a>
+            </div>
+          </div>
+          <div>
+            <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: #FFC629; margin-bottom: 20px;">Social</div>
+            <div style="display: flex; flex-direction: column; gap: 12px; font-size: 14px; color: rgba(250, 251, 255,0.82);">
+              <a href="https://x.com/malibuonbase" target="_blank" rel="me noopener" style="display: inline-flex; align-items: center; gap: 8px;">
+                <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231L18.244 2.25zm-1.161 17.52h1.833L7.084 4.126H5.117l11.966 15.644z"/></svg>
+                <span>@malibuonbase</span>
+              </a>
+              <a href="https://github.com/MalibuAI/malibu" target="_blank" rel="noopener">GitHub</a>
+              <a href="mailto:team@malibu.tech">Contact</a>
+            </div>
+          </div>
+          <div>
+            <div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: #FFC629; margin-bottom: 20px;">Legal</div>
+            <div style="display: flex; flex-direction: column; gap: 12px; font-size: 14px; color: rgba(250, 251, 255,0.82);">
+              <a href="/privacy/">Privacy Policy</a>
+              <a href="/terms/">Terms of Service</a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-top: 64px; padding-top: 28px; border-top: 1px solid rgba(250, 251, 255,0.10); font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(250, 251, 255,0.68);">
+        <div>© 2026 Malibu. All rights reserved.</div>
+        <div>Built on the coast</div>
+      </div>
+    </div>
   </footer>
-  <script type="module" src="/src/affiliate-page.mjs"></script>
+</main>
 
-  <script>
-    (function () {
-      'use strict';
-
-      // Progressive entrance animations
-      try {
-        const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (!prefersReduced) {
-          document.documentElement.classList.add('js-ready');
-
-          requestAnimationFrame(() => {
-            const heroTitle = document.getElementById('hero-title');
-            if (heroTitle) heroTitle.classList.add('is-visible');
-
-            setTimeout(() => {
-              document.querySelectorAll('.hero-fade').forEach((el) => el.classList.add('is-visible'));
-            }, 150);
-
-            setTimeout(() => {
-              const linkCard = document.getElementById('link-generator');
-              if (linkCard) linkCard.classList.add('is-visible');
-            }, 300);
-
-            setTimeout(() => {
-              document.querySelectorAll('.proof-col').forEach((col, i) => {
-                setTimeout(() => col.classList.add('is-visible'), i * 60);
-              });
-            }, 420);
-          });
-
-          if ('IntersectionObserver' in window) {
-            const io = new IntersectionObserver(
-              (entries) => {
-                entries.forEach((entry) => {
-                  if (entry.isIntersecting) {
-                    entry.target.classList.add('is-visible');
-                    io.unobserve(entry.target);
-                  }
-                });
-              },
-              { threshold: 0.12 }
-            );
-
-            document.querySelectorAll('.reveal-up, .advantage-cell').forEach((el) => io.observe(el));
-          } else {
-            document.querySelectorAll('.reveal-up, .advantage-cell').forEach((el) => el.classList.add('is-visible'));
-          }
-        }
-      } catch (e) {
-        document.documentElement.classList.remove('js-ready');
-      }
-
-      // Copy referral link interaction
-      try {
-        const copyBtn = document.getElementById('copy-link-btn');
-        const copyLabel = document.getElementById('copy-btn-label');
-        const codeInput = document.getElementById('ref-code-input');
-        let copyTimer = null;
-
-        if (copyBtn && copyLabel && codeInput) {
-          copyBtn.addEventListener('click', () => {
-            const cleanCode = (codeInput.value || 'drj').trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'drj';
-            const fullUrl = 'https://malibu.tech/?ref=' + cleanCode;
-
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-              navigator.clipboard.writeText(fullUrl).catch(() => {});
-            }
-
-            copyBtn.classList.add('is-copied');
-            copyLabel.textContent = 'Copied!';
-
-            clearTimeout(copyTimer);
-            copyTimer = setTimeout(() => {
-              copyBtn.classList.remove('is-copied');
-              copyLabel.textContent = 'Copy link';
-            }, 1200);
-          });
-        }
-      } catch (e) {}
-
-      // Interactive Commission Calculator
-      try {
-        const sliderUsers = document.getElementById('slider-users');
-        const sliderSpend = document.getElementById('slider-spend');
-        const sliderMix = document.getElementById('slider-mix');
-
-        const fillUsers = document.getElementById('fill-users');
-        const fillSpend = document.getElementById('fill-spend');
-        const fillMix = document.getElementById('fill-mix');
-
-        const readoutUsers = document.getElementById('readout-users');
-        const readoutSpend = document.getElementById('readout-spend');
-        const readoutMix = document.getElementById('readout-mix');
-
-        const topMo = document.getElementById('calc-top-mo');
-        const topYr = document.getElementById('calc-top-yr');
-        const topBonus = document.getElementById('calc-top-bonus');
-        const mainMo = document.getElementById('calc-main-mo');
-        const mainYr = document.getElementById('calc-main-yr');
-        const mainRate = document.getElementById('calc-main-rate');
-        const creditTotal = document.getElementById('calc-credit-total');
-
-        const btnStarter = document.getElementById('tier-btn-starter');
-        const btnPartner = document.getElementById('tier-btn-partner');
-
-        let currentTier = 'partner';
-
-        const fmtCurrency = (num) => {
-          return '$' + Math.round(num).toLocaleString('en-US');
-        };
-
-        const updateCalculator = () => {
-          const users = parseInt(sliderUsers.value, 10);
-          const spend = parseInt(sliderSpend.value, 10);
-          const routedPct = parseInt(sliderMix.value, 10);
-          const fleetPct = 100 - routedPct;
-
-          // Update slider fills
-          fillUsers.style.width = ((users - 1) / (250 - 1)) * 100 + '%';
-          fillSpend.style.width = ((spend - 10) / (2000 - 10)) * 100 + '%';
-          fillMix.style.width = routedPct + '%';
-
-          // Update readouts
-          readoutUsers.textContent = users + (users === 1 ? ' user' : ' users');
-          readoutSpend.textContent = '$' + spend.toLocaleString('en-US') + ' / user / mo';
-          if (routedPct === 0) {
-            readoutMix.textContent = '100% Fleet';
-          } else if (routedPct === 100) {
-            readoutMix.textContent = '100% Routed';
-          } else {
-            readoutMix.textContent = fleetPct + '% Fleet / ' + routedPct + '% Routed';
-          }
-
-          // Rates
-          const fleetRate = currentTier === 'partner' ? 0.20 : 0.10;
-          const routedRate = currentTier === 'partner' ? 0.10 : 0.05;
-          const effectiveRate = (fleetPct / 100) * fleetRate + (routedPct / 100) * routedRate;
-
-          const monthly = users * spend * effectiveRate;
-          const yearly = monthly * 12;
-          const creditBonus = monthly * 0.10;
-          const monthlyCredit = monthly + creditBonus;
-
-          topMo.textContent = fmtCurrency(monthly);
-          topYr.textContent = fmtCurrency(yearly);
-          topBonus.textContent = '+' + fmtCurrency(creditBonus) + ' /mo';
-          mainMo.textContent = fmtCurrency(monthly);
-          mainYr.textContent = fmtCurrency(yearly);
-          mainRate.textContent = (effectiveRate * 100).toFixed(1) + '%';
-          creditTotal.textContent = fmtCurrency(monthlyCredit) + ' / mo';
-        };
-
-        const setTier = (tier) => {
-          currentTier = tier;
-          btnStarter.classList.toggle('active', tier === 'starter');
-          btnPartner.classList.toggle('active', tier === 'partner');
-          updateCalculator();
-        };
-
-        sliderUsers.addEventListener('input', () => {
-          const users = parseInt(sliderUsers.value, 10);
-          if (users < 5 && currentTier === 'partner') {
-            setTier('starter');
-            return;
-          }
-          if (users >= 5 && currentTier === 'starter') {
-            setTier('partner');
-            return;
-          }
-          updateCalculator();
-        });
-
-        sliderSpend.addEventListener('input', updateCalculator);
-        sliderMix.addEventListener('input', updateCalculator);
-        btnStarter.addEventListener('click', () => setTier('starter'));
-        btnPartner.addEventListener('click', () => setTier('partner'));
-
-        updateCalculator();
-      } catch (e) {}
-
-      // FAQ Accordion
-      try {
-        const faqItems = document.querySelectorAll('.faq-item');
-        faqItems.forEach((item) => {
-          const trigger = item.querySelector('.faq-trigger');
-          if (!trigger) return;
-          trigger.addEventListener('click', () => {
-            const isOpen = item.classList.toggle('open');
-            trigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-          });
-        });
-      } catch (e) {}
-    })();
-  </script>
+<script type="module" src="/src/nav.js"></script>
+<script type="module" src="/src/affiliate-page.mjs"></script>
 </body>
 </html>
