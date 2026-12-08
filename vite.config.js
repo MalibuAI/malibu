@@ -21,6 +21,23 @@ function blogInputs() {
   return inputs;
 }
 
+// Discover competitor comparison pages under vs/ (vs/index.html and
+// vs/<competitor>/index.html).
+function vsInputs() {
+  const inputs = {};
+  const vsDir = resolve(__dirname, 'vs');
+  if (!existsSync(vsDir)) return inputs;
+  if (existsSync(resolve(vsDir, 'index.html'))) {
+    inputs.vs = resolve(vsDir, 'index.html');
+  }
+  for (const entry of readdirSync(vsDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const page = resolve(vsDir, entry.name, 'index.html');
+    if (existsSync(page)) inputs[`vs-${entry.name}`] = page;
+  }
+  return inputs;
+}
+
 // Prerender live routability, rate-card, network and Mac-fit data into the
 // static HTML (scripts/prerender-live.mjs). One fetch per build or dev server.
 function liveDataPrerender() {
@@ -175,6 +192,7 @@ export default defineConfig({
         privacy: resolve(__dirname, 'privacy/index.html'),
         terms: resolve(__dirname, 'terms/index.html'),
         ...blogInputs(),
+        ...vsInputs(),
       },
     },
   },

@@ -779,7 +779,20 @@ ${footer()}
 // ---------------------------------------------------------------------------
 
 function renderSitemap(posts) {
-  const staticRoutes = ['/', '/models/', '/affiliate/', '/console/', '/network/', '/host/', '/blog/', '/privacy/', '/terms/'];
+  const staticRoutes = [
+    '/',
+    '/models/',
+    '/affiliate/',
+    '/console/',
+    '/network/',
+    '/host/',
+    '/blog/',
+    '/vs/',
+    '/vs/boundless/',
+    '/vs/cloud-apis/',
+    '/privacy/',
+    '/terms/',
+  ];
   const urls = [
     ...staticRoutes.map((path) => `  <url>\n    <loc>${escXml(SITE + path)}</loc>\n  </url>`),
     ...posts.map(
