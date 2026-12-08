@@ -13,7 +13,7 @@
 | Zero-friction first use | Free tier | Free + Pro upsell | Hobby free | BYOK / provider | Demo session on first prompt |
 | Auth | Email/Google/Apple | Email + Google | GitHub/Google (Teams: SAML) | API key per provider | **GitHub OAuth** + API key fallback |
 | Usage visibility | Settings → Usage | Settings → Usage + credits | Credit pool + model burn | Token/cost in task header | Daily token bar + per-message settlement |
-| Billing | Subscription + API credits | Plan limits + pay-as-you-go | $N monthly credit pool | Pay provider | Free 100k/day → credits / USDC |
+| Billing | Subscription + API credits | Plan limits + pay-as-you-go | $N monthly credit pool | Pay provider | Free 1M/day → credits / USDC |
 | Chat persistence | Sidebar + Projects | Projects + artifacts | Shared chats (Teams) | Task history + checkpoints | localStorage threads → server history |
 | Agentic UX | Agents, Codex | Artifacts | Agent mode, MCP, hooks | Task timeline, tool calls | **Core differentiator** — tool loop + timeline |
 | Trust signals | Brand | Transparency | Billing implicit | Checkpoints, diffs | **Signed receipts + provider ID** |

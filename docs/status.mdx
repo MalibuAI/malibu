@@ -22,9 +22,9 @@ Status labels: **Live** runs in production for users; a note in parentheses, suc
 | Anthropic Messages API | **Live** | `POST /v1/messages`, supporting live Claude models (`anthropic/claude-opus-5.5`, `claude-sonnet-5.5`, `claude-fable-5.2`) plus uncensored, TEE, and open-weight models. See [Messages](/api/messages) |
 | OpenAI Responses API | **Live** | `POST /v1/responses`, stateless Responses wire format. See [Responses](/api/responses) |
 | Models | **Live** | `GET /v1/models` (Bearer) lists live routable models across 52+ routed models, plus `tier1_disclosure` for the community Apple Silicon pool ([Trust disclosure](/network/trust-disclosure)) |
-| Usage and quota | **Live** | `GET /v1/usage` (Bearer) returns the 100,000 free tokens/day quota and API keys. See [Usage object](/api/usage-object) |
+| Usage and quota | **Live** | `GET /v1/usage` (Bearer) returns the 1,000,000 free tokens/day quota and API keys. See [Usage object](/api/usage-object) |
 | Console & auth | **Live** | [malibu.tech/console](https://malibu.tech/console): **1-click Phantom (Solana) / EVM wallet sign-in** and **GitHub sign-in**, API keys, chat, agent tools, stop control |
-| Buyer billing (Base USDC & x402) | **Live** | 100k free tokens/day per account, followed by pay-as-you-go **Base USDC deposits and withdrawals** in the console or programmatic **x402** top-ups (`POST /v1/balance/topup`). Card checkout is not live. See [Get an API key](/getting-started/api-key) |
+| Buyer billing (Base USDC & x402) | **Live** | 1M free tokens/day per account, followed by pay-as-you-go **Base USDC deposits and withdrawals** in the console or programmatic **x402** top-ups (`POST /v1/balance/topup`). Card checkout is not live. See [Get an API key](/getting-started/api-key) |
 | Affiliate program | **Live** | Referral and revenue-share links at [malibu.tech/affiliate/](https://malibu.tech/affiliate/) |
 | Receipt status lookup | **Live** | `GET /v1/receipts/{request_id}` (Bearer, requesting account only): Apple Silicon metadata and settlement outcome, no prompt or output. See [Signed receipts](/guides/receipts) |
 | Sticky conversations | **Live** | `X-MacProvider-Conversation` sets a preference (not a guarantee) for the provider that served earlier turns, for up to 1,800 s. Only sticky hits bill at the cache-hit rate. `DELETE /v1/sticky` clears sticky state. See [Sticky conversations](/guides/sticky-conversations) |
@@ -96,7 +96,7 @@ Status labels: **Live** runs in production for users; a note in parentheses, suc
 
 ## Economics — today vs launch
 
-**Today:** buyers get **100,000 free tokens/day**, then pay as they go via Base USDC deposits (with live withdrawals) or x402. Community Apple Silicon providers accrue **90%** of gross credits; operator retains 10%. **Provider USDC-on-Base payout is off** and planned for public beta. Details: [Economics](/guides/economics), [Payments & payouts](/guides/payments).
+**Today:** buyers get **1,000,000 free tokens/day**, then pay as they go via Base USDC deposits (with live withdrawals) or x402. Community Apple Silicon providers accrue **90%** of gross credits; operator retains 10%. **Provider USDC-on-Base payout is off** and planned for public beta. Details: [Economics](/guides/economics), [Payments & payouts](/guides/payments).
 
 **At token launch (planned):** buyer USDC splits **70%** provider / **12%** reserves / **18%** market-buy-and-burn. Described in the Litepaper flywheel section; not active in production billing.
 

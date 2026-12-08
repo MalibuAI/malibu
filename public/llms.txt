@@ -27,7 +27,7 @@
 
 ## Pricing & Payments
 
-- Free daily allowance: 100,000 free tokens per day (input + output, UTC reset) on available standard Apple Silicon pool models, no card required.
+- Free daily allowance: 1,000,000 free tokens per day (input + output, UTC reset) on available standard Apple Silicon pool models, no card required.
 - Pay-as-you-go API: Zero subscriptions or monthly minimums. Fund and withdraw prepaid balances in USD via USDC on Base (0 gas via EIP-3009) at https://malibu.tech/console/?view=balance, or pay per request without an account over x402.
 - [x402 pay-per-request](https://x402.malibu.tech/llms.txt): Pay per call in USDC on Base via HTTP 402 at https://x402.malibu.tech/v1/chat/completions. Discovery: https://x402.malibu.tech/.well-known/x402
 

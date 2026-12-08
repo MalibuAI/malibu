@@ -548,13 +548,13 @@ export function inferPlan(usage) {
   const rawLimit = usage?.quota?.daily_tokens_limit;
   const limit = rawLimit !== undefined && rawLimit !== null && Number.isFinite(Number(rawLimit))
     ? Number(rawLimit)
-    : 100000;
+    : 1000000;
   const tier = Number(usage?.capacity?.tier) || 0;
   if (tier >= 1) return { id: 'capacity', label: 'Capacity tier', hint: 'Signup paused on network' };
   if (limit === 0 || usage?.billing_class === 'prepaid') {
     return { id: 'prepaid', label: 'Prepaid USDC', hint: 'Affiliate & paid Base USDC access (GitHub for free daily tokens)' };
   }
-  if (limit >= 500000) return { id: 'pro', label: 'Pro', hint: `${formatTokenCount(limit)} tokens/day` };
+  if (limit > 1000000) return { id: 'pro', label: 'Pro', hint: `${formatTokenCount(limit)} tokens/day` };
   return { id: 'free', label: 'Free', hint: `${formatTokenCount(limit)} tokens/day` };
 }
 
@@ -643,7 +643,7 @@ export function quotaPct(usage) {
   const used = Number(q.daily_tokens_used) || 0;
   const reserved = Number(q.daily_tokens_reserved) || 0;
   const rawLimit = q.daily_tokens_limit;
-  const limit = rawLimit == null ? 100000 : Number(rawLimit);
+  const limit = rawLimit == null ? 1000000 : Number(rawLimit);
   if (!Number.isFinite(limit) || limit <= 0) return 0;
   return Math.min(100, ((used + reserved) / limit) * 100);
 }

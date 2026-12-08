@@ -10,7 +10,7 @@ import { modelDisplayName } from '../j/network-routability.mjs';
 import { normalizeRouterModels } from './network-router.mjs';
 
 export const API_BASE_URL = 'https://api.malibu.tech/v1';
-export const FREE_TIER_TOKENS_PER_DAY = 100000;
+export const FREE_TIER_TOKENS_PER_DAY = 1000000;
 
 // Unified-memory sizes Apple has shipped on Apple Silicon Macs.
 const MAC_RAM_TIERS_GB = [8, 16, 18, 24, 32, 36, 48, 64, 96, 128, 192, 256, 512];
@@ -785,7 +785,7 @@ function factRows(item) {
     }
   }
   html += `<dt>List</dt><dd>${escapeHtml(listPriceText(item.price))}</dd>`;
-  html += `<dt>Quota</dt><dd class="model-free">${escapeHtml(item.source === 'apple_silicon' ? '100K/day on Mac pool' : 'Pay-as-you-go API rate')}</dd>`;
+  html += `<dt>Quota</dt><dd class="model-free">${escapeHtml(item.source === 'apple_silicon' ? '1M/day on Mac pool' : 'Pay-as-you-go API rate')}</dd>`;
   return html;
 }
 
@@ -964,7 +964,7 @@ export function renderModelCards(routability, rateCard, routerStats = null) {
         ? `<dt>Live slots</dt><dd>${escapeHtml(`${item.slotsFree ?? 0}/${item.slotsTotal} free`)}${item.maxContextTokens ? ` · ${escapeHtml(compactNum(item.maxContextTokens))} ctx` : ''}</dd>`
         : '')
       + `<dt>List price</dt><dd>${escapeHtml(listPriceText(item.price))}${item.price?.cached ? ` · ${escapeHtml(item.price.cached)} cached` : ''}</dd>`
-      + `<dt>Quota tier</dt><dd class="model-free">${escapeHtml(item.source === 'apple_silicon' ? '100K/day on Mac pool (Wallet or GitHub)' : 'Pay-as-you-go API rate')}</dd>`
+      + `<dt>Quota tier</dt><dd class="model-free">${escapeHtml(item.source === 'apple_silicon' ? '1M/day on Mac pool (Wallet or GitHub)' : 'Pay-as-you-go API rate')}</dd>`
       + `<dt>Can do</dt><dd>${escapeHtml(caps)}</dd>`
       + '</dl>'
       + detailsHtml

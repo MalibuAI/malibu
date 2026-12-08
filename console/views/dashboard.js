@@ -240,7 +240,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         <div class="auth-banner">
           <div>
             <h2>Sign in or fund a Pay-As-You-Go account</h2>
-            <p>Sign in with GitHub to unlock <strong>100,000 free tokens/day</strong> across available Apple Silicon Mac pool models (no card required), or sign in with Phantom / EVM wallet or create a keyless USDC prepaid API account for affiliate links and pay-per-token routing.</p>
+            <p>Sign in with GitHub to unlock <strong>1,000,000 free tokens/day</strong> across available Apple Silicon Mac pool models (no card required), or sign in with Phantom / EVM wallet or create a keyless USDC prepaid API account for affiliate links and pay-per-token routing.</p>
           </div>
           <div class="row" style="margin-top:0;">
             <button class="btn" type="button" data-action="signin">Sign in (GitHub or Wallet)</button>
@@ -251,7 +251,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         <div class="grid">
           <div class="card"><div class="lbl">Nodes online</div><div class="val">${esc(String(totalNodes))}</div><div class="hint">${esc(String(readyNodes))} ready now · Apple Silicon</div></div>
           <div class="card"><div class="lbl">Console models</div><div class="val">${esc(String(liveModelsCount))}</div><div class="hint">Apple Silicon MLX pool</div></div>
-          <div class="card"><div class="lbl">Free Mac quota</div><div class="val">100K/day</div><div class="hint">GitHub sign-in · live slot availability</div></div>
+          <div class="card"><div class="lbl">Free Mac quota</div><div class="val">1M/day</div><div class="hint">GitHub sign-in · live slot availability</div></div>
           <div class="card"><div class="lbl">Pay-As-You-Go</div><div class="val">USDC Base</div><div class="hint">x402 EIP-3009 + Enterprise USD</div></div>
         </div>
         <div class="panel">
