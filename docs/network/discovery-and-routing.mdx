@@ -6,9 +6,15 @@ icon: route
 
 # Discovery & routing
 
-> How the coordinator picks which provider serves a request.
+> How Malibu routes requests across Confidential TEE nodes, frontier backends, and the community Apple Silicon pool.
 
-The coordinator keeps a pool of connected provider Macs. It routes each buyer request to one provider that serves the requested model, is healthy, and has a **free seat** at that moment.
+Malibu's gateway at `api.malibu.tech` routes each request by `model` ID:
+
+* **Confidential TEE routes** dispatch to hardware-attested **Intel TDX and NVIDIA Confidential Compute** enclaves with zero-data-retention routing.
+* **Frontier model routes** dispatch to dedicated inference endpoints for live Claude, GPT, Gemini, DeepSeek, Kimi, and GLM models.
+* **Community Apple Silicon routes** dispatch through the Malibu coordinator to an eligible connected Mac that serves the requested MLX model, is healthy, and has a **free seat** at that moment.
+
+The sections below detail seat accounting, eligibility, and ordering on the **community Apple Silicon pool**.
 
 ## Seats
 
@@ -68,7 +74,7 @@ Authenticated chat completions also carry an automatic prefix-cache key, derived
 | 429 | `provisional_quota_exceeded` | Every eligible provider is provisional and has used its hourly quota |
 | 404 | `model_not_found` | No routable provider advertises the requested model |
 
-A model can appear on the rate card with no provider serving it. Requests for it return `404 model_not_found` until a Mac loads that model. `GET /v1/models` lists only models with at least one routable provider right now.
+Confidential TEE and frontier models route through dedicated backends. On the community Apple Silicon pool, a catalog model can appear on the rate card with no Mac serving it; requests for that MLX serve ID return `404 model_not_found` until an eligible Mac loads it. `GET /v1/models` lists every model routable right now.
 
 ## What gets excluded
 

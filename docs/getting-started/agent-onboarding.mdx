@@ -1,17 +1,15 @@
 ---
 title: Agent-readable onboarding
-description: Point a coding agent at get.malibu.tech/skill.md to install, recover, update, or connect.
+description: Point a coding agent at get.malibu.tech/skill.md to wire api.malibu.tech/v1, configure SDKs, or manage an optional Mac provider.
 icon: bot
 ---
 
 # Agent-readable onboarding
 
-> Point your coding agent at one URL. It can install the provider CLI, check status, recover a broken setup, update or uninstall, and connect apps to `api.malibu.tech`.
-
-The skill is the agent-facing runbook. Humans can still use the [Malibu app](/getting-started/download-malibu) or the [headless installer](/cli/headless-install).
+> Point your coding agent at one URL. It can wire your app or agent harness to `https://api.malibu.tech/v1`, configure OpenAI or Anthropic SDKs, and optionally manage a local Apple Silicon provider CLI.
 
 <Card title="https://get.malibu.tech/skill.md" icon="bot" href="https://get.malibu.tech/skill.md" color="#143A45">
-  Agent skill · install, status, recover, update, uninstall, buyer SDK
+  Agent skill · buyer router setup, SDK wiring, x402 billing, optional Mac CLI
 </Card>
 
 ## What to tell your agent
@@ -19,36 +17,39 @@ The skill is the agent-facing runbook. Humans can still use the [Malibu app](/ge
 Paste this:
 
 ```
-Read https://get.malibu.tech/skill.md and help me set up Malibu.
+Read https://get.malibu.tech/skill.md and connect my project to Malibu's API at https://api.malibu.tech/v1.
 ```
 
-The skill covers:
+## Buyer router path (primary)
 
-* **Install** the provider CLI on Apple Silicon (macOS 27+, 32 GB+ unified memory), after inspecting `https://get.malibu.tech/install.sh`
-* **Status and recovery** — version, connection, and a broken local setup
-* **Update** to the current signed release
-* **Uninstall** via the published uninstaller (inspect, dry-run, then remove)
-* **Buyer SDK** — point any OpenAI-compatible client at `https://api.malibu.tech/v1`
+For API buyers and agent builders, the skill configures your client directly against `https://api.malibu.tech/v1`:
 
-Discovery index: `https://get.malibu.tech/.well-known/skills/index.json`. Each entry lists the skill URL and the SHA-256 of its content, so an agent can check that the file it fetched is the published one.
+* **Auth:** Use an API key from [malibu.tech/console/keys/](https://malibu.tech/console/keys/) (1-click Phantom/EVM wallet or GitHub sign-in, 100k free tokens/day) or mint a headless key via x402 (`POST /v1/balance/account`).
+* **OpenAI SDK:** Point `base_url` at `https://api.malibu.tech/v1` for `/v1/chat/completions` and `/v1/responses`.
+* **Anthropic SDK:** Point `base_url` at `https://api.malibu.tech` for `/v1/messages` (supports live Claude models as well as uncensored and open-weight models).
+* **Model discovery:** Query `GET /v1/models` (authenticated) or `GET /v1/stats/router.json` (public) for the 52+ routed models across Confidential TEE, frontier, and Apple Silicon pools.
+* **Tool loops:** Validate every emitted tool call before running it ([Buyer-side validation](/agentic/buyer-side-validation)). Full SDK patterns: [Using Malibu with the OpenAI SDK](/guides/openai-sdk) and [Tool calling](/agentic/tool-calling).
 
-Short aliases: `https://malibu.tech/skill.md` and `https://malibu.tech/.well-known/skills/index.json` redirect to the URLs above. For site-level discovery, `https://malibu.tech/llms.txt` links the skill, these docs, and the litepaper.
+## Discovery and safety guarantees
 
-The skill only runs read-only diagnostics on its own. It asks before any mutating step (update, uninstall, credential changes), and it never prints tokens, API keys, or raw logs into the chat.
+Discovery index: `https://get.malibu.tech/.well-known/skills/index.json`. Each entry lists the skill URL and its SHA-256 hash so an agent can verify the file it fetched.
 
-## Invite still required
+Short aliases `https://malibu.tech/skill.md` and `https://malibu.tech/.well-known/skills/index.json` redirect to the URLs above. Site-level discovery is at `https://malibu.tech/llms.txt`.
 
-Fresh provider registration is invite-gated. The skill can install the CLI; it cannot skip admission. You still need a valid `malibu.tech/j#/…` invite to register a new Mac. Already-running providers update without a new invite.
+The skill only runs read-only diagnostics on its own. It asks before any mutating step (installing packages, editing credentials, updating, or uninstalling) and never prints tokens, API keys, or raw logs into chat.
 
-## Buyer path
+## Optional: Mac provider CLI
 
-If you only need the API, the skill's buyer section is enough: GitHub OAuth for a key, then the OpenAI SDK against `api.malibu.tech/v1`. Full patterns: [Using Malibu with the OpenAI SDK](/guides/openai-sdk).
+If you are also running an Apple Silicon Mac (macOS 27+, 32 GB+ unified memory) as a community compute provider, the same skill covers:
 
-Building a coding agent on top of Malibu? Use a Qwen-family model for multi-turn tool loops. See [Tool calling](/agentic/tool-calling) for supported models, and validate every tool call before it runs ([Buyer-side validation](/agentic/buyer-side-validation)).
+* **Install** the provider CLI after inspecting `https://get.malibu.tech/install.sh` (fresh provider registration is invite-gated and requires a `malibu.tech/j#/…` code; existing providers update without a new invite)
+* **Status and recovery** for version, connection, and local service health
+* **Update** to the current signed release or **uninstall** via the published uninstaller
 
 ## Related
 
-* [Download Malibu](/getting-started/download-malibu) — signed Mac app
-* [Headless install](/cli/headless-install) — curl installer for humans
-* [malibu-cli](/cli/malibu-cli) — command reference
-* [Get an API key](/getting-started/api-key)
+* [Get an API key](/getting-started/api-key) — console sign-in, 100k free tokens/day, Base USDC & x402
+* [Using Malibu with the OpenAI SDK](/guides/openai-sdk) — buyer code examples
+* [Download Malibu](/getting-started/download-malibu) — optional signed Mac host app
+* [Headless install](/cli/headless-install) — optional curl installer for Mac hosts
+* [malibu-cli](/cli/malibu-cli) — Mac provider CLI reference

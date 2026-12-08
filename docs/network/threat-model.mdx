@@ -6,20 +6,21 @@ icon: triangle-alert
 
 # Threat model
 
-> Who can cheat, what breaks, and what cryptography actually bounds. **Last reviewed:** December 2026.
+> Who can cheat, what breaks, and what cryptography bounds across Malibu's router tiers. **Last reviewed:** 8 December 2026.
 
-This page complements [Security & trust model](/network/security) with a view organized by adversary. It is the canonical list of what could go wrong. The Litepaper stays narrative; this page stays falsifiable.
+This page complements [Security & trust model](/network/security) with a view organized by adversary. It covers both **Confidential TEE routes** (Intel TDX & NVIDIA Confidential Compute) and the **community Apple Silicon pool**.
 
 ## Trust boundaries (summary)
 
 | Participant | Sees | Cryptographic bound |
 | --- | --- | --- |
-| Buyer | Prompts and responses via the gateway | Receipt metadata (`GET /v1/receipts/{request_id}`); v0.3 receipt headers on some responses (offline verification pending a verifier update); direct Apple App Attest CBOR chain, transparency-log STH, and `cdhash` manifest verification under `operator_constrained_beta_v1` |
-| Provider | Plaintext prompts on their Mac (in both default mode and `operator_constrained_beta_v1`) | Signs receipts with an Ed25519 key; under `operator_constrained_beta_v1`, `code_bound_attested` (macOS 27+ `Malibu.app` App Attest) and runtime hardening constrain ordinary operator access paths |
-| Coordinator | Plaintext in default mode; ciphertext + metadata only under `operator_constrained_beta_v1` | Holds provider receipt keys; issues settlement verdicts; serves RFC 6962-style transparency log with Ed25519 STH |
-| Verifier (`macprovider-verify`) | Receipt plus an optional explicit public key | Offline signature and catalog `model_hash` check. Pending: the released verifier cannot parse current receipts |
+| Buyer | Prompts and responses via `api.malibu.tech` | Confidential TEE routing on TEE models; on Apple Silicon pool: receipt metadata (`GET /v1/receipts/{request_id}`), v0.3 receipt headers, and direct Apple App Attest CBOR chain + transparency-log STH + `cdhash` manifest verification under `operator_constrained_beta_v1` |
+| Confidential TEE node | Encrypted memory inside Intel TDX / NVIDIA Confidential Compute enclave | Hardware-attested TEE isolation and zero-data-retention routing; end-to-end TDX-bound EHBP & formal ZDR confinement tracked openly in `MalibuAI/malibu-core` (`#13`–`#15`) |
+| Community Apple Silicon provider | Plaintext prompts in host memory on their Mac (both default mode and `operator_constrained_beta_v1`) | Signs receipts with an Ed25519 key; under `operator_constrained_beta_v1`, `code_bound_attested` (macOS 27+ `Malibu.app` App Attest) and runtime hardening constrain ordinary operator access paths |
+| Coordinator / Gateway | Plaintext on standard routes; ciphertext + metadata only under `operator_constrained_beta_v1` (Apple Silicon) and planned TDX-bound EHBP (TEE) | Holds Apple Silicon provider receipt keys; issues settlement verdicts; serves RFC 6962-style transparency log with Ed25519 STH |
+| Verifier (`macprovider-verify`) | Receipt plus an optional explicit public key | Offline signature and catalog `model_hash` check (pending verifier update for current receipts) |
 
-**Not in scope today:** confidential compute, provider-blind inference, zero data retention (`compliance.zdr` is `false`), and forward-pass honesty (TOPLOC is planned). Apple Silicon has no confidential-compute enclave for GPU inference, so the serving provider runtime still reads plaintext even under `operator_constrained_beta_v1`.
+**Scope note:** Hardware-isolated confidential compute and zero-data-retention routing apply to **Confidential TEE routes** (with end-to-end TDX-bound EHBP and formal ZDR confinement tracked in `MalibuAI/malibu-core` `#13`–`#15`). The **community Apple Silicon pool** has no GPU hardware enclave (`compliance.zdr` is `false` on that pool), and forward-pass honesty via TOPLOC is planned for v1.
 
 ## Adversary catalog
 
@@ -113,20 +114,20 @@ This page complements [Security & trust model](/network/security) with a view or
 
 **Residual risk:** outside Malibu's transport. The buyer's framework must enforce policy.
 
-### A7: privacy expectation mismatch
+### A7: privacy tier mismatch
 
-**Goal:** none. This is a buyer mistake: assuming prompts are hidden from the serving provider or protected by a hardware enclave.
+**Goal:** none. This is a buyer routing mistake: sending sensitive traffic to a **community Apple Silicon pool** route while assuming hardware TEE isolation.
 
-**Mechanism:** misreading marketing copy. In default mode, prompts cross the gateway, the coordinator, and the provider as plaintext. Under the live opt-in privacy class (`operator_constrained_beta_v1`), request and response content is encrypted between client and provider so the gateway and coordinator cannot read it, but the serving provider runtime still reads plaintext on Apple Silicon to run inference.
+**Mechanism:** confusing Malibu's two execution tiers. Confidential TEE routes run inside hardware-attested **Intel TDX and NVIDIA Confidential Compute TEEs** with zero-data-retention routing. Community Apple Silicon routes run in host memory on admitted Macs; even under the opt-in privacy class (`operator_constrained_beta_v1`), which encrypts payloads across the gateway and coordinator, the serving Mac runtime still reads plaintext in memory.
 
 **Mitigations:**
 
-- The security page and the Introduction state the cooperative-trust and Apple Silicon hardware boundaries explicitly.
-- `GET /v1/models` returns `tier1_disclosure.plaintext_to_provider: true` ([Trust disclosure](/network/trust-disclosure)).
-- The opt-in privacy class (`operator_constrained_beta_v1`) adds relay-blind encryption with `MPD1`/`MPR1` padding and 100 ms stream tick coalescing, `code_bound_attested`-only routing with buyer-verifiable Apple App Attest CBOR chains, an RFC 6962-style transparency log (`GET /v1/privacy-class/directory/log`) with Ed25519 STH, offline-signed approved `cdhash` manifests (`privacy-approved-cdhashes-v1`), provider runtime hardening (`mlock`/`memset_s`, `PT_DENY_ATTACH`, `RLIMIT_CORE=0`, Mach crash opt-out, bypassed disk/KV caches), and keyed content hashes (`MACPROVIDER_CONTENT_HASH_MASTER_KEY`).
-- The Litepaper says "Cooperative trust", not "Private".
+- [Uncensored router & TEE](/network/router-and-tee), [Security & trust model](/network/security), and the [Introduction](/getting-started/introduction) distinguish Confidential TEE routes from community Apple Silicon routes explicitly.
+- `GET /v1/stats/router.json` flags `tee` routes explicitly, and `GET /v1/models` returns `tier1_disclosure.plaintext_to_provider: true` for the community Apple Silicon pool ([Trust disclosure](/network/trust-disclosure)).
+- On the community Apple Silicon pool, `operator_constrained_beta_v1` adds relay-blind encryption with `MPD1`/`MPR1` padding and 100 ms stream tick coalescing, `code_bound_attested`-only routing with buyer-verifiable Apple App Attest CBOR chains, an RFC 6962-style transparency log (`GET /v1/privacy-class/directory/log`) with Ed25519 STH, offline-signed approved `cdhash` manifests (`privacy-approved-cdhashes-v1`), provider runtime hardening (`mlock`/`memset_s`, `PT_DENY_ATTACH`, `RLIMIT_CORE=0`, Mach crash opt-out, bypassed disk/KV caches), and keyed content hashes (`MACPROVIDER_CONTENT_HASH_MASTER_KEY`).
+- End-to-end TDX-bound EHBP and formal ZDR confinement for Confidential TEE routes are tracked openly in `MalibuAI/malibu-core` (`#13`–`#15`).
 
-**Residual risk:** buyers who need confidential compute, provider-blind inference, or zero data retention (`compliance.zdr` is `false`) must not rely on Malibu. `operator_constrained_beta_v1` does not protect against root or kernel compromise, physical attacks, or a malicious signed release.
+**Residual risk:** On **community Apple Silicon routes**, `operator_constrained_beta_v1` does not provide a hardware enclave or ZDR (`compliance.zdr` is `false`) and does not protect against root or kernel compromise, physical attacks, or a malicious signed release. Buyers who need hardware-enforced confidential compute should select a **Confidential TEE** model route.
 
 ### A8: overstated hardware or capacity
 

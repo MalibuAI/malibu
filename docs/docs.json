@@ -2,7 +2,7 @@
   "$schema": "https://mintlify.com/docs.json",
   "theme": "mint",
   "name": "Malibu",
-  "description": "Uncensored AI models router on TEE — powered by Apple Silicon and NVIDIA confidential compute nodes, OpenAI-compatible.",
+  "description": "Uncensored and private AI router. 52+ uncensored and frontier models across Intel TDX & NVIDIA Confidential Compute TEEs and Apple Silicon, with an OpenAI- and Anthropic-compatible API.",
   "colors": {
     "primary": "#143A45",
     "light": "#F76B57",
@@ -24,12 +24,13 @@
     "links": [
       { "label": "Models", "href": "https://malibu.tech/models" },
       { "label": "Console", "href": "https://malibu.tech/console" },
+      { "label": "Affiliate", "href": "https://malibu.tech/affiliate/" },
       { "label": "Host", "href": "https://malibu.tech/host" }
     ],
     "primary": {
       "type": "button",
-      "label": "Download",
-      "href": "https://malibu.tech/host"
+      "label": "Get API Key",
+      "href": "https://malibu.tech/console/keys/"
     }
   },
   "anchors": [
@@ -45,47 +46,65 @@
     }
   ],
   "redirects": [
-    { "source": "/", "destination": "/litepaper" }
+    { "source": "/", "destination": "/getting-started/introduction" }
   ],
   "navigation": {
     "groups": [
       {
-        "group": "Litepaper",
-        "pages": ["litepaper"]
-      },
-      {
         "group": "Getting started",
         "pages": [
           "getting-started/introduction",
-          "getting-started/download-malibu",
-          "getting-started/agent-onboarding",
-          "getting-started/api-key"
+          "getting-started/api-key",
+          "getting-started/agent-onboarding"
         ]
       },
       {
-        "group": "Buyers",
+        "group": "Router & API",
         "pages": [
           "api/chat-completions",
-          "api/responses",
           "api/messages",
+          "api/responses",
           "api/models",
           "api/headers",
           "api/usage-object",
           "api/network-stats",
           "guides/openai-sdk",
-          "guides/receipts",
-          "guides/sticky-conversations",
-          "guides/pinning",
-          "guides/pricing-comparison",
           "guides/tool-calling-and-structured-output",
           "agentic/tool-calling",
           "agentic/structured-output",
-          "agentic/buyer-side-validation"
+          "agentic/buyer-side-validation",
+          "guides/sticky-conversations",
+          "guides/pricing-comparison",
+          "guides/receipts",
+          "guides/pinning",
+          "guides/index"
         ]
       },
       {
-        "group": "Providers",
+        "group": "Privacy & security",
         "pages": [
+          "network/router-and-tee",
+          "network/security",
+          "network/trust-disclosure",
+          "network/threat-model",
+          "network/overview",
+          "network/discovery-and-routing",
+          "network/metering-and-billing",
+          "network/receipts",
+          "network/transport",
+          "network/reputation",
+          "network/glossary",
+          "operations/network-stats"
+        ]
+      },
+      {
+        "group": "Status & roadmap",
+        "pages": ["status", "roadmap", "changelog"]
+      },
+      {
+        "group": "Compute Supply & Legacy Mac Nodes",
+        "pages": [
+          "getting-started/download-malibu",
           "guides/payments",
           "guides/economics",
           "guides/provider-economics",
@@ -95,35 +114,11 @@
           "cli/flags-and-config",
           "operations/model-catalog",
           "operations/verified-model-settlement",
-          "operations/provider-autoupdate"
-        ]
-      },
-      {
-        "group": "Network & trust",
-        "pages": [
-          "network/overview",
-          "network/router-and-tee",
-          "network/security",
-          "network/trust-disclosure",
-          "network/threat-model",
-          "network/receipts",
+          "operations/provider-autoupdate",
           "network/toploc",
           "network/benchmarks-and-methodology",
-          "network/glossary",
-          "network/metering-and-billing",
-          "network/discovery-and-routing",
-          "network/transport",
-          "network/reputation",
-          "operations/network-stats"
+          "litepaper"
         ]
-      },
-      {
-        "group": "Guides index",
-        "pages": ["guides/index"]
-      },
-      {
-        "group": "Ledger",
-        "pages": ["status", "roadmap", "changelog"]
       }
     ]
   },

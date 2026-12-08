@@ -1,47 +1,55 @@
 ---
 title: Roadmap
-description: Malibu protocol and marketplace milestones — v0 mining, v1 marketplace, v2 governance.
+description: Malibu router, TEE privacy, and protocol milestones.
 icon: map
 ---
 
 # Roadmap
 
-> Protocol milestones. Dates are directional until committed on this page.
+> Router, TEE privacy, and protocol milestones. Dates are directional until committed on this page.
 
-## In development (marketplace)
+## Recently shipped (Live)
 
-These are planned or built but **not live** for users today. They ship when they are enabled in production and listed as **Live** on [Network status](/status). No dates are committed.
+These milestones are live in production and tracked on [Network status](/status):
 
-- **USDC-on-Base payouts.** The payout pipeline is built but switched off; wallet registration is live. Planned for public beta
-- **Card checkout.** Paying by card. Today buyers get a free daily token quota and can top up with USDC
-- **Wallet-authenticated buyer sessions.** In development, not live
-- **Bring your own model (BYOM).** Providers can inventory non-catalog local models today. Offering them to buyers and earning on them needs a separate admission path and is not live
-- **Continuous batching.** Serving several requests per model on one Mac at once. Built in the provider runtime, default-off
-- **Trusted pools.** Built, default-off
-- **Broader hardware attestation.** `code_bound_attested` (macOS 27+ `Malibu.app` Apple App Attest) is live and required for `operator_constrained_beta_v1` privacy-class routing; expanding attestation coverage across the broader non-privacy pool and settlement remains in progress
+* **Wallet-authenticated buyer sessions.** 1-click Phantom (Solana) and EVM wallet sign-in alongside GitHub sign-in at [malibu.tech/console](https://malibu.tech/console).
+* **Base USDC buyer billing & x402.** 100k free tokens/day per account, live Base USDC deposits and withdrawals in the console, and programmatic x402 top-ups (`POST /v1/balance/topup`).
+* **52+ routed models & Anthropic `/v1/messages`.** Uncensored, Confidential TEE (Intel TDX & NVIDIA Confidential Compute), live Claude (`anthropic/claude-opus-5.5`, `claude-sonnet-5.5`, `claude-fable-5.2`), and open-weight models behind one router.
+* **Affiliate program.** Live referral links at [malibu.tech/affiliate/](https://malibu.tech/affiliate/).
 
-## v0 — Mining launch
+## In development (router & TEE privacy)
 
-- `malibu-miner` binary public on GitHub Releases
-- $MALIBU on Base with deterministic emission
-- PoMW integrated into provider cooperative scheduler
-- Burn-and-mint fee split (70/12/18) replaces 90/10 marketplace split
+These milestones are actively tracked in `MalibuAI/malibu-core` and move to **Live** on [Network status](/status) once enabled in production:
 
-**Provider entry:** [malibu.tech/host](https://malibu.tech/host) (invite-gated pre-beta today)
+* **End-to-end TDX-bound EHBP & formal ZDR confinement (`MalibuAI/malibu-core` `#13`–`#15`).** Client-to-enclave encrypted payloads bound directly to Intel TDX / NVIDIA Confidential Compute attestation quotes, with formal zero-data-retention confinement and buyer-verifiable hardware attestation receipts.
+* **Card checkout.** Paying by card alongside existing Base USDC and x402 rails.
+* **Provider USDC-on-Base payouts.** The community Mac provider payout pipeline is built and switched off in pre-beta; wallet registration is live. Planned for public beta.
+* **Bring your own model (BYOM).** Community Mac providers can inventory non-catalog local models today; serving them for pay requires a separate admission path.
+* **Continuous batching & trusted pools.** Built in the community Mac provider runtime, default-off.
+* **Broader Apple Silicon attestation.** `code_bound_attested` (macOS 27+ `Malibu.app` Apple App Attest) is live and required for `operator_constrained_beta_v1`; expanding attestation coverage across the broader community pool remains in progress.
 
-## v1 — Buyer marketplace activation
+## v0 — Compute-supply mining launch
 
-- TOPLOC verifier integration (Prime Intellect lineage)
-- Flywheel activates on first buyer transaction under token economics
-- Mining reputation transfers to serving-routing priority
-- Expanded open-weight catalog where pool hardware supports it (the signed catalog lists 17 models today)
+* `malibu-miner` binary public on GitHub Releases
+* $MALIBU on Base with deterministic emission
+* PoMW integrated into provider cooperative scheduler
+* Burn-and-mint fee split (70/12/18) replaces 90/10 marketplace split
 
-**Buyer entry:** [malibu.tech/console](https://malibu.tech/console)
+**Mac provider entry:** [malibu.tech/host](https://malibu.tech/host) (invite-gated)
+
+## v1 — Decentralized marketplace & TOPLOC
+
+* TOPLOC verifier integration (Prime Intellect lineage)
+* Flywheel activates on first buyer transaction under token economics
+* Mining reputation transfers to serving-routing priority
+* Expanded community open-weight catalog alongside Malibu's 52+ routed models
+
+**Buyer entry:** [malibu.tech/console/keys/](https://malibu.tech/console/keys/)
 
 ## v2 — Governance and decentralization
 
-- Coordinator sunsets against measurable network-state criteria
-- DAO assumes fee glide path, model directory, epoch parameters
+* Coordinator sunsets against measurable network-state criteria
+* DAO assumes fee glide path, model directory, epoch parameters
 
 ## Console product (parallel track)
 
@@ -49,5 +57,6 @@ Buyer-facing chat and agent UX at `malibu.tech/console` ships on its own cadence
 
 ## See also
 
-- [Network status](/status) — what is live today
-- [Litepaper](/litepaper) — the full narrative
+* [Network status](/status) — what is live today
+* [Uncensored router & TEE](/network/router-and-tee) — execution tiers
+* [Litepaper](/litepaper) — original compute-supply vision
