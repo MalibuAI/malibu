@@ -180,6 +180,20 @@ test('tiers, models, workloads, and SSR calculator parity invariants hold', () =
   const pageJs = readFileSync(join(process.cwd(), 'src/plans-page.mjs'), 'utf8');
   assert.equal(pageJs.match(/[—–]/), null, 'Found em/en dash in src/plans-page.mjs');
 
+  // Verify CRO mental accounting flip, Builder risk-reversal microcopy, and progressive disclosure of API slugs.
+  assert.ok(html.includes('Effective membership fee: $0'));
+  assert.ok(html.includes('100% kept as credits · Never expires · Zero auto-renew'));
+  assert.ok(!html.includes('Extra top-ups also bill at Tier 2 while active'));
+  const heroSection = html.split('<section id="calculator"')[0];
+  for (const slug of [
+    'deepseek/deepseek-v4.1-flash',
+    'deepseek/deepseek-v4.1-flash-uncensored',
+    'qwen-4-35b-a3b-uncensored',
+    'deepseek/deepseek-v4.1-flash-uncensored-tee',
+  ]) {
+    assert.ok(!heroSection.includes(slug), `Raw API slug "${slug}" should not appear in hero/cards`);
+  }
+
   // Verify /plans/ routes all tier CTAs cleanly to /console/balance/?plan=<id> without direct POST subscribe.
   for (const tier of WHOLESALE_TIERS) {
     assert.ok(html.includes(`/console/balance/?plan=${tier.id}`));

@@ -4,11 +4,11 @@
 .plans-main code { font-family: 'JetBrains Mono', monospace; font-size: 0.9em; color: var(--ice-white); }
 .plans-strip-deep { background: var(--ocean-night-deep); }
 
-/* Section 1: Header + 4-Tier Grid above the fold */
+/* Section 1: Header + 3-Col Center-Stage Tiers + Max Bar + Trust Strip */
 .plans-hero-band {
   position: relative;
   background: var(--ocean-night);
-  padding: clamp(102px, 11vh, 126px) clamp(28px, 5vw, 80px) clamp(52px, 6.5vh, 76px);
+  padding: clamp(102px, 11vh, 126px) clamp(28px, 5vw, 80px) clamp(48px, 6vh, 72px);
 }
 .plans-hero-band h1 {
   font-family: 'Hanken Grotesk', sans-serif;
@@ -38,68 +38,66 @@
 }
 .plans-micro-bar strong { color: var(--malibu-gold); font-weight: 600; }
 
-.pricing-tiers--4col { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 0; }
-.pricing-tiers--4col .pricing-tier-card { gap: 10px; padding: 22px 20px; }
-.plans-tier-name {
-  font-family: 'Hanken Grotesk', sans-serif;
-  font-size: 19px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: #FAFBFF;
-  margin: 0;
-}
-.plans-tier-tokens-line {
-  margin: 0;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 12px;
-  line-height: 1.45;
-  color: rgba(250, 251, 255, 0.76);
-}
+.plans-tiers-3col { margin-top: 0; align-items: stretch; }
+.plans-tiers-3col .pricing-tier-card { gap: 10px; padding: 24px 22px; }
+.plans-tiers-3col .pricing-tier-card--featured { box-shadow: inset 0 2px 0 var(--sunset-coral); }
+.plans-tier-name { font-family: 'Hanken Grotesk', sans-serif; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; color: #FAFBFF; margin: 0; }
+.plans-tier-tokens-line { margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.45; color: rgba(250, 251, 255, 0.76); }
 .plans-tier-tokens-line strong { color: var(--malibu-gold); font-weight: 600; }
-.plans-tier-list { list-style: none; padding: 0; margin: 4px 0 8px; display: flex; flex-direction: column; gap: 7px; flex: 1; }
-.plans-tier-list li {
-  position: relative;
-  padding-left: 14px;
-  font-size: 13.5px;
-  line-height: 1.45;
-  color: rgba(250, 251, 255, 0.82);
-}
+.plans-tier-list { list-style: none; padding: 0; margin: 4px 0 10px; display: flex; flex-direction: column; gap: 7px; flex: 1; }
+.plans-tier-list li { position: relative; padding-left: 14px; font-size: 13.5px; line-height: 1.45; color: rgba(250, 251, 255, 0.82); }
 .plans-tier-list li::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 7px;
-  width: 5px;
-  height: 5px;
-  border-radius: 9999px;
-  background: var(--seafoam-teal);
+  content: ''; position: absolute; left: 0; top: 7px; width: 5px; height: 5px;
+  border-radius: 9999px; background: var(--seafoam-teal);
 }
 .pricing-tier-card--featured .plans-tier-list li::before { background: var(--sunset-coral); }
-.pricing-tiers--4col .home-btn { width: 100%; justify-content: center; margin-top: auto; }
+.plans-tiers-3col .home-btn { width: 100%; justify-content: center; margin-top: auto; }
+.plans-cta-reassurance {
+  margin: 2px 0 0;
+  text-align: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: rgba(250, 251, 255, 0.72);
+}
+
+.plans-max-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  padding: 18px 22px;
+  border-radius: 16px;
+  background: rgba(12, 58, 69, 0.62);
+  border: 1px solid rgba(250, 251, 255, 0.14);
+}
+.plans-max-kicker { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--malibu-gold); margin-bottom: 4px; }
+.plans-max-title { font-size: 15.5px; color: #FAFBFF; margin-bottom: 3px; }
+.plans-max-meta { margin: 0; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: rgba(250, 251, 255, 0.72); }
+
+.plans-trust-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(250, 251, 255, 0.1);
+}
+.plans-trust-item { font-size: 13.5px; line-height: 1.5; color: rgba(250, 251, 255, 0.78); }
+.plans-trust-item strong { color: #FAFBFF; font-weight: 600; }
 
 /* Section 2: Token Power Calculator */
 .plans-estimator { margin-top: 0; }
 .plans-field-label {
-  display: block;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 10.5px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: rgba(250, 251, 255, 0.72);
-  margin-bottom: 8px;
+  display: block; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: 0.14em;
+  text-transform: uppercase; color: rgba(250, 251, 255, 0.72); margin-bottom: 8px;
 }
 .plans-calc-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .plans-ratio-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 10px;
-  border-radius: 9999px;
-  background: rgba(96, 171, 154, 0.16);
-  border: 1px solid rgba(96, 171, 154, 0.4);
-  color: #87CEB5;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
-  font-weight: 600;
+  display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 9999px;
+  background: rgba(96, 171, 154, 0.16); border: 1px solid rgba(96, 171, 154, 0.4);
+  color: #87CEB5; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 600;
 }
 .plans-compare-stack { display: flex; flex-direction: column; gap: 12px; }
 .plans-compare-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; font-size: 13.5px; color: rgba(250, 251, 255, 0.84); }
@@ -137,5 +135,5 @@
 .plans-closing-bar p { margin: 0; font-size: 14.5px; color: rgba(250, 251, 255, 0.75); }
 .plans-closing-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 
-@media (max-width: 1080px) { .pricing-tiers--4col { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 640px) { .pricing-tiers--4col { grid-template-columns: 1fr; } }
+@media (min-width: 901px) { .plans-tiers-3col .pricing-tier-card--featured { transform: translateY(-4px); } }
+@media (max-width: 900px) { .plans-trust-strip { grid-template-columns: 1fr; gap: 10px; } }

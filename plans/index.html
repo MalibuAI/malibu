@@ -86,21 +86,21 @@
 
 <main id="main-content" class="plans-main">
 
-  <!-- SECTION 1: HEADER + MICRO-BAR + 4 TIER CARDS (#143A45) -->
+  <!-- SECTION 1: HEADER + MICRO-BAR + 3-COL TIERS + MAX BAR + TRUST STRIP (#143A45) -->
   <section id="top" class="plans-hero-band" data-screen-label="Wholesale Pass">
     <div class="home-strip-inner">
       <div class="home-strip-eyebrow">30-Day Wholesale Pass</div>
       <h1>Wholesale API rates. Keep 100% of your deposit.</h1>
       <p class="home-strip-lead">
-        Commit a fresh Base USDC deposit ($9 to $149) to unlock 30 days of uncapped wholesale rates on 3 core models. Every dollar stays spendable forever across all 52+ models.
+        $19 deposit → $19 non-expiring credits + 30d wholesale rates (Effective membership fee: $0). Unlock uncapped wholesale rates on 3 core models while keeping every dollar spendable forever across all 52+ models.
       </p>
       <div class="plans-micro-bar">
-        <strong>Builder ($19):</strong> 823M tokens vs 60.9M on Boundless · 13.5x more ($257 equivalent value) · Zero 5h caps
+        <strong>Effective membership fee: $0</strong> · Builder ($19): 823M tokens vs 60.9M on Boundless · 13.5x more ($257 equivalent value) · Zero 5h caps
       </div>
 
-      <div id="tiers" class="pricing-tiers pricing-tiers--4col" aria-label="Wholesale Pass tiers">
+      <div id="tiers" class="pricing-tiers plans-tiers-3col" aria-label="Wholesale Pass tiers">
         <article class="pricing-tier-card">
-          <div class="pricing-tier-kicker">Tier 1 Rates</div>
+          <div class="pricing-tier-kicker">Tier 1 Floor</div>
           <h2 class="plans-tier-name">Starter</h2>
           <div class="pricing-tier-price">$9 <span>/ 30d</span></div>
           <p class="plans-tier-tokens-line"><strong>354M tokens</strong> · 9:1 coding · DeepSeek V4.1 Flash</p>
@@ -113,7 +113,7 @@
         </article>
 
         <article class="pricing-tier-card pricing-tier-card--featured">
-          <div class="pricing-tier-kicker">Most Popular · Tier 2</div>
+          <div class="pricing-tier-kicker">Most Popular · Unlocks Tier 2</div>
           <h2 class="plans-tier-name">Builder</h2>
           <div class="pricing-tier-price">$19 <span>/ 30d</span></div>
           <p class="plans-tier-tokens-line"><strong>823M tokens</strong> · 9:1 coding · DeepSeek V4.1 Flash</p>
@@ -123,33 +123,36 @@
             <li>Flash $0.014 / $0.105 · Qwen4-35B $0.082 / $0.280</li>
           </ul>
           <a href="/console/balance/?plan=builder" class="home-btn home-btn-primary">Activate Builder ($19)</a>
+          <p class="plans-cta-reassurance">100% kept as credits · Never expires · Zero auto-renew</p>
         </article>
 
         <article class="pricing-tier-card">
-          <div class="pricing-tier-kicker">Tier 2 · Credit Runway</div>
+          <div class="pricing-tier-kicker">Tier 2 · 2.6x Runway</div>
           <h2 class="plans-tier-name">Pro</h2>
           <div class="pricing-tier-price">$49 <span>/ 30d</span></div>
           <p class="plans-tier-tokens-line"><strong>2.12B tokens</strong> · 9:1 coding · DeepSeek V4.1 Flash</p>
           <ul class="plans-tier-list">
-            <li>$49 non-expiring universal credits (52+ models)</li>
-            <li>Same Tier 2 rates as Builder, 2.6x credit runway</li>
-            <li>Extra top-ups also bill at Tier 2 while active</li>
+            <li>All Builder Tier 2 rates</li>
+            <li>$49 non-expiring universal credits (2.6x Builder)</li>
+            <li>2.12B Flash tokens · zero mid-month top-ups</li>
           </ul>
           <a href="/console/balance/?plan=pro" class="home-btn home-btn-ghost">Activate Pro ($49)</a>
         </article>
+      </div>
 
-        <article class="pricing-tier-card">
-          <div class="pricing-tier-kicker">Tier 2 · Team Runway</div>
-          <h2 class="plans-tier-name">Max</h2>
-          <div class="pricing-tier-price">$149 <span>/ 30d</span></div>
-          <p class="plans-tier-tokens-line"><strong>6.45B tokens</strong> · 9:1 coding · DeepSeek V4.1 Flash</p>
-          <ul class="plans-tier-list">
-            <li>$149 non-expiring universal credits (52+ models)</li>
-            <li>Same Tier 2 rates as Builder, 7.8x credit runway</li>
-            <li>Built for continuous agent loops, zero 5h caps</li>
-          </ul>
-          <a href="/console/balance/?plan=max" class="home-btn home-btn-ghost">Activate Max ($149)</a>
-        </article>
+      <div class="plans-max-bar" aria-label="Max Pass high-volume tier">
+        <div>
+          <div class="plans-max-kicker">Running 24/7 swarms or team agents?</div>
+          <div class="plans-max-title"><strong>Max Pass · $149 / 30d</strong> · 6.45B tokens · single-tx monthly runway</div>
+          <p class="plans-max-meta">$149 non-expiring universal credits (7.8x Builder) · 6.45B Flash tokens · single Base USDC tx for 24/7 swarms</p>
+        </div>
+        <a href="/console/balance/?plan=max" class="home-btn home-btn-ghost">Activate Max ($149)</a>
+      </div>
+
+      <div class="plans-trust-strip" aria-label="Prepaid pass guarantees">
+        <div class="plans-trust-item"><strong>Credits never expire:</strong> 100% of your deposit stays spendable forever across all 52+ models.</div>
+        <div class="plans-trust-item"><strong>Zero auto-renew:</strong> Prepaid Base USDC only; drops cleanly to standard PAYG on day 31.</div>
+        <div class="plans-trust-item"><strong>Why $0 fee?</strong> Active builders stick around and top up; no breakage or hidden markups.</div>
       </div>
     </div>
   </section>
@@ -399,7 +402,7 @@
             <span>Which models get wholesale rates vs standard PAYG?</span>
             <svg class="plans-faq-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6 L8 10 L12 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </summary>
-          <p class="plans-faq-answer">Wholesale rates cover prepaid spend on <code>deepseek/deepseek-v4.1-flash</code>, <code>deepseek/deepseek-v4.1-flash-uncensored</code>, and <code>qwen-4-35b-a3b-uncensored</code>. Claude, GPT, Gemini, and TEE SKUs (<code>deepseek/deepseek-v4.1-flash-uncensored-tee</code>) bill at standard PAYG.</p>
+          <p class="plans-faq-answer">Wholesale rates cover prepaid spend (including extra top-ups while active) on <code>deepseek/deepseek-v4.1-flash</code>, <code>deepseek/deepseek-v4.1-flash-uncensored</code>, and <code>qwen-4-35b-a3b-uncensored</code>. Claude, GPT, Gemini, and TEE SKUs (<code>deepseek/deepseek-v4.1-flash-uncensored-tee</code>) bill at standard PAYG.</p>
         </details>
 
         <details class="plans-faq-item">
