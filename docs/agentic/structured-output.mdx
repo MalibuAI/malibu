@@ -18,7 +18,7 @@ Malibu accepts OpenAI's `response_format` on `/v1/chat/completions`:
 
 **How the guarantee works.** The provider adds your schema to the system prompt to steer the model. After inference, it parses and validates the output before it returns success. This is validation, **not** constrained decoding: the model can still produce invalid output. When it does, you get a retryable error instead of bad JSON. See [Failure modes](#failure-modes).
 
-It works on every catalog model and with both `stream: false` and `stream: true`. Larger instruct models such as `mlx-community/Qwen3.6-27B-4bit` follow schemas more reliably than small ones. `GET https://api.malibu.tech/v1/status` lists the models that are serving right now.
+It works on every catalog model and with both `stream: false` and `stream: true`. Larger instruct models such as `zai-org/glm-5.3-flash-uncensored` and `deepseek/deepseek-v4.1-flash-uncensored` follow schemas more reliably than small ones. `GET https://api.malibu.tech/v1/stats/router.json` and `GET https://api.malibu.tech/v1/status` list the models available right now.
 
 ## JSON Schema (strict)
 
@@ -26,7 +26,7 @@ It works on every catalog model and with both `stream: false` and `stream: true`
 import json
 
 resp = client.chat.completions.create(
-    model="mlx-community/Qwen3.6-27B-4bit",
+    model="zai-org/glm-5.3-flash-uncensored",
     messages=[
         {"role": "system", "content": "Extract contact info as JSON."},
         {"role": "user", "content": "Call John at 555-0100, john@example.com"},
@@ -100,7 +100,7 @@ Malibu checks your schema before inference. Anything outside this subset returns
 
 ```python theme={null}
 resp = client.chat.completions.create(
-    model="mlx-community/Qwen3.6-27B-4bit",
+    model="zai-org/glm-5.3-flash-uncensored",
     messages=[
         {"role": "system", "content": "Reply as a JSON object with keys `answer` and `confidence`."},
         {"role": "user", "content": "Is 42 prime?"},

@@ -1,16 +1,30 @@
 ---
 title: Payments & payouts
-description: How providers accrue credits today, what the earnings endpoint shows, and where USDC-on-Base payout stands.
+description: Base USDC deposits and withdrawals, x402 pay-per-request, free daily quota, affiliate commissions, and provider credits.
 icon: wallet
 ---
 
 # Payments & payouts
 
-> How providers accrue credits today, what the earnings endpoint shows, and where USDC-on-Base payout stands. **Last reviewed:** 23 September 2026.
+> Base USDC deposits and withdrawals, x402 pay-per-request, free daily quota, affiliate commissions, and provider credits. **Last reviewed:** 8 December 2026.
 
-Every billed request your Mac serves writes a row to the billing ledger. The provider share on every rate-card row is **90%** (`provider_share_bps: 9000`). **USDC-on-Base payout is not live in pre-beta.** The payout pipeline is built but switched off; it is planned for public beta. Until then your balance stays on the ledger. The Malibu app shows it in USD terms, and no USDC is sent.
+## Buyer payments
 
-## What you earn per request
+Malibu supports three ways to pay for API inference:
+
+* **Free daily quota:** every API account gets **100,000 free tokens/day** on eligible standard models.
+* **Prepaid Base USDC:** deposit USDC on Base from the [console](https://malibu.tech/console) to fund your balance for uncensored, TEE, frontier, and high-volume traffic. Both **Base USDC deposits and withdrawals** are live. Check your balance at `GET https://api.malibu.tech/v1/balance`.
+* **x402 pay-per-request:** send requests to `https://x402.malibu.tech` and pay per request in Base USDC using the x402 HTTP payment protocol, with no account balance or API key required.
+
+## Affiliate program
+
+Refer buyers through [malibu.tech/affiliate](https://malibu.tech/affiliate/) and earn up to **20% lifetime commission** in USD on referred spend, paid in **Base USDC**.
+
+## Provider credits and payouts
+
+Every billed request an Apple Silicon Mac provider serves writes a row to the billing ledger. The provider share on every rate-card row is **90%** (`provider_share_bps: 9000`). Verified provider credits settle in Base USDC on weekly windows.
+
+## What a provider earns per request
 
 For every billed request the network computes:
 
@@ -27,9 +41,9 @@ providerCredits = grossCredits × providerShareBps ÷ 10,000
 operatorCredits = grossCredits − providerCredits
 ```
 
-The rates are **credits per million tokens**, and they come from the model's row on the public rate card, [`GET https://api.malibu.tech/v1/rate-card`](https://api.malibu.tech/v1/rate-card). A model without its own row uses the `default` row. `globalMultiplierPpm` is `1000000` (1.0×) on every row today.
+The rates are **credits per million tokens**, and they come from the model's row on the public rate card, [`GET https://api.malibu.tech/v1/rate-card`](https://api.malibu.tech/v1/rate-card). A model without its own row uses the `default` row (`13,500` prompt / `3,375` cached prompt / `27,000` completion credits per Mtok, or `$0.0135 / $0.003375 / $0.027`). `globalMultiplierPpm` is `1000000` (1.0×) on every row today.
 
-**Units:** the card's `usd_per_million_credits` is `1.0`, so 1,000,000 credits = $1.00 and 1 credit = $0.000001. A rate of `500000` credits per Mtok means $0.50 per million tokens. Per-model prices in USD: [Economics → live rate card](/guides/economics#live-rate-card).
+**Units:** the card's `usd_per_million_credits` is `1.0`, so 1,000,000 credits = $1.00 and 1 credit = $0.000001. A rate of `120000` credits per Mtok means $0.12 per million tokens. Per-model prices in USD: [Model catalog](/operations/model-catalog) and [Economics → live rate card](/guides/economics#live-rate-card).
 
 **Cached prompt tokens** are billed at the lower `prompt_cache_hit_rate_per_mtok` only when a follow-up turn is routed back to the provider that already holds the conversation prefix in cache (see [Sticky conversations](/guides/sticky-conversations)). Every other prompt token is billed at the full prompt rate.
 
@@ -37,26 +51,26 @@ Gross and provider credits both use banker's rounding (round half to even), so r
 
 ### Worked example
 
-Take 1,000 prompt tokens and 500 completion tokens with no cache hit, on the `default` row (500,000 prompt / 1,000,000 completion credits per Mtok):
+Take 100,000 prompt tokens and 50,000 completion tokens with no cache hit, on the `default` row (`13,500` prompt / `27,000` completion credits per Mtok):
 
 ```
-promptNumerator     = 1,000 × 500,000   =   500,000,000
-completionNumerator =   500 × 1,000,000 =   500,000,000
-grossCredits        = 1,000,000,000 × 1,000,000 ÷ 10¹² = 1,000 credits  ($0.001)
-providerCredits     = 1,000 × 9,000 ÷ 10,000         =   900 credits  ($0.0009)
+promptNumerator     = 100,000 × 13,500 = 1,350,000,000
+completionNumerator =  50,000 × 27,000 = 1,350,000,000
+grossCredits        = 2,700,000,000 × 1,000,000 ÷ 10¹² = 2,700 credits ($0.0027)
+providerCredits     = 2,700 × 9,000 ÷ 10,000           = 2,430 credits ($0.00243)
 ```
 
-The same request on `openai/gpt-oss-20b` (50,000 / 100,000 credits per Mtok) is 100 gross credits, of which 90 go to the provider.
+The same request on `openai/gpt-oss-20b` (`24,000` prompt / `112,000` completion credits per Mtok) is 8,000 gross credits (`$0.008`), of which 7,200 credits (`$0.0072`) go to the provider.
 
 ## Only verified work is payable
 
 Production runs verified-model settlement in **enforce** mode. A billed row counts toward your payable balance only when a valid signed receipt from your provider arrives inside the settlement window (`pending_deadline_seconds`, 300 seconds by default). If a receipt is missing, late, malformed, unverifiable, or tied to the wrong model identity, the row pays zero provider credit or is held for operator review. Held rows are released only if the review resolves them. Details: [Verified model settlement](/operations/verified-model-settlement).
 
-## When you get paid
+## When payouts settle
 
-* **Today (pre-beta):** credits accrue on the ledger. No USDC leaves it.
-* **Payout wallet:** you can register or change your Base payout address in the Malibu app now. Registering a wallet does not start payouts.
-* **Planned for public beta:** USDC on Base, settled in weekly windows that start Monday 00:00 UTC. The minimum payout is 500,000 credits ($0.50), and a smaller balance rolls into the next window. These values come from the current configuration and may change before launch. See [Metering & billing](/network/metering-and-billing).
+* **Payout wallet:** register or update your Base payout address in the Malibu app or console.
+* **Provider settlement windows:** USDC on Base settles in weekly windows starting Monday 00:00 UTC. The minimum payout is 500,000 credits ($0.50); smaller balances roll into the next window. See [Metering & billing](/network/metering-and-billing).
+* **Buyer withdrawals and affiliate payouts:** unused buyer USDC balances and affiliate commissions withdraw on Base.
 
 ## Checking your balance
 

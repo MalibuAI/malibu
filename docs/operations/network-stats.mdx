@@ -50,27 +50,29 @@ The gateway caches the snapshot for 30 seconds and limits each client IP to 60 r
 | `rpm_30m` | 60 s, last 30 minutes | `{ "t", "value" }`; `value` is `null` for a bucket with no data |
 | `tpm_30m` | 60 s, last 30 minutes | `{ "t", "input_tokens", "output_tokens" }` |
 
-## Routability views
+## Routability and router views
 
-For per-model and per-provider detail, with providers under anonymous per-snapshot aliases:
+For per-model, router, and per-provider detail (with providers under anonymous per-snapshot aliases):
 
+* `GET https://api.malibu.tech/v1/stats/router.json` — unified uncensored, TEE, and commercial router models with 24h volume
 * `GET https://api.malibu.tech/v1/stats/routability`
-* `GET https://api.malibu.tech/v1/stats/models`
+* `GET https://api.malibu.tech/v1/stats/models` — warm Apple Silicon MLX models and slot counts
 * `GET https://api.malibu.tech/v1/stats/providers`
 
 Field definitions: [Reputation → Public routability snapshot](/network/reputation#public-routability-snapshot).
 
-## Warm models vs rate card vs catalog
+## Router catalog vs warm Macs vs rate card
 
-These three lists are different:
+These four lists are different:
 
 | Surface | What it shows |
 | --- | --- |
-| `GET https://api.malibu.tech/v1/models` (bearer) | Models with **at least one routable provider right now** |
+| `GET https://api.malibu.tech/v1/stats/router.json` | Unified router models across NVIDIA TEE confidential compute, commercial routes, and Apple Silicon |
+| `GET https://api.malibu.tech/v1/models` (bearer) / `GET /v1/stats/models` | Models with **at least one routable Apple Silicon provider right now** |
 | `GET https://api.malibu.tech/v1/rate-card` | Models the network **will bill** (signed pricing rows) |
-| Signed catalog feed | Models providers **may load** (hash, RAM tier, benchmark gates) |
+| Signed catalog feed | Models Apple Silicon providers **may load** (hash, RAM tier, benchmark gates) |
 
-A model can have a rate-card row and no provider online. Requests for it return `404 model_not_found` until a Mac loads that model.
+Router-backed models remain routable independently of the Apple Silicon pool. An MLX-only model with a rate-card row needs at least one warm routable Mac before it can serve requests.
 
 ## Receipts and settlement
 
