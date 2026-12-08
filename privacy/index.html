@@ -13,7 +13,7 @@
   <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Malibu — uncensored AI models router on TEE, powered by Apple Silicon and NVIDIA nodes" />
+  <meta property="og:image:alt" content="Malibu — uncensored and private AI router on Intel TDX and NVIDIA Confidential Compute TEEs, plus community Apple Silicon nodes" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@malibuonbase" />
   <meta name="twitter:title" content="Malibu · Privacy Policy" />
@@ -79,7 +79,7 @@
       <a href="/console/">Console</a>
       <a href="https://malibu.tech/docs">Docs</a>
       <a href="/network/">Network</a>
-      <a href="/host/">Host a Mac</a>
+      <a href="/affiliate/">Affiliate</a>
     </div>
     <a href="/console/keys/" class="nav-cta">
       Get API key
@@ -102,8 +102,8 @@
         How Malibu collects, uses, and protects personal data across malibu.tech, the console, the provider app, and community channels.
       </p>
       <div class="legal-meta">
-        <div><strong>Last updated</strong> December 5, 2026</div>
-        <div><strong>Effective</strong> December 5, 2026</div>
+        <div><strong>Last updated</strong> December 8, 2026</div>
+        <div><strong>Effective</strong> December 8, 2026</div>
       </div>
       <div class="region-tabs" role="tablist" aria-label="Policy region">
         <button type="button" role="tab" id="tab-global" aria-selected="true" aria-controls="region-global" data-region-tab="global">Global</button>
@@ -120,7 +120,7 @@
       <p>Malibu (&ldquo;Malibu,&rdquo; &ldquo;we,&rdquo; &ldquo;us,&rdquo; or &ldquo;our&rdquo;) operates from Singapore and is the data controller for the personal information described in this Privacy Policy. You can reach us at team@malibu.tech. This Privacy Policy describes how we collect, use, disclose, and protect personal data in connection with our online interfaces and activities, including:</p>
       <ul>
         <li>The informational website at malibu.tech and its subdomains</li>
-        <li>The Malibu console at console.malibu.tech</li>
+        <li>The Malibu console at malibu.tech/console/</li>
         <li>The Malibu provider desktop application for macOS</li>
         <li>Community communication channels administered by Malibu, including forums, GitHub Discussions, and messaging platforms</li>
         <li>Analytics, support, and technical tools associated with the foregoing (collectively, the &ldquo;Services&rdquo;)</li>
@@ -129,7 +129,7 @@
 
       <h2><span class="n">02</span>Important notice regarding blockchain technology</h2>
       <div class="legal-callout"><strong>Transactions conducted on public blockchain networks are public, immutable, and irreversible.</strong></div>
-      <p>When you interact with the Services &mdash; for example by verifying an inference receipt on-chain, or (once available) paying for inference in USDC or receiving $MALIBU rewards as a provider &mdash; certain information may be recorded on a public blockchain, including:</p>
+      <p>When you interact with the Services &mdash; for example by funding or withdrawing prepaid credits in Base USDC, paying per request via x402, receiving Affiliate payouts in Base USDC, verifying an inference receipt on-chain, or (once on-chain emission is live) receiving $MALIBU rewards as a provider &mdash; certain information may be recorded on a public blockchain, including:</p>
       <ul>
         <li>Wallet addresses and public blockchain identifiers</li>
         <li>Transaction hashes, receipts, and related metadata</li>
@@ -144,7 +144,7 @@
       <ul>
         <li>Email address or other contact information you choose to provide</li>
         <li>Content you submit through forms, email, support requests, or community platforms</li>
-        <li>GitHub account information (such as username, email address, and avatar) if you sign in to the console with GitHub OAuth</li>
+        <li>Authentication information when you sign in to the console &mdash; either GitHub account information (such as username, email address, and avatar) via GitHub OAuth, or your public wallet address and cryptographic sign-in signature via 1-click Phantom (Solana) or EVM wallet sign-in</li>
         <li>Community usernames, profile information, or other content you voluntarily disclose in Malibu-administered forums</li>
       </ul>
 
@@ -159,12 +159,17 @@
       <h3>(c) Service usage information</h3>
       <p>For buyers, we may process:</p>
       <ul>
-        <li>API keys, daily-quota consumption, and usage history. Prepaid credit balances and USDC top-up history are on the roadmap; when they become available we will process the same billing information about them.</li>
+        <li>API keys, daily-quota consumption, usage history, prepaid USD-denominated credit balances, Base USDC deposit and withdrawal history, x402 pay-per-request settlement records, and Affiliate referral and Base USDC payout records</li>
         <li>Prompt routing metadata (such as the model requested, token counts, response latency, and provider assignment)</li>
-        <li>Prompt inputs and model outputs, in transit through Malibu&rsquo;s gateway and coordinator in default mode, for the purposes of routing your request, metering usage, settling payments, and verifying inference receipts. When you use the opt-in Beta privacy class (<code>operator_constrained_beta_v1</code>) through a privacy-capable client (<code>relay-blind-client</code>, <code>macprovider-cli consume</code>, or <code>malibu-privacy-proxy</code>), request and response content is encrypted between your client and the serving provider so the gateway and coordinator cannot read it. In both modes, prompt content is still processed as plaintext by the provider that serves your request (see Section 07). Some prompt and output content is kept for a limited time after a request finishes; Section 08 lists what and for how long.</li>
+        <li>Prompt inputs and model outputs, processed according to the route tier you select:
+          <ul>
+            <li><strong>Confidential TEE routes:</strong> Run inside hardware-attested <strong>Intel TDX and NVIDIA Confidential Compute TEEs</strong> with zero-data-retention routing. End-to-end TDX-bound EHBP and formal zero-data-retention confinement are tracked publicly in <a href="https://github.com/MalibuAI/malibu-core" target="_blank" rel="noopener"><code>MalibuAI/malibu-core</code></a>.</li>
+            <li><strong>Standard / Community Apple Silicon pool routes:</strong> Clearly labeled per route in the model directory and console. Prompt content flows through Malibu&rsquo;s gateway and coordinator in default mode (or encrypted between client and provider under opt-in <code>operator_constrained_beta_v1</code> via <code>relay-blind-client</code> or <code>malibu-privacy-proxy</code>), and is processed in host memory (not a hardware TEE) by the serving community Apple Silicon node (see Sections 07 and 08).</li>
+          </ul>
+        </li>
         <li>Console session state, feature usage, and support interactions</li>
       </ul>
-      <div class="legal-callout"><strong>Know the execution boundary for your route.</strong> Local chat in the Malibu Mac app stays on your Mac. Requests routed to NVIDIA TEE enclaves run inside hardware-isolated confidential compute memory. Requests routed to independent Apple Silicon Macs arrive as plaintext in the serving Mac&rsquo;s memory (the Mac owner could observe them); opt-in <code>operator_constrained_beta_v1</code> hides content from the gateway and coordinator in transit.</div>
+      <div class="legal-callout"><strong>Know the execution boundary for your route.</strong> Local chat in the Malibu Mac app stays on your Mac. <strong>Confidential TEE routes</strong> run inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing (with end-to-end TDX-bound EHBP &amp; formal ZDR confinement tracked publicly in <code>MalibuAI/malibu-core</code>). <strong>Standard / Community Apple Silicon pool routes</strong> are clearly labeled per route and process prompts in host memory (not a hardware TEE), meaning the serving Mac operator can technically observe them.</div>
       <p><strong>Local chat is different.</strong> Chat that runs in the Malibu app on your own Mac uses that Mac&rsquo;s memory and GPU. The prompt is not sent to the network or to a provider for inference. This section covers requests sent through the console or the API.</p>
       <p>For providers running the Malibu Mac application, we may process:</p>
       <ul>
@@ -204,7 +209,7 @@
       <p>We use personal data for the following purposes:</p>
       <ul>
         <li>To operate, maintain, and improve the Services</li>
-        <li>To route inference requests, meter usage, and settle payments between buyers and providers under the currently live billing model, and under any additional payment rails (such as prepaid credits and USDC top-ups) when those become available</li>
+        <li>To route inference requests, meter usage, and settle payments across live billing rails &mdash; including free daily quotas, prepaid USD-denominated credit balances (funded and withdrawn via Base USDC), x402 pay-per-request payments, Affiliate Base USDC payouts, and verified provider settlements</li>
         <li>To distribute $MALIBU rewards to providers once on-chain $MALIBU emission is live (currently planned; not yet in production)</li>
         <li>To respond to inquiries and communications</li>
         <li>To monitor, analyze, and improve system performance and security</li>
@@ -221,8 +226,8 @@
       <h2><span class="n">07</span>How we share information</h2>
       <p>Personal data may be disclosed:</p>
       <ul>
-        <li>To the independent Mac node selected to serve your inference request. Prompt inputs and model outputs pass through the node&rsquo;s hardware in plaintext for the purpose of generating and returning results. Node operators can technically observe the prompts and outputs that route through their machine.</li>
-        <li>To independent TEE and GPU inference nodes that run router models. When you route to an enclave-attested TEE model, execution is hardware-isolated; non-TEE router endpoints follow the retention posture listed on the model directory.</li>
+        <li>To <strong>Confidential TEE routes</strong> running inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing (end-to-end TDX-bound EHBP and formal ZDR confinement are tracked publicly in <code>MalibuAI/malibu-core</code>).</li>
+        <li>To <strong>Standard / Community Apple Silicon pool routes</strong> (clearly labeled per route). Community Apple Silicon nodes process prompt inputs and model outputs in host memory (not a hardware TEE) to generate and return results; node operators can technically observe prompts and outputs that route through their machine.</li>
         <li>To service providers that support hosting, analytics, security, communications, or infrastructure</li>
         <li>To professional advisors, including legal and accounting firms</li>
         <li>To comply with applicable law, regulation, subpoena, or legal process</li>
@@ -248,7 +253,7 @@
         <li><strong>Service logs:</strong> up to about 5 weeks.</li>
         <li><strong>Billing and usage records, one-way hashes of requests and outputs, and database backups:</strong> no fixed deletion date.</li>
       </ul>
-      <p>Router nodes outside community Macs follow the zero-retention or TEE enclave posture declared for that route.</p>
+      <p><strong>Confidential TEE routes</strong> run inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing and do not retain prompt caches on community Macs.</p>
       <p>Public blockchain data is retained indefinitely by the applicable blockchain networks and is not subject to our retention controls.</p>
 
       <h2><span class="n">09</span>Your privacy rights</h2>
@@ -297,7 +302,7 @@
       <p>This Privacy Notice applies when EU Users interact with:</p>
       <ul>
         <li>The informational website at malibu.tech and its subdomains</li>
-        <li>The Malibu console at console.malibu.tech</li>
+        <li>The Malibu console at malibu.tech/console/</li>
         <li>The Malibu provider desktop application for macOS</li>
         <li>Community channels administered by Malibu</li>
         <li>Analytics, support, and technical tools associated with the foregoing (collectively, the &ldquo;Services&rdquo;)</li>
@@ -316,7 +321,7 @@
 
       <h2><span class="n">03</span>Important notice regarding blockchain technology</h2>
       <div class="legal-callout"><strong>Transactions conducted on public blockchain networks are public, immutable, and irreversible.</strong></div>
-      <p>When you interact with the Services &mdash; for example by verifying an inference receipt on-chain, or (once available) paying for inference in USDC or receiving $MALIBU rewards as a provider &mdash; certain information may be recorded on a public blockchain, including:</p>
+      <p>When you interact with the Services &mdash; for example by funding or withdrawing prepaid credits in Base USDC, paying per request via x402, receiving Affiliate payouts in Base USDC, verifying an inference receipt on-chain, or (once on-chain emission is live) receiving $MALIBU rewards as a provider &mdash; certain information may be recorded on a public blockchain, including:</p>
       <ul>
         <li>Wallet addresses and public blockchain identifiers</li>
         <li>Transaction hashes, receipts, and related metadata</li>
@@ -329,16 +334,16 @@
       <p>Depending on how you interact with the Services, Malibu may process the following categories of personal data:</p>
       <ul>
         <li>Contact information voluntarily provided by you, such as an email address</li>
-        <li>GitHub account information (username, email address, avatar) if you sign in to the console with GitHub OAuth</li>
+        <li>Authentication information when you sign in to the console &mdash; GitHub account information (username, email address, avatar) via GitHub OAuth, or your public wallet address and cryptographic sign-in signature via 1-click Phantom (Solana) or EVM wallet sign-in</li>
         <li>Communications and correspondence submitted to Malibu</li>
         <li>Public wallet addresses and other blockchain identifiers you connect to the Services</li>
-        <li>API keys, daily-quota consumption, and usage history. Prepaid credit balances and USDC top-up history are on the roadmap; when they become available we will process the same billing information about them.</li>
+        <li>API keys, daily-quota consumption, usage history, prepaid USD-denominated credit balances, Base USDC deposit and withdrawal history, x402 pay-per-request settlement records, and Affiliate referral and Base USDC payout records</li>
         <li>Prompt routing metadata (model requested, token counts, response latency, provider assignment)</li>
-        <li>Prompt inputs and model outputs, processed in transit through Malibu&rsquo;s gateway and coordinator in default mode (or encrypted between client and provider under the opt-in Beta privacy class <code>operator_constrained_beta_v1</code> so the gateway and coordinator cannot read content), and processed as plaintext by the provider that serves the request (see Section 07)</li>
+        <li>Prompt inputs and model outputs, processed according to the route tier you select: <strong>Confidential TEE routes</strong> run inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing (end-to-end TDX-bound EHBP and formal ZDR confinement are tracked publicly in <a href="https://github.com/MalibuAI/malibu-core" target="_blank" rel="noopener"><code>MalibuAI/malibu-core</code></a>); <strong>Standard / Community Apple Silicon pool routes</strong> (clearly labeled per route) process prompts in host memory (not a hardware TEE) on the serving community Mac, with opt-in <code>operator_constrained_beta_v1</code> hiding transit content from the gateway and coordinator (see Section 07)</li>
         <li>Node telemetry from the provider app, including hardware and OS characteristics, uptime, latency, and throughput</li>
         <li>Technical data, including IP address, browser type and version, operating system, device identifiers, access times, and usage logs</li>
       </ul>
-      <div class="legal-callout"><strong>Know the execution boundary for your route.</strong> Local chat in the Malibu Mac app stays on your Mac. Requests routed to NVIDIA TEE enclaves run inside hardware-isolated confidential compute memory. Requests routed to independent Apple Silicon Macs arrive as plaintext in the serving Mac&rsquo;s memory (the Mac owner could observe them); opt-in <code>operator_constrained_beta_v1</code> hides content from the gateway and coordinator in transit.</div>
+      <div class="legal-callout"><strong>Know the execution boundary for your route.</strong> Local chat in the Malibu Mac app stays on your Mac. <strong>Confidential TEE routes</strong> run inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing (with end-to-end TDX-bound EHBP &amp; formal ZDR confinement tracked publicly in <code>MalibuAI/malibu-core</code>). <strong>Standard / Community Apple Silicon pool routes</strong> are clearly labeled per route and process prompts in host memory (not a hardware TEE), meaning the serving Mac operator can technically observe them.</div>
       <p><strong>Local chat is different.</strong> Chat that runs in the Malibu app on your own Mac uses that Mac&rsquo;s memory and GPU. The prompt is not sent to the network or to a provider for inference. This section covers requests sent through the console or the API.</p>
       <p>Malibu does not intentionally process special categories of personal data under Article 9 GDPR. If you submit special-category information within a prompt, it will be processed as part of that prompt through the flows described above.</p>
 
@@ -350,7 +355,7 @@
         </thead>
         <tbody>
           <tr><td>Operation and maintenance of the Services, including delivery of inference requests between buyers and providers</td><td>Legitimate interests (Art. 6(1)(f))</td><td>Operating a functional inference marketplace</td></tr>
-          <tr><td>Metering usage and settling payments between buyers and providers (including verified-model settlement, and, when available, prepaid credits and USDC top-ups)</td><td>Contract (Art. 6(1)(b)) where you are a buyer or provider; otherwise legitimate interests (Art. 6(1)(f))</td><td>Ensuring providers are paid for verified work and buyers are billed for what they used</td></tr>
+          <tr><td>Metering usage and settling payments across live billing rails (free daily quota, prepaid USD-denominated credits via Base USDC deposits and withdrawals, x402 pay-per-request, Affiliate Base USDC payouts, and verified provider settlement)</td><td>Contract (Art. 6(1)(b)) where you are a buyer, affiliate, or provider; otherwise legitimate interests (Art. 6(1)(f))</td><td>Ensuring accurate billing, affiliate payouts, and provider settlements</td></tr>
           <tr><td>Distribution of $MALIBU rewards to providers, when on-chain emission becomes available (currently planned)</td><td>Legitimate interests (Art. 6(1)(f))</td><td>Aligning provider incentives with the health and growth of the network</td></tr>
           <tr><td>Responding to inquiries and communications</td><td>Consent (Art. 6(1)(a)) where you initiate contact; otherwise legitimate interests (Art. 6(1)(f))</td><td>Providing support and responding to users who contact us</td></tr>
           <tr><td>Analytics, performance monitoring, fraud prevention, and security</td><td>Legitimate interests (Art. 6(1)(f))</td><td>Network security, fraud prevention, and service reliability</td></tr>
@@ -366,8 +371,8 @@
       <h2><span class="n">07</span>Data recipients</h2>
       <p>Personal data may be disclosed to:</p>
       <ul>
-        <li>The independent Mac node selected to serve your inference request &mdash; prompt inputs and model outputs are transmitted to and processed as plaintext on the node&rsquo;s hardware in order to generate and return results</li>
-        <li>Independent TEE and GPU inference nodes that run router models &mdash; when you route to an enclave-attested TEE model, execution is hardware-isolated; non-TEE router endpoints follow the retention posture listed on the model directory</li>
+        <li><strong>Confidential TEE routes</strong> running inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing (end-to-end TDX-bound EHBP and formal ZDR confinement are tracked publicly in <code>MalibuAI/malibu-core</code>)</li>
+        <li><strong>Standard / Community Apple Silicon pool routes</strong> (clearly labeled per route) &mdash; prompt inputs and model outputs are processed in host memory (not a hardware TEE) on the serving Mac in order to generate and return results</li>
         <li>Infrastructure, hosting, analytics, and security service providers</li>
         <li>Professional advisors, including legal and accounting firms</li>
         <li>Public authorities or regulators where required by law</li>
@@ -394,7 +399,7 @@
         <li><strong>Service logs:</strong> up to about 5 weeks.</li>
         <li><strong>Billing and usage records, one-way hashes of requests and outputs, and database backups:</strong> no fixed deletion date.</li>
       </ul>
-      <p>Router nodes outside community Macs follow the zero-retention or TEE enclave posture declared for that route.</p>
+      <p><strong>Confidential TEE routes</strong> run inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing and do not retain prompt caches on community Macs.</p>
       <p>Information recorded on public blockchain networks is retained permanently by those networks and is not subject to Malibu&rsquo;s retention controls.</p>
 
       <h2><span class="n">10</span>Your GDPR rights</h2>
