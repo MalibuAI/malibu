@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta name="theme-color" content="#143A45" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Verify Malibu's Intel TDX v4/v5 report_data binding to RFC 9458 EHBP HPKE keys, Confined ZDR Tier 1 & Tier 2 OS sandboxing, and formal state-machine proofs." />
   <meta name="robots" content="index,follow" />
@@ -11,16 +12,25 @@
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://malibu.tech/verify/" />
   <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@malibuonbase" />
+  <meta name="twitter:title" content="Malibu · Public Verification Center" />
+  <meta name="twitter:description" content="Independently verify Malibu&rsquo;s EHBP HPKE key and confinement report_data binding in your browser or CLI, plus Confined ZDR Tier 1 &amp; Tier 2 proofs." />
+  <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
   <title>Malibu · Public Verification Center</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="icon" href="/favicon.png" type="image/png" sizes="512x512" />
+  <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+  <link rel="apple-touch-icon" href="/favicon-192.png" />
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/src/styles.css" />
   <link rel="stylesheet" href="/src/verify.css" />
 </head>
-<body class="verify-body">
+<body class="verify-body page-has-atmosphere">
+
+<a href="#main-content" class="skip-link">Skip to content</a>
 
 <nav data-nav-pill aria-label="Primary navigation">
   <a href="/" class="brand-lockup" aria-label="Malibu home">
@@ -49,7 +59,19 @@
   </div>
 </nav>
 
-<main class="verify-shell">
+<div class="page-hero-atmosphere" aria-hidden="true">
+  <div class="page-hero-media">
+    <picture>
+      <source srcset="/images/brand/hero-malibu-bay.avif" type="image/avif" />
+      <source srcset="/images/brand/hero-malibu-bay.webp" type="image/webp" />
+      <img src="/images/brand/hero-malibu-bay.png" alt="" />
+    </picture>
+  </div>
+  <div class="page-hero-scrim"></div>
+  <div class="section-grain"></div>
+</div>
+
+<main id="main-content" class="verify-shell">
   <div class="verify-kicker">Confined ZDR · Intel TDX · RFC 9458 EHBP</div>
   <h1 class="verify-title">Public Verification Center</h1>
   <p class="verify-lead">

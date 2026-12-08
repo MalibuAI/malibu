@@ -242,3 +242,10 @@ test('console and same-origin gateway proxies target api.malibu.tech, not the pa
   assert.match(auth, /const OAUTH_ORIGIN = 'https:\/\/api\.malibu\.tech'/);
   assert.equal(auth.includes('api.streamvc.live'), false);
 });
+
+test('modelDisplayName preserves TEE acronym uppercase', () => {
+  assert.equal(
+    modelDisplayName('deepseek/deepseek-v4.1-flash-uncensored-tee'),
+    'DeepSeek V4.1 Flash Uncensored TEE',
+  );
+});

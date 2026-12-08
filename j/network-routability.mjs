@@ -74,7 +74,7 @@ export function modelRoutingMeaning(state) {
 // Parts of a model id that say how the weights are packaged, not which model it is.
 const PACKAGING = /^(?:mlx|gguf|dwq|awq|gptq|mtp|dflash\d*|\d+bit|o?q\d\w*|b?fp?16)$/i;
 const SPELLING = { uncensored: 'Uncensored', abliterated: 'Abliterated', deepseek: 'DeepSeek', minimax: 'MiniMax' };
-const ACRONYM = /^(?:glm|gpt|oss|it|vl|lfm\d*|a?\d+(?:\.\d+)?b)$/i;
+const ACRONYM = /^(?:tee|glm|gpt|oss|it|vl|lfm\d*|a?\d+(?:\.\d+)?b)$/i;
 
 export function modelDisplayName(modelId) {
   const raw = cleanString(modelId);

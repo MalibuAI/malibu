@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta name="theme-color" content="#143A45" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Malibu network stats — live tokens routed, 24h run-rate, active models, nodes online, and bandwidth across Apple Silicon and the Malibu TEE router." />
   <link rel="canonical" href="https://malibu.tech/network/" />
@@ -9,7 +10,7 @@
   <meta property="og:site_name" content="Malibu" />
   <meta property="og:url" content="https://malibu.tech/network/" />
   <meta property="og:title" content="Malibu · Network stats" />
-  <meta property="og:description" content="Live view of the Malibu AI router on TEE across Apple Silicon and NVIDIA nodes. Routed tokens, 24h run-rate, live models, and daily growth." />
+  <meta property="og:description" content="Live view of the Malibu router on TEE across Apple Silicon and NVIDIA nodes. Routed tokens, 24h run-rate, live models, and daily growth." />
   <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -17,19 +18,21 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@malibuonbase" />
   <meta name="twitter:title" content="Malibu · Network stats" />
-  <meta name="twitter:description" content="Live view of the Malibu AI router on TEE across Apple Silicon and NVIDIA nodes. Routed tokens, 24h run-rate, live models, and daily growth." />
+  <meta name="twitter:description" content="Live view of the Malibu router on TEE across Apple Silicon and NVIDIA nodes. Routed tokens, 24h run-rate, live models, and daily growth." />
   <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
   <title>Malibu · Network</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="icon" href="/favicon.png" type="image/png" sizes="512x512" />
   <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
   <link rel="apple-touch-icon" href="/favicon-192.png" />
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/src/styles.css" />
 </head>
-<body>
+<body class="page-has-atmosphere">
+
+<a href="#main-content" class="skip-link">Skip to content</a>
 
 <!-- ============ FLOATING NAV ============ -->
 <nav data-nav-pill aria-label="Primary navigation">
@@ -59,7 +62,19 @@
   </div>
 </nav>
 
-<main id="top" style="background: #143A45; color: #FAFBFF; min-height: 100vh;">
+<div class="page-hero-atmosphere" aria-hidden="true">
+  <div class="page-hero-media">
+    <picture>
+      <source srcset="/images/brand/hero-malibu-bay.avif" type="image/avif" />
+      <source srcset="/images/brand/hero-malibu-bay.webp" type="image/webp" />
+      <img src="/images/brand/hero-malibu-bay.png" alt="" />
+    </picture>
+  </div>
+  <div class="page-hero-scrim"></div>
+  <div class="section-grain"></div>
+</div>
+
+<main id="main-content" style="background: #143A45; color: #FAFBFF; min-height: 100vh;">
 
   <!-- ============ HEADER ============ -->
   <section class="net-hero" style="position: relative; padding: clamp(104px, 12vh, 144px) clamp(20px, 5vw, 80px) clamp(24px, 3.5vh, 38px);">
@@ -80,7 +95,7 @@
               Season 1 Leaderboard ↓
             </a>
             <a href="#join-genesis" class="net-hero-jump">
-              Join as a Genesis Node (Apple 64 GB+ / NVIDIA 16 GB+) →
+              Join as a Genesis Node (Apple 32 GB+ / NVIDIA 16 GB+) →
             </a>
           </div>
         </div>
@@ -361,14 +376,14 @@
     <div style="position: relative; max-width: 1240px; margin: 0 auto;">
       <div class="net-genesis-head">
         <div>
-          <div class="net-chart-eyebrow">Public Onboarding · Season 1</div>
+          <div class="net-chart-eyebrow">Pre-Beta Onboarding · Season 1 (Invite Required)</div>
           <h2>Join as a Genesis Node.</h2>
           <p class="net-genesis-sub">
-            Contribute Apple Silicon (64 GB+ unified memory) or NVIDIA GPU (16 GB+ VRAM) capacity to serve live API traffic with Base USDC payouts and Season 1 Genesis Points.
+            Contribute Apple Silicon (32 GB+ unified memory; 64 GB+ recommended for 70B+ weights) or NVIDIA GPU (16 GB+ VRAM) capacity with live credit payouts (USDC on Base at public beta) and Season 1 Genesis Points.
           </p>
         </div>
         <div class="net-join-tabs" role="tablist" aria-label="Choose node hardware platform">
-          <button type="button" class="net-join-tab" role="tab" data-genesis-setup-tab="apple" aria-selected="true">Apple Silicon (64 GB+)</button>
+          <button type="button" class="net-join-tab" role="tab" data-genesis-setup-tab="apple" aria-selected="true">Apple Silicon (32 GB+)</button>
           <button type="button" class="net-join-tab" role="tab" data-genesis-setup-tab="nvidia" aria-selected="false">NVIDIA GPU (16 GB+)</button>
         </div>
       </div>
@@ -377,14 +392,14 @@
         <div class="net-join-grid">
           <div class="net-join-info">
             <div class="net-join-badge-row">
-              <span class="net-hw-pill net-hw-apple">Apple Silicon · 64 GB+ Unified Memory</span>
+              <span class="net-hw-pill net-hw-apple">Apple Silicon · 32 GB+ Unified Memory</span>
               <span class="net-genesis-badge">2× Genesis Eligible</span>
             </div>
             <h3>Run Malibu on Apple Silicon Mac Studio, MacBook Pro, or Mac mini.</h3>
             <ul class="net-join-list">
-              <li><strong>Hardware floor:</strong> M1/M2/M3/M4 Max or Ultra (or M4 Pro 64 GB+) with <strong>64 GB+ unified memory</strong>.</li>
+              <li><strong>Hardware floor:</strong> M1/M2/M3/M4 Pro, Max, or Ultra with <strong>32 GB+ unified memory</strong> (64 GB+ recommended for larger catalog weights) and an active pre-beta invite.</li>
               <li><strong>Attestation:</strong> Native Apple App Attest / MDM hardware verification confirms genuine silicon automatically.</li>
-              <li><strong>Settlement:</strong> Earn Base mainnet USDC settlements per verified completion plus 2× Season 1 Genesis Points if inside the first 100 slots.</li>
+              <li><strong>Settlement:</strong> Earn 90% of billed credits during pre-beta (Base mainnet USDC settlement ships at public beta), plus 2× Season 1 Genesis Points inside the first 100 admitted slots.</li>
             </ul>
             <div class="net-join-actions">
               <a href="/host/" class="net-btn-primary">Check Mac compatibility &amp; install →</a>

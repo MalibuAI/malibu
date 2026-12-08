@@ -2,9 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="refresh" content="0;url=/console/?view=models" />
+  <noscript><meta http-equiv="refresh" content="0;url=/console/?view=models" /></noscript>
   <title>Malibu · Models</title>
-  <script>location.replace('/console/?view=models');</script>
+  <script>
+    (function () {
+      var params = new URLSearchParams(location.search);
+      params.set('view', 'models');
+      location.replace('/console/?' + params.toString());
+    })();
+  </script>
 </head>
 <body></body>
 </html>

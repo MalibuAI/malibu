@@ -111,3 +111,35 @@ test('docs/docs.json aligns dark default, nav links w/ Plans+Network, Get API ke
   assert.deepEqual(labels, ['Models', 'Plans', 'Verify', 'Console', 'Affiliate', 'Network', 'Host']);
   assert.equal(docsJson.footer?.socials?.x, 'https://x.com/malibuonbase');
 });
+
+test('all 19 public HTML pages share standardized fonts, favicons, theme-color, skip-link, and coastal hero imagery', () => {
+  for (const rel of PUBLIC_PAGES) {
+    const html = readFileSync(resolve(ROOT, rel), 'utf8');
+    assert.ok(html.includes('name="theme-color" content="#143A45"'), `${rel} missing theme-color`);
+    assert.ok(
+      html.includes('family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600'),
+      `${rel} Google Fonts URL mismatch`,
+    );
+    assert.ok(html.includes('href="/favicon.ico"'), `${rel} missing /favicon.ico`);
+    assert.ok(html.includes('href="/favicon.png"'), `${rel} missing /favicon.png`);
+    assert.ok(html.includes('href="/favicon-32.png"'), `${rel} missing /favicon-32.png`);
+    assert.ok(html.includes('rel="apple-touch-icon"'), `${rel} missing apple-touch-icon`);
+    assert.ok(html.includes('class="skip-link"'), `${rel} missing skip-link`);
+    assert.ok(html.includes('/images/brand/hero-malibu-bay.'), `${rel} missing coastal hero imagery`);
+  }
+});
+
+test('affiliate copy has zero stale Wholesale Pass references and all console stubs preserve query params', () => {
+  const affHtml = readFileSync(resolve(ROOT, 'affiliate/index.html'), 'utf8');
+  assert.equal(affHtml.match(/Wholesale Pass/i), null, 'affiliate/index.html still mentions Wholesale Pass');
+
+  const views = [
+    'activity', 'affiliates', 'agent-docs', 'balance', 'chat',
+    'dashboard', 'keys', 'limits', 'models', 'settings', 'team',
+  ];
+  for (const view of views) {
+    const stub = readFileSync(resolve(ROOT, 'console', view, 'index.html'), 'utf8');
+    assert.ok(stub.includes('new URLSearchParams(location.search)'), `console/${view}/index.html drops query params`);
+    assert.ok(stub.includes(`params.set('view', '${view}')`), `console/${view}/index.html missing view param`);
+  }
+});

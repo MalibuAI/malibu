@@ -20,11 +20,14 @@
   <meta name="twitter:description" content="Writing from the Malibu team — notes on uncensored AI routing, TEE confidential compute, and open-weight models." />
   <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
   <title>Malibu Blog · Uncensored AI routing, TEE, and Apple Silicon</title>
+  <meta name="theme-color" content="#143A45" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="icon" href="/favicon.png" type="image/png" sizes="512x512" />
   <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+  <link rel="apple-touch-icon" href="/favicon-192.png" />
   <link rel="alternate" type="application/rss+xml" title="Malibu · Blog" href="/blog/feed.xml" />
   <link rel="stylesheet" href="/src/styles.css" />
   <script type="application/ld+json">
@@ -107,7 +110,9 @@
     .blog-card-more { display: inline-flex; align-items: center; gap: 8px; margin-top: 20px; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: #F76B57; }
   </style>
 </head>
-<body>
+<body class="page-has-atmosphere">
+
+<a href="#main-content" class="skip-link">Skip to content</a>
 
 <!-- ============ FLOATING NAV ============ -->
 <nav data-nav-pill aria-label="Primary navigation">
@@ -117,10 +122,10 @@
     </span>
     <span class="brand-wordmark">Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span></span>
   </a>
-  <button type="button" data-nav-toggle aria-expanded="false" aria-controls="blog-nav-menu" aria-label="Menu" class="nav-toggle">
+  <button type="button" data-nav-toggle aria-expanded="false" aria-controls="site-nav-menu" aria-label="Menu" class="nav-toggle">
     <svg width="18" height="14" viewBox="0 0 18 14" fill="none" aria-hidden="true"><path d="M1 1 H17 M1 7 H17 M1 13 H17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
   </button>
-  <div data-nav-menu id="blog-nav-menu" class="nav-menu">
+  <div data-nav-menu id="site-nav-menu" class="nav-menu">
     <div class="nav-links">
       <a href="/models/">Models</a>
       <a href="/plans/">Plans</a>
@@ -136,8 +141,19 @@
     </a>
   </div>
 </nav>
+<div class="page-hero-atmosphere" aria-hidden="true">
+  <div class="page-hero-media">
+    <picture>
+      <source srcset="/images/brand/hero-malibu-bay.avif" type="image/avif" />
+      <source srcset="/images/brand/hero-malibu-bay.webp" type="image/webp" />
+      <img src="/images/brand/hero-malibu-bay.png" alt="" />
+    </picture>
+  </div>
+  <div class="page-hero-scrim"></div>
+  <div class="section-grain"></div>
+</div>
 
-<main id="top" style="background: #143A45; color: #FAFBFF; min-height: 100vh;">
+<main id="main-content" style="color: #FAFBFF; min-height: 100vh;">
 
   <!-- ============ HEADER ============ -->
   <section class="blog-hero" style="position: relative; padding: clamp(120px, 18vh, 200px) clamp(20px, 5vw, 80px) clamp(48px, 6vh, 72px);">

@@ -5,13 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Malibu Console — uncensored and stock open-weight AI models routed across Apple Silicon and NVIDIA TEE." />
   <title>Malibu · Console</title>
+  <meta name="theme-color" content="#143A45" />
+  <link rel="canonical" href="https://malibu.tech/console/" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="icon" href="/favicon.png" type="image/png" sizes="512x512" />
   <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
   <link rel="apple-touch-icon" href="/favicon-192.png" />
-  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./console.css" />
   <style>
     html, body { margin: 0; padding: 0; background: #143A45; color: #FAFBFF; font-family: 'Hanken Grotesk', system-ui, sans-serif; -webkit-font-smoothing: antialiased; height: 100vh; overflow: hidden; }
@@ -300,7 +302,7 @@
           <span class="rbp-lbl">Balance</span>
           <span class="rbp-val" data-rail-balance>Pay-As-You-Go</span>
         </div>
-        <div class="rbp-sub" data-rail-quota>1M/day GitHub Mac quota</div>
+        <div class="rbp-sub" data-rail-quota>1M/day free Mac pool quota</div>
       </button>
       <button type="button" class="rail-account-btn" data-open-settings>
         <span class="auth-dot"></span>
@@ -627,7 +629,7 @@
     }
     if (mode !== 'key') {
       if (railBalanceEl) railBalanceEl.textContent = 'Pay-As-You-Go';
-      if (railQuotaEl) railQuotaEl.textContent = '1M/day GitHub Mac quota';
+      if (railQuotaEl) railQuotaEl.textContent = '1M/day free Mac pool quota';
     } else {
       syncStoredReferralIfNeeded();
     }
