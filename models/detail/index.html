@@ -13,16 +13,16 @@
   <title>Malibu · Model Details &amp; Pricing</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="icon" href="/favicon.png" type="image/png" sizes="512x512" />
   <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
   <link rel="apple-touch-icon" href="/favicon-192.png" />
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/src/styles.css" />
 </head>
-<body style="margin: 0; padding: 0; background: #143A45; color: #FAFBFF; font-family: 'Hanken Grotesk', system-ui, sans-serif; -webkit-font-smoothing: antialiased; min-height: 100vh;">
+<body class="page-has-atmosphere">
 
-<a href="#model-detail-main" class="skip-link">Skip to model details</a>
+<a href="#main-content" class="skip-link">Skip to content</a>
 
 <nav data-nav-pill aria-label="Primary navigation">
   <a href="/" class="brand-lockup" aria-label="Malibu home">
@@ -51,7 +51,19 @@
   </div>
 </nav>
 
-<main id="model-detail-main" class="model-detail-page">
+<div class="page-hero-atmosphere" aria-hidden="true">
+  <div class="page-hero-media">
+    <picture>
+      <source srcset="/images/brand/hero-malibu-bay.avif" type="image/avif" />
+      <source srcset="/images/brand/hero-malibu-bay.webp" type="image/webp" />
+      <img src="/images/brand/hero-malibu-bay.png" alt="" />
+    </picture>
+  </div>
+  <div class="page-hero-scrim"></div>
+  <div class="section-grain"></div>
+</div>
+
+<main id="main-content" class="model-detail-page">
   <a href="/models/" class="model-detail-back">← All models &amp; pricing</a>
   <div data-model-detail-root aria-live="polite">
     <p class="hint">Loading model specification and live routing feed…</p>

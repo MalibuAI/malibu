@@ -2,9 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="refresh" content="0;url=/console/?view=chat" />
+  <noscript><meta http-equiv="refresh" content="0;url=/console/?view=chat" /></noscript>
   <title>Malibu · Chat</title>
-  <script>location.replace('/console/?view=chat');</script>
+  <script>
+    (function () {
+      var params = new URLSearchParams(location.search);
+      params.set('view', 'chat');
+      location.replace('/console/?' + params.toString());
+    })();
+  </script>
 </head>
 <body></body>
 </html>

@@ -2,9 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="refresh" content="0;url=/console/?view=agent-docs" />
-  <title>Malibu · Agent SDK</title>
-  <script>location.replace('/console/?view=agent-docs');</script>
+  <noscript><meta http-equiv="refresh" content="0;url=/console/?view=agent-docs" /></noscript>
+  <title>Malibu · Agent SDK docs</title>
+  <script>
+    (function () {
+      var params = new URLSearchParams(location.search);
+      params.set('view', 'agent-docs');
+      location.replace('/console/?' + params.toString());
+    })();
+  </script>
 </head>
 <body></body>
 </html>

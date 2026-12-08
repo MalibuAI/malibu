@@ -297,13 +297,28 @@ function loadPosts() {
 // Shared chrome
 // ---------------------------------------------------------------------------
 
-const HEAD_ASSETS = `  <link rel="preconnect" href="https://fonts.googleapis.com" />
+const HEAD_ASSETS = `  <meta name="theme-color" content="#143A45" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="icon" href="/favicon.png" type="image/png" sizes="512x512" />
   <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+  <link rel="apple-touch-icon" href="/favicon-192.png" />
   <link rel="alternate" type="application/rss+xml" title="Malibu · Blog" href="/blog/feed.xml" />
   <link rel="stylesheet" href="/src/styles.css" />`;
+
+const HERO_ATMOSPHERE = `<div class="page-hero-atmosphere" aria-hidden="true">
+  <div class="page-hero-media">
+    <picture>
+      <source srcset="/images/brand/hero-malibu-bay.avif" type="image/avif" />
+      <source srcset="/images/brand/hero-malibu-bay.webp" type="image/webp" />
+      <img src="/images/brand/hero-malibu-bay.png" alt="" />
+    </picture>
+  </div>
+  <div class="page-hero-scrim"></div>
+  <div class="section-grain"></div>
+</div>`;
 
 const nav = (menuId = 'site-nav-menu') => `<nav data-nav-pill aria-label="Primary navigation">
   <a href="/" class="brand-lockup" aria-label="Malibu home">
@@ -602,12 +617,15 @@ ${HEAD_ASSETS}
 ${jsonLd(post)}
 ${POST_STYLE}
 </head>
-<body>
+<body class="page-has-atmosphere">
+
+<a href="#main-content" class="skip-link">Skip to content</a>
 
 <!-- ============ FLOATING NAV ============ -->
-${nav('post-nav-menu')}
+${nav('site-nav-menu')}
+${HERO_ATMOSPHERE}
 
-<main id="top" style="background: #143A45; color: #FAFBFF; min-height: 100vh;">
+<main id="main-content" style="color: #FAFBFF; min-height: 100vh;">
 
   <!-- ============ ARTICLE HEADER ============ -->
   <section class="blog-hero" style="position: relative; padding: clamp(120px, 18vh, 200px) clamp(20px, 5vw, 80px) clamp(32px, 4vh, 56px);">
@@ -638,7 +656,7 @@ ${howtoSection}${faqSection}
         <a href="/host/" class="post-cta">
           <div class="post-cta-label">Own a Mac?</div>
           <div class="post-cta-title">Host a model →</div>
-          <div class="post-cta-sub">One command. Zero configuration. Earning from the first request.</div>
+          <div class="post-cta-sub">Private pre-beta Mac hosting (invite required). Earn 90% of billed credits.</div>
         </a>
         <a href="/console/" class="post-cta">
           <div class="post-cta-label">Buy inference?</div>
@@ -753,12 +771,15 @@ ${HEAD_ASSETS}
 ${indexJsonLd(posts)}
 ${INDEX_STYLE}
 </head>
-<body>
+<body class="page-has-atmosphere">
+
+<a href="#main-content" class="skip-link">Skip to content</a>
 
 <!-- ============ FLOATING NAV ============ -->
-${nav('blog-nav-menu')}
+${nav('site-nav-menu')}
+${HERO_ATMOSPHERE}
 
-<main id="top" style="background: #143A45; color: #FAFBFF; min-height: 100vh;">
+<main id="main-content" style="color: #FAFBFF; min-height: 100vh;">
 
   <!-- ============ HEADER ============ -->
   <section class="blog-hero" style="position: relative; padding: clamp(120px, 18vh, 200px) clamp(20px, 5vw, 80px) clamp(48px, 6vh, 72px);">

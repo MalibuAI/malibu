@@ -2,9 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="refresh" content="0;url=/console/?view=affiliates" />
-  <title>Malibu · Referrals &amp; Affiliates</title>
-  <script>location.replace('/console/?view=affiliates');</script>
+  <noscript><meta http-equiv="refresh" content="0;url=/console/?view=affiliates" /></noscript>
+  <title>Malibu · Affiliates</title>
+  <script>
+    (function () {
+      var params = new URLSearchParams(location.search);
+      params.set('view', 'affiliates');
+      location.replace('/console/?' + params.toString());
+    })();
+  </script>
 </head>
 <body></body>
 </html>
