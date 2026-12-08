@@ -1,6 +1,6 @@
 ---
 title: Trust disclosure
-description: The machine-readable trust posture returned with GET /v1/models.
+description: The machine-readable trust posture returned with GET /v1/models for the community Apple Silicon pool, and how it differs from Confidential TEE routes.
 icon: file-check
 ---
 
@@ -8,7 +8,7 @@ icon: file-check
 
 > The machine-readable trust posture returned with `GET /v1/models`.
 
-Every authenticated `GET https://api.malibu.tech/v1/models` response includes a `tier1_disclosure` object. It states what the network does and does not guarantee **right now**, computed from the live pool. When your agent or compliance process needs the current posture, read this object rather than relying on a static page.
+Every authenticated `GET https://api.malibu.tech/v1/models` response includes a `tier1_disclosure` object describing the live trust posture of the **community Apple Silicon pool**. Confidential TEE routes run separately on hardware-attested **Intel TDX and NVIDIA Confidential Compute TEEs** with zero-data-retention routing (see [Uncensored router & TEE](/network/router-and-tee)).
 
 ```bash
 curl -s https://api.malibu.tech/v1/models \
@@ -16,50 +16,50 @@ curl -s https://api.malibu.tech/v1/models \
   | jq '.tier1_disclosure | {plaintext_to_provider, model_identity, hardware_attestation, model_hash_verified, sticky_affinity}'
 ```
 
-## Fields
+## Fields (community Apple Silicon pool)
 
 | Field | Meaning | Value today |
 | --- | --- | --- |
 | `version` | Disclosure schema version | `v0.8`, or `v0.8+tier2-v0.2` when the Tier-2 block below is present |
-| `plaintext_to_provider` | Whether the serving Mac sees your prompt in plaintext | `true` |
-| `model_identity` | Where the model identity comes from | `provider_reported` |
-| `hardware_attestation` | How much of the pool is hardware-attested for this purpose | `none`, `partial`, `all` or `unsupported` |
-| `model_hash_verified` | How much of the pool reports a model hash that matches the signed catalog | `all`, `partial` or `none` |
+| `plaintext_to_provider` | Whether a serving community Mac sees prompts in host memory | `true` (on Apple Silicon pool routes) |
+| `model_identity` | Where the Apple Silicon model identity comes from | `provider_reported` |
+| `hardware_attestation` | How much of the community Apple Silicon pool is hardware-attested | `none`, `partial`, `all` or `unsupported` |
+| `model_hash_verified` | How much of the community pool reports a model hash matching the signed catalog | `all`, `partial` or `none` |
 | `provider_leg_encryption` | Encryption of the coordinator-to-provider leg beyond TLS | Reported from live metadata |
-| `untrusted_provider_safety` | Behavioral safety checks on providers | Reported from live metadata |
-| `sticky_affinity` | Whether requests with the same conversation tag are preferentially routed back to one provider, and for how long | `enabled: true`, `ttl_seconds: 1800` |
-| `prefix_cache` | Automatic KV-cache reuse on the serving Mac, with a plain-language description. It does not pin routing | `enabled: true` |
-| `relay_blind_request_encryption` | Legacy request-only encryption (retired when the `operator_constrained_beta_v1` privacy class is enabled) | Retired in favor of `operator_constrained_beta_v1` |
+| `untrusted_provider_safety` | Behavioral safety checks on community providers | Reported from live metadata |
+| `sticky_affinity` | Whether requests with the same conversation tag prefer one provider, and for how long | `enabled: true`, `ttl_seconds: 1800` |
+| `prefix_cache` | Automatic KV-cache reuse on the serving Mac. Does not pin routing | `enabled: true` |
+| `relay_blind_request_encryption` | Legacy request-only encryption (retired when `operator_constrained_beta_v1` is enabled) | Retired in favor of `operator_constrained_beta_v1` |
 | `model_verification_limit` | Plain-language limit of model verification | Text |
-| `verified_model_settlement` | Which paid entrypoints settle on receipts, the outcome meanings, and the claim limits | Object |
+| `verified_model_settlement` | Which paid entrypoints settle on receipts, outcome meanings, and claim limits | Object |
 | `compute_integrity` | Status of sampled compute-integrity checks | `unavailable`, with no settlement effect |
-| `tier2` | Per-pillar detail: `model_hash` (with verified and uncatalogued provider counts), `encrypted_leg`, `attestation`, `behavioral_safety` | Present when any Tier-2 check is active |
+| `tier2` | Per-pillar detail: `model_hash`, `encrypted_leg`, `attestation`, `behavioral_safety` | Present when any Tier-2 check is active |
 
 ## How to read it
 
-* **`plaintext_to_provider: true`** means Malibu is not private inference. See [Security & trust model](/network/security).
+* **`plaintext_to_provider: true`** applies to the **community Apple Silicon pool**, where Macs process prompts in host memory rather than a hardware GPU enclave. If you require hardware-enforced confidential compute, route to a **Confidential TEE** model (Intel TDX / NVIDIA Confidential Compute) instead. See [Security & trust model](/network/security).
 * **`sticky_affinity.enabled: true`** means a sticky conversation tag lets one provider see more of your related traffic than default routing would. Omit the header if you prefer requests spread across providers. See [Sticky conversations](/guides/sticky-conversations).
-* **`model_identity: provider_reported`** means the model hash is measured and reported by the provider. Matching the signed catalog does not prove the provider ran that model honestly.
+* **`model_identity: provider_reported`** means the Apple Silicon model hash is measured and reported by the provider. Matching the signed catalog does not prove the provider ran that model honestly.
 * **`verified_model_settlement.model_identity_caveat`** states the settlement claim limit: verified settlement means the provider-reported model hash matched the route-time catalog snapshot and the settlement receipt. It is not hardware attestation, runtime-binary attestation, private prompts, malicious-output prevention, or detection of a provider falsifying its own hash.
 
-## Default mode in full
+## Community Apple Silicon default mode in full
 
-Default mode is cooperative inference. It suits work where it's acceptable that the provider can read your prompts. The opt-in privacy class has separate, limited protections, described in [Security & trust model](/network/security).
+Default mode on the community Apple Silicon pool is cooperative inference. The opt-in privacy class (`operator_constrained_beta_v1`) adds relay-blind encryption across the gateway and coordinator; see [Security & trust model](/network/security). For hardware-attested confidential compute with zero-data-retention routing, use Confidential TEE routes.
 
-* **Plain text.** Prompts and answers are plain text to the gateway and the serving Mac. Providers can technically observe what routes through their machine.
-* **No hardware check.** Default mode has no hardware attestation and no runtime integrity check. An admitted provider is trusted to serve requests faithfully.
-* **Reported model identity.** The provider reports the model ID and the model hash. Settlement receipts check that hash against the catalog snapshot taken when the request was routed. They can't detect a provider that falsifies its own measurement.
-* **What settlement covers.** Receipt checks decide charges only where verified-model settlement is enforced, and only for paid requests through `/v1/chat/completions` and, when enabled, `/v1/responses` and `/v1/messages`. Legacy direct provider tunnels and the coordinator's own buyer listener bypass the gateway's paid ledger and are not covered. In observe mode, receipt results are diagnostics: they change neither your charge nor the provider's payout. A pool that mixes both is not fully verified.
-* **Outcomes.** While a request is `pending`, part of your quota or balance can stay reserved. `verified` makes the charge final. `quarantined` and `zero_settled` are not charged and are not your fault. `relay_blind_settled` is charged for encrypted requests, whose usage is signed by the provider and capped by the limits you declared; it is never reported as verified. Receipts and statuses never contain raw prompts or answers.
-* **Partial answers.** If you cancel, or a timeout, provider error or disconnect cuts an answer short, you can be charged for the delivered part only, and only when a receipt covers it. Another provider can take over only before the first byte reaches you. After that the stream ends with `provider_disconnected`. A retry is a new request with its own charge, and text that overlaps between the two is not deducted.
-* **Sampled checks.** Malibu can sample providers for unusual output. These checks don't affect what you're charged today.
-* **Prompt cache.** For signed-in chat requests, the serving Mac may reuse an encrypted local cache under an opaque identifier, for 12 hours by default (up to 3 days on older provider versions). The identifier doesn't pin routing or reveal your account ID. `DELETE /v1/sticky` revokes your cache scopes. A disconnected provider can delay the confirmation, which `GET /v1/sticky` reports.
+* **Host memory execution.** On community Apple Silicon routes, prompts and answers are processed in host memory on the serving Mac. Providers can technically observe what routes through their machine.
+* **No hardware GPU enclave.** Default Apple Silicon mode has no hardware attestation or runtime integrity check.
+* **Reported model identity.** The provider reports the model ID and model hash. Settlement receipts check that hash against the catalog snapshot taken when the request was routed. They cannot detect a provider that falsifies its own measurement.
+* **What settlement covers.** Receipt checks decide charges on verified-model settlement routes through `/v1/chat/completions`, `/v1/responses`, and `/v1/messages`. In observe mode, receipt results are diagnostics and change neither your charge nor the provider's payout.
+* **Outcomes.** While a request is `pending`, part of your quota or balance stays reserved. `verified` makes the charge final. `quarantined` and `zero_settled` are not charged and are not your fault. `relay_blind_settled` is charged for encrypted requests, whose usage is signed by the provider and capped by the limits you declared. Receipts and statuses never contain raw prompts or answers.
+* **Partial answers.** If you cancel, or a timeout, provider error, or disconnect cuts an answer short, you can be charged for the delivered part only, and only when a receipt covers it. Another provider can take over only before the first byte reaches you. After that the stream ends with `provider_disconnected`. A retry is a new request with its own charge.
+* **Sampled checks.** Malibu can sample providers for unusual output. These checks do not affect charges today.
+* **Prompt cache.** For signed-in chat requests, the serving Mac may reuse an encrypted local cache under an opaque identifier for 12 hours by default. `DELETE /v1/sticky` revokes your cache scopes.
 * **Conversation tags.** A tag prefers the same provider for up to 30 minutes, so that provider can see and link more of your traffic.
-
-None of this is proof of honest computation, hardware integrity, binary integrity, private inference, or resistance to a malicious provider.
 
 ## Related
 
+* [Uncensored router & TEE](/network/router-and-tee)
+* [Security & trust model](/network/security)
 * [Receipts](/network/receipts)
 * [Threat model](/network/threat-model)
 * [Verified model settlement](/operations/verified-model-settlement)

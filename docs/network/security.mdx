@@ -1,47 +1,57 @@
 ---
 title: Security & trust model
-description: Execution trust boundaries across NVIDIA TEE nodes and Apple Silicon MLX providers, what receipts prove, and mandatory safety boundaries.
+description: Two-tier privacy across Intel TDX & NVIDIA Confidential Compute TEEs and the community Apple Silicon pool, plus receipt guarantees and legal boundaries.
 icon: shield
 ---
 
 # Security & trust model
 
-> Execution trust boundaries across NVIDIA TEE nodes and Apple Silicon MLX providers, what receipts prove, and what they don't.
+> Execution trust boundaries across Confidential TEE routes and the community Apple Silicon pool, what receipts prove, and what they do not.
 
-Malibu distinguishes clearly between hardware-enforced confidential compute on **NVIDIA TEE** routes and cooperative-trust routing on **Apple Silicon MLX** Macs. This page sets out what each participant sees, what a signed receipt does and does not prove, and our unchanged legal safety boundary (CSAM and illegal exploitation remain strictly prohibited under the [Terms of Service](https://malibu.tech/terms)). See [Uncensored router & TEE](/network/router-and-tee) for the route comparison.
+Malibu separates hardware-isolated confidential compute from community Apple Silicon supply. This page documents what each participant sees on each tier, what signed receipts prove on Apple Silicon routes, and our unchanged legal safety boundary (CSAM and illegal exploitation remain strictly prohibited under the [Terms of Service](https://malibu.tech/terms)). See [Uncensored router & TEE](/network/router-and-tee) for the route comparison.
 
-## What the coordinator sees
+## Tier 1: Confidential TEE routes (Intel TDX & NVIDIA Confidential Compute)
 
-In **default mode**, prompts and responses pass through the gateway and coordinator in plaintext so they can be routed and metered. **Model weights stay on the provider Mac and never leave it.** Buyer prompts and model outputs are processed as plaintext on provider hardware, so providers can technically see the prompts and outputs that pass through their Mac.
+Confidential TEE routes run inference inside hardware-attested **Intel TDX and NVIDIA Confidential Compute Trusted Execution Environments (TEEs)** with zero-data-retention routing. Hardware memory encryption isolates model execution and request payloads from the host OS and hypervisor.
 
-That fits cooperative deployments where buyer and provider already trust each other. **It is NOT a private-inference guarantee.**
+Malibu tracks the next hardening milestones for this tier openly in `MalibuAI/malibu-core`:
 
-### Opt-in privacy class (`operator_constrained_beta_v1`)
+* **End-to-end TDX-bound EHBP** and **formal ZDR confinement** (`MalibuAI/malibu-core` `#13`–`#15`), removing the gateway from the plaintext path for TEE-bound traffic and providing buyer-verifiable hardware attestation receipts.
 
-The Beta privacy class (`operator_constrained_beta_v1`) is **live and enabled by default** on the gateway and coordinator (fail-soft for ordinary requests, with optional account-level enforcement via `accounts.privacy_required`) for **chat completions only**. Buyers use `relay-blind-client`, `macprovider-cli consume` (both default to the privacy class on), or the `malibu-privacy-proxy` loopback sidecar for standard OpenAI-compatible SDKs. Legacy request-only encryption is retired when the privacy class is enabled.
+Use TEE-labeled routes when your workload requires hardware-isolated inference and zero-data-retention routing.
+
+## Tier 2: Community Apple Silicon pool
+
+Community Apple Silicon routes are clearly labeled standard routes served by admitted Macs running MLX. Apple Silicon has no confidential-compute enclave for GPU inference, so prompts and responses are processed in host memory on the serving Mac.
+
+* **Default Apple Silicon mode:** Prompts and responses pass through the gateway, coordinator, and serving Mac in plaintext so they can be routed, metered, and settled. Model weights stay on the provider Mac and never leave it. Because the serving Mac can technically observe traffic routed through it, default Apple Silicon mode is cooperative inference rather than a hardware TEE.
+
+### Opt-in privacy class for Apple Silicon (`operator_constrained_beta_v1`)
+
+For community Apple Silicon chat completions, the Beta privacy class (`operator_constrained_beta_v1`) is **live and enabled by default** (fail-soft for ordinary requests, with optional account-level enforcement via `accounts.privacy_required`). Buyers use `relay-blind-client`, `macprovider-cli consume` (both default to the privacy class on), or the `malibu-privacy-proxy` loopback sidecar for standard OpenAI-compatible SDKs. Legacy request-only encryption is retired when the privacy class is enabled.
 
 Under `operator_constrained_beta_v1`:
 
 * **Relay-blind encryption:** The client encrypts the request to the reserved provider and the provider runtime encrypts the response back to the client. **The gateway and coordinator cannot read request or response content.** Requests and responses use canonical padding (`MPD1` power-of-two request buckets with a 256 B minimum, `MPR1` 256 B response blocks) and 100 ms stream tick coalescing to reduce traffic-analysis leakage.
-* **Buyer-verifiable trust root (`code_bound_attested` only):** Routing requires `code_bound_attested` assurance (a macOS 27+ `Malibu.app` Apple App Attest assertion after a kernel code-identity check); the older `device_bound_self_attested_beta` assurance is retired. Buyers verify the Apple App Attest CBOR certificate chain directly rather than trusting the coordinator alone, resolve provider keys from an RFC 6962-style transparency log (`GET /v1/privacy-class/directory/log`) with an Ed25519 Signed Tree Head (STH), and can verify provider `code_cdhash` values against an offline-signed approved `cdhash` manifest (`privacy-approved-cdhashes-v1`, no expiry). Static `operator_pin` and `provider_se_public_keys` overrides are removed.
+* **Buyer-verifiable trust root (`code_bound_attested` only):** Routing requires `code_bound_attested` assurance (a macOS 27+ `Malibu.app` Apple App Attest assertion after a kernel code-identity check); the older `device_bound_self_attested_beta` assurance is retired. Buyers verify the Apple App Attest CBOR certificate chain directly, resolve provider keys from an RFC 6962-style transparency log (`GET /v1/privacy-class/directory/log`) with an Ed25519 Signed Tree Head (STH), and can verify provider `code_cdhash` values against an offline-signed approved `cdhash` manifest (`privacy-approved-cdhashes-v1`, no expiry). Static `operator_pin` and `provider_se_public_keys` overrides are removed.
 * **Provider hardening:** Approved signed runtimes enforce locked zeroed memory buffers (`mlock`/`munlock` + `memset_s`), Mach crash-report opt-out (`EXC_MASK_CRASH` / `EXC_MASK_CORPSE_NOTIFY`), `RLIMIT_CORE=0`, `PT_DENY_ATTACH`, redacted privacy stderr logs, and bypass provider KV disk and conversation caches.
 * **Keyed content hashes:** Stored content hashes (`prompt_hash`, `output_hash`, `body_sha256`, and `raw_body_hash`) use per-account keyed HMAC-SHA256 mixed with an out-of-database master key (`MACPROVIDER_CONTENT_HASH_MASTER_KEY`), preventing offline dictionary or rainbow-table probing of stored hashes.
-* **Honest hardware boundary:** Apple Silicon has no confidential-compute enclave for GPU inference, so **the serving provider runtime still reads plaintext to run inference**. This is **not** provider-blind inference, confidential compute, a hardware enclave, or zero data retention (`compliance.zdr` remains `false`). It does not protect against root or kernel compromise, physical attacks, or a malicious signed release.
+* **Apple Silicon hardware boundary:** Because Apple Silicon has no GPU confidential-compute enclave, **the serving Mac runtime still reads plaintext in host memory to run inference** (`compliance.zdr` remains `false` on this pool). It does not protect against root or kernel compromise, physical attacks, or a malicious signed release. For hardware-enforced isolation, select a Confidential TEE route.
 
-The `tier1_disclosure.plaintext_to_provider` field in `GET /v1/models` reports the live state. See [Trust disclosure](/network/trust-disclosure).
+The `tier1_disclosure.plaintext_to_provider` field in `GET /v1/models` reports the live community Apple Silicon pool state. See [Trust disclosure](/network/trust-disclosure).
 
-## What a valid receipt proves
+## What a valid Apple Silicon receipt proves
 
 A signed receipt proves that:
 
-* a holder of the provider's receipt signing key signed a canonical tuple that binds the request, the output and the provider's reported model hash;
-* for settlement receipts, the tuple also binds the request id, attempt, usage counts, and the catalog and route snapshot the coordinator used when it routed the request.
+* a holder of the provider's receipt signing key signed a canonical tuple binding the request, the output, and the provider's reported model hash;
+* for settlement receipts, the tuple also binds the request id, attempt, usage counts, and the catalog and route snapshot the coordinator used when routing the request.
 
 In verified model settlement, the coordinator checks the receipt before the buyer is debited or the provider is credited. See [Receipts](/network/receipts).
 
-## What it does NOT prove
+## What a receipt does NOT prove
 
-* **Honest computation.** The model hash is **reported by the provider**. A provider that falsifies its own loaded-model hash, or runs a different computation, can still produce a receipt that verifies.
+* **Honest computation.** The model hash is **reported by the provider**. A provider that falsifies its own loaded-model hash or runs a different computation can still produce a receipt that verifies.
 * **Hardware or binary integrity.** Receipts are not hardware attestation or runtime-binary attestation.
 * **Timestamp honesty.** Timestamps come from the provider's clock.
 * **Privacy.** Receipts do not hide prompt content from the provider or the coordinator.
@@ -50,19 +60,15 @@ In verified model settlement, the coordinator checks the receipt before the buye
 
 ## Buyer-side validation obligation
 
-For tool-calling responses, the returned `tool_calls[]` are **model output**, not intent the provider has checked. Buyer-side agent frameworks **MUST** validate them before running anything. Malibu passes through the parsed OpenAI-compatible shape. It does not decide whether a requested tool name or argument payload is safe under your agent policy. Treat tool calls with the same caution you would apply to a model running on your own hardware.
+For tool-calling responses, the returned `tool_calls[]` are **model output**, not intent the provider has checked. Buyer-side agent frameworks **MUST** validate them before running anything. Malibu passes through the parsed OpenAI-compatible shape without deciding whether a requested tool name or argument payload is safe under your agent policy.
 
 See [Agentic tooling → Buyer-side validation](/agentic/buyer-side-validation).
 
 ## Transport
 
-* **Provider ↔ coordinator.** Outbound WSS; TLS is terminated at the coordinator edge. The provider authenticates with a bearer `provider_token`. No inbound port on the provider. See [Transport](/network/transport).
-* **Buyer ↔ gateway.** HTTPS to `api.malibu.tech`, with API-key bearer auth.
+* **Buyer ↔ gateway.** HTTPS to `api.malibu.tech`, with API-key bearer auth (`Authorization: Bearer` or `X-Api-Key`).
+* **Apple Silicon provider ↔ coordinator.** Outbound WSS; TLS is terminated at the coordinator edge. The provider authenticates with a bearer `provider_token`. No inbound port on the provider. See [Transport](/network/transport).
 * **Provider receipt keys.** Ed25519. After a rotation, the previous key stays valid for a 7-day grace window.
-
-## Provider onboarding
-
-Production requires provider tokens for normal reconnects. A new provisional install may connect once without a token so it can mint and persist its own `provider_token`. Every later reconnect needs that token. See [Transport → Token gates](/network/transport#token-gates).
 
 ## Reporting security issues
 

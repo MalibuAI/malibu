@@ -1,62 +1,68 @@
 ---
 title: Introduction
-description: Malibu is an uncensored AI models router on TEE, powered by Apple Silicon Macs and NVIDIA confidential compute nodes.
+description: Malibu is an uncensored and private AI router serving 52+ uncensored and frontier models across Intel TDX & NVIDIA Confidential Compute TEEs and Apple Silicon.
 icon: compass
 ---
 
 # Introduction
 
-> Malibu is an uncensored AI models router on TEE, powered by Apple Silicon Macs and NVIDIA confidential compute nodes.
+> Malibu is an uncensored and private AI router serving 52+ uncensored and frontier models through one OpenAI- and Anthropic-compatible API.
 
 <Columns cols={3}>
-  <Card title="I'm a provider" icon="apple" href="/getting-started/download-malibu" color="#FF6E5B">
-    Invite-gated pre-beta. Download the app, pick a model, start serving.
+  <Card title="Get an API key" icon="key" href="/getting-started/api-key" color="#FF6E5B">
+    1-click Phantom/EVM wallet or GitHub sign-in. 100k free tokens/day, plus Base USDC and x402.
   </Card>
-  <Card title="I'm a buyer" icon="terminal" href="/getting-started/api-key" color="#143A45">
-    Get an API key, hit the OpenAI-compatible uncensored router.
+  <Card title="Connect an agent" icon="bot" href="/getting-started/agent-onboarding" color="#143A45">
+    Point your coding agent at `get.malibu.tech/skill.md` to wire `api.malibu.tech/v1`.
   </Card>
-  <Card title="I'm an agent" icon="bot" href="/getting-started/agent-onboarding" color="#143A45">
-    Point at `get.malibu.tech/skill.md` — install, recover, connect.
+  <Card title="Host on Apple Silicon" icon="apple" href="/getting-started/download-malibu" color="#143A45">
+    Optional Mac app for community compute supply (invite-gated).
   </Card>
 </Columns>
 
-Malibu unifies open-weight and abliterated uncensored AI models behind a single OpenAI-compatible router (`https://api.malibu.tech/v1`). Traffic routes across hardware-attested **NVIDIA TEE** confidential compute nodes and distributed **Apple Silicon MLX** provider Macs — or runs completely offline on your own Mac. A buyer is charged only when a signed receipt binds `(prompt, output, model, provider)` on settled Apple Silicon traffic. See [Uncensored router & TEE](/network/router-and-tee) and [Network status](/status).
+Malibu routes 52+ uncensored, open-weight, and frontier models (including Claude, DeepSeek, Qwen, GLM, Kimi, and abliterated builds) behind `https://api.malibu.tech/v1`. Call it from any OpenAI or Anthropic SDK without corporate refusal layers overriding your system prompt.
 
 ## Architecture
 
 ```
-                     ┌──▶ NVIDIA TEE Confidential Compute (hardware enclave)
-Client / SDK / Agent │
-  └── api.malibu.tech/v1
-                     └──▶ Malibu Coordinator ◀── outbound WS ── Apple Silicon Mac (MLX)
-                              (routing · ledger · settlement)
+                         ┌──▶ Confidential TEE Pool (Intel TDX & NVIDIA Confidential Compute)
+Client / SDK / Agent     │
+  └── api.malibu.tech/v1 ├──▶ Frontier Model Routes (Claude, GPT, Gemini, DeepSeek, Kimi, GLM)
+                         │
+                         └──▶ Community Apple Silicon Pool ◀── outbound WS ── Mac (MLX)
+                              (routing · ledger · signed receipts)
 ```
 
-Provider Macs open an **outbound** WebSocket to Malibu, so you need no port forwarding, static IP, or reverse proxy. Buyers call `https://api.malibu.tech/v1/*` and get OpenAI wire-shape responses. Some non-streaming responses carry a v0.3 receipt in the `X-MacProvider-Receipt` header, signed with the provider's Ed25519 receipt key (currently roughly a quarter to a third); streams never do. For the rest, use `GET /v1/receipts`. Separately, paid requests settle against signed receipts checked by the network. See [Verified model settlement](/operations/verified-model-settlement).
+Buyers call `https://api.malibu.tech/v1/*` using standard OpenAI (`/v1/chat/completions`, `/v1/responses`) or Anthropic (`/v1/messages`) wire formats. Public router catalog: `GET https://api.malibu.tech/v1/stats/router.json`. Rate card: `GET https://api.malibu.tech/v1/rate-card`. Apple Silicon pool snapshot: `GET https://api.malibu.tech/v1/stats/overview`.
 
-Public pool snapshot: `GET https://api.malibu.tech/v1/stats/overview`. Rate card: `GET https://api.malibu.tech/v1/rate-card`.
+## Two-tier privacy model
 
-## For providers
+Malibu separates hardware-isolated confidential compute from community Apple Silicon supply:
 
-Any Apple Silicon Mac (M1 or newer, macOS 27+, 32 GB+ unified memory) can serve. The **Malibu app** handles onboarding: you paste your invite, and it installs the provider, benchmarks the Mac, and picks the best paid model that fits. New Macs start **provisional** and can move to **trusted** once they meet the network's trust criteria. Each verified, billed request credits the provider **90%** of the billed amount. USDC-on-Base payout is planned for public beta; it is not live in pre-beta.
+* **Confidential TEE routes:** Prompts and completions run inside hardware-attested **Intel TDX and NVIDIA Confidential Compute TEEs** with zero-data-retention routing. End-to-end TDX-bound EHBP and formal ZDR confinement are tracked openly in `MalibuAI/malibu-core` (`#13`–`#15`).
+* **Community Apple Silicon pool:** Clearly labeled standard routes where admitted community Macs run MLX inference in host memory (not a hardware TEE). The opt-in `operator_constrained_beta_v1` privacy class encrypts traffic end-to-end across the gateway and coordinator, while the serving Mac runtime still reads plaintext in memory.
 
-* [Download Malibu](/getting-started/download-malibu)
-* [Agent-readable onboarding](/getting-started/agent-onboarding)
-* [Payments & payouts](/guides/payments)
-* [Economics](/guides/economics)
+Full trust boundaries are documented in [Uncensored router & TEE](/network/router-and-tee) and [Security & trust model](/network/security).
 
-## For buyers
+## For API buyers
 
-Point any OpenAI SDK client at `https://api.malibu.tech/v1` with your Malibu API key. Full OpenAI wire-shape surface: streaming, multi-turn tool calling, JSON-schema structured output, sticky conversations with prefix-cache reuse. Settlement is receipt-verified, and some non-streaming responses also carry a signed receipt header; offline verification of current receipts is pending a verifier update. List **warm** models with a Bearer token (`GET /v1/models`) — the list is small and changes. Console chat at [malibu.tech/console](https://malibu.tech/console) includes agent tools, stop, and per-stream decode tok/s.
+Point any OpenAI or Anthropic SDK at `https://api.malibu.tech/v1` with your Malibu API key:
+
+* **52+ routed models:** Uncensored/abliterated models, confidential TEE routes, frontier models (`anthropic/claude-opus-5.5`, `anthropic/claude-sonnet-5.5`, `anthropic/claude-fable-5.2`), and warm Apple Silicon MLX models.
+* **OpenAI & Anthropic compatibility:** Streaming, multi-turn tool calling, JSON-schema structured output, `/v1/messages`, `/v1/responses`, and sticky conversations with prefix-cache reuse.
+* **Simple auth & billing:** 1-click Phantom (Solana) or EVM wallet sign-in, or GitHub sign-in. Every account starts with **100,000 free tokens/day**, followed by pay-as-you-go Base USDC deposits and withdrawals or programmatic x402 top-ups.
 
 Emitted `tool_calls[]` are model output. Validate before execution: [Buyer-side validation](/agentic/buyer-side-validation).
 
 * [Get an API key](/getting-started/api-key)
 * [Using Malibu with the OpenAI SDK](/guides/openai-sdk)
-* [Agent-readable onboarding](/getting-started/agent-onboarding)
+* [Messages (Anthropic-compatible)](/api/messages)
+* [Network status](/status)
 
-## Trust model
+## Optional: community Mac providers
 
-Prompts and responses pass through the gateway to enable routing and billing. Model weights stay on the provider Mac and never leave. Buyer prompts and provider responses are processed as plaintext on provider hardware — providers can technically observe traffic that routes through their machine. This is acceptable for cooperative deployments where buyer and provider have an established trust relationship; it is not a private-inference guarantee.
+Buyers do not need to install anything locally. If you want to contribute idle Apple Silicon compute (M1 or newer, macOS 27+, 32 GB+ unified memory), the optional **Malibu Mac app** connects outbound over WebSocket to serve MLX models and accrue 90% of billed credits on verified Apple Silicon requests.
 
-Full trust boundary in [Security & trust model](/network/security).
+* [Download Malibu (Mac host app)](/getting-started/download-malibu)
+* [Payments & payouts](/guides/payments)
+* [Economics](/guides/economics)

@@ -10,6 +10,13 @@ icon: list
 
 ## December 2026
 
+### Uncensored & private AI router, billing, and docs IA (8 December 2026)
+
+- **Router-first documentation IA.** `/docs` now opens on [Introduction](/getting-started/introduction) for Malibu's uncensored and private AI router (52+ routed models across Intel TDX & NVIDIA Confidential Compute TEEs, frontier models, and community Apple Silicon). Optional Mac host, CLI, PoMW, and Litepaper docs are grouped under **Compute Supply & Legacy Mac Nodes**.
+- **Two-tier privacy model.** Standardized trust boundaries across Confidential TEE routes (hardware-attested Intel TDX & NVIDIA Confidential Compute with zero-data-retention routing; end-to-end TDX-bound EHBP & formal ZDR confinement tracked in `MalibuAI/malibu-core` `#13`–`#15`) and the clearly labeled community Apple Silicon pool.
+- **Live auth, billing & endpoints.** Documented 1-click Phantom (Solana) / EVM wallet sign-in alongside GitHub sign-in, 100k free tokens/day, live Base USDC deposits and withdrawals, programmatic x402 top-ups, live `/v1/messages` supporting Claude (`anthropic/claude-opus-5.5`, `claude-sonnet-5.5`, `claude-fable-5.2`) and uncensored/open-weight models, and the live Affiliate program (`malibu.tech/affiliate/`).
+- **Mac host release repository.** Updated optional Mac host download references to `MalibuAI/malibu-apple` (`v1.8.327`).
+
 ### Privacy class & attestation (`v1.8.305` CLI/Malibu.app + `v1.8.306` coordinator/gateway)
 
 - **Beta privacy class (`operator_constrained_beta_v1`) is live.** Enabled by default (fail-soft) on the gateway and coordinator, with optional account-level enforcement via `accounts.privacy_required`, for chat completions only. Plain request-only encryption is retired when the privacy class is enabled.
@@ -93,7 +100,7 @@ A full refresh against the shipped system on 23 Sep 2026. Corrections:
 - Console: agent tools, stop control, activity bus, client-measured decode tok/s on the bill line
 - Catalog vs warm set documented: priced catalog rows route only when a matching-RAM Mac is serving them. Warm snapshot on 16 Aug 2026 was 3B + Qwen3-8B (the model list in this entry was corrected in September 2026)
 - Homepage and `/host` earn copy matches the ledger: 90/10 credits live in pre-beta; USDC payout at public beta; $MALIBU / 70/12/18 planned
-- Operator named on site: Malibu, jurisdiction Cayman Islands ([privacy](https://malibu.tech/privacy), [terms](https://malibu.tech/terms))
+- Operator named on site: Malibu, jurisdiction Singapore ([privacy](https://malibu.tech/privacy), [terms](https://malibu.tech/terms)) *(historical note: originally listed as Cayman Islands in August 2026; updated to Singapore)*
 
 ### Documentation
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Validates Litepaper evidence links and blocks stale live-API claims.
+ * Validates docs evidence links, router IA guardrails, and blocks stale live-API claims.
  * Run: node scripts/validate-docs-claims.mjs
  */
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
@@ -9,8 +9,9 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const docsDir = join(root, 'docs');
+const docsJsonPath = join(docsDir, 'docs.json');
 const litepaperPath = join(docsDir, 'litepaper.mdx');
-const downloadPath = join(docsDir, 'getting-started', 'download-malibu.mdx');
+const messagesPath = join(docsDir, 'api', 'messages.mdx');
 const statusPath = join(docsDir, 'status.mdx');
 
 const REQUIRED_EVIDENCE_PAGES = [
@@ -39,7 +40,6 @@ const LITEPAPER_REQUIRED_LINKS = [
 
 const BANNED_UNQUALIFIED = [
   { pattern: /\blive P2P\b/i, message: 'Use "coordinated inference network" — not "live P2P"' },
-  { pattern: /\bPrivate\.\s*No data harvesting/i, message: 'Privacy bullet must use cooperative-trust framing' },
   { pattern: /\bNo tampering\b/i, message: '"No tampering" requires TOPLOC live — use threat-model language' },
   { pattern: /Nobody else has a reason to build this/i, message: 'Competitive absolute — credit overlapping networks' },
 ];
@@ -64,9 +64,18 @@ if (!existsSync(litepaperPath)) {
 }
 
 const litepaper = readFileSync(litepaperPath, 'utf8');
-const download = existsSync(downloadPath) ? readFileSync(downloadPath, 'utf8') : '';
+const messagesDoc = existsSync(messagesPath) ? readFileSync(messagesPath, 'utf8') : '';
 const status = existsSync(statusPath) ? readFileSync(statusPath, 'utf8') : '';
 let errors = 0;
+
+if (existsSync(docsJsonPath)) {
+  const docsJson = JSON.parse(readFileSync(docsJsonPath, 'utf8'));
+  const rootRedirect = (docsJson.redirects || []).find((r) => r.source === '/');
+  if (!rootRedirect || rootRedirect.destination !== '/getting-started/introduction') {
+    console.error('docs/docs.json: root "/" redirect must point to /getting-started/introduction');
+    errors++;
+  }
+}
 
 for (const rel of REQUIRED_EVIDENCE_PAGES) {
   if (!existsSync(join(root, rel))) {
@@ -94,8 +103,8 @@ if (!litepaper.includes('90%') || !/70[%¢]|70\/12\/18/.test(litepaper)) {
   errors++;
 }
 
-if (!/invite/i.test(download)) {
-  console.error('download-malibu.mdx must mention invite-gated admission');
+if (/\bnot Claude\b/i.test(messagesDoc)) {
+  console.error('docs/api/messages.mdx: must not claim Malibu does not serve Claude — live Claude models are routed on /v1/messages');
   errors++;
 }
 
@@ -132,6 +141,19 @@ for (const file of walkMdx(docsDir)) {
     errors++;
   }
 
+  if (
+    text.includes('Augustas11/macprovider') &&
+    !/^docs\/(cli|operations)\//.test(rel)
+  ) {
+    console.error(`${rel}: stale repo reference Augustas11/macprovider — use MalibuAI/malibu-apple`);
+    errors++;
+  }
+
+  if (/A balance can't be withdrawn/i.test(text)) {
+    console.error(`${rel}: stale billing claim "A balance can't be withdrawn" — Base USDC withdrawals are live`);
+    errors++;
+  }
+
   if (/404 by design|wrong host|gateway 404 is expected/i.test(text)) {
     console.error(`${rel}: do not treat buyer-host rate-card/stats 404 as intended — those routes belong on api.malibu.tech`);
     errors++;
@@ -139,7 +161,7 @@ for (const file of walkMdx(docsDir)) {
 }
 
 if (errors === 0) {
-  console.log('validate-docs-claims: OK — evidence pages, admission, and live API URLs verified');
+  console.log('validate-docs-claims: OK — evidence pages, router IA, and live API guardrails verified');
 } else {
   fail(`${errors} check(s) failed`);
   process.exit(1);

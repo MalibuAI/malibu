@@ -1,35 +1,31 @@
 ---
 title: Get an API key
-description: OpenAI-compatible endpoint. Bring your own SDK.
+description: OpenAI- and Anthropic-compatible router endpoint. 1-click wallet or GitHub sign-in, 100k free tokens/day, and Base USDC or x402 billing.
 icon: key
 ---
 
 # Get an API key
 
-> OpenAI-compatible endpoint. Bring your own SDK.
+> OpenAI- and Anthropic-compatible router endpoint. Bring your own SDK.
 
-Buyers call Malibu at `https://api.malibu.tech/v1` with the OpenAI SDK. To get an API key, sign in to the console with GitHub:
+Call Malibu at `https://api.malibu.tech/v1` with any OpenAI or Anthropic SDK. Sign in to the console with a **1-click Phantom (Solana) or EVM wallet** or with **GitHub**:
 
-<Card title="Open the console" icon="key" href="https://malibu.tech/console" color="#143A45">
-  GitHub sign-in · No credit card
+<Card title="Get your API key" icon="key" href="https://malibu.tech/console/keys/" color="#FF6E5B">
+  1-click Phantom / EVM wallet or GitHub sign-in · 100k free tokens/day · No credit card
 </Card>
 
 ## How keys are issued
 
-1. Open [malibu.tech/console](https://malibu.tech/console) and choose **Sign in with GitHub**. Sign-in runs through `api.malibu.tech` and requests only the `read:user` GitHub scope, with no repository or organization access.
-2. After sign-in, the console issues an API key. Keys start with `mp_`.
+1. Open [malibu.tech/console/keys/](https://malibu.tech/console/keys/) and sign in with **Phantom (Solana)**, an **EVM wallet**, or **GitHub** (GitHub requests only the `read:user` scope, with no repository or organization access).
+2. Create an API key in the **API keys** view. Keys start with `mp_`.
 3. **The full key is shown once.** Copy it immediately. Malibu stores only a hash and cannot show it again.
-4. Use the console's **API keys** view to create a new key or revoke an old one. A revoked key returns `403 api_key_revoked`.
+4. Create new keys or revoke old ones at any time in the console. A revoked key returns `403 api_key_revoked`.
 
-One GitHub account maps to one Malibu account. A coding agent can also read [https://get.malibu.tech/skill.md](https://get.malibu.tech/skill.md) and wire the OpenAI SDK for you. See [Agent-readable onboarding](/getting-started/agent-onboarding).
-
-## What providers can see
-
-In default mode, the gateway and the Mac that serves your request read your prompt and the answer as plain text. A provider can technically read what passes through it, so default mode is not private inference. Providers report which model they run; Malibu can match that report to its signed catalog, but can't catch a provider that misreports its model. Default mode has no hardware attestation or runtime check. Verified settlement only matches the reported model hash to the catalog; it doesn't prove honest computation. If you send a conversation tag, related requests may go to the same provider for up to 30 minutes, so it can see and link more of your traffic. See [Default mode in full](/network/trust-disclosure#default-mode-in-full).
+You can also mint a headless key programmatically with x402 (`POST /v1/balance/account`), or point a coding agent at [https://get.malibu.tech/skill.md](https://get.malibu.tech/skill.md) to configure your SDK. See [Agent-readable onboarding](/getting-started/agent-onboarding).
 
 ## First request
 
-This example uses the uncensored GLM-5.3-Flash. The set of models being served changes, and in pre-beta a model may be served by a single Mac, so confirm with `client.models.list()` first and swap in any live ID.
+Malibu routes 52+ uncensored, TEE, frontier, and Apple Silicon models. Call `client.models.list()` or `GET https://api.malibu.tech/v1/stats/router.json` to inspect live IDs.
 
 ```python theme={null}
 from openai import OpenAI
@@ -66,33 +62,42 @@ const client = new OpenAI({
 });
 ```
 
-This is a live pool of Macs, so expect an occasional `503` and retry after `Retry-After`. Known limitations: provider availability can change as Macs sleep, wake, or disconnect from the network.
+For Anthropic SDK clients (`POST /v1/messages`), see [Messages (Anthropic-compatible)](/api/messages).
+
+## Privacy tiers
+
+Malibu offers two distinct execution tiers:
+
+* **Confidential TEE routes:** Hardware-attested **Intel TDX and NVIDIA Confidential Compute TEEs** with zero-data-retention routing. Use TEE-labeled models when you need hardware-isolated execution. End-to-end TDX-bound EHBP and formal ZDR confinement are tracked openly in `MalibuAI/malibu-core` (`#13`–`#15`).
+* **Community Apple Silicon pool:** Clearly labeled standard routes served by admitted community Macs running MLX in host memory (not a hardware TEE). On community Apple Silicon routes, the serving Mac processes prompts in host memory and can occasionally return `503` if a node disconnects; retry after `Retry-After`.
+
+See [Uncensored router & TEE](/network/router-and-tee) and [Trust disclosure](/network/trust-disclosure) for full details.
 
 ## What the API surface covers
 
 * **Chat completions** with **streaming** (`stream: true`) and token-incremental deltas.
-* **Multi-turn tool calling**: first-turn emission, second-turn `role: "tool"` acceptance, and assistant-history rendering. **Validate tool calls before you execute them.** See [Buyer-side validation](/agentic/buyer-side-validation).
-* **Structured output**: `response_format: {"type": "json_schema", ...}` with the OpenAI strict-mode subset.
-* **Prompt-cache reuse**: automatic for repeated scaffolds. Send `X-MacProvider-Conversation` to prefer the same provider across turns; the cache-hit rate applies when that preference wins. See [Sticky conversations](/guides/sticky-conversations).
-* **Signed receipts**: some non-streaming responses carry a v0.3 Ed25519-signed receipt in the `X-MacProvider-Receipt` header (currently roughly a quarter to a third); streams never do. For the rest, use `GET /v1/receipts`. Offline verification of current receipts is pending a verifier update.
-* **Compatibility facades**: [`/v1/responses`](/api/responses) and [`/v1/messages`](/api/messages) (Anthropic Messages) for clients that speak those APIs.
+* **Anthropic Messages & OpenAI Responses:** [`/v1/messages`](/api/messages) (supporting live Claude models as well as uncensored and open-weight models) and [`/v1/responses`](/api/responses).
+* **Multi-turn tool calling:** First-turn emission, second-turn `role: "tool"` acceptance, and assistant-history rendering. **Validate tool calls before you execute them.** See [Buyer-side validation](/agentic/buyer-side-validation).
+* **Structured output:** `response_format: {"type": "json_schema", ...}` with the OpenAI strict-mode subset.
+* **Prompt-cache reuse:** Automatic for repeated scaffolds. Send `X-MacProvider-Conversation` to prefer the same provider across turns; the cache-hit rate applies when that preference wins. See [Sticky conversations](/guides/sticky-conversations).
+* **Signed receipts (Apple Silicon pool):** Paid Apple Silicon requests settle against signed receipts checked by the network, and some non-streaming responses carry a v0.3 receipt header in `X-MacProvider-Receipt`. For receipt metadata, use `GET /v1/receipts`.
 
 Every pattern with runnable code lives in [Using Malibu with the OpenAI SDK](/guides/openai-sdk).
 
 ## Model catalog
 
-Models you can call right now (key required):
+List models you can call right now (key required):
 
 ```bash theme={null}
 curl -s https://api.malibu.tech/v1/models \
   -H "Authorization: Bearer $MALIBU_API_KEY"
 ```
 
-Or from Python: `client.models.list()`. To check availability without a key, use `GET https://api.malibu.tech/v1/stats/models`. For listed vs priced vs catalog models, see [Operations → Model catalog](/operations/model-catalog).
+Or from Python: `client.models.list()`. Without a key, check `GET https://api.malibu.tech/v1/stats/router.json` for the routed catalog and `GET https://api.malibu.tech/v1/stats/models` for warm Apple Silicon pool availability.
 
-## Quota and billing
+## Quota, Base USDC billing, and x402
 
-Each account gets a **daily token quota** that resets at UTC midnight. The `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `X-RateLimit-Reset` headers on every chat response report it, and so does `GET /v1/usage`. When it runs out, requests are paid from your prepaid balance. Without one, they return `429 quota_exhausted` until the reset.
+Every account gets **100,000 free tokens per day**, resetting at UTC midnight. The `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `X-RateLimit-Reset` headers on every chat response report your quota, and so does `GET /v1/usage`. When the daily free quota runs out, requests draw from your prepaid balance (or return `429 quota_exhausted` if you have no balance).
 
 Usage is metered against the public rate card:
 
@@ -100,16 +105,16 @@ Usage is metered against the public rate card:
 curl -s https://api.malibu.tech/v1/rate-card
 ```
 
-To pay as you go, add USDC on Base from a wallet on the [console balance](https://malibu.tech/console/?view=balance) page. A balance can't be withdrawn. There is no card payment.
+To pay as you go beyond the free tier:
 
-Any x402 client can do the same through the API:
-
-* `POST /v1/balance/account` gives you an API key without signing in. Save it: it is the only way to its balance.
-* `POST /v1/balance/topup?amount=5` answers `402` with x402 payment terms. Send the same request again with the signed payment in `PAYMENT-SIGNATURE`.
-* `GET /v1/balance` shows what is available, held by running requests, and spent.
+* **Base USDC deposits and withdrawals:** Connect a wallet on the [console balance](https://malibu.tech/console/?view=balance) page to deposit USDC on Base. Unused prepaid balances can be withdrawn back to your wallet on Base. Card checkout is not live.
+* **Programmatic x402 top-ups:** Any x402 client can fund an account over HTTP:
+  * `POST /v1/balance/account` issues an API key without signing in. Save it, since it is the only credential for that balance.
+  * `POST /v1/balance/topup?amount=5` returns `402` with x402 payment terms. Resend the request with the signed payment in `PAYMENT-SIGNATURE`.
+  * `GET /v1/balance` returns available, held, and spent balances.
 
 Send your API key with the top-up and balance calls.
 
-A request holds its maximum cost until it is settled. `402 insufficient_balance` means the balance can't cover that maximum: add funds or lower `max_tokens`.
+Each request holds its maximum estimated cost until settled. `402 insufficient_balance` means your balance cannot cover that maximum: add funds or lower `max_tokens`.
 
 For a dated price comparison, see [Pricing comparison](/guides/pricing-comparison).

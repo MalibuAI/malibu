@@ -1,74 +1,66 @@
 ---
 title: Overview
-description: How the Malibu network is put together.
+description: How Malibu's uncensored and private AI router is put together.
 icon: network
 ---
 
 # Overview
 
-> How the Malibu network is put together.
+> How Malibu's uncensored and private AI router is put together.
 
 <Columns cols={3}>
   <Card title="Router & TEE" icon="shield-check" href="/network/router-and-tee">
-    NVIDIA TEE enclaves + Apple Silicon MLX routing.
+    Intel TDX & NVIDIA Confidential Compute TEEs alongside Apple Silicon MLX routing.
   </Card>
   <Card title="Security model" icon="shield" href="/network/security">
-    Trust boundaries and threat surface.
+    Two-tier trust boundaries and receipt guarantees.
   </Card>
   <Card title="Receipts" icon="receipt" href="/network/receipts">
-    Ed25519-signed inference receipts.
+    Ed25519-signed settlement receipts for community Apple Silicon traffic.
   </Card>
 </Columns>
 
 Malibu unifies four components behind `api.malibu.tech`:
 
-* **NVIDIA TEE nodes** serve uncensored and frontier open-weight models inside hardware-attested confidential compute enclaves.
-* **Apple Silicon providers** are Macs running MLX over outbound WebSockets.
-* The **coordinator** handles provider admission, routing, the credit ledger and settlement.
-* The **gateway** at `api.malibu.tech` is the OpenAI-compatible API and model router buyers call.
+* **Confidential TEE nodes** serve uncensored and open-weight models inside hardware-attested **Intel TDX and NVIDIA Confidential Compute TEEs** with zero-data-retention routing.
+* **Frontier model routes** serve live frontier models (Claude, GPT, Gemini, DeepSeek, Kimi, GLM) through the same OpenAI- and Anthropic-compatible API.
+* **Community Apple Silicon providers** are admitted Macs running MLX over outbound WebSockets, coordinated with a credit ledger and signed receipts.
+* The **gateway and coordinator** at `api.malibu.tech` authenticate buyers, meter quotas and Base USDC / x402 balances, route requests to the selected model tier, and settle Apple Silicon receipts.
 
-It is a coordinated inference network and model router. Buyers never connect to provider hardware directly.
+Buyers never connect to compute nodes directly.
 
 ```
-Provider Mac (MLX)
-  └── outbound WSS ──▶ Malibu coordinator
-                        (pool · routing · ledger · settlement)
-                               │
-                 ┌─────────────┴─────────────┐
-                 │                           │
-      api.malibu.tech/v1            malibu.tech/console
-      (OpenAI-compatible)               (web front end)
+                         ┌──▶ Confidential TEE Pool (Intel TDX & NVIDIA Confidential Compute)
+Client / SDK / Agent     │
+  └── api.malibu.tech/v1 ├──▶ Frontier Model Routes
+                         │
+                         └──▶ Malibu Coordinator ◀── outbound WSS ── Apple Silicon Mac (MLX)
+                              (pool · routing · ledger · settlement)
 ```
 
 ## Data path
 
-1. The buyer sends `POST /v1/chat/completions` to `https://api.malibu.tech/v1` with an OpenAI-shaped request.
-2. The gateway authenticates the API key, reserves tokens against the account's daily quota, and forwards the request to the coordinator.
-3. The coordinator picks a provider that has a free serving seat for that model. If the request carries a sticky conversation tag (`X-MacProvider-Conversation`), the provider that served the earlier turn is preferred, but the preference only wins when that provider is also the top-ranked choice (see [Discovery & routing](/network/discovery-and-routing)).
-4. The coordinator sends the request down that provider's outbound WebSocket.
-5. The provider Mac runs MLX inference, streams tokens back, and finishes with a signed receipt.
-6. The coordinator writes the ledger row, settles against the receipt, and returns the OpenAI-shaped response to the gateway.
-7. The gateway returns the response to the buyer. It adds `X-Provider-Id` (the serving provider) and, when one is available, a buyer-visible receipt header (see [Receipts](/network/receipts)).
+1. The buyer sends `POST /v1/chat/completions`, `/v1/messages`, or `/v1/responses` to `https://api.malibu.tech/v1`.
+2. The gateway authenticates the API key, checks the daily 100k free token quota or prepaid Base USDC / x402 balance, and selects the route for the requested model.
+3. For **Confidential TEE routes**, the router forwards the request to a hardware-attested Intel TDX / NVIDIA Confidential Compute enclave under zero-data-retention routing.
+4. For **community Apple Silicon pool routes**, the coordinator picks a healthy Mac with a free serving seat, dispatches over its outbound WebSocket, verifies the provider's signed receipt, settles the credit ledger, and returns the response with `X-Provider-Id`.
 
 ## Components
 
-| Component     | Where                 | Purpose                                                                              |
-| ------------- | --------------------- | ------------------------------------------------------------------------------------ |
-| Gateway       | `api.malibu.tech`     | Buyer auth, daily token quota, OpenAI-compatible surface, public stats and rate card |
-| Coordinator   | Operated by Malibu    | Provider admission, routing, credit ledger, receipt verification, settlement         |
-| Console       | `malibu.tech/console` | Buyer chat and API keys                                                              |
-| Provider Macs | Anywhere              | MLX inference over an outbound WebSocket to the coordinator                          |
+| Component | Where | Purpose |
+| --- | --- | --- |
+| Gateway & router | `api.malibu.tech` | Buyer auth, 100k/day quota, Base USDC / x402 billing, OpenAI & Anthropic API surface, model routing |
+| Confidential TEE pool | Intel TDX & NVIDIA Confidential Compute | Hardware-isolated execution for TEE-routed models with zero-data-retention routing |
+| Coordinator | Operated by Malibu | Community Apple Silicon provider admission, routing, credit ledger, receipt verification, settlement |
+| Console | `malibu.tech/console` | 1-click Phantom/EVM wallet or GitHub sign-in, API keys, chat, balance deposits & withdrawals |
+| Community Apple Silicon Macs | Anywhere | Optional MLX inference over outbound WebSocket to the coordinator |
 
-## Trust posture
+## Two-tier privacy posture
 
-* **Provider Macs** hold their own model weights and receipt signing keys. They never open an inbound port.
-* **The coordinator** sees prompts and responses in plaintext, because it routes and meters them. It does not hold model weights.
-* **The gateway** sees the same, plus buyer identity.
-* **Provider Macs** process prompts in plaintext to run inference (Apple Silicon has no confidential-compute enclave for GPU inference). Under the live opt-in Beta privacy class (`operator_constrained_beta_v1`), requests and responses are encrypted between the client (`relay-blind-client`, `macprovider-cli consume`, or `malibu-privacy-proxy`) and a `code_bound_attested` hardened provider runtime so the gateway and coordinator cannot read content.
-* **Buyers** can read the live trust posture from the `tier1_disclosure` object in `GET /v1/models`. See [Trust disclosure](/network/trust-disclosure).
+* **Confidential TEE routes:** Prompts and completions execute inside hardware-attested **Intel TDX and NVIDIA Confidential Compute TEEs** with zero-data-retention routing. End-to-end TDX-bound EHBP and formal ZDR confinement are tracked openly in `MalibuAI/malibu-core` (`#13`–`#15`).
+* **Community Apple Silicon pool:** Admitted Macs hold their own model weights and receipt signing keys and never open an inbound port. Because Apple Silicon has no confidential-compute GPU enclave, community Macs process prompts in host memory. Under the live opt-in Beta privacy class (`operator_constrained_beta_v1`), requests and responses are encrypted between the client (`relay-blind-client`, `macprovider-cli consume`, or `malibu-privacy-proxy`) and a `code_bound_attested` hardened provider runtime so the gateway and coordinator cannot read content.
+* **Live disclosure:** `GET /v1/models` returns `tier1_disclosure` for the community Apple Silicon pool. See [Trust disclosure](/network/trust-disclosure) and [Security & trust model](/network/security).
 
-Full trust boundary: [Security & trust model](/network/security).
+## Community Mac provider onboarding
 
-## Provider onboarding
-
-A new public install joins as a **provisional** provider. Provisional providers get a lower routing weight and an hourly request quota. A provider moves to **trusted** when the network's trust evaluation finds a qualifying pair of criteria (for example verified work plus 72 hours of continuous uptime, or an operator promotion approved by two separate operator keys) and the provider holds a valid token and custody proof. No inbound port-forwarding is needed on the provider Mac. See [Reputation](/network/reputation) for how tiers affect routing.
+A new Mac host joins as a **provisional** provider with a lower routing weight and an hourly request quota. A provider moves to **trusted** when it meets the network's trust criteria (such as verified work plus 72 hours of continuous uptime, or an operator promotion approved by two separate operator keys) and holds a valid token and custody proof. No inbound port forwarding is required. See [Reputation](/network/reputation).

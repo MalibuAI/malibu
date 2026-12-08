@@ -1,14 +1,14 @@
 ---
 title: Models
-description: GET /v1/models — list the models connected providers are serving right now.
+description: GET /v1/models — list the 52+ routed models across uncensored, Confidential TEE, frontier, and Apple Silicon pools.
 icon: boxes
 ---
 
 # Models
 
-> GET /v1/models — list the models connected providers are serving right now.
+> `GET /v1/models` — list models routable on Malibu right now.
 
-An OpenAI-shaped `/v1/models`. It returns the models that have at least one routable provider right now, so the list changes as Macs come online and go offline.
+An OpenAI-shaped `/v1/models` endpoint returning live routable models across Malibu's **52+ routed models**: uncensored and abliterated builds, **Intel TDX & NVIDIA Confidential Compute TEE** routes, frontier models (Claude, GPT, Gemini, DeepSeek, Kimi, GLM), and warm community Apple Silicon MLX models.
 
 **Authentication required.** Unauthenticated calls return `401 missing_bearer_token`.
 
@@ -21,29 +21,34 @@ Authorization: Bearer <MALIBU_API_KEY>
 
 ## Response
 
-This is a live response from 23 Sep 2026, trimmed, after the 17-model signed catalog went live. Call the endpoint for the current set.
+Trimmed response showing the schema. Call the endpoint for the current live set.
 
 ```json theme={null}
 {
   "object": "list",
   "data": [
     {
-      "id": "mlx-community/Llama-3.2-3B-Instruct-4bit",
-      "object": "model",
-      "provider_count": 4,
-      "total_slots": 4,
-      "max_context_tokens": 120000,
-      "hash_verified": true,
-      "hash_verification": {"status": "all_verified", "catalogued": true, "verified_provider_count": 4}
-    },
-    {
-      "id": "mlx-community/Qwen3.6-27B-4bit",
+      "id": "deepseek/deepseek-v4.1-flash-uncensored-tee",
       "object": "model",
       "provider_count": 1,
-      "total_slots": 8,
-      "max_context_tokens": 200000,
+      "total_slots": 16,
+      "max_context_tokens": 128000
+    },
+    {
+      "id": "anthropic/claude-sonnet-5.5",
+      "object": "model",
+      "provider_count": 1,
+      "total_slots": 16,
+      "max_context_tokens": 200000
+    },
+    {
+      "id": "mlx-community/Llama-3.2-3B-Instruct-4bit",
+      "object": "model",
+      "provider_count": 2,
+      "total_slots": 7,
+      "max_context_tokens": 50000,
       "hash_verified": true,
-      "hash_verification": {"status": "all_verified", "catalogued": true, "verified_provider_count": 1}
+      "hash_verification": {"status": "all_verified", "catalogued": true, "verified_provider_count": 2}
     }
   ],
   "tier1_disclosure": {
@@ -64,16 +69,16 @@ This is a live response from 23 Sep 2026, trimmed, after the 17-model signed cat
 
 | Field | Meaning |
 | --- | --- |
-| `id` | The model ID to send as `model`. It is the ID the serving provider reports. |
-| `provider_count` | Connected providers advertising this model. No per-provider rows are returned. |
-| `total_slots` | Concurrent request slots those providers advertise. |
+| `id` | The model ID to send as `model`. |
+| `provider_count` | Routable providers serving this model. No per-provider rows are returned. |
+| `total_slots` | Concurrent request slots advertised for this model. |
 | `max_context_tokens` | Context limit for routing. |
-| `hash_verification` | Whether providers' reported model-weight hashes match the signed catalog. `catalogued: false` means the model has no catalog hash to compare against yet. |
-| `compute_integrity` | Present on each entry. It currently reports `status: "unavailable"`. No live compute-integrity telemetry backs it yet. |
-| `tier1_disclosure` | The trust posture: prompts are plaintext to the provider, and model identity is provider-reported. It also shows whether sticky routing is on and its TTL. |
-| `tier2` | Pool-wide counts for hardware attestation, coordinator-to-provider leg encryption, and model-hash verification. On 23 Sep 2026, 1 of the 5 providers counted here was hardware-attested (`partial`). These counts cover providers advertising a listed model. The public `nodes_online` stat (7 at the time) counts every connected Mac, including ones not serving a listed model. Leg encryption covers the coordinator-to-provider hop only, and the provider still reads your prompt. |
+| `hash_verification` | On Apple Silicon pool entries, whether providers' reported model-weight hashes match the signed catalog. |
+| `compute_integrity` | Present on Apple Silicon pool entries. Reports `status: "unavailable"` until live compute-integrity telemetry is enabled. |
+| `tier1_disclosure` | Trust posture metadata for the community Apple Silicon pool (see [Trust disclosure](/network/trust-disclosure)). |
+| `tier2` | Pool-wide counts for Apple Silicon hardware attestation, coordinator-to-provider leg encryption, and model-hash verification. |
 
-Model identity is **provider-reported**. Hash matching is a check against the catalog. It is not hardware attestation, and it cannot detect a provider that falsifies its own hash measurement. See [Security & trust model](/network/security).
+For the distinction between hardware-attested Confidential TEE routes and community Apple Silicon pool routes, see [Uncensored router & TEE](/network/router-and-tee) and [Security & trust model](/network/security).
 
 ## From Python
 
@@ -87,22 +92,19 @@ for model in client.models.list().data:
 
 ## Availability
 
-A model appears when **at least one routable provider** is serving it. If no routable provider is left, the model drops off the list. Requests for a model no provider advertises return `404 model_not_found`. Requests for a listed model whose slots are all busy wait briefly for a free slot, then return `503 no_provider_available`.
+A model appears when **at least one routable backend or provider** is serving it. Requests for an unknown or offline model return `404 model_not_found`. Requests for a listed model whose slots are all busy wait briefly for a free slot, then return `503 no_provider_available`.
 
-For the same availability without a key, use the public [routability snapshot](/api/network-stats#routability) (`GET /v1/stats/models`).
+For public discovery without a key:
 
-## Listed now vs catalog
-
-`/v1/models` shows only what is **routable right now**: models with at least one routable provider. Both warm models in the response above are covered by the live 17-model signed catalog (`catalogued: true`). For priced rows and the signed catalog, including models no provider has loaded, see [Operations → Model catalog](/operations/model-catalog).
-
-A public listing of routed models across NVIDIA TEE nodes and Apple Silicon (with 24h token velocity and modality flags) is at `GET https://api.malibu.tech/v1/stats/router.json` (no key needed). You can also browse `GET https://api.malibu.tech/v1/rate-card` for every priced catalog row. A row there does not mean an Apple Silicon Mac is serving it locally right now.
+* `GET https://api.malibu.tech/v1/stats/router.json` — live routed catalog of 52+ models across Confidential TEE, frontier, and Apple Silicon pools, with `tee`, `uncensored`, modality flags, and 24h volume.
+* `GET https://api.malibu.tech/v1/stats/models` — live warm availability for the community Apple Silicon pool ([routability snapshot](/api/network-stats#routability)).
 
 ## Rate card
 
-Per-model pricing, public:
+Per-model pricing for all 52+ priced models (plus the `default` fallback row) is public:
 
 ```bash theme={null}
 curl -s https://api.malibu.tech/v1/rate-card | jq .
 ```
 
-Each row has `prompt_rate_per_mtok`, `completion_rate_per_mtok`, and `prompt_cache_hit_rate_per_mtok` in credits per million tokens. `usd_per_million_credits` (currently `1.0`) converts credits to USD. Rate-card keys are normalized slugs, not serve IDs: `mlx-community/Llama-3.2-3B-Instruct-4bit` bills against the `meta-llama/llama-3.2-3b-instruct` row. A model with no matching row falls back to the `default` row. The detached signature is at `GET /v1/rate-card.sig`. Dated comparison: [Pricing comparison](/guides/pricing-comparison).
+Each row has `prompt_rate_per_mtok`, `completion_rate_per_mtok`, and `prompt_cache_hit_rate_per_mtok` in credits per million tokens. `usd_per_million_credits` (currently `1.0`) converts credits to USD. Rate-card keys are normalized slugs, so an Apple Silicon serve ID like `mlx-community/Llama-3.2-3B-Instruct-4bit` bills against `meta-llama/llama-3.2-3b-instruct`. A model with no matching row falls back to `default`. The detached signature is at `GET /v1/rate-card.sig`. Dated comparison: [Pricing comparison](/guides/pricing-comparison).
