@@ -95,6 +95,16 @@ export function normalizeGenesisPayload(payload, { nowMs = Date.now() } = {}) {
           : toNonNegNumber(node.usdc_earned),
         referralBonusPoints: toNonNegNumber(node.referral_bonus_points),
         genesisPoints: toNonNegNumber(node.genesis_points),
+        weeklyPoints: node.weekly_points !== undefined && node.weekly_points !== null
+          ? toNonNegNumber(node.weekly_points)
+          : toNonNegNumber(node.genesis_points),
+        warmModel: typeof node.warm_model === 'string' ? node.warm_model.trim() : '',
+        slotsFree: toInt(node.slots_free),
+        slotsTotal: toInt(node.slots_total),
+        requests24h: toInt(node.requests_24h),
+        requestsTotal: toInt(node.requests_total),
+        activeDays: toInt(node.active_days),
+        medalTier: typeof node.medal_tier === 'string' ? node.medal_tier.trim() : '',
         online: Boolean(node.online),
         status: node.online ? 'online' : 'offline',
         lastActiveBucket: typeof node.last_active_bucket === 'string' ? node.last_active_bucket : '',
@@ -116,6 +126,25 @@ export function normalizeGenesisPayload(payload, { nowMs = Date.now() } = {}) {
     totalGenesisPoints: toNonNegNumber(rawSummary.total_genesis_points),
   };
 
+  const rawSprint = payload.sprint && typeof payload.sprint === 'object' ? payload.sprint : null;
+  const sprint = rawSprint
+    ? {
+        name: typeof rawSprint.name === 'string' && rawSprint.name.trim() ? rawSprint.name.trim() : 'Week 1 Sprint',
+        startsAt: typeof rawSprint.starts_at === 'string' ? rawSprint.starts_at : '',
+        endsAt: typeof rawSprint.ends_at === 'string' ? rawSprint.ends_at : '2026-12-15T00:00:00Z',
+        prizePoolUsdc: toInt(rawSprint.prize_pool_usdc) || 250,
+        prizesUsdc: Array.isArray(rawSprint.prizes_usdc) && rawSprint.prizes_usdc.length
+          ? rawSprint.prizes_usdc.map((p) => toInt(p))
+          : [125, 75, 50],
+      }
+    : {
+        name: 'Week 1 Sprint',
+        startsAt: '2026-12-08T00:00:00Z',
+        endsAt: '2026-12-15T00:00:00Z',
+        prizePoolUsdc: 250,
+        prizesUsdc: [125, 75, 50],
+      };
+
   return {
     status: 'success',
     freshness,
@@ -123,6 +152,7 @@ export function normalizeGenesisPayload(payload, { nowMs = Date.now() } = {}) {
     seasonName: typeof payload.season_name === 'string' && payload.season_name ? payload.season_name : 'Season 1: Genesis Nodes',
     generatedAt,
     staleAfterMs: Number.isFinite(staleAfterMs) ? staleAfterMs : null,
+    sprint,
     summary,
     nodes,
     methodology: payload.methodology && typeof payload.methodology === 'object' ? payload.methodology : null,
@@ -156,7 +186,20 @@ export function filterGenesisNodes(nodes, filter = 'all') {
       return nodes.filter((n) => n.hardwareClass === 'nvidia');
     case '2x_genesis':
       return nodes.filter((n) => n.multiplier >= 2 || n.genesisBadge === '2x_genesis');
+    case 'speed':
+      return nodes.filter((n) => n.liveTokS > 0).sort((a, b) => b.liveTokS - a.liveTokS);
     default:
       return nodes.slice();
   }
+}
+
+export function formatSprintCountdown(endsAtIso, nowMs = Date.now()) {
+  const endMs = Date.parse(endsAtIso || '');
+  if (!Number.isFinite(endMs)) return '7d sprint live';
+  const diffS = Math.max(0, Math.floor((endMs - nowMs) / 1000));
+  if (diffS <= 0) return 'Sprint closed';
+  const d = Math.floor(diffS / 86400);
+  const h = Math.floor((diffS % 86400) / 3600);
+  const m = Math.floor((diffS % 3600) / 60);
+  return `${d}d ${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m left`;
 }
