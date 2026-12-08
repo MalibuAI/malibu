@@ -22,7 +22,7 @@ curl -fsSL https://get.malibu.tech/install.sh | bash
 
 The installer does the following, in order:
 
-1. Resolves the current stable release from GitHub (`Augustas11/macprovider`, the Latest release). It verifies the release assets against the signed `checksums.txt` manifest and the signed compatibility set before installing anything.
+1. Resolves the current stable release from GitHub (`MalibuAI/malibu-apple`, the Latest release). It verifies the release assets against the signed `checksums.txt` manifest and the signed compatibility set before installing anything.
 2. Asks for your **invite code** on a fresh install. Without one it stops. If a preserved provider identity is found from an earlier install, it reuses that identity instead.
 3. Installs the CLI under `~/macprovider/`, links `~/.local/bin/macprovider-cli`, and adds the `~/.local/bin/malibu-cli` alias.
 4. Runs `autotune --recommend --apply`. This benchmarks the Mac and picks the best paid model that fits, using the signed catalog and rate card. It then downloads the model and verifies its SHA-256 artifact hash. If no paid model clears after a few attempts, you are offered donor mode (unpaid). In donor mode the service is not started automatically.
@@ -50,7 +50,7 @@ bash install.sh
 `install.sh` takes only `--dry-run` and `--help`. Everything else is set through environment variables:
 
 ```bash theme={null}
-curl -fsSL https://get.malibu.tech/install.sh | MACPROVIDER_VERSION=v1.8.123 bash
+curl -fsSL https://get.malibu.tech/install.sh | MACPROVIDER_VERSION=v1.8.327 bash
 ```
 
 | Env | Purpose |
@@ -125,7 +125,7 @@ All three paths remove the launchd services, installed binaries, logs, and insta
 Model weights differ by path. The app's **Quit and Uninstall…** runs `malibu-cli uninstall --yes`, which deletes `~/Library/Application Support/macprovider/models`; only the Hugging Face cache survives. The standalone `uninstall.sh` keeps that `models/` directory.
 
 <Warning>
-  On current stable (v1.8.123), `malibu-cli uninstall` refuses headless (system-domain) installs rather than leave system daemons half-removed. The live standalone `uninstall.sh` does not cover headless installs either: it stops only per-user (GUI) LaunchAgents, not headless daemons, and it can leave a dangling `~/.local/bin/malibu-cli` symlink. Support for headless uninstall is merged and ships in a later release.
+  On `v1.8.327`, check `malibu-cli uninstall --help` before removing a headless (system-domain) install. The standalone `uninstall.sh` covers per-user (GUI) LaunchAgents and does not remove system-domain headless daemons.
 </Warning>
 
 ## Agent-readable onboarding

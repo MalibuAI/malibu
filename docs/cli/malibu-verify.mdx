@@ -1,30 +1,30 @@
 ---
-title: Receipt verifier
-description: Buyer-side verification for signed inference receipts. Pure Go, no runtime dependencies.
+title: Receipt verifier (legacy)
+description: Legacy buyer-side receipt verifier CLI (macprovider-verify v1.1.0, deprecated).
 icon: badge-check
 ---
 
-# Receipt verifier
+# Receipt verifier (legacy)
 
-> Buyer-side verification for signed inference receipts. Pure Go, no runtime dependencies.
+> Legacy buyer-side receipt verifier CLI (`macprovider-verify v1.1.0`). **Deprecated: do not install for current receipts.**
 
 <Warning>
-**Status: Pending.** Offline verification of current receipts is pending a verifier update. The released verifier (`verify-v1.1.0`) cannot parse the receipts buyers receive today: it rejects them with exit code 65 (`unknown field "model_hash"`). Its built-in default receipt-key host is also no longer valid, so do not rely on default key lookup. This page is kept as a reference for the flags and result semantics.
+**Legacy / Deprecated (`macprovider-verify v1.1.0`).** Do not install this binary for current production receipts. The legacy `verify-v1.1.0` binary cannot parse current receipts (it exits with code 65: `unknown field "model_hash"`), and its built-in default receipt-key host is retired. Use `GET https://api.malibu.tech/v1/receipts/{request_id}` to inspect settlement status instead. This page is kept as a historical reference for the CLI flags and exit codes.
 </Warning>
 
-The verifier binary is `macprovider-verify`. It checks a signed receipt against the request and response you recorded, resolves the provider's receipt key, and returns a deterministic `valid`, `invalid`, or `inconclusive` result.
+The legacy verifier binary is `macprovider-verify`. It was designed to check a signed receipt against a recorded request and response, resolve the provider's receipt key, and return `valid`, `invalid`, or `inconclusive`.
 
-Some non-streaming responses carry a v0.3 receipt in the `X-MacProvider-Receipt` response header (currently roughly a quarter to a third). Streams never do. For the rest, use `GET /v1/receipts`. See [Signed receipts](/guides/receipts).
+Some non-streaming responses carry a v0.3 receipt in the `X-MacProvider-Receipt` response header. Streams never do. For settlement status on all requests, use `GET /v1/receipts`. See [Signed receipts](/guides/receipts).
 
-## Install
+## Legacy install (archived)
 
-Releases are published on GitHub (`Augustas11/macprovider`) under tags named `verify-v<version>`. The current release is `verify-v1.1.0`.
+Historical releases were published on GitHub (`MalibuAI/malibu-apple`) under tags named `verify-v<version>`. The last published legacy binary is `verify-v1.1.0`.
 
 ### macOS Apple Silicon
 
 ```sh theme={null}
 VERSION=1.1.0
-gh release download "verify-v${VERSION}" --repo Augustas11/macprovider \
+gh release download "verify-v${VERSION}" --repo MalibuAI/malibu-apple \
   --pattern "macprovider-verify-${VERSION}-darwin-arm64" \
   --pattern "macprovider-verify-${VERSION}-darwin-arm64.sha256"
 shasum -a 256 -c "macprovider-verify-${VERSION}-darwin-arm64.sha256"
@@ -36,7 +36,7 @@ sudo install -m 0755 "macprovider-verify-${VERSION}-darwin-arm64" /usr/local/bin
 
 ```sh theme={null}
 VERSION=1.1.0
-gh release download "verify-v${VERSION}" --repo Augustas11/macprovider \
+gh release download "verify-v${VERSION}" --repo MalibuAI/malibu-apple \
   --pattern "macprovider-verify-${VERSION}-darwin-amd64" \
   --pattern "macprovider-verify-${VERSION}-darwin-amd64.sha256"
 shasum -a 256 -c "macprovider-verify-${VERSION}-darwin-amd64.sha256"
@@ -48,7 +48,7 @@ sudo install -m 0755 "macprovider-verify-${VERSION}-darwin-amd64" /usr/local/bin
 
 ```sh theme={null}
 VERSION=1.1.0
-gh release download "verify-v${VERSION}" --repo Augustas11/macprovider \
+gh release download "verify-v${VERSION}" --repo MalibuAI/malibu-apple \
   --pattern "macprovider-verify-${VERSION}-linux-amd64" \
   --pattern "macprovider-verify-${VERSION}-linux-amd64.sha256"
 sha256sum -c "macprovider-verify-${VERSION}-linux-amd64.sha256"

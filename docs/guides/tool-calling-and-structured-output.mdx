@@ -12,13 +12,13 @@ Malibu ships both features as OpenAI-compatible wire surfaces on `/v1/chat/compl
 
 ## Tool calling
 
-Supported: multi-turn tool loops, streamed tool-call deltas, `tool_call_id` back-references, and `role: "tool"` messages. Anchor framework: [Cline](https://github.com/cline/cline), pointed at the Malibu base URL with a Qwen-family model.
+Supported: multi-turn tool loops, streamed tool-call deltas, `tool_call_id` back-references, and `role: "tool"` messages. Anchor framework: [Cline](https://github.com/cline/cline), pointed at the Malibu base URL with a live tool-capable model such as `deepseek/deepseek-v4.1-flash-uncensored` or `zai-org/glm-5.3-flash-uncensored`.
 
 ```python theme={null}
 import json
 
 resp = client.chat.completions.create(
-    model="mlx-community/Qwen3.6-27B-4bit",
+    model="deepseek/deepseek-v4.1-flash-uncensored",
     messages=[{"role": "user", "content": "What's the weather in Vilnius?"}],
     tools=[
         {
@@ -42,9 +42,10 @@ for call in resp.choices[0].message.tool_calls or []:
 
 Which models emit `tool_calls[]`:
 
+* **Router & frontier models** (`deepseek/deepseek-v4.1-flash-uncensored`, `zai-org/glm-5.3-flash-uncensored`, `zai-org/glm-5.3-uncensored`, Claude, GPT, Gemini, and Kimi routes). Full multi-turn support.
 * **Qwen family** (Qwen 2.5, Qwen 3, Qwen3-Coder, and later Qwen releases in the catalog). Full multi-turn support.
 * **gpt-oss** (`gpt-oss-20b`, `gpt-oss-120b`). First-turn tool calls only. Sending tool results back returns `400 unsupported_modelID_for_multi_turn`.
-* **Other models** (Llama 3.1 / 3.2, Gemma 4, Nemotron, GLM). They accept `tools` but reply with plain assistant text.
+* **Other Apple Silicon MLX models** (Llama 3.1 / 3.2, Gemma 4, Nemotron). They accept `tools` but reply with plain assistant text.
 
 `tool_choice` supports `"auto"`. `"required"` and named-function choices are accepted but handled as `"auto"`, and `"none"` returns `400`. Full model list, multi-turn example, streaming reassembly, and caps: [Agentic tooling → Tool calling](/agentic/tool-calling).
 
@@ -58,7 +59,7 @@ Send `response_format` with `json_schema` or `json_object`. The provider steers 
 
 ```python theme={null}
 resp = client.chat.completions.create(
-    model="mlx-community/Qwen3.6-27B-4bit",
+    model="zai-org/glm-5.3-flash-uncensored",
     messages=[
         {"role": "system", "content": "Extract contact info as JSON."},
         {"role": "user", "content": "Call John at 555-0100, john@example.com"},

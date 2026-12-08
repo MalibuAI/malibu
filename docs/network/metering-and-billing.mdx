@@ -1,14 +1,14 @@
 ---
 title: Metering & billing
-description: How requests turn into credits, how settlement decides who is paid, and where USDC payout stands.
+description: How requests turn into credits, how buyers pay with Base USDC or x402, and how settlement and affiliate commissions work.
 icon: coins
 ---
 
 # Metering & billing
 
-> How requests turn into credits, how settlement decides who is paid, and where USDC payout stands.
+> How requests turn into credits, how buyers pay with Base USDC or x402, and how settlement and affiliate commissions work.
 
-Every billed request writes one ledger row with two credit amounts: `providerCredits` and `operatorCredits` (network revenue). Credits accrue on the ledger today. **USDC payout is not enabled.** It is planned for public beta and is not active in invite-gated pre-beta.
+Every billed request writes one ledger row with two credit amounts: `providerCredits` and `operatorCredits` (network revenue). Buyers get **100,000 free tokens/day** on eligible standard models, then pay from a prepaid **Base USDC** balance (with live deposits and withdrawals) or per request via **x402**. Affiliates earn up to **20% lifetime commission** in USD, paid in Base USDC.
 
 ## Credit formula
 
@@ -46,9 +46,9 @@ The `default` row today:
 
 | Token type        | Credits per 1M tokens | USD per 1M tokens |
 | ----------------- | --------------------- | ----------------- |
-| Prompt            | 500,000               | $0.50             |
-| Prompt, cache hit | 125,000               | $0.125            |
-| Completion        | 1,000,000             | $1.00             |
+| Prompt            | 13,500                | $0.0135           |
+| Prompt, cache hit | 3,375                 | $0.003375         |
+| Completion        | 27,000                | $0.027            |
 
 Per-model rows override the default. Every row today has provider share **90%** (`9000` bps) and multiplier **1.0** (`1000000` ppm). Current rows: [`GET https://api.malibu.tech/v1/rate-card`](https://api.malibu.tech/v1/rate-card).
 
@@ -95,14 +95,19 @@ For covered paid entrypoints, the coordinator's verdict on the provider's v0.4 s
 
 Full detail: [Operations → Verified model settlement](/operations/verified-model-settlement).
 
-## Buyer quota
+## Buyer quota and payment rails
 
-Each API account has a free **daily token quota**. After that, requests are paid from the account's prepaid USDC balance, if it has one. `GET https://api.malibu.tech/v1/balance` returns that balance. The gateway reserves tokens when a request starts and settles the reservation against actual usage. `GET https://api.malibu.tech/v1/usage` returns today's quota window (`daily_tokens_used`, `daily_tokens_reserved`, `daily_tokens_remaining`, `daily_tokens_limit`), your API keys, and the settlement disclosure. It does not return credit or dollar amounts.
+* **Free daily quota:** each API account gets **100,000 free tokens/day** on eligible standard models.
+* **Prepaid Base USDC:** after the free daily quota (or on uncensored, TEE, and frontier models outside the free tier), requests bill against the account's prepaid Base USDC balance. Both Base USDC deposits and withdrawals are live in the [console](https://malibu.tech/console). `GET https://api.malibu.tech/v1/balance` returns that balance.
+* **x402 pay-per-request:** agents and HTTP clients can pay per request with USDC on Base via `https://x402.malibu.tech` without an account balance or API key.
+* **Affiliate commissions:** referrers earn up to **20% lifetime commission** in USD on referred buyer spend, paid in Base USDC via [malibu.tech/affiliate](https://malibu.tech/affiliate/).
+
+The gateway reserves tokens when a request starts and settles the reservation against actual usage. `GET https://api.malibu.tech/v1/usage` returns today's quota window (`daily_tokens_used`, `daily_tokens_reserved`, `daily_tokens_remaining`, `daily_tokens_limit`), your API keys, and the settlement disclosure.
 
 ## Settlement cadence
 
-* **Today (pre-beta):** the coordinator's weekly settlement job (Monday 00:00 UTC, 7-day window) writes settlement rows on the ledger only. The minimum payout threshold is 500,000 credits, and smaller balances roll into the next window. **No USDC transfer runs**, because the payout rail is disabled.
-* **At public beta (planned):** the same weekly windows pay out in USDC on Base once the payout rail is enabled.
+* **Provider settlement:** the coordinator runs weekly settlement windows starting Monday 00:00 UTC (7-day window). The minimum payout threshold is 500,000 credits ($0.50), and smaller balances roll into the next window. Verified Apple Silicon provider credits accrue on the ledger and settle in Base USDC.
+* **Buyer deposits & withdrawals:** Base USDC deposits credit your account balance after on-chain confirmation; unused buyer balances and affiliate earnings can be withdrawn in Base USDC.
 
 ## Endpoints
 

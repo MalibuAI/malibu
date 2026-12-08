@@ -1,23 +1,25 @@
 ---
 title: Economics
-description: What is live today (a 90/10 credit ledger on the public rate card), what buyers pay in pre-beta, and what the planned token launch changes.
+description: What is live today (a 90/10 credit split on the public rate card, Base USDC billing, x402, and optional Mac compute supply) and what the planned token launch changes.
 icon: banknote
 ---
 
 # Economics
 
-> This page separates **what runs today** from **what the token launch is planned to change**. **Last reviewed:** 23 September 2026.
+> This page separates **what runs today** from **what the token launch is planned to change**. **Last reviewed:** 8 December 2026.
 
 Keep the two regimes in separate sentences. Do not mix them.
 
 | Regime | Status | Provider share | Buyers pay | Settlement |
 | --- | --- | --- | --- | --- |
-| **Marketplace credits** | **Live (pre-beta)** | **90%** of gross credits (10% operator) | Public buyers: nothing yet (daily token quota) | Credits accrue on the ledger. USDC-on-Base payout planned for public beta |
+| **Marketplace credits** | **Live** | **90%** of gross credits on Apple Silicon routes (10% operator) | 100k free tokens/day on eligible standard models, then Base USDC balance or x402 pay-per-request | Base USDC deposits, withdrawals, and affiliate payouts are live; weekly provider settlement windows |
 | **Token flywheel (BME)** | **Planned** | **70%** of buyer USDC | $MALIBU + USDC (design) | 12% reserves / 18% buy-and-burn |
 
-Live numbers come from `GET https://api.malibu.tech/v1/rate-card`, which shows `provider_share_bps: 9000` on every row. For the formula, see [Payments & payouts](/guides/payments#what-you-earn-per-request) and [Metering & billing](/network/metering-and-billing).
+Live numbers come from `GET https://api.malibu.tech/v1/rate-card`, which shows `provider_share_bps: 9000` on every row. For the formula, see [Payments & payouts](/guides/payments#what-a-provider-earns-per-request) and [Metering & billing](/network/metering-and-billing).
 
 ## Live marketplace
+
+Malibu routes inference across confidential NVIDIA TEE clusters, commercial router routes, and an optional pool of Apple Silicon Mac providers. When an Apple Silicon Mac provider serves a billed request, gross credits split 90/10:
 
 ```
 providerCredits = grossCredits × 9000 ÷ 10,000
@@ -25,42 +27,46 @@ providerCredits = grossCredits × 9000 ÷ 10,000
 
 Gross credits are computed from the model's rate-card row. The 90/10 figure splits those credits between provider and operator. It is not a buyer discount.
 
-Credits convert at the card's `usd_per_million_credits`, which is **1.0**: 1,000,000 credits = $1.00. Models without their own row use the `default` row (500,000 prompt / 1,000,000 completion credits per Mtok, which is $0.50 / $1.00).
+Credits convert at the card's `usd_per_million_credits`, which is **1.0**: 1,000,000 credits = $1.00. Models without their own row use the `default` row (`13,500` prompt / `3,375` cached prompt / `27,000` completion credits per Mtok, which is `$0.0135 / $0.003375 / $0.027`).
 
-Admission is **referral-gated in pre-beta**, so new providers join with an invite. There is no public "$X/year per Mac" figure. After you serve traffic, read your own numbers in the Malibu app.
+There is no public "$X/year per Mac" figure. After you serve traffic, read your own numbers in the Malibu app.
 
 ### What buyers pay today
 
-* **Public API buyers start free.** Every account gets a **daily token quota**, which is shown in the [console](https://malibu.tech/console). After that, requests are paid at the rate card from a prepaid USDC balance, which buyers top up from a wallet. Card payment is not live.
-* **Wholesale accounts** can be invoiced after the fact in USD for metered, settled usage, priced from the same rate card.
-* In both cases, provider credits accrue at the 90% share for work that settles.
+* **Free daily quota:** every API account gets **100,000 free tokens/day** on eligible standard models, shown in the [console](https://malibu.tech/console).
+* **Prepaid Base USDC:** after the free daily quota (and for uncensored, TEE, and frontier models), requests bill at the rate card from a prepaid Base USDC balance. Both deposits and withdrawals are live.
+* **x402 pay-per-request:** agents can pay per request in Base USDC via `https://x402.malibu.tech` with no prepaid account.
+* **Wholesale accounts:** invoiced in USD for metered, settled usage priced from the same rate card.
+* **Affiliates:** earn up to **20% lifetime commission** in USD, paid in Base USDC via [malibu.tech/affiliate](https://malibu.tech/affiliate/).
 
 ### Live rate card
 
-Snapshot of `GET https://api.malibu.tech/v1/rate-card` (card generated **22 September 2026**). Prices below are **USD per 1 million tokens**, which is the card's credits-per-Mtok value ÷ 1,000,000 at `usd_per_million_credits = 1.0`. Every row has `provider_share_bps: 9000` and `global_multiplier_ppm: 1000000`. Rates change, so read the endpoint for current values; the card's `version` field identifies the exact card.
+Excerpt from `GET https://api.malibu.tech/v1/rate-card` (`generated_at` **2026-12-07**, version `08d623a88803`). Prices below are **USD per 1 million tokens** (`credits_per_mtok ÷ 1,000,000` at `usd_per_million_credits = 1.0`). Every row has `provider_share_bps: 9000` and `global_multiplier_ppm: 1000000`. For all 52 priced models, see [Model catalog](/operations/model-catalog).
 
 | Rate-card key | Prompt | Cached prompt | Completion |
 | --- | --- | --- | --- |
-| `default` | $0.50 | $0.125 | $1.00 |
-| `gemma-4-26b-a4b-it` (also `google-gemma-4-26b-a4b-it`) | $0.06 | $0.015 | $0.24 |
-| `meta-llama/llama-3.1-8b-instruct` | $0.0135 | $0.003375 | $0.027 |
+| `default` | $0.0135 | $0.003375 | $0.027 |
+| `deepseek/deepseek-v4.1-flash` | $0.02 | $0.004 | $0.12 |
+| `deepseek/deepseek-v4.1-flash-uncensored` | $0.12 | $0.03 | $0.48 |
+| `deepseek/deepseek-v4.1-flash-uncensored-tee` | $0.29 | $0.029 | $1.19 |
+| `zai-org/glm-5.3-flash-uncensored` | $0.096 | $0.024 | $0.32 |
+| `zai-org/glm-5.3-uncensored` | $0.40 | $0.10 | $1.60 |
+| `moonshotai/kimi-k3.1-pro-uncensored` | $0.40 | $0.10 | $1.60 |
+| `anthropic/claude-sonnet-5.5` | $1.20 | $0.07 | $6.00 |
+| `anthropic/claude-opus-5.5` | $2.10 | $0.10 | $10.50 |
+| `gemini-4-neon` | $1.85 | $0.12 | $9.25 |
+| `gpt-6.2-astra` | $3.99 | $0.29 | $19.99 |
+| `openai/gpt-oss-20b` | $0.024 | $0.006 | $0.112 |
+| `openai/gpt-oss-120b` | $0.08 | $0.02 | $0.40 |
+| `gemma-4-26b-a4b-it` (also `google-gemma-4-26b-a4b-it`) | $0.072 | $0.018 | $0.24 |
+| `meta-llama/llama-3.1-8b-instruct` | $0.04 | $0.01 | $0.064 |
 | `meta-llama/llama-3.2-3b-instruct` | $0.0135 | $0.003375 | $0.027 |
-| `nemotron-3-nano-30b-a3b` | $0.08 | $0.02 | $0.16 |
-| `openai/gpt-oss-120b` | $0.068 | $0.017 | $0.136 |
-| `openai/gpt-oss-20b` | $0.05 | $0.0125 | $0.10 |
-| `qwen2.5-coder-32b-instruct` | $0.425 | $0.10625 | $0.85 |
-| `qwen3-30b-a3b-instruct-2507` | $0.072 | $0.018 | $0.24 |
-| `qwen3-32b` | $0.11 | $0.0275 | $0.22 |
 | `qwen3-8b` | $0.0135 | $0.003375 | $0.027 |
+| `qwen3-32b` | $0.112 | $0.028 | $0.32 |
 | `qwen3-coder-30b-a3b-instruct` | $0.1175 | $0.029375 | $0.235 |
-| `qwen3.5-27b` | $0.208 | $0.052 | $1.728 |
-| `qwen3.5-35b-a3b` | $0.13 | $0.0325 | $1.00 |
-| `qwen3.6-27b` | $0.24 | $0.06 | $2.16 |
-| `qwen3.6-35b-a3b` | $0.1488 | $0.0372 | $0.80 |
-| `qwen3.8-27b` | $0.192 | $0.048 | $2.00 |
 | `z-ai/glm-4.5-air` | $0.112 | $0.028 | $0.688 |
 
-A row on the rate card sets a price. It does not mean a provider is serving that model right now. Which models are routable depends on which Macs are online. See `/v1/models` (authenticated), the [Model catalog](/operations/model-catalog), and [Network status](/status). The **cached prompt** rate applies only to prefix-cache hits on a sticky follow-up turn; every other prompt token bills at the full prompt rate. See [Sticky conversations](/guides/sticky-conversations).
+Router-backed models in `GET /v1/stats/router.json` stay routable independently of the Apple Silicon pool; MLX-only models depend on which Macs are online. See `/v1/models` (authenticated), the [Model catalog](/operations/model-catalog), and [Network status](/status). The **cached prompt** rate applies only to prefix-cache hits on a sticky follow-up turn; every other prompt token bills at the full prompt rate. See [Sticky conversations](/guides/sticky-conversations).
 
 ### Reward ledger (preview)
 

@@ -20,7 +20,7 @@ Providers installed through the Malibu app or the standard installer upgrade the
    * the install is a standard user install (`live.malibu.provider` launchd agent).
 
    Provisional (not yet pinned) providers are eligible by default.
-3. **Fetch.** The provider downloads that release from GitHub Releases (`Augustas11/macprovider`). It needs the CLI tarball, the `Malibu-vX.Y.Z.dmg`, the compatibility index, `checksums.txt`, and `checksums.txt.sig`. If any asset is missing, the update fails.
+3. **Fetch.** The provider downloads that release from GitHub Releases (`MalibuAI/malibu-apple`). It needs the CLI tarball, the `Malibu-vX.Y.Z.dmg`, the compatibility index, `checksums.txt`, and `checksums.txt.sig`. If any asset is missing, the update fails.
 4. **Verify.**
    * `checksums.txt.sig` must verify against the release-signing public key built into the running binary. Every asset must match `checksums.txt`.
    * The release's compatibility set must match the one the network expects.

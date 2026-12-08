@@ -1,12 +1,12 @@
 ---
 title: Provider economics
-description: What drives provider credits on the live marketplace, and the assumptions behind Malibu's illustrative token-launch scenarios.
+description: What drives Apple Silicon Mac provider credits on the live marketplace alongside TEE router routes, and the assumptions behind illustrative token-launch scenarios.
 icon: calculator
 ---
 
 # Provider economics
 
-> What drives provider credits today, and the assumptions behind the illustrative token-launch scenarios referenced by the [Litepaper](/litepaper). **Last reviewed:** 23 September 2026.
+> What drives Apple Silicon provider credits today alongside Malibu's TEE router routes, and the assumptions behind the illustrative token-launch scenarios referenced by the [Litepaper](/litepaper). **Last reviewed:** 8 December 2026.
 
 Earlier versions of the Litepaper quoted per-Mac annual figures and hardware-payback lines from tokenomics scenario modeling. Those figures were removed on 23 September 2026. The scenario inputs below are kept for context. They are **illustrative** and depend on a planned token launch and an assumed token price. They are not live marketplace payouts, not projected earnings, not investment returns, and not guarantees.
 
@@ -18,10 +18,10 @@ Earlier versions of the Litepaper quoted per-Mac annual figures and hardware-pay
 
 | Regime | Status | What providers earn |
 | --- | --- | --- |
-| **Marketplace credits** | **Live (pre-beta)** | 90% of gross credits on verified, billed inference. Credits accrue on the ledger; USDC-on-Base payout is planned for public beta |
+| **Marketplace credits** | **Live** | 90% of gross credits on verified, billed Apple Silicon inference, settled in weekly Base USDC windows |
 | **Token emission + flywheel** | **Planned** | Emission rewards plus 70% of buyer USDC at token launch |
 
-An off-chain reward ledger for verified work is kept in pre-beta as a preview. It cannot be withdrawn and is not marketplace income. See [Economics → reward ledger](/guides/economics#reward-ledger-preview).
+Apple Silicon Macs act as optional compute supply alongside Malibu's confidential NVIDIA TEE and commercial router routes. An off-chain reward ledger for verified work is kept as a preview. It cannot be withdrawn and is not marketplace income. See [Economics → reward ledger](/guides/economics#reward-ledger-preview).
 
 If you put both regimes in one planning spreadsheet, label which regime each row belongs to.
 
@@ -33,14 +33,14 @@ Sources: [Payments & payouts](/guides/payments) and [Metering & billing](/networ
 providerCredits = grossCredits × 9000 ÷ 10,000
 ```
 
-Rate arithmetic, not a forecast: from the [live rate card](/guides/economics#live-rate-card), 1 million completion tokens on `qwen3-32b` is $0.22 gross, and $0.198 of that is provider credit. The same volume on `qwen3-8b` is $0.027 gross and $0.0243 provider credit. How many tokens your Mac actually serves is the unknown, and it depends on buyer demand.
+Rate arithmetic, not a forecast: from the [live rate card](/guides/economics#live-rate-card), 1 million completion tokens on `qwen3-32b` is `$0.32` gross, and `$0.288` of that is provider credit. The same volume on `qwen3-8b` is `$0.027` gross and `$0.0243` provider credit. How many tokens your Mac actually serves is the unknown, and it depends on buyer demand.
 
 What moves your credits:
 
 - **Traffic routed to your Mac.** This depends on buyer demand, pool competition, uptime, and routing tier. Provisional providers route at reduced weight; trusted and pinned route at full weight.
-- **The model you serve.** Rates differ by model row on the rate card, by up to about 80× on completion tokens.
+- **The model you serve.** Rates differ by model row on the rate card, from `$0.027` per 1M completion tokens on small models up to `$2.56` on `qwen3.6-27b` (and higher on frontier router models).
 - **Settlement.** Only rows with a valid, on-time receipt are payable; see [Verified model settlement](/operations/verified-model-settlement).
-- **Buyer pricing in pre-beta.** Public buyers use a free daily quota, so today's demand is not paid demand.
+- **Demand mix.** Buyers get 100k free tokens/day on eligible standard models and pay with Base USDC or x402 beyond that. Paid volume depends on which models buyers call and whether those routes use Apple Silicon or TEE clusters.
 
 The live rail has **no** public fixed "$X/year per Mac" figure. Read your own served volume and earnings in the Malibu app.
 
@@ -56,7 +56,7 @@ Before you treat any annual number as a forecast, stress-test it against:
 
 1. **Uptime.** Lid-close sleep drops the WebSocket; see [Payments → why your Mac might drop](/guides/payments#why-your-mac-might-drop-mid-window).
 2. **Pool competition.** More providers share the same demand unless buyer volume grows with them.
-3. **Paid demand.** Public buyer usage is unpaid in pre-beta.
+3. **Route mix.** Buyer traffic splits across TEE router models and Apple Silicon MLX models; Macs earn only on requests routed to Apple Silicon.
 4. **Token price.** Emission income is highly sensitive to it. Marketplace credits are priced in USD on the rate card.
 5. **Thermal limits and duty cycle.** Sustained load is lower than a burst benchmark peak.
 6. **Receipt quality.** Missing or invalid receipts pay zero; see [Verified model settlement](/operations/verified-model-settlement).
