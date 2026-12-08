@@ -24,7 +24,7 @@ export const MALIBU_RELEASE_TAG = 'v1.8.327';
 export const MALIBU_DMG_SHA256 =
   '1bd605a1a65a8ad7371d1f3c6dadcb5eb86a01c209c081a732ea0a04f1cdfd69';
 export const MALIBU_DOWNLOAD_URL =
-  'https://github.com/Augustas11/macprovider/releases/download/v1.8.327/Malibu-v1.8.327.dmg';
+  'https://github.com/MalibuAI/malibu-apple/releases/download/v1.8.327/Malibu-v1.8.327.dmg';
 
 const TAG_RE = /^v\d+\.\d+\.\d+$/;
 const SHA256_RE = /^[0-9a-f]{64}$/;
@@ -41,7 +41,7 @@ export function publicMalibuDownloadUrl(tag = MALIBU_RELEASE_TAG) {
 // the displayed SHA-256) come from /api/malibu-release; the host and path are
 // fixed here so a compromised API cannot point the button at an arbitrary asset.
 export function githubMalibuDownloadUrl(tag = MALIBU_RELEASE_TAG) {
-  return `https://github.com/Augustas11/macprovider/releases/download/${tag}/Malibu-${tag}.dmg`;
+  return `https://github.com/MalibuAI/malibu-apple/releases/download/${tag}/Malibu-${tag}.dmg`;
 }
 
 // True when `tag` (vX.Y.Z) is greater than or equal to `floor`. Used to refuse a

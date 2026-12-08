@@ -19,10 +19,14 @@ const CHECKSUM_ASSET = 'checksums.txt';
 // could pass this build gate while /api/malibu-release rejects it.
 const CHECKSUM_SIG_ASSET = 'checksums.txt.sig';
 const PROVENANCE_ASSET = 'release-provenance.json';
+const ALLOWED_PROVENANCE_REPOS = new Set([
+  'Augustas11/macprovider',
+  'MalibuAI/malibu-apple',
+]);
 const RELEASE_API_URL =
-  `https://api.github.com/repos/Augustas11/macprovider/releases/tags/${TAG}`;
+  `https://api.github.com/repos/MalibuAI/malibu-apple/releases/tags/${TAG}`;
 const GITHUB_DOWNLOAD_BASE =
-  `https://github.com/Augustas11/macprovider/releases/download/${TAG}/`;
+  `https://github.com/MalibuAI/malibu-apple/releases/download/${TAG}/`;
 const REQUIRED_ASSETS = [DMG_ASSET, CHECKSUM_ASSET, CHECKSUM_SIG_ASSET, PROVENANCE_ASSET];
 const ACCEPTED_SOURCE_COMMIT = 'ebc90c3d8dacfdcad6ef169ebf9fbf062b0050fa';
 const ACCEPTED_ASSET_SHA256 = Object.freeze({
@@ -228,7 +232,7 @@ export async function verifyReferralDownload(fetchImpl = fetch) {
   const provenance = decodeJSON(provenanceBytes, 'release provenance');
   if (
     provenance.schema_version !== 1
-    || provenance.repository !== 'Augustas11/macprovider'
+    || !ALLOWED_PROVENANCE_REPOS.has(provenance.repository)
     || provenance.commit !== release.target_commitish
     || provenance.tag !== TAG
     || provenance.prerelease !== false

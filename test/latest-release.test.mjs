@@ -86,7 +86,7 @@ function fakeResponse(url, body, contentType = 'application/json') {
 function latestReleaseJSON(overrides = {}) {
   const checksumSHA = sha256(CHECKSUM_TEXT);
   const provenanceSHA = sha256(JSON.stringify(PROVENANCE));
-  const base = `https://github.com/Augustas11/macprovider/releases/download/${TAG}/`;
+  const base = `https://github.com/MalibuAI/malibu-apple/releases/download/${TAG}/`;
   return {
     tag_name: TAG,
     draft: false,
@@ -124,7 +124,7 @@ test('isAcceptedMalibuDownload allows GitHub and versioned branded DMGs', () => 
   assert.equal(fallbackMalibuRelease().url, MALIBU_DOWNLOAD_URL);
   assert.equal(isAcceptedMalibuDownload({
     tag: TAG,
-    url: `https://github.com/Augustas11/macprovider/releases/download/${TAG}/${DMG}`,
+    url: `https://github.com/MalibuAI/malibu-apple/releases/download/${TAG}/${DMG}`,
     sha256: DMG_SHA,
   }), true);
   assert.equal(isAcceptedMalibuDownload({
@@ -154,7 +154,7 @@ test('isAcceptedMalibuDownload allows GitHub and versioned branded DMGs', () => 
   }), false);
   assert.equal(isAcceptedMalibuDownload({
     tag: 'v1.8.90',
-    url: `https://github.com/Augustas11/macprovider/releases/download/${TAG}/${DMG}`,
+    url: `https://github.com/MalibuAI/malibu-apple/releases/download/${TAG}/${DMG}`,
     sha256: DMG_SHA,
   }), false);
   assert.equal(isAcceptedMalibuDownload({
@@ -171,7 +171,7 @@ test('bindLatestMalibuRelease requires an immutable published tag bound to check
   assert.equal(bound.sha256, DMG_SHA);
   assert.equal(
     bound.url,
-    `https://github.com/Augustas11/macprovider/releases/download/${TAG}/${DMG}`,
+    `https://github.com/MalibuAI/malibu-apple/releases/download/${TAG}/${DMG}`,
   );
 
   assert.throws(

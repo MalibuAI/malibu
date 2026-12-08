@@ -128,7 +128,7 @@ test('landing route keeps referral material away from Vercel and unsafe browser 
   assert.equal(packageJSON.scripts.prebuild, 'node scripts/verify-referral-download.mjs');
   assert.equal(
     MALIBU_DOWNLOAD_URL,
-    'https://github.com/Augustas11/macprovider/releases/download/v1.8.327/Malibu-v1.8.327.dmg',
+    'https://github.com/MalibuAI/malibu-apple/releases/download/v1.8.327/Malibu-v1.8.327.dmg',
   );
   assert.match(runtime, /loadPublicMalibuRelease/);
   assert.doesNotMatch(runtime, /Malibu-v1\.8\.49\.dmg/);
@@ -170,7 +170,7 @@ test('production download gate accepts only the frozen commit and asset digests'
   const checksumSigAsset = 'checksums.txt.sig';
   const provenanceAsset = 'release-provenance.json';
   const githubDownloadBase =
-    'https://github.com/Augustas11/macprovider/releases/download/v1.8.327/';
+    'https://github.com/MalibuAI/malibu-apple/releases/download/v1.8.327/';
   const acceptedDigests = new Map([
     [dmgAsset, '1bd605a1a65a8ad7371d1f3c6dadcb5eb86a01c209c081a732ea0a04f1cdfd69'],
     [checksumAsset, 'fcd01f12f719624d5b0e649f201d85f2e5ab9af3cf85e5da5ea041184db8d61c'],
@@ -295,7 +295,7 @@ function bindableLatest(tag) {
     prerelease: false,
     assets: { [dmg]: dmgSHA },
   };
-  const base = `https://github.com/Augustas11/macprovider/releases/download/${tag}/`;
+  const base = `https://github.com/MalibuAI/malibu-apple/releases/download/${tag}/`;
   return {
     base,
     checksumSig,
@@ -398,7 +398,7 @@ test('host download button, version, and digest all serve the pinned release', a
   assert.equal(href, MALIBU_DOWNLOAD_URL);
   assert.equal(
     href,
-    `https://github.com/Augustas11/macprovider/releases/download/${MALIBU_RELEASE_TAG}/Malibu-${MALIBU_RELEASE_TAG}.dmg`,
+    `https://github.com/MalibuAI/malibu-apple/releases/download/${MALIBU_RELEASE_TAG}/Malibu-${MALIBU_RELEASE_TAG}.dmg`,
   );
   assert.match(
     host,
