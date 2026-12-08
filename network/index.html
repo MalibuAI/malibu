@@ -336,94 +336,27 @@
     </div>
   </section>
 
-  <!-- ============ SEASON 1: MALIBU HARDWARE BENCH & $250 SPRINT ============ -->
+  <!-- ============ SEASON 1 LEADERBOARD ============ -->
   <section id="genesis-leaderboard" class="net-genesis-section" data-genesis-panel data-state="loading">
     <div style="position: relative; max-width: 1240px; margin: 0 auto;">
       <div class="net-genesis-head">
         <div>
-          <div class="net-chart-eyebrow">Season 1 · Week 1 Sprint · $250 Base USDC Prize Pool</div>
-          <h2>Benchmark your rig. Hold the crown.</h2>
+          <div class="net-chart-eyebrow">Season 1 · Week 1 Sprint · $250 Base USDC</div>
+          <h2>Season 1 Leaderboard.</h2>
           <p class="net-genesis-sub">
-            Live tokens/sec, verified settled inference, and a <strong>7-day $250 Base USDC sprint</strong> across Apple Silicon and NVIDIA nodes. Top 3 at sprint close split $250 on Base — first 100 verified nodes lock permanent <strong>2× Genesis</strong> weight.
+            Top 3 on Dec 15 split <strong>$250 Base USDC</strong> (<strong>$125</strong> / <strong>$75</strong> / <strong>$50</strong>). First 100 verified nodes lock 2× weight (<strong data-genesis-metric="slots">— / 100</strong> claimed).
           </p>
         </div>
-        <div class="net-sprint-cta-col">
-          <div class="net-sprint-countdown" data-genesis-countdown>7d sprint live</div>
-          <a href="#join-genesis" class="net-genesis-join-btn">Benchmark Your Rig →</a>
-        </div>
-      </div>
-
-      <div class="net-sprint-prizes" aria-label="Week 1 Sprint Base USDC Prizes">
-        <div class="net-prize-chip net-prize-gold">
-          <span class="net-prize-rank">#1</span>
-          <strong>$125</strong>
-          <span>Base USDC</span>
-        </div>
-        <div class="net-prize-chip net-prize-silver">
-          <span class="net-prize-rank">#2</span>
-          <strong>$75</strong>
-          <span>Base USDC</span>
-        </div>
-        <div class="net-prize-chip net-prize-bronze">
-          <span class="net-prize-rank">#3</span>
-          <strong>$50</strong>
-          <span>Base USDC</span>
-        </div>
-        <div class="net-prize-meta">
-          <strong>2× Genesis Slots: <span data-genesis-metric="slots">— / 100</span></strong>
-          <span data-genesis-metric="online_sub">Connecting…</span>
-        </div>
-      </div>
-
-      <div class="net-genesis-summary">
-        <div class="net-card">
-          <div class="net-card-label">Live Fleet (Apple · NVIDIA)</div>
-          <div class="net-card-value" data-genesis-metric="split">— · —</div>
-          <div class="net-genesis-card-note" data-genesis-metric="fleet_sub">Verified nodes competing</div>
-        </div>
-        <div class="net-card">
-          <div class="net-card-label">Verified Served Tokens</div>
-          <div class="net-card-value" data-genesis-metric="tokens">—</div>
-          <div class="net-genesis-card-note" data-genesis-metric="tokens_24h_sub">24h: —</div>
-        </div>
-        <div class="net-card">
-          <div class="net-card-label">Base USDC Settled</div>
-          <div class="net-card-value" data-genesis-metric="usdc">—</div>
-          <div class="net-genesis-card-note" data-genesis-metric="points_sub">Season 1 points: —</div>
-        </div>
-        <div class="net-card">
-          <div class="net-card-label">Wanted Models</div>
-          <div class="net-card-value net-wanted-value" data-genesis-wanted>GLM-5.3 · Qwen-27B</div>
-          <div class="net-genesis-card-note">High-demand slots open now</div>
-        </div>
-      </div>
-
-      <!-- Top-3 Champions Podium -->
-      <div class="net-podium-grid" data-genesis-podium hidden></div>
-
-      <!-- My Node / Beat #1 Pin Bar -->
-      <div class="net-mynode-bar">
-        <div class="net-mynode-search">
-          <label for="genesis-node-search" class="sr-only">Find your node handle</label>
-          <input id="genesis-node-search" type="search" placeholder="Pin your node handle (e.g. node-bff047d4)…" data-genesis-search autocomplete="off" />
-        </div>
-        <div class="net-mynode-readout" data-genesis-mynode-readout>
-          Enter your handle to see your rank, distance to Top 3 ($50+ USDC), and download your X Rig Card.
-        </div>
+        <a href="#join-genesis" class="net-genesis-join-btn">Join &amp; Compete →</a>
       </div>
 
       <div class="net-genesis-toolbar">
-        <div class="net-genesis-filters" role="group" aria-label="Filter Genesis Nodes leaderboard">
-          <button type="button" class="net-genesis-filter" data-genesis-window="weekly" aria-pressed="true">This Week ($250)</button>
-          <button type="button" class="net-genesis-filter" data-genesis-window="season" aria-pressed="false">Season 1</button>
-          <span class="net-filter-sep" aria-hidden="true"></span>
+        <div class="net-genesis-filters" role="group" aria-label="Filter Season 1 leaderboard">
           <button type="button" class="net-genesis-filter" data-genesis-filter="all" aria-pressed="true">All</button>
           <button type="button" class="net-genesis-filter" data-genesis-filter="apple_silicon" aria-pressed="false">Apple Silicon</button>
           <button type="button" class="net-genesis-filter" data-genesis-filter="nvidia" aria-pressed="false">NVIDIA</button>
-          <button type="button" class="net-genesis-filter" data-genesis-filter="speed" aria-pressed="false">Speed (tok/s)</button>
-          <button type="button" class="net-genesis-filter" data-genesis-filter="2x_genesis" aria-pressed="false">2× Genesis</button>
         </div>
-        <div class="net-genesis-status" data-genesis-status>Loading live rankings…</div>
+        <div class="net-genesis-status" data-genesis-status>Loading…</div>
       </div>
 
       <div class="net-genesis-table-shell" data-genesis-table-wrap hidden>
@@ -432,12 +365,9 @@
             <tr>
               <th scope="col">Rank</th>
               <th scope="col">Node</th>
-              <th scope="col">Verified Silicon &amp; Model</th>
-              <th scope="col">Live Speed</th>
-              <th scope="col">Served (24h / All)</th>
-              <th scope="col">Settled</th>
+              <th scope="col">Hardware</th>
+              <th scope="col">Served</th>
               <th scope="col" class="num">Points</th>
-              <th scope="col" class="num">Card</th>
             </tr>
           </thead>
           <tbody data-genesis-tbody></tbody>
@@ -446,7 +376,7 @@
 
       <div class="net-standby-wrap" data-genesis-standby-wrap hidden>
         <button type="button" class="net-standby-toggle" data-genesis-standby-toggle aria-expanded="false">
-          Show standby nodes
+          Show offline nodes
         </button>
         <div class="net-genesis-table-shell" data-genesis-standby-table hidden style="margin-top: 10px;">
           <table class="net-genesis-table">
@@ -456,14 +386,14 @@
       </div>
 
       <div class="net-genesis-empty" data-genesis-empty>
-        Checking live Season 1 Hardware Bench feed…
+        Loading Season 1 leaderboard…
       </div>
 
-      <details class="net-health-method" style="margin-top: 22px;">
-        <summary>Scoring, Week 1 $250 Sprint Rules &amp; Anti-Farming Methodology</summary>
+      <details class="net-health-method" style="margin-top: 18px;">
+        <summary>How scoring &amp; the $250 Week 1 Sprint work</summary>
         <div class="net-health-method-body">
-          <span>genesis-s1-v2 · USD-credit scoring + 7-day Base USDC sprint</span>
-          <p>Paid inference scores <strong>1,000 pts per $1.00</strong> of verified settled provider credits (scaled by active-day streak up to 1.2× and 2× Genesis for slots #1–#100), plus a capped 1× online readiness score (25–50 pts). Free daily allowances, demo keys, owner self-tests, and shared-owner/wallet traffic earn 0 inference points. Week 1 Sprint awards $125 / $75 / $50 Base USDC to the Top 3 ranked nodes at sprint close; referrals earn +10% of referred nodes’ base paid points.</p>
+          <span>genesis-s1-v2 · Verified settled credits</span>
+          <p>Paid inference earns <strong>1,000 pts per $1.00</strong> of verified settled credits (up to 1.2× streak, 2× for Genesis slots #1–#100), plus 25–50 pts while online. Top 3 nodes at sprint close (Dec 15, 00:00 UTC) win $125, $75, and $50 Base USDC.</p>
         </div>
       </details>
     </div>
