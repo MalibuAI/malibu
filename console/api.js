@@ -178,6 +178,38 @@ export async function getStake() {
   return j;
 }
 
+export async function getMyPlan() {
+  const r = await fetch(`${BASE}/v1/plans/me`, {
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  if (r.status === 404) return { unavailable: true };
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load Wholesale Pass status.');
+  return j;
+}
+
+export async function subscribePlan(tier, autoRenew = true) {
+  const r = await fetch(`${BASE}/v1/plans/subscribe`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ tier, auto_renew: Boolean(autoRenew) }),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not activate Wholesale Pass.');
+  return j;
+}
+
+export async function cancelPlanAutoRenew() {
+  const r = await fetch(`${BASE}/v1/plans/cancel`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ auto_renew: false }),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not update Wholesale Pass auto-renew.');
+  return j;
+}
+
 export async function createPrepaidAccount() {
   const ref = readStoredReferral();
   const opts = {

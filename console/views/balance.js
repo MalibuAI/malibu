@@ -1,18 +1,22 @@
 import {
   authMode,
   bindPayoutWallet,
+  cancelPlanAutoRenew,
   createDepositIntent,
   createPayoutWalletChallenge,
   createPrepaidAccount,
   formatTokenCount,
   getBalance,
+  getMyPlan,
   getPayoutSummary,
   getStake,
   requestUSDCWithdrawal,
   saveKey,
   submitDepositTx,
+  subscribePlan,
   topUpBalance,
 } from '../api.js';
+import { WHOLESALE_TIERS } from '../../src/plans-data.mjs';
 import { renderQRSvg } from '../../src/qr-svg.mjs';
 import {
   readWalletAuthSession,
@@ -166,6 +170,25 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       </div>
     </div>
 
+    <section class="panel wholesale-pass-panel" data-pass-panel hidden aria-labelledby="pass-title">
+      <div class="billing-col-head">
+        <h2 id="pass-title">Wholesale Pass</h2>
+        <span class="badge" data-pass-badge>No active pass</span>
+      </div>
+      <div class="pass-meta-row" data-pass-meta>
+        <div class="pass-meta-items">
+          <span data-pass-expiry>100% of your pass fee stays as non-expiring universal credits.</span>
+          <span data-pass-bonus></span>
+        </div>
+        <div class="row" style="margin:0;">
+          <a href="/plans/" class="btn ghost sm">Compare rates</a>
+          <button type="button" class="btn ghost sm" data-pass-cancel hidden>Cancel auto-renew</button>
+        </div>
+      </div>
+      <div class="pass-tier-grid" data-pass-grid></div>
+      <p class="hint" data-pass-status role="status" style="min-height:1.4em;margin-top:8px;"></p>
+    </section>
+
     <div class="billing-two-col">
       <!-- LEFT COLUMN: ADD FUNDS (USDC ON BASE ONLY) -->
       <section class="panel billing-col" aria-labelledby="add-funds-title">
@@ -317,8 +340,17 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   let closed = false;
   let lastBalance = null;
   let lastSummary = null;
+  let lastPlan = null;
   let activeAddressIntent = null;
   let pendingWithdrawAmount = '';
+  const requestedPlanId = (() => {
+    try {
+      const p = new URLSearchParams(window.location.search).get('plan') || '';
+      return WHOLESALE_TIERS.some((t) => t.id === p) ? p : '';
+    } catch {
+      return '';
+    }
+  })();
 
   const sayDeposit = (msg, isErr = false) => {
     const target = el('deposit-status');
@@ -330,6 +362,85 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     target.textContent = msg || '';
     target.classList.toggle('err', isErr);
   };
+  const sayPass = (msg, isErr = false) => {
+    const target = el('pass-status');
+    if (!target) return;
+    target.textContent = msg || '';
+    target.classList.toggle('err', isErr);
+  };
+
+  function paintPlan(planData) {
+    const panel = el('pass-panel');
+    if (!panel) return;
+    if (!planData || planData.unavailable) {
+      panel.hidden = true;
+      return;
+    }
+    lastPlan = planData;
+    panel.hidden = false;
+
+    const activeTierId = String(planData.tier || planData.plan?.tier || '').toLowerCase();
+    const statusStr = String(planData.status || (activeTierId ? 'active' : 'none')).toLowerCase();
+    const isActive = Boolean(activeTierId && statusStr !== 'none' && statusStr !== 'expired' && statusStr !== 'inactive');
+    const activeTier = WHOLESALE_TIERS.find((t) => t.id === activeTierId) || null;
+    const expiresRaw = planData.expires_at || planData.current_period_end || planData.renews_at || '';
+    const autoRenew = planData.auto_renew !== false;
+    const dailyBonus = Number(planData.daily_bonus_tokens ?? activeTier?.dailyBonusTokens ?? 0);
+
+    const badge = el('pass-badge');
+    if (isActive && activeTier) {
+      badge.textContent = `${activeTier.name} · Active`;
+      badge.className = 'badge pro';
+    } else if (isActive) {
+      badge.textContent = `${activeTierId} · Active`;
+      badge.className = 'badge pro';
+    } else {
+      badge.textContent = 'No active pass';
+      badge.className = 'badge';
+    }
+
+    const expiryEl = el('pass-expiry');
+    if (isActive && expiresRaw) {
+      const formattedDate = new Date(expiresRaw).toLocaleDateString();
+      expiryEl.textContent = autoRenew
+        ? `Auto-renews ${formattedDate} from Base USDC`
+        : `Active until ${formattedDate} (auto-renew off)`;
+    } else if (isActive) {
+      expiryEl.textContent = autoRenew ? 'Auto-renew enabled' : 'Auto-renew paused';
+    } else {
+      expiryEl.textContent = '100% of your pass fee stays as non-expiring universal credits.';
+    }
+
+    const bonusEl = el('pass-bonus');
+    bonusEl.textContent = dailyBonus > 0
+      ? `· ${formatTokenCount(dailyBonus)}/day bonus uncensored pool`
+      : '';
+
+    const cancelBtn = el('pass-cancel');
+    cancelBtn.hidden = !(isActive && autoRenew);
+
+    const grid = el('pass-grid');
+    const activePrice = activeTier?.priceUsd || 0;
+    grid.innerHTML = WHOLESALE_TIERS.map((tier) => {
+      const current = isActive && tier.id === activeTierId;
+      const requested = !current && requestedPlanId === tier.id;
+      const ctaLabel = current
+        ? 'Active pass'
+        : isActive && tier.priceUsd > activePrice
+          ? `Upgrade ($${tier.priceUsd}/mo)`
+          : `Activate ($${tier.priceUsd}/mo)`;
+      return `
+        <div class="pass-tier-card ${current ? 'is-active' : ''} ${requested ? 'is-requested' : ''}">
+          <div class="pass-tier-head">
+            <strong>${esc(tier.shortName)}</strong>
+            <span class="badge ${current ? 'pro' : ''}">${current ? 'Active' : esc(tier.rateTierLabel.replace('Wholesale ', ''))}</span>
+          </div>
+          <div class="pass-tier-price">$${tier.priceUsd}<span style="font-size:11px;color:rgba(250,251,255,0.55);font-weight:400;">/mo</span></div>
+          <div class="pass-tier-desc">$${tier.creditsUsd} non-expiring credits · ${esc(tier.dailyBonusLabel)} bonus pool</div>
+          <button type="button" class="btn ${current ? 'ghost' : ''} sm" data-pass-subscribe="${esc(tier.id)}" ${current ? 'disabled' : ''}>${esc(ctaLabel)}</button>
+        </div>`;
+    }).join('');
+  }
 
   function paintBalance(b) {
     lastBalance = b;
@@ -448,10 +559,11 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   }
 
   async function refreshAll() {
-    const [balRes, sumRes, stakeRes] = await Promise.allSettled([
+    const [balRes, sumRes, stakeRes, planRes] = await Promise.allSettled([
       getBalance(),
       getPayoutSummary(),
       getStake(),
+      getMyPlan(),
     ]);
     if (closed) return;
     if (balRes.status === 'fulfilled') paintBalance(balRes.value);
@@ -466,6 +578,20 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       if (val != null) {
         el('allowance-hint').textContent = `${formatTokenCount(val)} daily allowance tokens + promo credits spent before USDC.`;
       }
+    }
+
+    if (planRes.status === 'fulfilled') {
+      paintPlan(planRes.value);
+      if (requestedPlanId && !planRes.value?.unavailable) {
+        const reqTier = WHOLESALE_TIERS.find((t) => t.id === requestedPlanId);
+        const usdcAvail = Number(lastBalance?.usdc_available ?? lastBalance?.available ?? 0);
+        if (reqTier && usdcAvail < reqTier.priceUsd) {
+          amountInput.value = String(reqTier.priceUsd);
+          sayPass(`Deposit at least $${reqTier.priceUsd} Base USDC below, then click Activate on ${reqTier.name}.`);
+        }
+      }
+    } else {
+      paintPlan({ unavailable: true });
     }
   }
 
@@ -685,6 +811,45 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     }
     if (e.target.closest('[data-fill-max]') && lastSummary) {
       withdrawInput.value = formatUsdAmount(lastSummary.total_withdrawable_usdc || 0);
+      return;
+    }
+    const subBtn = e.target.closest('[data-pass-subscribe]');
+    if (subBtn && !subBtn.disabled) {
+      const tierId = subBtn.dataset.passSubscribe;
+      const tierObj = WHOLESALE_TIERS.find((t) => t.id === tierId);
+      subBtn.disabled = true;
+      sayPass(`Activating ${tierObj?.name || tierId}…`);
+      subscribePlan(tierId, true)
+        .then(async () => {
+          sayPass(`${tierObj?.name || 'Wholesale Pass'} active. 100% universal credits added to your account.`);
+          toast?.(`${tierObj?.name || 'Wholesale Pass'} activated.`);
+          await refreshAll();
+        })
+        .catch((err) => {
+          if (err?.status === 402 && tierObj) {
+            amountInput.value = String(tierObj.priceUsd);
+            sayPass(`Insufficient Base USDC balance. Deposit $${tierObj.priceUsd} Base USDC below to activate ${tierObj.name}.`, true);
+          } else {
+            sayPass(err?.message || 'Could not activate Wholesale Pass.', true);
+          }
+          subBtn.disabled = false;
+        });
+      return;
+    }
+    const cancelPassBtn = e.target.closest('[data-pass-cancel]');
+    if (cancelPassBtn && !cancelPassBtn.disabled) {
+      cancelPassBtn.disabled = true;
+      sayPass('Disabling auto-renew…');
+      cancelPlanAutoRenew()
+        .then(async () => {
+          sayPass('Auto-renew disabled. Your current pass stays active until period end and all credits never expire.');
+          toast?.('Wholesale Pass auto-renew disabled.');
+          await refreshAll();
+        })
+        .catch((err) => {
+          sayPass(err?.message || 'Could not disable auto-renew.', true);
+          cancelPassBtn.disabled = false;
+        });
     }
   });
 

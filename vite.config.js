@@ -185,6 +185,7 @@ export default defineConfig({
         host: resolve(__dirname, 'host/index.html'),
         hostTroubleshoot: resolve(__dirname, 'host/troubleshoot/index.html'),
         affiliate: resolve(__dirname, 'affiliate/index.html'),
+        plans: resolve(__dirname, 'plans/index.html'),
         join: resolve(__dirname, 'j/index.html'),
         network: resolve(__dirname, 'network/index.html'),
         models: resolve(__dirname, 'models/index.html'),
