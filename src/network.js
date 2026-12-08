@@ -1233,25 +1233,12 @@ function downloadRigCardPng(node, rank) {
 }
 
 function renderGenesisRowHtml(n, rank) {
-  const hwBadgeClass = n.hardwareClass === 'nvidia' ? 'net-hw-nvidia' : 'net-hw-apple';
-  const hwTag = hardwareClassLabel(n.hardwareClass);
-  const badgeHtml = n.genesisBadge === '2x_genesis'
-    ? `<span class="net-genesis-badge" title="Permanent Season 1 Slot #${n.genesisSlot || rank}">2×</span>`
-    : '';
   const statusDotClass = n.online ? 'is-online' : 'is-offline';
-  const statusLabel = n.online ? 'online' : escHtml(n.lastActiveBucket || 'offline');
-  const refHtml = n.referralBonusPoints > 0
-    ? `<div class="net-genesis-ref-sub">+${escHtml(formatPoints(n.referralBonusPoints))} ref</div>`
-    : '';
-  const slotMeta = n.genesisSlot > 0 ? `#${n.genesisSlot}` : `${n.multiplier}×`;
-  const modelHtml = n.warmModel
-    ? `<div class="net-genesis-meta-sub">${escHtml(shortModelName(n.warmModel))}${n.slotsTotal > 0 ? ` · ${n.slotsFree}/${n.slotsTotal} free` : ''}</div>`
-    : '';
-  const usdcDisplay = n.usdcEarned !== null ? formatUSDC(n.usdcEarned) : n.usdcBucket;
   const pts = nodePointsForWindow(n);
-  const prizeBadge = selectedGenesisWindow === 'weekly' && rank <= 3
+  const prizeBadge = rank <= 3 && (n.online || pts > 0)
     ? `<span class="net-rank-prize">$${[125, 75, 50][rank - 1]}</span>`
     : '';
+  const servedDisplay = n.tokensTotal > 0 ? `${formatCompactCount(n.tokensTotal)} tok` : '—';
 
   return `<tr data-node-handle="${escHtml(n.handle)}">
     <td><span class="net-genesis-rank">#${escHtml(rank)}</span>${prizeBadge}</td>
@@ -1259,30 +1246,11 @@ function renderGenesisRowHtml(n, rank) {
       <div class="net-genesis-node-cell">
         <span class="net-genesis-dot ${statusDotClass}" aria-hidden="true"></span>
         <span class="net-genesis-handle">${escHtml(n.handle)}</span>
-        ${badgeHtml}
       </div>
-      <div class="net-genesis-meta-sub">Slot ${escHtml(slotMeta)} · ${statusLabel}</div>
     </td>
-    <td>
-      <div class="net-genesis-hw-cell">
-        <span class="net-hw-pill ${hwBadgeClass}">${escHtml(hwTag)}</span>
-        <span>${escHtml(n.gpuTier)}</span>
-      </div>
-      ${modelHtml}
-    </td>
-    <td><span class="net-mono">${escHtml(formatTokRate(n.liveTokS))}</span></td>
-    <td>
-      <span class="net-mono">${escHtml(formatCompactCount(n.tokens24h))}</span>
-      <span class="net-genesis-meta-inline">/ ${escHtml(formatCompactCount(n.tokensTotal))}</span>
-    </td>
-    <td><span class="net-mono">${escHtml(usdcDisplay)}</span></td>
-    <td class="num">
-      <div class="net-genesis-pts">${escHtml(formatPoints(pts))}</div>
-      ${refHtml}
-    </td>
-    <td class="num">
-      <button type="button" class="net-share-rig-btn" data-share-handle="${escHtml(n.handle)}" data-share-rank="${escHtml(rank)}" title="Download X Rig Card PNG">Share</button>
-    </td>
+    <td><span>${escHtml(n.gpuTier)}</span></td>
+    <td><span class="net-mono">${escHtml(servedDisplay)}</span></td>
+    <td class="num"><div class="net-genesis-pts">${escHtml(formatPoints(pts))}</div></td>
   </tr>`;
 }
 
@@ -1398,10 +1366,9 @@ function paintGenesisLeaderboard(view) {
   const standbyRows = ranked.filter((n) => !(n.online || nodePointsForWindow(n) > 0 || n.tokensTotal > 0));
 
   if (genesisEls.status) {
-    const countCopy = `${activeRows.length} active · ${standbyRows.length} standby`;
-    genesisEls.status.textContent = view.freshness === 'stale'
-      ? `Stale snapshot · ${countCopy}`
-      : `Live · ${countCopy}`;
+    const countdown = view.sprint ? formatSprintCountdown(view.sprint.endsAt) : '';
+    const parts = [countdown, `${sum.nodesOnline ?? activeRows.length} online`].filter(Boolean);
+    genesisEls.status.textContent = parts.join(' · ');
   }
 
   if (!ranked.length) {
