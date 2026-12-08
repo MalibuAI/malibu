@@ -39,7 +39,7 @@ Buyers call `https://api.malibu.tech/v1/*` using standard OpenAI (`/v1/chat/comp
 
 Malibu separates hardware-isolated confidential compute from community Apple Silicon supply:
 
-* **Confidential TEE routes:** Prompts and completions run inside hardware-attested **Intel TDX and NVIDIA Confidential Compute TEEs** with zero-data-retention routing. End-to-end TDX-bound EHBP and formal ZDR confinement are tracked openly in `MalibuAI/malibu-core` (`#13`–`#15`).
+* **Confidential TEE routes:** Prompts and completions run inside hardware-attested **Intel TDX and NVIDIA Confidential Compute TEEs** with zero-data-retention routing. RFC 9458 EHBP and Confined ZDR Tier 1/2 are merged and inspectable at [malibu.tech/verify](https://malibu.tech/verify/) (live Intel TDX cutover pending; see [Confined ZDR & EHBP](/network/confined-zdr)).
 * **Community Apple Silicon pool:** Clearly labeled standard routes where admitted community Macs run MLX inference in host memory (not a hardware TEE). The opt-in `operator_constrained_beta_v1` privacy class encrypts traffic end-to-end across the gateway and coordinator, while the serving Mac runtime still reads plaintext in memory.
 
 Full trust boundaries are documented in [Uncensored router & TEE](/network/router-and-tee) and [Security & trust model](/network/security).

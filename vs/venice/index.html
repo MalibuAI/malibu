@@ -81,6 +81,7 @@
   <div data-nav-menu id="site-nav-menu" class="nav-menu">
     <div class="nav-links" style="display: flex; align-items: center; gap: 22px; font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; color: rgba(250, 251, 255,0.78);">
       <a href="/models/">Models</a>
+      <a href="/verify/">Verify</a>
       <a href="/console/">Console</a>
       <a href="/affiliate/">Affiliate</a>
       <a href="/network/">Network</a>
@@ -141,7 +142,7 @@
         </div>
         <div class="vs-proof-cell">
           <div class="vs-proof-metric">TDX + NVIDIA TEE</div>
-          <p class="vs-proof-desc">Hardware-attested confidential compute enclaves with Confined ZDR and TDX-bound EHBP tracked openly.</p>
+          <p class="vs-proof-desc">Hardware-attested confidential compute enclaves with merged RFC 9458 EHBP, Confined ZDR Tier 1/2 proofs, and <a href="/verify/">malibu.tech/verify</a>.</p>
         </div>
         <div class="vs-proof-cell">
           <div class="vs-proof-metric">x402 + 20% USD</div>
@@ -223,9 +224,9 @@
             </tr>
             <tr>
               <td>Privacy &amp; Enclaves</td>
-              <td class="vs-col-malibu">Intel TDX &amp; NVIDIA Confidential Compute TEE private routes (Confined ZDR &amp; TDX-bound EHBP tracked in MalibuAI/malibu-core) + labeled Apple Silicon pool</td>
+              <td class="vs-col-malibu">Intel TDX &amp; NVIDIA Confidential Compute TEE private routes (merged RFC 9458 EHBP + Confined ZDR Tier 1/2, <a href="/verify/">malibu.tech/verify</a>; live TDX cutover pending) + labeled Apple Silicon pool</td>
               <td>Zero-retention private routing and decentralized compute pool</td>
-              <td><span class="vs-pill vs-pill--gold">Openly tracked TEE stack</span></td>
+              <td><span class="vs-pill vs-pill--gold">Confined ZDR &amp; /verify</span></td>
             </tr>
             <tr>
               <td>Crypto &amp; Agentic Billing</td>
@@ -274,9 +275,9 @@
 
         <article class="vs-card">
           <div class="vs-card-tag">03 · Hardware-Attested TEEs</div>
-          <h3 class="vs-card-title">Intel TDX &amp; NVIDIA TEE enclaves tracked in the open</h3>
+          <h3 class="vs-card-title">Intel TDX &amp; NVIDIA TEE enclaves with Confined ZDR</h3>
           <p class="vs-card-body">
-            Malibu runs private router routes inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs, with Confined ZDR and TDX-bound EHBP tracked openly in <code>MalibuAI/malibu-core</code>. Optional community Apple Silicon pool routes are clearly labeled per model.
+            Malibu runs private router routes inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs, with merged RFC 9458 EHBP body encryption, Linux seccomp/Landlock &amp; macOS Seatbelt OS confinement, and exhaustive BFS formal proofs inspectable at <a href="/verify/">malibu.tech/verify</a> (live TDX cutover on <code>api.malibu.tech</code> pending). Optional community Apple Silicon pool routes are clearly labeled per model.
           </p>
           <div class="vs-card-stat">DeepSeek V4.1 Flash Uncensored TEE: $0.29 / $1.19 per 1M</div>
         </article>

@@ -47,7 +47,9 @@ Status labels: **Live** runs in production for users; a note in parentheses, suc
 | Component | Status | Notes |
 | --- | --- | --- |
 | Confidential TEE routes | **Live** | Hardware-attested **Intel TDX and NVIDIA Confidential Compute TEEs** with zero-data-retention routing for TEE-labeled models. See [Uncensored router & TEE](/network/router-and-tee) |
-| End-to-end TDX-bound EHBP & formal ZDR confinement | **In progress** | Tracked openly in `MalibuAI/malibu-core` (`#13`–`#15`). See [Roadmap](/roadmap) |
+| RFC 9458 EHBP & Confined ZDR Tier 1 + Tier 2 | **Merged (pending live TDX cutover)** | Implemented across `MalibuAI/malibu-core` (`#13`, `#14`, `#21`) and `MalibuAI/malibu-apple` (`#2704`, `#2732`): RAM-only ephemeral HPKE keys bound into 64-byte TDX `report_data`, Go `clear()` RAM zeroization, Linux seccomp/Landlock/`prctl`, macOS Seatbelt `(vnode-type SOCKET)`, and exhaustive BFS formal proofs. See [Confined ZDR & EHBP](/network/confined-zdr) |
+| Public Verification Center (`/verify/`) & `malibu-verify tee` | **Live** | Verifies structural Intel TDX v4/v5 quote headers and constant-time `SHA256(ohttp-keys) \|\| confinement_hash` `report_data` binding in browser or CLI ([malibu.tech/verify](https://malibu.tech/verify/)). Intel DCAP ECDSA-P256 / PCK certificate chain verification is planned (`quote_signature_verified: false`). See [CLI: `malibu-verify`](/cli/malibu-verify) |
+| Confined ZDR Tier 3 (`#15`) & GPU-TEE `dm-verity` weights (`#18`) | **Planned** | Binary-level ZDR verification and reproducible `dm-verity` model weight verification. See [Roadmap](/roadmap) |
 | Apple Silicon privacy class (`operator_constrained_beta_v1`) | **Live (Beta, opt-in)** | Default-on fail-soft on gateway & coordinator (`accounts.privacy_required` for enforcement), chat completions only. Encrypts payloads across gateway and coordinator with `MPD1`/`MPR1` padding and 100 ms stream tick coalescing. Serving Mac runtime still reads plaintext in host memory (no Apple Silicon GPU enclave; `compliance.zdr` is `false` on this pool). See [Security & trust model](/network/security) |
 | Code-bound provider attestation (`code_bound_attested`) | **Live (Apple Silicon privacy class)** | Required for `operator_constrained_beta_v1` routing (macOS 27+ `Malibu.app` Apple App Attest after kernel code-identity check). Buyers verify the Apple App Attest CBOR chain, RFC 6962-style transparency log STH (`GET /v1/privacy-class/directory/log`), and offline-signed `cdhash` manifest (`privacy-approved-cdhashes-v1`) directly |
 | Keyed content hashes | **Live** | Stored content hashes use per-account keyed HMAC-SHA256 mixed with an out-of-DB master key (`MACPROVIDER_CONTENT_HASH_MASTER_KEY`) |
@@ -110,6 +112,7 @@ Status labels: **Live** runs in production for users; a note in parentheses, suc
 | `GET https://api.malibu.tech/v1/stats/overview` | **Live**: Community Apple Silicon pool size, tokens, requests, models serving. Cached ~30 s; `/v1/network-stats` is an alias. See [Network stats](/api/network-stats) |
 | `GET https://api.malibu.tech/v1/stats/models`, `/v1/stats/routability`, `/v1/stats/providers` | **Live**: Per-model and redacted per-provider Apple Silicon routability. No key |
 | `GET https://api.malibu.tech/v1/models` | **Live**: Authenticated OpenAI-compatible list of all live routable models (**requires** Bearer token) |
+| `https://malibu.tech/verify/` (`GET /api/tee-attestation`) | **Live**: Public Verification Center & in-browser Web Crypto verifier for EHBP HPKE keys + TDX `report_data` binding (reports `PENDING CUTOVER` until live Intel TDX cutover on `api.malibu.tech`) |
 
 ### Snapshot (8 December 2026)
 

@@ -16,12 +16,13 @@ These milestones are live in production and tracked on [Network status](/status)
 * **Base USDC buyer billing & x402.** 1M free tokens/day per account, live Base USDC deposits and withdrawals in the console, and programmatic x402 top-ups (`POST /v1/balance/topup`).
 * **52+ routed models & Anthropic `/v1/messages`.** Uncensored, Confidential TEE (Intel TDX & NVIDIA Confidential Compute), live Claude (`anthropic/claude-opus-5.5`, `claude-sonnet-5.5`, `claude-fable-5.2`), and open-weight models behind one router.
 * **Affiliate program.** Live referral links at [malibu.tech/affiliate/](https://malibu.tech/affiliate/).
+* **Public Verification Center (`/verify/`), `malibu-verify tee`, RFC 9458 EHBP & Confined ZDR Tier 1 + Tier 2.** Merged across `MalibuAI/malibu-core` (`#13`, `#14`, `#20`, `#21`), `MalibuAI/malibu-apple` (`#2704`, `#2732`), and `MalibuAI/malibu` (`#183`). Live at [malibu.tech/verify](https://malibu.tech/verify/) (live Intel TDX enclave cutover on `api.malibu.tech` pending). See [Confined ZDR & EHBP](/network/confined-zdr).
 
 ## In development (router & TEE privacy)
 
 These milestones are actively tracked in `MalibuAI/malibu-core` and move to **Live** on [Network status](/status) once enabled in production:
 
-* **End-to-end TDX-bound EHBP & formal ZDR confinement (`MalibuAI/malibu-core` `#13`–`#15`).** Client-to-enclave encrypted payloads bound directly to Intel TDX / NVIDIA Confidential Compute attestation quotes, with formal zero-data-retention confinement and buyer-verifiable hardware attestation receipts.
+* **Live Intel TDX cutover, Intel DCAP PCK signature verification, Tier 3 ZDR (`#15`), and GPU-TEE `dm-verity` weights (`#18`).** Cutover of `api.malibu.tech` to the live Intel TDX enclave, full Intel DCAP ECDSA-P256 / PCK certificate chain verification inside `/verify/` and `malibu-verify tee`, reproducible `dm-verity` model weight verification, and binary-level Tier 3 ZDR.
 * **Card checkout.** Paying by card alongside existing Base USDC and x402 rails.
 * **Provider USDC-on-Base payouts.** The community Mac provider payout pipeline is built and switched off in pre-beta; wallet registration is live. Planned for public beta.
 * **Bring your own model (BYOM).** Community Mac providers can inventory non-catalog local models today; serving them for pay requires a separate admission path.

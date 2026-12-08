@@ -68,7 +68,7 @@ For Anthropic SDK clients (`POST /v1/messages`), see [Messages (Anthropic-compat
 
 Malibu offers two distinct execution tiers:
 
-* **Confidential TEE routes:** Hardware-attested **Intel TDX and NVIDIA Confidential Compute TEEs** with zero-data-retention routing. Use TEE-labeled models when you need hardware-isolated execution. End-to-end TDX-bound EHBP and formal ZDR confinement are tracked openly in `MalibuAI/malibu-core` (`#13`–`#15`).
+* **Confidential TEE routes:** Hardware-attested **Intel TDX and NVIDIA Confidential Compute TEEs** with zero-data-retention routing. Use TEE-labeled models when you need hardware-isolated execution. RFC 9458 EHBP and Confined ZDR Tier 1/2 are merged and inspectable at [malibu.tech/verify](https://malibu.tech/verify/) (live Intel TDX cutover pending; see [Confined ZDR & EHBP](/network/confined-zdr)).
 * **Community Apple Silicon pool:** Clearly labeled standard routes served by admitted community Macs running MLX in host memory (not a hardware TEE). On community Apple Silicon routes, the serving Mac processes prompts in host memory and can occasionally return `503` if a node disconnects; retry after `Retry-After`.
 
 See [Uncensored router & TEE](/network/router-and-tee) and [Trust disclosure](/network/trust-disclosure) for full details.
