@@ -7,7 +7,7 @@
 
 import { createHash } from 'node:crypto';
 
-const REPO = 'Augustas11/macprovider';
+const REPO = 'MalibuAI/malibu-apple';
 const ALLOWED_REPOS = new Set(['Augustas11/macprovider', 'MalibuAI/malibu-apple']);
 export const LATEST_RELEASE_API_URL =
   `https://api.github.com/repos/${REPO}/releases/latest`;
