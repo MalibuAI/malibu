@@ -8,7 +8,7 @@ icon: coins
 
 > How requests turn into credits, how buyers pay with Base USDC or x402, and how settlement and affiliate commissions work.
 
-Every billed request writes one ledger row with two credit amounts: `providerCredits` and `operatorCredits` (network revenue). Buyers get **100,000 free tokens/day** on eligible standard models, then pay from a prepaid **Base USDC** balance (with live deposits and withdrawals) or per request via **x402**. Affiliates earn up to **20% lifetime commission** in USD, paid in Base USDC.
+Every billed request writes one ledger row with two credit amounts: `providerCredits` and `operatorCredits` (network revenue). Buyers get **1,000,000 free tokens/day** on eligible standard models, then pay from a prepaid **Base USDC** balance (with live deposits and withdrawals) or per request via **x402**. Affiliates earn up to **20% lifetime commission** in USD, paid in Base USDC.
 
 ## Credit formula
 
@@ -97,7 +97,7 @@ Full detail: [Operations → Verified model settlement](/operations/verified-mod
 
 ## Buyer quota and payment rails
 
-* **Free daily quota:** each API account gets **100,000 free tokens/day** on eligible standard models.
+* **Free daily quota:** each API account gets **1,000,000 free tokens/day** on eligible standard models.
 * **Prepaid Base USDC:** after the free daily quota (or on uncensored, TEE, and frontier models outside the free tier), requests bill against the account's prepaid Base USDC balance. Both Base USDC deposits and withdrawals are live in the [console](https://malibu.tech/console). `GET https://api.malibu.tech/v1/balance` returns that balance.
 * **x402 pay-per-request:** agents and HTTP clients can pay per request with USDC on Base via `https://x402.malibu.tech` without an account balance or API key.
 * **Affiliate commissions:** referrers earn up to **20% lifetime commission** in USD on referred buyer spend, paid in Base USDC via [malibu.tech/affiliate](https://malibu.tech/affiliate/).

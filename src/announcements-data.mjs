@@ -8,7 +8,7 @@ export const DEFAULT_ANNOUNCEMENTS = [
   {
     id: 'glm53-uncensored-2026-12',
     badge: 'LIVE',
-    text: '52+ uncensored & frontier models live on Malibu Router, plus 100k free tokens/day on standard pool',
+    text: '52+ uncensored & frontier models live on Malibu Router, plus 1M free tokens/day on standard pool',
     href: '/models/',
   },
   {

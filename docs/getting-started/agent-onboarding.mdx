@@ -24,7 +24,7 @@ Read https://get.malibu.tech/skill.md and connect my project to Malibu's API at 
 
 For API buyers and agent builders, the skill configures your client directly against `https://api.malibu.tech/v1`:
 
-* **Auth:** Use an API key from [malibu.tech/console/keys/](https://malibu.tech/console/keys/) (1-click Phantom/EVM wallet or GitHub sign-in, 100k free tokens/day) or mint a headless key via x402 (`POST /v1/balance/account`).
+* **Auth:** Use an API key from [malibu.tech/console/keys/](https://malibu.tech/console/keys/) (1-click Phantom/EVM wallet or GitHub sign-in, 1M free tokens/day) or mint a headless key via x402 (`POST /v1/balance/account`).
 * **OpenAI SDK:** Point `base_url` at `https://api.malibu.tech/v1` for `/v1/chat/completions` and `/v1/responses`.
 * **Anthropic SDK:** Point `base_url` at `https://api.malibu.tech` for `/v1/messages` (supports live Claude models as well as uncensored and open-weight models).
 * **Model discovery:** Query `GET /v1/models` (authenticated) or `GET /v1/stats/router.json` (public) for the 52+ routed models across Confidential TEE, frontier, and Apple Silicon pools.
@@ -48,7 +48,7 @@ If you are also running an Apple Silicon Mac (macOS 27+, 32 GB+ unified memory) 
 
 ## Related
 
-* [Get an API key](/getting-started/api-key) — console sign-in, 100k free tokens/day, Base USDC & x402
+* [Get an API key](/getting-started/api-key) — console sign-in, 1M free tokens/day, Base USDC & x402
 * [Using Malibu with the OpenAI SDK](/guides/openai-sdk) — buyer code examples
 * [Download Malibu](/getting-started/download-malibu) — optional signed Mac host app
 * [Headless install](/cli/headless-install) — optional curl installer for Mac hosts

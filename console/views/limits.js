@@ -30,7 +30,7 @@ export function mount(root, { navigate, esc, openSignIn, openAccount, onAuthChan
       el.innerHTML = `
         <div class="grid">
           <div class="card"><div class="lbl">Anonymous guest</div><div class="val">Demo rate</div><div class="hint">Short session limit per IP</div></div>
-          <div class="card"><div class="lbl">GitHub sign-in</div><div class="val">100K/day</div><div class="hint">Free on available Apple Silicon Mac pool models</div></div>
+          <div class="card"><div class="lbl">GitHub sign-in</div><div class="val">1M/day</div><div class="hint">Free on available Apple Silicon Mac pool models</div></div>
           <div class="card"><div class="lbl">Prepaid USDC</div><div class="val">Pay-As-You-Go</div><div class="hint">No daily cap while funded via x402</div></div>
           <div class="card"><div class="lbl">Mac pool live</div><div class="val">${esc(String(readyNodes))}/${esc(String(totalNodes))}</div><div class="hint">Ready / total nodes online</div></div>
         </div>

@@ -264,7 +264,7 @@
           <span class="rbp-lbl">Balance</span>
           <span class="rbp-val" data-rail-balance>Pay-As-You-Go</span>
         </div>
-        <div class="rbp-sub" data-rail-quota>100K/day GitHub Mac quota</div>
+        <div class="rbp-sub" data-rail-quota>1M/day GitHub Mac quota</div>
       </button>
       <button type="button" class="rail-account-btn" data-open-settings>
         <span class="auth-dot"></span>
@@ -384,7 +384,7 @@
 <div class="modal-backdrop" data-modal>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <h2 id="modal-title">Unlock full quota</h2>
-    <p data-modal-desc>Start chatting instantly with a demo session. For full quota (100k tokens/day), sign in with GitHub — you'll return here automatically.</p>
+    <p data-modal-desc>Start chatting instantly with a demo session. For full quota (1M tokens/day), sign in with GitHub — you'll return here automatically.</p>
     <div data-signin-actions>
       <p class="disclosure">Before you get a key, know your route tier: <strong>Confidential TEE routes</strong> run inside hardware-attested Intel TDX and NVIDIA Confidential Compute enclaves with zero-data-retention routing. <strong>Community Apple Silicon pool routes</strong> (clearly labeled per model) process prompts and answers in standard non-TEE host memory on the serving Mac, so that node operator can technically read what passes through. Where model checks are enforced, a covered paid request is charged only if the reported model matches our catalog, though non-TEE checks don't make prompts private. If you tag a conversation on a community route, related requests may go to the same provider for up to 30 minutes.</p>
       <div class="actions">
@@ -397,7 +397,7 @@
       <div class="wallet-signin-section" data-wallet-signin>
         <div class="wallet-signin-head">
           <span>Or sign in with Wallet</span>
-          <span class="wallet-signin-sub">Affiliates &amp; Base USDC · No free 100K/day quota</span>
+          <span class="wallet-signin-sub">Affiliates &amp; Base USDC · No free 1M/day quota</span>
         </div>
         <div class="wallet-btn-row" data-wallet-buttons></div>
         <p class="wallet-signin-status" data-wallet-status role="status" hidden></p>
@@ -576,7 +576,7 @@
     }
     if (mode !== 'key') {
       if (railBalanceEl) railBalanceEl.textContent = 'Pay-As-You-Go';
-      if (railQuotaEl) railQuotaEl.textContent = '100K/day GitHub Mac quota';
+      if (railQuotaEl) railQuotaEl.textContent = '1M/day GitHub Mac quota';
     } else {
       syncStoredReferralIfNeeded();
     }
@@ -782,8 +782,8 @@
     modalDescEl.textContent = newKey
       ? 'Signing in creates a new API key and saves it in this browser.'
       : mode === 'demo'
-      ? 'You\'re on a demo session with limited quota. Sign in with GitHub for full quota (100k tokens/day) — you\'ll return here automatically.'
-      : 'Start chatting instantly with a demo session. For full quota (100k tokens/day), sign in with GitHub — you\'ll return here automatically.';
+      ? 'You\'re on a demo session with limited quota. Sign in with GitHub for full quota (1M tokens/day) — you\'ll return here automatically.'
+      : 'Start chatting instantly with a demo session. For full quota (1M tokens/day), sign in with GitHub — you\'ll return here automatically.';
     signinActionsEl.hidden = false;
     toggleAdvancedBtn.hidden = false;
     if (accountActionsEl) accountActionsEl.hidden = mode !== 'demo';

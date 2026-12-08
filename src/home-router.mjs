@@ -466,8 +466,8 @@ function initPlayground() {
     }
     if (rateLabelEl) {
       rateLabelEl.textContent = item?.price
-        ? `${item.price.prompt} in · ${item.price.completion} out / 1M${item.source === 'apple_silicon' ? ' · 100k/day free on Mac pool' : ''}`
-        : 'Pay-as-you-go API rates · 100k/day free on Mac pool';
+        ? `${item.price.prompt} in · ${item.price.completion} out / 1M${item.source === 'apple_silicon' ? ' · 1M/day free on Mac pool' : ''}`
+        : 'Pay-as-you-go API rates · 1M/day free on Mac pool';
     }
     showTab(activeTab);
   }

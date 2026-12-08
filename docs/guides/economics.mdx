@@ -12,7 +12,7 @@ Keep the two regimes in separate sentences. Do not mix them.
 
 | Regime | Status | Provider share | Buyers pay | Settlement |
 | --- | --- | --- | --- | --- |
-| **Marketplace credits** | **Live** | **90%** of gross credits on Apple Silicon routes (10% operator) | 100k free tokens/day on eligible standard models, then Base USDC balance or x402 pay-per-request | Base USDC deposits, withdrawals, and affiliate payouts are live; weekly provider settlement windows |
+| **Marketplace credits** | **Live** | **90%** of gross credits on Apple Silicon routes (10% operator) | 1M free tokens/day on eligible standard models, then Base USDC balance or x402 pay-per-request | Base USDC deposits, withdrawals, and affiliate payouts are live; weekly provider settlement windows |
 | **Token flywheel (BME)** | **Planned** | **70%** of buyer USDC | $MALIBU + USDC (design) | 12% reserves / 18% buy-and-burn |
 
 Live numbers come from `GET https://api.malibu.tech/v1/rate-card`, which shows `provider_share_bps: 9000` on every row. For the formula, see [Payments & payouts](/guides/payments#what-a-provider-earns-per-request) and [Metering & billing](/network/metering-and-billing).
@@ -33,7 +33,7 @@ There is no public "$X/year per Mac" figure. After you serve traffic, read your 
 
 ### What buyers pay today
 
-* **Free daily quota:** every API account gets **100,000 free tokens/day** on eligible standard models, shown in the [console](https://malibu.tech/console).
+* **Free daily quota:** every API account gets **1,000,000 free tokens/day** on eligible standard models, shown in the [console](https://malibu.tech/console).
 * **Prepaid Base USDC:** after the free daily quota (and for uncensored, TEE, and frontier models), requests bill at the rate card from a prepaid Base USDC balance. Both deposits and withdrawals are live.
 * **x402 pay-per-request:** agents can pay per request in Base USDC via `https://x402.malibu.tech` with no prepaid account.
 * **Wholesale accounts:** invoiced in USD for metered, settled usage priced from the same rate card.

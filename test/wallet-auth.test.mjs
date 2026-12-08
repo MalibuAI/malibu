@@ -222,7 +222,7 @@ test('signInWithWallet completes EVM SIWE via hex personal_sign', async () => {
   assert.equal(readWalletAuthSession(storage)?.chain, 'evm');
 });
 
-test('inferPlan distinguishes zero daily_tokens_limit prepaid wallet accounts from free 100k quota', async () => {
+test('inferPlan distinguishes zero daily_tokens_limit prepaid wallet accounts from free 1M quota', async () => {
   const src = await fs.readFile(new URL('../console/api.js', import.meta.url), 'utf8');
   const match = src.match(/export function inferPlan\(usage\)\s*\{[\s\S]*?\n\}/);
   assert.ok(match, 'inferPlan function exists in console/api.js');
@@ -236,7 +236,7 @@ test('inferPlan distinguishes zero daily_tokens_limit prepaid wallet accounts fr
   const prepaidZeroOnly = fn({ quota: { daily_tokens_limit: 0 } });
   assert.equal(prepaidZeroOnly.id, 'prepaid');
 
-  const free = fn({ quota: { daily_tokens_limit: 100000 } });
+  const free = fn({ quota: { daily_tokens_limit: 1000000 } });
   assert.equal(free.id, 'free');
 
   const fallback = fn({});
@@ -363,5 +363,5 @@ test('quotaPct returns 0 when daily_tokens_limit is 0', async () => {
   assert.ok(match, 'quotaPct function exists');
   const fn = new Function(`${match[0].replace(/^export /, '')}\nreturn quotaPct;`)();
   assert.equal(fn({ quota: { daily_tokens_limit: 0, daily_tokens_used: 5000 } }), 0);
-  assert.equal(fn({ quota: { daily_tokens_used: 50000 } }), 50);
+  assert.equal(fn({ quota: { daily_tokens_used: 500000 } }), 50);
 });

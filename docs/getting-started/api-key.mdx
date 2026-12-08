@@ -1,6 +1,6 @@
 ---
 title: Get an API key
-description: OpenAI- and Anthropic-compatible router endpoint. 1-click wallet or GitHub sign-in, 100k free tokens/day, and Base USDC or x402 billing.
+description: OpenAI- and Anthropic-compatible router endpoint. 1-click wallet or GitHub sign-in, 1M free tokens/day, and Base USDC or x402 billing.
 icon: key
 ---
 
@@ -11,7 +11,7 @@ icon: key
 Call Malibu at `https://api.malibu.tech/v1` with any OpenAI or Anthropic SDK. Sign in to the console with a **1-click Phantom (Solana) or EVM wallet** or with **GitHub**:
 
 <Card title="Get your API key" icon="key" href="https://malibu.tech/console/keys/" color="#FF6E5B">
-  1-click Phantom / EVM wallet or GitHub sign-in · 100k free tokens/day · No credit card
+  1-click Phantom / EVM wallet or GitHub sign-in · 1M free tokens/day · No credit card
 </Card>
 
 ## How keys are issued
@@ -97,7 +97,7 @@ Or from Python: `client.models.list()`. Without a key, check `GET https://api.ma
 
 ## Quota, Base USDC billing, and x402
 
-Every account gets **100,000 free tokens per day**, resetting at UTC midnight. The `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `X-RateLimit-Reset` headers on every chat response report your quota, and so does `GET /v1/usage`. When the daily free quota runs out, requests draw from your prepaid balance (or return `429 quota_exhausted` if you have no balance).
+Every account gets **1,000,000 free tokens per day**, resetting at UTC midnight. The `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `X-RateLimit-Reset` headers on every chat response report your quota, and so does `GET /v1/usage`. When the daily free quota runs out, requests draw from your prepaid balance (or return `429 quota_exhausted` if you have no balance).
 
 Usage is metered against the public rate card:
 
