@@ -33,9 +33,9 @@
 
 ## Wholesale Pass Plans
 
-- [Wholesale Pass Plans](https://malibu.tech/plans/): Keep 100% of your monthly fee ($9 Starter, $19 Builder, $49 Pro, $149 Max) as non-expiring universal credits usable across all 52+ models (including 40% to 50% off Claude and GPT), while unlocking uncapped Member Wholesale Rates on open-weight and uncensored models plus 2M to 5M/day bonus uncensored pool tokens.
-- Tier 1 (Starter $9/mo): DeepSeek V4.1 Flash $0.016 in / $0.110 out ($0.0035 cached) per 1M tokens + 2M/day bonus uncensored pool.
-- Tier 2 (Builder $19/mo, Pro $49/mo, Max $149/mo): DeepSeek V4.1 Flash $0.014 in / $0.105 out ($0.003 cached), DeepSeek V4.1 Uncensored $0.080 / $0.420, Qwen4-35B Uncensored $0.082 / $0.280 per 1M tokens + 3M to 5M/day bonus uncensored pool.
+- [Wholesale Pass Plans](https://malibu.tech/plans/): 30-day Wholesale Pass ($9 Starter, $19 Builder, $49 Pro, $149 Max; manual renewal from Base USDC balance, with auto-renew toggle saved for the upcoming renewal runner). 100% of your pass deposit remains spendable as non-expiring universal credits across all 52+ models (including 40% to 50% off Claude and GPT), while unlocking uncapped Member Wholesale Rates on open-weight and uncensored models. All accounts also include 1M free uncensored tokens/day.
+- Tier 1 (Starter $9 / 30d): `deepseek/deepseek-v4.1-flash` $0.016 in / $0.110 out, `deepseek/deepseek-v4.1-flash-uncensored` $0.095 in / $0.440 out, `qwen-4-35b-a3b-uncensored` $0.095 in / $0.450 out per 1M tokens.
+- Tier 2 (Builder $19 / 30d, Pro $49 / 30d, Max $149 / 30d with direct founder support): `deepseek/deepseek-v4.1-flash` $0.014 in / $0.105 out, `deepseek/deepseek-v4.1-flash-uncensored` $0.080 in / $0.420 out, `qwen-4-35b-a3b-uncensored` $0.082 in / $0.280 out per 1M tokens.
 
 ## Privacy & TEE Architecture
 

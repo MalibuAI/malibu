@@ -188,10 +188,18 @@ export async function getMyPlan() {
   return j;
 }
 
-export async function subscribePlan(tier, autoRenew = true) {
+export async function subscribePlan(tier, options = {}) {
+  const opts = typeof options === 'boolean' ? { autoRenew: options } : (options || {});
+  const autoRenew = opts.autoRenew ?? true;
+  const idempotencyKey = opts.idempotencyKey ? String(opts.idempotencyKey).trim() : '';
   const r = await fetch(`${BASE}/v1/plans/subscribe`, {
     method: 'POST',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      ...authHeaders(),
+      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+    },
     body: JSON.stringify({ tier, auto_renew: Boolean(autoRenew) }),
   });
   const j = await readJSON(r);
@@ -203,7 +211,7 @@ export async function cancelPlanAutoRenew() {
   const r = await fetch(`${BASE}/v1/plans/cancel`, {
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
-    body: JSON.stringify({ auto_renew: false }),
+    body: JSON.stringify({}),
   });
   const j = await readJSON(r);
   if (!r.ok) throwGatewayError(r, j, 'Could not update Wholesale Pass auto-renew.');

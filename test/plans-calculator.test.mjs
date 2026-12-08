@@ -8,76 +8,108 @@ import {
   WORKLOAD_PRESETS,
   blendedRatePerMillion,
   computeTokenPower,
+  formatBlendedUsd,
   formatCompactTokens,
 } from '../src/plans-page.mjs';
 
-test('agentic coding DeepSeek V4.1 Flash blended rates and token counts for Starter, Builder, Pro, Max', () => {
+test('exact rate card and model ID parity with billing rate table', () => {
+  const byApiId = Object.fromEntries(WHOLESALE_MODELS.map((m) => [m.apiId, m]));
+
+  assert.deepEqual(Object.keys(byApiId).sort(), [
+    'deepseek/deepseek-v4.1-flash',
+    'deepseek/deepseek-v4.1-flash-uncensored',
+    'qwen-4-35b-a3b-uncensored',
+  ]);
+
+  assert.deepEqual(byApiId['deepseek/deepseek-v4.1-flash'].payg, { in: 0.020, out: 0.120 });
+  assert.deepEqual(byApiId['deepseek/deepseek-v4.1-flash'].t1, { in: 0.016, out: 0.110 });
+  assert.deepEqual(byApiId['deepseek/deepseek-v4.1-flash'].t2, { in: 0.014, out: 0.105 });
+
+  assert.deepEqual(byApiId['deepseek/deepseek-v4.1-flash-uncensored'].payg, { in: 0.120, out: 0.480 });
+  assert.deepEqual(byApiId['deepseek/deepseek-v4.1-flash-uncensored'].t1, { in: 0.095, out: 0.440 });
+  assert.deepEqual(byApiId['deepseek/deepseek-v4.1-flash-uncensored'].t2, { in: 0.080, out: 0.420 });
+
+  assert.deepEqual(byApiId['qwen-4-35b-a3b-uncensored'].payg, { in: 0.120, out: 0.720 });
+  assert.deepEqual(byApiId['qwen-4-35b-a3b-uncensored'].t1, { in: 0.095, out: 0.450 });
+  assert.deepEqual(byApiId['qwen-4-35b-a3b-uncensored'].t2, { in: 0.082, out: 0.280 });
+});
+
+test('high-input 9:1 coding context DeepSeek V4.1 Flash token counts for Starter, Builder, Pro, Max', () => {
   const starter = computeTokenPower({
     tierId: 'starter',
     modelId: 'deepseek-v4.1-flash',
-    workloadId: 'agentic',
+    workloadId: 'coding',
   });
-  // 0.92 * 0.0035 + 0.05 * 0.016 + 0.03 * 0.110 = 0.00732 / 1M
-  assert.ok(Math.abs(starter.malibuBlendedPerM - 0.00732) < 1e-9);
-  assert.ok(Math.abs(starter.malibuTokens - (9 / 0.00732) * 1e6) < 1);
-  assert.equal(formatCompactTokens(starter.malibuTokens), '1.23B');
-  assert.equal(starter.bonusMonthlyTokens, 60_000_000);
+  // 0.90 * 0.016 + 0.10 * 0.110 = 0.0254 / 1M
+  assert.ok(Math.abs(starter.malibuBlendedPerM - 0.0254) < 1e-9);
+  assert.ok(Math.abs(starter.malibuTokens - (9 / 0.0254) * 1e6) < 1);
+  assert.equal(formatCompactTokens(starter.malibuTokens), '354M');
+  assert.equal(starter.bonusMonthlyTokens, 30_000_000);
 
   const builder = computeTokenPower({
     tierId: 'builder',
     modelId: 'deepseek-v4.1-flash',
-    workloadId: 'agentic',
+    workloadId: 'coding',
   });
-  // 0.92 * 0.003 + 0.05 * 0.014 + 0.03 * 0.105 = 0.00661 / 1M
-  assert.ok(Math.abs(builder.malibuBlendedPerM - 0.00661) < 1e-9);
-  assert.ok(Math.abs(builder.malibuTokens - (19 / 0.00661) * 1e6) < 1);
-  assert.equal(formatCompactTokens(builder.malibuTokens), '2.87B');
-  assert.equal(builder.bonusMonthlyTokens, 90_000_000);
-  assert.equal(formatCompactTokens(builder.totalWithBonusTokens), '2.96B');
+  // 0.90 * 0.014 + 0.10 * 0.105 = 0.0231 / 1M
+  assert.ok(Math.abs(builder.malibuBlendedPerM - 0.0231) < 1e-9);
+  assert.ok(Math.abs(builder.malibuTokens - (19 / 0.0231) * 1e6) < 1);
+  assert.equal(formatCompactTokens(builder.malibuTokens), '823M');
+  assert.equal(builder.bonusMonthlyTokens, 30_000_000);
+  assert.equal(formatCompactTokens(builder.totalWithBonusTokens), '853M');
 
   const pro = computeTokenPower({
     tierId: 'pro',
     modelId: 'deepseek-v4.1-flash',
-    workloadId: 'agentic',
+    workloadId: 'coding',
   });
-  assert.ok(Math.abs(pro.malibuBlendedPerM - 0.00661) < 1e-9);
-  assert.ok(Math.abs(pro.malibuTokens - (49 / 0.00661) * 1e6) < 1);
-  assert.equal(formatCompactTokens(pro.malibuTokens), '7.41B');
-  assert.equal(pro.bonusMonthlyTokens, 150_000_000);
-  assert.equal(formatCompactTokens(pro.totalWithBonusTokens), '7.56B');
+  assert.ok(Math.abs(pro.malibuBlendedPerM - 0.0231) < 1e-9);
+  assert.ok(Math.abs(pro.malibuTokens - (49 / 0.0231) * 1e6) < 1);
+  assert.equal(formatCompactTokens(pro.malibuTokens), '2.12B');
+  assert.equal(pro.bonusMonthlyTokens, 30_000_000);
+  assert.equal(formatCompactTokens(pro.totalWithBonusTokens), '2.15B');
 
   const max = computeTokenPower({
     tierId: 'max',
     modelId: 'deepseek-v4.1-flash',
-    workloadId: 'agentic',
+    workloadId: 'coding',
   });
-  assert.ok(Math.abs(max.malibuBlendedPerM - 0.00661) < 1e-9);
-  assert.ok(Math.abs(max.malibuTokens - (149 / 0.00661) * 1e6) < 1);
-  assert.equal(formatCompactTokens(max.malibuTokens), '22.5B');
-  assert.equal(max.bonusMonthlyTokens, 150_000_000);
-  assert.equal(formatCompactTokens(max.totalWithBonusTokens), '22.7B');
+  assert.ok(Math.abs(max.malibuBlendedPerM - 0.0231) < 1e-9);
+  assert.ok(Math.abs(max.malibuTokens - (149 / 0.0231) * 1e6) < 1);
+  assert.equal(formatCompactTokens(max.malibuTokens), '6.45B');
+  assert.equal(max.bonusMonthlyTokens, 30_000_000);
+  assert.equal(formatCompactTokens(max.totalWithBonusTokens), '6.48B');
 
-  // Boundless PAYG on DeepSeek V4.1 Flash agentic:
-  // 0.92 * 0.060 + 0.05 * 0.240 + 0.03 * 0.960 = 0.096 / 1M
-  assert.ok(Math.abs(builder.boundlessBlendedPerM - 0.096) < 1e-9);
-  assert.ok(builder.multiplier > 14 && builder.multiplier < 15);
+  // Boundless PAYG on DeepSeek V4.1 Flash 9:1 coding:
+  // 0.90 * 0.240 + 0.10 * 0.960 = 0.312 / 1M
+  assert.ok(Math.abs(builder.boundlessBlendedPerM - 0.312) < 1e-9);
+  assert.equal(formatCompactTokens(builder.boundlessTokens), '60.9M');
+  assert.equal(builder.multiplier.toFixed(1), '13.5');
 });
 
-test('standard chat (75% in / 25% out, 0% cache) token counts across all models and tiers', () => {
+test('standard 3:1 chat (75% prompt / 25% completion) token counts across all models and tiers', () => {
   const starterFlash = computeTokenPower({
     tierId: 'starter',
     modelId: 'deepseek-v4.1-flash',
-    workloadId: 'chat',
+    workloadId: 'standard',
   });
   // 0.75 * 0.016 + 0.25 * 0.110 = 0.0395 / 1M
   assert.ok(Math.abs(starterFlash.malibuBlendedPerM - 0.0395) < 1e-9);
   assert.ok(Math.abs(starterFlash.malibuTokens - (9 / 0.0395) * 1e6) < 1);
   assert.equal(formatCompactTokens(starterFlash.malibuTokens), '228M');
 
+  const starterUnc = computeTokenPower({
+    tierId: 'starter',
+    modelId: 'deepseek-v4.1-flash-uncensored',
+    workloadId: 'standard',
+  });
+  // 0.75 * 0.095 + 0.25 * 0.440 = 0.18125 / 1M
+  assert.ok(Math.abs(starterUnc.malibuBlendedPerM - 0.18125) < 1e-9);
+
   const builderUnc = computeTokenPower({
     tierId: 'builder',
     modelId: 'deepseek-v4.1-flash-uncensored',
-    workloadId: 'chat',
+    workloadId: 'standard',
   });
   // 0.75 * 0.080 + 0.25 * 0.420 = 0.165 / 1M
   assert.ok(Math.abs(builderUnc.malibuBlendedPerM - 0.165) < 1e-9);
@@ -87,29 +119,60 @@ test('standard chat (75% in / 25% out, 0% cache) token counts across all models 
   assert.ok(Math.abs(builderUnc.boundlessBlendedPerM - 0.420) < 1e-9);
   assert.ok(builderUnc.multiplier > 2.5);
 
+  const starterQwen = computeTokenPower({
+    tierId: 'starter',
+    modelId: 'qwen4-35b-uncensored',
+    workloadId: 'standard',
+  });
+  // 0.75 * 0.095 + 0.25 * 0.450 = 0.18375 / 1M
+  assert.ok(Math.abs(starterQwen.malibuBlendedPerM - 0.18375) < 1e-9);
+
   const proQwen = computeTokenPower({
     tierId: 'pro',
     modelId: 'qwen4-35b-uncensored',
-    workloadId: 'chat',
+    workloadId: 'standard',
   });
   // 0.75 * 0.082 + 0.25 * 0.280 = 0.1315 / 1M
   assert.ok(Math.abs(proQwen.malibuBlendedPerM - 0.1315) < 1e-9);
   assert.ok(Math.abs(proQwen.malibuTokens - (49 / 0.1315) * 1e6) < 1);
-  // Boundless PAYG: 0.75 * 0.072 + 0.25 * 0.432 = 0.162 / 1M (Malibu T2 beats Boundless on chat!)
+  // Boundless PAYG: 0.75 * 0.072 + 0.25 * 0.432 = 0.162 / 1M
   assert.ok(Math.abs(proQwen.boundlessBlendedPerM - 0.162) < 1e-9);
   assert.ok(proQwen.multiplier > 1.2);
 });
 
-test('tiers, models, and workloads invariants hold', () => {
+test('tiers, models, workloads, and SSR calculator parity invariants hold', () => {
   assert.equal(WHOLESALE_TIERS.length, 4);
   assert.deepEqual(WHOLESALE_TIERS.map((t) => t.priceUsd), [9, 19, 49, 149]);
   assert.equal(WHOLESALE_MODELS.length, 3);
   for (const w of Object.values(WORKLOAD_PRESETS)) {
-    assert.ok(Math.abs(w.cachedPct + w.uncachedPct + w.outputPct - 1) < 1e-9);
+    assert.ok(Math.abs(w.promptPct + w.completionPct - 1) < 1e-9);
   }
   assert.ok(
-    Math.abs(blendedRatePerMillion({ in: 0.1, out: 0.4, cached: 0.02 }, WORKLOAD_PRESETS.chat) - 0.175) < 1e-12,
+    Math.abs(blendedRatePerMillion({ in: 0.1, out: 0.4 }, WORKLOAD_PRESETS.standard) - 0.175) < 1e-12,
   );
+
+  // Verify static SSR numbers in plans/index.html match initial computeTokenPower() output (zero hydration flash).
+  const html = readFileSync(join(process.cwd(), 'plans/index.html'), 'utf8');
+  const initial = computeTokenPower({
+    tierId: 'builder',
+    modelId: 'deepseek-v4.1-flash',
+    workloadId: 'coding',
+  });
+  assert.ok(html.includes(`${formatCompactTokens(initial.malibuTokens)} tokens`));
+  assert.ok(html.includes(`${formatCompactTokens(initial.boundlessTokens)} tokens`));
+  assert.ok(html.includes(`${initial.multiplier.toFixed(1)}x more tokens on Malibu`));
+  assert.ok(html.includes(`${formatBlendedUsd(initial.malibuBlendedPerM)} / 1M blended`));
+  assert.ok(html.includes(`${formatBlendedUsd(initial.boundlessBlendedPerM)} / 1M blended`));
+  assert.ok(html.includes(`${formatCompactTokens(initial.totalWithBonusTokens)} total tokens`));
+  assert.ok(html.includes('qwen-4-35b-a3b-uncensored'));
+  assert.ok(!html.includes('qwen/qwen4-35b-a3b-uncensored'));
+
+  // Verify /plans/ routes all tier CTAs cleanly to /console/balance/?plan=<id> without direct POST subscribe.
+  for (const tier of WHOLESALE_TIERS) {
+    assert.ok(html.includes(`/console/balance/?plan=${tier.id}`));
+  }
+  const pageJs = readFileSync(join(process.cwd(), 'src/plans-page.mjs'), 'utf8');
+  assert.ok(!pageJs.includes('/v1/plans/subscribe'));
 });
 
 test('Wholesale Pass page and modules contain zero forbidden supplier terms', () => {
@@ -119,6 +182,8 @@ test('Wholesale Pass page and modules contain zero forbidden supplier terms', ()
     'src/plans.css',
     'src/plans-data.mjs',
     'src/plans-page.mjs',
+    'console/views/balance.js',
+    'console/api.js',
   ];
   for (const rel of files) {
     const content = readFileSync(join(process.cwd(), rel), 'utf8');
