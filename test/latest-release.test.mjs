@@ -129,6 +129,11 @@ test('isAcceptedMalibuDownload allows GitHub and versioned branded DMGs', () => 
   }), true);
   assert.equal(isAcceptedMalibuDownload({
     tag: TAG,
+    url: `https://github.com/MalibuAI/malibu-apple/releases/download/${TAG}/${DMG}`,
+    sha256: DMG_SHA,
+  }), true);
+  assert.equal(isAcceptedMalibuDownload({
+    tag: TAG,
     url: publicMalibuDownloadUrl(TAG),
     sha256: DMG_SHA,
   }), true);

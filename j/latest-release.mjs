@@ -8,6 +8,7 @@
 import { createHash } from 'node:crypto';
 
 const REPO = 'Augustas11/macprovider';
+const ALLOWED_REPOS = new Set(['Augustas11/macprovider', 'MalibuAI/malibu-apple']);
 export const LATEST_RELEASE_API_URL =
   `https://api.github.com/repos/${REPO}/releases/latest`;
 
@@ -22,8 +23,19 @@ const TRUSTED_DOWNLOAD_HOSTS = new Set([
   'release-assets.githubusercontent.com',
 ]);
 
-function githubDownloadBase(tag) {
-  return `https://github.com/${REPO}/releases/download/${tag}/`;
+function githubDownloadBase(tag, repo = REPO) {
+  return `https://github.com/${repo}/releases/download/${tag}/`;
+}
+
+function resolveReleaseBase(tag, assets) {
+  for (const candidateRepo of ALLOWED_REPOS) {
+    const candidateBase = githubDownloadBase(tag, candidateRepo);
+    const dmgAsset = dmgNameForTag(tag);
+    if (assets.get(dmgAsset)?.browser_download_url === candidateBase + dmgAsset) {
+      return candidateBase;
+    }
+  }
+  return githubDownloadBase(tag);
 }
 
 function dmgNameForTag(tag) {
@@ -134,8 +146,8 @@ export function bindLatestMalibuRelease(release, checksumText, provenance) {
   }
 
   const dmgAsset = dmgNameForTag(tag);
-  const base = githubDownloadBase(tag);
   const assets = assetMap(release);
+  const base = resolveReleaseBase(tag, assets);
   for (const name of [dmgAsset, CHECKSUM_ASSET, PROVENANCE_ASSET]) {
     if (!assets.has(name)) {
       throw new Error(`latest-release is missing ${name}`);
@@ -161,7 +173,7 @@ export function bindLatestMalibuRelease(release, checksumText, provenance) {
   }
   if (
     provenance?.schema_version !== 1
-    || provenance.repository !== REPO
+    || !ALLOWED_REPOS.has(provenance.repository)
     || provenance.commit !== release.target_commitish
     || provenance.tag !== tag
     || provenance.prerelease !== false
@@ -191,8 +203,8 @@ export async function resolveLatestMalibuRelease(fetchImpl = fetch) {
   if (typeof tag !== 'string' || !TAG_RE.test(tag)) {
     throw new Error('latest-release tag is not a Malibu version');
   }
-  const base = githubDownloadBase(tag);
   const assets = assetMap(release);
+  const base = resolveReleaseBase(tag, assets);
   const checksumMeta = assets.get(CHECKSUM_ASSET);
   const checksumSigMeta = assets.get(CHECKSUM_SIG_ASSET);
   const provenanceMeta = assets.get(PROVENANCE_ASSET);

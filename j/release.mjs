@@ -29,7 +29,7 @@ export const MALIBU_DOWNLOAD_URL =
 const TAG_RE = /^v\d+\.\d+\.\d+$/;
 const SHA256_RE = /^[0-9a-f]{64}$/;
 const GITHUB_DOWNLOAD_PATH =
-  /^\/Augustas11\/macprovider\/releases\/download\/(v\d+\.\d+\.\d+)\/Malibu-\1\.dmg$/;
+  /^\/(?:Augustas11\/macprovider|MalibuAI\/malibu-apple)\/releases\/download\/(v\d+\.\d+\.\d+)\/Malibu-\1\.dmg$/;
 const BRANDED_DOWNLOAD_PATH = /^\/Malibu-(v\d+\.\d+\.\d+)\.dmg$/;
 
 export function publicMalibuDownloadUrl(tag = MALIBU_RELEASE_TAG) {
