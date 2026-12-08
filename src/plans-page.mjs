@@ -77,7 +77,7 @@ function initCalculator() {
     }
     if (boundlessEquivEl) {
       const equivDollars = Math.round(res.boundlessEquivUsd).toLocaleString('en-US');
-      boundlessEquivEl.textContent = `$${equivDollars} worth on Boundless for $${res.budgetUsd}`;
+      boundlessEquivEl.textContent = `$${equivDollars} worth at market PAYG for $${res.budgetUsd}`;
     }
     if (creditBudgetEl) {
       creditBudgetEl.textContent = `$${res.budgetUsd} non-expiring universal credits`;
@@ -96,11 +96,11 @@ function initCalculator() {
     if (footnoteEl) {
       const promptPct = Math.round(res.workload.promptPct * 100);
       const completionPct = Math.round(res.workload.completionPct * 100);
-      footnoteEl.textContent = `${promptPct}% prompt / ${completionPct}% completion on ${res.model.name} (${res.model.apiId}). Credit-purchased wholesale tokens only; 100% of deposit stays spendable forever.`;
+      footnoteEl.textContent = `${promptPct}% prompt / ${completionPct}% completion on ${res.model.name} (${res.model.apiId}). Credit-purchased plan tokens only; 100% of deposit stays spendable forever.`;
     }
     if (ctaEl) {
       ctaEl.setAttribute('href', `/console/balance/?plan=${encodeURIComponent(res.tier.id)}`);
-      ctaEl.textContent = `Activate ${res.tier.shortName} ($${res.budgetUsd}) →`;
+      ctaEl.textContent = `Get ${res.tier.shortName} ($${res.budgetUsd}) →`;
     }
   };
 
