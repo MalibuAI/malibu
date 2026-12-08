@@ -360,6 +360,60 @@
   margin: 0;
 }
 
+/* ── WHY MALIBU (Influencer & Creator Talking Points) ── */
+.aff-why-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.aff-why-card {
+  background: var(--ink-blue);
+  border: 1px solid var(--ice-white-12);
+  border-radius: 16px;
+  padding: clamp(24px, 3vw, 30px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.aff-why-tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--malibu-gold);
+}
+
+.aff-why-title {
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--ice-white);
+  margin: 0;
+}
+
+.aff-why-body {
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ice-white-82);
+  margin: 0;
+}
+
+.aff-why-stat {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--ice-white-10);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--sunset-coral-text);
+}
+
 /* ── INTERACTIVE PAYOUT CALCULATOR (1.15fr / 0.85fr overflow-proof split) ── */
 .aff-calc-shell {
   background: var(--ink-blue);
@@ -951,6 +1005,10 @@
   }
 
   .aff-tiers-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .aff-why-grid {
     grid-template-columns: 1fr;
   }
 
