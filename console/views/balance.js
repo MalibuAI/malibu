@@ -495,11 +495,11 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
 
     const expiryEl = el('pass-expiry');
     if (isActive && formattedDate) {
-      expiryEl.textContent = `Active 30-day Wholesale Pass through ${formattedDate}. Each renewal or upgrade commits a fresh Base USDC deposit ($9/$19/$49/$149); previously committed balance stays spendable forever and does not fund a new 30-day cycle (auto-renew preference: ${autoRenew ? 'on' : 'off'}).`;
+      expiryEl.textContent = `Active 30-day Wholesale Pass through ${formattedDate} (manual renewal, no auto-charge). Each deposited Base USDC dollar can be committed to one 30-day pass; previously committed balance stays spendable forever.`;
     } else if (isActive) {
-      expiryEl.textContent = `Active 30-day Wholesale Pass. Each renewal or upgrade commits a fresh Base USDC deposit ($9/$19/$49/$149); previously committed balance stays spendable forever and does not fund a new 30-day cycle (auto-renew preference: ${autoRenew ? 'on' : 'off'}).`;
+      expiryEl.textContent = 'Active 30-day Wholesale Pass (manual renewal, no auto-charge). Each deposited Base USDC dollar can be committed to one 30-day pass; previously committed balance stays spendable forever.';
     } else {
-      expiryEl.textContent = '30-day Wholesale Pass. Each activation or upgrade commits a fresh Base USDC deposit ($9/$19/$49/$149); 100% remains spendable as non-expiring universal credits, and previously committed balance stays spendable forever without funding a new 30-day cycle.';
+      expiryEl.textContent = '30-day Wholesale Pass (manual renewal, no auto-charge). Each deposited Base USDC dollar can be committed to one 30-day pass ($9/$19/$49/$149) and 100% remains spendable forever as universal credits.';
     }
 
     const bonusEl = el('pass-bonus');
@@ -528,7 +528,6 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
           : isActive && tier.priceUsd > activePrice
             ? `Upgrade ($${tier.priceUsd} / 30d)`
             : `Activate ($${tier.priceUsd} / 30d)`;
-      const extraNote = tier.id === 'max' ? ' · Direct founder support' : '';
       return `
         <div class="pass-tier-card ${current ? 'is-active' : ''} ${lowerTier ? 'is-included' : ''} ${requested ? 'is-requested' : ''}">
           <div class="pass-tier-head">
@@ -536,7 +535,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
             <span class="badge ${current ? 'pro' : ''}">${esc(badgeLabel)}</span>
           </div>
           <div class="pass-tier-price">$${tier.priceUsd}<span style="font-size:11px;color:rgba(250,251,255,0.55);font-weight:400;"> / 30d</span></div>
-          <div class="pass-tier-desc">$${tier.creditsUsd} non-expiring universal credits · ${esc(tier.rateTierLabel)}${esc(extraNote)}</div>
+          <div class="pass-tier-desc">$${tier.creditsUsd} non-expiring universal credits · ${esc(tier.rateTierLabel)}</div>
           <button type="button" class="btn ${current || lowerTier ? 'ghost' : ''} sm" data-pass-subscribe="${esc(tier.id)}" ${disabled ? 'disabled' : ''}>${esc(ctaLabel)}</button>
         </div>`;
     }).join('');
@@ -963,7 +962,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         : `plan_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
       setPlanBusy(true);
       sayPass(`Activating ${tierObj?.name || tierId}…`);
-      subscribePlan(tierId, { autoRenew: true, idempotencyKey })
+      subscribePlan(tierId, { autoRenew: false, idempotencyKey })
         .then(async (res) => {
           pendingConfirmTierId = '';
           clearRequestedPlan();
