@@ -834,17 +834,12 @@ function renderPricingRow(item, opts = {}) {
     : (item.status === 'busy' ? '<span class="pricing-busy-dot" title="Slots busy" aria-label="Slots busy"></span>' : '');
   const shield = item.tee ? teeShieldSvg() : '';
 
-  const contextText = item.maxContextTokens ? compactNum(item.maxContextTokens) : '—';
-  const poolBase = item.source === 'apple_silicon'
-    ? (item.smallestMacGb ? `Apple Silicon (${item.smallestMacGb} GB+)` : 'Apple Silicon')
-    : (item.tee ? 'NVIDIA TEE' : 'Router');
-  const poolText = item.modality && item.modality !== 'text'
-    ? `${poolBase} · ${item.modality[0].toUpperCase()}${item.modality.slice(1)}`
-    : poolBase;
-
-  const discountCell = item.price?.discountPct > 0
-    ? `<span class="pricing-discount-sale">${item.price.discountPct}% off</span>`
-    : '<span class="pricing-price-muted">—</span>';
+  const mod = item.modality || 'text';
+  const modalityIcons = mod === 'image'
+    ? '<span class="pricing-mod-badge" title="Image generation"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5" stroke="currentColor" stroke-width="1.3"/><circle cx="5.5" cy="6.5" r="1.1" fill="currentColor"/><path d="M3.5 11.5L7 8l2.5 2.5 1.8-1.8 1.7 2.8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'
+    : mod === 'video'
+      ? '<span class="pricing-mod-badge" title="Video generation"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="3.5" width="9" height="9" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M11 6.5l3-1.8v6.6l-3-1.8" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg></span>'
+      : '<span class="pricing-mod-badge" title="Text">T</span>';
 
   return `<tr class="${escapeHtml(rowClass)}"`
     + (filterTags ? ` data-route-tags="${escapeHtml(filterTags)}"` : '')
@@ -882,9 +877,7 @@ function renderPricingRow(item, opts = {}) {
     + `<td class="pricing-cell-num" data-label="Input">${inputCell}</td>`
     + `<td class="pricing-cell-num" data-label="Output">${outputCell}</td>`
     + `<td class="pricing-cell-num" data-label="Cached input">${cachedCell}</td>`
-    + `<td class="pricing-cell-num pricing-cell-ctx" data-label="Context">${escapeHtml(contextText)}</td>`
-    + `<td class="pricing-cell-meta" data-label="Pool">${escapeHtml(poolText)}</td>`
-    + `<td class="pricing-cell-num pricing-cell-discount" data-label="Discount">${discountCell}</td>`
+    + `<td class="pricing-cell-num pricing-cell-mod" data-label="Modalities">${modalityIcons}</td>`
     + `<td class="pricing-cell-action"><a class="pricing-row-chevron" href="${escapeHtml(pageHref)}" aria-label="View ${escapeHtml(item.name)} details">›</a></td>`
     + `</tr>`;
 }
@@ -894,7 +887,7 @@ export function renderHomeModelRows(routability, rateCard, routerStats = null) {
   const hasPricedRows = allLive.some((it) => it.price != null);
   const rows = hasPricedRows ? allLive.filter((it) => it.price != null) : allLive;
   if (!rows.length) {
-    return '<tr class="home-models-empty-row"><td colspan="8" class="home-models-empty-cell">No model is taking network requests at this moment. Macs join and leave through the day; <a href="/network/">see the live network</a>.</td></tr>';
+    return '<tr class="home-models-empty-row"><td colspan="6" class="home-models-empty-cell">No model is taking network requests at this moment. Macs join and leave through the day; <a href="/network/">see the live network</a>.</td></tr>';
   }
   return rows.map((item) => {
     const filterTags = [

@@ -291,51 +291,6 @@
     </div>
   </section>
 
-  <!-- ============ LIVE POOL CAPACITY & ROUTER HEALTH ============ -->
-  <section class="net-health-section" data-health-panel data-state="loading">
-    <div class="net-health-inner">
-      <div class="net-health-head">
-        <div>
-          <h2 class="net-health-title" style="margin-top: 0;">Live pool capacity &amp; router health.</h2>
-        </div>
-        <div class="net-health-head-actions" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
-          <div class="net-health-status" data-health-status>Loading live capacity…</div>
-          <a href="/models/" class="home-btn home-btn-ghost">All models &amp; pricing →</a>
-        </div>
-      </div>
-
-      <div class="net-health-summary">
-        <div class="net-health-summary-main">
-          <span class="net-state-chip" data-health-state>Unknown</span>
-          <strong data-health-routable>Checking availability</strong>
-          <span data-health-freshness>Awaiting first snapshot</span>
-          <span class="net-health-slots-pill" data-health-slots></span>
-        </div>
-      </div>
-
-      <div class="net-capacity-grid">
-        <div class="net-capacity-col">
-          <div class="net-chart-eyebrow" style="margin-bottom:12px;">Apple Silicon warm slot capacity</div>
-          <div class="net-health-slots-list" data-health-slots-list aria-live="polite"></div>
-          <div class="net-health-empty" data-health-slots-empty hidden>No warm Apple Silicon slots are active right now.</div>
-        </div>
-
-        <aside class="net-router-health-card" data-router-health aria-live="polite">
-          <div class="net-chart-eyebrow">Malibu Router &amp; TEE traffic (24h)</div>
-          <p style="margin:8px 0 0;font-size:13.5px;color:rgba(250,251,255,0.72);">Loading live router telemetry…</p>
-        </aside>
-      </div>
-
-      <details class="net-health-method">
-        <summary>Methodology</summary>
-        <div class="net-health-method-body">
-          <span data-health-method-version>SPEC-017 public projection + Malibu Router feed</span>
-          <p data-health-method-copy>Apple Silicon slot availability reflects real-time coordinator capacity across warm Mac nodes. Router metrics track 24h traffic across text, image, and video endpoints; visit the Models page for the complete model catalog and USD pricing.</p>
-        </div>
-      </details>
-    </div>
-  </section>
-
   <!-- ============ SEASON 1 LEADERBOARD ============ -->
   <section id="genesis-leaderboard" class="net-genesis-section" data-genesis-panel data-state="loading">
     <div style="position: relative; max-width: 1240px; margin: 0 auto;">

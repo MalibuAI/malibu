@@ -424,7 +424,8 @@ test('pricing catalog and /models/ page surface real USD pricing without linking
   const promoTable = renderPricingTable({ models: [] }, promoRateCard, null);
   assert.match(promoTable, /pricing-price-orig">\$1\.50<\/s>/);
   assert.match(promoTable, /pricing-price-sale">\$2\.50<\/span>/);
-  assert.match(promoTable, /pricing-discount-sale">17% off<\/span>/);
+  assert.match(promoTable, /pricing-cell-mod" data-label="Modalities"/);
+  assert.doesNotMatch(promoTable, /data-label="(Pool|Discount|Context)"/);
 });
 
 test('deepseek-v4.1-flash-uncensored-tee keeps its own TEE price and router models are classified as router', () => {
