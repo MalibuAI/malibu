@@ -343,8 +343,8 @@ test('network/index.html, network/flop/index.html, vite.config.js, and console F
   const netHtml = readFileSync(join(root, 'network', 'index.html'), 'utf8');
   assert.doesNotMatch(netHtml, /data-leaderboard-tab=/);
   assert.doesNotMatch(netHtml, /id="flop-leaderboard"/);
-  assert.match(netHtml, /data-genesis-filter="flop"/);
-  assert.match(netHtml, /data-genesis-filter="unclaimed"/);
+  assert.doesNotMatch(netHtml, /data-genesis-filter=/);
+  assert.match(netHtml, /data-genesis-more-toggle/);
   assert.match(netHtml, /2× Malibu routing priority/);
   assert.match(netHtml, /5× active points/);
   assert.match(netHtml, /data-flop-claim-modal/);
@@ -353,8 +353,13 @@ test('network/index.html, network/flop/index.html, vite.config.js, and console F
   assert.match(netHtml, /flop_miner_opt_out_v1/);
   assert.doesNotMatch(netHtml, /\b(macprovider|streamvc|passive income|guaranteed yield|guaranteed return|ROI|Vampire Upgrade)\b/i);
 
+  const netJs = readFileSync(join(root, 'src', 'network.js'), 'utf8');
+  assert.match(netJs, /flop-catalog\.firstset\.xyz\/v1\/snapshot\.json/);
+  assert.match(netJs, /normalizeFlopCatalogSnapshot\(/);
+  assert.match(netJs, /mergeUnifiedFlopMiners\(/);
+
   const flopHtml = readFileSync(join(root, 'network', 'flop', 'index.html'), 'utf8');
-  assert.match(flopHtml, /\/network\/\?filter=flop#genesis-leaderboard/);
+  assert.match(flopHtml, /\/network\/#genesis-leaderboard/);
   assert.match(flopHtml, /https:\/\/malibu\.tech\/network\/flop\//);
   assert.match(flopHtml, /og:title/);
   assert.match(flopHtml, /twitter:card/);
