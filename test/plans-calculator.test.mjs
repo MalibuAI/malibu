@@ -18,7 +18,7 @@ test('exact rate card and model ID parity with billing rate table', () => {
   assert.deepEqual(Object.keys(byApiId).sort(), [
     'deepseek/deepseek-v4.1-flash',
     'deepseek/deepseek-v4.1-flash-uncensored',
-    'qwen-4-35b-a3b-uncensored',
+    'qwen/qwen-4-35b-a3b-uncensored',
   ]);
 
   assert.deepEqual(byApiId['deepseek/deepseek-v4.1-flash'].payg, { in: 0.020, out: 0.120 });
@@ -29,9 +29,9 @@ test('exact rate card and model ID parity with billing rate table', () => {
   assert.deepEqual(byApiId['deepseek/deepseek-v4.1-flash-uncensored'].t1, { in: 0.095, out: 0.440 });
   assert.deepEqual(byApiId['deepseek/deepseek-v4.1-flash-uncensored'].t2, { in: 0.080, out: 0.420 });
 
-  assert.deepEqual(byApiId['qwen-4-35b-a3b-uncensored'].payg, { in: 0.120, out: 0.720 });
-  assert.deepEqual(byApiId['qwen-4-35b-a3b-uncensored'].t1, { in: 0.095, out: 0.450 });
-  assert.deepEqual(byApiId['qwen-4-35b-a3b-uncensored'].t2, { in: 0.082, out: 0.280 });
+  assert.deepEqual(byApiId['qwen/qwen-4-35b-a3b-uncensored'].payg, { in: 0.120, out: 0.720 });
+  assert.deepEqual(byApiId['qwen/qwen-4-35b-a3b-uncensored'].t1, { in: 0.095, out: 0.450 });
+  assert.deepEqual(byApiId['qwen/qwen-4-35b-a3b-uncensored'].t2, { in: 0.082, out: 0.280 });
 });
 
 test('high-input 9:1 coding context DeepSeek V4.1 Flash credit-only token counts for Starter, Builder, Pro, Max', () => {
@@ -171,7 +171,7 @@ test('tiers, models, workloads, and SSR calculator parity invariants hold', () =
   assert.ok(!html.includes('1M/day free pool'));
   assert.ok(!html.includes('every Base USDC top-up'));
   assert.ok(!html.includes('all open-weight models'));
-  assert.ok(html.includes('qwen-4-35b-a3b-uncensored'));
+  assert.ok(html.includes('qwen/qwen-4-35b-a3b-uncensored'));
   assert.ok(html.includes('deepseek/deepseek-v4.1-flash-uncensored-tee'));
   assert.ok(!html.includes('qwen/qwen4-35b-a3b-uncensored'));
 
@@ -195,7 +195,7 @@ test('tiers, models, workloads, and SSR calculator parity invariants hold', () =
   for (const slug of [
     'deepseek/deepseek-v4.1-flash',
     'deepseek/deepseek-v4.1-flash-uncensored',
-    'qwen-4-35b-a3b-uncensored',
+    'qwen/qwen-4-35b-a3b-uncensored',
     'deepseek/deepseek-v4.1-flash-uncensored-tee',
   ]) {
     assert.ok(!heroSection.includes(slug), `Raw API slug "${slug}" should not appear in hero/cards`);
@@ -213,7 +213,7 @@ test('tiers, models, workloads, and SSR calculator parity invariants hold', () =
   assert.ok(balanceJs.includes('plan_idempotency_conflict'));
 });
 
-test('Wholesale Pass page and modules contain zero forbidden supplier terms', () => {
+test('Malibu Plans page and modules contain zero forbidden supplier terms', () => {
   const forbidden = /\b(partner|partners|upstream|reseller|third-party|third parties|openrouter|chutes|phala|venice)\b/i;
   const files = [
     'plans/index.html',

@@ -219,7 +219,7 @@ const OFFICIAL_PHASE_A_ROUTER_RATES = Object.freeze({
     completion_rate_per_mtok: 1600000,
     prompt_cache_hit_rate_per_mtok: 100000,
   },
-  'qwen-4-35b-a3b-uncensored': {
+  'qwen/qwen-4-35b-a3b-uncensored': {
     prompt_rate_per_mtok: 120000,
     completion_rate_per_mtok: 720000,
     prompt_cache_hit_rate_per_mtok: 30000,
@@ -235,8 +235,8 @@ const ROUTER_CANONICAL_ALIASES = Object.freeze({
   'glm-5.3-abliterated': { canonicalSlug: 'zai-org/glm-5.3-uncensored', name: 'GLM 5.3 Uncensored' },
   'kimi-k3.1-pro-uncensored': { canonicalSlug: 'moonshotai/kimi-k3.1-pro-uncensored', name: 'Kimi K3.1 Pro Uncensored' },
   'kimi-k3.1-pro-abliterated': { canonicalSlug: 'moonshotai/kimi-k3.1-pro-uncensored', name: 'Kimi K3.1 Pro Uncensored' },
-  'qwen-4-35b-a3b-uncensored': { canonicalSlug: 'qwen-4-35b-a3b-uncensored', name: 'Qwen 4 35B A3B Uncensored' },
-  'qwen-4-35b-a3b-abliterated': { canonicalSlug: 'qwen-4-35b-a3b-uncensored', name: 'Qwen 4 35B A3B Uncensored' },
+  'qwen-4-35b-a3b-uncensored': { canonicalSlug: 'qwen/qwen-4-35b-a3b-uncensored', name: 'Qwen 4 35B A3B Uncensored' },
+  'qwen-4-35b-a3b-abliterated': { canonicalSlug: 'qwen/qwen-4-35b-a3b-uncensored', name: 'Qwen 4 35B A3B Uncensored' },
 });
 
 // Price of one model from the public rate card, in USD per 1M tokens. Uses the
@@ -265,13 +265,20 @@ export function findCatalogItemBySlug(items, slug) {
   const raw = decodeURIComponent(String(slug || '')).trim().toLowerCase().replace(/^\/+|\/+$/g, '');
   if (!raw) return null;
   const norm = modelPageSlug(raw);
+  const canonical = canonicalCatalogId(raw);
+  const canonicalNorm = canonical ? modelPageSlug(canonical) : norm;
   return list.find((it) => {
+    const idLower = String(it.id || '').toLowerCase();
+    const serveLower = String(it.serveId || '').toLowerCase();
     const idSlug = modelPageSlug(it.id);
     const serveSlug = modelPageSlug(it.serveId);
     return idSlug === norm
       || serveSlug === norm
-      || String(it.id || '').toLowerCase() === raw
-      || String(it.serveId || '').toLowerCase() === raw;
+      || idSlug === canonicalNorm
+      || serveSlug === canonicalNorm
+      || idLower === raw
+      || serveLower === raw
+      || (canonical && (idLower === canonical || serveLower === canonical));
   }) || null;
 }
 
@@ -308,12 +315,16 @@ export function listPrice(rateCard, slug) {
   if (!slug) return null;
   const rows = rateCard?.rows || {};
   const lower = slug.toLowerCase();
-  const bare = slug.replace(/^[^/]+\//, '');
+  const bare = lower.replace(/^[^/]+\//, '');
   const alias = ROUTER_CANONICAL_ALIASES[lower];
+  const aliasSlug = alias?.canonicalSlug?.toLowerCase();
+  const aliasBare = aliasSlug ? aliasSlug.replace(/^[^/]+\//, '') : '';
   const row = rows[slug]
+    || rows[lower]
+    || rows[slug.replace(/^[^/]+\//, '')]
     || rows[bare]
     || rows[bare.replace(/^google-/, '')]
-    || (alias ? rows[alias.canonicalSlug] : null)
+    || (alias ? (rows[alias.canonicalSlug] || rows[aliasSlug] || rows[aliasBare]) : null)
     || OFFICIAL_PHASE_A_ROUTER_RATES[lower]
     || (alias ? OFFICIAL_PHASE_A_ROUTER_RATES[alias.canonicalSlug] : null);
   if (!row) return null;
@@ -580,19 +591,29 @@ export function buildPricingCatalog({ routability, routerStats, rateCard } = {})
     if (slug === 'default') continue;
     const lower = slug.toLowerCase();
     const canon = canonicalPricingKey(slug);
-    if (seenKeys.has(lower) || seenKeys.has(canon)) continue;
+    const displaySlug = ROUTER_CANONICAL_ALIASES[lower]?.canonicalSlug || slug;
+    const displayLower = displaySlug.toLowerCase();
+    const displayCanon = canonicalPricingKey(displaySlug);
+    if (
+      seenKeys.has(lower)
+      || seenKeys.has(canon)
+      || seenKeys.has(displayLower)
+      || seenKeys.has(displayCanon)
+    ) continue;
     seenKeys.add(lower);
     seenKeys.add(canon);
+    seenKeys.add(displayLower);
+    seenKeys.add(displayCanon);
 
-    const price = listPrice(rateCard, slug);
-    const kind = /uncensored|abliterated|dolphin/i.test(slug) ? 'uncensored' : 'stock';
-    const isAppleMlx = Boolean(catalogEntryFor(slug)) || /-mlx\b/i.test(slug);
-    const isTee = /-tee$/i.test(slug);
+    const price = listPrice(rateCard, slug) || listPrice(rateCard, displaySlug);
+    const kind = /uncensored|abliterated|dolphin/i.test(displaySlug) ? 'uncensored' : 'stock';
+    const isAppleMlx = Boolean(catalogEntryFor(displaySlug)) || /-mlx\b/i.test(displaySlug);
+    const isTee = /-tee$/i.test(displaySlug);
     const source = isAppleMlx ? 'apple_silicon' : 'router';
     items.push({
-      id: slug,
-      serveId: slug,
-      name: modelDisplayName(slug),
+      id: displaySlug,
+      serveId: displaySlug,
+      name: modelDisplayName(displaySlug),
       source,
       kind,
       tee: isTee,

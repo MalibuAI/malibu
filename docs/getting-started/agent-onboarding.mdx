@@ -27,7 +27,7 @@ For API buyers and agent builders, the skill configures your client directly aga
 * **Auth:** Use an API key from [malibu.tech/console/keys/](https://malibu.tech/console/keys/) (1-click Phantom/EVM wallet or GitHub sign-in, 1M free tokens/day) or mint a headless key via x402 (`POST /v1/balance/account`).
 * **OpenAI SDK:** Point `base_url` at `https://api.malibu.tech/v1` for `/v1/chat/completions` and `/v1/responses`.
 * **Anthropic SDK:** Point `base_url` at `https://api.malibu.tech` for `/v1/messages` (supports live Claude models as well as uncensored and open-weight models).
-* **Model discovery:** Query `GET /v1/models` (authenticated) or `GET /v1/stats/router.json` (public) for the 52+ routed models across Confidential TEE, frontier, and Apple Silicon pools.
+* **Model discovery:** Query `GET /v1/models` (authenticated) for live callable models, or `GET /v1/stats/router.json` (public) for router stats across Confidential TEE, frontier, and Apple Silicon pools.
 * **Tool loops:** Validate every emitted tool call before running it ([Buyer-side validation](/agentic/buyer-side-validation)). Full SDK patterns: [Using Malibu with the OpenAI SDK](/guides/openai-sdk) and [Tool calling](/agentic/tool-calling).
 
 ## Discovery and safety guarantees

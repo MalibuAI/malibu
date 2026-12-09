@@ -172,12 +172,12 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
 
     <section class="panel wholesale-pass-panel" data-pass-panel hidden aria-labelledby="pass-title">
       <div class="billing-col-head">
-        <h2 id="pass-title">Wholesale Pass</h2>
-        <span class="badge" data-pass-badge>No active pass</span>
+        <h2 id="pass-title">Malibu Plans</h2>
+        <span class="badge" data-pass-badge>No active plan</span>
       </div>
       <div class="pass-meta-row" data-pass-meta>
         <div class="pass-meta-items">
-          <span data-pass-expiry>30-day Wholesale Pass. Each activation, renewal, or upgrade commits a fresh Base USDC deposit ($9/$19/$49/$149); 100% remains spendable as non-expiring universal credits.</span>
+          <span data-pass-expiry>30-day Malibu Plan. Each activation, renewal, or upgrade commits a fresh Base USDC deposit ($9/$19/$49/$149); 100% remains spendable as non-expiring universal credits.</span>
           <span data-pass-bonus></span>
         </div>
         <div class="row" style="margin:0;">
@@ -186,7 +186,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         </div>
       </div>
       <div class="pass-tier-grid" data-pass-grid></div>
-      <div class="pass-confirm-bar" data-pass-confirm hidden role="region" aria-label="Confirm Wholesale Pass activation">
+      <div class="pass-confirm-bar" data-pass-confirm hidden role="region" aria-label="Confirm Malibu Plan activation">
         <div class="pass-confirm-copy" data-pass-confirm-copy></div>
         <div class="pass-confirm-actions">
           <button type="button" class="btn sm" data-pass-confirm-submit>Confirm</button>
@@ -499,11 +499,11 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
 
     const expiryEl = el('pass-expiry');
     if (isActive && formattedDate) {
-      expiryEl.textContent = `Active 30-day Wholesale Pass through ${formattedDate} (manual renewal, no auto-charge). Each deposited Base USDC dollar can be committed to one 30-day pass; previously committed balance stays spendable forever.`;
+      expiryEl.textContent = `Active 30-day Malibu Plan through ${formattedDate} (manual renewal, no auto-charge). Each deposited Base USDC dollar can be committed to one 30-day plan; previously committed balance stays spendable forever.`;
     } else if (isActive) {
-      expiryEl.textContent = 'Active 30-day Wholesale Pass (manual renewal, no auto-charge). Each deposited Base USDC dollar can be committed to one 30-day pass; previously committed balance stays spendable forever.';
+      expiryEl.textContent = 'Active 30-day Malibu Plan (manual renewal, no auto-charge). Each deposited Base USDC dollar can be committed to one 30-day plan; previously committed balance stays spendable forever.';
     } else {
-      expiryEl.textContent = '30-day Wholesale Pass (manual renewal, no auto-charge). Each deposited Base USDC dollar can be committed to one 30-day pass ($9/$19/$49/$149) and 100% remains spendable forever as universal credits.';
+      expiryEl.textContent = '30-day Malibu Plan (manual renewal, no auto-charge). Each deposited Base USDC dollar can be committed to one 30-day plan ($9/$19/$49/$149) and 100% remains spendable forever as universal credits.';
     }
 
     const bonusEl = el('pass-bonus');
@@ -984,7 +984,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
           const serverTierId = String(res?.subscription?.tier || '').trim().toLowerCase();
           const activeTierLabel = serverTierId
             ? (WHOLESALE_TIERS.find((t) => t.id === serverTierId)?.name || serverTierId)
-            : (tierObj?.name || 'Wholesale Pass');
+            : (tierObj?.name || 'Malibu Plan');
           sayPass(`${activeTierLabel} active. 100% of your committed deposit remains spendable as non-expiring universal credits.`);
           toast?.(`${activeTierLabel} activated.`);
           await refreshAll();
@@ -1005,16 +1005,16 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
             pendingConfirmTierId = '';
             pendingIdempotencyKey = '';
             if (err?.code === 'plan_downgrade_not_allowed') {
-              sayPass('Cannot downgrade while a higher Wholesale Pass tier is active.', true);
+              sayPass('Cannot downgrade while a higher Malibu Plan tier is active.', true);
             } else if (err?.code === 'plan_already_active') {
-              sayPass(`${tierObj?.name || 'This Wholesale Pass'} is already active on your account.`, true);
+              sayPass(`${tierObj?.name || 'This Malibu Plan'} is already active on your account.`, true);
             } else if (err?.code === 'plan_idempotency_conflict') {
-              sayPass('Activation request conflicted with a previous attempt. Refresh your pass status and try again.', true);
+              sayPass('Activation request conflicted with a previous attempt. Refresh your plan status and try again.', true);
             } else {
-              sayPass(err?.message || 'Wholesale Pass cannot be updated right now.', true);
+              sayPass(err?.message || 'Malibu Plan cannot be updated right now.', true);
             }
           } else {
-            sayPass(err?.message || 'Could not activate Wholesale Pass.', true);
+            sayPass(err?.message || 'Could not activate Malibu Plan.', true);
           }
           setPlanBusy(false);
         });
@@ -1029,8 +1029,8 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
           clearRequestedPlan();
           planInFlight = false;
           paintPlan(res);
-          sayPass('Auto-renew preference turned off. Your 30-day Wholesale Pass stays active until period end and all credits never expire.');
-          toast?.('Wholesale Pass auto-renew turned off.');
+          sayPass('Auto-renew preference turned off. Your 30-day Malibu Plan stays active until period end and all credits never expire.');
+          toast?.('Malibu Plan auto-renew turned off.');
           await refreshAll();
         })
         .catch((err) => {

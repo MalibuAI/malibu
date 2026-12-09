@@ -1,6 +1,7 @@
 import { authMode, ensureDemoToken, getStatus, getRateCard, listModels, formatTokenCount } from '../api.js';
 import {
   buildPricingCatalog,
+  canonicalCatalogId,
   modelFamilyBadge,
   modelPageHref,
   unifiedModelMatchesFilter,
@@ -139,16 +140,23 @@ export function mount(root, { navigate, esc, toast }) {
         getStatus().catch(() => null),
         listModels().catch(() => null),
       ]);
+      const addVisionId = (id) => {
+        const raw = String(id || '').trim().toLowerCase();
+        if (!raw) return;
+        visionIds.add(raw);
+        const canon = canonicalCatalogId(raw);
+        if (canon) visionIds.add(canon);
+      };
       visionIds.clear();
       for (const m of (modelsResp?.data || [])) {
-        if (m?.capabilities?.vision === true && m.id) visionIds.add(String(m.id).toLowerCase());
+        if (m?.capabilities?.vision === true && m.id) addVisionId(m.id);
       }
       for (const m of (status?.models || [])) {
-        if ((m?.vision === true || m?.capabilities?.vision === true) && m.id) visionIds.add(String(m.id).toLowerCase());
+        if ((m?.vision === true || m?.capabilities?.vision === true) && m.id) addVisionId(m.id);
       }
       for (const m of (routerStats?.models || [])) {
         if ((m?.vision === true || m?.capabilities?.vision === true) && (m.id || m.slug)) {
-          visionIds.add(String(m.id || m.slug).toLowerCase());
+          addVisionId(m.id || m.slug);
         }
       }
       const items = buildPricingCatalog({ routability, routerStats, rateCard });

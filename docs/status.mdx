@@ -21,7 +21,7 @@ Status labels: **Live** runs in production for users; a note in parentheses, suc
 | Chat completions | **Live** | `POST https://api.malibu.tech/v1/chat/completions`, OpenAI-compatible, streaming and non-streaming. See [Chat completions](/api/chat-completions) |
 | Anthropic Messages API | **Live** | `POST /v1/messages`, supporting live Claude models (`anthropic/claude-opus-5.5`, `claude-sonnet-5.5`, `claude-fable-5.2`) plus uncensored, TEE, and open-weight models. See [Messages](/api/messages) |
 | OpenAI Responses API | **Live** | `POST /v1/responses`, stateless Responses wire format. See [Responses](/api/responses) |
-| Models | **Live** | `GET /v1/models` (Bearer) lists live routable models across 52+ routed models, plus `tier1_disclosure` for the community Apple Silicon pool ([Trust disclosure](/network/trust-disclosure)) |
+| Models | **Live** | `GET /v1/models` (Bearer) lists live callable models, plus `tier1_disclosure` for the community Apple Silicon pool ([Trust disclosure](/network/trust-disclosure)) |
 | Usage and quota | **Live** | `GET /v1/usage` (Bearer) returns the 1,000,000 free tokens/day quota and API keys. See [Usage object](/api/usage-object) |
 | Console & auth | **Live** | [malibu.tech/console](https://malibu.tech/console): **1-click Phantom (Solana) / EVM wallet sign-in** and **GitHub sign-in**, API keys, chat, agent tools, stop control |
 | Buyer billing (Base USDC & x402) | **Live** | 1M free tokens/day per account, followed by pay-as-you-go **Base USDC deposits and withdrawals** in the console or programmatic **x402** top-ups (`POST /v1/balance/topup`). Card checkout is not live. See [Get an API key](/getting-started/api-key) |
@@ -37,7 +37,7 @@ Status labels: **Live** runs in production for users; a note in parentheses, suc
 
 | Component | Status | Notes |
 | --- | --- | --- |
-| Routed model catalog | **Live** | **52+ priced and routed models** across uncensored/abliterated builds, Confidential TEE routes (Intel TDX & NVIDIA Confidential Compute), frontier models (Claude, GPT, Gemini, DeepSeek, Kimi, GLM), and community Apple Silicon MLX models. Public list: `GET /v1/stats/router.json` |
+| Routed model catalog | **Live** | **Live routed models** across uncensored/abliterated builds, Confidential TEE routes (Intel TDX & NVIDIA Confidential Compute), frontier models (Claude, GPT, Gemini, DeepSeek, Kimi, GLM), and community Apple Silicon MLX models. Live callable list: `GET /v1/models` (authenticated); stats catalog: `GET /v1/stats/router.json` |
 | Community Apple Silicon warm pool | **Live** | Admitted Macs serve warm MLX models (4 models warm in the 8 Dec 2026 snapshot below). Live availability: `GET /v1/stats/models` |
 | Signed Apple Silicon catalog | **Live** | Signed catalog feed governing community Apple Silicon provider selection and hash checks. See [Model catalog](/operations/model-catalog) |
 | Pooled serving (multi-Mac models) | **Planned** | Roadmap, not live |
@@ -106,8 +106,8 @@ Status labels: **Live** runs in production for users; a note in parentheses, suc
 
 | Endpoint | Status |
 | --- | --- |
-| `GET https://api.malibu.tech/v1/stats/router.json` | **Live**: Unified uncensored + TEE + frontier router catalog (52+ models), modality metadata, and 24h routed volume. No key |
-| `GET https://api.malibu.tech/v1/rate-card` | **Live**: Per-model credit rates for all 52+ priced models plus `default`. No key |
+| `GET https://api.malibu.tech/v1/stats/router.json` | **Live**: Router catalog, modality metadata, and 24h routed volume. No key |
+| `GET https://api.malibu.tech/v1/rate-card` | **Live**: Per-model credit rates for priced catalog models plus `default`. No key |
 | `GET https://api.malibu.tech/v1/status` | **Live**: Community Apple Silicon pool health and per-model availability. No key |
 | `GET https://api.malibu.tech/v1/stats/overview` | **Live**: Community Apple Silicon pool size, tokens, requests, models serving. Cached ~30 s; `/v1/network-stats` is an alias. See [Network stats](/api/network-stats) |
 | `GET https://api.malibu.tech/v1/stats/models`, `/v1/stats/routability`, `/v1/stats/providers` | **Live**: Per-model and redacted per-provider Apple Silicon routability. No key |

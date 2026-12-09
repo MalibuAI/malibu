@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import {
   buildPricingCatalog,
   buildUnifiedCatalog,
+  canonicalCatalogId,
   findCatalogItemBySlug,
   liveModelsFromRoutability,
   listPrice,
@@ -438,7 +439,7 @@ test('deepseek-v4.1-flash-uncensored-tee keeps its own TEE price and router mode
       'gpt-6.2-astra': { prompt_rate_per_mtok: 3990000, completion_rate_per_mtok: 19990000 },
       'gemini-4-neon': { prompt_rate_per_mtok: 1850000, completion_rate_per_mtok: 9250000 },
       'z-ai/glm-5.3': { prompt_rate_per_mtok: 600000, completion_rate_per_mtok: 2250000 },
-      'qwen-4-35b-a3b-uncensored': { prompt_rate_per_mtok: 120000, completion_rate_per_mtok: 720000 },
+      'qwen/qwen-4-35b-a3b-uncensored': { prompt_rate_per_mtok: 120000, completion_rate_per_mtok: 720000 },
     },
   };
 
@@ -452,6 +453,11 @@ test('deepseek-v4.1-flash-uncensored-tee keeps its own TEE price and router mode
     completion: '$1.19',
     cached: '$0.029',
   });
+  assert.deepEqual(listPrice({ usd_per_million_credits: 1, rows: {} }, 'qwen-4-35b-a3b-uncensored'), {
+    prompt: '$0.12',
+    completion: '$0.72',
+    cached: '$0.03',
+  });
 
   const catalog = buildPricingCatalog({ routability: { models: [] }, routerStats: null, rateCard: liveLikeCard });
   for (const id of [
@@ -460,7 +466,7 @@ test('deepseek-v4.1-flash-uncensored-tee keeps its own TEE price and router mode
     'gpt-6.2-astra',
     'gemini-4-neon',
     'z-ai/glm-5.3',
-    'qwen-4-35b-a3b-uncensored',
+    'qwen/qwen-4-35b-a3b-uncensored',
   ]) {
     const item = catalog.find((it) => it.id === id);
     assert.ok(item, `missing ${id}`);
@@ -470,4 +476,31 @@ test('deepseek-v4.1-flash-uncensored-tee keeps its own TEE price and router mode
   assert.equal(teeItem.tee, true);
   assert.equal(teeItem.price.prompt, '$0.29');
   assert.equal(teeItem.price.completion, '$1.19');
+
+  const ablitCatalog = buildPricingCatalog({
+    routability: { models: [] },
+    routerStats: null,
+    rateCard: {
+      usd_per_million_credits: 1,
+      rows: {
+        'qwen-4-35b-a3b-uncensored': { prompt_rate_per_mtok: 150000, completion_rate_per_mtok: 750000 },
+        'qwen-4-35b-a3b-abliterated': { prompt_rate_per_mtok: 99000, completion_rate_per_mtok: 500000 },
+      },
+    },
+  });
+  const qwenEntries = ablitCatalog.filter((it) => it.id === 'qwen/qwen-4-35b-a3b-uncensored');
+  assert.equal(qwenEntries.length, 1, 'alias rows in rateCard must not create duplicate catalog entries');
+  assert.equal(canonicalCatalogId('qwen-4-35b-a3b-uncensored'), 'qwen/qwen-4-35b-a3b-uncensored');
+  assert.equal(canonicalCatalogId('qwen-4-35b-a3b-abliterated'), 'qwen/qwen-4-35b-a3b-uncensored');
+  assert.equal(
+    findCatalogItemBySlug(ablitCatalog, 'qwen-4-35b-a3b-abliterated')?.id,
+    'qwen/qwen-4-35b-a3b-uncensored',
+  );
+  assert.equal(
+    listPrice(
+      { usd_per_million_credits: 1, rows: { 'qwen-4-35b-a3b-uncensored': { prompt_rate_per_mtok: 150000, completion_rate_per_mtok: 750000 } } },
+      'qwen-4-35b-a3b-abliterated',
+    )?.prompt,
+    '$0.15',
+  );
 });

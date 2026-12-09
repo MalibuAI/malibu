@@ -3,10 +3,10 @@ export const PLANS_BANNER_BUILDER_HREF = '/console/balance/?plan=builder';
 export const PLANS_BANNER_PLANS_HREF = '/plans/';
 export const PLANS_BANNER_COPY =
   'Want DeepSeek V4.1 Flash at $0.014/1M? Deposit $19, keep 100% as non-expiring credits (+10% first-deposit bonus).';
-export const PLANS_BANNER_CTA_LABEL = 'Unlock Builder Pass →';
+export const PLANS_BANNER_CTA_LABEL = 'Unlock Builder Plan →';
 export const PLANS_BANNER_SECONDARY_LABEL = 'See plans';
 
-/** Returns whether the user has dismissed the Wholesale Pass conversion banner. */
+/** Returns whether the user has dismissed the Malibu Plans conversion banner. */
 export function isPlansBannerDismissed(storage = globalThis.localStorage) {
   try {
     return storage?.getItem?.(PLANS_BANNER_DISMISSED_KEY) === '1';
@@ -15,7 +15,7 @@ export function isPlansBannerDismissed(storage = globalThis.localStorage) {
   }
 }
 
-/** Persists dismissal of the Wholesale Pass conversion banner in localStorage. */
+/** Persists dismissal of the Malibu Plans conversion banner in localStorage. */
 export function dismissPlansBanner(storage = globalThis.localStorage) {
   try {
     storage?.setItem?.(PLANS_BANNER_DISMISSED_KEY, '1');
@@ -25,7 +25,7 @@ export function dismissPlansBanner(storage = globalThis.localStorage) {
   }
 }
 
-/** Checks whether the /v1/plans/me payload reports an active Wholesale Pass. */
+/** Checks whether the /v1/plans/me payload reports an active Malibu Plan. */
 export function hasActiveWholesalePass(planData) {
   if (!planData || planData.unavailable) return false;
   const tier = String(planData?.subscription?.tier || planData?.tier || '').trim().toLowerCase();
@@ -39,22 +39,22 @@ export function shouldShowPlansBanner({ dismissed = false, planData = null } = {
   return true;
 }
 
-/** Renders the compact 1-line Wholesale Pass conversion banner HTML. */
+/** Renders the compact 1-line Malibu Plans conversion banner HTML. */
 export function renderPlansBannerHtml() {
-  return `<div class="plans-banner" data-plans-banner role="region" aria-label="Wholesale Pass offer">
+  return `<div class="plans-banner" data-plans-banner role="region" aria-label="Malibu Plans offer">
   <span class="plans-banner-copy">${PLANS_BANNER_COPY}</span>
   <span class="plans-banner-actions">
     <a class="plans-banner-cta" href="${PLANS_BANNER_BUILDER_HREF}" data-plans-banner-cta>${PLANS_BANNER_CTA_LABEL}</a>
     <a class="plans-banner-secondary" href="${PLANS_BANNER_PLANS_HREF}" data-plans-banner-plans>${PLANS_BANNER_SECONDARY_LABEL}</a>
-    <button class="plans-banner-dismiss" type="button" data-plans-banner-dismiss aria-label="Dismiss Wholesale Pass banner" title="Dismiss">&times;</button>
+    <button class="plans-banner-dismiss" type="button" data-plans-banner-dismiss aria-label="Dismiss Malibu Plans banner" title="Dismiss">&times;</button>
   </span>
 </div>`;
 }
 
 /**
- * Mounts the dismissible Wholesale Pass banner into slotEl without blocking
+ * Mounts the dismissible Malibu Plans banner into slotEl without blocking
  * initial render. Fails open while plan status is loading and hides if
- * dismissed or if getMyPlan() reports an active Wholesale Pass.
+ * dismissed or if getMyPlan() reports an active Malibu Plan.
  */
 export function mountPlansBanner(
   slotEl,

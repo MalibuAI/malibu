@@ -13,9 +13,9 @@ export const WHOLESALE_TIERS = Object.freeze([
     recommended: false,
     badge: 'Tier 1 Rates',
     headlineTokens: '354M',
-    summary: 'Commit a fresh $9 Base USDC deposit to unlock Tier 1 member rates for 30 days on the 3 covered models. 100% remains spendable as non-expiring universal credits across all 52+ models.',
+    summary: 'Commit a fresh $9 Base USDC deposit to unlock Tier 1 member rates for 30 days on the 3 covered models. 100% remains spendable as non-expiring universal credits across all Malibu models.',
     highlights: [
-      '$9 non-expiring universal credits across all 52+ models',
+      '$9 non-expiring universal credits across all Malibu models',
       'Tier 1 member rates on the 3 covered models (30 days)',
       'DeepSeek V4.1 Flash $0.016 / $0.110 per 1M',
       'DeepSeek V4.1 Uncensored $0.095 / $0.440 · Qwen4-35B $0.095 / $0.450',
@@ -32,9 +32,9 @@ export const WHOLESALE_TIERS = Object.freeze([
     recommended: true,
     badge: 'Most Popular',
     headlineTokens: '823M',
-    summary: 'Commit a fresh $19 Base USDC deposit to unlock Tier 2 member rates for 30 days on the 3 covered models. 100% remains spendable as non-expiring universal credits across all 52+ models.',
+    summary: 'Commit a fresh $19 Base USDC deposit to unlock Tier 2 member rates for 30 days on the 3 covered models. 100% remains spendable as non-expiring universal credits across all Malibu models.',
     highlights: [
-      '$19 non-expiring universal credits across all 52+ models',
+      '$19 non-expiring universal credits across all Malibu models',
       'Tier 2 member rates on the 3 covered models (30 days)',
       'DeepSeek V4.1 Flash $0.014 / $0.105 per 1M',
       'DeepSeek V4.1 Uncensored $0.080 / $0.420 · Qwen4-35B $0.082 / $0.280',
@@ -51,7 +51,7 @@ export const WHOLESALE_TIERS = Object.freeze([
     recommended: false,
     badge: 'High Volume',
     headlineTokens: '2.12B',
-    summary: 'Commit a fresh $49 Base USDC deposit to unlock Tier 2 member rates for 30 days on the 3 covered models. 100% remains spendable as non-expiring universal credits across all 52+ models.',
+    summary: 'Commit a fresh $49 Base USDC deposit to unlock Tier 2 member rates for 30 days on the 3 covered models. 100% remains spendable as non-expiring universal credits across all Malibu models.',
     highlights: [
       'All Builder Tier 2 rates',
       '$49 non-expiring universal credits (2.6x Builder)',
@@ -120,7 +120,7 @@ export const WHOLESALE_MODELS = Object.freeze([
   {
     id: 'qwen4-35b-uncensored',
     name: 'Qwen4-35B Uncensored',
-    apiId: 'qwen-4-35b-a3b-uncensored',
+    apiId: 'qwen/qwen-4-35b-a3b-uncensored',
     payg: { in: 0.120, out: 0.720 },
     t1: { in: 0.095, out: 0.450 },
     t2: { in: 0.082, out: 0.280 },

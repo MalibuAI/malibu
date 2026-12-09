@@ -8,7 +8,7 @@ icon: shield-check
 
 > One OpenAI- and Anthropic-compatible router across hardware-attested Intel TDX & NVIDIA Confidential Compute TEEs, frontier models, and community Apple Silicon MLX nodes.
 
-Malibu routes 52+ uncensored, open-weight, and frontier models without corporate refusal layers overriding your system prompt. The router separates hardware-isolated confidential compute from standard community Apple Silicon supply.
+Malibu routes uncensored, open-weight, and frontier models without corporate refusal layers overriding your system prompt. The router separates hardware-isolated confidential compute from standard community Apple Silicon supply.
 
 ## Execution tiers
 
@@ -30,7 +30,7 @@ Mainstream closed APIs inject policy wrappers that refuse legitimate security re
 
 Inspect active router models and Apple Silicon routability without an API key:
 
-* `GET https://api.malibu.tech/v1/stats/router.json` — live routed catalog of 52+ models (`id`, `name`, `tee`, `uncensored`, `modality`, `tokens_24h`, `requests_24h`) plus network velocity.
+* `GET https://api.malibu.tech/v1/stats/router.json` — router catalog (`id`, `name`, `tee`, `uncensored`, `modality`, `tokens_24h`, `requests_24h`) plus network velocity. Use `GET /v1/models` with an API key for the exact list of live callable routes.
 * `GET https://api.malibu.tech/v1/stats/routability` — live community Apple Silicon seat counts and states.
 * `GET https://api.malibu.tech/v1/models` — authenticated OpenAI-compatible model list (pass `Authorization: Bearer <key>`).
 
