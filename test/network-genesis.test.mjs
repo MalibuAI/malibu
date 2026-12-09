@@ -13,10 +13,12 @@ import {
   formatTokRate,
   formatUSDC,
   genesisErrorView,
+  mergeUnifiedFlopMiners,
   normalizeGenesisPayload,
   normalizeHighlights,
   shouldShowUsdcBucket,
 } from '../src/network-genesis.mjs';
+import { normalizeFlopPayload } from '../src/network-flop.mjs';
 
 const SAMPLE_PAYLOAD = {
   season: 1,
@@ -292,10 +294,51 @@ test('network/index.html renders Genesis leaderboard & onboarding without forbid
   assert.match(html, /data-genesis-race-legend/);
   assert.match(html, /data-genesis-search/);
   assert.match(html, /data-genesis-my-node/);
-  assert.match(html, /genesis-s1-v3/);
+  assert.match(html, /genesis-s1-v4/);
   assert.match(html, /25–150 pts/);
-  assert.match(html, /Apple 8 GB\+ \(32 GB\+ rec\.\) \/ NVIDIA 16 GB\+/);
+  assert.match(html, /Apple Silicon 8 GB\+ \(32 GB\+ recommended\) or NVIDIA 16 GB\+ VRAM/);
+  assert.match(html, /data-genesis-setup-tab="apple"/);
+  assert.match(html, /data-genesis-setup-tab="nvidia"/);
+  assert.match(html, /data-genesis-setup-tab="agent"/);
   assert.match(html, /malibu-connector/);
   assert.match(html, /https:\/\/coordinator\.malibu\.tech/);
   assert.doesNotMatch(html, /\b(macprovider|streamvc|passive income|guaranteed yield|guaranteed return|ROI)\b/i);
+});
+
+test('mergeUnifiedFlopMiners merges unclaimed FLOP miners cleanly when backend lacks flop rows', () => {
+  const genesisView = normalizeGenesisPayload(SAMPLE_PAYLOAD, { nowMs: Date.parse('2026-12-07T12:00:10Z') });
+  const flopView = normalizeFlopPayload({
+    generated_at: '2026-12-09T12:00:00Z',
+    stale_after: '2026-12-09T12:02:00Z',
+    miners: [
+      {
+        rank: 1,
+        ss58_address: '5CDDawi7y348TyNhwZxzi8NaKt1xw8B8fAcGZT1K2QUMAKkG',
+        ss58_short: '5CDDa…AKkG',
+        handle: 'flop-day1-miner',
+        claim_status: 'unclaimed',
+        model: 'qwen/qwen3-8b',
+        cap_gflops_per_sec: 168170,
+        settled_gn: 20360716,
+        total_points: 120,
+        online: true,
+      },
+    ],
+  });
+
+  const unified = mergeUnifiedFlopMiners(genesisView, flopView);
+  assert.equal(unified.nodes.length, 3);
+  assert.equal(unified.summary.flopNodes, 1);
+  assert.equal(unified.summary.flopUnclaimedNodes, 1);
+  assert.equal(unified.nodes[0].hardwareClass, 'flop');
+  assert.equal(unified.nodes[0].claimStatus, 'unclaimed');
+  assert.equal(unified.nodes[0].ramGb, 24);
+  assert.ok(unified.nodes[0].liveTokS > 0);
+  assert.equal(unified.nodes[0].speedEstimated, true);
+  assert.equal(filterGenesisNodes(unified.nodes, 'flop').length, 1);
+  assert.equal(filterGenesisNodes(unified.nodes, 'unclaimed').length, 1);
+
+  // Idempotent no-op if already merged
+  const second = mergeUnifiedFlopMiners(unified, flopView);
+  assert.equal(second.nodes.length, 3);
 });

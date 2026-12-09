@@ -104,7 +104,11 @@ export function normalizeFlopMiner(raw, idx = 0) {
     displayHandle,
     xHandle,
     model,
-    capGflops: toNonNegNumber(raw.cap_gflops ?? raw.capGflops),
+    capGflops: toNonNegNumber(raw.cap_gflops_per_sec ?? raw.cap_gflops ?? raw.capGflops),
+    settledCount: toInt(raw.settled_count ?? raw.settledCount),
+    settledGn: toNonNegNumber(raw.settled_gn ?? raw.settledGn),
+    estimatedVramGb: toInt(raw.estimated_vram_gb ?? raw.estimatedVramGb),
+    estimatedTokS: toNonNegNumber(raw.estimated_tok_s ?? raw.estimatedTokS),
     ready24h: toNonNegNumber(raw.ready_24h ?? raw.ready24h),
     live7d: toNonNegNumber(raw.live_7d ?? raw.live7d),
     claimStatus: normalizeClaimStatus(raw.claim_status ?? raw.claimStatus),
@@ -112,8 +116,9 @@ export function normalizeFlopMiner(raw, idx = 0) {
     activePoints,
     totalPoints,
     activeTier: normalizeActiveTier(raw.active_tier ?? raw.activeTier),
+    activeMultiplier: toInt(raw.active_multiplier ?? raw.activeMultiplier),
     rankDelta24h: toNullableSignedInt(raw.rank_delta_24h ?? raw.rankDelta24h),
-    online: Boolean(raw.online),
+    online: raw.online !== undefined ? Boolean(raw.online) : true,
   };
 }
 

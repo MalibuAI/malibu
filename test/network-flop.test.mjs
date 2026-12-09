@@ -336,26 +336,23 @@ test('signWithInjectedWeb3 signs with matching injectedWallet or throws clean CL
 test('network/index.html, network/flop/index.html, vite.config.js, and console FLOP view are wired cleanly', () => {
   const root = process.cwd();
   const netHtml = readFileSync(join(root, 'network', 'index.html'), 'utf8');
-  assert.match(netHtml, /data-leaderboard-tab="genesis"/);
-  assert.match(netHtml, /data-leaderboard-tab="flop"/);
-  assert.match(netHtml, /Season 1 · Genesis Nodes/);
-  assert.match(netHtml, /FLOP Miners · Unclaimed Pioneer Pool/);
-  assert.match(netHtml, /id="flop-leaderboard"/);
-  assert.match(netHtml, /Public FLOP testnet index — unclaimed/);
+  assert.doesNotMatch(netHtml, /data-leaderboard-tab=/);
+  assert.doesNotMatch(netHtml, /id="flop-leaderboard"/);
+  assert.match(netHtml, /data-genesis-filter="flop"/);
+  assert.match(netHtml, /data-genesis-filter="unclaimed"/);
   assert.match(netHtml, /2× Malibu routing priority/);
   assert.match(netHtml, /5× active points/);
   assert.match(netHtml, /data-flop-claim-modal/);
   assert.match(netHtml, /data-flop-optout-modal/);
   assert.match(netHtml, /flop_miner_claim_v1/);
   assert.match(netHtml, /flop_miner_opt_out_v1/);
-  assert.doesNotMatch(netHtml, /\b(macprovider|streamvc|passive income|guaranteed yield|guaranteed return|ROI)\b/i);
+  assert.doesNotMatch(netHtml, /\b(macprovider|streamvc|passive income|guaranteed yield|guaranteed return|ROI|Vampire Upgrade)\b/i);
 
   const flopHtml = readFileSync(join(root, 'network', 'flop', 'index.html'), 'utf8');
-  assert.match(flopHtml, /data-default-leaderboard-tab="flop"/);
+  assert.match(flopHtml, /\/network\/\?filter=flop#genesis-leaderboard/);
   assert.match(flopHtml, /https:\/\/malibu\.tech\/network\/flop\//);
   assert.match(flopHtml, /og:title/);
   assert.match(flopHtml, /twitter:card/);
-  assert.match(flopHtml, /\/src\/network\.js/);
   assert.doesNotMatch(flopHtml, /\b(macprovider|streamvc|passive income|guaranteed yield|guaranteed return|ROI)\b/i);
 
   const viteCfg = readFileSync(join(root, 'vite.config.js'), 'utf8');

@@ -5104,10 +5104,69 @@ body.has-news-banner .legal-hero {
   margin-bottom: 18px;
 }
 
+.net-kpi-ribbon {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  border-radius: 16px;
+  border: 1px solid rgba(250, 251, 255, 0.1);
+  background: #0D2B34;
+  overflow: hidden;
+  margin-bottom: 22px;
+  box-shadow: 0 16px 36px -26px rgba(0, 0, 0, 0.7);
+}
+
+.net-kpi-cell {
+  padding: 18px 22px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.net-kpi-cell + .net-kpi-cell::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 18%;
+  bottom: 18%;
+  width: 1px;
+  background: rgba(250, 251, 255, 0.08);
+}
+
+.net-kpi-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(250, 251, 255, 0.54);
+}
+
+.net-kpi-value {
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(24px, 2.3vw, 32px);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  color: #FAFBFF;
+}
+
+.net-kpi-value--gold {
+  color: #FFC629;
+}
+
+.net-kpi-note {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+  color: rgba(250, 251, 255, 0.62);
+}
+
 .net-card[hidden],
 .net-podium-grid[hidden],
 .net-highlights-grid[hidden],
-.net-race-card[hidden] {
+.net-race-card[hidden],
+.net-kpi-cell[hidden] {
   display: none !important;
 }
 
@@ -5167,9 +5226,10 @@ body.has-news-banner .legal-hero {
 
 .net-genesis-table-shell {
   overflow-x: auto;
-  border-radius: 18px;
-  border: 1px solid rgba(250, 251, 255, 0.12);
-  background: #0C3A45;
+  border-radius: 16px;
+  border: 1px solid rgba(250, 251, 255, 0.1);
+  background: #0D2B34;
+  box-shadow: 0 18px 40px -28px rgba(0, 0, 0, 0.75);
 }
 
 .net-genesis-table-shell[hidden],
@@ -5182,25 +5242,34 @@ body.has-news-banner .legal-hero {
   width: 100%;
   border-collapse: collapse;
   font-size: 14px;
-  min-width: 760px;
+  font-variant-numeric: tabular-nums;
+  min-width: 720px;
 }
 
 .net-genesis-table th {
   text-align: left;
-  padding: 13px 16px;
+  padding: 14px 18px;
   font-family: 'JetBrains Mono', monospace;
   font-size: 10px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: rgba(250, 251, 255, 0.56);
-  border-bottom: 1px solid rgba(250, 251, 255, 0.1);
+  color: rgba(250, 251, 255, 0.52);
+  border-bottom: 1px solid rgba(250, 251, 255, 0.08);
 }
 
 .net-genesis-table td {
-  padding: 14px 16px;
-  border-bottom: 1px solid rgba(250, 251, 255, 0.06);
+  padding: 16px 18px;
+  border-bottom: 1px solid rgba(250, 251, 255, 0.055);
   vertical-align: middle;
   color: rgba(250, 251, 255, 0.92);
+}
+
+.net-genesis-table tbody tr {
+  transition: background-color 140ms var(--ease-ui);
+}
+
+.net-genesis-table tbody tr:hover td {
+  background: rgba(250, 251, 255, 0.03);
 }
 
 .net-genesis-table tr:last-child td {
@@ -5274,6 +5343,61 @@ body.has-news-banner .legal-hero {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.net-hw-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-block;
+  background: rgba(250, 251, 255, 0.45);
+}
+.net-hw-dot.is-apple { background: #4BB8D0; }
+.net-hw-dot.is-nvidia { background: #34D399; }
+.net-hw-dot.is-flop { background: #FFC629; }
+
+.net-claim-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.net-claim-pill.is-unclaimed {
+  background: rgba(255, 198, 41, 0.1);
+  border: 1px solid rgba(255, 198, 41, 0.28);
+  color: #FFE082;
+}
+.net-claim-pill.is-claimed {
+  background: rgba(75, 184, 208, 0.12);
+  border: 1px solid rgba(75, 184, 208, 0.32);
+  color: #7CE8FF;
+}
+
+.net-row-claim-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 9999px;
+  border: 1px solid rgba(247, 107, 87, 0.55);
+  background: rgba(247, 107, 87, 0.14);
+  color: #FF9482;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease-ui), color 140ms var(--ease-ui), border-color 140ms var(--ease-ui);
+}
+.net-row-claim-btn:hover {
+  background: #F76B57;
+  border-color: #F76B57;
+  color: #101D29;
 }
 
 .net-hw-pill {
@@ -5631,26 +5755,38 @@ body.has-news-banner .legal-hero {
 .net-podium-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-  margin: 18px 0;
+  gap: 16px;
+  margin: 0 0 22px;
 }
 
 .net-podium-card {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 18px 20px;
+  padding: 22px;
   border-radius: 16px;
-  border: 1px solid rgba(250, 251, 255, 0.14);
-  background: rgba(12, 58, 69, 0.72);
+  border: 1px solid rgba(250, 251, 255, 0.08);
+  border-top-width: 2px;
+  background: #0D2B34;
+  font-variant-numeric: tabular-nums;
+  transition: transform 160ms var(--ease-ui), border-color 160ms var(--ease-ui);
+}
+.net-podium-card:hover {
+  transform: translateY(-2px);
 }
 .net-podium-gold {
-  border-color: rgba(255, 198, 41, 0.55);
-  box-shadow: 0 14px 36px -22px rgba(255, 198, 41, 0.45);
-  background: linear-gradient(160deg, rgba(255, 198, 41, 0.12), rgba(12, 58, 69, 0.85));
+  border-top-color: #FFC629;
+  box-shadow: 0 18px 42px -24px rgba(255, 198, 41, 0.35);
+  background: linear-gradient(180deg, rgba(255, 198, 41, 0.08), #0D2B34 45%);
 }
-.net-podium-silver { border-color: rgba(203, 213, 225, 0.35); }
-.net-podium-bronze { border-color: rgba(247, 107, 87, 0.35); }
+.net-podium-silver {
+  border-top-color: #CBD5E1;
+  background: linear-gradient(180deg, rgba(203, 213, 225, 0.05), #0D2B34 45%);
+}
+.net-podium-bronze {
+  border-top-color: #F76B57;
+  background: linear-gradient(180deg, rgba(247, 107, 87, 0.06), #0D2B34 45%);
+}
 
 .net-podium-top {
   display: flex;
@@ -5722,22 +5858,25 @@ body.has-news-banner .legal-hero {
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-  padding: 12px 16px;
+  padding: 14px 18px;
   margin-bottom: 16px;
   border-radius: 14px;
-  border: 1px solid rgba(250, 251, 255, 0.12);
-  background: rgba(12, 58, 69, 0.55);
+  border: 1px solid rgba(250, 251, 255, 0.09);
+  background: #0D2B34;
+}
+.net-mynode-search {
+  flex: 0 1 360px;
+  min-width: 260px;
 }
 .net-mynode-search input {
-  width: 280px;
-  max-width: 100%;
-  padding: 8px 12px;
+  width: 100%;
+  padding: 10px 14px;
   border-radius: 9999px;
-  border: 1px solid rgba(250, 251, 255, 0.2);
-  background: rgba(20, 58, 69, 0.85);
+  border: 1px solid rgba(250, 251, 255, 0.16);
+  background: rgba(20, 58, 69, 0.9);
   color: #FAFBFF;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 12px;
+  font-size: 12.5px;
 }
 .net-mynode-search input::placeholder { color: rgba(250, 251, 255, 0.48); }
 .net-mynode-readout {
@@ -5887,29 +6026,32 @@ body.has-news-banner .legal-hero {
 /* Top-3 Multi-Category Highlights */
 .net-highlights-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 12px;
-  margin: 0 0 18px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0 0 22px;
 }
 .net-highlight-card {
-  border-radius: 14px;
-  border: 1px solid rgba(250, 251, 255, 0.12);
-  background: rgba(12, 58, 69, 0.62);
-  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(250, 251, 255, 0.08);
+  background: #0D2B34;
+  padding: 18px 20px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .net-highlight-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(250, 251, 255, 0.06);
 }
 .net-highlight-head h4 {
   margin: 0;
   font-family: 'Hanken Grotesk', sans-serif;
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 600;
   color: #FAFBFF;
 }
@@ -5918,7 +6060,7 @@ body.has-news-banner .legal-hero {
   font-size: 10px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: rgba(250, 251, 255, 0.54);
+  color: rgba(250, 251, 255, 0.5);
 }
 .net-highlight-list {
   list-style: none;
@@ -5926,14 +6068,14 @@ body.has-news-banner .legal-hero {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 .net-highlight-row {
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .net-highlight-pos {
   font-family: 'JetBrains Mono', monospace;
@@ -6077,89 +6219,97 @@ body.has-news-banner .legal-hero {
   .net-podium-grid { grid-template-columns: 1fr; }
   .net-sprint-cta-col { align-items: flex-start; }
   .net-highlights-grid { grid-template-columns: 1fr 1fr; }
+  .net-kpi-ribbon { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .net-kpi-cell:nth-child(odd)::before { display: none; }
+  .net-kpi-cell:nth-child(n+3) { border-top: 1px solid rgba(250, 251, 255, 0.08); }
+}
+@media (max-width: 640px) {
+  .net-mynode-search { flex: 1 1 100%; min-width: 0; }
+  .net-mynode-search input { font-size: 16px; }
 }
 @media (max-width: 560px) {
   .net-highlights-grid { grid-template-columns: 1fr; }
 }
 
-/* ============ UNIFIED 2-TAB LEADERBOARD HUB & FLOP PIONEER POOL ============ */
-.net-lb-tabs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 24px;
+/* ============ LAUNCHPAD (#join-genesis 2-line / Agent CTA) ============ */
+.net-launchpad {
+  border-radius: 20px;
+  border: 1px solid rgba(250, 251, 255, 0.1);
+  background: radial-gradient(ellipse at top right, rgba(247, 107, 87, 0.08), transparent 55%), #0D2B34;
+  padding: clamp(22px, 3vw, 34px);
+  box-shadow: 0 20px 44px -28px rgba(0, 0, 0, 0.78);
 }
 
-.net-lb-tab {
-  appearance: none;
+.net-launchpad-head {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  padding: 16px 20px;
-  border-radius: 16px;
-  border: 1px solid rgba(250, 251, 255, 0.14);
-  background: rgba(12, 58, 69, 0.58);
-  color: rgba(250, 251, 255, 0.78);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 150ms var(--ease-ui), background-color 150ms var(--ease-ui), color 150ms var(--ease-ui);
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
 }
 
-.net-lb-tab:hover {
-  border-color: rgba(250, 251, 255, 0.3);
-  color: #FAFBFF;
-}
-
-.net-lb-tab[aria-selected="true"] {
-  border-color: rgba(255, 198, 41, 0.62);
-  background: linear-gradient(155deg, rgba(255, 198, 41, 0.14), rgba(12, 58, 69, 0.85));
-  color: #FAFBFF;
-  box-shadow: 0 12px 30px -20px rgba(255, 198, 41, 0.5);
-}
-
-.net-lb-tab-title {
+.net-launchpad-head h2 {
   font-family: 'Hanken Grotesk', sans-serif;
-  font-size: 16px;
-  font-weight: 600;
-  color: inherit;
+  font-weight: 500;
+  font-size: clamp(24px, 2.5vw, 34px);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  color: #FAFBFF;
+  margin: 6px 0 0;
 }
 
-.net-lb-tab[aria-selected="true"] .net-lb-tab-title {
-  color: #FFC629;
+.net-join-panel--launchpad {
+  padding: 0;
+  border: none;
+  background: transparent;
 }
 
-.net-lb-tab-sub {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: rgba(250, 251, 255, 0.58);
+.net-join-code-card--agent {
+  border-color: rgba(247, 107, 87, 0.34);
+  background: linear-gradient(180deg, rgba(247, 107, 87, 0.05), #091E25 32%);
 }
 
-[data-leaderboard-panel][hidden],
-.net-modal-backdrop[hidden] {
-  display: none !important;
+.net-join-pre--wrap {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 13px;
+  line-height: 1.6;
 }
 
-.net-flop-framing-banner {
+.net-copy-btn--coral {
+  border-color: rgba(247, 107, 87, 0.55);
+  background: rgba(247, 107, 87, 0.18);
+  color: #FF9482;
+}
+
+.net-copy-btn--coral:hover {
+  background: #F76B57;
+  color: #101D29;
+}
+
+.net-launchpad-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 16px;
   flex-wrap: wrap;
-  padding: 12px 16px;
-  margin-bottom: 14px;
-  border-radius: 14px;
-  border: 1px solid rgba(75, 184, 208, 0.32);
-  background: rgba(75, 184, 208, 0.08);
+  margin-top: 16px;
 }
 
-.net-flop-framing-main {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
+.net-launchpad-foot .net-join-actions {
+  margin-top: 0;
+}
+
+.net-launchpad-hint {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  color: rgba(250, 251, 255, 0.58);
+}
+
+/* ============ FLOP CLAIM & OPT-OUT CONTROLS ============ */
+.net-modal-backdrop[hidden] {
+  display: none !important;
 }
 
 .net-flop-framing-pill {
@@ -6175,57 +6325,6 @@ body.has-news-banner .legal-hero {
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-}
-
-.net-flop-framing-sub {
-  font-size: 13.5px;
-  color: rgba(250, 251, 255, 0.82);
-}
-
-.net-flop-wash-counters {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11.5px;
-  color: rgba(250, 251, 255, 0.72);
-}
-
-.net-flop-wash-counters strong {
-  color: #FAFBFF;
-}
-
-.net-flop-vampire-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  flex-wrap: wrap;
-  padding: 18px 22px;
-  margin-bottom: 22px;
-  border-radius: 18px;
-  border: 1px solid rgba(247, 107, 87, 0.48);
-  background: linear-gradient(135deg, rgba(247, 107, 87, 0.14), rgba(12, 58, 69, 0.85));
-}
-
-.net-flop-vampire-copy {
-  flex: 1 1 420px;
-}
-
-.net-flop-vampire-copy p {
-  margin: 6px 0 0;
-  font-size: 15px;
-  line-height: 1.5;
-  color: rgba(250, 251, 255, 0.92);
-}
-
-.net-flop-vampire-copy code {
-  font-family: 'JetBrains Mono', monospace;
-  color: #FFC629;
-}
-
-.net-flop-vampire-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
 }
 
 .net-flop-model-select {

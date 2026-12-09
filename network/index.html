@@ -101,19 +101,15 @@
             Malibu <em style="font-style: normal; color: #F76B57;">runs.</em>
           </h1>
           <p style="font-family: 'Hanken Grotesk', sans-serif; font-size: clamp(15px, 1.3vw, 18px); line-height: 1.5; color: rgba(250, 251, 255,0.82); margin: 16px 0 0; max-width: 64ch;">
-            Live inference routed across Apple Silicon &amp; NVIDIA nodes and the Malibu TEE router — real tokens, real capacity, updated every 20 seconds.
+            Live inference across Apple Silicon and NVIDIA nodes, updated every 20 seconds.
           </p>
           <div class="net-hero-jumps">
             <a href="#genesis-leaderboard" class="net-hero-jump net-hero-jump-gold">
-              <span class="net-hero-jump-badge">2× GENESIS</span>
-              Season 1 Leaderboard ↓
-            </a>
-            <a href="#flop-leaderboard" class="net-hero-jump" data-jump-flop>
-              <span class="net-hero-jump-badge">5× / 10×</span>
-              FLOP Pioneer Pool ↓
+              <span class="net-hero-jump-badge">SEASON 1</span>
+              Unified Leaderboard ↓
             </a>
             <a href="#join-genesis" class="net-hero-jump">
-              Join as a Genesis Node (Apple 8 GB+ (32 GB+ rec.) / NVIDIA 16 GB+) →
+              Join in 2 lines →
             </a>
           </div>
         </div>
@@ -329,57 +325,45 @@
   <!-- ============ SEASON 1 LEADERBOARD ============ -->
   <section id="genesis-leaderboard" class="net-genesis-section" data-genesis-panel data-state="loading">
     <div style="position: relative; max-width: 1240px; margin: 0 auto;">
-      <div class="net-lb-tabs" role="tablist" aria-label="Network leaderboards">
-        <button type="button" class="net-lb-tab" role="tab" data-leaderboard-tab="genesis" aria-selected="true" aria-controls="leaderboard-panel-genesis">
-          <span class="net-lb-tab-title">Season 1 · Genesis Nodes</span>
-          <span class="net-lb-tab-sub">$250 USDC Sprint · 2× Slots</span>
-        </button>
-        <button type="button" class="net-lb-tab" role="tab" data-leaderboard-tab="flop" aria-selected="false" aria-controls="flop-leaderboard">
-          <span class="net-lb-tab-title">FLOP Miners · Unclaimed Pioneer Pool</span>
-          <span class="net-lb-tab-sub">2× Routing Priority · 5× / 10× Points</span>
-        </button>
-      </div>
-
-      <div id="leaderboard-panel-genesis" data-leaderboard-panel="genesis" role="tabpanel">
       <div class="net-genesis-head">
         <div>
           <div class="net-chart-eyebrow">Season 1 · Week 1 Sprint · $250 Base USDC</div>
-          <h2>Season 1 Leaderboard.</h2>
+          <h2>Season 1 Leaderboard</h2>
           <p class="net-genesis-sub">
-            Top 3 on Dec 15 split <strong>$250 Base USDC</strong> (<strong>$125</strong> / <strong>$75</strong> / <strong>$50</strong>). First 100 verified nodes lock 2× weight (<strong data-genesis-metric="slots">— / 100</strong> claimed).
+            Top 3 on Dec 15 split <strong>$250 Base USDC</strong> ($125 / $75 / $50). Apple Silicon, NVIDIA, and FLOP miners compete together. Unclaimed FLOP miners score from Day 1 and unlock prizes when claimed.
           </p>
         </div>
         <div class="net-sprint-cta-col">
           <div class="net-sprint-countdown" data-genesis-countdown>7d sprint live</div>
-          <a href="#join-genesis" class="net-genesis-join-btn">Join &amp; Compete →</a>
+          <a href="#join-genesis" class="net-genesis-join-btn">Join in 2 lines →</a>
         </div>
       </div>
 
-      <div class="net-genesis-summary">
-        <div class="net-card">
-          <div class="net-card-label">Tokens Served</div>
-          <div class="net-card-value" data-genesis-metric="tokens">—</div>
-          <div class="net-genesis-card-note">24h: <span data-genesis-metric="tokens24h">—</span></div>
+      <div class="net-kpi-ribbon">
+        <div class="net-kpi-cell">
+          <div class="net-kpi-label">Tokens Served</div>
+          <div class="net-kpi-value" data-genesis-metric="tokens">—</div>
+          <div class="net-kpi-note">24h: <span data-genesis-metric="tokens24h">—</span></div>
         </div>
-        <div class="net-card">
-          <div class="net-card-label">Nodes Online</div>
-          <div class="net-card-value" data-genesis-metric="online">—</div>
-          <div class="net-genesis-card-note" data-genesis-metric="split">— Apple · — NVIDIA</div>
+        <div class="net-kpi-cell">
+          <div class="net-kpi-label">Nodes Online</div>
+          <div class="net-kpi-value" data-genesis-metric="online">—</div>
+          <div class="net-kpi-note" data-genesis-metric="split">— Apple · — NVIDIA</div>
         </div>
-        <div class="net-card">
-          <div class="net-card-label">Genesis Slots Claimed</div>
-          <div class="net-card-value" data-genesis-metric="slots">— / 100</div>
-          <div class="net-genesis-card-note">Permanent 2× Season 1 weight</div>
+        <div class="net-kpi-cell">
+          <div class="net-kpi-label">Genesis Slots</div>
+          <div class="net-kpi-value" data-genesis-metric="slots">— / 100</div>
+          <div class="net-kpi-note">Permanent 2× weight</div>
         </div>
-        <div class="net-card">
-          <div class="net-card-label">Week 1 Sprint Pool</div>
-          <div class="net-card-value" data-genesis-metric="prize_pool">$250 USDC</div>
-          <div class="net-genesis-card-note" data-genesis-metric="points_sub">Top 3 on Dec 15 ($125 / $75 / $50)</div>
+        <div class="net-kpi-cell">
+          <div class="net-kpi-label">Week 1 Pool</div>
+          <div class="net-kpi-value net-kpi-value--gold" data-genesis-metric="prize_pool">$250 USDC</div>
+          <div class="net-kpi-note" data-genesis-metric="points_sub">$125 / $75 / $50 on Dec 15</div>
         </div>
-        <div class="net-card" data-genesis-usdc-card hidden>
-          <div class="net-card-label">Settled Base USDC</div>
-          <div class="net-card-value" data-genesis-metric="usdc">—</div>
-          <div class="net-genesis-card-note">Verified provider payouts</div>
+        <div class="net-kpi-cell" data-genesis-usdc-card hidden>
+          <div class="net-kpi-label">Settled USDC</div>
+          <div class="net-kpi-value" data-genesis-metric="usdc">—</div>
+          <div class="net-kpi-note">Verified payouts</div>
         </div>
       </div>
 
@@ -407,11 +391,11 @@
       <!-- Find My Node Bar -->
       <div class="net-mynode-bar">
         <div class="net-mynode-search">
-          <label for="genesis-node-search" class="sr-only">Find your node handle or @x_handle</label>
-          <input id="genesis-node-search" type="search" placeholder="Find my node (handle, name, or @x)…" data-genesis-search autocomplete="off" />
+          <label for="genesis-node-search" class="sr-only">Find your node or FLOP miner handle, @x_handle, or SS58 address</label>
+          <input id="genesis-node-search" type="search" placeholder="Find my node or FLOP miner (handle, @x, or SS58)…" data-genesis-search autocomplete="off" />
         </div>
         <div class="net-mynode-readout" data-genesis-my-node>
-          Enter your handle or @x_handle to see your rank, gap to Top 3 ($50+ USDC), and share your card.
+          Search your handle, @x_handle, or FLOP SS58 address to see your rank, gap to Top 3, or claim 5× points.
         </div>
       </div>
 
@@ -423,7 +407,8 @@
           <button type="button" class="net-genesis-filter" data-genesis-filter="all" aria-pressed="true">All</button>
           <button type="button" class="net-genesis-filter" data-genesis-filter="apple_silicon" aria-pressed="false">Apple Silicon</button>
           <button type="button" class="net-genesis-filter" data-genesis-filter="nvidia" aria-pressed="false">NVIDIA</button>
-          <button type="button" class="net-genesis-filter" data-genesis-filter="speed" aria-pressed="false">Speed</button>
+          <button type="button" class="net-genesis-filter" data-genesis-filter="flop" aria-pressed="false">FLOP</button>
+          <button type="button" class="net-genesis-filter" data-genesis-filter="unclaimed" aria-pressed="false">Unclaimed</button>
           <button type="button" class="net-genesis-filter" data-genesis-filter="2x_genesis" aria-pressed="false">2× Genesis</button>
         </div>
         <div class="net-genesis-status" data-genesis-status>Loading…</div>
@@ -436,7 +421,7 @@
               <th scope="col">Rank</th>
               <th scope="col">Node</th>
               <th scope="col">Hardware</th>
-              <th scope="col">Speed / Served</th>
+              <th scope="col">Speed / Volume</th>
               <th scope="col" class="num">Points</th>
             </tr>
           </thead>
@@ -462,144 +447,10 @@
       <details class="net-health-method" style="margin-top: 18px;">
         <summary>How scoring &amp; the $250 Week 1 Sprint work</summary>
         <div class="net-health-method-body">
-          <span>genesis-s1-v3 · Verified settled credits + 1× weighted readiness</span>
-          <p>Paid inference earns <strong>1,000 pts per $1.00</strong> of verified settled credits (up to 1.2× active-day streak, 2× for permanent Genesis slots #1–#100), plus a capped <strong>1× hardware-weighted readiness score (25–150 pts)</strong> scaled by verified RAM/VRAM tier, live tok/s, warm model presence, and active days (Apple Silicon 8 GB+ verified, 32 GB+ / 64 GB+ recommended; NVIDIA 16 GB+ VRAM). Top 3 nodes at sprint close (Dec 15, 00:00 UTC) win $125, $75, and $50 Base USDC.</p>
+          <span>genesis-s1-v4 · Apple Silicon, NVIDIA &amp; FLOP miners</span>
+          <p>Malibu nodes earn <strong>1,000 pts per $1.00</strong> of verified settled credits (up to 1.2× active-day streak, 2× for permanent Genesis slots #1–#100) plus capped <strong>1× hardware-weighted readiness (25–150 pts)</strong>. Anti-wash-filtered FLOP miners compete on the same board from Day 1, showing calibrated capacity, volume, and capped passive points even before claiming. Claim via <code>sr25519</code> signature for <strong>2× Malibu routing priority</strong> and <strong>5× active points</strong> on gateway traffic, or run <code>malibu-node</code> for <strong>10× points</strong>. Top 3 nodes at sprint close (Dec 15, 00:00 UTC) win $125, $75, and $50 Base USDC (prizes won by unclaimed FLOP miners are held until claimed via <code>sr25519</code> and Base wallet bind).</p>
         </div>
       </details>
-      </div>
-
-      <div id="flop-leaderboard" data-leaderboard-panel="flop" data-flop-panel data-state="loading" role="tabpanel" hidden>
-        <div class="net-flop-framing-banner">
-          <div class="net-flop-framing-main">
-            <span class="net-flop-framing-pill">Public FLOP testnet index — unclaimed</span>
-            <span class="net-flop-framing-sub">Indexed from public FLOP testnet metagraph telemetry. Claim with an sr25519 signature to unlock priority routing &amp; active points.</span>
-          </div>
-          <div class="net-flop-wash-counters" data-flop-wash-counters>
-            <strong data-flop-metric="indexed">—</strong> indexed ·
-            <strong data-flop-metric="eligible">—</strong> eligible ·
-            <strong data-flop-metric="wash">—</strong> wash farms excluded
-          </div>
-        </div>
-
-        <div class="net-flop-vampire-banner">
-          <div class="net-flop-vampire-copy">
-            <div class="net-chart-eyebrow">Pioneer Pool · Vampire Upgrade</div>
-            <p>
-              Claim your FLOP miner for <strong>2× Malibu routing priority</strong> &amp; <strong>5× active points</strong> — or run <code>malibu-node</code> for <strong>10× points</strong> + a <strong>2× Season 1 Genesis Slot</strong> (<strong>$250 USDC Sprint</strong>).
-            </p>
-          </div>
-          <div class="net-flop-vampire-actions">
-            <button type="button" class="net-genesis-join-btn" data-flop-focus-claim>Find &amp; Claim Miner ↓</button>
-            <a href="#join-genesis" class="net-btn-secondary">Run <code>malibu-node</code> (10×) →</a>
-          </div>
-        </div>
-
-        <div class="net-genesis-head">
-          <div>
-            <div class="net-chart-eyebrow" data-flop-season-eyebrow>Pioneer Pool · Public FLOP Testnet Index</div>
-            <h2>FLOP Miners Leaderboard.</h2>
-            <p class="net-genesis-sub">
-              Unclaimed miners accrue capped passive index points until verified via sr25519 ownership signature or opted out.
-            </p>
-          </div>
-          <div class="net-sprint-cta-col">
-            <a href="/console/?view=flop" class="net-btn-secondary">Manage My FLOP Miners →</a>
-          </div>
-        </div>
-
-        <div class="net-genesis-summary">
-          <div class="net-card">
-            <div class="net-card-label">Eligible Miners</div>
-            <div class="net-card-value" data-flop-metric="eligible_card">—</div>
-            <div class="net-genesis-card-note" data-flop-metric="indexed_sub">— indexed · — wash excluded</div>
-          </div>
-          <div class="net-card">
-            <div class="net-card-label">Claimed / Unclaimed</div>
-            <div class="net-card-value" data-flop-metric="claimed_split">— / —</div>
-            <div class="net-genesis-card-note">Verified sr25519 claims</div>
-          </div>
-          <div class="net-card">
-            <div class="net-card-label">Daily Passive Budget</div>
-            <div class="net-card-value" data-flop-metric="passive_budget">—</div>
-            <div class="net-genesis-card-note" data-flop-metric="season">Pioneer Pool</div>
-          </div>
-          <div class="net-card">
-            <div class="net-card-label">Pool Points</div>
-            <div class="net-card-value" data-flop-metric="total_points">—</div>
-            <div class="net-genesis-card-note" data-flop-metric="points_split">— passive · — active</div>
-          </div>
-        </div>
-
-        <div class="net-highlights-grid" data-flop-highlights hidden></div>
-
-        <article class="net-race-card" data-flop-race-card hidden>
-          <div class="net-race-head">
-            <div>
-              <div class="net-chart-eyebrow">FLOP Pioneer Pool · 7-day top-10 curve</div>
-              <h3 class="net-race-title">Pioneer Race</h3>
-            </div>
-            <div class="net-race-meta" data-flop-race-meta>Hover or click a contender to highlight</div>
-          </div>
-          <div class="net-race-plot">
-            <svg data-flop-race-svg viewBox="0 0 760 260" role="img" aria-label="7-day FLOP Pioneer Pool top-10 daily curve"></svg>
-          </div>
-          <div class="net-race-legend" data-flop-race-legend></div>
-        </article>
-
-        <div class="net-mynode-bar">
-          <div class="net-mynode-search">
-            <label for="flop-miner-search" class="sr-only">Find your FLOP miner by ss58_address, handle, or @x_handle</label>
-            <input id="flop-miner-search" type="search" placeholder="Find my FLOP miner (ss58_address, handle, or @x)…" data-flop-search autocomplete="off" />
-          </div>
-          <div class="net-mynode-readout" data-flop-my-miner>
-            Enter your ss58_address, handle, or @x_handle to locate your miner and claim 2× routing + 5× active points.
-          </div>
-        </div>
-
-        <div class="net-genesis-toolbar">
-          <div class="net-genesis-filters" role="group" aria-label="Filter FLOP miners">
-            <button type="button" class="net-genesis-filter" data-flop-filter="all" aria-pressed="true">All</button>
-            <button type="button" class="net-genesis-filter" data-flop-filter="unclaimed" aria-pressed="false">Unclaimed</button>
-            <button type="button" class="net-genesis-filter" data-flop-filter="claimed" aria-pressed="false">Claimed</button>
-            <span class="net-filter-sep" aria-hidden="true"></span>
-            <label for="flop-model-filter" class="sr-only">Filter by model</label>
-            <select id="flop-model-filter" class="net-flop-model-select" data-flop-model-filter>
-              <option value="all">All models</option>
-            </select>
-          </div>
-          <div class="net-genesis-status" data-flop-status>Loading…</div>
-        </div>
-
-        <div class="net-genesis-table-shell" data-flop-table-wrap hidden>
-          <table class="net-genesis-table net-flop-table">
-            <thead>
-              <tr>
-                <th scope="col">Rank</th>
-                <th scope="col">Miner</th>
-                <th scope="col">Model &amp; Capacity</th>
-                <th scope="col">Uptime / Routing</th>
-                <th scope="col" class="num">Points</th>
-                <th scope="col" class="num">Action</th>
-              </tr>
-            </thead>
-            <tbody data-flop-tbody></tbody>
-          </table>
-        </div>
-
-        <div class="net-genesis-empty" data-flop-empty>
-          Loading FLOP Pioneer Pool leaderboard…
-        </div>
-
-        <details class="net-health-method" style="margin-top: 18px;">
-          <summary>How FLOP Pioneer scoring, anti-wash filtering &amp; multipliers work</summary>
-          <div class="net-health-method-body">
-            <span data-flop-methodology-version>flop-pioneer-v1 · Anti-wash filtered testnet index</span>
-            <div data-flop-methodology-rules>
-              <p>Public FLOP testnet miners are indexed and filtered for anti-wash compliance before receiving a share of the daily passive budget. Claiming via sr25519 signature unlocks <strong>2× Malibu routing priority</strong> and <strong>5× active points</strong> on routed traffic; upgrading to <code>malibu-node</code> unlocks <strong>10× points</strong> and a permanent <strong>2× Season 1 Genesis Slot</strong>.</p>
-            </div>
-          </div>
-        </details>
-      </div>
     </div>
   </section>
 
@@ -620,13 +471,13 @@
         <p><strong>Sign in required to claim.</strong> Connect your Malibu account via GitHub OAuth in Console so claimed routing priority (<code>2×</code>) and active points (<code>5×</code>) bind to your API key.</p>
         <div class="net-modal-actions">
           <a href="/console/?view=flop" class="net-genesis-join-btn">Sign in with GitHub OAuth in Console →</a>
-          <button type="button" class="net-btn-secondary" data-flop-recheck-auth>I signed in — recheck</button>
+          <button type="button" class="net-btn-secondary" data-flop-recheck-auth>I signed in, recheck</button>
         </div>
       </div>
 
       <div data-flop-claim-step-sign hidden>
         <div class="net-modal-callout net-modal-callout--info">
-          <strong>Unlock 2× Malibu routing priority &amp; 5× active points</strong> — or upgrade to <code>malibu-node</code> later for <strong>10× points</strong> + a <strong>2× Season 1 Genesis Slot</strong>.
+          <strong>Unlock 2× Malibu routing priority &amp; 5× active points.</strong> Upgrade to <code>malibu-node</code> later for <strong>10× points</strong> and a permanent <strong>2× Season 1 Genesis Slot</strong>.
         </div>
 
         <div class="net-modal-field-row">
@@ -673,6 +524,7 @@
         <div class="net-modal-actions">
           <button type="button" class="net-genesis-join-btn" data-flop-claim-submit>Submit Claim →</button>
           <button type="button" class="net-btn-secondary" data-flop-claim-close>Cancel</button>
+          <button type="button" class="net-flop-optout-btn" data-flop-modal-optout style="margin-left: auto;">Opt out address</button>
         </div>
       </div>
 
@@ -742,100 +594,72 @@
   <!-- ============ JOIN AS A GENESIS NODE ============ -->
   <section id="join-genesis" class="net-join-section">
     <div style="position: relative; max-width: 1240px; margin: 0 auto;">
-      <div class="net-genesis-head">
-        <div>
-          <div class="net-chart-eyebrow">Pre-Beta Onboarding · Season 1 (Invite Required)</div>
-          <h2>Join as a Genesis Node.</h2>
-          <p class="net-genesis-sub">
-            Contribute Apple Silicon (8 GB+ verified unified memory; 32 GB+ / 64 GB+ recommended for larger catalog weights &amp; higher readiness) or NVIDIA GPU (16 GB+ VRAM) capacity with live credit payouts (USDC on Base at public beta) and Season 1 Genesis Points.
-          </p>
+      <div class="net-launchpad">
+        <div class="net-launchpad-head">
+          <div>
+            <div class="net-chart-eyebrow">Genesis Nodes · 2× Season 1 Weight</div>
+            <h2>Join the network in 60 seconds</h2>
+            <p class="net-genesis-sub">
+              Apple Silicon 8 GB+ (32 GB+ recommended) or NVIDIA 16 GB+ VRAM. Earn 90% of billed credits and lock a permanent 2× slot.
+            </p>
+          </div>
+          <div class="net-join-tabs" role="tablist" aria-label="Choose setup method">
+            <button type="button" class="net-join-tab" role="tab" data-genesis-setup-tab="apple" aria-selected="true">Mac (2 lines)</button>
+            <button type="button" class="net-join-tab" role="tab" data-genesis-setup-tab="nvidia" aria-selected="false">NVIDIA (Linux)</button>
+            <button type="button" class="net-join-tab" role="tab" data-genesis-setup-tab="agent" aria-selected="false">Give to your agent</button>
+          </div>
         </div>
-        <div class="net-join-tabs" role="tablist" aria-label="Choose node hardware platform">
-          <button type="button" class="net-join-tab" role="tab" data-genesis-setup-tab="apple" aria-selected="true">Apple Silicon (8 GB+)</button>
-          <button type="button" class="net-join-tab" role="tab" data-genesis-setup-tab="nvidia" aria-selected="false">NVIDIA GPU (16 GB+)</button>
-        </div>
-      </div>
 
-      <div class="net-join-panel" data-genesis-setup-panel="apple">
-        <div class="net-join-grid">
-          <div class="net-join-info">
-            <div class="net-join-badge-row">
-              <span class="net-hw-pill net-hw-apple">Apple Silicon · 8 GB+ Unified Memory (32 GB+ rec.)</span>
-              <span class="net-genesis-badge">2× Genesis Eligible</span>
-            </div>
-            <h3>Run Malibu on Apple Silicon Mac Studio, MacBook Pro, or Mac mini.</h3>
-            <ul class="net-join-list">
-              <li><strong>Hardware floor:</strong> M1/M2/M3/M4 Apple Silicon with <strong>8 GB+ verified unified memory</strong> (<strong>32 GB+</strong> / <strong>64 GB+</strong> recommended for larger catalog weights &amp; higher readiness) and an active pre-beta invite.</li>
-              <li><strong>Attestation:</strong> Native Apple App Attest / MDM hardware verification confirms genuine silicon automatically.</li>
-              <li><strong>Settlement:</strong> Earn 90% of billed credits during pre-beta (Base mainnet USDC settlement ships at public beta), plus 2× Season 1 Genesis Points inside the first 100 admitted slots.</li>
-            </ul>
-            <div class="net-join-actions">
-              <a href="/host/" class="net-btn-primary">Check Mac compatibility &amp; install →</a>
-              <a href="/console/" class="net-btn-secondary">Open Console &amp; bind Base wallet →</a>
-            </div>
-          </div>
-          <div class="net-join-steps">
-            <div class="net-join-step">
-              <span>01</span>
-              <div>
-                <strong>Install Malibu for Mac</strong>
-                <p>Verify your Mac memory &amp; bandwidth tier on <a href="/host/">malibu.tech/host</a> and download the signed release.</p>
-              </div>
-            </div>
-            <div class="net-join-step">
-              <span>02</span>
-              <div>
-                <strong>Sign in &amp; bind Base USDC payout wallet</strong>
-                <p>Sign in with a 1-click Phantom/EVM wallet or GitHub in <a href="/console/">Console</a> and register your Base mainnet USDC receiving address.</p>
-              </div>
-            </div>
-            <div class="net-join-step">
-              <span>03</span>
-              <div>
-                <strong>Pin a catalog model &amp; serve</strong>
-                <p>Keep hardware attestation green; verified paid buyer requests automatically accrue Base USDC and Genesis Points.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="net-join-panel" data-genesis-setup-panel="nvidia" hidden>
-        <div class="net-join-grid">
-          <div class="net-join-info">
-            <div class="net-join-badge-row">
-              <span class="net-hw-pill net-hw-nvidia">NVIDIA CUDA · 16 GB+ VRAM</span>
-              <span class="net-genesis-badge">2× Genesis Eligible</span>
-            </div>
-            <h3>Connect any 16 GB+ NVIDIA GPU on Linux or WSL2 via <code>malibu-connector</code>.</h3>
-            <ul class="net-join-list">
-              <li><strong>Hardware floor &amp; verification:</strong> NVIDIA GPU with <strong>16 GB+ VRAM</strong> (RTX 4080/4090/5090, L40S, A100, H100), active <code>nvidia-smi</code> driver, and verified hardware profile admission before claiming a permanent <code>2× Genesis</code> slot.</li>
-              <li><strong>Supported loopback engines:</strong> <code>llama-server</code> (GGUF), <code>TensorFold</code>, or <code>vLLM</code> running on loopback HTTP.</li>
-              <li><strong>Encrypted &amp; receipt-signed:</strong> <code>malibu-connector</code> verifies your pinned model hash, terminates encrypted legs locally, and signs every settlement receipt.</li>
-            </ul>
-            <div class="net-join-actions">
-              <a href="/console/" class="net-btn-primary">Mint provider token &amp; bind Base wallet →</a>
-              <a href="https://malibu.tech/docs" class="net-btn-secondary">Read node docs →</a>
-            </div>
-          </div>
+        <div class="net-join-panel net-join-panel--launchpad" data-genesis-setup-panel="apple">
           <div class="net-join-code-card">
             <div class="net-join-code-head">
-              <span>Loopback connector quickstart (Linux / WSL2)</span>
+              <span>Terminal · macOS Apple Silicon (8 GB+ unified memory)</span>
+              <button type="button" class="net-copy-btn" data-genesis-copy data-copy-target="#genesis-mac-cmd">Copy command</button>
+            </div>
+            <pre id="genesis-mac-cmd" class="net-join-pre"><code>curl -fsSL https://get.malibu.tech/install.sh | bash
+malibu serve</code></pre>
+          </div>
+          <div class="net-launchpad-foot">
+            <div class="net-join-actions">
+              <a href="/host/" class="net-btn-primary">Download Malibu.dmg →</a>
+              <a href="/console/" class="net-btn-secondary">Bind Base USDC wallet →</a>
+            </div>
+            <span class="net-launchpad-hint">Pre-beta invite required. App Attest verifies silicon automatically.</span>
+          </div>
+        </div>
+
+        <div class="net-join-panel net-join-panel--launchpad" data-genesis-setup-panel="nvidia" hidden>
+          <div class="net-join-code-card">
+            <div class="net-join-code-head">
+              <span>Terminal · Linux / WSL2 NVIDIA (16 GB+ VRAM)</span>
               <button type="button" class="net-copy-btn" data-genesis-copy data-copy-target="#genesis-nvidia-cmd">Copy command</button>
             </div>
-            <pre id="genesis-nvidia-cmd" class="net-join-pre"><code># 1. Start your local engine on loopback (16 GB+ GPU, e.g. llama-server / vLLM)
-llama-server -m /models/qwen3-14b-q4_k_m.gguf --host 127.0.0.1 --port 8080
+            <pre id="genesis-nvidia-cmd" class="net-join-pre"><code>llama-server -m /models/qwen3-14b-q4_k_m.gguf --host 127.0.0.1 --port 8080
+malibu-connector -coordinator https://coordinator.malibu.tech -token-file ~/.malibu/provider.token -engine http://127.0.0.1:8080</code></pre>
+          </div>
+          <div class="net-launchpad-foot">
+            <div class="net-join-actions">
+              <a href="/console/" class="net-btn-primary">Mint node token &amp; bind wallet →</a>
+              <a href="https://malibu.tech/docs" class="net-btn-secondary">Node docs →</a>
+            </div>
+            <span class="net-launchpad-hint">Works with llama-server, TensorFold, and vLLM on loopback.</span>
+          </div>
+        </div>
 
-# 2. Bridge to Malibu Season 1 pool with pinned model verification
-malibu-connector \
-  -coordinator https://coordinator.malibu.tech \
-  -provider-id &lt;your-provider-id&gt; \
-  -token-file ~/.malibu/provider.token \
-  -state-dir ~/.malibu/state \
-  -model &lt;catalog-model-id&gt; \
-  -model-path /models/qwen3-14b-q4_k_m.gguf \
-  -engine http://127.0.0.1:8080</code></pre>
-            <p class="net-join-code-note"><code>malibu-connector</code> automatically detects NVIDIA GPU telemetry via <code>nvidia-smi</code> and binds payouts to the Base address configured on your provider account.</p>
+        <div class="net-join-panel net-join-panel--launchpad" data-genesis-setup-panel="agent" hidden>
+          <div class="net-join-code-card net-join-code-card--agent">
+            <div class="net-join-code-head">
+              <span>Prompt · Claude Code, Codex, Cursor, or Antigravity</span>
+              <button type="button" class="net-copy-btn net-copy-btn--coral" data-genesis-copy data-copy-target="#genesis-agent-prompt">Copy prompt</button>
+            </div>
+            <pre id="genesis-agent-prompt" class="net-join-pre net-join-pre--wrap"><code>Set up this machine as a Malibu Season 1 Genesis Node. Detect whether this host is Apple Silicon (8 GB+) or Linux NVIDIA (16 GB+ VRAM), install Malibu via https://get.malibu.tech/install.sh (or malibu-connector for NVIDIA), and guide me through binding my Base USDC payout wallet at https://malibu.tech/console.</code></pre>
+          </div>
+          <div class="net-launchpad-foot">
+            <div class="net-join-actions">
+              <button type="button" class="net-btn-primary" data-genesis-copy data-copy-target="#genesis-agent-prompt">Copy prompt for your agent</button>
+              <a href="/console/" class="net-btn-secondary">Open Console →</a>
+            </div>
+            <span class="net-launchpad-hint">Paste into any coding agent. Works on macOS and Linux.</span>
           </div>
         </div>
       </div>
