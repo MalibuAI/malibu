@@ -25,11 +25,11 @@ export const DEFAULT_NEWS_FEED = Object.freeze({
       "id": "malibu-plans-live-2026-12-09",
       "date": "2026-12-09",
       "title": "Malibu Plans are live: $9 Starter & $19 Builder",
-      "summary": "$0 effective fee, and 100% of your Base USDC deposit stays as non-expiring universal credits across 52+ models.",
+      "summary": "$0 effective fee, and 100% of your Base USDC deposit stays as non-expiring universal credits across all Malibu models.",
       "badge": "NEW",
       "cta_label": "See Plans",
       "cta_url": "/plans/",
-      "banner_text": "Malibu Plans are live: $9 Starter & $19 Builder ($0 effective fee, 100% stays as non-expiring credits across 52+ models)",
+      "banner_text": "Malibu Plans are live: $9 Starter & $19 Builder ($0 effective fee, 100% stays as non-expiring credits across all Malibu models)",
       "pinned_banner": false,
       "surfaces": [
         "web_banner",

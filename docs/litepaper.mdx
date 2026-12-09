@@ -9,7 +9,7 @@ icon: sparkles
 > The world's biggest AI cloud already exists. Malibu turns it on.
 
 <Note>
-  **Original compute-supply vision (archive).** This Litepaper outlines Malibu's long-term vision for decentralized Apple Silicon compute supply and future token economics. Malibu's live primary product today is the **uncensored and private AI router** serving 52+ uncensored, Confidential TEE (Intel TDX & NVIDIA Confidential Compute), and frontier models at `https://api.malibu.tech/v1`. Start with the [Introduction](/getting-started/introduction) or check [Network status](/status) for what is live right now.
+  **Original compute-supply vision (archive).** This Litepaper outlines Malibu's long-term vision for decentralized Apple Silicon compute supply and future token economics. Malibu's live primary product today is the **uncensored and private AI router** serving uncensored, Confidential TEE (Intel TDX & NVIDIA Confidential Compute), and frontier models at `https://api.malibu.tech/v1`. Start with the [Introduction](/getting-started/introduction) or check [Network status](/status) for what is live right now.
 </Note>
 
 ## The premise
@@ -41,7 +41,7 @@ Five years ago this network wasn't possible. Today, four preconditions are simul
 
 ## What we've shipped
 
-Malibu operates a live **uncensored and private AI router** (`https://api.malibu.tech/v1`) serving 52+ routed models across **Intel TDX & NVIDIA Confidential Compute TEEs**, frontier models, and a live **coordinated Apple Silicon pool**. Buyers get **1,000,000 free tokens/day** and can pay as they go with live **Base USDC deposits and withdrawals** or programmatic **x402** top-ups. Community Mac host admission is invite-gated, and provider USDC-on-Base payouts are planned for public beta.
+Malibu operates a live **uncensored and private AI router** (`https://api.malibu.tech/v1`) serving uncensored, Confidential TEE (**Intel TDX & NVIDIA Confidential Compute**), frontier, and live **coordinated Apple Silicon pool** models. Buyers get **1,000,000 free tokens/day** and can pay as they go with live **Base USDC deposits and withdrawals** or programmatic **x402** top-ups. Community Mac host admission is invite-gated, and provider USDC-on-Base payouts are planned for public beta.
 
 <Note>
   This section mixes **live router and marketplace infrastructure** with **planned token-protocol features**. For the current ledger, see [Network status](/status).
@@ -52,7 +52,7 @@ Malibu operates a live **uncensored and private AI router** (`https://api.malibu
 - **Gateway & AI router.** `Live` OpenAI-compatible (`/v1/chat/completions`, `/v1/responses`, `/v1/models`) and Anthropic-compatible (`/v1/messages`) router at `api.malibu.tech/v1`, plus `/v1/usage`, `/v1/balance`, and `/v1/receipts/{request_id}`. Public, no-key `/v1/stats/router.json`, `/v1/rate-card`, `/v1/status`, and `/v1/stats/*`.
 - **Two-tier privacy.** `Live` Hardware-attested **Intel TDX & NVIDIA Confidential Compute TEE** routes with zero-data-retention routing (with merged RFC 9458 EHBP, Confined ZDR Tier 1/2 proofs, and [malibu.tech/verify](https://malibu.tech/verify/); live Intel TDX cutover pending), alongside clearly labeled community Apple Silicon MLX routes.
 - **Buyer auth & billing.** `Live` 1-click Phantom (Solana) / EVM wallet sign-in and GitHub sign-in, 1M free tokens/day, live Base USDC deposits and withdrawals, and programmatic x402 top-ups.
-- **52+ routed models.** `Live` Uncensored/abliterated builds, Confidential TEE routes, frontier models (`anthropic/claude-opus-5.5`, `claude-sonnet-5.5`, `claude-fable-5.2`, GPT, Gemini, DeepSeek, Kimi, GLM), and warm community Apple Silicon MLX models. Details: [Model catalog](/operations/model-catalog).
+- **Uncensored, TEE & frontier models.** `Live` Uncensored/abliterated builds, Confidential TEE routes, frontier models (`anthropic/claude-opus-5.5`, `claude-sonnet-5.5`, `claude-fable-5.2`, GPT, Gemini, DeepSeek, Kimi, GLM), and warm community Apple Silicon MLX models. Details: [Model catalog](/operations/model-catalog).
 - **Coordinator & community Mac pool.** `Live` Provider admission, real-time request routing, credit ledger, and receipt-based settlement on Apple Silicon traffic. Public snapshot: [api.malibu.tech/v1/stats/overview](https://api.malibu.tech/v1/stats/overview).
 - **Provider onboarding.** `Beta` Optional notarized Malibu Mac app and `malibu-cli` (including headless SSH installs). **Invite required** for fresh Mac registration ([malibu.tech/host](https://malibu.tech/host)).
 - **Agent-readable onboarding.** `Live` Point a coding agent at [get.malibu.tech/skill.md](https://get.malibu.tech/skill.md) to wire buyer apps to `api.malibu.tech/v1` or manage the optional Mac provider CLI.
@@ -85,7 +85,7 @@ Cooperative scheduling keeps the Mac yours. Mining (planned) is designed to run 
 
 On comparable OSS SKUs, Malibu is often cheaper than aggregator list — **sometimes a lot cheaper on small models, and on some mid-size rows even or higher (up to about 38% higher on Gemma 4 26B A4B in the dated snapshot)**. Dated snapshot: [Pricing comparison](/guides/pricing-comparison). Live card: [api.malibu.tech/v1/rate-card](https://api.malibu.tech/v1/rate-card). Paid requests settle on signed receipts checked by the coordinator. Offline buyer verification of current receipts is pending a verifier update.
 
-The router serves **52+ models** across uncensored builds, Confidential TEE routes, frontier models, and warm community Apple Silicon MLX models ([Model catalog](/operations/model-catalog)). Drop-in OpenAI- and Anthropic-compatible endpoints; every account starts with 1M free tokens/day and can top up with Base USDC or x402.
+The router serves uncensored builds, Confidential TEE routes, frontier models, and warm community Apple Silicon MLX models ([Model catalog](/operations/model-catalog)). Drop-in OpenAI- and Anthropic-compatible endpoints; every account starts with 1M free tokens/day and can top up with Base USDC or x402.
 
 Why buyers switch:
 

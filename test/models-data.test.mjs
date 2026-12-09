@@ -438,7 +438,7 @@ test('deepseek-v4.1-flash-uncensored-tee keeps its own TEE price and router mode
       'gpt-6.2-astra': { prompt_rate_per_mtok: 3990000, completion_rate_per_mtok: 19990000 },
       'gemini-4-neon': { prompt_rate_per_mtok: 1850000, completion_rate_per_mtok: 9250000 },
       'z-ai/glm-5.3': { prompt_rate_per_mtok: 600000, completion_rate_per_mtok: 2250000 },
-      'qwen-4-35b-a3b-uncensored': { prompt_rate_per_mtok: 120000, completion_rate_per_mtok: 720000 },
+      'qwen/qwen-4-35b-a3b-uncensored': { prompt_rate_per_mtok: 120000, completion_rate_per_mtok: 720000 },
     },
   };
 
@@ -452,6 +452,11 @@ test('deepseek-v4.1-flash-uncensored-tee keeps its own TEE price and router mode
     completion: '$1.19',
     cached: '$0.029',
   });
+  assert.deepEqual(listPrice({ usd_per_million_credits: 1, rows: {} }, 'qwen-4-35b-a3b-uncensored'), {
+    prompt: '$0.12',
+    completion: '$0.72',
+    cached: '$0.03',
+  });
 
   const catalog = buildPricingCatalog({ routability: { models: [] }, routerStats: null, rateCard: liveLikeCard });
   for (const id of [
@@ -460,7 +465,7 @@ test('deepseek-v4.1-flash-uncensored-tee keeps its own TEE price and router mode
     'gpt-6.2-astra',
     'gemini-4-neon',
     'z-ai/glm-5.3',
-    'qwen-4-35b-a3b-uncensored',
+    'qwen/qwen-4-35b-a3b-uncensored',
   ]) {
     const item = catalog.find((it) => it.id === id);
     assert.ok(item, `missing ${id}`);

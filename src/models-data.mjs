@@ -219,7 +219,7 @@ const OFFICIAL_PHASE_A_ROUTER_RATES = Object.freeze({
     completion_rate_per_mtok: 1600000,
     prompt_cache_hit_rate_per_mtok: 100000,
   },
-  'qwen-4-35b-a3b-uncensored': {
+  'qwen/qwen-4-35b-a3b-uncensored': {
     prompt_rate_per_mtok: 120000,
     completion_rate_per_mtok: 720000,
     prompt_cache_hit_rate_per_mtok: 30000,
@@ -235,8 +235,8 @@ const ROUTER_CANONICAL_ALIASES = Object.freeze({
   'glm-5.3-abliterated': { canonicalSlug: 'zai-org/glm-5.3-uncensored', name: 'GLM 5.3 Uncensored' },
   'kimi-k3.1-pro-uncensored': { canonicalSlug: 'moonshotai/kimi-k3.1-pro-uncensored', name: 'Kimi K3.1 Pro Uncensored' },
   'kimi-k3.1-pro-abliterated': { canonicalSlug: 'moonshotai/kimi-k3.1-pro-uncensored', name: 'Kimi K3.1 Pro Uncensored' },
-  'qwen-4-35b-a3b-uncensored': { canonicalSlug: 'qwen-4-35b-a3b-uncensored', name: 'Qwen 4 35B A3B Uncensored' },
-  'qwen-4-35b-a3b-abliterated': { canonicalSlug: 'qwen-4-35b-a3b-uncensored', name: 'Qwen 4 35B A3B Uncensored' },
+  'qwen-4-35b-a3b-uncensored': { canonicalSlug: 'qwen/qwen-4-35b-a3b-uncensored', name: 'Qwen 4 35B A3B Uncensored' },
+  'qwen-4-35b-a3b-abliterated': { canonicalSlug: 'qwen/qwen-4-35b-a3b-uncensored', name: 'Qwen 4 35B A3B Uncensored' },
 });
 
 // Price of one model from the public rate card, in USD per 1M tokens. Uses the
@@ -584,15 +584,16 @@ export function buildPricingCatalog({ routability, routerStats, rateCard } = {})
     seenKeys.add(lower);
     seenKeys.add(canon);
 
-    const price = listPrice(rateCard, slug);
-    const kind = /uncensored|abliterated|dolphin/i.test(slug) ? 'uncensored' : 'stock';
-    const isAppleMlx = Boolean(catalogEntryFor(slug)) || /-mlx\b/i.test(slug);
-    const isTee = /-tee$/i.test(slug);
+    const displaySlug = ROUTER_CANONICAL_ALIASES[lower]?.canonicalSlug || slug;
+    const price = listPrice(rateCard, displaySlug);
+    const kind = /uncensored|abliterated|dolphin/i.test(displaySlug) ? 'uncensored' : 'stock';
+    const isAppleMlx = Boolean(catalogEntryFor(displaySlug)) || /-mlx\b/i.test(displaySlug);
+    const isTee = /-tee$/i.test(displaySlug);
     const source = isAppleMlx ? 'apple_silicon' : 'router';
     items.push({
-      id: slug,
-      serveId: slug,
-      name: modelDisplayName(slug),
+      id: displaySlug,
+      serveId: displaySlug,
+      name: modelDisplayName(displaySlug),
       source,
       kind,
       tee: isTee,
