@@ -1144,6 +1144,8 @@ if (els.refresh) {
 
 const genesisEls = {
   panel: document.querySelector('[data-genesis-panel]'),
+  viewTabs: Array.from(document.querySelectorAll('[data-net-view-tab]')),
+  viewPanels: Array.from(document.querySelectorAll('[data-net-view-panel]')),
   countdown: document.querySelector('[data-genesis-countdown]'),
   slots: Array.from(document.querySelectorAll('[data-genesis-metric="slots"]')),
   online: document.querySelector('[data-genesis-metric="online"]'),
@@ -1223,6 +1225,26 @@ function shortModelName(modelId) {
   const parts = String(modelId).split('/');
   const leaf = parts[parts.length - 1] || modelId;
   return leaf.length > 26 ? leaf.slice(0, 24) + '…' : leaf;
+}
+
+function cleanModelLabel(modelId) {
+  if (!modelId) return '';
+  const parts = String(modelId).split('/');
+  let leaf = (parts[parts.length - 1] || modelId).trim();
+  leaf = leaf
+    .replace(/-(instruct|chat|uncensored|abliterated|oq4e|mtp|[3468]bit|fp8|fp16|bf16|q4_k_m|1017)(?=$|[-_.])/gi, '')
+    .replace(/-(instruct|chat|uncensored|abliterated|oq4e|mtp|[3468]bit|fp8|fp16|bf16|q4_k_m|1017).*$/i, '')
+    .replace(/-/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  leaf = leaf
+    .replace(/\bqwen(\d*)/gi, (_, d) => `Qwen${d}`)
+    .replace(/\bdeepseek\b/gi, 'DeepSeek')
+    .replace(/\bllama\b/gi, 'Llama')
+    .replace(/\b(\d+)b\b/gi, (_, n) => `${n}B`)
+    .replace(/\bv(\d+(?:\.\d+)?)\b/gi, (_, v) => `V${v}`)
+    .replace(/\ba(\d+)b\b/gi, (_, n) => `A${n}B`);
+  return leaf.length > 28 ? leaf.slice(0, 26) + '…' : leaf;
 }
 
 function nodePointsForWindow(node) {
@@ -1433,14 +1455,9 @@ function paintGenesisHighlights(view) {
     const rowsHtml = card.items.length > 0
       ? `<ol class="net-highlight-list">${card.items.map((item, idx) => {
           const name = displayNodeName(item);
-          const dotClass = item.online ? 'is-online' : 'is-offline';
           return `<li class="net-highlight-row">
             <span class="net-highlight-pos">#${idx + 1}</span>
-            <span class="net-genesis-dot ${dotClass}" aria-hidden="true"></span>
-            <div class="net-highlight-main">
-              <strong title="${escHtml(name)}">${escHtml(name)}</strong>
-              <span>${escHtml(card.subFn(item))}</span>
-            </div>
+            <strong class="net-highlight-name" title="${escHtml(name)}">${escHtml(name)}</strong>
             <span class="net-highlight-val">${escHtml(card.metricFn(item))}</span>
           </li>`;
         }).join('')}</ol>`
@@ -1642,24 +1659,25 @@ function renderGenesisRowHtml(n, rank, sprint, isMatched = false) {
       : '<span class="net-claim-pill is-claimed">Claimed</span>';
   }
 
+  const nameHtml = isFlop && n.ss58Address
+    ? `<button type="button" class="net-genesis-handle net-flop-handle-copy" data-flop-copy-ss58="${escHtml(n.ss58Address)}" title="Click to copy full SS58: ${escHtml(n.ss58Address)}">${escHtml(name)}</button>`
+    : `<span class="net-genesis-handle">${escHtml(name)}</span>`;
+
   const ss58Short = n.ss58Short || shortenSs58(n.ss58Address);
-  const statusLabel = n.online ? 'online' : escHtml(n.lastActiveBucket || 'offline');
+  const offlineSuffix = n.online ? '' : ` · ${escHtml(n.lastActiveBucket || 'offline')}`;
   let metaSubHtml = '';
   if (isFlop) {
     const hasCustomName = Boolean(n.displayHandle && n.displayHandle !== ss58Short);
-    const copyLabel = hasCustomName ? ss58Short : 'Copy ID';
-    const copyBtn = n.ss58Address
-      ? ` · <button type="button" class="net-flop-copy-ss58" data-flop-copy-ss58="${escHtml(n.ss58Address)}" title="Copy full SS58: ${escHtml(n.ss58Address)}">${escHtml(copyLabel)} ⎘</button>`
-      : '';
-    metaSubHtml = `FLOP · ${statusLabel}${copyBtn}`;
+    metaSubHtml = `FLOP${hasCustomName && ss58Short ? ` · ${escHtml(ss58Short)}` : ''}${offlineSuffix}`;
   } else {
     const originLabel = n.genesisSlot > 0 ? `Genesis #${n.genesisSlot}` : 'Malibu';
-    metaSubHtml = `${escHtml(originLabel)} · ${statusLabel}`;
+    metaSubHtml = `${escHtml(originLabel)}${offlineSuffix}`;
   }
 
   const hwDotClass = isFlop ? 'is-flop' : (n.hardwareClass === 'nvidia' ? 'is-nvidia' : 'is-apple');
-  const modelHtml = n.warmModel
-    ? `<div class="net-genesis-meta-sub">${escHtml(shortModelName(n.warmModel))}</div>`
+  const cleanModel = cleanModelLabel(n.warmModel);
+  const modelHtml = cleanModel
+    ? `<div class="net-genesis-meta-sub" title="${escHtml(n.warmModel)}">${escHtml(cleanModel)}</div>`
     : '';
 
   const speedDisplay = formatNodeTokRate(n);
@@ -1667,13 +1685,15 @@ function renderGenesisRowHtml(n, rank, sprint, isMatched = false) {
   let volumeSub = '—';
   let volumeTitle = '';
   if (n.tokensTotal > 0) {
-    const tok24Sub = n.tokens24h > 0 ? ` · 24h: ${formatCompactCount(n.tokens24h)}` : '';
-    volumeSub = `${formatCompactCount(n.tokensTotal)} tok${tok24Sub}`;
+    volumeSub = `${formatCompactCount(n.tokensTotal)} tok`;
+    if (n.tokens24h > 0) {
+      volumeTitle = ` title="24h routed: ${formatCompactCount(n.tokens24h)} tok"`;
+    }
   } else if (isFlop && n.settledGn > 0) {
     const estTok = n.estimatedTokens > 0 ? n.estimatedTokens : estimateFlopTokens(n.settledGn, n.warmModel, n.gflopsPerToken);
-    const settledSub = n.requestsTotal > 0 ? ` · ${n.requestsTotal.toLocaleString('en-US')} settled` : '';
-    volumeSub = estTok > 0 ? `~${formatCompactCount(estTok)} tok${settledSub}` : (settledSub ? `${n.requestsTotal.toLocaleString('en-US')} settled` : '—');
-    volumeTitle = ` title="Estimated from ${formatCompactCount(n.settledGn)} settled FLOP GN"`;
+    volumeSub = estTok > 0 ? `~${formatCompactCount(estTok)} tok` : '—';
+    const settledNote = n.requestsTotal > 0 ? ` across ${n.requestsTotal.toLocaleString('en-US')} settled` : '';
+    volumeTitle = ` title="Estimated from ${formatCompactCount(n.settledGn)} settled FLOP GN${settledNote}"`;
   } else if (isFlop && n.requestsTotal > 0) {
     volumeSub = `${n.requestsTotal.toLocaleString('en-US')} settled`;
   }
@@ -1684,7 +1704,7 @@ function renderGenesisRowHtml(n, rank, sprint, isMatched = false) {
 
   const rowActionHtml = isUnclaimedFlop && n.ss58Address
     ? `<button type="button" class="net-row-claim-btn" data-flop-claim-addr="${escHtml(n.ss58Address)}" data-flop-claim-rank="${escHtml(rank)}">Claim</button>`
-    : renderShareActionsHtml(n, rank, sprint, { compact: true });
+    : '';
 
   return `<tr data-node-handle="${escHtml(n.handle)}"${isMatched ? ' class="is-matched"' : ''}>
     <td>
@@ -1695,7 +1715,7 @@ function renderGenesisRowHtml(n, rank, sprint, isMatched = false) {
     <td>
       <div class="net-genesis-node-cell">
         <span class="net-genesis-dot ${statusDotClass}" aria-hidden="true"></span>
-        <span class="net-genesis-handle">${escHtml(name)}</span>
+        ${nameHtml}
         ${xLinkHtml}
         ${statusPillHtml}
       </div>
@@ -1761,9 +1781,9 @@ function paintGenesisLeaderboard(view) {
       if (onlineApple > 0) splitParts.push(`${nfmt(onlineApple)} Apple`);
       if (onlineNvidia > 0) splitParts.push(`${nfmt(onlineNvidia)} NVIDIA`);
       if (onlineFlop > 0) splitParts.push(`${nfmt(onlineFlop)} FLOP`);
-      genesisEls.split.textContent = splitParts.length ? splitParts.join(' · ') : '0 online';
+      genesisEls.split.textContent = splitParts.length ? `(${splitParts.join(' · ')})` : '';
     } else {
-      genesisEls.split.textContent = `${sum.appleNodes ?? 0} Apple · ${sum.nvidiaNodes ?? 0} NVIDIA`;
+      genesisEls.split.textContent = `(${sum.appleNodes ?? 0} Apple · ${sum.nvidiaNodes ?? 0} NVIDIA)`;
     }
   }
   if (genesisEls.tokens) genesisEls.tokens.textContent = formatCompactCount(sum.tokensTotal ?? 0);
@@ -1792,14 +1812,13 @@ function paintGenesisLeaderboard(view) {
   if (genesisEls.myNodeReadout) {
     const q = genesisSearchQuery.trim();
     if (!q) {
-      const top1 = ranked[0];
-      genesisEls.myNodeReadout.innerHTML = top1
-        ? `<strong>#1 to beat:</strong> <code>${escHtml(displayNodeName(top1))}</code> (${escHtml(top1.gpuTier)}) · <strong>${escHtml(formatPoints(nodePointsForWindow(top1)))} pts</strong>${top1.liveTokS > 0 ? ` · ${escHtml(formatNodeTokRate(top1))}` : ''}`
-        : 'Search your handle, @x_handle, or FLOP SS58 address to find your rank or claim 5× points.';
+      genesisEls.myNodeReadout.hidden = true;
+      genesisEls.myNodeReadout.innerHTML = '';
     } else {
+      genesisEls.myNodeReadout.hidden = false;
       const idx = ranked.findIndex((n) => matchesGenesisSearch(n, q));
       if (idx === -1) {
-        genesisEls.myNodeReadout.textContent = `No node or FLOP miner matching "${genesisSearchQuery}" in this view.`;
+        genesisEls.myNodeReadout.textContent = `No node or FLOP miner matching "${genesisSearchQuery}".`;
       } else {
         const mine = ranked[idx];
         matchedHandle = mine.handle;
@@ -1807,8 +1826,8 @@ function paintGenesisLeaderboard(view) {
         const myPts = nodePointsForWindow(mine);
         let gapCopy = myRank <= 3
           ? (mine.hardwareClass === 'flop' && mine.claimStatus !== 'claimed'
-            ? `In prize zone ($${[125, 75, 50][myRank - 1]} USDC). Claim to unlock payout!`
-            : `In Week 1 prize zone ($${[125, 75, 50][myRank - 1]} Base USDC)!`)
+            ? `In prize zone ($${[125, 75, 50][myRank - 1]} USDC). Claim to unlock payout.`
+            : `In Week 1 prize zone ($${[125, 75, 50][myRank - 1]} Base USDC)`)
           : '';
         if (myRank > 3 && ranked[2]) {
           const diff = Math.max(0, nodePointsForWindow(ranked[2]) - myPts);
@@ -1817,7 +1836,7 @@ function paintGenesisLeaderboard(view) {
         const claimAction = mine.hardwareClass === 'flop' && mine.claimStatus !== 'claimed' && mine.ss58Address
           ? `<button type="button" class="net-row-claim-btn" data-flop-claim-addr="${escHtml(mine.ss58Address)}" data-flop-claim-rank="${escHtml(myRank)}">Claim 5× pts →</button>`
           : '';
-        genesisEls.myNodeReadout.innerHTML = `<strong>#${myRank} ${escHtml(displayNodeName(mine))}</strong> · ${escHtml(formatPoints(myPts))} pts · ${escHtml(gapCopy)} ${claimAction} ${renderShareActionsHtml(mine, myRank, view.sprint)}`;
+        genesisEls.myNodeReadout.innerHTML = `<strong>#${myRank} ${escHtml(displayNodeName(mine))}</strong> · ${escHtml(formatPoints(myPts))} pts · ${escHtml(gapCopy)} ${claimAction}`;
       }
     }
   }
@@ -1848,34 +1867,37 @@ function paintGenesisLeaderboard(view) {
               : '<span class="net-claim-pill is-claimed">Claimed</span>')
             : '');
         const estTok = n.estimatedTokens > 0 ? n.estimatedTokens : estimateFlopTokens(n.settledGn, n.warmModel, n.gflopsPerToken);
-        const volLabel = n.tokens24h > 0 || !isFlop ? '24h Tok' : 'Est. Tok';
-        const volVal = n.tokens24h > 0 || !isFlop
-          ? formatCompactCount(n.tokens24h)
-          : (estTok > 0 ? `~${formatCompactCount(estTok)}` : '—');
-        const footLeft = isUnclaimedFlop && n.ss58Address
+        const tokStat = n.tokens24h > 0
+          ? `${formatCompactCount(n.tokens24h)} tok`
+          : (estTok > 0 ? `~${formatCompactCount(estTok)} tok` : '');
+        const speedStat = formatNodeTokRate(n);
+        const subMetricParts = [
+          speedStat !== '—' ? speedStat : '',
+          tokStat,
+        ].filter(Boolean);
+        const actionHtml = isUnclaimedFlop && n.ss58Address
           ? `<button type="button" class="net-row-claim-btn" data-flop-claim-addr="${escHtml(n.ss58Address)}" data-flop-claim-rank="${escHtml(rank)}">Claim prize →</button>`
-          : `<span>${n.online ? 'Live now' : escHtml(n.lastActiveBucket || 'Offline')}</span>`;
+          : `<a href="${escHtml(buildShareToXUrl(n, rank, view.sprint))}" target="_blank" rel="noopener noreferrer" class="net-podium-share">Share ↗</a>`;
         return `<article class="net-podium-card net-podium-${tiers[i]}">
           <div class="net-podium-top">
             <span class="net-podium-rank">#${rank} ${deltaHtml}</span>
             ${prizeTag}
           </div>
-          <div class="net-podium-handle">
-            <span class="net-genesis-dot ${dotClass}" aria-hidden="true"></span>
-            <strong>${escHtml(displayNodeName(n))}</strong>
-            ${xLinkHtml}
-            ${badgeHtml}
+          <div class="net-podium-identity">
+            <div class="net-podium-handle">
+              <span class="net-genesis-dot ${dotClass}" aria-hidden="true"></span>
+              <strong>${escHtml(displayNodeName(n))}</strong>
+              ${xLinkHtml}
+              ${badgeHtml}
+            </div>
+            <div class="net-podium-hw">${escHtml(n.gpuTier)}</div>
           </div>
-          <div class="net-podium-hw">${escHtml(n.gpuTier)}</div>
-          ${n.warmModel ? `<div class="net-podium-model">${escHtml(shortModelName(n.warmModel))}</div>` : ''}
-          <div class="net-podium-metrics">
-            <div><span>Points</span><strong class="net-podium-pts">${escHtml(formatPoints(pts))}</strong></div>
-            <div><span>Speed</span><strong>${escHtml(formatNodeTokRate(n))}</strong></div>
-            <div><span>${volLabel}</span><strong>${escHtml(volVal)}</strong></div>
+          <div class="net-podium-score-block">
+            <div class="net-podium-pts">${escHtml(formatPoints(pts))} <span>pts</span></div>
+            ${subMetricParts.length ? `<div class="net-podium-submetrics">${escHtml(subMetricParts.join(' · '))}</div>` : ''}
           </div>
           <div class="net-podium-foot">
-            ${footLeft}
-            ${renderShareActionsHtml(n, rank, view.sprint)}
+            ${actionHtml}
           </div>
         </article>`;
       }).join('');
@@ -1891,9 +1913,7 @@ function paintGenesisLeaderboard(view) {
   const standbyRows = ranked.filter((n) => !(n.online || nodePointsForWindow(n) > 0 || n.tokensTotal > 0));
 
   if (genesisEls.status) {
-    const countdown = view.sprint ? formatSprintCountdown(view.sprint.endsAt) : '';
-    const parts = [countdown, `${ranked.length} shown`].filter(Boolean);
-    genesisEls.status.textContent = parts.join(' · ');
+    genesisEls.status.textContent = `${ranked.length} ranked`;
   }
 
   if (!ranked.length) {
@@ -1913,20 +1933,22 @@ function paintGenesisLeaderboard(view) {
   if (genesisEls.tableWrap) genesisEls.tableWrap.hidden = activeRows.length === 0;
 
   const isSearching = Boolean(genesisSearchQuery.trim());
-  const visibleLimit = (showAllActiveRows || isSearching) ? activeRows.length : DEFAULT_ACTIVE_ROWS_LIMIT;
-  const visibleActiveRows = activeRows.slice(0, visibleLimit);
+  const startIdx = (!isSearching && activeRows.length > 3) ? 3 : 0;
+  const tablePool = activeRows.slice(startIdx);
+  const visibleLimit = (showAllActiveRows || isSearching) ? tablePool.length : DEFAULT_ACTIVE_ROWS_LIMIT;
+  const visibleActiveRows = tablePool.slice(0, visibleLimit);
 
   if (genesisEls.tbody) {
     genesisEls.tbody.innerHTML = visibleActiveRows
-      .map((n, i) => renderGenesisRowHtml(n, i + 1, view.sprint, matchedHandle === n.handle))
+      .map((n, i) => renderGenesisRowHtml(n, startIdx + i + 1, view.sprint, matchedHandle === n.handle))
       .join('');
   }
   if (genesisEls.moreWrap && genesisEls.moreToggle) {
-    if (!isSearching && activeRows.length > DEFAULT_ACTIVE_ROWS_LIMIT) {
+    if (!isSearching && tablePool.length > DEFAULT_ACTIVE_ROWS_LIMIT) {
       genesisEls.moreWrap.hidden = false;
       genesisEls.moreToggle.setAttribute('aria-expanded', String(showAllActiveRows));
       genesisEls.moreToggle.textContent = showAllActiveRows
-        ? `Show top ${DEFAULT_ACTIVE_ROWS_LIMIT}`
+        ? `Show top ${startIdx + DEFAULT_ACTIVE_ROWS_LIMIT}`
         : `Show all ${activeRows.length} active nodes`;
     } else {
       genesisEls.moreWrap.hidden = true;
@@ -2536,8 +2558,47 @@ function bindFlopModals() {
   });
 }
 
+function bindNetViewTabs() {
+  if (!genesisEls.viewTabs.length || !genesisEls.viewPanels.length) return;
+  const setView = (viewName, { updateUrl = true } = {}) => {
+    const active = viewName === 'stats' ? 'stats' : 'leaderboard';
+    for (const tab of genesisEls.viewTabs) {
+      tab.setAttribute('aria-selected', String(tab.dataset.netViewTab === active));
+    }
+    for (const panel of genesisEls.viewPanels) {
+      panel.hidden = panel.dataset.netViewPanel !== active;
+    }
+    if (updateUrl && typeof history !== 'undefined' && history.replaceState) {
+      const url = new URL(window.location.href);
+      if (active === 'stats') url.searchParams.set('tab', 'stats');
+      else url.searchParams.delete('tab');
+      history.replaceState(null, '', url.toString());
+    }
+  };
+
+  const params = new URLSearchParams(window.location.search);
+  const initial = (params.get('tab') === 'stats' || window.location.hash === '#stats') ? 'stats' : 'leaderboard';
+  setView(initial, { updateUrl: false });
+
+  for (const tab of genesisEls.viewTabs) {
+    tab.addEventListener('click', () => setView(tab.dataset.netViewTab || 'leaderboard'));
+  }
+
+  document.addEventListener('click', (ev) => {
+    const link = ev.target?.closest ? ev.target.closest('a[href^="#"]') : null;
+    if (!link) return;
+    const hash = link.getAttribute('href');
+    if (hash === '#genesis-leaderboard' || hash === '#join-genesis') {
+      setView('leaderboard');
+    } else if (hash === '#stats') {
+      setView('stats');
+    }
+  });
+}
+
 bindGrowthWindows();
 bindLivePanel();
+bindNetViewTabs();
 bindGenesisControls();
 bindFlopModals();
 fetchAll();

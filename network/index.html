@@ -91,7 +91,7 @@
 <main id="main-content" style="background: #143A45; color: #FAFBFF; min-height: 100vh;">
 
   <!-- ============ HEADER ============ -->
-  <section class="net-hero" style="position: relative; padding: clamp(104px, 12vh, 144px) clamp(20px, 5vw, 80px) clamp(24px, 3.5vh, 38px);">
+  <section class="net-hero" style="position: relative; padding: clamp(96px, 10vh, 128px) clamp(20px, 5vw, 80px) clamp(20px, 2.8vh, 30px);">
     <div aria-hidden="true" style="position: absolute; top: 0; left: 26%; right: 26%; height: 240px; background: radial-gradient(ellipse at top, rgba(255, 198, 41,0.18), transparent 70%); pointer-events: none;"></div>
 
     <div style="position: relative; max-width: 1240px; margin: 0 auto;">
@@ -103,14 +103,9 @@
           <p style="font-family: 'Hanken Grotesk', sans-serif; font-size: clamp(15px, 1.3vw, 18px); line-height: 1.5; color: rgba(250, 251, 255,0.82); margin: 16px 0 0; max-width: 64ch;">
             Live inference across Apple Silicon and NVIDIA nodes, updated every 20 seconds.
           </p>
-          <div class="net-hero-jumps">
-            <a href="#genesis-leaderboard" class="net-hero-jump net-hero-jump-gold">
-              <span class="net-hero-jump-badge">SEASON 1</span>
-              Unified Leaderboard ↓
-            </a>
-            <a href="#join-genesis" class="net-hero-jump">
-              Join in 2 lines →
-            </a>
+          <div class="net-view-tabs" role="tablist" aria-label="Network view">
+            <button type="button" class="net-view-tab" role="tab" data-net-view-tab="leaderboard" aria-selected="true">Season 1 Leaderboard</button>
+            <button type="button" class="net-view-tab" role="tab" data-net-view-tab="stats" aria-selected="false">Live Network Stats</button>
           </div>
         </div>
 
@@ -134,6 +129,9 @@
       </div>
     </div>
   </section>
+
+  <!-- ============ VIEW: LIVE NETWORK STATS ============ -->
+  <div class="net-view-panel" data-net-view-panel="stats" hidden>
 
   <!-- ============ PRIMARY COUNTERS ============ -->
   <section style="position: relative; padding: 0 clamp(20px, 5vw, 80px) clamp(28px, 4vh, 44px);">
@@ -322,55 +320,41 @@
     </div>
   </section>
 
+  </div><!-- /data-net-view-panel="stats" -->
+
+  <!-- ============ VIEW: SEASON 1 LEADERBOARD ============ -->
+  <div class="net-view-panel" data-net-view-panel="leaderboard">
+
   <!-- ============ SEASON 1 LEADERBOARD ============ -->
   <section id="genesis-leaderboard" class="net-genesis-section" data-genesis-panel data-state="loading">
     <div style="position: relative; max-width: 1240px; margin: 0 auto;">
       <div class="net-genesis-head">
         <div>
-          <div class="net-chart-eyebrow">Season 1 · Week 1 Sprint · $250 Base USDC</div>
+          <div class="net-chart-eyebrow">Season 1 · Week 1 Sprint</div>
           <h2>Season 1 Leaderboard</h2>
           <p class="net-genesis-sub">
-            Top 3 on Dec 15 split <strong>$250 Base USDC</strong> ($125 / $75 / $50). Apple Silicon, NVIDIA, and FLOP miners score on the same board, and claimed miners unlock priority routing and prize payouts.
+            Top 3 on Dec 15 split <strong>$250 Base USDC</strong> ($125 / $75 / $50).
           </p>
         </div>
         <div class="net-sprint-cta-col">
-          <div class="net-sprint-countdown" data-genesis-countdown>7d sprint live</div>
           <a href="#join-genesis" class="net-genesis-join-btn">Join in 2 lines →</a>
         </div>
       </div>
 
-      <div class="net-kpi-ribbon">
-        <div class="net-kpi-cell">
-          <div class="net-kpi-label">Tokens Served</div>
-          <div class="net-kpi-value" data-genesis-metric="tokens">—</div>
-          <div class="net-kpi-note">24h: <span data-genesis-metric="tokens24h">—</span></div>
-        </div>
-        <div class="net-kpi-cell">
-          <div class="net-kpi-label">Nodes Online</div>
-          <div class="net-kpi-value" data-genesis-metric="online">—</div>
-          <div class="net-kpi-note" data-genesis-metric="split">— Apple · — NVIDIA</div>
-        </div>
-        <div class="net-kpi-cell">
-          <div class="net-kpi-label">Genesis Slots</div>
-          <div class="net-kpi-value" data-genesis-metric="slots">— / 100</div>
-          <div class="net-kpi-note">Permanent 2× weight</div>
-        </div>
-        <div class="net-kpi-cell">
-          <div class="net-kpi-label">Week 1 Pool</div>
-          <div class="net-kpi-value net-kpi-value--gold" data-genesis-metric="prize_pool">$250 USDC</div>
-          <div class="net-kpi-note" data-genesis-metric="points_sub">$125 / $75 / $50 on Dec 15</div>
-        </div>
-        <div class="net-kpi-cell" data-genesis-usdc-card hidden>
-          <div class="net-kpi-label">Settled USDC</div>
-          <div class="net-kpi-value" data-genesis-metric="usdc">—</div>
-          <div class="net-kpi-note">Verified payouts</div>
-        </div>
+      <div class="net-meta-strip">
+        <span class="net-meta-item"><strong data-genesis-metric="slots">— / 100</strong> Genesis slots</span>
+        <span class="net-meta-sep" aria-hidden="true">·</span>
+        <span class="net-meta-item"><strong data-genesis-metric="online">—</strong> live <span class="net-meta-muted" data-genesis-metric="split"></span></span>
+        <span class="net-meta-sep" aria-hidden="true">·</span>
+        <span class="net-meta-item net-meta-gold"><strong data-genesis-metric="prize_pool">$250 USDC</strong> pool</span>
+        <span class="net-meta-sep" aria-hidden="true">·</span>
+        <span class="net-meta-item" data-genesis-countdown>7d sprint live</span>
       </div>
 
       <!-- Top-3 Champions Podium -->
       <div class="net-podium-grid" data-genesis-podium hidden></div>
 
-      <!-- Top-3 Multi-Category Highlights -->
+      <!-- Top-3 Live Race Highlights -->
       <div class="net-highlights-grid" data-genesis-highlights hidden></div>
 
       <!-- 7-Day Sprint Race Chart -->
@@ -388,24 +372,21 @@
         <div class="net-race-legend" data-genesis-race-legend></div>
       </article>
 
-      <!-- Find My Node Bar -->
-      <div class="net-mynode-bar">
-        <div class="net-mynode-search">
-          <label for="genesis-node-search" class="sr-only">Find your node or FLOP miner handle, @x_handle, or SS58 address</label>
-          <input id="genesis-node-search" type="search" placeholder="Find my node or FLOP miner (handle, @x, or SS58)…" data-genesis-search autocomplete="off" />
-        </div>
-        <div class="net-mynode-readout" data-genesis-my-node>
-          Search your handle, @x_handle, or FLOP SS58 address to see your rank, gap to Top 3, or claim 5× points.
-        </div>
-      </div>
-
       <div class="net-genesis-toolbar">
         <div class="net-genesis-filters" role="group" aria-label="Leaderboard sprint window">
           <button type="button" class="net-genesis-filter" data-genesis-window="weekly" aria-pressed="true">Week 1 Sprint</button>
           <button type="button" class="net-genesis-filter" data-genesis-window="all" aria-pressed="false">All-Time</button>
         </div>
-        <div class="net-genesis-status" data-genesis-status>Loading…</div>
+        <div class="net-genesis-toolbar-right">
+          <div class="net-toolbar-search">
+            <label for="genesis-node-search" class="sr-only">Find your node or FLOP miner handle, @x_handle, or SS58 address</label>
+            <input id="genesis-node-search" type="search" placeholder="Search node or address…" data-genesis-search autocomplete="off" />
+          </div>
+          <div class="net-genesis-status" data-genesis-status>Loading…</div>
+        </div>
       </div>
+
+      <div class="net-search-match" data-genesis-my-node hidden></div>
 
       <div class="net-genesis-table-shell" data-genesis-table-wrap hidden>
         <table class="net-genesis-table">
@@ -452,6 +433,83 @@
       </details>
     </div>
   </section>
+
+  <!-- ============ JOIN AS A GENESIS NODE ============ -->
+  <section id="join-genesis" class="net-join-section">
+    <div style="position: relative; max-width: 1240px; margin: 0 auto;">
+      <div class="net-launchpad">
+        <div class="net-launchpad-head">
+          <div>
+            <div class="net-chart-eyebrow">Genesis Nodes · 2× Season 1 Weight</div>
+            <h2>Join the network in 60 seconds</h2>
+            <p class="net-genesis-sub">
+              Apple Silicon 8 GB+ (32 GB+ recommended) or NVIDIA 16 GB+ VRAM. Earn 90% of billed credits and lock a permanent 2× slot.
+            </p>
+          </div>
+          <div class="net-join-tabs" role="tablist" aria-label="Choose setup method">
+            <button type="button" class="net-join-tab" role="tab" data-genesis-setup-tab="apple" aria-selected="true">Mac (2 lines)</button>
+            <button type="button" class="net-join-tab" role="tab" data-genesis-setup-tab="nvidia" aria-selected="false">NVIDIA (Linux)</button>
+            <button type="button" class="net-join-tab" role="tab" data-genesis-setup-tab="agent" aria-selected="false">Give to your agent</button>
+          </div>
+        </div>
+
+        <div class="net-join-panel net-join-panel--launchpad" data-genesis-setup-panel="apple">
+          <div class="net-join-code-card">
+            <div class="net-join-code-head">
+              <span>Terminal · macOS Apple Silicon (8 GB+ unified memory)</span>
+              <button type="button" class="net-copy-btn" data-genesis-copy data-copy-target="#genesis-mac-cmd">Copy command</button>
+            </div>
+            <pre id="genesis-mac-cmd" class="net-join-pre"><code>curl -fsSL https://get.malibu.tech/install.sh | bash
+malibu serve</code></pre>
+          </div>
+          <div class="net-launchpad-foot">
+            <div class="net-join-actions">
+              <a href="/host/" class="net-btn-primary">Download Malibu.dmg →</a>
+              <a href="/console/" class="net-btn-secondary">Bind Base USDC wallet →</a>
+            </div>
+            <span class="net-launchpad-hint">Pre-beta invite required. App Attest verifies silicon automatically.</span>
+          </div>
+        </div>
+
+        <div class="net-join-panel net-join-panel--launchpad" data-genesis-setup-panel="nvidia" hidden>
+          <div class="net-join-code-card">
+            <div class="net-join-code-head">
+              <span>Terminal · Linux / WSL2 NVIDIA (16 GB+ VRAM)</span>
+              <button type="button" class="net-copy-btn" data-genesis-copy data-copy-target="#genesis-nvidia-cmd">Copy command</button>
+            </div>
+            <pre id="genesis-nvidia-cmd" class="net-join-pre"><code>llama-server -m /models/qwen3-14b-q4_k_m.gguf --host 127.0.0.1 --port 8080
+malibu-connector -coordinator https://coordinator.malibu.tech -token-file ~/.malibu/provider.token -engine http://127.0.0.1:8080</code></pre>
+          </div>
+          <div class="net-launchpad-foot">
+            <div class="net-join-actions">
+              <a href="/console/" class="net-btn-primary">Mint node token &amp; bind wallet →</a>
+              <a href="https://malibu.tech/docs" class="net-btn-secondary">Node docs →</a>
+            </div>
+            <span class="net-launchpad-hint">Works with llama-server, TensorFold, and vLLM on loopback.</span>
+          </div>
+        </div>
+
+        <div class="net-join-panel net-join-panel--launchpad" data-genesis-setup-panel="agent" hidden>
+          <div class="net-join-code-card net-join-code-card--agent">
+            <div class="net-join-code-head">
+              <span>Prompt · Claude Code, Codex, Cursor, or Antigravity</span>
+              <button type="button" class="net-copy-btn net-copy-btn--coral" data-genesis-copy data-copy-target="#genesis-agent-prompt">Copy prompt</button>
+            </div>
+            <pre id="genesis-agent-prompt" class="net-join-pre net-join-pre--wrap"><code>Set up this machine as a Malibu Season 1 Genesis Node. Detect whether this host is Apple Silicon (8 GB+) or Linux NVIDIA (16 GB+ VRAM), install Malibu via https://get.malibu.tech/install.sh (or malibu-connector for NVIDIA), and guide me through binding my Base USDC payout wallet at https://malibu.tech/console.</code></pre>
+          </div>
+          <div class="net-launchpad-foot">
+            <div class="net-join-actions">
+              <button type="button" class="net-btn-primary" data-genesis-copy data-copy-target="#genesis-agent-prompt">Copy prompt for your agent</button>
+              <a href="/console/" class="net-btn-secondary">Open Console →</a>
+            </div>
+            <span class="net-launchpad-hint">Paste into any coding agent. Works on macOS and Linux.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  </div><!-- /data-net-view-panel="leaderboard" -->
 
   <!-- ============ FLOP CLAIM & OPT-OUT MODALS ============ -->
   <div class="net-modal-backdrop" data-flop-claim-modal hidden>
@@ -589,81 +647,6 @@
       </div>
     </div>
   </div>
-
-  <!-- ============ JOIN AS A GENESIS NODE ============ -->
-  <section id="join-genesis" class="net-join-section">
-    <div style="position: relative; max-width: 1240px; margin: 0 auto;">
-      <div class="net-launchpad">
-        <div class="net-launchpad-head">
-          <div>
-            <div class="net-chart-eyebrow">Genesis Nodes · 2× Season 1 Weight</div>
-            <h2>Join the network in 60 seconds</h2>
-            <p class="net-genesis-sub">
-              Apple Silicon 8 GB+ (32 GB+ recommended) or NVIDIA 16 GB+ VRAM. Earn 90% of billed credits and lock a permanent 2× slot.
-            </p>
-          </div>
-          <div class="net-join-tabs" role="tablist" aria-label="Choose setup method">
-            <button type="button" class="net-join-tab" role="tab" data-genesis-setup-tab="apple" aria-selected="true">Mac (2 lines)</button>
-            <button type="button" class="net-join-tab" role="tab" data-genesis-setup-tab="nvidia" aria-selected="false">NVIDIA (Linux)</button>
-            <button type="button" class="net-join-tab" role="tab" data-genesis-setup-tab="agent" aria-selected="false">Give to your agent</button>
-          </div>
-        </div>
-
-        <div class="net-join-panel net-join-panel--launchpad" data-genesis-setup-panel="apple">
-          <div class="net-join-code-card">
-            <div class="net-join-code-head">
-              <span>Terminal · macOS Apple Silicon (8 GB+ unified memory)</span>
-              <button type="button" class="net-copy-btn" data-genesis-copy data-copy-target="#genesis-mac-cmd">Copy command</button>
-            </div>
-            <pre id="genesis-mac-cmd" class="net-join-pre"><code>curl -fsSL https://get.malibu.tech/install.sh | bash
-malibu serve</code></pre>
-          </div>
-          <div class="net-launchpad-foot">
-            <div class="net-join-actions">
-              <a href="/host/" class="net-btn-primary">Download Malibu.dmg →</a>
-              <a href="/console/" class="net-btn-secondary">Bind Base USDC wallet →</a>
-            </div>
-            <span class="net-launchpad-hint">Pre-beta invite required. App Attest verifies silicon automatically.</span>
-          </div>
-        </div>
-
-        <div class="net-join-panel net-join-panel--launchpad" data-genesis-setup-panel="nvidia" hidden>
-          <div class="net-join-code-card">
-            <div class="net-join-code-head">
-              <span>Terminal · Linux / WSL2 NVIDIA (16 GB+ VRAM)</span>
-              <button type="button" class="net-copy-btn" data-genesis-copy data-copy-target="#genesis-nvidia-cmd">Copy command</button>
-            </div>
-            <pre id="genesis-nvidia-cmd" class="net-join-pre"><code>llama-server -m /models/qwen3-14b-q4_k_m.gguf --host 127.0.0.1 --port 8080
-malibu-connector -coordinator https://coordinator.malibu.tech -token-file ~/.malibu/provider.token -engine http://127.0.0.1:8080</code></pre>
-          </div>
-          <div class="net-launchpad-foot">
-            <div class="net-join-actions">
-              <a href="/console/" class="net-btn-primary">Mint node token &amp; bind wallet →</a>
-              <a href="https://malibu.tech/docs" class="net-btn-secondary">Node docs →</a>
-            </div>
-            <span class="net-launchpad-hint">Works with llama-server, TensorFold, and vLLM on loopback.</span>
-          </div>
-        </div>
-
-        <div class="net-join-panel net-join-panel--launchpad" data-genesis-setup-panel="agent" hidden>
-          <div class="net-join-code-card net-join-code-card--agent">
-            <div class="net-join-code-head">
-              <span>Prompt · Claude Code, Codex, Cursor, or Antigravity</span>
-              <button type="button" class="net-copy-btn net-copy-btn--coral" data-genesis-copy data-copy-target="#genesis-agent-prompt">Copy prompt</button>
-            </div>
-            <pre id="genesis-agent-prompt" class="net-join-pre net-join-pre--wrap"><code>Set up this machine as a Malibu Season 1 Genesis Node. Detect whether this host is Apple Silicon (8 GB+) or Linux NVIDIA (16 GB+ VRAM), install Malibu via https://get.malibu.tech/install.sh (or malibu-connector for NVIDIA), and guide me through binding my Base USDC payout wallet at https://malibu.tech/console.</code></pre>
-          </div>
-          <div class="net-launchpad-foot">
-            <div class="net-join-actions">
-              <button type="button" class="net-btn-primary" data-genesis-copy data-copy-target="#genesis-agent-prompt">Copy prompt for your agent</button>
-              <a href="/console/" class="net-btn-secondary">Open Console →</a>
-            </div>
-            <span class="net-launchpad-hint">Paste into any coding agent. Works on macOS and Linux.</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
 
   <!-- ============ CTAs ============ -->
   <section style="position: relative; padding: 0 clamp(20px, 5vw, 80px) clamp(80px, 10vh, 128px);">
