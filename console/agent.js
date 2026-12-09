@@ -36,6 +36,19 @@ export function apiMessagesFromConversation(conversation) {
     if (m.role === 'tool') {
       return { role: 'tool', tool_call_id: m.tool_call_id, content: m.content };
     }
+    if (Array.isArray(m.content)) {
+      const flattened = m.content
+        .map((part) => {
+          if (part?.type === 'text' && typeof part.text === 'string') return part.text;
+          if (part?.type === 'image_url' || part?.type === 'image_ref') {
+            return `[Attached image: ${part.name || 'Image'}]`;
+          }
+          return '';
+        })
+        .filter(Boolean)
+        .join('\n');
+      return { role: m.role, content: flattened };
+    }
     return { role: m.role, content: m.content };
   });
 }
