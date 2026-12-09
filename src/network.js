@@ -12,6 +12,7 @@ import {
 import {
   buildShareToXUrl,
   displayNodeName,
+  estimateFlopTokens,
   filterGenesisNodes,
   formatCompactCount,
   formatPoints,
@@ -1365,8 +1366,9 @@ function downloadRigCardPng(node, rank) {
   ].filter(Boolean).join('  ·  ');
 
   const pts = nodePointsForWindow(node);
-  const volLabel = node.hardwareClass === 'flop' && !(node.tokensTotal > 0) && node.settledGn > 0
-    ? ['SETTLED VOLUME', `${formatCompactCount(node.settledGn)} GN`]
+  const estTok = node.estimatedTokens > 0 ? node.estimatedTokens : estimateFlopTokens(node.settledGn, node.warmModel, node.gflopsPerToken);
+  const volLabel = node.hardwareClass === 'flop' && !(node.tokensTotal > 0) && estTok > 0
+    ? ['EST. TOKENS', `~${formatCompactCount(estTok)} tok`]
     : ['SERVED TOKENS', formatCompactCount(node.tokensTotal)];
   const safeSlug = String(name).replace(/[^a-zA-Z0-9._-]+/g, '-').slice(0, 32) || node.handle;
   renderCanvasRigCard({
@@ -1408,11 +1410,13 @@ function paintGenesisHighlights(view) {
     },
     {
       title: 'Top Volume',
-      kicker: '24h / Settled',
+      kicker: 'Tokens',
       items: highlights.topTokens24h || [],
-      metricFn: (item) => (item.tokens24h > 0
-        ? `${formatCompactCount(item.tokens24h)} tok`
-        : (item.settledGn > 0 ? `${formatCompactCount(item.settledGn)} GN` : '—')),
+      metricFn: (item) => {
+        if (item.tokens24h > 0) return `${formatCompactCount(item.tokens24h)} tok`;
+        const estTok = item.estimatedTokens > 0 ? item.estimatedTokens : estimateFlopTokens(item.settledGn, item.warmModel, item.gflopsPerToken);
+        return estTok > 0 ? `~${formatCompactCount(estTok)} tok` : '—';
+      },
       subFn: (item) => item.gpuTier,
     },
   ];
@@ -1661,12 +1665,15 @@ function renderGenesisRowHtml(n, rank, sprint, isMatched = false) {
   const speedDisplay = formatNodeTokRate(n);
   const speedTitle = n.speedEstimated ? ' title="Calibrated from FLOP benchmark"' : '';
   let volumeSub = '—';
+  let volumeTitle = '';
   if (n.tokensTotal > 0) {
     const tok24Sub = n.tokens24h > 0 ? ` · 24h: ${formatCompactCount(n.tokens24h)}` : '';
     volumeSub = `${formatCompactCount(n.tokensTotal)} tok${tok24Sub}`;
   } else if (isFlop && n.settledGn > 0) {
+    const estTok = n.estimatedTokens > 0 ? n.estimatedTokens : estimateFlopTokens(n.settledGn, n.warmModel, n.gflopsPerToken);
     const settledSub = n.requestsTotal > 0 ? ` · ${n.requestsTotal.toLocaleString('en-US')} settled` : '';
-    volumeSub = `${formatCompactCount(n.settledGn)} GN${settledSub}`;
+    volumeSub = estTok > 0 ? `~${formatCompactCount(estTok)} tok${settledSub}` : (settledSub ? `${n.requestsTotal.toLocaleString('en-US')} settled` : '—');
+    volumeTitle = ` title="Estimated from ${formatCompactCount(n.settledGn)} settled FLOP GN"`;
   } else if (isFlop && n.requestsTotal > 0) {
     volumeSub = `${n.requestsTotal.toLocaleString('en-US')} settled`;
   }
@@ -1703,7 +1710,7 @@ function renderGenesisRowHtml(n, rank, sprint, isMatched = false) {
     </td>
     <td>
       <div class="net-mono"${speedTitle}>${escHtml(speedDisplay)}</div>
-      <div class="net-genesis-meta-sub">${escHtml(volumeSub)}</div>
+      <div class="net-genesis-meta-sub"${volumeTitle}>${escHtml(volumeSub)}</div>
     </td>
     <td class="num">
       <div class="net-genesis-pts-col">
@@ -1840,10 +1847,11 @@ function paintGenesisLeaderboard(view) {
               ? '<span class="net-claim-pill is-unclaimed">Unclaimed</span>'
               : '<span class="net-claim-pill is-claimed">Claimed</span>')
             : '');
-        const volLabel = n.tokens24h > 0 || !isFlop ? '24h Tok' : 'Settled GN';
+        const estTok = n.estimatedTokens > 0 ? n.estimatedTokens : estimateFlopTokens(n.settledGn, n.warmModel, n.gflopsPerToken);
+        const volLabel = n.tokens24h > 0 || !isFlop ? '24h Tok' : 'Est. Tok';
         const volVal = n.tokens24h > 0 || !isFlop
           ? formatCompactCount(n.tokens24h)
-          : (n.settledGn > 0 ? formatCompactCount(n.settledGn) : '—');
+          : (estTok > 0 ? `~${formatCompactCount(estTok)}` : '—');
         const footLeft = isUnclaimedFlop && n.ss58Address
           ? `<button type="button" class="net-row-claim-btn" data-flop-claim-addr="${escHtml(n.ss58Address)}" data-flop-claim-rank="${escHtml(rank)}">Claim prize →</button>`
           : `<span>${n.online ? 'Live now' : escHtml(n.lastActiveBucket || 'Offline')}</span>`;

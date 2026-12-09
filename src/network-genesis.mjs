@@ -7,6 +7,43 @@ const SHOWABLE_USDC_BUCKETS = new Set([
   '$10K+',
 ]);
 
+const FLOP_GFLOPS_PER_TOKEN = {
+  'qwen/qwen3-8b': 17,
+  'qwen/qwen3-14b': 30,
+  'qwen/qwen3-4b': 9,
+  'qwen/qwen3-1.7b': 4,
+  'qwen/qwen3-32b-fp8': 66,
+  'qwen/qwen2.5-14b-instruct': 30,
+  'qwen/qwen2.5-coder-7b-instruct': 16,
+  'qwen/qwen2.5-7b-instruct': 16,
+  'deepseek-ai/deepseek-v4.1-flash-1017': 33,
+  'nousresearch/arete-27b': 52,
+  'qwen/qwen3-30b-a3b-fp8': 7,
+  'qwen/qwen3-30b-a3b-instruct-2507-fp8': 7,
+  'qwen/qwen3-coder-30b-a3b-instruct-fp8': 7,
+  'qwen/qwen3.8-27b': 52,
+};
+
+function parseModelParamsB(model) {
+  const m = /(\d+(?:\.\d+)?)\s*b(?:\b|[-_])/i.exec(String(model || ''));
+  return m ? Math.max(0.5, Number(m[1])) : 8;
+}
+
+export function deriveFlopGflopsPerToken(model, explicitGpt = 0) {
+  const explicit = Number(explicitGpt);
+  if (Number.isFinite(explicit) && explicit > 0) return explicit;
+  const key = String(model || '').trim().toLowerCase();
+  if (key && FLOP_GFLOPS_PER_TOKEN[key]) return FLOP_GFLOPS_PER_TOKEN[key];
+  return Math.max(2, parseModelParamsB(model) * 2);
+}
+
+export function estimateFlopTokens(settledGn, model, explicitGpt = 0) {
+  const gn = Number(settledGn);
+  if (!Number.isFinite(gn) || gn <= 0) return 0;
+  const gpt = deriveFlopGflopsPerToken(model, explicitGpt);
+  return Math.round(gn / gpt);
+}
+
 function toNonNegNumber(value) {
   const n = Number(value);
   return Number.isFinite(n) && n >= 0 ? n : 0;
@@ -134,6 +171,15 @@ function normalizeHighlightItem(item, nodesByHandle) {
   const rawDisplay = item.displayHandle ?? item.display_handle ?? fallback?.displayHandle ?? '';
   const rawX = item.xHandle ?? item.x_handle ?? fallback?.xHandle ?? '';
   const rawGpu = item.gpuTier ?? item.gpu_tier ?? fallback?.gpuTier ?? '';
+  const warmModel = typeof (item.warmModel ?? item.warm_model ?? fallback?.warmModel) === 'string'
+    ? (item.warmModel ?? item.warm_model ?? fallback?.warmModel).trim()
+    : '';
+  const settledGn = toNonNegNumber(item.settledGn ?? item.settled_gn ?? fallback?.settledGn);
+  const gflopsPerToken = toNonNegNumber(item.gflopsPerToken ?? item.gflops_per_token ?? fallback?.gflopsPerToken);
+  const rawEstTok = toInt(item.estimatedTokens ?? item.estimated_tokens ?? fallback?.estimatedTokens);
+  const estimatedTokens = rawEstTok > 0
+    ? rawEstTok
+    : (hardwareClass === 'flop' && settledGn > 0 ? estimateFlopTokens(settledGn, warmModel, gflopsPerToken) : 0);
   return {
     handle: handle || fallback?.handle || '',
     displayHandle: typeof rawDisplay === 'string' ? rawDisplay.trim() : '',
@@ -148,15 +194,15 @@ function normalizeHighlightItem(item, nodesByHandle) {
     speedEstimated: Boolean(item.speedEstimated ?? item.speed_estimated ?? fallback?.speedEstimated),
     tokens24h: toInt(item.tokens24h ?? item.tokens_24h ?? fallback?.tokens24h),
     tokensTotal: toInt(item.tokensTotal ?? item.tokens_total ?? fallback?.tokensTotal),
-    settledGn: toNonNegNumber(item.settledGn ?? item.settled_gn ?? fallback?.settledGn),
+    settledGn,
+    gflopsPerToken,
+    estimatedTokens,
     genesisPoints: toNonNegNumber(item.genesisPoints ?? item.genesis_points ?? fallback?.genesisPoints),
     weeklyPoints: toNonNegNumber(
       item.weeklyPoints ?? item.weekly_points ?? fallback?.weeklyPoints ?? item.genesisPoints ?? item.genesis_points,
     ),
     genesisBadge: item.genesisBadge || (item.genesis_badge === '2x_genesis' ? '2x_genesis' : fallback?.genesisBadge || ''),
-    warmModel: typeof (item.warmModel ?? item.warm_model ?? fallback?.warmModel) === 'string'
-      ? (item.warmModel ?? item.warm_model ?? fallback?.warmModel).trim()
-      : '',
+    warmModel,
     online: item.online !== undefined ? Boolean(item.online) : Boolean(fallback?.online),
   };
 }
@@ -188,8 +234,12 @@ export function normalizeHighlights(rawHighlights, nodes = []) {
         .sort((a, b) => b.ramGb - a.ramGb || b.liveTokS - a.liveTokS)),
     topTokens24h: pickList('top_tokens_24h', 'topTokens24h', (arr) =>
       arr
-        .filter((n) => n.tokens24h > 0 || n.settledGn > 0)
-        .sort((a, b) => b.tokens24h - a.tokens24h || b.settledGn - a.settledGn || b.tokensTotal - a.tokensTotal)),
+        .filter((n) => n.tokens24h > 0 || n.estimatedTokens > 0)
+        .sort((a, b) => {
+          const va = a.tokens24h > 0 ? a.tokens24h : (a.estimatedTokens || 0);
+          const vb = b.tokens24h > 0 ? b.tokens24h : (b.estimatedTokens || 0);
+          return vb - va || b.tokensTotal - a.tokensTotal;
+        })),
     topAppleSilicon: pickList('top_apple_silicon', 'topAppleSilicon', (arr) =>
       arr
         .filter((n) => n.hardwareClass === 'apple_silicon')
@@ -278,6 +328,13 @@ export function normalizeGenesisPayload(payload, { nowMs = Date.now() } = {}) {
       const claimStatus = typeof node.claim_status === 'string' && node.claim_status.trim()
         ? node.claim_status.trim().toLowerCase()
         : (isFlop ? 'unclaimed' : '');
+      const warmModel = typeof node.warm_model === 'string' ? node.warm_model.trim() : '';
+      const settledGn = toNonNegNumber(node.settled_gn);
+      const gflopsPerToken = toNonNegNumber(node.gflops_per_token ?? node.gflopsPerToken);
+      const rawEstTok = toInt(node.estimated_tokens ?? node.estimatedTokens);
+      const estimatedTokens = rawEstTok > 0
+        ? rawEstTok
+        : (isFlop && settledGn > 0 ? estimateFlopTokens(settledGn, warmModel, gflopsPerToken) : 0);
       return {
         rank: toInt(node.rank) || idx + 1,
         handle: typeof node.handle === 'string' && node.handle.trim() ? node.handle.trim() : `node-${idx + 1}`,
@@ -289,7 +346,9 @@ export function normalizeGenesisPayload(payload, { nowMs = Date.now() } = {}) {
         ss58Address: typeof node.ss58_address === 'string' ? node.ss58_address.trim() : '',
         ss58Short: typeof node.ss58_short === 'string' ? node.ss58_short.trim() : '',
         capGflops,
-        settledGn: toNonNegNumber(node.settled_gn),
+        settledGn,
+        gflopsPerToken,
+        estimatedTokens,
         activeTier: typeof node.active_tier === 'string' ? node.active_tier.trim() : '',
         speedEstimated: Boolean(node.speed_estimated),
         prizeEligible: node.prize_eligible !== undefined ? Boolean(node.prize_eligible) : true,
@@ -314,7 +373,7 @@ export function normalizeGenesisPayload(payload, { nowMs = Date.now() } = {}) {
         weeklyPoints: node.weekly_points !== undefined && node.weekly_points !== null
           ? toNonNegNumber(node.weekly_points)
           : toNonNegNumber(node.genesis_points),
-        warmModel: typeof node.warm_model === 'string' ? node.warm_model.trim() : '',
+        warmModel,
         slotsFree: toInt(node.slots_free),
         slotsTotal: toInt(node.slots_total),
         requests24h: toInt(node.requests_24h),
@@ -433,11 +492,6 @@ export function filterGenesisNodes(nodes, filter = 'all') {
   }
 }
 
-function parseModelParamsB(model) {
-  const m = /(\d+(?:\.\d+)?)\s*b(?:\b|[-_])/i.exec(String(model || ''));
-  return m ? Math.max(0.5, Number(m[1])) : 8;
-}
-
 export function deriveFlopVramGb(model, capGflops) {
   const paramsB = parseModelParamsB(model);
   let vram = paramsB >= 65 ? 48 : paramsB >= 28 ? 24 : paramsB >= 7 ? 16 : 8;
@@ -509,6 +563,10 @@ export function mergeUnifiedFlopMiners(genesisView, flopView) {
     const vramGb = m.estimatedVramGb > 0 ? m.estimatedVramGb : deriveFlopVramGb(m.model, capGflops);
     const estTokS = m.estimatedTokS > 0 ? m.estimatedTokS : deriveFlopTokS(m.model, capGflops);
     const settledGn = toNonNegNumber(m.settledGn);
+    const gflopsPerToken = toNonNegNumber(m.gflopsPerToken);
+    const estimatedTokens = toInt(m.estimatedTokens) > 0
+      ? toInt(m.estimatedTokens)
+      : estimateFlopTokens(settledGn, m.model, gflopsPerToken);
     const rawPts = toNonNegNumber(m.totalPoints);
     const unifiedPts = rawPts <= 5 && (settledGn > 0 || vramGb > 0 || estTokS > 0)
       ? computeFlopUnifiedPoints({
@@ -534,6 +592,8 @@ export function mergeUnifiedFlopMiners(genesisView, flopView) {
       ss58Short: m.ss58Short || '',
       capGflops,
       settledGn,
+      gflopsPerToken,
+      estimatedTokens,
       activeTier: m.activeTier || '',
       speedEstimated: estTokS > 0,
       prizeEligible: true,
