@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#143A45" />
+  <meta name="description" content="Malibu vs. Maple AI (maple.ai): compare 1M free API tokens/day, non-expiring universal credits ($19 Builder Pass vs $20/mo expiring balance), direct HTTPS OpenAI compatibility with no local proxy binary, and 52+ models including Claude and GPT." />
+
+  <link rel="canonical" href="https://malibu.tech/vs/maple/" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Malibu" />
+  <meta property="og:url" content="https://malibu.tech/vs/maple/" />
+  <meta property="og:title" content="Malibu vs. Maple AI · Developer API, Non-Expiring Credits &amp; 52+ Models" />
+  <meta property="og:description" content="Head-to-head comparison of Malibu and Maple AI across free API access, $19 non-expiring Builder Pass vs $20/mo expiring credits, direct HTTPS vs local Rust proxy, and open-weight plus frontier models." />
+  <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Malibu vs. Maple AI comparison" />
+  <meta property="og:locale" content="en_US" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@malibuonbase" />
+  <meta name="twitter:creator" content="@malibuonbase" />
+  <meta name="twitter:title" content="Malibu vs. Maple AI · Developer API, Non-Expiring Credits &amp; 52+ Models" />
+  <meta name="twitter:description" content="Compare Malibu and Maple AI on free daily API tokens, non-expiring wholesale credits, direct HTTPS endpoints, and Claude/GPT plus uncensored open models." />
+  <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+
+  <title>Malibu vs. Maple AI · Developer API &amp; Pricing Comparison · Malibu</title>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "Malibu vs. Maple AI",
+    "url": "https://malibu.tech/vs/maple/",
+    "description": "Head-to-head comparison of Malibu and Maple AI across free daily API tokens, non-expiring universal credits vs expiring monthly balances, direct OpenAI HTTPS API vs local maple-proxy binary, and 52+ open and frontier models.",
+    "isPartOf": {
+      "@type": "WebSite",
+      "name": "Malibu",
+      "url": "https://malibu.tech/"
+    }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      { "@type": "ListItem", "position": 1, "name": "Malibu", "item": "https://malibu.tech/" },
+      { "@type": "ListItem", "position": 2, "name": "Compare", "item": "https://malibu.tech/vs/" },
+      { "@type": "ListItem", "position": 3, "name": "Malibu vs. Maple AI", "item": "https://malibu.tech/vs/maple/" }
+    ]
+  }
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" href="/favicon.png" type="image/png" sizes="512x512" />
+  <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+  <link rel="apple-touch-icon" href="/favicon-192.png" />
+  <link rel="stylesheet" href="/src/styles.css" />
+  <link rel="stylesheet" href="/src/vs.css" />
+</head>
+<body>
+
+<a href="#main-content" class="skip-link">Skip to content</a>
+
+<nav data-nav-pill aria-label="Primary navigation">
+  <a href="/" class="brand-lockup" aria-label="Malibu home">
+    <span class="brand-mark-circle">
+      <img src="/logo-mark.png" width="28" height="28" alt="" aria-hidden="true" />
+    </span>
+    <span class="brand-wordmark">Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span></span>
+  </a>
+  <button type="button" data-nav-toggle aria-expanded="false" aria-controls="site-nav-menu" aria-label="Menu" class="nav-toggle">
+    <svg width="18" height="14" viewBox="0 0 18 14" fill="none" aria-hidden="true"><path d="M1 1 H17 M1 7 H17 M1 13 H17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+  </button>
+  <div data-nav-menu id="site-nav-menu" class="nav-menu">
+    <div class="nav-links">
+      <a href="/models/">Models</a>
+      <a href="/plans/">Plans</a>
+      <a href="/verify/">Verify</a>
+      <a href="/console/">Console</a>
+      <a href="/affiliate/">Affiliate</a>
+      <a href="/network/">Network</a>
+      <a href="https://malibu.tech/docs">Docs</a>
+    </div>
+    <a href="/console/keys/" class="nav-cta">
+      Get API key
+      <svg width="11" height="8" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>
+  </div>
+</nav>
+
+<main id="main-content" class="vs-main">
+
+  <!-- HERO -->
+  <section class="vs-hero">
+    <div class="vs-hero-media" aria-hidden="true">
+      <picture>
+        <source srcset="/images/brand/hero-malibu-bay.avif" type="image/avif" />
+        <source srcset="/images/brand/hero-malibu-bay.webp" type="image/webp" />
+        <img src="/images/brand/hero-malibu-bay.png" alt="" />
+      </picture>
+    </div>
+    <div class="vs-hero-scrim" aria-hidden="true"></div>
+    <div class="section-grain" aria-hidden="true"></div>
+
+    <div class="vs-container">
+      <div class="vs-hero-inner">
+        <div class="vs-breadcrumb">
+          <a href="/vs/">Compare</a>
+          <span class="vs-breadcrumb-sep">/</span>
+          <span>Maple AI</span>
+        </div>
+        <h1 class="vs-hero-h1">Malibu vs. <span>Maple AI</span></h1>
+        <p class="vs-hero-sub">
+          Maple AI focuses on polished consumer chat apps with monthly expiring balances and a local Rust proxy binary for API calls. Malibu is built as a developer API router with 1M free API tokens per day, non-expiring universal credits, direct HTTPS OpenAI compatibility, and 52+ models including Claude and GPT.
+        </p>
+        <div class="vs-hero-meta">Verified December 9, 2026 · Malibu (malibu.tech) vs. Maple AI (maple.ai / MaplePrivacyLabs/Maple)</div>
+        <div class="vs-hero-actions">
+          <a href="/console/keys/" class="vs-btn-primary">Get API key →</a>
+          <a href="#maple-comparison" class="vs-btn-ghost">Jump to comparison table ↓</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4-COLUMN PROOF STRIP -->
+  <section class="vs-proof-band" aria-label="Key differences vs Maple AI">
+    <div class="vs-container">
+      <div class="vs-proof-grid">
+        <div class="vs-proof-cell">
+          <div class="vs-proof-metric">1M/day API free</div>
+          <p class="vs-proof-desc">Free daily API + chat tokens on GLM-5.3-Flash Uncensored with no card, vs ~25 chat-only messages/week on Maple.</p>
+        </div>
+        <div class="vs-proof-cell">
+          <div class="vs-proof-metric">$0 effective fee</div>
+          <p class="vs-proof-desc">100% of your $19 Builder Pass deposit stays spendable forever as non-expiring credits + unlocks Tier 2 wholesale.</p>
+        </div>
+        <div class="vs-proof-cell">
+          <div class="vs-proof-metric">Direct HTTPS URL</div>
+          <p class="vs-proof-desc">Works in 5 seconds at api.malibu.tech/v1 with no local maple-proxy Rust binary required.</p>
+        </div>
+        <div class="vs-proof-cell">
+          <div class="vs-proof-metric">52+ models</div>
+          <p class="vs-proof-desc">Uncensored open weights plus Claude Sonnet 5.5 ($1.20/$6.00), GPT-6.2 Astra ($3.99/$19.99), and Gemini.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HEAD-TO-HEAD COMPARISON TABLE -->
+  <section id="maple-comparison" class="vs-section" aria-labelledby="maple-heading">
+    <div class="vs-container">
+      <div class="vs-section-head">
+        <div class="vs-kicker">Verified Breakdown · 2026-12-09</div>
+        <h2 id="maple-heading" class="vs-h2">Plans, API DX, and model coverage</h2>
+        <p class="vs-lead">Side-by-side comparison of Malibu and Maple AI across free allowances, credit expiration, developer tooling, and catalog breadth.</p>
+      </div>
+
+      <div class="vs-table-wrap">
+        <table class="vs-table">
+          <thead>
+            <tr>
+              <th scope="col">Category</th>
+              <th scope="col" class="vs-col-malibu">Malibu (malibu.tech)</th>
+              <th scope="col">Maple AI (maple.ai)</th>
+              <th scope="col">Difference</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Free Tier</td>
+              <td class="vs-col-malibu">
+                <strong>1M free API + chat tokens/day</strong> on GLM-5.3-Flash Uncensored (standard pool, UTC reset, no card)
+              </td>
+              <td>~25 messages/week in consumer chat only; zero API access</td>
+              <td><span class="vs-pill vs-pill--win">1M/day API access on Free</span></td>
+            </tr>
+            <tr>
+              <td>Entry Paid (~$20)</td>
+              <td class="vs-col-malibu">
+                <span class="vs-rate">Builder Pass $19 / 30d</span>
+                <span class="vs-rate-sub">100% of $19 stays spendable forever as non-expiring universal credits + unlocks Tier 2 wholesale ($0.014/$0.105 DeepSeek V4.1 Flash, 823M tokens)</span>
+              </td>
+              <td>
+                <span class="vs-rate">Maple Pro $20/mo</span>
+                <span class="vs-rate-sub">$20 monthly usage balance that resets and expires each month</span>
+              </td>
+              <td><span class="vs-pill vs-pill--win">Non-expiring credits + Tier 2</span></td>
+            </tr>
+            <tr>
+              <td>Heavy &amp; Team Tiers</td>
+              <td class="vs-col-malibu">
+                <span class="vs-rate">Pro $49 / Max $149 (30d)</span>
+                <span class="vs-rate-sub">Non-expiring universal credits + Tier 2 wholesale up to 6.45B Flash tokens (Starter $9 also available; $0 effective fee)</span>
+              </td>
+              <td>
+                <span class="vs-rate">Max $100/mo ($200 bal.) · Max+ $200/mo ($400 bal.)</span>
+                <span class="vs-rate-sub">Monthly usage balances reset each cycle; Team $30/user/mo (3-seat min)</span>
+              </td>
+              <td><span class="vs-pill vs-pill--win">Balances never expire</span></td>
+            </tr>
+            <tr>
+              <td>Developer API DX</td>
+              <td class="vs-col-malibu">
+                Direct OpenAI-compatible HTTPS base URL (<code>https://api.malibu.tech/v1</code>) + Anthropic facade; works on Free in 5 seconds
+              </td>
+              <td>Requires installing and running local Rust proxy binary (<code>maple-proxy</code>) plus paying $20/mo Pro</td>
+              <td><span class="vs-pill vs-pill--win">Zero local proxy binary</span></td>
+            </tr>
+            <tr>
+              <td>Models</td>
+              <td class="vs-col-malibu">
+                <strong>52+ models</strong>: uncensored open weights plus Claude Sonnet 5.5 ($1.20/$6.00), GPT-6.2 Astra ($3.99/$19.99), and Gemini
+              </td>
+              <td>Curated open-weight only (DeepSeek, GLM, Kimi, Qwen; no Claude, GPT, or Gemini)</td>
+              <td><span class="vs-pill vs-pill--win">Open weights + Claude &amp; GPT</span></td>
+            </tr>
+            <tr>
+              <td>TEE &amp; Verification</td>
+              <td class="vs-col-malibu">
+                Verifiable Intel TDX &amp; NVIDIA Confidential Compute TEE routes + RFC 9458 EHBP / Confined ZDR proofs at <a href="/verify/">/verify/</a> (live TDX cutover pending), plus labeled Apple Silicon pool
+              </td>
+              <td>TEE-backed private cloud enclaves paired with end-to-end encrypted client / local <code>maple-proxy</code></td>
+              <td><span class="vs-pill vs-pill--gold">Public /verify/ proofs</span></td>
+            </tr>
+            <tr>
+              <td>Consumer Apps &amp; Voice</td>
+              <td class="vs-col-malibu">Web console chat &amp; agent mode plus local Malibu.app for Mac</td>
+              <td>Polished Web, Tauri/GPUI desktop, and iOS apps, Maple Work desktop agent, and encrypted voice</td>
+              <td><span class="vs-pill vs-pill--neutral">Maple wins native consumer apps</span></td>
+            </tr>
+            <tr>
+              <td>Payments &amp; Trial</td>
+              <td class="vs-col-malibu">1-click Phantom/EVM wallet or GitHub, Base USDC (0 gas), and native x402 pay-per-request (<code>x402.malibu.tech</code>); no card required</td>
+              <td>Stripe / card payments with a 14-day trial; recurring monthly billing</td>
+              <td><span class="vs-pill vs-pill--neutral">Base USDC vs Stripe trial</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="vs-table-note">
+        Full Malibu rate card is public at <code>https://api.malibu.tech/v1/rate-card</code> and Wholesale Pass rules are detailed at <a href="/plans/">malibu.tech/plans</a>. Maple AI plan tiers and <code>maple-proxy</code> requirements reflect public documentation on <code>maple.ai</code> and <code>MaplePrivacyLabs/Maple</code> verified December 9, 2026.
+      </p>
+    </div>
+  </section>
+
+  <!-- 4 DECISIVE DIFFERENCES -->
+  <section class="vs-section vs-section--tight-top" aria-labelledby="maple-diff-heading">
+    <div class="vs-container">
+      <div class="vs-section-head">
+        <div class="vs-kicker">Four Core Tradeoffs</div>
+        <h2 id="maple-diff-heading" class="vs-h2">Where Malibu pulls ahead for builders</h2>
+      </div>
+
+      <div class="vs-grid-2">
+        <article class="vs-card">
+          <div class="vs-card-tag">01 · Free API From Second One</div>
+          <h3 class="vs-card-title">1M free API tokens/day vs zero free API access</h3>
+          <p class="vs-card-body">
+            Maple AI's free tier is limited to ~25 messages per week inside its chat UI with no API access. Malibu gives every developer 1,000,000 free API tokens every day on GLM-5.3-Flash Uncensored (and available standard Apple Silicon pool models) with no credit card required.
+          </p>
+          <div class="vs-card-stat">1M tokens/day free across API + console chat</div>
+        </article>
+
+        <article class="vs-card">
+          <div class="vs-card-tag">02 · Non-Expiring Credits</div>
+          <h3 class="vs-card-title">$19 Builder Pass vs $20/mo expiring balance</h3>
+          <p class="vs-card-body">
+            Maple Pro ($20/mo), Max ($100/mo for $200 balance), and Max+ ($200/mo for $400 balance) all reset unused monthly balances when the billing cycle ends. On Malibu's Builder ($19), Pro ($49), and Max ($149) 30-day passes, 100% of your deposit remains spendable forever as universal credits while unlocking Tier 2 wholesale ($0.014/$0.105 DeepSeek V4.1 Flash, 823M to 6.45B Flash tokens).
+          </p>
+          <div class="vs-card-stat">$0 effective membership fee · Unused credits never expire</div>
+        </article>
+
+        <article class="vs-card">
+          <div class="vs-card-tag">03 · Zero Local Proxy Binary</div>
+          <h3 class="vs-card-title">Direct OpenAI HTTPS URL vs local maple-proxy</h3>
+          <p class="vs-card-body">
+            Using Maple's API requires paying $20/mo for Pro and installing and running a local Rust proxy binary (<code>maple-proxy</code>) on your machine. Malibu exposes a standard HTTPS OpenAI-compatible base URL (<code>https://api.malibu.tech/v1</code>) and Anthropic Messages endpoint that work immediately in serverless functions, CI runners, IDEs, and mobile backends.
+          </p>
+          <div class="vs-card-stat">Change one env var · Works in any cloud or local runtime</div>
+        </article>
+
+        <article class="vs-card">
+          <div class="vs-card-tag">04 · Frontier + Open Weights</div>
+          <h3 class="vs-card-title">52+ models including Claude, GPT, and Gemini</h3>
+          <p class="vs-card-body">
+            Maple curates open-weight models only (DeepSeek, GLM, Kimi, Qwen) and does not route Claude, GPT, or Gemini. Malibu combines uncensored open weights and verifiable TEE SKUs with frontier routes including Claude Sonnet 5.5 ($1.20/$6.00), GPT-6.2 Astra ($3.99/$19.99), and Gemini under one API key and credit balance.
+          </p>
+          <div class="vs-card-stat">One balance covers all 52+ open, TEE, and frontier models</div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- API DX COMPARISON -->
+  <section class="vs-section vs-section--tight-top" aria-labelledby="dx-heading">
+    <div class="vs-container">
+      <div class="vs-section-head">
+        <div class="vs-kicker">Developer API DX</div>
+        <h2 id="dx-heading" class="vs-h2">Direct HTTPS endpoint vs. local Rust proxy</h2>
+        <p class="vs-lead">Connect standard OpenAI SDKs, Claude Code, Cline, or serverless workers directly to Malibu without managing a sidecar daemon.</p>
+      </div>
+
+      <div class="vs-code-shell">
+        <div class="vs-code-card">
+          <div class="vs-code-head">
+            <span>Malibu · Direct HTTPS (Works on Free)</span>
+            <span>5 seconds</span>
+          </div>
+          <pre><code>export OPENAI_BASE_URL="https://api.malibu.tech/v1"
+export OPENAI_API_KEY="mp_your_key_here"
+
+# No daemon or proxy install needed; works anywhere HTTPS works:
+# zai-org/glm-5.3-flash-uncensored (1M/day free)
+# deepseek/deepseek-v4.1-flash ($0.014/$0.105 Tier 2)
+# anthropic/claude-sonnet-5.5 ($1.20/$6.00)
+# openai/gpt-6.2-astra ($3.99/$19.99)</code></pre>
+        </div>
+
+        <div class="vs-code-card">
+          <div class="vs-code-head">
+            <span>Maple AI · Local Proxy Architecture</span>
+            <span>Pro $20/mo + binary</span>
+          </div>
+          <pre><code># 1. Subscribe to Maple Pro ($20/mo minimum)
+# 2. Install &amp; run local Rust binary (maple-proxy)
+# 3. Point SDK at local proxy listener:
+export OPENAI_BASE_URL="http://127.0.0.1:8080/v1"
+
+# Curated open weights only (DeepSeek, GLM, Kimi, Qwen)
+# No Claude, GPT, or Gemini routes; monthly balance resets</code></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HONEST FIT CALLOUT -->
+  <section class="vs-section vs-section--tight-top">
+    <div class="vs-container">
+      <div class="vs-callout">
+        <h3 class="vs-callout-title">Where Maple AI fits</h3>
+        <p class="vs-callout-body">
+          Maple AI is a strong choice if you want polished native consumer chat apps across Web, Tauri/GPUI desktop, and iOS, the Maple Work desktop agent, encrypted voice conversations, and Stripe card payments with a 14-day trial for curated open-weight models. If you need a developer API router, 1M free API tokens per day, non-expiring universal credits ($0 effective membership fee), 52+ models including Claude and GPT, or drop-in OpenAI HTTPS compatibility with no local proxy binary, Malibu is built for your workflow.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SIBLING COMPARISONS -->
+  <section class="vs-section vs-section--tight-top" aria-label="More comparisons">
+    <div class="vs-container">
+      <div class="vs-siblings">
+        <a href="/vs/" class="vs-sibling-link">← All comparisons</a>
+        <a href="/vs/boundless/" class="vs-sibling-link">Malibu vs. Boundless →</a>
+        <a href="/vs/venice/" class="vs-sibling-link">Malibu vs. Venice AI →</a>
+        <a href="/vs/cloud-apis/" class="vs-sibling-link">Malibu vs. Direct Cloud APIs →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- CLOSING CTA -->
+  <section class="vs-section vs-section--tight-top">
+    <div class="vs-container">
+      <div class="vs-cta-box">
+        <div class="vs-cta-copy">
+          <h2>Start calling the API in 5 seconds</h2>
+          <p>Mint an API key with Phantom, an EVM wallet, or GitHub, test 1M free tokens per day, and keep 100% of any Builder Pass deposit forever.</p>
+        </div>
+        <div class="vs-cta-actions">
+          <a href="/console/keys/" class="vs-btn-primary">Get API key →</a>
+          <a href="/plans/" class="vs-btn-ghost">Compare Wholesale Passes</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CANONICAL PACIFIC-NIGHT FOOTER -->
+  <footer data-screen-label="Footer" class="site-footer">
+    <picture>
+      <source srcset="/images/brand/footer-pacific-night.avif" type="image/avif" />
+      <source srcset="/images/brand/footer-pacific-night.webp" type="image/webp" />
+      <img aria-hidden="true" src="/images/brand/footer-pacific-night.png" alt="" class="site-footer-media" />
+    </picture>
+    <div aria-hidden="true" class="site-footer-scrim"></div>
+    <div class="site-footer-inner">
+      <div class="site-footer-mark-wrap">
+        <div class="site-footer-mark">
+          Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span>
+        </div>
+      </div>
+      <div class="site-footer-grid">
+        <div>
+          <div class="site-footer-col-title">Product</div>
+          <div class="site-footer-links">
+            <a href="/models/">Models</a>
+            <a href="/plans/">Plans</a>
+            <a href="/verify/">Verify</a>
+            <a href="/console/">Console &amp; Chat</a>
+            <a href="/console/keys/">API Keys</a>
+            <a href="/host/">Host a Mac</a>
+            <a href="/network/">Network</a>
+            <a href="/affiliate/">Affiliate Program</a>
+          </div>
+        </div>
+        <div class="site-footer-col-group">
+          <div>
+            <div class="site-footer-col-title">Learn</div>
+            <div class="site-footer-links">
+            <a href="https://malibu.tech/docs">Docs</a>
+            <a href="https://malibu.tech/docs/network/router-and-tee">Router &amp; TEE</a>
+            <a href="https://malibu.tech/docs/litepaper">Litepaper</a>
+            <a href="/blog/">Blog</a>
+            <a href="/vs/" aria-current="page">Compare</a>
+            </div>
+          </div>
+          <div>
+            <div class="site-footer-col-title">Social</div>
+            <div class="site-footer-links">
+              <a href="https://x.com/malibuonbase" target="_blank" rel="me noopener" class="site-footer-social-x">
+                <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231L18.244 2.25zm-1.161 17.52h1.833L7.084 4.126H5.117l11.966 15.644z"/></svg>
+                <span>@malibuonbase</span>
+              </a>
+              <a href="https://github.com/MalibuAI/malibu" target="_blank" rel="noopener">GitHub</a>
+              <a href="mailto:team@malibu.tech">Contact</a>
+            </div>
+          </div>
+          <div>
+            <div class="site-footer-col-title">Legal</div>
+            <div class="site-footer-links">
+            <a href="/privacy/">Privacy Policy</a>
+            <a href="/terms/">Terms of Service</a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="site-footer-bottom">
+        <div>© 2026 Malibu. All rights reserved.</div>
+        <div>Built on the coast</div>
+      </div>
+    </div>
+  </footer>
+</main>
+
+<script type="module" src="/src/nav.js"></script>
+</body>
+</html>

@@ -831,6 +831,7 @@ function renderSitemap(posts) {
     '/host/',
     '/blog/',
     '/vs/',
+    '/vs/maple/',
     '/vs/boundless/',
     '/vs/venice/',
     '/vs/cloud-apis/',
