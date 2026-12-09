@@ -1,10 +1,11 @@
 import {
-  getUsage, getBalance, getStake, getStatus, getRateCard, createPrepaidAccount,
+  getUsage, getBalance, getStake, getStatus, getRateCard, getMyPlan, createPrepaidAccount,
   authMode, saveKey, isInvalidLocalCredential,
   formatTokenCount, formatMicroUsd, estimateUsageRowUsd,
   aggregateLocalUsage, inferPlan, quotaPct, fetchNetworkOverview,
 } from '../api.js';
 import { invalidLocalKeyRecovery, clearFailedRecovery } from '../credential-state.mjs';
+import { mountPlansBanner } from '../plans-banner.mjs';
 import { modelDisplayName } from '../../j/network-routability.mjs';
 
 export const title = 'Home';
@@ -134,6 +135,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
   let lastRateCard = null;
 
   root.innerHTML = `
+    <div data-plans-banner-slot></div>
     <div class="home-top-bar">
       <p class="sub">Usage, Pay-As-You-Go USDC balance, Apple Silicon free quota, and recent gateway requests.</p>
       <div class="home-top-actions">
@@ -144,6 +146,10 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
     <div data-content class="empty">Loading…</div>`;
 
   const el = root.querySelector('[data-content]');
+  const disposeBanner = mountPlansBanner(root.querySelector('[data-plans-banner-slot]'), {
+    isSignedIn: () => authMode() === 'key',
+    fetchPlan: getMyPlan,
+  });
 
   async function handlePrepaidCreate(btn) {
     btn.disabled = true;
@@ -453,9 +459,13 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
 
   root.addEventListener('click', onClick);
   render();
-  timer = setInterval(render, 60_000);
+  timer = setInterval(() => {
+    disposeBanner.refresh();
+    render();
+  }, 60_000);
   return () => {
     clearInterval(timer);
+    disposeBanner();
     root.removeEventListener('click', onClick);
   };
 }
