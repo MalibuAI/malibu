@@ -2,6 +2,7 @@ import {
   computeFlopUnifiedPoints,
   deriveFlopTokS,
   deriveFlopVramGb,
+  estimateFlopTokens,
   formatCompactCount,
   formatPoints,
   formatRankDelta,
@@ -110,6 +111,9 @@ export function normalizeFlopMiner(raw, idx = 0) {
     capGflops: toNonNegNumber(raw.cap_gflops_per_sec ?? raw.cap_gflops ?? raw.capGflops),
     settledCount: toInt(raw.settled_count ?? raw.settledCount),
     settledGn: toNonNegNumber(raw.settled_gn ?? raw.settledGn),
+    gflopsPerToken: toNonNegNumber(raw.gflops_per_token ?? raw.gflopsPerToken),
+    estimatedTokens: toInt(raw.estimated_tokens ?? raw.estimatedTokens)
+      || estimateFlopTokens(toNonNegNumber(raw.settled_gn ?? raw.settledGn), model, toNonNegNumber(raw.gflops_per_token ?? raw.gflopsPerToken)),
     estimatedVramGb: toInt(raw.estimated_vram_gb ?? raw.estimatedVramGb),
     estimatedTokS: toNonNegNumber(raw.estimated_tok_s ?? raw.estimatedTokS),
     ready24h: toNonNegNumber(raw.ready_24h ?? raw.ready24h),
@@ -355,6 +359,18 @@ export function normalizeFlopCatalogSnapshot(snapshot, { nowMs = Date.now() } = 
     return null;
   }
 
+  const gflopsPerTokenByModel = new Map();
+  if (Array.isArray(snapshot.models)) {
+    for (const mod of snapshot.models) {
+      if (!mod || typeof mod !== 'object') continue;
+      const modName = typeof mod.name === 'string' ? mod.name.trim().toLowerCase() : '';
+      const gpt = Number(mod.registry?.gflopsPerToken ?? mod.gflopsPerToken ?? 0);
+      if (modName && Number.isFinite(gpt) && gpt > 0) {
+        gflopsPerTokenByModel.set(modName, gpt);
+      }
+    }
+  }
+
   const rawMiners = snapshot.miners;
   const seenAccounts = new Set();
   const eligible = [];
@@ -424,6 +440,8 @@ export function normalizeFlopCatalogSnapshot(snapshot, { nowMs = Date.now() } = 
     }
 
     const model = typeof raw.model === 'string' ? raw.model.trim() : '';
+    const gflopsPerToken = gflopsPerTokenByModel.get(model.toLowerCase()) || 0;
+    const estimatedTokens = estimateFlopTokens(gn, model, gflopsPerToken);
     const estimatedVramGb = deriveFlopVramGb(model, capGflops);
     const estimatedTokS = deriveFlopTokS(model, capGflops);
     const unifiedPoints = computeFlopUnifiedPoints({
@@ -451,6 +469,8 @@ export function normalizeFlopCatalogSnapshot(snapshot, { nowMs = Date.now() } = 
       capGflops: Math.round(capGflops * 100) / 100,
       settledCount: Math.round(settled),
       settledGn: Math.round(gn),
+      gflopsPerToken,
+      estimatedTokens,
       estimatedVramGb,
       estimatedTokS,
       ready24h,

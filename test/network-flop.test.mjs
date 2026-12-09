@@ -357,6 +357,10 @@ test('network/index.html, network/flop/index.html, vite.config.js, and console F
   assert.match(netJs, /flop-catalog\.firstset\.xyz\/v1\/snapshot\.json/);
   assert.match(netJs, /normalizeFlopCatalogSnapshot\(/);
   assert.match(netJs, /mergeUnifiedFlopMiners\(/);
+  assert.match(netJs, /estimateFlopTokens\(/);
+  assert.match(netJs, /'Est\. Tok'/);
+  assert.doesNotMatch(netJs, /'Settled GN'/);
+  assert.doesNotMatch(netJs, /SETTLED VOLUME/);
   assert.doesNotMatch(netJs, /Day-1 passive/);
   assert.doesNotMatch(netJs, /slotsTotal > 0 \? ` · \$\{n\.slotsFree\}\/\$\{n\.slotsTotal\} free`/);
 
@@ -392,6 +396,12 @@ test('network/index.html, network/flop/index.html, vite.config.js, and console F
 test('normalizeFlopCatalogSnapshot decodes live CC0 schema, enforces anti-wash gates, and merges into unified board', () => {
   const cc0Snapshot = {
     generatedAt: '2026-12-09T04:56:52.080Z',
+    models: [
+      {
+        name: 'Qwen/Qwen3-8B',
+        registry: { gflopsPerToken: '17' },
+      },
+    ],
     miners: [
       {
         account: '5CDDawi7y348TyNhwZxzi8NaKt1xw8B8fAcGZT1K2QUMAKkG',
@@ -460,6 +470,8 @@ test('normalizeFlopCatalogSnapshot decodes live CC0 schema, enforces anti-wash g
   assert.equal(flopView.miners.length, 1);
   assert.equal(flopView.miners[0].ss58Address, '5CDDawi7y348TyNhwZxzi8NaKt1xw8B8fAcGZT1K2QUMAKkG');
   assert.equal(flopView.miners[0].settledGn, 20360716);
+  assert.equal(flopView.miners[0].gflopsPerToken, 17);
+  assert.equal(flopView.miners[0].estimatedTokens, Math.round(20360716 / 17));
   assert.equal(flopView.miners[0].estimatedVramGb, 24);
   assert.ok(flopView.miners[0].estimatedTokS > 0);
   assert.ok(flopView.miners[0].totalPoints > 150 && flopView.miners[0].totalPoints < 650);
@@ -477,6 +489,7 @@ test('normalizeFlopCatalogSnapshot decodes live CC0 schema, enforces anti-wash g
   assert.equal(unified.nodes[0].hardwareClass, 'flop');
   assert.equal(unified.nodes[0].claimStatus, 'unclaimed');
   assert.equal(unified.nodes[0].settledGn, 20360716);
+  assert.equal(unified.nodes[0].estimatedTokens, Math.round(20360716 / 17));
   assert.equal(unified.nodes[0].gpuTier, 'FLOP 168 TF/s · 24 GB+');
   assert.equal(unified.nodes[0].ramGb, 24);
   assert.ok(unified.nodes[0].liveTokS > 0);
