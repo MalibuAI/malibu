@@ -184,7 +184,7 @@ export async function getMyPlan() {
   });
   if (r.status === 404) return { unavailable: true };
   const j = await readJSON(r);
-  if (!r.ok) throwGatewayError(r, j, 'Could not load Wholesale Pass status.');
+  if (!r.ok) throwGatewayError(r, j, 'Could not load Malibu Plan status.');
   return j;
 }
 
@@ -203,7 +203,7 @@ export async function subscribePlan(tier, options = {}) {
     body: JSON.stringify({ tier, auto_renew: Boolean(autoRenew) }),
   });
   const j = await readJSON(r);
-  if (!r.ok) throwGatewayError(r, j, 'Could not activate Wholesale Pass.');
+  if (!r.ok) throwGatewayError(r, j, 'Could not activate Malibu Plan.');
   return j;
 }
 
@@ -214,7 +214,7 @@ export async function cancelPlanAutoRenew() {
     body: JSON.stringify({}),
   });
   const j = await readJSON(r);
-  if (!r.ok) throwGatewayError(r, j, 'Could not update Wholesale Pass auto-renew.');
+  if (!r.ok) throwGatewayError(r, j, 'Could not update Malibu Plan auto-renew.');
   return j;
 }
 

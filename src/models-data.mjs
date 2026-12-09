@@ -265,13 +265,20 @@ export function findCatalogItemBySlug(items, slug) {
   const raw = decodeURIComponent(String(slug || '')).trim().toLowerCase().replace(/^\/+|\/+$/g, '');
   if (!raw) return null;
   const norm = modelPageSlug(raw);
+  const canonical = canonicalCatalogId(raw);
+  const canonicalNorm = canonical ? modelPageSlug(canonical) : norm;
   return list.find((it) => {
+    const idLower = String(it.id || '').toLowerCase();
+    const serveLower = String(it.serveId || '').toLowerCase();
     const idSlug = modelPageSlug(it.id);
     const serveSlug = modelPageSlug(it.serveId);
     return idSlug === norm
       || serveSlug === norm
-      || String(it.id || '').toLowerCase() === raw
-      || String(it.serveId || '').toLowerCase() === raw;
+      || idSlug === canonicalNorm
+      || serveSlug === canonicalNorm
+      || idLower === raw
+      || serveLower === raw
+      || (canonical && (idLower === canonical || serveLower === canonical));
   }) || null;
 }
 
@@ -308,12 +315,16 @@ export function listPrice(rateCard, slug) {
   if (!slug) return null;
   const rows = rateCard?.rows || {};
   const lower = slug.toLowerCase();
-  const bare = slug.replace(/^[^/]+\//, '');
+  const bare = lower.replace(/^[^/]+\//, '');
   const alias = ROUTER_CANONICAL_ALIASES[lower];
+  const aliasSlug = alias?.canonicalSlug?.toLowerCase();
+  const aliasBare = aliasSlug ? aliasSlug.replace(/^[^/]+\//, '') : '';
   const row = rows[slug]
+    || rows[lower]
+    || rows[slug.replace(/^[^/]+\//, '')]
     || rows[bare]
     || rows[bare.replace(/^google-/, '')]
-    || (alias ? rows[alias.canonicalSlug] : null)
+    || (alias ? (rows[alias.canonicalSlug] || rows[aliasSlug] || rows[aliasBare]) : null)
     || OFFICIAL_PHASE_A_ROUTER_RATES[lower]
     || (alias ? OFFICIAL_PHASE_A_ROUTER_RATES[alias.canonicalSlug] : null);
   if (!row) return null;
@@ -580,12 +591,21 @@ export function buildPricingCatalog({ routability, routerStats, rateCard } = {})
     if (slug === 'default') continue;
     const lower = slug.toLowerCase();
     const canon = canonicalPricingKey(slug);
-    if (seenKeys.has(lower) || seenKeys.has(canon)) continue;
+    const displaySlug = ROUTER_CANONICAL_ALIASES[lower]?.canonicalSlug || slug;
+    const displayLower = displaySlug.toLowerCase();
+    const displayCanon = canonicalPricingKey(displaySlug);
+    if (
+      seenKeys.has(lower)
+      || seenKeys.has(canon)
+      || seenKeys.has(displayLower)
+      || seenKeys.has(displayCanon)
+    ) continue;
     seenKeys.add(lower);
     seenKeys.add(canon);
+    seenKeys.add(displayLower);
+    seenKeys.add(displayCanon);
 
-    const displaySlug = ROUTER_CANONICAL_ALIASES[lower]?.canonicalSlug || slug;
-    const price = listPrice(rateCard, displaySlug);
+    const price = listPrice(rateCard, slug) || listPrice(rateCard, displaySlug);
     const kind = /uncensored|abliterated|dolphin/i.test(displaySlug) ? 'uncensored' : 'stock';
     const isAppleMlx = Boolean(catalogEntryFor(displaySlug)) || /-mlx\b/i.test(displaySlug);
     const isTee = /-tee$/i.test(displaySlug);

@@ -84,7 +84,7 @@ test('banner markup includes exact ledger-accurate copy, links, dismiss control,
   const visibleText = html.replace(/<[^>]+>/g, ' ').replace(/&times;/g, '×').replace(/\s+/g, ' ').trim();
   assert.equal(
     visibleText,
-    'Want DeepSeek V4.1 Flash at $0.014/1M? Deposit $19, keep 100% as non-expiring credits (+10% first-deposit bonus). Unlock Builder Pass → See plans ×',
+    'Want DeepSeek V4.1 Flash at $0.014/1M? Deposit $19, keep 100% as non-expiring credits (+10% first-deposit bonus). Unlock Builder Plan → See plans ×',
   );
 });
 

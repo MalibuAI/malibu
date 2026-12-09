@@ -213,7 +213,7 @@ test('tiers, models, workloads, and SSR calculator parity invariants hold', () =
   assert.ok(balanceJs.includes('plan_idempotency_conflict'));
 });
 
-test('Wholesale Pass page and modules contain zero forbidden supplier terms', () => {
+test('Malibu Plans page and modules contain zero forbidden supplier terms', () => {
   const forbidden = /\b(partner|partners|upstream|reseller|third-party|third parties|openrouter|chutes|phala|venice)\b/i;
   const files = [
     'plans/index.html',

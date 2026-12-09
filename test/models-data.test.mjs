@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import {
   buildPricingCatalog,
   buildUnifiedCatalog,
+  canonicalCatalogId,
   findCatalogItemBySlug,
   liveModelsFromRoutability,
   listPrice,
@@ -475,4 +476,31 @@ test('deepseek-v4.1-flash-uncensored-tee keeps its own TEE price and router mode
   assert.equal(teeItem.tee, true);
   assert.equal(teeItem.price.prompt, '$0.29');
   assert.equal(teeItem.price.completion, '$1.19');
+
+  const ablitCatalog = buildPricingCatalog({
+    routability: { models: [] },
+    routerStats: null,
+    rateCard: {
+      usd_per_million_credits: 1,
+      rows: {
+        'qwen-4-35b-a3b-uncensored': { prompt_rate_per_mtok: 150000, completion_rate_per_mtok: 750000 },
+        'qwen-4-35b-a3b-abliterated': { prompt_rate_per_mtok: 99000, completion_rate_per_mtok: 500000 },
+      },
+    },
+  });
+  const qwenEntries = ablitCatalog.filter((it) => it.id === 'qwen/qwen-4-35b-a3b-uncensored');
+  assert.equal(qwenEntries.length, 1, 'alias rows in rateCard must not create duplicate catalog entries');
+  assert.equal(canonicalCatalogId('qwen-4-35b-a3b-uncensored'), 'qwen/qwen-4-35b-a3b-uncensored');
+  assert.equal(canonicalCatalogId('qwen-4-35b-a3b-abliterated'), 'qwen/qwen-4-35b-a3b-uncensored');
+  assert.equal(
+    findCatalogItemBySlug(ablitCatalog, 'qwen-4-35b-a3b-abliterated')?.id,
+    'qwen/qwen-4-35b-a3b-uncensored',
+  );
+  assert.equal(
+    listPrice(
+      { usd_per_million_credits: 1, rows: { 'qwen-4-35b-a3b-uncensored': { prompt_rate_per_mtok: 150000, completion_rate_per_mtok: 750000 } } },
+      'qwen-4-35b-a3b-abliterated',
+    )?.prompt,
+    '$0.15',
+  );
 });
