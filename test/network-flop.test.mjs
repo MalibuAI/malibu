@@ -357,6 +357,11 @@ test('network/index.html, network/flop/index.html, vite.config.js, and console F
   assert.match(netJs, /flop-catalog\.firstset\.xyz\/v1\/snapshot\.json/);
   assert.match(netJs, /normalizeFlopCatalogSnapshot\(/);
   assert.match(netJs, /mergeUnifiedFlopMiners\(/);
+  assert.doesNotMatch(netJs, /Day-1 passive/);
+  assert.doesNotMatch(netJs, /slotsTotal > 0 \? ` · \$\{n\.slotsFree\}\/\$\{n\.slotsTotal\} free`/);
+
+  const stylesCss = readFileSync(join(root, 'src', 'styles.css'), 'utf8');
+  assert.match(stylesCss, /\.net-modal-backdrop\s*\{[^}]*z-index:\s*1200/s);
 
   const flopHtml = readFileSync(join(root, 'network', 'flop', 'index.html'), 'utf8');
   assert.match(flopHtml, /\/network\/#genesis-leaderboard/);
@@ -455,7 +460,9 @@ test('normalizeFlopCatalogSnapshot decodes live CC0 schema, enforces anti-wash g
   assert.equal(flopView.miners.length, 1);
   assert.equal(flopView.miners[0].ss58Address, '5CDDawi7y348TyNhwZxzi8NaKt1xw8B8fAcGZT1K2QUMAKkG');
   assert.equal(flopView.miners[0].settledGn, 20360716);
-  assert.ok(flopView.miners[0].totalPoints > 0 && flopView.miners[0].totalPoints <= 5.0);
+  assert.equal(flopView.miners[0].estimatedVramGb, 24);
+  assert.ok(flopView.miners[0].estimatedTokS > 0);
+  assert.ok(flopView.miners[0].totalPoints > 150 && flopView.miners[0].totalPoints < 650);
 
   const genesisView = normalizeGenesisPayload({
     season: 1,
@@ -467,9 +474,10 @@ test('normalizeFlopCatalogSnapshot decodes live CC0 schema, enforces anti-wash g
   const unified = mergeUnifiedFlopMiners(genesisView, flopView);
   assert.equal(unified.nodes.length, 2);
   assert.equal(unified.summary.flopNodes, 1);
-  assert.equal(unified.nodes[1].hardwareClass, 'flop');
-  assert.equal(unified.nodes[1].claimStatus, 'unclaimed');
-  assert.equal(unified.nodes[1].settledGn, 20360716);
-  assert.equal(unified.nodes[1].ramGb, 24);
-  assert.ok(unified.nodes[1].liveTokS > 0);
+  assert.equal(unified.nodes[0].hardwareClass, 'flop');
+  assert.equal(unified.nodes[0].claimStatus, 'unclaimed');
+  assert.equal(unified.nodes[0].settledGn, 20360716);
+  assert.equal(unified.nodes[0].gpuTier, 'FLOP 168 TF/s · 24 GB+');
+  assert.equal(unified.nodes[0].ramGb, 24);
+  assert.ok(unified.nodes[0].liveTokS > 0);
 });

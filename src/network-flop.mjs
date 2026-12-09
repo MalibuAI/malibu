@@ -1,4 +1,7 @@
 import {
+  computeFlopUnifiedPoints,
+  deriveFlopTokS,
+  deriveFlopVramGb,
   formatCompactCount,
   formatPoints,
   formatRankDelta,
@@ -111,6 +114,7 @@ export function normalizeFlopMiner(raw, idx = 0) {
     estimatedTokS: toNonNegNumber(raw.estimated_tok_s ?? raw.estimatedTokS),
     ready24h: toNonNegNumber(raw.ready_24h ?? raw.ready24h),
     live7d: toNonNegNumber(raw.live_7d ?? raw.live7d),
+    settleRate: toNonNegNumber(raw.settle_rate ?? raw.settleRate),
     claimStatus: normalizeClaimStatus(raw.claim_status ?? raw.claimStatus),
     passivePoints,
     activePoints,
@@ -346,12 +350,6 @@ function effectiveSnapshotStake(raw) {
   return self + ext;
 }
 
-function clampRange(v, lo, hi) {
-  if (!Number.isFinite(v) || v < lo) return lo;
-  if (v > hi) return hi;
-  return v;
-}
-
 export function normalizeFlopCatalogSnapshot(snapshot, { nowMs = Date.now() } = {}) {
   if (!snapshot || typeof snapshot !== 'object' || !Array.isArray(snapshot.miners)) {
     return null;
@@ -425,16 +423,17 @@ export function normalizeFlopCatalogSnapshot(snapshot, { nowMs = Date.now() } = 
       continue;
     }
 
-    // Play 3 computeRawM Day-1 bounded passive points
-    const u = clampRange(0.5 * ready24h + 0.5 * live7d, 0, 1);
-    const c = clampRange(capGflops / 100000, 0.25, 1.50);
-    const r = clampRange(settleRate, 0, 1);
-    const l = clampRange(0.5 + 0.5 * Math.min(1, stakeFlop / 10000), 0.50, 1.0);
-    const canaryStatus = String(raw.canary?.status || '').trim().toLowerCase();
-    const o = raw.canary?.passed === false || canaryStatus === 'failed'
-      ? 0.50
-      : (raw.canary?.passed === true || canaryStatus === 'ok' ? 1.05 : 1.0);
-    const passivePoints = Math.round(Math.min(5.0, 5.0 * u * c * r * l * o) * 100) / 100;
+    const model = typeof raw.model === 'string' ? raw.model.trim() : '';
+    const estimatedVramGb = deriveFlopVramGb(model, capGflops);
+    const estimatedTokS = deriveFlopTokS(model, capGflops);
+    const unifiedPoints = computeFlopUnifiedPoints({
+      vramGb: estimatedVramGb,
+      estTokS: estimatedTokS,
+      model,
+      live7d,
+      settledGn: gn,
+      settleRate,
+    });
 
     const ss58Short = shortenSs58(account);
     const rawHandle = typeof raw.handle === 'string' && raw.handle.trim()
@@ -448,18 +447,19 @@ export function normalizeFlopCatalogSnapshot(snapshot, { nowMs = Date.now() } = 
       handle: rawHandle,
       displayHandle: '',
       xHandle: '',
-      model: typeof raw.model === 'string' ? raw.model.trim() : '',
+      model,
       capGflops: Math.round(capGflops * 100) / 100,
       settledCount: Math.round(settled),
       settledGn: Math.round(gn),
-      estimatedVramGb: 0,
-      estimatedTokS: 0,
+      estimatedVramGb,
+      estimatedTokS,
       ready24h,
       live7d,
+      settleRate,
       claimStatus: 'unclaimed',
-      passivePoints,
+      passivePoints: unifiedPoints,
       activePoints: 0,
-      totalPoints: passivePoints,
+      totalPoints: unifiedPoints,
       activeTier: '',
       activeMultiplier: 1,
       rankDelta24h: null,
