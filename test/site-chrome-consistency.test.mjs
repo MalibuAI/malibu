@@ -20,6 +20,7 @@ const PUBLIC_PAGES = [
   'blog/signed-inference-receipt/index.html',
   'blog/turning-on-the-worlds-biggest-ai-cloud/index.html',
   'vs/index.html',
+  'vs/maple/index.html',
   'vs/boundless/index.html',
   'vs/cloud-apis/index.html',
   'vs/venice/index.html',
@@ -64,7 +65,7 @@ function extractLinks(fragment) {
   );
 }
 
-test('all 19 public HTML pages share canonical 7-link floating pill nav and Pacific Night footer', () => {
+test('all 20 public HTML pages share canonical 7-link floating pill nav and Pacific Night footer', () => {
   for (const rel of PUBLIC_PAGES) {
     const html = readFileSync(resolve(ROOT, rel), 'utf8');
 
@@ -112,7 +113,7 @@ test('docs/docs.json aligns dark default, nav links w/ Plans+Network, Get API ke
   assert.equal(docsJson.footer?.socials?.x, 'https://x.com/malibuonbase');
 });
 
-test('all 19 public HTML pages share standardized fonts, favicons, theme-color, skip-link, and coastal hero imagery', () => {
+test('all 20 public HTML pages share standardized fonts, favicons, theme-color, skip-link, and coastal hero imagery', () => {
   for (const rel of PUBLIC_PAGES) {
     const html = readFileSync(resolve(ROOT, rel), 'utf8');
     assert.ok(html.includes('name="theme-color" content="#143A45"'), `${rel} missing theme-color`);
