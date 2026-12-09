@@ -300,6 +300,210 @@ export function normalizeFlopPayload(payload, { nowMs = Date.now() } = {}) {
   };
 }
 
+const EPHEMERAL_TUNNEL_SUFFIXES = [
+  '.trycloudflare.com',
+  '.ngrok-free.app',
+  '.ngrok-free.dev',
+  '.ngrok.io',
+  '.ngrok.app',
+  '.ngrok.com',
+  '.loca.lt',
+  '.serveo.net',
+];
+
+function planckToFlop(value) {
+  if (value === null || value === undefined || value === '') return 0;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return n >= 1e12 ? n / 1e18 : n;
+}
+
+function isEphemeralEndpointOrigin(origin) {
+  if (typeof origin !== 'string' || !origin.trim()) return false;
+  try {
+    const host = new URL(origin.trim()).hostname.toLowerCase();
+    return EPHEMERAL_TUNNEL_SUFFIXES.some((suffix) => host.endsWith(suffix));
+  } catch {
+    return true;
+  }
+}
+
+function effectiveSnapshotOffers(raw) {
+  if (Array.isArray(raw.offers)) return raw.offers.length;
+  const n = Number(raw.offers ?? raw.offersCount ?? 0);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function effectiveSnapshotStake(raw) {
+  const direct = planckToFlop(raw.totalStake ?? raw.total_stake);
+  if (direct > 0) return direct;
+  const st = raw.stake;
+  if (!st || typeof st !== 'object') return 0;
+  const nested = planckToFlop(st.totalFlop ?? st.total);
+  if (nested > 0) return nested;
+  const self = planckToFlop(st.self);
+  const ext = Math.max(planckToFlop(st.delegated), planckToFlop(st.sponsored));
+  return self + ext;
+}
+
+function clampRange(v, lo, hi) {
+  if (!Number.isFinite(v) || v < lo) return lo;
+  if (v > hi) return hi;
+  return v;
+}
+
+export function normalizeFlopCatalogSnapshot(snapshot, { nowMs = Date.now() } = {}) {
+  if (!snapshot || typeof snapshot !== 'object' || !Array.isArray(snapshot.miners)) {
+    return null;
+  }
+
+  const rawMiners = snapshot.miners;
+  const seenAccounts = new Set();
+  const eligible = [];
+  let washExcludedMiners = 0;
+
+  for (const raw of rawMiners) {
+    if (!raw || typeof raw !== 'object') continue;
+    const account = typeof raw.account === 'string' ? raw.account.trim() : '';
+    if (!account || seenAccounts.has(account)) continue;
+    seenAccounts.add(account);
+
+    if (String(raw.keyBinding?.status || '').trim().toLowerCase() !== 'bound') continue;
+    if (String(raw.status || '').trim().toLowerCase() !== 'ok' || raw.active !== true) continue;
+
+    const ep0 = Array.isArray(raw.endpoints) && raw.endpoints.length > 0 ? raw.endpoints[0] : null;
+    if (!ep0 || String(ep0.status || '').trim().toLowerCase() !== 'ok' || isEphemeralEndpointOrigin(ep0.origin)) {
+      continue;
+    }
+
+    if (effectiveSnapshotOffers(raw) < 1) continue;
+    if (planckToFlop(raw.minEscrow) > 25) continue;
+
+    const stakeFlop = effectiveSnapshotStake(raw);
+    if (stakeFlop < 1000) continue;
+
+    const cal = raw.calibration;
+    const capGflops = Number(cal?.capGflopsPerSec ?? raw.capGflopsPerSec ?? 0);
+    if (!cal?.leaseActive || Number(cal.verifiedJobs || 0) < 8 || capGflops < 25000) {
+      continue;
+    }
+
+    const ready24h = Number(raw.uptime?.ready24h ?? 0);
+    const live7d = Number(raw.uptime?.live7d ?? 0);
+    if (ready24h < 0.80 || live7d < 0.70) continue;
+
+    const rel = raw.reliability;
+    if (!rel || typeof rel !== 'object') continue;
+    const penalties = Number(rel.slashes || 0)
+      + Number(rel.disputes || 0)
+      + Number(rel.disputesOpened || 0)
+      + Number(rel.fraud || 0)
+      + Number(rel.fraudUpheld || 0)
+      + Number(rel.degraded || 0)
+      + Number(rel.voided || 0);
+    if (penalties > 0) continue;
+
+    const settled = Number(rel.settled || 0);
+    if (settled < 10) continue;
+
+    const attempts = settled
+      + Number(rel.timeouts || 0)
+      + Number(rel.forceOpenExpired || 0)
+      + Number(rel.offerOpenFailed || 0);
+    const settleRate = attempts > 0 ? settled / attempts : 0;
+    if (settleRate < 0.55) continue;
+
+    const channelsOpened = Number(rel.channelsOpened || 0);
+    if (channelsOpened > 0 && Number(rel.forceOpenExpired || 0) / channelsOpened >= 0.70) {
+      continue;
+    }
+
+    const gn = Number(rel.gnTotal ?? rel.gn ?? rel.settledGn ?? 0);
+    const paidFlop = Number(rel.paidFlop || 0) || planckToFlop(rel.settledMinerPaid);
+    if ((gn > 0 && (paidFlop / gn) > 0.008 && paidFlop > 2000) || (gn <= 0 && paidFlop > 2000)) {
+      washExcludedMiners++;
+      continue;
+    }
+
+    // Play 3 computeRawM Day-1 bounded passive points
+    const u = clampRange(0.5 * ready24h + 0.5 * live7d, 0, 1);
+    const c = clampRange(capGflops / 100000, 0.25, 1.50);
+    const r = clampRange(settleRate, 0, 1);
+    const l = clampRange(0.5 + 0.5 * Math.min(1, stakeFlop / 10000), 0.50, 1.0);
+    const canaryStatus = String(raw.canary?.status || '').trim().toLowerCase();
+    const o = raw.canary?.passed === false || canaryStatus === 'failed'
+      ? 0.50
+      : (raw.canary?.passed === true || canaryStatus === 'ok' ? 1.05 : 1.0);
+    const passivePoints = Math.round(Math.min(5.0, 5.0 * u * c * r * l * o) * 100) / 100;
+
+    const ss58Short = shortenSs58(account);
+    const rawHandle = typeof raw.handle === 'string' && raw.handle.trim()
+      ? raw.handle.trim()
+      : (typeof raw.moniker === 'string' && raw.moniker.trim() ? raw.moniker.trim() : ss58Short);
+
+    eligible.push({
+      rank: 0,
+      ss58Address: account,
+      ss58Short,
+      handle: rawHandle,
+      displayHandle: '',
+      xHandle: '',
+      model: typeof raw.model === 'string' ? raw.model.trim() : '',
+      capGflops: Math.round(capGflops * 100) / 100,
+      settledCount: Math.round(settled),
+      settledGn: Math.round(gn),
+      estimatedVramGb: 0,
+      estimatedTokS: 0,
+      ready24h,
+      live7d,
+      claimStatus: 'unclaimed',
+      passivePoints,
+      activePoints: 0,
+      totalPoints: passivePoints,
+      activeTier: '',
+      activeMultiplier: 1,
+      rankDelta24h: null,
+      online: true,
+    });
+  }
+
+  eligible.sort((a, b) => {
+    if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
+    if (b.settledGn !== a.settledGn) return b.settledGn - a.settledGn;
+    if (b.capGflops !== a.capGflops) return b.capGflops - a.capGflops;
+    return a.ss58Address.localeCompare(b.ss58Address);
+  });
+
+  for (let i = 0; i < eligible.length; i++) {
+    eligible[i].rank = i + 1;
+  }
+
+  const totalPassivePoints = Math.round(eligible.reduce((acc, m) => acc + m.passivePoints, 0) * 100) / 100;
+  const generatedAt = typeof snapshot.generatedAt === 'string' ? snapshot.generatedAt : new Date(nowMs).toISOString();
+
+  return {
+    status: 'success',
+    freshness: 'fresh',
+    generatedAt,
+    staleAfterMs: null,
+    summary: {
+      indexedMiners: rawMiners.length,
+      eligibleMiners: eligible.length,
+      claimedMiners: 0,
+      unclaimedMiners: eligible.length,
+      washExcludedMiners,
+      dailyPassiveBudget: 1500,
+      totalPassivePoints,
+      totalActivePoints: 0,
+      season: 'Season 1',
+    },
+    miners: eligible,
+    highlights: normalizeFlopHighlights(null, eligible),
+    race: null,
+    methodology: null,
+  };
+}
+
 export function flopErrorView(err, previousView = null) {
   const message = err && err.message ? err.message : 'FLOP leaderboard temporarily unavailable';
   if (previousView && previousView.status === 'success') {

@@ -28,6 +28,7 @@ import {
 } from './network-genesis.mjs';
 import {
   displayFlopMinerName,
+  normalizeFlopCatalogSnapshot,
   normalizeFlopPayload,
   requestFlopChallenge,
   shortenSs58,
@@ -42,6 +43,9 @@ const OVERVIEW_URL = STATS_BASE + '/v1/stats/overview';
 const ROUTABILITY_URL = STATS_BASE + '/v1/stats/routability';
 const GENESIS_LEADERBOARD_URL = STATS_BASE + '/v1/stats/genesis-leaderboard';
 const FLOP_LEADERBOARD_URL = STATS_BASE + '/v1/stats/flop-leaderboard';
+const FLOP_CC0_CATALOG_URL = 'https://flop-catalog.firstset.xyz/v1/snapshot.json';
+const FLOP_FALLBACK_CACHE_MS = 60000;
+const DEFAULT_ACTIVE_ROWS_LIMIT = 25;
 const ROUTER_STATS_URL = (import.meta.env.VITE_MALIBU_ROUTER_STATS_URL || (STATS_BASE + '/v1/stats/router.json')).trim();
 const MP_KEY_STORAGE = 'malibu.mp.key';
 const POLL_MS = 20000;
@@ -1160,6 +1164,8 @@ const genesisEls = {
   status: document.querySelector('[data-genesis-status]'),
   tableWrap: document.querySelector('[data-genesis-table-wrap]'),
   tbody: document.querySelector('[data-genesis-tbody]'),
+  moreWrap: document.querySelector('[data-genesis-more-wrap]'),
+  moreToggle: document.querySelector('[data-genesis-more-toggle]'),
   standbyWrap: document.querySelector('[data-genesis-standby-wrap]'),
   standbyToggle: document.querySelector('[data-genesis-standby-toggle]'),
   standbyTable: document.querySelector('[data-genesis-standby-table]'),
@@ -1175,6 +1181,9 @@ const genesisEls = {
 let currentGenesisAbort = null;
 let lastGenesisFetchAt = 0;
 let latestGenesisView = null;
+let cachedFlopFallbackView = null;
+let cachedFlopFallbackAt = 0;
+let showAllActiveRows = false;
 let selectedGenesisFilter = 'all';
 let selectedGenesisWindow = 'weekly';
 let genesisSearchQuery = '';
@@ -1993,6 +2002,13 @@ function bindGenesisControls() {
     });
   }
 
+  if (genesisEls.moreToggle) {
+    genesisEls.moreToggle.addEventListener('click', () => {
+      showAllActiveRows = !showAllActiveRows;
+      if (latestGenesisView) paintGenesisLeaderboard(latestGenesisView);
+    });
+  }
+
   if (genesisEls.standbyToggle && genesisEls.standbyTable) {
     genesisEls.standbyToggle.addEventListener('click', () => {
       const next = genesisEls.standbyToggle.getAttribute('aria-expanded') !== 'true';
@@ -2197,7 +2213,10 @@ async function loadClaimChallenge() {
     setModalStatus(claimModalEls.statusEl, 'Sign the challenge message with your sr25519 key.');
   } catch (err) {
     if (claimModalEls.messageEl) claimModalEls.messageEl.textContent = 'Unable to load challenge.';
-    setModalStatus(claimModalEls.statusEl, err?.message || 'Failed to request claim challenge.', true);
+    const msg = err?.status === 404
+      ? 'sr25519 claiming unlocks once the coordinator upgrade finishes rolling out. Your Day-1 points are already tracked, or run malibu-node now for 10×.'
+      : (err?.message || 'Failed to request claim challenge.');
+    setModalStatus(claimModalEls.statusEl, msg, true);
   }
 }
 
@@ -2251,7 +2270,10 @@ async function loadOptOutChallenge() {
     setModalStatus(optOutModalEls.statusEl, 'Sign the message with your miner key to opt out.');
   } catch (err) {
     if (optOutModalEls.messageEl) optOutModalEls.messageEl.textContent = 'Unable to load challenge.';
-    setModalStatus(optOutModalEls.statusEl, err?.message || 'Failed to request opt-out challenge.', true);
+    const msg = err?.status === 404
+      ? 'sr25519 opt-out unlocks once the coordinator upgrade finishes rolling out.'
+      : (err?.message || 'Failed to request opt-out challenge.');
+    setModalStatus(optOutModalEls.statusEl, msg, true);
   }
 }
 
