@@ -6082,6 +6082,451 @@ body.has-news-banner .legal-hero {
   .net-highlights-grid { grid-template-columns: 1fr; }
 }
 
+/* ============ UNIFIED 2-TAB LEADERBOARD HUB & FLOP PIONEER POOL ============ */
+.net-lb-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.net-lb-tab {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 16px 20px;
+  border-radius: 16px;
+  border: 1px solid rgba(250, 251, 255, 0.14);
+  background: rgba(12, 58, 69, 0.58);
+  color: rgba(250, 251, 255, 0.78);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms var(--ease-ui), background-color 150ms var(--ease-ui), color 150ms var(--ease-ui);
+}
+
+.net-lb-tab:hover {
+  border-color: rgba(250, 251, 255, 0.3);
+  color: #FAFBFF;
+}
+
+.net-lb-tab[aria-selected="true"] {
+  border-color: rgba(255, 198, 41, 0.62);
+  background: linear-gradient(155deg, rgba(255, 198, 41, 0.14), rgba(12, 58, 69, 0.85));
+  color: #FAFBFF;
+  box-shadow: 0 12px 30px -20px rgba(255, 198, 41, 0.5);
+}
+
+.net-lb-tab-title {
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  color: inherit;
+}
+
+.net-lb-tab[aria-selected="true"] .net-lb-tab-title {
+  color: #FFC629;
+}
+
+.net-lb-tab-sub {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(250, 251, 255, 0.58);
+}
+
+[data-leaderboard-panel][hidden],
+.net-modal-backdrop[hidden] {
+  display: none !important;
+}
+
+.net-flop-framing-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(75, 184, 208, 0.32);
+  background: rgba(75, 184, 208, 0.08);
+}
+
+.net-flop-framing-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.net-flop-framing-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: rgba(75, 184, 208, 0.18);
+  border: 1px solid rgba(75, 184, 208, 0.45);
+  color: #7CE8FF;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.net-flop-framing-sub {
+  font-size: 13.5px;
+  color: rgba(250, 251, 255, 0.82);
+}
+
+.net-flop-wash-counters {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  color: rgba(250, 251, 255, 0.72);
+}
+
+.net-flop-wash-counters strong {
+  color: #FAFBFF;
+}
+
+.net-flop-vampire-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 18px 22px;
+  margin-bottom: 22px;
+  border-radius: 18px;
+  border: 1px solid rgba(247, 107, 87, 0.48);
+  background: linear-gradient(135deg, rgba(247, 107, 87, 0.14), rgba(12, 58, 69, 0.85));
+}
+
+.net-flop-vampire-copy {
+  flex: 1 1 420px;
+}
+
+.net-flop-vampire-copy p {
+  margin: 6px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: rgba(250, 251, 255, 0.92);
+}
+
+.net-flop-vampire-copy code {
+  font-family: 'JetBrains Mono', monospace;
+  color: #FFC629;
+}
+
+.net-flop-vampire-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.net-flop-model-select {
+  appearance: none;
+  border: 1px solid rgba(250, 251, 255, 0.16);
+  background: rgba(12, 58, 69, 0.85);
+  color: rgba(250, 251, 255, 0.88);
+  border-radius: 9999px;
+  padding: 7px 14px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.net-flop-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.net-flop-badge.is-claimed {
+  background: rgba(96, 171, 154, 0.18);
+  border: 1px solid rgba(96, 171, 154, 0.42);
+  color: #8DE0CC;
+}
+
+.net-flop-badge.is-unclaimed {
+  background: rgba(250, 251, 255, 0.07);
+  border: 1px solid rgba(250, 251, 255, 0.18);
+  color: rgba(250, 251, 255, 0.72);
+}
+
+.net-flop-routing-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 3px;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: rgba(255, 198, 41, 0.14);
+  border: 1px solid rgba(255, 198, 41, 0.34);
+  color: #FFC629;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+}
+
+.net-flop-copy-ss58 {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: rgba(250, 251, 255, 0.62);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.net-flop-copy-ss58:hover {
+  color: #FFC629;
+  text-decoration: underline;
+}
+
+.net-flop-claim-btn,
+.net-flop-optout-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 9999px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.net-flop-claim-btn {
+  border: 1px solid rgba(247, 107, 87, 0.6);
+  background: #F76B57;
+  color: #101D29;
+}
+
+.net-flop-claim-btn:hover {
+  background: #FF836F;
+}
+
+.net-flop-optout-btn {
+  border: 1px solid rgba(250, 251, 255, 0.18);
+  background: rgba(250, 251, 255, 0.04);
+  color: rgba(250, 251, 255, 0.75);
+}
+
+.net-flop-optout-btn:hover {
+  border-color: rgba(250, 251, 255, 0.35);
+  color: #FAFBFF;
+}
+
+.net-flop-method-list {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: rgba(250, 251, 255, 0.78);
+}
+
+/* FLOP Claim & Opt-Out Modals */
+.net-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(9, 20, 28, 0.78);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.net-modal {
+  width: min(620px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+  border-radius: 20px;
+  border: 1px solid rgba(250, 251, 255, 0.16);
+  background: #143A45;
+  padding: 24px;
+  color: #FAFBFF;
+  box-shadow: 0 28px 64px -20px rgba(0, 0, 0, 0.65);
+}
+
+.net-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.net-modal-head h3 {
+  margin: 4px 0 0;
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 24px;
+  font-weight: 500;
+}
+
+.net-modal-close {
+  appearance: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid rgba(250, 251, 255, 0.16);
+  background: rgba(250, 251, 255, 0.06);
+  color: #FAFBFF;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.net-modal-target {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #0C3A45;
+  border: 1px solid rgba(250, 251, 255, 0.1);
+  font-size: 13px;
+  word-break: break-all;
+  margin-bottom: 14px;
+}
+
+.net-modal-target code {
+  font-family: 'JetBrains Mono', monospace;
+  color: #4BB8D0;
+}
+
+.net-modal-hint {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: rgba(250, 251, 255, 0.78);
+  margin: 0 0 14px;
+}
+
+.net-modal-callout {
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 198, 41, 0.36);
+  background: rgba(255, 198, 41, 0.08);
+  font-size: 13.5px;
+  line-height: 1.5;
+  margin-bottom: 14px;
+}
+
+.net-modal-callout--info {
+  border-color: rgba(75, 184, 208, 0.35);
+  background: rgba(75, 184, 208, 0.08);
+}
+
+.net-modal-field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.net-modal-field label {
+  display: block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(250, 251, 255, 0.62);
+  margin-bottom: 6px;
+}
+
+.net-modal-field input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(250, 251, 255, 0.18);
+  background: #0C3A45;
+  color: #FAFBFF;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12.5px;
+}
+
+.net-modal-challenge {
+  border-radius: 14px;
+  border: 1px solid rgba(250, 251, 255, 0.12);
+  background: #101D29;
+  overflow: hidden;
+}
+
+.net-modal-challenge-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(250, 251, 255, 0.08);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: rgba(250, 251, 255, 0.72);
+}
+
+.net-modal-cli {
+  margin-top: 12px;
+  font-size: 13px;
+  color: rgba(250, 251, 255, 0.8);
+}
+
+.net-modal-cli summary {
+  cursor: pointer;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #4BB8D0;
+}
+
+.net-modal-status {
+  min-height: 1.4em;
+  margin: 10px 0 0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: #8DE0CC;
+}
+
+.net-modal-status.is-error {
+  color: #FF9482;
+}
+
+.net-modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.net-modal-success h4 {
+  margin: 0 0 8px;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.net-modal-success p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgba(250, 251, 255, 0.82);
+}
+
+@media (max-width: 640px) {
+  .net-lb-tabs,
+  .net-modal-field-row {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Refuseless-style crisp modality badge */
 .pricing-mod-badge {
   display: inline-flex;

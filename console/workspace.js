@@ -8,6 +8,7 @@ import * as limits from './views/limits.js';
 import * as settings from './views/settings.js';
 import * as agentDocs from './views/agent-docs.js';
 import * as team from './views/team.js';
+import * as flop from './views/flop.js';
 
 const VIEWS = {
   dashboard,
@@ -21,6 +22,7 @@ const VIEWS = {
   settings,
   'agent-docs': agentDocs,
   team,
+  flop,
 };
 
 export function esc(s) {

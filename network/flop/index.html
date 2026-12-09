@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="theme-color" content="#143A45" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Malibu FLOP Pioneer Pool Leaderboard — claim your FLOP testnet miner via sr25519 for 2× Malibu routing priority &amp; 5× active points, or run malibu-node for 10× points + a 2× Season 1 Genesis Slot." />
+  <link rel="canonical" href="https://malibu.tech/network/flop/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Malibu" />
+  <meta property="og:url" content="https://malibu.tech/network/flop/" />
+  <meta property="og:title" content="Malibu · FLOP Pioneer Pool Leaderboard" />
+  <meta property="og:description" content="Claim your FLOP miner for 2× Malibu routing priority &amp; 5× active points — or run malibu-node for 10× points + a 2× Season 1 Genesis Slot ($250 USDC Sprint)." />
+  <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Malibu FLOP Pioneer Pool Leaderboard" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@malibuonbase" />
+  <meta name="twitter:title" content="Malibu · FLOP Pioneer Pool Leaderboard" />
+  <meta name="twitter:description" content="Claim your FLOP miner for 2× Malibu routing priority &amp; 5× active points — or run malibu-node for 10× points + a 2× Season 1 Genesis Slot ($250 USDC Sprint)." />
+  <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+  <title>Malibu · FLOP Pioneer Pool Leaderboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" href="/favicon.png" type="image/png" sizes="512x512" />
+  <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+  <link rel="apple-touch-icon" href="/favicon-192.png" />
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body class="page-has-atmosphere" data-default-leaderboard-tab="flop">
+
+<a href="#main-content" class="skip-link">Skip to content</a>
+
+<!-- ============ FLOATING NAV ============ -->
+<nav data-nav-pill aria-label="Primary navigation">
+  <a href="/" class="brand-lockup" aria-label="Malibu home">
+    <span class="brand-mark-circle">
+      <img src="/logo-mark.png" width="28" height="28" alt="" aria-hidden="true" />
+    </span>
+    <span class="brand-wordmark">Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span></span>
+  </a>
+  <button type="button" data-nav-toggle aria-expanded="false" aria-controls="site-nav-menu" aria-label="Menu" class="nav-toggle">
+    <svg width="18" height="14" viewBox="0 0 18 14" fill="none" aria-hidden="true"><path d="M1 1 H17 M1 7 H17 M1 13 H17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+  </button>
+  <div data-nav-menu id="site-nav-menu" class="nav-menu">
+    <div class="nav-links">
+      <a href="/models/">Models</a>
+      <a href="/plans/">Plans</a>
+      <a href="/verify/">Verify</a>
+      <a href="/console/">Console</a>
+      <a href="/affiliate/">Affiliate</a>
+      <a href="/network/" aria-current="page">Network</a>
+      <a href="https://malibu.tech/docs">Docs</a>
+    </div>
+    <a href="/console/keys/" class="nav-cta">
+      Get API key
+      <svg width="11" height="8" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>
+  </div>
+</nav>
+
+<div class="page-hero-atmosphere" aria-hidden="true">
+  <div class="page-hero-media">
+    <picture>
+      <source srcset="/images/brand/hero-malibu-bay.avif" type="image/avif" />
+      <source srcset="/images/brand/hero-malibu-bay.webp" type="image/webp" />
+      <img src="/images/brand/hero-malibu-bay.png" alt="" />
+    </picture>
+  </div>
+  <div class="page-hero-scrim"></div>
+  <div class="section-grain"></div>
+</div>
+
+<main id="main-content" style="background: #143A45; color: #FAFBFF; min-height: 100vh;">
+
+  <!-- ============ HEADER ============ -->
+  <section class="net-hero" style="position: relative; padding: clamp(104px, 12vh, 144px) clamp(20px, 5vw, 80px) clamp(24px, 3.5vh, 38px);">
+    <div aria-hidden="true" style="position: absolute; top: 0; left: 26%; right: 26%; height: 240px; background: radial-gradient(ellipse at top, rgba(255, 198, 41,0.18), transparent 70%); pointer-events: none;"></div>
+
+    <div style="position: relative; max-width: 1240px; margin: 0 auto;">
+      <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap;">
+        <div>
+          <h1 style="font-family: 'Hanken Grotesk', sans-serif; font-weight: 500; font-size: clamp(44px, 6vw, 84px); line-height: 0.96; letter-spacing: -0.035em; color: #FAFBFF; margin: 0;">
+            FLOP <em style="font-style: normal; color: #F76B57;">Pioneer Pool.</em>
+          </h1>
+          <p style="font-family: 'Hanken Grotesk', sans-serif; font-size: clamp(15px, 1.3vw, 18px); line-height: 1.5; color: rgba(250, 251, 255,0.82); margin: 16px 0 0; max-width: 64ch;">
+            Public FLOP testnet index — claim your miner via sr25519 signature for 2× Malibu routing priority &amp; 5× active points, or upgrade to <code>malibu-node</code> for 10× points.
+          </p>
+          <div class="net-hero-jumps">
+            <a href="#flop-leaderboard" class="net-hero-jump net-hero-jump-gold">
+              <span class="net-hero-jump-badge">5× / 10×</span>
+              FLOP Miners Pool ↓
+            </a>
+            <a href="/network/" class="net-hero-jump">
+              ← All Network Stats &amp; Live Charts
+            </a>
+          </div>
+        </div>
+
+        <div data-net-status-wrap style="display: flex; flex-direction: column; align-items: flex-end; gap: 10px; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(250, 251, 255,0.72);">
+          <div data-net-status-pill style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; background: rgba(250, 251, 255,0.06); border: 1px solid rgba(250, 251, 255,0.14); border-radius: 9999px;">
+            <span data-net-status-dot style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: rgba(250, 251, 255,0.35); animation: pillPulse 2.4s ease-in-out infinite;"></span>
+            <span data-net-status-label>Connecting…</span>
+          </div>
+          <div style="display: inline-flex; align-items: center; gap: 12px; color: rgba(250, 251, 255,0.5);">
+            <span data-net-updated>—</span>
+            <button data-net-refresh type="button" aria-label="Refresh now" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid rgba(250, 251, 255,0.18); border-radius: 9999px; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(250, 251, 255,0.82); background: transparent;">
+              <svg width="10" height="10" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M2 7a5 5 0 0 1 8.5-3.5M12 7a5 5 0 0 1-8.5 3.5M10 2v3h3M4 12V9H1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              Refresh
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div data-net-banner hidden style="margin-top: 20px; padding: 14px 18px; border-radius: 12px; border: 1px solid rgba(255, 198, 41,0.35); background: rgba(255, 198, 41,0.08); font-family: 'Hanken Grotesk', sans-serif; font-size: 14px; color: rgba(250, 251, 255,0.88);">
+        <span data-net-banner-text></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ UNIFIED 2-TAB LEADERBOARD HUB ============ -->
+  <section id="genesis-leaderboard" class="net-genesis-section" data-genesis-panel data-state="loading">
+    <div style="position: relative; max-width: 1240px; margin: 0 auto;">
+      <div class="net-lb-tabs" role="tablist" aria-label="Network leaderboards">
+        <button type="button" class="net-lb-tab" role="tab" data-leaderboard-tab="genesis" aria-selected="false" aria-controls="leaderboard-panel-genesis">
+          <span class="net-lb-tab-title">Season 1 · Genesis Nodes</span>
+          <span class="net-lb-tab-sub">$250 USDC Sprint · 2× Slots</span>
+        </button>
+        <button type="button" class="net-lb-tab" role="tab" data-leaderboard-tab="flop" aria-selected="true" aria-controls="flop-leaderboard">
+          <span class="net-lb-tab-title">FLOP Miners · Unclaimed Pioneer Pool</span>
+          <span class="net-lb-tab-sub">2× Routing Priority · 5× / 10× Points</span>
+        </button>
+      </div>
+
+      <div id="leaderboard-panel-genesis" data-leaderboard-panel="genesis" role="tabpanel" hidden>
+        <div class="net-genesis-head">
+          <div>
+            <div class="net-chart-eyebrow">Season 1 · Week 1 Sprint · $250 Base USDC</div>
+            <h2>Season 1 Leaderboard.</h2>
+            <p class="net-genesis-sub">
+              Top 3 on Dec 15 split <strong>$250 Base USDC</strong> (<strong>$125</strong> / <strong>$75</strong> / <strong>$50</strong>). First 100 verified nodes lock 2× weight (<strong data-genesis-metric="slots">— / 100</strong> claimed).
+            </p>
+          </div>
+          <div class="net-sprint-cta-col">
+            <div class="net-sprint-countdown" data-genesis-countdown>7d sprint live</div>
+            <a href="#join-genesis" class="net-genesis-join-btn">Join &amp; Compete →</a>
+          </div>
+        </div>
+
+        <div class="net-genesis-summary">
+          <div class="net-card">
+            <div class="net-card-label">Tokens Served</div>
+            <div class="net-card-value" data-genesis-metric="tokens">—</div>
+            <div class="net-genesis-card-note">24h: <span data-genesis-metric="tokens24h">—</span></div>
+          </div>
+          <div class="net-card">
+            <div class="net-card-label">Nodes Online</div>
+            <div class="net-card-value" data-genesis-metric="online">—</div>
+            <div class="net-genesis-card-note" data-genesis-metric="split">— Apple · — NVIDIA</div>
+          </div>
+          <div class="net-card">
+            <div class="net-card-label">Genesis Slots Claimed</div>
+            <div class="net-card-value" data-genesis-metric="slots">— / 100</div>
+            <div class="net-genesis-card-note">Permanent 2× Season 1 weight</div>
+          </div>
+          <div class="net-card">
+            <div class="net-card-label">Week 1 Sprint Pool</div>
+            <div class="net-card-value" data-genesis-metric="prize_pool">$250 USDC</div>
+            <div class="net-genesis-card-note" data-genesis-metric="points_sub">Top 3 on Dec 15 ($125 / $75 / $50)</div>
+          </div>
+          <div class="net-card" data-genesis-usdc-card hidden>
+            <div class="net-card-label">Settled Base USDC</div>
+            <div class="net-card-value" data-genesis-metric="usdc">—</div>
+            <div class="net-genesis-card-note">Verified provider payouts</div>
+          </div>
+        </div>
+
+        <div class="net-podium-grid" data-genesis-podium hidden></div>
+        <div class="net-highlights-grid" data-genesis-highlights hidden></div>
+
+        <article class="net-race-card" data-genesis-race-card hidden>
+          <div class="net-race-head">
+            <div>
+              <div class="net-chart-eyebrow">Week 1 Sprint · 7-day cumulative race</div>
+              <h3 class="net-race-title">Sprint Race</h3>
+            </div>
+            <div class="net-race-meta" data-genesis-race-meta>Hover or click a contender to highlight</div>
+          </div>
+          <div class="net-race-plot">
+            <svg data-genesis-race-svg viewBox="0 0 760 260" role="img" aria-label="7-day Sprint Race cumulative points chart"></svg>
+          </div>
+          <div class="net-race-legend" data-genesis-race-legend></div>
+        </article>
+
+        <div class="net-mynode-bar">
+          <div class="net-mynode-search">
+            <label for="genesis-node-search" class="sr-only">Find your node handle or @x_handle</label>
+            <input id="genesis-node-search" type="search" placeholder="Find my node (handle, name, or @x)…" data-genesis-search autocomplete="off" />
+          </div>
+          <div class="net-mynode-readout" data-genesis-my-node>
+            Enter your handle or @x_handle to see your rank, gap to Top 3 ($50+ USDC), and share your card.
+          </div>
+        </div>
+
+        <div class="net-genesis-toolbar">
+          <div class="net-genesis-filters" role="group" aria-label="Filter Season 1 leaderboard">
+            <button type="button" class="net-genesis-filter" data-genesis-window="weekly" aria-pressed="true">Week 1 Sprint</button>
+            <button type="button" class="net-genesis-filter" data-genesis-window="all" aria-pressed="false">All-Time</button>
+            <span class="net-filter-sep" aria-hidden="true"></span>
+            <button type="button" class="net-genesis-filter" data-genesis-filter="all" aria-pressed="true">All</button>
+            <button type="button" class="net-genesis-filter" data-genesis-filter="apple_silicon" aria-pressed="false">Apple Silicon</button>
+            <button type="button" class="net-genesis-filter" data-genesis-filter="nvidia" aria-pressed="false">NVIDIA</button>
+            <button type="button" class="net-genesis-filter" data-genesis-filter="speed" aria-pressed="false">Speed</button>
+            <button type="button" class="net-genesis-filter" data-genesis-filter="2x_genesis" aria-pressed="false">2× Genesis</button>
+          </div>
+          <div class="net-genesis-status" data-genesis-status>Loading…</div>
+        </div>
+
+        <div class="net-genesis-table-shell" data-genesis-table-wrap hidden>
+          <table class="net-genesis-table">
+            <thead>
+              <tr>
+                <th scope="col">Rank</th>
+                <th scope="col">Node</th>
+                <th scope="col">Hardware</th>
+                <th scope="col">Speed / Served</th>
+                <th scope="col" class="num">Points</th>
+              </tr>
+            </thead>
+            <tbody data-genesis-tbody></tbody>
+          </table>
+        </div>
+
+        <div class="net-standby-wrap" data-genesis-standby-wrap hidden>
+          <button type="button" class="net-standby-toggle" data-genesis-standby-toggle aria-expanded="false">
+            Show offline nodes
+          </button>
+          <div class="net-genesis-table-shell" data-genesis-standby-table hidden style="margin-top: 10px;">
+            <table class="net-genesis-table">
+              <tbody data-genesis-standby-tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="net-genesis-empty" data-genesis-empty>
+          Loading Season 1 leaderboard…
+        </div>
+      </div>
+
+      <div id="flop-leaderboard" data-leaderboard-panel="flop" data-flop-panel data-state="loading" role="tabpanel">
+        <div class="net-flop-framing-banner">
+          <div class="net-flop-framing-main">
+            <span class="net-flop-framing-pill">Public FLOP testnet index — unclaimed</span>
+            <span class="net-flop-framing-sub">Indexed from public FLOP testnet metagraph telemetry. Claim with an sr25519 signature to unlock priority routing &amp; active points.</span>
+          </div>
+          <div class="net-flop-wash-counters" data-flop-wash-counters>
+            <strong data-flop-metric="indexed">—</strong> indexed ·
+            <strong data-flop-metric="eligible">—</strong> eligible ·
+            <strong data-flop-metric="wash">—</strong> wash farms excluded
+          </div>
+        </div>
+
+        <div class="net-flop-vampire-banner">
+          <div class="net-flop-vampire-copy">
+            <div class="net-chart-eyebrow">Pioneer Pool · Vampire Upgrade</div>
+            <p>
+              Claim your FLOP miner for <strong>2× Malibu routing priority</strong> &amp; <strong>5× active points</strong> — or run <code>malibu-node</code> for <strong>10× points</strong> + a <strong>2× Season 1 Genesis Slot</strong> (<strong>$250 USDC Sprint</strong>).
+            </p>
+          </div>
+          <div class="net-flop-vampire-actions">
+            <button type="button" class="net-genesis-join-btn" data-flop-focus-claim>Find &amp; Claim Miner ↓</button>
+            <a href="#join-genesis" class="net-btn-secondary">Run <code>malibu-node</code> (10×) →</a>
+          </div>
+        </div>
+
+        <div class="net-genesis-head">
+          <div>
+            <div class="net-chart-eyebrow" data-flop-season-eyebrow>Pioneer Pool · Public FLOP Testnet Index</div>
+            <h2>FLOP Miners Leaderboard.</h2>
+            <p class="net-genesis-sub">
+              Unclaimed miners accrue capped passive index points until verified via sr25519 ownership signature or opted out.
+            </p>
+          </div>
+          <div class="net-sprint-cta-col">
+            <a href="/console/?view=flop" class="net-btn-secondary">Manage My FLOP Miners →</a>
+          </div>
+        </div>
+
+        <div class="net-genesis-summary">
+          <div class="net-card">
+            <div class="net-card-label">Eligible Miners</div>
+            <div class="net-card-value" data-flop-metric="eligible_card">—</div>
+            <div class="net-genesis-card-note" data-flop-metric="indexed_sub">— indexed · — wash excluded</div>
+          </div>
+          <div class="net-card">
+            <div class="net-card-label">Claimed / Unclaimed</div>
+            <div class="net-card-value" data-flop-metric="claimed_split">— / —</div>
+            <div class="net-genesis-card-note">Verified sr25519 claims</div>
+          </div>
+          <div class="net-card">
+            <div class="net-card-label">Daily Passive Budget</div>
+            <div class="net-card-value" data-flop-metric="passive_budget">—</div>
+            <div class="net-genesis-card-note" data-flop-metric="season">Pioneer Pool</div>
+          </div>
+          <div class="net-card">
+            <div class="net-card-label">Pool Points</div>
+            <div class="net-card-value" data-flop-metric="total_points">—</div>
+            <div class="net-genesis-card-note" data-flop-metric="points_split">— passive · — active</div>
+          </div>
+        </div>
+
+        <div class="net-highlights-grid" data-flop-highlights hidden></div>
+
+        <article class="net-race-card" data-flop-race-card hidden>
+          <div class="net-race-head">
+            <div>
+              <div class="net-chart-eyebrow">FLOP Pioneer Pool · 7-day top-10 curve</div>
+              <h3 class="net-race-title">Pioneer Race</h3>
+            </div>
+            <div class="net-race-meta" data-flop-race-meta>Hover or click a contender to highlight</div>
+          </div>
+          <div class="net-race-plot">
+            <svg data-flop-race-svg viewBox="0 0 760 260" role="img" aria-label="7-day FLOP Pioneer Pool top-10 daily curve"></svg>
+          </div>
+          <div class="net-race-legend" data-flop-race-legend></div>
+        </article>
+
+        <div class="net-mynode-bar">
+          <div class="net-mynode-search">
+            <label for="flop-miner-search" class="sr-only">Find your FLOP miner by ss58_address, handle, or @x_handle</label>
+            <input id="flop-miner-search" type="search" placeholder="Find my FLOP miner (ss58_address, handle, or @x)…" data-flop-search autocomplete="off" />
+          </div>
+          <div class="net-mynode-readout" data-flop-my-miner>
+            Enter your ss58_address, handle, or @x_handle to locate your miner and claim 2× routing + 5× active points.
+          </div>
+        </div>
+
+        <div class="net-genesis-toolbar">
+          <div class="net-genesis-filters" role="group" aria-label="Filter FLOP miners">
+            <button type="button" class="net-genesis-filter" data-flop-filter="all" aria-pressed="true">All</button>
+            <button type="button" class="net-genesis-filter" data-flop-filter="unclaimed" aria-pressed="false">Unclaimed</button>
+            <button type="button" class="net-genesis-filter" data-flop-filter="claimed" aria-pressed="false">Claimed</button>
+            <span class="net-filter-sep" aria-hidden="true"></span>
+            <label for="flop-model-filter" class="sr-only">Filter by model</label>
+            <select id="flop-model-filter" class="net-flop-model-select" data-flop-model-filter>
+              <option value="all">All models</option>
+            </select>
+          </div>
+          <div class="net-genesis-status" data-flop-status>Loading…</div>
+        </div>
+
+        <div class="net-genesis-table-shell" data-flop-table-wrap hidden>
+          <table class="net-genesis-table net-flop-table">
+            <thead>
+              <tr>
+                <th scope="col">Rank</th>
+                <th scope="col">Miner</th>
+                <th scope="col">Model &amp; Capacity</th>
+                <th scope="col">Uptime / Routing</th>
+                <th scope="col" class="num">Points</th>
+                <th scope="col" class="num">Action</th>
+              </tr>
+            </thead>
+            <tbody data-flop-tbody></tbody>
+          </table>
+        </div>
+
+        <div class="net-genesis-empty" data-flop-empty>
+          Loading FLOP Pioneer Pool leaderboard…
+        </div>
+
+        <details class="net-health-method" style="margin-top: 18px;">
+          <summary>How FLOP Pioneer scoring, anti-wash filtering &amp; multipliers work</summary>
+          <div class="net-health-method-body">
+            <span data-flop-methodology-version>flop-pioneer-v1 · Anti-wash filtered testnet index</span>
+            <div data-flop-methodology-rules>
+              <p>Public FLOP testnet miners are indexed and filtered for anti-wash compliance before receiving a share of the daily passive budget. Claiming via sr25519 signature unlocks <strong>2× Malibu routing priority</strong> and <strong>5× active points</strong> on routed traffic; upgrading to <code>malibu-node</code> unlocks <strong>10× points</strong> and a permanent <strong>2× Season 1 Genesis Slot</strong>.</p>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FLOP CLAIM & OPT-OUT MODALS ============ -->
+  <div class="net-modal-backdrop" data-flop-claim-modal hidden>
+    <div class="net-modal" role="dialog" aria-modal="true" aria-labelledby="flop-claim-title">
+      <div class="net-modal-head">
+        <div>
+          <div class="net-chart-eyebrow">sr25519 Ownership Verification</div>
+          <h3 id="flop-claim-title">Claim FLOP Miner</h3>
+        </div>
+        <button type="button" class="net-modal-close" data-flop-claim-close aria-label="Close">×</button>
+      </div>
+
+      <div class="net-modal-target" data-flop-claim-target></div>
+
+      <div data-flop-claim-auth-gate hidden class="net-modal-callout">
+        <p><strong>Sign in required to claim.</strong> Connect your Malibu account via GitHub OAuth in Console so claimed routing priority (<code>2×</code>) and active points (<code>5×</code>) bind to your API key.</p>
+        <div class="net-modal-actions">
+          <a href="/console/?view=flop" class="net-genesis-join-btn">Sign in with GitHub OAuth in Console →</a>
+          <button type="button" class="net-btn-secondary" data-flop-recheck-auth>I signed in — recheck</button>
+        </div>
+      </div>
+
+      <div data-flop-claim-step-sign hidden>
+        <div class="net-modal-callout net-modal-callout--info">
+          <strong>Unlock 2× Malibu routing priority &amp; 5× active points</strong> — or upgrade to <code>malibu-node</code> later for <strong>10× points</strong> + a <strong>2× Season 1 Genesis Slot</strong>.
+        </div>
+
+        <div class="net-modal-field-row">
+          <div class="net-modal-field">
+            <label for="flop-claim-display-handle">Public Display Handle (optional)</label>
+            <input id="flop-claim-display-handle" type="text" maxlength="40" placeholder="e.g. coastal-rig-01" data-flop-claim-display />
+          </div>
+          <div class="net-modal-field">
+            <label for="flop-claim-x-handle">X Handle (optional)</label>
+            <input id="flop-claim-x-handle" type="text" maxlength="32" placeholder="@yourhandle" data-flop-claim-x />
+          </div>
+        </div>
+
+        <div class="net-modal-challenge">
+          <div class="net-modal-challenge-head">
+            <span>Challenge message (<code>flop_miner_claim_v1</code>)</span>
+            <button type="button" class="net-copy-btn" data-flop-claim-refresh-challenge>Refresh challenge</button>
+          </div>
+          <pre class="net-join-pre" data-flop-claim-message>Requesting challenge…</pre>
+        </div>
+
+        <div class="net-modal-actions" style="margin-top: 12px;">
+          <button type="button" class="net-genesis-join-btn" data-flop-claim-web3>Sign with Polkadot.js / Wallet</button>
+        </div>
+
+        <details class="net-modal-cli" open>
+          <summary>Or sign with <code>subkey sign</code> CLI</summary>
+          <div class="net-join-code-card" style="margin-top: 8px;">
+            <div class="net-join-code-head">
+              <span>Run locally with your coldkey / hotkey SURI</span>
+              <button type="button" class="net-copy-btn" data-flop-copy-subkey-claim>Copy CLI</button>
+            </div>
+            <pre class="net-join-pre" data-flop-claim-subkey>echo -n '' | subkey sign --suri '//YourMnemonicOrUri'</pre>
+          </div>
+        </details>
+
+        <div class="net-modal-field" style="margin-top: 12px;">
+          <label for="flop-claim-sig">sr25519 Signature Hex</label>
+          <input id="flop-claim-sig" type="text" placeholder="0x…" data-flop-claim-signature autocomplete="off" spellcheck="false" />
+        </div>
+
+        <p class="net-modal-status" data-flop-claim-status role="status"></p>
+
+        <div class="net-modal-actions">
+          <button type="button" class="net-genesis-join-btn" data-flop-claim-submit>Submit Claim →</button>
+          <button type="button" class="net-btn-secondary" data-flop-claim-close>Cancel</button>
+        </div>
+      </div>
+
+      <div data-flop-claim-step-success hidden class="net-modal-success">
+        <div class="net-flop-framing-pill" style="margin-bottom: 10px;">Claim Verified · 2× Routing Priority Active</div>
+        <h4>Your FLOP miner is claimed!</h4>
+        <p data-flop-claim-success-copy>You now earn 2× Malibu routing priority and 5× active points. Share your pioneer rank or manage your profile in Console.</p>
+        <div class="net-modal-actions">
+          <a href="#" target="_blank" rel="noopener noreferrer" class="net-share-x-btn" data-flop-claim-share-x>Share on X</a>
+          <button type="button" class="net-share-rig-btn" data-flop-claim-share-rig>Share Rig PNG</button>
+          <a href="/console/?view=flop" class="net-btn-secondary">Manage in Console →</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="net-modal-backdrop" data-flop-optout-modal hidden>
+    <div class="net-modal" role="dialog" aria-modal="true" aria-labelledby="flop-optout-title">
+      <div class="net-modal-head">
+        <div>
+          <div class="net-chart-eyebrow">Public Unauthenticated Opt-Out</div>
+          <h3 id="flop-optout-title">Opt Out FLOP Miner</h3>
+        </div>
+        <button type="button" class="net-modal-close" data-flop-optout-close aria-label="Close">×</button>
+      </div>
+
+      <div class="net-modal-target" data-flop-optout-target></div>
+      <p class="net-modal-hint">Sign the <code>flop_miner_opt_out_v1</code> challenge with the miner's sr25519 key to remove this address from the public index. No Malibu account is required.</p>
+
+      <div class="net-modal-challenge">
+        <div class="net-modal-challenge-head">
+          <span>Challenge message (<code>flop_miner_opt_out_v1</code>)</span>
+          <button type="button" class="net-copy-btn" data-flop-optout-refresh-challenge>Refresh challenge</button>
+        </div>
+        <pre class="net-join-pre" data-flop-optout-message>Requesting challenge…</pre>
+      </div>
+
+      <div class="net-modal-actions" style="margin-top: 12px;">
+        <button type="button" class="net-genesis-join-btn" data-flop-optout-web3>Sign with Polkadot.js / Wallet</button>
+      </div>
+
+      <details class="net-modal-cli" open>
+        <summary>Or sign with <code>subkey sign</code> CLI</summary>
+        <div class="net-join-code-card" style="margin-top: 8px;">
+          <div class="net-join-code-head">
+            <span>Run locally with your miner key</span>
+            <button type="button" class="net-copy-btn" data-flop-copy-subkey-optout>Copy CLI</button>
+          </div>
+          <pre class="net-join-pre" data-flop-optout-subkey>echo -n '' | subkey sign --suri '//YourMnemonicOrUri'</pre>
+        </div>
+      </details>
+
+      <div class="net-modal-field" style="margin-top: 12px;">
+        <label for="flop-optout-sig">sr25519 Signature Hex</label>
+        <input id="flop-optout-sig" type="text" placeholder="0x…" data-flop-optout-signature autocomplete="off" spellcheck="false" />
+      </div>
+
+      <p class="net-modal-status" data-flop-optout-status role="status"></p>
+
+      <div class="net-modal-actions">
+        <button type="button" class="net-genesis-join-btn" data-flop-optout-submit>Confirm Opt-Out</button>
+        <button type="button" class="net-btn-secondary" data-flop-optout-close>Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ JOIN AS A GENESIS NODE ============ -->
+  <section id="join-genesis" class="net-join-section">
+    <div style="position: relative; max-width: 1240px; margin: 0 auto;">
+      <div class="net-genesis-head">
+        <div>
+          <div class="net-chart-eyebrow">Upgrade to malibu-node · 10× FLOP Points + 2× Genesis Slot</div>
+          <h2>Upgrade to <code>malibu-node</code>.</h2>
+          <p class="net-genesis-sub">
+            Run native Malibu inference on Apple Silicon (8 GB+ verified unified memory) or NVIDIA GPU (16 GB+ VRAM) for <strong>10× active FLOP points</strong> and a permanent <strong>2× Season 1 Genesis Slot</strong> ($250 Base USDC Sprint).
+          </p>
+        </div>
+        <div class="net-join-actions" style="margin-top: 0;">
+          <a href="/host/" class="net-btn-primary">Check Mac compatibility &amp; install →</a>
+          <a href="/network/#join-genesis" class="net-btn-secondary">Full node setup guide →</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FOOTER ============ -->
+  <footer data-screen-label="Footer" class="site-footer">
+    <picture>
+      <source srcset="/images/brand/footer-pacific-night.avif" type="image/avif" />
+      <source srcset="/images/brand/footer-pacific-night.webp" type="image/webp" />
+      <img aria-hidden="true" src="/images/brand/footer-pacific-night.png" alt="" class="site-footer-media" />
+    </picture>
+    <div aria-hidden="true" class="site-footer-scrim"></div>
+    <div class="site-footer-inner">
+      <div class="site-footer-mark-wrap">
+        <div class="site-footer-mark">
+          Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span>
+        </div>
+      </div>
+      <div class="site-footer-grid">
+        <div>
+          <div class="site-footer-col-title">Product</div>
+          <div class="site-footer-links">
+            <a href="/models/">Models</a>
+            <a href="/plans/">Plans</a>
+            <a href="/verify/">Verify</a>
+            <a href="/console/">Console &amp; Chat</a>
+            <a href="/console/keys/">API Keys</a>
+            <a href="/host/">Host a Mac</a>
+            <a href="/network/" aria-current="page">Network</a>
+            <a href="/affiliate/">Affiliate Program</a>
+          </div>
+        </div>
+        <div class="site-footer-col-group">
+          <div>
+            <div class="site-footer-col-title">Learn</div>
+            <div class="site-footer-links">
+              <a href="https://malibu.tech/docs">Docs</a>
+              <a href="https://malibu.tech/docs/network/router-and-tee">Router &amp; TEE</a>
+              <a href="https://malibu.tech/docs/litepaper">Litepaper</a>
+              <a href="/blog/">Blog</a>
+              <a href="/vs/">Compare</a>
+            </div>
+          </div>
+          <div>
+            <div class="site-footer-col-title">Social</div>
+            <div class="site-footer-links">
+              <a href="https://x.com/malibuonbase" target="_blank" rel="me noopener" class="site-footer-social-x">
+                <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231L18.244 2.25zm-1.161 17.52h1.833L7.084 4.126H5.117l11.966 15.644z"/></svg>
+                <span>@malibuonbase</span>
+              </a>
+              <a href="https://github.com/MalibuAI/malibu" target="_blank" rel="noopener">GitHub</a>
+              <a href="mailto:team@malibu.tech">Contact</a>
+            </div>
+          </div>
+          <div>
+            <div class="site-footer-col-title">Legal</div>
+            <div class="site-footer-links">
+              <a href="/privacy/">Privacy Policy</a>
+              <a href="/terms/">Terms of Service</a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="site-footer-bottom">
+        <div>© 2026 Malibu. All rights reserved.</div>
+        <div>Built on the coast</div>
+      </div>
+    </div>
+  </footer>
+</main>
+
+<script type="module" src="/src/nav.js"></script>
+<script type="module" src="/src/network.js"></script>
+</body>
+</html>

@@ -1,0 +1,378 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import test from 'node:test';
+
+import {
+  buildFlopShareToXUrl,
+  displayFlopMinerName,
+  fetchMyFlopMiners,
+  filterFlopMiners,
+  flopErrorView,
+  normalizeFlopHighlights,
+  normalizeFlopPayload,
+  requestFlopChallenge,
+  signWithInjectedWeb3,
+  submitFlopClaim,
+  submitFlopOptOut,
+  updateFlopProfile,
+} from '../src/network-flop.mjs';
+
+const SAMPLE_FLOP_PAYLOAD = {
+  generated_at: '2026-12-09T02:00:00Z',
+  stale_after: '2026-12-09T02:01:00Z',
+  summary: {
+    indexed_miners: 148,
+    eligible_miners: 112,
+    claimed_miners: 19,
+    unclaimed_miners: 93,
+    wash_excluded_miners: 36,
+    daily_passive_budget: 25000,
+    total_passive_points: 18420.5,
+    total_active_points: 9120.25,
+    season: 'pioneer-s1',
+  },
+  miners: [
+    {
+      rank: 1,
+      ss58_address: '5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY',
+      ss58_short: '5Grwv…utQY',
+      handle: 'flop-alice',
+      display_handle: 'coastal-h100',
+      x_handle: '@coastal_ai',
+      model: 'Qwen/Qwen3-32B',
+      cap_gflops: 989000,
+      ready_24h: 0.994,
+      live_7d: 0.981,
+      claim_status: 'claimed',
+      passive_points: 1420.5,
+      active_points: 4510.25,
+      total_points: 5930.75,
+      active_tier: '10x',
+      rank_delta_24h: 3,
+      online: true,
+    },
+    {
+      rank: 2,
+      ss58_address: '5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty',
+      ss58_short: '5FHne…94ty',
+      handle: 'flop-bob',
+      display_handle: '',
+      x_handle: '',
+      model: 'meta-llama/Llama-3.3-70B-Instruct',
+      cap_gflops: 420000,
+      ready_24h: 0.95,
+      live_7d: 0.92,
+      claim_status: 'unclaimed',
+      passive_points: 1210.0,
+      active_points: 0,
+      total_points: 1210.0,
+      active_tier: '',
+      rank_delta_24h: -1,
+      online: true,
+    },
+    {
+      rank: 3,
+      ss58_address: '5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y',
+      ss58_short: '5FLSi…S59Y',
+      handle: 'flop-charlie',
+      display_handle: 'bay-rig',
+      x_handle: 'bay_rig_dev',
+      model: 'Qwen/Qwen3-32B',
+      cap_gflops: 610000,
+      ready_24h: 0.88,
+      live_7d: 0.84,
+      claim_status: 'claimed',
+      passive_points: 800,
+      active_points: 1950,
+      total_points: 2750,
+      active_tier: '5x',
+      rank_delta_24h: 0,
+      online: false,
+    },
+  ],
+  race: {
+    days: ['2026-12-03', '2026-12-04', '2026-12-05'],
+    lines: [
+      {
+        ss58_address: '5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY',
+        handle: 'flop-alice',
+        display_handle: 'coastal-h100',
+        rank_now: 1,
+        best_rank: 1,
+        days_at_top: 2,
+        points: [1800, 3900, 5930.75],
+      },
+      {
+        ss58_address: '5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y',
+        handle: 'flop-charlie',
+        rank_now: 2,
+        best_rank: 2,
+        days_at_top: 0,
+        points: [900, 1850, 2750],
+      },
+    ],
+  },
+  methodology: {
+    version: 'flop-pioneer-v1',
+    rules: [
+      'Wash farms and duplicate coldkey clusters are excluded.',
+      'Claimed miners earn 2x routing priority and 5x active points.',
+    ],
+  },
+};
+
+test('normalizeFlopPayload parses summary, miners, race, methodology, and freshness', () => {
+  const fresh = normalizeFlopPayload(SAMPLE_FLOP_PAYLOAD, {
+    nowMs: Date.parse('2026-12-09T02:00:30Z'),
+  });
+  assert.equal(fresh.status, 'success');
+  assert.equal(fresh.freshness, 'fresh');
+  assert.equal(fresh.summary.indexedMiners, 148);
+  assert.equal(fresh.summary.eligibleMiners, 112);
+  assert.equal(fresh.summary.claimedMiners, 19);
+  assert.equal(fresh.summary.unclaimedMiners, 93);
+  assert.equal(fresh.summary.washExcludedMiners, 36);
+  assert.equal(fresh.summary.dailyPassiveBudget, 25000);
+  assert.equal(fresh.summary.totalPassivePoints, 18420.5);
+  assert.equal(fresh.summary.totalActivePoints, 9120.25);
+  assert.equal(fresh.summary.season, 'pioneer-s1');
+
+  assert.equal(fresh.miners.length, 3);
+  assert.equal(fresh.miners[0].displayHandle, 'coastal-h100');
+  assert.equal(fresh.miners[0].xHandle, 'coastal_ai');
+  assert.equal(fresh.miners[0].claimStatus, 'claimed');
+  assert.equal(fresh.miners[0].activeTier, '10x');
+  assert.equal(fresh.miners[0].rankDelta24h, 3);
+  assert.equal(fresh.miners[1].claimStatus, 'unclaimed');
+  assert.equal(fresh.miners[1].activeTier, '');
+  assert.equal(fresh.miners[1].rankDelta24h, -1);
+
+  assert.equal(fresh.race.days.length, 3);
+  assert.equal(fresh.race.lines.length, 2);
+  assert.deepEqual(fresh.race.lines[0].points, [1800, 3900, 5930.75]);
+
+  assert.equal(fresh.methodology.version, 'flop-pioneer-v1');
+  assert.equal(fresh.methodology.rules.length, 2);
+
+  const stale = normalizeFlopPayload(SAMPLE_FLOP_PAYLOAD, {
+    nowMs: Date.parse('2026-12-09T02:02:00Z'),
+  });
+  assert.equal(stale.freshness, 'stale');
+});
+
+test('normalizeFlopHighlights uses server highlights when present and derives from miners when absent', () => {
+  const view = normalizeFlopPayload(SAMPLE_FLOP_PAYLOAD, {
+    nowMs: Date.parse('2026-12-09T02:00:30Z'),
+  });
+  // Omitted in SAMPLE_FLOP_PAYLOAD -> derived fallback
+  assert.equal(view.highlights.fastestRigs[0].ss58Short, '5Grwv…utQY');
+  assert.equal(view.highlights.fastestRigs[1].ss58Short, '5FLSi…S59Y');
+  assert.equal(view.highlights.topClaimed.length, 2);
+  assert.equal(view.highlights.topClaimed[0].totalPoints, 5930.75);
+  assert.equal(view.highlights.topUnclaimed.length, 1);
+  assert.equal(view.highlights.topUnclaimed[0].ss58Short, '5FHne…94ty');
+
+  const explicit = normalizeFlopHighlights(
+    {
+      fastest_rigs: [{ ss58_address: '5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty', cap_gflops: 999999 }],
+      top_claimed: [{ ss58_address: '5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y', total_points: 2750 }],
+      top_unclaimed: [{ ss58_address: '5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty', total_points: 1210 }],
+    },
+    view.miners,
+  );
+  assert.equal(explicit.fastestRigs[0].ss58Short, '5FHne…94ty');
+  assert.equal(explicit.topClaimed[0].displayHandle, 'bay-rig');
+  assert.equal(explicit.topUnclaimed[0].ss58Short, '5FHne…94ty');
+});
+
+test('displayFlopMinerName, filterFlopMiners, buildFlopShareToXUrl, and flopErrorView behave as specified', () => {
+  assert.equal(
+    displayFlopMinerName({ displayHandle: 'coastal-h100', ss58Short: '5Grwv…utQY', handle: 'flop-alice' }),
+    'coastal-h100',
+  );
+  assert.equal(
+    displayFlopMinerName({ displayHandle: '', ss58Short: '5FHne…94ty', handle: 'flop-bob' }),
+    '5FHne…94ty',
+  );
+  assert.equal(
+    displayFlopMinerName({ displayHandle: '', ss58Short: '', handle: 'flop-fallback' }),
+    'flop-fallback',
+  );
+
+  const view = normalizeFlopPayload(SAMPLE_FLOP_PAYLOAD);
+  assert.equal(filterFlopMiners(view.miners, { filter: 'all' }).length, 3);
+  assert.equal(filterFlopMiners(view.miners, { filter: 'unclaimed' }).length, 1);
+  assert.equal(filterFlopMiners(view.miners, { filter: 'claimed' }).length, 2);
+  assert.equal(filterFlopMiners(view.miners, { model: 'Qwen/Qwen3-32B' }).length, 2);
+  assert.equal(filterFlopMiners(view.miners, { query: '5FHneW46x' }).length, 1);
+  assert.equal(filterFlopMiners(view.miners, { query: '@coastal_ai' }).length, 1);
+  assert.equal(filterFlopMiners(view.miners, { query: 'bay-rig' }).length, 1);
+  assert.equal(filterFlopMiners(view.miners, { query: 'Llama-3.3' }).length, 1);
+
+  const shareUrl = buildFlopShareToXUrl(view.miners[0], 1);
+  assert.ok(shareUrl.startsWith('https://x.com/intent/tweet?text='));
+  const decoded = decodeURIComponent(shareUrl);
+  assert.match(decoded, /#1/);
+  assert.match(decoded, /coastal-h100/);
+  assert.match(decoded, /2× Malibu routing priority/);
+  assert.match(decoded, /5× active points/);
+  assert.match(decoded, /https:\/\/malibu\.tech\/network\/flop\//);
+
+  const errView = flopErrorView(new Error('HTTP 503'), null);
+  assert.equal(errView.status, 'error');
+  assert.equal(errView.miners.length, 0);
+
+  const staleView = flopErrorView(new Error('timeout'), view);
+  assert.equal(staleView.status, 'success');
+  assert.equal(staleView.freshness, 'stale');
+});
+
+test('FLOP claim, opt-out, profile, and my-miners API helpers send expected requests', async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url, init });
+    return new Response(JSON.stringify({ ok: true, nonce: 'n-123', message: 'sign-me' }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+
+  try {
+    await requestFlopChallenge('https://api.malibu.tech/', {
+      action: 'claim',
+      ss58Address: '5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY',
+      apiKey: 'mp_test_key',
+    });
+    assert.equal(calls[0].url, 'https://api.malibu.tech/v1/flop/claim/challenge');
+    assert.equal(calls[0].init.method, 'POST');
+    assert.equal(calls[0].init.headers.Authorization, 'Bearer mp_test_key');
+
+    await requestFlopChallenge('', {
+      action: 'opt_out',
+      ss58Address: '5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty',
+      apiKey: 'mp_should_not_send_for_opt_out',
+    });
+    assert.equal(calls[1].url, '/v1/flop/claim/challenge');
+    assert.equal(calls[1].init.headers.Authorization, undefined);
+
+    await submitFlopClaim('/api/mp', {
+      nonce: 'n-123',
+      ss58Address: '5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY',
+      signatureHex: '0xdeadbeef',
+      displayHandle: 'coastal-h100',
+      xHandle: '@coastal_ai',
+      apiKey: 'mp_test_key',
+    });
+    assert.equal(calls[2].url, '/api/mp/v1/flop/claim');
+    const claimBody = JSON.parse(calls[2].init.body);
+    assert.equal(claimBody.x_handle, 'coastal_ai');
+    assert.equal(claimBody.display_handle, 'coastal-h100');
+
+    await submitFlopOptOut('', {
+      nonce: 'n-opt',
+      ss58Address: '5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty',
+      signatureHex: '0xcafe',
+    });
+    assert.equal(calls[3].url, '/v1/flop/opt-out');
+    assert.equal(calls[3].init.headers.Authorization, undefined);
+
+    await updateFlopProfile('/api/mp', {
+      ss58Address: '5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY',
+      displayHandle: 'new-name',
+      xHandle: '@new_x',
+      apiKey: 'mp_test_key',
+    });
+    assert.equal(calls[4].url, '/api/mp/v1/flop/profile');
+    assert.equal(calls[4].init.method, 'PUT');
+
+    await fetchMyFlopMiners('/api/mp', { apiKey: 'mp_test_key' });
+    assert.equal(calls[5].url, '/api/mp/v1/flop/my-miners');
+    assert.equal(calls[5].init.method, 'GET');
+    assert.equal(calls[5].init.headers.Authorization, 'Bearer mp_test_key');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('signWithInjectedWeb3 signs with matching injectedWallet or throws clean CLI fallback error', async () => {
+  const originalInjected = globalThis.injectedWeb3;
+  try {
+    delete globalThis.injectedWeb3;
+    await assert.rejects(
+      () => signWithInjectedWeb3('5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY', 'hello'),
+      /subkey sign/i,
+    );
+
+    let capturedSignRaw = null;
+    globalThis.injectedWeb3 = {
+      'polkadot-js': {
+        enable: async () => ({
+          accounts: {
+            get: async () => [{ address: '5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY' }],
+          },
+          signer: {
+            signRaw: async (req) => {
+              capturedSignRaw = req;
+              return { signature: '0x010203' };
+            },
+          },
+        }),
+      },
+    };
+
+    const res = await signWithInjectedWeb3('5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY', 'flop_miner_claim_v1:abc');
+    assert.equal(res.signatureHex, '0x010203');
+    assert.equal(res.walletName, 'polkadot-js');
+    assert.equal(capturedSignRaw.type, 'bytes');
+    assert.ok(capturedSignRaw.data.startsWith('0x'));
+  } finally {
+    if (originalInjected === undefined) delete globalThis.injectedWeb3;
+    else globalThis.injectedWeb3 = originalInjected;
+  }
+});
+
+test('network/index.html, network/flop/index.html, vite.config.js, and console FLOP view are wired cleanly', () => {
+  const root = process.cwd();
+  const netHtml = readFileSync(join(root, 'network', 'index.html'), 'utf8');
+  assert.match(netHtml, /data-leaderboard-tab="genesis"/);
+  assert.match(netHtml, /data-leaderboard-tab="flop"/);
+  assert.match(netHtml, /Season 1 · Genesis Nodes/);
+  assert.match(netHtml, /FLOP Miners · Unclaimed Pioneer Pool/);
+  assert.match(netHtml, /id="flop-leaderboard"/);
+  assert.match(netHtml, /Public FLOP testnet index — unclaimed/);
+  assert.match(netHtml, /2× Malibu routing priority/);
+  assert.match(netHtml, /5× active points/);
+  assert.match(netHtml, /data-flop-claim-modal/);
+  assert.match(netHtml, /data-flop-optout-modal/);
+  assert.match(netHtml, /flop_miner_claim_v1/);
+  assert.match(netHtml, /flop_miner_opt_out_v1/);
+  assert.doesNotMatch(netHtml, /\b(macprovider|streamvc|passive income|guaranteed yield|guaranteed return|ROI)\b/i);
+
+  const flopHtml = readFileSync(join(root, 'network', 'flop', 'index.html'), 'utf8');
+  assert.match(flopHtml, /data-default-leaderboard-tab="flop"/);
+  assert.match(flopHtml, /https:\/\/malibu\.tech\/network\/flop\//);
+  assert.match(flopHtml, /og:title/);
+  assert.match(flopHtml, /twitter:card/);
+  assert.match(flopHtml, /\/src\/network\.js/);
+  assert.doesNotMatch(flopHtml, /\b(macprovider|streamvc|passive income|guaranteed yield|guaranteed return|ROI)\b/i);
+
+  const viteCfg = readFileSync(join(root, 'vite.config.js'), 'utf8');
+  assert.match(viteCfg, /'network-flop':\s*resolve\(__dirname,\s*'network\/flop\/index\.html'\)/);
+  assert.match(viteCfg, /'\/v1\/flop'/);
+
+  const workspaceJs = readFileSync(join(root, 'console', 'workspace.js'), 'utf8');
+  assert.match(workspaceJs, /import \* as flop from '\.\/views\/flop\.js';/);
+  assert.match(workspaceJs, /\bflop,/);
+
+  const consoleHtml = readFileSync(join(root, 'console', 'index.html'), 'utf8');
+  assert.match(consoleHtml, /data-workspace="flop"/);
+  assert.match(consoleHtml, /FLOP Miners/);
+
+  const consoleFlopJs = readFileSync(join(root, 'console', 'views', 'flop.js'), 'utf8');
+  assert.match(consoleFlopJs, /fetchMyFlopMiners/);
+  assert.match(consoleFlopJs, /updateFlopProfile/);
+  assert.match(consoleFlopJs, /\/host\//);
+  assert.match(consoleFlopJs, /malibu-node/);
+});

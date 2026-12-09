@@ -94,6 +94,10 @@
               <span class="net-hero-jump-badge">2× GENESIS</span>
               Season 1 Leaderboard ↓
             </a>
+            <a href="#flop-leaderboard" class="net-hero-jump" data-jump-flop>
+              <span class="net-hero-jump-badge">5× / 10×</span>
+              FLOP Pioneer Pool ↓
+            </a>
             <a href="#join-genesis" class="net-hero-jump">
               Join as a Genesis Node (Apple 8 GB+ (32 GB+ rec.) / NVIDIA 16 GB+) →
             </a>
@@ -311,6 +315,18 @@
   <!-- ============ SEASON 1 LEADERBOARD ============ -->
   <section id="genesis-leaderboard" class="net-genesis-section" data-genesis-panel data-state="loading">
     <div style="position: relative; max-width: 1240px; margin: 0 auto;">
+      <div class="net-lb-tabs" role="tablist" aria-label="Network leaderboards">
+        <button type="button" class="net-lb-tab" role="tab" data-leaderboard-tab="genesis" aria-selected="true" aria-controls="leaderboard-panel-genesis">
+          <span class="net-lb-tab-title">Season 1 · Genesis Nodes</span>
+          <span class="net-lb-tab-sub">$250 USDC Sprint · 2× Slots</span>
+        </button>
+        <button type="button" class="net-lb-tab" role="tab" data-leaderboard-tab="flop" aria-selected="false" aria-controls="flop-leaderboard">
+          <span class="net-lb-tab-title">FLOP Miners · Unclaimed Pioneer Pool</span>
+          <span class="net-lb-tab-sub">2× Routing Priority · 5× / 10× Points</span>
+        </button>
+      </div>
+
+      <div id="leaderboard-panel-genesis" data-leaderboard-panel="genesis" role="tabpanel">
       <div class="net-genesis-head">
         <div>
           <div class="net-chart-eyebrow">Season 1 · Week 1 Sprint · $250 Base USDC</div>
@@ -436,8 +452,278 @@
           <p>Paid inference earns <strong>1,000 pts per $1.00</strong> of verified settled credits (up to 1.2× active-day streak, 2× for permanent Genesis slots #1–#100), plus a capped <strong>1× hardware-weighted readiness score (25–150 pts)</strong> scaled by verified RAM/VRAM tier, live tok/s, warm model presence, and active days (Apple Silicon 8 GB+ verified, 32 GB+ / 64 GB+ recommended; NVIDIA 16 GB+ VRAM). Top 3 nodes at sprint close (Dec 15, 00:00 UTC) win $125, $75, and $50 Base USDC.</p>
         </div>
       </details>
+      </div>
+
+      <div id="flop-leaderboard" data-leaderboard-panel="flop" data-flop-panel data-state="loading" role="tabpanel" hidden>
+        <div class="net-flop-framing-banner">
+          <div class="net-flop-framing-main">
+            <span class="net-flop-framing-pill">Public FLOP testnet index — unclaimed</span>
+            <span class="net-flop-framing-sub">Indexed from public FLOP testnet metagraph telemetry. Claim with an sr25519 signature to unlock priority routing &amp; active points.</span>
+          </div>
+          <div class="net-flop-wash-counters" data-flop-wash-counters>
+            <strong data-flop-metric="indexed">—</strong> indexed ·
+            <strong data-flop-metric="eligible">—</strong> eligible ·
+            <strong data-flop-metric="wash">—</strong> wash farms excluded
+          </div>
+        </div>
+
+        <div class="net-flop-vampire-banner">
+          <div class="net-flop-vampire-copy">
+            <div class="net-chart-eyebrow">Pioneer Pool · Vampire Upgrade</div>
+            <p>
+              Claim your FLOP miner for <strong>2× Malibu routing priority</strong> &amp; <strong>5× active points</strong> — or run <code>malibu-node</code> for <strong>10× points</strong> + a <strong>2× Season 1 Genesis Slot</strong> (<strong>$250 USDC Sprint</strong>).
+            </p>
+          </div>
+          <div class="net-flop-vampire-actions">
+            <button type="button" class="net-genesis-join-btn" data-flop-focus-claim>Find &amp; Claim Miner ↓</button>
+            <a href="#join-genesis" class="net-btn-secondary">Run <code>malibu-node</code> (10×) →</a>
+          </div>
+        </div>
+
+        <div class="net-genesis-head">
+          <div>
+            <div class="net-chart-eyebrow" data-flop-season-eyebrow>Pioneer Pool · Public FLOP Testnet Index</div>
+            <h2>FLOP Miners Leaderboard.</h2>
+            <p class="net-genesis-sub">
+              Unclaimed miners accrue capped passive index points until verified via sr25519 ownership signature or opted out.
+            </p>
+          </div>
+          <div class="net-sprint-cta-col">
+            <a href="/console/?view=flop" class="net-btn-secondary">Manage My FLOP Miners →</a>
+          </div>
+        </div>
+
+        <div class="net-genesis-summary">
+          <div class="net-card">
+            <div class="net-card-label">Eligible Miners</div>
+            <div class="net-card-value" data-flop-metric="eligible_card">—</div>
+            <div class="net-genesis-card-note" data-flop-metric="indexed_sub">— indexed · — wash excluded</div>
+          </div>
+          <div class="net-card">
+            <div class="net-card-label">Claimed / Unclaimed</div>
+            <div class="net-card-value" data-flop-metric="claimed_split">— / —</div>
+            <div class="net-genesis-card-note">Verified sr25519 claims</div>
+          </div>
+          <div class="net-card">
+            <div class="net-card-label">Daily Passive Budget</div>
+            <div class="net-card-value" data-flop-metric="passive_budget">—</div>
+            <div class="net-genesis-card-note" data-flop-metric="season">Pioneer Pool</div>
+          </div>
+          <div class="net-card">
+            <div class="net-card-label">Pool Points</div>
+            <div class="net-card-value" data-flop-metric="total_points">—</div>
+            <div class="net-genesis-card-note" data-flop-metric="points_split">— passive · — active</div>
+          </div>
+        </div>
+
+        <div class="net-highlights-grid" data-flop-highlights hidden></div>
+
+        <article class="net-race-card" data-flop-race-card hidden>
+          <div class="net-race-head">
+            <div>
+              <div class="net-chart-eyebrow">FLOP Pioneer Pool · 7-day top-10 curve</div>
+              <h3 class="net-race-title">Pioneer Race</h3>
+            </div>
+            <div class="net-race-meta" data-flop-race-meta>Hover or click a contender to highlight</div>
+          </div>
+          <div class="net-race-plot">
+            <svg data-flop-race-svg viewBox="0 0 760 260" role="img" aria-label="7-day FLOP Pioneer Pool top-10 daily curve"></svg>
+          </div>
+          <div class="net-race-legend" data-flop-race-legend></div>
+        </article>
+
+        <div class="net-mynode-bar">
+          <div class="net-mynode-search">
+            <label for="flop-miner-search" class="sr-only">Find your FLOP miner by ss58_address, handle, or @x_handle</label>
+            <input id="flop-miner-search" type="search" placeholder="Find my FLOP miner (ss58_address, handle, or @x)…" data-flop-search autocomplete="off" />
+          </div>
+          <div class="net-mynode-readout" data-flop-my-miner>
+            Enter your ss58_address, handle, or @x_handle to locate your miner and claim 2× routing + 5× active points.
+          </div>
+        </div>
+
+        <div class="net-genesis-toolbar">
+          <div class="net-genesis-filters" role="group" aria-label="Filter FLOP miners">
+            <button type="button" class="net-genesis-filter" data-flop-filter="all" aria-pressed="true">All</button>
+            <button type="button" class="net-genesis-filter" data-flop-filter="unclaimed" aria-pressed="false">Unclaimed</button>
+            <button type="button" class="net-genesis-filter" data-flop-filter="claimed" aria-pressed="false">Claimed</button>
+            <span class="net-filter-sep" aria-hidden="true"></span>
+            <label for="flop-model-filter" class="sr-only">Filter by model</label>
+            <select id="flop-model-filter" class="net-flop-model-select" data-flop-model-filter>
+              <option value="all">All models</option>
+            </select>
+          </div>
+          <div class="net-genesis-status" data-flop-status>Loading…</div>
+        </div>
+
+        <div class="net-genesis-table-shell" data-flop-table-wrap hidden>
+          <table class="net-genesis-table net-flop-table">
+            <thead>
+              <tr>
+                <th scope="col">Rank</th>
+                <th scope="col">Miner</th>
+                <th scope="col">Model &amp; Capacity</th>
+                <th scope="col">Uptime / Routing</th>
+                <th scope="col" class="num">Points</th>
+                <th scope="col" class="num">Action</th>
+              </tr>
+            </thead>
+            <tbody data-flop-tbody></tbody>
+          </table>
+        </div>
+
+        <div class="net-genesis-empty" data-flop-empty>
+          Loading FLOP Pioneer Pool leaderboard…
+        </div>
+
+        <details class="net-health-method" style="margin-top: 18px;">
+          <summary>How FLOP Pioneer scoring, anti-wash filtering &amp; multipliers work</summary>
+          <div class="net-health-method-body">
+            <span data-flop-methodology-version>flop-pioneer-v1 · Anti-wash filtered testnet index</span>
+            <div data-flop-methodology-rules>
+              <p>Public FLOP testnet miners are indexed and filtered for anti-wash compliance before receiving a share of the daily passive budget. Claiming via sr25519 signature unlocks <strong>2× Malibu routing priority</strong> and <strong>5× active points</strong> on routed traffic; upgrading to <code>malibu-node</code> unlocks <strong>10× points</strong> and a permanent <strong>2× Season 1 Genesis Slot</strong>.</p>
+            </div>
+          </div>
+        </details>
+      </div>
     </div>
   </section>
+
+  <!-- ============ FLOP CLAIM & OPT-OUT MODALS ============ -->
+  <div class="net-modal-backdrop" data-flop-claim-modal hidden>
+    <div class="net-modal" role="dialog" aria-modal="true" aria-labelledby="flop-claim-title">
+      <div class="net-modal-head">
+        <div>
+          <div class="net-chart-eyebrow">sr25519 Ownership Verification</div>
+          <h3 id="flop-claim-title">Claim FLOP Miner</h3>
+        </div>
+        <button type="button" class="net-modal-close" data-flop-claim-close aria-label="Close">×</button>
+      </div>
+
+      <div class="net-modal-target" data-flop-claim-target></div>
+
+      <div data-flop-claim-auth-gate hidden class="net-modal-callout">
+        <p><strong>Sign in required to claim.</strong> Connect your Malibu account via GitHub OAuth in Console so claimed routing priority (<code>2×</code>) and active points (<code>5×</code>) bind to your API key.</p>
+        <div class="net-modal-actions">
+          <a href="/console/?view=flop" class="net-genesis-join-btn">Sign in with GitHub OAuth in Console →</a>
+          <button type="button" class="net-btn-secondary" data-flop-recheck-auth>I signed in — recheck</button>
+        </div>
+      </div>
+
+      <div data-flop-claim-step-sign hidden>
+        <div class="net-modal-callout net-modal-callout--info">
+          <strong>Unlock 2× Malibu routing priority &amp; 5× active points</strong> — or upgrade to <code>malibu-node</code> later for <strong>10× points</strong> + a <strong>2× Season 1 Genesis Slot</strong>.
+        </div>
+
+        <div class="net-modal-field-row">
+          <div class="net-modal-field">
+            <label for="flop-claim-display-handle">Public Display Handle (optional)</label>
+            <input id="flop-claim-display-handle" type="text" maxlength="40" placeholder="e.g. coastal-rig-01" data-flop-claim-display />
+          </div>
+          <div class="net-modal-field">
+            <label for="flop-claim-x-handle">X Handle (optional)</label>
+            <input id="flop-claim-x-handle" type="text" maxlength="32" placeholder="@yourhandle" data-flop-claim-x />
+          </div>
+        </div>
+
+        <div class="net-modal-challenge">
+          <div class="net-modal-challenge-head">
+            <span>Challenge message (<code>flop_miner_claim_v1</code>)</span>
+            <button type="button" class="net-copy-btn" data-flop-claim-refresh-challenge>Refresh challenge</button>
+          </div>
+          <pre class="net-join-pre" data-flop-claim-message>Requesting challenge…</pre>
+        </div>
+
+        <div class="net-modal-actions" style="margin-top: 12px;">
+          <button type="button" class="net-genesis-join-btn" data-flop-claim-web3>Sign with Polkadot.js / Wallet</button>
+        </div>
+
+        <details class="net-modal-cli" open>
+          <summary>Or sign with <code>subkey sign</code> CLI</summary>
+          <div class="net-join-code-card" style="margin-top: 8px;">
+            <div class="net-join-code-head">
+              <span>Run locally with your coldkey / hotkey SURI</span>
+              <button type="button" class="net-copy-btn" data-flop-copy-subkey-claim>Copy CLI</button>
+            </div>
+            <pre class="net-join-pre" data-flop-claim-subkey>echo -n '' | subkey sign --suri '//YourMnemonicOrUri'</pre>
+          </div>
+        </details>
+
+        <div class="net-modal-field" style="margin-top: 12px;">
+          <label for="flop-claim-sig">sr25519 Signature Hex</label>
+          <input id="flop-claim-sig" type="text" placeholder="0x…" data-flop-claim-signature autocomplete="off" spellcheck="false" />
+        </div>
+
+        <p class="net-modal-status" data-flop-claim-status role="status"></p>
+
+        <div class="net-modal-actions">
+          <button type="button" class="net-genesis-join-btn" data-flop-claim-submit>Submit Claim →</button>
+          <button type="button" class="net-btn-secondary" data-flop-claim-close>Cancel</button>
+        </div>
+      </div>
+
+      <div data-flop-claim-step-success hidden class="net-modal-success">
+        <div class="net-flop-framing-pill" style="margin-bottom: 10px;">Claim Verified · 2× Routing Priority Active</div>
+        <h4>Your FLOP miner is claimed!</h4>
+        <p data-flop-claim-success-copy>You now earn 2× Malibu routing priority and 5× active points. Share your pioneer rank or manage your profile in Console.</p>
+        <div class="net-modal-actions">
+          <a href="#" target="_blank" rel="noopener noreferrer" class="net-share-x-btn" data-flop-claim-share-x>Share on X</a>
+          <button type="button" class="net-share-rig-btn" data-flop-claim-share-rig>Share Rig PNG</button>
+          <a href="/console/?view=flop" class="net-btn-secondary">Manage in Console →</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="net-modal-backdrop" data-flop-optout-modal hidden>
+    <div class="net-modal" role="dialog" aria-modal="true" aria-labelledby="flop-optout-title">
+      <div class="net-modal-head">
+        <div>
+          <div class="net-chart-eyebrow">Public Unauthenticated Opt-Out</div>
+          <h3 id="flop-optout-title">Opt Out FLOP Miner</h3>
+        </div>
+        <button type="button" class="net-modal-close" data-flop-optout-close aria-label="Close">×</button>
+      </div>
+
+      <div class="net-modal-target" data-flop-optout-target></div>
+      <p class="net-modal-hint">Sign the <code>flop_miner_opt_out_v1</code> challenge with the miner's sr25519 key to remove this address from the public index. No Malibu account is required.</p>
+
+      <div class="net-modal-challenge">
+        <div class="net-modal-challenge-head">
+          <span>Challenge message (<code>flop_miner_opt_out_v1</code>)</span>
+          <button type="button" class="net-copy-btn" data-flop-optout-refresh-challenge>Refresh challenge</button>
+        </div>
+        <pre class="net-join-pre" data-flop-optout-message>Requesting challenge…</pre>
+      </div>
+
+      <div class="net-modal-actions" style="margin-top: 12px;">
+        <button type="button" class="net-genesis-join-btn" data-flop-optout-web3>Sign with Polkadot.js / Wallet</button>
+      </div>
+
+      <details class="net-modal-cli" open>
+        <summary>Or sign with <code>subkey sign</code> CLI</summary>
+        <div class="net-join-code-card" style="margin-top: 8px;">
+          <div class="net-join-code-head">
+            <span>Run locally with your miner key</span>
+            <button type="button" class="net-copy-btn" data-flop-copy-subkey-optout>Copy CLI</button>
+          </div>
+          <pre class="net-join-pre" data-flop-optout-subkey>echo -n '' | subkey sign --suri '//YourMnemonicOrUri'</pre>
+        </div>
+      </details>
+
+      <div class="net-modal-field" style="margin-top: 12px;">
+        <label for="flop-optout-sig">sr25519 Signature Hex</label>
+        <input id="flop-optout-sig" type="text" placeholder="0x…" data-flop-optout-signature autocomplete="off" spellcheck="false" />
+      </div>
+
+      <p class="net-modal-status" data-flop-optout-status role="status"></p>
+
+      <div class="net-modal-actions">
+        <button type="button" class="net-genesis-join-btn" data-flop-optout-submit>Confirm Opt-Out</button>
+        <button type="button" class="net-btn-secondary" data-flop-optout-close>Cancel</button>
+      </div>
+    </div>
+  </div>
 
   <!-- ============ JOIN AS A GENESIS NODE ============ -->
   <section id="join-genesis" class="net-join-section">
