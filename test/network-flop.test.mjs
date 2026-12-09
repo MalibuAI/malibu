@@ -9,6 +9,7 @@ import {
   fetchMyFlopMiners,
   filterFlopMiners,
   flopErrorView,
+  normalizeFlopCatalogSnapshot,
   normalizeFlopHighlights,
   normalizeFlopPayload,
   requestFlopChallenge,
@@ -17,6 +18,10 @@ import {
   submitFlopOptOut,
   updateFlopProfile,
 } from '../src/network-flop.mjs';
+import {
+  mergeUnifiedFlopMiners,
+  normalizeGenesisPayload,
+} from '../src/network-genesis.mjs';
 
 const SAMPLE_FLOP_PAYLOAD = {
   generated_at: '2026-12-09T02:00:00Z',
@@ -372,4 +377,94 @@ test('network/index.html, network/flop/index.html, vite.config.js, and console F
   assert.match(consoleFlopJs, /updateFlopProfile/);
   assert.match(consoleFlopJs, /\/host\//);
   assert.match(consoleFlopJs, /malibu-node/);
+});
+
+test('normalizeFlopCatalogSnapshot decodes live CC0 schema, enforces anti-wash gates, and merges into unified board', () => {
+  const cc0Snapshot = {
+    generatedAt: '2026-12-09T04:56:52.080Z',
+    miners: [
+      {
+        account: '5CDDawi7y348TyNhwZxzi8NaKt1xw8B8fAcGZT1K2QUMAKkG',
+        status: 'ok',
+        active: true,
+        model: 'qwen/qwen3-8b',
+        keyBinding: { status: 'bound' },
+        capGflopsPerSec: 168170,
+        calibration: { leaseActive: true, verifiedJobs: 64, capGflopsPerSec: 168170 },
+        stake: { self: '0', delegated: '34999999999408000000000', sponsored: '34999999999408000000000' },
+        minEscrow: '3300000000000000000',
+        offers: 52,
+        uptime: { ready24h: 0.83, live7d: 0.99 },
+        reliability: {
+          channelsOpened: 5582,
+          settled: 4221,
+          timeouts: 568,
+          forceOpenExpired: 419,
+          offerOpenFailed: 381,
+          settledMinerPaid: '27411229345785866493185',
+          settledGn: '20360716',
+        },
+        endpoints: [{ origin: 'https://m2.gpupark.xyz', status: 'ok', latencyMs: 551 }],
+      },
+      {
+        account: '5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty',
+        status: 'ok',
+        active: true,
+        model: 'qwen/qwen3-14b',
+        keyBinding: { status: 'bound' },
+        calibration: { leaseActive: true, verifiedJobs: 12, capGflopsPerSec: 150000 },
+        totalStake: 5000,
+        minEscrow: '1000000000000000000',
+        offers: 5,
+        uptime: { ready24h: 0.95, live7d: 0.95 },
+        reliability: {
+          channelsOpened: 200,
+          settled: 180,
+          timeouts: 5,
+          settledMinerPaid: '5000000000000000000000', // 5000 FLOP
+          settledGn: '100000', // 0.05 FLOP/GN > 0.008 -> wash excluded!
+        },
+        endpoints: [{ origin: 'https://clean-node.example.com', status: 'ok' }],
+      },
+      {
+        account: '5FLSigC9HGRKVhB9FiEo4Y3koPsNmBmLJbpXg2mp1hXcS59Y',
+        status: 'ok',
+        active: true,
+        model: 'qwen/qwen3-8b',
+        keyBinding: { status: 'bound' },
+        calibration: { leaseActive: true, verifiedJobs: 20, capGflopsPerSec: 120000 },
+        totalStake: 5000,
+        offers: 2,
+        uptime: { ready24h: 0.95, live7d: 0.95 },
+        reliability: { settled: 50, timeouts: 1 },
+        endpoints: [{ origin: 'https://abc.trycloudflare.com', status: 'ok' }],
+      },
+    ],
+  };
+
+  const flopView = normalizeFlopCatalogSnapshot(cc0Snapshot);
+  assert.equal(flopView.status, 'success');
+  assert.equal(flopView.summary.indexedMiners, 3);
+  assert.equal(flopView.summary.eligibleMiners, 1);
+  assert.equal(flopView.summary.washExcludedMiners, 1);
+  assert.equal(flopView.miners.length, 1);
+  assert.equal(flopView.miners[0].ss58Address, '5CDDawi7y348TyNhwZxzi8NaKt1xw8B8fAcGZT1K2QUMAKkG');
+  assert.equal(flopView.miners[0].settledGn, 20360716);
+  assert.ok(flopView.miners[0].totalPoints > 0 && flopView.miners[0].totalPoints <= 5.0);
+
+  const genesisView = normalizeGenesisPayload({
+    season: 1,
+    generated_at: '2026-12-09T05:00:00Z',
+    stale_after: '2026-12-09T05:01:00Z',
+    summary: { genesis_slots_total: 100, genesis_slots_claimed: 1, eligible_nodes_total: 1, nodes_online: 1, apple_nodes: 1, nvidia_nodes: 0 },
+    nodes: [{ rank: 1, handle: 'node-aaa11111', hardware_class: 'apple_silicon', genesis_points: 10, online: true }],
+  });
+  const unified = mergeUnifiedFlopMiners(genesisView, flopView);
+  assert.equal(unified.nodes.length, 2);
+  assert.equal(unified.summary.flopNodes, 1);
+  assert.equal(unified.nodes[1].hardwareClass, 'flop');
+  assert.equal(unified.nodes[1].claimStatus, 'unclaimed');
+  assert.equal(unified.nodes[1].settledGn, 20360716);
+  assert.equal(unified.nodes[1].ramGb, 24);
+  assert.ok(unified.nodes[1].liveTokS > 0);
 });
