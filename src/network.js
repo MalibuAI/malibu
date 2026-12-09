@@ -1875,22 +1875,39 @@ function paintGenesisLeaderboard(view) {
 
   if (!ranked.length) {
     if (genesisEls.tableWrap) genesisEls.tableWrap.hidden = true;
+    if (genesisEls.moreWrap) genesisEls.moreWrap.hidden = true;
     if (genesisEls.standbyWrap) genesisEls.standbyWrap.hidden = true;
     if (genesisEls.empty) {
       genesisEls.empty.hidden = false;
       genesisEls.empty.textContent = view.nodes.length === 0
         ? 'No verified nodes registered yet. Join in 2 lines below.'
-        : 'No nodes or FLOP miners match the current filter.';
+        : 'No nodes or FLOP miners match this view.';
     }
     return;
   }
 
   if (genesisEls.empty) genesisEls.empty.hidden = true;
   if (genesisEls.tableWrap) genesisEls.tableWrap.hidden = activeRows.length === 0;
+
+  const isSearching = Boolean(genesisSearchQuery.trim());
+  const visibleLimit = (showAllActiveRows || isSearching) ? activeRows.length : DEFAULT_ACTIVE_ROWS_LIMIT;
+  const visibleActiveRows = activeRows.slice(0, visibleLimit);
+
   if (genesisEls.tbody) {
-    genesisEls.tbody.innerHTML = activeRows
+    genesisEls.tbody.innerHTML = visibleActiveRows
       .map((n, i) => renderGenesisRowHtml(n, i + 1, view.sprint, matchedHandle === n.handle))
       .join('');
+  }
+  if (genesisEls.moreWrap && genesisEls.moreToggle) {
+    if (!isSearching && activeRows.length > DEFAULT_ACTIVE_ROWS_LIMIT) {
+      genesisEls.moreWrap.hidden = false;
+      genesisEls.moreToggle.setAttribute('aria-expanded', String(showAllActiveRows));
+      genesisEls.moreToggle.textContent = showAllActiveRows
+        ? `Show top ${DEFAULT_ACTIVE_ROWS_LIMIT}`
+        : `Show all ${activeRows.length} active nodes`;
+    } else {
+      genesisEls.moreWrap.hidden = true;
+    }
   }
   if (genesisEls.standbyWrap && genesisEls.standbyToggle && genesisEls.standbyTbody) {
     if (standbyRows.length > 0) {
@@ -1906,6 +1923,49 @@ function paintGenesisLeaderboard(view) {
       genesisEls.standbyWrap.hidden = true;
     }
   }
+}
+
+async function fetchFallbackFlopView(signal, { manual = false } = {}) {
+  try {
+    const flopRes = await fetch(FLOP_LEADERBOARD_URL, {
+      cache: 'no-store',
+      signal,
+    });
+    if (flopRes.ok) {
+      const flopJson = await flopRes.json();
+      const flopView = normalizeFlopPayload(flopJson);
+      if (flopView) return flopView;
+    }
+  } catch (flopErr) {
+    if (flopErr && flopErr.name === 'AbortError') throw flopErr;
+  }
+
+  // Fallback 2: read directly from the public CC0 FLOP catalog snapshot (CORS: *)
+  // while coordinator deployment rolls out genesis-s1-v4 / flop-leaderboard.
+  const now = Date.now();
+  if (!manual && cachedFlopFallbackView && (now - cachedFlopFallbackAt) < FLOP_FALLBACK_CACHE_MS) {
+    return cachedFlopFallbackView;
+  }
+  try {
+    const cc0Res = await fetch(FLOP_CC0_CATALOG_URL, {
+      cache: 'default',
+      mode: 'cors',
+      credentials: 'omit',
+      signal,
+    });
+    if (cc0Res.ok) {
+      const rawSnap = await cc0Res.json();
+      const flopView = normalizeFlopCatalogSnapshot(rawSnap);
+      if (flopView && flopView.miners.length > 0) {
+        cachedFlopFallbackView = flopView;
+        cachedFlopFallbackAt = now;
+        return flopView;
+      }
+    }
+  } catch (cc0Err) {
+    if (cc0Err && cc0Err.name === 'AbortError') throw cc0Err;
+  }
+  return cachedFlopFallbackView;
 }
 
 async function fetchGenesisLeaderboard({ manual = false } = {}) {
@@ -1927,23 +1987,10 @@ async function fetchGenesisLeaderboard({ manual = false } = {}) {
     let view = normalizeGenesisPayload(data);
     if (!view) throw new Error('Invalid genesis leaderboard payload');
 
-    // Graceful fallback: if backend hasn't rolled out genesis-s1-v4 unified payload yet,
-    // also query /v1/stats/flop-leaderboard and merge cleanly client-side (ignoring 404).
     if (!view.nodes.some((n) => n.hardwareClass === 'flop')) {
-      try {
-        const flopRes = await fetch(FLOP_LEADERBOARD_URL, {
-          cache: 'no-store',
-          signal: currentGenesisAbort.signal,
-        });
-        if (flopRes.ok) {
-          const flopJson = await flopRes.json();
-          const flopView = normalizeFlopPayload(flopJson);
-          if (flopView) {
-            view = mergeUnifiedFlopMiners(view, flopView);
-          }
-        }
-      } catch (flopErr) {
-        if (flopErr && flopErr.name === 'AbortError') return;
+      const flopView = await fetchFallbackFlopView(currentGenesisAbort.signal, { manual });
+      if (flopView) {
+        view = mergeUnifiedFlopMiners(view, flopView);
       }
     }
 
@@ -1957,38 +2004,13 @@ async function fetchGenesisLeaderboard({ manual = false } = {}) {
   }
 }
 
-function applyInitialFilterFromUrl() {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const f = (params.get('filter') || '').trim().toLowerCase();
-    const valid = new Set(['all', 'apple_silicon', 'nvidia', 'flop', 'unclaimed', '2x_genesis']);
-    if (!f || !valid.has(f)) return;
-    selectedGenesisFilter = f;
-    for (const b of genesisEls.filters) {
-      b.setAttribute('aria-pressed', String((b.dataset.genesisFilter || 'all') === f));
-    }
-  } catch {
-    // Ignore URLSearchParams errors.
-  }
-}
-
 function bindGenesisControls() {
-  applyInitialFilterFromUrl();
+  selectedGenesisFilter = 'all';
 
   for (const btn of genesisEls.windows) {
     btn.addEventListener('click', () => {
       selectedGenesisWindow = btn.dataset.genesisWindow || 'weekly';
       for (const b of genesisEls.windows) {
-        b.setAttribute('aria-pressed', String(b === btn));
-      }
-      if (latestGenesisView) paintGenesisLeaderboard(latestGenesisView);
-    });
-  }
-
-  for (const btn of genesisEls.filters) {
-    btn.addEventListener('click', () => {
-      selectedGenesisFilter = btn.dataset.genesisFilter || 'all';
-      for (const b of genesisEls.filters) {
         b.setAttribute('aria-pressed', String(b === btn));
       }
       if (latestGenesisView) paintGenesisLeaderboard(latestGenesisView);
