@@ -2,84 +2,58 @@
   "schema_version": 1,
   "items": [
     {
-      "id": "tee-routing-2026-12",
+      "id": "deepseek-v41-flash-plans-2026-12-09",
       "kind": "feature",
-      "date": "2026-12-08",
-      "title": "Intel TDX and NVIDIA TEE routing",
-      "summary": "TEE-labeled models run on hardware-attested Intel TDX and NVIDIA Confidential Compute, with zero-data-retention routing.",
-      "cta": "Verify TEE",
-      "href": "/verify/"
+      "date": "2026-12-09",
+      "title": "DeepSeek V4.1 Flash at $0.014/$0.105 per 1M on Malibu Plans",
+      "summary": "95% off DeepSeek $0.30/$1.20 API, 24/7 on Malibu Plans: deposit $19 for Builder Plan and keep 100% as non-expiring universal credits.",
+      "badge": "PRICING",
+      "pill": "$0.014 / 1M",
+      "cta": "See Plans",
+      "href": "/plans/"
     },
     {
-      "id": "ehbp-verify-2026-12",
+      "id": "malibu-plans-live-2026-12-09",
       "kind": "feature",
-      "date": "2026-12-08",
-      "title": "EHBP key binding on Intel TDX",
-      "summary": "The verification center checks RAM-only HPKE keys against Intel TDX quote bindings. Live TDX cutover is still pending.",
-      "cta": "Verify TEE",
-      "href": "/verify/"
+      "date": "2026-12-09",
+      "title": "Malibu Plans are live: $9 Starter & $19 Builder",
+      "summary": "$0 effective fee, and 100% of your Base USDC deposit stays as non-expiring universal credits across 52+ models.",
+      "badge": "NEW",
+      "pill": "$0 fee",
+      "cta": "See Plans",
+      "href": "/plans/"
     },
     {
-      "id": "base-usdc-2026-12",
+      "id": "glm-53-flash-free-pool-2026-12-09",
       "kind": "feature",
-      "date": "2026-12-08",
-      "title": "Pay-as-you-go Base USDC",
-      "summary": "After 1,000,000 free tokens a day, add Base USDC in Console. Deposits and withdrawals are live.",
-      "cta": "Open Console",
-      "href": "/console/?view=balance"
+      "date": "2026-12-09",
+      "title": "1M free tokens/day on GLM-5.3-Flash Uncensored",
+      "summary": "Call GLM-5.3-Flash Uncensored immediately in Console or over the API with 1M free tokens per day (no card required).",
+      "badge": "MODEL",
+      "pill": "1M free/day",
+      "cta": "Try in Console",
+      "href": "/console/"
     },
     {
-      "id": "catalog-frontier-2026-12",
+      "id": "uncensored-tee-models-2026-12-09",
       "kind": "feature",
-      "date": "2026-12-08",
-      "title": "Frontier models on one key",
-      "summary": "Claude Opus 5.5, GPT-6.2 Astra, and the rest of the routed catalog are listed with live per-token prices.",
-      "cta": "View Models",
-      "href": "/console/?view=models"
+      "date": "2026-12-09",
+      "title": "DeepSeek V4.1 Flash Uncensored & Qwen4-35B Uncensored on Intel TDX & NVIDIA TEEs",
+      "summary": "Hardware-attested Intel TDX and NVIDIA Confidential Compute routing with zero-data-retention guarantees across uncensored open weights.",
+      "badge": "MODEL",
+      "cta": "Browse Models",
+      "href": "/models/"
     },
     {
-      "id": "model-deepseek-v41-tee-2026-12",
-      "kind": "model",
-      "date": "2026-12-08",
-      "title": "DeepSeek V4.1 Flash Uncensored",
-      "model_id": "deepseek/deepseek-v4.1-flash-uncensored-tee",
-      "summary": "Uncensored DeepSeek V4.1 Flash on Intel TDX and NVIDIA TEE.",
-      "pill": "from $0.29 / 1M",
-      "cta": "Try it",
-      "href": "/console/?model=deepseek%2Fdeepseek-v4.1-flash-uncensored-tee"
-    },
-    {
-      "id": "model-glm53-flash-uncensored-2026-12",
-      "kind": "model",
-      "date": "2026-12-08",
-      "title": "GLM 5.3 Flash Uncensored",
-      "model_id": "zai-org/glm-5.3-flash-uncensored",
-      "summary": "GLM 5.3 Flash with refusal behavior removed. Reasoning and tool calls.",
-      "pill": "from $0.096 / 1M",
-      "cta": "Try it",
-      "href": "/console/?model=zai-org%2Fglm-5.3-flash-uncensored"
-    },
-    {
-      "id": "model-claude-opus-55-2026-12",
-      "kind": "model",
-      "date": "2026-12-08",
-      "title": "Claude Opus 5.5",
-      "model_id": "anthropic/claude-opus-5.5",
-      "summary": "Frontier Claude model on the Malibu router.",
-      "pill": "from $2.10 / 1M",
-      "cta": "Try it",
-      "href": "/console/?model=anthropic%2Fclaude-opus-5.5"
-    },
-    {
-      "id": "model-gpt-62-astra-2026-12",
-      "kind": "model",
-      "date": "2026-12-08",
-      "title": "GPT-6.2 Astra",
-      "model_id": "gpt-6.2-astra",
-      "summary": "Frontier GPT model on the Malibu router.",
-      "pill": "from $3.99 / 1M",
-      "cta": "Try it",
-      "href": "/console/?model=gpt-6.2-astra"
+      "id": "affiliate-base-usdc-2026-12-09",
+      "kind": "feature",
+      "date": "2026-12-09",
+      "title": "Earn up to 20% lifetime commission in Base USDC",
+      "summary": "Share your referral link to earn up to 20% lifetime commission in Base USDC, plus a +10% first-deposit credit bonus for referrals.",
+      "badge": "UPGRADE",
+      "pill": "20% Base USDC",
+      "cta": "Start Earning",
+      "href": "/affiliate/"
     }
   ]
 }

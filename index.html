@@ -57,9 +57,23 @@
   <link rel="apple-touch-icon" href="/favicon-192.png" />
   <link rel="stylesheet" href="/src/styles.css" />
 </head>
-<body>
+<body class="has-news-banner">
 
 <a href="#main-content" class="skip-link">Skip to content</a>
+
+<!--news-banner-->
+<div class="news-banner" role="region" aria-label="Site announcements" data-news-banner data-news-id="deepseek-v41-flash-plans-2026-12-09">
+  <a class="news-banner-link" data-news-link href="/plans/">
+    <span class="news-banner-badge" data-news-badge>PRICING</span>
+    <span class="news-banner-text" data-news-text>DeepSeek V4.1 Flash at $0.014/$0.105 per 1M (95% off DeepSeek $0.30/$1.20 API, 24/7) on Malibu Plans: deposit $19, keep 100% as credits</span>
+    <svg class="news-banner-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.25 2.5 L7.75 6 L4.25 9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+  <div class="news-banner-controls">
+    <button type="button" class="news-banner-next" data-news-next aria-label="Next announcement">›</button>
+    <button type="button" class="news-banner-close" data-news-close aria-label="Dismiss announcement">×</button>
+  </div>
+</div>
+<!--/news-banner-->
 
 <nav data-nav-pill aria-label="Primary navigation">
   <a href="#top" class="brand-lockup" aria-label="Malibu home">

@@ -28,6 +28,7 @@ import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { marked } from 'marked';
 import sanitizeHtml from 'sanitize-html';
+import { syncBannerInHtml } from '../src/news-feed.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const postsDir = join(root, 'blog', 'posts');
@@ -905,16 +906,19 @@ function pruneOrphans(publishedSlugs) {
 function main() {
   const posts = loadPosts();
   const publishedSlugs = new Set(posts.map((p) => p.slug));
+  const newsPath = join(publicDir, 'news.json');
+  const newsFeed = existsSync(newsPath) ? JSON.parse(readFileSync(newsPath, 'utf8')) : null;
+  const withBanner = (html) => (newsFeed ? syncBannerInHtml(html, newsFeed) : html);
 
   pruneOrphans(publishedSlugs);
 
   for (const post of posts) {
     const dir = join(blogDir, post.slug);
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, 'index.html'), renderPost(post));
+    writeFileSync(join(dir, 'index.html'), withBanner(renderPost(post)));
   }
 
-  writeFileSync(join(blogDir, 'index.html'), renderIndex(posts));
+  writeFileSync(join(blogDir, 'index.html'), withBanner(renderIndex(posts)));
   writeFileSync(join(publicDir, 'sitemap.xml'), renderSitemap(posts));
   mkdirSync(join(publicDir, 'blog'), { recursive: true });
   writeFileSync(join(publicDir, 'blog', 'feed.xml'), renderFeed(posts));
