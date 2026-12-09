@@ -1867,9 +1867,12 @@ function paintGenesisLeaderboard(view) {
               : '<span class="net-claim-pill is-claimed">Claimed</span>')
             : '');
         const estTok = n.estimatedTokens > 0 ? n.estimatedTokens : estimateFlopTokens(n.settledGn, n.warmModel, n.gflopsPerToken);
-        const tokStat = n.tokens24h > 0
-          ? `${formatCompactCount(n.tokens24h)} tok`
-          : (estTok > 0 ? `~${formatCompactCount(estTok)} tok` : '');
+        const tokStat = n.tokensTotal > 0
+          ? `${formatCompactCount(n.tokensTotal)} tok`
+          : (n.tokens24h > 0
+            ? `${formatCompactCount(n.tokens24h)} tok`
+            : (estTok > 0 ? `~${formatCompactCount(estTok)} tok` : ''));
+        const hwLine = [n.gpuTier, cleanModelLabel(n.warmModel)].filter(Boolean).join(' · ');
         const speedStat = formatNodeTokRate(n);
         const subMetricParts = [
           speedStat !== '—' ? speedStat : '',
@@ -1890,7 +1893,7 @@ function paintGenesisLeaderboard(view) {
               ${xLinkHtml}
               ${badgeHtml}
             </div>
-            <div class="net-podium-hw">${escHtml(n.gpuTier)}</div>
+            <div class="net-podium-hw">${escHtml(hwLine)}</div>
           </div>
           <div class="net-podium-score-block">
             <div class="net-podium-pts">${escHtml(formatPoints(pts))} <span>pts</span></div>
