@@ -62,8 +62,13 @@ export function buildShareToXUrl(node, rank, sprint = null) {
   const sprintName = sprint && typeof sprint.name === 'string' && sprint.name.trim()
     ? ` in ${sprint.name.trim()}`
     : ' on Malibu Season 1';
-  const speed = toNonNegNumber(node?.liveTokS) > 0 ? ` · ${formatTokRate(node.liveTokS)}` : '';
-  const text = `Ranked #${r}${sprintName} — ${name}${hw}${badge}${speed}. Live inference on Malibu: https://malibu.tech/network/#genesis-leaderboard`;
+  const speed = toNonNegNumber(node?.liveTokS) > 0
+    ? ` · ${node?.speedEstimated ? '~' : ''}${formatTokRate(node.liveTokS)}`
+    : '';
+  const flopSuffix = node?.hardwareClass === 'flop' && node?.claimStatus === 'unclaimed'
+    ? ' · FLOP miner competing Day 1'
+    : '';
+  const text = `Ranked #${r}${sprintName} - ${name}${hw}${badge}${speed}${flopSuffix}. Live inference on Malibu: https://malibu.tech/network/#genesis-leaderboard`;
   return `https://x.com/intent/tweet?text=${encodeURIComponent(text)}`;
 }
 
@@ -108,18 +113,24 @@ export function formatCompactCount(n) {
 export function hardwareClassLabel(hardwareClass) {
   if (hardwareClass === 'apple_silicon') return 'Apple Silicon';
   if (hardwareClass === 'nvidia') return 'NVIDIA';
+  if (hardwareClass === 'flop') return 'FLOP GPU';
   return 'Verified Node';
+}
+
+function normalizeHardwareClass(rawClass) {
+  if (rawClass === 'apple_silicon' || rawClass === 'nvidia' || rawClass === 'flop') {
+    return rawClass;
+  }
+  return 'unknown';
 }
 
 function normalizeHighlightItem(item, nodesByHandle) {
   if (!item || typeof item !== 'object') return null;
   const handle = typeof item.handle === 'string' && item.handle.trim() ? item.handle.trim() : '';
   const fallback = handle && nodesByHandle ? nodesByHandle.get(handle) : null;
-  const hardwareClass = item.hardwareClass || (
-    item.hardware_class === 'apple_silicon' || item.hardware_class === 'nvidia'
-      ? item.hardware_class
-      : (fallback?.hardwareClass || 'unknown')
-  );
+  const hardwareClass = normalizeHardwareClass(item.hardwareClass || item.hardware_class) !== 'unknown'
+    ? normalizeHardwareClass(item.hardwareClass || item.hardware_class)
+    : (fallback?.hardwareClass || 'unknown');
   const rawDisplay = item.displayHandle ?? item.display_handle ?? fallback?.displayHandle ?? '';
   const rawX = item.xHandle ?? item.x_handle ?? fallback?.xHandle ?? '';
   const rawGpu = item.gpuTier ?? item.gpu_tier ?? fallback?.gpuTier ?? '';
@@ -127,12 +138,17 @@ function normalizeHighlightItem(item, nodesByHandle) {
     handle: handle || fallback?.handle || '',
     displayHandle: typeof rawDisplay === 'string' ? rawDisplay.trim() : '',
     xHandle: cleanXHandle(rawX),
+    claimStatus: typeof (item.claimStatus ?? item.claim_status ?? fallback?.claimStatus) === 'string'
+      ? (item.claimStatus ?? item.claim_status ?? fallback?.claimStatus).trim().toLowerCase()
+      : '',
     hardwareClass,
     gpuTier: typeof rawGpu === 'string' && rawGpu.trim() ? rawGpu.trim() : hardwareClassLabel(hardwareClass),
     ramGb: toInt(item.ramGb ?? item.ram_gb ?? fallback?.ramGb),
     liveTokS: toNonNegNumber(item.liveTokS ?? item.live_tok_s ?? fallback?.liveTokS),
+    speedEstimated: Boolean(item.speedEstimated ?? item.speed_estimated ?? fallback?.speedEstimated),
     tokens24h: toInt(item.tokens24h ?? item.tokens_24h ?? fallback?.tokens24h),
     tokensTotal: toInt(item.tokensTotal ?? item.tokens_total ?? fallback?.tokensTotal),
+    settledGn: toNonNegNumber(item.settledGn ?? item.settled_gn ?? fallback?.settledGn),
     genesisPoints: toNonNegNumber(item.genesisPoints ?? item.genesis_points ?? fallback?.genesisPoints),
     weeklyPoints: toNonNegNumber(
       item.weeklyPoints ?? item.weekly_points ?? fallback?.weeklyPoints ?? item.genesisPoints ?? item.genesis_points,
@@ -152,7 +168,7 @@ export function normalizeHighlights(rawHighlights, nodes = []) {
 
   const pickList = (snakeKey, camelKey, deriveFn) => {
     const serverArr = raw && (Array.isArray(raw[snakeKey]) ? raw[snakeKey] : Array.isArray(raw[camelKey]) ? raw[camelKey] : null);
-    if (serverArr) {
+    if (serverArr && serverArr.length > 0) {
       return serverArr
         .map((item) => normalizeHighlightItem(item, nodesByHandle))
         .filter((item) => item && item.handle)
@@ -172,8 +188,8 @@ export function normalizeHighlights(rawHighlights, nodes = []) {
         .sort((a, b) => b.ramGb - a.ramGb || b.liveTokS - a.liveTokS)),
     topTokens24h: pickList('top_tokens_24h', 'topTokens24h', (arr) =>
       arr
-        .filter((n) => n.tokens24h > 0)
-        .sort((a, b) => b.tokens24h - a.tokens24h || b.tokensTotal - a.tokensTotal)),
+        .filter((n) => n.tokens24h > 0 || n.settledGn > 0)
+        .sort((a, b) => b.tokens24h - a.tokens24h || b.settledGn - a.settledGn || b.tokensTotal - a.tokensTotal)),
     topAppleSilicon: pickList('top_apple_silicon', 'topAppleSilicon', (arr) =>
       arr
         .filter((n) => n.hardwareClass === 'apple_silicon')
@@ -182,6 +198,10 @@ export function normalizeHighlights(rawHighlights, nodes = []) {
       arr
         .filter((n) => n.hardwareClass === 'nvidia')
         .sort((a, b) => b.genesisPoints - a.genesisPoints || b.ramGb - a.ramGb || b.tokensTotal - a.tokensTotal)),
+    topFlop: pickList('top_flop', 'topFlop', (arr) =>
+      arr
+        .filter((n) => n.hardwareClass === 'flop')
+        .sort((a, b) => b.genesisPoints - a.genesisPoints || b.capGflops - a.capGflops || b.settledGn - a.settledGn)),
   };
 }
 
@@ -243,17 +263,28 @@ export function normalizeGenesisPayload(payload, { nowMs = Date.now() } = {}) {
   const nodes = payload.nodes
     .filter((node) => node && typeof node === 'object')
     .map((node, idx) => {
-      const hardwareClass = node.hardware_class === 'apple_silicon' || node.hardware_class === 'nvidia'
-        ? node.hardware_class
-        : 'unknown';
+      const hardwareClass = normalizeHardwareClass(node.hardware_class);
+      const isFlop = hardwareClass === 'flop' || node.source === 'flop';
       const multiplier = toInt(node.multiplier) >= 2 ? 2 : 1;
-      const genesisBadge = node.genesis_badge === '2x_genesis' || multiplier === 2 ? '2x_genesis' : '';
+      const genesisBadge = !isFlop && (node.genesis_badge === '2x_genesis' || multiplier === 2) ? '2x_genesis' : '';
+      const claimStatus = typeof node.claim_status === 'string' && node.claim_status.trim()
+        ? node.claim_status.trim().toLowerCase()
+        : (isFlop ? 'unclaimed' : '');
       return {
         rank: toInt(node.rank) || idx + 1,
         handle: typeof node.handle === 'string' && node.handle.trim() ? node.handle.trim() : `node-${idx + 1}`,
         displayHandle: typeof node.display_handle === 'string' ? node.display_handle.trim() : '',
         xHandle: cleanXHandle(node.x_handle),
         rankDelta24h: toNullableSignedInt(node.rank_delta_24h),
+        source: isFlop ? 'flop' : (typeof node.source === 'string' && node.source.trim() ? node.source.trim() : 'malibu'),
+        claimStatus,
+        ss58Address: typeof node.ss58_address === 'string' ? node.ss58_address.trim() : '',
+        ss58Short: typeof node.ss58_short === 'string' ? node.ss58_short.trim() : '',
+        capGflops: toNonNegNumber(node.cap_gflops_per_sec ?? node.cap_gflops),
+        settledGn: toNonNegNumber(node.settled_gn),
+        activeTier: typeof node.active_tier === 'string' ? node.active_tier.trim() : '',
+        speedEstimated: Boolean(node.speed_estimated),
+        prizeEligible: node.prize_eligible !== undefined ? Boolean(node.prize_eligible) : true,
         hardwareClass,
         gpuTier: typeof node.gpu_tier === 'string' && node.gpu_tier.trim()
           ? node.gpu_tier.trim()
@@ -296,6 +327,7 @@ export function normalizeGenesisPayload(payload, { nowMs = Date.now() } = {}) {
     ? null
     : toNonNegNumber(rawUsdcTotal);
 
+  const flopNodesFromList = nodes.filter((n) => n.hardwareClass === 'flop');
   const summary = {
     genesisSlotsTotal: toInt(rawSummary.genesis_slots_total) || DEFAULT_SLOTS_TOTAL,
     genesisSlotsClaimed: toInt(rawSummary.genesis_slots_claimed),
@@ -303,6 +335,13 @@ export function normalizeGenesisPayload(payload, { nowMs = Date.now() } = {}) {
     nodesOnline: toInt(rawSummary.nodes_online),
     appleNodes: toInt(rawSummary.apple_nodes),
     nvidiaNodes: toInt(rawSummary.nvidia_nodes),
+    flopNodes: (rawSummary.flop_nodes !== undefined ? toInt(rawSummary.flop_nodes) : flopNodesFromList.length),
+    flopClaimedNodes: (rawSummary.flop_claimed_nodes !== undefined
+      ? toInt(rawSummary.flop_claimed_nodes)
+      : flopNodesFromList.filter((n) => n.claimStatus === 'claimed').length),
+    flopUnclaimedNodes: (rawSummary.flop_unclaimed_nodes !== undefined
+      ? toInt(rawSummary.flop_unclaimed_nodes)
+      : flopNodesFromList.filter((n) => n.claimStatus !== 'claimed').length),
     tokens24h: toInt(rawSummary.tokens_24h),
     tokensTotal: toInt(rawSummary.tokens_total),
     usdcEarnedTotal,
@@ -375,6 +414,10 @@ export function filterGenesisNodes(nodes, filter = 'all') {
       return nodes.filter((n) => n.hardwareClass === 'apple_silicon');
     case 'nvidia':
       return nodes.filter((n) => n.hardwareClass === 'nvidia');
+    case 'flop':
+      return nodes.filter((n) => n.hardwareClass === 'flop');
+    case 'unclaimed':
+      return nodes.filter((n) => n.hardwareClass === 'flop' && n.claimStatus !== 'claimed');
     case '2x_genesis':
       return nodes.filter((n) => n.multiplier >= 2 || n.genesisBadge === '2x_genesis');
     case 'speed':
@@ -382,6 +425,116 @@ export function filterGenesisNodes(nodes, filter = 'all') {
     default:
       return nodes.slice();
   }
+}
+
+function parseModelParamsB(model) {
+  const m = /(\d+(?:\.\d+)?)\s*b(?:\b|[-_])/i.exec(String(model || ''));
+  return m ? Math.max(0.5, Number(m[1])) : 8;
+}
+
+function deriveFlopVramGb(model, capGflops) {
+  const paramsB = parseModelParamsB(model);
+  let vram = paramsB >= 65 ? 48 : paramsB >= 28 ? 24 : paramsB >= 7 ? 16 : 8;
+  if (capGflops >= 350000 && vram < 48) vram = 48;
+  else if (capGflops >= 150000 && paramsB >= 7 && vram < 24) vram = 24;
+  return vram;
+}
+
+function deriveFlopTokS(model, capGflops) {
+  if (!(capGflops > 0)) return 0;
+  const paramsB = parseModelParamsB(model);
+  const est = Math.min(220, Math.max(8, capGflops / (paramsB * 400)));
+  return Math.round(est * 10) / 10;
+}
+
+function formatFlopGpuTier(capGflops, vramGb) {
+  const parts = ['FLOP GPU'];
+  if (vramGb > 0) parts.push(`${vramGb} GB+`);
+  if (capGflops >= 1000) parts.push(`${Math.round(capGflops / 1000)} TF/s`);
+  return parts.join(' · ');
+}
+
+export function mergeUnifiedFlopMiners(genesisView, flopView) {
+  if (!genesisView || genesisView.status !== 'success') return genesisView;
+  if (genesisView.nodes.some((n) => n.hardwareClass === 'flop')) return genesisView;
+  if (!flopView || flopView.status !== 'success' || !Array.isArray(flopView.miners) || !flopView.miners.length) {
+    return genesisView;
+  }
+
+  const flopNodes = flopView.miners.map((m) => {
+    const capGflops = toNonNegNumber(m.capGflops);
+    const vramGb = m.estimatedVramGb > 0 ? m.estimatedVramGb : deriveFlopVramGb(m.model, capGflops);
+    const estTokS = m.estimatedTokS > 0 ? m.estimatedTokS : deriveFlopTokS(m.model, capGflops);
+    const isClaimed = m.claimStatus === 'claimed';
+    return {
+      rank: 0,
+      handle: m.handle || m.ss58Short || m.ss58Address,
+      displayHandle: m.displayHandle || '',
+      xHandle: m.xHandle || '',
+      rankDelta24h: m.rankDelta24h ?? null,
+      source: 'flop',
+      claimStatus: isClaimed ? 'claimed' : 'unclaimed',
+      ss58Address: m.ss58Address || '',
+      ss58Short: m.ss58Short || '',
+      capGflops,
+      settledGn: toNonNegNumber(m.settledGn),
+      activeTier: m.activeTier || '',
+      speedEstimated: estTokS > 0,
+      prizeEligible: true,
+      hardwareClass: 'flop',
+      gpuTier: formatFlopGpuTier(capGflops, vramGb),
+      ramGb: vramGb,
+      attested: false,
+      genesisBadge: '',
+      genesisSlot: 0,
+      multiplier: Math.max(1, toInt(m.activeMultiplier) || (isClaimed ? 5 : 1)),
+      tokens24h: 0,
+      tokensTotal: 0,
+      liveTokS: estTokS,
+      usdcBucket: '$0',
+      usdcEarned: null,
+      referralBonusPoints: 0,
+      genesisPoints: toNonNegNumber(m.totalPoints),
+      weeklyPoints: toNonNegNumber(m.totalPoints),
+      warmModel: m.model || '',
+      slotsFree: 0,
+      slotsTotal: 0,
+      requests24h: 0,
+      requestsTotal: toInt(m.settledCount),
+      activeDays: 0,
+      medalTier: 'contributor',
+      online: true,
+      status: 'online',
+      lastActiveBucket: 'live',
+    };
+  });
+
+  const merged = genesisView.nodes.concat(flopNodes).sort((a, b) => {
+    if (b.genesisPoints !== a.genesisPoints) return b.genesisPoints - a.genesisPoints;
+    if (b.online !== a.online) return Number(b.online) - Number(a.online);
+    if (b.tokensTotal !== a.tokensTotal) return b.tokensTotal - a.tokensTotal;
+    if (b.settledGn !== a.settledGn) return b.settledGn - a.settledGn;
+    return b.liveTokS - a.liveTokS;
+  }).map((n, idx) => ({ ...n, rank: idx + 1 }));
+
+  const claimedCount = flopNodes.filter((n) => n.claimStatus === 'claimed').length;
+  const unclaimedCount = flopNodes.length - claimedCount;
+  const flopPoints = flopNodes.reduce((acc, n) => acc + n.genesisPoints, 0);
+
+  return {
+    ...genesisView,
+    nodes: merged,
+    summary: {
+      ...genesisView.summary,
+      eligibleNodesTotal: (genesisView.summary?.eligibleNodesTotal ?? genesisView.nodes.length) + flopNodes.length,
+      nodesOnline: (genesisView.summary?.nodesOnline ?? 0) + flopNodes.filter((n) => n.online).length,
+      flopNodes: flopNodes.length,
+      flopClaimedNodes: claimedCount,
+      flopUnclaimedNodes: unclaimedCount,
+      totalGenesisPoints: (genesisView.summary?.totalGenesisPoints ?? 0) + flopPoints,
+    },
+    highlights: normalizeHighlights(null, merged),
+  };
 }
 
 export function formatSprintCountdown(endsAtIso, nowMs = Date.now()) {

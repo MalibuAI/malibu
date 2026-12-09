@@ -21,18 +21,13 @@ import {
   formatUSDC,
   genesisErrorView,
   hardwareClassLabel,
+  mergeUnifiedFlopMiners,
   normalizeGenesisPayload,
   normalizeHighlights,
   shouldShowUsdcBucket,
 } from './network-genesis.mjs';
 import {
-  buildFlopShareToXUrl,
   displayFlopMinerName,
-  filterFlopMiners,
-  flopErrorView,
-  formatGflops,
-  formatPct,
-  normalizeFlopHighlights,
   normalizeFlopPayload,
   requestFlopChallenge,
   shortenSs58,
@@ -1106,7 +1101,6 @@ function fetchAll(opts) {
   fetchOverview(opts);
   fetchRoutability(opts);
   fetchGenesisLeaderboard(opts);
-  fetchFlopLeaderboard(opts);
 }
 
 function startPolling() {
@@ -1115,7 +1109,6 @@ function startPolling() {
     if (document.visibilityState === 'visible') {
       fetchOverview();
       fetchGenesisLeaderboard();
-      fetchFlopLeaderboard();
     }
   }, POLL_MS);
   healthPollTimer = setInterval(() => {
@@ -1137,7 +1130,6 @@ document.addEventListener('visibilitychange', () => {
     if (currentAbort) currentAbort.abort();
     if (currentHealthAbort) currentHealthAbort.abort();
     if (currentGenesisAbort) currentGenesisAbort.abort();
-    if (currentFlopAbort) currentFlopAbort.abort();
   }
 });
 
@@ -1251,8 +1243,19 @@ function renderRankDeltaHtml(delta) {
   return `<span class="net-rank-delta is-${info.dir}" title="24h rank change">${escHtml(info.text)}</span>`;
 }
 
-function renderShareActionsHtml(node, rank, sprint) {
+function formatNodeTokRate(node) {
+  const base = formatTokRate(node?.liveTokS);
+  if (base === '—') return base;
+  return node?.speedEstimated ? `~${base}` : base;
+}
+
+function renderShareActionsHtml(node, rank, sprint, { compact = false } = {}) {
   const xUrl = buildShareToXUrl(node, rank, sprint);
+  if (compact) {
+    return `<div class="net-share-actions">
+      <a href="${escHtml(xUrl)}" target="_blank" rel="noopener noreferrer" class="net-share-x-btn" title="Share rank on X">Share</a>
+    </div>`;
+  }
   return `<div class="net-share-actions">
     <a href="${escHtml(xUrl)}" target="_blank" rel="noopener noreferrer" class="net-share-x-btn" title="Share rank on X">Share on X</a>
     <button type="button" class="net-share-rig-btn" data-share-handle="${escHtml(node.handle)}" data-share-rank="${escHtml(rank)}" title="Download Rig Card PNG">Rig PNG</button>
@@ -1266,7 +1269,17 @@ function matchesGenesisSearch(node, query) {
   const handle = String(node.handle || '').toLowerCase();
   const display = String(node.displayHandle || '').toLowerCase();
   const x = String(node.xHandle || '').toLowerCase();
-  return handle.includes(q) || (display && display.includes(q)) || (qClean && x && x.includes(qClean));
+  const ss58 = String(node.ss58Address || '').toLowerCase();
+  const ss58Short = String(node.ss58Short || '').toLowerCase();
+  const mdl = String(node.warmModel || '').toLowerCase();
+  return (
+    handle.includes(q)
+    || (display && display.includes(q))
+    || (ss58 && ss58.includes(q))
+    || (ss58Short && ss58Short.includes(q))
+    || (mdl && mdl.includes(q))
+    || (qClean && x && x.includes(qClean))
+  );
 }
 
 function updateGenesisCountdown() {
@@ -1327,11 +1340,11 @@ function renderCanvasRigCard({ headerBadges, titleText, subParts, stats, footerT
 }
 
 function downloadRigCardPng(node, rank) {
-  const isGenesis = node.genesisBadge === '2x_genesis' || node.multiplier >= 2;
+  const isGenesis = node.genesisBadge === '2x_genesis' || (node.hardwareClass !== 'flop' && node.multiplier >= 2);
   const headerBadges = [
-    'MALIBU HARDWARE BENCH · SEASON 1',
+    'MALIBU SEASON 1 BENCHMARK',
     isGenesis ? (node.genesisSlot > 0 ? `2× GENESIS #${node.genesisSlot}` : '2× GENESIS') : '',
-    MEDAL_LABELS[String(node.medalTier || '').toLowerCase()] ? MEDAL_LABELS[String(node.medalTier).toLowerCase()].toUpperCase() : '',
+    node.hardwareClass === 'flop' ? (node.claimStatus === 'claimed' ? 'FLOP CLAIMED · 2× ROUTING' : 'FLOP MINER') : '',
   ].filter(Boolean).join(' · ');
 
   const name = displayNodeName(node) || node.handle;
@@ -1343,6 +1356,9 @@ function downloadRigCardPng(node, rank) {
   ].filter(Boolean).join('  ·  ');
 
   const pts = nodePointsForWindow(node);
+  const volLabel = node.hardwareClass === 'flop' && !(node.tokensTotal > 0) && node.settledGn > 0
+    ? ['SETTLED VOLUME', `${formatCompactCount(node.settledGn)} GN`]
+    : ['SERVED TOKENS', formatCompactCount(node.tokensTotal)];
   const safeSlug = String(name).replace(/[^a-zA-Z0-9._-]+/g, '-').slice(0, 32) || node.handle;
   renderCanvasRigCard({
     headerBadges,
@@ -1350,44 +1366,12 @@ function downloadRigCardPng(node, rank) {
     subParts,
     stats: [
       ['POINTS', formatPoints(pts)],
-      ['LIVE SPEED', formatTokRate(node.liveTokS)],
-      ['SERVED TOKENS', formatCompactCount(node.tokensTotal)],
+      ['SPEED', formatNodeTokRate(node)],
+      volLabel,
       ['STATUS', node.online ? 'ONLINE · LIVE' : (node.lastActiveBucket || 'STANDBY').toUpperCase()],
     ],
-    footerText: 'malibu.tech/network/#genesis-leaderboard  ·  Apple Silicon & NVIDIA',
+    footerText: 'malibu.tech/network/#genesis-leaderboard  ·  Apple Silicon, NVIDIA & FLOP',
     filename: `malibu-rig-${safeSlug}-rank${rank}.png`,
-  });
-}
-
-function downloadFlopRigCardPng(miner, rank) {
-  const tier = miner.activeTier ? miner.activeTier.toUpperCase() : (miner.claimStatus === 'claimed' ? '5× ACTIVE' : 'UNCLAIMED');
-  const headerBadges = [
-    'MALIBU FLOP PIONEER POOL',
-    miner.claimStatus === 'claimed' ? '2× ROUTING PRIORITY' : 'PUBLIC TESTNET INDEX',
-    tier,
-  ].filter(Boolean).join(' · ');
-
-  const name = displayFlopMinerName(miner) || miner.ss58Short || miner.handle;
-  const cleanX = sanitizeXHandle(miner.xHandle);
-  const subParts = [
-    cleanX ? `@${cleanX}` : '',
-    miner.ss58Short || shortenSs58(miner.ss58Address),
-    miner.model ? shortModelName(miner.model) : '',
-  ].filter(Boolean).join('  ·  ');
-
-  const safeSlug = String(name).replace(/[^a-zA-Z0-9._-]+/g, '-').slice(0, 32) || 'flop-miner';
-  renderCanvasRigCard({
-    headerBadges,
-    titleText: `#${rank}  ${name}`,
-    subParts,
-    stats: [
-      ['TOTAL POINTS', formatPoints(miner.totalPoints)],
-      ['CAPACITY', formatGflops(miner.capGflops)],
-      ['24H READY', formatPct(miner.ready24h)],
-      ['STATUS', miner.claimStatus === 'claimed' ? 'CLAIMED · 2×' : 'UNCLAIMED'],
-    ],
-    footerText: 'malibu.tech/network/flop/  ·  Claim for 2× routing & 5× active points',
-    filename: `malibu-flop-${safeSlug}-rank${rank}.png`,
   });
 }
 
@@ -1400,35 +1384,26 @@ function paintGenesisHighlights(view) {
       title: 'Fastest Live',
       kicker: 'tok/s',
       items: highlights.fastestLive || [],
-      metricFn: (item) => formatTokRate(item.liveTokS),
+      metricFn: (item) => formatNodeTokRate(item),
       subFn: (item) => item.gpuTier,
     },
     {
-      title: 'Heaviest Rigs Online',
+      title: 'Heaviest Rigs',
       kicker: 'Memory',
       items: highlights.heaviestRigs || [],
-      metricFn: (item) => (item.ramGb > 0 ? `${item.ramGb} GB` : '—'),
+      metricFn: (item) => {
+        if (!(item.ramGb > 0)) return '—';
+        return item.hardwareClass === 'flop' ? `${item.ramGb} GB+` : `${item.ramGb} GB`;
+      },
       subFn: (item) => item.gpuTier,
     },
     {
-      title: 'Top 24h Volume',
-      kicker: 'Tokens',
+      title: 'Top Volume',
+      kicker: '24h / Settled',
       items: highlights.topTokens24h || [],
-      metricFn: (item) => `${formatCompactCount(item.tokens24h)} tok`,
-      subFn: (item) => item.gpuTier,
-    },
-    {
-      title: 'Apple Silicon Leaders',
-      kicker: 'Points',
-      items: highlights.topAppleSilicon || [],
-      metricFn: (item) => `${formatPoints(nodePointsForWindow(item))} pts`,
-      subFn: (item) => item.gpuTier,
-    },
-    {
-      title: 'NVIDIA Leaders',
-      kicker: 'Points',
-      items: highlights.topNvidia || [],
-      metricFn: (item) => `${formatPoints(nodePointsForWindow(item))} pts`,
+      metricFn: (item) => (item.tokens24h > 0
+        ? `${formatCompactCount(item.tokens24h)} tok`
+        : (item.settledGn > 0 ? `${formatCompactCount(item.settledGn)} GN` : '—')),
       subFn: (item) => item.gpuTier,
     },
   ];
@@ -1615,8 +1590,27 @@ function paintGenesisRaceChart(view) {
   });
 }
 
+function toFlopModalMiner(n) {
+  if (!n) return null;
+  return {
+    ss58Address: n.ss58Address,
+    ss58Short: n.ss58Short || shortenSs58(n.ss58Address),
+    handle: n.handle,
+    displayHandle: n.displayHandle || '',
+    xHandle: n.xHandle || '',
+    model: n.warmModel || '',
+    capGflops: n.capGflops || 0,
+    ready24h: 1,
+    totalPoints: nodePointsForWindow(n),
+    claimStatus: n.claimStatus || 'unclaimed',
+    activeTier: n.activeTier || '',
+  };
+}
+
 function renderGenesisRowHtml(n, rank, sprint, isMatched = false) {
   const statusDotClass = n.online ? 'is-online' : 'is-offline';
+  const isFlop = n.hardwareClass === 'flop';
+  const isUnclaimedFlop = isFlop && n.claimStatus !== 'claimed';
   const pts = nodePointsForWindow(n);
   const prizeBadge = selectedGenesisWindow === 'weekly' && rank <= 3 && (n.online || pts > 0)
     ? `<span class="net-rank-prize">$${[125, 75, 50][rank - 1]}</span>`
@@ -1624,25 +1618,57 @@ function renderGenesisRowHtml(n, rank, sprint, isMatched = false) {
   const deltaHtml = renderRankDeltaHtml(n.rankDelta24h);
   const name = displayNodeName(n);
   const xLinkHtml = renderXHandleLinkHtml(n.xHandle);
-  const genesisBadgeHtml = n.genesisBadge === '2x_genesis'
-    ? `<span class="net-genesis-badge" title="${n.genesisSlot > 0 ? `Permanent Genesis Slot #${n.genesisSlot}` : '2× Genesis Weight'}">2×</span>`
-    : '';
-  const medalHtml = renderMedalPillHtml(n.medalTier);
-  const statusLabel = n.online ? 'online' : escHtml(n.lastActiveBucket || 'offline');
-  const slotMeta = n.genesisSlot > 0 ? `Slot #${n.genesisSlot}` : `${n.multiplier}×`;
 
-  const hwBadgeClass = n.hardwareClass === 'nvidia' ? 'net-hw-nvidia' : 'net-hw-apple';
-  const hwTag = hardwareClassLabel(n.hardwareClass);
+  let statusPillHtml = '';
+  if (n.genesisBadge === '2x_genesis') {
+    statusPillHtml = `<span class="net-genesis-badge" title="${n.genesisSlot > 0 ? `Permanent Genesis Slot #${n.genesisSlot}` : '2× Genesis Weight'}">2×</span>`;
+  } else if (isFlop) {
+    statusPillHtml = isUnclaimedFlop
+      ? '<span class="net-claim-pill is-unclaimed">Unclaimed</span>'
+      : '<span class="net-claim-pill is-claimed">Claimed</span>';
+  }
+
+  const ss58Short = n.ss58Short || shortenSs58(n.ss58Address);
+  let metaSubHtml = '';
+  if (isFlop) {
+    const ss58Btn = n.ss58Address
+      ? `<button type="button" class="net-flop-copy-ss58" data-flop-copy-ss58="${escHtml(n.ss58Address)}" title="Copy full SS58: ${escHtml(n.ss58Address)}">${escHtml(ss58Short)} ⎘</button>`
+      : escHtml(ss58Short || 'FLOP');
+    const multLabel = n.claimStatus === 'claimed'
+      ? (n.activeTier === '10x_native' ? '10× active' : '5× · 2× routing')
+      : 'Day-1 passive';
+    metaSubHtml = `${ss58Btn} · ${multLabel}`;
+  } else {
+    const statusLabel = n.online ? 'online' : escHtml(n.lastActiveBucket || 'offline');
+    const slotMeta = n.genesisSlot > 0 ? `Slot #${n.genesisSlot}` : `${n.multiplier}×`;
+    metaSubHtml = `${escHtml(slotMeta)} · ${statusLabel}`;
+  }
+
+  const hwDotClass = isFlop ? 'is-flop' : (n.hardwareClass === 'nvidia' ? 'is-nvidia' : 'is-apple');
   const modelHtml = n.warmModel
     ? `<div class="net-genesis-meta-sub">${escHtml(shortModelName(n.warmModel))}${n.slotsTotal > 0 ? ` · ${n.slotsFree}/${n.slotsTotal} free` : ''}</div>`
     : '';
 
-  const speedDisplay = formatTokRate(n.liveTokS);
-  const servedDisplay = n.tokensTotal > 0 ? `${formatCompactCount(n.tokensTotal)} tok` : '—';
-  const tok24Sub = n.tokens24h > 0 ? `24h: ${formatCompactCount(n.tokens24h)}` : '';
+  const speedDisplay = formatNodeTokRate(n);
+  const speedTitle = n.speedEstimated ? ' title="Calibrated from FLOP benchmark"' : '';
+  let volumeSub = '—';
+  if (n.tokensTotal > 0) {
+    const tok24Sub = n.tokens24h > 0 ? ` · 24h: ${formatCompactCount(n.tokens24h)}` : '';
+    volumeSub = `${formatCompactCount(n.tokensTotal)} tok${tok24Sub}`;
+  } else if (isFlop && n.settledGn > 0) {
+    const settledSub = n.requestsTotal > 0 ? ` · ${n.requestsTotal.toLocaleString('en-US')} settled` : '';
+    volumeSub = `${formatCompactCount(n.settledGn)} GN${settledSub}`;
+  } else if (isFlop && n.requestsTotal > 0) {
+    volumeSub = `${n.requestsTotal.toLocaleString('en-US')} settled`;
+  }
+
   const refHtml = n.referralBonusPoints > 0
     ? `<div class="net-genesis-ref-sub">+${escHtml(formatPoints(n.referralBonusPoints))} ref</div>`
     : '';
+
+  const rowActionHtml = isUnclaimedFlop && n.ss58Address
+    ? `<button type="button" class="net-row-claim-btn" data-flop-claim-addr="${escHtml(n.ss58Address)}" data-flop-claim-rank="${escHtml(rank)}">Claim</button>`
+    : renderShareActionsHtml(n, rank, sprint, { compact: true });
 
   return `<tr data-node-handle="${escHtml(n.handle)}"${isMatched ? ' class="is-matched"' : ''}>
     <td>
@@ -1655,27 +1681,26 @@ function renderGenesisRowHtml(n, rank, sprint, isMatched = false) {
         <span class="net-genesis-dot ${statusDotClass}" aria-hidden="true"></span>
         <span class="net-genesis-handle">${escHtml(name)}</span>
         ${xLinkHtml}
-        ${genesisBadgeHtml}
-        ${medalHtml}
+        ${statusPillHtml}
       </div>
-      <div class="net-genesis-meta-sub">${escHtml(slotMeta)} · ${statusLabel}</div>
+      <div class="net-genesis-meta-sub">${metaSubHtml}</div>
     </td>
     <td>
       <div class="net-genesis-hw-cell">
-        <span class="net-hw-pill ${hwBadgeClass}">${escHtml(hwTag)}</span>
+        <span class="net-hw-dot ${hwDotClass}" aria-hidden="true" title="${escHtml(hardwareClassLabel(n.hardwareClass))}"></span>
         <span>${escHtml(n.gpuTier)}</span>
       </div>
       ${modelHtml}
     </td>
     <td>
-      <div class="net-mono">${escHtml(speedDisplay)}</div>
-      <div class="net-genesis-meta-sub">${escHtml(servedDisplay)}${tok24Sub ? ` · ${escHtml(tok24Sub)}` : ''}</div>
+      <div class="net-mono"${speedTitle}>${escHtml(speedDisplay)}</div>
+      <div class="net-genesis-meta-sub">${escHtml(volumeSub)}</div>
     </td>
     <td class="num">
       <div class="net-genesis-pts-col">
         <div class="net-genesis-pts">${escHtml(formatPoints(pts))}</div>
         ${refHtml}
-        ${renderShareActionsHtml(n, rank, sprint)}
+        ${rowActionHtml}
       </div>
     </td>
   </tr>`;
@@ -1692,7 +1717,7 @@ function paintGenesisLeaderboard(view) {
     if (genesisEls.raceCard) genesisEls.raceCard.hidden = true;
     if (genesisEls.empty) {
       genesisEls.empty.hidden = false;
-      genesisEls.empty.textContent = 'Season 1 Hardware Bench feed could not be reached. Please refresh shortly.';
+      genesisEls.empty.textContent = 'Season 1 Leaderboard feed could not be reached. Please refresh shortly.';
     }
     return;
   }
@@ -1706,7 +1731,10 @@ function paintGenesisLeaderboard(view) {
     slotEl.textContent = slotsText;
   }
   if (genesisEls.online) genesisEls.online.textContent = nfmt(sum.nodesOnline ?? 0);
-  if (genesisEls.split) genesisEls.split.textContent = `${sum.appleNodes ?? 0} Apple · ${sum.nvidiaNodes ?? 0} NVIDIA`;
+  if (genesisEls.split) {
+    const flopPart = (sum.flopNodes ?? 0) > 0 ? ` · ${nfmt(sum.flopNodes)} FLOP` : '';
+    genesisEls.split.textContent = `${sum.appleNodes ?? 0} Apple · ${sum.nvidiaNodes ?? 0} NVIDIA${flopPart}`;
+  }
   if (genesisEls.tokens) genesisEls.tokens.textContent = formatCompactCount(sum.tokensTotal ?? 0);
   if (genesisEls.tokens24h) genesisEls.tokens24h.textContent = formatCompactCount(sum.tokens24h ?? 0);
   if (genesisEls.prizePool) genesisEls.prizePool.textContent = `$${view.sprint?.prizePoolUsdc ?? 250} USDC`;
@@ -1725,7 +1753,7 @@ function paintGenesisLeaderboard(view) {
       const pb = nodePointsForWindow(b);
       if (pb !== pa) return pb - pa;
       if (b.online !== a.online) return Number(b.online) - Number(a.online);
-      return b.tokensTotal - a.tokensTotal;
+      return b.tokensTotal - a.tokensTotal || (b.settledGn || 0) - (a.settledGn || 0);
     });
   }
 
@@ -1735,25 +1763,30 @@ function paintGenesisLeaderboard(view) {
     if (!q) {
       const top1 = ranked[0];
       genesisEls.myNodeReadout.innerHTML = top1
-        ? `<strong>#1 to beat:</strong> <code>${escHtml(displayNodeName(top1))}</code> (${escHtml(top1.gpuTier)}) · <strong>${escHtml(formatPoints(nodePointsForWindow(top1)))} pts</strong>${top1.liveTokS > 0 ? ` · ${escHtml(formatTokRate(top1.liveTokS))}` : ''}`
-        : 'Enter your handle or @x_handle to see your rank and distance to Top 3 ($50+ USDC).';
+        ? `<strong>#1 to beat:</strong> <code>${escHtml(displayNodeName(top1))}</code> (${escHtml(top1.gpuTier)}) · <strong>${escHtml(formatPoints(nodePointsForWindow(top1)))} pts</strong>${top1.liveTokS > 0 ? ` · ${escHtml(formatNodeTokRate(top1))}` : ''}`
+        : 'Search your handle, @x_handle, or FLOP SS58 address to find your rank or claim 5× points.';
     } else {
       const idx = ranked.findIndex((n) => matchesGenesisSearch(n, q));
       if (idx === -1) {
-        genesisEls.myNodeReadout.textContent = `No node matching "${genesisSearchQuery}" in this view.`;
+        genesisEls.myNodeReadout.textContent = `No node or FLOP miner matching "${genesisSearchQuery}" in this view.`;
       } else {
         const mine = ranked[idx];
         matchedHandle = mine.handle;
         const myRank = idx + 1;
         const myPts = nodePointsForWindow(mine);
         let gapCopy = myRank <= 3
-          ? `In the Week 1 prize zone ($${[125, 75, 50][myRank - 1]} Base USDC)!`
+          ? (mine.hardwareClass === 'flop' && mine.claimStatus !== 'claimed'
+            ? `In prize zone ($${[125, 75, 50][myRank - 1]} USDC). Claim to unlock payout!`
+            : `In Week 1 prize zone ($${[125, 75, 50][myRank - 1]} Base USDC)!`)
           : '';
         if (myRank > 3 && ranked[2]) {
           const diff = Math.max(0, nodePointsForWindow(ranked[2]) - myPts);
           gapCopy = `${formatPoints(diff)} pts behind #3 ($50 USDC)`;
         }
-        genesisEls.myNodeReadout.innerHTML = `<strong>#${myRank} ${escHtml(displayNodeName(mine))}</strong> · ${escHtml(formatPoints(myPts))} pts · ${escHtml(gapCopy)} ${renderShareActionsHtml(mine, myRank, view.sprint)}`;
+        const claimAction = mine.hardwareClass === 'flop' && mine.claimStatus !== 'claimed' && mine.ss58Address
+          ? `<button type="button" class="net-row-claim-btn" data-flop-claim-addr="${escHtml(mine.ss58Address)}" data-flop-claim-rank="${escHtml(myRank)}">Claim 5× pts →</button>`
+          : '';
+        genesisEls.myNodeReadout.innerHTML = `<strong>#${myRank} ${escHtml(displayNodeName(mine))}</strong> · ${escHtml(formatPoints(myPts))} pts · ${escHtml(gapCopy)} ${claimAction} ${renderShareActionsHtml(mine, myRank, view.sprint)}`;
       }
     }
   }
@@ -1768,13 +1801,28 @@ function paintGenesisLeaderboard(view) {
       genesisEls.podium.innerHTML = podiumNodes.map((n, i) => {
         const rank = i + 1;
         const pts = nodePointsForWindow(n);
+        const isFlop = n.hardwareClass === 'flop';
+        const isUnclaimedFlop = isFlop && n.claimStatus !== 'claimed';
         const prizeTag = selectedGenesisWindow === 'weekly' && prizes[i]
           ? `<span class="net-podium-prize">$${prizes[i]} USDC</span>`
           : `<span class="net-podium-prize">#${rank}</span>`;
         const dotClass = n.online ? 'is-online' : 'is-offline';
         const deltaHtml = renderRankDeltaHtml(n.rankDelta24h);
         const xLinkHtml = renderXHandleLinkHtml(n.xHandle);
-        const medalHtml = renderMedalPillHtml(n.medalTier);
+        const badgeHtml = n.genesisBadge === '2x_genesis'
+          ? '<span class="net-genesis-badge">2×</span>'
+          : (isFlop
+            ? (isUnclaimedFlop
+              ? '<span class="net-claim-pill is-unclaimed">Unclaimed</span>'
+              : '<span class="net-claim-pill is-claimed">Claimed</span>')
+            : '');
+        const volLabel = n.tokens24h > 0 || !isFlop ? '24h Tok' : 'Settled GN';
+        const volVal = n.tokens24h > 0 || !isFlop
+          ? formatCompactCount(n.tokens24h)
+          : (n.settledGn > 0 ? formatCompactCount(n.settledGn) : '—');
+        const footLeft = isUnclaimedFlop && n.ss58Address
+          ? `<button type="button" class="net-row-claim-btn" data-flop-claim-addr="${escHtml(n.ss58Address)}" data-flop-claim-rank="${escHtml(rank)}">Claim prize →</button>`
+          : `<span>${n.online ? 'Live now' : escHtml(n.lastActiveBucket || 'Offline')}</span>`;
         return `<article class="net-podium-card net-podium-${tiers[i]}">
           <div class="net-podium-top">
             <span class="net-podium-rank">#${rank} ${deltaHtml}</span>
@@ -1784,18 +1832,17 @@ function paintGenesisLeaderboard(view) {
             <span class="net-genesis-dot ${dotClass}" aria-hidden="true"></span>
             <strong>${escHtml(displayNodeName(n))}</strong>
             ${xLinkHtml}
-            ${n.genesisBadge === '2x_genesis' ? '<span class="net-genesis-badge">2×</span>' : ''}
-            ${medalHtml}
+            ${badgeHtml}
           </div>
           <div class="net-podium-hw">${escHtml(n.gpuTier)}</div>
           ${n.warmModel ? `<div class="net-podium-model">${escHtml(shortModelName(n.warmModel))}</div>` : ''}
           <div class="net-podium-metrics">
             <div><span>Points</span><strong class="net-podium-pts">${escHtml(formatPoints(pts))}</strong></div>
-            <div><span>Speed</span><strong>${escHtml(formatTokRate(n.liveTokS))}</strong></div>
-            <div><span>24h Tok</span><strong>${escHtml(formatCompactCount(n.tokens24h))}</strong></div>
+            <div><span>Speed</span><strong>${escHtml(formatNodeTokRate(n))}</strong></div>
+            <div><span>${volLabel}</span><strong>${escHtml(volVal)}</strong></div>
           </div>
           <div class="net-podium-foot">
-            <span>${n.online ? 'Live now' : escHtml(n.lastActiveBucket || 'Offline')}</span>
+            ${footLeft}
             ${renderShareActionsHtml(n, rank, view.sprint)}
           </div>
         </article>`;
@@ -1813,7 +1860,7 @@ function paintGenesisLeaderboard(view) {
 
   if (genesisEls.status) {
     const countdown = view.sprint ? formatSprintCountdown(view.sprint.endsAt) : '';
-    const parts = [countdown, `${sum.nodesOnline ?? activeRows.length} online`].filter(Boolean);
+    const parts = [countdown, `${ranked.length} shown`].filter(Boolean);
     genesisEls.status.textContent = parts.join(' · ');
   }
 
@@ -1823,8 +1870,8 @@ function paintGenesisLeaderboard(view) {
     if (genesisEls.empty) {
       genesisEls.empty.hidden = false;
       genesisEls.empty.textContent = view.nodes.length === 0
-        ? 'No verified nodes registered yet — claim one of the first 100 2× Genesis slots below.'
-        : 'No verified nodes match the current filter.';
+        ? 'No verified nodes registered yet. Join in 2 lines below.'
+        : 'No nodes or FLOP miners match the current filter.';
     }
     return;
   }
@@ -1841,7 +1888,7 @@ function paintGenesisLeaderboard(view) {
       genesisEls.standbyWrap.hidden = false;
       const expanded = genesisEls.standbyToggle.getAttribute('aria-expanded') === 'true';
       genesisEls.standbyToggle.textContent = expanded
-        ? `Hide ${standbyRows.length} standby nodes`
+        ? `Hide ${standbyRows.length} offline standby nodes`
         : `Show ${standbyRows.length} offline standby nodes`;
       genesisEls.standbyTbody.innerHTML = standbyRows
         .map((n, i) => renderGenesisRowHtml(n, activeRows.length + i + 1, view.sprint, matchedHandle === n.handle))
@@ -1868,8 +1915,29 @@ async function fetchGenesisLeaderboard({ manual = false } = {}) {
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
-    const view = normalizeGenesisPayload(data);
+    let view = normalizeGenesisPayload(data);
     if (!view) throw new Error('Invalid genesis leaderboard payload');
+
+    // Graceful fallback: if backend hasn't rolled out genesis-s1-v4 unified payload yet,
+    // also query /v1/stats/flop-leaderboard and merge cleanly client-side (ignoring 404).
+    if (!view.nodes.some((n) => n.hardwareClass === 'flop')) {
+      try {
+        const flopRes = await fetch(FLOP_LEADERBOARD_URL, {
+          cache: 'no-store',
+          signal: currentGenesisAbort.signal,
+        });
+        if (flopRes.ok) {
+          const flopJson = await flopRes.json();
+          const flopView = normalizeFlopPayload(flopJson);
+          if (flopView) {
+            view = mergeUnifiedFlopMiners(view, flopView);
+          }
+        }
+      } catch (flopErr) {
+        if (flopErr && flopErr.name === 'AbortError') return;
+      }
+    }
+
     latestGenesisView = view;
     paintGenesisLeaderboard(latestGenesisView);
   } catch (err) {
@@ -1880,7 +1948,24 @@ async function fetchGenesisLeaderboard({ manual = false } = {}) {
   }
 }
 
+function applyInitialFilterFromUrl() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const f = (params.get('filter') || '').trim().toLowerCase();
+    const valid = new Set(['all', 'apple_silicon', 'nvidia', 'flop', 'unclaimed', '2x_genesis']);
+    if (!f || !valid.has(f)) return;
+    selectedGenesisFilter = f;
+    for (const b of genesisEls.filters) {
+      b.setAttribute('aria-pressed', String((b.dataset.genesisFilter || 'all') === f));
+    }
+  } catch {
+    // Ignore URLSearchParams errors.
+  }
+}
+
 function bindGenesisControls() {
+  applyInitialFilterFromUrl();
+
   for (const btn of genesisEls.windows) {
     btn.addEventListener('click', () => {
       selectedGenesisWindow = btn.dataset.genesisWindow || 'weekly';
@@ -1944,6 +2029,33 @@ function bindGenesisControls() {
 
   if (genesisEls.panel) {
     genesisEls.panel.addEventListener('click', (ev) => {
+      const copyBtn = ev.target?.closest ? ev.target.closest('[data-flop-copy-ss58]') : null;
+      if (copyBtn) {
+        const addr = copyBtn.dataset.flopCopySs58 || '';
+        const prev = copyBtn.textContent;
+        copyTextSafe(addr, copyBtn, 'Copied ✓').then((ok) => {
+          if (ok) setTimeout(() => { copyBtn.textContent = prev; }, 1600);
+        });
+        return;
+      }
+
+      const claimBtn = ev.target?.closest ? ev.target.closest('[data-flop-claim-addr]') : null;
+      if (claimBtn && latestGenesisView) {
+        const addr = claimBtn.dataset.flopClaimAddr;
+        const rank = Number(claimBtn.dataset.flopClaimRank) || 1;
+        const found = latestGenesisView.nodes.find((n) => n.ss58Address === addr);
+        if (found) openClaimModal(toFlopModalMiner(found), rank);
+        return;
+      }
+
+      const optOutBtn = ev.target?.closest ? ev.target.closest('[data-flop-optout-addr]') : null;
+      if (optOutBtn && latestGenesisView) {
+        const addr = optOutBtn.dataset.flopOptoutAddr;
+        const found = latestGenesisView.nodes.find((n) => n.ss58Address === addr);
+        if (found) openOptOutModal(toFlopModalMiner(found));
+        return;
+      }
+
       const btn = ev.target && ev.target.closest ? ev.target.closest('[data-share-handle]') : null;
       if (!btn || !latestGenesisView) return;
       const handle = btn.dataset.shareHandle;
@@ -1985,77 +2097,7 @@ function bindGenesisControls() {
 setInterval(updateUpdatedLabel, 15000);
 setInterval(updateGenesisCountdown, 30000);
 
-// ============ UNIFIED 2-TAB SWITCHER & FLOP PIONEER POOL ============
-const lbTabEls = {
-  tabs: Array.from(document.querySelectorAll('[data-leaderboard-tab]')),
-  panels: Array.from(document.querySelectorAll('[data-leaderboard-panel]')),
-};
-
-function resolveInitialLeaderboardTab() {
-  const params = new URLSearchParams(window.location.search);
-  const tabParam = (params.get('tab') || '').trim().toLowerCase();
-  if (tabParam === 'flop' || tabParam === 'genesis') return tabParam;
-  if (window.location.hash === '#flop-leaderboard') return 'flop';
-  if (window.location.hash === '#genesis-leaderboard') return 'genesis';
-  const bodyDefault = (document.body?.dataset?.defaultLeaderboardTab || '').trim().toLowerCase();
-  if (bodyDefault === 'flop') return 'flop';
-  if (window.location.pathname.startsWith('/network/flop')) return 'flop';
-  return 'genesis';
-}
-
-function setActiveLeaderboardTab(tabId, { updateHash = false } = {}) {
-  const next = tabId === 'flop' ? 'flop' : 'genesis';
-  for (const btn of lbTabEls.tabs) {
-    const active = btn.dataset.leaderboardTab === next;
-    btn.setAttribute('aria-selected', String(active));
-  }
-  for (const panel of lbTabEls.panels) {
-    panel.hidden = panel.dataset.leaderboardPanel !== next;
-  }
-  if (updateHash) {
-    const hash = next === 'flop' ? '#flop-leaderboard' : '#genesis-leaderboard';
-    try {
-      const url = new URL(window.location.href);
-      url.searchParams.delete('tab');
-      url.hash = hash;
-      history.replaceState({}, '', url.toString());
-    } catch {
-      // Ignore history errors in restricted contexts.
-    }
-  }
-}
-
-const flopEls = {
-  panel: document.querySelector('[data-flop-panel]'),
-  indexed: document.querySelector('[data-flop-metric="indexed"]'),
-  eligible: document.querySelector('[data-flop-metric="eligible"]'),
-  wash: document.querySelector('[data-flop-metric="wash"]'),
-  eligibleCard: document.querySelector('[data-flop-metric="eligible_card"]'),
-  indexedSub: document.querySelector('[data-flop-metric="indexed_sub"]'),
-  claimedSplit: document.querySelector('[data-flop-metric="claimed_split"]'),
-  passiveBudget: document.querySelector('[data-flop-metric="passive_budget"]'),
-  season: document.querySelector('[data-flop-metric="season"]'),
-  seasonEyebrow: document.querySelector('[data-flop-season-eyebrow]'),
-  totalPoints: document.querySelector('[data-flop-metric="total_points"]'),
-  pointsSplit: document.querySelector('[data-flop-metric="points_split"]'),
-  highlights: document.querySelector('[data-flop-highlights]'),
-  raceCard: document.querySelector('[data-flop-race-card]'),
-  raceSvg: document.querySelector('[data-flop-race-svg]'),
-  raceLegend: document.querySelector('[data-flop-race-legend]'),
-  raceMeta: document.querySelector('[data-flop-race-meta]'),
-  searchInput: document.querySelector('[data-flop-search]'),
-  myMinerReadout: document.querySelector('[data-flop-my-miner]'),
-  filters: Array.from(document.querySelectorAll('[data-flop-filter]')),
-  modelFilter: document.querySelector('[data-flop-model-filter]'),
-  status: document.querySelector('[data-flop-status]'),
-  tableWrap: document.querySelector('[data-flop-table-wrap]'),
-  tbody: document.querySelector('[data-flop-tbody]'),
-  empty: document.querySelector('[data-flop-empty]'),
-  focusClaimBtn: document.querySelector('[data-flop-focus-claim]'),
-  methodVersion: document.querySelector('[data-flop-methodology-version]'),
-  methodRules: document.querySelector('[data-flop-methodology-rules]'),
-};
-
+// ============ UNIFIED FLOP CLAIM & OPT-OUT MODALS ============
 const claimModalEls = {
   backdrop: document.querySelector('[data-flop-claim-modal]'),
   target: document.querySelector('[data-flop-claim-target]'),
@@ -2072,6 +2114,7 @@ const claimModalEls = {
   sigInput: document.querySelector('[data-flop-claim-signature]'),
   statusEl: document.querySelector('[data-flop-claim-status]'),
   submitBtn: document.querySelector('[data-flop-claim-submit]'),
+  modalOptOutBtn: document.querySelector('[data-flop-modal-optout]'),
   stepSuccess: document.querySelector('[data-flop-claim-step-success]'),
   successCopy: document.querySelector('[data-flop-claim-success-copy]'),
   shareXLink: document.querySelector('[data-flop-claim-share-x]'),
@@ -2092,15 +2135,6 @@ const optOutModalEls = {
   submitBtn: document.querySelector('[data-flop-optout-submit]'),
   closeBtns: Array.from(document.querySelectorAll('[data-flop-optout-close]')),
 };
-
-let currentFlopAbort = null;
-let lastFlopFetchAt = 0;
-let latestFlopView = null;
-let selectedFlopFilter = 'all';
-let selectedFlopModel = 'all';
-let flopSearchQuery = '';
-let pinnedFlopRaceHandle = null;
-let hoveredFlopRaceHandle = null;
 
 let activeClaimState = { miner: null, rank: 1, challenge: null };
 let activeOptOutState = { miner: null, challenge: null };
@@ -2139,305 +2173,6 @@ function setModalStatus(el, msg, isError = false) {
   if (!el) return;
   el.textContent = msg || '';
   el.classList.toggle('is-error', Boolean(isError));
-}
-
-function paintFlopHighlights(view) {
-  const host = flopEls.highlights;
-  if (!host) return;
-  const highlights = view?.highlights || normalizeFlopHighlights(null, view?.miners || []);
-  const cards = [
-    {
-      title: 'Fastest / Highest Capacity',
-      kicker: 'Compute',
-      items: highlights.fastestRigs || [],
-      metricFn: (item) => formatGflops(item.capGflops),
-      subFn: (item) => item.model || item.ss58Short,
-    },
-    {
-      title: 'Top Claimed',
-      kicker: '2× Priority',
-      items: highlights.topClaimed || [],
-      metricFn: (item) => `${formatPoints(item.totalPoints)} pts`,
-      subFn: (item) => [item.activeTier ? item.activeTier.toUpperCase() : '5×', item.model].filter(Boolean).join(' · '),
-    },
-    {
-      title: 'Top Unclaimed',
-      kicker: 'Claimable',
-      items: highlights.topUnclaimed || [],
-      metricFn: (item) => `${formatPoints(item.totalPoints)} pts`,
-      subFn: (item) => [item.ss58Short, item.model].filter(Boolean).join(' · '),
-    },
-  ];
-
-  const anyItems = cards.some((c) => c.items.length > 0);
-  if (!anyItems) {
-    host.hidden = true;
-    host.innerHTML = '';
-    return;
-  }
-
-  host.hidden = false;
-  host.innerHTML = cards.map((card) => {
-    const rowsHtml = card.items.length > 0
-      ? `<ol class="net-highlight-list">${card.items.map((item, idx) => {
-          const name = displayFlopMinerName(item);
-          const dotClass = item.online ? 'is-online' : 'is-offline';
-          return `<li class="net-highlight-row">
-            <span class="net-highlight-pos">#${idx + 1}</span>
-            <span class="net-genesis-dot ${dotClass}" aria-hidden="true"></span>
-            <div class="net-highlight-main">
-              <strong title="${escHtml(name)}">${escHtml(name)}</strong>
-              <span>${escHtml(card.subFn(item))}</span>
-            </div>
-            <span class="net-highlight-val">${escHtml(card.metricFn(item))}</span>
-          </li>`;
-        }).join('')}</ol>`
-      : '<div class="net-highlight-empty">Awaiting miners in this tier</div>';
-
-    return `<article class="net-highlight-card">
-      <div class="net-highlight-head">
-        <h4>${escHtml(card.title)}</h4>
-        <span>${escHtml(card.kicker)}</span>
-      </div>
-      ${rowsHtml}
-    </article>`;
-  }).join('');
-}
-
-function paintFlopRaceChart(view) {
-  renderRaceChart({
-    card: flopEls.raceCard,
-    svg: flopEls.raceSvg,
-    legend: flopEls.raceLegend,
-    meta: flopEls.raceMeta,
-    race: view?.race,
-    activeHandle: hoveredFlopRaceHandle || pinnedFlopRaceHandle,
-    pinnedHandle: pinnedFlopRaceHandle,
-    getDisplayName: displayFlopMinerName,
-  });
-}
-
-function syncFlopModelOptions(miners) {
-  const select = flopEls.modelFilter;
-  if (!select) return;
-  const models = Array.from(
-    new Set((miners || []).map((m) => m.model).filter(Boolean)),
-  ).sort((a, b) => a.localeCompare(b));
-  const current = selectedFlopModel;
-  select.innerHTML = '<option value="all">All models</option>'
-    + models.map((m) => `<option value="${escHtml(m)}">${escHtml(m)}</option>`).join('');
-  if (current !== 'all' && models.some((m) => m.toLowerCase() === current.toLowerCase())) {
-    select.value = models.find((m) => m.toLowerCase() === current.toLowerCase());
-  } else {
-    selectedFlopModel = 'all';
-    select.value = 'all';
-  }
-}
-
-function renderFlopRowHtml(m, rank, isMatched = false) {
-  const name = displayFlopMinerName(m);
-  const deltaHtml = renderRankDeltaHtml(m.rankDelta24h);
-  const dotClass = m.online ? 'is-online' : 'is-offline';
-  const xLinkHtml = renderXHandleLinkHtml(m.xHandle);
-  const isClaimed = m.claimStatus === 'claimed';
-  const claimBadge = isClaimed
-    ? '<span class="net-flop-badge is-claimed">Claimed</span>'
-    : '<span class="net-flop-badge is-unclaimed">Unclaimed</span>';
-  const tierLabel = m.activeTier ? m.activeTier.toUpperCase() : (isClaimed ? '5×' : '');
-  const tierBadge = tierLabel
-    ? `<span class="net-genesis-badge">${escHtml(tierLabel)}</span>`
-    : '';
-  const ss58Short = m.ss58Short || shortenSs58(m.ss58Address);
-  const copySs58Html = m.ss58Address
-    ? `<button type="button" class="net-flop-copy-ss58" data-flop-copy-ss58="${escHtml(m.ss58Address)}" title="Copy full SS58 address: ${escHtml(m.ss58Address)}">${escHtml(ss58Short)} ⎘</button>`
-    : (ss58Short ? `<span class="net-genesis-meta-inline">${escHtml(ss58Short)}</span>` : '');
-
-  const modelTitle = m.model || 'Unassigned model';
-  const capDisplay = formatGflops(m.capGflops);
-  const routingBadge = isClaimed
-    ? '<span class="net-flop-routing-pill">2.0× priority</span>'
-    : '<span class="net-genesis-meta-sub">1.0× index</span>';
-
-  const actionButtons = [];
-  if (!isClaimed && m.ss58Address) {
-    actionButtons.push(`<button type="button" class="net-flop-claim-btn" data-flop-claim-addr="${escHtml(m.ss58Address)}" data-flop-claim-rank="${escHtml(rank)}">Claim</button>`);
-    actionButtons.push(`<button type="button" class="net-flop-optout-btn" data-flop-optout-addr="${escHtml(m.ss58Address)}">Opt Out</button>`);
-  }
-  const shareUrl = buildFlopShareToXUrl(m, rank);
-  actionButtons.push(`<a href="${escHtml(shareUrl)}" target="_blank" rel="noopener noreferrer" class="net-share-x-btn" title="Share rank on X">Share</a>`);
-  actionButtons.push(`<button type="button" class="net-share-rig-btn" data-flop-rig-addr="${escHtml(m.ss58Address || m.handle)}" data-flop-rig-rank="${escHtml(rank)}" title="Download Rig Card PNG">Rig PNG</button>`);
-
-  return `<tr data-flop-addr="${escHtml(m.ss58Address || m.handle)}"${isMatched ? ' class="is-matched"' : ''}>
-    <td>
-      <div class="net-genesis-rank-cell">
-        <span class="net-genesis-rank">#${escHtml(rank)}</span>${deltaHtml}
-      </div>
-    </td>
-    <td>
-      <div class="net-genesis-node-cell">
-        <span class="net-genesis-dot ${dotClass}" aria-hidden="true"></span>
-        <span class="net-genesis-handle">${escHtml(name)}</span>
-        ${xLinkHtml}
-        ${claimBadge}
-        ${tierBadge}
-      </div>
-      <div class="net-genesis-meta-sub">${copySs58Html}</div>
-    </td>
-    <td>
-      <div class="net-mono">${escHtml(shortModelName(modelTitle))}</div>
-      <div class="net-genesis-meta-sub">${escHtml(capDisplay)}</div>
-    </td>
-    <td>
-      <div class="net-mono">24h ${escHtml(formatPct(m.ready24h))} · 7d ${escHtml(formatPct(m.live7d))}</div>
-      <div>${routingBadge}</div>
-    </td>
-    <td class="num">
-      <div class="net-genesis-pts-col">
-        <div class="net-genesis-pts">${escHtml(formatPoints(m.totalPoints))}</div>
-        <div class="net-genesis-meta-sub">P: ${escHtml(formatPoints(m.passivePoints))} + A: ${escHtml(formatPoints(m.activePoints))}</div>
-      </div>
-    </td>
-    <td class="num">
-      <div class="net-share-actions" style="justify-content: flex-end;">
-        ${actionButtons.join('')}
-      </div>
-    </td>
-  </tr>`;
-}
-
-function paintFlopLeaderboard(view) {
-  if (!flopEls.panel) return;
-  if (!view || view.status === 'error') {
-    flopEls.panel.dataset.state = 'error';
-    if (flopEls.status) flopEls.status.textContent = view?.error || 'FLOP leaderboard unavailable';
-    if (flopEls.tableWrap) flopEls.tableWrap.hidden = true;
-    if (flopEls.highlights) flopEls.highlights.hidden = true;
-    if (flopEls.raceCard) flopEls.raceCard.hidden = true;
-    if (flopEls.empty) {
-      flopEls.empty.hidden = false;
-      flopEls.empty.textContent = 'FLOP Pioneer Pool feed could not be reached. Please refresh shortly.';
-    }
-    return;
-  }
-
-  flopEls.panel.dataset.state = view.freshness === 'stale' ? 'stale' : 'live';
-  const sum = view.summary || {};
-
-  if (flopEls.indexed) flopEls.indexed.textContent = nfmt(sum.indexedMiners ?? 0);
-  if (flopEls.eligible) flopEls.eligible.textContent = nfmt(sum.eligibleMiners ?? 0);
-  if (flopEls.wash) flopEls.wash.textContent = nfmt(sum.washExcludedMiners ?? 0);
-  if (flopEls.eligibleCard) flopEls.eligibleCard.textContent = nfmt(sum.eligibleMiners ?? 0);
-  if (flopEls.indexedSub) {
-    flopEls.indexedSub.textContent = `${nfmt(sum.indexedMiners ?? 0)} indexed · ${nfmt(sum.washExcludedMiners ?? 0)} wash excluded`;
-  }
-  if (flopEls.claimedSplit) {
-    flopEls.claimedSplit.textContent = `${nfmt(sum.claimedMiners ?? 0)} / ${nfmt(sum.unclaimedMiners ?? 0)}`;
-  }
-  if (flopEls.passiveBudget) {
-    flopEls.passiveBudget.textContent = sum.dailyPassiveBudget > 0 ? `${formatCompactCount(sum.dailyPassiveBudget)} pts/d` : '—';
-  }
-  if (flopEls.season) flopEls.season.textContent = `Season: ${sum.season || 'Pioneer 1'}`;
-  if (flopEls.seasonEyebrow) flopEls.seasonEyebrow.textContent = `FLOP Pioneer Pool · ${sum.season || 'Season 1'}`;
-  const totalPts = (sum.totalPassivePoints || 0) + (sum.totalActivePoints || 0);
-  if (flopEls.totalPoints) flopEls.totalPoints.textContent = formatCompactCount(totalPts);
-  if (flopEls.pointsSplit) {
-    flopEls.pointsSplit.textContent = `${formatCompactCount(sum.totalPassivePoints || 0)} passive · ${formatCompactCount(sum.totalActivePoints || 0)} active`;
-  }
-
-  if (view.methodology) {
-    if (flopEls.methodVersion) {
-      flopEls.methodVersion.textContent = `${view.methodology.version} · Anti-wash filtered testnet index`;
-    }
-    if (flopEls.methodRules && Array.isArray(view.methodology.rules) && view.methodology.rules.length > 0) {
-      flopEls.methodRules.innerHTML = `<ul class="net-flop-method-list">${view.methodology.rules.map((r) => `<li>${escHtml(r)}</li>`).join('')}</ul>`;
-    }
-  }
-
-  syncFlopModelOptions(view.miners);
-  paintFlopHighlights(view);
-  paintFlopRaceChart(view);
-
-  const filtered = filterFlopMiners(view.miners, {
-    filter: selectedFlopFilter,
-    model: selectedFlopModel,
-    query: flopSearchQuery,
-  }).slice().sort((a, b) => {
-    if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
-    if (b.capGflops !== a.capGflops) return b.capGflops - a.capGflops;
-    return (a.rank || 0) - (b.rank || 0);
-  });
-
-  let matchedKey = null;
-  if (flopEls.myMinerReadout) {
-    const q = flopSearchQuery.trim();
-    if (!q) {
-      const top1 = filtered[0];
-      flopEls.myMinerReadout.innerHTML = top1
-        ? `<strong>#1 FLOP Miner:</strong> <code>${escHtml(displayFlopMinerName(top1))}</code>${top1.model ? ` (${escHtml(shortModelName(top1.model))})` : ''} · <strong>${escHtml(formatPoints(top1.totalPoints))} pts</strong>`
-        : 'Enter your ss58_address, handle, or @x_handle to locate your miner and claim 2× routing + 5× active points.';
-    } else if (!filtered.length) {
-      flopEls.myMinerReadout.textContent = `No FLOP miner matching "${flopSearchQuery}" in this view.`;
-    } else {
-      const mine = filtered[0];
-      matchedKey = mine.ss58Address || mine.handle;
-      const myRank = mine.rank || 1;
-      const actionBtn = mine.claimStatus === 'unclaimed' && mine.ss58Address
-        ? `<button type="button" class="net-flop-claim-btn" data-flop-claim-addr="${escHtml(mine.ss58Address)}" data-flop-claim-rank="${escHtml(myRank)}">Claim 2× + 5× →</button>`
-        : `<a href="${escHtml(buildFlopShareToXUrl(mine, myRank))}" target="_blank" rel="noopener noreferrer" class="net-share-x-btn">Share on X</a>`;
-      flopEls.myMinerReadout.innerHTML = `<strong>#${myRank} ${escHtml(displayFlopMinerName(mine))}</strong> · ${escHtml(formatPoints(mine.totalPoints))} pts · ${mine.claimStatus === 'claimed' ? 'Claimed (2×)' : 'Unclaimed'} ${actionBtn}`;
-    }
-  }
-
-  if (flopEls.status) {
-    flopEls.status.textContent = `${filtered.length} shown · ${sum.eligibleMiners ?? view.miners.length} eligible`;
-  }
-
-  if (!filtered.length) {
-    if (flopEls.tableWrap) flopEls.tableWrap.hidden = true;
-    if (flopEls.empty) {
-      flopEls.empty.hidden = false;
-      flopEls.empty.textContent = view.miners.length === 0
-        ? 'Awaiting indexed FLOP testnet miners.'
-        : 'No FLOP miners match the current filter or search.';
-    }
-    return;
-  }
-
-  if (flopEls.empty) flopEls.empty.hidden = true;
-  if (flopEls.tableWrap) flopEls.tableWrap.hidden = false;
-  if (flopEls.tbody) {
-    flopEls.tbody.innerHTML = filtered
-      .map((m, idx) => renderFlopRowHtml(m, m.rank || idx + 1, matchedKey && (m.ss58Address === matchedKey || m.handle === matchedKey)))
-      .join('');
-  }
-}
-
-async function fetchFlopLeaderboard({ manual = false } = {}) {
-  if (!flopEls.panel) return;
-  const now = Date.now();
-  if (manual && now - lastFlopFetchAt < MIN_MANUAL_MS) return;
-  lastFlopFetchAt = now;
-
-  if (currentFlopAbort) currentFlopAbort.abort();
-  currentFlopAbort = new AbortController();
-
-  try {
-    const res = await fetch(FLOP_LEADERBOARD_URL, {
-      cache: 'no-store',
-      signal: currentFlopAbort.signal,
-    });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const data = await res.json();
-    const view = normalizeFlopPayload(data);
-    if (!view) throw new Error('Invalid FLOP leaderboard payload');
-    latestFlopView = view;
-    paintFlopLeaderboard(latestFlopView);
-  } catch (err) {
-    if (err && err.name === 'AbortError') return;
-    console.warn('[network flop] fetch failed', err);
-    latestFlopView = flopErrorView(err, latestFlopView);
-    paintFlopLeaderboard(latestFlopView);
-  }
 }
 
 async function loadClaimChallenge() {
@@ -2536,118 +2271,7 @@ function closeOptOutModal() {
   if (optOutModalEls.backdrop) optOutModalEls.backdrop.hidden = true;
 }
 
-function bindFlopControls() {
-  for (const tabBtn of lbTabEls.tabs) {
-    tabBtn.addEventListener('click', () => {
-      setActiveLeaderboardTab(tabBtn.dataset.leaderboardTab, { updateHash: true });
-    });
-  }
-
-  document.querySelectorAll('[data-jump-flop]').forEach((link) => {
-    link.addEventListener('click', () => setActiveLeaderboardTab('flop', { updateHash: false }));
-  });
-
-  window.addEventListener('hashchange', () => {
-    if (window.location.hash === '#flop-leaderboard') setActiveLeaderboardTab('flop');
-    else if (window.location.hash === '#genesis-leaderboard') setActiveLeaderboardTab('genesis');
-  });
-
-  if (flopEls.focusClaimBtn && flopEls.searchInput) {
-    flopEls.focusClaimBtn.addEventListener('click', () => {
-      flopEls.searchInput.focus();
-      flopEls.searchInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    });
-  }
-
-  for (const btn of flopEls.filters) {
-    btn.addEventListener('click', () => {
-      selectedFlopFilter = btn.dataset.flopFilter || 'all';
-      for (const b of flopEls.filters) {
-        b.setAttribute('aria-pressed', String(b === btn));
-      }
-      if (latestFlopView) paintFlopLeaderboard(latestFlopView);
-    });
-  }
-
-  if (flopEls.modelFilter) {
-    flopEls.modelFilter.addEventListener('change', () => {
-      selectedFlopModel = flopEls.modelFilter.value || 'all';
-      if (latestFlopView) paintFlopLeaderboard(latestFlopView);
-    });
-  }
-
-  if (flopEls.searchInput) {
-    flopEls.searchInput.addEventListener('input', () => {
-      flopSearchQuery = flopEls.searchInput.value || '';
-      if (latestFlopView) paintFlopLeaderboard(latestFlopView);
-    });
-  }
-
-  if (flopEls.raceLegend) {
-    flopEls.raceLegend.addEventListener('click', (ev) => {
-      const btn = ev.target?.closest ? ev.target.closest('[data-race-handle]') : null;
-      if (!btn || !latestFlopView) return;
-      const handle = btn.dataset.raceHandle || null;
-      pinnedFlopRaceHandle = pinnedFlopRaceHandle === handle ? null : handle;
-      paintFlopRaceChart(latestFlopView);
-    });
-    flopEls.raceLegend.addEventListener('mouseover', (ev) => {
-      const btn = ev.target?.closest ? ev.target.closest('[data-race-handle]') : null;
-      if (!btn || !latestFlopView) return;
-      const handle = btn.dataset.raceHandle || null;
-      if (hoveredFlopRaceHandle !== handle) {
-        hoveredFlopRaceHandle = handle;
-        paintFlopRaceChart(latestFlopView);
-      }
-    });
-    flopEls.raceLegend.addEventListener('mouseleave', () => {
-      if (hoveredFlopRaceHandle !== null && latestFlopView) {
-        hoveredFlopRaceHandle = null;
-        paintFlopRaceChart(latestFlopView);
-      }
-    });
-  }
-
-  if (flopEls.panel) {
-    flopEls.panel.addEventListener('click', (ev) => {
-      const copyBtn = ev.target?.closest ? ev.target.closest('[data-flop-copy-ss58]') : null;
-      if (copyBtn) {
-        const addr = copyBtn.dataset.flopCopySs58 || '';
-        const prev = copyBtn.textContent;
-        copyTextSafe(addr, copyBtn, 'Copied ✓').then((ok) => {
-          if (ok) setTimeout(() => { copyBtn.textContent = prev; }, 1600);
-        });
-        return;
-      }
-
-      const claimBtn = ev.target?.closest ? ev.target.closest('[data-flop-claim-addr]') : null;
-      if (claimBtn && latestFlopView) {
-        const addr = claimBtn.dataset.flopClaimAddr;
-        const rank = Number(claimBtn.dataset.flopClaimRank) || 1;
-        const miner = latestFlopView.miners.find((m) => m.ss58Address === addr);
-        if (miner) openClaimModal(miner, rank);
-        return;
-      }
-
-      const optOutBtn = ev.target?.closest ? ev.target.closest('[data-flop-optout-addr]') : null;
-      if (optOutBtn && latestFlopView) {
-        const addr = optOutBtn.dataset.flopOptoutAddr;
-        const miner = latestFlopView.miners.find((m) => m.ss58Address === addr);
-        if (miner) openOptOutModal(miner);
-        return;
-      }
-
-      const rigBtn = ev.target?.closest ? ev.target.closest('[data-flop-rig-addr]') : null;
-      if (rigBtn && latestFlopView) {
-        const key = rigBtn.dataset.flopRigAddr;
-        const rank = Number(rigBtn.dataset.flopRigRank) || 1;
-        const miner = latestFlopView.miners.find((m) => m.ss58Address === key || m.handle === key);
-        if (miner) downloadFlopRigCardPng(miner, rank);
-      }
-    });
-  }
-
-  // Claim modal wiring
+function bindFlopModals() {
   claimModalEls.closeBtns.forEach((b) => b.addEventListener('click', closeClaimModal));
   claimModalEls.backdrop?.addEventListener('click', (e) => {
     if (e.target === claimModalEls.backdrop) closeClaimModal();
@@ -2656,6 +2280,11 @@ function bindFlopControls() {
   claimModalEls.refreshChallengeBtn?.addEventListener('click', loadClaimChallenge);
   claimModalEls.copySubkeyBtn?.addEventListener('click', () => {
     copyTextSafe(claimModalEls.subkeyEl?.textContent || '', claimModalEls.copySubkeyBtn);
+  });
+  claimModalEls.modalOptOutBtn?.addEventListener('click', () => {
+    const miner = activeClaimState.miner;
+    closeClaimModal();
+    if (miner) openOptOutModal(miner);
   });
   claimModalEls.web3Btn?.addEventListener('click', async () => {
     const { miner, challenge } = activeClaimState;
@@ -2670,7 +2299,7 @@ function bindFlopControls() {
       if (claimModalEls.sigInput) claimModalEls.sigInput.value = signed.signatureHex;
       setModalStatus(claimModalEls.statusEl, `Signed via ${signed.walletName}. Click Submit Claim to finish.`);
     } catch (err) {
-      setModalStatus(claimModalEls.statusEl, err?.message || 'Wallet signing failed — use subkey sign CLI below.', true);
+      setModalStatus(claimModalEls.statusEl, err?.message || 'Wallet signing failed. Use subkey sign CLI below.', true);
     } finally {
       claimModalEls.web3Btn.disabled = false;
     }
@@ -2707,22 +2336,28 @@ function bindFlopControls() {
         apiKey,
       });
 
-      const updatedMiner = {
+      const updatedNode = {
         ...miner,
         displayHandle: displayHandle || miner.displayHandle,
         xHandle: xHandle ? xHandle.replace(/^@+/, '') : miner.xHandle,
+        hardwareClass: 'flop',
+        gpuTier: 'FLOP GPU',
         claimStatus: 'claimed',
         activeTier: miner.activeTier || '5x',
+        liveTokS: 0,
+        tokensTotal: 0,
+        warmModel: miner.model || '',
+        online: true,
       };
       if (claimModalEls.stepSign) claimModalEls.stepSign.hidden = true;
       if (claimModalEls.stepSuccess) claimModalEls.stepSuccess.hidden = false;
       if (claimModalEls.shareXLink) {
-        claimModalEls.shareXLink.href = buildFlopShareToXUrl(updatedMiner, rank);
+        claimModalEls.shareXLink.href = buildShareToXUrl(updatedNode, rank, latestGenesisView?.sprint);
       }
       if (claimModalEls.shareRigBtn) {
-        claimModalEls.shareRigBtn.onclick = () => downloadFlopRigCardPng(updatedMiner, rank);
+        claimModalEls.shareRigBtn.onclick = () => downloadRigCardPng(updatedNode, rank);
       }
-      fetchFlopLeaderboard({ manual: true });
+      fetchGenesisLeaderboard({ manual: true });
     } catch (err) {
       setModalStatus(claimModalEls.statusEl, err?.message || 'Claim verification failed.', true);
     } finally {
@@ -2730,7 +2365,6 @@ function bindFlopControls() {
     }
   });
 
-  // Opt-Out modal wiring
   optOutModalEls.closeBtns.forEach((b) => b.addEventListener('click', closeOptOutModal));
   optOutModalEls.backdrop?.addEventListener('click', (e) => {
     if (e.target === optOutModalEls.backdrop) closeOptOutModal();
@@ -2752,7 +2386,7 @@ function bindFlopControls() {
       if (optOutModalEls.sigInput) optOutModalEls.sigInput.value = signed.signatureHex;
       setModalStatus(optOutModalEls.statusEl, `Signed via ${signed.walletName}. Click Confirm Opt-Out.`);
     } catch (err) {
-      setModalStatus(optOutModalEls.statusEl, err?.message || 'Wallet signing failed — use subkey sign CLI below.', true);
+      setModalStatus(optOutModalEls.statusEl, err?.message || 'Wallet signing failed. Use subkey sign CLI below.', true);
     } finally {
       optOutModalEls.web3Btn.disabled = false;
     }
@@ -2777,7 +2411,7 @@ function bindFlopControls() {
         signatureHex,
       });
       setModalStatus(optOutModalEls.statusEl, 'Miner opted out and removed from the public FLOP index.');
-      await fetchFlopLeaderboard({ manual: true });
+      await fetchGenesisLeaderboard({ manual: true });
       setTimeout(closeOptOutModal, 1200);
     } catch (err) {
       setModalStatus(optOutModalEls.statusEl, err?.message || 'Opt-out failed.', true);
@@ -2796,7 +2430,6 @@ function bindFlopControls() {
 bindGrowthWindows();
 bindLivePanel();
 bindGenesisControls();
-bindFlopControls();
-setActiveLeaderboardTab(resolveInitialLeaderboardTab(), { updateHash: false });
+bindFlopModals();
 fetchAll();
 startPolling();
