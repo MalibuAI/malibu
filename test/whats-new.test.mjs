@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { hasForbiddenTerms } from '../src/news-feed.mjs';
 import {
   DEFAULT_WHATS_NEW,
   WHATS_NEW_SCHEMA_VERSION,
@@ -17,8 +18,7 @@ import {
   unreadIds,
 } from '../src/whats-new.mjs';
 
-const NOW = Date.parse('2026-12-08T18:00:00Z');
-const FORBIDDEN = /\b(macprovider|streamvc|malibu-core|openrouter|chutes|phala|venice|upstream|reseller)\b/i;
+const NOW = Date.parse('2026-12-09T12:00:00Z');
 
 function memoryStorage(initial = {}) {
   const data = { ...initial };
@@ -28,26 +28,28 @@ function memoryStorage(initial = {}) {
   };
 }
 
-test('published changelog matches the default feed and stays public', () => {
+test('published news feed matches the default Console feed and stays public', () => {
+  const newsRaw = JSON.parse(readFileSync(join(process.cwd(), 'public', 'news.json'), 'utf8'));
   const raw = JSON.parse(readFileSync(join(process.cwd(), 'public', 'whats-new.json'), 'utf8'));
   assert.equal(raw.schema_version, WHATS_NEW_SCHEMA_VERSION);
+  const fromNews = normalizeChangelog(newsRaw, NOW);
   const published = normalizeChangelog(raw, NOW);
   const defaults = normalizeChangelog(DEFAULT_WHATS_NEW, NOW);
   assert.deepEqual(published, defaults);
-  assert.ok(published.length >= 4);
+  assert.deepEqual(fromNews, defaults);
+  assert.equal(published.length, 5);
 
   const blob = JSON.stringify(raw);
-  assert.equal(FORBIDDEN.test(blob), false);
-  assert.match(blob, /Intel TDX and NVIDIA TEE routing/);
-  assert.match(blob, /Pay-as-you-go Base USDC/);
-  assert.match(blob, /EHBP key binding/);
-  assert.match(blob, /DeepSeek V4\.1 Flash Uncensored/);
-  assert.match(blob, /GLM 5\.3 Flash Uncensored/);
-  assert.match(blob, /Claude Opus 5\.5/);
-  assert.match(blob, /GPT-6\.2 Astra/);
-  assert.ok(published.some((item) => item.cta === 'Verify TEE' && item.href === '/verify/'));
-  assert.ok(published.some((item) => item.cta === 'Open Console' && item.href === '/console/?view=balance'));
-  assert.ok(published.some((item) => item.cta === 'View Models' && item.href === '/console/?view=models'));
+  assert.equal(hasForbiddenTerms(blob), false);
+  assert.match(blob, /DeepSeek V4\.1 Flash at \$0\.014\/\$0\.105/);
+  assert.match(blob, /Malibu Plans are live/);
+  assert.match(blob, /GLM-5\.3-Flash Uncensored/);
+  assert.match(blob, /Qwen4-35B Uncensored/);
+  assert.match(blob, /Base USDC/);
+  assert.ok(published.some((item) => item.cta === 'See Plans' && item.href === '/plans/'));
+  assert.ok(published.some((item) => item.cta === 'Try in Console' && item.href === '/console/'));
+  assert.ok(published.some((item) => item.cta === 'Browse Models' && item.href === '/models/'));
+  assert.ok(published.some((item) => item.cta === 'Start Earning' && item.href === '/affiliate/'));
 });
 
 test('changelog drops unsafe hrefs, forbidden copy, and duplicate ids', () => {
@@ -128,7 +130,7 @@ test('original pricing and a later snapshot surface price drops', () => {
     now: NOW,
   });
   assert.equal(second.items.length, 1);
-  assert.equal(second.items[0].date, '2026-12-08');
+  assert.equal(second.items[0].date, '2026-12-09');
   assert.match(second.items[0].id, /^catalog-new-/);
 
   const dropped = buildWhatsNewFeed({
@@ -378,6 +380,28 @@ test('the first catalog snapshot does not mark every live model as new', () => {
 test('curated model cards keep their ids and take a live rate-card price', () => {
   const { items } = buildWhatsNewFeed({
     now: NOW,
+    changelog: [
+      {
+        id: 'tee-routing-2026-12',
+        kind: 'feature',
+        date: '2026-12-08',
+        title: 'Intel TDX and NVIDIA TEE routing',
+        summary: 'Hardware-attested confidential routing.',
+        cta: 'Verify TEE',
+        href: '/verify/',
+      },
+      {
+        id: 'model-gpt-62-astra-2026-12',
+        kind: 'model',
+        date: '2026-12-08',
+        title: 'GPT-6.2 Astra',
+        model_id: 'gpt-6.2-astra',
+        summary: 'Frontier GPT model.',
+        pill: 'from $3.99 / 1M',
+        cta: 'Try it',
+        href: '/console/?model=gpt-6.2-astra',
+      },
+    ],
     rateCard: {
       usd_per_million_credits: 1,
       rows: {

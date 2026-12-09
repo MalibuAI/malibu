@@ -1,13 +1,16 @@
 // What's new feed for the Malibu Console.
-// Curated public releases live in public/whats-new.json. Live catalog rows
+// Curated public announcements live in public/news.json. Live catalog rows
 // from GET /v1/models (and the public router list) add dated launches and
 // price changes. This module does not touch the DOM or the network.
 
 import { modelDisplayName } from '../j/network-routability.mjs';
+import { DEFAULT_NEWS_FEED } from './generated/news-fallback.mjs';
 import { canonicalCatalogId, listPrice, modelFamilyBadge } from './models-data.mjs';
+import { extractIsoDay, hasForbiddenTerms, selectConsoleItems } from './news-feed.mjs';
 
 export const WHATS_NEW_SCHEMA_VERSION = 1;
 export const SEEN_STORAGE_KEY = 'malibu.console.whats-new.seen.v1';
+export const LATEST_SEEN_STORAGE_KEY = 'malibu.console.whats-new.latest.v1';
 export const SNAPSHOT_STORAGE_KEY = 'malibu.console.whats-new.catalog.v1';
 
 const CONSOLE_VIEWS = new Set([
@@ -17,105 +20,27 @@ const CONSOLE_VIEWS = new Set([
 
 const FEATURE_MARK = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 1.4 L8.05 5.15 L11.8 6.2 L8.05 7.25 L7 11 L5.95 7.25 L2.2 6.2 L5.95 5.15 Z"/></svg>';
 
-const FORBIDDEN_COPY = new RegExp(`\\b(${[
-  ['mac', 'provider'],
-  ['stream', 'vc'],
-  ['malibu-', 'core'],
-  ['open', 'router'],
-  ['chu', 'tes'],
-  ['pha', 'la'],
-  ['ven', 'ice'],
-  ['up', 'stream'],
-  ['re', 'seller'],
-].map((part) => part.join('')).join('|')})\\b`, 'i');
 const ITEM_ID = /^[a-z0-9][a-z0-9-]{0,80}$/;
 const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9_.:/@+-]{0,127}$/;
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const PILL = /^(?:price drop|from \$[0-9]+(?:\.[0-9]+)? \/ 1M)$/;
 const NOTICE_DAYS = 14;
 
-export const DEFAULT_WHATS_NEW = Object.freeze([
-  {
-    id: 'tee-routing-2026-12',
-    kind: 'feature',
-    date: '2026-12-08',
-    title: 'Intel TDX and NVIDIA TEE routing',
-    summary: 'TEE-labeled models run on hardware-attested Intel TDX and NVIDIA Confidential Compute, with zero-data-retention routing.',
-    cta: 'Verify TEE',
-    href: '/verify/',
-  },
-  {
-    id: 'ehbp-verify-2026-12',
-    kind: 'feature',
-    date: '2026-12-08',
-    title: 'EHBP key binding on Intel TDX',
-    summary: 'The verification center checks RAM-only HPKE keys against Intel TDX quote bindings. Live TDX cutover is still pending.',
-    cta: 'Verify TEE',
-    href: '/verify/',
-  },
-  {
-    id: 'base-usdc-2026-12',
-    kind: 'feature',
-    date: '2026-12-08',
-    title: 'Pay-as-you-go Base USDC',
-    summary: 'After 1,000,000 free tokens a day, add Base USDC in Console. Deposits and withdrawals are live.',
-    cta: 'Open Console',
-    href: '/console/?view=balance',
-  },
-  {
-    id: 'catalog-frontier-2026-12',
-    kind: 'feature',
-    date: '2026-12-08',
-    title: 'Frontier models on one key',
-    summary: 'Claude Opus 5.5, GPT-6.2 Astra, and the rest of the routed catalog are listed with live per-token prices.',
-    cta: 'View Models',
-    href: '/console/?view=models',
-  },
-  {
-    id: 'model-deepseek-v41-tee-2026-12',
-    kind: 'model',
-    date: '2026-12-08',
-    title: 'DeepSeek V4.1 Flash Uncensored',
-    model_id: 'deepseek/deepseek-v4.1-flash-uncensored-tee',
-    summary: 'Uncensored DeepSeek V4.1 Flash on Intel TDX and NVIDIA TEE.',
-    pill: 'from $0.29 / 1M',
-    cta: 'Try it',
-    href: '/console/?model=deepseek%2Fdeepseek-v4.1-flash-uncensored-tee',
-  },
-  {
-    id: 'model-glm53-flash-uncensored-2026-12',
-    kind: 'model',
-    date: '2026-12-08',
-    title: 'GLM 5.3 Flash Uncensored',
-    model_id: 'zai-org/glm-5.3-flash-uncensored',
-    summary: 'GLM 5.3 Flash with refusal behavior removed. Reasoning and tool calls.',
-    pill: 'from $0.096 / 1M',
-    cta: 'Try it',
-    href: '/console/?model=zai-org%2Fglm-5.3-flash-uncensored',
-  },
-  {
-    id: 'model-claude-opus-55-2026-12',
-    kind: 'model',
-    date: '2026-12-08',
-    title: 'Claude Opus 5.5',
-    model_id: 'anthropic/claude-opus-5.5',
-    summary: 'Frontier Claude model on the Malibu router.',
-    pill: 'from $2.10 / 1M',
-    cta: 'Try it',
-    href: '/console/?model=anthropic%2Fclaude-opus-5.5',
-  },
-  {
-    id: 'model-gpt-62-astra-2026-12',
-    kind: 'model',
-    date: '2026-12-08',
-    title: 'GPT-6.2 Astra',
-    model_id: 'gpt-6.2-astra',
-    summary: 'Frontier GPT model on the Malibu router.',
-    pill: 'from $3.99 / 1M',
-    cta: 'Try it',
-    href: '/console/?model=gpt-6.2-astra',
-  },
-]);
+export const DEFAULT_WHATS_NEW = Object.freeze(
+  selectConsoleItems(DEFAULT_NEWS_FEED).map((item) => ({
+    id: item.id,
+    kind: item.kind || (item.model_id ? 'model' : 'feature'),
+    date: item.date,
+    title: item.title,
+    ...(item.model_id ? { model_id: item.model_id } : {}),
+    summary: item.summary,
+    badge: item.badge,
+    ...(item.price_pill ? { price_pill: item.price_pill } : {}),
+    cta_label: item.cta_label,
+    cta_url: item.cta_url,
+    surfaces: item.surfaces,
+  })),
+);
 
 function esc(value) {
   return String(value ?? '').replace(/[&<>"]/g, (c) => ({
@@ -126,7 +51,7 @@ function esc(value) {
 function cleanText(value, max) {
   if (typeof value !== 'string') return '';
   const text = value.replace(/\s+/g, ' ').trim();
-  if (!text || text.length > max || FORBIDDEN_COPY.test(text)) return '';
+  if (!text || text.length > max || hasForbiddenTerms(text)) return '';
   if (/[\u0000-\u001f\u007f]/.test(text)) return '';
   return text;
 }
@@ -151,12 +76,13 @@ function utcDay(now) {
 }
 
 function parseDay(value, today) {
-  if (typeof value !== 'string' || !DAY.test(value)) return null;
-  const stamp = Date.parse(`${value}T00:00:00Z`);
+  const day = extractIsoDay(value);
+  if (!day) return null;
+  const stamp = Date.parse(`${day}T00:00:00Z`);
   if (Number.isNaN(stamp)) return null;
   const max = Date.parse(`${today}T00:00:00Z`) + 86400000;
   if (stamp > max) return null;
-  return value;
+  return day;
 }
 
 function finiteNonNegative(value) {
@@ -318,19 +244,29 @@ export function normalizeChangelog(payload, now = Date.now()) {
   const seen = new Set();
   list.forEach((row, index) => {
     if (!row || typeof row !== 'object') return;
+    if (Array.isArray(row.surfaces) && !row.surfaces.includes('console')) return;
     const id = typeof row.id === 'string' ? row.id.trim() : '';
-    const kind = row.kind === 'model' ? 'model' : row.kind === 'feature' ? 'feature' : '';
+    const modelId = typeof row.model_id === 'string' ? row.model_id.trim() : '';
+    const kind = row.kind === 'model'
+      ? 'model'
+      : row.kind === 'feature'
+        ? 'feature'
+        : modelId
+          ? 'model'
+          : 'feature';
     const title = cleanText(row.title, 140);
-    const href = typeof row.href === 'string' ? row.href.trim() : '';
-    const date = parseDay(row.date, today);
+    const rawHref = row.cta_url ?? row.href;
+    const href = typeof rawHref === 'string' ? rawHref.trim() : '';
+    const date = parseDay(row.date ?? row.published_at, today);
     if (!ITEM_ID.test(id) || seen.has(id) || !kind || !title || !date || !isSafeWhatsNewHref(href)) return;
     const summary = cleanText(row.summary, 400);
-    const cta = cleanText(row.cta, 40);
+    const cta = cleanText(row.cta_label ?? row.cta, 40);
     if (kind === 'feature' && (!summary || !cta)) return;
-    const modelId = typeof row.model_id === 'string' ? row.model_id.trim() : '';
     if (kind === 'model' && !MODEL_ID.test(modelId)) return;
-    let pill = cleanText(row.pill, 40);
-    if (pill && !PILL.test(pill)) pill = '';
+    const rawPill = row.price_pill ?? row.pill;
+    let pill = cleanText(rawPill, 40);
+    if (pill && hasForbiddenTerms(pill)) pill = '';
+    const feedBadge = cleanText(row.badge, 16).toUpperCase() || null;
     seen.add(id);
     out.push({
       id,
@@ -339,6 +275,7 @@ export function normalizeChangelog(payload, now = Date.now()) {
       title,
       summary,
       modelId: kind === 'model' ? modelId : null,
+      feedBadge,
       pill: pill || null,
       pillKind: pill === 'price drop' ? 'drop' : pill ? 'price' : null,
       prompt: pill && pill.startsWith('from ') ? parseUsdLabel(pill) : null,
@@ -771,6 +708,7 @@ export function renderWhatsNewList(items) {
   return `<ul class="whats-new-list">${list.map((item) => {
     const unread = item.unread ? '<span class="whats-new-unread" aria-label="Unread"></span>' : '';
     const summary = item.summary ? `<span class="whats-new-summary">${esc(item.summary)}</span>` : '';
+    const feedBadge = item.feedBadge ? `<span class="whats-new-badge">${esc(item.feedBadge)}</span>` : '';
     const when = formatFeedDate(item.date);
     const time = when ? `<time datetime="${esc(item.date)}">${esc(when)}</time>` : '';
     const pill = item.pill
@@ -780,7 +718,7 @@ export function renderWhatsNewList(items) {
       ? `<span class="whats-new-mark" data-family="${esc(item.badge?.family || 'default')}" aria-hidden="true">${esc(item.badge?.letter || 'M')}</span>`
       : `<span class="whats-new-mark whats-new-mark--feature" aria-hidden="true">${FEATURE_MARK}</span>`;
     const modelAttr = item.modelId ? ` data-model="${esc(item.modelId)}"` : '';
-    return `<li><a class="whats-new-item${item.unread ? ' is-unread' : ''}" href="${esc(item.href)}" data-feed-id="${esc(item.id)}" data-kind="${esc(item.kind)}"${modelAttr}>${mark}<span class="whats-new-copy">${`<span class="whats-new-title">${esc(item.title)}</span>`}${summary}<span class="whats-new-meta">${time}${pill}</span></span><span class="whats-new-cta">${esc(item.cta)} <span aria-hidden="true">›</span></span>${unread}</a></li>`;
+    return `<li><a class="whats-new-item${item.unread ? ' is-unread' : ''}" href="${esc(item.href)}" data-feed-id="${esc(item.id)}" data-kind="${esc(item.kind)}"${modelAttr}>${mark}<span class="whats-new-copy">${`<span class="whats-new-title">${esc(item.title)}</span>`}${summary}<span class="whats-new-meta">${feedBadge}${time}${pill}</span></span><span class="whats-new-cta">${esc(item.cta)} <span aria-hidden="true">›</span></span>${unread}</a></li>`;
   }).join('')}</ul>`;
 }
 
@@ -803,7 +741,29 @@ export function saveSeenIds(storage, ids) {
     clean.push(id);
     if (clean.length >= 400) break;
   }
-  storage.setItem(SEEN_STORAGE_KEY, JSON.stringify(clean));
+  try {
+    storage.setItem(SEEN_STORAGE_KEY, JSON.stringify(clean));
+  } catch {
+    // Ignore storage access restrictions
+  }
+}
+
+export function loadLatestSeenId(storage) {
+  try {
+    const raw = storage.getItem(LATEST_SEEN_STORAGE_KEY);
+    return typeof raw === 'string' && ITEM_ID.test(raw) ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveLatestSeenId(storage, id) {
+  if (typeof id !== 'string' || !ITEM_ID.test(id)) return;
+  try {
+    storage.setItem(LATEST_SEEN_STORAGE_KEY, id);
+  } catch {
+    // Ignore storage access restrictions
+  }
 }
 
 export function loadSnapshot(storage) {
@@ -818,5 +778,9 @@ export function loadSnapshot(storage) {
 
 export function saveSnapshot(storage, snapshot) {
   if (!snapshot || snapshot.version !== 1) return;
-  storage.setItem(SNAPSHOT_STORAGE_KEY, JSON.stringify(snapshot));
+  try {
+    storage.setItem(SNAPSHOT_STORAGE_KEY, JSON.stringify(snapshot));
+  } catch {
+    // Ignore storage access restrictions
+  }
 }

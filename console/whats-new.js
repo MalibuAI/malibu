@@ -1,13 +1,16 @@
 import { getRateCard, listModels } from './api.js';
 import {
   DEFAULT_WHATS_NEW,
+  LATEST_SEEN_STORAGE_KEY,
   SEEN_STORAGE_KEY,
   SNAPSHOT_STORAGE_KEY,
   buildWhatsNewFeed,
   interpretWhatsNewHref,
+  loadLatestSeenId,
   loadSeenIds,
   loadSnapshot,
   renderWhatsNewList,
+  saveLatestSeenId,
   saveSeenIds,
   saveSnapshot,
   unreadIds,
@@ -26,12 +29,13 @@ async function loadJson(url) {
 }
 
 async function loadSources() {
-  const [changelog, models, rateCard, router] = await Promise.all([
-    loadJson('/whats-new.json').catch(() => null),
+  const [feed, models, rateCard, router] = await Promise.all([
+    loadJson('/news.json').catch(() => null),
     listModels().catch(() => null),
     getRateCard().catch(() => null),
     loadJson('/v1/stats/router.json').catch(() => null),
   ]);
+  const changelog = feed || (await loadJson('/whats-new.json').catch(() => null));
   return {
     changelog: publishedChangelog(changelog),
     models,
@@ -57,13 +61,26 @@ export function mountWhatsNew({
   let lastFocus = null;
   let refreshGen = 0;
 
+  function markAllSeen(previouslySeen) {
+    const seen = new Set(previouslySeen);
+    for (const item of items) seen.add(item.id);
+    saveSeenIds(localStorage, [...seen]);
+    if (items[0]?.id) saveLatestSeenId(localStorage, items[0].id);
+  }
+
   function paint(seenIds) {
     const seen = seenIds || loadSeenIds(localStorage);
-    const unread = unreadIds(items, seen);
-    list.innerHTML = renderWhatsNewList(items.map((item) => ({ ...item, unread: unread.includes(item.id) })));
-    if (dot) dot.hidden = open || unread.length === 0;
+    const unreadSet = new Set(unreadIds(items, seen));
+    const latestId = items[0]?.id || null;
+    const latestSeen = loadLatestSeenId(localStorage);
+    if (latestId && latestSeen !== latestId && !seen.includes(latestId)) {
+      unreadSet.add(latestId);
+    }
+    const unreadCount = unreadSet.size;
+    list.innerHTML = renderWhatsNewList(items.map((item) => ({ ...item, unread: unreadSet.has(item.id) })));
+    if (dot) dot.hidden = open || unreadCount === 0;
     button.setAttribute('aria-expanded', open ? 'true' : 'false');
-    const count = open ? 0 : unread.length;
+    const count = open ? 0 : unreadCount;
     button.setAttribute('aria-label', count ? `What's new, ${count} unread` : "What's new");
   }
 
@@ -84,9 +101,7 @@ export function mountWhatsNew({
     if (open) {
       const previouslySeen = loadSeenIds(localStorage);
       paint(previouslySeen);
-      const seen = new Set(previouslySeen);
-      for (const item of items) seen.add(item.id);
-      saveSeenIds(localStorage, [...seen]);
+      markAllSeen(previouslySeen);
       if (dot) dot.hidden = true;
       return;
     }
@@ -102,9 +117,7 @@ export function mountWhatsNew({
     if (open) {
       const previouslySeen = loadSeenIds(localStorage);
       paint(previouslySeen);
-      const seen = new Set(previouslySeen);
-      for (const item of items) seen.add(item.id);
-      saveSeenIds(localStorage, [...seen]);
+      markAllSeen(previouslySeen);
       if (dot) dot.hidden = true;
       button.setAttribute('aria-label', "What's new");
       lastFocus = document.activeElement;
@@ -172,4 +185,4 @@ export function mountWhatsNew({
   };
 }
 
-export { SEEN_STORAGE_KEY, SNAPSHOT_STORAGE_KEY };
+export { LATEST_SEEN_STORAGE_KEY, SEEN_STORAGE_KEY, SNAPSHOT_STORAGE_KEY };

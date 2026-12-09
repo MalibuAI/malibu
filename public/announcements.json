@@ -1,23 +1,35 @@
 {
-  "updated_at": "2026-12-08",
+  "updated_at": "2026-12-09",
   "items": [
     {
-      "id": "deepseek-v41-tee-2026-12",
-      "badge": "NEW",
-      "text": "DeepSeek V4.1 Flash Uncensored on Intel TDX & NVIDIA TEE ($0.29 in / $1.19 out per 1M)",
-      "href": "/console/?model=deepseek%2Fdeepseek-v4.1-flash-uncensored-tee"
+      "id": "deepseek-v41-flash-plans-2026-12-09",
+      "badge": "PRICING",
+      "text": "DeepSeek V4.1 Flash at $0.014/$0.105 per 1M (95% off DeepSeek $0.30/$1.20 API, 24/7) on Malibu Plans: deposit $19, keep 100% as credits",
+      "href": "/plans/"
     },
     {
-      "id": "glm53-uncensored-2026-12",
-      "badge": "LIVE",
-      "text": "52+ uncensored & frontier models live on Malibu Router, plus 1M free tokens/day on standard pool",
+      "id": "malibu-plans-live-2026-12-09",
+      "badge": "NEW",
+      "text": "Malibu Plans are live: $9 Starter & $19 Builder ($0 effective fee, 100% stays as non-expiring credits across 52+ models)",
+      "href": "/plans/"
+    },
+    {
+      "id": "glm-53-flash-free-pool-2026-12-09",
+      "badge": "MODEL",
+      "text": "1M free tokens/day on GLM-5.3-Flash Uncensored (no card required)",
+      "href": "/console/"
+    },
+    {
+      "id": "uncensored-tee-models-2026-12-09",
+      "badge": "MODEL",
+      "text": "DeepSeek V4.1 Flash Uncensored & Qwen4-35B Uncensored on Intel TDX & NVIDIA TEEs",
       "href": "/models/"
     },
     {
-      "id": "malibu-mac-app-2026-12",
-      "badge": "MAC APP",
-      "text": "Malibu for Mac: local AI (Chat, Swarms, Models) & join the network as a node",
-      "href": "/#app-tour"
+      "id": "affiliate-base-usdc-2026-12-09",
+      "badge": "UPGRADE",
+      "text": "Earn up to 20% lifetime commission in Base USDC (+10% first-deposit bonus for referrals)",
+      "href": "/affiliate/"
     }
   ]
 }
