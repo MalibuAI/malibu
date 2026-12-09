@@ -4,13 +4,18 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import {
+  buildShareToXUrl,
+  displayNodeName,
   filterGenesisNodes,
   formatCompactCount,
   formatPoints,
+  formatRankDelta,
   formatTokRate,
   formatUSDC,
   genesisErrorView,
   normalizeGenesisPayload,
+  normalizeHighlights,
+  shouldShowUsdcBucket,
 } from '../src/network-genesis.mjs';
 
 const SAMPLE_PAYLOAD = {
@@ -125,10 +130,171 @@ test('format helpers display USDC, points, rates, and counts cleanly', () => {
   assert.equal(formatCompactCount(1_250_000), '1.25M');
 });
 
+test('normalizeGenesisPayload parses display_handle, x_handle, rank_delta_24h, race, and highlights', () => {
+  const payload = {
+    ...SAMPLE_PAYLOAD,
+    sprint: {
+      name: 'Week 1 Sprint',
+      starts_at: '2026-12-08T00:00:00Z',
+      ends_at: '2026-12-15T00:00:00Z',
+      prize_pool_usdc: 250,
+      prizes_usdc: [125, 75, 50],
+    },
+    nodes: [
+      {
+        ...SAMPLE_PAYLOAD.nodes[0],
+        display_handle: 'malibu-studio',
+        x_handle: '@malibu_builder',
+        rank_delta_24h: 2,
+        medal_tier: 'grandmaster',
+      },
+      {
+        ...SAMPLE_PAYLOAD.nodes[1],
+        display_handle: '',
+        x_handle: 'rtx_runner',
+        rank_delta_24h: -1,
+        medal_tier: 'contributor',
+      },
+    ],
+    race: {
+      days: ['2026-12-08', '2026-12-09'],
+      lines: [
+        {
+          handle: 'node-aaa11111',
+          display_handle: 'malibu-studio',
+          hardware_class: 'apple_silicon',
+          gpu_tier: 'Apple M4 Max · 128 GB',
+          rank_now: 1,
+          best_rank: 1,
+          days_at_top: 2,
+          points: [2.1, 4.9],
+        },
+        {
+          handle: 'node-bbb22222',
+          hardware_class: 'nvidia',
+          gpu_tier: 'NVIDIA RTX 4090 · 24 GB',
+          rank_now: 2,
+          best_rank: 2,
+          days_at_top: 0,
+          points: [1.5, 3.06],
+        },
+      ],
+    },
+    highlights: {
+      fastest_live: [
+        { handle: 'node-bbb22222', live_tok_s: 94.8, online: true },
+      ],
+      heaviest_rigs: [
+        { handle: 'node-aaa11111', display_handle: 'malibu-studio', ram_gb: 128, online: true },
+      ],
+      top_tokens_24h: [
+        { handle: 'node-aaa11111', tokens_24h: 3000 },
+      ],
+      top_apple_silicon: [
+        { handle: 'node-aaa11111', genesis_points: 4.9 },
+      ],
+      top_nvidia: [
+        { handle: 'node-bbb22222', genesis_points: 3.06 },
+      ],
+    },
+  };
+
+  const view = normalizeGenesisPayload(payload, { nowMs: Date.parse('2026-12-07T12:00:10Z') });
+  assert.equal(view.nodes[0].displayHandle, 'malibu-studio');
+  assert.equal(view.nodes[0].xHandle, 'malibu_builder');
+  assert.equal(view.nodes[0].rankDelta24h, 2);
+  assert.equal(view.nodes[1].displayHandle, '');
+  assert.equal(view.nodes[1].xHandle, 'rtx_runner');
+  assert.equal(view.nodes[1].rankDelta24h, -1);
+
+  assert.equal(view.race.days.length, 2);
+  assert.equal(view.race.lines.length, 2);
+  assert.equal(view.race.lines[0].displayHandle, 'malibu-studio');
+  assert.equal(view.race.lines[0].bestRank, 1);
+  assert.equal(view.race.lines[0].daysAtTop, 2);
+  assert.deepEqual(view.race.lines[0].points, [2.1, 4.9]);
+
+  assert.equal(view.highlights.fastestLive[0].handle, 'node-bbb22222');
+  assert.equal(view.highlights.heaviestRigs[0].displayHandle, 'malibu-studio');
+  assert.equal(view.highlights.topAppleSilicon[0].handle, 'node-aaa11111');
+  assert.equal(view.highlights.topNvidia[0].handle, 'node-bbb22222');
+});
+
+test('normalizeHighlights derives categories from nodes when server highlights are omitted', () => {
+  const view = normalizeGenesisPayload(SAMPLE_PAYLOAD, { nowMs: Date.parse('2026-12-07T12:00:10Z') });
+  assert.equal(view.race, null);
+  assert.equal(view.highlights.fastestLive[0].handle, 'node-bbb22222');
+  assert.equal(view.highlights.heaviestRigs[0].handle, 'node-aaa11111');
+  assert.equal(view.highlights.topTokens24h.length, 2);
+  assert.equal(view.highlights.topAppleSilicon[0].handle, 'node-aaa11111');
+  assert.equal(view.highlights.topNvidia[0].handle, 'node-bbb22222');
+
+  const derived = normalizeHighlights(null, view.nodes);
+  assert.equal(derived.fastestLive[0].liveTokS, 94.8);
+  assert.equal(derived.heaviestRigs[0].ramGb, 128);
+});
+
+test('displayNodeName, shouldShowUsdcBucket, formatRankDelta, and buildShareToXUrl work as specified', () => {
+  assert.equal(displayNodeName({ handle: 'node-aaa11111', displayHandle: 'malibu-studio' }), 'malibu-studio');
+  assert.equal(displayNodeName({ handle: 'node-bbb22222', displayHandle: '' }), 'node-bbb22222');
+
+  assert.equal(shouldShowUsdcBucket('$0', 0), false);
+  assert.equal(shouldShowUsdcBucket('<$1', null), false);
+  assert.equal(shouldShowUsdcBucket('<$10', null), false);
+  assert.equal(shouldShowUsdcBucket('$1-$10', 1.25), false);
+  assert.equal(shouldShowUsdcBucket('$10-$100', null), true);
+  assert.equal(shouldShowUsdcBucket('$100-$1K', null), true);
+  assert.equal(shouldShowUsdcBucket('$1K-$10K', null), true);
+  assert.equal(shouldShowUsdcBucket('$1K+', null), true);
+  assert.equal(shouldShowUsdcBucket('$10K+', null), true);
+  assert.equal(shouldShowUsdcBucket('<$10', 10), true);
+  assert.equal(shouldShowUsdcBucket('', 25.5), true);
+
+  assert.deepEqual(formatRankDelta(2), { text: '▲ +2', dir: 'up' });
+  assert.deepEqual(formatRankDelta(-1), { text: '▼ -1', dir: 'down' });
+  assert.equal(formatRankDelta(0), null);
+  assert.equal(formatRankDelta(null), null);
+  assert.equal(formatRankDelta(undefined), null);
+
+  const shareUrl = buildShareToXUrl(
+    {
+      handle: 'node-aaa11111',
+      displayHandle: 'malibu-studio',
+      gpuTier: 'Apple M4 Max · 128 GB',
+      genesisBadge: '2x_genesis',
+      genesisSlot: 1,
+      multiplier: 2,
+      liveTokS: 62.4,
+    },
+    1,
+    { name: 'Week 1 Sprint' },
+  );
+  assert.ok(shareUrl.startsWith('https://x.com/intent/tweet?text='));
+  const decoded = decodeURIComponent(shareUrl);
+  assert.match(decoded, /#1/);
+  assert.match(decoded, /malibu-studio/);
+  assert.match(decoded, /Apple M4 Max · 128 GB/);
+  assert.match(decoded, /2× Genesis #1/);
+  assert.match(decoded, /https:\/\/malibu\.tech\/network\/#genesis-leaderboard/);
+});
+
 test('network/index.html renders Genesis leaderboard & onboarding without forbidden or ROI copy', () => {
   const html = readFileSync(join(process.cwd(), 'network', 'index.html'), 'utf8');
   assert.match(html, /id="genesis-leaderboard"/);
   assert.match(html, /id="join-genesis"/);
+  assert.match(html, /data-genesis-countdown/);
+  assert.match(html, /data-genesis-window="weekly"/);
+  assert.match(html, /data-genesis-window="all"/);
+  assert.match(html, /data-genesis-podium/);
+  assert.match(html, /data-genesis-highlights/);
+  assert.match(html, /data-genesis-race-card/);
+  assert.match(html, /data-genesis-race-svg/);
+  assert.match(html, /data-genesis-race-legend/);
+  assert.match(html, /data-genesis-search/);
+  assert.match(html, /data-genesis-my-node/);
+  assert.match(html, /genesis-s1-v3/);
+  assert.match(html, /25–150 pts/);
+  assert.match(html, /Apple 8 GB\+ \(32 GB\+ rec\.\) \/ NVIDIA 16 GB\+/);
   assert.match(html, /malibu-connector/);
   assert.match(html, /https:\/\/coordinator\.malibu\.tech/);
   assert.doesNotMatch(html, /\b(macprovider|streamvc|passive income|guaranteed yield|guaranteed return|ROI)\b/i);

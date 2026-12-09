@@ -10,15 +10,20 @@ import {
   sumTokens,
 } from './network-daily.mjs';
 import {
+  buildShareToXUrl,
+  displayNodeName,
   filterGenesisNodes,
   formatCompactCount,
   formatPoints,
+  formatRankDelta,
   formatSprintCountdown,
   formatTokRate,
   formatUSDC,
   genesisErrorView,
   hardwareClassLabel,
   normalizeGenesisPayload,
+  normalizeHighlights,
+  shouldShowUsdcBucket,
 } from './network-genesis.mjs';
 import { mergeRouterStats } from './network-router.mjs';
 
@@ -1123,16 +1128,23 @@ if (els.refresh) {
 const genesisEls = {
   panel: document.querySelector('[data-genesis-panel]'),
   countdown: document.querySelector('[data-genesis-countdown]'),
-  slots: document.querySelector('[data-genesis-metric="slots"]'),
+  slots: Array.from(document.querySelectorAll('[data-genesis-metric="slots"]')),
+  online: document.querySelector('[data-genesis-metric="online"]'),
   split: document.querySelector('[data-genesis-metric="split"]'),
-  onlineSub: document.querySelector('[data-genesis-metric="online_sub"]'),
   tokens: document.querySelector('[data-genesis-metric="tokens"]'),
-  tokens24hSub: document.querySelector('[data-genesis-metric="tokens_24h_sub"]'),
+  tokens24h: document.querySelector('[data-genesis-metric="tokens24h"]'),
   usdc: document.querySelector('[data-genesis-metric="usdc"]'),
+  usdcCard: document.querySelector('[data-genesis-usdc-card]'),
+  prizePool: document.querySelector('[data-genesis-metric="prize_pool"]'),
   pointsSub: document.querySelector('[data-genesis-metric="points_sub"]'),
   podium: document.querySelector('[data-genesis-podium]'),
+  highlights: document.querySelector('[data-genesis-highlights]'),
+  raceCard: document.querySelector('[data-genesis-race-card]'),
+  raceSvg: document.querySelector('[data-genesis-race-svg]'),
+  raceLegend: document.querySelector('[data-genesis-race-legend]'),
+  raceMeta: document.querySelector('[data-genesis-race-meta]'),
   searchInput: document.querySelector('[data-genesis-search]'),
-  myNodeReadout: document.querySelector('[data-genesis-mynode-readout]'),
+  myNodeReadout: document.querySelector('[data-genesis-my-node], [data-genesis-mynode-readout]'),
   status: document.querySelector('[data-genesis-status]'),
   tableWrap: document.querySelector('[data-genesis-table-wrap]'),
   tbody: document.querySelector('[data-genesis-tbody]'),
@@ -1154,6 +1166,27 @@ let latestGenesisView = null;
 let selectedGenesisFilter = 'all';
 let selectedGenesisWindow = 'weekly';
 let genesisSearchQuery = '';
+let pinnedRaceHandle = null;
+let hoveredRaceHandle = null;
+
+const RACE_COLORS = [
+  '#FFC629',
+  '#F76B57',
+  '#4BB8D0',
+  '#60AB9A',
+  '#FFB347',
+  '#A594F9',
+  '#E87EA1',
+  '#7CE8FF',
+  '#B5E48C',
+  '#F4A261',
+];
+
+const MEDAL_LABELS = {
+  grandmaster: 'Grandmaster',
+  master: 'Master',
+  contributor: 'Contributor',
+};
 
 function escHtml(v) {
   return String(v ?? '')
@@ -1174,6 +1207,53 @@ function nodePointsForWindow(node) {
   return selectedGenesisWindow === 'weekly' ? node.weeklyPoints : node.genesisPoints;
 }
 
+function sanitizeXHandle(xHandle) {
+  const clean = String(xHandle || '').trim().replace(/^@+/, '');
+  return /^[A-Za-z0-9_]{1,15}$/.test(clean) ? clean : '';
+}
+
+function renderXHandleLinkHtml(xHandle) {
+  const clean = sanitizeXHandle(xHandle);
+  if (!clean) return '';
+  return `<a href="https://x.com/${encodeURIComponent(clean)}" target="_blank" rel="noopener noreferrer" class="net-x-handle">@${escHtml(clean)}</a>`;
+}
+
+function renderMedalPillHtml(medalTier) {
+  const key = String(medalTier || '').toLowerCase();
+  const label = MEDAL_LABELS[key];
+  if (!label) return '';
+  return `<span class="net-medal-pill net-medal-${key}">${label}</span>`;
+}
+
+function renderRankDeltaHtml(delta) {
+  const info = formatRankDelta(delta);
+  if (!info) return '';
+  return `<span class="net-rank-delta is-${info.dir}" title="24h rank change">${escHtml(info.text)}</span>`;
+}
+
+function renderShareActionsHtml(node, rank, sprint) {
+  const xUrl = buildShareToXUrl(node, rank, sprint);
+  return `<div class="net-share-actions">
+    <a href="${escHtml(xUrl)}" target="_blank" rel="noopener noreferrer" class="net-share-x-btn" title="Share rank on X">Share on X</a>
+    <button type="button" class="net-share-rig-btn" data-share-handle="${escHtml(node.handle)}" data-share-rank="${escHtml(rank)}" title="Download Rig Card PNG">Rig PNG</button>
+  </div>`;
+}
+
+function matchesGenesisSearch(node, query) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return false;
+  const qClean = q.replace(/^@+/, '');
+  const handle = String(node.handle || '').toLowerCase();
+  const display = String(node.displayHandle || '').toLowerCase();
+  const x = String(node.xHandle || '').toLowerCase();
+  return handle.includes(q) || (display && display.includes(q)) || (qClean && x && x.includes(qClean));
+}
+
+function updateGenesisCountdown() {
+  if (!genesisEls.countdown || !latestGenesisView?.sprint) return;
+  genesisEls.countdown.textContent = `${latestGenesisView.sprint.name} · ${formatSprintCountdown(latestGenesisView.sprint.endsAt)}`;
+}
+
 function downloadRigCardPng(node, rank) {
   const canvas = document.createElement('canvas');
   canvas.width = 1200;
@@ -1191,17 +1271,33 @@ function downloadRigCardPng(node, rank) {
   ctx.lineWidth = 3;
   ctx.strokeRect(36, 36, 1128, 603);
 
+  const isGenesis = node.genesisBadge === '2x_genesis' || node.multiplier >= 2;
+  const headerBadges = [
+    'MALIBU HARDWARE BENCH · SEASON 1',
+    isGenesis ? (node.genesisSlot > 0 ? `2× GENESIS #${node.genesisSlot}` : '2× GENESIS') : '',
+    MEDAL_LABELS[String(node.medalTier || '').toLowerCase()] ? MEDAL_LABELS[String(node.medalTier).toLowerCase()].toUpperCase() : '',
+  ].filter(Boolean).join(' · ');
+
   ctx.fillStyle = '#FFC629';
   ctx.font = '600 22px "JetBrains Mono", monospace';
-  ctx.fillText('MALIBU HARDWARE BENCH · SEASON 1 · WEEK 1 $250 SPRINT', 72, 96);
+  ctx.fillText(headerBadges, 72, 96);
 
+  const name = displayNodeName(node) || node.handle;
+  const cleanX = sanitizeXHandle(node.xHandle);
+  const titleText = `#${rank}  ${name}`;
+  const titleSize = titleText.length > 22 ? 60 : titleText.length > 16 ? 70 : 82;
   ctx.fillStyle = '#FAFBFF';
-  ctx.font = '700 84px "Hanken Grotesk", sans-serif';
-  ctx.fillText(`#${rank}  ${node.handle}`, 72, 200);
+  ctx.font = `700 ${titleSize}px "Hanken Grotesk", sans-serif`;
+  ctx.fillText(titleText, 72, 196);
 
+  const subParts = [
+    cleanX ? `@${cleanX}` : '',
+    node.gpuTier,
+    node.warmModel ? shortModelName(node.warmModel) : '',
+  ].filter(Boolean).join('  ·  ');
   ctx.fillStyle = '#4BB8D0';
-  ctx.font = '500 34px "Hanken Grotesk", sans-serif';
-  ctx.fillText(`${node.gpuTier}${node.warmModel ? '  ·  ' + shortModelName(node.warmModel) : ''}`, 72, 265);
+  ctx.font = '500 30px "Hanken Grotesk", sans-serif';
+  ctx.fillText(subParts, 72, 260);
 
   const pts = nodePointsForWindow(node);
   const stats = [
@@ -1224,33 +1320,296 @@ function downloadRigCardPng(node, rank) {
 
   ctx.fillStyle = 'rgba(250, 251, 255, 0.72)';
   ctx.font = '500 24px "JetBrains Mono", monospace';
-  ctx.fillText('malibu.tech/network  ·  Uncensored AI Router on Apple Silicon & NVIDIA', 72, 590);
+  ctx.fillText('malibu.tech/network/#genesis-leaderboard  ·  Apple Silicon & NVIDIA', 72, 590);
 
+  const safeSlug = String(name).replace(/[^a-zA-Z0-9._-]+/g, '-').slice(0, 32) || node.handle;
   const link = document.createElement('a');
-  link.download = `malibu-rig-${node.handle}-rank${rank}.png`;
+  link.download = `malibu-rig-${safeSlug}-rank${rank}.png`;
   link.href = canvas.toDataURL('image/png');
   link.click();
 }
 
-function renderGenesisRowHtml(n, rank) {
+function paintGenesisHighlights(view) {
+  const host = genesisEls.highlights;
+  if (!host) return;
+  const highlights = view?.highlights || normalizeHighlights(null, view?.nodes || []);
+  const cards = [
+    {
+      title: 'Fastest Live',
+      kicker: 'tok/s',
+      items: highlights.fastestLive || [],
+      metricFn: (item) => formatTokRate(item.liveTokS),
+      subFn: (item) => item.gpuTier,
+    },
+    {
+      title: 'Heaviest Rigs Online',
+      kicker: 'Memory',
+      items: highlights.heaviestRigs || [],
+      metricFn: (item) => (item.ramGb > 0 ? `${item.ramGb} GB` : '—'),
+      subFn: (item) => item.gpuTier,
+    },
+    {
+      title: 'Top 24h Volume',
+      kicker: 'Tokens',
+      items: highlights.topTokens24h || [],
+      metricFn: (item) => `${formatCompactCount(item.tokens24h)} tok`,
+      subFn: (item) => item.gpuTier,
+    },
+    {
+      title: 'Apple Silicon Leaders',
+      kicker: 'Points',
+      items: highlights.topAppleSilicon || [],
+      metricFn: (item) => `${formatPoints(nodePointsForWindow(item))} pts`,
+      subFn: (item) => item.gpuTier,
+    },
+    {
+      title: 'NVIDIA Leaders',
+      kicker: 'Points',
+      items: highlights.topNvidia || [],
+      metricFn: (item) => `${formatPoints(nodePointsForWindow(item))} pts`,
+      subFn: (item) => item.gpuTier,
+    },
+  ];
+
+  const anyItems = cards.some((c) => c.items.length > 0);
+  if (!anyItems) {
+    host.hidden = true;
+    host.innerHTML = '';
+    return;
+  }
+
+  host.hidden = false;
+  host.innerHTML = cards.map((card) => {
+    const rowsHtml = card.items.length > 0
+      ? `<ol class="net-highlight-list">${card.items.map((item, idx) => {
+          const name = displayNodeName(item);
+          const dotClass = item.online ? 'is-online' : 'is-offline';
+          return `<li class="net-highlight-row">
+            <span class="net-highlight-pos">#${idx + 1}</span>
+            <span class="net-genesis-dot ${dotClass}" aria-hidden="true"></span>
+            <div class="net-highlight-main">
+              <strong title="${escHtml(name)}">${escHtml(name)}</strong>
+              <span>${escHtml(card.subFn(item))}</span>
+            </div>
+            <span class="net-highlight-val">${escHtml(card.metricFn(item))}</span>
+          </li>`;
+        }).join('')}</ol>`
+      : '<div class="net-highlight-empty">Awaiting active nodes</div>';
+
+    return `<article class="net-highlight-card">
+      <div class="net-highlight-head">
+        <h4>${escHtml(card.title)}</h4>
+        <span>${escHtml(card.kicker)}</span>
+      </div>
+      ${rowsHtml}
+    </article>`;
+  }).join('');
+}
+
+function paintGenesisRaceChart(view) {
+  const card = genesisEls.raceCard;
+  const svg = genesisEls.raceSvg;
+  const legend = genesisEls.raceLegend;
+  const meta = genesisEls.raceMeta;
+  if (!card || !svg || !legend) return;
+
+  const race = view?.race;
+  if (!race || !Array.isArray(race.days) || !race.days.length || !Array.isArray(race.lines) || !race.lines.length) {
+    card.hidden = true;
+    return;
+  }
+
+  card.hidden = false;
+  const days = race.days;
+  const lines = race.lines;
+  const activeHandle = hoveredRaceHandle || pinnedRaceHandle;
+
+  const w = 760;
+  const h = 260;
+  const padL = 56;
+  const padR = 24;
+  const padT = 22;
+  const padB = 34;
+  const innerW = w - padL - padR;
+  const innerH = h - padT - padB;
+
+  const maxPts = Math.max(1, ...lines.flatMap((line) => (line.points || []).map((v) => Number(v) || 0)));
+  const ns = 'http://www.w3.org/2000/svg';
+  svg.replaceChildren();
+
+  const gridG = document.createElementNS(ns, 'g');
+  const gridSteps = 4;
+  for (let i = 0; i <= gridSteps; i++) {
+    const val = (maxPts / gridSteps) * (gridSteps - i);
+    const y = padT + (innerH / gridSteps) * i;
+    const rule = document.createElementNS(ns, 'line');
+    rule.setAttribute('x1', String(padL));
+    rule.setAttribute('x2', String(w - padR));
+    rule.setAttribute('y1', y.toFixed(1));
+    rule.setAttribute('y2', y.toFixed(1));
+    rule.setAttribute('stroke', i === gridSteps ? 'rgba(250, 251, 255, 0.16)' : 'rgba(250, 251, 255, 0.07)');
+    rule.setAttribute('stroke-width', '1');
+    gridG.appendChild(rule);
+
+    const lbl = document.createElementNS(ns, 'text');
+    lbl.setAttribute('x', String(padL - 8));
+    lbl.setAttribute('y', (y + 4).toFixed(1));
+    lbl.setAttribute('text-anchor', 'end');
+    lbl.setAttribute('class', 'net-race-axis-label');
+    lbl.textContent = val === 0 ? '0' : (val >= 1000 ? formatCompactCount(val) : String(Math.round(val)));
+    gridG.appendChild(lbl);
+  }
+
+  const dayCount = days.length;
+  const xAt = (idx) => (dayCount <= 1 ? padL + innerW / 2 : padL + (innerW / (dayCount - 1)) * idx);
+  const yAt = (val) => padT + innerH - (Math.max(0, Number(val) || 0) / maxPts) * innerH;
+
+  const dayStep = dayCount > 8 ? Math.ceil(dayCount / 7) : 1;
+  days.forEach((day, idx) => {
+    if (idx !== dayCount - 1 && idx % dayStep !== 0) return;
+    const lbl = document.createElementNS(ns, 'text');
+    lbl.setAttribute('x', xAt(idx).toFixed(1));
+    lbl.setAttribute('y', String(h - 10));
+    lbl.setAttribute('text-anchor', idx === 0 ? 'start' : idx === dayCount - 1 ? 'end' : 'middle');
+    lbl.setAttribute('class', 'net-race-axis-label');
+    lbl.textContent = formatDay(day);
+    gridG.appendChild(lbl);
+  });
+  svg.appendChild(gridG);
+
+  // Render non-active lines first, active line on top.
+  const ordered = lines.map((line, idx) => ({
+    line,
+    color: RACE_COLORS[idx % RACE_COLORS.length],
+    isActive: activeHandle ? line.handle === activeHandle : false,
+  }));
+  ordered.sort((a, b) => Number(a.isActive) - Number(b.isActive));
+
+  for (const { line, color, isActive } of ordered) {
+    const pts = Array.isArray(line.points) ? line.points : [];
+    if (!pts.length) continue;
+    const coords = pts.map((v, idx) => ({
+      x: xAt(Math.min(idx, dayCount - 1)),
+      y: yAt(v),
+    }));
+    const d = coords.map((p, idx) => `${idx === 0 ? 'M' : 'L'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+    const g = document.createElementNS(ns, 'g');
+    const dimmed = Boolean(activeHandle && !isActive);
+    const opacity = dimmed ? '0.18' : (isActive ? '1' : (line.rankNow <= 3 ? '0.95' : '0.68'));
+    const width = isActive ? '3.5' : (line.rankNow <= 3 ? '2.6' : '1.75');
+
+    const title = document.createElementNS(ns, 'title');
+    const name = displayNodeName(line);
+    title.textContent = `#${line.rankNow} ${name} · Best #${line.bestRank} · ${line.daysAtTop}d at #1`;
+    g.appendChild(title);
+
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', d);
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', color);
+    path.setAttribute('stroke-width', width);
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+    path.setAttribute('opacity', opacity);
+    g.appendChild(path);
+
+    const lastPt = coords[coords.length - 1];
+    const dot = document.createElementNS(ns, 'circle');
+    dot.setAttribute('cx', lastPt.x.toFixed(1));
+    dot.setAttribute('cy', lastPt.y.toFixed(1));
+    dot.setAttribute('r', isActive ? '5' : (line.rankNow <= 3 ? '3.5' : '2.5'));
+    dot.setAttribute('fill', color);
+    dot.setAttribute('opacity', opacity);
+    g.appendChild(dot);
+
+    svg.appendChild(g);
+  }
+
+  legend.innerHTML = lines.map((line, idx) => {
+    const color = RACE_COLORS[idx % RACE_COLORS.length];
+    const name = displayNodeName(line);
+    const pressed = pinnedRaceHandle === line.handle;
+    const active = activeHandle === line.handle;
+    return `<button type="button" class="net-race-pill${active ? ' is-active' : ''}" data-race-handle="${escHtml(line.handle)}" aria-pressed="${pressed ? 'true' : 'false'}">
+      <span class="net-race-pill-dot" style="background:${color};"></span>
+      <span>#${escHtml(line.rankNow)} ${escHtml(name)}</span>
+    </button>`;
+  }).join('');
+
+  if (meta) {
+    const activeLine = activeHandle ? lines.find((l) => l.handle === activeHandle) : null;
+    if (activeLine) {
+      const lastPts = activeLine.points?.length ? activeLine.points[activeLine.points.length - 1] : 0;
+      meta.textContent = `#${activeLine.rankNow} ${displayNodeName(activeLine)} · Best #${activeLine.bestRank} · ${activeLine.daysAtTop}d at #1 · ${formatPoints(lastPts)} pts`;
+    } else {
+      meta.textContent = `Top ${lines.length} contenders · Hover or click a pill to highlight`;
+    }
+  }
+}
+
+function renderGenesisRowHtml(n, rank, sprint, isMatched = false) {
   const statusDotClass = n.online ? 'is-online' : 'is-offline';
   const pts = nodePointsForWindow(n);
-  const prizeBadge = rank <= 3 && (n.online || pts > 0)
+  const prizeBadge = selectedGenesisWindow === 'weekly' && rank <= 3 && (n.online || pts > 0)
     ? `<span class="net-rank-prize">$${[125, 75, 50][rank - 1]}</span>`
     : '';
-  const servedDisplay = n.tokensTotal > 0 ? `${formatCompactCount(n.tokensTotal)} tok` : '—';
+  const deltaHtml = renderRankDeltaHtml(n.rankDelta24h);
+  const name = displayNodeName(n);
+  const xLinkHtml = renderXHandleLinkHtml(n.xHandle);
+  const genesisBadgeHtml = n.genesisBadge === '2x_genesis'
+    ? `<span class="net-genesis-badge" title="${n.genesisSlot > 0 ? `Permanent Genesis Slot #${n.genesisSlot}` : '2× Genesis Weight'}">2×</span>`
+    : '';
+  const medalHtml = renderMedalPillHtml(n.medalTier);
+  const statusLabel = n.online ? 'online' : escHtml(n.lastActiveBucket || 'offline');
+  const slotMeta = n.genesisSlot > 0 ? `Slot #${n.genesisSlot}` : `${n.multiplier}×`;
 
-  return `<tr data-node-handle="${escHtml(n.handle)}">
-    <td><span class="net-genesis-rank">#${escHtml(rank)}</span>${prizeBadge}</td>
+  const hwBadgeClass = n.hardwareClass === 'nvidia' ? 'net-hw-nvidia' : 'net-hw-apple';
+  const hwTag = hardwareClassLabel(n.hardwareClass);
+  const modelHtml = n.warmModel
+    ? `<div class="net-genesis-meta-sub">${escHtml(shortModelName(n.warmModel))}${n.slotsTotal > 0 ? ` · ${n.slotsFree}/${n.slotsTotal} free` : ''}</div>`
+    : '';
+
+  const speedDisplay = formatTokRate(n.liveTokS);
+  const servedDisplay = n.tokensTotal > 0 ? `${formatCompactCount(n.tokensTotal)} tok` : '—';
+  const tok24Sub = n.tokens24h > 0 ? `24h: ${formatCompactCount(n.tokens24h)}` : '';
+  const refHtml = n.referralBonusPoints > 0
+    ? `<div class="net-genesis-ref-sub">+${escHtml(formatPoints(n.referralBonusPoints))} ref</div>`
+    : '';
+
+  return `<tr data-node-handle="${escHtml(n.handle)}"${isMatched ? ' class="is-matched"' : ''}>
+    <td>
+      <div class="net-genesis-rank-cell">
+        <span class="net-genesis-rank">#${escHtml(rank)}</span>${prizeBadge}${deltaHtml}
+      </div>
+    </td>
     <td>
       <div class="net-genesis-node-cell">
         <span class="net-genesis-dot ${statusDotClass}" aria-hidden="true"></span>
-        <span class="net-genesis-handle">${escHtml(n.handle)}</span>
+        <span class="net-genesis-handle">${escHtml(name)}</span>
+        ${xLinkHtml}
+        ${genesisBadgeHtml}
+        ${medalHtml}
+      </div>
+      <div class="net-genesis-meta-sub">${escHtml(slotMeta)} · ${statusLabel}</div>
+    </td>
+    <td>
+      <div class="net-genesis-hw-cell">
+        <span class="net-hw-pill ${hwBadgeClass}">${escHtml(hwTag)}</span>
+        <span>${escHtml(n.gpuTier)}</span>
+      </div>
+      ${modelHtml}
+    </td>
+    <td>
+      <div class="net-mono">${escHtml(speedDisplay)}</div>
+      <div class="net-genesis-meta-sub">${escHtml(servedDisplay)}${tok24Sub ? ` · ${escHtml(tok24Sub)}` : ''}</div>
+    </td>
+    <td class="num">
+      <div class="net-genesis-pts-col">
+        <div class="net-genesis-pts">${escHtml(formatPoints(pts))}</div>
+        ${refHtml}
+        ${renderShareActionsHtml(n, rank, sprint)}
       </div>
     </td>
-    <td><span>${escHtml(n.gpuTier)}</span></td>
-    <td><span class="net-mono">${escHtml(servedDisplay)}</span></td>
-    <td class="num"><div class="net-genesis-pts">${escHtml(formatPoints(pts))}</div></td>
   </tr>`;
 }
 
@@ -1261,6 +1620,8 @@ function paintGenesisLeaderboard(view) {
     if (genesisEls.status) genesisEls.status.textContent = view?.error || 'Live leaderboard temporarily unavailable';
     if (genesisEls.tableWrap) genesisEls.tableWrap.hidden = true;
     if (genesisEls.podium) genesisEls.podium.hidden = true;
+    if (genesisEls.highlights) genesisEls.highlights.hidden = true;
+    if (genesisEls.raceCard) genesisEls.raceCard.hidden = true;
     if (genesisEls.empty) {
       genesisEls.empty.hidden = false;
       genesisEls.empty.textContent = 'Season 1 Hardware Bench feed could not be reached. Please refresh shortly.';
@@ -1269,18 +1630,25 @@ function paintGenesisLeaderboard(view) {
   }
 
   genesisEls.panel.dataset.state = view.freshness === 'stale' ? 'stale' : 'live';
-  if (genesisEls.countdown && view.sprint) {
-    genesisEls.countdown.textContent = `${view.sprint.name} · ${formatSprintCountdown(view.sprint.endsAt)}`;
-  }
+  updateGenesisCountdown();
 
   const sum = view.summary || {};
-  if (genesisEls.slots) genesisEls.slots.textContent = `${sum.genesisSlotsClaimed ?? 0} / ${sum.genesisSlotsTotal ?? 100}`;
-  if (genesisEls.split) genesisEls.split.textContent = `${sum.appleNodes ?? 0} · ${sum.nvidiaNodes ?? 0}`;
-  if (genesisEls.onlineSub) genesisEls.onlineSub.textContent = `${sum.nodesOnline ?? 0} online right now`;
+  const slotsText = `${sum.genesisSlotsClaimed ?? 0} / ${sum.genesisSlotsTotal ?? 100}`;
+  for (const slotEl of genesisEls.slots) {
+    slotEl.textContent = slotsText;
+  }
+  if (genesisEls.online) genesisEls.online.textContent = nfmt(sum.nodesOnline ?? 0);
+  if (genesisEls.split) genesisEls.split.textContent = `${sum.appleNodes ?? 0} Apple · ${sum.nvidiaNodes ?? 0} NVIDIA`;
   if (genesisEls.tokens) genesisEls.tokens.textContent = formatCompactCount(sum.tokensTotal ?? 0);
-  if (genesisEls.tokens24hSub) genesisEls.tokens24hSub.textContent = `24h: ${formatCompactCount(sum.tokens24h ?? 0)}`;
-  if (genesisEls.usdc) genesisEls.usdc.textContent = sum.usdcEarnedBucket || '$0';
+  if (genesisEls.tokens24h) genesisEls.tokens24h.textContent = formatCompactCount(sum.tokens24h ?? 0);
+  if (genesisEls.prizePool) genesisEls.prizePool.textContent = `$${view.sprint?.prizePoolUsdc ?? 250} USDC`;
   if (genesisEls.pointsSub) genesisEls.pointsSub.textContent = `Season 1 points: ${formatPoints(sum.totalGenesisPoints ?? 0)}`;
+
+  const showUsdc = shouldShowUsdcBucket(sum.usdcEarnedBucket, sum.usdcEarnedTotal);
+  if (genesisEls.usdcCard) genesisEls.usdcCard.hidden = !showUsdc;
+  if (genesisEls.usdc) {
+    genesisEls.usdc.textContent = showUsdc ? (sum.usdcEarnedBucket || formatUSDC(sum.usdcEarnedTotal)) : '—';
+  }
 
   let ranked = filterGenesisNodes(view.nodes, selectedGenesisFilter);
   if (selectedGenesisFilter !== 'speed') {
@@ -1293,20 +1661,21 @@ function paintGenesisLeaderboard(view) {
     });
   }
 
-  // Update "My Node" readout
+  let matchedHandle = null;
   if (genesisEls.myNodeReadout) {
-    const q = genesisSearchQuery.trim().toLowerCase();
+    const q = genesisSearchQuery.trim();
     if (!q) {
       const top1 = ranked[0];
       genesisEls.myNodeReadout.innerHTML = top1
-        ? `<strong>#1 to beat:</strong> <code>${escHtml(top1.handle)}</code> (${escHtml(top1.gpuTier)}) · <strong>${escHtml(formatPoints(nodePointsForWindow(top1)))} pts</strong>${top1.liveTokS > 0 ? ` · ${escHtml(formatTokRate(top1.liveTokS))}` : ''}`
-        : 'Enter your handle to see your rank and distance to Top 3 ($50+ USDC).';
+        ? `<strong>#1 to beat:</strong> <code>${escHtml(displayNodeName(top1))}</code> (${escHtml(top1.gpuTier)}) · <strong>${escHtml(formatPoints(nodePointsForWindow(top1)))} pts</strong>${top1.liveTokS > 0 ? ` · ${escHtml(formatTokRate(top1.liveTokS))}` : ''}`
+        : 'Enter your handle or @x_handle to see your rank and distance to Top 3 ($50+ USDC).';
     } else {
-      const idx = ranked.findIndex((n) => n.handle.toLowerCase().includes(q));
+      const idx = ranked.findIndex((n) => matchesGenesisSearch(n, q));
       if (idx === -1) {
         genesisEls.myNodeReadout.textContent = `No node matching "${genesisSearchQuery}" in this view.`;
       } else {
         const mine = ranked[idx];
+        matchedHandle = mine.handle;
         const myRank = idx + 1;
         const myPts = nodePointsForWindow(mine);
         let gapCopy = myRank <= 3
@@ -1316,7 +1685,7 @@ function paintGenesisLeaderboard(view) {
           const diff = Math.max(0, nodePointsForWindow(ranked[2]) - myPts);
           gapCopy = `${formatPoints(diff)} pts behind #3 ($50 USDC)`;
         }
-        genesisEls.myNodeReadout.innerHTML = `<strong>#${myRank} ${escHtml(mine.handle)}</strong> · ${escHtml(formatPoints(myPts))} pts · ${escHtml(gapCopy)} <button type="button" class="net-share-rig-btn" data-share-handle="${escHtml(mine.handle)}" data-share-rank="${myRank}">Share Rig PNG</button>`;
+        genesisEls.myNodeReadout.innerHTML = `<strong>#${myRank} ${escHtml(displayNodeName(mine))}</strong> · ${escHtml(formatPoints(myPts))} pts · ${escHtml(gapCopy)} ${renderShareActionsHtml(mine, myRank, view.sprint)}`;
       }
     }
   }
@@ -1329,20 +1698,26 @@ function paintGenesisLeaderboard(view) {
       const prizes = view.sprint?.prizesUsdc || [125, 75, 50];
       const tiers = ['gold', 'silver', 'bronze'];
       genesisEls.podium.innerHTML = podiumNodes.map((n, i) => {
+        const rank = i + 1;
         const pts = nodePointsForWindow(n);
         const prizeTag = selectedGenesisWindow === 'weekly' && prizes[i]
           ? `<span class="net-podium-prize">$${prizes[i]} USDC</span>`
-          : `<span class="net-podium-prize">#${i + 1}</span>`;
+          : `<span class="net-podium-prize">#${rank}</span>`;
         const dotClass = n.online ? 'is-online' : 'is-offline';
+        const deltaHtml = renderRankDeltaHtml(n.rankDelta24h);
+        const xLinkHtml = renderXHandleLinkHtml(n.xHandle);
+        const medalHtml = renderMedalPillHtml(n.medalTier);
         return `<article class="net-podium-card net-podium-${tiers[i]}">
           <div class="net-podium-top">
-            <span class="net-podium-rank">#${i + 1}</span>
+            <span class="net-podium-rank">#${rank} ${deltaHtml}</span>
             ${prizeTag}
           </div>
           <div class="net-podium-handle">
             <span class="net-genesis-dot ${dotClass}" aria-hidden="true"></span>
-            <strong>${escHtml(n.handle)}</strong>
+            <strong>${escHtml(displayNodeName(n))}</strong>
+            ${xLinkHtml}
             ${n.genesisBadge === '2x_genesis' ? '<span class="net-genesis-badge">2×</span>' : ''}
+            ${medalHtml}
           </div>
           <div class="net-podium-hw">${escHtml(n.gpuTier)}</div>
           ${n.warmModel ? `<div class="net-podium-model">${escHtml(shortModelName(n.warmModel))}</div>` : ''}
@@ -1353,7 +1728,7 @@ function paintGenesisLeaderboard(view) {
           </div>
           <div class="net-podium-foot">
             <span>${n.online ? 'Live now' : escHtml(n.lastActiveBucket || 'Offline')}</span>
-            <button type="button" class="net-share-rig-btn" data-share-handle="${escHtml(n.handle)}" data-share-rank="${i + 1}">Share Rig →</button>
+            ${renderShareActionsHtml(n, rank, view.sprint)}
           </div>
         </article>`;
       }).join('');
@@ -1361,6 +1736,9 @@ function paintGenesisLeaderboard(view) {
       genesisEls.podium.hidden = true;
     }
   }
+
+  paintGenesisHighlights(view);
+  paintGenesisRaceChart(view);
 
   const activeRows = ranked.filter((n) => n.online || nodePointsForWindow(n) > 0 || n.tokensTotal > 0);
   const standbyRows = ranked.filter((n) => !(n.online || nodePointsForWindow(n) > 0 || n.tokensTotal > 0));
@@ -1386,7 +1764,9 @@ function paintGenesisLeaderboard(view) {
   if (genesisEls.empty) genesisEls.empty.hidden = true;
   if (genesisEls.tableWrap) genesisEls.tableWrap.hidden = activeRows.length === 0;
   if (genesisEls.tbody) {
-    genesisEls.tbody.innerHTML = activeRows.map((n, i) => renderGenesisRowHtml(n, i + 1)).join('');
+    genesisEls.tbody.innerHTML = activeRows
+      .map((n, i) => renderGenesisRowHtml(n, i + 1, view.sprint, matchedHandle === n.handle))
+      .join('');
   }
   if (genesisEls.standbyWrap && genesisEls.standbyToggle && genesisEls.standbyTbody) {
     if (standbyRows.length > 0) {
@@ -1396,7 +1776,7 @@ function paintGenesisLeaderboard(view) {
         ? `Hide ${standbyRows.length} standby nodes`
         : `Show ${standbyRows.length} offline standby nodes`;
       genesisEls.standbyTbody.innerHTML = standbyRows
-        .map((n, i) => renderGenesisRowHtml(n, activeRows.length + i + 1))
+        .map((n, i) => renderGenesisRowHtml(n, activeRows.length + i + 1, view.sprint, matchedHandle === n.handle))
         .join('');
     } else {
       genesisEls.standbyWrap.hidden = true;
@@ -1469,6 +1849,31 @@ function bindGenesisControls() {
     });
   }
 
+  if (genesisEls.raceLegend) {
+    genesisEls.raceLegend.addEventListener('click', (ev) => {
+      const btn = ev.target && ev.target.closest ? ev.target.closest('[data-race-handle]') : null;
+      if (!btn || !latestGenesisView) return;
+      const handle = btn.dataset.raceHandle || null;
+      pinnedRaceHandle = pinnedRaceHandle === handle ? null : handle;
+      paintGenesisRaceChart(latestGenesisView);
+    });
+    genesisEls.raceLegend.addEventListener('mouseover', (ev) => {
+      const btn = ev.target && ev.target.closest ? ev.target.closest('[data-race-handle]') : null;
+      if (!btn || !latestGenesisView) return;
+      const handle = btn.dataset.raceHandle || null;
+      if (hoveredRaceHandle !== handle) {
+        hoveredRaceHandle = handle;
+        paintGenesisRaceChart(latestGenesisView);
+      }
+    });
+    genesisEls.raceLegend.addEventListener('mouseleave', () => {
+      if (hoveredRaceHandle !== null && latestGenesisView) {
+        hoveredRaceHandle = null;
+        paintGenesisRaceChart(latestGenesisView);
+      }
+    });
+  }
+
   if (genesisEls.panel) {
     genesisEls.panel.addEventListener('click', (ev) => {
       const btn = ev.target && ev.target.closest ? ev.target.closest('[data-share-handle]') : null;
@@ -1510,6 +1915,7 @@ function bindGenesisControls() {
 }
 
 setInterval(updateUpdatedLabel, 15000);
+setInterval(updateGenesisCountdown, 30000);
 
 bindGrowthWindows();
 bindLivePanel();

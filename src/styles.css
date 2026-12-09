@@ -5099,9 +5099,16 @@ body.has-news-banner .legal-hero {
 
 .net-genesis-summary {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 14px;
   margin-bottom: 18px;
+}
+
+.net-card[hidden],
+.net-podium-grid[hidden],
+.net-highlights-grid[hidden],
+.net-race-card[hidden] {
+  display: none !important;
 }
 
 .net-genesis-card-note {
@@ -5766,7 +5773,17 @@ body.has-news-banner .legal-hero {
   font-weight: 600;
 }
 
-.net-share-rig-btn {
+.net-share-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.net-share-rig-btn,
+.net-share-x-btn {
+  display: inline-flex;
+  align-items: center;
   padding: 4px 10px;
   border-radius: 9999px;
   border: 1px solid rgba(75, 184, 208, 0.42);
@@ -5775,11 +5792,263 @@ body.has-news-banner .legal-hero {
   font-family: 'JetBrains Mono', monospace;
   font-size: 10.5px;
   font-weight: 500;
+  text-decoration: none;
   cursor: pointer;
 }
-.net-share-rig-btn:hover {
+.net-share-rig-btn:hover,
+.net-share-x-btn:hover {
   background: rgba(75, 184, 208, 0.22);
   color: #FAFBFF;
+}
+.net-share-x-btn {
+  border-color: rgba(255, 198, 41, 0.42);
+  background: rgba(255, 198, 41, 0.1);
+  color: #FFC629;
+}
+.net-share-x-btn:hover {
+  background: rgba(255, 198, 41, 0.22);
+  color: #FAFBFF;
+}
+
+.net-genesis-rank-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.net-rank-delta {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 9999px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+}
+.net-rank-delta.is-up {
+  background: rgba(96, 171, 154, 0.18);
+  color: #8DE0CC;
+}
+.net-rank-delta.is-down {
+  background: rgba(247, 107, 87, 0.18);
+  color: #FF9482;
+}
+
+.net-x-handle {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  color: #4BB8D0;
+  text-decoration: none;
+}
+.net-x-handle:hover {
+  text-decoration: underline;
+  color: #FAFBFF;
+}
+
+.net-medal-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.net-medal-grandmaster {
+  background: rgba(255, 198, 41, 0.18);
+  border: 1px solid rgba(255, 198, 41, 0.45);
+  color: #FFC629;
+}
+.net-medal-master {
+  background: rgba(75, 184, 208, 0.16);
+  border: 1px solid rgba(75, 184, 208, 0.4);
+  color: #7CE8FF;
+}
+.net-medal-contributor {
+  background: rgba(96, 171, 154, 0.16);
+  border: 1px solid rgba(96, 171, 154, 0.38);
+  color: #8DE0CC;
+}
+
+.net-genesis-pts-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.net-genesis-table tr.is-matched td {
+  background: rgba(255, 198, 41, 0.08);
+}
+
+/* Top-3 Multi-Category Highlights */
+.net-highlights-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 0 0 18px;
+}
+.net-highlight-card {
+  border-radius: 14px;
+  border: 1px solid rgba(250, 251, 255, 0.12);
+  background: rgba(12, 58, 69, 0.62);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.net-highlight-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.net-highlight-head h4 {
+  margin: 0;
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  color: #FAFBFF;
+}
+.net-highlight-head span {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(250, 251, 255, 0.54);
+}
+.net-highlight-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.net-highlight-row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.net-highlight-pos {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: #FFC629;
+}
+.net-highlight-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.net-highlight-main strong {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  font-weight: 500;
+  color: #FAFBFF;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.net-highlight-main span {
+  font-size: 11px;
+  color: rgba(250, 251, 255, 0.56);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.net-highlight-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #4BB8D0;
+  white-space: nowrap;
+}
+.net-highlight-empty {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: rgba(250, 251, 255, 0.48);
+}
+
+/* 7-Day Sprint Race Chart */
+.net-race-card {
+  border-radius: 18px;
+  border: 1px solid rgba(250, 251, 255, 0.12);
+  background: rgba(12, 58, 69, 0.72);
+  padding: 18px 20px;
+  margin-bottom: 18px;
+}
+.net-race-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.net-race-title {
+  margin: 4px 0 0;
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 20px;
+  font-weight: 500;
+  color: #FAFBFF;
+}
+.net-race-meta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  color: #FFC629;
+}
+.net-race-plot {
+  width: 100%;
+  overflow: hidden;
+}
+.net-race-plot svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.net-race-axis-label {
+  fill: rgba(250, 251, 255, 0.56);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+}
+.net-race-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.net-race-pill {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 9999px;
+  border: 1px solid rgba(250, 251, 255, 0.14);
+  background: rgba(20, 58, 69, 0.78);
+  color: rgba(250, 251, 255, 0.82);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  cursor: pointer;
+  transition: border-color 140ms var(--ease-ui), background-color 140ms var(--ease-ui), color 140ms var(--ease-ui);
+}
+.net-race-pill:hover,
+.net-race-pill.is-active,
+.net-race-pill[aria-pressed="true"] {
+  border-color: rgba(255, 198, 41, 0.6);
+  background: rgba(255, 198, 41, 0.14);
+  color: #FAFBFF;
+}
+.net-race-pill-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 
 .net-standby-wrap {
@@ -5807,6 +6076,10 @@ body.has-news-banner .legal-hero {
   .net-sprint-prizes { grid-template-columns: 1fr 1fr; }
   .net-podium-grid { grid-template-columns: 1fr; }
   .net-sprint-cta-col { align-items: flex-start; }
+  .net-highlights-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 560px) {
+  .net-highlights-grid { grid-template-columns: 1fr; }
 }
 
 /* Refuseless-style crisp modality badge */
