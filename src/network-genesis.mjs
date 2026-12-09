@@ -1,4 +1,11 @@
 const DEFAULT_SLOTS_TOTAL = 100;
+const SHOWABLE_USDC_BUCKETS = new Set([
+  '$10-$100',
+  '$100-$1K',
+  '$1K-$10K',
+  '$1K+',
+  '$10K+',
+]);
 
 function toNonNegNumber(value) {
   const n = Number(value);
@@ -7,6 +14,57 @@ function toNonNegNumber(value) {
 
 function toInt(value) {
   return Math.round(toNonNegNumber(value));
+}
+
+function toNullableSignedInt(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.trunc(n) : null;
+}
+
+function cleanXHandle(value) {
+  if (typeof value !== 'string') return '';
+  return value.trim().replace(/^@+/, '');
+}
+
+export function displayNodeName(node) {
+  if (!node || typeof node !== 'object') return '';
+  const display = typeof (node.displayHandle ?? node.display_handle) === 'string'
+    ? (node.displayHandle ?? node.display_handle).trim()
+    : '';
+  const handle = typeof node.handle === 'string' ? node.handle.trim() : '';
+  return display || handle;
+}
+
+export function shouldShowUsdcBucket(bucket, exactUsdc = null) {
+  if (exactUsdc !== null && exactUsdc !== undefined && exactUsdc !== '') {
+    const num = Number(exactUsdc);
+    if (Number.isFinite(num) && num >= 10) return true;
+  }
+  const normalized = typeof bucket === 'string' ? bucket.trim() : '';
+  return SHOWABLE_USDC_BUCKETS.has(normalized);
+}
+
+export function formatRankDelta(delta) {
+  const n = toNullableSignedInt(delta);
+  if (n === null || n === 0) return null;
+  if (n > 0) return { text: `▲ +${n}`, dir: 'up' };
+  return { text: `▼ ${n}`, dir: 'down' };
+}
+
+export function buildShareToXUrl(node, rank, sprint = null) {
+  const name = displayNodeName(node) || 'Malibu Node';
+  const r = toInt(rank || node?.rank) || 1;
+  const hw = typeof node?.gpuTier === 'string' && node.gpuTier.trim() ? ` (${node.gpuTier.trim()})` : '';
+  const isGenesis = node?.genesisBadge === '2x_genesis' || toInt(node?.multiplier) >= 2;
+  const slot = toInt(node?.genesisSlot);
+  const badge = isGenesis ? (slot > 0 ? ` · 2× Genesis #${slot}` : ' · 2× Genesis') : '';
+  const sprintName = sprint && typeof sprint.name === 'string' && sprint.name.trim()
+    ? ` in ${sprint.name.trim()}`
+    : ' on Malibu Season 1';
+  const speed = toNonNegNumber(node?.liveTokS) > 0 ? ` · ${formatTokRate(node.liveTokS)}` : '';
+  const text = `Ranked #${r}${sprintName} — ${name}${hw}${badge}${speed}. Live inference on Malibu: https://malibu.tech/network/#genesis-leaderboard`;
+  return `https://x.com/intent/tweet?text=${encodeURIComponent(text)}`;
 }
 
 export function formatUSDC(amount) {
@@ -53,6 +111,124 @@ export function hardwareClassLabel(hardwareClass) {
   return 'Verified Node';
 }
 
+function normalizeHighlightItem(item, nodesByHandle) {
+  if (!item || typeof item !== 'object') return null;
+  const handle = typeof item.handle === 'string' && item.handle.trim() ? item.handle.trim() : '';
+  const fallback = handle && nodesByHandle ? nodesByHandle.get(handle) : null;
+  const hardwareClass = item.hardwareClass || (
+    item.hardware_class === 'apple_silicon' || item.hardware_class === 'nvidia'
+      ? item.hardware_class
+      : (fallback?.hardwareClass || 'unknown')
+  );
+  const rawDisplay = item.displayHandle ?? item.display_handle ?? fallback?.displayHandle ?? '';
+  const rawX = item.xHandle ?? item.x_handle ?? fallback?.xHandle ?? '';
+  const rawGpu = item.gpuTier ?? item.gpu_tier ?? fallback?.gpuTier ?? '';
+  return {
+    handle: handle || fallback?.handle || '',
+    displayHandle: typeof rawDisplay === 'string' ? rawDisplay.trim() : '',
+    xHandle: cleanXHandle(rawX),
+    hardwareClass,
+    gpuTier: typeof rawGpu === 'string' && rawGpu.trim() ? rawGpu.trim() : hardwareClassLabel(hardwareClass),
+    ramGb: toInt(item.ramGb ?? item.ram_gb ?? fallback?.ramGb),
+    liveTokS: toNonNegNumber(item.liveTokS ?? item.live_tok_s ?? fallback?.liveTokS),
+    tokens24h: toInt(item.tokens24h ?? item.tokens_24h ?? fallback?.tokens24h),
+    tokensTotal: toInt(item.tokensTotal ?? item.tokens_total ?? fallback?.tokensTotal),
+    genesisPoints: toNonNegNumber(item.genesisPoints ?? item.genesis_points ?? fallback?.genesisPoints),
+    weeklyPoints: toNonNegNumber(
+      item.weeklyPoints ?? item.weekly_points ?? fallback?.weeklyPoints ?? item.genesisPoints ?? item.genesis_points,
+    ),
+    genesisBadge: item.genesisBadge || (item.genesis_badge === '2x_genesis' ? '2x_genesis' : fallback?.genesisBadge || ''),
+    warmModel: typeof (item.warmModel ?? item.warm_model ?? fallback?.warmModel) === 'string'
+      ? (item.warmModel ?? item.warm_model ?? fallback?.warmModel).trim()
+      : '',
+    online: item.online !== undefined ? Boolean(item.online) : Boolean(fallback?.online),
+  };
+}
+
+export function normalizeHighlights(rawHighlights, nodes = []) {
+  const list = Array.isArray(nodes) ? nodes : [];
+  const nodesByHandle = new Map(list.map((n) => [n.handle, n]));
+  const raw = rawHighlights && typeof rawHighlights === 'object' ? rawHighlights : null;
+
+  const pickList = (snakeKey, camelKey, deriveFn) => {
+    const serverArr = raw && (Array.isArray(raw[snakeKey]) ? raw[snakeKey] : Array.isArray(raw[camelKey]) ? raw[camelKey] : null);
+    if (serverArr) {
+      return serverArr
+        .map((item) => normalizeHighlightItem(item, nodesByHandle))
+        .filter((item) => item && item.handle)
+        .slice(0, 3);
+    }
+    return deriveFn(list).slice(0, 3);
+  };
+
+  return {
+    fastestLive: pickList('fastest_live', 'fastestLive', (arr) =>
+      arr
+        .filter((n) => n.online && n.liveTokS > 0)
+        .sort((a, b) => b.liveTokS - a.liveTokS || b.ramGb - a.ramGb)),
+    heaviestRigs: pickList('heaviest_rigs', 'heaviestRigs', (arr) =>
+      arr
+        .filter((n) => n.online && n.ramGb > 0)
+        .sort((a, b) => b.ramGb - a.ramGb || b.liveTokS - a.liveTokS)),
+    topTokens24h: pickList('top_tokens_24h', 'topTokens24h', (arr) =>
+      arr
+        .filter((n) => n.tokens24h > 0)
+        .sort((a, b) => b.tokens24h - a.tokens24h || b.tokensTotal - a.tokensTotal)),
+    topAppleSilicon: pickList('top_apple_silicon', 'topAppleSilicon', (arr) =>
+      arr
+        .filter((n) => n.hardwareClass === 'apple_silicon')
+        .sort((a, b) => b.genesisPoints - a.genesisPoints || b.ramGb - a.ramGb || b.tokensTotal - a.tokensTotal)),
+    topNvidia: pickList('top_nvidia', 'topNvidia', (arr) =>
+      arr
+        .filter((n) => n.hardwareClass === 'nvidia')
+        .sort((a, b) => b.genesisPoints - a.genesisPoints || b.ramGb - a.ramGb || b.tokensTotal - a.tokensTotal)),
+  };
+}
+
+function normalizeRace(rawRace, nodesByHandle) {
+  if (!rawRace || typeof rawRace !== 'object' || !Array.isArray(rawRace.days) || !Array.isArray(rawRace.lines)) {
+    return null;
+  }
+  const days = rawRace.days.map((d) => String(d)).filter(Boolean);
+  const lines = rawRace.lines
+    .filter((line) => line && typeof line === 'object')
+    .map((line, idx) => {
+      const handle = typeof line.handle === 'string' && line.handle.trim() ? line.handle.trim() : `node-${idx + 1}`;
+      const fallback = nodesByHandle.get(handle);
+      const hardwareClass = line.hardwareClass || (
+        line.hardware_class === 'apple_silicon' || line.hardware_class === 'nvidia'
+          ? line.hardware_class
+          : (fallback?.hardwareClass || 'unknown')
+      );
+      const rawDisplay = line.displayHandle ?? line.display_handle ?? fallback?.displayHandle ?? '';
+      const rawGpu = line.gpuTier ?? line.gpu_tier ?? fallback?.gpuTier ?? '';
+      const rawPts = Array.isArray(line.points)
+        ? line.points
+        : Array.isArray(line.daily_points)
+          ? line.daily_points
+          : Array.isArray(line.series)
+            ? line.series
+            : Array.isArray(line.values)
+              ? line.values
+              : [];
+      const rankNow = toInt(line.rankNow ?? line.rank_now) || idx + 1;
+      const bestRank = toInt(line.bestRank ?? line.best_rank) || rankNow;
+      return {
+        handle,
+        displayHandle: typeof rawDisplay === 'string' ? rawDisplay.trim() : '',
+        hardwareClass,
+        gpuTier: typeof rawGpu === 'string' && rawGpu.trim() ? rawGpu.trim() : hardwareClassLabel(hardwareClass),
+        rankNow,
+        bestRank,
+        daysAtTop: toInt(line.daysAtTop ?? line.days_at_top),
+        points: rawPts.map((v) => toNonNegNumber(v)),
+      };
+    });
+
+  if (!days.length || !lines.length) return null;
+  return { days, lines };
+}
+
 export function normalizeGenesisPayload(payload, { nowMs = Date.now() } = {}) {
   if (!payload || typeof payload !== 'object' || !Array.isArray(payload.nodes)) {
     return null;
@@ -75,6 +251,9 @@ export function normalizeGenesisPayload(payload, { nowMs = Date.now() } = {}) {
       return {
         rank: toInt(node.rank) || idx + 1,
         handle: typeof node.handle === 'string' && node.handle.trim() ? node.handle.trim() : `node-${idx + 1}`,
+        displayHandle: typeof node.display_handle === 'string' ? node.display_handle.trim() : '',
+        xHandle: cleanXHandle(node.x_handle),
+        rankDelta24h: toNullableSignedInt(node.rank_delta_24h),
         hardwareClass,
         gpuTier: typeof node.gpu_tier === 'string' && node.gpu_tier.trim()
           ? node.gpu_tier.trim()
@@ -111,6 +290,12 @@ export function normalizeGenesisPayload(payload, { nowMs = Date.now() } = {}) {
       };
     });
 
+  const nodesByHandle = new Map(nodes.map((n) => [n.handle, n]));
+  const rawUsdcTotal = rawSummary.usdc_earned_total;
+  const usdcEarnedTotal = rawUsdcTotal === null || rawUsdcTotal === undefined || rawUsdcTotal === ''
+    ? null
+    : toNonNegNumber(rawUsdcTotal);
+
   const summary = {
     genesisSlotsTotal: toInt(rawSummary.genesis_slots_total) || DEFAULT_SLOTS_TOTAL,
     genesisSlotsClaimed: toInt(rawSummary.genesis_slots_claimed),
@@ -120,6 +305,7 @@ export function normalizeGenesisPayload(payload, { nowMs = Date.now() } = {}) {
     nvidiaNodes: toInt(rawSummary.nvidia_nodes),
     tokens24h: toInt(rawSummary.tokens_24h),
     tokensTotal: toInt(rawSummary.tokens_total),
+    usdcEarnedTotal,
     usdcEarnedBucket: typeof rawSummary.usdc_earned_bucket === 'string' && rawSummary.usdc_earned_bucket.trim()
       ? rawSummary.usdc_earned_bucket.trim()
       : formatUSDC(toNonNegNumber(rawSummary.usdc_earned_total)),
@@ -145,6 +331,9 @@ export function normalizeGenesisPayload(payload, { nowMs = Date.now() } = {}) {
         prizesUsdc: [125, 75, 50],
       };
 
+  const race = normalizeRace(payload.race, nodesByHandle);
+  const highlights = normalizeHighlights(payload.highlights, nodes);
+
   return {
     status: 'success',
     freshness,
@@ -155,6 +344,8 @@ export function normalizeGenesisPayload(payload, { nowMs = Date.now() } = {}) {
     sprint,
     summary,
     nodes,
+    race,
+    highlights,
     methodology: payload.methodology && typeof payload.methodology === 'object' ? payload.methodology : null,
   };
 }
