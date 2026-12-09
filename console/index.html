@@ -694,7 +694,13 @@
         msg: 'This model does not support images. Switch to a vision model to send images.',
       };
     }
-    if (status === 413 || code === 'request_too_large') {
+    if (code === 'invalid_image_input') {
+      return {
+        kind: 'model',
+        msg: 'Image format or resolution is not supported by this model. Use PNG or JPEG under 1 MB per image.',
+      };
+    }
+    if (status === 413 || code === 'request_too_large' || code === 'request_body_too_large' || code === 'image_input_too_large') {
       return {
         kind: 'model',
         msg: 'Image payload is too large for the gateway. Try a smaller image or fewer attachments.',
@@ -866,8 +872,9 @@
 
   const MAX_PENDING_IMAGES = 4;
   const MAX_IMAGE_EDGE = 2048;
-  const TARGET_IMAGE_BYTES = 3 * 1024 * 1024;
-  const HARD_IMAGE_BYTES = Math.floor(3.5 * 1024 * 1024);
+  const TARGET_IMAGE_BYTES = 1024 * 1024;
+  const HARD_IMAGE_BYTES = 2 * 1024 * 1024;
+  const MAX_TOTAL_IMAGE_BYTES = 8 * 1024 * 1024;
   const ALLOWED_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 
   function isActiveModelVision() {
@@ -952,12 +959,14 @@
     const drawable = await loadDrawableImage(file);
     try {
       const needsResize = drawable.width > MAX_IMAGE_EDGE || drawable.height > MAX_IMAGE_EDGE;
-      if (!needsResize && file.size <= TARGET_IMAGE_BYTES) {
+      const needsTranscode = file.type === 'image/webp' || file.type === 'image/gif';
+      if (!needsResize && !needsTranscode && file.size <= TARGET_IMAGE_BYTES) {
         const dataUrl = await readFileAsDataUrl(file);
         return {
           id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
           name: file.name || 'image',
           dataUrl,
+          byteSize: Math.ceil(dataUrl.length * 0.75),
           mimeType: file.type,
         };
       }
@@ -968,18 +977,25 @@
       canvas.width = w;
       canvas.height = h;
       const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
       ctx.drawImage(drawable.source, 0, 0, w, h);
       let dataUrl = canvas.toDataURL('image/jpeg', 0.85);
       if (dataUrl.length * 0.75 > TARGET_IMAGE_BYTES) {
         dataUrl = canvas.toDataURL('image/jpeg', 0.70);
       }
-      if (dataUrl.length * 0.75 > HARD_IMAGE_BYTES) {
-        throw new Error(`"${file.name || 'Image'}" is still over 3.5 MB after resizing.`);
+      if (dataUrl.length * 0.75 > TARGET_IMAGE_BYTES) {
+        dataUrl = canvas.toDataURL('image/jpeg', 0.55);
+      }
+      const byteSize = Math.ceil(dataUrl.length * 0.75);
+      if (byteSize > HARD_IMAGE_BYTES) {
+        throw new Error(`"${file.name || 'Image'}" is still over 2 MB after resizing.`);
       }
       return {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         name: file.name || 'image.jpg',
         dataUrl,
+        byteSize,
         mimeType: 'image/jpeg',
       };
     } finally {
@@ -1006,9 +1022,27 @@
     if (files.length > available) {
       toast(`Only adding ${available} of ${files.length} images (max ${MAX_PENDING_IMAGES} per message).`, 'error');
     }
+    const ctxGuard = {
+      model: modelEl.value,
+      mode: loadSettings().chatMode || 'chat',
+      thread: threadId,
+    };
     for (const file of files.slice(0, available)) {
       try {
         const processed = await processImageFile(file);
+        if (
+          modelEl.value !== ctxGuard.model
+          || (loadSettings().chatMode || 'chat') !== ctxGuard.mode
+          || threadId !== ctxGuard.thread
+          || pendingImages.length >= MAX_PENDING_IMAGES
+        ) {
+          return;
+        }
+        const currentTotal = pendingImages.reduce((sum, img) => sum + (img.byteSize || Math.ceil((img.dataUrl || '').length * 0.75)), 0);
+        if (currentTotal + (processed.byteSize || 0) > MAX_TOTAL_IMAGE_BYTES) {
+          toast('Total attached images exceed 8 MB limit.', 'error');
+          break;
+        }
         pendingImages.push(processed);
         renderPendingImages();
       } catch (err) {
@@ -1239,9 +1273,10 @@
 
   function populateModels(models) {
     const list = Array.isArray(models) ? models : [];
+    modelVisionMap.clear();
     for (const m of list) {
-      if (m?.id && m?.capabilities && typeof m.capabilities.vision === 'boolean') {
-        modelVisionMap.set(m.id, m.capabilities.vision);
+      if (m?.id && (typeof m?.capabilities?.vision === 'boolean' || typeof m?.vision === 'boolean')) {
+        modelVisionMap.set(m.id, Boolean(m?.capabilities?.vision === true || m?.vision === true));
       }
     }
     const policyFiltered = filterPoolModels(list);
@@ -1369,10 +1404,11 @@
       });
       setPoolDot(ready > 0 ? 'ok' : (total > 0 ? 'warn' : 'bad'));
       const statusModels = Array.isArray(s?.models) ? s.models : [];
-      if (authMode() === 'key') {
-        const catalog = await listModels().catch(() => null);
+      if (authMode() !== 'key') await ensureDemoToken().catch(() => null);
+      const catalog = await listModels().catch(() => null);
+      if (Array.isArray(catalog?.data) && catalog.data.length) {
         const byId = new Map(statusModels.map((m) => [m.id, { ...m }]));
-        for (const rm of (catalog?.data || [])) {
+        for (const rm of catalog.data) {
           if (!rm?.id) continue;
           const prev = byId.get(rm.id);
           byId.set(rm.id, prev ? { ...prev, capabilities: rm.capabilities || prev.capabilities } : {
@@ -1478,13 +1514,21 @@
     });
   }
 
-  function normalizeMessageForChat(m) {
+  function normalizeMessageForChat(m, idx, arr) {
     if (!m || !Array.isArray(m.content)) return m;
-    const parts = m.content.map((part) => (
-      part?.type === 'image_ref'
-        ? { type: 'text', text: `[Attached image: ${part.name || 'Image'}]` }
-        : (part?.type === 'image_url' ? { type: 'image_url', image_url: { url: part.image_url?.url || '' } } : part)
-    ));
+    const isLatestTurn = Array.isArray(arr) ? idx === arr.length - 1 : true;
+    const parts = m.content.map((part) => {
+      if (part?.type === 'image_ref') {
+        return { type: 'text', text: `[Attached image: ${part.name || 'Image'}]` };
+      }
+      if (part?.type === 'image_url') {
+        if (!isLatestTurn) {
+          return { type: 'text', text: `[Attached image: ${part.name || 'Image'}]` };
+        }
+        return { type: 'image_url', image_url: { url: part.image_url?.url || '' } };
+      }
+      return part;
+    });
     return { ...m, content: parts };
   }
 
@@ -1527,7 +1571,10 @@
     threadId = t.id;
     conversation = Array.isArray(t.messages) ? [...t.messages] : [];
     threadTitle = t.title || '';
+    clearPendingImages();
     if (t.model && [...modelEl.options].some((o) => o.value === t.model)) modelEl.value = t.model;
+    updateModelPrice();
+    syncVisionUi();
     stream.innerHTML = '';
     for (const m of conversation) {
       if (m.role === 'user') addUserMsg(m.content);
@@ -1609,7 +1656,7 @@
         gallery.className = 'msg-images';
         for (const part of imageParts) {
           const url = part.image_url?.url || '';
-          if (part.type === 'image_url' && url.startsWith('data:image/')) {
+          if (part.type === 'image_url' && /^data:image\/(png|jpeg|webp|gif);base64,/i.test(url)) {
             const img = document.createElement('img');
             img.className = 'msg-image-thumb';
             img.src = url;

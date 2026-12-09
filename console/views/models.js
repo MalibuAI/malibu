@@ -1,4 +1,4 @@
-import { authMode, getStatus, getRateCard, listModels, formatTokenCount } from '../api.js';
+import { authMode, ensureDemoToken, getStatus, getRateCard, listModels, formatTokenCount } from '../api.js';
 import {
   buildPricingCatalog,
   modelFamilyBadge,
@@ -18,7 +18,7 @@ export function mount(root, { navigate, esc, toast }) {
     const id = String(item?.id || '').toLowerCase();
     const serveId = String(item?.serveId || '').toLowerCase();
     if (visionIds.has(id) || (serveId && visionIds.has(serveId))) return true;
-    if (item?.vision === true || item?.modality === 'image') return true;
+    if (item?.vision === true) return true;
     if (Array.isArray(item?.capabilities)) return item.capabilities.includes('vision');
     return item?.capabilities?.vision === true;
   }
@@ -131,12 +131,13 @@ export function mount(root, { navigate, esc, toast }) {
 
   async function load() {
     try {
+      if (authMode() !== 'key') await ensureDemoToken().catch(() => null);
       const [routability, routerStats, rateCard, status, modelsResp] = await Promise.all([
         fetch('/v1/stats/routability', { headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         fetch('/v1/stats/router.json', { headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         getRateCard().catch(() => null),
         getStatus().catch(() => null),
-        authMode() === 'key' ? listModels().catch(() => null) : Promise.resolve(null),
+        listModels().catch(() => null),
       ]);
       visionIds.clear();
       for (const m of (modelsResp?.data || [])) {
