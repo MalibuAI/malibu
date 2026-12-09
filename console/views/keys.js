@@ -1,5 +1,5 @@
 import {
-  getUsage, loadKey, saveKey, authMode, createApiKey, revokeApiKey,
+  getUsage, getMyPlan, loadKey, saveKey, authMode, createApiKey, revokeApiKey,
   isInvalidLocalCredential,
 } from '../api.js';
 import {
@@ -11,15 +11,21 @@ import {
   invalidLocalKeyRecovery,
   containsFullKeyMaterial,
 } from '../credential-state.mjs';
+import { mountPlansBanner } from '../plans-banner.mjs';
 
 export const title = 'API keys';
 
 export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn }) {
   root.innerHTML = `
+    <div data-plans-banner-slot></div>
     <p class="sub">Create, rotate, and revoke keys via the Malibu gateway. Keys are shown once — save immediately.</p>
     <div data-content class="empty">Loading…</div>`;
 
   const el = root.querySelector('[data-content]');
+  const disposeBanner = mountPlansBanner(root.querySelector('[data-plans-banner-slot]'), {
+    isSignedIn: () => authMode() === 'key',
+    fetchPlan: getMyPlan,
+  });
 
   function maskKey(key) {
     if (!key || key.length < 12) return key || '—';
@@ -199,5 +205,8 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
 
   render();
 
-  return () => root.removeEventListener('click', onClick);
+  return () => {
+    disposeBanner();
+    root.removeEventListener('click', onClick);
+  };
 }

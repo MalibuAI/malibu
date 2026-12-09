@@ -284,6 +284,82 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   flex-wrap: wrap;
 }
 
+.plans-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 14px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  background: #0A2F38;
+  border: 1px solid rgba(75, 184, 208, 0.22);
+  font-size: 13px;
+  line-height: 1.4;
+  color: rgba(250, 251, 255, 0.86);
+}
+.plans-banner-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.plans-banner-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+.plans-banner-cta {
+  color: var(--sunset-coral-text, #FFB3A6);
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.plans-banner-cta:hover {
+  color: var(--sunset-coral-hover, #FF836F);
+  text-decoration: underline;
+}
+.plans-banner-secondary {
+  color: rgba(250, 251, 255, 0.62);
+  font-size: 12px;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.plans-banner-secondary:hover {
+  color: #FAFBFF;
+  text-decoration: underline;
+}
+.plans-banner-dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(250, 251, 255, 0.5);
+  font-size: 16px;
+  line-height: 1;
+  flex-shrink: 0;
+  transition: background 140ms ease, color 140ms ease;
+}
+.plans-banner-dismiss:hover {
+  background: rgba(250, 251, 255, 0.08);
+  color: #FAFBFF;
+}
+@media (max-width: 720px) {
+  .plans-banner {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+  .plans-banner-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
 .auth-banner {
   background: linear-gradient(135deg, rgba(12, 58, 69, 0.95), rgba(20, 58, 69, 0.95));
   border: 1px solid rgba(255, 198, 41, 0.28);
