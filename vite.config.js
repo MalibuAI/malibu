@@ -184,6 +184,10 @@ export default defineConfig({
         target: 'https://api.malibu.tech',
         changeOrigin: true,
       },
+      '/v1/flop': {
+        target: 'https://api.malibu.tech',
+        changeOrigin: true,
+      },
       '/v1/rate-card': {
         target: 'https://api.malibu.tech',
         changeOrigin: true,
@@ -206,6 +210,7 @@ export default defineConfig({
         consoleSettings: resolve(__dirname, 'console/settings/index.html'),
         consoleAgentDocs: resolve(__dirname, 'console/agent-docs/index.html'),
         consoleTeam: resolve(__dirname, 'console/team/index.html'),
+        consoleFlop: resolve(__dirname, 'console/flop/index.html'),
         consoleAuthCallback: resolve(__dirname, 'console/auth/callback.html'),
         host: resolve(__dirname, 'host/index.html'),
         hostTroubleshoot: resolve(__dirname, 'host/troubleshoot/index.html'),
@@ -213,6 +218,7 @@ export default defineConfig({
         plans: resolve(__dirname, 'plans/index.html'),
         join: resolve(__dirname, 'j/index.html'),
         network: resolve(__dirname, 'network/index.html'),
+        'network-flop': resolve(__dirname, 'network/flop/index.html'),
         models: resolve(__dirname, 'models/index.html'),
         modelDetail: resolve(__dirname, 'models/detail/index.html'),
         privacy: resolve(__dirname, 'privacy/index.html'),
