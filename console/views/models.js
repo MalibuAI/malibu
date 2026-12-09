@@ -1,4 +1,4 @@
-import { getStatus, getRateCard, formatTokenCount } from '../api.js';
+import { authMode, getStatus, getRateCard, listModels, formatTokenCount } from '../api.js';
 import {
   buildPricingCatalog,
   modelFamilyBadge,
@@ -12,6 +12,16 @@ export function mount(root, { navigate, esc, toast }) {
   let activeFilter = 'all';
   let searchQuery = '';
   let allItems = [];
+  const visionIds = new Set();
+
+  function isVisionModel(item) {
+    const id = String(item?.id || '').toLowerCase();
+    const serveId = String(item?.serveId || '').toLowerCase();
+    if (visionIds.has(id) || (serveId && visionIds.has(serveId))) return true;
+    if (item?.vision === true || item?.modality === 'image') return true;
+    if (Array.isArray(item?.capabilities)) return item.capabilities.includes('vision');
+    return item?.capabilities?.vision === true;
+  }
 
   root.innerHTML = `
     <div class="home-top-bar">
@@ -27,6 +37,7 @@ export function mount(root, { navigate, esc, toast }) {
         <option value="all">All models</option>
         <option value="apple_silicon">Apple Silicon MLX (Console + API)</option>
         <option value="router">Malibu Router / TEE (API)</option>
+        <option value="vision">Vision</option>
         <option value="uncensored">Uncensored only</option>
         <option value="tee">TEE Attested</option>
       </select>
@@ -44,7 +55,11 @@ export function mount(root, { navigate, esc, toast }) {
   }
 
   function draw() {
-    const filtered = allItems.filter((it) => unifiedModelMatchesFilter(it, activeFilter, searchQuery, false));
+    const filtered = allItems.filter((it) => {
+      if (activeFilter === 'vision' && !isVisionModel(it)) return false;
+      const baseFilter = activeFilter === 'vision' ? 'all' : activeFilter;
+      return unifiedModelMatchesFilter(it, baseFilter, searchQuery, false);
+    });
     if (!filtered.length) {
       el.className = 'empty';
       el.innerHTML = '<p>No models match that filter.</p>';
@@ -82,13 +97,16 @@ export function mount(root, { navigate, esc, toast }) {
               const discountHtml = item.price?.discountPct > 0
                 ? `<span class="c-sale-price">${item.price.discountPct}% off</span>`
                 : '<span style="color:rgba(250,251,255,0.42);">—</span>';
+              const visionHtml = isVisionModel(item)
+                ? '<span class="c-badge-vision" title="Supports image attachments">Vision</span>'
+                : '';
               return `<tr class="c-model-row" data-model-href="${esc(pageHref)}">
                 <td>
                   <div class="c-model-flex">
                     <span class="c-monogram" aria-hidden="true">${esc(badge.letter)}</span>
                     <div style="min-width:0;">
                       <div>
-                        <a class="c-model-link" href="${esc(pageHref)}">${esc(item.name)}</a>
+                        <a class="c-model-link" href="${esc(pageHref)}">${esc(item.name)}</a>${visionHtml}
                       </div>
                       <button type="button" class="c-id-copy" data-copy-id="${esc(item.id)}" title="Click to copy model ID">
                         <span>${esc(item.id)}</span>
@@ -113,12 +131,25 @@ export function mount(root, { navigate, esc, toast }) {
 
   async function load() {
     try {
-      const [routability, routerStats, rateCard, status] = await Promise.all([
+      const [routability, routerStats, rateCard, status, modelsResp] = await Promise.all([
         fetch('/v1/stats/routability', { headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         fetch('/v1/stats/router.json', { headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         getRateCard().catch(() => null),
         getStatus().catch(() => null),
+        authMode() === 'key' ? listModels().catch(() => null) : Promise.resolve(null),
       ]);
+      visionIds.clear();
+      for (const m of (modelsResp?.data || [])) {
+        if (m?.capabilities?.vision === true && m.id) visionIds.add(String(m.id).toLowerCase());
+      }
+      for (const m of (status?.models || [])) {
+        if ((m?.vision === true || m?.capabilities?.vision === true) && m.id) visionIds.add(String(m.id).toLowerCase());
+      }
+      for (const m of (routerStats?.models || [])) {
+        if ((m?.vision === true || m?.capabilities?.vision === true) && (m.id || m.slug)) {
+          visionIds.add(String(m.id || m.slug).toLowerCase());
+        }
+      }
       const items = buildPricingCatalog({ routability, routerStats, rateCard });
       const statusMap = new Map((status?.models || []).map((m) => [String(m.id || '').toLowerCase(), m]));
       for (const item of items) {
