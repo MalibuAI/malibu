@@ -265,6 +265,14 @@ export function normalizeGenesisPayload(payload, { nowMs = Date.now() } = {}) {
     .map((node, idx) => {
       const hardwareClass = normalizeHardwareClass(node.hardware_class);
       const isFlop = hardwareClass === 'flop' || node.source === 'flop';
+      const capGflops = toNonNegNumber(node.cap_gflops_per_sec ?? node.cap_gflops);
+      const ramGb = toInt(node.ram_gb);
+      const rawGpuTier = typeof node.gpu_tier === 'string' && node.gpu_tier.trim()
+        ? node.gpu_tier.trim()
+        : hardwareClassLabel(hardwareClass);
+      const gpuTier = isFlop && (capGflops > 0 || ramGb > 0)
+        ? formatFlopGpuTier(capGflops, ramGb)
+        : rawGpuTier;
       const multiplier = toInt(node.multiplier) >= 2 ? 2 : 1;
       const genesisBadge = !isFlop && (node.genesis_badge === '2x_genesis' || multiplier === 2) ? '2x_genesis' : '';
       const claimStatus = typeof node.claim_status === 'string' && node.claim_status.trim()
@@ -280,16 +288,14 @@ export function normalizeGenesisPayload(payload, { nowMs = Date.now() } = {}) {
         claimStatus,
         ss58Address: typeof node.ss58_address === 'string' ? node.ss58_address.trim() : '',
         ss58Short: typeof node.ss58_short === 'string' ? node.ss58_short.trim() : '',
-        capGflops: toNonNegNumber(node.cap_gflops_per_sec ?? node.cap_gflops),
+        capGflops,
         settledGn: toNonNegNumber(node.settled_gn),
         activeTier: typeof node.active_tier === 'string' ? node.active_tier.trim() : '',
         speedEstimated: Boolean(node.speed_estimated),
         prizeEligible: node.prize_eligible !== undefined ? Boolean(node.prize_eligible) : true,
         hardwareClass,
-        gpuTier: typeof node.gpu_tier === 'string' && node.gpu_tier.trim()
-          ? node.gpu_tier.trim()
-          : hardwareClassLabel(hardwareClass),
-        ramGb: toInt(node.ram_gb),
+        gpuTier,
+        ramGb,
         attested: Boolean(node.attested),
         genesisBadge,
         genesisSlot: toInt(node.genesis_slot),
@@ -432,7 +438,7 @@ function parseModelParamsB(model) {
   return m ? Math.max(0.5, Number(m[1])) : 8;
 }
 
-function deriveFlopVramGb(model, capGflops) {
+export function deriveFlopVramGb(model, capGflops) {
   const paramsB = parseModelParamsB(model);
   let vram = paramsB >= 65 ? 48 : paramsB >= 28 ? 24 : paramsB >= 7 ? 16 : 8;
   if (capGflops >= 350000 && vram < 48) vram = 48;
@@ -440,18 +446,55 @@ function deriveFlopVramGb(model, capGflops) {
   return vram;
 }
 
-function deriveFlopTokS(model, capGflops) {
+export function deriveFlopTokS(model, capGflops) {
   if (!(capGflops > 0)) return 0;
   const paramsB = parseModelParamsB(model);
   const est = Math.min(220, Math.max(8, capGflops / (paramsB * 400)));
   return Math.round(est * 10) / 10;
 }
 
-function formatFlopGpuTier(capGflops, vramGb) {
-  const parts = ['FLOP GPU'];
-  if (vramGb > 0) parts.push(`${vramGb} GB+`);
-  if (capGflops >= 1000) parts.push(`${Math.round(capGflops / 1000)} TF/s`);
-  return parts.join(' · ');
+export function computeFlopUnifiedPoints({
+  vramGb = 0,
+  estTokS = 0,
+  model = '',
+  live7d = 0,
+  settledGn = 0,
+  settleRate = 1,
+  activePoints = 0,
+} = {}) {
+  const ramBonus = vramGb >= 192 ? 60
+    : vramGb >= 96 ? 40
+    : vramGb >= 48 ? 25
+    : vramGb >= 24 ? 12
+    : vramGb >= 16 ? 6
+    : 0;
+  const speedBonus = Math.min(25, Math.max(0, Number(estTokS) || 0) * 0.5);
+  const modelBonus = model && String(model).trim() ? 15 : 0;
+  const uptimeFrac = Math.max(0, Math.min(1, Number(live7d) || 0));
+  const uptimeBonus = Math.min(25, uptimeFrac * 25);
+  const readinessPts = Math.min(150, 25 + ramBonus + speedBonus + modelBonus + uptimeBonus);
+
+  const rawRate = Number(settleRate);
+  const effSettleRate = Number.isFinite(rawRate) && rawRate > 0 ? Math.min(1, rawRate) : 1;
+  const gnVal = Math.max(0, Number(settledGn) || 0);
+  const volumePts = gnVal > 0 ? Math.min(500, 12.0 * Math.sqrt(gnVal / 100000) * effSettleRate) : 0;
+  const activePts = Math.max(0, Number(activePoints) || 0);
+  return Math.round((readinessPts + volumePts + activePts) * 100) / 100;
+}
+
+export function formatFlopGpuTier(capGflops, vramGb) {
+  const hasTflops = capGflops >= 1000;
+  const hasVram = vramGb > 0;
+  if (hasTflops && hasVram) {
+    return `FLOP ${Math.round(capGflops / 1000)} TF/s · ${vramGb} GB+`;
+  }
+  if (hasTflops) {
+    return `FLOP ${Math.round(capGflops / 1000)} TF/s`;
+  }
+  if (hasVram) {
+    return `FLOP GPU · ${vramGb} GB+`;
+  }
+  return 'FLOP GPU';
 }
 
 export function mergeUnifiedFlopMiners(genesisView, flopView) {
@@ -465,6 +508,19 @@ export function mergeUnifiedFlopMiners(genesisView, flopView) {
     const capGflops = toNonNegNumber(m.capGflops);
     const vramGb = m.estimatedVramGb > 0 ? m.estimatedVramGb : deriveFlopVramGb(m.model, capGflops);
     const estTokS = m.estimatedTokS > 0 ? m.estimatedTokS : deriveFlopTokS(m.model, capGflops);
+    const settledGn = toNonNegNumber(m.settledGn);
+    const rawPts = toNonNegNumber(m.totalPoints);
+    const unifiedPts = rawPts <= 5 && (settledGn > 0 || vramGb > 0 || estTokS > 0)
+      ? computeFlopUnifiedPoints({
+          vramGb,
+          estTokS,
+          model: m.model,
+          live7d: m.live7d > 0 ? m.live7d : 1,
+          settledGn,
+          settleRate: m.settleRate ?? 1,
+          activePoints: m.activePoints,
+        })
+      : rawPts;
     const isClaimed = m.claimStatus === 'claimed';
     return {
       rank: 0,
@@ -477,7 +533,7 @@ export function mergeUnifiedFlopMiners(genesisView, flopView) {
       ss58Address: m.ss58Address || '',
       ss58Short: m.ss58Short || '',
       capGflops,
-      settledGn: toNonNegNumber(m.settledGn),
+      settledGn,
       activeTier: m.activeTier || '',
       speedEstimated: estTokS > 0,
       prizeEligible: true,
@@ -494,8 +550,8 @@ export function mergeUnifiedFlopMiners(genesisView, flopView) {
       usdcBucket: '$0',
       usdcEarned: null,
       referralBonusPoints: 0,
-      genesisPoints: toNonNegNumber(m.totalPoints),
-      weeklyPoints: toNonNegNumber(m.totalPoints),
+      genesisPoints: unifiedPts,
+      weeklyPoints: unifiedPts,
       warmModel: m.model || '',
       slotsFree: 0,
       slotsTotal: 0,

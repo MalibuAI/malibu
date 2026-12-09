@@ -5,9 +5,11 @@ import test from 'node:test';
 
 import {
   buildShareToXUrl,
+  computeFlopUnifiedPoints,
   displayNodeName,
   filterGenesisNodes,
   formatCompactCount,
+  formatFlopGpuTier,
   formatPoints,
   formatRankDelta,
   formatTokRate,
@@ -332,11 +334,14 @@ test('mergeUnifiedFlopMiners merges unclaimed FLOP miners cleanly when backend l
   assert.equal(unified.summary.flopUnclaimedNodes, 1);
   assert.equal(unified.nodes[0].hardwareClass, 'flop');
   assert.equal(unified.nodes[0].claimStatus, 'unclaimed');
+  assert.equal(unified.nodes[0].gpuTier, 'FLOP 168 TF/s · 24 GB+');
   assert.equal(unified.nodes[0].ramGb, 24);
   assert.ok(unified.nodes[0].liveTokS > 0);
   assert.equal(unified.nodes[0].speedEstimated, true);
   assert.equal(filterGenesisNodes(unified.nodes, 'flop').length, 1);
   assert.equal(filterGenesisNodes(unified.nodes, 'unclaimed').length, 1);
+  assert.equal(formatFlopGpuTier(143000, 16), 'FLOP 143 TF/s · 16 GB+');
+  assert.ok(computeFlopUnifiedPoints({ vramGb: 16, estTokS: 25.6, model: 'qwen/qwen3-14b', live7d: 0.99, settledGn: 82610000, settleRate: 0.98 }) > 300);
 
   // Idempotent no-op if already merged
   const second = mergeUnifiedFlopMiners(unified, flopView);

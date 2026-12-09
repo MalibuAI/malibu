@@ -1608,6 +1608,7 @@ function toFlopModalMiner(n) {
     displayHandle: n.displayHandle || '',
     xHandle: n.xHandle || '',
     model: n.warmModel || '',
+    gpuTier: n.gpuTier || 'FLOP GPU',
     capGflops: n.capGflops || 0,
     ready24h: 1,
     totalPoints: nodePointsForWindow(n),
@@ -1638,24 +1639,23 @@ function renderGenesisRowHtml(n, rank, sprint, isMatched = false) {
   }
 
   const ss58Short = n.ss58Short || shortenSs58(n.ss58Address);
+  const statusLabel = n.online ? 'online' : escHtml(n.lastActiveBucket || 'offline');
   let metaSubHtml = '';
   if (isFlop) {
-    const ss58Btn = n.ss58Address
-      ? `<button type="button" class="net-flop-copy-ss58" data-flop-copy-ss58="${escHtml(n.ss58Address)}" title="Copy full SS58: ${escHtml(n.ss58Address)}">${escHtml(ss58Short)} ⎘</button>`
-      : escHtml(ss58Short || 'FLOP');
-    const multLabel = n.claimStatus === 'claimed'
-      ? (n.activeTier === '10x_native' ? '10× active' : '5× · 2× routing')
-      : 'Day-1 passive';
-    metaSubHtml = `${ss58Btn} · ${multLabel}`;
+    const hasCustomName = Boolean(n.displayHandle && n.displayHandle !== ss58Short);
+    const copyLabel = hasCustomName ? ss58Short : 'Copy ID';
+    const copyBtn = n.ss58Address
+      ? ` · <button type="button" class="net-flop-copy-ss58" data-flop-copy-ss58="${escHtml(n.ss58Address)}" title="Copy full SS58: ${escHtml(n.ss58Address)}">${escHtml(copyLabel)} ⎘</button>`
+      : '';
+    metaSubHtml = `FLOP · ${statusLabel}${copyBtn}`;
   } else {
-    const statusLabel = n.online ? 'online' : escHtml(n.lastActiveBucket || 'offline');
-    const slotMeta = n.genesisSlot > 0 ? `Slot #${n.genesisSlot}` : `${n.multiplier}×`;
-    metaSubHtml = `${escHtml(slotMeta)} · ${statusLabel}`;
+    const originLabel = n.genesisSlot > 0 ? `Genesis #${n.genesisSlot}` : 'Malibu';
+    metaSubHtml = `${escHtml(originLabel)} · ${statusLabel}`;
   }
 
   const hwDotClass = isFlop ? 'is-flop' : (n.hardwareClass === 'nvidia' ? 'is-nvidia' : 'is-apple');
   const modelHtml = n.warmModel
-    ? `<div class="net-genesis-meta-sub">${escHtml(shortModelName(n.warmModel))}${n.slotsTotal > 0 ? ` · ${n.slotsFree}/${n.slotsTotal} free` : ''}</div>`
+    ? `<div class="net-genesis-meta-sub">${escHtml(shortModelName(n.warmModel))}</div>`
     : '';
 
   const speedDisplay = formatNodeTokRate(n);
@@ -1739,10 +1739,25 @@ function paintGenesisLeaderboard(view) {
   for (const slotEl of genesisEls.slots) {
     slotEl.textContent = slotsText;
   }
-  if (genesisEls.online) genesisEls.online.textContent = nfmt(sum.nodesOnline ?? 0);
+  const onlineNodes = Array.isArray(view.nodes) ? view.nodes.filter((n) => n.online) : [];
+  const onlineApple = onlineNodes.filter((n) => n.hardwareClass === 'apple_silicon').length;
+  const onlineNvidia = onlineNodes.filter((n) => n.hardwareClass === 'nvidia').length;
+  const onlineFlop = onlineNodes.filter((n) => n.hardwareClass === 'flop').length;
+  const onlineTotal = onlineNodes.length;
+
+  if (genesisEls.online) {
+    genesisEls.online.textContent = nfmt(view.nodes.length > 0 ? onlineTotal : (sum.nodesOnline ?? 0));
+  }
   if (genesisEls.split) {
-    const flopPart = (sum.flopNodes ?? 0) > 0 ? ` · ${nfmt(sum.flopNodes)} FLOP` : '';
-    genesisEls.split.textContent = `${sum.appleNodes ?? 0} Apple · ${sum.nvidiaNodes ?? 0} NVIDIA${flopPart}`;
+    if (view.nodes.length > 0) {
+      const splitParts = [];
+      if (onlineApple > 0) splitParts.push(`${nfmt(onlineApple)} Apple`);
+      if (onlineNvidia > 0) splitParts.push(`${nfmt(onlineNvidia)} NVIDIA`);
+      if (onlineFlop > 0) splitParts.push(`${nfmt(onlineFlop)} FLOP`);
+      genesisEls.split.textContent = splitParts.length ? splitParts.join(' · ') : '0 online';
+    } else {
+      genesisEls.split.textContent = `${sum.appleNodes ?? 0} Apple · ${sum.nvidiaNodes ?? 0} NVIDIA`;
+    }
   }
   if (genesisEls.tokens) genesisEls.tokens.textContent = formatCompactCount(sum.tokensTotal ?? 0);
   if (genesisEls.tokens24h) genesisEls.tokens24h.textContent = formatCompactCount(sum.tokens24h ?? 0);
@@ -2218,6 +2233,11 @@ async function loadClaimChallenge() {
   const apiKey = readConsoleApiKey();
   if (!miner || !apiKey) return;
 
+  activeClaimState.challenge = null;
+  if (claimModalEls.web3Btn) claimModalEls.web3Btn.disabled = true;
+  if (claimModalEls.submitBtn) claimModalEls.submitBtn.disabled = true;
+  if (claimModalEls.copySubkeyBtn) claimModalEls.copySubkeyBtn.disabled = true;
+
   setModalStatus(claimModalEls.statusEl, 'Requesting sr25519 challenge…');
   if (claimModalEls.messageEl) claimModalEls.messageEl.textContent = 'Requesting challenge…';
   if (claimModalEls.subkeyEl) claimModalEls.subkeyEl.textContent = 'Requesting challenge…';
@@ -2232,11 +2252,27 @@ async function loadClaimChallenge() {
     const msg = ch.message || '';
     if (claimModalEls.messageEl) claimModalEls.messageEl.textContent = msg;
     if (claimModalEls.subkeyEl) claimModalEls.subkeyEl.textContent = formatSubkeyCommand(msg);
+    if (claimModalEls.web3Btn) claimModalEls.web3Btn.disabled = false;
+    if (claimModalEls.submitBtn) claimModalEls.submitBtn.disabled = false;
+    if (claimModalEls.copySubkeyBtn) claimModalEls.copySubkeyBtn.disabled = false;
     setModalStatus(claimModalEls.statusEl, 'Sign the challenge message with your sr25519 key.');
   } catch (err) {
-    if (claimModalEls.messageEl) claimModalEls.messageEl.textContent = 'Unable to load challenge.';
-    const msg = err?.status === 404
-      ? 'sr25519 claiming unlocks once the coordinator upgrade finishes rolling out. Your Day-1 points are already tracked, or run malibu-node now for 10×.'
+    if (claimModalEls.web3Btn) claimModalEls.web3Btn.disabled = true;
+    if (claimModalEls.submitBtn) claimModalEls.submitBtn.disabled = true;
+    if (claimModalEls.copySubkeyBtn) claimModalEls.copySubkeyBtn.disabled = true;
+    const is404 = err?.status === 404;
+    if (claimModalEls.messageEl) {
+      claimModalEls.messageEl.textContent = is404
+        ? 'Claiming opens as soon as the coordinator upgrade finishes rolling out.'
+        : 'Unable to load challenge right now.';
+    }
+    if (claimModalEls.subkeyEl) {
+      claimModalEls.subkeyEl.textContent = is404
+        ? 'Waiting for claim challenge endpoint…'
+        : 'Challenge unavailable.';
+    }
+    const msg = is404
+      ? 'Your miner points are already tracked live on the leaderboard. Once claiming opens, sign here with sr25519 to unlock 2x routing priority and Base USDC payouts.'
       : (err?.message || 'Failed to request claim challenge.');
     setModalStatus(claimModalEls.statusEl, msg, true);
   }
@@ -2276,6 +2312,11 @@ function closeClaimModal() {
 async function loadOptOutChallenge() {
   const { miner } = activeOptOutState;
   if (!miner) return;
+  activeOptOutState.challenge = null;
+  if (optOutModalEls.web3Btn) optOutModalEls.web3Btn.disabled = true;
+  if (optOutModalEls.submitBtn) optOutModalEls.submitBtn.disabled = true;
+  if (optOutModalEls.copySubkeyBtn) optOutModalEls.copySubkeyBtn.disabled = true;
+
   setModalStatus(optOutModalEls.statusEl, 'Requesting opt-out challenge…');
   if (optOutModalEls.messageEl) optOutModalEls.messageEl.textContent = 'Requesting challenge…';
   if (optOutModalEls.subkeyEl) optOutModalEls.subkeyEl.textContent = 'Requesting challenge…';
@@ -2289,10 +2330,26 @@ async function loadOptOutChallenge() {
     const msg = ch.message || '';
     if (optOutModalEls.messageEl) optOutModalEls.messageEl.textContent = msg;
     if (optOutModalEls.subkeyEl) optOutModalEls.subkeyEl.textContent = formatSubkeyCommand(msg);
+    if (optOutModalEls.web3Btn) optOutModalEls.web3Btn.disabled = false;
+    if (optOutModalEls.submitBtn) optOutModalEls.submitBtn.disabled = false;
+    if (optOutModalEls.copySubkeyBtn) optOutModalEls.copySubkeyBtn.disabled = false;
     setModalStatus(optOutModalEls.statusEl, 'Sign the message with your miner key to opt out.');
   } catch (err) {
-    if (optOutModalEls.messageEl) optOutModalEls.messageEl.textContent = 'Unable to load challenge.';
-    const msg = err?.status === 404
+    if (optOutModalEls.web3Btn) optOutModalEls.web3Btn.disabled = true;
+    if (optOutModalEls.submitBtn) optOutModalEls.submitBtn.disabled = true;
+    if (optOutModalEls.copySubkeyBtn) optOutModalEls.copySubkeyBtn.disabled = true;
+    const is404 = err?.status === 404;
+    if (optOutModalEls.messageEl) {
+      optOutModalEls.messageEl.textContent = is404
+        ? 'Opt-out opens once the coordinator upgrade finishes rolling out.'
+        : 'Unable to load challenge right now.';
+    }
+    if (optOutModalEls.subkeyEl) {
+      optOutModalEls.subkeyEl.textContent = is404
+        ? 'Waiting for opt-out challenge endpoint…'
+        : 'Challenge unavailable.';
+    }
+    const msg = is404
       ? 'sr25519 opt-out unlocks once the coordinator upgrade finishes rolling out.'
       : (err?.message || 'Failed to request opt-out challenge.');
     setModalStatus(optOutModalEls.statusEl, msg, true);
@@ -2385,7 +2442,7 @@ function bindFlopModals() {
         displayHandle: displayHandle || miner.displayHandle,
         xHandle: xHandle ? xHandle.replace(/^@+/, '') : miner.xHandle,
         hardwareClass: 'flop',
-        gpuTier: 'FLOP GPU',
+        gpuTier: miner.gpuTier || 'FLOP GPU',
         claimStatus: 'claimed',
         activeTier: miner.activeTier || '5x',
         liveTokS: 0,
