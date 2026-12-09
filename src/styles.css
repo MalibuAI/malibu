@@ -5044,6 +5044,72 @@ body.has-news-banner .legal-hero {
   letter-spacing: 0.12em;
 }
 
+.net-view-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 22px;
+  padding: 4px;
+  border-radius: 9999px;
+  border: 1px solid rgba(250, 251, 255, 0.12);
+  background: #0D2B34;
+}
+
+.net-view-tab {
+  appearance: none;
+  border: none;
+  border-radius: 9999px;
+  padding: 9px 18px;
+  background: transparent;
+  color: rgba(250, 251, 255, 0.68);
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: background-color 160ms var(--ease-ui), color 160ms var(--ease-ui);
+}
+
+.net-view-tab:hover {
+  color: #FAFBFF;
+}
+
+.net-view-tab[aria-selected="true"] {
+  background: #FAFBFF;
+  color: #101D29;
+  font-weight: 600;
+}
+
+.net-view-panel[hidden] {
+  display: none !important;
+}
+
+.net-meta-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-bottom: 22px;
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(250, 251, 255, 0.7);
+}
+
+.net-meta-item strong {
+  color: #FAFBFF;
+  font-weight: 600;
+}
+
+.net-meta-gold strong {
+  color: #FFC629;
+}
+
+.net-meta-muted,
+.net-meta-sep {
+  color: rgba(250, 251, 255, 0.45);
+}
+
 .net-genesis-section,
 .net-join-section {
   position: relative;
@@ -5186,6 +5252,51 @@ body.has-news-banner .legal-hero {
   margin-bottom: 14px;
 }
 
+.net-genesis-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.net-toolbar-search {
+  width: min(260px, 100%);
+}
+
+.net-toolbar-search input {
+  width: 100%;
+  padding: 8px 14px;
+  border-radius: 9999px;
+  border: 1px solid rgba(250, 251, 255, 0.14);
+  background: #0D2B34;
+  color: #FAFBFF;
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 13.5px;
+}
+
+.net-toolbar-search input::placeholder {
+  color: rgba(250, 251, 255, 0.46);
+}
+
+.net-search-match {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 198, 41, 0.24);
+  background: rgba(255, 198, 41, 0.06);
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 14px;
+  color: rgba(250, 251, 255, 0.9);
+}
+
+.net-search-match[hidden] {
+  display: none !important;
+}
+
 .net-genesis-filters,
 .net-join-tabs {
   display: flex;
@@ -5306,7 +5417,29 @@ body.has-news-banner .legal-hero {
   box-shadow: 0 0 8px rgba(96, 171, 154, 0.55);
 }
 
-.net-genesis-handle,
+.net-genesis-handle {
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-weight: 600;
+  font-size: 14.5px;
+  color: #FAFBFF;
+}
+
+.net-flop-handle-copy {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+  text-decoration: underline dotted rgba(250, 251, 255, 0.28);
+  text-underline-offset: 3px;
+}
+
+.net-flop-handle-copy:hover {
+  color: #FFC629;
+  text-decoration-color: rgba(255, 198, 41, 0.6);
+}
+
 .net-mono {
   font-family: 'JetBrains Mono', monospace;
   font-size: 13px;
@@ -5329,8 +5462,8 @@ body.has-news-banner .legal-hero {
 .net-genesis-meta-sub,
 .net-genesis-ref-sub,
 .net-genesis-meta-inline {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 12.5px;
   color: rgba(250, 251, 255, 0.56);
 }
 
@@ -5343,6 +5476,9 @@ body.has-news-banner .legal-hero {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 14px;
+  color: rgba(250, 251, 255, 0.9);
 }
 
 .net-hw-dot {
@@ -5756,14 +5892,14 @@ body.has-news-banner .legal-hero {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
-  margin: 0 0 22px;
+  margin: 0 0 18px;
 }
 
 .net-podium-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 22px;
+  gap: 14px;
+  padding: 22px 24px;
   border-radius: 16px;
   border: 1px solid rgba(250, 251, 255, 0.08);
   border-top-width: 2px;
@@ -5794,62 +5930,74 @@ body.has-news-banner .legal-hero {
   justify-content: space-between;
   font-family: 'JetBrains Mono', monospace;
 }
-.net-podium-rank { font-size: 14px; font-weight: 700; color: #FFC629; }
+.net-podium-rank { font-size: 13px; font-weight: 700; color: #FFC629; }
 .net-podium-prize {
   padding: 3px 9px;
   border-radius: 9999px;
-  background: rgba(255, 198, 41, 0.16);
+  background: rgba(255, 198, 41, 0.14);
   color: #FFC629;
   font-size: 11px;
   font-weight: 600;
+}
+.net-podium-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 .net-podium-handle {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 15px;
+  flex-wrap: wrap;
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 17px;
+  font-weight: 600;
   color: #FAFBFF;
 }
 .net-podium-hw {
+  font-family: 'Hanken Grotesk', sans-serif;
   font-size: 13.5px;
-  color: rgba(250, 251, 255, 0.82);
+  color: rgba(250, 251, 255, 0.68);
 }
-.net-podium-model {
+.net-podium-score-block {
+  padding-top: 12px;
+  border-top: 1px solid rgba(250, 251, 255, 0.07);
+}
+.net-podium-pts {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
-  color: #4BB8D0;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: #FFC629;
 }
-.net-podium-metrics {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(250, 251, 255, 0.08);
+.net-podium-pts span {
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(250, 251, 255, 0.54);
 }
-.net-podium-metrics span {
-  display: block;
+.net-podium-submetrics {
+  margin-top: 6px;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: rgba(250, 251, 255, 0.52);
+  font-size: 12px;
+  color: rgba(250, 251, 255, 0.64);
 }
-.net-podium-metrics strong {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 14px;
-  color: #FAFBFF;
-}
-.net-podium-pts { color: #FFC629 !important; }
-
 .net-podium-foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
-  color: rgba(250, 251, 255, 0.6);
+  justify-content: flex-start;
   margin-top: auto;
+}
+.net-podium-share {
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(250, 251, 255, 0.62);
+  text-decoration: none;
+  transition: color 140ms var(--ease-ui);
+}
+.net-podium-share:hover {
+  color: #FFC629;
 }
 
 .net-mynode-bar {
@@ -6023,44 +6171,46 @@ body.has-news-banner .legal-hero {
   background: rgba(255, 198, 41, 0.08);
 }
 
-/* Top-3 Multi-Category Highlights */
+/* Top-3 Live Race Highlights */
 .net-highlights-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  gap: 0;
   margin: 0 0 22px;
-}
-.net-highlight-card {
   border-radius: 16px;
   border: 1px solid rgba(250, 251, 255, 0.08);
   background: #0D2B34;
-  padding: 18px 20px;
+  overflow: hidden;
+}
+.net-highlight-card {
+  padding: 16px 20px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   font-variant-numeric: tabular-nums;
+}
+.net-highlight-card + .net-highlight-card {
+  border-left: 1px solid rgba(250, 251, 255, 0.06);
 }
 .net-highlight-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid rgba(250, 251, 255, 0.06);
 }
 .net-highlight-head h4 {
   margin: 0;
   font-family: 'Hanken Grotesk', sans-serif;
-  font-size: 14.5px;
+  font-size: 13.5px;
   font-weight: 600;
-  color: #FAFBFF;
+  color: rgba(250, 251, 255, 0.9);
 }
 .net-highlight-head span {
   font-family: 'JetBrains Mono', monospace;
   font-size: 10px;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: rgba(250, 251, 255, 0.5);
+  color: rgba(250, 251, 255, 0.44);
 }
 .net-highlight-list {
   list-style: none;
@@ -6068,11 +6218,11 @@ body.has-news-banner .legal-hero {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
 }
 .net-highlight-row {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   font-size: 13px;
@@ -6080,33 +6230,21 @@ body.has-news-banner .legal-hero {
 .net-highlight-pos {
   font-family: 'JetBrains Mono', monospace;
   font-size: 11px;
-  color: #FFC629;
+  color: rgba(250, 251, 255, 0.45);
 }
-.net-highlight-main {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-.net-highlight-main strong {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 12px;
+.net-highlight-name {
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 13.5px;
   font-weight: 500;
-  color: #FAFBFF;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.net-highlight-main span {
-  font-size: 11px;
-  color: rgba(250, 251, 255, 0.56);
+  color: rgba(250, 251, 255, 0.92);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .net-highlight-val {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 500;
   color: #4BB8D0;
   white-space: nowrap;
 }
@@ -6218,17 +6356,15 @@ body.has-news-banner .legal-hero {
   .net-sprint-prizes { grid-template-columns: 1fr 1fr; }
   .net-podium-grid { grid-template-columns: 1fr; }
   .net-sprint-cta-col { align-items: flex-start; }
-  .net-highlights-grid { grid-template-columns: 1fr 1fr; }
-  .net-kpi-ribbon { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .net-kpi-cell:nth-child(odd)::before { display: none; }
-  .net-kpi-cell:nth-child(n+3) { border-top: 1px solid rgba(250, 251, 255, 0.08); }
+  .net-highlights-grid { grid-template-columns: 1fr; }
+  .net-highlight-card + .net-highlight-card {
+    border-left: none;
+    border-top: 1px solid rgba(250, 251, 255, 0.06);
+  }
 }
 @media (max-width: 640px) {
-  .net-mynode-search { flex: 1 1 100%; min-width: 0; }
-  .net-mynode-search input { font-size: 16px; }
-}
-@media (max-width: 560px) {
-  .net-highlights-grid { grid-template-columns: 1fr; }
+  .net-toolbar-search { width: 100%; }
+  .net-toolbar-search input { font-size: 16px; }
 }
 
 /* ============ LAUNCHPAD (#join-genesis 2-line / Agent CTA) ============ */

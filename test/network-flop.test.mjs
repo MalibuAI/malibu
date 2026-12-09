@@ -344,6 +344,10 @@ test('network/index.html, network/flop/index.html, vite.config.js, and console F
   assert.doesNotMatch(netHtml, /data-leaderboard-tab=/);
   assert.doesNotMatch(netHtml, /id="flop-leaderboard"/);
   assert.doesNotMatch(netHtml, /data-genesis-filter=/);
+  assert.match(netHtml, /data-net-view-tab="leaderboard"/);
+  assert.match(netHtml, /data-net-view-tab="stats"/);
+  assert.match(netHtml, /data-net-view-panel="leaderboard"/);
+  assert.match(netHtml, /data-net-view-panel="stats"/);
   assert.match(netHtml, /data-genesis-more-toggle/);
   assert.match(netHtml, /2× Malibu routing priority/);
   assert.match(netHtml, /5× active points/);
@@ -358,7 +362,9 @@ test('network/index.html, network/flop/index.html, vite.config.js, and console F
   assert.match(netJs, /normalizeFlopCatalogSnapshot\(/);
   assert.match(netJs, /mergeUnifiedFlopMiners\(/);
   assert.match(netJs, /estimateFlopTokens\(/);
-  assert.match(netJs, /'Est\. Tok'/);
+  assert.match(netJs, /bindNetViewTabs\(/);
+  assert.match(netJs, /cleanModelLabel\(/);
+  assert.match(netJs, /const startIdx = \(!isSearching && activeRows\.length > 3\) \? 3 : 0;/);
   assert.doesNotMatch(netJs, /'Settled GN'/);
   assert.doesNotMatch(netJs, /SETTLED VOLUME/);
   assert.doesNotMatch(netJs, /Day-1 passive/);
