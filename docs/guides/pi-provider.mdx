@@ -1,0 +1,70 @@
+---
+title: Coding agents & native pi provider
+description: "Connect pi, omp, OpenClaw, NousResearch Hermes, AmpCode, and Vercel fx to Malibu with 2-command setup, live 36-model catalog sync, and a TEE: Intel TDX route indicator."
+icon: terminal
+---
+
+# Coding agents & native pi provider
+
+> Connect `pi` to Malibu in two commands with live 36-model catalog sync and a live `TEE: Intel TDX` footer indicator, or drop in ready-to-use configs for `omp`, OpenClaw, NousResearch Hermes, AmpCode, and Vercel fx.
+
+All six coding agents connect to `https://api.malibu.tech/v1` with your `MALIBU_API_KEY` from [malibu.tech/console/keys](https://malibu.tech/console/keys/). Every account starts with 1,000,000 free tokens per day on GLM 5.3 Flash Uncensored with no card required.
+
+## Native `pi` provider (`@malibu-ai/pi-provider`)
+
+The official [`@malibu-ai/pi-provider`](https://www.npmjs.com/package/@malibu-ai/pi-provider) package registers `malibu` directly inside the `pi` coding agent so you do not need to maintain static model tables by hand.
+
+### 2-command setup
+
+Install the provider package:
+
+```bash theme={null}
+pi install npm:@malibu-ai/pi-provider
+```
+
+Authenticate inside `pi` and paste your `mp_*` API key:
+
+```text theme={null}
+/login malibu
+```
+
+Run `/model` in `pi` to switch between any live Malibu model. You can also export `MALIBU_API_KEY` in your shell before starting `pi` instead of running `/login malibu`.
+
+### Live catalog sync and TEE indicator
+
+* **Live 36-model catalog sync:** On load, `@malibu-ai/pi-provider` fetches all active tool-capable models from `GET https://api.malibu.tech/v1/models` and merges per-million-token pricing from `GET https://api.malibu.tech/v1/rate-card`. If the network is unreachable at startup, the extension falls back to a bundled snapshot of the catalog.
+* **`TEE: Intel TDX` footer indicator:** When you select a confidential TEE route such as DeepSeek V4.1 Flash Uncensored TEE, the `pi` footer displays `TEE: Intel TDX` so you can see at a glance that the active model targets Malibu's confidential TEE tier. Inspect verification status and quote-binding checks at [malibu.tech/verify](https://malibu.tech/verify/) (live Intel TDX enclave cutover on `api.malibu.tech` and full Intel DCAP PCK signature verification are pending; see [Confined ZDR & EHBP](/network/confined-zdr)).
+* **Static config alternative:** If you prefer file-based configuration over an installed package, copy the `~/.pi/agent/models.json` template from [malibu-integrations/pi-malibu](https://github.com/malibu-integrations/pi-malibu).
+
+## Recommended coding models and Malibu Plans
+
+Browse the full live catalog and real-time availability at [malibu.tech/models](https://malibu.tech/models). Pay-as-you-go accounts bill from Base USDC or x402 balance; **Malibu Plans** (**Starter Plan**, **Builder Plan**, **Pro Plan**, and **Max Plan**) unlock discounted rates on supported models. See [malibu.tech/plans](https://malibu.tech/plans/) for plan tiers.
+
+| Model | API Model ID | Highlights |
+| --- | --- | --- |
+| GLM 5.3 Flash Uncensored | `zai-org/glm-5.3-flash-uncensored` | 1M free tokens/day (no card required), 200K context, tool calling and reasoning |
+| DeepSeek V4.1 Flash | `deepseek/deepseek-v4.1-flash` | $0.02/$0.12 PAYG ($0.014/$0.105 on Builder Plan, Pro Plan, and Max Plan), 1M context |
+| DeepSeek V4.1 Flash Uncensored | `deepseek/deepseek-v4.1-flash-uncensored` | $0.12/$0.48 per 1M tokens, BasedBench #4 of 51 at 89% with 0 errors |
+| DeepSeek V4.1 Flash Uncensored TEE | `deepseek/deepseek-v4.1-flash-uncensored-tee` | $0.29/$1.19 per 1M tokens, confidential TEE route (`TEE: Intel TDX` footer indicator) |
+| Gemini 4 Neon | `google/gemini-4-neon` | $1.85/$9.25 per 1M tokens, 1M context, 38% below retail, zero 5h rolling caps |
+
+## Coding agent integrations
+
+Ready-to-use provider packages, plugins, and config templates are maintained under `github.com/malibu-integrations`:
+
+| Coding agent | Integration | Repository / Package |
+| --- | --- | --- |
+| **pi** | Native provider package (`pi install npm:@malibu-ai/pi-provider` + `/login malibu`) | [pi-malibu](https://github.com/malibu-integrations/pi-malibu) · [npm](https://www.npmjs.com/package/@malibu-ai/pi-provider) |
+| **omp (oh-my-pi)** | Provider preset and catalog config | [omp-malibu](https://github.com/malibu-integrations/omp-malibu) |
+| **OpenClaw** | Provider plugin with live model discovery | [openclaw-malibu](https://github.com/malibu-integrations/openclaw-malibu) |
+| **NousResearch Hermes** | OpenAI-compatible provider preset and config | [hermes-malibu](https://github.com/malibu-integrations/hermes-malibu) |
+| **AmpCode** | BYOK OpenAI-compatible provider config | [ampcode-malibu](https://github.com/malibu-integrations/ampcode-malibu) |
+| **Vercel fx** | Provider preset and config | [vercel-fx-malibu](https://github.com/malibu-integrations/vercel-fx-malibu) |
+
+## Related
+
+* [Live model catalog](https://malibu.tech/models)
+* [TEE attestation & verification](https://malibu.tech/verify/)
+* [Get an API key](/getting-started/api-key)
+* [Using Malibu with the OpenAI SDK](/guides/openai-sdk)
+* [Agent-readable onboarding](/getting-started/agent-onboarding)

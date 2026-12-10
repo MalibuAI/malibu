@@ -72,6 +72,7 @@
           "api/usage-object",
           "api/network-stats",
           "guides/openai-sdk",
+          "guides/pi-provider",
           "guides/tool-calling-and-structured-output",
           "agentic/tool-calling",
           "agentic/structured-output",
