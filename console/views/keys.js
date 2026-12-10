@@ -117,6 +117,7 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
   async function render() {
     cancelPendingTest();
     refreshQuickstart();
+    disposeBanner?.refresh?.();
     const gen = ++renderGeneration;
     if (authMode() !== 'key') {
       renderNoKey(signedOutRecovery);
@@ -265,11 +266,13 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
         });
       });
     } catch (e) {
+      if (disposed || gen !== renderGeneration) return;
       if (isInvalidLocalCredential(e?.status, e?.body)) {
         const cleared = saveKey('');
         if (cleared) {
           onAuthChanged?.();
           refreshQuickstart();
+          disposeBanner?.refresh?.();
           renderNoKey(invalidLocalKeyRecovery);
           return;
         }

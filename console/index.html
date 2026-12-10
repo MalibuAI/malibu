@@ -2048,7 +2048,7 @@
         newChat.textContent = 'New chat →';
         newChat.addEventListener('click', () => document.querySelector('[data-new-chat]')?.click());
         textEl.appendChild(newChat);
-      } else if (e?.status === 402 || e?.code === 'insufficient_balance') {
+      } else if (kind === 'payment' || e?.status === 402 || e?.code === 'insufficient_balance') {
         textEl.innerHTML = renderInsufficientBalanceCtaHtml({ model: modelId });
       } else {
         textEl.textContent = msg;

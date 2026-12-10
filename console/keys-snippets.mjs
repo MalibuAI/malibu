@@ -145,7 +145,7 @@ function escapeHtmlText(value) {
 
 function normalizeSessionKey(rawKey) {
   const value = String(rawKey || '').trim();
-  if (!value || /[\r\n\0\u2028\u2029]/.test(value)) return '';
+  if (!value || /[\x00-\x1f\x7f\u2028\u2029]/.test(value)) return '';
   return value;
 }
 
@@ -190,7 +190,7 @@ export function sanitizeKeyErrorText(message, rawKey = '') {
   if (key.length >= 8 && out.includes(key)) {
     out = out.split(key).join('[redacted]');
   }
-  out = out.replace(/\bmp_[A-Za-z0-9_-]{8,}\b/g, '[redacted]');
+  out = out.replace(/(?<![A-Za-z0-9_-])mp_[A-Za-z0-9_-]{8,}(?![A-Za-z0-9_-])/g, '[redacted]');
   return out;
 }
 

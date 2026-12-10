@@ -18,6 +18,15 @@ export function normalizeReasoningEfforts(raw) {
   return out;
 }
 
+function pickPositiveNumber(...values) {
+  for (const v of values) {
+    if (v === '' || v == null || typeof v === 'boolean') continue;
+    const n = Number(v);
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  return 0;
+}
+
 export function extractLiveCapabilities(entry) {
   if (!entry || typeof entry !== 'object') {
     return {
@@ -33,22 +42,24 @@ export function extractLiveCapabilities(entry) {
       routed: false,
     };
   }
-  const caps = entry.capabilities && typeof entry.capabilities === 'object' ? entry.capabilities : {};
+  const capsIsArray = Array.isArray(entry.capabilities);
+  const caps = (!capsIsArray && entry.capabilities && typeof entry.capabilities === 'object') ? entry.capabilities : {};
+  const capTags = capsIsArray
+    ? new Set(entry.capabilities.map((t) => String(t || '').trim().toLowerCase()).filter(Boolean))
+    : null;
   const supportedReasoningEfforts = normalizeReasoningEfforts(
     caps.supported_reasoning_efforts ?? entry.supported_reasoning_efforts,
   );
-  const reasoning = Boolean(caps.reasoning ?? entry.reasoning) && supportedReasoningEfforts.length > 0;
-  const rawCtx = Number(entry.context_length ?? entry.max_context_tokens ?? caps.context_length ?? caps.max_context_tokens ?? 0);
-  const rawOut = Number(entry.max_output_tokens ?? caps.max_output_tokens ?? 0);
+  const reasoning = Boolean(caps.reasoning ?? entry.reasoning ?? capTags?.has('reasoning')) && supportedReasoningEfforts.length > 0;
   return {
-    contextLength: Number.isFinite(rawCtx) && rawCtx > 0 ? rawCtx : 0,
-    maxOutputTokens: Number.isFinite(rawOut) && rawOut > 0 ? rawOut : 0,
-    vision: Boolean(caps.vision ?? entry.vision),
-    tools: Boolean(caps.tools ?? entry.tools),
-    customTools: Boolean(caps.custom_tools ?? entry.custom_tools),
+    contextLength: pickPositiveNumber(entry.context_length, entry.max_context_tokens, caps.context_length, caps.max_context_tokens),
+    maxOutputTokens: pickPositiveNumber(entry.max_output_tokens, caps.max_output_tokens),
+    vision: Boolean(caps.vision ?? entry.vision ?? capTags?.has('vision')),
+    tools: Boolean(caps.tools ?? entry.tools ?? capTags?.has('tools')),
+    customTools: Boolean(caps.custom_tools ?? entry.custom_tools ?? capTags?.has('custom_tools')),
     reasoning,
     supportedReasoningEfforts: reasoning ? supportedReasoningEfforts : [],
-    responseFormat: Boolean(caps.response_format ?? entry.response_format),
+    responseFormat: Boolean(caps.response_format ?? entry.response_format ?? capTags?.has('response_format')),
     available: entry.available !== false,
     routed: Boolean(entry.routed),
   };
@@ -156,9 +167,13 @@ export function buildLiveModelsList({
   modelDisplayName = (s) => s,
   lookupPrice = null,
 } = {}) {
-  const rawList = Array.isArray(modelsResp?.data) ? modelsResp.data : [];
+  const fallbackLive = () => (Array.isArray(enrichedPricedItems) ? enrichedPricedItems : []).filter((it) => it.status !== 'off');
+  const sourceArray = Array.isArray(modelsResp)
+    ? modelsResp
+    : (Array.isArray(modelsResp?.data) ? modelsResp.data : []);
+  const rawList = sourceArray.filter((entry) => entry && typeof entry === 'object' && String(entry.id || '').trim());
   if (!rawList.length) {
-    return (Array.isArray(enrichedPricedItems) ? enrichedPricedItems : []).filter((it) => it.status !== 'off');
+    return fallbackLive();
   }
 
   const pricedByKey = new Map();

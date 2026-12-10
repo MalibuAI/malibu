@@ -175,9 +175,12 @@ export async function testApiKey({ model = 'deepseek/deepseek-v4.1-flash-uncenso
   const modelCount = Array.isArray(modelsJson?.data) ? modelsJson.data.length : 0;
   const plan = usageJson ? inferPlan(usageJson) : null;
   const q = usageJson?.quota || {};
-  const limit = Number(q.daily_tokens_limit) || 0;
-  const used = Number(q.daily_tokens_used) || 0;
-  const reserved = Number(q.daily_tokens_reserved) || 0;
+  const rawLimit = Number(q.daily_tokens_limit);
+  const rawUsed = Number(q.daily_tokens_used);
+  const rawReserved = Number(q.daily_tokens_reserved);
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? rawLimit : 0;
+  const used = Number.isFinite(rawUsed) && rawUsed > 0 ? rawUsed : 0;
+  const reserved = Number.isFinite(rawReserved) && rawReserved > 0 ? rawReserved : 0;
   const quotaLabel = limit > 0
     ? `${formatTokenCount(Math.max(0, limit - used - reserved))} / ${formatTokenCount(limit)} daily`
     : '';
