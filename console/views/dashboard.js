@@ -337,6 +337,8 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
       });
       if (upgradeState.show && bannerSlot) {
         bannerSlot.innerHTML = '';
+      } else if (!upgradeState.show) {
+        disposeBanner.refresh();
       }
       const upgradePromptHtml = renderUpgradePromptHtml(upgradeState, { surface: 'home', esc });
 
@@ -479,7 +481,6 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
   root.addEventListener('click', onClick);
   render();
   timer = setInterval(() => {
-    disposeBanner.refresh();
     render();
   }, 60_000);
   return () => {

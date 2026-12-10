@@ -477,7 +477,9 @@ function bindCopyButtons() {
     const value = btn.getAttribute('data-copy-id');
     if (!value) return;
     const label = btn.querySelector('.copy-label');
-    const prevLabel = label?.textContent || 'Copy model ID';
+    if (label && !btn.dataset.copyOrigLabel) {
+      btn.dataset.copyOrigLabel = label.textContent || 'Copy model ID';
+    }
     try {
       await navigator.clipboard.writeText(value);
     } catch {
@@ -492,7 +494,7 @@ function bindCopyButtons() {
     if (label) label.textContent = 'Copied';
     setTimeout(() => {
       btn.classList.remove('is-copied');
-      if (label) label.textContent = prevLabel;
+      if (label) label.textContent = btn.dataset.copyOrigLabel || 'Copy model ID';
     }, 1600);
   });
 }

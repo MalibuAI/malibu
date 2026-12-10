@@ -39,7 +39,7 @@ export function classifyActivityStatus(row) {
     || /\b402\b|payment_required|insufficient_balance|insufficient_funds|out_of_credits/i.test(combined);
   const isError = is402
     || (httpCode >= 400 && httpCode < 600)
-    || /\b(err|error|fail|failed|cancel|cancelled|canceled|timeout|timed_out|denied|rejected|rate_limit|rate_limited|unavail|unavailable|invalid)\b|err|fail|cancel/i.test(combined);
+    || /\b(err|error|errors|fail|failed|failure|cancel|cancelled|canceled|timeout|timed_out|denied|rejected|rate_limit|rate_limited|unavail|unavailable|invalid)\b|(_err|_error|_fail|_failed)\b/i.test(combined);
 
   let label = rawStatus || 'completed';
   if (is402 && !/402/.test(label)) {

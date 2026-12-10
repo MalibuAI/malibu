@@ -455,9 +455,9 @@ export function liveStatusFor(routability, entry) {
 
 function lookupLiveModelStrictTee(liveIndex, item) {
   if (!liveIndex || !item) return null;
-  const itemIsTee = Boolean(item.tee) || isTeeModelId(item.id);
+  const itemIsTeeId = isTeeModelId(item.id);
   const direct = lookupLiveModel(liveIndex, item, canonicalCatalogId);
-  if (direct && isTeeModelId(direct.entry?.id) === itemIsTee) return direct;
+  if (direct && isTeeModelId(direct.entry?.id) === itemIsTeeId) return direct;
   return null;
 }
 

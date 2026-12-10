@@ -180,6 +180,19 @@ test('public /models/ handles missing live /v1/models gracefully and escapes XSS
   assert.equal(normalizedRouter[0].tee, true);
   assert.equal(normalizedRouter[0].context_length, 200000);
   assert.equal(normalizedRouter[0].max_output_tokens, 32768);
+
+  // Non-`-tee` router model flagged tee:true still matches its exact live /v1/models capabilities
+  const teeFlaggedCatalog = buildPricingCatalog({
+    routability: { models: [] },
+    routerStats: {
+      models: [{ id: 'deepseek/deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored', tee: true }],
+    },
+    rateCard: SAMPLE_RATE_CARD,
+    liveModels: SAMPLE_LIVE_MODELS,
+  });
+  const flagged = teeFlaggedCatalog.find((m) => m.id === 'deepseek/deepseek-v4.1-flash-uncensored');
+  assert.equal(flagged?.maxContextTokens, 1048576);
+  assert.equal(flagged?.liveCaps?.tools, true);
 });
 
 test('Console Activity filters errors/402 cleanly, aggregates per-model spend/tokens, and escapes XSS', () => {
@@ -223,6 +236,8 @@ test('Console Activity filters errors/402 cleanly, aggregates per-model spend/to
   assert.equal(classifyActivityStatus(rows[1]).isError, true);
   assert.equal(classifyActivityStatus(rows[2]).is402, false);
   assert.equal(classifyActivityStatus(rows[2]).isError, true);
+  assert.equal(classifyActivityStatus({ status: 'deferred' }).isError, false);
+  assert.equal(classifyActivityStatus({ status: 'stream_error' }).isError, true);
 
   assert.deepEqual(countActivityStatuses(rows), { all: 4, errors: 2, balance402: 1 });
   assert.equal(filterActivityRequests(rows, { statusFilter: 'errors' }).length, 2);
