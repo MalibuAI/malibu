@@ -2,7 +2,7 @@ export const PLANS_BANNER_DISMISSED_KEY = 'malibu_plans_banner_dismissed_v1';
 export const PLANS_BANNER_BUILDER_HREF = '/console/balance/?plan=builder';
 export const PLANS_BANNER_PLANS_HREF = '/plans/';
 export const PLANS_BANNER_COPY =
-  'Want DeepSeek V4.1 Flash at $0.014/1M? Deposit $19, keep 100% as non-expiring credits (+10% first-deposit bonus).';
+  'Want DeepSeek V4.1 Flash at $0.014/1M? Deposit $19, keep 100% as non-expiring credits.';
 export const PLANS_BANNER_CTA_LABEL = 'Unlock Builder Plan →';
 export const PLANS_BANNER_SECONDARY_LABEL = 'See plans';
 

@@ -189,7 +189,7 @@ test('tiers, models, workloads, and SSR calculator parity invariants hold', () =
 
   // Verify CRO mental accounting flip, Builder risk-reversal microcopy, and progressive disclosure of API slugs.
   assert.ok(html.includes('Effective membership fee: $0'));
-  assert.ok(html.includes('100% kept as credits · Never expires · Zero auto-renew'));
+  assert.ok(html.includes('100% kept as credits · Never expires · Auto-renew optional'));
   assert.ok(!html.includes('Extra top-ups also bill at Tier 2 while active'));
   const heroSection = html.split('<section id="calculator"')[0];
   for (const slug of [
@@ -228,4 +228,16 @@ test('Malibu Plans page and modules contain zero forbidden supplier terms', () =
     const match = content.match(forbidden);
     assert.equal(match, null, `Found forbidden term "${match?.[0]}" in ${rel}`);
   }
+});
+
+test('uncensored plan models have no open-access market rate', () => {
+  const closed = WHOLESALE_MODELS.filter((m) => m.openMarket === false).map((m) => m.id).sort();
+  assert.deepEqual(closed, ['deepseek-v4.1-flash-uncensored', 'qwen4-35b-uncensored']);
+  const flash = WHOLESALE_MODELS.find((m) => m.id === 'deepseek-v4.1-flash');
+  assert.notEqual(flash.openMarket, false);
+  const pageJs = readFileSync(join(process.cwd(), 'src/plans-page.mjs'), 'utf8');
+  assert.ok(pageJs.includes('No open-access PAYG rate for this uncensored model'));
+  assert.ok(pageJs.includes('Instant uncensored access, no application'));
+  const html = readFileSync(join(process.cwd(), 'plans/index.html'), 'utf8');
+  assert.equal(html.match(/No open-access PAYG<\/span>/g)?.length, 2);
 });

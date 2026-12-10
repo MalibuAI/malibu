@@ -17,15 +17,29 @@ export const CANONICAL_SNIPPET_MODELS = {
   cursor: 'zai-org/glm-5.3-flash-uncensored',
   cline: 'deepseek/deepseek-v4.1-flash',
   pi: 'zai-org/glm-5.3-flash-uncensored',
-  smokeTest: 'deepseek/deepseek-v4.1-flash-uncensored',
+  // Free-tier smoke test: Apple Silicon pool model covered by the 1M/day quota.
+  smokeTest: 'zai-org/glm-5.3-flash-uncensored',
+  freeCurl: 'zai-org/glm-5.3-flash-uncensored',
 };
 
 export const AGENT_SNIPPETS = [
   {
+    id: 'curl-free',
+    label: 'curl (free)',
+    endpoint: '/v1/chat/completions',
+    note: 'Free within your 1M tokens/day quota (GitHub or wallet sign-in) on the Apple Silicon pool, subject to live slots.',
+    code: [
+      'curl https://api.malibu.tech/v1/chat/completions \\',
+      '  -H "Authorization: Bearer $MALIBU_API_KEY" \\',
+      '  -H "Content-Type: application/json" \\',
+      `  -d '{"model":"${CANONICAL_SNIPPET_MODELS.freeCurl}","messages":[{"role":"user","content":"Say hi"}]}'`,
+    ].join('\n'),
+  },
+  {
     id: 'claude-code',
     label: 'Claude Code',
     endpoint: '/v1/messages',
-    note: 'Routes Anthropic Messages requests through https://api.malibu.tech.',
+    note: 'Paid model: Claude Sonnet 5.5 bills from your credit balance. Routes Anthropic Messages requests through https://api.malibu.tech.',
     code: [
       'export ANTHROPIC_BASE_URL="https://api.malibu.tech"',
       'export ANTHROPIC_AUTH_TOKEN="$MALIBU_API_KEY"',
@@ -165,6 +179,10 @@ export function renderAgentSnippet(snippetId, { apiKey = '' } = {}) {
   if (snippet.id === 'claude-code' || snippet.id === 'codex-cli') {
     const escaped = escapeShellDoubleQuoted(key);
     return snippet.code.replace('"$MALIBU_API_KEY"', () => `"${escaped}"`);
+  }
+  if (snippet.id === 'curl-free') {
+    const escaped = escapeShellDoubleQuoted(key);
+    return snippet.code.replace('Bearer $MALIBU_API_KEY"', () => `Bearer ${escaped}"`);
   }
   if (snippet.id === 'opencode') {
     const parsed = JSON.parse(snippet.code);
