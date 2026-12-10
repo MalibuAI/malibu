@@ -1,0 +1,196 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+
+import {
+  AGENT_SNIPPETS,
+  BUILDER_PLAN_HREF,
+  CANONICAL_SNIPPET_MODELS,
+  formatKeyTestOutcome,
+  renderAgentSnippet,
+  renderInsufficientBalanceCtaHtml,
+  sanitizeKeyErrorText,
+} from '../console/keys-snippets.mjs';
+import {
+  buildLiveModelsList,
+  extractLiveCapabilities,
+  formatContextWindow,
+  renderChatCapabilityBadgesHtml,
+} from '../console/catalog-helpers.mjs';
+import { unifiedModelMatchesFilter } from '../src/models-data.mjs';
+
+const FORBIDDEN_SUPPLIER = /\b(partner|partners|upstream|reseller|third-party|third parties|openrouter|chutes|phala|venice)\b/i;
+
+test('renderAgentSnippet pre-fills active session key safely and falls back to $MALIBU_API_KEY when absent', () => {
+  assert.equal(CANONICAL_SNIPPET_MODELS.claudeCode, 'anthropic/claude-sonnet-5.5');
+  assert.equal(CANONICAL_SNIPPET_MODELS.codex, 'openai/gpt-6.2-astra');
+  assert.equal(CANONICAL_SNIPPET_MODELS.openCodePrimary, 'deepseek/deepseek-v4.1-flash');
+  assert.equal(CANONICAL_SNIPPET_MODELS.openCodeSecondary, 'zai-org/glm-5.3-flash-uncensored');
+  assert.equal(CANONICAL_SNIPPET_MODELS.openCodeQwen, 'qwen/qwen-4-35b-a3b-uncensored');
+
+  // Fallback when no key is provided
+  assert.ok(renderAgentSnippet('claude-code').includes('ANTHROPIC_AUTH_TOKEN="$MALIBU_API_KEY"'));
+  assert.ok(renderAgentSnippet('codex-cli').includes('OPENAI_API_KEY="$MALIBU_API_KEY"'));
+  assert.equal(JSON.parse(renderAgentSnippet('opencode')).provider.malibu.options.apiKey, '{env:MALIBU_API_KEY}');
+  assert.equal(JSON.parse(renderAgentSnippet('pi')).providers.malibu.apiKey, 'MALIBU_API_KEY');
+  assert.ok(renderAgentSnippet('cursor').includes('$MALIBU_API_KEY'));
+  assert.ok(renderAgentSnippet('cline').includes('$MALIBU_API_KEY'));
+
+  // Safe escaping for shell and JSON when session key has special chars (including $& / $$)
+  const trickyKey = 'mp_live_abc"def$&$ghi$$';
+  const claudeFilled = renderAgentSnippet('claude-code', { apiKey: trickyKey });
+  assert.ok(claudeFilled.includes('ANTHROPIC_AUTH_TOKEN="mp_live_abc\\"def\\$&\\$ghi\\$\\$"'));
+
+  const cursorFilled = renderAgentSnippet('cursor', { apiKey: trickyKey });
+  assert.ok(cursorFilled.includes(`OpenAI API Key:  ${trickyKey}`));
+
+  const opencodeFilled = JSON.parse(renderAgentSnippet('opencode', { apiKey: trickyKey }));
+  assert.equal(opencodeFilled.provider.malibu.options.apiKey, trickyKey);
+
+  const piFilled = JSON.parse(renderAgentSnippet('pi', { apiKey: trickyKey }));
+  assert.equal(piFilled.providers.malibu.apiKey, trickyKey);
+
+  // Keys containing newlines are rejected and fall back to placeholder
+  const injected = renderAgentSnippet('claude-code', { apiKey: 'mp_abc123456789\nrm -rf /' });
+  assert.ok(injected.includes('ANTHROPIC_AUTH_TOKEN="$MALIBU_API_KEY"'));
+  assert.ok(!injected.includes('rm -rf'));
+
+  for (const s of AGENT_SNIPPETS) {
+    assert.equal(FORBIDDEN_SUPPLIER.test(s.code), false, `forbidden term in ${s.id}`);
+    assert.equal(/[—–]/.test(s.code), false, `em/en dash in ${s.id}`);
+  }
+});
+
+test('sanitizeKeyErrorText redacts raw keys and 402 CTA links directly to /console/balance/?plan=builder', () => {
+  const secret = 'mp_test_secret_9876543210';
+  const cleaned = sanitizeKeyErrorText(`Bearer ${secret} failed (mp_other_123456789)`, secret);
+  assert.ok(!cleaned.includes(secret));
+  assert.ok(!cleaned.includes('mp_other_123456789'));
+  assert.ok(cleaned.includes('[redacted]'));
+
+  const cta = renderInsufficientBalanceCtaHtml({ model: 'openai/gpt-6.2-astra' });
+  assert.ok(cta.includes(`href="${BUILDER_PLAN_HREF}"`));
+  assert.ok(cta.includes('/console/balance/?plan=builder'));
+  assert.ok(cta.includes('Starter Plan $9'));
+  assert.ok(cta.includes('Builder Plan $19'));
+  assert.ok(cta.includes('100% kept as non-expiring universal credits'));
+  assert.ok(cta.includes('Upgrade with Malibu Plans'));
+  assert.equal(/[—–]/.test(cta), false);
+  assert.equal(/Wholesale Pass/i.test(cta), false);
+  assert.equal(FORBIDDEN_SUPPLIER.test(cta), false);
+
+  const outcome = formatKeyTestOutcome({
+    ok: true,
+    status: 200,
+    latencyMs: 95,
+    model: 'deepseek/deepseek-v4.1-flash-uncensored',
+    modelCount: 41,
+    planLabel: 'Free',
+    quotaLabel: '1M / 1M daily',
+  });
+  assert.equal(outcome.kind, 'ok');
+  assert.ok(outcome.summary.includes('41 live models'));
+  assert.ok(outcome.summary.includes('Free (1M / 1M daily)'));
+});
+
+test('buildLiveModelsList drives Console Models default Live view from GET /v1/models without offline rows ahead of live', () => {
+  assert.equal(formatContextWindow(1048576), '1M');
+  assert.equal(formatContextWindow(400000), '400K');
+  assert.equal(formatContextWindow(200000), '200K');
+  assert.equal(formatContextWindow(65536), '65.5K');
+
+  const modelsResp = {
+    data: [
+      {
+        id: 'openai/gpt-6.2-astra',
+        owned_by: 'openai',
+        context_length: 400000,
+        max_output_tokens: 128000,
+        capabilities: {
+          vision: true,
+          tools: true,
+          custom_tools: true,
+          reasoning: true,
+          supported_reasoning_efforts: ['none', 'low', 'medium', 'high', 'xhigh'],
+        },
+      },
+      {
+        id: 'Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2',
+        owned_by: 'macprovider',
+        aliases: ['zai-org/glm-5.3-flash-uncensored'],
+        context_length: 200000,
+        max_output_tokens: 65536,
+        capabilities: {
+          vision: false,
+          tools: true,
+          custom_tools: false,
+          reasoning: true,
+          supported_reasoning_efforts: ['none', 'low', 'medium', 'high', 'max'],
+        },
+      },
+    ],
+  };
+
+  const enrichedPricedItems = [
+    { id: 'offline/not-served', name: 'Offline Model', status: 'off', kind: 'uncensored', source: 'apple_silicon' },
+    { id: 'zai-org/glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', status: 'live', kind: 'uncensored', source: 'apple_silicon', price: { prompt: '$0.096', completion: '$0.32' } },
+  ];
+
+  const live = buildLiveModelsList({ modelsResp, enrichedPricedItems });
+  assert.equal(live.length, 2);
+  assert.ok(live.every((m) => m.status === 'live'));
+  assert.ok(!live.some((m) => m.id === 'offline/not-served'));
+  assert.equal(
+    unifiedModelMatchesFilter(live.find((m) => m.id.includes('Solstice-AI')), 'all', 'zai-org/glm-5.3-flash-uncensored', false),
+    true,
+  );
+
+  const gpt = live.find((m) => m.id === 'openai/gpt-6.2-astra');
+  assert.equal(gpt.maxContextTokens, 400000);
+  assert.equal(gpt.maxOutputTokens, 128000);
+  assert.equal(gpt.liveCaps.customTools, true);
+
+  const chatCapsHtml = renderChatCapabilityBadgesHtml(extractLiveCapabilities(modelsResp.data[0]));
+  assert.ok(chatCapsHtml.includes('400K'));
+  assert.ok(chatCapsHtml.includes('128K out'));
+  assert.ok(chatCapsHtml.includes('Tools'));
+  assert.ok(chatCapsHtml.includes('Custom tools'));
+  assert.ok(chatCapsHtml.includes('Reasoning'));
+  assert.ok(chatCapsHtml.includes('none, low, medium, high, xhigh'));
+
+  // Non-finite limits and null aliases are sanitized safely
+  const malformedCaps = extractLiveCapabilities({ id: 'test/bad', context_length: Infinity, max_output_tokens: -10 });
+  assert.equal(malformedCaps.contextLength, 0);
+  assert.equal(malformedCaps.maxOutputTokens, 0);
+  const malformedList = buildLiveModelsList({
+    modelsResp: { data: [{ id: 'test/bad', aliases: [null, undefined, 'valid-alias'] }] },
+  });
+  assert.deepEqual(malformedList[0].aliases, ['valid-alias']);
+});
+
+test('touched Console activation files have zero em/en dashes, zero Wholesale Pass copy, and wire Live toggle + synced agent docs', async () => {
+  const [snippetsSrc, keysSrc, agentDocsSrc, modelsSrc, helpersSrc] = await Promise.all([
+    readFile(new URL('../console/keys-snippets.mjs', import.meta.url), 'utf8'),
+    readFile(new URL('../console/views/keys.js', import.meta.url), 'utf8'),
+    readFile(new URL('../console/views/agent-docs.js', import.meta.url), 'utf8'),
+    readFile(new URL('../console/views/models.js', import.meta.url), 'utf8'),
+    readFile(new URL('../console/catalog-helpers.mjs', import.meta.url), 'utf8'),
+  ]);
+
+  for (const [name, src] of [
+    ['console/keys-snippets.mjs', snippetsSrc],
+    ['console/views/keys.js', keysSrc],
+    ['console/views/agent-docs.js', agentDocsSrc],
+    ['console/views/models.js', modelsSrc],
+    ['console/catalog-helpers.mjs', helpersSrc],
+  ]) {
+    assert.equal(/[—–]/.test(src), false, `${name} must not contain em/en dashes`);
+    assert.equal(/Wholesale Pass/i.test(src), false, `${name} must not contain Wholesale Pass copy`);
+    assert.equal(FORBIDDEN_SUPPLIER.test(src), false, `${name} must not contain forbidden supplier terms`);
+  }
+
+  assert.match(keysSrc, /mountAgentSnippetsPanel/);
+  assert.match(agentDocsSrc, /mountAgentSnippetsPanel/);
+  assert.match(modelsSrc, /let catalogScope = 'live'/);
+  assert.match(modelsSrc, /All priced catalog/);
+});

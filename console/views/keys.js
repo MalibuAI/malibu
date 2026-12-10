@@ -3,9 +3,11 @@ import {
   isInvalidLocalCredential, testApiKey,
 } from '../api.js';
 import {
-  AGENT_SNIPPETS,
   CANONICAL_SNIPPET_MODELS,
   formatKeyTestOutcome,
+  mountAgentSnippetsPanel,
+  renderInsufficientBalanceCtaHtml,
+  sanitizeKeyErrorText,
 } from '../keys-snippets.mjs';
 import {
   applyRevokeSuccess,
@@ -23,25 +25,37 @@ export const title = 'API keys';
 export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn }) {
   root.innerHTML = `
     <div data-plans-banner-slot></div>
-    <p class="sub">Create, rotate, and revoke keys via the Malibu gateway. Keys are shown once — save immediately.</p>
-    <div data-content class="empty">Loading…</div>`;
+    <p class="sub">Create, rotate, test, and revoke keys via the Malibu gateway. Keys are shown once; save immediately.</p>
+    <div data-content class="empty">Loading…</div>
+    <div data-quickstart-slot></div>`;
 
   const el = root.querySelector('[data-content]');
+  const quickstartSlot = root.querySelector('[data-quickstart-slot]');
   const disposeBanner = mountPlansBanner(root.querySelector('[data-plans-banner-slot]'), {
     isSignedIn: () => authMode() === 'key',
     fetchPlan: getMyPlan,
   });
+  const disposeQuickstart = mountAgentSnippetsPanel(quickstartSlot, {
+    getApiKey: loadKey,
+    esc,
+    toast,
+  });
+
+  function refreshQuickstart() {
+    disposeQuickstart?.refresh?.();
+  }
 
   function maskKey(key) {
-    if (!key || key.length < 12) return key || '—';
+    if (!key || key.length < 12) return key || '-';
     return key.slice(0, 7) + '…' + key.slice(-4);
   }
 
   function assertNoFullKey(text, extraKey = '') {
-    if (containsFullKeyMaterial(text, loadKey()) || (extraKey && containsFullKeyMaterial(text, extraKey))) {
+    const cleaned = sanitizeKeyErrorText(sanitizeKeyErrorText(text, loadKey()), extraKey);
+    if (containsFullKeyMaterial(cleaned, loadKey()) || (extraKey && containsFullKeyMaterial(cleaned, extraKey))) {
       return 'Could not complete that action.';
     }
-    return text;
+    return cleaned;
   }
 
   function bindNoKeyActions() {
@@ -72,7 +86,7 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
   }
 
   function keyField(k) {
-    const id = k.key_id || k.KeyID || k.id || '—';
+    const id = k.key_id || k.KeyID || k.id || '-';
     const prefix = k.key_prefix || k.KeyHashPrefix || k.key_hash_prefix || 'mp_…';
     const status = k.status || k.Status || (k.revoked_at || k.RevokedAt ? 'revoked' : 'active');
     const created = k.created_at || k.CreatedAt || '';
@@ -89,31 +103,6 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
       </div>`;
   }
 
-  function renderSnippetsPanel(activeId) {
-    const active = AGENT_SNIPPETS.find((s) => s.id === activeId) || AGENT_SNIPPETS[0];
-    const tabsHtml = AGENT_SNIPPETS.map((s) => `
-      <button type="button" class="keys-tab${s.id === active.id ? ' active' : ''}" data-snippet-tab="${esc(s.id)}" role="tab" aria-selected="${s.id === active.id ? 'true' : 'false'}">
-        ${esc(s.label)}
-      </button>`).join('');
-    return `
-      <div class="panel keys-quickstart" style="margin-top:20px;">
-        <div class="keys-quickstart-head">
-          <div>
-            <h2 style="margin-bottom:4px;">Connect your coding agent</h2>
-            <p class="hint" style="margin:0;">Export <code>MALIBU_API_KEY</code> once, then copy a config using canonical model IDs.</p>
-          </div>
-          <span class="keys-endpoint-pill" data-snippet-endpoint>${esc(active.endpoint)}</span>
-        </div>
-        <div class="keys-tabs" role="tablist" aria-label="Agent config snippets">${tabsHtml}</div>
-        <p class="hint" data-snippet-note style="margin:10px 0 8px;">${esc(active.note)}</p>
-        <pre class="code-pre" data-snippet-code></pre>
-        <div class="row" style="margin-top:10px;">
-          <button class="btn ghost" type="button" data-copy-snippet="${esc(active.id)}">Copy snippet</button>
-        </div>
-      </div>`;
-  }
-
-  let activeSnippetId = AGENT_SNIPPETS[0].id;
   let disposed = false;
   let renderGeneration = 0;
   let testController = null;
@@ -127,6 +116,8 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
 
   async function render() {
     cancelPendingTest();
+    refreshQuickstart();
+    disposeBanner?.refresh?.();
     const gen = ++renderGeneration;
     if (authMode() !== 'key') {
       renderNoKey(signedOutRecovery);
@@ -151,7 +142,6 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
           <button class="btn ghost" type="button" data-mint>Sign in to mint key</button>
         </div>
         <p class="hint" style="margin-top:8px;">Rotating issues a new key and revokes the one used for this request.</p>`;
-      html += renderSnippetsPanel(activeSnippetId);
       if (keys.length) {
         html += '<div class="panel" style="margin-top:20px;"><h2>Account keys</h2>';
         for (const k of keys) html += keyField(k);
@@ -164,40 +154,6 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
       </div>`;
       el.className = '';
       el.innerHTML = html;
-
-      const syncSnippetView = (id) => {
-        const snippet = AGENT_SNIPPETS.find((s) => s.id === id) || AGENT_SNIPPETS[0];
-        activeSnippetId = snippet.id;
-        const codeEl = el.querySelector('[data-snippet-code]');
-        const noteEl = el.querySelector('[data-snippet-note]');
-        const endpointEl = el.querySelector('[data-snippet-endpoint]');
-        const copyBtn = el.querySelector('[data-copy-snippet]');
-        if (codeEl) codeEl.textContent = snippet.code;
-        if (noteEl) noteEl.textContent = snippet.note;
-        if (endpointEl) endpointEl.textContent = snippet.endpoint;
-        if (copyBtn) copyBtn.dataset.copySnippet = snippet.id;
-        el.querySelectorAll('[data-snippet-tab]').forEach((tab) => {
-          const on = tab.dataset.snippetTab === snippet.id;
-          tab.classList.toggle('active', on);
-          tab.setAttribute('aria-selected', on ? 'true' : 'false');
-        });
-      };
-      syncSnippetView(activeSnippetId);
-
-      el.querySelectorAll('[data-snippet-tab]').forEach((tab) => {
-        tab.addEventListener('click', () => syncSnippetView(tab.dataset.snippetTab));
-      });
-
-      el.querySelector('[data-copy-snippet]')?.addEventListener('click', async (e) => {
-        const snippet = AGENT_SNIPPETS.find((s) => s.id === e.currentTarget.dataset.copySnippet) || AGENT_SNIPPETS[0];
-        try {
-          if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
-          await navigator.clipboard.writeText(snippet.code);
-          toast(`${snippet.label} snippet copied.`);
-        } catch {
-          toast('Could not copy snippet.', 'error');
-        }
-      });
 
       el.querySelector('[data-test-key]')?.addEventListener('click', async (e) => {
         if (testController) return;
@@ -229,19 +185,9 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
             msgSpan.textContent = safeSummary;
             resultEl.appendChild(msgSpan);
             if (outcome.showPlansLink) {
-              const actions = document.createElement('span');
-              actions.className = 'key-test-actions';
-              const plansLink = document.createElement('a');
-              plansLink.href = '/plans/';
-              plansLink.className = 'key-test-upgrade';
-              plansLink.textContent = 'Upgrade with Malibu Plans →';
-              const balBtn = document.createElement('button');
-              balBtn.type = 'button';
-              balBtn.className = 'linkish';
-              balBtn.dataset.workspaceLink = 'balance';
-              balBtn.textContent = 'Add credits';
-              actions.append(plansLink, balBtn);
-              resultEl.appendChild(actions);
+              const ctaWrap = document.createElement('div');
+              ctaWrap.innerHTML = renderInsufficientBalanceCtaHtml({ model: res?.model || CANONICAL_SNIPPET_MODELS.smokeTest });
+              resultEl.appendChild(ctaWrap);
             }
           }
           if (outcome.kind === 'ok') toast('API key verified.');
@@ -320,10 +266,13 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
         });
       });
     } catch (e) {
+      if (disposed || gen !== renderGeneration) return;
       if (isInvalidLocalCredential(e?.status, e?.body)) {
         const cleared = saveKey('');
         if (cleared) {
           onAuthChanged?.();
+          refreshQuickstart();
+          disposeBanner?.refresh?.();
           renderNoKey(invalidLocalKeyRecovery);
           return;
         }
@@ -354,6 +303,7 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
     disposed = true;
     cancelPendingTest();
     disposeBanner();
+    disposeQuickstart();
     root.removeEventListener('click', onClick);
   };
 }

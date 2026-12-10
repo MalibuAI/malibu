@@ -172,11 +172,11 @@ test('console and docs wire reasoning_effort selector, live capabilities, test k
 
   assert.match(indexHtml, /data-reasoning-effort/);
   assert.match(indexHtml, /syncReasoningUi\(\)/);
-  assert.match(indexHtml, /Upgrade with Malibu Plans/);
+  assert.match(indexHtml, /renderInsufficientBalanceCtaHtml/);
   assert.match(apiJs, /body\.reasoning_effort\s*=\s*effort/);
   assert.match(apiJs, /export async function testApiKey/);
   assert.match(keysJs, /data-test-key/);
-  assert.match(keysJs, /Upgrade with Malibu Plans/);
+  assert.match(keysJs, /renderInsufficientBalanceCtaHtml/);
   assert.match(modelsJs, /enrichCatalogWithLiveModels/);
   assert.match(modelsJs, /Custom tools/);
   assert.ok(catalogDoc.includes(BEGIN_MARKER) && catalogDoc.includes(END_MARKER));
