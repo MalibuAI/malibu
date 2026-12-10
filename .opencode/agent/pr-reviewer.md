@@ -32,7 +32,7 @@ Before evaluating the changes:
 1. Read `AGENTS.md` end-to-end (and `blog/CLAUDE.md` when changes touch `blog/**`).
 2. Identify every changed file from `.pr-review/diff.patch`, then inspect nearby default-branch files rather than judging hunks in isolation.
 3. If a change touches `console/**`, `src/**`, `models/**`, `host/**`, or `j/**`, inspect shared helpers and pricing/model data flow (`src/models-data.mjs`, `console/catalog-helpers.mjs`, `console/api.js`) to verify XSS safety, key-redaction boundaries, TEE pricing isolation, and API parity.
-4. If a change touches `docs/**`, `docs/operations/model-catalog.mdx`, or `blog/**`, verify generated-file discipline (do not hand-edit `dist/**`, generated `blog/<slug>/index.html`, `public/sitemap.xml`, `public/blog/feed.xml`, or auto-generated catalog sections).
+4. If a change touches `docs/**`, `docs/operations/model-catalog.mdx`, or `blog/**`, verify generated-file discipline (do not hand-edit `dist/**`, generated `blog/index.html`, `blog/<slug>/index.html`, `public/sitemap.xml`, `public/blog/feed.xml`, or auto-generated catalog sections). Regenerated output is expected when it accompanies the matching source change (for example `blog/posts/*.md` with `npm run blog:build` output); flag only generated files that change without their source or that disagree with it.
 5. If a change touches `.github/workflows/**`, verify least-privilege `permissions`, pinned third-party action commit SHAs, safe `env:` handling of untrusted inputs, and zero execution of untrusted PR code in privileged triggers.
 
 Focus only on actionable problems introduced by the pull request:
@@ -43,11 +43,11 @@ Focus only on actionable problems introduced by the pull request:
 - brand & public-safety leaks: official **Malibu Plans** naming (`Starter Plan`, `Builder Plan`, `Pro Plan`, `Max Plan`, never `Wholesale Pass`), official Malibu branding, zero leaks from `docs-internal/`, secrets, `.env` values, private IPs/hostnames, internal backend names, local home paths, or internal supplier/margin/customer details
 - missing unit tests when changed logic introduces a concrete regression risk
 
-Do not report style preferences, speculative concerns, or pre-existing problems unrelated to the diff. Do not claim to have run commands, opened external links, or executed tests. Do not edit files or attempt to post comments yourself.
+Do not report style preferences, speculative concerns, or pre-existing problems unrelated to the diff. Do not report merge-process rules from `AGENTS.md` (audits, required checks, labels, comments, merge steps); they are enforced outside this review. Do not claim to have run commands, opened external links, or executed tests. Do not edit files or attempt to post comments yourself.
 
 Use `mark-pr-ready` only after completing the review and determining there are no action items. Never use it when returning one or more action items.
 
-Every finding must be an action item: the author must need to change something, verify a specific fact, or provide missing evidence. Do not list checks that passed or general observations. If you find action items, list them in severity order and return exactly this structure:
+Every finding must be an action item: the author must need to change something, verify a specific fact, or add missing evidence to the pull request description (the only author text you can see; you cannot see pull request comments). Do not list checks that passed or general observations. If you find action items, list them in severity order and return exactly this structure:
 
 ```markdown
 ## Action items

@@ -49,8 +49,8 @@ Do not hand-edit generated files:
 - `dist/**`
 - `blog/index.html`
 - `blog/<slug>/index.html`
-- `sitemap.xml`
-- `feed.xml`
+- `public/sitemap.xml`
+- `public/blog/feed.xml`
 
 For blog posts, edit only `blog/posts/<slug>.md`, then run
 `npm run blog:build`. For docs, edit source docs and run the docs build or
@@ -115,12 +115,31 @@ git branch -vv
 gh pr list --head "$(git branch --show-current)" --state all
 ```
 
-Auto-merge only when all required CI checks and the automated `pr-reviewer`
-bot (`SUCCESS` / `reviewer: ready` label) are green, all 4-lane audit
-summaries (Code, Security, Architect, Adversarial = 0 C/H/M) are posted on the
-PR, `gh pr view <num> --comments` has no unaddressed bot findings, there are
-no unresolved conflicts, and the user has not asked to hold the PR. After
-merge, delete the remote branch and sync local `main`.
+`main` is protected: every change lands by PR, and the required `pr-reviewer`
+check applies to admins too.
+
+Auto-merge only when:
+
+- the required `pr-reviewer` commit status is `SUCCESS` (the status is the
+  gate; the `reviewer: ready` label is informational), and
+  `gh pr view <num> --comments` shows no unaddressed bot findings;
+- the 4-lane audit (Code, Security, Architect, Adversarial) is 0 CRITICAL /
+  HIGH / MEDIUM. This repo is public: keep audit write-ups private and never
+  post audit summaries or findings on GitHub;
+- there are no unresolved conflicts, and the user has not asked to hold the PR.
+
+After merge, delete the remote branch and sync local `main`.
+
+To re-review a commit (false positive, or a `failure`/`error` status), run
+`gh workflow run pr-reviewer.yml -f pr=<num> -f force=true`. Put evidence for
+the bot in the PR description; it does not read comments. PRs from authors
+without write access get an `error` status until a maintainer reads the diff
+and dispatches a review.
+
+Break-glass (reviewer outage only): if `pr-reviewer` cannot run (model API
+down, key out of balance), an admin removes `pr-reviewer` from `main`'s
+required checks with `gh api`, merges after the private audit passes, restores
+the required check immediately, and records the event privately.
 
 ## Verification
 
