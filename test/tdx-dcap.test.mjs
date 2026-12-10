@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
 
 import { verifyDCAPQuote, verifyPCKChain, parseTDXQuote, DCAPError, INTEL_SGX_ROOT_CA_SHA256 } from '../src/tdx-dcap.mjs';
 import { verifyDCAPQuoteWithRoot, pinnedIntelRoot, parseRoot } from '../src/tdx-dcap-core.mjs';
@@ -11,10 +12,24 @@ const NOW = Date.UTC(2026, 11, 10);
 // Real Intel TDX quotes from google/go-tdx-guest (Apache-2.0); see test/fixtures/dcap/README.md.
 // Trimmed to the signed length: the upstream v4 vector carries an unsigned test marker.
 // Binary fixtures are stored as "<file>.hex" (lowercase hex, wrapped) so they stay reviewable text.
+//
+// The synthetic/ and adversarial/ vectors are not committed: malibu-core
+// generates them, freshly signed, on every run and its corpus test exports
+// them. The "Verify DCAP parity" workflow points DCAP_GENERATED_DIR at that
+// export; without it, the tests that need them are skipped.
+const GENERATED = process.env.DCAP_GENERATED_DIR || '';
+const isGenerated = (name) => /^(synthetic|adversarial)\//.test(name);
+const needsGenerated = GENERATED ? {} : { skip: 'set DCAP_GENERATED_DIR to the vectors malibu-core generates (test/fixtures/dcap/README.md)' };
+
 function readFixture(name) {
-  const data = fs.readFileSync(new URL(`./fixtures/dcap/${name}`, import.meta.url));
+  const data = isGenerated(name)
+    ? fs.readFileSync(path.join(GENERATED, name))
+    : fs.readFileSync(new URL(`./fixtures/dcap/${name}`, import.meta.url));
   if (!name.endsWith('.hex')) return new Uint8Array(data);
-  return new Uint8Array(Buffer.from(data.toString('utf8').replace(/\s+/g, ''), 'hex'));
+  const hex = data.toString('utf8').replace(/\s+/g, '');
+  // Buffer.from(…, 'hex') silently stops at the first bad character; fail instead (as Go does).
+  if (!/^(?:[0-9a-f]{2})*$/.test(hex)) throw new Error(`${name}: not lowercase hex`);
+  return new Uint8Array(Buffer.from(hex, 'hex'));
 }
 
 function loadQuote(name) {
@@ -129,10 +144,13 @@ test('verifyDCAPQuote agrees with the Go verifier on the shared vector manifest'
   const manifest = JSON.parse(fs.readFileSync(new URL('./fixtures/dcap/vectors.json', import.meta.url), 'utf8'));
   const now = Date.parse(manifest.now);
   const roots = { intel: await pinnedIntelRoot() };
-  for (const [name, path] of Object.entries(manifest.roots)) {
-    if (path) roots[name] = await parseRoot(fixture(path));
+  for (const [name, file] of Object.entries(manifest.roots)) {
+    if (file && (GENERATED || !isGenerated(file))) roots[name] = await parseRoot(fixture(file));
   }
-  for (const v of manifest.vectors) {
+  // Without the generated vectors only the committed (real Intel) entries run.
+  const vectors = manifest.vectors.filter((v) => GENERATED || !isGenerated(v.file));
+  assert.ok(vectors.length >= 4);
+  for (const v of vectors) {
     let name = `${v.file}@${v.root}`;
     let raw = v.trim_to_signed ? loadQuote(v.file) : fixture(v.file);
     if (v.flip !== undefined) {
@@ -209,7 +227,7 @@ test('test-root paths are unreachable from production code', () => {
 });
 
 // Synthetic quotes carry report_data = SHA256(SYNTH_KEYS) || 0^32 (see
-// malibu-core testdata/dcap/gen/main.go), so they bind to known key bytes.
+// malibu-core verify/internal/tee/internal/dcapgen/synthetic), so they bind to known key bytes.
 const SYNTH_KEYS = new TextEncoder().encode('malibu dcap synthetic ohttp-keys');
 async function syntheticBundle(file) {
   const raw = readFixture(`synthetic/${file}`);
@@ -225,7 +243,7 @@ async function syntheticBundle(file) {
   };
 }
 
-test('bundle verdicts with a DCAP-verified quote match Go (PARTIAL, limitations, pins)', async () => {
+test('bundle verdicts with a DCAP-verified quote match Go (PARTIAL, limitations, pins)', needsGenerated, async () => {
   const root = await parseRoot(readFixture('synthetic/test_root.der.hex'));
   const opts = { nowMs: NOW, dcapVerifyForTesting: (raw, now) => verifyDCAPQuoteWithRoot(raw, root, now) };
   const { raw, bundle } = await syntheticBundle('good.dat.hex');
@@ -270,7 +288,7 @@ function assertOnlyDCAPFailure(name, res, code) {
   assert.match(failed[0].detail, new RegExp(`${code}:|${code}\\b`), name);
 }
 
-test('bundle fields trim ASCII whitespace only, and malformed bundles are bundle_format (as in Go)', async () => {
+test('bundle fields trim ASCII whitespace only, and malformed bundles are bundle_format (as in Go)', needsGenerated, async () => {
   const { bundle } = await syntheticBundle('good.dat.hex');
   const opts = { requireQuoteSignature: false, nowMs: NOW };
   let res = await verifyAttestationBundle(SYNTH_KEYS, { ...bundle, report_data_hex: ` \t${bundle.report_data_hex}\r\n` }, opts);
@@ -301,16 +319,25 @@ test('bundle fields trim ASCII whitespace only, and malformed bundles are bundle
     json.replace(/}$/, ',"ram_only_key":null}'),
     json.replace(/}$/, ',"bound\\u0061ry":"tee"}'),
     '\ufeff' + json, `${json} {}`, json.slice(0, -1), '',
+    '{"":1,"":2}', '{"\\ud800":1,"\\udbff":2}', '{"\\ud800":1,"\ufffd":2}', '{"a":"\ud800"}',
+    `{"x":${'['.repeat(10000)}${']'.repeat(10000)}}`,
   ];
   for (const text of rawBad) {
     res = await verifyAttestationBundle(SYNTH_KEYS, text, opts);
     assert.deepEqual(res.checks.map((c) => c.name), ['bundle_format'], text.slice(-40));
   }
   assert.equal(parseAttestationBundle(new Uint8Array([0xef, 0xbb, 0xbf, ...new TextEncoder().encode(json)])).error, 'attestation bundle is not valid JSON');
+  // Invalid UTF-8 is rejected (Go: utf8.Valid), and nesting up to Go's limit is accepted.
+  const enc = (t) => new TextEncoder().encode(t);
+  for (const bytes of [new Uint8Array([...enc('{"'), 0xe2, 0x82, ...enc('":1}')]), new Uint8Array([...enc('{"key_id":"'), 0xff, ...enc('"}')])]) {
+    assert.equal(parseAttestationBundle(bytes).error, 'attestation bundle is not valid UTF-8');
+  }
+  assert.ok(parseAttestationBundle(`{"x":${'['.repeat(9999)}${']'.repeat(9999)}}`).bundle);
+  assert.equal(parseAttestationBundle('{"key_id":"\\ud800"}').bundle.key_id, '\ufffd');
   assert.ok(parseAttestationBundle('{"a":{"boundary":1,"boundary":2},"b":["boundary","boundary"]}').bundle, 'nested duplicates are not top-level');
 });
 
-test('non-string pins and over-long RTMR arrays fail instead of being skipped', async () => {
+test('non-string pins and over-long RTMR arrays fail instead of being skipped', needsGenerated, async () => {
   const { bundle } = await syntheticBundle('good.dat.hex');
   const opts = { requireQuoteSignature: false, nowMs: NOW };
   for (const [extra, check] of [
@@ -332,4 +359,26 @@ test('trimASCII is linear on long whitespace runs', () => {
   assert.equal(trimASCII(s), s);
   assert.equal(trimASCII(`  ${s}\n`), s);
   assert.ok(performance.now() - t0 < 500);
+});
+
+test('a genuine quote replayed next to another key does not vouch for it (as in Go)', async () => {
+  const raw = loadQuote('tdx_v5_quote.dat.hex');
+  const genuine = await verifyDCAPQuote(raw, NOW);
+  const keys = new TextEncoder().encode('attacker hpke keys');
+  const sum = new Uint8Array(await crypto.subtle.digest('SHA-256', keys));
+  const rd = new Uint8Array(64);
+  rd.set(sum);
+  const m = genuine.measurements;
+  const res = await verifyAttestationBundle(keys, {
+    ohttp_keys_sha256: bytesToHex(sum), report_data_hex: bytesToHex(rd), boundary: 'tee', attested: true, ram_only_key: true, quote: bytesToHex(raw),
+  }, { nowMs: NOW, expectedMRTD: m.mrtd, expectedRTMR: [m.rtmr0, m.rtmr1, m.rtmr2, m.rtmr3] });
+  assert.equal(res.status, 'INVALID');
+  assert.equal(res.quote_signature_verified, false);
+  assert.equal(res.code_identity_pinned, false);
+  assert.equal(res.tdx_measurements, undefined);
+  for (const name of ['tdx_quote_report_data_binding', 'expected_mrtd', 'expected_rtmr0', 'expected_rtmr3']) {
+    assert.ok(res.checks.some((c) => c.name === name && !c.passed), name);
+  }
+  const nullRTMR = await verifyAttestationBundle(keys, { ohttp_keys_sha256: bytesToHex(sum), report_data_hex: bytesToHex(rd) }, { requireAttested: false, requireRAMOnlyKey: false, expectedRTMR: null });
+  assert.equal(nullRTMR.checks.some((c) => c.name === 'expected_rtmr'), false);
 });

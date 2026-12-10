@@ -31,8 +31,8 @@ cd malibu-core/verify && go build -o malibu-verify ./cmd/...
    - the Quoting Enclave report is signed by the PCK key and matches Intel's TD Quoting Enclave identity (signer, product ID, attributes, minimum version)
    - the QE report binds the quote's attestation key
    - the quote is signed by that attestation key
-   - the TD is not a debug TD (a debug TD's memory is readable by the host)
-6. Checks that the signed quote's `report_data` matches `report_data_hex`, then reports the verified `MRTD` and `RTMR0`–`RTMR3` measurements and checks any pinned values.
+   - the TD policy: not a debug TD (a debug TD's memory is readable by the host), not migratable, no reserved TD attribute bits set, and an Intel-signed TDX module (zero `MRSIGNERSEAM`) with zero SEAM attributes
+6. Checks that the signed quote's `report_data` matches `report_data_hex`, then reports the verified `MRTD` and `RTMR0`–`RTMR3` measurements and checks any pinned values. A genuine quote whose `report_data` belongs to a different key is not reported as verified, and pinned values fail against it.
 
 <Note>
 **Scope disclosure:** `quote_signature_verified` is `true` only when the full Intel DCAP chain verifies. TCB level (FMSPC TCB Info), QE Identity TCB levels, and PCK revocation lists from Intel PCS are **not** evaluated; the report shows `tcb_status: "not_evaluated"`. Measurements are only compared when you pin them.
@@ -47,7 +47,7 @@ cd malibu-core/verify && go build -o malibu-verify ./cmd/...
 | `--expected-mrtd <hex96>` | *(empty)* | Optional 96-hex TDX MRTD to pin (passes only on a DCAP-verified quote) |
 | `--expected-rtmr0` … `--expected-rtmr3 <hex96>` | *(empty)* | Optional 96-hex TDX RTMR values to pin (pass only on a DCAP-verified quote) |
 | `--expected-mrconfigid`, `--expected-mrowner`, `--expected-mrownerconfig <hex96>` | *(empty)* | Optional 96-hex TD configuration fields to pin (pass only on a DCAP-verified quote) |
-| `--require-quote-signature` | `true` | When a quote is checked (an attested bundle, `--require-attested`, or any quote present), require Intel DCAP verification. `false` records DCAP failures, including debug TDs, as advisory; the result is then at best `PARTIAL` |
+| `--require-quote-signature` | `true` | When a quote is checked (an attested bundle, `--require-attested`, or any quote present), require Intel DCAP verification. `false` records DCAP failures, including TD policy failures such as debug TDs, as advisory; the result is then at best `PARTIAL` |
 | `--require-attested` | `true` | Require `attested=true`, enclave boundary, and matching TDX quote `report_data` |
 | `--require-ram-only` | `true` | Require `ram_only_key=true` |
 | `--json` | `false` | Emit structured JSON verification report |
@@ -60,7 +60,7 @@ Scripts should read `status` (or the exit code), not `valid`: `valid: true` only
 
 - `0` — `VALID` (every check passed, code identity pinned, and TCB evaluated; not reachable until TCB evaluation ships)
 - `3` — `PARTIAL` (every required check passed, but see `limitations`: `quote_not_dcap_verified`, `code_identity_not_pinned` unless MRTD and RTMR0–3 are all pinned, `tcb_not_evaluated`)
-- `1` — `INVALID` (DCAP signature/chain, binding, boundary, quote structure, or a pinned value failed)
+- `1` — `INVALID` (DCAP signature/chain, binding, boundary, quote structure, or a pinned value failed, or the attestation body is malformed: not valid UTF-8, not a single JSON object, duplicate or case-variant keys, or wrongly typed fields, reported as the single check `bundle_format`)
 - `2` — `INCONCLUSIVE` (network/HTTP/remote fetch error)
 - `64` — Usage error (missing `--url`, stray positional args, or invalid flag format)
 

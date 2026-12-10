@@ -13,9 +13,10 @@
  *  3. QE report_data[0:32] == SHA256(attestation_key || qe_auth_data) and
  *     QE report_data[32:64] is zero.
  *  4. The quote header || TD report body is signed by the attestation key.
- *  5. TD policy: not a debug TD (TDATTRIBUTES.DEBUG == 0), SEAMATTRIBUTES zero,
- *     MRSIGNERSEAM zero (Intel-signed TDX module), no reserved TUD bits, not
- *     MIGRATABLE, Intel QE vendor ID.
+ *  5. TD policy, in this order: MRSIGNERSEAM zero (Intel-signed TDX module),
+ *     not a debug TD (TDATTRIBUTES.DEBUG == 0), no reserved TUD bits (1-7),
+ *     not MIGRATABLE (bit 29), SEAMATTRIBUTES zero. (The Intel QE vendor ID is
+ *     checked while parsing.)
  *
  * Not verified: TCB level / FMSPC status, QE Identity TCB levels beyond the
  * ISVSVN floor, and PCK CRLs (they need fresh Intel PCS collateral); reported

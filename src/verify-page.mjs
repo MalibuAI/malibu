@@ -68,7 +68,7 @@ async function loadLiveAttestation() {
       checkedEl.textContent = `Checked ${new Date(data.checked_at).toLocaleString()}`;
     }
 
-    if (data.status === 'UNAVAILABLE' || typeof data.bundle_json !== 'string' || !data.ohttp_keys_base64) {
+    if (data.status === 'UNAVAILABLE' || typeof data.bundle_base64 !== 'string' || !data.ohttp_keys_base64) {
       if (badgeEl) {
         badgeEl.textContent = 'PENDING CUTOVER';
         badgeEl.className = 'verify-badge is-warn';
@@ -87,8 +87,8 @@ async function loadLiveAttestation() {
 
     // Re-verify independently inside the browser via Web Crypto
     const keysBytes = base64ToBytes(data.ohttp_keys_base64);
-    // Verify the raw bundle text the relay received, not its re-serialized copy.
-    const localResult = await verifyAttestationBundle(keysBytes, data.bundle_json, {
+    // Verify the raw bundle bytes the relay received, not a re-serialized copy.
+    const localResult = await verifyAttestationBundle(keysBytes, base64ToBytes(data.bundle_base64), {
       requireAttested: true,
       requireRAMOnlyKey: true,
     });
@@ -102,22 +102,21 @@ async function loadLiveAttestation() {
       summaryEl.textContent = localResult.valid
         ? [
             localResult.quote_signature_verified
-              ? `Your browser verified the Intel DCAP quote (PCK chain to the pinned Intel SGX Root CA, Intel TD Quoting Enclave identity, non-debug TD) and the TDX v${localResult.quote_version} report_data binding to SHA256(ohttp-keys), using Web Crypto, for the key and bundle that malibu.tech relayed from ${data.origin}.`
+              ? `Your browser verified the Intel DCAP quote (PCK chain to the pinned Intel SGX Root CA, Intel TD Quoting Enclave identity, TD policy (non-debug, non-migratable, no reserved TD attribute bits, Intel-signed TDX module)) and the TDX v${localResult.quote_version} report_data binding to SHA256(ohttp-keys), using Web Crypto, for the key and bundle that malibu.tech relayed from ${data.origin}.`
               : `Every required check passed for ${data.origin}.`,
             ...(localResult.limitations || []).map((l) => LIMITATION_TEXT[l] || l),
           ].join(' ')
         : `Verification failed: ${(localResult.reasons || []).join('; ')}`;
     }
-    const b = data.bundle;
     renderKVFields(fieldsEl, [
       ['Origin', data.origin],
       ['Boundary', localResult.boundary || 'unknown'],
       ['EHBP Key ID', localResult.key_id || '—'],
       ['RAM-Only HPKE Key', localResult.ram_only_key ? 'true (ephemeral)' : 'false'],
-      ['DCAP Signature Verified', localResult.quote_signature_verified ? 'true (PCK chain to pinned Intel SGX Root CA, Intel TD QE, non-debug TD)' : 'false'],
+      ['DCAP Signature Verified', localResult.quote_signature_verified ? 'true (PCK chain to pinned Intel SGX Root CA, Intel TD QE, TD policy)' : 'false'],
       ['TCB Status', localResult.tcb_status || '—'],
       ['SHA256(ohttp-keys)', localResult.ohttp_keys_sha256 || '—'],
-      ['TDX report_data', localResult.report_data_hex || (typeof b?.report_data_hex === 'string' ? b.report_data_hex : '') || '—'],
+      ['TDX report_data', localResult.report_data_hex || '—'],
       ['Confinement Profile Hash', localResult.confinement_hash || 'unset (zeroed)'],
       ...measurementRows(localResult.tdx_measurements),
     ]);

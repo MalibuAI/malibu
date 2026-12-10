@@ -86,8 +86,10 @@ module.exports = async function handler(req, res) {
       }, 'no-store');
     }
 
-    const keysCT = String(keysResp.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-    const attCT = String(attResp.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    // Same rule as the Go CLI: the media type before any parameters, ASCII-trimmed, case-insensitive.
+    const { trimASCII } = await import('../src/verify-tee.mjs');
+    const keysCT = trimASCII(String(keysResp.headers.get('content-type') || '').split(';')[0]).toLowerCase();
+    const attCT = trimASCII(String(attResp.headers.get('content-type') || '').split(';')[0]).toLowerCase();
     if (keysCT !== 'application/ohttp-keys' || attCT !== 'application/json') {
       return sendJSON(200, {
         status: 'UNAVAILABLE',
@@ -101,12 +103,10 @@ module.exports = async function handler(req, res) {
       readBoundedBytes(keysResp, MAX_KEYS_BYTES),
       readBoundedBytes(attResp, MAX_ATTESTATION_BYTES),
     ]);
-    // Keep the body text exactly as served (a byte-order mark is not stripped)
-    // so the relay, the browser and the Go CLI all parse the same bytes.
-    const bundleJSON = new TextDecoder('utf-8', { ignoreBOM: true }).decode(attBytes);
-    const { verifyAttestationBundle, parseAttestationBundle } = await import('../src/verify-tee.mjs');
-    const bundle = parseAttestationBundle(bundleJSON).bundle || null;
-    const verification = await verifyAttestationBundle(keysBytes, bundleJSON, {
+    // Verify the body bytes exactly as served (no decoding or BOM stripping
+    // first) so the relay, the browser and the Go CLI all parse the same bytes.
+    const { verifyAttestationBundle } = await import('../src/verify-tee.mjs');
+    const verification = await verifyAttestationBundle(keysBytes, attBytes, {
       requireAttested: true,
       requireRAMOnlyKey: true,
     });
@@ -117,8 +117,9 @@ module.exports = async function handler(req, res) {
       checked_at: checkedAt,
       origin,
       ohttp_keys_base64: Buffer.from(keysBytes).toString('base64'),
-      bundle,
-      bundle_json: bundleJSON,
+      // The body bytes exactly as served; the page re-verifies them. (Not
+      // re-serialized: a deeply nested body would overflow JSON.stringify.)
+      bundle_base64: Buffer.from(attBytes).toString('base64'),
       verification,
     }, cacheHeader);
   } catch (err) {

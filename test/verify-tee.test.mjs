@@ -167,3 +167,24 @@ test('invalid quote hex records only tdx_quote_parse (same checks as Go)', async
   });
   assert.deepEqual(res.checks.filter((c) => c.name.startsWith('tdx_quote')).map((c) => c.name), ['tdx_quote_parse']);
 });
+
+test('api/tee-attestation verifies and relays the attestation body bytes as served', async () => {
+  const realFetch = globalThis.fetch;
+  // Invalid UTF-8 inside a key: Go rejects it (bundle_format); decoding first would hide it.
+  const body = new Uint8Array([...Buffer.from('{"key_id":"'), 0xff, ...Buffer.from('"}')]);
+  globalThis.fetch = async (url) => new Response(url.endsWith('/hpke-keys') ? new Uint8Array([1]) : body, {
+    status: 200,
+    headers: { 'content-type': url.endsWith('/hpke-keys') ? 'application/ohttp-keys' : 'Application/JSON; charset' },
+  });
+  try {
+    let payload = '';
+    const res = { statusCode: 0, setHeader() {}, end(p) { payload = p; } };
+    await teeHandler({ method: 'GET' }, res);
+    const out = JSON.parse(payload);
+    assert.equal(out.status, 'INVALID', payload);
+    assert.deepEqual(out.verification.checks.map((c) => c.name), ['bundle_format']);
+    assert.deepEqual(new Uint8Array(Buffer.from(out.bundle_base64, 'base64')), body);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

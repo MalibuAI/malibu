@@ -3,7 +3,7 @@
  *
  * Scope: verifies the Intel DCAP ECDSA-P256 quote signature, Intel TD Quoting
  * Enclave identity, PCK certificate chain against a pinned Intel SGX Root CA,
- * and non-debug TD policy (see tdx-dcap.mjs; SPEC-054-R006), constant-time
+ * and TD policy (see tdx-dcap.mjs; SPEC-054-R006), constant-time
  * Web Crypto `report_data` binding (`SHA256(ohttp-keys) || confinement_hash`),
  * and optional MRTD / RTMR0-3 pins. `quote_signature_verified` is true only
  * when the full DCAP chain verified. TCB level, QE Identity TCB levels, and
@@ -60,8 +60,23 @@ function bundleObjectError(bundle) {
   return '';
 }
 
-/** Returns the first duplicate top-level key of a JSON object text, or ''. The text must already parse. */
-function duplicateTopLevelKey(text) {
+// Go's encoding/json limit: nesting deeper than this (the top-level object counts as 1) is rejected.
+const MAX_JSON_DEPTH = 10000;
+
+/**
+ * Lone UTF-16 surrogates become U+FFFD, as encoding/json does for unpaired
+ * \\uD800-\\uDFFF escapes, so keys and values compare as they do in Go.
+ */
+function wellFormed(s) {
+  return s.replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, '\uFFFD');
+}
+
+/**
+ * Scans a JSON object text that already parses. Returns { duplicate } with the
+ * first duplicate top-level key (compared after wellFormed, as Go does), or
+ * { tooDeep: true }, or {}.
+ */
+function scanTopLevel(text) {
   const seen = new Set();
   let depth = 0;
   let expectKey = false;
@@ -71,14 +86,15 @@ function duplicateTopLevelKey(text) {
       let j = i + 1;
       while (text[j] !== '"') j += text[j] === '\\' ? 2 : 1;
       if (depth === 1 && expectKey) {
-        const key = JSON.parse(text.slice(i, j + 1));
-        if (seen.has(key)) return key;
+        const key = wellFormed(JSON.parse(text.slice(i, j + 1)));
+        if (seen.has(key)) return { duplicate: key };
         seen.add(key);
         expectKey = false;
       }
       i = j;
     } else if (c === '{' || c === '[') {
       depth++;
+      if (depth > MAX_JSON_DEPTH) return { tooDeep: true };
       if (depth === 1) expectKey = true;
     } else if (c === '}' || c === ']') {
       depth--;
@@ -86,7 +102,7 @@ function duplicateTopLevelKey(text) {
       expectKey = true;
     }
   }
-  return '';
+  return {};
 }
 
 /**
@@ -96,7 +112,14 @@ function duplicateTopLevelKey(text) {
  * fields of the right JSON type. Returns { bundle } or { error }.
  */
 export function parseAttestationBundle(input) {
-  const text = typeof input === 'string' ? input : new TextDecoder('utf-8', { ignoreBOM: true }).decode(input);
+  let text;
+  try {
+    // Invalid UTF-8 is rejected: encoding/json and TextDecoder replace it differently.
+    text = typeof input === 'string' ? input : new TextDecoder('utf-8', { ignoreBOM: true, fatal: true }).decode(input);
+  } catch {
+    return { error: 'attestation bundle is not valid UTF-8' };
+  }
+  if (wellFormed(text) !== text) return { error: 'attestation bundle is not valid UTF-8' };
   let bundle;
   try {
     bundle = JSON.parse(text);
@@ -105,8 +128,11 @@ export function parseAttestationBundle(input) {
   }
   const objErr = bundleObjectError(bundle);
   if (objErr) return { error: objErr };
-  const dup = duplicateTopLevelKey(text);
-  if (dup) return { error: `attestation bundle has duplicate key "${dup}"` };
+  const scan = scanTopLevel(text);
+  if (scan.tooDeep) return { error: 'attestation bundle exceeds the maximum JSON nesting depth' };
+  if (scan.duplicate !== undefined) return { error: `attestation bundle has duplicate key ${JSON.stringify(scan.duplicate)}` };
+  // String fields as Go decodes them (unpaired surrogate escapes become U+FFFD).
+  for (const f of BUNDLE_STRING_FIELDS) if (typeof bundle[f] === 'string') bundle[f] = wellFormed(bundle[f]);
   return { bundle };
 }
 
@@ -294,19 +320,17 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundleInput, opts 
           fail('tdx_quote_present', 'TDX hardware attestation quote is missing or unattested');
         } else {
           let quotedRD = null;
+          let dcap = null;
           const rawQuote = hexToBytes(bundle.quote);
           if (!rawQuote) {
             fail('tdx_quote_parse', 'tdx quote is not valid hex');
           } else try {
-            const dcap = await (dcapVerifyForTesting || verifyDCAPQuote)(rawQuote, nowMs);
-            quoteSignatureVerified = true;
-            pckRootSha256 = dcap.rootSha256;
-            tcbStatus = TCB_STATUS_NOT_EVALUATED; // Intel PCS TCB collateral is not evaluated yet
-            tdxMeasurements = dcap.measurements;
+            dcap = await (dcapVerifyForTesting || verifyDCAPQuote)(rawQuote, nowMs);
             quoteVersion = dcap.version;
             quotedRD = dcap.reportData;
-            pass('tdx_quote_dcap_signature', `TDX v${dcap.version} quote: ECDSA-P256 signature, Intel TD QE identity, PCK chain to pinned Intel SGX Root CA, non-debug TD (TCB status not evaluated)`);
+            pass('tdx_quote_dcap_signature', `TDX v${dcap.version} quote: ECDSA-P256 signature, Intel TD QE identity, PCK chain to pinned Intel SGX Root CA, TD policy (non-debug, non-migratable, no reserved TD attribute bits, Intel-signed TDX module) (TCB status not evaluated)`);
           } catch (err) {
+            dcap = null;
             const msg = `Intel DCAP verification failed: ${err?.message || err}`;
             if (requireQuoteSignature) {
               fail('tdx_quote_dcap_signature', msg);
@@ -325,6 +349,15 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundleInput, opts 
             if (!constantTimeEqual(quotedRD, rdBytes)) {
               fail('tdx_quote_report_data_binding', 'TDX quote embedded report_data does not match report_data_hex');
             } else {
+              if (dcap) {
+                // Only a DCAP-verified quote bound to this bundle's key vouches
+                // for it (same as Go): a genuine quote replayed next to another
+                // key must not report as verified, expose measurements, or pass pins.
+                quoteSignatureVerified = true;
+                pckRootSha256 = dcap.rootSha256;
+                tcbStatus = TCB_STATUS_NOT_EVALUATED; // Intel PCS TCB collateral is not evaluated yet
+                tdxMeasurements = dcap.measurements;
+              }
               pass('tdx_quote_report_data_binding', `TDX v${quoteVersion} report_data binding matches${quoteSignatureVerified ? '' : ' (structural only; Intel DCAP signature not verified)'}`);
             }
           }
@@ -336,7 +369,7 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundleInput, opts 
   // Pins in a fixed order (same as Go's measurementPins). Go's typed options
   // cannot hold a non-string pin or more than four RTMRs; such options fail here.
   const rtmrPins = Array.isArray(expectedRTMR) ? expectedRTMR : [];
-  if (!Array.isArray(expectedRTMR) || expectedRTMR.length > 4) fail('expected_rtmr', 'expectedRTMR must be an array of at most 4 pins');
+  if (expectedRTMR !== null && (!Array.isArray(expectedRTMR) || expectedRTMR.length > 4)) fail('expected_rtmr', 'expectedRTMR must be an array of at most 4 pins');
   const pins = [
     ['expected_mrtd', 'mrtd', expectedMRTD],
     ...[0, 1, 2, 3].map((i) => [`expected_rtmr${i}`, `rtmr${i}`, rtmrPins[i]]),
@@ -356,7 +389,7 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundleInput, opts 
     if (!wantBytes || wantBytes.length * 2 !== MEASUREMENT_HEX_LENGTH) {
       fail(name, `${name} pin must be ${MEASUREMENT_HEX_LENGTH} hex characters`);
     } else if (!quoteSignatureVerified || !tdxMeasurements) {
-      fail(name, 'measurement pins require a DCAP-verified TDX quote');
+      fail(name, 'measurement pins require a DCAP-verified TDX quote bound to this key');
     } else if (!constantTimeEqual(wantBytes, hexToBytes(tdxMeasurements[field]))) {
       fail(name, `${field} does not match DCAP-verified quote measurement`);
     } else {

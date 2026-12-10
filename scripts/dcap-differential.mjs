@@ -18,8 +18,12 @@ if (!dir) {
   console.error('usage: node scripts/dcap-differential.mjs <corpus-dir>');
   process.exit(64);
 }
-const fixtures = new URL('../test/fixtures/dcap/', import.meta.url);
-const rootHex = fs.readFileSync(new URL('synthetic/test_root.der.hex', fixtures), 'utf8').replace(/\s+/g, '');
+// The synthetic test root the Go side generated for this corpus.
+const rootHex = fs.readFileSync(path.join(dir, 'fixtures', 'synthetic', 'test_root.der.hex'), 'utf8').replace(/\s+/g, '');
+if (!/^(?:[0-9a-f]{2})+$/.test(rootHex)) {
+  console.error('fixtures/synthetic/test_root.der.hex is missing or not hex');
+  process.exit(1);
+}
 const roots = {
   intel: await pinnedIntelRoot(),
   synthetic: await parseRoot(new Uint8Array(Buffer.from(rootHex, 'hex'))),

@@ -2,8 +2,9 @@ name: Verify DCAP parity
 
 # The web Intel DCAP verifier (src/tdx-dcap-core.mjs) must accept and reject
 # exactly what the Go verifier in MalibuAI/malibu-core does (SPEC-054-R006).
-# This job runs the JS tests, checks test/fixtures/dcap against malibu-core,
-# and runs a Go/JS differential corpus. Pull requests and pushes test against
+# This job has malibu-core generate the synthetic/adversarial vectors and a
+# Go/JS differential corpus, runs the JS tests and the corpus on them, and
+# checks test/fixtures/dcap against malibu-core. Pull requests and pushes test against
 # the malibu-core commit the fixtures were copied from (test/fixtures/dcap/
 # SOURCE), so the two repositories can change together; the daily run tests
 # against malibu-core main and catches vectors changed there but not yet
@@ -71,11 +72,18 @@ jobs:
         with:
           go-version-file: core/verify/go.mod
           cache: false
+      # malibu-core generates the synthetic and adversarial vectors (freshly
+      # signed) and the differential corpus; the JS tests and the
+      # differential script run on that export.
+      - name: Generate vectors and the differential corpus (Go)
+        run: (cd core/verify && DCAP_DIFF_OUT="$RUNNER_TEMP/dcap-diff" go test -count=1 -run TestDCAPDifferentialCorpus -v ./internal/tee)
       - name: JS DCAP and bundle tests
-        run: node --test test/tdx-dcap.test.mjs test/verify-tee.test.mjs
+        env:
+          DCAP_GENERATED_DIR: ${{ runner.temp }}/dcap-diff/fixtures
+        run: |
+          node --test test/tdx-dcap.test.mjs test/verify-tee.test.mjs | tee "$RUNNER_TEMP/node-test.log"
+          grep -Eq '^# skipped 0$' "$RUNNER_TEMP/node-test.log"
       - name: Fixtures match malibu-core
         run: diff core/verify/internal/tee/testdata/dcap/SHA256SUMS test/fixtures/dcap/SHA256SUMS
       - name: Go/JS differential corpus
-        run: |
-          (cd core/verify && DCAP_DIFF_OUT="$RUNNER_TEMP/dcap-diff" go test -count=1 -run TestDCAPDifferentialCorpus ./internal/tee)
-          node scripts/dcap-differential.mjs "$RUNNER_TEMP/dcap-diff"
+        run: node scripts/dcap-differential.mjs "$RUNNER_TEMP/dcap-diff"
