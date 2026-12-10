@@ -1,9 +1,10 @@
 import { buildSdkSnippet, DEFAULT_MODEL } from '../agent.js';
 import { loadKey } from '../api.js';
+import { mountAgentSnippetsPanel } from '../keys-snippets.mjs';
 
 export const title = 'Agent SDK';
 
-export function mount(root, { navigate }) {
+export function mount(root, { navigate, esc, toast }) {
   const base = 'https://api.malibu.tech/v1';
   const snippet = buildSdkSnippet({
     model: DEFAULT_MODEL,
@@ -11,7 +12,8 @@ export function mount(root, { navigate }) {
   });
 
   root.innerHTML = `
-    <p class="sub">Malibu exposes an OpenAI-compatible API with tool calling (SPEC-018). Run the agent loop in your client — the console does this in Agent mode.</p>
+    <p class="sub">Malibu exposes OpenAI-compatible (/v1/chat/completions, /v1/responses) and Anthropic (/v1/messages) APIs with tool calling (SPEC-018).</p>
+    <div data-quickstart-slot></div>
     <div class="panel">
       <h2>Agent-readable onboarding</h2>
       <p class="hint">Point your coding agent at <a href="https://get.malibu.tech/skill.md"><code>https://get.malibu.tech/skill.md</code></a>. It can install the provider CLI, check status, recover a broken setup, update or uninstall, and connect this SDK.</p>
@@ -25,34 +27,23 @@ export function mount(root, { navigate }) {
       </div>
     </div>
     <div class="panel">
-      <h2>Cline (VS Code)</h2>
-      <p class="hint">Use Malibu as a custom OpenAI-compatible provider.</p>
+      <h2>Model discovery and sticky KV cache</h2>
       <ul class="ws-list">
-        <li><strong>API Provider:</strong> OpenAI Compatible</li>
         <li><strong>Base URL:</strong> <code>${base}</code></li>
         <li><strong>API Key:</strong> your <code>mp_*</code> key from <button type="button" class="linkish" data-workspace-link="keys">API keys</button></li>
         <li><strong>Model ID:</strong> e.g. <code>${DEFAULT_MODEL}</code> (pick from the pool using <code>GET /v1/models</code> with your API key)</li>
-      </ul>
-      <p class="hint">Optional header for sticky KV cache: <code>X-MacProvider-Conversation: &lt;thread-id&gt;</code></p>
-    </div>
-    <div class="panel">
-      <h2>Continue (VS Code / JetBrains)</h2>
-      <ul class="ws-list">
-        <li><strong>Provider:</strong> OpenAI</li>
-        <li><strong>apiBase:</strong> <code>${base}</code></li>
-        <li><strong>apiKey:</strong> <code>mp_…</code></li>
-        <li>Enable tool use in Continue settings; Malibu returns streaming <code>tool_calls</code> per SPEC-018.</li>
+        <li><strong>Sticky KV cache header (optional):</strong> <code>X-MacProvider-Conversation: &lt;thread-id&gt;</code></li>
       </ul>
     </div>
     <div class="panel">
       <h2>Built-in console tools</h2>
       <p class="hint">Agent mode in the chat UI runs these client-side after you approve each batch:</p>
       <ul class="ws-list">
-        <li><code>calculator</code> — safe arithmetic</li>
-        <li><code>json_validate</code> — parse/validate JSON text</li>
-        <li><code>web_fetch</code> — fetch public URLs (browser CORS limits apply)</li>
+        <li><code>calculator</code>: safe arithmetic</li>
+        <li><code>json_validate</code>: parse and validate JSON text</li>
+        <li><code>web_fetch</code>: fetch public URLs (browser CORS limits apply)</li>
       </ul>
-      <p class="hint">MCP server URL can be configured in <button type="button" class="linkish" data-workspace-link="settings">Settings</button> (connector stub — full MCP routing is Phase 3).</p>
+      <p class="hint">MCP server URL can be configured in <button type="button" class="linkish" data-workspace-link="settings">Settings</button>.</p>
     </div>
     <div class="nav-links">
       <button type="button" class="linkish" data-action="chat">Chat</button>
@@ -61,6 +52,13 @@ export function mount(root, { navigate }) {
     </div>`;
 
   root.querySelector('[data-snippet]').textContent = snippet;
+  const disposeQuickstart = typeof mountAgentSnippetsPanel === 'function'
+    ? mountAgentSnippetsPanel(root.querySelector('[data-quickstart-slot]'), {
+        getApiKey: loadKey,
+        esc,
+        toast,
+      })
+    : () => {};
 
   const onCopy = async () => {
     try {
@@ -69,7 +67,7 @@ export function mount(root, { navigate }) {
       btn.textContent = 'Copied';
       setTimeout(() => { btn.textContent = 'Copy snippet'; }, 2000);
     } catch {
-      alert('Could not copy — select the snippet manually.');
+      toast?.('Could not copy snippet. Select it manually.', 'error');
     }
   };
 
@@ -90,6 +88,7 @@ export function mount(root, { navigate }) {
   root.addEventListener('click', onClick);
 
   return () => {
+    disposeQuickstart();
     root.removeEventListener('click', onClick);
   };
 }

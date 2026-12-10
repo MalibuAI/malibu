@@ -143,35 +143,56 @@ export async function listModels() {
  */
 export async function testApiKey({ model = 'deepseek/deepseek-v4.1-flash-uncensored', signal } = {}) {
   const started = performance.now();
-  const r = await fetch(`${BASE}/v1/chat/completions`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-      ...authHeaders(),
-    },
-    body: JSON.stringify({
-      model,
-      messages: [{ role: 'user', content: 'Reply with ok.' }],
-      max_tokens: 16,
-      stream: false,
+  const [modelsResp, usageResp, smokeResp] = await Promise.all([
+    fetch(`${BASE}/v1/models`, { headers: { Accept: 'application/json', ...authHeaders() }, signal }).catch(() => null),
+    fetch(`${BASE}/v1/usage?window=today`, { headers: { Accept: 'application/json', ...authHeaders() }, signal }).catch(() => null),
+    fetch(`${BASE}/v1/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        ...authHeaders(),
+      },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: 'user', content: 'Reply with ok.' }],
+        max_tokens: 1,
+        stream: false,
+      }),
+      signal,
     }),
-    signal,
-  });
-  const j = await readJSON(r);
+  ]);
+  const [modelsJson, usageJson, j] = await Promise.all([
+    modelsResp?.ok ? readJSON(modelsResp) : Promise.resolve(null),
+    usageResp?.ok ? readJSON(usageResp) : Promise.resolve(null),
+    readJSON(smokeResp),
+  ]);
   const latencyMs = Math.round(performance.now() - started);
   const code = gatewayErrorCode(j);
-  const message = r.ok
+  const message = smokeResp.ok
     ? ''
-    : publicCredentialErrorMessage(r.status, j, `Request failed with HTTP ${r.status}.`);
+    : publicCredentialErrorMessage(smokeResp.status, j, `Request failed with HTTP ${smokeResp.status}.`);
+  const modelCount = Array.isArray(modelsJson?.data) ? modelsJson.data.length : 0;
+  const plan = usageJson ? inferPlan(usageJson) : null;
+  const q = usageJson?.quota || {};
+  const limit = Number(q.daily_tokens_limit) || 0;
+  const used = Number(q.daily_tokens_used) || 0;
+  const reserved = Number(q.daily_tokens_reserved) || 0;
+  const quotaLabel = limit > 0
+    ? `${formatTokenCount(Math.max(0, limit - used - reserved))} / ${formatTokenCount(limit)} daily`
+    : (plan?.label === 'Prepaid USDC' ? 'Prepaid USDC' : '');
+
   return {
-    ok: r.ok,
-    status: r.status,
+    ok: smokeResp.ok,
+    status: smokeResp.status,
     latencyMs,
     model: j?.model || model,
     code,
     message,
     usage: j?.usage || null,
+    modelCount,
+    planLabel: plan?.label || '',
+    quotaLabel,
   };
 }
 

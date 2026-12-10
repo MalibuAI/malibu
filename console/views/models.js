@@ -1,11 +1,15 @@
-import { authMode, ensureDemoToken, getStatus, getRateCard, listModels, formatTokenCount } from '../api.js';
+import { authMode, ensureDemoToken, getStatus, getRateCard, listModels } from '../api.js';
 import {
+  buildLiveModelsList,
   enrichCatalogWithLiveModels,
+  formatContextWindow,
   formatReasoningEffortsLabel,
 } from '../catalog-helpers.mjs';
+import { modelDisplayName } from '../../j/network-routability.mjs';
 import {
   buildPricingCatalog,
   canonicalCatalogId,
+  listPrice,
   modelFamilyBadge,
   modelPageHref,
   unifiedModelMatchesFilter,
@@ -15,7 +19,9 @@ export const title = 'Models';
 
 export function mount(root, { navigate, esc, toast }) {
   let activeFilter = 'all';
+  let catalogScope = 'live';
   let searchQuery = '';
+  let liveItems = [];
   let allItems = [];
   const visionIds = new Set();
 
@@ -64,6 +70,10 @@ export function mount(root, { navigate, esc, toast }) {
       </div>
     </div>
     <div class="filter-bar">
+      <div class="scope-toggle" role="group" aria-label="Catalog scope">
+        <button type="button" class="scope-btn is-active" data-scope="live" aria-pressed="true">Live</button>
+        <button type="button" class="scope-btn" data-scope="all" aria-pressed="false">All priced catalog</button>
+      </div>
       <input type="search" data-search placeholder="Search model name or API ID…" aria-label="Search models" />
       <select data-filter aria-label="Pool filter">
         <option value="all">All models</option>
@@ -81,15 +91,32 @@ export function mount(root, { navigate, esc, toast }) {
   const el = root.querySelector('[data-content]');
   const searchEl = root.querySelector('[data-search]');
   const filterEl = root.querySelector('[data-filter]');
+  const liveScopeBtn = root.querySelector('[data-scope="live"]');
+  const allScopeBtn = root.querySelector('[data-scope="all"]');
 
   function fmtPrice(cur, orig, extra = '') {
-    if (!cur) return '<span style="color:rgba(250,251,255,0.42);">—</span>';
+    if (!cur) return '<span style="color:rgba(250,251,255,0.42);">-</span>';
     if (orig) return `<s class="c-orig-price">${esc(orig)}</s><span class="c-sale-price">${esc(cur)}</span>`;
     return `<span${extra ? ` style="${extra}"` : ''}>${esc(cur)}</span>`;
   }
 
+  function syncScopeButtons() {
+    if (liveScopeBtn) {
+      liveScopeBtn.classList.toggle('is-active', catalogScope === 'live');
+      liveScopeBtn.setAttribute('aria-pressed', catalogScope === 'live' ? 'true' : 'false');
+      liveScopeBtn.textContent = liveItems.length ? `Live (${liveItems.length})` : 'Live';
+    }
+    if (allScopeBtn) {
+      allScopeBtn.classList.toggle('is-active', catalogScope === 'all');
+      allScopeBtn.setAttribute('aria-pressed', catalogScope === 'all' ? 'true' : 'false');
+      allScopeBtn.textContent = allItems.length ? `All priced catalog (${allItems.length})` : 'All priced catalog';
+    }
+  }
+
   function draw() {
-    const filtered = allItems.filter((it) => {
+    syncScopeButtons();
+    const sourceList = catalogScope === 'live' ? liveItems : allItems;
+    const filtered = sourceList.filter((it) => {
       if (activeFilter === 'vision' && !isVisionModel(it)) return false;
       if (activeFilter === 'tools' && !hasTools(it)) return false;
       if (activeFilter === 'reasoning' && !hasReasoning(it)) return false;
@@ -102,10 +129,14 @@ export function mount(root, { navigate, esc, toast }) {
       return;
     }
 
+    const scopeCopy = catalogScope === 'live'
+      ? `Showing <strong>${filtered.length}</strong> live callable models from <code>GET /v1/models</code>`
+      : `Showing <strong>${filtered.length}</strong> priced catalog entries (including offline/upcoming rows)`;
+
     el.className = 'panel';
     el.innerHTML = `
       <div class="models-results-row" style="margin-bottom:10px;">
-        <span class="hint" style="margin:0;">Showing <strong>${filtered.length}</strong> models · click a row for its model page, or hover an ID to copy</span>
+        <span class="hint" style="margin:0;">${scopeCopy} · click a row for its model page, or hover an ID to copy</span>
         <span class="models-unit-label">USD per 1M tokens</span>
       </div>
       <div class="table-scroll">
@@ -130,11 +161,14 @@ export function mount(root, { navigate, esc, toast }) {
               const poolLabel = item.source === 'apple_silicon'
                 ? 'Apple Silicon'
                 : (item.tee ? 'NVIDIA TEE' : 'Malibu Router');
-              const ctxLabel = item.maxContextTokens ? formatTokenCount(item.maxContextTokens) : '—';
-              const maxOutLabel = item.maxOutputTokens ? formatTokenCount(item.maxOutputTokens) : '—';
+              const ctxLabel = item.maxContextTokens ? formatContextWindow(item.maxContextTokens) : '-';
+              const maxOutLabel = item.maxOutputTokens ? formatContextWindow(item.maxOutputTokens) : '-';
               const discountHtml = item.price?.discountPct > 0
                 ? `<span class="c-sale-price">${item.price.discountPct}% off</span>`
-                : '<span style="color:rgba(250,251,255,0.42);">—</span>';
+                : '<span style="color:rgba(250,251,255,0.42);">-</span>';
+              const offlineBadge = item.status === 'off'
+                ? '<span class="c-badge-cap c-badge-off" title="Priced in catalog; no node serving right now">Offline</span>'
+                : '';
               const capBadges = [];
               if (isVisionModel(item)) {
                 capBadges.push('<span class="c-badge-vision" title="Supports image attachments">Vision</span>');
@@ -156,7 +190,7 @@ export function mount(root, { navigate, esc, toast }) {
                     <span class="c-monogram" aria-hidden="true">${esc(badge.letter)}</span>
                     <div style="min-width:0;">
                       <div>
-                        <a class="c-model-link" href="${esc(pageHref)}">${esc(item.name)}</a>
+                        <a class="c-model-link" href="${esc(pageHref)}">${esc(item.name)}</a>${offlineBadge}
                       </div>
                       ${capBadges.length ? `<div class="c-cap-row">${capBadges.join('')}</div>` : ''}
                       <button type="button" class="c-id-copy" data-copy-id="${esc(item.id)}" title="Click to copy model ID">
@@ -222,6 +256,20 @@ export function mount(root, { navigate, esc, toast }) {
         }
       }
       allItems = items;
+      liveItems = buildLiveModelsList({
+        modelsResp,
+        enrichedPricedItems: items,
+        canonicalize: canonicalCatalogId,
+        modelDisplayName,
+        lookupPrice: (entry) => {
+          const candidates = [entry.id, ...(Array.isArray(entry.aliases) ? entry.aliases : [])];
+          for (const c of candidates) {
+            const p = listPrice(rateCard, c);
+            if (p) return p;
+          }
+          return null;
+        },
+      });
       draw();
     } catch (e) {
       el.className = 'empty err';
@@ -238,6 +286,16 @@ export function mount(root, { navigate, esc, toast }) {
     draw();
   };
   const onClick = (e) => {
+    const scopeBtn = e.target.closest('[data-scope]');
+    if (scopeBtn) {
+      e.preventDefault();
+      const next = scopeBtn.dataset.scope;
+      if (next === 'live' || next === 'all') {
+        catalogScope = next;
+        draw();
+      }
+      return;
+    }
     const copyBtn = e.target.closest('[data-copy-id]');
     if (copyBtn) {
       e.preventDefault();

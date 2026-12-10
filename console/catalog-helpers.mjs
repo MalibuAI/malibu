@@ -114,3 +114,143 @@ export function formatReasoningEffortsLabel(efforts) {
   if (!list.length) return '';
   return `Reasoning (${list.join('/')})`;
 }
+
+export function formatContextWindow(tokens) {
+  const n = Number(tokens);
+  if (!Number.isFinite(n) || n <= 0) return '-';
+  if (n >= 990_000) {
+    const m = n / 1_000_000;
+    if (m >= 0.99 && m <= 1.06) return '1M';
+    return `${m.toFixed(1).replace(/\.0$/, '')}M`;
+  }
+  if (n >= 1000) {
+    const k = n / 1000;
+    if (k >= 100) return `${Math.round(k)}K`;
+    if (Math.abs(k - Math.round(k)) < 0.05) return `${Math.round(k)}K`;
+    return `${k.toFixed(1).replace(/\.0$/, '')}K`;
+  }
+  return String(Math.round(n));
+}
+
+function escapeHtmlText(value) {
+  return String(value ?? '').replace(/[&<>"]/g, (ch) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+  }[ch]));
+}
+
+/**
+ * Builds the default "Live" Console Models list directly from GET /v1/models
+ * (every live callable model, never placing offline rows ahead of live models),
+ * enriched with pricing and pool metadata from the priced catalog.
+ */
+export function buildLiveModelsList({
+  modelsResp,
+  enrichedPricedItems = [],
+  canonicalize = (s) => s,
+  modelDisplayName = (s) => s,
+  lookupPrice = null,
+} = {}) {
+  const rawList = Array.isArray(modelsResp?.data) ? modelsResp.data : [];
+  if (!rawList.length) {
+    return (Array.isArray(enrichedPricedItems) ? enrichedPricedItems : []).filter((it) => it.status !== 'off');
+  }
+
+  const pricedByKey = new Map();
+  for (const item of (Array.isArray(enrichedPricedItems) ? enrichedPricedItems : [])) {
+    for (const key of [item.id, item.serveId, canonicalize(item.id)]) {
+      const k = String(key || '').trim().toLowerCase();
+      if (k && !pricedByKey.has(k)) pricedByKey.set(k, item);
+    }
+  }
+
+  const out = [];
+  const seen = new Set();
+  for (const entry of rawList) {
+    const id = String(entry?.id || '').trim();
+    if (!id) continue;
+    const lower = id.toLowerCase();
+    if (seen.has(lower)) continue;
+    seen.add(lower);
+
+    const caps = extractLiveCapabilities(entry);
+    const aliases = Array.isArray(entry.aliases) ? entry.aliases.map((a) => String(a).trim()).filter(Boolean) : [];
+    const lookupKeys = [id, ...aliases, canonicalize(id)];
+    let matched = null;
+    for (const k of lookupKeys) {
+      const hit = pricedByKey.get(String(k || '').toLowerCase());
+      if (hit) {
+        matched = hit;
+        break;
+      }
+    }
+
+    const isApple = entry.owned_by === 'macprovider' || matched?.source === 'apple_silicon';
+    const kind = matched?.kind || (/uncensored|abliterated|dolphin/i.test(id) ? 'uncensored' : 'stock');
+    const tee = matched?.tee || /-tee$/i.test(id);
+    const price = matched?.price || (typeof lookupPrice === 'function' ? lookupPrice(entry) : null);
+
+    out.push({
+      ...(matched || {}),
+      id,
+      serveId: id,
+      aliases,
+      name: matched?.name || modelDisplayName(id),
+      source: isApple ? 'apple_silicon' : 'router',
+      kind,
+      tee,
+      modality: 'text',
+      status: caps.available ? 'live' : 'busy',
+      maxContextTokens: caps.contextLength || matched?.maxContextTokens || 0,
+      maxOutputTokens: caps.maxOutputTokens || matched?.maxOutputTokens || 0,
+      vision: caps.vision,
+      liveCaps: caps,
+      price,
+    });
+  }
+
+  out.sort((a, b) => {
+    const kindDiff = (a.kind === 'uncensored' ? 0 : 1) - (b.kind === 'uncensored' ? 0 : 1);
+    if (kindDiff !== 0) return kindDiff;
+    const teeDiff = (a.tee ? 0 : 1) - (b.tee ? 0 : 1);
+    if (teeDiff !== 0) return teeDiff;
+    const volDiff = (b.tokens24h || 0) - (a.tokens24h || 0);
+    if (volDiff !== 0) return volDiff;
+    const ctxDiff = (b.maxContextTokens || 0) - (a.maxContextTokens || 0);
+    if (ctxDiff !== 0) return ctxDiff;
+    return a.name.localeCompare(b.name);
+  });
+
+  return out;
+}
+
+/**
+ * Renders live capability badges (context window, max output, Tools, Custom tools,
+ * Reasoning with supported_reasoning_efforts tooltip) for the Console Chat picker.
+ */
+export function renderChatCapabilityBadgesHtml(liveCaps, esc = escapeHtmlText) {
+  if (!liveCaps || typeof liveCaps !== 'object') return '';
+  const parts = [];
+  if (liveCaps.contextLength > 0) {
+    const title = liveCaps.maxOutputTokens > 0
+      ? `Context: ${liveCaps.contextLength.toLocaleString('en-US')} tokens, max output: ${liveCaps.maxOutputTokens.toLocaleString('en-US')} tokens`
+      : `Context: ${liveCaps.contextLength.toLocaleString('en-US')} tokens`;
+    parts.push(`<span class="chat-cap-pill chat-cap-ctx" title="${esc(title)}">${esc(formatContextWindow(liveCaps.contextLength))}</span>`);
+  }
+  if (liveCaps.maxOutputTokens > 0) {
+    parts.push(`<span class="chat-cap-pill chat-cap-out" title="Max output: ${esc(liveCaps.maxOutputTokens.toLocaleString('en-US'))} tokens">${esc(formatContextWindow(liveCaps.maxOutputTokens))} out</span>`);
+  }
+  if (liveCaps.tools) {
+    parts.push('<span class="chat-cap-pill chat-cap-tools" title="Supports function tool calling">Tools</span>');
+  }
+  if (liveCaps.customTools) {
+    parts.push('<span class="chat-cap-pill chat-cap-custom-tools" title="Supports native type=custom tool passthrough">Custom tools</span>');
+  }
+  if (liveCaps.reasoning && Array.isArray(liveCaps.supportedReasoningEfforts) && liveCaps.supportedReasoningEfforts.length) {
+    const tip = `Supported reasoning_effort values: ${liveCaps.supportedReasoningEfforts.join(', ')}`;
+    parts.push(`<span class="chat-cap-pill chat-cap-reasoning" title="${esc(tip)}">Reasoning</span>`);
+  }
+  return parts.join('');
+}

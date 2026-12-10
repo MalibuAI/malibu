@@ -1388,3 +1388,117 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 .key-test-upgrade:hover {
   filter: brightness(1.06);
 }
+
+/* Inline HTTP 402 upgrade CTA */
+.upgrade-402-box {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #0A2F38;
+  border: 1px solid rgba(247, 107, 87, 0.44);
+  font-family: 'Hanken Grotesk', sans-serif;
+}
+.upgrade-402-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #FAFBFF;
+}
+.upgrade-402-copy {
+  margin: 5px 0 10px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: rgba(250, 251, 255, 0.80);
+}
+.upgrade-402-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.upgrade-402-cta {
+  background: #F76B57;
+  color: #101D29;
+  font-weight: 600;
+  text-decoration: none;
+}
+.upgrade-402-cta:hover {
+  filter: brightness(1.06);
+}
+
+/* Console Models Live vs All priced catalog scope toggle */
+.scope-toggle {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(16, 29, 41, 0.72);
+  border: 1px solid rgba(250, 251, 255, 0.14);
+  border-radius: 9px;
+  padding: 2px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.scope-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: rgba(250, 251, 255, 0.72);
+  padding: 6px 11px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.scope-btn:hover {
+  color: #FAFBFF;
+}
+.scope-btn.is-active {
+  background: #0C3A45;
+  color: #FAFBFF;
+  box-shadow: inset 0 0 0 1px rgba(75, 187, 208, 0.38);
+}
+.c-badge-off {
+  margin-left: 7px;
+  background: rgba(250, 251, 255, 0.07);
+  border: 1px solid rgba(250, 251, 255, 0.18);
+  color: rgba(250, 251, 255, 0.58);
+}
+
+/* Console Chat live capability pills */
+.model-caps-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.chat-cap-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 9999px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  border: 1px solid rgba(250, 251, 255, 0.14);
+  background: rgba(250, 251, 255, 0.05);
+  color: rgba(250, 251, 255, 0.78);
+}
+.chat-cap-tools {
+  background: rgba(75, 187, 208, 0.12);
+  border-color: rgba(75, 187, 208, 0.32);
+  color: #4BBBD0;
+}
+.chat-cap-custom-tools {
+  background: rgba(247, 107, 87, 0.14);
+  border-color: rgba(247, 107, 87, 0.35);
+  color: #F76B57;
+}
+.chat-cap-reasoning {
+  background: rgba(255, 198, 41, 0.12);
+  border-color: rgba(255, 198, 41, 0.34);
+  color: #FFC629;
+}
+
