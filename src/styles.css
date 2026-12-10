@@ -7188,3 +7188,4 @@ body.page-has-atmosphere > footer {
 .sf-agent-reply { margin: 0; padding: 0 32px 24px; font-size: 14px; color: rgba(250, 251, 255, 0.75); }
 .sf-agent-reply code { font: 13px 'JetBrains Mono', monospace; color: #FAFBFF; }
 @media (max-width: 560px) { .sf-code-bar { flex-wrap: wrap; gap: 8px; } }
+.sf-hl { color: #FFC629; font-weight: 600; }
