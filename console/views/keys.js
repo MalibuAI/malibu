@@ -1,7 +1,12 @@
 import {
   getUsage, getMyPlan, loadKey, saveKey, authMode, createApiKey, revokeApiKey,
-  isInvalidLocalCredential,
+  isInvalidLocalCredential, testApiKey,
 } from '../api.js';
+import {
+  AGENT_SNIPPETS,
+  CANONICAL_SNIPPET_MODELS,
+  formatKeyTestOutcome,
+} from '../keys-snippets.mjs';
 import {
   applyRevokeSuccess,
   applyRotateSuccess,
@@ -84,6 +89,33 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
       </div>`;
   }
 
+  function renderSnippetsPanel(activeId) {
+    const active = AGENT_SNIPPETS.find((s) => s.id === activeId) || AGENT_SNIPPETS[0];
+    const tabsHtml = AGENT_SNIPPETS.map((s) => `
+      <button type="button" class="keys-tab${s.id === active.id ? ' active' : ''}" data-snippet-tab="${esc(s.id)}" role="tab" aria-selected="${s.id === active.id ? 'true' : 'false'}">
+        ${esc(s.label)}
+      </button>`).join('');
+    return `
+      <div class="panel keys-quickstart" style="margin-top:20px;">
+        <div class="keys-quickstart-head">
+          <div>
+            <h2 style="margin-bottom:4px;">Connect your coding agent</h2>
+            <p class="hint" style="margin:0;">Export <code>MALIBU_API_KEY</code> once, then copy a config using canonical model IDs.</p>
+          </div>
+          <span class="keys-endpoint-pill" data-snippet-endpoint>${esc(active.endpoint)}</span>
+        </div>
+        <div class="keys-tabs" role="tablist" aria-label="Agent config snippets">${tabsHtml}</div>
+        <p class="hint" data-snippet-note style="margin:10px 0 8px;">${esc(active.note)}</p>
+        <pre class="code-pre" data-snippet-code></pre>
+        <div class="row" style="margin-top:10px;">
+          <button class="btn ghost" type="button" data-copy-snippet="${esc(active.id)}">Copy snippet</button>
+        </div>
+      </div>`;
+  }
+
+  let activeSnippetId = AGENT_SNIPPETS[0].id;
+  let testInFlight = false;
+
   async function render() {
     if (authMode() !== 'key') {
       renderNoKey(signedOutRecovery);
@@ -98,13 +130,16 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
           <div class="row" style="margin-top:0;">
             <code>${esc(maskKey(loadKey()))}</code>
             <button class="btn ghost" type="button" data-copy-device-key>Copy</button>
+            <button class="btn ghost" type="button" data-test-key>Test key</button>
           </div>
+          <div class="key-test-result" data-key-test-result role="status" hidden></div>
         </div>
         <div class="row">
           <button class="btn" type="button" data-rotate>Rotate key</button>
           <button class="btn ghost" type="button" data-mint>Sign in to mint key</button>
         </div>
         <p class="hint" style="margin-top:8px;">Rotating issues a new key and revokes the one used for this request.</p>`;
+      html += renderSnippetsPanel(activeSnippetId);
       if (keys.length) {
         html += '<div class="panel" style="margin-top:20px;"><h2>Account keys</h2>';
         for (const k of keys) html += keyField(k);
@@ -117,6 +152,95 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
       </div>`;
       el.className = '';
       el.innerHTML = html;
+
+      const syncSnippetView = (id) => {
+        const snippet = AGENT_SNIPPETS.find((s) => s.id === id) || AGENT_SNIPPETS[0];
+        activeSnippetId = snippet.id;
+        const codeEl = el.querySelector('[data-snippet-code]');
+        const noteEl = el.querySelector('[data-snippet-note]');
+        const endpointEl = el.querySelector('[data-snippet-endpoint]');
+        const copyBtn = el.querySelector('[data-copy-snippet]');
+        if (codeEl) codeEl.textContent = snippet.code;
+        if (noteEl) noteEl.textContent = snippet.note;
+        if (endpointEl) endpointEl.textContent = snippet.endpoint;
+        if (copyBtn) copyBtn.dataset.copySnippet = snippet.id;
+        el.querySelectorAll('[data-snippet-tab]').forEach((tab) => {
+          const on = tab.dataset.snippetTab === snippet.id;
+          tab.classList.toggle('active', on);
+          tab.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+      };
+      syncSnippetView(activeSnippetId);
+
+      el.querySelectorAll('[data-snippet-tab]').forEach((tab) => {
+        tab.addEventListener('click', () => syncSnippetView(tab.dataset.snippetTab));
+      });
+
+      el.querySelector('[data-copy-snippet]')?.addEventListener('click', async (e) => {
+        const snippet = AGENT_SNIPPETS.find((s) => s.id === e.currentTarget.dataset.copySnippet) || AGENT_SNIPPETS[0];
+        try {
+          if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
+          await navigator.clipboard.writeText(snippet.code);
+          toast(`${snippet.label} snippet copied.`);
+        } catch {
+          toast('Could not copy snippet.', 'error');
+        }
+      });
+
+      el.querySelector('[data-test-key]')?.addEventListener('click', async (e) => {
+        if (testInFlight) return;
+        const btn = e.currentTarget;
+        const resultEl = el.querySelector('[data-key-test-result]');
+        testInFlight = true;
+        btn.disabled = true;
+        btn.textContent = 'Testing…';
+        if (resultEl) {
+          resultEl.hidden = false;
+          resultEl.className = 'key-test-result is-pending';
+          resultEl.textContent = `Sending smoke request to ${CANONICAL_SNIPPET_MODELS.smokeTest}…`;
+        }
+        try {
+          const res = await testApiKey({ model: CANONICAL_SNIPPET_MODELS.smokeTest });
+          const outcome = formatKeyTestOutcome(res);
+          const safeSummary = assertNoFullKey(outcome.summary);
+          if (resultEl) {
+            resultEl.hidden = false;
+            resultEl.className = `key-test-result is-${outcome.kind}`;
+            resultEl.innerHTML = '';
+            const msgSpan = document.createElement('span');
+            msgSpan.textContent = safeSummary;
+            resultEl.appendChild(msgSpan);
+            if (outcome.showPlansLink) {
+              const actions = document.createElement('span');
+              actions.className = 'key-test-actions';
+              const plansLink = document.createElement('a');
+              plansLink.href = '/plans/';
+              plansLink.className = 'key-test-upgrade';
+              plansLink.textContent = 'Upgrade with Malibu Plans →';
+              const balBtn = document.createElement('button');
+              balBtn.type = 'button';
+              balBtn.className = 'linkish';
+              balBtn.dataset.workspaceLink = 'balance';
+              balBtn.textContent = 'Add credits';
+              actions.append(plansLink, balBtn);
+              resultEl.appendChild(actions);
+            }
+          }
+          if (outcome.kind === 'ok') toast('API key verified.');
+        } catch (err) {
+          const safeErr = assertNoFullKey(err?.message || 'Key test failed.');
+          if (resultEl) {
+            resultEl.hidden = false;
+            resultEl.className = 'key-test-result is-error';
+            resultEl.textContent = safeErr;
+          }
+          toast(safeErr, 'error');
+        } finally {
+          testInFlight = false;
+          btn.disabled = false;
+          btn.textContent = 'Test key';
+        }
+      });
 
       el.querySelector('[data-mint]')?.addEventListener('click', () => {
         openSignIn();
