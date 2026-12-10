@@ -19,11 +19,17 @@ if (!dir) {
   process.exit(64);
 }
 const fixtures = new URL('../test/fixtures/dcap/', import.meta.url);
+const rootHex = fs.readFileSync(new URL('synthetic/test_root.der.hex', fixtures), 'utf8').replace(/\s+/g, '');
 const roots = {
   intel: await pinnedIntelRoot(),
-  synthetic: await parseRoot(new Uint8Array(fs.readFileSync(new URL('synthetic/test_root.der', fixtures)))),
+  synthetic: await parseRoot(new Uint8Array(Buffer.from(rootHex, 'hex'))),
 };
-const now = Date.UTC(2026, 11, 10);
+// The Go side writes the verification time it used.
+const now = Date.parse(fs.readFileSync(path.join(dir, 'now.txt'), 'utf8').trim());
+if (!Number.isFinite(now)) {
+  console.error('now.txt is missing or invalid');
+  process.exit(1);
+}
 const lines = fs.readFileSync(path.join(dir, 'expected.txt'), 'utf8').trim().split('\n');
 let diffs = 0;
 for (const line of lines) {

@@ -21,28 +21,104 @@ export const REPORT_DATA_SIZE = 64;
 
 /** Trims ASCII whitespace only (space, tab, CR, LF), the same set as Go's trimASCII. */
 export function trimASCII(s) {
-  return s.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '');
+  const ws = (c) => c === 0x20 || c === 0x09 || c === 0x0d || c === 0x0a;
+  let a = 0;
+  let b = s.length;
+  while (a < b && ws(s.charCodeAt(a))) a++;
+  while (b > a && ws(s.charCodeAt(b - 1))) b--;
+  return s.slice(a, b);
 }
 
-const BUNDLE_KEYS = [
+const BUNDLE_STRING_FIELDS = [
   'key_id', 'ohttp_keys_sha256', 'report_data_hex', 'confinement_hash', 'model_weight_root_hash',
-  'binary_zdr_proof_sha256', 'boundary', 'ram_only_key', 'attested', 'quote', 'event_log',
+  'binary_zdr_proof_sha256', 'boundary', 'quote', 'event_log',
 ];
+const BUNDLE_BOOL_FIELDS = ['ram_only_key', 'attested'];
+const BUNDLE_FIELDS = [...BUNDLE_STRING_FIELDS, ...BUNDLE_BOOL_FIELDS];
 
 /**
- * Go's encoding/json matches keys case-insensitively and JSON.parse does not,
- * so a key that differs from a bundle field only in case would read
- * differently in the CLI and here. Both verifiers reject such bundles.
+ * Checks a parsed bundle object the way Go's ParseAttestationBundle does: a
+ * plain object, no key that differs from a bundle field only in letter case
+ * (Go's encoding/json matches keys case-insensitively; JSON.parse does not),
+ * and bundle fields of the right JSON type (null means absent). Unknown keys
+ * are ignored. Returns an error message or ''.
  */
-function caseVariantKey(bundle) {
-  if (!bundle || typeof bundle !== 'object') return '';
+function bundleObjectError(bundle) {
+  if (!bundle || typeof bundle !== 'object' || Array.isArray(bundle)) return 'attestation bundle is not a JSON object';
   for (const key of Object.keys(bundle)) {
     // Go's EqualFold also folds U+017F (long s) to s and U+212A (Kelvin) to k.
     const folded = key.replace(/\u017f/g, 's').toLowerCase();
-    const field = BUNDLE_KEYS.find((f) => f !== key && f === folded);
-    if (field) return `attestation JSON key "${key}" differs from field "${field}" only in case`;
+    const field = BUNDLE_FIELDS.find((f) => f !== key && f === folded);
+    if (field) return `attestation bundle key "${key}" differs from field "${field}" only in case`;
+  }
+  for (const f of BUNDLE_FIELDS) {
+    const v = bundle[f];
+    if (v === undefined || v === null) continue;
+    const want = BUNDLE_BOOL_FIELDS.includes(f) ? 'boolean' : 'string';
+    if (typeof v !== want) return `attestation bundle field "${f}" has the wrong JSON type (${Array.isArray(v) ? 'array' : typeof v})`;
   }
   return '';
+}
+
+/** Returns the first duplicate top-level key of a JSON object text, or ''. The text must already parse. */
+function duplicateTopLevelKey(text) {
+  const seen = new Set();
+  let depth = 0;
+  let expectKey = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '"') {
+      let j = i + 1;
+      while (text[j] !== '"') j += text[j] === '\\' ? 2 : 1;
+      if (depth === 1 && expectKey) {
+        const key = JSON.parse(text.slice(i, j + 1));
+        if (seen.has(key)) return key;
+        seen.add(key);
+        expectKey = false;
+      }
+      i = j;
+    } else if (c === '{' || c === '[') {
+      depth++;
+      if (depth === 1) expectKey = true;
+    } else if (c === '}' || c === ']') {
+      depth--;
+    } else if (c === ',' && depth === 1) {
+      expectKey = true;
+    }
+  }
+  return '';
+}
+
+/**
+ * Strictly parses an attestation bundle body (string or bytes), matching Go's
+ * ParseAttestationBundle: a single JSON object (a leading byte-order mark is
+ * rejected), no duplicate top-level keys, no case-variant keys, and bundle
+ * fields of the right JSON type. Returns { bundle } or { error }.
+ */
+export function parseAttestationBundle(input) {
+  const text = typeof input === 'string' ? input : new TextDecoder('utf-8', { ignoreBOM: true }).decode(input);
+  let bundle;
+  try {
+    bundle = JSON.parse(text);
+  } catch {
+    return { error: 'attestation bundle is not valid JSON' };
+  }
+  const objErr = bundleObjectError(bundle);
+  if (objErr) return { error: objErr };
+  const dup = duplicateTopLevelKey(text);
+  if (dup) return { error: `attestation bundle has duplicate key "${dup}"` };
+  return { bundle };
+}
+
+function bundleFormatResult(error) {
+  return {
+    valid: false,
+    status: 'INVALID',
+    quote_signature_verified: false,
+    code_identity_pinned: false,
+    checks: [{ name: 'bundle_format', passed: false, detail: error }],
+    reasons: [error],
+  };
 }
 
 /** Result statuses (same as Go): PARTIAL = every required check passed, but see limitations. */
@@ -106,7 +182,14 @@ export function parseTDXQuoteReportData(quoteHex) {
  * Verifies cryptographic binding between RFC 9458 ohttp-keys bytes and a
  * Malibu /v1/ehbp/attestation JSON bundle.
  */
-export async function verifyAttestationBundle(ohttpKeysBytes, bundle, opts = {}) {
+export async function verifyAttestationBundle(ohttpKeysBytes, bundleInput, opts = {}) {
+  // Raw JSON (string or bytes) is parsed strictly; an already-parsed object is
+  // checked for the same field rules (duplicate keys are no longer visible then).
+  const parsedBundle = typeof bundleInput === 'string' || bundleInput instanceof Uint8Array
+    ? parseAttestationBundle(bundleInput)
+    : { bundle: bundleInput, error: bundleObjectError(bundleInput) };
+  if (parsedBundle.error) return bundleFormatResult(parsedBundle.error);
+  const { bundle } = parsedBundle;
   const {
     expectedConfinementHash = '',
     requireAttested = true,
@@ -130,12 +213,14 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundle, opts = {})
 
   const checks = [];
   const reasons = [];
-  const caseVariant = caseVariantKey(bundle);
   const pass = (name, detail) => checks.push({ name, passed: true, detail });
   const fail = (name, reason) => {
     checks.push({ name, passed: false, detail: reason });
     reasons.push(reason);
   };
+  if (expectedConfinementHash !== undefined && expectedConfinementHash !== null && typeof expectedConfinementHash !== 'string') {
+    fail('expected_confinement_hash', 'expected confinement hash must be a hex string');
+  }
 
   let computedKeysHex = '';
   let reportDataHex = '';
@@ -248,8 +333,10 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundle, opts = {})
     }
   }
 
-  // Pins in a fixed order (same as Go's measurementPins).
+  // Pins in a fixed order (same as Go's measurementPins). Go's typed options
+  // cannot hold a non-string pin or more than four RTMRs; such options fail here.
   const rtmrPins = Array.isArray(expectedRTMR) ? expectedRTMR : [];
+  if (!Array.isArray(expectedRTMR) || expectedRTMR.length > 4) fail('expected_rtmr', 'expectedRTMR must be an array of at most 4 pins');
   const pins = [
     ['expected_mrtd', 'mrtd', expectedMRTD],
     ...[0, 1, 2, 3].map((i) => [`expected_rtmr${i}`, `rtmr${i}`, rtmrPins[i]]),
@@ -259,7 +346,12 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundle, opts = {})
   ];
   const matched = new Set();
   for (const [name, field, want] of pins) {
-    if (typeof want !== 'string' || !trimASCII(want)) continue;
+    if (want === undefined || want === null || want === '') continue;
+    if (typeof want !== 'string') {
+      fail(name, `${name} pin must be a hex string`);
+      continue;
+    }
+    if (!trimASCII(want)) continue;
     const wantBytes = hexToBytes(want);
     if (!wantBytes || wantBytes.length * 2 !== MEASUREMENT_HEX_LENGTH) {
       fail(name, `${name} pin must be ${MEASUREMENT_HEX_LENGTH} hex characters`);
@@ -281,8 +373,6 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundle, opts = {})
       pass('ram_only_key', 'ephemeral RAM-only HPKE keypair');
     }
   }
-
-  if (caseVariant) fail('bundle_keys', caseVariant);
 
   const valid = reasons.length === 0;
   const limitations = [];

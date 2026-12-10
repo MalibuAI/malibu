@@ -14,7 +14,8 @@
  *     QE report_data[32:64] is zero.
  *  4. The quote header || TD report body is signed by the attestation key.
  *  5. TD policy: not a debug TD (TDATTRIBUTES.DEBUG == 0), SEAMATTRIBUTES zero,
- *     MRSIGNERSEAM zero (Intel-signed TDX module), Intel QE vendor ID.
+ *     MRSIGNERSEAM zero (Intel-signed TDX module), no reserved TUD bits, not
+ *     MIGRATABLE, Intel QE vendor ID.
  *
  * Not verified: TCB level / FMSPC status, QE Identity TCB levels beyond the
  * ISVSVN floor, and PCK CRLs (they need fresh Intel PCS collateral); reported
@@ -686,6 +687,9 @@ function checkTDPolicy(body) {
     fail(DCAP_ERR.TD_POLICY, 'TD report MRSIGNERSEAM is non-zero (TDX module not signed by Intel)');
   }
   if (body[TD_ATTR_OFFSET] & 0x01) fail(DCAP_ERR.TD_POLICY, 'TD is a debug TD (TDATTRIBUTES.DEBUG=1); its memory is readable by the host');
+  // Bits 1-7 are reserved TD-under-debug bits; bit 29 (byte 3, 0x20) is MIGRATABLE.
+  if (body[TD_ATTR_OFFSET] & 0xfe) fail(DCAP_ERR.TD_POLICY, 'TD report TDATTRIBUTES has reserved TUD bits set');
+  if (body[TD_ATTR_OFFSET + 3] & 0x20) fail(DCAP_ERR.TD_POLICY, 'TD is migratable (TDATTRIBUTES.MIGRATABLE=1); a migration TD could export its state');
   if (body.subarray(SEAM_ATTR_OFFSET, SEAM_ATTR_OFFSET + 8).some((b) => b !== 0)) {
     fail(DCAP_ERR.TD_POLICY, 'TD report SEAMATTRIBUTES is non-zero');
   }

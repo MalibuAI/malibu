@@ -4,34 +4,41 @@ import fs from 'node:fs';
 
 import { verifyDCAPQuote, verifyPCKChain, parseTDXQuote, DCAPError, INTEL_SGX_ROOT_CA_SHA256 } from '../src/tdx-dcap.mjs';
 import { verifyDCAPQuoteWithRoot, pinnedIntelRoot, parseRoot } from '../src/tdx-dcap-core.mjs';
-import { verifyAttestationBundle, bytesToHex } from '../src/verify-tee.mjs';
+import { verifyAttestationBundle, parseAttestationBundle, trimASCII, bytesToHex } from '../src/verify-tee.mjs';
 
 const NOW = Date.UTC(2026, 11, 10);
 
 // Real Intel TDX quotes from google/go-tdx-guest (Apache-2.0); see test/fixtures/dcap/README.md.
 // Trimmed to the signed length: the upstream v4 vector carries an unsigned test marker.
+// Binary fixtures are stored as "<file>.hex" (lowercase hex, wrapped) so they stay reviewable text.
+function readFixture(name) {
+  const data = fs.readFileSync(new URL(`./fixtures/dcap/${name}`, import.meta.url));
+  if (!name.endsWith('.hex')) return new Uint8Array(data);
+  return new Uint8Array(Buffer.from(data.toString('utf8').replace(/\s+/g, ''), 'hex'));
+}
+
 function loadQuote(name) {
-  const raw = new Uint8Array(fs.readFileSync(new URL(`./fixtures/dcap/${name}`, import.meta.url)));
+  const raw = readFixture(name);
   const dv = new DataView(raw.buffer, raw.byteOffset);
   const signed = dv.getUint16(0, true) === 5 ? 48 + 6 + dv.getUint32(50, true) : 48 + 584;
   return raw.slice(0, signed + 4 + dv.getUint32(signed, true));
 }
 
 test('verifyDCAPQuote verifies real TDX v4 and v5 quotes to the pinned Intel root', async () => {
-  for (const [file, version] of [['tdx_v4_quote.dat', 4], ['tdx_v5_quote.dat', 5]]) {
+  for (const [file, version] of [['tdx_v4_quote.dat.hex', 4], ['tdx_v5_quote.dat.hex', 5]]) {
     const res = await verifyDCAPQuote(loadQuote(file), NOW);
     assert.equal(res.version, version);
     assert.equal(res.rootSha256, INTEL_SGX_ROOT_CA_SHA256);
     for (const k of ['mrtd', 'rtmr0', 'rtmr1', 'rtmr2', 'rtmr3', 'mrconfigid', 'mrowner', 'mrownerconfig']) assert.equal(res.measurements[k].length, 96, k);
   }
-  const v5 = await verifyDCAPQuote(loadQuote('tdx_v5_quote.dat'), NOW);
+  const v5 = await verifyDCAPQuote(loadQuote('tdx_v5_quote.dat.hex'), NOW);
   // Same MRTD the Go verifier (malibu-core verify/internal/tee) extracts, compared in full.
   assert.equal(v5.measurements.mrtd, '7348651a34b2d2d3462822e3a750ec6110125f36757c78480bbfc69cc0d21fb001a1ced3ee19747dda8f750c3bc8f876');
   assert.equal(v5.measurements.td_attributes, '0000001000000000');
 });
 
 test('verifyDCAPQuote rejects tampering in every signed region', async () => {
-  const base = loadQuote('tdx_v4_quote.dat');
+  const base = loadQuote('tdx_v4_quote.dat.hex');
   const sigStart = 48 + 584 + 4;
   const certStart = sigStart + 64 + 64 + 6;
   const pemAt = new TextDecoder('latin1').decode(base).indexOf('-----BEGIN CERTIFICATE-----');
@@ -69,12 +76,12 @@ test('verifyDCAPQuote rejects tampering in every signed region', async () => {
   const padded = new Uint8Array(base.length + 64);
   padded.set(base);
   await verifyDCAPQuote(padded, NOW);
-  const full = new Uint8Array(fs.readFileSync(new URL('./fixtures/dcap/tdx_v4_quote.dat', import.meta.url)));
+  const full = readFixture('tdx_v4_quote.dat.hex');
   await assert.rejects(verifyDCAPQuote(full, NOW), /trailing/);
 });
 
 test('verifyPCKChain enforces validity and the pinned root', async () => {
-  const q = parseTDXQuote(loadQuote('tdx_v4_quote.dat'));
+  const q = parseTDXQuote(loadQuote('tdx_v4_quote.dat.hex'));
   await assert.rejects(verifyPCKChain(q.pckChainPEM, Date.UTC(2050, 0, 1)));
   const text = new TextDecoder().decode(q.pckChainPEM).replace(/\0+$/, '');
   const pems = text.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g);
@@ -85,7 +92,7 @@ test('verifyPCKChain enforces validity and the pinned root', async () => {
 });
 
 test('verifyAttestationBundle reports DCAP status and enforces MRTD/RTMR pins', async () => {
-  const raw = loadQuote('tdx_v5_quote.dat');
+  const raw = loadQuote('tdx_v5_quote.dat.hex');
   const dcap = await verifyDCAPQuote(raw, NOW);
   const bundle = {
     report_data_hex: bytesToHex(dcap.reportData),
@@ -118,7 +125,7 @@ test('verifyAttestationBundle reports DCAP status and enforces MRTD/RTMR pins', 
 // testdata/dcap/vectors.json is shared with malibu-core (verify/internal/tee/dcap_test.go);
 // both verifiers must agree on every entry.
 test('verifyDCAPQuote agrees with the Go verifier on the shared vector manifest', async () => {
-  const fixture = (name) => new Uint8Array(fs.readFileSync(new URL(`./fixtures/dcap/${name}`, import.meta.url)));
+  const fixture = readFixture;
   const manifest = JSON.parse(fs.readFileSync(new URL('./fixtures/dcap/vectors.json', import.meta.url), 'utf8'));
   const now = Date.parse(manifest.now);
   const roots = { intel: await pinnedIntelRoot() };
@@ -163,7 +170,7 @@ test('DCAP fixtures match the SHA256SUMS copied from malibu-core', async () => {
     for (const e of fs.readdirSync(new URL(rel || '.', dir), { withFileTypes: true })) {
       const p = rel ? `${rel}/${e.name}` : e.name;
       if (e.isDirectory()) walk(p);
-      else if (/\.(dat|der)$/.test(e.name) || e.name === 'vectors.json') actual.push(p);
+      else if (e.name.endsWith('.hex') || e.name === 'vectors.json') actual.push(p);
     }
   };
   walk('');
@@ -174,21 +181,29 @@ test('DCAP fixtures match the SHA256SUMS copied from malibu-core', async () => {
   }
 });
 
-test('only src/tdx-dcap.mjs (and tests/scripts) import the root-injectable DCAP core', () => {
+test('test-root paths are unreachable from production code', () => {
+  // The root-injectable core is imported only by src/tdx-dcap.mjs, and the
+  // test DCAP hook is named only where verify-tee.mjs defines it.
+  const rules = [
+    ['tdx-dcap-core', new Set(['src/tdx-dcap.mjs', 'src/tdx-dcap-core.mjs'])],
+    ['dcapVerifyForTesting', new Set(['src/verify-tee.mjs'])],
+  ];
   const offenders = [];
+  const scan = (p) => {
+    if (!/\.(mjs|js|html)$/.test(p)) return;
+    const text = fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+    for (const [needle, allowed] of rules) if (!allowed.has(p) && text.includes(needle)) offenders.push(`${p}: ${needle}`);
+  };
   const walk = (rel) => {
     for (const e of fs.readdirSync(new URL(`../${rel}/`, import.meta.url), { withFileTypes: true })) {
       const p = `${rel}/${e.name}`;
       if (e.isDirectory()) walk(p);
-      else if (/\.(mjs|js|html)$/.test(e.name) && p !== 'src/tdx-dcap.mjs' && p !== 'src/tdx-dcap-core.mjs'
-        && fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').includes('tdx-dcap-core')) {
-        offenders.push(p);
-      }
+      else scan(p);
     }
   };
   for (const e of fs.readdirSync(new URL('../', import.meta.url), { withFileTypes: true })) {
     if (e.isDirectory() && !['node_modules', 'dist', 'test', '.git', 'scripts'].includes(e.name)) walk(e.name);
-    else if (/\.(mjs|js|html)$/.test(e.name) && fs.readFileSync(new URL(`../${e.name}`, import.meta.url), 'utf8').includes('tdx-dcap-core')) offenders.push(e.name);
+    else if (e.isFile()) scan(e.name);
   }
   assert.deepEqual(offenders, []);
 });
@@ -197,7 +212,7 @@ test('only src/tdx-dcap.mjs (and tests/scripts) import the root-injectable DCAP 
 // malibu-core testdata/dcap/gen/main.go), so they bind to known key bytes.
 const SYNTH_KEYS = new TextEncoder().encode('malibu dcap synthetic ohttp-keys');
 async function syntheticBundle(file) {
-  const raw = new Uint8Array(fs.readFileSync(new URL(`./fixtures/dcap/synthetic/${file}`, import.meta.url)));
+  const raw = readFixture(`synthetic/${file}`);
   const sum = new Uint8Array(await crypto.subtle.digest('SHA-256', SYNTH_KEYS));
   const rd = new Uint8Array(64);
   rd.set(sum);
@@ -211,9 +226,9 @@ async function syntheticBundle(file) {
 }
 
 test('bundle verdicts with a DCAP-verified quote match Go (PARTIAL, limitations, pins)', async () => {
-  const root = await parseRoot(new Uint8Array(fs.readFileSync(new URL('./fixtures/dcap/synthetic/test_root.der', import.meta.url))));
+  const root = await parseRoot(readFixture('synthetic/test_root.der.hex'));
   const opts = { nowMs: NOW, dcapVerifyForTesting: (raw, now) => verifyDCAPQuoteWithRoot(raw, root, now) };
-  const { raw, bundle } = await syntheticBundle('good.dat');
+  const { raw, bundle } = await syntheticBundle('good.dat.hex');
 
   let res = await verifyAttestationBundle(SYNTH_KEYS, bundle, opts);
   assert.equal(res.status, 'PARTIAL', JSON.stringify(res.reasons));
@@ -239,14 +254,24 @@ test('bundle verdicts with a DCAP-verified quote match Go (PARTIAL, limitations,
   res = await verifyAttestationBundle(SYNTH_KEYS, { ...bundle, quote: bytesToHex(tampered) }, opts);
   assert.equal(res.status, 'INVALID');
   assert.equal(res.quote_signature_verified, false);
+  assertOnlyDCAPFailure('tampered', res, 'quote_signature');
 
-  const debug = await syntheticBundle('td_debug.dat');
+  const debug = await syntheticBundle('td_debug.dat.hex');
   res = await verifyAttestationBundle(SYNTH_KEYS, debug.bundle, opts);
   assert.equal(res.status, 'INVALID');
+  assertOnlyDCAPFailure('debug TD', res, 'td_policy');
 });
 
-test('bundle fields trim ASCII whitespace only, and case-variant keys are rejected (as in Go)', async () => {
-  const { bundle } = await syntheticBundle('good.dat');
+// Same as Go's assertOnlyDCAPFailure: the case fails for the reason it names.
+function assertOnlyDCAPFailure(name, res, code) {
+  const failed = res.checks.filter((c) => !c.passed);
+  assert.equal(failed.length, 1, `${name}: ${JSON.stringify(failed)}`);
+  assert.equal(failed[0].name, 'tdx_quote_dcap_signature', name);
+  assert.match(failed[0].detail, new RegExp(`${code}:|${code}\\b`), name);
+}
+
+test('bundle fields trim ASCII whitespace only, and malformed bundles are bundle_format (as in Go)', async () => {
+  const { bundle } = await syntheticBundle('good.dat.hex');
   const opts = { requireQuoteSignature: false, nowMs: NOW };
   let res = await verifyAttestationBundle(SYNTH_KEYS, { ...bundle, report_data_hex: ` \t${bundle.report_data_hex}\r\n` }, opts);
   assert.equal(res.valid, true, JSON.stringify(res.reasons));
@@ -254,9 +279,57 @@ test('bundle fields trim ASCII whitespace only, and case-variant keys are reject
     res = await verifyAttestationBundle(SYNTH_KEYS, { ...bundle, report_data_hex: ws + bundle.report_data_hex }, opts);
     assert.equal(res.status, 'INVALID', JSON.stringify(ws));
   }
-  for (const extra of [{ Boundary: 'none' }, { ATTESTED: false }, { Quote: '00' }, { ohttp_key\u017f_sha256: '' }]) {
-    res = await verifyAttestationBundle(SYNTH_KEYS, { ...bundle, ...extra }, opts);
-    assert.equal(res.status, 'INVALID', Object.keys(extra)[0]);
-    assert.ok(res.checks.some((c) => c.name === 'bundle_keys' && !c.passed));
+  const json = JSON.stringify(bundle);
+  res = await verifyAttestationBundle(SYNTH_KEYS, json, opts);
+  assert.equal(res.valid, true, JSON.stringify(res.reasons));
+  res = await verifyAttestationBundle(SYNTH_KEYS, new TextEncoder().encode(` \n${json}\n`), opts);
+  assert.equal(res.valid, true, JSON.stringify(res.reasons));
+  // The same inputs Go's TestParseAttestationBundleIsStrict rejects.
+  const bad = [
+    { ...bundle, Boundary: 'none' }, { ...bundle, ATTESTED: false }, { ...bundle, Quote: '00' }, { ...bundle, 'ohttp_key\u017f_sha256': '' },
+    { ...bundle, key_id: 123 }, { ...bundle, event_log: { a: 1 } }, { ...bundle, attested: 'true' }, { ...bundle, confinement_hash: [] },
+    [], null, 'x',
+  ];
+  for (const b of bad) {
+    for (const input of [b, JSON.stringify(b)]) {
+      res = await verifyAttestationBundle(SYNTH_KEYS, input, opts);
+      assert.equal(res.status, 'INVALID', JSON.stringify(input));
+      assert.deepEqual(res.checks.map((c) => c.name), ['bundle_format'], JSON.stringify(input));
+    }
   }
+  const rawBad = [
+    json.replace(/}$/, ',"ram_only_key":null}'),
+    json.replace(/}$/, ',"bound\\u0061ry":"tee"}'),
+    '\ufeff' + json, `${json} {}`, json.slice(0, -1), '',
+  ];
+  for (const text of rawBad) {
+    res = await verifyAttestationBundle(SYNTH_KEYS, text, opts);
+    assert.deepEqual(res.checks.map((c) => c.name), ['bundle_format'], text.slice(-40));
+  }
+  assert.equal(parseAttestationBundle(new Uint8Array([0xef, 0xbb, 0xbf, ...new TextEncoder().encode(json)])).error, 'attestation bundle is not valid JSON');
+  assert.ok(parseAttestationBundle('{"a":{"boundary":1,"boundary":2},"b":["boundary","boundary"]}').bundle, 'nested duplicates are not top-level');
+});
+
+test('non-string pins and over-long RTMR arrays fail instead of being skipped', async () => {
+  const { bundle } = await syntheticBundle('good.dat.hex');
+  const opts = { requireQuoteSignature: false, nowMs: NOW };
+  for (const [extra, check] of [
+    [{ expectedMRTD: 123 }, 'expected_mrtd'],
+    [{ expectedRTMR: [7] }, 'expected_rtmr0'],
+    [{ expectedRTMR: ['', '', '', '', 'zz'] }, 'expected_rtmr'],
+    [{ expectedMROwner: {} }, 'expected_mrowner'],
+    [{ expectedConfinementHash: 5 }, 'expected_confinement_hash'],
+  ]) {
+    const res = await verifyAttestationBundle(SYNTH_KEYS, bundle, { ...opts, ...extra });
+    assert.equal(res.status, 'INVALID', check);
+    assert.ok(res.checks.some((c) => c.name === check && !c.passed), check);
+  }
+});
+
+test('trimASCII is linear on long whitespace runs', () => {
+  const s = `a${' \t'.repeat(200000)}a`;
+  const t0 = performance.now();
+  assert.equal(trimASCII(s), s);
+  assert.equal(trimASCII(`  ${s}\n`), s);
+  assert.ok(performance.now() - t0 < 500);
 });

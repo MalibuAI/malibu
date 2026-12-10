@@ -101,9 +101,12 @@ module.exports = async function handler(req, res) {
       readBoundedBytes(keysResp, MAX_KEYS_BYTES),
       readBoundedBytes(attResp, MAX_ATTESTATION_BYTES),
     ]);
-    const bundle = JSON.parse(new TextDecoder().decode(attBytes));
-    const { verifyAttestationBundle } = await import('../src/verify-tee.mjs');
-    const verification = await verifyAttestationBundle(keysBytes, bundle, {
+    // Keep the body text exactly as served (a byte-order mark is not stripped)
+    // so the relay, the browser and the Go CLI all parse the same bytes.
+    const bundleJSON = new TextDecoder('utf-8', { ignoreBOM: true }).decode(attBytes);
+    const { verifyAttestationBundle, parseAttestationBundle } = await import('../src/verify-tee.mjs');
+    const bundle = parseAttestationBundle(bundleJSON).bundle || null;
+    const verification = await verifyAttestationBundle(keysBytes, bundleJSON, {
       requireAttested: true,
       requireRAMOnlyKey: true,
     });
@@ -115,6 +118,7 @@ module.exports = async function handler(req, res) {
       origin,
       ohttp_keys_base64: Buffer.from(keysBytes).toString('base64'),
       bundle,
+      bundle_json: bundleJSON,
       verification,
     }, cacheHeader);
   } catch (err) {

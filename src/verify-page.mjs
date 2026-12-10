@@ -68,7 +68,7 @@ async function loadLiveAttestation() {
       checkedEl.textContent = `Checked ${new Date(data.checked_at).toLocaleString()}`;
     }
 
-    if (data.status === 'UNAVAILABLE' || !data.bundle || !data.ohttp_keys_base64) {
+    if (data.status === 'UNAVAILABLE' || typeof data.bundle_json !== 'string' || !data.ohttp_keys_base64) {
       if (badgeEl) {
         badgeEl.textContent = 'PENDING CUTOVER';
         badgeEl.className = 'verify-badge is-warn';
@@ -87,7 +87,8 @@ async function loadLiveAttestation() {
 
     // Re-verify independently inside the browser via Web Crypto
     const keysBytes = base64ToBytes(data.ohttp_keys_base64);
-    const localResult = await verifyAttestationBundle(keysBytes, data.bundle, {
+    // Verify the raw bundle text the relay received, not its re-serialized copy.
+    const localResult = await verifyAttestationBundle(keysBytes, data.bundle_json, {
       requireAttested: true,
       requireRAMOnlyKey: true,
     });
@@ -116,7 +117,7 @@ async function loadLiveAttestation() {
       ['DCAP Signature Verified', localResult.quote_signature_verified ? 'true (PCK chain to pinned Intel SGX Root CA, Intel TD QE, non-debug TD)' : 'false'],
       ['TCB Status', localResult.tcb_status || '—'],
       ['SHA256(ohttp-keys)', localResult.ohttp_keys_sha256 || '—'],
-      ['TDX report_data', localResult.report_data_hex || b.report_data_hex || '—'],
+      ['TDX report_data', localResult.report_data_hex || (typeof b?.report_data_hex === 'string' ? b.report_data_hex : '') || '—'],
       ['Confinement Profile Hash', localResult.confinement_hash || 'unset (zeroed)'],
       ...measurementRows(localResult.tdx_measurements),
     ]);
@@ -172,14 +173,8 @@ function wireManualVerifier() {
       outEl.replaceChildren(makeCheckRow(false, 'ohttp_keys_hex', 'Paste valid hex bytes from /.well-known/hpke-keys'));
       return;
     }
-    let bundle;
-    try {
-      bundle = JSON.parse(bundleInput.value);
-    } catch {
-      outEl.replaceChildren(makeCheckRow(false, 'attestation_json', 'Invalid JSON payload'));
-      return;
-    }
-    const res = await verifyAttestationBundle(keysBytes, bundle, {
+    // The pasted text is parsed strictly by verifyAttestationBundle (bundle_format).
+    const res = await verifyAttestationBundle(keysBytes, bundleInput.value, {
       expectedConfinementHash: confInput?.value || '',
       expectedMRTD: document.getElementById('manual-expected-mrtd')?.value || '',
       expectedRTMR: [0, 1, 2, 3].map((i) => document.getElementById(`manual-expected-rtmr${i}`)?.value || ''),

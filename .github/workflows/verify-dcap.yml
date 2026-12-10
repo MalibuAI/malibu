@@ -2,9 +2,12 @@ name: Verify DCAP parity
 
 # The web Intel DCAP verifier (src/tdx-dcap-core.mjs) must accept and reject
 # exactly what the Go verifier in MalibuAI/malibu-core does (SPEC-054-R006).
-# This job runs the JS tests, checks that test/fixtures/dcap matches
-# malibu-core's default branch, and runs a Go/JS differential corpus. The daily
-# run catches vectors changed in malibu-core but not yet copied here.
+# This job runs the JS tests, checks test/fixtures/dcap against malibu-core,
+# and runs a Go/JS differential corpus. Pull requests and pushes test against
+# the malibu-core commit the fixtures were copied from (test/fixtures/dcap/
+# SOURCE), so the two repositories can change together; the daily run tests
+# against malibu-core main and catches vectors changed there but not yet
+# copied here.
 
 on:
   pull_request:
@@ -21,7 +24,11 @@ on:
     paths:
       - "src/tdx-dcap*.mjs"
       - "src/verify-tee.mjs"
+      - "test/tdx-dcap.test.mjs"
+      - "test/verify-tee.test.mjs"
       - "test/fixtures/dcap/**"
+      - "scripts/dcap-differential.mjs"
+      - ".github/workflows/verify-dcap.yml"
   schedule:
     - cron: "17 6 * * *"
   workflow_dispatch:
@@ -34,10 +41,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Pick the malibu-core commit
+        id: core
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            echo "ref=main" >> "$GITHUB_OUTPUT"
+          else
+            ref="$(tr -d '[:space:]' < test/fixtures/dcap/SOURCE)"
+            if ! printf '%s' "$ref" | grep -Eq '^[0-9a-f]{40}$'; then
+              echo "::error::test/fixtures/dcap/SOURCE must hold a 40-hex malibu-core commit"
+              exit 1
+            fi
+            echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v4
         with:
           repository: MalibuAI/malibu-core
-          ref: main
+          ref: ${{ steps.core.outputs.ref }}
           path: core
           persist-credentials: false
       - uses: actions/setup-node@v4
