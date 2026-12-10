@@ -80,7 +80,17 @@ jobs:
       # signed) and the differential corpus; the JS tests and the
       # differential script run on that export.
       - name: Generate vectors and the differential corpus (Go)
-        run: (cd core/verify && DCAP_DIFF_OUT="$RUNNER_TEMP/dcap-diff" go test -count=1 -run TestDCAPDifferentialCorpus -v ./internal/tee)
+        # The shared-vector test runs in the same process, so Go checks the very
+        # vectors exported for the JS run. Output is shown only on failure.
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd core/verify
+          if ! DCAP_DIFF_OUT="$RUNNER_TEMP/dcap-diff" go test -count=1 -run 'TestDCAPDifferentialCorpus|TestDCAPSharedVectors' ./internal/tee > "$RUNNER_TEMP/go-test.log" 2>&1; then
+            cat "$RUNNER_TEMP/go-test.log"
+            exit 1
+          fi
+          test -s "$RUNNER_TEMP/dcap-diff/expected.txt"
       - name: JS DCAP and bundle tests
         env:
           DCAP_GENERATED_DIR: ${{ runner.temp }}/dcap-diff/fixtures
@@ -88,9 +98,12 @@ jobs:
         run: |
           set -euo pipefail
           node --test --test-reporter=tap test/tdx-dcap.test.mjs test/verify-tee.test.mjs | tee "$RUNNER_TEMP/node-test.log"
-          # Every test must run and pass: none may be skipped for want of vectors.
-          grep -Eq '^# fail 0$' "$RUNNER_TEMP/node-test.log"
-          grep -Eq '^# skipped 0$' "$RUNNER_TEMP/node-test.log"
+          # Every test must run and pass: none failed, skipped (for want of
+          # vectors), cancelled or todo. Only the final TAP summary counts.
+          tail -n 9 "$RUNNER_TEMP/node-test.log" > "$RUNNER_TEMP/node-summary.log"
+          for k in fail cancelled skipped todo; do
+            grep -Eq "^# $k 0$" "$RUNNER_TEMP/node-summary.log"
+          done
       - name: Fixtures match malibu-core
         run: diff core/verify/internal/tee/testdata/dcap/SHA256SUMS test/fixtures/dcap/SHA256SUMS
       - name: Go/JS differential corpus

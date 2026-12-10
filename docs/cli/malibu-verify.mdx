@@ -22,7 +22,7 @@ cd malibu-core/verify && go build -o malibu-verify ./cmd/...
 
 ### What `malibu-verify tee` checks
 
-1. Fetches `GET /.well-known/hpke-keys` (`application/ohttp-keys`) and `GET /v1/ehbp/attestation` (`application/json`) over HTTPS with HTTP redirects disabled.
+1. Fetches `GET /.well-known/hpke-keys` (`application/ohttp-keys`) and `GET /v1/ehbp/attestation` (`application/json`) over HTTPS with HTTP redirects disabled. Each response must be status 200 with exactly one ASCII `Content-Type` (no comma) and no compression; keys are capped at 64 KiB and the bundle at 1 MiB. Otherwise the result is `INCONCLUSIVE`.
 2. Verifies in constant time that `ohttp_keys_sha256 == SHA256(ohttp-keys)` and `report_data[0:32] == SHA256(ohttp-keys)`.
 3. Verifies `report_data[32:64] == confinement_hash` (and matches `--expected-confinement-hash` when pinned).
 4. Validates `boundary` is `"tee"` or `"enclave"` and `ram_only_key == true`.

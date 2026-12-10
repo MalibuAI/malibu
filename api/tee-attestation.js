@@ -58,6 +58,9 @@ module.exports = async function handler(req, res) {
     return sendJSON(405, { error: 'method_not_allowed' });
   }
 
+  // Imported before fetching so the response bodies are read as soon as the
+  // headers arrive (a pause there can crash undici on larger bodies).
+  const { trimASCII, asciiLower, verifyAttestationBundle } = await import('../src/verify-tee.mjs');
   const origin = resolveAttestationOrigin();
   const checkedAt = new Date().toISOString();
   const controller = new AbortController();
@@ -78,9 +81,9 @@ module.exports = async function handler(req, res) {
     ]);
 
     // Same rules as the Go CLI (fetchBytes in malibu-core verify/internal/tee):
-    // status 200 only, exactly one ASCII Content-Type (fetch() joins repeated
-    // headers with ", ", which then no longer matches), no Content-Encoding
-    // other than identity.
+    // status 200 only, exactly one ASCII Content-Type without a comma (fetch()
+    // joins repeated headers with ", ", so any comma is refused), no
+    // Content-Encoding other than identity.
     if (keysResp.status !== 200 || attResp.status !== 200) {
       return sendJSON(200, {
         status: 'UNAVAILABLE',
@@ -90,10 +93,9 @@ module.exports = async function handler(req, res) {
       }, 'no-store');
     }
 
-    const { trimASCII, asciiLower } = await import('../src/verify-tee.mjs');
     const mediaType = (resp) => {
       const ct = String(resp.headers.get('content-type') || '');
-      return /[^\x00-\x7f]/.test(ct) ? '' : asciiLower(trimASCII(ct.split(';')[0]));
+      return /[^\x00-\x7f]|,/.test(ct) ? '' : asciiLower(trimASCII(ct.split(';')[0]));
     };
     const identity = (resp) => {
       const ce = resp.headers.get('content-encoding');
@@ -124,7 +126,6 @@ module.exports = async function handler(req, res) {
     ]);
     // Verify the body bytes exactly as served (no decoding or BOM stripping
     // first) so the relay, the browser and the Go CLI all parse the same bytes.
-    const { verifyAttestationBundle } = await import('../src/verify-tee.mjs');
     const verification = await verifyAttestationBundle(keysBytes, attBytes, {
       requireAttested: true,
       requireRAMOnlyKey: true,

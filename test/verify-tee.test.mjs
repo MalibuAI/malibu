@@ -206,7 +206,12 @@ test('api/tee-attestation applies the CLI fetch rules (status, Content-Type, Con
     const twoCT = new Headers();
     twoCT.append('content-type', 'application/json');
     twoCT.append('content-type', 'application/json');
+    const paramFirst = new Headers();
+    paramFirst.append('content-type', 'application/json; a=b');
+    paramFirst.append('content-type', 'application/json');
     for (const [label, att] of [
+      ['two Content-Type values, params first', { body, headers: paramFirst }],
+      ['comma in one Content-Type value', { body, headers: { 'content-type': 'application/json; a="x,y"' } }],
       ['two Content-Type values', { body, headers: twoCT }],
       ['non-ASCII Content-Type', { body, headers: { 'content-type': 'application/jsoné' } }],
       ['deflate', { body, headers: { 'content-type': 'application/json', 'content-encoding': 'deflate' } }],

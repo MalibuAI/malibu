@@ -386,6 +386,7 @@ test('a genuine quote replayed next to another key does not vouch for it (as in 
     for (const name of ['report_data_keys_binding', 'expected_mrtd', 'expected_rtmr0', 'expected_rtmr3']) {
       assert.ok(copied.checks.some((c) => c.name === name && !c.passed), `copied ${name}`);
     }
+    assert.match(copied.checks.find((c) => c.name === 'tdx_quote_report_data_binding').detail, /not bound to the served key/);
   }
   // Only an own dcapVerifyForTesting property is honoured.
   const inherited = await verifyAttestationBundle(keys, {

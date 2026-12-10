@@ -204,10 +204,6 @@ export function parseTDXQuoteReportData(quoteHex) {
   }
 }
 
-/**
- * Verifies cryptographic binding between RFC 9458 ohttp-keys bytes and a
- * Malibu /v1/ehbp/attestation JSON bundle.
- */
 /** Lowercases ASCII letters only (as Go's verifier does), leaving other text unchanged. */
 export function asciiLower(s) {
   return s.replace(/[A-Z]+/g, (m) => m.toLowerCase());
@@ -230,6 +226,10 @@ function keyBindingPassed(checks) {
   return bound;
 }
 
+/**
+ * Verifies cryptographic binding between RFC 9458 ohttp-keys bytes and a
+ * Malibu /v1/ehbp/attestation JSON bundle.
+ */
 export async function verifyAttestationBundle(ohttpKeysBytes, bundleInput, opts = {}) {
   // Raw JSON (string or bytes) is parsed strictly; an already-parsed object is
   // checked for the same field rules (duplicate keys are no longer visible then).
