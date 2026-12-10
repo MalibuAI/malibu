@@ -29,10 +29,15 @@ import {
   BASE_CHAIN_HEX,
   BASE_CHAIN_ID,
   BASE_USDC_CONTRACT,
+  DEPOSIT_RAIL_BASE,
+  DEPOSIT_RAIL_TRON,
   canWithdrawSummary,
   encodeErc20TransferCalldata,
   formatUsd,
   formatUsdAmount,
+  getTronDepositMeta,
+  isTronRailEnabled,
+  normalizeTronTxId,
   normalizeWalletError,
   usdcToUnits,
 } from './balance-helpers.mjs';
@@ -202,13 +207,19 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     </section>
 
     <div class="billing-two-col">
-      <!-- LEFT COLUMN: ADD FUNDS (USDC ON BASE ONLY) -->
+      <!-- LEFT COLUMN: ADD FUNDS -->
       <section class="panel billing-col" aria-labelledby="add-funds-title">
         <div class="billing-col-head">
           <h2 id="add-funds-title">Add Funds</h2>
-          <span class="badge pro">USDC · Base</span>
+          <span class="badge pro" data-add-funds-badge>USDC · Base</span>
         </div>
 
+        <div class="deposit-rail-tabs" data-rail-tabs role="tablist" aria-label="Deposit rail" hidden>
+          <button type="button" role="tab" aria-selected="true" class="deposit-rail-tab active" data-rail-tab="base_usdc">USDC (Base)</button>
+          <button type="button" role="tab" aria-selected="false" class="deposit-rail-tab" data-rail-tab="tron_trc20">USDT (Tron TRC-20)</button>
+        </div>
+
+        <div data-rail-panel="base_usdc">
         <form data-deposit-form>
           <div class="preset-chips" role="group" aria-label="Quick deposit amounts">
             ${[10, 25, 50, 100, 250].map((amt) => `<button type="button" class="preset-chip ${amt === 25 ? 'active' : ''}" data-preset="${amt}">$${amt}</button>`).join('')}
@@ -264,6 +275,34 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
             <p><strong>3. Isolated agent key:</strong> <button type="button" class="linkish" data-prepaid>Create a separate keyless Base USDC key</button>.</p>
           </div>
         </details>
+        </div>
+
+        <div data-rail-panel="tron_trc20" hidden>
+          <div class="base-warning-box" role="note">
+            <div class="base-warning-title">Tron (TRC-20) USDT only</div>
+            <p data-tron-warning-copy>Send USDT on Tron (TRC-20) only. Minimum $5. Exact net USDT received is credited after 19 confirmations.</p>
+          </div>
+
+          <div class="deposit-address-box" data-tron-deposit-box style="margin-top:12px;">
+            <div class="qr-row">
+              <div class="qr-frame" data-tron-qr-frame aria-label="Tron TRC-20 USDT deposit address QR"></div>
+              <div class="deposit-addr-meta">
+                <div class="lbl">Your deposit address · Tron (TRC-20)</div>
+                <div class="key-box address-readout">
+                  <code data-tron-address>Loading…</code>
+                  <button class="btn ghost sm" type="button" data-copy-tron disabled>Copy</button>
+                </div>
+                <div class="hint" data-tron-hint style="font-size:12px;">Dedicated to your account. Exact net USDT received is credited automatically after 19 confirmations.</div>
+              </div>
+            </div>
+
+            <div class="verify-tx-row">
+              <input type="text" data-tron-tx-hash placeholder="Already sent? Paste Tron TxID (64 hex chars)" aria-label="Tron transaction ID" />
+              <button class="btn ghost sm" type="button" data-verify-tron-tx>Verify TxID</button>
+            </div>
+          </div>
+          <p class="hint" data-tron-status role="status" style="min-height:1.4em;margin-top:8px;"></p>
+        </div>
       </section>
 
       <!-- RIGHT COLUMN: WITHDRAW USDC (APPLE/NVIDIA NODES + AFFILIATE USDC) -->
@@ -355,6 +394,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   let lastPlan = null;
   let lastUsage = null;
   let activeAddressIntent = null;
+  let activeDepositRail = DEPOSIT_RAIL_BASE;
+  let tronIntent = null;
+  let tronIntentLoading = false;
   let pendingWithdrawAmount = '';
   let planInFlight = false;
   let pendingConfirmTierId = '';
@@ -419,6 +461,12 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
 
   const sayDeposit = (msg, isErr = false) => {
     const target = el('deposit-status');
+    target.textContent = msg || '';
+    target.classList.toggle('err', isErr);
+  };
+  const sayTron = (msg, isErr = false) => {
+    const target = el('tron-status');
+    if (!target) return;
     target.textContent = msg || '';
     target.classList.toggle('err', isErr);
   };
@@ -578,6 +626,80 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       });
     } else {
       el('deposit-address').textContent = 'Unavailable — check RPC/deposit config';
+    }
+
+    const tronEnabled = isTronRailEnabled(b);
+    const railTabs = el('rail-tabs');
+    if (railTabs) railTabs.hidden = !tronEnabled;
+    if (!tronEnabled && activeDepositRail === DEPOSIT_RAIL_TRON) {
+      selectDepositRail(DEPOSIT_RAIL_BASE);
+    }
+    if (tronEnabled) {
+      updateTronCopy(b, tronIntent);
+    }
+  }
+
+  function updateTronCopy(balance, intent = null) {
+    const meta = getTronDepositMeta(balance, intent);
+    const minLabel = formatUsd(meta.minDepositUsd, { minDecimals: 0, maxDecimals: 2 });
+    const warn = el('tron-warning-copy');
+    if (warn) {
+      warn.textContent = `Send USDT on Tron (TRC-20) only. Minimum ${minLabel}. Exact net USDT received is credited after ${meta.minConfirmations} confirmations.`;
+    }
+    const hint = el('tron-hint');
+    if (hint) {
+      hint.textContent = `Dedicated to your account. Exact net USDT received is credited automatically after ${meta.minConfirmations} confirmations.`;
+    }
+  }
+
+  async function ensureTronDepositAddress() {
+    if (tronIntent?.deposit_address || tronIntentLoading) return;
+    tronIntentLoading = true;
+    el('tron-address').textContent = 'Loading…';
+    el('copy-tron').disabled = true;
+    sayTron('');
+    try {
+      const intent = await createDepositIntent({ rail: DEPOSIT_RAIL_TRON });
+      if (closed) return;
+      tronIntent = intent;
+      const addr = intent.deposit_address || intent.pay_to || '';
+      if (!addr) throw new Error('Tron deposit address is unavailable right now.');
+      el('tron-address').textContent = addr;
+      el('copy-tron').disabled = false;
+      el('tron-qr-frame').innerHTML = renderQRSvg(addr, {
+        size: 164,
+        label: `Tron TRC-20 USDT deposit address ${addr}`,
+      });
+      updateTronCopy(lastBalance, intent);
+    } catch (err) {
+      if (closed) return;
+      el('tron-address').textContent = 'Unavailable';
+      el('copy-tron').disabled = true;
+      sayTron(err?.message || 'Could not load Tron deposit address.', true);
+    } finally {
+      tronIntentLoading = false;
+    }
+  }
+
+  function selectDepositRail(rail) {
+    const next = rail === DEPOSIT_RAIL_TRON && isTronRailEnabled(lastBalance)
+      ? DEPOSIT_RAIL_TRON
+      : DEPOSIT_RAIL_BASE;
+    activeDepositRail = next;
+    root.querySelectorAll('[data-rail-tab]').forEach((tab) => {
+      const active = tab.dataset.railTab === next;
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    root.querySelectorAll('[data-rail-panel]').forEach((panel) => {
+      panel.hidden = panel.dataset.railPanel !== next;
+    });
+    const badge = el('add-funds-badge');
+    if (badge) {
+      badge.textContent = next === DEPOSIT_RAIL_TRON ? 'USDT · Tron TRC-20' : 'USDC · Base';
+    }
+    if (next === DEPOSIT_RAIL_TRON) {
+      ensureTronDepositAddress();
     }
   }
 
@@ -940,6 +1062,11 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   });
 
   root.addEventListener('click', (e) => {
+    const railTab = e.target.closest('[data-rail-tab]');
+    if (railTab) {
+      selectDepositRail(railTab.dataset.railTab);
+      return;
+    }
     const preset = e.target.closest('[data-preset]');
     if (preset) {
       amountInput.value = preset.dataset.preset;
@@ -956,6 +1083,11 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     }
     if (e.target.closest('[data-copy-deposit]')) {
       copyText(el('deposit-address').textContent.trim(), el('copy-deposit'));
+      return;
+    }
+    if (e.target.closest('[data-copy-tron]')) {
+      const addr = tronIntent?.deposit_address || tronIntent?.pay_to || '';
+      if (addr) copyText(addr, el('copy-tron'));
       return;
     }
     if (e.target.closest('[data-copy-bound]')) {
@@ -1126,6 +1258,38 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       }
     } catch (err) {
       sayDeposit(err?.message || 'Transaction verification failed.', true);
+    }
+    btn.disabled = false;
+  });
+
+  el('verify-tron-tx').addEventListener('click', async () => {
+    const txid = normalizeTronTxId(el('tron-tx-hash').value);
+    if (!txid) {
+      sayTron('Paste a valid 64-character hex Tron TxID.', true);
+      return;
+    }
+    const btn = el('verify-tron-tx');
+    btn.disabled = true;
+    try {
+      sayTron('Verifying TRC-20 USDT transfer on Tron…');
+      const res = await submitDepositTx({ rail: DEPOSIT_RAIL_TRON, txHash: txid });
+      if (res.pending) {
+        const confNote = Number.isFinite(Number(res.confirmations)) && Number.isFinite(Number(res.min_confirmations))
+          ? ` (${res.confirmations}/${res.min_confirmations} confirmations)`
+          : '';
+        sayTron(`${res.message || 'Transaction is confirming on Tron; retry shortly.'}${confNote}`);
+      } else {
+        const credited = res.credited_usdt || res.credited_usdc || '0';
+        const bonusNote = Number(res.referral_bonus_usdc || 0) > 0
+          ? ` (+${formatUsd(res.referral_bonus_usdc)} first-deposit referral bonus)`
+          : '';
+        sayTron(`Credited ${formatUsd(credited)} USDT${bonusNote}.`);
+        toast?.(`Added ${formatUsd(credited)} USDT`);
+        el('tron-tx-hash').value = '';
+        await refreshAll();
+      }
+    } catch (err) {
+      sayTron(err?.message || 'Tron transaction verification failed.', true);
     }
     btn.disabled = false;
   });

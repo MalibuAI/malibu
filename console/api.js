@@ -307,28 +307,41 @@ export async function topUpBalance(amount, payment) {
   return j;
 }
 
-export async function createDepositIntent({ mode = 'address', senderAddress = '', amount = '10', senderSignature = '', tsUtc = 0 } = {}) {
+export async function createDepositIntent({ rail = 'base_usdc', mode = 'address', senderAddress = '', amount = '10', senderSignature = '', tsUtc = 0 } = {}) {
+  const normalizedRail = String(rail || 'base_usdc').trim().toLowerCase();
+  const payload = normalizedRail === 'tron_trc20'
+    ? { rail: 'tron_trc20' }
+    : {
+        ...(normalizedRail && normalizedRail !== 'base_usdc' ? { rail: normalizedRail } : {}),
+        mode,
+        ...(senderAddress ? { sender_address: senderAddress } : {}),
+        amount: String(amount || '10'),
+        ...(senderSignature ? { sender_signature: senderSignature } : {}),
+        ...(tsUtc ? { ts_utc: Number(tsUtc) } : {}),
+      };
   const r = await fetch(`${BASE}/v1/balance/deposit-intent`, {
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
-    body: JSON.stringify({
-      mode,
-      ...(senderAddress ? { sender_address: senderAddress } : {}),
-      amount: String(amount || '10'),
-      ...(senderSignature ? { sender_signature: senderSignature } : {}),
-      ...(tsUtc ? { ts_utc: Number(tsUtc) } : {}),
-    }),
+    body: JSON.stringify(payload),
   });
   const j = await readJSON(r);
-  if (!r.ok) throwGatewayError(r, j, 'Could not prepare Base USDC deposit.');
+  if (!r.ok) {
+    throwGatewayError(
+      r,
+      j,
+      normalizedRail === 'tron_trc20' ? 'Could not prepare Tron USDT deposit.' : 'Could not prepare Base USDC deposit.',
+    );
+  }
   return j;
 }
 
-export async function submitDepositTx({ intentId = '', txHash, signature = '', tsUtc = 0 }) {
+export async function submitDepositTx({ rail = '', intentId = '', txHash, signature = '', tsUtc = 0 }) {
+  const normalizedRail = String(rail || '').trim().toLowerCase();
   const r = await fetch(`${BASE}/v1/balance/deposit-tx`, {
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify({
+      ...(normalizedRail ? { rail: normalizedRail } : {}),
       ...(intentId ? { intent_id: intentId } : {}),
       tx_hash: txHash,
       ...(signature ? { signature } : {}),
@@ -336,7 +349,13 @@ export async function submitDepositTx({ intentId = '', txHash, signature = '', t
     }),
   });
   const j = await readJSON(r);
-  if (!r.ok && r.status !== 202) throwGatewayError(r, j, 'Could not verify Base USDC deposit.');
+  if (!r.ok && r.status !== 202) {
+    throwGatewayError(
+      r,
+      j,
+      normalizedRail === 'tron_trc20' ? 'Could not verify Tron USDT deposit.' : 'Could not verify Base USDC deposit.',
+    );
+  }
   return { ...j, pending: r.status === 202 };
 }
 
