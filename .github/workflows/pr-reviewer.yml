@@ -490,6 +490,10 @@ jobs:
             echo "::error::PR_REVIEWER_MODELS resolved to an empty list."
             exit 1
           fi
+          if [[ "${#models[@]}" -gt 3 ]]; then
+            echo "::error::PR_REVIEWER_MODELS supports at most 3 models to stay inside the 28m job timeout."
+            exit 1
+          fi
 
           EVENTS_FILE="$RUNNER_TEMP/pr-reviewer-events.jsonl"
           PARTS_FILE="$RUNNER_TEMP/pr-reviewer-parts.json"
@@ -500,17 +504,29 @@ jobs:
           Review this pull request using the trusted reviewer instructions. Start with `.pr-review/pull-request.json`, `.pr-review/diff.patch`, and `AGENTS.md`. Read relevant `CLAUDE.md`, `console/`, `src/`, `docs/`, `host/`, `scripts/`, and nearby default-branch files when relevant to the changed files. Read all of `.pr-review/diff.patch`, paging with offset until a read reports the end of the file (a clean verdict counts only if your reads cover every line); lines longer than 1000 bytes are wrapped. Use only the read, glob, grep, and mark-pr-ready tools. Return only the final review comment in the agent's required output format. Never include progress narration or passed-check summaries.
           EOF
 
-          # Tiered per-attempt budgets fit inside timeout-minutes (28m) and the 30m pending-staleness window:
-          # primary gets 900s (15m) for large diffs, fallback 1 gets 360s (6m), fallback 2+ gets 300s (5m).
+          # Bounded per-attempt budgets (including 30s SIGKILL backstop per attempt) fit inside timeout-minutes (28m)
+          # and the 30m pending-staleness window (1800s) even with ~1.5m setup:
+          #   1 model:  1080+30 = 1110s (18.5m)
+          #   2 models: (720+30) + (600+30) = 1380s (23.0m)
+          #   3 models: (720+30) + (330+30) + (330+30) = 1470s (24.5m)
+          model_count="${#models[@]}"
           succeeded=false
           attempt_idx=0
           for model in "${models[@]}"; do
-            if (( attempt_idx == 0 )); then
-              attempt_timeout=900
-            elif (( attempt_idx == 1 )); then
-              attempt_timeout=360
+            if (( model_count == 1 )); then
+              attempt_timeout=1080
+            elif (( model_count == 2 )); then
+              if (( attempt_idx == 0 )); then
+                attempt_timeout=720
+              else
+                attempt_timeout=600
+              fi
             else
-              attempt_timeout=300
+              if (( attempt_idx == 0 )); then
+                attempt_timeout=720
+              else
+                attempt_timeout=330
+              fi
             fi
             attempt_idx=$((attempt_idx + 1))
             rm -f "$PR_REVIEW_READY_FILE" "$EVENTS_FILE" "$PARTS_FILE"
