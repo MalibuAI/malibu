@@ -62,7 +62,7 @@ function extractLinks(fragment) {
   );
 }
 
-test('all 20 public HTML pages share canonical 7-link floating pill nav and Pacific Night footer', () => {
+test('all 20 public HTML pages share canonical 4-link buyer pill nav and Pacific Night footer', () => {
   for (const rel of PUBLIC_PAGES) {
     const html = readFileSync(resolve(ROOT, rel), 'utf8');
 

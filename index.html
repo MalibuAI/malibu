@@ -194,25 +194,33 @@
       <div>
         <h2>Change one line.</h2>
         <p class="home-strip-lead">Point your OpenAI or Anthropic SDK at Malibu. Everything else stays the same.</p>
-        <div class="home-strip-actions"><a href="https://malibu.tech/docs" class="home-btn home-btn-ghost">Read the docs</a></div>
+        <p class="sf-works">Works with <strong>Claude Code</strong>, <strong>Codex CLI</strong>, <strong>Cursor</strong>, <strong>Cline</strong>, <strong>OpenCode</strong> and any OpenAI SDK.</p>
+        <div class="home-strip-actions">
+          <a href="/console/keys/" class="home-btn home-btn-primary">Get free API key</a>
+          <a href="https://malibu.tech/docs" class="home-btn home-btn-ghost">Read the docs</a>
+        </div>
       </div>
-      <pre class="sf-code" aria-label="Python quickstart"><code>from openai import OpenAI
+      <div class="sf-code-card">
+        <div class="sf-code-bar"><span>Python</span><button type="button" class="sf-copy" data-copy-id="from openai import OpenAI&#10;&#10;client = OpenAI(&#10;    base_url=&quot;https://api.malibu.tech/v1&quot;,&#10;    api_key=&quot;mp_...&quot;,&#10;)&#10;client.chat.completions.create(&#10;    model=&quot;zai-org/glm-5.3-flash-uncensored&quot;,  # free&#10;    messages=[{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;hi&quot;}],&#10;)"><span class="copy-label">Copy code</span></button></div>
+        <pre class="sf-code" aria-label="Python quickstart"><code>from openai import OpenAI
 
 client = OpenAI(
     <mark>base_url="https://api.malibu.tech/v1"</mark>,
     api_key="mp_...",
 )
 client.chat.completions.create(
-    model="zai-org/glm-5.3-flash-uncensored",  # free on your daily tokens
+    model="zai-org/glm-5.3-flash-uncensored",  # free
     messages=[{"role": "user", "content": "hi"}],
 )</code></pre>
+      </div>
     </div>
   </section>
 
   <!-- TOP UP IN 3 STEPS -->
   <section id="start" class="home-strip" data-screen-label="Get started">
     <div class="home-strip-inner">
-      <h2>No email. No KYC. Your wallet is your account.</h2>
+      <h2>No email. No KYC.</h2>
+      <p class="home-strip-lead">Your wallet is your account. Start in about a minute.</p>
       <ol class="sf-steps">
         <li><span class="sf-step-n">1</span><h3>Connect a wallet</h3><p>Phantom or any EVM wallet. GitHub works too. You get 1M free tokens a day right away.</p></li>
         <li><span class="sf-step-n">2</span><h3>Send USDC</h3><p>USDC on Base. USDT on Tron is coming soon. Credits never expire.</p></li>
@@ -222,34 +230,37 @@ client.chat.completions.create(
   </section>
 
   <!-- PLANS -->
-  <section id="plans" class="home-strip" style="background: #0C3A45;" data-screen-label="Plans">
+  <section id="plans" class="home-strip sf-plans" data-screen-label="Plans">
     <div class="home-strip-inner">
-      <h2>Deposit once. Unlock member rates.</h2>
-      <p class="home-strip-lead">Your whole deposit stays as credits for any model. A plan adds 30 days of member rates on DeepSeek V4.1 Flash and two uncensored models.</p>
+      <h2>Deposit once. Get our best prices.</h2>
+      <p class="home-strip-lead">Every dollar stays as credits for any model. A plan adds 30 days of our lowest DeepSeek V4.1 Flash prices, plus two uncensored models.</p>
       <div class="sf-packs">
         <article class="sf-pack">
           <h3>Starter</h3>
           <p class="sf-pack-price">$9</p>
-          <p class="sf-pack-who">Weekend projects</p>
-          <p class="sf-pack-rate">DeepSeek Flash at $0.016 / $0.110 per 1M</p>
+          <p class="sf-pack-tokens"><strong>354M</strong> DeepSeek Flash tokens</p>
+          <p class="sf-pack-rate">$0.016 / $0.110 per 1M <span class="sf-save">−94%</span></p>
+          <ul class="sf-pack-list"><li><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8.5 L6.5 12 L13 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>$9 in credits, never expire</span></li><li><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8.5 L6.5 12 L13 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Low prices for 30 days</span></li><li><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8.5 L6.5 12 L13 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Pay with USDC on Base</span></li></ul>
           <a href="/console/balance/?plan=starter" class="home-btn home-btn-ghost">Deposit $9</a>
         </article>
         <article class="sf-pack sf-pack--featured">
           <span class="sf-pack-badge">Most popular</span><h3>Builder</h3>
           <p class="sf-pack-price">$19</p>
-          <p class="sf-pack-who">Coding agents every day</p>
-          <p class="sf-pack-rate">DeepSeek Flash at $0.014 / $0.105 per 1M</p>
+          <p class="sf-pack-tokens"><strong>823M</strong> DeepSeek Flash tokens</p>
+          <p class="sf-pack-rate">$0.014 / $0.105 per 1M <span class="sf-save">−95%</span></p>
+          <ul class="sf-pack-list"><li><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8.5 L6.5 12 L13 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>$19 in credits, never expire</span></li><li><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8.5 L6.5 12 L13 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Our best prices for 30 days</span></li><li><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8.5 L6.5 12 L13 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Two uncensored models included</span></li></ul>
           <a href="/console/balance/?plan=builder" class="home-btn home-btn-primary">Deposit $19</a>
         </article>
         <article class="sf-pack">
           <h3>Pro</h3>
           <p class="sf-pack-price">$49</p>
-          <p class="sf-pack-who">Heavy agents and small teams</p>
-          <p class="sf-pack-rate">DeepSeek Flash at $0.014 / $0.105 per 1M</p>
+          <p class="sf-pack-tokens"><strong>2.12B</strong> DeepSeek Flash tokens</p>
+          <p class="sf-pack-rate">$0.014 / $0.105 per 1M <span class="sf-save">−95%</span></p>
+          <ul class="sf-pack-list"><li><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8.5 L6.5 12 L13 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>$49 in credits, never expire</span></li><li><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8.5 L6.5 12 L13 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Our best prices for 30 days</span></li><li><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8.5 L6.5 12 L13 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Room for agents and small teams</span></li></ul>
           <a href="/console/balance/?plan=pro" class="home-btn home-btn-ghost">Deposit $49</a>
         </article>
       </div>
-      <p class="sf-note">Need more? Max is $149. <a href="/plans/">Compare all plans</a>.</p>
+      <p class="sf-note">Token counts assume a coding mix of 90% input, 10% output. Need more? Max is $149. <a href="/plans/">Compare all plans</a>.</p>
     </div>
   </section>
 
