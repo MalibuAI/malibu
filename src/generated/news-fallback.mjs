@@ -12,7 +12,7 @@ export const DEFAULT_NEWS_FEED = Object.freeze({
       "badge": "PRICING",
       "cta_label": "See Plans",
       "cta_url": "/plans/",
-      "banner_text": "DeepSeek V4.1 Flash at $0.014/$0.105 per 1M (95% off DeepSeek $0.30/$1.20 API, 24/7) on Malibu Plans: deposit $19, keep 100% as credits",
+      "banner_text": "DeepSeek V4.1 Flash at $0.014/$0.105 per 1M (up to 95% off DeepSeek's $0.30/$1.20 peak-hour API price) on Malibu Plans: deposit $19, keep 100% as credits",
       "pinned_banner": true,
       "surfaces": [
         "web_banner",

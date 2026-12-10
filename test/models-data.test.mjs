@@ -242,7 +242,7 @@ test('public pages, src modules, and docs contain zero forbidden supplier or res
   assert.deepEqual(hits, []);
 });
 
-test('Malibu app walkthrough screenshots and GIF exist and are wired into / and /host/', () => {
+test('Malibu app walkthrough screenshots and GIF exist and are wired into /host/', () => {
   const stems = ['chat', 'swarms', 'apps', 'models', 'earn'];
   for (const stem of stems) {
     const webp = join(process.cwd(), 'public', 'images', 'app', `malibu-app-${stem}.webp`);
@@ -253,7 +253,8 @@ test('Malibu app walkthrough screenshots and GIF exist and are wired into / and 
   const gif = join(process.cwd(), 'public', 'images', 'app', 'malibu-app-walkthrough.gif');
   assert.ok(statSync(gif).size > 50000, 'missing or empty walkthrough GIF');
 
-  for (const page of ['index.html', 'host/index.html']) {
+  // The storefront homepage sells inference; the Mac app tour lives on /host/.
+  for (const page of ['host/index.html']) {
     const html = readFileSync(join(process.cwd(), page), 'utf8');
     assert.match(html, /data-app-tour/);
     assert.match(html, /\/images\/app\/malibu-app-walkthrough\.gif/);

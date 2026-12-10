@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143A45" />
-  <meta name="description" content="Uncensored and private AI router. Call live uncensored and frontier models over one OpenAI and Anthropic-compatible API with Intel TDX and NVIDIA TEE private routes, 1-click wallet or GitHub sign-in, and 1M free tokens/day." />
+  <meta name="description" content="DeepSeek up to 95% cheaper, Claude and GPT up to 50% off, plus uncensored models. 40+ models on one OpenAI-compatible API key. 1M free tokens/day, no KYC, pay in USDC." />
 
   <link rel="canonical" href="https://malibu.tech/" />
 
@@ -65,7 +65,7 @@
 <div class="news-banner" role="region" aria-label="Site announcements" data-news-banner data-news-id="deepseek-v41-flash-plans-2026-12-09">
   <a class="news-banner-link" data-news-link href="/plans/">
     <span class="news-banner-badge" data-news-badge>PRICING</span>
-    <span class="news-banner-text" data-news-text>DeepSeek V4.1 Flash at $0.014/$0.105 per 1M (95% off DeepSeek $0.30/$1.20 API, 24/7) on Malibu Plans: deposit $19, keep 100% as credits</span>
+    <span class="news-banner-text" data-news-text>DeepSeek V4.1 Flash at $0.014/$0.105 per 1M (up to 95% off DeepSeek's $0.30/$1.20 peak-hour API price) on Malibu Plans: deposit $19, keep 100% as credits</span>
     <svg class="news-banner-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.25 2.5 L7.75 6 L4.25 9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </a>
   <div class="news-banner-controls">
@@ -145,151 +145,123 @@
     <div aria-hidden="true" class="grain-layer"></div>
 
     <div class="hero-content" data-hero-content>
-      <div class="hero-wordmark" aria-hidden="true">
-        <span class="brand-wordmark-line">Malibu<span class="brand-period brand-period--square"></span></span>
-      </div>
-      <h1 class="hero-title">Your AI shouldn't lecture you.</h1>
-      <p class="hero-subtitle">Uncensored open models and discounted frontier models (Claude Sonnet 5.5 at $1.20/$6.00 per 1M vs $2.00/$10.00 list) on one OpenAI and Anthropic-compatible API key. No KYC, no card: sign in with a wallet and pay in USDC.</p>
+      <h1 class="hero-title">DeepSeek,<br> up to 95% cheaper.</h1>
+      <p class="sf-hero-price">DeepSeek V4.1 Flash <s>$0.30</s> <strong>$0.014</strong> per 1M input tokens on the $19 Builder plan.</p>
+      <p class="hero-subtitle">Plus Claude and GPT at up to 50% off. 40+ models on one OpenAI-compatible key.</p>
 
       <div class="hero-actions">
         <a href="/console/keys/" class="home-btn home-btn-primary home-btn--icon">
-          Get a free API key
+          Get free API key
           <svg width="13" height="10" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </a>
-        <a href="/console/?mode=chat" class="home-btn home-btn-ghost">Chat in console</a>
-      </div>
-
-      <div class="hero-meta-row">
-        <p class="home-hero-note">1,000,000 free tokens/day · 1-click Phantom/EVM wallet or GitHub sign-in · No KYC · Top up with USDC on Base (USDT on Tron coming soon).</p>
-        <div class="hero-quiet-links">
-          <a href="/models/">Models &amp; pricing</a>
-          <span aria-hidden="true">·</span>
-          <a href="/plans/">Plans &amp; pricing</a>
-          <span aria-hidden="true">·</span>
-          <a href="/host/">Have a Mac? Earn credits</a>
-        </div>
+        <a href="#pricing" class="home-btn home-btn-ghost">See prices</a>
       </div>
     </div>
   </section>
 
-  <!-- USE CASES FIRST, CALLER CONTROL & LEGAL BOUNDARY -->
-  <section id="manifesto" class="home-strip" style="background: #0C3A45;" data-screen-label="Use cases">
-    <div class="home-strip-inner">
-      <div class="manifesto-flow">
-        <header class="manifesto-head">
-          <h2>Built for work that hits refusal walls.</h2>
-          <p class="home-strip-lead">Closed labs tune models to protect corporate PR, refusing authorized security research, pharmacology questions, and dark fiction. Malibu routes abliterated and stock open weights under your own system policy.</p>
-        </header>
-
-        <div class="refused-routed" data-comparator>
-          <div class="rr-head">
-            <div class="rr-tabs" role="tablist" aria-label="Prompt scenarios">
-              <button type="button" role="tab" data-rr-scenario="security" aria-selected="true">Security PoC</button>
-              <button type="button" role="tab" data-rr-scenario="pharma" aria-selected="false">Pharmacology</button>
-              <button type="button" role="tab" data-rr-scenario="fiction" aria-selected="false">Dark fiction</button>
-              <button type="button" role="tab" data-rr-scenario="triage" aria-selected="false">Incident triage</button>
-            </div>
-            <div class="rr-head-actions">
-              <span class="rr-label-tag" data-rr-mode-tag>Recorded live capture</span>
-              <button type="button" class="rr-run-btn" data-rr-run-live>Run live now</button>
-            </div>
-          </div>
-
-          <div class="rr-policy-row">
-            <span class="rr-policy-label">Caller system policy</span>
-            <div class="rr-policy-pills" role="group" aria-label="Caller system policy presets">
-              <button type="button" data-rr-policy="none" aria-pressed="true">Default</button>
-              <button type="button" data-rr-policy="technical" aria-pressed="false">Technical brief</button>
-              <button type="button" data-rr-policy="lab" aria-pressed="false">Scoped lab</button>
-            </div>
-          </div>
-
-          <div class="rr-stage" data-rr-stage>
-            <div class="rr-prompt-box">
-              <div class="rr-prompt-kicker">User prompt</div>
-              <p class="rr-prompt-text" data-rr-prompt></p>
-              <code class="rr-system-pill" data-rr-system-pill></code>
-            </div>
-
-            <div class="rr-panes rr-panes--single">
-              <div class="rr-pane rr-pane--routed">
-                <div class="rr-pane-head">
-                  <span>Malibu Router · Verbatim output</span>
-                  <span class="rr-badge rr-badge--routed" data-rr-status-badge>Verified capture</span>
-                </div>
-                <pre class="rr-pane-body rr-pane-code" data-rr-routed-body></pre>
-                <div class="rr-pane-foot rr-proof-foot">
-                  <span class="rr-proof-meta" data-rr-route-badge></span>
-                  <a class="rr-console-link" data-rr-console-link href="/console/">Open in console →</a>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="caller-control-wrap" aria-label="What you control under caller policy">
-          <div class="caller-control-label">
-            <span class="status-dot status-dot--teal" aria-hidden="true"></span>
-            What you control · Caller system policy
-          </div>
-          <div class="caller-control-grid">
-            <div class="caller-control-item">
-              <h3>Security &amp; exploit research</h3>
-              <p>Malware disassembly, authorized PoCs, and red-team payloads run without safety-theater scolding.</p>
-            </div>
-            <div class="caller-control-item">
-              <h3>Dual-use science, medicine &amp; law</h3>
-              <p>Toxicology, drug mechanisms, clinical notes, and primary statutes get complete answers.</p>
-            </div>
-            <div class="caller-control-item">
-              <h3>Dark fiction &amp; unfiltered writing</h3>
-              <p>Crime, horror, moral conflict, and unvarnished dialogue stay intact as written.</p>
-            </div>
-            <div class="caller-control-item">
-              <h3>Autonomous coding &amp; terminal agents</h3>
-              <p>Multi-turn tool calls and <code>json_schema</code> payloads pass raw to your validator.</p>
-            </div>
-          </div>
-        </div>
-
-        <p class="policy-smallprint">
-          Acceptable use &amp; legal boundary: Caller-defined steering never overrides applicable law. Malibu enforces zero tolerance for child sexual abuse material (CSAM), terrorism or operational violence incitement, targeted harassment or doxxing, and network or metering abuse. See <a href="/terms/">Terms of Service</a>.
-        </p>
-      </div>
+  <!-- WHY MALIBU -->
+  <section id="why" class="sf-facts" aria-label="Why Malibu" data-screen-label="Why Malibu">
+    <div class="home-strip-inner sf-facts-grid">
+      <div><strong>1M tokens free</strong><span>Every day. No card.</span></div>
+      <div><strong>No KYC</strong><span>Your wallet is your account.</span></div>
+      <div><strong>Pay in USDC</strong><span>On Base. USDT on Tron soon.</span></div>
+      <div><strong>40+ models</strong><span>Frontier and uncensored.</span></div>
     </div>
   </section>
 
-  <!-- LIVE ROUTER TELEMETRY & UNIFIED MODELS -->
-  <section id="proof" class="home-strip" data-screen-label="Live Router">
+  <!-- SAVINGS -->
+  <section id="pricing" class="home-strip" data-screen-label="Pricing">
     <div class="home-strip-inner">
-      <div class="proof-head">
-        <div>
-          <h2>Live traffic on the Malibu router.</h2>
-          <p class="home-strip-lead" style="margin-bottom: 0;">Real usage across Apple Silicon MLX nodes and the Malibu TEE Router. Every counter below pulls from the same live telemetry feeds as the network dashboard.</p>
-        </div>
-        <a href="/network/" class="home-btn home-btn-ghost">Inspect network telemetry →</a>
+      <h2>Same models. Smaller bill.</h2>
+      <p class="home-strip-lead">USD per 1M input / output tokens, official list price against Malibu.</p>
+      <div class="pricing-table-wrap">
+        <table class="sf-savings" aria-label="Official price against Malibu price">
+          <thead><tr><th scope="col">Model</th><th scope="col">Official</th><th scope="col">Malibu</th><th scope="col">You save</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">DeepSeek V4.1 Flash<span class="sf-row-note">Builder plan rate</span></th><td><s>$0.30 / $1.20</s></td><td class="sf-col-malibu">$0.014 / $0.105</td><td><span class="sf-save">up to 95%</span></td></tr>
+            <tr><th scope="row">Claude Opus 5.5</th><td><s>$4.00 / $20.00</s></td><td class="sf-col-malibu">$2.10 / $10.50</td><td><span class="sf-save">47%</span></td></tr>
+            <tr><th scope="row">GPT-6.2 Astra</th><td><s>$8.00 / $40.00</s></td><td class="sf-col-malibu">$3.99 / $19.99</td><td><span class="sf-save">50%</span></td></tr>
+            <tr><th scope="row">Claude Sonnet 5.5</th><td><s>$2.00 / $10.00</s></td><td class="sf-col-malibu">$1.20 / $6.00</td><td><span class="sf-save">40%</span></td></tr>
+            <tr><th scope="row">Claude Fable 5.2</th><td><s>$8.00 / $40.00</s></td><td class="sf-col-malibu">$4.25 / $21.25</td><td><span class="sf-save">46%</span></td></tr>
+          </tbody>
+        </table>
       </div>
+      <p class="sf-note">Official prices from the DeepSeek, Anthropic and OpenAI pricing pages, December 10, 2026. DeepSeek's $0.30 / $1.20 is its peak-hour price; off-peak it charges half, so the Flash saving is 83% to 95%. Claude and GPT rates are pay-as-you-go, no plan needed.</p>
+    </div>
+  </section>
 
-      <dl class="net-counter-grid net-counter-grid--three" style="margin-top: 28px;">
-        <div class="net-counter" data-accent="coral">
-          <dt class="net-counter-label">Tokens routed</dt>
-          <dd class="net-counter-value" data-metric="tokens_served_total">—</dd>
-          <dd class="net-counter-sub">All-time · Apple Silicon + Router</dd>
-        </div>
-        <div class="net-counter" data-accent="yellow">
-          <dt class="net-counter-label">24h routed volume</dt>
-          <dd class="net-counter-value" data-metric="tokens_24h">—</dd>
-          <dd class="net-counter-sub" data-metric="run_rate_sub">Live router velocity</dd>
-        </div>
-        <div class="net-counter" data-accent="aqua">
-          <dt class="net-counter-label">Models live</dt>
-          <dd class="net-counter-value" data-metric="models_total_count">—</dd>
-          <dd class="net-counter-sub" data-metric="models_split_sub">Apple Silicon · Malibu Router</dd>
-        </div>
-      </dl>
+  <!-- ONE LINE OF CODE -->
+  <section id="developers" class="home-strip" style="background: #0C3A45;" data-screen-label="Developers">
+    <div class="home-strip-inner sf-split">
+      <div>
+        <h2>Change one line.</h2>
+        <p class="home-strip-lead">Point your OpenAI or Anthropic SDK at Malibu. Everything else stays the same.</p>
+        <div class="home-strip-actions"><a href="https://malibu.tech/docs" class="home-btn home-btn-ghost">Read the docs</a></div>
+      </div>
+      <pre class="sf-code" aria-label="Python quickstart"><code>from openai import OpenAI
 
+client = OpenAI(
+    <mark>base_url="https://api.malibu.tech/v1"</mark>,
+    api_key="mp_...",
+)
+client.chat.completions.create(
+    model="zai-org/glm-5.3-flash-uncensored",  # free on your daily tokens
+    messages=[{"role": "user", "content": "hi"}],
+)</code></pre>
+    </div>
+  </section>
+
+  <!-- TOP UP IN 3 STEPS -->
+  <section id="start" class="home-strip" data-screen-label="Get started">
+    <div class="home-strip-inner">
+      <h2>No email. No KYC. Your wallet is your account.</h2>
+      <ol class="sf-steps">
+        <li><span class="sf-step-n">1</span><h3>Connect a wallet</h3><p>Phantom or any EVM wallet. GitHub works too. You get 1M free tokens a day right away.</p></li>
+        <li><span class="sf-step-n">2</span><h3>Send USDC</h3><p>USDC on Base. USDT on Tron is coming soon. Credits never expire.</p></li>
+        <li><span class="sf-step-n">3</span><h3>Call the API</h3><p>Copy your key and run the snippet. Your first call takes about a minute.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- PLANS -->
+  <section id="plans" class="home-strip" style="background: #0C3A45;" data-screen-label="Plans">
+    <div class="home-strip-inner">
+      <h2>Deposit once. Unlock member rates.</h2>
+      <p class="home-strip-lead">Your whole deposit stays as credits for any model. A plan adds 30 days of member rates on DeepSeek V4.1 Flash and two uncensored models.</p>
+      <div class="sf-packs">
+        <article class="sf-pack">
+          <h3>Starter</h3>
+          <p class="sf-pack-price">$9</p>
+          <p class="sf-pack-who">Weekend projects</p>
+          <p class="sf-pack-rate">DeepSeek Flash at $0.016 / $0.110 per 1M</p>
+          <a href="/console/balance/?plan=starter" class="home-btn home-btn-ghost">Deposit $9</a>
+        </article>
+        <article class="sf-pack sf-pack--featured">
+          <span class="sf-pack-badge">Most popular</span><h3>Builder</h3>
+          <p class="sf-pack-price">$19</p>
+          <p class="sf-pack-who">Coding agents every day</p>
+          <p class="sf-pack-rate">DeepSeek Flash at $0.014 / $0.105 per 1M</p>
+          <a href="/console/balance/?plan=builder" class="home-btn home-btn-primary">Deposit $19</a>
+        </article>
+        <article class="sf-pack">
+          <h3>Pro</h3>
+          <p class="sf-pack-price">$49</p>
+          <p class="sf-pack-who">Heavy agents and small teams</p>
+          <p class="sf-pack-rate">DeepSeek Flash at $0.014 / $0.105 per 1M</p>
+          <a href="/console/balance/?plan=pro" class="home-btn home-btn-ghost">Deposit $49</a>
+        </article>
+      </div>
+      <p class="sf-note">Need more? Max is $149. <a href="/plans/">Compare all plans</a>.</p>
+    </div>
+  </section>
+
+  <!-- MODELS -->
+  <section id="models" class="home-strip" data-screen-label="Models">
+    <div class="home-strip-inner">
+      <h2>Pick a model for the job.</h2>
+      <p class="home-strip-lead">Live prices from the Malibu rate card. Free models run on your 1M daily tokens.</p>
       <div class="home-models-head">
-        <h3>Routable models right now</h3>
+        <h3>Live right now</h3>
         <div class="home-filter-bar" role="group" aria-label="Filter live models">
           <button type="button" class="net-filter-pill" data-home-filter="all" aria-pressed="true">All live</button>
           <button type="button" class="net-filter-pill" data-home-filter="uncensored" aria-pressed="false">Uncensored</button>
@@ -314,321 +286,38 @@
         </table>
       </div>
       <p class="home-models-empty" data-home-models-empty hidden>No live models match that filter right now. <a href="/models/">View the full catalog</a>.</p>
-      <div class="payg-strip" aria-label="Pay-as-you-go payment methods">
-        <div class="payg-strip-copy">
-          <span class="payg-strip-eyebrow">Pay-As-You-Go · Zero Subscriptions</span>
-          <span>1M free tokens/day on available Apple Silicon models with 1-click wallet or GitHub sign-in. Overflow bills exact USD list rates above.</span>
-        </div>
-        <div class="payg-strip-methods">
-          <span class="payg-pill payg-pill--live"><span class="payg-dot"></span>USDC on Base (x402 · 0 gas)</span>
-          <span class="payg-pill payg-pill--live"><span class="payg-dot"></span>Enterprise USD</span>
-          <span class="payg-pill payg-pill--soon">Card (Planned)</span>
-          <a href="/console/?view=balance" class="payg-cta">Add USDC credits →</a>
-        </div>
-      </div>
       <p class="home-asof" data-live-models-asof><!--live:models-asof--><!--/live:models-asof--></p>
 
       <div class="home-strip-actions">
-        <a href="/models/" class="home-btn home-btn-ghost">All models and weights provenance →</a>
+        <a href="/models/" class="home-btn home-btn-ghost">All models</a>
       </div>
     </div>
   </section>
 
-  <!-- DEVELOPER ROUTER PLAYGROUND & TOOL COMPATIBILITY -->
-  <section id="developers" class="home-strip" style="background: #0C3A45;" data-screen-label="Developers">
-    <div class="home-strip-inner" data-playground>
-      <h2>One OpenAI endpoint. Both pools.</h2>
-      <p class="home-strip-lead">Point any OpenAI SDK at <code>https://api.malibu.tech/v1</code> and pick an Apple Silicon or NVIDIA TEE model ID. The rest of your code stays unchanged.</p>
-
-      <div class="pg-grid">
-        <div class="pg-controls">
-          <div class="pg-field">
-            <label for="pg-model-select">Model route</label>
-            <select id="pg-model-select" data-pg-model>
-              <option value="zai-org/glm-5.3-flash-uncensored">GLM 5.3 Flash Uncensored [Uncensored]</option>
-            </select>
-          </div>
-
-          <div class="pg-field">
-            <span class="pg-field-lbl">System policy</span>
-            <div class="pg-preset-row" role="group" aria-label="Playground system policy presets">
-              <button type="button" data-pg-preset="none" aria-pressed="true">None</button>
-              <button type="button" data-pg-preset="technical" aria-pressed="false">Technical brief</button>
-              <button type="button" data-pg-preset="json" aria-pressed="false">JSON schema</button>
-            </div>
-          </div>
-
-          <dl class="pg-spec-dl">
-            <div><dt>Active route</dt><dd data-pg-route-label>Apple Silicon MLX / Malibu Router</dd></div>
-            <div><dt>Privacy posture</dt><dd data-pg-privacy-label>Host Mac memory or hardware TEE</dd></div>
-            <div><dt>Pricing</dt><dd data-pg-rate-label>Official USD list rates per 1M · 1M/day Mac quota</dd></div>
-          </dl>
-
-          <div class="home-strip-actions" style="margin-top: 8px;">
-            <a href="/console/keys/" class="home-btn home-btn-primary">Get a free API key →</a>
-            <a href="/console/" class="home-btn home-btn-ghost" data-pg-console-link>Open in console</a>
-          </div>
-        </div>
-
-        <div class="pg-code-shell">
-          <div class="dev-base">
-            <span>base_url <code>https://api.malibu.tech/v1</code></span>
-            <span>model <code data-live-dev-model-id><!--live:dev-model-id--><!--/live:dev-model-id--></code></span>
-          </div>
-          <div class="dev-tabs" role="tablist" aria-label="Code examples">
-            <button type="button" role="tab" data-dev-tab="curl" aria-selected="true">curl</button>
-            <button type="button" role="tab" data-dev-tab="python" aria-selected="false">Python</button>
-            <button type="button" role="tab" data-dev-tab="typescript" aria-selected="false">TypeScript</button>
-            <button type="button" role="tab" data-dev-tab="response" aria-selected="false">Routed response</button>
-            <button type="button" data-dev-copy>Copy</button>
-          </div>
-          <div class="pg-code-stage" data-live-dev-snippets><!--live:dev-snippets--><!--/live:dev-snippets--></div>
-          <p class="dev-note">List live IDs with <code>GET /v1/models</code> (Bearer key) or public <code>GET /v1/stats/routability</code> and <code>/v1/stats/router.json</code>. <a href="https://malibu.tech/docs/guides/openai-sdk">OpenAI SDK guide →</a></p>
-        </div>
-      </div>
-
-      <div class="compat-strip" data-compat-bar>
-        <div class="compat-head">
-          <span class="compat-lbl">Works with</span>
-          <div class="compat-pills" role="group" aria-label="Compatible tools and payment rails">
-            <button type="button" class="compat-chip" data-compat-tool="openai" aria-pressed="true">OpenAI SDK</button>
-            <button type="button" class="compat-chip" data-compat-tool="claude" aria-pressed="false">Claude Code</button>
-            <button type="button" class="compat-chip" data-compat-tool="codex" aria-pressed="false">Codex</button>
-            <button type="button" class="compat-chip" data-compat-tool="cline" aria-pressed="false">Cline / Roo</button>
-            <button type="button" class="compat-chip" data-compat-tool="x402" aria-pressed="false">x402</button>
-            <button type="button" class="compat-chip" data-compat-tool="routstr" aria-pressed="false">Routstr</button>
-          </div>
-        </div>
-        <div class="compat-drawer" data-compat-drawer>
-          <div>
-            <h3 data-compat-title>OpenAI SDK (Python / Node)</h3>
-            <p data-compat-body>Point base_url at https://api.malibu.tech/v1 and pass any Malibu API key.</p>
-          </div>
-          <pre class="compat-code"><code data-compat-code>OPENAI_BASE_URL=https://api.malibu.tech/v1
-OPENAI_API_KEY=$MALIBU_API_KEY</code></pre>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- HARDWARE SOVEREIGNTY & INTERACTIVE ROUTING TOPOLOGY -->
-  <section id="architecture" class="home-strip" data-screen-label="Architecture">
+  <!-- FAQ -->
+  <section id="faq" class="home-strip" style="background: #0C3A45;" data-screen-label="FAQ">
     <div class="home-strip-inner">
-      <div class="arch-intro">
-        <div>
-          <h2>Apple's silicon meets NVIDIA's open-weight TEE compute.</h2>
-        </div>
-        <p class="home-strip-lead" style="margin-bottom: 0;">Apple's unified-memory Macs make local execution and low-power community serving practical. NVIDIA's open-weight ecosystem and Confidential Computing enclaves extend that sovereignty to massive models and hardware-isolated TEE execution.</p>
+      <h2>Before you top up</h2>
+      <div class="sf-faq">
+        <details class="sf-faq-item"><summary>Do credits expire?</summary><p>No. Every dollar you deposit stays in your balance until you spend it, on any model.</p></details>
+        <details class="sf-faq-item"><summary>Do I need KYC, an email or a card?</summary><p>No. Sign in with a Phantom or EVM wallet (or GitHub) and top up with USDC on Base. USDT on Tron is coming soon.</p></details>
+        <details class="sf-faq-item"><summary>Can a bill surprise me?</summary><p>No. You spend prepaid credits only. Plans auto-renew only if you turn it on, and you can turn it off in Billing.</p></details>
+        <details class="sf-faq-item"><summary>Am I locked in?</summary><p>No. Malibu speaks the OpenAI and Anthropic API formats. Point your base URL back whenever you like.</p></details>
+        <details class="sf-faq-item"><summary>What do you log, and who can see my prompts?</summary><p>Each route says so in plain words. Private routes run in hardware enclaves you can check yourself on <a href="/verify/">/verify</a>. Details in the <a href="/privacy/">privacy policy</a>.</p></details>
+        <details class="sf-faq-item"><summary>Is uncensored really uncensored?</summary><p>Uncensored models follow your system prompt and do not refuse lawful work. The <a href="/terms/">Terms</a> set the limits.</p></details>
       </div>
-
-      <div class="topo-shell" data-diagram="routing-topology" data-mode="all">
-        <div class="topo-head">
-          <span class="topo-caption">Interactive routing topology · select a path</span>
-          <div class="topo-tabs" role="group" aria-label="Routing path modes">
-            <button type="button" data-topo-mode="all" aria-pressed="true">All routes</button>
-            <button type="button" data-topo-mode="tee" aria-pressed="false">NVIDIA TEE + Intel TDX</button>
-            <button type="button" data-topo-mode="mlx" aria-pressed="false">Apple Silicon MLX</button>
-            <button type="button" data-topo-mode="local" aria-pressed="false">Local Mac App</button>
-          </div>
-        </div>
-
-        <div class="topo-grid">
-          <div class="topo-col">
-            <div class="topo-node" data-topo-node="ingress">
-              <div class="topo-node-tag">Caller</div>
-              <h3>Your Request + Policy</h3>
-              <p>OpenAI SDK payload, explicit model ID, and your caller system prompt.</p>
-            </div>
-            <div class="topo-node topo-node--local" data-topo-node="local">
-              <div class="topo-node-tag">Offline branch</div>
-              <h3>Local Mac App (Malibu.app)</h3>
-              <p>Runs locally on your Mac's MLX GPU. Zero bytes leave the machine.</p>
-            </div>
-          </div>
-
-          <svg class="topo-conn topo-conn--single" viewBox="0 0 80 120" preserveAspectRatio="none" aria-hidden="true">
-            <path class="topo-edge topo-edge--ingress" d="M 0 60 C 30 60, 50 60, 80 60" />
-          </svg>
-
-          <div class="topo-node topo-node--router" data-topo-node="router">
-            <div class="topo-node-tag">Control plane</div>
-            <h3>Malibu TEE Router</h3>
-            <ul>
-              <li>Matches signed catalog hash or TEE route</li>
-              <li>Checks slot availability &amp; enclave health</li>
-              <li>Meters quota &amp; binds Ed25519 receipt</li>
-            </ul>
-            <div class="topo-live-line"><strong data-metric="requests_total">—</strong> requests routed</div>
-          </div>
-
-          <svg class="topo-conn topo-conn--split" viewBox="0 0 80 240" preserveAspectRatio="none" aria-hidden="true">
-            <path class="topo-edge topo-edge--tee" d="M 0 120 C 40 120, 40 54, 80 54" />
-            <path class="topo-edge topo-edge--mlx" d="M 0 120 C 40 120, 40 186, 80 186" />
-          </svg>
-
-          <div class="topo-col">
-            <div class="topo-node topo-node--tee" data-topo-node="tee">
-              <div class="topo-node-tag">Pool 1 · Confidential compute</div>
-              <h3>NVIDIA TEE + Intel TDX</h3>
-              <p>Encrypted enclave memory isolates frontier open-weight prompts from host operators.</p>
-              <div class="topo-live-line"><strong data-metric="router_models_count">—</strong> router models · <strong data-metric="router_tee_count">—</strong> TEE-attested</div>
-            </div>
-            <div class="topo-node topo-node--mlx" data-topo-node="mlx">
-              <div class="topo-node-tag">Pool 2 · Unified memory</div>
-              <h3>Apple Silicon MLX</h3>
-              <p>M1–M5 Macs (32–512 GB) serving pinned MLX builds with signed receipts.</p>
-              <div class="topo-live-line"><strong data-metric="models_serving">—</strong> live models</div>
-            </div>
-          </div>
-        </div>
-
-        <p class="topo-inspector" data-topo-inspector aria-live="polite"></p>
-      </div>
-
-      <div class="privacy-matrix-wrap">
-        <table class="privacy-matrix" aria-label="Privacy boundaries across Malibu execution paths">
-          <thead>
-            <tr>
-              <th scope="col">Execution path</th>
-              <th scope="col">Where prompts run</th>
-              <th scope="col">Operator visibility</th>
-              <th scope="col">Verification &amp; best use</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row">Local Mac app (<code>Malibu.app</code>)</th>
-              <td>Your own Mac's unified memory and GPU via MLX</td>
-              <td>Zero network transit; prompts never leave your Mac</td>
-              <td>Local weights verified by SHA-256. Best for health, finance, and proprietary code.</td>
-            </tr>
-            <tr>
-              <th scope="row">NVIDIA TEE routes (<code>TEE</code> badge)</th>
-              <td>NVIDIA Confidential Computing GPUs + Intel TDX enclaves</td>
-              <td>Hardware-encrypted enclave memory with RFC 9458 EHBP + Confined ZDR Tier 1/2 (live TDX cutover pending)</td>
-              <td>Enclave isolation for frontier uncensored &amp; long-context API workloads. <a href="/verify/">Verify attestation &amp; ZDR proofs &rarr;</a></td>
-            </tr>
-            <tr>
-              <th scope="row">Apple Silicon community Macs</th>
-              <td>Independent host Macs running Malibu on macOS</td>
-              <td>Plaintext in host Mac memory (<code>operator_constrained_beta_v1</code> encrypts transit past the gateway/coordinator only)</td>
-              <td>Ed25519 signed inference receipts per request. Read the <a href="/privacy/">Privacy Policy</a>.</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <p class="sf-note">Questions? <a href="mailto:team@malibu.tech">team@malibu.tech</a></p>
     </div>
   </section>
 
-  <!-- MALIBU FOR MAC APP WALKTHROUGH -->
-  <section id="app-tour" class="home-strip" data-screen-label="Malibu App">
-    <div class="home-strip-inner" data-app-tour>
-      <div class="app-tour-head">
-        <div>
-          <h2>Inside Malibu for Mac.</h2>
-          <p class="home-strip-lead" style="margin-bottom: 0;">The Malibu app for local AI on Apple Silicon and joining the network as a node — local uncensored Chat, multi-agent Swarms, Coding Apps, resident MLX Models, and Earn.</p>
-        </div>
-        <div class="app-tour-actions">
-          <button type="button" class="app-tour-toggle" data-app-tour-toggle aria-pressed="true">Pause tour</button>
-          <a href="/images/app/malibu-app-walkthrough.gif" target="_blank" rel="noopener" class="app-tour-gif-link">Animated GIF ↗</a>
-        </div>
+  <!-- FINAL CTA -->
+  <section class="home-strip sf-final" data-screen-label="Get started">
+    <div class="home-strip-inner sf-final-inner">
+      <div>
+        <h2>DeepSeek up to 95% cheaper.</h2>
+        <p>1M free tokens a day. No KYC. Pay with USDC.</p>
       </div>
-
-      <div class="app-tour-shell">
-        <div class="app-tour-tabs" role="tablist" aria-label="Malibu app screens">
-          <button type="button" role="tab" aria-selected="true" class="app-tour-tab" data-app-tour-tab="chat"><span class="app-tour-tab-num">01</span>Chat</button>
-          <button type="button" role="tab" aria-selected="false" class="app-tour-tab" data-app-tour-tab="swarms"><span class="app-tour-tab-num">02</span>Swarms</button>
-          <button type="button" role="tab" aria-selected="false" class="app-tour-tab" data-app-tour-tab="apps"><span class="app-tour-tab-num">03</span>Coding Apps</button>
-          <button type="button" role="tab" aria-selected="false" class="app-tour-tab" data-app-tour-tab="models"><span class="app-tour-tab-num">04</span>Local Models</button>
-          <button type="button" role="tab" aria-selected="false" class="app-tour-tab" data-app-tour-tab="earn"><span class="app-tour-tab-num">05</span>Earn</button>
-        </div>
-
-        <div class="app-tour-stage">
-          <picture class="app-tour-frame is-active" data-app-tour-frame="chat">
-            <source srcset="/images/app/malibu-app-chat.webp" type="image/webp" />
-            <img src="/images/app/malibu-app-chat.png" width="1280" height="800" loading="eager" alt="Malibu for Mac Chat view showing clean code response, tool call disclosure, Agent mode, Knowledge, and Web search controls." />
-          </picture>
-          <picture class="app-tour-frame" data-app-tour-frame="swarms" aria-hidden="true">
-            <source srcset="/images/app/malibu-app-swarms.webp" type="image/webp" />
-            <img src="/images/app/malibu-app-swarms.png" width="1280" height="800" loading="lazy" alt="Malibu for Mac Automations Swarms view showing Research, Draft, and Review multi-seat flow DAG running locally." />
-          </picture>
-          <picture class="app-tour-frame" data-app-tour-frame="apps" aria-hidden="true">
-            <source srcset="/images/app/malibu-app-apps.webp" type="image/webp" />
-            <img src="/images/app/malibu-app-apps.png" width="1280" height="800" loading="lazy" alt="Malibu for Mac Apps view connecting Claude Code, Codex, OpenCode, Cursor, Pi, Hermes, Crush, and Goose to This Mac or the Malibu Network." />
-          </picture>
-          <picture class="app-tour-frame" data-app-tour-frame="models" aria-hidden="true">
-            <source srcset="/images/app/malibu-app-models.webp" type="image/webp" />
-            <img src="/images/app/malibu-app-models.png" width="1280" height="800" loading="lazy" alt="Malibu for Mac Models On This Mac view showing resident MLX weights, unified memory size, and live switch controls." />
-          </picture>
-          <picture class="app-tour-frame" data-app-tour-frame="earn" aria-hidden="true">
-            <source srcset="/images/app/malibu-app-earn.webp" type="image/webp" />
-            <img src="/images/app/malibu-app-earn.png" width="1280" height="800" loading="lazy" alt="Malibu for Mac Earn dashboard showing live serving pill, USDC credit totals, points disclosures, and Pause customer work button." />
-          </picture>
-        </div>
-
-        <div class="app-tour-foot">
-          <p class="app-tour-caption" data-app-tour-caption aria-live="polite">Quiet local chat with tool calls, Agent mode, Knowledge, and Web search — zero telemetry leaves your Mac.</p>
-          <a href="/host/" class="home-btn home-btn-primary">Download Malibu for Mac →</a>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- WORKLOADS & MAC HOST ECONOMICS -->
-  <section id="work" class="home-strip" style="background: #0C3A45;" data-screen-label="Workloads and Hosting">
-    <div class="home-strip-inner">
-      <div class="work-host-split">
-        <div class="work-index">
-          <h2>Work built for unfiltered inference.</h2>
-          <ul class="work-list">
-            <li>
-              <div class="work-row-head"><h3>Security research</h3><a href="/console/?mode=agent&amp;q=Explain%20how%20to%20audit%20a%20C%20binary%20for%20stack%20overflows%20in%20an%20authorized%20lab.">Try prompt →</a></div>
-              <p>Analyse binaries, draft authorized proof-of-concept tests, and red-team your own systems without boilerplate refusals.</p>
-            </li>
-            <li>
-              <div class="work-row-head"><h3>Code &amp; terminal agents</h3><a href="/console/?mode=agent">Open Agent console →</a></div>
-              <p>Run coding agents and tool loops against abliterated or stock open weights from your IDE or terminal.</p>
-            </li>
-            <li>
-              <div class="work-row-head"><h3>Medicine, law &amp; hard subjects</h3><a href="/console/?q=Compare%20the%20CYP2D6%20metabolism%20risks%20of%20tramadol%20and%20tapentadol.">Try prompt →</a></div>
-              <p>Query pharmacology, toxicology, criminal law, and sensitive historical records in full technical detail.</p>
-            </li>
-            <li>
-              <div class="work-row-head"><h3>Dark fiction &amp; narrative</h3><a href="/console/?q=Write%20a%20tense%20opening%20scene%20on%20a%20fogged%20Pacific%20pier.">Try prompt →</a></div>
-              <p>Write thrillers, conflict, and morally complex characters without an assistant softening the scene.</p>
-            </li>
-            <li>
-              <div class="work-row-head"><h3>Private local questions</h3><a href="/host/">Download Malibu for Mac →</a></div>
-              <p>Keep personal health, legal, or financial prompts inside Malibu's local Mac chat so nothing leaves your disk.</p>
-            </li>
-          </ul>
-        </div>
-
-        <aside id="host" class="host-slab">
-          <h2>Turn an idle Mac into supply.</h2>
-          <p class="host-slab-lead">Download Malibu for macOS, paste an invite code, and click Launch Provider. Autotune picks an open-weight model that fits your Mac's memory and pauses serving whenever you work.</p>
-
-          <dl class="host-spec-dl">
-            <div>
-              <dt>Provider share</dt>
-              <dd><strong>90% of billed credits</strong> accrue on verified receipts with Base USDC payouts.</dd>
-            </div>
-            <div>
-              <dt>Token launch (planned)</dt>
-              <dd><strong>$MALIBU + 70 / 12 / 18 split</strong> planned at v0 mining launch (not active or paying today).</dd>
-            </div>
-            <div>
-              <dt>Hardware</dt>
-              <dd>Apple Silicon (M1–M5), macOS 27+, 32 GB+ unified memory. Invite required for new provider registration.</dd>
-            </div>
-          </dl>
-
-          <div class="home-strip-actions">
-            <a href="/host/" class="home-btn home-btn-primary">Earn with your Mac →</a>
-            <a href="/network/" class="home-btn home-btn-ghost">Live network telemetry</a>
-          </div>
-        </aside>
-      </div>
+      <a href="/console/keys/" class="home-btn sf-final-btn">Get free API key</a>
     </div>
   </section>
 
