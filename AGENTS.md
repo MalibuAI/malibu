@@ -115,8 +115,8 @@ git branch -vv
 gh pr list --head "$(git branch --show-current)" --state all
 ```
 
-`main` is protected: every change lands by PR, and the required `pr-reviewer`
-check applies to admins too.
+`main` is protected: every commit on `main` needs a `pr-reviewer` success for a
+pull request, so every change lands by PR, and the rule applies to admins too.
 
 Auto-merge only when:
 
@@ -132,21 +132,25 @@ After merge, delete the remote branch and sync local `main`.
 
 `pr-reviewer` runbook:
 
-  - **No status, `error`, or a `pending` older than 25 minutes:** read the head commit, then run
-    `gh workflow run pr-reviewer.yml -f pr=<num> -f sha=<full head sha>` (add `-f force=true` for a stale `pending`).
-    The review runs only if `sha` is still the head. Fork PRs and bot PRs (Dependabot, automation, PRs opened with
-    `GITHUB_TOKEN`) are never reviewed automatically and always need this dispatch; drafts are skipped until ready;
-    a head shared with another same-repo PR needs the duplicate closed first. Editing the description does not
-    re-run the review.
+  - **No status, `error`, or a `pending` older than 35 minutes:** first check that no review is still running
+    (`gh run list --workflow pr-reviewer.yml --status in_progress` and `--status queued`). Then read the head commit
+    and run `gh workflow run pr-reviewer.yml -f pr=<num> -f sha=<full head sha>` (add `-f force=true` for a stale
+    `pending`; that does not count as the forced re-review below). The review runs only if `sha` is still the head.
+    PRs from forks, bots (Dependabot, automation, PRs opened with `GITHUB_TOKEN`), or authors without write access
+    are never reviewed automatically and always need this dispatch; drafts are skipped until ready. A head shared
+    with another open PR needs the other PR closed first. Editing the description does not re-run the review.
   - **A `failure` you believe is wrong:** fix it in a new commit, or add public-safe evidence to the description and
     dispatch once with `-f force=true`. At most one forced re-review per head; if the finding comes back or you
     still disagree, it goes to break-glass with a hand review. Never re-roll the reviewer until it passes. A finding
     counts as addressed only when a later head fixes it or the forced re-review no longer reports it.
   - **Evidence for the bot** goes in the PR description (it does not read comments) and must be public-safe facts
     only: test commands and results, spec references. Never paste audit content, security analysis, or internal
-    details; if a rebuttal needs those, use break-glass.
-  - **Break-glass** (admin only; reviewer outage, diff too large or refused, hidden-Unicode false alarm, or a
-    false positive that survives a forced re-review): review the head commit by hand, remove the check, merge with
+    details; if a rebuttal needs those, use break-glass. For PRs from forks, bots, or authors without write access
+    the bot never sees the description, so their false positives go to break-glass.
+  - **Break-glass** (admin only; reviewer outage, diff too large or refused, unreviewable binary file,
+    hidden-Unicode false alarm, or a false positive that survives a forced re-review): review the head commit by
+    hand, disable auto-merge on every other open PR (`gh pr list --json number,autoMergeRequest`, then
+    `gh pr merge <n> --disable-auto`), remove the check, merge with
     `gh pr merge <num> --squash --match-head-commit <reviewed sha>`, and restore the check immediately even if the
     merge fails; record the event privately. Fixes for live vulnerabilities also use this path rather than waiting
     for a public bot review.
