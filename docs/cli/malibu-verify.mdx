@@ -31,7 +31,7 @@ cd malibu-core/verify && go build -o malibu-verify ./cmd/...
    - the Quoting Enclave report is signed by the PCK key and matches Intel's TD Quoting Enclave identity (signer, product ID, attributes, minimum version)
    - the QE report binds the quote's attestation key
    - the quote is signed by that attestation key
-   - the TD policy: not a debug TD (a debug TD's memory is readable by the host), not migratable, no reserved TD attribute bits set, and an Intel-signed TDX module (zero `MRSIGNERSEAM`) with zero SEAM attributes
+   - the TD policy: not a debug TD (a debug TD's memory is readable by the host), not migratable, no reserved TD-under-debug attribute bits set, and an Intel-signed TDX module (zero `MRSIGNERSEAM`) with zero SEAM attributes
 6. Checks that the signed quote's `report_data` matches `report_data_hex`, then reports the verified `MRTD` and `RTMR0`–`RTMR3` measurements and checks any pinned values. A genuine quote whose `report_data` belongs to a different key is not reported as verified, and pinned values fail against it.
 
 <Note>

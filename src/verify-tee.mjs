@@ -250,8 +250,11 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundleInput, opts 
     expectedMROwnerConfig = '',
     nowMs = Date.now(),
   } = opts;
-  // Tests only: verifies quotes under a test root. Production callers never
-  // set it; only an own property counts (never one inherited via a prototype).
+  // Tests only: replaces Intel DCAP verification (used to verify quotes under
+  // a test root). It is reachable through this exported options object, so
+  // callers must never pass untrusted options; production callers in this
+  // repository pass fixed literals (a test enforces that). Only an own
+  // property counts, never one inherited through a prototype.
   const dcapVerifyForTesting = Object.hasOwn(opts, 'dcapVerifyForTesting') ? opts.dcapVerifyForTesting : null;
 
   const boundary = typeof bundle?.boundary === 'string' ? asciiLower(trimASCII(bundle.boundary)) : '';
@@ -351,7 +354,7 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundleInput, opts 
             dcap = await (dcapVerifyForTesting || verifyDCAPQuote)(rawQuote, nowMs);
             quoteVersion = dcap.version;
             quotedRD = dcap.reportData;
-            pass('tdx_quote_dcap_signature', `TDX v${dcap.version} quote: ECDSA-P256 signature, Intel TD QE identity, PCK chain to pinned Intel SGX Root CA, TD policy (non-debug, non-migratable, no reserved TD attribute bits, Intel-signed TDX module) (TCB status not evaluated)`);
+            pass('tdx_quote_dcap_signature', `TDX v${dcap.version} quote: ECDSA-P256 signature, Intel TD QE identity, PCK chain to pinned Intel SGX Root CA, TD policy (non-debug, non-migratable, no reserved TD-under-debug attribute bits, Intel-signed TDX module) (TCB status not evaluated)`);
           } catch (err) {
             dcap = null;
             const msg = `Intel DCAP verification failed: ${err?.message || err}`;

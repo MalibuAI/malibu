@@ -86,10 +86,13 @@ jobs:
         run: |
           set -euo pipefail
           cd core/verify
-          if ! DCAP_DIFF_OUT="$RUNNER_TEMP/dcap-diff" go test -count=1 -run 'TestDCAPDifferentialCorpus|TestDCAPSharedVectors' ./internal/tee > "$RUNNER_TEMP/go-test.log" 2>&1; then
+          if ! DCAP_DIFF_OUT="$RUNNER_TEMP/dcap-diff" go test -count=1 -v -run 'TestDCAPDifferentialCorpus|TestDCAPSharedVectors' ./internal/tee > "$RUNNER_TEMP/go-test.log" 2>&1; then
             cat "$RUNNER_TEMP/go-test.log"
             exit 1
           fi
+          # Both tests must have run (a renamed test would otherwise match nothing).
+          grep -q '^--- PASS: TestDCAPSharedVectors' "$RUNNER_TEMP/go-test.log"
+          grep -q '^--- PASS: TestDCAPDifferentialCorpus' "$RUNNER_TEMP/go-test.log"
           test -s "$RUNNER_TEMP/dcap-diff/expected.txt"
       - name: JS DCAP and bundle tests
         env:

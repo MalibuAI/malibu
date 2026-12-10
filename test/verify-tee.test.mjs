@@ -217,7 +217,10 @@ test('api/tee-attestation applies the CLI fetch rules (status, Content-Type, Con
       ['deflate', { body, headers: { 'content-type': 'application/json', 'content-encoding': 'deflate' } }],
       ['HTTP 203', { body, status: 203, headers: { 'content-type': 'application/json' } }],
     ]) {
-      assert.equal((await run(att)).status, 'UNAVAILABLE', label);
+      const out = await run(att);
+      assert.equal(out.status, 'UNAVAILABLE', label);
+      // Refused by a fetch rule, not by an unrelated error.
+      assert.match(out.detail, /content types|Content-Encoding|returned keys=/, label);
     }
     // An empty keys body is a verification result, not an outage.
     const empty = await run({ body, headers: { 'content-type': 'application/json' } }, { body: new Uint8Array(0), headers: { 'content-type': 'application/ohttp-keys' } });
