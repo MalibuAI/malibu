@@ -5,10 +5,19 @@ description: "Verify Intel DCAP-signed TDX quotes, measurements, and EHBP report
 
 ## Verifying TEE & EHBP Attestation (`malibu-verify tee`)
 
-The `tee` subcommand is Malibu's zero-dependency verifier for RFC 9458 EHBP HPKE keys and 64-byte Intel TDX v4/v5 `report_data` channel binding (`SHA256(ohttp-keys) || confinement_hash`). You can also run the same checks in your browser at the **[Public Verification Center](https://malibu.tech/verify/)**.
+The `tee` subcommand is Malibu's open-source verifier for RFC 9458 EHBP HPKE keys and 64-byte Intel TDX v4/v5 `report_data` channel binding (`SHA256(ohttp-keys) || confinement_hash`). It uses the Go standard library plus `golang.org/x/text`. You can also run the same checks in your browser at the **[Public Verification Center](https://malibu.tech/verify/)**.
+
+<Note>
+**Release status:** the Intel DCAP checks below are in the verifier source in [MalibuAI/malibu-core](https://github.com/MalibuAI/malibu-core) (`verify/`); no released verifier binary includes them yet. Until a release ships, build it from source with Go:
 
 ```bash
-malibu-verify tee --url https://api.malibu.tech --json
+git clone https://github.com/MalibuAI/malibu-core.git
+cd malibu-core/verify && go build -o malibu-verify ./cmd/...
+```
+</Note>
+
+```bash
+./malibu-verify tee --url https://api.malibu.tech --json
 ```
 
 ### What `malibu-verify tee` checks
@@ -18,14 +27,15 @@ malibu-verify tee --url https://api.malibu.tech --json
 3. Verifies `report_data[32:64] == confinement_hash` (and matches `--expected-confinement-hash` when pinned).
 4. Validates `boundary` is `"tee"` or `"enclave"` and `ram_only_key == true`.
 5. Verifies the Intel TDX v4/v5 quote against Intel DCAP:
-   - the PCK certificate chain in the quote verifies to a pinned Intel SGX Root CA
-   - the Quoting Enclave report is signed by the PCK key
+   - the PCK certificate chain in the quote has Intel's exact shape (PCK leaf, then Intel SGX PCK Platform or Processor CA) and verifies to a pinned Intel SGX Root CA
+   - the Quoting Enclave report is signed by the PCK key and matches Intel's TD Quoting Enclave identity (signer, product ID, attributes, minimum version)
    - the QE report binds the quote's attestation key
    - the quote is signed by that attestation key
+   - the TD is not a debug TD (a debug TD's memory is readable by the host)
 6. Checks that the signed quote's `report_data` matches `report_data_hex`, then reports the verified `MRTD` and `RTMR0`–`RTMR3` measurements and checks any pinned values.
 
 <Note>
-**Scope disclosure:** `quote_signature_verified` is `true` only when the full Intel DCAP chain verifies. TCB level (FMSPC TCB Info), QE Identity, and PCK revocation lists from Intel PCS are **not** evaluated; the report shows `tcb_status: "not_evaluated"`.
+**Scope disclosure:** `quote_signature_verified` is `true` only when the full Intel DCAP chain verifies. TCB level (FMSPC TCB Info), QE Identity TCB levels, and PCK revocation lists from Intel PCS are **not** evaluated; the report shows `tcb_status: "not_evaluated"`. Measurements are only compared when you pin them: a `VALID` result without `--expected-mrtd` / `--expected-rtmr*` means a genuine Intel TDX enclave holds the key, not that it runs a specific image.
 </Note>
 
 ### Flags
@@ -36,7 +46,7 @@ malibu-verify tee --url https://api.malibu.tech --json
 | `--expected-confinement-hash <hex64>` | *(empty)* | Optional 64-hex SHA-256 confinement profile digest to pin |
 | `--expected-mrtd <hex96>` | *(empty)* | Optional 96-hex TDX MRTD to pin (passes only on a DCAP-verified quote) |
 | `--expected-rtmr0` … `--expected-rtmr3 <hex96>` | *(empty)* | Optional 96-hex TDX RTMR values to pin (pass only on a DCAP-verified quote) |
-| `--require-quote-signature` | `true` | Require Intel DCAP quote signature, QE report, and PCK chain verification |
+| `--require-quote-signature` | `true` | Require Intel DCAP verification whenever a quote is checked, including with `--require-attested=false`. Set to `false` to record DCAP failures as advisory |
 | `--require-attested` | `true` | Require `attested=true`, enclave boundary, and matching TDX quote `report_data` |
 | `--require-ram-only` | `true` | Require `ram_only_key=true` |
 | `--json` | `false` | Emit structured JSON verification report |

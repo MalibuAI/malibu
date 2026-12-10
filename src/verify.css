@@ -52,6 +52,7 @@ body.verify-body {
 .verify-check-pill { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600; text-align: center; padding: 3px 8px; border-radius: 6px; }
 .verify-check-row.is-pass .verify-check-pill { background: rgba(52, 211, 153, 0.16); color: #6EE7B7; }
 .verify-check-row.is-fail .verify-check-pill { background: rgba(247, 107, 87, 0.2); color: #FCA5A5; }
+.verify-check-row.is-warn .verify-check-pill { background: rgba(255, 198, 41, 0.14); color: #FFC629; }
 .verify-check-name { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #FAFBFF; }
 .verify-check-detail { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: rgba(250, 251, 255, 0.72); word-break: break-all; }
 .verify-empty { font-size: 14px; color: rgba(250, 251, 255, 0.62); padding: 10px 0; }

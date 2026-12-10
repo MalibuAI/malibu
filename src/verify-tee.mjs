@@ -1,31 +1,25 @@
 /**
  * Client- and server-side Intel TDX + EHBP (SPEC-054) attestation verifier.
  *
- * Scope: verifies the Intel DCAP ECDSA-P256 quote signature, QE report, and PCK
- * certificate chain against a pinned Intel SGX Root CA (see tdx-dcap.mjs),
- * constant-time Web Crypto `report_data` binding
- * (`SHA256(ohttp-keys) || confinement_hash`), and optional MRTD / RTMR0-3 pins.
- * `quote_signature_verified` is true only when the full DCAP chain verified.
- * TCB level, QE Identity, and PCK CRL collateral are not evaluated
- * (`tcb_status: "not_evaluated"`).
+ * Scope: verifies the Intel DCAP ECDSA-P256 quote signature, Intel TD Quoting
+ * Enclave identity, PCK certificate chain against a pinned Intel SGX Root CA,
+ * and non-debug TD policy (see tdx-dcap.mjs; SPEC-054-R006), constant-time
+ * Web Crypto `report_data` binding (`SHA256(ohttp-keys) || confinement_hash`),
+ * and optional MRTD / RTMR0-3 pins. `quote_signature_verified` is true only
+ * when the full DCAP chain verified. TCB level, QE Identity TCB levels, and
+ * PCK CRL collateral are not evaluated (`tcb_status: "not_evaluated"`).
  */
 
 import {
   verifyDCAPQuote,
+  parseTDXQuoteBody,
   MEASUREMENT_HEX_LENGTH,
   TCB_STATUS_NOT_EVALUATED,
   INTEL_SGX_ROOT_CA_SHA256,
 } from './tdx-dcap.mjs';
 
 export const REPORT_DATA_SIZE = 64;
-const TDX_QUOTE_HEADER_SIZE = 48;
-const TDX_TEE_TYPE_TDX = 0x00000081;
 const TDX_BODY_REPORT_DATA_OFFSET = 520;
-const TDX_QUOTE_V5_BODY_DESCRIPTOR = 6;
-const TDX_V5_BODY_TYPE_TD10 = 2;
-const TDX_V5_BODY_SIZE_TD10 = 584;
-const TDX_V5_BODY_TYPE_TD15 = 3;
-const TDX_V5_BODY_SIZE_TD15 = 648;
 
 export function hexToBytes(hex) {
   if (typeof hex !== 'string') return null;
@@ -58,67 +52,19 @@ export async function sha256Bytes(data) {
   return new Uint8Array(buf);
 }
 
-function readUInt16LE(bytes, offset) {
-  return bytes[offset] | (bytes[offset + 1] << 8);
-}
-
-function readUInt32LE(bytes, offset) {
-  return (
-    bytes[offset] |
-    (bytes[offset + 1] << 8) |
-    (bytes[offset + 2] << 16) |
-    (bytes[offset + 3] << 24)
-  ) >>> 0;
-}
-
 /**
  * Extracts 64-byte report_data and quote version (4 or 5) from a hex-encoded
- * Intel TDX quote, validating tee_type == 0x00000081 and v5 body_type/body_size.
+ * Intel TDX quote (structural only; layout owned by parseTDXQuoteBody).
  */
 export function parseTDXQuoteReportData(quoteHex) {
   const raw = hexToBytes(quoteHex);
-  if (!raw || raw.length < TDX_QUOTE_HEADER_SIZE) {
-    return { error: 'TDX quote is empty, invalid hex, or shorter than 48-byte header' };
+  if (!raw) return { error: 'TDX quote is empty or invalid hex' };
+  try {
+    const { version, body } = parseTDXQuoteBody(raw);
+    return { version, reportData: body.slice(TDX_BODY_REPORT_DATA_OFFSET, TDX_BODY_REPORT_DATA_OFFSET + REPORT_DATA_SIZE) };
+  } catch (err) {
+    return { error: err?.message || String(err), version: err?.version };
   }
-  const version = readUInt16LE(raw, 0);
-  const teeType = readUInt32LE(raw, 4);
-  if (teeType !== TDX_TEE_TYPE_TDX) {
-    return { error: `Unexpected quote tee_type 0x${teeType.toString(16).padStart(8, '0')} (want TDX 0x00000081)`, version };
-  }
-  let off;
-  if (version === 4) {
-    if (raw.length < TDX_QUOTE_HEADER_SIZE + TDX_V5_BODY_SIZE_TD10) {
-      return { error: 'TDX v4 quote truncated before end of TD 1.0 body', version };
-    }
-    off = TDX_QUOTE_HEADER_SIZE + TDX_BODY_REPORT_DATA_OFFSET;
-  } else if (version === 5) {
-    if (raw.length < TDX_QUOTE_HEADER_SIZE + TDX_QUOTE_V5_BODY_DESCRIPTOR) {
-      return { error: 'TDX v5 quote truncated before body descriptor', version };
-    }
-    const bodyType = readUInt16LE(raw, TDX_QUOTE_HEADER_SIZE);
-    const bodySize = readUInt32LE(raw, TDX_QUOTE_HEADER_SIZE + 2);
-    if (bodyType === TDX_V5_BODY_TYPE_TD10) {
-      if (bodySize !== TDX_V5_BODY_SIZE_TD10) {
-        return { error: `TDX v5 TD1.0 body_size=${bodySize}, want ${TDX_V5_BODY_SIZE_TD10}`, version };
-      }
-    } else if (bodyType === TDX_V5_BODY_TYPE_TD15) {
-      if (bodySize !== TDX_V5_BODY_SIZE_TD15) {
-        return { error: `TDX v5 TD1.5 body_size=${bodySize}, want ${TDX_V5_BODY_SIZE_TD15}`, version };
-      }
-    } else {
-      return { error: `Unsupported TDX v5 body_type ${bodyType} (want TD1.0=2 or TD1.5=3)`, version };
-    }
-    if (raw.length < TDX_QUOTE_HEADER_SIZE + TDX_QUOTE_V5_BODY_DESCRIPTOR + bodySize) {
-      return { error: 'TDX v5 quote truncated before end of TD body', version };
-    }
-    off = TDX_QUOTE_HEADER_SIZE + TDX_QUOTE_V5_BODY_DESCRIPTOR + TDX_BODY_REPORT_DATA_OFFSET;
-  } else {
-    return { error: `Unsupported TDX quote version ${version}`, version };
-  }
-  return {
-    version,
-    reportData: raw.slice(off, off + REPORT_DATA_SIZE),
-  };
 }
 
 /**
@@ -228,13 +174,13 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundle, opts = {})
             tdxMeasurements = dcap.measurements;
             quoteVersion = dcap.version;
             quotedRD = dcap.reportData;
-            pass('tdx_quote_dcap_signature', `TDX v${dcap.version} ECDSA-P256 quote, QE report, and PCK chain verified to pinned Intel SGX Root CA (TCB status not evaluated)`);
+            pass('tdx_quote_dcap_signature', `TDX v${dcap.version} quote: ECDSA-P256 signature, Intel TD QE identity, PCK chain to pinned Intel SGX Root CA, non-debug TD (TCB status not evaluated)`);
           } catch (err) {
             const msg = `Intel DCAP verification failed: ${err?.message || err}`;
             if (requireQuoteSignature) {
               fail('tdx_quote_dcap_signature', msg);
             } else {
-              checks.push({ name: 'tdx_quote_dcap_signature', passed: false, detail: `not required; ${msg}` });
+              checks.push({ name: 'tdx_quote_dcap_signature', passed: false, advisory: true, detail: `not required (advisory); ${msg}` });
             }
             const parsed = parseTDXQuoteReportData(bundle.quote);
             if (parsed.version !== undefined) quoteVersion = parsed.version;
@@ -295,9 +241,10 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundle, opts = {})
     ram_only_key: ramOnlyKey,
     attested,
     quote_version: quoteVersion,
-    tdx_measurements: tdxMeasurements,
-    pck_root_sha256: quoteSignatureVerified ? INTEL_SGX_ROOT_CA_SHA256 : '',
-    tcb_status: quoteSignatureVerified ? TCB_STATUS_NOT_EVALUATED : '',
+    // Omitted (like Go's omitempty) unless the quote is DCAP-verified.
+    ...(quoteSignatureVerified
+      ? { tdx_measurements: tdxMeasurements, pck_root_sha256: INTEL_SGX_ROOT_CA_SHA256, tcb_status: TCB_STATUS_NOT_EVALUATED }
+      : {}),
     checks,
     reasons,
   };

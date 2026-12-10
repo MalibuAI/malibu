@@ -14,9 +14,10 @@ function makeEl(tag, className, text) {
   return el;
 }
 
-function makeCheckRow(passed, name, detail) {
-  const row = makeEl('div', `verify-check-row ${passed ? 'is-pass' : 'is-fail'}`);
-  row.appendChild(makeEl('span', 'verify-check-pill', passed ? 'PASS' : 'FAIL'));
+function makeCheckRow(passed, name, detail, advisory = false) {
+  const state = passed ? 'is-pass' : advisory ? 'is-warn' : 'is-fail';
+  const row = makeEl('div', `verify-check-row ${state}`);
+  row.appendChild(makeEl('span', 'verify-check-pill', passed ? 'PASS' : advisory ? 'ADVISORY' : 'FAIL'));
   row.appendChild(makeEl('span', 'verify-check-name', name));
   row.appendChild(makeEl('span', 'verify-check-detail', detail || ''));
   return row;
@@ -30,7 +31,7 @@ function renderChecks(container, verification) {
     return;
   }
   for (const c of verification.checks) {
-    container.appendChild(makeCheckRow(c.passed === true, c.name, c.detail));
+    container.appendChild(makeCheckRow(c.passed === true, c.name, c.detail, c.advisory === true));
   }
 }
 
@@ -92,12 +93,12 @@ async function loadLiveAttestation() {
     });
 
     if (badgeEl) {
-      badgeEl.textContent = localResult.valid ? 'BINDING VERIFIED' : 'VERIFICATION FAILED';
+      badgeEl.textContent = localResult.valid ? 'DCAP + BINDING VERIFIED (TCB NOT EVALUATED)' : 'VERIFICATION FAILED';
       badgeEl.className = `verify-badge ${localResult.valid ? 'is-pass' : 'is-fail'}`;
     }
     if (summaryEl) {
       summaryEl.textContent = localResult.valid
-        ? `Your browser verified the Intel DCAP quote signature and PCK certificate chain (to the pinned Intel SGX Root CA) and the TDX v${localResult.quote_version} report_data binding to SHA256(ohttp-keys) for ${data.origin}, using Web Crypto. TCB status is not evaluated.`
+        ? `Your browser verified the Intel DCAP quote (PCK chain to the pinned Intel SGX Root CA, Intel TD Quoting Enclave identity, non-debug TD) and the TDX v${localResult.quote_version} report_data binding to SHA256(ohttp-keys) for ${data.origin}, using Web Crypto. TCB status is not evaluated. The measurements below are displayed, not matched against a published reference; pin them in the offline verifier.`
         : `Verification failed: ${(localResult.reasons || []).join('; ')}`;
     }
     const b = data.bundle;
@@ -106,7 +107,7 @@ async function loadLiveAttestation() {
       ['Boundary', localResult.boundary || 'unknown'],
       ['EHBP Key ID', localResult.key_id || '—'],
       ['RAM-Only HPKE Key', localResult.ram_only_key ? 'true (ephemeral)' : 'false'],
-      ['DCAP Signature Verified', localResult.quote_signature_verified ? 'true (PCK chain to pinned Intel SGX Root CA)' : 'false'],
+      ['DCAP Signature Verified', localResult.quote_signature_verified ? 'true (PCK chain to pinned Intel SGX Root CA, Intel TD QE, non-debug TD)' : 'false'],
       ['TCB Status', localResult.tcb_status || '—'],
       ['SHA256(ohttp-keys)', localResult.ohttp_keys_sha256 || '—'],
       ['TDX report_data', localResult.report_data_hex || b.report_data_hex || '—'],
@@ -133,6 +134,7 @@ function measurementRows(m) {
     ['RTMR1', m.rtmr1],
     ['RTMR2', m.rtmr2],
     ['RTMR3', m.rtmr3],
+    ['TD Attributes', m.td_attributes],
   ];
 }
 
@@ -161,6 +163,7 @@ function wireManualVerifier() {
     const res = await verifyAttestationBundle(keysBytes, bundle, {
       expectedConfinementHash: confInput?.value || '',
       expectedMRTD: document.getElementById('manual-expected-mrtd')?.value || '',
+      expectedRTMR: [0, 1, 2, 3].map((i) => document.getElementById(`manual-expected-rtmr${i}`)?.value || ''),
       requireAttested: true,
       requireRAMOnlyKey: true,
     });
