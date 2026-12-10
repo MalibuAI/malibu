@@ -1290,7 +1290,7 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 }
 
 /* Reasoning effort selector in chat header */
-.effort-pick select {
+.model-pick.effort-pick select {
   font-family: 'JetBrains Mono', monospace;
   font-size: 11.5px;
   max-width: 148px;

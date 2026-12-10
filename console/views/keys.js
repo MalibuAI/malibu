@@ -37,8 +37,8 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
     return key.slice(0, 7) + '…' + key.slice(-4);
   }
 
-  function assertNoFullKey(text) {
-    if (containsFullKeyMaterial(text, loadKey())) {
+  function assertNoFullKey(text, extraKey = '') {
+    if (containsFullKeyMaterial(text, loadKey()) || (extraKey && containsFullKeyMaterial(text, extraKey))) {
       return 'Could not complete that action.';
     }
     return text;
@@ -114,15 +114,27 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
   }
 
   let activeSnippetId = AGENT_SNIPPETS[0].id;
-  let testInFlight = false;
+  let disposed = false;
+  let renderGeneration = 0;
+  let testController = null;
+
+  function cancelPendingTest() {
+    if (testController) {
+      testController.abort();
+      testController = null;
+    }
+  }
 
   async function render() {
+    cancelPendingTest();
+    const gen = ++renderGeneration;
     if (authMode() !== 'key') {
       renderNoKey(signedOutRecovery);
       return;
     }
     try {
       const usage = await getUsage();
+      if (disposed || gen !== renderGeneration) return;
       const keys = Array.isArray(usage?.keys) ? usage.keys : [];
       let html = `
         <div class="key-box">
@@ -188,10 +200,12 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
       });
 
       el.querySelector('[data-test-key]')?.addEventListener('click', async (e) => {
-        if (testInFlight) return;
+        if (testController) return;
         const btn = e.currentTarget;
         const resultEl = el.querySelector('[data-key-test-result]');
-        testInFlight = true;
+        const testedKey = loadKey();
+        const controller = new AbortController();
+        testController = controller;
         btn.disabled = true;
         btn.textContent = 'Testing…';
         if (resultEl) {
@@ -200,9 +214,13 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
           resultEl.textContent = `Sending smoke request to ${CANONICAL_SNIPPET_MODELS.smokeTest}…`;
         }
         try {
-          const res = await testApiKey({ model: CANONICAL_SNIPPET_MODELS.smokeTest });
+          const res = await testApiKey({
+            model: CANONICAL_SNIPPET_MODELS.smokeTest,
+            signal: controller.signal,
+          });
+          if (disposed || gen !== renderGeneration || controller.signal.aborted) return;
           const outcome = formatKeyTestOutcome(res);
-          const safeSummary = assertNoFullKey(outcome.summary);
+          const safeSummary = assertNoFullKey(outcome.summary, testedKey);
           if (resultEl) {
             resultEl.hidden = false;
             resultEl.className = `key-test-result is-${outcome.kind}`;
@@ -228,7 +246,8 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
           }
           if (outcome.kind === 'ok') toast('API key verified.');
         } catch (err) {
-          const safeErr = assertNoFullKey(err?.message || 'Key test failed.');
+          if (disposed || gen !== renderGeneration || controller.signal.aborted || err?.name === 'AbortError') return;
+          const safeErr = assertNoFullKey(err?.message || 'Key test failed.', testedKey);
           if (resultEl) {
             resultEl.hidden = false;
             resultEl.className = 'key-test-result is-error';
@@ -236,9 +255,11 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
           }
           toast(safeErr, 'error');
         } finally {
-          testInFlight = false;
-          btn.disabled = false;
-          btn.textContent = 'Test key';
+          if (testController === controller) testController = null;
+          if (!disposed && gen === renderGeneration) {
+            btn.disabled = false;
+            btn.textContent = 'Test key';
+          }
         }
       });
 
@@ -330,6 +351,8 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
   render();
 
   return () => {
+    disposed = true;
+    cancelPendingTest();
     disposeBanner();
     root.removeEventListener('click', onClick);
   };

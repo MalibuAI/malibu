@@ -18,8 +18,8 @@ export const DEFAULT_VERIFIED_URL =
   'https://raw.githubusercontent.com/MalibuAI/malibu-core/main/catalog/dist/verified-models.json';
 export const DEFAULT_LIVE_URL = 'https://api.malibu.tech/v1/models';
 
-export const BEGIN_MARKER = '<!-- BEGIN VERIFIED_MODEL_CATALOG -->';
-export const END_MARKER = '<!-- END VERIFIED_MODEL_CATALOG -->';
+export const BEGIN_MARKER = '{/* BEGIN VERIFIED_MODEL_CATALOG */}';
+export const END_MARKER = '{/* END VERIFIED_MODEL_CATALOG */}';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_DOC_PATH = join(ROOT, 'docs', 'operations', 'model-catalog.mdx');
@@ -45,7 +45,10 @@ export function formatTokens(n) {
 }
 
 function escapeCell(s) {
-  return String(s ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+  return String(s ?? '')
+    .replace(/\|/g, '\\|')
+    .replace(/[`<>{}]/g, '')
+    .replace(/\r?\n/g, ' ');
 }
 
 /**
@@ -91,7 +94,7 @@ export function normalizeCatalogPayload(payload) {
     });
   }
 
-  out.sort((a, b) => a.id.localeCompare(b.id));
+  out.sort((a, b) => (a.id < b.id ? -1 : (a.id > b.id ? 1 : 0)));
   return out;
 }
 
@@ -144,10 +147,14 @@ export function spliceCatalogSection(docContent, renderedSection) {
 
 async function fetchJson(url) {
   const parsed = new URL(url);
-  if (parsed.protocol !== 'https:' && parsed.hostname !== '127.0.0.1' && parsed.hostname !== 'localhost') {
+  const isLocalHttp = parsed.protocol === 'http:' && (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost');
+  if (parsed.protocol !== 'https:' && !isLocalHttp) {
     throw new Error(`Refusing non-HTTPS catalog URL: ${url}`);
   }
-  const resp = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': 'malibu-catalog-sync/1' } });
+  const resp = await fetch(url, {
+    headers: { Accept: 'application/json', 'User-Agent': 'malibu-catalog-sync/1' },
+    signal: AbortSignal.timeout(15_000),
+  });
   if (!resp.ok) {
     throw new Error(`Failed to fetch ${url}: HTTP ${resp.status}`);
   }

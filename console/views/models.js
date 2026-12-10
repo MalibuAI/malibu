@@ -50,7 +50,9 @@ export function mount(root, { navigate, esc, toast }) {
   }
 
   function hasReasoning(item) {
-    return item?.liveCaps?.reasoning === true || reasoningEffortsFor(item).length > 0;
+    if (item?.liveCaps?.reasoning === true || reasoningEffortsFor(item).length > 0) return true;
+    if (Array.isArray(item?.capabilities)) return item.capabilities.includes('reasoning');
+    return item?.capabilities?.reasoning === true;
   }
 
   root.innerHTML = `

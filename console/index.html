@@ -685,6 +685,17 @@
         msg: 'Guest demo token expired or could not verify across edge IP — sign in with GitHub or retry.',
       };
     }
+    if (status === 402) {
+      let apiMsg = '';
+      try {
+        const match = raw.match(/\{[\s\S]*\}/);
+        if (match) apiMsg = String(JSON.parse(match[0])?.error?.message || '').trim();
+      } catch { /* ignore malformed body */ }
+      return {
+        kind: 'payment',
+        msg: apiMsg || 'Balance or Malibu Plan limit reached.',
+      };
+    }
     if (status === 401 || status === 429) {
       if (authMode() === 'key') {
         return {
@@ -1458,7 +1469,7 @@
           const prev = byId.get(rm.id);
           byId.set(rm.id, prev ? {
             ...prev,
-            available: rm.available !== false,
+            available: rm.available === undefined ? prev.available : (prev.available !== false && rm.available !== false),
             context_length: rm.context_length ?? prev.context_length,
             max_output_tokens: rm.max_output_tokens ?? prev.max_output_tokens,
             capabilities: rm.capabilities || prev.capabilities,

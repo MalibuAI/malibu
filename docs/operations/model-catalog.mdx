@@ -8,7 +8,7 @@ icon: library
 
 > Which models providers can serve, which are warm now, what they cost, and how the catalog is maintained.
 
-Malibu keeps four lists, each with its own job:
+Malibu keeps six lists, each with its own job:
 
 | List | Where | Meaning |
 | --- | --- | --- |
@@ -23,11 +23,12 @@ See the combined catalog in the browser at [malibu.tech/models](https://malibu.t
 
 ## Verified capabilities, limits, and reasoning efforts
 
-<!-- BEGIN VERIFIED_MODEL_CATALOG -->
+{/* BEGIN VERIFIED_MODEL_CATALOG */}
 Generated from `MalibuAI/malibu-core` (`catalog/dist/verified-models.json`). Lists **40 active models** (**23 probe-verified** via live capability checks). (1 additional build listed directly in `GET /v1/models`.) Run `npm run catalog:sync` to refresh.
 
 | Canonical ID | Tier | Context | Max output | Capabilities | Reasoning efforts | Status |
 | --- | --- | ---: | ---: | --- | --- | --- |
+| `Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2` | Apple Silicon | 200K | 65.5K | Tools, JSON | `none`, `low`, `medium`, `high`, `max` | Declared |
 | `anthropic/claude-fable-5.2` | Routed | 200K | 64K | Vision, Tools, JSON | `low`, `medium`, `high` | Declared |
 | `anthropic/claude-opus-5.5` | Routed | 200K | 64K | Vision, Tools, JSON | `low`, `medium`, `high` | Declared |
 | `anthropic/claude-sonnet-5.5` | Routed | 200K | 64K | Vision, Tools, JSON | `low`, `medium`, `high` | Declared |
@@ -62,13 +63,12 @@ Generated from `MalibuAI/malibu-core` (`catalog/dist/verified-models.json`). Lis
 | `qwen3.8-27b-uncensored` | Apple Silicon | 131.1K | 32.8K | Tools, JSON | — | Declared |
 | `radixark/daisyrose-27b` | Routed | 262.1K | 235.9K | Vision, Tools, JSON | `low`, `medium`, `high` | Declared |
 | `ricursiveai/ripple-65b-preview` | Routed | 131.1K | 118K | JSON | `low`, `medium`, `high` | Probe-verified |
-| `Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2` | Apple Silicon | 200K | 65.5K | Tools, JSON | `none`, `low`, `medium`, `high`, `max` | Declared |
 | `thinkingmachines/inkling-2-mini` | Routed | 1.05M | 65.5K | Vision, Tools, JSON | `low`, `medium`, `high` | Probe-verified |
 | `z-ai/glm-4.5-air` | Routed | 131.1K | 98.3K | Tools | `low`, `medium`, `high` | Probe-verified |
 | `z-ai/glm-5.3` | Routed | 1.05M | 131.1K | Tools, JSON | `low`, `medium`, `high` | Probe-verified |
 | `z-ai/glm-5.3-flash` | Routed | 1.05M | 65.5K | Vision, Tools, JSON | `low`, `medium`, `high` | Probe-verified |
 | `zai-org/glm-5.3-uncensored` | Routed | 1.05M | 131.1K | Tools, JSON | `low`, `medium`, `high` | Probe-verified |
-<!-- END VERIFIED_MODEL_CATALOG -->
+{/* END VERIFIED_MODEL_CATALOG */}
 
 ## Live priced catalog (8 December 2026)
 
