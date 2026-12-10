@@ -1,7 +1,6 @@
 ---
 description: Reviews pull request diffs for actionable correctness, security, and repository-contract issues without modifying the repository.
 mode: primary
-model: malibu/z-ai/glm-5.3
 color: "#FF5A36"
 permission:
   "*": deny
