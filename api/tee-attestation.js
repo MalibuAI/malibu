@@ -137,5 +137,8 @@ module.exports = async function handler(req, res) {
     }, 'no-store');
   } finally {
     clearTimeout(timer);
+    // Stop the other upstream request if one failed early; a slow body
+    // would otherwise keep the connection open past the timeout.
+    controller.abort();
   }
 };
