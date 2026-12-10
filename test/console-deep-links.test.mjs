@@ -37,3 +37,10 @@ test('/console/?model=<id> opens chat with that model', async () => {
   const workspace = await read('console/workspace.js');
   assert.match(workspace, /\|\| params\.has\('model'\)/);
 });
+
+test('/console/balance/?topup=<amount> is read by the balance view', async () => {
+  const balance = await read('console/views/balance.js');
+  assert.match(balance, /parseTopupParam\(window\.location\.search\)/);
+  const html = await read('console/balance/index.html');
+  assert.match(html, /new URLSearchParams\(/, 'the balance redirect keeps the query');
+});
