@@ -24,6 +24,7 @@ Status labels: **Live** runs in production for users; a note in parentheses, suc
 | Models | **Live** | `GET /v1/models` (Bearer) lists live callable models, plus `tier1_disclosure` for the community Apple Silicon pool ([Trust disclosure](/network/trust-disclosure)) |
 | Usage and quota | **Live** | `GET /v1/usage` (Bearer) returns the 1,000,000 free tokens/day quota and API keys. See [Usage object](/api/usage-object) |
 | Console & auth | **Live** | [malibu.tech/console](https://malibu.tech/console): **1-click Phantom (Solana) / EVM wallet sign-in** and **GitHub sign-in**, API keys, chat, agent tools, stop control |
+| Browserless agent signup | **Live** | `POST /v1/signup/instant` with `{email, agent}` returns a free-tier account's first API key, no browser or card. An email that already has an account gets `409` and no key. Capped per IP, network and email. See [Agent setup](https://malibu.tech/SETUP.md) |
 | Buyer billing (Base USDC & x402) | **Live** | 1M free tokens/day per account, followed by pay-as-you-go **Base USDC deposits and withdrawals** in the console or programmatic **x402** top-ups (`POST /v1/balance/topup`). Card checkout is not live. See [Get an API key](/getting-started/api-key) |
 | Affiliate program | **Live** | Referral and revenue-share links at [malibu.tech/affiliate/](https://malibu.tech/affiliate/) |
 | Receipt status lookup | **Live** | `GET /v1/receipts/{request_id}` (Bearer, requesting account only): Apple Silicon metadata and settlement outcome, no prompt or output. See [Signed receipts](/guides/receipts) |
