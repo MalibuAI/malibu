@@ -17,7 +17,14 @@ import {
   submitDepositTx,
   subscribePlan,
   topUpBalance,
+  getBalanceAlert,
+  saveBalanceAlert,
+  testBalanceAlert,
+  listApiKeys,
 } from '../api.js';
+import {
+  alertBody, alertView, describeAlertResult, featureUnavailable, keysView, parseTopupParam,
+} from '../budget-alerts.mjs';
 import { WHOLESALE_TIERS } from '../../src/plans-data.mjs';
 import { renderQRSvg } from '../../src/qr-svg.mjs';
 import {
@@ -370,6 +377,44 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         </div>
       </section>
     </div>
+
+    <!-- LOW-BALANCE ALERT (SPEC-052-R007); hidden until the gateway answers -->
+    <section class="panel" data-alert-panel hidden aria-labelledby="alert-title">
+      <div class="billing-col-head">
+        <h2 id="alert-title">Low-balance alert</h2>
+        <span class="badge" data-alert-badge>Off</span>
+      </div>
+      <p class="hint">Malibu posts a signed <code>balance.low</code> webhook when your available balance drops below the threshold: once per drop, and at most once an hour. <a class="linkish" href="/docs/guides/payments#low-balance-alerts">Webhook format and signature →</a></p>
+      <p class="hint" data-alert-locked hidden>This key has a budget, so it can see this alert but not change or test it. Sign in with GitHub or a wallet to manage it.</p>
+      <form data-alert-form>
+        <div class="field">
+          <label for="alert-threshold">Alert below (USDC)</label>
+          <input id="alert-threshold" type="text" inputmode="decimal" autocomplete="off" placeholder="10" />
+        </div>
+        <div class="field">
+          <label for="alert-url">Webhook URL</label>
+          <input id="alert-url" type="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/hooks/malibu" />
+          <p class="hint" style="margin:6px 0 0;">HTTPS on port 443 with a public host name. Leave empty to remove the webhook.</p>
+        </div>
+        <label class="row" style="gap:8px;align-items:center;margin-top:12px;">
+          <input type="checkbox" data-alert-enabled /> Send the alert
+        </label>
+        <div class="row">
+          <button class="btn" type="submit" data-alert-save>Save alert</button>
+          <button class="btn ghost" type="button" data-alert-test>Send test alert</button>
+          <button class="btn ghost" type="button" data-alert-rotate>New signing secret</button>
+        </div>
+      </form>
+      <div class="key-box" data-alert-secret hidden style="margin-top:12px;">
+        <div class="lbl">Signing secret · shown once</div>
+        <div class="row" style="margin-top:0;">
+          <code data-alert-secret-value></code>
+          <button class="btn ghost" type="button" data-alert-secret-copy>Copy</button>
+        </div>
+        <p class="hint" style="margin:6px 0 0;">Save it now. Use it to check the <code>Malibu-Signature</code> header on every alert.</p>
+      </div>
+      <p class="hint" data-alert-status role="status" style="min-height:1.4em;margin-top:8px;"></p>
+    </section>
 
     <!-- REVIEW WITHDRAWAL MODAL -->
     <div class="modal-backdrop" data-withdraw-modal hidden>
@@ -1360,7 +1405,182 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     btn.disabled = false;
   });
 
+  // ---- Low-balance alert (SPEC-052-R007) ----
+  // The panel stays hidden until GET /v1/balance/alerts answers, so a gateway
+  // that does not serve it yet shows nothing. The form is editable only after
+  // a load succeeded, so a failed load can never save an empty alert over a
+  // real one, and only for a key that is not budget-locked.
+  let alertState = { ready: false, locked: false, hasUrl: false };
+  let alertBusy = false;
+  const alertForm = el('alert-form');
+  const alertThreshold = root.querySelector('#alert-threshold');
+  const alertUrl = root.querySelector('#alert-url');
+  const alertEnabled = el('alert-enabled');
+  const sayAlert = (msg, isErr = false) => {
+    const status = el('alert-status');
+    status.textContent = msg || '';
+    status.classList.toggle('err', Boolean(isErr));
+  };
+
+  function syncAlertControls() {
+    const editable = alertState.ready && !alertState.locked && !alertBusy;
+    for (const c of alertForm.querySelectorAll('input, button')) c.disabled = !editable;
+    el('alert-test').disabled = !editable || !alertState.hasUrl;
+    el('alert-rotate').disabled = !editable || !alertState.hasUrl;
+  }
+
+  function paintAlert(payload, keyLocked) {
+    const v = alertView(payload);
+    alertState = { ready: true, locked: v.masked || keyLocked, hasUrl: Boolean(v.webhookUrl) };
+    alertThreshold.value = v.thresholdUsdc;
+    alertUrl.value = v.masked ? '' : v.webhookUrl;
+    alertUrl.placeholder = v.masked ? 'Webhook set (hidden for this key)' : 'https://example.com/hooks/malibu';
+    alertEnabled.checked = v.enabled;
+    el('alert-badge').textContent = v.enabled ? 'On' : 'Off';
+    el('alert-badge').classList.toggle('pro', v.enabled);
+    el('alert-locked').hidden = !alertState.locked;
+    syncAlertControls();
+    const last = describeAlertResult(v.lastResult);
+    if (last) {
+      const at = v.lastAttemptAt || v.lastSentAt;
+      sayAlert(`Last delivery: ${last}${at ? ` (${new Date(at).toLocaleString()})` : ''}.`, !/^HTTP 2/.test(last));
+    } else {
+      sayAlert('');
+    }
+  }
+
+  // The once-shown secret stays visible until a new one replaces it or the
+  // webhook (and so its secret) is removed; a later save never hides it.
+  function showSecret(res) {
+    const box = el('alert-secret');
+    const value = el('alert-secret-value');
+    if (res?.signing_secret) {
+      value.textContent = res.signing_secret;
+      box.hidden = false;
+    } else if (res?.secret_set === false) {
+      value.textContent = '';
+      box.hidden = true;
+    }
+  }
+
+  async function loadAlert() {
+    try {
+      const [payload, keys] = await Promise.all([getBalanceAlert(), listApiKeys().catch(() => null)]);
+      if (closed) return;
+      paintAlert(payload, keysView(keys).locked);
+      el('alert-panel').hidden = false;
+    } catch (err) {
+      if (closed) return;
+      if (featureUnavailable(err)) return;
+      alertState = { ready: false, locked: false, hasUrl: false };
+      syncAlertControls();
+      el('alert-panel').hidden = false;
+      sayAlert(`${err?.message || 'Could not load the balance alert.'} Reload the page to try again.`, true);
+    }
+  }
+
+  async function runAlertAction(action) {
+    if (alertBusy || !alertState.ready || alertState.locked) return;
+    alertBusy = true;
+    syncAlertControls();
+    try {
+      await action();
+    } finally {
+      alertBusy = false;
+      if (!closed) syncAlertControls();
+    }
+  }
+
+  async function submitAlert(rotateSecret) {
+    let body;
+    try {
+      body = alertBody({
+        thresholdUsdc: alertThreshold.value,
+        webhookUrl: alertUrl.value,
+        enabled: alertEnabled.checked,
+        rotateSecret,
+      });
+    } catch (err) {
+      sayAlert(err.message, true);
+      return;
+    }
+    await runAlertAction(async () => {
+      try {
+        const res = await saveBalanceAlert(body);
+        if (closed) return;
+        paintAlert(res, alertState.locked);
+        showSecret(res);
+        const off = res.enabled !== true && res.webhook_url ? ' The alert is off; tick "Send the alert" to turn it on.' : '';
+        sayAlert(res.signing_secret ? `Saved. Copy the new signing secret below; it is shown once.${off}` : `Alert saved.${off}`);
+        toast?.('Balance alert saved.');
+      } catch (err) {
+        sayAlert(err?.message || 'Could not save the balance alert.', true);
+      }
+    });
+  }
+
+  // Adding a first webhook turns the alert on, so it is not saved off by
+  // accident; the box can still be unticked.
+  let autoEnabled = false;
+  alertEnabled.addEventListener('change', () => { autoEnabled = true; });
+  alertUrl.addEventListener('input', () => {
+    if (autoEnabled || alertState.hasUrl || !alertUrl.value.trim()) return;
+    autoEnabled = true;
+    alertEnabled.checked = true;
+  });
+  alertForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    submitAlert(false);
+  });
+  el('alert-rotate').addEventListener('click', () => {
+    if (alertBusy) return;
+    if (!confirm('Make a new signing secret? Alerts are signed with it at once, so update your receiver. Unsaved changes in the form are saved too.')) return;
+    submitAlert(true);
+  });
+  el('alert-test').addEventListener('click', () => {
+    runAlertAction(async () => {
+      sayAlert('Sending a test alert…');
+      try {
+        const res = await testBalanceAlert();
+        if (closed) return;
+        const result = describeAlertResult(res.result);
+        sayAlert(res.delivered ? `Test alert delivered (${result}).` : `Test alert not delivered: ${result || 'no answer'}.`, !res.delivered);
+      } catch (err) {
+        sayAlert(err?.message || 'Could not send a test alert.', true);
+      }
+    });
+  });
+  el('alert-secret-copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(el('alert-secret-value').textContent);
+      toast?.('Signing secret copied.');
+    } catch {
+      toast?.('Could not copy. Select the secret and copy it.', 'error');
+    }
+  });
+
+  // ---- /console/balance/?topup=<amount> deep link ----
+  // Prefills the deposit amount (1 to 1,000 USDC) and brings Add Funds into
+  // view. Nothing is charged until the buyer confirms in their wallet.
+  (() => {
+    const amount = parseTopupParam(window.location.search);
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('topup')) {
+        url.searchParams.delete('topup');
+        window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+      }
+    } catch {}
+    if (!amount) return;
+    amountInput.value = amount;
+    root.querySelectorAll('[data-preset]').forEach((c) => c.classList.toggle('active', c.dataset.preset === amount));
+    const panel = root.querySelector('#add-funds-title')?.closest('section');
+    panel?.scrollIntoView({ block: 'start' });
+    amountInput.focus({ preventScroll: true });
+  })();
+
   refreshAll();
+  loadAlert();
 
   return () => {
     closed = true;

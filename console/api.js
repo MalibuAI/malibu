@@ -499,6 +499,62 @@ export async function revokeApiKey(keyId) {
   return j;
 }
 
+// listApiKeys returns GET /v1/keys: the account's keys with budget and spend
+// (SPEC-052-R006). A gateway without the route answers 404.
+export async function listApiKeys() {
+  const r = await fetch(`${BASE}/v1/keys`, {
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load key budgets.');
+  return j;
+}
+
+// setKeyBudget sends PATCH /v1/keys/{key_id} with {budget_credits, reset_spent}
+// or {reset_spent: true}.
+export async function setKeyBudget(keyId, body) {
+  const r = await fetch(`${BASE}/v1/keys/${encodeURIComponent(keyId)}`, {
+    method: 'PATCH',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify(body),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not save the budget.');
+  return j;
+}
+
+// getBalanceAlert, saveBalanceAlert and testBalanceAlert use
+// /v1/balance/alerts (SPEC-052-R007).
+export async function getBalanceAlert() {
+  const r = await fetch(`${BASE}/v1/balance/alerts`, {
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load the balance alert.');
+  return j;
+}
+
+export async function saveBalanceAlert(body) {
+  const r = await fetch(`${BASE}/v1/balance/alerts`, {
+    method: 'PUT',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify(body),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not save the balance alert.');
+  return j;
+}
+
+export async function testBalanceAlert() {
+  const r = await fetch(`${BASE}/v1/balance/alerts/test`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not send a test alert.');
+  return j;
+}
+
 export function loadSettings() {
   try {
     const raw = localStorage.getItem(SETTINGS_STORAGE);

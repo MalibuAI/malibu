@@ -1,7 +1,10 @@
 import {
   getUsage, getMyPlan, loadKey, saveKey, authMode, createApiKey, revokeApiKey,
-  isInvalidLocalCredential, testApiKey,
+  isInvalidLocalCredential, testApiKey, listApiKeys, setKeyBudget,
 } from '../api.js';
+import {
+  budgetUsage, creditsToUsdc, isThisDeviceKey, keysView, usdcToCredits,
+} from '../budget-alerts.mjs';
 import {
   CANONICAL_SNIPPET_MODELS,
   formatKeyTestOutcome,
@@ -85,21 +88,48 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
     bindNoKeyActions();
   }
 
-  function keyField(k) {
+  // budgetBlock shows a key's spend against its budget and, unless the
+  // calling key is locked, the controls to change it (SPEC-052-R006).
+  function budgetBlock(id, listed, locked, revokeHtml) {
+    const u = budgetUsage(listed);
+    const usage = u.limited
+      ? `
+        <div class="bar-track" style="margin:10px 0 6px;"><div class="bar-fill ${u.warn ? 'warn' : ''}" style="width:${u.pct.toFixed(1)}%"></div></div>
+        <p class="hint" style="margin:0;">$${esc(creditsToUsdc(u.spent))} of $${esc(creditsToUsdc(u.budget))} budget spent${u.exhausted ? ' · <strong>limit reached</strong>: requests with this key are refused' : ''}</p>`
+      : `<p class="hint" style="margin:10px 0 0;">No budget · $${esc(creditsToUsdc(u.spent))} spent</p>`;
+    if (locked) return `${usage}${revokeHtml ? `<div class="row">${revokeHtml}</div>` : ''}`;
+    return `${usage}
+        <div class="row" data-budget-actions="${esc(id)}">
+          <button class="btn ghost" type="button" data-budget-edit="${esc(id)}">${u.limited ? 'Change budget' : 'Set budget'}</button>
+          ${u.limited ? `<button class="btn ghost" type="button" data-budget-reset="${esc(id)}">Reset spend</button>
+          <button class="btn ghost" type="button" data-budget-remove="${esc(id)}">Remove budget</button>` : ''}
+          ${revokeHtml}
+        </div>
+        <form class="row" data-budget-form="${esc(id)}" data-spent="${esc(String(u.spent))}" hidden>
+          <input type="text" inputmode="decimal" autocomplete="off" aria-label="Budget in USDC" placeholder="Budget in USDC, e.g. 20" value="${u.limited ? esc(creditsToUsdc(u.budget)) : ''}" style="max-width:220px;" />
+          <button class="btn" type="submit">Save</button>
+          <button class="btn ghost" type="button" data-budget-cancel="${esc(id)}">Cancel</button>
+        </form>`;
+  }
+
+  function keyField(k, listed, budgets, locked) {
     const id = k.key_id || k.KeyID || k.id || '-';
-    const prefix = k.key_prefix || k.KeyHashPrefix || k.key_hash_prefix || 'mp_…';
+    const prefix = k.key_prefix || k.prefix || k.KeyHashPrefix || k.key_hash_prefix || 'mp_…';
     const status = k.status || k.Status || (k.revoked_at || k.RevokedAt ? 'revoked' : 'active');
     const created = k.created_at || k.CreatedAt || '';
     const date = created ? new Date(created).toLocaleDateString() : '';
-    const local = loadKey();
-    const isLocal = prefix && local.startsWith('mp_') && maskKey(local).includes(prefix.slice(-4));
+    const isLocal = isThisDeviceKey(listed || k, loadKey());
+    const active = status === 'active';
+    // A budget-locked key may revoke only itself (SPEC-052-R006).
+    const canRevoke = !locked || isLocal;
+    const revoke = canRevoke ? `<button class="btn danger" type="button" data-revoke="${esc(id)}">Revoke</button>` : '';
     return `
       <div class="key-box" data-key-id="${esc(id)}">
         <div class="lbl" style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:rgba(255,251,242,0.45);margin-bottom:8px;">
           ${esc(prefix)} · ${esc(status)}${date ? ` · ${esc(date)}` : ''}${isLocal ? ' · this device' : ''}
         </div>
         <code>${esc(id)}</code>
-        ${status === 'active' ? `<div class="row"><button class="btn danger" type="button" data-revoke="${esc(id)}">Revoke</button></div>` : ''}
+        ${active && budgets && listed ? budgetBlock(id, listed, locked, revoke) : active && revoke ? `<div class="row">${revoke}</div>` : ''}
       </div>`;
   }
 
@@ -124,9 +154,13 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
       return;
     }
     try {
-      const usage = await getUsage();
+      // Budgets are optional: a gateway without GET /v1/keys, or one that
+      // cannot answer, hides them and leaves the rest of the page working.
+      const [usage, listed] = await Promise.all([getUsage(), listApiKeys().catch(() => null)]);
       if (disposed || gen !== renderGeneration) return;
       const keys = Array.isArray(usage?.keys) ? usage.keys : [];
+      const kv = keysView(listed);
+      const byId = new Map(kv.keys.map((k) => [k.key_id, k]));
       let html = `
         <div class="key-box">
           <div class="lbl" style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:rgba(255,251,242,0.45);margin-bottom:8px;">Active on this device</div>
@@ -138,13 +172,21 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
           <div class="key-test-result" data-key-test-result role="status" hidden></div>
         </div>
         <div class="row">
-          <button class="btn" type="button" data-rotate>Rotate key</button>
+          ${kv.locked ? '' : '<button class="btn" type="button" data-rotate>Rotate key</button>'}
           <button class="btn ghost" type="button" data-mint>Sign in to mint key</button>
         </div>
-        <p class="hint" style="margin-top:8px;">Rotating issues a new key and revokes the one used for this request.</p>`;
+        ${kv.locked ? '' : '<p class="hint" style="margin-top:8px;">Rotating issues a new key and revokes the one used for this request.</p>'}`;
       if (keys.length) {
         html += '<div class="panel" style="margin-top:20px;"><h2>Account keys</h2>';
-        for (const k of keys) html += keyField(k);
+        if (kv.budgets) {
+          html += kv.locked
+            ? '<p class="hint">This key has a budget, so it cannot change budgets or revoke other keys. Sign in with GitHub or a wallet to manage them.</p>'
+            : '<p class="hint">Give a key a USDC budget to cap what it can spend from your balance. Requests past the budget are refused with <code>key_budget_exceeded</code>. A key with a budget cannot be rotated.</p>';
+        }
+        for (const k of keys) {
+          const id = k.key_id || k.KeyID || k.id;
+          html += keyField(k, byId.get(id), kv.budgets, kv.locked);
+        }
         html += '</div>';
       }
       html += `<div class="nav-links">
@@ -238,6 +280,72 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
         } catch (e) {
           toast(assertNoFullKey(e?.message || 'Rotate failed'), 'error');
         }
+      });
+      const budgetForm = (id) => el.querySelector(`[data-budget-form="${CSS.escape(id)}"]`);
+      const budgetActions = (id) => el.querySelector(`[data-budget-actions="${CSS.escape(id)}"]`);
+      let budgetBusy = false;
+      async function saveBudget(id, body, done) {
+        if (budgetBusy) return;
+        budgetBusy = true;
+        const box = el.querySelector(`[data-key-id="${CSS.escape(id)}"]`);
+        box?.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+        try {
+          await setKeyBudget(id, body);
+          if (disposed || gen !== renderGeneration) return;
+          toast(done);
+          render();
+        } catch (e) {
+          toast(assertNoFullKey(e?.message || 'Could not save the budget.'), 'error');
+          box?.querySelectorAll('button').forEach((b) => { b.disabled = false; });
+        } finally {
+          budgetBusy = false;
+        }
+      }
+      el.querySelectorAll('[data-budget-edit]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.budgetEdit;
+          const form = budgetForm(id);
+          if (!form) return;
+          form.hidden = false;
+          budgetActions(id).hidden = true;
+          form.querySelector('input')?.focus();
+        });
+      });
+      el.querySelectorAll('[data-budget-cancel]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.budgetCancel;
+          budgetForm(id).hidden = true;
+          budgetActions(id).hidden = false;
+        });
+      });
+      el.querySelectorAll('[data-budget-form]').forEach((form) => {
+        form.addEventListener('submit', (e) => {
+          e.preventDefault();
+          let credits;
+          try {
+            credits = usdcToCredits(form.querySelector('input')?.value);
+          } catch (err) {
+            toast(err.message, 'error');
+            return;
+          }
+          const spent = Number(form.dataset.spent) || 0;
+          if (credits <= spent && !confirm(credits === 0
+            ? 'A budget of $0 stops this key at once. Continue?'
+            : 'This budget is at or below what the key has already spent, so it stops the key at once. Continue?')) return;
+          saveBudget(form.dataset.budgetForm, { budget_credits: credits, reset_spent: false }, 'Budget saved.');
+        });
+      });
+      el.querySelectorAll('[data-budget-reset]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (!confirm("Reset this key's spend to zero? Its budget stays.")) return;
+          saveBudget(btn.dataset.budgetReset, { reset_spent: true }, 'Spend reset.');
+        });
+      });
+      el.querySelectorAll('[data-budget-remove]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (!confirm("Remove this key's budget? It will be able to spend your whole balance.")) return;
+          saveBudget(btn.dataset.budgetRemove, { budget_credits: null, reset_spent: false }, 'Budget removed.');
+        });
       });
       el.querySelectorAll('[data-revoke]').forEach((btn) => {
         btn.addEventListener('click', async () => {

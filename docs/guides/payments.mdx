@@ -6,7 +6,7 @@ icon: wallet
 
 # Payments & payouts
 
-> Base USDC deposits and withdrawals, x402 pay-per-request, free daily quota, affiliate commissions, and provider credits. **Last reviewed:** 8 December 2026.
+> Base USDC deposits and withdrawals, x402 pay-per-request and top-ups, free daily quota, affiliate commissions, and provider credits. **Last reviewed:** 10 December 2026.
 
 ## Buyer payments
 
@@ -15,6 +15,16 @@ Malibu supports three ways to pay for API inference:
 * **Free daily quota:** every API account gets **1,000,000 free tokens/day** on eligible standard models.
 * **Prepaid Base USDC:** deposit USDC on Base from the [console](https://malibu.tech/console) to fund your balance for uncensored, TEE, frontier, and high-volume traffic. Both **Base USDC deposits and withdrawals** are live. Check your balance at `GET https://api.malibu.tech/v1/balance`.
 * **x402 pay-per-request:** send requests to `https://x402.malibu.tech` and pay per request in Base USDC using the x402 HTTP payment protocol, with no account balance or API key required.
+
+## Top up from code (x402, EIP-3009)
+
+An agent can add Base USDC to its own balance without a browser. `POST https://api.malibu.tech/v1/balance/topup?amount=<usdc>` with your API key takes 1 to 1,000 USDC (5 if `amount` is left out):
+
+1. Without a payment, the answer is `402` with the payment terms: `x402Version` 2, a `resource`, and one entry in `accepts`, with `scheme` `exact`, `network` `eip155:8453` (Base), `amount` in USDC base units, `asset` (the Base USDC contract), `payTo`, `maxTimeoutSeconds` and `extra` (`name` `USD Coin`, `version` `2`).
+2. Sign an EIP-3009 `TransferWithAuthorization` for exactly those terms with the paying wallet: EIP-712 domain `{name: extra.name, version: extra.version, chainId: 8453, verifyingContract: asset}`, message `{from, to: payTo, value: amount, validAfter: 0, validBefore, nonce}` with a random 32-byte `nonce` and `validBefore` at most `maxTimeoutSeconds` from now. Signing costs no gas.
+3. Send the same request again with a `PAYMENT-SIGNATURE` header: the base64 of `{"x402Version": 2, "resource": <resource from step 1>, "accepted": <the accepts entry>, "payload": {"signature": "0x…", "authorization": {…}}}`. The answer is the balance. If its `payment` field is not yet `credited`, the transfer is still settling on Base; check `GET https://api.malibu.tech/v1/balance` a few seconds later.
+
+Each authorization moves USDC once; sign a new one, with a new nonce, for each top-up. To send a person to fund the account instead, link to `https://malibu.tech/console/balance/?topup=<usdc>`: the console opens Add Funds with that amount filled in, and nothing moves until they confirm in their wallet.
 
 ## Affiliate program
 
