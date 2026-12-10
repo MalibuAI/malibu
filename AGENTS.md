@@ -130,16 +130,23 @@ Auto-merge only when:
 
 After merge, delete the remote branch and sync local `main`.
 
-To re-review a commit (false positive, or a `failure`/`error` status), run
-`gh workflow run pr-reviewer.yml -f pr=<num> -f force=true`. Put evidence for
-the bot in the PR description; it does not read comments. PRs from authors
-without write access get an `error` status until a maintainer reads the diff
-and dispatches a review.
+`pr-reviewer` runbook:
 
-Break-glass (reviewer outage only): if `pr-reviewer` cannot run (model API
-down, key out of balance), an admin removes `pr-reviewer` from `main`'s
-required checks with `gh api`, merges after the private audit passes, restores
-the required check immediately, and records the event privately.
+  - **No status, `error`, or a wrong `failure`:** read the head commit, then run
+    `gh workflow run pr-reviewer.yml -f pr=<num> -f sha=<full head sha>` (add `-f force=true` when the commit already
+    has a `success`/`failure`). The review runs only if `sha` is still the head. Fork PRs and bot PRs (Dependabot,
+    automation) are never reviewed automatically and always need this dispatch; drafts are skipped until ready.
+  - **Evidence for the bot** goes in the PR description (it does not read comments) and must be public-safe facts
+    only: test commands and results, spec references. Never paste audit content, security analysis, or internal
+    details; if a rebuttal needs those, use break-glass.
+  - **Break-glass** (admin only; reviewer outage, diff too large or refused, hidden-Unicode false alarm, or a
+    false positive that survives a forced re-review): review the PR by hand, then remove the check, merge, and
+    restore it immediately; record the event privately.
+    `gh api -X PATCH repos/MalibuAI/malibu/branches/main/protection/required_status_checks --input - <<< '{"strict":false,"checks":[]}'`
+    then after the merge
+    `gh api -X PATCH repos/MalibuAI/malibu/branches/main/protection/required_status_checks --input - <<< '{"strict":false,"checks":[{"context":"pr-reviewer","app_id":15368}]}'`
+    and confirm with `gh api repos/MalibuAI/malibu/branches/main/protection/required_status_checks`.
+  - Never cancel `PR Review Request` or `PR Reviewer` runs.
 
 ## Verification
 
