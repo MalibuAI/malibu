@@ -35,15 +35,14 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
     isSignedIn: () => authMode() === 'key',
     fetchPlan: getMyPlan,
   });
-  let disposeQuickstart = () => {};
+  const disposeQuickstart = mountAgentSnippetsPanel(quickstartSlot, {
+    getApiKey: loadKey,
+    esc,
+    toast,
+  });
 
   function refreshQuickstart() {
-    disposeQuickstart();
-    disposeQuickstart = mountAgentSnippetsPanel(quickstartSlot, {
-      getApiKey: loadKey,
-      esc,
-      toast,
-    });
+    disposeQuickstart?.refresh?.();
   }
 
   function maskKey(key) {
@@ -270,6 +269,7 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
         const cleared = saveKey('');
         if (cleared) {
           onAuthChanged?.();
+          refreshQuickstart();
           renderNoKey(invalidLocalKeyRecovery);
           return;
         }

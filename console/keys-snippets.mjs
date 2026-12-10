@@ -163,7 +163,7 @@ export function renderAgentSnippet(snippetId, { apiKey = '' } = {}) {
 
   if (snippet.id === 'claude-code' || snippet.id === 'codex-cli') {
     const escaped = escapeShellDoubleQuoted(key);
-    return snippet.code.replace('"$MALIBU_API_KEY"', `"${escaped}"`);
+    return snippet.code.replace('"$MALIBU_API_KEY"', () => `"${escaped}"`);
   }
   if (snippet.id === 'opencode') {
     const parsed = JSON.parse(snippet.code);
@@ -175,7 +175,7 @@ export function renderAgentSnippet(snippetId, { apiKey = '' } = {}) {
     parsed.providers.malibu.apiKey = key;
     return JSON.stringify(parsed, null, 2);
   }
-  return snippet.code.replace('$MALIBU_API_KEY', key);
+  return snippet.code.replace('$MALIBU_API_KEY', () => key);
 }
 
 /**
@@ -316,7 +316,9 @@ export function mountAgentSnippetsPanel(
   containerEl.addEventListener('click', onClick);
   render();
 
-  return () => {
+  const dispose = () => {
     containerEl.removeEventListener('click', onClick);
   };
+  dispose.refresh = render;
+  return dispose;
 }

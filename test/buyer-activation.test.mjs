@@ -35,10 +35,13 @@ test('renderAgentSnippet pre-fills active session key safely and falls back to $
   assert.ok(renderAgentSnippet('cursor').includes('$MALIBU_API_KEY'));
   assert.ok(renderAgentSnippet('cline').includes('$MALIBU_API_KEY'));
 
-  // Safe escaping for shell and JSON when session key has special chars
-  const trickyKey = 'mp_live_abc"def$ghi';
+  // Safe escaping for shell and JSON when session key has special chars (including $& / $$)
+  const trickyKey = 'mp_live_abc"def$&$ghi$$';
   const claudeFilled = renderAgentSnippet('claude-code', { apiKey: trickyKey });
-  assert.ok(claudeFilled.includes('ANTHROPIC_AUTH_TOKEN="mp_live_abc\\"def\\$ghi"'));
+  assert.ok(claudeFilled.includes('ANTHROPIC_AUTH_TOKEN="mp_live_abc\\"def\\$&\\$ghi\\$\\$"'));
+
+  const cursorFilled = renderAgentSnippet('cursor', { apiKey: trickyKey });
+  assert.ok(cursorFilled.includes(`OpenAI API Key:  ${trickyKey}`));
 
   const opencodeFilled = JSON.parse(renderAgentSnippet('opencode', { apiKey: trickyKey }));
   assert.equal(opencodeFilled.provider.malibu.options.apiKey, trickyKey);
@@ -149,6 +152,15 @@ test('buildLiveModelsList drives Console Models default Live view from GET /v1/m
   assert.ok(chatCapsHtml.includes('Custom tools'));
   assert.ok(chatCapsHtml.includes('Reasoning'));
   assert.ok(chatCapsHtml.includes('none, low, medium, high, xhigh'));
+
+  // Non-finite limits and null aliases are sanitized safely
+  const malformedCaps = extractLiveCapabilities({ id: 'test/bad', context_length: Infinity, max_output_tokens: -10 });
+  assert.equal(malformedCaps.contextLength, 0);
+  assert.equal(malformedCaps.maxOutputTokens, 0);
+  const malformedList = buildLiveModelsList({
+    modelsResp: { data: [{ id: 'test/bad', aliases: [null, undefined, 'valid-alias'] }] },
+  });
+  assert.deepEqual(malformedList[0].aliases, ['valid-alias']);
 });
 
 test('touched Console activation files have zero em/en dashes, zero Wholesale Pass copy, and wire Live toggle + synced agent docs', async () => {

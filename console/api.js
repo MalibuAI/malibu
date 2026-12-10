@@ -180,7 +180,7 @@ export async function testApiKey({ model = 'deepseek/deepseek-v4.1-flash-uncenso
   const reserved = Number(q.daily_tokens_reserved) || 0;
   const quotaLabel = limit > 0
     ? `${formatTokenCount(Math.max(0, limit - used - reserved))} / ${formatTokenCount(limit)} daily`
-    : (plan?.label === 'Prepaid USDC' ? 'Prepaid USDC' : '');
+    : '';
 
   return {
     ok: smokeResp.ok,

@@ -611,7 +611,10 @@
   const modelCapsEl = document.createElement('span');
   modelCapsEl.className = 'model-caps-bar';
   modelCapsEl.dataset.modelCaps = '';
-  document.querySelector('.model-pick')?.appendChild(modelCapsEl);
+  const modelPickEl = document.querySelector('.model-pick');
+  if (modelPickEl?.parentNode) {
+    modelPickEl.insertAdjacentElement('afterend', modelCapsEl);
+  }
   const activityHeaderEl = document.querySelector('[data-activity-header]');
   const activityLabelEl = document.querySelector('[data-activity-label]');
   const composerBoxEl = document.querySelector('.composer-box');

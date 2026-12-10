@@ -38,9 +38,11 @@ export function extractLiveCapabilities(entry) {
     caps.supported_reasoning_efforts ?? entry.supported_reasoning_efforts,
   );
   const reasoning = Boolean(caps.reasoning ?? entry.reasoning) && supportedReasoningEfforts.length > 0;
+  const rawCtx = Number(entry.context_length ?? entry.max_context_tokens ?? caps.context_length ?? caps.max_context_tokens ?? 0);
+  const rawOut = Number(entry.max_output_tokens ?? caps.max_output_tokens ?? 0);
   return {
-    contextLength: Number(entry.context_length ?? entry.max_context_tokens ?? caps.context_length ?? caps.max_context_tokens ?? 0) || 0,
-    maxOutputTokens: Number(entry.max_output_tokens ?? caps.max_output_tokens ?? 0) || 0,
+    contextLength: Number.isFinite(rawCtx) && rawCtx > 0 ? rawCtx : 0,
+    maxOutputTokens: Number.isFinite(rawOut) && rawOut > 0 ? rawOut : 0,
     vision: Boolean(caps.vision ?? entry.vision),
     tools: Boolean(caps.tools ?? entry.tools),
     customTools: Boolean(caps.custom_tools ?? entry.custom_tools),
@@ -176,7 +178,9 @@ export function buildLiveModelsList({
     seen.add(lower);
 
     const caps = extractLiveCapabilities(entry);
-    const aliases = Array.isArray(entry.aliases) ? entry.aliases.map((a) => String(a).trim()).filter(Boolean) : [];
+    const aliases = Array.isArray(entry.aliases)
+      ? entry.aliases.map((a) => (a == null ? '' : String(a).trim())).filter(Boolean)
+      : [];
     const lookupKeys = [id, ...aliases, canonicalize(id)];
     let matched = null;
     for (const k of lookupKeys) {

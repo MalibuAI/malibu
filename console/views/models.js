@@ -23,6 +23,7 @@ export function mount(root, { navigate, esc, toast }) {
   let searchQuery = '';
   let liveItems = [];
   let allItems = [];
+  let loaded = false;
   const visionIds = new Set();
 
   function isVisionModel(item) {
@@ -270,6 +271,7 @@ export function mount(root, { navigate, esc, toast }) {
           return null;
         },
       });
+      loaded = true;
       draw();
     } catch (e) {
       el.className = 'empty err';
@@ -292,7 +294,8 @@ export function mount(root, { navigate, esc, toast }) {
       const next = scopeBtn.dataset.scope;
       if (next === 'live' || next === 'all') {
         catalogScope = next;
-        draw();
+        syncScopeButtons();
+        if (loaded) draw();
       }
       return;
     }
