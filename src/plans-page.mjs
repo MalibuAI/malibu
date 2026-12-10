@@ -98,7 +98,9 @@ function initCalculator() {
       malibuBarEl.style.width = `${Math.max(4, Math.min(100, (res.malibuTokens / maxTokens) * 100)).toFixed(1)}%`;
     }
     if (boundlessBarEl) {
-      boundlessBarEl.style.width = `${Math.max(4, Math.min(100, (res.boundlessTokens / maxTokens) * 100)).toFixed(1)}%`;
+      boundlessBarEl.style.width = openMarket
+        ? `${Math.max(4, Math.min(100, (res.boundlessTokens / maxTokens) * 100)).toFixed(1)}%`
+        : '0%';
     }
     if (footnoteEl) {
       const promptPct = Math.round(res.workload.promptPct * 100);

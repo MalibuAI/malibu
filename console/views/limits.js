@@ -65,7 +65,7 @@ export function mount(root, { navigate, esc, openSignIn, openAccount, onAuthChan
       el.className = '';
       el.innerHTML = `
         <div class="grid">
-          <div class="card"><div class="lbl">Billing class</div><div class="val" style="font-size:22px;">${esc(String(billingClass))}</div><div class="hint">${limit > 0 ? 'GitHub + Pay-As-You-Go' : 'Pay-as-you-go USDC ledger'}</div></div>
+          <div class="card"><div class="lbl">Billing class</div><div class="val" style="font-size:22px;">${esc(String(billingClass))}</div><div class="hint">${limit > 0 ? 'Free daily quota + Pay-As-You-Go' : 'Pay-as-you-go USDC ledger'}</div></div>
           <div class="card"><div class="lbl">Concurrency limit</div><div class="val">${esc(String(concurrency))}</div><div class="hint">Simultaneous active requests</div></div>
           <div class="card"><div class="lbl">Request rate</div><div class="val">${esc(String(rps))}${rps !== '—' ? ' req/s' : ''}</div><div class="hint">Gateway burst rate</div></div>
           <div class="card"><div class="lbl">Soft spend alert</div><div class="val">${settings.softSpendLimitUsd ? `$${Number(settings.softSpendLimitUsd).toFixed(2)}` : 'Off'}</div><div class="hint"><button type="button" class="linkish" data-go="settings">Configure in Settings</button></div></div>

@@ -17,7 +17,7 @@ import {
   formatContextWindow,
   renderChatCapabilityBadgesHtml,
 } from '../console/catalog-helpers.mjs';
-import { unifiedModelMatchesFilter } from '../src/models-data.mjs';
+import { MODEL_CATALOG, unifiedModelMatchesFilter } from '../src/models-data.mjs';
 
 const FORBIDDEN_SUPPLIER = /\b(partner|partners|upstream|reseller|third-party|third parties|openrouter|chutes|phala|venice)\b/i;
 
@@ -198,4 +198,12 @@ test('touched Console activation files have zero em/en dashes, zero Wholesale Pa
   assert.match(agentDocsSrc, /mountAgentSnippetsPanel/);
   assert.match(modelsSrc, /let catalogScope = 'live'/);
   assert.match(modelsSrc, /All priced catalog/);
+});
+
+test('first-call quickstart and key smoke test use a free Apple Silicon pool model', () => {
+  assert.equal(CANONICAL_SNIPPET_MODELS.smokeTest, 'zai-org/glm-5.3-flash-uncensored');
+  assert.equal(CANONICAL_SNIPPET_MODELS.freeCurl, CANONICAL_SNIPPET_MODELS.smokeTest);
+  assert.ok(MODEL_CATALOG.some((m) => m.slug === CANONICAL_SNIPPET_MODELS.smokeTest), 'smoke test model must be in the Apple Silicon pool catalog');
+  assert.equal(AGENT_SNIPPETS[0].id, 'curl-free');
+  assert.ok(AGENT_SNIPPETS[0].code.includes(CANONICAL_SNIPPET_MODELS.freeCurl));
 });
