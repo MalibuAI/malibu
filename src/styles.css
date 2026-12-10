@@ -7176,3 +7176,15 @@ body.page-has-atmosphere > footer {
 .sf-contact { margin-top: 32px; padding: 24px; border-radius: 20px; border: 1px solid rgba(250, 251, 255, 0.14); background: rgba(16, 29, 41, 0.45); }
 .sf-contact h3 { margin: 0 0 6px; font-size: 19px; font-weight: 600; }
 .sf-contact p { margin: 0 0 16px; font-size: 16px; color: rgba(250, 251, 255, 0.82); }
+/* storefront: quickstart tabs */
+.sf-tabs { display: flex; gap: 4px; }
+.sf-tabs [role="tab"] { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border: 0; border-radius: 9999px; background: transparent; color: rgba(250, 251, 255, 0.72); font: 500 14px 'Hanken Grotesk', sans-serif; cursor: pointer; transition: background-color 150ms ease-out, color 150ms ease-out; }
+.sf-tabs [role="tab"]:hover { color: #FAFBFF; background: rgba(250, 251, 255, 0.06); }
+.sf-tabs [role="tab"][aria-selected="true"] { color: #FAFBFF; background: rgba(250, 251, 255, 0.12); font-weight: 600; }
+.sf-tabs [role="tab"]:focus-visible { outline: 2px solid #FFC629; outline-offset: 2px; }
+.sf-code-bar { padding-left: 12px; }
+.sf-soon { padding: 1px 8px; border-radius: 9999px; background: rgba(255, 198, 41, 0.18); color: #FFC629; font-size: 12px; font-weight: 600; }
+.sf-agent-lead { margin: 0; padding: 22px 32px 0; font-size: 16px; line-height: 1.55; color: rgba(250, 251, 255, 0.88); }
+.sf-agent-reply { margin: 0; padding: 0 32px 24px; font-size: 14px; color: rgba(250, 251, 255, 0.75); }
+.sf-agent-reply code { font: 13px 'JetBrains Mono', monospace; color: #FAFBFF; }
+@media (max-width: 560px) { .sf-code-bar { flex-wrap: wrap; gap: 8px; } }

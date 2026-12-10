@@ -200,8 +200,15 @@
           <a href="https://malibu.tech/docs" class="home-btn home-btn-ghost">Read the docs</a>
         </div>
       </div>
-      <div class="sf-code-card">
-        <div class="sf-code-bar"><span>Python</span><button type="button" class="sf-copy" data-copy-id="from openai import OpenAI&#10;&#10;client = OpenAI(&#10;    base_url=&quot;https://api.malibu.tech/v1&quot;,&#10;    api_key=&quot;mp_...&quot;,&#10;)&#10;client.chat.completions.create(&#10;    model=&quot;zai-org/glm-5.3-flash-uncensored&quot;,  # free&#10;    messages=[{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;hi&quot;}],&#10;)"><span class="copy-label">Copy code</span></button></div>
+      <div class="sf-code-card" data-sf-tabs>
+        <div class="sf-code-bar">
+          <div class="sf-tabs" role="tablist" aria-label="Quickstart">
+            <button type="button" role="tab" id="sf-tab-py" aria-controls="sf-panel-py" aria-selected="true" data-sf-tab="py">Python</button>
+            <button type="button" role="tab" id="sf-tab-agent" aria-controls="sf-panel-agent" aria-selected="false" tabindex="-1" data-sf-tab="agent">Agent signup <span class="sf-soon">Coming soon</span></button>
+          </div>
+          <button type="button" class="sf-copy" data-copy-id="from openai import OpenAI&#10;&#10;client = OpenAI(&#10;    base_url=&quot;https://api.malibu.tech/v1&quot;,&#10;    api_key=&quot;mp_...&quot;,&#10;)&#10;client.chat.completions.create(&#10;    model=&quot;zai-org/glm-5.3-flash-uncensored&quot;,  # free&#10;    messages=[{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;hi&quot;}],&#10;)" data-copy-py="from openai import OpenAI&#10;&#10;client = OpenAI(&#10;    base_url=&quot;https://api.malibu.tech/v1&quot;,&#10;    api_key=&quot;mp_...&quot;,&#10;)&#10;client.chat.completions.create(&#10;    model=&quot;zai-org/glm-5.3-flash-uncensored&quot;,  # free&#10;    messages=[{&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;hi&quot;}],&#10;)" data-copy-agent="curl https://api.malibu.tech/v1/signup/instant \&#10;  -H &quot;Content-Type: application/json&quot; \&#10;  -d &#x27;{&quot;email&quot;: &quot;you@example.com&quot;,&#10;       &quot;agent&quot;: &quot;claude-code&quot;}&#x27;"><span class="copy-label">Copy code</span></button>
+        </div>
+        <div role="tabpanel" id="sf-panel-py" aria-labelledby="sf-tab-py" data-sf-panel="py">
         <pre class="sf-code" aria-label="Python quickstart"><code>from openai import OpenAI
 
 client = OpenAI(
@@ -212,6 +219,15 @@ client.chat.completions.create(
     model="zai-org/glm-5.3-flash-uncensored",  # free
     messages=[{"role": "user", "content": "hi"}],
 )</code></pre>
+        </div>
+        <div role="tabpanel" id="sf-panel-agent" aria-labelledby="sf-tab-agent" data-sf-panel="agent" hidden>
+          <p class="sf-agent-lead">Coming soon: your coding agent signs itself up. One call, just an email, and it gets a free API key back. No browser, no card.</p>
+          <pre class="sf-code" aria-label="Agent signup request"><code>curl <mark>https://api.malibu.tech/v1/signup/instant</mark> \
+  -H "Content-Type: application/json" \
+  -d '{"email": "you@example.com",
+       "agent": "claude-code"}'</code></pre>
+          <p class="sf-agent-reply">Returns <code>api_key</code>, <code>base_url</code> and your free daily tokens.</p>
+        </div>
       </div>
     </div>
   </section>
@@ -434,5 +450,6 @@ client.chat.completions.create(
 <script type="module" src="/src/main.js"></script>
 <script type="module" src="/src/home-router.mjs"></script>
 <script type="module" src="/src/models-live.mjs"></script>
+<script type="module" src="/src/sf-home.mjs"></script>
 </body>
 </html>
