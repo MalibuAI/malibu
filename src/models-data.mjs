@@ -673,6 +673,7 @@ export function unifiedModelMatchesFilter(item, filter = 'all', query = '', live
     item.name,
     item.id,
     item.serveId,
+    ...(Array.isArray(item.aliases) ? item.aliases : []),
     item.summary,
     item.kind,
     item.modality,

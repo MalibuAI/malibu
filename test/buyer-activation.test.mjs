@@ -17,6 +17,7 @@ import {
   formatContextWindow,
   renderChatCapabilityBadgesHtml,
 } from '../console/catalog-helpers.mjs';
+import { unifiedModelMatchesFilter } from '../src/models-data.mjs';
 
 const FORBIDDEN_SUPPLIER = /\b(partner|partners|upstream|reseller|third-party|third parties|openrouter|chutes|phala|venice)\b/i;
 
@@ -139,6 +140,10 @@ test('buildLiveModelsList drives Console Models default Live view from GET /v1/m
   assert.equal(live.length, 2);
   assert.ok(live.every((m) => m.status === 'live'));
   assert.ok(!live.some((m) => m.id === 'offline/not-served'));
+  assert.equal(
+    unifiedModelMatchesFilter(live.find((m) => m.id.includes('Solstice-AI')), 'all', 'zai-org/glm-5.3-flash-uncensored', false),
+    true,
+  );
 
   const gpt = live.find((m) => m.id === 'openai/gpt-6.2-astra');
   assert.equal(gpt.maxContextTokens, 400000);

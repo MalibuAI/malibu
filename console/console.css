@@ -1459,6 +1459,9 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   min-width: 0;
   overflow: hidden;
 }
+.model-caps-bar:empty {
+  display: none;
+}
 .chat-cap-pill {
   display: inline-flex;
   align-items: center;

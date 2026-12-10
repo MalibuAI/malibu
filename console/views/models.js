@@ -24,6 +24,7 @@ export function mount(root, { navigate, esc, toast }) {
   let liveItems = [];
   let allItems = [];
   let loaded = false;
+  let disposed = false;
   const visionIds = new Set();
 
   function isVisionModel(item) {
@@ -226,6 +227,7 @@ export function mount(root, { navigate, esc, toast }) {
         getStatus().catch(() => null),
         listModels().catch(() => null),
       ]);
+      if (disposed) return;
       const addVisionId = (id) => {
         const raw = String(id || '').trim().toLowerCase();
         if (!raw) return;
@@ -276,6 +278,7 @@ export function mount(root, { navigate, esc, toast }) {
       loaded = true;
       draw();
     } catch (e) {
+      if (disposed) return;
       el.className = 'empty err';
       el.textContent = e?.message || 'Could not load live models.';
     }
@@ -334,6 +337,7 @@ export function mount(root, { navigate, esc, toast }) {
   load();
 
   return () => {
+    disposed = true;
     searchEl.removeEventListener('input', onSearch);
     filterEl.removeEventListener('change', onFilter);
     root.removeEventListener('click', onClick);

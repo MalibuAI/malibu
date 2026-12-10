@@ -145,7 +145,7 @@ function escapeHtmlText(value) {
 
 function normalizeSessionKey(rawKey) {
   const value = String(rawKey || '').trim();
-  if (!value || /[\r\n\0]/.test(value)) return '';
+  if (!value || /[\r\n\0\u2028\u2029]/.test(value)) return '';
   return value;
 }
 

@@ -693,7 +693,7 @@
         msg: 'Guest demo token expired or could not verify across edge IP — sign in with GitHub or retry.',
       };
     }
-    if (status === 402) {
+    if (status === 402 || code === 'insufficient_balance') {
       let apiMsg = '';
       try {
         const match = raw.match(/\{[\s\S]*\}/);
