@@ -189,7 +189,7 @@ test('tiers, models, workloads, and SSR calculator parity invariants hold', () =
 
   // Verify CRO mental accounting flip, Builder risk-reversal microcopy, and progressive disclosure of API slugs.
   assert.ok(html.includes('Effective membership fee: $0'));
-  assert.ok(html.includes('100% kept as credits · Never expires · Zero auto-renew'));
+  assert.ok(html.includes('100% kept as credits · Never expires · Auto-renew optional'));
   assert.ok(!html.includes('Extra top-ups also bill at Tier 2 while active'));
   const heroSection = html.split('<section id="calculator"')[0];
   for (const slug of [

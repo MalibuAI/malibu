@@ -129,9 +129,9 @@ test('catalog-helpers enriches models with real limits, capabilities, and reason
   assert.equal(nonReasoning.tools, true);
 });
 
-test('keys-snippets exposes all 6 agent configs with canonical IDs and zero leaked key material', () => {
+test('keys-snippets exposes the free curl quickstart plus 6 agent configs with canonical IDs and zero leaked key material', () => {
   const ids = AGENT_SNIPPETS.map((s) => s.id);
-  assert.deepEqual(ids, ['claude-code', 'codex-cli', 'opencode', 'cursor', 'cline', 'pi']);
+  assert.deepEqual(ids, ['curl-free', 'claude-code', 'codex-cli', 'opencode', 'cursor', 'cline', 'pi']);
 
   const byId = Object.fromEntries(AGENT_SNIPPETS.map((s) => [s.id, s]));
   assert.equal(byId['claude-code'].endpoint, '/v1/messages');

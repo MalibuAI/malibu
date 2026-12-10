@@ -709,11 +709,11 @@
         return {
           kind: 'quota',
           msg: readWalletAuthSession()
-            ? 'Balance or free quota exhausted. Deposit Base USDC or sign in with GitHub to unlock daily tokens.'
+            ? 'Balance or free quota exhausted. Top up with USDC or USDT, or wait for the daily free quota to reset.'
             : 'Quota or balance exhausted. Check your Balance or Limits view.',
         };
       }
-      return { kind: 'quota', msg: 'Quota used. Sign in with GitHub to unlock full quota.' };
+      return { kind: 'quota', msg: 'Quota used. Sign in with GitHub or a wallet to unlock the 1M/day free quota.' };
     }
     if (code === 'unsupported_media' || code === 'unsupported_content_shape') {
       return {
