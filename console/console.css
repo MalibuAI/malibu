@@ -1382,6 +1382,7 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   background: #0A2F38;
   border: 1px solid rgba(247, 107, 87, 0.44);
   font-family: 'Hanken Grotesk', sans-serif;
+  white-space: normal;
 }
 .upgrade-402-title {
   font-size: 13px;
@@ -1450,9 +1451,6 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 }
 
 /* Console Chat live capability pills */
-.panel-head[data-chat-head] {
-  flex-wrap: wrap;
-}
 .model-caps-bar {
   display: inline-flex;
   flex-wrap: nowrap;

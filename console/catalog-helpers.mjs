@@ -135,11 +135,12 @@ export function formatContextWindow(tokens) {
 }
 
 function escapeHtmlText(value) {
-  return String(value ?? '').replace(/[&<>"]/g, (ch) => ({
+  return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
     '&': '&amp;',
     '<': '&lt;',
     '>': '&gt;',
     '"': '&quot;',
+    '\'': '&#39;',
   }[ch]));
 }
 
@@ -205,7 +206,7 @@ export function buildLiveModelsList({
       source: isApple ? 'apple_silicon' : 'router',
       kind,
       tee,
-      modality: 'text',
+      modality: matched?.modality || entry.modality || 'text',
       status: caps.available ? 'live' : 'busy',
       maxContextTokens: caps.contextLength || matched?.maxContextTokens || 0,
       maxOutputTokens: caps.maxOutputTokens || matched?.maxOutputTokens || 0,
@@ -224,7 +225,7 @@ export function buildLiveModelsList({
     if (volDiff !== 0) return volDiff;
     const ctxDiff = (b.maxContextTokens || 0) - (a.maxContextTokens || 0);
     if (ctxDiff !== 0) return ctxDiff;
-    return a.name.localeCompare(b.name);
+    return String(a.name || '').localeCompare(String(b.name || ''));
   });
 
   return out;

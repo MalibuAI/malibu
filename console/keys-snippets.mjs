@@ -134,11 +134,12 @@ export const AGENT_SNIPPETS = [
 ];
 
 function escapeHtmlText(value) {
-  return String(value ?? '').replace(/[&<>"]/g, (ch) => ({
+  return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
     '&': '&amp;',
     '<': '&lt;',
     '>': '&gt;',
     '"': '&quot;',
+    '\'': '&#39;',
   }[ch]));
 }
 

@@ -234,13 +234,13 @@ export function mount(root, { navigate, esc, toast }) {
         if (canon) visionIds.add(canon);
       };
       visionIds.clear();
-      for (const m of (modelsResp?.data || [])) {
+      for (const m of (Array.isArray(modelsResp?.data) ? modelsResp.data : [])) {
         if (m?.capabilities?.vision === true && m.id) addVisionId(m.id);
       }
-      for (const m of (status?.models || [])) {
+      for (const m of (Array.isArray(status?.models) ? status.models : [])) {
         if ((m?.vision === true || m?.capabilities?.vision === true) && m.id) addVisionId(m.id);
       }
-      for (const m of (routerStats?.models || [])) {
+      for (const m of (Array.isArray(routerStats?.models) ? routerStats.models : [])) {
         if ((m?.vision === true || m?.capabilities?.vision === true) && (m.id || m.slug)) {
           addVisionId(m.id || m.slug);
         }
@@ -263,7 +263,9 @@ export function mount(root, { navigate, esc, toast }) {
         canonicalize: canonicalCatalogId,
         modelDisplayName,
         lookupPrice: (entry) => {
-          const candidates = [entry.id, ...(Array.isArray(entry.aliases) ? entry.aliases : [])];
+          const candidates = [entry.id, ...(Array.isArray(entry.aliases) ? entry.aliases : [])]
+            .map((c) => (c == null ? '' : String(c).trim()))
+            .filter(Boolean);
           for (const c of candidates) {
             const p = listPrice(rateCard, c);
             if (p) return p;
@@ -281,11 +283,11 @@ export function mount(root, { navigate, esc, toast }) {
 
   const onSearch = () => {
     searchQuery = searchEl.value || '';
-    draw();
+    if (loaded) draw();
   };
   const onFilter = () => {
     activeFilter = filterEl.value || 'all';
-    draw();
+    if (loaded) draw();
   };
   const onClick = (e) => {
     const scopeBtn = e.target.closest('[data-scope]');
