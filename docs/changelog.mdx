@@ -10,6 +10,10 @@ icon: list
 
 ## December 2026
 
+### Intel DCAP quote verification on `/verify/` (10 December 2026)
+
+- **Intel DCAP TDX quote verification.** The [Public Verification Center](https://malibu.tech/verify/) and `/api/tee-attestation` now verify Intel TDX v4/v5 quotes against Intel DCAP: the PCK certificate chain to a pinned Intel SGX Root CA, Intel's TD Quoting Enclave identity, the attestation-key binding, the quote signature, and the TD policy (not a debug or migratable TD, no reserved TD-under-debug attribute bits, an Intel-signed TDX module with zero SEAM attributes). Verified MRTD and RTMR0&ndash;3 values are shown, and the offline form accepts MRTD and RTMR pins. Verification fails closed by default. TCB level and PCK revocation are not evaluated (`tcb_status: not_evaluated`). Results without pinned MRTD/RTMR0&ndash;3 values or TCB evaluation are reported as `PARTIAL` with explicit limitations, never as a plain pass. The same checks are in the `tee` verifier source (`verify/`) in MalibuAI/malibu-core; see [CLI: `malibu-verify`](/cli/malibu-verify).
+
 ### Uncensored & private AI router, billing, and docs IA (8 December 2026)
 
 - **Router-first documentation IA.** `/docs` now opens on [Introduction](/getting-started/introduction) for Malibu's uncensored and private AI router (uncensored, Intel TDX & NVIDIA Confidential Compute TEE, frontier, and community Apple Silicon models). Optional Mac host, CLI, PoMW, and Litepaper docs are grouped under **Compute Supply & Legacy Mac Nodes**.

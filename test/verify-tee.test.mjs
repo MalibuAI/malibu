@@ -55,9 +55,12 @@ test('verifyAttestationBundle passes valid TDX v4 and v5 bundles with confinemen
       expectedConfinementHash: bytesToHex(confSum),
       requireAttested: true,
       requireRAMOnlyKey: true,
+      requireQuoteSignature: false,
     });
     assert.equal(res.valid, true, `expected valid for TDX v${ver}: ${JSON.stringify(res)}`);
-    assert.equal(res.status, 'VALID');
+    // Unsigned synthetic quote: every required check passes, but no hardware attestation.
+    assert.equal(res.status, 'PARTIAL');
+    assert.deepEqual(res.limitations, ['quote_not_dcap_verified']);
     assert.equal(res.quote_signature_verified, false);
     assert.equal(res.quote_version, ver);
   }
@@ -101,6 +104,29 @@ test('verifyAttestationBundle rejects SGX tee_type, v5 SGX body, proxy boundary,
   assert.equal(coercedRes.valid, false);
 });
 
+test('default requireQuoteSignature fails closed on an unsigned synthetic quote', async () => {
+  const keys = new Uint8Array([1, 2, 3]);
+  const keySum = new Uint8Array(crypto.createHash('sha256').update(keys).digest());
+  const rd = new Uint8Array(64);
+  rd.set(keySum, 0);
+  const bundle = {
+    ohttp_keys_sha256: bytesToHex(keySum),
+    report_data_hex: bytesToHex(rd),
+    boundary: 'tee',
+    ram_only_key: true,
+    attested: true,
+    quote: makeSyntheticQuoteHex(4, 0x00000081, 0, 584, rd),
+  };
+  const res = await verifyAttestationBundle(keys, bundle, { requireAttested: true, requireRAMOnlyKey: true });
+  assert.equal(res.valid, false);
+  assert.equal(res.quote_signature_verified, false);
+  const pinned = await verifyAttestationBundle(keys, bundle, {
+    requireQuoteSignature: false,
+    expectedMRTD: '00'.repeat(48),
+  });
+  assert.equal(pinned.valid, false, 'MRTD pin must not pass on an unverified quote');
+});
+
 test('api/tee-attestation rejects non-GET methods with 405', async () => {
   const headers = {};
   let body = '';
@@ -113,4 +139,100 @@ test('api/tee-attestation rejects non-GET methods with 405', async () => {
   assert.equal(res.statusCode, 405);
   assert.equal(headers.Allow, 'GET');
   assert.deepEqual(JSON.parse(body), { error: 'method_not_allowed' });
+});
+
+test('requireAttested=false accepts an unattested proxy bundle without a quote (PARTIAL)', async () => {
+  const keys = new Uint8Array([7, 7, 7]);
+  const sum = new Uint8Array(await crypto.subtle.digest('SHA-256', keys));
+  const rd = new Uint8Array(64);
+  rd.set(sum);
+  const res = await verifyAttestationBundle(keys, {
+    ohttp_keys_sha256: bytesToHex(sum),
+    report_data_hex: bytesToHex(rd),
+    boundary: 'proxy',
+  }, { requireAttested: false, requireRAMOnlyKey: false });
+  assert.equal(res.valid, true, JSON.stringify(res));
+  assert.equal(res.status, 'PARTIAL');
+  assert.deepEqual(res.limitations, ['quote_not_dcap_verified']);
+  assert.equal(res.checks.some((c) => c.name === 'tdx_quote_present'), false);
+});
+
+test('invalid quote hex records only tdx_quote_parse (same checks as Go)', async () => {
+  const keys = new Uint8Array([1]);
+  const sum = new Uint8Array(await crypto.subtle.digest('SHA-256', keys));
+  const rd = new Uint8Array(64);
+  rd.set(sum);
+  const res = await verifyAttestationBundle(keys, {
+    ohttp_keys_sha256: bytesToHex(sum), report_data_hex: bytesToHex(rd), boundary: 'tee', attested: true, ram_only_key: true, quote: 'zz',
+  });
+  assert.deepEqual(res.checks.filter((c) => c.name.startsWith('tdx_quote')).map((c) => c.name), ['tdx_quote_parse']);
+});
+
+test('api/tee-attestation verifies and relays the attestation body bytes as served', async () => {
+  const realFetch = globalThis.fetch;
+  // Invalid UTF-8 inside a key: Go rejects it (bundle_format); decoding first would hide it.
+  const body = new Uint8Array([...Buffer.from('{"key_id":"'), 0xff, ...Buffer.from('"}')]);
+  globalThis.fetch = async (url) => new Response(url.endsWith('/hpke-keys') ? new Uint8Array([1]) : body, {
+    status: 200,
+    headers: { 'content-type': url.endsWith('/hpke-keys') ? 'application/ohttp-keys' : 'Application/JSON; charset' },
+  });
+  try {
+    let payload = '';
+    const res = { statusCode: 0, setHeader() {}, end(p) { payload = p; } };
+    await teeHandler({ method: 'GET' }, res);
+    const out = JSON.parse(payload);
+    assert.equal(out.status, 'INVALID', payload);
+    assert.deepEqual(out.verification.checks.map((c) => c.name), ['bundle_format']);
+    assert.deepEqual(new Uint8Array(Buffer.from(out.bundle_base64, 'base64')), body);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('api/tee-attestation applies the CLI fetch rules (status, Content-Type, Content-Encoding)', async () => {
+  const realFetch = globalThis.fetch;
+  const run = async (att, keys = { body: new Uint8Array([1]), headers: { 'content-type': 'application/ohttp-keys' } }) => {
+    globalThis.fetch = async (url, init) => {
+      assert.equal(new Headers(init.headers).get('accept-encoding'), 'identity');
+      const r = url.endsWith('/hpke-keys') ? keys : att;
+      return new Response(r.body, { status: r.status || 200, headers: new Headers(r.headers) });
+    };
+    let payload = '';
+    await teeHandler({ method: 'GET' }, { statusCode: 0, setHeader() {}, end(p) { payload = p; } });
+    return JSON.parse(payload);
+  };
+  try {
+    const body = new TextEncoder().encode('{}');
+    const twoCT = new Headers();
+    twoCT.append('content-type', 'application/json');
+    twoCT.append('content-type', 'application/json');
+    const paramFirst = new Headers();
+    paramFirst.append('content-type', 'application/json; a=b');
+    paramFirst.append('content-type', 'application/json');
+    for (const [label, att] of [
+      ['two Content-Type values, params first', { body, headers: paramFirst }],
+      ['comma in one Content-Type value', { body, headers: { 'content-type': 'application/json; a="x,y"' } }],
+      ['two Content-Type values', { body, headers: twoCT }],
+      ['non-ASCII Content-Type', { body, headers: { 'content-type': 'application/jsoné' } }],
+      ['deflate', { body, headers: { 'content-type': 'application/json', 'content-encoding': 'deflate' } }],
+      ['HTTP 203', { body, status: 203, headers: { 'content-type': 'application/json' } }],
+    ]) {
+      const out = await run(att);
+      assert.equal(out.status, 'UNAVAILABLE', label);
+      // Refused by a fetch rule, not by an unrelated error.
+      assert.match(out.detail, /content types|Content-Encoding|returned keys=/, label);
+    }
+    // An empty keys body is a verification result, not an outage.
+    const empty = await run({ body, headers: { 'content-type': 'application/json' } }, { body: new Uint8Array(0), headers: { 'content-type': 'application/ohttp-keys' } });
+    assert.equal(empty.status, 'INVALID');
+    assert.equal(empty.ohttp_keys_base64, '');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('bundle fields are lowercased ASCII-only, as in Go', async () => {
+  const res = await verifyAttestationBundle(new Uint8Array([1]), { boundary: 'TEEΣ', confinement_hash: 'İA' }, { requireAttested: false, requireRAMOnlyKey: false });
+  assert.equal(res.boundary, 'teeΣ');
+  assert.equal(res.confinement_hash, 'İa');
 });

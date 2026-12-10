@@ -64,46 +64,55 @@ module.exports = async function handler(req, res) {
   const timer = setTimeout(() => controller.abort(), 8000);
 
   try {
-    const [keysResp, attResp] = await Promise.all([
-      fetch(`${origin}/.well-known/hpke-keys`, {
+    const { trimASCII, asciiLower, verifyAttestationBundle } = await import('../src/verify-tee.mjs');
+
+    // Same rules as the Go CLI (fetchBytes in malibu-core verify/internal/tee):
+    // status 200 only, exactly one ASCII Content-Type without a comma (fetch()
+    // joins repeated headers with ", ", so any comma is refused), no
+    // Content-Encoding other than identity. Each body is read as soon as its
+    // own headers pass, with no await in between: leaving a received body
+    // unread can crash undici when the upstream closes the connection.
+    const mediaType = (resp) => {
+      const ct = String(resp.headers.get('content-type') || '');
+      return /[^\x00-\x7f]|,/.test(ct) ? '' : asciiLower(trimASCII(ct.split(';')[0]));
+    };
+    const identity = (resp) => {
+      const ce = resp.headers.get('content-encoding');
+      return ce === null || asciiLower(trimASCII(ce)) === 'identity';
+    };
+    const get = async (path, accept, maxBytes) => {
+      const resp = await fetch(`${origin}${path}`, {
         signal: controller.signal,
         redirect: 'error',
-        headers: { Accept: 'application/ohttp-keys' },
-      }),
-      fetch(`${origin}/v1/ehbp/attestation`, {
-        signal: controller.signal,
-        redirect: 'error',
-        headers: { Accept: 'application/json' },
-      }),
+        headers: { Accept: accept, 'Accept-Encoding': 'identity' },
+      });
+      const out = { status: resp.status, ct: mediaType(resp), identity: identity(resp) };
+      if (out.status !== 200 || !out.identity || out.ct !== accept) {
+        resp.body?.cancel().catch(() => {});
+        return out;
+      }
+      out.bytes = await readBoundedBytes(resp, maxBytes);
+      return out;
+    };
+    const [keys, att] = await Promise.all([
+      get('/.well-known/hpke-keys', 'application/ohttp-keys', MAX_KEYS_BYTES),
+      get('/v1/ehbp/attestation', 'application/json', MAX_ATTESTATION_BYTES),
     ]);
-
-    if (!keysResp.ok || !attResp.ok) {
-      return sendJSON(200, {
-        status: 'UNAVAILABLE',
-        checked_at: checkedAt,
-        origin,
-        detail: `Upstream endpoints returned keys=${keysResp.status}, attestation=${attResp.status}`,
-      }, 'no-store');
+    const unavailable = (detail) => sendJSON(200, { status: 'UNAVAILABLE', checked_at: checkedAt, origin, detail }, 'no-store');
+    if (keys.status !== 200 || att.status !== 200) {
+      return unavailable(`Upstream endpoints returned keys=${keys.status}, attestation=${att.status}`);
     }
-
-    const keysCT = String(keysResp.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-    const attCT = String(attResp.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
-    if (keysCT !== 'application/ohttp-keys' || attCT !== 'application/json') {
-      return sendJSON(200, {
-        status: 'UNAVAILABLE',
-        checked_at: checkedAt,
-        origin,
-        detail: `Unexpected upstream content types (keys=${keysCT || 'none'}, attestation=${attCT || 'none'})`,
-      }, 'no-store');
+    if (!keys.identity || !att.identity) {
+      return unavailable('Unexpected upstream Content-Encoding');
     }
-
-    const [keysBytes, attBytes] = await Promise.all([
-      readBoundedBytes(keysResp, MAX_KEYS_BYTES),
-      readBoundedBytes(attResp, MAX_ATTESTATION_BYTES),
-    ]);
-    const bundle = JSON.parse(new TextDecoder().decode(attBytes));
-    const { verifyAttestationBundle } = await import('../src/verify-tee.mjs');
-    const verification = await verifyAttestationBundle(keysBytes, bundle, {
+    if (!keys.bytes || !att.bytes) {
+      return unavailable(`Unexpected upstream content types (keys=${keys.ct || 'none'}, attestation=${att.ct || 'none'})`);
+    }
+    const keysBytes = keys.bytes;
+    const attBytes = att.bytes;
+    // Verify the body bytes exactly as served (no decoding or BOM stripping
+    // first) so the relay, the browser and the Go CLI all parse the same bytes.
+    const verification = await verifyAttestationBundle(keysBytes, attBytes, {
       requireAttested: true,
       requireRAMOnlyKey: true,
     });
@@ -114,7 +123,9 @@ module.exports = async function handler(req, res) {
       checked_at: checkedAt,
       origin,
       ohttp_keys_base64: Buffer.from(keysBytes).toString('base64'),
-      bundle,
+      // The body bytes exactly as served; the page re-verifies them. (Not
+      // re-serialized: a deeply nested body would overflow JSON.stringify.)
+      bundle_base64: Buffer.from(attBytes).toString('base64'),
       verification,
     }, cacheHeader);
   } catch (err) {
@@ -126,5 +137,8 @@ module.exports = async function handler(req, res) {
     }, 'no-store');
   } finally {
     clearTimeout(timer);
+    // Stop the other upstream request if one failed early; a slow body
+    // would otherwise keep the connection open past the timeout.
+    controller.abort();
   }
 };

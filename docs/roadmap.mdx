@@ -22,7 +22,7 @@ These milestones are live in production and tracked on [Network status](/status)
 
 These milestones are actively tracked in `MalibuAI/malibu-core` and move to **Live** on [Network status](/status) once enabled in production:
 
-* **Live Intel TDX cutover, Intel DCAP PCK signature verification, Tier 3 ZDR (`#15`), and GPU-TEE `dm-verity` weights (`#18`).** Cutover of `api.malibu.tech` to the live Intel TDX enclave, full Intel DCAP ECDSA-P256 / PCK certificate chain verification inside `/verify/` and `malibu-verify tee`, reproducible `dm-verity` model weight verification, and binary-level Tier 3 ZDR.
+* **Live Intel TDX cutover, Intel TCB and revocation evaluation, Tier 3 ZDR (`#15`), and GPU-TEE `dm-verity` weights (`#18`).** Cutover of `api.malibu.tech` to the live Intel TDX enclave, Intel PCS TCB level and PCK revocation evaluation plus published reference measurements inside `/verify/` and `malibu-verify tee` (Intel DCAP quote signature and PCK chain verification is merged), reproducible `dm-verity` model weight verification, and binary-level Tier 3 ZDR.
 * **Card checkout.** Paying by card alongside existing Base USDC and x402 rails.
 * **Provider USDC-on-Base payouts.** The community Mac provider payout pipeline is built and switched off in pre-beta; wallet registration is live. Planned for public beta.
 * **Bring your own model (BYOM).** Community Mac providers can inventory non-catalog local models today; serving them for pay requires a separate admission path.
