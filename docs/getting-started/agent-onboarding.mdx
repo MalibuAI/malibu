@@ -20,6 +20,26 @@ Paste this:
 Read https://get.malibu.tech/skill.md and connect my project to Malibu's API at https://api.malibu.tech/v1.
 ```
 
+## Sign up without a browser
+
+[`https://malibu.tech/SETUP.md`](https://malibu.tech/SETUP.md) has one prompt for Claude Code, Cursor, Codex, Pi, OpenCode, or Hermes. The agent asks for your email, calls `POST https://api.malibu.tech/v1/signup/instant`, stores the returned key in `~/.config/malibu/api_key` without printing it, and writes its own provider config. It needs a macOS or Linux shell (WSL on Windows).
+
+* The key comes with 1,000,000 free tokens per day on the Apple Silicon pool models. No card.
+* The key is the account's only credential: there is no password or email sign-in, and a lost key cannot be recovered. Open [malibu.tech/console/keys/](https://malibu.tech/console/keys/) and choose **Paste an API key** to manage it or add balance.
+* An email that already has an account, including one created with GitHub, gets HTTP 409 `email_sign_in_required` and no key.
+* New keys run at 2 concurrent requests and 2 new requests per second until the account has a balance.
+
+## Switch from another gateway
+
+Malibu speaks the OpenAI API, so moving from LiteLLM, the Vercel AI SDK, Portkey, Cloudflare AI Gateway, or Helicone is a base URL and key swap:
+
+```diff
+- base_url="https://oai.helicone.ai/v1", default_headers={"Helicone-Auth": f"Bearer {HELICONE_API_KEY}"}
++ base_url="https://api.malibu.tech/v1", api_key=os.environ["MALIBU_API_KEY"]
+```
+
+The [API keys page](https://malibu.tech/console/keys/) shows the change for each gateway and copies the new lines. Model IDs come from `GET /v1/models`.
+
 ## Buyer router path (primary)
 
 For API buyers and agent builders, the skill configures your client directly against `https://api.malibu.tech/v1`:

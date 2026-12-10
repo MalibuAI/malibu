@@ -341,3 +341,150 @@ export function mountAgentSnippetsPanel(
   dispose.refresh = render;
   return dispose;
 }
+
+/**
+ * "Switch from another gateway" migration tabs. Each entry is the exact
+ * base_url + api_key swap as a diff. Snippets always use the $MALIBU_API_KEY
+ * placeholder and are never pre-filled, so no key material reaches the DOM.
+ */
+export const GATEWAY_MIGRATIONS = [
+  {
+    id: 'litellm',
+    label: 'LiteLLM',
+    note: 'LiteLLM config.yaml model_list entry. The openai/ prefix selects the OpenAI-compatible client.',
+    code: [
+      '  litellm_params:',
+      '-   model: openai/gpt-4o-mini',
+      '-   api_key: os.environ/OPENAI_API_KEY',
+      '+   model: openai/deepseek/deepseek-v4.1-flash',
+      '+   api_base: https://api.malibu.tech/v1',
+      '+   api_key: os.environ/MALIBU_API_KEY',
+    ].join('\n'),
+  },
+  {
+    id: 'vercel-ai-sdk',
+    label: 'Vercel AI SDK',
+    note: 'Swap the OpenAI provider for @ai-sdk/openai-compatible pointed at Malibu.',
+    code: [
+      "- import { openai } from '@ai-sdk/openai';",
+      "+ import { createOpenAICompatible } from '@ai-sdk/openai-compatible';",
+      "+ const malibu = createOpenAICompatible({ name: 'malibu', baseURL: 'https://api.malibu.tech/v1', apiKey: process.env.MALIBU_API_KEY });",
+      "- model: openai('gpt-4o-mini'),",
+      "+ model: malibu('MODEL_ID'),",
+    ].join('\n'),
+  },
+  {
+    id: 'portkey',
+    label: 'Portkey',
+    note: 'Replace the Portkey gateway URL and drop the x-portkey-* headers.',
+    code: [
+      '- baseURL: "https://api.portkey.ai/v1", apiKey: process.env.PORTKEY_API_KEY, defaultHeaders: { "x-portkey-provider": "openai" }',
+      '+ baseURL: "https://api.malibu.tech/v1", apiKey: process.env.MALIBU_API_KEY',
+    ].join('\n'),
+  },
+  {
+    id: 'cloudflare-ai-gateway',
+    label: 'Cloudflare AI Gateway',
+    note: 'Replace the account/gateway URL with Malibu. Model IDs come from GET /v1/models.',
+    code: [
+      '- base_url="https://gateway.ai.cloudflare.com/v1/<account_id>/<gateway>/openai", api_key=os.environ["OPENAI_API_KEY"]',
+      '+ base_url="https://api.malibu.tech/v1", api_key=os.environ["MALIBU_API_KEY"]',
+    ].join('\n'),
+  },
+  {
+    id: 'helicone',
+    label: 'Helicone',
+    note: 'Replace the Helicone proxy URL and drop the Helicone-Auth header.',
+    code: [
+      '- base_url="https://oai.helicone.ai/v1", default_headers={"Helicone-Auth": f"Bearer {HELICONE_API_KEY}"}',
+      '+ base_url="https://api.malibu.tech/v1", api_key=os.environ["MALIBU_API_KEY"]',
+    ].join('\n'),
+  },
+];
+
+/**
+ * Mounts the "Switch from another gateway" tabbed panel. Snippet text is set
+ * with textContent and copied verbatim; it is never pre-filled with a key.
+ */
+export function mountGatewayMigrationPanel(
+  containerEl,
+  { esc = escapeHtmlText, toast = null, defaultId = GATEWAY_MIGRATIONS[0].id } = {},
+) {
+  if (!containerEl) return () => {};
+  let activeId = GATEWAY_MIGRATIONS.some((m) => m.id === defaultId) ? defaultId : GATEWAY_MIGRATIONS[0].id;
+
+  function render() {
+    const active = GATEWAY_MIGRATIONS.find((m) => m.id === activeId) || GATEWAY_MIGRATIONS[0];
+    const tabsHtml = GATEWAY_MIGRATIONS.map((m) => `
+      <button type="button" class="keys-tab${m.id === active.id ? ' active' : ''}" data-migration-tab="${esc(m.id)}" role="tab" aria-selected="${m.id === active.id ? 'true' : 'false'}">
+        ${esc(m.label)}
+      </button>`).join('');
+    containerEl.innerHTML = `
+      <div class="panel keys-quickstart" data-migration-panel style="margin-top:20px;">
+        <div class="keys-quickstart-head">
+          <div>
+            <h2 style="margin-bottom:4px;">Switch from another gateway</h2>
+            <p class="hint" style="margin:0;">Change the base URL and key. Your request code stays the same.</p>
+          </div>
+          <span class="keys-endpoint-pill">https://api.malibu.tech/v1</span>
+        </div>
+        <div class="keys-tabs" role="tablist" aria-label="Gateway migration snippets">${tabsHtml}</div>
+        <p class="hint" data-migration-note style="margin:10px 0 8px;">${esc(active.note)}</p>
+        <pre class="code-pre" data-migration-code></pre>
+        <div class="row" style="margin-top:10px;align-items:center;gap:12px;">
+          <button class="btn ghost" type="button" data-copy-migration="${esc(active.id)}">Copy new lines</button>
+          <span class="hint" style="margin:0;">Set MALIBU_API_KEY in your environment first.</span>
+        </div>
+      </div>`;
+    const codeEl = containerEl.querySelector('[data-migration-code]');
+    if (codeEl) codeEl.textContent = active.code;
+  }
+
+  const onClick = async (e) => {
+    const tab = e.target?.closest?.('[data-migration-tab]');
+    if (tab) {
+      e.preventDefault();
+      activeId = tab.dataset.migrationTab || activeId;
+      render();
+      return;
+    }
+    const copyBtn = e.target?.closest?.('[data-copy-migration]');
+    if (copyBtn) {
+      e.preventDefault();
+      const m = GATEWAY_MIGRATIONS.find((x) => x.id === copyBtn.dataset.copyMigration) || GATEWAY_MIGRATIONS[0];
+      try {
+        if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
+        await navigator.clipboard.writeText(migrationNewLines(m.code));
+        toast?.(`${m.label} config copied.`);
+      } catch {
+        toast?.('Could not copy the new lines.', 'error');
+      }
+    }
+  };
+
+  containerEl.addEventListener('click', onClick);
+  render();
+  const dispose = () => containerEl.removeEventListener('click', onClick);
+  dispose.refresh = render;
+  return dispose;
+}
+
+// The lines a reader pastes: unchanged and added lines without diff markers.
+export function migrationNewLines(code) {
+  return String(code)
+    .split('\n')
+    .filter((line) => !line.startsWith('-'))
+    .map((line) => line.replace(/^[+ ] ?/, ''))
+    .join('\n');
+}
+
+export const AGENT_SETUP_HREF = '/SETUP.md';
+
+/** Static HTML for the "15-second Agent Setup (No Browser)" card. */
+export function renderAgentSetupCardHtml() {
+  return `<div class="panel keys-quickstart" data-agent-setup-card style="margin-top:20px;">
+  <h2 style="margin-bottom:4px;">15-second Agent Setup (No Browser)</h2>
+  <p class="hint" style="margin:0 0 10px;">Paste one prompt into Claude Code, Cursor, Codex, Pi, OpenCode, or Hermes. The agent asks for your email, gets a key with 1M free tokens a day, and writes its own config. No card. Needs a macOS or Linux shell.</p>
+  <a class="btn ghost" href="${AGENT_SETUP_HREF}" data-agent-setup-link>Open SETUP.md</a>
+</div>`;
+}

@@ -6,6 +6,8 @@ import {
   CANONICAL_SNIPPET_MODELS,
   formatKeyTestOutcome,
   mountAgentSnippetsPanel,
+  mountGatewayMigrationPanel,
+  renderAgentSetupCardHtml,
   renderInsufficientBalanceCtaHtml,
   sanitizeKeyErrorText,
 } from '../keys-snippets.mjs';
@@ -27,7 +29,9 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
     <div data-plans-banner-slot></div>
     <p class="sub">Create, rotate, test, and revoke keys via the Malibu gateway. Keys are shown once; save immediately.</p>
     <div data-content class="empty">Loading…</div>
-    <div data-quickstart-slot></div>`;
+    <div data-quickstart-slot></div>
+    <div data-migration-slot></div>
+    ${renderAgentSetupCardHtml()}`;
 
   const el = root.querySelector('[data-content]');
   const quickstartSlot = root.querySelector('[data-quickstart-slot]');
@@ -40,6 +44,8 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
     esc,
     toast,
   });
+
+  const disposeMigration = mountGatewayMigrationPanel(root.querySelector('[data-migration-slot]'), { esc, toast });
 
   function refreshQuickstart() {
     disposeQuickstart?.refresh?.();
@@ -304,6 +310,7 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
     cancelPendingTest();
     disposeBanner();
     disposeQuickstart();
+    disposeMigration();
     root.removeEventListener('click', onClick);
   };
 }

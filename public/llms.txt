@@ -23,6 +23,7 @@
 - [API Keys](https://malibu.tech/console/keys/): Mint `mp_*` keys for the OpenAI-compatible API (`base_url = https://api.malibu.tech/v1`) and Anthropic Messages facade (`ANTHROPIC_BASE_URL = https://api.malibu.tech`). Works with Claude Code, Codex, Cline, Roo Code, Cursor, and OpenAI SDKs.
 - [OpenAI SDK guide](https://malibu.tech/docs/guides/openai-sdk): Python and TypeScript examples, streaming, and tool calls.
 - [Download for Mac](https://malibu.tech/host/): Malibu for Mac runs local AI privately on Apple Silicon and lets eligible Macs join the community pool.
+- [Agent setup without a browser](https://malibu.tech/SETUP.md): One prompt for Claude Code, Cursor, Codex, Pi, OpenCode, or Hermes. The agent asks for an email, calls `POST https://api.malibu.tech/v1/signup/instant`, gets a key with 1,000,000 free tokens per day (no card), and writes its own provider config.
 - [Agent-readable onboarding](https://get.malibu.tech/skill.md): Point a coding agent here to connect apps to `api.malibu.tech` or manage a provider node.
 
 ## Pricing & Payments
