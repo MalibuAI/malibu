@@ -138,7 +138,7 @@ function renderDetail(root, item, allItems) {
 
   const quotaTitle = item.source === 'apple_silicon' ? '1M/day Mac Pool' : 'Pay-As-You-Go';
   const quotaSub = item.source === 'apple_silicon'
-    ? 'Free daily tokens with GitHub (subject to live slots), then USDC Base x402'
+    ? 'Free daily tokens with GitHub or wallet sign-in (subject to live slots), then USDC Base x402'
     : 'Bills per million tokens via USDC Base x402 or Enterprise USD';
 
   const prov = item.provenance;

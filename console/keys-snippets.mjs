@@ -27,7 +27,7 @@ export const AGENT_SNIPPETS = [
     id: 'curl-free',
     label: 'curl (free)',
     endpoint: '/v1/chat/completions',
-    note: 'Free: runs on the 1M tokens/day Apple Silicon pool quota. No balance needed.',
+    note: 'Free within your 1M tokens/day quota (GitHub or wallet sign-in) on the Apple Silicon pool, subject to live slots.',
     code: [
       'curl https://api.malibu.tech/v1/chat/completions \\',
       '  -H "Authorization: Bearer $MALIBU_API_KEY" \\',
@@ -179,6 +179,10 @@ export function renderAgentSnippet(snippetId, { apiKey = '' } = {}) {
   if (snippet.id === 'claude-code' || snippet.id === 'codex-cli') {
     const escaped = escapeShellDoubleQuoted(key);
     return snippet.code.replace('"$MALIBU_API_KEY"', () => `"${escaped}"`);
+  }
+  if (snippet.id === 'curl-free') {
+    const escaped = escapeShellDoubleQuoted(key);
+    return snippet.code.replace('Bearer $MALIBU_API_KEY"', () => `Bearer ${escaped}"`);
   }
   if (snippet.id === 'opencode') {
     const parsed = JSON.parse(snippet.code);

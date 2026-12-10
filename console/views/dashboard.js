@@ -267,7 +267,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
           <p class="hint" style="margin:0 0 8px;">Your free Mac daily tokens are used first when signed in (GitHub or wallet); your credit balance covers overflow and direct router billing.</p>
           <div class="pay-rails-strip">
             <span class="pay-rail-pill live">● USDC on Base (x402) · Live</span>
-            <span class="pay-rail-pill live">● USDT on Tron (TRC-20) · Live</span>
+            <span class="pay-rail-pill soon">USDT on Tron (TRC-20) · Soon</span>
             <span class="pay-rail-pill live">● Keyless Prepaid API · Live</span>
             <span class="pay-rail-pill live">● Enterprise Postpaid USD · Live</span>
             <span class="pay-rail-pill soon">Credit / Debit Card (Stripe) · Planned</span>
@@ -407,7 +407,6 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
 
             <div class="pay-rails-strip">
               <span class="pay-rail-pill live">● USDC Base x402</span>
-              <span class="pay-rail-pill live">● USDT Tron</span>
               <span class="pay-rail-pill live">● Enterprise USD</span>
               <span class="pay-rail-pill soon">Card · Planned</span>
             </div>

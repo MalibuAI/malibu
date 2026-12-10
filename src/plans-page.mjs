@@ -62,12 +62,17 @@ function initCalculator() {
     if (malibuMetaEl) {
       malibuMetaEl.textContent = `${res.tier.rateTierLabel} · ${formatBlendedUsd(res.malibuBlendedPerM)} / 1M blended`;
     }
-    if (boundlessTokensEl) boundlessTokensEl.textContent = `${formatCompactTokens(res.boundlessTokens)} tokens`;
+    const openMarket = res.model.openMarket !== false;
+    if (boundlessTokensEl) boundlessTokensEl.textContent = openMarket ? `${formatCompactTokens(res.boundlessTokens)} tokens` : 'n/a';
     if (boundlessMetaEl) {
-      boundlessMetaEl.textContent = `${res.model.boundlessNote} · ${formatBlendedUsd(res.boundlessBlendedPerM)} / 1M blended`;
+      boundlessMetaEl.textContent = openMarket
+        ? `${res.model.boundlessNote} · ${formatBlendedUsd(res.boundlessBlendedPerM)} / 1M blended`
+        : 'No open-access PAYG rate for this uncensored model';
     }
     if (multiplierEl) {
-      if (res.multiplier >= 1.02) {
+      if (!openMarket) {
+        multiplierEl.textContent = 'Instant uncensored access, no application';
+      } else if (res.multiplier >= 1.02) {
         multiplierEl.textContent = `${res.multiplier.toFixed(1)}x more tokens on Malibu`;
       } else if (res.multiplier >= 0.98) {
         multiplierEl.textContent = 'Parity per token + instant uncensored access';
@@ -77,7 +82,9 @@ function initCalculator() {
     }
     if (boundlessEquivEl) {
       const equivDollars = Math.round(res.boundlessEquivUsd).toLocaleString('en-US');
-      boundlessEquivEl.textContent = `$${equivDollars} worth at market PAYG for $${res.budgetUsd}`;
+      boundlessEquivEl.textContent = openMarket
+        ? `$${equivDollars} worth at market PAYG for $${res.budgetUsd}`
+        : `$${res.budgetUsd} of credits at member rates, with no application`;
     }
     if (creditBudgetEl) {
       creditBudgetEl.textContent = `$${res.budgetUsd} non-expiring universal credits`;

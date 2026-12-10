@@ -41,6 +41,11 @@ test('renderAgentSnippet pre-fills active session key safely and falls back to $
   const claudeFilled = renderAgentSnippet('claude-code', { apiKey: trickyKey });
   assert.ok(claudeFilled.includes('ANTHROPIC_AUTH_TOKEN="mp_live_abc\\"def\\$&\\$ghi\\$\\$"'));
 
+  const curlFilled = renderAgentSnippet('curl-free', { apiKey: trickyKey });
+  assert.ok(curlFilled.includes('Authorization: Bearer mp_live_abc\\"def\\$&\\$ghi\\$\\$"'));
+  const subshell = renderAgentSnippet('curl-free', { apiKey: 'mp_x"$(id)`whoami`' });
+  assert.ok(subshell.includes('Bearer mp_x\\"\\$(id)\\`whoami\\`"'));
+
   const cursorFilled = renderAgentSnippet('cursor', { apiKey: trickyKey });
   assert.ok(cursorFilled.includes(`OpenAI API Key:  ${trickyKey}`));
 

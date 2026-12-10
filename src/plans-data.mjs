@@ -116,6 +116,7 @@ export const WHOLESALE_MODELS = Object.freeze([
     t2: { in: 0.080, out: 0.420 },
     boundless: { in: 0.240, out: 0.960 },
     boundlessNote: 'Application-only offer $0.24/$0.96 PAYG',
+    openMarket: false,
   },
   {
     id: 'qwen4-35b-uncensored',
@@ -126,6 +127,7 @@ export const WHOLESALE_MODELS = Object.freeze([
     t2: { in: 0.082, out: 0.280 },
     boundless: { in: 0.072, out: 0.432 },
     boundlessNote: 'Application-only offer $0.072/$0.432 PAYG',
+    openMarket: false,
   },
 ]);
 
