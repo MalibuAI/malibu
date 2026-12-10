@@ -127,7 +127,9 @@ export function mount(root, { navigate, esc, toast }) {
     });
     if (!filtered.length) {
       el.className = 'empty';
-      el.innerHTML = '<p>No models match that filter.</p>';
+      el.innerHTML = catalogScope === 'live'
+        ? '<p>No live models match that filter.</p><p style="margin-top:10px;"><button type="button" class="linkish" data-scope="all">Show all priced catalog</button></p>'
+        : '<p>No models match that filter.</p>';
       return;
     }
 
@@ -249,7 +251,8 @@ export function mount(root, { navigate, esc, toast }) {
       }
       const baseItems = buildPricingCatalog({ routability, routerStats, rateCard });
       const items = enrichCatalogWithLiveModels(baseItems, modelsResp, canonicalCatalogId);
-      const statusMap = new Map((status?.models || []).map((m) => [String(m.id || '').toLowerCase(), m]));
+      const statusModels = Array.isArray(status?.models) ? status.models : [];
+      const statusMap = new Map(statusModels.map((m) => [String(m?.id || '').toLowerCase(), m]));
       for (const item of items) {
         const s = statusMap.get(String(item.serveId || item.id || '').toLowerCase());
         if (s && s.available !== false && item.source === 'apple_silicon') {
