@@ -1,4 +1,5 @@
 import { modelDisplayName } from '../j/network-routability.mjs';
+import { CANONICAL_SNIPPET_MODELS } from './keys-snippets.mjs';
 import {
   createThinkingContentFilter,
   sanitizeStoredThread,
@@ -141,7 +142,7 @@ export async function listModels() {
  * Returns structured status without throwing on 402/401/5xx so Console Keys
  * can render inline activation feedback and Malibu Plans upgrade links.
  */
-export async function testApiKey({ model = 'deepseek/deepseek-v4.1-flash-uncensored', signal } = {}) {
+export async function testApiKey({ model = CANONICAL_SNIPPET_MODELS.smokeTest, signal } = {}) {
   const started = performance.now();
   const [modelsResp, usageResp, smokeResp] = await Promise.all([
     fetch(`${BASE}/v1/models`, { headers: { Accept: 'application/json', ...authHeaders() }, signal }).catch(() => null),

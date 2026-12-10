@@ -200,10 +200,12 @@ test('touched Console activation files have zero em/en dashes, zero Wholesale Pa
   assert.match(modelsSrc, /All priced catalog/);
 });
 
-test('first-call quickstart and key smoke test use a free Apple Silicon pool model', () => {
+test('first-call quickstart and key smoke test use a free Apple Silicon pool model', async () => {
   assert.equal(CANONICAL_SNIPPET_MODELS.smokeTest, 'zai-org/glm-5.3-flash-uncensored');
   assert.equal(CANONICAL_SNIPPET_MODELS.freeCurl, CANONICAL_SNIPPET_MODELS.smokeTest);
   assert.ok(MODEL_CATALOG.some((m) => m.slug === CANONICAL_SNIPPET_MODELS.smokeTest), 'smoke test model must be in the Apple Silicon pool catalog');
   assert.equal(AGENT_SNIPPETS[0].id, 'curl-free');
   assert.ok(AGENT_SNIPPETS[0].code.includes(CANONICAL_SNIPPET_MODELS.freeCurl));
+  const apiSrc = await readFile(new URL('../console/api.js', import.meta.url), 'utf8');
+  assert.match(apiSrc, /export async function testApiKey\(\{ model = CANONICAL_SNIPPET_MODELS\.smokeTest,/);
 });
