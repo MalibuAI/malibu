@@ -140,7 +140,9 @@ After merge, delete the remote branch and sync local `main`.
     are never reviewed automatically and always need this dispatch; drafts are skipped until ready. A head shared
     with another open PR needs the other PR closed first. Editing the description does not re-run the review.
     Two "review did not finish" or "did not confirm its verdict" `error` results in a row on the same head count as
-    a reviewer outage (break-glass); so does downtime of the model API the reviewer uses. Never use "Re-run jobs" on these workflows (re-runs are refused); dispatch.
+    a reviewer outage (break-glass); so does downtime of the model API the reviewer uses. Write invisible or
+    bidirectional characters in code and fixtures as escapes (`\u200b`), never as literal characters: added literal
+    ones fail the review. Never use "Re-run jobs" on these workflows (re-runs are refused); dispatch.
     If someone without write access opens a PR from your branch (before or after you), close it, then dispatch.
   - **A `failure` you believe is wrong:** fix it in a new commit, or add public-safe evidence to the description and
     dispatch once with `-f force=true`. At most one forced re-review per head; if the finding comes back or you
