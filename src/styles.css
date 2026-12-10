@@ -7112,3 +7112,4 @@ body.page-has-atmosphere > footer {
 .sf-row-note { font-size: 15px; }
 .sf-save { font-size: 20px; padding: 6px 14px; letter-spacing: -0.01em; }
 #pricing .sf-note { font-size: 15px; }
+.sf-claim { margin: 28px 0 0; font-size: clamp(20px, 1.8vw, 26px); font-weight: 600; letter-spacing: -0.01em; color: #FFC629; }
