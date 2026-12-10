@@ -4,6 +4,14 @@ import {
 } from '../api.js';
 import { invalidLocalKeyRecovery, clearFailedRecovery } from '../credential-state.mjs';
 import { modelDisplayName } from '../../j/network-routability.mjs';
+import {
+  aggregateActivityByModel,
+  classifyActivityStatus,
+  countActivityStatuses,
+  filterActivityRequests,
+  renderActivityBreakdownHtml,
+  renderBalance402CalloutHtml,
+} from './activity-helpers.mjs';
 
 export const title = 'Activity';
 
@@ -19,6 +27,7 @@ function reqTimestamp(r) {
 
 export function mount(root, { navigate, esc, openSignIn, openAccount, onAuthChanged }) {
   let period = 'today';
+  let statusFilter = 'all';
   let modelFilter = 'all';
   let query = '';
   let cachedRequests = [];
@@ -38,35 +47,68 @@ export function mount(root, { navigate, esc, openSignIn, openAccount, onAuthChan
         <button class="seg-btn" type="button" data-period="7d">7d</button>
         <button class="seg-btn" type="button" data-period="30d">30d</button>
       </div>
+      <div class="seg-group" role="group" aria-label="Request status">
+        <button class="seg-btn active" type="button" data-status-filter="all">All <span class="seg-count" data-status-count="all">0</span></button>
+        <button class="seg-btn" type="button" data-status-filter="errors">Errors (4xx/5xx) <span class="seg-count" data-status-count="errors">0</span></button>
+        <button class="seg-btn" type="button" data-status-filter="402">402 Balance <span class="seg-count" data-status-count="402">0</span></button>
+      </div>
       <select data-model-filter aria-label="Filter by model">
         <option value="all">All models</option>
       </select>
-      <input type="search" data-search placeholder="Filter by model or request ID…" aria-label="Search requests" />
+      <input type="search" data-search placeholder="Filter by model, request ID, or error…" aria-label="Search requests" />
     </div>
+    <div data-callout-402></div>
+    <div data-breakdown></div>
     <div data-content class="empty">Loading…</div>`;
 
   const el = root.querySelector('[data-content]');
+  const breakdownEl = root.querySelector('[data-breakdown]');
+  const callout402El = root.querySelector('[data-callout-402]');
   const modelSelectEl = root.querySelector('[data-model-filter]');
   const searchEl = root.querySelector('[data-search]');
 
   function visibleRows() {
-    const q = query.trim().toLowerCase();
-    return cachedRequests.filter((r) => {
-      const model = String(r.model || '');
-      if (modelFilter !== 'all' && model !== modelFilter) return false;
-      if (!q) return true;
-      const reqId = String(r.request_id || r.id || '').toLowerCase();
-      return model.toLowerCase().includes(q)
-        || modelDisplayName(model).toLowerCase().includes(q)
-        || reqId.includes(q);
+    return filterActivityRequests(cachedRequests, {
+      statusFilter,
+      modelFilter,
+      query,
+      displayName: modelDisplayName,
     });
   }
 
+  function updateStatusCounts() {
+    const counts = countActivityStatuses(cachedRequests);
+    const map = { all: counts.all, errors: counts.errors, 402: counts.balance402 };
+    for (const [k, v] of Object.entries(map)) {
+      const node = root.querySelector(`[data-status-count="${k}"]`);
+      if (node) node.textContent = String(v);
+    }
+  }
+
   function drawTable() {
+    updateStatusCounts();
     const rows = visibleRows();
+    const visible402Count = rows.filter((r) => classifyActivityStatus(r).is402).length;
+    callout402El.innerHTML = (statusFilter === '402' || visible402Count > 0)
+      ? renderBalance402CalloutHtml(visible402Count)
+      : '';
+
+    const breakdown = aggregateActivityByModel(rows, cachedRateCard, estimateUsageRowUsd);
+    breakdownEl.innerHTML = renderActivityBreakdownHtml(breakdown, {
+      esc,
+      displayName: modelDisplayName,
+      formatTokens: formatTokenCount,
+      formatUsd: formatMicroUsd,
+    });
+
     if (!rows.length) {
       el.className = 'empty';
-      el.innerHTML = `<p>No matching requests in this window.</p><p class="hint">Gateway activity updates automatically across Chat and API requests.</p>`;
+      const emptyMsg = statusFilter === '402'
+        ? 'No 402 Balance errors in this window.'
+        : (statusFilter === 'errors'
+          ? 'No 4xx/5xx error requests in this window.'
+          : 'No matching requests in this window.');
+      el.innerHTML = `<p>${esc(emptyMsg)}</p><p class="hint">Gateway activity updates automatically across Chat and API requests.</p>`;
       return;
     }
     el.className = 'panel';
@@ -87,14 +129,14 @@ export function mount(root, { navigate, esc, openSignIn, openAccount, onAuthChan
           <tbody>
             ${rows.map((r) => {
               const ts = reqTimestamp(r);
-              const timeStr = ts ? new Date(ts).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—';
+              const timeStr = ts ? new Date(ts).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '-';
               const reqId = r.request_id || r.id || '';
               const pTok = Number(r.prompt_tokens) || 0;
               const cTok = Number(r.completion_tokens) || 0;
               const cached = Number(r.cached_prompt_tokens) || 0;
               const cost = estimateUsageRowUsd(r, cachedRateCard);
-              const status = String(r.status || 'completed');
-              const ok = !/err|fail|cancel/i.test(status);
+              const statusInfo = classifyActivityStatus(r);
+              const badgeCls = statusInfo.isError ? 'badge err' : 'badge pro';
               return `<tr>
                 <td>
                   <strong>${esc(modelDisplayName(r.model || 'Unknown model'))}</strong>
@@ -104,8 +146,8 @@ export function mount(root, { navigate, esc, openSignIn, openAccount, onAuthChan
                 <td class="mono-cell">${formatTokenCount(pTok)}</td>
                 <td class="mono-cell">${formatTokenCount(cTok)}</td>
                 <td class="mono-cell">${formatTokenCount(cached)}</td>
-                <td class="mono-cell">${cost != null ? esc(formatMicroUsd(cost)) : '—'}</td>
-                <td><span class="badge ${ok ? 'pro' : ''}">${esc(status)}</span></td>
+                <td class="mono-cell">${cost != null ? esc(formatMicroUsd(cost)) : '-'}</td>
+                <td><span class="${badgeCls}">${esc(statusInfo.label)}</span></td>
               </tr>`;
             }).join('')}
           </tbody>
@@ -115,6 +157,8 @@ export function mount(root, { navigate, esc, openSignIn, openAccount, onAuthChan
 
   async function load() {
     if (authMode() !== 'key') {
+      breakdownEl.innerHTML = '';
+      callout402El.innerHTML = '';
       el.className = 'empty';
       el.innerHTML = `
         <p>Sign in with GitHub, Phantom/EVM wallet, or save an API key to inspect account request logs.</p>
@@ -182,6 +226,13 @@ export function mount(root, { navigate, esc, openSignIn, openAccount, onAuthChan
       period = pBtn.dataset.period;
       root.querySelectorAll('[data-period]').forEach((b) => b.classList.toggle('active', b.dataset.period === period));
       load();
+      return;
+    }
+    const sBtn = e.target.closest('[data-status-filter]');
+    if (sBtn) {
+      statusFilter = sBtn.dataset.statusFilter || 'all';
+      root.querySelectorAll('[data-status-filter]').forEach((b) => b.classList.toggle('active', b.dataset.statusFilter === statusFilter));
+      drawTable();
       return;
     }
     if (e.target.closest('[data-export-csv]')) {

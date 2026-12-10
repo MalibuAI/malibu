@@ -3,6 +3,7 @@
 // unavailable or malformed, the base overview snapshot is returned unchanged.
 
 export const DEFAULT_ROUTER_STATS_URL = 'https://api.malibu.tech/v1/stats/router.json';
+export const DEFAULT_LIVE_MODELS_URL = 'https://api.malibu.tech/v1/models';
 
 function nonNegativeInt(value) {
   const n = Number(value);
@@ -26,17 +27,25 @@ export function normalizeRouterModels(models) {
     seen.add(id);
     const name = typeof item.name === 'string' && item.name.trim() ? item.name.trim() : id;
     const modality = ALLOWED_MODALITIES.has(item.modality) ? item.modality : 'text';
-    out.push({
+    const entry = {
       id,
       name,
       modality,
       uncensored: Boolean(item.uncensored),
-      tee: Boolean(item.tee),
+      tee: Boolean(item.tee) || /-tee$/i.test(id),
       tokens_24h: nonNegativeInt(item.tokens_24h),
       requests_24h: nonNegativeInt(item.requests_24h),
       tokens_total: nonNegativeInt(item.tokens_total),
       requests_total: nonNegativeInt(item.requests_total),
-    });
+    };
+    const ctxLen = nonNegativeInt(item.context_length ?? item.max_context_tokens);
+    const maxOut = nonNegativeInt(item.max_output_tokens);
+    if (ctxLen > 0) entry.context_length = ctxLen;
+    if (maxOut > 0) entry.max_output_tokens = maxOut;
+    if (item.capabilities && typeof item.capabilities === 'object') {
+      entry.capabilities = item.capabilities;
+    }
+    out.push(entry);
   }
   return out;
 }

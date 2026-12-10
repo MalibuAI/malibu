@@ -12,6 +12,7 @@ import {
 const ROUTABILITY_URL = '/v1/stats/routability';
 const ROUTER_STATS_URL = '/v1/stats/router.json';
 const RATE_CARD_URL = '/v1/rate-card';
+const LIVE_MODELS_URL = '/v1/models';
 const POLL_MS = 60000;
 
 async function getJson(url) {
@@ -30,6 +31,7 @@ function setText(selector, text) {
 
 let rateCardCache = null;
 let routerStatsCache = null;
+let liveModelsCache = null;
 let homeFilter = 'all';
 let modelsState = {
   filter: 'all',
@@ -299,38 +301,41 @@ function renderCostEstimator() {
 
 async function refresh() {
   let routability = null;
-  const [routRes, routerRes, cardRes] = await Promise.allSettled([
+  const [routRes, routerRes, cardRes, liveModelsRes] = await Promise.allSettled([
     getJson(ROUTABILITY_URL),
     getJson(ROUTER_STATS_URL),
     rateCardCache ? Promise.resolve(rateCardCache) : getJson(RATE_CARD_URL),
+    getJson(LIVE_MODELS_URL),
   ]);
 
   if (routRes.status === 'fulfilled') routability = routRes.value;
   if (routerRes.status === 'fulfilled') routerStatsCache = routerRes.value;
   if (cardRes.status === 'fulfilled' && cardRes.value) rateCardCache = cardRes.value;
+  if (liveModelsRes.status === 'fulfilled' && liveModelsRes.value) liveModelsCache = liveModelsRes.value;
 
-  if (!routability && !routerStatsCache && !rateCardCache) return; // keep prerendered HTML
+  if (!routability && !routerStatsCache && !rateCardCache && !liveModelsCache) return; // keep prerendered HTML
 
   if (document.querySelector('[data-live-home-models]')) {
-    setHtml('[data-live-home-models]', renderHomeModelRows(routability, rateCardCache, routerStatsCache));
+    setHtml('[data-live-home-models]', renderHomeModelRows(routability, rateCardCache, routerStatsCache, liveModelsCache));
     applyHomeFilter();
   }
   if (document.querySelector('[data-live-pricing-rows]')) {
-    setHtml('[data-live-pricing-rows]', renderPricingTable(routability, rateCardCache, routerStatsCache));
+    setHtml('[data-live-pricing-rows]', renderPricingTable(routability, rateCardCache, routerStatsCache, liveModelsCache));
   }
   if (document.querySelector('[data-live-model-cards]')) {
-    setHtml('[data-live-model-cards]', renderModelCards(routability, rateCardCache, routerStatsCache));
+    setHtml('[data-live-model-cards]', renderModelCards(routability, rateCardCache, routerStatsCache, liveModelsCache));
   }
   if (document.querySelector('[data-live-pricing-rows]') || document.querySelector('[data-live-model-cards]')) {
     applyModelsDirectoryFilters();
   }
-  setText('[data-live-models-asof]', 'Live from the routability, router, and pricing feeds. Updates every minute.');
+  setText('[data-live-models-asof]', 'Live from the routability, router, models, and pricing feeds. Updates every minute.');
 
   // Notify playground & cost estimator
   const pricingCatalog = buildPricingCatalog({
     routability,
     routerStats: routerStatsCache,
     rateCard: rateCardCache,
+    liveModels: liveModelsCache,
   });
   refreshEstimatorOptions(pricingCatalog);
   window.dispatchEvent(new CustomEvent('malibu:models-updated', { detail: { items: pricingCatalog } }));
@@ -472,6 +477,9 @@ function bindCopyButtons() {
     const value = btn.getAttribute('data-copy-id');
     if (!value) return;
     const label = btn.querySelector('.copy-label');
+    if (label && !btn.dataset.copyOrigLabel) {
+      btn.dataset.copyOrigLabel = label.textContent || 'Copy model ID';
+    }
     try {
       await navigator.clipboard.writeText(value);
     } catch {
@@ -486,7 +494,7 @@ function bindCopyButtons() {
     if (label) label.textContent = 'Copied';
     setTimeout(() => {
       btn.classList.remove('is-copied');
-      if (label) label.textContent = 'Copy ID';
+      if (label) label.textContent = btn.dataset.copyOrigLabel || 'Copy model ID';
     }, 1600);
   });
 }

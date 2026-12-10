@@ -105,6 +105,7 @@
     { "source": "/v1/stats/:path*", "destination": "https://api.malibu.tech/v1/stats/:path*" },
     { "source": "/v1/flop/:path*", "destination": "https://api.malibu.tech/v1/flop/:path*" },
     { "source": "/v1/rate-card", "destination": "https://api.malibu.tech/v1/rate-card" },
+    { "source": "/v1/models", "destination": "https://api.malibu.tech/v1/models" },
     { "source": "/models/:slug", "destination": "/models/detail/index.html" },
     { "source": "/models/:slug/", "destination": "/models/detail/index.html" },
     { "source": "/_mintlify/:path*", "destination": "/docs/_mintlify/:path*" },

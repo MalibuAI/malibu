@@ -1,4 +1,4 @@
-/* Malibu Wholesale Pass (/plans/) - Brand Style Guide + Affiliate/Boundless Architecture */
+/* Malibu Plans (/plans/) - Brand Style Guide + Affiliate/Boundless Architecture */
 
 html:has(.plans-main) { scroll-padding-block-start: 140px; }
 .plans-main { background: var(--ocean-night); color: var(--ice-white); overflow-x: clip; }

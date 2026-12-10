@@ -1,0 +1,81 @@
+/**
+ * Contextual Malibu Plans upgrade prompt for low-balance (< $2) and high
+ * free-quota (>= 80%) states on Console Home and Console Billing.
+ */
+import { hasActiveWholesalePass } from '../plans-banner.mjs';
+
+export const LOW_BALANCE_THRESHOLD_USD = 2;
+export const HIGH_QUOTA_THRESHOLD_PCT = 80;
+export const UPGRADE_BUILDER_HREF = '/console/balance/?plan=builder';
+export const UPGRADE_PLANS_HREF = '/plans/';
+
+function escapeText(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    '\'': '&#39;',
+  }[ch]));
+}
+
+export function evaluateUpgradePromptState({
+  availableUsd = null,
+  quotaPercent = 0,
+  dailyTokensLimit = 0,
+  planData = null,
+} = {}) {
+  if (hasActiveWholesalePass(planData)) {
+    return { show: false, lowBalance: false, highQuota: false, reason: 'active_plan' };
+  }
+  const availNum = (availableUsd === '' || availableUsd == null || typeof availableUsd === 'boolean')
+    ? NaN
+    : Number(availableUsd);
+  const lowBalance = Number.isFinite(availNum) && availNum < LOW_BALANCE_THRESHOLD_USD;
+
+  const limitNum = Number(dailyTokensLimit) || 0;
+  const pctNum = Number(quotaPercent) || 0;
+  const highQuota = limitNum > 0 && pctNum >= HIGH_QUOTA_THRESHOLD_PCT;
+
+  if (!lowBalance && !highQuota) {
+    return { show: false, lowBalance: false, highQuota: false, reason: 'healthy' };
+  }
+  return {
+    show: true,
+    lowBalance,
+    highQuota,
+    availableUsd: lowBalance ? Math.max(0, availNum) : null,
+    quotaPercent: highQuota ? Math.min(100, Math.round(pctNum)) : 0,
+    reason: lowBalance && highQuota ? 'both' : (lowBalance ? 'low_balance' : 'high_quota'),
+  };
+}
+
+export function renderUpgradePromptHtml(state, { surface = 'home', esc = escapeText } = {}) {
+  if (!state?.show) return '';
+
+  let headline = '';
+  if (state.lowBalance && state.highQuota) {
+    headline = `Low balance ($${state.availableUsd.toFixed(2)}) and ${state.quotaPercent}% of daily free quota used.`;
+  } else if (state.lowBalance) {
+    headline = `Balance is below $2 ($${state.availableUsd.toFixed(2)} remaining).`;
+  } else {
+    headline = `${state.quotaPercent}% of your daily free quota is used.`;
+  }
+
+  const body = 'Keep requests running without 402 interruptions with Malibu Plans: Starter Plan ($9), Builder Plan ($19), Pro Plan, or Max Plan. 100% of your deposit stays spendable as non-expiring universal credits.';
+
+  const actions = surface === 'billing'
+    ? `<button class="btn sm" type="button" data-upgrade-pick-builder>Select Builder Plan ($19)</button>
+       <a class="btn ghost sm" href="${UPGRADE_PLANS_HREF}">Compare plans</a>`
+    : `<a class="btn sm" href="${UPGRADE_BUILDER_HREF}">Upgrade to Builder Plan ($19) →</a>
+       <a class="btn ghost sm" href="${UPGRADE_PLANS_HREF}">Compare plans</a>`;
+
+  return `
+    <div class="upgrade-callout" data-upgrade-prompt data-upgrade-reason="${esc(state.reason)}" role="region" aria-label="Malibu Plans upgrade prompt">
+      <div class="upgrade-callout-copy">
+        <strong>${esc(headline)}</strong>
+        <p>${esc(body)}</p>
+      </div>
+      <div class="upgrade-callout-actions">${actions}</div>
+    </div>`;
+}

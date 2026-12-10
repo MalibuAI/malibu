@@ -203,8 +203,8 @@ test('renderHomeModelRows and renderModelCards expose clean /models/<slug> links
 
   const cardsHtml = renderModelCards(routability, RATE_CARD, ROUTER_STATS);
   assert.match(cardsHtml, /data-copy-id="nousresearch\/hermes-4-405b-tee"/);
-  assert.match(cardsHtml, /Chat in console →/);
-  assert.match(cardsHtml, /Get API key →/);
+  assert.match(cardsHtml, /Try in Console →/);
+  assert.match(cardsHtml, /Copy model ID/);
 });
 
 test('public pages, src modules, and docs contain zero forbidden supplier or reseller terms', () => {
@@ -425,7 +425,8 @@ test('pricing catalog and /models/ page surface real USD pricing without linking
   const promoTable = renderPricingTable({ models: [] }, promoRateCard, null);
   assert.match(promoTable, /pricing-price-orig">\$1\.50<\/s>/);
   assert.match(promoTable, /pricing-price-sale">\$2\.50<\/span>/);
-  assert.match(promoTable, /pricing-cell-mod" data-label="Modalities"/);
+  assert.match(promoTable, /pricing-cell-caps" data-label="Capabilities"/);
+  assert.match(promoTable, /Try in Console/);
   assert.doesNotMatch(promoTable, /data-label="(Pool|Discount|Context)"/);
 });
 
