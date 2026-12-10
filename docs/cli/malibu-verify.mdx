@@ -56,6 +56,8 @@ cd malibu-core/verify && go build -o malibu-verify ./cmd/...
 
 ### Exit codes
 
+Scripts should read `status` (or the exit code), not `valid`: `valid: true` only means no required check failed, so it is also true on `PARTIAL`.
+
 - `0` — `VALID` (every check passed, code identity pinned, and TCB evaluated; not reachable until TCB evaluation ships)
 - `3` — `PARTIAL` (every required check passed, but see `limitations`: `quote_not_dcap_verified`, `code_identity_not_pinned` unless MRTD and RTMR0–3 are all pinned, `tcb_not_evaluated`)
 - `1` — `INVALID` (DCAP signature/chain, binding, boundary, quote structure, or a pinned value failed)

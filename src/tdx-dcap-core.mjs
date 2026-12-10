@@ -371,8 +371,10 @@ function derTime(e) {
   }
   const [mon, day, hh, mm, ss] = [0, 2, 4, 6, 8].map((i) => Number(t.slice(i, i + 2)));
   if (mon < 1 || mon > 12 || day < 1 || day > 31 || hh > 23 || mm > 59 || ss > 59) certErr('certificate time out of range');
-  const d = new Date(Date.UTC(year, mon - 1, day, hh, mm, ss));
-  d.setUTCFullYear(year); // years < 100 must not map to 19xx
+  // Set the full year with the month and day in one call: Date.UTC maps years
+  // 0-99 to 19xx, and 1900 is not a leap year while year 0 is (as in Go).
+  const d = new Date(Date.UTC(2000, 0, 1, hh, mm, ss));
+  d.setUTCFullYear(year, mon - 1, day);
   if (d.getUTCDate() !== day) certErr('certificate time out of range');
   return d.getTime();
 }
@@ -391,7 +393,9 @@ function derName(e) {
       const kv = derChildren(atv.value);
       if (kv.length !== 2 || (kv[1].tag !== TAG.PRINTABLE && kv[1].tag !== TAG.UTF8)) certErr('unsupported Name attribute');
       if (derOID(kv[0]) === OID_COMMON_NAME) {
-        cn = new TextDecoder().decode(kv[1].value);
+        // Raw bytes as a binary string: the CN is compared byte for byte (as in
+        // Go), never decoded, so a BOM or invalid UTF-8 cannot alias a name.
+        cn = String.fromCharCode(...kv[1].value);
         cnCount++;
       }
     }
@@ -627,6 +631,7 @@ export async function pinnedIntelRoot() {
 }
 
 function checkValidity(cert, nowMs, label) {
+  if (!Number.isFinite(nowMs)) certErr('verification time is not a finite number');
   if (nowMs < cert.notBefore || nowMs > cert.notAfter) certErr(`${label} certificate is outside its validity window`);
 }
 

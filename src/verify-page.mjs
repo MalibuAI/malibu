@@ -101,7 +101,7 @@ async function loadLiveAttestation() {
       summaryEl.textContent = localResult.valid
         ? [
             localResult.quote_signature_verified
-              ? `Your browser verified the Intel DCAP quote (PCK chain to the pinned Intel SGX Root CA, Intel TD Quoting Enclave identity, non-debug TD) and the TDX v${localResult.quote_version} report_data binding to SHA256(ohttp-keys) for ${data.origin}, using Web Crypto.`
+              ? `Your browser verified the Intel DCAP quote (PCK chain to the pinned Intel SGX Root CA, Intel TD Quoting Enclave identity, non-debug TD) and the TDX v${localResult.quote_version} report_data binding to SHA256(ohttp-keys), using Web Crypto, for the key and bundle that malibu.tech relayed from ${data.origin}.`
               : `Every required check passed for ${data.origin}.`,
             ...(localResult.limitations || []).map((l) => LIMITATION_TEXT[l] || l),
           ].join(' ')

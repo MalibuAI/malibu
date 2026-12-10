@@ -1,0 +1,57 @@
+name: Verify DCAP parity
+
+# The web Intel DCAP verifier (src/tdx-dcap-core.mjs) must accept and reject
+# exactly what the Go verifier in MalibuAI/malibu-core does (SPEC-054-R006).
+# This job runs the JS tests, checks that test/fixtures/dcap matches
+# malibu-core's default branch, and runs a Go/JS differential corpus. The daily
+# run catches vectors changed in malibu-core but not yet copied here.
+
+on:
+  pull_request:
+    paths:
+      - "src/tdx-dcap*.mjs"
+      - "src/verify-tee.mjs"
+      - "test/tdx-dcap.test.mjs"
+      - "test/verify-tee.test.mjs"
+      - "test/fixtures/dcap/**"
+      - "scripts/dcap-differential.mjs"
+      - ".github/workflows/verify-dcap.yml"
+  push:
+    branches: [main]
+    paths:
+      - "src/tdx-dcap*.mjs"
+      - "src/verify-tee.mjs"
+      - "test/fixtures/dcap/**"
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: MalibuAI/malibu-core
+          ref: main
+          path: core
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/verify/go.mod
+          cache: false
+      - name: JS DCAP and bundle tests
+        run: node --test test/tdx-dcap.test.mjs test/verify-tee.test.mjs
+      - name: Fixtures match malibu-core
+        run: diff core/verify/internal/tee/testdata/dcap/SHA256SUMS test/fixtures/dcap/SHA256SUMS
+      - name: Go/JS differential corpus
+        run: |
+          (cd core/verify && DCAP_DIFF_OUT="$RUNNER_TEMP/dcap-diff" go test -count=1 -run TestDCAPDifferentialCorpus ./internal/tee)
+          node scripts/dcap-differential.mjs "$RUNNER_TEMP/dcap-diff"

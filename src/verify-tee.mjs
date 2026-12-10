@@ -15,10 +15,35 @@ import {
   parseTDXQuoteBody,
   MEASUREMENT_HEX_LENGTH,
   TCB_STATUS_NOT_EVALUATED,
-  INTEL_SGX_ROOT_CA_SHA256,
 } from './tdx-dcap.mjs';
 
 export const REPORT_DATA_SIZE = 64;
+
+/** Trims ASCII whitespace only (space, tab, CR, LF), the same set as Go's trimASCII. */
+export function trimASCII(s) {
+  return s.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '');
+}
+
+const BUNDLE_KEYS = [
+  'key_id', 'ohttp_keys_sha256', 'report_data_hex', 'confinement_hash', 'model_weight_root_hash',
+  'binary_zdr_proof_sha256', 'boundary', 'ram_only_key', 'attested', 'quote', 'event_log',
+];
+
+/**
+ * Go's encoding/json matches keys case-insensitively and JSON.parse does not,
+ * so a key that differs from a bundle field only in case would read
+ * differently in the CLI and here. Both verifiers reject such bundles.
+ */
+function caseVariantKey(bundle) {
+  if (!bundle || typeof bundle !== 'object') return '';
+  for (const key of Object.keys(bundle)) {
+    // Go's EqualFold also folds U+017F (long s) to s and U+212A (Kelvin) to k.
+    const folded = key.replace(/\u017f/g, 's').toLowerCase();
+    const field = BUNDLE_KEYS.find((f) => f !== key && f === folded);
+    if (field) return `attestation JSON key "${key}" differs from field "${field}" only in case`;
+  }
+  return '';
+}
 
 /** Result statuses (same as Go): PARTIAL = every required check passed, but see limitations. */
 export const STATUS = Object.freeze({ VALID: 'VALID', PARTIAL: 'PARTIAL', INVALID: 'INVALID' });
@@ -33,7 +58,7 @@ const TDX_BODY_REPORT_DATA_OFFSET = 520;
 
 export function hexToBytes(hex) {
   if (typeof hex !== 'string') return null;
-  const clean = hex.trim().toLowerCase();
+  const clean = trimASCII(hex).toLowerCase();
   if (!clean || clean.length % 2 !== 0 || !/^[0-9a-f]+$/.test(clean)) {
     return null;
   }
@@ -93,16 +118,19 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundle, opts = {})
     expectedMROwner = '',
     expectedMROwnerConfig = '',
     nowMs = Date.now(),
+    // Tests only: verifies quotes under a test root. Production callers never set it.
+    dcapVerifyForTesting = null,
   } = opts;
 
-  const boundary = typeof bundle?.boundary === 'string' ? bundle.boundary.trim().toLowerCase() : '';
+  const boundary = typeof bundle?.boundary === 'string' ? trimASCII(bundle.boundary).toLowerCase() : '';
   const ramOnlyKey = bundle?.ram_only_key === true;
   const attested = bundle?.attested === true;
   const keyId = typeof bundle?.key_id === 'string' ? bundle.key_id : '';
-  const confinementHash = typeof bundle?.confinement_hash === 'string' ? bundle.confinement_hash.trim().toLowerCase() : '';
+  const confinementHash = typeof bundle?.confinement_hash === 'string' ? trimASCII(bundle.confinement_hash).toLowerCase() : '';
 
   const checks = [];
   const reasons = [];
+  const caseVariant = caseVariantKey(bundle);
   const pass = (name, detail) => checks.push({ name, passed: true, detail });
   const fail = (name, reason) => {
     checks.push({ name, passed: false, detail: reason });
@@ -114,6 +142,8 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundle, opts = {})
   let quoteVersion = null;
   let quoteSignatureVerified = false;
   let tdxMeasurements = null;
+  let pckRootSha256 = '';
+  let tcbStatus = '';
 
   if (!ohttpKeysBytes || ohttpKeysBytes.length === 0) {
     fail('ohttp_keys_present', 'ohttp-keys payload is empty');
@@ -155,7 +185,7 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundle, opts = {})
         pass('report_data_confinement_binding', 'zeroed (no confinement profile hash declared)');
       }
 
-      const wantConf = typeof expectedConfinementHash === 'string' ? expectedConfinementHash.trim() : '';
+      const wantConf = typeof expectedConfinementHash === 'string' ? trimASCII(expectedConfinementHash) : '';
       if (wantConf) {
         const wantBytes = hexToBytes(wantConf);
         if (!wantBytes || wantBytes.length !== 32 || !constantTimeEqual(wantBytes, rdBytes.slice(32, 64))) {
@@ -173,7 +203,7 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundle, opts = {})
         }
       }
 
-      const hasQuote = typeof bundle?.quote === 'string' && bundle.quote.trim().length > 0;
+      const hasQuote = typeof bundle?.quote === 'string' && trimASCII(bundle.quote).length > 0;
       if (attested || requireAttested || hasQuote) {
         if (!attested || !hasQuote) {
           fail('tdx_quote_present', 'TDX hardware attestation quote is missing or unattested');
@@ -183,8 +213,10 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundle, opts = {})
           if (!rawQuote) {
             fail('tdx_quote_parse', 'tdx quote is not valid hex');
           } else try {
-            const dcap = await verifyDCAPQuote(rawQuote, nowMs);
+            const dcap = await (dcapVerifyForTesting || verifyDCAPQuote)(rawQuote, nowMs);
             quoteSignatureVerified = true;
+            pckRootSha256 = dcap.rootSha256;
+            tcbStatus = TCB_STATUS_NOT_EVALUATED; // Intel PCS TCB collateral is not evaluated yet
             tdxMeasurements = dcap.measurements;
             quoteVersion = dcap.version;
             quotedRD = dcap.reportData;
@@ -227,7 +259,7 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundle, opts = {})
   ];
   const matched = new Set();
   for (const [name, field, want] of pins) {
-    if (typeof want !== 'string' || !want.trim()) continue;
+    if (typeof want !== 'string' || !trimASCII(want)) continue;
     const wantBytes = hexToBytes(want);
     if (!wantBytes || wantBytes.length * 2 !== MEASUREMENT_HEX_LENGTH) {
       fail(name, `${name} pin must be ${MEASUREMENT_HEX_LENGTH} hex characters`);
@@ -250,6 +282,8 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundle, opts = {})
     }
   }
 
+  if (caseVariant) fail('bundle_keys', caseVariant);
+
   const valid = reasons.length === 0;
   const limitations = [];
   if (valid) {
@@ -257,7 +291,7 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundle, opts = {})
       limitations.push(LIMITATION.NO_DCAP_QUOTE);
     } else {
       if (!codeIdentityPinned) limitations.push(LIMITATION.CODE_NOT_PINNED);
-      limitations.push(LIMITATION.TCB_NOT_EVALUATED); // TCB collateral is not evaluated yet
+      if (tcbStatus === TCB_STATUS_NOT_EVALUATED) limitations.push(LIMITATION.TCB_NOT_EVALUATED);
     }
   }
   return {
@@ -274,7 +308,7 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundle, opts = {})
     quote_version: quoteVersion,
     // Omitted (like Go's omitempty) unless the quote is DCAP-verified.
     ...(quoteSignatureVerified
-      ? { tdx_measurements: tdxMeasurements, pck_root_sha256: INTEL_SGX_ROOT_CA_SHA256, tcb_status: TCB_STATUS_NOT_EVALUATED }
+      ? { tdx_measurements: tdxMeasurements, pck_root_sha256: pckRootSha256, tcb_status: tcbStatus }
       : {}),
     code_identity_pinned: codeIdentityPinned,
     ...(limitations.length ? { limitations } : {}),

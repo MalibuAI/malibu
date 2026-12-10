@@ -35,23 +35,33 @@ test('verifyDCAPQuote rejects tampering in every signed region', async () => {
   const sigStart = 48 + 584 + 4;
   const certStart = sigStart + 64 + 64 + 6;
   const pemAt = new TextDecoder('latin1').decode(base).indexOf('-----BEGIN CERTIFICATE-----');
+  // Same offsets and expected codes as Go's TestVerifyDCAPQuoteRejectsTampering.
   const flips = {
-    report_data: 48 + 520,
-    mrtd: 48 + 136,
-    header: 12,
-    quote_signature: sigStart,
-    attestation_key: sigStart + 64 + 5,
-    qe_report: certStart + 10,
-    qe_report_sig: certStart + 384 + 3,
-    pck_pem: pemAt + 40,
-    tee_type: 4,
+    report_data: [48 + 520, 'quote_signature'],
+    mrtd: [48 + 136, 'quote_signature'],
+    header_qe_vendor: [12, 'qe_identity'],
+    quote_signature: [sigStart, 'quote_signature'],
+    attestation_key: [sigStart + 64 + 5, 'qe_binding'],
+    qe_report: [certStart + 10, 'qe_signature'],
+    qe_report_sig: [certStart + 384 + 3, 'qe_signature'],
+    pck_pem: [pemAt + 40, 'chain'],
+    tee_type: [4, 'parse'],
   };
-  for (const [name, off] of Object.entries(flips)) {
+  const rejectsWith = (p, code, name) =>
+    assert.rejects(p, (err) => {
+      assert.ok(err instanceof DCAPError, `${name}: ${err}`);
+      assert.equal(err.code, code, `${name}: ${err.message}`);
+      return true;
+    });
+  for (const [name, [off, code]] of Object.entries(flips)) {
     const q = base.slice();
     q[off] ^= 1;
-    await assert.rejects(verifyDCAPQuote(q, NOW), undefined, name);
+    await rejectsWith(verifyDCAPQuote(q, NOW), code, name);
   }
-  await assert.rejects(verifyDCAPQuote(base.slice(0, base.length - 10), NOW), undefined, 'truncated');
+  await rejectsWith(verifyDCAPQuote(base.slice(0, base.length - 10), NOW), 'parse', 'truncated');
+  for (const bad of [Number.NaN, '2050-01-01', Infinity]) {
+    await rejectsWith(verifyDCAPQuote(base, bad), 'chain', `now=${bad}`);
+  }
   const trailing = new Uint8Array(base.length + 1);
   trailing.set(base);
   trailing[base.length] = 1;
@@ -164,7 +174,7 @@ test('DCAP fixtures match the SHA256SUMS copied from malibu-core', async () => {
   }
 });
 
-test('only src/tdx-dcap.mjs imports the root-injectable DCAP core', () => {
+test('only src/tdx-dcap.mjs (and tests/scripts) import the root-injectable DCAP core', () => {
   const offenders = [];
   const walk = (rel) => {
     for (const e of fs.readdirSync(new URL(`../${rel}/`, import.meta.url), { withFileTypes: true })) {
@@ -176,6 +186,77 @@ test('only src/tdx-dcap.mjs imports the root-injectable DCAP core', () => {
       }
     }
   };
-  for (const dir of ['src', 'api', 'verify']) walk(dir);
+  for (const e of fs.readdirSync(new URL('../', import.meta.url), { withFileTypes: true })) {
+    if (e.isDirectory() && !['node_modules', 'dist', 'test', '.git', 'scripts'].includes(e.name)) walk(e.name);
+    else if (/\.(mjs|js|html)$/.test(e.name) && fs.readFileSync(new URL(`../${e.name}`, import.meta.url), 'utf8').includes('tdx-dcap-core')) offenders.push(e.name);
+  }
   assert.deepEqual(offenders, []);
+});
+
+// Synthetic quotes carry report_data = SHA256(SYNTH_KEYS) || 0^32 (see
+// malibu-core testdata/dcap/gen/main.go), so they bind to known key bytes.
+const SYNTH_KEYS = new TextEncoder().encode('malibu dcap synthetic ohttp-keys');
+async function syntheticBundle(file) {
+  const raw = new Uint8Array(fs.readFileSync(new URL(`./fixtures/dcap/synthetic/${file}`, import.meta.url)));
+  const sum = new Uint8Array(await crypto.subtle.digest('SHA-256', SYNTH_KEYS));
+  const rd = new Uint8Array(64);
+  rd.set(sum);
+  return {
+    raw,
+    bundle: {
+      ohttp_keys_sha256: bytesToHex(sum), report_data_hex: bytesToHex(rd), boundary: 'tee',
+      ram_only_key: true, attested: true, quote: bytesToHex(raw),
+    },
+  };
+}
+
+test('bundle verdicts with a DCAP-verified quote match Go (PARTIAL, limitations, pins)', async () => {
+  const root = await parseRoot(new Uint8Array(fs.readFileSync(new URL('./fixtures/dcap/synthetic/test_root.der', import.meta.url))));
+  const opts = { nowMs: NOW, dcapVerifyForTesting: (raw, now) => verifyDCAPQuoteWithRoot(raw, root, now) };
+  const { raw, bundle } = await syntheticBundle('good.dat');
+
+  let res = await verifyAttestationBundle(SYNTH_KEYS, bundle, opts);
+  assert.equal(res.status, 'PARTIAL', JSON.stringify(res.reasons));
+  assert.equal(res.valid, true);
+  assert.equal(res.quote_signature_verified, true);
+  assert.equal(res.code_identity_pinned, false);
+  assert.deepEqual(res.limitations, ['code_identity_not_pinned', 'tcb_not_evaluated']);
+  assert.equal(res.tcb_status, 'not_evaluated');
+
+  const m = res.tdx_measurements;
+  const pinned = { ...opts, expectedMRTD: m.mrtd, expectedRTMR: [m.rtmr0, m.rtmr1, m.rtmr2, m.rtmr3] };
+  res = await verifyAttestationBundle(SYNTH_KEYS, bundle, pinned);
+  assert.equal(res.status, 'PARTIAL');
+  assert.equal(res.code_identity_pinned, true);
+  assert.deepEqual(res.limitations, ['tcb_not_evaluated']);
+
+  res = await verifyAttestationBundle(SYNTH_KEYS, bundle, { ...pinned, expectedRTMR: [m.rtmr0, m.rtmr1, '00'.repeat(48), m.rtmr3] });
+  assert.equal(res.status, 'INVALID');
+  assert.equal(res.code_identity_pinned, false);
+
+  const tampered = raw.slice();
+  tampered[48 + 136] ^= 1;
+  res = await verifyAttestationBundle(SYNTH_KEYS, { ...bundle, quote: bytesToHex(tampered) }, opts);
+  assert.equal(res.status, 'INVALID');
+  assert.equal(res.quote_signature_verified, false);
+
+  const debug = await syntheticBundle('td_debug.dat');
+  res = await verifyAttestationBundle(SYNTH_KEYS, debug.bundle, opts);
+  assert.equal(res.status, 'INVALID');
+});
+
+test('bundle fields trim ASCII whitespace only, and case-variant keys are rejected (as in Go)', async () => {
+  const { bundle } = await syntheticBundle('good.dat');
+  const opts = { requireQuoteSignature: false, nowMs: NOW };
+  let res = await verifyAttestationBundle(SYNTH_KEYS, { ...bundle, report_data_hex: ` \t${bundle.report_data_hex}\r\n` }, opts);
+  assert.equal(res.valid, true, JSON.stringify(res.reasons));
+  for (const ws of ['\ufeff', '\u0085']) {
+    res = await verifyAttestationBundle(SYNTH_KEYS, { ...bundle, report_data_hex: ws + bundle.report_data_hex }, opts);
+    assert.equal(res.status, 'INVALID', JSON.stringify(ws));
+  }
+  for (const extra of [{ Boundary: 'none' }, { ATTESTED: false }, { Quote: '00' }, { ohttp_key\u017f_sha256: '' }]) {
+    res = await verifyAttestationBundle(SYNTH_KEYS, { ...bundle, ...extra }, opts);
+    assert.equal(res.status, 'INVALID', Object.keys(extra)[0]);
+    assert.ok(res.checks.some((c) => c.name === 'bundle_keys' && !c.passed));
+  }
 });
