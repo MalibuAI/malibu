@@ -139,9 +139,9 @@ After merge, delete the remote branch and sync local `main`.
     PRs from forks, bots (Dependabot, automation, PRs opened with `GITHUB_TOKEN`), or authors without write access
     are never reviewed automatically and always need this dispatch; drafts are skipped until ready. A head shared
     with another open PR needs the other PR closed first. Editing the description does not re-run the review.
-    Two `error` results in a row on the same head count as a reviewer outage (break-glass); so does downtime of
-    the model API the reviewer uses. Never use "Re-run jobs" on these workflows (re-runs are refused); dispatch.
-    If someone without write access opened a PR from your branch first, close it, then open your own.
+    Two "review did not finish" or "did not confirm its verdict" `error` results in a row on the same head count as
+    a reviewer outage (break-glass); so does downtime of the model API the reviewer uses. Never use "Re-run jobs" on these workflows (re-runs are refused); dispatch.
+    If someone without write access opens a PR from your branch (before or after you), close it, then dispatch.
   - **A `failure` you believe is wrong:** fix it in a new commit, or add public-safe evidence to the description and
     dispatch once with `-f force=true`. At most one forced re-review per head; if the finding comes back or you
     still disagree, it goes to break-glass with a hand review. Never re-roll the reviewer until it passes. A finding
