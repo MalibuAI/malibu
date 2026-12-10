@@ -6,6 +6,7 @@ import {
 } from '../api.js';
 import { invalidLocalKeyRecovery, clearFailedRecovery } from '../credential-state.mjs';
 import { mountPlansBanner } from '../plans-banner.mjs';
+import { evaluateUpgradePromptState, renderUpgradePromptHtml } from './upgrade-prompt.mjs';
 import { modelDisplayName } from '../../j/network-routability.mjs';
 
 export const title = 'Home';
@@ -146,7 +147,8 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
     <div data-content class="empty">Loading…</div>`;
 
   const el = root.querySelector('[data-content]');
-  const disposeBanner = mountPlansBanner(root.querySelector('[data-plans-banner-slot]'), {
+  const bannerSlot = root.querySelector('[data-plans-banner-slot]');
+  const disposeBanner = mountPlansBanner(bannerSlot, {
     isSignedIn: () => authMode() === 'key',
     fetchPlan: getMyPlan,
   });
@@ -279,11 +281,12 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
     }
 
     try {
-      const [usage, balance, stake, rateCard] = await Promise.all([
+      const [usage, balance, stake, rateCard, planData] = await Promise.all([
         getUsage(period),
         getBalance().catch(() => null),
         getStake().catch(() => null),
         getRateCard().catch(() => null),
+        getMyPlan().catch(() => null),
       ]);
 
       const models = Array.isArray(usage?.models) ? usage.models : [];
@@ -319,9 +322,23 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
       const series = buildChartSeries(recent, period, metric, rateCard);
 
       const avail = Number(balance?.available);
+      const creditBal = Number(balance?.credit_balance);
+      const totalAvailUsd = Number.isFinite(avail)
+        ? (Number.isFinite(creditBal) ? avail + creditBal : avail)
+        : (Number.isFinite(creditBal) ? creditBal : null);
       const held = Number(balance?.held);
       const spent = Number(balance?.spent);
       const stakeAllowance = stake?.daily_tokens_limit ?? stake?.allowance ?? stake?.daily_allowance ?? null;
+      const upgradeState = evaluateUpgradePromptState({
+        availableUsd: totalAvailUsd,
+        quotaPercent: pct,
+        dailyTokensLimit: limit,
+        planData,
+      });
+      if (upgradeState.show && bannerSlot) {
+        bannerSlot.innerHTML = '';
+      }
+      const upgradePromptHtml = renderUpgradePromptHtml(upgradeState, { surface: 'home', esc });
 
       el.className = '';
       el.innerHTML = `
@@ -382,6 +399,8 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
               <div class="hint" style="font-size:11.5px;margin:6px 0 0;">Pay-as-you-go accounts bill strictly from your Base USDC / credit balance with zero daily free grant.</div>`}
               ${stakeAllowance != null ? `<div class="hint" style="font-size:11.5px;margin:6px 0 0;color:#FFC629;">$MALIBU stake allowance: +${formatTokenCount(Number(stakeAllowance) || 0)}/day</div>` : ''}
             </div>
+
+            ${upgradePromptHtml}
 
             <div class="pay-rails-strip">
               <span class="pay-rail-pill live">● USDC Base x402</span>

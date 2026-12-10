@@ -10,6 +10,8 @@ import {
   getMyPlan,
   getPayoutSummary,
   getStake,
+  getUsage,
+  quotaPct,
   requestUSDCWithdrawal,
   saveKey,
   submitDepositTx,
@@ -34,6 +36,7 @@ import {
   normalizeWalletError,
   usdcToUnits,
 } from './balance-helpers.mjs';
+import { evaluateUpgradePromptState, renderUpgradePromptHtml } from './upgrade-prompt.mjs';
 
 export const title = 'Billing';
 
@@ -169,6 +172,8 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         <div class="hint" data-usdc-hint>Spent in order: credit, then USDC.</div>
       </div>
     </div>
+
+    <div data-billing-upgrade-slot></div>
 
     <section class="panel wholesale-pass-panel" data-pass-panel hidden aria-labelledby="pass-title">
       <div class="billing-col-head">
@@ -348,6 +353,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   let lastBalance = null;
   let lastSummary = null;
   let lastPlan = null;
+  let lastUsage = null;
   let activeAddressIntent = null;
   let pendingWithdrawAmount = '';
   let planInFlight = false;
@@ -493,7 +499,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       badge.textContent = `${activeTierId} · Active`;
       badge.className = 'badge pro';
     } else {
-      badge.textContent = 'No active pass';
+      badge.textContent = 'No active plan';
       badge.className = 'badge';
     }
 
@@ -528,7 +534,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       const ctaLabel = current
         ? 'Active'
         : lowerTier
-          ? 'Included in active pass'
+          ? 'Included in active plan'
           : isActive && tier.priceUsd > activePrice
             ? `Upgrade ($${tier.priceUsd} / 30d)`
             : `Activate ($${tier.priceUsd} / 30d)`;
@@ -663,16 +669,39 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     }
   }
 
+  function paintBillingUpgradePrompt() {
+    const slot = el('billing-upgrade-slot');
+    if (!slot) return;
+    const creditVal = Number(lastBalance?.credit_balance ?? 0);
+    const usdcVal = Number(lastBalance?.usdc_available ?? lastBalance?.available);
+    const totalAvail = Number.isFinite(usdcVal)
+      ? (Number.isFinite(creditVal) ? creditVal + usdcVal : usdcVal)
+      : null;
+    const q = lastUsage?.quota || {};
+    const limit = Number(q.daily_tokens_limit) || 0;
+    const pct = limit > 0 ? quotaPct(lastUsage) : 0;
+    const state = evaluateUpgradePromptState({
+      availableUsd: totalAvail,
+      quotaPercent: pct,
+      dailyTokensLimit: limit,
+      planData: lastPlan,
+    });
+    slot.innerHTML = renderUpgradePromptHtml(state, { surface: 'billing', esc });
+  }
+
   async function refreshAll() {
-    const [balRes, sumRes, stakeRes, planRes] = await Promise.allSettled([
+    const [balRes, sumRes, stakeRes, planRes, usageRes] = await Promise.allSettled([
       getBalance(),
       getPayoutSummary(),
       getStake(),
       getMyPlan(),
+      getUsage('today'),
     ]);
     if (closed) return;
     if (balRes.status === 'fulfilled') paintBalance(balRes.value);
     else sayDeposit(balRes.reason?.message || 'Could not load Base USDC balance.', true);
+
+    if (usageRes.status === 'fulfilled') lastUsage = usageRes.value;
 
     if (sumRes.status === 'fulfilled') paintSummary(sumRes.value);
     else sayWithdraw(sumRes.reason?.message || 'Could not load payout eligibility.', true);
@@ -716,6 +745,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     } else if (!lastPlan) {
       paintPlan({ unavailable: true });
     }
+    paintBillingUpgradePrompt();
   }
 
   async function sendFromWallet() {
@@ -934,6 +964,19 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     }
     if (e.target.closest('[data-fill-max]') && lastSummary) {
       withdrawInput.value = formatUsdAmount(lastSummary.total_withdrawable_usdc || 0);
+      return;
+    }
+    if (e.target.closest('[data-upgrade-pick-builder]')) {
+      const builderBtn = root.querySelector('[data-pass-subscribe="builder"]');
+      const passPanel = el('pass-panel');
+      if (passPanel && !passPanel.hidden) {
+        passPanel.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+      }
+      if (builderBtn && !builderBtn.disabled) {
+        builderBtn.click();
+      } else {
+        window.location.assign('/plans/');
+      }
       return;
     }
     const subBtn = e.target.closest('[data-pass-subscribe]');

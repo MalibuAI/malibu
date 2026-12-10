@@ -1008,9 +1008,164 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   flex-wrap: wrap;
 }
 
-/* Wholesale Pass section in Console Billing */
+/* Malibu Plans section in Console Billing */
 .wholesale-pass-panel {
   margin-top: 16px;
+}
+
+/* Console Activity: status filter counts, per-model breakdown, 402 callout, & upgrade prompts */
+.seg-count {
+  display: inline-block;
+  margin-inline-start: 4px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(250, 251, 255, 0.1);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.badge.err {
+  background: rgba(247, 107, 87, 0.16);
+  color: #F76B57;
+  border: 1px solid rgba(247, 107, 87, 0.36);
+}
+
+.activity-breakdown {
+  margin-bottom: 14px;
+}
+
+.activity-breakdown-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-bottom: 10px;
+}
+
+.activity-breakdown-totals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: rgba(250, 251, 255, 0.78);
+  font-variant-numeric: tabular-nums;
+}
+
+.activity-breakdown-totals strong {
+  color: #FAFBFF;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.activity-model-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.activity-model-card {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #0C3A45;
+  border: 1px solid rgba(250, 251, 255, 0.08);
+  min-width: 0;
+}
+
+.activity-model-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.activity-model-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #FAFBFF;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.activity-model-spend {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #FFC629;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.activity-model-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 11.5px;
+  color: rgba(250, 251, 255, 0.68);
+  font-variant-numeric: tabular-nums;
+}
+
+.activity-err-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(247, 107, 87, 0.16);
+  border: 1px solid rgba(247, 107, 87, 0.36);
+  color: #F76B57;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.activity-402-callout,
+.upgrade-callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #0A2F38;
+  border: 1px solid rgba(247, 107, 87, 0.42);
+}
+
+.activity-402-copy,
+.upgrade-callout-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.activity-402-copy strong,
+.upgrade-callout-copy strong {
+  font-size: 13px;
+  color: #FAFBFF;
+}
+
+.activity-402-copy span,
+.upgrade-callout-copy p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: rgba(250, 251, 255, 0.78);
+}
+
+.activity-402-actions,
+.upgrade-callout-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 .pass-meta-row {
   display: flex;

@@ -1,17 +1,20 @@
 import {
   buildPricingCatalog,
+  consoleTryHref,
   escapeHtml,
   findCatalogItemBySlug,
-  isConsoleRoutable,
   macFitLabel,
   modelFamilyBadge,
   modelPageHref,
+  renderPublicCapabilityBadgesHtml,
   snippets,
 } from './models-data.mjs';
+import { formatContextWindow, normalizeReasoningEfforts } from '../console/catalog-helpers.mjs';
 
 const ROUTABILITY_URL = '/v1/stats/routability';
 const ROUTER_STATS_URL = '/v1/stats/router.json';
 const RATE_CARD_URL = '/v1/rate-card';
+const LIVE_MODELS_URL = '/v1/models';
 
 async function getJson(url) {
   const res = await fetch(url, { cache: 'no-store' });
@@ -112,9 +115,13 @@ function renderNotFound(root, slug) {
 function renderDetail(root, item, allItems) {
   document.title = `${item.name} · Pricing & API · Malibu`;
   const badge = modelFamilyBadge(item);
-  const consoleOk = isConsoleRoutable(item);
-  const consoleHref = `/console/?model=${encodeURIComponent(item.serveId || item.id)}`;
+  const isTextModel = (item.modality || 'text') === 'text';
+  const consoleHref = consoleTryHref(item);
   const snips = snippets(item.id);
+  const ctxTokens = item.liveCaps?.contextLength || item.maxContextTokens || 0;
+  const maxOutTokens = item.liveCaps?.maxOutputTokens || item.maxOutputTokens || 0;
+  const reasoningEfforts = normalizeReasoningEfforts(item.liveCaps?.supportedReasoningEfforts);
+  const capsBadgesHtml = renderPublicCapabilityBadgesHtml(item, { detailed: true });
   const poolLabel = item.source === 'apple_silicon'
     ? 'Apple Silicon MLX'
     : (item.tee ? 'NVIDIA TEE' : 'Malibu Router');
@@ -159,9 +166,10 @@ function renderDetail(root, item, allItems) {
               ${item.price?.discountPct > 0 ? `<span class="pricing-discount-sale">${item.price.discountPct}% off</span>` : ''}
             </div>
             <h1>${escapeHtml(item.name)}</h1>
-            <button type="button" class="pricing-id-copy" data-copy-text="${escapeHtml(item.id)}" aria-label="Copy Request ID ${escapeHtml(item.id)}" title="Click to copy model ID">
-              <code class="pricing-id-code" style="color:#FFC629;font-size:13px;">${escapeHtml(item.id)}</code>${copyIconSvg()}<span class="pricing-copied-tag" data-copy-label>Click to copy</span>
+            <button type="button" class="pricing-id-copy" data-copy-text="${escapeHtml(item.id)}" aria-label="Copy model ID ${escapeHtml(item.id)}" title="Click to copy model ID">
+              <code class="pricing-id-code" style="color:#FFC629;font-size:13px;">${escapeHtml(item.id)}</code>${copyIconSvg()}<span class="pricing-copied-tag" data-copy-label>Copy model ID</span>
             </button>
+            <div class="model-detail-caps-bar" aria-label="Model capabilities and token limits">${capsBadgesHtml}</div>
           </div>
         </div>
       </div>
@@ -169,8 +177,8 @@ function renderDetail(root, item, allItems) {
       <p class="model-detail-summary">${escapeHtml(item.summary || 'Open-weight model available through the unified OpenAI-compatible Malibu API.')}</p>
 
       <div class="model-detail-actions">
-        ${consoleOk ? `<a class="home-btn home-btn-primary" href="${escapeHtml(consoleHref)}">Chat in Console →</a>` : ''}
-        <a class="home-btn ${consoleOk ? 'home-btn-ghost' : 'home-btn-primary'}" href="/console/keys/">Get API key →</a>
+        ${isTextModel ? `<a class="home-btn home-btn-primary" href="${escapeHtml(consoleHref)}">Try in Console →</a>` : ''}
+        <a class="home-btn ${isTextModel ? 'home-btn-ghost' : 'home-btn-primary'}" href="/console/keys/">Get API key →</a>
         <a class="home-btn home-btn-ghost" href="/console/?view=balance">Add USDC credits →</a>
         ${item.source === 'apple_silicon' ? '<a class="home-btn home-btn-ghost" href="/host/">Run local on Mac →</a>' : ''}
       </div>
@@ -193,9 +201,9 @@ function renderDetail(root, item, allItems) {
         <div class="model-detail-stat-sub">With <code>X-MacProvider-Conversation</code></div>
       </div>
       <div class="model-detail-stat">
-        <div class="model-detail-stat-lbl">Context Window</div>
-        <div class="model-detail-stat-val">${escapeHtml(item.maxContextTokens ? compactNum(item.maxContextTokens) : '—')}</div>
-        <div class="model-detail-stat-sub">${escapeHtml(item.capabilities?.join(' · ') || 'chat')}</div>
+        <div class="model-detail-stat-lbl">Context &amp; Output</div>
+        <div class="model-detail-stat-val">${escapeHtml(ctxTokens ? formatContextWindow(ctxTokens) : '—')}</div>
+        <div class="model-detail-stat-sub">${escapeHtml(maxOutTokens ? `Max output: ${formatContextWindow(maxOutTokens)} tokens` : (item.capabilities?.join(' · ') || 'chat'))}${reasoningEfforts.length ? ` · Efforts: ${escapeHtml(reasoningEfforts.join(', '))}` : ''}</div>
       </div>
       <div class="model-detail-stat">
         <div class="model-detail-stat-lbl">Routing Pool</div>
@@ -400,13 +408,14 @@ async function init() {
   const initialMatch = findCatalogItemBySlug(initialItems, slug);
   if (initialMatch) renderDetail(root, initialMatch, initialItems);
 
-  const [routability, routerStats, rateCard] = await Promise.all([
+  const [routability, routerStats, rateCard, liveModels] = await Promise.all([
     getJson(ROUTABILITY_URL).catch(() => null),
     getJson(ROUTER_STATS_URL).catch(() => null),
     getJson(RATE_CARD_URL).catch(() => null),
+    getJson(LIVE_MODELS_URL).catch(() => null),
   ]);
 
-  const items = buildPricingCatalog({ routability, routerStats, rateCard });
+  const items = buildPricingCatalog({ routability, routerStats, rateCard, liveModels });
   const match = findCatalogItemBySlug(items, slug);
   if (!match) {
     renderNotFound(root, slug);

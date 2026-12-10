@@ -31,7 +31,7 @@ import {
   hostFitSourceText,
   renderHostFitResults,
 } from '../j/host-fit-render.mjs';
-import { DEFAULT_ROUTER_STATS_URL, mergeRouterStats } from '../src/network-router.mjs';
+import { DEFAULT_LIVE_MODELS_URL, DEFAULT_ROUTER_STATS_URL, mergeRouterStats } from '../src/network-router.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SNAPSHOT_PATH = join(root, 'src', 'data', 'live-snapshot.json');
@@ -42,6 +42,7 @@ const FEEDS = {
   rateCard: `${API}/v1/rate-card`,
 };
 const ROUTER_STATS_URL = process.env.VITE_MALIBU_ROUTER_STATS_URL || DEFAULT_ROUTER_STATS_URL;
+const LIVE_MODELS_URL = process.env.VITE_MALIBU_LIVE_MODELS_URL || DEFAULT_LIVE_MODELS_URL;
 // Default profile the /host fit preview shows before the visitor's Mac is
 // detected; matches the page's preselected options.
 const HOST_DEFAULT_PROFILE = { chip: 'Apple Silicon', ramGb: 16 };
@@ -93,6 +94,19 @@ export async function loadLiveData({ timeoutMs = 15000, offline = process.env.MA
   } else {
     data.routerStats = snapshot.routerStats || null;
     sources.routerStats = 'snapshot';
+  }
+  if (!offline && LIVE_MODELS_URL) {
+    try {
+      data.liveModels = await fetchJson(LIVE_MODELS_URL, timeoutMs);
+      sources.liveModels = 'live';
+    } catch (err) {
+      console.warn(`[prerender-live] liveModels: ${err.message}; continuing without live /v1/models metadata`);
+      data.liveModels = snapshot.liveModels || null;
+      sources.liveModels = 'snapshot';
+    }
+  } else {
+    data.liveModels = snapshot.liveModels || null;
+    sources.liveModels = 'snapshot';
   }
   data.sources = sources;
   return data;
@@ -151,11 +165,11 @@ function asOfText(feed, source) {
 
 export function transformLiveHtml(html, data) {
   if (!html.includes('<!--live:') && !html.includes('data-metric=')) return html;
-  const { routability, rateCard, overview, routerStats = null, sources = {} } = data;
+  const { routability, rateCard, overview, routerStats = null, liveModels = null, sources = {} } = data;
   let out = html;
-  out = replaceRegion(out, 'home-models', renderHomeModelRows(routability, rateCard, routerStats));
-  out = replaceRegion(out, 'pricing-rows', renderPricingTable(routability, rateCard, routerStats));
-  out = replaceRegion(out, 'model-cards', renderModelCards(routability, rateCard, routerStats));
+  out = replaceRegion(out, 'home-models', renderHomeModelRows(routability, rateCard, routerStats, liveModels));
+  out = replaceRegion(out, 'pricing-rows', renderPricingTable(routability, rateCard, routerStats, liveModels));
+  out = replaceRegion(out, 'model-cards', renderModelCards(routability, rateCard, routerStats, liveModels));
   out = replaceRegion(out, 'models-asof', escapeHtml(asOfText(routability, sources.routability)));
   const modelId = snippetModelId(routability, routerStats);
   out = replaceRegion(out, 'dev-snippets', renderSnippetPanels(modelId));

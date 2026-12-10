@@ -192,6 +192,10 @@ export default defineConfig({
         target: 'https://api.malibu.tech',
         changeOrigin: true,
       },
+      '/v1/models': {
+        target: 'https://api.malibu.tech',
+        changeOrigin: true,
+      },
     },
   },
   build: {

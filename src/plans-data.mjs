@@ -154,7 +154,7 @@ export function blendedRatePerMillion(rates, workload) {
 }
 
 /**
- * Pure calculator for Malibu Wholesale Pass token power vs Boundless PAYG.
+ * Pure calculator for Malibu Plans token power vs Boundless PAYG.
  */
 export function computeTokenPower({
   tierId = 'builder',

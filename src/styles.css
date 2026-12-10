@@ -6780,6 +6780,106 @@ body.has-news-banner .legal-hero {
   font-weight: 500;
 }
 
+.pricing-cell-caps {
+  text-align: right;
+  max-width: 280px;
+}
+
+.pub-cap-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.model-card .pub-cap-list,
+.model-detail-caps-bar .pub-cap-list {
+  justify-content: flex-start;
+}
+
+.model-detail-caps-bar {
+  margin-top: 10px;
+}
+
+.model-limits-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.pub-cap-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(250, 251, 255, 0.16);
+  background: rgba(250, 251, 255, 0.05);
+  color: rgba(250, 251, 255, 0.86);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.pub-cap-pill--ctx {
+  border-color: rgba(75, 187, 208, 0.36);
+  background: rgba(75, 187, 208, 0.1);
+  color: #4BBBD0;
+}
+
+.pub-cap-pill--out {
+  border-color: rgba(250, 251, 255, 0.18);
+  color: rgba(250, 251, 255, 0.8);
+}
+
+.pub-cap-pill--vision {
+  border-color: rgba(96, 171, 154, 0.42);
+  background: rgba(96, 171, 154, 0.12);
+  color: #87CEB5;
+}
+
+.pub-cap-pill--tools {
+  border-color: rgba(255, 198, 41, 0.34);
+  background: rgba(255, 198, 41, 0.09);
+  color: #FFC629;
+}
+
+.pub-cap-pill--custom {
+  border-color: rgba(247, 107, 87, 0.4);
+  background: rgba(247, 107, 87, 0.11);
+  color: #F76B57;
+}
+
+.pub-cap-pill--reasoning {
+  border-color: rgba(75, 187, 208, 0.32);
+  background: rgba(20, 58, 69, 0.85);
+  color: #FAFBFF;
+}
+
+.pricing-console-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  margin-inline-end: 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(247, 107, 87, 0.45);
+  background: rgba(247, 107, 87, 0.12);
+  color: #FAFBFF;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 140ms ease-out, border-color 140ms ease-out;
+}
+
+.pricing-console-link:hover,
+.pricing-console-link:focus-visible {
+  background: #F76B57;
+  border-color: #F76B57;
+  color: #101D29;
+}
+
 /* ============ CANONICAL PACIFIC NIGHT FOOTER ============ */
 .site-footer {
   position: relative;
