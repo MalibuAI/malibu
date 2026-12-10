@@ -1,6 +1,6 @@
 import { buildSdkSnippet, DEFAULT_MODEL } from '../agent.js';
 import { loadKey } from '../api.js';
-import { mountAgentSnippetsPanel } from '../keys-snippets.mjs';
+import { mountAgentSnippetsPanel, mountGatewayMigrationPanel, renderAgentSetupCardHtml } from '../keys-snippets.mjs';
 
 export const title = 'Agent SDK';
 
@@ -13,7 +13,9 @@ export function mount(root, { navigate, esc, toast }) {
 
   root.innerHTML = `
     <p class="sub">Malibu exposes OpenAI-compatible (/v1/chat/completions, /v1/responses) and Anthropic (/v1/messages) APIs with tool calling (SPEC-018).</p>
+    ${typeof renderAgentSetupCardHtml === 'function' ? renderAgentSetupCardHtml() : ''}
     <div data-quickstart-slot></div>
+    <div data-migration-slot></div>
     <div class="panel">
       <h2>Agent-readable onboarding</h2>
       <p class="hint">Point your coding agent at <a href="https://get.malibu.tech/skill.md"><code>https://get.malibu.tech/skill.md</code></a>. It can install the provider CLI, check status, recover a broken setup, update or uninstall, and connect this SDK.</p>
@@ -60,6 +62,10 @@ export function mount(root, { navigate, esc, toast }) {
       })
     : () => {};
 
+  const disposeMigration = typeof mountGatewayMigrationPanel === 'function'
+    ? mountGatewayMigrationPanel(root.querySelector('[data-migration-slot]'), { esc, toast })
+    : () => {};
+
   const onCopy = async () => {
     try {
       await navigator.clipboard.writeText(snippet);
@@ -89,6 +95,7 @@ export function mount(root, { navigate, esc, toast }) {
 
   return () => {
     disposeQuickstart();
+    disposeMigration();
     root.removeEventListener('click', onClick);
   };
 }
