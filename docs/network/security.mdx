@@ -17,7 +17,7 @@ Confidential TEE routes run inference inside hardware-attested **Intel TDX and N
 Malibu tracks the next hardening milestones for this tier openly in `MalibuAI/malibu-core`:
 
 * **Merged (pending live TDX cutover):** RFC 9458 EHBP (`DHKEM(X25519, HKDF-SHA256)` + `AES-256-GCM`), Confined ZDR Tier 1 (RAM-only TDX-bound HPKE keys, Go `clear()` zeroization, Linux seccomp/Landlock/`prctl`, macOS Seatbelt `(vnode-type SOCKET)`), Confined ZDR Tier 2 (exhaustive BFS formal proofs + reproducible builds), `malibu-verify tee`, and [malibu.tech/verify](https://malibu.tech/verify/). See [Confined ZDR & EHBP](/network/confined-zdr).
-* **Planned:** Live Intel TDX enclave cutover on `api.malibu.tech`, full Intel DCAP ECDSA-P256 / PCK certificate chain verification in `/verify/` and `malibu-verify tee`, GPU-TEE `dm-verity` weights (`#18`), and Tier 3 binary-level ZDR (`#15`).
+* **Planned:** Live Intel TDX enclave cutover on `api.malibu.tech`, Intel PCS TCB level and PCK revocation evaluation in `/verify/` and `malibu-verify tee` (Intel DCAP quote signature and PCK chain verification is merged), GPU-TEE `dm-verity` weights (`#18`), and Tier 3 binary-level ZDR (`#15`).
 
 Use TEE-labeled routes when your workload requires hardware-isolated inference and zero-data-retention routing.
 

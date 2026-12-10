@@ -12,7 +12,7 @@ icon: list
 
 ### Intel DCAP quote verification on `/verify/` (10 December 2026)
 
-- **Intel DCAP TDX quote verification.** The [Public Verification Center](https://malibu.tech/verify/) and `/api/tee-attestation` now verify Intel TDX v4/v5 quotes against Intel DCAP: the PCK certificate chain to a pinned Intel SGX Root CA, Intel's TD Quoting Enclave identity, the attestation-key binding, the quote signature, and that the TD is not a debug TD. Verified MRTD and RTMR0&ndash;3 values are shown, and the offline form accepts MRTD and RTMR pins. Verification fails closed by default. TCB level and PCK revocation are not evaluated (`tcb_status: not_evaluated`). The same checks are in the `malibu-verify tee` source in MalibuAI/malibu-core; see [CLI: `malibu-verify`](/cli/malibu-verify).
+- **Intel DCAP TDX quote verification.** The [Public Verification Center](https://malibu.tech/verify/) and `/api/tee-attestation` now verify Intel TDX v4/v5 quotes against Intel DCAP: the PCK certificate chain to a pinned Intel SGX Root CA, Intel's TD Quoting Enclave identity, the attestation-key binding, the quote signature, and that the TD is not a debug TD. Verified MRTD and RTMR0&ndash;3 values are shown, and the offline form accepts MRTD and RTMR pins. Verification fails closed by default. TCB level and PCK revocation are not evaluated (`tcb_status: not_evaluated`). Results without pinned MRTD/RTMR0&ndash;3 values or TCB evaluation are reported as `PARTIAL` with explicit limitations, never as a plain pass. The same checks are in the `tee` verifier source (`verify/`) in MalibuAI/malibu-core; see [CLI: `malibu-verify`](/cli/malibu-verify).
 
 ### Uncensored & private AI router, billing, and docs IA (8 December 2026)
 

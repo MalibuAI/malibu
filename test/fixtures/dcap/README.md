@@ -14,7 +14,7 @@ License 2.0; the license text is in `LICENSE-APACHE-2.0`. The Intel
 certificates inside the quotes are included as Intel published them.
 
 Each quote carries its own PCK certificate chain, which ends at the Intel SGX
-Root CA pinned in `src/tdx-dcap.mjs`.
+Root CA pinned in `src/tdx-dcap-core.mjs`.
 
 The upstream v4 file ends with a 39-byte non-zero test marker after the quote's
 signature data. Verifiers reject the file as shipped (unsigned trailing data);
@@ -29,7 +29,7 @@ the tests trim it to its signed length before checking that it verifies. See
 quotes cannot: Intel TD Quoting Enclave identity, debug TDs, SEAM attributes,
 and the exact PCK chain shape. The test CA is only trusted through test-only
 entry points; production verifiers trust only the pinned Intel root, so every
-synthetic quote fails against it. They are generated in MalibuAI/malibu-core (`verify/internal/tee/testdata/dcap/gen/main.go`) and copied here unchanged; regenerate there, from `verify/internal/tee`, with:
+synthetic quote fails against it. Regenerate from `verify/internal/tee` with:
 
 ```bash
 go run testdata/dcap/gen/main.go
@@ -37,10 +37,33 @@ go run testdata/dcap/gen/main.go
 
 Regeneration creates new keys, so all synthetic files change together.
 
+## Adversarial quotes
+
+`adversarial/*.dat` are hand-built quotes signed under a second throwaway test
+root (`adversarial/root.der`). They cover DER, X.509 and PEM edge cases that a
+general-purpose certificate library would build or accept differently:
+non-minimal encodings, versions, critical extensions, name and time formats,
+compressed keys, trailing data, and PEM framing. Regenerate from
+`verify/internal/tee` in MalibuAI/malibu-core with:
+
+```bash
+go run testdata/dcap/gen/adversarial/main.go
+```
+
 ## Shared manifest
 
-`vectors.json` lists every vector with its expected outcome and stable error
-code. This file is a copy of `verify/internal/tee/testdata/dcap/vectors.json` in
-MalibuAI/malibu-core. `test/tdx-dcap.test.mjs` here and
-`verify/internal/tee/dcap_test.go:TestDCAPSharedVectors` there both run it, so
-the two verifiers must agree on every entry.
+`vectors.json` lists every vector with its root, an optional single-byte
+`flip`, and the expected outcome and stable error code. The Go tests
+(`dcap_test.go:TestDCAPSharedVectors`) and the JavaScript tests in
+MalibuAI/malibu (`test/tdx-dcap.test.mjs`) both run it, so the two verifiers
+must agree on every entry.
+
+`SHA256SUMS` lists every vector file and the manifest. After regenerating or
+editing any of them, rebuild it from this directory with:
+
+```bash
+find . -type f \( -name '*.dat' -o -name '*.der' -o -name 'vectors.json' \) | sed 's|^\./||' | LC_ALL=C sort | xargs shasum -a 256 > SHA256SUMS
+```
+
+This directory is that copy: after a change in malibu-core, copy `synthetic/`, `adversarial/`, `vectors.json` and `SHA256SUMS` to
+`test/fixtures/dcap/` here. Both test suites check the sums.

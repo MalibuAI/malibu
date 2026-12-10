@@ -58,7 +58,9 @@ test('verifyAttestationBundle passes valid TDX v4 and v5 bundles with confinemen
       requireQuoteSignature: false,
     });
     assert.equal(res.valid, true, `expected valid for TDX v${ver}: ${JSON.stringify(res)}`);
-    assert.equal(res.status, 'VALID');
+    // Unsigned synthetic quote: every required check passes, but no hardware attestation.
+    assert.equal(res.status, 'PARTIAL');
+    assert.deepEqual(res.limitations, ['quote_not_dcap_verified']);
     assert.equal(res.quote_signature_verified, false);
     assert.equal(res.quote_version, ver);
   }
@@ -137,4 +139,31 @@ test('api/tee-attestation rejects non-GET methods with 405', async () => {
   assert.equal(res.statusCode, 405);
   assert.equal(headers.Allow, 'GET');
   assert.deepEqual(JSON.parse(body), { error: 'method_not_allowed' });
+});
+
+test('requireAttested=false accepts an unattested proxy bundle without a quote (PARTIAL)', async () => {
+  const keys = new Uint8Array([7, 7, 7]);
+  const sum = new Uint8Array(await crypto.subtle.digest('SHA-256', keys));
+  const rd = new Uint8Array(64);
+  rd.set(sum);
+  const res = await verifyAttestationBundle(keys, {
+    ohttp_keys_sha256: bytesToHex(sum),
+    report_data_hex: bytesToHex(rd),
+    boundary: 'proxy',
+  }, { requireAttested: false, requireRAMOnlyKey: false });
+  assert.equal(res.valid, true, JSON.stringify(res));
+  assert.equal(res.status, 'PARTIAL');
+  assert.deepEqual(res.limitations, ['quote_not_dcap_verified']);
+  assert.equal(res.checks.some((c) => c.name === 'tdx_quote_present'), false);
+});
+
+test('invalid quote hex records only tdx_quote_parse (same checks as Go)', async () => {
+  const keys = new Uint8Array([1]);
+  const sum = new Uint8Array(await crypto.subtle.digest('SHA-256', keys));
+  const rd = new Uint8Array(64);
+  rd.set(sum);
+  const res = await verifyAttestationBundle(keys, {
+    ohttp_keys_sha256: bytesToHex(sum), report_data_hex: bytesToHex(rd), boundary: 'tee', attested: true, ram_only_key: true, quote: 'zz',
+  });
+  assert.deepEqual(res.checks.filter((c) => c.name.startsWith('tdx_quote')).map((c) => c.name), ['tdx_quote_parse']);
 });

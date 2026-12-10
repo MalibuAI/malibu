@@ -2,14 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-import {
-  verifyDCAPQuote,
-  verifyDCAPQuoteWithTestRootForTesting,
-  verifyPCKChain,
-  parseTDXQuote,
-  DCAPError,
-  INTEL_SGX_ROOT_CA_SHA256,
-} from '../src/tdx-dcap.mjs';
+import { verifyDCAPQuote, verifyPCKChain, parseTDXQuote, DCAPError, INTEL_SGX_ROOT_CA_SHA256 } from '../src/tdx-dcap.mjs';
+import { verifyDCAPQuoteWithRoot, pinnedIntelRoot, parseRoot } from '../src/tdx-dcap-core.mjs';
 import { verifyAttestationBundle, bytesToHex } from '../src/verify-tee.mjs';
 
 const NOW = Date.UTC(2026, 11, 10);
@@ -117,11 +111,20 @@ test('verifyDCAPQuote agrees with the Go verifier on the shared vector manifest'
   const fixture = (name) => new Uint8Array(fs.readFileSync(new URL(`./fixtures/dcap/${name}`, import.meta.url)));
   const manifest = JSON.parse(fs.readFileSync(new URL('./fixtures/dcap/vectors.json', import.meta.url), 'utf8'));
   const now = Date.parse(manifest.now);
-  const testRoot = fixture('synthetic/test_root.der');
+  const roots = { intel: await pinnedIntelRoot() };
+  for (const [name, path] of Object.entries(manifest.roots)) {
+    if (path) roots[name] = await parseRoot(fixture(path));
+  }
   for (const v of manifest.vectors) {
-    const name = `${v.file}@${v.root}`;
-    const raw = v.trim_to_signed ? loadQuote(v.file) : fixture(v.file);
-    const run = v.root === 'synthetic' ? verifyDCAPQuoteWithTestRootForTesting(raw, testRoot, now) : verifyDCAPQuote(raw, now);
+    let name = `${v.file}@${v.root}`;
+    let raw = v.trim_to_signed ? loadQuote(v.file) : fixture(v.file);
+    if (v.flip !== undefined) {
+      raw = raw.slice();
+      raw[v.flip] ^= 0x01;
+      name += `^${v.flip}`;
+    }
+    assert.ok(roots[v.root], `${name}: unknown root`);
+    const run = verifyDCAPQuoteWithRoot(raw, roots[v.root], now);
     if (v.valid) {
       const res = await run;
       assert.equal(res.version, v.version, name);
@@ -133,4 +136,46 @@ test('verifyDCAPQuote agrees with the Go verifier on the shared vector manifest'
       });
     }
   }
+});
+
+// test/fixtures/dcap is a copy of verify/internal/tee/testdata/dcap in
+// MalibuAI/malibu-core. SHA256SUMS is copied with it; a vector added or edited
+// on one side without the other fails here (and in core's TestDCAPFixtureSums).
+test('DCAP fixtures match the SHA256SUMS copied from malibu-core', async () => {
+  const dir = new URL('./fixtures/dcap/', import.meta.url);
+  const listed = new Map();
+  for (const line of fs.readFileSync(new URL('SHA256SUMS', dir), 'utf8').trim().split('\n')) {
+    const [sum, file] = line.split(/\s+/);
+    listed.set(file, sum);
+  }
+  const actual = [];
+  const walk = (rel) => {
+    for (const e of fs.readdirSync(new URL(rel || '.', dir), { withFileTypes: true })) {
+      const p = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) walk(p);
+      else if (/\.(dat|der)$/.test(e.name) || e.name === 'vectors.json') actual.push(p);
+    }
+  };
+  walk('');
+  assert.deepEqual(actual.sort(), [...listed.keys()].sort());
+  for (const [file, sum] of listed) {
+    const got = Buffer.from(await crypto.subtle.digest('SHA-256', fs.readFileSync(new URL(file, dir)))).toString('hex');
+    assert.equal(got, sum, file);
+  }
+});
+
+test('only src/tdx-dcap.mjs imports the root-injectable DCAP core', () => {
+  const offenders = [];
+  const walk = (rel) => {
+    for (const e of fs.readdirSync(new URL(`../${rel}/`, import.meta.url), { withFileTypes: true })) {
+      const p = `${rel}/${e.name}`;
+      if (e.isDirectory()) walk(p);
+      else if (/\.(mjs|js|html)$/.test(e.name) && p !== 'src/tdx-dcap.mjs' && p !== 'src/tdx-dcap-core.mjs'
+        && fs.readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').includes('tdx-dcap-core')) {
+        offenders.push(p);
+      }
+    }
+  };
+  for (const dir of ['src', 'api', 'verify']) walk(dir);
+  assert.deepEqual(offenders, []);
 });

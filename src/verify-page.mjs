@@ -93,12 +93,18 @@ async function loadLiveAttestation() {
     });
 
     if (badgeEl) {
-      badgeEl.textContent = localResult.valid ? 'DCAP + BINDING VERIFIED (TCB NOT EVALUATED)' : 'VERIFICATION FAILED';
-      badgeEl.className = `verify-badge ${localResult.valid ? 'is-pass' : 'is-fail'}`;
+      const [text, cls] = BADGES[localResult.status] || BADGES.INVALID;
+      badgeEl.textContent = text;
+      badgeEl.className = `verify-badge ${cls}`;
     }
     if (summaryEl) {
       summaryEl.textContent = localResult.valid
-        ? `Your browser verified the Intel DCAP quote (PCK chain to the pinned Intel SGX Root CA, Intel TD Quoting Enclave identity, non-debug TD) and the TDX v${localResult.quote_version} report_data binding to SHA256(ohttp-keys) for ${data.origin}, using Web Crypto. TCB status is not evaluated. The measurements below are displayed, not matched against a published reference; pin them in the offline verifier.`
+        ? [
+            localResult.quote_signature_verified
+              ? `Your browser verified the Intel DCAP quote (PCK chain to the pinned Intel SGX Root CA, Intel TD Quoting Enclave identity, non-debug TD) and the TDX v${localResult.quote_version} report_data binding to SHA256(ohttp-keys) for ${data.origin}, using Web Crypto.`
+              : `Every required check passed for ${data.origin}.`,
+            ...(localResult.limitations || []).map((l) => LIMITATION_TEXT[l] || l),
+          ].join(' ')
         : `Verification failed: ${(localResult.reasons || []).join('; ')}`;
     }
     const b = data.bundle;
@@ -125,6 +131,19 @@ async function loadLiveAttestation() {
     }
   }
 }
+
+const BADGES = {
+  VALID: ['VERIFIED', 'is-pass'],
+  PARTIAL: ['PARTIAL — SEE LIMITATIONS', 'is-warn'],
+  INVALID: ['VERIFICATION FAILED', 'is-fail'],
+};
+
+const LIMITATION_TEXT = {
+  quote_not_dcap_verified: 'Limitation: no Intel DCAP-verified TDX quote, so hardware attestation is not established.',
+  code_identity_not_pinned:
+    'Limitation: code identity is not pinned. The MRTD and RTMR values below are displayed, not matched against a published reference, so any genuine Intel TDX enclave holding this key would pass; pin them in the offline verifier.',
+  tcb_not_evaluated: 'Limitation: TCB level and PCK revocation are not evaluated against Intel PCS collateral.',
+};
 
 function measurementRows(m) {
   if (!m) return [];
@@ -167,7 +186,11 @@ function wireManualVerifier() {
       requireAttested: true,
       requireRAMOnlyKey: true,
     });
+    const [text, cls] = BADGES[res.status] || BADGES.INVALID;
     renderChecks(outEl, res);
+    const head = makeEl('div', `verify-badge ${cls}`, text);
+    outEl.prepend(head);
+    for (const l of res.limitations || []) outEl.appendChild(makeEl('div', 'verify-empty', LIMITATION_TEXT[l] || l));
   });
 }
 

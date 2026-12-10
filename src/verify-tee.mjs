@@ -19,6 +19,16 @@ import {
 } from './tdx-dcap.mjs';
 
 export const REPORT_DATA_SIZE = 64;
+
+/** Result statuses (same as Go): PARTIAL = every required check passed, but see limitations. */
+export const STATUS = Object.freeze({ VALID: 'VALID', PARTIAL: 'PARTIAL', INVALID: 'INVALID' });
+export const LIMITATION = Object.freeze({
+  NO_DCAP_QUOTE: 'quote_not_dcap_verified',
+  CODE_NOT_PINNED: 'code_identity_not_pinned',
+  TCB_NOT_EVALUATED: 'tcb_not_evaluated',
+});
+// Pins that together identify the TD image and app.
+const CODE_IDENTITY_PINS = ['expected_mrtd', 'expected_rtmr0', 'expected_rtmr1', 'expected_rtmr2', 'expected_rtmr3'];
 const TDX_BODY_REPORT_DATA_OFFSET = 520;
 
 export function hexToBytes(hex) {
@@ -79,6 +89,9 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundle, opts = {})
     requireQuoteSignature = true,
     expectedMRTD = '',
     expectedRTMR = [],
+    expectedMRConfigID = '',
+    expectedMROwner = '',
+    expectedMROwnerConfig = '',
     nowMs = Date.now(),
   } = opts;
 
@@ -161,14 +174,15 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundle, opts = {})
       }
 
       const hasQuote = typeof bundle?.quote === 'string' && bundle.quote.trim().length > 0;
-      if (attested || requireAttested || requireQuoteSignature || hasQuote) {
+      if (attested || requireAttested || hasQuote) {
         if (!attested || !hasQuote) {
           fail('tdx_quote_present', 'TDX hardware attestation quote is missing or unattested');
         } else {
           let quotedRD = null;
           const rawQuote = hexToBytes(bundle.quote);
-          try {
-            if (!rawQuote) throw new Error('TDX quote is not valid hex');
+          if (!rawQuote) {
+            fail('tdx_quote_parse', 'tdx quote is not valid hex');
+          } else try {
             const dcap = await verifyDCAPQuote(rawQuote, nowMs);
             quoteSignatureVerified = true;
             tdxMeasurements = dcap.measurements;
@@ -202,12 +216,18 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundle, opts = {})
     }
   }
 
-  const pins = [];
-  if (typeof expectedMRTD === 'string' && expectedMRTD.trim()) pins.push(['expected_mrtd', 'mrtd', expectedMRTD]);
-  (Array.isArray(expectedRTMR) ? expectedRTMR : []).slice(0, 4).forEach((v, i) => {
-    if (typeof v === 'string' && v.trim()) pins.push([`expected_rtmr${i}`, `rtmr${i}`, v]);
-  });
+  // Pins in a fixed order (same as Go's measurementPins).
+  const rtmrPins = Array.isArray(expectedRTMR) ? expectedRTMR : [];
+  const pins = [
+    ['expected_mrtd', 'mrtd', expectedMRTD],
+    ...[0, 1, 2, 3].map((i) => [`expected_rtmr${i}`, `rtmr${i}`, rtmrPins[i]]),
+    ['expected_mrconfigid', 'mrconfigid', expectedMRConfigID],
+    ['expected_mrowner', 'mrowner', expectedMROwner],
+    ['expected_mrownerconfig', 'mrownerconfig', expectedMROwnerConfig],
+  ];
+  const matched = new Set();
   for (const [name, field, want] of pins) {
+    if (typeof want !== 'string' || !want.trim()) continue;
     const wantBytes = hexToBytes(want);
     if (!wantBytes || wantBytes.length * 2 !== MEASUREMENT_HEX_LENGTH) {
       fail(name, `${name} pin must be ${MEASUREMENT_HEX_LENGTH} hex characters`);
@@ -216,9 +236,11 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundle, opts = {})
     } else if (!constantTimeEqual(wantBytes, hexToBytes(tdxMeasurements[field]))) {
       fail(name, `${field} does not match DCAP-verified quote measurement`);
     } else {
+      matched.add(name);
       pass(name, bytesToHex(wantBytes));
     }
   }
+  const codeIdentityPinned = quoteSignatureVerified && CODE_IDENTITY_PINS.every((n) => matched.has(n));
 
   if (requireRAMOnlyKey) {
     if (!ramOnlyKey) {
@@ -229,9 +251,18 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundle, opts = {})
   }
 
   const valid = reasons.length === 0;
+  const limitations = [];
+  if (valid) {
+    if (!quoteSignatureVerified) {
+      limitations.push(LIMITATION.NO_DCAP_QUOTE);
+    } else {
+      if (!codeIdentityPinned) limitations.push(LIMITATION.CODE_NOT_PINNED);
+      limitations.push(LIMITATION.TCB_NOT_EVALUATED); // TCB collateral is not evaluated yet
+    }
+  }
   return {
     valid,
-    status: valid ? 'VALID' : 'INVALID',
+    status: !valid ? STATUS.INVALID : limitations.length ? STATUS.PARTIAL : STATUS.VALID,
     quote_signature_verified: quoteSignatureVerified,
     key_id: keyId,
     ohttp_keys_sha256: computedKeysHex,
@@ -245,6 +276,8 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundle, opts = {})
     ...(quoteSignatureVerified
       ? { tdx_measurements: tdxMeasurements, pck_root_sha256: INTEL_SGX_ROOT_CA_SHA256, tcb_status: TCB_STATUS_NOT_EVALUATED }
       : {}),
+    code_identity_pinned: codeIdentityPinned,
+    ...(limitations.length ? { limitations } : {}),
     checks,
     reasons,
   };
