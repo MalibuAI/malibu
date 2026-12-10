@@ -97,7 +97,7 @@ async function loadLiveAttestation() {
     }
     if (summaryEl) {
       summaryEl.textContent = localResult.valid
-        ? `Browser Web Crypto verified SHA256(ohttp-keys) and Intel TDX v${localResult.quote_version || 4} report_data binding for ${data.origin}. Note: Intel DCAP ECDSA/PCK certificate chain verification is not performed in-browser.`
+        ? `Your browser verified the Intel DCAP quote signature and PCK certificate chain (to the pinned Intel SGX Root CA) and the TDX v${localResult.quote_version} report_data binding to SHA256(ohttp-keys) for ${data.origin}, using Web Crypto. TCB status is not evaluated.`
         : `Verification failed: ${(localResult.reasons || []).join('; ')}`;
     }
     const b = data.bundle;
@@ -106,10 +106,12 @@ async function loadLiveAttestation() {
       ['Boundary', localResult.boundary || 'unknown'],
       ['EHBP Key ID', localResult.key_id || '—'],
       ['RAM-Only HPKE Key', localResult.ram_only_key ? 'true (ephemeral)' : 'false'],
-      ['DCAP Signature Verified', 'false (structural report_data binding only)'],
+      ['DCAP Signature Verified', localResult.quote_signature_verified ? 'true (PCK chain to pinned Intel SGX Root CA)' : 'false'],
+      ['TCB Status', localResult.tcb_status || '—'],
       ['SHA256(ohttp-keys)', localResult.ohttp_keys_sha256 || '—'],
       ['TDX report_data', localResult.report_data_hex || b.report_data_hex || '—'],
       ['Confinement Profile Hash', localResult.confinement_hash || 'unset (zeroed)'],
+      ...measurementRows(localResult.tdx_measurements),
     ]);
     renderChecks(checksEl, localResult);
   } catch {
@@ -121,6 +123,17 @@ async function loadLiveAttestation() {
       summaryEl.textContent = 'Could not reach /api/tee-attestation.';
     }
   }
+}
+
+function measurementRows(m) {
+  if (!m) return [];
+  return [
+    ['MRTD', m.mrtd],
+    ['RTMR0', m.rtmr0],
+    ['RTMR1', m.rtmr1],
+    ['RTMR2', m.rtmr2],
+    ['RTMR3', m.rtmr3],
+  ];
 }
 
 function wireManualVerifier() {
@@ -147,6 +160,7 @@ function wireManualVerifier() {
     }
     const res = await verifyAttestationBundle(keysBytes, bundle, {
       expectedConfinementHash: confInput?.value || '',
+      expectedMRTD: document.getElementById('manual-expected-mrtd')?.value || '',
       requireAttested: true,
       requireRAMOnlyKey: true,
     });

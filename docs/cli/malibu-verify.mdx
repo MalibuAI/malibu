@@ -1,6 +1,6 @@
 ---
 title: "CLI: malibu-verify"
-description: "Verify Intel TDX + EHBP report_data binding with malibu-verify tee (and historical reference for legacy v1.1.0 receipt verification)."
+description: "Verify Intel DCAP-signed TDX quotes, measurements, and EHBP report_data binding with malibu-verify tee (and historical reference for legacy v1.1.0 receipt verification)."
 ---
 
 ## Verifying TEE & EHBP Attestation (`malibu-verify tee`)
@@ -17,10 +17,15 @@ malibu-verify tee --url https://api.malibu.tech --json
 2. Verifies in constant time that `ohttp_keys_sha256 == SHA256(ohttp-keys)` and `report_data[0:32] == SHA256(ohttp-keys)`.
 3. Verifies `report_data[32:64] == confinement_hash` (and matches `--expected-confinement-hash` when pinned).
 4. Validates `boundary` is `"tee"` or `"enclave"` and `ram_only_key == true`.
-5. Parses the Intel TDX v4/v5 quote header (`tee_type == 0x00000081`, v5 `body_type` TD 1.0/TD 1.5 and `body_size`) and checks that the quote's embedded `report_data` matches `report_data_hex`.
+5. Verifies the Intel TDX v4/v5 quote against Intel DCAP:
+   - the PCK certificate chain in the quote verifies to a pinned Intel SGX Root CA
+   - the Quoting Enclave report is signed by the PCK key
+   - the QE report binds the quote's attestation key
+   - the quote is signed by that attestation key
+6. Checks that the signed quote's `report_data` matches `report_data_hex`, then reports the verified `MRTD` and `RTMR0`–`RTMR3` measurements and checks any pinned values.
 
 <Note>
-**Scope disclosure:** `malibu-verify tee` verifies structural Intel TDX v4/v5 quote parsing and constant-time `report_data` binding. It does **not** yet verify the Intel DCAP ECDSA-P256 / PCK certificate chain (`quote_signature_verified` is explicitly reported as `false`).
+**Scope disclosure:** `quote_signature_verified` is `true` only when the full Intel DCAP chain verifies. TCB level (FMSPC TCB Info), QE Identity, and PCK revocation lists from Intel PCS are **not** evaluated; the report shows `tcb_status: "not_evaluated"`.
 </Note>
 
 ### Flags
@@ -29,6 +34,9 @@ malibu-verify tee --url https://api.malibu.tech --json
 | :--- | :--- | :--- |
 | `--url <baseURL>` | *(required)* | Base URL of the Malibu TEE gateway/enclave (HTTPS required for non-loopback hosts) |
 | `--expected-confinement-hash <hex64>` | *(empty)* | Optional 64-hex SHA-256 confinement profile digest to pin |
+| `--expected-mrtd <hex96>` | *(empty)* | Optional 96-hex TDX MRTD to pin (passes only on a DCAP-verified quote) |
+| `--expected-rtmr0` … `--expected-rtmr3 <hex96>` | *(empty)* | Optional 96-hex TDX RTMR values to pin (pass only on a DCAP-verified quote) |
+| `--require-quote-signature` | `true` | Require Intel DCAP quote signature, QE report, and PCK chain verification |
 | `--require-attested` | `true` | Require `attested=true`, enclave boundary, and matching TDX quote `report_data` |
 | `--require-ram-only` | `true` | Require `ram_only_key=true` |
 | `--json` | `false` | Emit structured JSON verification report |
@@ -38,7 +46,7 @@ malibu-verify tee --url https://api.malibu.tech --json
 ### Exit codes
 
 - `0` — `VALID` (all structural and cryptographic binding checks passed)
-- `1` — `INVALID` (binding, boundary, quote structure, or pinned confinement hash failed)
+- `1` — `INVALID` (DCAP signature/chain, binding, boundary, quote structure, or a pinned value failed)
 - `2` — `INCONCLUSIVE` (network/HTTP/remote fetch error)
 - `64` — Usage error (missing `--url`, stray positional args, or invalid flag format)
 

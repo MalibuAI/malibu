@@ -55,6 +55,7 @@ test('verifyAttestationBundle passes valid TDX v4 and v5 bundles with confinemen
       expectedConfinementHash: bytesToHex(confSum),
       requireAttested: true,
       requireRAMOnlyKey: true,
+      requireQuoteSignature: false,
     });
     assert.equal(res.valid, true, `expected valid for TDX v${ver}: ${JSON.stringify(res)}`);
     assert.equal(res.status, 'VALID');
@@ -99,6 +100,29 @@ test('verifyAttestationBundle rejects SGX tee_type, v5 SGX body, proxy boundary,
     quote: validQuote,
   }, { requireAttested: true, requireRAMOnlyKey: true });
   assert.equal(coercedRes.valid, false);
+});
+
+test('default requireQuoteSignature fails closed on an unsigned synthetic quote', async () => {
+  const keys = new Uint8Array([1, 2, 3]);
+  const keySum = new Uint8Array(crypto.createHash('sha256').update(keys).digest());
+  const rd = new Uint8Array(64);
+  rd.set(keySum, 0);
+  const bundle = {
+    ohttp_keys_sha256: bytesToHex(keySum),
+    report_data_hex: bytesToHex(rd),
+    boundary: 'tee',
+    ram_only_key: true,
+    attested: true,
+    quote: makeSyntheticQuoteHex(4, 0x00000081, 0, 584, rd),
+  };
+  const res = await verifyAttestationBundle(keys, bundle, { requireAttested: true, requireRAMOnlyKey: true });
+  assert.equal(res.valid, false);
+  assert.equal(res.quote_signature_verified, false);
+  const pinned = await verifyAttestationBundle(keys, bundle, {
+    requireQuoteSignature: false,
+    expectedMRTD: '00'.repeat(48),
+  });
+  assert.equal(pinned.valid, false, 'MRTD pin must not pass on an unverified quote');
 });
 
 test('api/tee-attestation rejects non-GET methods with 405', async () => {

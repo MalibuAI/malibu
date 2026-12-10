@@ -1,12 +1,21 @@
 /**
  * Client- and server-side Intel TDX + EHBP (SPEC-054) attestation verifier.
  *
- * Scope: performs structural Intel TDX v4/v5 quote parsing (`tee_type`, v5
- * `body_type`/`body_size`) and constant-time Web Crypto SHA-256 `report_data`
- * binding verification (`SHA256(ohttp-keys) || confinement_hash`).
- * Does NOT verify Intel DCAP ECDSA-P256 / PCK certificate chains; always
- * reports `quote_signature_verified: false`.
+ * Scope: verifies the Intel DCAP ECDSA-P256 quote signature, QE report, and PCK
+ * certificate chain against a pinned Intel SGX Root CA (see tdx-dcap.mjs),
+ * constant-time Web Crypto `report_data` binding
+ * (`SHA256(ohttp-keys) || confinement_hash`), and optional MRTD / RTMR0-3 pins.
+ * `quote_signature_verified` is true only when the full DCAP chain verified.
+ * TCB level, QE Identity, and PCK CRL collateral are not evaluated
+ * (`tcb_status: "not_evaluated"`).
  */
+
+import {
+  verifyDCAPQuote,
+  MEASUREMENT_HEX_LENGTH,
+  TCB_STATUS_NOT_EVALUATED,
+  INTEL_SGX_ROOT_CA_SHA256,
+} from './tdx-dcap.mjs';
 
 export const REPORT_DATA_SIZE = 64;
 const TDX_QUOTE_HEADER_SIZE = 48;
@@ -121,6 +130,10 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundle, opts = {})
     expectedConfinementHash = '',
     requireAttested = true,
     requireRAMOnlyKey = true,
+    requireQuoteSignature = true,
+    expectedMRTD = '',
+    expectedRTMR = [],
+    nowMs = Date.now(),
   } = opts;
 
   const boundary = typeof bundle?.boundary === 'string' ? bundle.boundary.trim().toLowerCase() : '';
@@ -140,6 +153,8 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundle, opts = {})
   let computedKeysHex = '';
   let reportDataHex = '';
   let quoteVersion = null;
+  let quoteSignatureVerified = false;
+  let tdxMeasurements = null;
 
   if (!ohttpKeysBytes || ohttpKeysBytes.length === 0) {
     fail('ohttp_keys_present', 'ohttp-keys payload is empty');
@@ -200,21 +215,62 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundle, opts = {})
       }
 
       const hasQuote = typeof bundle?.quote === 'string' && bundle.quote.trim().length > 0;
-      if (attested || requireAttested || hasQuote) {
+      if (attested || requireAttested || requireQuoteSignature || hasQuote) {
         if (!attested || !hasQuote) {
           fail('tdx_quote_present', 'TDX hardware attestation quote is missing or unattested');
         } else {
-          const parsed = parseTDXQuoteReportData(bundle.quote);
-          if (parsed.version !== undefined) quoteVersion = parsed.version;
-          if (parsed.error) {
-            fail('tdx_quote_parse', parsed.error);
-          } else if (!constantTimeEqual(parsed.reportData, rdBytes)) {
-            fail('tdx_quote_report_data_binding', 'TDX quote embedded report_data does not match report_data_hex');
-          } else {
-            pass('tdx_quote_report_data_binding', `TDX v${parsed.version} report_data binding matches (Intel DCAP PCK signature not verified in browser)`);
+          let quotedRD = null;
+          const rawQuote = hexToBytes(bundle.quote);
+          try {
+            if (!rawQuote) throw new Error('TDX quote is not valid hex');
+            const dcap = await verifyDCAPQuote(rawQuote, nowMs);
+            quoteSignatureVerified = true;
+            tdxMeasurements = dcap.measurements;
+            quoteVersion = dcap.version;
+            quotedRD = dcap.reportData;
+            pass('tdx_quote_dcap_signature', `TDX v${dcap.version} ECDSA-P256 quote, QE report, and PCK chain verified to pinned Intel SGX Root CA (TCB status not evaluated)`);
+          } catch (err) {
+            const msg = `Intel DCAP verification failed: ${err?.message || err}`;
+            if (requireQuoteSignature) {
+              fail('tdx_quote_dcap_signature', msg);
+            } else {
+              checks.push({ name: 'tdx_quote_dcap_signature', passed: false, detail: `not required; ${msg}` });
+            }
+            const parsed = parseTDXQuoteReportData(bundle.quote);
+            if (parsed.version !== undefined) quoteVersion = parsed.version;
+            if (parsed.error) {
+              fail('tdx_quote_parse', parsed.error);
+            } else {
+              quotedRD = parsed.reportData;
+            }
+          }
+          if (quotedRD) {
+            if (!constantTimeEqual(quotedRD, rdBytes)) {
+              fail('tdx_quote_report_data_binding', 'TDX quote embedded report_data does not match report_data_hex');
+            } else {
+              pass('tdx_quote_report_data_binding', `TDX v${quoteVersion} report_data binding matches${quoteSignatureVerified ? '' : ' (structural only; Intel DCAP signature not verified)'}`);
+            }
           }
         }
       }
+    }
+  }
+
+  const pins = [];
+  if (typeof expectedMRTD === 'string' && expectedMRTD.trim()) pins.push(['expected_mrtd', 'mrtd', expectedMRTD]);
+  (Array.isArray(expectedRTMR) ? expectedRTMR : []).slice(0, 4).forEach((v, i) => {
+    if (typeof v === 'string' && v.trim()) pins.push([`expected_rtmr${i}`, `rtmr${i}`, v]);
+  });
+  for (const [name, field, want] of pins) {
+    const wantBytes = hexToBytes(want);
+    if (!wantBytes || wantBytes.length * 2 !== MEASUREMENT_HEX_LENGTH) {
+      fail(name, `${name} pin must be ${MEASUREMENT_HEX_LENGTH} hex characters`);
+    } else if (!quoteSignatureVerified || !tdxMeasurements) {
+      fail(name, 'measurement pins require a DCAP-verified TDX quote');
+    } else if (!constantTimeEqual(wantBytes, hexToBytes(tdxMeasurements[field]))) {
+      fail(name, `${field} does not match DCAP-verified quote measurement`);
+    } else {
+      pass(name, bytesToHex(wantBytes));
     }
   }
 
@@ -230,7 +286,7 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundle, opts = {})
   return {
     valid,
     status: valid ? 'VALID' : 'INVALID',
-    quote_signature_verified: false,
+    quote_signature_verified: quoteSignatureVerified,
     key_id: keyId,
     ohttp_keys_sha256: computedKeysHex,
     report_data_hex: reportDataHex,
@@ -239,6 +295,9 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundle, opts = {})
     ram_only_key: ramOnlyKey,
     attested,
     quote_version: quoteVersion,
+    tdx_measurements: tdxMeasurements,
+    pck_root_sha256: quoteSignatureVerified ? INTEL_SGX_ROOT_CA_SHA256 : '',
+    tcb_status: quoteSignatureVerified ? TCB_STATUS_NOT_EVALUATED : '',
     checks,
     reasons,
   };
