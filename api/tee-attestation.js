@@ -68,16 +68,20 @@ module.exports = async function handler(req, res) {
       fetch(`${origin}/.well-known/hpke-keys`, {
         signal: controller.signal,
         redirect: 'error',
-        headers: { Accept: 'application/ohttp-keys' },
+        headers: { Accept: 'application/ohttp-keys', 'Accept-Encoding': 'identity' },
       }),
       fetch(`${origin}/v1/ehbp/attestation`, {
         signal: controller.signal,
         redirect: 'error',
-        headers: { Accept: 'application/json' },
+        headers: { Accept: 'application/json', 'Accept-Encoding': 'identity' },
       }),
     ]);
 
-    if (!keysResp.ok || !attResp.ok) {
+    // Same rules as the Go CLI (fetchBytes in malibu-core verify/internal/tee):
+    // status 200 only, exactly one ASCII Content-Type (fetch() joins repeated
+    // headers with ", ", which then no longer matches), no Content-Encoding
+    // other than identity.
+    if (keysResp.status !== 200 || attResp.status !== 200) {
       return sendJSON(200, {
         status: 'UNAVAILABLE',
         checked_at: checkedAt,
@@ -86,10 +90,25 @@ module.exports = async function handler(req, res) {
       }, 'no-store');
     }
 
-    // Same rule as the Go CLI: the media type before any parameters, ASCII-trimmed, case-insensitive.
-    const { trimASCII } = await import('../src/verify-tee.mjs');
-    const keysCT = trimASCII(String(keysResp.headers.get('content-type') || '').split(';')[0]).toLowerCase();
-    const attCT = trimASCII(String(attResp.headers.get('content-type') || '').split(';')[0]).toLowerCase();
+    const { trimASCII, asciiLower } = await import('../src/verify-tee.mjs');
+    const mediaType = (resp) => {
+      const ct = String(resp.headers.get('content-type') || '');
+      return /[^\x00-\x7f]/.test(ct) ? '' : asciiLower(trimASCII(ct.split(';')[0]));
+    };
+    const identity = (resp) => {
+      const ce = resp.headers.get('content-encoding');
+      return ce === null || asciiLower(trimASCII(ce)) === 'identity';
+    };
+    const keysCT = mediaType(keysResp);
+    const attCT = mediaType(attResp);
+    if (!identity(keysResp) || !identity(attResp)) {
+      return sendJSON(200, {
+        status: 'UNAVAILABLE',
+        checked_at: checkedAt,
+        origin,
+        detail: 'Unexpected upstream Content-Encoding',
+      }, 'no-store');
+    }
     if (keysCT !== 'application/ohttp-keys' || attCT !== 'application/json') {
       return sendJSON(200, {
         status: 'UNAVAILABLE',

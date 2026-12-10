@@ -106,21 +106,15 @@ test('verifyPCKChain enforces validity and the pinned root', async () => {
   await verifyPCKChain(q.pckChainPEM, NOW);
 });
 
-test('verifyAttestationBundle reports DCAP status and enforces MRTD/RTMR pins', async () => {
-  const raw = loadQuote('tdx_v5_quote.dat.hex');
-  const dcap = await verifyDCAPQuote(raw, NOW);
-  const bundle = {
-    report_data_hex: bytesToHex(dcap.reportData),
-    boundary: 'tee',
-    ram_only_key: true,
-    attested: true,
-    quote: bytesToHex(raw),
-  };
-  const m = dcap.measurements;
-  const res = await verifyAttestationBundle(new Uint8Array([1]), bundle, {
+test('verifyAttestationBundle reports DCAP status and enforces MRTD/RTMR pins', needsGenerated, async () => {
+  const root = await parseRoot(readFixture('synthetic/test_root.der.hex'));
+  const hook = { nowMs: NOW, dcapVerifyForTesting: (q, now) => verifyDCAPQuoteWithRoot(q, root, now) };
+  const { raw, bundle } = await syntheticBundle('good.dat.hex');
+  const m = (await verifyDCAPQuoteWithRoot(raw, root, NOW)).measurements;
+  const res = await verifyAttestationBundle(SYNTH_KEYS, bundle, {
+    ...hook,
     expectedMRTD: m.mrtd,
     expectedRTMR: [m.rtmr0, '', m.rtmr2, m.rtmr3.toUpperCase()],
-    nowMs: NOW,
   });
   assert.equal(res.quote_signature_verified, true);
   assert.equal(res.tcb_status, 'not_evaluated');
@@ -128,12 +122,11 @@ test('verifyAttestationBundle reports DCAP status and enforces MRTD/RTMR pins', 
   for (const name of ['tdx_quote_dcap_signature', 'tdx_quote_report_data_binding', 'expected_mrtd', 'expected_rtmr0', 'expected_rtmr2', 'expected_rtmr3']) {
     assert.equal(res.checks.find((c) => c.name === name)?.passed, true, name);
   }
-  // Synthetic keys cannot reproduce a real quote's report_data, so the bundle is INVALID overall.
-  assert.equal(res.valid, false);
+  assert.equal(res.status, 'PARTIAL');
 
-  const wrong = await verifyAttestationBundle(new Uint8Array([1]), bundle, { expectedRTMR: ['', '00'.repeat(48)], nowMs: NOW });
+  const wrong = await verifyAttestationBundle(SYNTH_KEYS, bundle, { ...hook, expectedRTMR: ['', '00'.repeat(48)] });
   assert.equal(wrong.checks.find((c) => c.name === 'expected_rtmr1')?.passed, false);
-  const malformed = await verifyAttestationBundle(new Uint8Array([1]), bundle, { expectedMRTD: 'abcd', nowMs: NOW });
+  const malformed = await verifyAttestationBundle(SYNTH_KEYS, bundle, { ...hook, expectedMRTD: 'abcd' });
   assert.equal(malformed.checks.find((c) => c.name === 'expected_mrtd')?.passed, false);
 });
 
@@ -379,6 +372,26 @@ test('a genuine quote replayed next to another key does not vouch for it (as in 
   for (const name of ['tdx_quote_report_data_binding', 'expected_mrtd', 'expected_rtmr0', 'expected_rtmr3']) {
     assert.ok(res.checks.some((c) => c.name === name && !c.passed), name);
   }
+  // The whole genuine bundle copied unchanged (report_data_hex matches the
+  // quote) and served next to other keys, with or without their real hash.
+  for (const keysSha of [bytesToHex(genuine.reportData.slice(0, 32)), bytesToHex(sum)]) {
+    const copied = await verifyAttestationBundle(keys, {
+      ohttp_keys_sha256: keysSha, report_data_hex: bytesToHex(genuine.reportData), boundary: 'tee', attested: true, ram_only_key: true, quote: bytesToHex(raw),
+    }, { nowMs: NOW, expectedMRTD: m.mrtd, expectedRTMR: [m.rtmr0, m.rtmr1, m.rtmr2, m.rtmr3] });
+    assert.equal(copied.status, 'INVALID');
+    assert.equal(copied.quote_signature_verified, false);
+    assert.equal(copied.code_identity_pinned, false);
+    assert.equal(copied.tdx_measurements, undefined);
+    assert.equal(copied.pck_root_sha256, undefined);
+    for (const name of ['report_data_keys_binding', 'expected_mrtd', 'expected_rtmr0', 'expected_rtmr3']) {
+      assert.ok(copied.checks.some((c) => c.name === name && !c.passed), `copied ${name}`);
+    }
+  }
+  // Only an own dcapVerifyForTesting property is honoured.
+  const inherited = await verifyAttestationBundle(keys, {
+    ohttp_keys_sha256: bytesToHex(sum), report_data_hex: bytesToHex(rd), boundary: 'tee', attested: true, ram_only_key: true, quote: bytesToHex(raw),
+  }, Object.create({ dcapVerifyForTesting: async () => { throw new Error('inherited hook used'); } }, { nowMs: { value: NOW, enumerable: true } }));
+  assert.ok(!JSON.stringify(inherited.checks).includes('inherited hook used'));
   const nullRTMR = await verifyAttestationBundle(keys, { ohttp_keys_sha256: bytesToHex(sum), report_data_hex: bytesToHex(rd) }, { requireAttested: false, requireRAMOnlyKey: false, expectedRTMR: null });
   assert.equal(nullRTMR.checks.some((c) => c.name === 'expected_rtmr'), false);
 });

@@ -160,7 +160,7 @@ const TDX_BODY_REPORT_DATA_OFFSET = 520;
 
 export function hexToBytes(hex) {
   if (typeof hex !== 'string') return null;
-  const clean = trimASCII(hex).toLowerCase();
+  const clean = asciiLower(trimASCII(hex));
   if (!clean || clean.length % 2 !== 0 || !/^[0-9a-f]+$/.test(clean)) {
     return null;
   }
@@ -208,6 +208,28 @@ export function parseTDXQuoteReportData(quoteHex) {
  * Verifies cryptographic binding between RFC 9458 ohttp-keys bytes and a
  * Malibu /v1/ehbp/attestation JSON bundle.
  */
+/** Lowercases ASCII letters only (as Go's verifier does), leaving other text unchanged. */
+export function asciiLower(s) {
+  return s.replace(/[A-Z]+/g, (m) => m.toLowerCase());
+}
+
+// Checks that run before the quote; all must pass, and
+// report_data_keys_binding must be present, for a quote to vouch for the key.
+const KEY_BINDING_CHECKS = new Set([
+  'ohttp_keys_present', 'ohttp_keys_sha256', 'report_data_format',
+  'report_data_keys_binding', 'confinement_hash_format', 'report_data_confinement_binding',
+]);
+
+function keyBindingPassed(checks) {
+  let bound = false;
+  for (const c of checks) {
+    if (!KEY_BINDING_CHECKS.has(c.name)) continue;
+    if (!c.passed) return false;
+    if (c.name === 'report_data_keys_binding') bound = true;
+  }
+  return bound;
+}
+
 export async function verifyAttestationBundle(ohttpKeysBytes, bundleInput, opts = {}) {
   // Raw JSON (string or bytes) is parsed strictly; an already-parsed object is
   // checked for the same field rules (duplicate keys are no longer visible then).
@@ -227,15 +249,16 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundleInput, opts 
     expectedMROwner = '',
     expectedMROwnerConfig = '',
     nowMs = Date.now(),
-    // Tests only: verifies quotes under a test root. Production callers never set it.
-    dcapVerifyForTesting = null,
   } = opts;
+  // Tests only: verifies quotes under a test root. Production callers never
+  // set it; only an own property counts (never one inherited via a prototype).
+  const dcapVerifyForTesting = Object.hasOwn(opts, 'dcapVerifyForTesting') ? opts.dcapVerifyForTesting : null;
 
-  const boundary = typeof bundle?.boundary === 'string' ? trimASCII(bundle.boundary).toLowerCase() : '';
+  const boundary = typeof bundle?.boundary === 'string' ? asciiLower(trimASCII(bundle.boundary)) : '';
   const ramOnlyKey = bundle?.ram_only_key === true;
   const attested = bundle?.attested === true;
   const keyId = typeof bundle?.key_id === 'string' ? bundle.key_id : '';
-  const confinementHash = typeof bundle?.confinement_hash === 'string' ? trimASCII(bundle.confinement_hash).toLowerCase() : '';
+  const confinementHash = typeof bundle?.confinement_hash === 'string' ? asciiLower(trimASCII(bundle.confinement_hash)) : '';
 
   const checks = [];
   const reasons = [];
@@ -349,16 +372,20 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundleInput, opts 
             if (!constantTimeEqual(quotedRD, rdBytes)) {
               fail('tdx_quote_report_data_binding', 'TDX quote embedded report_data does not match report_data_hex');
             } else {
-              if (dcap) {
-                // Only a DCAP-verified quote bound to this bundle's key vouches
-                // for it (same as Go): a genuine quote replayed next to another
-                // key must not report as verified, expose measurements, or pass pins.
+              if (dcap && keyBindingPassed(checks)) {
+                // Only a DCAP-verified quote bound to the served key vouches for
+                // it (same as Go): a genuine quote, or a whole genuine bundle,
+                // replayed next to another key must not report as verified,
+                // expose measurements, or pass pins.
                 quoteSignatureVerified = true;
                 pckRootSha256 = dcap.rootSha256;
                 tcbStatus = TCB_STATUS_NOT_EVALUATED; // Intel PCS TCB collateral is not evaluated yet
                 tdxMeasurements = dcap.measurements;
               }
-              pass('tdx_quote_report_data_binding', `TDX v${quoteVersion} report_data binding matches${quoteSignatureVerified ? '' : ' (structural only; Intel DCAP signature not verified)'}`);
+              const note = quoteSignatureVerified ? ''
+                : dcap ? ' (DCAP-verified quote, but not bound to the served key; it vouches for nothing)'
+                  : ' (structural only; Intel DCAP signature not verified)';
+              pass('tdx_quote_report_data_binding', `TDX v${quoteVersion} report_data binding matches${note}`);
             }
           }
         }
@@ -389,7 +416,7 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundleInput, opts 
     if (!wantBytes || wantBytes.length * 2 !== MEASUREMENT_HEX_LENGTH) {
       fail(name, `${name} pin must be ${MEASUREMENT_HEX_LENGTH} hex characters`);
     } else if (!quoteSignatureVerified || !tdxMeasurements) {
-      fail(name, 'measurement pins require a DCAP-verified TDX quote bound to this key');
+      fail(name, 'measurement pins require a DCAP-verified TDX quote bound to the served key');
     } else if (!constantTimeEqual(wantBytes, hexToBytes(tdxMeasurements[field]))) {
       fail(name, `${field} does not match DCAP-verified quote measurement`);
     } else {

@@ -188,3 +188,43 @@ test('api/tee-attestation verifies and relays the attestation body bytes as serv
     globalThis.fetch = realFetch;
   }
 });
+
+test('api/tee-attestation applies the CLI fetch rules (status, Content-Type, Content-Encoding)', async () => {
+  const realFetch = globalThis.fetch;
+  const run = async (att, keys = { body: new Uint8Array([1]), headers: { 'content-type': 'application/ohttp-keys' } }) => {
+    globalThis.fetch = async (url, init) => {
+      assert.equal(new Headers(init.headers).get('accept-encoding'), 'identity');
+      const r = url.endsWith('/hpke-keys') ? keys : att;
+      return new Response(r.body, { status: r.status || 200, headers: new Headers(r.headers) });
+    };
+    let payload = '';
+    await teeHandler({ method: 'GET' }, { statusCode: 0, setHeader() {}, end(p) { payload = p; } });
+    return JSON.parse(payload);
+  };
+  try {
+    const body = new TextEncoder().encode('{}');
+    const twoCT = new Headers();
+    twoCT.append('content-type', 'application/json');
+    twoCT.append('content-type', 'application/json');
+    for (const [label, att] of [
+      ['two Content-Type values', { body, headers: twoCT }],
+      ['non-ASCII Content-Type', { body, headers: { 'content-type': 'application/jsoné' } }],
+      ['deflate', { body, headers: { 'content-type': 'application/json', 'content-encoding': 'deflate' } }],
+      ['HTTP 203', { body, status: 203, headers: { 'content-type': 'application/json' } }],
+    ]) {
+      assert.equal((await run(att)).status, 'UNAVAILABLE', label);
+    }
+    // An empty keys body is a verification result, not an outage.
+    const empty = await run({ body, headers: { 'content-type': 'application/json' } }, { body: new Uint8Array(0), headers: { 'content-type': 'application/ohttp-keys' } });
+    assert.equal(empty.status, 'INVALID');
+    assert.equal(empty.ohttp_keys_base64, '');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test('bundle fields are lowercased ASCII-only, as in Go', async () => {
+  const res = await verifyAttestationBundle(new Uint8Array([1]), { boundary: 'TEEΣ', confinement_hash: 'İA' }, { requireAttested: false, requireRAMOnlyKey: false });
+  assert.equal(res.boundary, 'teeΣ');
+  assert.equal(res.confinement_hash, 'İa');
+});

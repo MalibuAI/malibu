@@ -68,7 +68,8 @@ async function loadLiveAttestation() {
       checkedEl.textContent = `Checked ${new Date(data.checked_at).toLocaleString()}`;
     }
 
-    if (data.status === 'UNAVAILABLE' || typeof data.bundle_base64 !== 'string' || !data.ohttp_keys_base64) {
+    // An empty keys body is still a result (INVALID: ohttp_keys_present), not "pending".
+    if (data.status === 'UNAVAILABLE' || typeof data.bundle_base64 !== 'string' || typeof data.ohttp_keys_base64 !== 'string') {
       if (badgeEl) {
         badgeEl.textContent = 'PENDING CUTOVER';
         badgeEl.className = 'verify-badge is-warn';
