@@ -7092,3 +7092,11 @@ body.page-has-atmosphere > footer {
 .sf-final p { margin: 0; font-size: 18px; font-weight: 500; }
 .sf-final-btn { background: #101D29; color: #FAFBFF; padding: 16px 28px; font-size: 16px; }
 .sf-final-btn:hover { background: #143A45; color: #FAFBFF; }
+.sf-hero-price { margin: 0 0 26px; }
+.sf-hero-sep { margin: 0 10px; color: rgba(250, 251, 255, 0.6); }
+.sf-hero-price { max-width: none; }
+.sf-nowrap { white-space: nowrap; }
+@media (max-width: 560px) {
+  .sf-hero-price .sf-nowrap { display: block; }
+  .sf-hero-price .sf-hero-sep { display: none; }
+}
