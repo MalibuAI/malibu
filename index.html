@@ -217,14 +217,40 @@ client.chat.completions.create(
   </section>
 
   <!-- TOP UP IN 3 STEPS -->
-  <section id="start" class="home-strip" data-screen-label="Get started">
-    <div class="home-strip-inner">
-      <h2>No email. No KYC.</h2>
-      <p class="home-strip-lead">Your wallet is your account. Start in about a minute.</p>
+  <section id="start" class="home-strip sf-start" data-screen-label="Get started">
+    <div class="home-strip-inner sf-two-col">
+      <div class="sf-col-head">
+        <h2>No email. No KYC.</h2>
+        <p class="home-strip-lead">Your wallet is your account. Sign in, top up, call the API.</p>
+        <div class="home-strip-actions">
+          <a href="/console/keys/" class="home-btn home-btn-primary home-btn--icon">Get free API key <svg width="13" height="10" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        </div>
+      </div>
       <ol class="sf-steps">
-        <li><span class="sf-step-n">1</span><h3>Connect a wallet</h3><p>Phantom or any EVM wallet. GitHub works too. You get 1M free tokens a day right away.</p></li>
-        <li><span class="sf-step-n">2</span><h3>Send USDC</h3><p>USDC on Base. USDT on Tron is coming soon. Credits never expire.</p></li>
-        <li><span class="sf-step-n">3</span><h3>Call the API</h3><p>Copy your key and run the snippet. Your first call takes about a minute.</p></li>
+        <li class="sf-step">
+          <span class="sf-step-n">1</span>
+          <div class="sf-step-body">
+            <h3>Connect a wallet</h3>
+            <p>Phantom or any EVM wallet. GitHub works too. You get 1M free tokens a day right away.</p>
+            <div class="sf-step-ui"><span class="sf-ui-btn">Connect wallet</span><span class="sf-ui-muted">or sign in with GitHub</span></div>
+          </div>
+        </li>
+        <li class="sf-step">
+          <span class="sf-step-n">2</span>
+          <div class="sf-step-body">
+            <h3>Send USDC</h3>
+            <p>USDC on Base. USDT on Tron is coming soon. Credits never expire.</p>
+            <div class="sf-step-ui"><span class="sf-ui-amount">$19.00 USDC</span><span class="sf-ui-muted">on Base</span><span class="sf-ui-ok">Credited</span></div>
+          </div>
+        </li>
+        <li class="sf-step">
+          <span class="sf-step-n">3</span>
+          <div class="sf-step-body">
+            <h3>Call the API</h3>
+            <p>Copy your key, paste the snippet, and you're live.</p>
+            <div class="sf-step-ui sf-step-ui--code"><code>base_url = "https://api.malibu.tech/v1"</code></div>
+          </div>
+        </li>
       </ol>
     </div>
   </section>
@@ -304,18 +330,25 @@ client.chat.completions.create(
   </section>
 
   <!-- FAQ -->
-  <section id="faq" class="home-strip" style="background: #0C3A45;" data-screen-label="FAQ">
-    <div class="home-strip-inner">
-      <h2>Before you top up</h2>
+  <section id="faq" class="home-strip sf-faq-section" data-screen-label="FAQ">
+    <div class="home-strip-inner sf-two-col">
+      <div class="sf-col-head">
+        <h2>Before you top up</h2>
+        <p class="home-strip-lead">Straight answers to what people ask before their first deposit.</p>
+        <div class="sf-contact">
+          <h3>Still unsure?</h3>
+          <p>Write to a person, not a bot. We answer in plain words.</p>
+          <a href="mailto:team@malibu.tech" class="home-btn home-btn-ghost">team@malibu.tech</a>
+        </div>
+      </div>
       <div class="sf-faq">
-        <details class="sf-faq-item"><summary>Do credits expire?</summary><p>No. Every dollar you deposit stays in your balance until you spend it, on any model.</p></details>
+        <details class="sf-faq-item" open><summary>Do credits expire?</summary><p>No. Every dollar you deposit stays in your balance until you spend it, on any model.</p></details>
         <details class="sf-faq-item"><summary>Do I need KYC, an email or a card?</summary><p>No. Sign in with a Phantom or EVM wallet (or GitHub) and top up with USDC on Base. USDT on Tron is coming soon.</p></details>
-        <details class="sf-faq-item"><summary>Can a bill surprise me?</summary><p>No. You spend prepaid credits only. Plans auto-renew only if you turn it on, and you can turn it off in Billing.</p></details>
+        <details class="sf-faq-item"><summary>Can a bill surprise me?</summary><p>No. You only spend prepaid credits, so there is nothing to charge later. Plan auto-renew is optional, and you can turn it off in Billing at any time.</p></details>
         <details class="sf-faq-item"><summary>Am I locked in?</summary><p>No. Malibu speaks the OpenAI and Anthropic API formats. Point your base URL back whenever you like.</p></details>
         <details class="sf-faq-item"><summary>What do you log, and who can see my prompts?</summary><p>Each route says so in plain words. Private routes run in hardware enclaves you can check yourself on <a href="/verify/">/verify</a>. Details in the <a href="/privacy/">privacy policy</a>.</p></details>
         <details class="sf-faq-item"><summary>Is uncensored really uncensored?</summary><p>Uncensored models follow your system prompt and do not refuse lawful work. The <a href="/terms/">Terms</a> set the limits.</p></details>
       </div>
-      <p class="sf-note">Questions? <a href="mailto:team@malibu.tech">team@malibu.tech</a></p>
     </div>
   </section>
 
