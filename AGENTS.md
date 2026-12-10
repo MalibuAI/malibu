@@ -49,8 +49,8 @@ Do not hand-edit generated files:
 - `dist/**`
 - `blog/index.html`
 - `blog/<slug>/index.html`
-- `sitemap.xml`
-- `feed.xml`
+- `public/sitemap.xml`
+- `public/blog/feed.xml`
 
 For blog posts, edit only `blog/posts/<slug>.md`, then run
 `npm run blog:build`. For docs, edit source docs and run the docs build or
@@ -115,9 +115,55 @@ git branch -vv
 gh pr list --head "$(git branch --show-current)" --state all
 ```
 
-Auto-merge only when all required CI checks are green, there are no unresolved
-conflicts, and the user has not asked to hold the PR. After merge, delete the
-remote branch and sync local `main`.
+`main` is protected: every commit on `main` needs a `pr-reviewer` success for a
+pull request, so every change lands by PR, and the rule applies to admins too.
+
+Auto-merge only when:
+
+- the required `pr-reviewer` commit status is `SUCCESS` (the status is the
+  gate; the `reviewer: ready` label is informational), and
+  `gh pr view <num> --comments` shows no unaddressed bot findings;
+- the 4-lane audit (Code, Security, Architect, Adversarial) is 0 CRITICAL /
+  HIGH / MEDIUM. This repo is public: keep audit write-ups private and never
+  post audit summaries or findings on GitHub;
+- there are no unresolved conflicts, and the user has not asked to hold the PR.
+
+After merge, delete the remote branch and sync local `main`.
+
+`pr-reviewer` runbook:
+
+  - **No status, `error`, or a `pending` older than 35 minutes:** first check that no review is still running
+    (`gh run list --workflow pr-reviewer.yml --status in_progress` and `--status queued`). Then read the head commit
+    and run `gh workflow run pr-reviewer.yml -f pr=<num> -f sha=<full head sha>` (add `-f force=true` for a stale
+    `pending`; that does not count as the forced re-review below). The review runs only if `sha` is still the head.
+    PRs from forks, bots (Dependabot, automation, PRs opened with `GITHUB_TOKEN`), or authors without write access
+    are never reviewed automatically and always need this dispatch; drafts are skipped until ready. A head shared
+    with another open PR needs the other PR closed first. Editing the description does not re-run the review.
+    Two "review did not finish" or "did not confirm its verdict" `error` results in a row on the same head count as
+    a reviewer outage (break-glass); so does downtime of the model API the reviewer uses. Write invisible or
+    bidirectional characters in code and fixtures as escapes (`\u200b`), never as literal characters: added literal
+    ones fail the review. Never use "Re-run jobs" on these workflows (re-runs are refused); dispatch.
+    If someone without write access opens a PR from your branch (before or after you), close it, then dispatch.
+  - **A `failure` you believe is wrong:** fix it in a new commit, or add public-safe evidence to the description and
+    dispatch once with `-f force=true`. At most one forced re-review per head; if the finding comes back or you
+    still disagree, it goes to break-glass with a hand review. Never re-roll the reviewer until it passes. A finding
+    counts as addressed only when a later head fixes it or the forced re-review no longer reports it.
+  - **Evidence for the bot** goes in the PR description (it does not read comments) and must be public-safe facts
+    only: test commands and results, spec references. Never paste audit content, security analysis, or internal
+    details; if a rebuttal needs those, use break-glass. For PRs from forks, bots, or authors without write access
+    the bot never sees the description, so their false positives go to break-glass.
+  - **Break-glass** (admin only; reviewer outage, diff too large or refused, unreviewable binary file,
+    hidden-Unicode false alarm, or a false positive that survives a forced re-review): review the head commit by
+    hand, disable auto-merge on every other open PR (`gh pr list --json number,autoMergeRequest`, then
+    `gh pr merge <n> --disable-auto`), remove the check, merge with
+    `gh pr merge <num> --squash --match-head-commit <reviewed sha>`, and restore the check immediately even if the
+    merge fails; record the event privately. Fixes for live vulnerabilities also use this path rather than waiting
+    for a public bot review.
+    `gh api -X PATCH repos/MalibuAI/malibu/branches/main/protection/required_status_checks --input - <<< '{"strict":false,"checks":[]}'`
+    then after the merge
+    `gh api -X PATCH repos/MalibuAI/malibu/branches/main/protection/required_status_checks --input - <<< '{"strict":false,"checks":[{"context":"pr-reviewer","app_id":15368}]}'`
+    and confirm with `gh api repos/MalibuAI/malibu/branches/main/protection/required_status_checks`.
+  - Never cancel `PR Review Request` or `PR Reviewer` runs.
 
 ## Verification
 
