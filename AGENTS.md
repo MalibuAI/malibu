@@ -115,9 +115,12 @@ git branch -vv
 gh pr list --head "$(git branch --show-current)" --state all
 ```
 
-Auto-merge only when all required CI checks are green, there are no unresolved
-conflicts, and the user has not asked to hold the PR. After merge, delete the
-remote branch and sync local `main`.
+Auto-merge only when all required CI checks and the automated `pr-reviewer`
+bot (`SUCCESS` / `reviewer: ready` label) are green, all 4-lane audit
+summaries (Code, Security, Architect, Adversarial = 0 C/H/M) are posted on the
+PR, `gh pr view <num> --comments` has no unaddressed bot findings, there are
+no unresolved conflicts, and the user has not asked to hold the PR. After
+merge, delete the remote branch and sync local `main`.
 
 ## Verification
 
