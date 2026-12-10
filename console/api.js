@@ -136,6 +136,45 @@ export async function listModels() {
   return j;
 }
 
+/**
+ * Sends a minimal 1-token-prompt smoke request using the active device API key.
+ * Returns structured status without throwing on 402/401/5xx so Console Keys
+ * can render inline activation feedback and Malibu Plans upgrade links.
+ */
+export async function testApiKey({ model = 'deepseek/deepseek-v4.1-flash-uncensored', signal } = {}) {
+  const started = performance.now();
+  const r = await fetch(`${BASE}/v1/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      ...authHeaders(),
+    },
+    body: JSON.stringify({
+      model,
+      messages: [{ role: 'user', content: 'Reply with ok.' }],
+      max_tokens: 16,
+      stream: false,
+    }),
+    signal,
+  });
+  const j = await readJSON(r);
+  const latencyMs = Math.round(performance.now() - started);
+  const code = gatewayErrorCode(j);
+  const message = r.ok
+    ? ''
+    : publicCredentialErrorMessage(r.status, j, `Request failed with HTTP ${r.status}.`);
+  return {
+    ok: r.ok,
+    status: r.status,
+    latencyMs,
+    model: j?.model || model,
+    code,
+    message,
+    usage: j?.usage || null,
+  };
+}
+
 async function readJSON(r) {
   return r.json().catch(() => ({}));
 }
@@ -849,6 +888,7 @@ export async function* chatStream({
   tools,
   toolChoice,
   responseFormat,
+  reasoningEffort,
 }) {
   await ensureDemoToken();
 
@@ -859,8 +899,10 @@ export async function* chatStream({
   };
   if (conversationId) headers['X-MacProvider-Conversation'] = conversationId;
 
+  const effort = typeof reasoningEffort === 'string' ? reasoningEffort.trim().toLowerCase() : '';
   const outgoingMessages = tools?.length ? messages : withQwenNoThinkDirective(model, messages);
-  const body = { model, messages: outgoingMessages, stream: true, max_tokens: maxTokens };
+  const body = { model, messages: effort ? messages : outgoingMessages, stream: true, max_tokens: maxTokens };
+  if (effort) body.reasoning_effort = effort;
   if (tools?.length) {
     body.tools = tools;
     if (toolChoice) body.tool_choice = toolChoice;

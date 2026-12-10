@@ -1,5 +1,9 @@
 import { authMode, ensureDemoToken, getStatus, getRateCard, listModels, formatTokenCount } from '../api.js';
 import {
+  enrichCatalogWithLiveModels,
+  formatReasoningEffortsLabel,
+} from '../catalog-helpers.mjs';
+import {
   buildPricingCatalog,
   canonicalCatalogId,
   modelFamilyBadge,
@@ -16,6 +20,7 @@ export function mount(root, { navigate, esc, toast }) {
   const visionIds = new Set();
 
   function isVisionModel(item) {
+    if (item?.liveCaps?.vision === true) return true;
     const id = String(item?.id || '').toLowerCase();
     const serveId = String(item?.serveId || '').toLowerCase();
     if (visionIds.has(id) || (serveId && visionIds.has(serveId))) return true;
@@ -24,9 +29,35 @@ export function mount(root, { navigate, esc, toast }) {
     return item?.capabilities?.vision === true;
   }
 
+  function hasTools(item) {
+    if (item?.liveCaps?.tools === true) return true;
+    if (Array.isArray(item?.capabilities)) return item.capabilities.includes('tools');
+    return item?.capabilities?.tools === true;
+  }
+
+  function hasCustomTools(item) {
+    return item?.liveCaps?.customTools === true || item?.capabilities?.custom_tools === true;
+  }
+
+  function reasoningEffortsFor(item) {
+    if (Array.isArray(item?.liveCaps?.supportedReasoningEfforts) && item.liveCaps.supportedReasoningEfforts.length) {
+      return item.liveCaps.supportedReasoningEfforts;
+    }
+    if (Array.isArray(item?.capabilities?.supported_reasoning_efforts)) {
+      return item.capabilities.supported_reasoning_efforts;
+    }
+    return [];
+  }
+
+  function hasReasoning(item) {
+    if (item?.liveCaps?.reasoning === true || reasoningEffortsFor(item).length > 0) return true;
+    if (Array.isArray(item?.capabilities)) return item.capabilities.includes('reasoning');
+    return item?.capabilities?.reasoning === true;
+  }
+
   root.innerHTML = `
     <div class="home-top-bar">
-      <p class="sub">Unified pay-as-you-go token pricing across Apple Silicon MLX nodes and Malibu Router / TEE endpoints. Hover any ID to copy or click a row for specs &amp; snippets.</p>
+      <p class="sub">Live model capabilities, limits, and pay-as-you-go token pricing across Apple Silicon MLX nodes and Malibu Router / TEE endpoints. Click any ID to copy or click a row for specs.</p>
       <div class="home-top-actions">
         <a class="btn ghost" href="/models/">Full Catalog ↗</a>
         <button class="btn" type="button" data-go="balance">+ Add credits</button>
@@ -39,6 +70,8 @@ export function mount(root, { navigate, esc, toast }) {
         <option value="apple_silicon">Apple Silicon MLX (Console + API)</option>
         <option value="router">Malibu Router / TEE (API)</option>
         <option value="vision">Vision</option>
+        <option value="tools">Tools</option>
+        <option value="reasoning">Reasoning</option>
         <option value="uncensored">Uncensored only</option>
         <option value="tee">TEE Attested</option>
       </select>
@@ -58,7 +91,9 @@ export function mount(root, { navigate, esc, toast }) {
   function draw() {
     const filtered = allItems.filter((it) => {
       if (activeFilter === 'vision' && !isVisionModel(it)) return false;
-      const baseFilter = activeFilter === 'vision' ? 'all' : activeFilter;
+      if (activeFilter === 'tools' && !hasTools(it)) return false;
+      if (activeFilter === 'reasoning' && !hasReasoning(it)) return false;
+      const baseFilter = ['vision', 'tools', 'reasoning'].includes(activeFilter) ? 'all' : activeFilter;
       return unifiedModelMatchesFilter(it, baseFilter, searchQuery, false);
     });
     if (!filtered.length) {
@@ -82,6 +117,7 @@ export function mount(root, { navigate, esc, toast }) {
               <th style="text-align:right;">Output</th>
               <th style="text-align:right;">Cached input</th>
               <th style="text-align:right;">Context</th>
+              <th style="text-align:right;">Max output</th>
               <th>Pool</th>
               <th style="text-align:right;">Discount</th>
               <th></th>
@@ -95,20 +131,34 @@ export function mount(root, { navigate, esc, toast }) {
                 ? 'Apple Silicon'
                 : (item.tee ? 'NVIDIA TEE' : 'Malibu Router');
               const ctxLabel = item.maxContextTokens ? formatTokenCount(item.maxContextTokens) : '—';
+              const maxOutLabel = item.maxOutputTokens ? formatTokenCount(item.maxOutputTokens) : '—';
               const discountHtml = item.price?.discountPct > 0
                 ? `<span class="c-sale-price">${item.price.discountPct}% off</span>`
                 : '<span style="color:rgba(250,251,255,0.42);">—</span>';
-              const visionHtml = isVisionModel(item)
-                ? '<span class="c-badge-vision" title="Supports image attachments">Vision</span>'
-                : '';
+              const capBadges = [];
+              if (isVisionModel(item)) {
+                capBadges.push('<span class="c-badge-vision" title="Supports image attachments">Vision</span>');
+              }
+              if (hasTools(item)) {
+                capBadges.push('<span class="c-badge-cap" title="Supports function tool calls">Tools</span>');
+              }
+              if (hasCustomTools(item)) {
+                capBadges.push('<span class="c-badge-cap c-badge-custom-tools" title="Supports native type=custom tool passthrough">Custom tools</span>');
+              }
+              const efforts = reasoningEffortsFor(item);
+              if (efforts.length) {
+                const effortsTitle = `Supported reasoning_effort values: ${efforts.join(', ')}`;
+                capBadges.push(`<span class="c-badge-cap c-badge-reasoning" title="${esc(effortsTitle)}">${esc(formatReasoningEffortsLabel(efforts))}</span>`);
+              }
               return `<tr class="c-model-row" data-model-href="${esc(pageHref)}">
                 <td>
                   <div class="c-model-flex">
                     <span class="c-monogram" aria-hidden="true">${esc(badge.letter)}</span>
                     <div style="min-width:0;">
                       <div>
-                        <a class="c-model-link" href="${esc(pageHref)}">${esc(item.name)}</a>${visionHtml}
+                        <a class="c-model-link" href="${esc(pageHref)}">${esc(item.name)}</a>
                       </div>
+                      ${capBadges.length ? `<div class="c-cap-row">${capBadges.join('')}</div>` : ''}
                       <button type="button" class="c-id-copy" data-copy-id="${esc(item.id)}" title="Click to copy model ID">
                         <span>${esc(item.id)}</span>
                         <span class="c-copy-ico" aria-hidden="true">⧉</span>
@@ -120,6 +170,7 @@ export function mount(root, { navigate, esc, toast }) {
                 <td class="mono-cell" style="text-align:right;">${fmtPrice(item.price?.completion, item.price?.originalCompletion, 'color:#FFC629;')}</td>
                 <td class="mono-cell" style="text-align:right;">${fmtPrice(item.price?.cached, item.price?.originalCached)}</td>
                 <td class="mono-cell" style="text-align:right;">${esc(ctxLabel)}</td>
+                <td class="mono-cell" style="text-align:right;">${esc(maxOutLabel)}</td>
                 <td>${esc(poolLabel)}</td>
                 <td class="mono-cell" style="text-align:right;">${discountHtml}</td>
                 <td style="text-align:right;"><a class="c-chevron" href="${esc(pageHref)}" aria-label="View ${esc(item.name)}">›</a></td>
@@ -159,7 +210,8 @@ export function mount(root, { navigate, esc, toast }) {
           addVisionId(m.id || m.slug);
         }
       }
-      const items = buildPricingCatalog({ routability, routerStats, rateCard });
+      const baseItems = buildPricingCatalog({ routability, routerStats, rateCard });
+      const items = enrichCatalogWithLiveModels(baseItems, modelsResp, canonicalCatalogId);
       const statusMap = new Map((status?.models || []).map((m) => [String(m.id || '').toLowerCase(), m]));
       for (const item of items) {
         const s = statusMap.get(String(item.serveId || item.id || '').toLowerCase());

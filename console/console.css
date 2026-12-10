@@ -1250,3 +1250,141 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
     grid-template-columns: 1fr;
   }
 }
+
+/* Live model capability badges (Models view) */
+.c-cap-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 4px 0 3px;
+}
+.c-cap-row .c-badge-vision {
+  margin-left: 0;
+}
+.c-badge-cap {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: rgba(250, 251, 255, 0.06);
+  border: 1px solid rgba(250, 251, 255, 0.14);
+  color: rgba(250, 251, 255, 0.78);
+  white-space: nowrap;
+}
+.c-badge-custom-tools {
+  background: rgba(247, 107, 87, 0.12);
+  border-color: rgba(247, 107, 87, 0.34);
+  color: #F76B57;
+}
+.c-badge-reasoning {
+  background: rgba(255, 198, 41, 0.11);
+  border-color: rgba(255, 198, 41, 0.30);
+  color: #FFC629;
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+/* Reasoning effort selector in chat header */
+.model-pick.effort-pick select {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  max-width: 148px;
+}
+
+/* Console Keys quickstart snippets and inline smoke test */
+.keys-quickstart-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.keys-endpoint-pill {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(250, 251, 255, 0.06);
+  border: 1px solid rgba(250, 251, 255, 0.12);
+  color: rgba(250, 251, 255, 0.72);
+}
+.keys-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.keys-tab {
+  appearance: none;
+  background: rgba(250, 251, 255, 0.04);
+  border: 1px solid rgba(250, 251, 255, 0.12);
+  color: rgba(250, 251, 255, 0.74);
+  border-radius: 7px;
+  padding: 5px 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+.keys-tab:hover {
+  border-color: rgba(250, 251, 255, 0.28);
+  color: #FAFBFF;
+}
+.keys-tab.active {
+  background: rgba(255, 198, 41, 0.12);
+  border-color: rgba(255, 198, 41, 0.45);
+  color: #FFC629;
+}
+.key-test-result {
+  margin-top: 10px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid rgba(250, 251, 255, 0.12);
+  background: rgba(16, 29, 41, 0.55);
+  color: rgba(250, 251, 255, 0.85);
+}
+.key-test-result.is-ok {
+  border-color: rgba(96, 171, 154, 0.40);
+  background: rgba(96, 171, 154, 0.10);
+  color: #60AB9A;
+}
+.key-test-result.is-payment {
+  border-color: rgba(255, 198, 41, 0.42);
+  background: rgba(255, 198, 41, 0.09);
+  color: #FFC629;
+}
+.key-test-result.is-error {
+  border-color: rgba(247, 107, 87, 0.42);
+  background: rgba(247, 107, 87, 0.10);
+  color: #F76B57;
+}
+.key-test-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: 'Hanken Grotesk', sans-serif;
+}
+.key-test-upgrade {
+  color: #FAFBFF;
+  background: #F76B57;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.key-test-upgrade:hover {
+  filter: brightness(1.06);
+}

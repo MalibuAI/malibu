@@ -329,6 +329,10 @@
         <select data-model aria-label="Model"></select>
         <svg width="9" height="6" viewBox="0 0 9 6" fill="none" aria-hidden="true"><path d="M1 1.2 L4.5 4.5 L8 1.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
       </div>
+      <div class="model-pick effort-pick" data-reasoning-wrap hidden>
+        <select data-reasoning-effort aria-label="Reasoning effort"></select>
+        <svg width="9" height="6" viewBox="0 0 9 6" fill="none" aria-hidden="true"><path d="M1 1.2 L4.5 4.5 L8 1.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      </div>
       <div class="mode-pick" data-mode-pick>
         <button type="button" data-mode="chat" class="active">Chat</button>
         <button type="button" data-mode="agent">Agent<span class="mode-ext"> · tools &amp; code</span></button>
@@ -524,6 +528,7 @@
     syncStoredReferralIfNeeded,
   } from './api.js';
   import { modelDisplayName } from '../j/network-routability.mjs';
+  import { extractLiveCapabilities } from './catalog-helpers.mjs';
   import { runAgentLoop } from './agent.js';
   import { startGitHubSignIn, takeReturnView } from './auth.js';
   import {
@@ -605,6 +610,8 @@
   const activityHeaderEl = document.querySelector('[data-activity-header]');
   const activityLabelEl = document.querySelector('[data-activity-label]');
   const composerBoxEl = document.querySelector('.composer-box');
+  const reasoningWrapEl = document.querySelector('[data-reasoning-wrap]');
+  const reasoningEffortEl = document.querySelector('[data-reasoning-effort]');
   const attachmentsEl = document.querySelector('[data-attachments]');
   const fileInputEl = document.querySelector('[data-file-input]');
   const attachBtnEl = document.querySelector('[data-attach]');
@@ -616,6 +623,7 @@
   let currentReceipt = '';
   let toolApprovalResolve = null;
   const modelVisionMap = new Map();
+  const modelMetaMap = new Map();
   let pendingImages = [];
 
   let threadId = createThreadId();
@@ -675,6 +683,17 @@
       return {
         kind: 'session',
         msg: 'Guest demo token expired or could not verify across edge IP — sign in with GitHub or retry.',
+      };
+    }
+    if (status === 402) {
+      let apiMsg = '';
+      try {
+        const match = raw.match(/\{[\s\S]*\}/);
+        if (match) apiMsg = String(JSON.parse(match[0])?.error?.message || '').trim();
+      } catch { /* ignore malformed body */ }
+      return {
+        kind: 'payment',
+        msg: apiMsg || 'Balance or Malibu Plan limit reached.',
       };
     }
     if (status === 401 || status === 429) {
@@ -881,6 +900,38 @@
     return Boolean(modelEl.value && modelVisionMap.get(modelEl.value));
   }
 
+  function selectedReasoningEffort() {
+    if (!reasoningWrapEl || reasoningWrapEl.hidden || !reasoningEffortEl) return '';
+    return String(reasoningEffortEl.value || '').trim().toLowerCase();
+  }
+
+  function syncReasoningUi() {
+    if (!reasoningWrapEl || !reasoningEffortEl) return;
+    const meta = modelEl.value ? modelMetaMap.get(modelEl.value) : null;
+    const efforts = meta?.reasoning && Array.isArray(meta.supportedReasoningEfforts)
+      ? meta.supportedReasoningEfforts
+      : [];
+    if (!efforts.length) {
+      reasoningWrapEl.hidden = true;
+      reasoningEffortEl.innerHTML = '';
+      return;
+    }
+    const prev = reasoningEffortEl.value;
+    reasoningEffortEl.innerHTML = '';
+    const autoOpt = document.createElement('option');
+    autoOpt.value = '';
+    autoOpt.textContent = 'Effort: auto';
+    reasoningEffortEl.appendChild(autoOpt);
+    for (const level of efforts) {
+      const opt = document.createElement('option');
+      opt.value = level;
+      opt.textContent = `Effort: ${level}`;
+      reasoningEffortEl.appendChild(opt);
+    }
+    reasoningEffortEl.value = efforts.includes(prev) ? prev : '';
+    reasoningWrapEl.hidden = false;
+  }
+
   function syncVisionUi() {
     const vision = isActiveModelVision();
     const isAgent = (loadSettings().chatMode || 'chat') === 'agent';
@@ -892,6 +943,7 @@
         ? 'Turn Agent mode off to attach images'
         : (!vision ? 'Switch to a vision model to attach images' : 'Attach image (PNG, JPEG, WebP, GIF)');
     }
+    syncReasoningUi();
   }
 
   function renderPendingImages() {
@@ -1274,9 +1326,13 @@
   function populateModels(models) {
     const list = Array.isArray(models) ? models : [];
     modelVisionMap.clear();
+    modelMetaMap.clear();
     for (const m of list) {
-      if (m?.id && (typeof m?.capabilities?.vision === 'boolean' || typeof m?.vision === 'boolean')) {
-        modelVisionMap.set(m.id, Boolean(m?.capabilities?.vision === true || m?.vision === true));
+      if (!m?.id) continue;
+      const caps = extractLiveCapabilities(m);
+      modelMetaMap.set(m.id, caps);
+      if (typeof m?.capabilities?.vision === 'boolean' || typeof m?.vision === 'boolean') {
+        modelVisionMap.set(m.id, caps.vision);
       }
     }
     const policyFiltered = filterPoolModels(list);
@@ -1411,9 +1467,17 @@
         for (const rm of catalog.data) {
           if (!rm?.id) continue;
           const prev = byId.get(rm.id);
-          byId.set(rm.id, prev ? { ...prev, capabilities: rm.capabilities || prev.capabilities } : {
+          byId.set(rm.id, prev ? {
+            ...prev,
+            available: rm.available === undefined ? prev.available : (prev.available !== false && rm.available !== false),
+            context_length: rm.context_length ?? prev.context_length,
+            max_output_tokens: rm.max_output_tokens ?? prev.max_output_tokens,
+            capabilities: rm.capabilities || prev.capabilities,
+          } : {
             id: rm.id,
-            available: true,
+            available: rm.available !== false,
+            context_length: rm.context_length,
+            max_output_tokens: rm.max_output_tokens,
             capabilities: rm.capabilities || {},
           });
         }
@@ -1824,6 +1888,7 @@
     const settings = loadSettings();
     const mode = settings.chatMode || 'chat';
     const maxTokens = settings.maxTokens || 1024;
+    const reasoningEffort = selectedReasoningEffort() || undefined;
     const surface = mode === 'agent' ? 'agent' : 'chat';
     const started = performance.now();
     let usage = null;
@@ -1843,6 +1908,7 @@
           maxTokens,
           conversationId: threadId,
           tools,
+          reasoningEffort,
           autoApprove: !!settings.agentAutoApprove,
           signal,
           onTimeline: addTimelineItem,
@@ -1886,6 +1952,7 @@
           messages: conversation.filter((m) => m.role === 'user' || m.role === 'assistant').map(normalizeMessageForChat),
           maxTokens,
           conversationId: threadId,
+          reasoningEffort,
           signal,
         })) {
           if (event.type === 'delta') {
@@ -1970,6 +2037,14 @@
         newChat.textContent = 'New chat →';
         newChat.addEventListener('click', () => document.querySelector('[data-new-chat]')?.click());
         textEl.appendChild(newChat);
+      } else if (e?.status === 402) {
+        textEl.appendChild(document.createTextNode(msg + ' '));
+        const plansLink = document.createElement('a');
+        plansLink.href = '/plans/';
+        plansLink.className = 'btn primary';
+        plansLink.style.cssText = 'display:inline-flex;margin-top:8px;padding:7px 12px;background:#F76B57;color:#FAFBFF;border-radius:8px;font-size:12.5px;text-decoration:none;';
+        plansLink.textContent = 'Upgrade with Malibu Plans →';
+        textEl.appendChild(plansLink);
       } else {
         textEl.textContent = msg;
       }

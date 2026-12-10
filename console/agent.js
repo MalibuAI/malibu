@@ -68,6 +68,7 @@ export async function* streamTurn({
   conversationId,
   tools,
   responseFormat,
+  reasoningEffort,
   signal,
   onToolDelta,
 }) {
@@ -85,6 +86,7 @@ export async function* streamTurn({
     tools,
     toolChoice: tools?.length ? 'auto' : undefined,
     responseFormat,
+    reasoningEffort,
     signal,
   })) {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
@@ -144,6 +146,7 @@ export async function runAgentLoop({
   conversationId,
   tools,
   responseFormat,
+  reasoningEffort,
   autoApprove,
   signal,
   onTimeline,
@@ -180,6 +183,7 @@ export async function runAgentLoop({
       conversationId,
       tools,
       responseFormat,
+      reasoningEffort,
       signal,
       onToolDelta: onStreamToolDelta,
     })) {

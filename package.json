@@ -13,6 +13,8 @@
     "blog:lint": "node scripts/blog-lint.mjs",
     "docs:build": "node scripts/build-docs.mjs",
     "docs:validate": "node scripts/validate-docs-claims.mjs",
+    "catalog:sync": "node scripts/sync-verified-catalog.mjs",
+    "catalog:check": "node scripts/sync-verified-catalog.mjs --check",
     "news:add": "node scripts/malibu-news.mjs add",
     "news:banner": "node scripts/malibu-news.mjs banner",
     "news:sync": "node scripts/malibu-news.mjs sync",
