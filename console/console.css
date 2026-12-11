@@ -736,6 +736,10 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   background: rgba(255, 198, 41, 0.18);
   color: #FFC629;
 }
+.deposit-rail-tab[hidden],
+.rail-soon-pill[hidden] {
+  display: none !important;
+}
 @media (hover: hover) {
   .deposit-rail-tab:hover {
     color: #FAFBFF;

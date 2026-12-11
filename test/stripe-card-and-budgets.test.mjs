@@ -119,6 +119,11 @@ test('normalizeAutoRechargeView normalizes SPEC-052-R008 auto-recharge payload f
     disputeFrozen: false,
     clawbackOwedUsd: 0,
   });
+
+  // Fallback defaults clamp to server-advertised min/max bounds.
+  const clamped = normalizeAutoRechargeView({}, { minTopupUsd: 50, maxTopupUsd: 500 });
+  assert.equal(clamped.rechargeUsd, '50');
+  assert.equal(clamped.monthlyCapUsd, '200');
 });
 
 test('buildAutoRechargePatch validates trigger, recharge, and monthly cap bounds', () => {
@@ -167,9 +172,11 @@ test('formatStripeError maps all SPEC-052-R008 error codes clearly', () => {
     'stripe_upstream_error',
   ];
   for (const code of codes) {
-    const msg = formatStripeError({ body: { error: { code } } });
-    assert.ok(msg.length > 20, `expected readable message for ${code}`);
-    assert.equal(msg.includes('\u2014'), false, `no em dash in ${code} message`);
+    const bodyErr = formatStripeError({ body: { error: { code } } });
+    const gatewayErr = formatStripeError(Object.assign(new Error('raw'), { code, status: 400 }));
+    assert.equal(gatewayErr, bodyErr, `both err.code and err.body.error.code map identically for ${code}`);
+    assert.ok(bodyErr.length > 20, `expected readable message for ${code}`);
+    assert.equal(bodyErr.includes('\u2014'), false, `no em dash in ${code} message`);
   }
 });
 
@@ -197,4 +204,9 @@ test('console/api.js, console/views/balance.js, and console/views/keys.js wire S
   assert.match(keysSrc, /data-revoke-locked/);
   assert.match(keysSrc, /data-key-locked-hint/);
   assert.match(keysSrc, /setKeyBudget/);
+
+  const cssSrc = fs.readFileSync(path.join(rootDir, 'console/console.css'), 'utf8');
+  assert.match(cssSrc, /\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}/);
+  assert.match(cssSrc, /\.deposit-rail-tab\[hidden\]/);
+  assert.match(cssSrc, /\.rail-soon-pill\[hidden\]/);
 });

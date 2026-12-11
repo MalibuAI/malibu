@@ -558,7 +558,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   let currentKeyLocked = false;
   let arState = { ready: false, data: null };
   let arBusy = false;
-  let arLoadedOnce = false;
+  let arLoaded = false;
+  let arLoading = false;
+  let arUnavailable = false;
   let stripeReturnTimer = null;
   let pendingWithdrawAmount = '';
   let planInFlight = false;
@@ -809,10 +811,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       updateTronCopy(b, tronIntent);
     }
     paintStripeCardState();
-    if (stripeMeta.enabled && stripeMeta.autoRechargeSupported) {
+    if (stripeMeta.enabled && stripeMeta.autoRechargeSupported && !arUnavailable) {
       el('auto-recharge-panel').hidden = false;
-      if (!arLoadedOnce) {
-        arLoadedOnce = true;
+      if (!arLoaded && !arLoading) {
         loadAutoRecharge();
       } else {
         syncAutoRechargeControls();
@@ -1724,7 +1725,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   }
 
   function paintAutoRecharge(payload) {
-    const v = normalizeAutoRechargeView(payload);
+    const v = normalizeAutoRechargeView(payload, stripeMeta);
     arState = { ready: true, data: v };
     if (arEnabledInput) arEnabledInput.checked = v.enabled;
     if (arTriggerInput) arTriggerInput.value = v.triggerUsd;
@@ -1798,20 +1799,26 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   }
 
   async function loadAutoRecharge() {
-    if (!stripeMeta.enabled || !stripeMeta.autoRechargeSupported) return;
+    if (!stripeMeta.enabled || !stripeMeta.autoRechargeSupported || arLoading || arUnavailable) return;
+    arLoading = true;
     try {
       const payload = await getAutoRecharge();
       if (closed) return;
+      arLoaded = true;
       paintAutoRecharge(payload);
     } catch (err) {
       if (closed) return;
       if (featureUnavailable(err)) {
+        arUnavailable = true;
         el('auto-recharge-panel').hidden = true;
         return;
       }
+      arLoaded = false;
       arState = { ready: false, data: null };
       syncAutoRechargeControls();
       sayAr(formatStripeError(err, 'Could not load auto-recharge settings.'), true);
+    } finally {
+      arLoading = false;
     }
   }
 

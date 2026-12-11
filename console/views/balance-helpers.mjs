@@ -156,15 +156,23 @@ function formatWholeCentField(raw, fallback = '') {
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
 }
 
-export function normalizeAutoRechargeView(payload) {
+export function normalizeAutoRechargeView(payload, meta = {}) {
   const p = payload && typeof payload === 'object' ? payload : {};
+  const minUsd = Number.isFinite(Number(meta.minTopupUsd)) && Number(meta.minTopupUsd) > 0
+    ? Number(meta.minTopupUsd)
+    : STRIPE_DEFAULT_MIN_TOPUP_USD;
+  const maxUsd = Number.isFinite(Number(meta.maxTopupUsd)) && Number(meta.maxTopupUsd) >= minUsd
+    ? Number(meta.maxTopupUsd)
+    : Math.max(STRIPE_DEFAULT_MAX_TOPUP_USD, minUsd);
+  const defaultRecharge = Math.min(maxUsd, Math.max(minUsd, 25));
+  const defaultCap = Math.min(STRIPE_AUTO_RECHARGE_MAX_MONTHLY_CAP_USD, Math.max(defaultRecharge, 200));
   const spentRaw = Number(p.monthly_spent_usd);
   const clawbackRaw = Number(p.clawback_owed_usd);
   return {
     enabled: p.enabled === true,
     triggerUsd: formatWholeCentField(p.trigger_usd, '5'),
-    rechargeUsd: formatWholeCentField(p.recharge_usd, '25'),
-    monthlyCapUsd: formatWholeCentField(p.monthly_cap_usd, '200'),
+    rechargeUsd: formatWholeCentField(p.recharge_usd, formatWholeCentField(defaultRecharge, '25')),
+    monthlyCapUsd: formatWholeCentField(p.monthly_cap_usd, formatWholeCentField(defaultCap, '200')),
     monthlySpentUsd: Number.isFinite(spentRaw) && spentRaw > 0 ? Math.round(spentRaw * 100) / 100 : 0,
     monthlyPeriod: String(p.monthly_period || '').trim(),
     hasPaymentMethod: p.has_payment_method === true,
