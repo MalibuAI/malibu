@@ -6,7 +6,7 @@
 
 - [Models & Pricing](https://malibu.tech/models/): Uncensored (abliterated) and frontier models across text, code, reasoning, and tools, with published USD per-million-token rates and cached prompt discounts.
 - Highlighted uncensored & TEE routes:
-  - `deepseek-v4.1-flash`: $0.020 in / $0.120 out per 1M tokens.
+  - `deepseek-v4.1-flash`: $0.042 in / $0.175 out per 1M tokens.
   - `deepseek-v4.1-flash-uncensored`: $0.120 in / $0.480 out per 1M tokens.
   - `deepseek-v4.1-flash-uncensored-tee`: $0.29 in / $1.19 out per 1M tokens (hardware-attested TEE route).
   - `glm-5.3-flash-uncensored`: $0.096 in / $0.32 out per 1M tokens.

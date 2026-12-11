@@ -232,9 +232,9 @@ const OFFICIAL_PHASE_A_ROUTER_RATES = Object.freeze({
     prompt_cache_hit_rate_per_mtok: 100000,
   },
   'glm-5.3-uncensored': {
-    prompt_rate_per_mtok: 400000,
-    completion_rate_per_mtok: 1600000,
-    prompt_cache_hit_rate_per_mtok: 100000,
+    prompt_rate_per_mtok: 1250000,
+    completion_rate_per_mtok: 3150000,
+    prompt_cache_hit_rate_per_mtok: 190000,
   },
   'qwen-4-35b-uncensored': {
     prompt_rate_per_mtok: 120000,
