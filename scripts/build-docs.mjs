@@ -34,7 +34,7 @@ if (!existsSync(docsDir)) {
 }
 
 console.log('Exporting Mintlify docs...');
-run(`npx --yes mintlify@latest export --output ${JSON.stringify(zipPath)}`, docsDir);
+run(`npx --yes mintlify@4.3.161 export --output ${JSON.stringify(zipPath)}`, docsDir);
 
 rmSync(distDocs, { recursive: true, force: true });
 mkdirSync(distDocs, { recursive: true });
