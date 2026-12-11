@@ -199,7 +199,7 @@ export function initCommunityDock(options = {}) {
   const fab = root.querySelector('[data-community-fab]');
   const sheet = root.querySelector('[data-community-sheet]');
 
-  const setSheetOpen = (open) => {
+  const setSheetOpen = (open, { focusSheet = false } = {}) => {
     if (!fab || !sheet) return;
     sheet.hidden = !open;
     root.classList.toggle('is-open', open);
@@ -208,6 +208,14 @@ export function initCommunityDock(options = {}) {
       'aria-label',
       open ? 'Close community and support' : 'Open community and support',
     );
+    if (open && focusSheet) {
+      const firstAction =
+        sheet.querySelector('[data-community-chat]') ||
+        sheet.querySelector('[data-community-telegram]');
+      if (firstAction && typeof firstAction.focus === 'function') {
+        firstAction.focus();
+      }
+    }
   };
 
   const openChat = createChatLoader({
@@ -232,7 +240,8 @@ export function initCommunityDock(options = {}) {
 
   if (fab && sheet) {
     fab.addEventListener('click', () => {
-      setSheetOpen(sheet.hidden);
+      const willOpen = sheet.hidden;
+      setSheetOpen(willOpen, { focusSheet: willOpen });
     });
 
     doc.addEventListener('keydown', (e) => {

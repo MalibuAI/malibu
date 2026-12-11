@@ -114,6 +114,9 @@ function createMockDom(pathname = '/') {
       if (!docListeners.has(type)) docListeners.set(type, []);
       docListeners.get(type).push(fn);
     },
+    dispatch(type, event = {}) {
+      for (const fn of docListeners.get(type) || []) fn(event);
+    },
   };
 
   const openedUrls = [];
@@ -289,6 +292,31 @@ test('chat loader surfaces in-dock Telegram fallback when window.open is popup-b
     true,
     'desktop Telegram pill should receive focus when popup is blocked',
   );
+});
+
+test('mobile FAB moves focus into sheet on open and Escape restores focus to FAB', () => {
+  const { win, doc } = createMockDom('/');
+  const dock = initCommunityDock({
+    win,
+    doc,
+    pathname: '/',
+    config: { TELEGRAM_URL, CHAT_ENABLED: false },
+  });
+
+  const fab = dock.querySelector('[data-community-fab]');
+  const sheet = dock.querySelector('[data-community-sheet]');
+  const sheetTg = sheet.querySelector('[data-community-telegram]');
+
+  assert.equal(sheet.hidden, true);
+  fab.dispatch('click');
+  assert.equal(sheet.hidden, false);
+  assert.equal(fab.getAttribute('aria-expanded'), 'true');
+  assert.equal(sheetTg._focused, true, 'opening sheet via FAB should focus first sheet action');
+
+  doc.dispatch('keydown', { key: 'Escape' });
+  assert.equal(sheet.hidden, true);
+  assert.equal(fab.getAttribute('aria-expanded'), 'false');
+  assert.equal(fab._focused, true, 'Escape should close sheet and restore focus to FAB');
 });
 
 test('every public HTML entry in vite.config.js includes nav.js (community dock) and no /console page does', () => {
