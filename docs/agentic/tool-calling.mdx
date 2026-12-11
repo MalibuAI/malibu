@@ -8,7 +8,7 @@ icon: wrench
 
 > Multi-turn OpenAI-shape tool loops on live router, GLM, DeepSeek, and Qwen models. Cline drop-in.
 
-Malibu speaks OpenAI-compatible tool calling on `/v1/chat/completions`. It supports first-turn `tool_calls[]`, `role: "tool"` results sent back on later turns, assistant tool-call history, and streamed tool-call deltas. The agent loop runs on your machine. Malibu parses the model's native tool-call markup into OpenAI's `tool_calls[]` shape and never runs your tools. Anchor framework: [Cline](https://github.com/cline/cline). Point its OpenAI-compatible provider at the Malibu base URL and pick a live tool-capable model such as `deepseek/deepseek-v4.1-flash-uncensored` or `zai-org/glm-5.3-flash-uncensored`.
+Malibu speaks OpenAI-compatible tool calling on `/v1/chat/completions`. It supports first-turn `tool_calls[]`, `role: "tool"` results sent back on later turns, assistant tool-call history, and streamed tool-call deltas. The agent loop runs on your machine. Malibu parses the model's native tool-call markup into OpenAI's `tool_calls[]` shape and never runs your tools. Anchor framework: [Cline](https://github.com/cline/cline). Point its OpenAI-compatible provider at the Malibu base URL and pick a live tool-capable model such as `deepseek-v4.1-flash-uncensored` or `glm-5.3-flash-uncensored`.
 
 The examples below use `client` from [Using Malibu with the OpenAI SDK](/guides/openai-sdk).
 
@@ -18,13 +18,13 @@ On Apple Silicon MLX routes, the provider picks a tool-call parser from the mode
 
 | Model family                                                                                          | First-turn `tool_calls[]`                  | Multi-turn (tool results sent back)                  |
 | ----------------------------------------------------------------------------------------------------- | ------------------------------------------ | ---------------------------------------------------- |
-| **DeepSeek, GLM-5.x, Kimi, and frontier router models** (e.g. `deepseek/deepseek-v4.1-flash-uncensored`, `zai-org/glm-5.3-flash-uncensored`, `zai-org/glm-5.3-uncensored`, Claude, GPT, Gemini) | Yes | Yes |
+| **DeepSeek, GLM-5.x, Kimi, and frontier router models** (e.g. `deepseek-v4.1-flash-uncensored`, `glm-5.3-flash-uncensored`, `glm-5.3-uncensored`, Claude, GPT, Gemini) | Yes | Yes |
 | **Qwen 2.5 / Qwen 3 and later.** Any model ID containing `qwen2.5` or `qwen3`, see the list below     | Yes                                        | Yes                                                  |
-| **gpt-oss** (OpenAI Harmony format): `mlx-community/gpt-oss-20b-MXFP4-Q8`, `mlx-community/gpt-oss-120b-4bit` | Yes                                        | No. Returns `400 unsupported_modelID_for_multi_turn` |
+| **gpt-oss** (OpenAI Harmony format): `gpt-oss-20b`, `gpt-oss-120b` | Yes                                        | No. Returns `400 unsupported_modelID_for_multi_turn` |
 | **Llama 3.3**                                                                                         | Yes                                        | Yes. No Llama 3.3 model is in the catalog today.     |
 | Other Apple Silicon MLX models (Llama 3.1 / 3.2, Gemma 4, Nemotron 3 Nano)                            | No. Output comes back as plain assistant text | No. Returns `400 unsupported_modelID_for_multi_turn` |
 
-Qwen-family catalog models: `qwen3-coder-30b-a3b-instruct`, `qwen2.5-coder-32b-instruct`, `qwen3-8b`, `qwen3-32b`, `qwen3-30b-a3b-instruct-2507`, `qwen3.5-27b`, `qwen3.5-35b-a3b`, `qwen3.6-27b`, `qwen3.6-35b-a3b`, `qwen3.8-27b`, `qwen3.8-27b-uncensored`, `qwen/qwen-4-35b-a3b-uncensored`.
+Qwen-family catalog models: `qwen3-coder-30b`, `qwen2.5-coder-32b-instruct`, `qwen3-8b`, `qwen3-32b`, `qwen3-30b-a3b-instruct-2507`, `qwen3.5-27b`, `qwen3.5-35b-a3b`, `qwen3.6-27b`, `qwen3.6-35b`, `qwen3.8-27b`, `qwen3.8-27b-uncensored`, `qwen-4-35b-uncensored`.
 
 <Note>
   Check `GET https://api.malibu.tech/v1/stats/router.json` for unified router models or `GET https://api.malibu.tech/v1/status` for models with ready Apple Silicon providers.
@@ -53,7 +53,7 @@ tools = [
 ]
 
 resp = client.chat.completions.create(
-    model="deepseek/deepseek-v4.1-flash-uncensored",
+    model="deepseek-v4.1-flash-uncensored",
     messages=[{"role": "user", "content": "What's the weather in Vilnius?"}],
     tools=tools,
 )
@@ -93,7 +93,7 @@ Run the tool locally. Then send the whole conversation back: the assistant messa
 messages = [{"role": "user", "content": "What's the weather in Vilnius?"}]
 
 first = client.chat.completions.create(
-    model="deepseek/deepseek-v4.1-flash-uncensored",
+    model="deepseek-v4.1-flash-uncensored",
     messages=messages,
     tools=tools,
 )
@@ -109,7 +109,7 @@ for call in assistant.tool_calls or []:
     )
 
 second = client.chat.completions.create(
-    model="deepseek/deepseek-v4.1-flash-uncensored",
+    model="deepseek-v4.1-flash-uncensored",
     messages=messages,
     tools=tools,
 )
@@ -129,7 +129,7 @@ Set `stream=True` and rebuild the tool calls from the deltas the same way you wo
 
 ```python theme={null}
 stream = client.chat.completions.create(
-    model="deepseek/deepseek-v4.1-flash-uncensored",
+    model="deepseek-v4.1-flash-uncensored",
     messages=[{"role": "user", "content": "What's the weather in Vilnius?"}],
     tools=tools,
     stream=True,

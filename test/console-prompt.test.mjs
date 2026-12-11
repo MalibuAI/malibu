@@ -13,7 +13,7 @@ const { buildSdkSnippet, DEFAULT_MODEL } = Function('location', `${agentSource
 return { buildSdkSnippet, DEFAULT_MODEL };`)({ origin: 'https://malibu.tech' });
 
 test('SDK snippets use the signed catalog default and preserve explicit model selection', () => {
-  assert.equal(DEFAULT_MODEL, 'zai-org/glm-5.3-flash');
+  assert.equal(DEFAULT_MODEL, 'glm-5.3-flash');
   for (const model of [undefined, null, '']) {
     assert.ok(buildSdkSnippet({ model }).includes(`model="${DEFAULT_MODEL}"`));
   }

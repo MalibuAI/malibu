@@ -16,22 +16,22 @@ test('exact rate card and model ID parity with billing rate table', () => {
   const byApiId = Object.fromEntries(WHOLESALE_MODELS.map((m) => [m.apiId, m]));
 
   assert.deepEqual(Object.keys(byApiId).sort(), [
-    'deepseek/deepseek-v4.1-flash',
-    'deepseek/deepseek-v4.1-flash-uncensored',
-    'qwen/qwen-4-35b-a3b-uncensored',
+    'deepseek-v4.1-flash',
+    'deepseek-v4.1-flash-uncensored',
+    'qwen-4-35b-uncensored',
   ]);
 
-  assert.deepEqual(byApiId['deepseek/deepseek-v4.1-flash'].payg, { in: 0.020, out: 0.120 });
-  assert.deepEqual(byApiId['deepseek/deepseek-v4.1-flash'].t1, { in: 0.016, out: 0.110 });
-  assert.deepEqual(byApiId['deepseek/deepseek-v4.1-flash'].t2, { in: 0.014, out: 0.105 });
+  assert.deepEqual(byApiId['deepseek-v4.1-flash'].payg, { in: 0.020, out: 0.120 });
+  assert.deepEqual(byApiId['deepseek-v4.1-flash'].t1, { in: 0.016, out: 0.110 });
+  assert.deepEqual(byApiId['deepseek-v4.1-flash'].t2, { in: 0.014, out: 0.105 });
 
-  assert.deepEqual(byApiId['deepseek/deepseek-v4.1-flash-uncensored'].payg, { in: 0.120, out: 0.480 });
-  assert.deepEqual(byApiId['deepseek/deepseek-v4.1-flash-uncensored'].t1, { in: 0.095, out: 0.440 });
-  assert.deepEqual(byApiId['deepseek/deepseek-v4.1-flash-uncensored'].t2, { in: 0.080, out: 0.420 });
+  assert.deepEqual(byApiId['deepseek-v4.1-flash-uncensored'].payg, { in: 0.120, out: 0.480 });
+  assert.deepEqual(byApiId['deepseek-v4.1-flash-uncensored'].t1, { in: 0.095, out: 0.440 });
+  assert.deepEqual(byApiId['deepseek-v4.1-flash-uncensored'].t2, { in: 0.080, out: 0.420 });
 
-  assert.deepEqual(byApiId['qwen/qwen-4-35b-a3b-uncensored'].payg, { in: 0.120, out: 0.720 });
-  assert.deepEqual(byApiId['qwen/qwen-4-35b-a3b-uncensored'].t1, { in: 0.095, out: 0.450 });
-  assert.deepEqual(byApiId['qwen/qwen-4-35b-a3b-uncensored'].t2, { in: 0.082, out: 0.280 });
+  assert.deepEqual(byApiId['qwen-4-35b-uncensored'].payg, { in: 0.120, out: 0.720 });
+  assert.deepEqual(byApiId['qwen-4-35b-uncensored'].t1, { in: 0.095, out: 0.450 });
+  assert.deepEqual(byApiId['qwen-4-35b-uncensored'].t2, { in: 0.082, out: 0.280 });
 });
 
 test('high-input 9:1 coding context DeepSeek V4.1 Flash credit-only token counts for Starter, Builder, Pro, Max', () => {
@@ -171,8 +171,8 @@ test('tiers, models, workloads, and SSR calculator parity invariants hold', () =
   assert.ok(!html.includes('1M/day free pool'));
   assert.ok(!html.includes('every Base USDC top-up'));
   assert.ok(!html.includes('all open-weight models'));
-  assert.ok(html.includes('qwen/qwen-4-35b-a3b-uncensored'));
-  assert.ok(html.includes('deepseek/deepseek-v4.1-flash-uncensored-tee'));
+  assert.ok(html.includes('qwen-4-35b-uncensored'));
+  assert.ok(html.includes('deepseek-v4.1-flash-uncensored-tee'));
   assert.ok(!html.includes('qwen/qwen4-35b-a3b-uncensored'));
 
   // Verify zero em/en dashes in plans/index.html and src/plans-page.mjs.
@@ -193,10 +193,10 @@ test('tiers, models, workloads, and SSR calculator parity invariants hold', () =
   assert.ok(!html.includes('Extra top-ups also bill at Tier 2 while active'));
   const heroSection = html.split('<section id="calculator"')[0];
   for (const slug of [
-    'deepseek/deepseek-v4.1-flash',
-    'deepseek/deepseek-v4.1-flash-uncensored',
-    'qwen/qwen-4-35b-a3b-uncensored',
-    'deepseek/deepseek-v4.1-flash-uncensored-tee',
+    'deepseek-v4.1-flash',
+    'deepseek-v4.1-flash-uncensored',
+    'qwen-4-35b-uncensored',
+    'deepseek-v4.1-flash-uncensored-tee',
   ]) {
     assert.ok(!heroSection.includes(slug), `Raw API slug "${slug}" should not appear in hero/cards`);
   }

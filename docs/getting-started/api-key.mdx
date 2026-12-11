@@ -36,7 +36,7 @@ client = OpenAI(
 )
 
 response = client.chat.completions.create(
-    model="zai-org/glm-5.3-flash-uncensored",
+    model="glm-5.3-flash-uncensored",
     messages=[{"role": "user", "content": "Hello"}],
 )
 print(response.choices[0].message.content)
@@ -48,7 +48,7 @@ With curl:
 curl https://api.malibu.tech/v1/chat/completions \
   -H "Authorization: Bearer $MALIBU_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"model": "zai-org/glm-5.3-flash-uncensored", "messages": [{"role": "user", "content": "Hello"}]}'
+  -d '{"model": "glm-5.3-flash-uncensored", "messages": [{"role": "user", "content": "Hello"}]}'
 ```
 
 TypeScript:

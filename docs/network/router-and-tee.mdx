@@ -15,7 +15,7 @@ Malibu routes uncensored, open-weight, and frontier models without corporate ref
 | Route tier | Hardware | Privacy & trust boundary | Typical use |
 | --- | --- | --- | --- |
 | **Confidential TEE routes** | Hardware-attested **Intel TDX & NVIDIA Confidential Compute** TEEs | Hardware-enforced memory encryption and zero-data-retention routing; RFC 9458 EHBP & Confined ZDR Tier 1/2 live on Intel TDX at `api.malibu.tech` ([Confined ZDR & EHBP](/network/confined-zdr), [malibu.tech/verify](https://malibu.tech/verify/)) | Uncensored models, private enterprise & agent workloads, sensitive prompts |
-| **Frontier model routes** | Dedicated inference infrastructure | Standard API routing across Claude (`anthropic/claude-opus-5.5`, `claude-sonnet-5.5`, `claude-fable-5.2`), GPT, Gemini, DeepSeek, Kimi, and GLM | Coding, long-context synthesis, multi-model fallback through one key |
+| **Frontier model routes** | Dedicated inference infrastructure | Standard API routing across Claude (`claude-opus-5.5`, `claude-sonnet-5.5`, `claude-fable-5.2`), GPT, Gemini, DeepSeek, Kimi, and GLM | Coding, long-context synthesis, multi-model fallback through one key |
 | **Community Apple Silicon pool** | Admitted Macs connected over outbound WebSockets | Clearly labeled standard routes; Macs process prompts in host memory (not a hardware TEE) with Ed25519 settlement receipts. Opt-in `operator_constrained_beta_v1` adds relay-blind gateway/coordinator encryption | Cost-efficient OSS inference, warm MLX abliterated builds |
 | **Malibu Mac app (local)** | Your own Apple Silicon Mac | Zero network egress; prompts and weights stay on your hardware | Offline coding, local model evaluation |
 

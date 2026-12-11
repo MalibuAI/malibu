@@ -83,11 +83,11 @@ test('snippet model prefers a live uncensored model, then any live model', () =>
   assert.equal(snippetModelId({ models: [
     model('mlx-community/Qwen3-8B-4bit', 1),
     model('Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2', 1),
-  ] }), 'zai-org/glm-5.3-flash-uncensored');
+  ] }), 'glm-5.3-flash-uncensored');
   assert.equal(snippetModelId({ models: [
     model('mlx-community/Inkling-2-Mini-oQ4e-mtp', 1),
     model('Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2', 0, 1),
-  ] }), 'thinkingmachines/inkling-2-mini');
+  ] }), 'inkling-2-mini');
 });
 
 test('list prices come from the model row only, never the default row', () => {
@@ -162,7 +162,7 @@ test('buildUnifiedCatalog merges Apple Silicon routability and routerStats witho
     includeOffline: false,
   });
 
-  const glmMatches = unified.filter((m) => m.id === 'zai-org/glm-5.3-flash-uncensored');
+  const glmMatches = unified.filter((m) => m.id === 'glm-5.3-flash-uncensored');
   assert.equal(glmMatches.length, 1);
   assert.equal(glmMatches[0].source, 'apple_silicon');
   assert.equal(glmMatches[0].tee, true);
@@ -353,7 +353,7 @@ test('pricing catalog and /models/ page surface real USD pricing without linking
     routerStats: ROUTER_STATS,
     rateCard: rateCardWithCache,
   });
-  const gptOss = pricingItems.find((it) => it.id === 'openai/gpt-oss-120b');
+  const gptOss = pricingItems.find((it) => it.id === 'gpt-oss-120b');
   assert.ok(gptOss);
   assert.equal(gptOss.status, 'off');
   assert.equal(gptOss.price?.cached, '$0.02');
@@ -398,7 +398,8 @@ test('pricing catalog and /models/ page surface real USD pricing without linking
   // Slug helpers + promotional strikethrough pricing
   assert.equal(modelPageSlug('zai-org/glm-5.3-flash-uncensored'), 'glm-5.3-flash-uncensored');
   assert.equal(modelPageHref('deepseek/deepseek-v4.1-flash-uncensored'), '/models/deepseek-v4.1-flash-uncensored');
-  assert.equal(findCatalogItemBySlug(pricingItems, 'glm-5.3-flash-uncensored')?.id, 'zai-org/glm-5.3-flash-uncensored');
+  assert.equal(findCatalogItemBySlug(pricingItems, 'glm-5.3-flash-uncensored')?.id, 'glm-5.3-flash-uncensored');
+  assert.equal(findCatalogItemBySlug(pricingItems, 'zai-org/glm-5.3-flash-uncensored')?.id, 'glm-5.3-flash-uncensored');
 
   const promoRateCard = {
     usd_per_million_credits: 1,
@@ -462,18 +463,18 @@ test('deepseek-v4.1-flash-uncensored-tee keeps its own TEE price and router mode
 
   const catalog = buildPricingCatalog({ routability: { models: [] }, routerStats: null, rateCard: liveLikeCard });
   for (const id of [
-    'deepseek/deepseek-v4.1-flash-uncensored-tee',
-    'anthropic/claude-sonnet-5.5',
+    'deepseek-v4.1-flash-uncensored-tee',
+    'claude-sonnet-5.5',
     'gpt-6.2-astra',
     'gemini-4-neon',
-    'z-ai/glm-5.3',
-    'qwen/qwen-4-35b-a3b-uncensored',
+    'glm-5.3',
+    'qwen-4-35b-uncensored',
   ]) {
     const item = catalog.find((it) => it.id === id);
     assert.ok(item, `missing ${id}`);
     assert.equal(item.source, 'router', `${id} must be classified as router`);
   }
-  const teeItem = catalog.find((it) => it.id === 'deepseek/deepseek-v4.1-flash-uncensored-tee');
+  const teeItem = catalog.find((it) => it.id === 'deepseek-v4.1-flash-uncensored-tee');
   assert.equal(teeItem.tee, true);
   assert.equal(teeItem.price.prompt, '$0.29');
   assert.equal(teeItem.price.completion, '$1.19');
@@ -489,13 +490,18 @@ test('deepseek-v4.1-flash-uncensored-tee keeps its own TEE price and router mode
       },
     },
   });
-  const qwenEntries = ablitCatalog.filter((it) => it.id === 'qwen/qwen-4-35b-a3b-uncensored');
+  const qwenEntries = ablitCatalog.filter((it) => it.id === 'qwen-4-35b-uncensored');
   assert.equal(qwenEntries.length, 1, 'alias rows in rateCard must not create duplicate catalog entries');
-  assert.equal(canonicalCatalogId('qwen-4-35b-a3b-uncensored'), 'qwen/qwen-4-35b-a3b-uncensored');
-  assert.equal(canonicalCatalogId('qwen-4-35b-a3b-abliterated'), 'qwen/qwen-4-35b-a3b-uncensored');
+  assert.equal(canonicalCatalogId('qwen-4-35b-a3b-uncensored'), 'qwen-4-35b-uncensored');
+  assert.equal(canonicalCatalogId('qwen-4-35b-a3b-abliterated'), 'qwen-4-35b-uncensored');
+  assert.equal(canonicalCatalogId('qwen/qwen-4-35b-a3b-uncensored'), 'qwen-4-35b-uncensored');
+  assert.equal(canonicalCatalogId('qwen3-coder-30b-a3b-instruct'), 'qwen3-coder-30b');
+  assert.equal(canonicalCatalogId('qwen3.6-35b-a3b'), 'qwen3.6-35b');
+  assert.equal(canonicalCatalogId('anthropic/claude-sonnet-5.5'), 'claude-sonnet-5.5');
+  assert.equal(canonicalCatalogId('Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2'), 'glm-5.3-flash-uncensored');
   assert.equal(
     findCatalogItemBySlug(ablitCatalog, 'qwen-4-35b-a3b-abliterated')?.id,
-    'qwen/qwen-4-35b-a3b-uncensored',
+    'qwen-4-35b-uncensored',
   );
   assert.equal(
     listPrice(
@@ -503,5 +509,20 @@ test('deepseek-v4.1-flash-uncensored-tee keeps its own TEE price and router mode
       'qwen-4-35b-a3b-abliterated',
     )?.prompt,
     '$0.15',
+  );
+  assert.equal(
+    listPrice(
+      { usd_per_million_credits: 1, rows: { 'qwen-4-35b-a3b-uncensored': { prompt_rate_per_mtok: 150000, completion_rate_per_mtok: 750000 } } },
+      'qwen-4-35b-uncensored',
+    )?.prompt,
+    '$0.15',
+  );
+  assert.equal(
+    listPrice(liveLikeCard, 'claude-sonnet-5.5')?.prompt,
+    '$1.20',
+  );
+  assert.equal(
+    listPrice(liveLikeCard, 'anthropic/claude-sonnet-5.5')?.prompt,
+    '$1.20',
   );
 });

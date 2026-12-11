@@ -1,4 +1,5 @@
 import { modelDisplayName } from '../j/network-routability.mjs';
+import { canonicalCatalogId, isTeeModelId } from '../src/models-data.mjs';
 import { CANONICAL_SNIPPET_MODELS } from './keys-snippets.mjs';
 import {
   createThinkingContentFilter,
@@ -599,11 +600,24 @@ export function normalizeModelKey(model) {
 
 export function lookupModelRate(modelId, rateCard) {
   const rows = rateCard?.rows || {};
+  const raw = String(modelId || '').trim();
+  const lower = raw.toLowerCase();
+  if (rows[raw]) return rows[raw];
+  if (rows[lower]) return rows[lower];
   const key = normalizeModelKey(modelId);
   if (rows[key]) return rows[key];
+  const canon = canonicalCatalogId(lower);
+  const wantTee = isTeeModelId(lower);
+  if (canon && rows[canon]) return rows[canon];
+  if (canon) {
+    const canonMatch = Object.keys(rows).find(
+      (row) => row !== 'default' && isTeeModelId(row) === wantTee && canonicalCatalogId(row) === canon,
+    );
+    if (canonMatch) return rows[canonMatch];
+  }
   // Served ids name the packaged weights; the rate card names the model.
   const name = modelDisplayName(modelId);
-  const match = Object.keys(rows).find((row) => modelDisplayName(row) === name);
+  const match = Object.keys(rows).find((row) => isTeeModelId(row) === wantTee && modelDisplayName(row) === name);
   return match ? rows[match] : null;
 }
 

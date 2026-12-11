@@ -2,7 +2,7 @@ import { chatStream } from './api.js';
 import { executeTool, extractToolCallsFromContent, normalizeToolCallForReplay } from './tools.js';
 
 const MAX_AGENT_STEPS = 8;
-export const DEFAULT_MODEL = 'zai-org/glm-5.3-flash';
+export const DEFAULT_MODEL = 'glm-5.3-flash';
 
 export function createToolAccumulator() {
   const acc = {};
