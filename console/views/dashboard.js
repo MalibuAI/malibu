@@ -8,7 +8,7 @@ import { invalidLocalKeyRecovery, clearFailedRecovery } from '../credential-stat
 import { mountPlansBanner } from '../plans-banner.mjs';
 import { evaluateUpgradePromptState, renderUpgradePromptHtml } from './upgrade-prompt.mjs';
 import { modelDisplayName } from '../../j/network-routability.mjs';
-import { buildChartSeries } from './dashboard-helpers.mjs';
+import { buildChartSeries, reqTimestamp } from './dashboard-helpers.mjs';
 
 export const title = 'Home';
 

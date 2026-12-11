@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { rolldown } from 'rolldown';
 
-import { buildChartSeries } from '../console/views/dashboard-helpers.mjs';
+import { buildChartSeries, reqTimestamp } from '../console/views/dashboard-helpers.mjs';
 
 const RATE_CARD = {
   usd_per_million_credits: 1,
@@ -120,4 +123,177 @@ test('buildChartSeries plots 24 hourly buckets for today and falls back to recen
   );
   assert.equal(fallback.usedTimeseries, false);
   assert.equal(fallback.buckets.reduce((acc, b) => acc + b.value, 0), 1);
+});
+
+test('reqTimestamp parses ISO strings, unix seconds, unix ms, and fallback timestamp keys', () => {
+  const iso = '2026-12-10T15:30:00.000Z';
+  const ms = Date.parse(iso);
+  assert.equal(reqTimestamp({ created_at: iso }), ms);
+  assert.equal(reqTimestamp({ timestamp: Math.floor(ms / 1000) }), Math.floor(ms / 1000) * 1000);
+  assert.equal(reqTimestamp({ ts: ms }), ms);
+  assert.equal(reqTimestamp({ time: iso }), ms);
+  assert.equal(reqTimestamp({}), 0);
+  assert.equal(reqTimestamp(null), 0);
+});
+
+test('dashboard.js mounts and renders signed-in Home view with populated recent_requests, timeseries, and CSV export', async () => {
+  const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const bundle = await rolldown({
+    input: path.join(repoRoot, 'console/views/dashboard.js'),
+  });
+  const { output } = await bundle.generate({ format: 'esm' });
+  const code = output[0].code;
+  const mod = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+
+  const savedGlobals = {
+    window: globalThis.window,
+    document: globalThis.document,
+    localStorage: globalThis.localStorage,
+    fetch: globalThis.fetch,
+    URL: globalThis.URL,
+    Blob: globalThis.Blob,
+  };
+
+  const store = new Map([['malibu.mp.key', 'mp_test_regression_key']]);
+  const storage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+
+  let csvBlobText = '';
+  let csvClicked = false;
+  const makeNode = (tag = 'div') => {
+    const listeners = new Map();
+    return {
+      tagName: tag.toUpperCase(),
+      className: '',
+      innerHTML: '',
+      textContent: '',
+      dataset: {},
+      disabled: false,
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
+      removeEventListener(type, fn) {
+        if (!listeners.has(type)) return;
+        listeners.set(type, listeners.get(type).filter((f) => f !== fn));
+      },
+      dispatch(type, evt = {}) {
+        for (const fn of listeners.get(type) || []) fn(evt);
+      },
+      querySelector(sel) {
+        if (sel === '[data-content]') return this._content;
+        if (sel === '[data-plans-banner-slot]') return this._banner;
+        if (sel === '[data-export-csv]') return this._exportBtn;
+        return null;
+      },
+      querySelectorAll() {
+        return [];
+      },
+      click() {
+        csvClicked = true;
+      },
+    };
+  };
+
+  const root = makeNode('div');
+  root._content = makeNode('div');
+  root._banner = makeNode('div');
+  root._exportBtn = makeNode('button');
+  root._content._exportBtn = root._exportBtn;
+
+  globalThis.localStorage = storage;
+  globalThis.window = { localStorage: storage, location: { origin: 'https://malibu.tech', href: 'https://malibu.tech/console/' } };
+  globalThis.document = {
+    createElement: (tag) => makeNode(tag),
+  };
+  globalThis.URL = {
+    ...savedGlobals.URL,
+    createObjectURL: (blob) => {
+      blob.text().then((t) => { csvBlobText = t; });
+      return 'blob:test-csv';
+    },
+    revokeObjectURL: () => {},
+  };
+
+  const nowIso = '2026-12-11T11:30:00.000Z';
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    const json = (body) => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => 'application/json' },
+      json: async () => body,
+      text: async () => JSON.stringify(body),
+    });
+    if (u.includes('/v1/usage')) {
+      return json({
+        window: 'today',
+        totals: { requests: 2, prompt_tokens: 1200, completion_tokens: 400, cached_prompt_tokens: 200, total_tokens: 1600 },
+        by_model: [{ model: 'glm-5.3-flash', requests: 2, prompt_tokens: 1200, completion_tokens: 400, total_tokens: 1600 }],
+        timeseries: [
+          {
+            bucket_start: '2026-12-11T11:00:00Z',
+            requests: 2,
+            prompt_tokens: 1200,
+            completion_tokens: 400,
+            total_tokens: 1600,
+            models: [{ model: 'glm-5.3-flash', requests: 2, prompt_tokens: 1200, completion_tokens: 400 }],
+          },
+        ],
+        recent_requests: [
+          {
+            request_id: 'req_test_1',
+            created_at: nowIso,
+            model: 'glm-5.3-flash',
+            prompt_tokens: 1000,
+            completion_tokens: 300,
+            cached_prompt_tokens: 200,
+            status: 'completed',
+          },
+        ],
+      });
+    }
+    if (u.includes('/v1/balance')) return json({ balance_usd: 12.5, currency: 'USDC' });
+    if (u.includes('/v1/stake')) return json({ staked: false });
+    if (u.includes('/v1/status')) return json({ pool: { total_providers: 4, ready: 4 }, models: ['glm-5.3-flash'] });
+    if (u.includes('/v1/rate-card')) return json(RATE_CARD);
+    if (u.includes('/v1/plans/me')) return json({ plan: null });
+    return json({});
+  };
+
+  let dispose;
+  try {
+    dispose = mod.mount(root, {
+      navigate: () => {},
+      esc: (s) => String(s ?? ''),
+      toast: () => {},
+      openAccount: () => {},
+      openSignIn: () => {},
+      onAuthChanged: () => {},
+    });
+
+    // Wait for async render() inside mount() to settle
+    for (let i = 0; i < 40; i++) {
+      if (root._content.innerHTML.includes('req_test_1')) break;
+      await new Promise((r) => setTimeout(r, 15));
+    }
+
+    assert.ok(root._content.innerHTML.includes('req_test_1'), 'expected rendered recent_requests table to include req_test_1');
+    assert.ok(root._content.innerHTML.includes('<svg class="usage-svg"'), 'expected rendered Usage over time SVG chart');
+
+    // Exercise downloadCsv() delegated click handler (which also calls reqTimestamp)
+    root.dispatch('click', {
+      target: { closest: (sel) => (sel === '[data-export-csv]' ? root._exportBtn : null) },
+      preventDefault: () => {},
+    });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(csvClicked, true, 'expected CSV export anchor click');
+    assert.ok(csvBlobText.includes(nowIso), `expected CSV export to contain ISO timestamp ${nowIso}, got: ${csvBlobText}`);
+  } finally {
+    dispose?.();
+    Object.assign(globalThis, savedGlobals);
+  }
 });
