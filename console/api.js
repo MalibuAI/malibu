@@ -361,6 +361,41 @@ export async function submitDepositTx({ rail = '', intentId = '', txHash, signat
   return { ...j, pending: r.status === 202 };
 }
 
+// SPEC-052-R008: Opt-in Stripe card top-up and auto-recharge.
+export async function createStripeCheckout({ amountUsd, savePaymentMethod = false }) {
+  const r = await fetch(`${BASE}/v1/balance/stripe/checkout`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({
+      amount_usd: Number(amountUsd),
+      save_payment_method: Boolean(savePaymentMethod),
+    }),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not start Stripe Checkout.');
+  return j;
+}
+
+export async function getAutoRecharge() {
+  const r = await fetch(`${BASE}/v1/balance/auto-recharge`, {
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load auto-recharge settings.');
+  return j;
+}
+
+export async function updateAutoRecharge(patch) {
+  const r = await fetch(`${BASE}/v1/balance/auto-recharge`, {
+    method: 'PATCH',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify(patch),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not update auto-recharge settings.');
+  return j;
+}
+
 export async function getPayoutSummary() {
   const r = await fetch(`${BASE}/v1/payout/summary`, {
     headers: { Accept: 'application/json', ...authHeaders() },

@@ -5,9 +5,15 @@ export const BASE_CHAIN_HEX = '0x2105';
 export const BASE_USDC_CONTRACT = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
 export const DEPOSIT_RAIL_BASE = 'base_usdc';
 export const DEPOSIT_RAIL_TRON = 'tron_trc20';
+export const DEPOSIT_RAIL_STRIPE = 'stripe_card';
 export const TRON_USDT_CONTRACT = 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t';
 export const TRON_DEFAULT_MIN_CONFIRMATIONS = 19;
 export const TRON_DEFAULT_MIN_DEPOSIT_USD = 5;
+export const STRIPE_DEFAULT_MIN_TOPUP_USD = 10;
+export const STRIPE_DEFAULT_MAX_TOPUP_USD = 500;
+export const STRIPE_AUTO_RECHARGE_MIN_TRIGGER_USD = 1;
+export const STRIPE_AUTO_RECHARGE_MAX_MONTHLY_CAP_USD = 10000;
+export const STRIPE_PRESET_AMOUNTS = [10, 25, 50, 100, 250, 500];
 export const MAX_USDC_UNITS = 1_000_000_000n; // $1,000.000000 (matches backend maxTopUp)
 const MAX_UINT256 = (1n << 256n) - 1n;
 
@@ -89,5 +95,167 @@ export function getTronDepositMeta(balance, intent = null) {
   const minDepositUsd = Number.isFinite(minRaw) && minRaw > 0 ? minRaw : TRON_DEFAULT_MIN_DEPOSIT_USD;
   const contract = String(src.usdt_contract || balance?.tron_trc20?.usdt_contract || TRON_USDT_CONTRACT).trim();
   return { minConfirmations, minDepositUsd, contract };
+}
+
+export function isStripeRailEnabled(balance) {
+  if (!balance || typeof balance !== 'object') return false;
+  return Array.isArray(balance.deposit_rails) && balance.deposit_rails.includes(DEPOSIT_RAIL_STRIPE);
+}
+
+export function getStripeCardMeta(balance) {
+  const enabled = isStripeRailEnabled(balance);
+  const desc = balance?.stripe_card || {};
+  const minRaw = Number(desc.min_topup_usd);
+  const minTopupUsd = Number.isFinite(minRaw) && minRaw > 0 ? Math.round(minRaw * 100) / 100 : STRIPE_DEFAULT_MIN_TOPUP_USD;
+  const maxRaw = Number(desc.max_topup_usd);
+  const maxTopupUsd = Number.isFinite(maxRaw) && maxRaw >= minTopupUsd ? Math.round(maxRaw * 100) / 100 : Math.max(STRIPE_DEFAULT_MAX_TOPUP_USD, minTopupUsd);
+  const clawbackRaw = Number(balance?.stripe_clawback_owed_usd);
+  const clawbackOwedUsd = Number.isFinite(clawbackRaw) && clawbackRaw > 0 ? Math.round(clawbackRaw * 100) / 100 : 0;
+  return {
+    enabled,
+    currency: String(desc.currency || 'USD').trim().toUpperCase() || 'USD',
+    minTopupUsd,
+    maxTopupUsd,
+    autoRechargeSupported: desc.auto_recharge_supported !== false,
+    disputeFrozen: Boolean(balance?.stripe_dispute_frozen),
+    clawbackOwedUsd,
+  };
+}
+
+export function parseWholeCentUsd(raw, label = 'Amount') {
+  const s = String(raw ?? '').trim();
+  const match = s.match(/^(\d+)(?:\.(\d{1,2}))?$/);
+  if (!match) {
+    throw new Error(`${label} must be a whole-cent USD amount (up to 2 decimals).`);
+  }
+  const cents = Number(match[1]) * 100 + Number((match[2] || '').padEnd(2, '0'));
+  if (!Number.isSafeInteger(cents) || cents <= 0) {
+    throw new Error(`${label} must be greater than zero.`);
+  }
+  return cents / 100;
+}
+
+export function validateStripeTopupAmount(raw, meta = {}) {
+  const minUsd = Number.isFinite(Number(meta.minTopupUsd)) && Number(meta.minTopupUsd) > 0
+    ? Number(meta.minTopupUsd)
+    : STRIPE_DEFAULT_MIN_TOPUP_USD;
+  const maxUsd = Number.isFinite(Number(meta.maxTopupUsd)) && Number(meta.maxTopupUsd) >= minUsd
+    ? Number(meta.maxTopupUsd)
+    : Math.max(STRIPE_DEFAULT_MAX_TOPUP_USD, minUsd);
+  const amount = parseWholeCentUsd(raw, 'Top-up amount');
+  if (amount < minUsd || amount > maxUsd) {
+    throw new Error(`Card top-up must be between ${formatUsd(minUsd)} and ${formatUsd(maxUsd)}.`);
+  }
+  return amount;
+}
+
+function formatWholeCentField(raw, fallback = '') {
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) return fallback;
+  const rounded = Math.round(n * 100) / 100;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
+}
+
+export function normalizeAutoRechargeView(payload, meta = {}) {
+  const p = payload && typeof payload === 'object' ? payload : {};
+  const minUsd = Number.isFinite(Number(meta.minTopupUsd)) && Number(meta.minTopupUsd) > 0
+    ? Number(meta.minTopupUsd)
+    : STRIPE_DEFAULT_MIN_TOPUP_USD;
+  const maxUsd = Number.isFinite(Number(meta.maxTopupUsd)) && Number(meta.maxTopupUsd) >= minUsd
+    ? Number(meta.maxTopupUsd)
+    : Math.max(STRIPE_DEFAULT_MAX_TOPUP_USD, minUsd);
+  const defaultRecharge = Math.min(maxUsd, Math.max(minUsd, 25));
+  const defaultCap = Math.min(STRIPE_AUTO_RECHARGE_MAX_MONTHLY_CAP_USD, Math.max(defaultRecharge, 200));
+  const spentRaw = Number(p.monthly_spent_usd);
+  const clawbackRaw = Number(p.clawback_owed_usd);
+  return {
+    enabled: p.enabled === true,
+    triggerUsd: formatWholeCentField(p.trigger_usd, '5'),
+    rechargeUsd: formatWholeCentField(p.recharge_usd, formatWholeCentField(defaultRecharge, '25')),
+    monthlyCapUsd: formatWholeCentField(p.monthly_cap_usd, formatWholeCentField(defaultCap, '200')),
+    monthlySpentUsd: Number.isFinite(spentRaw) && spentRaw > 0 ? Math.round(spentRaw * 100) / 100 : 0,
+    monthlyPeriod: String(p.monthly_period || '').trim(),
+    hasPaymentMethod: p.has_payment_method === true,
+    cardBrand: String(p.card_brand || '').trim(),
+    cardLast4: String(p.card_last4 || '').trim(),
+    circuitOpen: p.circuit_open === true,
+    consecutiveFailures: Math.max(0, Math.trunc(Number(p.consecutive_failures) || 0)),
+    lastErrorCode: String(p.last_error_code || '').trim(),
+    cooldownUntil: String(p.cooldown_until || '').trim(),
+    lastRechargedAt: String(p.last_recharged_at || '').trim(),
+    disputeFrozen: p.dispute_frozen === true,
+    clawbackOwedUsd: Number.isFinite(clawbackRaw) && clawbackRaw > 0 ? Math.round(clawbackRaw * 100) / 100 : 0,
+  };
+}
+
+export function buildAutoRechargePatch({ enabled, triggerUsd, rechargeUsd, monthlyCapUsd }, meta = {}) {
+  const minUsd = Number.isFinite(Number(meta.minTopupUsd)) && Number(meta.minTopupUsd) > 0
+    ? Number(meta.minTopupUsd)
+    : STRIPE_DEFAULT_MIN_TOPUP_USD;
+  const maxUsd = Number.isFinite(Number(meta.maxTopupUsd)) && Number(meta.maxTopupUsd) >= minUsd
+    ? Number(meta.maxTopupUsd)
+    : Math.max(STRIPE_DEFAULT_MAX_TOPUP_USD, minUsd);
+  const trigger = parseWholeCentUsd(triggerUsd, 'Trigger balance');
+  if (trigger < STRIPE_AUTO_RECHARGE_MIN_TRIGGER_USD) {
+    throw new Error(`Trigger balance must be at least ${formatUsd(STRIPE_AUTO_RECHARGE_MIN_TRIGGER_USD)}.`);
+  }
+  const recharge = parseWholeCentUsd(rechargeUsd, 'Recharge amount');
+  if (recharge < minUsd || recharge > maxUsd) {
+    throw new Error(`Recharge amount must be between ${formatUsd(minUsd)} and ${formatUsd(maxUsd)}.`);
+  }
+  const monthlyCap = parseWholeCentUsd(monthlyCapUsd, 'Monthly cap');
+  if (monthlyCap < recharge) {
+    throw new Error('Monthly cap must be at least the recharge amount.');
+  }
+  if (monthlyCap > STRIPE_AUTO_RECHARGE_MAX_MONTHLY_CAP_USD) {
+    throw new Error(`Monthly cap cannot exceed ${formatUsd(STRIPE_AUTO_RECHARGE_MAX_MONTHLY_CAP_USD)}.`);
+  }
+  return {
+    enabled: Boolean(enabled),
+    trigger_usd: trigger,
+    recharge_usd: recharge,
+    monthly_cap_usd: monthlyCap,
+  };
+}
+
+export function parseStripeReturnParam(search) {
+  try {
+    const val = String(new URLSearchParams(search || '').get('stripe') || '').trim().toLowerCase();
+    return val === 'success' || val === 'cancel' ? val : '';
+  } catch {
+    return '';
+  }
+}
+
+export function isSafeStripeCheckoutUrl(rawUrl) {
+  try {
+    const u = new URL(String(rawUrl || '').trim());
+    if (u.protocol !== 'https:' || u.username || u.password) return false;
+    return u.hostname.toLowerCase() === 'checkout.stripe.com';
+  } catch {
+    return false;
+  }
+}
+
+export function formatStripeError(err, fallback = 'Card payment request failed.') {
+  const code = String(err?.body?.error?.code || err?.code || '').trim().toLowerCase();
+  switch (code) {
+    case 'key_budget_locked':
+      return 'This API key has a spending budget, so it cannot start card top-ups or change auto-recharge. Sign in with GitHub or a wallet to manage billing.';
+    case 'stripe_account_frozen':
+      return 'Card top-ups and auto-recharge are paused while a payment dispute or clawback balance is open.';
+    case 'no_payment_method':
+      return 'Complete a card top-up with "Save card for auto-recharge" checked before turning on auto-recharge.';
+    case 'invalid_amount':
+      return 'Enter a whole-cent USD amount within the allowed card top-up bounds.';
+    case 'invalid_auto_recharge':
+      return 'Auto-recharge bounds are invalid. Trigger must be at least $1, recharge within top-up bounds, and monthly cap at least the recharge amount.';
+    case 'stripe_unavailable':
+      return 'Card top-ups are temporarily unavailable. Try again shortly.';
+    case 'stripe_upstream_error':
+      return 'Could not start Stripe Checkout right now. Try again shortly.';
+    default:
+      return err?.message || fallback;
+  }
 }
 
