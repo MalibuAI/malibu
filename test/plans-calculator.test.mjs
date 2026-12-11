@@ -21,7 +21,7 @@ test('exact rate card and model ID parity with billing rate table', () => {
     'qwen-4-35b-uncensored',
   ]);
 
-  assert.deepEqual(byApiId['deepseek-v4.1-flash'].payg, { in: 0.020, out: 0.120 });
+  assert.deepEqual(byApiId['deepseek-v4.1-flash'].payg, { in: 0.042, out: 0.175 });
   assert.deepEqual(byApiId['deepseek-v4.1-flash'].t1, { in: 0.016, out: 0.110 });
   assert.deepEqual(byApiId['deepseek-v4.1-flash'].t2, { in: 0.014, out: 0.105 });
 
@@ -56,9 +56,9 @@ test('high-input 9:1 coding context DeepSeek V4.1 Flash credit-only token counts
   assert.ok(Math.abs(builder.malibuBlendedPerM - 0.0231) < 1e-9);
   assert.ok(Math.abs(builder.malibuTokens - (19 / 0.0231) * 1e6) < 1);
   assert.equal(formatCompactTokens(builder.malibuTokens), '823M');
-  // Standard PAYG: 0.90 * 0.020 + 0.10 * 0.120 = 0.030 / 1M
-  assert.ok(Math.abs(builder.paygBlendedPerM - 0.030) < 1e-9);
-  assert.equal(formatCompactTokens(builder.paygTokens), '633M');
+  // Standard PAYG: 0.90 * 0.042 + 0.10 * 0.175 = 0.0553 / 1M
+  assert.ok(Math.abs(builder.paygBlendedPerM - 0.0553) < 1e-9);
+  assert.equal(formatCompactTokens(builder.paygTokens), '344M');
 
   const pro = computeTokenPower({
     tierId: 'pro',
