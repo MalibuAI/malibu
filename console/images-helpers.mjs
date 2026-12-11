@@ -230,7 +230,7 @@ export function buildImageEditFormData({
   if (fields.size) fd.append('size', fields.size);
   if (fields.quality) fd.append('quality', fields.quality);
   if (fields.output_format) fd.append('output_format', fields.output_format);
-  if (fields.background) fd.append('background', fields.background);
+  if (fields.background) fd.append('background', fields.background); // accepted by gateway parseImageEdit
   return fd;
 }
 
