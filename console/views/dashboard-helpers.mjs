@@ -7,6 +7,10 @@ function parseTimestampMs(raw) {
   return 0;
 }
 
+export function reqTimestamp(r) {
+  return parseTimestampMs(r?.created_at ?? r?.timestamp ?? r?.ts ?? r?.time);
+}
+
 function estimateBucketSpendUsd(bucket, rateCard, estimateRowUsd) {
   if (typeof estimateRowUsd !== 'function') return 0;
   if (Array.isArray(bucket?.models) && bucket.models.length > 0) {
@@ -75,7 +79,7 @@ export function buildChartSeries(source, windowKey, metric, rateCard, { nowMs = 
   }));
 
   for (const r of recentRequests) {
-    const t = parseTimestampMs(r?.created_at ?? r?.timestamp ?? r?.ts ?? r?.time);
+    const t = reqTimestamp(r);
     if (!t || t < start) continue;
     const idx = Math.min(bucketCount - 1, Math.max(0, Math.floor((t - start) / step)));
     if (metric === 'requests') {
