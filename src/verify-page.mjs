@@ -1,4 +1,12 @@
 import { verifyAttestationBundle, hexToBytes } from './verify-tee.mjs';
+import {
+  extractComposeHashFromMRConfigID,
+  buildVerifyAppComposeCommand,
+  MALIBU_CORE_REPO,
+  MALIBU_COMPOSE_PATH,
+} from './tee-reference.mjs';
+
+const GITHUB_REPO_PREFIX = `https://github.com/${MALIBU_CORE_REPO}/`;
 
 function base64ToBytes(b64) {
   const bin = atob(b64);
@@ -12,6 +20,17 @@ function makeEl(tag, className, text) {
   if (className) el.className = className;
   if (text !== undefined) el.textContent = String(text);
   return el;
+}
+
+function makeGitHubLink(href, label) {
+  if (typeof href !== 'string' || !href.startsWith(GITHUB_REPO_PREFIX)) {
+    return makeEl('span', '', label);
+  }
+  const a = makeEl('a', 'verify-kv-link', label);
+  a.href = href;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  return a;
 }
 
 function makeCheckRow(passed, name, detail, advisory = false) {
@@ -41,8 +60,37 @@ function renderKVFields(container, pairs) {
   for (const [k, v] of pairs) {
     const kv = makeEl('div', 'verify-kv');
     kv.appendChild(makeEl('div', 'verify-k', k));
-    kv.appendChild(makeEl('div', 'verify-v', v));
+    const valEl = makeEl('div', 'verify-v');
+    if (v instanceof Node) {
+      valEl.appendChild(v);
+    } else {
+      valEl.textContent = String(v);
+    }
+    kv.appendChild(valEl);
     container.appendChild(kv);
+  }
+}
+
+function updateLiveReleaseIdentity(measurements, fallbackText = 'Unavailable') {
+  const rtmr3El = document.getElementById('live-release-rtmr3');
+  const mrconfigEl = document.getElementById('live-release-mrconfigid');
+  const composeHashEl = document.getElementById('live-release-compose-hash');
+  const copyBtn = document.getElementById('copy-live-rtmr3-btn');
+
+  if (!measurements) {
+    if (rtmr3El) rtmr3El.textContent = fallbackText;
+    if (mrconfigEl) mrconfigEl.textContent = fallbackText;
+    if (composeHashEl) composeHashEl.textContent = fallbackText;
+    if (copyBtn) copyBtn.disabled = true;
+    return;
+  }
+
+  if (rtmr3El) rtmr3El.textContent = measurements.rtmr3 || fallbackText;
+  if (copyBtn) copyBtn.disabled = !measurements.rtmr3;
+  if (mrconfigEl) mrconfigEl.textContent = measurements.mrconfigid || fallbackText;
+  if (composeHashEl) {
+    const derived = extractComposeHashFromMRConfigID(measurements.mrconfigid);
+    composeHashEl.textContent = derived || 'Not in dstack v3 MRCONFIGID layout';
   }
 }
 
@@ -83,6 +131,7 @@ async function loadLiveAttestation() {
         );
       }
       renderChecks(checksEl, null);
+      updateLiveReleaseIdentity(null, 'Live DCAP quote unavailable');
       return;
     }
 
@@ -122,6 +171,10 @@ async function loadLiveAttestation() {
       ...measurementRows(localResult.tdx_measurements),
     ]);
     renderChecks(checksEl, localResult);
+    updateLiveReleaseIdentity(
+      localResult.quote_signature_verified ? localResult.tdx_measurements : null,
+      'Requires DCAP-verified live quote',
+    );
   } catch {
     if (badgeEl) {
       badgeEl.textContent = 'UNAVAILABLE';
@@ -130,6 +183,80 @@ async function loadLiveAttestation() {
     if (summaryEl) {
       summaryEl.textContent = 'Could not reach /api/tee-attestation.';
     }
+    updateLiveReleaseIdentity(null, 'Live DCAP quote unavailable');
+  }
+}
+
+async function loadReleaseProvenance() {
+  const fieldsEl = document.getElementById('release-compose-fields');
+  const metaEl = document.getElementById('release-provenance-meta');
+  const cmdEl = document.getElementById('compose-cmd-text');
+  if (!fieldsEl) return;
+
+  const fallbackComposeUrl = `${GITHUB_REPO_PREFIX}blob/main/${MALIBU_COMPOSE_PATH}`;
+
+  try {
+    const resp = await fetch('/api/tee-reference', { headers: { Accept: 'application/json' } });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+
+    if (data.status !== 'OK') {
+      renderKVFields(fieldsEl, [
+        ['Compose File', makeGitHubLink(fallbackComposeUrl, `${MALIBU_CORE_REPO}/${MALIBU_COMPOSE_PATH} (main)`)],
+        ['Status', data.detail || 'Release compose provenance is temporarily unavailable.'],
+      ]);
+      return;
+    }
+
+    if (metaEl) {
+      const parts = [MALIBU_CORE_REPO, MALIBU_COMPOSE_PATH];
+      if (data.compose_commit_date) {
+        parts.push(`updated ${new Date(data.compose_commit_date).toLocaleDateString()}`);
+      }
+      metaEl.textContent = parts.join(' · ');
+    }
+
+    if (cmdEl) {
+      cmdEl.textContent = buildVerifyAppComposeCommand(data.compose_commit_sha);
+    }
+
+    const staticConfHash = (document.getElementById('ref-confinement-hash')?.textContent || '').trim().toLowerCase();
+    const confMatchText = data.confinement_hash
+      ? (staticConfHash && data.confinement_hash.toLowerCase() === staticConfHash
+          ? `Matches static pin (${data.confinement_hash})`
+          : `Differs from static pin (${data.confinement_hash})`)
+      : 'Not declared in compose';
+
+    const rows = [
+      [
+        'Compose Commit (main)',
+        data.compose_commit_sha && data.compose_commit_url
+          ? makeGitHubLink(data.compose_commit_url, data.compose_commit_sha)
+          : makeGitHubLink(data.compose_file_url || fallbackComposeUrl, `${MALIBU_COMPOSE_PATH} on main`),
+      ],
+      [
+        'Compose File',
+        makeGitHubLink(data.compose_file_url || fallbackComposeUrl, `${MALIBU_COMPOSE_PATH} (${data.pin_state || 'unpinned'})`),
+      ],
+      ['Compose File SHA-256', data.compose_file_sha256 || '—'],
+      ['Gateway Image Digest', data.gateway_image_digest || '—'],
+      ['TEE Router Image Digest', data.tee_router_image_digest || '—'],
+    ];
+
+    if (typeof data.gateway_source_commit === 'string' && /^[0-9a-f]{40}$/i.test(data.gateway_source_commit)) {
+      rows.push([
+        'Image Source Commit',
+        makeGitHubLink(`${GITHUB_REPO_PREFIX}commit/${data.gateway_source_commit}`, data.gateway_source_commit),
+      ]);
+    }
+    rows.push(['Confinement Hash in Compose', confMatchText]);
+
+    renderKVFields(fieldsEl, rows);
+  } catch {
+    renderKVFields(fieldsEl, [
+      ['Compose File', makeGitHubLink(fallbackComposeUrl, `${MALIBU_CORE_REPO}/${MALIBU_COMPOSE_PATH} (main)`)],
+      ['Status', 'Could not reach /api/tee-reference. Inspect the compose file directly on GitHub.'],
+    ]);
   }
 }
 
@@ -148,14 +275,16 @@ const LIMITATION_TEXT = {
 
 function measurementRows(m) {
   if (!m) return [];
-  return [
+  const rows = [
     ['MRTD', m.mrtd],
     ['RTMR0', m.rtmr0],
     ['RTMR1', m.rtmr1],
     ['RTMR2', m.rtmr2],
     ['RTMR3', m.rtmr3],
-    ['TD Attributes', m.td_attributes],
   ];
+  if (m.mrconfigid) rows.push(['MRCONFIGID', m.mrconfigid]);
+  rows.push(['TD Attributes', m.td_attributes]);
+  return rows;
 }
 
 function wireManualVerifier() {
@@ -189,15 +318,18 @@ function wireManualVerifier() {
   });
 }
 
-function wireCopyCLI() {
-  const btn = document.getElementById('copy-cli-btn');
-  const cmd = document.getElementById('cli-cmd-text');
-  if (!btn || !cmd) return;
+function wireCopyButton(btnId, sourceId) {
+  const btn = document.getElementById(btnId);
+  const src = document.getElementById(sourceId);
+  if (!btn || !src) return;
+  const defaultLabel = btn.textContent.trim();
   btn.addEventListener('click', async () => {
+    const text = src.textContent.trim();
+    if (!text) return;
     try {
-      await navigator.clipboard.writeText(cmd.textContent.trim());
+      await navigator.clipboard.writeText(text);
       btn.textContent = 'Copied';
-      setTimeout(() => { btn.textContent = 'Copy'; }, 1800);
+      setTimeout(() => { btn.textContent = defaultLabel; }, 1800);
     } catch {
       btn.textContent = 'Select & Copy';
     }
@@ -208,13 +340,15 @@ function wirePinReference() {
   const btn = document.getElementById('pin-reference-btn');
   if (!btn) return;
   btn.addEventListener('click', () => {
+    // Only pin the 5 immutable hardware/OS measurements hardcoded on this page.
+    // RTMR3 is release-specific and cleared so it never goes stale or silently
+    // self-pins an unverified live value.
     const pairs = [
       ['manual-expected-conf', 'ref-confinement-hash'],
       ['manual-expected-mrtd', 'ref-mrtd'],
       ['manual-expected-rtmr0', 'ref-rtmr0'],
       ['manual-expected-rtmr1', 'ref-rtmr1'],
       ['manual-expected-rtmr2', 'ref-rtmr2'],
-      ['manual-expected-rtmr3', 'ref-rtmr3'],
     ];
     let pinned = 0;
     for (const [inputId, refId] of pairs) {
@@ -225,19 +359,29 @@ function wirePinReference() {
         pinned += 1;
       }
     }
+    const rtmr3Input = document.getElementById('manual-expected-rtmr3');
+    if (rtmr3Input) {
+      rtmr3Input.value = '';
+    }
     if (pinned !== pairs.length) {
       btn.textContent = 'Offline form unavailable';
       btn.disabled = true;
       return;
     }
-    btn.textContent = 'Pinned';
+    btn.textContent = 'Pinned (5 static)';
     setTimeout(() => { btn.textContent = 'Pin in Offline Verifier'; }, 1800);
     document.getElementById('manual-verify-form')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
 }
 
-document.getElementById('refresh-live-btn')?.addEventListener('click', loadLiveAttestation);
+document.getElementById('refresh-live-btn')?.addEventListener('click', () => {
+  loadLiveAttestation();
+  loadReleaseProvenance();
+});
 wireManualVerifier();
 wirePinReference();
-wireCopyCLI();
+wireCopyButton('copy-cli-btn', 'cli-cmd-text');
+wireCopyButton('copy-compose-cmd-btn', 'compose-cmd-text');
+wireCopyButton('copy-live-rtmr3-btn', 'live-release-rtmr3');
 loadLiveAttestation();
+loadReleaseProvenance();
