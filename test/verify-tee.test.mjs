@@ -8,9 +8,15 @@ import {
   parseTDXQuoteReportData,
   bytesToHex,
 } from '../src/verify-tee.mjs';
+import {
+  parseComposeProdMetadata,
+  extractComposeHashFromMRConfigID,
+  buildVerifyAppComposeCommand,
+} from '../src/tee-reference.mjs';
 
 const require = createRequire(import.meta.url);
 const teeHandler = require('../api/tee-attestation.js');
+const teeReferenceHandler = require('../api/tee-reference.js');
 
 function makeSyntheticQuoteHex(version, teeType, bodyType, bodySize, reportData) {
   let raw;
@@ -259,9 +265,16 @@ test('verify/index.html and src/verify-page.mjs reflect live Intel TDX without s
     'ref-rtmr0',
     'ref-rtmr1',
     'ref-rtmr2',
-    'ref-rtmr3',
     'ref-confinement-hash',
     'pin-reference-btn',
+    'release-provenance-heading',
+    'live-release-rtmr3',
+    'live-release-mrconfigid',
+    'live-release-compose-hash',
+    'release-compose-fields',
+    'compose-cmd-text',
+    'copy-compose-cmd-btn',
+    'copy-live-rtmr3-btn',
     'manual-verify-form',
     'manual-expected-conf',
     'manual-expected-mrtd',
@@ -272,16 +285,151 @@ test('verify/index.html and src/verify-page.mjs reflect live Intel TDX without s
   ]) {
     assert.match(html, new RegExp(`id="${id}"`), `missing #${id} in verify/index.html`);
   }
+  // RTMR3 must NOT be statically hardcoded in verify/index.html (changes on every gateway deploy).
+  assert.doesNotMatch(html, /id="ref-rtmr3"/, 'RTMR3 must not be hardcoded as a static pin in verify/index.html');
   for (const [id, len] of [
     ['ref-mrtd', 96],
     ['ref-rtmr0', 96],
     ['ref-rtmr1', 96],
     ['ref-rtmr2', 96],
-    ['ref-rtmr3', 96],
     ['ref-confinement-hash', 64],
   ]) {
     const m = html.match(new RegExp(`id="${id}">([0-9a-f]+)<`, 'i'));
     assert.ok(m && m[1].length === len, `${id} must contain a ${len}-char hex digest`);
   }
   assert.match(js, /wirePinReference/);
+  assert.match(js, /loadReleaseProvenance/);
+  assert.match(js, /\/api\/tee-reference/);
+  assert.doesNotMatch(js, /ref-rtmr3/, 'wirePinReference must not read a hardcoded ref-rtmr3');
+});
+
+const SAMPLE_COMPOSE_PROD = `
+name: malibu-tee-prod
+x-malibu-pin-state: pinned
+services:
+  gateway:
+    # image-source-commit: 8c99f7004e182ece71fd171d6e97c3e0f2a73d6a
+    # image-inputs-id: 61c75da4597871c0a36d8bf641afa726706a2ca825dc4e9aef100536b8a4b65e
+    image: &gateway_image ghcr.io/malibuai/malibu-core-gateway@sha256:a3c1810fe76ff0a4295ba550e284f568a791ea5fb738b2de26f7b702a30d9227
+  tee-router:
+    # image-source-commit: 8c99f7004e182ece71fd171d6e97c3e0f2a73d6a
+    # image-inputs-id: 61c75da4597871c0a36d8bf641afa726706a2ca825dc4e9aef100536b8a4b65e
+    image: ghcr.io/malibuai/malibu-core-tee-router@sha256:052efef5566820fc068d54fa6c1665bc25dec33396597b33d3f2c51170a284aa
+    environment:
+      TEE_ROUTER_CONFINEMENT_HASH: c01ac14c46d0058f8e4dfedd410f307f70db977216c51ec5fd372205103648ce
+      TEE_ROUTER_BINARY_ZDR_PROOF_SHA256: e0f8eb2e5810282e75cafad87c519335ea3c606b78c226bf0e0130b8ddc4a724
+`;
+
+test('parseComposeProdMetadata, extractComposeHashFromMRConfigID, and buildVerifyAppComposeCommand parse valid inputs', () => {
+  const parsed = parseComposeProdMetadata(SAMPLE_COMPOSE_PROD);
+  assert.deepEqual(parsed, {
+    pin_state: 'pinned',
+    gateway_image_digest: 'sha256:a3c1810fe76ff0a4295ba550e284f568a791ea5fb738b2de26f7b702a30d9227',
+    gateway_source_commit: '8c99f7004e182ece71fd171d6e97c3e0f2a73d6a',
+    gateway_inputs_id: '61c75da4597871c0a36d8bf641afa726706a2ca825dc4e9aef100536b8a4b65e',
+    tee_router_image_digest: 'sha256:052efef5566820fc068d54fa6c1665bc25dec33396597b33d3f2c51170a284aa',
+    tee_router_source_commit: '8c99f7004e182ece71fd171d6e97c3e0f2a73d6a',
+    tee_router_inputs_id: '61c75da4597871c0a36d8bf641afa726706a2ca825dc4e9aef100536b8a4b65e',
+    confinement_hash: 'c01ac14c46d0058f8e4dfedd410f307f70db977216c51ec5fd372205103648ce',
+    binary_zdr_proof_sha256: 'e0f8eb2e5810282e75cafad87c519335ea3c606b78c226bf0e0130b8ddc4a724',
+  });
+  assert.equal(parseComposeProdMetadata('services:\n  gateway:\n    image: unpinned:latest\n'), null);
+
+  const mrconfigid = '030d8b72d9f8c98ab913505461fdcfce28e7f29da2771f5fd3bd9e432e16a58503000000000000000000000000000000';
+  assert.equal(
+    extractComposeHashFromMRConfigID(mrconfigid),
+    '0d8b72d9f8c98ab913505461fdcfce28e7f29da2771f5fd3bd9e432e16a58503',
+  );
+  assert.equal(extractComposeHashFromMRConfigID('02' + 'aa'.repeat(32) + '00'.repeat(15)), null);
+  assert.equal(extractComposeHashFromMRConfigID('short'), null);
+
+  assert.match(
+    buildVerifyAppComposeCommand('d878c58b24cfca7e54a8c393289b98c687800b94'),
+    /verify_app_compose\.py app_compose\.json --commit d878c58b24cfca7e54a8c393289b98c687800b94$/,
+  );
+  assert.doesNotMatch(buildVerifyAppComposeCommand('not-a-sha; rm -rf /'), /--commit/);
+});
+
+test('api/tee-reference rejects non-GET methods with 405', async () => {
+  const headers = {};
+  let body = '';
+  const res = {
+    statusCode: 0,
+    setHeader(k, v) { headers[k] = v; },
+    end(payload) { body = payload; },
+  };
+  await teeReferenceHandler({ method: 'POST' }, res);
+  assert.equal(res.statusCode, 405);
+  assert.equal(headers.Allow, 'GET');
+  assert.deepEqual(JSON.parse(body), { error: 'method_not_allowed' });
+});
+
+test('api/tee-reference returns parsed compose provenance at the exact main commit and handles commits API fallback', async () => {
+  const realFetch = globalThis.fetch;
+  const commitSha = 'd878c58b24cfca7e54a8c393289b98c687800b94';
+  const expectedSha256 = crypto.createHash('sha256').update(SAMPLE_COMPOSE_PROD, 'utf8').digest('hex');
+
+  try {
+    // 1. Happy path: commits API + raw compose at exact commit SHA.
+    const seenUrls = [];
+    globalThis.fetch = async (url) => {
+      seenUrls.push(String(url));
+      if (String(url).startsWith('https://api.github.com/')) {
+        return new Response(JSON.stringify([{
+          sha: commitSha,
+          commit: { committer: { date: '2026-12-11T11:21:55Z' } },
+        }]), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(SAMPLE_COMPOSE_PROD, { status: 200, headers: { 'content-type': 'text/plain' } });
+    };
+    const headers = {};
+    let payload = '';
+    await teeReferenceHandler({ method: 'GET' }, {
+      statusCode: 0,
+      setHeader(k, v) { headers[k] = v; },
+      end(p) { payload = p; },
+    });
+    const out = JSON.parse(payload);
+    assert.equal(out.status, 'OK');
+    assert.equal(out.compose_commit_sha, commitSha);
+    assert.equal(out.compose_commit_url, `https://github.com/MalibuAI/malibu-core/commit/${commitSha}`);
+    assert.equal(out.compose_file_url, `https://github.com/MalibuAI/malibu-core/blob/${commitSha}/deploy/tee/docker-compose.prod.yaml`);
+    assert.equal(out.compose_file_sha256, expectedSha256);
+    assert.equal(out.gateway_image_digest, 'sha256:a3c1810fe76ff0a4295ba550e284f568a791ea5fb738b2de26f7b702a30d9227');
+    assert.equal(headers['Cache-Control'], 'public, s-maxage=300, stale-while-revalidate=3600');
+    assert.ok(seenUrls[1].includes(`/${commitSha}/deploy/tee/docker-compose.prod.yaml`));
+
+    // 2. Fallback when GitHub REST API is rate-limited (403): raw main still succeeds.
+    globalThis.fetch = async (url) => {
+      if (String(url).startsWith('https://api.github.com/')) {
+        return new Response('rate limited', { status: 403 });
+      }
+      return new Response(SAMPLE_COMPOSE_PROD, { status: 200, headers: { 'content-type': 'text/plain' } });
+    };
+    payload = '';
+    await teeReferenceHandler({ method: 'GET' }, {
+      statusCode: 0,
+      setHeader() {},
+      end(p) { payload = p; },
+    });
+    const fallback = JSON.parse(payload);
+    assert.equal(fallback.status, 'OK');
+    assert.equal(fallback.compose_commit_sha, null);
+    assert.equal(fallback.compose_file_url, 'https://github.com/MalibuAI/malibu-core/blob/main/deploy/tee/docker-compose.prod.yaml');
+
+    // 3. Unavailable when raw compose fetch fails.
+    globalThis.fetch = async () => new Response('down', { status: 503 });
+    const errHeaders = {};
+    payload = '';
+    await teeReferenceHandler({ method: 'GET' }, {
+      statusCode: 0,
+      setHeader(k, v) { errHeaders[k] = v; },
+      end(p) { payload = p; },
+    });
+    const errOut = JSON.parse(payload);
+    assert.equal(errOut.status, 'UNAVAILABLE');
+    assert.equal(errHeaders['Cache-Control'], 'no-store');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
 });

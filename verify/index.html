@@ -93,7 +93,7 @@
     Inspect and verify Malibu&rsquo;s RFC 9458 EHBP HPKE keys, 64-byte Intel TDX v4/v5 <code>report_data</code> channel binding (<code>SHA256(ohttp-keys) || confinement_hash</code>), and Confined ZDR Tier 1 &amp; Tier 2 proofs in your browser or CLI.
   </p>
   <div class="verify-scope-callout" role="note">
-    <strong>Verification scope:</strong> This page and <code>malibu-verify tee</code> (built from source; see <a href="https://malibu.tech/docs/cli/malibu-verify">CLI docs</a>) verify the Intel DCAP ECDSA-P256 quote signature, the PCK certificate chain against a pinned Intel SGX Root CA, Intel&rsquo;s TD Quoting Enclave identity, and the TD policy (not a debug or migratable TD, no reserved TD-under-debug attribute bits, an Intel-signed TDX module with zero SEAM attributes). They also check constant-time <code>report_data</code> binding to <code>/.well-known/hpke-keys</code> and the confinement profile hash, and show the verified MRTD and RTMR0&ndash;3 measurements. Live attestation displays MRTD and RTMR0&ndash;3 without auto-failing against the published reference below; pin the reference values in the offline form or CLI to enforce code-identity matching. Results that lack pinned code identity or TCB evaluation are shown as <strong>PARTIAL</strong> with the limitations listed, never as a plain pass. TCB level and PCK revocation lists from Intel PCS are not evaluated (<code>tcb_status: not_evaluated</code>). <code>api.malibu.tech</code> is live on Intel TDX (dstack 0.6.7) with live DCAP quote verification; see <a href="https://malibu.tech/docs/status">Status</a> and <a href="https://malibu.tech/docs/network/confined-zdr">Confined ZDR docs</a>.
+    <strong>Verification scope:</strong> This page and <code>malibu-verify tee</code> (built from source; see <a href="https://malibu.tech/docs/cli/malibu-verify">CLI docs</a>) verify the Intel DCAP ECDSA-P256 quote signature, the PCK certificate chain against a pinned Intel SGX Root CA, Intel&rsquo;s TD Quoting Enclave identity, and the TD policy (not a debug or migratable TD, no reserved TD-under-debug attribute bits, an Intel-signed TDX module with zero SEAM attributes). They also check constant-time <code>report_data</code> binding to <code>/.well-known/hpke-keys</code> and the confinement profile hash, and show the verified MRTD and RTMR0&ndash;3 measurements. Live attestation displays MRTD and RTMR0&ndash;3 without auto-failing against the static hardware/OS pins below; pin the hardware/OS measurements plus a release-verified <code>RTMR3</code> in the offline form or CLI to enforce full code-identity matching. Results that lack pinned code identity or TCB evaluation are shown as <strong>PARTIAL</strong> with the limitations listed, never as a plain pass. TCB level and PCK revocation lists from Intel PCS are not evaluated (<code>tcb_status: not_evaluated</code>). <code>api.malibu.tech</code> is live on Intel TDX (dstack 0.6.7) with live DCAP quote verification; see <a href="https://malibu.tech/docs/status">Status</a> and <a href="https://malibu.tech/docs/network/confined-zdr">Confined ZDR docs</a>.
   </div>
 
   <section class="verify-card" aria-labelledby="live-heading">
@@ -115,25 +115,68 @@
   <section class="verify-card" aria-labelledby="ref-measurements-heading">
     <div class="verify-card-head">
       <div>
-        <h2 id="ref-measurements-heading">Published Reference Measurements</h2>
+        <h2 id="ref-measurements-heading">Immutable Hardware &amp; OS Pins</h2>
         <div class="verify-meta">api.malibu.tech · Intel TDX · dstack 0.6.7</div>
       </div>
       <div class="verify-card-actions">
-        <span class="verify-badge is-pass">SNAPSHOT · 11 DEC 2026</span>
+        <span class="verify-badge is-pass">STATIC PINS · DSTACK 0.6.7</span>
         <button id="pin-reference-btn" type="button" class="verify-btn">Pin in Offline Verifier</button>
       </div>
     </div>
     <p class="verify-summary">
-      Dated reference Intel TDX measurements captured 11 December 2026 from <code>api.malibu.tech/v1/ehbp/attestation</code> (dstack 0.6.7). Compare these values against the live attestation above, or pin them in the offline verifier or <code>malibu-verify tee</code> for this release (enclave redeploys update <code>RTMR3</code>).
+      Hardcoded in this page. These five measurements cover Intel TDX virtual firmware (<code>MRTD</code>), boot config and the dstack 0.6.7 kernel/initrd (<code>RTMR0</code>&ndash;<code>RTMR2</code>), and the default-deny seccomp profile (<code>Confinement Hash</code>). They stay constant across gateway deploys and only change when dstack OS or confinement rules change.
     </p>
     <div class="verify-kv-grid">
       <div class="verify-kv"><div class="verify-k">MRTD</div><div class="verify-v" id="ref-mrtd">2a674327c50218dba880066b349b8d559d749ed68dce33fd651c184a877d084b07a9e583767a7ad5da13ed91deec2b70</div></div>
       <div class="verify-kv"><div class="verify-k">RTMR0</div><div class="verify-v" id="ref-rtmr0">68102e7b524af310f7b7d426ce75481e36c40f5d513a9009c046e9d37e31551f0134d954b496a3357fd61d03f07ffe96</div></div>
       <div class="verify-kv"><div class="verify-k">RTMR1</div><div class="verify-v" id="ref-rtmr1">21d36d7a206505748362d8d6621add7d1ffd286f9f0621a9186f78f4cf83d7534453349f8ba88e4855e43c083628c33a</div></div>
       <div class="verify-kv"><div class="verify-k">RTMR2</div><div class="verify-v" id="ref-rtmr2">d234c5ee806a40c0290470f72eba805ef56d002a03b671b663370d9567a4fde7e0e9b16860a12bf4c5bbafa75f5a85a6</div></div>
-      <div class="verify-kv"><div class="verify-k">RTMR3</div><div class="verify-v" id="ref-rtmr3">c1be47fbc7adf6032b80c9e5dbe65bbbfd65a6e3bba0d0ecddc258682d0a36daf9eed78ab67da6e72c7937f7f4676cd1</div></div>
       <div class="verify-kv"><div class="verify-k">Confinement Hash</div><div class="verify-v" id="ref-confinement-hash">c01ac14c46d0058f8e4dfedd410f307f70db977216c51ec5fd372205103648ce</div></div>
-      <div class="verify-kv"><div class="verify-k">MRCONFIGID (Compose, informational)</div><div class="verify-v">030d8b72d9f8c98ab913505461fdcfce28e7f29da2771f5fd3bd9e432e16a58503000000000000000000000000000000</div></div>
+    </div>
+    <p class="verify-note">
+      Clicking <strong>Pin in Offline Verifier</strong> fills these five static pins and leaves <code>RTMR3</code> blank so it never goes stale or silently self-pins an unverified live value.
+    </p>
+  </section>
+
+  <section class="verify-card" aria-labelledby="release-provenance-heading">
+    <div class="verify-card-head">
+      <div>
+        <h2 id="release-provenance-heading">Release-Bound Compose Provenance</h2>
+        <div id="release-provenance-meta" class="verify-meta">MalibuAI/malibu-core · deploy/tee/docker-compose.prod.yaml</div>
+      </div>
+      <div class="verify-card-actions">
+        <span id="release-provenance-badge" class="verify-badge is-warn">PER-DEPLOY · NOT HARDCODED</span>
+      </div>
+    </div>
+    <p class="verify-summary">
+      <code>RTMR3</code> and <code>MRCONFIGID</code> change on every gateway deploy because dstack measures <code>app_compose.json</code> (which embeds <code>deploy/tee/docker-compose.prod.yaml</code> and its pinned image digests). Live values below come from the enclave&rsquo;s DCAP-verified quote for inspection, not as independent reference pins. Verify <code>app_compose.json</code> against a reviewed <code>MalibuAI/malibu-core</code> <code>main</code> commit with <code>verify_app_compose.py</code>, then supply the verified <code>RTMR3</code> to the offline verifier or <code>malibu-verify tee</code>.
+    </p>
+    <h3 class="verify-subhead">Live Measured Release Identity (from DCAP quote, informational)</h3>
+    <div class="verify-kv-grid">
+      <div class="verify-kv">
+        <div class="verify-k">Live RTMR3</div>
+        <div class="verify-v verify-v-row">
+          <span id="live-release-rtmr3">Waiting for live DCAP quote...</span>
+          <button id="copy-live-rtmr3-btn" type="button" class="verify-btn verify-btn-sm" disabled>Copy</button>
+        </div>
+      </div>
+      <div class="verify-kv">
+        <div class="verify-k">Live MRCONFIGID</div>
+        <div class="verify-v" id="live-release-mrconfigid">Waiting for live DCAP quote...</div>
+      </div>
+      <div class="verify-kv">
+        <div class="verify-k">Derived compose_hash</div>
+        <div class="verify-v" id="live-release-compose-hash">Waiting for live DCAP quote...</div>
+      </div>
+    </div>
+    <h3 class="verify-subhead">Latest Pinned Release on MalibuAI/malibu-core main</h3>
+    <div id="release-compose-fields" class="verify-kv-grid">
+      <div class="verify-empty">Fetching deploy/tee/docker-compose.prod.yaml from MalibuAI/malibu-core...</div>
+    </div>
+    <h3 class="verify-subhead">Verify Compose Against Reviewed Source</h3>
+    <div class="verify-code-box">
+      <code id="compose-cmd-text">git fetch origin &amp;&amp; git checkout --detach origin/main &amp;&amp; python3 deploy/tee/verify_app_compose.py app_compose.json</code>
+      <button id="copy-compose-cmd-btn" type="button" class="verify-btn">Copy</button>
     </div>
   </section>
 
@@ -198,7 +241,7 @@
       <input id="manual-expected-rtmr0" type="text" placeholder="optional 96-hex RTMR0" autocomplete="off" />
       <input id="manual-expected-rtmr1" type="text" placeholder="optional 96-hex RTMR1" aria-label="Optional pinned RTMR1 (96 hex)" autocomplete="off" />
       <input id="manual-expected-rtmr2" type="text" placeholder="optional 96-hex RTMR2" aria-label="Optional pinned RTMR2 (96 hex)" autocomplete="off" />
-      <input id="manual-expected-rtmr3" type="text" placeholder="optional 96-hex RTMR3" aria-label="Optional pinned RTMR3 (96 hex)" autocomplete="off" />
+      <input id="manual-expected-rtmr3" type="text" placeholder="optional 96-hex RTMR3 (release-specific; verify via verify_app_compose.py)" aria-label="Optional pinned RTMR3 (96 hex)" autocomplete="off" />
       <div class="verify-form-actions">
         <button type="submit" class="verify-btn">Verify Locally</button>
       </div>
