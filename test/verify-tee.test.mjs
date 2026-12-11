@@ -272,5 +272,16 @@ test('verify/index.html and src/verify-page.mjs reflect live Intel TDX without s
   ]) {
     assert.match(html, new RegExp(`id="${id}"`), `missing #${id} in verify/index.html`);
   }
+  for (const [id, len] of [
+    ['ref-mrtd', 96],
+    ['ref-rtmr0', 96],
+    ['ref-rtmr1', 96],
+    ['ref-rtmr2', 96],
+    ['ref-rtmr3', 96],
+    ['ref-confinement-hash', 64],
+  ]) {
+    const m = html.match(new RegExp(`id="${id}">([0-9a-f]+)<`, 'i'));
+    assert.ok(m && m[1].length === len, `${id} must contain a ${len}-char hex digest`);
+  }
   assert.match(js, /wirePinReference/);
 });
