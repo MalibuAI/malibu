@@ -68,18 +68,18 @@ async function loadLiveAttestation() {
       checkedEl.textContent = `Checked ${new Date(data.checked_at).toLocaleString()}`;
     }
 
-    // An empty keys body is still a result (INVALID: ohttp_keys_present), not "pending".
+    // An empty keys body is still a result (INVALID: ohttp_keys_present), not unavailable.
     if (data.status === 'UNAVAILABLE' || typeof data.bundle_base64 !== 'string' || typeof data.ohttp_keys_base64 !== 'string') {
       if (badgeEl) {
-        badgeEl.textContent = 'PENDING CUTOVER';
+        badgeEl.textContent = 'UNAVAILABLE';
         badgeEl.className = 'verify-badge is-warn';
       }
       if (summaryEl) {
-        summaryEl.textContent = data.detail || 'Live Intel TDX attestation endpoint is not yet active on api.malibu.tech.';
+        summaryEl.textContent = data.detail || 'Live Intel TDX attestation endpoint on api.malibu.tech is currently unreachable.';
       }
       if (fieldsEl) {
         fieldsEl.replaceChildren(
-          makeEl('div', 'verify-empty', 'Awaiting live TDX enclave cutover on api.malibu.tech. You can test offline verification below with any TDX attestation bundle.')
+          makeEl('div', 'verify-empty', 'Could not fetch live attestation from api.malibu.tech. You can still test offline verification below with any TDX attestation bundle.')
         );
       }
       renderChecks(checksEl, null);
@@ -204,7 +204,40 @@ function wireCopyCLI() {
   });
 }
 
+function wirePinReference() {
+  const btn = document.getElementById('pin-reference-btn');
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    const pairs = [
+      ['manual-expected-conf', 'ref-confinement-hash'],
+      ['manual-expected-mrtd', 'ref-mrtd'],
+      ['manual-expected-rtmr0', 'ref-rtmr0'],
+      ['manual-expected-rtmr1', 'ref-rtmr1'],
+      ['manual-expected-rtmr2', 'ref-rtmr2'],
+      ['manual-expected-rtmr3', 'ref-rtmr3'],
+    ];
+    let pinned = 0;
+    for (const [inputId, refId] of pairs) {
+      const input = document.getElementById(inputId);
+      const ref = document.getElementById(refId);
+      if (input && ref) {
+        input.value = ref.textContent.trim();
+        pinned += 1;
+      }
+    }
+    if (pinned !== pairs.length) {
+      btn.textContent = 'Offline form unavailable';
+      btn.disabled = true;
+      return;
+    }
+    btn.textContent = 'Pinned';
+    setTimeout(() => { btn.textContent = 'Pin in Offline Verifier'; }, 1800);
+    document.getElementById('manual-verify-form')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+}
+
 document.getElementById('refresh-live-btn')?.addEventListener('click', loadLiveAttestation);
 wireManualVerifier();
+wirePinReference();
 wireCopyCLI();
 loadLiveAttestation();
