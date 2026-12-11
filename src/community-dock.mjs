@@ -82,9 +82,17 @@ export function createChatLoader(options = {}) {
     options.openFallback ??
     ((url) => {
       if (win && typeof win.open === 'function') {
-        const opened = win.open(url, '_blank', 'noopener,noreferrer');
-        if (!opened) onPopupBlocked(url);
-        return Boolean(opened);
+        const opened = win.open(url, '_blank');
+        if (opened) {
+          try {
+            opened.opener = null;
+          } catch {
+            // Cross-origin window proxy may disallow writing opener
+          }
+          return true;
+        }
+        onPopupBlocked(url);
+        return false;
       }
       onPopupBlocked(url);
       return false;
@@ -209,9 +217,16 @@ export function initCommunityDock(options = {}) {
     timeoutMs: options.timeoutMs,
     openFallback: options.openFallback,
     onPopupBlocked: () => {
-      setSheetOpen(true);
-      const tg = root.querySelector('[data-community-telegram]');
-      if (tg && typeof tg.focus === 'function') tg.focus();
+      const isMobile = Boolean(win.matchMedia?.('(max-width: 639px)')?.matches);
+      if (isMobile) {
+        setSheetOpen(true);
+        const sheetTg = sheet?.querySelector('[data-community-telegram]');
+        if (sheetTg && typeof sheetTg.focus === 'function') sheetTg.focus();
+        return;
+      }
+      const desktopTg = root.querySelector('.community-dock-pills [data-community-telegram]') ||
+        root.querySelector('[data-community-telegram]');
+      if (desktopTg && typeof desktopTg.focus === 'function') desktopTg.focus();
     },
   });
 

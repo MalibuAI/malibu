@@ -70,7 +70,10 @@ function createMockDom(pathname = '/') {
           if (!el._chatBtn) el._chatBtn = makeElement('button');
           matches.push(el._chatBtn);
         }
-        if (sel === '[data-community-telegram]' && el._innerHTML.includes('data-community-telegram')) {
+        if (
+          (sel === '[data-community-telegram]' || sel === '.community-dock-pills [data-community-telegram]') &&
+          el._innerHTML.includes('data-community-telegram')
+        ) {
           if (!el._tgLink) el._tgLink = makeElement('a');
           matches.push(el._tgLink);
         }
@@ -82,6 +85,7 @@ function createMockDom(pathname = '/') {
           if (!el._sheet) {
             el._sheet = makeElement('div');
             el._sheet.hidden = true;
+            el._sheet._innerHTML = 'data-community-telegram';
           }
           matches.push(el._sheet);
         }
@@ -115,9 +119,11 @@ function createMockDom(pathname = '/') {
   const openedUrls = [];
   const win = {
     location: { pathname },
+    matchMedia: () => ({ matches: false }),
     open(url, target, features) {
-      openedUrls.push({ url, target, features });
-      return {};
+      const popup = { opener: win };
+      openedUrls.push({ url, target, features, popup });
+      return popup;
     },
   };
 
@@ -203,10 +209,12 @@ test('chat script loads lazily on first click and falls back to Telegram if bloc
   assert.deepEqual(win.$crisp, [['do', 'chat:open']]);
   assert.equal(openedUrls.length, 0);
 
-  // Simulate ad-blocker / script error -> falls back cleanly to Telegram
+  // Simulate ad-blocker / script error -> falls back cleanly to Telegram and severs opener
   appendedScripts[0].onerror();
   assert.equal(openedUrls.length, 1);
   assert.equal(openedUrls[0].url, TELEGRAM_URL);
+  assert.equal(openedUrls[0].popup.opener, null);
+  assert.equal(dock.querySelector('[data-community-sheet]').hidden, true);
 
   // Subsequent click after failure also falls back without injecting another script
   chatBtn.dispatch('click');
@@ -228,29 +236,59 @@ test('chat loader falls back to Telegram when CHAT_SITE_ID is empty', () => {
   assert.equal(appendedScripts.length, 0);
   assert.equal(openedUrls.length, 1);
   assert.equal(openedUrls[0].url, TELEGRAM_URL);
+  assert.equal(openedUrls[0].popup.opener, null);
 });
 
 test('chat loader surfaces in-dock Telegram fallback when window.open is popup-blocked', () => {
-  const { win, doc, appendedScripts } = createMockDom('/plans/');
-  win.open = () => null;
-  const dock = initCommunityDock({
-    win,
-    doc,
+  // Mobile viewport: opens sheet and focuses sheet Telegram link
+  const mobile = createMockDom('/plans/');
+  mobile.win.open = () => null;
+  mobile.win.matchMedia = () => ({ matches: true });
+  const mobileDock = initCommunityDock({
+    win: mobile.win,
+    doc: mobile.doc,
     pathname: '/plans/',
     timeoutMs: 0,
     config: { TELEGRAM_URL, CHAT_ENABLED: true, CHAT_SITE_ID: 'crisp-public-id' },
   });
 
-  const chatBtn = dock.querySelector('[data-community-chat]');
-  const sheet = dock.querySelector('[data-community-sheet]');
-  const tgLink = dock.querySelector('[data-community-telegram]');
+  mobileDock.querySelector('[data-community-chat]').dispatch('click');
+  assert.equal(mobile.appendedScripts.length, 1);
+  mobile.appendedScripts[0].onerror();
 
-  chatBtn.dispatch('click');
-  assert.equal(appendedScripts.length, 1);
-  appendedScripts[0].onerror();
+  const sheet = mobileDock.querySelector('[data-community-sheet]');
+  assert.equal(sheet.hidden, false, 'sheet should open on mobile when popup is blocked');
+  assert.equal(
+    sheet.querySelector('[data-community-telegram]')._focused,
+    true,
+    'sheet Telegram link should receive focus on mobile when popup is blocked',
+  );
 
-  assert.equal(sheet.hidden, false, 'sheet should open when popup is blocked');
-  assert.equal(tgLink._focused, true, 'Telegram link should receive focus when popup is blocked');
+  // Desktop viewport: keeps mobile sheet hidden and focuses visible desktop Telegram pill
+  const desktop = createMockDom('/plans/');
+  desktop.win.open = () => null;
+  desktop.win.matchMedia = () => ({ matches: false });
+  const desktopDock = initCommunityDock({
+    win: desktop.win,
+    doc: desktop.doc,
+    pathname: '/plans/',
+    timeoutMs: 0,
+    config: { TELEGRAM_URL, CHAT_ENABLED: true, CHAT_SITE_ID: 'crisp-public-id' },
+  });
+
+  desktopDock.querySelector('[data-community-chat]').dispatch('click');
+  desktop.appendedScripts[0].onerror();
+
+  assert.equal(
+    desktopDock.querySelector('[data-community-sheet]').hidden,
+    true,
+    'mobile sheet should remain hidden on desktop when popup is blocked',
+  );
+  assert.equal(
+    desktopDock.querySelector('.community-dock-pills [data-community-telegram]')._focused,
+    true,
+    'desktop Telegram pill should receive focus when popup is blocked',
+  );
 });
 
 test('every public HTML entry in vite.config.js includes nav.js (community dock) and no /console page does', () => {
