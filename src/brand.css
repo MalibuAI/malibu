@@ -118,3 +118,199 @@ h1 .brand-wordmark-line {
 .chat-crumb .crumb-root {
   --brand-period-size: 0.24em;
 }
+
+/* ============ COMMUNITY DOCK ============ */
+@keyframes communityDockFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.community-dock {
+  position: fixed;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  z-index: 150;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  font-family: 'Hanken Grotesk', sans-serif;
+  animation: communityDockFadeIn 150ms ease-out both;
+}
+
+.community-dock-pills {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.community-dock-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: var(--radius-pill);
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  border: 1px solid transparent;
+  box-shadow: 0 12px 32px -12px rgba(6, 18, 26, 0.72), 0 2px 6px rgba(6, 18, 26, 0.28);
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, transform 150ms ease-out;
+}
+
+.community-dock-btn:not(:disabled):active {
+  transform: scale(0.96);
+}
+
+.community-dock-btn:focus-visible,
+.community-dock-fab:focus-visible {
+  outline: 2px solid var(--malibu-gold);
+  outline-offset: 2px;
+}
+
+.community-dock-btn--chat {
+  background: var(--sunset-coral);
+  color: var(--ink-blue);
+  border-color: rgba(16, 29, 41, 0.12);
+}
+
+.community-dock-btn--chat:hover {
+  background: var(--sunset-coral-hover);
+  color: var(--ink-blue);
+}
+
+.community-dock-btn--telegram {
+  background: var(--ocean-night);
+  color: var(--ice-white);
+  border-color: var(--ice-white-18);
+}
+
+.community-dock-btn--telegram:hover {
+  background: var(--ocean-night-deep);
+  border-color: rgba(250, 251, 255, 0.34);
+  color: var(--ice-white);
+}
+
+.community-dock-btn--block {
+  width: 100%;
+  min-height: 44px;
+}
+
+.community-dock-icon {
+  flex-shrink: 0;
+  display: block;
+}
+
+.community-dock-fab,
+.community-dock-sheet {
+  display: none;
+}
+
+.community-dock-fab {
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--ice-white-18);
+  background: var(--ocean-night);
+  color: var(--ice-white);
+  cursor: pointer;
+  box-shadow: 0 14px 36px -12px rgba(6, 18, 26, 0.8), 0 2px 6px rgba(6, 18, 26, 0.32);
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, transform 150ms ease-out;
+}
+
+.community-dock-fab:hover {
+  background: var(--ocean-night-deep);
+  border-color: rgba(250, 251, 255, 0.34);
+}
+
+.community-dock-fab:not(:disabled):active {
+  transform: scale(0.96);
+}
+
+.community-dock-fab-close {
+  display: none;
+}
+
+.community-dock.is-open .community-dock-fab {
+  background: var(--sunset-coral);
+  color: var(--ink-blue);
+  border-color: rgba(16, 29, 41, 0.12);
+}
+
+.community-dock.is-open .community-dock-fab-open {
+  display: none;
+}
+
+.community-dock.is-open .community-dock-fab-close {
+  display: inline-flex;
+}
+
+.community-dock-sheet {
+  width: min(296px, calc(100vw - 32px));
+  padding: 16px;
+  border-radius: 18px;
+  background: var(--ocean-night);
+  color: var(--ice-white);
+  border: 1px solid var(--ice-white-18);
+  box-shadow: 0 24px 60px -16px rgba(6, 18, 26, 0.88), 0 4px 12px rgba(6, 18, 26, 0.34);
+  flex-direction: column;
+  gap: 12px;
+  transform-origin: bottom right;
+}
+
+.community-dock-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.community-dock-sheet-sub {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.48;
+  color: var(--ice-white-82);
+}
+
+.community-dock-sheet-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@media (max-width: 639px) {
+  .community-dock-pills {
+    display: none;
+  }
+
+  .community-dock-fab {
+    display: inline-flex;
+  }
+
+  .community-dock-sheet:not([hidden]) {
+    display: flex;
+    animation: communityDockFadeIn 150ms ease-out both;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .community-dock,
+  .community-dock-sheet:not([hidden]) {
+    animation: none;
+  }
+
+  .community-dock-btn,
+  .community-dock-fab {
+    transition: none;
+  }
+}
