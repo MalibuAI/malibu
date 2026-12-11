@@ -239,11 +239,38 @@ test('bundle fields are lowercased ASCII-only, as in Go', async () => {
 
 test('verify/index.html and src/verify-page.mjs reflect live Intel TDX without stale cutover copy', async () => {
   const fs = await import('node:fs');
+  const stalePattern = /pending\s+cutover|live\s+(?:intel\s+)?tdx\s+(?:enclave\s+)?cutover(?:\s+on\s+[^.;)]+)?\s+(?:is\s+)?pending|awaiting\s+live\s+tdx\s+enclave\s+cutover/is;
+  for (const rel of [
+    '../verify/index.html',
+    '../src/verify-page.mjs',
+    '../index.html',
+    '../privacy/index.html',
+    '../public/llms.txt',
+    '../docs/status.mdx',
+    '../docs/network/confined-zdr.mdx',
+  ]) {
+    const content = fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
+    assert.doesNotMatch(content, stalePattern, `stale cutover copy found in ${rel}`);
+  }
   const html = fs.readFileSync(new URL('../verify/index.html', import.meta.url), 'utf8');
   const js = fs.readFileSync(new URL('../src/verify-page.mjs', import.meta.url), 'utf8');
-  assert.doesNotMatch(html, /cutover.*pending|PENDING CUTOVER/i);
-  assert.doesNotMatch(js, /PENDING CUTOVER|Awaiting live TDX enclave cutover/i);
-  assert.match(html, /id="ref-mrtd"/);
-  assert.match(html, /id="pin-reference-btn"/);
+  for (const id of [
+    'ref-mrtd',
+    'ref-rtmr0',
+    'ref-rtmr1',
+    'ref-rtmr2',
+    'ref-rtmr3',
+    'ref-confinement-hash',
+    'pin-reference-btn',
+    'manual-verify-form',
+    'manual-expected-conf',
+    'manual-expected-mrtd',
+    'manual-expected-rtmr0',
+    'manual-expected-rtmr1',
+    'manual-expected-rtmr2',
+    'manual-expected-rtmr3',
+  ]) {
+    assert.match(html, new RegExp(`id="${id}"`), `missing #${id} in verify/index.html`);
+  }
   assert.match(js, /wirePinReference/);
 });

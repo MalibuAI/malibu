@@ -216,10 +216,19 @@ function wirePinReference() {
       ['manual-expected-rtmr2', 'ref-rtmr2'],
       ['manual-expected-rtmr3', 'ref-rtmr3'],
     ];
+    let pinned = 0;
     for (const [inputId, refId] of pairs) {
       const input = document.getElementById(inputId);
       const ref = document.getElementById(refId);
-      if (input && ref) input.value = ref.textContent.trim();
+      if (input && ref) {
+        input.value = ref.textContent.trim();
+        pinned += 1;
+      }
+    }
+    if (pinned !== pairs.length) {
+      btn.textContent = 'Offline form unavailable';
+      btn.disabled = true;
+      return;
     }
     btn.textContent = 'Pinned';
     setTimeout(() => { btn.textContent = 'Pin in Offline Verifier'; }, 1800);
