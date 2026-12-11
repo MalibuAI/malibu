@@ -147,6 +147,10 @@ test('parseStripeReturnParam and isSafeStripeCheckoutUrl guard query params and 
   assert.equal(parseStripeReturnParam(''), '');
 
   assert.equal(isSafeStripeCheckoutUrl('https://checkout.stripe.com/c/pay/cs_test_123'), true);
+  assert.equal(isSafeStripeCheckoutUrl('https://checkout.stripe.com/c/pay/cs_live_123'), true);
+  assert.equal(isSafeStripeCheckoutUrl('https://evil.example/c/pay/cs_test_123'), false);
+  assert.equal(isSafeStripeCheckoutUrl('https://checkout.stripe.com.evil.example/pay'), false);
+  assert.equal(isSafeStripeCheckoutUrl('https://user:pass@checkout.stripe.com/pay'), false);
   assert.equal(isSafeStripeCheckoutUrl('http://checkout.stripe.com/c/pay/cs_test_123'), false);
   assert.equal(isSafeStripeCheckoutUrl('javascript:alert(1)'), false);
   assert.equal(isSafeStripeCheckoutUrl(''), false);

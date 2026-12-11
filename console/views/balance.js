@@ -1700,10 +1700,15 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     target.classList.toggle('err', Boolean(isErr));
   };
 
+  function isAutoRechargeFrozen() {
+    const d = arState.data;
+    return Boolean(d?.disputeFrozen || d?.clawbackOwedUsd > 0 || stripeMeta.disputeFrozen || stripeMeta.clawbackOwedUsd > 0);
+  }
+
   function syncAutoRechargeControls() {
     const d = arState.data;
-    const frozen = Boolean(d?.disputeFrozen || d?.clawbackOwedUsd > 0 || stripeMeta.disputeFrozen || stripeMeta.clawbackOwedUsd > 0);
-    const editable = arState.ready && !currentKeyLocked && !arBusy;
+    const frozen = isAutoRechargeFrozen();
+    const editable = arState.ready && !currentKeyLocked && !arBusy && !frozen;
     if (arForm) {
       for (const c of arForm.querySelectorAll('input, button')) {
         c.disabled = !editable;
@@ -1812,7 +1817,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
 
   arForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (arBusy || !arState.ready || currentKeyLocked) return;
+    if (arBusy || !arState.ready || currentKeyLocked || isAutoRechargeFrozen()) return;
     let patch;
     try {
       patch = buildAutoRechargePatch({

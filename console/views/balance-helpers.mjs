@@ -222,7 +222,8 @@ export function parseStripeReturnParam(search) {
 export function isSafeStripeCheckoutUrl(rawUrl) {
   try {
     const u = new URL(String(rawUrl || '').trim());
-    return u.protocol === 'https:' && Boolean(u.hostname);
+    if (u.protocol !== 'https:' || u.username || u.password) return false;
+    return u.hostname.toLowerCase() === 'checkout.stripe.com';
   } catch {
     return false;
   }
