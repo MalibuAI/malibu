@@ -1,9 +1,11 @@
 import { initNewsBanner } from './news-banner.mjs';
 import { captureFirstTouchReferral } from './referral-attribution.mjs';
+import { initCommunityDock } from './community-dock.mjs';
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   captureFirstTouchReferral();
   initNewsBanner();
+  initCommunityDock();
 
   /** Mobile nav toggle for marketing pages */
   document.querySelectorAll('[data-nav-pill]').forEach((nav) => {
