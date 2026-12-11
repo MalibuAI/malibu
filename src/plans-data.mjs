@@ -100,7 +100,7 @@ export const WHOLESALE_MODELS = Object.freeze([
   {
     id: 'deepseek-v4.1-flash',
     name: 'DeepSeek V4.1 Flash',
-    apiId: 'deepseek/deepseek-v4.1-flash',
+    apiId: 'deepseek-v4.1-flash',
     payg: { in: 0.020, out: 0.120 },
     t1: { in: 0.016, out: 0.110 },
     t2: { in: 0.014, out: 0.105 },
@@ -110,7 +110,7 @@ export const WHOLESALE_MODELS = Object.freeze([
   {
     id: 'deepseek-v4.1-flash-uncensored',
     name: 'DeepSeek V4.1 Uncensored',
-    apiId: 'deepseek/deepseek-v4.1-flash-uncensored',
+    apiId: 'deepseek-v4.1-flash-uncensored',
     payg: { in: 0.120, out: 0.480 },
     t1: { in: 0.095, out: 0.440 },
     t2: { in: 0.080, out: 0.420 },
@@ -121,7 +121,7 @@ export const WHOLESALE_MODELS = Object.freeze([
   {
     id: 'qwen4-35b-uncensored',
     name: 'Qwen4-35B Uncensored',
-    apiId: 'qwen/qwen-4-35b-a3b-uncensored',
+    apiId: 'qwen-4-35b-uncensored',
     payg: { in: 0.120, out: 0.720 },
     t1: { in: 0.095, out: 0.450 },
     t2: { in: 0.082, out: 0.280 },

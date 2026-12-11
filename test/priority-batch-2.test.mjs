@@ -106,7 +106,7 @@ test('public /models/ catalog enriches live context_length, max_output_tokens, c
     liveModels: SAMPLE_LIVE_MODELS,
   });
 
-  const gpt = catalog.find((m) => m.id === 'openai/gpt-6.2-astra');
+  const gpt = catalog.find((m) => m.id === 'gpt-6.2-astra');
   assert.ok(gpt);
   assert.equal(gpt.status, 'live');
   assert.equal(gpt.maxContextTokens, 400000);
@@ -117,8 +117,8 @@ test('public /models/ catalog enriches live context_length, max_output_tokens, c
   assert.deepEqual(gpt.liveCaps.supportedReasoningEfforts, ['none', 'low', 'medium', 'high', 'xhigh']);
 
   // -tee SKU must keep its own pricing AND its own live metadata (never collapsed onto non-TEE)
-  const nonTee = catalog.find((m) => m.id === 'deepseek/deepseek-v4.1-flash-uncensored');
-  const tee = catalog.find((m) => m.id === 'deepseek/deepseek-v4.1-flash-uncensored-tee');
+  const nonTee = catalog.find((m) => m.id === 'deepseek-v4.1-flash-uncensored');
+  const tee = catalog.find((m) => m.id === 'deepseek-v4.1-flash-uncensored-tee');
   assert.ok(nonTee && tee);
   assert.equal(nonTee.tee, false);
   assert.equal(tee.tee, true);
@@ -133,6 +133,7 @@ test('public /models/ catalog enriches live context_length, max_output_tokens, c
 
   // An unknown -tee slug never falls back to non-TEE pricing
   assert.equal(listPrice(SAMPLE_RATE_CARD, 'openai/gpt-6.2-astra-tee'), null);
+  assert.equal(listPrice(SAMPLE_RATE_CARD, 'gpt-6.2-astra-tee'), null);
 
   // Table and Cards render live capability badges, 1-click copy model ID, and Try in Console deep link
   const tableHtml = renderPricingTable({ models: [] }, SAMPLE_RATE_CARD, null, SAMPLE_LIVE_MODELS);
@@ -142,16 +143,16 @@ test('public /models/ catalog enriches live context_length, max_output_tokens, c
   assert.match(tableHtml, />Tools</);
   assert.match(tableHtml, />Custom tools</);
   assert.match(tableHtml, /Supported reasoning_effort: none, low, medium, high, xhigh/);
-  assert.match(tableHtml, /data-copy-id="openai\/gpt-6\.2-astra"/);
-  assert.match(tableHtml, /href="\/console\/\?model=openai%2Fgpt-6\.2-astra"[^>]*>Try in Console<\/a>/);
-  assert.match(tableHtml, /href="\/console\/\?model=deepseek%2Fdeepseek-v4\.1-flash-uncensored-tee"/);
+  assert.match(tableHtml, /data-copy-id="gpt-6\.2-astra"/);
+  assert.match(tableHtml, /href="\/console\/\?model=gpt-6\.2-astra"[^>]*>Try in Console<\/a>/);
+  assert.match(tableHtml, /href="\/console\/\?model=deepseek-v4\.1-flash-uncensored-tee"/);
 
   const cardsHtml = renderModelCards({ models: [] }, SAMPLE_RATE_CARD, null, SAMPLE_LIVE_MODELS);
   assert.match(cardsHtml, /Reasoning \(none\/low\/medium\/high\/xhigh\)/);
   assert.match(cardsHtml, /Copy model ID/);
   assert.match(cardsHtml, /Try in Console →/);
 
-  assert.equal(consoleTryHref('deepseek/deepseek-v4.1-flash-uncensored-tee'), '/console/?model=deepseek%2Fdeepseek-v4.1-flash-uncensored-tee');
+  assert.equal(consoleTryHref('deepseek-v4.1-flash-uncensored-tee'), '/console/?model=deepseek-v4.1-flash-uncensored-tee');
 });
 
 test('public /models/ handles missing live /v1/models gracefully and escapes XSS payloads', () => {
@@ -190,7 +191,7 @@ test('public /models/ handles missing live /v1/models gracefully and escapes XSS
     rateCard: SAMPLE_RATE_CARD,
     liveModels: SAMPLE_LIVE_MODELS,
   });
-  const flagged = teeFlaggedCatalog.find((m) => m.id === 'deepseek/deepseek-v4.1-flash-uncensored');
+  const flagged = teeFlaggedCatalog.find((m) => m.id === 'deepseek-v4.1-flash-uncensored');
   assert.equal(flagged?.maxContextTokens, 1048576);
   assert.equal(flagged?.liveCaps?.tools, true);
 });

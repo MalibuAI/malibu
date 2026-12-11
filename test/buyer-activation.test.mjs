@@ -22,11 +22,11 @@ import { MODEL_CATALOG, unifiedModelMatchesFilter } from '../src/models-data.mjs
 const FORBIDDEN_SUPPLIER = /\b(partner|partners|upstream|reseller|third-party|third parties|openrouter|chutes|phala|venice)\b/i;
 
 test('renderAgentSnippet pre-fills active session key safely and falls back to $MALIBU_API_KEY when absent', () => {
-  assert.equal(CANONICAL_SNIPPET_MODELS.claudeCode, 'anthropic/claude-sonnet-5.5');
-  assert.equal(CANONICAL_SNIPPET_MODELS.codex, 'openai/gpt-6.2-astra');
-  assert.equal(CANONICAL_SNIPPET_MODELS.openCodePrimary, 'deepseek/deepseek-v4.1-flash');
-  assert.equal(CANONICAL_SNIPPET_MODELS.openCodeSecondary, 'zai-org/glm-5.3-flash-uncensored');
-  assert.equal(CANONICAL_SNIPPET_MODELS.openCodeQwen, 'qwen/qwen-4-35b-a3b-uncensored');
+  assert.equal(CANONICAL_SNIPPET_MODELS.claudeCode, 'claude-sonnet-5.5');
+  assert.equal(CANONICAL_SNIPPET_MODELS.codex, 'gpt-6.2-astra');
+  assert.equal(CANONICAL_SNIPPET_MODELS.openCodePrimary, 'deepseek-v4.1-flash');
+  assert.equal(CANONICAL_SNIPPET_MODELS.openCodeSecondary, 'glm-5.3-flash-uncensored');
+  assert.equal(CANONICAL_SNIPPET_MODELS.openCodeQwen, 'qwen-4-35b-uncensored');
 
   // Fallback when no key is provided
   assert.ok(renderAgentSnippet('claude-code').includes('ANTHROPIC_AUTH_TOKEN="$MALIBU_API_KEY"'));
@@ -201,7 +201,7 @@ test('touched Console activation files have zero em/en dashes, zero Wholesale Pa
 });
 
 test('first-call quickstart and key smoke test use a free Apple Silicon pool model', async () => {
-  assert.equal(CANONICAL_SNIPPET_MODELS.smokeTest, 'zai-org/glm-5.3-flash-uncensored');
+  assert.equal(CANONICAL_SNIPPET_MODELS.smokeTest, 'glm-5.3-flash-uncensored');
   assert.equal(CANONICAL_SNIPPET_MODELS.freeCurl, CANONICAL_SNIPPET_MODELS.smokeTest);
   assert.ok(MODEL_CATALOG.some((m) => m.slug === CANONICAL_SNIPPET_MODELS.smokeTest), 'smoke test model must be in the Apple Silicon pool catalog');
   assert.equal(AGENT_SNIPPETS[0].id, 'curl-free');

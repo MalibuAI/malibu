@@ -19,7 +19,7 @@ Status labels: **Live** runs in production for users; a note in parentheses, suc
 | Component | Status | Notes |
 | --- | --- | --- |
 | Chat completions | **Live** | `POST https://api.malibu.tech/v1/chat/completions`, OpenAI-compatible, streaming and non-streaming. See [Chat completions](/api/chat-completions) |
-| Anthropic Messages API | **Live** | `POST /v1/messages`, supporting live Claude models (`anthropic/claude-opus-5.5`, `claude-sonnet-5.5`, `claude-fable-5.2`) plus uncensored, TEE, and open-weight models. See [Messages](/api/messages) |
+| Anthropic Messages API | **Live** | `POST /v1/messages`, supporting live Claude models (`claude-opus-5.5`, `claude-sonnet-5.5`, `claude-fable-5.2`) plus uncensored, TEE, and open-weight models. See [Messages](/api/messages) |
 | OpenAI Responses API | **Live** | `POST /v1/responses`, stateless Responses wire format. See [Responses](/api/responses) |
 | Models | **Live** | `GET /v1/models` (Bearer) lists live callable models, plus `tier1_disclosure` for the community Apple Silicon pool ([Trust disclosure](/network/trust-disclosure)) |
 | Usage and quota | **Live** | `GET /v1/usage` (Bearer) returns the 1,000,000 free tokens/day quota and API keys. See [Usage object](/api/usage-object) |
@@ -117,7 +117,7 @@ Status labels: **Live** runs in production for users; a note in parentheses, suc
 
 ### Snapshot (8 December 2026)
 
-* **Routed rate card (`GET https://api.malibu.tech/v1/rate-card`):** **52 priced models** plus `default` (`generated_at` 2026-12-07T00:00:00Z), covering uncensored/abliterated models, Confidential TEE routes (`deepseek/deepseek-v4.1-flash-uncensored-tee`), frontier models (`anthropic/claude-opus-5.5`, `anthropic/claude-sonnet-5.5`, `anthropic/claude-fable-5.2`, `gpt-6.2-astra`, `gemini-4-neon`), and open-weight MLX/GPU models.
+* **Routed rate card (`GET https://api.malibu.tech/v1/rate-card`):** **52 priced models** plus `default` (`generated_at` 2026-12-07T00:00:00Z), covering uncensored/abliterated models, Confidential TEE routes (`deepseek-v4.1-flash-uncensored-tee`), frontier models (`claude-opus-5.5`, `claude-sonnet-5.5`, `claude-fable-5.2`, `gpt-6.2-astra`, `gemini-4-neon`), and open-weight MLX/GPU models.
 * **Community Apple Silicon warm models (`GET https://api.malibu.tech/v1/stats/models`, `generated_at` 2026-12-08T02:32:57Z):** 4 warm models — `Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2` (8/8 slots free), `aug11/Inkling-2-Mini-oQ4e-mtp-uncensored` (1/1 free), `mlx-community/Llama-3.2-3B-Instruct-4bit` (2 providers, 7 slots), and `mlx-community/Qwen3-8B-4bit` (1/1 free).
 
 ## Evidence pages (claim validation)

@@ -180,5 +180,5 @@ test('console and docs wire reasoning_effort selector, live capabilities, test k
   assert.match(modelsJs, /enrichCatalogWithLiveModels/);
   assert.match(modelsJs, /Custom tools/);
   assert.ok(catalogDoc.includes(BEGIN_MARKER) && catalogDoc.includes(END_MARKER));
-  assert.match(catalogDoc, /`openai\/gpt-6\.2-astra`/);
+  assert.match(catalogDoc, /`gpt-6\.2-astra`/);
 });

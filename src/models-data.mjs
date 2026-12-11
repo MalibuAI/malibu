@@ -31,7 +31,8 @@ const PLANNER_MARGIN_GB = 4;
 // published-2026-11-30-glm53-sampled-uncapped-v299.
 export const MODEL_CATALOG = Object.freeze([
   {
-    slug: 'zai-org/glm-5.3-flash-uncensored',
+    slug: 'glm-5.3-flash-uncensored',
+    legacySlugs: ['zai-org/glm-5.3-flash-uncensored', 'z-ai/glm-5.3-flash-uncensored'],
     name: 'GLM 5.3 Flash Uncensored',
     kind: 'uncensored',
     serveIds: ['Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2'],
@@ -49,7 +50,8 @@ export const MODEL_CATALOG = Object.freeze([
     },
   },
   {
-    slug: 'deepseek/deepseek-v4-flash-abliterated',
+    slug: 'deepseek-v4-flash-abliterated',
+    legacySlugs: ['deepseek/deepseek-v4-flash-abliterated'],
     name: 'DeepSeek V4 Flash Uncensored',
     kind: 'uncensored',
     serveIds: ['aug11/DeepSeek-V4-Flash-0731-MXFP4-MLX-abliterated'],
@@ -63,7 +65,8 @@ export const MODEL_CATALOG = Object.freeze([
     },
   },
   {
-    slug: 'minimaxai/minimax-m3.1-flash-abliterated',
+    slug: 'minimax-m3.1-flash-abliterated',
+    legacySlugs: ['minimaxai/minimax-m3.1-flash-abliterated'],
     name: 'MiniMax M3.1 Flash Uncensored',
     kind: 'uncensored',
     serveIds: ['aug11/MiniMax-M3.1-Flash-oQ3e-mtp-abliterated'],
@@ -77,7 +80,8 @@ export const MODEL_CATALOG = Object.freeze([
     },
   },
   {
-    slug: 'zai-org/glm-5.3-flash',
+    slug: 'glm-5.3-flash',
+    legacySlugs: ['zai-org/glm-5.3-flash', 'z-ai/glm-5.3-flash'],
     name: 'GLM 5.3 Flash',
     kind: 'stock',
     serveIds: ['Jundot/GLM-5.3-Flash-oQ4e-mtp'],
@@ -95,7 +99,8 @@ export const MODEL_CATALOG = Object.freeze([
     },
   },
   {
-    slug: 'openuncensored/inkling-2-mini-uncensored',
+    slug: 'inkling-2-mini-uncensored',
+    legacySlugs: ['openuncensored/inkling-2-mini-uncensored'],
     name: 'Inkling 2 Mini Uncensored',
     kind: 'uncensored',
     serveIds: ['aug11/Inkling-2-Mini-oQ4e-mtp-uncensored'],
@@ -110,7 +115,8 @@ export const MODEL_CATALOG = Object.freeze([
     },
   },
   {
-    slug: 'thinkingmachines/inkling-2-mini',
+    slug: 'inkling-2-mini',
+    legacySlugs: ['thinkingmachines/inkling-2-mini', 'inkling-2-mini-oq4e-mtp'],
     name: 'Inkling 2 Mini',
     kind: 'stock',
     serveIds: ['mlx-community/Inkling-2-Mini-oQ4e-mtp'],
@@ -129,6 +135,7 @@ export const MODEL_CATALOG = Object.freeze([
   },
   {
     slug: 'qwen3-8b',
+    legacySlugs: [],
     name: 'Qwen3 8B',
     kind: 'stock',
     serveIds: ['mlx-community/Qwen3-8B-4bit'],
@@ -146,7 +153,8 @@ export const MODEL_CATALOG = Object.freeze([
     },
   },
   {
-    slug: 'meta-llama/llama-3.2-3b-instruct',
+    slug: 'llama-3.2-3b-instruct',
+    legacySlugs: ['meta-llama/llama-3.2-3b-instruct'],
     name: 'Llama 3.2 3B Instruct',
     kind: 'stock',
     serveIds: ['mlx-community/Llama-3.2-3B-Instruct-4bit'],
@@ -168,6 +176,7 @@ export const MODEL_CATALOG = Object.freeze([
 const BY_SERVE_ID = new Map();
 for (const entry of MODEL_CATALOG) {
   BY_SERVE_ID.set(entry.slug.toLowerCase(), entry);
+  for (const id of (entry.legacySlugs || [])) BY_SERVE_ID.set(id.toLowerCase(), entry);
   for (const id of entry.serveIds) BY_SERVE_ID.set(id.toLowerCase(), entry);
 }
 
@@ -207,44 +216,120 @@ function fmtUsd(value) {
 }
 
 const OFFICIAL_PHASE_A_ROUTER_RATES = Object.freeze({
-  'deepseek/deepseek-v4.1-flash-uncensored': {
+  'deepseek-v4.1-flash-uncensored': {
     prompt_rate_per_mtok: 120000,
     completion_rate_per_mtok: 480000,
     prompt_cache_hit_rate_per_mtok: 30000,
   },
-  'deepseek/deepseek-v4.1-flash-uncensored-tee': {
+  'deepseek-v4.1-flash-uncensored-tee': {
     prompt_rate_per_mtok: 290000,
     completion_rate_per_mtok: 1190000,
     prompt_cache_hit_rate_per_mtok: 29000,
   },
-  'moonshotai/kimi-k3.1-pro-uncensored': {
+  'kimi-k3.1-pro-uncensored': {
     prompt_rate_per_mtok: 400000,
     completion_rate_per_mtok: 1600000,
     prompt_cache_hit_rate_per_mtok: 100000,
   },
-  'zai-org/glm-5.3-uncensored': {
+  'glm-5.3-uncensored': {
     prompt_rate_per_mtok: 400000,
     completion_rate_per_mtok: 1600000,
     prompt_cache_hit_rate_per_mtok: 100000,
   },
-  'qwen/qwen-4-35b-a3b-uncensored': {
+  'qwen-4-35b-uncensored': {
     prompt_rate_per_mtok: 120000,
     completion_rate_per_mtok: 720000,
     prompt_cache_hit_rate_per_mtok: 30000,
   },
 });
 
+const KNOWN_LEGACY_VENDOR_PREFIXES = new Set([
+  'anthropic',
+  'openai',
+  'google',
+  'deepseek',
+  'z-ai',
+  'zai-org',
+  'moonshotai',
+  'qwen',
+  'meta-llama',
+  'minimaxai',
+  'thinkingmachines',
+  'openuncensored',
+  'cognitivecomputations',
+  'liquidai',
+  'radixark',
+  'ricursiveai',
+  'hygaard',
+  'prism-ml',
+]);
+
 const ROUTER_CANONICAL_ALIASES = Object.freeze({
-  'deepseek-v4.1-flash-uncensored': { canonicalSlug: 'deepseek/deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored' },
-  'deepseek-v4.1-flash-1017-uncensored': { canonicalSlug: 'deepseek/deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored' },
-  'deepseek-v4.1-flash-uncensored-tee': { canonicalSlug: 'deepseek/deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek V4.1 Flash Uncensored TEE' },
-  'deepseek-v4.1-flash-abliterated': { canonicalSlug: 'deepseek/deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored' },
-  'glm-5.3-uncensored': { canonicalSlug: 'zai-org/glm-5.3-uncensored', name: 'GLM 5.3 Uncensored' },
-  'glm-5.3-abliterated': { canonicalSlug: 'zai-org/glm-5.3-uncensored', name: 'GLM 5.3 Uncensored' },
-  'kimi-k3.1-pro-uncensored': { canonicalSlug: 'moonshotai/kimi-k3.1-pro-uncensored', name: 'Kimi K3.1 Pro Uncensored' },
-  'kimi-k3.1-pro-abliterated': { canonicalSlug: 'moonshotai/kimi-k3.1-pro-uncensored', name: 'Kimi K3.1 Pro Uncensored' },
-  'qwen-4-35b-a3b-uncensored': { canonicalSlug: 'qwen/qwen-4-35b-a3b-uncensored', name: 'Qwen 4 35B A3B Uncensored' },
-  'qwen-4-35b-a3b-abliterated': { canonicalSlug: 'qwen/qwen-4-35b-a3b-uncensored', name: 'Qwen 4 35B A3B Uncensored' },
+  'deepseek/deepseek-v4.1-flash-uncensored': { canonicalSlug: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored' },
+  'deepseek-v4.1-flash-uncensored': { canonicalSlug: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored' },
+  'deepseek-v4.1-flash-1017-uncensored': { canonicalSlug: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored' },
+  'deepseek-v4-1-flash-uncensored': { canonicalSlug: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored' },
+  'deepseek-v4-1-flash-1017-uncensored': { canonicalSlug: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored' },
+  'deepseek-v4.1-flash-abliterated': { canonicalSlug: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored' },
+  'deepseek/deepseek-v4.1-flash-uncensored-tee': { canonicalSlug: 'deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek V4.1 Flash Uncensored TEE' },
+  'deepseek-v4.1-flash-uncensored-tee': { canonicalSlug: 'deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek V4.1 Flash Uncensored TEE' },
+  'deepseek/deepseek-v4.1-flash': { canonicalSlug: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash' },
+  'deepseek-v4-1-flash': { canonicalSlug: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash' },
+  'deepseek/deepseek-v4-pro-0813': { canonicalSlug: 'deepseek-v4-pro-0813', name: 'DeepSeek V4 Pro 0813' },
+  'deepseek/deepseek-v4-flash': { canonicalSlug: 'deepseek-v4-flash', name: 'DeepSeek V4 Flash' },
+  'deepseek-ai/deepseek-v4-flash-0731': { canonicalSlug: 'deepseek-v4-flash', name: 'DeepSeek V4 Flash' },
+  'tensorfold/deepseek-v4-flash-0731-mxfp4-mlx': { canonicalSlug: 'deepseek-v4-flash', name: 'DeepSeek V4 Flash' },
+  'deepseek/deepseek-v4-flash-abliterated': { canonicalSlug: 'deepseek-v4-flash-abliterated', name: 'DeepSeek V4 Flash Uncensored' },
+  'aug11/deepseek-v4-flash-0731-mxfp4-mlx-abliterated': { canonicalSlug: 'deepseek-v4-flash-abliterated', name: 'DeepSeek V4 Flash Uncensored' },
+  'zai-org/glm-5.3-uncensored': { canonicalSlug: 'glm-5.3-uncensored', name: 'GLM 5.3 Uncensored' },
+  'glm-5.3-uncensored': { canonicalSlug: 'glm-5.3-uncensored', name: 'GLM 5.3 Uncensored' },
+  'glm-5.3-abliterated': { canonicalSlug: 'glm-5.3-uncensored', name: 'GLM 5.3 Uncensored' },
+  'zai-org/glm-5.3-flash-uncensored': { canonicalSlug: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored' },
+  'z-ai/glm-5.3-flash-uncensored': { canonicalSlug: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored' },
+  'solstice-ai/glm-5.3-flash-uncensored-mlx-oq4e-dflash2': { canonicalSlug: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored' },
+  'glm-5-3-flash-uncensored': { canonicalSlug: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored' },
+  'zai-org/glm-5.3-flash': { canonicalSlug: 'glm-5.3-flash', name: 'GLM 5.3 Flash' },
+  'z-ai/glm-5.3-flash': { canonicalSlug: 'glm-5.3-flash', name: 'GLM 5.3 Flash' },
+  'jundot/glm-5.3-flash-oq4e-mtp': { canonicalSlug: 'glm-5.3-flash', name: 'GLM 5.3 Flash' },
+  'z-ai/glm-5.3': { canonicalSlug: 'glm-5.3', name: 'GLM 5.3' },
+  'z-ai/glm-5.2': { canonicalSlug: 'glm-5.2', name: 'GLM 5.2' },
+  'z-ai/glm-4.5-air': { canonicalSlug: 'glm-4.5-air', name: 'GLM 4.5 Air' },
+  'moonshotai/kimi-k3.1-pro-uncensored': { canonicalSlug: 'kimi-k3.1-pro-uncensored', name: 'Kimi K3.1 Pro Uncensored' },
+  'kimi-k3.1-pro-uncensored': { canonicalSlug: 'kimi-k3.1-pro-uncensored', name: 'Kimi K3.1 Pro Uncensored' },
+  'kimi-k3.1-pro-abliterated': { canonicalSlug: 'kimi-k3.1-pro-uncensored', name: 'Kimi K3.1 Pro Uncensored' },
+  'moonshotai/kimi-k3.1-pro': { canonicalSlug: 'kimi-k3.1-pro', name: 'Kimi K3.1 Pro' },
+  'kimi-k3-1-pro': { canonicalSlug: 'kimi-k3.1-pro', name: 'Kimi K3.1 Pro' },
+  'moonshotai/kimi-k3': { canonicalSlug: 'kimi-k3', name: 'Kimi K3' },
+  'qwen/qwen-4-35b-a3b-uncensored': { canonicalSlug: 'qwen-4-35b-uncensored', name: 'Qwen 4 35B Uncensored' },
+  'qwen-4-35b-a3b-uncensored': { canonicalSlug: 'qwen-4-35b-uncensored', name: 'Qwen 4 35B Uncensored' },
+  'qwen-4-35b-a3b-abliterated': { canonicalSlug: 'qwen-4-35b-uncensored', name: 'Qwen 4 35B Uncensored' },
+  'qwen4-35b-a3b-uncensored': { canonicalSlug: 'qwen-4-35b-uncensored', name: 'Qwen 4 35B Uncensored' },
+  'qwen-4-35b-uncensored': { canonicalSlug: 'qwen-4-35b-uncensored', name: 'Qwen 4 35B Uncensored' },
+  'qwen/qwen3-coder-30b-a3b-instruct': { canonicalSlug: 'qwen3-coder-30b', name: 'Qwen3 Coder 30B' },
+  'qwen3-coder-30b-a3b-instruct': { canonicalSlug: 'qwen3-coder-30b', name: 'Qwen3 Coder 30B' },
+  'qwen/qwen3.6-35b-a3b': { canonicalSlug: 'qwen3.6-35b', name: 'Qwen3.6 35B' },
+  'qwen3.6-35b-a3b': { canonicalSlug: 'qwen3.6-35b', name: 'Qwen3.6 35B' },
+  'autisticaf/huihui-qwen3.8-27b-abliterated-mlx': { canonicalSlug: 'qwen3.8-27b-uncensored', name: 'Qwen3.8 27B Uncensored' },
+  'mlx-community/qwen3-8b-4bit': { canonicalSlug: 'qwen3-8b', name: 'Qwen3 8B' },
+  'mlx-community/llama-3.2-3b-instruct-4bit': { canonicalSlug: 'llama-3.2-3b-instruct', name: 'Llama 3.2 3B Instruct' },
+  'meta-llama/llama-3.2-3b-instruct': { canonicalSlug: 'llama-3.2-3b-instruct', name: 'Llama 3.2 3B Instruct' },
+  'meta-llama/llama-3.1-8b-instruct': { canonicalSlug: 'llama-3.1-8b-instruct', name: 'Llama 3.1 8B Instruct' },
+  'anthropic/claude-opus-5.5': { canonicalSlug: 'claude-opus-5.5', name: 'Claude Opus 5.5' },
+  'claude-opus-5-5': { canonicalSlug: 'claude-opus-5.5', name: 'Claude Opus 5.5' },
+  'anthropic/claude-sonnet-5.5': { canonicalSlug: 'claude-sonnet-5.5', name: 'Claude Sonnet 5.5' },
+  'claude-sonnet-5-5': { canonicalSlug: 'claude-sonnet-5.5', name: 'Claude Sonnet 5.5' },
+  'anthropic/claude-fable-5.2': { canonicalSlug: 'claude-fable-5.2', name: 'Claude Fable 5.2' },
+  'claude-fable-5-2': { canonicalSlug: 'claude-fable-5.2', name: 'Claude Fable 5.2' },
+  'openai/gpt-6.2-astra': { canonicalSlug: 'gpt-6.2-astra', name: 'GPT 6.2 Astra' },
+  'openai/gpt-oss-120b': { canonicalSlug: 'gpt-oss-120b', name: 'GPT OSS 120B' },
+  'openai/gpt-oss-20b': { canonicalSlug: 'gpt-oss-20b', name: 'GPT OSS 20B' },
+  'google/gemini-4-neon': { canonicalSlug: 'gemini-4-neon', name: 'Gemini 4 Neon' },
+  'google-gemma-4-26b-a4b-it': { canonicalSlug: 'gemma-4-26b-a4b-it', name: 'Gemma 4 26B A4B IT' },
+  'openuncensored/inkling-2-mini-uncensored': { canonicalSlug: 'inkling-2-mini-uncensored', name: 'Inkling 2 Mini Uncensored' },
+  'aug11/inkling-2-mini-oq4e-mtp-uncensored': { canonicalSlug: 'inkling-2-mini-uncensored', name: 'Inkling 2 Mini Uncensored' },
+  'thinkingmachines/inkling-2-mini': { canonicalSlug: 'inkling-2-mini', name: 'Inkling 2 Mini' },
+  'inkling-2-mini-oq4e-mtp': { canonicalSlug: 'inkling-2-mini', name: 'Inkling 2 Mini' },
+  'mlx-community/inkling-2-mini-oq4e-mtp': { canonicalSlug: 'inkling-2-mini', name: 'Inkling 2 Mini' },
 });
 
 // Price of one model from the public rate card, in USD per 1M tokens. Uses the
@@ -280,12 +365,17 @@ export function findCatalogItemBySlug(items, slug) {
     const serveLower = String(it.serveId || '').toLowerCase();
     const idSlug = modelPageSlug(it.id);
     const serveSlug = modelPageSlug(it.serveId);
+    const aliasMatch = Array.isArray(it.aliases) && it.aliases.some((a) => {
+      const al = String(a || '').toLowerCase();
+      return al === raw || modelPageSlug(al) === norm || (canonical && al === canonical);
+    });
     return idSlug === norm
       || serveSlug === norm
       || idSlug === canonicalNorm
       || serveSlug === canonicalNorm
       || idLower === raw
       || serveLower === raw
+      || aliasMatch
       || (canonical && (idLower === canonical || serveLower === canonical));
   }) || null;
 }
@@ -330,6 +420,18 @@ export function canonicalCatalogId(id) {
   if (!lower) return '';
   const aliased = ROUTER_CANONICAL_ALIASES[lower]?.canonicalSlug?.toLowerCase();
   if (aliased && isTeeModelId(aliased) === isTeeModelId(lower)) return aliased;
+  const cat = catalogEntryFor(lower);
+  if (cat?.slug && isTeeModelId(cat.slug) === isTeeModelId(lower)) return cat.slug.toLowerCase();
+  const slashIdx = lower.indexOf('/');
+  if (slashIdx > 0 && lower.indexOf('/', slashIdx + 1) === -1) {
+    const prefix = lower.slice(0, slashIdx);
+    const bare = lower.slice(slashIdx + 1);
+    if (KNOWN_LEGACY_VENDOR_PREFIXES.has(prefix) && bare) {
+      const bareAlias = ROUTER_CANONICAL_ALIASES[bare]?.canonicalSlug?.toLowerCase();
+      if (bareAlias && isTeeModelId(bareAlias) === isTeeModelId(lower)) return bareAlias;
+      return bare;
+    }
+  }
   return lower;
 }
 
@@ -339,18 +441,33 @@ export function listPrice(rateCard, slug) {
   const lower = slug.toLowerCase();
   const bare = lower.replace(/^[^/]+\//, '');
   const slugIsTee = isTeeModelId(lower);
+  const canon = canonicalCatalogId(lower);
   const rawAlias = ROUTER_CANONICAL_ALIASES[lower];
   const alias = rawAlias && isTeeModelId(rawAlias.canonicalSlug) === slugIsTee ? rawAlias : null;
   const aliasSlug = alias?.canonicalSlug?.toLowerCase();
   const aliasBare = aliasSlug ? aliasSlug.replace(/^[^/]+\//, '') : '';
-  const row = rows[slug]
+  const catEntry = catalogEntryFor(lower) || catalogEntryFor(canon);
+  const legacyRow = catEntry?.legacySlugs?.map((ls) => rows[ls] || rows[ls.toLowerCase()]).find(Boolean) || null;
+  let row = rows[slug]
     || rows[lower]
+    || rows[canon]
     || rows[slug.replace(/^[^/]+\//, '')]
     || rows[bare]
     || rows[bare.replace(/^google-/, '')]
+    || legacyRow
     || (alias ? (rows[alias.canonicalSlug] || rows[aliasSlug] || rows[aliasBare]) : null)
-    || OFFICIAL_PHASE_A_ROUTER_RATES[lower]
-    || (alias ? OFFICIAL_PHASE_A_ROUTER_RATES[alias.canonicalSlug] : null);
+    || null;
+  if (!row && canon) {
+    const matchingKey = Object.keys(rows).find(
+      (k) => k !== 'default' && isTeeModelId(k) === slugIsTee && canonicalCatalogId(k) === canon,
+    );
+    if (matchingKey) row = rows[matchingKey];
+  }
+  if (!row) {
+    row = OFFICIAL_PHASE_A_ROUTER_RATES[canon]
+      || OFFICIAL_PHASE_A_ROUTER_RATES[lower]
+      || (alias ? OFFICIAL_PHASE_A_ROUTER_RATES[alias.canonicalSlug] : null);
+  }
   if (!row) return null;
   const scale = rateCard?.usd_per_million_credits;
   const promptNum = usdPerMtok(row.prompt_rate_per_mtok, scale);
@@ -448,7 +565,7 @@ export function liveModelsFromRoutability(routability) {
 }
 
 export function liveStatusFor(routability, entry) {
-  const ids = new Set([entry.slug, ...entry.serveIds].map((s) => s.toLowerCase()));
+  const ids = new Set([entry.slug, ...(entry.legacySlugs || []), ...entry.serveIds].map((s) => s.toLowerCase()));
   return liveModelsFromRoutability(routability)
     .find((row) => ids.has(row.modelId.toLowerCase())) || null;
 }
@@ -509,6 +626,7 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, liveMo
     items.push({
       id: slug,
       serveId: row.modelId,
+      aliases: [...new Set([...(entry?.legacySlugs || []), ...(entry?.serveIds || [])].filter((a) => a.toLowerCase() !== key))],
       name: entry ? entry.name : modelDisplayName(row.modelId),
       source: 'apple_silicon',
       kind,
@@ -536,7 +654,7 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, liveMo
     const rawKey = rm.id.toLowerCase();
     if (mergedRouterIds.has(rawKey)) continue;
     const alias = ROUTER_CANONICAL_ALIASES[rawKey];
-    const canonicalSlug = alias ? alias.canonicalSlug : rm.id;
+    const canonicalSlug = alias ? alias.canonicalSlug : canonicalCatalogId(rm.id) || rm.id;
     const key = canonicalSlug.toLowerCase();
     if (seenSlugs.has(key)) {
       const existing = items.find((it) => it.id.toLowerCase() === key);
@@ -558,6 +676,7 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, liveMo
     items.push({
       id: canonicalSlug,
       serveId: canonicalSlug,
+      aliases: rm.id.toLowerCase() !== key ? [rm.id] : [],
       name: alias ? alias.name : rm.name,
       source: 'router',
       kind,
@@ -594,6 +713,7 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, liveMo
       items.push({
         id: entry.slug,
         serveId: entry.serveIds[0],
+        aliases: [...new Set([...(entry.legacySlugs || []), ...entry.serveIds].filter((a) => a.toLowerCase() !== key))],
         name: entry.name,
         source: 'apple_silicon',
         kind: entry.kind,
@@ -658,7 +778,7 @@ export function buildPricingCatalog({ routability, routerStats, rateCard, liveMo
     if (slug === 'default') continue;
     const lower = slug.toLowerCase();
     const canon = canonicalPricingKey(slug);
-    const displaySlug = ROUTER_CANONICAL_ALIASES[lower]?.canonicalSlug || slug;
+    const displaySlug = canonicalCatalogId(slug) || slug;
     const displayLower = displaySlug.toLowerCase();
     const displayCanon = canonicalPricingKey(displaySlug);
     if (
@@ -680,7 +800,8 @@ export function buildPricingCatalog({ routability, routerStats, rateCard, liveMo
     items.push({
       id: displaySlug,
       serveId: displaySlug,
-      name: modelDisplayName(displaySlug),
+      aliases: lower !== displayLower ? [slug] : [],
+      name: ROUTER_CANONICAL_ALIASES[lower]?.name || modelDisplayName(displaySlug),
       source,
       kind,
       tee: isTee,
@@ -761,11 +882,11 @@ export function unifiedModelMatchesFilter(item, filter = 'all', query = '', live
 export function snippetModelId(routability, routerStats = null) {
   const live = liveModelsFromRoutability(routability).filter((row) => row.status === 'live');
   const pick = live.find((row) => row.entry?.kind === 'uncensored') || live[0];
-  if (pick) return pick.entry?.slug || pick.modelId;
+  if (pick) return pick.entry?.slug || canonicalCatalogId(pick.modelId) || pick.modelId;
   const routerModels = normalizeRouterModels(routerStats?.models);
   const routerPick = routerModels.find((m) => m.uncensored && m.modality === 'text')
     || routerModels.find((m) => m.modality === 'text');
-  if (routerPick) return routerPick.id;
+  if (routerPick) return canonicalCatalogId(routerPick.id) || routerPick.id;
   return MODEL_CATALOG[0].slug;
 }
 

@@ -8,7 +8,7 @@ icon: messages-square
 
 > `POST /v1/messages` — Anthropic Messages API over Malibu's router.
 
-`POST /v1/messages` accepts the Anthropic Messages API wire format and returns an Anthropic `message` object, or Anthropic SSE events when streaming. It supports live Claude models (`anthropic/claude-opus-5.5`, `anthropic/claude-sonnet-5.5`, `anthropic/claude-fable-5.2`) as well as Malibu's uncensored, Confidential TEE, and open-weight models. Routing, quota, sticky conversations, and billing work the same as `/v1/chat/completions`.
+`POST /v1/messages` accepts the Anthropic Messages API wire format and returns an Anthropic `message` object, or Anthropic SSE events when streaming. It supports live Claude models (`claude-opus-5.5`, `claude-sonnet-5.5`, `claude-fable-5.2`) as well as Malibu's uncensored, Confidential TEE, and open-weight models. Routing, quota, sticky conversations, and billing work the same as `/v1/chat/completions`.
 
 <Note>
   `POST /v1/messages` supports the wire subset listed below across Claude and open-weight models. Check the rejected-fields list below if your client sends Anthropic beta headers or multimodal file blocks.
@@ -35,7 +35,7 @@ client = anthropic.Anthropic(
 )
 
 msg = client.messages.create(
-    model="anthropic/claude-sonnet-5.5",
+    model="claude-sonnet-5.5",
     max_tokens=256,
     system="Answer briefly.",
     messages=[{"role": "user", "content": "Say hi"}],
@@ -43,7 +43,7 @@ msg = client.messages.create(
 print(msg.content[0].text)
 ```
 
-The Anthropic SDK appends `/v1/messages` itself, so set `base_url` to `https://api.malibu.tech` without `/v1`. You can swap `model` for any live ID from `GET /v1/models`, including `anthropic/claude-opus-5.5`, `anthropic/claude-fable-5.2`, `deepseek/deepseek-v4.1-flash-uncensored-tee`, or `zai-org/glm-5.3-flash-uncensored`.
+The Anthropic SDK appends `/v1/messages` itself, so set `base_url` to `https://api.malibu.tech` without `/v1`. You can swap `model` for any live ID from `GET /v1/models`, including `claude-opus-5.5`, `claude-fable-5.2`, `deepseek-v4.1-flash-uncensored-tee`, or `glm-5.3-flash-uncensored`.
 
 Example response:
 
@@ -52,7 +52,7 @@ Example response:
   "id": "msg_chatcmpl-9f5ff543f8fa4125a3fe382c26b23ae9",
   "type": "message",
   "role": "assistant",
-  "model": "anthropic/claude-sonnet-5.5",
+  "model": "claude-sonnet-5.5",
   "content": [{"type": "text", "text": "Hello!"}],
   "stop_reason": "end_turn",
   "stop_sequence": null,

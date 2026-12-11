@@ -9,17 +9,17 @@ export const BUILDER_PLAN_HREF = '/console/balance/?plan=builder';
 export const PLANS_PAGE_HREF = '/plans/';
 
 export const CANONICAL_SNIPPET_MODELS = {
-  claudeCode: 'anthropic/claude-sonnet-5.5',
-  codex: 'openai/gpt-6.2-astra',
-  openCodePrimary: 'deepseek/deepseek-v4.1-flash',
-  openCodeSecondary: 'zai-org/glm-5.3-flash-uncensored',
-  openCodeQwen: 'qwen/qwen-4-35b-a3b-uncensored',
-  cursor: 'zai-org/glm-5.3-flash-uncensored',
-  cline: 'deepseek/deepseek-v4.1-flash',
-  pi: 'zai-org/glm-5.3-flash-uncensored',
+  claudeCode: 'claude-sonnet-5.5',
+  codex: 'gpt-6.2-astra',
+  openCodePrimary: 'deepseek-v4.1-flash',
+  openCodeSecondary: 'glm-5.3-flash-uncensored',
+  openCodeQwen: 'qwen-4-35b-uncensored',
+  cursor: 'glm-5.3-flash-uncensored',
+  cline: 'deepseek-v4.1-flash',
+  pi: 'glm-5.3-flash-uncensored',
   // Free-tier smoke test: Apple Silicon pool model covered by the 1M/day quota.
-  smokeTest: 'zai-org/glm-5.3-flash-uncensored',
-  freeCurl: 'zai-org/glm-5.3-flash-uncensored',
+  smokeTest: 'glm-5.3-flash-uncensored',
+  freeCurl: 'glm-5.3-flash-uncensored',
 };
 
 export const AGENT_SNIPPETS = [
@@ -356,7 +356,7 @@ export const GATEWAY_MIGRATIONS = [
       '  litellm_params:',
       '-   model: openai/gpt-4o-mini',
       '-   api_key: os.environ/OPENAI_API_KEY',
-      '+   model: openai/deepseek/deepseek-v4.1-flash',
+      '+   model: openai/deepseek-v4.1-flash',
       '+   api_base: https://api.malibu.tech/v1',
       '+   api_key: os.environ/MALIBU_API_KEY',
     ].join('\n'),

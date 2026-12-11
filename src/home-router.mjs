@@ -422,7 +422,7 @@ function initPlayground() {
   const copyBtn = root.querySelector('[data-dev-copy]');
 
   let catalogItems = [];
-  let selectedModel = modelIdCode?.textContent?.trim() || 'zai-org/glm-5.3-flash-uncensored';
+  let selectedModel = modelIdCode?.textContent?.trim() || 'glm-5.3-flash-uncensored';
   let selectedPolicy = 'none';
   let activeTab = 'curl';
 
