@@ -30,12 +30,9 @@ const PUBLIC_PAGES = [
 
 const EXPECTED_NAV_LINKS = [
   ['/models/', 'Models'],
-  ['/plans/', 'Plans'],
-  ['/verify/', 'Verify'],
-  ['/console/', 'Console'],
-  ['/affiliate/', 'Affiliate'],
-  ['/network/', 'Network'],
+  ['/plans/', 'Pricing'],
   ['https://malibu.tech/docs', 'Docs'],
+  ['/console/', 'Console'],
 ];
 
 const EXPECTED_FOOTER_HREFS = [
@@ -65,7 +62,7 @@ function extractLinks(fragment) {
   );
 }
 
-test('all 20 public HTML pages share canonical 7-link floating pill nav and Pacific Night footer', () => {
+test('all 20 public HTML pages share canonical 4-link buyer pill nav and Pacific Night footer', () => {
   for (const rel of PUBLIC_PAGES) {
     const html = readFileSync(resolve(ROOT, rel), 'utf8');
 
@@ -104,12 +101,12 @@ test('affiliate hero grid constrains column width on narrow viewports', () => {
   assert.match(affCss, /\.aff-hero-grid\s*>\s*\*\s*\{[^}]*min-width:\s*0;/);
 });
 
-test('docs/docs.json aligns dark default, nav links w/ Plans+Network, Get API key, and X social', () => {
+test('docs/docs.json aligns dark default, buyer nav links (Models, Pricing, Console), Get API key, and X social', () => {
   const docsJson = JSON.parse(readFileSync(resolve(ROOT, 'docs/docs.json'), 'utf8'));
   assert.equal(docsJson.appearance?.default, 'dark');
   assert.equal(docsJson.navbar?.primary?.label, 'Get API key');
   const labels = (docsJson.navbar?.links || []).map((l) => l.label);
-  assert.deepEqual(labels, ['Models', 'Plans', 'Verify', 'Console', 'Affiliate', 'Network', 'Host']);
+  assert.deepEqual(labels, ['Models', 'Pricing', 'Console']);
   assert.equal(docsJson.footer?.socials?.x, 'https://x.com/malibuonbase');
 });
 

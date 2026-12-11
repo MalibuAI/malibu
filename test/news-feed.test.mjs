@@ -46,7 +46,7 @@ test('canonical public/news.json validates, seeds all 5 Dec 9 items, and stays s
   assert.equal(pinned.length, 1);
   assert.equal(pinned[0].cta_url, '/plans/');
   assert.match(pinned[0].banner_text, /\$0\.014\/\$0\.105 per 1M/);
-  assert.match(pinned[0].banner_text, /95% off DeepSeek \$0\.30\/\$1\.20 API, 24\/7/);
+  assert.match(pinned[0].banner_text, /up to 95% off DeepSeek's \$0\.30\/\$1\.20 peak-hour API price/);
   assert.match(pinned[0].banner_text, /Malibu Plans/);
 
   const blob = JSON.stringify(feed);
