@@ -266,7 +266,7 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
   }
 
   function syncSubmitState() {
-    const hasModels = imageModels.length > 0;
+    const hasModels = !modelsError && imageModels.length > 0;
     const hasPrompt = Boolean(String(promptEl.value || '').trim());
     submitBtn.disabled = running || !hasModels || !hasPrompt;
     submitBtn.textContent = running
@@ -414,6 +414,8 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
       modelsLoaded = true;
     } catch (err) {
       if (disposed) return;
+      imageModels = [];
+      selectedModelId = '';
       modelsLoaded = true;
       modelsError = err?.message || 'Could not reach /v1/models.';
     }

@@ -94,11 +94,13 @@ test('validateEditUploadFiles and buildImageEditFormData enforce gateway multipa
     size: '1024x1024',
     quality: 'medium',
     outputFormat: 'png',
+    background: 'transparent',
     images: [png],
   });
   assert.equal(fd.get('model'), 'gpt-image-1');
   assert.equal(fd.get('response_format'), 'b64_json');
   assert.equal(fd.get('n'), '2');
+  assert.equal(fd.get('background'), 'transparent');
   assert.equal(fd.has('style'), false, 'gateway parseImageEdit rejects style field');
 });
 
