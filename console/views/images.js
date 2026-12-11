@@ -43,7 +43,7 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
     <div class="img-studio">
       <div class="img-header-bar">
         <div class="img-header-copy">
-          <p class="sub">Generate or edit images inline via <code>/v1/images/generations</code> and <code>/v1/images/edits</code>. Billed per delivered image; failed or timed-out jobs refund in full.</p>
+          <p class="sub">Generate or edit images inline via <code>/v1/images/generations</code> and <code>/v1/images/edits</code>. Billed per delivered image; upstream failures and timeouts refund in full.</p>
         </div>
         <div class="img-header-meta">
           <span class="img-status-pill" data-models-pill>Checking models…</span>
@@ -268,7 +268,8 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
   function syncSubmitState() {
     const hasModels = !modelsError && imageModels.length > 0;
     const hasPrompt = Boolean(String(promptEl.value || '').trim());
-    submitBtn.disabled = running || !hasModels || !hasPrompt;
+    const hasEditInput = mode !== 'edit' || editFiles.length > 0;
+    submitBtn.disabled = running || !hasModels || !hasPrompt || !hasEditInput;
     submitBtn.textContent = running
       ? (mode === 'edit' ? 'Editing…' : 'Generating…')
       : (mode === 'edit' ? 'Run edit' : 'Generate');
@@ -338,11 +339,13 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
       <div class="img-error-detail">${esc(info.detail)}</div>
       <div class="row" style="margin-top:10px">
         ${info.showBillingCta ? '<button type="button" class="btn sm" data-err-billing>Add credits or Malibu Plans</button>' : ''}
+        ${info.showKeysCta ? '<button type="button" class="btn sm" data-err-keys>Manage API keys</button>' : ''}
         ${info.showChargesLookup ? '<button type="button" class="btn ghost sm" data-err-charges>Check media charges</button>' : ''}
         ${authMode() === 'anonymous' ? '<button type="button" class="btn ghost sm" data-err-signin>Sign in</button>' : ''}
       </div>
     `;
     errorBoxEl.querySelector('[data-err-billing]')?.addEventListener('click', () => navigate('balance'));
+    errorBoxEl.querySelector('[data-err-keys]')?.addEventListener('click', () => navigate('keys'));
     errorBoxEl.querySelector('[data-err-charges]')?.addEventListener('click', () => {
       chargesOpen = true;
       loadCharges();
@@ -592,6 +595,7 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
     editFilesListEl.textContent = editFiles.length
       ? editFiles.map((f) => `${f.name} (${Math.round(f.size / 1024)} KB)`).join(', ')
       : '';
+    syncSubmitState();
   });
   maskFileEl.addEventListener('change', () => {
     maskFile = maskFileEl.files?.[0] || null;

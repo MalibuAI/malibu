@@ -280,12 +280,20 @@ export function formatImageError(err) {
         showChargesLookup: false,
       };
     case 'insufficient_balance':
-    case 'key_budget_exceeded':
     case 'allowance_exhausted':
       return {
         title: 'Insufficient balance or quota for image generation.',
         detail: 'Add prepaid credits or activate a Malibu Plan to generate images.',
         showBillingCta: true,
+        showKeysCta: false,
+        showChargesLookup: false,
+      };
+    case 'key_budget_exceeded':
+      return {
+        title: 'API key budget reached.',
+        detail: 'Raise this key\'s spend budget in API keys, or switch to another key.',
+        showBillingCta: false,
+        showKeysCta: true,
         showChargesLookup: false,
       };
     case 'media_billing_unsupported':

@@ -1164,7 +1164,7 @@ export async function generateImages(payload, { signal } = {}) {
     signal,
   });
   const j = await readJSON(r);
-  const requestId = r.headers.get('X-Request-ID') || '';
+  const requestId = r.headers.get('X-Request-ID') || j?.error?.request_id || j?.request_id || '';
   if (!r.ok) {
     try {
       throwGatewayError(r, j, `Image generation failed (HTTP ${r.status}).`);
@@ -1187,7 +1187,7 @@ export async function editImages(formData, { signal } = {}) {
     signal,
   });
   const j = await readJSON(r);
-  const requestId = r.headers.get('X-Request-ID') || '';
+  const requestId = r.headers.get('X-Request-ID') || j?.error?.request_id || j?.request_id || '';
   if (!r.ok) {
     try {
       throwGatewayError(r, j, `Image edit failed (HTTP ${r.status}).`);

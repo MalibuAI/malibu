@@ -115,6 +115,10 @@ test('formatImageError maps gateway media error codes cleanly', () => {
   const bal = formatImageError({ code: 'insufficient_balance' });
   assert.equal(bal.showBillingCta, true);
 
+  const budget = formatImageError({ code: 'key_budget_exceeded' });
+  assert.equal(budget.showKeysCta, true);
+  assert.equal(budget.showBillingCta, false);
+
   const unconf = formatImageError({ code: 'media_charge_unconfirmed', requestId: 'img_123' });
   assert.equal(unconf.showChargesLookup, true);
   assert.match(unconf.detail, /img_123/);
