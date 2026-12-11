@@ -53,7 +53,7 @@ export function buildDockMarkup(config = {}) {
   const fabIcon = chatEnabled ? CHAT_ICON_SVG : TELEGRAM_ICON_SVG;
 
   return `<div class="community-dock-pills">${chatDesktopBtn}${telegramDesktopBtn}</div>
-<div class="community-dock-sheet" id="community-dock-sheet" data-community-sheet role="dialog" aria-label="Community and support" hidden>
+<div class="community-dock-sheet" id="community-dock-sheet" data-community-sheet role="region" aria-label="Community and support" hidden>
   <div class="community-dock-sheet-head">
     <span class="brand-wordmark">Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span></span>
   </div>
