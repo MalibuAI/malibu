@@ -14,7 +14,7 @@ icon: book-a
 | --- | --- |
 | **AI Router** | Malibu's unified inference gateway at `https://api.malibu.tech/v1`, routing live uncensored, Confidential TEE, frontier, and Apple Silicon models behind one OpenAI- and Anthropic-compatible API. |
 | **TEE** (Trusted Execution Environment) | Hardware-isolated execution environment that encrypts memory in use and attests the running software so the host OS and hypervisor cannot inspect prompts or completions. Malibu's Confidential TEE tier runs on **Intel TDX** and **NVIDIA Confidential Compute**. |
-| **Intel TDX** (Trust Domain Extensions) | Intel's hardware-enforced virtual machine isolation technology used alongside NVIDIA Confidential Compute GPUs on Malibu's Confidential TEE routes. RFC 9458 EHBP, Confined ZDR Tier 1/2, and the [Public Verification Center](https://malibu.tech/verify/) are merged, including offline Intel DCAP quote verification (live Intel TDX cutover and TCB/revocation evaluation pending). |
+| **Intel TDX** (Trust Domain Extensions) | Intel's hardware-enforced virtual machine isolation technology used alongside NVIDIA Confidential Compute GPUs on Malibu's Confidential TEE routes. RFC 9458 EHBP, Confined ZDR Tier 1/2, and the [Public Verification Center](https://malibu.tech/verify/) are live against `api.malibu.tech` (Intel TDX, dstack 0.6.7) with live Intel DCAP quote verification (TCB/revocation evaluation pending). |
 | **x402** | HTTP `402 Payment Required` payment protocol supported by Malibu (`POST /v1/balance/account`, `POST /v1/balance/topup`) so agents and API clients can fund prepaid balances programmatically with USDC on Base without manual sign-in. |
 
 ## Protocol & verification

@@ -236,3 +236,14 @@ test('bundle fields are lowercased ASCII-only, as in Go', async () => {
   assert.equal(res.boundary, 'teeΣ');
   assert.equal(res.confinement_hash, 'İa');
 });
+
+test('verify/index.html and src/verify-page.mjs reflect live Intel TDX without stale cutover copy', async () => {
+  const fs = await import('node:fs');
+  const html = fs.readFileSync(new URL('../verify/index.html', import.meta.url), 'utf8');
+  const js = fs.readFileSync(new URL('../src/verify-page.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(html, /cutover.*pending|PENDING CUTOVER/i);
+  assert.doesNotMatch(js, /PENDING CUTOVER|Awaiting live TDX enclave cutover/i);
+  assert.match(html, /id="ref-mrtd"/);
+  assert.match(html, /id="pin-reference-btn"/);
+  assert.match(js, /wirePinReference/);
+});
