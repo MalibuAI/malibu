@@ -94,8 +94,11 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
     bindNoKeyActions();
   }
 
-  // budgetBlock shows a key's spend against its budget and, unless the
-  // calling key is locked, the controls to change it (SPEC-052-R006).
+  const LOCKED_REASON = 'Locked because this API key has a spending budget. Sign in with GitHub or a wallet to manage budgets or other keys.';
+
+  // budgetBlock shows a key's spend against its budget and the controls to
+  // change it. When the calling key is locked, budget controls are greyed out
+  // with an explanation (SPEC-052-R006).
   function budgetBlock(id, listed, locked, revokeHtml) {
     const u = budgetUsage(listed);
     const usage = u.limited
@@ -103,19 +106,19 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
         <div class="bar-track" style="margin:10px 0 6px;"><div class="bar-fill ${u.warn ? 'warn' : ''}" style="width:${u.pct.toFixed(1)}%"></div></div>
         <p class="hint" style="margin:0;">$${esc(creditsToUsdc(u.spent))} of $${esc(creditsToUsdc(u.budget))} budget spent${u.exhausted ? ' · <strong>limit reached</strong>: requests with this key are refused' : ''}</p>`
       : `<p class="hint" style="margin:10px 0 0;">No budget · $${esc(creditsToUsdc(u.spent))} spent</p>`;
-    if (locked) return `${usage}${revokeHtml ? `<div class="row">${revokeHtml}</div>` : ''}`;
+    const lockAttrs = locked ? ` disabled aria-disabled="true" title="${esc(LOCKED_REASON)}"` : '';
     return `${usage}
         <div class="row" data-budget-actions="${esc(id)}">
-          <button class="btn ghost" type="button" data-budget-edit="${esc(id)}">${u.limited ? 'Change budget' : 'Set budget'}</button>
-          ${u.limited ? `<button class="btn ghost" type="button" data-budget-reset="${esc(id)}">Reset spend</button>
-          <button class="btn ghost" type="button" data-budget-remove="${esc(id)}">Remove budget</button>` : ''}
+          <button class="btn ghost" type="button" data-budget-edit="${esc(id)}"${lockAttrs}>${u.limited ? 'Change budget' : 'Set budget'}</button>
+          ${u.limited ? `<button class="btn ghost" type="button" data-budget-reset="${esc(id)}"${lockAttrs}>Reset spend</button>
+          <button class="btn ghost" type="button" data-budget-remove="${esc(id)}"${lockAttrs}>Remove budget</button>` : ''}
           ${revokeHtml}
         </div>
-        <form class="row" data-budget-form="${esc(id)}" data-spent="${esc(String(u.spent))}" hidden>
+        ${locked ? '' : `<form class="row" data-budget-form="${esc(id)}" data-spent="${esc(String(u.spent))}" hidden>
           <input type="text" inputmode="decimal" autocomplete="off" aria-label="Budget in USDC" placeholder="Budget in USDC, e.g. 20" value="${u.limited ? esc(creditsToUsdc(u.budget)) : ''}" style="max-width:220px;" />
           <button class="btn" type="submit">Save</button>
           <button class="btn ghost" type="button" data-budget-cancel="${esc(id)}">Cancel</button>
-        </form>`;
+        </form>`}`;
   }
 
   function keyField(k, listed, budgets, locked) {
@@ -126,9 +129,14 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
     const date = created ? new Date(created).toLocaleDateString() : '';
     const isLocal = isThisDeviceKey(listed || k, loadKey());
     const active = status === 'active';
-    // A budget-locked key may revoke only itself (SPEC-052-R006).
+    // A budget-locked key may revoke only itself; other keys show a disabled
+    // button explaining why (SPEC-052-R006).
     const canRevoke = !locked || isLocal;
-    const revoke = canRevoke ? `<button class="btn danger" type="button" data-revoke="${esc(id)}">Revoke</button>` : '';
+    const revoke = !active
+      ? ''
+      : canRevoke
+        ? `<button class="btn danger" type="button" data-revoke="${esc(id)}">Revoke</button>`
+        : `<button class="btn danger" type="button" data-revoke-locked="${esc(id)}" disabled aria-disabled="true" title="${esc(LOCKED_REASON)}">Revoke</button>`;
     return `
       <div class="key-box" data-key-id="${esc(id)}">
         <div class="lbl" style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:rgba(255,251,242,0.45);margin-bottom:8px;">
@@ -164,8 +172,8 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
       // cannot answer, hides them and leaves the rest of the page working.
       const [usage, listed] = await Promise.all([getUsage(), listApiKeys().catch(() => null)]);
       if (disposed || gen !== renderGeneration) return;
-      const keys = Array.isArray(usage?.keys) ? usage.keys : [];
       const kv = keysView(listed);
+      const keys = Array.isArray(usage?.keys) && usage.keys.length ? usage.keys : kv.keys;
       const byId = new Map(kv.keys.map((k) => [k.key_id, k]));
       let html = `
         <div class="key-box">
@@ -178,10 +186,12 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
           <div class="key-test-result" data-key-test-result role="status" hidden></div>
         </div>
         <div class="row">
-          ${kv.locked ? '' : '<button class="btn" type="button" data-rotate>Rotate key</button>'}
+          <button class="btn" type="button" data-rotate${kv.locked ? ` disabled aria-disabled="true" title="${esc(LOCKED_REASON)}"` : ''}>Rotate key</button>
           <button class="btn ghost" type="button" data-mint>Sign in to mint key</button>
         </div>
-        ${kv.locked ? '' : '<p class="hint" style="margin-top:8px;">Rotating issues a new key and revokes the one used for this request.</p>'}`;
+        ${kv.locked
+          ? '<p class="hint" data-key-locked-hint style="margin-top:8px;">This key has a spending budget, so rotating keys, changing budgets, and revoking other keys are disabled. Sign in with GitHub or a wallet to manage them.</p>'
+          : '<p class="hint" style="margin-top:8px;">Rotating issues a new key and revokes the one used for this request.</p>'}`;
       if (keys.length) {
         html += '<div class="panel" style="margin-top:20px;"><h2>Account keys</h2>';
         if (kv.budgets) {

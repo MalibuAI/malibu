@@ -5,7 +5,9 @@ import {
   createDepositIntent,
   createPayoutWalletChallenge,
   createPrepaidAccount,
+  createStripeCheckout,
   formatTokenCount,
+  getAutoRecharge,
   getBalance,
   getMyPlan,
   getPayoutSummary,
@@ -17,6 +19,7 @@ import {
   submitDepositTx,
   subscribePlan,
   topUpBalance,
+  updateAutoRecharge,
   getBalanceAlert,
   saveBalanceAlert,
   testBalanceAlert,
@@ -37,16 +40,28 @@ import {
   BASE_CHAIN_ID,
   BASE_USDC_CONTRACT,
   DEPOSIT_RAIL_BASE,
+  DEPOSIT_RAIL_STRIPE,
   DEPOSIT_RAIL_TRON,
+  STRIPE_AUTO_RECHARGE_MAX_MONTHLY_CAP_USD,
+  STRIPE_AUTO_RECHARGE_MIN_TRIGGER_USD,
+  STRIPE_PRESET_AMOUNTS,
+  buildAutoRechargePatch,
   canWithdrawSummary,
   encodeErc20TransferCalldata,
+  formatStripeError,
   formatUsd,
   formatUsdAmount,
+  getStripeCardMeta,
   getTronDepositMeta,
+  isSafeStripeCheckoutUrl,
+  isStripeRailEnabled,
   isTronRailEnabled,
+  normalizeAutoRechargeView,
   normalizeTronTxId,
   normalizeWalletError,
+  parseStripeReturnParam,
   usdcToUnits,
+  validateStripeTopupAmount,
 } from './balance-helpers.mjs';
 import { evaluateUpgradePromptState, renderUpgradePromptHtml } from './upgrade-prompt.mjs';
 
@@ -224,6 +239,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         <div class="deposit-rail-tabs" data-rail-tabs role="tablist" aria-label="Deposit rail" hidden>
           <button type="button" role="tab" aria-selected="true" class="deposit-rail-tab active" data-rail-tab="base_usdc">USDC (Base)</button>
           <button type="button" role="tab" aria-selected="false" class="deposit-rail-tab" data-rail-tab="tron_trc20">USDT (Tron TRC-20)</button>
+          <button type="button" role="tab" aria-selected="false" class="deposit-rail-tab" data-rail-tab="stripe_card">Card <span class="rail-soon-pill" data-stripe-soon-pill>Coming soon</span></button>
         </div>
 
         <div data-rail-panel="base_usdc">
@@ -310,6 +326,48 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
           </div>
           <p class="hint" data-tron-status role="status" style="min-height:1.4em;margin-top:8px;"></p>
         </div>
+
+        <div data-rail-panel="stripe_card" hidden>
+          <div class="stripe-coming-soon" data-stripe-coming-soon>
+            <div class="stripe-coming-soon-head">
+              <span class="stripe-coming-soon-title">Card top-up &amp; auto-recharge</span>
+              <span class="badge soon">Coming soon</span>
+            </div>
+            <p>Credit and debit card top-ups via Stripe Checkout, plus optional off-session auto-recharge, are rolling out soon. In the meantime, top up with USDC on Base or USDT on Tron (TRC-20).</p>
+            <div class="row" style="margin:0;">
+              <button type="button" class="btn ghost sm" data-switch-rail="base_usdc">Use USDC (Base)</button>
+              <button type="button" class="btn ghost sm" data-switch-rail="tron_trc20" data-switch-tron-btn hidden>Use USDT (Tron TRC-20)</button>
+            </div>
+          </div>
+
+          <div data-stripe-live hidden>
+            <div class="stripe-alert-banner" data-stripe-frozen-banner role="alert" hidden>
+              <strong>Card billing paused</strong>
+              <span data-stripe-frozen-copy>Card top-ups are suspended while a payment dispute is open.</span>
+            </div>
+            <p class="hint" data-stripe-locked-hint hidden>This key has a spending budget, so it cannot start card top-ups. Sign in with GitHub or a wallet to add funds by card.</p>
+
+            <form data-stripe-form>
+              <div class="preset-chips" data-stripe-presets role="group" aria-label="Quick card top-up amounts"></div>
+
+              <div class="field" style="margin-top:12px;">
+                <label for="stripe-amount">Amount in USD</label>
+                <input id="stripe-amount" type="number" inputmode="decimal" min="10" max="500" step="0.01" value="25" required />
+                <p class="hint" data-stripe-bounds-hint style="margin:6px 0 0;">Min $10.00 · Max $500.00 · 100% credit-net ($1.00 = 1,000,000 credits).</p>
+              </div>
+
+              <label class="ack-check" style="margin-top:10px;">
+                <input type="checkbox" data-stripe-save-pm />
+                <span>Save card for auto-recharge</span>
+              </label>
+
+              <div class="row" style="margin-top:12px;">
+                <button class="btn" type="submit" data-stripe-checkout-btn>Continue to Stripe Checkout</button>
+              </div>
+              <p class="hint" data-stripe-status role="status" style="min-height:1.4em;margin-top:8px;"></p>
+            </form>
+          </div>
+        </div>
       </section>
 
       <!-- RIGHT COLUMN: WITHDRAW USDC (APPLE/NVIDIA NODES + AFFILIATE USDC) -->
@@ -378,6 +436,59 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       </section>
     </div>
 
+    <!-- AUTO-RECHARGE (SPEC-052-R008); gated on deposit_rails.includes('stripe_card') -->
+    <section class="panel" data-auto-recharge-panel hidden aria-labelledby="ar-title">
+      <div class="billing-col-head">
+        <h2 id="ar-title">Auto-recharge</h2>
+        <span class="badge" data-ar-badge>Off</span>
+      </div>
+      <p class="hint">Automatically charge your saved card when available balance drops below your trigger amount. Subject to a UTC monthly spending cap.</p>
+
+      <div class="stripe-alert-banner" data-ar-dispute-banner role="alert" hidden>
+        <strong>Auto-recharge paused (dispute open)</strong>
+        <span data-ar-dispute-copy>Auto-recharge is unavailable while a payment dispute or clawback balance is open.</span>
+      </div>
+
+      <div class="stripe-alert-banner warn" data-ar-circuit-banner role="alert" hidden>
+        <strong>Auto-recharge paused after card decline</strong>
+        <span data-ar-circuit-copy>Auto-recharge paused automatically after card charge failures. Update your card with a new top-up and re-enable when ready.</span>
+      </div>
+
+      <p class="hint" data-ar-locked-hint hidden>This key has a spending budget, so it can view auto-recharge settings but cannot change them. Sign in with GitHub or a wallet to manage auto-recharge.</p>
+
+      <div class="ar-summary-bar" data-ar-summary>
+        <span data-ar-card-summary>No saved card yet. Complete a card top-up with &ldquo;Save card for auto-recharge&rdquo; checked first.</span>
+        <span data-ar-monthly-summary></span>
+      </div>
+
+      <form data-ar-form>
+        <label class="ack-check" style="margin-bottom:14px;">
+          <input type="checkbox" data-ar-enabled />
+          <span>Enable automatic card recharge</span>
+        </label>
+
+        <div class="ar-fields-grid">
+          <div class="field" style="margin:0;">
+            <label for="ar-trigger">When balance drops below (USD)</label>
+            <input id="ar-trigger" type="number" inputmode="decimal" min="${STRIPE_AUTO_RECHARGE_MIN_TRIGGER_USD}" step="0.01" placeholder="5" required />
+          </div>
+          <div class="field" style="margin:0;">
+            <label for="ar-recharge">Recharge amount (USD)</label>
+            <input id="ar-recharge" type="number" inputmode="decimal" min="10" max="500" step="0.01" placeholder="25" required />
+          </div>
+          <div class="field" style="margin:0;">
+            <label for="ar-monthly-cap">Monthly cap (USD)</label>
+            <input id="ar-monthly-cap" type="number" inputmode="decimal" min="10" max="${STRIPE_AUTO_RECHARGE_MAX_MONTHLY_CAP_USD}" step="0.01" placeholder="200" required />
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:14px;">
+          <button class="btn" type="submit" data-ar-save>Save auto-recharge</button>
+        </div>
+      </form>
+      <p class="hint" data-ar-status role="status" style="min-height:1.4em;margin-top:8px;"></p>
+    </section>
+
     <!-- LOW-BALANCE ALERT (SPEC-052-R007); hidden until the gateway answers -->
     <section class="panel" data-alert-panel hidden aria-labelledby="alert-title">
       <div class="billing-col-head">
@@ -442,6 +553,13 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   let activeDepositRail = DEPOSIT_RAIL_BASE;
   let tronIntent = null;
   let tronIntentLoading = false;
+  let stripeMeta = getStripeCardMeta(null);
+  let stripeCheckoutBusy = false;
+  let currentKeyLocked = false;
+  let arState = { ready: false, data: null };
+  let arBusy = false;
+  let arLoadedOnce = false;
+  let stripeReturnTimer = null;
   let pendingWithdrawAmount = '';
   let planInFlight = false;
   let pendingConfirmTierId = '';
@@ -674,13 +792,107 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     }
 
     const tronEnabled = isTronRailEnabled(b);
+    stripeMeta = getStripeCardMeta(b);
     const railTabs = el('rail-tabs');
-    if (railTabs) railTabs.hidden = !tronEnabled;
+    if (railTabs) railTabs.hidden = false;
+    const tronTab = root.querySelector('[data-rail-tab="tron_trc20"]');
+    if (tronTab) tronTab.hidden = !tronEnabled;
+    const switchTronBtn = el('switch-tron-btn');
+    if (switchTronBtn) switchTronBtn.hidden = !tronEnabled;
+    const stripeSoonPill = el('stripe-soon-pill');
+    if (stripeSoonPill) stripeSoonPill.hidden = stripeMeta.enabled;
+
     if (!tronEnabled && activeDepositRail === DEPOSIT_RAIL_TRON) {
       selectDepositRail(DEPOSIT_RAIL_BASE);
     }
     if (tronEnabled) {
       updateTronCopy(b, tronIntent);
+    }
+    paintStripeCardState();
+    if (stripeMeta.enabled && stripeMeta.autoRechargeSupported) {
+      el('auto-recharge-panel').hidden = false;
+      if (!arLoadedOnce) {
+        arLoadedOnce = true;
+        loadAutoRecharge();
+      } else {
+        syncAutoRechargeControls();
+      }
+    } else {
+      el('auto-recharge-panel').hidden = true;
+    }
+    if (activeDepositRail === DEPOSIT_RAIL_STRIPE) {
+      const badge = el('add-funds-badge');
+      if (badge) badge.textContent = stripeMeta.enabled ? 'Card · Stripe' : 'Card · Coming soon';
+    }
+  }
+
+  function sayStripe(msg, isErr = false) {
+    const target = el('stripe-status');
+    if (!target) return;
+    target.textContent = msg || '';
+    target.classList.toggle('err', Boolean(isErr));
+  }
+
+  function paintStripeCardState() {
+    const comingSoon = el('stripe-coming-soon');
+    const liveWrap = el('stripe-live');
+    if (!comingSoon || !liveWrap) return;
+    comingSoon.hidden = stripeMeta.enabled;
+    liveWrap.hidden = !stripeMeta.enabled;
+    if (!stripeMeta.enabled) return;
+
+    const stripeAmountInput = root.querySelector('#stripe-amount');
+    if (stripeAmountInput) {
+      stripeAmountInput.min = String(stripeMeta.minTopupUsd);
+      stripeAmountInput.max = String(stripeMeta.maxTopupUsd);
+      const cur = Number(stripeAmountInput.value);
+      if (!Number.isFinite(cur) || cur < stripeMeta.minTopupUsd || cur > stripeMeta.maxTopupUsd) {
+        const defaultAmt = Math.min(stripeMeta.maxTopupUsd, Math.max(stripeMeta.minTopupUsd, 25));
+        stripeAmountInput.value = String(defaultAmt);
+      }
+    }
+
+    const presetsEl = el('stripe-presets');
+    if (presetsEl) {
+      const activeAmt = Number(stripeAmountInput?.value || 0);
+      const presets = STRIPE_PRESET_AMOUNTS.filter((a) => a >= stripeMeta.minTopupUsd && a <= stripeMeta.maxTopupUsd);
+      presetsEl.innerHTML = presets
+        .map((amt) => `<button type="button" class="preset-chip ${amt === activeAmt ? 'active' : ''}" data-stripe-preset="${amt}">$${amt}</button>`)
+        .join('');
+    }
+
+    const boundsHint = el('stripe-bounds-hint');
+    if (boundsHint) {
+      boundsHint.textContent = `Min ${formatUsd(stripeMeta.minTopupUsd)} · Max ${formatUsd(stripeMeta.maxTopupUsd)} · 100% credit-net ($1.00 = 1,000,000 credits).`;
+    }
+
+    const frozen = stripeMeta.disputeFrozen || stripeMeta.clawbackOwedUsd > 0;
+    const frozenBanner = el('stripe-frozen-banner');
+    if (frozenBanner) {
+      frozenBanner.hidden = !frozen;
+      if (frozen) {
+        const clawbackText = stripeMeta.clawbackOwedUsd > 0
+          ? ` Outstanding clawback balance: ${formatUsd(stripeMeta.clawbackOwedUsd)}.`
+          : '';
+        el('stripe-frozen-copy').textContent = `Card top-ups are suspended while a payment dispute is open.${clawbackText}`;
+      }
+    }
+
+    const lockedHint = el('stripe-locked-hint');
+    if (lockedHint) lockedHint.hidden = !currentKeyLocked;
+
+    const btn = el('stripe-checkout-btn');
+    if (btn) {
+      btn.disabled = stripeCheckoutBusy || frozen || currentKeyLocked;
+    }
+    const arRechargeInput = root.querySelector('#ar-recharge');
+    if (arRechargeInput) {
+      arRechargeInput.min = String(stripeMeta.minTopupUsd);
+      arRechargeInput.max = String(stripeMeta.maxTopupUsd);
+    }
+    const arCapInput = root.querySelector('#ar-monthly-cap');
+    if (arCapInput) {
+      arCapInput.min = String(stripeMeta.minTopupUsd);
     }
   }
 
@@ -727,9 +939,12 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   }
 
   function selectDepositRail(rail) {
-    const next = rail === DEPOSIT_RAIL_TRON && isTronRailEnabled(lastBalance)
-      ? DEPOSIT_RAIL_TRON
-      : DEPOSIT_RAIL_BASE;
+    let next = DEPOSIT_RAIL_BASE;
+    if (rail === DEPOSIT_RAIL_TRON && isTronRailEnabled(lastBalance)) {
+      next = DEPOSIT_RAIL_TRON;
+    } else if (rail === DEPOSIT_RAIL_STRIPE) {
+      next = DEPOSIT_RAIL_STRIPE;
+    }
     activeDepositRail = next;
     root.querySelectorAll('[data-rail-tab]').forEach((tab) => {
       const active = tab.dataset.railTab === next;
@@ -741,7 +956,13 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     });
     const badge = el('add-funds-badge');
     if (badge) {
-      badge.textContent = next === DEPOSIT_RAIL_TRON ? 'USDT · Tron TRC-20' : 'USDC · Base';
+      if (next === DEPOSIT_RAIL_TRON) {
+        badge.textContent = 'USDT · Tron TRC-20';
+      } else if (next === DEPOSIT_RAIL_STRIPE) {
+        badge.textContent = stripeMeta.enabled ? 'Card · Stripe' : 'Card · Coming soon';
+      } else {
+        badge.textContent = 'USDC · Base';
+      }
     }
     if (next === DEPOSIT_RAIL_TRON) {
       ensureTronDepositAddress();
@@ -1112,6 +1333,18 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       selectDepositRail(railTab.dataset.railTab);
       return;
     }
+    const switchRail = e.target.closest('[data-switch-rail]');
+    if (switchRail) {
+      selectDepositRail(switchRail.dataset.switchRail);
+      return;
+    }
+    const stripePreset = e.target.closest('[data-stripe-preset]');
+    if (stripePreset) {
+      const input = root.querySelector('#stripe-amount');
+      if (input) input.value = stripePreset.dataset.stripePreset;
+      root.querySelectorAll('[data-stripe-preset]').forEach((c) => c.classList.toggle('active', c === stripePreset));
+      return;
+    }
     const preset = e.target.closest('[data-preset]');
     if (preset) {
       amountInput.value = preset.dataset.preset;
@@ -1405,6 +1638,211 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     btn.disabled = false;
   });
 
+  // ---- Stripe Card Top-Up & Auto-Recharge (SPEC-052-R008) ----
+  const stripeForm = el('stripe-form');
+  const stripeAmountInput = root.querySelector('#stripe-amount');
+  const stripeSavePmInput = el('stripe-save-pm');
+  stripeAmountInput?.addEventListener('input', () => {
+    const v = Number(stripeAmountInput.value);
+    root.querySelectorAll('[data-stripe-preset]').forEach((c) => {
+      c.classList.toggle('active', Number(c.dataset.stripePreset) === v);
+    });
+  });
+
+  stripeForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (stripeCheckoutBusy || !stripeMeta.enabled) return;
+    if (currentKeyLocked) {
+      sayStripe(formatStripeError({ code: 'key_budget_locked' }), true);
+      return;
+    }
+    if (stripeMeta.disputeFrozen || stripeMeta.clawbackOwedUsd > 0) {
+      sayStripe(formatStripeError({ code: 'stripe_account_frozen' }), true);
+      return;
+    }
+    let amountUsd;
+    try {
+      amountUsd = validateStripeTopupAmount(stripeAmountInput?.value, stripeMeta);
+    } catch (err) {
+      sayStripe(err.message, true);
+      return;
+    }
+    stripeCheckoutBusy = true;
+    paintStripeCardState();
+    sayStripe('Opening Stripe Checkout…');
+    try {
+      const res = await createStripeCheckout({
+        amountUsd,
+        savePaymentMethod: Boolean(stripeSavePmInput?.checked),
+      });
+      if (closed) return;
+      if (!isSafeStripeCheckoutUrl(res?.checkout_url)) {
+        throw new Error('Stripe returned an invalid checkout link.');
+      }
+      window.location.assign(res.checkout_url);
+    } catch (err) {
+      if (closed) return;
+      stripeCheckoutBusy = false;
+      paintStripeCardState();
+      sayStripe(formatStripeError(err, 'Could not start Stripe Checkout.'), true);
+    }
+  });
+
+  const arForm = el('ar-form');
+  const arEnabledInput = el('ar-enabled');
+  const arTriggerInput = root.querySelector('#ar-trigger');
+  const arRechargeInput = root.querySelector('#ar-recharge');
+  const arCapInput = root.querySelector('#ar-monthly-cap');
+  const sayAr = (msg, isErr = false) => {
+    const target = el('ar-status');
+    if (!target) return;
+    target.textContent = msg || '';
+    target.classList.toggle('err', Boolean(isErr));
+  };
+
+  function syncAutoRechargeControls() {
+    const d = arState.data;
+    const frozen = Boolean(d?.disputeFrozen || d?.clawbackOwedUsd > 0 || stripeMeta.disputeFrozen || stripeMeta.clawbackOwedUsd > 0);
+    const editable = arState.ready && !currentKeyLocked && !arBusy;
+    if (arForm) {
+      for (const c of arForm.querySelectorAll('input, button')) {
+        c.disabled = !editable;
+      }
+    }
+    if (arEnabledInput) {
+      const canEnable = Boolean(d?.hasPaymentMethod) && !frozen;
+      if (!canEnable && arEnabledInput.checked) arEnabledInput.checked = false;
+      arEnabledInput.disabled = !editable || !canEnable;
+    }
+    const lockedHint = el('ar-locked-hint');
+    if (lockedHint) lockedHint.hidden = !currentKeyLocked;
+  }
+
+  function paintAutoRecharge(payload) {
+    const v = normalizeAutoRechargeView(payload);
+    arState = { ready: true, data: v };
+    if (arEnabledInput) arEnabledInput.checked = v.enabled;
+    if (arTriggerInput) arTriggerInput.value = v.triggerUsd;
+    if (arRechargeInput) arRechargeInput.value = v.rechargeUsd;
+    if (arCapInput) arCapInput.value = v.monthlyCapUsd;
+
+    const badge = el('ar-badge');
+    const frozen = v.disputeFrozen || v.clawbackOwedUsd > 0 || stripeMeta.disputeFrozen || stripeMeta.clawbackOwedUsd > 0;
+    if (badge) {
+      if (frozen) {
+        badge.textContent = 'Paused (Dispute)';
+        badge.className = 'badge err';
+      } else if (v.circuitOpen) {
+        badge.textContent = 'Paused (Declined)';
+        badge.className = 'badge';
+      } else if (v.enabled) {
+        badge.textContent = 'On';
+        badge.className = 'badge pro';
+      } else {
+        badge.textContent = 'Off';
+        badge.className = 'badge';
+      }
+    }
+
+    const disputeBanner = el('ar-dispute-banner');
+    if (disputeBanner) {
+      disputeBanner.hidden = !frozen;
+      if (frozen) {
+        const owed = Math.max(v.clawbackOwedUsd, stripeMeta.clawbackOwedUsd);
+        const owedText = owed > 0 ? ` Outstanding clawback balance: ${formatUsd(owed)}.` : '';
+        el('ar-dispute-copy').textContent = `Auto-recharge is unavailable while a payment dispute is open.${owedText}`;
+      }
+    }
+
+    const circuitBanner = el('ar-circuit-banner');
+    if (circuitBanner) {
+      circuitBanner.hidden = !v.circuitOpen;
+      if (v.circuitOpen) {
+        const parts = ['Auto-recharge paused automatically after card charge failures.'];
+        if (v.lastErrorCode) parts.push(`Last error: ${v.lastErrorCode}.`);
+        if (v.consecutiveFailures > 0) parts.push(`Consecutive failures: ${v.consecutiveFailures}.`);
+        if (v.cooldownUntil) parts.push(`Cooldown until ${new Date(v.cooldownUntil).toLocaleString()}.`);
+        parts.push('Complete a card top-up with "Save card for auto-recharge" checked or re-enable once your card is ready.');
+        el('ar-circuit-copy').textContent = parts.join(' ');
+      }
+    }
+
+    const cardSummary = el('ar-card-summary');
+    if (cardSummary) {
+      if (v.hasPaymentMethod) {
+        const brandLabel = v.cardBrand ? v.cardBrand.charAt(0).toUpperCase() + v.cardBrand.slice(1) : 'Card';
+        const last4Label = v.cardLast4 ? ` ending in ${v.cardLast4}` : ' on file';
+        cardSummary.textContent = `Saved payment method: ${brandLabel}${last4Label}`;
+      } else {
+        cardSummary.textContent = 'No saved card yet. Complete a card top-up with "Save card for auto-recharge" checked first.';
+      }
+    }
+
+    const monthlySummary = el('ar-monthly-summary');
+    if (monthlySummary) {
+      const periodSuffix = v.monthlyPeriod ? ` (${v.monthlyPeriod} UTC)` : '';
+      monthlySummary.textContent = `${formatUsd(v.monthlySpentUsd)} of ${formatUsd(v.monthlyCapUsd)} monthly cap used${periodSuffix}`;
+    }
+
+    if (v.lastRechargedAt) {
+      sayAr(`Last auto-recharge: ${new Date(v.lastRechargedAt).toLocaleString()}.`);
+    } else {
+      sayAr('');
+    }
+    syncAutoRechargeControls();
+  }
+
+  async function loadAutoRecharge() {
+    if (!stripeMeta.enabled || !stripeMeta.autoRechargeSupported) return;
+    try {
+      const payload = await getAutoRecharge();
+      if (closed) return;
+      paintAutoRecharge(payload);
+    } catch (err) {
+      if (closed) return;
+      if (featureUnavailable(err)) {
+        el('auto-recharge-panel').hidden = true;
+        return;
+      }
+      arState = { ready: false, data: null };
+      syncAutoRechargeControls();
+      sayAr(formatStripeError(err, 'Could not load auto-recharge settings.'), true);
+    }
+  }
+
+  arForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (arBusy || !arState.ready || currentKeyLocked) return;
+    let patch;
+    try {
+      patch = buildAutoRechargePatch({
+        enabled: Boolean(arEnabledInput?.checked),
+        triggerUsd: arTriggerInput?.value,
+        rechargeUsd: arRechargeInput?.value,
+        monthlyCapUsd: arCapInput?.value,
+      }, stripeMeta);
+    } catch (err) {
+      sayAr(err.message, true);
+      return;
+    }
+    arBusy = true;
+    syncAutoRechargeControls();
+    sayAr('Saving auto-recharge settings…');
+    try {
+      const res = await updateAutoRecharge(patch);
+      if (closed) return;
+      paintAutoRecharge(res);
+      sayAr(res.enabled ? 'Auto-recharge enabled and saved.' : 'Auto-recharge settings saved.');
+      toast?.('Auto-recharge settings saved.');
+    } catch (err) {
+      if (closed) return;
+      sayAr(formatStripeError(err, 'Could not update auto-recharge settings.'), true);
+    } finally {
+      arBusy = false;
+      if (!closed) syncAutoRechargeControls();
+    }
+  });
+
   // ---- Low-balance alert (SPEC-052-R007) ----
   // The panel stays hidden until GET /v1/balance/alerts answers, so a gateway
   // that does not serve it yet shows nothing. The form is editable only after
@@ -1467,10 +1905,18 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     try {
       const [payload, keys] = await Promise.all([getBalanceAlert(), listApiKeys().catch(() => null)]);
       if (closed) return;
-      paintAlert(payload, keysView(keys).locked);
+      currentKeyLocked = keysView(keys).locked;
+      paintStripeCardState();
+      syncAutoRechargeControls();
+      paintAlert(payload, currentKeyLocked);
       el('alert-panel').hidden = false;
     } catch (err) {
       if (closed) return;
+      const keys = await listApiKeys().catch(() => null);
+      if (closed) return;
+      currentKeyLocked = keysView(keys).locked;
+      paintStripeCardState();
+      syncAutoRechargeControls();
       if (featureUnavailable(err)) return;
       alertState = { ready: false, locked: false, hasUrl: false };
       syncAlertControls();
@@ -1579,10 +2025,36 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     amountInput.focus({ preventScroll: true });
   })();
 
+  // ---- ?stripe=success / ?stripe=cancel return query params ----
+  (() => {
+    const stripeReturn = parseStripeReturnParam(window.location.search);
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('stripe')) {
+        url.searchParams.delete('stripe');
+        window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+      }
+    } catch {}
+    if (stripeReturn === 'success') {
+      toast?.('Card payment received. Refreshing your balance…');
+      stripeReturnTimer = setTimeout(() => {
+        if (closed) return;
+        refreshAll();
+        if (stripeMeta.enabled && stripeMeta.autoRechargeSupported) loadAutoRecharge();
+      }, 3000);
+    } else if (stripeReturn === 'cancel') {
+      toast?.('Card top-up cancelled. No charge was made.');
+    }
+  })();
+
   refreshAll();
   loadAlert();
 
   return () => {
     closed = true;
+    if (stripeReturnTimer) {
+      clearTimeout(stripeReturnTimer);
+      stripeReturnTimer = null;
+    }
   };
 }

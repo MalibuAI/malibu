@@ -693,8 +693,8 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 }
 .billing-col-head h2 { margin: 0 !important; }
 .deposit-rail-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   padding: 4px;
   margin-bottom: 14px;
@@ -704,6 +704,12 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 }
 .deposit-rail-tab {
   appearance: none;
+  flex: 1 1 0;
+  min-width: 112px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   border: 1px solid transparent;
   border-radius: 7px;
   background: transparent;
@@ -715,6 +721,20 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   cursor: pointer;
   transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
   -webkit-tap-highlight-color: transparent;
+}
+.deposit-rail-tab .rail-soon-pill {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: rgba(250, 251, 255, 0.09);
+  color: rgba(250, 251, 255, 0.62);
+}
+.deposit-rail-tab.active .rail-soon-pill {
+  background: rgba(255, 198, 41, 0.18);
+  color: #FFC629;
 }
 @media (hover: hover) {
   .deposit-rail-tab:hover {
@@ -785,6 +805,80 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   border-radius: 10px;
   background: #0C3A45;
   border: 1px solid rgba(96, 171, 154, 0.3);
+}
+.stripe-coming-soon {
+  padding: 16px;
+  border-radius: 10px;
+  background: #0C3A45;
+  border: 1px solid rgba(250, 251, 255, 0.12);
+}
+.stripe-coming-soon-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.stripe-coming-soon-title {
+  font-weight: 600;
+  font-size: 14px;
+  color: #FAFBFF;
+}
+.stripe-coming-soon p {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: rgba(250, 251, 255, 0.78);
+}
+.stripe-alert-banner {
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(229, 77, 46, 0.12);
+  border: 1px solid rgba(229, 77, 46, 0.45);
+  font-size: 13px;
+  line-height: 1.45;
+  color: #FAFBFF;
+}
+.stripe-alert-banner.warn {
+  background: rgba(255, 198, 41, 0.1);
+  border-color: rgba(255, 198, 41, 0.42);
+}
+.stripe-alert-banner strong {
+  display: block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+  color: #FF8A70;
+}
+.stripe-alert-banner.warn strong {
+  color: #FFC629;
+}
+.ar-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border-radius: 8px;
+  background: #0C3A45;
+  border: 1px solid rgba(250, 251, 255, 0.1);
+  font-size: 13px;
+  color: rgba(250, 251, 255, 0.86);
+}
+.ar-fields-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 720px) {
+  .ar-fields-grid {
+    grid-template-columns: 1fr;
+  }
 }
 .qr-row {
   display: flex;

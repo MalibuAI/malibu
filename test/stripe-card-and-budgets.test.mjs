@@ -1,0 +1,196 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+  DEPOSIT_RAIL_BASE,
+  DEPOSIT_RAIL_STRIPE,
+  DEPOSIT_RAIL_TRON,
+  buildAutoRechargePatch,
+  formatStripeError,
+  getStripeCardMeta,
+  isSafeStripeCheckoutUrl,
+  isStripeRailEnabled,
+  normalizeAutoRechargeView,
+  parseStripeReturnParam,
+  parseWholeCentUsd,
+  validateStripeTopupAmount,
+} from '../console/views/balance-helpers.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const rootDir = path.resolve(__dirname, '..');
+
+test('isStripeRailEnabled gates Card Top-Up strictly on deposit_rails.includes("stripe_card")', () => {
+  assert.equal(isStripeRailEnabled(null), false);
+  assert.equal(isStripeRailEnabled({}), false);
+  assert.equal(isStripeRailEnabled({ deposit_rails: [DEPOSIT_RAIL_BASE, DEPOSIT_RAIL_TRON] }), false);
+  assert.equal(isStripeRailEnabled({ stripe_card: { enabled: true } }), false);
+  assert.equal(isStripeRailEnabled({ deposit_rails: [DEPOSIT_RAIL_BASE, DEPOSIT_RAIL_STRIPE] }), true);
+  assert.equal(isStripeRailEnabled({ deposit_rails: [DEPOSIT_RAIL_BASE, DEPOSIT_RAIL_TRON, DEPOSIT_RAIL_STRIPE] }), true);
+});
+
+test('getStripeCardMeta parses backend bounds, freeze state, and safe defaults', () => {
+  assert.deepEqual(getStripeCardMeta({ deposit_rails: [DEPOSIT_RAIL_BASE, DEPOSIT_RAIL_TRON] }), {
+    enabled: false,
+    currency: 'USD',
+    minTopupUsd: 10,
+    maxTopupUsd: 500,
+    autoRechargeSupported: true,
+    disputeFrozen: false,
+    clawbackOwedUsd: 0,
+  });
+
+  assert.deepEqual(
+    getStripeCardMeta({
+      deposit_rails: [DEPOSIT_RAIL_BASE, DEPOSIT_RAIL_STRIPE],
+      stripe_card: {
+        enabled: true,
+        currency: 'usd',
+        min_topup_usd: '15.000000',
+        max_topup_usd: '750.500000',
+        auto_recharge_supported: true,
+      },
+      stripe_dispute_frozen: true,
+      stripe_clawback_owed_usd: '42.250000',
+    }),
+    {
+      enabled: true,
+      currency: 'USD',
+      minTopupUsd: 15,
+      maxTopupUsd: 750.5,
+      autoRechargeSupported: true,
+      disputeFrozen: true,
+      clawbackOwedUsd: 42.25,
+    },
+  );
+});
+
+test('parseWholeCentUsd and validateStripeTopupAmount enforce whole cents and min/max bounds', () => {
+  assert.equal(parseWholeCentUsd('25'), 25);
+  assert.equal(parseWholeCentUsd('25.5'), 25.5);
+  assert.equal(parseWholeCentUsd('25.50'), 25.5);
+  for (const bad of ['', '0', '-10', '10.001', 'abc', '1e2']) {
+    assert.throws(() => parseWholeCentUsd(bad), undefined, bad);
+  }
+
+  assert.equal(validateStripeTopupAmount('10', { minTopupUsd: 10, maxTopupUsd: 500 }), 10);
+  assert.equal(validateStripeTopupAmount('500.00', { minTopupUsd: 10, maxTopupUsd: 500 }), 500);
+  assert.throws(() => validateStripeTopupAmount('9.99', { minTopupUsd: 10, maxTopupUsd: 500 }));
+  assert.throws(() => validateStripeTopupAmount('500.01', { minTopupUsd: 10, maxTopupUsd: 500 }));
+});
+
+test('normalizeAutoRechargeView normalizes SPEC-052-R008 auto-recharge payload fields', () => {
+  const view = normalizeAutoRechargeView({
+    enabled: true,
+    trigger_usd: '5.000000',
+    recharge_usd: '25.500000',
+    monthly_cap_usd: '200.000000',
+    monthly_spent_usd: '51.000000',
+    monthly_period: '2026-12',
+    has_payment_method: true,
+    card_brand: 'visa',
+    card_last4: '4242',
+    circuit_open: true,
+    consecutive_failures: 3,
+    last_error_code: 'insufficient_funds',
+    cooldown_until: '2026-12-11T22:00:00Z',
+    last_recharged_at: '2026-12-10T18:00:00Z',
+    dispute_frozen: false,
+    clawback_owed_usd: '0.000000',
+  });
+
+  assert.deepEqual(view, {
+    enabled: true,
+    triggerUsd: '5',
+    rechargeUsd: '25.50',
+    monthlyCapUsd: '200',
+    monthlySpentUsd: 51,
+    monthlyPeriod: '2026-12',
+    hasPaymentMethod: true,
+    cardBrand: 'visa',
+    cardLast4: '4242',
+    circuitOpen: true,
+    consecutiveFailures: 3,
+    lastErrorCode: 'insufficient_funds',
+    cooldownUntil: '2026-12-11T22:00:00Z',
+    lastRechargedAt: '2026-12-10T18:00:00Z',
+    disputeFrozen: false,
+    clawbackOwedUsd: 0,
+  });
+});
+
+test('buildAutoRechargePatch validates trigger, recharge, and monthly cap bounds', () => {
+  assert.deepEqual(
+    buildAutoRechargePatch(
+      { enabled: true, triggerUsd: '5', rechargeUsd: '25', monthlyCapUsd: '200' },
+      { minTopupUsd: 10, maxTopupUsd: 500 },
+    ),
+    { enabled: true, trigger_usd: 5, recharge_usd: 25, monthly_cap_usd: 200 },
+  );
+
+  // Trigger below $1.00
+  assert.throws(() => buildAutoRechargePatch({ enabled: true, triggerUsd: '0.99', rechargeUsd: '25', monthlyCapUsd: '200' }));
+  // Recharge below min top-up
+  assert.throws(() => buildAutoRechargePatch({ enabled: true, triggerUsd: '5', rechargeUsd: '5', monthlyCapUsd: '200' }, { minTopupUsd: 10, maxTopupUsd: 500 }));
+  // Monthly cap below recharge
+  assert.throws(() => buildAutoRechargePatch({ enabled: true, triggerUsd: '5', rechargeUsd: '50', monthlyCapUsd: '25' }, { minTopupUsd: 10, maxTopupUsd: 500 }));
+  // Monthly cap above $10,000
+  assert.throws(() => buildAutoRechargePatch({ enabled: true, triggerUsd: '5', rechargeUsd: '50', monthlyCapUsd: '10000.01' }));
+});
+
+test('parseStripeReturnParam and isSafeStripeCheckoutUrl guard query params and redirect URLs', () => {
+  assert.equal(parseStripeReturnParam('?view=balance&stripe=success'), 'success');
+  assert.equal(parseStripeReturnParam('?stripe=CANCEL'), 'cancel');
+  assert.equal(parseStripeReturnParam('?stripe=other'), '');
+  assert.equal(parseStripeReturnParam(''), '');
+
+  assert.equal(isSafeStripeCheckoutUrl('https://checkout.stripe.com/c/pay/cs_test_123'), true);
+  assert.equal(isSafeStripeCheckoutUrl('http://checkout.stripe.com/c/pay/cs_test_123'), false);
+  assert.equal(isSafeStripeCheckoutUrl('javascript:alert(1)'), false);
+  assert.equal(isSafeStripeCheckoutUrl(''), false);
+});
+
+test('formatStripeError maps all SPEC-052-R008 error codes clearly', () => {
+  const codes = [
+    'key_budget_locked',
+    'stripe_account_frozen',
+    'no_payment_method',
+    'invalid_amount',
+    'invalid_auto_recharge',
+    'stripe_unavailable',
+    'stripe_upstream_error',
+  ];
+  for (const code of codes) {
+    const msg = formatStripeError({ body: { error: { code } } });
+    assert.ok(msg.length > 20, `expected readable message for ${code}`);
+    assert.equal(msg.includes('\u2014'), false, `no em dash in ${code} message`);
+  }
+});
+
+test('console/api.js, console/views/balance.js, and console/views/keys.js wire SPEC-052-R008 and R006 cleanly', () => {
+  const apiSrc = fs.readFileSync(path.join(rootDir, 'console/api.js'), 'utf8');
+  assert.match(apiSrc, /\/v1\/balance\/stripe\/checkout/);
+  assert.match(apiSrc, /\/v1\/balance\/auto-recharge/);
+  assert.match(apiSrc, /method:\s*'PATCH'/);
+
+  const balSrc = fs.readFileSync(path.join(rootDir, 'console/views/balance.js'), 'utf8');
+  assert.match(balSrc, /data-rail-tab="stripe_card"/);
+  assert.match(balSrc, /data-rail-panel="stripe_card"/);
+  assert.match(balSrc, /data-stripe-coming-soon/);
+  assert.match(balSrc, /data-stripe-save-pm/);
+  assert.match(balSrc, /data-stripe-frozen-banner/);
+  assert.match(balSrc, /data-auto-recharge-panel/);
+  assert.match(balSrc, /data-ar-dispute-banner/);
+  assert.match(balSrc, /data-ar-circuit-banner/);
+  assert.match(balSrc, /parseStripeReturnParam/);
+
+  const keysSrc = fs.readFileSync(path.join(rootDir, 'console/views/keys.js'), 'utf8');
+  assert.match(keysSrc, /data-budget-edit/);
+  assert.match(keysSrc, /data-budget-reset/);
+  assert.match(keysSrc, /data-budget-remove/);
+  assert.match(keysSrc, /data-revoke-locked/);
+  assert.match(keysSrc, /data-key-locked-hint/);
+  assert.match(keysSrc, /setKeyBudget/);
+});
