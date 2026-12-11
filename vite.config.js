@@ -205,6 +205,7 @@ export default defineConfig({
         console: resolve(__dirname, 'console/index.html'),
         consoleDashboard: resolve(__dirname, 'console/dashboard/index.html'),
         consoleModels: resolve(__dirname, 'console/models/index.html'),
+        consoleImages: resolve(__dirname, 'console/images/index.html'),
         consoleChat: resolve(__dirname, 'console/chat/index.html'),
         consoleActivity: resolve(__dirname, 'console/activity/index.html'),
         consoleLimits: resolve(__dirname, 'console/limits/index.html'),

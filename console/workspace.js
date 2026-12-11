@@ -9,10 +9,12 @@ import * as settings from './views/settings.js';
 import * as agentDocs from './views/agent-docs.js';
 import * as team from './views/team.js';
 import * as flop from './views/flop.js';
+import * as images from './views/images.js';
 
 const VIEWS = {
   dashboard,
   models,
+  images,
   balance,
   affiliates,
   referrals: affiliates,

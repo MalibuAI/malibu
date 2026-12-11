@@ -1151,3 +1151,59 @@ export function formatBillMeta({ usage, meta, latencyMs, timing }) {
   if (meta?.provider) parts.push(meta.provider);
   return parts.length ? parts.join(' · ') : 'complete';
 }
+
+export async function generateImages(payload, { signal } = {}) {
+  const r = await fetch(`${BASE}/v1/images/generations`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      ...authHeaders(),
+    },
+    body: JSON.stringify(payload),
+    signal,
+  });
+  const j = await readJSON(r);
+  const requestId = r.headers.get('X-Request-ID') || '';
+  if (!r.ok) {
+    try {
+      throwGatewayError(r, j, `Image generation failed (HTTP ${r.status}).`);
+    } catch (err) {
+      err.requestId = requestId;
+      throw err;
+    }
+  }
+  return { ...j, requestId };
+}
+
+export async function editImages(formData, { signal } = {}) {
+  const r = await fetch(`${BASE}/v1/images/edits`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      ...authHeaders(),
+    },
+    body: formData,
+    signal,
+  });
+  const j = await readJSON(r);
+  const requestId = r.headers.get('X-Request-ID') || '';
+  if (!r.ok) {
+    try {
+      throwGatewayError(r, j, `Image edit failed (HTTP ${r.status}).`);
+    } catch (err) {
+      err.requestId = requestId;
+      throw err;
+    }
+  }
+  return { ...j, requestId };
+}
+
+export async function getMediaCharges({ limit = 20 } = {}) {
+  const r = await fetch(`${BASE}/v1/media/charges?limit=${encodeURIComponent(limit)}`, {
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load media charges.');
+  return j;
+}
