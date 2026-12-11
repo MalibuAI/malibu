@@ -8,47 +8,9 @@ import { invalidLocalKeyRecovery, clearFailedRecovery } from '../credential-stat
 import { mountPlansBanner } from '../plans-banner.mjs';
 import { evaluateUpgradePromptState, renderUpgradePromptHtml } from './upgrade-prompt.mjs';
 import { modelDisplayName } from '../../j/network-routability.mjs';
+import { buildChartSeries } from './dashboard-helpers.mjs';
 
 export const title = 'Home';
-
-function reqTimestamp(r) {
-  const raw = r?.created_at ?? r?.timestamp ?? r?.ts ?? r?.time;
-  if (typeof raw === 'number') return raw > 1e12 ? raw : raw * 1000;
-  if (typeof raw === 'string') {
-    const t = Date.parse(raw);
-    if (Number.isFinite(t)) return t;
-  }
-  return 0;
-}
-
-function buildChartSeries(requests, windowKey, metric, rateCard) {
-  const now = Date.now();
-  const bucketCount = windowKey === 'today' ? 12 : (windowKey === '7d' ? 7 : 10);
-  const spanMs = windowKey === 'today'
-    ? 24 * 3600_000
-    : (windowKey === '7d' ? 7 * 86400_000 : 30 * 86400_000);
-  const start = now - spanMs;
-  const step = spanMs / bucketCount;
-  const buckets = Array.from({ length: bucketCount }, (_, i) => ({
-    start: start + i * step,
-    value: 0,
-  }));
-
-  for (const r of requests || []) {
-    const t = reqTimestamp(r);
-    if (!t || t < start) continue;
-    const idx = Math.min(bucketCount - 1, Math.max(0, Math.floor((t - start) / step)));
-    if (metric === 'requests') buckets[idx].value += 1;
-    else if (metric === 'tokens') {
-      const tot = Number(r.total_tokens) || ((Number(r.prompt_tokens) || 0) + (Number(r.completion_tokens) || 0));
-      buckets[idx].value += tot;
-    } else {
-      const cost = estimateUsageRowUsd(r, rateCard);
-      buckets[idx].value += cost != null && Number.isFinite(cost) ? cost : 0;
-    }
-  }
-  return { buckets, start, now };
-}
 
 function formatAxisLabel(ts, windowKey) {
   const d = new Date(ts);
@@ -292,6 +254,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
 
       const models = Array.isArray(usage?.models) ? usage.models : [];
       const recent = Array.isArray(usage?.recent_requests) ? usage.recent_requests : [];
+      const timeseries = Array.isArray(usage?.timeseries) ? usage.timeseries : null;
       lastRequests = recent;
       lastRateCard = rateCard;
 
@@ -320,7 +283,13 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
           ? totalRequests.toLocaleString()
           : formatTokenCount(totalTokens);
       const heroLabel = period === 'today' ? 'Today' : (period === '7d' ? 'Last 7 days' : 'Last 30 days');
-      const series = buildChartSeries(recent, period, metric, rateCard);
+      const series = buildChartSeries(
+        { timeseries, recentRequests: recent },
+        period,
+        metric,
+        rateCard,
+        { estimateRowUsd: estimateUsageRowUsd },
+      );
 
       const avail = Number(balance?.available);
       const creditBal = Number(balance?.credit_balance);
@@ -366,7 +335,9 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
               </div>
             </div>
             ${renderSvgChart(series, period, metric)}
-            <p class="hint" style="margin:8px 0 0;font-size:11.5px;">Timeline plots the latest gateway requests (up to 20 rows, 14d max retention); model totals aggregate your full selected window.</p>
+            <p class="hint" style="margin:8px 0 0;font-size:11.5px;">${series.usedTimeseries
+              ? 'Aggregates all gateway requests in your selected window (14d max retention).'
+              : 'Timeline plots the latest gateway requests (up to 20 rows, 14d max retention); model totals aggregate your full selected window.'}</p>
             ${renderModelSummary(models, rateCard)}
           </div>
 
