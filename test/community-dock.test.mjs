@@ -230,6 +230,29 @@ test('chat loader falls back to Telegram when CHAT_SITE_ID is empty', () => {
   assert.equal(openedUrls[0].url, TELEGRAM_URL);
 });
 
+test('chat loader surfaces in-dock Telegram fallback when window.open is popup-blocked', () => {
+  const { win, doc, appendedScripts } = createMockDom('/plans/');
+  win.open = () => null;
+  const dock = initCommunityDock({
+    win,
+    doc,
+    pathname: '/plans/',
+    timeoutMs: 0,
+    config: { TELEGRAM_URL, CHAT_ENABLED: true, CHAT_SITE_ID: 'crisp-public-id' },
+  });
+
+  const chatBtn = dock.querySelector('[data-community-chat]');
+  const sheet = dock.querySelector('[data-community-sheet]');
+  const tgLink = dock.querySelector('[data-community-telegram]');
+
+  chatBtn.dispatch('click');
+  assert.equal(appendedScripts.length, 1);
+  appendedScripts[0].onerror();
+
+  assert.equal(sheet.hidden, false, 'sheet should open when popup is blocked');
+  assert.equal(tgLink._focused, true, 'Telegram link should receive focus when popup is blocked');
+});
+
 test('every public HTML entry in vite.config.js includes nav.js (community dock) and no /console page does', () => {
   const navSource = readFileSync(resolve(ROOT, 'src/nav.js'), 'utf8');
   assert.match(navSource, /import\s+\{\s*initCommunityDock\s*\}\s+from\s+['"]\.\/community-dock\.mjs['"]/);

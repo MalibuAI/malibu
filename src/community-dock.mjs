@@ -77,12 +77,17 @@ export function createChatLoader(options = {}) {
     ...options.config,
   };
   const timeoutMs = options.timeoutMs ?? CHAT_LOAD_TIMEOUT_MS;
+  const onPopupBlocked = options.onPopupBlocked ?? (() => {});
   const openFallback =
     options.openFallback ??
     ((url) => {
       if (win && typeof win.open === 'function') {
-        win.open(url, '_blank', 'noopener,noreferrer');
+        const opened = win.open(url, '_blank', 'noopener,noreferrer');
+        if (!opened) onPopupBlocked(url);
+        return Boolean(opened);
       }
+      onPopupBlocked(url);
+      return false;
     });
 
   let state = 'idle'; // idle | loading | ready | failed
@@ -183,14 +188,6 @@ export function initCommunityDock(options = {}) {
   root.innerHTML = buildDockMarkup(config);
   doc.body.appendChild(root);
 
-  const openChat = createChatLoader({
-    win,
-    doc,
-    config,
-    timeoutMs: options.timeoutMs,
-    openFallback: options.openFallback,
-  });
-
   const fab = root.querySelector('[data-community-fab]');
   const sheet = root.querySelector('[data-community-sheet]');
 
@@ -204,6 +201,19 @@ export function initCommunityDock(options = {}) {
       open ? 'Close community and support' : 'Open community and support',
     );
   };
+
+  const openChat = createChatLoader({
+    win,
+    doc,
+    config,
+    timeoutMs: options.timeoutMs,
+    openFallback: options.openFallback,
+    onPopupBlocked: () => {
+      setSheetOpen(true);
+      const tg = root.querySelector('[data-community-telegram]');
+      if (tg && typeof tg.focus === 'function') tg.focus();
+    },
+  });
 
   if (fab && sheet) {
     fab.addEventListener('click', () => {
