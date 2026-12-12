@@ -8,6 +8,7 @@ import {
   aggregateActivitySummary,
   buildActivityCsv,
   classifyActivityStatus,
+  extractActivityErrorCode,
   filterActivityRequests,
   formatActivityError,
   formatCacheSavingsMicros,
@@ -143,8 +144,11 @@ test('aggregateActivitySummary, formatting helpers, and buildActivityCsv compute
 });
 
 test('formatActivityError and Console Activity view wire /v1/activity inspector and cursor pagination', () => {
+  assert.equal(extractActivityErrorCode({ code: 'invalid_cursor' }), 'invalid_cursor');
+  assert.equal(extractActivityErrorCode({ body: { error: { code: 'invalid_cursor' } } }), 'invalid_cursor');
+
   for (const code of ['activity_rate_limited', 'invalid_cursor', 'key_budget_locked', 'ambiguous_key_id', 'activity_unavailable']) {
-    const msg = formatActivityError({ code });
+    const msg = formatActivityError({ body: { error: { code } } });
     assert.ok(msg.length > 15, code);
     assert.equal(/[—–]/.test(msg), false, `no em dash in ${code}`);
   }
@@ -160,4 +164,5 @@ test('formatActivityError and Console Activity view wire /v1/activity inspector 
   assert.match(actSrc, /data-inspector-detail/);
   assert.match(actSrc, /data-load-more/);
   assert.match(actSrc, /data-copy-req/);
+  assert.match(actSrc, /extractActivityErrorCode\(e\) === 'invalid_cursor'/);
 });

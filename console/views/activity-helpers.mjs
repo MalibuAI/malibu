@@ -109,6 +109,7 @@ export function filterActivityRequests(
   {
     statusFilter = 'all',
     kindFilter = 'all',
+    keyFilter = 'all',
     modelFilter = 'all',
     query = '',
     displayName = (s) => s,
@@ -126,6 +127,8 @@ export function filterActivityRequests(
 
     const rowKind = String(row.kind || 'text').trim().toLowerCase();
     if (wantKind !== 'all' && rowKind !== wantKind) return false;
+
+    if (keyFilter !== 'all' && String(row.key_id || '') !== keyFilter) return false;
 
     const model = String(row.model || '');
     if (modelFilter !== 'all' && model !== modelFilter) return false;
@@ -262,8 +265,12 @@ const ACTIVITY_ERROR_MESSAGES = {
   activity_unavailable: 'Request activity is temporarily unavailable. Retry shortly.',
 };
 
+export function extractActivityErrorCode(err) {
+  return String(err?.code || err?.body?.error?.code || '').trim().toLowerCase();
+}
+
 export function formatActivityError(err) {
-  const code = String(err?.code || err?.body?.error?.code || '').trim().toLowerCase();
+  const code = extractActivityErrorCode(err);
   if (code && ACTIVITY_ERROR_MESSAGES[code]) {
     return ACTIVITY_ERROR_MESSAGES[code];
   }

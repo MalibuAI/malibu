@@ -11,6 +11,7 @@ import {
   buildActivityCsv,
   classifyActivityStatus,
   countActivityStatuses,
+  extractActivityErrorCode,
   filterActivityRequests,
   formatActivityError,
   formatCacheSavingsMicros,
@@ -79,7 +80,7 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
         <button class="seg-btn" type="button" data-period="7d">7d</button>
         <button class="seg-btn" type="button" data-period="30d">30d</button>
       </div>
-      <div class="seg-group" role="group" aria-label="Request status">
+      <div class="seg-group" role="group" aria-label="Request status" title="Counts reflect loaded requests in the current scope">
         <button class="seg-btn active" type="button" data-status-filter="all">All <span class="seg-count" data-status-count="all">0</span></button>
         <button class="seg-btn" type="button" data-status-filter="ok">OK <span class="seg-count" data-status-count="ok">0</span></button>
         <button class="seg-btn" type="button" data-status-filter="errors">Errors <span class="seg-count" data-status-count="errors">0</span></button>
@@ -121,6 +122,7 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
     return filterActivityRequests(cachedRequests, {
       statusFilter,
       kindFilter,
+      keyFilter: legacyFallback ? keyFilter : 'all',
       modelFilter: legacyFallback ? modelFilter : 'all',
       query,
       displayName: modelDisplayName,
@@ -158,7 +160,13 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
   }
 
   function renderFilterOptions() {
-    if (keyLocked && lockedKeyId) {
+    if (legacyFallback) {
+      keyFilter = 'all';
+      keySelectEl.innerHTML = '<option value="all">All keys (legacy mode)</option>';
+      keySelectEl.disabled = true;
+      keySelectEl.title = 'Per-key filtering requires /v1/activity.';
+      keyScopeHintEl.hidden = true;
+    } else if (keyLocked && lockedKeyId) {
       const currentKey = accountKeys.find((k) => k.key_id === lockedKeyId);
       const label = currentKey?.key_prefix || lockedKeyId;
       keySelectEl.innerHTML = `<option value="${esc(lockedKeyId)}" selected>${esc(label)} (this key only)</option>`;
@@ -203,12 +211,13 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
     }
     const s = aggregateActivitySummary(rows);
     const savingsText = s.cacheSavingsUsd > 0 ? `${formatMicroUsd(s.cacheSavingsUsd)} cache saved` : 'Metadata view only';
-    const billedText = s.billedCount > 0 ? formatMicroUsd(s.billedUsd) : (legacyFallback ? 'Est. below' : '$0.00');
+    const billedText = s.billedCount > 0 ? formatMicroUsd(s.billedUsd) : (legacyFallback ? 'Est. below' : '—');
     const errorSub = s.errorCount > 0 ? `${s.okCount} ok · ${s.errorCount} failed` : `${s.okCount} succeeded`;
+    const loadedScopeHint = hasMore ? ' (loaded)' : '';
     summaryEl.innerHTML = `
       <div class="activity-kpi-grid" aria-label="Loaded request metrics">
         <div class="activity-kpi-card">
-          <div class="lbl">Requests shown</div>
+          <div class="lbl">Requests shown${esc(loadedScopeHint)}</div>
           <div class="val">${esc(String(s.totalRequests))}</div>
           <div class="hint">${esc(errorSub)}</div>
         </div>
@@ -262,7 +271,7 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
               <div><span class="lbl">Total Latency</span><span>${esc(formatLatencyMs(n.totalLatencyMs))}</span></div>
               <div><span class="lbl">Decode Speed</span><span>${esc(formatDecodeSpeed(n.decodeTokPerS))}</span></div>
               <div><span class="lbl">Tokens (In / Cached / Out)</span><span>${n.promptTokens != null ? formatTokenCount(n.promptTokens) : '—'} / ${n.cachedPromptTokens != null ? `${formatTokenCount(n.cachedPromptTokens)} (${cacheHitPct})` : '—'} / ${n.completionTokens != null ? formatTokenCount(n.completionTokens) : '—'}</span></div>
-              <div><span class="lbl">Prepaid Charge</span><span>${exactUsd != null ? esc(formatMicroUsd(exactUsd)) : 'Free quota / Plan'}${savingsText ? ` · saved ${esc(savingsText)}` : ''}</span></div>
+              <div><span class="lbl">Prepaid Charge</span><span>${exactUsd != null ? esc(formatMicroUsd(exactUsd)) : '— (not prepaid-billed / pending)'}${savingsText ? ` · saved ${esc(savingsText)}` : ''}</span></div>
               <div><span class="lbl">HTTP Status</span><span>${esc(httpLabel)}</span></div>
               <div><span class="lbl">Status</span><span>${esc(statusInfo.label)}</span></div>
               <div><span class="lbl">Failure Reason</span><span>${esc(n.failureReason || '—')}</span></div>
@@ -384,7 +393,7 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
                   ${tokensSecondary ? `<div class="cell-sub">${esc(tokensSecondary)}</div>` : ''}
                 </td>
                 <td class="mono-cell">
-                  <div>${cost != null ? esc(formatMicroUsd(cost)) : '<span class="cell-sub">Free / Plan</span>'}</div>
+                  <div>${cost != null ? esc(formatMicroUsd(cost)) : '<span class="cell-sub">—</span>'}</div>
                   ${savings ? `<div class="cell-sub is-savings">-${esc(savings)} cache</div>` : ''}
                 </td>
                 <td><span class="${badgeCls}">${esc(statusInfo.label)}</span></td>
@@ -535,7 +544,7 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
         return;
       }
       const msg = formatActivityError(e);
-      if (e?.code === 'invalid_cursor') {
+      if (extractActivityErrorCode(e) === 'invalid_cursor') {
         hasMore = false;
         nextCursor = '';
         paginationEl.hidden = false;
@@ -640,7 +649,8 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
 
   const onKeyChange = () => {
     keyFilter = keySelectEl.value || 'all';
-    load();
+    if (legacyFallback) drawTable();
+    else load();
   };
   const onModelChange = () => {
     modelFilter = modelSelectEl.value || 'all';
