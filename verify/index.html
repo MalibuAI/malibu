@@ -4,20 +4,20 @@
   <meta charset="UTF-8" />
   <meta name="theme-color" content="#143A45" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Verify Malibu's Intel TDX v4/v5 report_data binding to RFC 9458 EHBP HPKE keys, Confined ZDR Tier 1 & Tier 2 OS sandboxing, and formal state-machine proofs." />
+  <meta name="description" content="Verify in your browser that api.malibu.tech runs in an Intel TDX enclave: Intel DCAP quote, HPKE key binding, pinned measurements and dstack event log replay." />
   <meta name="robots" content="index,follow" />
   <link rel="canonical" href="https://malibu.tech/verify/" />
-  <meta property="og:title" content="Malibu · Public Verification Center" />
-  <meta property="og:description" content="Independently verify Malibu's EHBP HPKE key and confinement report_data binding in your browser or CLI, plus Confined ZDR Tier 1 & Tier 2 proofs." />
+  <meta property="og:title" content="Verify Malibu's TEE" />
+  <meta property="og:description" content="Check the Intel TDX quote, HPKE key binding, pinned measurements and event log of api.malibu.tech in your browser or from the CLI." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://malibu.tech/verify/" />
   <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@malibuonbase" />
-  <meta name="twitter:title" content="Malibu · Public Verification Center" />
-  <meta name="twitter:description" content="Independently verify Malibu&rsquo;s EHBP HPKE key and confinement report_data binding in your browser or CLI, plus Confined ZDR Tier 1 &amp; Tier 2 proofs." />
+  <meta name="twitter:title" content="Verify Malibu&rsquo;s TEE" />
+  <meta name="twitter:description" content="Check the Intel TDX quote, HPKE key binding, pinned measurements and event log of api.malibu.tech in your browser or from the CLI." />
   <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
-  <title>Malibu · Public Verification Center</title>
+  <title>Verify Malibu's TEE · Malibu</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="icon" href="/favicon.ico" sizes="any" />
@@ -83,31 +83,27 @@
     </picture>
   </div>
   <div class="page-hero-scrim"></div>
-  <div class="section-grain"></div>
 </div>
 
 <main id="main-content" class="verify-shell">
-  <div class="verify-kicker">Confined ZDR · Intel TDX · RFC 9458 EHBP</div>
-  <h1 class="verify-title">Public Verification Center</h1>
+  <div class="verify-kicker">Intel TDX · RFC 9458 EHBP · Confined ZDR</div>
+  <h1 class="verify-title">Verify Malibu&rsquo;s TEE</h1>
   <p class="verify-lead">
-    Inspect and verify Malibu&rsquo;s RFC 9458 EHBP HPKE keys, 64-byte Intel TDX v4/v5 <code>report_data</code> channel binding (<code>SHA256(ohttp-keys) || confinement_hash</code>), and Confined ZDR Tier 1 &amp; Tier 2 proofs in your browser or CLI.
+    Check that <code>api.malibu.tech</code> runs in an Intel TDX enclave and that the key your requests are encrypted to was made there. Your browser verifies the live quote below; the CLI and the offline form repeat the same checks without trusting this page.
   </p>
-  <div class="verify-scope-callout" role="note">
-    <strong>Verification scope:</strong> This page and <code>malibu-verify tee</code> (built from source; see <a href="https://malibu.tech/docs/cli/malibu-verify">CLI docs</a>) verify the Intel DCAP ECDSA-P256 quote signature, the PCK certificate chain against a pinned Intel SGX Root CA, Intel&rsquo;s TD Quoting Enclave identity, and the TD policy (not a debug or migratable TD, no reserved TD-under-debug attribute bits, an Intel-signed TDX module with zero SEAM attributes). They also check constant-time <code>report_data</code> binding to <code>/.well-known/hpke-keys</code> and the confinement profile hash, and show the verified MRTD and RTMR0&ndash;3 measurements. Live attestation displays MRTD and RTMR0&ndash;3 without auto-failing against the static hardware/OS pins below; pin the hardware/OS measurements plus a release-verified <code>RTMR3</code> in the offline form or CLI to enforce full code-identity matching. Results that lack pinned code identity or TCB evaluation are shown as <strong>PARTIAL</strong> with the limitations listed, never as a plain pass. TCB level and PCK revocation lists from Intel PCS are not evaluated (<code>tcb_status: not_evaluated</code>). <code>api.malibu.tech</code> is live on Intel TDX (dstack 0.6.7) with live DCAP quote verification; see <a href="https://malibu.tech/docs/status">Status</a> and <a href="https://malibu.tech/docs/network/confined-zdr">Confined ZDR docs</a>.
-  </div>
 
   <section class="verify-card" aria-labelledby="live-heading">
     <div class="verify-card-head">
       <div>
-        <h2 id="live-heading">Live Enclave Attestation</h2>
-        <div id="live-checked-at" class="verify-meta">Checking api.malibu.tech...</div>
+        <h2 id="live-heading">Live enclave attestation</h2>
+        <div id="live-checked-at" class="verify-meta">Checking api.malibu.tech</div>
       </div>
       <div class="verify-card-actions">
-        <span id="live-status-badge" class="verify-badge is-pending">VERIFYING...</span>
+        <span id="live-status-badge" class="verify-badge is-pending" role="status">VERIFYING</span>
         <button id="refresh-live-btn" type="button" class="verify-btn">Re-verify</button>
       </div>
     </div>
-    <p id="live-status-summary" class="verify-summary">Fetching /.well-known/hpke-keys and /v1/ehbp/attestation and verifying SHA256(ohttp-keys) || confinement_hash in browser Web Crypto...</p>
+    <p id="live-status-summary" class="verify-summary">Fetching <code>/.well-known/hpke-keys</code> and <code>/v1/ehbp/attestation</code>, then checking the Intel DCAP quote, the key binding, the pins below and the event log in your browser.</p>
     <div id="live-binding-fields" class="verify-kv-grid"></div>
     <div id="live-checks-list"></div>
   </section>
@@ -115,138 +111,179 @@
   <section class="verify-card" aria-labelledby="ref-measurements-heading">
     <div class="verify-card-head">
       <div>
-        <h2 id="ref-measurements-heading">Immutable Hardware &amp; OS Pins</h2>
-        <div class="verify-meta">api.malibu.tech · Intel TDX · dstack 0.6.7</div>
+        <h2 id="ref-measurements-heading">Hardware and OS pins</h2>
+        <div class="verify-meta">Hardcoded in this page · Intel TDX · dstack 0.6.7</div>
       </div>
       <div class="verify-card-actions">
-        <span class="verify-badge is-pass">STATIC PINS · DSTACK 0.6.7</span>
-        <button id="pin-reference-btn" type="button" class="verify-btn">Pin in Offline Verifier</button>
+        <button id="pin-reference-btn" type="button" class="verify-btn">Fill offline pins</button>
       </div>
     </div>
     <p class="verify-summary">
-      Hardcoded in this page. These five measurements cover Intel TDX virtual firmware (<code>MRTD</code>), boot config and the dstack 0.6.7 kernel/initrd (<code>RTMR0</code>&ndash;<code>RTMR2</code>), and the default-deny seccomp profile (<code>Confinement Hash</code>). They stay constant across gateway deploys and only change when dstack OS or confinement rules change.
+      The live check above pins these five values. <code>MRTD</code> is the TDX virtual firmware and <code>RTMR0</code> to <code>RTMR2</code> are the VM configuration, ACPI tables and the dstack 0.6.7 kernel and initrd. They change only when the dstack OS image or the VM size or configuration changes. The confinement hash is the hash of tee-router&rsquo;s default-deny seccomp profile, which tee-router writes into <code>report_data</code> itself: it is not a hardware measurement and is only as trustworthy as the release in <code>RTMR3</code>. <code>RTMR3</code> changes with every deploy, so it is checked by replaying the event log and then against reviewed source below.
     </p>
     <div class="verify-kv-grid">
-      <div class="verify-kv"><div class="verify-k">MRTD</div><div class="verify-v" id="ref-mrtd">2a674327c50218dba880066b349b8d559d749ed68dce33fd651c184a877d084b07a9e583767a7ad5da13ed91deec2b70</div></div>
-      <div class="verify-kv"><div class="verify-k">RTMR0</div><div class="verify-v" id="ref-rtmr0">68102e7b524af310f7b7d426ce75481e36c40f5d513a9009c046e9d37e31551f0134d954b496a3357fd61d03f07ffe96</div></div>
-      <div class="verify-kv"><div class="verify-k">RTMR1</div><div class="verify-v" id="ref-rtmr1">21d36d7a206505748362d8d6621add7d1ffd286f9f0621a9186f78f4cf83d7534453349f8ba88e4855e43c083628c33a</div></div>
-      <div class="verify-kv"><div class="verify-k">RTMR2</div><div class="verify-v" id="ref-rtmr2">d234c5ee806a40c0290470f72eba805ef56d002a03b671b663370d9567a4fde7e0e9b16860a12bf4c5bbafa75f5a85a6</div></div>
-      <div class="verify-kv"><div class="verify-k">Confinement Hash</div><div class="verify-v" id="ref-confinement-hash">c01ac14c46d0058f8e4dfedd410f307f70db977216c51ec5fd372205103648ce</div></div>
+      <div class="verify-kv"><div class="verify-k">MRTD</div><div class="verify-v"><code class="verify-hex" id="ref-mrtd">2a674327c50218dba880066b349b8d559d749ed68dce33fd651c184a877d084b07a9e583767a7ad5da13ed91deec2b70</code></div></div>
+      <div class="verify-kv"><div class="verify-k">RTMR0</div><div class="verify-v"><code class="verify-hex" id="ref-rtmr0">68102e7b524af310f7b7d426ce75481e36c40f5d513a9009c046e9d37e31551f0134d954b496a3357fd61d03f07ffe96</code></div></div>
+      <div class="verify-kv"><div class="verify-k">RTMR1</div><div class="verify-v"><code class="verify-hex" id="ref-rtmr1">21d36d7a206505748362d8d6621add7d1ffd286f9f0621a9186f78f4cf83d7534453349f8ba88e4855e43c083628c33a</code></div></div>
+      <div class="verify-kv"><div class="verify-k">RTMR2</div><div class="verify-v"><code class="verify-hex" id="ref-rtmr2">d234c5ee806a40c0290470f72eba805ef56d002a03b671b663370d9567a4fde7e0e9b16860a12bf4c5bbafa75f5a85a6</code></div></div>
+      <div class="verify-kv"><div class="verify-k">Confinement hash</div><div class="verify-v"><code class="verify-hex" id="ref-confinement-hash">c01ac14c46d0058f8e4dfedd410f307f70db977216c51ec5fd372205103648ce</code></div></div>
     </div>
-    <p class="verify-note">
-      Clicking <strong>Pin in Offline Verifier</strong> fills these five static pins and leaves <code>RTMR3</code> blank so it never goes stale or silently self-pins an unverified live value.
-    </p>
   </section>
 
   <section class="verify-card" aria-labelledby="release-provenance-heading">
     <div class="verify-card-head">
       <div>
-        <h2 id="release-provenance-heading">Release-Bound Compose Provenance</h2>
+        <h2 id="release-provenance-heading">Which release is running</h2>
         <div id="release-provenance-meta" class="verify-meta">MalibuAI/malibu-core · deploy/tee/docker-compose.prod.yaml</div>
-      </div>
-      <div class="verify-card-actions">
-        <span id="release-provenance-badge" class="verify-badge is-warn">PER-DEPLOY · NOT HARDCODED</span>
       </div>
     </div>
     <p class="verify-summary">
-      <code>RTMR3</code> and <code>MRCONFIGID</code> change on every gateway deploy because dstack measures <code>app_compose.json</code> (which embeds <code>deploy/tee/docker-compose.prod.yaml</code> and its pinned image digests). Live values below come from the enclave&rsquo;s DCAP-verified quote for inspection, not as independent reference pins. Verify <code>app_compose.json</code> against a reviewed <code>MalibuAI/malibu-core</code> <code>main</code> commit with <code>verify_app_compose.py</code>, then supply the verified <code>RTMR3</code> to the offline verifier or <code>malibu-verify tee</code>.
+      dstack measures <code>app_compose.json</code> into <code>RTMR3</code> as a <code>compose-hash</code> event. The live check replays the event log to the quoted <code>RTMR3</code>, reads that <code>compose_hash</code>, and rebuilds <code>MRCONFIGID</code> from the same measured values. To tie the hash to reviewed source, run <code>verify_app_compose.py</code> on the deployed <code>app_compose.json</code>.
     </p>
-    <h3 class="verify-subhead">Live Measured Release Identity (from DCAP quote, informational)</h3>
+    <h3 class="verify-subhead">Measured by the live quote</h3>
     <div class="verify-kv-grid">
       <div class="verify-kv">
-        <div class="verify-k">Live RTMR3</div>
+        <div class="verify-k">compose_hash (from the event log)</div>
         <div class="verify-v verify-v-row">
-          <span id="live-release-rtmr3">Waiting for live DCAP quote...</span>
+          <span id="live-release-compose-hash">Waiting for the live quote</span>
+          <button id="copy-live-compose-hash-btn" type="button" class="verify-btn verify-btn-sm" disabled>Copy</button>
+        </div>
+      </div>
+      <div class="verify-kv">
+        <div class="verify-k">RTMR3</div>
+        <div class="verify-v verify-v-row">
+          <span id="live-release-rtmr3">Waiting for the live quote</span>
           <button id="copy-live-rtmr3-btn" type="button" class="verify-btn verify-btn-sm" disabled>Copy</button>
         </div>
       </div>
       <div class="verify-kv">
-        <div class="verify-k">Live MRCONFIGID</div>
-        <div class="verify-v" id="live-release-mrconfigid">Waiting for live DCAP quote...</div>
-      </div>
-      <div class="verify-kv">
-        <div class="verify-k">Derived compose_hash</div>
-        <div class="verify-v" id="live-release-compose-hash">Waiting for live DCAP quote...</div>
+        <div class="verify-k">MRCONFIGID</div>
+        <div class="verify-v"><span id="live-release-mrconfigid">Waiting for the live quote</span></div>
       </div>
     </div>
-    <h3 class="verify-subhead">Latest Pinned Release on MalibuAI/malibu-core main</h3>
+    <h3 class="verify-subhead">Pinned on malibu-core main</h3>
     <div id="release-compose-fields" class="verify-kv-grid">
-      <div class="verify-empty">Fetching deploy/tee/docker-compose.prod.yaml from MalibuAI/malibu-core...</div>
+      <div class="verify-empty">Fetching deploy/tee/docker-compose.prod.yaml from MalibuAI/malibu-core</div>
     </div>
-    <h3 class="verify-subhead">Verify Compose Against Reviewed Source</h3>
+    <h3 class="verify-subhead">Live enclave against main</h3>
+    <div id="release-cross-checks">
+      <div class="verify-empty">Needs both the live quote and the compose file on main.</div>
+    </div>
+    <h3 class="verify-subhead">Check the compose against reviewed source</h3>
+    <ol class="verify-steps">
+      <li>Save <code>tcb_info.app_compose</code> from this app&rsquo;s dstack guest agent attestation info, byte for byte, as <code>app_compose.json</code>.</li>
+      <li>Confirm <code>shasum -a 256 app_compose.json</code> prints the <code>compose_hash</code> above. That is the hash of <code>app_compose.json</code>, which embeds the compose file; it is not the <code>docker-compose.prod.yaml</code> SHA-256 shown under main.</li>
+      <li>Run the verifier from a fresh clone of <code>main</code>. It needs an authenticated <code>gh</code> and PyYAML, and checks that the commit is reviewed, CI-green and pinned. Without <code>--commit</code> it lists the <code>main</code> commits whose compose matches; rerun with <code>--commit &lt;deployed commit&gt;</code> to check one.</li>
+    </ol>
     <div class="verify-code-box">
-      <code id="compose-cmd-text">git fetch origin &amp;&amp; git checkout --detach origin/main &amp;&amp; python3 deploy/tee/verify_app_compose.py app_compose.json</code>
+      <code id="compose-cmd-text">git clone https://github.com/MalibuAI/malibu-core.git &amp;&amp; cd malibu-core &amp;&amp; git checkout --detach origin/main &amp;&amp; python3 -I -B deploy/tee/verify_app_compose.py app_compose.json --target prod</code>
       <button id="copy-compose-cmd-btn" type="button" class="verify-btn">Copy</button>
+    </div>
+  </section>
+
+  <section class="verify-card" aria-labelledby="boundary-heading">
+    <div class="verify-card-head">
+      <h2 id="boundary-heading">What the enclave covers</h2>
+    </div>
+    <div class="verify-grid-2">
+      <div class="verify-proof-tile">
+        <h3>Inside the Intel TDX VM</h3>
+        <ul>
+          <li>TDX encrypts the VM&rsquo;s memory; the host cannot read it.</li>
+          <li>The HPKE private key is generated in RAM and never written to disk. <code>report_data</code> binds its public key.</li>
+          <li>EHBP requests are decrypted only inside the VM, by tee-router.</li>
+          <li>tee-router runs under a default-deny Linux seccomp-bpf profile, read-only root and no capabilities. Its hash is the confinement hash.</li>
+          <li>tee-router is a reproducible Go build that passed the CI binary ZDR gate; the gate&rsquo;s proof digest is <code>binary_zdr_proof_sha256</code>.</li>
+        </ul>
+      </div>
+      <div class="verify-proof-tile">
+        <h3>Outside it, or not measured</h3>
+        <ul>
+          <li>For models that are not served inside this enclave, tee-router forwards the decrypted request over TLS to the model&rsquo;s inference endpoint, which runs outside this enclave. That endpoint is set per deployment and is not measured.</li>
+          <li>The gateway stores billing and API-key metadata, not prompts, in <code>gateway.db</code> on the VM&rsquo;s KMS-encrypted disk.</li>
+          <li>TCB level and PCK revocation are not checked against Intel PCS.</li>
+          <li>Landlock, <code>prctl</code> hardening and macOS Seatbelt protect Malibu provider nodes (Linux and Apple Silicon). They are not part of this enclave.</li>
+        </ul>
+      </div>
     </div>
   </section>
 
   <section class="verify-card" aria-labelledby="zdr-proofs-heading">
     <div class="verify-card-head">
-      <h2 id="zdr-proofs-heading">Confined ZDR Invariants &amp; Proofs</h2>
-      <span class="verify-badge is-pass">TIER 1 + TIER 2 MERGED</span>
+      <h2 id="zdr-proofs-heading">Zero data retention model</h2>
     </div>
     <p class="verify-summary">
-      Four state-machine invariants are exhaustively model-checked in CI (<a href="https://malibu.tech/docs/network/confined-zdr">Confined ZDR documentation</a>), backed by Linux default-deny seccomp-bpf + Landlock ABI v1&ndash;v3 + <code>prctl</code>, macOS Seatbelt <code>sandbox-exec</code> (<code>(vnode-type SOCKET)</code>), and reproducible Go Linux builds.
+      <code>zdr-confinement.spec.json</code> is a state-machine model of the enclave lifecycle, including key rotation and aborted requests. CI explores every reachable state and checks four invariants. The model checks the design; the binary ZDR gate checks the shipped tee-router binary. See the <a href="https://malibu.tech/docs/network/confined-zdr">Confined ZDR docs</a>.
     </p>
     <div class="verify-grid-2">
       <div class="verify-proof-tile">
-        <h3>NoPersistence</h3>
-        <p>Prompt/completion plaintext and HPKE private keys are strictly RAM-resident, never written to disk, and guarded by CI non-logging lints.</p>
+        <h3>Nothing written to disk</h3>
+        <p>Prompts, completions and HPKE private keys stay in RAM. CI lints block prompt and completion logging.</p>
       </div>
       <div class="verify-proof-tile">
-        <h3>HPKEChannelBinding</h3>
-        <p>64-byte Intel TDX <code>report_data</code> commits to <code>SHA256(ohttp-keys) || SHA256(confinement_profile)</code> and invalidates on key rotation.</p>
+        <h3>Key bound to the enclave</h3>
+        <p>Inference runs only with an in-RAM HPKE key whose hash, with the confinement hash, is in the quote&rsquo;s <code>report_data</code>.</p>
       </div>
       <div class="verify-proof-tile">
-        <h3>SessionKVIsolation</h3>
-        <p>Strict-ZDR strips cross-request cache/store fields and isolates inference workers behind default-deny Linux seccomp/Landlock or macOS Seatbelt.</p>
+        <h3>No cross-request cache</h3>
+        <p>Strict-ZDR requests drop cross-request cache and store fields, so one request cannot read another&rsquo;s state.</p>
       </div>
       <div class="verify-proof-tile">
-        <h3>ZeroizedLeavesNoPlaintextInRAM</h3>
-        <p>Go <code>clear(buf)</code> zeroizes decrypted request and response plaintext buffers on completion or abort, verified by exhaustive BFS model checking in CI.</p>
+        <h3>Plaintext cleared after each request</h3>
+        <p>Decrypted request and response buffers are cleared when a request completes or aborts.</p>
       </div>
     </div>
   </section>
 
   <section class="verify-card" aria-labelledby="cli-heading">
     <div class="verify-card-head">
-      <h2 id="cli-heading">Verify Independently via CLI</h2>
+      <h2 id="cli-heading">Verify from the command line</h2>
     </div>
     <p class="verify-summary">
-      Run Malibu&rsquo;s open-source CLI to verify the Intel DCAP quote, PCK certificate chain, and TDX v4/v5 <code>report_data</code> binding. Pin measurements with <code>--expected-mrtd</code> and <code>--expected-rtmr0</code>&hellip;<code>--expected-rtmr3</code>. The DCAP checks are build-from-source in <code>MalibuAI/malibu-core</code> until the next verifier release (see <a href="https://malibu.tech/docs/cli/malibu-verify">CLI docs</a>):
+      The open-source verifier in <code>MalibuAI/malibu-core</code> runs the same DCAP, key-binding and pin checks. It needs Go 1.26. Exit code 0 means verified, 3 means passed with limitations (TCB unchecked, <code>RTMR3</code> unpinned). See the <a href="https://malibu.tech/docs/cli/malibu-verify">CLI docs</a>.
     </p>
-    <div class="verify-code-box">
-      <code id="cli-cmd-text">./malibu-verify tee --url https://api.malibu.tech --json</code>
+    <div class="verify-code-box verify-code-box-multi">
+      <pre><code id="cli-cmd-text">git clone https://github.com/MalibuAI/malibu-core.git &amp;&amp; cd malibu-core/verify
+go run ./cmd/macprovider-verify tee --url https://api.malibu.tech --json</code></pre>
       <button id="copy-cli-btn" type="button" class="verify-btn">Copy</button>
     </div>
   </section>
 
   <section class="verify-card" aria-labelledby="manual-heading">
     <div class="verify-card-head">
-      <h2 id="manual-heading">Offline Browser Verifier</h2>
+      <h2 id="manual-heading">Offline verifier</h2>
+      <div class="verify-card-actions">
+        <button id="load-live-offline-btn" type="button" class="verify-btn" disabled>Load live quote</button>
+      </div>
     </div>
     <p class="verify-summary">
-      Paste raw hex bytes from <code>/.well-known/hpke-keys</code> and JSON from <code>/v1/ehbp/attestation</code> to verify the Intel DCAP quote, PCK certificate chain, and <code>report_data</code> binding locally via Web Crypto (zero network calls).
+      Paste the hex bytes of <code>/.well-known/hpke-keys</code> and the JSON from <code>/v1/ehbp/attestation</code>, or load the bytes the live check just fetched. Verification runs in your browser with no network calls.
     </p>
     <form id="manual-verify-form" class="verify-form">
       <label for="manual-ohttp-keys">ohttp-keys (hex)</label>
-      <input id="manual-ohttp-keys" type="text" placeholder="002d010020..." autocomplete="off" />
+      <input id="manual-ohttp-keys" type="text" placeholder="002d010020..." autocomplete="off" spellcheck="false" />
       <label for="manual-bundle-json">/v1/ehbp/attestation (JSON)</label>
-      <textarea id="manual-bundle-json" rows="5" placeholder='{"key_id":"...","ohttp_keys_sha256":"...","report_data_hex":"...","boundary":"tee","ram_only_key":true,"attested":true,"quote":"..."}'></textarea>
-      <label for="manual-expected-conf">Optional pinned confinement_hash (64 hex)</label>
-      <input id="manual-expected-conf" type="text" placeholder="optional 64-hex SHA-256" autocomplete="off" />
-      <label for="manual-expected-mrtd">Optional pinned MRTD (96 hex)</label>
-      <input id="manual-expected-mrtd" type="text" placeholder="optional 96-hex MRTD" autocomplete="off" />
-      <label for="manual-expected-rtmr0">Optional pinned RTMR0&ndash;RTMR3 (96 hex each)</label>
-      <input id="manual-expected-rtmr0" type="text" placeholder="optional 96-hex RTMR0" autocomplete="off" />
-      <input id="manual-expected-rtmr1" type="text" placeholder="optional 96-hex RTMR1" aria-label="Optional pinned RTMR1 (96 hex)" autocomplete="off" />
-      <input id="manual-expected-rtmr2" type="text" placeholder="optional 96-hex RTMR2" aria-label="Optional pinned RTMR2 (96 hex)" autocomplete="off" />
-      <input id="manual-expected-rtmr3" type="text" placeholder="optional 96-hex RTMR3 (release-specific; verify via verify_app_compose.py)" aria-label="Optional pinned RTMR3 (96 hex)" autocomplete="off" />
+      <textarea id="manual-bundle-json" rows="5" spellcheck="false" placeholder='{"key_id":"...","ohttp_keys_sha256":"...","report_data_hex":"...","boundary":"tee","ram_only_key":true,"attested":true,"quote":"...","event_log":"..."}'></textarea>
+      <label for="manual-expected-conf">Pinned confinement hash (64 hex, optional)</label>
+      <input id="manual-expected-conf" type="text" autocomplete="off" spellcheck="false" />
+      <label for="manual-expected-mrtd">Pinned MRTD (96 hex, optional)</label>
+      <input id="manual-expected-mrtd" type="text" autocomplete="off" spellcheck="false" />
+      <fieldset class="verify-fieldset">
+        <legend>Pinned RTMRs (96 hex each, optional)</legend>
+        <label for="manual-expected-rtmr0">RTMR0</label>
+        <input id="manual-expected-rtmr0" type="text" autocomplete="off" spellcheck="false" />
+        <label for="manual-expected-rtmr1">RTMR1</label>
+        <input id="manual-expected-rtmr1" type="text" autocomplete="off" spellcheck="false" />
+        <label for="manual-expected-rtmr2">RTMR2</label>
+        <input id="manual-expected-rtmr2" type="text" autocomplete="off" spellcheck="false" />
+        <label for="manual-expected-rtmr3">RTMR3 (changes every deploy)</label>
+        <input id="manual-expected-rtmr3" type="text" autocomplete="off" spellcheck="false" />
+      </fieldset>
       <div class="verify-form-actions">
-        <button type="submit" class="verify-btn">Verify Locally</button>
+        <button type="submit" class="verify-btn">Verify locally</button>
       </div>
     </form>
-    <div id="manual-verify-output" class="verify-manual-output"></div>
+    <div id="manual-verify-output" class="verify-manual-output" aria-live="polite"></div>
   </section>
 </main>
 

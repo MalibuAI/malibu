@@ -120,9 +120,9 @@ export default defineConfig({
             await handler(req, res);
             return;
           }
-          if (path === '/api/tee-attestation') {
+          if (path === '/api/tee-attestation' || path === '/api/tee-reference') {
             const { default: handler } = await import(
-              `${pathToFileURL(resolve(__dirname, 'api/tee-attestation.js')).href}?dev=${Date.now()}`
+              `${pathToFileURL(resolve(__dirname, `api/${path.slice(5)}.js`)).href}?dev=${Date.now()}`
             );
             await handler(req, res);
             return;

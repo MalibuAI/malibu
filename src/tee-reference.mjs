@@ -130,25 +130,72 @@ export function parseComposeProdMetadata(yamlText) {
 }
 
 /**
- * Extracts the 32-byte dstack compose_hash from a 48-byte TDX MRCONFIGID
- * (`0x03 || compose_hash[32] || 0x00[15]`). Returns null if MRCONFIGID does
- * not match the dstack v3 layout.
- */
-export function extractComposeHashFromMRConfigID(mrconfigidHex) {
-  const clean = matchHex(mrconfigidHex, HEX96_RE);
-  if (!clean) return null;
-  if (!clean.startsWith('03') || !clean.endsWith('0'.repeat(30))) {
-    return null;
-  }
-  return clean.slice(2, 66);
-}
-
-/**
- * Builds the `verify_app_compose.py` command for independent local verification
- * of a deployed dstack `app_compose.json` against `MalibuAI/malibu-core` `main`.
+ * Builds the `verify_app_compose.py` command (run from a fresh clone of the
+ * `MalibuAI/malibu-core` `main` tip, never from the deployed commit) that
+ * checks a saved `app_compose.json` against reviewed, CI-green, pinned source
+ * and prints its compose_hash. `--target prod` selects the production compose
+ * rules; `-I -B` keeps the interpreter isolated and writes no bytecode. Needs
+ * an authenticated `gh` (it checks the commit's CI run) and PyYAML.
  */
 export function buildVerifyAppComposeCommand(commitSha) {
   const validSha = matchHex(commitSha, HEX40_RE);
-  const base = 'git fetch origin && git checkout --detach origin/main && python3 deploy/tee/verify_app_compose.py app_compose.json';
+  const base = [
+    `git clone https://github.com/${MALIBU_CORE_REPO}.git`,
+    'cd malibu-core',
+    'git checkout --detach origin/main',
+    'python3 -I -B deploy/tee/verify_app_compose.py app_compose.json --target prod',
+  ].join(' && ');
   return validSha ? `${base} --commit ${validSha}` : base;
+}
+
+/** The CLI run that verifies the live quote and pins the static measurements. */
+export function buildCliVerifyCommand(pins = {}) {
+  const flags = [];
+  const add = (flag, value, re) => {
+    const v = matchHex(value, re);
+    if (v) flags.push(`--${flag} ${v}`);
+  };
+  add('expected-mrtd', pins.mrtd, HEX96_RE);
+  add('expected-rtmr0', pins.rtmr0, HEX96_RE);
+  add('expected-rtmr1', pins.rtmr1, HEX96_RE);
+  add('expected-rtmr2', pins.rtmr2, HEX96_RE);
+  add('expected-confinement-hash', pins.confinement_hash, HEX64_RE);
+  return [
+    `git clone https://github.com/${MALIBU_CORE_REPO}.git && cd malibu-core/verify`,
+    ['go run ./cmd/macprovider-verify tee --url https://api.malibu.tech', ...flags, '--json'].join(' \\\n  '),
+  ].join('\n');
+}
+
+/**
+ * Compares the release compose on `main` with the live, verified enclave:
+ * the compose's TEE_ROUTER_CONFINEMENT_HASH against the quote's
+ * report_data[32:64], and its TEE_ROUTER_BINARY_ZDR_PROOF_SHA256 against the
+ * live bundle's binary_zdr_proof_sha256 (a bundle field that report_data does
+ * not cover). `live` is { quoteVerified, reportDataHex, binaryZdrProofSha256 }.
+ * Returns check rows in the same shape as verifyAttestationBundle's.
+ */
+export function crossCheckRelease(reference, live) {
+  const checks = [];
+  if (!reference || !live) return checks;
+  const composeConf = matchHex(reference.confinement_hash, HEX64_RE);
+  const rd = typeof live.reportDataHex === 'string' ? live.reportDataHex.toLowerCase() : '';
+  if (!composeConf) {
+    checks.push({ name: 'compose_confinement_hash_vs_quote', passed: false, advisory: true, detail: 'compose on main declares no TEE_ROUTER_CONFINEMENT_HASH; nothing to compare' });
+  } else if (!live.quoteVerified || rd.length !== 128) {
+    checks.push({ name: 'compose_confinement_hash_vs_quote', passed: false, detail: 'needs a DCAP-verified live quote' });
+  } else if (rd.slice(64) === composeConf) {
+    checks.push({ name: 'compose_confinement_hash_vs_quote', passed: true, detail: `quote report_data[32:64] == compose TEE_ROUTER_CONFINEMENT_HASH (${composeConf})` });
+  } else {
+    checks.push({ name: 'compose_confinement_hash_vs_quote', passed: false, detail: `quote report_data[32:64] (${rd.slice(64)}) differs from compose on main (${composeConf})` });
+  }
+  const composeProof = matchHex(reference.binary_zdr_proof_sha256, HEX64_RE);
+  const liveProof = matchHex(live.binaryZdrProofSha256, HEX64_RE);
+  if (!composeProof || !liveProof) {
+    checks.push({ name: 'binary_zdr_proof_sha256', passed: false, advisory: true, detail: `missing ${!composeProof ? 'TEE_ROUTER_BINARY_ZDR_PROOF_SHA256 in compose on main' : 'binary_zdr_proof_sha256 in the live bundle'}` });
+  } else if (composeProof === liveProof) {
+    checks.push({ name: 'binary_zdr_proof_sha256', passed: true, detail: `live bundle == compose pin on main (${liveProof}); bundle field, not covered by report_data` });
+  } else {
+    checks.push({ name: 'binary_zdr_proof_sha256', passed: false, detail: `live bundle (${liveProof}) differs from compose pin on main (${composeProof}); main may be ahead of the deployed release` });
+  }
+  return checks;
 }

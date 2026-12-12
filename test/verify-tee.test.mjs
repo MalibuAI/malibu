@@ -10,7 +10,6 @@ import {
 } from '../src/verify-tee.mjs';
 import {
   parseComposeProdMetadata,
-  extractComposeHashFromMRConfigID,
   buildVerifyAppComposeCommand,
 } from '../src/tee-reference.mjs';
 
@@ -320,7 +319,7 @@ services:
       TEE_ROUTER_BINARY_ZDR_PROOF_SHA256: e0f8eb2e5810282e75cafad87c519335ea3c606b78c226bf0e0130b8ddc4a724
 `;
 
-test('parseComposeProdMetadata, extractComposeHashFromMRConfigID, and buildVerifyAppComposeCommand parse valid inputs', () => {
+test('parseComposeProdMetadata and buildVerifyAppComposeCommand parse valid inputs', () => {
   const parsed = parseComposeProdMetadata(SAMPLE_COMPOSE_PROD);
   assert.deepEqual(parsed, {
     pin_state: 'pinned',
@@ -335,17 +334,9 @@ test('parseComposeProdMetadata, extractComposeHashFromMRConfigID, and buildVerif
   });
   assert.equal(parseComposeProdMetadata('services:\n  gateway:\n    image: unpinned:latest\n'), null);
 
-  const mrconfigid = '030d8b72d9f8c98ab913505461fdcfce28e7f29da2771f5fd3bd9e432e16a58503000000000000000000000000000000';
-  assert.equal(
-    extractComposeHashFromMRConfigID(mrconfigid),
-    '0d8b72d9f8c98ab913505461fdcfce28e7f29da2771f5fd3bd9e432e16a58503',
-  );
-  assert.equal(extractComposeHashFromMRConfigID('02' + 'aa'.repeat(32) + '00'.repeat(15)), null);
-  assert.equal(extractComposeHashFromMRConfigID('short'), null);
-
   assert.match(
     buildVerifyAppComposeCommand('d878c58b24cfca7e54a8c393289b98c687800b94'),
-    /verify_app_compose\.py app_compose\.json --commit d878c58b24cfca7e54a8c393289b98c687800b94$/,
+    /python3 -I -B deploy\/tee\/verify_app_compose\.py app_compose\.json --target prod --commit d878c58b24cfca7e54a8c393289b98c687800b94$/,
   );
   assert.doesNotMatch(buildVerifyAppComposeCommand('not-a-sha; rm -rf /'), /--commit/);
 });
@@ -432,4 +423,273 @@ test('api/tee-reference returns parsed compose provenance at the exact main comm
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+// ---------------------------------------------------------------------------
+// Live api.malibu.tech capture: DCAP + static pins + event log replay.
+// ---------------------------------------------------------------------------
+
+const LIVE_NOW = Date.UTC(2026, 11, 12);
+const LIVE_COMPOSE_HASH = '83cfb97277a52de05bd8013ee37428ee15d47c67c6b236ec74a5d789eea5d7a0';
+
+async function liveFixture() {
+  const fs = await import('node:fs');
+  const keysHex = fs.readFileSync(new URL('./fixtures/tee-live/ohttp-keys.hex', import.meta.url), 'utf8');
+  const bundleBytes = new Uint8Array(fs.readFileSync(new URL('./fixtures/tee-live/attestation.json', import.meta.url)));
+  const html = fs.readFileSync(new URL('../verify/index.html', import.meta.url), 'utf8');
+  const pin = (id) => html.match(new RegExp(`id="${id}">([0-9a-f]+)<`))[1];
+  return {
+    keys: Uint8Array.from(Buffer.from(keysHex.trim(), 'hex')),
+    bundleBytes,
+    bundle: JSON.parse(new TextDecoder().decode(bundleBytes)),
+    pins: {
+      mrtd: pin('ref-mrtd'), rtmr0: pin('ref-rtmr0'), rtmr1: pin('ref-rtmr1'), rtmr2: pin('ref-rtmr2'),
+      confinement_hash: pin('ref-confinement-hash'),
+    },
+  };
+}
+
+async function verifyLive(fx, bundleInput = fx.bundleBytes) {
+  return verifyAttestationBundle(fx.keys, bundleInput, {
+    expectedMRTD: fx.pins.mrtd,
+    expectedRTMR: [fx.pins.rtmr0, fx.pins.rtmr1, fx.pins.rtmr2],
+    expectedConfinementHash: fx.pins.confinement_hash,
+    requireAttested: true,
+    requireRAMOnlyKey: true,
+    nowMs: LIVE_NOW,
+  });
+}
+
+test('live capture: DCAP verifies and the five static pins on /verify/ pass', async () => {
+  const fx = await liveFixture();
+  const res = await verifyLive(fx);
+  assert.equal(res.valid, true, JSON.stringify(res.reasons));
+  assert.equal(res.quote_signature_verified, true);
+  for (const name of ['expected_mrtd', 'expected_rtmr0', 'expected_rtmr1', 'expected_rtmr2', 'expected_confinement_hash']) {
+    assert.ok(res.checks.some((c) => c.name === name && c.passed), `${name} must pass`);
+  }
+  // Only RTMR3 is unpinned, so the Go-parity status stays PARTIAL.
+  assert.deepEqual(res.limitations, ['code_identity_not_pinned', 'tcb_not_evaluated']);
+});
+
+test('event log replays to the DCAP-verified RTMR0-3 and yields the real compose_hash and v3 MRCONFIGID', async () => {
+  const { verifyEventLog } = await import('../src/verify-tee.mjs');
+  const fx = await liveFixture();
+  const res = await verifyLive(fx);
+  const ev = await verifyEventLog(fx.bundle.event_log, res.tdx_measurements);
+  assert.equal(ev.valid, true, JSON.stringify(ev.reasons));
+  for (const name of ['event_log_replay_rtmr0', 'event_log_replay_rtmr1', 'event_log_replay_rtmr2', 'event_log_replay_rtmr3', 'event_log_rtmr3_digests', 'event_log_compose_hash', 'mrconfigid_binding']) {
+    assert.ok(ev.checks.some((c) => c.name === name && c.passed), `${name} must pass`);
+  }
+  assert.equal(ev.compose_hash, LIVE_COMPOSE_HASH);
+  assert.equal(ev.mrconfigid_layout, '03');
+  assert.match(ev.mrconfigid_document, /^\{"app_id":"[0-9a-f]{40}","compose_hash":"83cfb972[0-9a-f]{56}","init_script_hashes":\[\],"instance_id":"[0-9a-f]{40}","key_provider":"kms","key_provider_id":"[0-9a-f]+","version":3\}$/);
+  // The old MRCONFIGID[1..33] slice is NOT the compose_hash on dstack v3.
+  assert.notEqual(res.tdx_measurements.mrconfigid.slice(2, 66), LIVE_COMPOSE_HASH);
+});
+
+test('event log tampering fails: payload, digest, duplicate compose-hash, MRCONFIGID and unverified measurements', async () => {
+  const { verifyEventLog, replayEventLog } = await import('../src/verify-tee.mjs');
+  const fx = await liveFixture();
+  const res = await verifyLive(fx);
+  const events = JSON.parse(fx.bundle.event_log);
+  const idx = events.findIndex((e) => e.event === 'compose-hash');
+  const failed = (ev, name) => ev.valid === false && ev.checks.some((c) => c.name === name && !c.passed);
+
+  // A different compose-hash payload no longer matches its recorded digest.
+  const payloadSwap = structuredClone(events);
+  payloadSwap[idx].event_payload = 'aa'.repeat(32);
+  assert.ok(failed(await verifyEventLog(JSON.stringify(payloadSwap), res.tdx_measurements), 'event_log_rtmr3_digests'));
+
+  // Recomputing the digest for a forged payload breaks the RTMR3 replay.
+  const { runtimeEventDigest } = await import('../src/verify-tee.mjs');
+  const forged = structuredClone(payloadSwap);
+  forged[idx].digest = await runtimeEventDigest(forged[idx].event_type, 'compose-hash', forged[idx].event_payload);
+  const forgedRes = await verifyEventLog(JSON.stringify(forged), res.tdx_measurements);
+  assert.ok(failed(forgedRes, 'event_log_replay_rtmr3'));
+  assert.equal(forgedRes.compose_hash, undefined);
+
+  // A value event after system-ready, or a second app-epoch, is refused.
+  const ready = events.findIndex((e) => e.event === 'system-ready');
+  const late = structuredClone(events);
+  const [moved] = late.splice(idx, 1);
+  late.splice(ready, 0, moved); // compose-hash now sits after system-ready
+  const lateRes = await verifyEventLog(JSON.stringify(late), (await (async () => {
+    const r = await replayEventLog(late.map((e) => ({ ...e })));
+    return { ...res.tdx_measurements, rtmr0: r[0], rtmr1: r[1], rtmr2: r[2], rtmr3: r[3] };
+  })()));
+  assert.ok(failed(lateRes, 'event_log_values') || failed(lateRes, 'event_log_compose_hash'));
+  assert.ok(!lateRes.compose_hash);
+  assert.equal(lateRes.valid, false);
+
+  // A v3 MRCONFIGID this page cannot rebuild is advisory: replay and compose_hash
+  // still stand, but the pinned badge is withheld.
+  const wrongMR = { ...res.tdx_measurements, mrconfigid: `03${'11'.repeat(32)}${'0'.repeat(30)}` };
+  const mrRes = await verifyEventLog(fx.bundle.event_log, wrongMR);
+  assert.equal(mrRes.valid, true);
+  assert.equal(mrRes.mrconfigid_unverified, true);
+  assert.equal(mrRes.compose_hash, LIVE_COMPOSE_HASH);
+  assert.ok(mrRes.checks.some((c) => c.name === 'mrconfigid_binding' && !c.passed && c.advisory));
+  const { summarizeVerification, BADGE } = await import('../src/verify-summary.mjs');
+  assert.deepEqual(summarizeVerification(res, mrRes), BADGE.LIMITED);
+  // A v1 MRCONFIGID that does not carry the compose_hash is a hard failure.
+  assert.ok(failed(await verifyEventLog(fx.bundle.event_log, { ...res.tdx_measurements, mrconfigid: `01${'11'.repeat(32)}${'0'.repeat(30)}` }), 'mrconfigid_binding'));
+
+  // No measurements, or not JSON.
+  assert.equal((await verifyEventLog(fx.bundle.event_log, null)).valid, false);
+  assert.ok(failed(await verifyEventLog('not json', res.tdx_measurements), 'event_log_format'));
+});
+
+test('dstack MRCONFIGID v1 and v3 encodings', async () => {
+  const { mrConfigIdV3, canonicalMrConfigV3, verifyEventLog, runtimeEventDigest, replayEventLog } = await import('../src/verify-tee.mjs');
+  const doc = { version: 3, compose_hash: 'ab'.repeat(32), key_provider: 'none' };
+  assert.equal(canonicalMrConfigV3(doc), `{"compose_hash":"${'ab'.repeat(32)}","key_provider":"none","version":3}`);
+  const want = crypto.createHash('sha256').update(Buffer.concat([Buffer.from('dstack-mr-config-v3:'), Buffer.from([0]), Buffer.from(canonicalMrConfigV3(doc))])).digest('hex');
+  assert.equal(await mrConfigIdV3(doc), `03${want}${'0'.repeat(30)}`);
+
+  // A v1 MRCONFIGID carries compose_hash directly.
+  const composeHash = 'cd'.repeat(32);
+  const type = 0x08000001;
+  const events = [{ imr: 3, event_type: type, event: 'compose-hash', event_payload: composeHash, digest: await runtimeEventDigest(type, 'compose-hash', composeHash) }];
+  const rtmrs = await replayEventLog(events);
+  const m = { rtmr0: rtmrs[0], rtmr1: rtmrs[1], rtmr2: rtmrs[2], rtmr3: rtmrs[3], mrconfigid: `01${composeHash}${'0'.repeat(30)}` };
+  const ev = await verifyEventLog(JSON.stringify(events), m);
+  assert.equal(ev.valid, true, JSON.stringify(ev.reasons));
+  assert.equal(ev.compose_hash, composeHash);
+  assert.equal((await verifyEventLog(JSON.stringify(events), { ...m, mrconfigid: `02${composeHash}${'0'.repeat(30)}` })).valid, false);
+});
+
+test('release cross-check compares compose pins with the live quote and bundle', async () => {
+  const { crossCheckRelease } = await import('../src/tee-reference.mjs');
+  const fx = await liveFixture();
+  const res = await verifyLive(fx);
+  const reference = parseComposeProdMetadata(SAMPLE_COMPOSE_PROD);
+  const live = { quoteVerified: true, reportDataHex: res.report_data_hex, binaryZdrProofSha256: fx.bundle.binary_zdr_proof_sha256 };
+  const ok = crossCheckRelease(reference, live);
+  assert.deepEqual(ok.map((c) => [c.name, c.passed]), [['compose_confinement_hash_vs_quote', true], ['binary_zdr_proof_sha256', true]]);
+
+  const bad = crossCheckRelease({ ...reference, binary_zdr_proof_sha256: 'ff'.repeat(32), confinement_hash: 'ee'.repeat(32) }, live);
+  assert.deepEqual(bad.map((c) => c.passed), [false, false]);
+  // A pin main does not declare is advisory, not a failure.
+  const undeclared = crossCheckRelease({ ...reference, confinement_hash: null, binary_zdr_proof_sha256: null }, live);
+  assert.ok(undeclared.every((c) => !c.passed && c.advisory));
+  // The confinement comparison needs a DCAP-verified quote.
+  assert.equal(crossCheckRelease(reference, { ...live, quoteVerified: false })[0].passed, false);
+});
+
+test('badge and limitation text match what was actually verified', async () => {
+  const { verifyEventLog } = await import('../src/verify-tee.mjs');
+  const { summarizeVerification, limitationLines, BADGE } = await import('../src/verify-summary.mjs');
+  const fx = await liveFixture();
+  const res = await verifyLive(fx);
+  const ev = await verifyEventLog(fx.bundle.event_log, res.tdx_measurements);
+  assert.deepEqual(summarizeVerification(res, ev), BADGE.PINS_VERIFIED);
+  const lines = limitationLines(res, ev).join(' ');
+  assert.match(lines, /RTMR3 is unpinned because it changes with every deploy, so this check alone does not show which app is running/);
+  assert.match(lines, /confinement hash is reported by the app itself/);
+  // The pinned-but-release-unchecked state is never the green pass style.
+  assert.notEqual(BADGE.PINS_VERIFIED[1], 'is-pass');
+  assert.deepEqual(summarizeVerification(res, ev, { customPins: true }), BADGE.CUSTOM_PINS_VERIFIED);
+  assert.doesNotMatch(lines, /not matched against reference values/);
+  for (const [text] of Object.values(BADGE)) assert.doesNotMatch(text, /[—–]/);
+
+  // Without the event log or pins the badge stays limited; any failure is FAILED.
+  assert.deepEqual(summarizeVerification(res, null), BADGE.LIMITED);
+  assert.match(limitationLines(res, null).join(' '), /RTMR3 was not checked: the bundle has no event log/);
+  assert.match(limitationLines(res, { ...ev, valid: false }).join(' '), /RTMR3 was not checked: the event log did not verify/);
+  const unpinned = await verifyAttestationBundle(fx.keys, fx.bundleBytes, { nowMs: LIVE_NOW });
+  assert.deepEqual(summarizeVerification(unpinned, ev), BADGE.LIMITED);
+  assert.match(limitationLines(unpinned, ev).join(' '), /Code identity is not pinned/);
+  assert.deepEqual(summarizeVerification(res, { ...ev, valid: false }), BADGE.FAILED);
+  assert.deepEqual(summarizeVerification({ ...res, valid: false }, ev), BADGE.FAILED);
+});
+
+test('CLI and compose commands are runnable as printed', async () => {
+  const { buildCliVerifyCommand } = await import('../src/tee-reference.mjs');
+  const fx = await liveFixture();
+  const cli = buildCliVerifyCommand(fx.pins);
+  assert.match(cli, /^git clone https:\/\/github\.com\/MalibuAI\/malibu-core\.git && cd malibu-core\/verify\n/);
+  assert.match(cli, /go run \.\/cmd\/macprovider-verify tee --url https:\/\/api\.malibu\.tech/);
+  assert.match(cli, new RegExp(`--expected-mrtd ${fx.pins.mrtd}`));
+  assert.match(cli, new RegExp(`--expected-confinement-hash ${fx.pins.confinement_hash}`));
+  assert.doesNotMatch(cli, /\.\/malibu-verify/);
+  assert.doesNotMatch(buildCliVerifyCommand({ mrtd: 'x; rm -rf /' }), /rm -rf/);
+  assert.match(buildVerifyAppComposeCommand(null), /--target prod$/);
+  const fs = await import('node:fs');
+  const js = fs.readFileSync(new URL('../src/verify-page.mjs', import.meta.url), 'utf8');
+  // The page never guesses the deployed commit: verify_app_compose.py lists candidates.
+  assert.match(js, /buildVerifyAppComposeCommand\(\)/);
+  const html = fs.readFileSync(new URL('../verify/index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(html, /8090/);
+});
+
+test('/verify/ auto-pins live checks, dedupes fetches and tries api.malibu.tech first', async () => {
+  const fs = await import('node:fs');
+  const js = fs.readFileSync(new URL('../src/verify-page.mjs', import.meta.url), 'utf8');
+  const vercel = JSON.parse(fs.readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+  assert.match(js, /expectedMRTD: pins\.mrtd/);
+  assert.match(js, /verifyAll\(fetched\.keys, fetched\.bundle, pinOptions\(pins\)\)/);
+  assert.match(js, /if \(inFlight\) return inFlight;/);
+  // Offline runs report thrown errors instead of failing silently.
+  assert.match(js, /makeCheckRow\(false, 'verification_error'/);
+  assert.equal((js.match(/refreshAll\(\);/g) || []).length, 1, 'one initial load');
+  assert.doesNotMatch(js, /loadLiveAttestation\(\);\s*\n\s*loadReleaseProvenance\(\);/);
+  assert.ok(js.indexOf("`${API_ORIGIN}/.well-known/hpke-keys`") < js.indexOf("fetch('/api/tee-attestation'"));
+  assert.doesNotMatch(js, /extractComposeHashFromMRConfigID/);
+  for (const source of ['/verify', '/verify/']) {
+    const csp = vercel.headers.find((h) => h.source === source).headers.find((h) => h.key === 'Content-Security-Policy').value;
+    assert.match(csp, /connect-src 'self' https:\/\/api\.malibu\.tech;/);
+    assert.match(csp, /img-src 'self';/);
+  }
+});
+
+test('/verify/ copy: no em dashes, no tier jargon, honest trust boundary, plain headings', async () => {
+  const fs = await import('node:fs');
+  const html = fs.readFileSync(new URL('../verify/index.html', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../src/verify.css', import.meta.url), 'utf8');
+  const js = fs.readFileSync(new URL('../src/verify-page.mjs', import.meta.url), 'utf8');
+  const summary = fs.readFileSync(new URL('../src/verify-summary.mjs', import.meta.url), 'utf8');
+  for (const [name, text] of [['html', html], ['page js', js], ['summary js', summary]]) {
+    assert.doesNotMatch(text, /—|&mdash;/, `em dash in ${name}`);
+  }
+  assert.doesNotMatch(html, /Tier\s*[123]|TIER/i);
+  assert.doesNotMatch(html, /Public Verification Center/);
+  assert.match(html, /<h1 class="verify-title">Verify Malibu&rsquo;s TEE<\/h1>/);
+  for (const camel of ['NoPersistence', 'HPKEChannelBinding', 'SessionKVIsolation', 'ZeroizedLeavesNoPlaintextInRAM']) {
+    assert.doesNotMatch(html, new RegExp(`<h3>${camel}</h3>`));
+  }
+  // Status pills only for real results: no static pass badge in the markup.
+  assert.doesNotMatch(html, /class="verify-badge is-pass"/);
+  // CSP img-src 'self' blocks data: images; the grain layer is gone from /verify/.
+  assert.doesNotMatch(html, /section-grain/);
+  assert.doesNotMatch(css, /data:image/);
+  // break-all only on hex.
+  assert.deepEqual(css.match(/^[^{\n]+(?=\{[^}]*word-break:\s*break-all)/gm).map((s) => s.trim()), ['.verify-hex']);
+  // Four invariant cards render as a 2x2 grid.
+  assert.match(css, /\.verify-grid-2 \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  // The TD policy sentence appears once at most in the page.
+  assert.ok((html.match(/no reserved TD-under-debug attribute bits/g) || []).length <= 1);
+  // Trust boundary: no Landlock/Seatbelt/prctl claimed inside the enclave; disclose what leaves it.
+  assert.match(html, /Landlock, <code>prctl<\/code> hardening and macOS Seatbelt protect Malibu provider nodes[^<]*They are not part of this enclave/);
+  assert.match(html, /forwards the decrypted request over TLS to the model&rsquo;s inference endpoint, which runs outside this enclave/);
+  assert.match(html, /<code>gateway\.db<\/code>/);
+  // Each RTMR input has its own label.
+  for (const i of [0, 1, 2, 3]) assert.match(html, new RegExp(`<label for="manual-expected-rtmr${i}">`));
+  // compose hash vs compose file hash are labeled apart.
+  assert.match(js, /docker-compose\.prod\.yaml SHA-256 \(not compose_hash\)/);
+});
+
+test('confined-zdr docs no longer list shipped /verify/ reference pins as planned', async () => {
+  const fs = await import('node:fs');
+  const doc = fs.readFileSync(new URL('../docs/network/confined-zdr.mdx', import.meta.url), 'utf8');
+  const planned = doc.slice(doc.indexOf('Planned (Not Yet Shipped)'));
+  assert.doesNotMatch(planned, /reference MRTD|MRTD\/RTMR values inside/);
+  assert.doesNotMatch(doc, /—/);
+});
+
+test('"Load live quote" copies the raw bundle bytes, not the parsed object', async () => {
+  const fs = await import('node:fs');
+  const js = fs.readFileSync(new URL('../src/verify-page.mjs', import.meta.url), 'utf8');
+  assert.match(js, /bundleBytes: fetched\.bundle/);
+  assert.match(js, /new TextDecoder\(\)\.decode\(live\.bundleBytes\)/);
 });
