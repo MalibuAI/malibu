@@ -8,7 +8,7 @@ import {
   renderSnippetPanels,
   snippetModelId,
 } from './models-data.mjs';
-import { applyTelemetry, fetchModelStats } from './models-stats.mjs';
+import { applyTelemetry, fetchModelStats, telemetryStripRenderer } from './models-stats.mjs';
 
 const ROUTABILITY_URL = '/v1/stats/routability';
 const ROUTER_STATS_URL = '/v1/stats/router.json';
@@ -332,10 +332,10 @@ async function refresh() {
     applyHomeFilter();
   }
   if (document.querySelector('[data-live-pricing-rows]')) {
-    setHtml('[data-live-pricing-rows]', renderPricingTable(routability, rateCardCache, routerStatsCache, liveModelsCache, modelStatsCache));
+    setHtml('[data-live-pricing-rows]', renderPricingTable(routability, rateCardCache, routerStatsCache, liveModelsCache, telemetryStripRenderer(modelStatsCache)));
   }
   if (document.querySelector('[data-live-model-cards]')) {
-    setHtml('[data-live-model-cards]', renderModelCards(routability, rateCardCache, routerStatsCache, liveModelsCache, modelStatsCache));
+    setHtml('[data-live-model-cards]', renderModelCards(routability, rateCardCache, routerStatsCache, liveModelsCache, telemetryStripRenderer(modelStatsCache)));
   }
   if (document.querySelector('[data-live-pricing-rows]') || document.querySelector('[data-live-model-cards]')) {
     applyModelsDirectoryFilters();

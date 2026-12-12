@@ -9,6 +9,7 @@ import {
   renderTelemetryInner,
   renderTelemetryStrip,
   telemetryFor,
+  telemetryStripRenderer,
 } from '../src/models-stats.mjs';
 import { renderModelCards, renderPricingTable } from '../src/models-data.mjs';
 
@@ -217,15 +218,20 @@ test('fetchModelStats resolves null on HTTP errors, bad JSON, throws, and timeou
 
 test('/models/ table and cards render a telemetry strip per row', () => {
   const stats = parseModelStats(LIVE);
-  const table = renderPricingTable(null, null, null, null, stats);
+  const table = renderPricingTable(null, null, null, null, telemetryStripRenderer(stats));
   assert.match(table, /data-telemetry-for="deepseek-v4\.1-flash-uncensored" data-telemetry-state="live"/);
   assert.match(table, /data-telemetry-for="deepseek-v4\.1-flash-uncensored-tee" data-telemetry-state="warming"/);
   assert.match(table, /data-telemetry-for="glm-5\.3-uncensored" data-telemetry-state="none"/);
-  const cards = renderModelCards(null, null, null, null, stats);
+  const cards = renderModelCards(null, null, null, null, telemetryStripRenderer(stats));
   assert.match(cards, /<dt>24h speed<\/dt>/);
   assert.match(cards, /data-telemetry-for="deepseek-v4\.1-flash-uncensored"/);
   // Without the feed every row still renders the same box with a dash.
-  const placeholder = renderPricingTable(null, null, null, null);
+  const placeholder = renderPricingTable(null, null, null, null, telemetryStripRenderer(null));
   assert.doesNotMatch(placeholder, /data-telemetry-state="(live|warming)"/);
   assert.match(placeholder, /data-telemetry-for="deepseek-v4\.1-flash-uncensored" data-telemetry-state="none"/);
+});
+
+test('renderers omit the strip when no renderer is passed (home ledger, legacy callers)', () => {
+  assert.doesNotMatch(renderPricingTable(null, null, null, null), /data-telemetry-for/);
+  assert.doesNotMatch(renderModelCards(null, null, null, null), /24h speed/);
 });

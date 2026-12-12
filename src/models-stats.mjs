@@ -183,6 +183,11 @@ export function renderTelemetryStrip(item, stats = null, extraClass = '') {
     + '</span>';
 }
 
+/** Strip renderer bound to a stats snapshot, for renderPricingTable/renderModelCards. */
+export function telemetryStripRenderer(stats = null) {
+  return (item, extraClass = '') => renderTelemetryStrip(item, stats, extraClass);
+}
+
 /** Patch every `[data-telemetry-for]` strip under `root` in place. */
 export function applyTelemetry(root, stats) {
   if (!root?.querySelectorAll) return 0;

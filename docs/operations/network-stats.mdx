@@ -85,7 +85,7 @@ Router-backed models remain routable independently of the Apple Silicon pool. An
 | `cache_hit_rate_pct` | Cached prompt tokens ÷ prompt tokens × 100 |
 | `sample_count_24h` | Requests counted in the window |
 
-Uptime and cache hit rate need at least `min_samples.uptime` requests (5); the speed percentiles need `min_samples.percentiles` samples (10). Below those thresholds the metric is `null`. The window is held in memory by the gateway, so a gateway restart starts it again from empty. The [models page](https://malibu.tech/models/) and Console's Models view show these figures next to each model, and show "Warming" or "—" when a model has too little data.
+Uptime and cache hit rate need at least `min_samples.uptime` requests; the speed percentiles need `min_samples.percentiles` samples. The defaults today are 5 and 10; read `min_samples` in each response for the values in force. Below those thresholds the metric is `null`. The window is held in memory by the gateway, so a gateway restart starts it again from empty. The [models page](https://malibu.tech/models/) and Console's Models view show these figures next to each model, and show "Warming" or "—" when a model has too little data.
 
 Field reference: [API → Network stats → Per-model telemetry](/api/network-stats#per-model-telemetry).
 
