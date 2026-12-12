@@ -583,6 +583,8 @@ test('badge and limitation text match what was actually verified', async () => {
 
   // Without the event log or pins the badge stays limited; any failure is FAILED.
   assert.deepEqual(summarizeVerification(res, null), BADGE.LIMITED);
+  assert.match(limitationLines(res, null).join(' '), /RTMR3 was not checked: the bundle has no event log/);
+  assert.match(limitationLines(res, { ...ev, valid: false }).join(' '), /RTMR3 was not checked: the event log did not verify/);
   const unpinned = await verifyAttestationBundle(fx.keys, fx.bundleBytes, { nowMs: LIVE_NOW });
   assert.deepEqual(summarizeVerification(unpinned, ev), BADGE.LIMITED);
   assert.match(limitationLines(unpinned, ev).join(' '), /Code identity is not pinned/);
@@ -616,6 +618,8 @@ test('/verify/ auto-pins live checks, dedupes fetches and tries api.malibu.tech 
   assert.match(js, /expectedMRTD: pins\.mrtd/);
   assert.match(js, /verifyAll\(fetched\.keys, fetched\.bundle, pinOptions\(pins\)\)/);
   assert.match(js, /if \(inFlight\) return inFlight;/);
+  // Offline runs report thrown errors instead of failing silently.
+  assert.match(js, /makeCheckRow\(false, 'verification_error'/);
   assert.equal((js.match(/refreshAll\(\);/g) || []).length, 1, 'one initial load');
   assert.doesNotMatch(js, /loadLiveAttestation\(\);\s*\n\s*loadReleaseProvenance\(\);/);
   assert.ok(js.indexOf("`${API_ORIGIN}/.well-known/hpke-keys`") < js.indexOf("fetch('/api/tee-attestation'"));

@@ -50,7 +50,7 @@ export function limitationLines(result, eventLog) {
       if (hwPinned && eventLog?.valid) {
         lines.push('RTMR3 is unpinned because it changes with every deploy, so this check alone does not show which app is running. MRTD and RTMR0 to RTMR2 matched the pins, and the event log replays to the quoted RTMR3. The confinement hash is reported by the app itself and is only as trustworthy as the release, so check the compose_hash RTMR3 measures against reviewed source with verify_app_compose.py.');
       } else if (hwPinned) {
-        lines.push('Only RTMR3 is unpinned. MRTD and RTMR0 to RTMR2 matched the pins on this page.');
+        lines.push(`MRTD and RTMR0 to RTMR2 matched the pins, but RTMR3 was not checked: ${eventLog ? 'the event log did not verify' : 'the bundle has no event log'}, so the running release is unknown.`);
       } else {
         lines.push('Code identity is not pinned: MRTD and RTMR0 to RTMR3 are shown but not matched against reference values, so any genuine Intel TDX enclave holding this key would pass.');
       }

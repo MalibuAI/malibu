@@ -255,8 +255,11 @@ async function loadLiveAttestation() {
   try {
     verified = await verifyAll(fetched.keys, fetched.bundle, pinOptions(pins));
   } catch (err) {
+    // Keep the fetched bytes so they can still be loaded into the offline form.
+    live = { ...fetched, bundleBytes: fetched.bundle, result: null, eventLog: null, bundle: null, pins };
     setBadge(badgeEl, BADGE_FAILED);
     if (summaryEl) summaryEl.textContent = `Verification failed: ${err?.message || err}`;
+    if (loadBtn) loadBtn.disabled = false;
     return;
   }
   const { result, eventLog, bundle } = verified;
@@ -369,8 +372,8 @@ async function loadReleaseProvenance() {
 function renderReleaseCrossChecks() {
   const el = document.getElementById('release-cross-checks');
   if (!el) return;
-  if (!reference || !live) {
-    el.replaceChildren(makeEl('div', 'verify-empty', 'Needs both the live quote and the compose file on main.'));
+  if (!reference || !live?.result) {
+    el.replaceChildren(makeEl('div', 'verify-empty', 'Needs both a verified live quote and the compose file on main.'));
     return;
   }
   renderChecks(el, crossCheckRelease(reference, {
@@ -448,13 +451,23 @@ function wireManualVerifier() {
     const pagePins = readStaticPins();
     const customPins = PIN_INPUTS.some(([id, key]) => val(id) && val(id) !== pagePins[key]) || Boolean(val('manual-expected-rtmr3'));
     // The pasted text is parsed strictly by verifyAttestationBundle (bundle_format).
-    const { result, eventLog } = await verifyAll(keysBytes, bundleInput.value, {
-      expectedConfinementHash: val('manual-expected-conf'),
-      expectedMRTD: val('manual-expected-mrtd'),
-      expectedRTMR: [0, 1, 2, 3].map((i) => val(`manual-expected-rtmr${i}`)),
-      requireAttested: true,
-      requireRAMOnlyKey: true,
-    });
+    let verified;
+    try {
+      verified = await verifyAll(keysBytes, bundleInput.value, {
+        expectedConfinementHash: val('manual-expected-conf'),
+        expectedMRTD: val('manual-expected-mrtd'),
+        expectedRTMR: [0, 1, 2, 3].map((i) => val(`manual-expected-rtmr${i}`)),
+        requireAttested: true,
+        requireRAMOnlyKey: true,
+      });
+    } catch (err) {
+      outEl.replaceChildren(
+        makeEl('div', `verify-badge ${BADGE_FAILED[1]}`, BADGE_FAILED[0]),
+        makeCheckRow(false, 'verification_error', err?.message || String(err)),
+      );
+      return;
+    }
+    const { result, eventLog } = verified;
     renderChecks(outEl, [...result.checks, ...(eventLog?.checks || [])]);
     const [text, cls] = summarizeVerification(result, eventLog, { customPins });
     outEl.prepend(makeEl('div', `verify-badge ${cls}`, text));
