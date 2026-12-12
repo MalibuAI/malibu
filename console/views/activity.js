@@ -1,9 +1,9 @@
 import {
-  getActivity, getUsage, getRateCard, listApiKeys, listModels, authMode, saveKey,
+  getActivity, getUsage, getRateCard, listApiKeys, listModels, authMode, saveKey, loadKey,
   isInvalidLocalCredential, formatTokenCount, formatMicroUsd, estimateUsageRowUsd,
 } from '../api.js';
 import { invalidLocalKeyRecovery, clearFailedRecovery } from '../credential-state.mjs';
-import { keysView } from '../budget-alerts.mjs';
+import { isThisDeviceKey, keysView } from '../budget-alerts.mjs';
 import { modelDisplayName } from '../../j/network-routability.mjs';
 import {
   aggregateActivityByModel,
@@ -202,7 +202,7 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
       return;
     }
     const s = aggregateActivitySummary(rows);
-    const savingsText = s.cacheSavingsUsd > 0 ? `${formatMicroUsd(s.cacheSavingsUsd)} cache saved` : 'Metadata only (ZDR)';
+    const savingsText = s.cacheSavingsUsd > 0 ? `${formatMicroUsd(s.cacheSavingsUsd)} cache saved` : 'Metadata view only';
     const billedText = s.billedCount > 0 ? formatMicroUsd(s.billedUsd) : (legacyFallback ? 'Est. below' : '$0.00');
     const errorSub = s.errorCount > 0 ? `${s.okCount} ok · ${s.errorCount} failed` : `${s.okCount} succeeded`;
     summaryEl.innerHTML = `
@@ -267,7 +267,7 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
               <div><span class="lbl">Status</span><span>${esc(statusInfo.label)}</span></div>
               <div><span class="lbl">Failure Reason</span><span>${esc(n.failureReason || '—')}</span></div>
             </div>
-            <p class="hint" style="margin:10px 0 0;">Metadata only. Prompts, completions, headers, and tool calls are never stored.</p>
+            <p class="hint" style="margin:10px 0 0;">Metadata view only. This log shows request timings, token counts, and charges, without prompts or completions.</p>
           </div>
         </td>
       </tr>`;
@@ -289,8 +289,9 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
 
   function drawTable() {
     updateStatusCounts();
-    if (windowStart && !legacyFallback) {
-      const startIso = new Date(Date.parse(windowStart)).toISOString().slice(0, 10);
+    const parsedWindowStart = windowStart ? Date.parse(windowStart) : NaN;
+    if (Number.isFinite(parsedWindowStart) && !legacyFallback) {
+      const startIso = new Date(parsedWindowStart).toISOString().slice(0, 10);
       windowNoteEl.textContent = `Window starts ${startIso} UTC (14-day retention max). Click any row to inspect metadata.`;
     } else if (legacyFallback) {
       windowNoteEl.textContent = 'Legacy /v1/usage preview (gateway upgrade required for cursor pagination).';
@@ -468,7 +469,8 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
           const kv = keysView(keysResp);
           accountKeys = kv.keys;
           keyLocked = kv.locked;
-          lockedKeyId = accountKeys.find((k) => k.current)?.key_id || '';
+          const localKey = loadKey();
+          lockedKeyId = accountKeys.find((k) => isThisDeviceKey(k, localKey))?.key_id || '';
         }
         if (modsRes.status === 'fulfilled') {
           modelsResp = modsRes.value;

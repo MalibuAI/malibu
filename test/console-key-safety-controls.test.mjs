@@ -75,6 +75,8 @@ test('buildKeyAllowedModelsPatch trims, deduplicates, and caps at 50 models', ()
 test('validateKeyWebhookUrl, parseSpendAlertThresholds, and buildKeySpendAlertPatch validate strictly', () => {
   assert.equal(validateKeyWebhookUrl('  '), null);
   assert.equal(validateKeyWebhookUrl('https://hooks.example.com:443/malibu'), 'https://hooks.example.com:443/malibu');
+  assert.equal(validateKeyWebhookUrl('https://fda.gov/hooks/malibu'), 'https://fda.gov/hooks/malibu');
+  assert.equal(validateKeyWebhookUrl('https://fc2.com/hooks/malibu'), 'https://fc2.com/hooks/malibu');
   for (const bad of [
     'http://hooks.example.com/malibu',
     'https://user:pass@hooks.example.com/malibu',
@@ -85,6 +87,9 @@ test('validateKeyWebhookUrl, parseSpendAlertThresholds, and buildKeySpendAlertPa
     'https://10.0.0.5/malibu',
     'https://192.168.1.10/malibu',
     'https://169.254.169.254/latest',
+    'https://[::1]/malibu',
+    'https://[fd00::1]/malibu',
+    'https://[fe80::1]/malibu',
     'not-a-url',
   ]) {
     assert.throws(() => validateKeyWebhookUrl(bad), undefined, bad);

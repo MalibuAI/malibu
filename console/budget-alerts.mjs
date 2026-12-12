@@ -175,8 +175,10 @@ function isDisallowedWebhookHost(hostname) {
     if (a === 172 && b >= 16 && b <= 31) return true;
     if (a === 192 && b === 168) return true;
   }
-  if (host === '::1' || host === '::' || host.startsWith('fe80:') || host.startsWith('fc') || host.startsWith('fd')) {
-    return true;
+  if (host.includes(':')) {
+    if (host === '::1' || host === '::' || host.startsWith('fe80:') || /^f[cd][0-9a-f]{2}:/i.test(host)) {
+      return true;
+    }
   }
   return false;
 }
