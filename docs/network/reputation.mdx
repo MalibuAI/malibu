@@ -32,12 +32,11 @@ See [Discovery & routing](/network/discovery-and-routing) for the full selection
 
 ## Public routability snapshot
 
-`https://api.malibu.tech` serves three public, unauthenticated views of the current pool:
+`https://api.malibu.tech` serves two public, unauthenticated views of the current pool:
 
 | Endpoint | Contents |
 | --- | --- |
-| `GET /v1/stats/routability` | Summary counts, plus the per-model and per-provider lists below |
-| `GET /v1/stats/models` | Per model: state, provider count, routable provider count, free and total seats, max context, providers with a success in the last hour |
+| `GET /v1/stats/routability` | Summary counts, plus a per-model list (state, provider count, routable provider count, free and total seats, max context, providers with a success in the last hour) and the per-provider list below |
 | `GET /v1/stats/providers` | Per provider: state, `routable`, `serving_capable`, `routability_score`, free and total seats, heartbeat age, `uptime_bucket`, `recent_success_1h`, `receipt_validity`, `attestation`, `compute_integrity`, `stale_data` |
 
 Providers are listed by `provider_ref`, an alias assigned per snapshot. It is not derived from the provider id and does not persist between snapshots. The projection leaves out provider ids, network endpoints, keys, hashes, prompts, buyer ids and hardware identity material.
@@ -47,7 +46,7 @@ Field notes:
 * `receipt_validity` says whether the provider's receipt key is on record: `present`, `pending_rotation` or `missing`. It is **not** a validity rate over past receipts.
 * `attestation` summarizes attestation status: `hardware` (Apple managed device attestation), `self_signed` (Secure Enclave key only), `attested`, `attestation_failed`, `attestation_stale`, `unsupported`, `not_required` or `unknown`. It does not affect routing today.
 
-Network-wide totals are on `GET /v1/stats/overview`. See [Operations → Network stats](/operations/network-stats).
+Network-wide totals are on `GET /v1/stats/overview`. Per-model speed and uptime over 24 hours are on [`GET /v1/stats/models`](/api/network-stats#per-model-telemetry). See [Operations → Network stats](/operations/network-stats).
 
 ## Not available yet
 

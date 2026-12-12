@@ -48,7 +48,7 @@ resp = client.chat.completions.create(
 print(resp.choices[0].message.content)
 ```
 
-Examples on this page use `glm-5.3-flash-uncensored`, the uncensored (abliterated) GLM-5.3-Flash. It supports reasoning and tool calls, and follows your `system` prompt directly without injected corporate lecturing (CSAM and illegal harm remain strictly prohibited under [Terms](https://malibu.tech/terms)). Inspect live router and TEE endpoints without a key via `GET https://api.malibu.tech/v1/stats/router.json`, list warm models with `client.models.list()` (needs your key) or `GET https://api.malibu.tech/v1/stats/models`, and swap in any live ID, such as `inkling-2-mini` or `qwen3-8b`. See [Models](https://malibu.tech/models/) for every routed and catalog model and its provenance.
+Examples on this page use `glm-5.3-flash-uncensored`, the uncensored (abliterated) GLM-5.3-Flash. It supports reasoning and tool calls, and follows your `system` prompt directly without injected corporate lecturing (CSAM and illegal harm remain strictly prohibited under [Terms](https://malibu.tech/terms)). Inspect live router and TEE endpoints without a key via `GET https://api.malibu.tech/v1/stats/router.json`, list warm models with `client.models.list()` (needs your key) or `GET https://api.malibu.tech/v1/stats/routability`, and swap in any live ID, such as `inkling-2-mini` or `qwen3-8b`. See [Models](https://malibu.tech/models/) for every routed and catalog model and its provenance.
 
 ## Streaming
 

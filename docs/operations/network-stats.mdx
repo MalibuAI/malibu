@@ -55,8 +55,7 @@ The gateway caches the snapshot for 30 seconds and limits each client IP to 60 r
 For per-model, router, and per-provider detail (with providers under anonymous per-snapshot aliases):
 
 * `GET https://api.malibu.tech/v1/stats/router.json` — unified uncensored, TEE, and commercial router models with 24h volume
-* `GET https://api.malibu.tech/v1/stats/routability`
-* `GET https://api.malibu.tech/v1/stats/models` — warm Apple Silicon MLX models and slot counts
+* `GET https://api.malibu.tech/v1/stats/routability` — warm Apple Silicon MLX models, slot counts, and anonymised providers
 * `GET https://api.malibu.tech/v1/stats/providers`
 
 Field definitions: [Reputation → Public routability snapshot](/network/reputation#public-routability-snapshot).
@@ -68,11 +67,27 @@ These four lists are different:
 | Surface | What it shows |
 | --- | --- |
 | `GET https://api.malibu.tech/v1/stats/router.json` | Unified router models across NVIDIA TEE confidential compute, commercial routes, and Apple Silicon |
-| `GET https://api.malibu.tech/v1/models` (bearer) / `GET /v1/stats/models` | Models with **at least one routable Apple Silicon provider right now** |
+| `GET https://api.malibu.tech/v1/models` (bearer) / `GET /v1/stats/routability` | Models with **at least one routable Apple Silicon provider right now** |
 | `GET https://api.malibu.tech/v1/rate-card` | Models the network **will bill** (signed pricing rows) |
 | Signed catalog feed | Models Apple Silicon providers **may load** (hash, RAM tier, benchmark gates) |
 
 Router-backed models remain routable independently of the Apple Silicon pool. An MLX-only model with a rate-card row needs at least one warm routable Mac before it can serve requests.
+
+## Per-model speed, uptime, and cache hits
+
+`GET https://api.malibu.tech/v1/stats/models` reports, per canonical public model ID, over a rolling 24-hour window:
+
+| Metric | How it is computed |
+| --- | --- |
+| `ttft_p50_ms`, `ttft_p95_ms` | Percentiles of time to first token across sampled requests |
+| `decode_tok_per_s_p50` | Median output tokens per second after the first token |
+| `uptime_24h_pct` | Successful requests ÷ eligible requests × 100 |
+| `cache_hit_rate_pct` | Cached prompt tokens ÷ prompt tokens × 100 |
+| `sample_count_24h` | Requests counted in the window |
+
+Uptime and cache hit rate need at least `min_samples.uptime` requests (5); the speed percentiles need `min_samples.percentiles` samples (10). Below those thresholds the metric is `null`. The window is held in memory by the gateway, so a gateway restart starts it again from empty. The [models page](https://malibu.tech/models/) and Console's Models view show these figures next to each model, and show "Warming" or "—" when a model has too little data.
+
+Field reference: [API → Network stats → Per-model telemetry](/api/network-stats#per-model-telemetry).
 
 ## Receipts and settlement
 

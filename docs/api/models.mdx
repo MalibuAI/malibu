@@ -97,7 +97,8 @@ A model appears when **at least one routable backend or provider** is serving it
 For public discovery without a key:
 
 * `GET https://api.malibu.tech/v1/stats/router.json` — router catalog across Confidential TEE, frontier, and Apple Silicon pools, with `tee`, `uncensored`, modality flags, and 24h volume. Call `GET /v1/models` with an API key for currently callable models.
-* `GET https://api.malibu.tech/v1/stats/models` — live warm availability for the community Apple Silicon pool ([routability snapshot](/api/network-stats#routability)).
+* `GET https://api.malibu.tech/v1/stats/routability` — live warm availability for the community Apple Silicon pool ([routability snapshot](/api/network-stats#routability)).
+* `GET https://api.malibu.tech/v1/stats/models` — per-model TTFT, tokens/s, uptime, and cache hit rate over 24 hours ([per-model telemetry](/api/network-stats#per-model-telemetry)).
 
 ## Rate card
 

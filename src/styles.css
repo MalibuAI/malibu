@@ -7029,3 +7029,45 @@ body.page-has-atmosphere > footer {
     radial-gradient(ellipse 80% 55% at 50% 8%, rgba(12, 58, 69, 0.35), transparent 70%),
     linear-gradient(180deg, rgba(20, 58, 69, 0.56) 0%, rgba(20, 58, 69, 0.86) 62%, #143A45 100%);
 }
+
+/* Live 24h telemetry strip (/v1/stats/models). One reserved line so the
+   placeholder and the live numbers occupy the same box. */
+.model-telemetry {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  row-gap: 0;
+  min-height: 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  line-height: 16px;
+  color: rgba(250, 251, 255, 0.62);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.model-telemetry .mt-val {
+  color: rgba(250, 251, 255, 0.86);
+  font-weight: 500;
+}
+.model-telemetry .mt-muted {
+  color: rgba(250, 251, 255, 0.58);
+}
+/* In the /models/ table the stack sizes to its widest child; keep the strip
+   on one line there so live numbers cannot add a row of height. */
+@media (min-width: 1101px) {
+  .pricing-telemetry { flex-wrap: nowrap; }
+}
+/* Narrow desktop table: the model column is too tight for one line, so the
+   strip is a fixed 2x2 grid with both lines reserved before data arrives. */
+@media (min-width: 821px) and (max-width: 1100px) {
+  .pricing-telemetry {
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    min-height: 32px;
+    align-content: start;
+  }
+}
+@media (max-width: 520px) {
+  /* Four metrics can wrap to two lines on phones; reserve both up front. */
+  .model-telemetry { min-height: 32px; align-content: flex-start; }
+}
