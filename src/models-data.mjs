@@ -1086,6 +1086,7 @@ function renderPricingRow(item, opts = {}) {
     includeDetails = false,
     includeCapabilities = false,
     includeConsoleAction = false,
+    telemetryStrip = null,
     filterTags = '',
   } = opts;
 
@@ -1148,6 +1149,7 @@ function renderPricingRow(item, opts = {}) {
     + `<button type="button" class="pricing-id-copy" data-copy-id="${escapeHtml(item.id)}" aria-label="Copy model ID ${escapeHtml(item.id)}" title="Click to copy model ID">`
     + `<code class="pricing-id-code">${escapeHtml(item.id)}</code>${copyIconSvg()}<span class="pricing-copied-tag" aria-hidden="true">Copied</span>`
     + `</button>`
+    + (typeof telemetryStrip === 'function' ? telemetryStrip(item, 'pricing-telemetry') : '')
     + detailsHtml
     + `</div>`
     + `</div>`
@@ -1193,7 +1195,10 @@ function copyIconSvg() {
     + '</span>';
 }
 
-export function renderModelCards(routability, rateCard, routerStats = null, liveModels = null) {
+// telemetryStrip(item, className) returns the live-telemetry strip HTML
+// (see src/models-stats.mjs). Passed in rather than imported to keep this
+// module free of a cycle with models-stats.mjs.
+export function renderModelCards(routability, rateCard, routerStats = null, liveModels = null, telemetryStrip = null) {
   const items = buildPricingCatalog({ routability, routerStats, rateCard, liveModels });
   return items.map((item) => {
     const consoleHref = consoleTryHref(item);
@@ -1246,6 +1251,7 @@ export function renderModelCards(routability, rateCard, routerStats = null, live
       + (item.slotsTotal != null && item.slotsTotal > 0
         ? `<dt>Live slots</dt><dd>${escapeHtml(`${item.slotsFree ?? 0}/${item.slotsTotal} free`)}${ctx ? ` · ${escapeHtml(formatContextWindow(ctx))} ctx` : ''}</dd>`
         : '')
+      + (typeof telemetryStrip === 'function' ? `<dt>24h speed</dt><dd>${telemetryStrip(item, 'model-card-telemetry')}</dd>` : '')
       + `<dt>List price</dt><dd>${escapeHtml(listPriceText(item.price))}${item.price?.cached ? ` · ${escapeHtml(item.price.cached)} cached` : ''}</dd>`
       + `<dt>Quota tier</dt><dd class="model-free">${escapeHtml(item.source === 'apple_silicon' ? '1M/day on Mac pool (Wallet or GitHub)' : 'Pay-as-you-go API rate')}</dd>`
       + `<dt>Capabilities</dt><dd>${renderPublicCapabilityBadgesHtml(item, { detailed: true })}</dd>`
@@ -1258,13 +1264,14 @@ export function renderModelCards(routability, rateCard, routerStats = null, live
   }).join('');
 }
 
-export function renderPricingTable(routability, rateCard, routerStats = null, liveModels = null) {
+export function renderPricingTable(routability, rateCard, routerStats = null, liveModels = null, telemetryStrip = null) {
   const items = buildPricingCatalog({ routability, routerStats, rateCard, liveModels });
   return items.map((item) => renderPricingRow(item, {
     rowClass: 'pricing-row',
     includeDetails: false,
     includeCapabilities: true,
     includeConsoleAction: true,
+    telemetryStrip,
   })).join('');
 }
 

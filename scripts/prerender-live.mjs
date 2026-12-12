@@ -25,6 +25,7 @@ import {
   snippetModelId,
   escapeHtml,
 } from '../src/models-data.mjs';
+import { telemetryStripRenderer } from '../src/models-stats.mjs';
 import { evaluateHostCompatibility } from '../j/host-compatibility.mjs';
 import {
   hostFitProfileText,
@@ -168,8 +169,8 @@ export function transformLiveHtml(html, data) {
   const { routability, rateCard, overview, routerStats = null, liveModels = null, sources = {} } = data;
   let out = html;
   out = replaceRegion(out, 'home-models', renderHomeModelRows(routability, rateCard, routerStats, liveModels));
-  out = replaceRegion(out, 'pricing-rows', renderPricingTable(routability, rateCard, routerStats, liveModels));
-  out = replaceRegion(out, 'model-cards', renderModelCards(routability, rateCard, routerStats, liveModels));
+  out = replaceRegion(out, 'pricing-rows', renderPricingTable(routability, rateCard, routerStats, liveModels, telemetryStripRenderer(null)));
+  out = replaceRegion(out, 'model-cards', renderModelCards(routability, rateCard, routerStats, liveModels, telemetryStripRenderer(null)));
   out = replaceRegion(out, 'models-asof', escapeHtml(asOfText(routability, sources.routability)));
   const modelId = snippetModelId(routability, routerStats);
   out = replaceRegion(out, 'dev-snippets', renderSnippetPanels(modelId));

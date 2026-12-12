@@ -39,7 +39,7 @@ Status labels: **Live** runs in production for users; a note in parentheses, suc
 | Component | Status | Notes |
 | --- | --- | --- |
 | Routed model catalog | **Live** | **Live routed models** across uncensored/abliterated builds, Confidential TEE routes (Intel TDX & NVIDIA Confidential Compute), frontier models (Claude, GPT, Gemini, DeepSeek, Kimi, GLM), and community Apple Silicon MLX models. Live callable list: `GET /v1/models` (authenticated); stats catalog: `GET /v1/stats/router.json` |
-| Community Apple Silicon warm pool | **Live** | Admitted Macs serve warm MLX models (4 models warm in the 8 Dec 2026 snapshot below). Live availability: `GET /v1/stats/models` |
+| Community Apple Silicon warm pool | **Live** | Admitted Macs serve warm MLX models (4 models warm in the 8 Dec 2026 snapshot below). Live availability: `GET /v1/stats/routability` |
 | Signed Apple Silicon catalog | **Live** | Signed catalog feed governing community Apple Silicon provider selection and hash checks. See [Model catalog](/operations/model-catalog) |
 | Pooled serving (multi-Mac models) | **Planned** | Roadmap, not live |
 
@@ -111,14 +111,15 @@ Status labels: **Live** runs in production for users; a note in parentheses, suc
 | `GET https://api.malibu.tech/v1/rate-card` | **Live**: Per-model credit rates for priced catalog models plus `default`. No key |
 | `GET https://api.malibu.tech/v1/status` | **Live**: Community Apple Silicon pool health and per-model availability. No key |
 | `GET https://api.malibu.tech/v1/stats/overview` | **Live**: Community Apple Silicon pool size, tokens, requests, models serving. Cached ~30 s; `/v1/network-stats` is an alias. See [Network stats](/api/network-stats) |
-| `GET https://api.malibu.tech/v1/stats/models`, `/v1/stats/routability`, `/v1/stats/providers` | **Live**: Per-model and redacted per-provider Apple Silicon routability. No key |
+| `GET https://api.malibu.tech/v1/stats/routability`, `/v1/stats/providers` | **Live**: Per-model and redacted per-provider Apple Silicon routability. No key |
+| `GET https://api.malibu.tech/v1/stats/models` | **Rolling out**: Per-model 24h TTFT, tokens/s, uptime, and cache hit rate. No key. Until the gateway release lands, this path returns the older warm-model list |
 | `GET https://api.malibu.tech/v1/models` | **Live**: Authenticated OpenAI-compatible list of all live routable models (**requires** Bearer token) |
 | `https://malibu.tech/verify/` (`GET /api/tee-attestation`) | **Live**: Public Verification Center & in-browser Web Crypto verifier for EHBP HPKE keys + TDX `report_data` binding against live `api.malibu.tech` (Intel TDX, dstack 0.6.7) |
 
 ### Snapshot (8 December 2026)
 
 * **Routed rate card (`GET https://api.malibu.tech/v1/rate-card`):** **52 priced models** plus `default` (`generated_at` 2026-12-07T00:00:00Z), covering uncensored/abliterated models, Confidential TEE routes (`deepseek-v4.1-flash-uncensored-tee`), frontier models (`claude-opus-5.5`, `claude-sonnet-5.5`, `claude-fable-5.2`, `gpt-6.2-astra`, `gemini-4-neon`), and open-weight MLX/GPU models.
-* **Community Apple Silicon warm models (`GET https://api.malibu.tech/v1/stats/models`, `generated_at` 2026-12-08T02:32:57Z):** 4 warm models — `Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2` (8/8 slots free), `aug11/Inkling-2-Mini-oQ4e-mtp-uncensored` (1/1 free), `mlx-community/Llama-3.2-3B-Instruct-4bit` (2 providers, 7 slots), and `mlx-community/Qwen3-8B-4bit` (1/1 free).
+* **Community Apple Silicon warm models (`GET https://api.malibu.tech/v1/stats/routability`, `generated_at` 2026-12-08T02:32:57Z):** 4 warm models — `Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2` (8/8 slots free), `aug11/Inkling-2-Mini-oQ4e-mtp-uncensored` (1/1 free), `mlx-community/Llama-3.2-3B-Instruct-4bit` (2 providers, 7 slots), and `mlx-community/Qwen3-8B-4bit` (1/1 free).
 
 ## Evidence pages (claim validation)
 

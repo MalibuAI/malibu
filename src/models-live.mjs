@@ -8,6 +8,7 @@ import {
   renderSnippetPanels,
   snippetModelId,
 } from './models-data.mjs';
+import { applyTelemetry, fetchModelStats, telemetryStripRenderer } from './models-stats.mjs';
 
 const ROUTABILITY_URL = '/v1/stats/routability';
 const ROUTER_STATS_URL = '/v1/stats/router.json';
@@ -32,6 +33,7 @@ function setText(selector, text) {
 let rateCardCache = null;
 let routerStatsCache = null;
 let liveModelsCache = null;
+let modelStatsCache = null;
 let homeFilter = 'all';
 let modelsState = {
   filter: 'all',
@@ -299,7 +301,17 @@ function renderCostEstimator() {
   }
 }
 
+// The telemetry feed is fetched on its own so a slow or pre-deploy
+// /v1/stats/models never delays the catalog render. Strips are prerendered
+// with a neutral placeholder and patched in place when numbers arrive.
+async function refreshTelemetry() {
+  const stats = await fetchModelStats();
+  if (stats) modelStatsCache = stats;
+  applyTelemetry(document, modelStatsCache);
+}
+
 async function refresh() {
+  refreshTelemetry();
   let routability = null;
   const [routRes, routerRes, cardRes, liveModelsRes] = await Promise.allSettled([
     getJson(ROUTABILITY_URL),
@@ -320,10 +332,10 @@ async function refresh() {
     applyHomeFilter();
   }
   if (document.querySelector('[data-live-pricing-rows]')) {
-    setHtml('[data-live-pricing-rows]', renderPricingTable(routability, rateCardCache, routerStatsCache, liveModelsCache));
+    setHtml('[data-live-pricing-rows]', renderPricingTable(routability, rateCardCache, routerStatsCache, liveModelsCache, telemetryStripRenderer(modelStatsCache)));
   }
   if (document.querySelector('[data-live-model-cards]')) {
-    setHtml('[data-live-model-cards]', renderModelCards(routability, rateCardCache, routerStatsCache, liveModelsCache));
+    setHtml('[data-live-model-cards]', renderModelCards(routability, rateCardCache, routerStatsCache, liveModelsCache, telemetryStripRenderer(modelStatsCache)));
   }
   if (document.querySelector('[data-live-pricing-rows]') || document.querySelector('[data-live-model-cards]')) {
     applyModelsDirectoryFilters();

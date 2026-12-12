@@ -14,6 +14,7 @@ import {
   modelPageHref,
   unifiedModelMatchesFilter,
 } from '../../src/models-data.mjs';
+import { applyTelemetry, fetchModelStats, renderTelemetryStrip } from '../../src/models-stats.mjs';
 
 export const title = 'Models';
 
@@ -24,6 +25,7 @@ export function mount(root, { navigate, esc, toast }) {
   let liveItems = [];
   let allItems = [];
   let loaded = false;
+  let modelStats = null;
   let disposed = false;
   const visionIds = new Set();
 
@@ -201,6 +203,7 @@ export function mount(root, { navigate, esc, toast }) {
                         <span>${esc(item.id)}</span>
                         <span class="c-copy-ico" aria-hidden="true">⧉</span>
                       </button>
+                      ${renderTelemetryStrip(item, modelStats, 'c-telemetry')}
                     </div>
                   </div>
                 </td>
@@ -222,6 +225,13 @@ export function mount(root, { navigate, esc, toast }) {
   async function load() {
     try {
       if (authMode() !== 'key') await ensureDemoToken().catch(() => null);
+      // Telemetry loads on its own so a slow /v1/stats/models never holds
+      // the catalog: rows render with placeholders and are patched in place.
+      fetchModelStats().then((stats) => {
+        if (disposed || !stats) return;
+        modelStats = stats;
+        if (loaded) applyTelemetry(el, modelStats);
+      });
       const [routability, routerStats, rateCard, status, modelsResp] = await Promise.all([
         fetch('/v1/stats/routability', { headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         fetch('/v1/stats/router.json', { headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).catch(() => null),

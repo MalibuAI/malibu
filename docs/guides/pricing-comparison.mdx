@@ -68,10 +68,10 @@ The blend columns price **1M prompt + 0.5M completion** tokens.
 | Llama 3.1 8B | 0.04 / 0.064 | 0.02 / 0.04 | $0.072 | $0.040 | **~80% higher** |
 | GLM-5.3-Flash | 0.096 / 0.32 | 0.0399 / 0.0784 | $0.256 | $0.079 | **~224% higher** |
 
-● = listed in the Apple Silicon pool snapshot (`GET /v1/stats/models`) on 8 Dec 2026 (`mlx-community/Llama-3.2-3B-Instruct-4bit`), alongside `Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2`, `aug11/Inkling-2-Mini-oQ4e-mtp-uncensored`, and `mlx-community/Qwen3-8B-4bit`.
+● = listed in the Apple Silicon pool snapshot (`GET /v1/stats/routability`) on 8 Dec 2026 (`mlx-community/Llama-3.2-3B-Instruct-4bit`), alongside `Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2`, `aug11/Inkling-2-Mini-oQ4e-mtp-uncensored`, and `mlx-community/Qwen3-8B-4bit`.
 
 <Warning>
-  A rate-card row does not guarantee an MLX-only model is warm right now. Check `GET /v1/stats/router.json` for unified router models, `GET /v1/models` (with a key), or `GET /v1/stats/models` (for warm Apple Silicon models). Quantization, latency, and privacy posture also differ across routes.
+  A rate-card row does not guarantee an MLX-only model is warm right now. Check `GET /v1/stats/router.json` for unified router models, `GET /v1/models` (with a key), or `GET /v1/stats/routability` (for warm Apple Silicon models). Quantization, latency, and privacy posture also differ across routes.
 </Warning>
 
 ## How to rerun the comparison

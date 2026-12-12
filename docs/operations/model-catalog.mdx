@@ -15,7 +15,7 @@ Malibu keeps six lists, each with its own job:
 | **Canonical capability registry** | `catalog/models/**/*.toml` in `MalibuAI/malibu-core` (`catalog/dist/verified-models.json`) | Git-reviewed, probe-verified limits, capabilities, and reasoning efforts per canonical model ID |
 | **Live model directory** | `GET https://api.malibu.tech/v1/models` (public, no auth required) | Live active models across NVIDIA TEE, Malibu Router, and Apple Silicon with capabilities, limits, and onboarding metadata |
 | **Routed & TEE catalog** | `GET https://api.malibu.tech/v1/stats/router.json` (public) | Unified uncensored + stock router models running on NVIDIA TEE confidential compute and Apple Silicon, with 24h volume |
-| **Warm Macs now** | `GET https://api.malibu.tech/v1/stats/models` (public) | Models with at least one routable Apple Silicon Mac right now |
+| **Warm Macs now** | `GET https://api.malibu.tech/v1/stats/routability` (public) | Models with at least one routable Apple Silicon Mac right now |
 | **Priced** | `GET https://api.malibu.tech/v1/rate-card` (public) | Billing rows. A row can be priced even when no Mac is serving it |
 | **Signed Mac catalog** | Signed catalog feed (fetched by providers, with a copy compiled into each release) | Exact MLX model artifacts (by SHA-256) that a Mac provider may serve for paid traffic, with RAM floors and benchmark gates |
 
@@ -146,7 +146,7 @@ So recommendations follow the signed feed, not the release number.
 
 ## Warm Apple Silicon pool (2026-12-08, 02:32 UTC)
 
-`GET https://api.malibu.tech/v1/stats/models` listed 4 warm MLX models on Apple Silicon providers:
+`GET https://api.malibu.tech/v1/stats/routability` listed 4 warm MLX models on Apple Silicon providers:
 
 | Serve ID | State | Providers serving | Routable providers | Free / total slots | Max context |
 | --- | --- | --- | --- | --- | --- |

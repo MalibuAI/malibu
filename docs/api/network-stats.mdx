@@ -1,6 +1,6 @@
 ---
 title: Network stats
-description: Public read-only snapshots of the live pool — overview, routability, and status.
+description: Public read-only snapshots of the live pool — overview, routability, per-model telemetry, and status.
 icon: activity
 ---
 
@@ -14,7 +14,7 @@ None of these endpoints need an API key. All are served from `https://api.malibu
 | --- | --- |
 | `GET /v1/stats/overview` | Network totals, a 30-minute series, and up to 90 complete UTC days |
 | `GET /v1/stats/routability` | Per-model and per-provider routability, with a summary |
-| `GET /v1/stats/models` | The `models` section of the routability snapshot |
+| `GET /v1/stats/models` | Per-model speed, uptime, and prompt-cache hit rate over the last 24 hours |
 | `GET /v1/stats/providers` | The `providers` section of the routability snapshot |
 | `GET /v1/status` | Buyer-facing up/degraded status with per-model slot availability |
 | `GET /v1/rate-card` | The signed per-model rate card (`/v1/rate-card.sig` for the signature) |
@@ -82,7 +82,7 @@ Capacity fields (`bandwidth_gb_per_s`, `network_power_kw`, core counts) are **es
 GET https://api.malibu.tech/v1/stats/routability
 ```
 
-This endpoint shows which models can take traffic right now, without an API key:
+This endpoint shows which models can take traffic right now, without an API key. Its `models` array is the warm Apple Silicon pool view: state, routable providers, and free slots per model.
 
 ```json theme={null}
 {
@@ -105,6 +105,52 @@ This endpoint shows which models can take traffic right now, without an API key:
 ```
 
 Model `state` is `redundant` (two or more routable providers), `operational` (exactly one), `degraded` (none routable, at least one serving-capable), `unknown`, or `offline`. `provider_ref` is a per-snapshot alias. It is not a stable provider ID and cannot be used for routing. A snapshot older than 120 seconds returns `503 stats_stale` with `Retry-After: 30`.
+
+## Per-model telemetry
+
+```
+GET https://api.malibu.tech/v1/stats/models
+```
+
+Live speed, uptime, and prompt-cache figures for each model over a rolling 24-hour window, keyed by canonical public model ID (the same IDs `GET /v1/models` returns). No API key.
+
+```json theme={null}
+{
+  "window_seconds": 86400,
+  "updated_at": "2026-12-12T08:00:00Z",
+  "min_samples": {"uptime": 5, "percentiles": 10},
+  "models": {
+    "glm-5.3-flash": {
+      "ttft_p50_ms": 412,
+      "ttft_p95_ms": 1880,
+      "decode_tok_per_s_p50": 38.5,
+      "uptime_24h_pct": 99.7,
+      "cache_hit_rate_pct": 41.2,
+      "sample_count_24h": 1240
+    }
+  }
+}
+```
+
+The numbers above are illustrative. Call the endpoint for live values.
+
+| Field | Meaning |
+| --- | --- |
+| `window_seconds` | Length of the rolling window, `86400` (24 hours) |
+| `updated_at` | When the response was computed (RFC 3339). Responses are cached for up to 30 seconds |
+| `min_samples.uptime` | Requests a model needs in the window before `uptime_24h_pct` and `cache_hit_rate_pct` are reported |
+| `min_samples.percentiles` | Samples a model needs before `ttft_*` and `decode_tok_per_s_p50` are reported |
+| `models.<id>.ttft_p50_ms` / `ttft_p95_ms` | Median and 95th-percentile time to first token, in milliseconds |
+| `models.<id>.decode_tok_per_s_p50` | Median output speed in tokens per second, measured after the first token |
+| `models.<id>.uptime_24h_pct` | Share of eligible requests that succeeded, 0–100 |
+| `models.<id>.cache_hit_rate_pct` | Cached prompt tokens as a share of all prompt tokens, 0–100 |
+| `models.<id>.sample_count_24h` | Requests counted for this model in the window |
+
+A metric is `null` until its model reaches the matching `min_samples` threshold. A model with no requests in the window is absent from `models`. Clients should treat both cases as "no data yet", not as zero. The figures are aggregates only: no prompts, completions, account IDs, or provider identities are recorded.
+
+<Note>
+  This shape is rolling out with a gateway release. Until it reaches `api.malibu.tech`, the same path returns the older list of warm Apple Silicon models. For pool availability, read the `models` array of [`GET /v1/stats/routability`](#routability), which does not change.
+</Note>
 
 ## Status
 
