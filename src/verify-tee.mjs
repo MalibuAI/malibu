@@ -713,6 +713,7 @@ export async function verifyEventLog(eventLogInput, measurements) {
   }
 
   let mrconfigLayout = '';
+  let mrconfigUnverified = false;
   let mrconfigDocument = '';
   const mrconfig = typeof measurements.mrconfigid === 'string' ? asciiLower(measurements.mrconfigid) : '';
   if (composeHash && reasons.length === 0) {
@@ -735,7 +736,17 @@ export async function verifyEventLog(eventLogInput, measurements) {
         mrconfigDocument = canonicalMrConfigV3(matched);
         pass('mrconfigid_binding', 'dstack v3 MRCONFIGID == 0x03 || SHA-256("dstack-mr-config-v3:" || 0x00 || JCS(document)), document rebuilt from the RTMR3 values');
       } else {
-        fail('mrconfigid_binding', 'dstack v3 MRCONFIGID does not match a document built from the measured app-id, compose-hash, instance-id and key-provider');
+        // A v3 document can hold fields the event log does not carry (non-empty
+        // init_script_hashes), so a miss cannot tell a mismatch from a document
+        // this page cannot rebuild. RTMR3 and compose_hash still stand on the
+        // replay; the miss is reported, not counted as a failure.
+        mrconfigUnverified = true;
+        checks.push({
+          name: 'mrconfigid_binding',
+          passed: false,
+          advisory: true,
+          detail: 'could not rebuild the dstack v3 MRCONFIGID from the measured app-id, compose-hash, instance-id and key-provider (the launch document may hold init_script_hashes or other fields the event log does not carry)',
+        });
       }
     } else {
       fail('mrconfigid_binding', `MRCONFIGID layout 0x${mrconfigLayout} is not supported here (dstack v1 0x01 or v3 0x03)`);
@@ -748,6 +759,7 @@ export async function verifyEventLog(eventLogInput, measurements) {
     instance_id: values.instance_id || '',
     key_provider: values.key_provider || '',
     mrconfigid_layout: mrconfigLayout,
+    mrconfigid_unverified: mrconfigUnverified,
     mrconfigid_document: mrconfigDocument,
     replayed_rtmrs: replayed,
   });

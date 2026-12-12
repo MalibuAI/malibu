@@ -180,7 +180,7 @@ export function crossCheckRelease(reference, live) {
   const composeConf = matchHex(reference.confinement_hash, HEX64_RE);
   const rd = typeof live.reportDataHex === 'string' ? live.reportDataHex.toLowerCase() : '';
   if (!composeConf) {
-    checks.push({ name: 'compose_confinement_hash_vs_quote', passed: false, detail: 'compose on main declares no TEE_ROUTER_CONFINEMENT_HASH' });
+    checks.push({ name: 'compose_confinement_hash_vs_quote', passed: false, advisory: true, detail: 'compose on main declares no TEE_ROUTER_CONFINEMENT_HASH; nothing to compare' });
   } else if (!live.quoteVerified || rd.length !== 128) {
     checks.push({ name: 'compose_confinement_hash_vs_quote', passed: false, detail: 'needs a DCAP-verified live quote' });
   } else if (rd.slice(64) === composeConf) {
@@ -191,7 +191,7 @@ export function crossCheckRelease(reference, live) {
   const composeProof = matchHex(reference.binary_zdr_proof_sha256, HEX64_RE);
   const liveProof = matchHex(live.binaryZdrProofSha256, HEX64_RE);
   if (!composeProof || !liveProof) {
-    checks.push({ name: 'binary_zdr_proof_sha256', passed: false, detail: `missing ${!composeProof ? 'TEE_ROUTER_BINARY_ZDR_PROOF_SHA256 in compose on main' : 'binary_zdr_proof_sha256 in the live bundle'}` });
+    checks.push({ name: 'binary_zdr_proof_sha256', passed: false, advisory: true, detail: `missing ${!composeProof ? 'TEE_ROUTER_BINARY_ZDR_PROOF_SHA256 in compose on main' : 'binary_zdr_proof_sha256 in the live bundle'}` });
   } else if (composeProof === liveProof) {
     checks.push({ name: 'binary_zdr_proof_sha256', passed: true, detail: `live bundle == compose pin on main (${liveProof}); bundle field, not covered by report_data` });
   } else {

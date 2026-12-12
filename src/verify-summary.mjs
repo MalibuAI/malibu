@@ -33,7 +33,7 @@ export function summarizeVerification(result, eventLog, { customPins = false } =
   if (!result?.valid || (eventLog && !eventLog.valid)) return BADGE.FAILED;
   if (result.status === 'VALID') return BADGE.VERIFIED;
   const onlyKnownGaps = (result.limitations || []).every((l) => l === 'code_identity_not_pinned' || l === 'tcb_not_evaluated');
-  if (result.quote_signature_verified && staticPinsPassed(result) && eventLog?.valid && onlyKnownGaps) {
+  if (result.quote_signature_verified && staticPinsPassed(result) && eventLog?.valid && !eventLog.mrconfigid_unverified && onlyKnownGaps) {
     return customPins ? BADGE.CUSTOM_PINS_VERIFIED : BADGE.PINS_VERIFIED;
   }
   return BADGE.LIMITED;
@@ -55,6 +55,7 @@ export function limitationLines(result, eventLog) {
         lines.push('Code identity is not pinned: MRTD and RTMR0 to RTMR3 are shown but not matched against reference values, so any genuine Intel TDX enclave holding this key would pass.');
       }
     } else if (l === 'tcb_not_evaluated') {
+      if (eventLog?.mrconfigid_unverified) lines.push('MRCONFIGID could not be rebuilt from the event log, so it is not checked.');
       lines.push('TCB level and PCK revocation are not checked against Intel PCS collateral.');
     } else {
       lines.push(l);

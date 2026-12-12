@@ -522,9 +522,18 @@ test('event log tampering fails: payload, digest, duplicate compose-hash, MRCONF
   assert.ok(!lateRes.compose_hash);
   assert.equal(lateRes.valid, false);
 
-  // Wrong MRCONFIGID.
+  // A v3 MRCONFIGID this page cannot rebuild is advisory: replay and compose_hash
+  // still stand, but the pinned badge is withheld.
   const wrongMR = { ...res.tdx_measurements, mrconfigid: `03${'11'.repeat(32)}${'0'.repeat(30)}` };
-  assert.ok(failed(await verifyEventLog(fx.bundle.event_log, wrongMR), 'mrconfigid_binding'));
+  const mrRes = await verifyEventLog(fx.bundle.event_log, wrongMR);
+  assert.equal(mrRes.valid, true);
+  assert.equal(mrRes.mrconfigid_unverified, true);
+  assert.equal(mrRes.compose_hash, LIVE_COMPOSE_HASH);
+  assert.ok(mrRes.checks.some((c) => c.name === 'mrconfigid_binding' && !c.passed && c.advisory));
+  const { summarizeVerification, BADGE } = await import('../src/verify-summary.mjs');
+  assert.deepEqual(summarizeVerification(res, mrRes), BADGE.LIMITED);
+  // A v1 MRCONFIGID that does not carry the compose_hash is a hard failure.
+  assert.ok(failed(await verifyEventLog(fx.bundle.event_log, { ...res.tdx_measurements, mrconfigid: `01${'11'.repeat(32)}${'0'.repeat(30)}` }), 'mrconfigid_binding'));
 
   // No measurements, or not JSON.
   assert.equal((await verifyEventLog(fx.bundle.event_log, null)).valid, false);
@@ -561,6 +570,9 @@ test('release cross-check compares compose pins with the live quote and bundle',
 
   const bad = crossCheckRelease({ ...reference, binary_zdr_proof_sha256: 'ff'.repeat(32), confinement_hash: 'ee'.repeat(32) }, live);
   assert.deepEqual(bad.map((c) => c.passed), [false, false]);
+  // A pin main does not declare is advisory, not a failure.
+  const undeclared = crossCheckRelease({ ...reference, confinement_hash: null, binary_zdr_proof_sha256: null }, live);
+  assert.ok(undeclared.every((c) => !c.passed && c.advisory));
   // The confinement comparison needs a DCAP-verified quote.
   assert.equal(crossCheckRelease(reference, { ...live, quoteVerified: false })[0].passed, false);
 });

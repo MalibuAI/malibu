@@ -265,7 +265,8 @@ async function loadLiveAttestation() {
   const { result, eventLog, bundle } = verified;
   live = { ...fetched, bundleBytes: fetched.bundle, result, eventLog, bundle, pins };
 
-  if (checkedEl) checkedEl.textContent = `Checked ${new Date(fetched.checkedAt).toLocaleString()} · bytes ${sourceText(fetched)}`;
+  const checkedAt = new Date(fetched.checkedAt || Date.now());
+  if (checkedEl) checkedEl.textContent = `Checked ${(Number.isNaN(checkedAt.getTime()) ? new Date() : checkedAt).toLocaleString()} · bytes ${sourceText(fetched)}`;
   setBadge(badgeEl, summarizeVerification(result, eventLog));
   if (summaryEl) {
     const failures = [...(result.reasons || []), ...(eventLog?.reasons || [])];
