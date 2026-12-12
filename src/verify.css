@@ -51,7 +51,7 @@ body.verify-body {
 .verify-btn { background: rgba(255, 198, 41, 0.14); color: #FFC629; border: 1px solid rgba(255, 198, 41, 0.4); border-radius: 10px; padding: 8px 14px; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; flex-shrink: 0; }
 .verify-btn:hover:not(:disabled) { background: rgba(255, 198, 41, 0.22); }
 .verify-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.verify-btn-sm { padding: 4px 10px; font-size: 10px; border-radius: 7px; }
+.verify-btn-sm { padding: 4px 10px; font-size: 11px; border-radius: 7px; }
 .verify-code-box { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; background: rgba(10, 31, 38, 0.75); border: 1px solid rgba(250, 251, 255, 0.12); border-radius: 10px; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #FFC629; overflow-x: auto; }
 .verify-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .verify-proof-tile { padding: 16px; border-radius: 12px; background: rgba(10, 31, 38, 0.5); border: 1px solid rgba(250, 251, 255, 0.09); }
@@ -69,7 +69,7 @@ body.verify-body {
 .verify-form input, .verify-form textarea { width: 100%; box-sizing: border-box; background: rgba(10, 31, 38, 0.72); border: 1px solid rgba(250, 251, 255, 0.15); border-radius: 10px; padding: 10px 12px; color: #FAFBFF; font-family: 'JetBrains Mono', monospace; font-size: 12px; }
 .verify-form-actions { margin-top: 14px; }
 .verify-manual-output { margin-top: 14px; }
-.verify-meta { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: rgba(250, 251, 255, 0.52); }
+.verify-meta { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: rgba(250, 251, 255, 0.72); }
 @media (max-width: 680px) {
   .verify-kv, .verify-check-row, .verify-grid-2 { grid-template-columns: 1fr; }
 }
