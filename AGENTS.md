@@ -193,3 +193,26 @@ After merge, delete the remote branch and sync local `main`.
 
 Do not claim a skipped, interrupted, or timed-out command passed. Report the
 exact command and result.
+
+### Post-Merge Live User-Facing Verification & Surface Sync Gate
+
+Every user-facing change (both **buyer** and **node operator** flows: public
+pages, `/verify/`, `/models/`, `/plans/`, `/console/*`, `/host/`, `/docs/`, or
+blog) is **not complete at merge**. After merge and deployment, run a live
+adversarial check against production (`https://www.malibu.tech`, `/console/`,
+`/docs/`, and `https://api.malibu.tech`):
+
+1. **Live browser check:** Load every touched route with console logging from
+   start of load. Confirm zero console/CSP errors, zero failed fetches or 404s,
+   and clean desktop and mobile layouts.
+2. **End-to-end claim & command verification:** Re-derive any displayed
+   cryptographic hashes or live metrics and run every copy-pasted CLI or API
+   command verbatim against `https://api.malibu.tech`. Never rely solely on unit
+   tests or PR summaries.
+3. **Cross-surface sync check:** Confirm public web pages, `/console/*`, and
+   `/docs/*` (plus `Malibu.app` deep links and node-operator `/host/` docs when
+   touched) match live production behavior with no stale copy, broken commands,
+   or conflicting specs.
+4. **No public announcement before live verification:** Never publish or
+   recommend an announcement (X, Discord, Telegram, blog) until the live
+   post-deploy check passes cleanly.
