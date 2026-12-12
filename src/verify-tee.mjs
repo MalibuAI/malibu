@@ -469,3 +469,282 @@ export async function verifyAttestationBundle(ohttpKeysBytes, bundleInput, opts 
     reasons,
   };
 }
+
+// ---------------------------------------------------------------------------
+// dstack event log replay (RTMR0-3), compose_hash and MRCONFIGID binding.
+//
+// dstack extends each RTMR as RTMR_i = SHA-384(RTMR_i || digest), starting from
+// 48 zero bytes. Runtime events in RTMR3 (event_type 0x08000001) carry
+// digest = SHA-384(u32le(event_type) || ":" || event || ":" || payload), so the
+// compose-hash, app-id, instance-id and key-provider values in the log are
+// exactly what RTMR3 measured once the replay matches the DCAP-verified quote.
+// Firmware events in RTMR0-2 are replayed but their digests are not recomputed.
+// ---------------------------------------------------------------------------
+
+export const DSTACK_RUNTIME_EVENT_TYPE = 0x08000001;
+const MAX_EVENT_LOG_ENTRIES = 4096;
+const RTMR_SIZE = 48;
+const MR_CONFIG_V3_DOMAIN = 'dstack-mr-config-v3:';
+
+export async function sha384Bytes(data) {
+  const buf = await globalThis.crypto.subtle.digest('SHA-384', data);
+  return new Uint8Array(buf);
+}
+
+function concatBytes(...parts) {
+  const total = parts.reduce((n, p) => n + p.length, 0);
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const p of parts) {
+    out.set(p, off);
+    off += p.length;
+  }
+  return out;
+}
+
+const isLowerHex = (s, bytes) => typeof s === 'string' && /^[0-9a-f]*$/.test(s) && s.length % 2 === 0
+  && (bytes === undefined || s.length === bytes * 2);
+
+/**
+ * Parses a dstack event log (the bundle's `event_log` JSON string, or an
+ * already-parsed array). Returns { events } or { error }.
+ */
+export function parseEventLog(input) {
+  let list = input;
+  if (typeof input === 'string') {
+    try {
+      list = JSON.parse(input);
+    } catch {
+      return { error: 'event_log is not valid JSON' };
+    }
+  }
+  if (!Array.isArray(list)) return { error: 'event_log is not a JSON array' };
+  if (list.length === 0) return { error: 'event_log is empty' };
+  if (list.length > MAX_EVENT_LOG_ENTRIES) return { error: `event_log has more than ${MAX_EVENT_LOG_ENTRIES} entries` };
+  const events = [];
+  for (let i = 0; i < list.length; i++) {
+    const e = list[i];
+    if (!e || typeof e !== 'object' || Array.isArray(e)) return { error: `event_log[${i}] is not an object` };
+    const { imr, event_type: type, digest } = e;
+    const event = e.event ?? '';
+    const payload = e.event_payload ?? '';
+    if (!Number.isInteger(imr) || imr < 0 || imr > 3) return { error: `event_log[${i}].imr must be 0-3` };
+    if (!Number.isInteger(type) || type < 0 || type > 0xffffffff) return { error: `event_log[${i}].event_type must be a u32` };
+    if (!isLowerHex(digest, RTMR_SIZE)) return { error: `event_log[${i}].digest must be 96 lowercase hex characters` };
+    if (typeof event !== 'string') return { error: `event_log[${i}].event must be a string` };
+    if (!isLowerHex(payload)) return { error: `event_log[${i}].event_payload must be lowercase hex` };
+    events.push({ imr, event_type: type, digest, event, event_payload: payload });
+  }
+  return { events };
+}
+
+/** Replays parsed events into RTMR0-3 (hex strings). */
+export async function replayEventLog(events) {
+  const rtmr = [0, 1, 2, 3].map(() => new Uint8Array(RTMR_SIZE));
+  for (const e of events) {
+    rtmr[e.imr] = await sha384Bytes(concatBytes(rtmr[e.imr], hexToBytes(e.digest)));
+  }
+  return rtmr.map(bytesToHex);
+}
+
+/** SHA-384(u32le(event_type) || ":" || event || ":" || payload) for a dstack runtime event. */
+export async function runtimeEventDigest(eventType, event, payloadHex) {
+  const typeBytes = new Uint8Array(4);
+  new DataView(typeBytes.buffer).setUint32(0, eventType, true);
+  const enc = new TextEncoder();
+  const colon = enc.encode(':');
+  const payload = payloadHex ? hexToBytes(payloadHex) : new Uint8Array(0);
+  return bytesToHex(await sha384Bytes(concatBytes(typeBytes, colon, enc.encode(event), colon, payload)));
+}
+
+/**
+ * RFC 8785 (JCS) form of a dstack MrConfigV3 document. Every value here is a
+ * lowercase hex string, a key-provider name, the integer version, an integer
+ * app_epoch or an array of hex strings, so sorted keys and no whitespace is
+ * the whole of JCS for it.
+ */
+export function canonicalMrConfigV3(doc) {
+  const members = Object.keys(doc).sort().filter((k) => doc[k] !== undefined).map((k) => {
+    const v = doc[k];
+    return `${JSON.stringify(k)}:${Array.isArray(v) ? `[${v.map((x) => JSON.stringify(x)).join(',')}]` : JSON.stringify(v)}`;
+  });
+  return `{${members.join(',')}}`;
+}
+
+/** 0x03 || SHA-256("dstack-mr-config-v3:" || 0x00 || JCS(doc)) || 0^15, as hex. */
+export async function mrConfigIdV3(doc) {
+  const enc = new TextEncoder();
+  const digest = await sha256Bytes(concatBytes(enc.encode(MR_CONFIG_V3_DOMAIN), new Uint8Array([0]), enc.encode(canonicalMrConfigV3(doc))));
+  const out = new Uint8Array(48);
+  out[0] = 3;
+  out.set(digest, 1);
+  return bytesToHex(out);
+}
+
+/**
+ * The MrConfigV3 documents the measured RTMR3 values allow. dstack fills
+ * app_id, compose_hash, key_provider, key_provider_id and instance_id from the
+ * same values it measures in RTMR3; init_script_hashes ([] when the compose
+ * declares no init scripts), gpu_policy_hash and app_epoch are optional, so
+ * each combination is tried. Non-empty init_script_hashes are not in the
+ * event log and cannot be rebuilt here.
+ */
+function mrConfigV3Candidates(values) {
+  const base = { version: 3, compose_hash: values.compose_hash, key_provider: values.key_provider };
+  if (values.app_id) base.app_id = values.app_id;
+  if (values.key_provider_id) base.key_provider_id = values.key_provider_id;
+  if (values.instance_id) base.instance_id = values.instance_id;
+  const out = [];
+  for (const init of [undefined, []]) {
+    for (const gpu of values.gpu_policy_hash ? [undefined, values.gpu_policy_hash] : [undefined]) {
+      for (const epoch of values.app_epoch !== undefined ? [undefined, values.app_epoch] : [undefined]) {
+        out.push({ ...base, init_script_hashes: init, gpu_policy_hash: gpu, app_epoch: epoch });
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Verifies a dstack event log against DCAP-verified TDX measurements:
+ * replays RTMR0-3, recomputes every RTMR3 runtime event digest, extracts the
+ * measured compose_hash and rebuilds MRCONFIGID (dstack v1 or v3 layout).
+ * `measurements` must come from a DCAP-verified quote bound to the served key
+ * (verifyAttestationBundle's tdx_measurements); anything else vouches for nothing.
+ */
+export async function verifyEventLog(eventLogInput, measurements) {
+  const checks = [];
+  const reasons = [];
+  const pass = (name, detail) => checks.push({ name, passed: true, detail });
+  const fail = (name, reason) => {
+    checks.push({ name, passed: false, detail: reason });
+    reasons.push(reason);
+  };
+  const result = (extra = {}) => ({ valid: reasons.length === 0 && checks.length > 0, checks, reasons, ...extra });
+
+  if (!measurements || typeof measurements !== 'object') {
+    fail('event_log_measurements', 'event log replay needs measurements from a DCAP-verified quote');
+    return result();
+  }
+  const parsed = parseEventLog(eventLogInput);
+  if (parsed.error) {
+    fail('event_log_format', parsed.error);
+    return result();
+  }
+  const { events } = parsed;
+  pass('event_log_format', `${events.length} events`);
+
+  const replayed = await replayEventLog(events);
+  let replayOK = true;
+  for (let i = 0; i < 4; i++) {
+    const want = hexToBytes(measurements[`rtmr${i}`]);
+    if (!want || !constantTimeEqual(want, hexToBytes(replayed[i]))) {
+      replayOK = false;
+      fail(`event_log_replay_rtmr${i}`, `replayed RTMR${i} does not match the quoted RTMR${i}`);
+    } else {
+      pass(`event_log_replay_rtmr${i}`, `replayed RTMR${i} == quoted RTMR${i}`);
+    }
+  }
+
+  const runtime = events.filter((e) => e.imr === 3);
+  let digestsOK = runtime.length > 0;
+  for (const e of runtime) {
+    if (e.event_type !== DSTACK_RUNTIME_EVENT_TYPE || !e.event) {
+      digestsOK = false;
+      fail('event_log_rtmr3_digests', `RTMR3 event "${e.event}" is not a dstack runtime event (type 0x${e.event_type.toString(16)})`);
+      break;
+    }
+    const want = await runtimeEventDigest(e.event_type, e.event, e.event_payload);
+    if (want !== e.digest) {
+      digestsOK = false;
+      fail('event_log_rtmr3_digests', `RTMR3 event "${e.event}" digest is not SHA-384(type || ":" || event || ":" || payload)`);
+      break;
+    }
+  }
+  if (runtime.length === 0) fail('event_log_rtmr3_digests', 'event log has no RTMR3 runtime events');
+  else if (digestsOK) pass('event_log_rtmr3_digests', `${runtime.length} RTMR3 events recomputed from their payloads`);
+
+  // Values are trusted only when the replay and the digests both hold.
+  if (!replayOK || !digestsOK) return result();
+
+  const single = (name) => {
+    const found = runtime.filter((e) => e.event === name);
+    if (found.length > 1) return { error: `event log has ${found.length} "${name}" events` };
+    return { value: found.length ? found[0].event_payload : undefined };
+  };
+
+  const compose = single('compose-hash');
+  let composeHash = '';
+  if (compose.error) fail('event_log_compose_hash', compose.error);
+  else if (!isLowerHex(compose.value, 32)) fail('event_log_compose_hash', 'compose-hash event is missing or not 32 bytes');
+  else {
+    composeHash = compose.value;
+    pass('event_log_compose_hash', composeHash);
+  }
+
+  const values = { compose_hash: composeHash };
+  for (const [name, key, bytes] of [['app-id', 'app_id', 20], ['instance-id', 'instance_id', 20], ['gpu-policy-hash', 'gpu_policy_hash', 32]]) {
+    const v = single(name);
+    if (v.error) fail('event_log_values', v.error);
+    else if (v.value && !isLowerHex(v.value, bytes)) fail('event_log_values', `${name} event is not ${bytes} bytes`);
+    else values[key] = v.value || '';
+  }
+  const epoch = single('app-epoch');
+  if (epoch.value && isLowerHex(epoch.value, 4)) {
+    values.app_epoch = new DataView(hexToBytes(epoch.value).buffer).getUint32(0, true);
+  }
+  const kp = single('key-provider');
+  if (kp.error) fail('event_log_values', kp.error);
+  else if (kp.value) {
+    try {
+      const obj = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(hexToBytes(kp.value)));
+      if (typeof obj?.name !== 'string' || (obj.id !== undefined && !isLowerHex(obj.id))) throw new Error('bad shape');
+      values.key_provider = obj.name;
+      values.key_provider_id = obj.id || '';
+    } catch {
+      fail('event_log_values', 'key-provider event payload is not {"name","id"} JSON');
+    }
+  } else {
+    values.key_provider = 'none';
+  }
+
+  let mrconfigLayout = '';
+  let mrconfigDocument = '';
+  const mrconfig = typeof measurements.mrconfigid === 'string' ? asciiLower(measurements.mrconfigid) : '';
+  if (composeHash && reasons.length === 0) {
+    mrconfigLayout = mrconfig.slice(0, 2);
+    if (!/^[0-9a-f]{96}$/.test(mrconfig)) {
+      fail('mrconfigid_binding', 'quoted MRCONFIGID is not 48 bytes');
+    } else if (mrconfigLayout === '01') {
+      const want = `01${composeHash}${'0'.repeat(30)}`;
+      if (want === mrconfig) pass('mrconfigid_binding', 'dstack v1 MRCONFIGID: 0x01 || compose_hash');
+      else fail('mrconfigid_binding', 'dstack v1 MRCONFIGID does not carry the measured compose_hash');
+    } else if (mrconfigLayout === '03') {
+      let matched = null;
+      for (const doc of mrConfigV3Candidates(values)) {
+        if (await mrConfigIdV3(doc) === mrconfig) {
+          matched = doc;
+          break;
+        }
+      }
+      if (matched) {
+        mrconfigDocument = canonicalMrConfigV3(matched);
+        pass('mrconfigid_binding', 'dstack v3 MRCONFIGID == 0x03 || SHA-256("dstack-mr-config-v3:" || 0x00 || JCS(document)), document rebuilt from the RTMR3 values');
+      } else {
+        fail('mrconfigid_binding', 'dstack v3 MRCONFIGID does not match a document built from the measured app-id, compose-hash, instance-id and key-provider');
+      }
+    } else {
+      fail('mrconfigid_binding', `MRCONFIGID layout 0x${mrconfigLayout} is not supported here (dstack v1 0x01 or v3 0x03)`);
+    }
+  }
+
+  return result({
+    compose_hash: composeHash,
+    app_id: values.app_id || '',
+    instance_id: values.instance_id || '',
+    key_provider: values.key_provider || '',
+    mrconfigid_layout: mrconfigLayout,
+    mrconfigid_document: mrconfigDocument,
+    replayed_rtmrs: replayed,
+  });
+}

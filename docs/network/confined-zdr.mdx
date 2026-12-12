@@ -1,17 +1,18 @@
 ---
 title: "Confined ZDR & EHBP"
-description: "RFC 9458 EHBP end-to-end encrypted inference, OS-level confinement (Linux seccomp/Landlock, macOS Seatbelt), Tier 2 formal BFS proofs, and public verification."
+description: "RFC 9458 EHBP end-to-end encrypted inference on Intel TDX, what the enclave covers and what it does not, the zero data retention model, and public verification."
 ---
 
-Malibu implements **Confined Zero-Data-Retention (Confined ZDR)** and **RFC 9458 Encrypted HTTP Body Protocol (EHBP, SPEC-054)** across both the Go router/coordinator/node stack (`MalibuAI/malibu-core`) and the Swift macOS runtime (`MalibuAI/malibu-apple`).
+Malibu implements **Confined Zero-Data-Retention (Confined ZDR)** and **RFC 9458 Encrypted HTTP Body Protocol (EHBP, SPEC-054)** across the Go gateway and tee-router (`MalibuAI/malibu-core`) and the Swift macOS runtime (`MalibuAI/malibu-apple`).
 
-Inspect live and offline binding checks at the **[Public Verification Center](https://malibu.tech/verify/)**.
+Check the live enclave yourself at **[Verify Malibu's TEE](https://malibu.tech/verify/)**.
 
 <Note>
-**Current deployment & verification scope:**
-- **Merged in code:** RFC 9458 EHBP (Go & Swift), Confined ZDR Tier 1 (OS sandboxing, RAM-only HPKE keys, RAM zeroization, CI non-logging guards), Confined ZDR Tier 2 (formal BFS spec + reproducible Go Linux builds), `malibu-verify tee`, and `https://malibu.tech/verify/`.
-- **Live on Intel TDX:** `api.malibu.tech` runs on Intel TDX (dstack 0.6.7) with live Intel DCAP quote verification at `/verify/` and via `malibu-verify tee`.
-- **What the verifiers check:** `/verify/` and `malibu-verify tee` verify Intel TDX v4/v5 quotes against Intel DCAP offline: the ECDSA-P256 quote signature, the PCK certificate chain to a pinned Intel SGX Root CA, Intel's TD Quoting Enclave identity, and the TD policy (not a debug or migratable TD, no reserved TD-under-debug attribute bits, an Intel-signed TDX module with zero SEAM attributes). They also check constant-time `report_data` binding (`SHA256(ohttp-keys) || confinement_hash`). TCB level and PCK revocation are not evaluated yet (`tcb_status: not_evaluated`), and without pinned MRTD/RTMR values a result is reported as `PARTIAL`. The DCAP-capable CLI is build-from-source until the next verifier release.
+**What is live and what the verifiers check:**
+- **Live on Intel TDX:** `api.malibu.tech` runs in an Intel TDX VM (dstack 0.6.7).
+- **Quote checks:** `/verify/` and `malibu-verify tee` verify Intel TDX v4/v5 quotes against Intel DCAP offline: the ECDSA-P256 quote signature, the PCK certificate chain to a pinned Intel SGX Root CA, Intel's TD Quoting Enclave identity, and the TD policy (not a debug or migratable TD, no reserved TD-under-debug attribute bits, an Intel-signed TDX module with zero SEAM attributes). They check the constant-time `report_data` binding (`SHA256(ohttp-keys) || confinement_hash`).
+- **Pins:** `/verify/` publishes reference MRTD, RTMR0 to RTMR2 and confinement hash values and pins them on every live check. RTMR3 changes with every deploy, so `/verify/` replays the dstack event log to the quoted RTMR3 instead, reads the measured `compose_hash` and rebuilds the dstack v3 `MRCONFIGID` from the same values.
+- **Not checked yet:** TCB level and PCK revocation (`tcb_status: not_evaluated`). With RTMR3 unpinned, the CLI reports `PARTIAL`; `/verify/` shows exactly which limitation applies. The DCAP-capable CLI is build-from-source until the next verifier release.
 </Note>
 
 ## 1. End-to-End Encrypted Inference (EHBP, SPEC-054)
@@ -19,37 +20,52 @@ Inspect live and offline binding checks at the **[Public Verification Center](ht
 EHBP encrypts HTTP request and streaming/non-streaming response bodies using **RFC 9458 HPKE** (`DHKEM(X25519, HKDF-SHA256)`, `HKDF-SHA256`, `AES-256-GCM`):
 
 - **Key discovery:** `GET /.well-known/hpke-keys` (`application/ohttp-keys`)
-- **Attestation bundle:** `GET /v1/ehbp/attestation` (`application/json`) returning `key_id`, `ohttp_keys_sha256`, `report_data_hex`, `confinement_hash`, `boundary`, `ram_only_key`, `attested`, and `quote`
+- **Attestation bundle:** `GET /v1/ehbp/attestation` (`application/json`) returning `key_id`, `ohttp_keys_sha256`, `report_data_hex`, `confinement_hash`, `binary_zdr_proof_sha256`, `boundary`, `ram_only_key`, `attested`, `quote` and `event_log`
 - **Channel binding:** 64-byte Intel TDX `report_data` commits to `SHA256(ohttp-keys)` in bytes `[0:32]` and `SHA256(confinement_profile)` in bytes `[32:64]`
 
-## 2. Confined ZDR Tier 1 — OS & Runtime Hardening
+## 2. Inside the Intel TDX VM
 
-- **RAM-only ephemeral HPKE keys:** Private keys are generated in volatile RAM only; enclave/TEE boundaries reject disk key files.
-- **Post-request RAM zeroization:** Decrypted request and response plaintext buffers are cleared with Go `clear(buf)` immediately on completion or abort.
+- **Memory encryption:** Intel TDX encrypts the VM's memory; the host cannot read it.
+- **RAM-only ephemeral HPKE keys:** Private keys are generated in RAM; enclave/TEE boundaries reject disk key files.
+- **Post-request RAM zeroization:** Decrypted request and response plaintext buffers are cleared with Go `clear(buf)` on completion or abort.
 - **Strict-ZDR cache & store isolation:** Strips cross-request cache/store fields while preserving user tool-schema properties.
-- **CI non-logging guards:** Multi-line static lint rules block prompt/completion logging in `gateway`, `coordinator`, and `tee-router`.
-- **Linux OS confinement:** Default-deny OCI `seccomp-bpf` profiles (`SCMP_ACT_ERRNO`), hardened Compose overlay (`read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, `ulimits.core: 0`, `logging: driver: none`, `internal: true` inference network), plus pure-Go `prctl(PR_SET_DUMPABLE=0, PR_SET_NO_NEW_PRIVS=1)` and Linux Landlock ABI v1–v3 (`REFER`, `TRUNCATE`) across OS threads.
-- **macOS OS confinement:** Default-deny Seatbelt (`sandbox-exec`) profile (`malibu-engine.sb`) with read-only pinned `MODEL_DIR`, socket-vnode-only writes inside `SOCKET_DIR` (`(require-all (subpath (param "SOCKET_DIR")) (vnode-type SOCKET))`), loopback-only HTTP bind/inbound, and an S-expression AST profile validator backed by live `/usr/bin/sandbox-exec` negative tests.
+- **CI non-logging guards:** Static lint rules block prompt/completion logging in `gateway`, `coordinator` and `tee-router`.
+- **Container confinement:** Default-deny OCI `seccomp-bpf` profile (`SCMP_ACT_ERRNO`) whose hash is the confinement hash, plus `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, `ulimits.core: 0` and `logging: driver: none`.
+- **Binary ZDR gate:** tee-router is a reproducible Go build (`CGO_ENABLED=0`, `-trimpath`, `-buildvcs=false`, `GOENV=off GOFLAGS='' GOWORK=off`). CI checks the binary and records the result in a proof whose SHA-256 is `binary_zdr_proof_sha256`; the production compose pins that digest.
 
-## 3. Confined ZDR Tier 2 — Formal Proofs & Reproducible Builds
+## 3. Outside the enclave, or not measured
 
-- **Exhaustive BFS state-machine verification (`golden/specs/zdr-confinement.spec.json`):** Every CI run exhaustively explores the enclave lifecycle (including key rotation and error-abort zeroization) and proves 4 safety invariants:
-  1. `NoPersistence` — prompt/completion plaintext and HPKE private keys never touch disk.
-  2. `HPKEChannelBinding` — inference only executes with ephemeral RAM HPKE keys + OS confinement bound into TDX `report_data`.
-  3. `SessionKVIsolation` — active strict-ZDR inference always enforces cross-request cache/store isolation.
-  4. `ZeroizedLeavesNoPlaintextInRAM` — completed or aborted requests zeroize plaintext buffers from RAM.
-- **Planted-defect proof (`zdr-confinement.broken.json`):** Proves the verifier fails closed if a code/spec change introduces disk persistence.
-- **Reproducible Linux builds:** `CGO_ENABLED=0`, `-trimpath`, `-buildvcs=false`, `GOENV=off GOFLAGS='' GOWORK=off`, plus deterministic confinement SHA-256 manifest generation for release signing.
+- **Models served outside the enclave:** For models that are not served inside this enclave, tee-router decrypts the EHBP request inside the VM and forwards it over TLS to the model's inference endpoint, which runs outside this enclave. That endpoint is set per deployment through encrypted environment variables and is not measured.
+- **Billing metadata on disk:** The gateway stores billing and API-key metadata, not prompts or completions, in `gateway.db` on the VM's KMS-encrypted disk.
+- **TCB and revocation:** Intel PCS TCB level and PCK revocation are not evaluated yet.
 
-## 4. Planned (Not Yet Shipped)
+## 4. Provider-node sandboxes (not part of the enclave)
 
-- **Intel PCS TCB level and PCK revocation evaluation** and published reference MRTD/RTMR values inside `/verify/` and `malibu-verify tee`
+These protect Malibu provider nodes. They do not run inside the Intel TDX VM.
+
+- **Linux nodes:** pure-Go `prctl(PR_SET_DUMPABLE=0, PR_SET_NO_NEW_PRIVS=1)` and Linux Landlock ABI v1 to v3 (`REFER`, `TRUNCATE`) across OS threads.
+- **Apple Silicon nodes:** Default-deny Seatbelt (`sandbox-exec`) profile (`malibu-engine.sb`) with read-only pinned `MODEL_DIR`, socket-vnode-only writes inside `SOCKET_DIR` (`(require-all (subpath (param "SOCKET_DIR")) (vnode-type SOCKET))`), loopback-only HTTP bind/inbound, and an S-expression AST profile validator backed by live `/usr/bin/sandbox-exec` negative tests.
+
+## 5. Zero data retention model
+
+`golden/specs/zdr-confinement.spec.json` is a state-machine model of the enclave lifecycle, including key rotation and aborted requests. Every CI run explores each reachable state and checks four invariants:
+
+1. **Nothing written to disk:** prompt/completion plaintext and HPKE private keys never reach disk.
+2. **Key bound to the enclave:** inference runs only with an in-RAM HPKE key and OS confinement bound into TDX `report_data`.
+3. **No cross-request cache:** strict-ZDR inference always enforces cross-request cache/store isolation.
+4. **Plaintext cleared after each request:** completed or aborted requests clear plaintext buffers from RAM.
+
+The model checks the design, not the Go source. The binary ZDR gate above, code review and the non-logging lints tie it to the shipped binary. A planted-defect model (`zdr-confinement.broken.json`) shows the checker fails closed when a change introduces disk persistence.
+
+## 6. Planned (Not Yet Shipped)
+
+- **Intel PCS TCB level and PCK revocation evaluation** in `/verify/` and `malibu-verify tee`
+- **Event log replay in `malibu-verify tee`** (the browser verifier at `/verify/` already replays it)
 - **GPU-TEE `dm-verity` reproducible model weights** (`MalibuAI/malibu-core#18`)
-- **Confined ZDR Tier 3 binary-level ZDR verification** (`MalibuAI/malibu-core#15`)
 
 ## Related
 
-- [Public Verification Center](https://malibu.tech/verify/)
+- [Verify Malibu's TEE](https://malibu.tech/verify/)
 - [CLI: `malibu-verify`](https://malibu.tech/docs/cli/malibu-verify)
 - [Router & TEE](/network/router-and-tee)
 - [Security](/network/security)

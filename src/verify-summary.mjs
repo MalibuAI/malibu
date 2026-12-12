@@ -1,0 +1,59 @@
+/**
+ * Turns verifyAttestationBundle + verifyEventLog results into the badge and
+ * limitation lines shown on /verify/. Pure, so tests can run it in Node.
+ */
+
+// Pins this page hardcodes and passes into every live check.
+export const STATIC_PIN_CHECKS = ['expected_mrtd', 'expected_rtmr0', 'expected_rtmr1', 'expected_rtmr2', 'expected_confinement_hash'];
+
+export const BADGE = Object.freeze({
+  VERIFIED: ['VERIFIED', 'is-pass'],
+  PINS_VERIFIED: ['DCAP + PINS VERIFIED · TCB UNCHECKED', 'is-pass'],
+  LIMITED: ['PASSED WITH LIMITATIONS', 'is-warn'],
+  FAILED: ['VERIFICATION FAILED', 'is-fail'],
+});
+
+function passed(result, name) {
+  return Array.isArray(result?.checks) && result.checks.some((c) => c.name === name && c.passed === true);
+}
+
+/** True when MRTD, RTMR0-2 and the confinement hash were pinned and matched. */
+export function staticPinsPassed(result) {
+  return STATIC_PIN_CHECKS.every((n) => passed(result, n));
+}
+
+/**
+ * Picks the badge. eventLog is verifyEventLog's result, or null when the
+ * bundle carried no event log.
+ */
+export function summarizeVerification(result, eventLog) {
+  if (!result?.valid || (eventLog && !eventLog.valid)) return BADGE.FAILED;
+  if (result.status === 'VALID') return BADGE.VERIFIED;
+  const onlyKnownGaps = (result.limitations || []).every((l) => l === 'code_identity_not_pinned' || l === 'tcb_not_evaluated');
+  if (result.quote_signature_verified && staticPinsPassed(result) && eventLog?.valid && onlyKnownGaps) return BADGE.PINS_VERIFIED;
+  return BADGE.LIMITED;
+}
+
+/** Plain-language limitation lines, matched to what was actually checked. */
+export function limitationLines(result, eventLog) {
+  const lines = [];
+  for (const l of result?.limitations || []) {
+    if (l === 'quote_not_dcap_verified') {
+      lines.push('No Intel DCAP-verified TDX quote, so hardware attestation is not established.');
+    } else if (l === 'code_identity_not_pinned') {
+      const hwPinned = ['expected_mrtd', 'expected_rtmr0', 'expected_rtmr1', 'expected_rtmr2'].every((n) => passed(result, n));
+      if (hwPinned && eventLog?.valid) {
+        lines.push('Only RTMR3 is unpinned, because it changes with every deploy. MRTD and RTMR0 to RTMR2 matched the pins on this page, and the event log replays to the quoted RTMR3. Check the compose_hash it measures against reviewed source with verify_app_compose.py.');
+      } else if (hwPinned) {
+        lines.push('Only RTMR3 is unpinned. MRTD and RTMR0 to RTMR2 matched the pins on this page.');
+      } else {
+        lines.push('Code identity is not pinned: MRTD and RTMR0 to RTMR3 are shown but not matched against reference values, so any genuine Intel TDX enclave holding this key would pass.');
+      }
+    } else if (l === 'tcb_not_evaluated') {
+      lines.push('TCB level and PCK revocation are not checked against Intel PCS collateral.');
+    } else {
+      lines.push(l);
+    }
+  }
+  return lines;
+}
