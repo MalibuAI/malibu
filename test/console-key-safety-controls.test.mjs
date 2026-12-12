@@ -80,6 +80,11 @@ test('validateKeyWebhookUrl, parseSpendAlertThresholds, and buildKeySpendAlertPa
     'https://user:pass@hooks.example.com/malibu',
     'https://hooks.example.com/malibu#frag',
     'https://hooks.example.com:8443/malibu',
+    'https://localhost/malibu',
+    'https://127.0.0.1/malibu',
+    'https://10.0.0.5/malibu',
+    'https://192.168.1.10/malibu',
+    'https://169.254.169.254/latest',
     'not-a-url',
   ]) {
     assert.throws(() => validateKeyWebhookUrl(bad), undefined, bad);

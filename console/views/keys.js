@@ -259,7 +259,7 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
           ${configured ? `<button class="btn ghost" type="button" data-webhook-rotate="${esc(id)}"${lockAttrs}>Rotate secret</button>
           <button class="btn ghost" type="button" data-webhook-remove="${esc(id)}"${lockAttrs}>Remove webhook</button>` : ''}
         </div>
-        ${locked ? '' : `<form class="key-inline-form" data-webhook-form="${esc(id)}" hidden>
+        ${locked ? '' : `<form class="key-inline-form" data-webhook-form="${esc(id)}" data-webhook-was-masked="${controls.webhookMasked ? '1' : '0'}" hidden>
           <label class="key-form-field">
             <span>HTTPS Webhook URL</span>
             <input type="url" data-webhook-url="${esc(id)}" autocomplete="off" spellcheck="false" placeholder="https://example.com/hooks/malibu-key" value="${controls.webhookMasked ? '' : esc(controls.webhookUrl)}" />
@@ -537,7 +537,7 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
           if (patch.budget_credits != null && patch.budget_credits <= spent && !confirm(patch.budget_credits === 0
             ? 'A budget of $0 stops this key at once. Continue?'
             : 'This budget is at or below what the key has already spent, so it stops the key at once. Continue?')) return;
-          savePolicy(form.dataset.budgetForm, patch, patch.budget_credits == null ? 'Budget removed.' : 'Budget saved.', { via: 'budget' });
+          savePolicy(form.dataset.budgetForm, patch, patch.budget_credits == null ? 'Budget removed.' : 'Budget saved.');
         });
       });
       el.querySelectorAll('[data-budget-reset]').forEach((btn) => {
@@ -549,7 +549,7 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
       el.querySelectorAll('[data-budget-remove]').forEach((btn) => {
         btn.addEventListener('click', () => {
           if (!confirm("Remove this key's budget? It will be able to spend your whole balance.")) return;
-          savePolicy(btn.dataset.budgetRemove, { budget_credits: null, budget_interval: 'none', reset_spent: false }, 'Budget removed.', { via: 'budget' });
+          savePolicy(btn.dataset.budgetRemove, { budget_credits: null, budget_interval: 'none', reset_spent: false }, 'Budget removed.');
         });
       });
 
@@ -632,6 +632,11 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
           e.preventDefault();
           const id = form.dataset.webhookForm;
           const webhookUrl = bySelector('data-webhook-url', id)?.value || '';
+          const wasMasked = form.dataset.webhookWasMasked === '1';
+          if (wasMasked && !webhookUrl.trim()) {
+            toast('Re-enter the full HTTPS webhook URL to update it, or click Remove webhook to clear it.', 'error');
+            return;
+          }
           const presetValues = [...form.querySelectorAll('[data-webhook-preset]:checked')].map((c) => c.dataset.webhookPreset);
           const customRaw = bySelector('data-webhook-thresholds-custom', id)?.value || '';
           let customParsed = [];

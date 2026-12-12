@@ -160,6 +160,27 @@ export function parseSpendAlertThresholds(raw) {
   return out.sort((a, b) => a - b);
 }
 
+function isDisallowedWebhookHost(hostname) {
+  const host = String(hostname || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host) return true;
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) {
+    return true;
+  }
+  if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) {
+    const parts = host.split('.').map(Number);
+    const [a, b] = parts;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+  }
+  if (host === '::1' || host === '::' || host.startsWith('fe80:') || host.startsWith('fc') || host.startsWith('fd')) {
+    return true;
+  }
+  return false;
+}
+
 export function validateKeyWebhookUrl(raw) {
   const trimmed = String(raw ?? '').trim();
   if (!trimmed) return null;
@@ -179,6 +200,7 @@ export function validateKeyWebhookUrl(raw) {
     || u.hash
     || !u.hostname
     || (u.port !== '' && u.port !== '443')
+    || isDisallowedWebhookHost(u.hostname)
   ) {
     throw new Error('Webhook URL must use https:// on port 443 with a public host name, no credentials, and no fragment.');
   }

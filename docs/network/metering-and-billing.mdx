@@ -115,7 +115,8 @@ The gateway reserves tokens when a request starts and settles the reservation ag
 | --- | --- |
 | `GET https://api.malibu.tech/v1/rate-card` | Live per-model rate card (public) |
 | `GET https://api.malibu.tech/v1/usage` | Buyer's daily token quota and keys (bearer API key) |
-| `GET / PATCH https://api.malibu.tech/v1/keys` | Key budgets, UTC reset intervals, model allowlists, and spend-alert webhooks (bearer API key) |
+| `GET https://api.malibu.tech/v1/keys` | List account API keys, budgets, UTC intervals, and allowlists (bearer API key) |
+| `PATCH https://api.malibu.tech/v1/keys/{key_id}` | Update key budgets, UTC reset intervals, model allowlists, and spend-alert webhooks (bearer API key) |
 | `GET https://api.malibu.tech/v1/activity` | Paginated per-request metadata inspector across fleet, routed, and media lanes (bearer API key) |
 | `GET https://api.malibu.tech/v1/receipts/{request_id}` | Settlement metadata for one of your requests (bearer API key) |
 | `GET /providers/{provider_id}/earnings` | Provider balance and current window, on the coordinator. The provider CLI calls it with the provider token. |

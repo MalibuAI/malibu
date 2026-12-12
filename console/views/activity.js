@@ -58,6 +58,8 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
   let expandedReqId = '';
   let disposed = false;
   let loadGeneration = 0;
+  let cachedUnfilteredCounts = null;
+  let cachedCountsScope = '';
 
   root.innerHTML = `
     <div class="home-top-bar">
@@ -125,12 +127,33 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
     });
   }
 
+  function countsScopeKey() {
+    return `${period}|${keyFilter}|${modelFilter}|${legacyFallback ? 'legacy' : 'live'}`;
+  }
+
   function updateStatusCounts() {
-    const counts = countActivityStatuses(cachedRequests);
-    const map = { all: counts.all, ok: Math.max(0, counts.all - counts.errors), errors: counts.errors, 402: counts.balance402 };
-    for (const [k, v] of Object.entries(map)) {
+    const scope = countsScopeKey();
+    if (legacyFallback || statusFilter === 'all') {
+      const counts = countActivityStatuses(cachedRequests);
+      cachedUnfilteredCounts = {
+        all: counts.all,
+        ok: Math.max(0, counts.all - counts.errors),
+        errors: counts.errors,
+        402: counts.balance402,
+      };
+      cachedCountsScope = scope;
+    }
+    const displayCounts = (cachedUnfilteredCounts && cachedCountsScope === scope) ? cachedUnfilteredCounts : null;
+    for (const k of ['all', 'ok', 'errors', '402']) {
       const node = root.querySelector(`[data-status-count="${k}"]`);
-      if (node) node.textContent = String(v);
+      if (!node) continue;
+      if (displayCounts) {
+        node.hidden = false;
+        node.textContent = String(displayCounts[k]);
+      } else {
+        node.textContent = '';
+        node.hidden = true;
+      }
     }
   }
 
