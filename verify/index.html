@@ -119,7 +119,7 @@
       </div>
     </div>
     <p class="verify-summary">
-      The live check above pins these five values. <code>MRTD</code> is the TDX virtual firmware, <code>RTMR0</code> to <code>RTMR2</code> are the boot config and the dstack 0.6.7 kernel and initrd, and the confinement hash is tee-router&rsquo;s default-deny seccomp profile. They change only when the dstack OS image or the confinement rules change. <code>RTMR3</code> changes with every deploy, so it is checked by replaying the event log instead.
+      The live check above pins these five values. <code>MRTD</code> is the TDX virtual firmware and <code>RTMR0</code> to <code>RTMR2</code> are the VM configuration, ACPI tables and the dstack 0.6.7 kernel and initrd. They change only when the dstack OS image or the VM size or configuration changes. The confinement hash is the hash of tee-router&rsquo;s default-deny seccomp profile, which tee-router writes into <code>report_data</code> itself: it is not a hardware measurement and is only as trustworthy as the release in <code>RTMR3</code>. <code>RTMR3</code> changes with every deploy, so it is checked by replaying the event log and then against reviewed source below.
     </p>
     <div class="verify-kv-grid">
       <div class="verify-kv"><div class="verify-k">MRTD</div><div class="verify-v"><code class="verify-hex" id="ref-mrtd">2a674327c50218dba880066b349b8d559d749ed68dce33fd651c184a877d084b07a9e583767a7ad5da13ed91deec2b70</code></div></div>
@@ -171,9 +171,9 @@
     </div>
     <h3 class="verify-subhead">Check the compose against reviewed source</h3>
     <ol class="verify-steps">
-      <li>Save <code>tcb_info.app_compose</code> from the dstack guest agent (port 8090) for this app byte for byte as <code>app_compose.json</code>.</li>
+      <li>Save <code>tcb_info.app_compose</code> from this app&rsquo;s dstack guest agent attestation info, byte for byte, as <code>app_compose.json</code>.</li>
       <li>Confirm <code>shasum -a 256 app_compose.json</code> prints the <code>compose_hash</code> above. That is the hash of <code>app_compose.json</code>, which embeds the compose file; it is not the <code>docker-compose.prod.yaml</code> SHA-256 shown under main.</li>
-      <li>Run the verifier from a fresh clone of <code>main</code>. It needs an authenticated <code>gh</code> and PyYAML, and checks that the commit is reviewed, CI-green and pinned. Omit <code>--commit</code> to list candidate commits.</li>
+      <li>Run the verifier from a fresh clone of <code>main</code>. It needs an authenticated <code>gh</code> and PyYAML, and checks that the commit is reviewed, CI-green and pinned. Without <code>--commit</code> it lists the <code>main</code> commits whose compose matches; rerun with <code>--commit &lt;deployed commit&gt;</code> to check one.</li>
     </ol>
     <div class="verify-code-box">
       <code id="compose-cmd-text">git clone https://github.com/MalibuAI/malibu-core.git &amp;&amp; cd malibu-core &amp;&amp; git checkout --detach origin/main &amp;&amp; python3 -I -B deploy/tee/verify_app_compose.py app_compose.json --target prod</code>

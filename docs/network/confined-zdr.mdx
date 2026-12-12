@@ -11,7 +11,7 @@ Check the live enclave yourself at **[Verify Malibu's TEE](https://malibu.tech/v
 **What is live and what the verifiers check:**
 - **Live on Intel TDX:** `api.malibu.tech` runs in an Intel TDX VM (dstack 0.6.7).
 - **Quote checks:** `/verify/` and `malibu-verify tee` verify Intel TDX v4/v5 quotes against Intel DCAP offline: the ECDSA-P256 quote signature, the PCK certificate chain to a pinned Intel SGX Root CA, Intel's TD Quoting Enclave identity, and the TD policy (not a debug or migratable TD, no reserved TD-under-debug attribute bits, an Intel-signed TDX module with zero SEAM attributes). They check the constant-time `report_data` binding (`SHA256(ohttp-keys) || confinement_hash`).
-- **Pins:** `/verify/` publishes reference MRTD, RTMR0 to RTMR2 and confinement hash values and pins them on every live check. RTMR3 changes with every deploy, so `/verify/` replays the dstack event log to the quoted RTMR3 instead, reads the measured `compose_hash` and rebuilds the dstack v3 `MRCONFIGID` from the same values.
+- **Pins:** `/verify/` publishes reference MRTD, RTMR0 to RTMR2 and confinement hash values and pins them on every live check. tee-router writes the confinement hash into `report_data` itself, so it is only as trustworthy as the release measured in RTMR3. RTMR3 changes with every deploy, so `/verify/` replays the dstack event log to the quoted RTMR3 instead, reads the measured `compose_hash` and rebuilds the dstack v3 `MRCONFIGID` from the same values.
 - **Not checked yet:** TCB level and PCK revocation (`tcb_status: not_evaluated`). With RTMR3 unpinned, the CLI reports `PARTIAL`; `/verify/` shows exactly which limitation applies. The DCAP-capable CLI is build-from-source until the next verifier release.
 </Note>
 

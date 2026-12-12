@@ -667,10 +667,14 @@ export async function verifyEventLog(eventLogInput, measurements) {
   // Values are trusted only when the replay and the digests both hold.
   if (!replayOK || !digestsOK) return result();
 
+  // dstack records its boot values before "system-ready"; a value event after
+  // it (or twice) is not one dstack measured at launch, so it is refused.
+  const readyAt = runtime.findIndex((e) => e.event === 'system-ready');
   const single = (name) => {
-    const found = runtime.filter((e) => e.event === name);
+    const found = runtime.map((e, i) => [e, i]).filter(([e]) => e.event === name);
     if (found.length > 1) return { error: `event log has ${found.length} "${name}" events` };
-    return { value: found.length ? found[0].event_payload : undefined };
+    if (found.length && readyAt !== -1 && found[0][1] > readyAt) return { error: `"${name}" event comes after system-ready` };
+    return { value: found.length ? found[0][0].event_payload : undefined };
   };
 
   const compose = single('compose-hash');
@@ -690,9 +694,9 @@ export async function verifyEventLog(eventLogInput, measurements) {
     else values[key] = v.value || '';
   }
   const epoch = single('app-epoch');
-  if (epoch.value && isLowerHex(epoch.value, 4)) {
-    values.app_epoch = new DataView(hexToBytes(epoch.value).buffer).getUint32(0, true);
-  }
+  if (epoch.error) fail('event_log_values', epoch.error);
+  else if (epoch.value && !isLowerHex(epoch.value, 4)) fail('event_log_values', 'app-epoch event is not 4 bytes');
+  else if (epoch.value) values.app_epoch = new DataView(hexToBytes(epoch.value).buffer).getUint32(0, true);
   const kp = single('key-provider');
   if (kp.error) fail('event_log_values', kp.error);
   else if (kp.value) {

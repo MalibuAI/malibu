@@ -12,7 +12,9 @@ import {
   MALIBU_CORE_REPO,
   MALIBU_COMPOSE_PATH,
 } from './tee-reference.mjs';
-import { summarizeVerification, limitationLines } from './verify-summary.mjs';
+import { summarizeVerification, limitationLines, BADGE } from './verify-summary.mjs';
+
+const BADGE_FAILED = BADGE.FAILED;
 
 const GITHUB_REPO_PREFIX = `https://github.com/${MALIBU_CORE_REPO}/`;
 const API_ORIGIN = 'https://api.malibu.tech';
@@ -226,6 +228,11 @@ async function loadLiveAttestation() {
   setBadge(badgeEl, ['VERIFYING', 'is-pending']);
   live = null;
   if (loadBtn) loadBtn.disabled = true;
+  // Clear the previous run so stale values never sit next to a new badge.
+  if (summaryEl) summaryEl.textContent = 'Fetching and verifying the live quote.';
+  if (fieldsEl) fieldsEl.replaceChildren();
+  if (checksEl) checksEl.replaceChildren();
+  updateLiveReleaseIdentity(null, 'Waiting for the live quote');
 
   let fetched;
   try {
@@ -244,7 +251,15 @@ async function loadLiveAttestation() {
   }
 
   const pins = readStaticPins();
-  const { result, eventLog, bundle } = await verifyAll(fetched.keys, fetched.bundle, pinOptions(pins));
+  let verified;
+  try {
+    verified = await verifyAll(fetched.keys, fetched.bundle, pinOptions(pins));
+  } catch (err) {
+    setBadge(badgeEl, BADGE_FAILED);
+    if (summaryEl) summaryEl.textContent = `Verification failed: ${err?.message || err}`;
+    return;
+  }
+  const { result, eventLog, bundle } = verified;
   live = { ...fetched, bundleBytes: fetched.bundle, result, eventLog, bundle, pins };
 
   if (checkedEl) checkedEl.textContent = `Checked ${new Date(fetched.checkedAt).toLocaleString()} · bytes ${sourceText(fetched)}`;
@@ -323,7 +338,7 @@ async function loadReleaseProvenance() {
       if (data.compose_commit_date) parts.push(`updated ${new Date(data.compose_commit_date).toLocaleDateString()}`);
       metaEl.textContent = parts.join(' · ');
     }
-    if (cmdEl) cmdEl.textContent = buildVerifyAppComposeCommand(data.compose_commit_sha);
+    if (cmdEl) cmdEl.textContent = buildVerifyAppComposeCommand();
 
     const rows = [
       [
@@ -429,7 +444,9 @@ function wireManualVerifier() {
       outEl.replaceChildren(makeCheckRow(false, 'ohttp_keys_hex', 'Paste the hex bytes of /.well-known/hpke-keys'));
       return;
     }
-    const val = (id) => document.getElementById(id)?.value || '';
+    const val = (id) => (document.getElementById(id)?.value || '').trim().toLowerCase();
+    const pagePins = readStaticPins();
+    const customPins = PIN_INPUTS.some(([id, key]) => val(id) && val(id) !== pagePins[key]) || Boolean(val('manual-expected-rtmr3'));
     // The pasted text is parsed strictly by verifyAttestationBundle (bundle_format).
     const { result, eventLog } = await verifyAll(keysBytes, bundleInput.value, {
       expectedConfinementHash: val('manual-expected-conf'),
@@ -439,7 +456,7 @@ function wireManualVerifier() {
       requireRAMOnlyKey: true,
     });
     renderChecks(outEl, [...result.checks, ...(eventLog?.checks || [])]);
-    const [text, cls] = summarizeVerification(result, eventLog);
+    const [text, cls] = summarizeVerification(result, eventLog, { customPins });
     outEl.prepend(makeEl('div', `verify-badge ${cls}`, text));
     for (const line of limitationLines(result, eventLog)) outEl.appendChild(makeEl('p', 'verify-note', line));
   });

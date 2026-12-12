@@ -489,7 +489,7 @@ test('event log replays to the DCAP-verified RTMR0-3 and yields the real compose
 });
 
 test('event log tampering fails: payload, digest, duplicate compose-hash, MRCONFIGID and unverified measurements', async () => {
-  const { verifyEventLog } = await import('../src/verify-tee.mjs');
+  const { verifyEventLog, replayEventLog } = await import('../src/verify-tee.mjs');
   const fx = await liveFixture();
   const res = await verifyLive(fx);
   const events = JSON.parse(fx.bundle.event_log);
@@ -508,6 +508,19 @@ test('event log tampering fails: payload, digest, duplicate compose-hash, MRCONF
   const forgedRes = await verifyEventLog(JSON.stringify(forged), res.tdx_measurements);
   assert.ok(failed(forgedRes, 'event_log_replay_rtmr3'));
   assert.equal(forgedRes.compose_hash, undefined);
+
+  // A value event after system-ready, or a second app-epoch, is refused.
+  const ready = events.findIndex((e) => e.event === 'system-ready');
+  const late = structuredClone(events);
+  const [moved] = late.splice(idx, 1);
+  late.splice(ready, 0, moved); // compose-hash now sits after system-ready
+  const lateRes = await verifyEventLog(JSON.stringify(late), (await (async () => {
+    const r = await replayEventLog(late.map((e) => ({ ...e })));
+    return { ...res.tdx_measurements, rtmr0: r[0], rtmr1: r[1], rtmr2: r[2], rtmr3: r[3] };
+  })()));
+  assert.ok(failed(lateRes, 'event_log_values') || failed(lateRes, 'event_log_compose_hash'));
+  assert.ok(!lateRes.compose_hash);
+  assert.equal(lateRes.valid, false);
 
   // Wrong MRCONFIGID.
   const wrongMR = { ...res.tdx_measurements, mrconfigid: `03${'11'.repeat(32)}${'0'.repeat(30)}` };
@@ -560,7 +573,11 @@ test('badge and limitation text match what was actually verified', async () => {
   const ev = await verifyEventLog(fx.bundle.event_log, res.tdx_measurements);
   assert.deepEqual(summarizeVerification(res, ev), BADGE.PINS_VERIFIED);
   const lines = limitationLines(res, ev).join(' ');
-  assert.match(lines, /Only RTMR3 is unpinned/);
+  assert.match(lines, /RTMR3 is unpinned because it changes with every deploy, so this check alone does not show which app is running/);
+  assert.match(lines, /confinement hash is reported by the app itself/);
+  // The pinned-but-release-unchecked state is never the green pass style.
+  assert.notEqual(BADGE.PINS_VERIFIED[1], 'is-pass');
+  assert.deepEqual(summarizeVerification(res, ev, { customPins: true }), BADGE.CUSTOM_PINS_VERIFIED);
   assert.doesNotMatch(lines, /not matched against reference values/);
   for (const [text] of Object.values(BADGE)) assert.doesNotMatch(text, /[—–]/);
 
@@ -584,6 +601,12 @@ test('CLI and compose commands are runnable as printed', async () => {
   assert.doesNotMatch(cli, /\.\/malibu-verify/);
   assert.doesNotMatch(buildCliVerifyCommand({ mrtd: 'x; rm -rf /' }), /rm -rf/);
   assert.match(buildVerifyAppComposeCommand(null), /--target prod$/);
+  const fs = await import('node:fs');
+  const js = fs.readFileSync(new URL('../src/verify-page.mjs', import.meta.url), 'utf8');
+  // The page never guesses the deployed commit: verify_app_compose.py lists candidates.
+  assert.match(js, /buildVerifyAppComposeCommand\(\)/);
+  const html = fs.readFileSync(new URL('../verify/index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(html, /8090/);
 });
 
 test('/verify/ auto-pins live checks, dedupes fetches and tries api.malibu.tech first', async () => {

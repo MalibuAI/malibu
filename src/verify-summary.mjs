@@ -8,7 +8,9 @@ export const STATIC_PIN_CHECKS = ['expected_mrtd', 'expected_rtmr0', 'expected_r
 
 export const BADGE = Object.freeze({
   VERIFIED: ['VERIFIED', 'is-pass'],
-  PINS_VERIFIED: ['DCAP + PINS VERIFIED · TCB UNCHECKED', 'is-pass'],
+  // Hardware and OS pinned, release (RTMR3 / compose_hash) and TCB not: neutral, not green.
+  PINS_VERIFIED: ['DCAP + PINS VERIFIED · RELEASE UNPINNED', 'is-info'],
+  CUSTOM_PINS_VERIFIED: ['DCAP + YOUR PINS VERIFIED · RELEASE UNPINNED', 'is-info'],
   LIMITED: ['PASSED WITH LIMITATIONS', 'is-warn'],
   FAILED: ['VERIFICATION FAILED', 'is-fail'],
 });
@@ -24,13 +26,16 @@ export function staticPinsPassed(result) {
 
 /**
  * Picks the badge. eventLog is verifyEventLog's result, or null when the
- * bundle carried no event log.
+ * bundle carried no event log. customPins marks pins typed by the user rather
+ * than the ones built into the page.
  */
-export function summarizeVerification(result, eventLog) {
+export function summarizeVerification(result, eventLog, { customPins = false } = {}) {
   if (!result?.valid || (eventLog && !eventLog.valid)) return BADGE.FAILED;
   if (result.status === 'VALID') return BADGE.VERIFIED;
   const onlyKnownGaps = (result.limitations || []).every((l) => l === 'code_identity_not_pinned' || l === 'tcb_not_evaluated');
-  if (result.quote_signature_verified && staticPinsPassed(result) && eventLog?.valid && onlyKnownGaps) return BADGE.PINS_VERIFIED;
+  if (result.quote_signature_verified && staticPinsPassed(result) && eventLog?.valid && onlyKnownGaps) {
+    return customPins ? BADGE.CUSTOM_PINS_VERIFIED : BADGE.PINS_VERIFIED;
+  }
   return BADGE.LIMITED;
 }
 
@@ -43,7 +48,7 @@ export function limitationLines(result, eventLog) {
     } else if (l === 'code_identity_not_pinned') {
       const hwPinned = ['expected_mrtd', 'expected_rtmr0', 'expected_rtmr1', 'expected_rtmr2'].every((n) => passed(result, n));
       if (hwPinned && eventLog?.valid) {
-        lines.push('Only RTMR3 is unpinned, because it changes with every deploy. MRTD and RTMR0 to RTMR2 matched the pins on this page, and the event log replays to the quoted RTMR3. Check the compose_hash it measures against reviewed source with verify_app_compose.py.');
+        lines.push('RTMR3 is unpinned because it changes with every deploy, so this check alone does not show which app is running. MRTD and RTMR0 to RTMR2 matched the pins, and the event log replays to the quoted RTMR3. The confinement hash is reported by the app itself and is only as trustworthy as the release, so check the compose_hash RTMR3 measures against reviewed source with verify_app_compose.py.');
       } else if (hwPinned) {
         lines.push('Only RTMR3 is unpinned. MRTD and RTMR0 to RTMR2 matched the pins on this page.');
       } else {

@@ -27,6 +27,7 @@ body.verify-body {
 .verify-badge { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; padding: 6px 12px; border-radius: 9999px; border: 1px solid transparent; }
 .verify-badge.is-pass { background: rgba(52, 211, 153, 0.14); color: #6EE7B7; border-color: rgba(52, 211, 153, 0.35); }
 .verify-badge.is-fail { background: rgba(247, 107, 87, 0.16); color: #FCA5A5; border-color: rgba(247, 107, 87, 0.4); }
+.verify-badge.is-info { background: rgba(250, 251, 255, 0.08); color: #FAFBFF; border-color: rgba(250, 251, 255, 0.35); }
 .verify-badge.is-warn, .verify-badge.is-pending { background: rgba(255, 198, 41, 0.14); color: #FFC629; border-color: rgba(255, 198, 41, 0.35); }
 .verify-summary { color: rgba(250, 251, 255, 0.82); font-size: 15px; line-height: 1.55; margin: 0 0 18px; }
 .verify-kv-grid { display: grid; gap: 10px; margin-bottom: 18px; }
