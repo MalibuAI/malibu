@@ -23,6 +23,16 @@ Call Malibu at `https://api.malibu.tech/v1` with any OpenAI or Anthropic SDK. Si
 
 You can also mint a headless key programmatically with x402 (`POST /v1/balance/account`), or point a coding agent at [https://get.malibu.tech/skill.md](https://get.malibu.tech/skill.md) to configure your SDK. See [Agent-readable onboarding](/getting-started/agent-onboarding).
 
+## Per-key safety controls
+
+Manage per-key spending limits, model allowlists, and alert webhooks in [malibu.tech/console/keys/](https://malibu.tech/console/keys/) or via `GET /v1/keys` and `PATCH /v1/keys/{key_id}`:
+
+* **Spending budgets & UTC reset windows:** Cap a key's total spend (`none`) or set automatic UTC rollovers (`daily`, `weekly`, `monthly`). Over-budget calls fail with `403 key_budget_exceeded`.
+* **Canonical model allowlists (`allowed_models`):** Restrict a key to up to 50 canonical public model IDs. Disallowed models fail with `403 model_not_allowed_for_key`.
+* **Spend-alert webhooks:** Configure an HTTPS webhook on port 443 with percentage thresholds (`1` to `100`) and a one-time HMAC signing secret delivered when configured or rotated.
+
+Restricted keys cannot raise their own limits, inspect other keys' activity, or revoke other keys on the account.
+
 ## First request
 
 Malibu routes uncensored, TEE, frontier, and Apple Silicon models. Call `client.models.list()` (`GET /v1/models`) to inspect live callable IDs.
