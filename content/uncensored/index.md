@@ -17,6 +17,12 @@ Teams building defensive security tooling, mature interactive fiction, complianc
 
 Instead of hiding routing mechanics or locking credits behind expiring monthly subscriptions, every model on Malibu publishes exact per-million-token rates, cached input discounts, context windows, and its hardware execution tier directly in our catalog and machine-readable pricing feeds.
 
+## Try an Uncensored Model Without Signup
+
+Send a test prompt directly to Malibu's non-TEE Apple Silicon pool below before creating an account or funding credits. When free daily demo turns run out, mint an API key for 1,000,000 free tokens per day or upgrade to confidential TEE weights.
+
+<!--live:instant-try-->
+
 ## Live Uncensored Models & Pricing
 
 The table below updates during every site build from live router state and published rate cards. Click any model name to inspect its full parameter specs, code snippets, cached pricing, and live availability.
