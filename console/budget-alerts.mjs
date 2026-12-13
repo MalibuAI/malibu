@@ -112,7 +112,7 @@ export function normalizeKeyControls(key) {
     ? key.allowed_models.map((m) => String(m || '').trim()).filter(Boolean)
     : [];
   const rawHook = typeof key?.spend_alert_webhook_url === 'string' ? key.spend_alert_webhook_url.trim() : '';
-  const webhookMasked = rawHook.includes('…');
+  const webhookMasked = rawHook.includes('…') || rawHook.includes('...') || rawHook.includes('***');
   const thresholdsPct = Array.isArray(key?.spend_alert_thresholds_pct)
     ? [...new Set(
       key.spend_alert_thresholds_pct

@@ -572,6 +572,9 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
         });
       });
       el.querySelectorAll('[data-models-filter]').forEach((input) => {
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') e.preventDefault();
+        });
         input.addEventListener('input', () => {
           const id = input.dataset.modelsFilter;
           const q = input.value.trim().toLowerCase();

@@ -541,6 +541,9 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
       if (disposed || gen !== loadGeneration) return;
       loadingMore = false;
       if (isInvalidLocalCredential(e?.status, e?.body)) {
+        hasMore = false;
+        nextCursor = '';
+        paginationEl.hidden = true;
         if (saveKey('')) {
           onAuthChanged?.();
           load();
