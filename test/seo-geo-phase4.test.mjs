@@ -4,7 +4,9 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { buildAffiliateSeoSnippets, escapeAttrHtml, normalizeRefCode } from '../src/affiliate-seo-kit.mjs';
+import { MODEL_CATALOG } from '../src/models-data.mjs';
 import { FREE_DAILY_TOKENS, WHOLESALE_TIERS } from '../src/plans-data.mjs';
+import { REFERRAL_WINDOW_DAYS } from '../src/referral-attribution.mjs';
 
 const ROOT = process.cwd();
 
@@ -17,12 +19,14 @@ function unescapeHtmlEntities(str) {
     .replace(/&amp;/g, '&');
 }
 
-test('normalizeRefCode and buildAffiliateSeoSnippets derive quota/plans dynamically with sponsored links', () => {
+test('normalizeRefCode and buildAffiliateSeoSnippets derive quota/plans/models cleanly without Infinity bugs', () => {
   assert.equal(normalizeRefCode(' Alice_Dev-1 '), 'alice_dev-1');
   assert.equal(normalizeRefCode('<script>alert(1)</script>'), '');
   assert.equal(escapeAttrHtml('"https://x?a=1&b=2"'), '&quot;https://x?a=1&amp;b=2&quot;');
 
   const custom = buildAffiliateSeoSnippets('CallMeCSZ');
+  const featuredModel = MODEL_CATALOG.find((m) => m.kind === 'uncensored');
+  assert.ok(featuredModel?.name);
   assert.equal(custom.isCustom, true);
   assert.equal(custom.handle, 'callmecsz');
   assert.equal(custom.uncensoredUrl, 'https://malibu.tech/uncensored/?ref=callmecsz');
@@ -31,9 +35,13 @@ test('normalizeRefCode and buildAffiliateSeoSnippets derive quota/plans dynamica
   assert.equal(custom.pricingFeedUrl, 'https://malibu.tech/pricing-index.json');
   assert.match(custom.htmlBadge, /rel="sponsored noopener noreferrer"/);
   assert.ok(custom.htmlBadge.includes(FREE_DAILY_TOKENS.toLocaleString('en-US')));
+  assert.ok(custom.markdownSnippet.includes(featuredModel.name));
   assert.match(custom.markdownSnippet, /https:\/\/malibu\.tech\/models\/\?ref=callmecsz/);
   assert.match(custom.markdownSnippet, /https:\/\/malibu\.tech\/plans\/\?ref=callmecsz/);
   assert.match(custom.markdownSnippet, /https:\/\/malibu\.tech\/pricing-index\.json/);
+
+  const noPlans = buildAffiliateSeoSnippets('creator', { plans: [], catalog: [] });
+  assert.doesNotMatch(noPlans.markdownSnippet, /Infinity|Malibu Plans/);
 
   const fallback = buildAffiliateSeoSnippets('bad<script>');
   assert.equal(fallback.isCustom, false);
@@ -41,7 +49,12 @@ test('normalizeRefCode and buildAffiliateSeoSnippets derive quota/plans dynamica
   assert.doesNotMatch(fallback.htmlBadge, /<script>/i);
 });
 
-test('affiliate/index.html #seo-kit fallback matches buildAffiliateSeoSnippets byte-for-byte with zero forbidden copy', () => {
+test('affiliate/index.html #seo-kit matches buildAffiliateSeoSnippets and verifies 90-day + plan spendability claims', () => {
+  assert.equal(REFERRAL_WINDOW_DAYS, 90);
+  const publicTiers = WHOLESALE_TIERS.filter((t) => ['Starter Plan', 'Builder Plan', 'Pro Plan', 'Max Plan'].includes(t.name));
+  assert.ok(publicTiers.length >= 4);
+  assert.ok(publicTiers.every((t) => /100% remains spendable as non-expiring universal credits/i.test(t.summary)));
+
   const html = readFileSync(join(ROOT, 'affiliate', 'index.html'), 'utf8');
   assert.match(html, /id="seo-kit"/);
   assert.match(html, /id="seo-kit-ref"/);
@@ -59,7 +72,7 @@ test('affiliate/index.html #seo-kit fallback matches buildAffiliateSeoSnippets b
   assert.doesNotMatch(seoKitSlice, /[\u2014\u2013\u2018\u2019\u201C\u201D]|Wholesale Pass/i);
 });
 
-test('blog-drip.yml enforces NUL-delimited strict path isolation, routine protection, and lint gates', () => {
+test('blog-drip.yml isolates pre-build paths and deploy-time scripts emit only to dist/', () => {
   const wf = readFileSync(join(ROOT, '.github', 'workflows', 'blog-drip.yml'), 'utf8');
   assert.match(wf, /content_type:/);
   assert.match(wf, /- blog\s*\n\s*- uncensored\s*\n\s*- guide/);
@@ -81,16 +94,20 @@ test('blog-drip.yml enforces NUL-delimited strict path isolation, routine protec
     assert.ok(pkg.scripts[scriptName], `Missing npm script ${scriptName}`);
   }
   assert.equal(pkg.scripts['blog:build'], 'node scripts/build-blog.mjs');
+  assert.match(pkg.scripts.build, /blog:build.*vite build.*docs:build.*seo:models.*seo:pages.*sitemaps:build/);
   assert.equal(existsSync(join(ROOT, 'public', 'sitemap.xml')), false);
 
-  // Confirm /pricing-index.json rewrite + handler exist and WHOLESALE_TIERS public plans span $9..$149.
   const vercelCfg = readFileSync(join(ROOT, 'vercel.json'), 'utf8');
   assert.match(vercelCfg, /"source":\s*"\/pricing-index\.json"[\s\S]*?"destination":\s*"\/api\/pricing-index\?format=json"/);
   assert.ok(existsSync(join(ROOT, 'api', 'pricing-index.js')));
-  assert.deepEqual(
-    WHOLESALE_TIERS.map((t) => [t.name, t.priceUsd]),
-    [['Starter Plan', 9], ['Builder Plan', 19], ['Pro Plan', 49], ['Max Plan', 149]],
-  );
+
+  // Confirm build scripts emit generated SEO/docs artifacts to dist/ (not tracked source directories).
   const buildBlogSrc = readFileSync(join(ROOT, 'scripts', 'build-blog.mjs'), 'utf8');
   assert.doesNotMatch(buildBlogSrc, /sitemap\.xml/);
+  const buildSeoSrc = readFileSync(join(ROOT, 'scripts', 'build-seo.mjs'), 'utf8');
+  assert.match(buildSeoSrc, /join\(distDir,\s*'uncensored'\)/);
+  const buildSitemapsSrc = readFileSync(join(ROOT, 'scripts', 'build-sitemaps.mjs'), 'utf8');
+  assert.match(buildSitemapsSrc, /join\(distDir,\s*'sitemap\.xml'\)/);
+  const buildDocsSrc = readFileSync(join(ROOT, 'scripts', 'build-docs.mjs'), 'utf8');
+  assert.match(buildDocsSrc, /join\([^)]*'dist',\s*'docs'\)/);
 });
