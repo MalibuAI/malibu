@@ -19,6 +19,7 @@ assets.
 - `docs/` - public docs source.
 - `docs-internal/` - internal docs that must not leak into public copy.
 - `blog/` - generated blog pages plus `blog/posts/*.md` source posts.
+- `content/` - Markdown SEO pages (e.g. `content/uncensored/*.md` with single-line JSON `faq`/`related` frontmatter and `<!--live:...-->` tokens) compiled into `dist/` at build time by `scripts/build-seo.mjs` and validated by `npm run seo:lint`.
 - `scripts/` - build, blog, docs, referral, and validation scripts.
 - `test/` - Node test files.
 - `public/` - public static assets.
@@ -52,6 +53,7 @@ npm test                # node --test test/*.test.mjs
 npm run blog:build      # regenerate blog pages, sitemap, and feed
 npm run blog:lint       # validate blog content
 npm run blog:stats      # live Malibu network numbers for blog claims
+npm run seo:lint        # validate content/uncensored/*.md frontmatter, links, and copy
 npm run docs:validate   # validate docs claims
 npm run preview         # local preview server on 127.0.0.1
 ```

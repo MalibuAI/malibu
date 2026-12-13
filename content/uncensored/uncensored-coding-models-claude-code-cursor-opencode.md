@@ -1,43 +1,47 @@
 ---
 title: Uncensored Coding Models for Claude Code, Cursor, and OpenCode
-description: Wire Cursor, OpenCode, and Claude Code to Malibu uncensored coding models. Compare Qwen3 Coder, DeepSeek V4 Flash Abliterated, and GLM 5.3 endpoints and token pricing.
-directAnswer: Point Cursor and OpenCode at https://api.malibu.tech/v1 (the OpenAI-compatible base URL) and set Claude Code ANTHROPIC_BASE_URL to https://api.malibu.tech, then pick an uncensored coding model such as Qwen3 Coder 30B A3B Instruct, DeepSeek V4 Flash Abliterated, or GLM 5.3 Flash Uncensored with your mp_ key.
+description: Wire Cursor, OpenCode, and Claude Code to uncensored coding models on Malibu. Compare live endpoints, verified model IDs, and TEE options.
+directAnswer: Point Cursor and OpenCode at https://api.malibu.tech/v1 (OpenAI Chat Completions) and set Claude Code ANTHROPIC_BASE_URL to https://api.malibu.tech, then authenticate with your mp_ key and select a live uncensored route such as deepseek-v4.1-flash-uncensored or glm-5.3-flash-uncensored.
 updated: 2026-12-13
 verifiedAt: 2026-12-13
 breadcrumb: Uncensored Coding
 ctaLabel: Create free API key
 ctaHref: /console/keys/
-faq: [{"q":"Can Cursor use uncensored coding models from Malibu?","a":"Yes. In Cursor Settings > Models, enable the OpenAI API key and override the base URL to https://api.malibu.tech/v1, then add a model ID such as qwen3-coder-30b-a3b-instruct or deepseek-v4-flash-abliterated. Your Malibu mp_ key authenticates every request."},{"q":"What base URL does Claude Code use with Malibu?","a":"Claude Code speaks the Anthropic Messages API, so set ANTHROPIC_BASE_URL to https://api.malibu.tech with no /v1 suffix. Keep ANTHROPIC_AUTH_TOKEN set to your mp_ key and choose a catalog model ID for ANTHROPIC_MODEL."},{"q":"Which uncensored model is cheapest for coding agents?","a":"MiniMax M3.1 Flash Abliterated is the lowest-cost uncensored route at $0.068 input and $0.136 output per 1M tokens. Qwen3 Coder 30B A3B Instruct costs $0.1175 and $0.235 and is tuned for tool calls and file edits."},{"q":"Do I need separate API keys for Cursor, OpenCode, and Claude Code?","a":"No. One Malibu mp_ key works across all three clients. Create additional keys only when you want separate spend tracking or rotation."}]
-related: [{"href":"/uncensored/","title":"Uncensored Hub","description":"Browse uncensored and abliterated model routes and test them in the browser."},{"href":"/models/","title":"Models & Pricing","description":"Full rate card for coding, chat, and abliterated weights."},{"href":"/verify/","title":"TEE Verification Center","description":"Inspect attestation quotes and confidential compute proofs."},{"href":"/plans/","title":"Malibu Plans","description":"Compare token allowances across Starter, Builder, Pro, and Max."}]
+faq: [{"q":"Can Cursor use uncensored coding models from Malibu?","a":"Yes. In Cursor Settings > Models, enable the OpenAI API key, set the base URL override to https://api.malibu.tech/v1, and add a live catalog model ID such as deepseek-v4.1-flash-uncensored or glm-5.3-flash-uncensored authenticated with your Malibu mp_ key."},{"q":"What base URL does Claude Code use with Malibu?","a":"Claude Code speaks the Anthropic Messages API, so set ANTHROPIC_BASE_URL to https://api.malibu.tech with no /v1 suffix. Keep ANTHROPIC_AUTH_TOKEN set to your mp_ key and choose a live catalog model ID for ANTHROPIC_MODEL."},{"q":"Where can I check current token pricing for uncensored coding routes?","a":"Live per-token rates for every served model ID appear in the Live Models & Pricing table on this page and on /models/, pulled directly from the active rate card at build time."},{"q":"Do I need separate API keys for Cursor, OpenCode, and Claude Code?","a":"No. One Malibu mp_ key works across all three clients. Create additional keys only when you want separate spend tracking or key rotation."}]
+related: [{"href":"/uncensored/","title":"Uncensored Hub","description":"Browse uncensored and abliterated model routes and test them in the browser."},{"href":"/models/","title":"Models & Pricing","description":"Full live rate card for coding, chat, and uncensored weights."},{"href":"/docs/guides/openai-sdk","title":"OpenAI & Agent SDK Guide","description":"Base URLs, headers, and streaming examples for coding tools."},{"href":"/verify/","title":"TEE Verification Center","description":"Inspect attestation quotes and confidential compute proofs."}]
 ---
 
 # Uncensored Coding Models for Claude Code, Cursor, and OpenCode
 
-Coding agents work best when the model follows repository conventions and finishes ordinary engineering tasks. A refactor that touches authentication, a fuzz harness, or a migration script can trip refusal filters on hosted chat models. Uncensored and abliterated weights keep the agent focused on the diff. Malibu exposes those weights through two API surfaces, so one mp_ key can drive Cursor, OpenCode, and Claude Code.
+Coding agents work best when the underlying weights follow repository conventions and finish normal engineering tasks cleanly. A refactor that touches authentication code, a fuzz harness, a scraper, or a migration script can trip strict refusal filters on consumer chat endpoints. Uncensored and abliterated weights keep the coding loop focused on your diff. Malibu serves those routes across two compatible protocols so one `mp_` key can drive Cursor, OpenCode, and Claude Code side by side.
 
 ## Two base URLs, one key
 
-Malibu speaks two protocols. Cursor, OpenCode, and OpenAI SDKs use the OpenAI-compatible Chat Completions base URL at https://api.malibu.tech/v1. Claude Code uses the Anthropic Messages API base URL at https://api.malibu.tech, with no /v1 suffix. Mixing the two is the most common setup error: a /v1 path on the Anthropic base URL will fail, and a missing /v1 on the OpenAI base URL returns 404s.
+Malibu exposes two API wire surfaces on the same host. Cursor, OpenCode, and OpenAI SDK integrations connect to the OpenAI-compatible Chat Completions base URL at `https://api.malibu.tech/v1`. Claude Code connects to the Anthropic Messages API base URL at `https://api.malibu.tech`, without the `/v1` suffix. Mixing those base URLs is the most common configuration mistake: adding `/v1` onto `ANTHROPIC_BASE_URL` breaks Messages requests, while omitting `/v1` from an OpenAI client returns 404 errors.
 
 | Client | Protocol | Base URL | Auth |
 | --- | --- | --- | --- |
-| Cursor | OpenAI Chat Completions | https://api.malibu.tech/v1 | mp_ key |
-| OpenCode | OpenAI Chat Completions | https://api.malibu.tech/v1 | mp_ key |
-| Claude Code | Anthropic Messages | https://api.malibu.tech | mp_ key |
+| Cursor | OpenAI Chat Completions | https://api.malibu.tech/v1 | `mp_` key |
+| OpenCode | OpenAI Chat Completions | https://api.malibu.tech/v1 | `mp_` key |
+| Claude Code | Anthropic Messages | https://api.malibu.tech | `mp_` key |
 
-## Which uncensored models fit coding agents
+## Picking live uncensored weights for coding
 
-Qwen3 Coder 30B A3B Instruct is the default recommendation for agentic editing. It is instruction tuned for tool calls and multi-file edits, and at $0.1175 input and $0.235 output per 1M tokens it stays affordable across an entire workday. DeepSeek V4 Flash Abliterated at $0.096/$0.22 is a good second route for debugging and security review, where refusal behavior can interrupt analysis of legacy code. GLM 5.3 Flash Uncensored at $0.096/$0.32 offers a different generation style for patch proposals and review comments. MiniMax M3.1 Flash Abliterated at $0.068/$0.136 is the lowest-cost entry for high-volume lint fixes, test scaffolding, and repetitive refactors.
+Every coding agent needs reliable tool-calling output, clear diff formatting, and enough context budget to keep source files and test output in view. Instead of hardcoding static model rankings or token prices here, compare the live rate card below and match the catalog ID to your session goals:
 
-Qwen2.5 Coder 32B Instruct at $0.425/$0.85 is the premium code model in the catalog. Use it for architecture planning or complicated migrations where the extra spend is justified. For most agent loops, the 30B A3B model has the better cost profile.
+- **`deepseek-v4.1-flash-uncensored`**: Fast long-context general and debugging route suited to multi-file edits, shell automation, and security reviews.
+- **`glm-5.3-flash-uncensored`**: Alternate uncensored family with strong instruction following for patch proposals, repository migrations, and code review comments, also testable in the [browser demo](/uncensored/#instant-try).
+- **`qwen-4-35b-uncensored`**: Balanced dialogue and structured formatting across multi-turn agent loops and specification-heavy tasks.
+- **`kimi-k3.1-pro-uncensored`**: Higher-capacity reasoning option when tackling complex architectural changes or cross-module refactors.
+- **`deepseek-v4.1-flash-uncensored-tee`**: Hardware-isolated enclave route for proprietary source code that requires verifiable Intel TDX execution.
 
 ## Cursor setup
 
-Open Cursor Settings, go to Models, and add a custom OpenAI API key. Enable the base URL override and enter https://api.malibu.tech/v1. Paste your Malibu mp_ key, then add the model ID you want, for example qwen3-coder-30b-a3b-instruct or deepseek-v4-flash-abliterated. Disable models you do not plan to call so the picker stays short.
+Open Cursor Settings, navigate to Models, and add your custom API key. Turn on the OpenAI base URL override and enter `https://api.malibu.tech/v1`. Paste your Malibu `mp_` key, then add exact live catalog IDs such as `deepseek-v4.1-flash-uncensored`, `glm-5.3-flash-uncensored`, or `qwen-4-35b-uncensored`. Uncheck unused built-in entries if you want a clean model picker inside Agent and Edit modes.
 
 ## OpenCode setup
 
-OpenCode accepts an OpenAI-compatible provider block. Point baseURL at https://api.malibu.tech/v1 and keep the key in an environment variable:
+OpenCode accepts custom OpenAI-compatible providers in `opencode.json`. Set `baseURL` to `https://api.malibu.tech/v1`, read your key from an environment variable, and list the exact catalog IDs you want in your workspace:
 
 ```json
 {
@@ -50,38 +54,41 @@ OpenCode accepts an OpenAI-compatible provider block. Point baseURL at https://a
         "apiKey": "{env:MALIBU_API_KEY}"
       },
       "models": {
-        "qwen3-coder-30b-a3b-instruct": {},
-        "deepseek-v4-flash-abliterated": {}
+        "deepseek-v4.1-flash-uncensored": {},
+        "glm-5.3-flash-uncensored": {},
+        "qwen-4-35b-uncensored": {}
       }
     }
   }
 }
 ```
 
-Export MALIBU_API_KEY with your mp_ key before launching the agent. If OpenCode appends /chat/completions automatically, the /v1 base URL is correct. If your build expects the full path, use https://api.malibu.tech/v1/chat/completions instead.
+Export `MALIBU_API_KEY` with your `mp_` key in your shell before starting OpenCode. OpenCode forwards tool definitions through the standard Chat Completions schema, and you can review additional client patterns in the [OpenAI & Agent SDK guide](/docs/guides/openai-sdk).
 
 ## Claude Code setup
 
-Claude Code uses the Anthropic Messages API, so the base URL stops at the host. Set the environment variables in your shell profile or project environment:
+Claude Code uses the Anthropic Messages interface, so set `ANTHROPIC_BASE_URL` to the root API host with no trailing `/v1`:
 
 ```bash
 export ANTHROPIC_BASE_URL="https://api.malibu.tech"
 export ANTHROPIC_AUTH_TOKEN="mp_your_key"
-export ANTHROPIC_MODEL="qwen3-coder-30b-a3b-instruct"
+export ANTHROPIC_MODEL="deepseek-v4.1-flash-uncensored"
 ```
 
-Do not add /v1 to ANTHROPIC_BASE_URL. Choose a catalog model ID that fits your workload, and keep a second uncensored route available for sessions that need a different style. One key covers all three clients, so switching tools does not require a new account.
+Keep one `mp_` key across your coding tools, or mint per-machine keys on the [API keys](/console/keys/) page for cleaner usage tracking and easy revocation.
 
 ## Live Models & Pricing
 
+Rates below per 1M tokens are injected at build time from the live catalog rate card. Always check this table or the full catalog for current availability and pricing.
+
 <!--live:uncensored-table-->
 
-Usage is billed per token against Malibu Plans. Check [Malibu Plans](/plans/) for included allowances, and create a key on the [API keys](/console/keys/) page to start with the free tier.
+Usage deducts from active [Malibu Plans](/plans/) allowances or Base USDC balance, and new accounts receive the documented free daily quota from [API keys](/console/keys/).
 
 ## Verification and data handling
 
-Before sending proprietary source code, review the [privacy policy](/privacy/) and [terms](/terms/). If your workload requires confidential hardware, check the [TEE Verification Center](/verify/) for currently available TEE routes and attestation quotes before wiring a client. Keep separate keys per machine when you want clean spend tracking, and rotate any key that has been pasted into a shared configuration file.
+Removing refusal filters from model weights removes one layer of output guardrails, so keep operational guardrails in your local environment: run coding agents inside containers or isolated git worktrees, review shell commands before execution, and exclude `.env` credentials from prompt context. Before routing sensitive repositories, review the [privacy policy](/privacy/) and [terms](/terms/), and use a `-tee` model route verified through the [TEE Verification Center](/verify/) when workloads require hardware attestation.
 
 ## Related reading
 
-Browse the [uncensored hub](/uncensored/) for the full uncensored catalog and [Models & Pricing](/models/) for the complete rate card. The [API docs](/docs) cover client-specific settings, and the [TEE Verification Center](/verify/) explains how to inspect attestation data for confidential routes.
+Explore all uncensored routes on the [uncensored hub](/uncensored/), inspect full token pricing on [Models & Pricing](/models/), check integration guides in the [OpenAI & Agent SDK guide](/docs/guides/openai-sdk), and inspect attestation records at the [TEE Verification Center](/verify/).
