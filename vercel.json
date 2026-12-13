@@ -64,6 +64,13 @@
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "X-Frame-Options", "value": "DENY" }
       ]
+    },
+    {
+      "source": "/:section(models|uncensored|vs|blog)/:file(.*\\.md)",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, follow" },
+        { "key": "Content-Type", "value": "text/markdown; charset=utf-8" }
+      ]
     }
   ],
   "redirects": [
@@ -103,11 +110,24 @@
     { "source": "/network/proposal", "destination": "/network/", "permanent": true },
     { "source": "/network/proposal/", "destination": "/network/", "permanent": true },
     { "source": "/skill.md", "destination": "https://get.malibu.tech/skill.md", "permanent": true },
-    { "source": "/.well-known/skills/index.json", "destination": "https://get.malibu.tech/.well-known/skills/index.json", "permanent": true }
+    { "source": "/.well-known/skills/index.json", "destination": "https://get.malibu.tech/.well-known/skills/index.json", "permanent": true },
+    {
+      "source": "/models/:vendor(deepseek|zai-org|z-ai|moonshotai|minimaxai|meta-llama|openai|anthropic|thinkingmachines|openuncensored|cognitivecomputations|liquidai|hygaard|radixark|ricursiveai|prism-ml)/:slug",
+      "destination": "/models/:slug/",
+      "permanent": true
+    },
+    {
+      "source": "/models/:vendor(deepseek|zai-org|z-ai|moonshotai|minimaxai|meta-llama|openai|anthropic|thinkingmachines|openuncensored|cognitivecomputations|liquidai|hygaard|radixark|ricursiveai|prism-ml)/:slug/",
+      "destination": "/models/:slug/",
+      "permanent": true
+    }
   ],
   "rewrites": [
     { "source": "/j", "destination": "/j/index.html" },
     { "source": "/j/", "destination": "/j/index.html" },
+    { "source": "/pricing-index.json", "destination": "/api/pricing-index?format=json" },
+    { "source": "/pricing-index.csv", "destination": "/api/pricing-index?format=csv" },
+    { "source": "/model-health.json", "destination": "/api/model-health" },
     { "source": "/auth/:path*", "destination": "https://api.malibu.tech/auth/:path*" },
     { "source": "/api/mp/:path*", "destination": "https://api.malibu.tech/:path*" },
     { "source": "/v1/stats/:path*", "destination": "https://api.malibu.tech/v1/stats/:path*" },

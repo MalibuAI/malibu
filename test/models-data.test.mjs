@@ -190,14 +190,14 @@ test('unifiedModelMatchesFilter filters by tee, uncensored, source, modality, qu
   assert.equal(unified.filter((m) => unifiedModelMatchesFilter(m, 'all', 'hermes-4-405b')).length, 1);
 });
 
-test('renderHomeModelRows and renderModelCards expose clean /models/<slug> links and hover-copy IDs', () => {
+test('renderHomeModelRows and renderModelCards expose clean /models/<slug>/ links and hover-copy IDs', () => {
   const routability = { models: [model('mlx-community/Qwen3-8B-4bit', 1)] };
   const homeHtml = renderHomeModelRows(routability, RATE_CARD, ROUTER_STATS);
   assert.match(homeHtml, /Hermes 4 405B/);
   assert.match(homeHtml, /Qwen3 8B/);
   assert.match(homeHtml, /data-copy-id="nousresearch\/hermes-4-405b-tee"/);
-  assert.match(homeHtml, /data-model-href="\/models\/qwen3-8b"/);
-  assert.match(homeHtml, /data-model-href="\/models\/hermes-4-405b-tee"/);
+  assert.match(homeHtml, /data-model-href="\/models\/qwen3-8b\/"/);
+  assert.match(homeHtml, /data-model-href="\/models\/hermes-4-405b-tee\/"/);
   assert.doesNotMatch(homeHtml, /data-load-playground|pricing-chat-btn|pricing-api-btn/);
   assert.match(homeHtml, /NVIDIA TEE/);
 
@@ -389,7 +389,7 @@ test('pricing catalog and /models/ page surface real USD pricing without linking
   assert.match(homeRowsHtml, /\$0\.096/);
   assert.match(homeRowsHtml, /\$0\.32/);
   assert.match(homeRowsHtml, /\$0\.024/);
-  assert.match(homeRowsHtml, /data-model-href="\/models\/glm-5\.3-flash-uncensored"/);
+  assert.match(homeRowsHtml, /data-model-href="\/models\/glm-5\.3-flash-uncensored\/"/);
   assert.doesNotMatch(homeRowsHtml, /See \/v1\/rate-card|\$0 pre-beta/);
 
   const homeHtml = readFileSync(join(process.cwd(), 'index.html'), 'utf8');
@@ -397,7 +397,7 @@ test('pricing catalog and /models/ page surface real USD pricing without linking
 
   // Slug helpers + promotional strikethrough pricing
   assert.equal(modelPageSlug('zai-org/glm-5.3-flash-uncensored'), 'glm-5.3-flash-uncensored');
-  assert.equal(modelPageHref('deepseek/deepseek-v4.1-flash-uncensored'), '/models/deepseek-v4.1-flash-uncensored');
+  assert.equal(modelPageHref('deepseek/deepseek-v4.1-flash-uncensored'), '/models/deepseek-v4.1-flash-uncensored/');
   assert.equal(findCatalogItemBySlug(pricingItems, 'glm-5.3-flash-uncensored')?.id, 'glm-5.3-flash-uncensored');
   assert.equal(findCatalogItemBySlug(pricingItems, 'zai-org/glm-5.3-flash-uncensored')?.id, 'glm-5.3-flash-uncensored');
 

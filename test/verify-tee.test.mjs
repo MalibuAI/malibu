@@ -250,6 +250,7 @@ test('verify/index.html and src/verify-page.mjs reflect live Intel TDX without s
     '../src/verify-page.mjs',
     '../index.html',
     '../privacy/index.html',
+    '../terms/index.html',
     '../public/llms.txt',
     '../docs/status.mdx',
     '../docs/network/confined-zdr.mdx',

@@ -5,7 +5,6 @@
  * Source of truth:  blog/posts/<slug>.md   (frontmatter + Markdown body)
  * Generated:        blog/<slug>/index.html (one per post, a Vite input via glob)
  *                   blog/index.html         (post listing)
- *                   public/sitemap.xml      (served at /sitemap.xml)
  *                   public/blog/feed.xml    (served at /blog/feed.xml)
  *
  * Adding a post = add one Markdown file and run `npm run blog:build`.
@@ -819,41 +818,8 @@ ${footer()}
 }
 
 // ---------------------------------------------------------------------------
-// sitemap.xml + feed.xml
+// blog/feed.xml
 // ---------------------------------------------------------------------------
-
-function renderSitemap(posts) {
-  const staticRoutes = [
-    '/',
-    '/models/',
-    '/plans/',
-    '/verify/',
-    '/affiliate/',
-    '/console/',
-    '/network/',
-    '/host/',
-    '/blog/',
-    '/vs/',
-    '/vs/maple/',
-    '/vs/boundless/',
-    '/vs/venice/',
-    '/vs/cloud-apis/',
-    '/privacy/',
-    '/terms/',
-  ];
-  const urls = [
-    ...staticRoutes.map((path) => `  <url>\n    <loc>${escXml(SITE + path)}</loc>\n  </url>`),
-    ...posts.map(
-      (p) =>
-        `  <url>\n    <loc>${escXml(`${SITE}/blog/${p.slug}/`)}</loc>\n    <lastmod>${escXml(p.dateModified)}</lastmod>\n  </url>`,
-    ),
-  ];
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.join('\n')}
-</urlset>
-`;
-}
 
 function renderFeed(posts) {
   const items = posts
@@ -921,12 +887,11 @@ function main() {
   }
 
   writeFileSync(join(blogDir, 'index.html'), withBanner(renderIndex(posts)));
-  writeFileSync(join(publicDir, 'sitemap.xml'), renderSitemap(posts));
   mkdirSync(join(publicDir, 'blog'), { recursive: true });
   writeFileSync(join(publicDir, 'blog', 'feed.xml'), renderFeed(posts));
 
   console.log(
-    `build-blog: ${posts.length} post(s) → blog/<slug>/index.html, blog/index.html, sitemap.xml, blog/feed.xml`,
+    `build-blog: ${posts.length} post(s) → blog/<slug>/index.html, blog/index.html, blog/feed.xml`,
   );
 }
 

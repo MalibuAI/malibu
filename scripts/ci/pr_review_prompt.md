@@ -11,7 +11,7 @@ What to check:
 1. Apply `AGENTS.md`.
 2. Read every changed file in the diff, not just the first hunks.
 3. If a change touches `console/**`, `src/**`, `models/**`, `host/**`, or `j/**`, check pricing/model data flow through shared helpers (`src/models-data.mjs`, `console/catalog-helpers.mjs`, `console/api.js`) for XSS safety, key-redaction boundaries, TEE pricing isolation, and API parity.
-4. If a change touches `docs/**`, `docs/operations/model-catalog.mdx`, or `blog/**`, verify generated-file discipline (do not hand-edit `dist/**`, generated `blog/index.html`, `blog/<slug>/index.html`, `public/sitemap.xml`, `public/blog/feed.xml`, or auto-generated catalog sections). Regenerated output is expected when it accompanies the matching source change (for example `blog/posts/*.md` with `npm run blog:build` output); flag only generated files that change without their source or that disagree with it.
+4. If a change touches `docs/**`, `docs/operations/model-catalog.mdx`, or `blog/**`, verify generated-file discipline (do not hand-edit `dist/**`, generated `blog/index.html`, `blog/<slug>/index.html`, `public/blog/feed.xml`, or auto-generated catalog sections). Regenerated output is expected when it accompanies the matching source change (for example `blog/posts/*.md` with `npm run blog:build` output); flag only generated files that change without their source or that disagree with it.
 5. If a change touches `.github/workflows/**`, verify least-privilege `permissions`, pinned third-party action commit SHAs, safe `env:` handling of untrusted inputs, and zero execution of untrusted PR code in privileged triggers.
 
 Focus only on actionable problems introduced by the pull request:

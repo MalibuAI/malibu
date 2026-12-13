@@ -12,10 +12,12 @@
   - `glm-5.3-flash-uncensored`: $0.096 in / $0.32 out per 1M tokens.
   - `kimi-k3.1-pro-uncensored`: $0.40 in / $1.60 out per 1M tokens.
   - Frontier models including Claude, GPT, Gemini, DeepSeek V4.1, Kimi K3/K3.1, GLM 5.2/5.3, and Qwen 3/4.
-- Live availability and pricing feeds:
+- Live availability, pricing, and machine-readable GEO feeds:
+  - Full model & guide index: https://malibu.tech/llms-full.txt
   - Public rate card: https://api.malibu.tech/v1/rate-card (no key; 1,000,000 credits = $1 USD).
+  - Normalized price index: https://malibu.tech/pricing-index.json (CSV: https://malibu.tech/pricing-index.csv).
+  - Live model health & capabilities: https://malibu.tech/model-health.json (and https://api.malibu.tech/v1/models).
   - Live Apple Silicon warm pool: https://api.malibu.tech/v1/stats/models (no key).
-  - Authenticated model list: `GET https://api.malibu.tech/v1/models` (with Bearer key).
 
 ## Use it
 

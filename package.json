@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "prebuild": "node scripts/verify-referral-download.mjs",
-    "build": "npm run blog:build && vite build && npm run docs:build",
+    "build": "npm run blog:build && vite build && npm run docs:build && npm run seo:models && npm run sitemaps:build",
     "test": "node --test test/*.test.mjs",
     "test:referral": "node --test test/referral-fragment.test.mjs test/latest-release.test.mjs test/host-compatibility.test.mjs",
     "blog:build": "node scripts/build-blog.mjs",
@@ -13,6 +13,8 @@
     "blog:lint": "node scripts/blog-lint.mjs",
     "docs:build": "node scripts/build-docs.mjs",
     "docs:validate": "node scripts/validate-docs-claims.mjs",
+    "seo:models": "node scripts/build-seo-models.mjs",
+    "sitemaps:build": "node scripts/build-sitemaps.mjs",
     "catalog:sync": "node scripts/sync-verified-catalog.mjs",
     "catalog:check": "node scripts/sync-verified-catalog.mjs --check",
     "news:add": "node scripts/malibu-news.mjs add",

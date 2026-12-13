@@ -1,0 +1,626 @@
+#!/usr/bin/env node
+/**
+ * Build-time static prerenderer for Malibu model pages (/models/<slug>/),
+ * Markdown twins (/models/<slug>.md), and /llms-full.txt inside dist/.
+ *
+ * All outputs go ONLY to dist/ so git diffs stay clean and compact.
+ */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import {
+  API_BASE_URL,
+  buildPricingCatalog,
+  consoleTryHref,
+  escapeHtml,
+  macFitLabel,
+  modelFamilyBadge,
+  modelPageHref,
+  modelPageSlug,
+  renderPublicCapabilityBadgesHtml,
+  snippets,
+} from '../src/models-data.mjs';
+import { WHOLESALE_MODELS, WHOLESALE_TIERS } from '../src/plans-data.mjs';
+import {
+  formatContextWindow,
+  normalizeReasoningEfforts,
+} from '../console/catalog-helpers.mjs';
+import { loadLiveData } from './prerender-live.mjs';
+import { DOCS_EXCLUDED_TERM } from './sync-verified-catalog.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const SITE = 'https://malibu.tech';
+const MIN_CATALOG_COUNT = 15;
+const MAX_LLMS_FULL_BYTES = 100 * 1024;
+const PUBLIC_PLAN_NAMES = new Set(['Starter Plan', 'Builder Plan', 'Pro Plan', 'Max Plan']);
+const PUBLIC_PLANS = WHOLESALE_TIERS.filter((t) => PUBLIC_PLAN_NAMES.has(t.name));
+const TIER1_PLAN = PUBLIC_PLANS.find((t) => t.rateTier === 't1') || PUBLIC_PLANS[0];
+const TIER2_PLANS = PUBLIC_PLANS.filter((t) => t.rateTier === 't2');
+const PLAN_PRICE_RANGE = PUBLIC_PLANS.length
+  ? `$${Math.min(...PUBLIC_PLANS.map((t) => t.priceUsd))} to $${Math.max(...PUBLIC_PLANS.map((t) => t.priceUsd))}`
+  : '$9 to $149';
+const TIER1_LABEL = TIER1_PLAN ? `${TIER1_PLAN.name} ($${TIER1_PLAN.priceUsd} / 30d)` : 'Starter Plan';
+const TIER2_LABEL = TIER2_PLANS.length
+  ? `${TIER2_PLANS.map((t) => t.shortName).join(', ')} Plans ($${Math.min(...TIER2_PLANS.map((t) => t.priceUsd))} to $${Math.max(...TIER2_PLANS.map((t) => t.priceUsd))} / 30d)`
+  : 'Builder, Pro & Max Plans';
+// Align static SEO model pages and llms-full.txt with docs/operations/model-catalog.mdx.
+export const SEO_EXCLUDED_MODEL_RE = DOCS_EXCLUDED_TERM;
+
+const PLAN_MODEL_BY_KEY = new Map();
+for (const pm of WHOLESALE_MODELS) {
+  PLAN_MODEL_BY_KEY.set(pm.id.toLowerCase(), pm);
+  PLAN_MODEL_BY_KEY.set(pm.apiId.toLowerCase(), pm);
+}
+
+const jsonForScript = (obj) =>
+  JSON.stringify(obj, null, 2)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+
+function compactNum(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return '-';
+  if (n >= 1e9) return `${(n / 1e9).toFixed(2).replace(/\.?0+$/, '')}B`;
+  if (n >= 1e6) return `${(n / 1e6).toFixed(2).replace(/\.?0+$/, '')}M`;
+  if (n >= 1e4) return n.toLocaleString('en-US', { maximumFractionDigits: 0 });
+  return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+}
+
+function copyIconSvg() {
+  return '<span class="copy-icon-stack" aria-hidden="true">'
+    + '<svg class="icon-copy" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="9" height="9" rx="1.6"/><path d="M3 11H2.6A1.6 1.6 0 0 1 1 9.4V2.6A1.6 1.6 0 0 1 2.6 1h6.8A1.6 1.6 0 0 1 11 2.6V3"/></svg>'
+    + '<svg class="icon-check" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5L6.5 12L13 4.5"/></svg>'
+    + '</span>';
+}
+
+function renderPriceValue(current, original, extra = '') {
+  if (!current) return '<span class="pricing-price-muted">-</span>';
+  if (original) {
+    return `<s class="pricing-price-orig">${escapeHtml(original)}</s> <span class="pricing-price-sale">${escapeHtml(current)}</span>`;
+  }
+  return `<span class="${escapeHtml(extra)}">${escapeHtml(current)}</span>`;
+}
+
+function poolLabelFor(item) {
+  if (item.source === 'apple_silicon') return 'Apple Silicon MLX';
+  return item.tee ? 'NVIDIA TEE' : 'Malibu Router';
+}
+
+function statusLabelFor(item) {
+  if (item.status === 'live') return 'Live now';
+  if (item.status === 'busy') return 'Slots busy';
+  return 'Listed API rate';
+}
+
+function planMatchFor(item) {
+  const slug = modelPageSlug(item?.id || '');
+  return PLAN_MODEL_BY_KEY.get(String(item?.id || '').toLowerCase())
+    || PLAN_MODEL_BY_KEY.get(slug)
+    || null;
+}
+
+/**
+ * Selects deduplicated, public-safe model records for static SEO generation.
+ * Marks offline (`status === 'off'`) models as `noindex: true` to protect crawl budget.
+ */
+export function selectSeoModels(catalog) {
+  const seenSlugs = new Set();
+  const out = [];
+  for (const item of Array.isArray(catalog) ? catalog : []) {
+    if (!item || !item.id || item.id === 'default') continue;
+    if (SEO_EXCLUDED_MODEL_RE.test(item.id) || SEO_EXCLUDED_MODEL_RE.test(item.name || '')) continue;
+    const slug = modelPageSlug(item.id);
+    if (!slug || slug === 'detail' || seenSlugs.has(slug)) continue;
+    seenSlugs.add(slug);
+    out.push({
+      ...item,
+      slug,
+      canonicalUrl: `${SITE}/models/${encodeURIComponent(slug)}/`,
+      markdownUrl: `${SITE}/models/${encodeURIComponent(slug)}.md`,
+      noindex: item.status === 'off',
+    });
+  }
+  return out;
+}
+
+export function buildModelFaqs(item) {
+  const ctxTokens = item.liveCaps?.contextLength || item.maxContextTokens || 0;
+  const ctxLabel = ctxTokens ? formatContextWindow(ctxTokens) : 'standard model context';
+  const inPrice = item.price?.prompt || 'published rate-card pricing';
+  const outPrice = item.price?.completion || 'published rate-card pricing';
+  const plan = planMatchFor(item);
+  const planNote = plan
+    ? ` Under Malibu Plans, ${item.name} also qualifies for Tier 1 ($${plan.t1.in.toFixed(3)}/$${plan.t1.out.toFixed(3)} per 1M tokens on ${TIER1_LABEL}) and Tier 2 ($${plan.t2.in.toFixed(3)}/$${plan.t2.out.toFixed(3)} per 1M tokens on ${TIER2_LABEL}).`
+    : '';
+
+  const privacyAnswer = item.tee
+    ? `${item.name} runs on hardware-attested Confidential TEE routes (Intel TDX / NVIDIA Confidential Compute) with zero-data-retention routing and RFC 9458 EHBP encryption, inspectable at ${SITE}/verify/.`
+    : item.source === 'apple_silicon'
+      ? `${item.name} runs on the Apple Silicon community MLX pool with Ed25519 signed inference receipts. Prompts on community pool routes are processed in host memory (not a hardware TEE); for hardware-isolated confidential compute, use a -tee route or local chat in Malibu.app.`
+      : `${item.name} runs on Malibu Router with published per-token rates. For hardware-attested zero-data-retention enclaves, select a -tee model verified at ${SITE}/verify/.`;
+
+  const quotaAnswer = item.source === 'apple_silicon'
+    ? `New accounts receive 1,000,000 free tokens per day (UTC reset, no card required) on available Apple Silicon pool models, plus prepaid Pay-As-You-Go balances funded with Base USDC or x402 pay-per-request.`
+    : `Call ${item.name} immediately with prepaid USD credits funded via Base USDC (zero gas via EIP-3009), Stripe card top-up, or pay-per-request over x402 at ${API_BASE_URL}.`;
+
+  const uncensoredAnswer = item.kind === 'uncensored'
+    ? `${item.name} is an uncensored open-weight build (${item.id}) listed for coding, security research, creative writing, and direct instruction-following without unnecessary corporate assistant refusals.`
+    : `${item.name} (${item.id}) is served directly in its standard open or frontier release configuration via Malibu's OpenAI-compatible API.`;
+
+  return [
+    {
+      q: `How much does ${item.name} cost on Malibu?`,
+      a: `${item.name} bills ${inPrice} per 1M input tokens and ${outPrice} per 1M output tokens.${planNote}`,
+    },
+    {
+      q: `How do I call ${item.name} using the OpenAI SDK?`,
+      a: `Set your base URL to ${API_BASE_URL}, pass your Malibu API key (mp_...) as the Bearer token, and set the model field to "${item.id}". Context window: ${ctxLabel}.`,
+    },
+    {
+      q: `What is the privacy and execution tier for ${item.name}?`,
+      a: privacyAnswer,
+    },
+    {
+      q: `Can I try ${item.name} without a credit card?`,
+      a: `${quotaAnswer} ${uncensoredAnswer}`,
+    },
+  ];
+}
+
+function buildDescription(item) {
+  const ctxTokens = item.liveCaps?.contextLength || item.maxContextTokens || 0;
+  const ctxText = ctxTokens ? `${formatContextWindow(ctxTokens)} context, ` : '';
+  const priceText = item.price?.prompt && item.price?.completion
+    ? `${item.price.prompt} in / ${item.price.completion} out per 1M tokens`
+    : 'published per-token pricing';
+  const kindText = item.kind === 'uncensored' ? 'Uncensored AI model' : 'AI model';
+  const teeText = item.tee ? ' inside a hardware-attested TEE enclave' : '';
+  return `${item.name} (${item.id}): ${kindText}${teeText} on Malibu. ${priceText}, ${ctxText}OpenAI-compatible API at api.malibu.tech/v1.`;
+}
+
+function renderModelBodyHtml(item, allItems) {
+  const badge = modelFamilyBadge(item);
+  const isTextModel = (item.modality || 'text') === 'text';
+  const consoleHref = consoleTryHref(item);
+  const snips = snippets(item.id);
+  const ctxTokens = item.liveCaps?.contextLength || item.maxContextTokens || 0;
+  const maxOutTokens = item.liveCaps?.maxOutputTokens || item.maxOutputTokens || 0;
+  const reasoningEfforts = normalizeReasoningEfforts(item.liveCaps?.supportedReasoningEfforts);
+  const capsBadgesHtml = renderPublicCapabilityBadgesHtml(item, { detailed: true });
+  const poolLabel = poolLabelFor(item);
+  const statusLabel = statusLabelFor(item);
+  const capacitySub = item.source === 'apple_silicon'
+    ? (item.slotsTotal
+      ? `${item.slotsFree ?? 0}/${item.slotsTotal} free slots${item.smallestMacGb ? ` · Macs ${item.smallestMacGb} GB+` : ''}`
+      : (item.smallestMacGb ? macFitLabel(item.smallestMacGb) : 'Apple Silicon community pool'))
+    : (item.tokens24h > 0
+      ? `${compactNum(item.tokens24h)} tok · ${compactNum(item.requests24h)} req (24h)`
+      : (item.tee ? 'Hardware-isolated TEE enclave' : 'OpenAI-compatible Malibu Router'));
+  const quotaTitle = item.source === 'apple_silicon' ? '1M/day Mac Pool' : 'Pay-As-You-Go';
+  const quotaSub = item.source === 'apple_silicon'
+    ? 'Free daily tokens with GitHub or wallet sign-in (subject to live slots), then USDC Base x402'
+    : 'Bills per million tokens via Base USDC, x402, or Malibu Plans';
+  const plan = planMatchFor(item);
+  const prov = item.provenance;
+  const faqs = buildModelFaqs(item);
+
+  const related = allItems
+    .filter((it) => it.id !== item.id && !it.noindex)
+    .filter((it) => it.kind === item.kind || it.source === item.source)
+    .slice(0, 4);
+
+  return `
+    <section class="model-detail-hero">
+      <div class="model-detail-hero-top">
+        <div class="model-detail-title-wrap">
+          <span class="pricing-monogram pricing-monogram--lg" data-family="${escapeHtml(badge.family)}" aria-hidden="true">${escapeHtml(badge.letter)}</span>
+          <div style="min-width:0;">
+            <div class="model-detail-badges">
+              <span class="payg-pill ${item.status === 'live' ? 'payg-pill--live' : ''}">${item.status === 'live' ? '<span class="payg-dot"></span>' : ''}${escapeHtml(statusLabel)}</span>
+              <span class="payg-pill">${escapeHtml(poolLabel)}</span>
+              ${item.kind === 'uncensored' ? '<span class="model-kind" data-kind="uncensored">Uncensored</span>' : '<span class="model-kind" data-kind="stock">Stock</span>'}
+              ${item.tee ? '<span class="payg-pill">TEE Attested</span>' : ''}
+              ${item.price?.discountPct > 0 ? `<span class="pricing-discount-sale">${item.price.discountPct}% off</span>` : ''}
+            </div>
+            <h1>${escapeHtml(item.name)}</h1>
+            <button type="button" class="pricing-id-copy" data-copy-text="${escapeHtml(item.id)}" aria-label="Copy model ID ${escapeHtml(item.id)}" title="Click to copy model ID">
+              <code class="pricing-id-code" style="color:#FFC629;font-size:13px;">${escapeHtml(item.id)}</code>${copyIconSvg()}<span class="pricing-copied-tag" data-copy-label>Copy model ID</span>
+            </button>
+            <div class="model-detail-caps-bar" aria-label="Model capabilities and token limits">${capsBadgesHtml}</div>
+          </div>
+        </div>
+      </div>
+
+      <p class="model-detail-summary">${escapeHtml(item.summary || 'Open-weight model available through the unified OpenAI-compatible Malibu API.')}</p>
+
+      <div class="model-detail-actions">
+        ${isTextModel ? `<a class="home-btn home-btn-primary" href="${escapeHtml(consoleHref)}">Try in Console →</a>` : ''}
+        <a class="home-btn ${isTextModel ? 'home-btn-ghost' : 'home-btn-primary'}" href="/console/keys/">Get API key →</a>
+        <a class="home-btn home-btn-ghost" href="/console/?view=balance">Add USDC credits →</a>
+        ${item.source === 'apple_silicon' ? '<a class="home-btn home-btn-ghost" href="/host/">Run local on Mac →</a>' : ''}
+      </div>
+    </section>
+
+    <section class="model-detail-stats" aria-label="Token pricing and specifications">
+      <div class="model-detail-stat">
+        <div class="model-detail-stat-lbl">Input / 1M</div>
+        <div class="model-detail-stat-val">${renderPriceValue(item.price?.prompt, item.price?.originalPrompt)}</div>
+        <div class="model-detail-stat-sub">Standard prompt tokens</div>
+      </div>
+      <div class="model-detail-stat">
+        <div class="model-detail-stat-lbl">Output / 1M</div>
+        <div class="model-detail-stat-val">${renderPriceValue(item.price?.completion, item.price?.originalCompletion, 'pricing-price-out')}</div>
+        <div class="model-detail-stat-sub">Generated tokens</div>
+      </div>
+      <div class="model-detail-stat">
+        <div class="model-detail-stat-lbl">Cached Input / 1M</div>
+        <div class="model-detail-stat-val">${renderPriceValue(item.price?.cached, item.price?.originalCached)}</div>
+        <div class="model-detail-stat-sub">Sticky conversation cache</div>
+      </div>
+      <div class="model-detail-stat">
+        <div class="model-detail-stat-lbl">Context &amp; Output</div>
+        <div class="model-detail-stat-val">${escapeHtml(ctxTokens ? formatContextWindow(ctxTokens) : '-')}</div>
+        <div class="model-detail-stat-sub">${escapeHtml(maxOutTokens ? `Max output: ${formatContextWindow(maxOutTokens)} tokens` : (item.capabilities?.join(' · ') || 'chat'))}${reasoningEfforts.length ? ` · Efforts: ${escapeHtml(reasoningEfforts.join(', '))}` : ''}</div>
+      </div>
+      <div class="model-detail-stat">
+        <div class="model-detail-stat-lbl">Routing Pool</div>
+        <div class="model-detail-stat-val" style="font-size:16px;">${escapeHtml(poolLabel)}</div>
+        <div class="model-detail-stat-sub">${escapeHtml(capacitySub)}</div>
+      </div>
+      <div class="model-detail-stat">
+        <div class="model-detail-stat-lbl">Payment &amp; Quota</div>
+        <div class="model-detail-stat-val" style="font-size:16px;">${escapeHtml(quotaTitle)}</div>
+        <div class="model-detail-stat-sub">${escapeHtml(quotaSub)}</div>
+      </div>
+    </section>
+
+    ${plan ? `
+    <section class="model-detail-section" aria-label="Malibu Plans member rates">
+      <h2>Malibu Plans member rates</h2>
+      <p class="hint" style="margin:0 0 12px;">Deposit ${escapeHtml(PLAN_PRICE_RANGE)} in Base USDC for 30 days of uncapped member pricing on ${escapeHtml(item.name)}. 100% of your deposit remains spendable as non-expiring universal credits across all models. <a href="/plans/">Compare Malibu Plans →</a></p>
+      <div class="pricing-table-wrap">
+        <table class="pricing-table">
+          <thead>
+            <tr>
+              <th scope="col">Plan Tier</th>
+              <th scope="col" class="pricing-th-num">Input / 1M</th>
+              <th scope="col" class="pricing-th-num">Output / 1M</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>Standard PAYG</td><td class="pricing-cell-num">$${plan.payg.in.toFixed(3)}</td><td class="pricing-cell-num">$${plan.payg.out.toFixed(3)}</td></tr>
+            <tr><td>${escapeHtml(TIER1_LABEL)}</td><td class="pricing-cell-num">$${plan.t1.in.toFixed(3)}</td><td class="pricing-cell-num">$${plan.t1.out.toFixed(3)}</td></tr>
+            <tr><td>${escapeHtml(TIER2_LABEL)}</td><td class="pricing-cell-num">$${plan.t2.in.toFixed(3)}</td><td class="pricing-cell-num">$${plan.t2.out.toFixed(3)}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>` : ''}
+
+    <section class="model-detail-section" aria-label="One-line API integration">
+      <h2>One-line API switch</h2>
+      <p class="hint" style="margin:0;">OpenAI-compatible endpoint at <code>${escapeHtml(API_BASE_URL)}</code>. Pass your Malibu key via <code>Authorization: Bearer ...</code>.</p>
+      <div class="model-detail-code-tabs">
+        <div class="est-cache-pills" role="group" aria-label="Snippet language">
+          <button type="button" data-snip-tab="curl" aria-pressed="true">curl</button>
+          <button type="button" data-snip-tab="python" aria-pressed="false">Python</button>
+          <button type="button" data-snip-tab="typescript" aria-pressed="false">TypeScript</button>
+        </div>
+        <button type="button" class="copy-id-btn" data-copy-snippet><span data-copy-label>Copy snippet</span></button>
+      </div>
+      <pre class="dev-code" data-snip-panel="curl"><code>${escapeHtml(snips.curl)}</code></pre>
+      <pre class="dev-code" data-snip-panel="python" hidden><code>${escapeHtml(snips.python)}</code></pre>
+      <pre class="dev-code" data-snip-panel="typescript" hidden><code>${escapeHtml(snips.typescript)}</code></pre>
+    </section>
+
+    ${(prov || item.minRamGb != null) ? `
+    <section class="model-detail-section" aria-label="Weights provenance and local compatibility">
+      <h2>Weights provenance &amp; Apple Silicon fit</h2>
+      <dl class="model-detail-prov-dl">
+        ${prov?.weights ? `<dt>Weights</dt><dd><a href="https://huggingface.co/${escapeHtml(prov.weights)}" target="_blank" rel="noopener"><code>${escapeHtml(prov.weights)}</code></a>${prov.weightsNote ? `<br><span class="hint">${escapeHtml(prov.weightsNote)}</span>` : ''}</dd>` : ''}
+        ${prov?.mlx ? `<dt>MLX Conversion</dt><dd><a href="https://huggingface.co/${escapeHtml(prov.mlx)}" target="_blank" rel="noopener"><code>${escapeHtml(prov.mlx)}</code></a>${prov.revision ? `<br><span class="hint">Revision <code>${escapeHtml(prov.revision.slice(0, 12))}</code></span>` : ''}</dd>` : ''}
+        ${prov?.base ? `<dt>Base Release</dt><dd><a href="https://huggingface.co/${escapeHtml(prov.base)}" target="_blank" rel="noopener"><code>${escapeHtml(prov.base)}</code></a></dd>` : ''}
+        ${prov?.license ? `<dt>License</dt><dd>${escapeHtml(prov.license)}</dd>` : ''}
+        ${item.minRamGb != null ? `<dt>Local Mac Fit</dt><dd>${escapeHtml(macFitLabel(item.minRamGb))} (minimum floor ${escapeHtml(String(item.minRamGb))} GB). <a href="/host/">Download Malibu for Mac →</a></dd>` : ''}
+      </dl>
+    </section>` : ''}
+
+    <section class="model-detail-section" aria-label="Frequently asked questions">
+      <h2>Frequently asked questions</h2>
+      <dl class="model-detail-prov-dl">
+        ${faqs.map((f) => `<dt>${escapeHtml(f.q)}</dt><dd>${escapeHtml(f.a)}</dd>`).join('')}
+      </dl>
+    </section>
+
+    ${related.length ? `
+    <section class="model-detail-section" aria-label="Other models on Malibu">
+      <div class="models-results-row" style="margin-bottom:12px;">
+        <h2 style="margin:0;">Related models</h2>
+        <a href="/models/" style="color:#FFC629;font-size:13.5px;">Full pricing directory →</a>
+      </div>
+      <div class="pricing-table-wrap">
+        <table class="pricing-table">
+          <thead>
+            <tr>
+              <th scope="col">Model</th>
+              <th scope="col" class="pricing-th-num">Input</th>
+              <th scope="col" class="pricing-th-num">Output</th>
+              <th scope="col">Pool</th>
+              <th scope="col" class="pricing-th-action"><span class="sr-only">Details</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            ${related.map((r) => {
+              const rHref = modelPageHref(r);
+              const rBadge = modelFamilyBadge(r);
+              const rPool = r.source === 'apple_silicon' ? 'Apple Silicon' : (r.tee ? 'NVIDIA TEE' : 'Router');
+              return `<tr class="pricing-row" data-model-href="${escapeHtml(rHref)}">
+                <td class="pricing-cell-model">
+                  <div class="pricing-model-cell-flex">
+                    <span class="pricing-monogram" data-family="${escapeHtml(rBadge.family)}" aria-hidden="true">${escapeHtml(rBadge.letter)}</span>
+                    <div class="pricing-model-stack">
+                      <a class="pricing-row-link" href="${escapeHtml(rHref)}">${escapeHtml(r.name)}</a>
+                      <code class="pricing-id-code" style="font-size:11.5px;color:rgba(250,251,255,0.52);">${escapeHtml(r.id)}</code>
+                    </div>
+                  </div>
+                </td>
+                <td class="pricing-cell-num">${escapeHtml(r.price?.prompt || '-')}</td>
+                <td class="pricing-cell-num"><span class="pricing-price-out">${escapeHtml(r.price?.completion || '-')}</span></td>
+                <td class="pricing-cell-meta">${escapeHtml(rPool)}</td>
+                <td class="pricing-cell-action"><a class="pricing-row-chevron" href="${escapeHtml(rHref)}" aria-label="View ${escapeHtml(r.name)}">›</a></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </section>` : ''}
+  `;
+}
+
+/**
+ * Renders a complete static HTML page for one model using the built Vite shell.
+ */
+export function renderModelPageHtml(shellHtml, item, allItems) {
+  const title = `${item.name} · Pricing, Context & API · Malibu`;
+  const description = buildDescription(item);
+  const faqs = buildModelFaqs(item);
+
+  const webPageSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    name: `${item.name} Pricing & API`,
+    url: item.canonicalUrl,
+    description,
+    isPartOf: { '@type': 'WebSite', name: 'Malibu', url: `${SITE}/` },
+  };
+  const breadcrumbSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Malibu', item: `${SITE}/` },
+      { '@type': 'ListItem', position: 2, name: 'Models', item: `${SITE}/models/` },
+      { '@type': 'ListItem', position: 3, name: item.name, item: item.canonicalUrl },
+    ],
+  };
+  const faqSchema = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  };
+
+  const jsonLdScripts = [webPageSchema, breadcrumbSchema, faqSchema]
+    .map((obj) => `<script type="application/ld+json">\n${jsonForScript(obj)}\n  </script>`)
+    .join('\n  ');
+
+  const headBlock = item.noindex
+    ? `<meta name="robots" content="noindex, follow" />\n  <link rel="canonical" href="${escapeHtml(item.canonicalUrl)}" />\n  ${jsonLdScripts}`
+    : `<link rel="canonical" href="${escapeHtml(item.canonicalUrl)}" />\n  <link rel="alternate" type="text/markdown" href="${escapeHtml(item.markdownUrl)}" />\n  <meta property="og:url" content="${escapeHtml(item.canonicalUrl)}" />\n  <meta property="og:title" content="${escapeHtml(title)}" />\n  <meta property="og:description" content="${escapeHtml(description)}" />\n  <meta name="twitter:title" content="${escapeHtml(title)}" />\n  <meta name="twitter:description" content="${escapeHtml(description)}" />\n  ${jsonLdScripts}`;
+
+  let html = shellHtml
+    .replace(/<link\s+rel="canonical"[^>]*>\s*/gi, '')
+    .replace(/<link\s+rel="alternate"\s+type="text\/markdown"[^>]*>\s*/gi, '')
+    .replace(/<meta\s+property="og:(?:url|title|description)"[^>]*>\s*/gi, '')
+    .replace(/<meta\s+name="twitter:(?:title|description)"[^>]*>\s*/gi, '');
+  const titleHtml = `<title>${escapeHtml(title)}</title>`;
+  const descHtml = `<meta name="description" content="${escapeHtml(description)}" />`;
+  const rootHtml = `<div data-model-detail-root data-prerendered="true" aria-live="polite">\n${renderModelBodyHtml(item, allItems)}\n  </div>\n`;
+
+  html = html.replace(/<title>[\s\S]*?<\/title>/, titleHtml);
+  html = html.replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/, descHtml);
+  html = html.replace(/<meta\s+name="robots"\s+content="noindex,\s*follow"\s*\/?>/, headBlock);
+  html = html.replace(/<div\s+data-model-detail-root[^>]*>[\s\S]*?<\/div>\s*(?=<\/main>)/, rootHtml);
+
+  const canonicalTag = `<link rel="canonical" href="${escapeHtml(item.canonicalUrl)}" />`;
+  const canonicalCount = (html.match(/<link\s+rel="canonical"/gi) || []).length;
+  const ogTitleCount = (html.match(/<meta\s+property="og:title"/gi) || []).length;
+  if (
+    !html.includes('data-prerendered="true"')
+    || !html.includes(canonicalTag)
+    || !html.includes(titleHtml)
+    || canonicalCount !== 1
+    || ogTitleCount > 1
+  ) {
+    throw new Error(`renderModelPageHtml post-condition failed for ${item.slug}: shell markup did not match expected slots`);
+  }
+  if (!item.noindex && /<meta\s+name="robots"\s+content="[^"]*noindex/i.test(html)) {
+    throw new Error(`renderModelPageHtml post-condition failed for ${item.slug}: unexpected noindex meta retained`);
+  }
+  return html;
+}
+
+/**
+ * Renders the Markdown twin for an indexable model page.
+ */
+export function renderModelMarkdown(item, generatedAt = new Date().toISOString()) {
+  const ctxTokens = item.liveCaps?.contextLength || item.maxContextTokens || 0;
+  const maxOutTokens = item.liveCaps?.maxOutputTokens || item.maxOutputTokens || 0;
+  const plan = planMatchFor(item);
+  const faqs = buildModelFaqs(item);
+  const snips = snippets(item.id);
+  const yamlStr = (s) => String(s || '').replace(/[\r\n]+/g, ' ').replace(/"/g, '\\"');
+  const lines = [
+    '---',
+    `title: "${yamlStr(item.name)} - Pricing, Context & API"`,
+    `description: "${yamlStr(buildDescription(item))}"`,
+    `canonical: ${item.canonicalUrl}`,
+    `model_id: ${item.id}`,
+    `kind: ${item.kind}`,
+    `tee: ${Boolean(item.tee)}`,
+    `generated: ${generatedAt}`,
+    `base_url: ${API_BASE_URL}`,
+    '---',
+    '',
+    `# ${item.name}`,
+    '',
+    item.summary || 'Open-weight model served on Malibu.',
+    '',
+    `- Model ID: \`${item.id}\``,
+    `- Type: ${item.kind === 'uncensored' ? 'Uncensored' : 'Stock'}`,
+    `- Pool: ${poolLabelFor(item)}`,
+    `- Status: ${statusLabelFor(item)}`,
+    `- Input per 1M tokens: ${item.price?.prompt || '-'}`,
+    `- Output per 1M tokens: ${item.price?.completion || '-'}`,
+    `- Cached input per 1M tokens: ${item.price?.cached || '-'}`,
+    `- Context window: ${ctxTokens ? formatContextWindow(ctxTokens) : '-'}`,
+    `- Max output: ${maxOutTokens ? formatContextWindow(maxOutTokens) : '-'}`,
+    `- Try in Console: ${SITE}${consoleTryHref(item)}`,
+    '',
+  ];
+
+  if (plan) {
+    lines.push(
+      '## Malibu Plans member rates',
+      '',
+      '| Tier | Input / 1M | Output / 1M |',
+      '| --- | ---: | ---: |',
+      `| Standard PAYG | $${plan.payg.in.toFixed(3)} | $${plan.payg.out.toFixed(3)} |`,
+      `| ${TIER1_LABEL} | $${plan.t1.in.toFixed(3)} | $${plan.t1.out.toFixed(3)} |`,
+      `| ${TIER2_LABEL} | $${plan.t2.in.toFixed(3)} | $${plan.t2.out.toFixed(3)} |`,
+      '',
+    );
+  }
+
+  lines.push(
+    '## Quickstart',
+    '',
+    '```bash',
+    snips.curl,
+    '```',
+    '',
+    '## Frequently asked questions',
+    '',
+  );
+
+  for (const f of faqs) {
+    lines.push(`### ${f.q}`, '', f.a, '');
+  }
+  return lines.join('\n');
+}
+
+/**
+ * Generates a curated, bounded (<100 KB) llms-full.txt index of Malibu's
+ * plans, TEE architecture, and active models.
+ */
+export function renderLlmsFullTxt(models, generatedAt = new Date().toISOString()) {
+  const active = models.filter((m) => !m.noindex);
+  const headerLines = [
+    '# Malibu (Full Catalog & Reference)',
+    '',
+    '> Uncensored and frontier AI router at https://api.malibu.tech/v1 (OpenAI & Anthropic compatible). 1,000,000 free tokens/day on available Apple Silicon pool models (no card required), hardware-attested Intel TDX / NVIDIA TEE private routes, and Base USDC / x402 prepaid billing.',
+    '',
+    `Generated: ${generatedAt}`,
+    '',
+    '## Core Endpoints & Feeds',
+    '- Base URL (OpenAI SDK): `https://api.malibu.tech/v1`',
+    '- Base URL (Anthropic Messages): `https://api.malibu.tech`',
+    `- Instant agent key signup (1M free tokens/day): \`POST ${API_BASE_URL}/signup/instant\``,
+    `- Machine price index (JSON): ${SITE}/pricing-index.json`,
+    `- Machine price index (CSV): ${SITE}/pricing-index.csv`,
+    `- Live model health & capabilities (JSON): ${SITE}/model-health.json`,
+    `- Public TEE verification center: ${SITE}/verify/`,
+    `- Agent setup guide: ${SITE}/SETUP.md`,
+    '',
+    '## Malibu Plans (30-Day Member Rates)',
+    '100% of each Base USDC plan deposit stays spendable as non-expiring universal credits across all Malibu models.',
+    ...PUBLIC_PLANS.map((t) => `- **${t.name}** ($${t.priceUsd} / 30d): ${t.summary}`),
+    '',
+  ];
+
+  const tableHeader = [
+    '| Name | Model ID | Type | Pool | Input / 1M | Output / 1M | Context | Page |',
+    '| --- | --- | --- | --- | ---: | ---: | ---: | --- |',
+  ];
+  const rowLines = active.map((m) => {
+    const ctx = m.liveCaps?.contextLength || m.maxContextTokens || 0;
+    return `| ${m.name} | \`${m.id}\` | ${m.kind === 'uncensored' ? 'Uncensored' : 'Stock'} | ${poolLabelFor(m)} | ${m.price?.prompt || '-'} | ${m.price?.completion || '-'} | ${ctx ? formatContextWindow(ctx) : '-'} | ${m.canonicalUrl} |`;
+  });
+
+  const suffix = '\n\n(Catalog truncated to stay under 100 KB. Full live list at https://malibu.tech/models/ and https://malibu.tech/pricing-index.json.)\n';
+  const reserve = Buffer.byteLength(`${headerLines.join('\n')}\n## Active Models (${active.length} of ${active.length})\n\n${tableHeader.join('\n')}\n${suffix}`, 'utf8');
+  const rowBudget = Math.max(0, MAX_LLMS_FULL_BYTES - reserve);
+
+  const keptRows = [];
+  let rowBytes = 0;
+  let truncated = false;
+  for (const row of rowLines) {
+    const b = Buffer.byteLength(`${row}\n`, 'utf8');
+    if (rowBytes + b > rowBudget) {
+      truncated = true;
+      break;
+    }
+    keptRows.push(row);
+    rowBytes += b;
+  }
+
+  const sectionHeading = truncated
+    ? `## Active Models (${keptRows.length} of ${active.length})`
+    : `## Active Models (${keptRows.length})`;
+  const body = [...headerLines, sectionHeading, '', ...tableHeader, ...keptRows].join('\n');
+  return truncated ? `${body}${suffix}` : `${body}\n`;
+}
+
+async function main() {
+  const distDir = join(ROOT, 'dist');
+  const shellPath = join(distDir, 'models', 'detail', 'index.html');
+  if (!existsSync(shellPath)) {
+    throw new Error(`Missing built model shell at ${shellPath}. Run vite build first.`);
+  }
+  const shellHtml = readFileSync(shellPath, 'utf8');
+  const data = await loadLiveData();
+  const catalog = buildPricingCatalog(data);
+  const models = selectSeoModels(catalog);
+
+  if (models.length < MIN_CATALOG_COUNT) {
+    throw new Error(`Circuit breaker: only ${models.length} models selected (minimum ${MIN_CATALOG_COUNT}).`);
+  }
+
+  const generatedAt = new Date().toISOString();
+  let indexedCount = 0;
+
+  for (const item of models) {
+    const dir = join(distDir, 'models', item.slug);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'index.html'), renderModelPageHtml(shellHtml, item, models));
+    if (!item.noindex) {
+      writeFileSync(join(distDir, 'models', `${item.slug}.md`), renderModelMarkdown(item, generatedAt));
+      indexedCount += 1;
+    }
+  }
+
+  writeFileSync(join(distDir, 'llms-full.txt'), renderLlmsFullTxt(models, generatedAt));
+  console.log(`seo:models: generated ${models.length} model pages (${indexedCount} indexable + .md twins) and dist/llms-full.txt`);
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((err) => {
+    console.error(`build-seo-models failed: ${err.message}`);
+    process.exit(1);
+  });
+}
