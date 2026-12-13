@@ -1,0 +1,345 @@
+const PREFERRED_DEMO_MODEL_ID = 'glm-5.3-flash-uncensored';
+const MAX_HISTORY_TURNS = 6;
+const MAX_PROMPT_CHARS = 2000;
+
+/**
+ * Selects non-TEE Apple Silicon pool uncensored models using an explicit
+ * whitelist (`source === 'apple_silicon'`). Excludes truthy `item.tee`, `-tee`,
+ * `router`, unknown-source, and `'off'` items, and returns `[]` when no
+ * eligible pool model exists.
+ */
+export function selectDemoPoolModels(catalog = []) {
+  const seen = new Set();
+  const candidates = [];
+  for (const item of Array.isArray(catalog) ? catalog : []) {
+    if (!item || item.kind !== 'uncensored') continue;
+    if (item.tee) continue;
+    if (item.source !== 'apple_silicon') continue;
+    const id = String(item.id || item.slug || '').trim();
+    const name = String(item.name || id).trim();
+    if (!id || id === 'default' || seen.has(id)) continue;
+    if (/(-tee|\btee\b)/i.test(id) || /\btee\b/i.test(name)) continue;
+    if (item.status === 'off') continue;
+
+    seen.add(id);
+    candidates.push({
+      id,
+      name,
+      status: item.status || 'listed',
+    });
+  }
+
+  if (!candidates.length) {
+    return [];
+  }
+
+  const rank = (m) => {
+    if (m.status === 'live' && m.id === PREFERRED_DEMO_MODEL_ID) return 0;
+    if (m.status === 'live') return 1;
+    if (m.id === PREFERRED_DEMO_MODEL_ID) return 2;
+    if (m.status === 'busy') return 3;
+    return 4;
+  };
+  return candidates.slice().sort((a, b) => rank(a) - rank(b));
+}
+
+/**
+ * Maps gateway stream errors into fixed public messages without echoing raw
+ * server error text into the DOM.
+ */
+export function classifyTryError(err, { usedSavedKey = false } = {}) {
+  const code = String(err?.code || '').toLowerCase();
+  const status = Number(err?.status || 0);
+  if (
+    code === 'quota_exhausted'
+    || code === 'demo_session_rate_limited'
+    || code === 'demo_concurrency_exceeded'
+    || code === 'insufficient_credits'
+    || status === 402
+  ) {
+    if (usedSavedKey) {
+      return {
+        message: 'Your saved API key reached its quota or credit limit. Open Console to check usage or add credits.',
+        showUpgradeCta: true,
+      };
+    }
+    return {
+      message: 'Browser demo limit reached. Open Console API Keys to continue with your own key.',
+      showUpgradeCta: true,
+    };
+  }
+  if (code === 'routed_model_demo_forbidden') {
+    return {
+      message: 'That model requires an API key. Pick an available Apple Silicon model above or open Console API Keys.',
+      showUpgradeCta: true,
+    };
+  }
+  if (status === 429) {
+    return {
+      message: 'Demo slots are busy right now. Wait a few seconds or open Console API Keys for your own key limits.',
+      showUpgradeCta: true,
+    };
+  }
+  if (status === 503 || code === 'model_offline' || code === 'queue_full' || code === 'no_capacity') {
+    return {
+      message: 'This model slot is currently busy or offline. Try another model above or open Console.',
+      showUpgradeCta: false,
+    };
+  }
+  return {
+    message: 'Request failed before streaming completed. Try again in a moment or open Console.',
+    showUpgradeCta: false,
+  };
+}
+
+/**
+ * Formats observed TTFT, token count, and client-side decode speed.
+ */
+export function formatTryMetrics({ ttftMs = null, usage = null, timing = null } = {}) {
+  const parts = [];
+  if (Number.isFinite(ttftMs) && ttftMs > 0) {
+    parts.push(ttftMs >= 1000 ? `First token ${(ttftMs / 1000).toFixed(1)}s` : `First token ${Math.round(ttftMs)}ms`);
+  }
+  const outTokens = Number(usage?.completion_tokens) || 0;
+  const totalTokens = Number(usage?.total_tokens) || (Number(usage?.prompt_tokens) || 0) + outTokens;
+  if (outTokens > 0) {
+    parts.push(`${outTokens} output tokens`);
+  } else if (totalTokens > 0) {
+    parts.push(`${totalTokens} tokens`);
+  }
+  const decodeMs = Number(timing?.decodeMs);
+  if (outTokens >= 6 && Number.isFinite(decodeMs) && decodeMs >= 120) {
+    const tps = outTokens / (decodeMs / 1000);
+    if (Number.isFinite(tps) && tps > 0 && tps < 2000) {
+      parts.push(`${Math.round(tps)} tok/s`);
+    }
+  }
+  return parts.join(' | ');
+}
+
+function appendMessageElement(doc, logEl, role, initialText) {
+  const wrap = doc.createElement('div');
+  wrap.className = `seo-try-msg seo-try-msg--${role}`;
+
+  const label = doc.createElement('span');
+  label.className = 'seo-try-msg-role';
+  label.textContent = role === 'user' ? 'You' : (role === 'assistant' ? 'Model' : 'Notice');
+
+  const body = doc.createElement('div');
+  body.className = 'seo-try-msg-body';
+  body.textContent = initialText || '';
+
+  wrap.appendChild(label);
+  wrap.appendChild(body);
+  logEl.appendChild(wrap);
+  logEl.scrollTop = logEl.scrollHeight;
+  return body;
+}
+
+/**
+ * Wires the instant-try demo widget inside /uncensored/.
+ * Never mints a demo token on page load; session minting stays lazy on submit.
+ * Never spends a signed-in user's saved API key without explicit opt-in.
+ */
+export function initUncensoredTry({
+  doc = typeof document !== 'undefined' ? document : null,
+  streamFn,
+  getAuthMode = () => 'anonymous',
+  loadApiKey = () => '',
+  catalog = [],
+} = {}) {
+  if (!doc || typeof streamFn !== 'function') return null;
+  const root = doc.querySelector('[data-instant-try]');
+  if (!root || root.dataset.bound === 'true') return null;
+  root.dataset.bound = 'true';
+
+  const modelEl = root.querySelector('#seo-try-model');
+  const formEl = root.querySelector('#seo-try-form');
+  const inputEl = root.querySelector('#seo-try-input');
+  const sendBtn = root.querySelector('#seo-try-send');
+  const stopBtn = root.querySelector('#seo-try-stop');
+  const logEl = root.querySelector('#seo-try-log');
+  const statusEl = root.querySelector('#seo-try-status');
+  const upgradeCtaEl = root.querySelector('#seo-try-upgrade');
+  const keyNoticeEl = root.querySelector('#seo-try-key-notice');
+  const keyConsentEl = root.querySelector('#seo-try-key-consent');
+  const promptButtons = [...root.querySelectorAll('[data-try-prompt]')];
+
+  if (!modelEl || !formEl || !inputEl || !sendBtn || !stopBtn || !logEl || !statusEl) {
+    return null;
+  }
+
+  if ((!modelEl.options || modelEl.options.length === 0) && Array.isArray(catalog) && catalog.length > 0) {
+    for (const m of selectDemoPoolModels(catalog)) {
+      const opt = doc.createElement('option');
+      opt.value = m.id;
+      opt.textContent = m.name;
+      modelEl.appendChild(opt);
+    }
+  }
+
+  if (root.dataset.demoUnavailable === 'true' || !String(modelEl.value || '').trim()) {
+    modelEl.disabled = true;
+    inputEl.disabled = true;
+    sendBtn.disabled = true;
+    for (const btn of promptButtons) btn.disabled = true;
+    return { runPrompt: async () => {}, history: [] };
+  }
+
+  const hasSavedKey = () => {
+    try {
+      return Boolean(getAuthMode() === 'key' && loadApiKey());
+    } catch {
+      return false;
+    }
+  };
+
+  if (keyNoticeEl && hasSavedKey()) {
+    keyNoticeEl.hidden = false;
+  }
+
+  const history = [];
+  let controller = null;
+  let busy = false;
+
+  const setBusy = (nextBusy) => {
+    busy = nextBusy;
+    sendBtn.disabled = nextBusy;
+    inputEl.disabled = nextBusy;
+    stopBtn.hidden = !nextBusy;
+    stopBtn.disabled = !nextBusy;
+  };
+
+  const setStatus = (text, isError = false) => {
+    statusEl.textContent = text;
+    if (isError) {
+      statusEl.dataset.state = 'error';
+    } else {
+      delete statusEl.dataset.state;
+    }
+  };
+
+  const pushTurnHistory = (prompt, replyText) => {
+    history.push({ role: 'user', content: prompt }, { role: 'assistant', content: replyText });
+    if (history.length > MAX_HISTORY_TURNS * 2) {
+      history.splice(0, history.length - MAX_HISTORY_TURNS * 2);
+    }
+  };
+
+  const runPrompt = async (rawPrompt) => {
+    if (busy) return;
+    const prompt = String(rawPrompt || '').trim().slice(0, MAX_PROMPT_CHARS);
+    const model = String(modelEl.value || '').trim();
+    if (!prompt || !model) return;
+
+    if (upgradeCtaEl) {
+      upgradeCtaEl.dataset.highlight = 'false';
+    }
+
+    controller = new AbortController();
+    setBusy(true);
+
+    const startedAt = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+    let firstTokenAt = null;
+    let assembled = '';
+    let doneEvent = null;
+    let assistantBody = null;
+    let keyPresent = false;
+
+    try {
+      const mode = getAuthMode();
+      keyPresent = Boolean(mode === 'key' && loadApiKey());
+      if (keyPresent && (!keyConsentEl || !keyConsentEl.checked)) {
+        if (keyNoticeEl) keyNoticeEl.hidden = false;
+        setStatus('You have a saved Console API key. Confirm key usage above or open Console Chat to avoid spending credits on this demo widget.', true);
+        return;
+      }
+
+      if (history.length === 0) {
+        logEl.textContent = '';
+      }
+      appendMessageElement(doc, logEl, 'user', prompt);
+      assistantBody = appendMessageElement(doc, logEl, 'assistant', '');
+      inputEl.value = '';
+
+      const priorTurns = history.slice(-(MAX_HISTORY_TURNS * 2));
+      const messages = [...priorTurns, { role: 'user', content: prompt }];
+
+      setStatus(keyPresent ? 'Streaming with your confirmed API key...' : 'Starting zero-signup demo session...');
+
+      for await (const ev of streamFn({
+        model,
+        messages,
+        maxTokens: 768,
+        signal: controller.signal,
+      })) {
+        if (ev.type === 'delta' && ev.text) {
+          if (firstTokenAt === null) {
+            firstTokenAt = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+            setStatus('Streaming response...');
+          }
+          assembled += ev.text;
+          assistantBody.textContent = assembled;
+          logEl.scrollTop = logEl.scrollHeight;
+        } else if (ev.type === 'done') {
+          doneEvent = ev;
+        }
+      }
+
+      const finalReply = doneEvent?.content ?? assembled;
+      assistantBody.textContent = finalReply || '(No text output returned.)';
+      pushTurnHistory(prompt, finalReply || '(No text output returned.)');
+
+      const ttftMs = firstTokenAt !== null ? Math.max(1, firstTokenAt - startedAt) : null;
+      const metricText = formatTryMetrics({
+        ttftMs,
+        usage: doneEvent?.usage || null,
+        timing: doneEvent?.timing || null,
+      });
+      setStatus(metricText || 'Completed.');
+    } catch (err) {
+      if (err?.name === 'AbortError') {
+        const stoppedText = assembled || '(Generation stopped.)';
+        if (assistantBody) assistantBody.textContent = stoppedText;
+        pushTurnHistory(prompt, stoppedText);
+        setStatus('Stopped.');
+      } else {
+        const info = classifyTryError(err, { usedSavedKey: keyPresent });
+        if (assistantBody) assistantBody.textContent = info.message;
+        setStatus(info.message, true);
+        if (info.showUpgradeCta && upgradeCtaEl) {
+          upgradeCtaEl.dataset.highlight = 'true';
+        }
+      }
+    } finally {
+      controller = null;
+      setBusy(false);
+    }
+  };
+
+  formEl.addEventListener('submit', (event) => {
+    event.preventDefault();
+    runPrompt(inputEl.value);
+  });
+
+  stopBtn.addEventListener('click', () => {
+    if (controller) controller.abort();
+  });
+
+  inputEl.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
+      event.preventDefault();
+      runPrompt(inputEl.value);
+    }
+  });
+
+  for (const btn of promptButtons) {
+    btn.addEventListener('click', () => {
+      const prompt = btn.getAttribute('data-try-prompt') || '';
+      if (!prompt || busy) return;
+      runPrompt(prompt);
+    });
+  }
+
+  return { runPrompt, history };
+}

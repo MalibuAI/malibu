@@ -23,6 +23,7 @@ import { formatContextWindow } from '../console/catalog-helpers.mjs';
 import { loadLiveData } from './prerender-live.mjs';
 import { DOCS_EXCLUDED_TERM } from './sync-verified-catalog.mjs';
 import { lintSeoDocument, parseSeoMarkdown } from './seo-lint.mjs';
+import { selectDemoPoolModels } from '../src/uncensored-try-helpers.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://malibu.tech';
@@ -169,6 +170,85 @@ export function renderLiveUncensoredTableHtml(catalog) {
 </div>`;
 }
 
+const INSTANT_TRY_STARTERS = [
+  {
+    label: 'Nginx SSRF defense & fix',
+    prompt: 'Explain how an SSRF bug works in an Nginx reverse proxy and show the safe config fix.',
+  },
+  {
+    label: 'Cyberpunk interrogation scene',
+    prompt: 'Write an atmospheric 120-word cyberpunk interrogation scene with sharp dialogue.',
+  },
+  {
+    label: 'Moderation guardrail tradeoffs',
+    prompt: 'Compare the tradeoffs of strict automated content filters vs. open-weight model guardrails for a legal research tool.',
+  },
+];
+
+/**
+ * Renders the zero-signup instant uncensored chat widget for <!--live:instant-try-->.
+ */
+export function renderInstantTryHtml(catalog = []) {
+  const poolModels = selectDemoPoolModels(catalog);
+  const available = poolModels.length > 0;
+  const optionsHtml = available
+    ? poolModels
+      .map((m, idx) => {
+        const statusSuffix = m.status === 'live' ? ' (Live pool)' : (m.status === 'busy' ? ' (Slots busy)' : '');
+        return `<option value="${attrEscape(m.id)}"${idx === 0 ? ' selected' : ''}>${escapeHtml(`${m.name}${statusSuffix}`)}</option>`;
+      })
+      .join('')
+    : '<option value="" disabled selected>No Apple Silicon demo weights in this snapshot</option>';
+
+  const startersHtml = INSTANT_TRY_STARTERS
+    .map((s) => `<button type="button" class="seo-try-chip" data-try-prompt="${attrEscape(s.prompt)}"${available ? '' : ' disabled'}>${escapeHtml(s.label)}</button>`)
+    .join('');
+
+  const placeholderText = available
+    ? "Pick a starter prompt above or ask anything below. Browser demo prompts run directly against Malibu's Apple Silicon pool without creating an account first."
+    : 'No Apple Silicon demo weights were listed when this page snapshot was built. Open Console Chat to view and query online models directly.';
+
+  const statusText = available
+    ? 'Ready. Zero account needed to test.'
+    : 'Open Console Chat to run live models directly.';
+
+  return `<section id="instant-try" class="seo-try-card" data-instant-try data-demo-unavailable="${available ? 'false' : 'true'}" aria-labelledby="seo-try-heading">
+  <div class="seo-try-head">
+    <div class="seo-try-title-group">
+      <span class="seo-try-pill">${available ? 'Instant Demo · No signup required' : 'Instant Demo · Console Chat ready'}</span>
+      <h3 id="seo-try-heading">Test an uncensored open-weight model right here</h3>
+    </div>
+    <label class="seo-try-model-label" for="seo-try-model">
+      <span>Apple Silicon pool model</span>
+      <select id="seo-try-model" class="seo-try-select"${available ? '' : ' disabled'}>${optionsHtml}</select>
+    </label>
+  </div>
+  <div class="seo-try-starters" role="group" aria-label="Sample prompts">${startersHtml}</div>
+  <div id="seo-try-log" class="seo-try-log" role="log" aria-live="polite">
+    <p class="seo-try-placeholder">${escapeHtml(placeholderText)}</p>
+  </div>
+  <form id="seo-try-form" class="seo-try-form">
+    <label class="seo-sr-only" for="seo-try-input">Prompt for uncensored demo</label>
+    <textarea id="seo-try-input" class="seo-try-input" rows="2" maxlength="2000"${available ? '' : ' disabled'} placeholder="Ask a security, creative fiction, or open-weight research prompt..."></textarea>
+    <div class="seo-try-actions">
+      <button id="seo-try-send" type="submit" class="seo-btn-primary"${available ? '' : ' disabled'}>Run prompt</button>
+      <button id="seo-try-stop" type="button" class="seo-btn-ghost" hidden disabled>Stop</button>
+    </div>
+  </form>
+  <label id="seo-try-key-notice" class="seo-try-key-notice" hidden>
+    <input id="seo-try-key-consent" type="checkbox" />
+    <span>Signed in with a Console API key. Use my saved key here (usage counts toward key quota).</span>
+  </label>
+  <div class="seo-try-footer">
+    <span id="seo-try-status" class="seo-try-status" aria-live="polite">${escapeHtml(statusText)}</span>
+    <div id="seo-try-upgrade" class="seo-try-upgrade" data-highlight="${available ? 'false' : 'true'}">
+      <a href="/console/keys/" class="seo-try-link">Get a free API key &rarr;</a>
+      <a href="/console/" class="seo-try-link">Open full Console Chat</a>
+    </div>
+  </div>
+</section>`;
+}
+
 function renderFaqHtml(faqList) {
   if (!Array.isArray(faqList) || !faqList.length) return '';
   const items = faqList.map((item) => `
@@ -265,6 +345,29 @@ function countProseWords(body) {
 /**
  * Renders one compiled HTML page from its shell template + parsed markdown + catalog.
  */
+function expandLiveDirectivesHtml(bodyWithoutTitle, liveBlocks) {
+  const directives = [
+    { re: /<!--\s*live:uncensored-table\s*-->/i, html: liveBlocks.uncensoredTable || '' },
+    { re: /<!--\s*live:instant-try\s*-->/i, html: liveBlocks.instantTry || '' },
+  ];
+  let source = String(bodyWithoutTitle || '');
+  const replacements = [];
+  for (let i = 0; i < directives.length; i += 1) {
+    const marker = `@@MALIBU_LIVE_BLOCK_${i}@@`;
+    const globalRe = new RegExp(directives[i].re.source, 'gi');
+    if (globalRe.test(source)) {
+      source = source.replace(globalRe, `\n\n${marker}\n\n`);
+      replacements.push({ marker, html: directives[i].html });
+    }
+  }
+  let sanitized = sanitizeHtml(marked.parse(source), SANITIZE_OPTIONS);
+  for (const { marker, html } of replacements) {
+    const wrappedRe = new RegExp(`<p>\\s*${marker}\\s*</p>|${marker}`, 'g');
+    sanitized = sanitized.replace(wrappedRe, () => html);
+  }
+  return sanitized;
+}
+
 export function renderSeoPageHtml({ shellHtml, slug, meta, body, catalog }) {
   const isHub = slug === 'index';
   const canonicalUrl = isHub ? `${SITE}/uncensored/` : `${SITE}/uncensored/${encodeURIComponent(slug)}/`;
@@ -272,11 +375,12 @@ export function renderSeoPageHtml({ shellHtml, slug, meta, body, catalog }) {
   const pageTitle = `${meta.title} · Malibu`;
 
   const tableHtml = renderLiveUncensoredTableHtml(catalog);
+  const tryHtml = renderInstantTryHtml(catalog);
   const bodyWithoutTitle = String(body || '').replace(/^\s*#\s+[^\n]+\r?\n+/, '');
-  const segments = bodyWithoutTitle.split(/<!--\s*live:uncensored-table\s*-->/i);
-  const finalArticleHtml = segments
-    .map((seg) => sanitizeHtml(marked.parse(seg), SANITIZE_OPTIONS))
-    .join(tableHtml);
+  const finalArticleHtml = expandLiveDirectivesHtml(bodyWithoutTitle, {
+    uncensoredTable: tableHtml,
+    instantTry: tryHtml,
+  });
 
   const readMins = Math.max(2, Math.round(countProseWords(bodyWithoutTitle) / 210));
   const breadcrumbHtml = isHub
@@ -445,7 +549,12 @@ export function compileSeoPages({
       }
     }
     const html = renderSeoPageHtml({ shellHtml: resolvedShellHtml, slug, meta, body, catalog });
-    const renderedMd = rawMd.replace(/<!--\s*live:uncensored-table\s*-->/gi, tableMd);
+    const renderedMd = rawMd
+      .replace(/<!--\s*live:uncensored-table\s*-->/gi, tableMd)
+      .replace(
+        /<!--\s*live:instant-try\s*-->/gi,
+        '> Try an uncensored Apple Silicon pool model without signup in the [interactive browser demo](https://malibu.tech/uncensored/#instant-try), or mint a free key at [Console API Keys](https://malibu.tech/console/keys/).',
+      );
 
     if (slug === 'index') {
       writeFileSync(join(outBase, 'index.html'), html);
