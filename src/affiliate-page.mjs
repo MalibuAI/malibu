@@ -1,4 +1,5 @@
 import { captureFirstTouchReferral, normalizeReferralSlug } from './referral-attribution.mjs';
+import { buildAffiliateSeoSnippets, normalizeRefCode } from './affiliate-seo-kit.mjs';
 import {
   API_KEY_STORAGE_KEY,
   clearWalletAuthSession,
@@ -156,6 +157,7 @@ function initReferralConsole() {
       heroPrimaryCta.setAttribute('href', '#aff-link-console');
       heroPrimaryCta.textContent = 'Copy your referral link →';
     }
+    window.dispatchEvent(new CustomEvent('malibu:ref-change', { detail: { slug } }));
   };
 
   const setSignedOut = () => {
@@ -168,6 +170,7 @@ function initReferralConsole() {
       heroPrimaryCta.setAttribute('href', '/console/?view=affiliates');
       heroPrimaryCta.textContent = 'Get your referral link →';
     }
+    window.dispatchEvent(new CustomEvent('malibu:ref-change', { detail: { slug: '' } }));
   };
 
   const loadAffiliateForKey = async (key) => {
@@ -190,28 +193,10 @@ function initReferralConsole() {
   };
 
   if (copyBtn && codeInput) {
-    copyBtn.addEventListener('click', async () => {
+    copyBtn.addEventListener('click', () => {
       const slug = normalizeReferralSlug(codeInput.value);
       if (!slug) return;
-      const fullUrl = `https://malibu.tech/?ref=${slug}`;
-      try {
-        await navigator.clipboard.writeText(fullUrl);
-      } catch {
-        const tmp = document.createElement('textarea');
-        tmp.value = fullUrl;
-        tmp.setAttribute('readonly', '');
-        tmp.style.position = 'fixed';
-        tmp.style.opacity = '0';
-        document.body.appendChild(tmp);
-        tmp.select();
-        document.execCommand('copy');
-        tmp.remove();
-      }
-      const prev = copyBtn.textContent;
-      copyBtn.textContent = 'Copied ✓';
-      setTimeout(() => {
-        copyBtn.textContent = prev || 'Copy referral link';
-      }, 1800);
+      void copyTextWithFeedback(`https://malibu.tech/?ref=${slug}`, copyBtn, 'Copy referral link');
     });
   }
 
@@ -255,8 +240,65 @@ function initReferralConsole() {
   }
 }
 
+async function copyTextWithFeedback(text, btn, fallbackLabel) {
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const tmp = document.createElement('textarea');
+    tmp.value = text;
+    tmp.setAttribute('readonly', '');
+    tmp.style.position = 'fixed';
+    tmp.style.opacity = '0';
+    document.body.appendChild(tmp);
+    tmp.select();
+    document.execCommand('copy');
+    tmp.remove();
+  }
+  if (!btn) return;
+  const prev = btn.textContent;
+  btn.textContent = 'Copied ✓';
+  setTimeout(() => {
+    btn.textContent = prev || fallbackLabel;
+  }, 1800);
+}
+
+function initSeoKit() {
+  const refInput = document.getElementById('seo-kit-ref');
+  const urlEl = document.getElementById('seo-kit-uncensored-url');
+  const htmlOut = document.getElementById('seo-kit-html-out');
+  const mdOut = document.getElementById('seo-kit-md-out');
+  const openHubEl = document.getElementById('seo-kit-open-hub');
+  const copyHtmlBtn = document.getElementById('seo-kit-copy-html');
+  const copyMdBtn = document.getElementById('seo-kit-copy-md');
+  if (!refInput || !htmlOut || !mdOut) return;
+
+  let current = buildAffiliateSeoSnippets(refInput.value);
+  const render = (raw) => {
+    current = buildAffiliateSeoSnippets(raw);
+    if (urlEl) urlEl.textContent = current.uncensoredUrl;
+    if (openHubEl) openHubEl.setAttribute('href', current.isCustom ? `/uncensored/?ref=${encodeURIComponent(current.handle)}` : '/uncensored/');
+    htmlOut.textContent = current.htmlBadge;
+    mdOut.textContent = current.markdownSnippet;
+  };
+
+  refInput.addEventListener('input', () => render(refInput.value));
+  window.addEventListener('malibu:ref-change', (ev) => {
+    const slug = normalizeRefCode(ev?.detail?.slug || '');
+    if (slug && !refInput.value) {
+      refInput.value = slug;
+    }
+    render(refInput.value || slug);
+  });
+
+  copyHtmlBtn?.addEventListener('click', () => copyTextWithFeedback(current.htmlBadge, copyHtmlBtn, 'Copy HTML'));
+  copyMdBtn?.addEventListener('click', () => copyTextWithFeedback(current.markdownSnippet, copyMdBtn, 'Copy Markdown'));
+  render(refInput.value);
+}
+
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   captureFirstTouchReferral();
   initCalculator();
   initReferralConsole();
+  initSeoKit();
 }
