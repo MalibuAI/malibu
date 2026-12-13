@@ -82,7 +82,11 @@ test('all checked-in content/uncensored Markdown files pass seo-lint cleanly', (
 
 test('seo-lint rejects slop, em dashes, smart quotes, internal leaks, stale TDX, excluded terms, and stale verifiedAt', () => {
   const clean = validMarkdown({ body: `# Clean Title\n\nSend X-MacProvider-Conversation for sticky routing.\n\n${LONG_PROSE}` });
-  assert.deepEqual(lintSeoDocument({ filePath: 'content/uncensored/clean.md', content: clean }), []);
+  assert.deepEqual(lintSeoDocument({
+    filePath: 'content/uncensored/clean.md',
+    content: clean,
+    nowMs: Date.parse('2026-12-13T12:00:00Z'),
+  }), []);
 
   const cases = [
     ['no-em-en-dash', `${LONG_PROSE} Bad \u2014 dash.`],
@@ -156,6 +160,7 @@ test('compileSeoPages renders all 6 HTML + .md twins, live tables, JSON-LD, and 
       catalog: SAMPLE_CATALOG,
       shellHtml,
       nowMs: Date.parse('2026-12-13T12:00:00Z'),
+      validateModelLinks: false,
     });
     assert.equal(compiled.length, 6);
     assert.ok(compiled.includes('/uncensored/'));
@@ -220,23 +225,10 @@ test('Phase 2 wires vite.config.js shell input, package.json scripts, public/llm
   assert.match(fullTxt, /https:\/\/malibu\.tech\/uncensored\/crypto-usdc-x402-ai-api\//);
 });
 
-test('all hardcoded /models/<slug>/ links, docs routes, and plan rates match modelPageHref, docs/, and plans-data.mjs', () => {
-  const fullCatalog = buildPricingCatalog({
-    rateCard: {
-      rows: {
-        'deepseek/deepseek-v4.1-flash-uncensored': { prompt_rate_per_mtok: 120_000, completion_rate_per_mtok: 480_000 },
-        'deepseek/deepseek-v4.1-flash-uncensored-tee': { prompt_rate_per_mtok: 290_000, completion_rate_per_mtok: 1_190_000 },
-        'zai-org/glm-5.3-flash-uncensored': { prompt_rate_per_mtok: 96_000, completion_rate_per_mtok: 320_000 },
-        'moonshotai/kimi-k3.1-pro-uncensored': { prompt_rate_per_mtok: 400_000, completion_rate_per_mtok: 1_600_000 },
-        'qwen-4-35b-a3b-uncensored': { prompt_rate_per_mtok: 120_000, completion_rate_per_mtok: 720_000 },
-      },
-    },
-    routerStats: {
-      models: {
-        'qwen-4-35b-uncensored': { status: 'live', context_length: 262_144 },
-      },
-    },
-  });
+test('all hardcoded /models/<slug>/ links, cited catalog prices, docs, and feed routes match real repo sources', () => {
+  const realSnapshot = JSON.parse(readFileSync(join(ROOT, 'src', 'data', 'live-snapshot.json'), 'utf8'));
+  const realCatalog = buildPricingCatalog(realSnapshot);
+  assert.ok(realCatalog.length >= 15);
 
   const mdDir = join(ROOT, 'content', 'uncensored');
   const mdFiles = readdirSync(mdDir).filter((f) => f.endsWith('.md'));
@@ -244,8 +236,8 @@ test('all hardcoded /models/<slug>/ links, docs routes, and plan rates match mod
     const raw = readFileSync(join(mdDir, file), 'utf8');
     for (const m of raw.matchAll(/\/models\/([a-z0-9._-]+)\//gi)) {
       const slug = m[1];
-      const item = findCatalogItemBySlug(fullCatalog, slug);
-      assert.ok(item, `${file}: expected catalog entry for /models/${slug}/`);
+      const item = findCatalogItemBySlug(realCatalog, slug);
+      assert.ok(item, `${file}: expected catalog entry in real live-snapshot catalog for /models/${slug}/`);
       assert.equal(modelPageHref(item.id), `/models/${slug}/`, `${file}: canonical href mismatch for ${slug}`);
     }
     for (const d of raw.matchAll(/\/docs\/([a-z0-9/_-]+)/gi)) {
@@ -253,8 +245,31 @@ test('all hardcoded /models/<slug>/ links, docs routes, and plan rates match mod
     }
   }
 
+  // Reconcile cited per-1M token rates in guides directly against real live-snapshot buildPricingCatalog output.
+  const expectedPrices = [
+    ['deepseek-v4.1-flash-uncensored', '$0.12', '$0.48'],
+    ['deepseek-v4.1-flash-uncensored-tee', '$0.29', '$1.19'],
+    ['glm-5.3-flash-uncensored', '$0.096', '$0.32'],
+    ['kimi-k3.1-pro-uncensored', '$0.40', '$1.60'],
+  ];
+  for (const [slug, expectedIn, expectedOut] of expectedPrices) {
+    const item = findCatalogItemBySlug(realCatalog, slug);
+    assert.ok(item, `Missing ${slug} in real catalog`);
+    assert.equal(item.price?.prompt, expectedIn, `${slug} prompt rate drift`);
+    assert.equal(item.price?.completion, expectedOut, `${slug} completion rate drift`);
+  }
+
   const starter = WHOLESALE_TIERS.find((t) => t.id === 'starter');
   const builder = WHOLESALE_TIERS.find((t) => t.id === 'builder');
   assert.ok(starter.highlights.some((h) => h.includes('$0.095 / $0.440')));
   assert.ok(builder.highlights.some((h) => h.includes('$0.080 / $0.420') && h.includes('$0.082 / $0.280')));
+
+  // Verify non-model links referenced in guides exist as repo routes/rewrites/outputs.
+  assert.ok(existsSync(join(ROOT, 'public', 'SETUP.md')));
+  const vercelCfg = readFileSync(join(ROOT, 'vercel.json'), 'utf8');
+  assert.match(vercelCfg, /\/pricing-index\.json/);
+  assert.match(vercelCfg, /\/pricing-index\.csv/);
+  assert.match(vercelCfg, /\/model-health\.json/);
+  const modelBuilderSrc = readFileSync(join(ROOT, 'scripts', 'build-seo-models.mjs'), 'utf8');
+  assert.match(modelBuilderSrc, /llms-full\.txt/);
 });

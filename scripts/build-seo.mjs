@@ -391,6 +391,7 @@ export function compileSeoPages({
   shellHtml,
   nowMs = Date.now(),
   skipLint = false,
+  validateModelLinks = catalog.length > 0,
 } = {}) {
   const srcDir = join(rootDir, 'content', 'uncensored');
   if (!existsSync(srcDir)) {
@@ -414,7 +415,7 @@ export function compileSeoPages({
   const compiled = [];
 
   const tableMd = renderLiveUncensoredTableMarkdown(catalog);
-  const knownModelSlugs = catalog.length >= 15
+  const knownModelSlugs = validateModelLinks
     ? new Set(catalog.filter((m) => m && m.id && m.id !== 'default').map((m) => modelPageSlug(m.id)))
     : null;
   for (const file of files) {
@@ -457,6 +458,9 @@ export function compileSeoPages({
 async function main() {
   const data = await loadLiveData();
   const catalog = buildPricingCatalog(data);
+  if (catalog.length < 15) {
+    throw new Error(`Circuit breaker: only ${catalog.length} models in catalog (minimum 15 required).`);
+  }
   const distDir = join(ROOT, 'dist');
   const compiled = compileSeoPages({ distDir, catalog });
   const shellDir = join(distDir, 'uncensored', 'shell');
