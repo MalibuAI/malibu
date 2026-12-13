@@ -358,9 +358,9 @@ export function renderSeoPageHtml({ shellHtml, slug, meta, body, catalog }) {
     .replace(/\s*<meta\s+name="robots"\s+content="noindex[^"]*"\s*\/?>\s*/i, '\n  ')
     .replace(/\s*<link\s+rel="canonical"[^>]*>\s*/gi, '\n')
     .replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i, `<meta name="description" content="${attrEscape(meta.description)}" />`)
-    .replace(/<title>[^<]*<\/title>/i, `<title>${escapeHtml(pageTitle)}</title>`)
-    .replace('<!--seo:meta-->', metaTags)
-    .replace('<!--seo:content-->', mainInner);
+    .replace(/<title>[^<]*<\/title>/i, () => `<title>${escapeHtml(pageTitle)}</title>`)
+    .replace('<!--seo:meta-->', () => metaTags)
+    .replace('<!--seo:content-->', () => mainInner);
 
   assertCompiledHtmlPostConditions(html, canonicalUrl);
   return html;

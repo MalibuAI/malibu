@@ -76,6 +76,9 @@
 - [Free Uncensored AI API](https://malibu.tech/uncensored/free-uncensored-ai-api/): 1,000,000 free tokens per day with no credit card via instant signup and Apple Silicon warm pool routing.
 - [Private TEE Uncensored AI](https://malibu.tech/uncensored/private-tee-uncensored-ai/): Hardware Intel TDX and NVIDIA TEE verification vs non-TEE community routes vs local Mac execution.
 - [USDC & x402 Uncensored AI API](https://malibu.tech/uncensored/crypto-usdc-x402-ai-api/): Pay-per-request Base USDC via HTTP 402 and non-expiring universal credits without KYC or cards.
+- [DeepSeek V4.1 vs. GLM 5.3 Uncensored](https://malibu.tech/uncensored/deepseek-v41-uncensored-vs-glm-53-uncensored/): Free Apple Silicon pool eligibility, Builder Plan rates, and Intel TDX TEE routing comparison.
+- [Qwen 4 35B vs. DeepSeek V4.1 Uncensored](https://malibu.tech/uncensored/qwen-4-35b-uncensored-vs-deepseek-v41-uncensored/): Builder Plan output pricing ($0.280 vs $0.420 out per 1M) and workload trade-offs.
+- [Client Integration Guides](https://malibu.tech/docs/guides/sillytavern): Setup guides for [SillyTavern](https://malibu.tech/docs/guides/sillytavern), [Janitor AI](https://malibu.tech/docs/guides/janitor-ai), [OpenWebUI & LibreChat](https://malibu.tech/docs/guides/openwebui-librechat), and [Coding Agents](https://malibu.tech/docs/guides/coding-agents-uncensored).
 
 ## Comparisons
 

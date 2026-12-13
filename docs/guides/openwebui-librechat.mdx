@@ -1,0 +1,60 @@
+---
+title: Using Malibu with OpenWebUI & LibreChat
+description: Connect self-hosted OpenWebUI or LibreChat to api.malibu.tech/v1 for uncensored, TEE-isolated, and frontier models with automatic model discovery.
+icon: server
+---
+
+# Using Malibu with OpenWebUI & LibreChat
+
+Self-hosted interfaces like OpenWebUI and LibreChat work out of the box with Malibu's public `/v1/models` and `/v1/chat/completions` endpoints. Because `GET https://api.malibu.tech/v1/models` exposes live model capabilities, context windows, and aliases over standard OpenAI JSON, connecting once populates your entire model selector across uncensored checkpoints, Intel TDX TEE SKUs, and frontier models.
+
+## OpenWebUI configuration
+
+Pass two environment variables to your OpenWebUI container or set them inside **Admin Panel -> Connections -> OpenAI API**:
+
+```bash theme={null}
+OPENAI_API_BASE_URL=https://api.malibu.tech/v1
+OPENAI_API_KEY=mp_your_api_key_here
+```
+
+To verify connectivity and refresh active SKUs from OpenWebUI:
+
+```bash theme={null}
+curl -sS https://api.malibu.tech/v1/models | jq '.data | length'
+```
+
+OpenWebUI will automatically list active models including `glm-5.3-flash-uncensored`, `deepseek-v4.1-flash-uncensored`, `deepseek-v4.1-flash-uncensored-tee`, `kimi-k3.1-pro-uncensored`, and `qwen-4-35b-uncensored`.
+
+## LibreChat configuration (`librechat.yaml`)
+
+Add Malibu as a custom OpenAI endpoint inside your `librechat.yaml`:
+
+```yaml theme={null}
+version: 1.2.1
+endpoints:
+  custom:
+    - name: "Malibu"
+      apiKey: "${MALIBU_API_KEY}"
+      baseURL: "https://api.malibu.tech/v1"
+      models:
+        default:
+          - "glm-5.3-flash-uncensored"
+          - "deepseek-v4.1-flash-uncensored"
+          - "deepseek-v4.1-flash-uncensored-tee"
+          - "kimi-k3.1-pro-uncensored"
+          - "qwen-4-35b-uncensored"
+        fetch: true
+      titleConvo: true
+      titleModel: "glm-5.3-flash-uncensored"
+      summarize: false
+      forcePrompt: false
+      modelDisplayLabel: "Malibu"
+```
+
+Setting `fetch: true` lets LibreChat synchronize live models directly from `/v1/models` on startup.
+
+## Selecting the right route tier for internal deployments
+
+- **Confidential corporate workloads:** Pin `deepseek-v4.1-flash-uncensored-tee` (`$0.29` in / `$1.19` out per 1M tokens) in OpenWebUI or LibreChat role permissions so prompts stay inside hardware-attested Intel TDX enclaves with RFC 9458 EHBP encryption ([Verify Center](https://malibu.tech/verify/)).
+- **High-volume internal tools:** Pair `deepseek-v4.1-flash-uncensored` or `qwen-4-35b-uncensored` with a [Malibu Plan](https://malibu.tech/plans/) (`$9` Starter to `$149` Max) for discounted member rates on 100% non-expiring universal credits.
+- **Sticky routing & health telemetry:** Follow the sticky routing header documented in [Sticky Conversations](/guides/sticky-conversations) for KV-cache locality, and poll `https://malibu.tech/model-health.json` before routing batch jobs.

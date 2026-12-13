@@ -76,7 +76,7 @@ test('all checked-in content/uncensored Markdown files pass seo-lint cleanly', (
     rootDir: ROOT,
     nowMs: Date.parse('2026-12-13T12:00:00Z'),
   });
-  assert.equal(files.length, 6);
+  assert.equal(files.length, 8);
   assert.equal(totalIssues, 0, JSON.stringify(results.filter((r) => r.issues.length), null, 2));
 });
 
@@ -129,9 +129,19 @@ test('seo-lint rejects slop, em dashes, smart quotes, internal leaks, stale TDX,
   assert.ok(lintSeoDocument({ filePath: 'content/uncensored/bad-href.md', content: badHrefDoc }).some((i) => i.rule === 'ctaHref'));
 });
 
-test('compileSeoPages renders all 6 HTML + .md twins, live tables, JSON-LD, and sitemap-uncensored.xml (excluding shell)', () => {
+test('compileSeoPages renders all 8 HTML + .md twins, live tables, JSON-LD, and sitemap-uncensored.xml (excluding shell)', () => {
   const shellHtml = readFileSync(join(ROOT, 'uncensored', 'shell', 'index.html'), 'utf8');
   assert.match(shellHtml, /<meta name="robots" content="noindex, follow" \/>/);
+
+  const literalDollarHtml = renderSeoPageHtml({
+    shellHtml,
+    slug: 'dollar-safe',
+    meta: { title: 'Price $0.096 / $0.32 & $& Test', description: 'Literal $1.19 rate preservation test.', directAnswer: 'Rates $0.096 / $0.32 stay intact.', updated: '2026-12-13' },
+    body: '# Dollar Safe Heading\n\nRate `$&` and `$0.096 / $0.32` in body.\n',
+    catalog: SAMPLE_CATALOG,
+  });
+  assert.match(literalDollarHtml, /\$&amp;|\$&/);
+  assert.match(literalDollarHtml, /\$0\.096 \/ \$0\.32/);
 
   assert.throws(
     () => renderSeoPageHtml({
@@ -162,13 +172,15 @@ test('compileSeoPages renders all 6 HTML + .md twins, live tables, JSON-LD, and 
       nowMs: Date.parse('2026-12-13T12:00:00Z'),
       validateModelLinks: false,
     });
-    assert.equal(compiled.length, 6);
+    assert.equal(compiled.length, 8);
     assert.ok(compiled.includes('/uncensored/'));
     assert.ok(compiled.includes('/uncensored/what-is-uncensored-ai/'));
     assert.ok(compiled.includes('/uncensored/abliterated-vs-uncensored/'));
     assert.ok(compiled.includes('/uncensored/free-uncensored-ai-api/'));
     assert.ok(compiled.includes('/uncensored/private-tee-uncensored-ai/'));
     assert.ok(compiled.includes('/uncensored/crypto-usdc-x402-ai-api/'));
+    assert.ok(compiled.includes('/uncensored/deepseek-v41-uncensored-vs-glm-53-uncensored/'));
+    assert.ok(compiled.includes('/uncensored/qwen-4-35b-uncensored-vs-deepseek-v41-uncensored/'));
 
     const hubHtml = readFileSync(join(distDir, 'uncensored', 'index.html'), 'utf8');
     assert.match(hubHtml, /<link rel="canonical" href="https:\/\/malibu\.tech\/uncensored\/" \/>/);
@@ -195,7 +207,7 @@ test('compileSeoPages renders all 6 HTML + .md twins, live tables, JSON-LD, and 
       postsDir: join(ROOT, 'blog', 'posts'),
       contentDir: join(ROOT, 'content'),
     });
-    assert.equal(sets['sitemap-uncensored.xml'].length, 6);
+    assert.equal(sets['sitemap-uncensored.xml'].length, 8);
     const sitemapIndex = readFileSync(join(distDir, 'sitemap.xml'), 'utf8');
     assert.match(sitemapIndex, /https:\/\/malibu\.tech\/sitemap-uncensored\.xml/);
     const uncensoredXml = readFileSync(join(distDir, 'sitemap-uncensored.xml'), 'utf8');
@@ -250,13 +262,23 @@ test('all hardcoded /models/<slug>/ links, cited catalog prices, docs, and feed 
     ['deepseek-v4.1-flash-uncensored', '$0.12', '$0.48'],
     ['deepseek-v4.1-flash-uncensored-tee', '$0.29', '$1.19'],
     ['glm-5.3-flash-uncensored', '$0.096', '$0.32'],
+    ['glm-5.3-uncensored', '$1.25', '$3.15'],
     ['kimi-k3.1-pro-uncensored', '$0.40', '$1.60'],
+    ['qwen-4-35b-uncensored', '$0.12', '$0.72'],
   ];
   for (const [slug, expectedIn, expectedOut] of expectedPrices) {
     const item = findCatalogItemBySlug(realCatalog, slug);
     assert.ok(item, `Missing ${slug} in real catalog`);
     assert.equal(item.price?.prompt, expectedIn, `${slug} prompt rate drift`);
     assert.equal(item.price?.completion, expectedOut, `${slug} completion rate drift`);
+  }
+
+  // Verify Phase 3 Mintlify client integration guides exist and are registered in docs/docs.json.
+  const docsCfg = JSON.parse(readFileSync(join(ROOT, 'docs', 'docs.json'), 'utf8'));
+  const routerGroup = docsCfg.navigation.groups.find((g) => g.group === 'Router & API');
+  for (const guide of ['guides/sillytavern', 'guides/janitor-ai', 'guides/openwebui-librechat', 'guides/coding-agents-uncensored']) {
+    assert.ok(existsSync(join(ROOT, 'docs', `${guide}.mdx`)), `Missing docs/${guide}.mdx`);
+    assert.ok(routerGroup.pages.includes(guide), `Missing ${guide} in docs/docs.json`);
   }
 
   const starter = WHOLESALE_TIERS.find((t) => t.id === 'starter');

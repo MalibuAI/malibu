@@ -1,0 +1,46 @@
+---
+title: Using Uncensored Models in Coding Agents
+description: Route Claude Code, Cursor, Cline, Roo Code, OpenCode, and Codex to uncensored and TEE models on Malibu without proxy binaries.
+icon: terminal
+---
+
+# Using Uncensored Models in Coding Agents
+
+Security researchers, exploit-analysis engineers, and infrastructure developers often hit false-positive refusals when coding agents inspect vulnerability PoCs, parse obfuscated binaries, or audit defensive firewall rules. Malibu exposes direct Anthropic Messages and OpenAI Chat Completions facades at `https://api.malibu.tech` so coding agents can target uncensored and TEE-isolated models cleanly.
+
+## Zero-touch agent bootstrap (`SETUP.md`)
+
+To let a local agent mint its own `mp_*` key (including 1,000,000 free tokens/day on eligible standard Apple Silicon pool models) and write its own configuration without a browser, instruct the agent to read:
+
+```text theme={null}
+https://malibu.tech/SETUP.md
+```
+
+The setup spec uses `POST https://api.malibu.tech/v1/signup/instant` and supports Claude Code, Cursor, Codex, Pi, OpenCode, and Hermes.
+
+## Claude Code (`ANTHROPIC_BASE_URL`)
+
+Claude Code communicates with Anthropic's `/v1/messages` facade natively. Point `ANTHROPIC_BASE_URL` at `https://api.malibu.tech` and choose an uncensored or frontier model:
+
+```bash theme={null}
+export ANTHROPIC_BASE_URL="https://api.malibu.tech"
+export ANTHROPIC_API_KEY="$MALIBU_API_KEY"
+claude --model deepseek-v4.1-flash-uncensored
+```
+
+For proprietary repositories or vulnerability assessments that must remain inside a hardware enclave, swap `--model` to `deepseek-v4.1-flash-uncensored-tee` and inspect live attestation at [malibu.tech/verify](https://malibu.tech/verify/).
+
+## Codex, Cline, Roo Code & OpenCode (`OPENAI_BASE_URL`)
+
+Agents configured for the OpenAI API point directly to `https://api.malibu.tech/v1`:
+
+```bash theme={null}
+export OPENAI_BASE_URL="https://api.malibu.tech/v1"
+export OPENAI_API_KEY="$MALIBU_API_KEY"
+```
+
+- **Cursor:** Open **Settings -> Models -> Override OpenAI Base URL**, enter `https://api.malibu.tech/v1`, paste your `mp_*` key, and add `deepseek-v4.1-flash-uncensored` (plus `glm-5.3-flash-uncensored`) as custom model IDs.
+- **Cline / Roo Code:** Select **OpenAI Compatible** provider, set Base URL `https://api.malibu.tech/v1`, paste your `mp_*` key, and select any uncensored or frontier SKU from `/v1/models`.
+- **OpenCode:** Configure an OpenAI-compatible provider entry pointing at `https://api.malibu.tech/v1` with tool calling enabled.
+
+All listed uncensored checkpoints (`deepseek-v4.1-flash-uncensored`, `deepseek-v4.1-flash-uncensored-tee`, `glm-5.3-flash-uncensored`, `kimi-k3.1-pro-uncensored`, `qwen-4-35b-uncensored`) support OpenAI tool calls and structured outputs. Confirm live `tools` and context flags anytime via [model-health.json](https://malibu.tech/model-health.json) or inspect pricing at [Uncensored AI Hub](https://malibu.tech/uncensored/).
