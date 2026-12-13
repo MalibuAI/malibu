@@ -33,15 +33,15 @@ Every coding agent needs reliable tool-calling output, clear diff formatting, an
 - **`glm-5.3-flash-uncensored`**: Alternate uncensored family with strong instruction following for patch proposals, repository migrations, and code review comments, also testable in the [browser demo](/uncensored/#instant-try).
 - **`qwen-4-35b-uncensored`**: Balanced dialogue and structured formatting across multi-turn agent loops and specification-heavy tasks.
 - **`kimi-k3.1-pro-uncensored`**: Higher-capacity reasoning option when tackling complex architectural changes or cross-module refactors.
-- **`deepseek-v4.1-flash-uncensored-tee`**: Hardware-isolated enclave route for proprietary source code that requires verifiable Intel TDX execution.
+- **`deepseek-v4.1-flash-uncensored-tee`**: Billed on its separate confidential TEE rate schedule in the live table below; executes inside attested Intel TDX enclaves for proprietary source code.
 
 ## Cursor setup
 
-Open Cursor Settings, navigate to Models, and add your custom API key. Turn on the OpenAI base URL override and enter `https://api.malibu.tech/v1`. Paste your Malibu `mp_` key, then add exact live catalog IDs such as `deepseek-v4.1-flash-uncensored`, `glm-5.3-flash-uncensored`, or `qwen-4-35b-uncensored`. Uncheck unused built-in entries if you want a clean model picker inside Agent and Edit modes.
+Open Cursor Settings, navigate to Models, and add your custom API key. Turn on the OpenAI base URL override and enter `https://api.malibu.tech/v1`. Paste your Malibu `mp_` key, then add example catalog IDs (check GET /v1/models or the live table below for current availability) such as `deepseek-v4.1-flash-uncensored`, `glm-5.3-flash-uncensored`, or `qwen-4-35b-uncensored`. Uncheck unused built-in entries if you want a clean model picker inside Agent and Edit modes.
 
 ## OpenCode setup
 
-OpenCode accepts custom OpenAI-compatible providers in `opencode.json`. Set `baseURL` to `https://api.malibu.tech/v1`, read your key from an environment variable, and list the exact catalog IDs you want in your workspace:
+OpenCode accepts custom OpenAI-compatible providers in `opencode.json`. Set `baseURL` to `https://api.malibu.tech/v1`, read your key from an environment variable, and list the catalog IDs from GET /v1/models or the live table below that you want in your workspace:
 
 ```json
 {
