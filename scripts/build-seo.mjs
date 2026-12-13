@@ -71,6 +71,14 @@ function mdCell(value) {
     .trim();
 }
 
+function isExcludedModel(item) {
+  for (const field of [item?.id, item?.name]) {
+    if (DOCS_EXCLUDED_TERM.global || DOCS_EXCLUDED_TERM.sticky) DOCS_EXCLUDED_TERM.lastIndex = 0;
+    if (DOCS_EXCLUDED_TERM.test(field || '')) return true;
+  }
+  return false;
+}
+
 /**
  * Selects live/listed uncensored models for embedded comparison tables.
  */
@@ -80,7 +88,7 @@ export function selectUncensoredCatalogRows(catalog) {
   for (const item of Array.isArray(catalog) ? catalog : []) {
     if (!item || !item.id || item.id === 'default') continue;
     if (item.kind !== 'uncensored') continue;
-    if (DOCS_EXCLUDED_TERM.test(item.id) || DOCS_EXCLUDED_TERM.test(item.name || '')) continue;
+    if (isExcludedModel(item)) continue;
     const slug = modelPageSlug(item.id);
     if (!slug || seen.has(slug)) continue;
     seen.add(slug);
