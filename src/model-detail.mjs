@@ -153,7 +153,7 @@ function renderDetail(root, item, allItems) {
 
   const quotaTitle = item.source === 'apple_silicon' ? '1M/day Mac Pool' : 'Pay-As-You-Go';
   const quotaSub = item.source === 'apple_silicon'
-    ? 'Free daily tokens with GitHub or wallet sign-in (subject to live slots), then USDC Base x402'
+    ? 'Free daily tokens with GitHub, instant email key, active wallet, or $1+ deposit (subject to live slots), then USDC Base x402'
     : 'Bills per million tokens via USDC Base x402 or Enterprise USD';
 
   const prov = item.provenance;
@@ -252,7 +252,7 @@ function renderDetail(root, item, allItems) {
     <section class="cost-estimator" data-detail-estimator aria-label="Model monthly cost estimator">
       <div class="cost-estimator-head">
         <h2>Estimate monthly spend for ${escapeHtml(item.name)}</h2>
-        <p class="hint" style="margin:0;">Exact Pay-As-You-Go math at listed rates${item.source === 'apple_silicon' ? ' (after optional 1M/day Mac pool tokens with GitHub or wallet sign-in)' : ''}.</p>
+        <p class="hint" style="margin:0;">Exact Pay-As-You-Go math at listed rates${item.source === 'apple_silicon' ? ' (after optional 1M/day Mac pool tokens on eligible accounts)' : ''}.</p>
       </div>
       <div class="cost-estimator-grid">
         <div class="est-controls">

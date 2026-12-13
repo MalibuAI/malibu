@@ -13,6 +13,7 @@
     "blog:lint": "node scripts/blog-lint.mjs",
     "docs:build": "node scripts/build-docs.mjs",
     "docs:validate": "node scripts/validate-docs-claims.mjs",
+    "truth:check:live": "node scripts/verify-live-site-truth.mjs",
     "seo:models": "node scripts/build-seo-models.mjs",
     "seo:lint": "node scripts/seo-lint.mjs",
     "seo:pages": "node scripts/build-seo.mjs",

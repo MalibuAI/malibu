@@ -41,7 +41,7 @@ Client / SDK / Agent     │
 ## Data path
 
 1. The buyer sends `POST /v1/chat/completions`, `/v1/messages`, or `/v1/responses` to `https://api.malibu.tech/v1`.
-2. The gateway authenticates the API key, checks the daily 1M free token quota or prepaid Base USDC / x402 balance, and selects the route for the requested model.
+2. The gateway authenticates the API key, checks the account's daily free token quota (when eligible) or prepaid Base USDC / x402 balance, and selects the route for the requested model.
 3. For **Confidential TEE routes**, the router forwards the request to a hardware-attested Intel TDX / NVIDIA Confidential Compute enclave under zero-data-retention routing.
 4. For **community Apple Silicon pool routes**, the coordinator picks a healthy Mac with a free serving seat, dispatches over its outbound WebSocket, verifies the provider's signed receipt, settles the credit ledger, and returns the response with `X-Provider-Id`.
 
