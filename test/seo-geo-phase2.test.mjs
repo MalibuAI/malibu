@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { buildPricingCatalog } from '../src/models-data.mjs';
+import { buildPricingCatalog, findCatalogItemBySlug, modelPageHref } from '../src/models-data.mjs';
+import { WHOLESALE_TIERS } from '../src/plans-data.mjs';
 import { lintAllSeoDocs, lintSeoDocument } from '../scripts/seo-lint.mjs';
 import { compileSeoPages, renderLiveUncensoredTableHtml, renderLiveUncensoredTableMarkdown, renderSeoPageHtml } from '../scripts/build-seo.mjs';
 import { writeSitemaps } from '../scripts/build-sitemaps.mjs';
@@ -226,4 +227,38 @@ test('Phase 2 wires vite.config.js shell input, package.json scripts, public/llm
 
   const fullTxt = renderLlmsFullTxt([], '2026-12-13T00:00:00Z');
   assert.match(fullTxt, /https:\/\/malibu\.tech\/uncensored\/crypto-usdc-x402-ai-api\//);
+});
+
+test('all hardcoded /models/<slug>/ links, docs routes, and plan rates match modelPageHref, docs/, and plans-data.mjs', () => {
+  const fullCatalog = buildPricingCatalog({
+    rateCard: {
+      rows: {
+        'deepseek/deepseek-v4.1-flash-uncensored': { prompt_rate_per_mtok: 120_000, completion_rate_per_mtok: 480_000 },
+        'deepseek/deepseek-v4.1-flash-uncensored-tee': { prompt_rate_per_mtok: 290_000, completion_rate_per_mtok: 1_190_000 },
+        'zai-org/glm-5.3-flash-uncensored': { prompt_rate_per_mtok: 96_000, completion_rate_per_mtok: 320_000 },
+        'moonshotai/kimi-k3.1-pro-uncensored': { prompt_rate_per_mtok: 400_000, completion_rate_per_mtok: 1_600_000 },
+        'qwen-4-35b-a3b-uncensored': { prompt_rate_per_mtok: 120_000, completion_rate_per_mtok: 720_000 },
+      },
+    },
+  });
+
+  const mdDir = join(ROOT, 'content', 'uncensored');
+  const mdFiles = readdirSync(mdDir).filter((f) => f.endsWith('.md'));
+  for (const file of mdFiles) {
+    const raw = readFileSync(join(mdDir, file), 'utf8');
+    for (const m of raw.matchAll(/\/models\/([a-z0-9._-]+)\//gi)) {
+      const slug = m[1];
+      const item = findCatalogItemBySlug(fullCatalog, slug);
+      assert.ok(item, `${file}: expected catalog entry for /models/${slug}/`);
+      assert.equal(modelPageHref(item.id), `/models/${slug}/`, `${file}: canonical href mismatch for ${slug}`);
+    }
+    for (const d of raw.matchAll(/\/docs\/([a-z0-9/_-]+)/gi)) {
+      assert.ok(existsSync(join(ROOT, 'docs', `${d[1]}.mdx`)), `${file}: missing docs/${d[1]}.mdx`);
+    }
+  }
+
+  const starter = WHOLESALE_TIERS.find((t) => t.id === 'starter');
+  const builder = WHOLESALE_TIERS.find((t) => t.id === 'builder');
+  assert.ok(starter.highlights.some((h) => h.includes('$0.095 / $0.440')));
+  assert.ok(builder.highlights.some((h) => h.includes('$0.080 / $0.420') && h.includes('$0.082 / $0.280')));
 });

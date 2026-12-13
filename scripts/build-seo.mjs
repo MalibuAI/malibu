@@ -414,6 +414,9 @@ export function compileSeoPages({
   const compiled = [];
 
   const tableMd = renderLiveUncensoredTableMarkdown(catalog);
+  const knownModelSlugs = catalog.length >= 15
+    ? new Set(catalog.filter((m) => m && m.id && m.id !== 'default').map((m) => modelPageSlug(m.id)))
+    : null;
   for (const file of files) {
     const slug = file.replace(/\.md$/, '');
     const rawMd = readFileSync(join(srcDir, file), 'utf8');
@@ -424,6 +427,14 @@ export function compileSeoPages({
       }
     }
     const { meta, body } = parseSeoMarkdown(rawMd);
+    if (knownModelSlugs) {
+      const linkedSlugs = [...rawMd.matchAll(/\/models\/([a-z0-9._-]+)\//gi)].map((m) => m[1]);
+      for (const linkedSlug of linkedSlugs) {
+        if (!knownModelSlugs.has(linkedSlug)) {
+          throw new Error(`Broken /models/${linkedSlug}/ link in content/uncensored/${file}: not found in live catalog.`);
+        }
+      }
+    }
     const html = renderSeoPageHtml({ shellHtml: resolvedShellHtml, slug, meta, body, catalog });
     const renderedMd = rawMd.replace(/<!--\s*live:uncensored-table\s*-->/gi, tableMd);
 
