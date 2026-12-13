@@ -1843,6 +1843,37 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 .img-lightbox-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 
 
+/* Console Video Studio (SPEC-006-R033): job list with in-place playback. */
+.vid-jobs { display: flex; flex-direction: column; gap: 12px; }
+.vid-job {
+  display: flex; flex-direction: column; gap: 10px; padding: 12px; min-width: 0;
+  background: #0C3A45; border: 1px solid rgba(250, 251, 255, 0.10); border-radius: 10px;
+}
+.vid-job-head, .vid-job-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.vid-meta, .vid-id { min-width: 0; overflow-wrap: anywhere; }
+.vid-status {
+  display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 9999px;
+  font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums;
+  background: rgba(250, 251, 255, 0.06); border: 1px solid rgba(250, 251, 255, 0.14); color: rgba(250, 251, 255, 0.85);
+}
+.vid-status-queued, .vid-status-in_progress { border-color: rgba(75, 184, 208, 0.45); color: #8FD6E6; }
+.vid-status-completed { border-color: rgba(120, 214, 160, 0.45); color: #9BE3B8; }
+.vid-status-failed { border-color: rgba(247, 107, 87, 0.45); color: #FFB3A6; }
+.vid-status-cancelled { color: rgba(250, 251, 255, 0.6); }
+.vid-progress { height: 6px; border-radius: 9999px; background: rgba(250, 251, 255, 0.08); overflow: hidden; }
+.vid-progress span { display: block; height: 100%; border-radius: inherit; background: #4BB8D0; transition: width 400ms ease; }
+@media (prefers-reduced-motion: reduce) { .vid-progress span { transition: none; } }
+.vid-player { display: block; width: 100%; max-height: 60vh; border-radius: 8px; background: #101D29; }
+.vid-load {
+  display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 16 / 9; max-height: 40vh;
+  border: 1px dashed rgba(250, 251, 255, 0.2); border-radius: 8px; background: #101D29;
+  color: rgba(250, 251, 255, 0.85); font: inherit; font-size: 13px; cursor: pointer;
+}
+.vid-load:hover:not(:disabled) { border-color: #4BB8D0; color: #FAFBFF; }
+.vid-load:disabled { cursor: progress; opacity: 0.7; }
+.vid-job-error { margin: 0; font-size: 13px; color: #FFB3A6; line-height: 1.45; }
+.vid-more-row { display: flex; justify-content: center; margin-top: 12px; }
+
 /* Live 24h telemetry strip (/v1/stats/models). One reserved line so the
    placeholder and the live numbers occupy the same box. */
 .model-telemetry {

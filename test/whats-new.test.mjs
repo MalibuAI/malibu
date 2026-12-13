@@ -472,3 +472,19 @@ test('console shell exposes the sidebar entry and the slide-over copy', () => {
   assert.match(html, /whats-new-drawer/);
   assert.match(html, /mountWhatsNew/);
 });
+
+test('image and video models never become chat model cards', () => {
+  const created = Math.floor(Date.parse('2026-12-07T00:00:00Z') / 1000);
+  const { items } = buildWhatsNewFeed({
+    changelog: [],
+    models: {
+      data: [
+        { id: 'gpt-6.2-astra', name: 'GPT-6.2 Astra', created, pricing: { prompt: '0.00000399', completion: '0.00001999' } },
+        { id: 'acme/image-model', created, modality: 'image', output_modalities: ['image'], capabilities: { image_generation: true } },
+        { id: 'acme/video-model', created, modality: 'video', output_modalities: ['video'], capabilities: { video_generation: true } },
+      ],
+    },
+    now: NOW,
+  });
+  assert.deepEqual(items.map((item) => item.title), ['GPT-6.2 Astra']);
+});

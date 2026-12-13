@@ -8,6 +8,16 @@ import { DEFAULT_NEWS_FEED } from './generated/news-fallback.mjs';
 import { canonicalCatalogId, listPrice, modelFamilyBadge } from './models-data.mjs';
 import { extractIsoDay, hasForbiddenTerms, selectConsoleItems } from './news-feed.mjs';
 
+// Image and video generation models (GET /v1/models modality image/video)
+// open in their studios, not chat, so they never become "new model" cards.
+function isMediaRow(row) {
+  const mod = String(row?.modality || '').trim().toLowerCase();
+  if (mod === 'image' || mod === 'video') return true;
+  const caps = row?.capabilities;
+  return Boolean(caps && typeof caps === 'object' && !Array.isArray(caps)
+    && (caps.image_generation === true || caps.video_generation === true));
+}
+
 export const WHATS_NEW_SCHEMA_VERSION = 1;
 export const SEEN_STORAGE_KEY = 'malibu.console.whats-new.seen.v1';
 export const LATEST_SEEN_STORAGE_KEY = 'malibu.console.whats-new.latest.v1';
@@ -320,7 +330,7 @@ function observeModels({ models, routerModels, rateCard, today, nowMs }) {
 
   for (const row of modelRows(routerModels)) {
     const id = typeof row?.id === 'string' ? row.id.trim() : '';
-    if (!MODEL_ID.test(id)) continue;
+    if (!MODEL_ID.test(id) || isMediaRow(row)) continue;
     const item = ensure(id);
     item.name = cleanText(row.name, 120) || item.name;
     item.tee = Boolean(row.tee);
@@ -330,7 +340,7 @@ function observeModels({ models, routerModels, rateCard, today, nowMs }) {
 
   for (const row of modelRows(models)) {
     const id = typeof row?.id === 'string' ? row.id.trim() : '';
-    if (!MODEL_ID.test(id)) continue;
+    if (!MODEL_ID.test(id) || isMediaRow(row)) continue;
     const item = ensure(id);
     item.name = cleanText(row.name, 120) || item.name;
     item.tee = item.tee || Boolean(row.tee);

@@ -80,6 +80,26 @@ Trimmed response showing the schema. Call the endpoint for the current live set.
 
 For the distinction between hardware-attested Confidential TEE routes and community Apple Silicon pool routes, see [Uncensored router & TEE](/network/router-and-tee) and [Security & trust model](/network/security).
 
+## Media models
+
+Image and video generation models are listed in the same `data` array when they are enabled, so a chat client should filter on `modality`. They carry no token limits:
+
+```json theme={null}
+{
+  "id": "<image-model-id>",
+  "object": "model",
+  "owned_by": "<model author>",
+  "available": true,
+  "routed": true,
+  "modality": "image",
+  "output_modalities": ["image"],
+  "aliases": [],
+  "capabilities": {"image_generation": true, "edits": true, "sizes": ["1024x1024", "1536x1024"], "qualities": ["low", "high"], "max_images": 4}
+}
+```
+
+Video entries use `modality: "video"` and `capabilities: {video_generation, sizes, seconds, input_reference}`. See [Images](/api/images) and [Videos](/api/videos).
+
 ## From Python
 
 ```python theme={null}

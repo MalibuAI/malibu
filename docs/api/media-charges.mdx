@@ -1,0 +1,36 @@
+---
+title: Media charges
+description: GET /v1/media/charges. Line items for your image and video jobs.
+icon: receipt
+---
+
+# Media charges
+
+> `GET /v1/media/charges`: your own image and video billing line items, newest first.
+
+```bash theme={null}
+curl -s "https://api.malibu.tech/v1/media/charges?limit=20" \
+  -H "Authorization: Bearer $MALIBU_API_KEY" | jq .
+```
+
+| Parameter | Notes |
+| --- | --- |
+| `limit` | 1 to 200. |
+| `before_charge_id` | Pass the previous page's `next_before_charge_id` to page back. |
+
+The answer is `{object: "list", data, has_more, next_before_charge_id}`. Each item has:
+
+| Field | Meaning |
+| --- | --- |
+| `charge_id` | Line item id. |
+| `request_id` | The media request id (`img_...` or `vid_...`). |
+| `model`, `kind` | The model and `image` or `video`. |
+| `size`, `quality` | The priced size or resolution, and quality for images. |
+| `funding` | What paid for it, such as prepaid balance or a Malibu Plan. |
+| `held_units`, `billed_units` | Units held at admission and units billed: images, or seconds of video. |
+| `unit_credits` | Price per unit in credits. |
+| `gross_credits`, `refunded_credits` | Credits charged and refunded. 1,000,000 credits is $1. |
+| `outcome` | How the job closed, for example `succeeded`, `failed` or `cancelled`. |
+| `charged_at` | When the line item was written. |
+
+Only your own account's items are returned. See [Images](/api/images) and [Videos](/api/videos).

@@ -160,6 +160,25 @@ function escapeHtmlText(value) {
  * (every live callable model, never placing offline rows ahead of live models),
  * enriched with pricing and pool metadata from the priced catalog.
  */
+/**
+ * True for GET /v1/models entries that generate images or video. Those
+ * models live in the Images and Videos studios and cannot serve chat, so
+ * chat pickers and the chat catalog skip them.
+ */
+export function isMediaModelEntry(entry) {
+  if (!entry || typeof entry !== 'object') return false;
+  const mod = String(entry.modality || '').trim().toLowerCase();
+  if (['image', 'video', 'image-generation', 'video-generation'].includes(mod)) return true;
+  const caps = entry.capabilities;
+  if (caps && typeof caps === 'object' && !Array.isArray(caps)
+    && (caps.image_generation === true || caps.video_generation === true)) return true;
+  if (Array.isArray(entry.output_modalities)) {
+    const outs = entry.output_modalities.map((m) => String(m || '').trim().toLowerCase());
+    if (outs.length && !outs.includes('text') && outs.some((m) => m === 'image' || m === 'video')) return true;
+  }
+  return false;
+}
+
 export function buildLiveModelsList({
   modelsResp,
   enrichedPricedItems = [],
@@ -171,7 +190,7 @@ export function buildLiveModelsList({
   const sourceArray = Array.isArray(modelsResp)
     ? modelsResp
     : (Array.isArray(modelsResp?.data) ? modelsResp.data : []);
-  const rawList = sourceArray.filter((entry) => entry && typeof entry === 'object' && String(entry.id || '').trim());
+  const rawList = sourceArray.filter((entry) => entry && typeof entry === 'object' && String(entry.id || '').trim() && !isMediaModelEntry(entry));
   if (!rawList.length) {
     return fallbackLive();
   }
