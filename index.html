@@ -48,6 +48,38 @@
     ]
   }
   </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://malibu.tech/#website",
+        "name": "Malibu",
+        "url": "https://malibu.tech/",
+        "publisher": {
+          "@type": "Organization",
+          "name": "Malibu",
+          "url": "https://malibu.tech/"
+        }
+      },
+      {
+        "@type": "WebAPI",
+        "@id": "https://malibu.tech/#webapi",
+        "name": "Malibu AI Inference API",
+        "url": "https://api.malibu.tech/v1",
+        "documentation": "https://malibu.tech/openapi.json",
+        "termsOfService": "https://malibu.tech/terms/",
+        "description": "OpenAI-compatible and Anthropic Messages-compatible inference router for uncensored open-weight models, discounted frontier models, hardware-attested Intel TDX and NVIDIA TEE private routes, and Apple Silicon community pool weights.",
+        "provider": {
+          "@type": "Organization",
+          "name": "Malibu",
+          "url": "https://malibu.tech/"
+        }
+      }
+    ]
+  }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -150,7 +182,7 @@
         <span class="brand-wordmark-line">Malibu<span class="brand-period brand-period--square"></span></span>
       </div>
       <h1 class="hero-title">Your AI shouldn't lecture you.</h1>
-      <p class="hero-subtitle">Uncensored open models and discounted frontier models (Claude Sonnet 5.5 at $1.20/$6.00 per 1M vs $2.00/$10.00 list) on one OpenAI and Anthropic-compatible API key. No KYC, no card: sign in with a wallet and pay in USDC.</p>
+      <p class="hero-subtitle">Malibu is an OpenAI and Anthropic-compatible inference router for uncensored open-weight models, discounted frontier models, and hardware-attested Intel TDX and NVIDIA TEE private routes. Start with 1,000,000 free tokens per day and pay with Base USDC or x402, with no KYC and no credit card.</p>
 
       <div class="hero-actions">
         <a href="/console/keys/" class="home-btn home-btn-primary home-btn--icon">
