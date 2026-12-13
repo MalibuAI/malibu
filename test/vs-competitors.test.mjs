@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
@@ -35,6 +35,10 @@ test('new /vs/ competitor comparison pages meet SEO, JSON-LD, vite emission, and
 
   assert.match(viteCfg, /function vsInputs\(\)[\s\S]*readdirSync\(vsDir/);
   assert.match(viteCfg, /\.\.\.vsInputs\(\)/);
+  assert.ok(existsSync(join(ROOT, 'public', 'SETUP.md')), 'public/SETUP.md missing');
+  assert.ok(existsSync(join(ROOT, 'console', 'balance', 'index.html')), 'console/balance/index.html missing');
+  assert.ok(existsSync(join(ROOT, 'docs', 'guides', 'sillytavern.mdx')), 'docs/guides/sillytavern.mdx missing');
+  assert.ok(existsSync(join(ROOT, 'docs', 'guides', 'coding-agents-uncensored.mdx')), 'docs/guides/coding-agents-uncensored.mdx missing');
 
   for (const { slug, name } of COMPETITORS) {
     const html = readFileSync(join(ROOT, 'vs', slug, 'index.html'), 'utf8');
