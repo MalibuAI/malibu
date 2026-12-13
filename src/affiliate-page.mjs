@@ -263,17 +263,17 @@ async function copyTextWithFeedback(text, btn, fallbackLabel) {
   }, 1800);
 }
 
-function initSeoKit() {
-  const refInput = document.getElementById('seo-kit-ref');
-  const urlEl = document.getElementById('seo-kit-uncensored-url');
-  const htmlOut = document.getElementById('seo-kit-html-out');
-  const mdOut = document.getElementById('seo-kit-md-out');
-  const openHubEl = document.getElementById('seo-kit-open-hub');
-  const copyHtmlBtn = document.getElementById('seo-kit-copy-html');
-  const copyMdBtn = document.getElementById('seo-kit-copy-md');
-  if (!refInput || !htmlOut || !mdOut) return;
+export function initSeoKit({ doc = document, win = window } = {}) {
+  const refInput = doc.getElementById('seo-kit-ref');
+  const urlEl = doc.getElementById('seo-kit-uncensored-url');
+  const htmlOut = doc.getElementById('seo-kit-html-out');
+  const mdOut = doc.getElementById('seo-kit-md-out');
+  const openHubEl = doc.getElementById('seo-kit-open-hub');
+  const copyHtmlBtn = doc.getElementById('seo-kit-copy-html');
+  const copyMdBtn = doc.getElementById('seo-kit-copy-md');
+  if (!refInput || !htmlOut || !mdOut) return null;
 
-  const initialCode = normalizeRefCode(document.getElementById('aff-code-input')?.value || '');
+  const initialCode = normalizeRefCode(doc.getElementById('aff-code-input')?.value || '');
   if (!refInput.value && initialCode) refInput.value = initialCode;
 
   let current = buildAffiliateSeoSnippets(refInput.value);
@@ -286,7 +286,7 @@ function initSeoKit() {
   };
 
   refInput.addEventListener('input', () => render(refInput.value));
-  window.addEventListener('malibu:ref-change', (ev) => {
+  win.addEventListener('malibu:ref-change', (ev) => {
     const slug = normalizeRefCode(ev?.detail?.slug || '');
     if (slug && !refInput.value) {
       refInput.value = slug;
@@ -297,6 +297,7 @@ function initSeoKit() {
   copyHtmlBtn?.addEventListener('click', () => copyTextWithFeedback(current.htmlBadge, copyHtmlBtn, 'Copy HTML'));
   copyMdBtn?.addEventListener('click', () => copyTextWithFeedback(current.markdownSnippet, copyMdBtn, 'Copy Markdown'));
   render(refInput.value);
+  return { getCurrent: () => current };
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {

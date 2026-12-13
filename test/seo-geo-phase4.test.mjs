@@ -9,6 +9,7 @@ import {
   normalizeRefCode,
   pickFeaturedPoolModel,
 } from '../src/affiliate-seo-kit.mjs';
+import { initSeoKit } from '../src/affiliate-page.mjs';
 import { assertSingleGuideNavAddition } from '../scripts/validate-docs-guide-diff.mjs';
 import { MODEL_CATALOG } from '../src/models-data.mjs';
 import { FREE_DAILY_TOKENS, WHOLESALE_TIERS } from '../src/plans-data.mjs';
@@ -163,13 +164,75 @@ test('blog-drip.yml isolates pre-build paths and deploy-time scripts emit only t
   assert.match(vercelCfg, /"source":\s*"\/pricing-index\.json"[\s\S]*?"destination":\s*"\/api\/pricing-index\?format=json"/);
   assert.ok(existsSync(join(ROOT, 'api', 'pricing-index.js')));
 
-  // Confirm build scripts emit generated SEO/docs artifacts to dist/ (not tracked source directories).
+  // Confirm build scripts emit only to expected tracked paths (blog/, public/blog/) or dist/.
   const buildBlogSrc = readFileSync(join(ROOT, 'scripts', 'build-blog.mjs'), 'utf8');
   assert.doesNotMatch(buildBlogSrc, /sitemap\.xml/);
+  const blogWriteTargets = [...buildBlogSrc.matchAll(/writeFileSync\(([^)]+\)),/g)].map((m) => m[1].trim());
+  assert.deepEqual(blogWriteTargets, [
+    "join(dir, 'index.html')",
+    "join(blogDir, 'index.html')",
+    "join(publicDir, 'blog', 'feed.xml')",
+  ]);
   const buildSeoSrc = readFileSync(join(ROOT, 'scripts', 'build-seo.mjs'), 'utf8');
   assert.match(buildSeoSrc, /join\(distDir,\s*'uncensored'\)/);
   const buildSitemapsSrc = readFileSync(join(ROOT, 'scripts', 'build-sitemaps.mjs'), 'utf8');
   assert.match(buildSitemapsSrc, /join\(distDir,\s*'sitemap\.xml'\)/);
   const buildDocsSrc = readFileSync(join(ROOT, 'scripts', 'build-docs.mjs'), 'utf8');
   assert.match(buildDocsSrc, /join\([^)]*'dist',\s*'docs'\)/);
+});
+
+function makeFakeElement(initialValue = '') {
+  const listeners = new Map();
+  const attrs = new Map();
+  return {
+    value: initialValue,
+    textContent: '',
+    addEventListener(type, fn) {
+      listeners.set(type, fn);
+    },
+    emit(type, ev = {}) {
+      listeners.get(type)?.(ev);
+    },
+    setAttribute(name, val) {
+      attrs.set(name, val);
+    },
+    getAttribute(name) {
+      return attrs.get(name);
+    },
+  };
+}
+
+test('initSeoKit wires #aff-code-input, input events, and malibu:ref-change to DOM outputs', () => {
+  const elements = new Map([
+    ['aff-code-input', makeFakeElement('')],
+    ['seo-kit-ref', makeFakeElement('')],
+    ['seo-kit-uncensored-url', makeFakeElement()],
+    ['seo-kit-html-out', makeFakeElement()],
+    ['seo-kit-md-out', makeFakeElement()],
+    ['seo-kit-open-hub', makeFakeElement()],
+    ['seo-kit-copy-html', makeFakeElement()],
+    ['seo-kit-copy-md', makeFakeElement()],
+  ]);
+  const winListeners = new Map();
+  const fakeDoc = { getElementById: (id) => elements.get(id) ?? null };
+  const fakeWin = {
+    addEventListener: (type, fn) => winListeners.set(type, fn),
+  };
+
+  initSeoKit({ doc: fakeDoc, win: fakeWin });
+  assert.equal(elements.get('seo-kit-uncensored-url').textContent, 'https://malibu.tech/uncensored/?ref=your-handle');
+  assert.equal(elements.get('seo-kit-open-hub').getAttribute('href'), '/uncensored/');
+
+  // Async wallet referral slug load triggers malibu:ref-change and updates empty kit input
+  winListeners.get('malibu:ref-change')?.({ detail: { slug: 'CallMeCSZ' } });
+  assert.equal(elements.get('seo-kit-ref').value, 'callmecsz');
+  assert.equal(elements.get('seo-kit-uncensored-url').textContent, 'https://malibu.tech/uncensored/?ref=callmecsz');
+  assert.equal(elements.get('seo-kit-open-hub').getAttribute('href'), '/uncensored/?ref=callmecsz');
+  assert.match(elements.get('seo-kit-html-out').textContent, /https:\/\/malibu\.tech\/uncensored\/\?ref=callmecsz/);
+
+  // Manual input overrides cleanly
+  elements.get('seo-kit-ref').value = 'Alice_1';
+  elements.get('seo-kit-ref').emit('input');
+  assert.equal(elements.get('seo-kit-uncensored-url').textContent, 'https://malibu.tech/uncensored/?ref=alice_1');
+  assert.match(elements.get('seo-kit-md-out').textContent, /https:\/\/malibu\.tech\/plans\/\?ref=alice_1/);
 });
