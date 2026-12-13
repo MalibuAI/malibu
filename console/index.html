@@ -444,7 +444,7 @@
 <div class="modal-backdrop" data-modal>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <h2 id="modal-title">Unlock full quota</h2>
-    <p data-modal-desc>Start chatting instantly with a demo session. For full quota (1M tokens/day), sign in with GitHub or a wallet — you'll return here automatically.</p>
+    <p data-modal-desc>Start chatting with a demo session. Sign in with GitHub, an active wallet, or paste an instant email API key for 1M free tokens/day, and you'll return here automatically.</p>
     <div data-signin-actions>
       <p class="disclosure">Before you get a key, know your route tier: <strong>Confidential TEE routes</strong> run inside hardware-attested Intel TDX and NVIDIA Confidential Compute enclaves with zero-data-retention routing. <strong>Community Apple Silicon pool routes</strong> (clearly labeled per model) process prompts and answers in standard non-TEE host memory on the serving Mac, so that node operator can technically read what passes through. Where model checks are enforced, a covered paid request is charged only if the reported model matches our catalog, though non-TEE checks don't make prompts private. If you tag a conversation on a community route, related requests may go to the same provider for up to 30 minutes.</p>
       <div class="actions">
@@ -457,7 +457,7 @@
       <div class="wallet-signin-section" data-wallet-signin>
         <div class="wallet-signin-head">
           <span>Or sign in with Wallet</span>
-          <span class="wallet-signin-sub">1M free tokens/day · Affiliates &amp; Base USDC</span>
+          <span class="wallet-signin-sub">1M free tokens/day on active wallets or $1+ deposit · Affiliates &amp; Base USDC</span>
         </div>
         <div class="wallet-btn-row" data-wallet-buttons></div>
         <p class="wallet-signin-status" data-wallet-status role="status" hidden></p>
@@ -719,7 +719,7 @@
           msg: 'Your API key was rejected (HTTP 401). Paste or mint a working key.',
         };
       }
-      return { kind: 'quota', signedIn: false, code, msg: 'Quota used. Sign in with GitHub or a wallet to unlock the 1M/day free quota.' };
+      return { kind: 'quota', signedIn: false, code, msg: 'Quota used. Sign in with GitHub, an active wallet, or an instant email API key to unlock the 1M/day free quota.' };
     }
     if (status === 429) {
       const isSignedIn = authMode() === 'key' || Boolean(readWalletAuthSession());
@@ -727,13 +727,13 @@
         const isFreeQuota = code === 'quota_exhausted' || code === 'provisional_quota_exceeded';
         const isRateOrConcurrency = code === 'account_concurrency_exceeded' || code === 'account_request_rate_exceeded';
         const msg = isFreeQuota
-          ? 'Daily 1M free quota used. Add credits from $9 (Starter Plan) or $19 (Builder Plan) to keep chatting with 100% spendable, non-expiring credits.'
+          ? 'Daily free quota reached (or your account is in prepaid-only mode). Add credits from $9 (Starter Plan) or $19 (Builder Plan) for 100% spendable, non-expiring credits. Prepaid wallets also unlock the 1M/day free tier after any $1+ deposit.'
           : (isRateOrConcurrency
               ? 'Free-tier concurrency or rate limit reached. Wait a moment to retry, or add credits for higher concurrency and priority routing.'
               : 'Rate or capacity limit reached. Wait a moment to retry, or open Billing to inspect your balance and capacity.');
         return { kind: 'quota', signedIn: true, code, msg };
       }
-      return { kind: 'quota', signedIn: false, code, msg: 'Quota used. Sign in with GitHub or a wallet to unlock the 1M/day free quota.' };
+      return { kind: 'quota', signedIn: false, code, msg: 'Quota used. Sign in with GitHub, an active wallet, or an instant email API key to unlock the 1M/day free quota.' };
     }
     if (code === 'unsupported_media' || code === 'unsupported_content_shape') {
       return {
@@ -1171,8 +1171,8 @@
     modalDescEl.textContent = newKey
       ? 'Signing in creates a new API key and saves it in this browser.'
       : mode === 'demo'
-      ? 'You\'re on a demo session with limited quota. Sign in with GitHub or a wallet for full quota (1M tokens/day) — you\'ll return here automatically.'
-      : 'Start chatting instantly with a demo session. For full quota (1M tokens/day), sign in with GitHub or a wallet — you\'ll return here automatically.';
+      ? 'You\'re on a demo session with limited quota. Sign in with GitHub, an active wallet, or paste an instant email API key for full quota (1M tokens/day), and you\'ll return here automatically.'
+      : 'Start chatting with a demo session. Sign in with GitHub, an active wallet, or paste an instant email API key for 1M free tokens/day, and you\'ll return here automatically.';
     signinActionsEl.hidden = false;
     toggleAdvancedBtn.hidden = false;
     if (accountActionsEl) accountActionsEl.hidden = mode !== 'demo';
