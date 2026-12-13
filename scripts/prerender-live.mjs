@@ -18,6 +18,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
+  buildPricingCatalog,
+  modelPageHref,
+  modelPageSlug,
   renderHomeModelRows,
   renderModelCards,
   renderPricingTable,
@@ -25,6 +28,7 @@ import {
   snippetModelId,
   escapeHtml,
 } from '../src/models-data.mjs';
+import { DOCS_EXCLUDED_TERM } from './sync-verified-catalog.mjs';
 import { telemetryStripRenderer } from '../src/models-stats.mjs';
 import { evaluateHostCompatibility } from '../j/host-compatibility.mjs';
 import {
@@ -164,6 +168,56 @@ function asOfText(feed, source) {
     : `Saved snapshot from ${when}. Refreshes in your browser.`;
 }
 
+export function renderModelsItemListJsonLd(catalog = []) {
+  const seen = new Set();
+  const itemListElement = [];
+  for (const item of Array.isArray(catalog) ? catalog : []) {
+    if (!item || !item.id || item.id === 'default' || item.status === 'off') continue;
+    if (DOCS_EXCLUDED_TERM.global || DOCS_EXCLUDED_TERM.sticky) DOCS_EXCLUDED_TERM.lastIndex = 0;
+    if (DOCS_EXCLUDED_TERM.test(item.id) || DOCS_EXCLUDED_TERM.test(item.name || '')) continue;
+    const slug = modelPageSlug(item.id);
+    if (!slug || seen.has(slug)) continue;
+    seen.add(slug);
+
+    const outUsd = item.price?.completion ? Number(String(item.price.completion).replace(/^\$/, '')) : NaN;
+    const offer = {
+      '@type': 'Offer',
+      priceCurrency: 'USD',
+      availability: 'https://schema.org/InStock',
+      ...(Number.isFinite(outUsd) ? { price: outUsd.toFixed(4).replace(/\.?0+$/, '') } : {}),
+      description: `${item.price?.prompt || '-'} input / ${item.price?.completion || '-'} output per 1M tokens`,
+    };
+    const app = {
+      '@type': 'SoftwareApplication',
+      name: item.name || item.id,
+      identifier: item.id,
+      applicationCategory: 'AI Inference Model',
+      url: `https://malibu.tech${modelPageHref(item.id)}`,
+      offers: offer,
+    };
+    itemListElement.push({
+      '@type': 'ListItem',
+      position: itemListElement.length + 1,
+      item: app,
+    });
+  }
+  const payload = {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: 'Malibu Active AI Models & Pricing Catalog',
+    url: 'https://malibu.tech/models/',
+    numberOfItems: itemListElement.length,
+    itemListElement,
+  };
+  const safeJson = JSON.stringify(payload)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+  return `<script type="application/ld+json">${safeJson}</script>`;
+}
+
 export function transformLiveHtml(html, data) {
   if (!html.includes('<!--live:') && !html.includes('data-metric=')) return html;
   const { routability, rateCard, overview, routerStats = null, liveModels = null, sources = {} } = data;
@@ -172,6 +226,19 @@ export function transformLiveHtml(html, data) {
   out = replaceRegion(out, 'pricing-rows', renderPricingTable(routability, rateCard, routerStats, liveModels, telemetryStripRenderer(null)));
   out = replaceRegion(out, 'model-cards', renderModelCards(routability, rateCard, routerStats, liveModels, telemetryStripRenderer(null)));
   out = replaceRegion(out, 'models-asof', escapeHtml(asOfText(routability, sources.routability)));
+  if (out.includes('<!--live:models-')) {
+    const catalog = buildPricingCatalog({ routability, rateCard, routerStats, liveModels });
+    const visibleCatalog = catalog.filter((item) => {
+      if (!item || !item.id || item.id === 'default') return false;
+      if (DOCS_EXCLUDED_TERM.global || DOCS_EXCLUDED_TERM.sticky) DOCS_EXCLUDED_TERM.lastIndex = 0;
+      return !DOCS_EXCLUDED_TERM.test(item.id) && !DOCS_EXCLUDED_TERM.test(item.name || '');
+    });
+    const activeCount = visibleCatalog.filter((m) => m.status === 'live' || m.status === 'busy').length;
+    out = replaceRegion(out, 'models-jsonld', renderModelsItemListJsonLd(visibleCatalog));
+    out = replaceRegion(out, 'models-total', String(visibleCatalog.length));
+    out = replaceRegion(out, 'models-live', String(activeCount));
+    out = replaceRegion(out, 'models-count-label', `Showing ${visibleCatalog.length} priced models (${activeCount} active routes)`);
+  }
   const modelId = snippetModelId(routability, routerStats);
   out = replaceRegion(out, 'dev-snippets', renderSnippetPanels(modelId));
   out = replaceRegion(out, 'dev-model-id', escapeHtml(modelId));

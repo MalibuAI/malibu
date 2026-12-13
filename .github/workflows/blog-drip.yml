@@ -93,6 +93,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       go: ${{ steps.pre.outputs.go }}
+      use_malibu: ${{ steps.pre.outputs.use_malibu }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -104,12 +105,19 @@ jobs:
         id: pre
         env:
           KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MALIBU_KEY: ${{ secrets.MALIBU_API_KEY }}
         run: |
-          if [ -z "${KEY:-}" ]; then
-            echo "ANTHROPIC_API_KEY not set — blog drip is dormant." >&2
-            echo "go=false" >> "$GITHUB_OUTPUT"
-          else
+          if [ -n "${KEY:-}" ]; then
             echo "go=true" >> "$GITHUB_OUTPUT"
+            echo "use_malibu=false" >> "$GITHUB_OUTPUT"
+          elif [ -n "${MALIBU_KEY:-}" ]; then
+            echo "Using MALIBU_API_KEY via https://api.malibu.tech for blog drip." >&2
+            echo "go=true" >> "$GITHUB_OUTPUT"
+            echo "use_malibu=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Neither ANTHROPIC_API_KEY nor MALIBU_API_KEY is set — blog drip is dormant." >&2
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            echo "use_malibu=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Notify dormant
         # Only when unconfigured: sends a "dormant" alert IF Telegram is set
@@ -169,9 +177,11 @@ jobs:
       - name: Run the content routine (Claude)
         id: claude
         uses: anthropics/claude-code-action@v1
+        env:
+          ANTHROPIC_BASE_URL: ${{ needs.preflight.outputs.use_malibu == 'true' && 'https://api.malibu.tech' || 'https://api.anthropic.com' }}
         with:
           # NO github_token on purpose — the model must not be able to publish.
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY || secrets.MALIBU_API_KEY }}
           prompt: |
             You are the Malibu SEO content factory routine, running unattended in CI on the malibu.tech repository.
             Active content_type: ${{ github.event_name == 'workflow_dispatch' && inputs.content_type || 'blog' }}.
@@ -182,7 +192,7 @@ jobs:
             Strictly touch only the allowed files for the active content_type plus .drip/. Do NOT run git, open a pull request, or merge — you have no credentials to do so and the workflow handles publishing. Always finish by writing .drip/result.json.
             ${{ (github.event_name == 'workflow_dispatch' && inputs.topic != '') && format('Operator topic hint for this run: {0}. Prefer it if it clears the quality bar, and set "topic_hint_used" in .drip/result.json to true if you used it, false if you chose a different angle.', inputs.topic) || '' }}
           claude_args: |
-            --model claude-opus-4-8
+            --model ${{ needs.preflight.outputs.use_malibu == 'true' && 'claude-sonnet-5.5' || 'claude-opus-4-8' }}
             --max-turns 50
             --allowedTools Bash,Read,Write,Edit,Glob,Grep,WebSearch,WebFetch
 

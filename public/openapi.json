@@ -1,0 +1,94 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Malibu AI Inference API",
+    "version": "1.0.0",
+    "description": "OpenAI-compatible and Anthropic Messages-compatible API for uncensored open-weight models, frontier reasoning models, Intel TDX and NVIDIA TEE private routes, and Apple Silicon community pool weights.",
+    "contact": {
+      "name": "Malibu",
+      "url": "https://malibu.tech/",
+      "email": "team@malibu.tech"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://api.malibu.tech",
+      "description": "Production Malibu API router (OpenAI base URL: https://api.malibu.tech/v1; Anthropic base URL: https://api.malibu.tech)"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Malibu API key (`mp_...`) minted at https://malibu.tech/console/keys/ or via POST /v1/signup/instant."
+      },
+      "xApiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-api-key",
+        "description": "Anthropic Messages-compatible key header carrying your Malibu `mp_...` API key."
+      }
+    }
+  },
+  "paths": {
+    "/v1/models": {
+      "get": {
+        "summary": "List available models and capabilities",
+        "description": "Returns live routed, TEE, and Apple Silicon models with context lengths and supported modalities.",
+        "security": [{ "bearerAuth": [] }, {}],
+        "responses": {
+          "200": { "description": "JSON model list in OpenAI `/v1/models` format." }
+        }
+      }
+    },
+    "/v1/chat/completions": {
+      "post": {
+        "summary": "Create OpenAI-compatible chat completion",
+        "description": "Streams or returns chat completions for uncensored, stock open-weight, frontier, and `-tee` confidential compute models.",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Chat completion JSON or `text/event-stream` chunks." },
+          "402": { "description": "Insufficient credits or quota exhausted; supports x402 or prepaid Base USDC top-up." }
+        }
+      }
+    },
+    "/v1/messages": {
+      "post": {
+        "summary": "Create Anthropic Messages-compatible completion",
+        "description": "Drop-in endpoint for Claude Code and Anthropic SDK clients (`ANTHROPIC_BASE_URL=https://api.malibu.tech`).",
+        "security": [{ "xApiKey": [] }, { "bearerAuth": [] }],
+        "responses": {
+          "200": { "description": "Anthropic Messages JSON or SSE event stream." }
+        }
+      }
+    },
+    "/v1/signup/instant": {
+      "post": {
+        "summary": "Create instant key with free daily pool allowance",
+        "description": "Programmatic account and API key onboarding without a credit card.",
+        "responses": {
+          "200": { "description": "Returns newly issued `mp_...` key credentials and starter quota summary." }
+        }
+      }
+    },
+    "/v1/rate-card": {
+      "get": {
+        "summary": "Get published per-token USD rate card",
+        "description": "Unauthenticated rate card in credits per 1M tokens (`1,000,000` credits = `$1 USD`).",
+        "responses": {
+          "200": { "description": "Current input, output, and cached prompt rates keyed by model ID." }
+        }
+      }
+    },
+    "/v1/stats/routability": {
+      "get": {
+        "summary": "Get live Apple Silicon pool availability",
+        "description": "Unauthenticated slot availability and serving counts across community Apple Silicon pool weights.",
+        "responses": {
+          "200": { "description": "Live model slot counts and warm-pool status." }
+        }
+      }
+    }
+  }
+}
