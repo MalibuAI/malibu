@@ -81,6 +81,15 @@
         }
       }
     },
+    "/v1/stats/models": {
+      "get": {
+        "summary": "Get 24h router model status and volume summary",
+        "description": "Unauthenticated summary of live routed models, request volume, and per-model availability.",
+        "responses": {
+          "200": { "description": "Live router model statistics payload." }
+        }
+      }
+    },
     "/v1/stats/routability": {
       "get": {
         "summary": "Get live Apple Silicon pool availability",

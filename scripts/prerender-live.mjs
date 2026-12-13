@@ -28,7 +28,7 @@ import {
   snippetModelId,
   escapeHtml,
 } from '../src/models-data.mjs';
-import { DOCS_EXCLUDED_TERM } from './sync-verified-catalog.mjs';
+import { DOCS_EXCLUDED_TERM } from './catalog-constants.mjs';
 import { telemetryStripRenderer } from '../src/models-stats.mjs';
 import { evaluateHostCompatibility } from '../j/host-compatibility.mjs';
 import {
@@ -180,20 +180,23 @@ export function renderModelsItemListJsonLd(catalog = []) {
     seen.add(slug);
 
     const outUsd = item.price?.completion ? Number(String(item.price.completion).replace(/^\$/, '')) : NaN;
-    const offer = {
-      '@type': 'Offer',
-      priceCurrency: 'USD',
-      availability: 'https://schema.org/InStock',
-      ...(Number.isFinite(outUsd) ? { price: outUsd.toFixed(4).replace(/\.?0+$/, '') } : {}),
-      description: `${item.price?.prompt || '-'} input / ${item.price?.completion || '-'} output per 1M tokens`,
-    };
     const app = {
       '@type': 'SoftwareApplication',
       name: item.name || item.id,
       identifier: item.id,
       applicationCategory: 'AI Inference Model',
       url: `https://malibu.tech${modelPageHref(item.id)}`,
-      offers: offer,
+      ...(Number.isFinite(outUsd)
+        ? {
+            offers: {
+              '@type': 'Offer',
+              price: outUsd.toFixed(4).replace(/\.?0+$/, ''),
+              priceCurrency: 'USD',
+              availability: 'https://schema.org/InStock',
+              description: `${item.price?.prompt || '-'} input / ${item.price?.completion || '-'} output per 1M tokens`,
+            },
+          }
+        : {}),
     };
     itemListElement.push({
       '@type': 'ListItem',
@@ -228,16 +231,11 @@ export function transformLiveHtml(html, data) {
   out = replaceRegion(out, 'models-asof', escapeHtml(asOfText(routability, sources.routability)));
   if (out.includes('<!--live:models-')) {
     const catalog = buildPricingCatalog({ routability, rateCard, routerStats, liveModels });
-    const visibleCatalog = catalog.filter((item) => {
-      if (!item || !item.id || item.id === 'default') return false;
-      if (DOCS_EXCLUDED_TERM.global || DOCS_EXCLUDED_TERM.sticky) DOCS_EXCLUDED_TERM.lastIndex = 0;
-      return !DOCS_EXCLUDED_TERM.test(item.id) && !DOCS_EXCLUDED_TERM.test(item.name || '');
-    });
-    const activeCount = visibleCatalog.filter((m) => m.status === 'live' || m.status === 'busy').length;
-    out = replaceRegion(out, 'models-jsonld', renderModelsItemListJsonLd(visibleCatalog));
-    out = replaceRegion(out, 'models-total', String(visibleCatalog.length));
+    const activeCount = catalog.filter((m) => m.status !== 'off').length;
+    out = replaceRegion(out, 'models-jsonld', renderModelsItemListJsonLd(catalog));
+    out = replaceRegion(out, 'models-total', String(catalog.length));
     out = replaceRegion(out, 'models-live', String(activeCount));
-    out = replaceRegion(out, 'models-count-label', `Showing all ${visibleCatalog.length} models`);
+    out = replaceRegion(out, 'models-count-label', `Showing all ${catalog.length} models`);
   }
   const modelId = snippetModelId(routability, routerStats);
   out = replaceRegion(out, 'dev-snippets', renderSnippetPanels(modelId));

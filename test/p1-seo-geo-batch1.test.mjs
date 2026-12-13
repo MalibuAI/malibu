@@ -34,19 +34,25 @@ test('transformLiveHtml pre-renders /models/ ItemList JSON-LD and live summary c
   assert.equal(parsed.itemListElement[0].item['@type'], 'SoftwareApplication');
   assert.ok(parsed.itemListElement[0].item.offers.price);
 
-  assert.match(transformed, /data-models-summary-total><!--live:models-total-->\d+<!--\/live:models-total-->/);
-  assert.match(transformed, /data-models-summary-live><!--live:models-live-->\d+<!--\/live:models-live-->/);
+  const rowCount = (transformed.match(/class="pricing-row"/g) || []).length;
+  const liveRowCount = (transformed.match(/class="pricing-row"[^>]*data-live="true"/g) || []).length;
+  assert.ok(rowCount >= 1, 'Expected rendered pricing rows in models/index.html');
+  assert.match(transformed, new RegExp(`data-models-summary-total><!--live:models-total-->${rowCount}<!--\\/live:models-total-->`));
+  assert.match(transformed, new RegExp(`data-models-summary-live><!--live:models-live-->${liveRowCount}<!--\\/live:models-live-->`));
+  assert.match(transformed, new RegExp(`<!--live:models-count-label-->Showing all ${rowCount} models<!--\\/live:models-count-label-->`));
   assert.doesNotMatch(transformed, /<strong data-models-summary-total>(?:<!--live:models-total-->)?—/);
   assert.doesNotMatch(transformed, /Loading pricing catalog/);
 
   const multiList = renderModelsItemListJsonLd([
     { id: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', status: 'live', price: { prompt: '$0.096', completion: '$0.32' } },
     { id: 'deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek V4.1 TEE', status: 'live', price: { prompt: '$0.29', completion: '$1.19' } },
+    { id: 'unpriced-model', name: 'Unpriced', status: 'live', price: null },
     { id: 'archived-model', name: 'Archived', status: 'off', price: { prompt: '$0.10', completion: '$0.20' } },
   ]);
   const multiParsed = JSON.parse(multiList.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
-  assert.equal(multiParsed.numberOfItems, 2);
+  assert.equal(multiParsed.numberOfItems, 3);
   assert.equal(multiParsed.itemListElement[1].item.offers.price, '1.19');
+  assert.equal(multiParsed.itemListElement[2].item.offers, undefined);
 
   const emptyList = renderModelsItemListJsonLd([]);
   assert.match(emptyList, /"numberOfItems":0/);
@@ -56,7 +62,7 @@ test('public/openapi.json is valid OpenAPI 3.1.0, linked in llms.txt, and blog-d
   const openapi = JSON.parse(readFileSync(join(ROOT, 'public', 'openapi.json'), 'utf8'));
   assert.equal(openapi.openapi, '3.1.0');
   assert.equal(openapi.servers[0].url, 'https://api.malibu.tech');
-  for (const p of ['/v1/models', '/v1/chat/completions', '/v1/messages', '/v1/signup/instant', '/v1/rate-card', '/v1/stats/routability']) {
+  for (const p of ['/v1/models', '/v1/chat/completions', '/v1/messages', '/v1/signup/instant', '/v1/rate-card', '/v1/stats/models', '/v1/stats/routability']) {
     assert.ok(openapi.paths[p], `Missing OpenAPI path ${p}`);
   }
 
@@ -68,6 +74,7 @@ test('public/openapi.json is valid OpenAPI 3.1.0, linked in llms.txt, and blog-d
   assert.match(wf, /anthropic_api_key:\s*\$\{\{\s*secrets\.ANTHROPIC_API_KEY \|\| secrets\.MALIBU_API_KEY\s*\}\}/);
   assert.match(wf, /uses:\s*anthropics\/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23/);
   assert.match(wf, /ANTHROPIC_BASE_URL:\s*\$\{\{\s*needs\.preflight\.outputs\.use_malibu == 'true'/);
-  assert.match(wf, /--model \$\{\{\s*needs\.preflight\.outputs\.model\s*\}\}/);
+  assert.match(wf, /\^\[A-Za-z0-9\._:-\]\+\$/);
+  assert.match(wf, /--model "\$\{\{\s*needs\.preflight\.outputs\.model\s*\}\}"/);
   assert.match(wf, /fetch\("https:\/\/api\.malibu\.tech\/v1\/models"/);
 });

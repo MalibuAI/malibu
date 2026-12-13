@@ -116,14 +116,21 @@ jobs:
             echo "Using MALIBU_API_KEY via https://api.malibu.tech for blog drip." >&2
             MALIBU_MODEL=$(node -e '
               fetch("https://api.malibu.tech/v1/models", { signal: AbortSignal.timeout(8000) })
-                .then((r) => r.json())
+                .then((r) => {
+                  if (!r.ok) process.exit(1);
+                  return r.json();
+                })
                 .then((j) => {
                   const id = (j.data || []).map((m) => m.id).find((s) => /sonnet/i.test(s));
-                  if (!id) process.exit(1);
+                  if (!id || !/^[A-Za-z0-9._:-]+$/.test(id)) process.exit(1);
                   process.stdout.write(id);
                 })
                 .catch(() => process.exit(1));
             ') || { echo "Failed to resolve live sonnet model from /v1/models." >&2; exit 1; }
+            if [[ ! "$MALIBU_MODEL" =~ ^[A-Za-z0-9._:-]+$ ]]; then
+              echo "Invalid model id from /v1/models." >&2
+              exit 1
+            fi
             echo "go=true" >> "$GITHUB_OUTPUT"
             echo "use_malibu=true" >> "$GITHUB_OUTPUT"
             echo "model=${MALIBU_MODEL}" >> "$GITHUB_OUTPUT"
@@ -206,7 +213,7 @@ jobs:
             Strictly touch only the allowed files for the active content_type plus .drip/. Do NOT run git, open a pull request, or merge — you have no credentials to do so and the workflow handles publishing. Always finish by writing .drip/result.json.
             ${{ (github.event_name == 'workflow_dispatch' && inputs.topic != '') && format('Operator topic hint for this run: {0}. Prefer it if it clears the quality bar, and set "topic_hint_used" in .drip/result.json to true if you used it, false if you chose a different angle.', inputs.topic) || '' }}
           claude_args: |
-            --model ${{ needs.preflight.outputs.model }}
+            --model "${{ needs.preflight.outputs.model }}"
             --max-turns 50
             --allowedTools Bash,Read,Write,Edit,Glob,Grep,WebSearch,WebFetch
 
