@@ -77,6 +77,33 @@ test('pure helpers sanitize typography, parse fenced JSON, and validate slugs cl
   assert.throws(() => validateSlug('x'));
 });
 
+test('extractJsonObject preserves outer JSON when content contains markdown code fences and ${VAR}', () => {
+  const payload = {
+    action: 'post',
+    slug: 'coding-agents-fenced-regression',
+    title: 'Uncensored Coding Setup',
+    content: [
+      '---',
+      'title: Uncensored Coding Setup',
+      '---',
+      '',
+      '```bash',
+      'export OPENAI_API_KEY="${MALIBU_API_KEY}"',
+      'export OPENAI_BASE_URL="https://api.malibu.tech/v1"',
+      '```',
+      '',
+      '```json',
+      '{"provider": "malibu"}',
+      '```',
+    ].join('\n'),
+  };
+  const serialized = JSON.stringify(payload);
+
+  assert.deepEqual(extractJsonObject(serialized), payload);
+  assert.deepEqual(extractJsonObject(`\`\`\`json\n${serialized}\n\`\`\``), payload);
+  assert.deepEqual(extractJsonObject(`Here is your payload:\n\`\`\`json\n${serialized}\n\`\`\`\nDone.`), payload);
+});
+
 test('runDripGeneration writes uncensored draft and metadata on first pass and handles retry repair loop', async () => {
   const repo = makeTempRepo();
   try {
