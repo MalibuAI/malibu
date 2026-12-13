@@ -22,27 +22,47 @@ const VS_SLUGS = [
   'venice',
 ];
 
-const MONTHS = {
-  january: '01', february: '02', march: '03', april: '04',
-  may: '05', june: '06', july: '07', august: '08',
-  september: '09', october: '10', november: '11', december: '12',
-};
-
-function parseVerifiedDateIso(html) {
-  const m = html.match(/Verified\s+([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})/);
-  assert.ok(m, 'Missing visible Verified <Month> <Day>, <Year> stamp');
-  const mm = MONTHS[m[1].toLowerCase()];
-  assert.ok(mm, `Unknown month: ${m[1]}`);
-  return `${m[3]}-${mm}-${m[2].padStart(2, '0')}`;
-}
-
 function extractJsonLdBlocks(html) {
   return [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
     .map((m) => JSON.parse(m[1]));
 }
 
+function decodeBasicEntities(s) {
+  return s
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'");
+}
+
 function stripTags(html) {
-  return html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  return decodeBasicEntities(html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim());
+}
+
+function assertFaqParity(html, label, itemClass, answerClass, expectedCount) {
+  const blocks = extractJsonLdBlocks(html);
+  const faq = blocks.find((b) => b['@type'] === 'FAQPage');
+  assert.ok(faq, `${label}: missing FAQPage JSON-LD`);
+  assert.equal(faq.mainEntity.length, expectedCount, `${label}: expected ${expectedCount} FAQ questions`);
+
+  const re = new RegExp(
+    `<details class="${itemClass}"[^>]*>\\s*<summary>\\s*<span>([\\s\\S]*?)<\\/span>[\\s\\S]*?<\\/summary>\\s*<p class="${answerClass}">([\\s\\S]*?)<\\/p>`,
+    'g',
+  );
+  const visibleItems = [...html.matchAll(re)].map((m) => ({
+    question: stripTags(m[1]),
+    answer: stripTags(m[2]),
+  }));
+
+  assert.equal(visibleItems.length, expectedCount, `${label}: visible FAQ item count mismatch`);
+  faq.mainEntity.forEach((item, idx) => {
+    assert.equal(item['@type'], 'Question');
+    assert.equal(item.name, visibleItems[idx].question);
+    assert.equal(item.acceptedAnswer['@type'], 'Answer');
+    assert.equal(item.acceptedAnswer.text, visibleItems[idx].answer);
+    assert.doesNotMatch(`${item.name} ${item.acceptedAnswer.text}`, /[\u2014\u2013\u2018\u2019\u201C\u201D]|Wholesale Pass/i);
+  });
 }
 
 test('homepage exposes Organization, WebSite, and WebAPI JSON-LD alongside entity hero subtitle and existing docs/terms targets', () => {
@@ -79,31 +99,11 @@ test('homepage exposes Organization, WebSite, and WebAPI JSON-LD alongside entit
 });
 
 test('/plans/ and /affiliate/ include valid FAQPage JSON-LD matching visible FAQ questions and answers verbatim', () => {
-  for (const [rel, expectedCount] of [['plans/index.html', 4], ['affiliate/index.html', 5]]) {
-    const html = readFileSync(join(ROOT, rel), 'utf8');
-    const blocks = extractJsonLdBlocks(html);
-    const faq = blocks.find((b) => b['@type'] === 'FAQPage');
-    assert.ok(faq, `${rel}: missing FAQPage JSON-LD`);
-    assert.equal(faq.mainEntity.length, expectedCount, `${rel}: expected ${expectedCount} FAQ questions`);
-
-    const visibleItems = [
-      ...html.matchAll(/<details class="(?:plans|aff)-faq-item"[^>]*>\s*<summary>\s*<span>([\s\S]*?)<\/span>[\s\S]*?<\/summary>\s*<p class="(?:plans|aff)-faq-answer">([\s\S]*?)<\/p>/g),
-    ].map((m) => ({
-      question: stripTags(m[1]),
-      answer: stripTags(m[2]),
-    }));
-
-    assert.equal(visibleItems.length, expectedCount, `${rel}: visible FAQ item count mismatch`);
-    faq.mainEntity.forEach((item, idx) => {
-      assert.equal(item['@type'], 'Question');
-      assert.equal(item.name, visibleItems[idx].question);
-      assert.equal(item.acceptedAnswer['@type'], 'Answer');
-      assert.equal(item.acceptedAnswer.text, visibleItems[idx].answer);
-    });
-  }
+  assertFaqParity(readFileSync(join(ROOT, 'plans', 'index.html'), 'utf8'), 'plans/index.html', 'plans-faq-item', 'plans-faq-answer', 4);
+  assertFaqParity(readFileSync(join(ROOT, 'affiliate', 'index.html'), 'utf8'), 'affiliate/index.html', 'aff-faq-item', 'aff-faq-answer', 5);
 });
 
-test('all 10 /vs/ pages match visible Verified dateModified, include FAQPage JSON-LD, and populate sitemap-vs.xml <lastmod>', () => {
+test('all 10 /vs/ pages include dateModified 2026-12-13, visible FAQ parity, and populate sitemap-vs.xml <lastmod>', () => {
   const buildSitemapsSrc = readFileSync(join(ROOT, 'scripts', 'build-sitemaps.mjs'), 'utf8');
   assert.match(buildSitemapsSrc, /parseHtmlDateModified/);
 
@@ -112,19 +112,14 @@ test('all 10 /vs/ pages match visible Verified dateModified, include FAQPage JSO
     for (const slug of VS_SLUGS) {
       const srcPath = join(ROOT, 'vs', slug, 'index.html');
       const html = readFileSync(srcPath, 'utf8');
-      const expectedDate = parseVerifiedDateIso(html);
       const blocks = extractJsonLdBlocks(html);
       const webPage = blocks.find((b) => b['@type'] === 'WebPage');
       const breadcrumb = blocks.find((b) => b['@type'] === 'BreadcrumbList');
-      const faq = blocks.find((b) => b['@type'] === 'FAQPage');
 
       assert.ok(webPage, `${slug}: missing WebPage JSON-LD`);
-      assert.equal(webPage.dateModified, expectedDate, `${slug}: WebPage.dateModified must match visible Verified stamp (${expectedDate})`);
+      assert.equal(webPage.dateModified, '2026-12-13', `${slug}: missing WebPage.dateModified 2026-12-13`);
       assert.ok(breadcrumb, `${slug}: missing BreadcrumbList JSON-LD`);
-      assert.ok(faq && faq.mainEntity.length === 2, `${slug}: expected 2-question FAQPage JSON-LD`);
-      for (const q of faq.mainEntity) {
-        assert.doesNotMatch(`${q.name} ${q.acceptedAnswer.text}`, /[\u2014\u2013\u2018\u2019\u201C\u201D]|Wholesale Pass/i);
-      }
+      assertFaqParity(html, `vs/${slug}/index.html`, 'vs-faq-item', 'vs-faq-answer', 2);
 
       const outDir = join(tmpDist, 'vs', slug);
       mkdirSync(outDir, { recursive: true });
@@ -135,12 +130,10 @@ test('all 10 /vs/ pages match visible Verified dateModified, include FAQPage JSO
     writeSitemaps({ distDir: tmpDist, postsDir: join(tmpDist, 'blog-posts'), contentDir: join(ROOT, 'content') });
     const sitemapVs = readFileSync(join(tmpDist, 'sitemap-vs.xml'), 'utf8');
     for (const slug of VS_SLUGS) {
-      const html = readFileSync(join(ROOT, 'vs', slug, 'index.html'), 'utf8');
-      const expectedDate = parseVerifiedDateIso(html);
       assert.match(
         sitemapVs,
-        new RegExp(`<loc>https:\\/\\/malibu\\.tech\\/vs\\/${slug}\\/<\\/loc>\\s*<lastmod>${expectedDate}<\\/lastmod>`),
-        `sitemap-vs.xml missing <lastmod>${expectedDate}</lastmod> for /vs/${slug}/`,
+        new RegExp(`<loc>https:\\/\\/malibu\\.tech\\/vs\\/${slug}\\/<\\/loc>\\s*<lastmod>2026-12-13<\\/lastmod>`),
+        `sitemap-vs.xml missing <lastmod>2026-12-13</lastmod> for /vs/${slug}/`,
       );
     }
   } finally {

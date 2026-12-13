@@ -541,6 +541,72 @@
   background: var(--ink-blue);
 }
 
+/* ── FAQ SECTION ── */
+.vs-faq-heading {
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: clamp(22px, 2.5vw, 28px);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--ice-white);
+  margin: 0 0 18px;
+}
+
+.vs-faq-list {
+  display: grid;
+  gap: 12px;
+}
+
+.vs-faq-item {
+  border-radius: 14px;
+  background: var(--ocean-night-deep);
+  border: 1px solid var(--ice-white-12);
+  padding: 16px 20px;
+}
+
+.vs-faq-item summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ice-white);
+}
+
+.vs-faq-item summary::-webkit-details-marker {
+  display: none;
+}
+
+.vs-faq-item summary::after {
+  content: '+';
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 18px;
+  color: var(--ice-white-72);
+  flex-shrink: 0;
+}
+
+.vs-faq-item[open] summary::after {
+  content: '-';
+}
+
+.vs-faq-item summary:focus-visible {
+  outline: 2px solid var(--coral);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.vs-faq-answer {
+  margin: 12px 0 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--ice-white-72);
+}
+
 /* ── CLOSING CTA BOX ── */
 .vs-cta-box {
   display: flex;
