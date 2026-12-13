@@ -332,41 +332,15 @@ export function summarizeFreePoolStatus(
     totalSlots += mTotal;
     freeSlots += mFree;
     const canon = String(canonicalize(id) || id).trim().toLowerCase();
-    models.push({
-      id,
-      canonicalId: canon,
-      name: String(displayName(id) || id),
-      freeSlots: mFree,
-      totalSlots: mTotal,
-      available: m?.available !== false,
-      degraded: Boolean(m?.degraded),
-    });
+    models.push({ id, canonicalId: canon, name: String(displayName(id) || id), freeSlots: mFree, totalSlots: mTotal, available: m?.available !== false, degraded: Boolean(m?.degraded) });
   }
-
   const findModel = (targetId) => {
     const raw = String(targetId || '').trim().toLowerCase();
     if (!raw) return null;
     const canon = String(canonicalize(raw) || raw).trim().toLowerCase();
-    return models.find(
-      (m) => m.id.toLowerCase() === raw || m.canonicalId === canon || m.name.toLowerCase() === raw,
-    ) || null;
+    return models.find((m) => m.id.toLowerCase() === raw || m.canonicalId === canon || m.name.toLowerCase() === raw) || null;
   };
-
   const selected = findModel(selectedModelId);
   const flagship = findModel('glm-5.3-flash-uncensored') || models[0] || null;
-  const focus = selected || flagship;
-
-  return {
-    available: Boolean(statusPayload) && (models.length > 0 || totalProviders > 0),
-    status: String(statusPayload?.status || '').trim().toLowerCase(),
-    degraded: Boolean(statusPayload?.degraded),
-    readyProviders,
-    totalProviders,
-    freeSlots,
-    totalSlots,
-    models,
-    selected,
-    flagship,
-    focus,
-  };
+  return { available: Boolean(statusPayload) && (models.length > 0 || totalProviders > 0), status: String(statusPayload?.status || '').trim().toLowerCase(), degraded: Boolean(statusPayload?.degraded), readyProviders, totalProviders, freeSlots, totalSlots, models, selected, flagship, focus: selected || flagship };
 }

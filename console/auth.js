@@ -41,46 +41,30 @@ export function extractPreservedReturnQuery(search = '') {
   }
 }
 
-function resolveSessionStorage(storage) {
-  try {
-    return storage || globalThis.sessionStorage || null;
-  } catch {
-    return null;
-  }
-}
+const resolveStore = (s) => { try { return s || globalThis.sessionStorage || null; } catch { return null; } };
 
 export function savePendingPlan(planId, storage) {
   const normalized = normalizePlanId(planId);
   if (!normalized) return '';
-  try {
-    resolveSessionStorage(storage)?.setItem?.(PENDING_PLAN, normalized);
-  } catch {}
+  try { resolveStore(storage)?.setItem?.(PENDING_PLAN, normalized); } catch {}
   return normalized;
 }
 
 export function takePendingPlan(storage) {
   try {
-    const store = resolveSessionStorage(storage);
+    const store = resolveStore(storage);
     const raw = store?.getItem?.(PENDING_PLAN);
     store?.removeItem?.(PENDING_PLAN);
     return normalizePlanId(raw);
-  } catch {
-    return '';
-  }
+  } catch { return ''; }
 }
 
 export function peekPendingPlan(storage) {
-  try {
-    return normalizePlanId(resolveSessionStorage(storage)?.getItem?.(PENDING_PLAN));
-  } catch {
-    return '';
-  }
+  try { return normalizePlanId(resolveStore(storage)?.getItem?.(PENDING_PLAN)); } catch { return ''; }
 }
 
 export function clearPendingPlan(storage) {
-  try {
-    resolveSessionStorage(storage)?.removeItem?.(PENDING_PLAN);
-  } catch {}
+  try { resolveStore(storage)?.removeItem?.(PENDING_PLAN); } catch {}
 }
 
 // The console view the buyer signed in from, read once.

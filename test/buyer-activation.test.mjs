@@ -324,11 +324,14 @@ test('fallback models array and X-Malibu-Sort presets and pool slot status rende
   assert.equal(isTeeModelId('deepseek-v4.1-flash-uncensored-tee'), true);
   assert.ok(listPrice(snap.rateCard, 'deepseek-v4.1-flash-uncensored-tee'));
 
-  const [keysSrc, agentDocsSrc] = await Promise.all([
+  const [keysSrc, agentDocsSrc, snippetsSrc] = await Promise.all([
     readFile(new URL('../console/views/keys.js', import.meta.url), 'utf8'),
     readFile(new URL('../console/views/agent-docs.js', import.meta.url), 'utf8'),
+    readFile(new URL('../console/keys-snippets.mjs', import.meta.url), 'utf8'),
   ]);
   assert.match(keysSrc, /mountFallbackSortPanel/);
   assert.match(keysSrc, /summarizeFreePoolStatus/);
+  assert.match(keysSrc, /poolStatusLoaded/);
+  assert.match(snippetsSrc, /\[data-quickstart-pool-slot\]/);
   assert.match(agentDocsSrc, /mountFallbackSortPanel/);
 });

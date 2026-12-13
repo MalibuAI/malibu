@@ -158,8 +158,6 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       return '';
     }
   })();
-  if (urlPlanId) savePendingPlan(urlPlanId);
-
   async function handleCreatePrepaid(btn) {
     btn.disabled = true;
     try {
@@ -178,6 +176,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   }
 
   if (!signedIn) {
+    if (urlPlanId) savePendingPlan(urlPlanId);
     root.innerHTML = renderSignedOutHtml(urlPlanId || peekPendingPlan());
     root.addEventListener('click', (e) => {
       if (e.target.closest('[data-account]')) openAccount?.();
@@ -578,9 +577,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     : `plan_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`);
   let requestedPlanId = (() => {
     try {
+      const fromStorage = takePendingPlan();
       const fromUrl = parsePlanParam(window.location.search);
-      if (fromUrl) return fromUrl;
-      return takePendingPlan();
+      return fromUrl || fromStorage;
     } catch {
       return '';
     }

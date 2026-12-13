@@ -43,6 +43,7 @@ test('/console/balance/?topup=<amount> and ?plan=<tier> are read and preserved a
   assert.match(balance, /parseTopupParam\(window\.location\.search\)/);
   assert.match(balance, /parsePlanParam\(window\.location\.search\)/);
   assert.match(balance, /resolvePlanDepositPrefill/);
+  assert.match(balance, /const fromStorage = takePendingPlan\(\);/);
   const workspace = await read('console/workspace.js');
   assert.match(workspace, /else if \(params\.has\('plan'\)\) open\('balance'\)/);
   const html = await read('console/balance/index.html');

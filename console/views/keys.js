@@ -81,6 +81,7 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
   // memory for this mount and never persisted to storage.
   const revealedSecrets = new Map();
   let disposed = false;
+  let poolStatusLoaded = false;
 
   function refreshQuickstart() {
     disposeQuickstart?.refresh?.();
@@ -88,6 +89,8 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
   }
 
   function refreshPoolSlots() {
+    if (poolStatusLoaded || disposed) return;
+    poolStatusLoaded = true;
     getStatus()
       .then((status) => {
         if (disposed) return;

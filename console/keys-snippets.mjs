@@ -407,7 +407,7 @@ export function mountAgentSnippetsPanel(
             Paid Credits (80+ models)
           </button>
         </div>
-        ${poolHtml}
+        <div data-quickstart-pool-slot>${poolHtml}</div>
         <div class="keys-tabs" role="tablist" aria-label="Agent config snippets">${tabsHtml}</div>
         <p class="hint" data-snippet-note style="margin:10px 0 8px;">${esc(noteText)}${activeTier === 'paid' ? ` <a class="linkish" href="${STARTER_PLAN_HREF}">Add $9 Starter Plan</a> or <a class="linkish" href="${BUILDER_PLAN_HREF}">$19 Builder Plan</a>.` : ''}</p>
         <pre class="code-pre" data-snippet-code></pre>
@@ -459,7 +459,9 @@ export function mountAgentSnippetsPanel(
   dispose.refresh = render;
   dispose.setPoolStatus = (summary) => {
     currentPoolSummary = summary || null;
-    render();
+    const slot = containerEl.querySelector?.('[data-quickstart-pool-slot]');
+    if (slot) slot.innerHTML = formatPoolStatusStripHtml(currentPoolSummary, { esc });
+    else render();
   };
   return dispose;
 }
