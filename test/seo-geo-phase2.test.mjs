@@ -6,7 +6,7 @@ import test from 'node:test';
 
 import { buildPricingCatalog } from '../src/models-data.mjs';
 import { lintAllSeoDocs, lintSeoDocument } from '../scripts/seo-lint.mjs';
-import { compileSeoPages, renderLiveUncensoredTableHtml } from '../scripts/build-seo.mjs';
+import { compileSeoPages, renderLiveUncensoredTableHtml, renderLiveUncensoredTableMarkdown, renderSeoPageHtml } from '../scripts/build-seo.mjs';
 import { writeSitemaps } from '../scripts/build-sitemaps.mjs';
 import { renderLlmsFullTxt } from '../scripts/build-seo-models.mjs';
 
@@ -20,6 +20,7 @@ function validMarkdown(overrides = {}) {
     description: 'Clear engineering benchmark and API guide for running uncensored models reliably without fluff.',
     directAnswer: 'Malibu serves uncensored open-weight models over https://api.malibu.tech/v1 with transparent per-token rates.',
     updated: '2026-12-13',
+    verifiedAt: '2026-12-13',
     breadcrumb: 'Test Guide',
     faq: JSON.stringify([
       { q: 'Question one?', a: 'Direct factual answer one.' },
@@ -108,11 +109,32 @@ test('seo-lint rejects slop, em dashes, smart quotes, internal leaks, stale TDX,
     nowMs: Date.parse('2026-12-13T00:00:00Z'),
   });
   assert.ok(staleIssues.some((i) => i.rule === 'verifiedAt-stale'));
+
+  const missingVerified = validMarkdown({ verifiedAt: '' });
+  const missingIssues = lintSeoDocument({ filePath: 'content/uncensored/no-verified.md', content: missingVerified });
+  assert.ok(missingIssues.some((i) => i.rule === 'frontmatter-verifiedAt'));
+
+  const badHrefDoc = validMarkdown({ body: `# Bad Href\n\n${LONG_PROSE}` }).replace('breadcrumb: Test Guide', 'breadcrumb: Test Guide\nctaHref: javascript:alert(1)');
+  assert.ok(lintSeoDocument({ filePath: 'content/uncensored/bad-href.md', content: badHrefDoc }).some((i) => i.rule === 'ctaHref'));
 });
 
 test('compileSeoPages renders all 6 HTML + .md twins, live tables, JSON-LD, and sitemap-uncensored.xml (excluding shell)', () => {
   const shellHtml = readFileSync(join(ROOT, 'uncensored', 'shell', 'index.html'), 'utf8');
   assert.match(shellHtml, /<meta name="robots" content="noindex, follow" \/>/);
+
+  assert.throws(
+    () => renderSeoPageHtml({
+      shellHtml,
+      slug: 'bad-link',
+      meta: { title: 'Bad Link', description: 'desc', directAnswer: 'ans', updated: '2026-12-13', ctaHref: 'javascript:alert(1)' },
+      body: '# Heading\n\nBody',
+      catalog: SAMPLE_CATALOG,
+    }),
+    /Unsafe ctaHref/,
+  );
+
+  const mdWithPipe = renderLiveUncensoredTableMarkdown([{ id: 'm1', name: 'Pipe | Model', kind: 'uncensored', source: 'router', status: 'live', price: { prompt: '$0.10', completion: '$0.20' } }]);
+  assert.match(mdWithPipe, /Pipe \\\| Model/);
 
   const tmp = mkdtempSync(join(tmpdir(), 'malibu-seo-p2-'));
   try {
@@ -126,6 +148,7 @@ test('compileSeoPages renders all 6 HTML + .md twins, live tables, JSON-LD, and 
       distDir,
       catalog: SAMPLE_CATALOG,
       shellHtml,
+      nowMs: Date.parse('2026-12-13T12:00:00Z'),
     });
     assert.equal(compiled.length, 6);
     assert.ok(compiled.includes('/uncensored/'));

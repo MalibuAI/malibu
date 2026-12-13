@@ -3,6 +3,7 @@ title: Free Uncensored AI API (1M Tokens Per Day)
 description: Use Malibu's free AI API with 1,000,000 tokens per day and zero credit card, or fund pay-as-you-go Base USDC credits for uncensored and TEE SKUs.
 directAnswer: Eligible GitHub OAuth, wallet, and instant-signup accounts receive 1,000,000 free API tokens every day at api.malibu.tech/v1 on available standard Apple Silicon pool models with zero credit card, and can top up non-expiring Base USDC credits anytime for paid uncensored and TEE SKUs.
 updated: 2026-12-13
+verifiedAt: 2026-12-13
 breadcrumb: Free Uncensored AI API
 ctaLabel: Claim 1M free tokens/day
 ctaHref: /console/keys/

@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CONTENT_DIR = join(ROOT, 'content');
 
-const REQUIRED_KEYS = ['title', 'description', 'directAnswer', 'updated', 'breadcrumb', 'faq'];
+const REQUIRED_KEYS = ['title', 'description', 'directAnswer', 'updated', 'verifiedAt', 'breadcrumb', 'faq'];
 const ALLOWED_LINK_RE = /^(\/uncensored\/|\/models\/|\/plans\/|\/verify\/|\/console\/|\/docs|\/vs\/|\/blog\/|\/host\/|\/affiliate\/|\/network\/|\/privacy\/|\/terms\/)/;
 
 const BANNED_SLOP_RE = /\b(delve|tapestry|testament|landscape|paradigm|synergy|unlock|elevate|unleash|beacon|cornerstone|revolutionize|game-changer|game-changing|cutting-edge|state-of-the-art|next-generation|bleeding-edge|seamless|seamlessly|robust|leverage|utilize|holistic|groundbreaking|transformative)\b/gi;
@@ -147,6 +147,12 @@ export function lintSeoDocument({ filePath, content, nowMs = Date.now() }) {
           issues.push({ rule: 'related-title', message: `related[${idx}].title must be a non-empty string.` });
         }
       }
+    }
+  }
+
+  if (meta.ctaHref !== undefined && meta.ctaHref !== '') {
+    if (typeof meta.ctaHref !== 'string' || !ALLOWED_LINK_RE.test(meta.ctaHref)) {
+      issues.push({ rule: 'ctaHref', message: `ctaHref "${meta.ctaHref}" must be an internal site path.` });
     }
   }
 

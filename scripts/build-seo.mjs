@@ -6,7 +6,7 @@
  * structured JSON-LD into dist/uncensored/shell/index.html, and writes
  * dist/uncensored/... HTML + .md twins ONLY (never mutating checked-in source files).
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -22,7 +22,7 @@ import {
 import { formatContextWindow } from '../console/catalog-helpers.mjs';
 import { loadLiveData } from './prerender-live.mjs';
 import { DOCS_EXCLUDED_TERM } from './sync-verified-catalog.mjs';
-import { parseSeoMarkdown } from './seo-lint.mjs';
+import { lintSeoDocument, parseSeoMarkdown } from './seo-lint.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://malibu.tech';
@@ -54,6 +54,21 @@ const jsonForScript = (obj) =>
 
 function attrEscape(value) {
   return escapeHtml(String(value ?? '')).replace(/"/g, '&quot;');
+}
+
+function assertSafeHref(href, label = 'href') {
+  const s = String(href ?? '').trim();
+  if (/^\/(?!\/)/.test(s) || /^https:\/\/[^\s]+$/i.test(s)) {
+    return s;
+  }
+  throw new Error(`Unsafe ${label} URL "${s}": must be a root-relative path or https:// URL.`);
+}
+
+function mdCell(value) {
+  return String(value ?? '-')
+    .replace(/[\r\n]+/g, ' ')
+    .replace(/\|/g, '\\|')
+    .trim();
 }
 
 /**
@@ -90,7 +105,7 @@ export function renderLiveUncensoredTableMarkdown(catalog) {
     const privacy = m.tee ? 'Intel TDX / TEE' : (m.source === 'apple_silicon' ? 'Apple Silicon MLX' : 'Malibu Router');
     const ctx = m.liveCaps?.contextLength || m.maxContextTokens || 0;
     const url = `${SITE}${m.href}`;
-    return `| ${m.name} | \`${m.id}\` | ${privacy} | ${m.price?.prompt || '-'} | ${m.price?.completion || '-'} | ${ctx ? formatContextWindow(ctx) : '-'} | ${url} |`;
+    return `| ${mdCell(m.name)} | \`${mdCell(m.id)}\` | ${privacy} | ${mdCell(m.price?.prompt)} | ${mdCell(m.price?.completion)} | ${mdCell(ctx ? formatContextWindow(ctx) : '-')} | ${mdCell(url)} |`;
   });
   return [...header, ...body].join('\n');
 }
@@ -162,7 +177,7 @@ function renderFaqHtml(faqList) {
 function renderRelatedHtml(relatedList) {
   if (!Array.isArray(relatedList) || !relatedList.length) return '';
   const cards = relatedList.map((item) => `
-    <a class="seo-related-card" href="${attrEscape(item.href)}">
+    <a class="seo-related-card" href="${attrEscape(assertSafeHref(item.href, 'related[].href'))}">
       <span class="seo-related-title">${escapeHtml(item.title)}</span>
       ${item.description ? `<span class="seo-related-desc">${escapeHtml(item.description)}</span>` : ''}
     </a>`).join('\n');
@@ -285,7 +300,7 @@ export function renderSeoPageHtml({ shellHtml, slug, meta, body, catalog }) {
           <p>${escapeHtml(meta.directAnswer)}</p>
         </div>
         <div class="seo-hero-actions">
-          <a href="${attrEscape(meta.ctaHref || '/console/keys/')}" class="seo-btn-primary">${escapeHtml(meta.ctaLabel || 'Get API key')} &rarr;</a>
+          <a href="${attrEscape(assertSafeHref(meta.ctaHref || '/console/keys/', 'ctaHref'))}" class="seo-btn-primary">${escapeHtml(meta.ctaLabel || 'Get API key')} &rarr;</a>
           <a href="/models/" class="seo-btn-ghost">Browse uncensored models</a>
         </div>
       </div>
@@ -374,6 +389,8 @@ export function compileSeoPages({
   distDir = join(ROOT, 'dist'),
   catalog = [],
   shellHtml,
+  nowMs = Date.now(),
+  skipLint = false,
 } = {}) {
   const srcDir = join(rootDir, 'content', 'uncensored');
   if (!existsSync(srcDir)) {
@@ -400,6 +417,12 @@ export function compileSeoPages({
   for (const file of files) {
     const slug = file.replace(/\.md$/, '');
     const rawMd = readFileSync(join(srcDir, file), 'utf8');
+    if (!skipLint) {
+      const issues = lintSeoDocument({ filePath: `content/uncensored/${file}`, content: rawMd, nowMs });
+      if (issues.length) {
+        throw new Error(`seo-lint failed for content/uncensored/${file}: ${issues.map((i) => `${i.rule}: ${i.message}`).join('; ')}`);
+      }
+    }
     const { meta, body } = parseSeoMarkdown(rawMd);
     const html = renderSeoPageHtml({ shellHtml: resolvedShellHtml, slug, meta, body, catalog });
     const renderedMd = rawMd.replace(/<!--\s*live:uncensored-table\s*-->/gi, tableMd);
@@ -423,7 +446,12 @@ export function compileSeoPages({
 async function main() {
   const data = await loadLiveData();
   const catalog = buildPricingCatalog(data);
-  const compiled = compileSeoPages({ catalog });
+  const distDir = join(ROOT, 'dist');
+  const compiled = compileSeoPages({ distDir, catalog });
+  const shellDir = join(distDir, 'uncensored', 'shell');
+  if (existsSync(shellDir)) {
+    rmSync(shellDir, { recursive: true, force: true });
+  }
   console.log(`seo:pages: compiled ${compiled.length} page(s) (${compiled.join(', ')})`);
 }
 

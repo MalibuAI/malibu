@@ -3,6 +3,7 @@ title: What Is Uncensored AI? How Unfiltered Models Work
 description: Learn what uncensored AI means technically, how post-training refusals work, where abliterated models shine, and when to run over a hardware TEE.
 directAnswer: Uncensored AI refers to language models whose artificial post-training refusal triggers have been removed or bypassed through weight ablation or unaligned fine-tuning, allowing legitimate defensive security research, mature fiction, and sensitive analysis to run without false-positive blocks.
 updated: 2026-12-13
+verifiedAt: 2026-12-13
 breadcrumb: What Is Uncensored AI
 ctaLabel: Try free uncensored API
 ctaHref: /console/keys/
