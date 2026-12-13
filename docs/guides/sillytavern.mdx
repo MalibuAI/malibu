@@ -1,0 +1,37 @@
+---
+title: Using Malibu with SillyTavern
+description: Connect SillyTavern to Malibu's uncensored and TEE models over one OpenAI-compatible API with 1M free tokens/day.
+icon: message-square
+---
+
+# Using Malibu with SillyTavern
+
+SillyTavern connects natively to Malibu through its built-in **Chat Completion -> Custom (OpenAI-compatible)** source. You get access to `glm-5.3-flash-uncensored` (eligible for Malibu's 1,000,000 free tokens/day Apple Silicon pool quota), `deepseek-v4.1-flash-uncensored`, `kimi-k3.1-pro-uncensored`, and hardware-isolated `deepseek-v4.1-flash-uncensored-tee` from one `mp_*` API key without running local model weights or reverse proxy scripts.
+
+## Connection settings
+
+1. Open SillyTavern and click the **API Connections** (plug) icon in the top bar.
+2. Set **API** to `Chat Completion`.
+3. Set **Chat Completion Source** to `Custom (OpenAI-compatible)`.
+4. Enter the endpoint and credentials:
+   - **Custom Endpoint (Base URL):** `https://api.malibu.tech/v1`
+   - **Custom API Key:** Your `mp_*` key from [Console API Keys](https://malibu.tech/console/keys/)
+   - **Enter a Model ID:** Pick one from [Models](https://malibu.tech/models/), such as `glm-5.3-flash-uncensored` or `deepseek-v4.1-flash-uncensored`
+5. Click **Connect** and enable **Streaming** under User Settings for live token output.
+
+## Recommended models for SillyTavern
+
+| Model ID | Standard Rate (in / out per 1M) | Member / Free Eligibility | Best fit |
+| --- | --- | --- | --- |
+| `glm-5.3-flash-uncensored` | `$0.096 / $0.32` | Free 1M tokens/day Apple Silicon pool eligible | Fast daily roleplay, character dialogue, quick iteration |
+| `deepseek-v4.1-flash-uncensored` | `$0.12 / $0.48` | Starter `$0.095 / $0.440`, Builder `$0.080 / $0.420` | Deep reasoning, multi-character lorebooks, long context |
+| `kimi-k3.1-pro-uncensored` | `$0.40 / $1.60` | Prepaid universal credits | Prose nuance and long-arc scene continuity |
+| `deepseek-v4.1-flash-uncensored-tee` | `$0.29 / $1.19` | Prepaid universal credits | Private sessions inside attested Intel TDX / TEE enclaves |
+
+<Note>
+**Privacy boundary between routes:** Community Apple Silicon pool models (including free-tier `glm-5.3-flash-uncensored`) process prompts in host operator Mac RAM. Choose a `*-tee` SKU when sessions require hardware enclave isolation ([Verify Center](https://malibu.tech/verify/)). Standard legal boundaries (CSAM and illegal harm) still apply under [Terms](https://malibu.tech/terms).
+</Note>
+
+## Prompt cache hits on long character cards
+
+Long system prompts, world info entries, and lorebooks benefit automatically from Malibu's prompt cache discounts (`$0.03` per 1M cached tokens on DeepSeek V4.1 Flash Uncensored, `$0.029` on DeepSeek V4.1 Flash Uncensored TEE). To keep cache hit rates high during active chats, pass a stable conversation header if connecting through a custom SillyTavern middleware or proxy (`X-MacProvider-Conversation: <chat-id>`), and avoid editing static system instructions mid-session.

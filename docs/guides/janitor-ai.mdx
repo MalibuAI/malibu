@@ -1,0 +1,34 @@
+---
+title: Using Malibu with Janitor AI
+description: Configure Janitor AI custom OpenAI API settings to route requests through api.malibu.tech/v1 with uncensored models and non-expiring credits.
+icon: bot
+---
+
+# Using Malibu with Janitor AI
+
+Janitor AI supports external custom OpenAI proxies directly from chat generation settings. Pointing Janitor AI at Malibu lets you run abliterated and uncensored checkpoints without installing proxy software, starting with 1,000,000 free daily tokens on eligible Apple Silicon pool models (`glm-5.3-flash-uncensored`) or funding non-expiring Base USDC universal credits for dedicated router and TEE models.
+
+## Setup steps
+
+1. Sign in at [malibu.tech/console/keys/](https://malibu.tech/console/keys/) with GitHub OAuth or a Phantom / EVM wallet and mint a new `mp_*` key.
+2. Open any chat in Janitor AI and open **API Settings**.
+3. Switch from JanitorLLM to **OpenAI -> Custom Proxy / Other OpenAI API**.
+4. Fill in these exact values:
+   - **Other API / Proxy URL:** `https://api.malibu.tech/v1/chat/completions` (if your interface appends `/chat/completions` automatically, set `https://api.malibu.tech/v1` and verify with **Check Proxy**)
+   - **Model Name:** Enter an exact slug from `GET https://api.malibu.tech/v1/models`, such as `glm-5.3-flash-uncensored`, `deepseek-v4.1-flash-uncensored`, or `qwen-4-35b-uncensored`
+   - **API Key:** Paste your `mp_*` key
+5. Save settings and send a test message.
+
+## Tuning generation parameters
+
+For uncensored creative dialogue without repetition:
+
+- **Temperature:** `0.8` to `1.0` for fiction and roleplay (`0.3` to `0.6` for structured assistant tasks)
+- **Max new tokens (`max_tokens`):** Set a realistic reply ceiling such as `1024` or `2048` so single turns finish predictably
+- **Custom Prompt:** Keep clear character rules and formatting hints at the top of your system prompt; uncensored weights follow caller instructions without lecturing (CSAM and illegal harm remain prohibited under [Terms](https://malibu.tech/terms))
+
+## Managing credits without subscriptions
+
+- **Free daily exploration:** Eligible GitHub and wallet accounts receive 1,000,000 free combined tokens per UTC day on available Apple Silicon pool models (`glm-5.3-flash-uncensored` checks live availability at `/model-health.json`).
+- **Non-expiring universal credits:** Fund balances anytime with zero-gas Base USDC in [Console Balance](https://malibu.tech/console/?view=balance). Unspent credits never expire at month-end.
+- **Malibu Plans savings:** Activating a 30-day Builder Plan with a $19 fresh Base USDC deposit cuts `deepseek-v4.1-flash-uncensored` to `$0.080` input / `$0.420` output per 1M tokens and `qwen-4-35b-uncensored` to `$0.082` input / `$0.280` output per 1M tokens uncapped while all `$19` remains spendable credit. See [Malibu Plans](https://malibu.tech/plans/).
