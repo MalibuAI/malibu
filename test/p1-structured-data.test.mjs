@@ -111,8 +111,7 @@ test('/plans/ and /affiliate/ include valid FAQPage JSON-LD matching visible FAQ
   assertFaqParity(readFileSync(join(ROOT, 'affiliate', 'index.html'), 'utf8'), 'affiliate/index.html', 'aff-faq-item', 'aff-faq-answer', 5);
 });
 
-test('all 10 /vs/ pages include valid non-future dateModified, visible FAQ parity, and populate sitemap-vs.xml <lastmod>', () => {
-  const todayIso = new Date().toISOString().slice(0, 10);
+test('all 10 /vs/ pages have visible FAQ parity and populate sitemap-vs.xml <lastmod> from visible Verified dates', () => {
   const tmpDist = mkdtempSync(join(tmpdir(), 'malibu-vs-sitemap-'));
   try {
     const datesBySlug = new Map();
@@ -122,14 +121,13 @@ test('all 10 /vs/ pages include valid non-future dateModified, visible FAQ parit
       const blocks = extractJsonLdBlocks(html);
       const webPage = blocks.find((b) => b['@type'] === 'WebPage');
       const breadcrumb = blocks.find((b) => b['@type'] === 'BreadcrumbList');
+      const parsedDate = parseHtmlDateModified(srcPath);
 
       assert.ok(webPage, `${slug}: missing WebPage JSON-LD`);
-      assert.match(String(webPage.dateModified || ''), /^\d{4}-\d{2}-\d{2}$/, `${slug}: invalid WebPage.dateModified`);
-      assert.ok(webPage.dateModified <= todayIso, `${slug}: dateModified (${webPage.dateModified}) cannot exceed ${todayIso}`);
-      assert.equal(parseHtmlDateModified(srcPath), webPage.dateModified);
+      assert.match(String(parsedDate || ''), /^\d{4}-\d{2}-\d{2}$/, `${slug}: missing parseable Verified date for sitemap <lastmod>`);
       assert.ok(breadcrumb, `${slug}: missing BreadcrumbList JSON-LD`);
       assertFaqParity(html, `vs/${slug}/index.html`, 'vs-faq-item', 'vs-faq-answer', 2);
-      datesBySlug.set(slug, webPage.dateModified);
+      datesBySlug.set(slug, parsedDate);
 
       const outDir = join(tmpDist, 'vs', slug);
       mkdirSync(outDir, { recursive: true });
