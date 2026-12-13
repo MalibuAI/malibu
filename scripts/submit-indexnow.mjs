@@ -8,7 +8,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-export const INDEXNOW_KEY_FILE = 'malibu-indexnow-public-key-2026.txt';
+export const INDEXNOW_KEY_FILE = 'malibu-indexnow-4c8f1a92b7e3.txt';
 export const SITE_HOST = 'malibu.tech';
 
 export const DEFAULT_PRIORITY_PATHS = [
@@ -34,18 +34,20 @@ export function readCheckedInIndexNowKey(rootDir = ROOT) {
   return readFileSync(join(rootDir, 'public', INDEXNOW_KEY_FILE), 'utf8').trim();
 }
 
-export function buildIndexNowPayload(paths = DEFAULT_PRIORITY_PATHS, key = readCheckedInIndexNowKey()) {
+export function buildIndexNowPayload(
+  paths = DEFAULT_PRIORITY_PATHS,
+  { key = readCheckedInIndexNowKey(), keyFile = INDEXNOW_KEY_FILE } = {},
+) {
   return {
     host: SITE_HOST,
     key,
-    keyLocation: `https://${SITE_HOST}/${key}.txt`,
+    keyLocation: `https://${SITE_HOST}/${keyFile}`,
     urlList: paths.map((p) => (p.startsWith('https://') ? p : `https://${SITE_HOST}${p}`)),
   };
 }
 
 async function main() {
-  const key = readCheckedInIndexNowKey();
-  const payload = buildIndexNowPayload(DEFAULT_PRIORITY_PATHS, key);
+  const payload = buildIndexNowPayload(DEFAULT_PRIORITY_PATHS);
   const resp = await fetch('https://api.indexnow.org/indexnow', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json; charset=utf-8' },

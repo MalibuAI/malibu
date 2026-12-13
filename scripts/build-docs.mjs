@@ -25,8 +25,8 @@ function run(cmd, cwd = root) {
   execSync(cmd, { cwd, stdio: 'inherit' });
 }
 
-const LOCAL_ORIGIN_URL_RE = /https?:\/\/local\.(?::\d+)?(?=\/|"|'|<|\\|\s|\)|\]|$)/gi;
-const LOCAL_ORIGIN_ESCAPED_RE = /https?:\\\/\\\/local\.(?::\d+)?(?=\\\/|"|'|\)|\]|$)/gi;
+const LOCAL_ORIGIN_URL_PATTERN = 'https?:\\/\\/local\\.(?::\\d+)?(?=[/"\'<\\\\\\s\\)\\]?#]|$)';
+const LOCAL_ORIGIN_ESCAPED_PATTERN = 'https?:\\\\\\/\\\\\\/local\\.(?::\\d+)?(?=[\\\\/"\'\\)\\]?#]|$)';
 
 /**
  * Rewrites Mintlify's static exporter placeholder host (`https://local.`)
@@ -37,8 +37,8 @@ export function rewriteDocsLocalOrigin(html, siteOrigin = SITE_ORIGIN) {
   const origin = String(siteOrigin || SITE_ORIGIN).replace(/\/+$/, '');
   const escapedOrigin = origin.replace(/\//g, '\\/');
   return String(html || '')
-    .replace(LOCAL_ORIGIN_URL_RE, origin)
-    .replace(LOCAL_ORIGIN_ESCAPED_RE, escapedOrigin);
+    .replace(new RegExp(LOCAL_ORIGIN_URL_PATTERN, 'gi'), origin)
+    .replace(new RegExp(LOCAL_ORIGIN_ESCAPED_PATTERN, 'gi'), escapedOrigin);
 }
 
 function rewriteExportedHtmlOrigins(dir, siteOrigin = SITE_ORIGIN) {
@@ -81,8 +81,8 @@ export function assertBasePathExport(dir) {
   const badPatterns = [
     /\/docs\/docs\//,
     /\/docs\/v1\/(?:chat\/completions|responses|messages)/,
-    new RegExp(LOCAL_ORIGIN_URL_RE.source, 'i'),
-    new RegExp(LOCAL_ORIGIN_ESCAPED_RE.source, 'i'),
+    new RegExp(LOCAL_ORIGIN_URL_PATTERN, 'i'),
+    new RegExp(LOCAL_ORIGIN_ESCAPED_PATTERN, 'i'),
   ];
   function scanHtml(currentDir) {
     for (const name of readdirSync(currentDir)) {

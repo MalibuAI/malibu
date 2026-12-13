@@ -28,12 +28,14 @@ test('rewriteDocsLocalOrigin eliminates https://local. canonicals without matchi
   const sampleHtml = [
     '<link data-mint-head rel="canonical" href="https://local./docs/guides/sillytavern">',
     '<meta property="og:url" content="https://local.:3000/docs/guides/sillytavern">',
+    '<a href="https://local.?tab=api">Query host</a>',
     '<script>{"url":"https:\\/\\/local.\\/docs\\/guides\\/sillytavern"}</script>',
     '<a href="https://local.example.com/keep">Other host</a>',
   ].join('\n');
   const rewritten = rewriteDocsLocalOrigin(sampleHtml);
   assert.match(rewritten, /href="https:\/\/malibu\.tech\/docs\/guides\/sillytavern"/);
   assert.match(rewritten, /content="https:\/\/malibu\.tech\/docs\/guides\/sillytavern"/);
+  assert.match(rewritten, /href="https:\/\/malibu\.tech\?tab=api"/);
   assert.match(rewritten, /https:\\\/\\\/malibu\.tech\\\/docs\\\/guides\\\/sillytavern/);
   assert.match(rewritten, /https:\/\/local\.example\.com\/keep/);
 });
@@ -134,7 +136,7 @@ test('buildSitemapSets emits real per-page <lastmod> where available and IndexNo
   const publicKey = readCheckedInIndexNowKey(ROOT);
   assert.equal(`${publicKey}.txt`, INDEXNOW_KEY_FILE);
   assert.match(publicKey, /^[a-zA-Z0-9-]{8,128}$/);
-  const payload = buildIndexNowPayload(DEFAULT_PRIORITY_PATHS, publicKey);
+  const payload = buildIndexNowPayload(DEFAULT_PRIORITY_PATHS, { key: publicKey, keyFile: INDEXNOW_KEY_FILE });
   assert.equal(payload.host, 'malibu.tech');
   assert.equal(payload.keyLocation, `https://malibu.tech/${INDEXNOW_KEY_FILE}`);
   assert.ok(payload.urlList.includes('https://malibu.tech/uncensored/sillytavern-janitor-ai-uncensored-models/'));
@@ -156,6 +158,7 @@ test('sillytavern-janitor-ai guide links resolve against real docs pages and sna
   const catalog = buildPricingCatalog(liveData);
   const byId = new Map(catalog.map((m) => [m.id, m]));
   assert.ok(byId.get('glm-5.3-flash-uncensored')?.price?.cached);
+  assert.ok((byId.get('glm-5.3-flash-uncensored')?.liveCaps?.contextLength || 0) >= 200000);
   assert.ok((byId.get('deepseek-v4.1-flash-uncensored')?.liveCaps?.contextLength || 0) >= 1000000);
   assert.ok(byId.get('deepseek-v4.1-flash-uncensored')?.price?.cached);
   assert.ok((byId.get('qwen-4-35b-uncensored')?.liveCaps?.contextLength || 0) >= 1000000);
