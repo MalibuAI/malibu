@@ -271,27 +271,8 @@ jobs:
             ADD_PATHS="content/uncensored/"
           else
             [ -f "docs/guides/${SLUG}.mdx" ] || { echo "guide file docs/guides/${SLUG}.mdx missing" >&2; exit 1; }
-            # Enforce that docs/docs.json only adds a single navigation entry for guides/${SLUG}.
-            node -e '
-              const assert = require("node:assert/strict");
-              const { execFileSync } = require("node:child_process");
-              const { readFileSync } = require("node:fs");
-              const slug = process.argv[1];
-              const target = `guides/${slug}`;
-              const orig = JSON.parse(execFileSync("git", ["show", "HEAD:docs/docs.json"], { encoding: "utf8" }));
-              const curr = JSON.parse(readFileSync("docs/docs.json", "utf8"));
-              let addedCount = 0;
-              for (const g of curr?.navigation?.groups || []) {
-                if (Array.isArray(g.pages)) {
-                  g.pages = g.pages.filter((p) => {
-                    if (p === target) { addedCount++; return false; }
-                    return true;
-                  });
-                }
-              }
-              assert.ok(addedCount <= 1, "Duplicate guide nav entry in docs/docs.json");
-              assert.deepEqual(curr, orig, "docs/docs.json may only add guides/" + slug + " to navigation.groups[].pages");
-            ' "$SLUG" || { echo "docs/docs.json diff check failed" >&2; exit 1; }
+            # Enforce that docs/docs.json registers guides/${SLUG} exactly once without other edits.
+            node scripts/validate-docs-guide-diff.mjs "$SLUG" || { echo "docs/docs.json diff check failed" >&2; exit 1; }
             npm run docs:validate || { echo "docs:validate failed" >&2; exit 1; }
             npm run docs:build || { echo "docs:build failed" >&2; exit 1; }
             ALSO=""

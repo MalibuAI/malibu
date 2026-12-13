@@ -9,6 +9,7 @@ import {
   normalizeRefCode,
   pickFeaturedPoolModel,
 } from '../src/affiliate-seo-kit.mjs';
+import { assertSingleGuideNavAddition } from '../scripts/validate-docs-guide-diff.mjs';
 import { MODEL_CATALOG } from '../src/models-data.mjs';
 import { FREE_DAILY_TOKENS, WHOLESALE_TIERS } from '../src/plans-data.mjs';
 import { REFERRAL_WINDOW_DAYS } from '../src/referral-attribution.mjs';
@@ -130,9 +131,25 @@ test('blog-drip.yml isolates pre-build paths and deploy-time scripts emit only t
   const validateBlock = wf.slice(validateStart, assembleStart);
   const assembleBlock = wf.slice(assembleStart, streakStart);
   assert.doesNotMatch(validateBlock, /GH_TOKEN|DRIP_PAT|secrets\.|github\.token/);
-  assert.match(validateBlock, /HEAD:docs\/docs\.json/);
+  assert.match(validateBlock, /validate-docs-guide-diff\.mjs/);
   assert.match(assembleBlock, /GH_TOKEN:\s*\$\{\{\s*secrets\.DRIP_PAT/);
   assert.doesNotMatch(assembleBlock, /vite build|npm run|blog-lint|seo:lint|docs:build/);
+
+  const realDocsJson = JSON.parse(readFileSync(join(ROOT, 'docs', 'docs.json'), 'utf8'));
+  const groups = realDocsJson.navigation?.groups || [];
+  assert.ok(groups.length > 0);
+  for (const g of groups) {
+    assert.ok(g.pages.every((p) => typeof p === 'string'));
+  }
+  const withGuide = structuredClone(realDocsJson);
+  const routerGroup = withGuide.navigation.groups.find((g) => g.group === 'Router & API');
+  assert.ok(routerGroup);
+  routerGroup.pages.push('guides/example-client');
+  assert.doesNotThrow(() => assertSingleGuideNavAddition(realDocsJson, withGuide, 'example-client'));
+  assert.throws(() => assertSingleGuideNavAddition(realDocsJson, realDocsJson, 'example-client'));
+  const withMutatedTitle = structuredClone(withGuide);
+  withMutatedTitle.name = 'Other';
+  assert.throws(() => assertSingleGuideNavAddition(realDocsJson, withMutatedTitle, 'example-client'));
 
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
   for (const scriptName of ['blog:build', 'seo:lint', 'seo:pages', 'sitemaps:build', 'docs:validate', 'docs:build']) {
