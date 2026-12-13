@@ -9,10 +9,10 @@ const MESSAGES = {
     message: 'Your GitHub account is linked but no API key was issued. Try again from Malibu.',
   },
   signup_rate_limited: {
-    title: 'Too many new accounts from your network',
-    message: 'Too many Malibu accounts were created from your IP address today. This happens on VPNs, '
-      + 'iCloud Private Relay and shared office networks. Turn off the VPN or Private Relay and try again, '
-      + 'or wait a few hours. If you already have an API key, choose Try again, then Paste an API key instead.',
+    title: 'Too many new accounts today',
+    message: 'Malibu has hit today\'s limit on new accounts from your network, or across Malibu. This happens '
+      + 'most on VPNs, iCloud Private Relay and shared office networks. Turn off the VPN or Private Relay and '
+      + 'try again, or try again later. If you already have an API key, choose Try again, then Paste an API key instead.',
   },
   capacity_signup_closed: {
     title: 'New sign-ups are paused',
@@ -25,8 +25,9 @@ const MESSAGES = {
   },
   oauth_scope_forbidden: {
     title: 'Sign-in stopped',
-    message: 'GitHub granted Malibu more access than it asks for, so Malibu stopped the sign-in. '
-      + 'Try again and keep the default permissions. Malibu only reads your public profile.',
+    message: 'GitHub gave Malibu more access than it asks for, usually from an earlier grant, so Malibu stopped '
+      + 'the sign-in. Revoke Malibu under GitHub Settings > Applications, then try again. Malibu only needs to '
+      + 'read your GitHub profile.',
   },
   account_create_failed: { title: 'Sign-in failed', message: TRY_AGAIN_SOON },
   account_lookup_failed: { title: 'Sign-in failed', message: TRY_AGAIN_SOON },
@@ -38,6 +39,9 @@ const MESSAGES = {
 };
 
 const FALLBACK = { title: 'Sign-in failed', message: 'Sign-in did not finish. No key was created.' };
+
+for (const entry of Object.values(MESSAGES)) Object.freeze(entry);
+Object.freeze(FALLBACK);
 
 export function callbackError(code) {
   return Object.hasOwn(MESSAGES, code) ? MESSAGES[code] : FALLBACK;
