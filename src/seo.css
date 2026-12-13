@@ -586,6 +586,23 @@
   font-size: 0.84rem;
 }
 
+.seo-try-key-notice {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(255, 198, 41, 0.12);
+  border: 1px solid rgba(255, 198, 41, 0.38);
+  color: rgba(250, 251, 255, 0.9);
+  font-size: 0.84rem;
+}
+
+.seo-try-key-notice[hidden] {
+  display: none;
+}
+
 .seo-try-status {
   color: rgba(250, 251, 255, 0.74);
 }

@@ -235,10 +235,14 @@ export function renderInstantTryHtml(catalog = []) {
       <button id="seo-try-stop" type="button" class="seo-btn-ghost" hidden disabled>Stop</button>
     </div>
   </form>
+  <label id="seo-try-key-notice" class="seo-try-key-notice" hidden>
+    <input id="seo-try-key-consent" type="checkbox" />
+    <span>Signed in with a Console API key. Use my saved key here (usage counts toward key quota).</span>
+  </label>
   <div class="seo-try-footer">
     <span id="seo-try-status" class="seo-try-status" aria-live="polite">${escapeHtml(statusText)}</span>
     <div id="seo-try-upgrade" class="seo-try-upgrade" data-highlight="${available ? 'false' : 'true'}">
-      <a href="/console/keys/" class="seo-try-link">Continue with 1,000,000 free tokens/day &rarr;</a>
+      <a href="/console/keys/" class="seo-try-link">Get a free API key &rarr;</a>
       <a href="/console/" class="seo-try-link">Open full Console Chat</a>
     </div>
   </div>

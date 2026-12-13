@@ -4,9 +4,18 @@ const PREFERRED_DEMO_MODEL_ID = 'glm-5.3-flash-uncensored';
 const MAX_HISTORY_TURNS = 6;
 const MAX_PROMPT_CHARS = 2000;
 
-const STATIC_APPLE_SILICON_POOL_SLUGS = new Set(
+// Explicit Apple Silicon pool weights from MODEL_CATALOG (every static Apple
+// Silicon entry carries `serveIds` and omits TEE routing).
+const APPLE_SILICON_POOL_SLUGS = new Set(
   (Array.isArray(MODEL_CATALOG) ? MODEL_CATALOG : [])
-    .filter((item) => item && item.kind === 'uncensored' && !/(-tee|\btee\b)/i.test(String(item.slug || item.id || '')))
+    .filter((item) => (
+      item
+      && item.kind === 'uncensored'
+      && item.tee !== true
+      && Array.isArray(item.serveIds)
+      && item.serveIds.length > 0
+      && !/(-tee|\btee\b)/i.test(String(item.slug || item.id || ''))
+    ))
     .map((item) => String(item.slug || item.id || '').trim())
     .filter(Boolean),
 );
@@ -14,23 +23,24 @@ const STATIC_APPLE_SILICON_POOL_SLUGS = new Set(
 /**
  * Selects non-TEE Apple Silicon pool uncensored models using an explicit
  * whitelist (`source === 'apple_silicon'`, or known static Apple Silicon pool
- * slugs when `MODEL_CATALOG` omits `source`). Excludes `'off'` entries and
- * returns `[]` when no eligible live/busy/listed pool model exists.
+ * slugs carrying `serveIds`). Excludes `tee: true`, `-tee`, and `'off'` items,
+ * and returns `[]` when no eligible live/busy/listed pool model exists.
  */
 export function selectDemoPoolModels(catalog = MODEL_CATALOG) {
   const seen = new Set();
   const candidates = [];
   for (const item of Array.isArray(catalog) ? catalog : []) {
     if (!item || item.kind !== 'uncensored') continue;
+    if (item.tee === true) continue;
     const id = String(item.id || item.slug || '').trim();
     const name = String(item.name || id).trim();
     if (!id || id === 'default' || seen.has(id)) continue;
-    if (item.tee || /(-tee|\btee\b)/i.test(id) || /\btee\b/i.test(name)) continue;
+    if (/(-tee|\btee\b)/i.test(id) || /\btee\b/i.test(name)) continue;
 
     const explicitSource = item.source ? String(item.source).trim() : '';
     const isAppleSiliconPool = explicitSource
       ? explicitSource === 'apple_silicon'
-      : STATIC_APPLE_SILICON_POOL_SLUGS.has(id);
+      : APPLE_SILICON_POOL_SLUGS.has(id);
     if (!isAppleSiliconPool) continue;
     if (item.status === 'off') continue;
 
@@ -57,7 +67,8 @@ export function selectDemoPoolModels(catalog = MODEL_CATALOG) {
 }
 
 /**
- * Maps gateway stream errors into plain-English guidance and upgrade state.
+ * Maps gateway stream errors into fixed public messages without echoing raw
+ * server error text into the DOM.
  */
 export function classifyTryError(err) {
   const code = String(err?.code || '').toLowerCase();
@@ -70,13 +81,13 @@ export function classifyTryError(err) {
     || status === 402
   ) {
     return {
-      message: 'Free browser demo turn limit reached. Create a free API key for 1,000,000 daily tokens on available Apple Silicon models.',
+      message: 'Free browser demo turn limit reached. Create a free API key in Console for daily free-tier tokens on available Apple Silicon models.',
       showUpgradeCta: true,
     };
   }
   if (code === 'routed_model_demo_forbidden') {
     return {
-      message: 'That model requires an API key. Pick an available Apple Silicon model above or mint a free key in Console.',
+      message: 'That model requires an API key. Pick an available Apple Silicon model above or create a free key in Console.',
       showUpgradeCta: true,
     };
   }
@@ -92,9 +103,8 @@ export function classifyTryError(err) {
       showUpgradeCta: false,
     };
   }
-  const raw = String(err?.message || '').trim();
   return {
-    message: raw || 'Request failed before streaming began. Try again in a moment.',
+    message: 'Request failed before streaming completed. Try again in a moment or open Console.',
     showUpgradeCta: false,
   };
 }
@@ -146,6 +156,7 @@ function appendMessageElement(doc, logEl, role, initialText) {
 /**
  * Wires the instant-try demo widget inside /uncensored/.
  * Never mints a demo token on page load; session minting stays lazy on submit.
+ * Never spends a signed-in user's saved API key without explicit opt-in.
  */
 export function initUncensoredTry({
   doc = typeof document !== 'undefined' ? document : null,
@@ -167,6 +178,8 @@ export function initUncensoredTry({
   const logEl = root.querySelector('#seo-try-log');
   const statusEl = root.querySelector('#seo-try-status');
   const upgradeCtaEl = root.querySelector('#seo-try-upgrade');
+  const keyNoticeEl = root.querySelector('#seo-try-key-notice');
+  const keyConsentEl = root.querySelector('#seo-try-key-consent');
   const promptButtons = [...root.querySelectorAll('[data-try-prompt]')];
 
   if (!modelEl || !formEl || !inputEl || !sendBtn || !stopBtn || !logEl || !statusEl) {
@@ -188,6 +201,18 @@ export function initUncensoredTry({
     sendBtn.disabled = true;
     for (const btn of promptButtons) btn.disabled = true;
     return { runPrompt: async () => {}, history: [] };
+  }
+
+  const hasSavedKey = () => {
+    try {
+      return Boolean(getAuthMode() === 'key' && loadApiKey());
+    } catch {
+      return false;
+    }
+  };
+
+  if (keyNoticeEl && hasSavedKey()) {
+    keyNoticeEl.hidden = false;
   }
 
   const history = [];
@@ -224,19 +249,9 @@ export function initUncensoredTry({
     const model = String(modelEl.value || '').trim();
     if (!prompt || !model) return;
 
-    if (history.length === 0) {
-      logEl.textContent = '';
-    }
     if (upgradeCtaEl) {
       upgradeCtaEl.dataset.highlight = 'false';
     }
-
-    appendMessageElement(doc, logEl, 'user', prompt);
-    const assistantBody = appendMessageElement(doc, logEl, 'assistant', '');
-    inputEl.value = '';
-
-    const priorTurns = history.slice(-(MAX_HISTORY_TURNS * 2));
-    const messages = [...priorTurns, { role: 'user', content: prompt }];
 
     controller = new AbortController();
     setBusy(true);
@@ -245,11 +260,28 @@ export function initUncensoredTry({
     let firstTokenAt = null;
     let assembled = '';
     let doneEvent = null;
+    let assistantBody = null;
 
     try {
       const mode = getAuthMode();
-      const hasKey = Boolean(mode === 'key' && loadApiKey());
-      setStatus(hasKey ? 'Streaming with your saved API key...' : 'Starting zero-signup demo session...');
+      const keyPresent = Boolean(mode === 'key' && loadApiKey());
+      if (keyPresent && (!keyConsentEl || !keyConsentEl.checked)) {
+        if (keyNoticeEl) keyNoticeEl.hidden = false;
+        setStatus('You have a saved Console API key. Confirm key usage above or open Console Chat to avoid spending credits on this demo widget.', true);
+        return;
+      }
+
+      if (history.length === 0) {
+        logEl.textContent = '';
+      }
+      appendMessageElement(doc, logEl, 'user', prompt);
+      assistantBody = appendMessageElement(doc, logEl, 'assistant', '');
+      inputEl.value = '';
+
+      const priorTurns = history.slice(-(MAX_HISTORY_TURNS * 2));
+      const messages = [...priorTurns, { role: 'user', content: prompt }];
+
+      setStatus(keyPresent ? 'Streaming with your confirmed API key...' : 'Starting zero-signup demo session...');
 
       for await (const ev of streamFn({
         model,
@@ -284,12 +316,12 @@ export function initUncensoredTry({
     } catch (err) {
       if (err?.name === 'AbortError') {
         const stoppedText = assembled || '(Generation stopped.)';
-        assistantBody.textContent = stoppedText;
+        if (assistantBody) assistantBody.textContent = stoppedText;
         pushTurnHistory(prompt, stoppedText);
         setStatus('Stopped.');
       } else {
         const info = classifyTryError(err);
-        assistantBody.textContent = info.message;
+        if (assistantBody) assistantBody.textContent = info.message;
         setStatus(info.message, true);
         if (info.showUpgradeCta && upgradeCtaEl) {
           upgradeCtaEl.dataset.highlight = 'true';
@@ -321,7 +353,6 @@ export function initUncensoredTry({
     btn.addEventListener('click', () => {
       const prompt = btn.getAttribute('data-try-prompt') || '';
       if (!prompt || busy) return;
-      inputEl.value = prompt;
       runPrompt(prompt);
     });
   }

@@ -7,7 +7,6 @@ import { fileURLToPath } from 'node:url';
 
 import {
   renderInstantTryHtml,
-  renderSeoPageHtml,
   compileSeoPages,
 } from '../scripts/build-seo.mjs';
 import {
@@ -37,6 +36,7 @@ function makeElement(tagName, attrs = {}) {
     children,
     options: [],
     value: '',
+    checked: false,
     textContent: '',
     disabled: false,
     hidden: false,
@@ -83,6 +83,9 @@ function makeFakeDom({ withOptions = true } = {}) {
   const logEl = makeElement('div', { id: 'seo-try-log' });
   const statusEl = makeElement('span', { id: 'seo-try-status' });
   const upgradeEl = makeElement('div', { id: 'seo-try-upgrade', 'data-highlight': 'false' });
+  const keyNoticeEl = makeElement('label', { id: 'seo-try-key-notice' });
+  keyNoticeEl.hidden = true;
+  const keyConsentEl = makeElement('input', { id: 'seo-try-key-consent', type: 'checkbox' });
   const chip1 = makeElement('button', {
     'data-try-prompt': 'Explain how an SSRF bug works in an Nginx reverse proxy and show the safe config fix.',
   });
@@ -96,6 +99,8 @@ function makeFakeDom({ withOptions = true } = {}) {
     '#seo-try-log': logEl,
     '#seo-try-status': statusEl,
     '#seo-try-upgrade': upgradeEl,
+    '#seo-try-key-notice': keyNoticeEl,
+    '#seo-try-key-consent': keyConsentEl,
   };
 
   const root = {
@@ -117,10 +122,24 @@ function makeFakeDom({ withOptions = true } = {}) {
     },
   };
 
-  return { doc, root, modelEl, formEl, inputEl, sendBtn, stopBtn, logEl, statusEl, upgradeEl, chip1 };
+  return {
+    doc,
+    root,
+    modelEl,
+    formEl,
+    inputEl,
+    sendBtn,
+    stopBtn,
+    logEl,
+    statusEl,
+    upgradeEl,
+    keyNoticeEl,
+    keyConsentEl,
+    chip1,
+  };
 }
 
-test('selectDemoPoolModels whitelists real MODEL_CATALOG and buildPricingCatalog Apple Silicon pool entries and fails closed when empty', () => {
+test('selectDemoPoolModels whitelists real MODEL_CATALOG and buildPricingCatalog Apple Silicon pool entries and rejects TEE without suffix', () => {
   const staticPool = selectDemoPoolModels(MODEL_CATALOG);
   assert.ok(staticPool.length > 0);
   for (const item of staticPool) {
@@ -155,9 +174,10 @@ test('selectDemoPoolModels whitelists real MODEL_CATALOG and buildPricingCatalog
     ['glm-5.3-flash-uncensored', 'deepseek-v4-flash-abliterated'],
   );
 
-  // Unknown-source and router-source items are never included, and empty/all-off returns []
+  // Unknown-source, router-source, off-status, and unmarked TEE (`tee: true` with no `-tee` suffix) are excluded
   const rejected = selectDemoPoolModels([
     { id: 'glm-5.3-uncensored', name: 'GLM 5.3 Uncensored', kind: 'uncensored', tee: false, source: 'router', status: 'live' },
+    { id: 'confidential-unmarked', name: 'Confidential Weight', kind: 'uncensored', tee: true, source: 'apple_silicon', status: 'live' },
     { id: 'unknown-slug', name: 'Unknown', kind: 'uncensored', tee: false, status: 'live' },
     { id: 'minimax-m3.1-flash-abliterated', name: 'MiniMax Off', kind: 'uncensored', tee: false, source: 'apple_silicon', status: 'off' },
   ]);
@@ -168,16 +188,19 @@ test('selectDemoPoolModels whitelists real MODEL_CATALOG and buildPricingCatalog
   assert.match(offlineHtml, /id="seo-try-send"[^>]*disabled/);
 });
 
-test('classifyTryError maps demo quota exhaustion and routed-model blocks to upgrade CTA', () => {
-  const quota = classifyTryError({ code: 'quota_exhausted', status: 402, message: 'limit reached' });
+test('classifyTryError maps demo quota exhaustion cleanly and never echoes raw upstream err.message', () => {
+  const quota = classifyTryError({ code: 'quota_exhausted', status: 402, message: 'internal detail' });
   assert.equal(quota.showUpgradeCta, true);
-  assert.match(quota.message, /1,000,000 daily tokens/i);
+  assert.doesNotMatch(quota.message, /internal detail/);
 
-  const routed = classifyTryError({ code: 'routed_model_demo_forbidden', status: 403 });
+  const routed = classifyTryError({ code: 'routed_model_demo_forbidden', status: 403, message: 'gateway host foo' });
   assert.equal(routed.showUpgradeCta, true);
+  assert.doesNotMatch(routed.message, /gateway host foo/);
 
-  const offline = classifyTryError({ code: 'model_offline', status: 503 });
-  assert.equal(offline.showUpgradeCta, false);
+  const unknown = classifyTryError({ status: 500, message: 'http://internal-host.local/secret?key=abc' });
+  assert.equal(unknown.showUpgradeCta, false);
+  assert.doesNotMatch(unknown.message, /internal-host/);
+  assert.doesNotMatch(unknown.message, /key=abc/);
 });
 
 test('formatTryMetrics formats TTFT, output tokens, and decode speed cleanly', () => {
@@ -189,7 +212,13 @@ test('formatTryMetrics formats TTFT, output tokens, and decode speed cleanly', (
   assert.equal(formatted, 'First token 420ms | 60 output tokens | 60 tok/s');
 });
 
-test('uncensored/shell/index.html loads nav.js and uncensored-try.js, and build-seo expands live:instant-try in HTML and .md twins', () => {
+test('console/api.js exports demo token minting, AbortSignal support, and status/code errors, and build-seo expands live:instant-try', () => {
+  const apiSource = readFileSync(join(ROOT, 'console', 'api.js'), 'utf8');
+  assert.match(apiSource, /export async function\* chatStream\(/);
+  assert.match(apiSource, /await ensureDemoToken\(\)/);
+  assert.match(apiSource, /fetchChatCompletions\(\{ headers, body, signal \}\)/);
+  assert.match(apiSource, /err\.status = lastStatus;\s*\n\s*err\.code = errCode;/);
+
   const shellHtml = readFileSync(join(ROOT, 'uncensored', 'shell', 'index.html'), 'utf8');
   assert.match(shellHtml, /<script type="module" src="\/src\/nav\.js"><\/script>/);
   assert.match(shellHtml, /<script type="module" src="\/src\/uncensored-try\.js"><\/script>/);
@@ -202,8 +231,7 @@ test('uncensored/shell/index.html loads nav.js and uncensored-try.js, and build-
     { id: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', kind: 'uncensored', source: 'apple_silicon', status: 'live' },
   ]);
   assert.match(widgetHtml, /id="instant-try"/);
-  assert.match(widgetHtml, /data-instant-try/);
-  assert.match(widgetHtml, /id="seo-try-model"/);
+  assert.match(widgetHtml, /id="seo-try-key-consent"/);
   assert.match(widgetHtml, /href="\/console\/keys\/"/);
   assert.match(widgetHtml, /href="\/console\/"/);
 
@@ -240,7 +268,7 @@ test('uncensored/shell/index.html loads nav.js and uncensored-try.js, and build-
   }
 });
 
-test('initUncensoredTry does not auto-mint on load, streams starter chips, supports abort, and surfaces upgrade CTA on quota error', async () => {
+test('initUncensoredTry stays lazy on load, blocks silent API key spend without consent, supports abort, and highlights CTA on quota error', async () => {
   let streamCalls = 0;
   const dom = makeFakeDom({ withOptions: false });
 
@@ -273,7 +301,31 @@ test('initUncensoredTry does not auto-mint on load, streams starter chips, suppo
   assert.match(dom.statusEl.textContent, /12 output tokens/);
   assert.equal(ctrl.history.length, 2);
 
-  // Stop button aborts active AbortController stream, resets UI, and preserves stopped turn in history
+  // Signed-in key holders are NOT billed silently until opting in via consent checkbox
+  let keyCalls = 0;
+  const domKey = makeFakeDom();
+  initUncensoredTry({
+    doc: domKey.doc,
+    getAuthMode: () => 'key',
+    loadApiKey: () => 'sk-malibu-test',
+    streamFn: async function* () {
+      keyCalls += 1;
+      yield { type: 'done', content: 'ok' };
+    },
+  });
+  assert.equal(domKey.keyNoticeEl.hidden, false);
+  domKey.inputEl.value = 'Should require consent first';
+  domKey.formEl.dispatchEvent({ type: 'submit', preventDefault() {} });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(keyCalls, 0);
+  assert.equal(domKey.statusEl.dataset.state, 'error');
+
+  domKey.keyConsentEl.checked = true;
+  domKey.formEl.dispatchEvent({ type: 'submit', preventDefault() {} });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(keyCalls, 1);
+
+  // Stop button aborts active AbortController stream and preserves stopped turn in history
   const domAbort = makeFakeDom();
   const abortCtrl = initUncensoredTry({
     doc: domAbort.doc,
@@ -318,14 +370,14 @@ test('initUncensoredTry does not auto-mint on load, streams starter chips, suppo
   assert.equal(domKeyErr.sendBtn.disabled, false);
   assert.equal(domKeyErr.statusEl.dataset.state, 'error');
 
-  // Quota failure highlights /console/keys/ CTA
+  // Quota failure highlights /console/keys/ CTA and hides raw internal err.message
   const domQuota = makeFakeDom();
   initUncensoredTry({
     doc: domQuota.doc,
     getAuthMode: () => 'anonymous',
     loadApiKey: () => '',
     streamFn: async function* () {
-      const err = new Error('Quota reached');
+      const err = new Error('http://internal.host:9000 quota limit');
       err.code = 'quota_exhausted';
       err.status = 402;
       throw err;
@@ -336,4 +388,5 @@ test('initUncensoredTry does not auto-mint on load, streams starter chips, suppo
   await new Promise((r) => setTimeout(r, 15));
   assert.equal(domQuota.upgradeEl.dataset.highlight, 'true');
   assert.equal(domQuota.statusEl.dataset.state, 'error');
+  assert.doesNotMatch(domQuota.statusEl.textContent, /internal\.host/);
 });
