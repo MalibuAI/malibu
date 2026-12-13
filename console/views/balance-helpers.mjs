@@ -4,6 +4,8 @@ import { WHOLESALE_TIERS } from '../../src/plans-data.mjs';
 export const BASE_CHAIN_ID = 8453;
 export const BASE_CHAIN_HEX = '0x2105';
 export const BASE_USDC_CONTRACT = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+export const BASE_DEFAULT_MIN_CONFIRMATIONS = 2;
+export const BASE_DEFAULT_MIN_DEPOSIT_USD = 1;
 export const DEPOSIT_RAIL_BASE = 'base_usdc';
 export const DEPOSIT_RAIL_TRON = 'tron_trc20';
 export const DEPOSIT_RAIL_STRIPE = 'stripe_card';
@@ -82,6 +84,58 @@ export function normalizeWalletError(err) {
 export function canWithdrawSummary(summary) {
   if (!summary) return false;
   return Boolean(summary.node_provider_eligible || Number(summary.affiliate_available_credits || 0) > 0);
+}
+
+export function isBaseHDRailEnabled(balance, intent = null) {
+  return Boolean(intent?.dedicated_address || balance?.base_hd?.enabled);
+}
+
+export function getBaseHDMeta(balance, intent = null) {
+  const enabled = isBaseHDRailEnabled(balance, intent);
+  const src = intent || balance?.base_hd || {};
+  const confRaw = Number(src.min_confirmations ?? balance?.base_hd?.min_confirmations);
+  const minConfirmations = Number.isFinite(confRaw) && confRaw > 0 ? Math.floor(confRaw) : BASE_DEFAULT_MIN_CONFIRMATIONS;
+  const minRaw = Number(src.min_deposit_usdc ?? balance?.base_hd?.min_deposit_usdc);
+  const minDepositUsd = Number.isFinite(minRaw) && minRaw > 0 ? minRaw : BASE_DEFAULT_MIN_DEPOSIT_USD;
+  const contract = String(src.usdc_contract || balance?.base_hd?.usdc_contract || BASE_USDC_CONTRACT).trim();
+  const depositAddress = enabled
+    ? String(intent?.deposit_address || balance?.base_hd?.deposit_address || (intent?.dedicated_address ? intent?.pay_to : '') || '').trim()
+    : '';
+  return { enabled, depositAddress, minConfirmations, minDepositUsd, contract };
+}
+
+export function resolveBaseDepositAddressDisplay(balance, intent = null) {
+  const meta = getBaseHDMeta(balance, intent);
+  const address = meta.enabled
+    ? meta.depositAddress
+    : String(intent?.pay_to || balance?.deposit_address || '').trim();
+  return {
+    dedicated: meta.enabled,
+    address,
+    ready: /^0x[0-9a-fA-F]{40}$/.test(address),
+    meta,
+  };
+}
+
+export function formatBaseDepositHint(balance, intent = null, escFn = escapeBalanceHtml) {
+  const meta = getBaseHDMeta(balance, intent);
+  if (intent?.unique_usdc && !meta.enabled) {
+    return {
+      isHtml: true,
+      content: `Tip: sending exact <code>${escFn(formatUsdAmount(intent.unique_usdc))} USDC</code> on Base matches your account automatically (~5s after ${meta.minConfirmations} confirmations).`,
+    };
+  }
+  if (meta.enabled) {
+    const minLabel = formatUsd(meta.minDepositUsd, { minDecimals: 0, maxDecimals: 2 });
+    return {
+      isHtml: false,
+      content: `Dedicated to your account. Send any USDC amount from ${minLabel} up on Base from an exchange or wallet. Credits automatically after ${meta.minConfirmations} confirmations (~5s).`,
+    };
+  }
+  return {
+    isHtml: false,
+    content: `Credits automatically after ${meta.minConfirmations} Base confirmations (~5s).`,
+  };
 }
 
 export function isTronRailEnabled(balance) {
@@ -304,7 +358,9 @@ export function describeAcceptedDepositRails(balance) {
   return `${rails.slice(0, -1).join(', ')}, or ${rails[rails.length - 1]}`;
 }
 
-const escapeBalanceHtml = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function escapeBalanceHtml(v) {
+  return String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
 
 export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIERS) {
   const tier = requestedPlanId ? (tiers || []).find((t) => t.id === requestedPlanId) : null;

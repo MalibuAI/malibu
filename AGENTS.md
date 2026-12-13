@@ -143,8 +143,11 @@ Auto-merge only when:
   gate; the `reviewer: ready` label is informational), and
   `gh pr view <num> --comments` shows no unaddressed bot findings;
 - the 4-lane audit (Code, Security, Architect, Adversarial) is 0 CRITICAL /
-  HIGH / MEDIUM. This repo is public: keep audit write-ups private and never
-  post audit summaries or findings on GitHub;
+  HIGH / MEDIUM. Run all 4 lanes in Round 1; any lane reporting 0 CRITICAL /
+  HIGH / MEDIUM is cleared and skipped in subsequent rounds, so follow-up
+  rounds re-run only lanes that reported open findings until all 4 lanes clear
+  0 C/H/M. This repo is public: keep audit write-ups private and never post
+  audit summaries or findings on GitHub;
 - there are no unresolved conflicts, and the user has not asked to hold the PR.
 
 After merge, delete the remote branch and sync local `main`.

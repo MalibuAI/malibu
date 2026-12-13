@@ -330,13 +330,14 @@ export async function topUpBalance(amount, payment) {
 
 export async function createDepositIntent({ rail = 'base_usdc', mode = 'address', senderAddress = '', amount = '10', senderSignature = '', tsUtc = 0 } = {}) {
   const normalizedRail = String(rail || 'base_usdc').trim().toLowerCase();
+  const normalizedAmount = amount === undefined || amount === null ? '' : String(amount).trim();
   const payload = normalizedRail === 'tron_trc20'
     ? { rail: 'tron_trc20' }
     : {
         ...(normalizedRail && normalizedRail !== 'base_usdc' ? { rail: normalizedRail } : {}),
         mode,
         ...(senderAddress ? { sender_address: senderAddress } : {}),
-        amount: String(amount || '10'),
+        ...(normalizedAmount ? { amount: normalizedAmount } : {}),
         ...(senderSignature ? { sender_signature: senderSignature } : {}),
         ...(tsUtc ? { ts_utc: Number(tsUtc) } : {}),
       };
