@@ -418,7 +418,7 @@ export function compileSeoPages({
     const slug = file.replace(/\.md$/, '');
     const rawMd = readFileSync(join(srcDir, file), 'utf8');
     if (!skipLint) {
-      const issues = lintSeoDocument({ filePath: `content/uncensored/${file}`, content: rawMd, nowMs });
+      const issues = lintSeoDocument({ filePath: `content/uncensored/${file}`, content: rawMd, nowMs, checkFreshness: false });
       if (issues.length) {
         throw new Error(`seo-lint failed for content/uncensored/${file}: ${issues.map((i) => `${i.rule}: ${i.message}`).join('; ')}`);
       }

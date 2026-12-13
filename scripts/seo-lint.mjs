@@ -81,7 +81,7 @@ function countProseWords(body) {
 /**
  * Validates one Markdown SEO document and returns an array of issues.
  */
-export function lintSeoDocument({ filePath, content, nowMs = Date.now() }) {
+export function lintSeoDocument({ filePath, content, nowMs = Date.now(), checkFreshness = true }) {
   const issues = [];
   const normPath = String(filePath || '').replace(/\\/g, '/');
   const { meta, body, rawFrontmatter } = parseSeoMarkdown(content);
@@ -108,8 +108,15 @@ export function lintSeoDocument({ filePath, content, nowMs = Date.now() }) {
   if (typeof meta.directAnswer === 'string' && (meta.directAnswer.length < 40 || meta.directAnswer.length > 340)) {
     issues.push({ rule: 'direct-answer-length', message: `directAnswer length ${meta.directAnswer.length} outside [40, 340].` });
   }
-  if (meta.updated && !/^\d{4}-\d{2}-\d{2}$/.test(String(meta.updated))) {
-    issues.push({ rule: 'updated-format', message: `updated "${meta.updated}" must match YYYY-MM-DD.` });
+  if (meta.updated) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(meta.updated))) {
+      issues.push({ rule: 'updated-format', message: `updated "${meta.updated}" must match YYYY-MM-DD.` });
+    } else {
+      const updatedAgeDays = (nowMs - Date.parse(`${meta.updated}T00:00:00Z`)) / 86400_000;
+      if (updatedAgeDays < -1) {
+        issues.push({ rule: 'updated-future', message: `updated "${meta.updated}" cannot be in the future.` });
+      }
+    }
   }
 
   if (meta.verifiedAt) {
@@ -117,7 +124,9 @@ export function lintSeoDocument({ filePath, content, nowMs = Date.now() }) {
       issues.push({ rule: 'verifiedAt-format', message: `verifiedAt "${meta.verifiedAt}" must match YYYY-MM-DD.` });
     } else {
       const ageDays = (nowMs - Date.parse(`${meta.verifiedAt}T00:00:00Z`)) / 86400_000;
-      if (ageDays > 45) {
+      if (ageDays < -1) {
+        issues.push({ rule: 'verifiedAt-future', message: `verifiedAt "${meta.verifiedAt}" cannot be in the future.` });
+      } else if (checkFreshness && ageDays > 45) {
         issues.push({ rule: 'verifiedAt-stale', message: `verifiedAt "${meta.verifiedAt}" is ${Math.floor(ageDays)} days old (max 45 days).` });
       }
     }

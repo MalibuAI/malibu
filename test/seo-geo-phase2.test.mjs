@@ -109,6 +109,21 @@ test('seo-lint rejects slop, em dashes, smart quotes, internal leaks, stale TDX,
     nowMs: Date.parse('2026-12-13T00:00:00Z'),
   });
   assert.ok(staleIssues.some((i) => i.rule === 'verifiedAt-stale'));
+  assert.deepEqual(lintSeoDocument({
+    filePath: 'content/vs/sample.md',
+    content: staleVs,
+    nowMs: Date.parse('2026-12-13T00:00:00Z'),
+    checkFreshness: false,
+  }), []);
+
+  const futureDoc = validMarkdown({ verifiedAt: '2099-01-01', updated: '2099-01-01' });
+  const futureIssues = lintSeoDocument({
+    filePath: 'content/uncensored/future.md',
+    content: futureDoc,
+    nowMs: Date.parse('2026-12-13T00:00:00Z'),
+  });
+  assert.ok(futureIssues.some((i) => i.rule === 'verifiedAt-future'));
+  assert.ok(futureIssues.some((i) => i.rule === 'updated-future'));
 
   const missingVerified = validMarkdown({ verifiedAt: '' });
   const missingIssues = lintSeoDocument({ filePath: 'content/uncensored/no-verified.md', content: missingVerified });
