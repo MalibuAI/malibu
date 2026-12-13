@@ -530,13 +530,14 @@ export function renderModelMarkdown(item, generatedAt = new Date().toISOString()
  */
 export function renderLlmsFullTxt(models, generatedAt = new Date().toISOString()) {
   const active = models.filter((m) => !m.noindex);
+  const onlineRoutes = models.filter((m) => m.status !== 'off').length;
   const headerLines = [
     '# Malibu (Full Catalog & Reference)',
     '',
     '> Uncensored and frontier AI router at https://api.malibu.tech/v1 (OpenAI & Anthropic compatible). 1,000,000 free tokens/day on available Apple Silicon pool models (no card required), hardware-attested Intel TDX / NVIDIA TEE private routes, and Base USDC / x402 prepaid billing.',
     '',
     `Generated: ${generatedAt}`,
-    `Catalog Summary: ${active.length} active models indexed of ${models.length} total listed SKUs (offline SKUs remain queryable in pricing-index.json / model-health.json).`,
+    `Catalog Summary: ${active.length} indexed model pages (${onlineRoutes} active routes) out of ${models.length} total listed SKUs (offline SKUs remain queryable in pricing-index.json / model-health.json).`,
     '',
     '## Core Endpoints & Feeds',
     '- Base URL (OpenAI SDK): `https://api.malibu.tech/v1`',

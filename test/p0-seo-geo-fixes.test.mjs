@@ -59,6 +59,7 @@ test('model FAQs omit Stripe card top-up and llms-full.txt states active vs tota
       name: 'DeepSeek V4.1 Flash Uncensored TEE',
       kind: 'uncensored',
       source: 'router',
+      status: 'live',
       tee: true,
       noindex: false,
       price: { prompt: '$0.29', completion: '$1.19' },
@@ -70,6 +71,7 @@ test('model FAQs omit Stripe card top-up and llms-full.txt states active vs tota
       name: 'Offline Model',
       kind: 'stock',
       source: 'apple_silicon',
+      status: 'off',
       tee: false,
       noindex: true,
       price: { prompt: '$0.10', completion: '$0.20' },
@@ -81,7 +83,7 @@ test('model FAQs omit Stripe card top-up and llms-full.txt states active vs tota
   assert.doesNotMatch(serialized, /Stripe card top-up/i);
 
   const llms = renderLlmsFullTxt(sampleModels, '2026-12-13T00:00:00.000Z');
-  assert.match(llms, /1 active models indexed of 2 total listed SKUs/);
+  assert.match(llms, /1 indexed model pages \(1 active routes\) out of 2 total listed SKUs/);
 });
 
 test('buildSitemapSets emits <lastmod> across all 6 child sitemaps and includes IndexNow key file', () => {
