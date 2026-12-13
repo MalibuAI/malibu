@@ -46,3 +46,27 @@ test('GitHub sign-in starts only from the dialog that shows the disclosure', asy
   assert.doesNotMatch(keys, /startGitHubSignIn/);
   assert.match(page, /data-signin-actions>\s*<p class="disclosure">/);
 });
+
+test('the callback explains each sign-in error the API can send back', async () => {
+  const { callbackError, callbackErrorCodes } = await import(
+    `data:text/javascript,${encodeURIComponent(await readFile(new URL('../console/auth/callback-errors.mjs', import.meta.url), 'utf8'))}`
+  );
+  for (const code of ['signup_rate_limited', 'capacity_signup_closed', 'oauth_exchange_failed', 'oauth_scope_forbidden', 'account_create_failed', 'no_key']) {
+    assert.ok(callbackErrorCodes.includes(code), code);
+  }
+  assert.match(callbackError('signup_rate_limited').message, /VPN/);
+  assert.match(callbackError('signup_rate_limited').message, /Private Relay/);
+  assert.match(callbackError('signup_rate_limited').message, /Paste an API key/);
+  assert.match(callbackError('capacity_signup_closed').message, /Existing API keys still work/);
+  for (const code of callbackErrorCodes) {
+    const { title, message } = callbackError(code);
+    assert.ok(title && message, code);
+    assert.doesNotMatch(title + message, /—/, `${code} uses an em dash`);
+  }
+  // Unknown or hostile codes never reach the page as text.
+  assert.equal(callbackError('<img src=x>').message, 'Sign-in did not finish. No key was created.');
+  assert.equal(callbackError('__proto__').title, 'Sign-in failed');
+  const page = await readFile(new URL('../console/auth/callback.html', import.meta.url), 'utf8');
+  assert.match(page, /import \{ callbackError \} from '\.\/callback-errors\.mjs'/);
+  assert.doesNotMatch(page, /innerHTML[^;]*\$\{(message|title)/);
+});

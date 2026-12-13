@@ -67,17 +67,21 @@
   <script type="module">
     import { exchangeHandoff, saveKey } from '../api.js';
     import { takeSignInState } from '../auth.js';
+    import { callbackError } from './callback-errors.mjs';
 
     const panel = document.querySelector('[data-panel]');
     const spinner = document.querySelector('[data-spinner]');
 
-    function fail(message) {
+    function fail(message, title = 'Sign-in failed') {
       panel.classList.add('err');
       spinner?.remove();
       panel.innerHTML = `
-        <h1>Sign-in failed</h1>
+        <h1 data-fail-title></h1>
         <p data-fail-msg></p>
         <button class="btn" type="button" data-retry>Try again</button>`;
+      const titleEl = panel.querySelector('[data-fail-title]');
+      if (titleEl) titleEl.textContent = String(title);
+      document.title = `Malibu · ${title}`;
       const msgEl = panel.querySelector('[data-fail-msg]');
       if (msgEl) msgEl.textContent = String(message || 'Sign-in failed.');
       panel.querySelector('[data-retry]')?.addEventListener('click', () => {
@@ -89,10 +93,9 @@
     const handoff = params.get('handoff');
     const error = params.get('error');
 
-    if (error === 'no_key') {
-      fail('Your GitHub account is linked but no API key was issued. Try again from Malibu.');
-    } else if (error || !handoff) {
-      fail('Sign-in did not finish. No key was created.');
+    if (error || !handoff) {
+      const { title, message } = callbackError(error);
+      fail(message, title);
     } else if (!takeSignInState(params.get('signin'))) {
       fail('This sign-in was not started in this tab, or your browser blocks site data. No key was created.');
     } else {
