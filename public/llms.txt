@@ -68,6 +68,15 @@
 - [Model catalog](https://malibu.tech/docs/operations/model-catalog): Signed catalog rows with RAM floors and published rates.
 - [Litepaper](https://malibu.tech/docs/litepaper): Technical and economic design.
 
+## Uncensored AI Guides
+
+- [Uncensored AI Models Hub](https://malibu.tech/uncensored/): Live uncensored catalog, pricing comparison, privacy route differences, and API setup.
+- [What Is Uncensored AI?](https://malibu.tech/uncensored/what-is-uncensored-ai/): Uncensored vs base vs aligned open-weight models and acceptable use policies.
+- [Abliterated vs. Uncensored Models](https://malibu.tech/uncensored/abliterated-vs-uncensored/): How orthogonal direction ablation changes refusal geometry vs fine-tuning, and verified model behavior.
+- [Free Uncensored AI API](https://malibu.tech/uncensored/free-uncensored-ai-api/): 1,000,000 free tokens per day with no credit card via instant signup and Apple Silicon warm pool routing.
+- [Private TEE Uncensored AI](https://malibu.tech/uncensored/private-tee-uncensored-ai/): Hardware Intel TDX and NVIDIA TEE verification vs non-TEE community routes vs local Mac execution.
+- [USDC & x402 Uncensored AI API](https://malibu.tech/uncensored/crypto-usdc-x402-ai-api/): Pay-per-request Base USDC via HTTP 402 and non-expiring universal credits without KYC or cards.
+
 ## Comparisons
 
 - [Compare Malibu](https://malibu.tech/vs/): Side-by-side matrix comparing Malibu against Maple AI, Boundless, Venice AI, and direct cloud APIs.

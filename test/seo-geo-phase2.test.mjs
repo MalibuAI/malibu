@@ -1,0 +1,191 @@
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+
+import { buildPricingCatalog } from '../src/models-data.mjs';
+import { lintAllSeoDocs, lintSeoDocument } from '../scripts/seo-lint.mjs';
+import { compileSeoPages, renderLiveUncensoredTableHtml } from '../scripts/build-seo.mjs';
+import { writeSitemaps } from '../scripts/build-sitemaps.mjs';
+import { renderLlmsFullTxt } from '../scripts/build-seo-models.mjs';
+
+const ROOT = process.cwd();
+
+const LONG_PROSE = Array.from({ length: 70 }, () => 'Direct API benchmark routing with Intel TDX attestation and clear unit pricing.').join(' ');
+
+function validMarkdown(overrides = {}) {
+  const fields = {
+    title: 'Uncensored AI Test Guide',
+    description: 'Clear engineering benchmark and API guide for running uncensored models reliably without fluff.',
+    directAnswer: 'Malibu serves uncensored open-weight models over https://api.malibu.tech/v1 with transparent per-token rates.',
+    updated: '2026-12-13',
+    breadcrumb: 'Test Guide',
+    faq: JSON.stringify([
+      { q: 'Question one?', a: 'Direct factual answer one.' },
+      { q: 'Question two?', a: 'Direct factual answer two.' },
+    ]),
+    body: `# Uncensored AI Test Guide\n\n${LONG_PROSE}\n`,
+    ...overrides,
+  };
+  return [
+    '---',
+    `title: ${fields.title}`,
+    `description: ${fields.description}`,
+    `directAnswer: ${fields.directAnswer}`,
+    `updated: ${fields.updated}`,
+    `breadcrumb: ${fields.breadcrumb}`,
+    fields.verifiedAt ? `verifiedAt: ${fields.verifiedAt}` : null,
+    `faq: ${fields.faq}`,
+    '---',
+    '',
+    fields.body,
+  ].filter((line) => line !== null).join('\n');
+}
+
+const SAMPLE_CATALOG = buildPricingCatalog({
+  rateCard: {
+    rows: {
+      'deepseek/deepseek-v4.1-flash-uncensored': {
+        prompt_rate_per_mtok: 120_000,
+        completion_rate_per_mtok: 480_000,
+        cached_rate_per_mtok: 30_000,
+      },
+      'deepseek/deepseek-v4.1-flash-uncensored-tee': {
+        prompt_rate_per_mtok: 290_000,
+        completion_rate_per_mtok: 1_190_000,
+      },
+      'venice/venice-uncensored': {
+        prompt_rate_per_mtok: 100_000,
+        completion_rate_per_mtok: 300_000,
+      },
+    },
+  },
+  routerStats: {
+    models: {
+      'deepseek-v4.1-flash-uncensored': { status: 'live', context_length: 1_048_576 },
+      'deepseek-v4.1-flash-uncensored-tee': { status: 'live', tee: true, context_length: 1_048_576 },
+    },
+  },
+});
+
+test('all checked-in content/uncensored Markdown files pass seo-lint cleanly', () => {
+  const { files, results, totalIssues } = lintAllSeoDocs({
+    rootDir: ROOT,
+    nowMs: Date.parse('2026-12-13T12:00:00Z'),
+  });
+  assert.equal(files.length, 6);
+  assert.equal(totalIssues, 0, JSON.stringify(results.filter((r) => r.issues.length), null, 2));
+});
+
+test('seo-lint rejects slop, em dashes, smart quotes, internal leaks, stale TDX, excluded terms, and stale verifiedAt', () => {
+  const clean = validMarkdown({ body: `# Clean Title\n\nSend X-MacProvider-Conversation for sticky routing.\n\n${LONG_PROSE}` });
+  assert.deepEqual(lintSeoDocument({ filePath: 'content/uncensored/clean.md', content: clean }), []);
+
+  const cases = [
+    ['no-em-en-dash', `${LONG_PROSE} Bad \u2014 dash.`],
+    ['ascii-quotes', `${LONG_PROSE} \u201cSmart quote\u201d text.`],
+    ['brand-naming', `${LONG_PROSE} Try Wholesale Pass rates today.`],
+    ['internal-leak', `${LONG_PROSE} Check streamvc worker status.`],
+    ['internal-name', `${LONG_PROSE} Built on MacProvider nodes.`],
+    ['stale-tdx', `${LONG_PROSE} Waiting on live Intel TDX cutover on api.malibu.tech pending.`],
+    ['excluded-terms', `${LONG_PROSE} Unlike venice or upstream pools.`],
+    ['no-ai-slop', `${LONG_PROSE} Let us delve into this seamless tapestry.`],
+    ['no-ai-slop-cadence', `${LONG_PROSE} It's not just faster inference, it's better compute.`],
+    ['depth-word-count', 'Too short to publish.'],
+  ];
+
+  for (const [expectedRule, bodyText] of cases) {
+    const doc = validMarkdown({ body: `# Bad Doc\n\n${bodyText}` });
+    const issues = lintSeoDocument({ filePath: 'content/uncensored/bad.md', content: doc });
+    assert.ok(issues.some((i) => i.rule === expectedRule), `expected ${expectedRule} in ${JSON.stringify(issues)}`);
+  }
+
+  const staleVs = validMarkdown({ verifiedAt: '2026-09-01' });
+  const staleIssues = lintSeoDocument({
+    filePath: 'content/vs/sample.md',
+    content: staleVs,
+    nowMs: Date.parse('2026-12-13T00:00:00Z'),
+  });
+  assert.ok(staleIssues.some((i) => i.rule === 'verifiedAt-stale'));
+});
+
+test('compileSeoPages renders all 6 HTML + .md twins, live tables, JSON-LD, and sitemap-uncensored.xml (excluding shell)', () => {
+  const shellHtml = readFileSync(join(ROOT, 'uncensored', 'shell', 'index.html'), 'utf8');
+  assert.match(shellHtml, /<meta name="robots" content="noindex, follow" \/>/);
+
+  const tmp = mkdtempSync(join(tmpdir(), 'malibu-seo-p2-'));
+  try {
+    const distDir = join(tmp, 'dist');
+    // Simulate a leftover vite-built noindex shell under dist/uncensored/shell/
+    mkdirSync(join(distDir, 'uncensored', 'shell'), { recursive: true });
+    writeFileSync(join(distDir, 'uncensored', 'shell', 'index.html'), shellHtml);
+
+    const compiled = compileSeoPages({
+      rootDir: ROOT,
+      distDir,
+      catalog: SAMPLE_CATALOG,
+      shellHtml,
+    });
+    assert.equal(compiled.length, 6);
+    assert.ok(compiled.includes('/uncensored/'));
+    assert.ok(compiled.includes('/uncensored/what-is-uncensored-ai/'));
+    assert.ok(compiled.includes('/uncensored/abliterated-vs-uncensored/'));
+    assert.ok(compiled.includes('/uncensored/free-uncensored-ai-api/'));
+    assert.ok(compiled.includes('/uncensored/private-tee-uncensored-ai/'));
+    assert.ok(compiled.includes('/uncensored/crypto-usdc-x402-ai-api/'));
+
+    const hubHtml = readFileSync(join(distDir, 'uncensored', 'index.html'), 'utf8');
+    assert.match(hubHtml, /<link rel="canonical" href="https:\/\/malibu\.tech\/uncensored\/" \/>/);
+    assert.match(hubHtml, /<link rel="alternate" type="text\/markdown" href="https:\/\/malibu\.tech\/uncensored\/index\.md" \/>/);
+    assert.match(hubHtml, /data-live-uncensored-table="true"/);
+    assert.match(hubHtml, /deepseek-v4\.1-flash-uncensored/);
+    assert.doesNotMatch(hubHtml, /noindex|<!--\s*(seo:|live:)|venice|Wholesale Pass/i);
+    assert.match(hubHtml, /"@type": "FAQPage"/);
+    assert.match(hubHtml, /"@type": "BreadcrumbList"/);
+
+    const hubMd = readFileSync(join(distDir, 'uncensored', 'index.md'), 'utf8');
+    assert.match(hubMd, /\| DeepSeek V4\.1 Flash Uncensored \|/);
+    assert.doesNotMatch(hubMd, /<!--live:uncensored-table-->|venice/i);
+
+    assert.ok(existsSync(join(distDir, 'uncensored', 'what-is-uncensored-ai', 'index.html')));
+    assert.ok(existsSync(join(distDir, 'uncensored', 'what-is-uncensored-ai.md')));
+
+    const tableOnly = renderLiveUncensoredTableHtml(SAMPLE_CATALOG);
+    assert.match(tableOnly, /Intel TDX \/ TEE/);
+    assert.doesNotMatch(tableOnly, /venice/i);
+
+    const { sets } = writeSitemaps({
+      distDir,
+      postsDir: join(ROOT, 'blog', 'posts'),
+      contentDir: join(ROOT, 'content'),
+    });
+    assert.equal(sets['sitemap-uncensored.xml'].length, 6);
+    const sitemapIndex = readFileSync(join(distDir, 'sitemap.xml'), 'utf8');
+    assert.match(sitemapIndex, /https:\/\/malibu\.tech\/sitemap-uncensored\.xml/);
+    const uncensoredXml = readFileSync(join(distDir, 'sitemap-uncensored.xml'), 'utf8');
+    assert.match(uncensoredXml, /https:\/\/malibu\.tech\/uncensored\/<\/loc>/);
+    assert.match(uncensoredXml, /https:\/\/malibu\.tech\/uncensored\/private-tee-uncensored-ai\/<\/loc>/);
+    assert.match(uncensoredXml, /<lastmod>2026-12-13<\/lastmod>/);
+    assert.doesNotMatch(uncensoredXml, /\/uncensored\/shell\//);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('Phase 2 wires vite.config.js shell input, package.json scripts, public/llms.txt, and llms-full.txt', () => {
+  const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+  assert.equal(pkg.scripts['seo:lint'], 'node scripts/seo-lint.mjs');
+  assert.equal(pkg.scripts['seo:pages'], 'node scripts/build-seo.mjs');
+  assert.match(pkg.scripts.build, /seo:pages.*sitemaps:build/);
+
+  const viteCfg = readFileSync(join(ROOT, 'vite.config.js'), 'utf8');
+  assert.match(viteCfg, /uncensoredShell:\s*resolve\(__dirname,\s*'uncensored\/shell\/index\.html'\)/);
+
+  const llms = readFileSync(join(ROOT, 'public', 'llms.txt'), 'utf8');
+  assert.match(llms, /https:\/\/malibu\.tech\/uncensored\//);
+  assert.match(llms, /https:\/\/malibu\.tech\/uncensored\/abliterated-vs-uncensored\//);
+
+  const fullTxt = renderLlmsFullTxt([], '2026-12-13T00:00:00Z');
+  assert.match(fullTxt, /https:\/\/malibu\.tech\/uncensored\/crypto-usdc-x402-ai-api\//);
+});

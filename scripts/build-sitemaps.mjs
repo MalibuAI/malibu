@@ -8,6 +8,7 @@
  *   dist/sitemap-models.xml
  *   dist/sitemap-vs.xml
  *   dist/sitemap-blog.xml
+ *   dist/sitemap-uncensored.xml
  *   dist/sitemap-docs.xml
  */
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -100,7 +101,7 @@ function collectDocsRoutes(docsDir) {
 /**
  * Discovers all indexable URLs across dist/ and returns named sitemap entries.
  */
-export function buildSitemapSets({ distDir, postsDir }) {
+export function buildSitemapSets({ distDir, postsDir, contentDir }) {
   const core = CORE_ROUTES.map((route) => ({ loc: `${SITE}${route}` }));
 
   const modelsDir = join(distDir, 'models');
@@ -126,6 +127,31 @@ export function buildSitemapSets({ distDir, postsDir }) {
     });
   }
 
+  const uncensoredDir = join(distDir, 'uncensored');
+  const uncensoredContentDir = contentDir ? join(contentDir, 'uncensored') : null;
+  const uncensored = [];
+  const uncensoredHubHtmlPath = join(uncensoredDir, 'index.html');
+  if (existsSync(uncensoredHubHtmlPath)) {
+    const hubHtml = readFileSync(uncensoredHubHtmlPath, 'utf8');
+    if (!/<meta\s+name="robots"\s+content="[^"]*noindex/i.test(hubHtml)) {
+      const lastmod = uncensoredContentDir ? parseBlogFrontmatterDate(join(uncensoredContentDir, 'index.md')) : null;
+      uncensored.push({
+        loc: `${SITE}/uncensored/`,
+        ...(lastmod ? { lastmod } : {}),
+      });
+    }
+  }
+  const uncensoredSlugs = collectDirHtmlSlugs(uncensoredDir, new Set(['shell']));
+  for (const slug of uncensoredSlugs) {
+    const html = readFileSync(join(uncensoredDir, slug, 'index.html'), 'utf8');
+    if (/<meta\s+name="robots"\s+content="[^"]*noindex/i.test(html)) continue;
+    const lastmod = uncensoredContentDir ? parseBlogFrontmatterDate(join(uncensoredContentDir, `${slug}.md`)) : null;
+    uncensored.push({
+      loc: `${SITE}/uncensored/${encodeURIComponent(slug)}/`,
+      ...(lastmod ? { lastmod } : {}),
+    });
+  }
+
   const docs = collectDocsRoutes(join(distDir, 'docs')).map((loc) => ({ loc }));
   if (!docs.length) {
     console.warn('build-sitemaps: warning: 0 docs routes discovered under dist/docs; sitemap-docs.xml omitted.');
@@ -136,12 +162,13 @@ export function buildSitemapSets({ distDir, postsDir }) {
     'sitemap-models.xml': models,
     'sitemap-vs.xml': vs,
     'sitemap-blog.xml': blog,
+    'sitemap-uncensored.xml': uncensored,
     'sitemap-docs.xml': docs,
   };
 }
 
-export function writeSitemaps({ distDir, postsDir }) {
-  const sets = buildSitemapSets({ distDir, postsDir });
+export function writeSitemaps({ distDir, postsDir, contentDir }) {
+  const sets = buildSitemapSets({ distDir, postsDir, contentDir });
   const childUrls = [];
   for (const [filename, entries] of Object.entries(sets)) {
     if (!entries.length) continue;
@@ -161,6 +188,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const { sets } = writeSitemaps({
     distDir,
     postsDir: join(ROOT, 'blog', 'posts'),
+    contentDir: join(ROOT, 'content'),
   });
   const counts = Object.entries(sets).map(([k, v]) => `${k}=${v.length}`).join(', ');
   console.log(`build-sitemaps: wrote dist/sitemap.xml (${counts})`);
