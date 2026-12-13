@@ -1,0 +1,221 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+
+import {
+  renderLlmsFullTxt,
+  renderModelMarkdown,
+  renderModelPageHtml,
+  selectSeoModels,
+} from '../scripts/build-seo-models.mjs';
+import { writeSitemaps } from '../scripts/build-sitemaps.mjs';
+import { buildPricingCatalog, modelPageSlug } from '../src/models-data.mjs';
+import { WHOLESALE_TIERS } from '../src/plans-data.mjs';
+
+const require = createRequire(import.meta.url);
+const {
+  formatPricingIndexCsv,
+  formatPricingIndexPayload,
+} = require('../api/pricing-index.js');
+const { formatModelHealthPayload } = require('../api/model-health.js');
+
+const SAMPLE_CATALOG = [
+  {
+    id: 'default',
+    name: 'Default',
+    kind: 'stock',
+    status: 'off',
+    price: { prompt: '$0.01', completion: '$0.02' },
+  },
+  {
+    id: 'cognitivecomputations/dolphin-mistral-24b-venice-edition',
+    name: 'Dolphin Mistral 24B',
+    kind: 'uncensored',
+    status: 'live',
+    price: { prompt: '$0.16', completion: '$0.72' },
+  },
+  {
+    id: 'deepseek-v4.1-flash-uncensored',
+    name: 'DeepSeek V4.1 Flash Uncensored',
+    kind: 'uncensored',
+    source: 'router',
+    tee: false,
+    status: 'live',
+    maxContextTokens: 1048576,
+    maxOutputTokens: 131072,
+    tokens24h: 1200000,
+    requests24h: 450,
+    capabilities: ['reasoning', 'tools'],
+    liveCaps: {
+      contextLength: 1048576,
+      maxOutputTokens: 131072,
+      tools: true,
+      reasoning: true,
+      supportedReasoningEfforts: ['low', 'medium', 'high'],
+      responseFormat: true,
+    },
+    price: { prompt: '$0.12', completion: '$0.48', cached: '$0.03' },
+    summary: 'Uncensored DeepSeek V4.1 Flash for coding and direct instruction-following.',
+  },
+  {
+    id: 'deepseek/deepseek-v4.1-flash-uncensored',
+    name: 'Duplicate Vendor DeepSeek',
+    kind: 'uncensored',
+    source: 'router',
+    status: 'live',
+    price: { prompt: '$0.12', completion: '$0.48' },
+  },
+  {
+    id: 'legacy-offline-model',
+    name: 'Legacy Offline Model',
+    kind: 'stock',
+    source: 'router',
+    status: 'off',
+    price: { prompt: '$0.10', completion: '$0.20' },
+  },
+];
+
+test('selectSeoModels excludes default, venice SKUs, duplicates, and flags off models as noindex', () => {
+  const selected = selectSeoModels(SAMPLE_CATALOG);
+  assert.deepEqual(
+    selected.map((m) => ({ slug: m.slug, noindex: m.noindex })),
+    [
+      { slug: 'deepseek-v4.1-flash-uncensored', noindex: false },
+      { slug: 'legacy-offline-model', noindex: true },
+    ],
+  );
+});
+
+test('renderModelPageHtml injects canonical, markdown alternate, escaped JSON-LD, prerender marker, and clean copy', () => {
+  const shellHtml = readFileSync(join(process.cwd(), 'models', 'detail', 'index.html'), 'utf8');
+  const models = selectSeoModels(SAMPLE_CATALOG);
+  const liveItem = models[0];
+  const offItem = models[1];
+
+  const liveHtml = renderModelPageHtml(shellHtml, liveItem, models);
+  assert.match(liveHtml, /<title>DeepSeek V4\.1 Flash Uncensored · Pricing, Context &amp; API · Malibu<\/title>/);
+  assert.match(liveHtml, /<link rel="canonical" href="https:\/\/malibu\.tech\/models\/deepseek-v4\.1-flash-uncensored\/" \/>/);
+  assert.match(liveHtml, /<link rel="alternate" type="text\/markdown" href="https:\/\/malibu\.tech\/models\/deepseek-v4\.1-flash-uncensored\.md" \/>/);
+  assert.match(liveHtml, /data-model-detail-root data-prerendered="true"/);
+  assert.match(liveHtml, /"@type": "FAQPage"/);
+  assert.match(liveHtml, /Malibu Plans member rates/);
+  assert.doesNotMatch(liveHtml, /<meta name="robots" content="noindex/);
+  assert.doesNotMatch(liveHtml, /\u2014|Wholesale Pass|streamvc|MacProvider/i);
+
+  const offHtml = renderModelPageHtml(shellHtml, offItem, models);
+  assert.match(offHtml, /<meta name="robots" content="noindex, follow" \/>/);
+  assert.doesNotMatch(offHtml, /type="text\/markdown"/);
+
+  const md = renderModelMarkdown(liveItem, '2026-12-13T00:00:00.000Z');
+  assert.match(md, /^---\ntitle: "DeepSeek V4\.1 Flash Uncensored/);
+  assert.match(md, /canonical: https:\/\/malibu\.tech\/models\/deepseek-v4\.1-flash-uncensored\//);
+  assert.doesNotMatch(md, /\u2014|Wholesale Pass|streamvc/i);
+});
+
+test('renderLlmsFullTxt stays under 100 KB and excludes forbidden terms', () => {
+  const snap = JSON.parse(readFileSync(join(process.cwd(), 'src', 'data', 'live-snapshot.json'), 'utf8'));
+  const snapModels = selectSeoModels(buildPricingCatalog(snap));
+  assert.ok(snapModels.length >= 15, 'snapshot catalog must have >= 15 models');
+  const txt = renderLlmsFullTxt(selectSeoModels(SAMPLE_CATALOG), '2026-12-13T00:00:00.000Z');
+  assert.ok(Buffer.byteLength(txt, 'utf8') < 100 * 1024);
+  assert.match(txt, /https:\/\/malibu\.tech\/pricing-index\.json/);
+  assert.match(txt, /https:\/\/malibu\.tech\/model-health\.json/);
+  assert.match(txt, /deepseek-v4\.1-flash-uncensored/);
+  assert.doesNotMatch(txt, /Wholesale Pass|streamvc|\bvenice\b/i);
+});
+
+test('build-sitemaps writes sitemap index and excludes noindex models, refresh stubs, and draft blog posts', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'malibu-sitemaps-'));
+  try {
+    const distDir = join(tmp, 'dist');
+    const postsDir = join(tmp, 'blog', 'posts');
+    mkdirSync(join(distDir, 'models', 'detail'), { recursive: true });
+    mkdirSync(join(distDir, 'models', 'live-model'), { recursive: true });
+    mkdirSync(join(distDir, 'models', 'off-model'), { recursive: true });
+    mkdirSync(join(distDir, 'vs', 'venice'), { recursive: true });
+    mkdirSync(join(distDir, 'blog', 'post-one'), { recursive: true });
+    mkdirSync(join(distDir, 'docs', 'getting-started', 'introduction'), { recursive: true });
+    mkdirSync(join(distDir, 'docs', '_mintlify'), { recursive: true });
+    mkdirSync(postsDir, { recursive: true });
+
+    writeFileSync(join(distDir, 'models', 'detail', 'index.html'), '<html><meta name="robots" content="noindex, follow" /></html>');
+    writeFileSync(join(distDir, 'models', 'live-model', 'index.html'), '<html><title>Live</title></html>');
+    writeFileSync(join(distDir, 'models', 'off-model', 'index.html'), '<html><meta name="robots" content="noindex, follow" /></html>');
+    writeFileSync(join(distDir, 'vs', 'venice', 'index.html'), '<html></html>');
+    writeFileSync(join(distDir, 'blog', 'post-one', 'index.html'), '<html></html>');
+    writeFileSync(join(distDir, 'docs', 'index.html'), '<html><meta http-equiv="refresh" content="0;url=/docs/getting-started/introduction" /></html>');
+    writeFileSync(join(distDir, 'docs', 'getting-started', 'introduction', 'index.html'), '<html>Intro</html>');
+    writeFileSync(join(distDir, 'docs', '_mintlify', 'index.html'), '<html>Internal</html>');
+    writeFileSync(join(postsDir, 'post-one.md'), '---\ntitle: Post One\ndate: 2026-12-01\nupdated: 2026-12-10\n---\nBody\n');
+
+    const { childUrls } = writeSitemaps({ distDir, postsDir });
+    assert.ok(childUrls.includes('https://malibu.tech/sitemap-models.xml'));
+    assert.ok(childUrls.includes('https://malibu.tech/sitemap-docs.xml'));
+
+    const indexXml = readFileSync(join(distDir, 'sitemap.xml'), 'utf8');
+    assert.match(indexXml, /<sitemapindex/);
+    assert.match(indexXml, /sitemap-docs\.xml/);
+
+    const modelsXml = readFileSync(join(distDir, 'sitemap-models.xml'), 'utf8');
+    assert.match(modelsXml, /https:\/\/malibu\.tech\/models\/live-model\//);
+    assert.doesNotMatch(modelsXml, /off-model|detail/);
+
+    const docsXml = readFileSync(join(distDir, 'sitemap-docs.xml'), 'utf8');
+    assert.match(docsXml, /https:\/\/malibu\.tech\/docs\/getting-started\/introduction<\/loc>/);
+    assert.doesNotMatch(docsXml, /_mintlify|\/docs<\/loc>/);
+
+    const blogXml = readFileSync(join(distDir, 'sitemap-blog.xml'), 'utf8');
+    assert.match(blogXml, /<lastmod>2026-12-10<\/lastmod>/);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('api/pricing-index and api/model-health formatters emit valid JSON/CSV without excluded SKUs', () => {
+  const payload = formatPricingIndexPayload({
+    catalog: SAMPLE_CATALOG,
+    plans: WHOLESALE_TIERS,
+    modelPageSlug,
+    generatedAt: '2026-12-13T00:00:00.000Z',
+  });
+  assert.equal(payload.models.length, 2);
+  assert.equal(payload.models[0].input_usd_per_mtok, 0.12);
+  assert.equal(payload.models[0].output_usd_per_mtok, 0.48);
+  assert.equal(payload.plans.length, 4);
+
+  const csv = formatPricingIndexCsv(payload);
+  assert.match(csv, /^id,slug,url,name,uncensored,tee,tier,status,input_usd_per_mtok/);
+  assert.match(csv, /deepseek-v4\.1-flash-uncensored,deepseek-v4\.1-flash-uncensored,https:\/\/malibu\.tech\/models\/deepseek-v4\.1-flash-uncensored\//);
+  assert.doesNotMatch(csv, /venice|default/i);
+
+  const health = formatModelHealthPayload({
+    catalog: SAMPLE_CATALOG,
+    modelPageSlug,
+    generatedAt: '2026-12-13T00:00:00.000Z',
+  });
+  assert.equal(health.models.length, 2);
+  assert.equal(health.models[0].available, true);
+  assert.equal(health.models[0].capabilities.tools, true);
+  assert.equal(health.models[1].available, false);
+});
+
+test('robots.txt, vercel.json, and console stubs match SEO/GEO requirements', () => {
+  const robots = readFileSync(join(process.cwd(), 'public', 'robots.txt'), 'utf8');
+  assert.doesNotMatch(robots, /Disallow:\s*\/\*\.md\$/i);
+  assert.match(robots, /User-agent:\s*OAI-SearchBot/);
+  assert.match(robots, /User-agent:\s*PerplexityBot/);
+  assert.match(robots, /Sitemap:\s*https:\/\/malibu\.tech\/sitemap\.xml/);
+
+  const vercel = JSON.parse(readFileSync(join(process.cwd(), 'vercel.json'), 'utf8'));
+  const mdHeader = vercel.headers.find((h) => h.source.includes('models|uncensored|vs|blog'));
+  assert.ok(mdHeader, 'vercel.json must scope .md X-Robots-Tag to twin sections');
+  assert.ok(mdHeader.headers.some((x) => x.key === 'X-Robots-Tag' && x.value === 'noindex, follow'));
+  assert.ok(vercel.rewrites.some((r) => r.source === '/pricing-index.json'));
+  assert.ok(vercel.rewrites.some((r) => r.source === '/model-health.json'));
+
+  const consoleKeysStub = readFileSync(join(process.cwd(), 'console', 'keys', 'index.html'), 'utf8');
+  assert.match(consoleKeysStub, /<meta name="robots" content="noindex, follow" \/>/);
+});

@@ -1,10 +1,6 @@
-# Malibu — https://malibu.tech
-# Good SEO is good content. We want humans and AI answer engines alike to read this.
+# Malibu - https://malibu.tech
+# Good SEO is good content. Humans and AI answer engines are welcome to read and cite our public pages.
 
-User-agent: *
-Allow: /
-
-# Explicitly welcome AI answer engines and their training/retrieval crawlers.
 User-agent: GPTBot
 Allow: /
 
@@ -20,10 +16,35 @@ Allow: /
 User-agent: Claude-Web
 Allow: /
 
+User-agent: Claude-SearchBot
+Allow: /
+
 User-agent: PerplexityBot
+Allow: /
+
+User-agent: Perplexity-User
 Allow: /
 
 User-agent: Google-Extended
 Allow: /
 
+User-agent: Applebot
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+User-agent: DuckAssistBot
+Allow: /
+
+User-agent: *
+Allow: /
+
 Sitemap: https://malibu.tech/sitemap.xml
+
+# Machine-readable GEO indexes and live feeds:
+# Short index:    https://malibu.tech/llms.txt
+# Full catalog:   https://malibu.tech/llms-full.txt
+# Price index:    https://malibu.tech/pricing-index.json (CSV: https://malibu.tech/pricing-index.csv)
+# Model health:   https://malibu.tech/model-health.json
+# Docs index:     https://malibu.tech/docs/llms.txt

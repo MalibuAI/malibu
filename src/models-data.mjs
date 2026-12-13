@@ -350,7 +350,7 @@ export function modelPageHref(itemOrId) {
     ? itemOrId
     : (itemOrId?.id || itemOrId?.serveId || '');
   const slug = modelPageSlug(raw);
-  return slug ? `/models/${encodeURIComponent(slug)}` : '/models/';
+  return slug ? `/models/${encodeURIComponent(slug)}/` : '/models/';
 }
 
 export function findCatalogItemBySlug(items, slug) {

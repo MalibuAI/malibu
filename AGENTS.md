@@ -67,7 +67,6 @@ Do not hand-edit generated files:
 - `dist/**`
 - `blog/index.html`
 - `blog/<slug>/index.html`
-- `public/sitemap.xml`
 - `public/blog/feed.xml`
 
 For blog posts, edit only `blog/posts/<slug>.md`, then run

@@ -63,15 +63,19 @@ function liveDataPrerender() {
 }
 
 function modelDetailRewritePlugin() {
-  const rewrite = (req, _res, next) => {
+  const makeRewrite = (checkDist) => (req, _res, next) => {
     const raw = req.url || '';
     const [pathOnly, query] = raw.split('?');
     const match = pathOnly.match(/^\/models\/([^/]+)\/?$/);
     if (
       match &&
       match[1] !== 'detail' &&
-      !/\.(?:html|mjs|js|css|json|png|jpg|jpeg|webp|svg|ico|woff2?|txt|xml|map)$/i.test(match[1])
+      !/\.(?:html|mjs|js|css|json|png|jpg|jpeg|webp|svg|ico|woff2?|txt|xml|map|md)$/i.test(match[1])
     ) {
+      if (checkDist && existsSync(resolve(__dirname, 'dist', 'models', match[1], 'index.html'))) {
+        next();
+        return;
+      }
       req.url = `/models/detail/index.html${query ? `?${query}` : ''}`;
     }
     next();
@@ -79,10 +83,10 @@ function modelDetailRewritePlugin() {
   return {
     name: 'malibu-model-detail-rewrites',
     configureServer(server) {
-      server.middlewares.use(rewrite);
+      server.middlewares.use(makeRewrite(false));
     },
     configurePreviewServer(server) {
-      server.middlewares.use(rewrite);
+      server.middlewares.use(makeRewrite(true));
     },
   };
 }

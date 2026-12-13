@@ -1,0 +1,164 @@
+#!/usr/bin/env node
+/**
+ * Unified post-build XML sitemap generator for Malibu (emits ONLY to dist/).
+ *
+ * Writes:
+ *   dist/sitemap.xml        (<sitemapindex>)
+ *   dist/sitemap-core.xml
+ *   dist/sitemap-models.xml
+ *   dist/sitemap-vs.xml
+ *   dist/sitemap-blog.xml
+ *   dist/sitemap-docs.xml
+ */
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const SITE = 'https://malibu.tech';
+
+export const CORE_ROUTES = [
+  '/',
+  '/models/',
+  '/plans/',
+  '/verify/',
+  '/affiliate/',
+  '/network/',
+  '/host/',
+  '/blog/',
+  '/vs/',
+  '/privacy/',
+  '/terms/',
+];
+
+const escXml = (s = '') =>
+  String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+
+export function renderUrlset(entries) {
+  const rows = entries.map((entry) => {
+    const loc = typeof entry === 'string' ? entry : entry.loc;
+    const lastmod = typeof entry === 'object' && entry.lastmod ? `\n    <lastmod>${escXml(entry.lastmod)}</lastmod>` : '';
+    return `  <url>\n    <loc>${escXml(loc)}</loc>${lastmod}\n  </url>`;
+  });
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${rows.join('\n')}\n</urlset>\n`;
+}
+
+export function renderSitemapIndex(sitemapUrls) {
+  const rows = sitemapUrls.map((loc) => `  <sitemap>\n    <loc>${escXml(loc)}</loc>\n  </sitemap>`);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${rows.join('\n')}\n</sitemapindex>\n`;
+}
+
+function collectDirHtmlSlugs(dir, skip = new Set()) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !skip.has(entry.name))
+    .filter((entry) => existsSync(join(dir, entry.name, 'index.html')))
+    .map((entry) => entry.name)
+    .sort();
+}
+
+function parseBlogFrontmatterDate(mdPath) {
+  if (!existsSync(mdPath)) return null;
+  const raw = readFileSync(mdPath, 'utf8');
+  const m = raw.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (!m) return null;
+  const fm = m[1];
+  if (/^draft:\s*true\s*$/m.test(fm)) return null;
+  const updated = fm.match(/^updated:\s*(\d{4}-\d{2}-\d{2})/m)?.[1];
+  const date = fm.match(/^date:\s*(\d{4}-\d{2}-\d{2})/m)?.[1];
+  return updated || date || null;
+}
+
+function collectDocsRoutes(docsDir) {
+  if (!existsSync(docsDir)) return [];
+  const routes = [];
+  const walk = (dir) => {
+    for (const name of readdirSync(dir)) {
+      const full = join(dir, name);
+      if (statSync(full).isDirectory()) {
+        if (name === '_mintlify') continue;
+        walk(full);
+        continue;
+      }
+      if (name !== 'index.html') continue;
+      const html = readFileSync(full, 'utf8');
+      if (/http-equiv="refresh"|name="robots"\s+content="noindex/i.test(html)) continue;
+      const rel = relative(docsDir, dirname(full)).replace(/\\/g, '/');
+      if (rel === '404' || rel.startsWith('_')) continue;
+      routes.push(rel ? `${SITE}/docs/${rel}` : `${SITE}/docs`);
+    }
+  };
+  walk(docsDir);
+  return routes.sort();
+}
+
+/**
+ * Discovers all indexable URLs across dist/ and returns named sitemap entries.
+ */
+export function buildSitemapSets({ distDir, postsDir }) {
+  const core = CORE_ROUTES.map((route) => ({ loc: `${SITE}${route}` }));
+
+  const modelsDir = join(distDir, 'models');
+  const modelSlugs = collectDirHtmlSlugs(modelsDir, new Set(['detail']));
+  const models = [];
+  for (const slug of modelSlugs) {
+    const html = readFileSync(join(modelsDir, slug, 'index.html'), 'utf8');
+    if (/<meta\s+name="robots"\s+content="[^"]*noindex/i.test(html)) continue;
+    models.push({ loc: `${SITE}/models/${encodeURIComponent(slug)}/` });
+  }
+
+  const vsSlugs = collectDirHtmlSlugs(join(distDir, 'vs'));
+  const vs = vsSlugs.map((slug) => ({ loc: `${SITE}/vs/${encodeURIComponent(slug)}/` }));
+
+  const blogDir = join(distDir, 'blog');
+  const blogSlugs = collectDirHtmlSlugs(blogDir, new Set(['posts']));
+  const blog = [];
+  for (const slug of blogSlugs) {
+    const lastmod = postsDir ? parseBlogFrontmatterDate(join(postsDir, `${slug}.md`)) : null;
+    blog.push({
+      loc: `${SITE}/blog/${encodeURIComponent(slug)}/`,
+      ...(lastmod ? { lastmod } : {}),
+    });
+  }
+
+  const docs = collectDocsRoutes(join(distDir, 'docs')).map((loc) => ({ loc }));
+
+  return {
+    'sitemap-core.xml': core,
+    'sitemap-models.xml': models,
+    'sitemap-vs.xml': vs,
+    'sitemap-blog.xml': blog,
+    'sitemap-docs.xml': docs,
+  };
+}
+
+export function writeSitemaps({ distDir, postsDir }) {
+  const sets = buildSitemapSets({ distDir, postsDir });
+  const childUrls = [];
+  for (const [filename, entries] of Object.entries(sets)) {
+    if (!entries.length) continue;
+    writeFileSync(join(distDir, filename), renderUrlset(entries));
+    childUrls.push(`${SITE}/${filename}`);
+  }
+  writeFileSync(join(distDir, 'sitemap.xml'), renderSitemapIndex(childUrls));
+  return { childUrls, sets };
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const distDir = join(ROOT, 'dist');
+  if (!existsSync(distDir)) {
+    console.error(`build-sitemaps: missing ${distDir}. Run vite build first.`);
+    process.exit(1);
+  }
+  const { sets } = writeSitemaps({
+    distDir,
+    postsDir: join(ROOT, 'blog', 'posts'),
+  });
+  const counts = Object.entries(sets).map(([k, v]) => `${k}=${v.length}`).join(', ');
+  console.log(`build-sitemaps: wrote dist/sitemap.xml (${counts})`);
+}

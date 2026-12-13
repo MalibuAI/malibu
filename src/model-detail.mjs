@@ -99,8 +99,19 @@ function bindCopyHandlers(root) {
   });
 }
 
+function ensureRobotsMeta(content) {
+  let meta = document.querySelector('meta[name="robots"]');
+  if (!meta) {
+    meta = document.createElement('meta');
+    meta.name = 'robots';
+    document.head.appendChild(meta);
+  }
+  meta.content = content;
+}
+
 function renderNotFound(root, slug) {
   document.title = 'Malibu · Model Not Found';
+  ensureRobotsMeta('noindex, follow');
   root.innerHTML = `
     <section class="model-detail-hero">
       <h1 style="margin:0 0 10px;">Model not found</h1>
@@ -403,10 +414,35 @@ async function init() {
   if (!root) return;
   bindCopyHandlers(root);
   const slug = requestedSlug();
+  const isPrerendered = root.dataset.prerendered === 'true';
 
-  const initialItems = buildPricingCatalog({});
-  const initialMatch = findCatalogItemBySlug(initialItems, slug);
-  if (initialMatch) renderDetail(root, initialMatch, initialItems);
+  if (!isPrerendered) {
+    const initialItems = buildPricingCatalog({});
+    const initialMatch = findCatalogItemBySlug(initialItems, slug);
+    if (initialMatch) renderDetail(root, initialMatch, initialItems);
+  } else {
+    // Wire interactive snippet tabs on prerendered DOM before live feeds finish loading.
+    let activeLang = 'curl';
+    root.querySelectorAll('[data-snip-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeLang = btn.dataset.snipTab;
+        root.querySelectorAll('[data-snip-tab]').forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+        root.querySelectorAll('[data-snip-panel]').forEach((p) => {
+          p.hidden = p.dataset.snipPanel !== activeLang;
+        });
+      });
+    });
+    const copySnipBtn = root.querySelector('[data-copy-snippet]');
+    copySnipBtn?.addEventListener('click', async () => {
+      const activePanel = root.querySelector(`[data-snip-panel="${activeLang}"] code`);
+      const code = activePanel?.textContent || '';
+      if (!code) return;
+      try { await navigator.clipboard.writeText(code); } catch {}
+      const lbl = copySnipBtn.querySelector('[data-copy-label]');
+      if (lbl) lbl.textContent = 'Copied';
+      setTimeout(() => { if (lbl) lbl.textContent = 'Copy snippet'; }, 1500);
+    });
+  }
 
   const [routability, routerStats, rateCard, liveModels] = await Promise.all([
     getJson(ROUTABILITY_URL).catch(() => null),
@@ -415,10 +451,13 @@ async function init() {
     getJson(LIVE_MODELS_URL).catch(() => null),
   ]);
 
+  const anyLiveFeed = Boolean(routability || routerStats || rateCard || liveModels);
+  if (isPrerendered && !anyLiveFeed) return;
+
   const items = buildPricingCatalog({ routability, routerStats, rateCard, liveModels });
   const match = findCatalogItemBySlug(items, slug);
   if (!match) {
-    renderNotFound(root, slug);
+    if (!isPrerendered) renderNotFound(root, slug);
     return;
   }
   renderDetail(root, match, items);
