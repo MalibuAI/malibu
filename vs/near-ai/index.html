@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#143A45" />
+  <meta name="description" content="Malibu vs. NEAR AI Cloud: compare Intel TDX and NVIDIA Confidential Compute TEE pricing ($0.29/$1.19 vs $0.30/$1.20 on DeepSeek V4.1 Uncensored), RFC 9458 EHBP encryption, 1M free pool tokens/day, and native x402 Base USDC billing." />
+
+  <link rel="canonical" href="https://malibu.tech/vs/near-ai/" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Malibu" />
+  <meta property="og:url" content="https://malibu.tech/vs/near-ai/" />
+  <meta property="og:title" content="Malibu vs. NEAR AI Cloud · Hardware TEE Rates, EHBP &amp; Free Pool" />
+  <meta property="og:description" content="Compare Intel TDX &amp; NVIDIA TEE inference pricing, RFC 9458 EHBP request encryption, Confined ZDR proofs, 1M/day free pool tokens, and x402 billing across Malibu and NEAR AI Cloud." />
+  <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Malibu vs. NEAR AI Cloud comparison" />
+  <meta property="og:locale" content="en_US" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@malibuonbase" />
+  <meta name="twitter:creator" content="@malibuonbase" />
+  <meta name="twitter:title" content="Malibu vs. NEAR AI Cloud · Hardware TEE Inference Comparison" />
+  <meta name="twitter:description" content="Side-by-side comparison of Malibu and NEAR AI Cloud on Intel TDX / NVIDIA TEE pricing, EHBP encryption, and free daily API quota." />
+  <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+
+  <title>Malibu vs. NEAR AI Cloud · Hardware TEE Inference Comparison · Malibu</title>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "Malibu vs. NEAR AI Cloud",
+    "url": "https://malibu.tech/vs/near-ai/",
+    "description": "Comparison of Malibu and NEAR AI Cloud across Intel TDX & NVIDIA TEE pricing, RFC 9458 EHBP encryption, formal ZDR proofs, 1M free daily pool tokens, and x402 Base USDC billing.",
+    "isPartOf": {
+      "@type": "WebSite",
+      "name": "Malibu",
+      "url": "https://malibu.tech/"
+    }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      { "@type": "ListItem", "position": 1, "name": "Malibu", "item": "https://malibu.tech/" },
+      { "@type": "ListItem", "position": 2, "name": "Compare", "item": "https://malibu.tech/vs/" },
+      { "@type": "ListItem", "position": 3, "name": "Malibu vs. NEAR AI Cloud", "item": "https://malibu.tech/vs/near-ai/" }
+    ]
+  }
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" href="/favicon.png" type="image/png" sizes="512x512" />
+  <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+  <link rel="apple-touch-icon" href="/favicon-192.png" />
+  <link rel="stylesheet" href="/src/styles.css" />
+  <link rel="stylesheet" href="/src/vs.css" />
+</head>
+<body class="has-news-banner">
+
+<a href="#main-content" class="skip-link">Skip to content</a>
+
+<!--news-banner-->
+<div class="news-banner" role="region" aria-label="Site announcements" data-news-banner data-news-id="deepseek-v41-flash-plans-2026-12-09">
+  <a class="news-banner-link" data-news-link href="/plans/">
+    <span class="news-banner-badge" data-news-badge>PRICING</span>
+    <span class="news-banner-text" data-news-text>DeepSeek V4.1 Flash at $0.014/$0.105 per 1M (95% off DeepSeek $0.30/$1.20 API, 24/7) on Malibu Plans: deposit $19, keep 100% as credits</span>
+    <svg class="news-banner-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.25 2.5 L7.75 6 L4.25 9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+  <div class="news-banner-controls">
+    <button type="button" class="news-banner-next" data-news-next aria-label="Next announcement">›</button>
+    <button type="button" class="news-banner-close" data-news-close aria-label="Dismiss announcement">×</button>
+  </div>
+</div>
+<!--/news-banner-->
+
+<nav data-nav-pill aria-label="Primary navigation">
+  <a href="/" class="brand-lockup" aria-label="Malibu home">
+    <span class="brand-mark-circle">
+      <img src="/logo-mark.png" width="28" height="28" alt="" aria-hidden="true" />
+    </span>
+    <span class="brand-wordmark">Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span></span>
+  </a>
+  <button type="button" data-nav-toggle aria-expanded="false" aria-controls="site-nav-menu" aria-label="Menu" class="nav-toggle">
+    <svg width="18" height="14" viewBox="0 0 18 14" fill="none" aria-hidden="true"><path d="M1 1 H17 M1 7 H17 M1 13 H17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+  </button>
+  <div data-nav-menu id="site-nav-menu" class="nav-menu">
+    <div class="nav-links">
+      <a href="/models/">Models</a>
+      <a href="/plans/">Plans</a>
+      <a href="/verify/">Verify</a>
+      <a href="/console/">Console</a>
+      <a href="/affiliate/">Affiliate</a>
+      <a href="/network/">Network</a>
+      <a href="https://malibu.tech/docs">Docs</a>
+      <a href="https://t.me/+r3xhuwhFO-00Yjdk" target="_blank" rel="noopener noreferrer">Community</a>
+    </div>
+    <a href="/console/keys/" class="nav-cta">
+      Get API key
+      <svg width="11" height="8" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>
+  </div>
+</nav>
+
+<main id="main-content" class="vs-main">
+
+  <!-- HERO -->
+  <section class="vs-hero">
+    <div class="vs-hero-media" aria-hidden="true">
+      <picture>
+        <source srcset="/images/brand/hero-malibu-bay.avif" type="image/avif" />
+        <source srcset="/images/brand/hero-malibu-bay.webp" type="image/webp" />
+        <img src="/images/brand/hero-malibu-bay.png" alt="" />
+      </picture>
+    </div>
+    <div class="vs-hero-scrim" aria-hidden="true"></div>
+    <div class="section-grain" aria-hidden="true"></div>
+
+    <div class="vs-container">
+      <div class="vs-hero-inner">
+        <div class="vs-breadcrumb">
+          <a href="/vs/">Compare</a>
+          <span class="vs-breadcrumb-sep">/</span>
+          <span>NEAR AI Cloud</span>
+        </div>
+        <h1 class="vs-hero-h1">Malibu vs. <span>NEAR AI Cloud</span></h1>
+        <p class="vs-hero-sub">
+          Both platforms execute confidential inference inside hardware-attested Intel TDX and NVIDIA TEEs. Malibu adds RFC 9458 EHBP end-to-end encrypted request bodies, formal Confined ZDR proofs at <a href="/verify/">/verify/</a>, lower DeepSeek V4.1 Uncensored rates, 1,000,000 free daily pool tokens, and x402 Base USDC billing.
+        </p>
+        <div class="vs-hero-meta">Verified December 13, 2026 · Sources: malibu.tech/pricing-index.json &amp; cloud.near.ai</div>
+        <div class="vs-hero-actions">
+          <a href="/verify/" class="vs-btn-primary">Inspect TEE proofs →</a>
+          <a href="#nearai-pricing" class="vs-btn-ghost">Jump to pricing table ↓</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4-COLUMN PROOF STRIP -->
+  <section class="vs-proof-band" aria-label="Key differences vs NEAR AI Cloud">
+    <div class="vs-container">
+      <div class="vs-proof-grid">
+        <div class="vs-proof-cell">
+          <div class="vs-proof-metric">$0.29 / $1.19</div>
+          <p class="vs-proof-desc">DeepSeek V4.1 Flash Uncensored TEE rate (and $0.080 / $0.420 on standard Builder Plan) vs. $0.30 / $1.20 on NEAR AI Cloud.</p>
+        </div>
+        <div class="vs-proof-cell">
+          <div class="vs-proof-metric">RFC 9458 EHBP</div>
+          <p class="vs-proof-desc">Channel-bound HPKE request/response encryption directly inside the attested Intel TDX enclave with Confined ZDR proofs.</p>
+        </div>
+        <div class="vs-proof-cell">
+          <div class="vs-proof-metric">1M/day free pool</div>
+          <p class="vs-proof-desc">1,000,000 free tokens/day on eligible standard Apple Silicon pool weights (no card required).</p>
+        </div>
+        <div class="vs-proof-cell">
+          <div class="vs-proof-metric">x402 + 20% USD</div>
+          <p class="vs-proof-desc">Native Base USDC pay-per-request at x402.malibu.tech plus up to 20% lifetime affiliate payouts in Base USDC.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HEAD-TO-HEAD TABLE -->
+  <section id="nearai-pricing" class="vs-section" aria-labelledby="nearai-heading">
+    <div class="vs-container">
+      <div class="vs-section-head">
+        <div class="vs-kicker">Verified Feeds · 2026-12-13</div>
+        <h2 id="nearai-heading" class="vs-h2">Confidential TEE rates, encryption, and uncensored access</h2>
+        <p class="vs-lead">Token pricing observed on <a href="https://cloud.near.ai/" target="_blank" rel="noopener noreferrer">cloud.near.ai</a> (public model list) and <a href="/pricing-index.json">malibu.tech/pricing-index.json</a> on December 13, 2026 (USD per 1M tokens).</p>
+      </div>
+
+      <div class="vs-table-wrap">
+        <table class="vs-table">
+          <thead>
+            <tr>
+              <th scope="col">Model / Category</th>
+              <th scope="col" class="vs-col-malibu">Malibu (malibu.tech)</th>
+              <th scope="col">NEAR AI Cloud (cloud.near.ai)</th>
+              <th scope="col">Difference</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>TEE Architecture &amp; Binding</td>
+              <td class="vs-col-malibu">
+                Intel TDX &amp; NVIDIA Confidential Compute TEEs with <strong>RFC 9458 EHBP</strong> (DHKEM(X25519) + AES-256-GCM), 64-byte <code>report_data</code> channel binding, formal Confined ZDR proofs, and <a href="/verify/">/verify/</a>
+              </td>
+              <td>Intel TDX &amp; NVIDIA TEE execution with per-response cryptographic attestation signatures</td>
+              <td><span class="vs-pill vs-pill--win">EHBP channel binding + formal ZDR</span></td>
+            </tr>
+            <tr>
+              <td>DeepSeek V4.1 Flash Uncensored (TEE)</td>
+              <td class="vs-col-malibu">
+                <span class="vs-rate">$0.290 / $1.190</span>
+                <span class="vs-rate-sub"><code>deepseek-v4.1-flash-uncensored-tee</code> (1M context)</span>
+              </td>
+              <td>
+                <span class="vs-rate">$0.300 / $1.200</span>
+                <span class="vs-rate-sub"><code>DeepSeek-V4.1-Flash-1017-abliterated</code> (1M context)</span>
+              </td>
+              <td><span class="vs-pill vs-pill--win">Lower hardware TEE rate on Malibu</span></td>
+            </tr>
+            <tr>
+              <td>DeepSeek V4.1 Flash Uncensored (Standard / Builder)</td>
+              <td class="vs-col-malibu">
+                <span class="vs-rate">$0.120 / $0.480 PAYG</span>
+                <span class="vs-rate-sub">Builder Plan ($19): $0.080 / $0.420 (1M context)</span>
+              </td>
+              <td>TEE rate only ($0.300 / $1.200)</td>
+              <td><span class="vs-pill vs-pill--win">Up to 60% to 73% lower non-TEE option</span></td>
+            </tr>
+            <tr>
+              <td>GLM 5.3 Flash</td>
+              <td class="vs-col-malibu">
+                <span class="vs-rate">$0.096 / $0.320</span>
+                <span class="vs-rate-sub"><code>GLM 5.3 Flash Uncensored</code> + 1M/day free pool quota</span>
+              </td>
+              <td>
+                <span class="vs-rate">$0.080 / $0.500</span>
+                <span class="vs-rate-sub">TEE execution included ($0.08 in / $0.50 out)</span>
+              </td>
+              <td><span class="vs-pill vs-pill--gold">Lower input on NEAR; 36% cheaper out + free tier on Malibu</span></td>
+            </tr>
+            <tr>
+              <td>Free Tier</td>
+              <td class="vs-col-malibu">
+                <strong>1,000,000 free tokens/day</strong> across API and chat on eligible Apple Silicon pool weights (including <code>GLM 5.3 Flash Uncensored</code>)
+              </td>
+              <td>Pay-as-you-go per token (no 1M/day free tier)</td>
+              <td><span class="vs-pill vs-pill--win">1M free tokens daily</span></td>
+            </tr>
+            <tr>
+              <td>Frontier Models &amp; SDKs</td>
+              <td class="vs-col-malibu">OpenAI &amp; Anthropic Messages APIs covering uncensored TEEs, pool weights, and discounted frontier models from Anthropic, OpenAI, and Google</td>
+              <td>63 models across open-weight TEE builds (OpenAI SDK)</td>
+              <td><span class="vs-pill vs-pill--win">Dual SDK + frontier catalog</span></td>
+            </tr>
+            <tr>
+              <td>Billing, x402 &amp; Affiliates</td>
+              <td class="vs-col-malibu">Phantom/EVM wallet or GitHub auth, 0-gas Base USDC deposits &amp; withdrawals at <a href="/console/balance">/console/balance</a>, native <code>x402.malibu.tech</code>, and up to 20% Base USDC affiliates</td>
+              <td>Pay-as-you-go account billing</td>
+              <td><span class="vs-pill vs-pill--win">Native x402 &amp; 20% affiliates</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 KEY DIFFERENCES -->
+  <section class="vs-section vs-section--tight-top" aria-labelledby="nearai-diff-heading">
+    <div class="vs-container">
+      <div class="vs-section-head">
+        <div class="vs-kicker">Confidential Compute</div>
+        <h2 id="nearai-diff-heading" class="vs-h2">Four technical differences for privacy-first apps</h2>
+      </div>
+
+      <div class="vs-grid-2">
+        <article class="vs-card">
+          <div class="vs-card-tag">01 · RFC 9458 EHBP Encryption</div>
+          <h3 class="vs-card-title">Bind HPKE keys directly to the Intel TDX quote</h3>
+          <p class="vs-card-body">
+            Standard TLS terminates at edge load balancers. Malibu binds ephemeral HPKE keys inside the enclave's 64-byte Intel TDX <code>report_data</code> field (<code>SHA256(ohttp-keys) || confinement_hash</code>) so clients verify enclave integrity via <a href="/verify/">/verify/</a> and <code>npx @malibu-ai/sdk verify</code>.
+          </p>
+          <div class="vs-card-stat">Browser verifier + CLI SDK inspectable live</div>
+        </article>
+
+        <article class="vs-card">
+          <div class="vs-card-tag">02 · Transparent Tier Isolation</div>
+          <h3 class="vs-card-title">Choose TEE isolation or lower-cost pool routes explicitly</h3>
+          <p class="vs-card-body">
+            Malibu never blends TEE and non-TEE SKUs under one ambiguous ID. Confidential jobs use explicit <code>-tee</code> model IDs like <code>deepseek-v4.1-flash-uncensored-tee</code> ($0.29/$1.19), while public/dev workloads can use standard routes ($0.080/$0.420 on Builder) or the 1M/day free pool.
+          </p>
+          <div class="vs-card-stat">Zero hidden privacy downgrades</div>
+        </article>
+
+        <article class="vs-card">
+          <div class="vs-card-tag">03 · Confined ZDR Formal Proofs</div>
+          <h3 class="vs-card-title">OS confinement verified beyond prose guarantees</h3>
+          <p class="vs-card-body">
+            Confidential endpoints pair Linux seccomp-bpf and Landlock sandboxing, RAM-only ephemeral keys with explicit zeroization, CI non-logging assertions, and exhaustive BFS state-machine checks documented in Confined ZDR specs.
+          </p>
+          <div class="vs-card-stat">Docs: /docs/network/confined-zdr</div>
+        </article>
+
+        <article class="vs-card">
+          <div class="vs-card-tag">04 · Anthropic + x402 Compatibility</div>
+          <h3 class="vs-card-title">Use Claude Code and autonomous USDC payments out of the box</h3>
+          <p class="vs-card-body">
+            Malibu supports both <code>/v1/chat/completions</code> and <code>/v1/messages</code> alongside HTTP 402 pay-per-request Base USDC billing at <code>x402.malibu.tech</code>, removing subscription minimums and API key setup when agents settle autonomously.
+          </p>
+          <div class="vs-card-stat">Endpoint: https://x402.malibu.tech/v1/chat/completions</div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- HONEST FIT CALLOUT -->
+  <section class="vs-section vs-section--tight-top">
+    <div class="vs-container">
+      <div class="vs-callout">
+        <h3 class="vs-callout-title">Where NEAR AI Cloud fits</h3>
+        <p class="vs-callout-body">
+          NEAR AI Cloud provides strong hardware TEE execution across 63 open-weight models, slightly lower input pricing on GLM 5.3 Flash ($0.08 in vs. $0.096, though higher on output at $0.50 vs. $0.32), and deep integration within the NEAR ecosystem. If you want lower DeepSeek V4.1 Flash Uncensored TEE and standard rates, RFC 9458 EHBP payload binding, 1,000,000 free daily pool tokens, Anthropic SDK support, and native Base USDC x402 billing, Malibu fits cleanly.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SIBLING COMPARISONS -->
+  <section class="vs-section vs-section--tight-top" aria-label="More comparisons">
+    <div class="vs-container">
+      <div class="vs-siblings">
+        <a href="/vs/" class="vs-sibling-link">← All comparisons</a>
+        <a href="/vs/maple/" class="vs-sibling-link">Malibu vs. Maple AI →</a>
+        <a href="/vs/nanogpt/" class="vs-sibling-link">Malibu vs. NanoGPT →</a>
+        <a href="/vs/venice/" class="vs-sibling-link">Malibu vs. Venice AI →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- CLOSING CTA -->
+  <section class="vs-section vs-section--tight-top">
+    <div class="vs-container">
+      <div class="vs-cta-box">
+        <div class="vs-cta-copy">
+          <h2>Verify TEE proofs live or start with 1M free tokens</h2>
+          <p>Inspect HPKE keys and TDX quotes at /verify/ or generate an OpenAI/Anthropic API key in seconds.</p>
+        </div>
+        <div class="vs-cta-actions">
+          <a href="/verify/" class="vs-btn-primary">Verify TEE enclave →</a>
+          <a href="/console/keys/" class="vs-btn-ghost">Get API key</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CANONICAL PACIFIC-NIGHT FOOTER -->
+  <footer data-screen-label="Footer" class="site-footer">
+    <picture>
+      <source srcset="/images/brand/footer-pacific-night.avif" type="image/avif" />
+      <source srcset="/images/brand/footer-pacific-night.webp" type="image/webp" />
+      <img aria-hidden="true" src="/images/brand/footer-pacific-night.png" alt="" class="site-footer-media" />
+    </picture>
+    <div aria-hidden="true" class="site-footer-scrim"></div>
+    <div class="site-footer-inner">
+      <div class="site-footer-mark-wrap">
+        <div class="site-footer-mark">
+          Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span>
+        </div>
+      </div>
+      <div class="site-footer-grid">
+        <div>
+          <div class="site-footer-col-title">Product</div>
+          <div class="site-footer-links">
+            <a href="/models/">Models</a>
+            <a href="/plans/">Plans</a>
+            <a href="/verify/">Verify</a>
+            <a href="/console/">Console &amp; Chat</a>
+            <a href="/console/keys/">API Keys</a>
+            <a href="/host/">Host a Mac</a>
+            <a href="/network/">Network</a>
+            <a href="/affiliate/">Affiliate Program</a>
+          </div>
+        </div>
+        <div class="site-footer-col-group">
+          <div>
+            <div class="site-footer-col-title">Learn</div>
+            <div class="site-footer-links">
+            <a href="https://malibu.tech/docs">Docs</a>
+            <a href="https://malibu.tech/docs/network/router-and-tee">Router &amp; TEE</a>
+            <a href="https://malibu.tech/docs/litepaper">Litepaper</a>
+            <a href="/blog/">Blog</a>
+            <a href="/vs/">Compare</a>
+            </div>
+          </div>
+          <div>
+            <div class="site-footer-col-title">Social</div>
+            <div class="site-footer-links">
+              <a href="https://x.com/malibuonbase" target="_blank" rel="me noopener" class="site-footer-social-x">
+                <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231L18.244 2.25zm-1.161 17.52h1.833L7.084 4.126H5.117l11.966 15.644z"/></svg>
+                <span>@malibuonbase</span>
+              </a>
+              <a href="https://t.me/+r3xhuwhFO-00Yjdk" target="_blank" rel="noopener noreferrer">Telegram</a>
+              <a href="https://github.com/MalibuAI/malibu" target="_blank" rel="noopener">GitHub</a>
+              <a href="mailto:team@malibu.tech">Contact</a>
+            </div>
+          </div>
+          <div>
+            <div class="site-footer-col-title">Legal</div>
+            <div class="site-footer-links">
+            <a href="/privacy/">Privacy Policy</a>
+            <a href="/terms/">Terms of Service</a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="site-footer-bottom">
+        <div>© 2026 Malibu. All rights reserved.</div>
+        <div>Built on the coast</div>
+      </div>
+    </div>
+  </footer>
+</main>
+
+<script type="module" src="/src/nav.js"></script>
+</body>
+</html>

@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#143A45" />
+  <meta name="description" content="Character.ai API alternative for developers and roleplay builders: Character.ai has no public developer API and enforces strict chat filters even on c.ai+ ($9.99/mo). Malibu gives builders an OpenAI/Anthropic API, SillyTavern &amp; Janitor AI guides, and 1,000,000 free uncensored tokens/day." />
+
+  <link rel="canonical" href="https://malibu.tech/vs/character-ai-api/" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Malibu" />
+  <meta property="og:url" content="https://malibu.tech/vs/character-ai-api/" />
+  <meta property="og:title" content="Malibu vs. Character.ai API Alternative · Public API &amp; Uncensored Weights" />
+  <meta property="og:description" content="Why developers and SillyTavern/Janitor AI builders pick Malibu instead of unofficial Character.ai wrappers: official OpenAI/Anthropic API, 1M free tokens/day, and Intel TDX privacy." />
+  <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Malibu as a Character.ai API alternative for developers" />
+  <meta property="og:locale" content="en_US" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@malibuonbase" />
+  <meta name="twitter:creator" content="@malibuonbase" />
+  <meta name="twitter:title" content="Malibu vs. Character.ai API Alternative · Public Developer API" />
+  <meta name="twitter:description" content="Official OpenAI/Anthropic API with uncensored open-weight models, 1M/day free pool tokens, and SillyTavern &amp; Janitor AI presets." />
+  <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+
+  <title>Malibu vs. Character.ai API Alternative for Developers · Malibu</title>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "Malibu as a Character.ai API Alternative",
+    "url": "https://malibu.tech/vs/character-ai-api/",
+    "description": "Comparison of Malibu's official OpenAI and Anthropic-compatible API against Character.ai (consumer web/mobile chat with no official developer API and filtered c.ai+ at $9.99/mo) for AI character builders.",
+    "isPartOf": {
+      "@type": "WebSite",
+      "name": "Malibu",
+      "url": "https://malibu.tech/"
+    }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      { "@type": "ListItem", "position": 1, "name": "Malibu", "item": "https://malibu.tech/" },
+      { "@type": "ListItem", "position": 2, "name": "Compare", "item": "https://malibu.tech/vs/" },
+      { "@type": "ListItem", "position": 3, "name": "Character.ai API Alternative", "item": "https://malibu.tech/vs/character-ai-api/" }
+    ]
+  }
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" href="/favicon.png" type="image/png" sizes="512x512" />
+  <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+  <link rel="apple-touch-icon" href="/favicon-192.png" />
+  <link rel="stylesheet" href="/src/styles.css" />
+  <link rel="stylesheet" href="/src/vs.css" />
+</head>
+<body class="has-news-banner">
+
+<a href="#main-content" class="skip-link">Skip to content</a>
+
+<!--news-banner-->
+<div class="news-banner" role="region" aria-label="Site announcements" data-news-banner data-news-id="deepseek-v41-flash-plans-2026-12-09">
+  <a class="news-banner-link" data-news-link href="/plans/">
+    <span class="news-banner-badge" data-news-badge>PRICING</span>
+    <span class="news-banner-text" data-news-text>DeepSeek V4.1 Flash at $0.014/$0.105 per 1M (95% off DeepSeek $0.30/$1.20 API, 24/7) on Malibu Plans: deposit $19, keep 100% as credits</span>
+    <svg class="news-banner-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.25 2.5 L7.75 6 L4.25 9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+  <div class="news-banner-controls">
+    <button type="button" class="news-banner-next" data-news-next aria-label="Next announcement">›</button>
+    <button type="button" class="news-banner-close" data-news-close aria-label="Dismiss announcement">×</button>
+  </div>
+</div>
+<!--/news-banner-->
+
+<nav data-nav-pill aria-label="Primary navigation">
+  <a href="/" class="brand-lockup" aria-label="Malibu home">
+    <span class="brand-mark-circle">
+      <img src="/logo-mark.png" width="28" height="28" alt="" aria-hidden="true" />
+    </span>
+    <span class="brand-wordmark">Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span></span>
+  </a>
+  <button type="button" data-nav-toggle aria-expanded="false" aria-controls="site-nav-menu" aria-label="Menu" class="nav-toggle">
+    <svg width="18" height="14" viewBox="0 0 18 14" fill="none" aria-hidden="true"><path d="M1 1 H17 M1 7 H17 M1 13 H17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+  </button>
+  <div data-nav-menu id="site-nav-menu" class="nav-menu">
+    <div class="nav-links">
+      <a href="/models/">Models</a>
+      <a href="/plans/">Plans</a>
+      <a href="/verify/">Verify</a>
+      <a href="/console/">Console</a>
+      <a href="/affiliate/">Affiliate</a>
+      <a href="/network/">Network</a>
+      <a href="https://malibu.tech/docs">Docs</a>
+      <a href="https://t.me/+r3xhuwhFO-00Yjdk" target="_blank" rel="noopener noreferrer">Community</a>
+    </div>
+    <a href="/console/keys/" class="nav-cta">
+      Get API key
+      <svg width="11" height="8" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>
+  </div>
+</nav>
+
+<main id="main-content" class="vs-main">
+
+  <!-- HERO -->
+  <section class="vs-hero">
+    <div class="vs-hero-media" aria-hidden="true">
+      <picture>
+        <source srcset="/images/brand/hero-malibu-bay.avif" type="image/avif" />
+        <source srcset="/images/brand/hero-malibu-bay.webp" type="image/webp" />
+        <img src="/images/brand/hero-malibu-bay.png" alt="" />
+      </picture>
+    </div>
+    <div class="vs-hero-scrim" aria-hidden="true"></div>
+    <div class="section-grain" aria-hidden="true"></div>
+
+    <div class="vs-container">
+      <div class="vs-hero-inner">
+        <div class="vs-breadcrumb">
+          <a href="/vs/">Compare</a>
+          <span class="vs-breadcrumb-sep">/</span>
+          <span>Character.ai API Alternative</span>
+        </div>
+        <h1 class="vs-hero-h1">Malibu as a <span>Character.ai API</span> Alternative</h1>
+        <p class="vs-hero-sub">
+          Character.ai does not provide an official public developer API and enforces strict content filters even on its $9.99/mo c.ai+ subscription. Developers building character apps, NPC dialogue, SillyTavern bots, or Janitor AI proxies use Malibu for an official OpenAI/Anthropic API, 1,000,000 free uncensored tokens/day, and 1M context windows.
+        </p>
+        <div class="vs-hero-meta">Verified December 13, 2026 · Sources: malibu.tech &amp; character.ai</div>
+        <div class="vs-hero-actions">
+          <a href="/console/keys/" class="vs-btn-primary">Get free API key →</a>
+          <a href="#cai-comparison" class="vs-btn-ghost">Jump to comparison ↓</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4-COLUMN PROOF STRIP -->
+  <section class="vs-proof-band" aria-label="Key differences vs Character.ai">
+    <div class="vs-container">
+      <div class="vs-proof-grid">
+        <div class="vs-proof-cell">
+          <div class="vs-proof-metric">Official API</div>
+          <p class="vs-proof-desc">Supported OpenAI &amp; Anthropic REST endpoints at api.malibu.tech/v1 vs. unsupported reverse-engineered scrapers.</p>
+        </div>
+        <div class="vs-proof-cell">
+          <div class="vs-proof-metric">1M/day free</div>
+          <p class="vs-proof-desc">Start prototyping characters with 1,000,000 free daily tokens on eligible Apple Silicon uncensored pool models.</p>
+        </div>
+        <div class="vs-proof-cell">
+          <div class="vs-proof-metric">No filter walls</div>
+          <p class="vs-proof-desc">Abliterated DeepSeek V4.1, GLM 5.3, Kimi K3.1, and Qwen 4 weights allow mature fiction and complex conflict scenes.</p>
+        </div>
+        <div class="vs-proof-cell">
+          <div class="vs-proof-metric">Your memory &amp; prompts</div>
+          <p class="vs-proof-desc">Own character lorebooks, system prompts, and up to 1,048,576 context tokens across SillyTavern, Janitor AI, and custom apps.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HEAD-TO-HEAD TABLE -->
+  <section id="cai-comparison" class="vs-section" aria-labelledby="cai-heading">
+    <div class="vs-container">
+      <div class="vs-section-head">
+        <div class="vs-kicker">Builder Comparison · 2026-12-13</div>
+        <h2 id="cai-heading" class="vs-h2">Official developer API vs. consumer character app</h2>
+        <p class="vs-lead">Product differences reviewed against <a href="https://character.ai" target="_blank" rel="noopener noreferrer">character.ai</a> and <a href="/docs/guides/sillytavern">malibu.tech docs</a> on December 13, 2026.</p>
+      </div>
+
+      <div class="vs-table-wrap">
+        <table class="vs-table">
+          <thead>
+            <tr>
+              <th scope="col">Category</th>
+              <th scope="col" class="vs-col-malibu">Malibu (malibu.tech)</th>
+              <th scope="col">Character.ai (character.ai)</th>
+              <th scope="col">Difference</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Public Developer API</td>
+              <td class="vs-col-malibu">
+                <strong>Yes</strong>: Official OpenAI (<code>/v1/chat/completions</code>, <code>/v1/responses</code>) and Anthropic Messages (<code>/v1/messages</code>) endpoints
+              </td>
+              <td><strong>No official API</strong> (strictly consumer web and mobile apps; third-party unofficial wrappers break and violate ToS)</td>
+              <td><span class="vs-pill vs-pill--win">Official production API</span></td>
+            </tr>
+            <tr>
+              <td>Free &amp; Subscription Cost</td>
+              <td class="vs-col-malibu">
+                <strong>1,000,000 free tokens/day</strong> on eligible pool models (including <code>GLM 5.3 Flash Uncensored</code>); optional non-expiring $9 Starter or $19 Builder Plan
+              </td>
+              <td>Free ad-backed web/app chat or <strong>c.ai+ $9.99/month</strong> subscription (no developer quota included)</td>
+              <td><span class="vs-pill vs-pill--win">1M free API tokens/day</span></td>
+            </tr>
+            <tr>
+              <td>Creative &amp; Mature Roleplay Filters</td>
+              <td class="vs-col-malibu">Abliterated open weights (<code>DeepSeek V4.1 Flash Uncensored</code>, <code>GLM 5.3 Flash Uncensored</code>, <code>Qwen 4 35B Uncensored</code>) avoid false-positive fiction refusals</td>
+              <td>Strict platform moderation filter enforced across both free and $9.99/mo c.ai+ accounts</td>
+              <td><span class="vs-pill vs-pill--win">Uncensored creative freedom</span></td>
+            </tr>
+            <tr>
+              <td>System Prompts &amp; Lorebook Context</td>
+              <td class="vs-col-malibu">Full control of system prompts, structured JSON/tool calls, and up to <strong>1,048,576 context tokens</strong> (plus sticky KV cache discounts)</td>
+              <td>Platform-managed persona format with undisclosed short context truncation</td>
+              <td><span class="vs-pill vs-pill--win">Full 1M context ownership</span></td>
+            </tr>
+            <tr>
+              <td>Roleplay Frontends</td>
+              <td class="vs-col-malibu">Direct documented setup for <a href="/docs/guides/sillytavern">SillyTavern</a>, <a href="/docs/guides/janitor-ai">Janitor AI</a>, <a href="/docs/guides/openwebui-librechat">OpenWebUI &amp; LibreChat</a>, or custom apps</td>
+              <td>Closed first-party web and mobile client only</td>
+              <td><span class="vs-pill vs-pill--win">Works in SillyTavern &amp; Janitor AI</span></td>
+            </tr>
+            <tr>
+              <td>Privacy &amp; Data Ownership</td>
+              <td class="vs-col-malibu">Intel TDX &amp; NVIDIA TEE enclaves (<code>DeepSeek V4.1 Flash Uncensored TEE</code> at $0.29/$1.19, <a href="/verify/">/verify/</a>) plus local Mac app execution; chat history stays in your client</td>
+              <td>Cloud-stored conversation logs inside Character.ai's consumer servers</td>
+              <td><span class="vs-pill vs-pill--win">Hardware TEEs + local history</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 KEY DIFFERENCES -->
+  <section class="vs-section vs-section--tight-top" aria-labelledby="cai-diff-heading">
+    <div class="vs-container">
+      <div class="vs-section-head">
+        <div class="vs-kicker">For Roleplay &amp; App Builders</div>
+        <h2 id="cai-diff-heading" class="vs-h2">Build characters you actually own and ship</h2>
+      </div>
+
+      <div class="vs-grid-2">
+        <article class="vs-card">
+          <div class="vs-card-tag">01 · Zero Scraper Breakage</div>
+          <h3 class="vs-card-title">Stop relying on fragile unofficial c.ai scripts</h3>
+          <p class="vs-card-body">
+            Shipping a game NPC engine, Discord bot, or companion app on top of reverse-engineered session cookies invites random captchas and account bans. Point your backend at <code>https://api.malibu.tech/v1</code> with standard OpenAI SDKs and a real <code>mp_*</code> key.
+          </p>
+          <div class="vs-card-stat">OpenAI &amp; Anthropic SDK quickstart: /docs/guides/openai-sdk</div>
+        </article>
+
+        <article class="vs-card">
+          <div class="vs-card-tag">02 · Drop-In for SillyTavern &amp; Janitor</div>
+          <h3 class="vs-card-title">Keep all your character cards locally or in open UIs</h3>
+          <p class="vs-card-body">
+            Already built persona cards? Plug Malibu's base URL into SillyTavern, Janitor AI, OpenWebUI, or LibreChat in under two minutes and run GLM 5.3 Flash Uncensored free up to 1,000,000 tokens per day.
+          </p>
+          <div class="vs-card-stat">Setup guides: /docs/guides/sillytavern &amp; /docs/guides/janitor-ai</div>
+        </article>
+
+        <article class="vs-card">
+          <div class="vs-card-tag">03 · Sticky Cache Economics</div>
+          <h3 class="vs-card-title">Deep character lorebooks without re-paying full prompt rates</h3>
+          <p class="vs-card-body">
+            Long multi-turn stories repeat 10K to 100K tokens of character history on every message. Malibu's sticky conversation routing preserves KV cache warmth so cached input tokens bill up to 75% to 90% cheaper on supported models.
+          </p>
+          <div class="vs-card-stat">See model cache pricing: /models/</div>
+        </article>
+
+        <article class="vs-card">
+          <div class="vs-card-tag">04 · Monetize Character Apps cleanly</div>
+          <h3 class="vs-card-title">Prepaid Base USDC or HTTP 402 per-request settlement</h3>
+          <p class="vs-card-body">
+            Start free at 1,000,000 pool tokens/day, move directly to PAYG or $9/$19 Malibu Plans ($0.080/$0.420 on DeepSeek V4.1 Flash Uncensored Builder Plan), or settle calls autonomously with Base USDC.
+          </p>
+          <div class="vs-card-stat">Plans never expire: /plans/</div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- HONEST FIT CALLOUT -->
+  <section class="vs-section vs-section--tight-top">
+    <div class="vs-container">
+      <div class="vs-callout">
+        <h3 class="vs-callout-title">Where Character.ai fits</h3>
+        <p class="vs-callout-body">
+          If you are a casual user looking for a consumer mobile app with millions of ready-made public character bots, voice calls, and zero API or SillyTavern setup, Character.ai is built as that turnkey consumer product. If you are a developer building your own companion app, game NPC system, or uncensored SillyTavern/Janitor AI setup that needs a real API, 1M free tokens/day, and zero platform filter walls, Malibu gives you full control.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SIBLING COMPARISONS -->
+  <section class="vs-section vs-section--tight-top" aria-label="More comparisons">
+    <div class="vs-container">
+      <div class="vs-siblings">
+        <a href="/vs/" class="vs-sibling-link">← All comparisons</a>
+        <a href="/vs/featherless/" class="vs-sibling-link">Malibu vs. Featherless AI →</a>
+        <a href="/vs/unrestrictable/" class="vs-sibling-link">Malibu vs. Unrestrictable →</a>
+        <a href="/vs/nanogpt/" class="vs-sibling-link">Malibu vs. NanoGPT →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- CLOSING CTA -->
+  <section class="vs-section vs-section--tight-top">
+    <div class="vs-container">
+      <div class="vs-cta-box">
+        <div class="vs-cta-copy">
+          <h2>Plug your character client into Malibu free today</h2>
+          <p>Mint an API key in seconds with GitHub or a Phantom/EVM wallet for 1,000,000 free tokens/day on eligible pool models.</p>
+        </div>
+        <div class="vs-cta-actions">
+          <a href="/console/keys/" class="vs-btn-primary">Get API key →</a>
+          <a href="/docs/guides/janitor-ai" class="vs-btn-ghost">Janitor AI guide</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CANONICAL PACIFIC-NIGHT FOOTER -->
+  <footer data-screen-label="Footer" class="site-footer">
+    <picture>
+      <source srcset="/images/brand/footer-pacific-night.avif" type="image/avif" />
+      <source srcset="/images/brand/footer-pacific-night.webp" type="image/webp" />
+      <img aria-hidden="true" src="/images/brand/footer-pacific-night.png" alt="" class="site-footer-media" />
+    </picture>
+    <div aria-hidden="true" class="site-footer-scrim"></div>
+    <div class="site-footer-inner">
+      <div class="site-footer-mark-wrap">
+        <div class="site-footer-mark">
+          Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span>
+        </div>
+      </div>
+      <div class="site-footer-grid">
+        <div>
+          <div class="site-footer-col-title">Product</div>
+          <div class="site-footer-links">
+            <a href="/models/">Models</a>
+            <a href="/plans/">Plans</a>
+            <a href="/verify/">Verify</a>
+            <a href="/console/">Console &amp; Chat</a>
+            <a href="/console/keys/">API Keys</a>
+            <a href="/host/">Host a Mac</a>
+            <a href="/network/">Network</a>
+            <a href="/affiliate/">Affiliate Program</a>
+          </div>
+        </div>
+        <div class="site-footer-col-group">
+          <div>
+            <div class="site-footer-col-title">Learn</div>
+            <div class="site-footer-links">
+            <a href="https://malibu.tech/docs">Docs</a>
+            <a href="https://malibu.tech/docs/network/router-and-tee">Router &amp; TEE</a>
+            <a href="https://malibu.tech/docs/litepaper">Litepaper</a>
+            <a href="/blog/">Blog</a>
+            <a href="/vs/">Compare</a>
+            </div>
+          </div>
+          <div>
+            <div class="site-footer-col-title">Social</div>
+            <div class="site-footer-links">
+              <a href="https://x.com/malibuonbase" target="_blank" rel="me noopener" class="site-footer-social-x">
+                <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231L18.244 2.25zm-1.161 17.52h1.833L7.084 4.126H5.117l11.966 15.644z"/></svg>
+                <span>@malibuonbase</span>
+              </a>
+              <a href="https://t.me/+r3xhuwhFO-00Yjdk" target="_blank" rel="noopener noreferrer">Telegram</a>
+              <a href="https://github.com/MalibuAI/malibu" target="_blank" rel="noopener">GitHub</a>
+              <a href="mailto:team@malibu.tech">Contact</a>
+            </div>
+          </div>
+          <div>
+            <div class="site-footer-col-title">Legal</div>
+            <div class="site-footer-links">
+            <a href="/privacy/">Privacy Policy</a>
+            <a href="/terms/">Terms of Service</a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="site-footer-bottom">
+        <div>© 2026 Malibu. All rights reserved.</div>
+        <div>Built on the coast</div>
+      </div>
+    </div>
+  </footer>
+</main>
+
+<script type="module" src="/src/nav.js"></script>
+</body>
+</html>
