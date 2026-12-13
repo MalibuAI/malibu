@@ -37,7 +37,7 @@ curl -s https://api.malibu.tech/v1/images/generations \
 | Field | Notes |
 | --- | --- |
 | `model` | Required. Model id or alias from `GET /v1/models`. |
-| `prompt` | Required, at most 32,000 characters. |
+| `prompt` | Required, at most 4,000 bytes of UTF-8 text (about 4,000 English characters). |
 | `n` | Default 1, at most the model's `max_images` (never above 16). |
 | `size`, `quality` | One of the model's listed values. Defaults to the first listed. |
 | `response_format` | `b64_json` only. `url` returns `400 image_url_delivery_unsupported`. |
@@ -50,7 +50,7 @@ Any other field returns `400 invalid_request`.
 
 ## Edit
 
-Edits take `multipart/form-data` with one to 16 `image` parts (PNG, JPEG or WebP, 32 MiB in total) and an optional `mask`. The other fields match generations, without `style`.
+Edits take `multipart/form-data` with at most 4 image files in total (PNG, JPEG or WebP, 32 MiB in total): one to 4 `image` parts, or one to 3 `image` parts plus an optional `mask`. The other fields match generations, without `style`.
 
 ```bash theme={null}
 curl -s https://api.malibu.tech/v1/images/edits \
