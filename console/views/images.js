@@ -12,6 +12,7 @@ import {
   DEFAULT_IMAGE_QUALITIES,
   DEFAULT_IMAGE_SIZES,
   MAX_IMAGE_PROMPT_BYTES,
+  MAX_EDIT_FILES,
   promptByteLength,
   buildImageEditFormData,
   buildImageGenerationPayload,
@@ -268,9 +269,14 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
 
   function syncSubmitState() {
     const hasModels = !modelsError && imageModels.length > 0;
-    const hasPrompt = Boolean(String(promptEl.value || '').trim());
-    const hasEditInput = mode !== 'edit' || editFiles.length > 0;
-    submitBtn.disabled = running || !hasModels || !hasPrompt || !hasEditInput;
+    const trimmedPrompt = String(promptEl.value || '').trim();
+    const hasPrompt = Boolean(trimmedPrompt);
+    // The gateway counts the prompt in UTF-8 bytes, which maxlength cannot
+    // express, so an over-long prompt keeps the button disabled.
+    const promptFits = promptByteLength(trimmedPrompt) <= MAX_IMAGE_PROMPT_BYTES;
+    const editCount = editFiles.length + (maskFile ? 1 : 0);
+    const hasEditInput = mode !== 'edit' || (editFiles.length > 0 && editCount <= MAX_EDIT_FILES);
+    submitBtn.disabled = running || !hasModels || !hasPrompt || !promptFits || !hasEditInput;
     submitBtn.textContent = running
       ? (mode === 'edit' ? 'Editing…' : 'Generating…')
       : (mode === 'edit' ? 'Run edit' : 'Generate');
@@ -582,7 +588,7 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
   countEl.addEventListener('change', updateCostNote);
   promptEl.addEventListener('input', () => {
     const len = promptByteLength(promptEl.value);
-    promptCountEl.textContent = `${len.toLocaleString('en-US')} / ${MAX_IMAGE_PROMPT_BYTES.toLocaleString('en-US')} bytes`;
+    promptCountEl.textContent = `${len.toLocaleString('en-US')} / ${MAX_IMAGE_PROMPT_BYTES.toLocaleString('en-US')} bytes${len > MAX_IMAGE_PROMPT_BYTES ? ' (too long)' : ''}`;
     syncSubmitState();
   });
   promptEl.addEventListener('keydown', (e) => {
@@ -601,6 +607,7 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
   maskFileEl.addEventListener('change', () => {
     maskFile = maskFileEl.files?.[0] || null;
     maskLabelEl.textContent = maskFile ? `${maskFile.name} (${Math.round(maskFile.size / 1024)} KB)` : '';
+    syncSubmitState();
   });
 
   submitBtn.addEventListener('click', handleSubmit);

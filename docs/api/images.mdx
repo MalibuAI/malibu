@@ -50,7 +50,7 @@ Any other field returns `400 invalid_request`.
 
 ## Edit
 
-Edits take `multipart/form-data` with one to 4 `image` parts (PNG, JPEG or WebP, 32 MiB in total) and an optional `mask`; the mask counts toward the 4. The other fields match generations, without `style`.
+Edits take `multipart/form-data` with at most 4 image files in total (PNG, JPEG or WebP, 32 MiB in total): one to 4 `image` parts, or one to 3 `image` parts plus an optional `mask`. The other fields match generations, without `style`.
 
 ```bash theme={null}
 curl -s https://api.malibu.tech/v1/images/edits \
