@@ -98,11 +98,18 @@ function collectDocsRoutes(docsDir) {
   return routes.sort();
 }
 
+function parseHtmlDateModified(htmlPath) {
+  if (!existsSync(htmlPath)) return null;
+  const raw = readFileSync(htmlPath, 'utf8');
+  return raw.match(/"dateModified"\s*:\s*"(\d{4}-\d{2}-\d{2})"/)?.[1] || null;
+}
+
 /**
  * Discovers all indexable URLs across dist/ and returns named sitemap entries.
+ * Only attaches <lastmod> where a real source date exists (never synthetic build dates).
  */
-export function buildSitemapSets({ distDir, postsDir, contentDir, buildDate = new Date().toISOString().slice(0, 10) }) {
-  const core = CORE_ROUTES.map((route) => ({ loc: `${SITE}${route}`, lastmod: buildDate }));
+export function buildSitemapSets({ distDir, postsDir, contentDir }) {
+  const core = CORE_ROUTES.map((route) => ({ loc: `${SITE}${route}` }));
 
   const modelsDir = join(distDir, 'models');
   const modelSlugs = collectDirHtmlSlugs(modelsDir, new Set(['detail']));
@@ -110,20 +117,26 @@ export function buildSitemapSets({ distDir, postsDir, contentDir, buildDate = ne
   for (const slug of modelSlugs) {
     const html = readFileSync(join(modelsDir, slug, 'index.html'), 'utf8');
     if (/<meta\s+name="robots"\s+content="[^"]*noindex/i.test(html)) continue;
-    models.push({ loc: `${SITE}/models/${encodeURIComponent(slug)}/`, lastmod: buildDate });
+    models.push({ loc: `${SITE}/models/${encodeURIComponent(slug)}/` });
   }
 
   const vsSlugs = collectDirHtmlSlugs(join(distDir, 'vs'));
-  const vs = vsSlugs.map((slug) => ({ loc: `${SITE}/vs/${encodeURIComponent(slug)}/`, lastmod: buildDate }));
+  const vs = vsSlugs.map((slug) => {
+    const lastmod = parseHtmlDateModified(join(distDir, 'vs', slug, 'index.html'));
+    return {
+      loc: `${SITE}/vs/${encodeURIComponent(slug)}/`,
+      ...(lastmod ? { lastmod } : {}),
+    };
+  });
 
   const blogDir = join(distDir, 'blog');
   const blogSlugs = collectDirHtmlSlugs(blogDir, new Set(['posts']));
   const blog = [];
   for (const slug of blogSlugs) {
-    const lastmod = (postsDir ? parseBlogFrontmatterDate(join(postsDir, `${slug}.md`)) : null) || buildDate;
+    const lastmod = postsDir ? parseBlogFrontmatterDate(join(postsDir, `${slug}.md`)) : null;
     blog.push({
       loc: `${SITE}/blog/${encodeURIComponent(slug)}/`,
-      lastmod,
+      ...(lastmod ? { lastmod } : {}),
     });
   }
 
@@ -134,10 +147,10 @@ export function buildSitemapSets({ distDir, postsDir, contentDir, buildDate = ne
   if (existsSync(uncensoredHubHtmlPath)) {
     const hubHtml = readFileSync(uncensoredHubHtmlPath, 'utf8');
     if (!/<meta\s+name="robots"\s+content="[^"]*noindex/i.test(hubHtml)) {
-      const lastmod = (uncensoredContentDir ? parseBlogFrontmatterDate(join(uncensoredContentDir, 'index.md')) : null) || buildDate;
+      const lastmod = uncensoredContentDir ? parseBlogFrontmatterDate(join(uncensoredContentDir, 'index.md')) : null;
       uncensored.push({
         loc: `${SITE}/uncensored/`,
-        lastmod,
+        ...(lastmod ? { lastmod } : {}),
       });
     }
   }
@@ -145,14 +158,14 @@ export function buildSitemapSets({ distDir, postsDir, contentDir, buildDate = ne
   for (const slug of uncensoredSlugs) {
     const html = readFileSync(join(uncensoredDir, slug, 'index.html'), 'utf8');
     if (/<meta\s+name="robots"\s+content="[^"]*noindex/i.test(html)) continue;
-    const lastmod = (uncensoredContentDir ? parseBlogFrontmatterDate(join(uncensoredContentDir, `${slug}.md`)) : null) || buildDate;
+    const lastmod = uncensoredContentDir ? parseBlogFrontmatterDate(join(uncensoredContentDir, `${slug}.md`)) : null;
     uncensored.push({
       loc: `${SITE}/uncensored/${encodeURIComponent(slug)}/`,
-      lastmod,
+      ...(lastmod ? { lastmod } : {}),
     });
   }
 
-  const docs = collectDocsRoutes(join(distDir, 'docs')).map((loc) => ({ loc, lastmod: buildDate }));
+  const docs = collectDocsRoutes(join(distDir, 'docs')).map((loc) => ({ loc }));
   if (!docs.length) {
     console.warn('build-sitemaps: warning: 0 docs routes discovered under dist/docs; sitemap-docs.xml omitted.');
   }

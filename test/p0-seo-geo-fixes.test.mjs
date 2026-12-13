@@ -10,6 +10,12 @@ import { rewriteDocsLocalOrigin } from '../scripts/build-docs.mjs';
 import { buildModelFaqs, renderLlmsFullTxt } from '../scripts/build-seo-models.mjs';
 import { buildSitemapSets, renderUrlset, writeSitemaps } from '../scripts/build-sitemaps.mjs';
 import { compileSeoPages } from '../scripts/build-seo.mjs';
+import {
+  DEFAULT_PRIORITY_PATHS,
+  INDEXNOW_KEY,
+  buildIndexNowPayload,
+  readCheckedInIndexNowKey,
+} from '../scripts/submit-indexnow.mjs';
 import { loadLiveData } from '../scripts/prerender-live.mjs';
 import { buildPricingCatalog } from '../src/models-data.mjs';
 
@@ -18,17 +24,18 @@ const require = createRequire(import.meta.url);
 const { formatPricingIndexPayload } = require('../api/pricing-index.js');
 const { formatModelHealthPayload } = require('../api/model-health.js');
 
-test('rewriteDocsLocalOrigin eliminates https://local. canonicals and escaped origins', () => {
+test('rewriteDocsLocalOrigin eliminates https://local. canonicals without matching other domains', () => {
   const sampleHtml = [
     '<link data-mint-head rel="canonical" href="https://local./docs/guides/sillytavern">',
-    '<meta property="og:url" content="https://local./docs/guides/sillytavern">',
+    '<meta property="og:url" content="https://local.:3000/docs/guides/sillytavern">',
     '<script>{"url":"https:\\/\\/local.\\/docs\\/guides\\/sillytavern"}</script>',
+    '<a href="https://local.example.com/keep">Other host</a>',
   ].join('\n');
   const rewritten = rewriteDocsLocalOrigin(sampleHtml);
-  assert.doesNotMatch(rewritten, /local\./i);
   assert.match(rewritten, /href="https:\/\/malibu\.tech\/docs\/guides\/sillytavern"/);
   assert.match(rewritten, /content="https:\/\/malibu\.tech\/docs\/guides\/sillytavern"/);
   assert.match(rewritten, /https:\\\/\\\/malibu\.tech\\\/docs\\\/guides\\\/sillytavern/);
+  assert.match(rewritten, /https:\/\/local\.example\.com\/keep/);
 });
 
 test('pricing-index and model-health reconcile active_models_count and total_models_count', () => {
@@ -50,7 +57,7 @@ test('pricing-index and model-health reconcile active_models_count and total_mod
   assert.equal(mh.models.length, 3);
 });
 
-test('model FAQs omit Stripe card top-up and llms-full.txt states active vs total model counts', () => {
+test('model FAQs omit Stripe card top-up and llms-full.txt states indexed and active route counts', () => {
   const sampleModels = [
     {
       id: 'deepseek-v4.1-flash-uncensored-tee',
@@ -86,7 +93,7 @@ test('model FAQs omit Stripe card top-up and llms-full.txt states active vs tota
   assert.match(llms, /1 indexed model pages \(1 active routes\) out of 2 total listed SKUs/);
 });
 
-test('buildSitemapSets emits <lastmod> across all 6 child sitemaps and includes IndexNow key file', () => {
+test('buildSitemapSets emits real per-page <lastmod> where available and IndexNow helper aligns with key file', () => {
   const renderedOne = renderUrlset([{ loc: 'https://malibu.tech/models/foo/', lastmod: '2026-12-13' }]);
   assert.match(renderedOne, /<lastmod>2026-12-13<\/lastmod>/);
 
@@ -95,7 +102,10 @@ test('buildSitemapSets emits <lastmod> across all 6 child sitemaps and includes 
     mkdirSync(join(tmpDist, 'models', 'glm-5.3-flash-uncensored'), { recursive: true });
     writeFileSync(join(tmpDist, 'models', 'glm-5.3-flash-uncensored', 'index.html'), '<html></html>');
     mkdirSync(join(tmpDist, 'vs', 'openrouter'), { recursive: true });
-    writeFileSync(join(tmpDist, 'vs', 'openrouter', 'index.html'), '<html></html>');
+    writeFileSync(
+      join(tmpDist, 'vs', 'openrouter', 'index.html'),
+      '<script type="application/ld+json">{"dateModified": "2026-12-13"}</script>',
+    );
     mkdirSync(join(tmpDist, 'blog', 'sample-post'), { recursive: true });
     writeFileSync(join(tmpDist, 'blog', 'sample-post', 'index.html'), '<html></html>');
     mkdirSync(join(tmpDist, 'uncensored', 'sillytavern-janitor-ai-uncensored-models'), { recursive: true });
@@ -110,37 +120,35 @@ test('buildSitemapSets emits <lastmod> across all 6 child sitemaps and includes 
       contentDir: join(ROOT, 'content'),
     });
     assert.equal(Object.keys(sets).length, 6);
-    for (const filename of [
-      'sitemap-core.xml',
-      'sitemap-models.xml',
-      'sitemap-vs.xml',
-      'sitemap-blog.xml',
-      'sitemap-uncensored.xml',
-      'sitemap-docs.xml',
-    ]) {
-      const xml = readFileSync(join(tmpDist, filename), 'utf8');
-      const locs = (xml.match(/<loc>/g) || []).length;
-      const lastmods = (xml.match(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/g) || []).length;
-      assert.ok(locs > 0, `${filename} must contain URLs`);
-      assert.equal(lastmods, locs, `${filename} must emit <lastmod> for every <loc>`);
-    }
+
+    const vsXml = readFileSync(join(tmpDist, 'sitemap-vs.xml'), 'utf8');
+    assert.match(vsXml, /<lastmod>2026-12-13<\/lastmod>/);
+    const uncensoredXml = readFileSync(join(tmpDist, 'sitemap-uncensored.xml'), 'utf8');
+    assert.match(uncensoredXml, /<lastmod>2026-12-13<\/lastmod>/);
+    const coreXml = readFileSync(join(tmpDist, 'sitemap-core.xml'), 'utf8');
+    assert.doesNotMatch(coreXml, /<lastmod>/);
   } finally {
     rmSync(tmpDist, { recursive: true, force: true });
   }
 
-  const keyPath = join(ROOT, 'public', 'malibu-indexnow-9f4c2a8e7b1d6c3a.txt');
-  assert.equal(readFileSync(keyPath, 'utf8').trim(), 'malibu-indexnow-9f4c2a8e7b1d6c3a');
+  assert.equal(readCheckedInIndexNowKey(ROOT), INDEXNOW_KEY);
+  const payload = buildIndexNowPayload(DEFAULT_PRIORITY_PATHS, INDEXNOW_KEY);
+  assert.equal(payload.host, 'malibu.tech');
+  assert.equal(payload.keyLocation, `https://malibu.tech/${INDEXNOW_KEY}.txt`);
+  assert.ok(payload.urlList.includes('https://malibu.tech/uncensored/sillytavern-janitor-ai-uncensored-models/'));
 
   const affCss = readFileSync(join(ROOT, 'src', 'affiliate.css'), 'utf8');
   assert.match(affCss, /html:has\(#seo-kit\) \.community-dock/);
 });
 
-test('sillytavern-janitor-ai guide links resolve against real docs pages and live catalog SKUs', async () => {
+test('sillytavern-janitor-ai guide links resolve against real docs pages and snapshot catalog SKUs', async () => {
   const docsJson = readFileSync(join(ROOT, 'docs', 'docs.json'), 'utf8');
   assert.match(docsJson, /"guides\/sillytavern"/);
   assert.match(docsJson, /"guides\/janitor-ai"/);
-  assert.doesNotThrow(() => readFileSync(join(ROOT, 'docs', 'guides', 'sillytavern.mdx'), 'utf8'));
-  assert.doesNotThrow(() => readFileSync(join(ROOT, 'docs', 'guides', 'janitor-ai.mdx'), 'utf8'));
+  const stGuide = readFileSync(join(ROOT, 'docs', 'guides', 'sillytavern.mdx'), 'utf8');
+  const jaGuide = readFileSync(join(ROOT, 'docs', 'guides', 'janitor-ai.mdx'), 'utf8');
+  assert.match(stGuide, /Custom \(OpenAI-compatible\)/);
+  assert.match(jaGuide, /Custom Proxy \/ Other OpenAI API/);
 
   const liveData = await loadLiveData({ allowNetwork: false });
   const catalog = buildPricingCatalog(liveData);
