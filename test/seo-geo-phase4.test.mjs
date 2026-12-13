@@ -117,9 +117,8 @@ test('blog-drip.yml isolates pre-build paths and deploy-time scripts emit only t
   assert.match(wf, /RESULT_TYPE=/);
   assert.match(wf, /git status --porcelain=v1 -z --untracked-files=all/);
   assert.match(wf, /npm run seo:lint/);
-  assert.match(wf, /npm run seo:pages/);
-  assert.match(wf, /npm run sitemaps:build/);
   assert.match(wf, /npm run docs:validate/);
+  assert.match(wf, /npm run build/);
   assert.match(wf, /\^blog\/\(posts\/\[a-z0-9-\]\+\\\.md\|ideas\\\.md\)\$/);
   assert.match(wf, /content\/uncensored\/\$\{SLUG\}\.md/);
   assert.match(wf, /docs\/guides\/\$\{SLUG\}\.mdx/);

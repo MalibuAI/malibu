@@ -264,9 +264,7 @@ jobs:
           elif [ "$CONTENT_TYPE" = "uncensored" ]; then
             [ -f "content/uncensored/${SLUG}.md" ] || { echo "uncensored file content/uncensored/${SLUG}.md missing" >&2; exit 1; }
             npm run seo:lint || { echo "seo:lint failed" >&2; exit 1; }
-            ./node_modules/.bin/vite build >/dev/null || { echo "vite build failed" >&2; exit 1; }
-            npm run seo:pages || { echo "seo:pages failed" >&2; exit 1; }
-            npm run sitemaps:build || { echo "sitemaps:build failed" >&2; exit 1; }
+            npm run build >/dev/null || { echo "canonical build failed" >&2; exit 1; }
             ALSO=""
             ADD_PATHS="content/uncensored/"
           else
@@ -274,7 +272,7 @@ jobs:
             # Enforce that docs/docs.json registers guides/${SLUG} exactly once without other edits.
             node scripts/validate-docs-guide-diff.mjs "$SLUG" || { echo "docs/docs.json diff check failed" >&2; exit 1; }
             npm run docs:validate || { echo "docs:validate failed" >&2; exit 1; }
-            npm run docs:build || { echo "docs:build failed" >&2; exit 1; }
+            npm run build >/dev/null || { echo "canonical build failed" >&2; exit 1; }
             ALSO=""
             ADD_PATHS="docs/guides/ docs/docs.json"
           fi
