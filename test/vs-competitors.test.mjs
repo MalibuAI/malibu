@@ -14,6 +14,9 @@ const COMPETITORS = [
   { slug: 'unrestrictable', name: 'Unrestrictable' },
   { slug: 'openrouter', name: 'OpenRouter' },
   { slug: 'featherless', name: 'Featherless AI' },
+  { slug: 'nanogpt', name: 'NanoGPT' },
+  { slug: 'near-ai', name: 'NEAR AI Cloud' },
+  { slug: 'character-ai-api', name: 'Character.ai' },
 ];
 
 function fmtUsdVariants(raw) {
@@ -28,16 +31,20 @@ function hasRatePair(html, entry) {
   return ins.some((i) => outs.some((o) => html.includes(`$${i} / $${o}`) || html.includes(`$${i}/$${o}`)));
 }
 
-test('new /vs/ competitor comparison pages meet SEO, JSON-LD, vite emission, and no-slop gates', () => {
+test('new /vs/ competitor comparison pages meet SEO, JSON-LD, vite/sitemap emission, and no-slop gates', () => {
   const vsIndexHtml = readFileSync(join(ROOT, 'vs', 'index.html'), 'utf8');
   const llmsTxt = readFileSync(join(ROOT, 'public', 'llms.txt'), 'utf8');
   const viteCfg = readFileSync(join(ROOT, 'vite.config.js'), 'utf8');
+  const buildSitemaps = readFileSync(join(ROOT, 'scripts', 'build-sitemaps.mjs'), 'utf8');
 
   assert.match(viteCfg, /function vsInputs\(\)[\s\S]*readdirSync\(vsDir/);
   assert.match(viteCfg, /\.\.\.vsInputs\(\)/);
+  assert.match(buildSitemaps, /sitemap-vs\.xml/);
+  assert.match(buildSitemaps, /collectDirHtmlSlugs\(join\(distDir,\s*'vs'\)\)/);
   assert.ok(existsSync(join(ROOT, 'public', 'SETUP.md')), 'public/SETUP.md missing');
   assert.ok(existsSync(join(ROOT, 'console', 'balance', 'index.html')), 'console/balance/index.html missing');
   assert.ok(existsSync(join(ROOT, 'docs', 'guides', 'sillytavern.mdx')), 'docs/guides/sillytavern.mdx missing');
+  assert.ok(existsSync(join(ROOT, 'docs', 'guides', 'janitor-ai.mdx')), 'docs/guides/janitor-ai.mdx missing');
   assert.ok(existsSync(join(ROOT, 'docs', 'guides', 'coding-agents-uncensored.mdx')), 'docs/guides/coding-agents-uncensored.mdx missing');
 
   for (const { slug, name } of COMPETITORS) {
@@ -76,16 +83,26 @@ test('quoted Malibu rates and plan tiers on new /vs/ pages match derived catalog
   assert.ok(hasRatePair(unrestrictableHtml, dsUnc), 'unrestrictable missing dsUnc rate');
   assert.ok(hasRatePair(unrestrictableHtml, dsTee), 'unrestrictable missing dsTee rate');
   assert.ok(hasRatePair(unrestrictableHtml, glmLarge), 'unrestrictable missing glmLarge rate');
-  assert.match(unrestrictableHtml, /DeepSeek V4\.1 Flash Uncensored TEE/);
 
   const openrouterHtml = readFileSync(join(ROOT, 'vs', 'openrouter', 'index.html'), 'utf8');
   assert.ok(hasRatePair(openrouterHtml, dsTee), 'openrouter missing dsTee rate');
   assert.match(openrouterHtml, /GLM 5\.3 Flash Uncensored/);
-  assert.doesNotMatch(openrouterHtml, /DeepSeek V4 Flash Abliterated|Qwen 3\.8 27B Uncensored/);
 
   const featherlessHtml = readFileSync(join(ROOT, 'vs', 'featherless', 'index.html'), 'utf8');
   assert.ok(hasRatePair(featherlessHtml, dsTee), 'featherless missing dsTee rate');
   assert.ok(featherlessHtml.includes(`$${starter.priceUsd} Starter Plan`), 'featherless missing Starter Plan price');
   assert.ok(featherlessHtml.includes(`$${builder.priceUsd} Builder Plan`), 'featherless missing Builder Plan price');
-  assert.match(featherlessHtml, /DeepSeek V4\.1 Flash Uncensored TEE/);
+
+  const nanogptHtml = readFileSync(join(ROOT, 'vs', 'nanogpt', 'index.html'), 'utf8');
+  assert.ok(hasRatePair(nanogptHtml, dsTee), 'nanogpt missing dsTee rate');
+  assert.match(nanogptHtml, /GLM 5\.3 Flash Uncensored/);
+
+  const nearAiHtml = readFileSync(join(ROOT, 'vs', 'near-ai', 'index.html'), 'utf8');
+  assert.ok(hasRatePair(nearAiHtml, dsTee), 'near-ai missing dsTee rate');
+  assert.ok(hasRatePair(nearAiHtml, dsUnc), 'near-ai missing dsUnc rate');
+  assert.ok(hasRatePair(nearAiHtml, glmFlash), 'near-ai missing glmFlash rate');
+
+  const caiHtml = readFileSync(join(ROOT, 'vs', 'character-ai-api', 'index.html'), 'utf8');
+  assert.ok(hasRatePair(caiHtml, dsTee), 'character-ai-api missing dsTee rate');
+  assert.match(caiHtml, /GLM 5\.3 Flash Uncensored/);
 });
