@@ -48,6 +48,14 @@ on:
         description: "Optional topic hint for a manual run"
         type: string
         default: ""
+      content_type:
+        description: "Content surface to generate (blog | uncensored | guide)"
+        type: choice
+        default: "blog"
+        options:
+          - blog
+          - uncensored
+          - guide
 
 permissions:
   contents: read # least privilege for test-notify/preflight (checkout only); drip elevates below
@@ -165,13 +173,13 @@ jobs:
           # NO github_token on purpose — the model must not be able to publish.
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           prompt: |
-            You are the Malibu blog content routine, running unattended in CI on
-            the malibu.tech repository. Read and follow blog/drip-routine.md
-            exactly — it defines your task, the quality bar, and the output
-            contract (.drip/result.json). Obey blog/CLAUDE.md as the house style.
-            Do NOT run git, open a pull request, or merge — you have no
-            credentials to do so and the workflow handles publishing. Always
-            finish by writing .drip/result.json.
+            You are the Malibu SEO content factory routine, running unattended in CI on the malibu.tech repository.
+            Active content_type: ${{ github.event_name == 'workflow_dispatch' && inputs.content_type || 'blog' }}.
+            Mode rules:
+            - If content_type is "blog": read and follow blog/drip-routine.md and blog/CLAUDE.md; write blog/posts/<slug>.md and .drip/result.json.
+            - If content_type is "uncensored": read content/uncensored/index.md and scripts/seo-lint.mjs; draft ONE high-signal technical page under content/uncensored/<slug>.md passing `npm run seo:lint` (valid verifiedAt, zero em/en dashes, zero AI slop, Malibu Plans naming, verified rate-card figures), write .drip/result.json with {"action":"post","slug":"<slug>","title":"<title>","content_type":"uncensored"} (or {"action":"skip",...}).
+            - If content_type is "guide": read docs/guides/openai-sdk.mdx and scripts/validate-docs-claims.mjs; draft ONE client or SDK integration guide under docs/guides/<slug>.mdx, register "guides/<slug>" in docs/docs.json under "Router & API", and write .drip/result.json with {"action":"post","slug":"<slug>","title":"<title>","content_type":"guide"} (or {"action":"skip",...}).
+            Strictly touch only the allowed files for the active content_type plus .drip/. Do NOT run git, open a pull request, or merge — you have no credentials to do so and the workflow handles publishing. Always finish by writing .drip/result.json.
             ${{ (github.event_name == 'workflow_dispatch' && inputs.topic != '') && format('Operator topic hint for this run: {0}. Prefer it if it clears the quality bar, and set "topic_hint_used" in .drip/result.json to true if you used it, false if you chose a different angle.', inputs.topic) || '' }}
           claude_args: |
             --model claude-opus-4-8
@@ -185,65 +193,133 @@ jobs:
           EXEC_FILE: ${{ steps.claude.outputs.execution_file }}
         run: node scripts/blog-drip-usage.mjs "$EXEC_FILE" >> "$GITHUB_OUTPUT"
 
-      - name: Assemble draft PR
-        id: assemble
+      - name: Validate and build draft
+        id: validate
         env:
-          GH_TOKEN: ${{ secrets.DRIP_PAT || github.token }}
+          # Unprivileged validation step: lint and build model-authored content with zero credentials or secrets in scope.
+          CONTENT_TYPE: ${{ github.event_name == 'workflow_dispatch' && inputs.content_type || 'blog' }}
         run: |
           set -uo pipefail
-          # Fail-closed: only the explicit success/skip paths overwrite this.
+          # Fail-closed: only explicit success/skip paths overwrite outcome.
           echo "outcome=failed" >> "$GITHUB_OUTPUT"
+          echo "action=" >> "$GITHUB_OUTPUT"
           echo "runway=$(grep -cE '\| idea \|' blog/ideas.md 2>/dev/null || echo 0)" >> "$GITHUB_OUTPUT"
+
+          case "$CONTENT_TYPE" in
+            blog|uncensored|guide) ;;
+            *) echo "Invalid CONTENT_TYPE '${CONTENT_TYPE}'" >&2; exit 1 ;;
+          esac
 
           if [ ! -f .drip/result.json ]; then echo "No .drip/result.json produced." >&2; exit 1; fi
           ACTION=$(node -e "process.stdout.write(String(require('./.drip/result.json').action||''))" 2>/dev/null) \
             || { echo "result.json is not valid JSON" >&2; exit 1; }
-          echo "Routine action: ${ACTION}"
+          echo "Routine action: ${ACTION} (mode=${CONTENT_TYPE})"
 
-          if [ "$ACTION" = "skip" ]; then echo "outcome=skip" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "$ACTION" = "skip" ]; then
+            echo "outcome=skip" >> "$GITHUB_OUTPUT"
+            echo "action=skip" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [ "$ACTION" != "post" ]; then echo "Unknown action '${ACTION}'" >&2; exit 1; fi
 
           SLUG=$(node -e "process.stdout.write(String(require('./.drip/result.json').slug||''))")
-          TITLE=$(node -e "process.stdout.write(String(require('./.drip/result.json').title||'Untitled draft'))")
+          TITLE=$(node -e "process.stdout.write(String(require('./.drip/result.json').title||'Untitled draft').replace(/[\r\n]+/g,' ').trim()||'Untitled draft')")
+          RESULT_TYPE=$(node -e "process.stdout.write(String(require('./.drip/result.json').content_type||'blog'))")
+          [ "$RESULT_TYPE" = "$CONTENT_TYPE" ] || { echo "result.json content_type '${RESULT_TYPE}' != '${CONTENT_TYPE}'" >&2; exit 1; }
           [ -n "$SLUG" ] || { echo "action=post but no slug" >&2; exit 1; }
-          [ -f "blog/posts/${SLUG}.md" ] || { echo "post file blog/posts/${SLUG}.md missing" >&2; exit 1; }
+          echo "$SLUG" | grep -qE '^[a-z0-9][a-z0-9-]*$' || { echo "invalid slug '${SLUG}'" >&2; exit 1; }
 
-          BRANCH="blog-drip/${SLUG}-${GITHUB_RUN_ID}"
+          BRANCH="${CONTENT_TYPE}-drip/${SLUG}-${GITHUB_RUN_ID}"
           git check-ref-format --branch "$BRANCH" >/dev/null 2>&1 \
             || { echo "slug '${SLUG}' yields an invalid branch name" >&2; exit 1; }
 
-          # Deterministic brand/house-style gate (CLAUDE.md §4/§5).
-          node scripts/blog-lint.mjs "$SLUG" || { echo "blog-lint failed" >&2; exit 1; }
+          # Strict path isolation: fail closed if the model modified anything outside the mode's allowlist.
+          while IFS= read -r -d '' entry; do
+            status_code="${entry:0:2}"
+            changed="${entry:3}"
+            if [ "${status_code:0:1}" = "R" ] || [ "${status_code:1:1}" = "R" ]; then
+              echo "Unexpected rename in working tree: $changed" >&2
+              exit 1
+            fi
+            case "$changed" in
+              .drip/*|.drip) continue ;;
+            esac
+            if [ "$CONTENT_TYPE" = "blog" ]; then
+              echo "$changed" | grep -qE '^blog/(posts/[a-z0-9-]+\.md|ideas\.md)$' || { echo "Disallowed pre-build path for blog mode: $changed" >&2; exit 1; }
+            elif [ "$CONTENT_TYPE" = "uncensored" ]; then
+              [ "$changed" = "content/uncensored/${SLUG}.md" ] || { echo "Disallowed pre-build path for uncensored mode: $changed (expected content/uncensored/${SLUG}.md)" >&2; exit 1; }
+            elif [ "$CONTENT_TYPE" = "guide" ]; then
+              [ "$changed" = "docs/guides/${SLUG}.mdx" ] || [ "$changed" = "docs/docs.json" ] || { echo "Disallowed pre-build path for guide mode: $changed" >&2; exit 1; }
+            fi
+          done < <(git status --porcelain=v1 -z --untracked-files=all)
 
-          # Build gate — a post that does not compile never opens a PR.
-          npm run blog:build || { echo "blog:build failed" >&2; exit 1; }
-          ./node_modules/.bin/vite build >/dev/null || { echo "vite build failed" >&2; exit 1; }
-
-          # Flag any EXISTING post edited (e.g. a backward link) for extra review.
-          ALSO=$(git status --porcelain blog/posts/ | awk '{print $2}' \
-            | grep -v "^blog/posts/${SLUG}\.md$" | paste -sd, - || true)
+          if [ "$CONTENT_TYPE" = "blog" ]; then
+            [ -f "blog/posts/${SLUG}.md" ] || { echo "post file blog/posts/${SLUG}.md missing" >&2; exit 1; }
+            node scripts/blog-lint.mjs "$SLUG" || { echo "blog-lint failed" >&2; exit 1; }
+            npm run blog:build || { echo "blog:build failed" >&2; exit 1; }
+            ./node_modules/.bin/vite build >/dev/null || { echo "vite build failed" >&2; exit 1; }
+            ALSO=$(git status --porcelain blog/posts/ | awk '{print $2}' \
+              | grep -v "^blog/posts/${SLUG}\.md$" | paste -sd, - || true)
+            ADD_PATHS="blog/ public/blog/"
+          elif [ "$CONTENT_TYPE" = "uncensored" ]; then
+            [ -f "content/uncensored/${SLUG}.md" ] || { echo "uncensored file content/uncensored/${SLUG}.md missing" >&2; exit 1; }
+            npm run seo:lint || { echo "seo:lint failed" >&2; exit 1; }
+            npm run build >/dev/null || { echo "canonical build failed" >&2; exit 1; }
+            ALSO=""
+            ADD_PATHS="content/uncensored/"
+          else
+            [ -f "docs/guides/${SLUG}.mdx" ] || { echo "guide file docs/guides/${SLUG}.mdx missing" >&2; exit 1; }
+            # Enforce that docs/docs.json registers guides/${SLUG} exactly once without other edits.
+            node scripts/validate-docs-guide-diff.mjs "$SLUG" || { echo "docs/docs.json diff check failed" >&2; exit 1; }
+            npm run docs:validate || { echo "docs:validate failed" >&2; exit 1; }
+            npm run build >/dev/null || { echo "canonical build failed" >&2; exit 1; }
+            ALSO=""
+            ADD_PATHS="docs/guides/ docs/docs.json"
+          fi
 
           if [ ! -f ".drip/pr-body.md" ]; then
-            printf '%s\n' "Automated blog draft: **${TITLE}**" > .drip/pr-body.md
+            printf '%s\n' "Automated ${CONTENT_TYPE} draft: **${TITLE}**" > .drip/pr-body.md
           fi
           cat >> .drip/pr-body.md <<'CHECKLIST'
 
           ---
-          **Reviewer checklist (blog/CLAUDE.md §5/§6):**
+          **Reviewer checklist (blog/CLAUDE.md §5/§6 & SEO Factory):**
+          - [ ] Strict path allowlist + deterministic lint/build gates passed
           - [ ] No `streamvc` / `MacProvider` / internal hostnames (auto-linted)
-          - [ ] No invented or inflated network numbers — only `blog:stats` figures
+          - [ ] No invented or inflated network numbers — only catalog/stats figures
           - [ ] No investment / yield / passive-income framing
-          - [ ] Competitor claims cite a primary source
-          - [ ] Reads like the manifesto; straight quotes; no AI-slop
-          - [ ] Clears the §1 gate: real thesis, so-what, only-we angle
+          - [ ] Competitor claims cite a primary source with `verifiedAt` <= 45d
+          - [ ] Straight quotes, zero em/en dashes, zero AI-slop
           CHECKLIST
 
+          {
+            echo "outcome=post"
+            echo "action=post"
+            echo "content_type=${CONTENT_TYPE}"
+            echo "branch=${BRANCH}"
+            echo "add_paths=${ADD_PATHS}"
+            echo "also_edited=${ALSO}"
+            echo "title=${TITLE}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Assemble draft PR
+        id: assemble
+        if: steps.validate.outputs.action == 'post'
+        env:
+          GH_TOKEN: ${{ secrets.DRIP_PAT || github.token }}
+          BRANCH: ${{ steps.validate.outputs.branch }}
+          CONTENT_TYPE: ${{ steps.validate.outputs.content_type }}
+          ADD_PATHS: ${{ steps.validate.outputs.add_paths }}
+          TITLE: ${{ steps.validate.outputs.title }}
+        run: |
+          set -uo pipefail
+          echo "outcome=failed" >> "$GITHUB_OUTPUT"
           git config user.name "malibu-blog-drip"
           git config user.email "actions@users.noreply.github.com"
           git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git checkout -b "$BRANCH"
-          git add blog/ public/
-          git commit -m "Draft blog post: ${TITLE}" || { echo "nothing to commit" >&2; exit 1; }
+          git add $ADD_PATHS
+          git commit -m "Draft ${CONTENT_TYPE}: ${TITLE}" || { echo "nothing to commit" >&2; exit 1; }
           git push -u origin "$BRANCH" || { echo "push failed" >&2; exit 1; }
 
           PR_URL=$(gh pr create --draft --base main --head "$BRANCH" \
@@ -252,7 +328,6 @@ jobs:
           echo "Opened draft PR: ${PR_URL}"
           echo "outcome=post" >> "$GITHUB_OUTPUT"
           echo "pr_url=${PR_URL}" >> "$GITHUB_OUTPUT"
-          echo "also_edited=${ALSO}" >> "$GITHUB_OUTPUT"
 
       - name: Failure streak
         id: streak
@@ -281,7 +356,7 @@ jobs:
         # bleed: disable the schedule until a human fixes the cause and re-enables.
         # Gate on an actual step FAILURE (not just non-post/skip) so a cancelled run
         # can't trip it.
-        if: always() && (steps.assemble.outcome == 'failure' || steps.claude.outcome == 'failure') && steps.streak.outputs.prior_failures >= 4
+        if: always() && (steps.validate.outcome == 'failure' || steps.assemble.outcome == 'failure' || steps.claude.outcome == 'failure') && steps.streak.outputs.prior_failures >= 4
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -295,15 +370,17 @@ jobs:
 
       - name: Salvage drafted post on failure
         id: salvage
-        # Fires on an assemble failure AND on a Claude-step failure (assemble
-        # skipped → outcome empty), i.e. anything that isn't a clean post/skip.
-        if: always() && steps.assemble.outputs.outcome != 'post' && steps.assemble.outputs.outcome != 'skip'
+        # Fires on validate/assemble failure AND on a Claude-step failure, i.e. anything other than clean post or skip.
+        if: always() && steps.validate.outputs.outcome != 'skip' && steps.assemble.outputs.outcome != 'post'
         uses: actions/upload-artifact@v4
         with:
           name: blog-drip-salvage-${{ github.run_id }}
           path: |
             .drip/**
             blog/posts/**
+            content/uncensored/**
+            docs/guides/**
+            docs/docs.json
           if-no-files-found: ignore
           retention-days: 14
 
@@ -312,10 +389,10 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          DRIP_OUTCOME: ${{ steps.assemble.outputs.outcome }}
+          DRIP_OUTCOME: ${{ steps.assemble.outputs.outcome || steps.validate.outputs.outcome }}
           DRIP_PR_URL: ${{ steps.assemble.outputs.pr_url }}
-          DRIP_ALSO_EDITED: ${{ steps.assemble.outputs.also_edited }}
-          DRIP_RUNWAY: ${{ steps.assemble.outputs.runway }}
+          DRIP_ALSO_EDITED: ${{ steps.validate.outputs.also_edited }}
+          DRIP_RUNWAY: ${{ steps.validate.outputs.runway }}
           DRIP_SALVAGE_URL: ${{ steps.salvage.outputs.artifact-url }}
           DRIP_COST: ${{ steps.usage.outputs.cost }}
           DRIP_TURNS: ${{ steps.usage.outputs.turns }}
