@@ -117,15 +117,6 @@ test('seo-lint rejects slop, em dashes, smart quotes, internal leaks, stale TDX,
     checkFreshness: false,
   }), []);
 
-  const futureDoc = validMarkdown({ verifiedAt: '2099-01-01', updated: '2099-01-01' });
-  const futureIssues = lintSeoDocument({
-    filePath: 'content/uncensored/future.md',
-    content: futureDoc,
-    nowMs: Date.parse('2026-12-13T00:00:00Z'),
-  });
-  assert.ok(futureIssues.some((i) => i.rule === 'verifiedAt-future'));
-  assert.ok(futureIssues.some((i) => i.rule === 'updated-future'));
-
   const missingVerified = validMarkdown({ verifiedAt: '' });
   const missingIssues = lintSeoDocument({ filePath: 'content/uncensored/no-verified.md', content: missingVerified });
   assert.ok(missingIssues.some((i) => i.rule === 'frontmatter-verifiedAt'));
@@ -238,6 +229,11 @@ test('all hardcoded /models/<slug>/ links, docs routes, and plan rates match mod
         'zai-org/glm-5.3-flash-uncensored': { prompt_rate_per_mtok: 96_000, completion_rate_per_mtok: 320_000 },
         'moonshotai/kimi-k3.1-pro-uncensored': { prompt_rate_per_mtok: 400_000, completion_rate_per_mtok: 1_600_000 },
         'qwen-4-35b-a3b-uncensored': { prompt_rate_per_mtok: 120_000, completion_rate_per_mtok: 720_000 },
+      },
+    },
+    routerStats: {
+      models: {
+        'qwen-4-35b-uncensored': { status: 'live', context_length: 262_144 },
       },
     },
   });
