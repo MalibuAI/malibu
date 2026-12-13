@@ -33,10 +33,19 @@ export function buildAffiliateSeoSnippets(rawCode, { plans = WHOLESALE_TIERS, ca
   const pricingFeedUrl = `${SITE}/pricing-index.json`;
   const freeQuotaFormatted = FREE_DAILY_TOKENS.toLocaleString('en-US');
 
-  const featuredPoolModel = (Array.isArray(catalog) ? catalog : []).find((m) => m && m.kind === 'uncensored')?.name || '';
-  const publicPlans = (Array.isArray(plans) ? plans : []).filter((t) => PUBLIC_PLAN_NAMES.has(t?.name) && Number.isFinite(t.priceUsd));
+  const featuredPoolModel =
+    (Array.isArray(catalog) ? catalog : []).find(
+      (m) =>
+        m &&
+        m.kind === 'uncensored' &&
+        !String(m.slug || '').endsWith('-tee') &&
+        !/\btee\b/i.test(String(m.name || '')),
+    )?.name || '';
+  const publicPlans = (Array.isArray(plans) ? plans : []).filter(
+    (t) => PUBLIC_PLAN_NAMES.has(t?.name) && Number.isFinite(t.priceUsd),
+  );
 
-  const htmlBadge = `<a href="${escapeAttrHtml(uncensoredUrl)}" target="_blank" rel="sponsored noopener noreferrer">Run Uncensored AI Models on Malibu (${freeQuotaFormatted} free tokens/day)</a>`;
+  const htmlBadge = `<a href="${escapeAttrHtml(uncensoredUrl)}" target="_blank" rel="sponsored noopener noreferrer">Run Uncensored AI Models on Malibu (${freeQuotaFormatted} free daily tokens on eligible pool models)</a>`;
 
   const lines = [
     `Compare uncensored open-weight models and hardware TEE routes on [Malibu Uncensored AI](${uncensoredUrl}):`,
@@ -48,7 +57,16 @@ export function buildAffiliateSeoSnippets(rawCode, { plans = WHOLESALE_TIERS, ca
   if (publicPlans.length) {
     const minPlanUsd = Math.min(...publicPlans.map((t) => t.priceUsd));
     const maxPlanUsd = Math.max(...publicPlans.map((t) => t.priceUsd));
-    lines.push(`- **Malibu Plans ($${minPlanUsd} to $${maxPlanUsd}):** 100% spendable as non-expiring Base USDC universal credits ([compare plans](${plansUrl}))`);
+    const hasSpendableCopy = publicPlans.every((t) =>
+      /100% remains spendable as non-expiring universal credits/i.test(String(t.summary || '')),
+    );
+    const hasBaseUsdcCopy = publicPlans.every((t) => /Base USDC/i.test(String(t.summary || '')));
+    const creditParts = [
+      hasBaseUsdcCopy ? 'Base USDC deposit' : '',
+      hasSpendableCopy ? '100% spendable as non-expiring universal credits' : '',
+    ].filter(Boolean);
+    const planDetails = creditParts.length ? `${creditParts.join(', ')} ` : '';
+    lines.push(`- **Malibu Plans ($${minPlanUsd} to $${maxPlanUsd}):** ${planDetails}([compare plans](${plansUrl}))`);
   }
 
   lines.push(`- **Live machine price feed:** [malibu.tech/pricing-index.json](${pricingFeedUrl})`);

@@ -34,14 +34,30 @@ test('normalizeRefCode and buildAffiliateSeoSnippets derive quota/plans/models c
   assert.equal(custom.plansUrl, 'https://malibu.tech/plans/?ref=callmecsz');
   assert.equal(custom.pricingFeedUrl, 'https://malibu.tech/pricing-index.json');
   assert.match(custom.htmlBadge, /rel="sponsored noopener noreferrer"/);
+  assert.match(custom.htmlBadge, /eligible pool models/);
   assert.ok(custom.htmlBadge.includes(FREE_DAILY_TOKENS.toLocaleString('en-US')));
   assert.ok(custom.markdownSnippet.includes(featuredModel.name));
   assert.match(custom.markdownSnippet, /https:\/\/malibu\.tech\/models\/\?ref=callmecsz/);
   assert.match(custom.markdownSnippet, /https:\/\/malibu\.tech\/plans\/\?ref=callmecsz/);
   assert.match(custom.markdownSnippet, /https:\/\/malibu\.tech\/pricing-index\.json/);
 
+  const teeSkipped = buildAffiliateSeoSnippets('creator', {
+    catalog: [
+      { slug: 'deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek V4.1 TEE', kind: 'uncensored' },
+      { slug: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', kind: 'uncensored' },
+    ],
+  });
+  assert.doesNotMatch(teeSkipped.markdownSnippet, /including \[DeepSeek V4\.1 TEE\]/);
+  assert.match(teeSkipped.markdownSnippet, /including \[GLM 5\.3 Flash Uncensored\]/);
+
   const noPlans = buildAffiliateSeoSnippets('creator', { plans: [], catalog: [] });
   assert.doesNotMatch(noPlans.markdownSnippet, /Infinity|Malibu Plans/);
+
+  const customDenom = buildAffiliateSeoSnippets('creator', {
+    plans: [{ name: 'Starter Plan', priceUsd: 9, summary: 'Starter credits.' }],
+    catalog: [],
+  });
+  assert.doesNotMatch(customDenom.markdownSnippet, /Base USDC|non-expiring universal credits/);
 
   const fallback = buildAffiliateSeoSnippets('bad<script>');
   assert.equal(fallback.isCustom, false);
