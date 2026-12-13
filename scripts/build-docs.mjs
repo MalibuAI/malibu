@@ -10,36 +10,54 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const docsDir = join(root, 'docs');
-const distDocs = join(root, 'dist', 'docs');
-const zipPath = join(root, '.tmp-docs-export.zip');
+const SITE_ORIGIN = 'https://malibu.tech';
 
 function run(cmd, cwd = root) {
   execSync(cmd, { cwd, stdio: 'inherit' });
 }
 
-if (!existsSync(docsDir)) {
-  console.error('docs/ directory not found');
-  process.exit(1);
+const LOCAL_ORIGIN_URL_PATTERN = 'https?:\\/\\/local\\.(?::\\d+)?(?=[/"\'<\\\\\\s\\)\\]?#]|$)';
+const LOCAL_ORIGIN_ESCAPED_PATTERN = 'https?:\\\\\\/\\\\\\/local\\.(?::\\d+)?(?=[\\\\/"\'\\)\\]?#]|$)';
+
+/**
+ * Rewrites Mintlify's static exporter placeholder host (`https://local.`)
+ * in exported HTML canonicals, OG URLs, and inline metadata to the real
+ * production origin (`https://malibu.tech`).
+ */
+export function rewriteDocsLocalOrigin(html, siteOrigin = SITE_ORIGIN) {
+  const origin = String(siteOrigin || SITE_ORIGIN).replace(/\/+$/, '');
+  const escapedOrigin = origin.replace(/\//g, '\\/');
+  return String(html || '')
+    .replace(new RegExp(LOCAL_ORIGIN_URL_PATTERN, 'gi'), origin)
+    .replace(new RegExp(LOCAL_ORIGIN_ESCAPED_PATTERN, 'gi'), escapedOrigin);
 }
 
-console.log('Exporting Mintlify docs with --base-path /docs...');
-run(`npx --yes mintlify@4.3.161 export --base-path /docs --output ${JSON.stringify(zipPath)}`, docsDir);
+function rewriteExportedHtmlOrigins(dir, siteOrigin = SITE_ORIGIN) {
+  for (const name of readdirSync(dir)) {
+    const fullPath = join(dir, name);
+    if (statSync(fullPath).isDirectory()) {
+      rewriteExportedHtmlOrigins(fullPath, siteOrigin);
+      continue;
+    }
+    if (!name.endsWith('.html')) continue;
+    const raw = readFileSync(fullPath, 'utf8');
+    const updated = rewriteDocsLocalOrigin(raw, siteOrigin);
+    if (updated !== raw) {
+      writeFileSync(fullPath, updated);
+    }
+  }
+}
 
-rmSync(distDocs, { recursive: true, force: true });
-mkdirSync(distDocs, { recursive: true });
-run(`unzip -q ${JSON.stringify(zipPath)} -d ${JSON.stringify(distDocs)}`);
-rmSync(zipPath, { force: true });
-
-function assertBasePathExport(dir) {
+export function assertBasePathExport(dir) {
   const requiredPages = [
     join(dir, 'getting-started', 'introduction', 'index.html'),
     join(dir, 'network', 'metering-and-billing', 'index.html'),
@@ -63,6 +81,8 @@ function assertBasePathExport(dir) {
   const badPatterns = [
     /\/docs\/docs\//,
     /\/docs\/v1\/(?:chat\/completions|responses|messages)/,
+    new RegExp(LOCAL_ORIGIN_URL_PATTERN, 'i'),
+    new RegExp(LOCAL_ORIGIN_ESCAPED_PATTERN, 'i'),
   ];
   function scanHtml(currentDir) {
     for (const name of readdirSync(currentDir)) {
@@ -84,45 +104,72 @@ function assertBasePathExport(dir) {
   scanHtml(dir);
 }
 
-assertBasePathExport(distDocs);
+function main() {
+  const docsDir = join(root, 'docs');
+  const distDocs = join(root, 'dist', 'docs');
+  const zipPath = join(root, '.tmp-docs-export.zip');
 
-const llmsPath = join(distDocs, 'llms.txt');
-const llmsEntries = [
-  '# Malibu Docs',
-  '',
-  '## Narrative',
-  '- [Litepaper](/docs/litepaper): Why Malibu exists — vision with live/planned labels',
-  '',
-  '## Ledger',
-  '- [Network status](/docs/status): Shipped vs planned ledger',
-  '- [Roadmap](/docs/roadmap): Protocol milestones',
-  '- [Changelog](/docs/changelog): API and docs changes',
-  '',
-  '## Evidence (claim validation)',
-  '- [Benchmarks & methodology](/docs/network/benchmarks-and-methodology): PoMW evidence scope',
-  '- [Pricing comparison](/docs/guides/pricing-comparison): Buyer savings methodology',
-  '- [Economics](/docs/guides/economics): 90/10 live vs 70/12/18 planned',
-  '- [Provider economics](/docs/guides/provider-economics): Earnings assumptions',
-  '- [Threat model](/docs/network/threat-model): Adversary catalog',
-  '- [TOPLOC integration](/docs/network/toploc): Planned v1 verification',
-  '- [Glossary](/docs/network/glossary): Term definitions',
-  '',
-  '## Reference',
-  '- [Getting started](/docs/getting-started/introduction)',
-  '- [Agent-readable onboarding](/docs/getting-started/agent-onboarding): skill at https://get.malibu.tech/skill.md',
-  '- [Security & trust model](/docs/network/security)',
-  '- [API reference](/docs/api/chat-completions)',
-].join('\n');
-
-if (existsSync(llmsPath)) {
-  const llms = readFileSync(llmsPath, 'utf8');
-  if (!llms.includes('Benchmarks & methodology')) {
-    writeFileSync(llmsPath, llms.trimEnd() + '\n\n' + llmsEntries.split('\n').slice(2).join('\n') + '\n');
-    console.log('Patched llms.txt with ledger and evidence pages');
+  if (!existsSync(docsDir)) {
+    console.error('docs/ directory not found');
+    process.exit(1);
   }
-} else {
-  writeFileSync(llmsPath, llmsEntries + '\n');
-  console.log('Generated llms.txt with ledger and evidence pages');
+
+  console.log('Exporting Mintlify docs with --base-path /docs...');
+  run(`npx --yes mintlify@4.3.161 export --base-path /docs --output ${JSON.stringify(zipPath)}`, docsDir);
+
+  rmSync(distDocs, { recursive: true, force: true });
+  mkdirSync(distDocs, { recursive: true });
+  run(`unzip -q ${JSON.stringify(zipPath)} -d ${JSON.stringify(distDocs)}`);
+  rmSync(zipPath, { force: true });
+
+  rewriteExportedHtmlOrigins(distDocs, SITE_ORIGIN);
+  assertBasePathExport(distDocs);
+
+  const llmsPath = join(distDocs, 'llms.txt');
+  const llmsEntries = [
+    '# Malibu Docs',
+    '',
+    '## Narrative',
+    '- [Litepaper](/docs/litepaper): Why Malibu exists — vision with live/planned labels',
+    '',
+    '## Ledger',
+    '- [Network status](/docs/status): Shipped vs planned ledger',
+    '- [Roadmap](/docs/roadmap): Protocol milestones',
+    '- [Changelog](/docs/changelog): API and docs changes',
+    '',
+    '## Evidence (claim validation)',
+    '- [Benchmarks & methodology](/docs/network/benchmarks-and-methodology): PoMW evidence scope',
+    '- [Pricing comparison](/docs/guides/pricing-comparison): Buyer savings methodology',
+    '- [Economics](/docs/guides/economics): 90/10 live vs 70/12/18 planned',
+    '- [Provider economics](/docs/guides/provider-economics): Earnings assumptions',
+    '- [Threat model](/docs/network/threat-model): Adversary catalog',
+    '- [TOPLOC integration](/docs/network/toploc): Planned v1 verification',
+    '- [Glossary](/docs/network/glossary): Term definitions',
+    '',
+    '## Reference',
+    '- [Getting started](/docs/getting-started/introduction)',
+    '- [Agent-readable onboarding](/docs/getting-started/agent-onboarding): skill at https://get.malibu.tech/skill.md',
+    '- [Security & trust model](/docs/network/security)',
+    '- [API reference](/docs/api/chat-completions)',
+  ].join('\n');
+
+  if (existsSync(llmsPath)) {
+    const llms = readFileSync(llmsPath, 'utf8');
+    if (!llms.includes('Benchmarks & methodology')) {
+      writeFileSync(llmsPath, llms.trimEnd() + '\n\n' + llmsEntries.split('\n').slice(2).join('\n') + '\n');
+      console.log('Patched llms.txt with ledger and evidence pages');
+    }
+  } else {
+    writeFileSync(llmsPath, llmsEntries + '\n');
+    console.log('Generated llms.txt with ledger and evidence pages');
+  }
+
+  console.log(`Docs built at ${distDocs}`);
 }
 
-console.log(`Docs built at ${distDocs}`);
+if (
+  process.argv[1]
+  && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))
+) {
+  main();
+}

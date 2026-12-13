@@ -145,7 +145,7 @@ export function buildModelFaqs(item) {
 
   const quotaAnswer = item.source === 'apple_silicon'
     ? `New accounts receive 1,000,000 free tokens per day (UTC reset, no card required) on available Apple Silicon pool models, plus prepaid Pay-As-You-Go balances funded with Base USDC or x402 pay-per-request.`
-    : `Call ${item.name} immediately with prepaid USD credits funded via Base USDC (zero gas via EIP-3009), Stripe card top-up, or pay-per-request over x402 at ${API_BASE_URL}.`;
+    : `Call ${item.name} immediately with prepaid USD credits funded via Base USDC (zero gas via EIP-3009) or pay-per-request over x402 at ${API_BASE_URL}.`;
 
   const uncensoredAnswer = item.kind === 'uncensored'
     ? `${item.name} is an uncensored open-weight build (${item.id}) listed for coding, security research, creative writing, and direct instruction-following without unnecessary corporate assistant refusals.`
@@ -530,12 +530,14 @@ export function renderModelMarkdown(item, generatedAt = new Date().toISOString()
  */
 export function renderLlmsFullTxt(models, generatedAt = new Date().toISOString()) {
   const active = models.filter((m) => !m.noindex);
+  const onlineRoutes = models.filter((m) => m.status !== 'off').length;
   const headerLines = [
     '# Malibu (Full Catalog & Reference)',
     '',
     '> Uncensored and frontier AI router at https://api.malibu.tech/v1 (OpenAI & Anthropic compatible). 1,000,000 free tokens/day on available Apple Silicon pool models (no card required), hardware-attested Intel TDX / NVIDIA TEE private routes, and Base USDC / x402 prepaid billing.',
     '',
     `Generated: ${generatedAt}`,
+    `Catalog Summary: ${active.length} indexed model pages (${onlineRoutes} active routes) out of ${models.length} total listed SKUs (offline SKUs remain queryable in pricing-index.json / model-health.json).`,
     '',
     '## Core Endpoints & Feeds',
     '- Base URL (OpenAI SDK): `https://api.malibu.tech/v1`',

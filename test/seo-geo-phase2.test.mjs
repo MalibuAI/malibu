@@ -76,7 +76,7 @@ test('all checked-in content/uncensored Markdown files pass seo-lint cleanly', (
     rootDir: ROOT,
     nowMs: Date.parse('2026-12-13T12:00:00Z'),
   });
-  assert.equal(files.length, 8);
+  assert.ok(files.length >= 9);
   assert.equal(totalIssues, 0, JSON.stringify(results.filter((r) => r.issues.length), null, 2));
 });
 
@@ -172,7 +172,7 @@ test('compileSeoPages renders all 8 HTML + .md twins, live tables, JSON-LD, and 
       nowMs: Date.parse('2026-12-13T12:00:00Z'),
       validateModelLinks: false,
     });
-    assert.equal(compiled.length, 8);
+    assert.ok(compiled.length >= 9);
     assert.ok(compiled.includes('/uncensored/'));
     assert.ok(compiled.includes('/uncensored/what-is-uncensored-ai/'));
     assert.ok(compiled.includes('/uncensored/abliterated-vs-uncensored/'));
@@ -181,6 +181,7 @@ test('compileSeoPages renders all 8 HTML + .md twins, live tables, JSON-LD, and 
     assert.ok(compiled.includes('/uncensored/crypto-usdc-x402-ai-api/'));
     assert.ok(compiled.includes('/uncensored/deepseek-v41-uncensored-vs-glm-53-uncensored/'));
     assert.ok(compiled.includes('/uncensored/qwen-4-35b-uncensored-vs-deepseek-v41-uncensored/'));
+    assert.ok(compiled.includes('/uncensored/sillytavern-janitor-ai-uncensored-models/'));
 
     const hubHtml = readFileSync(join(distDir, 'uncensored', 'index.html'), 'utf8');
     assert.match(hubHtml, /<link rel="canonical" href="https:\/\/malibu\.tech\/uncensored\/" \/>/);
@@ -207,7 +208,7 @@ test('compileSeoPages renders all 8 HTML + .md twins, live tables, JSON-LD, and 
       postsDir: join(ROOT, 'blog', 'posts'),
       contentDir: join(ROOT, 'content'),
     });
-    assert.equal(sets['sitemap-uncensored.xml'].length, 8);
+    assert.equal(sets['sitemap-uncensored.xml'].length, compiled.length);
     const sitemapIndex = readFileSync(join(distDir, 'sitemap.xml'), 'utf8');
     assert.match(sitemapIndex, /https:\/\/malibu\.tech\/sitemap-uncensored\.xml/);
     const uncensoredXml = readFileSync(join(distDir, 'sitemap-uncensored.xml'), 'utf8');

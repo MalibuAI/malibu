@@ -98,8 +98,15 @@ function collectDocsRoutes(docsDir) {
   return routes.sort();
 }
 
+function parseHtmlDateModified(htmlPath) {
+  if (!existsSync(htmlPath)) return null;
+  const raw = readFileSync(htmlPath, 'utf8');
+  return raw.match(/"dateModified"\s*:\s*"(\d{4}-\d{2}-\d{2})"/)?.[1] || null;
+}
+
 /**
  * Discovers all indexable URLs across dist/ and returns named sitemap entries.
+ * Only attaches <lastmod> where a real source date exists (never synthetic build dates).
  */
 export function buildSitemapSets({ distDir, postsDir, contentDir }) {
   const core = CORE_ROUTES.map((route) => ({ loc: `${SITE}${route}` }));
@@ -114,7 +121,13 @@ export function buildSitemapSets({ distDir, postsDir, contentDir }) {
   }
 
   const vsSlugs = collectDirHtmlSlugs(join(distDir, 'vs'));
-  const vs = vsSlugs.map((slug) => ({ loc: `${SITE}/vs/${encodeURIComponent(slug)}/` }));
+  const vs = vsSlugs.map((slug) => {
+    const lastmod = parseHtmlDateModified(join(distDir, 'vs', slug, 'index.html'));
+    return {
+      loc: `${SITE}/vs/${encodeURIComponent(slug)}/`,
+      ...(lastmod ? { lastmod } : {}),
+    };
+  });
 
   const blogDir = join(distDir, 'blog');
   const blogSlugs = collectDirHtmlSlugs(blogDir, new Set(['posts']));

@@ -1,6 +1,6 @@
 import { MODEL_CATALOG } from './models-data.mjs';
 import { FREE_DAILY_TOKENS, WHOLESALE_TIERS } from './plans-data.mjs';
-import { REFERRAL_WINDOW_DAYS, normalizeReferralSlug } from './referral-attribution.mjs';
+import { normalizeReferralSlug } from './referral-attribution.mjs';
 
 const SITE = 'https://malibu.tech';
 const PUBLIC_PLAN_NAMES = new Set(['Starter Plan', 'Builder Plan', 'Pro Plan', 'Max Plan']);
@@ -35,7 +35,7 @@ export function pickFeaturedPoolModel(catalog = MODEL_CATALOG) {
 export function buildAffiliateSeoSnippets(rawCode, { plans = WHOLESALE_TIERS, catalog = MODEL_CATALOG } = {}) {
   const cleanCode = normalizeRefCode(rawCode);
   const handle = cleanCode || 'your-handle';
-  const refQuery = `?ref=${encodeURIComponent(handle)}`;
+  const refQuery = cleanCode ? `?ref=${encodeURIComponent(cleanCode)}` : '';
   const uncensoredUrl = `${SITE}/uncensored/${refQuery}`;
   const modelsUrl = `${SITE}/models/${refQuery}`;
   const plansUrl = `${SITE}/plans/${refQuery}`;
@@ -43,7 +43,10 @@ export function buildAffiliateSeoSnippets(rawCode, { plans = WHOLESALE_TIERS, ca
   const pricingFeedUrl = `${SITE}/pricing-index.json`;
   const freeQuotaFormatted = FREE_DAILY_TOKENS.toLocaleString('en-US');
 
-  const featuredPoolModel = pickFeaturedPoolModel(catalog)?.name || '';
+  const featuredPoolModel = pickFeaturedPoolModel(catalog);
+  const featuredModelUrl = featuredPoolModel?.slug
+    ? `${SITE}/models/${encodeURIComponent(featuredPoolModel.slug)}/${refQuery}`
+    : modelsUrl;
   const publicPlans = (Array.isArray(plans) ? plans : []).filter(
     (t) => PUBLIC_PLAN_NAMES.has(t?.name) && Number.isFinite(t.priceUsd),
   );
@@ -53,7 +56,7 @@ export function buildAffiliateSeoSnippets(rawCode, { plans = WHOLESALE_TIERS, ca
   const lines = [
     `Compare uncensored open-weight models and hardware TEE routes on [Malibu Uncensored AI](${uncensoredUrl}):`,
     '',
-    `- **Free daily API quota (${REFERRAL_WINDOW_DAYS}-day first-touch attribution):** ${freeQuotaFormatted} tokens/day on eligible Apple Silicon pool models${featuredPoolModel ? ` including [${featuredPoolModel}](${modelsUrl})` : ''}`,
+    `- **Free daily API quota:** ${freeQuotaFormatted} tokens/day on eligible Apple Silicon pool models${featuredPoolModel ? ` including [${featuredPoolModel.name}](${featuredModelUrl})` : ''}`,
     `- **Dedicated uncensored & hardware TEE routes (separate pricing):** [Browse live uncensored and Intel TDX TEE SKUs](${modelsUrl}) ([inspect verification](${verifyUrl}))`,
   ];
 
