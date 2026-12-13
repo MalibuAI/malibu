@@ -152,13 +152,14 @@ test('console/api.js and console/views/balance.js wire dedicated Base HD address
   assert.match(balSrc, /isBaseHDRailEnabled\(lastBalance\)/);
   assert.match(balSrc, /rail: DEPOSIT_RAIL_BASE, mode: 'address', omitAmount: true/);
   assert.match(balSrc, /intentId: useDedicated \? '' : \(activeAddressIntent\?\.id \|\| ''\)/);
-  assert.match(balSrc, /baseIntentAttempted/);
+  assert.match(balSrc, /baseIntentLastAttemptMs/);
+  assert.match(balSrc, /baseIntentError/);
   assert.match(balSrc, /paintBaseDepositAddressBox/);
 
   const apiKeyDoc = fs.readFileSync(path.join(rootDir, 'docs/getting-started/api-key.mdx'), 'utf8');
   assert.match(apiKeyDoc, /dedicated Base USDC deposit address/);
   const paymentsDoc = fs.readFileSync(path.join(rootDir, 'docs/guides/payments.mdx'), 'utf8');
-  assert.match(paymentsDoc, /dedicated Base USDC deposit address/);
+  assert.match(paymentsDoc, /dedicated Base deposit address/);
   const billingDoc = fs.readFileSync(path.join(rootDir, 'docs/network/metering-and-billing.mdx'), 'utf8');
   assert.match(billingDoc, /dedicated per-account Base deposit address/);
 });

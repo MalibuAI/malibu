@@ -560,6 +560,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   let lastPlan = null;
   let lastUsage = null;
   let activeAddressIntent = null;
+  let baseIntentLoading = false;
+  let baseIntentError = '';
+  let baseIntentLastAttemptMs = 0;
   let activeDepositRail = DEPOSIT_RAIL_BASE;
   let tronIntent = null;
   let tronIntentLoading = false;
@@ -822,7 +825,8 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     if (
       el('ack-base')?.checked
       && isBaseHDRailEnabled(b)
-      && !baseIntentAttempted
+      && !baseIntentLoading
+      && (baseIntentLastAttemptMs === 0 || Date.now() - baseIntentLastAttemptMs > 15000)
       && !resolveBaseDepositAddressDisplay(b, activeAddressIntent).ready
     ) {
       ensureBaseAddressIntent();
@@ -932,9 +936,6 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     }
   }
 
-  let baseIntentLoading = false;
-  let baseIntentAttempted = false;
-
   function paintBaseDepositAddressBox(balance = lastBalance, intent = activeAddressIntent) {
     const view = resolveBaseDepositAddressDisplay(balance, intent);
     const addrEl = el('deposit-address');
@@ -943,6 +944,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     const hintEl = el('quote-hint');
     const warnCopyEl = el('base-warning-copy');
     const lblEl = el('deposit-addr-label');
+    const acked = Boolean(el('ack-base')?.checked);
 
     if (lblEl) {
       lblEl.textContent = view.dedicated ? 'Your dedicated deposit address · Base' : 'Your deposit address · Base';
@@ -960,9 +962,15 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       if (view.ready) {
         addrEl.textContent = view.address;
       } else if (view.dedicated) {
-        addrEl.textContent = baseIntentLoading
-          ? 'Preparing your dedicated deposit address…'
-          : 'Dedicated address is loading…';
+        if (baseIntentLoading) {
+          addrEl.textContent = 'Preparing your dedicated deposit address…';
+        } else if (!acked) {
+          addrEl.textContent = 'Check the box above to reveal your dedicated deposit address';
+        } else if (baseIntentError) {
+          addrEl.textContent = 'Address unavailable right now; re-check above to retry';
+        } else {
+          addrEl.textContent = 'Preparing your dedicated deposit address…';
+        }
       } else {
         addrEl.textContent = 'Unavailable: check RPC or deposit config';
       }
@@ -974,11 +982,15 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         : '';
     }
     if (hintEl) {
-      const hint = formatBaseDepositHint(balance, intent, esc);
-      if (hint.isHtml) {
-        hintEl.innerHTML = hint.content;
+      if (!view.ready && view.dedicated && baseIntentError) {
+        hintEl.textContent = baseIntentError;
       } else {
-        hintEl.textContent = hint.content;
+        const hint = formatBaseDepositHint(balance, intent, esc);
+        if (hint.isHtml) {
+          hintEl.innerHTML = hint.content;
+        } else {
+          hintEl.textContent = hint.content;
+        }
       }
     }
   }
@@ -986,12 +998,14 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   async function ensureBaseAddressIntent() {
     const preResolved = resolveBaseDepositAddressDisplay(lastBalance, activeAddressIntent);
     if (preResolved.dedicated && preResolved.ready) {
+      baseIntentError = '';
       paintBaseDepositAddressBox(lastBalance, activeAddressIntent);
       return activeAddressIntent;
     }
     if (baseIntentLoading) return activeAddressIntent;
     baseIntentLoading = true;
-    baseIntentAttempted = true;
+    baseIntentError = '';
+    baseIntentLastAttemptMs = Date.now();
     try {
       const useDedicated = isBaseHDRailEnabled(lastBalance);
       paintBaseDepositAddressBox(lastBalance, activeAddressIntent);
@@ -1005,8 +1019,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       paintBaseDepositAddressBox(lastBalance, intent);
       return intent;
     } catch (err) {
-      if (!closed && el('quote-hint')) {
-        el('quote-hint').textContent = err?.message || 'Send USDC on Base network only.';
+      if (!closed) {
+        baseIntentError = err?.message || 'Could not load Base deposit address.';
+        paintBaseDepositAddressBox(lastBalance, activeAddressIntent);
       }
       return null;
     } finally {
@@ -1430,7 +1445,8 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     const checked = e.target.checked;
     el('deposit-box').hidden = !checked;
     if (!checked) return;
-    baseIntentAttempted = false;
+    baseIntentError = '';
+    baseIntentLastAttemptMs = 0;
     await ensureBaseAddressIntent();
   });
 

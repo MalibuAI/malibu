@@ -117,7 +117,7 @@ curl -s https://api.malibu.tech/v1/rate-card
 
 To pay as you go beyond the free tier:
 
-* **Base USDC deposits and withdrawals:** Connect a wallet or reveal your dedicated Base USDC deposit address on the [console balance](https://malibu.tech/console/?view=balance) page to send any USDC amount at or above the displayed minimum directly from Coinbase, another exchange, or a personal wallet. Unused prepaid balances can be withdrawn back to your wallet on Base. Card checkout is not live.
+* **Base USDC deposits and withdrawals:** Connect a wallet or open the Base deposit address on the [console balance](https://malibu.tech/console/?view=balance) page (where enabled, accounts receive a dedicated Base USDC deposit address that accepts any USDC amount at or above the displayed minimum from Coinbase, another exchange, or a personal wallet; otherwise follow the exact deposit instructions shown in Console). Unused prepaid balances can be withdrawn back to your wallet on Base. Card checkout is not live.
 * **Programmatic x402 top-ups:** Any x402 client can fund an account over HTTP:
   * `POST /v1/balance/account` issues an API key without signing in. Save it, since it is the only credential for that balance.
   * `POST /v1/balance/topup?amount=5` returns `402` with x402 payment terms. Resend the request with the signed payment in `PAYMENT-SIGNATURE`.
