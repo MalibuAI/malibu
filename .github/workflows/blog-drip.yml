@@ -1,36 +1,28 @@
-# Automated SEO blog "content drip" (PSEO Phase 3).
+# Automated SEO content "drip" (PSEO Phase 3).
 #
-# Runs Claude Code on a schedule to draft ONE excellent post, then the workflow
-# deterministically lints, builds (a gate), opens a DRAFT pull request (never
-# merges), and notifies Telegram. Claude does the creative work only.
+# Calls the Malibu Chat Completions API directly via scripts/blog-drip-generate.mjs
+# using an inference-scoped MALIBU_API_KEY, then deterministically lints, builds,
+# opens a DRAFT pull request (never merges), and notifies Telegram.
 #
-# STRUCTURE: a light `preflight` job checks the key (and sends the dormant alert),
-# and the heavy `drip` job runs only when configured — so harden-runner, npm ci,
-# and the paid Claude step never run on a dormant scheduled trigger. A separate
+# STRUCTURE: a light `preflight` job checks MALIBU_API_KEY (and sends the dormant
+# alert if missing), and the `drip` job runs only when configured — so harden-runner,
+# npm ci, and inference calls never run on a dormant scheduled trigger. A separate
 # blog-drip-liveness.yml weekly-checks that the drip is still running at all.
 #
 # SECURITY BOUNDARY:
-#   - The Claude step receives ONLY anthropic_api_key. It is given NO GitHub
-#     token, and checkout uses persist-credentials:false, so the model's Bash
-#     has no credentials to push or open a PR. The deterministic "Assemble" step
-#     authenticates separately to publish.
+#   - The generator step receives ONLY MALIBU_API_KEY (inference-scoped). It gets NO
+#     GitHub token, no shell/network agent tools, and checkout uses persist-credentials:false.
+#     The deterministic "Assemble" step re-authenticates separately to publish.
 #   - The Telegram token is exposed only to the notify steps.
-#   - Egress is MONITORED by harden-runner (audit mode) for tamper/exfil
-#     visibility. RESIDUAL: the Claude step must hold ANTHROPIC_API_KEY and has
-#     Bash + WebFetch over untrusted web content. MITIGATE: use a DEDICATED,
-#     low-budget Anthropic key with billing alerts, and rotate on suspicion.
+#   - Egress is MONITORED by harden-runner (audit mode) for tamper/exfil visibility.
 #
-# REQUIRED repository secrets (Settings → Secrets and variables → Actions):
-#   ANTHROPIC_API_KEY   dedicated low-budget Claude key
+# REQUIRED repository secrets (Settings -> Secrets and variables -> Actions):
+#   MALIBU_API_KEY      inference-scoped Malibu API key (https://api.malibu.tech)
 #   TELEGRAM_BOT_TOKEN  from @BotFather
 #   TELEGRAM_CHAT_ID    the chat/channel to notify
 # OPTIONAL:
 #   DRIP_PAT            fine-grained PAT (contents+PR write) so CI runs on the
 #                       drip's PRs (default GITHUB_TOKEN PRs don't trigger CI).
-#
-# Until ANTHROPIC_API_KEY is set, scheduled runs are a green no-op. First: set
-# secrets → run manually with "test_notify" checked → a full manual run → then
-# trust the schedule.
 
 name: Blog content drip
 
@@ -56,6 +48,10 @@ on:
           - blog
           - uncensored
           - guide
+      model:
+        description: "Optional Malibu model ID override"
+        type: string
+        default: ""
 
 permissions:
   contents: read # least privilege for test-notify/preflight (checkout only); drip elevates below
@@ -93,7 +89,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       go: ${{ steps.pre.outputs.go }}
-      use_malibu: ${{ steps.pre.outputs.use_malibu }}
       model: ${{ steps.pre.outputs.model }}
     steps:
       - uses: actions/checkout@v4
@@ -105,16 +100,22 @@ jobs:
       - name: Preflight
         id: pre
         env:
-          KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           MALIBU_KEY: ${{ secrets.MALIBU_API_KEY }}
+          INPUT_MODEL: ${{ github.event_name == 'workflow_dispatch' && inputs.model || '' }}
         run: |
-          if [ -n "${KEY:-}" ]; then
-            echo "go=true" >> "$GITHUB_OUTPUT"
-            echo "use_malibu=false" >> "$GITHUB_OUTPUT"
-            # Built-in Claude Code CLI alias for latest Opus on api.anthropic.com.
-            echo "model=opus" >> "$GITHUB_OUTPUT"
-          elif [ -n "${MALIBU_KEY:-}" ]; then
-            echo "Using MALIBU_API_KEY via https://api.malibu.tech for blog drip." >&2
+          if [ -z "${MALIBU_KEY:-}" ]; then
+            echo "MALIBU_API_KEY is not set — blog drip is dormant." >&2
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            echo "model=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -n "${INPUT_MODEL:-}" ]; then
+            if [[ ! "$INPUT_MODEL" =~ ^[A-Za-z0-9._:-]+$ ]]; then
+              echo "Invalid input model identifier." >&2
+              exit 1
+            fi
+            MALIBU_MODEL="$INPUT_MODEL"
+          else
             MALIBU_MODEL=$(node -e '
               fetch("https://api.malibu.tech/v1/models", { signal: AbortSignal.timeout(8000) })
                 .then((r) => {
@@ -124,29 +125,22 @@ jobs:
                 .then((j) => {
                   const ids = (j.data || [])
                     .map((m) => m && m.id)
-                    .filter((s) => typeof s === "string" && /^[A-Za-z0-9._:-]+$/.test(s))
-                    .sort();
-                  const sonnet = ids.filter((s) => /sonnet/i.test(s) && !/-tee$/i.test(s));
-                  const opus = ids.filter((s) => /opus/i.test(s) && !/-tee$/i.test(s));
-                  const id = sonnet[sonnet.length - 1] || opus[opus.length - 1];
-                  if (!id) process.exit(1);
-                  process.stdout.write(id);
+                    .filter((s) => typeof s === "string" && /^[A-Za-z0-9._:-]+$/.test(s));
+                  const preferred = ["deepseek-v4.1-flash", "glm-5.3-flash", "deepseek-v4.1-flash-uncensored"];
+                  const pick = preferred.find((p) => ids.includes(p)) || ids.sort()[0];
+                  if (!pick) process.exit(1);
+                  process.stdout.write(pick);
                 })
                 .catch(() => process.exit(1));
             ') || { echo "Failed to resolve live model from /v1/models." >&2; exit 1; }
-            if [[ ! "$MALIBU_MODEL" =~ ^[A-Za-z0-9._:-]+$ ]]; then
-              echo "Invalid model id from /v1/models." >&2
-              exit 1
-            fi
-            echo "go=true" >> "$GITHUB_OUTPUT"
-            echo "use_malibu=true" >> "$GITHUB_OUTPUT"
-            echo "model=${MALIBU_MODEL}" >> "$GITHUB_OUTPUT"
-          else
-            echo "Neither ANTHROPIC_API_KEY nor MALIBU_API_KEY is set — blog drip is dormant." >&2
-            echo "go=false" >> "$GITHUB_OUTPUT"
-            echo "use_malibu=false" >> "$GITHUB_OUTPUT"
-            echo "model=" >> "$GITHUB_OUTPUT"
           fi
+          if [[ ! "$MALIBU_MODEL" =~ ^[A-Za-z0-9._:-]+$ ]]; then
+            echo "Invalid model id from /v1/models." >&2
+            exit 1
+          fi
+          echo "Using MALIBU_API_KEY via https://api.malibu.tech with model ${MALIBU_MODEL}." >&2
+          echo "go=true" >> "$GITHUB_OUTPUT"
+          echo "model=${MALIBU_MODEL}" >> "$GITHUB_OUTPUT"
       - name: Notify dormant
         # Only when unconfigured: sends a "dormant" alert IF Telegram is set
         # (you started setup → the key is missing), silent otherwise (fresh repo).
@@ -202,37 +196,23 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run the content routine (Claude)
-        id: claude
+      - name: Run content generator (Malibu API)
+        id: generate
         if: needs.preflight.outputs.go == 'true' && needs.preflight.outputs.model != ''
-        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
         env:
-          # Claude Code CLI honors ANTHROPIC_BASE_URL from step env; both URL and key
-          # derive from the single use_malibu output so credentials cannot mix across hosts.
-          ANTHROPIC_BASE_URL: ${{ needs.preflight.outputs.use_malibu == 'true' && 'https://api.malibu.tech' || 'https://api.anthropic.com' }}
-        with:
-          # NO github_token on purpose — the model must not be able to publish.
+          # NO github_token on purpose — the generator must not be able to publish.
           # MALIBU_API_KEY should remain scoped to inference only.
-          anthropic_api_key: ${{ needs.preflight.outputs.use_malibu == 'true' && secrets.MALIBU_API_KEY || secrets.ANTHROPIC_API_KEY }}
-          prompt: |
-            You are the Malibu SEO content factory routine, running unattended in CI on the malibu.tech repository.
-            Active content_type: ${{ github.event_name == 'workflow_dispatch' && inputs.content_type || 'blog' }}.
-            Mode rules:
-            - If content_type is "blog": read and follow blog/drip-routine.md and blog/CLAUDE.md; write blog/posts/<slug>.md and .drip/result.json.
-            - If content_type is "uncensored": read content/uncensored/index.md and scripts/seo-lint.mjs; draft ONE high-signal technical page under content/uncensored/<slug>.md passing `npm run seo:lint` (valid verifiedAt, zero em/en dashes, zero AI slop, Malibu Plans naming, verified rate-card figures), write .drip/result.json with {"action":"post","slug":"<slug>","title":"<title>","content_type":"uncensored"} (or {"action":"skip",...}).
-            - If content_type is "guide": read docs/guides/openai-sdk.mdx and scripts/validate-docs-claims.mjs; draft ONE client or SDK integration guide under docs/guides/<slug>.mdx, register "guides/<slug>" in docs/docs.json under "Router & API", and write .drip/result.json with {"action":"post","slug":"<slug>","title":"<title>","content_type":"guide"} (or {"action":"skip",...}).
-            Strictly touch only the allowed files for the active content_type plus .drip/. Do NOT run git, open a pull request, or merge — you have no credentials to do so and the workflow handles publishing. Always finish by writing .drip/result.json.
-            ${{ (github.event_name == 'workflow_dispatch' && inputs.topic != '') && format('Operator topic hint for this run: {0}. Prefer it if it clears the quality bar, and set "topic_hint_used" in .drip/result.json to true if you used it, false if you chose a different angle.', inputs.topic) || '' }}
-          claude_args: |
-            --model "${{ needs.preflight.outputs.model }}"
-            --max-turns 50
-            --allowedTools Bash,Read,Write,Edit,Glob,Grep,WebSearch,WebFetch
+          MALIBU_API_KEY: ${{ secrets.MALIBU_API_KEY }}
+          MALIBU_MODEL: ${{ needs.preflight.outputs.model }}
+          CONTENT_TYPE: ${{ github.event_name == 'workflow_dispatch' && inputs.content_type || 'blog' }}
+          TOPIC_HINT: ${{ github.event_name == 'workflow_dispatch' && inputs.topic || '' }}
+        run: node scripts/blog-drip-generate.mjs
 
       - name: Usage telemetry
         id: usage
         if: always()
         env:
-          EXEC_FILE: ${{ steps.claude.outputs.execution_file }}
+          EXEC_FILE: .drip/usage.json
         run: node scripts/blog-drip-usage.mjs "$EXEC_FILE" >> "$GITHUB_OUTPUT"
 
       - name: Validate and build draft
@@ -398,7 +378,7 @@ jobs:
         # bleed: disable the schedule until a human fixes the cause and re-enables.
         # Gate on an actual step FAILURE (not just non-post/skip) so a cancelled run
         # can't trip it.
-        if: always() && (steps.validate.outcome == 'failure' || steps.assemble.outcome == 'failure' || steps.claude.outcome == 'failure') && steps.streak.outputs.prior_failures >= 4
+        if: always() && (steps.validate.outcome == 'failure' || steps.assemble.outcome == 'failure' || steps.generate.outcome == 'failure') && steps.streak.outputs.prior_failures >= 4
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -441,8 +421,8 @@ jobs:
           DRIP_DURATION: ${{ steps.usage.outputs.duration }}
           DRIP_PRIOR_FAILURES: ${{ steps.streak.outputs.prior_failures }}
           DRIP_DISABLED: ${{ steps.breaker.outputs.disabled }}
-          # Keep in sync with --max-turns and timeout-minutes above.
-          DRIP_MAX_TURNS: "50"
+          # Keep in sync with generator maxTurns and timeout-minutes above.
+          DRIP_MAX_TURNS: "3"
           DRIP_TIMEOUT_S: "1800"
           # Per-run cost ceiling (USD); a run at >=90% is flagged. Tune to taste.
           DRIP_MAX_COST: "2.00"

@@ -1,0 +1,228 @@
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+
+import {
+  extractJsonObject,
+  registerGuideInDocsJson,
+  runDripGeneration,
+  sanitizeTypography,
+  validateSlug,
+} from '../scripts/blog-drip-generate.mjs';
+import { lintSeoDocument } from '../scripts/seo-lint.mjs';
+import { assertSingleGuideNavAddition } from '../scripts/validate-docs-guide-diff.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+
+function makeValidUncensoredMarkdown(today = '2026-12-13') {
+  const words = Array.from({ length: 400 }, (_, i) => `token${i}`).join(' ');
+  return `---
+title: Uncensored Coding Agents Setup Guide
+description: Connect coding agents to uncensored open-weight models on api.malibu.tech with pay-as-you-go Base USDC billing.
+directAnswer: Point your OpenAI-compatible client to https://api.malibu.tech/v1 with your Malibu API key and select deepseek-v4.1-flash-uncensored or glm-5.3-flash-uncensored for coding workflows.
+updated: ${today}
+verifiedAt: ${today}
+breadcrumb: Uncensored Coding
+ctaLabel: Create free API key
+ctaHref: /console/keys/
+faq: [{"q":"Which endpoint URL do coding agents use?","a":"Set base URL to https://api.malibu.tech/v1 for OpenAI-compatible tools or https://api.malibu.tech for Anthropic SDK clients."},{"q":"Which uncensored weights fit coding tasks?","a":"DeepSeek V4.1 Flash Uncensored and GLM 5.3 Flash Uncensored cover tool calls and long context windows listed at /models/."}]
+related: [{"href":"/uncensored/","title":"Uncensored Hub","description":"Compare open weights."},{"href":"/models/","title":"Models & Pricing","description":"Live rates."}]
+---
+
+# Uncensored Coding Agents Setup Guide
+
+${words}
+
+<!--live:uncensored-table-->
+`;
+}
+
+function makeTempRepo() {
+  const dir = mkdtempSync(join(tmpdir(), 'malibu-drip-gen-'));
+  mkdirSync(join(dir, 'blog', 'posts'), { recursive: true });
+  mkdirSync(join(dir, 'content', 'uncensored'), { recursive: true });
+  mkdirSync(join(dir, 'docs', 'guides'), { recursive: true });
+  mkdirSync(join(dir, 'src', 'data'), { recursive: true });
+  writeFileSync(join(dir, 'src', 'data', 'live-snapshot.json'), JSON.stringify({
+    rateCard: {
+      rows: {
+        'deepseek-v4.1-flash': { prompt_rate_per_mtok: 42000, completion_rate_per_mtok: 175000 },
+      },
+    },
+  }));
+  writeFileSync(join(dir, 'docs', 'docs.json'), JSON.stringify({
+    navigation: {
+      groups: [
+        { group: 'Router & API', pages: ['guides/openai-sdk'] },
+      ],
+    },
+  }, null, 2));
+  return dir;
+}
+
+test('pure helpers sanitize typography, parse fenced JSON, and validate slugs cleanly', () => {
+  assert.equal(sanitizeTypography('“Hello”—world', 'uncensored'), '"Hello" - world\n');
+  assert.deepEqual(extractJsonObject('<think>plan</think>\n```json\n{"action":"skip","reason":"none"}\n```'), {
+    action: 'skip',
+    reason: 'none',
+  });
+  assert.equal(validateSlug('coding-agents-uncensored'), 'coding-agents-uncensored');
+  assert.throws(() => validateSlug('../bad'));
+  assert.throws(() => validateSlug('x'));
+});
+
+test('runDripGeneration writes uncensored draft and metadata on first pass and handles retry repair loop', async () => {
+  const repo = makeTempRepo();
+  try {
+    let calls = 0;
+    const mockFetch = async () => {
+      calls += 1;
+      const content = calls === 1
+        ? '---\ntitle: Too Short\n---\nNot enough words.\n'
+        : makeValidUncensoredMarkdown('2026-12-13');
+      return {
+        ok: true,
+        async json() {
+          return {
+            usage: { prompt_tokens: 1000, completion_tokens: 800 },
+            choices: [{
+              message: {
+                content: JSON.stringify({
+                  action: 'post',
+                  slug: 'coding-agents-uncensored-test',
+                  title: 'Uncensored Coding Agents Setup Guide',
+                  content,
+                  pr_summary: 'Adds coding agents guide.',
+                  topic_hint_used: true,
+                }),
+              },
+            }],
+          };
+        },
+      };
+    };
+
+    const { result, usage, targetPath } = await runDripGeneration({
+      root: repo,
+      apiKey: 'mp_test_key',
+      model: 'deepseek-v4.1-flash',
+      contentType: 'uncensored',
+      topicHint: 'Uncensored coding models',
+      todayIso: '2026-12-13',
+      fetchImpl: mockFetch,
+    });
+
+    assert.equal(calls, 2);
+    assert.equal(result.action, 'post');
+    assert.equal(result.slug, 'coding-agents-uncensored-test');
+    assert.equal(usage.num_turns, 2);
+    assert.ok(existsSync(targetPath));
+    assert.deepEqual(lintSeoDocument({ filePath: targetPath, content: readFileSync(targetPath, 'utf8') }), []);
+    const diskResult = JSON.parse(readFileSync(join(repo, '.drip', 'result.json'), 'utf8'));
+    assert.equal(diskResult.topic_hint_used, true);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('runDripGeneration never deletes an existing file on slug collision', async () => {
+  const repo = makeTempRepo();
+  const existingPath = join(repo, 'content', 'uncensored', 'existing-guide.md');
+  writeFileSync(existingPath, 'existing content\n');
+  try {
+    let calls = 0;
+    const { result } = await runDripGeneration({
+      root: repo,
+      apiKey: 'mp_test_key',
+      model: 'deepseek-v4.1-flash',
+      contentType: 'uncensored',
+      todayIso: '2026-12-13',
+      fetchImpl: async () => {
+        calls += 1;
+        return {
+          ok: true,
+          async json() {
+            return {
+              usage: { prompt_tokens: 100, completion_tokens: 50 },
+              choices: [{
+                message: {
+                  content: JSON.stringify({
+                    action: 'post',
+                    slug: calls === 1 ? 'existing-guide' : 'fresh-guide',
+                    title: 'Uncensored Fresh Guide Title',
+                    content: makeValidUncensoredMarkdown('2026-12-13'),
+                  }),
+                },
+              }],
+            };
+          },
+        };
+      },
+    });
+    assert.equal(result.slug, 'fresh-guide');
+    assert.equal(readFileSync(existingPath, 'utf8'), 'existing content\n');
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('runDripGeneration supports skip outcome and guide docs.json registration', async () => {
+  const repo = makeTempRepo();
+  try {
+    const skipRes = await runDripGeneration({
+      root: repo,
+      apiKey: 'mp_test_key',
+      model: 'deepseek-v4.1-flash',
+      contentType: 'blog',
+      todayIso: '2026-12-13',
+      fetchImpl: async () => ({
+        ok: true,
+        async json() {
+          return {
+            usage: { prompt_tokens: 100, completion_tokens: 20 },
+            choices: [{ message: { content: '{"action":"skip","reason":"Topic already covered."}' } }],
+          };
+        },
+      }),
+    });
+    assert.equal(skipRes.result.action, 'skip');
+
+    const origDocs = JSON.parse(readFileSync(join(repo, 'docs', 'docs.json'), 'utf8'));
+    const nextDocs = registerGuideInDocsJson(origDocs, 'cline-uncensored');
+    assertSingleGuideNavAddition(origDocs, nextDocs, 'cline-uncensored');
+
+    const guideRes = await runDripGeneration({
+      root: repo,
+      apiKey: 'mp_test_key',
+      model: 'deepseek-v4.1-flash',
+      contentType: 'guide',
+      todayIso: '2026-12-13',
+      runValidators: false,
+      fetchImpl: async () => ({
+        ok: true,
+        async json() {
+          return {
+            usage: { prompt_tokens: 500, completion_tokens: 300 },
+            choices: [{
+              message: {
+                content: JSON.stringify({
+                  action: 'post',
+                  slug: 'cline-uncensored',
+                  title: 'Using Cline with Malibu',
+                  content: '---\ntitle: Using Cline with Malibu\ndescription: Connect Cline to api.malibu.tech/v1.\nicon: terminal\n---\n\n# Using Cline with Malibu\n',
+                }),
+              },
+            }],
+          };
+        },
+      }),
+    });
+    assert.equal(guideRes.result.action, 'post');
+    assertSingleGuideNavAddition(origDocs, JSON.parse(readFileSync(join(repo, 'docs', 'docs.json'), 'utf8')), 'cline-uncensored');
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+});
