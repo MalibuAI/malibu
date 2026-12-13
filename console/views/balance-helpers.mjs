@@ -117,6 +117,23 @@ export function resolveBaseDepositAddressDisplay(balance, intent = null) {
   };
 }
 
+export function shouldAutoFetchBaseHDIntent({
+  acked = false,
+  balance = null,
+  intent = null,
+  loading = false,
+  autoAttempts = 0,
+  maxAutoAttempts = 1,
+} = {}) {
+  return (
+    Boolean(acked)
+    && !loading
+    && Number(autoAttempts) < Number(maxAutoAttempts)
+    && isBaseHDRailEnabled(balance, intent)
+    && !resolveBaseDepositAddressDisplay(balance, intent).ready
+  );
+}
+
 export function formatBaseDepositHint(balance, intent = null, escFn = escapeBalanceHtml) {
   const meta = getBaseHDMeta(balance, intent);
   if (intent?.unique_usdc && !meta.enabled) {

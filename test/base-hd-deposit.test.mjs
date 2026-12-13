@@ -15,6 +15,7 @@ import {
   getBaseHDMeta,
   isBaseHDRailEnabled,
   resolveBaseDepositAddressDisplay,
+  shouldAutoFetchBaseHDIntent,
 } from '../console/views/balance-helpers.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -152,9 +153,20 @@ test('console/api.js and console/views/balance.js wire dedicated Base HD address
   assert.match(balSrc, /isBaseHDRailEnabled\(lastBalance\)/);
   assert.match(balSrc, /rail: DEPOSIT_RAIL_BASE, mode: 'address', omitAmount: true/);
   assert.match(balSrc, /intentId: useDedicated \? '' : \(activeAddressIntent\?\.id \|\| ''\)/);
-  assert.match(balSrc, /baseIntentLastAttemptMs/);
+  assert.match(balSrc, /shouldAutoFetchBaseHDIntent/);
+  assert.match(balSrc, /baseIntentAutoAttempts/);
   assert.match(balSrc, /baseIntentError/);
   assert.match(balSrc, /paintBaseDepositAddressBox/);
+
+  // Direct unit tests for shouldAutoFetchBaseHDIntent across all combinations.
+  const enabledNoAddr = { base_hd: { enabled: true } };
+  const enabledWithAddr = { base_hd: { enabled: true, deposit_address: '0x2222222222222222222222222222222222222222' } };
+  assert.equal(shouldAutoFetchBaseHDIntent({ acked: false, balance: enabledNoAddr }), false);
+  assert.equal(shouldAutoFetchBaseHDIntent({ acked: true, balance: { deposit_address: '0x9999999999999999999999999999999999999999' } }), false);
+  assert.equal(shouldAutoFetchBaseHDIntent({ acked: true, balance: enabledNoAddr, loading: true }), false);
+  assert.equal(shouldAutoFetchBaseHDIntent({ acked: true, balance: enabledWithAddr }), false);
+  assert.equal(shouldAutoFetchBaseHDIntent({ acked: true, balance: enabledNoAddr, autoAttempts: 0 }), true);
+  assert.equal(shouldAutoFetchBaseHDIntent({ acked: true, balance: enabledNoAddr, autoAttempts: 1 }), false);
 
   const apiKeyDoc = fs.readFileSync(path.join(rootDir, 'docs/getting-started/api-key.mdx'), 'utf8');
   assert.match(apiKeyDoc, /dedicated Base USDC deposit address/);

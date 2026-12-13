@@ -75,6 +75,7 @@ import {
   renderSignedOutHtml,
   resolveBaseDepositAddressDisplay,
   resolvePlanDepositPrefill,
+  shouldAutoFetchBaseHDIntent,
   usdcToUnits,
   validateStripeTopupAmount,
 } from './balance-helpers.mjs';
@@ -562,7 +563,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   let activeAddressIntent = null;
   let baseIntentLoading = false;
   let baseIntentError = '';
-  let baseIntentLastAttemptMs = 0;
+  let baseIntentAutoAttempts = 0;
   let activeDepositRail = DEPOSIT_RAIL_BASE;
   let tronIntent = null;
   let tronIntentLoading = false;
@@ -822,13 +823,14 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
 
     el('x402-pay').hidden = !b.payments_open;
     paintBaseDepositAddressBox(b, activeAddressIntent);
-    if (
-      el('ack-base')?.checked
-      && isBaseHDRailEnabled(b)
-      && !baseIntentLoading
-      && (baseIntentLastAttemptMs === 0 || Date.now() - baseIntentLastAttemptMs > 15000)
-      && !resolveBaseDepositAddressDisplay(b, activeAddressIntent).ready
-    ) {
+    if (shouldAutoFetchBaseHDIntent({
+      acked: el('ack-base')?.checked,
+      balance: b,
+      intent: activeAddressIntent,
+      loading: baseIntentLoading,
+      autoAttempts: baseIntentAutoAttempts,
+    })) {
+      baseIntentAutoAttempts += 1;
       ensureBaseAddressIntent();
     }
 
@@ -1005,7 +1007,6 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     if (baseIntentLoading) return activeAddressIntent;
     baseIntentLoading = true;
     baseIntentError = '';
-    baseIntentLastAttemptMs = Date.now();
     try {
       const useDedicated = isBaseHDRailEnabled(lastBalance);
       paintBaseDepositAddressBox(lastBalance, activeAddressIntent);
@@ -1446,7 +1447,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     el('deposit-box').hidden = !checked;
     if (!checked) return;
     baseIntentError = '';
-    baseIntentLastAttemptMs = 0;
+    baseIntentAutoAttempts = 0;
     await ensureBaseAddressIntent();
   });
 
