@@ -27,12 +27,14 @@ import {
   normalizeReasoningEfforts,
 } from '../console/catalog-helpers.mjs';
 import { loadLiveData } from './prerender-live.mjs';
+import { DOCS_EXCLUDED_TERM } from './sync-verified-catalog.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://malibu.tech';
 const MIN_CATALOG_COUNT = 15;
 const MAX_LLMS_FULL_BYTES = 100 * 1024;
-export const SEO_EXCLUDED_MODEL_RE = /\b(venice)\b/i;
+// Align static SEO model pages and llms-full.txt with docs/operations/model-catalog.mdx.
+export const SEO_EXCLUDED_MODEL_RE = DOCS_EXCLUDED_TERM;
 
 const PLAN_MODEL_BY_KEY = new Map();
 for (const pm of WHOLESALE_MODELS) {

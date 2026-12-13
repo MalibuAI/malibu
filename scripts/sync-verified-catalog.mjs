@@ -98,7 +98,7 @@ export function normalizeCatalogPayload(payload) {
   return out;
 }
 
-const DOCS_EXCLUDED_TERM = /\b(venice)\b/i;
+export const DOCS_EXCLUDED_TERM = /\b(venice)\b/i;
 
 export function renderVerifiedCatalogSection(models) {
   const visible = models.filter((m) => !DOCS_EXCLUDED_TERM.test(m.id));

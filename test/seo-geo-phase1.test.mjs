@@ -21,6 +21,7 @@ const {
   formatPricingIndexPayload,
 } = require('../api/pricing-index.js');
 const { formatModelHealthPayload } = require('../api/model-health.js');
+const { loadCatalogInputs } = require('../api/_catalog.js');
 
 const SAMPLE_CATALOG = [
   {
@@ -188,32 +189,43 @@ test('build-sitemaps writes sitemap index and excludes noindex models, refresh s
   }
 });
 
-test('api/pricing-index and api/model-health formatters emit valid JSON/CSV without excluded SKUs', () => {
+test('api/pricing-index and api/model-health formatters emit valid JSON/CSV at full live parity and survive broken snapshots', async () => {
   const payload = formatPricingIndexPayload({
     catalog: SAMPLE_CATALOG,
     plans: WHOLESALE_TIERS,
     modelPageSlug,
     generatedAt: '2026-12-13T00:00:00.000Z',
   });
-  assert.equal(payload.models.length, 2);
-  assert.equal(payload.models[0].input_usd_per_mtok, 0.12);
-  assert.equal(payload.models[0].output_usd_per_mtok, 0.48);
+  // Excludes 'default' and deduplicates slugs, while staying at parity with live served catalog models.
+  assert.equal(payload.models.length, 3);
+  assert.equal(payload.models[1].input_usd_per_mtok, 0.12);
+  assert.equal(payload.models[1].output_usd_per_mtok, 0.48);
   assert.equal(payload.plans.length, 4);
+  assert.equal(payload.plans[0].rate_tier, 'Tier 1 member rate');
 
   const csv = formatPricingIndexCsv(payload);
   assert.match(csv, /^id,slug,url,name,uncensored,tee,tier,status,input_usd_per_mtok/);
   assert.match(csv, /deepseek-v4\.1-flash-uncensored,deepseek-v4\.1-flash-uncensored,https:\/\/malibu\.tech\/models\/deepseek-v4\.1-flash-uncensored\//);
-  assert.doesNotMatch(csv, /venice|default/i);
+  assert.doesNotMatch(csv, /^default,/m);
 
   const health = formatModelHealthPayload({
     catalog: SAMPLE_CATALOG,
     modelPageSlug,
     generatedAt: '2026-12-13T00:00:00.000Z',
   });
-  assert.equal(health.models.length, 2);
-  assert.equal(health.models[0].available, true);
-  assert.equal(health.models[0].capabilities.tools, true);
-  assert.equal(health.models[1].available, false);
+  assert.equal(health.models.length, 3);
+  assert.equal(health.models[1].available, true);
+  assert.equal(health.models[1].capabilities.tools, true);
+  assert.equal(health.models[2].available, false);
+
+  // Live feeds must still succeed even if fallback snapshot throws or is empty.
+  const inputs = await loadCatalogInputs({
+    readSnapshot: () => {
+      throw new Error('corrupt snapshot');
+    },
+    fetchJson: async (url) => (url.includes('rate-card') ? { rows: { ok: {} } } : { ok: true }),
+  });
+  assert.deepEqual(inputs.rateCard, { rows: { ok: {} } });
 });
 
 test('robots.txt, vercel.json, and console stubs match SEO/GEO requirements', () => {

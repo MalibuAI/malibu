@@ -1,9 +1,6 @@
-const { readFileSync } = require('node:fs');
-const { join } = require('node:path');
+const { API_ORIGIN, loadCatalogInputs } = require('./_catalog');
 
-const API_ORIGIN = 'https://api.malibu.tech';
 const SITE = 'https://malibu.tech';
-const EXCLUDED_MODEL_RE = /\b(venice)\b/i;
 
 function parseUsdNum(str) {
   if (!str) return null;
@@ -17,37 +14,11 @@ function csvCell(val) {
   return s;
 }
 
-function readSnapshot() {
-  return JSON.parse(readFileSync(join(__dirname, '..', 'src', 'data', 'live-snapshot.json'), 'utf8'));
-}
-
-async function fetchJsonOrFallback(url, fallback, timeoutMs = 4500) {
-  try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
-    if (!res.ok) return fallback;
-    return await res.json();
-  } catch {
-    return fallback;
-  }
-}
-
-async function loadCatalogInputs() {
-  const snapshot = readSnapshot();
-  const [routability, routerStats, rateCard, liveModels] = await Promise.all([
-    fetchJsonOrFallback(`${API_ORIGIN}/v1/stats/routability`, snapshot.routability),
-    fetchJsonOrFallback(`${API_ORIGIN}/v1/stats/router.json`, snapshot.routerStats || null),
-    fetchJsonOrFallback(`${API_ORIGIN}/v1/rate-card`, snapshot.rateCard),
-    fetchJsonOrFallback(`${API_ORIGIN}/v1/models`, snapshot.liveModels || null),
-  ]);
-  return { routability, routerStats, rateCard, liveModels };
-}
-
 function formatPricingIndexPayload({ catalog, plans, modelPageSlug, generatedAt = new Date().toISOString() }) {
   const seen = new Set();
   const models = [];
   for (const item of Array.isArray(catalog) ? catalog : []) {
     if (!item || !item.id || item.id === 'default') continue;
-    if (EXCLUDED_MODEL_RE.test(item.id) || EXCLUDED_MODEL_RE.test(item.name || '')) continue;
     const slug = modelPageSlug(item.id);
     if (!slug || slug === 'detail' || seen.has(slug)) continue;
     seen.add(slug);
@@ -76,7 +47,7 @@ function formatPricingIndexPayload({ catalog, plans, modelPageSlug, generatedAt 
       name: t.name,
       price_usd: t.priceUsd,
       credits_usd: t.creditsUsd,
-      rate_tier: t.rateTier,
+      rate_tier: t.rateTierLabel || t.rateTier,
     })),
     models,
   };
