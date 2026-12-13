@@ -954,7 +954,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       if (view.ready) {
         addrEl.textContent = view.address;
       } else if (view.dedicated) {
-        addrEl.textContent = 'Confirm Base network above to reveal your address';
+        addrEl.textContent = baseIntentLoading
+          ? 'Preparing your dedicated deposit address…'
+          : 'Dedicated address is loading…';
       } else {
         addrEl.textContent = 'Unavailable: check RPC or deposit config';
       }
@@ -985,9 +987,10 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     baseIntentLoading = true;
     try {
       const useDedicated = isBaseHDRailEnabled(lastBalance);
+      paintBaseDepositAddressBox(lastBalance, activeAddressIntent);
       const intent = await createDepositIntent(
         useDedicated
-          ? { rail: DEPOSIT_RAIL_BASE, mode: 'address', amount: '' }
+          ? { rail: DEPOSIT_RAIL_BASE, mode: 'address', omitAmount: true }
           : { mode: 'address', amount: amountInput.value || '25' },
       );
       if (closed) return intent;

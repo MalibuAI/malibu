@@ -99,7 +99,7 @@ export function getBaseHDMeta(balance, intent = null) {
   const minDepositUsd = Number.isFinite(minRaw) && minRaw > 0 ? minRaw : BASE_DEFAULT_MIN_DEPOSIT_USD;
   const contract = String(src.usdc_contract || balance?.base_hd?.usdc_contract || BASE_USDC_CONTRACT).trim();
   const depositAddress = enabled
-    ? String(intent?.deposit_address || balance?.base_hd?.deposit_address || (intent?.dedicated_address ? intent?.pay_to : '') || '').trim()
+    ? String(intent?.deposit_address || balance?.base_hd?.deposit_address || '').trim()
     : '';
   return { enabled, depositAddress, minConfirmations, minDepositUsd, contract };
 }

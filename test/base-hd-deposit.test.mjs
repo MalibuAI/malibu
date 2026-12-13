@@ -82,6 +82,15 @@ test('resolveBaseDepositAddressDisplay separates dedicated HD addresses from leg
   assert.equal(balanceAssigned.ready, true);
   assert.equal(balanceAssigned.address, hdAddr);
 
+  // Dedicated mode unassigned intent with pay_to must still NOT leak shared PayTo.
+  const unassignedIntentWithPayTo = resolveBaseDepositAddressDisplay(
+    { deposit_address: sharedPayTo, base_hd: { enabled: true } },
+    { dedicated_address: true, pay_to: sharedPayTo },
+  );
+  assert.equal(unassignedIntentWithPayTo.dedicated, true);
+  assert.equal(unassignedIntentWithPayTo.ready, false);
+  assert.equal(unassignedIntentWithPayTo.address, '');
+
   // Dedicated mode assigned via POST /v1/balance/deposit-intent without id/unique_usdc.
   const intentAssigned = resolveBaseDepositAddressDisplay(
     { deposit_address: sharedPayTo, base_hd: { enabled: true } },
@@ -118,12 +127,12 @@ test('formatBaseDepositHint omits unique decimal tag in dedicated HD mode and pr
 
 test('console/api.js and console/views/balance.js wire dedicated Base HD address mode without breaking legacy', () => {
   const apiSrc = fs.readFileSync(path.join(rootDir, 'console/api.js'), 'utf8');
-  assert.match(apiSrc, /\.\.\.\(normalizedAmount \? \{ amount: normalizedAmount \} : \{\}\)/);
+  assert.match(apiSrc, /\.\.\.\(!omitAmount \? \{ amount: String\(amount \|\| '10'\) \} : \{\}\)/);
   assert.match(apiSrc, /\.\.\.\(intentId \? \{ intent_id: intentId \} : \{\}\)/);
 
   const balSrc = fs.readFileSync(path.join(rootDir, 'console/views/balance.js'), 'utf8');
   assert.match(balSrc, /isBaseHDRailEnabled\(lastBalance\)/);
-  assert.match(balSrc, /rail: DEPOSIT_RAIL_BASE, mode: 'address', amount: ''/);
+  assert.match(balSrc, /rail: DEPOSIT_RAIL_BASE, mode: 'address', omitAmount: true/);
   assert.match(balSrc, /intentId: useDedicated \? '' : \(activeAddressIntent\?\.id \|\| ''\)/);
   assert.match(balSrc, /paintBaseDepositAddressBox/);
 
