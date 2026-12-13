@@ -36,11 +36,17 @@ test('new /vs/ competitor comparison pages meet SEO, JSON-LD, vite/sitemap emiss
   const llmsTxt = readFileSync(join(ROOT, 'public', 'llms.txt'), 'utf8');
   const viteCfg = readFileSync(join(ROOT, 'vite.config.js'), 'utf8');
   const buildSitemaps = readFileSync(join(ROOT, 'scripts', 'build-sitemaps.mjs'), 'utf8');
+  const buildSeo = readFileSync(join(ROOT, 'scripts', 'build-seo.mjs'), 'utf8');
+  const vercelCfg = readFileSync(join(ROOT, 'vercel.json'), 'utf8');
 
   assert.match(viteCfg, /function vsInputs\(\)[\s\S]*readdirSync\(vsDir/);
   assert.match(viteCfg, /\.\.\.vsInputs\(\)/);
   assert.match(buildSitemaps, /sitemap-vs\.xml/);
   assert.match(buildSitemaps, /collectDirHtmlSlugs\(join\(distDir,\s*'vs'\)\)/);
+  // Confirm outbound links referenced by /vs/ comparison pages resolve via Vercel rewrites, build scripts, or existing files.
+  assert.match(vercelCfg, /"source":\s*"\/pricing-index\.json"[\s\S]*?"destination":\s*"\/api\/pricing-index\?format=json"/);
+  assert.match(buildSeo, /outBase\s*=\s*join\(distDir,\s*'uncensored'\)/);
+  assert.match(buildSeo, /join\(subDir,\s*'index\.html'\)/);
   assert.ok(existsSync(join(ROOT, 'public', 'SETUP.md')), 'public/SETUP.md missing');
   assert.ok(existsSync(join(ROOT, 'console', 'balance', 'index.html')), 'console/balance/index.html missing');
   assert.ok(existsSync(join(ROOT, 'docs', 'guides', 'sillytavern.mdx')), 'docs/guides/sillytavern.mdx missing');
