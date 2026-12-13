@@ -694,3 +694,21 @@ test('"Load live quote" copies the raw bundle bytes, not the parsed object', asy
   assert.match(js, /bundleBytes: fetched\.bundle/);
   assert.match(js, /new TextDecoder\(\)\.decode\(live\.bundleBytes\)/);
 });
+
+test('/verify/ and docs advertise npx @malibu-ai/sdk verify accurately without em dashes', async () => {
+  const fs = await import('node:fs');
+  const html = fs.readFileSync(new URL('../verify/index.html', import.meta.url), 'utf8');
+  const js = fs.readFileSync(new URL('../src/verify-page.mjs', import.meta.url), 'utf8');
+  const cliDoc = fs.readFileSync(new URL('../docs/cli/malibu-verify.mdx', import.meta.url), 'utf8');
+  const zdrDoc = fs.readFileSync(new URL('../docs/network/confined-zdr.mdx', import.meta.url), 'utf8');
+
+  assert.match(html, /id="npx-cli-cmd-text">npx @malibu-ai\/sdk verify<\/code>/);
+  assert.match(html, /id="copy-npx-cli-btn"/);
+  assert.match(html, /\[HW VERIFIED\]/);
+  assert.match(js, /wireCopyButton\('copy-npx-cli-btn', 'npx-cli-cmd-text'\)/);
+  assert.match(cliDoc, /npx @malibu-ai\/sdk verify/);
+  assert.match(zdrDoc, /npx @malibu-ai\/sdk verify/);
+  assert.doesNotMatch(zdrDoc, /—/);
+  const quickSection = cliDoc.slice(0, cliDoc.indexOf('## Verifying TEE & EHBP Attestation'));
+  assert.doesNotMatch(quickSection, /—/);
+});

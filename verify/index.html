@@ -239,6 +239,15 @@
     <div class="verify-card-head">
       <h2 id="cli-heading">Verify from the command line</h2>
     </div>
+    <h3 class="verify-subhead">Node.js CLI (no clone needed)</h3>
+    <p class="verify-summary">
+      <code>npx @malibu-ai/sdk verify</code> (Node 20+) verifies the Intel TDX DCAP quote, HPKE key binding, RAM-only key policy and 4/4 <code>RTMR0</code> to <code>RTMR3</code> event-log replay against <code>compose_hash</code>. By default it renders a terminal card marked <code>[HW VERIFIED]</code> (<code>TCB/PCS: not checked offline</code>); pass <code>--require-image-pins --expected-rtmr3 &lt;hex96&gt;</code> for <code>[VERIFIED]</code> code-identity pinning.
+    </p>
+    <div class="verify-code-box">
+      <code id="npx-cli-cmd-text">npx @malibu-ai/sdk verify</code>
+      <button id="copy-npx-cli-btn" type="button" class="verify-btn">Copy</button>
+    </div>
+    <h3 class="verify-subhead">Go verifier (from source)</h3>
     <p class="verify-summary">
       The open-source verifier in <code>MalibuAI/malibu-core</code> runs the same DCAP, key-binding and pin checks. It needs Go 1.26. Exit code 0 means verified, 3 means passed with limitations (TCB unchecked, <code>RTMR3</code> unpinned). See the <a href="https://malibu.tech/docs/cli/malibu-verify">CLI docs</a>.
     </p>

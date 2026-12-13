@@ -521,6 +521,7 @@ document.getElementById('refresh-live-btn')?.addEventListener('click', refreshAl
 wireManualVerifier();
 wirePinReference();
 wireCopyButton('copy-cli-btn', 'cli-cmd-text');
+wireCopyButton('copy-npx-cli-btn', 'npx-cli-cmd-text');
 wireCopyButton('copy-compose-cmd-btn', 'compose-cmd-text');
 wireCopyButton('copy-live-rtmr3-btn', 'live-release-rtmr3');
 wireCopyButton('copy-live-compose-hash-btn', 'live-release-compose-hash');

@@ -1,6 +1,44 @@
 ---
 title: "CLI: malibu-verify"
-description: "Verify Intel DCAP-signed TDX quotes, measurements, and EHBP report_data binding with malibu-verify tee (and historical reference for legacy v1.1.0 receipt verification)."
+description: "Run live Intel TDX DCAP, event-log replay, and EHBP binding checks from your terminal with npx @malibu-ai/sdk verify or malibu-verify tee (plus legacy v1.1.0 receipt notes)."
+---
+
+## Quick Terminal Check (`npx @malibu-ai/sdk verify`)
+
+Run the zero-dependency Node.js verifier directly from npm (`@malibu-ai/sdk` v0.2.0+, Node 20+):
+
+```bash
+npx @malibu-ai/sdk verify
+```
+
+### What `npx @malibu-ai/sdk verify` checks
+
+1. Fetches `GET /.well-known/hpke-keys` (`application/ohttp-keys`) and `GET /v1/ehbp/attestation` (`application/json`) over HTTPS with redirects disabled and bounded reads.
+2. Verifies the Intel TDX v4/v5 quote signature and PCK certificate chain to the pinned Intel SGX Root CA, Intel's TD Quoting Enclave identity, non-debug TD policy, and constant-time `report_data` binding (`SHA256(ohttp-keys) || confinement_hash`).
+3. Requires `ram_only_key: true`, replays the SHA-384 `event_log` from 48 zero bytes into `RTMR0` to `RTMR3`, and checks the dstack v3 `compose-hash`, `app-id`, `instance-id`, and `os-image-hash` digests.
+4. When `MALIBU_API_KEY` is set in the environment and core TEE verification passes, fetches read-only `GET /v1/balance` and `GET /v1/activity?limit=1` metadata without ever printing or logging the key (never sends credentials to an unverified endpoint).
+
+<Note>
+**Scope disclosure:** Default runs verify hardware, key binding, and RTMR event-log replay and print `[HW VERIFIED]` (`Identity: hardware-only`, `TCB/PCS: not checked offline`, `Scope: gateway/EHBP (external LLMs outside)`). Pass `--require-image-pins --expected-rtmr3 <hex96>` for `[VERIFIED]` code-identity pinning.
+</Note>
+
+### Options (`npx @malibu-ai/sdk verify`)
+
+| Option | Default | Description |
+| :--- | :--- | :--- |
+| `--url`, `--base-url <url>` | `https://api.malibu.tech` (`MALIBU_BASE_URL`) | Gateway origin (HTTPS required outside loopback) |
+| `--json` | `false` | Emit structured JSON report instead of the terminal card |
+| `--no-color` | `false` | Disable ANSI colors (also respects `NO_COLOR`) |
+| `--no-account` | `false` | Skip `/v1/balance` and `/v1/activity` even if `MALIBU_API_KEY` is set |
+| `--timeout-ms <ms>` | `10000` | Per-request timeout in ms (`100` to `120000`) |
+| `--require-image-pins` | `false` | Fail unless `MRTD` and `RTMR0` to `RTMR2` match `MALIBU_TEE_IMAGE_PINS` |
+| `--expected-compose-hash <hex64>` | *(empty)* | Fail unless `RTMR3` `compose_hash` matches this 64-hex digest |
+| `--expected-mrtd <hex96>` | *(empty)* | Fail unless quote `MRTD` matches this 96-hex digest |
+| `--expected-rtmr3 <hex96>` | *(empty)* | Fail unless quote `RTMR3` matches this 96-hex digest |
+| `--expected-mrconfigid <hex96>` | *(empty)* | Fail unless quote `MRCONFIGID` matches this 96-hex digest |
+
+Exit codes: `0` when verified, `1` when verification fails, `2` for invalid CLI arguments.
+
 ---
 
 ## Verifying TEE & EHBP Attestation (`malibu-verify tee`)
