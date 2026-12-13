@@ -210,7 +210,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         <div class="auth-banner">
           <div>
             <h2>Sign in or fund a Pay-As-You-Go account</h2>
-            <p>Sign in with GitHub or a Phantom / EVM wallet to unlock <strong>1,000,000 free tokens/day</strong> across available Apple Silicon Mac pool models (no card, no KYC). Or create a keyless USDC prepaid API account for pay-per-token routing.</p>
+            <p>Sign in with GitHub or an active Phantom / EVM wallet (or mint an instant email API key) to unlock <strong>1,000,000 free tokens/day</strong> across available Apple Silicon Mac pool models (no card, no KYC). Brand-new empty wallets start in prepaid mode and unlock the 1M/day tier after any $1+ deposit, or you can create a keyless USDC prepaid API account for pay-per-token routing.</p>
           </div>
           <div class="row" style="margin-top:0;">
             <button class="btn" type="button" data-action="signin">Sign in (GitHub or Wallet)</button>
@@ -221,12 +221,12 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         <div class="grid">
           <div class="card"><div class="lbl">Nodes online</div><div class="val">${esc(String(totalNodes))}</div><div class="hint">${esc(String(readyNodes))} ready now · Apple Silicon</div></div>
           <div class="card"><div class="lbl">Console models</div><div class="val">${esc(String(liveModelsCount))}</div><div class="hint">Apple Silicon MLX pool</div></div>
-          <div class="card"><div class="lbl">Free Mac quota</div><div class="val">1M/day</div><div class="hint">GitHub or wallet sign-in · live slot availability</div></div>
+          <div class="card"><div class="lbl">Free Mac quota</div><div class="val">1M/day</div><div class="hint">GitHub, instant keys, active wallets, or $1+ deposit · live slot availability</div></div>
           <div class="card"><div class="lbl">Pay-As-You-Go</div><div class="val">USDC Base</div><div class="hint">x402 EIP-3009 + Enterprise USD</div></div>
         </div>
         <div class="panel">
           <h2>Payment methods</h2>
-          <p class="hint" style="margin:0 0 8px;">Your free Mac daily tokens are used first when signed in (GitHub or wallet); your credit balance covers overflow and direct router billing.</p>
+          <p class="hint" style="margin:0 0 8px;">Eligible accounts use free daily Apple Silicon tokens first; your credit balance covers overflow, prepaid-only wallets, and direct router billing.</p>
           <div class="pay-rails-strip">
             <span class="pay-rail-pill live">● USDC on Base (x402) · Live</span>
             <span class="pay-rail-pill soon">USDT on Tron (TRC-20) · Soon</span>

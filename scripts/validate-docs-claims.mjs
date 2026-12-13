@@ -3,16 +3,12 @@
  * Validates docs evidence links, router IA guardrails, and blocks stale live-API claims.
  * Run: node scripts/validate-docs-claims.mjs
  */
-import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, statSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { findStaleClaimViolations } from './lib/live-claim-rules.mjs';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const docsDir = join(root, 'docs');
-const docsJsonPath = join(docsDir, 'docs.json');
-const litepaperPath = join(docsDir, 'litepaper.mdx');
-const messagesPath = join(docsDir, 'api', 'messages.mdx');
-const statusPath = join(docsDir, 'status.mdx');
+const defaultRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 const REQUIRED_EVIDENCE_PAGES = [
   'docs/network/benchmarks-and-methodology.mdx',
@@ -44,125 +40,138 @@ const BANNED_UNQUALIFIED = [
   { pattern: /Nobody else has a reason to build this/i, message: 'Competitive absolute — credit overlapping networks' },
 ];
 
-function walkMdx(dir, acc = []) {
+function walkFiles(dir, extensions, acc = []) {
+  if (!existsSync(dir)) return acc;
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
-    if (statSync(path).isDirectory()) walkMdx(path, acc);
-    else if (name.endsWith('.mdx') || name.endsWith('.md')) acc.push(path);
+    if (statSync(path).isDirectory()) walkFiles(path, extensions, acc);
+    else if (extensions.some((ext) => name.endsWith(ext))) acc.push(path);
   }
   return acc;
 }
 
-function fail(msg) {
-  console.error(`validate-docs-claims: ${msg}`);
-  process.exitCode = 1;
-}
+export function validateRepoClaims(root = defaultRoot) {
+  const docsDir = join(root, 'docs');
+  const docsJsonPath = join(docsDir, 'docs.json');
+  const litepaperPath = join(docsDir, 'litepaper.mdx');
+  const messagesPath = join(docsDir, 'api', 'messages.mdx');
+  const statusPath = join(docsDir, 'status.mdx');
+  const errors = [];
 
-if (!existsSync(litepaperPath)) {
-  fail('docs/litepaper.mdx not found');
-  process.exit(1);
-}
-
-const litepaper = readFileSync(litepaperPath, 'utf8');
-const messagesDoc = existsSync(messagesPath) ? readFileSync(messagesPath, 'utf8') : '';
-const status = existsSync(statusPath) ? readFileSync(statusPath, 'utf8') : '';
-let errors = 0;
-
-if (existsSync(docsJsonPath)) {
-  const docsJson = JSON.parse(readFileSync(docsJsonPath, 'utf8'));
-  const rootRedirect = (docsJson.redirects || []).find((r) => r.source === '/');
-  if (!rootRedirect || rootRedirect.destination !== '/getting-started/introduction') {
-    console.error('docs/docs.json: root "/" redirect must point to /getting-started/introduction');
-    errors++;
-  }
-}
-
-for (const rel of REQUIRED_EVIDENCE_PAGES) {
-  if (!existsSync(join(root, rel))) {
-    console.error(`missing evidence page: ${rel}`);
-    errors++;
-  }
-}
-
-for (const link of LITEPAPER_REQUIRED_LINKS) {
-  if (!litepaper.includes(link)) {
-    console.error(`litepaper missing required evidence link: ${link}`);
-    errors++;
-  }
-}
-
-for (const { pattern, message } of BANNED_UNQUALIFIED) {
-  if (pattern.test(litepaper)) {
-    console.error(`litepaper banned claim: ${message}`);
-    errors++;
-  }
-}
-
-if (!litepaper.includes('90%') || !/70[%¢]|70\/12\/18/.test(litepaper)) {
-  console.error('litepaper must distinguish today (90%) vs launch (70%) economics');
-  errors++;
-}
-
-if (/\bnot Claude\b/i.test(messagesDoc)) {
-  console.error('docs/api/messages.mdx: must not claim Malibu does not serve Claude — live Claude models are routed on /v1/messages');
-  errors++;
-}
-
-if (!status.includes('api.malibu.tech/v1/stats/overview')) {
-  console.error('status.mdx must document https://api.malibu.tech/v1/stats/overview');
-  errors++;
-}
-
-if (!status.includes('api.malibu.tech/v1/rate-card')) {
-  console.error('status.mdx must document https://api.malibu.tech/v1/rate-card');
-  errors++;
-}
-
-const marketingPages = [
-  ['index.html', join(root, 'index.html')],
-  ['host/index.html', join(root, 'host/index.html')],
-];
-for (const [rel, path] of marketingPages) {
-  if (!existsSync(path)) continue;
-  const text = readFileSync(path, 'utf8');
-  if (/earn USDC \+ \$MALIBU/i.test(text) || /USDC and \$MALIBU in real time/i.test(text)) {
-    console.error(`${rel}: live earn copy must not sell $MALIBU in present tense — USDC today, token at launch`);
-    errors++;
-  }
-}
-
-const staleDefault = 'mlx-community/Qwen2.5-7B-Instruct-4bit';
-for (const file of walkMdx(docsDir)) {
-  const text = readFileSync(file, 'utf8');
-  const rel = file.slice(root.length + 1);
-
-  if (text.includes(staleDefault)) {
-    console.error(`${rel}: stale default model ${staleDefault} — use a warm ID`);
-    errors++;
+  if (!existsSync(litepaperPath)) {
+    errors.push('docs/litepaper.mdx not found');
+    return errors;
   }
 
-  if (
-    text.includes('Augustas11/macprovider') &&
-    !/^docs\/(cli|operations)\//.test(rel)
-  ) {
-    console.error(`${rel}: stale repo reference Augustas11/macprovider — use MalibuAI/malibu-apple`);
-    errors++;
+  const litepaper = readFileSync(litepaperPath, 'utf8');
+  const messagesDoc = existsSync(messagesPath) ? readFileSync(messagesPath, 'utf8') : '';
+  const status = existsSync(statusPath) ? readFileSync(statusPath, 'utf8') : '';
+
+  if (existsSync(docsJsonPath)) {
+    const docsJson = JSON.parse(readFileSync(docsJsonPath, 'utf8'));
+    const rootRedirect = (docsJson.redirects || []).find((r) => r.source === '/');
+    if (!rootRedirect || rootRedirect.destination !== '/getting-started/introduction') {
+      errors.push('docs/docs.json: root "/" redirect must point to /getting-started/introduction');
+    }
   }
 
-  if (/A balance can't be withdrawn/i.test(text)) {
-    console.error(`${rel}: stale billing claim "A balance can't be withdrawn" — Base USDC withdrawals are live`);
-    errors++;
+  for (const rel of REQUIRED_EVIDENCE_PAGES) {
+    if (!existsSync(join(root, rel))) {
+      errors.push(`missing evidence page: ${rel}`);
+    }
   }
 
-  if (/404 by design|wrong host|gateway 404 is expected/i.test(text)) {
-    console.error(`${rel}: do not treat buyer-host rate-card/stats 404 as intended — those routes belong on api.malibu.tech`);
-    errors++;
+  for (const link of LITEPAPER_REQUIRED_LINKS) {
+    if (!litepaper.includes(link)) {
+      errors.push(`litepaper missing required evidence link: ${link}`);
+    }
   }
+
+  for (const { pattern, message } of BANNED_UNQUALIFIED) {
+    if (pattern.test(litepaper)) {
+      errors.push(`litepaper banned claim: ${message}`);
+    }
+  }
+
+  if (!litepaper.includes('90%') || !/70[%¢]|70\/12\/18/.test(litepaper)) {
+    errors.push('litepaper must distinguish today (90%) vs launch (70%) economics');
+  }
+
+  if (/\bnot Claude\b/i.test(messagesDoc)) {
+    errors.push('docs/api/messages.mdx: must not claim Malibu does not serve Claude — live Claude models are routed on /v1/messages');
+  }
+
+  if (!status.includes('api.malibu.tech/v1/stats/overview')) {
+    errors.push('status.mdx must document https://api.malibu.tech/v1/stats/overview');
+  }
+
+  if (!status.includes('api.malibu.tech/v1/rate-card')) {
+    errors.push('status.mdx must document https://api.malibu.tech/v1/rate-card');
+  }
+
+  const marketingPages = [
+    ['index.html', join(root, 'index.html')],
+    ['host/index.html', join(root, 'host/index.html')],
+  ];
+  for (const [rel, path] of marketingPages) {
+    if (!existsSync(path)) continue;
+    const text = readFileSync(path, 'utf8');
+    if (/earn USDC \+ \$MALIBU/i.test(text) || /USDC and \$MALIBU in real time/i.test(text)) {
+      errors.push(`${rel}: live earn copy must not sell $MALIBU in present tense — USDC today, token at launch`);
+    }
+    for (const v of findStaleClaimViolations(rel, text)) {
+      errors.push(`${v.target}: ${v.message} [${v.ruleId}]`);
+    }
+  }
+
+  const staleDefault = 'mlx-community/Qwen2.5-7B-Instruct-4bit';
+  for (const file of walkFiles(docsDir, ['.mdx', '.md'])) {
+    const text = readFileSync(file, 'utf8');
+    const rel = file.slice(root.length + 1);
+
+    if (text.includes(staleDefault)) {
+      errors.push(`${rel}: stale default model ${staleDefault} — use a warm ID`);
+    }
+
+    if (
+      text.includes('Augustas11/macprovider') &&
+      !/^docs\/(cli|operations)\//.test(rel)
+    ) {
+      errors.push(`${rel}: stale repo reference Augustas11/macprovider — use MalibuAI/malibu-apple`);
+    }
+
+    for (const v of findStaleClaimViolations(rel, text)) {
+      errors.push(`${v.target}: ${v.message} [${v.ruleId}]`);
+    }
+  }
+
+  const consoleDir = join(root, 'console');
+  for (const file of walkFiles(consoleDir, ['.html', '.js', '.mjs'])) {
+    const text = readFileSync(file, 'utf8');
+    const rel = file.slice(root.length + 1);
+    for (const v of findStaleClaimViolations(rel, text)) {
+      errors.push(`${v.target}: ${v.message} [${v.ruleId}]`);
+    }
+  }
+
+  return errors;
 }
 
-if (errors === 0) {
-  console.log('validate-docs-claims: OK — evidence pages, router IA, and live API guardrails verified');
-} else {
-  fail(`${errors} check(s) failed`);
-  process.exit(1);
+const isEntry = (() => {
+  try {
+    return process.argv[1] && pathToFileURL(realpathSync(process.argv[1])).href === import.meta.url;
+  } catch {
+    return false;
+  }
+})();
+
+if (isEntry) {
+  const errors = validateRepoClaims(defaultRoot);
+  if (errors.length === 0) {
+    console.log('validate-docs-claims: OK — evidence pages, router IA, and live API guardrails verified');
+  } else {
+    for (const msg of errors) console.error(msg);
+    console.error(`validate-docs-claims: ${errors.length} check(s) failed`);
+    process.exit(1);
+  }
 }

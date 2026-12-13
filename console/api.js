@@ -812,7 +812,7 @@ export function inferPlan(usage) {
   const tier = Number(usage?.capacity?.tier) || 0;
   if (tier >= 1) return { id: 'capacity', label: 'Capacity tier', hint: 'Signup paused on network' };
   if (limit === 0 || usage?.billing_class === 'prepaid') {
-    return { id: 'prepaid', label: 'Prepaid USDC', hint: 'Affiliate & paid Base USDC access (1M free tokens/day)' };
+    return { id: 'prepaid', label: 'Prepaid USDC', hint: 'Pay-as-you-go balance (deposit $1+ on a wallet, or use GitHub, an instant email key, or an active wallet for 1M free tokens/day)' };
   }
   if (limit > 1000000) return { id: 'pro', label: 'Pro', hint: `${formatTokenCount(limit)} tokens/day` };
   return { id: 'free', label: 'Free', hint: `${formatTokenCount(limit)} tokens/day` };

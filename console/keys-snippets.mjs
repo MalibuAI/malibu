@@ -32,7 +32,7 @@ export const RAW_AGENT_SNIPPETS = [
     id: 'curl-free',
     label: 'curl',
     endpoint: '/v1/chat/completions',
-    freeNote: 'Runs free inside your 1M tokens/day quota (GitHub, wallet, or instant-signup key) on GLM 5.3 Flash Uncensored.',
+    freeNote: 'Runs free inside your 1M tokens/day quota (GitHub, instant-signup key, active wallet, or $1+ deposited wallet) on GLM 5.3 Flash Uncensored.',
     paidNote: 'Paid uncensored route: DeepSeek V4.1 Flash Uncensored. Billed from your non-expiring credit balance across 80+ models (Starter $9 or Builder $19).',
     codeForTier(tier) {
       const model = tier === 'paid' ? PAID_CURL_MODEL : FREE_QUICKSTART_MODEL;

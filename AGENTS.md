@@ -19,7 +19,7 @@ assets.
 - `docs/` - public docs source.
 - `docs-internal/` - internal docs that must not leak into public copy.
 - `blog/` - generated blog pages plus `blog/posts/*.md` source posts.
-- `content/` - Markdown SEO pages (e.g. `content/uncensored/*.md` with single-line JSON `faq`/`related` frontmatter and `<!--live:...-->` tokens) compiled into `dist/` at build time by `scripts/build-seo.mjs` and validated by `npm run seo:lint`.
+- `content/` - Markdown SEO pages (such as `content/uncensored/*.md` with single-line JSON `faq`/`related` frontmatter, `<!--live:...-->` placeholders like `<!--live:uncensored-table-->`, and routes including `/uncensored/#instant-try`) compiled into `dist/` at build time by `scripts/build-seo.mjs` and validated by `npm run seo:lint`.
 - `scripts/` - build, blog, docs, referral, and validation scripts.
 - `test/` - Node test files.
 - `public/` - public static assets.
