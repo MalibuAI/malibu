@@ -1,32 +1,14 @@
-import { MODEL_CATALOG } from './models-data.mjs';
-
 const PREFERRED_DEMO_MODEL_ID = 'glm-5.3-flash-uncensored';
 const MAX_HISTORY_TURNS = 6;
 const MAX_PROMPT_CHARS = 2000;
 
-// Explicit Apple Silicon pool weights from MODEL_CATALOG (every static Apple
-// Silicon entry carries `serveIds` and omits TEE routing).
-const APPLE_SILICON_POOL_SLUGS = new Set(
-  (Array.isArray(MODEL_CATALOG) ? MODEL_CATALOG : [])
-    .filter((item) => (
-      item
-      && item.kind === 'uncensored'
-      && item.tee !== true
-      && Array.isArray(item.serveIds)
-      && item.serveIds.length > 0
-      && !/(-tee|\btee\b)/i.test(String(item.slug || item.id || ''))
-    ))
-    .map((item) => String(item.slug || item.id || '').trim())
-    .filter(Boolean),
-);
-
 /**
  * Selects non-TEE Apple Silicon pool uncensored models using an explicit
- * whitelist (`source === 'apple_silicon'`, or known static Apple Silicon pool
- * slugs carrying `serveIds`). Excludes `tee: true`, `-tee`, and `'off'` items,
- * and returns `[]` when no eligible live/busy/listed pool model exists.
+ * whitelist (`source === 'apple_silicon'`, or catalog entries carrying
+ * `serveIds` and `tee !== true`). Excludes `tee: true`, `-tee`, `router`, and
+ * `'off'` items, and returns `[]` when no eligible pool model exists.
  */
-export function selectDemoPoolModels(catalog = MODEL_CATALOG) {
+export function selectDemoPoolModels(catalog = []) {
   const seen = new Set();
   const candidates = [];
   for (const item of Array.isArray(catalog) ? catalog : []) {
@@ -38,9 +20,10 @@ export function selectDemoPoolModels(catalog = MODEL_CATALOG) {
     if (/(-tee|\btee\b)/i.test(id) || /\btee\b/i.test(name)) continue;
 
     const explicitSource = item.source ? String(item.source).trim() : '';
+    const hasServeIds = Array.isArray(item.serveIds) && item.serveIds.length > 0;
     const isAppleSiliconPool = explicitSource
       ? explicitSource === 'apple_silicon'
-      : APPLE_SILICON_POOL_SLUGS.has(id);
+      : hasServeIds;
     if (!isAppleSiliconPool) continue;
     if (item.status === 'off') continue;
 
@@ -87,19 +70,19 @@ export function classifyTryError(err, { usedSavedKey = false } = {}) {
       };
     }
     return {
-      message: 'Free browser demo turn limit reached. Create a free API key in Console for daily free-tier tokens on available Apple Silicon models.',
+      message: 'Browser demo limit reached. Open Console API Keys to continue with your own key.',
       showUpgradeCta: true,
     };
   }
   if (code === 'routed_model_demo_forbidden') {
     return {
-      message: 'That model requires an API key. Pick an available Apple Silicon model above or create a free key in Console.',
+      message: 'That model requires an API key. Pick an available Apple Silicon model above or open Console API Keys.',
       showUpgradeCta: true,
     };
   }
   if (status === 429) {
     return {
-      message: 'Demo slots are busy right now. Wait a few seconds or create a free API key in Console for dedicated limits.',
+      message: 'Demo slots are busy right now. Wait a few seconds or open Console API Keys for your own key limits.',
       showUpgradeCta: true,
     };
   }
@@ -169,7 +152,7 @@ export function initUncensoredTry({
   streamFn,
   getAuthMode = () => 'anonymous',
   loadApiKey = () => '',
-  catalog = MODEL_CATALOG,
+  catalog = [],
 } = {}) {
   if (!doc || typeof streamFn !== 'function') return null;
   const root = doc.querySelector('[data-instant-try]');
@@ -192,7 +175,7 @@ export function initUncensoredTry({
     return null;
   }
 
-  if (!modelEl.options || modelEl.options.length === 0) {
+  if ((!modelEl.options || modelEl.options.length === 0) && Array.isArray(catalog) && catalog.length > 0) {
     for (const m of selectDemoPoolModels(catalog)) {
       const opt = doc.createElement('option');
       opt.value = m.id;
@@ -350,7 +333,7 @@ export function initUncensoredTry({
   });
 
   inputEl.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && !event.shiftKey) {
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
       event.preventDefault();
       runPrompt(inputEl.value);
     }

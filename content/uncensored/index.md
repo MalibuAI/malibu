@@ -19,7 +19,7 @@ Instead of hiding routing mechanics or locking credits behind expiring monthly s
 
 ## Try an Uncensored Model Without Signup
 
-Send a test prompt directly to Malibu's non-TEE Apple Silicon pool below before creating an account or funding credits. When free daily demo turns run out, create a free API key in Console for daily free-tier tokens or switch to confidential TEE weights.
+Send a test prompt directly to available non-TEE Apple Silicon weights below without creating an account first. For higher limits, API keys, or confidential TEE routing, open [Console API Keys](/console/keys/).
 
 <!--live:instant-try-->
 

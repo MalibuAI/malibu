@@ -191,7 +191,7 @@ test('selectDemoPoolModels whitelists real MODEL_CATALOG and buildPricingCatalog
 test('classifyTryError maps demo quota exhaustion cleanly and never echoes raw upstream err.message', () => {
   const quota = classifyTryError({ code: 'quota_exhausted', status: 402, message: 'internal detail' });
   assert.equal(quota.showUpgradeCta, true);
-  assert.match(quota.message, /Create a free API key/i);
+  assert.match(quota.message, /Console API Keys/i);
   assert.doesNotMatch(quota.message, /internal detail/);
 
   const keyQuota = classifyTryError({ code: 'insufficient_credits', status: 402 }, { usedSavedKey: true });
@@ -237,6 +237,9 @@ test('console/api.js exports demo token minting, AbortSignal support, and status
   const entrySource = readFileSync(join(ROOT, 'src', 'uncensored-try.js'), 'utf8');
   assert.match(entrySource, /import\s*\{\s*authMode\s*,\s*chatStream\s*,\s*loadKey\s*\}\s*from\s*'\.\.\/console\/api\.js'/);
   assert.match(entrySource, /import\s*\{\s*initUncensoredTry\s*\}\s*from\s*'\.\/uncensored-try-helpers\.mjs'/);
+
+  const helperSource = readFileSync(join(ROOT, 'src', 'uncensored-try-helpers.mjs'), 'utf8');
+  assert.doesNotMatch(helperSource, /models-data\.mjs/);
 
   const widgetHtml = renderInstantTryHtml([
     { id: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', kind: 'uncensored', source: 'apple_silicon', status: 'live' },
@@ -311,6 +314,12 @@ test('initUncensoredTry stays lazy on load, blocks silent API key spend without 
   assert.equal(dom.logEl.children[1].children[1].textContent, 'Nginx <script>safe</script>');
   assert.match(dom.statusEl.textContent, /12 output tokens/);
   assert.equal(ctrl.history.length, 2);
+
+  // IME Enter composition must NOT submit prematurely
+  dom.inputEl.value = 'Composed';
+  dom.inputEl.dispatchEvent({ type: 'keydown', key: 'Enter', shiftKey: false, isComposing: true, preventDefault() {} });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(streamCalls, 1);
 
   // Signed-in key holders are NOT billed silently until opting in via consent checkbox
   let keyCalls = 0;

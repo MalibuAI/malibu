@@ -198,24 +198,24 @@ export function renderInstantTryHtml(catalog = []) {
         return `<option value="${attrEscape(m.id)}"${idx === 0 ? ' selected' : ''}>${escapeHtml(`${m.name}${statusSuffix}`)}</option>`;
       })
       .join('')
-    : '<option value="" disabled selected>Apple Silicon demo slots offline right now</option>';
+    : '<option value="" disabled selected>No Apple Silicon demo weights in this snapshot</option>';
 
   const startersHtml = INSTANT_TRY_STARTERS
     .map((s) => `<button type="button" class="seo-try-chip" data-try-prompt="${attrEscape(s.prompt)}"${available ? '' : ' disabled'}>${escapeHtml(s.label)}</button>`)
     .join('');
 
   const placeholderText = available
-    ? "Pick a starter prompt above or ask anything below. Free browser demo turns run directly against Malibu's Apple Silicon pool before requiring an API key."
-    : 'Free Apple Silicon demo slots are offline right now. Mint a free API key in Console to run available weights or check back shortly.';
+    ? "Pick a starter prompt above or ask anything below. Browser demo prompts run directly against Malibu's Apple Silicon pool without creating an account first."
+    : 'No Apple Silicon demo weights were listed when this page snapshot was built. Open Console Chat to view and query online models directly.';
 
   const statusText = available
     ? 'Ready. Zero account needed to test.'
-    : 'Apple Silicon demo slots offline right now. Open Console for full routing.';
+    : 'Open Console Chat to run live models directly.';
 
   return `<section id="instant-try" class="seo-try-card" data-instant-try data-demo-unavailable="${available ? 'false' : 'true'}" aria-labelledby="seo-try-heading">
   <div class="seo-try-head">
     <div class="seo-try-title-group">
-      <span class="seo-try-pill">${available ? 'Instant Demo · No signup required' : 'Instant Demo · Slots offline'}</span>
+      <span class="seo-try-pill">${available ? 'Instant Demo · No signup required' : 'Instant Demo · Console Chat ready'}</span>
       <h3 id="seo-try-heading">Test an uncensored open-weight model right here</h3>
     </div>
     <label class="seo-try-model-label" for="seo-try-model">
