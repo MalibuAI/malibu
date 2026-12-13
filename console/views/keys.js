@@ -80,6 +80,7 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
   // Once-shown webhook signing secrets keyed by key_id; kept strictly in
   // memory for this mount and never persisted to storage.
   const revealedSecrets = new Map();
+  let disposed = false;
 
   function refreshQuickstart() {
     disposeQuickstart?.refresh?.();
@@ -342,7 +343,6 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
       </div>`;
   }
 
-  let disposed = false;
   let renderGeneration = 0;
   let testController = null;
 

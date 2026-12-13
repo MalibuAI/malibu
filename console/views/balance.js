@@ -614,7 +614,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         c.classList.toggle('active', Number(c.dataset.stripePreset) === stripeNum);
       });
     }
-    if (stripeMeta.enabled && prefill.stripeClampedToMin) {
+    if (stripeMeta?.enabled && prefill.stripeClampedToMin) {
       sayStripe(`Minimum card top-up is ${formatUsd(stripeMeta.minTopupUsd)}.`);
     }
     return prefill;

@@ -226,9 +226,11 @@ test('first-call quickstart and key smoke test use a free Apple Silicon pool mod
     assert.equal(FORBIDDEN_SUPPLIER.test(paidSnippet), false, `forbidden term in ${snippet.id} paid tier`);
     assert.equal(/[—–]/.test(paidSnippet), false, `em/en dash in ${snippet.id} paid tier`);
   }
+  assert.ok(Boolean(CANONICAL_SNIPPET_MODELS.claudeCode), 'claudeCode model id must be non-empty');
   assert.ok(renderAgentSnippet('claude-code', { tier: 'paid' }).includes(`ANTHROPIC_MODEL="${CANONICAL_SNIPPET_MODELS.claudeCode}"`));
   assert.ok(renderAgentSnippet('claude-code', { tier: 'paid' }).includes(`ANTHROPIC_SMALL_FAST_MODEL="${FREE_QUICKSTART_MODEL}"`));
   assert.ok(renderAgentSnippet('codex-cli', { tier: 'paid' }).includes('codex -m "gpt-6.2-astra"'));
+  assert.ok(renderAgentSnippet('curl-free', { tier: 'paid' }).includes('deepseek-v4.1-flash-uncensored'));
 
   const paidNote = AGENT_SNIPPETS.find((s) => s.id === 'curl-free')?.paidNote || '';
   assert.equal(/\$\d+\.\d{2,3}\/\$\d+\.\d{2,3}/.test(paidNote), false, 'avoid hardcoded per-token rates in snippet note');
@@ -303,13 +305,20 @@ test('fallback models array and X-Malibu-Sort presets and pool slot status rende
   assert.equal(neutralStrip.includes('0/0'), false);
   assert.ok(neutralStrip.includes('2 ready nodes online'));
 
+  // Strict TEE privacy preset only references attested -tee model IDs
+  const privacyPreset = FALLBACK_SORT_PRESETS.find((p) => p.id === 'sort-privacy');
+  const privacyModels = JSON.parse(privacyPreset.code.match(/-d '([^']+)'/)[1]).models;
+  assert.ok(privacyModels.length > 0);
+  for (const id of privacyModels) {
+    assert.equal(isTeeModelId(id), true, `strict TEE preset model ${id} must end with -tee`);
+  }
+
   // Newly referenced fallback and preset models resolve in static catalog or snapshot rate card
   const snap = JSON.parse(await readFile(new URL('../src/data/live-snapshot.json', import.meta.url), 'utf8'));
   assert.equal(canonicalCatalogId('deepseek-v4.1-flash-uncensored'), 'deepseek-v4.1-flash-uncensored');
   assert.ok(listPrice(snap.rateCard, 'deepseek-v4.1-flash-uncensored'));
   assert.equal(isTeeModelId('deepseek-v4.1-flash-uncensored-tee'), true);
   assert.ok(listPrice(snap.rateCard, 'deepseek-v4.1-flash-uncensored-tee'));
-  assert.ok(listPrice(snap.rateCard, 'qwen3.8-27b'));
 
   const [keysSrc, agentDocsSrc] = await Promise.all([
     readFile(new URL('../console/views/keys.js', import.meta.url), 'utf8'),

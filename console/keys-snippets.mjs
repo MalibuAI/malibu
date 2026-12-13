@@ -5,28 +5,27 @@
  * live /v1/models catalog. Static AGENT_SNIPPETS always use placeholders.
  */
 
-export const STARTER_PLAN_HREF = '/console/balance/?plan=starter';
 export const BUILDER_PLAN_HREF = '/console/balance/?plan=builder';
-export const BALANCE_PAGE_HREF = '/console/balance/';
 export const PLANS_PAGE_HREF = '/plans/';
-
-export const FREE_QUICKSTART_MODEL = 'glm-5.3-flash-uncensored';
 
 export const CANONICAL_SNIPPET_MODELS = {
   claudeCode: 'claude-sonnet-5.5',
   codex: 'gpt-6.2-astra',
   openCodePrimary: 'deepseek-v4.1-flash',
-  openCodeSecondary: FREE_QUICKSTART_MODEL,
+  openCodeSecondary: 'glm-5.3-flash-uncensored',
   openCodeQwen: 'qwen-4-35b-uncensored',
-  cursor: FREE_QUICKSTART_MODEL,
+  cursor: 'glm-5.3-flash-uncensored',
   cline: 'deepseek-v4.1-flash',
-  pi: FREE_QUICKSTART_MODEL,
+  pi: 'glm-5.3-flash-uncensored',
   // Free-tier smoke test: Apple Silicon pool model covered by the 1M/day quota.
-  smokeTest: FREE_QUICKSTART_MODEL,
-  freeCurl: FREE_QUICKSTART_MODEL,
-  freeDefault: FREE_QUICKSTART_MODEL,
-  paidCurl: 'deepseek-v4.1-flash-uncensored',
+  smokeTest: 'glm-5.3-flash-uncensored',
+  freeCurl: 'glm-5.3-flash-uncensored',
 };
+
+export const STARTER_PLAN_HREF = '/console/balance/?plan=starter';
+export const BALANCE_PAGE_HREF = '/console/balance/';
+export const FREE_QUICKSTART_MODEL = CANONICAL_SNIPPET_MODELS.freeCurl;
+const PAID_CURL_MODEL = 'deepseek-v4.1-flash-uncensored';
 
 export const RAW_AGENT_SNIPPETS = [
   {
@@ -36,7 +35,7 @@ export const RAW_AGENT_SNIPPETS = [
     freeNote: 'Runs free inside your 1M tokens/day quota (GitHub, wallet, or instant-signup key) on GLM 5.3 Flash Uncensored.',
     paidNote: 'Paid uncensored route: DeepSeek V4.1 Flash Uncensored. Billed from your non-expiring credit balance across 80+ models (Starter $9 or Builder $19).',
     codeForTier(tier) {
-      const model = tier === 'paid' ? CANONICAL_SNIPPET_MODELS.paidCurl : FREE_QUICKSTART_MODEL;
+      const model = tier === 'paid' ? PAID_CURL_MODEL : FREE_QUICKSTART_MODEL;
       return [
         'curl https://api.malibu.tech/v1/chat/completions \\',
         '  -H "Authorization: Bearer $MALIBU_API_KEY" \\',
@@ -87,7 +86,7 @@ export const RAW_AGENT_SNIPPETS = [
       const primary = tier === 'paid' ? CANONICAL_SNIPPET_MODELS.openCodePrimary : FREE_QUICKSTART_MODEL;
       const ordered = [
         [FREE_QUICKSTART_MODEL, 'GLM 5.3 Flash Uncensored'],
-        [CANONICAL_SNIPPET_MODELS.paidCurl, 'DeepSeek V4.1 Flash Uncensored'],
+        [PAID_CURL_MODEL, 'DeepSeek V4.1 Flash Uncensored'],
         [CANONICAL_SNIPPET_MODELS.openCodePrimary, 'DeepSeek V4.1 Flash'],
         [CANONICAL_SNIPPET_MODELS.openCodeQwen, 'Qwen 4 35B A3B Uncensored'],
       ];
@@ -117,7 +116,7 @@ export const RAW_AGENT_SNIPPETS = [
     freeNote: 'Enable Override OpenAI Base URL and add free glm-5.3-flash-uncensored.',
     paidNote: 'Enable Override OpenAI Base URL and add paid deepseek-v4.1-flash-uncensored (or any ID from GET /v1/models).',
     codeForTier(tier) {
-      const model = tier === 'paid' ? CANONICAL_SNIPPET_MODELS.paidCurl : FREE_QUICKSTART_MODEL;
+      const model = tier === 'paid' ? PAID_CURL_MODEL : FREE_QUICKSTART_MODEL;
       return [
         'OpenAI Base URL: https://api.malibu.tech/v1',
         'OpenAI API Key:  $MALIBU_API_KEY',
@@ -150,7 +149,7 @@ export const RAW_AGENT_SNIPPETS = [
     codeForTier(tier) {
       const list = [
         { id: FREE_QUICKSTART_MODEL, name: 'GLM 5.3 Flash Uncensored' },
-        { id: CANONICAL_SNIPPET_MODELS.paidCurl, name: 'DeepSeek V4.1 Flash Uncensored' },
+        { id: PAID_CURL_MODEL, name: 'DeepSeek V4.1 Flash Uncensored' },
         { id: CANONICAL_SNIPPET_MODELS.openCodePrimary, name: 'DeepSeek V4.1 Flash' },
       ];
       if (tier === 'paid') list.unshift(list.splice(1, 1)[0]);
@@ -499,8 +498,8 @@ export const FALLBACK_SORT_PRESETS = [
     id: 'sort-privacy',
     label: 'Strict TEE privacy',
     endpoint: 'X-Malibu-Sort: privacy',
-    note: 'Pins candidate selection and failover strictly to attested Intel TDX and NVIDIA TEE routes. Returns 400 privacy_mode_unsatisfied if no TEE route qualifies, never falling back to non-TEE nodes.',
-    code: fallbackCurl(['deepseek-v4.1-flash-uncensored-tee', 'qwen3.8-27b'], 'privacy'),
+    note: 'Pins candidate selection and failover strictly to attested Intel TDX and NVIDIA TEE `-tee` routes. Returns 400 privacy_mode_unsatisfied if no TEE route qualifies, never falling back to non-TEE nodes.',
+    code: fallbackCurl(['deepseek-v4.1-flash-uncensored-tee'], 'privacy'),
   },
 ];
 
