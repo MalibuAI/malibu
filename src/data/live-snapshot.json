@@ -1,42 +1,42 @@
 {
   "note": "Build-time fallback used only when the live feeds cannot be fetched during the build. Refresh with: node scripts/prerender-live.mjs --refresh-snapshot",
   "routability": {
-    "generated_at": "2026-12-01T05:11:44Z",
-    "stale_after": "2026-12-01T05:12:14Z",
+    "generated_at": "2026-12-13T01:38:04Z",
+    "stale_after": "2026-12-13T01:38:34Z",
     "summary": {
       "state": "redundant",
       "models_total": 3,
       "models_offline": 0,
       "models_unknown": 0,
       "models_degraded": 0,
-      "providers_total": 4,
+      "providers_total": 5,
       "models_redundant": 1,
       "models_operational": 2,
-      "providers_routable": 2,
-      "providers_serving_capable": 4
+      "providers_routable": 3,
+      "providers_serving_capable": 5
     },
     "models": [
       {
         "state": "operational",
-        "model_id": "mlx-community/Inkling-2-Mini-oQ4e-mtp",
-        "slots_free": 1,
-        "slots_total": 1,
+        "model_id": "Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2",
+        "slots_free": 6,
+        "slots_total": 8,
         "provider_count": 1,
-        "max_context_tokens": 46319,
+        "max_context_tokens": 200000,
         "routable_provider_count": 1,
         "serving_capable_provider_count": 1,
-        "recent_success_provider_count_1h": 0
+        "recent_success_provider_count_1h": 1
       },
       {
         "state": "redundant",
         "model_id": "mlx-community/Llama-3.2-3B-Instruct-4bit",
-        "slots_free": 0,
-        "slots_total": 6,
-        "provider_count": 2,
-        "max_context_tokens": 50000,
-        "routable_provider_count": 0,
-        "serving_capable_provider_count": 2,
-        "recent_success_provider_count_1h": 2
+        "slots_free": 8,
+        "slots_total": 15,
+        "provider_count": 3,
+        "max_context_tokens": 131072,
+        "routable_provider_count": 1,
+        "serving_capable_provider_count": 3,
+        "recent_success_provider_count_1h": 3
       },
       {
         "state": "operational",
@@ -47,7 +47,7 @@
         "max_context_tokens": 40960,
         "routable_provider_count": 1,
         "serving_capable_provider_count": 1,
-        "recent_success_provider_count_1h": 0
+        "recent_success_provider_count_1h": 1
       }
     ],
     "methodology": {
@@ -58,22 +58,25 @@
     }
   },
   "overview": {
-    "generated_at": "2026-12-01T05:11:44Z",
-    "stale_after": "2026-12-01T05:12:14Z",
+    "generated_at": "2026-12-13T01:39:34Z",
+    "stale_after": "2026-12-13T01:40:04Z",
     "network": {
-      "tokens_served_total": 1818798356,
-      "tokens_in_total": 1222692192,
-      "tokens_out_total": 596106164,
-      "requests_total": 2023972,
-      "nodes_online": 4,
+      "tokens_served_total": 2319776377,
+      "tokens_in_total": 1618367141,
+      "tokens_out_total": 701409236,
+      "requests_total": 2235157,
+      "routed_tokens_in_total": 238693683,
+      "routed_tokens_out_total": 8933626,
+      "routed_requests_total": 10012,
+      "nodes_online": 5,
       "nodes_hardware_attested": 0,
-      "bandwidth_gb_per_s": 408,
-      "network_power_kw": 0.16,
-      "network_utilization_pct": 75,
-      "gpu_cores_total": 40,
-      "cpu_cores_total": 36,
-      "unified_ram_gb_total": 72,
-      "avg_tokens_per_request": 898,
+      "bandwidth_gb_per_s": 1907,
+      "network_power_kw": 0.3400000000000001,
+      "network_utilization_pct": 37,
+      "gpu_cores_total": 168,
+      "cpu_cores_total": 84,
+      "unified_ram_gb_total": 552,
+      "avg_tokens_per_request": 1037,
       "models_serving": 3,
       "capacity_estimate_sources": {
         "bandwidth_gb_per_s": "estimated_from_hardware_profile_or_provider_reported_summary",
@@ -84,17 +87,38 @@
       }
     },
     "idle_prewarm": {
-      "pool_pct_with_b1_active": 50,
+      "pool_pct_with_b1_active": 40,
       "skips_by_reason_last_1h": {
-        "busy": 1417,
-        "not_idle_yet": 1169
+        "busy": 1950,
+        "not_idle_yet": 48
       }
     }
   },
   "rateCard": {
-    "generated_at": "2026-11-30T23:00:00Z",
+    "generated_at": "2026-12-11T12:04:06Z",
     "policy_version": "autotune-policy-v1",
     "rows": {
+      "anthropic/claude-fable-5.2": {
+        "completion_rate_per_mtok": 21250000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 110000,
+        "prompt_rate_per_mtok": 4250000,
+        "provider_share_bps": 9000
+      },
+      "anthropic/claude-opus-5.5": {
+        "completion_rate_per_mtok": 10500000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 100000,
+        "prompt_rate_per_mtok": 2100000,
+        "provider_share_bps": 9000
+      },
+      "anthropic/claude-sonnet-5.5": {
+        "completion_rate_per_mtok": 6000000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 70000,
+        "prompt_rate_per_mtok": 1200000,
+        "provider_share_bps": 9000
+      },
       "deepseek/deepseek-v4-flash": {
         "completion_rate_per_mtok": 220000,
         "global_multiplier_ppm": 1000000,
@@ -103,10 +127,38 @@
         "provider_share_bps": 9000
       },
       "deepseek/deepseek-v4-flash-abliterated": {
-        "completion_rate_per_mtok": 220000,
+        "completion_rate_per_mtok": 480000,
         "global_multiplier_ppm": 1000000,
         "prompt_cache_hit_rate_per_mtok": 24000,
-        "prompt_rate_per_mtok": 96000,
+        "prompt_rate_per_mtok": 120000,
+        "provider_share_bps": 9000
+      },
+      "deepseek/deepseek-v4-pro-0813": {
+        "completion_rate_per_mtok": 850000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 10000,
+        "prompt_rate_per_mtok": 290000,
+        "provider_share_bps": 9000
+      },
+      "deepseek/deepseek-v4.1-flash": {
+        "completion_rate_per_mtok": 175000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 6000,
+        "prompt_rate_per_mtok": 42000,
+        "provider_share_bps": 9000
+      },
+      "deepseek/deepseek-v4.1-flash-uncensored": {
+        "completion_rate_per_mtok": 480000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 30000,
+        "prompt_rate_per_mtok": 120000,
+        "provider_share_bps": 9000
+      },
+      "deepseek/deepseek-v4.1-flash-uncensored-tee": {
+        "completion_rate_per_mtok": 1190000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 29000,
+        "prompt_rate_per_mtok": 290000,
         "provider_share_bps": 9000
       },
       "default": {
@@ -114,6 +166,13 @@
         "global_multiplier_ppm": 1000000,
         "prompt_cache_hit_rate_per_mtok": 3375,
         "prompt_rate_per_mtok": 13500,
+        "provider_share_bps": 9000
+      },
+      "gemini-4-neon": {
+        "completion_rate_per_mtok": 9250000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 120000,
+        "prompt_rate_per_mtok": 1850000,
         "provider_share_bps": 9000
       },
       "gemma-4-26b-a4b-it": {
@@ -128,6 +187,13 @@
         "global_multiplier_ppm": 1000000,
         "prompt_cache_hit_rate_per_mtok": 18000,
         "prompt_rate_per_mtok": 72000,
+        "provider_share_bps": 9000
+      },
+      "gpt-6.2-astra": {
+        "completion_rate_per_mtok": 19990000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 290000,
+        "prompt_rate_per_mtok": 3990000,
         "provider_share_bps": 9000
       },
       "hygaard/sage-s2.1-flash-oq4e-mtp": {
@@ -166,10 +232,31 @@
         "provider_share_bps": 9000
       },
       "minimaxai/minimax-m3.1-flash-abliterated": {
-        "completion_rate_per_mtok": 136000,
+        "completion_rate_per_mtok": 480000,
         "global_multiplier_ppm": 1000000,
-        "prompt_cache_hit_rate_per_mtok": 17000,
-        "prompt_rate_per_mtok": 68000,
+        "prompt_cache_hit_rate_per_mtok": 20000,
+        "prompt_rate_per_mtok": 100000,
+        "provider_share_bps": 9000
+      },
+      "moonshotai/kimi-k3": {
+        "completion_rate_per_mtok": 11990000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 180000,
+        "prompt_rate_per_mtok": 550000,
+        "provider_share_bps": 9000
+      },
+      "moonshotai/kimi-k3.1-pro": {
+        "completion_rate_per_mtok": 2950000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 170000,
+        "prompt_rate_per_mtok": 450000,
+        "provider_share_bps": 9000
+      },
+      "moonshotai/kimi-k3.1-pro-uncensored": {
+        "completion_rate_per_mtok": 1600000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 100000,
+        "prompt_rate_per_mtok": 400000,
         "provider_share_bps": 9000
       },
       "nemotron-3-nano-30b-a3b": {
@@ -207,11 +294,25 @@
         "prompt_rate_per_mtok": 24000,
         "provider_share_bps": 9000
       },
+      "openuncensored/inkling-2-mini-uncensored": {
+        "completion_rate_per_mtok": 420000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 15000,
+        "prompt_rate_per_mtok": 90000,
+        "provider_share_bps": 9000
+      },
       "prism-ml/ternary-bonsai-2-2b-mlx-2bit": {
         "completion_rate_per_mtok": 27000,
         "global_multiplier_ppm": 1000000,
         "prompt_cache_hit_rate_per_mtok": 3375,
         "prompt_rate_per_mtok": 13500,
+        "provider_share_bps": 9000
+      },
+      "qwen-4-35b-a3b-uncensored": {
+        "completion_rate_per_mtok": 720000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 30000,
+        "prompt_rate_per_mtok": 120000,
         "provider_share_bps": 9000
       },
       "qwen2-vl-2b-instruct": {
@@ -291,6 +392,13 @@
         "prompt_rate_per_mtok": 120000,
         "provider_share_bps": 9000
       },
+      "qwen3.8-27b-uncensored": {
+        "completion_rate_per_mtok": 1600000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 30000,
+        "prompt_rate_per_mtok": 150000,
+        "provider_share_bps": 9000
+      },
       "radixark/daisyrose-27b": {
         "completion_rate_per_mtok": 1584000,
         "global_multiplier_ppm": 1000000,
@@ -319,6 +427,20 @@
         "prompt_rate_per_mtok": 112000,
         "provider_share_bps": 9000
       },
+      "z-ai/glm-5.2": {
+        "completion_rate_per_mtok": 1090000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 60000,
+        "prompt_rate_per_mtok": 390000,
+        "provider_share_bps": 9000
+      },
+      "z-ai/glm-5.3": {
+        "completion_rate_per_mtok": 2250000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 90000,
+        "prompt_rate_per_mtok": 600000,
+        "provider_share_bps": 9000
+      },
       "zai-org/glm-5.3-flash": {
         "completion_rate_per_mtok": 320000,
         "global_multiplier_ppm": 1000000,
@@ -332,9 +454,1810 @@
         "prompt_cache_hit_rate_per_mtok": 24000,
         "prompt_rate_per_mtok": 96000,
         "provider_share_bps": 9000
+      },
+      "zai-org/glm-5.3-uncensored": {
+        "completion_rate_per_mtok": 3150000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 190000,
+        "prompt_rate_per_mtok": 1250000,
+        "provider_share_bps": 9000
       }
     },
     "usd_per_million_credits": 1,
-    "version": "382d3064340d2a032d6aece96267d95f41f891e72f46c8a9a79ce8fefa484d84"
+    "version": "65195ca986989c5cbfbacd8f77f6b8d76e2a8ea1c3fb708f1e1a772053f7d41c"
+  },
+  "routerStats": {
+    "generated_at": "2026-12-13T01:39:06.726081+00:00",
+    "tokens_in_total": 1377471057,
+    "tokens_out_total": 35468795,
+    "tokens_total": 1412939850,
+    "requests_total": 104622,
+    "tokens_in_24h": 174872426,
+    "tokens_out_24h": 1668507,
+    "tokens_24h": 176540933,
+    "requests_24h": 16735,
+    "today_utc": {
+      "t": "2026-12-13",
+      "requests": 1408,
+      "input_tokens": 26687105,
+      "output_tokens": 375197,
+      "tokens": 27062302,
+      "elapsed_seconds": 5946
+    },
+    "models": [
+      {
+        "id": "glm-5.3-uncensored",
+        "name": "GLM 5.3 Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 130473163,
+        "requests_24h": 1018,
+        "tokens_total": 729761961,
+        "requests_total": 5227
+      },
+      {
+        "id": "qwen-4-35b-a3b-uncensored",
+        "name": "Qwen 4 35B A3B Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 31613786,
+        "requests_24h": 1247,
+        "tokens_total": 53939116,
+        "requests_total": 4553
+      },
+      {
+        "id": "gemini-4-neon",
+        "name": "Gemini 4 Neon",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 9347012,
+        "requests_24h": 455,
+        "tokens_total": 34380732,
+        "requests_total": 2932
+      },
+      {
+        "id": "deepseek-v4.1-flash",
+        "name": "DeepSeek V4.1 Flash",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 4516553,
+        "requests_24h": 2104,
+        "tokens_total": 360362630,
+        "requests_total": 16710
+      },
+      {
+        "id": "claude-sonnet-5-5",
+        "name": "Claude Sonnet 5 5",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 213234,
+        "requests_24h": 600,
+        "tokens_total": 6875058,
+        "requests_total": 3672
+      },
+      {
+        "id": "kimi-k3.1-pro",
+        "name": "Kimi K3.1 Pro",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 98360,
+        "requests_24h": 923,
+        "tokens_total": 506883,
+        "requests_total": 4473
+      },
+      {
+        "id": "deepseek-v4.1-flash-uncensored",
+        "name": "DeepSeek V4.1 Flash Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 52493,
+        "requests_24h": 1776,
+        "tokens_total": 12381576,
+        "requests_total": 7319
+      },
+      {
+        "id": "kimi-k3.1-pro-uncensored",
+        "name": "Kimi K3.1 Pro Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 46683,
+        "requests_24h": 538,
+        "tokens_total": 14869851,
+        "requests_total": 4324
+      },
+      {
+        "id": "kimi-k3",
+        "name": "Kimi K3",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 31204,
+        "requests_24h": 326,
+        "tokens_total": 911716,
+        "requests_total": 2443
+      },
+      {
+        "id": "deepseek-v4-pro",
+        "name": "DeepSeek V4 Pro",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 24395,
+        "requests_24h": 287,
+        "tokens_total": 542734,
+        "requests_total": 1244
+      },
+      {
+        "id": "deepseek-v4-pro-0813",
+        "name": "DeepSeek V4 Pro 0813",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 13975,
+        "requests_24h": 321,
+        "tokens_total": 176691,
+        "requests_total": 2006
+      },
+      {
+        "id": "gpt-6.2-astra",
+        "name": "Gpt 6.2 Astra",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 13535,
+        "requests_24h": 648,
+        "tokens_total": 107344,
+        "requests_total": 2485
+      },
+      {
+        "id": "claude-fable-5-1",
+        "name": "Claude Fable 5 1",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 12974,
+        "requests_24h": 572,
+        "tokens_total": 35326,
+        "requests_total": 2680
+      },
+      {
+        "id": "claude-fable-5-2",
+        "name": "Claude Fable 5 2",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 11120,
+        "requests_24h": 620,
+        "tokens_total": 77909,
+        "requests_total": 3057
+      },
+      {
+        "id": "glm-5.3",
+        "name": "GLM 5.3",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 10901,
+        "requests_24h": 633,
+        "tokens_total": 86042919,
+        "requests_total": 3525
+      },
+      {
+        "id": "gemini-4-carbon",
+        "name": "Gemini 4 Carbon",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 10404,
+        "requests_24h": 289,
+        "tokens_total": 316906,
+        "requests_total": 1611
+      },
+      {
+        "id": "glm-5.2",
+        "name": "GLM 5.2",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 8022,
+        "requests_24h": 576,
+        "tokens_total": 20002,
+        "requests_total": 1646
+      },
+      {
+        "id": "claude-opus-5-5",
+        "name": "Claude Opus 5 5",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 7190,
+        "requests_24h": 591,
+        "tokens_total": 90608,
+        "requests_total": 3181
+      },
+      {
+        "id": "gpt-6.1-sol",
+        "name": "Gpt 6.1 Sol",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 6706,
+        "requests_24h": 576,
+        "tokens_total": 32800,
+        "requests_total": 2709
+      },
+      {
+        "id": "gpt-6-astra",
+        "name": "Gpt 6 Astra",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 6676,
+        "requests_24h": 576,
+        "tokens_total": 24386,
+        "requests_total": 2124
+      },
+      {
+        "id": "gpt-5.6-sol",
+        "name": "Gpt 5.6 Sol",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 6338,
+        "requests_24h": 576,
+        "tokens_total": 30342,
+        "requests_total": 2698
+      },
+      {
+        "id": "gpt-6.2-sol",
+        "name": "Gpt 6.2 Sol",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 6079,
+        "requests_24h": 554,
+        "tokens_total": 516460,
+        "requests_total": 3495
+      },
+      {
+        "id": "claude-sonnet-5",
+        "name": "Claude Sonnet 5",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 3834,
+        "requests_24h": 307,
+        "tokens_total": 23306,
+        "requests_total": 1998
+      },
+      {
+        "id": "deepseek-v4-flash-0731-fast",
+        "name": "DeepSeek V4 Flash 0731 Fast",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 3713,
+        "requests_24h": 335,
+        "tokens_total": 1710071,
+        "requests_total": 2205
+      },
+      {
+        "id": "mimo-v2-6-pro",
+        "name": "Mimo V2 6 Pro",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 2583,
+        "requests_24h": 287,
+        "tokens_total": 32840,
+        "requests_total": 1116
+      },
+      {
+        "id": "nano-banana-2",
+        "name": "Nano Banana 2",
+        "modality": "image",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "nano-banana-2-1",
+        "name": "Nano Banana 2 1",
+        "modality": "image",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "nano-banana-2.1",
+        "name": "Nano Banana 2.1",
+        "modality": "image",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "nano-banana-pro",
+        "name": "Nano Banana Pro",
+        "modality": "image",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "claude-fable-5.1",
+        "name": "Claude Fable 5.1",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "claude-fable-5.2",
+        "name": "Claude Fable 5.2",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "claude-opus-5.5",
+        "name": "Claude Opus 5.5",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "claude-sonnet-5.5",
+        "name": "Claude Sonnet 5.5",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "deepseek-v4-1-flash",
+        "name": "DeepSeek V4 1 Flash",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "deepseek-v4-1-flash",
+        "name": "DeepSeek V4 1 Flash",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "deepseek-v4-1-flash-1017",
+        "name": "DeepSeek V4 1 Flash 1017",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "deepseek-v4-1-flash-1017-uncensored",
+        "name": "DeepSeek V4 1 Flash 1017 Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "deepseek-v4-1-flash-uncensored",
+        "name": "DeepSeek V4 1 Flash Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "deepseek-v4.1-flash",
+        "name": "DeepSeek V4.1 Flash",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "deepseek-v4.1-flash-1017",
+        "name": "DeepSeek V4.1 Flash 1017",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "deepseek-v4.1-flash-1017",
+        "name": "DeepSeek V4.1 Flash 1017",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "deepseek-v4.1-flash-1017-uncensored",
+        "name": "DeepSeek V4.1 Flash 1017 Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 44447567,
+        "requests_total": 3018
+      },
+      {
+        "id": "deepseek-v4.1-flash-1017-uncensored",
+        "name": "DeepSeek V4.1 Flash 1017 Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "deepseek-v4.1-flash-uncensored",
+        "name": "DeepSeek V4.1 Flash Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "deepseek-v4.1-flash-uncensored-tee",
+        "name": "DeepSeek V4.1 Flash Uncensored TEE",
+        "modality": "text",
+        "uncensored": true,
+        "tee": true,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 16,
+        "requests_total": 2
+      },
+      {
+        "id": "glm-5-3-flash-uncensored",
+        "name": "GLM 5 3 Flash Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "glm-5.2",
+        "name": "GLM 5.2",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 4291,
+        "requests_total": 502
+      },
+      {
+        "id": "glm-5.3",
+        "name": "GLM 5.3",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 31506,
+        "requests_total": 946
+      },
+      {
+        "id": "glm-5.3-uncensored",
+        "name": "GLM 5.3 Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 17147497,
+        "requests_total": 1930
+      },
+      {
+        "id": "kimi-k3-1-pro",
+        "name": "Kimi K3 1 Pro",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "kimi-k3.1-pro",
+        "name": "Kimi K3.1 Pro",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "kimi-k3.1-pro-uncensored",
+        "name": "Kimi K3.1 Pro Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 154383,
+        "requests_total": 1774
+      },
+      {
+        "id": "openai-gpt-56-sol",
+        "name": "Openai Gpt 56 Sol",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "openai-gpt-6-astra",
+        "name": "Openai Gpt 6 Astra",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 8994,
+        "requests_total": 592
+      },
+      {
+        "id": "openai-gpt-61-sol",
+        "name": "Openai Gpt 61 Sol",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "openai-gpt-62-astra",
+        "name": "Openai Gpt 62 Astra",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 23960,
+        "requests_total": 1413
+      },
+      {
+        "id": "openai-gpt-62-sol",
+        "name": "Openai Gpt 62 Sol",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "qwen-3-8-27b",
+        "name": "Qwen 3 8 27B",
+        "modality": "text",
+        "uncensored": false,
+        "tee": true,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "qwen3.8-27b",
+        "name": "Qwen 3.8 27B",
+        "modality": "text",
+        "uncensored": false,
+        "tee": true,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "qwen-3.8-27b",
+        "name": "Qwen 3.8 27B",
+        "modality": "text",
+        "uncensored": false,
+        "tee": true,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "qwen3.8-27b",
+        "name": "Qwen 3.8 27B",
+        "modality": "text",
+        "uncensored": false,
+        "tee": true,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 8727,
+        "requests_total": 87
+      },
+      {
+        "id": "qwen-4-35b-a3b-uncensored",
+        "name": "Qwen 4 35B A3B Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 47066543,
+        "requests_total": 2283
+      },
+      {
+        "id": "qwen4-35b-a3b-uncensored",
+        "name": "Qwen 4 35B A3B Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "qwen4-35b-a3b-uncensored",
+        "name": "Qwen 4 35B A3B Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "minimax/h3-max/image-to-video",
+        "name": "Image To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 1
+      },
+      {
+        "id": "kling-v3-pro-image-to-video",
+        "name": "Kling V3 Pro Image To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 9
+      },
+      {
+        "id": "kling-v3-pro-text-to-video",
+        "name": "Kling V3 Pro Text To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "kling-v3-standard-text-to-video",
+        "name": "Kling V3 Standard Text To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "minimax-h3-max-image-to-video",
+        "name": "Minimax H3 Max Image To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 9
+      },
+      {
+        "id": "minimax-h3-max-text-to-video",
+        "name": "Minimax H3 Max Text To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "minimax-h3-text-to-video",
+        "name": "Minimax H3 Text To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "seedance-2-0-fast-text-to-video",
+        "name": "Seedance 2 0 Fast Text To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "seedance-2-0-text-to-video",
+        "name": "Seedance 2 0 Text To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "seedance-2-5-image-to-video",
+        "name": "Seedance 2 5 Image To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 9
+      },
+      {
+        "id": "seedance-2-5-image-to-video-basic",
+        "name": "Seedance 2 5 Image To Video Basic",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 14
+      },
+      {
+        "id": "seedance-2-5-reference-to-video-basic",
+        "name": "Seedance 2 5 Reference To Video Basic",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "seedance-2-5-text-to-video",
+        "name": "Seedance 2 5 Text To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "seedance-2-5-text-to-video-basic",
+        "name": "Seedance 2 5 Text To Video Basic",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "seedance-2.5",
+        "name": "Seedance 2.5",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "minimax/h3/text-to-video",
+        "name": "Text To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "minimax/h3-max/text-to-video",
+        "name": "Text To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "wan-3-0-prime-text-to-video",
+        "name": "Wan 3 0 Prime Text To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "wan-3-0-text-to-video",
+        "name": "Wan 3 0 Text To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      }
+    ],
+    "daily_90d": {
+      "points": [
+        {
+          "t": "2026-12-06",
+          "requests": 5055,
+          "input_tokens": 43956277,
+          "output_tokens": 278688
+        },
+        {
+          "t": "2026-12-07",
+          "requests": 9470,
+          "input_tokens": 142339458,
+          "output_tokens": 1098218
+        },
+        {
+          "t": "2026-12-08",
+          "requests": 10229,
+          "input_tokens": 77165655,
+          "output_tokens": 1328340
+        },
+        {
+          "t": "2026-12-09",
+          "requests": 17394,
+          "input_tokens": 78682119,
+          "output_tokens": 1444021
+        },
+        {
+          "t": "2026-12-10",
+          "requests": 24013,
+          "input_tokens": 200336873,
+          "output_tokens": 19706121
+        },
+        {
+          "t": "2026-12-11",
+          "requests": 20444,
+          "input_tokens": 621412653,
+          "output_tokens": 9643735
+        },
+        {
+          "t": "2026-12-12",
+          "requests": 16609,
+          "input_tokens": 186890917,
+          "output_tokens": 1594475
+        }
+      ]
+    }
+  },
+  "liveModels": {
+    "data": [
+      {
+        "id": "glm-5.3-flash-uncensored",
+        "aliases": [
+          "Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2",
+          "z-ai/glm-5.3-flash-uncensored",
+          "zai-org/glm-5.3-flash-uncensored"
+        ],
+        "context_length": 200000,
+        "max_context_tokens": 200000,
+        "max_output_tokens": 65536,
+        "capabilities": {
+          "context_length": 200000,
+          "max_context_tokens": 200000,
+          "max_output_tokens": 65536,
+          "reasoning": true,
+          "reasoning_field": "reasoning_content",
+          "response_format": true,
+          "supported_reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "max"
+          ],
+          "tool_choice": [
+            "auto",
+            "none",
+            "required",
+            "named"
+          ],
+          "tools": true,
+          "vision": false
+        }
+      },
+      {
+        "id": "deepseek-v4-flash",
+        "aliases": [
+          "deepseek/deepseek-v4-flash",
+          "deepseek-ai/deepseek-v4-flash-0731",
+          "tensorfold/deepseek-v4-flash-0731-mxfp4-mlx"
+        ],
+        "context_length": 131072,
+        "max_context_tokens": 131072,
+        "max_output_tokens": 32768,
+        "capabilities": {
+          "context_length": 131072,
+          "max_context_tokens": 131072,
+          "max_output_tokens": 32768,
+          "reasoning": true,
+          "reasoning_field": "reasoning_content",
+          "response_format": true,
+          "supported_reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "max"
+          ],
+          "tool_choice": [
+            "auto",
+            "none",
+            "required",
+            "named"
+          ],
+          "tools": true,
+          "vision": false
+        },
+        "available": false
+      },
+      {
+        "id": "deepseek-v4-flash-abliterated",
+        "aliases": [
+          "deepseek/deepseek-v4-flash-abliterated",
+          "aug11/deepseek-v4-flash-0731-mxfp4-mlx-abliterated"
+        ],
+        "context_length": 131072,
+        "max_context_tokens": 131072,
+        "max_output_tokens": 32768,
+        "capabilities": {
+          "context_length": 131072,
+          "max_context_tokens": 131072,
+          "max_output_tokens": 32768,
+          "reasoning": true,
+          "reasoning_field": "reasoning_content",
+          "response_format": true,
+          "supported_reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "max"
+          ],
+          "tool_choice": [
+            "auto",
+            "none",
+            "required",
+            "named"
+          ],
+          "tools": true,
+          "vision": false
+        },
+        "available": false
+      },
+      {
+        "id": "llama-3.2-3b-instruct",
+        "aliases": [
+          "mlx-community/Llama-3.2-3B-Instruct-4bit",
+          "meta-llama/llama-3.2-3b-instruct"
+        ],
+        "context_length": 131072,
+        "max_context_tokens": 131072,
+        "max_output_tokens": 32768,
+        "capabilities": {
+          "context_length": 131072,
+          "max_context_tokens": 131072,
+          "max_output_tokens": 32768,
+          "reasoning": false,
+          "response_format": true,
+          "tool_choice": [],
+          "tools": false,
+          "vision": false
+        }
+      },
+      {
+        "id": "qwen3-8b",
+        "aliases": [
+          "mlx-community/Qwen3-8B-4bit"
+        ],
+        "context_length": 40960,
+        "max_context_tokens": 40960,
+        "max_output_tokens": 32768,
+        "capabilities": {
+          "context_length": 40960,
+          "max_context_tokens": 40960,
+          "max_output_tokens": 32768,
+          "reasoning": false,
+          "response_format": true,
+          "tool_choice": [
+            "auto",
+            "none",
+            "required",
+            "named"
+          ],
+          "tools": true,
+          "vision": false
+        }
+      },
+      {
+        "id": "inkling-2-mini-uncensored",
+        "aliases": [
+          "openuncensored/inkling-2-mini-uncensored",
+          "aug11/inkling-2-mini-oq4e-mtp-uncensored"
+        ],
+        "context_length": 131072,
+        "max_context_tokens": 131072,
+        "max_output_tokens": 32768,
+        "capabilities": {
+          "context_length": 131072,
+          "max_context_tokens": 131072,
+          "max_output_tokens": 32768,
+          "reasoning": true,
+          "reasoning_field": "reasoning_content",
+          "response_format": true,
+          "supported_reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "max"
+          ],
+          "tool_choice": [
+            "auto",
+            "none",
+            "required",
+            "named"
+          ],
+          "tools": true,
+          "vision": false
+        },
+        "available": false
+      },
+      {
+        "id": "qwen3.6-35b",
+        "aliases": [
+          "qwen3.6-35b-a3b"
+        ],
+        "context_length": 131072,
+        "max_context_tokens": 131072,
+        "max_output_tokens": 32768,
+        "capabilities": {
+          "context_length": 131072,
+          "max_context_tokens": 131072,
+          "max_output_tokens": 32768,
+          "reasoning": true,
+          "reasoning_field": "reasoning_content",
+          "response_format": true,
+          "supported_reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "max"
+          ],
+          "tool_choice": [
+            "auto",
+            "none",
+            "required",
+            "named"
+          ],
+          "tools": true,
+          "vision": false
+        },
+        "available": false
+      },
+      {
+        "id": "qwen3.8-27b",
+        "context_length": 131072,
+        "max_context_tokens": 131072,
+        "max_output_tokens": 32768,
+        "capabilities": {
+          "context_length": 131072,
+          "max_context_tokens": 131072,
+          "max_output_tokens": 32768,
+          "reasoning": true,
+          "reasoning_field": "reasoning_content",
+          "response_format": true,
+          "supported_reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "max"
+          ],
+          "tool_choice": [
+            "auto",
+            "none",
+            "required",
+            "named"
+          ],
+          "tools": true,
+          "vision": false
+        },
+        "available": false
+      },
+      {
+        "id": "qwen3.8-27b-uncensored",
+        "aliases": [
+          "autisticaf/huihui-qwen3.8-27b-abliterated-mlx"
+        ],
+        "context_length": 131072,
+        "max_context_tokens": 131072,
+        "max_output_tokens": 32768,
+        "capabilities": {
+          "context_length": 131072,
+          "max_context_tokens": 131072,
+          "max_output_tokens": 32768,
+          "reasoning": false,
+          "response_format": true,
+          "tool_choice": [
+            "auto",
+            "none",
+            "required",
+            "named"
+          ],
+          "tools": true,
+          "vision": false
+        },
+        "available": false
+      },
+      {
+        "id": "inkling-2-mini",
+        "aliases": [
+          "thinkingmachines/inkling-2-mini",
+          "inkling-2-mini-oq4e-mtp"
+        ],
+        "context_length": 131072,
+        "max_context_tokens": 131072,
+        "max_output_tokens": 32768,
+        "capabilities": {
+          "context_length": 131072,
+          "max_context_tokens": 131072,
+          "max_output_tokens": 32768,
+          "reasoning": true,
+          "reasoning_field": "reasoning_content",
+          "response_format": true,
+          "supported_reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "max"
+          ],
+          "tool_choice": [
+            "auto",
+            "none",
+            "required",
+            "named"
+          ],
+          "tools": true,
+          "vision": false
+        },
+        "available": false
+      },
+      {
+        "id": "glm-5.3-flash",
+        "aliases": [
+          "zai-org/glm-5.3-flash",
+          "jundot/glm-5.3-flash-oq4e-mtp",
+          "z-ai/glm-5.3-flash"
+        ],
+        "context_length": 131072,
+        "max_context_tokens": 131072,
+        "max_output_tokens": 65536,
+        "capabilities": {
+          "context_length": 131072,
+          "max_context_tokens": 131072,
+          "max_output_tokens": 65536,
+          "reasoning": true,
+          "reasoning_field": "reasoning_content",
+          "response_format": true,
+          "supported_reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "max"
+          ],
+          "tool_choice": [
+            "auto",
+            "none",
+            "required",
+            "named"
+          ],
+          "tools": true,
+          "vision": false
+        },
+        "available": false
+      },
+      {
+        "id": "deepseek-v4.1-flash-uncensored",
+        "aliases": [
+          "deepseek/deepseek-v4.1-flash-uncensored"
+        ],
+        "context_length": 1048576,
+        "max_context_tokens": 1048576,
+        "max_output_tokens": 131072,
+        "capabilities": {
+          "context_length": 1048576,
+          "max_context_tokens": 1048576,
+          "max_output_tokens": 131072,
+          "reasoning": true,
+          "reasoning_field": "reasoning_content",
+          "response_format": true,
+          "supported_reasoning_efforts": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "tool_choice": [
+            "auto",
+            "none",
+            "required",
+            "named"
+          ],
+          "tools": true,
+          "vision": true
+        },
+        "routed": true
+      },
+      {
+        "id": "kimi-k3.1-pro-uncensored",
+        "aliases": [
+          "moonshotai/kimi-k3.1-pro-uncensored"
+        ],
+        "context_length": 1048576,
+        "max_context_tokens": 1048576,
+        "max_output_tokens": 131072,
+        "capabilities": {
+          "context_length": 1048576,
+          "max_context_tokens": 1048576,
+          "max_output_tokens": 131072,
+          "reasoning": true,
+          "reasoning_field": "reasoning_content",
+          "response_format": true,
+          "supported_reasoning_efforts": [
+            "low",
+            "high",
+            "max"
+          ],
+          "tool_choice": [
+            "auto",
+            "none",
+            "required",
+            "named"
+          ],
+          "tools": true,
+          "vision": true
+        },
+        "routed": true
+      },
+      {
+        "id": "qwen-4-35b-uncensored",
+        "aliases": [
+          "qwen/qwen-4-35b-a3b-uncensored",
+          "qwen-4-35b-a3b-uncensored"
+        ],
+        "context_length": 1048576,
+        "max_context_tokens": 1048576,
+        "max_output_tokens": 131072,
+        "capabilities": {
+          "context_length": 1048576,
+          "max_context_tokens": 1048576,
+          "max_output_tokens": 131072,
+          "reasoning": true,
+          "reasoning_field": "reasoning_content",
+          "response_format": true,
+          "supported_reasoning_efforts": [
+            "none",
+            "low",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "tool_choice": [
+            "auto",
+            "none",
+            "required",
+            "named"
+          ],
+          "tools": true,
+          "vision": true
+        },
+        "routed": true
+      },
+      {
+        "id": "glm-5.3-uncensored",
+        "aliases": [
+          "zai-org/glm-5.3-uncensored"
+        ],
+        "context_length": 1048576,
+        "max_context_tokens": 1048576,
+        "max_output_tokens": 131072,
+        "capabilities": {
+          "context_length": 1048576,
+          "max_context_tokens": 1048576,
+          "max_output_tokens": 131072,
+          "reasoning": true,
+          "reasoning_field": "reasoning_content",
+          "response_format": true,
+          "supported_reasoning_efforts": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "tool_choice": [
+            "auto",
+            "none",
+            "required",
+            "named"
+          ],
+          "tools": true,
+          "vision": false
+        },
+        "routed": true
+      },
+      {
+        "id": "gpt-6.2-astra",
+        "aliases": [
+          "openai/gpt-6.2-astra"
+        ],
+        "context_length": 400000,
+        "max_context_tokens": 400000,
+        "max_output_tokens": 128000,
+        "capabilities": {
+          "context_length": 400000,
+          "max_context_tokens": 400000,
+          "max_output_tokens": 128000,
+          "reasoning": true,
+          "reasoning_field": "reasoning_content",
+          "response_format": true,
+          "supported_reasoning_efforts": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "tool_choice": [
+            "auto",
+            "none",
+            "required",
+            "named"
+          ],
+          "tools": true,
+          "vision": true
+        },
+        "routed": true
+      },
+      {
+        "id": "claude-opus-5.5",
+        "aliases": [
+          "anthropic/claude-opus-5.5"
+        ],
+        "context_length": 200000,
+        "max_context_tokens": 200000,
+        "max_output_tokens": 64000,
+        "capabilities": {
+          "context_length": 200000,
+          "max_context_tokens": 200000,
+          "max_output_tokens": 64000,
+          "reasoning": true,
+          "reasoning_field": "reasoning_content",
+          "response_format": true,
+          "supported_reasoning_efforts": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "tool_choice": [
+            "auto",
+            "none",
+            "required",
+            "named"
+          ],
+          "tools": true,
+          "vision": true
+        },
+        "routed": true
+      },
+      {
+        "id": "claude-sonnet-5.5",
+        "aliases": [
+          "anthropic/claude-sonnet-5.5"
+        ],
+        "context_length": 200000,
+        "max_context_tokens": 200000,
+        "max_output_tokens": 64000,
+        "capabilities": {
+          "context_length": 200000,
+          "max_context_tokens": 200000,
+          "max_output_tokens": 64000,
+          "reasoning": true,
+          "reasoning_field": "reasoning_content",
+          "response_format": true,
+          "supported_reasoning_efforts": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "tool_choice": [
+            "auto",
+            "none",
+            "required",
+            "named"
+          ],
+          "tools": true,
+          "vision": true
+        },
+        "routed": true
+      },
+      {
+        "id": "claude-fable-5.2",
+        "aliases": [
+          "anthropic/claude-fable-5.2"
+        ],
+        "context_length": 200000,
+        "max_context_tokens": 200000,
+        "max_output_tokens": 64000,
+        "capabilities": {
+          "context_length": 200000,
+          "max_context_tokens": 200000,
+          "max_output_tokens": 64000,
+          "reasoning": true,
+          "reasoning_field": "reasoning_content",
+          "response_format": true,
+          "supported_reasoning_efforts": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "tool_choice": [
+            "auto",
+            "none",
+            "required",
+            "named"
+          ],
+          "tools": true,
+          "vision": true
+        },
+        "routed": true
+      },
+      {
+        "id": "gemini-4-neon",
+        "aliases": [
+          "google/gemini-4-neon"
+        ],
+        "context_length": 1000000,
+        "max_context_tokens": 1000000,
+        "max_output_tokens": 65536,
+        "capabilities": {
+          "context_length": 1000000,
+          "max_context_tokens": 1000000,
+          "max_output_tokens": 65536,
+          "reasoning": true,
+          "reasoning_field": "reasoning_content",
+          "response_format": true,
+          "supported_reasoning_efforts": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "tool_choice": [
+            "auto",
+            "none",
+            "required",
+            "named"
+          ],
+          "tools": true,
+          "vision": true
+        },
+        "routed": true
+      },
+      {
+        "id": "glm-5.3",
+        "aliases": [
+          "z-ai/glm-5.3"
+        ],
+        "context_length": 1048576,
+        "max_context_tokens": 1048576,
+        "max_output_tokens": 131072,
+        "capabilities": {
+          "context_length": 1048576,
+          "max_context_tokens": 1048576,
+          "max_output_tokens": 131072,
+          "reasoning": true,
+          "reasoning_field": "reasoning_content",
+          "response_format": true,
+          "supported_reasoning_efforts": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "tool_choice": [
+            "auto",
+            "none",
+            "required",
+            "named"
+          ],
+          "tools": true,
+          "vision": false
+        },
+        "routed": true
+      },
+      {
+        "id": "kimi-k3",
+        "aliases": [
+          "moonshotai/kimi-k3"
+        ],
+        "context_length": 1048576,
+        "max_context_tokens": 1048576,
+        "max_output_tokens": 131072,
+        "capabilities": {
+          "context_length": 1048576,
+          "max_context_tokens": 1048576,
+          "max_output_tokens": 131072,
+          "reasoning": true,
+          "reasoning_field": "reasoning_content",
+          "response_format": true,
+          "supported_reasoning_efforts": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "tool_choice": [
+            "auto",
+            "none",
+            "required",
+            "named"
+          ],
+          "tools": true,
+          "vision": true
+        },
+        "routed": true
+      },
+      {
+        "id": "deepseek-v4.1-flash",
+        "aliases": [
+          "deepseek/deepseek-v4.1-flash"
+        ],
+        "context_length": 1048576,
+        "max_context_tokens": 1048576,
+        "max_output_tokens": 131072,
+        "capabilities": {
+          "context_length": 1048576,
+          "max_context_tokens": 1048576,
+          "max_output_tokens": 131072,
+          "reasoning": true,
+          "reasoning_field": "reasoning_content",
+          "response_format": true,
+          "supported_reasoning_efforts": [
+            "none",
+            "low",
+            "high",
+            "max"
+          ],
+          "tool_choice": [
+            "auto",
+            "none",
+            "required",
+            "named"
+          ],
+          "tools": true,
+          "vision": true
+        },
+        "routed": true
+      },
+      {
+        "id": "deepseek-v4-pro-0813",
+        "aliases": [
+          "deepseek/deepseek-v4-pro-0813"
+        ],
+        "context_length": 1048576,
+        "max_context_tokens": 1048576,
+        "max_output_tokens": 131072,
+        "capabilities": {
+          "context_length": 1048576,
+          "max_context_tokens": 1048576,
+          "max_output_tokens": 131072,
+          "reasoning": true,
+          "reasoning_field": "reasoning_content",
+          "response_format": true,
+          "supported_reasoning_efforts": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "tool_choice": [
+            "auto",
+            "none",
+            "required",
+            "named"
+          ],
+          "tools": true,
+          "vision": false
+        },
+        "routed": true
+      },
+      {
+        "id": "kimi-k3.1-pro",
+        "aliases": [
+          "moonshotai/kimi-k3.1-pro"
+        ],
+        "context_length": 1048576,
+        "max_context_tokens": 1048576,
+        "max_output_tokens": 131072,
+        "capabilities": {
+          "context_length": 1048576,
+          "max_context_tokens": 1048576,
+          "max_output_tokens": 131072,
+          "reasoning": true,
+          "reasoning_field": "reasoning_content",
+          "response_format": true,
+          "supported_reasoning_efforts": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "tool_choice": [
+            "auto",
+            "none",
+            "required",
+            "named"
+          ],
+          "tools": true,
+          "vision": true
+        },
+        "routed": true
+      },
+      {
+        "id": "deepseek-v4.1-flash-uncensored-tee",
+        "aliases": [
+          "deepseek/deepseek-v4.1-flash-uncensored-tee"
+        ],
+        "context_length": 1048576,
+        "max_context_tokens": 1048576,
+        "max_output_tokens": 131072,
+        "capabilities": {
+          "context_length": 1048576,
+          "ehbp": true,
+          "max_context_tokens": 1048576,
+          "max_output_tokens": 131072,
+          "reasoning": true,
+          "reasoning_field": "reasoning_content",
+          "response_format": true,
+          "supported_reasoning_efforts": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "tool_choice": [
+            "auto",
+            "none",
+            "required",
+            "named"
+          ],
+          "tools": true,
+          "vision": true
+        },
+        "routed": true
+      }
+    ]
   }
 }
