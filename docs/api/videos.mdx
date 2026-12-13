@@ -1,0 +1,100 @@
+---
+title: Videos
+description: POST /v1/videos and the video job routes. Asynchronous video generation, billed per second on completion.
+icon: clapperboard
+---
+
+# Videos
+
+> `POST /v1/videos`, `GET /v1/videos`, `GET /v1/videos/{id}`, `GET /v1/videos/{id}/content`, `POST /v1/videos/{id}/cancel`, `DELETE /v1/videos/{id}`: OpenAI-shaped asynchronous video jobs.
+
+You create a job, poll it until it completes, then download the MP4. You are charged per second of video only when a job completes; failed and cancelled jobs are refunded in full. Malibu keeps a record of each job (model, size, duration, status and expiry) but not your prompt or a copy of the video: the content endpoint streams the file through the API while the job is within its download window, authenticated by your API key. Every route needs an API key. Demo sessions and accounts without a prepaid balance or Malibu Plan cannot run video jobs.
+
+You can also use the [Video Studio](https://malibu.tech/console/videos) in Console.
+
+## Find a video model
+
+Video models are listed in [`GET /v1/models`](/api/models#media-models) with `modality: "video"`:
+
+```bash theme={null}
+curl -s https://api.malibu.tech/v1/models \
+  -H "Authorization: Bearer $MALIBU_API_KEY" \
+  | jq '.data[] | select(.modality == "video") | {id, capabilities}'
+```
+
+`capabilities.sizes` lists the accepted resolutions and `capabilities.seconds` the accepted durations; the first of each is the default. Reference images (`input_reference`) are not supported yet. An empty result means no video model is enabled right now.
+
+## Create
+
+```bash theme={null}
+curl -s https://api.malibu.tech/v1/videos \
+  -H "Authorization: Bearer $MALIBU_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "<video-model-id>", "prompt": "Slow dolly shot over a tide pool at sunrise", "size": "1280x720", "seconds": "8"}'
+```
+
+Create takes a JSON object or `multipart/form-data` text fields: `model` (required), `prompt` (required, at most 32,000 bytes of UTF-8), `seconds` (string or integer, one of the model's `seconds`) and `size` (one of the model's `sizes`). Unknown fields and file parts return `400`.
+
+The answer is a video object:
+
+```json theme={null}
+{
+  "id": "video_0123456789abcdef0123456789abcdef",
+  "object": "video",
+  "model": "<video-model-id>",
+  "status": "queued",
+  "progress": 0,
+  "created_at": 1765612800,
+  "completed_at": null,
+  "expires_at": null,
+  "seconds": "8",
+  "size": "1280x720",
+  "error": null
+}
+```
+
+`status` is `queued`, `in_progress`, `completed`, `failed` or `cancelled`. A failed or cancelled job carries `error: {code, message}`.
+
+## Poll and download
+
+```bash theme={null}
+curl -s https://api.malibu.tech/v1/videos/$VIDEO_ID \
+  -H "Authorization: Bearer $MALIBU_API_KEY" | jq '{status, progress}'
+
+curl -s https://api.malibu.tech/v1/videos/$VIDEO_ID/content \
+  -H "Authorization: Bearer $MALIBU_API_KEY" -o video.mp4
+```
+
+Malibu refreshes job status every 5 seconds for a job's first 2 minutes and every 15 seconds after, so polling faster gains nothing. Content is available only for a `completed` job and until its `expires_at` (`409 video_not_ready` before, `410 video_expired` after). `?variant=thumbnail` and `?variant=spritesheet` are also accepted, and a single `Range` header resumes an interrupted download.
+
+`GET /v1/videos?limit=20&after=<video id>` (`limit` 1 to 100) lists your jobs newest first as `{object, data, has_more, first_id, last_id}`.
+
+## Cancel and delete
+
+`POST /v1/videos/{id}/cancel` cancels a queued or in-progress job and refunds it in full. A completed job cannot be cancelled (`409 video_already_completed`).
+
+`DELETE /v1/videos/{id}` cancels an open job the same way (`409 video_not_ready` while its charge is being confirmed). On a completed job it deletes the content and ends the download window; the charge stays. A successful delete answers `200` with `{"id": "video_...", "object": "video.deleted", "deleted": true}`.
+
+After 3 cancels in an hour, new video jobs are refused (`429 rate_limited`) until that hour has passed.
+
+## Limits and errors
+
+| Status | Code | Meaning |
+| --- | --- | --- |
+| 400 | `video_request_rejected` | The prompt was rejected, for example by content policy. You were not charged. |
+| 400 | `media_model_unpriced` | That resolution and duration have no price. |
+| 402 | `insufficient_balance` | Add credits or activate a Malibu Plan. |
+| 429 | `allowance_exhausted` | Your plan allowance is used up for now. |
+| 402 | `key_budget_exceeded` | The API key's spend budget is used up. |
+| 403 | `media_billing_unsupported` | Demo sessions and accounts without a prepaid balance or Malibu Plan cannot run video jobs. |
+| 403 | `model_not_allowed_for_key` | The key's allowed models exclude this model. |
+| 404 | `video_model_not_found` | Unknown model, or no video model is enabled. |
+| 404 | `video_not_found` | No such job on your account. |
+| 429 | `routed_backend_busy` | Too many open jobs on your account or the network. Retry when one finishes. |
+| 429 | `rate_limited` | Too many jobs created or cancelled in the last hour. |
+| 409 | `video_not_ready`, `video_already_completed` | The job is not in a state that allows this action. |
+| 410 | `video_expired` | The download window has ended or the video was deleted. |
+| 502 | `video_upstream_error` | The video job could not be started. You were not charged. |
+| 503 | `video_store_unavailable`, `media_billing_unavailable` | Video jobs are temporarily unavailable. You were not charged. |
+
+Every admitted job appears in [`GET /v1/media/charges`](/api/media-charges) (refunded jobs with a zero charge) and in Console Activity.

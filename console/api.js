@@ -1288,3 +1288,67 @@ export async function getMediaCharges({ limit = 20 } = {}) {
   if (!r.ok) throwGatewayError(r, j, 'Could not load media charges.');
   return j;
 }
+
+// SPEC-006-R033: asynchronous video jobs. Every route needs an API key
+// bearer; content downloads are authenticated by the same key, so playback
+// fetches a Blob instead of pointing <video src> at the API.
+async function videoRequest(path, { method = 'GET', body, signal, fallback } = {}) {
+  const headers = { Accept: 'application/json', ...authHeaders() };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const r = await fetch(`${BASE}${path}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    signal,
+  });
+  const j = await readJSON(r);
+  const requestId = r.headers.get('X-Request-ID') || j?.error?.request_id || '';
+  if (!r.ok) {
+    try {
+      throwGatewayError(r, j, fallback || `Video request failed (HTTP ${r.status}).`);
+    } catch (err) {
+      err.requestId = requestId;
+      throw err;
+    }
+  }
+  return j;
+}
+
+export async function createVideo({ model, prompt, size, seconds, signal } = {}) {
+  const body = { model, prompt };
+  if (size) body.size = size;
+  if (seconds !== undefined && seconds !== null && seconds !== '') body.seconds = String(seconds);
+  return videoRequest('/v1/videos', { method: 'POST', body, signal, fallback: 'Video job could not be created.' });
+}
+
+export async function listVideos({ after = '', limit = 20, signal } = {}) {
+  const params = new URLSearchParams();
+  if (limit) params.set('limit', String(limit));
+  if (after) params.set('after', after);
+  return videoRequest(`/v1/videos?${params.toString()}`, { signal, fallback: 'Could not load video jobs.' });
+}
+
+export async function getVideo(videoId, { signal } = {}) {
+  return videoRequest(`/v1/videos/${encodeURIComponent(videoId)}`, { signal, fallback: 'Could not load the video job.' });
+}
+
+export async function cancelVideo(videoId) {
+  return videoRequest(`/v1/videos/${encodeURIComponent(videoId)}/cancel`, { method: 'POST', fallback: 'Could not cancel the video job.' });
+}
+
+export async function deleteVideo(videoId) {
+  return videoRequest(`/v1/videos/${encodeURIComponent(videoId)}`, { method: 'DELETE', fallback: 'Could not delete the video.' });
+}
+
+export async function fetchVideoContent(videoId, { variant = 'video', signal } = {}) {
+  const qs = variant && variant !== 'video' ? `?variant=${encodeURIComponent(variant)}` : '';
+  const r = await fetch(`${BASE}/v1/videos/${encodeURIComponent(videoId)}/content${qs}`, {
+    headers: { ...authHeaders() },
+    signal,
+  });
+  if (!r.ok) {
+    const j = await readJSON(r);
+    throwGatewayError(r, j, 'Could not download the video.');
+  }
+  return r.blob();
+}

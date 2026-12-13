@@ -1,0 +1,81 @@
+---
+title: Images
+description: POST /v1/images/generations and POST /v1/images/edits. Generate and edit images, billed per delivered image.
+icon: image
+---
+
+# Images
+
+> `POST /v1/images/generations` and `POST /v1/images/edits`: OpenAI-shaped image generation and editing.
+
+Images come back inline as `b64_json`. Malibu stores no prompt, input image, mask or output for an image job. You are billed per delivered image from your prepaid balance or Malibu Plan; a job that fails or times out is refunded in full. Every request needs an API key. Demo sessions and accounts without a prepaid balance or Malibu Plan cannot run image jobs.
+
+You can also use the [Image Studio](https://malibu.tech/console/images) in Console.
+
+## Find an image model
+
+Image models are listed in [`GET /v1/models`](/api/models#media-models) with `modality: "image"`:
+
+```bash theme={null}
+curl -s https://api.malibu.tech/v1/models \
+  -H "Authorization: Bearer $MALIBU_API_KEY" \
+  | jq '.data[] | select(.modality == "image") | {id, capabilities}'
+```
+
+`capabilities.sizes` and `capabilities.qualities` list the accepted values; the first of each is the default. `capabilities.max_images` caps `n`, and `capabilities.edits` says whether the model accepts edits. An empty result means no image model is enabled right now.
+
+## Generate
+
+```bash theme={null}
+curl -s https://api.malibu.tech/v1/images/generations \
+  -H "Authorization: Bearer $MALIBU_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model": "<image-model-id>", "prompt": "A lighthouse at dusk, film photo", "n": 1, "size": "1024x1024"}' \
+  | jq -r '.data[0].b64_json' | base64 --decode > image.png
+```
+
+| Field | Notes |
+| --- | --- |
+| `model` | Required. Model id or alias from `GET /v1/models`. |
+| `prompt` | Required, at most 32,000 characters. |
+| `n` | Default 1, at most the model's `max_images` (never above 16). |
+| `size`, `quality` | One of the model's listed values. Defaults to the first listed. |
+| `response_format` | `b64_json` only. `url` returns `400 image_url_delivery_unsupported`. |
+| `output_format` | Optional: `png`, `jpeg` or `webp`. |
+| `background` | Optional: `auto`, `transparent` or `opaque`. |
+| `moderation` | Optional: `auto` or `low`. |
+| `style` | Generations only, optional: `vivid` or `natural`. |
+
+Any other field returns `400 invalid_request`.
+
+## Edit
+
+Edits take `multipart/form-data` with one to 16 `image` parts (PNG, JPEG or WebP, 32 MiB in total) and an optional `mask`. The other fields match generations, without `style`.
+
+```bash theme={null}
+curl -s https://api.malibu.tech/v1/images/edits \
+  -H "Authorization: Bearer $MALIBU_API_KEY" \
+  -F model=<image-model-id> \
+  -F prompt="Add a red sailboat" \
+  -F image=@photo.png \
+  | jq -r '.data[0].b64_json' | base64 --decode > edited.png
+```
+
+A model without `edits: true` returns `400 image_edits_unsupported`.
+
+## Billing and errors
+
+An admitted job always runs to completion and is charged for the images it delivers, even if your client disconnects. Each job shows up in [`GET /v1/media/charges`](/api/media-charges) and in Console Activity.
+
+| Status | Code | Meaning |
+| --- | --- | --- |
+| 400 | `image_request_rejected` | The prompt or image was rejected, for example by content policy. |
+| 400 | `image_edits_unsupported` | The model does not accept edits. |
+| 402 | `insufficient_balance` | Add credits or activate a Malibu Plan. |
+| 402 | `key_budget_exceeded` | The API key's spend budget is used up. |
+| 403 | `model_not_allowed_for_key` | The key's allowed models exclude this model. |
+| 404 | `image_model_not_found` | Unknown model, or no image model is enabled. |
+| 429 | `routed_backend_busy` | Too many image jobs in flight. Retry shortly. |
+| 502 | `media_charge_unconfirmed` | Billing could not confirm the charge, so no images were delivered. Check `GET /v1/media/charges` for the request id before retrying. |
+| 502, 504 | `image_upstream_error`, `image_upstream_timeout` | The job failed or timed out. You were refunded. |
+| 503 | `media_billing_unavailable` | Billing is temporarily unavailable. Retry shortly. |

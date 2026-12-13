@@ -3,10 +3,17 @@
 // from GET /v1/models (and the public router list) add dated launches and
 // price changes. This module does not touch the DOM or the network.
 
+import { mediaModelKind } from '../console/catalog-helpers.mjs';
 import { modelDisplayName } from '../j/network-routability.mjs';
 import { DEFAULT_NEWS_FEED } from './generated/news-fallback.mjs';
 import { canonicalCatalogId, listPrice, modelFamilyBadge } from './models-data.mjs';
 import { extractIsoDay, hasForbiddenTerms, selectConsoleItems } from './news-feed.mjs';
+
+// Image and video generation models (GET /v1/models modality image/video)
+// open in their studios, not chat, so they never become "new model" cards.
+function isMediaRow(row) {
+  return mediaModelKind(row) !== null;
+}
 
 export const WHATS_NEW_SCHEMA_VERSION = 1;
 export const SEEN_STORAGE_KEY = 'malibu.console.whats-new.seen.v1';
@@ -320,7 +327,7 @@ function observeModels({ models, routerModels, rateCard, today, nowMs }) {
 
   for (const row of modelRows(routerModels)) {
     const id = typeof row?.id === 'string' ? row.id.trim() : '';
-    if (!MODEL_ID.test(id)) continue;
+    if (!MODEL_ID.test(id) || isMediaRow(row)) continue;
     const item = ensure(id);
     item.name = cleanText(row.name, 120) || item.name;
     item.tee = Boolean(row.tee);
@@ -330,7 +337,7 @@ function observeModels({ models, routerModels, rateCard, today, nowMs }) {
 
   for (const row of modelRows(models)) {
     const id = typeof row?.id === 'string' ? row.id.trim() : '';
-    if (!MODEL_ID.test(id)) continue;
+    if (!MODEL_ID.test(id) || isMediaRow(row)) continue;
     const item = ensure(id);
     item.name = cleanText(row.name, 120) || item.name;
     item.tee = item.tee || Boolean(row.tee);
