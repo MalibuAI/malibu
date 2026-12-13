@@ -94,7 +94,7 @@ test('homepage exposes Organization, WebSite, and WebAPI JSON-LD alongside entit
   const subMatch = html.match(/<p class="hero-subtitle">([\s\S]*?)<\/p>/);
   assert.ok(subMatch, 'Missing .hero-subtitle on index.html');
   assert.match(subMatch[1], /OpenAI and Anthropic-compatible inference router/i);
-  assert.match(subMatch[1], /1,000,000 free tokens per day/);
+  assert.match(subMatch[1], /1,000,000 free tokens per day on eligible Apple Silicon pool weights/);
   assert.doesNotMatch(subMatch[1], /[\u2014\u2013\u2018\u2019\u201C\u201D]|Wholesale Pass/i);
 });
 
