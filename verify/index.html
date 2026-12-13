@@ -240,6 +240,13 @@
       <h2 id="cli-heading">Verify from the command line</h2>
     </div>
     <p class="verify-summary">
+      Quickest check, with Node 20 or later and nothing to clone: <code>@malibu-ai/sdk</code> prints a proof card for <code>api.malibu.tech</code>. By default it verifies the Intel DCAP quote, the non-debug TD policy, the RAM-only key binding and the <code>RTMR0</code> to <code>RTMR3</code> event log replay, and shows <code>[HW VERIFIED]</code> with <code>Identity: hardware-only</code>. That proves genuine TDX hardware holds the key, not which code runs there: add <code>--require-image-pins --expected-rtmr3 &lt;hex&gt;</code> to pin code identity. TCB level and PCK revocation are not checked offline. The scope is the gateway and EHBP enclave; requests routed to external models leave it. <code>--json</code> prints a report and exits non-zero on failure.
+    </p>
+    <div class="verify-code-box">
+      <code id="sdk-cmd-text">npx @malibu-ai/sdk verify</code>
+      <button id="copy-sdk-btn" type="button" class="verify-btn">Copy</button>
+    </div>
+    <p class="verify-summary">
       The open-source verifier in <code>MalibuAI/malibu-core</code> runs the same DCAP, key-binding and pin checks. It needs Go 1.26. Exit code 0 means verified, 3 means passed with limitations (TCB unchecked, <code>RTMR3</code> unpinned). See the <a href="https://malibu.tech/docs/cli/malibu-verify">CLI docs</a>.
     </p>
     <div class="verify-code-box verify-code-box-multi">
