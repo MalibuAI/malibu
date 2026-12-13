@@ -13,7 +13,8 @@ export const STRIPE_DEFAULT_MIN_TOPUP_USD = 10;
 export const STRIPE_DEFAULT_MAX_TOPUP_USD = 500;
 export const STRIPE_AUTO_RECHARGE_MIN_TRIGGER_USD = 1;
 export const STRIPE_AUTO_RECHARGE_MAX_MONTHLY_CAP_USD = 10000;
-export const STRIPE_PRESET_AMOUNTS = [10, 25, 50, 100, 250, 500];
+export const STRIPE_PRESET_AMOUNTS = [9, 10, 19, 25, 50, 100, 250, 500];
+export const VALID_PLAN_IDS = ['starter', 'builder', 'pro', 'max'];
 export const MAX_USDC_UNITS = 1_000_000_000n; // $1,000.000000 (matches backend maxTopUp)
 const MAX_UINT256 = (1n << 256n) - 1n;
 
@@ -257,5 +258,44 @@ export function formatStripeError(err, fallback = 'Card payment request failed.'
     default:
       return err?.message || fallback;
   }
+}
+
+export function parsePlanParam(search) {
+  try {
+    const raw = String(new URLSearchParams(search || '').get('plan') || '').trim().toLowerCase();
+    return VALID_PLAN_IDS.includes(raw) ? raw : '';
+  } catch {
+    return '';
+  }
+}
+
+export function resolvePlanDepositPrefill({ shortfallUsd = 0, stripeMeta = null } = {}) {
+  const shortfall = Number(shortfallUsd);
+  if (!Number.isFinite(shortfall) || shortfall <= 0) {
+    return { depositAmount: '', stripeAmount: '', stripeClampedToMin: false };
+  }
+  const depositAmount = shortfall.toFixed(2);
+  const minUsd = Number.isFinite(Number(stripeMeta?.minTopupUsd)) && Number(stripeMeta.minTopupUsd) > 0
+    ? Number(stripeMeta.minTopupUsd)
+    : STRIPE_DEFAULT_MIN_TOPUP_USD;
+  const maxUsd = Number.isFinite(Number(stripeMeta?.maxTopupUsd)) && Number(stripeMeta.maxTopupUsd) >= minUsd
+    ? Number(stripeMeta.maxTopupUsd)
+    : Math.max(STRIPE_DEFAULT_MAX_TOPUP_USD, minUsd);
+  const clamped = Math.min(maxUsd, Math.max(minUsd, shortfall));
+  const stripeRounded = Math.round(clamped * 100) / 100;
+  return {
+    depositAmount,
+    stripeAmount: Number.isInteger(stripeRounded) ? String(stripeRounded) : stripeRounded.toFixed(2),
+    stripeClampedToMin: shortfall < minUsd,
+  };
+}
+
+export function describeAcceptedDepositRails(balance) {
+  const hasStripe = isStripeRailEnabled(balance);
+  const hasTron = isTronRailEnabled(balance);
+  if (hasStripe && hasTron) return 'Card, Base USDC, or Tron USDT';
+  if (hasStripe) return 'Card or Base USDC';
+  if (hasTron) return 'Base USDC or Tron USDT';
+  return 'Base USDC';
 }
 

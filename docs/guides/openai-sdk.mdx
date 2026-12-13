@@ -239,10 +239,44 @@ print("receipt:    ", (receipt or "none")[:60])
 print("payload:    ", json.loads(resp.choices[0].message.content))
 ```
 
+## Model fallback array and X-Malibu-Sort
+
+Pass an ordered `models` list (`1` to `5` IDs) in `extra_body` to fail over cleanly between candidates before any response headers, stream chunks, or charges commit, and add `X-Malibu-Sort` (`latency`, `throughput`, `price`, or `privacy`) to rank candidate nodes:
+
+```python theme={null}
+resp = client.chat.completions.create(
+    model="glm-5.3-flash-uncensored",
+    extra_body={"models": ["glm-5.3-flash-uncensored", "deepseek-v4.1-flash-uncensored"]},
+    extra_headers={"X-Malibu-Sort": "latency"},
+    messages=[{"role": "user", "content": "Refactor this retry loop cleanly."}],
+)
+```
+
+TypeScript (`openai` v4+):
+
+```typescript theme={null}
+const resp = await client.chat.completions.create(
+  {
+    model: "glm-5.3-flash-uncensored",
+    // @ts-expect-error Malibu fallback extension
+    models: ["glm-5.3-flash-uncensored", "deepseek-v4.1-flash-uncensored"],
+    messages: [{ role: "user", content: "Refactor this retry loop cleanly." }],
+  },
+  { headers: { "X-Malibu-Sort": "latency" } },
+);
+```
+
+Rules to keep in mind:
+* `models` is evaluated strictly in order. Once response bytes or headers flush, streaming continues on that candidate; retry only happens pre-stream when a candidate returns busy/unavailable or provider errors.
+* Do not send `Idempotency-Key` or a caller-supplied `X-Request-ID` alongside multi-candidate `models` arrays; both require single-candidate requests.
+* `X-Malibu-Sort` accepts `latency`, `throughput`, `price`, or `privacy` (case-insensitive). Unknown values fail closed with `400 invalid_sort_header`.
+* `X-Malibu-Sort: privacy` restricts routing strictly to attested Intel TDX or NVIDIA TEE endpoints (for example `["deepseek-v4.1-flash-uncensored-tee", "qwen3.8-27b"]`) and returns `400 privacy_mode_unsatisfied` instead of spilling to non-TEE nodes.
+
 ## Header reference
 
 | Header                          | Direction | Purpose                                              |
 | ------------------------------- | --------- | ---------------------------------------------------- |
+| `X-Malibu-Sort`                 | Request   | Rank routes by `latency`, `throughput`, `price`, or `privacy` |
 | `X-MacProvider-Conversation`    | Request   | Sticky-conversation tag for cache-hit billing        |
 | `Idempotency-Key`               | Request   | Reject duplicate submissions with `409` (no replay)  |
 | `X-Request-ID`                  | Response  | Request identifier (also accepted on request)        |
@@ -250,7 +284,7 @@ print("payload:    ", json.loads(resp.choices[0].message.content))
 | `X-MacProvider-Receipt`         | Response  | Ed25519-signed receipt (some non-streaming responses) |
 | `X-RateLimit-*`                 | Response  | Daily token quota                                    |
 
-Full reference: [API → Headers](/api/headers).
+Full reference: [API Headers](/api/headers).
 
 ## Framework compatibility
 

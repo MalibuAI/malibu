@@ -10,6 +10,11 @@ icon: list
 
 ## December 2026
 
+### Ordered `models` fallback array and `X-Malibu-Sort` header (13 December 2026)
+
+- **Ordered `models` fallback arrays across buyer endpoints.** `POST /v1/chat/completions`, `POST /v1/responses`, and `POST /v1/messages` accept `models: [...]` (`1` to `5` candidate model IDs) with pre-stream failover before response bytes or charges commit.
+- **`X-Malibu-Sort` routing sort header.** Pass `X-Malibu-Sort: latency`, `throughput`, `price`, or `privacy` to rank candidate nodes cleanly. `privacy` restricts selection and failover strictly to attested Intel TDX and NVIDIA TEE endpoints and fails closed with `400 privacy_mode_unsatisfied` when none qualify; invalid header values fail closed with `400 invalid_sort_header`.
+
 ### `npx @malibu-ai/sdk verify` (13 December 2026)
 
 - **Terminal proof card.** `npx @malibu-ai/sdk verify` (Node.js 20 or later) checks the live Intel TDX quote, the RAM-only key binding and the `RTMR0` to `RTMR3` event log replay of `api.malibu.tech`, and prints `[HW VERIFIED]` when genuine TDX hardware holds the key. Code identity is pinned only with `--require-image-pins --expected-rtmr3`; TCB level is not checked offline. See [CLI: `malibu-verify`](/cli/malibu-verify) and [/verify/](https://malibu.tech/verify/).

@@ -1,6 +1,6 @@
 import { buildSdkSnippet, DEFAULT_MODEL } from '../agent.js';
 import { loadKey } from '../api.js';
-import { mountAgentSnippetsPanel, mountGatewayMigrationPanel, renderAgentSetupCardHtml } from '../keys-snippets.mjs';
+import { mountAgentSnippetsPanel, mountFallbackSortPanel, mountGatewayMigrationPanel, renderAgentSetupCardHtml } from '../keys-snippets.mjs';
 
 export const title = 'Agent SDK';
 
@@ -15,6 +15,7 @@ export function mount(root, { navigate, esc, toast }) {
     <p class="sub">Malibu exposes OpenAI-compatible (/v1/chat/completions, /v1/responses) and Anthropic (/v1/messages) APIs with tool calling (SPEC-018).</p>
     ${typeof renderAgentSetupCardHtml === 'function' ? renderAgentSetupCardHtml() : ''}
     <div data-quickstart-slot></div>
+    <div data-fallback-sort-slot></div>
     <div data-migration-slot></div>
     <div class="panel">
       <h2>Agent-readable onboarding</h2>
@@ -62,6 +63,14 @@ export function mount(root, { navigate, esc, toast }) {
       })
     : () => {};
 
+  const disposeFallbackSort = typeof mountFallbackSortPanel === 'function'
+    ? mountFallbackSortPanel(root.querySelector('[data-fallback-sort-slot]'), {
+        getApiKey: loadKey,
+        esc,
+        toast,
+      })
+    : () => {};
+
   const disposeMigration = typeof mountGatewayMigrationPanel === 'function'
     ? mountGatewayMigrationPanel(root.querySelector('[data-migration-slot]'), { esc, toast })
     : () => {};
@@ -95,6 +104,7 @@ export function mount(root, { navigate, esc, toast }) {
 
   return () => {
     disposeQuickstart();
+    disposeFallbackSort();
     disposeMigration();
     root.removeEventListener('click', onClick);
   };

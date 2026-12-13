@@ -60,7 +60,8 @@ Response shape. This one is a live 23 Sep 2026 response to the prompt `Say hi`, 
 
 | Field | Translation |
 | --- | --- |
-| `model` | Required. Same IDs as [`/v1/models`](/api/models). |
+| `model` | Required unless `models` is provided. Same IDs as [`/v1/models`](/api/models). |
+| `models` | Optional ordered fallback array of 1 to 5 model IDs evaluated pre-stream before headers flush or charges commit. Pair with the `X-Malibu-Sort` header (`latency`, `throughput`, `price`, `privacy`) just like `/v1/chat/completions`. |
 | `input` | Required. A string, or a list of message items plus `function_call` / `function_call_output` items. |
 | `instructions` | Becomes a leading `system` message. |
 | `max_output_tokens` | Becomes `max_tokens`. The same 4,096 cap applies. |

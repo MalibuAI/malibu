@@ -6,6 +6,7 @@ import { hasActiveWholesalePass } from '../plans-banner.mjs';
 
 export const LOW_BALANCE_THRESHOLD_USD = 2;
 export const HIGH_QUOTA_THRESHOLD_PCT = 80;
+export const UPGRADE_STARTER_HREF = '/console/balance/?plan=starter';
 export const UPGRADE_BUILDER_HREF = '/console/balance/?plan=builder';
 export const UPGRADE_PLANS_HREF = '/plans/';
 
@@ -62,12 +63,14 @@ export function renderUpgradePromptHtml(state, { surface = 'home', esc = escapeT
     headline = `${state.quotaPercent}% of your daily free quota is used.`;
   }
 
-  const body = 'Keep requests running without 402 interruptions with Malibu Plans: Starter Plan ($9), Builder Plan ($19), Pro Plan, or Max Plan. 100% of your deposit stays spendable as non-expiring universal credits.';
+  const body = 'Unlock 80+ uncensored and coding models including GLM 5.3 Flash Uncensored and DeepSeek V4.1 Flash with Malibu Plans: Starter Plan ($9), Builder Plan ($19), Pro Plan, or Max Plan. 100% of your deposit stays spendable as non-expiring universal credits.';
 
   const actions = surface === 'billing'
-    ? `<button class="btn sm" type="button" data-upgrade-pick-builder>Select Builder Plan ($19)</button>
+    ? `<button class="btn ghost sm" type="button" data-upgrade-pick-starter>Select Starter Plan ($9)</button>
+       <button class="btn sm" type="button" data-upgrade-pick-builder>Select Builder Plan ($19)</button>
        <a class="btn ghost sm" href="${UPGRADE_PLANS_HREF}">Compare plans</a>`
-    : `<a class="btn sm" href="${UPGRADE_BUILDER_HREF}">Upgrade to Builder Plan ($19) →</a>
+    : `<a class="btn ghost sm" href="${UPGRADE_STARTER_HREF}" data-upgrade-starter-link>Starter Plan ($9) →</a>
+       <a class="btn sm" href="${UPGRADE_BUILDER_HREF}" data-upgrade-builder-link>Builder Plan ($19) →</a>
        <a class="btn ghost sm" href="${UPGRADE_PLANS_HREF}">Compare plans</a>`;
 
   return `

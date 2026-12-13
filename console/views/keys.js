@@ -1,5 +1,5 @@
 import {
-  getUsage, getMyPlan, loadKey, saveKey, authMode, createApiKey, revokeApiKey,
+  getUsage, getMyPlan, getStatus, loadKey, saveKey, authMode, createApiKey, revokeApiKey,
   isInvalidLocalCredential, testApiKey, listApiKeys, listModels, setKeyBudget, updateKeyPolicy,
 } from '../api.js';
 import {
@@ -21,10 +21,13 @@ import {
   usdcToCredits,
 } from '../budget-alerts.mjs';
 import { modelDisplayName } from '../../j/network-routability.mjs';
+import { canonicalCatalogId } from '../../src/models-data.mjs';
+import { summarizeFreePoolStatus } from '../catalog-helpers.mjs';
 import {
   CANONICAL_SNIPPET_MODELS,
   formatKeyTestOutcome,
   mountAgentSnippetsPanel,
+  mountFallbackSortPanel,
   mountGatewayMigrationPanel,
   renderAgentSetupCardHtml,
   renderInsufficientBalanceCtaHtml,
@@ -51,6 +54,7 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
     <p class="sub">Create, rotate, test, and revoke keys via the Malibu gateway. Keys are shown once; save immediately.</p>
     <div data-content class="empty">Loading…</div>
     <div data-quickstart-slot></div>
+    <div data-fallback-sort-slot></div>
     <div data-migration-slot></div>
     ${renderAgentSetupCardHtml()}`;
 
@@ -65,6 +69,11 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
     esc,
     toast,
   });
+  const disposeFallbackSort = mountFallbackSortPanel(root.querySelector('[data-fallback-sort-slot]'), {
+    getApiKey: loadKey,
+    esc,
+    toast,
+  });
 
   const disposeMigration = mountGatewayMigrationPanel(root.querySelector('[data-migration-slot]'), { esc, toast });
 
@@ -74,6 +83,21 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
 
   function refreshQuickstart() {
     disposeQuickstart?.refresh?.();
+    disposeFallbackSort?.refresh?.();
+  }
+
+  function refreshPoolSlots() {
+    getStatus()
+      .then((status) => {
+        if (disposed) return;
+        disposeQuickstart?.setPoolStatus?.(
+          summarizeFreePoolStatus(status, {
+            canonicalize: canonicalCatalogId,
+            displayName: modelDisplayName,
+          }),
+        );
+      })
+      .catch(() => {});
   }
 
   function maskKey(key) {
@@ -332,6 +356,7 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
   async function render() {
     cancelPendingTest();
     refreshQuickstart();
+    refreshPoolSlots();
     disposeBanner?.refresh?.();
     const gen = ++renderGeneration;
     if (authMode() !== 'key') {
@@ -776,6 +801,7 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
     cancelPendingTest();
     disposeBanner();
     disposeQuickstart();
+    disposeFallbackSort();
     disposeMigration();
     root.removeEventListener('click', onClick);
   };

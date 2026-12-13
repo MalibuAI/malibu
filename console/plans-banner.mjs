@@ -1,9 +1,11 @@
 export const PLANS_BANNER_DISMISSED_KEY = 'malibu_plans_banner_dismissed_v1';
+export const PLANS_BANNER_STARTER_HREF = '/console/balance/?plan=starter';
 export const PLANS_BANNER_BUILDER_HREF = '/console/balance/?plan=builder';
 export const PLANS_BANNER_PLANS_HREF = '/plans/';
 export const PLANS_BANNER_COPY =
-  'Want DeepSeek V4.1 Flash at $0.014/1M? Deposit $19, keep 100% as non-expiring credits.';
-export const PLANS_BANNER_CTA_LABEL = 'Unlock Builder Plan →';
+  '80+ uncensored and coding models including GLM 5.3 Flash Uncensored and DeepSeek V4.1 Flash. Deposit $9 or $19, keep 100% as non-expiring credits.';
+export const PLANS_BANNER_STARTER_CTA_LABEL = 'Starter Plan ($9)';
+export const PLANS_BANNER_CTA_LABEL = 'Builder Plan ($19) →';
 export const PLANS_BANNER_SECONDARY_LABEL = 'See plans';
 
 /** Returns whether the user has dismissed the Malibu Plans conversion banner. */
@@ -44,6 +46,7 @@ export function renderPlansBannerHtml() {
   return `<div class="plans-banner" data-plans-banner role="region" aria-label="Malibu Plans offer">
   <span class="plans-banner-copy">${PLANS_BANNER_COPY}</span>
   <span class="plans-banner-actions">
+    <a class="plans-banner-cta-starter" href="${PLANS_BANNER_STARTER_HREF}" data-plans-banner-starter>${PLANS_BANNER_STARTER_CTA_LABEL}</a>
     <a class="plans-banner-cta" href="${PLANS_BANNER_BUILDER_HREF}" data-plans-banner-cta>${PLANS_BANNER_CTA_LABEL}</a>
     <a class="plans-banner-secondary" href="${PLANS_BANNER_PLANS_HREF}" data-plans-banner-plans>${PLANS_BANNER_SECONDARY_LABEL}</a>
     <button class="plans-banner-dismiss" type="button" data-plans-banner-dismiss aria-label="Dismiss Malibu Plans banner" title="Dismiss">&times;</button>

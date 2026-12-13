@@ -56,7 +56,8 @@ Accepted fields:
 
 | Field                                     | Notes                                                                                                         |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `model`                                   | Required. An `id` from [`/v1/models`](/api/models). Matching is case-insensitive.                             |
+| `model`                                   | Required unless `models` is supplied. An `id` from [`/v1/models`](/api/models). Matching is case-insensitive. |
+| `models`                                  | Optional ordered fallback array of `1` to `5` model IDs (for example `["glm-5.3-flash-uncensored", "deepseek-v4.1-flash-uncensored"]`). Evaluated in order with pre-stream failover before headers, bytes, or charges commit if a candidate returns busy/unavailable or provider errors. When combined with `model`, the gateway deduplicates candidates cleanly. Not combinable with `Idempotency-Key` or custom `X-Request-ID` across multiple candidates. |
 | `messages`                                | Required. OpenAI shape, including assistant `tool_calls` and `role: "tool"` results.                          |
 | `max_tokens`                              | Per-request cap. Values above the gateway limit (currently 4,096) are rejected with `400 max_tokens_exceeded`, not clamped. |
 | `temperature`, `top_p`                    | Forwarded to the provider.                                                                                    |
@@ -76,11 +77,25 @@ Accepted fields:
 
 **Body size.** Request bodies are capped at 1 MiB.
 
+## Fallback array & route sorting
+
+Pass an ordered `models` list (up to 5 models) to fall back automatically before any bytes stream or charges commit, and add `X-Malibu-Sort` (`latency`, `throughput`, `price`, or `privacy`) to rank candidate nodes:
+
+```json theme={null}
+{
+  "models": ["glm-5.3-flash-uncensored", "deepseek-v4.1-flash-uncensored"],
+  "messages": [
+    {"role": "user", "content": "Refactor this retry loop to bound jittered backoff."}
+  ]
+}
+```
+
 ## Request headers
 
 | Header                                   | Purpose                                                                                              |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `Authorization: Bearer <MALIBU_API_KEY>` | Required. Keys start with `mp_`.                                                                     |
+| `X-Malibu-Sort`                          | Optional route sort preference: `latency`, `throughput`, `price`, or `privacy` (TEE/confidential nodes only). Invalid values return `400 invalid_sort_header`; unsupported models in privacy mode return `400 privacy_mode_unsatisfied`. |
 | `X-MacProvider-Conversation`             | Optional sticky-conversation tag. See [Sticky conversations](/guides/sticky-conversations).          |
 | `Idempotency-Key`                        | Optional. Resending the same key and body returns `409 idempotency_key_replayed` (the original response is not replayed). The same key with a different body returns `409 idempotency_key_body_mismatch`. |
 | `X-Request-ID`                           | Optional UUID v4. If you omit it, the gateway assigns one. Reusing an ID that was already used returns `409 duplicate_request_id`. |
@@ -167,7 +182,7 @@ Honor `retryable`. When it is `true`, the same request can succeed later without
 
 | Status | Common `code` values                                                                                      |
 | ------ | --------------------------------------------------------------------------------------------------------- |
-| 400    | `invalid_request`, `max_tokens_exceeded`, `n_must_be_1`, `unsupported_content_shape`, `invalid_conversation_tag`, `ambiguous_credentials` |
+| 400    | `invalid_request`, `max_tokens_exceeded`, `n_must_be_1`, `unsupported_content_shape`, `invalid_conversation_tag`, `invalid_sort_header`, `privacy_mode_unsatisfied`, `ambiguous_credentials` |
 | 401    | `missing_bearer_token`, `invalid_api_key`                                                                 |
 | 402    | `insufficient_balance`: add funds or lower `max_tokens` |
 | 403    | `api_key_revoked`, `account_blocked`                                                                      |

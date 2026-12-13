@@ -308,3 +308,65 @@ export function renderChatCapabilityBadgesHtml(liveCaps, esc = escapeHtmlText) {
   }
   return parts.join('');
 }
+
+/**
+ * Summarizes live free-pool slot and capacity telemetry from GET /v1/status
+ * so Console Chat and Console Keys show real queue capacity vs funded priority.
+ */
+export function summarizeFreePoolStatus(
+  statusPayload,
+  { selectedModelId = '', canonicalize = (s) => s, displayName = (s) => s } = {},
+) {
+  const readyProviders = Math.max(0, Math.trunc(Number(statusPayload?.pool?.ready) || 0));
+  const totalProviders = Math.max(0, Math.trunc(Number(statusPayload?.pool?.total_providers) || 0));
+  const rawModels = Array.isArray(statusPayload?.models) ? statusPayload.models : [];
+
+  const models = [];
+  let totalSlots = 0;
+  let freeSlots = 0;
+  for (const m of rawModels) {
+    const id = String(m?.id || '').trim();
+    if (!id) continue;
+    const mTotal = Math.max(0, Math.trunc(Number(m?.total_slots) || 0));
+    const mFree = Math.max(0, Math.min(mTotal || Number.MAX_SAFE_INTEGER, Math.trunc(Number(m?.slots_free) || 0)));
+    totalSlots += mTotal;
+    freeSlots += mFree;
+    const canon = String(canonicalize(id) || id).trim().toLowerCase();
+    models.push({
+      id,
+      canonicalId: canon,
+      name: String(displayName(id) || id),
+      freeSlots: mFree,
+      totalSlots: mTotal,
+      available: m?.available !== false,
+      degraded: Boolean(m?.degraded),
+    });
+  }
+
+  const findModel = (targetId) => {
+    const raw = String(targetId || '').trim().toLowerCase();
+    if (!raw) return null;
+    const canon = String(canonicalize(raw) || raw).trim().toLowerCase();
+    return models.find(
+      (m) => m.id.toLowerCase() === raw || m.canonicalId === canon || m.name.toLowerCase() === raw,
+    ) || null;
+  };
+
+  const selected = findModel(selectedModelId);
+  const flagship = findModel('glm-5.3-flash-uncensored') || models[0] || null;
+  const focus = selected || flagship;
+
+  return {
+    available: Boolean(statusPayload) && (models.length > 0 || totalProviders > 0),
+    status: String(statusPayload?.status || '').trim().toLowerCase(),
+    degraded: Boolean(statusPayload?.degraded),
+    readyProviders,
+    totalProviders,
+    freeSlots,
+    totalSlots,
+    models,
+    selected,
+    flagship,
+    focus,
+  };
+}

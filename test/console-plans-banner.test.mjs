@@ -9,6 +9,8 @@ import {
   PLANS_BANNER_DISMISSED_KEY,
   PLANS_BANNER_PLANS_HREF,
   PLANS_BANNER_SECONDARY_LABEL,
+  PLANS_BANNER_STARTER_CTA_LABEL,
+  PLANS_BANNER_STARTER_HREF,
   dismissPlansBanner,
   hasActiveWholesalePass,
   isPlansBannerDismissed,
@@ -67,12 +69,17 @@ function createSlotStub() {
 
 test('banner markup includes exact ledger-accurate copy, links, dismiss control, and zero em dashes or forbidden terms', () => {
   assert.equal(PLANS_BANNER_DISMISSED_KEY, 'malibu_plans_banner_dismissed_v1');
+  assert.equal(PLANS_BANNER_STARTER_HREF, '/console/balance/?plan=starter');
   assert.equal(PLANS_BANNER_BUILDER_HREF, '/console/balance/?plan=builder');
   assert.equal(PLANS_BANNER_PLANS_HREF, '/plans/');
 
   const html = renderPlansBannerHtml();
   assert.ok(html.includes(PLANS_BANNER_COPY));
-  assert.ok(html.includes('Want DeepSeek V4.1 Flash at $0.014/1M? Deposit $19, keep 100% as non-expiring credits.'));
+  assert.ok(
+    html.includes('80+ uncensored and coding models including GLM 5.3 Flash Uncensored and DeepSeek V4.1 Flash. Deposit $9 or $19, keep 100% as non-expiring credits.'),
+  );
+  assert.ok(html.includes(`href="/console/balance/?plan=starter"`));
+  assert.ok(html.includes(PLANS_BANNER_STARTER_CTA_LABEL));
   assert.ok(html.includes(`href="/console/balance/?plan=builder"`));
   assert.ok(html.includes(PLANS_BANNER_CTA_LABEL));
   assert.ok(html.includes(`href="/plans/"`));
@@ -84,7 +91,7 @@ test('banner markup includes exact ledger-accurate copy, links, dismiss control,
   const visibleText = html.replace(/<[^>]+>/g, ' ').replace(/&times;/g, '×').replace(/\s+/g, ' ').trim();
   assert.equal(
     visibleText,
-    'Want DeepSeek V4.1 Flash at $0.014/1M? Deposit $19, keep 100% as non-expiring credits. Unlock Builder Plan → See plans ×',
+    '80+ uncensored and coding models including GLM 5.3 Flash Uncensored and DeepSeek V4.1 Flash. Deposit $9 or $19, keep 100% as non-expiring credits. Starter Plan ($9) Builder Plan ($19) → See plans ×',
   );
 });
 

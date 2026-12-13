@@ -38,9 +38,55 @@ test('/console/?model=<id> opens chat with that model', async () => {
   assert.match(workspace, /\|\| params\.has\('model'\)/);
 });
 
-test('/console/balance/?topup=<amount> is read by the balance view', async () => {
+test('/console/balance/?topup=<amount> and ?plan=<tier> are read and preserved across auth', async () => {
   const balance = await read('console/views/balance.js');
   assert.match(balance, /parseTopupParam\(window\.location\.search\)/);
+  assert.match(balance, /parsePlanParam\(window\.location\.search\)/);
+  assert.match(balance, /resolvePlanDepositPrefill/);
+  const workspace = await read('console/workspace.js');
+  assert.match(workspace, /else if \(params\.has\('plan'\)\) open\('balance'\)/);
   const html = await read('console/balance/index.html');
   assert.match(html, /new URLSearchParams\(/, 'the balance redirect keeps the query');
+
+  const consoleHtml = await read('console/index.html');
+  assert.match(consoleHtml, /takeReturnParams/);
+  assert.match(consoleHtml, /savePendingPlan/);
+
+  const memStore = new Map();
+  const prevStorage = globalThis.sessionStorage;
+  const prevLocation = globalThis.location;
+  globalThis.sessionStorage = {
+    getItem: (k) => memStore.get(k) ?? null,
+    setItem: (k, v) => memStore.set(k, v),
+    removeItem: (k) => memStore.delete(k),
+  };
+  let redirectTarget = null;
+  globalThis.location = {
+    origin: 'https://malibu.tech',
+    search: '?view=balance&plan=starter&topup=19',
+    assign: (url) => { redirectTarget = new URL(url); },
+  };
+  try {
+    const {
+      extractPreservedReturnQuery,
+      startGitHubSignIn,
+      takePendingPlan,
+      takeReturnParams,
+    } = await import(
+      `data:text/javascript,${encodeURIComponent(await read('console/auth.js'))}`
+    );
+    assert.equal(extractPreservedReturnQuery('?plan=STARTER&topup=9&auth=retry&code=abc'), 'plan=starter&topup=9');
+    startGitHubSignIn();
+    assert.ok(redirectTarget);
+    assert.deepEqual(takeReturnParams(), {
+      view: 'balance',
+      query: 'view=balance&plan=starter&topup=19',
+      plan: 'starter',
+    });
+    assert.equal(takePendingPlan(), 'starter');
+    assert.equal(takePendingPlan(), '');
+  } finally {
+    globalThis.sessionStorage = prevStorage;
+    globalThis.location = prevLocation;
+  }
 });

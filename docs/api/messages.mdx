@@ -62,7 +62,8 @@ Example response:
 
 ## Supported request fields
 
-* `model` (same IDs as [`/v1/models`](/api/models)) and `max_tokens` (same 4,096 cap)
+* `model` (same IDs as [`/v1/models`](/api/models)) or `models` (ordered fallback array of 1 to 5 model IDs evaluated with pre-stream failover), plus `max_tokens` (4,096 cap)
+* `X-Malibu-Sort` request header (`latency`, `throughput`, `price`, `privacy`) is honored on `/v1/messages` using the same route ranking rules as `/v1/chat/completions`
 * `system`, as a string or text-only content blocks
 * `messages[]` with user and assistant text blocks, assistant `tool_use`, and user `tool_result`
 * `tools[]` with `input_schema`, and `tool_choice`. Only `auto` takes effect: `any` and `tool` are accepted but treated as `auto` (not forced), and `none` returns `400 unsupported_tool_choice`

@@ -10,6 +10,69 @@ export function authCallbackUrl() {
 }
 
 const RETURN_VIEW = 'malibu.signin.view';
+const RETURN_QUERY = 'malibu.signin.query';
+const PENDING_PLAN = 'malibu.pending.plan';
+const PRESERVED_RETURN_PARAMS = ['view', 'plan', 'topup', 'model', 'mode', 'q', 'thread', 'demo', 'embed'];
+const VALID_PLAN_IDS = new Set(['starter', 'builder', 'pro', 'max']);
+
+export function normalizePlanId(raw) {
+  const id = String(raw || '').trim().toLowerCase();
+  return VALID_PLAN_IDS.has(id) ? id : '';
+}
+
+export function extractPreservedReturnQuery(search = '') {
+  try {
+    const incoming = new URLSearchParams(search || '');
+    const out = new URLSearchParams();
+    for (const key of PRESERVED_RETURN_PARAMS) {
+      const val = incoming.get(key);
+      if (val !== null && val !== '') {
+        if (key === 'plan') {
+          const plan = normalizePlanId(val);
+          if (plan) out.set('plan', plan);
+        } else {
+          out.set(key, val);
+        }
+      }
+    }
+    return out.toString();
+  } catch {
+    return '';
+  }
+}
+
+export function savePendingPlan(planId, storage = globalThis.sessionStorage) {
+  const normalized = normalizePlanId(planId);
+  if (!normalized) return '';
+  try {
+    storage?.setItem?.(PENDING_PLAN, normalized);
+  } catch {}
+  return normalized;
+}
+
+export function takePendingPlan(storage = globalThis.sessionStorage) {
+  try {
+    const raw = storage?.getItem?.(PENDING_PLAN);
+    storage?.removeItem?.(PENDING_PLAN);
+    return normalizePlanId(raw);
+  } catch {
+    return '';
+  }
+}
+
+export function peekPendingPlan(storage = globalThis.sessionStorage) {
+  try {
+    return normalizePlanId(storage?.getItem?.(PENDING_PLAN));
+  } catch {
+    return '';
+  }
+}
+
+export function clearPendingPlan(storage = globalThis.sessionStorage) {
+  try {
+    storage?.removeItem?.(PENDING_PLAN);
+  } catch {}
+}
 
 // The console view the buyer signed in from, read once.
 export function takeReturnView() {
@@ -18,6 +81,31 @@ export function takeReturnView() {
     sessionStorage.removeItem(RETURN_VIEW);
     return view;
   } catch { return null; }
+}
+
+// Restores preserved return params (view, plan, topup, model, etc.) stored
+// before OAuth sign-in, read once.
+export function takeReturnParams() {
+  const view = takeReturnView();
+  let query = '';
+  try {
+    query = sessionStorage.getItem(RETURN_QUERY) || '';
+    sessionStorage.removeItem(RETURN_QUERY);
+  } catch { query = ''; }
+  const params = new URLSearchParams(query);
+  if (view && !params.get('view')) params.set('view', view);
+  if (!params.get('plan')) {
+    const pending = takePendingPlan();
+    if (pending) {
+      params.set('plan', pending);
+      if (!params.get('view')) params.set('view', 'balance');
+    }
+  }
+  return {
+    view: params.get('view') || view || '',
+    plan: normalizePlanId(params.get('plan') || ''),
+    query: params.toString(),
+  };
 }
 
 const SIGNIN_STATE = 'malibu.signin.state';
@@ -36,7 +124,13 @@ export function startGitHubSignIn() {
   const state = crypto.randomUUID();
   try {
     sessionStorage.setItem(SIGNIN_STATE, state);
-    sessionStorage.setItem(RETURN_VIEW, new URLSearchParams(location.search).get('view') || '');
+    const searchParams = new URLSearchParams(location.search);
+    sessionStorage.setItem(RETURN_VIEW, searchParams.get('view') || '');
+    const preserved = extractPreservedReturnQuery(location.search);
+    if (preserved) sessionStorage.setItem(RETURN_QUERY, preserved);
+    else sessionStorage.removeItem(RETURN_QUERY);
+    const plan = normalizePlanId(searchParams.get('plan') || '');
+    if (plan) savePendingPlan(plan);
   } catch { /* the callback page explains that storage is blocked */ }
   const params = new URLSearchParams({
     return_to: `${authCallbackUrl()}?signin=${state}`,

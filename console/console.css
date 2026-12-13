@@ -305,19 +305,47 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 .plans-banner-actions {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px 12px;
   flex-shrink: 0;
   flex-wrap: wrap;
+}
+.plans-banner-cta-starter {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 198, 41, 0.42);
+  background: rgba(255, 198, 41, 0.12);
+  color: #FFC629;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.plans-banner-cta-starter:hover {
+  background: rgba(255, 198, 41, 0.22);
+  border-color: rgba(255, 198, 41, 0.72);
+  color: #FFE28A;
 }
 .plans-banner-cta {
   color: var(--sunset-coral-text, #FFB3A6);
   font-weight: 600;
   white-space: nowrap;
   text-decoration: none;
+  font-variant-numeric: tabular-nums;
 }
 .plans-banner-cta:hover {
   color: var(--sunset-coral-hover, #FF836F);
   text-decoration: underline;
+}
+.plans-banner-cta-starter:focus-visible,
+.plans-banner-cta:focus-visible,
+.plans-banner-secondary:focus-visible {
+  outline: 2px solid #FFC629;
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 .plans-banner-secondary {
   color: rgba(250, 251, 255, 0.62);
@@ -2153,4 +2181,161 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 @media (max-width: 640px) {
   .key-model-check code { margin-left: 0; width: 100%; }
   .inspector-meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Free-tier quickstart selector, live pool slot indicators, and 429 inline focus styling */
+.quickstart-tier-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.quickstart-tier-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(250, 251, 255, 0.14);
+  background: rgba(16, 29, 41, 0.65);
+  color: rgba(250, 251, 255, 0.80);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+.quickstart-tier-btn:hover {
+  border-color: rgba(250, 251, 255, 0.30);
+  color: #FAFBFF;
+}
+.quickstart-tier-btn.active {
+  background: rgba(96, 171, 154, 0.16);
+  border-color: rgba(96, 171, 154, 0.52);
+  color: #FAFBFF;
+  font-weight: 600;
+}
+.quickstart-tier-btn code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: #FFC629;
+}
+.quickstart-tier-btn:focus-visible,
+.keys-tab:focus-visible,
+.keys-pool-link:focus-visible,
+.welcome-pool-cta:focus-visible {
+  outline: 2px solid #FFC629;
+  outline-offset: 2px;
+}
+.keys-pool-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: rgba(12, 58, 69, 0.85);
+  border: 1px solid rgba(96, 171, 154, 0.30);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: rgba(250, 251, 255, 0.86);
+  font-variant-numeric: tabular-nums;
+}
+.keys-pool-strip.is-busy {
+  border-color: rgba(247, 107, 87, 0.44);
+  background: rgba(247, 107, 87, 0.10);
+}
+.keys-pool-dot,
+.welcome-pool-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: #60AB9A;
+}
+.keys-pool-dot.is-busy,
+.welcome-pool-dot.is-busy {
+  background: #F76B57;
+}
+.keys-pool-text {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.keys-pool-link {
+  font-weight: 600;
+  color: #FFC629;
+  white-space: nowrap;
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+}
+.keys-pool-link:hover {
+  text-decoration: underline;
+  color: #FFE28A;
+}
+.pool-slots-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(96, 171, 154, 0.14);
+  border: 1px solid rgba(96, 171, 154, 0.34);
+  color: #AEE2D5;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.pool-slots-pill.is-busy {
+  background: rgba(247, 107, 87, 0.16);
+  border-color: rgba(247, 107, 87, 0.42);
+  color: #FFB3A6;
+}
+.welcome-pool-note {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 10px;
+  max-width: 680px;
+  margin: 6px auto 0;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgba(12, 58, 69, 0.72);
+  border: 1px solid rgba(250, 251, 255, 0.12);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: rgba(250, 251, 255, 0.84);
+  font-variant-numeric: tabular-nums;
+}
+.welcome-pool-note.is-busy {
+  border-color: rgba(247, 107, 87, 0.42);
+  background: rgba(247, 107, 87, 0.10);
+}
+.welcome-pool-copy {
+  text-align: left;
+  min-width: 0;
+}
+.welcome-pool-cta {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: #F76B57;
+  color: #101D29;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: filter 140ms ease;
+}
+.welcome-pool-cta:hover {
+  filter: brightness(1.06);
+}
+@media (max-width: 640px) {
+  .quickstart-tier-row,
+  .quickstart-tier-btn {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .welcome-pool-note {
+    justify-content: flex-start;
+  }
 }
