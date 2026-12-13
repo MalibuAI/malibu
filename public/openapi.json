@@ -47,6 +47,22 @@
         "summary": "Create OpenAI-compatible chat completion",
         "description": "Streams or returns chat completions for uncensored, stock open-weight, frontier, and `-tee` confidential compute models.",
         "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["model", "messages"],
+                "properties": {
+                  "model": { "type": "string" },
+                  "messages": { "type": "array", "items": { "type": "object" } },
+                  "stream": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": { "description": "Chat completion JSON or `text/event-stream` chunks." },
           "402": { "description": "Insufficient credits or quota exhausted; supports x402 or prepaid Base USDC top-up." }
@@ -58,6 +74,23 @@
         "summary": "Create Anthropic Messages-compatible completion",
         "description": "Drop-in endpoint for Claude Code and Anthropic SDK clients (`ANTHROPIC_BASE_URL=https://api.malibu.tech`).",
         "security": [{ "xApiKey": [] }, { "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["model", "max_tokens", "messages"],
+                "properties": {
+                  "model": { "type": "string" },
+                  "max_tokens": { "type": "integer" },
+                  "messages": { "type": "array", "items": { "type": "object" } },
+                  "stream": { "type": "boolean" }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": { "description": "Anthropic Messages JSON or SSE event stream." }
         }
@@ -66,7 +99,21 @@
     "/v1/signup/instant": {
       "post": {
         "summary": "Create instant key with free daily pool allowance",
-        "description": "Programmatic account and API key onboarding without a credit card.",
+        "description": "Unauthenticated programmatic account and API key onboarding without a credit card.",
+        "security": [],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "referral_code": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": { "description": "Returns newly issued `mp_...` key credentials and starter quota summary." }
         }

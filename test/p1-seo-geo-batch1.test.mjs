@@ -38,6 +38,7 @@ test('transformLiveHtml pre-renders /models/ ItemList JSON-LD and live summary c
   const rowCount = (transformed.match(/class="pricing-row"/g) || []).length;
   const liveRowCount = (transformed.match(/class="pricing-row"[^>]*data-live="true"/g) || []).length;
   assert.ok(rowCount >= 1, 'Expected rendered pricing rows in models/index.html');
+  assert.equal(parsed.numberOfItems, rowCount, 'ItemList numberOfItems must equal rendered pricing rows');
   assert.match(transformed, new RegExp(`data-models-summary-total><!--live:models-total-->${rowCount}<!--\\/live:models-total-->`));
   assert.match(transformed, new RegExp(`data-models-summary-live><!--live:models-live-->${liveRowCount}<!--\\/live:models-live-->`));
   assert.match(transformed, new RegExp(`<!--live:models-count-label-->Showing all ${rowCount} models<!--\\/live:models-count-label-->`));
@@ -51,14 +52,16 @@ test('transformLiveHtml pre-renders /models/ ItemList JSON-LD and live summary c
     { id: 'archived-model', name: 'Archived', status: 'off', price: { prompt: '$0.10', completion: '$0.20' } },
   ]);
   const multiParsed = JSON.parse(multiList.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
-  assert.equal(multiParsed.numberOfItems, 3);
+  assert.equal(multiParsed.numberOfItems, 4);
   assert.equal(multiParsed.itemListElement[0].item.url, 'https://malibu.tech/models/deepseek-v4.1-flash-uncensored/');
   assert.equal(multiParsed.itemListElement[1].item.url, 'https://malibu.tech/models/deepseek-v4.1-flash-uncensored-tee/');
+  assert.equal(multiParsed.itemListElement[1].item.offers.availability, 'https://schema.org/InStock');
   assert.deepEqual(
     multiParsed.itemListElement[1].item.offers.priceSpecification.map((s) => s.price),
     ['0.29', '1.19'],
   );
   assert.equal(multiParsed.itemListElement[2].item.offers, undefined);
+  assert.equal(multiParsed.itemListElement[3].item.offers.availability, 'https://schema.org/OutOfStock');
 
   const emptyList = renderModelsItemListJsonLd([]);
   assert.match(emptyList, /"numberOfItems":0/);

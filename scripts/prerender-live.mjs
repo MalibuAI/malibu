@@ -172,13 +172,16 @@ export function renderModelsItemListJsonLd(catalog = []) {
   const seen = new Set();
   const itemListElement = [];
   for (const item of Array.isArray(catalog) ? catalog : []) {
-    if (!item || !item.id || item.id === 'default' || item.status === 'off') continue;
+    if (!item || !item.id || item.id === 'default') continue;
     if (DOCS_EXCLUDED_TERM.global || DOCS_EXCLUDED_TERM.sticky) DOCS_EXCLUDED_TERM.lastIndex = 0;
     if (DOCS_EXCLUDED_TERM.test(item.id) || DOCS_EXCLUDED_TERM.test(item.name || '')) continue;
     const slug = modelPageSlug(item.id);
     if (!slug || seen.has(slug)) continue;
     seen.add(slug);
 
+    const availability = item.status === 'off'
+      ? 'https://schema.org/OutOfStock'
+      : 'https://schema.org/InStock';
     const inUsd = item.price?.prompt ? Number(String(item.price.prompt).replace(/^\$/, '')) : NaN;
     const outUsd = item.price?.completion ? Number(String(item.price.completion).replace(/^\$/, '')) : NaN;
     const unitQty = { '@type': 'QuantitativeValue', value: 1000000, unitText: 'tokens' };
@@ -212,7 +215,7 @@ export function renderModelsItemListJsonLd(catalog = []) {
             offers: {
               '@type': 'Offer',
               priceCurrency: 'USD',
-              availability: 'https://schema.org/InStock',
+              availability,
               priceSpecification: priceSpec,
             },
           }
@@ -227,7 +230,7 @@ export function renderModelsItemListJsonLd(catalog = []) {
   const payload = {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
-    name: 'Malibu Active AI Models & Pricing Catalog',
+    name: 'Malibu AI Models & Pricing Catalog',
     url: 'https://malibu.tech/models/',
     numberOfItems: itemListElement.length,
     itemListElement,
