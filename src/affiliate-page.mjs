@@ -273,6 +273,9 @@ function initSeoKit() {
   const copyMdBtn = document.getElementById('seo-kit-copy-md');
   if (!refInput || !htmlOut || !mdOut) return;
 
+  const initialCode = normalizeRefCode(document.getElementById('aff-code-input')?.value || '');
+  if (!refInput.value && initialCode) refInput.value = initialCode;
+
   let current = buildAffiliateSeoSnippets(refInput.value);
   const render = (raw) => {
     current = buildAffiliateSeoSnippets(raw);

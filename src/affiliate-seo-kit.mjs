@@ -2,6 +2,7 @@ import { FREE_DAILY_TOKENS, WHOLESALE_TIERS } from './plans-data.mjs';
 import { normalizeReferralSlug } from './referral-attribution.mjs';
 
 const SITE = 'https://malibu.tech';
+const PUBLIC_PLAN_NAMES = new Set(['Starter Plan', 'Builder Plan', 'Pro Plan', 'Max Plan']);
 
 export function escapeAttrHtml(value) {
   return String(value ?? '')
@@ -30,8 +31,9 @@ export function buildAffiliateSeoSnippets(rawCode) {
   const verifyUrl = `${SITE}/verify/`;
   const pricingFeedUrl = `${SITE}/pricing-index.json`;
   const freeQuotaFormatted = FREE_DAILY_TOKENS.toLocaleString('en-US');
-  const minPlanUsd = Math.min(...WHOLESALE_TIERS.map((t) => t.priceUsd));
-  const maxPlanUsd = Math.max(...WHOLESALE_TIERS.map((t) => t.priceUsd));
+  const publicPlans = WHOLESALE_TIERS.filter((t) => PUBLIC_PLAN_NAMES.has(t.name));
+  const minPlanUsd = Math.min(...publicPlans.map((t) => t.priceUsd));
+  const maxPlanUsd = Math.max(...publicPlans.map((t) => t.priceUsd));
 
   const htmlBadge = `<a href="${escapeAttrHtml(uncensoredUrl)}" target="_blank" rel="sponsored noopener noreferrer">Run Uncensored AI Models on Malibu (${freeQuotaFormatted} free tokens/day)</a>`;
 

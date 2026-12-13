@@ -241,6 +241,7 @@ jobs:
             if [ "$CONTENT_TYPE" = "blog" ]; then
               echo "$changed" | grep -qE '^(blog/(posts/[a-z0-9-]+\.md|[a-z0-9-]+/index\.html|index\.html|ideas\.md)$|public/blog/feed\.xml$)' || { echo "Disallowed modified path for blog mode: $changed" >&2; exit 1; }
             elif [ "$CONTENT_TYPE" = "uncensored" ]; then
+              [ "$changed" != "content/uncensored/index.md" ] || { echo "Disallowed hub edit in uncensored drip mode: $changed" >&2; exit 1; }
               echo "$changed" | grep -qE '^content/uncensored/[a-z0-9-]+\.md$' || { echo "Disallowed modified path for uncensored mode: $changed" >&2; exit 1; }
             elif [ "$CONTENT_TYPE" = "guide" ]; then
               echo "$changed" | grep -qE '^(docs/guides/[a-z0-9-]+\.mdx$|docs/docs\.json$)' || { echo "Disallowed modified path for guide mode: $changed" >&2; exit 1; }

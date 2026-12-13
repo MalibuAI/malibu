@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
 import { buildAffiliateSeoSnippets, escapeAttrHtml, normalizeRefCode } from '../src/affiliate-seo-kit.mjs';
-import { FREE_DAILY_TOKENS } from '../src/plans-data.mjs';
+import { FREE_DAILY_TOKENS, WHOLESALE_TIERS } from '../src/plans-data.mjs';
 
 const ROOT = process.cwd();
 
@@ -79,4 +79,17 @@ test('blog-drip.yml enforces NUL-delimited strict path isolation, routine protec
   for (const scriptName of ['blog:build', 'seo:lint', 'seo:pages', 'sitemaps:build', 'docs:validate', 'docs:build']) {
     assert.ok(pkg.scripts[scriptName], `Missing npm script ${scriptName}`);
   }
+
+  // Confirm /pricing-index.json rewrite + handler exist and WHOLESALE_TIERS public plans span $9..$149.
+  const vercelCfg = readFileSync(join(ROOT, 'vercel.json'), 'utf8');
+  assert.match(vercelCfg, /"source":\s*"\/pricing-index\.json"[\s\S]*?"destination":\s*"\/api\/pricing-index\?format=json"/);
+  assert.ok(existsSync(join(ROOT, 'api', 'pricing-index.js')));
+  assert.deepEqual(
+    WHOLESALE_TIERS.map((t) => [t.name, t.priceUsd]),
+    [['Starter Plan', 9], ['Builder Plan', 19], ['Pro Plan', 49], ['Max Plan', 149]],
+  );
+  // Confirm blog-drip does not overwrite content/uncensored/index.md and build-blog writes only under blog/ or public/blog/.
+  assert.match(wf, /Disallowed hub edit in uncensored drip mode/);
+  const buildBlogSrc = readFileSync(join(ROOT, 'scripts', 'build-blog.mjs'), 'utf8');
+  assert.doesNotMatch(buildBlogSrc, /sitemap\.xml/);
 });
