@@ -179,21 +179,41 @@ export function renderModelsItemListJsonLd(catalog = []) {
     if (!slug || seen.has(slug)) continue;
     seen.add(slug);
 
+    const inUsd = item.price?.prompt ? Number(String(item.price.prompt).replace(/^\$/, '')) : NaN;
     const outUsd = item.price?.completion ? Number(String(item.price.completion).replace(/^\$/, '')) : NaN;
+    const unitQty = { '@type': 'QuantitativeValue', value: 1000000, unitText: 'tokens' };
+    const priceSpec = [];
+    if (Number.isFinite(inUsd)) {
+      priceSpec.push({
+        '@type': 'UnitPriceSpecification',
+        name: 'Input tokens per 1M',
+        price: inUsd.toFixed(4).replace(/\.?0+$/, ''),
+        priceCurrency: 'USD',
+        referenceQuantity: unitQty,
+      });
+    }
+    if (Number.isFinite(outUsd)) {
+      priceSpec.push({
+        '@type': 'UnitPriceSpecification',
+        name: 'Output tokens per 1M',
+        price: outUsd.toFixed(4).replace(/\.?0+$/, ''),
+        priceCurrency: 'USD',
+        referenceQuantity: unitQty,
+      });
+    }
     const app = {
       '@type': 'SoftwareApplication',
       name: item.name || item.id,
       identifier: item.id,
       applicationCategory: 'AI Inference Model',
       url: `https://malibu.tech${modelPageHref(item.id)}`,
-      ...(Number.isFinite(outUsd)
+      ...(priceSpec.length
         ? {
             offers: {
               '@type': 'Offer',
-              price: outUsd.toFixed(4).replace(/\.?0+$/, ''),
               priceCurrency: 'USD',
               availability: 'https://schema.org/InStock',
-              description: `${item.price?.prompt || '-'} input / ${item.price?.completion || '-'} output per 1M tokens`,
+              priceSpecification: priceSpec,
             },
           }
         : {}),

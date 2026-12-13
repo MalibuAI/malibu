@@ -32,7 +32,8 @@ test('transformLiveHtml pre-renders /models/ ItemList JSON-LD and live summary c
   assert.ok(parsed.numberOfItems >= 1);
   assert.equal(parsed.itemListElement.length, parsed.numberOfItems);
   assert.equal(parsed.itemListElement[0].item['@type'], 'SoftwareApplication');
-  assert.ok(parsed.itemListElement[0].item.offers.price);
+  assert.ok(Array.isArray(parsed.itemListElement[0].item.offers.priceSpecification));
+  assert.equal(parsed.itemListElement[0].item.offers.priceSpecification[0].referenceQuantity.value, 1000000);
 
   const rowCount = (transformed.match(/class="pricing-row"/g) || []).length;
   const liveRowCount = (transformed.match(/class="pricing-row"[^>]*data-live="true"/g) || []).length;
@@ -44,14 +45,19 @@ test('transformLiveHtml pre-renders /models/ ItemList JSON-LD and live summary c
   assert.doesNotMatch(transformed, /Loading pricing catalog/);
 
   const multiList = renderModelsItemListJsonLd([
-    { id: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', status: 'live', price: { prompt: '$0.096', completion: '$0.32' } },
+    { id: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Uncensored', status: 'live', price: { prompt: '$0.096', completion: '$0.32' } },
     { id: 'deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek V4.1 TEE', status: 'live', price: { prompt: '$0.29', completion: '$1.19' } },
     { id: 'unpriced-model', name: 'Unpriced', status: 'live', price: null },
     { id: 'archived-model', name: 'Archived', status: 'off', price: { prompt: '$0.10', completion: '$0.20' } },
   ]);
   const multiParsed = JSON.parse(multiList.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
   assert.equal(multiParsed.numberOfItems, 3);
-  assert.equal(multiParsed.itemListElement[1].item.offers.price, '1.19');
+  assert.equal(multiParsed.itemListElement[0].item.url, 'https://malibu.tech/models/deepseek-v4.1-flash-uncensored/');
+  assert.equal(multiParsed.itemListElement[1].item.url, 'https://malibu.tech/models/deepseek-v4.1-flash-uncensored-tee/');
+  assert.deepEqual(
+    multiParsed.itemListElement[1].item.offers.priceSpecification.map((s) => s.price),
+    ['0.29', '1.19'],
+  );
   assert.equal(multiParsed.itemListElement[2].item.offers, undefined);
 
   const emptyList = renderModelsItemListJsonLd([]);
@@ -71,7 +77,7 @@ test('public/openapi.json is valid OpenAPI 3.1.0, linked in llms.txt, and blog-d
 
   const wf = readFileSync(join(ROOT, '.github', 'workflows', 'blog-drip.yml'), 'utf8');
   assert.match(wf, /MALIBU_KEY:\s*\$\{\{\s*secrets\.MALIBU_API_KEY\s*\}\}/);
-  assert.match(wf, /anthropic_api_key:\s*\$\{\{\s*secrets\.ANTHROPIC_API_KEY \|\| secrets\.MALIBU_API_KEY\s*\}\}/);
+  assert.match(wf, /anthropic_api_key:\s*\$\{\{\s*needs\.preflight\.outputs\.use_malibu == 'true' && secrets\.MALIBU_API_KEY \|\| secrets\.ANTHROPIC_API_KEY\s*\}\}/);
   assert.match(wf, /uses:\s*anthropics\/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23/);
   assert.match(wf, /ANTHROPIC_BASE_URL:\s*\$\{\{\s*needs\.preflight\.outputs\.use_malibu == 'true'/);
   assert.match(wf, /\^\[A-Za-z0-9\._:-\]\+\$/);

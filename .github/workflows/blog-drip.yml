@@ -111,7 +111,7 @@ jobs:
           if [ -n "${KEY:-}" ]; then
             echo "go=true" >> "$GITHUB_OUTPUT"
             echo "use_malibu=false" >> "$GITHUB_OUTPUT"
-            echo "model=opus" >> "$GITHUB_OUTPUT"
+            echo "model=claude-opus-4-8" >> "$GITHUB_OUTPUT"
           elif [ -n "${MALIBU_KEY:-}" ]; then
             echo "Using MALIBU_API_KEY via https://api.malibu.tech for blog drip." >&2
             MALIBU_MODEL=$(node -e '
@@ -121,12 +121,15 @@ jobs:
                   return r.json();
                 })
                 .then((j) => {
-                  const id = (j.data || []).map((m) => m.id).find((s) => /sonnet/i.test(s));
+                  const ids = (j.data || []).map((m) => m && m.id).filter((s) => typeof s === "string").sort();
+                  const preferred = ["claude-sonnet-5.5", "claude-opus-5.5"];
+                  const id = preferred.find((p) => ids.includes(p))
+                    || ids.find((s) => /^claude-.*(?:sonnet|opus)/i.test(s) && !/-tee$/i.test(s));
                   if (!id || !/^[A-Za-z0-9._:-]+$/.test(id)) process.exit(1);
                   process.stdout.write(id);
                 })
                 .catch(() => process.exit(1));
-            ') || { echo "Failed to resolve live sonnet model from /v1/models." >&2; exit 1; }
+            ') || { echo "Failed to resolve live Claude model from /v1/models." >&2; exit 1; }
             if [[ ! "$MALIBU_MODEL" =~ ^[A-Za-z0-9._:-]+$ ]]; then
               echo "Invalid model id from /v1/models." >&2
               exit 1
@@ -199,10 +202,13 @@ jobs:
         id: claude
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1
         env:
+          # Claude Code CLI honors ANTHROPIC_BASE_URL from step env; both URL and key
+          # derive from the single use_malibu output so credentials cannot mix across hosts.
           ANTHROPIC_BASE_URL: ${{ needs.preflight.outputs.use_malibu == 'true' && 'https://api.malibu.tech' || 'https://api.anthropic.com' }}
         with:
           # NO github_token on purpose — the model must not be able to publish.
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY || secrets.MALIBU_API_KEY }}
+          # MALIBU_API_KEY should remain scoped to inference only.
+          anthropic_api_key: ${{ needs.preflight.outputs.use_malibu == 'true' && secrets.MALIBU_API_KEY || secrets.ANTHROPIC_API_KEY }}
           prompt: |
             You are the Malibu SEO content factory routine, running unattended in CI on the malibu.tech repository.
             Active content_type: ${{ github.event_name == 'workflow_dispatch' && inputs.content_type || 'blog' }}.
