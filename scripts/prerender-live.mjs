@@ -18,6 +18,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
+  buildPricingCatalog,
+  modelPageHref,
+  modelPageSlug,
   renderHomeModelRows,
   renderModelCards,
   renderPricingTable,
@@ -164,6 +167,80 @@ function asOfText(feed, source) {
     : `Saved snapshot from ${when}. Refreshes in your browser.`;
 }
 
+export function renderModelsItemListJsonLd(catalog = []) {
+  const seen = new Set();
+  const itemListElement = [];
+  for (const item of Array.isArray(catalog) ? catalog : []) {
+    if (!item || !item.id || item.id === 'default') continue;
+    const slug = modelPageSlug(item.id);
+    if (!slug || seen.has(slug)) continue;
+    seen.add(slug);
+
+    const availability = item.status === 'off'
+      ? 'https://schema.org/OutOfStock'
+      : 'https://schema.org/InStock';
+    const inUsd = item.price?.prompt ? Number(String(item.price.prompt).replace(/^\$/, '')) : NaN;
+    const outUsd = item.price?.completion ? Number(String(item.price.completion).replace(/^\$/, '')) : NaN;
+    const unitQty = { '@type': 'QuantitativeValue', value: 1000000, unitText: 'tokens' };
+    const priceSpec = [];
+    if (Number.isFinite(inUsd)) {
+      priceSpec.push({
+        '@type': 'UnitPriceSpecification',
+        name: 'Input tokens per 1M',
+        price: inUsd.toFixed(4).replace(/\.?0+$/, ''),
+        priceCurrency: 'USD',
+        referenceQuantity: unitQty,
+      });
+    }
+    if (Number.isFinite(outUsd)) {
+      priceSpec.push({
+        '@type': 'UnitPriceSpecification',
+        name: 'Output tokens per 1M',
+        price: outUsd.toFixed(4).replace(/\.?0+$/, ''),
+        priceCurrency: 'USD',
+        referenceQuantity: unitQty,
+      });
+    }
+    const app = {
+      '@type': 'SoftwareApplication',
+      name: item.name || item.id,
+      identifier: item.id,
+      applicationCategory: 'AI Inference Model',
+      url: `https://malibu.tech${modelPageHref(item.id)}`,
+      ...(priceSpec.length
+        ? {
+            offers: {
+              '@type': 'Offer',
+              priceCurrency: 'USD',
+              availability,
+              priceSpecification: priceSpec,
+            },
+          }
+        : {}),
+    };
+    itemListElement.push({
+      '@type': 'ListItem',
+      position: itemListElement.length + 1,
+      item: app,
+    });
+  }
+  const payload = {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: 'Malibu AI Models & Pricing Catalog',
+    url: 'https://malibu.tech/models/',
+    numberOfItems: itemListElement.length,
+    itemListElement,
+  };
+  const safeJson = JSON.stringify(payload)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+  return `<script type="application/ld+json">${safeJson}</script>`;
+}
+
 export function transformLiveHtml(html, data) {
   if (!html.includes('<!--live:') && !html.includes('data-metric=')) return html;
   const { routability, rateCard, overview, routerStats = null, liveModels = null, sources = {} } = data;
@@ -172,6 +249,14 @@ export function transformLiveHtml(html, data) {
   out = replaceRegion(out, 'pricing-rows', renderPricingTable(routability, rateCard, routerStats, liveModels, telemetryStripRenderer(null)));
   out = replaceRegion(out, 'model-cards', renderModelCards(routability, rateCard, routerStats, liveModels, telemetryStripRenderer(null)));
   out = replaceRegion(out, 'models-asof', escapeHtml(asOfText(routability, sources.routability)));
+  if (out.includes('<!--live:models-')) {
+    const catalog = buildPricingCatalog({ routability, rateCard, routerStats, liveModels });
+    const activeCount = catalog.filter((m) => m.status !== 'off').length;
+    out = replaceRegion(out, 'models-jsonld', renderModelsItemListJsonLd(catalog));
+    out = replaceRegion(out, 'models-total', String(catalog.length));
+    out = replaceRegion(out, 'models-live', String(activeCount));
+    out = replaceRegion(out, 'models-count-label', `Showing all ${catalog.length} models`);
+  }
   const modelId = snippetModelId(routability, routerStats);
   out = replaceRegion(out, 'dev-snippets', renderSnippetPanels(modelId));
   out = replaceRegion(out, 'dev-model-id', escapeHtml(modelId));

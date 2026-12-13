@@ -21,6 +21,7 @@
   <meta name="twitter:description" content="Pay-as-you-go per-token pricing for uncensored and stock open-weight models routed across Apple Silicon MLX and NVIDIA TEE nodes." />
   <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
   <title>Malibu · Models &amp; Pricing</title>
+  <!--live:models-jsonld--><!--/live:models-jsonld-->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="icon" href="/favicon.ico" sizes="any" />
@@ -123,8 +124,8 @@
     <div class="models-summary-strip">
       <p class="home-asof" data-live-models-asof><!--live:models-asof--><!--/live:models-asof--></p>
       <div class="models-summary-counts">
-        <span><strong data-models-summary-total>—</strong> priced models</span>
-        <span><strong data-models-summary-live>—</strong> live now</span>
+        <span><strong data-models-summary-total><!--live:models-total-->—<!--/live:models-total--></strong> priced models</span>
+        <span><strong data-models-summary-live><!--live:models-live-->—<!--/live:models-live--></strong> live now</span>
       </div>
     </div>
 
@@ -167,7 +168,7 @@
       </div>
 
       <div class="models-results-row">
-        <div class="models-results-count" data-models-count aria-live="polite">Loading pricing catalog…</div>
+        <div class="models-results-count" data-models-count aria-live="polite"><!--live:models-count-label-->Loading pricing catalog…<!--/live:models-count-label--></div>
         <span class="models-unit-label">USD per 1M tokens</span>
       </div>
     </div>

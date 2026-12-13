@@ -1234,7 +1234,7 @@ export function renderModelCards(routability, rateCard, routerStats = null, live
       + ` data-price-in="${priceInAttr}"`
       + ` data-vol="${item.tokens24h || 0}"`
       + ` data-search="${escapeHtml(searchBlob)}">`
-      + `<header class="model-card-head"><div><h2><a class="pricing-row-link" href="${escapeHtml(pageHref)}">${escapeHtml(item.name)}</a></h2><div class="model-badges">${routeBadgesHtml(item)}</div></div></header>`
+      + `<header class="model-card-head"><div><h3 class="model-card-title"><a class="pricing-row-link" href="${escapeHtml(pageHref)}">${escapeHtml(item.name)}</a></h3><div class="model-badges">${routeBadgesHtml(item)}</div></div></header>`
       + `<p class="model-summary">${escapeHtml(item.summary)}</p>`
       + `<div class="model-live" data-model-live>${statusPill(item)}</div>`
       + `<div class="model-id-bar"><code>${escapeHtml(item.id)}</code>`
