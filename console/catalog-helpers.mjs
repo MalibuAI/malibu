@@ -156,29 +156,44 @@ function escapeHtmlText(value) {
 }
 
 /**
+ * 'video' or 'image' for GET /v1/models entries that generate media, else
+ * null. The single rule every Console surface uses: media models live in the
+ * Images and Videos studios and cannot serve chat.
+ */
+export function mediaModelKind(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  const mod = String(entry.modality || '').trim().toLowerCase();
+  if (mod === 'video' || mod === 'video-generation') return 'video';
+  if (mod === 'image' || mod === 'image-generation') return 'image';
+  const caps = entry.capabilities;
+  if (Array.isArray(caps)) {
+    const list = caps.map((x) => String(x || '').trim().toLowerCase());
+    if (list.includes('video_generation')) return 'video';
+    if (list.includes('image_generation')) return 'image';
+  } else if (caps && typeof caps === 'object') {
+    if (caps.video_generation === true) return 'video';
+    if (caps.image_generation === true) return 'image';
+  }
+  if (Array.isArray(entry.output_modalities)) {
+    const outs = entry.output_modalities.map((m) => String(m || '').trim().toLowerCase());
+    if (outs.length && !outs.includes('text')) {
+      if (outs.includes('video')) return 'video';
+      if (outs.includes('image')) return 'image';
+    }
+  }
+  return null;
+}
+
+/** True for image and video generation models (see mediaModelKind). */
+export function isMediaModelEntry(entry) {
+  return mediaModelKind(entry) !== null;
+}
+
+/**
  * Builds the default "Live" Console Models list directly from GET /v1/models
  * (every live callable model, never placing offline rows ahead of live models),
  * enriched with pricing and pool metadata from the priced catalog.
  */
-/**
- * True for GET /v1/models entries that generate images or video. Those
- * models live in the Images and Videos studios and cannot serve chat, so
- * chat pickers and the chat catalog skip them.
- */
-export function isMediaModelEntry(entry) {
-  if (!entry || typeof entry !== 'object') return false;
-  const mod = String(entry.modality || '').trim().toLowerCase();
-  if (['image', 'video', 'image-generation', 'video-generation'].includes(mod)) return true;
-  const caps = entry.capabilities;
-  if (caps && typeof caps === 'object' && !Array.isArray(caps)
-    && (caps.image_generation === true || caps.video_generation === true)) return true;
-  if (Array.isArray(entry.output_modalities)) {
-    const outs = entry.output_modalities.map((m) => String(m || '').trim().toLowerCase());
-    if (outs.length && !outs.includes('text') && outs.some((m) => m === 'image' || m === 'video')) return true;
-  }
-  return false;
-}
-
 export function buildLiveModelsList({
   modelsResp,
   enrichedPricedItems = [],

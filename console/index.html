@@ -531,7 +531,7 @@
     syncStoredReferralIfNeeded,
   } from './api.js';
   import { modelDisplayName } from '../j/network-routability.mjs';
-  import { extractLiveCapabilities, isMediaModelEntry, renderChatCapabilityBadgesHtml } from './catalog-helpers.mjs';
+  import { extractLiveCapabilities, mediaModelKind, renderChatCapabilityBadgesHtml } from './catalog-helpers.mjs';
   import { renderInsufficientBalanceCtaHtml } from './keys-snippets.mjs';
   import { runAgentLoop } from './agent.js';
   import { startGitHubSignIn, takeReturnView } from './auth.js';
@@ -1482,8 +1482,9 @@
         const byId = new Map(statusModels.map((m) => [m.id, { ...m }]));
         for (const rm of catalog.data) {
           if (!rm?.id) continue;
-          if (isMediaModelEntry(rm)) {
-            mediaModelViews.set(rm.id, String(rm.modality || '').toLowerCase() === 'video' || rm.capabilities?.video_generation === true ? 'videos' : 'images');
+          const mediaKind = mediaModelKind(rm);
+          if (mediaKind) {
+            mediaModelViews.set(rm.id, mediaKind === 'video' ? 'videos' : 'images');
             continue;
           }
           const prev = byId.get(rm.id);

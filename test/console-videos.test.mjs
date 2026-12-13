@@ -10,6 +10,7 @@ import {
   estimateVideoCostUsd,
   extractVideoModels,
   formatVideoError,
+  isVideoGenerationEntry,
   isActiveVideo,
   isExpiredVideo,
   mediaChargeUsd,
@@ -91,7 +92,7 @@ test('chat catalog and chat picker skip media models', () => {
 
 test('console chat model merge filters media entries', async () => {
   const html = await read('console/index.html');
-  assert.match(html, /if \(isMediaModelEntry\(rm\)\) \{/);
+  assert.match(html, /const mediaKind = mediaModelKind\(rm\);\n\s+if \(mediaKind\) \{/);
 });
 
 test('buildVideoCreatePayload validates against the model', () => {
@@ -204,7 +205,7 @@ test('video view revokes object URLs and stops polling on unmount', async () => 
 test('picking a media model from the feed opens its studio, not chat', async () => {
   const html = await read('console/index.html');
   assert.match(html, /if \(mediaModelViews\.has\(modelId\)\) \{\n\s+workspace\.open\(mediaModelViews\.get\(modelId\)\);\n\s+return;/);
-  assert.match(html, /if \(isMediaModelEntry\(rm\)\) \{\n\s+mediaModelViews\.set\(rm\.id,/);
+  assert.match(html, /if \(mediaKind\) \{\n\s+mediaModelViews\.set\(rm\.id,/);
 });
 
 test('expired or deleted completed videos are not offered for playback', () => {
@@ -240,4 +241,32 @@ test('a 404 while polling makes no billing claim', async () => {
   assert.match(src, /status: 'unknown', error: null/);
   assert.ok(!src.includes("status: 'cancelled', error: { message: 'This job is no longer available.' }"));
   assert.match(src, /window\.addEventListener\('storage', onStorage\)/);
+});
+
+test('one media rule routes every entry shape to the right studio', async () => {
+  const { mediaModelKind, isMediaModelEntry } = await import('../console/catalog-helpers.mjs');
+  const cases = [
+    [{ id: 'a', modality: 'video' }, 'video'],
+    [{ id: 'b', modality: 'video-generation' }, 'video'],
+    [{ id: 'c', output_modalities: ['video'] }, 'video'],
+    [{ id: 'd', capabilities: ['video_generation'] }, 'video'],
+    [{ id: 'e', capabilities: { video_generation: true } }, 'video'],
+    [{ id: 'f', modality: 'image' }, 'image'],
+    [{ id: 'g', output_modalities: ['image'] }, 'image'],
+    [{ id: 'h', capabilities: ['image_generation'] }, 'image'],
+    [{ id: 'i', output_modalities: ['text', 'image'] }, null],
+    [{ id: 'j', capabilities: ['chat', 'video'] }, null],
+  ];
+  for (const [entry, kind] of cases) {
+    assert.equal(mediaModelKind(entry), kind, entry.id);
+    assert.equal(isMediaModelEntry(entry), kind !== null, entry.id);
+    assert.equal(isVideoGenerationEntry(entry), kind === 'video', entry.id);
+  }
+  const html = await read('console/index.html');
+  assert.match(html, /mediaModelViews\.set\(rm\.id, mediaKind === 'video' \? 'videos' : 'images'\)/);
+});
+
+test('allowance_exhausted has its own message', () => {
+  assert.match(formatVideoError({ code: 'allowance_exhausted', status: 429 }).title, /allowance/);
+  assert.match(formatVideoError({ code: 'insufficient_balance', status: 402 }).title, /balance/);
 });

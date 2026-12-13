@@ -1,3 +1,4 @@
+import { mediaModelKind } from './catalog-helpers.mjs';
 /**
  * Pure helpers for Malibu Console Video Studio, aligned with the gateway's
  * SPEC-006-R033 contract (POST /v1/videos, GET /v1/videos, GET /v1/videos/{id},
@@ -46,16 +47,7 @@ function capsObject(entry) {
 }
 
 export function isVideoGenerationEntry(entry) {
-  if (!entry || typeof entry !== 'object' || !entry.id) return false;
-  const mod = String(entry.modality || '').trim().toLowerCase();
-  if (mod === 'video' || mod === 'video-generation') return true;
-  if (Array.isArray(entry.output_modalities)) {
-    if (entry.output_modalities.some((m) => String(m || '').trim().toLowerCase() === 'video')) return true;
-  }
-  if (Array.isArray(entry.capabilities)) {
-    return entry.capabilities.some((c) => ['video_generation'].includes(String(c || '').trim().toLowerCase()));
-  }
-  return capsObject(entry).video_generation === true;
+  return Boolean(entry?.id) && mediaModelKind(entry) === 'video';
 }
 
 export function extractVideoModels(modelsResp) {
@@ -208,10 +200,11 @@ export function formatVideoError(err) {
   const base = { showBillingCta: false, showKeysCta: false, showChargesLookup: false };
   switch (code) {
     case 'insufficient_balance':
-    case 'allowance_exhausted':
       return { ...base, title: 'Not enough balance for this video.', detail: 'Add prepaid credits or activate a Malibu Plan, then try again.', showBillingCta: true };
+    case 'allowance_exhausted':
+      return { ...base, title: 'Your plan allowance is used up for now.', detail: 'Wait for it to refill, or add prepaid credits to keep going.', showBillingCta: true };
     case 'media_billing_unsupported':
-      return { ...base, title: 'Video generation needs a prepaid balance or Malibu Plan.', detail: 'Guest demo sessions and free-tier keys cannot run billed video jobs.', showBillingCta: true };
+      return { ...base, title: 'Video generation needs a prepaid balance or Malibu Plan.', detail: 'Demo sessions and accounts without a prepaid balance or Malibu Plan cannot run video jobs.', showBillingCta: true };
     case 'key_budget_exceeded':
       return { ...base, title: 'API key budget reached.', detail: 'Raise this key\'s spend budget in API keys, or switch to another key.', showKeysCta: true };
     case 'model_not_allowed_for_key':
