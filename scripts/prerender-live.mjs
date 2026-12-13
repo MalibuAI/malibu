@@ -237,7 +237,7 @@ export function transformLiveHtml(html, data) {
     out = replaceRegion(out, 'models-jsonld', renderModelsItemListJsonLd(visibleCatalog));
     out = replaceRegion(out, 'models-total', String(visibleCatalog.length));
     out = replaceRegion(out, 'models-live', String(activeCount));
-    out = replaceRegion(out, 'models-count-label', `Showing ${visibleCatalog.length} priced models (${activeCount} active routes)`);
+    out = replaceRegion(out, 'models-count-label', `Showing all ${visibleCatalog.length} models`);
   }
   const modelId = snippetModelId(routability, routerStats);
   out = replaceRegion(out, 'dev-snippets', renderSnippetPanels(modelId));

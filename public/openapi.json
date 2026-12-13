@@ -3,7 +3,7 @@
   "info": {
     "title": "Malibu AI Inference API",
     "version": "1.0.0",
-    "description": "OpenAI-compatible and Anthropic Messages-compatible API for uncensored open-weight models, frontier reasoning models, Intel TDX and NVIDIA TEE private routes, and Apple Silicon community pool weights.",
+    "description": "OpenAI-compatible and Anthropic Messages-compatible API for uncensored open-weight models, frontier reasoning models, hardware-attested TEE private routes (verified at https://malibu.tech/verify/), and Apple Silicon community pool weights.",
     "contact": {
       "name": "Malibu",
       "url": "https://malibu.tech/",
