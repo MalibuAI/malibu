@@ -110,11 +110,12 @@ export function parseHtmlDateModified(htmlPath, { fallbackVerified = false } = {
   const jsonDate = raw.match(/"dateModified"\s*:\s*"(\d{4}-\d{2}-\d{2})"/)?.[1];
   if (jsonDate) return jsonDate;
   if (!fallbackVerified) return null;
-  const verified = raw.match(/Verified\s+([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})/);
+  const verified = raw.match(/<div class="vs-hero-meta">\s*Verified\s+([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})/);
   if (!verified) return null;
   const month = VERIFIED_MONTHS[verified[1].toLowerCase()];
-  if (!month) return null;
-  return `${verified[3]}-${month}-${verified[2].padStart(2, '0')}`;
+  const day = Number(verified[2]);
+  if (!month || day < 1 || day > 31) return null;
+  return `${verified[3]}-${month}-${String(day).padStart(2, '0')}`;
 }
 
 /**

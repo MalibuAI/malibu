@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { copyFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -134,6 +134,10 @@ test('all 10 /vs/ pages have visible FAQ parity and populate sitemap-vs.xml <las
       mkdirSync(outDir, { recursive: true });
       copyFileSync(srcPath, join(outDir, 'index.html'));
     }
+
+    const bodyOnlyHtml = join(tmpDist, 'body-only.html');
+    writeFileSync(bodyOnlyHtml, '<p>Verified May 1, 2020 in table notes</p>');
+    assert.equal(parseHtmlDateModified(bodyOnlyHtml, { fallbackVerified: true }), null);
 
     mkdirSync(join(tmpDist, 'blog-posts'), { recursive: true });
     writeSitemaps({ distDir: tmpDist, postsDir: join(tmpDist, 'blog-posts'), contentDir: join(ROOT, 'content') });
