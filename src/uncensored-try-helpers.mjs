@@ -70,7 +70,7 @@ export function selectDemoPoolModels(catalog = MODEL_CATALOG) {
  * Maps gateway stream errors into fixed public messages without echoing raw
  * server error text into the DOM.
  */
-export function classifyTryError(err) {
+export function classifyTryError(err, { usedSavedKey = false } = {}) {
   const code = String(err?.code || '').toLowerCase();
   const status = Number(err?.status || 0);
   if (
@@ -80,6 +80,12 @@ export function classifyTryError(err) {
     || code === 'insufficient_credits'
     || status === 402
   ) {
+    if (usedSavedKey) {
+      return {
+        message: 'Your saved API key reached its quota or credit limit. Open Console to check usage or add credits.',
+        showUpgradeCta: true,
+      };
+    }
     return {
       message: 'Free browser demo turn limit reached. Create a free API key in Console for daily free-tier tokens on available Apple Silicon models.',
       showUpgradeCta: true,
@@ -261,10 +267,11 @@ export function initUncensoredTry({
     let assembled = '';
     let doneEvent = null;
     let assistantBody = null;
+    let keyPresent = false;
 
     try {
       const mode = getAuthMode();
-      const keyPresent = Boolean(mode === 'key' && loadApiKey());
+      keyPresent = Boolean(mode === 'key' && loadApiKey());
       if (keyPresent && (!keyConsentEl || !keyConsentEl.checked)) {
         if (keyNoticeEl) keyNoticeEl.hidden = false;
         setStatus('You have a saved Console API key. Confirm key usage above or open Console Chat to avoid spending credits on this demo widget.', true);
@@ -320,7 +327,7 @@ export function initUncensoredTry({
         pushTurnHistory(prompt, stoppedText);
         setStatus('Stopped.');
       } else {
-        const info = classifyTryError(err);
+        const info = classifyTryError(err, { usedSavedKey: keyPresent });
         if (assistantBody) assistantBody.textContent = info.message;
         setStatus(info.message, true);
         if (info.showUpgradeCta && upgradeCtaEl) {

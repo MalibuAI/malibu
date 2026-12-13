@@ -191,7 +191,12 @@ test('selectDemoPoolModels whitelists real MODEL_CATALOG and buildPricingCatalog
 test('classifyTryError maps demo quota exhaustion cleanly and never echoes raw upstream err.message', () => {
   const quota = classifyTryError({ code: 'quota_exhausted', status: 402, message: 'internal detail' });
   assert.equal(quota.showUpgradeCta, true);
+  assert.match(quota.message, /Create a free API key/i);
   assert.doesNotMatch(quota.message, /internal detail/);
+
+  const keyQuota = classifyTryError({ code: 'insufficient_credits', status: 402 }, { usedSavedKey: true });
+  assert.equal(keyQuota.showUpgradeCta, true);
+  assert.match(keyQuota.message, /saved API key/i);
 
   const routed = classifyTryError({ code: 'routed_model_demo_forbidden', status: 403, message: 'gateway host foo' });
   assert.equal(routed.showUpgradeCta, true);
@@ -214,6 +219,8 @@ test('formatTryMetrics formats TTFT, output tokens, and decode speed cleanly', (
 
 test('console/api.js exports demo token minting, AbortSignal support, and status/code errors, and build-seo expands live:instant-try', () => {
   const apiSource = readFileSync(join(ROOT, 'console', 'api.js'), 'utf8');
+  assert.match(apiSource, /export function loadKey\(\)/);
+  assert.match(apiSource, /export function authMode\(\)/);
   assert.match(apiSource, /export async function\* chatStream\(/);
   assert.match(apiSource, /await ensureDemoToken\(\)/);
   assert.match(apiSource, /fetchChatCompletions\(\{ headers, body, signal \}\)/);
