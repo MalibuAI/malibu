@@ -43,29 +43,41 @@ export function sanitizeTypography(content, contentType = 'uncensored') {
   return out.endsWith('\n') ? out : `${out}\n`;
 }
 
+function parseJsonObjectCandidate(candidate) {
+  const parsed = JSON.parse(candidate);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Parsed payload must be a JSON object.');
+  }
+  return parsed;
+}
+
 export function extractJsonObject(rawText) {
-  let text = String(rawText || '').trim();
-  text = text.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
-  if (fenced) {
-    text = fenced[1].trim();
-  }
+  const text = String(rawText || '')
+    .trim()
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
+    .trim();
+
   try {
-    const direct = JSON.parse(text);
-    if (direct && typeof direct === 'object' && !Array.isArray(direct)) return direct;
+    return parseJsonObjectCandidate(text);
   } catch {
-    /* fall back to outermost brace extraction */
+    /* fall back to outer fence stripping and outermost brace extraction */
   }
+
+  const outerFenced = text.match(/^```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```\s*$/i);
+  if (outerFenced) {
+    try {
+      return parseJsonObjectCandidate(outerFenced[1].trim());
+    } catch {
+      /* fall through to outermost brace extraction */
+    }
+  }
+
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
   if (start === -1 || end <= start) {
     throw new Error('Model response did not contain a JSON object.');
   }
-  const parsed = JSON.parse(text.slice(start, end + 1));
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error('Parsed payload must be a JSON object.');
-  }
-  return parsed;
+  return parseJsonObjectCandidate(text.slice(start, end + 1));
 }
 
 export function registerGuideInDocsJson(docsJsonObj, slug) {
@@ -179,6 +191,7 @@ function buildContextAndPrompts({ root, contentType, topicHint, todayIso }) {
       'related: [{"href":"/uncensored/","title":"Uncensored Hub","description":"..."},{"href":"/models/","title":"Models & Pricing","description":"..."}]',
       '---',
       'Include the placeholder line `<!--live:uncensored-table-->` in a Live Models & Pricing section.',
+      'When documenting coding clients, distinguish Malibu\'s OpenAI-compatible base URL (https://api.malibu.tech/v1, used by Cursor, OpenCode, and OpenAI SDKs) from its Anthropic Messages API base URL (https://api.malibu.tech, used by Claude Code via ANTHROPIC_BASE_URL).',
       'Write at least 450 prose words (strict minimum is 350 words outside code blocks). Use only internal links starting with /uncensored/, /models/, /plans/, /verify/, /console/, /docs, /vs/, /blog/, /host/, /affiliate/, /network/, /privacy/, or /terms/.',
     ].join('\n');
   } else if (contentType === 'guide') {
