@@ -177,7 +177,7 @@ export function lintSeoDocument({ filePath, content, nowMs = Date.now() }) {
   if (STALE_TDX_RE.test(content)) {
     issues.push({ rule: 'stale-tdx', message: 'Stale TDX cutover copy detected; Intel TDX is live at api.malibu.tech (/verify/).' });
   }
-  if (normPath.includes('/uncensored/') || !normPath.includes('/vs/')) {
+  if (normPath.includes('/uncensored/')) {
     const excludedMatch = proseWithoutCode.match(UNCENSORED_SECTION_EXCLUDED_RE);
     if (excludedMatch) {
       issues.push({ rule: 'excluded-terms', message: `Excluded supplier/competitor term in prose: ${[...new Set(excludedMatch)].join(', ')}` });

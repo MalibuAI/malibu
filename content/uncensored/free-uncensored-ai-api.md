@@ -61,4 +61,4 @@ response = client.chat.completions.create(
 print(response.choices[0].message.content)
 ```
 
-For privacy boundaries before shipping production prompts, note that free community Apple Silicon pool routes process prompts in host operator RAM, whereas paid confidential workloads should target [Intel TDX / TEE routes](/uncensored/private-tee-uncensored-ai/) or run locally in [Malibu for Mac](/host/).
+For privacy boundaries before shipping production prompts, note that free community Apple Silicon pool routes process prompts in host operator RAM, whereas paid confidential workloads should target [Intel TDX / TEE routes](/uncensored/private-tee-uncensored-ai/) (see [Privacy Policy](/privacy/) for full tier details).

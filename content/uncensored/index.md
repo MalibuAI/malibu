@@ -33,7 +33,7 @@ Prefer machine-readable discovery for routing scripts or coding agents? Fetch li
 
 Not every workload has the same threat model or cost sensitivity. Malibu separates execution into three transparent tiers so you never have to guess where a prompt is processed:
 
-1. **Local Mac execution in Malibu.app:** Download [Malibu for Mac](/host/) to run open-weight MLX models entirely on your own Apple Silicon hardware. Prompts never leave your laptop.
+1. **Local Mac execution in Malibu.app:** When using local chat on your own Mac in Malibu.app, prompts remain on-device with zero external inference transit (see [Privacy Policy](/privacy/); Mac node operators can also host pool models at [Host a Mac](/host/)).
 2. **Confidential Hardware TEE routes:** Models marked TEE (such as DeepSeek V4.1 Flash Uncensored TEE) terminate inside hardware-attested Intel TDX and NVIDIA Confidential Compute environments with RFC 9458 EHBP request body encryption and Confined Zero Data Retention (ZDR) Tier 1 and Tier 2 protections. Live attestation quotes, HPKE keys, and replay verification commands are public at [malibu.tech/verify](/verify/).
 3. **Standard Apple Silicon pool routes:** High-throughput community and fleet nodes run MLX models at lower cost and power the 1,000,000 free daily tokens tier. Prompts on community pool routes process in the host Mac's memory rather than a hardware enclave, so do not submit regulated secrets or PII to non-TEE community routes.
 
