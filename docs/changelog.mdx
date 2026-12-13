@@ -10,6 +10,10 @@ icon: list
 
 ## December 2026
 
+### `npx @malibu-ai/sdk verify` (13 December 2026)
+
+- **Terminal proof card.** `npx @malibu-ai/sdk verify` (Node.js 20 or later) checks the live Intel TDX quote, the RAM-only key binding and the `RTMR0` to `RTMR3` event log replay of `api.malibu.tech`, and prints `[HW VERIFIED]` when genuine TDX hardware holds the key. Code identity is pinned only with `--require-image-pins --expected-rtmr3`; TCB level is not checked offline. See [CLI: `malibu-verify`](/cli/malibu-verify) and [/verify/](https://malibu.tech/verify/).
+
 ### Live Intel TDX cutover on `api.malibu.tech` (11 December 2026)
 
 - **Live Intel TDX enclave on `api.malibu.tech`.** `https://api.malibu.tech` is now live on Intel TDX (dstack 0.6.7) with live Intel DCAP quote verification (`quote_signature_verified: true`) on `/v1/ehbp/attestation` and `/.well-known/hpke-keys`. [malibu.tech/verify](https://malibu.tech/verify/) displays the published `api.malibu.tech` reference measurements and lets you pin them in the offline verifier.

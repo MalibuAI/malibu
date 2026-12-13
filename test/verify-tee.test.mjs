@@ -622,6 +622,9 @@ test('CLI and compose commands are runnable as printed', async () => {
   assert.match(js, /buildVerifyAppComposeCommand\(\)/);
   const html = fs.readFileSync(new URL('../verify/index.html', import.meta.url), 'utf8');
   assert.doesNotMatch(html, /8090/);
+  // The npx proof card command is shown verbatim and has a working copy button.
+  assert.match(html, /<code id="sdk-cmd-text">npx @malibu-ai\/sdk verify<\/code>/);
+  assert.match(js, /wireCopyButton\('copy-sdk-btn', 'sdk-cmd-text'\)/);
 });
 
 test('/verify/ auto-pins live checks, dedupes fetches and tries api.malibu.tech first', async () => {

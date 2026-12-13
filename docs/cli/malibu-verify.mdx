@@ -3,6 +3,31 @@ title: "CLI: malibu-verify"
 description: "Verify Intel DCAP-signed TDX quotes, measurements, and EHBP report_data binding with malibu-verify tee (and historical reference for legacy v1.1.0 receipt verification)."
 ---
 
+## Quick check with npx (`@malibu-ai/sdk`)
+
+With Node.js 20 or later you can check `api.malibu.tech` without cloning or building anything:
+
+```bash
+npx @malibu-ai/sdk verify
+```
+
+It prints a proof card. By default it verifies the Intel TDX DCAP quote (PCK chain to the pinned Intel SGX Root CA, TD Quoting Enclave identity, non-debug and non-migratable TD policy), the binding of the RAM-only EHBP key to `report_data`, and a full replay of the event log into `RTMR0` to `RTMR3`, including the dstack `compose-hash` event. A pass shows `[HW VERIFIED]` and `Identity: hardware-only`.
+
+<Note>
+**What `[HW VERIFIED]` means:** genuine Intel TDX hardware holds the key you encrypt to. It does not prove which code runs there. To pin code identity, add `--require-image-pins` (the published MRTD and `RTMR0` to `RTMR2`) and `--expected-rtmr3 <96-hex>` (the release you reviewed; see [/verify/](https://malibu.tech/verify/)). TCB level and PCK revocation are not checked offline (`TCB/PCS: not checked offline`). The scope is the gateway and EHBP enclave: requests Malibu routes to external models leave the enclave.
+</Note>
+
+| Flag | Description |
+| :--- | :--- |
+| `--json` | Print a JSON report instead of the card; exits non-zero when verification fails |
+| `--url <origin>` | Gateway origin (default `https://api.malibu.tech`) |
+| `--require-image-pins` | Fail unless MRTD and `RTMR0` to `RTMR2` match Malibu's published image pins |
+| `--expected-rtmr3 <hex96>`, `--expected-mrtd <hex96>`, `--expected-mrconfigid <hex96>` | Fail unless the quote register matches |
+| `--expected-compose-hash <hex64>` | Fail unless the `compose_hash` in `RTMR3` matches |
+| `--no-account` | Skip the balance and activity lookup even if `MALIBU_API_KEY` is set |
+
+If `MALIBU_API_KEY` is set, the card also shows your balance and latest request summary, queried only after the enclave check passes; the key is never printed. Run `npx @malibu-ai/sdk verify --help` for every option.
+
 ## Verifying TEE & EHBP Attestation (`malibu-verify tee`)
 
 The `tee` subcommand is Malibu's open-source verifier for RFC 9458 EHBP HPKE keys and 64-byte Intel TDX v4/v5 `report_data` channel binding (`SHA256(ohttp-keys) || confinement_hash`). It uses the Go standard library plus `golang.org/x/text`. You can also run the same checks in your browser at the **[Public Verification Center](https://malibu.tech/verify/)**.
