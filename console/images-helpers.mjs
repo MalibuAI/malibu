@@ -8,9 +8,15 @@ export const DEFAULT_IMAGE_SIZES = Object.freeze(['1024x1024', '1536x1024', '102
 export const DEFAULT_IMAGE_QUALITIES = Object.freeze(['auto', 'low', 'medium', 'high', 'standard', 'hd']);
 export const ALLOWED_OUTPUT_FORMATS = Object.freeze(['png', 'jpeg', 'webp']);
 export const ALLOWED_UPLOAD_TYPES = Object.freeze(['image/png', 'image/jpeg', 'image/webp']);
-export const MAX_IMAGE_PROMPT_CHARS = 32000;
+// The gateway bounds an image prompt at 4,000 bytes of UTF-8 text, for
+// generations and edits alike.
+export const MAX_IMAGE_PROMPT_BYTES = 4000;
+export function promptByteLength(text) {
+  return new TextEncoder().encode(String(text || '')).length;
+}
 export const MAX_IMAGE_COUNT = 16;
-export const MAX_EDIT_FILES = 16;
+// At most 4 input images per edit, the mask included.
+export const MAX_EDIT_FILES = 4;
 export const MAX_EDIT_BODY_BYTES = 32 * 1024 * 1024;
 
 function normalizeTokenList(raw, fallback) {
@@ -107,8 +113,8 @@ export function buildImageGenerationPayload({
   const cleanPrompt = String(prompt || '').trim();
   if (!cleanModel) throw new Error('Select an image model.');
   if (!cleanPrompt) throw new Error('Enter a prompt.');
-  if ([...cleanPrompt].length > MAX_IMAGE_PROMPT_CHARS) {
-    throw new Error(`Prompt must be at most ${MAX_IMAGE_PROMPT_CHARS.toLocaleString('en-US')} characters.`);
+  if (promptByteLength(cleanPrompt) > MAX_IMAGE_PROMPT_BYTES) {
+    throw new Error(`Prompt must be at most ${MAX_IMAGE_PROMPT_BYTES.toLocaleString('en-US')} bytes (about ${MAX_IMAGE_PROMPT_BYTES.toLocaleString('en-US')} English characters, fewer in other scripts).`);
   }
 
   const payload = {
@@ -165,8 +171,8 @@ export function validateEditUploadFiles(files, maskFile = null) {
   if (list.length === 0) {
     throw new Error('Upload at least one PNG, JPEG, or WebP image to edit.');
   }
-  if (list.length > MAX_EDIT_FILES) {
-    throw new Error(`At most ${MAX_EDIT_FILES} input images are allowed.`);
+  if (list.length + (maskFile ? 1 : 0) > MAX_EDIT_FILES) {
+    throw new Error(`At most ${MAX_EDIT_FILES} images are allowed, the mask included.`);
   }
   let totalBytes = 0;
   for (const f of list) {

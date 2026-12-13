@@ -11,7 +11,8 @@ import {
   ALLOWED_OUTPUT_FORMATS,
   DEFAULT_IMAGE_QUALITIES,
   DEFAULT_IMAGE_SIZES,
-  MAX_IMAGE_PROMPT_CHARS,
+  MAX_IMAGE_PROMPT_BYTES,
+  promptByteLength,
   buildImageEditFormData,
   buildImageGenerationPayload,
   clampImageCount,
@@ -80,14 +81,14 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
           <div class="field">
             <div class="img-label-row">
               <label for="img-prompt">Prompt</label>
-              <span class="img-mono-hint" data-prompt-count>0 / ${MAX_IMAGE_PROMPT_CHARS.toLocaleString('en-US')}</span>
+              <span class="img-mono-hint" data-prompt-count>0 / ${MAX_IMAGE_PROMPT_BYTES.toLocaleString('en-US')} bytes</span>
             </div>
-            <textarea id="img-prompt" class="img-prompt-input" rows="4" maxlength="${MAX_IMAGE_PROMPT_CHARS}" placeholder="Describe the image you want to create…" data-prompt></textarea>
+            <textarea id="img-prompt" class="img-prompt-input" rows="4" maxlength="${MAX_IMAGE_PROMPT_BYTES}" placeholder="Describe the image you want to create…" data-prompt></textarea>
           </div>
 
           <div class="img-edit-uploads" data-edit-box hidden>
             <div class="field">
-              <label for="img-files">Source images (1 to 16 PNG, JPEG, or WebP)</label>
+              <label for="img-files">Source images (1 to 4 PNG, JPEG, or WebP; a mask counts toward the 4)</label>
               <input id="img-files" type="file" accept="image/png,image/jpeg,image/webp" multiple data-edit-files />
               <div class="img-upload-list" data-edit-files-list></div>
             </div>
@@ -580,8 +581,8 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
   });
   countEl.addEventListener('change', updateCostNote);
   promptEl.addEventListener('input', () => {
-    const len = [...String(promptEl.value || '')].length;
-    promptCountEl.textContent = `${len.toLocaleString('en-US')} / ${MAX_IMAGE_PROMPT_CHARS.toLocaleString('en-US')}`;
+    const len = promptByteLength(promptEl.value);
+    promptCountEl.textContent = `${len.toLocaleString('en-US')} / ${MAX_IMAGE_PROMPT_BYTES.toLocaleString('en-US')} bytes`;
     syncSubmitState();
   });
   promptEl.addEventListener('keydown', (e) => {

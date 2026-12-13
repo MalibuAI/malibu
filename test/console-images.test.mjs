@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 import {
-  MAX_IMAGE_PROMPT_CHARS,
+  MAX_IMAGE_PROMPT_BYTES,
   buildImageEditFormData,
   buildImageGenerationPayload,
   estimateImageCostUsd,
@@ -75,8 +75,13 @@ test('buildImageGenerationPayload enforces b64_json, bounds, and omits empty fie
   assert.throws(() => buildImageGenerationPayload({ model: '', prompt: 'hi' }), /Select an image model/);
   assert.throws(() => buildImageGenerationPayload({ model: 'm', prompt: '   ' }), /Enter a prompt/);
   assert.throws(
-    () => buildImageGenerationPayload({ model: 'm', prompt: 'a'.repeat(MAX_IMAGE_PROMPT_CHARS + 1) }),
-    /at most 32,000/,
+    () => buildImageGenerationPayload({ model: 'm', prompt: 'a'.repeat(MAX_IMAGE_PROMPT_BYTES + 1) }),
+    /at most 4,000 bytes/,
+  );
+  // Bytes, not characters: 2,001 two-byte characters are over the bound.
+  assert.throws(
+    () => buildImageGenerationPayload({ model: 'm', prompt: '\u00e9'.repeat(2001) }),
+    /at most 4,000 bytes/,
   );
 });
 
@@ -86,6 +91,11 @@ test('validateEditUploadFiles and buildImageEditFormData enforce gateway multipa
 
   assert.throws(() => validateEditUploadFiles([]), /at least one/i);
   assert.throws(() => validateEditUploadFiles([bad]), /Unsupported image type/);
+  // At most 4 images, the mask included.
+  validateEditUploadFiles([png, png, png, png]);
+  validateEditUploadFiles([png, png, png], png);
+  assert.throws(() => validateEditUploadFiles([png, png, png, png, png]), /At most 4 images/);
+  assert.throws(() => validateEditUploadFiles([png, png, png, png], png), /mask included/);
 
   const fd = buildImageEditFormData({
     model: 'gpt-image-1',
