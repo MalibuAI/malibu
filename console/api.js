@@ -225,6 +225,25 @@ export async function getUsage(window = 'today') {
   return j;
 }
 
+// SPEC-006 §5.5.2 (R034): Paginated request inspector across fleet, routed/TEE,
+// and image/video jobs. Returns metadata only.
+export async function getActivity({ window = '24h', status = 'all', model = '', keyId = '', limit = 25, cursor = '' } = {}) {
+  const params = new URLSearchParams();
+  if (window) params.set('window', window);
+  if (status) params.set('status', status);
+  if (model) params.set('model', model);
+  if (keyId) params.set('key_id', keyId);
+  if (limit != null) params.set('limit', String(limit));
+  if (cursor) params.set('cursor', cursor);
+  const qs = params.toString();
+  const r = await fetch(`${BASE}/v1/activity${qs ? `?${qs}` : ''}`, {
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load request activity.');
+  return j;
+}
+
 export async function getBalance() {
   const r = await fetch(`${BASE}/v1/balance`, {
     headers: { Accept: 'application/json', ...authHeaders() },
@@ -556,6 +575,19 @@ export async function setKeyBudget(keyId, body) {
   });
   const j = await readJSON(r);
   if (!r.ok) throwGatewayError(r, j, 'Could not save the budget.');
+  return j;
+}
+
+// updateKeyPolicy sends PATCH /v1/keys/{key_id} for budgets, rolling reset
+// intervals, allowed_models allowlists, and spend-alert webhooks (SPEC-052-R006).
+export async function updateKeyPolicy(keyId, body) {
+  const r = await fetch(`${BASE}/v1/keys/${encodeURIComponent(keyId)}`, {
+    method: 'PATCH',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify(body),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not save key controls.');
   return j;
 }
 
