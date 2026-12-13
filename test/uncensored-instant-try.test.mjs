@@ -16,6 +16,7 @@ import {
   initUncensoredTry,
   selectDemoPoolModels,
 } from '../src/uncensored-try-helpers.mjs';
+import { MODEL_CATALOG, buildPricingCatalog } from '../src/models-data.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -119,19 +120,52 @@ function makeFakeDom({ withOptions = true } = {}) {
   return { doc, root, modelEl, formEl, inputEl, sendBtn, stopBtn, logEl, statusEl, upgradeEl, chip1 };
 }
 
-test('selectDemoPoolModels excludes TEE, routed, and offline models when live pool weights exist', () => {
-  const catalog = [
-    { id: 'deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek TEE', kind: 'uncensored', tee: true, source: 'router', status: 'live' },
-    { id: 'glm-5.3-uncensored', name: 'GLM 5.3 Uncensored', kind: 'uncensored', tee: false, source: 'router', status: 'live' },
-    { id: 'minimax-m3.1-flash-abliterated', name: 'MiniMax Off', kind: 'uncensored', tee: false, source: 'apple_silicon', status: 'off' },
-    { id: 'deepseek-v4-flash-abliterated', name: 'DeepSeek V4 Flash Uncensored', kind: 'uncensored', tee: false, source: 'apple_silicon', status: 'busy' },
-    { id: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', kind: 'uncensored', tee: false, source: 'apple_silicon', status: 'live' },
-  ];
-  const models = selectDemoPoolModels(catalog);
+test('selectDemoPoolModels whitelists real MODEL_CATALOG and buildPricingCatalog Apple Silicon pool entries and fails closed when empty', () => {
+  const staticPool = selectDemoPoolModels(MODEL_CATALOG);
+  assert.ok(staticPool.length > 0);
+  for (const item of staticPool) {
+    assert.doesNotMatch(item.id, /-tee$/i);
+    assert.doesNotMatch(item.name, /\btee\b/i);
+  }
+
+  const built = buildPricingCatalog({
+    routability: {
+      models: [
+        { model_id: 'glm-5.3-flash-uncensored', routable_provider_count: 1, serving_capable_provider_count: 1, state: 'online' },
+        { model_id: 'deepseek-v4-flash-abliterated', routable_provider_count: 0, serving_capable_provider_count: 1, state: 'online' },
+      ],
+    },
+    routerStats: {
+      models: [
+        { id: 'glm-5.3-uncensored', name: 'GLM 5.3 Uncensored', tee: false },
+        { id: 'deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek TEE', tee: true },
+      ],
+    },
+    rateCard: {
+      usd_per_million_credits: 1,
+      rows: {
+        'glm-5.3-flash-uncensored': { prompt_rate_per_mtok: 50000, completion_rate_per_mtok: 200000 },
+        'deepseek-v4-flash-abliterated': { prompt_rate_per_mtok: 50000, completion_rate_per_mtok: 200000 },
+      },
+    },
+  });
+  const builtPool = selectDemoPoolModels(built);
   assert.deepEqual(
-    models.map((m) => m.id),
+    builtPool.map((m) => m.id),
     ['glm-5.3-flash-uncensored', 'deepseek-v4-flash-abliterated'],
   );
+
+  // Unknown-source and router-source items are never included, and empty/all-off returns []
+  const rejected = selectDemoPoolModels([
+    { id: 'glm-5.3-uncensored', name: 'GLM 5.3 Uncensored', kind: 'uncensored', tee: false, source: 'router', status: 'live' },
+    { id: 'unknown-slug', name: 'Unknown', kind: 'uncensored', tee: false, status: 'live' },
+    { id: 'minimax-m3.1-flash-abliterated', name: 'MiniMax Off', kind: 'uncensored', tee: false, source: 'apple_silicon', status: 'off' },
+  ]);
+  assert.deepEqual(rejected, []);
+
+  const offlineHtml = renderInstantTryHtml([]);
+  assert.match(offlineHtml, /data-demo-unavailable="true"/);
+  assert.match(offlineHtml, /id="seo-try-send"[^>]*disabled/);
 });
 
 test('classifyTryError maps demo quota exhaustion and routed-model blocks to upgrade CTA', () => {
@@ -239,9 +273,9 @@ test('initUncensoredTry does not auto-mint on load, streams starter chips, suppo
   assert.match(dom.statusEl.textContent, /12 output tokens/);
   assert.equal(ctrl.history.length, 2);
 
-  // Stop button aborts active AbortController stream and resets UI
+  // Stop button aborts active AbortController stream, resets UI, and preserves stopped turn in history
   const domAbort = makeFakeDom();
-  initUncensoredTry({
+  const abortCtrl = initUncensoredTry({
     doc: domAbort.doc,
     getAuthMode: () => 'anonymous',
     loadApiKey: () => '',
@@ -265,6 +299,24 @@ test('initUncensoredTry does not auto-mint on load, streams starter chips, suppo
   assert.equal(domAbort.statusEl.textContent, 'Stopped.');
   assert.equal(domAbort.sendBtn.disabled, false);
   assert.equal(domAbort.stopBtn.hidden, true);
+  assert.equal(abortCtrl.history.length, 2);
+  assert.equal(abortCtrl.history[1].content, 'Partial ');
+
+  // Storage exception in loadApiKey never leaves the form locked busy
+  const domKeyErr = makeFakeDom();
+  initUncensoredTry({
+    doc: domKeyErr.doc,
+    getAuthMode: () => 'key',
+    loadApiKey: () => {
+      throw new Error('storage blocked');
+    },
+    streamFn: async function* () {},
+  });
+  domKeyErr.inputEl.value = 'Trigger storage error';
+  domKeyErr.formEl.dispatchEvent({ type: 'submit', preventDefault() {} });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(domKeyErr.sendBtn.disabled, false);
+  assert.equal(domKeyErr.statusEl.dataset.state, 'error');
 
   // Quota failure highlights /console/keys/ CTA
   const domQuota = makeFakeDom();

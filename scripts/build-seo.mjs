@@ -190,43 +190,54 @@ const INSTANT_TRY_STARTERS = [
  */
 export function renderInstantTryHtml(catalog = []) {
   const poolModels = selectDemoPoolModels(catalog);
-  const optionsHtml = poolModels
-    .map((m, idx) => {
-      const statusSuffix = m.status === 'live' ? ' (Live pool)' : (m.status === 'busy' ? ' (Slots busy)' : '');
-      return `<option value="${attrEscape(m.id)}"${idx === 0 ? ' selected' : ''}>${escapeHtml(`${m.name}${statusSuffix}`)}</option>`;
-    })
-    .join('');
+  const available = poolModels.length > 0;
+  const optionsHtml = available
+    ? poolModels
+      .map((m, idx) => {
+        const statusSuffix = m.status === 'live' ? ' (Live pool)' : (m.status === 'busy' ? ' (Slots busy)' : '');
+        return `<option value="${attrEscape(m.id)}"${idx === 0 ? ' selected' : ''}>${escapeHtml(`${m.name}${statusSuffix}`)}</option>`;
+      })
+      .join('')
+    : '<option value="" disabled selected>Apple Silicon demo slots offline right now</option>';
 
   const startersHtml = INSTANT_TRY_STARTERS
-    .map((s) => `<button type="button" class="seo-try-chip" data-try-prompt="${attrEscape(s.prompt)}">${escapeHtml(s.label)}</button>`)
+    .map((s) => `<button type="button" class="seo-try-chip" data-try-prompt="${attrEscape(s.prompt)}"${available ? '' : ' disabled'}>${escapeHtml(s.label)}</button>`)
     .join('');
 
-  return `<section id="instant-try" class="seo-try-card" data-instant-try aria-labelledby="seo-try-heading">
+  const placeholderText = available
+    ? "Pick a starter prompt above or ask anything below. Free browser demo turns run directly against Malibu's Apple Silicon pool before requiring an API key."
+    : 'Free Apple Silicon demo slots are offline right now. Mint a free API key in Console to run available weights or check back shortly.';
+
+  const statusText = available
+    ? 'Ready. Zero account needed to test.'
+    : 'Apple Silicon demo slots offline right now. Open Console for full routing.';
+
+  return `<section id="instant-try" class="seo-try-card" data-instant-try data-demo-unavailable="${available ? 'false' : 'true'}" aria-labelledby="seo-try-heading">
   <div class="seo-try-head">
     <div class="seo-try-title-group">
-      <span class="seo-try-pill">Instant Demo · No signup required</span>
+      <span class="seo-try-pill">${available ? 'Instant Demo · No signup required' : 'Instant Demo · Slots offline'}</span>
       <h3 id="seo-try-heading">Test an uncensored open-weight model right here</h3>
     </div>
     <label class="seo-try-model-label" for="seo-try-model">
       <span>Apple Silicon pool model</span>
-      <select id="seo-try-model" class="seo-try-select">${optionsHtml}</select>
+      <select id="seo-try-model" class="seo-try-select"${available ? '' : ' disabled'}>${optionsHtml}</select>
     </label>
   </div>
   <div class="seo-try-starters" role="group" aria-label="Sample prompts">${startersHtml}</div>
   <div id="seo-try-log" class="seo-try-log" role="log" aria-live="polite">
-    <p class="seo-try-placeholder">Pick a starter prompt above or ask anything below. Free browser demo turns run directly against Malibu's Apple Silicon pool before requiring an API key.</p>
+    <p class="seo-try-placeholder">${escapeHtml(placeholderText)}</p>
   </div>
   <form id="seo-try-form" class="seo-try-form">
     <label class="seo-sr-only" for="seo-try-input">Prompt for uncensored demo</label>
-    <textarea id="seo-try-input" class="seo-try-input" rows="2" maxlength="2000" placeholder="Ask a security, creative fiction, or open-weight research prompt..."></textarea>
+    <textarea id="seo-try-input" class="seo-try-input" rows="2" maxlength="2000"${available ? '' : ' disabled'} placeholder="Ask a security, creative fiction, or open-weight research prompt..."></textarea>
     <div class="seo-try-actions">
-      <button id="seo-try-send" type="submit" class="seo-btn-primary">Run prompt</button>
+      <button id="seo-try-send" type="submit" class="seo-btn-primary"${available ? '' : ' disabled'}>Run prompt</button>
       <button id="seo-try-stop" type="button" class="seo-btn-ghost" hidden disabled>Stop</button>
     </div>
   </form>
   <div class="seo-try-footer">
-    <span id="seo-try-status" class="seo-try-status" aria-live="polite">Ready. Zero account needed to test.</span>
-    <div id="seo-try-upgrade" class="seo-try-upgrade" data-highlight="false">
+    <span id="seo-try-status" class="seo-try-status" aria-live="polite">${escapeHtml(statusText)}</span>
+    <div id="seo-try-upgrade" class="seo-try-upgrade" data-highlight="${available ? 'false' : 'true'}">
       <a href="/console/keys/" class="seo-try-link">Continue with 1,000,000 free tokens/day &rarr;</a>
       <a href="/console/" class="seo-try-link">Open full Console Chat</a>
     </div>

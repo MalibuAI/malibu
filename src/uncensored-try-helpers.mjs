@@ -1,28 +1,39 @@
 import { MODEL_CATALOG } from './models-data.mjs';
 
-const DEFAULT_DEMO_MODEL = {
-  id: 'glm-5.3-flash-uncensored',
-  name: 'GLM 5.3 Flash Uncensored',
-  status: 'live',
-};
-
+const PREFERRED_DEMO_MODEL_ID = 'glm-5.3-flash-uncensored';
 const MAX_HISTORY_TURNS = 6;
 const MAX_PROMPT_CHARS = 2000;
 
+const STATIC_APPLE_SILICON_POOL_SLUGS = new Set(
+  (Array.isArray(MODEL_CATALOG) ? MODEL_CATALOG : [])
+    .filter((item) => item && item.kind === 'uncensored' && !/(-tee|\btee\b)/i.test(String(item.slug || item.id || '')))
+    .map((item) => String(item.slug || item.id || '').trim())
+    .filter(Boolean),
+);
+
 /**
- * Selects non-TEE, non-routed Apple Silicon pool uncensored models safe for
- * unauthenticated X-Demo-Token requests and instant browser trials.
+ * Selects non-TEE Apple Silicon pool uncensored models using an explicit
+ * whitelist (`source === 'apple_silicon'`, or known static Apple Silicon pool
+ * slugs when `MODEL_CATALOG` omits `source`). Excludes `'off'` entries and
+ * returns `[]` when no eligible live/busy/listed pool model exists.
  */
 export function selectDemoPoolModels(catalog = MODEL_CATALOG) {
   const seen = new Set();
   const candidates = [];
   for (const item of Array.isArray(catalog) ? catalog : []) {
     if (!item || item.kind !== 'uncensored') continue;
-    if (item.source === 'router') continue;
     const id = String(item.id || item.slug || '').trim();
     const name = String(item.name || id).trim();
     if (!id || id === 'default' || seen.has(id)) continue;
     if (item.tee || /(-tee|\btee\b)/i.test(id) || /\btee\b/i.test(name)) continue;
+
+    const explicitSource = item.source ? String(item.source).trim() : '';
+    const isAppleSiliconPool = explicitSource
+      ? explicitSource === 'apple_silicon'
+      : STATIC_APPLE_SILICON_POOL_SLUGS.has(id);
+    if (!isAppleSiliconPool) continue;
+    if (item.status === 'off') continue;
+
     seen.add(id);
     candidates.push({
       id,
@@ -32,19 +43,17 @@ export function selectDemoPoolModels(catalog = MODEL_CATALOG) {
   }
 
   if (!candidates.length) {
-    return [{ ...DEFAULT_DEMO_MODEL }];
+    return [];
   }
 
-  const nonOff = candidates.filter((m) => m.status !== 'off');
-  const pool = nonOff.length ? nonOff : candidates;
   const rank = (m) => {
-    if (m.status === 'live' && m.id === DEFAULT_DEMO_MODEL.id) return 0;
+    if (m.status === 'live' && m.id === PREFERRED_DEMO_MODEL_ID) return 0;
     if (m.status === 'live') return 1;
-    if (m.id === DEFAULT_DEMO_MODEL.id) return 2;
+    if (m.id === PREFERRED_DEMO_MODEL_ID) return 2;
     if (m.status === 'busy') return 3;
     return 4;
   };
-  return pool.slice().sort((a, b) => rank(a) - rank(b));
+  return candidates.slice().sort((a, b) => rank(a) - rank(b));
 }
 
 /**
@@ -67,7 +76,7 @@ export function classifyTryError(err) {
   }
   if (code === 'routed_model_demo_forbidden') {
     return {
-      message: 'That model requires an API key. Pick GLM 5.3 Flash Uncensored above or mint a free key in Console.',
+      message: 'That model requires an API key. Pick an available Apple Silicon model above or mint a free key in Console.',
       showUpgradeCta: true,
     };
   }
@@ -173,6 +182,14 @@ export function initUncensoredTry({
     }
   }
 
+  if (root.dataset.demoUnavailable === 'true' || !String(modelEl.value || '').trim()) {
+    modelEl.disabled = true;
+    inputEl.disabled = true;
+    sendBtn.disabled = true;
+    for (const btn of promptButtons) btn.disabled = true;
+    return { runPrompt: async () => {}, history: [] };
+  }
+
   const history = [];
   let controller = null;
   let busy = false;
@@ -194,12 +211,19 @@ export function initUncensoredTry({
     }
   };
 
+  const pushTurnHistory = (prompt, replyText) => {
+    history.push({ role: 'user', content: prompt }, { role: 'assistant', content: replyText });
+    if (history.length > MAX_HISTORY_TURNS * 2) {
+      history.splice(0, history.length - MAX_HISTORY_TURNS * 2);
+    }
+  };
+
   const runPrompt = async (rawPrompt) => {
     if (busy) return;
     const prompt = String(rawPrompt || '').trim().slice(0, MAX_PROMPT_CHARS);
-    if (!prompt) return;
+    const model = String(modelEl.value || '').trim();
+    if (!prompt || !model) return;
 
-    const model = String(modelEl.value || DEFAULT_DEMO_MODEL.id).trim();
     if (history.length === 0) {
       logEl.textContent = '';
     }
@@ -216,9 +240,6 @@ export function initUncensoredTry({
 
     controller = new AbortController();
     setBusy(true);
-    const mode = getAuthMode();
-    const hasKey = Boolean(mode === 'key' && loadApiKey());
-    setStatus(hasKey ? 'Streaming with your saved API key...' : 'Starting zero-signup demo session...');
 
     const startedAt = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
     let firstTokenAt = null;
@@ -226,6 +247,10 @@ export function initUncensoredTry({
     let doneEvent = null;
 
     try {
+      const mode = getAuthMode();
+      const hasKey = Boolean(mode === 'key' && loadApiKey());
+      setStatus(hasKey ? 'Streaming with your saved API key...' : 'Starting zero-signup demo session...');
+
       for await (const ev of streamFn({
         model,
         messages,
@@ -247,10 +272,7 @@ export function initUncensoredTry({
 
       const finalReply = doneEvent?.content ?? assembled;
       assistantBody.textContent = finalReply || '(No text output returned.)';
-      history.push({ role: 'user', content: prompt }, { role: 'assistant', content: finalReply });
-      if (history.length > MAX_HISTORY_TURNS * 2) {
-        history.splice(0, history.length - MAX_HISTORY_TURNS * 2);
-      }
+      pushTurnHistory(prompt, finalReply || '(No text output returned.)');
 
       const ttftMs = firstTokenAt !== null ? Math.max(1, firstTokenAt - startedAt) : null;
       const metricText = formatTryMetrics({
@@ -261,9 +283,9 @@ export function initUncensoredTry({
       setStatus(metricText || 'Completed.');
     } catch (err) {
       if (err?.name === 'AbortError') {
-        if (!assembled) {
-          assistantBody.textContent = '(Generation stopped.)';
-        }
+        const stoppedText = assembled || '(Generation stopped.)';
+        assistantBody.textContent = stoppedText;
+        pushTurnHistory(prompt, stoppedText);
         setStatus('Stopped.');
       } else {
         const info = classifyTryError(err);
