@@ -253,4 +253,12 @@ test('plan prefill presets ($9 starter, $19 builder) and rail descriptions respe
     describeAcceptedDepositRails({ deposit_rails: [DEPOSIT_RAIL_BASE, DEPOSIT_RAIL_TRON, DEPOSIT_RAIL_STRIPE] }),
     'Card, Base USDC, or Tron USDT',
   );
+  assert.equal(
+    describeAcceptedDepositRails({ deposit_rails: [DEPOSIT_RAIL_STRIPE] }),
+    'Card',
+  );
+  assert.equal(
+    describeAcceptedDepositRails({ deposit_rails: [] }),
+    'deposited credits',
+  );
 });

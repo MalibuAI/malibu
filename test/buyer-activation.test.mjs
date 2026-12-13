@@ -256,7 +256,11 @@ test('signed-in 429 chat quota recovery renders Billing/Plans CTAs without loopi
   assert.ok(generic429Cta.includes('Rate or capacity limit reached'));
   assert.equal(generic429Cta.includes('Daily 1M free quota reached'), false);
 
+  const insufficientCta = renderQuotaExhaustedCtaHtml({ code: 'insufficient_balance' });
+  assert.ok(insufficientCta.includes('Paid routed model requires credits'));
+
   const consoleHtml = await readFile(new URL('../console/index.html', import.meta.url), 'utf8');
+  assert.match(consoleHtml, /if \(status === 402 \|\| code === 'insufficient_balance'\)/);
   assert.match(consoleHtml, /if \(errInfo\.signedIn \|\| authMode\(\) === 'key' \|\| Boolean\(readWalletAuthSession\(\)\)\)\s*\{[\s\S]*renderQuotaExhaustedCtaHtml/);
 });
 

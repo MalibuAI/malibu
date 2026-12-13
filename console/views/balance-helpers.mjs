@@ -299,13 +299,22 @@ export function resolvePlanDepositPrefill({ shortfallUsd = 0, stripeMeta = null 
   };
 }
 
+export function isBaseRailEnabled(balance) {
+  if (!balance || typeof balance !== 'object' || !Array.isArray(balance.deposit_rails)) {
+    return true;
+  }
+  return balance.deposit_rails.includes(DEPOSIT_RAIL_BASE);
+}
+
 export function describeAcceptedDepositRails(balance) {
-  const hasStripe = isStripeRailEnabled(balance);
-  const hasTron = isTronRailEnabled(balance);
-  if (hasStripe && hasTron) return 'Card, Base USDC, or Tron USDT';
-  if (hasStripe) return 'Card or Base USDC';
-  if (hasTron) return 'Base USDC or Tron USDT';
-  return 'Base USDC';
+  const rails = [];
+  if (isStripeRailEnabled(balance)) rails.push('Card');
+  if (isBaseRailEnabled(balance)) rails.push('Base USDC');
+  if (isTronRailEnabled(balance)) rails.push('Tron USDT');
+  if (!rails.length) return 'deposited credits';
+  if (rails.length === 1) return rails[0];
+  if (rails.length === 2) return `${rails[0]} or ${rails[1]}`;
+  return `${rails.slice(0, -1).join(', ')}, or ${rails[rails.length - 1]}`;
 }
 
 function escapeBalanceHtml(value) {

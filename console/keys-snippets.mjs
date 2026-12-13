@@ -266,6 +266,9 @@ export function renderInsufficientBalanceCtaHtml({ model = '' } = {}) {
  * never loops back to openSignIn() on quota or rate limits.
  */
 export function renderQuotaExhaustedCtaHtml({ msg = '', code = '' } = {}) {
+  if (code === 'insufficient_balance') {
+    return renderInsufficientBalanceCtaHtml();
+  }
   const isRateOrConcurrency = code === 'account_concurrency_exceeded' || code === 'account_request_rate_exceeded';
   const isFreeQuota = code === 'quota_exhausted' || code === 'provisional_quota_exceeded';
   const title = isFreeQuota
