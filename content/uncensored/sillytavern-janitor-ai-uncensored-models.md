@@ -46,7 +46,7 @@ For exact field-by-field instructions, open the [SillyTavern documentation](/doc
 
 ## Practical Tips for SillyTavern & Janitor AI
 
-1. **Enable Prompt Caching on Long Cards:** SillyTavern keeps system prompts and World Info entries stable at the top of the prompt prefix, allowing Malibu's cached input rates to reduce costs on long multi-turn threads.
+1. **Enable Prompt Caching on Long Cards:** Keeping your static character card and system prompt unchanged at the top of each request lets Malibu apply cached input rates on supported models across multi-turn threads.
 2. **Keep Temperature & Token Caps Practical:** Start around temperature `0.8` to `1.0` for fiction and cap `max_tokens` (such as `1024` or `2048`) so single turns finish predictably.
 3. **Separate Confidential vs. Pool Routes:** Community Apple Silicon pool weights offer the 1M/day starter allowance and run in operator Mac RAM; pick a `-tee` SKU whenever sessions require hardware enclave isolation ([Verify Center](/verify/)). Standard legal boundaries (CSAM and illegal harm) still apply under [Terms](/terms/).
 4. **Check Pay-As-You-Go vs. Malibu Plans:** Unspent Base USDC credits do not expire at month-end, and frequent roleplay users can cut per-token rates via [Malibu Plans](/plans/) tiers from `$9` to `$149`.

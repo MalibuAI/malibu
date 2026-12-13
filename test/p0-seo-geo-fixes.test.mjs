@@ -12,7 +12,7 @@ import { buildSitemapSets, renderUrlset, writeSitemaps } from '../scripts/build-
 import { compileSeoPages } from '../scripts/build-seo.mjs';
 import {
   DEFAULT_PRIORITY_PATHS,
-  INDEXNOW_KEY,
+  INDEXNOW_KEY_FILE,
   buildIndexNowPayload,
   readCheckedInIndexNowKey,
 } from '../scripts/submit-indexnow.mjs';
@@ -131,10 +131,12 @@ test('buildSitemapSets emits real per-page <lastmod> where available and IndexNo
     rmSync(tmpDist, { recursive: true, force: true });
   }
 
-  assert.equal(readCheckedInIndexNowKey(ROOT), INDEXNOW_KEY);
-  const payload = buildIndexNowPayload(DEFAULT_PRIORITY_PATHS, INDEXNOW_KEY);
+  const publicKey = readCheckedInIndexNowKey(ROOT);
+  assert.equal(`${publicKey}.txt`, INDEXNOW_KEY_FILE);
+  assert.match(publicKey, /^[a-zA-Z0-9-]{8,128}$/);
+  const payload = buildIndexNowPayload(DEFAULT_PRIORITY_PATHS, publicKey);
   assert.equal(payload.host, 'malibu.tech');
-  assert.equal(payload.keyLocation, `https://malibu.tech/${INDEXNOW_KEY}.txt`);
+  assert.equal(payload.keyLocation, `https://malibu.tech/${INDEXNOW_KEY_FILE}`);
   assert.ok(payload.urlList.includes('https://malibu.tech/uncensored/sillytavern-janitor-ai-uncensored-models/'));
 
   const affCss = readFileSync(join(ROOT, 'src', 'affiliate.css'), 'utf8');
@@ -159,6 +161,8 @@ test('sillytavern-janitor-ai guide links resolve against real docs pages and sna
   assert.ok((byId.get('qwen-4-35b-uncensored')?.liveCaps?.contextLength || 0) >= 1000000);
   assert.ok(byId.get('qwen-4-35b-uncensored')?.price?.cached);
   assert.ok(byId.get('deepseek-v4.1-flash-uncensored-tee')?.tee);
+  assert.ok((byId.get('deepseek-v4.1-flash-uncensored-tee')?.liveCaps?.contextLength || 0) >= 1000000);
+  assert.ok(byId.get('deepseek-v4.1-flash-uncensored-tee')?.price?.cached);
 
   const shellHtml = readFileSync(join(ROOT, 'uncensored', 'shell', 'index.html'), 'utf8');
   const tmpDist = mkdtempSync(join(tmpdir(), 'malibu-guide-links-'));

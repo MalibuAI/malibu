@@ -35,7 +35,7 @@ export function pickFeaturedPoolModel(catalog = MODEL_CATALOG) {
 export function buildAffiliateSeoSnippets(rawCode, { plans = WHOLESALE_TIERS, catalog = MODEL_CATALOG } = {}) {
   const cleanCode = normalizeRefCode(rawCode);
   const handle = cleanCode || 'your-handle';
-  const refQuery = `?ref=${encodeURIComponent(handle)}`;
+  const refQuery = cleanCode ? `?ref=${encodeURIComponent(cleanCode)}` : '';
   const uncensoredUrl = `${SITE}/uncensored/${refQuery}`;
   const modelsUrl = `${SITE}/models/${refQuery}`;
   const plansUrl = `${SITE}/plans/${refQuery}`;

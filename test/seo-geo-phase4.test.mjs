@@ -35,6 +35,7 @@ test('normalizeRefCode and buildAffiliateSeoSnippets derive quota/plans/models c
   const custom = buildAffiliateSeoSnippets('CallMeCSZ');
   const featuredModel = pickFeaturedPoolModel(MODEL_CATALOG);
   assert.ok(featuredModel?.name);
+  assert.equal(featuredModel.slug, 'glm-5.3-flash-uncensored');
   assert.doesNotMatch(featuredModel.slug, /-tee$/);
   assert.doesNotMatch(featuredModel.name, /\btee\b/i);
   assert.equal(custom.isCustom, true);
@@ -77,7 +78,8 @@ test('normalizeRefCode and buildAffiliateSeoSnippets derive quota/plans/models c
   const fallback = buildAffiliateSeoSnippets('bad<script>');
   assert.equal(fallback.isCustom, false);
   assert.equal(fallback.handle, 'your-handle');
-  assert.doesNotMatch(fallback.htmlBadge, /<script>/i);
+  assert.equal(fallback.uncensoredUrl, 'https://malibu.tech/uncensored/');
+  assert.doesNotMatch(fallback.htmlBadge, /\?ref=|your-handle|<script>/i);
 });
 
 test('affiliate/index.html #seo-kit matches buildAffiliateSeoSnippets and verifies 90-day + plan spendability claims', () => {

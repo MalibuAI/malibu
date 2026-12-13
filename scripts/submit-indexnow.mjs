@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
  * Submits priority malibu.tech URLs to IndexNow (Bing, ChatGPT Search discovery,
- * DuckDuckGo, Yandex) using the checked-in public host key file.
+ * DuckDuckGo, Yandex) using the public verification file in public/.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-export const INDEXNOW_KEY = 'e7a94b2d81f64c30a5e82d941c7b6f02';
+export const INDEXNOW_KEY_FILE = 'malibu-indexnow-public-key-2026.txt';
 export const SITE_HOST = 'malibu.tech';
 
 export const DEFAULT_PRIORITY_PATHS = [
@@ -31,10 +31,10 @@ export const DEFAULT_PRIORITY_PATHS = [
 ];
 
 export function readCheckedInIndexNowKey(rootDir = ROOT) {
-  return readFileSync(join(rootDir, 'public', `${INDEXNOW_KEY}.txt`), 'utf8').trim();
+  return readFileSync(join(rootDir, 'public', INDEXNOW_KEY_FILE), 'utf8').trim();
 }
 
-export function buildIndexNowPayload(paths = DEFAULT_PRIORITY_PATHS, key = INDEXNOW_KEY) {
+export function buildIndexNowPayload(paths = DEFAULT_PRIORITY_PATHS, key = readCheckedInIndexNowKey()) {
   return {
     host: SITE_HOST,
     key,
