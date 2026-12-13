@@ -45,6 +45,30 @@
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Which API endpoints does Malibu provide for character applications?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Malibu provides OpenAI-compatible (/v1/chat/completions, /v1/responses) and Anthropic Messages (/v1/messages) API endpoints with setup guides for SillyTavern, Janitor AI, NPC dialogue, and custom apps. See the dated table above comparing Malibu and Character.ai."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What free tier and context support does Malibu include for roleplay and chat bots?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Malibu includes 1,000,000 free tokens per day on eligible Apple Silicon pool weights, serves uncensored open-weight models, and documents long-context model limits at malibu.tech/models/."
+        }
+      }
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     "itemListElement": [
       { "@type": "ListItem", "position": 1, "name": "Malibu", "item": "https://malibu.tech/" },
@@ -290,6 +314,23 @@
         <p class="vs-callout-body">
           If you are a casual user looking for a consumer mobile app with millions of ready-made public character bots, voice calls, and zero API or SillyTavern setup, Character.ai is built as that turnkey consumer product. If you are a developer building your own companion app, game NPC system, or uncensored SillyTavern/Janitor AI setup that needs a real API, 1M free tokens/day, and zero platform filter walls, Malibu gives you full control.
         </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FREQUENTLY ASKED QUESTIONS -->
+  <section class="vs-section vs-section--tight-top vs-faq" aria-labelledby="vs-faq-heading">
+    <div class="vs-container">
+      <h2 id="vs-faq-heading" class="vs-faq-heading">Frequently asked questions</h2>
+      <div class="vs-faq-list">
+        <details class="vs-faq-item" open>
+          <summary><span>Which API endpoints does Malibu provide for character applications?</span></summary>
+          <p class="vs-faq-answer">Malibu provides OpenAI-compatible (/v1/chat/completions, /v1/responses) and Anthropic Messages (/v1/messages) API endpoints with setup guides for SillyTavern, Janitor AI, NPC dialogue, and custom apps. See the dated table above comparing Malibu and Character.ai.</p>
+        </details>
+        <details class="vs-faq-item">
+          <summary><span>What free tier and context support does Malibu include for roleplay and chat bots?</span></summary>
+          <p class="vs-faq-answer">Malibu includes 1,000,000 free tokens per day on eligible Apple Silicon pool weights, serves uncensored open-weight models, and documents long-context model limits at malibu.tech/models/.</p>
+        </details>
       </div>
     </div>
   </section>

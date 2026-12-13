@@ -33,6 +33,7 @@
   {
     "@context": "https://schema.org",
     "@type": "Organization",
+    "@id": "https://malibu.tech/#organization",
     "name": "Malibu",
     "url": "https://malibu.tech/",
     "logo": "https://malibu.tech/favicon.png",
@@ -45,6 +46,34 @@
     "sameAs": [
       "https://x.com/malibuonbase",
       "https://github.com/MalibuAI/malibu"
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://malibu.tech/#website",
+        "name": "Malibu",
+        "url": "https://malibu.tech/",
+        "publisher": {
+          "@id": "https://malibu.tech/#organization"
+        }
+      },
+      {
+        "@type": "WebAPI",
+        "@id": "https://malibu.tech/#webapi",
+        "name": "Malibu AI Inference API",
+        "url": "https://api.malibu.tech/v1",
+        "documentation": "https://malibu.tech/openapi.json",
+        "termsOfService": "https://malibu.tech/terms/",
+        "description": "OpenAI-compatible and Anthropic Messages-compatible inference router for uncensored open-weight models, discounted frontier models, hardware-attested Intel TDX and NVIDIA TEE private routes, and Apple Silicon community pool weights.",
+        "provider": {
+          "@id": "https://malibu.tech/#organization"
+        }
+      }
     ]
   }
   </script>
@@ -150,7 +179,7 @@
         <span class="brand-wordmark-line">Malibu<span class="brand-period brand-period--square"></span></span>
       </div>
       <h1 class="hero-title">Your AI shouldn't lecture you.</h1>
-      <p class="hero-subtitle">Uncensored open models and discounted frontier models (Claude Sonnet 5.5 at $1.20/$6.00 per 1M vs $2.00/$10.00 list) on one OpenAI and Anthropic-compatible API key. No KYC, no card: sign in with a wallet and pay in USDC.</p>
+      <p class="hero-subtitle">Malibu is an OpenAI and Anthropic-compatible inference router for uncensored open-weight models, discounted frontier models, and hardware-attested Intel TDX and NVIDIA TEE private routes. Start with 1,000,000 free tokens per day on eligible Apple Silicon pool weights, then pay as you go with Base USDC or x402 with no KYC and no credit card.</p>
 
       <div class="hero-actions">
         <a href="/console/keys/" class="home-btn home-btn-primary home-btn--icon">

@@ -45,6 +45,30 @@
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How does Malibu handle Base USDC deposits and free pool quota?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Malibu accepts Base USDC deposits with 0% Malibu deposit surcharge, supports native HTTP 402 billing on x402.malibu.tech, and includes 1,000,000 free tokens per day on eligible Apple Silicon pool weights. See the dated comparison table above for OpenRouter fee details."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does Malibu offer non-expiring volume plans and hardware TEE routes?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Malibu Plans keep 100% of your Base USDC deposit spendable as permanent credits while lowering 30-day member rates on core models, alongside hardware TEE enclaves verifiable at malibu.tech/verify/."
+        }
+      }
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     "itemListElement": [
       { "@type": "ListItem", "position": 1, "name": "Malibu", "item": "https://malibu.tech/" },
@@ -298,6 +322,23 @@
         <p class="vs-callout-body">
           OpenRouter is hard to beat when your app needs automatic routing across 466 niche models, custom BYOK fallback rules up to $25K/mo free, or instant access to dozens of third-party inference hosts under one account. For uncensored open-weight workflows, coding agents seeking discounted DeepSeek/Qwen4 rates, zero deposit fees, 1M free tokens/day, and verifiable hardware TEE isolation, Malibu delivers lower effective cost and stronger privacy guarantees.
         </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FREQUENTLY ASKED QUESTIONS -->
+  <section class="vs-section vs-section--tight-top vs-faq" aria-labelledby="vs-faq-heading">
+    <div class="vs-container">
+      <h2 id="vs-faq-heading" class="vs-faq-heading">Frequently asked questions</h2>
+      <div class="vs-faq-list">
+        <details class="vs-faq-item" open>
+          <summary><span>How does Malibu handle Base USDC deposits and free pool quota?</span></summary>
+          <p class="vs-faq-answer">Malibu accepts Base USDC deposits with 0% Malibu deposit surcharge, supports native HTTP 402 billing on x402.malibu.tech, and includes 1,000,000 free tokens per day on eligible Apple Silicon pool weights. See the dated comparison table above for OpenRouter fee details.</p>
+        </details>
+        <details class="vs-faq-item">
+          <summary><span>Does Malibu offer non-expiring volume plans and hardware TEE routes?</span></summary>
+          <p class="vs-faq-answer">Yes. Malibu Plans keep 100% of your Base USDC deposit spendable as permanent credits while lowering 30-day member rates on core models, alongside hardware TEE enclaves verifiable at malibu.tech/verify/.</p>
+        </details>
       </div>
     </div>
   </section>

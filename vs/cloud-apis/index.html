@@ -45,6 +45,30 @@
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How does Malibu combine frontier reasoning models with uncensored weights?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Malibu exposes discounted frontier reasoning models alongside uncensored open-weight models through one OpenAI and Anthropic-compatible API key billed in Base USDC or x402. Review the dated comparison table above and malibu.tech/models/ for current rates."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What free quota and hardware privacy routes does Malibu include?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Malibu includes 1,000,000 free daily tokens on eligible Apple Silicon pool weights plus hardware-attested TEE private routes documented and verifiable at malibu.tech/verify/."
+        }
+      }
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     "itemListElement": [
       { "@type": "ListItem", "position": 1, "name": "Malibu", "item": "https://malibu.tech/" },
@@ -307,6 +331,23 @@ export ANTHROPIC_API_KEY="mp_your_key_here"
         <p class="vs-callout-body">
           Large enterprises that need a custom HIPAA BAA, dedicated provisioned throughput reservations, or direct vendor-specific beta features on day zero often contract directly with Anthropic or OpenAI. For developers, startups, global teams blocked by card or regional restrictions, and builders combining frontier models with uncensored or TEE routes, Malibu cuts token spend by 40% to 50% on one key.
         </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FREQUENTLY ASKED QUESTIONS -->
+  <section class="vs-section vs-section--tight-top vs-faq" aria-labelledby="vs-faq-heading">
+    <div class="vs-container">
+      <h2 id="vs-faq-heading" class="vs-faq-heading">Frequently asked questions</h2>
+      <div class="vs-faq-list">
+        <details class="vs-faq-item" open>
+          <summary><span>How does Malibu combine frontier reasoning models with uncensored weights?</span></summary>
+          <p class="vs-faq-answer">Malibu exposes discounted frontier reasoning models alongside uncensored open-weight models through one OpenAI and Anthropic-compatible API key billed in Base USDC or x402. Review the dated comparison table above and malibu.tech/models/ for current rates.</p>
+        </details>
+        <details class="vs-faq-item">
+          <summary><span>What free quota and hardware privacy routes does Malibu include?</span></summary>
+          <p class="vs-faq-answer">Malibu includes 1,000,000 free daily tokens on eligible Apple Silicon pool weights plus hardware-attested TEE private routes documented and verifiable at malibu.tech/verify/.</p>
+        </details>
       </div>
     </div>
   </section>

@@ -45,6 +45,30 @@
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How does Malibu structure pay-as-you-go billing and uncensored access?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Malibu offers pay-as-you-go Base USDC billing with no required monthly subscription and 1,000,000 free tokens per day on eligible Apple Silicon pool weights. Uncensored open-weight models are accessible immediately; see the dated comparison table above for Boundless vs Malibu rates."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How does Malibu verify privacy for confidential inference?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Malibu routes confidential workloads through hardware-attested Intel TDX and NVIDIA TEE enclaves verifiable at malibu.tech/verify/."
+        }
+      }
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     "itemListElement": [
       { "@type": "ListItem", "position": 1, "name": "Malibu", "item": "https://malibu.tech/" },
@@ -373,6 +397,23 @@
         <p class="vs-callout-body">
           If your workload runs almost exclusively on Qwen4-35B-A3B Uncensored and you already cleared Boundless's security-team application, Boundless lists a lower per-token rate on that single model ($0.072 / $0.432 vs $0.120 / $0.720 on Malibu). For DeepSeek V4.1 Flash, Kimi K3.1 Pro, GLM-5.3 Flash, Claude 5.5, GPT-6.2 Astra, instant uncensored access, or hardware TEE privacy, Malibu is cheaper and has no approval wait.
         </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FREQUENTLY ASKED QUESTIONS -->
+  <section class="vs-section vs-section--tight-top vs-faq" aria-labelledby="vs-faq-heading">
+    <div class="vs-container">
+      <h2 id="vs-faq-heading" class="vs-faq-heading">Frequently asked questions</h2>
+      <div class="vs-faq-list">
+        <details class="vs-faq-item" open>
+          <summary><span>How does Malibu structure pay-as-you-go billing and uncensored access?</span></summary>
+          <p class="vs-faq-answer">Malibu offers pay-as-you-go Base USDC billing with no required monthly subscription and 1,000,000 free tokens per day on eligible Apple Silicon pool weights. Uncensored open-weight models are accessible immediately; see the dated comparison table above for Boundless vs Malibu rates.</p>
+        </details>
+        <details class="vs-faq-item">
+          <summary><span>How does Malibu verify privacy for confidential inference?</span></summary>
+          <p class="vs-faq-answer">Malibu routes confidential workloads through hardware-attested Intel TDX and NVIDIA TEE enclaves verifiable at malibu.tech/verify/.</p>
+        </details>
       </div>
     </div>
   </section>

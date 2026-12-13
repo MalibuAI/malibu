@@ -98,10 +98,24 @@ function collectDocsRoutes(docsDir) {
   return routes.sort();
 }
 
-function parseHtmlDateModified(htmlPath) {
+const VERIFIED_MONTHS = {
+  january: '01', february: '02', march: '03', april: '04',
+  may: '05', june: '06', july: '07', august: '08',
+  september: '09', october: '10', november: '11', december: '12',
+};
+
+export function parseHtmlDateModified(htmlPath, { fallbackVerified = false } = {}) {
   if (!existsSync(htmlPath)) return null;
   const raw = readFileSync(htmlPath, 'utf8');
-  return raw.match(/"dateModified"\s*:\s*"(\d{4}-\d{2}-\d{2})"/)?.[1] || null;
+  const jsonDate = raw.match(/"dateModified"\s*:\s*"(\d{4}-\d{2}-\d{2})"/)?.[1];
+  if (jsonDate) return jsonDate;
+  if (!fallbackVerified) return null;
+  const verified = raw.match(/<div class="vs-hero-meta">\s*Verified\s+([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})/);
+  if (!verified) return null;
+  const month = VERIFIED_MONTHS[verified[1].toLowerCase()];
+  const day = Number(verified[2]);
+  if (!month || day < 1 || day > 31) return null;
+  return `${verified[3]}-${month}-${String(day).padStart(2, '0')}`;
 }
 
 /**
@@ -122,7 +136,7 @@ export function buildSitemapSets({ distDir, postsDir, contentDir }) {
 
   const vsSlugs = collectDirHtmlSlugs(join(distDir, 'vs'));
   const vs = vsSlugs.map((slug) => {
-    const lastmod = parseHtmlDateModified(join(distDir, 'vs', slug, 'index.html'));
+    const lastmod = parseHtmlDateModified(join(distDir, 'vs', slug, 'index.html'), { fallbackVerified: true });
     return {
       loc: `${SITE}/vs/${encodeURIComponent(slug)}/`,
       ...(lastmod ? { lastmod } : {}),

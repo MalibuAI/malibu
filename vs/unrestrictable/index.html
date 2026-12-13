@@ -45,6 +45,30 @@
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How does Malibu provide free API access alongside pay-as-you-go billing?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Malibu includes 1,000,000 free API tokens per day on eligible Apple Silicon pool weights with no credit card required, plus Base USDC pay-as-you-go billing and non-expiring Malibu Plans. Compare rates and limits in the dated table above."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How can developers verify Malibu TEE execution?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Malibu publishes hardware TEE attestation proofs, SDK verification tooling, and confidential-compute documentation at malibu.tech/verify/ alongside Base USDC x402 payments."
+        }
+      }
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     "itemListElement": [
       { "@type": "ListItem", "position": 1, "name": "Malibu", "item": "https://malibu.tech/" },
@@ -312,6 +336,23 @@
         <p class="vs-callout-body">
           If you want a browser-first playground with 300+ uncensored chat, image, and video endpoints bundled behind one balance, or specifically need lower pricing on large GLM 5.3 non-Flash weights ($0.324/$0.973), Unrestrictable offers that catalog breadth. If you need 1,000,000 free daily API tokens without a card, much lower Flash uncensored pricing, hardware TEE attestation at /verify/, or x402 Base USDC per-call settlement, Malibu is built for production APIs.
         </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FREQUENTLY ASKED QUESTIONS -->
+  <section class="vs-section vs-section--tight-top vs-faq" aria-labelledby="vs-faq-heading">
+    <div class="vs-container">
+      <h2 id="vs-faq-heading" class="vs-faq-heading">Frequently asked questions</h2>
+      <div class="vs-faq-list">
+        <details class="vs-faq-item" open>
+          <summary><span>How does Malibu provide free API access alongside pay-as-you-go billing?</span></summary>
+          <p class="vs-faq-answer">Malibu includes 1,000,000 free API tokens per day on eligible Apple Silicon pool weights with no credit card required, plus Base USDC pay-as-you-go billing and non-expiring Malibu Plans. Compare rates and limits in the dated table above.</p>
+        </details>
+        <details class="vs-faq-item">
+          <summary><span>How can developers verify Malibu TEE execution?</span></summary>
+          <p class="vs-faq-answer">Malibu publishes hardware TEE attestation proofs, SDK verification tooling, and confidential-compute documentation at malibu.tech/verify/ alongside Base USDC x402 payments.</p>
+        </details>
       </div>
     </div>
   </section>

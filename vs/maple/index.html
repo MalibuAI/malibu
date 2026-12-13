@@ -45,6 +45,30 @@
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How does Malibu deliver API integration and universal credit billing?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Malibu provides direct OpenAI-compatible HTTPS endpoints and an Anthropic Messages facade with 1,000,000 free tokens per day on eligible Apple Silicon pool weights and non-expiring credits under Malibu Plans. See the dated comparison table above comparing Malibu and Maple AI."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Which model categories can you call with one Malibu API key?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "One Malibu key accesses uncensored open weights alongside discounted frontier models; review the dated comparison table above and malibu.tech/models/ for supported models and rates."
+        }
+      }
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     "itemListElement": [
       { "@type": "ListItem", "position": 1, "name": "Malibu", "item": "https://malibu.tech/" },
@@ -363,6 +387,23 @@ export OPENAI_BASE_URL="http://127.0.0.1:8080/v1"
         <p class="vs-callout-body">
           Maple AI is a strong choice if you want polished native consumer chat apps across Web, Tauri/GPUI desktop, and iOS, the Maple Work desktop agent, encrypted voice conversations, and Stripe card payments with a 14-day trial for curated open-weight models. If you need a developer API router, 1M free API tokens per day, non-expiring universal credits ($0 effective membership fee), live uncensored plus frontier models including Claude and GPT, or drop-in OpenAI HTTPS compatibility with no local proxy binary, Malibu is built for your workflow.
         </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FREQUENTLY ASKED QUESTIONS -->
+  <section class="vs-section vs-section--tight-top vs-faq" aria-labelledby="vs-faq-heading">
+    <div class="vs-container">
+      <h2 id="vs-faq-heading" class="vs-faq-heading">Frequently asked questions</h2>
+      <div class="vs-faq-list">
+        <details class="vs-faq-item" open>
+          <summary><span>How does Malibu deliver API integration and universal credit billing?</span></summary>
+          <p class="vs-faq-answer">Malibu provides direct OpenAI-compatible HTTPS endpoints and an Anthropic Messages facade with 1,000,000 free tokens per day on eligible Apple Silicon pool weights and non-expiring credits under Malibu Plans. See the dated comparison table above comparing Malibu and Maple AI.</p>
+        </details>
+        <details class="vs-faq-item">
+          <summary><span>Which model categories can you call with one Malibu API key?</span></summary>
+          <p class="vs-faq-answer">One Malibu key accesses uncensored open weights alongside discounted frontier models; review the dated comparison table above and malibu.tech/models/ for supported models and rates.</p>
+        </details>
       </div>
     </div>
   </section>

@@ -45,6 +45,30 @@
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How does Malibu structure free API access and Malibu Plans?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Malibu includes 1,000,000 free tokens per day on eligible Apple Silicon pool weights alongside non-expiring universal credits under Malibu Plans; see the dated comparison table above comparing Malibu and NanoGPT."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Which privacy verification and Base USDC payment rails does Malibu support?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Malibu provides verifiable TEE private routes documented at malibu.tech/verify/, alongside native HTTP 402 per-request payments on x402.malibu.tech and Base USDC account deposits."
+        }
+      }
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     "itemListElement": [
       { "@type": "ListItem", "position": 1, "name": "Malibu", "item": "https://malibu.tech/" },
@@ -296,6 +320,23 @@
         <p class="vs-callout-body">
           If you want to pay directly in privacy coins like Monero (XMR) or Zcash (ZEC), deposit as little as $0.10 across ~29 supported cryptocurrencies, or browse 600+ text and media models under one prepaid wallet, NanoGPT excels at multi-coin top-ups. If you want 1,000,000 free API tokens/day, hardware TEE attestation at /verify/, native Base USDC HTTP 402 billing, and non-expiring Malibu Plans rate discounts, choose Malibu.
         </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FREQUENTLY ASKED QUESTIONS -->
+  <section class="vs-section vs-section--tight-top vs-faq" aria-labelledby="vs-faq-heading">
+    <div class="vs-container">
+      <h2 id="vs-faq-heading" class="vs-faq-heading">Frequently asked questions</h2>
+      <div class="vs-faq-list">
+        <details class="vs-faq-item" open>
+          <summary><span>How does Malibu structure free API access and Malibu Plans?</span></summary>
+          <p class="vs-faq-answer">Malibu includes 1,000,000 free tokens per day on eligible Apple Silicon pool weights alongside non-expiring universal credits under Malibu Plans; see the dated comparison table above comparing Malibu and NanoGPT.</p>
+        </details>
+        <details class="vs-faq-item">
+          <summary><span>Which privacy verification and Base USDC payment rails does Malibu support?</span></summary>
+          <p class="vs-faq-answer">Malibu provides verifiable TEE private routes documented at malibu.tech/verify/, alongside native HTTP 402 per-request payments on x402.malibu.tech and Base USDC account deposits.</p>
+        </details>
       </div>
     </div>
   </section>

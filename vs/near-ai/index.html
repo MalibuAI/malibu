@@ -45,6 +45,30 @@
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How does Malibu complement TEE private routes with standard API tiers?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Malibu provides hardware-attested TEE routes verifiable at malibu.tech/verify/ alongside standard non-TEE open-weight routes on the same API key. See the dated comparison table above comparing Malibu and NEAR AI Cloud."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does Malibu include a free pool tier and x402 billing alongside TEE routes?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Malibu includes 1,000,000 free tokens per day on eligible Apple Silicon pool weights and supports Base USDC x402 billing on x402.malibu.tech."
+        }
+      }
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     "itemListElement": [
       { "@type": "ListItem", "position": 1, "name": "Malibu", "item": "https://malibu.tech/" },
@@ -311,6 +335,23 @@
         <p class="vs-callout-body">
           NEAR AI Cloud provides strong hardware TEE execution across 63 open-weight models, slightly lower input pricing on GLM 5.3 Flash ($0.08 in vs. $0.096, though higher on output at $0.50 vs. $0.32), and deep integration within the NEAR ecosystem. If you want lower DeepSeek V4.1 Flash Uncensored TEE and standard rates, RFC 9458 EHBP payload binding, 1,000,000 free daily pool tokens, Anthropic SDK support, and native Base USDC x402 billing, Malibu fits cleanly.
         </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FREQUENTLY ASKED QUESTIONS -->
+  <section class="vs-section vs-section--tight-top vs-faq" aria-labelledby="vs-faq-heading">
+    <div class="vs-container">
+      <h2 id="vs-faq-heading" class="vs-faq-heading">Frequently asked questions</h2>
+      <div class="vs-faq-list">
+        <details class="vs-faq-item" open>
+          <summary><span>How does Malibu complement TEE private routes with standard API tiers?</span></summary>
+          <p class="vs-faq-answer">Malibu provides hardware-attested TEE routes verifiable at malibu.tech/verify/ alongside standard non-TEE open-weight routes on the same API key. See the dated comparison table above comparing Malibu and NEAR AI Cloud.</p>
+        </details>
+        <details class="vs-faq-item">
+          <summary><span>Does Malibu include a free pool tier and x402 billing alongside TEE routes?</span></summary>
+          <p class="vs-faq-answer">Yes. Malibu includes 1,000,000 free tokens per day on eligible Apple Silicon pool weights and supports Base USDC x402 billing on x402.malibu.tech.</p>
+        </details>
       </div>
     </div>
   </section>
