@@ -99,6 +99,7 @@ test('/v1/activity rows classify cleanly with null http_status and failure_reaso
 test('filterActivityRequests filters by kindFilter, statusFilter, and key/failure queries', () => {
   assert.equal(filterActivityRequests(SAMPLE_ROWS, { kindFilter: 'image' }).length, 1);
   assert.equal(filterActivityRequests(SAMPLE_ROWS, { kindFilter: 'text' }).length, 2);
+  assert.equal(filterActivityRequests([{ kind: 'routed', model: 'glm-5.3-flash' }], { kindFilter: 'text' }).length, 1);
   assert.equal(filterActivityRequests(SAMPLE_ROWS, { statusFilter: 'ok' }).length, 2);
   assert.equal(filterActivityRequests(SAMPLE_ROWS, { statusFilter: '402' }).length, 1);
   assert.equal(filterActivityRequests(SAMPLE_ROWS, { query: 'mp_live_cd34' }).length, 1);

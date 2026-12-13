@@ -125,7 +125,8 @@ export function filterActivityRequests(
     if (statusFilter === 'errors' && !info.isError) return false;
     if (statusFilter === '402' && !info.is402) return false;
 
-    const rowKind = String(row.kind || 'text').trim().toLowerCase();
+    const rawKind = String(row.kind || 'text').trim().toLowerCase();
+    const rowKind = (rawKind === 'image' || rawKind === 'video') ? rawKind : 'text';
     if (wantKind !== 'all' && rowKind !== wantKind) return false;
 
     if (keyFilter !== 'all' && String(row.key_id || '') !== keyFilter) return false;

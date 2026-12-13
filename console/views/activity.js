@@ -149,9 +149,12 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
     for (const k of ['all', 'ok', 'errors', '402']) {
       const node = root.querySelector(`[data-status-count="${k}"]`);
       if (!node) continue;
-      if (displayCounts) {
+      const displayCount = statusFilter === '402' && k === '402' && !legacyFallback
+        ? filterActivityRequests(cachedRequests, { statusFilter: '402' }).length
+        : (displayCounts ? displayCounts[k] : null);
+      if (displayCount != null) {
         node.hidden = false;
-        node.textContent = String(displayCounts[k]);
+        node.textContent = String(displayCount);
       } else {
         node.textContent = '';
         node.hidden = true;
@@ -326,9 +329,13 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
     if (!rows.length) {
       el.className = 'empty';
       const emptyMsg = statusFilter === '402'
-        ? 'No 402 Balance errors in this window.'
+        ? (hasMore
+          ? `No 402 Balance errors in the loaded ${cachedRequests.length} error requests. Load more to check earlier errors.`
+          : 'No 402 Balance errors in this window.')
         : (statusFilter === 'errors'
-          ? 'No error requests in this window.'
+          ? (hasMore
+            ? `No error requests matched filters in the loaded ${cachedRequests.length} requests. Load more to check earlier entries.`
+            : 'No error requests in this window.')
           : 'No matching requests in this window.');
       el.innerHTML = `<p>${esc(emptyMsg)}</p><p class="hint">Gateway activity updates automatically across Chat and API requests once settled.</p>`;
       renderPagination();

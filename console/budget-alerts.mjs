@@ -161,7 +161,7 @@ export function parseSpendAlertThresholds(raw) {
 }
 
 function isDisallowedWebhookHost(hostname) {
-  const host = String(hostname || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
+  const host = String(hostname || '').trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
   if (!host) return true;
   if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) {
     return true;
@@ -176,7 +176,13 @@ function isDisallowedWebhookHost(hostname) {
     if (a === 192 && b === 168) return true;
   }
   if (host.includes(':')) {
-    if (host === '::1' || host === '::' || host.startsWith('fe80:') || /^f[cd][0-9a-f]{2}:/i.test(host)) {
+    if (
+      host === '::1'
+      || host === '::'
+      || host.startsWith('fe80:')
+      || /^f[cd][0-9a-f]{2}:/i.test(host)
+      || host.includes('::ffff:')
+    ) {
       return true;
     }
   }
