@@ -217,7 +217,11 @@ test('console/api.js exports demo token minting, AbortSignal support, and status
   assert.match(apiSource, /export async function\* chatStream\(/);
   assert.match(apiSource, /await ensureDemoToken\(\)/);
   assert.match(apiSource, /fetchChatCompletions\(\{ headers, body, signal \}\)/);
+  assert.match(apiSource, /throw new DOMException\('Aborted', 'AbortError'\)/);
   assert.match(apiSource, /err\.status = lastStatus;\s*\n\s*err\.code = errCode;/);
+
+  const seoCss = readFileSync(join(ROOT, 'src', 'seo.css'), 'utf8');
+  assert.match(seoCss, /#seo-try-stop\[hidden\]\s*\{\s*display:\s*none;/);
 
   const shellHtml = readFileSync(join(ROOT, 'uncensored', 'shell', 'index.html'), 'utf8');
   assert.match(shellHtml, /<script type="module" src="\/src\/nav\.js"><\/script>/);

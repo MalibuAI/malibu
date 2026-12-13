@@ -576,6 +576,10 @@
   align-items: center;
 }
 
+#seo-try-stop[hidden] {
+  display: none;
+}
+
 .seo-try-footer {
   margin-top: 12px;
   display: flex;
