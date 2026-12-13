@@ -1286,3 +1286,15 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+#seo-kit {
+  scroll-margin-top: 84px;
+}
+
+@media (min-width: 821px) {
+  html:has(#seo-kit) .community-dock {
+    left: 20px;
+    right: auto;
+    align-items: flex-start;
+  }
+}

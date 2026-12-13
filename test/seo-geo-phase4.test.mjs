@@ -47,6 +47,11 @@ test('normalizeRefCode and buildAffiliateSeoSnippets derive quota/plans/models c
   assert.match(custom.htmlBadge, /eligible pool models/);
   assert.ok(custom.htmlBadge.includes(FREE_DAILY_TOKENS.toLocaleString('en-US')));
   assert.ok(custom.markdownSnippet.includes(featuredModel.name));
+  assert.match(
+    custom.markdownSnippet,
+    new RegExp(`https://malibu\\.tech/models/${featuredModel.slug}/\\?ref=callmecsz`),
+  );
+  assert.doesNotMatch(custom.markdownSnippet, /\(90-day first-touch attribution\)/);
   assert.match(custom.markdownSnippet, /https:\/\/malibu\.tech\/models\/\?ref=callmecsz/);
   assert.match(custom.markdownSnippet, /https:\/\/malibu\.tech\/plans\/\?ref=callmecsz/);
   assert.match(custom.markdownSnippet, /https:\/\/malibu\.tech\/pricing-index\.json/);
@@ -236,7 +241,7 @@ test('initSeoKit wires #aff-code-input, input events, and malibu:ref-change to D
   };
 
   initSeoKit({ doc: fakeDoc, win: fakeWin });
-  assert.equal(elements.get('seo-kit-uncensored-url').textContent, 'https://malibu.tech/uncensored/?ref=your-handle');
+  assert.equal(elements.get('seo-kit-uncensored-url').textContent, 'https://malibu.tech/uncensored/');
   assert.equal(elements.get('seo-kit-open-hub').getAttribute('href'), '/uncensored/');
 
   // Async wallet referral slug load triggers malibu:ref-change and updates empty kit input

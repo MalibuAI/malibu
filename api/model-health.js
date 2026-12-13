@@ -53,6 +53,8 @@ function formatModelHealthPayload({
     generated_at: generatedAt,
     api_base_url: `${API_ORIGIN}/v1`,
     verify_url: `${SITE}/verify/`,
+    active_models_count: models.filter((m) => m.status !== 'off').length,
+    total_models_count: models.length,
     models,
   };
 }

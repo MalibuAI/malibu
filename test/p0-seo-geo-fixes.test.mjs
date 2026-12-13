@@ -1,0 +1,125 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { rewriteDocsLocalOrigin } from '../scripts/build-docs.mjs';
+import { buildModelFaqs, renderLlmsFullTxt } from '../scripts/build-seo-models.mjs';
+import { buildSitemapSets, writeSitemaps } from '../scripts/build-sitemaps.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const require = createRequire(import.meta.url);
+const { formatPricingIndexPayload } = require('../api/pricing-index.js');
+const { formatModelHealthPayload } = require('../api/model-health.js');
+
+test('rewriteDocsLocalOrigin eliminates https://local. canonicals and escaped origins', () => {
+  const sampleHtml = [
+    '<link data-mint-head rel="canonical" href="https://local./docs/guides/sillytavern">',
+    '<meta property="og:url" content="https://local./docs/guides/sillytavern">',
+    '<script>{"url":"https:\\/\\/local.\\/docs\\/guides\\/sillytavern"}</script>',
+  ].join('\n');
+  const rewritten = rewriteDocsLocalOrigin(sampleHtml);
+  assert.doesNotMatch(rewritten, /local\./i);
+  assert.match(rewritten, /href="https:\/\/malibu\.tech\/docs\/guides\/sillytavern"/);
+  assert.match(rewritten, /content="https:\/\/malibu\.tech\/docs\/guides\/sillytavern"/);
+  assert.match(rewritten, /https:\\\/\\\/malibu\.tech\\\/docs\\\/guides\\\/sillytavern/);
+});
+
+test('pricing-index and model-health reconcile active_models_count and total_models_count', () => {
+  const catalog = [
+    { id: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', kind: 'uncensored', source: 'apple_silicon', status: 'live', tee: false, price: { prompt: '$0.10', completion: '$0.30' } },
+    { id: 'deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek V4.1 TEE', kind: 'uncensored', source: 'router', status: 'live', tee: true, price: { prompt: '$0.29', completion: '$1.19' } },
+    { id: 'archived-sku', name: 'Archived SKU', kind: 'stock', source: 'apple_silicon', status: 'off', tee: false, price: { prompt: '$0.10', completion: '$0.20' } },
+  ];
+  const slugFn = (id) => id;
+
+  const pi = formatPricingIndexPayload({ catalog, plans: [], modelPageSlug: slugFn });
+  assert.equal(pi.active_models_count, 2);
+  assert.equal(pi.total_models_count, 3);
+  assert.equal(pi.models.length, 3);
+
+  const mh = formatModelHealthPayload({ catalog, modelPageSlug: slugFn });
+  assert.equal(mh.active_models_count, 2);
+  assert.equal(mh.total_models_count, 3);
+  assert.equal(mh.models.length, 3);
+});
+
+test('model FAQs omit Stripe card top-up and llms-full.txt states active vs total model counts', () => {
+  const sampleModels = [
+    {
+      id: 'deepseek-v4.1-flash-uncensored-tee',
+      slug: 'deepseek-v4.1-flash-uncensored-tee',
+      canonicalUrl: 'https://malibu.tech/models/deepseek-v4.1-flash-uncensored-tee/',
+      name: 'DeepSeek V4.1 Flash Uncensored TEE',
+      kind: 'uncensored',
+      source: 'router',
+      tee: true,
+      noindex: false,
+      price: { prompt: '$0.29', completion: '$1.19' },
+    },
+    {
+      id: 'offline-model',
+      slug: 'offline-model',
+      canonicalUrl: 'https://malibu.tech/models/offline-model/',
+      name: 'Offline Model',
+      kind: 'stock',
+      source: 'apple_silicon',
+      tee: false,
+      noindex: true,
+      price: { prompt: '$0.10', completion: '$0.20' },
+    },
+  ];
+
+  const faqs = buildModelFaqs(sampleModels[0]);
+  const serialized = JSON.stringify(faqs);
+  assert.doesNotMatch(serialized, /Stripe card top-up/i);
+
+  const llms = renderLlmsFullTxt(sampleModels, '2026-12-13T00:00:00.000Z');
+  assert.match(llms, /1 active models indexed of 2 total listed SKUs/);
+});
+
+test('buildSitemapSets emits <lastmod> across all 6 child sitemaps and includes IndexNow key file', () => {
+  const tmpDist = mkdtempSync(join(tmpdir(), 'malibu-sitemaps-'));
+  try {
+    mkdirSync(join(tmpDist, 'models', 'glm-5.3-flash-uncensored'), { recursive: true });
+    writeFileSync(join(tmpDist, 'models', 'glm-5.3-flash-uncensored', 'index.html'), '<html></html>');
+    mkdirSync(join(tmpDist, 'vs', 'openrouter'), { recursive: true });
+    writeFileSync(join(tmpDist, 'vs', 'openrouter', 'index.html'), '<html></html>');
+    mkdirSync(join(tmpDist, 'blog', 'sample-post'), { recursive: true });
+    writeFileSync(join(tmpDist, 'blog', 'sample-post', 'index.html'), '<html></html>');
+    mkdirSync(join(tmpDist, 'uncensored', 'sillytavern-janitor-ai-uncensored-models'), { recursive: true });
+    writeFileSync(join(tmpDist, 'uncensored', 'index.html'), '<html></html>');
+    writeFileSync(join(tmpDist, 'uncensored', 'sillytavern-janitor-ai-uncensored-models', 'index.html'), '<html></html>');
+    mkdirSync(join(tmpDist, 'docs', 'guides', 'sillytavern'), { recursive: true });
+    writeFileSync(join(tmpDist, 'docs', 'guides', 'sillytavern', 'index.html'), '<html></html>');
+
+    const { sets } = writeSitemaps({
+      distDir: tmpDist,
+      postsDir: join(ROOT, 'blog', 'posts'),
+      contentDir: join(ROOT, 'content'),
+    });
+    assert.equal(Object.keys(sets).length, 6);
+    for (const filename of [
+      'sitemap-core.xml',
+      'sitemap-models.xml',
+      'sitemap-vs.xml',
+      'sitemap-blog.xml',
+      'sitemap-uncensored.xml',
+      'sitemap-docs.xml',
+    ]) {
+      const xml = readFileSync(join(tmpDist, filename), 'utf8');
+      assert.match(xml, /<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/, `${filename} must contain <lastmod>`);
+    }
+  } finally {
+    rmSync(tmpDist, { recursive: true, force: true });
+  }
+
+  const keyPath = join(ROOT, 'public', 'malibu-indexnow-9f4c2a8e7b1d6c3a.txt');
+  assert.equal(readFileSync(keyPath, 'utf8').trim(), 'malibu-indexnow-9f4c2a8e7b1d6c3a');
+
+  const affCss = readFileSync(join(ROOT, 'src', 'affiliate.css'), 'utf8');
+  assert.match(affCss, /html:has\(#seo-kit\) \.community-dock/);
+});

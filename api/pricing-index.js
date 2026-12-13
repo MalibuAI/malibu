@@ -52,6 +52,8 @@ function formatPricingIndexPayload({
     generated_at: generatedAt,
     api_base_url: `${API_ORIGIN}/v1`,
     free_daily_tokens: freeDailyTokens,
+    active_models_count: models.filter((m) => m.status !== 'off').length,
+    total_models_count: models.length,
     plans: (Array.isArray(plans) ? plans : [])
       .filter((t) => PUBLIC_PLAN_NAMES.has(t?.name))
       .map((t) => ({

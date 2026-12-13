@@ -279,7 +279,7 @@ export function initSeoKit({ doc = document, win = window } = {}) {
   let current = buildAffiliateSeoSnippets(refInput.value);
   const render = (raw) => {
     current = buildAffiliateSeoSnippets(raw);
-    if (urlEl) urlEl.textContent = current.uncensoredUrl;
+    if (urlEl) urlEl.textContent = current.isCustom ? current.uncensoredUrl : 'https://malibu.tech/uncensored/';
     if (openHubEl) openHubEl.setAttribute('href', current.isCustom ? `/uncensored/?ref=${encodeURIComponent(current.handle)}` : '/uncensored/');
     htmlOut.textContent = current.htmlBadge;
     mdOut.textContent = current.markdownSnippet;

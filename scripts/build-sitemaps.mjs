@@ -101,8 +101,8 @@ function collectDocsRoutes(docsDir) {
 /**
  * Discovers all indexable URLs across dist/ and returns named sitemap entries.
  */
-export function buildSitemapSets({ distDir, postsDir, contentDir }) {
-  const core = CORE_ROUTES.map((route) => ({ loc: `${SITE}${route}` }));
+export function buildSitemapSets({ distDir, postsDir, contentDir, buildDate = new Date().toISOString().slice(0, 10) }) {
+  const core = CORE_ROUTES.map((route) => ({ loc: `${SITE}${route}`, lastmod: buildDate }));
 
   const modelsDir = join(distDir, 'models');
   const modelSlugs = collectDirHtmlSlugs(modelsDir, new Set(['detail']));
@@ -110,20 +110,20 @@ export function buildSitemapSets({ distDir, postsDir, contentDir }) {
   for (const slug of modelSlugs) {
     const html = readFileSync(join(modelsDir, slug, 'index.html'), 'utf8');
     if (/<meta\s+name="robots"\s+content="[^"]*noindex/i.test(html)) continue;
-    models.push({ loc: `${SITE}/models/${encodeURIComponent(slug)}/` });
+    models.push({ loc: `${SITE}/models/${encodeURIComponent(slug)}/`, lastmod: buildDate });
   }
 
   const vsSlugs = collectDirHtmlSlugs(join(distDir, 'vs'));
-  const vs = vsSlugs.map((slug) => ({ loc: `${SITE}/vs/${encodeURIComponent(slug)}/` }));
+  const vs = vsSlugs.map((slug) => ({ loc: `${SITE}/vs/${encodeURIComponent(slug)}/`, lastmod: buildDate }));
 
   const blogDir = join(distDir, 'blog');
   const blogSlugs = collectDirHtmlSlugs(blogDir, new Set(['posts']));
   const blog = [];
   for (const slug of blogSlugs) {
-    const lastmod = postsDir ? parseBlogFrontmatterDate(join(postsDir, `${slug}.md`)) : null;
+    const lastmod = (postsDir ? parseBlogFrontmatterDate(join(postsDir, `${slug}.md`)) : null) || buildDate;
     blog.push({
       loc: `${SITE}/blog/${encodeURIComponent(slug)}/`,
-      ...(lastmod ? { lastmod } : {}),
+      lastmod,
     });
   }
 
@@ -134,10 +134,10 @@ export function buildSitemapSets({ distDir, postsDir, contentDir }) {
   if (existsSync(uncensoredHubHtmlPath)) {
     const hubHtml = readFileSync(uncensoredHubHtmlPath, 'utf8');
     if (!/<meta\s+name="robots"\s+content="[^"]*noindex/i.test(hubHtml)) {
-      const lastmod = uncensoredContentDir ? parseBlogFrontmatterDate(join(uncensoredContentDir, 'index.md')) : null;
+      const lastmod = (uncensoredContentDir ? parseBlogFrontmatterDate(join(uncensoredContentDir, 'index.md')) : null) || buildDate;
       uncensored.push({
         loc: `${SITE}/uncensored/`,
-        ...(lastmod ? { lastmod } : {}),
+        lastmod,
       });
     }
   }
@@ -145,14 +145,14 @@ export function buildSitemapSets({ distDir, postsDir, contentDir }) {
   for (const slug of uncensoredSlugs) {
     const html = readFileSync(join(uncensoredDir, slug, 'index.html'), 'utf8');
     if (/<meta\s+name="robots"\s+content="[^"]*noindex/i.test(html)) continue;
-    const lastmod = uncensoredContentDir ? parseBlogFrontmatterDate(join(uncensoredContentDir, `${slug}.md`)) : null;
+    const lastmod = (uncensoredContentDir ? parseBlogFrontmatterDate(join(uncensoredContentDir, `${slug}.md`)) : null) || buildDate;
     uncensored.push({
       loc: `${SITE}/uncensored/${encodeURIComponent(slug)}/`,
-      ...(lastmod ? { lastmod } : {}),
+      lastmod,
     });
   }
 
-  const docs = collectDocsRoutes(join(distDir, 'docs')).map((loc) => ({ loc }));
+  const docs = collectDocsRoutes(join(distDir, 'docs')).map((loc) => ({ loc, lastmod: buildDate }));
   if (!docs.length) {
     console.warn('build-sitemaps: warning: 0 docs routes discovered under dist/docs; sitemap-docs.xml omitted.');
   }
