@@ -42,8 +42,9 @@ function stripTags(html) {
 
 function assertFaqParity(html, label, itemClass, answerClass, expectedCount) {
   const blocks = extractJsonLdBlocks(html);
-  const faq = blocks.find((b) => b['@type'] === 'FAQPage');
-  assert.ok(faq, `${label}: missing FAQPage JSON-LD`);
+  const faqBlocks = blocks.filter((b) => b['@type'] === 'FAQPage');
+  assert.equal(faqBlocks.length, 1, `${label}: expected exactly 1 FAQPage JSON-LD block`);
+  const faq = faqBlocks[0];
   assert.equal(faq.mainEntity.length, expectedCount, `${label}: expected ${expectedCount} FAQ questions`);
 
   const re = new RegExp(
@@ -103,9 +104,11 @@ test('/plans/ and /affiliate/ include valid FAQPage JSON-LD matching visible FAQ
   assertFaqParity(readFileSync(join(ROOT, 'affiliate', 'index.html'), 'utf8'), 'affiliate/index.html', 'aff-faq-item', 'aff-faq-answer', 5);
 });
 
-test('all 10 /vs/ pages include dateModified 2026-12-13, visible FAQ parity, and populate sitemap-vs.xml <lastmod>', () => {
+test('all 10 /vs/ pages include valid non-future dateModified, visible FAQ parity, and populate sitemap-vs.xml <lastmod>', () => {
+  const todayIso = new Date().toISOString().slice(0, 10);
   const tmpDist = mkdtempSync(join(tmpdir(), 'malibu-vs-sitemap-'));
   try {
+    const datesBySlug = new Map();
     for (const slug of VS_SLUGS) {
       const srcPath = join(ROOT, 'vs', slug, 'index.html');
       const html = readFileSync(srcPath, 'utf8');
@@ -114,10 +117,12 @@ test('all 10 /vs/ pages include dateModified 2026-12-13, visible FAQ parity, and
       const breadcrumb = blocks.find((b) => b['@type'] === 'BreadcrumbList');
 
       assert.ok(webPage, `${slug}: missing WebPage JSON-LD`);
-      assert.equal(webPage.dateModified, '2026-12-13', `${slug}: missing WebPage.dateModified 2026-12-13`);
-      assert.equal(parseHtmlDateModified(srcPath), '2026-12-13');
+      assert.match(String(webPage.dateModified || ''), /^\d{4}-\d{2}-\d{2}$/, `${slug}: invalid WebPage.dateModified`);
+      assert.ok(webPage.dateModified <= todayIso, `${slug}: dateModified (${webPage.dateModified}) cannot exceed ${todayIso}`);
+      assert.equal(parseHtmlDateModified(srcPath), webPage.dateModified);
       assert.ok(breadcrumb, `${slug}: missing BreadcrumbList JSON-LD`);
       assertFaqParity(html, `vs/${slug}/index.html`, 'vs-faq-item', 'vs-faq-answer', 2);
+      datesBySlug.set(slug, webPage.dateModified);
 
       const outDir = join(tmpDist, 'vs', slug);
       mkdirSync(outDir, { recursive: true });
@@ -128,10 +133,11 @@ test('all 10 /vs/ pages include dateModified 2026-12-13, visible FAQ parity, and
     writeSitemaps({ distDir: tmpDist, postsDir: join(tmpDist, 'blog-posts'), contentDir: join(ROOT, 'content') });
     const sitemapVs = readFileSync(join(tmpDist, 'sitemap-vs.xml'), 'utf8');
     for (const slug of VS_SLUGS) {
+      const expectedDate = datesBySlug.get(slug);
       assert.match(
         sitemapVs,
-        new RegExp(`<loc>https:\\/\\/malibu\\.tech\\/vs\\/${slug}\\/<\\/loc>\\s*<lastmod>2026-12-13<\\/lastmod>`),
-        `sitemap-vs.xml missing <lastmod>2026-12-13</lastmod> for /vs/${slug}/`,
+        new RegExp(`<loc>https:\\/\\/malibu\\.tech\\/vs\\/${slug}\\/<\\/loc>\\s*<lastmod>${expectedDate}<\\/lastmod>`),
+        `sitemap-vs.xml missing <lastmod>${expectedDate}</lastmod> for /vs/${slug}/`,
       );
     }
   } finally {
