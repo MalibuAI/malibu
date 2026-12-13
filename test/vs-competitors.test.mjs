@@ -45,7 +45,12 @@ test('new /vs/ competitor comparison pages meet SEO, JSON-LD, vite/sitemap emiss
   assert.ok(existsSync(join(ROOT, 'console', 'balance', 'index.html')), 'console/balance/index.html missing');
   assert.ok(existsSync(join(ROOT, 'docs', 'guides', 'sillytavern.mdx')), 'docs/guides/sillytavern.mdx missing');
   assert.ok(existsSync(join(ROOT, 'docs', 'guides', 'janitor-ai.mdx')), 'docs/guides/janitor-ai.mdx missing');
+  assert.ok(existsSync(join(ROOT, 'docs', 'guides', 'openwebui-librechat.mdx')), 'docs/guides/openwebui-librechat.mdx missing');
+  assert.ok(existsSync(join(ROOT, 'docs', 'guides', 'openai-sdk.mdx')), 'docs/guides/openai-sdk.mdx missing');
   assert.ok(existsSync(join(ROOT, 'docs', 'guides', 'coding-agents-uncensored.mdx')), 'docs/guides/coding-agents-uncensored.mdx missing');
+  assert.ok(existsSync(join(ROOT, 'docs', 'network', 'confined-zdr.mdx')), 'docs/network/confined-zdr.mdx missing');
+  assert.ok(existsSync(join(ROOT, 'content', 'uncensored', 'crypto-usdc-x402-ai-api.md')), 'content/uncensored/crypto-usdc-x402-ai-api.md missing');
+  assert.ok(existsSync(join(ROOT, 'api', 'pricing-index.js')), 'api/pricing-index.js missing');
 
   for (const { slug, name } of COMPETITORS) {
     const html = readFileSync(join(ROOT, 'vs', slug, 'index.html'), 'utf8');
@@ -83,26 +88,32 @@ test('quoted Malibu rates and plan tiers on new /vs/ pages match derived catalog
   assert.ok(hasRatePair(unrestrictableHtml, dsUnc), 'unrestrictable missing dsUnc rate');
   assert.ok(hasRatePair(unrestrictableHtml, dsTee), 'unrestrictable missing dsTee rate');
   assert.ok(hasRatePair(unrestrictableHtml, glmLarge), 'unrestrictable missing glmLarge rate');
+  assert.match(unrestrictableHtml, /DeepSeek V4\.1 Flash Uncensored TEE/);
 
   const openrouterHtml = readFileSync(join(ROOT, 'vs', 'openrouter', 'index.html'), 'utf8');
   assert.ok(hasRatePair(openrouterHtml, dsTee), 'openrouter missing dsTee rate');
   assert.match(openrouterHtml, /GLM 5\.3 Flash Uncensored/);
+  assert.doesNotMatch(openrouterHtml, /DeepSeek V4 Flash Abliterated|Qwen 3\.8 27B Uncensored/);
 
   const featherlessHtml = readFileSync(join(ROOT, 'vs', 'featherless', 'index.html'), 'utf8');
   assert.ok(hasRatePair(featherlessHtml, dsTee), 'featherless missing dsTee rate');
   assert.ok(featherlessHtml.includes(`$${starter.priceUsd} Starter Plan`), 'featherless missing Starter Plan price');
   assert.ok(featherlessHtml.includes(`$${builder.priceUsd} Builder Plan`), 'featherless missing Builder Plan price');
+  assert.match(featherlessHtml, /DeepSeek V4\.1 Flash Uncensored TEE/);
 
   const nanogptHtml = readFileSync(join(ROOT, 'vs', 'nanogpt', 'index.html'), 'utf8');
   assert.ok(hasRatePair(nanogptHtml, dsTee), 'nanogpt missing dsTee rate');
   assert.match(nanogptHtml, /GLM 5\.3 Flash Uncensored/);
+  assert.match(nanogptHtml, /DeepSeek V4\.1 Flash Uncensored TEE/);
 
   const nearAiHtml = readFileSync(join(ROOT, 'vs', 'near-ai', 'index.html'), 'utf8');
   assert.ok(hasRatePair(nearAiHtml, dsTee), 'near-ai missing dsTee rate');
   assert.ok(hasRatePair(nearAiHtml, dsUnc), 'near-ai missing dsUnc rate');
   assert.ok(hasRatePair(nearAiHtml, glmFlash), 'near-ai missing glmFlash rate');
+  assert.match(nearAiHtml, /DeepSeek V4\.1 Flash Uncensored TEE/);
 
   const caiHtml = readFileSync(join(ROOT, 'vs', 'character-ai-api', 'index.html'), 'utf8');
   assert.ok(hasRatePair(caiHtml, dsTee), 'character-ai-api missing dsTee rate');
   assert.match(caiHtml, /GLM 5\.3 Flash Uncensored/);
+  assert.match(caiHtml, /DeepSeek V4\.1 Flash Uncensored TEE/);
 });
