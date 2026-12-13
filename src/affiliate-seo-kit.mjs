@@ -18,6 +18,16 @@ export function normalizeRefCode(raw) {
   return normalizeReferralSlug(String(raw ?? '').trim().toLowerCase());
 }
 
+export function pickFeaturedPoolModel(catalog = MODEL_CATALOG) {
+  return (Array.isArray(catalog) ? catalog : []).find(
+    (m) =>
+      m &&
+      m.kind === 'uncensored' &&
+      !String(m.slug || '').endsWith('-tee') &&
+      !/\btee\b/i.test(String(m.name || '')),
+  ) || null;
+}
+
 /**
  * Generates sanitized HTML badge and Markdown comparison snippets anchored
  * directly on malibu.tech with ?ref=<code> attribution and rel="sponsored noopener noreferrer".
@@ -33,14 +43,7 @@ export function buildAffiliateSeoSnippets(rawCode, { plans = WHOLESALE_TIERS, ca
   const pricingFeedUrl = `${SITE}/pricing-index.json`;
   const freeQuotaFormatted = FREE_DAILY_TOKENS.toLocaleString('en-US');
 
-  const featuredPoolModel =
-    (Array.isArray(catalog) ? catalog : []).find(
-      (m) =>
-        m &&
-        m.kind === 'uncensored' &&
-        !String(m.slug || '').endsWith('-tee') &&
-        !/\btee\b/i.test(String(m.name || '')),
-    )?.name || '';
+  const featuredPoolModel = pickFeaturedPoolModel(catalog)?.name || '';
   const publicPlans = (Array.isArray(plans) ? plans : []).filter(
     (t) => PUBLIC_PLAN_NAMES.has(t?.name) && Number.isFinite(t.priceUsd),
   );

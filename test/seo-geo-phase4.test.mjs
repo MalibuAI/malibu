@@ -3,7 +3,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { buildAffiliateSeoSnippets, escapeAttrHtml, normalizeRefCode } from '../src/affiliate-seo-kit.mjs';
+import {
+  buildAffiliateSeoSnippets,
+  escapeAttrHtml,
+  normalizeRefCode,
+  pickFeaturedPoolModel,
+} from '../src/affiliate-seo-kit.mjs';
 import { MODEL_CATALOG } from '../src/models-data.mjs';
 import { FREE_DAILY_TOKENS, WHOLESALE_TIERS } from '../src/plans-data.mjs';
 import { REFERRAL_WINDOW_DAYS } from '../src/referral-attribution.mjs';
@@ -25,8 +30,10 @@ test('normalizeRefCode and buildAffiliateSeoSnippets derive quota/plans/models c
   assert.equal(escapeAttrHtml('"https://x?a=1&b=2"'), '&quot;https://x?a=1&amp;b=2&quot;');
 
   const custom = buildAffiliateSeoSnippets('CallMeCSZ');
-  const featuredModel = MODEL_CATALOG.find((m) => m.kind === 'uncensored');
+  const featuredModel = pickFeaturedPoolModel(MODEL_CATALOG);
   assert.ok(featuredModel?.name);
+  assert.doesNotMatch(featuredModel.slug, /-tee$/);
+  assert.doesNotMatch(featuredModel.name, /\btee\b/i);
   assert.equal(custom.isCustom, true);
   assert.equal(custom.handle, 'callmecsz');
   assert.equal(custom.uncensoredUrl, 'https://malibu.tech/uncensored/?ref=callmecsz');
@@ -86,6 +93,17 @@ test('affiliate/index.html #seo-kit matches buildAffiliateSeoSnippets and verifi
 
   const seoKitSlice = html.slice(html.indexOf('id="seo-kit"'), html.indexOf('<!-- FAQ -->'));
   assert.doesNotMatch(seoKitSlice, /[\u2014\u2013\u2018\u2019\u201C\u201D]|Wholesale Pass/i);
+
+  const navJs = readFileSync(join(ROOT, 'src', 'nav.js'), 'utf8');
+  assert.match(navJs, /captureFirstTouchReferral\s*\(/);
+  for (const relPath of [
+    join('uncensored', 'shell', 'index.html'),
+    join('models', 'index.html'),
+    join('plans', 'index.html'),
+  ]) {
+    const pageHtml = readFileSync(join(ROOT, relPath), 'utf8');
+    assert.match(pageHtml, /<script\s+type="module"\s+src="\/src\/nav\.js"><\/script>/, `${relPath} must load /src/nav.js for ?ref= attribution`);
+  }
 });
 
 test('blog-drip.yml isolates pre-build paths and deploy-time scripts emit only to dist/', () => {
