@@ -77,13 +77,20 @@ test('homepage exposes Organization, WebSite, and WebAPI JSON-LD alongside entit
   const types = new Set();
   for (const b of blocks) {
     if (b['@type']) types.add(b['@type']);
+    if (b['@type'] === 'Organization') {
+      assert.equal(b['@id'], 'https://malibu.tech/#organization');
+    }
     if (Array.isArray(b['@graph'])) {
       for (const node of b['@graph']) {
         if (node['@type']) types.add(node['@type']);
+        if (node['@type'] === 'WebSite') {
+          assert.equal(node.publisher['@id'], 'https://malibu.tech/#organization');
+        }
         if (node['@type'] === 'WebAPI') {
           assert.equal(node.url, 'https://api.malibu.tech/v1');
           assert.equal(node.documentation, 'https://malibu.tech/openapi.json');
           assert.equal(node.termsOfService, 'https://malibu.tech/terms/');
+          assert.equal(node.provider['@id'], 'https://malibu.tech/#organization');
         }
       }
     }
