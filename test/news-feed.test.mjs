@@ -34,13 +34,14 @@ import { PUBLIC_HTML_PAGES, checkSyncDrift, runCli } from '../scripts/malibu-new
 
 const ROOT = resolve(process.cwd());
 
-test('canonical public/news.json validates, seeds all 5 Dec 9 items, and stays synced across all surfaces', () => {
+test('canonical public/news.json validates, includes Dec 13 updates, and stays synced across all surfaces', () => {
   const feed = JSON.parse(readFileSync(join(ROOT, 'public', 'news.json'), 'utf8'));
   const result = validateNewsFeed(feed);
   assert.equal(result.ok, true, result.errors.join('\n'));
   assert.equal(feed.schema_version, NEWS_SCHEMA_VERSION);
-  assert.equal(feed.updated_at, '2026-12-09');
-  assert.equal(feed.items.length, 5);
+  assert.equal(feed.updated_at, '2026-12-13');
+  assert.equal(feed.items.length, 9);
+  assert.equal(feed.items[0].date, '2026-12-13');
 
   const pinned = feed.items.filter((i) => i.pinned_banner);
   assert.equal(pinned.length, 1);
@@ -108,12 +109,15 @@ test('pure-JS sha256Hex matches Node crypto and validation catches forbidden cop
   assert.ok(findForbiddenTerm(`See ${['', 'Users', 'dev', 'secret'].join('/')}`));
   assert.ok(findForbiddenTerm(`Connect to ${['10', '0', '1', '50'].join('.')}`));
 
+  const pinnedIdx = baseFeed.items.findIndex((item) => item.pinned_banner);
+  const unpinnedIdx = baseFeed.items.findIndex((item) => !item.pinned_banner);
+
   const badDoublePin = structuredClone(baseFeed);
-  badDoublePin.items[1].pinned_banner = true;
+  badDoublePin.items[unpinnedIdx].pinned_banner = true;
   assert.equal(validateNewsFeed(badDoublePin).ok, false);
 
   const badSurfacePin = structuredClone(baseFeed);
-  badSurfacePin.items[0].surfaces = ['console'];
+  badSurfacePin.items[pinnedIdx].surfaces = ['console'];
   assert.equal(validateNewsFeed(badSurfacePin).ok, false);
 
   const badUrl = structuredClone(baseFeed);
@@ -180,16 +184,16 @@ test('surface selectors and runtime normalizers respect surfaces and pinned_bann
 
 test('Console drawer normalizer and unread tracking react to new /news.json items', () => {
   const feed = JSON.parse(readFileSync(join(ROOT, 'public', 'news.json'), 'utf8'));
-  const normalized = normalizeChangelog(feed, Date.parse('2026-12-09T12:00:00Z'));
-  assert.equal(normalized.length, 5);
-  assert.equal(normalized[0].feedBadge, 'PRICING');
-  assert.equal(normalized[0].pill, '$0.014 / 1M');
+  const normalized = normalizeChangelog(feed, Date.parse('2026-12-13T12:00:00Z'));
+  assert.equal(normalized.length, 9);
+  assert.equal(normalized[0].feedBadge, 'NEW');
+  assert.equal(normalized[0].pill, 'No signup');
 
   const html = renderWhatsNewList(normalized.map((item, i) => ({ ...item, unread: i === 0 })));
-  assert.match(html, /whats-new-badge">PRICING</);
-  assert.match(html, /whats-new-pill">\$0\.014 \/ 1M</);
+  assert.match(html, /whats-new-badge">NEW</);
+  assert.match(html, /whats-new-pill">No signup</);
 
-  const { items } = buildWhatsNewFeed({ changelog: feed, now: Date.parse('2026-12-09T12:00:00Z') });
+  const { items } = buildWhatsNewFeed({ changelog: feed, now: Date.parse('2026-12-13T12:00:00Z') });
   const prevSeen = items.slice(1).map((i) => i.id);
   assert.deepEqual(unreadIds(items, prevSeen), [items[0].id]);
 

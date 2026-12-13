@@ -2,8 +2,76 @@
 // Do not edit by hand; run `npm run news:sync` after modifying public/news.json.
 export const DEFAULT_NEWS_FEED = Object.freeze({
   "schema_version": 1,
-  "updated_at": "2026-12-09",
+  "updated_at": "2026-12-13",
   "items": [
+    {
+      "id": "instant-uncensored-demo-2026-12-13",
+      "date": "2026-12-13",
+      "title": "Zero-signup uncensored demo chat is live",
+      "summary": "Try GLM 5.3 Flash Uncensored directly at malibu.tech/uncensored before creating an API key, with 1M free tokens/day once signed in.",
+      "badge": "NEW",
+      "cta_label": "Try Uncensored",
+      "cta_url": "/uncensored/",
+      "banner_text": "Zero-signup uncensored demo chat live at malibu.tech/uncensored (GLM 5.3 Flash Uncensored)",
+      "pinned_banner": false,
+      "surfaces": [
+        "web_banner",
+        "console",
+        "macos_app"
+      ],
+      "price_pill": "No signup"
+    },
+    {
+      "id": "models-fallback-sort-2026-12-13",
+      "date": "2026-12-13",
+      "title": "Cross-model fallback arrays & X-Malibu-Sort routing",
+      "summary": "Pass a models array for automatic failover across models and steer requests with X-Malibu-Sort (latency, throughput, price, or privacy).",
+      "badge": "NEW",
+      "cta_label": "Read Docs",
+      "cta_url": "/docs",
+      "banner_text": "Pass a models array for cross-model failover & X-Malibu-Sort routing",
+      "pinned_banner": false,
+      "surfaces": [
+        "web_banner",
+        "console",
+        "macos_app"
+      ],
+      "price_pill": "Drop-in API"
+    },
+    {
+      "id": "video-image-studio-2026-12-13",
+      "date": "2026-12-13",
+      "title": "Video Studio and Image & Video Generation APIs",
+      "summary": "Generate images and videos in Console or via /v1/images/generations and /v1/videos with Seedance 2.5, Kling v3, Wan 3.0, and Nano Banana.",
+      "badge": "NEW",
+      "cta_label": "Open Console",
+      "cta_url": "/console/",
+      "banner_text": "Video Studio and /v1/images/generations + /v1/videos APIs now live in Console",
+      "pinned_banner": false,
+      "surfaces": [
+        "web_banner",
+        "console",
+        "macos_app"
+      ],
+      "price_pill": "Image & Video"
+    },
+    {
+      "id": "sdk-verify-proof-2026-12-13",
+      "date": "2026-12-13",
+      "title": "One-command Intel TDX proof with npx @malibu-ai/sdk verify",
+      "summary": "Verify live hardware-attested Intel TDX quotes, measured compose hashes, and signed receipts directly from your terminal.",
+      "badge": "UPGRADE",
+      "cta_label": "Verify TEE",
+      "cta_url": "/verify/",
+      "banner_text": "Verify live Intel TDX quotes and signed receipts via npx @malibu-ai/sdk verify",
+      "pinned_banner": false,
+      "surfaces": [
+        "web_banner",
+        "console",
+        "macos_app"
+      ],
+      "price_pill": "Intel TDX"
+    },
     {
       "id": "deepseek-v41-flash-plans-2026-12-09",
       "date": "2026-12-09",
