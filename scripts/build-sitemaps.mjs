@@ -104,11 +104,12 @@ const VERIFIED_MONTHS = {
   september: '09', october: '10', november: '11', december: '12',
 };
 
-export function parseHtmlDateModified(htmlPath) {
+export function parseHtmlDateModified(htmlPath, { fallbackVerified = false } = {}) {
   if (!existsSync(htmlPath)) return null;
   const raw = readFileSync(htmlPath, 'utf8');
   const jsonDate = raw.match(/"dateModified"\s*:\s*"(\d{4}-\d{2}-\d{2})"/)?.[1];
   if (jsonDate) return jsonDate;
+  if (!fallbackVerified) return null;
   const verified = raw.match(/Verified\s+([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})/);
   if (!verified) return null;
   const month = VERIFIED_MONTHS[verified[1].toLowerCase()];
@@ -134,7 +135,7 @@ export function buildSitemapSets({ distDir, postsDir, contentDir }) {
 
   const vsSlugs = collectDirHtmlSlugs(join(distDir, 'vs'));
   const vs = vsSlugs.map((slug) => {
-    const lastmod = parseHtmlDateModified(join(distDir, 'vs', slug, 'index.html'));
+    const lastmod = parseHtmlDateModified(join(distDir, 'vs', slug, 'index.html'), { fallbackVerified: true });
     return {
       loc: `${SITE}/vs/${encodeURIComponent(slug)}/`,
       ...(lastmod ? { lastmod } : {}),

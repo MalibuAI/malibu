@@ -121,9 +121,10 @@ test('all 10 /vs/ pages have visible FAQ parity and populate sitemap-vs.xml <las
       const blocks = extractJsonLdBlocks(html);
       const webPage = blocks.find((b) => b['@type'] === 'WebPage');
       const breadcrumb = blocks.find((b) => b['@type'] === 'BreadcrumbList');
-      const parsedDate = parseHtmlDateModified(srcPath);
+      const parsedDate = parseHtmlDateModified(srcPath, { fallbackVerified: true });
 
       assert.ok(webPage, `${slug}: missing WebPage JSON-LD`);
+      assert.equal(parseHtmlDateModified(srcPath), null, `${slug}: Verified fallback should require opt-in`);
       assert.match(String(parsedDate || ''), /^\d{4}-\d{2}-\d{2}$/, `${slug}: missing parseable Verified date for sitemap <lastmod>`);
       assert.ok(breadcrumb, `${slug}: missing BreadcrumbList JSON-LD`);
       assertFaqParity(html, `vs/${slug}/index.html`, 'vs-faq-item', 'vs-faq-answer', 2);
