@@ -79,14 +79,12 @@ Accepted fields:
 
 ## Fallback array & route sorting
 
-Pass an ordered `models` list (up to 5 models) to fall back automatically before any bytes stream or charges commit, and add `X-Malibu-Sort` (`latency`, `throughput`, `price`, or `privacy`) to rank candidate nodes:
+Pass `models` (1 to 5 IDs) for pre-stream failover before bytes or charges commit, and `X-Malibu-Sort` (`latency`, `throughput`, `price`, `privacy`) to rank candidate nodes:
 
 ```json theme={null}
 {
   "models": ["glm-5.3-flash-uncensored", "deepseek-v4.1-flash-uncensored"],
-  "messages": [
-    {"role": "user", "content": "Refactor this retry loop to bound jittered backoff."}
-  ]
+  "messages": [{"role": "user", "content": "Refactor this retry loop cleanly."}]
 }
 ```
 

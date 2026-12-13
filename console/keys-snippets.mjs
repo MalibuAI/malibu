@@ -28,7 +28,7 @@ export const CANONICAL_SNIPPET_MODELS = {
   paidCurl: 'deepseek-v4.1-flash-uncensored',
 };
 
-export const AGENT_SNIPPETS = [
+export const RAW_AGENT_SNIPPETS = [
   {
     id: 'curl-free',
     label: 'curl',
@@ -44,44 +44,23 @@ export const AGENT_SNIPPETS = [
         `  -d '{"model":"${model}","messages":[{"role":"user","content":"Say hi"}]}'`,
       ].join('\n');
     },
-    code: [
-      'curl https://api.malibu.tech/v1/chat/completions \\',
-      '  -H "Authorization: Bearer $MALIBU_API_KEY" \\',
-      '  -H "Content-Type: application/json" \\',
-      `  -d '{"model":"${FREE_QUICKSTART_MODEL}","messages":[{"role":"user","content":"Say hi"}]}'`,
-    ].join('\n'),
   },
   {
     id: 'claude-code',
     label: 'Claude Code',
     endpoint: '/v1/messages',
     freeNote: 'Free 1M/day default: sets both ANTHROPIC_MODEL and ANTHROPIC_SMALL_FAST_MODEL to glm-5.3-flash-uncensored so background checks stay free.',
-    paidNote: 'Paid model: Claude Sonnet 5.5 (claude-sonnet-5.5) bills from your credit balance while ANTHROPIC_SMALL_FAST_MODEL stays free on glm-5.3-flash-uncensored via https://api.malibu.tech.',
+    paidNote: 'Paid frontier route: bills from your credit balance while ANTHROPIC_SMALL_FAST_MODEL stays free on glm-5.3-flash-uncensored via https://api.malibu.tech.',
     codeForTier(tier) {
-      if (tier === 'paid') {
-        return [
-          'export ANTHROPIC_BASE_URL="https://api.malibu.tech"',
-          'export ANTHROPIC_AUTH_TOKEN="$MALIBU_API_KEY"',
-          `export ANTHROPIC_MODEL="${CANONICAL_SNIPPET_MODELS.claudeCode}"`,
-          `export ANTHROPIC_SMALL_FAST_MODEL="${FREE_QUICKSTART_MODEL}"`,
-          'claude',
-        ].join('\n');
-      }
+      const model = tier === 'paid' ? CANONICAL_SNIPPET_MODELS.claudeCode : FREE_QUICKSTART_MODEL;
       return [
         'export ANTHROPIC_BASE_URL="https://api.malibu.tech"',
         'export ANTHROPIC_AUTH_TOKEN="$MALIBU_API_KEY"',
-        `export ANTHROPIC_MODEL="${FREE_QUICKSTART_MODEL}"`,
+        `export ANTHROPIC_MODEL="${model}"`,
         `export ANTHROPIC_SMALL_FAST_MODEL="${FREE_QUICKSTART_MODEL}"`,
         'claude',
       ].join('\n');
     },
-    code: [
-      'export ANTHROPIC_BASE_URL="https://api.malibu.tech"',
-      'export ANTHROPIC_AUTH_TOKEN="$MALIBU_API_KEY"',
-      `export ANTHROPIC_MODEL="${FREE_QUICKSTART_MODEL}"`,
-      `export ANTHROPIC_SMALL_FAST_MODEL="${FREE_QUICKSTART_MODEL}"`,
-      'claude',
-    ].join('\n'),
   },
   {
     id: 'codex-cli',
@@ -97,11 +76,6 @@ export const AGENT_SNIPPETS = [
         `codex -m "${model}"`,
       ].join('\n');
     },
-    code: [
-      'export OPENAI_BASE_URL="https://api.malibu.tech/v1"',
-      'export OPENAI_API_KEY="$MALIBU_API_KEY"',
-      `codex -m "${FREE_QUICKSTART_MODEL}"`,
-    ].join('\n'),
   },
   {
     id: 'opencode',
@@ -111,19 +85,13 @@ export const AGENT_SNIPPETS = [
     paidNote: 'Save as opencode.json in your project or ~/.config/opencode/opencode.json. Defaults to paid deepseek-v4.1-flash.',
     codeForTier(tier) {
       const primary = tier === 'paid' ? CANONICAL_SNIPPET_MODELS.openCodePrimary : FREE_QUICKSTART_MODEL;
-      const models = tier === 'paid'
-        ? {
-            [CANONICAL_SNIPPET_MODELS.openCodePrimary]: { name: 'DeepSeek V4.1 Flash' },
-            [CANONICAL_SNIPPET_MODELS.paidCurl]: { name: 'DeepSeek V4.1 Flash Uncensored' },
-            [CANONICAL_SNIPPET_MODELS.openCodeQwen]: { name: 'Qwen 4 35B A3B Uncensored' },
-            [FREE_QUICKSTART_MODEL]: { name: 'GLM 5.3 Flash Uncensored' },
-          }
-        : {
-            [FREE_QUICKSTART_MODEL]: { name: 'GLM 5.3 Flash Uncensored' },
-            [CANONICAL_SNIPPET_MODELS.paidCurl]: { name: 'DeepSeek V4.1 Flash Uncensored' },
-            [CANONICAL_SNIPPET_MODELS.openCodePrimary]: { name: 'DeepSeek V4.1 Flash' },
-            [CANONICAL_SNIPPET_MODELS.openCodeQwen]: { name: 'Qwen 4 35B A3B Uncensored' },
-          };
+      const ordered = [
+        [FREE_QUICKSTART_MODEL, 'GLM 5.3 Flash Uncensored'],
+        [CANONICAL_SNIPPET_MODELS.paidCurl, 'DeepSeek V4.1 Flash Uncensored'],
+        [CANONICAL_SNIPPET_MODELS.openCodePrimary, 'DeepSeek V4.1 Flash'],
+        [CANONICAL_SNIPPET_MODELS.openCodeQwen, 'Qwen 4 35B A3B Uncensored'],
+      ];
+      if (tier === 'paid') ordered.unshift(ordered.splice(2, 1)[0]);
       return JSON.stringify(
         {
           $schema: 'https://opencode.ai/config.json',
@@ -131,11 +99,8 @@ export const AGENT_SNIPPETS = [
             malibu: {
               npm: '@ai-sdk/openai-compatible',
               name: 'Malibu',
-              options: {
-                baseURL: 'https://api.malibu.tech/v1',
-                apiKey: '{env:MALIBU_API_KEY}',
-              },
-              models,
+              options: { baseURL: 'https://api.malibu.tech/v1', apiKey: '{env:MALIBU_API_KEY}' },
+              models: Object.fromEntries(ordered.map(([id, name]) => [id, { name }])),
             },
           },
           model: `malibu/${primary}`,
@@ -144,38 +109,6 @@ export const AGENT_SNIPPETS = [
         2,
       );
     },
-    code: JSON.stringify(
-      {
-        $schema: 'https://opencode.ai/config.json',
-        provider: {
-          malibu: {
-            npm: '@ai-sdk/openai-compatible',
-            name: 'Malibu',
-            options: {
-              baseURL: 'https://api.malibu.tech/v1',
-              apiKey: '{env:MALIBU_API_KEY}',
-            },
-            models: {
-              [FREE_QUICKSTART_MODEL]: {
-                name: 'GLM 5.3 Flash Uncensored',
-              },
-              [CANONICAL_SNIPPET_MODELS.paidCurl]: {
-                name: 'DeepSeek V4.1 Flash Uncensored',
-              },
-              [CANONICAL_SNIPPET_MODELS.openCodePrimary]: {
-                name: 'DeepSeek V4.1 Flash',
-              },
-              [CANONICAL_SNIPPET_MODELS.openCodeQwen]: {
-                name: 'Qwen 4 35B A3B Uncensored',
-              },
-            },
-          },
-        },
-        model: `malibu/${FREE_QUICKSTART_MODEL}`,
-      },
-      null,
-      2,
-    ),
   },
   {
     id: 'cursor',
@@ -191,11 +124,6 @@ export const AGENT_SNIPPETS = [
         `Model ID:        ${model}`,
       ].join('\n');
     },
-    code: [
-      'OpenAI Base URL: https://api.malibu.tech/v1',
-      'OpenAI API Key:  $MALIBU_API_KEY',
-      `Model ID:        ${FREE_QUICKSTART_MODEL}`,
-    ].join('\n'),
   },
   {
     id: 'cline',
@@ -212,12 +140,6 @@ export const AGENT_SNIPPETS = [
         `Model ID:     ${model}`,
       ].join('\n');
     },
-    code: [
-      'API Provider: OpenAI Compatible',
-      'Base URL:     https://api.malibu.tech/v1',
-      'API Key:      $MALIBU_API_KEY',
-      `Model ID:     ${FREE_QUICKSTART_MODEL}`,
-    ].join('\n'),
   },
   {
     id: 'pi',
@@ -226,17 +148,12 @@ export const AGENT_SNIPPETS = [
     freeNote: 'Add Malibu as an OpenAI-compatible provider for Pi with free glm-5.3-flash-uncensored first.',
     paidNote: 'Add Malibu as an OpenAI-compatible provider for Pi with paid deepseek-v4.1-flash-uncensored first.',
     codeForTier(tier) {
-      const list = tier === 'paid'
-        ? [
-            { id: CANONICAL_SNIPPET_MODELS.paidCurl, name: 'DeepSeek V4.1 Flash Uncensored' },
-            { id: CANONICAL_SNIPPET_MODELS.openCodePrimary, name: 'DeepSeek V4.1 Flash' },
-            { id: FREE_QUICKSTART_MODEL, name: 'GLM 5.3 Flash Uncensored' },
-          ]
-        : [
-            { id: FREE_QUICKSTART_MODEL, name: 'GLM 5.3 Flash Uncensored' },
-            { id: CANONICAL_SNIPPET_MODELS.paidCurl, name: 'DeepSeek V4.1 Flash Uncensored' },
-            { id: CANONICAL_SNIPPET_MODELS.openCodePrimary, name: 'DeepSeek V4.1 Flash' },
-          ];
+      const list = [
+        { id: FREE_QUICKSTART_MODEL, name: 'GLM 5.3 Flash Uncensored' },
+        { id: CANONICAL_SNIPPET_MODELS.paidCurl, name: 'DeepSeek V4.1 Flash Uncensored' },
+        { id: CANONICAL_SNIPPET_MODELS.openCodePrimary, name: 'DeepSeek V4.1 Flash' },
+      ];
+      if (tier === 'paid') list.unshift(list.splice(1, 1)[0]);
       return JSON.stringify(
         {
           providers: {
@@ -252,35 +169,13 @@ export const AGENT_SNIPPETS = [
         2,
       );
     },
-    code: JSON.stringify(
-      {
-        providers: {
-          malibu: {
-            baseUrl: 'https://api.malibu.tech/v1',
-            api: 'openai-completions',
-            apiKey: 'MALIBU_API_KEY',
-            models: [
-              {
-                id: FREE_QUICKSTART_MODEL,
-                name: 'GLM 5.3 Flash Uncensored',
-              },
-              {
-                id: CANONICAL_SNIPPET_MODELS.paidCurl,
-                name: 'DeepSeek V4.1 Flash Uncensored',
-              },
-              {
-                id: CANONICAL_SNIPPET_MODELS.openCodePrimary,
-                name: 'DeepSeek V4.1 Flash',
-              },
-            ],
-          },
-        },
-      },
-      null,
-      2,
-    ),
   },
 ];
+
+export const AGENT_SNIPPETS = RAW_AGENT_SNIPPETS.map((s) => ({
+  ...s,
+  code: s.codeForTier('free'),
+}));
 
 function escapeHtmlText(value) {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
@@ -373,12 +268,13 @@ export function renderInsufficientBalanceCtaHtml({ model = '' } = {}) {
  */
 export function renderQuotaExhaustedCtaHtml({ msg = '', code = '' } = {}) {
   const isRateOrConcurrency = code === 'account_concurrency_exceeded' || code === 'account_request_rate_exceeded';
-  const title = isRateOrConcurrency
-    ? 'Free-tier concurrency or rate limit reached'
-    : 'Daily 1M free quota reached';
-  const copy = msg || (isRateOrConcurrency
-    ? 'Wait a moment to retry, or add credits for higher concurrency and priority routing.'
-    : 'Deposit $9 (Starter Plan) or $19 (Builder Plan) to keep chatting. 100% stays spendable as non-expiring universal credits.');
+  const isFreeQuota = code === 'quota_exhausted' || code === 'provisional_quota_exceeded';
+  const title = isFreeQuota
+    ? 'Daily 1M free quota reached'
+    : (isRateOrConcurrency ? 'Free-tier concurrency or rate limit reached' : 'Rate or capacity limit reached');
+  const copy = msg || (isFreeQuota
+    ? 'Deposit $9 (Starter Plan) or $19 (Builder Plan) to keep chatting. 100% stays spendable as non-expiring universal credits.'
+    : 'Wait a moment to retry, or inspect your balance and account capacity in Billing.');
   return `<div class="upgrade-402-box" data-quota-429 role="status">
   <div class="upgrade-402-title">${escapeHtmlText(title)}</div>
   <p class="upgrade-402-copy">${escapeHtmlText(copy)}</p>
@@ -543,13 +439,12 @@ export function mountAgentSnippetsPanel(
       e.preventDefault();
       const snippet = AGENT_SNIPPETS.find((s) => s.id === copyBtn.dataset.copySnippet) || AGENT_SNIPPETS[0];
       const text = renderAgentSnippet(snippet.id, { apiKey: getApiKey?.(), tier: activeTier });
-      try {
-        if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
-        await navigator.clipboard.writeText(text);
-        toast?.(`${snippet.label} (${activeTier === 'paid' ? 'Paid Credits' : 'Free 1M/day'}) snippet copied.`);
-      } catch {
-        toast?.('Could not copy snippet.', 'error');
-      }
+      await copyTextWithToast(
+        text,
+        `${snippet.label} (${activeTier === 'paid' ? 'Paid Credits' : 'Free 1M/day'}) snippet copied.`,
+        'Could not copy snippet.',
+        toast,
+      );
     }
   };
 
@@ -567,62 +462,45 @@ export function mountAgentSnippetsPanel(
   return dispose;
 }
 
+const fallbackCurl = (models, sortHeader = '') => [
+  'curl https://api.malibu.tech/v1/chat/completions \\',
+  '  -H "Authorization: Bearer $MALIBU_API_KEY" \\',
+  '  -H "Content-Type: application/json" \\',
+  ...(sortHeader ? [`  -H "X-Malibu-Sort: ${sortHeader}" \\`] : []),
+  `  -d '${JSON.stringify({ models, messages: [{ role: 'user', content: 'Say hi' }] })}'`,
+].join('\n');
+
+async function copyTextWithToast(text, successMsg, failMsg, toast) {
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
+    await navigator.clipboard.writeText(text);
+    toast?.(successMsg);
+  } catch {
+    toast?.(failMsg, 'error');
+  }
+}
+
 export const FALLBACK_SORT_PRESETS = [
   {
     id: 'models-fallback',
     label: 'Fallback array (models: [...])',
     endpoint: 'POST /v1/chat/completions',
-    note: 'Pass 1 to 5 candidates in models: [...]. Fails over before streaming starts when a candidate is busy or unavailable, with zero double-charging (omit Idempotency-Key and X-Request-ID for multi-candidate failover).',
-    code: [
-      'curl https://api.malibu.tech/v1/chat/completions \\',
-      '  -H "Authorization: Bearer $MALIBU_API_KEY" \\',
-      '  -H "Content-Type: application/json" \\',
-      '  -d \'{',
-      '    "models": [',
-      '      "glm-5.3-flash-uncensored",',
-      '      "deepseek-v4.1-flash-uncensored"',
-      '    ],',
-      '    "messages": [{"role": "user", "content": "Say hi"}]',
-      '  }\'',
-    ].join('\n'),
+    note: 'Pass 1 to 5 candidates in models: [...]. Fails over pre-stream when a candidate is busy or unavailable, with zero double-charging (omit Idempotency-Key and X-Request-ID for multi-candidate failover).',
+    code: fallbackCurl(['glm-5.3-flash-uncensored', 'deepseek-v4.1-flash-uncensored']),
   },
   {
     id: 'sort-routing',
     label: 'X-Malibu-Sort (latency / price)',
     endpoint: 'X-Malibu-Sort',
-    note: 'Reorder candidates dynamically using X-Malibu-Sort: latency, throughput, price, or privacy. Supported on /v1/chat/completions, /v1/messages, and /v1/responses. Invalid values fail closed with 400 invalid_sort_header.',
-    code: [
-      'curl https://api.malibu.tech/v1/chat/completions \\',
-      '  -H "Authorization: Bearer $MALIBU_API_KEY" \\',
-      '  -H "Content-Type: application/json" \\',
-      '  -H "X-Malibu-Sort: latency" \\',
-      '  -d \'{',
-      '    "models": [',
-      '      "glm-5.3-flash-uncensored",',
-      '      "deepseek-v4.1-flash-uncensored"',
-      '    ],',
-      '    "messages": [{"role": "user", "content": "Say hi"}]',
-      '  }\'',
-    ].join('\n'),
+    note: 'Reorder candidates dynamically using X-Malibu-Sort: latency, throughput, price, or privacy on /v1/chat/completions, /v1/messages, and /v1/responses (400 invalid_sort_header on invalid values).',
+    code: fallbackCurl(['glm-5.3-flash-uncensored', 'deepseek-v4.1-flash-uncensored'], 'latency'),
   },
   {
     id: 'sort-privacy',
     label: 'Strict TEE privacy',
     endpoint: 'X-Malibu-Sort: privacy',
     note: 'Pins candidate selection and failover strictly to attested Intel TDX and NVIDIA TEE routes. Returns 400 privacy_mode_unsatisfied if no TEE route qualifies, never falling back to non-TEE nodes.',
-    code: [
-      'curl https://api.malibu.tech/v1/chat/completions \\',
-      '  -H "Authorization: Bearer $MALIBU_API_KEY" \\',
-      '  -H "Content-Type: application/json" \\',
-      '  -H "X-Malibu-Sort: privacy" \\',
-      '  -d \'{',
-      '    "models": [',
-      '      "deepseek-v4.1-flash-uncensored-tee",',
-      '      "qwen3.8-27b"',
-      '    ],',
-      '    "messages": [{"role": "user", "content": "Say hi"}]',
-      '  }\'',
-    ].join('\n'),
+    code: fallbackCurl(['deepseek-v4.1-flash-uncensored-tee', 'qwen3.8-27b'], 'privacy'),
   },
 ];
 
@@ -685,13 +563,7 @@ export function mountFallbackSortPanel(
       e.preventDefault();
       const preset = FALLBACK_SORT_PRESETS.find((p) => p.id === copyBtn.dataset.copyFallback) || FALLBACK_SORT_PRESETS[0];
       const text = renderFallbackSortSnippet(preset.id, { apiKey: getApiKey?.() });
-      try {
-        if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
-        await navigator.clipboard.writeText(text);
-        toast?.(`${preset.label} preset copied.`);
-      } catch {
-        toast?.('Could not copy preset.', 'error');
-      }
+      await copyTextWithToast(text, `${preset.label} preset copied.`, 'Could not copy preset.', toast);
     }
   };
 

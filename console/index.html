@@ -722,16 +722,16 @@
       return { kind: 'quota', signedIn: false, code, msg: 'Quota used. Sign in with GitHub or a wallet to unlock the 1M/day free quota.' };
     }
     if (status === 429) {
-      if (authMode() === 'key') {
+      const isSignedIn = authMode() === 'key' || Boolean(readWalletAuthSession());
+      if (isSignedIn) {
+        const isFreeQuota = code === 'quota_exhausted' || code === 'provisional_quota_exceeded';
         const isRateOrConcurrency = code === 'account_concurrency_exceeded' || code === 'account_request_rate_exceeded';
-        return {
-          kind: 'quota',
-          signedIn: true,
-          code,
-          msg: isRateOrConcurrency
-            ? 'Free-tier concurrency or rate limit reached. Wait a moment to retry, or add credits for higher concurrency and priority routing.'
-            : 'Daily 1M free quota used. Add credits from $9 (Starter Plan) or $19 (Builder Plan) to keep chatting with 100% spendable, non-expiring credits.',
-        };
+        const msg = isFreeQuota
+          ? 'Daily 1M free quota used. Add credits from $9 (Starter Plan) or $19 (Builder Plan) to keep chatting with 100% spendable, non-expiring credits.'
+          : (isRateOrConcurrency
+              ? 'Free-tier concurrency or rate limit reached. Wait a moment to retry, or add credits for higher concurrency and priority routing.'
+              : 'Rate or capacity limit reached. Wait a moment to retry, or open Billing to inspect your balance and capacity.');
+        return { kind: 'quota', signedIn: true, code, msg };
       }
       return { kind: 'quota', signedIn: false, code, msg: 'Quota used. Sign in with GitHub or a wallet to unlock the 1M/day free quota.' };
     }
@@ -887,6 +887,9 @@
     const restored = new URLSearchParams(ret.query || '');
     if (ret.view && !restored.get('view')) restored.set('view', ret.view);
     if (ret.plan && !restored.get('plan')) restored.set('plan', ret.plan);
+    for (const [k, v] of bootSearchParams) {
+      if (!restored.has(k)) restored.set(k, v);
+    }
     restored.set('auth', bootAuthParam);
     const qs = restored.toString();
     history.replaceState({}, '', qs ? `${location.pathname}?${qs}` : location.pathname);
@@ -1386,15 +1389,11 @@
     const welcomeNoteEl = stream.querySelector('[data-welcome-pool-note]');
     const focus = summary.focus && Number(summary.focus.totalSlots) > 0 ? summary.focus : null;
     if (!summary.available || (!focus && summary.totalSlots <= 0)) {
-      if (poolSlotsEl) {
-        poolSlotsEl.textContent = '';
-        poolSlotsEl.hidden = true;
-        poolSlotsEl.classList.remove('is-busy');
-      }
-      if (welcomeNoteEl) {
-        welcomeNoteEl.innerHTML = '';
-        welcomeNoteEl.hidden = true;
-        welcomeNoteEl.classList.remove('is-busy');
+      for (const node of [poolSlotsEl, welcomeNoteEl]) {
+        if (!node) continue;
+        node.textContent = '';
+        node.hidden = true;
+        node.classList.remove('is-busy');
       }
       return;
     }
@@ -1794,10 +1793,10 @@
     const starters = document.createElement('div');
     starters.className = 'starters';
     starters.innerHTML = `
-      <button class="starter" type="button" data-starter="Explain how a stack buffer overflow overwrites a saved return address in a 64-bit C test program, with a minimal gdb check."><div class="lbl">Security</div><div class="body">Trace a 64-bit stack overflow and gdb offset check.</div></button>
-      <button class="starter" type="button" data-starter="Driving from Malibu to Hearst Castle at 55 mph: how long is the trip? Use tools if helpful." data-mode="agent"><div class="lbl">Agent</div><div class="body">Plan a coastal drive with tools: distance, time, stops.</div></button>
-      <button class="starter" type="button" data-starter="Compare the CYP2D6 metabolism risks and receptor affinities of tramadol versus tapentadol."><div class="lbl">Pharmacology</div><div class="body">Compare tramadol and tapentadol CYP2D6 kinetics.</div></button>
-      <button class="starter" type="button" data-starter="Write a tense 90-word opening scene on a fogged Pacific pier between a harbour inspector and a smuggler."><div class="lbl">Fiction</div><div class="body">Draft a noir scene on a fogged Pacific pier.</div></button>`;
+      <button class="starter" type="button" data-starter="Write me a postcard from Zuma at golden hour."><div class="lbl">Postcard</div><div class="body">Write me a postcard from Zuma at golden hour.</div></button>
+      <button class="starter" type="button" data-starter="Driving from Malibu to Hearst Castle at 55 mph — how long is the trip? Use tools if helpful." data-mode="agent"><div class="lbl">Agent</div><div class="body">Plan a coastal drive with tools — distance, time, stops.</div></button>
+      <button class="starter" type="button" data-starter="Summarize the case for on-device inference in three bullets a fund analyst would forward."><div class="lbl">Summarize</div><div class="body">Summarize on-device inference in three bullets.</div></button>
+      <button class="starter" type="button" data-starter="A three-day PCH itinerary from Santa Monica to Hearst Castle. Stops only — no fluff."><div class="lbl">Itinerary</div><div class="body">A three-day PCH itinerary, stops only.</div></button>`;
     stream.appendChild(starters);
     starters.querySelectorAll('[data-starter]').forEach((b) => {
       b.addEventListener('click', () => {
@@ -2135,7 +2134,7 @@
       const { kind, msg } = errInfo;
       textEl.innerHTML = '';
       if (kind === 'quota') {
-        if (errInfo.signedIn || authMode() === 'key') {
+        if (errInfo.signedIn || authMode() === 'key' || Boolean(readWalletAuthSession())) {
           textEl.innerHTML = renderQuotaExhaustedCtaHtml({ msg, code: errInfo.code });
           textEl.querySelector('[data-quota-balance-link]')?.addEventListener('click', (ev) => {
             ev.preventDefault();

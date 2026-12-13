@@ -241,7 +241,7 @@ print("payload:    ", json.loads(resp.choices[0].message.content))
 
 ## Model fallback array and X-Malibu-Sort
 
-Pass an ordered `models` list (`1` to `5` IDs) in `extra_body` to fail over cleanly between candidates before any response headers, stream chunks, or charges commit, and add `X-Malibu-Sort` (`latency`, `throughput`, `price`, or `privacy`) to rank candidate nodes:
+Pass `models` (`1` to `5` IDs) in `extra_body` for pre-stream failover before headers, bytes, or charges commit, and `X-Malibu-Sort` (`latency`, `throughput`, `price`, `privacy`) to rank candidate nodes:
 
 ```python theme={null}
 resp = client.chat.completions.create(
@@ -252,7 +252,7 @@ resp = client.chat.completions.create(
 )
 ```
 
-TypeScript (`openai` v4+):
+TypeScript:
 
 ```typescript theme={null}
 const resp = await client.chat.completions.create(
@@ -266,11 +266,9 @@ const resp = await client.chat.completions.create(
 );
 ```
 
-Rules to keep in mind:
-* `models` is evaluated in list order by default, or reordered by `X-Malibu-Sort` (`latency`, `throughput`, `price`) when set. Once response bytes or headers flush, streaming continues on that candidate; retry only happens pre-stream when a candidate returns busy/unavailable or provider errors.
-* Requests carrying `Idempotency-Key` or a caller-supplied UUID `X-Request-ID` execute against the first resolved candidate only without secondary fallback attempts.
-* `X-Malibu-Sort` accepts `latency`, `throughput`, `price`, or `privacy` (case-insensitive). Unknown values fail closed with `400 invalid_sort_header`.
-* `X-Malibu-Sort: privacy` restricts routing strictly to attested Intel TDX or NVIDIA TEE endpoints (for example `["deepseek-v4.1-flash-uncensored-tee", "qwen3.8-27b"]`) and returns `400 privacy_mode_unsatisfied` instead of spilling to non-TEE nodes.
+* Evaluated in list order by default, or sorted by `X-Malibu-Sort`. Once stream bytes flush, execution continues on that candidate.
+* Requests carrying `Idempotency-Key` or a caller-supplied UUID `X-Request-ID` run on the first resolved candidate only.
+* Invalid `X-Malibu-Sort` values return `400 invalid_sort_header`. `privacy` restricts to Intel TDX / NVIDIA TEE routes (`["deepseek-v4.1-flash-uncensored-tee", "qwen3.8-27b"]`) and returns `400 privacy_mode_unsatisfied` otherwise.
 
 ## Header reference
 

@@ -226,7 +226,8 @@ test('first-call quickstart and key smoke test use a free Apple Silicon pool mod
     assert.equal(FORBIDDEN_SUPPLIER.test(paidSnippet), false, `forbidden term in ${snippet.id} paid tier`);
     assert.equal(/[—–]/.test(paidSnippet), false, `em/en dash in ${snippet.id} paid tier`);
   }
-  assert.ok(renderAgentSnippet('claude-code', { tier: 'paid' }).includes('ANTHROPIC_MODEL="claude-sonnet-5.5"'));
+  assert.ok(renderAgentSnippet('claude-code', { tier: 'paid' }).includes(`ANTHROPIC_MODEL="${CANONICAL_SNIPPET_MODELS.claudeCode}"`));
+  assert.ok(renderAgentSnippet('claude-code', { tier: 'paid' }).includes(`ANTHROPIC_SMALL_FAST_MODEL="${FREE_QUICKSTART_MODEL}"`));
   assert.ok(renderAgentSnippet('codex-cli', { tier: 'paid' }).includes('codex -m "gpt-6.2-astra"'));
 
   const paidNote = AGENT_SNIPPETS.find((s) => s.id === 'curl-free')?.paidNote || '';
@@ -249,8 +250,12 @@ test('signed-in 429 chat quota recovery renders Billing/Plans CTAs without loopi
   const concurrencyCta = renderQuotaExhaustedCtaHtml({ code: 'account_concurrency_exceeded' });
   assert.ok(concurrencyCta.includes('Free-tier concurrency or rate limit reached'));
 
+  const generic429Cta = renderQuotaExhaustedCtaHtml({ code: 'provider_rate_limit' });
+  assert.ok(generic429Cta.includes('Rate or capacity limit reached'));
+  assert.equal(generic429Cta.includes('Daily 1M free quota reached'), false);
+
   const consoleHtml = await readFile(new URL('../console/index.html', import.meta.url), 'utf8');
-  assert.match(consoleHtml, /if \(errInfo\.signedIn \|\| authMode\(\) === 'key'\)\s*\{[\s\S]*renderQuotaExhaustedCtaHtml/);
+  assert.match(consoleHtml, /if \(errInfo\.signedIn \|\| authMode\(\) === 'key' \|\| Boolean\(readWalletAuthSession\(\)\)\)\s*\{[\s\S]*renderQuotaExhaustedCtaHtml/);
 });
 
 test('fallback models array and X-Malibu-Sort presets and pool slot status render cleanly', async () => {
