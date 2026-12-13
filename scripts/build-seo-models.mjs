@@ -33,6 +33,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://malibu.tech';
 const MIN_CATALOG_COUNT = 15;
 const MAX_LLMS_FULL_BYTES = 100 * 1024;
+const PUBLIC_PLAN_NAMES = new Set(['Starter Plan', 'Builder Plan', 'Pro Plan', 'Max Plan']);
 // Align static SEO model pages and llms-full.txt with docs/operations/model-catalog.mdx.
 export const SEO_EXCLUDED_MODEL_RE = DOCS_EXCLUDED_TERM;
 
@@ -412,7 +413,11 @@ export function renderModelPageHtml(shellHtml, item, allItems) {
     ? `<meta name="robots" content="noindex, follow" />\n  <link rel="canonical" href="${escapeHtml(item.canonicalUrl)}" />\n  ${jsonLdScripts}`
     : `<link rel="canonical" href="${escapeHtml(item.canonicalUrl)}" />\n  <link rel="alternate" type="text/markdown" href="${escapeHtml(item.markdownUrl)}" />\n  <meta property="og:url" content="${escapeHtml(item.canonicalUrl)}" />\n  <meta property="og:title" content="${escapeHtml(title)}" />\n  <meta property="og:description" content="${escapeHtml(description)}" />\n  <meta name="twitter:title" content="${escapeHtml(title)}" />\n  <meta name="twitter:description" content="${escapeHtml(description)}" />\n  ${jsonLdScripts}`;
 
-  let html = shellHtml;
+  let html = shellHtml
+    .replace(/<link\s+rel="canonical"[^>]*>\s*/gi, '')
+    .replace(/<link\s+rel="alternate"\s+type="text\/markdown"[^>]*>\s*/gi, '')
+    .replace(/<meta\s+property="og:(?:url|title|description)"[^>]*>\s*/gi, '')
+    .replace(/<meta\s+name="twitter:(?:title|description)"[^>]*>\s*/gi, '');
   const titleHtml = `<title>${escapeHtml(title)}</title>`;
   const descHtml = `<meta name="description" content="${escapeHtml(description)}" />`;
   const rootHtml = `<div data-model-detail-root data-prerendered="true" aria-live="polite">\n${renderModelBodyHtml(item, allItems)}\n  </div>\n`;
@@ -423,7 +428,15 @@ export function renderModelPageHtml(shellHtml, item, allItems) {
   html = html.replace(/<div\s+data-model-detail-root[^>]*>[\s\S]*?<\/div>\s*(?=<\/main>)/, rootHtml);
 
   const canonicalTag = `<link rel="canonical" href="${escapeHtml(item.canonicalUrl)}" />`;
-  if (!html.includes('data-prerendered="true"') || !html.includes(canonicalTag) || !html.includes(titleHtml)) {
+  const canonicalCount = (html.match(/<link\s+rel="canonical"/gi) || []).length;
+  const ogTitleCount = (html.match(/<meta\s+property="og:title"/gi) || []).length;
+  if (
+    !html.includes('data-prerendered="true"')
+    || !html.includes(canonicalTag)
+    || !html.includes(titleHtml)
+    || canonicalCount !== 1
+    || ogTitleCount > 1
+  ) {
     throw new Error(`renderModelPageHtml post-condition failed for ${item.slug}: shell markup did not match expected slots`);
   }
   if (!item.noindex && /<meta\s+name="robots"\s+content="[^"]*noindex/i.test(html)) {
@@ -526,7 +539,9 @@ export function renderLlmsFullTxt(models, generatedAt = new Date().toISOString()
     '',
     '## Malibu Plans (30-Day Member Rates)',
     '100% of each Base USDC plan deposit stays spendable as non-expiring universal credits across all Malibu models.',
-    ...WHOLESALE_TIERS.map((t) => `- **${t.name}** ($${t.priceUsd} / 30d): ${t.summary}`),
+    ...WHOLESALE_TIERS
+      .filter((t) => PUBLIC_PLAN_NAMES.has(t.name))
+      .map((t) => `- **${t.name}** ($${t.priceUsd} / 30d): ${t.summary}`),
     '',
     `## Active Models (${active.length})`,
     '',

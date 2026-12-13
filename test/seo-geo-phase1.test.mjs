@@ -111,6 +111,17 @@ test('renderModelPageHtml injects canonical, markdown alternate, escaped JSON-LD
   assert.doesNotMatch(offHtml, /type="text\/markdown"/);
   assert.throws(() => renderModelPageHtml('<html><body>broken shell</body></html>', liveItem, models), /post-condition failed/);
 
+  // Stripping existing canonical/OG/Twitter tags prevents duplicate head tags if shell gains them.
+  const shellWithExistingMeta = shellHtml.replace(
+    '<title>',
+    '<link rel="canonical" href="https://malibu.tech/old/" />\n  <meta property="og:title" content="Old" />\n  <meta property="og:url" content="https://malibu.tech/old/" />\n  <meta name="twitter:title" content="Old" />\n  <title>',
+  );
+  const dedupedHtml = renderModelPageHtml(shellWithExistingMeta, liveItem, models);
+  assert.equal((dedupedHtml.match(/<link\s+rel="canonical"/gi) || []).length, 1);
+  assert.equal((dedupedHtml.match(/<meta\s+property="og:title"/gi) || []).length, 1);
+  assert.equal((dedupedHtml.match(/<meta\s+property="og:url"/gi) || []).length, 1);
+  assert.equal((dedupedHtml.match(/<meta\s+name="twitter:title"/gi) || []).length, 1);
+
   const md = renderModelMarkdown({ ...liveItem, name: 'Test "Quoted" Model' }, '2026-12-13T00:00:00.000Z');
   assert.match(md, /^---\ntitle: "Test \\"Quoted\\" Model/);
   assert.match(md, /canonical: https:\/\/malibu\.tech\/models\/deepseek-v4\.1-flash-uncensored\//);
@@ -126,6 +137,7 @@ test('renderLlmsFullTxt stays under 100 KB and excludes forbidden terms', () => 
   assert.match(txt, /https:\/\/malibu\.tech\/pricing-index\.json/);
   assert.match(txt, /https:\/\/malibu\.tech\/model-health\.json/);
   assert.match(txt, /deepseek-v4\.1-flash-uncensored/);
+  assert.match(txt, /Starter Plan.*Builder Plan.*Pro Plan.*Max Plan/s);
   assert.doesNotMatch(txt, /Wholesale Pass|streamvc|\bvenice\b/i);
 
   // Verify line-safe UTF-8 byte truncation when catalog exceeds 100 KB
