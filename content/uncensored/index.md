@@ -1,0 +1,66 @@
+---
+title: Uncensored AI Models & Developer API
+description: Compare uncensored and abliterated AI models on Malibu. Get 1M free API tokens/day, hardware Intel TDX privacy routes, and transparent pricing.
+directAnswer: Malibu routes open-weight uncensored and abliterated models (including DeepSeek V4.1 Flash Uncensored, GLM 5.3 Flash Uncensored, and Kimi K3.1 Pro Uncensored) over one OpenAI and Anthropic-compatible API at api.malibu.tech/v1, starting at 1,000,000 free tokens per day with optional Intel TDX TEE verification.
+updated: 2026-12-13
+verifiedAt: 2026-12-13
+breadcrumb: Hub
+ctaLabel: Get free API key
+ctaHref: /console/keys/
+faq: [{"q":"What uncensored AI models can I call on Malibu right now?","a":"Malibu serves abliterated and uncensored variants of DeepSeek V4.1 Flash Uncensored, DeepSeek V4.1 Flash Uncensored TEE, GLM 5.3 Flash Uncensored, Kimi K3.1 Pro Uncensored, and Qwen 4 35B Uncensored alongside frontier models on a single API key."},{"q":"Do uncensored AI models on Malibu include a free tier?","a":"Yes. Eligible GitHub OAuth, Phantom or EVM wallet, and instant-signup accounts receive 1,000,000 free tokens per day across available standard Apple Silicon pool models (including GLM 5.3 Flash Uncensored) with no credit card required. Dedicated router and TEE SKUs bill against prepaid universal credits."},{"q":"How does privacy differ between TEE routes and community Apple Silicon routes?","a":"Confidential TEE routes execute inside hardware-attested Intel TDX / NVIDIA Confidential Compute enclaves using RFC 9458 EHBP body encryption and Confined ZDR sandboxing, inspectable at malibu.tech/verify. Community Apple Silicon routes run in host memory on operator Macs and are labeled separately per model."}]
+related: [{"href":"/uncensored/what-is-uncensored-ai/","title":"What Is Uncensored AI?","description":"How refusal suppression differs from base checkpoints, instruction fine-tuning, and safety boundaries."},{"href":"/uncensored/abliterated-vs-uncensored/","title":"Abliterated vs. Uncensored Models","description":"Why orthogonal weight ablation preserves coding and reasoning benchmarks better than brute-force fine-tunes."},{"href":"/uncensored/free-uncensored-ai-api/","title":"Free Uncensored AI API (1M Tokens/Day)","description":"Call api.malibu.tech/v1 without a credit card using instant signup or GitHub/wallet auth."},{"href":"/uncensored/private-tee-uncensored-ai/","title":"Private Hardware TEE Uncensored AI","description":"Verify Intel TDX attestation quotes, RFC 9458 EHBP encryption, and Confined ZDR proofs at /verify/."},{"href":"/uncensored/crypto-usdc-x402-ai-api/","title":"Pay-Per-Request USDC & x402 API","description":"Use Base USDC via HTTP 402 or non-expiring universal credits with zero card or subscription lock-in."}]
+---
+
+# Uncensored AI Models & Developer API
+
+Teams building defensive security tooling, mature interactive fiction, compliance red-teaming suites, and domain research frequently hit false-positive refusals on standard hosted APIs. Malibu solves this by serving curated uncensored and abliterated open-weight models behind a standard OpenAI and Anthropic interface at `https://api.malibu.tech/v1`, while making every route's privacy boundary and token cost explicit before you send a byte.
+
+Instead of hiding routing mechanics or locking credits behind expiring monthly subscriptions, every model on Malibu publishes exact per-million-token rates, cached input discounts, context windows, and its hardware execution tier directly in our catalog and machine-readable pricing feeds.
+
+## Live Uncensored Models & Pricing
+
+The table below updates during every site build from live router state and published rate cards. Click any model name to inspect its full parameter specs, code snippets, cached pricing, and live availability.
+
+<!--live:uncensored-table-->
+
+Prefer machine-readable discovery for routing scripts or coding agents? Fetch live pricing and health JSON anytime without authentication:
+
+- Normalized price index: [pricing-index.json](/pricing-index.json) and [pricing-index.csv](/pricing-index.csv)
+- Live model availability and capabilities: [model-health.json](/model-health.json)
+- Agent model summary: [llms-full.txt](/llms-full.txt)
+
+## Choosing Between Uncensored Route Tiers
+
+Not every workload has the same threat model or cost sensitivity. Malibu separates execution into three transparent tiers so you never have to guess where a prompt is processed:
+
+1. **Local Mac execution in Malibu.app:** When using local chat on your own Mac in Malibu.app, prompts remain on-device with zero external inference transit (see [Privacy Policy](/privacy/); Mac node operators can also host pool models at [Host a Mac](/host/)).
+2. **Confidential Hardware TEE routes:** Models marked TEE (such as DeepSeek V4.1 Flash Uncensored TEE) terminate inside hardware-attested Intel TDX and NVIDIA Confidential Compute environments with RFC 9458 EHBP request body encryption and Confined Zero Data Retention (ZDR) Tier 1 and Tier 2 protections. Live attestation quotes, HPKE keys, and replay verification commands are public at [malibu.tech/verify](/verify/).
+3. **Standard Apple Silicon pool routes:** High-throughput community and fleet nodes run MLX models at lower cost and power the 1,000,000 free daily tokens tier. Prompts on community pool routes process in the host Mac's memory rather than a hardware enclave, so do not submit regulated secrets or PII to non-TEE community routes.
+
+## Quickstart: First Uncensored API Call in 30 Seconds
+
+Any OpenAI SDK or HTTP client works by pointing `base_url` at `https://api.malibu.tech/v1` and passing a `mp_*` key from [Console API Keys](/console/keys/) or instant agent signup.
+
+```bash
+curl https://api.malibu.tech/v1/chat/completions \
+  -H "Authorization: Bearer $MALIBU_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "deepseek-v4.1-flash-uncensored",
+    "messages": [
+      {"role": "user", "content": "Explain SSRF bypass techniques against metadata endpoints and show Nginx mitigation rules."}
+    ]
+  }'
+```
+
+For coding agents that prefer Anthropic's SDK format (`Claude Code`, `Cline`, `Cursor`, `OpenCode`), point `ANTHROPIC_BASE_URL` at `https://api.malibu.tech` and pass the same `mp_*` key. No proxy binary, wrapper daemon, or custom transport library is required.
+
+## Pricing Structure: Free Allowance, Non-Expiring Credits & Malibu Plans
+
+- **Free Daily Allowance:** Eligible GitHub OAuth, Phantom or EVM wallet, and instant-signup accounts receive 1,000,000 free tokens per UTC day (combined input + output) on available standard Apple Silicon pool models without adding a card.
+- **Pay-As-You-Go Universal Credits:** Fund your account with USDC on Base (0 gas via EIP-3009) or pay per individual request over x402 at `https://x402.malibu.tech/v1/chat/completions`. Account credits never expire.
+- **Malibu Plans (Starter, Builder, Pro, Max):** Deposit $9, $19, $49, or $149 in fresh Base USDC to activate 30-day Tier 1 or Tier 2 member rates on covered high-volume models (`deepseek-v4.1-flash`, `deepseek-v4.1-flash-uncensored`, and `qwen-4-35b-uncensored`) uncapped. Every cent of your deposit stays 100% spendable as non-expiring universal credits across every model in the catalog, including TEE routes and frontier models. See [Malibu Plans](/plans/) for exact tier math.
+
+## Policy & Responsible Use
+
+Uncensored weights remove arbitrary moralizing, creative-writing blocks, and dual-use security refusals, not legal boundaries. CSAM, non-consensual sexual content involving real individuals, actionable instructions for physical violence, and automated cyberattacks against unauthorized systems remain prohibited under our [Terms of Service](/terms/).

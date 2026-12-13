@@ -231,6 +231,7 @@ export default defineConfig({
         'network-flop': resolve(__dirname, 'network/flop/index.html'),
         models: resolve(__dirname, 'models/index.html'),
         modelDetail: resolve(__dirname, 'models/detail/index.html'),
+        uncensoredShell: resolve(__dirname, 'uncensored/shell/index.html'),
         privacy: resolve(__dirname, 'privacy/index.html'),
         terms: resolve(__dirname, 'terms/index.html'),
         verify: resolve(__dirname, 'verify/index.html'),
