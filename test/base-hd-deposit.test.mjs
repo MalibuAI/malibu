@@ -8,6 +8,9 @@ import {
   BASE_DEFAULT_MIN_CONFIRMATIONS,
   BASE_DEFAULT_MIN_DEPOSIT_USD,
   BASE_USDC_CONTRACT,
+  DEPOSIT_RAIL_BASE,
+  buildBaseDepositIntentPayload,
+  buildBaseDepositTxFields,
   formatBaseDepositHint,
   getBaseHDMeta,
   isBaseHDRailEnabled,
@@ -126,14 +129,30 @@ test('formatBaseDepositHint omits unique decimal tag in dedicated HD mode and pr
 });
 
 test('console/api.js and console/views/balance.js wire dedicated Base HD address mode without breaking legacy', () => {
+  const dedicatedPayload = buildBaseDepositIntentPayload({ rail: DEPOSIT_RAIL_BASE, mode: 'address', omitAmount: true });
+  assert.deepEqual(dedicatedPayload, { mode: 'address' });
+  assert.equal('amount' in dedicatedPayload, false);
+
+  const legacyPayload = buildBaseDepositIntentPayload({ mode: 'address' });
+  assert.deepEqual(legacyPayload, { mode: 'address', amount: '10' });
+
+  const sampleHash = '0x' + 'a'.repeat(64);
+  const hashOnlyTxPayload = buildBaseDepositTxFields({ intentId: '', txHash: sampleHash });
+  assert.deepEqual(hashOnlyTxPayload, { tx_hash: sampleHash });
+  assert.equal('intent_id' in hashOnlyTxPayload, false);
+
+  const legacyTxPayload = buildBaseDepositTxFields({ intentId: 'intent_1', txHash: sampleHash });
+  assert.deepEqual(legacyTxPayload, { intent_id: 'intent_1', tx_hash: sampleHash });
+
   const apiSrc = fs.readFileSync(path.join(rootDir, 'console/api.js'), 'utf8');
-  assert.match(apiSrc, /\.\.\.\(!omitAmount \? \{ amount: String\(amount \|\| '10'\) \} : \{\}\)/);
-  assert.match(apiSrc, /\.\.\.\(intentId \? \{ intent_id: intentId \} : \{\}\)/);
+  assert.match(apiSrc, /buildBaseDepositIntentPayload/);
+  assert.match(apiSrc, /buildBaseDepositTxFields/);
 
   const balSrc = fs.readFileSync(path.join(rootDir, 'console/views/balance.js'), 'utf8');
   assert.match(balSrc, /isBaseHDRailEnabled\(lastBalance\)/);
   assert.match(balSrc, /rail: DEPOSIT_RAIL_BASE, mode: 'address', omitAmount: true/);
   assert.match(balSrc, /intentId: useDedicated \? '' : \(activeAddressIntent\?\.id \|\| ''\)/);
+  assert.match(balSrc, /baseIntentAttempted/);
   assert.match(balSrc, /paintBaseDepositAddressBox/);
 
   const apiKeyDoc = fs.readFileSync(path.join(rootDir, 'docs/getting-started/api-key.mdx'), 'utf8');

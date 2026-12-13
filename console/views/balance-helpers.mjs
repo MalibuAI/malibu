@@ -138,6 +138,35 @@ export function formatBaseDepositHint(balance, intent = null, escFn = escapeBala
   };
 }
 
+export function buildBaseDepositIntentPayload({
+  rail = DEPOSIT_RAIL_BASE,
+  mode = 'address',
+  senderAddress = '',
+  amount = '10',
+  omitAmount = false,
+  senderSignature = '',
+  tsUtc = 0,
+} = {}) {
+  const normalizedRail = String(rail || DEPOSIT_RAIL_BASE).trim().toLowerCase();
+  return {
+    ...(normalizedRail && normalizedRail !== DEPOSIT_RAIL_BASE ? { rail: normalizedRail } : {}),
+    mode,
+    ...(senderAddress ? { sender_address: senderAddress } : {}),
+    ...(!omitAmount ? { amount: String(amount || '10') } : {}),
+    ...(senderSignature ? { sender_signature: senderSignature } : {}),
+    ...(tsUtc ? { ts_utc: Number(tsUtc) } : {}),
+  };
+}
+
+export function buildBaseDepositTxFields({ intentId = '', txHash, signature = '', tsUtc = 0 } = {}) {
+  return {
+    ...(intentId ? { intent_id: intentId } : {}),
+    tx_hash: txHash,
+    ...(signature ? { signature } : {}),
+    ...(tsUtc ? { ts_utc: Number(tsUtc) } : {}),
+  };
+}
+
 export function isTronRailEnabled(balance) {
   if (!balance || typeof balance !== 'object') return false;
   if (Array.isArray(balance.deposit_rails) && balance.deposit_rails.includes(DEPOSIT_RAIL_TRON)) {

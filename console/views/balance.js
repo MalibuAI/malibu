@@ -819,7 +819,12 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
 
     el('x402-pay').hidden = !b.payments_open;
     paintBaseDepositAddressBox(b, activeAddressIntent);
-    if (el('ack-base')?.checked && isBaseHDRailEnabled(b) && !resolveBaseDepositAddressDisplay(b, activeAddressIntent).ready) {
+    if (
+      el('ack-base')?.checked
+      && isBaseHDRailEnabled(b)
+      && !baseIntentAttempted
+      && !resolveBaseDepositAddressDisplay(b, activeAddressIntent).ready
+    ) {
       ensureBaseAddressIntent();
     }
 
@@ -928,6 +933,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   }
 
   let baseIntentLoading = false;
+  let baseIntentAttempted = false;
 
   function paintBaseDepositAddressBox(balance = lastBalance, intent = activeAddressIntent) {
     const view = resolveBaseDepositAddressDisplay(balance, intent);
@@ -985,6 +991,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     }
     if (baseIntentLoading) return activeAddressIntent;
     baseIntentLoading = true;
+    baseIntentAttempted = true;
     try {
       const useDedicated = isBaseHDRailEnabled(lastBalance);
       paintBaseDepositAddressBox(lastBalance, activeAddressIntent);
@@ -1423,6 +1430,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     const checked = e.target.checked;
     el('deposit-box').hidden = !checked;
     if (!checked) return;
+    baseIntentAttempted = false;
     await ensureBaseAddressIntent();
   });
 
