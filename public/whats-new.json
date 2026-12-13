@@ -2,6 +2,50 @@
   "schema_version": 1,
   "items": [
     {
+      "id": "instant-uncensored-demo-2026-12-13",
+      "kind": "feature",
+      "date": "2026-12-13",
+      "title": "Zero-signup uncensored demo chat is live",
+      "summary": "Try GLM 5.3 Flash Uncensored directly at malibu.tech/uncensored before creating an API key, with 1M free tokens/day once signed in.",
+      "badge": "NEW",
+      "pill": "No signup",
+      "cta": "Try Uncensored",
+      "href": "/uncensored/"
+    },
+    {
+      "id": "models-fallback-sort-2026-12-13",
+      "kind": "feature",
+      "date": "2026-12-13",
+      "title": "Cross-model fallback arrays & X-Malibu-Sort routing",
+      "summary": "Pass a models array for automatic failover across models and steer requests with X-Malibu-Sort (latency, throughput, price, or privacy).",
+      "badge": "NEW",
+      "pill": "Drop-in API",
+      "cta": "Read Docs",
+      "href": "/docs"
+    },
+    {
+      "id": "video-image-studio-2026-12-13",
+      "kind": "feature",
+      "date": "2026-12-13",
+      "title": "Video Studio and Image & Video Generation APIs",
+      "summary": "Generate images and videos in Console or via /v1/images/generations and /v1/videos with Seedance 2.5, Kling v3, Wan 3.0, and Nano Banana.",
+      "badge": "NEW",
+      "pill": "Image & Video",
+      "cta": "Open Console",
+      "href": "/console/"
+    },
+    {
+      "id": "sdk-verify-proof-2026-12-13",
+      "kind": "feature",
+      "date": "2026-12-13",
+      "title": "One-command Intel TDX proof with npx @malibu-ai/sdk verify",
+      "summary": "Verify live hardware-attested Intel TDX quotes, measured compose hashes, and signed receipts directly from your terminal.",
+      "badge": "UPGRADE",
+      "pill": "Intel TDX",
+      "cta": "Verify TEE",
+      "href": "/verify/"
+    },
+    {
       "id": "deepseek-v41-flash-plans-2026-12-09",
       "kind": "feature",
       "date": "2026-12-09",
