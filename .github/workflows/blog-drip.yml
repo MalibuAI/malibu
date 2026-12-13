@@ -219,6 +219,8 @@ jobs:
 
           SLUG=$(node -e "process.stdout.write(String(require('./.drip/result.json').slug||''))")
           TITLE=$(node -e "process.stdout.write(String(require('./.drip/result.json').title||'Untitled draft'))")
+          RESULT_TYPE=$(node -e "process.stdout.write(String(require('./.drip/result.json').content_type||'blog'))")
+          [ "$RESULT_TYPE" = "$CONTENT_TYPE" ] || { echo "result.json content_type '${RESULT_TYPE}' != '${CONTENT_TYPE}'" >&2; exit 1; }
           [ -n "$SLUG" ] || { echo "action=post but no slug" >&2; exit 1; }
 
           BRANCH="${CONTENT_TYPE}-drip/${SLUG}-${GITHUB_RUN_ID}"
@@ -226,19 +228,24 @@ jobs:
             || { echo "slug '${SLUG}' yields an invalid branch name" >&2; exit 1; }
 
           # Strict path isolation: fail closed if the model modified anything outside the mode's allowlist.
-          CHANGED_FILES=$(git status --porcelain=v1 --untracked-files=all | awk '{print $NF}')
-          for changed in $CHANGED_FILES; do
+          while IFS= read -r -d '' entry; do
+            status_code="${entry:0:2}"
+            changed="${entry:3}"
+            if [ "${status_code:0:1}" = "R" ] || [ "${status_code:1:1}" = "R" ]; then
+              echo "Unexpected rename in working tree: $changed" >&2
+              exit 1
+            fi
             case "$changed" in
               .drip/*|.drip) continue ;;
             esac
             if [ "$CONTENT_TYPE" = "blog" ]; then
-              echo "$changed" | grep -qE '^(blog/|public/blog/)' || { echo "Disallowed modified path for blog mode: $changed" >&2; exit 1; }
+              echo "$changed" | grep -qE '^(blog/(posts/[a-z0-9-]+\.md|[a-z0-9-]+/index\.html|index\.html|ideas\.md)$|public/blog/feed\.xml$)' || { echo "Disallowed modified path for blog mode: $changed" >&2; exit 1; }
             elif [ "$CONTENT_TYPE" = "uncensored" ]; then
               echo "$changed" | grep -qE '^content/uncensored/[a-z0-9-]+\.md$' || { echo "Disallowed modified path for uncensored mode: $changed" >&2; exit 1; }
             elif [ "$CONTENT_TYPE" = "guide" ]; then
               echo "$changed" | grep -qE '^(docs/guides/[a-z0-9-]+\.mdx$|docs/docs\.json$)' || { echo "Disallowed modified path for guide mode: $changed" >&2; exit 1; }
             fi
-          done
+          done < <(git status --porcelain=v1 -z --untracked-files=all)
 
           if [ "$CONTENT_TYPE" = "blog" ]; then
             [ -f "blog/posts/${SLUG}.md" ] || { echo "post file blog/posts/${SLUG}.md missing" >&2; exit 1; }

@@ -1,3 +1,4 @@
+import { FREE_DAILY_TOKENS, WHOLESALE_TIERS } from './plans-data.mjs';
 import { normalizeReferralSlug } from './referral-attribution.mjs';
 
 const SITE = 'https://malibu.tech';
@@ -25,16 +26,22 @@ export function buildAffiliateSeoSnippets(rawCode) {
   const refQuery = `?ref=${encodeURIComponent(handle)}`;
   const uncensoredUrl = `${SITE}/uncensored/${refQuery}`;
   const modelsUrl = `${SITE}/models/${refQuery}`;
+  const plansUrl = `${SITE}/plans/${refQuery}`;
+  const verifyUrl = `${SITE}/verify/`;
   const pricingFeedUrl = `${SITE}/pricing-index.json`;
+  const freeQuotaFormatted = FREE_DAILY_TOKENS.toLocaleString('en-US');
+  const minPlanUsd = Math.min(...WHOLESALE_TIERS.map((t) => t.priceUsd));
+  const maxPlanUsd = Math.max(...WHOLESALE_TIERS.map((t) => t.priceUsd));
 
-  const htmlBadge = `<a href="${escapeAttrHtml(uncensoredUrl)}" target="_blank" rel="sponsored noopener noreferrer">Run Uncensored AI Models on Malibu (1M free tokens/day)</a>`;
+  const htmlBadge = `<a href="${escapeAttrHtml(uncensoredUrl)}" target="_blank" rel="sponsored noopener noreferrer">Run Uncensored AI Models on Malibu (${freeQuotaFormatted} free tokens/day)</a>`;
 
   const markdownSnippet = [
-    `Compare uncensored open-weight models and verified hardware TEE routes on [Malibu Uncensored AI](${uncensoredUrl}):`,
+    `Compare uncensored open-weight models and hardware TEE routes on [Malibu Uncensored AI](${uncensoredUrl}):`,
     '',
-    `- **Free daily API quota:** 1,000,000 tokens/day on eligible Apple Silicon pool models including [GLM 5.3 Flash Uncensored](${modelsUrl})`,
-    `- **DeepSeek V4.1 Flash Uncensored & TEE:** [$0.12/$0.48 per 1M PAYG, or $0.080/$0.420 on Builder Plan](${modelsUrl})`,
-    `- **Live price & health JSON:** [malibu.tech/pricing-index.json](${pricingFeedUrl})`,
+    `- **Free daily API quota:** ${freeQuotaFormatted} tokens/day on eligible Apple Silicon pool models including [GLM 5.3 Flash Uncensored](${modelsUrl})`,
+    `- **Dedicated uncensored & TEE routes (separate pricing):** [DeepSeek V4.1 Flash Uncensored and Intel TDX TEE routes](${modelsUrl}) ([inspect verification](${verifyUrl}))`,
+    `- **Malibu Plans ($${minPlanUsd} to $${maxPlanUsd}):** 100% spendable as non-expiring Base USDC universal credits ([compare plans](${plansUrl}))`,
+    `- **Live machine price feed:** [malibu.tech/pricing-index.json](${pricingFeedUrl})`,
   ].join('\n');
 
   return {
@@ -42,6 +49,7 @@ export function buildAffiliateSeoSnippets(rawCode) {
     isCustom: Boolean(cleanCode),
     uncensoredUrl,
     modelsUrl,
+    plansUrl,
     pricingFeedUrl,
     htmlBadge,
     markdownSnippet,
