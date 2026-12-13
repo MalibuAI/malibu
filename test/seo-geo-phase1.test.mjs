@@ -109,6 +109,7 @@ test('renderModelPageHtml injects canonical, markdown alternate, escaped JSON-LD
   const offHtml = renderModelPageHtml(shellHtml, offItem, models);
   assert.match(offHtml, /<meta name="robots" content="noindex, follow" \/>/);
   assert.doesNotMatch(offHtml, /type="text\/markdown"/);
+  assert.throws(() => renderModelPageHtml('<html><body>broken shell</body></html>', liveItem, models), /post-condition failed/);
 
   const md = renderModelMarkdown({ ...liveItem, name: 'Test "Quoted" Model' }, '2026-12-13T00:00:00.000Z');
   assert.match(md, /^---\ntitle: "Test \\"Quoted\\" Model/);
@@ -189,34 +190,33 @@ test('build-sitemaps writes sitemap index and excludes noindex models, refresh s
   }
 });
 
-test('api/pricing-index and api/model-health formatters emit valid JSON/CSV at full live parity and survive broken snapshots', async () => {
+test('api/pricing-index and api/model-health formatters emit valid JSON/CSV with excluded terms filtered and survive broken snapshots', async () => {
   const payload = formatPricingIndexPayload({
     catalog: SAMPLE_CATALOG,
     plans: WHOLESALE_TIERS,
     modelPageSlug,
     generatedAt: '2026-12-13T00:00:00.000Z',
   });
-  // Excludes 'default' and deduplicates slugs, while staying at parity with live served catalog models.
-  assert.equal(payload.models.length, 3);
-  assert.equal(payload.models[1].input_usd_per_mtok, 0.12);
-  assert.equal(payload.models[1].output_usd_per_mtok, 0.48);
-  assert.equal(payload.plans.length, 4);
+  assert.equal(payload.models.length, 2);
+  assert.equal(payload.models[0].input_usd_per_mtok, 0.12);
+  assert.equal(payload.models[0].output_usd_per_mtok, 0.48);
+  assert.deepEqual(payload.plans.map((p) => p.name), ['Starter Plan', 'Builder Plan', 'Pro Plan', 'Max Plan']);
   assert.equal(payload.plans[0].rate_tier, 'Tier 1 member rate');
 
   const csv = formatPricingIndexCsv(payload);
   assert.match(csv, /^id,slug,url,name,uncensored,tee,tier,status,input_usd_per_mtok/);
   assert.match(csv, /deepseek-v4\.1-flash-uncensored,deepseek-v4\.1-flash-uncensored,https:\/\/malibu\.tech\/models\/deepseek-v4\.1-flash-uncensored\//);
-  assert.doesNotMatch(csv, /^default,/m);
+  assert.doesNotMatch(csv, /venice|^default,/im);
 
   const health = formatModelHealthPayload({
     catalog: SAMPLE_CATALOG,
     modelPageSlug,
     generatedAt: '2026-12-13T00:00:00.000Z',
   });
-  assert.equal(health.models.length, 3);
-  assert.equal(health.models[1].available, true);
-  assert.equal(health.models[1].capabilities.tools, true);
-  assert.equal(health.models[2].available, false);
+  assert.equal(health.models.length, 2);
+  assert.equal(health.models[0].available, true);
+  assert.equal(health.models[0].capabilities.tools, true);
+  assert.equal(health.models[1].available, false);
 
   // Live feeds must still succeed even if fallback snapshot throws or is empty.
   const inputs = await loadCatalogInputs({

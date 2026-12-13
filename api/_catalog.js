@@ -1,4 +1,5 @@
 const API_ORIGIN = 'https://api.malibu.tech';
+const DOCS_EXCLUDED_TERM = /\b(venice)\b/i;
 
 function readSnapshotSafe() {
   try {
@@ -41,6 +42,7 @@ async function loadCatalogInputs({ readSnapshot = readSnapshotSafe, fetchJson = 
 
 module.exports = {
   API_ORIGIN,
+  DOCS_EXCLUDED_TERM,
   readSnapshotSafe,
   fetchJsonOrNull,
   loadCatalogInputs,

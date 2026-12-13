@@ -1,4 +1,4 @@
-const { API_ORIGIN, loadCatalogInputs } = require('./_catalog');
+const { API_ORIGIN, DOCS_EXCLUDED_TERM, loadCatalogInputs } = require('./_catalog');
 
 const SITE = 'https://malibu.tech';
 
@@ -7,6 +7,7 @@ function formatModelHealthPayload({ catalog, modelPageSlug, generatedAt = new Da
   const models = [];
   for (const item of Array.isArray(catalog) ? catalog : []) {
     if (!item || !item.id || item.id === 'default') continue;
+    if (DOCS_EXCLUDED_TERM.test(item.id) || DOCS_EXCLUDED_TERM.test(item.name || '')) continue;
     const slug = modelPageSlug(item.id);
     if (!slug || slug === 'detail' || seen.has(slug)) continue;
     seen.add(slug);

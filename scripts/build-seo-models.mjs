@@ -413,19 +413,22 @@ export function renderModelPageHtml(shellHtml, item, allItems) {
     : `<link rel="canonical" href="${escapeHtml(item.canonicalUrl)}" />\n  <link rel="alternate" type="text/markdown" href="${escapeHtml(item.markdownUrl)}" />\n  <meta property="og:url" content="${escapeHtml(item.canonicalUrl)}" />\n  <meta property="og:title" content="${escapeHtml(title)}" />\n  <meta property="og:description" content="${escapeHtml(description)}" />\n  <meta name="twitter:title" content="${escapeHtml(title)}" />\n  <meta name="twitter:description" content="${escapeHtml(description)}" />\n  ${jsonLdScripts}`;
 
   let html = shellHtml;
-  html = html.replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(title)}</title>`);
-  html = html.replace(
-    /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/,
-    `<meta name="description" content="${escapeHtml(description)}" />`,
-  );
-  html = html.replace(
-    /<meta\s+name="robots"\s+content="noindex,\s*follow"\s*\/?>/,
-    headBlock,
-  );
-  html = html.replace(
-    /<div\s+data-model-detail-root[^>]*>[\s\S]*?<\/div>\s*(?=<\/main>)/,
-    `<div data-model-detail-root data-prerendered="true" aria-live="polite">\n${renderModelBodyHtml(item, allItems)}\n  </div>\n`,
-  );
+  const titleHtml = `<title>${escapeHtml(title)}</title>`;
+  const descHtml = `<meta name="description" content="${escapeHtml(description)}" />`;
+  const rootHtml = `<div data-model-detail-root data-prerendered="true" aria-live="polite">\n${renderModelBodyHtml(item, allItems)}\n  </div>\n`;
+
+  html = html.replace(/<title>[\s\S]*?<\/title>/, titleHtml);
+  html = html.replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?>/, descHtml);
+  html = html.replace(/<meta\s+name="robots"\s+content="noindex,\s*follow"\s*\/?>/, headBlock);
+  html = html.replace(/<div\s+data-model-detail-root[^>]*>[\s\S]*?<\/div>\s*(?=<\/main>)/, rootHtml);
+
+  const canonicalTag = `<link rel="canonical" href="${escapeHtml(item.canonicalUrl)}" />`;
+  if (!html.includes('data-prerendered="true"') || !html.includes(canonicalTag) || !html.includes(titleHtml)) {
+    throw new Error(`renderModelPageHtml post-condition failed for ${item.slug}: shell markup did not match expected slots`);
+  }
+  if (!item.noindex && /<meta\s+name="robots"\s+content="[^"]*noindex/i.test(html)) {
+    throw new Error(`renderModelPageHtml post-condition failed for ${item.slug}: unexpected noindex meta retained`);
+  }
   return html;
 }
 

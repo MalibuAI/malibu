@@ -1,6 +1,7 @@
-const { API_ORIGIN, loadCatalogInputs } = require('./_catalog');
+const { API_ORIGIN, DOCS_EXCLUDED_TERM, loadCatalogInputs } = require('./_catalog');
 
 const SITE = 'https://malibu.tech';
+const PUBLIC_PLAN_NAMES = new Set(['Starter Plan', 'Builder Plan', 'Pro Plan', 'Max Plan']);
 
 function parseUsdNum(str) {
   if (!str) return null;
@@ -19,6 +20,7 @@ function formatPricingIndexPayload({ catalog, plans, modelPageSlug, generatedAt 
   const models = [];
   for (const item of Array.isArray(catalog) ? catalog : []) {
     if (!item || !item.id || item.id === 'default') continue;
+    if (DOCS_EXCLUDED_TERM.test(item.id) || DOCS_EXCLUDED_TERM.test(item.name || '')) continue;
     const slug = modelPageSlug(item.id);
     if (!slug || slug === 'detail' || seen.has(slug)) continue;
     seen.add(slug);
@@ -42,13 +44,15 @@ function formatPricingIndexPayload({ catalog, plans, modelPageSlug, generatedAt 
     generated_at: generatedAt,
     api_base_url: `${API_ORIGIN}/v1`,
     free_daily_tokens: 1000000,
-    plans: (Array.isArray(plans) ? plans : []).map((t) => ({
-      id: t.id,
-      name: t.name,
-      price_usd: t.priceUsd,
-      credits_usd: t.creditsUsd,
-      rate_tier: t.rateTierLabel || t.rateTier,
-    })),
+    plans: (Array.isArray(plans) ? plans : [])
+      .filter((t) => PUBLIC_PLAN_NAMES.has(t?.name))
+      .map((t) => ({
+        id: t.id,
+        name: t.name,
+        price_usd: t.priceUsd,
+        credits_usd: t.creditsUsd,
+        rate_tier: t.rateTierLabel || t.rateTier,
+      })),
     models,
   };
 }
