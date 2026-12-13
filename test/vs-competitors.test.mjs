@@ -55,8 +55,8 @@ test('quoted Malibu rates and plan tiers on new /vs/ pages match canonical plans
   const builder = WHOLESALE_TIERS.find((t) => t.id === 'builder');
   assert.equal(starter?.priceUsd, 9);
   assert.equal(builder?.priceUsd, 19);
-  assert.ok(starter.highlights.some((h) => h.includes('$0.095 / $0.440')));
-  assert.ok(builder.highlights.some((h) => h.includes('$0.080 / $0.420') && h.includes('$0.082 / $0.280')));
+  assert.ok(starter?.highlights?.some((h) => h.includes('$0.095 / $0.440')), 'Starter Plan $0.095 / $0.440 highlight missing');
+  assert.ok(builder?.highlights?.some((h) => h.includes('$0.080 / $0.420') && h.includes('$0.082 / $0.280')), 'Builder Plan highlights missing');
 
   const unrestrictableHtml = readFileSync(join(ROOT, 'vs', 'unrestrictable', 'index.html'), 'utf8');
   assert.match(unrestrictableHtml, /\$0\.096 \/ \$0\.320/);
