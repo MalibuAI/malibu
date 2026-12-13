@@ -1,5 +1,4 @@
 const API_ORIGIN = 'https://api.malibu.tech';
-const DOCS_EXCLUDED_TERM = /\b(venice)\b/i;
 
 async function fetchJsonOrNull(url, timeoutMs = 4500) {
   try {
@@ -19,7 +18,10 @@ async function loadCatalogInputs({ fetchJson = fetchJsonOrNull } = {}) {
     fetchJson(`${API_ORIGIN}/v1/models`),
   ]);
 
-  if (!routability || !routerStats || !rateCard || !liveModels) {
+  // Require rateCard plus live status/capabilities from routerStats or liveModels
+  // so transient failure on one non-critical feed (e.g. Apple Silicon routability)
+  // does not take down all GEO endpoints, while avoiding misleading all-off payloads.
+  if (!rateCard || (!routerStats && !liveModels)) {
     throw new Error('Required live catalog feed unavailable');
   }
 
@@ -28,7 +30,6 @@ async function loadCatalogInputs({ fetchJson = fetchJsonOrNull } = {}) {
 
 module.exports = {
   API_ORIGIN,
-  DOCS_EXCLUDED_TERM,
   fetchJsonOrNull,
   loadCatalogInputs,
 };

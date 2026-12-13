@@ -1,4 +1,4 @@
-const { API_ORIGIN, DOCS_EXCLUDED_TERM, loadCatalogInputs } = require('./_catalog');
+const { API_ORIGIN, loadCatalogInputs } = require('./_catalog');
 
 const SITE = 'https://malibu.tech';
 const PUBLIC_PLAN_NAMES = new Set(['Starter Plan', 'Builder Plan', 'Pro Plan', 'Max Plan']);
@@ -16,12 +16,18 @@ function csvCell(val) {
   return s;
 }
 
-function formatPricingIndexPayload({ catalog, plans, modelPageSlug, generatedAt = new Date().toISOString() }) {
+function formatPricingIndexPayload({
+  catalog,
+  plans,
+  modelPageSlug,
+  excludedRe = null,
+  generatedAt = new Date().toISOString(),
+}) {
   const seen = new Set();
   const models = [];
   for (const item of Array.isArray(catalog) ? catalog : []) {
     if (!item || !item.id || item.id === 'default') continue;
-    if (DOCS_EXCLUDED_TERM.test(item.id) || DOCS_EXCLUDED_TERM.test(item.name || '')) continue;
+    if (excludedRe && (excludedRe.test(item.id) || excludedRe.test(item.name || ''))) continue;
     const slug = modelPageSlug(item.id);
     if (!slug || slug === 'detail' || seen.has(slug)) continue;
     seen.add(slug);
@@ -116,13 +122,19 @@ async function handler(req, res) {
 
   try {
     const format = parseRequestedFormat(req);
-    const [{ buildPricingCatalog, modelPageSlug }, { WHOLESALE_TIERS }, inputs] = await Promise.all([
+    const [{ buildPricingCatalog, modelPageSlug }, { WHOLESALE_TIERS }, { DOCS_EXCLUDED_TERM }, inputs] = await Promise.all([
       import('../src/models-data.mjs'),
       import('../src/plans-data.mjs'),
+      import('../scripts/sync-verified-catalog.mjs'),
       loadCatalogInputs(),
     ]);
     const catalog = buildPricingCatalog(inputs);
-    const payload = formatPricingIndexPayload({ catalog, plans: WHOLESALE_TIERS, modelPageSlug });
+    const payload = formatPricingIndexPayload({
+      catalog,
+      plans: WHOLESALE_TIERS,
+      modelPageSlug,
+      excludedRe: DOCS_EXCLUDED_TERM,
+    });
 
     res.statusCode = 200;
     res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');

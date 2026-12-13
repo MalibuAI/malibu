@@ -1,13 +1,18 @@
-const { API_ORIGIN, DOCS_EXCLUDED_TERM, loadCatalogInputs } = require('./_catalog');
+const { API_ORIGIN, loadCatalogInputs } = require('./_catalog');
 
 const SITE = 'https://malibu.tech';
 
-function formatModelHealthPayload({ catalog, modelPageSlug, generatedAt = new Date().toISOString() }) {
+function formatModelHealthPayload({
+  catalog,
+  modelPageSlug,
+  excludedRe = null,
+  generatedAt = new Date().toISOString(),
+}) {
   const seen = new Set();
   const models = [];
   for (const item of Array.isArray(catalog) ? catalog : []) {
     if (!item || !item.id || item.id === 'default') continue;
-    if (DOCS_EXCLUDED_TERM.test(item.id) || DOCS_EXCLUDED_TERM.test(item.name || '')) continue;
+    if (excludedRe && (excludedRe.test(item.id) || excludedRe.test(item.name || ''))) continue;
     const slug = modelPageSlug(item.id);
     if (!slug || slug === 'detail' || seen.has(slug)) continue;
     seen.add(slug);
@@ -62,12 +67,17 @@ async function handler(req, res) {
   }
 
   try {
-    const [{ buildPricingCatalog, modelPageSlug }, inputs] = await Promise.all([
+    const [{ buildPricingCatalog, modelPageSlug }, { DOCS_EXCLUDED_TERM }, inputs] = await Promise.all([
       import('../src/models-data.mjs'),
+      import('../scripts/sync-verified-catalog.mjs'),
       loadCatalogInputs(),
     ]);
     const catalog = buildPricingCatalog(inputs);
-    const payload = formatModelHealthPayload({ catalog, modelPageSlug });
+    const payload = formatModelHealthPayload({
+      catalog,
+      modelPageSlug,
+      excludedRe: DOCS_EXCLUDED_TERM,
+    });
 
     res.statusCode = 200;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');

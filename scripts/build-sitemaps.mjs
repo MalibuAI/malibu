@@ -127,6 +127,9 @@ export function buildSitemapSets({ distDir, postsDir }) {
   }
 
   const docs = collectDocsRoutes(join(distDir, 'docs')).map((loc) => ({ loc }));
+  if (!docs.length) {
+    console.warn('build-sitemaps: warning: 0 docs routes discovered under dist/docs; sitemap-docs.xml omitted.');
+  }
 
   return {
     'sitemap-core.xml': core,

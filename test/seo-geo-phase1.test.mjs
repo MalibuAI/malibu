@@ -15,6 +15,7 @@ import { writeSitemaps } from '../scripts/build-sitemaps.mjs';
 import { buildPricingCatalog, findCatalogItemBySlug, modelPageSlug } from '../src/models-data.mjs';
 import { extractRequestedSlug } from '../src/model-detail.mjs';
 import { WHOLESALE_TIERS } from '../src/plans-data.mjs';
+import { DOCS_EXCLUDED_TERM } from '../scripts/sync-verified-catalog.mjs';
 
 const require = createRequire(import.meta.url);
 const {
@@ -210,6 +211,7 @@ test('api/pricing-index and api/model-health formatters emit valid JSON/CSV with
     catalog: SAMPLE_CATALOG,
     plans: WHOLESALE_TIERS,
     modelPageSlug,
+    excludedRe: DOCS_EXCLUDED_TERM,
     generatedAt: '2026-12-13T00:00:00.000Z',
   });
   assert.equal(payload.models.length, 2);
@@ -226,6 +228,7 @@ test('api/pricing-index and api/model-health formatters emit valid JSON/CSV with
   const health = formatModelHealthPayload({
     catalog: SAMPLE_CATALOG,
     modelPageSlug,
+    excludedRe: DOCS_EXCLUDED_TERM,
     generatedAt: '2026-12-13T00:00:00.000Z',
   });
   assert.equal(health.models.length, 2);
@@ -233,15 +236,21 @@ test('api/pricing-index and api/model-health formatters emit valid JSON/CSV with
   assert.equal(health.models[0].capabilities.tools, true);
   assert.equal(health.models[1].available, false);
 
-  // Live feeds assemble cleanly and fail closed when any required live feed is unavailable.
+  // Live feeds tolerate a single non-critical feed outage (e.g. routability) and fail closed if rateCard or both status/model feeds fail.
   const inputs = await loadCatalogInputs({
-    fetchJson: async (url) => (url.includes('rate-card') ? { rows: { ok: {} } } : { ok: true }),
+    fetchJson: async (url) => (url.includes('routability') ? null : (url.includes('rate-card') ? { rows: { ok: {} } } : { ok: true })),
   });
   assert.deepEqual(inputs.rateCard, { rows: { ok: {} } });
 
   await assert.rejects(
     () => loadCatalogInputs({
-      fetchJson: async (url) => (url.includes('/v1/models') ? null : { ok: true }),
+      fetchJson: async (url) => (url.includes('rate-card') ? null : { ok: true }),
+    }),
+    /Required live catalog feed unavailable/,
+  );
+  await assert.rejects(
+    () => loadCatalogInputs({
+      fetchJson: async (url) => ((url.includes('router.json') || url.includes('/v1/models')) ? null : { ok: true }),
     }),
     /Required live catalog feed unavailable/,
   );
