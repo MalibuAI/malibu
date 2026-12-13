@@ -10,7 +10,8 @@ function parseUsdNum(str) {
 }
 
 function csvCell(val) {
-  const s = val == null ? '' : String(val);
+  let s = val == null ? '' : String(val);
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
   return s;
 }
@@ -94,6 +95,16 @@ function formatPricingIndexCsv(payload) {
   return `${rows.join('\n')}\n`;
 }
 
+function parseRequestedFormat(req) {
+  const url = new URL(req.url || '/api/pricing-index', SITE);
+  const rawQuery = req.query?.format;
+  const candidate = Array.isArray(rawQuery)
+    ? rawQuery[0]
+    : (rawQuery ?? url.searchParams.get('format') ?? 'json');
+  const norm = typeof candidate === 'string' ? candidate.trim().toLowerCase() : 'json';
+  return norm === 'csv' ? 'csv' : 'json';
+}
+
 async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Allow', 'GET, HEAD');
@@ -103,10 +114,8 @@ async function handler(req, res) {
     return;
   }
 
-  const url = new URL(req.url || '/api/pricing-index', SITE);
-  const format = (req.query?.format || url.searchParams.get('format') || 'json').toLowerCase();
-
   try {
+    const format = parseRequestedFormat(req);
     const [{ buildPricingCatalog, modelPageSlug }, { WHOLESALE_TIERS }, inputs] = await Promise.all([
       import('../src/models-data.mjs'),
       import('../src/plans-data.mjs'),
@@ -140,3 +149,4 @@ async function handler(req, res) {
 module.exports = handler;
 module.exports.formatPricingIndexPayload = formatPricingIndexPayload;
 module.exports.formatPricingIndexCsv = formatPricingIndexCsv;
+module.exports.parseRequestedFormat = parseRequestedFormat;

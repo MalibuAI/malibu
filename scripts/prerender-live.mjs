@@ -189,49 +189,6 @@ export function transformLiveHtml(html, data) {
   return out;
 }
 
-const SNAPSHOT_EXCLUDED = /\b(venice)\b/i;
-
-function trimLiveModelsForSnapshot(liveModels) {
-  const list = Array.isArray(liveModels?.data) ? liveModels.data : [];
-  if (!list.length) return null;
-  return {
-    data: list
-      .filter((m) => m && typeof m.id === 'string' && !SNAPSHOT_EXCLUDED.test(m.id))
-      .map((m) => ({
-        id: m.id,
-        ...(Array.isArray(m.aliases) && m.aliases.length ? { aliases: m.aliases } : {}),
-        ...(m.context_length ? { context_length: m.context_length } : {}),
-        ...(m.max_context_tokens ? { max_context_tokens: m.max_context_tokens } : {}),
-        ...(m.max_output_tokens ? { max_output_tokens: m.max_output_tokens } : {}),
-        ...(m.capabilities ? { capabilities: m.capabilities } : {}),
-        ...(m.supported_reasoning_efforts ? { supported_reasoning_efforts: m.supported_reasoning_efforts } : {}),
-        ...(m.available === false ? { available: false } : {}),
-        ...(m.routed ? { routed: true } : {}),
-      })),
-  };
-}
-
-function trimRateCardForSnapshot(rateCard) {
-  if (!rateCard || typeof rateCard !== 'object') return rateCard;
-  const rows = {};
-  for (const [k, v] of Object.entries(rateCard.rows || {})) {
-    if (SNAPSHOT_EXCLUDED.test(k)) continue;
-    rows[k] = v;
-  }
-  return { ...rateCard, rows };
-}
-
-function trimRouterStatsForSnapshot(routerStats) {
-  if (!routerStats || typeof routerStats !== 'object') return null;
-  const models = Array.isArray(routerStats.models)
-    ? routerStats.models
-      .filter((m) => m && typeof m.id === 'string' && !SNAPSHOT_EXCLUDED.test(m.id))
-      .map(({ description, ...rest }) => rest)
-    : [];
-  const { daily, ...rest } = routerStats;
-  return { ...rest, models };
-}
-
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href && process.argv.includes('--refresh-snapshot')) {
   const data = await loadLiveData({ timeoutMs: 15000 });
   if (Object.values(data.sources).some((s) => s !== 'live')) {
@@ -240,15 +197,12 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href && process.arg
   }
   delete data.overview.timeseries;
   delete data.routability.providers;
-  const trimmedRouter = trimRouterStatsForSnapshot(data.routerStats);
-  const trimmedLiveModels = trimLiveModelsForSnapshot(data.liveModels);
   const snapshot = {
     note: 'Build-time fallback used only when the live feeds cannot be fetched during the build. Refresh with: node scripts/prerender-live.mjs --refresh-snapshot',
     routability: data.routability,
     overview: data.overview,
-    rateCard: trimRateCardForSnapshot(data.rateCard),
-    ...(trimmedRouter ? { routerStats: trimmedRouter } : {}),
-    ...(trimmedLiveModels ? { liveModels: trimmedLiveModels } : {}),
+    rateCard: data.rateCard,
+    ...(data.routerStats ? { routerStats: data.routerStats } : {}),
   };
   writeFileSync(SNAPSHOT_PATH, JSON.stringify(snapshot, null, 2) + '\n');
   console.log(`Snapshot written: routability ${data.routability.generated_at}`);

@@ -22,15 +22,19 @@ async function getJson(url) {
   return res.json();
 }
 
-function requestedSlug() {
-  const params = new URLSearchParams(window.location.search);
+export function extractRequestedSlug(pathname = '', search = '') {
+  const params = new URLSearchParams(search);
   if (params.get('model')) return params.get('model').trim();
-  const path = window.location.pathname.replace(/\/+$/, '');
+  const path = String(pathname || '').replace(/\/+$/, '');
   const match = path.match(/^\/models\/(.+)$/i);
   if (!match) return '';
   const seg = decodeURIComponent(match[1]);
   if (!seg || seg === 'detail' || seg === 'index.html') return '';
   return seg;
+}
+
+function requestedSlug() {
+  return extractRequestedSlug(window.location.pathname, window.location.search);
 }
 
 function parseUsdNum(str) {
@@ -463,4 +467,6 @@ async function init() {
   renderDetail(root, match, items);
 }
 
-init();
+if (typeof document !== 'undefined') {
+  init();
+}

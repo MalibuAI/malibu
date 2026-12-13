@@ -12,13 +12,15 @@ import {
   selectSeoModels,
 } from '../scripts/build-seo-models.mjs';
 import { writeSitemaps } from '../scripts/build-sitemaps.mjs';
-import { buildPricingCatalog, modelPageSlug } from '../src/models-data.mjs';
+import { buildPricingCatalog, findCatalogItemBySlug, modelPageSlug } from '../src/models-data.mjs';
+import { extractRequestedSlug } from '../src/model-detail.mjs';
 import { WHOLESALE_TIERS } from '../src/plans-data.mjs';
 
 const require = createRequire(import.meta.url);
 const {
   formatPricingIndexCsv,
   formatPricingIndexPayload,
+  parseRequestedFormat,
 } = require('../api/pricing-index.js');
 const { formatModelHealthPayload } = require('../api/model-health.js');
 const { loadCatalogInputs } = require('../api/_catalog.js');
@@ -231,23 +233,48 @@ test('api/pricing-index and api/model-health formatters emit valid JSON/CSV with
   assert.equal(health.models[0].capabilities.tools, true);
   assert.equal(health.models[1].available, false);
 
-  // Live feeds must still succeed even if fallback snapshot throws or is empty.
+  // Live feeds assemble cleanly and fail closed when any required live feed is unavailable.
   const inputs = await loadCatalogInputs({
-    readSnapshot: () => {
-      throw new Error('corrupt snapshot');
-    },
     fetchJson: async (url) => (url.includes('rate-card') ? { rows: { ok: {} } } : { ok: true }),
   });
   assert.deepEqual(inputs.rateCard, { rows: { ok: {} } });
 
-  // Fail closed when a live feed fails and the snapshot lacks that section.
   await assert.rejects(
     () => loadCatalogInputs({
-      readSnapshot: () => ({ routability: {}, rateCard: {} }),
       fetchJson: async (url) => (url.includes('/v1/models') ? null : { ok: true }),
     }),
-    /Required catalog feed unavailable/,
+    /Required live catalog feed unavailable/,
   );
+
+  // Neutralize spreadsheet formula prefixes in CSV cells and guard array query params.
+  const formulaCsv = formatPricingIndexCsv({
+    models: [{
+      id: '=CMD()',
+      slug: 'cmd',
+      url: 'https://malibu.tech/models/cmd/',
+      name: '+SUM(1,2)',
+      uncensored: false,
+      tee: false,
+      tier: 'router',
+      status: 'live',
+      input_usd_per_mtok: -1,
+      output_usd_per_mtok: '@test',
+    }],
+  });
+  assert.match(formulaCsv, /'=CMD\(\)/);
+  assert.match(formulaCsv, /"'\+SUM\(1,2\)"/);
+  assert.match(formulaCsv, /,'-1,'@test/);
+  assert.equal(parseRequestedFormat({ url: '/api/pricing-index?format=csv&format=json', query: { format: ['csv', 'json'] } }), 'csv');
+  assert.equal(parseRequestedFormat({ url: '/api/pricing-index?format=xml', query: { format: 'xml' } }), 'json');
+});
+
+test('extractRequestedSlug resolves trailing-slash /models/<slug>/ URLs to the catalog item', () => {
+  const slug = extractRequestedSlug('/models/deepseek-v4.1-flash-uncensored/', '');
+  assert.equal(slug, 'deepseek-v4.1-flash-uncensored');
+  assert.equal(extractRequestedSlug('/models/detail/', ''), '');
+  assert.equal(extractRequestedSlug('/models/', '?model=glm-5.3-uncensored'), 'glm-5.3-uncensored');
+  const resolved = findCatalogItemBySlug(SAMPLE_CATALOG, slug);
+  assert.equal(resolved?.id, 'deepseek-v4.1-flash-uncensored');
 });
 
 test('robots.txt, vercel.json, and console stubs match SEO/GEO requirements', () => {
