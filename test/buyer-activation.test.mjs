@@ -26,7 +26,7 @@ import {
   renderChatCapabilityBadgesHtml,
   summarizeFreePoolStatus,
 } from '../console/catalog-helpers.mjs';
-import { MODEL_CATALOG, unifiedModelMatchesFilter } from '../src/models-data.mjs';
+import { MODEL_CATALOG, canonicalCatalogId, isTeeModelId, listPrice, unifiedModelMatchesFilter } from '../src/models-data.mjs';
 
 const FORBIDDEN_SUPPLIER = /\b(partner|partners|upstream|reseller|third-party|third parties|openrouter|chutes|phala|venice)\b/i;
 
@@ -229,6 +229,9 @@ test('first-call quickstart and key smoke test use a free Apple Silicon pool mod
   assert.ok(renderAgentSnippet('claude-code', { tier: 'paid' }).includes('ANTHROPIC_MODEL="claude-sonnet-5.5"'));
   assert.ok(renderAgentSnippet('codex-cli', { tier: 'paid' }).includes('codex -m "gpt-6.2-astra"'));
 
+  const paidNote = AGENT_SNIPPETS.find((s) => s.id === 'curl-free')?.paidNote || '';
+  assert.equal(/\$\d+\.\d{2,3}\/\$\d+\.\d{2,3}/.test(paidNote), false, 'avoid hardcoded per-token rates in snippet note');
+
   const apiSrc = await readFile(new URL('../console/api.js', import.meta.url), 'utf8');
   assert.match(apiSrc, /export async function testApiKey\(\{ model = CANONICAL_SNIPPET_MODELS\.smokeTest,/);
 });
@@ -279,6 +282,29 @@ test('fallback models array and X-Malibu-Sort presets and pool slot status rende
   assert.ok(busyStrip.includes('0/2 slots free'));
   assert.ok(busyStrip.includes('is-busy'));
   assert.ok(busyStrip.includes(STARTER_PLAN_HREF));
+
+  // Missing or zero total_slots must not inflate freeSlots or trigger false 'is-busy' / 0/0 copy
+  const noSlotTelemetry = summarizeFreePoolStatus({
+    status: 'up',
+    pool: { ready: 2, total_providers: 3 },
+    models: [
+      { id: 'zai-org/glm-5.3-flash-uncensored', slots_free: 4 },
+    ],
+  }, { selectedModelId: 'glm-5.3-flash-uncensored' });
+  assert.equal(noSlotTelemetry.totalSlots, 0);
+  assert.equal(noSlotTelemetry.freeSlots, 0);
+  const neutralStrip = formatPoolStatusStripHtml(noSlotTelemetry);
+  assert.equal(neutralStrip.includes('is-busy'), false);
+  assert.equal(neutralStrip.includes('0/0'), false);
+  assert.ok(neutralStrip.includes('2 ready nodes online'));
+
+  // Newly referenced fallback and preset models resolve in static catalog or snapshot rate card
+  const snap = JSON.parse(await readFile(new URL('../src/data/live-snapshot.json', import.meta.url), 'utf8'));
+  assert.equal(canonicalCatalogId('deepseek-v4.1-flash-uncensored'), 'deepseek-v4.1-flash-uncensored');
+  assert.ok(listPrice(snap.rateCard, 'deepseek-v4.1-flash-uncensored'));
+  assert.equal(isTeeModelId('deepseek-v4.1-flash-uncensored-tee'), true);
+  assert.ok(listPrice(snap.rateCard, 'deepseek-v4.1-flash-uncensored-tee'));
+  assert.ok(listPrice(snap.rateCard, 'qwen3.8-27b'));
 
   const [keysSrc, agentDocsSrc] = await Promise.all([
     readFile(new URL('../console/views/keys.js', import.meta.url), 'utf8'),

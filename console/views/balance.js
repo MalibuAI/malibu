@@ -45,12 +45,12 @@ import {
   BASE_CHAIN_HEX,
   BASE_CHAIN_ID,
   BASE_USDC_CONTRACT,
+  BASE_USDC_PRESET_AMOUNTS,
   DEPOSIT_RAIL_BASE,
   DEPOSIT_RAIL_STRIPE,
   DEPOSIT_RAIL_TRON,
   STRIPE_AUTO_RECHARGE_MAX_MONTHLY_CAP_USD,
   STRIPE_AUTO_RECHARGE_MIN_TRIGGER_USD,
-  STRIPE_PRESET_AMOUNTS,
   buildAutoRechargePatch,
   canWithdrawSummary,
   describeAcceptedDepositRails,
@@ -59,6 +59,7 @@ import {
   formatUsd,
   formatUsdAmount,
   getStripeCardMeta,
+  getStripePresetAmounts,
   getTronDepositMeta,
   isSafeStripeCheckoutUrl,
   isStripeRailEnabled,
@@ -68,6 +69,7 @@ import {
   normalizeWalletError,
   parsePlanParam,
   parseStripeReturnParam,
+  renderSignedOutHtml,
   resolvePlanDepositPrefill,
   usdcToUnits,
   validateStripeTopupAmount,
@@ -145,25 +147,6 @@ async function signX402Payment(wallet, { accepts: [terms], resource }, wSession 
     })],
   });
   return btoa(JSON.stringify({ x402Version: 2, resource, accepted: terms, payload: { signature, authorization } }));
-}
-
-function renderSignedOutHtml(requestedPlanId = '') {
-  const tier = requestedPlanId ? WHOLESALE_TIERS.find((t) => t.id === requestedPlanId) : null;
-  const heading = tier
-    ? `Sign in to activate ${esc(tier.name)} ($${tier.priceUsd})`
-    : 'Sign in to fund or withdraw Base USDC';
-  const copy = tier
-    ? `Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to fund $${tier.priceUsd} and activate ${esc(tier.name)}. 100% stays spendable as non-expiring universal credits across 80+ models.`
-    : 'Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) for Base USDC deposits, affiliate earnings, and node withdrawals, or create a keyless Base USDC API key.';
-  return `
-    <div class="panel" style="margin-top:0;">
-      <h2>${heading}</h2>
-      <p class="hint">${copy}</p>
-      <div class="row">
-        <button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button>
-        <button class="btn ghost" type="button" data-prepaid>Create keyless USDC key</button>
-      </div>
-    </div>`;
 }
 
 export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
@@ -269,7 +252,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         <div data-rail-panel="base_usdc">
         <form data-deposit-form>
           <div class="preset-chips" role="group" aria-label="Quick deposit amounts">
-            ${[9, 10, 19, 25, 50, 100, 250].map((amt) => `<button type="button" class="preset-chip ${amt === 25 ? 'active' : ''}" data-preset="${amt}">$${amt}</button>`).join('')}
+            ${BASE_USDC_PRESET_AMOUNTS.map((amt) => `<button type="button" class="preset-chip ${amt === 25 ? 'active' : ''}" data-preset="${amt}">$${amt}</button>`).join('')}
           </div>
 
           <div class="field" style="margin-top:12px;">
@@ -906,7 +889,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     const presetsEl = el('stripe-presets');
     if (presetsEl) {
       const activeAmt = Number(stripeAmountInput?.value || 0);
-      const presets = STRIPE_PRESET_AMOUNTS.filter((a) => a >= stripeMeta.minTopupUsd && a <= stripeMeta.maxTopupUsd);
+      const presets = getStripePresetAmounts(stripeMeta);
       presetsEl.innerHTML = presets
         .map((amt) => `<button type="button" class="preset-chip ${amt === activeAmt ? 'active' : ''}" data-stripe-preset="${amt}">$${amt}</button>`)
         .join('');

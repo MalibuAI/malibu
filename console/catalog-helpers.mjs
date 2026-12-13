@@ -328,7 +328,7 @@ export function summarizeFreePoolStatus(
     const id = String(m?.id || '').trim();
     if (!id) continue;
     const mTotal = Math.max(0, Math.trunc(Number(m?.total_slots) || 0));
-    const mFree = Math.max(0, Math.min(mTotal || Number.MAX_SAFE_INTEGER, Math.trunc(Number(m?.slots_free) || 0)));
+    const mFree = mTotal > 0 ? Math.max(0, Math.min(mTotal, Math.trunc(Number(m?.slots_free) || 0))) : 0;
     totalSlots += mTotal;
     freeSlots += mFree;
     const canon = String(canonicalize(id) || id).trim().toLowerCase();

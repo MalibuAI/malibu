@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+  BASE_USDC_PRESET_AMOUNTS,
   DEPOSIT_RAIL_BASE,
   DEPOSIT_RAIL_STRIPE,
   DEPOSIT_RAIL_TRON,
@@ -13,6 +14,7 @@ import {
   describeAcceptedDepositRails,
   formatStripeError,
   getStripeCardMeta,
+  getStripePresetAmounts,
   isSafeStripeCheckoutUrl,
   isStripeRailEnabled,
   normalizeAutoRechargeView,
@@ -216,8 +218,12 @@ test('console/api.js, console/views/balance.js, and console/views/keys.js wire S
 });
 
 test('plan prefill presets ($9 starter, $19 builder) and rail descriptions respect active rails', () => {
-  assert.ok(STRIPE_PRESET_AMOUNTS.includes(9));
+  assert.ok(BASE_USDC_PRESET_AMOUNTS.includes(9));
+  assert.ok(BASE_USDC_PRESET_AMOUNTS.includes(19));
+  assert.equal(STRIPE_PRESET_AMOUNTS.includes(9), false, 'default Stripe preset chips remain >= $10 min');
   assert.ok(STRIPE_PRESET_AMOUNTS.includes(19));
+  assert.equal(getStripePresetAmounts({ minTopupUsd: 10, maxTopupUsd: 500 }).includes(9), false);
+  assert.equal(getStripePresetAmounts({ minTopupUsd: 9, maxTopupUsd: 500 }).includes(9), true);
   assert.equal(parsePlanParam('?plan=STARTER'), 'starter');
   assert.equal(parsePlanParam('?plan=unknown'), '');
 

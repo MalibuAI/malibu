@@ -34,7 +34,7 @@ export const AGENT_SNIPPETS = [
     label: 'curl',
     endpoint: '/v1/chat/completions',
     freeNote: 'Runs free inside your 1M tokens/day quota (GitHub, wallet, or instant-signup key) on GLM 5.3 Flash Uncensored.',
-    paidNote: 'Paid uncensored route: DeepSeek V4.1 Flash Uncensored ($0.12/$0.48 per 1M, or $0.080/$0.420 with Builder Plan).',
+    paidNote: 'Paid uncensored route: DeepSeek V4.1 Flash Uncensored. Billed from your non-expiring credit balance across 80+ models (Starter $9 or Builder $19).',
     codeForTier(tier) {
       const model = tier === 'paid' ? CANONICAL_SNIPPET_MODELS.paidCurl : FREE_QUICKSTART_MODEL;
       return [
@@ -56,13 +56,14 @@ export const AGENT_SNIPPETS = [
     label: 'Claude Code',
     endpoint: '/v1/messages',
     freeNote: 'Free 1M/day default: sets both ANTHROPIC_MODEL and ANTHROPIC_SMALL_FAST_MODEL to glm-5.3-flash-uncensored so background checks stay free.',
-    paidNote: 'Paid model: Claude Sonnet 5.5 bills from your credit balance. Routes Anthropic Messages requests through https://api.malibu.tech.',
+    paidNote: 'Paid model: Claude Sonnet 5.5 (claude-sonnet-5.5) bills from your credit balance while ANTHROPIC_SMALL_FAST_MODEL stays free on glm-5.3-flash-uncensored via https://api.malibu.tech.',
     codeForTier(tier) {
       if (tier === 'paid') {
         return [
           'export ANTHROPIC_BASE_URL="https://api.malibu.tech"',
           'export ANTHROPIC_AUTH_TOKEN="$MALIBU_API_KEY"',
           `export ANTHROPIC_MODEL="${CANONICAL_SNIPPET_MODELS.claudeCode}"`,
+          `export ANTHROPIC_SMALL_FAST_MODEL="${FREE_QUICKSTART_MODEL}"`,
           'claude',
         ].join('\n');
       }
@@ -391,7 +392,7 @@ export function renderQuotaExhaustedCtaHtml({ msg = '', code = '' } = {}) {
 
 export function formatPoolStatusStripHtml(poolSummary, { esc = escapeHtmlText } = {}) {
   if (!poolSummary?.available) return '';
-  const focus = poolSummary.focus;
+  const focus = poolSummary.focus && Number(poolSummary.focus.totalSlots) > 0 ? poolSummary.focus : null;
   const ready = Number(poolSummary.readyProviders) || 0;
   const totalFree = Number(poolSummary.freeSlots) || 0;
   const totalSlots = Number(poolSummary.totalSlots) || 0;
@@ -402,7 +403,7 @@ export function formatPoolStatusStripHtml(poolSummary, { esc = escapeHtmlText } 
       <a class="keys-pool-link" href="${STARTER_PLAN_HREF}">Starter Plan ($9) →</a>
     </div>`;
   }
-  const busy = focus ? focus.freeSlots === 0 : totalFree === 0;
+  const busy = focus ? focus.freeSlots === 0 : (totalSlots > 0 && totalFree === 0);
   const modelText = focus && focus.totalSlots > 0
     ? `${focus.name}: ${focus.freeSlots}/${focus.totalSlots} slots free`
     : `${totalFree}/${totalSlots} slots free`;

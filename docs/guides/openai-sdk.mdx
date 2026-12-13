@@ -267,8 +267,8 @@ const resp = await client.chat.completions.create(
 ```
 
 Rules to keep in mind:
-* `models` is evaluated strictly in order. Once response bytes or headers flush, streaming continues on that candidate; retry only happens pre-stream when a candidate returns busy/unavailable or provider errors.
-* Do not send `Idempotency-Key` or a caller-supplied `X-Request-ID` alongside multi-candidate `models` arrays; both require single-candidate requests.
+* `models` is evaluated in list order by default, or reordered by `X-Malibu-Sort` (`latency`, `throughput`, `price`) when set. Once response bytes or headers flush, streaming continues on that candidate; retry only happens pre-stream when a candidate returns busy/unavailable or provider errors.
+* Requests carrying `Idempotency-Key` or a caller-supplied UUID `X-Request-ID` execute against the first resolved candidate only without secondary fallback attempts.
 * `X-Malibu-Sort` accepts `latency`, `throughput`, `price`, or `privacy` (case-insensitive). Unknown values fail closed with `400 invalid_sort_header`.
 * `X-Malibu-Sort: privacy` restricts routing strictly to attested Intel TDX or NVIDIA TEE endpoints (for example `["deepseek-v4.1-flash-uncensored-tee", "qwen3.8-27b"]`) and returns `400 privacy_mode_unsatisfied` instead of spilling to non-TEE nodes.
 

@@ -1384,7 +1384,8 @@
       displayName: modelDisplayName,
     });
     const welcomeNoteEl = stream.querySelector('[data-welcome-pool-note]');
-    if (!summary.available || (!summary.focus && summary.totalSlots <= 0)) {
+    const focus = summary.focus && Number(summary.focus.totalSlots) > 0 ? summary.focus : null;
+    if (!summary.available || (!focus && summary.totalSlots <= 0)) {
       if (poolSlotsEl) {
         poolSlotsEl.textContent = '';
         poolSlotsEl.hidden = true;
@@ -1398,8 +1399,7 @@
       return;
     }
 
-    const focus = summary.focus;
-    const busy = focus ? focus.freeSlots === 0 : summary.freeSlots === 0;
+    const busy = focus ? focus.freeSlots === 0 : (summary.totalSlots > 0 && summary.freeSlots === 0);
     const compactText = focus && focus.totalSlots > 0
       ? `${focus.freeSlots}/${focus.totalSlots} free slots`
       : `${summary.freeSlots}/${summary.totalSlots} free slots`;

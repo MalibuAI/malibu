@@ -41,36 +41,45 @@ export function extractPreservedReturnQuery(search = '') {
   }
 }
 
-export function savePendingPlan(planId, storage = globalThis.sessionStorage) {
+function resolveSessionStorage(storage) {
+  try {
+    return storage || globalThis.sessionStorage || null;
+  } catch {
+    return null;
+  }
+}
+
+export function savePendingPlan(planId, storage) {
   const normalized = normalizePlanId(planId);
   if (!normalized) return '';
   try {
-    storage?.setItem?.(PENDING_PLAN, normalized);
+    resolveSessionStorage(storage)?.setItem?.(PENDING_PLAN, normalized);
   } catch {}
   return normalized;
 }
 
-export function takePendingPlan(storage = globalThis.sessionStorage) {
+export function takePendingPlan(storage) {
   try {
-    const raw = storage?.getItem?.(PENDING_PLAN);
-    storage?.removeItem?.(PENDING_PLAN);
+    const store = resolveSessionStorage(storage);
+    const raw = store?.getItem?.(PENDING_PLAN);
+    store?.removeItem?.(PENDING_PLAN);
     return normalizePlanId(raw);
   } catch {
     return '';
   }
 }
 
-export function peekPendingPlan(storage = globalThis.sessionStorage) {
+export function peekPendingPlan(storage) {
   try {
-    return normalizePlanId(storage?.getItem?.(PENDING_PLAN));
+    return normalizePlanId(resolveSessionStorage(storage)?.getItem?.(PENDING_PLAN));
   } catch {
     return '';
   }
 }
 
-export function clearPendingPlan(storage = globalThis.sessionStorage) {
+export function clearPendingPlan(storage) {
   try {
-    storage?.removeItem?.(PENDING_PLAN);
+    resolveSessionStorage(storage)?.removeItem?.(PENDING_PLAN);
   } catch {}
 }
 
