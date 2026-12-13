@@ -22,130 +22,159 @@ export const CANONICAL_SNIPPET_MODELS = {
   freeCurl: 'glm-5.3-flash-uncensored',
 };
 
-export const AGENT_SNIPPETS = [
+export const STARTER_PLAN_HREF = '/console/balance/?plan=starter';
+export const BALANCE_PAGE_HREF = '/console/balance/';
+export const FREE_QUICKSTART_MODEL = CANONICAL_SNIPPET_MODELS.freeCurl;
+const PAID_CURL_MODEL = 'deepseek-v4.1-flash-uncensored';
+
+export const RAW_AGENT_SNIPPETS = [
   {
     id: 'curl-free',
-    label: 'curl (free)',
+    label: 'curl',
     endpoint: '/v1/chat/completions',
-    note: 'Free within your 1M tokens/day quota (GitHub or wallet sign-in) on the Apple Silicon pool, subject to live slots.',
-    code: [
-      'curl https://api.malibu.tech/v1/chat/completions \\',
-      '  -H "Authorization: Bearer $MALIBU_API_KEY" \\',
-      '  -H "Content-Type: application/json" \\',
-      `  -d '{"model":"${CANONICAL_SNIPPET_MODELS.freeCurl}","messages":[{"role":"user","content":"Say hi"}]}'`,
-    ].join('\n'),
+    freeNote: 'Runs free inside your 1M tokens/day quota (GitHub, wallet, or instant-signup key) on GLM 5.3 Flash Uncensored.',
+    paidNote: 'Paid uncensored route: DeepSeek V4.1 Flash Uncensored. Billed from your non-expiring credit balance across 80+ models (Starter $9 or Builder $19).',
+    codeForTier(tier) {
+      const model = tier === 'paid' ? PAID_CURL_MODEL : FREE_QUICKSTART_MODEL;
+      return [
+        'curl https://api.malibu.tech/v1/chat/completions \\',
+        '  -H "Authorization: Bearer $MALIBU_API_KEY" \\',
+        '  -H "Content-Type: application/json" \\',
+        `  -d '{"model":"${model}","messages":[{"role":"user","content":"Say hi"}]}'`,
+      ].join('\n');
+    },
   },
   {
     id: 'claude-code',
     label: 'Claude Code',
     endpoint: '/v1/messages',
-    note: 'Paid model: Claude Sonnet 5.5 bills from your credit balance. Routes Anthropic Messages requests through https://api.malibu.tech.',
-    code: [
-      'export ANTHROPIC_BASE_URL="https://api.malibu.tech"',
-      'export ANTHROPIC_AUTH_TOKEN="$MALIBU_API_KEY"',
-      `export ANTHROPIC_MODEL="${CANONICAL_SNIPPET_MODELS.claudeCode}"`,
-      'claude',
-    ].join('\n'),
+    freeNote: 'Free 1M/day default: sets both ANTHROPIC_MODEL and ANTHROPIC_SMALL_FAST_MODEL to glm-5.3-flash-uncensored so background checks stay free.',
+    paidNote: 'Paid frontier route: bills from your credit balance while ANTHROPIC_SMALL_FAST_MODEL stays free on glm-5.3-flash-uncensored via https://api.malibu.tech.',
+    codeForTier(tier) {
+      const model = tier === 'paid' ? CANONICAL_SNIPPET_MODELS.claudeCode : FREE_QUICKSTART_MODEL;
+      return [
+        'export ANTHROPIC_BASE_URL="https://api.malibu.tech"',
+        'export ANTHROPIC_AUTH_TOKEN="$MALIBU_API_KEY"',
+        `export ANTHROPIC_MODEL="${model}"`,
+        `export ANTHROPIC_SMALL_FAST_MODEL="${FREE_QUICKSTART_MODEL}"`,
+        'claude',
+      ].join('\n');
+    },
   },
   {
     id: 'codex-cli',
     label: 'Codex CLI',
     endpoint: '/v1/responses',
-    note: 'Routes OpenAI Responses requests through https://api.malibu.tech/v1.',
-    code: [
-      'export OPENAI_BASE_URL="https://api.malibu.tech/v1"',
-      'export OPENAI_API_KEY="$MALIBU_API_KEY"',
-      `codex -m "${CANONICAL_SNIPPET_MODELS.codex}"`,
-    ].join('\n'),
+    freeNote: 'Free 1M/day default: runs Codex CLI on glm-5.3-flash-uncensored via https://api.malibu.tech/v1.',
+    paidNote: 'Paid model: GPT-6.2 Astra bills from your credit balance via https://api.malibu.tech/v1.',
+    codeForTier(tier) {
+      const model = tier === 'paid' ? CANONICAL_SNIPPET_MODELS.codex : FREE_QUICKSTART_MODEL;
+      return [
+        'export OPENAI_BASE_URL="https://api.malibu.tech/v1"',
+        'export OPENAI_API_KEY="$MALIBU_API_KEY"',
+        `codex -m "${model}"`,
+      ].join('\n');
+    },
   },
   {
     id: 'opencode',
     label: 'OpenCode',
     endpoint: 'opencode.json',
-    note: 'Save as opencode.json in your project or ~/.config/opencode/opencode.json.',
-    code: JSON.stringify(
-      {
-        $schema: 'https://opencode.ai/config.json',
-        provider: {
-          malibu: {
-            npm: '@ai-sdk/openai-compatible',
-            name: 'Malibu',
-            options: {
-              baseURL: 'https://api.malibu.tech/v1',
-              apiKey: '{env:MALIBU_API_KEY}',
-            },
-            models: {
-              [CANONICAL_SNIPPET_MODELS.openCodePrimary]: {
-                name: 'DeepSeek V4.1 Flash',
-              },
-              [CANONICAL_SNIPPET_MODELS.openCodeSecondary]: {
-                name: 'GLM 5.3 Flash Uncensored',
-              },
-              [CANONICAL_SNIPPET_MODELS.openCodeQwen]: {
-                name: 'Qwen 4 35B A3B Uncensored',
-              },
+    freeNote: 'Save as opencode.json in your project or ~/.config/opencode/opencode.json. Defaults to free glm-5.3-flash-uncensored.',
+    paidNote: 'Save as opencode.json in your project or ~/.config/opencode/opencode.json. Defaults to paid deepseek-v4.1-flash.',
+    codeForTier(tier) {
+      const primary = tier === 'paid' ? CANONICAL_SNIPPET_MODELS.openCodePrimary : FREE_QUICKSTART_MODEL;
+      const ordered = [
+        [FREE_QUICKSTART_MODEL, 'GLM 5.3 Flash Uncensored'],
+        [PAID_CURL_MODEL, 'DeepSeek V4.1 Flash Uncensored'],
+        [CANONICAL_SNIPPET_MODELS.openCodePrimary, 'DeepSeek V4.1 Flash'],
+        [CANONICAL_SNIPPET_MODELS.openCodeQwen, 'Qwen 4 35B A3B Uncensored'],
+      ];
+      if (tier === 'paid') ordered.unshift(ordered.splice(2, 1)[0]);
+      return JSON.stringify(
+        {
+          $schema: 'https://opencode.ai/config.json',
+          provider: {
+            malibu: {
+              npm: '@ai-sdk/openai-compatible',
+              name: 'Malibu',
+              options: { baseURL: 'https://api.malibu.tech/v1', apiKey: '{env:MALIBU_API_KEY}' },
+              models: Object.fromEntries(ordered.map(([id, name]) => [id, { name }])),
             },
           },
+          model: `malibu/${primary}`,
         },
-        model: `malibu/${CANONICAL_SNIPPET_MODELS.openCodePrimary}`,
-      },
-      null,
-      2,
-    ),
+        null,
+        2,
+      );
+    },
   },
   {
     id: 'cursor',
     label: 'Cursor',
     endpoint: 'Settings > Models',
-    note: 'Enable Override OpenAI Base URL and add a canonical Malibu model ID.',
-    code: [
-      'OpenAI Base URL: https://api.malibu.tech/v1',
-      'OpenAI API Key:  $MALIBU_API_KEY',
-      `Model ID:        ${CANONICAL_SNIPPET_MODELS.cursor}`,
-    ].join('\n'),
+    freeNote: 'Enable Override OpenAI Base URL and add free glm-5.3-flash-uncensored.',
+    paidNote: 'Enable Override OpenAI Base URL and add paid deepseek-v4.1-flash-uncensored (or any ID from GET /v1/models).',
+    codeForTier(tier) {
+      const model = tier === 'paid' ? PAID_CURL_MODEL : FREE_QUICKSTART_MODEL;
+      return [
+        'OpenAI Base URL: https://api.malibu.tech/v1',
+        'OpenAI API Key:  $MALIBU_API_KEY',
+        `Model ID:        ${model}`,
+      ].join('\n');
+    },
   },
   {
     id: 'cline',
     label: 'Cline',
     endpoint: 'OpenAI Compatible',
-    note: 'Select OpenAI Compatible in Cline provider settings.',
-    code: [
-      'API Provider: OpenAI Compatible',
-      'Base URL:     https://api.malibu.tech/v1',
-      'API Key:      $MALIBU_API_KEY',
-      `Model ID:     ${CANONICAL_SNIPPET_MODELS.cline}`,
-    ].join('\n'),
+    freeNote: 'Select OpenAI Compatible in Cline provider settings. Defaults to free glm-5.3-flash-uncensored.',
+    paidNote: 'Select OpenAI Compatible in Cline provider settings. Uses paid deepseek-v4.1-flash.',
+    codeForTier(tier) {
+      const model = tier === 'paid' ? CANONICAL_SNIPPET_MODELS.cline : FREE_QUICKSTART_MODEL;
+      return [
+        'API Provider: OpenAI Compatible',
+        'Base URL:     https://api.malibu.tech/v1',
+        'API Key:      $MALIBU_API_KEY',
+        `Model ID:     ${model}`,
+      ].join('\n');
+    },
   },
   {
     id: 'pi',
     label: 'Pi',
     endpoint: '~/.pi/agent/models.json',
-    note: 'Add Malibu as a custom OpenAI-compatible provider for Pi.',
-    code: JSON.stringify(
-      {
-        providers: {
-          malibu: {
-            baseUrl: 'https://api.malibu.tech/v1',
-            api: 'openai-completions',
-            apiKey: 'MALIBU_API_KEY',
-            models: [
-              {
-                id: CANONICAL_SNIPPET_MODELS.pi,
-                name: 'GLM 5.3 Flash Uncensored',
-              },
-              {
-                id: CANONICAL_SNIPPET_MODELS.openCodePrimary,
-                name: 'DeepSeek V4.1 Flash',
-              },
-            ],
+    freeNote: 'Add Malibu as an OpenAI-compatible provider for Pi with free glm-5.3-flash-uncensored first.',
+    paidNote: 'Add Malibu as an OpenAI-compatible provider for Pi with paid deepseek-v4.1-flash-uncensored first.',
+    codeForTier(tier) {
+      const list = [
+        { id: FREE_QUICKSTART_MODEL, name: 'GLM 5.3 Flash Uncensored' },
+        { id: PAID_CURL_MODEL, name: 'DeepSeek V4.1 Flash Uncensored' },
+        { id: CANONICAL_SNIPPET_MODELS.openCodePrimary, name: 'DeepSeek V4.1 Flash' },
+      ];
+      if (tier === 'paid') list.unshift(list.splice(1, 1)[0]);
+      return JSON.stringify(
+        {
+          providers: {
+            malibu: {
+              baseUrl: 'https://api.malibu.tech/v1',
+              api: 'openai-completions',
+              apiKey: 'MALIBU_API_KEY',
+              models: list,
+            },
           },
         },
-      },
-      null,
-      2,
-    ),
+        null,
+        2,
+      );
+    },
   },
 ];
+
+export const AGENT_SNIPPETS = RAW_AGENT_SNIPPETS.map((s) => ({
+  ...s,
+  code: s.codeForTier('free'),
+}));
 
 function escapeHtmlText(value) {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
@@ -170,31 +199,35 @@ function escapeShellDoubleQuoted(value) {
 /**
  * Renders a coding-agent snippet, pre-filling the active session key when
  * provided (with safe escaping) and falling back to $MALIBU_API_KEY otherwise.
+ * Defaults to tier='free' (glm-5.3-flash-uncensored) so new users get instant
+ * HTTP 200 responses before adding credits.
  */
-export function renderAgentSnippet(snippetId, { apiKey = '' } = {}) {
+export function renderAgentSnippet(snippetId, { apiKey = '', tier = 'free' } = {}) {
   const snippet = AGENT_SNIPPETS.find((s) => s.id === snippetId) || AGENT_SNIPPETS[0];
+  const selectedTier = tier === 'paid' ? 'paid' : 'free';
+  const rawCode = typeof snippet.codeForTier === 'function' ? snippet.codeForTier(selectedTier) : snippet.code;
   const key = normalizeSessionKey(apiKey);
-  if (!key) return snippet.code;
+  if (!key) return rawCode;
 
   if (snippet.id === 'claude-code' || snippet.id === 'codex-cli') {
     const escaped = escapeShellDoubleQuoted(key);
-    return snippet.code.replace('"$MALIBU_API_KEY"', () => `"${escaped}"`);
+    return rawCode.replace('"$MALIBU_API_KEY"', () => `"${escaped}"`);
   }
   if (snippet.id === 'curl-free') {
     const escaped = escapeShellDoubleQuoted(key);
-    return snippet.code.replace('Bearer $MALIBU_API_KEY"', () => `Bearer ${escaped}"`);
+    return rawCode.replace('Bearer $MALIBU_API_KEY"', () => `Bearer ${escaped}"`);
   }
   if (snippet.id === 'opencode') {
-    const parsed = JSON.parse(snippet.code);
+    const parsed = JSON.parse(rawCode);
     parsed.provider.malibu.options.apiKey = key;
     return JSON.stringify(parsed, null, 2);
   }
   if (snippet.id === 'pi') {
-    const parsed = JSON.parse(snippet.code);
+    const parsed = JSON.parse(rawCode);
     parsed.providers.malibu.apiKey = key;
     return JSON.stringify(parsed, null, 2);
   }
-  return snippet.code.replace('$MALIBU_API_KEY', () => key);
+  return rawCode.replace('$MALIBU_API_KEY', () => key);
 }
 
 /**
@@ -226,6 +259,31 @@ export function renderInsufficientBalanceCtaHtml({ model = '' } = {}) {
     <a class="btn ghost" href="${PLANS_PAGE_HREF}">See plans</a>
   </div>
 </div>`;
+}
+
+export function renderQuotaExhaustedCtaHtml({ msg = '', code = '' } = {}) {
+  if (code === 'insufficient_balance') return renderInsufficientBalanceCtaHtml();
+  const isRate = code === 'account_concurrency_exceeded' || code === 'account_request_rate_exceeded';
+  const isFreeQuota = code === 'quota_exhausted' || code === 'provisional_quota_exceeded';
+  const title = isFreeQuota ? 'Daily 1M free quota reached' : (isRate ? 'Free-tier concurrency or rate limit reached' : 'Rate or capacity limit reached');
+  const copy = msg || (isFreeQuota ? 'Deposit $9 (Starter Plan) or $19 (Builder Plan) to keep chatting. 100% stays spendable as non-expiring universal credits.' : 'Wait a moment to retry, or inspect your balance and account capacity in Billing.');
+  return `<div class="upgrade-402-box" data-quota-429 role="status"><div class="upgrade-402-title">${escapeHtmlText(title)}</div><p class="upgrade-402-copy">${escapeHtmlText(copy)}</p><div class="upgrade-402-actions"><a class="btn upgrade-402-cta" href="${BALANCE_PAGE_HREF}" data-quota-balance-link>Add credits in Billing →</a><a class="btn ghost" href="${STARTER_PLAN_HREF}" data-quota-starter-link>Starter Plan ($9)</a><a class="btn ghost" href="${PLANS_PAGE_HREF}" data-quota-plans-link>See plans</a></div></div>`;
+}
+
+export function formatPoolStatusStripHtml(poolSummary, { esc = escapeHtmlText } = {}) {
+  if (!poolSummary?.available) return '';
+  const focus = poolSummary.focus && Number(poolSummary.focus.totalSlots) > 0 ? poolSummary.focus : null;
+  const ready = Number(poolSummary.readyProviders) || 0;
+  const totalFree = Number(poolSummary.freeSlots) || 0;
+  const totalSlots = Number(poolSummary.totalSlots) || 0;
+  if (!focus && totalSlots <= 0) {
+    return `<div class="keys-pool-strip" data-quickstart-pool-status role="status"><span class="keys-pool-dot" aria-hidden="true"></span><span class="keys-pool-text">${ready} ready node${ready === 1 ? '' : 's'} online. Funded credits route without free-queue waits across 80+ models.</span><a class="keys-pool-link" href="${STARTER_PLAN_HREF}">Starter Plan ($9) →</a></div>`;
+  }
+  const busy = focus ? focus.freeSlots === 0 : (totalSlots > 0 && totalFree === 0);
+  const modelText = focus && focus.totalSlots > 0 ? `${focus.name}: ${focus.freeSlots}/${focus.totalSlots} slots free` : `${totalFree}/${totalSlots} slots free`;
+  const poolTail = totalSlots > 0 && focus && totalSlots !== focus.totalSlots ? ` (${totalFree}/${totalSlots} pool total across ${ready} ready node${ready === 1 ? '' : 's'})` : ` (${ready} ready node${ready === 1 ? '' : 's'})`;
+  const priorityHint = busy ? 'Free queue is busy right now. Funded credits skip shared queues.' : 'Funded credits skip free-queue limits across 80+ models.';
+  return `<div class="keys-pool-strip${busy ? ' is-busy' : ''}" data-quickstart-pool-status role="status"><span class="keys-pool-dot${busy ? ' is-busy' : ''}" aria-hidden="true"></span><span class="keys-pool-text"><strong>Live free pool:</strong> ${esc(modelText)}${esc(poolTail)}. ${esc(priorityHint)}</span><a class="keys-pool-link" href="${STARTER_PLAN_HREF}">Starter Plan ($9) →</a></div>`;
 }
 
 export function formatKeyTestOutcome(result) {
@@ -269,18 +327,31 @@ export function formatKeyTestOutcome(result) {
  */
 export function mountAgentSnippetsPanel(
   containerEl,
-  { getApiKey = () => '', esc = escapeHtmlText, toast = null, defaultId = AGENT_SNIPPETS[0].id } = {},
+  {
+    getApiKey = () => '',
+    getPoolStatus = () => null,
+    esc = escapeHtmlText,
+    toast = null,
+    defaultId = AGENT_SNIPPETS[0].id,
+    defaultTier = 'free',
+  } = {},
 ) {
   if (!containerEl) return () => {};
   let activeId = AGENT_SNIPPETS.some((s) => s.id === defaultId) ? defaultId : AGENT_SNIPPETS[0].id;
+  let activeTier = defaultTier === 'paid' ? 'paid' : 'free';
+  let currentPoolSummary = getPoolStatus?.() || null;
 
   function render() {
     const active = AGENT_SNIPPETS.find((s) => s.id === activeId) || AGENT_SNIPPETS[0];
     const key = normalizeSessionKey(getApiKey?.());
-    const code = renderAgentSnippet(active.id, { apiKey: key });
+    const code = renderAgentSnippet(active.id, { apiKey: key, tier: activeTier });
     const keyHint = key
       ? 'Pre-filled with your current session key. Never commit raw keys to git.'
       : 'Using $MALIBU_API_KEY placeholder. Sign in or paste a key to pre-fill.';
+    const noteText = activeTier === 'paid'
+      ? (active.paidNote || active.note)
+      : (active.freeNote || active.note);
+    const poolHtml = formatPoolStatusStripHtml(currentPoolSummary, { esc });
 
     const tabsHtml = AGENT_SNIPPETS.map((s) => `
       <button type="button" class="keys-tab${s.id === active.id ? ' active' : ''}" data-snippet-tab="${esc(s.id)}" role="tab" aria-selected="${s.id === active.id ? 'true' : 'false'}">
@@ -292,12 +363,21 @@ export function mountAgentSnippetsPanel(
         <div class="keys-quickstart-head">
           <div>
             <h2 style="margin-bottom:4px;">First API call in 10 seconds</h2>
-            <p class="hint" style="margin:0;">Copy a ready-to-run config using canonical IDs from <code>GET /v1/models</code>.</p>
+            <p class="hint" style="margin:0;">Start on free 1M/day (<code>${esc(FREE_QUICKSTART_MODEL)}</code>) for an instant 200 OK, or switch to Paid Credits for 80+ frontier and uncensored models.</p>
           </div>
           <span class="keys-endpoint-pill" data-snippet-endpoint>${esc(active.endpoint)}</span>
         </div>
+        <div class="quickstart-tier-row" role="group" aria-label="Quickstart model tier">
+          <button type="button" class="quickstart-tier-btn${activeTier === 'free' ? ' active' : ''}" data-quickstart-tier="free" aria-pressed="${activeTier === 'free' ? 'true' : 'false'}">
+            Free 1M/day (<code>${esc(FREE_QUICKSTART_MODEL)}</code>)
+          </button>
+          <button type="button" class="quickstart-tier-btn${activeTier === 'paid' ? ' active' : ''}" data-quickstart-tier="paid" aria-pressed="${activeTier === 'paid' ? 'true' : 'false'}">
+            Paid Credits (80+ models)
+          </button>
+        </div>
+        <div data-quickstart-pool-slot>${poolHtml}</div>
         <div class="keys-tabs" role="tablist" aria-label="Agent config snippets">${tabsHtml}</div>
-        <p class="hint" data-snippet-note style="margin:10px 0 8px;">${esc(active.note)}</p>
+        <p class="hint" data-snippet-note style="margin:10px 0 8px;">${esc(noteText)}${activeTier === 'paid' ? ` <a class="linkish" href="${STARTER_PLAN_HREF}">Add $9 Starter Plan</a> or <a class="linkish" href="${BUILDER_PLAN_HREF}">$19 Builder Plan</a>.` : ''}</p>
         <pre class="code-pre" data-snippet-code></pre>
         <div class="row" style="margin-top:10px;align-items:center;gap:12px;">
           <button class="btn ghost" type="button" data-copy-snippet="${esc(active.id)}">Copy snippet</button>
@@ -310,6 +390,13 @@ export function mountAgentSnippetsPanel(
   }
 
   const onClick = async (e) => {
+    const tierBtn = e.target?.closest?.('[data-quickstart-tier]');
+    if (tierBtn) {
+      e.preventDefault();
+      activeTier = tierBtn.dataset.quickstartTier === 'paid' ? 'paid' : 'free';
+      render();
+      return;
+    }
     const tab = e.target?.closest?.('[data-snippet-tab]');
     if (tab) {
       e.preventDefault();
@@ -321,14 +408,13 @@ export function mountAgentSnippetsPanel(
     if (copyBtn) {
       e.preventDefault();
       const snippet = AGENT_SNIPPETS.find((s) => s.id === copyBtn.dataset.copySnippet) || AGENT_SNIPPETS[0];
-      const text = renderAgentSnippet(snippet.id, { apiKey: getApiKey?.() });
-      try {
-        if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
-        await navigator.clipboard.writeText(text);
-        toast?.(`${snippet.label} snippet copied.`);
-      } catch {
-        toast?.('Could not copy snippet.', 'error');
-      }
+      const text = renderAgentSnippet(snippet.id, { apiKey: getApiKey?.(), tier: activeTier });
+      await copyTextWithToast(
+        text,
+        `${snippet.label} (${activeTier === 'paid' ? 'Paid Credits' : 'Free 1M/day'}) snippet copied.`,
+        'Could not copy snippet.',
+        toast,
+      );
     }
   };
 
@@ -338,6 +424,72 @@ export function mountAgentSnippetsPanel(
   const dispose = () => {
     containerEl.removeEventListener('click', onClick);
   };
+  dispose.refresh = render;
+  dispose.setPoolStatus = (summary) => {
+    currentPoolSummary = summary || null;
+    const slot = containerEl.querySelector?.('[data-quickstart-pool-slot]');
+    if (slot) slot.innerHTML = formatPoolStatusStripHtml(currentPoolSummary, { esc });
+    else render();
+  };
+  return dispose;
+}
+
+const fallbackCurl = (models, sortHeader = '') => [
+  'curl https://api.malibu.tech/v1/chat/completions \\',
+  '  -H "Authorization: Bearer $MALIBU_API_KEY" \\',
+  '  -H "Content-Type: application/json" \\',
+  ...(sortHeader ? [`  -H "X-Malibu-Sort: ${sortHeader}" \\`] : []),
+  `  -d '${JSON.stringify({ models, messages: [{ role: 'user', content: 'Say hi' }] })}'`,
+].join('\n');
+
+async function copyTextWithToast(text, successMsg, failMsg, toast) {
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
+    await navigator.clipboard.writeText(text);
+    toast?.(successMsg);
+  } catch {
+    toast?.(failMsg, 'error');
+  }
+}
+
+export const FALLBACK_SORT_PRESETS = [
+  { id: 'models-fallback', label: 'Fallback array (models: [...])', endpoint: 'POST /v1/chat/completions', note: 'Pass 1 to 5 candidates in models: [...]. Fails over pre-stream when a candidate is busy or unavailable, with zero double-charging (omit Idempotency-Key and X-Request-ID for multi-candidate failover).', code: fallbackCurl(['glm-5.3-flash-uncensored', 'deepseek-v4.1-flash-uncensored']) },
+  { id: 'sort-routing', label: 'X-Malibu-Sort (latency / price)', endpoint: 'X-Malibu-Sort', note: 'Reorder candidates dynamically using X-Malibu-Sort: latency, throughput, price, or privacy on /v1/chat/completions, /v1/messages, and /v1/responses (400 invalid_sort_header on invalid values).', code: fallbackCurl(['glm-5.3-flash-uncensored', 'deepseek-v4.1-flash-uncensored'], 'latency') },
+  { id: 'sort-privacy', label: 'Strict TEE privacy', endpoint: 'X-Malibu-Sort: privacy', note: 'Pins candidate selection and failover strictly to attested Intel TDX and NVIDIA TEE `-tee` routes. Returns 400 privacy_mode_unsatisfied if no TEE route qualifies, never falling back to non-TEE nodes.', code: fallbackCurl(['deepseek-v4.1-flash-uncensored-tee'], 'privacy') },
+];
+
+export function renderFallbackSortSnippet(presetId, { apiKey = '' } = {}) {
+  const preset = FALLBACK_SORT_PRESETS.find((p) => p.id === presetId) || FALLBACK_SORT_PRESETS[0];
+  const key = normalizeSessionKey(apiKey);
+  if (!key) return preset.code;
+  const escaped = escapeShellDoubleQuoted(key);
+  return preset.code.replace('Bearer $MALIBU_API_KEY"', () => `Bearer ${escaped}"`);
+}
+
+export function mountFallbackSortPanel(containerEl, { getApiKey = () => '', esc = escapeHtmlText, toast = null, defaultId = FALLBACK_SORT_PRESETS[0].id } = {}) {
+  if (!containerEl) return () => {};
+  let activeId = FALLBACK_SORT_PRESETS.some((p) => p.id === defaultId) ? defaultId : FALLBACK_SORT_PRESETS[0].id;
+  function render() {
+    const active = FALLBACK_SORT_PRESETS.find((p) => p.id === activeId) || FALLBACK_SORT_PRESETS[0];
+    const code = renderFallbackSortSnippet(active.id, { apiKey: normalizeSessionKey(getApiKey?.()) });
+    const tabsHtml = FALLBACK_SORT_PRESETS.map((p) => `<button type="button" class="keys-tab${p.id === active.id ? ' active' : ''}" data-fallback-tab="${esc(p.id)}" role="tab" aria-selected="${p.id === active.id ? 'true' : 'false'}">${esc(p.label)}</button>`).join('');
+    containerEl.innerHTML = `<div class="panel keys-quickstart" data-fallback-sort-panel style="margin-top:20px;"><div class="keys-quickstart-head"><div><h2 style="margin-bottom:4px;">Model fallback array &amp; routing sort</h2><p class="hint" style="margin:0;">Send <code>models: [...]</code> for pre-stream failover and <code>X-Malibu-Sort</code> to rank by latency, throughput, price, or strict TEE privacy. <a class="linkish" href="/docs/guides/openai-sdk#model-fallback-array-and-x-malibu-sort">Docs →</a></p></div><span class="keys-endpoint-pill">${esc(active.endpoint)}</span></div><div class="keys-tabs" role="tablist" aria-label="Fallback and sort presets">${tabsHtml}</div><p class="hint" data-fallback-note style="margin:10px 0 8px;">${esc(active.note)}</p><pre class="code-pre" data-fallback-code></pre><div class="row" style="margin-top:10px;align-items:center;gap:12px;"><button class="btn ghost" type="button" data-copy-fallback="${esc(active.id)}">Copy preset</button><span class="hint" style="margin:0;">Works on <code>/v1/chat/completions</code>, <code>/v1/messages</code>, and <code>/v1/responses</code>.</span></div></div>`;
+    const codeEl = containerEl.querySelector('[data-fallback-code]');
+    if (codeEl) codeEl.textContent = code;
+  }
+  const onClick = async (e) => {
+    const tab = e.target?.closest?.('[data-fallback-tab]');
+    if (tab) { e.preventDefault(); activeId = tab.dataset.fallbackTab || activeId; render(); return; }
+    const copyBtn = e.target?.closest?.('[data-copy-fallback]');
+    if (copyBtn) {
+      e.preventDefault();
+      const preset = FALLBACK_SORT_PRESETS.find((p) => p.id === copyBtn.dataset.copyFallback) || FALLBACK_SORT_PRESETS[0];
+      await copyTextWithToast(renderFallbackSortSnippet(preset.id, { apiKey: getApiKey?.() }), `${preset.label} preset copied.`, 'Could not copy preset.', toast);
+    }
+  };
+  containerEl.addEventListener('click', onClick);
+  render();
+  const dispose = () => containerEl.removeEventListener('click', onClick);
   dispose.refresh = render;
   return dispose;
 }
@@ -356,7 +508,7 @@ export const GATEWAY_MIGRATIONS = [
       '  litellm_params:',
       '-   model: openai/gpt-4o-mini',
       '-   api_key: os.environ/OPENAI_API_KEY',
-      '+   model: openai/deepseek-v4.1-flash',
+      '+   model: openai/glm-5.3-flash-uncensored',
       '+   api_base: https://api.malibu.tech/v1',
       '+   api_key: os.environ/MALIBU_API_KEY',
     ].join('\n'),

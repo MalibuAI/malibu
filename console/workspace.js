@@ -152,6 +152,7 @@ export function createWorkspace({
 
   if (viewParam && VIEWS[viewParam]) open(viewParam);
   else if (wantsChat) close();
+  else if (params.has('plan')) open('balance');
   else open('dashboard');
 
   return { open, close, activeView: () => activeView };

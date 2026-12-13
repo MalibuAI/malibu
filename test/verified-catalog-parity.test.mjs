@@ -135,9 +135,11 @@ test('keys-snippets exposes the free curl quickstart plus 6 agent configs with c
 
   const byId = Object.fromEntries(AGENT_SNIPPETS.map((s) => [s.id, s]));
   assert.equal(byId['claude-code'].endpoint, '/v1/messages');
-  assert.ok(byId['claude-code'].code.includes(CANONICAL_SNIPPET_MODELS.claudeCode));
+  assert.ok(byId['claude-code'].code.includes(CANONICAL_SNIPPET_MODELS.freeCurl));
+  assert.ok(byId['claude-code'].codeForTier('paid').includes(CANONICAL_SNIPPET_MODELS.claudeCode));
   assert.equal(byId['codex-cli'].endpoint, '/v1/responses');
-  assert.ok(byId['codex-cli'].code.includes(CANONICAL_SNIPPET_MODELS.codex));
+  assert.ok(byId['codex-cli'].code.includes(CANONICAL_SNIPPET_MODELS.freeCurl));
+  assert.ok(byId['codex-cli'].codeForTier('paid').includes(CANONICAL_SNIPPET_MODELS.codex));
 
   for (const s of AGENT_SNIPPETS) {
     assert.ok(s.code.includes('https://api.malibu.tech'), `${s.id} missing api.malibu.tech URL`);

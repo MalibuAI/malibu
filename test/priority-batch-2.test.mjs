@@ -294,15 +294,21 @@ test('Console Home and Billing contextual Malibu Plans upgrade prompt triggers o
   const homeHtml = renderUpgradePromptHtml(both, { surface: 'home' });
   assert.ok(homeHtml.includes('Starter Plan ($9)'));
   assert.ok(homeHtml.includes('Builder Plan ($19)'));
+  assert.ok(homeHtml.includes('80+ uncensored and coding models'));
+  assert.ok(homeHtml.includes('GLM 5.3 Flash Uncensored'));
+  assert.ok(homeHtml.includes('DeepSeek V4.1 Flash'));
   assert.ok(homeHtml.includes('Pro Plan'));
   assert.ok(homeHtml.includes('Max Plan'));
   assert.ok(homeHtml.includes('non-expiring universal credits'));
+  assert.ok(homeHtml.includes('/console/balance/?plan=starter'));
   assert.ok(homeHtml.includes('/console/balance/?plan=builder'));
+  assert.ok(homeHtml.includes('data-upgrade-starter-link'));
   assert.equal(/[—–]/.test(homeHtml), false);
   assert.equal(/Wholesale Pass/i.test(homeHtml), false);
   assert.equal(FORBIDDEN_SUPPLIER.test(homeHtml), false);
 
   const billingHtml = renderUpgradePromptHtml(lowBal, { surface: 'billing' });
+  assert.ok(billingHtml.includes('data-upgrade-pick-starter'));
   assert.ok(billingHtml.includes('data-upgrade-pick-builder'));
   assert.equal(/[—–]/.test(billingHtml), false);
 });

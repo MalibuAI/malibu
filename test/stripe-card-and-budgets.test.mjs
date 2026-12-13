@@ -5,17 +5,23 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+  BASE_USDC_PRESET_AMOUNTS,
   DEPOSIT_RAIL_BASE,
   DEPOSIT_RAIL_STRIPE,
   DEPOSIT_RAIL_TRON,
+  STRIPE_PRESET_AMOUNTS,
   buildAutoRechargePatch,
+  describeAcceptedDepositRails,
   formatStripeError,
   getStripeCardMeta,
+  getStripePresetAmounts,
   isSafeStripeCheckoutUrl,
   isStripeRailEnabled,
   normalizeAutoRechargeView,
+  parsePlanParam,
   parseStripeReturnParam,
   parseWholeCentUsd,
+  resolvePlanDepositPrefill,
   validateStripeTopupAmount,
 } from '../console/views/balance-helpers.mjs';
 
@@ -209,4 +215,50 @@ test('console/api.js, console/views/balance.js, and console/views/keys.js wire S
   assert.match(cssSrc, /\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}/);
   assert.match(cssSrc, /\.deposit-rail-tab\[hidden\]/);
   assert.match(cssSrc, /\.rail-soon-pill\[hidden\]/);
+});
+
+test('plan prefill presets ($9 starter, $19 builder) and rail descriptions respect active rails', () => {
+  assert.ok(BASE_USDC_PRESET_AMOUNTS.includes(9));
+  assert.ok(BASE_USDC_PRESET_AMOUNTS.includes(19));
+  assert.equal(STRIPE_PRESET_AMOUNTS.includes(9), false, 'default Stripe preset chips remain >= $10 min');
+  assert.ok(STRIPE_PRESET_AMOUNTS.includes(19));
+  assert.equal(getStripePresetAmounts({ minTopupUsd: 10, maxTopupUsd: 500 }).includes(9), false);
+  assert.equal(getStripePresetAmounts({ minTopupUsd: 9, maxTopupUsd: 500 }).includes(9), true);
+  assert.equal(parsePlanParam('?plan=STARTER'), 'starter');
+  assert.equal(parsePlanParam('?plan=unknown'), '');
+
+  assert.deepEqual(
+    resolvePlanDepositPrefill({ shortfallUsd: 9, stripeMeta: { minTopupUsd: 10, maxTopupUsd: 500 } }),
+    { depositAmount: '9.00', stripeAmount: '10', stripeClampedToMin: true },
+  );
+  assert.deepEqual(
+    resolvePlanDepositPrefill({ shortfallUsd: 19, stripeMeta: { minTopupUsd: 10, maxTopupUsd: 500 } }),
+    { depositAmount: '19.00', stripeAmount: '19', stripeClampedToMin: false },
+  );
+  assert.deepEqual(
+    resolvePlanDepositPrefill({ shortfallUsd: 9, stripeMeta: { minTopupUsd: 5, maxTopupUsd: 500 } }),
+    { depositAmount: '9.00', stripeAmount: '9', stripeClampedToMin: false },
+  );
+
+  assert.equal(describeAcceptedDepositRails(null), 'Base USDC');
+  assert.equal(
+    describeAcceptedDepositRails({ deposit_rails: [DEPOSIT_RAIL_BASE, DEPOSIT_RAIL_TRON] }),
+    'Base USDC or Tron USDT',
+  );
+  assert.equal(
+    describeAcceptedDepositRails({ deposit_rails: [DEPOSIT_RAIL_BASE, DEPOSIT_RAIL_STRIPE] }),
+    'Card or Base USDC',
+  );
+  assert.equal(
+    describeAcceptedDepositRails({ deposit_rails: [DEPOSIT_RAIL_BASE, DEPOSIT_RAIL_TRON, DEPOSIT_RAIL_STRIPE] }),
+    'Card, Base USDC, or Tron USDT',
+  );
+  assert.equal(
+    describeAcceptedDepositRails({ deposit_rails: [DEPOSIT_RAIL_STRIPE] }),
+    'Card',
+  );
+  assert.equal(
+    describeAcceptedDepositRails({ deposit_rails: [] }),
+    'deposited credits',
+  );
 });

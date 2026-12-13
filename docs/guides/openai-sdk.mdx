@@ -239,10 +239,42 @@ print("receipt:    ", (receipt or "none")[:60])
 print("payload:    ", json.loads(resp.choices[0].message.content))
 ```
 
+## Model fallback array and X-Malibu-Sort
+
+Pass `models` (`1` to `5` IDs) in `extra_body` for pre-stream failover before headers, bytes, or charges commit, and `X-Malibu-Sort` (`latency`, `throughput`, `price`, `privacy`) to rank candidate nodes:
+
+```python theme={null}
+resp = client.chat.completions.create(
+    model="glm-5.3-flash-uncensored",
+    extra_body={"models": ["glm-5.3-flash-uncensored", "deepseek-v4.1-flash-uncensored"]},
+    extra_headers={"X-Malibu-Sort": "latency"},
+    messages=[{"role": "user", "content": "Refactor this retry loop cleanly."}],
+)
+```
+
+TypeScript:
+
+```typescript theme={null}
+const resp = await client.chat.completions.create(
+  {
+    model: "glm-5.3-flash-uncensored",
+    // @ts-expect-error Malibu fallback extension
+    models: ["glm-5.3-flash-uncensored", "deepseek-v4.1-flash-uncensored"],
+    messages: [{ role: "user", content: "Refactor this retry loop cleanly." }],
+  },
+  { headers: { "X-Malibu-Sort": "latency" } },
+);
+```
+
+* Evaluated in list order by default, or sorted by `X-Malibu-Sort`. Once stream bytes flush, execution continues on that candidate.
+* Requests carrying `Idempotency-Key` or a caller-supplied UUID `X-Request-ID` run on the first resolved candidate only.
+* Invalid `X-Malibu-Sort` values return `400 invalid_sort_header`. `privacy` restricts to Intel TDX / NVIDIA TEE `-tee` routes (for example `["deepseek-v4.1-flash-uncensored-tee"]`) and returns `400 privacy_mode_unsatisfied` otherwise.
+
 ## Header reference
 
 | Header                          | Direction | Purpose                                              |
 | ------------------------------- | --------- | ---------------------------------------------------- |
+| `X-Malibu-Sort`                 | Request   | Rank routes by `latency`, `throughput`, `price`, or `privacy` |
 | `X-MacProvider-Conversation`    | Request   | Sticky-conversation tag for cache-hit billing        |
 | `Idempotency-Key`               | Request   | Reject duplicate submissions with `409` (no replay)  |
 | `X-Request-ID`                  | Response  | Request identifier (also accepted on request)        |
@@ -250,7 +282,7 @@ print("payload:    ", json.loads(resp.choices[0].message.content))
 | `X-MacProvider-Receipt`         | Response  | Ed25519-signed receipt (some non-streaming responses) |
 | `X-RateLimit-*`                 | Response  | Daily token quota                                    |
 
-Full reference: [API → Headers](/api/headers).
+Full reference: [API Headers](/api/headers).
 
 ## Framework compatibility
 

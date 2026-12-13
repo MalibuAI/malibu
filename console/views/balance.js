@@ -36,22 +36,30 @@ import {
   formatShortAddress,
 } from '../../src/wallet-auth.mjs';
 import {
+  clearPendingPlan,
+  peekPendingPlan,
+  savePendingPlan,
+  takePendingPlan,
+} from '../auth.js';
+import {
   BASE_CHAIN_HEX,
   BASE_CHAIN_ID,
   BASE_USDC_CONTRACT,
+  BASE_USDC_PRESET_AMOUNTS,
   DEPOSIT_RAIL_BASE,
   DEPOSIT_RAIL_STRIPE,
   DEPOSIT_RAIL_TRON,
   STRIPE_AUTO_RECHARGE_MAX_MONTHLY_CAP_USD,
   STRIPE_AUTO_RECHARGE_MIN_TRIGGER_USD,
-  STRIPE_PRESET_AMOUNTS,
   buildAutoRechargePatch,
   canWithdrawSummary,
+  describeAcceptedDepositRails,
   encodeErc20TransferCalldata,
   formatStripeError,
   formatUsd,
   formatUsdAmount,
   getStripeCardMeta,
+  getStripePresetAmounts,
   getTronDepositMeta,
   isSafeStripeCheckoutUrl,
   isStripeRailEnabled,
@@ -59,7 +67,10 @@ import {
   normalizeAutoRechargeView,
   normalizeTronTxId,
   normalizeWalletError,
+  parsePlanParam,
   parseStripeReturnParam,
+  renderSignedOutHtml,
+  resolvePlanDepositPrefill,
   usdcToUnits,
   validateStripeTopupAmount,
 } from './balance-helpers.mjs';
@@ -138,21 +149,15 @@ async function signX402Payment(wallet, { accepts: [terms], resource }, wSession 
   return btoa(JSON.stringify({ x402Version: 2, resource, accepted: terms, payload: { signature, authorization } }));
 }
 
-function renderSignedOutHtml() {
-  return `
-    <div class="panel" style="margin-top:0;">
-      <h2>Sign in to fund or withdraw Base USDC</h2>
-      <p class="hint">Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) for Base USDC deposits, affiliate earnings, and node withdrawals — or create a keyless Base USDC API key.</p>
-      <div class="row">
-        <button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button>
-        <button class="btn ghost" type="button" data-prepaid>Create keyless USDC key</button>
-      </div>
-    </div>`;
-}
-
 export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   const signedIn = authMode() === 'key';
-
+  const urlPlanId = (() => {
+    try {
+      return parsePlanParam(window.location.search);
+    } catch {
+      return '';
+    }
+  })();
   async function handleCreatePrepaid(btn) {
     btn.disabled = true;
     try {
@@ -171,7 +176,8 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   }
 
   if (!signedIn) {
-    root.innerHTML = renderSignedOutHtml();
+    if (urlPlanId) savePendingPlan(urlPlanId);
+    root.innerHTML = renderSignedOutHtml(urlPlanId || peekPendingPlan());
     root.addEventListener('click', (e) => {
       if (e.target.closest('[data-account]')) openAccount?.();
       const pre = e.target.closest('[data-prepaid]');
@@ -245,7 +251,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         <div data-rail-panel="base_usdc">
         <form data-deposit-form>
           <div class="preset-chips" role="group" aria-label="Quick deposit amounts">
-            ${[10, 25, 50, 100, 250].map((amt) => `<button type="button" class="preset-chip ${amt === 25 ? 'active' : ''}" data-preset="${amt}">$${amt}</button>`).join('')}
+            ${BASE_USDC_PRESET_AMOUNTS.map((amt) => `<button type="button" class="preset-chip ${amt === 25 ? 'active' : ''}" data-preset="${amt}">$${amt}</button>`).join('')}
           </div>
 
           <div class="field" style="margin-top:12px;">
@@ -571,8 +577,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     : `plan_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`);
   let requestedPlanId = (() => {
     try {
-      const p = new URLSearchParams(window.location.search).get('plan') || '';
-      return WHOLESALE_TIERS.some((t) => t.id === p) ? p : '';
+      const fromStorage = takePendingPlan();
+      const fromUrl = parsePlanParam(window.location.search);
+      return fromUrl || fromStorage;
     } catch {
       return '';
     }
@@ -580,6 +587,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
 
   function clearRequestedPlan() {
     requestedPlanId = '';
+    clearPendingPlan();
     try {
       const url = new URL(window.location.href);
       if (url.searchParams.has('plan')) {
@@ -587,6 +595,28 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
       }
     } catch {}
+  }
+
+  function applyDepositPrefill(usdAmount) {
+    const prefill = resolvePlanDepositPrefill({ shortfallUsd: usdAmount, stripeMeta });
+    if (!prefill.depositAmount) return prefill;
+    amountInput.value = prefill.depositAmount;
+    const depNum = Number(prefill.depositAmount);
+    root.querySelectorAll('[data-preset]').forEach((c) => {
+      c.classList.toggle('active', Number(c.dataset.preset) === depNum);
+    });
+    const stripeEl = root.querySelector('#stripe-amount');
+    if (stripeEl && prefill.stripeAmount) {
+      stripeEl.value = prefill.stripeAmount;
+      const stripeNum = Number(prefill.stripeAmount);
+      root.querySelectorAll('[data-stripe-preset]').forEach((c) => {
+        c.classList.toggle('active', Number(c.dataset.stripePreset) === stripeNum);
+      });
+    }
+    if (stripeMeta?.enabled && prefill.stripeClampedToMin) {
+      sayStripe(`Minimum card top-up is ${formatUsd(stripeMeta.minTopupUsd)}.`);
+    }
+    return prefill;
   }
 
   function parsePlanSummary(planData) {
@@ -662,10 +692,11 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
 
     const { uncommittedUsd } = parsePlanSummary(lastPlan);
     const shortfall = computeShortfallUsd(tierObj.priceUsd, uncommittedUsd);
+    const railsLabel = describeAcceptedDepositRails(lastBalance);
     if (shortfall > 0) {
-      copy.textContent = `You need ${formatUsd(shortfall)} more uncommitted Base USDC deposit to activate ${tierObj.name} (${formatUsd(uncommittedUsd)} uncommitted of ${formatUsd(tierObj.priceUsd)} required). Previously committed unspent balance stays spendable forever and does not fund a new 30-day cycle. Deposit below first, then confirm.`;
+      copy.textContent = `You need ${formatUsd(shortfall)} more uncommitted ${railsLabel} deposit to activate ${tierObj.name} (${formatUsd(uncommittedUsd)} uncommitted of ${formatUsd(tierObj.priceUsd)} required). Previously committed unspent balance stays spendable forever and does not fund a new 30-day cycle. Deposit below first, then confirm.`;
     } else {
-      copy.textContent = `Confirm ${tierObj.name} ($${tierObj.priceUsd} for 30 days) by committing ${formatUsd(tierObj.priceUsd)} of your uncommitted Base USDC deposit (${formatUsd(uncommittedUsd)} available). 100% of that deposit remains spendable as non-expiring universal credits across all models.`;
+      copy.textContent = `Confirm ${tierObj.name} ($${tierObj.priceUsd} for 30 days) by committing ${formatUsd(tierObj.priceUsd)} of your uncommitted deposit (${formatUsd(uncommittedUsd)} available). 100% of that deposit remains spendable as non-expiring universal credits across all models.`;
     }
     submitBtn.textContent = `Confirm ${tierObj.shortName} ($${tierObj.priceUsd})`;
     submitBtn.disabled = planInFlight;
@@ -717,16 +748,17 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     }
 
     const expiryEl = el('pass-expiry');
+    const railsLabel = describeAcceptedDepositRails(lastBalance);
     if (isActive && formattedDate) {
-      expiryEl.textContent = `Active 30-day Malibu Plan through ${formattedDate} (manual renewal, no auto-charge). Each deposited Base USDC dollar can be committed to one 30-day plan; previously committed balance stays spendable forever.`;
+      expiryEl.textContent = `Active 30-day Malibu Plan through ${formattedDate} (manual renewal, no auto-charge). Each deposited ${railsLabel} dollar can be committed to one 30-day plan; previously committed balance stays spendable forever.`;
     } else if (isActive) {
-      expiryEl.textContent = 'Active 30-day Malibu Plan (manual renewal, no auto-charge). Each deposited Base USDC dollar can be committed to one 30-day plan; previously committed balance stays spendable forever.';
+      expiryEl.textContent = `Active 30-day Malibu Plan (manual renewal, no auto-charge). Each deposited ${railsLabel} dollar can be committed to one 30-day plan; previously committed balance stays spendable forever.`;
     } else {
-      expiryEl.textContent = '30-day Malibu Plan (manual renewal, no auto-charge). Each deposited Base USDC dollar can be committed to one 30-day plan ($9/$19/$49/$149) and 100% remains spendable forever as universal credits.';
+      expiryEl.textContent = `30-day Malibu Plan (manual renewal, no auto-charge). Each deposited ${railsLabel} dollar can be committed to one 30-day plan ($9/$19/$49/$149) and 100% remains spendable forever as universal credits.`;
     }
 
     const bonusEl = el('pass-bonus');
-    bonusEl.textContent = `· Uncommitted Base USDC deposit: ${formatUsd(uncommittedUsd)}`;
+    bonusEl.textContent = `· Uncommitted qualifying deposit: ${formatUsd(uncommittedUsd)}`;
 
     const cancelBtn = el('pass-cancel');
     cancelBtn.hidden = !(isActive && autoRenew);
@@ -856,7 +888,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     const presetsEl = el('stripe-presets');
     if (presetsEl) {
       const activeAmt = Number(stripeAmountInput?.value || 0);
-      const presets = STRIPE_PRESET_AMOUNTS.filter((a) => a >= stripeMeta.minTopupUsd && a <= stripeMeta.maxTopupUsd);
+      const presets = getStripePresetAmounts(stripeMeta);
       presetsEl.innerHTML = presets
         .map((amt) => `<button type="button" class="preset-chip ${amt === activeAmt ? 'active' : ''}" data-stripe-preset="${amt}">$${amt}</button>`)
         .join('');
@@ -1117,8 +1149,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
           } else {
             const shortfall = computeShortfallUsd(reqTier.priceUsd, uncommittedUsd);
             if (shortfall > 0) {
-              amountInput.value = shortfall.toFixed(2);
-              sayPass(`Deposit ${formatUsd(shortfall)} more Base USDC below to activate ${reqTier.name} (${formatUsd(uncommittedUsd)} uncommitted of ${formatUsd(reqTier.priceUsd)} required).`);
+              applyDepositPrefill(shortfall);
+              const railsLabel = describeAcceptedDepositRails(lastBalance);
+              sayPass(`Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${reqTier.name} (${formatUsd(uncommittedUsd)} uncommitted of ${formatUsd(reqTier.priceUsd)} required).`);
             } else {
               if (pendingConfirmTierId !== reqTier.id || !pendingIdempotencyKey) {
                 pendingIdempotencyKey = nextIdempotencyKey();
@@ -1377,14 +1410,16 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       withdrawInput.value = formatUsdAmount(lastSummary.total_withdrawable_usdc || 0);
       return;
     }
-    if (e.target.closest('[data-upgrade-pick-builder]')) {
-      const builderBtn = root.querySelector('[data-pass-subscribe="builder"]');
+    const pickUpgradeBtn = e.target.closest('[data-upgrade-pick-starter], [data-upgrade-pick-builder]');
+    if (pickUpgradeBtn) {
+      const tierId = pickUpgradeBtn.hasAttribute('data-upgrade-pick-starter') ? 'starter' : 'builder';
+      const tierBtn = root.querySelector(`[data-pass-subscribe="${tierId}"]`);
       const passPanel = el('pass-panel');
       if (passPanel && !passPanel.hidden) {
         passPanel.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
       }
-      if (builderBtn && !builderBtn.disabled) {
-        builderBtn.click();
+      if (tierBtn && !tierBtn.disabled) {
+        tierBtn.click();
       } else {
         window.location.assign('/plans/');
       }
@@ -1402,8 +1437,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       const { uncommittedUsd } = parsePlanSummary(lastPlan);
       const shortfall = computeShortfallUsd(tierObj.priceUsd, uncommittedUsd);
       if (shortfall > 0) {
-        amountInput.value = shortfall.toFixed(2);
-        sayPass(`Deposit ${formatUsd(shortfall)} more Base USDC below to activate ${tierObj.name} (${formatUsd(uncommittedUsd)} uncommitted of ${formatUsd(tierObj.priceUsd)} required).`, true);
+        applyDepositPrefill(shortfall);
+        const railsLabel = describeAcceptedDepositRails(lastBalance);
+        sayPass(`Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${tierObj.name} (${formatUsd(uncommittedUsd)} uncommitted of ${formatUsd(tierObj.priceUsd)} required).`, true);
       } else {
         sayPass('');
       }
@@ -1453,8 +1489,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
               ? Math.max(0.01, Math.ceil((errShortfallCredits / 1_000_000) * 100) / 100)
               : computeShortfallUsd(tierObj.priceUsd, uncommittedUsd);
             const needed = shortfall > 0 ? shortfall : tierObj.priceUsd;
-            amountInput.value = needed.toFixed(2);
-            sayPass(`Insufficient uncommitted Base USDC deposit. Deposit ${formatUsd(needed)} more Base USDC below to activate ${tierObj.name} (previously committed balance stays spendable forever but does not fund a new 30-day cycle).`, true);
+            applyDepositPrefill(needed);
+            const railsLabel = describeAcceptedDepositRails(lastBalance);
+            sayPass(`Insufficient uncommitted qualifying deposit. Deposit ${formatUsd(needed)} more (${railsLabel}) below to activate ${tierObj.name} (previously committed balance stays spendable forever but does not fund a new 30-day cycle).`, true);
           } else if (err?.status === 409) {
             pendingConfirmTierId = '';
             pendingIdempotencyKey = '';
@@ -2030,8 +2067,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       }
     } catch {}
     if (!amount) return;
-    amountInput.value = amount;
-    root.querySelectorAll('[data-preset]').forEach((c) => c.classList.toggle('active', c.dataset.preset === amount));
+    applyDepositPrefill(Number(amount));
     const panel = root.querySelector('#add-funds-title')?.closest('section');
     panel?.scrollIntoView({ block: 'start' });
     amountInput.focus({ preventScroll: true });

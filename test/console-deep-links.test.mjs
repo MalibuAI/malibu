@@ -38,9 +38,86 @@ test('/console/?model=<id> opens chat with that model', async () => {
   assert.match(workspace, /\|\| params\.has\('model'\)/);
 });
 
-test('/console/balance/?topup=<amount> is read by the balance view', async () => {
+test('/console/balance/?topup=<amount> and ?plan=<tier> are read and preserved across auth', async () => {
   const balance = await read('console/views/balance.js');
   assert.match(balance, /parseTopupParam\(window\.location\.search\)/);
+  assert.match(balance, /parsePlanParam\(window\.location\.search\)/);
+  assert.match(balance, /resolvePlanDepositPrefill/);
+  assert.match(balance, /const fromStorage = takePendingPlan\(\);/);
+  const workspace = await read('console/workspace.js');
+  assert.match(workspace, /else if \(params\.has\('plan'\)\) open\('balance'\)/);
   const html = await read('console/balance/index.html');
   assert.match(html, /new URLSearchParams\(/, 'the balance redirect keeps the query');
+
+  const consoleHtml = await read('console/index.html');
+  assert.match(consoleHtml, /takeReturnParams/);
+  assert.match(consoleHtml, /savePendingPlan/);
+  assert.match(consoleHtml, /function escapeHtml\(/);
+  assert.match(consoleHtml, /summary\.focus && Number\(summary\.focus\.totalSlots\) > 0/);
+
+  const { renderSignedOutHtml } = await import('../console/views/balance-helpers.mjs');
+  const starterSignedOut = renderSignedOutHtml('starter');
+  assert.match(starterSignedOut, /Sign in to activate Starter Plan \(\$9\)/);
+  assert.match(starterSignedOut, /fund \$9 and activate Starter Plan/);
+  const xssSignedOut = renderSignedOutHtml('custom', [{ id: 'custom', name: '<script>x</script>', priceUsd: 9 }]);
+  assert.equal(xssSignedOut.includes('<script>x</script>'), false);
+  assert.ok(xssSignedOut.includes('&lt;script&gt;x&lt;/script&gt;'));
+  const defaultSignedOut = renderSignedOutHtml('');
+  assert.match(defaultSignedOut, /Sign in to fund or withdraw Base USDC/);
+
+  const memStore = new Map();
+  const prevStorage = globalThis.sessionStorage;
+  const prevLocation = globalThis.location;
+  globalThis.sessionStorage = {
+    getItem: (k) => memStore.get(k) ?? null,
+    setItem: (k, v) => memStore.set(k, v),
+    removeItem: (k) => memStore.delete(k),
+  };
+  let redirectTarget = null;
+  globalThis.location = {
+    origin: 'https://malibu.tech',
+    search: '?view=balance&plan=starter&topup=19',
+    assign: (url) => { redirectTarget = new URL(url); },
+  };
+  try {
+    const authMod = await import(
+      `data:text/javascript,${encodeURIComponent(await read('console/auth.js'))}`
+    );
+    const {
+      clearPendingPlan,
+      extractPreservedReturnQuery,
+      peekPendingPlan,
+      savePendingPlan,
+      startGitHubSignIn,
+      takePendingPlan,
+      takeReturnParams,
+    } = authMod;
+    assert.equal(extractPreservedReturnQuery('?plan=STARTER&topup=9&auth=retry&code=abc'), 'plan=starter&topup=9');
+    startGitHubSignIn();
+    assert.ok(redirectTarget);
+    assert.deepEqual(takeReturnParams(), {
+      view: 'balance',
+      query: 'view=balance&plan=starter&topup=19',
+      plan: 'starter',
+    });
+    assert.equal(takePendingPlan(), 'starter');
+    assert.equal(takePendingPlan(), '');
+
+    // Blocked storage (throws on property read) must never crash save/take/peek/clear
+    Object.defineProperty(globalThis, 'sessionStorage', {
+      configurable: true,
+      get() { throw new Error('storage blocked'); },
+    });
+    assert.equal(savePendingPlan('starter'), 'starter');
+    assert.equal(peekPendingPlan(), '');
+    assert.equal(takePendingPlan(), '');
+    assert.doesNotThrow(() => clearPendingPlan());
+  } finally {
+    Object.defineProperty(globalThis, 'sessionStorage', {
+      configurable: true,
+      writable: true,
+      value: prevStorage,
+    });
+    globalThis.location = prevLocation;
+  }
 });

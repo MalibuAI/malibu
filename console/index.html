@@ -342,6 +342,7 @@
       </div>
       <div class="status">
         <span><span class="dot" data-pool-dot></span> <span data-live-nodes class="skeleton-pulse">checking pool…</span></span>
+        <span class="pool-slots-pill" data-pool-slots hidden></span>
         <span class="activity-header" data-activity-header hidden>
           <span class="activity-dots sm" aria-hidden="true"><span></span><span></span><span></span></span>
           <span data-activity-label>Generating</span>
@@ -380,6 +381,7 @@
 
         <div class="welcome">
           <h1>Uncensored, <em>under your policy.</em></h1>
+          <div class="welcome-pool-note" data-welcome-pool-note hidden></div>
         </div>
 
         <div class="starters">
@@ -531,10 +533,11 @@
     syncStoredReferralIfNeeded,
   } from './api.js';
   import { modelDisplayName } from '../j/network-routability.mjs';
-  import { extractLiveCapabilities, mediaModelKind, renderChatCapabilityBadgesHtml } from './catalog-helpers.mjs';
-  import { renderInsufficientBalanceCtaHtml } from './keys-snippets.mjs';
+  import { canonicalCatalogId } from '../src/models-data.mjs';
+  import { extractLiveCapabilities, mediaModelKind, renderChatCapabilityBadgesHtml, summarizeFreePoolStatus } from './catalog-helpers.mjs';
+  import { renderInsufficientBalanceCtaHtml, renderQuotaExhaustedCtaHtml } from './keys-snippets.mjs';
   import { runAgentLoop } from './agent.js';
-  import { startGitHubSignIn, takeReturnView } from './auth.js';
+  import { savePendingPlan, startGitHubSignIn, takeReturnParams } from './auth.js';
   import {
     mountWalletSignInButtons,
     readWalletAuthSession,
@@ -564,6 +567,7 @@
   const modelEl = document.querySelector('[data-model]');
   const railModelsEl = document.querySelector('[data-rail-models]');
   const liveNodesEls = document.querySelectorAll('[data-live-nodes]');
+  const poolSlotsEl = document.querySelector('[data-pool-slots]');
   const poolDotEls = document.querySelectorAll('[data-pool-dot]');
   const authLabelEls = document.querySelectorAll('[data-auth-label]');
   const settingsBtns = document.querySelectorAll('[data-open-settings]');
@@ -631,6 +635,7 @@
   const crumbTitleEl = document.querySelector('[data-crumb-title]');
 
   let rateCard = null;
+  let lastStatusPayload = null;
   let currentReceipt = '';
   let toolApprovalResolve = null;
   const modelVisionMap = new Map();
@@ -707,16 +712,28 @@
         msg: apiMsg || 'Balance or Malibu Plan limit reached.',
       };
     }
-    if (status === 401 || status === 429) {
+    if (status === 401) {
       if (authMode() === 'key') {
         return {
-          kind: 'quota',
-          msg: readWalletAuthSession()
-            ? 'Balance or free quota exhausted. Top up with USDC, or wait for the daily free quota to reset.'
-            : 'Quota or balance exhausted. Check your Balance or Limits view.',
+          kind: 'session',
+          msg: 'Your API key was rejected (HTTP 401). Paste or mint a working key.',
         };
       }
-      return { kind: 'quota', msg: 'Quota used. Sign in with GitHub or a wallet to unlock the 1M/day free quota.' };
+      return { kind: 'quota', signedIn: false, code, msg: 'Quota used. Sign in with GitHub or a wallet to unlock the 1M/day free quota.' };
+    }
+    if (status === 429) {
+      const isSignedIn = authMode() === 'key' || Boolean(readWalletAuthSession());
+      if (isSignedIn) {
+        const isFreeQuota = code === 'quota_exhausted' || code === 'provisional_quota_exceeded';
+        const isRateOrConcurrency = code === 'account_concurrency_exceeded' || code === 'account_request_rate_exceeded';
+        const msg = isFreeQuota
+          ? 'Daily 1M free quota used. Add credits from $9 (Starter Plan) or $19 (Builder Plan) to keep chatting with 100% spendable, non-expiring credits.'
+          : (isRateOrConcurrency
+              ? 'Free-tier concurrency or rate limit reached. Wait a moment to retry, or add credits for higher concurrency and priority routing.'
+              : 'Rate or capacity limit reached. Wait a moment to retry, or open Billing to inspect your balance and capacity.');
+        return { kind: 'quota', signedIn: true, code, msg };
+      }
+      return { kind: 'quota', signedIn: false, code, msg: 'Quota used. Sign in with GitHub or a wallet to unlock the 1M/day free quota.' };
     }
     if (code === 'unsupported_media' || code === 'unsupported_content_shape') {
       return {
@@ -859,6 +876,26 @@
   });
   // Reset drawer state when returning to desktop layout.
   window.matchMedia('(min-width: 821px)').addEventListener('change', (ev) => { if (ev.matches) setRailOpen(false); });
+
+  // Preserve ?plan= and return view/query across GitHub OAuth before initial workspace boot.
+  const bootSearchParams = new URLSearchParams(location.search);
+  const bootAuthParam = bootSearchParams.get('auth');
+  const bootPlanParam = bootSearchParams.get('plan');
+  if (bootPlanParam && authMode() !== 'key' && !readWalletAuthSession()) {
+    savePendingPlan(bootPlanParam);
+  }
+  if (bootAuthParam === 'connected' || bootAuthParam === 'retry') {
+    const ret = takeReturnParams();
+    const restored = new URLSearchParams(ret.query || '');
+    if (ret.view && !restored.get('view')) restored.set('view', ret.view);
+    if (ret.plan && !restored.get('plan')) restored.set('plan', ret.plan);
+    for (const [k, v] of bootSearchParams) {
+      if (!restored.has(k)) restored.set(k, v);
+    }
+    restored.set('auth', bootAuthParam);
+    const qs = restored.toString();
+    history.replaceState({}, '', qs ? `${location.pathname}?${qs}` : location.pathname);
+  }
 
   const workspace = createWorkspace({
     panelEl: document.querySelector('[data-panel]'),
@@ -1335,6 +1372,64 @@
     });
   }
 
+  function openBalanceWorkspace(planId = '') {
+    const nextUrl = new URL(location.href);
+    if (planId) {
+      savePendingPlan(planId);
+      nextUrl.searchParams.set('plan', planId);
+    }
+    history.replaceState({}, '', `${nextUrl.pathname}${nextUrl.search}`);
+    workspace.open('balance');
+  }
+
+  function updatePoolSlotsDisplay() {
+    const summary = summarizeFreePoolStatus(lastStatusPayload, {
+      selectedModelId: modelEl.value,
+      canonicalize: canonicalCatalogId,
+      displayName: modelDisplayName,
+    });
+    const welcomeNoteEl = stream.querySelector('[data-welcome-pool-note]');
+    const focus = summary.focus && Number(summary.focus.totalSlots) > 0 ? summary.focus : null;
+    if (!summary.available || (!focus && summary.totalSlots <= 0)) {
+      for (const node of [poolSlotsEl, welcomeNoteEl]) {
+        if (!node) continue;
+        node.textContent = '';
+        node.hidden = true;
+        node.classList.remove('is-busy');
+      }
+      return;
+    }
+
+    const activeFree = focus ? focus.freeSlots : summary.freeSlots;
+    const activeTotal = focus ? focus.totalSlots : summary.totalSlots;
+    const busy = activeFree === 0;
+    const compactText = `${activeFree}/${activeTotal} free slots`;
+
+    if (poolSlotsEl) {
+      poolSlotsEl.textContent = compactText;
+      poolSlotsEl.title = focus
+        ? `Free pool: ${focus.name} (${compactText}). Funded credits skip shared free queues.`
+        : 'Live free Mac pool concurrency slots. Funded credits skip shared free queues.';
+      poolSlotsEl.classList.toggle('is-busy', busy);
+      poolSlotsEl.hidden = false;
+    }
+
+    if (welcomeNoteEl) {
+      const slotHeadline = focus
+        ? `Free pool (${focus.name}): ${activeFree}/${activeTotal} slots free`
+        : `Free pool: ${activeFree}/${activeTotal} slots free across ${summary.readyProviders} ready node${summary.readyProviders === 1 ? '' : 's'}`;
+      const statusCopy = busy
+        ? 'Shared free queue is busy right now. Funded credits skip queues.'
+        : '1M/day free Mac pool, or add credits from $9 for priority across 80+ models.';
+      welcomeNoteEl.innerHTML = `<span class="welcome-pool-dot${busy ? ' is-busy' : ''}" aria-hidden="true"></span>`
+        + `<span class="welcome-pool-copy"><strong>${escapeHtml(slotHeadline)}</strong> · ${escapeHtml(statusCopy)}</span>`
+        + `<button type="button" class="welcome-pool-cta" data-welcome-billing>${busy ? 'Bypass queue ($9+)' : 'Starter Plan ($9)'}</button>`;
+      welcomeNoteEl.classList.toggle('is-busy', busy);
+      welcomeNoteEl.hidden = false;
+      welcomeNoteEl.querySelector('[data-welcome-billing]')?.addEventListener('click', () => openBalanceWorkspace('starter'));
+    }
+  }
+
   let pinnedModel = null;
   // Image and video model ids from GET /v1/models: opening one goes to its studio, never chat.
   const mediaModelViews = new Map();
@@ -1461,6 +1556,7 @@
   async function refreshStatus() {
     try {
       const s = await getStatus();
+      lastStatusPayload = s;
       const ready = s?.pool?.ready ?? 0;
       const total = s?.pool?.total_providers ?? 0;
       const modelCount = Array.isArray(s?.models) ? s.models.length : 0;
@@ -1475,6 +1571,7 @@
         el.classList.remove('skeleton-pulse');
       });
       setPoolDot(ready > 0 ? 'ok' : (total > 0 ? 'warn' : 'bad'));
+      updatePoolSlotsDisplay();
       const statusModels = Array.isArray(s?.models) ? s.models : [];
       if (authMode() !== 'key') await ensureDemoToken().catch(() => null);
       const catalog = await listModels().catch(() => null);
@@ -1507,7 +1604,9 @@
       } else if (statusModels.length) {
         populateModels(statusModels);
       }
+      updatePoolSlotsDisplay();
     } catch {
+      lastStatusPayload = null;
       const overview = await fetchNetworkOverview().catch(() => null);
       const nodes = Number(overview?.network?.nodes_online) || 0;
       liveNodesEls.forEach((el) => {
@@ -1515,6 +1614,7 @@
         el.classList.remove('skeleton-pulse');
       });
       setPoolDot(nodes > 0 ? 'warn' : 'bad');
+      updatePoolSlotsDisplay();
     }
   }
 
@@ -1688,7 +1788,7 @@
     stream.innerHTML = '';
     const w = document.createElement('div');
     w.className = 'welcome';
-    w.innerHTML = '<h1>Inference, <em>from the coast.</em></h1>';
+    w.innerHTML = '<h1>Uncensored, <em>under your policy.</em></h1><div class="welcome-pool-note" data-welcome-pool-note hidden></div>';
     stream.appendChild(w);
     const starters = document.createElement('div');
     starters.className = 'starters';
@@ -1706,6 +1806,7 @@
         input.focus();
       });
     });
+    updatePoolSlotsDisplay();
   }
 
   refreshStatus();
@@ -1714,6 +1815,7 @@
   modelEl.addEventListener('change', () => {
     updateModelPrice();
     syncVisionUi();
+    updatePoolSlotsDisplay();
   });
   setInterval(refreshStatus, 30_000);
   setInterval(refreshUsage, 60_000);
@@ -2028,17 +2130,30 @@
         }
         return;
       }
-      const { kind, msg } = formatChatError(e);
+      const errInfo = formatChatError(e);
+      const { kind, msg } = errInfo;
       textEl.innerHTML = '';
       if (kind === 'quota') {
-        const upsell = document.createElement('button');
-        upsell.type = 'button';
-        upsell.className = 'btn primary';
-        upsell.style.cssText = 'margin-top:4px;padding:8px 12px;background:#F76B57;color:#FAFBFF;border-radius:8px;font-size:12.5px;';
-        upsell.textContent = 'Unlock full quota →';
-        upsell.addEventListener('click', openSignIn);
-        textEl.appendChild(document.createTextNode('Quota used. '));
-        textEl.appendChild(upsell);
+        if (errInfo.signedIn || authMode() === 'key' || Boolean(readWalletAuthSession())) {
+          textEl.innerHTML = renderQuotaExhaustedCtaHtml({ msg, code: errInfo.code });
+          textEl.querySelector('[data-quota-balance-link]')?.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            openBalanceWorkspace();
+          });
+          textEl.querySelector('[data-quota-starter-link]')?.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            openBalanceWorkspace('starter');
+          });
+        } else {
+          const upsell = document.createElement('button');
+          upsell.type = 'button';
+          upsell.className = 'btn primary';
+          upsell.style.cssText = 'margin-top:4px;padding:8px 12px;background:#F76B57;color:#101D29;font-weight:600;border-radius:8px;font-size:12.5px;';
+          upsell.textContent = 'Unlock full quota →';
+          upsell.addEventListener('click', openSignIn);
+          textEl.appendChild(document.createTextNode((msg || 'Quota used.') + ' '));
+          textEl.appendChild(upsell);
+        }
       } else if (kind === 'session') {
         refreshAuthBadge();
         const signInBtn = document.createElement('button');
@@ -2212,18 +2327,21 @@
     },
   });
 
+  const stripAuthQueryParams = () => {
+    const cleaned = new URL(location.href);
+    for (const k of ['auth', 'signin', 'state', 'code']) cleaned.searchParams.delete(k);
+    history.replaceState({}, '', `${cleaned.pathname}${cleaned.search}`);
+  };
   if (authParam === 'connected') {
     refreshAuthBadge();
     closeSettings();
     toast('Signed in with GitHub. Full quota unlocked.');
     refreshStatus();
     refreshUsage();
-    history.replaceState({}, '', location.pathname);
-    const returnView = takeReturnView();
-    if (returnView) workspace.open(returnView);
+    stripAuthQueryParams();
   } else if (authParam === 'retry') {
     openSignIn();
-    history.replaceState({}, '', location.pathname);
+    stripAuthQueryParams();
   }
 </script>
 </body>
