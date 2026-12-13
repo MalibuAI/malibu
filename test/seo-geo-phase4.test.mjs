@@ -71,14 +71,17 @@ test('blog-drip.yml enforces NUL-delimited strict path isolation, routine protec
   assert.match(wf, /npm run seo:pages/);
   assert.match(wf, /npm run sitemaps:build/);
   assert.match(wf, /npm run docs:validate/);
-  assert.match(wf, /\^content\/uncensored\/\[a-z0-9-\]\+\\\.md\$/);
-  assert.match(wf, /\^\(docs\/guides\/\[a-z0-9-\]\+\\\.mdx\$\|docs\/docs\\\.json\$\)/);
-  assert.match(wf, /Disallowed modified path for/);
+  assert.match(wf, /\^blog\/\(posts\/\[a-z0-9-\]\+\\\.md\|ideas\\\.md\)\$/);
+  assert.match(wf, /content\/uncensored\/\$\{SLUG\}\.md/);
+  assert.match(wf, /docs\/guides\/\$\{SLUG\}\.mdx/);
+  assert.match(wf, /Disallowed pre-build path for/);
 
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
   for (const scriptName of ['blog:build', 'seo:lint', 'seo:pages', 'sitemaps:build', 'docs:validate', 'docs:build']) {
     assert.ok(pkg.scripts[scriptName], `Missing npm script ${scriptName}`);
   }
+  assert.equal(pkg.scripts['blog:build'], 'node scripts/build-blog.mjs');
+  assert.equal(existsSync(join(ROOT, 'public', 'sitemap.xml')), false);
 
   // Confirm /pricing-index.json rewrite + handler exist and WHOLESALE_TIERS public plans span $9..$149.
   const vercelCfg = readFileSync(join(ROOT, 'vercel.json'), 'utf8');
@@ -88,8 +91,6 @@ test('blog-drip.yml enforces NUL-delimited strict path isolation, routine protec
     WHOLESALE_TIERS.map((t) => [t.name, t.priceUsd]),
     [['Starter Plan', 9], ['Builder Plan', 19], ['Pro Plan', 49], ['Max Plan', 149]],
   );
-  // Confirm blog-drip does not overwrite content/uncensored/index.md and build-blog writes only under blog/ or public/blog/.
-  assert.match(wf, /Disallowed hub edit in uncensored drip mode/);
   const buildBlogSrc = readFileSync(join(ROOT, 'scripts', 'build-blog.mjs'), 'utf8');
   assert.doesNotMatch(buildBlogSrc, /sitemap\.xml/);
 });
