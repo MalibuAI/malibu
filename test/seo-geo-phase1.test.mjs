@@ -220,6 +220,13 @@ test('api/pricing-index and api/model-health formatters emit valid JSON/CSV with
   assert.deepEqual(payload.plans.map((p) => p.name), ['Starter Plan', 'Builder Plan', 'Pro Plan', 'Max Plan']);
   assert.equal(payload.plans[0].rate_tier, 'Tier 1 member rate');
 
+  const noLabelPayload = formatPricingIndexPayload({
+    catalog: SAMPLE_CATALOG,
+    plans: [{ id: 'starter', name: 'Starter Plan', priceUsd: 9, creditsUsd: 9, rateTier: 't1' }],
+    modelPageSlug,
+  });
+  assert.equal(noLabelPayload.plans[0].rate_tier, null);
+
   const csv = formatPricingIndexCsv(payload);
   assert.match(csv, /^id,slug,url,name,uncensored,tee,tier,status,input_usd_per_mtok/);
   assert.match(csv, /deepseek-v4\.1-flash-uncensored,deepseek-v4\.1-flash-uncensored,https:\/\/malibu\.tech\/models\/deepseek-v4\.1-flash-uncensored\//);

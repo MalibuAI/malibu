@@ -20,6 +20,7 @@ function formatPricingIndexPayload({
   catalog,
   plans,
   modelPageSlug,
+  freeDailyTokens = 1_000_000,
   excludedRe = null,
   generatedAt = new Date().toISOString(),
 }) {
@@ -50,7 +51,7 @@ function formatPricingIndexPayload({
   return {
     generated_at: generatedAt,
     api_base_url: `${API_ORIGIN}/v1`,
-    free_daily_tokens: 1000000,
+    free_daily_tokens: freeDailyTokens,
     plans: (Array.isArray(plans) ? plans : [])
       .filter((t) => PUBLIC_PLAN_NAMES.has(t?.name))
       .map((t) => ({
@@ -58,7 +59,7 @@ function formatPricingIndexPayload({
         name: t.name,
         price_usd: t.priceUsd,
         credits_usd: t.creditsUsd,
-        rate_tier: t.rateTierLabel || t.rateTier,
+        rate_tier: t.rateTierLabel || null,
       })),
     models,
   };
@@ -122,7 +123,7 @@ async function handler(req, res) {
 
   try {
     const format = parseRequestedFormat(req);
-    const [{ buildPricingCatalog, modelPageSlug }, { WHOLESALE_TIERS }, { DOCS_EXCLUDED_TERM }, inputs] = await Promise.all([
+    const [{ buildPricingCatalog, modelPageSlug }, { WHOLESALE_TIERS, FREE_DAILY_TOKENS }, { DOCS_EXCLUDED_TERM }, inputs] = await Promise.all([
       import('../src/models-data.mjs'),
       import('../src/plans-data.mjs'),
       import('../scripts/sync-verified-catalog.mjs'),
@@ -133,6 +134,7 @@ async function handler(req, res) {
       catalog,
       plans: WHOLESALE_TIERS,
       modelPageSlug,
+      freeDailyTokens: FREE_DAILY_TOKENS,
       excludedRe: DOCS_EXCLUDED_TERM,
     });
 

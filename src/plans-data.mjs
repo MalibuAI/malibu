@@ -1,6 +1,8 @@
 // Malibu Plans canonical tier, rate card, and token calculator data.
 // Rates and model IDs match coordinator/internal/billing/plans.go byte-for-byte.
 
+export const FREE_DAILY_TOKENS = 1_000_000;
+
 export const WHOLESALE_TIERS = Object.freeze([
   {
     id: 'starter',
