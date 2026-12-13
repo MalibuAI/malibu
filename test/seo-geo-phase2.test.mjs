@@ -129,9 +129,19 @@ test('seo-lint rejects slop, em dashes, smart quotes, internal leaks, stale TDX,
   assert.ok(lintSeoDocument({ filePath: 'content/uncensored/bad-href.md', content: badHrefDoc }).some((i) => i.rule === 'ctaHref'));
 });
 
-test('compileSeoPages renders all 6 HTML + .md twins, live tables, JSON-LD, and sitemap-uncensored.xml (excluding shell)', () => {
+test('compileSeoPages renders all 8 HTML + .md twins, live tables, JSON-LD, and sitemap-uncensored.xml (excluding shell)', () => {
   const shellHtml = readFileSync(join(ROOT, 'uncensored', 'shell', 'index.html'), 'utf8');
   assert.match(shellHtml, /<meta name="robots" content="noindex, follow" \/>/);
+
+  const literalDollarHtml = renderSeoPageHtml({
+    shellHtml,
+    slug: 'dollar-safe',
+    meta: { title: 'Price $0.096 / $0.32 & $& Test', description: 'Literal $1.19 rate preservation test.', directAnswer: 'Rates $0.096 / $0.32 stay intact.', updated: '2026-12-13' },
+    body: '# Dollar Safe Heading\n\nRate `$&` and `$0.096 / $0.32` in body.\n',
+    catalog: SAMPLE_CATALOG,
+  });
+  assert.match(literalDollarHtml, /\$&amp;|\$&/);
+  assert.match(literalDollarHtml, /\$0\.096 \/ \$0\.32/);
 
   assert.throws(
     () => renderSeoPageHtml({

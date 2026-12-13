@@ -57,4 +57,4 @@ Setting `fetch: true` lets LibreChat synchronize live models directly from `/v1/
 
 - **Confidential corporate workloads:** Pin `deepseek-v4.1-flash-uncensored-tee` (`$0.29` in / `$1.19` out per 1M tokens) in OpenWebUI or LibreChat role permissions so prompts stay inside hardware-attested Intel TDX enclaves with RFC 9458 EHBP encryption ([Verify Center](https://malibu.tech/verify/)).
 - **High-volume internal tools:** Pair `deepseek-v4.1-flash-uncensored` or `qwen-4-35b-uncensored` with a [Malibu Plan](https://malibu.tech/plans/) (`$9` Starter to `$149` Max) for discounted member rates on 100% non-expiring universal credits.
-- **Sticky routing & health telemetry:** Send `X-MacProvider-Conversation` on custom integrations for KV-cache locality ([Sticky Conversations](/guides/sticky-conversations)), and poll `https://malibu.tech/model-health.json` before routing batch jobs.
+- **Sticky routing & health telemetry:** Follow the sticky routing header documented in [Sticky Conversations](/guides/sticky-conversations) for KV-cache locality, and poll `https://malibu.tech/model-health.json` before routing batch jobs.
