@@ -28,7 +28,6 @@ import {
   snippetModelId,
   escapeHtml,
 } from '../src/models-data.mjs';
-import { DOCS_EXCLUDED_TERM } from './catalog-constants.mjs';
 import { telemetryStripRenderer } from '../src/models-stats.mjs';
 import { evaluateHostCompatibility } from '../j/host-compatibility.mjs';
 import {
@@ -173,8 +172,6 @@ export function renderModelsItemListJsonLd(catalog = []) {
   const itemListElement = [];
   for (const item of Array.isArray(catalog) ? catalog : []) {
     if (!item || !item.id || item.id === 'default') continue;
-    if (DOCS_EXCLUDED_TERM.global || DOCS_EXCLUDED_TERM.sticky) DOCS_EXCLUDED_TERM.lastIndex = 0;
-    if (DOCS_EXCLUDED_TERM.test(item.id) || DOCS_EXCLUDED_TERM.test(item.name || '')) continue;
     const slug = modelPageSlug(item.id);
     if (!slug || seen.has(slug)) continue;
     seen.add(slug);

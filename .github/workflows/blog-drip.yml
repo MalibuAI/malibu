@@ -111,7 +111,8 @@ jobs:
           if [ -n "${KEY:-}" ]; then
             echo "go=true" >> "$GITHUB_OUTPUT"
             echo "use_malibu=false" >> "$GITHUB_OUTPUT"
-            echo "model=claude-opus-4-8" >> "$GITHUB_OUTPUT"
+            # Built-in Claude Code CLI alias for latest Opus on api.anthropic.com.
+            echo "model=opus" >> "$GITHUB_OUTPUT"
           elif [ -n "${MALIBU_KEY:-}" ]; then
             echo "Using MALIBU_API_KEY via https://api.malibu.tech for blog drip." >&2
             MALIBU_MODEL=$(node -e '
@@ -121,15 +122,18 @@ jobs:
                   return r.json();
                 })
                 .then((j) => {
-                  const ids = (j.data || []).map((m) => m && m.id).filter((s) => typeof s === "string").sort();
-                  const preferred = ["claude-sonnet-5.5", "claude-opus-5.5"];
-                  const id = preferred.find((p) => ids.includes(p))
-                    || ids.find((s) => /^claude-.*(?:sonnet|opus)/i.test(s) && !/-tee$/i.test(s));
-                  if (!id || !/^[A-Za-z0-9._:-]+$/.test(id)) process.exit(1);
+                  const ids = (j.data || [])
+                    .map((m) => m && m.id)
+                    .filter((s) => typeof s === "string" && /^[A-Za-z0-9._:-]+$/.test(s))
+                    .sort();
+                  const sonnet = ids.filter((s) => /sonnet/i.test(s) && !/-tee$/i.test(s));
+                  const opus = ids.filter((s) => /opus/i.test(s) && !/-tee$/i.test(s));
+                  const id = sonnet[sonnet.length - 1] || opus[opus.length - 1];
+                  if (!id) process.exit(1);
                   process.stdout.write(id);
                 })
                 .catch(() => process.exit(1));
-            ') || { echo "Failed to resolve live Claude model from /v1/models." >&2; exit 1; }
+            ') || { echo "Failed to resolve live model from /v1/models." >&2; exit 1; }
             if [[ ! "$MALIBU_MODEL" =~ ^[A-Za-z0-9._:-]+$ ]]; then
               echo "Invalid model id from /v1/models." >&2
               exit 1

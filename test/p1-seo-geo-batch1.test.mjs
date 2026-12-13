@@ -79,6 +79,8 @@ test('public/openapi.json is valid OpenAPI 3.1.0, linked in llms.txt, and blog-d
   assert.match(llms, /https:\/\/malibu\.tech\/openapi\.json/);
 
   const wf = readFileSync(join(ROOT, '.github', 'workflows', 'blog-drip.yml'), 'utf8');
+  assert.doesNotMatch(wf, /[\u200B-\u200D\uFEFF]/);
+  assert.match(wf, /model=opus/);
   assert.match(wf, /MALIBU_KEY:\s*\$\{\{\s*secrets\.MALIBU_API_KEY\s*\}\}/);
   assert.match(wf, /anthropic_api_key:\s*\$\{\{\s*needs\.preflight\.outputs\.use_malibu == 'true' && secrets\.MALIBU_API_KEY \|\| secrets\.ANTHROPIC_API_KEY\s*\}\}/);
   assert.match(wf, /uses:\s*anthropics\/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23/);

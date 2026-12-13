@@ -14,10 +14,6 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { DOCS_EXCLUDED_TERM } from './catalog-constants.mjs';
-
-export { DOCS_EXCLUDED_TERM };
-
 export const DEFAULT_VERIFIED_URL =
   'https://raw.githubusercontent.com/MalibuAI/malibu-core/main/catalog/dist/verified-models.json';
 export const DEFAULT_LIVE_URL = 'https://api.malibu.tech/v1/models';
@@ -101,6 +97,8 @@ export function normalizeCatalogPayload(payload) {
   out.sort((a, b) => (a.id < b.id ? -1 : (a.id > b.id ? 1 : 0)));
   return out;
 }
+
+export const DOCS_EXCLUDED_TERM = /\b(venice)\b/i;
 
 export function renderVerifiedCatalogSection(models) {
   const visible = models.filter((m) => !DOCS_EXCLUDED_TERM.test(m.id));
