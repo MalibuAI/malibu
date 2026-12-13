@@ -76,20 +76,12 @@ Do not add /v1 to ANTHROPIC_BASE_URL. Choose a catalog model ID that fits your w
 
 <!--live:uncensored-table-->
 
-| Model | Input per 1M | Output per 1M |
-| --- | --- | --- |
-| qwen3-coder-30b-a3b-instruct | $0.1175 | $0.235 |
-| deepseek-v4-flash-abliterated | $0.096 | $0.22 |
-| glm-5.3-flash-uncensored | $0.096 | $0.32 |
-| minimax-m3.1-flash-abliterated | $0.068 | $0.136 |
-| qwen2.5-coder-32b-instruct | $0.425 | $0.85 |
-
-Usage is billed per token against Malibu Plans. Check /plans/ for included allowances, and create a key at /console/keys/ to start with the free tier.
+Usage is billed per token against Malibu Plans. Check [Malibu Plans](/plans/) for included allowances, and create a key on the [API keys](/console/keys/) page to start with the free tier.
 
 ## Verification and data handling
 
-Before sending proprietary source code, review /privacy/ and /terms/. If your workload requires confidential hardware, check /verify/ for currently available TEE routes and attestation quotes before wiring a client. Keep separate keys per machine when you want clean spend tracking, and rotate any key that has been pasted into a shared configuration file.
+Before sending proprietary source code, review the [privacy policy](/privacy/) and [terms](/terms/). If your workload requires confidential hardware, check the [TEE Verification Center](/verify/) for currently available TEE routes and attestation quotes before wiring a client. Keep separate keys per machine when you want clean spend tracking, and rotate any key that has been pasted into a shared configuration file.
 
 ## Related reading
 
-Browse /uncensored/ for the full uncensored catalog and /models/ for the complete rate card. The /docs section covers client-specific settings, and /verify/ explains how to inspect attestation data for confidential routes.
+Browse the [uncensored hub](/uncensored/) for the full uncensored catalog and [Models & Pricing](/models/) for the complete rate card. The [API docs](/docs) cover client-specific settings, and the [TEE Verification Center](/verify/) explains how to inspect attestation data for confidential routes.
