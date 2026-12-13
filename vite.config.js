@@ -179,6 +179,11 @@ export default defineConfig({
         target: 'https://api.malibu.tech',
         changeOrigin: true,
       },
+      '/api/mp/v1/seller': {
+        target: process.env.VITE_SELLER_API_TARGET || 'https://api.malibu.tech',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/mp/, ''),
+      },
       '/api/mp': {
         target: 'https://api.malibu.tech',
         changeOrigin: true,
@@ -198,6 +203,48 @@ export default defineConfig({
       },
       '/v1/models': {
         target: 'https://api.malibu.tech',
+        changeOrigin: true,
+      },
+      '/v1/seller': {
+        target: process.env.VITE_SELLER_API_TARGET || 'https://api.malibu.tech',
+        changeOrigin: true,
+      },
+    },
+  },
+  preview: {
+    proxy: {
+      '/auth': {
+        target: 'https://api.malibu.tech',
+        changeOrigin: true,
+      },
+      '/api/mp/v1/seller': {
+        target: process.env.VITE_SELLER_API_TARGET || 'https://api.malibu.tech',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/mp/, ''),
+      },
+      '/api/mp': {
+        target: 'https://api.malibu.tech',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api\/mp/, ''),
+      },
+      '/v1/stats': {
+        target: 'https://api.malibu.tech',
+        changeOrigin: true,
+      },
+      '/v1/flop': {
+        target: 'https://api.malibu.tech',
+        changeOrigin: true,
+      },
+      '/v1/rate-card': {
+        target: 'https://api.malibu.tech',
+        changeOrigin: true,
+      },
+      '/v1/models': {
+        target: 'https://api.malibu.tech',
+        changeOrigin: true,
+      },
+      '/v1/seller': {
+        target: process.env.VITE_SELLER_API_TARGET || 'https://api.malibu.tech',
         changeOrigin: true,
       },
     },
@@ -221,6 +268,7 @@ export default defineConfig({
         consoleAgentDocs: resolve(__dirname, 'console/agent-docs/index.html'),
         consoleTeam: resolve(__dirname, 'console/team/index.html'),
         consoleFlop: resolve(__dirname, 'console/flop/index.html'),
+        consoleEarn: resolve(__dirname, 'console/earn/index.html'),
         consoleAuthCallback: resolve(__dirname, 'console/auth/callback.html'),
         host: resolve(__dirname, 'host/index.html'),
         hostTroubleshoot: resolve(__dirname, 'host/troubleshoot/index.html'),
