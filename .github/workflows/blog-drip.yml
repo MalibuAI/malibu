@@ -123,11 +123,14 @@ jobs:
                   return r.json();
                 })
                 .then((j) => {
-                  const ids = (j.data || [])
-                    .map((m) => m && m.id)
-                    .filter((s) => typeof s === "string" && /^[A-Za-z0-9._:-]+$/.test(s));
+                  const textModels = (j.data || [])
+                    .filter((m) => m && typeof m.id === "string" && /^[A-Za-z0-9._:-]+$/.test(m.id))
+                    .filter((m) => !/-tee$/i.test(m.id))
+                    .filter((m) => (m.modality ? m.modality === "text" : !/(flux|veo|wan|sora|kling|embed)/i.test(m.id)))
+                    .map((m) => m.id);
                   const preferred = ["deepseek-v4.1-flash", "glm-5.3-flash", "deepseek-v4.1-flash-uncensored"];
-                  const pick = preferred.find((p) => ids.includes(p)) || ids.sort()[0];
+                  const chatFallback = textModels.filter((s) => /^(deepseek|glm|qwen|llama|gemma)-/i.test(s)).sort();
+                  const pick = preferred.find((p) => textModels.includes(p)) || chatFallback[0];
                   if (!pick) process.exit(1);
                   process.stdout.write(pick);
                 })

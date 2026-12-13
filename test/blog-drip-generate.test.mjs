@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -222,6 +223,22 @@ test('runDripGeneration supports skip outcome and guide docs.json registration',
     });
     assert.equal(guideRes.result.action, 'post');
     assertSingleGuideNavAddition(origDocs, JSON.parse(readFileSync(join(repo, 'docs', 'docs.json'), 'utf8')), 'cline-uncensored');
+
+    const usageOut = execFileSync(process.execPath, [join(ROOT, 'scripts', 'blog-drip-usage.mjs'), join(repo, '.drip', 'usage.json')], {
+      cwd: ROOT,
+      encoding: 'utf8',
+    });
+    assert.match(usageOut, /^cost=\$\d+\.\d{2}$/m);
+    assert.match(usageOut, /^turns=1$/m);
+    assert.match(usageOut, /^duration=(?:n\/a|\d+s)$/m);
+
+    const sampleBlog = join(repo, 'blog', 'posts', 'clean-sample.md');
+    writeFileSync(sampleBlog, '---\ntitle: Clean Blog\n---\n\nStraight quotes and clean copy.\n');
+    const blogLintOut = execFileSync(process.execPath, [join(ROOT, 'scripts', 'blog-lint.mjs'), '--file', sampleBlog], {
+      cwd: repo,
+      encoding: 'utf8',
+    });
+    assert.match(blogLintOut, /clean/i);
   } finally {
     rmSync(repo, { recursive: true, force: true });
   }
