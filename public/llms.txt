@@ -82,10 +82,13 @@
 
 ## Comparisons
 
-- [Compare Malibu](https://malibu.tech/vs/): Side-by-side matrix comparing Malibu against Maple AI, Boundless, Venice AI, and direct cloud APIs.
+- [Compare Malibu](https://malibu.tech/vs/): Side-by-side matrix comparing Malibu against Maple AI, Boundless, Venice AI, Unrestrictable, OpenRouter, Featherless AI, and direct cloud APIs.
 - [Malibu vs. Maple AI](https://malibu.tech/vs/maple/): 1M free API tokens/day, non-expiring universal credits ($19 Builder Plan vs $20/mo expiring balance), direct HTTPS OpenAI compatibility with no local proxy binary, and uncensored plus frontier models including Claude and GPT.
 - [Malibu vs. Boundless](https://malibu.tech/vs/boundless/): Head-to-head per-million-token pricing, instant uncensored access, and hardware TEE privacy.
 - [Malibu vs. Venice AI](https://malibu.tech/vs/venice/): Free daily quota, pure PAYG uncensored and frontier pricing, Intel TDX and NVIDIA TEE privacy, and native x402 Base USDC billing.
+- [Malibu vs. Unrestrictable](https://malibu.tech/vs/unrestrictable/): 1M free API tokens/day, lower Flash uncensored rates, Intel TDX TEE verification, and native x402 Base USDC settlement.
+- [Malibu vs. OpenRouter](https://malibu.tech/vs/openrouter/): Zero deposit surcharge vs 5.5% card fee, 1M/day free uncensored pool access, Malibu Plans discounts, and hardware attestation.
+- [Malibu vs. Featherless AI](https://malibu.tech/vs/featherless/): 1M/day free API, unrestricted coding-agent support, 1M context windows, and non-expiring credits vs $25/mo human-chat-only concurrency limits.
 - [Malibu vs. Direct Cloud APIs](https://malibu.tech/vs/cloud-apis/): Claude and GPT savings, uncensored models, unified OpenAI and Anthropic endpoints, and zero card or KYC barriers.
 
 ## Feeds

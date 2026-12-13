@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#143A45" />
+  <meta name="description" content="Malibu vs. Featherless AI: compare 1M free API tokens/day with automated coding-agent support, 1M context windows, Intel TDX TEE hardware enclaves, and non-expiring Malibu Plans ($9 to $149) against $25/mo chat-only concurrency tiers." />
+
+  <link rel="canonical" href="https://malibu.tech/vs/featherless/" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Malibu" />
+  <meta property="og:url" content="https://malibu.tech/vs/featherless/" />
+  <meta property="og:title" content="Malibu vs. Featherless AI · Uncensored API, Concurrency &amp; Agents" />
+  <meta property="og:description" content="Compare Malibu and Featherless AI across free API quota, agent automation rules, context window limits (1M vs 32K/256K), hardware TEE verification, and pricing." />
+  <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Malibu vs. Featherless AI comparison" />
+  <meta property="og:locale" content="en_US" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@malibuonbase" />
+  <meta name="twitter:creator" content="@malibuonbase" />
+  <meta name="twitter:title" content="Malibu vs. Featherless AI · Uncensored API, Concurrency &amp; Agents" />
+  <meta name="twitter:description" content="Compare Malibu and Featherless AI on free daily tokens, coding-agent support, context caps, and Intel TDX privacy." />
+  <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+
+  <title>Malibu vs. Featherless AI · Uncensored API &amp; Agent Comparison · Malibu</title>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "Malibu vs. Featherless AI",
+    "url": "https://malibu.tech/vs/featherless/",
+    "description": "Comparison of Malibu and Featherless AI across Chat ($25/mo, human-only, 32K ctx, 4 concurrent units) vs PAYG, coding-agent support, 1M free daily tokens, and hardware Intel TDX TEE privacy.",
+    "isPartOf": {
+      "@type": "WebSite",
+      "name": "Malibu",
+      "url": "https://malibu.tech/"
+    }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      { "@type": "ListItem", "position": 1, "name": "Malibu", "item": "https://malibu.tech/" },
+      { "@type": "ListItem", "position": 2, "name": "Compare", "item": "https://malibu.tech/vs/" },
+      { "@type": "ListItem", "position": 3, "name": "Malibu vs. Featherless AI", "item": "https://malibu.tech/vs/featherless/" }
+    ]
+  }
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" href="/favicon.png" type="image/png" sizes="512x512" />
+  <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+  <link rel="apple-touch-icon" href="/favicon-192.png" />
+  <link rel="stylesheet" href="/src/styles.css" />
+  <link rel="stylesheet" href="/src/vs.css" />
+</head>
+<body class="has-news-banner">
+
+<a href="#main-content" class="skip-link">Skip to content</a>
+
+<!--news-banner-->
+<div class="news-banner" role="region" aria-label="Site announcements" data-news-banner data-news-id="deepseek-v41-flash-plans-2026-12-09">
+  <a class="news-banner-link" data-news-link href="/plans/">
+    <span class="news-banner-badge" data-news-badge>PRICING</span>
+    <span class="news-banner-text" data-news-text>DeepSeek V4.1 Flash at $0.014/$0.105 per 1M (95% off DeepSeek $0.30/$1.20 API, 24/7) on Malibu Plans: deposit $19, keep 100% as credits</span>
+    <svg class="news-banner-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.25 2.5 L7.75 6 L4.25 9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+  <div class="news-banner-controls">
+    <button type="button" class="news-banner-next" data-news-next aria-label="Next announcement">›</button>
+    <button type="button" class="news-banner-close" data-news-close aria-label="Dismiss announcement">×</button>
+  </div>
+</div>
+<!--/news-banner-->
+
+<nav data-nav-pill aria-label="Primary navigation">
+  <a href="/" class="brand-lockup" aria-label="Malibu home">
+    <span class="brand-mark-circle">
+      <img src="/logo-mark.png" width="28" height="28" alt="" aria-hidden="true" />
+    </span>
+    <span class="brand-wordmark">Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span></span>
+  </a>
+  <button type="button" data-nav-toggle aria-expanded="false" aria-controls="site-nav-menu" aria-label="Menu" class="nav-toggle">
+    <svg width="18" height="14" viewBox="0 0 18 14" fill="none" aria-hidden="true"><path d="M1 1 H17 M1 7 H17 M1 13 H17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+  </button>
+  <div data-nav-menu id="site-nav-menu" class="nav-menu">
+    <div class="nav-links">
+      <a href="/models/">Models</a>
+      <a href="/plans/">Plans</a>
+      <a href="/verify/">Verify</a>
+      <a href="/console/">Console</a>
+      <a href="/affiliate/">Affiliate</a>
+      <a href="/network/">Network</a>
+      <a href="https://malibu.tech/docs">Docs</a>
+      <a href="https://t.me/+r3xhuwhFO-00Yjdk" target="_blank" rel="noopener noreferrer">Community</a>
+    </div>
+    <a href="/console/keys/" class="nav-cta">
+      Get API key
+      <svg width="11" height="8" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>
+  </div>
+</nav>
+
+<main id="main-content" class="vs-main">
+
+  <!-- HERO -->
+  <section class="vs-hero">
+    <div class="vs-hero-media" aria-hidden="true">
+      <picture>
+        <source srcset="/images/brand/hero-malibu-bay.avif" type="image/avif" />
+        <source srcset="/images/brand/hero-malibu-bay.webp" type="image/webp" />
+        <img src="/images/brand/hero-malibu-bay.png" alt="" />
+      </picture>
+    </div>
+    <div class="vs-hero-scrim" aria-hidden="true"></div>
+    <div class="section-grain" aria-hidden="true"></div>
+
+    <div class="vs-container">
+      <div class="vs-hero-inner">
+        <div class="vs-breadcrumb">
+          <a href="/vs/">Compare</a>
+          <span class="vs-breadcrumb-sep">/</span>
+          <span>Featherless AI</span>
+        </div>
+        <h1 class="vs-hero-h1">Malibu vs. <span>Featherless AI</span></h1>
+        <p class="vs-hero-sub">
+          Featherless hosts 50,000+ Hugging Face checkpoints around a $25/mo human-chat concurrency subscription (capped at 32K context, no agents) and a $5+ PAYG tier. Malibu allows automated agents across all tiers, starts with 1,000,000 free tokens/day, reaches 1,048,576 tokens of context, and supports hardware TEE enclaves.
+        </p>
+        <div class="vs-hero-meta">Verified December 13, 2026 · Sources: malibu.tech &amp; featherless.ai</div>
+        <div class="vs-hero-actions">
+          <a href="/console/keys/" class="vs-btn-primary">Get free API key →</a>
+          <a href="#featherless-pricing" class="vs-btn-ghost">Jump to comparison ↓</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4-COLUMN PROOF STRIP -->
+  <section class="vs-proof-band" aria-label="Key differences vs Featherless AI">
+    <div class="vs-container">
+      <div class="vs-proof-grid">
+        <div class="vs-proof-cell">
+          <div class="vs-proof-metric">Agents allowed</div>
+          <p class="vs-proof-desc">Full automation, coding agents, and multi-agent swarms on free tier, PAYG, and Malibu Plans vs. human-only $25/mo tier.</p>
+        </div>
+        <div class="vs-proof-cell">
+          <div class="vs-proof-metric">1M context</div>
+          <p class="vs-proof-desc">1,048,576 context window on DeepSeek V4.1, Qwen 4 35B, and Kimi K3.1 Uncensored vs. 32K (Chat) or 256K (PAYG).</p>
+        </div>
+        <div class="vs-proof-cell">
+          <div class="vs-proof-metric">1M/day free</div>
+          <p class="vs-proof-desc">No $25/mo recurring commitment: start with 1M free tokens/day or deposit $9 to $149 and keep 100% spendable forever.</p>
+        </div>
+        <div class="vs-proof-cell">
+          <div class="vs-proof-metric">TDX + x402</div>
+          <p class="vs-proof-desc">Verifiable Intel TDX and NVIDIA Confidential Compute TEE routes plus Base USDC and x402 per-call settlement.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HEAD-TO-HEAD TABLE -->
+  <section id="featherless-pricing" class="vs-section" aria-labelledby="featherless-heading">
+    <div class="vs-container">
+      <div class="vs-section-head">
+        <div class="vs-kicker">Verified Terms · 2026-12-13</div>
+        <h2 id="featherless-heading" class="vs-h2">Plans, automation rules, and context capacity</h2>
+        <p class="vs-lead">Published plan rules verified from <a href="https://featherless.ai/pricing" target="_blank" rel="noopener noreferrer">featherless.ai</a> and <a href="/plans/">malibu.tech/plans/</a> on December 13, 2026.</p>
+      </div>
+
+      <div class="vs-table-wrap">
+        <table class="vs-table">
+          <thead>
+            <tr>
+              <th scope="col">Category</th>
+              <th scope="col" class="vs-col-malibu">Malibu (malibu.tech)</th>
+              <th scope="col">Featherless AI (featherless.ai)</th>
+              <th scope="col">Difference</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Free API Tier</td>
+              <td class="vs-col-malibu">
+                <strong>1,000,000 free tokens/day</strong> (eligible Apple Silicon pool models, API + chat, no credit card)
+              </td>
+              <td>No perpetual 1M/day free API quota (Chat Plan $25/mo; PAYG starts from $5 top-up)</td>
+              <td><span class="vs-pill vs-pill--win">1M/day free without a card</span></td>
+            </tr>
+            <tr>
+              <td>Plans &amp; Expiry</td>
+              <td class="vs-col-malibu">
+                <strong>Malibu Plans ($9 to $149):</strong> Fresh Base USDC deposit activates 30-day lower member rates while <strong>100% remains spendable forever</strong> as non-expiring universal credits
+              </td>
+              <td>Chat Plan <strong>$25/month</strong> recurring unlimited human chat (4 concurrent units, no automation); PAYG from $5 prepaid credits</td>
+              <td><span class="vs-pill vs-pill--win">100% non-expiring credits</span></td>
+            </tr>
+            <tr>
+              <td>Coding Agents &amp; Automation</td>
+              <td class="vs-col-malibu">Fully supported across all keys (Claude Code, Cursor, Cline, OpenCode, swarms) via OpenAI &amp; Anthropic SDKs</td>
+              <td>Prohibited on $25/mo Chat Plan (strictly human-typed interactive use); requires PAYG for agents &amp; scripts</td>
+              <td><span class="vs-pill vs-pill--win">Unrestricted agent use on plans</span></td>
+            </tr>
+            <tr>
+              <td>Context Window</td>
+              <td class="vs-col-malibu">Up to <strong>1,048,576 tokens</strong> (DeepSeek V4.1, Qwen 4 35B, Kimi K3.1 Uncensored); 200K on GLM 5.3 Flash Uncensored</td>
+              <td>Capped at <strong>32K</strong> on $25/mo Chat Plan; up to <strong>256K</strong> on PAYG</td>
+              <td><span class="vs-pill vs-pill--win">Up to 4x to 32x context</span></td>
+            </tr>
+            <tr>
+              <td>Privacy &amp; Enclaves</td>
+              <td class="vs-col-malibu">Intel TDX &amp; NVIDIA Confidential Compute TEE routes (<code>$0.29 / $1.19</code> for TEE DeepSeek V4.1), RFC 9458 EHBP, Confined ZDR proofs at <a href="/verify/">/verify/</a></td>
+              <td>Policy Zero Data Retention (no prompt logging) without hardware TEE attestation verification</td>
+              <td><span class="vs-pill vs-pill--win">Hardware-attested TEEs</span></td>
+            </tr>
+            <tr>
+              <td>Catalog Focus</td>
+              <td class="vs-col-malibu">50 curated uncensored, TEE, and frontier models (Claude, GPT, Gemini, DeepSeek V4.1, GLM 5.3, Kimi K3.1, Qwen 4)</td>
+              <td><strong>50,000+ Hugging Face checkpoints</strong> including niche community fine-tunes and GGUF/safetensors builds</td>
+              <td><span class="vs-pill vs-pill--gold">50,000+ niche HF weights on Featherless</span></td>
+            </tr>
+            <tr>
+              <td>Crypto &amp; Affiliates</td>
+              <td class="vs-col-malibu">Base USDC deposits, x402 pay-per-request (<code>x402.malibu.tech</code>), plus up to <strong>20% lifetime USD affiliate payouts</strong></td>
+              <td>Card/standard billing on plans; no native x402 Base USDC endpoint</td>
+              <td><span class="vs-pill vs-pill--win">Base USDC &amp; x402 native</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 KEY DIFFERENCES -->
+  <section class="vs-section vs-section--tight-top" aria-labelledby="featherless-diff-heading">
+    <div class="vs-container">
+      <div class="vs-section-head">
+        <div class="vs-kicker">Workloads &amp; Limits</div>
+        <h2 id="featherless-diff-heading" class="vs-h2">Four workload distinctions before choosing</h2>
+      </div>
+
+      <div class="vs-grid-2">
+        <article class="vs-card">
+          <div class="vs-card-tag">01 · Agent-Ready Plans</div>
+          <h3 class="vs-card-title">Never lose a subscription to agent policy limits</h3>
+          <p class="vs-card-body">
+            Featherless's flat-rate $25/mo Chat Plan prohibits automated scripts, coding agents, and multi-agent loops. On Malibu, the $9 Starter and $19 Builder Plans activate discounted DeepSeek V4.1 Uncensored ($0.080/$0.420) and Qwen 4 35B Uncensored ($0.082/$0.280) rates specifically for live agents and production codebases.
+          </p>
+          <div class="vs-card-stat">Claude Code &amp; OpenCode setup: /docs/guides/coding-agents-uncensored</div>
+        </article>
+
+        <article class="vs-card">
+          <div class="vs-card-tag">02 · Zero Wasted Subscription</div>
+          <h3 class="vs-card-title">Every plan dollar stays spendable forever</h3>
+          <p class="vs-card-body">
+            If you have a quiet month on a $25/mo recurring plan, you still pay $25. Every Malibu Plan converts 100% of your $9, $19, $49, or $149 deposit into universal credits that never expire and work across TEE, frontier, image, and video endpoints.
+          </p>
+          <div class="vs-card-stat">Compare plan math: /plans/</div>
+        </article>
+
+        <article class="vs-card">
+          <div class="vs-card-tag">03 · Full 1M Context</div>
+          <h3 class="vs-card-title">Long repositories and story bibles without 32K truncation</h3>
+          <p class="vs-card-body">
+            SillyTavern lorebooks and coding repositories quickly outgrow 32K tokens. Malibu serves 1,048,576-token context windows on DeepSeek V4.1, Qwen 4 35B, and Kimi K3.1 Uncensored (and 200K on free-eligible GLM 5.3 Flash Uncensored), plus sticky-routing cache discounts.
+          </p>
+          <div class="vs-card-stat">SillyTavern &amp; Janitor AI guides: /docs/guides/sillytavern</div>
+        </article>
+
+        <article class="vs-card">
+          <div class="vs-card-tag">04 · Frontier &amp; Uncensored Together</div>
+          <h3 class="vs-card-title">One key for Claude, GPT, and abliterated open weights</h3>
+          <p class="vs-card-body">
+            Featherless focuses exclusively on open-weight Hugging Face models. Malibu combines curated uncensored weights and TEE enclaves with discounted Claude Sonnet/Opus 5.5, GPT-6.2 Astra, and Gemini routes on a single billing balance.
+          </p>
+          <div class="vs-card-stat">Full rate card: /models/</div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- HONEST FIT CALLOUT -->
+  <section class="vs-section vs-section--tight-top">
+    <div class="vs-container">
+      <div class="vs-callout">
+        <h3 class="vs-callout-title">Where Featherless AI fits</h3>
+        <p class="vs-callout-body">
+          If you specifically want a flat $25/mo interactive roleplay budget across 50,000+ community Hugging Face checkpoints inside SillyTavern and stay within 32K context and 4 concurrent human-typed slots, Featherless is designed for that workflow. If you want 1,000,000 free daily tokens with no subscription, 1M context windows, automated coding agents, hardware TEE attestation at /verify/, or Base USDC x402 settlement, Malibu fits better.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SIBLING COMPARISONS -->
+  <section class="vs-section vs-section--tight-top" aria-label="More comparisons">
+    <div class="vs-container">
+      <div class="vs-siblings">
+        <a href="/vs/" class="vs-sibling-link">← All comparisons</a>
+        <a href="/vs/unrestrictable/" class="vs-sibling-link">Malibu vs. Unrestrictable →</a>
+        <a href="/vs/openrouter/" class="vs-sibling-link">Malibu vs. OpenRouter →</a>
+        <a href="/vs/venice/" class="vs-sibling-link">Malibu vs. Venice AI →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- CLOSING CTA -->
+  <section class="vs-section vs-section--tight-top">
+    <div class="vs-container">
+      <div class="vs-cta-box">
+        <div class="vs-cta-copy">
+          <h2>Run roleplay and coding agents with 1M free tokens/day</h2>
+          <p>Mint an API key in seconds with GitHub or a Phantom/EVM wallet. Zero monthly subscription lock-in.</p>
+        </div>
+        <div class="vs-cta-actions">
+          <a href="/console/keys/" class="vs-btn-primary">Get API key →</a>
+          <a href="/docs/guides/sillytavern" class="vs-btn-ghost">SillyTavern guide</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CANONICAL PACIFIC-NIGHT FOOTER -->
+  <footer data-screen-label="Footer" class="site-footer">
+    <picture>
+      <source srcset="/images/brand/footer-pacific-night.avif" type="image/avif" />
+      <source srcset="/images/brand/footer-pacific-night.webp" type="image/webp" />
+      <img aria-hidden="true" src="/images/brand/footer-pacific-night.png" alt="" class="site-footer-media" />
+    </picture>
+    <div aria-hidden="true" class="site-footer-scrim"></div>
+    <div class="site-footer-inner">
+      <div class="site-footer-mark-wrap">
+        <div class="site-footer-mark">
+          Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span>
+        </div>
+      </div>
+      <div class="site-footer-grid">
+        <div>
+          <div class="site-footer-col-title">Product</div>
+          <div class="site-footer-links">
+            <a href="/models/">Models</a>
+            <a href="/plans/">Plans</a>
+            <a href="/verify/">Verify</a>
+            <a href="/console/">Console &amp; Chat</a>
+            <a href="/console/keys/">API Keys</a>
+            <a href="/host/">Host a Mac</a>
+            <a href="/network/">Network</a>
+            <a href="/affiliate/">Affiliate Program</a>
+          </div>
+        </div>
+        <div class="site-footer-col-group">
+          <div>
+            <div class="site-footer-col-title">Learn</div>
+            <div class="site-footer-links">
+            <a href="https://malibu.tech/docs">Docs</a>
+            <a href="https://malibu.tech/docs/network/router-and-tee">Router &amp; TEE</a>
+            <a href="https://malibu.tech/docs/litepaper">Litepaper</a>
+            <a href="/blog/">Blog</a>
+            <a href="/vs/" aria-current="page">Compare</a>
+            </div>
+          </div>
+          <div>
+            <div class="site-footer-col-title">Social</div>
+            <div class="site-footer-links">
+              <a href="https://x.com/malibuonbase" target="_blank" rel="me noopener" class="site-footer-social-x">
+                <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231L18.244 2.25zm-1.161 17.52h1.833L7.084 4.126H5.117l11.966 15.644z"/></svg>
+                <span>@malibuonbase</span>
+              </a>
+              <a href="https://t.me/+r3xhuwhFO-00Yjdk" target="_blank" rel="noopener noreferrer">Telegram</a>
+              <a href="https://github.com/MalibuAI/malibu" target="_blank" rel="noopener">GitHub</a>
+              <a href="mailto:team@malibu.tech">Contact</a>
+            </div>
+          </div>
+          <div>
+            <div class="site-footer-col-title">Legal</div>
+            <div class="site-footer-links">
+            <a href="/privacy/">Privacy Policy</a>
+            <a href="/terms/">Terms of Service</a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="site-footer-bottom">
+        <div>© 2026 Malibu. All rights reserved.</div>
+        <div>Built on the coast</div>
+      </div>
+    </div>
+  </footer>
+</main>
+
+<script type="module" src="/src/nav.js"></script>
+</body>
+</html>

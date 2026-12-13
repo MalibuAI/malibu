@@ -28,6 +28,7 @@ Prefer machine-readable discovery for routing scripts or coding agents? Fetch li
 - Normalized price index: [pricing-index.json](/pricing-index.json) and [pricing-index.csv](/pricing-index.csv)
 - Live model availability and capabilities: [model-health.json](/model-health.json)
 - Agent model summary: [llms-full.txt](/llms-full.txt)
+- Provider comparisons: [Compare Malibu vs. other AI routers and cloud APIs](/vs/)
 
 ## Choosing Between Uncensored Route Tiers
 
