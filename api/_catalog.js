@@ -32,12 +32,18 @@ async function loadCatalogInputs({ readSnapshot = readSnapshotSafe, fetchJson = 
   const needSnapshot = !liveRoutability || !liveRouterStats || !liveRateCard || !liveModels;
   const snapshot = needSnapshot ? (readSnapshot() || {}) : {};
 
-  return {
-    routability: liveRoutability || snapshot.routability || null,
-    routerStats: liveRouterStats || snapshot.routerStats || null,
-    rateCard: liveRateCard || snapshot.rateCard || null,
-    liveModels: liveModels || snapshot.liveModels || null,
-  };
+  const routability = liveRoutability || snapshot.routability || null;
+  const routerStats = liveRouterStats || snapshot.routerStats || null;
+  const rateCard = liveRateCard || snapshot.rateCard || null;
+  const models = liveModels || snapshot.liveModels || null;
+
+  // Fail closed instead of emitting misleading status:'off'/available:false if a required
+  // live feed failed and the committed snapshot lacks that section.
+  if (!routability || !routerStats || !rateCard || !models) {
+    throw new Error('Required catalog feed unavailable and fallback snapshot incomplete');
+  }
+
+  return { routability, routerStats, rateCard, liveModels: models };
 }
 
 module.exports = {

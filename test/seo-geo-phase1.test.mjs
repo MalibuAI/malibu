@@ -153,6 +153,7 @@ test('renderLlmsFullTxt stays under 100 KB and excludes forbidden terms', () => 
   const truncatedTxt = renderLlmsFullTxt(bigModels, '2026-12-13T00:00:00.000Z');
   assert.ok(Buffer.byteLength(truncatedTxt, 'utf8') <= 100 * 1024);
   assert.match(truncatedTxt, /Catalog truncated to stay under 100 KB/);
+  assert.match(truncatedTxt, /## Active Models \(\d+ of 1200\)/);
 });
 
 test('build-sitemaps writes sitemap index and excludes noindex models, refresh stubs, and draft blog posts', () => {
@@ -238,6 +239,15 @@ test('api/pricing-index and api/model-health formatters emit valid JSON/CSV with
     fetchJson: async (url) => (url.includes('rate-card') ? { rows: { ok: {} } } : { ok: true }),
   });
   assert.deepEqual(inputs.rateCard, { rows: { ok: {} } });
+
+  // Fail closed when a live feed fails and the snapshot lacks that section.
+  await assert.rejects(
+    () => loadCatalogInputs({
+      readSnapshot: () => ({ routability: {}, rateCard: {} }),
+      fetchJson: async (url) => (url.includes('/v1/models') ? null : { ok: true }),
+    }),
+    /Required catalog feed unavailable/,
+  );
 });
 
 test('robots.txt, vercel.json, and console stubs match SEO/GEO requirements', () => {

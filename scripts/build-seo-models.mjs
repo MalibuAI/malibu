@@ -34,6 +34,16 @@ const SITE = 'https://malibu.tech';
 const MIN_CATALOG_COUNT = 15;
 const MAX_LLMS_FULL_BYTES = 100 * 1024;
 const PUBLIC_PLAN_NAMES = new Set(['Starter Plan', 'Builder Plan', 'Pro Plan', 'Max Plan']);
+const PUBLIC_PLANS = WHOLESALE_TIERS.filter((t) => PUBLIC_PLAN_NAMES.has(t.name));
+const TIER1_PLAN = PUBLIC_PLANS.find((t) => t.rateTier === 't1') || PUBLIC_PLANS[0];
+const TIER2_PLANS = PUBLIC_PLANS.filter((t) => t.rateTier === 't2');
+const PLAN_PRICE_RANGE = PUBLIC_PLANS.length
+  ? `$${Math.min(...PUBLIC_PLANS.map((t) => t.priceUsd))} to $${Math.max(...PUBLIC_PLANS.map((t) => t.priceUsd))}`
+  : '$9 to $149';
+const TIER1_LABEL = TIER1_PLAN ? `${TIER1_PLAN.name} ($${TIER1_PLAN.priceUsd} / 30d)` : 'Starter Plan';
+const TIER2_LABEL = TIER2_PLANS.length
+  ? `${TIER2_PLANS.map((t) => t.shortName).join(', ')} Plans ($${Math.min(...TIER2_PLANS.map((t) => t.priceUsd))} to $${Math.max(...TIER2_PLANS.map((t) => t.priceUsd))} / 30d)`
+  : 'Builder, Pro & Max Plans';
 // Align static SEO model pages and llms-full.txt with docs/operations/model-catalog.mdx.
 export const SEO_EXCLUDED_MODEL_RE = DOCS_EXCLUDED_TERM;
 
@@ -124,7 +134,7 @@ export function buildModelFaqs(item) {
   const outPrice = item.price?.completion || 'published rate-card pricing';
   const plan = planMatchFor(item);
   const planNote = plan
-    ? ` Under Malibu Plans, ${item.name} also qualifies for Tier 1 ($${plan.t1.in.toFixed(3)}/$${plan.t1.out.toFixed(3)} per 1M tokens on Starter Plan) and Tier 2 ($${plan.t2.in.toFixed(3)}/$${plan.t2.out.toFixed(3)} per 1M tokens on Builder, Pro, and Max Plans).`
+    ? ` Under Malibu Plans, ${item.name} also qualifies for Tier 1 ($${plan.t1.in.toFixed(3)}/$${plan.t1.out.toFixed(3)} per 1M tokens on ${TIER1_LABEL}) and Tier 2 ($${plan.t2.in.toFixed(3)}/$${plan.t2.out.toFixed(3)} per 1M tokens on ${TIER2_LABEL}).`
     : '';
 
   const privacyAnswer = item.tee
@@ -271,7 +281,7 @@ function renderModelBodyHtml(item, allItems) {
     ${plan ? `
     <section class="model-detail-section" aria-label="Malibu Plans member rates">
       <h2>Malibu Plans member rates</h2>
-      <p class="hint" style="margin:0 0 12px;">Deposit $9 to $149 in Base USDC for 30 days of uncapped member pricing on ${escapeHtml(item.name)}. 100% of your deposit remains spendable as non-expiring universal credits across all models. <a href="/plans/">Compare Malibu Plans →</a></p>
+      <p class="hint" style="margin:0 0 12px;">Deposit ${escapeHtml(PLAN_PRICE_RANGE)} in Base USDC for 30 days of uncapped member pricing on ${escapeHtml(item.name)}. 100% of your deposit remains spendable as non-expiring universal credits across all models. <a href="/plans/">Compare Malibu Plans →</a></p>
       <div class="pricing-table-wrap">
         <table class="pricing-table">
           <thead>
@@ -283,8 +293,8 @@ function renderModelBodyHtml(item, allItems) {
           </thead>
           <tbody>
             <tr><td>Standard PAYG</td><td class="pricing-cell-num">$${plan.payg.in.toFixed(3)}</td><td class="pricing-cell-num">$${plan.payg.out.toFixed(3)}</td></tr>
-            <tr><td>Starter Plan ($9 / 30d)</td><td class="pricing-cell-num">$${plan.t1.in.toFixed(3)}</td><td class="pricing-cell-num">$${plan.t1.out.toFixed(3)}</td></tr>
-            <tr><td>Builder, Pro &amp; Max Plans ($19 to $149 / 30d)</td><td class="pricing-cell-num">$${plan.t2.in.toFixed(3)}</td><td class="pricing-cell-num">$${plan.t2.out.toFixed(3)}</td></tr>
+            <tr><td>${escapeHtml(TIER1_LABEL)}</td><td class="pricing-cell-num">$${plan.t1.in.toFixed(3)}</td><td class="pricing-cell-num">$${plan.t1.out.toFixed(3)}</td></tr>
+            <tr><td>${escapeHtml(TIER2_LABEL)}</td><td class="pricing-cell-num">$${plan.t2.in.toFixed(3)}</td><td class="pricing-cell-num">$${plan.t2.out.toFixed(3)}</td></tr>
           </tbody>
         </table>
       </div>
@@ -491,8 +501,8 @@ export function renderModelMarkdown(item, generatedAt = new Date().toISOString()
       '| Tier | Input / 1M | Output / 1M |',
       '| --- | ---: | ---: |',
       `| Standard PAYG | $${plan.payg.in.toFixed(3)} | $${plan.payg.out.toFixed(3)} |`,
-      `| Starter Plan ($9 / 30d) | $${plan.t1.in.toFixed(3)} | $${plan.t1.out.toFixed(3)} |`,
-      `| Builder, Pro & Max Plans ($19 to $149 / 30d) | $${plan.t2.in.toFixed(3)} | $${plan.t2.out.toFixed(3)} |`,
+      `| ${TIER1_LABEL} | $${plan.t1.in.toFixed(3)} | $${plan.t1.out.toFixed(3)} |`,
+      `| ${TIER2_LABEL} | $${plan.t2.in.toFixed(3)} | $${plan.t2.out.toFixed(3)} |`,
       '',
     );
   }
@@ -520,7 +530,7 @@ export function renderModelMarkdown(item, generatedAt = new Date().toISOString()
  */
 export function renderLlmsFullTxt(models, generatedAt = new Date().toISOString()) {
   const active = models.filter((m) => !m.noindex);
-  const lines = [
+  const headerLines = [
     '# Malibu (Full Catalog & Reference)',
     '',
     '> Uncensored and frontier AI router at https://api.malibu.tech/v1 (OpenAI & Anthropic compatible). 1,000,000 free tokens/day on available Apple Silicon pool models (no card required), hardware-attested Intel TDX / NVIDIA TEE private routes, and Base USDC / x402 prepaid billing.',
@@ -539,38 +549,41 @@ export function renderLlmsFullTxt(models, generatedAt = new Date().toISOString()
     '',
     '## Malibu Plans (30-Day Member Rates)',
     '100% of each Base USDC plan deposit stays spendable as non-expiring universal credits across all Malibu models.',
-    ...WHOLESALE_TIERS
-      .filter((t) => PUBLIC_PLAN_NAMES.has(t.name))
-      .map((t) => `- **${t.name}** ($${t.priceUsd} / 30d): ${t.summary}`),
+    ...PUBLIC_PLANS.map((t) => `- **${t.name}** ($${t.priceUsd} / 30d): ${t.summary}`),
     '',
-    `## Active Models (${active.length})`,
-    '',
+  ];
+
+  const tableHeader = [
     '| Name | Model ID | Type | Pool | Input / 1M | Output / 1M | Context | Page |',
     '| --- | --- | --- | --- | ---: | ---: | ---: | --- |',
   ];
-
-  for (const m of active) {
+  const rowLines = active.map((m) => {
     const ctx = m.liveCaps?.contextLength || m.maxContextTokens || 0;
-    lines.push(
-      `| ${m.name} | \`${m.id}\` | ${m.kind === 'uncensored' ? 'Uncensored' : 'Stock'} | ${poolLabelFor(m)} | ${m.price?.prompt || '-'} | ${m.price?.completion || '-'} | ${ctx ? formatContextWindow(ctx) : '-'} | ${m.canonicalUrl} |`,
-    );
-  }
+    return `| ${m.name} | \`${m.id}\` | ${m.kind === 'uncensored' ? 'Uncensored' : 'Stock'} | ${poolLabelFor(m)} | ${m.price?.prompt || '-'} | ${m.price?.completion || '-'} | ${ctx ? formatContextWindow(ctx) : '-'} | ${m.canonicalUrl} |`;
+  });
 
   const suffix = '\n\n(Catalog truncated to stay under 100 KB. Full live list at https://malibu.tech/models/ and https://malibu.tech/pricing-index.json.)\n';
-  const budget = MAX_LLMS_FULL_BYTES - Buffer.byteLength(suffix, 'utf8');
-  let usedBytes = 0;
-  const kept = [];
+  const reserve = Buffer.byteLength(`${headerLines.join('\n')}\n## Active Models (${active.length} of ${active.length})\n\n${tableHeader.join('\n')}\n${suffix}`, 'utf8');
+  const rowBudget = Math.max(0, MAX_LLMS_FULL_BYTES - reserve);
+
+  const keptRows = [];
+  let rowBytes = 0;
   let truncated = false;
-  for (const line of lines) {
-    const lineBytes = Buffer.byteLength(`${line}\n`, 'utf8');
-    if (usedBytes + lineBytes > budget) {
+  for (const row of rowLines) {
+    const b = Buffer.byteLength(`${row}\n`, 'utf8');
+    if (rowBytes + b > rowBudget) {
       truncated = true;
       break;
     }
-    kept.push(line);
-    usedBytes += lineBytes;
+    keptRows.push(row);
+    rowBytes += b;
   }
-  return truncated ? `${kept.join('\n')}${suffix}` : `${kept.join('\n')}\n`;
+
+  const sectionHeading = truncated
+    ? `## Active Models (${keptRows.length} of ${active.length})`
+    : `## Active Models (${keptRows.length})`;
+  const body = [...headerLines, sectionHeading, '', ...tableHeader, ...keptRows].join('\n');
+  return truncated ? `${body}${suffix}` : `${body}\n`;
 }
 
 async function main() {
