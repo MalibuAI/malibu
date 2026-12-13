@@ -1,4 +1,5 @@
 import { modelDisplayName } from '../j/network-routability.mjs';
+import { buildBaseDepositIntentPayload, buildBaseDepositTxFields } from './views/balance-helpers.mjs';
 import { canonicalCatalogId, isTeeModelId } from '../src/models-data.mjs';
 import { CANONICAL_SNIPPET_MODELS } from './keys-snippets.mjs';
 import {
@@ -328,18 +329,11 @@ export async function topUpBalance(amount, payment) {
   return j;
 }
 
-export async function createDepositIntent({ rail = 'base_usdc', mode = 'address', senderAddress = '', amount = '10', senderSignature = '', tsUtc = 0 } = {}) {
+export async function createDepositIntent({ rail = 'base_usdc', mode = 'address', senderAddress = '', amount = '10', omitAmount = false, senderSignature = '', tsUtc = 0 } = {}) {
   const normalizedRail = String(rail || 'base_usdc').trim().toLowerCase();
   const payload = normalizedRail === 'tron_trc20'
     ? { rail: 'tron_trc20' }
-    : {
-        ...(normalizedRail && normalizedRail !== 'base_usdc' ? { rail: normalizedRail } : {}),
-        mode,
-        ...(senderAddress ? { sender_address: senderAddress } : {}),
-        amount: String(amount || '10'),
-        ...(senderSignature ? { sender_signature: senderSignature } : {}),
-        ...(tsUtc ? { ts_utc: Number(tsUtc) } : {}),
-      };
+    : buildBaseDepositIntentPayload({ rail: normalizedRail, mode, senderAddress, amount, omitAmount, senderSignature, tsUtc });
   const r = await fetch(`${BASE}/v1/balance/deposit-intent`, {
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
@@ -363,10 +357,7 @@ export async function submitDepositTx({ rail = '', intentId = '', txHash, signat
     headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify({
       ...(normalizedRail ? { rail: normalizedRail } : {}),
-      ...(intentId ? { intent_id: intentId } : {}),
-      tx_hash: txHash,
-      ...(signature ? { signature } : {}),
-      ...(tsUtc ? { ts_utc: Number(tsUtc) } : {}),
+      ...buildBaseDepositTxFields({ intentId, txHash, signature, tsUtc }),
     }),
   });
   const j = await readJSON(r);

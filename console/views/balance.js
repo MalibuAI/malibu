@@ -55,12 +55,15 @@ import {
   canWithdrawSummary,
   describeAcceptedDepositRails,
   encodeErc20TransferCalldata,
+  formatBaseDepositHint,
   formatStripeError,
   formatUsd,
   formatUsdAmount,
+  getBaseHDMeta,
   getStripeCardMeta,
   getStripePresetAmounts,
   getTronDepositMeta,
+  isBaseHDRailEnabled,
   isSafeStripeCheckoutUrl,
   isStripeRailEnabled,
   isTronRailEnabled,
@@ -70,7 +73,9 @@ import {
   parsePlanParam,
   parseStripeReturnParam,
   renderSignedOutHtml,
+  resolveBaseDepositAddressDisplay,
   resolvePlanDepositPrefill,
+  shouldAutoFetchBaseHDIntent,
   usdcToUnits,
   validateStripeTopupAmount,
 } from './balance-helpers.mjs';
@@ -270,7 +275,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
 
         <div class="base-warning-box" role="note">
           <div class="base-warning-title">Base network USDC only</div>
-          <p>Only send <strong>USDC on the Base network</strong> (Chain ID 8453). Sending Ethereum L1, Arbitrum, Optimism, Solana, or other tokens will result in permanent loss.</p>
+          <p data-base-warning-copy>Only send <strong>USDC on the Base network</strong> (Chain ID 8453). Sending Ethereum L1, Arbitrum, Optimism, Solana, or other tokens will result in permanent loss.</p>
           <label class="ack-check">
             <input type="checkbox" data-ack-base />
             <span>I understand. I will only send USDC on the Base network.</span>
@@ -281,7 +286,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
           <div class="qr-row">
             <div class="qr-frame" data-qr-frame aria-label="Base USDC deposit address QR"></div>
             <div class="deposit-addr-meta">
-              <div class="lbl">Your deposit address · Base</div>
+              <div class="lbl" data-deposit-addr-label>Your deposit address · Base</div>
               <div class="key-box address-readout">
                 <code data-deposit-address>Loading…</code>
                 <button class="btn ghost sm" type="button" data-copy-deposit>Copy</button>
@@ -556,6 +561,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   let lastPlan = null;
   let lastUsage = null;
   let activeAddressIntent = null;
+  let baseIntentLoading = false;
+  let baseIntentError = '';
+  let baseIntentAutoAttempts = 0;
   let activeDepositRail = DEPOSIT_RAIL_BASE;
   let tronIntent = null;
   let tronIntentLoading = false;
@@ -814,15 +822,16 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     }
 
     el('x402-pay').hidden = !b.payments_open;
-    const depositAddr = b.deposit_address || '';
-    if (depositAddr) {
-      el('deposit-address').textContent = depositAddr;
-      el('qr-frame').innerHTML = renderQRSvg(depositAddr, {
-        size: 164,
-        label: `Base USDC deposit address ${depositAddr}`,
-      });
-    } else {
-      el('deposit-address').textContent = 'Unavailable — check RPC/deposit config';
+    paintBaseDepositAddressBox(b, activeAddressIntent);
+    if (shouldAutoFetchBaseHDIntent({
+      acked: el('ack-base')?.checked,
+      balance: b,
+      intent: activeAddressIntent,
+      loading: baseIntentLoading,
+      autoAttempts: baseIntentAutoAttempts,
+    })) {
+      baseIntentAutoAttempts += 1;
+      ensureBaseAddressIntent();
     }
 
     const tronEnabled = isTronRailEnabled(b);
@@ -926,6 +935,98 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     const arCapInput = root.querySelector('#ar-monthly-cap');
     if (arCapInput) {
       arCapInput.min = String(stripeMeta.minTopupUsd);
+    }
+  }
+
+  function paintBaseDepositAddressBox(balance = lastBalance, intent = activeAddressIntent) {
+    const view = resolveBaseDepositAddressDisplay(balance, intent);
+    const addrEl = el('deposit-address');
+    const copyBtn = el('copy-deposit');
+    const qrFrame = el('qr-frame');
+    const hintEl = el('quote-hint');
+    const warnCopyEl = el('base-warning-copy');
+    const lblEl = el('deposit-addr-label');
+    const acked = Boolean(el('ack-base')?.checked);
+
+    if (lblEl) {
+      lblEl.textContent = view.dedicated ? 'Your dedicated deposit address · Base' : 'Your deposit address · Base';
+    }
+    if (warnCopyEl) {
+      if (view.dedicated) {
+        const minLabel = formatUsd(view.meta.minDepositUsd, { minDecimals: 0, maxDecimals: 2 });
+        warnCopyEl.innerHTML = `Only send <strong>USDC on the Base network</strong> (Chain ID 8453). Minimum ${esc(minLabel)}. Sending Ethereum L1, Arbitrum, Optimism, Solana, or other tokens will result in permanent loss.`;
+      } else {
+        warnCopyEl.innerHTML = 'Only send <strong>USDC on the Base network</strong> (Chain ID 8453). Sending Ethereum L1, Arbitrum, Optimism, Solana, or other tokens will result in permanent loss.';
+      }
+    }
+
+    if (addrEl) {
+      if (view.ready) {
+        addrEl.textContent = view.address;
+      } else if (view.dedicated) {
+        if (baseIntentLoading) {
+          addrEl.textContent = 'Preparing your dedicated deposit address…';
+        } else if (!acked) {
+          addrEl.textContent = 'Check the box above to reveal your dedicated deposit address';
+        } else if (baseIntentError) {
+          addrEl.textContent = 'Address unavailable right now; re-check above to retry';
+        } else {
+          addrEl.textContent = 'Preparing your dedicated deposit address…';
+        }
+      } else {
+        addrEl.textContent = 'Unavailable: check RPC or deposit config';
+      }
+    }
+    if (copyBtn) copyBtn.disabled = !view.ready;
+    if (qrFrame) {
+      qrFrame.innerHTML = view.ready
+        ? renderQRSvg(view.address, { size: 164, label: `Base USDC deposit address ${view.address}` })
+        : '';
+    }
+    if (hintEl) {
+      if (!view.ready && view.dedicated && baseIntentError) {
+        hintEl.textContent = baseIntentError;
+      } else {
+        const hint = formatBaseDepositHint(balance, intent, esc);
+        if (hint.isHtml) {
+          hintEl.innerHTML = hint.content;
+        } else {
+          hintEl.textContent = hint.content;
+        }
+      }
+    }
+  }
+
+  async function ensureBaseAddressIntent() {
+    const preResolved = resolveBaseDepositAddressDisplay(lastBalance, activeAddressIntent);
+    if (preResolved.dedicated && preResolved.ready) {
+      baseIntentError = '';
+      paintBaseDepositAddressBox(lastBalance, activeAddressIntent);
+      return activeAddressIntent;
+    }
+    if (baseIntentLoading) return activeAddressIntent;
+    baseIntentLoading = true;
+    baseIntentError = '';
+    try {
+      const useDedicated = isBaseHDRailEnabled(lastBalance);
+      paintBaseDepositAddressBox(lastBalance, activeAddressIntent);
+      const intent = await createDepositIntent(
+        useDedicated
+          ? { rail: DEPOSIT_RAIL_BASE, mode: 'address', omitAmount: true }
+          : { mode: 'address', amount: amountInput.value || '25' },
+      );
+      if (closed) return intent;
+      activeAddressIntent = intent;
+      paintBaseDepositAddressBox(lastBalance, intent);
+      return intent;
+    } catch (err) {
+      if (!closed) {
+        baseIntentError = err?.message || 'Could not load Base deposit address.';
+        paintBaseDepositAddressBox(lastBalance, activeAddressIntent);
+      }
+      return null;
+    } finally {
+      baseIntentLoading = false;
     }
   }
 
@@ -1345,20 +1446,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     const checked = e.target.checked;
     el('deposit-box').hidden = !checked;
     if (!checked) return;
-    try {
-      const intent = await createDepositIntent({ mode: 'address', amount: amountInput.value || '25' });
-      activeAddressIntent = intent;
-      const addr = intent.pay_to || lastBalance?.deposit_address || '';
-      if (addr) {
-        el('deposit-address').textContent = addr;
-        el('qr-frame').innerHTML = renderQRSvg(addr, { size: 164, label: `Base USDC deposit address ${addr}` });
-      }
-      if (intent.unique_usdc) {
-        el('quote-hint').innerHTML = `Tip: sending exact <code>${esc(formatUsdAmount(intent.unique_usdc))} USDC</code> on Base matches your account automatically (~5s after 2 confirmations).`;
-      }
-    } catch (err) {
-      el('quote-hint').textContent = err?.message || 'Send USDC on Base network only.';
-    }
+    baseIntentError = '';
+    baseIntentAutoAttempts = 0;
+    await ensureBaseAddressIntent();
   });
 
   root.addEventListener('click', (e) => {
@@ -1564,11 +1654,22 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     btn.disabled = true;
     try {
       sayDeposit('Verifying transaction on Base…');
-      const res = await submitDepositTx({ intentId: activeAddressIntent?.id || '', txHash });
+      const useDedicated = isBaseHDRailEnabled(lastBalance, activeAddressIntent);
+      const res = await submitDepositTx({
+        intentId: useDedicated ? '' : (activeAddressIntent?.id || ''),
+        txHash,
+      });
       if (res.pending) {
-        sayDeposit(res.message || 'Transaction is awaiting Base confirmations (~5s).');
+        const confNote = Number.isFinite(Number(res.confirmations)) && Number.isFinite(Number(res.min_confirmations))
+          ? ` (${res.confirmations}/${res.min_confirmations} confirmations)`
+          : '';
+        sayDeposit(`${res.message || 'Transaction is awaiting Base confirmations (~5s).'}${confNote}`);
       } else {
-        sayDeposit(`Credited ${formatUsd(res.credited_usdc)} Base USDC!`);
+        const bonusNote = Number(res.referral_bonus_usdc || 0) > 0
+          ? ` (+${formatUsd(res.referral_bonus_usdc)} first-deposit referral bonus)`
+          : '';
+        sayDeposit(`Credited ${formatUsd(res.credited_usdc)} Base USDC${bonusNote}.`);
+        toast?.(`Added ${formatUsd(res.credited_usdc)} Base USDC`);
         el('tx-hash').value = '';
         await refreshAll();
       }
