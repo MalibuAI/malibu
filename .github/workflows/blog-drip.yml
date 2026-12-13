@@ -216,7 +216,12 @@ jobs:
         if: always()
         env:
           EXEC_FILE: .drip/usage.json
-        run: node scripts/blog-drip-usage.mjs "$EXEC_FILE" >> "$GITHUB_OUTPUT"
+        run: |
+          if [ -f "$EXEC_FILE" ]; then
+            node scripts/blog-drip-usage.mjs "$EXEC_FILE" >> "$GITHUB_OUTPUT"
+          else
+            node scripts/blog-drip-usage.mjs "" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Validate and build draft
         id: validate

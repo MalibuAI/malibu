@@ -7,7 +7,9 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import {
+  estimateCostUsd,
   extractJsonObject,
+  readSnapshotContext,
   registerGuideInDocsJson,
   runDripGeneration,
   sanitizeTypography,
@@ -239,6 +241,34 @@ test('runDripGeneration supports skip outcome and guide docs.json registration',
       encoding: 'utf8',
     });
     assert.match(blogLintOut, /clean/i);
+
+    const snapCtx = readSnapshotContext(repo);
+    assert.equal(snapCtx.modelsText, 'deepseek-v4.1-flash: $0.042/$0.175 per 1M tokens');
+    assert.ok(Math.abs(estimateCostUsd(snapCtx.rateRows, 'deepseek-v4.1-flash', 1_000_000, 1_000_000) - 0.217) < 1e-9);
+
+    const missingUsageOut = execFileSync(process.execPath, [join(ROOT, 'scripts', 'blog-drip-usage.mjs'), join(repo, '.drip', 'missing.json')], {
+      cwd: ROOT,
+      encoding: 'utf8',
+    });
+    assert.match(missingUsageOut, /^cost=n\/a$/m);
+    assert.match(missingUsageOut, /^turns=n\/a$/m);
+
+    await assert.rejects(
+      () => runDripGeneration({
+        root: repo,
+        apiKey: 'mp_test_key',
+        model: 'deepseek-v4.1-flash',
+        contentType: 'uncensored',
+        maxTurns: 2,
+        fetchImpl: async () => ({
+          ok: false,
+          status: 502,
+          async text() { return 'bad gateway'; },
+        }),
+      }),
+      /Malibu API HTTP 502/,
+    );
+    assert.match(readFileSync(join(repo, '.drip', 'last-error.txt'), 'utf8'), /HTTP 502/);
   } finally {
     rmSync(repo, { recursive: true, force: true });
   }

@@ -100,9 +100,12 @@ function listExistingSlugs(root, contentType) {
     .sort();
 }
 
-function readSnapshotContext(root) {
+export function readSnapshotContext(root) {
   const p = join(root, 'src', 'data', 'live-snapshot.json');
-  if (!existsSync(p)) return { modelsText: '', rateRows: {} };
+  if (!existsSync(p)) {
+    console.warn(`blog-drip-generate: snapshot not found at ${p}; omitting rate context.`);
+    return { modelsText: '', rateRows: {} };
+  }
   try {
     const snap = JSON.parse(readFileSync(p, 'utf8'));
     const rows = snap?.rateCard?.rows || {};
@@ -114,7 +117,8 @@ function readSnapshotContext(root) {
       return `${id}: $${inUsd}/$${outUsd} per 1M tokens`;
     }).join('; ');
     return { modelsText: rateSummary, rateRows: rows };
-  } catch {
+  } catch (err) {
+    console.warn(`blog-drip-generate: failed reading ${p}: ${err instanceof Error ? err.message : String(err)}`);
     return { modelsText: '', rateRows: {} };
   }
 }
@@ -204,7 +208,7 @@ function buildContextAndPrompts({ root, contentType, topicHint, todayIso }) {
   return { systemPrompt, userPrompt };
 }
 
-function estimateCostUsd(rateRows, model, promptTokens, completionTokens) {
+export function estimateCostUsd(rateRows, model, promptTokens, completionTokens) {
   const row = rateRows?.[model];
   if (!row) return undefined;
   const p = Number(row.prompt_rate_per_mtok || 0) / 1e6;
@@ -312,7 +316,6 @@ export async function runDripGeneration({
           messages,
           temperature: 0.4,
           max_tokens: 8192,
-          response_format: { type: 'json_object' },
         }),
         signal: AbortSignal.timeout(120_000),
       });
