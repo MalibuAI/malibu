@@ -293,6 +293,7 @@ jobs:
           CHECKLIST
 
           {
+            echo "outcome=post"
             echo "action=post"
             echo "content_type=${CONTENT_TYPE}"
             echo "branch=${BRANCH}"

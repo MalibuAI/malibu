@@ -10,6 +10,7 @@ import {
   pickFeaturedPoolModel,
 } from '../src/affiliate-seo-kit.mjs';
 import { initSeoKit } from '../src/affiliate-page.mjs';
+import { renderSeoPageHtml } from '../scripts/build-seo.mjs';
 import { assertSingleGuideNavAddition } from '../scripts/validate-docs-guide-diff.mjs';
 import { MODEL_CATALOG } from '../src/models-data.mjs';
 import { FREE_DAILY_TOKENS, WHOLESALE_TIERS } from '../src/plans-data.mjs';
@@ -106,6 +107,22 @@ test('affiliate/index.html #seo-kit matches buildAffiliateSeoSnippets and verifi
     const pageHtml = readFileSync(join(ROOT, relPath), 'utf8');
     assert.match(pageHtml, /<script\s+type="module"\s+src="\/src\/nav\.js"><\/script>/, `${relPath} must load /src/nav.js for ?ref= attribution`);
   }
+
+  // Verify /uncensored/ index route compiles through Vite shell + build-seo while preserving /src/nav.js.
+  const viteCfg = readFileSync(join(ROOT, 'vite.config.js'), 'utf8');
+  assert.match(viteCfg, /uncensoredShell:\s*resolve\(__dirname,\s*'uncensored\/shell\/index\.html'\)/);
+  assert.ok(existsSync(join(ROOT, 'content', 'uncensored', 'index.md')));
+  const buildSeo = readFileSync(join(ROOT, 'scripts', 'build-seo.mjs'), 'utf8');
+  assert.match(buildSeo, /join\(distDir,\s*'uncensored',\s*'shell',\s*'index\.html'\)/);
+  assert.match(buildSeo, /join\(outBase,\s*'index\.html'\)/);
+  const compiledUncensoredHtml = renderSeoPageHtml({
+    shellHtml: readFileSync(join(ROOT, 'uncensored', 'shell', 'index.html'), 'utf8'),
+    slug: 'index',
+    meta: { title: 'Uncensored AI Models', description: 'Test description', updated: '2026-12-13' },
+    body: 'Intro',
+    catalog: [],
+  });
+  assert.match(compiledUncensoredHtml, /<script\s+type="module"\s+src="\/src\/nav\.js"><\/script>/);
 });
 
 test('blog-drip.yml isolates pre-build paths and deploy-time scripts emit only to dist/', () => {
