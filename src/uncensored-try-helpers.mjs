@@ -4,27 +4,21 @@ const MAX_PROMPT_CHARS = 2000;
 
 /**
  * Selects non-TEE Apple Silicon pool uncensored models using an explicit
- * whitelist (`source === 'apple_silicon'`, or catalog entries carrying
- * `serveIds` and `tee !== true`). Excludes `tee: true`, `-tee`, `router`, and
- * `'off'` items, and returns `[]` when no eligible pool model exists.
+ * whitelist (`source === 'apple_silicon'`). Excludes truthy `item.tee`, `-tee`,
+ * `router`, unknown-source, and `'off'` items, and returns `[]` when no
+ * eligible pool model exists.
  */
 export function selectDemoPoolModels(catalog = []) {
   const seen = new Set();
   const candidates = [];
   for (const item of Array.isArray(catalog) ? catalog : []) {
     if (!item || item.kind !== 'uncensored') continue;
-    if (item.tee === true) continue;
+    if (item.tee) continue;
+    if (item.source !== 'apple_silicon') continue;
     const id = String(item.id || item.slug || '').trim();
     const name = String(item.name || id).trim();
     if (!id || id === 'default' || seen.has(id)) continue;
     if (/(-tee|\btee\b)/i.test(id) || /\btee\b/i.test(name)) continue;
-
-    const explicitSource = item.source ? String(item.source).trim() : '';
-    const hasServeIds = Array.isArray(item.serveIds) && item.serveIds.length > 0;
-    const isAppleSiliconPool = explicitSource
-      ? explicitSource === 'apple_silicon'
-      : hasServeIds;
-    if (!isAppleSiliconPool) continue;
     if (item.status === 'off') continue;
 
     seen.add(id);

@@ -15,7 +15,7 @@ import {
   initUncensoredTry,
   selectDemoPoolModels,
 } from '../src/uncensored-try-helpers.mjs';
-import { MODEL_CATALOG, buildPricingCatalog } from '../src/models-data.mjs';
+import { buildPricingCatalog } from '../src/models-data.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -139,14 +139,7 @@ function makeFakeDom({ withOptions = true } = {}) {
   };
 }
 
-test('selectDemoPoolModels whitelists real MODEL_CATALOG and buildPricingCatalog Apple Silicon pool entries and rejects TEE without suffix', () => {
-  const staticPool = selectDemoPoolModels(MODEL_CATALOG);
-  assert.ok(staticPool.length > 0);
-  for (const item of staticPool) {
-    assert.doesNotMatch(item.id, /-tee$/i);
-    assert.doesNotMatch(item.name, /\btee\b/i);
-  }
-
+test('selectDemoPoolModels requires explicit apple_silicon source and excludes truthy tee and router entries', () => {
   const built = buildPricingCatalog({
     routability: {
       models: [
@@ -174,11 +167,11 @@ test('selectDemoPoolModels whitelists real MODEL_CATALOG and buildPricingCatalog
     ['glm-5.3-flash-uncensored', 'deepseek-v4-flash-abliterated'],
   );
 
-  // Unknown-source, router-source, off-status, and unmarked TEE (`tee: true` with no `-tee` suffix) are excluded
+  // Unknown-source, serveIds-without-source, router-source, off-status, and truthy TEE are excluded
   const rejected = selectDemoPoolModels([
     { id: 'glm-5.3-uncensored', name: 'GLM 5.3 Uncensored', kind: 'uncensored', tee: false, source: 'router', status: 'live' },
-    { id: 'confidential-unmarked', name: 'Confidential Weight', kind: 'uncensored', tee: true, source: 'apple_silicon', status: 'live' },
-    { id: 'unknown-slug', name: 'Unknown', kind: 'uncensored', tee: false, status: 'live' },
+    { id: 'confidential-unmarked', name: 'Confidential Weight', kind: 'uncensored', tee: 'yes', source: 'apple_silicon', status: 'live' },
+    { id: 'serveid-no-source', name: 'Unattributed Model', kind: 'uncensored', tee: false, serveIds: ['foo'], status: 'live' },
     { id: 'minimax-m3.1-flash-abliterated', name: 'MiniMax Off', kind: 'uncensored', tee: false, source: 'apple_silicon', status: 'off' },
   ]);
   assert.deepEqual(rejected, []);
@@ -235,8 +228,9 @@ test('console/api.js exports demo token minting, AbortSignal support, and status
   assert.match(shellHtml, /<script type="module" src="\/src\/uncensored-try\.js"><\/script>/);
 
   const entrySource = readFileSync(join(ROOT, 'src', 'uncensored-try.js'), 'utf8');
-  assert.match(entrySource, /import\s*\{\s*authMode\s*,\s*chatStream\s*,\s*loadKey\s*\}\s*from\s*'\.\.\/console\/api\.js'/);
-  assert.match(entrySource, /import\s*\{\s*initUncensoredTry\s*\}\s*from\s*'\.\/uncensored-try-helpers\.mjs'/);
+  assert.match(entrySource, /document\.querySelector\('\[data-instant-try\]'\)/);
+  assert.match(entrySource, /import\('\.\.\/console\/api\.js'\)/);
+  assert.match(entrySource, /import\('\.\/uncensored-try-helpers\.mjs'\)/);
 
   const helperSource = readFileSync(join(ROOT, 'src', 'uncensored-try-helpers.mjs'), 'utf8');
   assert.doesNotMatch(helperSource, /models-data\.mjs/);

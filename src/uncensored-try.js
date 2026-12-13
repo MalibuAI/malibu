@@ -1,16 +1,22 @@
-import { authMode, chatStream, loadKey } from '../console/api.js';
-import { initUncensoredTry } from './uncensored-try-helpers.mjs';
-
-const boot = () => initUncensoredTry({
-  streamFn: chatStream,
-  getAuthMode: authMode,
-  loadApiKey: loadKey,
-});
+const boot = async () => {
+  if (typeof document === 'undefined' || !document.querySelector('[data-instant-try]')) {
+    return null;
+  }
+  const [{ authMode, chatStream, loadKey }, { initUncensoredTry }] = await Promise.all([
+    import('../console/api.js'),
+    import('./uncensored-try-helpers.mjs'),
+  ]);
+  return initUncensoredTry({
+    streamFn: chatStream,
+    getAuthMode: authMode,
+    loadApiKey: loadKey,
+  });
+};
 
 if (typeof document !== 'undefined') {
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', boot);
+    document.addEventListener('DOMContentLoaded', () => { boot().catch(() => {}); });
   } else {
-    boot();
+    boot().catch(() => {});
   }
 }
