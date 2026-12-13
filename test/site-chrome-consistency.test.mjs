@@ -24,6 +24,9 @@ const PUBLIC_PAGES = [
   'vs/boundless/index.html',
   'vs/cloud-apis/index.html',
   'vs/venice/index.html',
+  'vs/unrestrictable/index.html',
+  'vs/openrouter/index.html',
+  'vs/featherless/index.html',
   'privacy/index.html',
   'terms/index.html',
 ];
@@ -69,7 +72,7 @@ function extractLinks(fragment) {
   );
 }
 
-test('all 20 public HTML pages share canonical 8-link floating pill nav and Pacific Night footer', () => {
+test('all 23 public HTML pages share canonical 8-link floating pill nav and Pacific Night footer', () => {
   for (const rel of PUBLIC_PAGES) {
     const html = readFileSync(resolve(ROOT, rel), 'utf8');
 

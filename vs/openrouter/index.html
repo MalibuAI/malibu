@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#143A45" />
+  <meta name="description" content="Malibu vs. OpenRouter: compare zero top-up fees on Base USDC deposits, 1M free uncensored tokens/day, Malibu Plans rate discounts, Intel TDX / NVIDIA TEE verification at /verify/, and native x402 payments." />
+
+  <link rel="canonical" href="https://malibu.tech/vs/openrouter/" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Malibu" />
+  <meta property="og:url" content="https://malibu.tech/vs/openrouter/" />
+  <meta property="og:title" content="Malibu vs. OpenRouter · Fees, Uncensored API &amp; TEE Privacy" />
+  <meta property="og:description" content="Side-by-side comparison of Malibu and OpenRouter across 0% vs 5.5% top-up fees, 1M free uncensored API tokens/day, hardware Intel TDX TEE enclaves, and x402 Base USDC billing." />
+  <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Malibu vs. OpenRouter comparison" />
+  <meta property="og:locale" content="en_US" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@malibuonbase" />
+  <meta name="twitter:creator" content="@malibuonbase" />
+  <meta name="twitter:title" content="Malibu vs. OpenRouter · Fees, Uncensored API &amp; TEE Privacy" />
+  <meta name="twitter:description" content="Compare Malibu and OpenRouter on credit top-up fees, free daily uncensored quota, hardware TEE verification, and Malibu Plans discounts." />
+  <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+
+  <title>Malibu vs. OpenRouter · Fees, Uncensored API &amp; TEE Privacy · Malibu</title>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "Malibu vs. OpenRouter",
+    "url": "https://malibu.tech/vs/openrouter/",
+    "description": "Comparison of Malibu and OpenRouter across platform credit fees (0% Base USDC vs 5.5% card / 5% crypto top-up), 1M free daily uncensored tokens, Intel TDX TEE routes, and catalog breadth.",
+    "isPartOf": {
+      "@type": "WebSite",
+      "name": "Malibu",
+      "url": "https://malibu.tech/"
+    }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      { "@type": "ListItem", "position": 1, "name": "Malibu", "item": "https://malibu.tech/" },
+      { "@type": "ListItem", "position": 2, "name": "Compare", "item": "https://malibu.tech/vs/" },
+      { "@type": "ListItem", "position": 3, "name": "Malibu vs. OpenRouter", "item": "https://malibu.tech/vs/openrouter/" }
+    ]
+  }
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" href="/favicon.png" type="image/png" sizes="512x512" />
+  <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+  <link rel="apple-touch-icon" href="/favicon-192.png" />
+  <link rel="stylesheet" href="/src/styles.css" />
+  <link rel="stylesheet" href="/src/vs.css" />
+</head>
+<body class="has-news-banner">
+
+<a href="#main-content" class="skip-link">Skip to content</a>
+
+<!--news-banner-->
+<div class="news-banner" role="region" aria-label="Site announcements" data-news-banner data-news-id="deepseek-v41-flash-plans-2026-12-09">
+  <a class="news-banner-link" data-news-link href="/plans/">
+    <span class="news-banner-badge" data-news-badge>PRICING</span>
+    <span class="news-banner-text" data-news-text>DeepSeek V4.1 Flash at $0.014/$0.105 per 1M (95% off DeepSeek $0.30/$1.20 API, 24/7) on Malibu Plans: deposit $19, keep 100% as credits</span>
+    <svg class="news-banner-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.25 2.5 L7.75 6 L4.25 9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+  <div class="news-banner-controls">
+    <button type="button" class="news-banner-next" data-news-next aria-label="Next announcement">›</button>
+    <button type="button" class="news-banner-close" data-news-close aria-label="Dismiss announcement">×</button>
+  </div>
+</div>
+<!--/news-banner-->
+
+<nav data-nav-pill aria-label="Primary navigation">
+  <a href="/" class="brand-lockup" aria-label="Malibu home">
+    <span class="brand-mark-circle">
+      <img src="/logo-mark.png" width="28" height="28" alt="" aria-hidden="true" />
+    </span>
+    <span class="brand-wordmark">Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span></span>
+  </a>
+  <button type="button" data-nav-toggle aria-expanded="false" aria-controls="site-nav-menu" aria-label="Menu" class="nav-toggle">
+    <svg width="18" height="14" viewBox="0 0 18 14" fill="none" aria-hidden="true"><path d="M1 1 H17 M1 7 H17 M1 13 H17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+  </button>
+  <div data-nav-menu id="site-nav-menu" class="nav-menu">
+    <div class="nav-links">
+      <a href="/models/">Models</a>
+      <a href="/plans/">Plans</a>
+      <a href="/verify/">Verify</a>
+      <a href="/console/">Console</a>
+      <a href="/affiliate/">Affiliate</a>
+      <a href="/network/">Network</a>
+      <a href="https://malibu.tech/docs">Docs</a>
+      <a href="https://t.me/+r3xhuwhFO-00Yjdk" target="_blank" rel="noopener noreferrer">Community</a>
+    </div>
+    <a href="/console/keys/" class="nav-cta">
+      Get API key
+      <svg width="11" height="8" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>
+  </div>
+</nav>
+
+<main id="main-content" class="vs-main">
+
+  <!-- HERO -->
+  <section class="vs-hero">
+    <div class="vs-hero-media" aria-hidden="true">
+      <picture>
+        <source srcset="/images/brand/hero-malibu-bay.avif" type="image/avif" />
+        <source srcset="/images/brand/hero-malibu-bay.webp" type="image/webp" />
+        <img src="/images/brand/hero-malibu-bay.png" alt="" />
+      </picture>
+    </div>
+    <div class="vs-hero-scrim" aria-hidden="true"></div>
+    <div class="section-grain" aria-hidden="true"></div>
+
+    <div class="vs-container">
+      <div class="vs-hero-inner">
+        <div class="vs-breadcrumb">
+          <a href="/vs/">Compare</a>
+          <span class="vs-breadcrumb-sep">/</span>
+          <span>OpenRouter</span>
+        </div>
+        <h1 class="vs-hero-h1">Malibu vs. <span>OpenRouter</span></h1>
+        <p class="vs-hero-sub">
+          OpenRouter is a broad marketplace aggregating 466 models across independent hosts with 5.5% card credit-purchase fees (5% crypto). Malibu gives builders 0% Base USDC deposit fees, 1,000,000 free uncensored tokens/day on eligible pool weights, deep Malibu Plans rate cuts, and verifiable hardware TEE enclaves.
+        </p>
+        <div class="vs-hero-meta">Verified December 13, 2026 · Sources: malibu.tech/pricing-index.json &amp; openrouter.ai</div>
+        <div class="vs-hero-actions">
+          <a href="/console/keys/" class="vs-btn-primary">Get free API key →</a>
+          <a href="#openrouter-pricing" class="vs-btn-ghost">Jump to comparison ↓</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4-COLUMN PROOF STRIP -->
+  <section class="vs-proof-band" aria-label="Key differences vs OpenRouter">
+    <div class="vs-container">
+      <div class="vs-proof-grid">
+        <div class="vs-proof-cell">
+          <div class="vs-proof-metric">0% deposit fee</div>
+          <p class="vs-proof-desc">0-gas Base USDC deposits and x402 calls vs. 5.5% card ($0.80 min), 5% crypto, or 8% Business credit purchase fees.</p>
+        </div>
+        <div class="vs-proof-cell">
+          <div class="vs-proof-metric">1M/day free pool</div>
+          <p class="vs-proof-desc">Consistent 1,000,000 free tokens/day on eligible Apple Silicon uncensored models without third-party :free rate-limit cliffs.</p>
+        </div>
+        <div class="vs-proof-cell">
+          <div class="vs-proof-metric">TDX + EHBP proofs</div>
+          <p class="vs-proof-desc">Hardware Intel TDX / NVIDIA TEE routes inspectable at /verify/ vs. policy-level provider ZDR flags.</p>
+        </div>
+        <div class="vs-proof-cell">
+          <div class="vs-proof-metric">Plans from $9</div>
+          <p class="vs-proof-desc">Starter ($9) to Max ($149) keep 100% as non-expiring universal credits while slashing DeepSeek V4.1 and Qwen 4 rates.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HEAD-TO-HEAD TABLE -->
+  <section id="openrouter-pricing" class="vs-section" aria-labelledby="openrouter-heading">
+    <div class="vs-container">
+      <div class="vs-section-head">
+        <div class="vs-kicker">Verified Comparison · 2026-12-13</div>
+        <h2 id="openrouter-heading" class="vs-h2">Fees, uncensored pool access, and privacy verification</h2>
+        <p class="vs-lead">Published terms verified from <a href="https://openrouter.ai/docs" target="_blank" rel="noopener noreferrer">openrouter.ai</a> and <a href="/pricing-index.json">malibu.tech/pricing-index.json</a> on December 13, 2026.</p>
+      </div>
+
+      <div class="vs-table-wrap">
+        <table class="vs-table">
+          <thead>
+            <tr>
+              <th scope="col">Category</th>
+              <th scope="col" class="vs-col-malibu">Malibu (malibu.tech)</th>
+              <th scope="col">OpenRouter (openrouter.ai)</th>
+              <th scope="col">Difference</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Credit Purchase Fees</td>
+              <td class="vs-col-malibu">
+                <strong>0% Malibu deposit fee</strong> on Base USDC (EIP-3009 0-gas transfer) and native HTTP 402 via <code>x402.malibu.tech</code>
+              </td>
+              <td><strong>5.5% fee ($0.80 minimum)</strong> on card credit purchases, <strong>5%</strong> on crypto top-ups, and <strong>8%</strong> on Business plans</td>
+              <td><span class="vs-pill vs-pill--win">Zero top-up surcharge</span></td>
+            </tr>
+            <tr>
+              <td>Free Uncensored Tier</td>
+              <td class="vs-col-malibu">
+                <strong>1,000,000 free tokens/day</strong> on eligible Apple Silicon pool uncensored models (including <code>GLM 5.3 Flash Uncensored</code> and eligible pool weights)
+              </td>
+              <td>Select community <code>:free</code> models with low per-minute/daily caps set by individual upstream hosts</td>
+              <td><span class="vs-pill vs-pill--win">1M daily uncensored pool</span></td>
+            </tr>
+            <tr>
+              <td>Volume Rate Discounts</td>
+              <td class="vs-col-malibu">
+                <strong>Malibu Plans</strong> ($9 to $149): <code>DeepSeek V4.1 Flash</code> down to $0.014/$0.105, <code>DeepSeek V4.1 Flash Uncensored</code> down to $0.080/$0.420, <code>Qwen 4 35B Uncensored</code> down to $0.082/$0.280; 100% of deposit stays spendable forever
+              </td>
+              <td>Upstream list prices (no automatic multi-model volume tier cut across curated weights; 5% BYOK overage above $25K/mo)</td>
+              <td><span class="vs-pill vs-pill--win">Lower active-member rates</span></td>
+            </tr>
+            <tr>
+              <td>Privacy Architecture</td>
+              <td class="vs-col-malibu">Explicit three-tier model: TEE enclaves (<code>DeepSeek V4.1 Flash Uncensored TEE</code> at $0.29/$1.19 with <a href="/verify/">/verify/</a> attestation + RFC 9458 EHBP), labeled Apple Silicon pool, and local Mac chat</td>
+              <td>Marketplace routing across external cloud providers with per-endpoint ZDR filtering and logging policy checkboxes</td>
+              <td><span class="vs-pill vs-pill--win">Hardware attestation + ZDR proofs</span></td>
+            </tr>
+            <tr>
+              <td>Anthropic SDK Support</td>
+              <td class="vs-col-malibu">Native OpenAI (<code>/v1/chat/completions</code>, <code>/v1/responses</code>) and Anthropic Messages (<code>/v1/messages</code>) compatibility</td>
+              <td>OpenAI-compatible API plus Anthropic Messages support across routed models</td>
+              <td><span class="vs-pill vs-pill--gold">Both supported</span></td>
+            </tr>
+            <tr>
+              <td>Catalog Breadth</td>
+              <td class="vs-col-malibu">50 curated uncensored, TEE, frontier, image, and video models with strict provenance checks</td>
+              <td><strong>466 models</strong> across global cloud providers and multi-host fallbacks</td>
+              <td><span class="vs-pill vs-pill--gold">Larger long-tail catalog on OpenRouter</span></td>
+            </tr>
+            <tr>
+              <td>Affiliate &amp; Onboarding</td>
+              <td class="vs-col-malibu"><strong>Up to 20% lifetime commission in Base USDC</strong> (+10% first-deposit bonus up to $20 for referred users) plus <code>SETUP.md</code> instant key minting</td>
+              <td>Referrer fee split / app attribution commissions for integrated apps</td>
+              <td><span class="vs-pill vs-pill--win">Direct USD payouts + zero-gas Base USDC</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 KEY DIFFERENCES -->
+  <section class="vs-section vs-section--tight-top" aria-labelledby="openrouter-diff-heading">
+    <div class="vs-container">
+      <div class="vs-section-head">
+        <div class="vs-kicker">Cost &amp; Trust</div>
+        <h2 id="openrouter-diff-heading" class="vs-h2">Four practical differences in production</h2>
+      </div>
+
+      <div class="vs-grid-2">
+        <article class="vs-card">
+          <div class="vs-card-tag">01 · Zero Platform Markup Fee</div>
+          <h3 class="vs-card-title">Keep the 5.5% top-up fee inside your balance</h3>
+          <p class="vs-card-body">
+            OpenRouter adds a 5.5% surcharge ($0.80 minimum) on card deposits and 5% on crypto top-ups. On Malibu, every dollar deposited via Base USDC (with 0 gas via EIP-3009) or paid per request at x402 credits 100% to your token balance.
+          </p>
+          <div class="vs-card-stat">$100 deposit = $100.00 spendable credits</div>
+        </article>
+
+        <article class="vs-card">
+          <div class="vs-card-tag">02 · Curated Uncensored Weights</div>
+          <h3 class="vs-card-title">Provenance-checked abliterations vs. mystery forks</h3>
+          <p class="vs-card-body">
+            Every uncensored weight in Malibu's catalog pins its base model, Hugging Face revision SHA, context limit, and tool/reasoning capabilities. You know before calling whether you are hitting the 1M/day Apple Silicon pool, a dedicated router, or an Intel TDX enclave.
+          </p>
+          <div class="vs-card-stat">Machine-readable specs: /models/ &amp; /model-health.json</div>
+        </article>
+
+        <article class="vs-card">
+          <div class="vs-card-tag">03 · Verifiable Confidential Compute</div>
+          <h3 class="vs-card-title">Cryptographic quotes instead of router checkboxes</h3>
+          <p class="vs-card-body">
+            ZDR flags on multi-provider aggregators still rely on policy compliance from each third-party host. Malibu's confidential compute routes execute inside hardware Intel TDX and NVIDIA TEEs with public attestation quotes and <code>npx @malibu-ai/sdk verify</code>.
+          </p>
+          <div class="vs-card-stat">Inspect live attestation: /verify/</div>
+        </article>
+
+        <article class="vs-card">
+          <div class="vs-card-tag">04 · Non-Expiring Credits &amp; Base USDC Withdrawals</div>
+          <h3 class="vs-card-title">Non-expiring balances with Base USDC withdrawals</h3>
+          <p class="vs-card-body">
+            Prepaid USD balances funded via Base USDC never expire, and eligible unused principal can be withdrawn via Base USDC directly from <a href="/console/balance">Console Billing</a> (promotional bonus credits are spent first and non-withdrawable per <a href="/terms/">Terms</a>). On Malibu Plans ($9 to $149), 100% of your deposit remains spendable forever across every model.
+          </p>
+          <div class="vs-card-stat">Verified against /plans/ &amp; /terms/ · Zero lock-in</div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- HONEST FIT CALLOUT -->
+  <section class="vs-section vs-section--tight-top">
+    <div class="vs-container">
+      <div class="vs-callout">
+        <h3 class="vs-callout-title">Where OpenRouter fits</h3>
+        <p class="vs-callout-body">
+          OpenRouter is hard to beat when your app needs automatic routing across 466 niche models, custom BYOK fallback rules up to $25K/mo free, or instant access to dozens of third-party inference hosts under one account. For uncensored open-weight workflows, coding agents seeking discounted DeepSeek/Qwen4 rates, zero deposit fees, 1M free tokens/day, and verifiable hardware TEE isolation, Malibu delivers lower effective cost and stronger privacy guarantees.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SIBLING COMPARISONS -->
+  <section class="vs-section vs-section--tight-top" aria-label="More comparisons">
+    <div class="vs-container">
+      <div class="vs-siblings">
+        <a href="/vs/" class="vs-sibling-link">← All comparisons</a>
+        <a href="/vs/unrestrictable/" class="vs-sibling-link">Malibu vs. Unrestrictable →</a>
+        <a href="/vs/featherless/" class="vs-sibling-link">Malibu vs. Featherless AI →</a>
+        <a href="/vs/cloud-apis/" class="vs-sibling-link">Malibu vs. Direct Cloud APIs →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- CLOSING CTA -->
+  <section class="vs-section vs-section--tight-top">
+    <div class="vs-container">
+      <div class="vs-cta-box">
+        <div class="vs-cta-copy">
+          <h2>Swap one base_url and save on day one</h2>
+          <p>Point your OpenAI or Anthropic client at https://api.malibu.tech/v1 with 1,000,000 free tokens per day and zero top-up surcharges.</p>
+        </div>
+        <div class="vs-cta-actions">
+          <a href="/console/keys/" class="vs-btn-primary">Get API key →</a>
+          <a href="/plans/" class="vs-btn-ghost">Compare Malibu Plans</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CANONICAL PACIFIC-NIGHT FOOTER -->
+  <footer data-screen-label="Footer" class="site-footer">
+    <picture>
+      <source srcset="/images/brand/footer-pacific-night.avif" type="image/avif" />
+      <source srcset="/images/brand/footer-pacific-night.webp" type="image/webp" />
+      <img aria-hidden="true" src="/images/brand/footer-pacific-night.png" alt="" class="site-footer-media" />
+    </picture>
+    <div aria-hidden="true" class="site-footer-scrim"></div>
+    <div class="site-footer-inner">
+      <div class="site-footer-mark-wrap">
+        <div class="site-footer-mark">
+          Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span>
+        </div>
+      </div>
+      <div class="site-footer-grid">
+        <div>
+          <div class="site-footer-col-title">Product</div>
+          <div class="site-footer-links">
+            <a href="/models/">Models</a>
+            <a href="/plans/">Plans</a>
+            <a href="/verify/">Verify</a>
+            <a href="/console/">Console &amp; Chat</a>
+            <a href="/console/keys/">API Keys</a>
+            <a href="/host/">Host a Mac</a>
+            <a href="/network/">Network</a>
+            <a href="/affiliate/">Affiliate Program</a>
+          </div>
+        </div>
+        <div class="site-footer-col-group">
+          <div>
+            <div class="site-footer-col-title">Learn</div>
+            <div class="site-footer-links">
+            <a href="https://malibu.tech/docs">Docs</a>
+            <a href="https://malibu.tech/docs/network/router-and-tee">Router &amp; TEE</a>
+            <a href="https://malibu.tech/docs/litepaper">Litepaper</a>
+            <a href="/blog/">Blog</a>
+            <a href="/vs/">Compare</a>
+            </div>
+          </div>
+          <div>
+            <div class="site-footer-col-title">Social</div>
+            <div class="site-footer-links">
+              <a href="https://x.com/malibuonbase" target="_blank" rel="me noopener" class="site-footer-social-x">
+                <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231L18.244 2.25zm-1.161 17.52h1.833L7.084 4.126H5.117l11.966 15.644z"/></svg>
+                <span>@malibuonbase</span>
+              </a>
+              <a href="https://t.me/+r3xhuwhFO-00Yjdk" target="_blank" rel="noopener noreferrer">Telegram</a>
+              <a href="https://github.com/MalibuAI/malibu" target="_blank" rel="noopener">GitHub</a>
+              <a href="mailto:team@malibu.tech">Contact</a>
+            </div>
+          </div>
+          <div>
+            <div class="site-footer-col-title">Legal</div>
+            <div class="site-footer-links">
+            <a href="/privacy/">Privacy Policy</a>
+            <a href="/terms/">Terms of Service</a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="site-footer-bottom">
+        <div>© 2026 Malibu. All rights reserved.</div>
+        <div>Built on the coast</div>
+      </div>
+    </div>
+  </footer>
+</main>
+
+<script type="module" src="/src/nav.js"></script>
+</body>
+</html>
