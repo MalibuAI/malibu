@@ -193,15 +193,16 @@ jobs:
           EXEC_FILE: ${{ steps.claude.outputs.execution_file }}
         run: node scripts/blog-drip-usage.mjs "$EXEC_FILE" >> "$GITHUB_OUTPUT"
 
-      - name: Assemble draft PR
-        id: assemble
+      - name: Validate and build draft
+        id: validate
         env:
-          GH_TOKEN: ${{ secrets.DRIP_PAT || github.token }}
+          # Unprivileged validation step: lint and build model-authored content with zero credentials or secrets in scope.
           CONTENT_TYPE: ${{ github.event_name == 'workflow_dispatch' && inputs.content_type || 'blog' }}
         run: |
           set -uo pipefail
-          # Fail-closed: only the explicit success/skip paths overwrite this.
+          # Fail-closed: only explicit success/skip paths overwrite outcome.
           echo "outcome=failed" >> "$GITHUB_OUTPUT"
+          echo "action=" >> "$GITHUB_OUTPUT"
           echo "runway=$(grep -cE '\| idea \|' blog/ideas.md 2>/dev/null || echo 0)" >> "$GITHUB_OUTPUT"
 
           case "$CONTENT_TYPE" in
@@ -214,14 +215,19 @@ jobs:
             || { echo "result.json is not valid JSON" >&2; exit 1; }
           echo "Routine action: ${ACTION} (mode=${CONTENT_TYPE})"
 
-          if [ "$ACTION" = "skip" ]; then echo "outcome=skip" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ "$ACTION" = "skip" ]; then
+            echo "outcome=skip" >> "$GITHUB_OUTPUT"
+            echo "action=skip" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [ "$ACTION" != "post" ]; then echo "Unknown action '${ACTION}'" >&2; exit 1; fi
 
           SLUG=$(node -e "process.stdout.write(String(require('./.drip/result.json').slug||''))")
-          TITLE=$(node -e "process.stdout.write(String(require('./.drip/result.json').title||'Untitled draft'))")
+          TITLE=$(node -e "process.stdout.write(String(require('./.drip/result.json').title||'Untitled draft').replace(/[\r\n]+/g,' ').trim()||'Untitled draft')")
           RESULT_TYPE=$(node -e "process.stdout.write(String(require('./.drip/result.json').content_type||'blog'))")
           [ "$RESULT_TYPE" = "$CONTENT_TYPE" ] || { echo "result.json content_type '${RESULT_TYPE}' != '${CONTENT_TYPE}'" >&2; exit 1; }
           [ -n "$SLUG" ] || { echo "action=post but no slug" >&2; exit 1; }
+          echo "$SLUG" | grep -qE '^[a-z0-9][a-z0-9-]*$' || { echo "invalid slug '${SLUG}'" >&2; exit 1; }
 
           BRANCH="${CONTENT_TYPE}-drip/${SLUG}-${GITHUB_RUN_ID}"
           git check-ref-format --branch "$BRANCH" >/dev/null 2>&1 \
@@ -265,6 +271,27 @@ jobs:
             ADD_PATHS="content/uncensored/"
           else
             [ -f "docs/guides/${SLUG}.mdx" ] || { echo "guide file docs/guides/${SLUG}.mdx missing" >&2; exit 1; }
+            # Enforce that docs/docs.json only adds a single navigation entry for guides/${SLUG}.
+            node -e '
+              const assert = require("node:assert/strict");
+              const { execFileSync } = require("node:child_process");
+              const { readFileSync } = require("node:fs");
+              const slug = process.argv[1];
+              const target = `guides/${slug}`;
+              const orig = JSON.parse(execFileSync("git", ["show", "HEAD:docs/docs.json"], { encoding: "utf8" }));
+              const curr = JSON.parse(readFileSync("docs/docs.json", "utf8"));
+              let addedCount = 0;
+              for (const g of curr?.navigation?.groups || []) {
+                if (Array.isArray(g.pages)) {
+                  g.pages = g.pages.filter((p) => {
+                    if (p === target) { addedCount++; return false; }
+                    return true;
+                  });
+                }
+              }
+              assert.ok(addedCount <= 1, "Duplicate guide nav entry in docs/docs.json");
+              assert.deepEqual(curr, orig, "docs/docs.json may only add guides/" + slug + " to navigation.groups[].pages");
+            ' "$SLUG" || { echo "docs/docs.json diff check failed" >&2; exit 1; }
             npm run docs:validate || { echo "docs:validate failed" >&2; exit 1; }
             npm run docs:build || { echo "docs:build failed" >&2; exit 1; }
             ALSO=""
@@ -286,6 +313,27 @@ jobs:
           - [ ] Straight quotes, zero em/en dashes, zero AI-slop
           CHECKLIST
 
+          {
+            echo "action=post"
+            echo "content_type=${CONTENT_TYPE}"
+            echo "branch=${BRANCH}"
+            echo "add_paths=${ADD_PATHS}"
+            echo "also_edited=${ALSO}"
+            echo "title=${TITLE}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Assemble draft PR
+        id: assemble
+        if: steps.validate.outputs.action == 'post'
+        env:
+          GH_TOKEN: ${{ secrets.DRIP_PAT || github.token }}
+          BRANCH: ${{ steps.validate.outputs.branch }}
+          CONTENT_TYPE: ${{ steps.validate.outputs.content_type }}
+          ADD_PATHS: ${{ steps.validate.outputs.add_paths }}
+          TITLE: ${{ steps.validate.outputs.title }}
+        run: |
+          set -uo pipefail
+          echo "outcome=failed" >> "$GITHUB_OUTPUT"
           git config user.name "malibu-blog-drip"
           git config user.email "actions@users.noreply.github.com"
           git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
@@ -300,7 +348,6 @@ jobs:
           echo "Opened draft PR: ${PR_URL}"
           echo "outcome=post" >> "$GITHUB_OUTPUT"
           echo "pr_url=${PR_URL}" >> "$GITHUB_OUTPUT"
-          echo "also_edited=${ALSO}" >> "$GITHUB_OUTPUT"
 
       - name: Failure streak
         id: streak
@@ -329,7 +376,7 @@ jobs:
         # bleed: disable the schedule until a human fixes the cause and re-enables.
         # Gate on an actual step FAILURE (not just non-post/skip) so a cancelled run
         # can't trip it.
-        if: always() && (steps.assemble.outcome == 'failure' || steps.claude.outcome == 'failure') && steps.streak.outputs.prior_failures >= 4
+        if: always() && (steps.validate.outcome == 'failure' || steps.assemble.outcome == 'failure' || steps.claude.outcome == 'failure') && steps.streak.outputs.prior_failures >= 4
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -343,9 +390,8 @@ jobs:
 
       - name: Salvage drafted post on failure
         id: salvage
-        # Fires on an assemble failure AND on a Claude-step failure (assemble
-        # skipped → outcome empty), i.e. anything that isn't a clean post/skip.
-        if: always() && steps.assemble.outputs.outcome != 'post' && steps.assemble.outputs.outcome != 'skip'
+        # Fires on validate/assemble failure AND on a Claude-step failure, i.e. anything other than clean post or skip.
+        if: always() && steps.validate.outputs.outcome != 'skip' && steps.assemble.outputs.outcome != 'post'
         uses: actions/upload-artifact@v4
         with:
           name: blog-drip-salvage-${{ github.run_id }}
@@ -363,10 +409,10 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          DRIP_OUTCOME: ${{ steps.assemble.outputs.outcome }}
+          DRIP_OUTCOME: ${{ steps.assemble.outputs.outcome || steps.validate.outputs.outcome }}
           DRIP_PR_URL: ${{ steps.assemble.outputs.pr_url }}
-          DRIP_ALSO_EDITED: ${{ steps.assemble.outputs.also_edited }}
-          DRIP_RUNWAY: ${{ steps.assemble.outputs.runway }}
+          DRIP_ALSO_EDITED: ${{ steps.validate.outputs.also_edited }}
+          DRIP_RUNWAY: ${{ steps.validate.outputs.runway }}
           DRIP_SALVAGE_URL: ${{ steps.salvage.outputs.artifact-url }}
           DRIP_COST: ${{ steps.usage.outputs.cost }}
           DRIP_TURNS: ${{ steps.usage.outputs.turns }}

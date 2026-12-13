@@ -123,6 +123,17 @@ test('blog-drip.yml isolates pre-build paths and deploy-time scripts emit only t
   assert.match(wf, /docs\/guides\/\$\{SLUG\}\.mdx/);
   assert.match(wf, /Disallowed pre-build path for/);
 
+  const validateStart = wf.indexOf('- name: Validate and build draft');
+  const assembleStart = wf.indexOf('- name: Assemble draft PR');
+  const streakStart = wf.indexOf('- name: Failure streak');
+  assert.ok(validateStart !== -1 && assembleStart > validateStart && streakStart > assembleStart);
+  const validateBlock = wf.slice(validateStart, assembleStart);
+  const assembleBlock = wf.slice(assembleStart, streakStart);
+  assert.doesNotMatch(validateBlock, /GH_TOKEN|DRIP_PAT|secrets\.|github\.token/);
+  assert.match(validateBlock, /HEAD:docs\/docs\.json/);
+  assert.match(assembleBlock, /GH_TOKEN:\s*\$\{\{\s*secrets\.DRIP_PAT/);
+  assert.doesNotMatch(assembleBlock, /vite build|npm run|blog-lint|seo:lint|docs:build/);
+
   const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
   for (const scriptName of ['blog:build', 'seo:lint', 'seo:pages', 'sitemaps:build', 'docs:validate', 'docs:build']) {
     assert.ok(pkg.scripts[scriptName], `Missing npm script ${scriptName}`);
