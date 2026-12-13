@@ -33,8 +33,8 @@ export function rewriteDocsLocalOrigin(html, siteOrigin = SITE_ORIGIN) {
   const origin = String(siteOrigin || SITE_ORIGIN).replace(/\/+$/, '');
   const escapedOrigin = origin.replace(/\//g, '\\/');
   return String(html || '')
-    .replace(/https:\/\/local\.(?=\/|"|'|<|\\|\s|$)/gi, origin)
-    .replace(/https:\\\/\\\/local\.(?=\\\/|"|'|$)/gi, escapedOrigin);
+    .replace(/https?:\/\/local\.(?::\d+)?/gi, origin)
+    .replace(/https?:\\\/\\\/local\.(?::\d+)?/gi, escapedOrigin);
 }
 
 function rewriteExportedHtmlOrigins(dir, siteOrigin = SITE_ORIGIN) {

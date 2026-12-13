@@ -8,7 +8,10 @@ import { fileURLToPath } from 'node:url';
 
 import { rewriteDocsLocalOrigin } from '../scripts/build-docs.mjs';
 import { buildModelFaqs, renderLlmsFullTxt } from '../scripts/build-seo-models.mjs';
-import { buildSitemapSets, writeSitemaps } from '../scripts/build-sitemaps.mjs';
+import { buildSitemapSets, renderUrlset, writeSitemaps } from '../scripts/build-sitemaps.mjs';
+import { compileSeoPages } from '../scripts/build-seo.mjs';
+import { loadLiveData } from '../scripts/prerender-live.mjs';
+import { buildPricingCatalog } from '../src/models-data.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -82,6 +85,9 @@ test('model FAQs omit Stripe card top-up and llms-full.txt states active vs tota
 });
 
 test('buildSitemapSets emits <lastmod> across all 6 child sitemaps and includes IndexNow key file', () => {
+  const renderedOne = renderUrlset([{ loc: 'https://malibu.tech/models/foo/', lastmod: '2026-12-13' }]);
+  assert.match(renderedOne, /<lastmod>2026-12-13<\/lastmod>/);
+
   const tmpDist = mkdtempSync(join(tmpdir(), 'malibu-sitemaps-'));
   try {
     mkdirSync(join(tmpDist, 'models', 'glm-5.3-flash-uncensored'), { recursive: true });
@@ -111,7 +117,10 @@ test('buildSitemapSets emits <lastmod> across all 6 child sitemaps and includes 
       'sitemap-docs.xml',
     ]) {
       const xml = readFileSync(join(tmpDist, filename), 'utf8');
-      assert.match(xml, /<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/, `${filename} must contain <lastmod>`);
+      const locs = (xml.match(/<loc>/g) || []).length;
+      const lastmods = (xml.match(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/g) || []).length;
+      assert.ok(locs > 0, `${filename} must contain URLs`);
+      assert.equal(lastmods, locs, `${filename} must emit <lastmod> for every <loc>`);
     }
   } finally {
     rmSync(tmpDist, { recursive: true, force: true });
@@ -122,4 +131,38 @@ test('buildSitemapSets emits <lastmod> across all 6 child sitemaps and includes 
 
   const affCss = readFileSync(join(ROOT, 'src', 'affiliate.css'), 'utf8');
   assert.match(affCss, /html:has\(#seo-kit\) \.community-dock/);
+});
+
+test('sillytavern-janitor-ai guide links resolve against real docs pages and live catalog SKUs', async () => {
+  const docsJson = readFileSync(join(ROOT, 'docs', 'docs.json'), 'utf8');
+  assert.match(docsJson, /"guides\/sillytavern"/);
+  assert.match(docsJson, /"guides\/janitor-ai"/);
+  assert.doesNotThrow(() => readFileSync(join(ROOT, 'docs', 'guides', 'sillytavern.mdx'), 'utf8'));
+  assert.doesNotThrow(() => readFileSync(join(ROOT, 'docs', 'guides', 'janitor-ai.mdx'), 'utf8'));
+
+  const liveData = await loadLiveData({ allowNetwork: false });
+  const catalog = buildPricingCatalog(liveData);
+  const byId = new Map(catalog.map((m) => [m.id, m]));
+  assert.ok(byId.get('glm-5.3-flash-uncensored')?.price?.cached);
+  assert.ok((byId.get('deepseek-v4.1-flash-uncensored')?.liveCaps?.contextLength || 0) >= 1000000);
+  assert.ok(byId.get('deepseek-v4.1-flash-uncensored')?.price?.cached);
+  assert.ok((byId.get('qwen-4-35b-uncensored')?.liveCaps?.contextLength || 0) >= 1000000);
+  assert.ok(byId.get('qwen-4-35b-uncensored')?.price?.cached);
+  assert.ok(byId.get('deepseek-v4.1-flash-uncensored-tee')?.tee);
+
+  const shellHtml = readFileSync(join(ROOT, 'uncensored', 'shell', 'index.html'), 'utf8');
+  const tmpDist = mkdtempSync(join(tmpdir(), 'malibu-guide-links-'));
+  try {
+    mkdirSync(tmpDist, { recursive: true });
+    const compiled = compileSeoPages({
+      rootDir: ROOT,
+      distDir: tmpDist,
+      catalog,
+      shellHtml,
+      validateModelLinks: true,
+    });
+    assert.ok(compiled.includes('/uncensored/sillytavern-janitor-ai-uncensored-models/'));
+  } finally {
+    rmSync(tmpDist, { recursive: true, force: true });
+  }
 });

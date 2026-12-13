@@ -33,7 +33,7 @@ For exact field-by-field screenshots and troubleshooting tips, open the [SillyTa
 - **Zero-Cost Starter Roleplay ([GLM 5.3 Flash Uncensored](/models/glm-5.3-flash-uncensored/)):** `200K` context on Apple Silicon pool slots, included in the free daily token allowance for new keys and testable right away in the [browser demo](/uncensored/#instant-try).
 - **Large Lorebooks & 1M Context ([DeepSeek V4.1 Flash Uncensored](/models/deepseek-v4.1-flash-uncensored/)):** Fast creative prose with cached input pricing so recurring character definitions and memory summaries stay cheap over long sessions.
 - **Balanced Dialogue & System Prompt Adherence ([Qwen 4 35B Uncensored](/models/qwen-4-35b-uncensored/)):** `1M` context window with steady formatting when using strict JSON lore triggers or structured response templates.
-- **Hardware-Isolated Private Roleplay ([DeepSeek V4.1 Flash Uncensored TEE](/models/deepseek-v4.1-flash-uncensored-tee/)):** Executes inside attested Intel TDX / NVIDIA Confidential Compute enclaves with verifiable quotes at [malibu.tech/verify](/verify/).
+- **Hardware-Isolated Private Roleplay ([DeepSeek V4.1 Flash Uncensored TEE](/models/deepseek-v4.1-flash-uncensored-tee/)):** Billed on its separate confidential TEE rate schedule in the live table below; executes inside attested Intel TDX / NVIDIA Confidential Compute enclaves verifiable at [malibu.tech/verify](/verify/).
 
 ## Live Uncensored Models & Pricing
 
