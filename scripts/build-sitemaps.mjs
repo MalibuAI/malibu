@@ -98,7 +98,7 @@ function collectDocsRoutes(docsDir) {
   return routes.sort();
 }
 
-function parseHtmlDateModified(htmlPath) {
+export function parseHtmlDateModified(htmlPath) {
   if (!existsSync(htmlPath)) return null;
   const raw = readFileSync(htmlPath, 'utf8');
   return raw.match(/"dateModified"\s*:\s*"(\d{4}-\d{2}-\d{2})"/)?.[1] || null;

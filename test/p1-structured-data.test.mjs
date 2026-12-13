@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-import { writeSitemaps } from '../scripts/build-sitemaps.mjs';
+import { parseHtmlDateModified, writeSitemaps } from '../scripts/build-sitemaps.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -104,9 +104,6 @@ test('/plans/ and /affiliate/ include valid FAQPage JSON-LD matching visible FAQ
 });
 
 test('all 10 /vs/ pages include dateModified 2026-12-13, visible FAQ parity, and populate sitemap-vs.xml <lastmod>', () => {
-  const buildSitemapsSrc = readFileSync(join(ROOT, 'scripts', 'build-sitemaps.mjs'), 'utf8');
-  assert.match(buildSitemapsSrc, /parseHtmlDateModified/);
-
   const tmpDist = mkdtempSync(join(tmpdir(), 'malibu-vs-sitemap-'));
   try {
     for (const slug of VS_SLUGS) {
@@ -118,6 +115,7 @@ test('all 10 /vs/ pages include dateModified 2026-12-13, visible FAQ parity, and
 
       assert.ok(webPage, `${slug}: missing WebPage JSON-LD`);
       assert.equal(webPage.dateModified, '2026-12-13', `${slug}: missing WebPage.dateModified 2026-12-13`);
+      assert.equal(parseHtmlDateModified(srcPath), '2026-12-13');
       assert.ok(breadcrumb, `${slug}: missing BreadcrumbList JSON-LD`);
       assertFaqParity(html, `vs/${slug}/index.html`, 'vs-faq-item', 'vs-faq-answer', 2);
 
