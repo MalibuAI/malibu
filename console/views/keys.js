@@ -101,7 +101,7 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
           }),
         );
       })
-      .catch(() => {});
+      .catch(() => { poolStatusLoaded = false; });
   }
 
   function maskKey(key) {

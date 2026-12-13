@@ -213,52 +213,36 @@ test('first-call quickstart and key smoke test use a free Apple Silicon pool mod
   assert.equal(FREE_QUICKSTART_MODEL, 'glm-5.3-flash-uncensored');
   assert.equal(CANONICAL_SNIPPET_MODELS.smokeTest, 'glm-5.3-flash-uncensored');
   assert.equal(CANONICAL_SNIPPET_MODELS.freeCurl, CANONICAL_SNIPPET_MODELS.smokeTest);
-  assert.ok(MODEL_CATALOG.some((m) => m.slug === CANONICAL_SNIPPET_MODELS.smokeTest), 'smoke test model must be in the Apple Silicon pool catalog');
+  assert.ok(MODEL_CATALOG.some((m) => m.slug === CANONICAL_SNIPPET_MODELS.smokeTest));
   assert.equal(AGENT_SNIPPETS[0].id, 'curl-free');
   assert.ok(AGENT_SNIPPETS[0].code.includes(CANONICAL_SNIPPET_MODELS.freeCurl));
-
-  // Default quickstart ('free' tier) gives every agent a zero-402 free-pool model first
   for (const snippet of AGENT_SNIPPETS) {
     const freeSnippet = renderAgentSnippet(snippet.id, { tier: 'free' });
     const paidSnippet = renderAgentSnippet(snippet.id, { tier: 'paid' });
-    assert.ok(freeSnippet.includes(FREE_QUICKSTART_MODEL), `${snippet.id} free tier must target ${FREE_QUICKSTART_MODEL}`);
-    assert.equal(FORBIDDEN_SUPPLIER.test(freeSnippet), false, `forbidden term in ${snippet.id} free tier`);
-    assert.equal(FORBIDDEN_SUPPLIER.test(paidSnippet), false, `forbidden term in ${snippet.id} paid tier`);
-    assert.equal(/[—–]/.test(paidSnippet), false, `em/en dash in ${snippet.id} paid tier`);
+    assert.ok(freeSnippet.includes(FREE_QUICKSTART_MODEL), `${snippet.id} free tier`);
+    assert.equal(FORBIDDEN_SUPPLIER.test(freeSnippet + ' ' + paidSnippet) || /[—–]/.test(paidSnippet), false, `hygiene in ${snippet.id}`);
   }
-  assert.ok(Boolean(CANONICAL_SNIPPET_MODELS.claudeCode), 'claudeCode model id must be non-empty');
+  assert.ok(Boolean(CANONICAL_SNIPPET_MODELS.claudeCode));
   assert.ok(renderAgentSnippet('claude-code', { tier: 'paid' }).includes(`ANTHROPIC_MODEL="${CANONICAL_SNIPPET_MODELS.claudeCode}"`));
   assert.ok(renderAgentSnippet('claude-code', { tier: 'paid' }).includes(`ANTHROPIC_SMALL_FAST_MODEL="${FREE_QUICKSTART_MODEL}"`));
   assert.ok(renderAgentSnippet('codex-cli', { tier: 'paid' }).includes('codex -m "gpt-6.2-astra"'));
   assert.ok(renderAgentSnippet('curl-free', { tier: 'paid' }).includes('deepseek-v4.1-flash-uncensored'));
-
-  const paidNote = AGENT_SNIPPETS.find((s) => s.id === 'curl-free')?.paidNote || '';
-  assert.equal(/\$\d+\.\d{2,3}\/\$\d+\.\d{2,3}/.test(paidNote), false, 'avoid hardcoded per-token rates in snippet note');
-
+  assert.equal(/\$\d+\.\d{2,3}\/\$\d+\.\d{2,3}/.test(AGENT_SNIPPETS.find((s) => s.id === 'curl-free')?.paidNote || ''), false);
   const apiSrc = await readFile(new URL('../console/api.js', import.meta.url), 'utf8');
   assert.match(apiSrc, /export async function testApiKey\(\{ model = CANONICAL_SNIPPET_MODELS\.smokeTest,/);
 });
 
 test('signed-in 429 chat quota recovery renders Billing/Plans CTAs without looping back to sign-in', async () => {
   const dailyCta = renderQuotaExhaustedCtaHtml({ code: 'quota_exhausted' });
-  assert.ok(dailyCta.includes(`href="${BALANCE_PAGE_HREF}"`));
-  assert.ok(dailyCta.includes(`href="${STARTER_PLAN_HREF}"`));
-  assert.ok(dailyCta.includes(`href="${PLANS_PAGE_HREF}"`));
-  assert.ok(dailyCta.includes('Daily 1M free quota reached'));
-  assert.equal(/[—–]/.test(dailyCta), false);
-  assert.equal(/Wholesale Pass/i.test(dailyCta), false);
-  assert.equal(FORBIDDEN_SUPPLIER.test(dailyCta), false);
-
-  const concurrencyCta = renderQuotaExhaustedCtaHtml({ code: 'account_concurrency_exceeded' });
-  assert.ok(concurrencyCta.includes('Free-tier concurrency or rate limit reached'));
-
+  for (const needle of [`href="${BALANCE_PAGE_HREF}"`, `href="${STARTER_PLAN_HREF}"`, `href="${PLANS_PAGE_HREF}"`, 'Daily 1M free quota reached']) {
+    assert.ok(dailyCta.includes(needle));
+  }
+  assert.equal(/[—–]|Wholesale Pass/i.test(dailyCta) || FORBIDDEN_SUPPLIER.test(dailyCta), false);
+  assert.ok(renderQuotaExhaustedCtaHtml({ code: 'account_concurrency_exceeded' }).includes('Free-tier concurrency or rate limit reached'));
   const generic429Cta = renderQuotaExhaustedCtaHtml({ code: 'provider_rate_limit' });
   assert.ok(generic429Cta.includes('Rate or capacity limit reached'));
   assert.equal(generic429Cta.includes('Daily 1M free quota reached'), false);
-
-  const insufficientCta = renderQuotaExhaustedCtaHtml({ code: 'insufficient_balance' });
-  assert.ok(insufficientCta.includes('Paid routed model requires credits'));
-
+  assert.ok(renderQuotaExhaustedCtaHtml({ code: 'insufficient_balance' }).includes('Paid routed model requires credits'));
   const consoleHtml = await readFile(new URL('../console/index.html', import.meta.url), 'utf8');
   assert.match(consoleHtml, /if \(status === 402 \|\| code === 'insufficient_balance'\)/);
   assert.match(consoleHtml, /if \(errInfo\.signedIn \|\| authMode\(\) === 'key' \|\| Boolean\(readWalletAuthSession\(\)\)\)\s*\{[\s\S]*renderQuotaExhaustedCtaHtml/);
@@ -267,46 +251,23 @@ test('signed-in 429 chat quota recovery renders Billing/Plans CTAs without loopi
 test('fallback models array and X-Malibu-Sort presets and pool slot status render cleanly', async () => {
   assert.ok(FALLBACK_SORT_PRESETS.length >= 3);
   for (const preset of FALLBACK_SORT_PRESETS) {
-    assert.equal(FORBIDDEN_SUPPLIER.test(preset.code), false, `forbidden term in preset ${preset.id}`);
-    assert.equal(FORBIDDEN_SUPPLIER.test(preset.note), false, `forbidden term in preset note ${preset.id}`);
+    assert.equal(FORBIDDEN_SUPPLIER.test(preset.code + ' ' + preset.note), false, `forbidden term in preset ${preset.id}`);
     assert.equal(/[—–]/.test(preset.code + preset.note), false, `em/en dash in preset ${preset.id}`);
   }
   const privCode = renderFallbackSortSnippet('sort-privacy', { apiKey: 'mp_abc"123' });
-  assert.ok(privCode.includes('X-Malibu-Sort: privacy'));
-  assert.ok(privCode.includes('"deepseek-v4.1-flash-uncensored-tee"'));
-  assert.ok(privCode.includes('Bearer mp_abc\\"123"'));
-
-  const busySummary = summarizeFreePoolStatus({
-    status: 'ok',
-    pool: { ready: 2, total_providers: 3 },
-    models: [
-      { id: 'zai-org/glm-5.3-flash-uncensored', slots_free: 0, total_slots: 2 },
-      { id: 'qwen/qwen3-8b', slots_free: 1, total_slots: 2 },
-    ],
-  }, { selectedModelId: 'zai-org/glm-5.3-flash-uncensored' });
+  assert.ok(privCode.includes('X-Malibu-Sort: privacy') && privCode.includes('"deepseek-v4.1-flash-uncensored-tee"') && privCode.includes('Bearer mp_abc\\"123"'));
+  const busySummary = summarizeFreePoolStatus({ status: 'ok', pool: { ready: 2, total_providers: 3 }, models: [{ id: 'zai-org/glm-5.3-flash-uncensored', slots_free: 0, total_slots: 2 }, { id: 'qwen/qwen3-8b', slots_free: 1, total_slots: 2 }] }, { selectedModelId: 'zai-org/glm-5.3-flash-uncensored' });
   assert.equal(busySummary.available, true);
   assert.equal(busySummary.freeSlots, 1);
   assert.equal(busySummary.totalSlots, 4);
   assert.equal(busySummary.focus.freeSlots, 0);
-
   const busyStrip = formatPoolStatusStripHtml(busySummary);
-  assert.ok(busyStrip.includes('0/2 slots free'));
-  assert.ok(busyStrip.includes('is-busy'));
-  assert.ok(busyStrip.includes(STARTER_PLAN_HREF));
-
-  // Missing or zero total_slots must not inflate freeSlots or trigger false 'is-busy' / 0/0 copy
-  const noSlotTelemetry = summarizeFreePoolStatus({
-    status: 'up',
-    pool: { ready: 2, total_providers: 3 },
-    models: [
-      { id: 'zai-org/glm-5.3-flash-uncensored', slots_free: 4 },
-    ],
-  }, { selectedModelId: 'glm-5.3-flash-uncensored' });
-  assert.equal(noSlotTelemetry.totalSlots, 0);
-  assert.equal(noSlotTelemetry.freeSlots, 0);
-  const neutralStrip = formatPoolStatusStripHtml(noSlotTelemetry);
-  assert.equal(neutralStrip.includes('is-busy'), false);
-  assert.equal(neutralStrip.includes('0/0'), false);
+  assert.ok(busyStrip.includes('0/2 slots free') && busyStrip.includes('is-busy') && busyStrip.includes(STARTER_PLAN_HREF));
+  const noSlot = summarizeFreePoolStatus({ status: 'up', pool: { ready: 2, total_providers: 3 }, models: [{ id: 'zai-org/glm-5.3-flash-uncensored', slots_free: 4 }] }, { selectedModelId: 'glm-5.3-flash-uncensored' });
+  assert.equal(noSlot.totalSlots, 0);
+  assert.equal(noSlot.freeSlots, 0);
+  const neutralStrip = formatPoolStatusStripHtml(noSlot);
+  assert.equal(neutralStrip.includes('is-busy') || neutralStrip.includes('0/0'), false);
   assert.ok(neutralStrip.includes('2 ready nodes online'));
 
   // Strict TEE privacy preset only references attested -tee model IDs

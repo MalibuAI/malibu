@@ -309,26 +309,8 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   flex-shrink: 0;
   flex-wrap: wrap;
 }
-.plans-banner-cta-starter {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 10px;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 198, 41, 0.42);
-  background: rgba(255, 198, 41, 0.12);
-  color: #FFC629;
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  text-decoration: none;
-  font-variant-numeric: tabular-nums;
-  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
-}
-.plans-banner-cta-starter:hover {
-  background: rgba(255, 198, 41, 0.22);
-  border-color: rgba(255, 198, 41, 0.72);
-  color: #FFE28A;
-}
+.plans-banner-cta-starter { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 6px; border: 1px solid rgba(255, 198, 41, 0.42); background: rgba(255, 198, 41, 0.12); color: #FFC629; font-size: 12px; font-weight: 600; white-space: nowrap; text-decoration: none; font-variant-numeric: tabular-nums; transition: background 140ms ease, border-color 140ms ease, color 140ms ease; }
+.plans-banner-cta-starter:hover { background: rgba(255, 198, 41, 0.22); border-color: rgba(255, 198, 41, 0.72); color: #FFE28A; }
 .plans-banner-cta {
   color: var(--sunset-coral-text, #FFB3A6);
   font-weight: 600;
@@ -340,13 +322,7 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   color: var(--sunset-coral-hover, #FF836F);
   text-decoration: underline;
 }
-.plans-banner-cta-starter:focus-visible,
-.plans-banner-cta:focus-visible,
-.plans-banner-secondary:focus-visible {
-  outline: 2px solid #FFC629;
-  outline-offset: 2px;
-  border-radius: 4px;
-}
+.plans-banner-cta-starter:focus-visible, .plans-banner-cta:focus-visible, .plans-banner-secondary:focus-visible { outline: 2px solid #FFC629; outline-offset: 2px; border-radius: 4px; }
 .plans-banner-secondary {
   color: rgba(250, 251, 255, 0.62);
   font-size: 12px;
@@ -2200,6 +2176,7 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 .pool-slots-pill { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; background: rgba(96, 171, 154, 0.14); border: 1px solid rgba(96, 171, 154, 0.34); color: #AEE2D5; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pool-slots-pill.is-busy { background: rgba(247, 107, 87, 0.16); border-color: rgba(247, 107, 87, 0.42); color: #FFB3A6; }
 .welcome-pool-note { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px; max-width: 680px; margin: 6px auto 0; padding: 8px 14px; border-radius: 10px; background: rgba(12, 58, 69, 0.72); border: 1px solid rgba(250, 251, 255, 0.12); font-size: 12.5px; line-height: 1.45; color: rgba(250, 251, 255, 0.84); font-variant-numeric: tabular-nums; }
+.pool-slots-pill[hidden], .welcome-pool-note[hidden] { display: none; }
 .welcome-pool-copy { text-align: left; min-width: 0; }
 .welcome-pool-cta { padding: 4px 10px; border-radius: 6px; background: #F76B57; color: #101D29; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: filter 140ms ease; }
 .welcome-pool-cta:hover { filter: brightness(1.06); }

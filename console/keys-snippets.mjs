@@ -261,31 +261,13 @@ export function renderInsufficientBalanceCtaHtml({ model = '' } = {}) {
 </div>`;
 }
 
-/**
- * Renders an inline HTTP 429 CTA for already signed-in API key users so Chat
- * never loops back to openSignIn() on quota or rate limits.
- */
 export function renderQuotaExhaustedCtaHtml({ msg = '', code = '' } = {}) {
-  if (code === 'insufficient_balance') {
-    return renderInsufficientBalanceCtaHtml();
-  }
-  const isRateOrConcurrency = code === 'account_concurrency_exceeded' || code === 'account_request_rate_exceeded';
+  if (code === 'insufficient_balance') return renderInsufficientBalanceCtaHtml();
+  const isRate = code === 'account_concurrency_exceeded' || code === 'account_request_rate_exceeded';
   const isFreeQuota = code === 'quota_exhausted' || code === 'provisional_quota_exceeded';
-  const title = isFreeQuota
-    ? 'Daily 1M free quota reached'
-    : (isRateOrConcurrency ? 'Free-tier concurrency or rate limit reached' : 'Rate or capacity limit reached');
-  const copy = msg || (isFreeQuota
-    ? 'Deposit $9 (Starter Plan) or $19 (Builder Plan) to keep chatting. 100% stays spendable as non-expiring universal credits.'
-    : 'Wait a moment to retry, or inspect your balance and account capacity in Billing.');
-  return `<div class="upgrade-402-box" data-quota-429 role="status">
-  <div class="upgrade-402-title">${escapeHtmlText(title)}</div>
-  <p class="upgrade-402-copy">${escapeHtmlText(copy)}</p>
-  <div class="upgrade-402-actions">
-    <a class="btn upgrade-402-cta" href="${BALANCE_PAGE_HREF}" data-quota-balance-link>Add credits in Billing →</a>
-    <a class="btn ghost" href="${STARTER_PLAN_HREF}" data-quota-starter-link>Starter Plan ($9)</a>
-    <a class="btn ghost" href="${PLANS_PAGE_HREF}" data-quota-plans-link>See plans</a>
-  </div>
-</div>`;
+  const title = isFreeQuota ? 'Daily 1M free quota reached' : (isRate ? 'Free-tier concurrency or rate limit reached' : 'Rate or capacity limit reached');
+  const copy = msg || (isFreeQuota ? 'Deposit $9 (Starter Plan) or $19 (Builder Plan) to keep chatting. 100% stays spendable as non-expiring universal credits.' : 'Wait a moment to retry, or inspect your balance and account capacity in Billing.');
+  return `<div class="upgrade-402-box" data-quota-429 role="status"><div class="upgrade-402-title">${escapeHtmlText(title)}</div><p class="upgrade-402-copy">${escapeHtmlText(copy)}</p><div class="upgrade-402-actions"><a class="btn upgrade-402-cta" href="${BALANCE_PAGE_HREF}" data-quota-balance-link>Add credits in Billing →</a><a class="btn ghost" href="${STARTER_PLAN_HREF}" data-quota-starter-link>Starter Plan ($9)</a><a class="btn ghost" href="${PLANS_PAGE_HREF}" data-quota-plans-link>See plans</a></div></div>`;
 }
 
 export function formatPoolStatusStripHtml(poolSummary, { esc = escapeHtmlText } = {}) {
@@ -295,27 +277,13 @@ export function formatPoolStatusStripHtml(poolSummary, { esc = escapeHtmlText } 
   const totalFree = Number(poolSummary.freeSlots) || 0;
   const totalSlots = Number(poolSummary.totalSlots) || 0;
   if (!focus && totalSlots <= 0) {
-    return `<div class="keys-pool-strip" data-quickstart-pool-status role="status">
-      <span class="keys-pool-dot" aria-hidden="true"></span>
-      <span class="keys-pool-text">${ready} ready node${ready === 1 ? '' : 's'} online. Funded credits route without free-queue waits across 80+ models.</span>
-      <a class="keys-pool-link" href="${STARTER_PLAN_HREF}">Starter Plan ($9) →</a>
-    </div>`;
+    return `<div class="keys-pool-strip" data-quickstart-pool-status role="status"><span class="keys-pool-dot" aria-hidden="true"></span><span class="keys-pool-text">${ready} ready node${ready === 1 ? '' : 's'} online. Funded credits route without free-queue waits across 80+ models.</span><a class="keys-pool-link" href="${STARTER_PLAN_HREF}">Starter Plan ($9) →</a></div>`;
   }
   const busy = focus ? focus.freeSlots === 0 : (totalSlots > 0 && totalFree === 0);
-  const modelText = focus && focus.totalSlots > 0
-    ? `${focus.name}: ${focus.freeSlots}/${focus.totalSlots} slots free`
-    : `${totalFree}/${totalSlots} slots free`;
-  const poolTail = totalSlots > 0 && focus && totalSlots !== focus.totalSlots
-    ? ` (${totalFree}/${totalSlots} pool total across ${ready} ready node${ready === 1 ? '' : 's'})`
-    : ` (${ready} ready node${ready === 1 ? '' : 's'})`;
-  const priorityHint = busy
-    ? 'Free queue is busy right now. Funded credits skip shared queues.'
-    : 'Funded credits skip free-queue limits across 80+ models.';
-  return `<div class="keys-pool-strip${busy ? ' is-busy' : ''}" data-quickstart-pool-status role="status">
-    <span class="keys-pool-dot${busy ? ' is-busy' : ''}" aria-hidden="true"></span>
-    <span class="keys-pool-text"><strong>Live free pool:</strong> ${esc(modelText)}${esc(poolTail)}. ${esc(priorityHint)}</span>
-    <a class="keys-pool-link" href="${STARTER_PLAN_HREF}">Starter Plan ($9) →</a>
-  </div>`;
+  const modelText = focus && focus.totalSlots > 0 ? `${focus.name}: ${focus.freeSlots}/${focus.totalSlots} slots free` : `${totalFree}/${totalSlots} slots free`;
+  const poolTail = totalSlots > 0 && focus && totalSlots !== focus.totalSlots ? ` (${totalFree}/${totalSlots} pool total across ${ready} ready node${ready === 1 ? '' : 's'})` : ` (${ready} ready node${ready === 1 ? '' : 's'})`;
+  const priorityHint = busy ? 'Free queue is busy right now. Funded credits skip shared queues.' : 'Funded credits skip free-queue limits across 80+ models.';
+  return `<div class="keys-pool-strip${busy ? ' is-busy' : ''}" data-quickstart-pool-status role="status"><span class="keys-pool-dot${busy ? ' is-busy' : ''}" aria-hidden="true"></span><span class="keys-pool-text"><strong>Live free pool:</strong> ${esc(modelText)}${esc(poolTail)}. ${esc(priorityHint)}</span><a class="keys-pool-link" href="${STARTER_PLAN_HREF}">Starter Plan ($9) →</a></div>`;
 }
 
 export function formatKeyTestOutcome(result) {
@@ -485,27 +453,9 @@ async function copyTextWithToast(text, successMsg, failMsg, toast) {
 }
 
 export const FALLBACK_SORT_PRESETS = [
-  {
-    id: 'models-fallback',
-    label: 'Fallback array (models: [...])',
-    endpoint: 'POST /v1/chat/completions',
-    note: 'Pass 1 to 5 candidates in models: [...]. Fails over pre-stream when a candidate is busy or unavailable, with zero double-charging (omit Idempotency-Key and X-Request-ID for multi-candidate failover).',
-    code: fallbackCurl(['glm-5.3-flash-uncensored', 'deepseek-v4.1-flash-uncensored']),
-  },
-  {
-    id: 'sort-routing',
-    label: 'X-Malibu-Sort (latency / price)',
-    endpoint: 'X-Malibu-Sort',
-    note: 'Reorder candidates dynamically using X-Malibu-Sort: latency, throughput, price, or privacy on /v1/chat/completions, /v1/messages, and /v1/responses (400 invalid_sort_header on invalid values).',
-    code: fallbackCurl(['glm-5.3-flash-uncensored', 'deepseek-v4.1-flash-uncensored'], 'latency'),
-  },
-  {
-    id: 'sort-privacy',
-    label: 'Strict TEE privacy',
-    endpoint: 'X-Malibu-Sort: privacy',
-    note: 'Pins candidate selection and failover strictly to attested Intel TDX and NVIDIA TEE `-tee` routes. Returns 400 privacy_mode_unsatisfied if no TEE route qualifies, never falling back to non-TEE nodes.',
-    code: fallbackCurl(['deepseek-v4.1-flash-uncensored-tee'], 'privacy'),
-  },
+  { id: 'models-fallback', label: 'Fallback array (models: [...])', endpoint: 'POST /v1/chat/completions', note: 'Pass 1 to 5 candidates in models: [...]. Fails over pre-stream when a candidate is busy or unavailable, with zero double-charging (omit Idempotency-Key and X-Request-ID for multi-candidate failover).', code: fallbackCurl(['glm-5.3-flash-uncensored', 'deepseek-v4.1-flash-uncensored']) },
+  { id: 'sort-routing', label: 'X-Malibu-Sort (latency / price)', endpoint: 'X-Malibu-Sort', note: 'Reorder candidates dynamically using X-Malibu-Sort: latency, throughput, price, or privacy on /v1/chat/completions, /v1/messages, and /v1/responses (400 invalid_sort_header on invalid values).', code: fallbackCurl(['glm-5.3-flash-uncensored', 'deepseek-v4.1-flash-uncensored'], 'latency') },
+  { id: 'sort-privacy', label: 'Strict TEE privacy', endpoint: 'X-Malibu-Sort: privacy', note: 'Pins candidate selection and failover strictly to attested Intel TDX and NVIDIA TEE `-tee` routes. Returns 400 privacy_mode_unsatisfied if no TEE route qualifies, never falling back to non-TEE nodes.', code: fallbackCurl(['deepseek-v4.1-flash-uncensored-tee'], 'privacy') },
 ];
 
 export function renderFallbackSortSnippet(presetId, { apiKey = '' } = {}) {
@@ -516,61 +466,27 @@ export function renderFallbackSortSnippet(presetId, { apiKey = '' } = {}) {
   return preset.code.replace('Bearer $MALIBU_API_KEY"', () => `Bearer ${escaped}"`);
 }
 
-export function mountFallbackSortPanel(
-  containerEl,
-  { getApiKey = () => '', esc = escapeHtmlText, toast = null, defaultId = FALLBACK_SORT_PRESETS[0].id } = {},
-) {
+export function mountFallbackSortPanel(containerEl, { getApiKey = () => '', esc = escapeHtmlText, toast = null, defaultId = FALLBACK_SORT_PRESETS[0].id } = {}) {
   if (!containerEl) return () => {};
   let activeId = FALLBACK_SORT_PRESETS.some((p) => p.id === defaultId) ? defaultId : FALLBACK_SORT_PRESETS[0].id;
-
   function render() {
     const active = FALLBACK_SORT_PRESETS.find((p) => p.id === activeId) || FALLBACK_SORT_PRESETS[0];
-    const key = normalizeSessionKey(getApiKey?.());
-    const code = renderFallbackSortSnippet(active.id, { apiKey: key });
-    const tabsHtml = FALLBACK_SORT_PRESETS.map((p) => `
-      <button type="button" class="keys-tab${p.id === active.id ? ' active' : ''}" data-fallback-tab="${esc(p.id)}" role="tab" aria-selected="${p.id === active.id ? 'true' : 'false'}">
-        ${esc(p.label)}
-      </button>`).join('');
-
-    containerEl.innerHTML = `
-      <div class="panel keys-quickstart" data-fallback-sort-panel style="margin-top:20px;">
-        <div class="keys-quickstart-head">
-          <div>
-            <h2 style="margin-bottom:4px;">Model fallback array &amp; routing sort</h2>
-            <p class="hint" style="margin:0;">Send <code>models: [...]</code> for pre-stream failover and <code>X-Malibu-Sort</code> to rank by latency, throughput, price, or strict TEE privacy. <a class="linkish" href="/docs/guides/openai-sdk#model-fallback-array-and-x-malibu-sort">Docs →</a></p>
-          </div>
-          <span class="keys-endpoint-pill">${esc(active.endpoint)}</span>
-        </div>
-        <div class="keys-tabs" role="tablist" aria-label="Fallback and sort presets">${tabsHtml}</div>
-        <p class="hint" data-fallback-note style="margin:10px 0 8px;">${esc(active.note)}</p>
-        <pre class="code-pre" data-fallback-code></pre>
-        <div class="row" style="margin-top:10px;align-items:center;gap:12px;">
-          <button class="btn ghost" type="button" data-copy-fallback="${esc(active.id)}">Copy preset</button>
-          <span class="hint" style="margin:0;">Works on <code>/v1/chat/completions</code>, <code>/v1/messages</code>, and <code>/v1/responses</code>.</span>
-        </div>
-      </div>`;
-
+    const code = renderFallbackSortSnippet(active.id, { apiKey: normalizeSessionKey(getApiKey?.()) });
+    const tabsHtml = FALLBACK_SORT_PRESETS.map((p) => `<button type="button" class="keys-tab${p.id === active.id ? ' active' : ''}" data-fallback-tab="${esc(p.id)}" role="tab" aria-selected="${p.id === active.id ? 'true' : 'false'}">${esc(p.label)}</button>`).join('');
+    containerEl.innerHTML = `<div class="panel keys-quickstart" data-fallback-sort-panel style="margin-top:20px;"><div class="keys-quickstart-head"><div><h2 style="margin-bottom:4px;">Model fallback array &amp; routing sort</h2><p class="hint" style="margin:0;">Send <code>models: [...]</code> for pre-stream failover and <code>X-Malibu-Sort</code> to rank by latency, throughput, price, or strict TEE privacy. <a class="linkish" href="/docs/guides/openai-sdk#model-fallback-array-and-x-malibu-sort">Docs →</a></p></div><span class="keys-endpoint-pill">${esc(active.endpoint)}</span></div><div class="keys-tabs" role="tablist" aria-label="Fallback and sort presets">${tabsHtml}</div><p class="hint" data-fallback-note style="margin:10px 0 8px;">${esc(active.note)}</p><pre class="code-pre" data-fallback-code></pre><div class="row" style="margin-top:10px;align-items:center;gap:12px;"><button class="btn ghost" type="button" data-copy-fallback="${esc(active.id)}">Copy preset</button><span class="hint" style="margin:0;">Works on <code>/v1/chat/completions</code>, <code>/v1/messages</code>, and <code>/v1/responses</code>.</span></div></div>`;
     const codeEl = containerEl.querySelector('[data-fallback-code]');
     if (codeEl) codeEl.textContent = code;
   }
-
   const onClick = async (e) => {
     const tab = e.target?.closest?.('[data-fallback-tab]');
-    if (tab) {
-      e.preventDefault();
-      activeId = tab.dataset.fallbackTab || activeId;
-      render();
-      return;
-    }
+    if (tab) { e.preventDefault(); activeId = tab.dataset.fallbackTab || activeId; render(); return; }
     const copyBtn = e.target?.closest?.('[data-copy-fallback]');
     if (copyBtn) {
       e.preventDefault();
       const preset = FALLBACK_SORT_PRESETS.find((p) => p.id === copyBtn.dataset.copyFallback) || FALLBACK_SORT_PRESETS[0];
-      const text = renderFallbackSortSnippet(preset.id, { apiKey: getApiKey?.() });
-      await copyTextWithToast(text, `${preset.label} preset copied.`, 'Could not copy preset.', toast);
+      await copyTextWithToast(renderFallbackSortSnippet(preset.id, { apiKey: getApiKey?.() }), `${preset.label} preset copied.`, 'Could not copy preset.', toast);
     }
   };
-
   containerEl.addEventListener('click', onClick);
   render();
   const dispose = () => containerEl.removeEventListener('click', onClick);

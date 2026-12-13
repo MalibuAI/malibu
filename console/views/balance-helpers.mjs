@@ -273,37 +273,24 @@ export function parsePlanParam(search) {
   try {
     const raw = String(new URLSearchParams(search || '').get('plan') || '').trim().toLowerCase();
     return VALID_PLAN_IDS.includes(raw) ? raw : '';
-  } catch {
-    return '';
-  }
+  } catch { return ''; }
 }
 
 export function resolvePlanDepositPrefill({ shortfallUsd = 0, stripeMeta = null } = {}) {
   const shortfall = Number(shortfallUsd);
-  if (!Number.isFinite(shortfall) || shortfall <= 0) {
-    return { depositAmount: '', stripeAmount: '', stripeClampedToMin: false };
-  }
-  const depositAmount = shortfall.toFixed(2);
-  const minUsd = Number.isFinite(Number(stripeMeta?.minTopupUsd)) && Number(stripeMeta.minTopupUsd) > 0
-    ? Number(stripeMeta.minTopupUsd)
-    : STRIPE_DEFAULT_MIN_TOPUP_USD;
-  const maxUsd = Number.isFinite(Number(stripeMeta?.maxTopupUsd)) && Number(stripeMeta.maxTopupUsd) >= minUsd
-    ? Number(stripeMeta.maxTopupUsd)
-    : Math.max(STRIPE_DEFAULT_MAX_TOPUP_USD, minUsd);
-  const clamped = Math.min(maxUsd, Math.max(minUsd, shortfall));
-  const stripeRounded = Math.round(clamped * 100) / 100;
+  if (!Number.isFinite(shortfall) || shortfall <= 0) return { depositAmount: '', stripeAmount: '', stripeClampedToMin: false };
+  const minUsd = Number.isFinite(Number(stripeMeta?.minTopupUsd)) && Number(stripeMeta.minTopupUsd) > 0 ? Number(stripeMeta.minTopupUsd) : STRIPE_DEFAULT_MIN_TOPUP_USD;
+  const maxUsd = Number.isFinite(Number(stripeMeta?.maxTopupUsd)) && Number(stripeMeta.maxTopupUsd) >= minUsd ? Number(stripeMeta.maxTopupUsd) : Math.max(STRIPE_DEFAULT_MAX_TOPUP_USD, minUsd);
+  const stripeRounded = Math.round(Math.min(maxUsd, Math.max(minUsd, shortfall)) * 100) / 100;
   return {
-    depositAmount,
+    depositAmount: shortfall.toFixed(2),
     stripeAmount: Number.isInteger(stripeRounded) ? String(stripeRounded) : stripeRounded.toFixed(2),
     stripeClampedToMin: shortfall < minUsd,
   };
 }
 
 export function isBaseRailEnabled(balance) {
-  if (!balance || typeof balance !== 'object' || !Array.isArray(balance.deposit_rails)) {
-    return true;
-  }
-  return balance.deposit_rails.includes(DEPOSIT_RAIL_BASE);
+  return !balance || typeof balance !== 'object' || !Array.isArray(balance.deposit_rails) ? true : balance.deposit_rails.includes(DEPOSIT_RAIL_BASE);
 }
 
 export function describeAcceptedDepositRails(balance) {
@@ -317,31 +304,14 @@ export function describeAcceptedDepositRails(balance) {
   return `${rails.slice(0, -1).join(', ')}, or ${rails[rails.length - 1]}`;
 }
 
-function escapeBalanceHtml(value) {
-  return String(value ?? '').replace(/[&<>"]/g, (ch) => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-  }[ch]));
-}
+const escapeBalanceHtml = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIERS) {
   const tier = requestedPlanId ? (tiers || []).find((t) => t.id === requestedPlanId) : null;
-  const heading = tier
-    ? `Sign in to activate ${escapeBalanceHtml(tier.name)} ($${escapeBalanceHtml(tier.priceUsd)})`
-    : 'Sign in to fund or withdraw Base USDC';
+  const heading = tier ? `Sign in to activate ${escapeBalanceHtml(tier.name)} ($${escapeBalanceHtml(tier.priceUsd)})` : 'Sign in to fund or withdraw Base USDC';
   const copy = tier
     ? `Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to fund $${escapeBalanceHtml(tier.priceUsd)} and activate ${escapeBalanceHtml(tier.name)}. 100% stays spendable as non-expiring universal credits across 80+ models.`
     : 'Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) for Base USDC deposits, affiliate earnings, and node withdrawals, or create a keyless Base USDC API key.';
-  return `
-    <div class="panel" style="margin-top:0;">
-      <h2>${heading}</h2>
-      <p class="hint">${copy}</p>
-      <div class="row">
-        <button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button>
-        <button class="btn ghost" type="button" data-prepaid>Create keyless USDC key</button>
-      </div>
-    </div>`;
+  return `<div class="panel" style="margin-top:0;"><h2>${heading}</h2><p class="hint">${copy}</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button><button class="btn ghost" type="button" data-prepaid>Create keyless USDC key</button></div></div>`;
 }
 
