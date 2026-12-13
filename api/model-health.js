@@ -104,10 +104,11 @@ async function handler(req, res) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.end(req.method === 'HEAD' ? '' : JSON.stringify(payload));
   } catch (err) {
+    console.error('[api/model-health] failed:', err);
     res.statusCode = 502;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
-    res.end(JSON.stringify({ error: 'model_health_unavailable', detail: err.message }));
+    res.end(JSON.stringify({ error: 'model_health_unavailable' }));
   }
 }
 

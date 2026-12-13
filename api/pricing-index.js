@@ -154,10 +154,11 @@ async function handler(req, res) {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.end(req.method === 'HEAD' ? '' : JSON.stringify(payload));
   } catch (err) {
+    console.error('[api/pricing-index] failed:', err);
     res.statusCode = 502;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
-    res.end(JSON.stringify({ error: 'pricing_index_unavailable', detail: err.message }));
+    res.end(JSON.stringify({ error: 'pricing_index_unavailable' }));
   }
 }
 

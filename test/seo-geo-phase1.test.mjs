@@ -109,8 +109,8 @@ test('renderModelPageHtml injects canonical, markdown alternate, escaped JSON-LD
   assert.match(offHtml, /<meta name="robots" content="noindex, follow" \/>/);
   assert.doesNotMatch(offHtml, /type="text\/markdown"/);
 
-  const md = renderModelMarkdown(liveItem, '2026-12-13T00:00:00.000Z');
-  assert.match(md, /^---\ntitle: "DeepSeek V4\.1 Flash Uncensored/);
+  const md = renderModelMarkdown({ ...liveItem, name: 'Test "Quoted" Model' }, '2026-12-13T00:00:00.000Z');
+  assert.match(md, /^---\ntitle: "Test \\"Quoted\\" Model/);
   assert.match(md, /canonical: https:\/\/malibu\.tech\/models\/deepseek-v4\.1-flash-uncensored\//);
   assert.doesNotMatch(md, /\u2014|Wholesale Pass|streamvc/i);
 });
@@ -125,6 +125,20 @@ test('renderLlmsFullTxt stays under 100 KB and excludes forbidden terms', () => 
   assert.match(txt, /https:\/\/malibu\.tech\/model-health\.json/);
   assert.match(txt, /deepseek-v4\.1-flash-uncensored/);
   assert.doesNotMatch(txt, /Wholesale Pass|streamvc|\bvenice\b/i);
+
+  // Verify line-safe UTF-8 byte truncation when catalog exceeds 100 KB
+  const bigModels = Array.from({ length: 1200 }, (_, idx) => ({
+    ...SAMPLE_CATALOG[2],
+    id: `model-${idx}`,
+    slug: `model-${idx}`,
+    name: `Model ${idx} — Ω`,
+    canonicalUrl: `https://malibu.tech/models/model-${idx}/`,
+    markdownUrl: `https://malibu.tech/models/model-${idx}.md`,
+    noindex: false,
+  }));
+  const truncatedTxt = renderLlmsFullTxt(bigModels, '2026-12-13T00:00:00.000Z');
+  assert.ok(Buffer.byteLength(truncatedTxt, 'utf8') <= 100 * 1024);
+  assert.match(truncatedTxt, /Catalog truncated to stay under 100 KB/);
 });
 
 test('build-sitemaps writes sitemap index and excludes noindex models, refresh stubs, and draft blog posts', () => {
@@ -215,6 +229,12 @@ test('robots.txt, vercel.json, and console stubs match SEO/GEO requirements', ()
   assert.ok(mdHeader.headers.some((x) => x.key === 'X-Robots-Tag' && x.value === 'noindex, follow'));
   assert.ok(vercel.rewrites.some((r) => r.source === '/pricing-index.json'));
   assert.ok(vercel.rewrites.some((r) => r.source === '/model-health.json'));
+  assert.ok(vercel.rewrites.some((r) => r.source === '/models/:slug' && r.destination === '/models/detail/index.html'));
+  assert.ok(vercel.rewrites.some((r) => r.source === '/models/:slug/' && r.destination === '/models/detail/index.html'));
+
+  const viteSrc = readFileSync(join(process.cwd(), 'vite.config.js'), 'utf8');
+  assert.match(viteSrc, /import\s*\{[^}]*\bresolve\b[^}]*\}\s*from\s*'node:path'/);
+  assert.match(viteSrc, /import\s*\{[^}]*\bexistsSync\b[^}]*\}\s*from\s*'node:fs'/);
 
   const consoleKeysStub = readFileSync(join(process.cwd(), 'console', 'keys', 'index.html'), 'utf8');
   assert.match(consoleKeysStub, /<meta name="robots" content="noindex, follow" \/>/);

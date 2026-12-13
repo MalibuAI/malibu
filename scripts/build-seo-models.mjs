@@ -436,10 +436,11 @@ export function renderModelMarkdown(item, generatedAt = new Date().toISOString()
   const plan = planMatchFor(item);
   const faqs = buildModelFaqs(item);
   const snips = snippets(item.id);
+  const yamlStr = (s) => String(s || '').replace(/[\r\n]+/g, ' ').replace(/"/g, '\\"');
   const lines = [
     '---',
-    `title: "${item.name} - Pricing, Context & API"`,
-    `description: "${buildDescription(item).replace(/"/g, '\\"')}"`,
+    `title: "${yamlStr(item.name)} - Pricing, Context & API"`,
+    `description: "${yamlStr(buildDescription(item))}"`,
     `canonical: ${item.canonicalUrl}`,
     `model_id: ${item.id}`,
     `kind: ${item.kind}`,
@@ -535,11 +536,21 @@ export function renderLlmsFullTxt(models, generatedAt = new Date().toISOString()
     );
   }
 
-  let output = `${lines.join('\n')}\n`;
-  if (Buffer.byteLength(output, 'utf8') > MAX_LLMS_FULL_BYTES) {
-    output = output.slice(0, MAX_LLMS_FULL_BYTES - 128).replace(/\n[^\n]*$/, '\n');
+  const suffix = '\n\n(Catalog truncated to stay under 100 KB. Full live list at https://malibu.tech/models/ and https://malibu.tech/pricing-index.json.)\n';
+  const budget = MAX_LLMS_FULL_BYTES - Buffer.byteLength(suffix, 'utf8');
+  let usedBytes = 0;
+  const kept = [];
+  let truncated = false;
+  for (const line of lines) {
+    const lineBytes = Buffer.byteLength(`${line}\n`, 'utf8');
+    if (usedBytes + lineBytes > budget) {
+      truncated = true;
+      break;
+    }
+    kept.push(line);
+    usedBytes += lineBytes;
   }
-  return output;
+  return truncated ? `${kept.join('\n')}${suffix}` : `${kept.join('\n')}\n`;
 }
 
 async function main() {
