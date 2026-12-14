@@ -1,3 +1,4 @@
+import { formatMediaUsd } from '../catalog-helpers.mjs';
 import {
   authMode,
   cancelVideo,
@@ -42,7 +43,9 @@ function formatTime(sec) {
 export function mount(root, { navigate, esc, toast, openSignIn }) {
   let disposed = false;
   let videoModels = [];
-  let selectedModelId = '';
+  // ?model=<id> preselects a model when it is live; otherwise the first
+  // live model is used.
+  let selectedModelId = String(new URLSearchParams(globalThis.location?.search || '').get('model') || '').trim().toLowerCase();
   let modelsLoaded = false;
   let modelsError = '';
   let submitting = false;
@@ -160,9 +163,10 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
   function updateCostNote() {
     const m = currentModel();
     const secs = Number(secondsEl.value);
-    const est = estimateVideoCostUsd(m, secs);
+    const est = estimateVideoCostUsd(m, secs, sizeEl.value);
+    const rate = est != null ? Math.round((est / secs) * 1e6) / 1e6 : null;
     costNoteEl.textContent = est != null
-      ? `Estimated ${formatUsd(est)} (${secs} s at ${formatUsd(m.pricePerSecondUsd)}/s). Charged only if it completes.`
+      ? `Estimated ${formatMediaUsd(est)} (${secs} s at ${formatMediaUsd(rate)}/s). Charged only if it completes.`
       : 'Billed per second when the video completes. Failed or cancelled jobs are refunded in full.';
   }
 
@@ -612,6 +616,7 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
     syncModelOptions();
   });
   secondsEl.addEventListener('change', updateCostNote);
+  sizeEl.addEventListener('change', updateCostNote);
   promptEl.addEventListener('input', () => {
     const len = promptBytes(promptEl.value);
     promptCountEl.textContent = `${len.toLocaleString('en-US')} / ${MAX_VIDEO_PROMPT_CHARS.toLocaleString('en-US')}`;

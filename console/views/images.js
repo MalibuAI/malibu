@@ -1,3 +1,4 @@
+import { formatMediaUsd } from '../catalog-helpers.mjs';
 import {
   authMode,
   editImages,
@@ -18,6 +19,7 @@ import {
   buildImageGenerationPayload,
   clampImageCount,
   estimateImageCostUsd,
+  imageUnitPriceUsd,
   extractImageModels,
   formatImageError,
   pickImageModelForMode,
@@ -31,7 +33,9 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
   let disposed = false;
   let mode = 'generate'; // 'generate' | 'edit'
   let imageModels = [];
-  let selectedModelId = '';
+  // ?model=<id> preselects a model when it is live; otherwise the first
+  // live model is used.
+  let selectedModelId = String(new URLSearchParams(globalThis.location?.search || '').get('model') || '').trim().toLowerCase();
   // Model selected before Edit switched to an edit-capable one; Generate
   // restores it. Cleared when the user picks a model by hand.
   let modelBeforeEdit = '';
@@ -233,9 +237,13 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
   function updateCostNote() {
     const m = currentModel();
     const n = Number(countEl.value) || 1;
-    const est = estimateImageCostUsd(m, n);
+    const opts = { size: sizeEl.value, quality: qualityEl.value };
+    const est = estimateImageCostUsd(m, n, opts);
     if (est != null) {
-      costNoteEl.textContent = `Estimated: ${formatUsd(est)} (${n} × ${formatUsd(m.pricePerImageUsd)})`;
+      const unit = imageUnitPriceUsd(m, opts);
+      costNoteEl.textContent = n > 1
+        ? `Estimated ${formatMediaUsd(est)} (${n} images at ${formatMediaUsd(unit)} each). Failed or timed-out jobs refund in full.`
+        : `Estimated ${formatMediaUsd(est)} per image. Failed or timed-out jobs refund in full.`;
     } else {
       costNoteEl.textContent = 'Billed per delivered image. Failed or timed-out jobs refund in full.';
     }
@@ -607,6 +615,8 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
     syncModelOptions();
   });
   countEl.addEventListener('change', updateCostNote);
+  sizeEl.addEventListener('change', updateCostNote);
+  qualityEl.addEventListener('change', updateCostNote);
   promptEl.addEventListener('input', () => {
     const len = promptByteLength(promptEl.value);
     promptCountEl.textContent = `${len.toLocaleString('en-US')} / ${MAX_IMAGE_PROMPT_BYTES.toLocaleString('en-US')} bytes${len > MAX_IMAGE_PROMPT_BYTES ? ' (too long)' : ''}`;

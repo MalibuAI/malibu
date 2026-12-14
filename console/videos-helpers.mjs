@@ -40,6 +40,27 @@ function secondsList(raw) {
   return out;
 }
 
+function positiveUsd(v) {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 && n < 1e6 ? n : null;
+}
+
+/** {key: {key2: usd}} from a gateway pricing table; invalid cells dropped. */
+function usdTable2(raw, normKey) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [k1, row] of Object.entries(raw)) {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
+    const inner = {};
+    for (const [k2, v] of Object.entries(row)) {
+      const usd = positiveUsd(v);
+      if (usd != null) inner[normKey(k2)] = usd;
+    }
+    if (Object.keys(inner).length) out[String(k1).trim().toLowerCase()] = inner;
+  }
+  return out;
+}
+
 function capsObject(entry) {
   return (!Array.isArray(entry?.capabilities) && entry?.capabilities && typeof entry.capabilities === 'object')
     ? entry.capabilities
@@ -66,6 +87,17 @@ export function extractVideoModels(modelsResp) {
     const sizes = tokenList(entry.sizes ?? caps.sizes);
     const seconds = secondsList(entry.seconds ?? caps.seconds);
     const rawPrice = Number(entry.price_per_second_usd ?? entry.pricing?.per_second_usd ?? caps.price_per_second_usd);
+    // Exact job prices by size, then duration in seconds, and per-second
+    // rates for sizes with one rate (GET /v1/models pricing).
+    const priceBySizeSeconds = usdTable2(entry.pricing?.usd_by_resolution_seconds, (k) => String(Number(k)));
+    const perSecondBySize = {};
+    const rawRates = entry.pricing?.per_second_usd_by_resolution;
+    if (rawRates && typeof rawRates === 'object' && !Array.isArray(rawRates)) {
+      for (const [k, v] of Object.entries(rawRates)) {
+        const usd = positiveUsd(v);
+        if (usd != null) perSecondBySize[String(k).trim().toLowerCase()] = usd;
+      }
+    }
     out.push({
       id,
       name: String(entry.name || id),
@@ -74,6 +106,8 @@ export function extractVideoModels(modelsResp) {
       seconds,
       inputReference: caps.input_reference === true,
       pricePerSecondUsd: Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice : null,
+      priceBySizeSeconds,
+      perSecondBySize,
       available: entry.available !== false,
     });
   }
@@ -113,11 +147,24 @@ export function buildVideoCreatePayload({ model, prompt, size, seconds, models =
   return payload;
 }
 
-export function estimateVideoCostUsd(modelObj, seconds) {
+/**
+ * Exact price of one job of `seconds` at `size`. The gateway's per-size,
+ * per-duration table wins; a per-size rate is next; the model-wide
+ * per_second_usd is used only when the gateway sends no table at all.
+ */
+export function estimateVideoCostUsd(modelObj, seconds, size) {
   const n = Number(seconds);
-  if (!modelObj || !Number.isFinite(modelObj.pricePerSecondUsd) || modelObj.pricePerSecondUsd <= 0) return null;
-  if (!Number.isInteger(n) || n < 1) return null;
-  return modelObj.pricePerSecondUsd * n;
+  if (!modelObj || !Number.isInteger(n) || n < 1) return null;
+  const s = String(size || modelObj.sizes?.[0] || '').trim().toLowerCase();
+  const table = modelObj.priceBySizeSeconds;
+  if (table && Object.keys(table).length) {
+    const exact = table[s]?.[String(n)];
+    if (exact != null) return exact;
+    const rate = modelObj.perSecondBySize?.[s];
+    return rate != null ? Math.round(rate * n * 1e6) / 1e6 : null;
+  }
+  if (!Number.isFinite(modelObj.pricePerSecondUsd) || modelObj.pricePerSecondUsd <= 0) return null;
+  return Math.round(modelObj.pricePerSecondUsd * n * 1e6) / 1e6;
 }
 
 export function normalizeVideoStatus(status) {

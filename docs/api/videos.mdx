@@ -24,6 +24,8 @@ curl -s https://api.malibu.tech/v1/models \
 
 `capabilities.sizes` lists the accepted resolutions and `capabilities.seconds` the accepted durations; the first of each is the default. Reference images (`input_reference`) are not supported yet. An empty result means no video model is enabled right now.
 
+A job's price depends on its size and duration. Read the exact price from `pricing.usd_by_resolution_seconds` on the model entry ([media prices](/api/models#media-prices)), for example `0.4` for a 5-second job at a rate of `0.08` per second.
+
 ## Create
 
 ```bash theme={null}

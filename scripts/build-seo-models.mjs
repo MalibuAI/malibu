@@ -112,6 +112,9 @@ export function selectSeoModels(catalog) {
   const out = [];
   for (const item of Array.isArray(catalog) ? catalog : []) {
     if (!item || !item.id || item.id === 'default') continue;
+    // Media studio models have no per-token copy to prerender; their
+    // /models/<slug>/ page renders client-side from the detail shell.
+    if (item.mediaStudio) continue;
     if (SEO_EXCLUDED_MODEL_RE.test(item.id) || SEO_EXCLUDED_MODEL_RE.test(item.name || '')) continue;
     const slug = modelPageSlug(item.id);
     if (!slug || slug === 'detail' || seenSlugs.has(slug)) continue;

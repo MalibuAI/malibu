@@ -7,6 +7,7 @@ import {
   buildImageEditFormData,
   buildImageGenerationPayload,
   estimateImageCostUsd,
+  imageUnitPriceUsd,
   extractImageModels,
   formatImageError,
   pickImageModelForMode,
@@ -198,4 +199,20 @@ test('image view keeps Edit enabled while any model accepts edits and discovers 
   assert.match(src, /pickImageModelForMode\(imageModels, mode, selectedModelId, modelBeforeEdit\)/);
   assert.match(src, /await listMediaModels\(\)/);
   assert.doesNotMatch(src, /await listModels\(\)/);
+});
+
+test('image estimates follow the gateway size/quality price table', () => {
+  const [m] = extractImageModels({ data: [{
+    id: 'gpt-image-2', modality: 'image', capabilities: { image_generation: true, sizes: ['1024x1024', '1536x1024'], qualities: ['low', 'medium', 'high'], max_images: 4 },
+    pricing: { currency: 'usd', unit: 'image', per_image_usd: 0.02, per_image_usd_by_size: {
+      '1024x1024': { low: 0.02, medium: 0.06, high: 0.19 },
+      '1536x1024': { low: 0.02, medium: 0.06, high: 'x' },
+    } },
+  }] });
+  assert.equal(imageUnitPriceUsd(m, { size: '1024x1024', quality: 'high' }), 0.19);
+  assert.equal(estimateImageCostUsd(m, 3, { size: '1024x1024', quality: 'medium' }), 0.18);
+  assert.equal(estimateImageCostUsd(m, 1, {}), 0.02, 'defaults to the first size and quality');
+  // A missing or invalid cell is no estimate, never the "from" price.
+  assert.equal(estimateImageCostUsd(m, 1, { size: '1536x1024', quality: 'high' }), null);
+  assert.equal(estimateImageCostUsd(m, 1, { size: '1024x1536', quality: 'low' }), null);
 });

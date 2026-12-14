@@ -11,6 +11,7 @@ import { normalizeRouterModels } from './network-router.mjs';
 import {
   extractLiveCapabilities,
   formatContextWindow,
+  formatMediaUsd,
   formatReasoningEffortsLabel,
   indexLiveModels,
   lookupLiveModel,
@@ -171,6 +172,17 @@ export const MODEL_CATALOG = Object.freeze([
       license: 'Llama 3.2 Community License',
     },
   },
+]);
+
+// Image and video models served through POST /v1/images/* and
+// POST /v1/videos. Sizes, durations, start-frame support and prices come
+// from GET /v1/models at runtime; this list only names them.
+export const MEDIA_MODEL_CATALOG = Object.freeze([
+  { id: 'gpt-image-2', name: 'GPT Image 2', modality: 'image', summary: 'Image generation from a text prompt.' },
+  { id: 'gpt-image-2-edit', name: 'GPT Image 2 Edit', modality: 'image', summary: 'Edits an uploaded image from a text prompt.' },
+  { id: 'kling-3', name: 'Kling 3', modality: 'video', summary: 'Video generation from a text prompt.' },
+  { id: 'wan-3', name: 'Wan 3', modality: 'video', summary: 'Video generation from a text prompt.' },
+  { id: 'seedance-2.5', name: 'Seedance 2.5', modality: 'video', summary: 'Video generation from a text prompt.' },
 ]);
 
 const BY_SERVE_ID = new Map();
@@ -412,7 +424,69 @@ export function consoleTryHref(itemOrId) {
     ? itemOrId
     : (itemOrId?.id || itemOrId?.serveId || '');
   const id = String(raw || '').trim();
+  const modality = typeof itemOrId === 'object' ? itemOrId?.modality : '';
+  if (modality === 'image' || modality === 'video') {
+    const base = modality === 'image' ? '/console/images/' : '/console/videos/';
+    return id ? `${base}?model=${encodeURIComponent(id)}` : base;
+  }
   return id ? `/console/?model=${encodeURIComponent(id)}` : '/console/';
+}
+
+function positiveNum(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+// mediaPriceFromLive reads the pricing object GET /v1/models adds to media
+// entries. It returns null when the gateway publishes no price.
+export function mediaPriceFromLive(entry) {
+  const p = entry?.pricing;
+  if (!p || typeof p !== 'object') return null;
+  if (p.unit === 'image') {
+    const from = positiveNum(p.per_image_usd);
+    const bySize = p.per_image_usd_by_size && typeof p.per_image_usd_by_size === 'object' ? p.per_image_usd_by_size : {};
+    const cells = Object.values(bySize).flatMap((q) => (q && typeof q === 'object' ? Object.values(q) : []))
+      .map(positiveNum).filter((v) => v != null);
+    return from ? { unit: 'image', from, uniform: cells.length > 0 && cells.every((v) => v === from) } : null;
+  }
+  if (p.unit === 'second') {
+    const from = positiveNum(p.per_second_usd);
+    const bySize = p.usd_by_resolution_seconds && typeof p.usd_by_resolution_seconds === 'object' ? p.usd_by_resolution_seconds : {};
+    const rates = p.per_second_usd_by_resolution && typeof p.per_second_usd_by_resolution === 'object' ? p.per_second_usd_by_resolution : {};
+    const rateVals = Object.values(rates).map(positiveNum).filter((v) => v != null);
+    const uniform = rateVals.length > 0 && rateVals.every((v) => v === from)
+      && Object.keys(bySize).every((size) => rates[size] != null);
+    return from ? { unit: 'second', from, uniform } : null;
+  }
+  return null;
+}
+
+// mediaSnippets returns curl, Python and TypeScript calls for a media
+// studio model: POST /v1/images/generations (or /edits) or POST /v1/videos.
+export function mediaSnippets(item) {
+  const id = String(item?.id || '');
+  const caps = item?.mediaCaps || {};
+  if (item?.modality === 'video') {
+    const size = Array.isArray(caps.sizes) && caps.sizes[0] ? caps.sizes[0] : '1280x720';
+    const secs = Array.isArray(caps.seconds) && caps.seconds[0] ? String(caps.seconds[0]) : '5';
+    return {
+      curl: `curl -s ${API_BASE_URL}/videos \\\n  -H "Authorization: Bearer $MALIBU_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model": "${id}", "prompt": "Slow dolly shot over a tide pool at sunrise", "size": "${size}", "seconds": "${secs}"}'`,
+      python: `from openai import OpenAI\n\nclient = OpenAI(base_url="${API_BASE_URL}", api_key="<key>")\nvideo = client.videos.create(model="${id}", prompt="Slow dolly shot over a tide pool at sunrise", size="${size}", seconds="${secs}")\nprint(video.id, video.status)`,
+      typescript: `import OpenAI from "openai";\n\nconst client = new OpenAI({ baseURL: "${API_BASE_URL}", apiKey: process.env.MALIBU_API_KEY });\nconst video = await client.videos.create({ model: "${id}", prompt: "Slow dolly shot over a tide pool at sunrise", size: "${size}", seconds: "${secs}" });\nconsole.log(video.id, video.status);`,
+    };
+  }
+  const size = Array.isArray(caps.sizes) && caps.sizes[0] ? caps.sizes[0] : '1024x1024';
+  return {
+    curl: `curl -s ${API_BASE_URL}/images/generations \\\n  -H "Authorization: Bearer $MALIBU_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model": "${id}", "prompt": "A lighthouse at dusk, film photo", "n": 1, "size": "${size}"}'`,
+    python: `from openai import OpenAI\n\nclient = OpenAI(base_url="${API_BASE_URL}", api_key="<key>")\nresult = client.images.generate(model="${id}", prompt="A lighthouse at dusk, film photo", n=1, size="${size}")\nprint(len(result.data))`,
+    typescript: `import OpenAI from "openai";\n\nconst client = new OpenAI({ baseURL: "${API_BASE_URL}", apiKey: process.env.MALIBU_API_KEY });\nconst result = await client.images.generate({ model: "${id}", prompt: "A lighthouse at dusk, film photo", n: 1, size: "${size}" });\nconsole.log(result.data.length);`,
+  };
+}
+
+export function mediaPriceText(mediaPrice) {
+  if (!mediaPrice) return 'Price shown in Console';
+  const each = mediaPrice.unit === 'image' ? 'image' : 's';
+  return `${mediaPrice.uniform ? '' : 'From '}${formatMediaUsd(mediaPrice.from)} / ${each}`;
 }
 
 export function canonicalCatalogId(id) {
@@ -612,6 +686,44 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, liveMo
   const mergedRouterIds = new Set();
   const routerModels = normalizeRouterModels(routerStats?.models);
   const routerById = new Map(routerModels.map((m) => [m.id.toLowerCase(), m]));
+
+  // 0. Image and video models served by the gateway media APIs. A model
+  // GET /v1/models does not list right now stays in the directory as off.
+  const liveMediaIndex = indexLiveModels(liveModels, (x) => x);
+  for (const media of MEDIA_MODEL_CATALOG) {
+    const live = liveMediaIndex.get(media.id)?.entry || null;
+    const listed = Boolean(live && live.modality === media.modality);
+    if (!listed && !includeOffline) continue;
+    seenSlugs.add(media.id);
+    items.push({
+      id: media.id,
+      serveId: media.id,
+      aliases: listed && Array.isArray(live.aliases) ? live.aliases.filter(Boolean) : [],
+      name: media.name,
+      source: 'router',
+      kind: 'stock',
+      tee: false,
+      modality: media.modality,
+      status: listed ? (live.available === false ? 'busy' : 'live') : 'off',
+      routableProviders: 0,
+      servingProviders: 0,
+      slotsFree: null,
+      slotsTotal: null,
+      maxContextTokens: null,
+      tokens24h: 0,
+      requests24h: 0,
+      minRamGb: null,
+      smallestMacGb: null,
+      capabilities: [media.modality],
+      mediaCaps: listed && live.capabilities && typeof live.capabilities === 'object' ? live.capabilities : null,
+      mediaPrice: listed ? mediaPriceFromLive(live) : null,
+      mediaPricing: listed && live.pricing && typeof live.pricing === 'object' ? live.pricing : null,
+      mediaStudio: true,
+      price: null,
+      summary: media.summary,
+      provenance: null,
+    });
+  }
 
   // 1. Live Apple Silicon models from routability (sorted uncensored & live first)
   const liveApple = liveModelsFromRoutability(routability);
@@ -828,7 +940,8 @@ export function buildPricingCatalog({ routability, routerStats, rateCard, liveMo
   }
 
   const enrichedItems = enrichPublicCatalogWithLiveModels(items, liveModels);
-  const pricedItems = enrichedItems.filter((it) => it.price != null);
+  // Media studio models are listed with or without a published price.
+  const pricedItems = enrichedItems.filter((it) => it.price != null || it.mediaStudio);
 
   const statusRank = (s) => (s === 'live' ? 0 : s === 'busy' ? 1 : 2);
   pricedItems.sort((a, b) => {
@@ -939,7 +1052,8 @@ function routeBadgesHtml(item) {
   return parts.filter(Boolean).join('');
 }
 
-function listPriceText(price) {
+function listPriceText(price, item = null) {
+  if (item && (item.modality === 'image' || item.modality === 'video')) return item.status === 'off' ? '—' : mediaPriceText(item.mediaPrice);
   if (!price) return 'See rate card';
   return `${price.prompt} in · ${price.completion} out / 1M`;
 }
@@ -978,7 +1092,15 @@ export function renderPublicCapabilityBadgesHtml(item, { detailed = false } = {}
   const mod = item?.modality || 'text';
   if (mod === 'image' || mod === 'video') {
     const label = mod === 'image' ? 'Image generation' : 'Video generation';
-    return `<span class="pub-cap-pill pub-cap-pill--mod">${escapeHtml(label)}</span>`;
+    const mc = item?.mediaCaps && typeof item.mediaCaps === 'object' ? item.mediaCaps : null;
+    const pills = [`<span class="pub-cap-pill pub-cap-pill--mod">${escapeHtml(label)}</span>`];
+    if (mc?.edits === true) {
+      pills.push('<span class="pub-cap-pill" title="Accepts an image to edit">Edits</span>');
+    }
+    if (mc?.input_reference === true) {
+      pills.push('<span class="pub-cap-pill" title="Accepts a start frame image">Start frame</span>');
+    }
+    return pills.length === 1 ? pills[0] : `<div class="pub-cap-list">${pills.join('')}</div>`;
   }
 
   const lc = item?.liveCaps && typeof item.liveCaps === 'object' ? item.liveCaps : null;
@@ -1056,7 +1178,7 @@ function factRows(item) {
       html += `<dt>24h</dt><dd>${escapeHtml(compactNum(item.tokens24h))} tok routed</dd>`;
     }
   }
-  html += `<dt>List</dt><dd>${escapeHtml(listPriceText(item.price))}</dd>`;
+  html += `<dt>List</dt><dd>${escapeHtml(listPriceText(item.price, item))}</dd>`;
   html += `<dt>Quota</dt><dd class="model-free">${escapeHtml(item.source === 'apple_silicon' ? '1M/day on Mac pool' : 'Pay-as-you-go API rate')}</dd>`;
   return html;
 }
@@ -1116,9 +1238,16 @@ function renderPricingRow(item, opts = {}) {
       ? '<span class="pricing-mod-badge" title="Video generation"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="3.5" width="9" height="9" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M11 6.5l3-1.8v6.6l-3-1.8" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg></span>'
       : '<span class="pricing-mod-badge" title="Text">T</span>';
   const capabilitiesCell = includeCapabilities ? renderPublicCapabilityBadgesHtml(item) : modalityIcons;
-  const consoleLinkHtml = includeConsoleAction && mod === 'text'
+  const consoleLinkHtml = includeConsoleAction && (mod === 'text' || (item.mediaStudio && item.status !== 'off'))
     ? `<a class="pricing-console-link" href="${escapeHtml(consoleTryHref(item))}" aria-label="Try ${escapeHtml(item.name)} in Console">Try in Console</a>`
     : '';
+  // Media prices are per image or per second, not per token: one cell
+  // across the three token columns, with its unit spelled out.
+  const priceCellsHtml = item.mediaStudio
+    ? `<td class="pricing-cell-num pricing-cell-media" colspan="3" data-label="Price">${formatPriceCell(listPriceText(null, item))}</td>`
+    : `<td class="pricing-cell-num" data-label="Input">${inputCell}</td>`
+      + `<td class="pricing-cell-num" data-label="Output">${outputCell}</td>`
+      + `<td class="pricing-cell-num" data-label="Cached input">${cachedCell}</td>`;
 
   return `<tr class="${escapeHtml(rowClass)}"`
     + (filterTags ? ` data-route-tags="${escapeHtml(filterTags)}"` : '')
@@ -1154,9 +1283,7 @@ function renderPricingRow(item, opts = {}) {
     + `</div>`
     + `</div>`
     + `</td>`
-    + `<td class="pricing-cell-num" data-label="Input">${inputCell}</td>`
-    + `<td class="pricing-cell-num" data-label="Output">${outputCell}</td>`
-    + `<td class="pricing-cell-num" data-label="Cached input">${cachedCell}</td>`
+    + priceCellsHtml
     + `<td class="pricing-cell-num ${includeCapabilities ? 'pricing-cell-caps' : 'pricing-cell-mod'}" data-label="${includeCapabilities ? 'Capabilities' : 'Modalities'}">${capabilitiesCell}</td>`
     + `<td class="pricing-cell-action">${consoleLinkHtml}<a class="pricing-row-chevron" href="${escapeHtml(pageHref)}" aria-label="View ${escapeHtml(item.name)} details">›</a></td>`
     + `</tr>`;
@@ -1252,12 +1379,12 @@ export function renderModelCards(routability, rateCard, routerStats = null, live
         ? `<dt>Live slots</dt><dd>${escapeHtml(`${item.slotsFree ?? 0}/${item.slotsTotal} free`)}${ctx ? ` · ${escapeHtml(formatContextWindow(ctx))} ctx` : ''}</dd>`
         : '')
       + (typeof telemetryStrip === 'function' ? `<dt>24h speed</dt><dd>${telemetryStrip(item, 'model-card-telemetry')}</dd>` : '')
-      + `<dt>List price</dt><dd>${escapeHtml(listPriceText(item.price))}${item.price?.cached ? ` · ${escapeHtml(item.price.cached)} cached` : ''}</dd>`
+      + `<dt>List price</dt><dd>${escapeHtml(listPriceText(item.price, item))}${item.price?.cached ? ` · ${escapeHtml(item.price.cached)} cached` : ''}</dd>`
       + `<dt>Quota tier</dt><dd class="model-free">${escapeHtml(item.source === 'apple_silicon' ? '1M/day on Mac pool (Wallet or GitHub)' : 'Pay-as-you-go API rate')}</dd>`
       + `<dt>Capabilities</dt><dd>${renderPublicCapabilityBadgesHtml(item, { detailed: true })}</dd>`
       + '</dl>'
       + detailsHtml
-      + `<footer class="model-card-foot"><a class="model-launch-btn" href="${escapeHtml(pageHref)}">Model page →</a>${isTextModel
+      + `<footer class="model-card-foot"><a class="model-launch-btn" href="${escapeHtml(pageHref)}">Model page →</a>${isTextModel || (item.mediaStudio && item.status !== 'off')
         ? `<a class="model-launch-btn" href="${escapeHtml(consoleHref)}">Try in Console →</a>`
         : '<a class="model-launch-btn model-launch-btn--api" href="/console/keys/">Get API key →</a>'}</footer>`
       + '</article>';

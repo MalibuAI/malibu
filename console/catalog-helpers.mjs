@@ -359,3 +359,16 @@ export function summarizeFreePoolStatus(
   const flagship = findModel('glm-5.3-flash-uncensored') || models[0] || null;
   return { available: Boolean(statusPayload) && (models.length > 0 || totalProviders > 0), status: String(statusPayload?.status || '').trim().toLowerCase(), degraded: Boolean(statusPayload?.degraded), readyProviders, totalProviders, freeSlots, totalSlots, models, selected, flagship, focus: selected || flagship };
 }
+
+/**
+ * A media price in dollars: cents when the amount is whole cents ($0.40,
+ * $2.50), otherwise up to 4 decimals with trailing zeros trimmed
+ * ($0.0571, $0.005).
+ */
+export function formatMediaUsd(n) {
+  const v = Number(n);
+  if (!Number.isFinite(v) || v < 0) return '';
+  const cents = Math.round(v * 100);
+  if (Math.abs(v * 100 - cents) < 1e-9) return '$' + (cents / 100).toFixed(2);
+  return '$' + v.toFixed(4).replace(/0+$/, '');
+}

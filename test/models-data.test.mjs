@@ -184,7 +184,9 @@ test('unifiedModelMatchesFilter filters by tee, uncensored, source, modality, qu
   });
 
   assert.equal(unified.filter((m) => unifiedModelMatchesFilter(m, 'tee')).length, 2);
-  assert.equal(unified.filter((m) => unifiedModelMatchesFilter(m, 'image')).length, 1);
+  // One routed image model from the stats feed plus the two media studio
+  // image models, listed as off when GET /v1/models does not list them.
+  assert.equal(unified.filter((m) => unifiedModelMatchesFilter(m, 'image')).length, 3);
   assert.equal(unified.filter((m) => unifiedModelMatchesFilter(m, 'uncensored')).length, 5);
   assert.ok(unified.filter((m) => unifiedModelMatchesFilter(m, 'apple_silicon', '', true)).every((m) => m.status !== 'off'));
   assert.equal(unified.filter((m) => unifiedModelMatchesFilter(m, 'all', 'hermes-4-405b')).length, 1);
