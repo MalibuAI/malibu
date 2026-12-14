@@ -4861,6 +4861,27 @@ body.has-news-banner .legal-hero {
   padding: clamp(22px, 3vw, 32px);
 }
 
+.model-detail-kbf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: #0C3A45;
+  border: 1px solid rgba(250, 251, 255, 0.12);
+  border-left: 3px solid rgba(250, 251, 255, 0.35);
+}
+.model-detail-kbf.is-pass { border-left-color: #34D399; }
+.model-detail-kbf.is-warn { border-left-color: var(--malibu-gold); }
+.model-detail-kbf.is-fail { border-left-color: #F76B57; }
+.model-detail-kbf-text { display: grid; gap: 2px; min-width: 0; }
+.model-detail-kbf-text strong { font-size: 15px; font-weight: 600; color: #FAFBFF; }
+.model-detail-kbf.is-pass .model-detail-kbf-text strong { color: #6EE7B7; }
+.model-detail-kbf-text span { font-size: 13.5px; line-height: 1.45; color: rgba(250, 251, 255, 0.72); }
+
 .model-detail-hero-top {
   display: flex;
   align-items: flex-start;

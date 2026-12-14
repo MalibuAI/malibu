@@ -10,6 +10,7 @@ import {
   snippets,
 } from './models-data.mjs';
 import { formatContextWindow, normalizeReasoningEfforts } from '../console/catalog-helpers.mjs';
+import { candidateSlugs, checkBundle, serviceSummary, formatUtc } from './model-verify.mjs';
 
 const ROUTABILITY_URL = '/v1/stats/routability';
 const ROUTER_STATS_URL = '/v1/stats/router.json';
@@ -413,17 +414,79 @@ function renderDetail(root, item, allItems) {
   }
 }
 
+// Live KBF status strip. Fetched once per slug; re-mounted after each render
+// because renderDetail replaces the whole root. Signatures are checked here
+// against the pinned signer, same as /verify/.
+const kbfRequests = new Map();
+function loadKbf(slug) {
+  if (!kbfRequests.has(slug)) {
+    kbfRequests.set(slug, fetch(`/api/model-verify?model=${encodeURIComponent(slug)}`, {
+      headers: { Accept: 'application/json' },
+      credentials: 'omit',
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null));
+  }
+  return kbfRequests.get(slug);
+}
+
+const KBF_TONE = { pass: 'is-pass', fail: 'is-fail', warn: 'is-warn', muted: 'is-muted' };
+let kbfMountSeq = 0;
+
+async function mountKbf(root, modelId) {
+  const seq = ++kbfMountSeq;
+  let data = null;
+  let slug = '';
+  for (const cand of candidateSlugs(modelId)) {
+    data = await loadKbf(cand);
+    if (data?.services?.some((s) => s.service_slug === cand)) {
+      slug = cand;
+      break;
+    }
+  }
+  const svc = slug ? data.services.find((s) => s.service_slug === slug) : null;
+  const check = svc ? await checkBundle(data) : null;
+  if (seq !== kbfMountSeq) return; // a newer render owns the strip
+  root.querySelector('.model-detail-kbf')?.remove();
+  if (!svc) return;
+  const sum = serviceSummary(svc, { genuine: check.genuine });
+  const strip = document.createElement('section');
+  strip.className = `model-detail-kbf ${KBF_TONE[sum.tone] || ''}`;
+  strip.setAttribute('aria-label', 'Live model verification');
+  const text = document.createElement('div');
+  text.className = 'model-detail-kbf-text';
+  const label = document.createElement('strong');
+  label.textContent = sum.label;
+  const sub = document.createElement('span');
+  sub.textContent = sum.checkedAt
+    ? `Signature checked in your browser, probed ${formatUtc(sum.checkedAt)}. KBF, prompt bloat, stream, tool call and billing checks.`
+    : (check.pinned ? 'No verified receipt yet.' : 'Receipts are not shown as verified until the signer key is pinned.');
+  text.append(label, sub);
+  const link = document.createElement('a');
+  link.className = 'home-btn home-btn-ghost';
+  link.href = `/verify/#${encodeURIComponent(slug)}`;
+  link.textContent = 'View signed receipt →';
+  strip.append(text, link);
+  const hero = root.querySelector('.model-detail-hero');
+  if (hero) hero.after(strip);
+  else root.prepend(strip);
+}
+
 async function init() {
   const root = document.querySelector('[data-model-detail-root]');
   if (!root) return;
   bindCopyHandlers(root);
   const slug = requestedSlug();
   const isPrerendered = root.dataset.prerendered === 'true';
+  let kbfSlug = slug;
 
   if (!isPrerendered) {
     const initialItems = buildPricingCatalog({});
     const initialMatch = findCatalogItemBySlug(initialItems, slug);
-    if (initialMatch) renderDetail(root, initialMatch, initialItems);
+    if (initialMatch) {
+      renderDetail(root, initialMatch, initialItems);
+      kbfSlug = initialMatch.id;
+    }
   } else {
     // Wire interactive snippet tabs on prerendered DOM before live feeds finish loading.
     let activeLang = 'curl';
@@ -448,6 +511,8 @@ async function init() {
     });
   }
 
+  mountKbf(root, kbfSlug);
+
   const [routability, routerStats, rateCard, liveModels] = await Promise.all([
     getJson(ROUTABILITY_URL).catch(() => null),
     getJson(ROUTER_STATS_URL).catch(() => null),
@@ -465,6 +530,7 @@ async function init() {
     return;
   }
   renderDetail(root, match, items);
+  mountKbf(root, match.id);
 }
 
 if (typeof document !== 'undefined') {
