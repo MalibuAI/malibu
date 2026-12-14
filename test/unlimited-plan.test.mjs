@@ -116,6 +116,7 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
   const html = readFileSync(join(process.cwd(), 'plans/index.html'), 'utf8');
   const guide = readFileSync(join(process.cwd(), 'docs/guides/freebuff-freemilk.mdx'), 'utf8');
   const billingDoc = readFileSync(join(process.cwd(), 'docs/network/metering-and-billing.mdx'), 'utf8');
+  const balanceJs = readFileSync(join(process.cwd(), 'console/views/balance.js'), 'utf8');
 
   assert.ok(html.includes('href="/console/balance/?plan=unlimited"'));
   assert.ok(html.includes('$25'));
@@ -125,4 +126,6 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
   assert.equal(guide.includes('Card checkout shows as coming soon'), false);
   assert.ok(billingDoc.includes('/v1/plans/catalog'));
   assert.ok(billingDoc.includes('billing_mode: subscription_fee'));
+  assert.ok(balanceJs.includes('data-pass-subscribe="${esc(UNLIMITED_PLAN.id)}"'));
+  assert.ok(balanceJs.includes('resolveTierObj(tierId)'));
 });

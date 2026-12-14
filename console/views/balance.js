@@ -891,7 +891,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
           </div>
           <div class="pass-unlimited-action">
             <div class="pass-unlimited-price">$${u.priceUsd}<span> / 30d</span></div>
-            <button type="button" class="btn ${u.active && !u.isInRenewalWindow ? 'ghost' : ''} sm" data-pass-subscribe="unlimited" ${ctaDisabled ? 'disabled' : ''}>${esc(ctaLabel)}</button>
+            <button type="button" class="btn ${u.active && !u.isInRenewalWindow ? 'ghost' : ''} sm" data-pass-subscribe="${esc(UNLIMITED_PLAN.id)}" ${ctaDisabled ? 'disabled' : ''}>${esc(ctaLabel)}</button>
           </div>
         </div>
         ${usageHtml}
