@@ -194,6 +194,11 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   assert.match(indexHtml, /data-home-filter="discounted"/);
   assert.match(indexHtml, />vs Reference</);
 
+  const homeRouterJs = read('src/home-router.mjs');
+  assert.match(homeRouterJs, /if \(typeof document !== 'undefined' && document\.querySelector\('\[data-app-tour\]'\)\) \{\s*initAppTour\(\);\s*\}/);
+  assert.doesNotMatch(read('host/index.html'), /\/#app-tour|\/#host/);
+  assert.doesNotMatch(read('models/index.html'), /\/#app-tour|\/#host/);
+
   const modelsHtml = read('models/index.html');
   assert.match(modelsHtml, /data-dir-filter="discounted"/);
   assert.match(modelsHtml, /value="discount-desc"/);

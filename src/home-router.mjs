@@ -730,4 +730,6 @@ export function initAppTour(root = document) {
 initComparator();
 initPlayground();
 initTopology();
-initAppTour();
+if (typeof document !== 'undefined' && document.querySelector('[data-app-tour]')) {
+  initAppTour();
+}
