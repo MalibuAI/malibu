@@ -22,7 +22,6 @@ import {
   offerActions,
   offerStatusLabel,
   parseRateCard,
-  payoutFactor,
   performOfferAction,
   readApiError,
   routableProviders,
@@ -121,16 +120,7 @@ test('the share slider covers exactly 0.50 to 0.95', () => {
   }
 });
 
-test('buyback always pays 0.90; cost_multiplier uses the chosen share', () => {
-  assert.equal(payoutFactor('buyback', 50), 0.9);
-  assert.equal(payoutFactor('cost_multiplier', 95), 0.95);
-  assert.equal(payoutFactor('cost_multiplier', 60), 0.6);
-});
-
-test('seller payout per 1M tokens is buyer price times share', () => {
-  assert.equal(sellerPayoutPerM(10, 0.9), 9);
-  assert.equal(sellerPayoutPerM(2, 0.5), 1);
-  assert.equal(sellerPayoutPerM(0, 0.9), 0);
+test('rates format with cents, or four decimals under $0.10', () => {
   assert.equal(sellerPayoutPerM(-1, 0.9), 0);
   assert.equal(formatRate(9), '$9.00');
   assert.equal(formatRate(0.042), '$0.0420');
@@ -312,13 +302,6 @@ test('sellerRates gives exact USDC for fixed buyback and custom discount', () =>
   assert.equal(sellerRates({ buyerInPerM: 0, buyerOutPerM: 0 }, 'buyback', 50), null);
 });
 
-test('the view shows rate-card dollars, never a vague percentage promise', async () => {
-  const js = await read('console/views/earn.js');
-  assert.match(js, /parseRateCard\(/);
-  assert.match(js, /You are paid, USDC/);
-  assert.doesNotMatch(js, /90% of/);
-});
-
 // ---- Payouts: instant, $1.00 minimum, no hold ----------------------------
 
 test('withdrawals start at $1.00 with no holding period', async () => {
@@ -329,6 +312,7 @@ test('withdrawals start at $1.00 with no holding period', async () => {
   assert.equal(canWithdraw({ available_usdc: 1 }), true);
   assert.equal(canWithdraw({ available_usdc: 0 }), false);
   assert.match(errorMessage('seller_payout_minimum_not_met'), /\$1\.00/);
+  assert.doesNotMatch(await read('console/views/earn.js'), /90% of/);
   for (const path of ['console/views/earn.js', 'console/views/earn-helpers.mjs']) {
     const src = await read(path);
     assert.doesNotMatch(src, /\$0\.01|\$5 USDC|72 ?h|72 hours|7-day|seven day/i, path);

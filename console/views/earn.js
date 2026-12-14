@@ -34,17 +34,14 @@ const TIMER_KEY = 'malibu.earn.started_at';
 const SOUND_KEY = 'malibu.earn.sound';
 const STEPS = ['Sign in', 'Add your key', 'Set your price', 'Payout address', 'Live check', 'Ready to earn', 'Live'];
 
-// Simulated providers for local and Vercel preview builds only. Model ids are
-// real rate-card ids so the payout table shows live prices. The Anthropic
-// entry is not routable and is filtered out, like the live list.
+// Preview-only providers with real rate-card model ids. Anthropic is not
+// routable and is filtered out, like the live list.
 const pm = (ids) => ids.map((model_id) => ({ model_id }));
 const PREVIEW_PROVIDERS = [
   { id: 'openai', name: 'OpenAI', category: 'direct_lab', live_routing_supported: true, supported_models: pm(['gpt-6.2-astra', 'openai/gpt-oss-120b']) },
   { id: 'anthropic', name: 'Anthropic', category: 'direct_lab', live_routing_supported: false, supported_models: pm(['anthropic/claude-opus-5.5']) },
   { id: 'aws_bedrock_mantle', name: 'AWS Bedrock Mantle', category: 'surplus_quota', live_routing_supported: true, requires_region: true, allowed_regions: ['us-east-1', 'us-west-2', 'eu-central-1'], supported_models: pm(['anthropic/claude-opus-5.5', 'anthropic/claude-sonnet-5.5', 'deepseek/deepseek-v4-pro-0813']) },
-  { id: 'zai_coding_plan', name: 'Z.ai Coding Plan', category: 'surplus_quota', live_routing_supported: true, supported_models: pm(['z-ai/glm-5.3', 'zai-org/glm-5.3-flash']) },
   { id: 'openrouter', name: 'OpenRouter', category: 'surplus_quota', live_routing_supported: true, supported_models: pm(['anthropic/claude-opus-5.5', 'gemini-4-neon', 'moonshotai/kimi-k3.1-pro']) },
-  { id: 'deepseek', name: 'DeepSeek', category: 'surplus_quota', live_routing_supported: true, supported_models: pm(['deepseek/deepseek-v4-pro-0813', 'deepseek/deepseek-v4.1-flash']) },
 ];
 const PREVIEW_ADDR = '0x7a3e00000000000000000000000000000000c91f';
 
@@ -101,16 +98,11 @@ function launchConfetti() {
   const palette = ['#FFC629', '#F76B57', '#60AB9A', '#4BB8D0', '#FAFBFF'];
   const rnd = (a, b) => a + Math.random() * (b - a);
   const parts = [];
-  const add = (x, y, vx, vy, gravity, drag) => {
-    const sparkle = Math.random() < 0.3;
-    parts.push({
-      x, y, vx, vy, gravity, drag, sparkle,
-      w: sparkle ? rnd(5, 9) : rnd(6, 12),
-      h: sparkle ? rnd(5, 9) : rnd(10, 18),
-      color: palette[Math.floor(Math.random() * palette.length)],
-      rot: rnd(0, 6.28), vRot: rnd(-0.12, 0.12), tilt: rnd(0, 6.28), vTilt: rnd(0.08, 0.22),
-    });
-  };
+  const add = (x, y, vx, vy, gravity, drag) => parts.push({
+    x, y, vx, vy, gravity, drag, w: rnd(6, 12), h: rnd(10, 18),
+    color: palette[Math.floor(Math.random() * palette.length)],
+    rot: rnd(0, 6.28), vRot: rnd(-0.12, 0.12), tilt: rnd(0, 6.28), vTilt: rnd(0.08, 0.22),
+  });
   // Two lower-corner bursts plus a light shower from the top.
   for (let i = 0; i < 40; i++) {
     for (const [x, a0, a1] of [[0.06, -0.44, -0.16], [0.94, -0.84, -0.56]]) {
@@ -137,17 +129,8 @@ function launchConfetti() {
       ctx.translate(p.x, p.y);
       ctx.rotate(p.rot);
       ctx.fillStyle = p.color;
-      if (p.sparkle) {
-        const s = p.w * (0.65 + 0.35 * Math.abs(Math.cos(p.tilt)));
-        const k = s * 0.35;
-        ctx.beginPath();
-        [[0, -s], [k, -k], [s, 0], [k, k], [0, s], [-k, k], [-s, 0], [-k, -k]].forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
-        ctx.closePath();
-        ctx.fill();
-      } else {
-        ctx.scale(1, Math.max(0.18, Math.abs(Math.cos(p.tilt))));
-        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-      }
+      ctx.scale(1, Math.max(0.18, Math.abs(Math.cos(p.tilt))));
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
       ctx.restore();
     }
     requestAnimationFrame(tick);
@@ -317,8 +300,7 @@ export function mount(root, { openSignIn, toast }) {
     try { sessionStorage.setItem(TIMER_KEY, String(startedAt)); } catch { /* noop */ }
   }
 
-  // The key lives only in this closure between submit and offer creation. It
-  // is never written to storage, logged, or put back into the DOM.
+  // The key lives only in this closure; never stored, logged or re-rendered.
   let ephemeralKey = '';
 
   const previewProviders = routableProviders(PREVIEW_PROVIDERS);
@@ -766,8 +748,7 @@ export function mount(root, { openSignIn, toast }) {
       </div>`;
   }
 
-  // One error box for every seller API error. Auth errors get a GitHub
-  // sign-in button, because seller onboarding needs GitHub auth.
+  // Auth errors get a GitHub sign-in button.
   function renderErrorBox(code, message, { title = '' } = {}) {
     if (!code && !message) return '';
     return `
@@ -1219,8 +1200,7 @@ export function mount(root, { openSignIn, toast }) {
     if (bar) bar.style.width = `${Math.min(100, (sec / 300) * 100).toFixed(1)}%`;
   }
 
-  // Runs pause, resume, check-again or remove on one offer by id and shows
-  // the real outcome. Never reports success when the server refused.
+  // One offer by id; never reports success when the server refused.
   async function runOfferAction(action, offerId) {
     const offer = state.offers.find((o) => o.id === offerId);
     if (!offer || state.offerBusyId) return;
