@@ -8,12 +8,14 @@ export const OFFER_STATUS = Object.freeze({
   RETIRED: 'system:chronic_failure',
 });
 
-// SPEC-056 pricing: buyback pays a fixed 0.90 of the buyer price; the
-// cost_multiplier mode lets the seller pick a share in [0.50, 0.95].
+// SPEC-056 pricing: buyback pays the rate card's provider share (0.90 when a
+// row omits it); cost_multiplier lets the seller pick a share in [0.50, 0.95].
 export const BUYBACK_FACTOR = 0.9;
 export const MIN_COST_MULTIPLIER = 0.5;
 export const MAX_COST_MULTIPLIER = 0.95;
 export const MAX_ACTIVE_OFFERS = 50;
+// Seller ledger (SPEC-005 Appendix H): no hold window, $1.00 minimum withdrawal.
+export const MIN_WITHDRAW_USDC = 1;
 
 // Preview (simulated data) is allowed only on local and Vercel preview hosts.
 // It is never available on malibu.tech, whatever the query string says.
@@ -38,7 +40,15 @@ export const ERROR_COPY = Object.freeze({
   seller_console_auth_required: 'Seller onboarding needs a GitHub sign-in. Wallet sessions, prepaid-only keys and budgeted sub-keys cannot manage seller offers.',
   seller_management_key_forbidden: 'This key cannot manage seller offers. Sign in with GitHub and use your main Console session.',
   seller_probe_rate_limited: 'Too many key checks in the last minute. Wait a minute, then try again.',
-  min_payout_not_met: 'You need at least $0.01 USDC available before you can withdraw.',
+  min_payout_not_met: 'Withdrawals start at $1.00 USDC available.',
+  seller_payout_minimum_not_met: 'Withdrawals start at $1.00 USDC available.',
+  seller_payout_insufficient_available: 'That is more than your available balance. Refresh and try again.',
+  seller_payout_already_in_flight: 'A payout is already on its way. Wait for it to land, then withdraw again.',
+  seller_payout_velocity_exceeded: 'You have reached the payout limit for the last 24 hours. Try again later.',
+  seller_payout_wallet_required: 'Add a Base payout address before withdrawing.',
+  seller_payout_wallet_mismatch: 'Payouts can only go to the locked address on your seller account.',
+  seller_transfer_verifier_unavailable: 'Payouts are not switched on yet. Your earnings are safe and you can withdraw once they are.',
+  seller_ledger_unavailable: 'Earnings are not available right now. Your balance is safe. Try again in a few minutes.',
   payout_cap_exceeded: 'This withdrawal is over the payout limit for now. Try a smaller amount later, or wait for the daily limit to reset.',
   payout_address_required: 'Add a Base payout address before going live.',
   payouts_not_configured: 'Payouts are not switched on yet. Your earnings are safe and you can withdraw once they are.',
@@ -58,6 +68,27 @@ export const AUTH_ERROR_CODES = Object.freeze(new Set([
 
 export function isAuthErrorCode(code) {
   return AUTH_ERROR_CODES.has(String(code || ''));
+}
+
+// Responses that mean "this part of Earn is not open yet" rather than a
+// broken page: the seller routes are not deployed (404/503) or payouts are
+// not configured. These render as a calm status banner, not an error.
+const NOT_OPEN_CODES = new Set([
+  'payouts_not_configured',
+  'seller_transfer_verifier_unavailable',
+  'seller_ledger_unavailable',
+  'seller_marketplace_unavailable',
+]);
+
+export function isNotOpenYet(status, code) {
+  if (NOT_OPEN_CODES.has(String(code || ''))) return true;
+  return status === 404 || status === 503;
+}
+
+// Providers the order book can route to today. A provider flagged
+// live_routing_supported === false is hidden; a missing flag counts as true.
+export function routableProviders(list) {
+  return (Array.isArray(list) ? list : []).filter((p) => p && p.id && p.live_routing_supported !== false);
 }
 
 export function errorMessage(code, serverMessage, fallback = 'Something went wrong. Try again.') {
@@ -104,16 +135,63 @@ export function sellerPayoutPerM(buyerPerM, factor) {
   return b * f;
 }
 
+// Parses GET /v1/rate-card into USD per 1M tokens. Rates are in credits per
+// 1M tokens; usd_per_million_credits converts them, global_multiplier_ppm
+// scales them, and provider_share_bps is the fixed buyback share.
+export function parseRateCard(rc) {
+  const out = { version: '', updated: '', byModel: {} };
+  if (!rc || typeof rc !== 'object') return out;
+  out.version = String(rc.policy_version || rc.version || '');
+  out.updated = String(rc.generated_at || rc.updated_at || '');
+  const usdPerCredit = (Number(rc.usd_per_million_credits) || 1) / 1e6;
+  const rows = rc.rows && typeof rc.rows === 'object' && !Array.isArray(rc.rows) ? rc.rows : {};
+  for (const [id, r] of Object.entries(rows)) {
+    if (!r || typeof r !== 'object') continue;
+    const mult = (Number(r.global_multiplier_ppm) || 1e6) / 1e6;
+    const bps = Number(r.provider_share_bps);
+    out.byModel[id.toLowerCase()] = {
+      buyerInPerM: (Number(r.prompt_rate_per_mtok) || 0) * usdPerCredit * mult,
+      buyerOutPerM: (Number(r.completion_rate_per_mtok) || 0) * usdPerCredit * mult,
+      buybackFactor: bps > 0 && bps <= 10000 ? bps / 10000 : BUYBACK_FACTOR,
+    };
+  }
+  return out;
+}
+
+// Exact USDC the seller is paid per 1M input and output tokens for one rate
+// card row and the chosen pricing mode. Null when the model has no price.
+export function sellerRates(rate, mode, sharePct) {
+  if (!rate || !(rate.buyerInPerM > 0 || rate.buyerOutPerM > 0)) return null;
+  const factor = mode === 'cost_multiplier' ? sharePctToMultiplier(sharePct) : (rate.buybackFactor || BUYBACK_FACTOR);
+  return { factor, inPerM: sellerPayoutPerM(rate.buyerInPerM, factor), outPerM: sellerPayoutPerM(rate.buyerOutPerM, factor) };
+}
+
+// "$3.83" for normal prices, four decimals under $0.10 so cheap models never
+// round to $0.00.
+export function formatRate(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return 'n/a';
+  return `$${n.toFixed(n < 0.1 ? 4 : 2)}`;
+}
+
+// Minimum withdrawal from the payouts response, else the ledger's $1.00.
+export function minWithdrawUSDC(payouts) {
+  const usd = Number(payouts?.min_payout_usdc);
+  if (Number.isFinite(usd) && usd > 0) return usd;
+  const credits = Number(payouts?.min_payout_credits);
+  if (Number.isFinite(credits) && credits > 0) return credits / 1e6;
+  return MIN_WITHDRAW_USDC;
+}
+
+export function canWithdraw(payouts) {
+  const available = Number(payouts?.available_usdc || 0);
+  return available > 0 && available >= minWithdrawUSDC(payouts);
+}
+
 export function formatUSD(value, decimals = 2) {
   const n = Number(value);
   if (!Number.isFinite(n)) return 'n/a';
   return `$${n.toFixed(decimals)}`;
-}
-
-export function formatCashUSDC(value) {
-  const n = Number(value);
-  if (!Number.isFinite(n) || n <= 0) return 'n/a';
-  return `$${n.toFixed(n < 0.1 ? 4 : 2)} USDC`;
 }
 
 export function isValidEvmAddress(addr) {

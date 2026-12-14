@@ -10,17 +10,23 @@ import {
   OFFER_STATUS,
   clampCostMultiplier,
   errorMessage,
-  formatCashUSDC,
+  canWithdraw,
+  formatRate,
   formatUSD,
   isAuthErrorCode,
+  isNotOpenYet,
   isPreviewHostname,
   isValidEvmAddress,
+  minWithdrawUSDC,
   offerActionRequest,
   offerActions,
+  parseRateCard,
   payoutFactor,
   performOfferAction,
   readApiError,
+  routableProviders,
   sellerPayoutPerM,
+  sellerRates,
   sharePctToMultiplier,
   summarizeOffers,
 } from '../console/views/earn-helpers.mjs';
@@ -45,7 +51,8 @@ test('the Earn view never enables preview from the query string', async () => {
   assert.match(js, /const localPreviewAvailable = isPreviewHost\(\);/);
   assert.match(js, /Simulated preview data\./);
   // Simulated providers are not the default outside preview hosts.
-  assert.match(js, /providers: localPreviewAvailable \? PREVIEW_PROVIDERS : \[\]/);
+  assert.match(js, /providers: localPreviewAvailable \? previewProviders : \[\]/);
+  assert.match(js, /const previewProviders = routableProviders\(PREVIEW_PROVIDERS\);/);
 });
 
 // ---- Error mapping -------------------------------------------------------
@@ -124,9 +131,9 @@ test('seller payout per 1M tokens is buyer price times share', () => {
   assert.equal(sellerPayoutPerM(2, 0.5), 1);
   assert.equal(sellerPayoutPerM(0, 0.9), 0);
   assert.equal(sellerPayoutPerM(-1, 0.9), 0);
-  assert.equal(formatCashUSDC(9), '$9.00 USDC');
-  assert.equal(formatCashUSDC(0.042), '$0.0420 USDC');
-  assert.equal(formatCashUSDC(0), 'n/a');
+  assert.equal(formatRate(9), '$9.00');
+  assert.equal(formatRate(0.042), '$0.0420');
+  assert.equal(formatRate(0), 'n/a');
   assert.equal(formatUSD(NaN), 'n/a');
 });
 
@@ -227,10 +234,9 @@ test('summarizeOffers reports state across all offers', () => {
 
 // ---- View source guarantees ----------------------------------------------
 
-test('the Earn view signs nothing, plays no sound and has no dashes in copy', async () => {
+test('the Earn view signs nothing and has no dashes in copy', async () => {
   const js = await read('console/views/earn.js');
   assert.doesNotMatch(js, /personal_sign/);
-  assert.doesNotMatch(js, /AudioContext|playEarnChime/);
   assert.doesNotMatch(js, DASHES);
   assert.doesNotMatch(await read('console/views/earn-helpers.mjs'), DASHES);
   assert.match(js, /prefers-reduced-motion: reduce/);
@@ -252,4 +258,102 @@ test('/console/earn/ deep-links to the earn view and is built', async () => {
   assert.ok(config.includes("'console/earn/index.html'"));
   const sidebar = await read('console/index.html');
   assert.match(sidebar, /data-workspace="earn"/);
+});
+
+// ---- Rate card: exact USD payouts per 1M tokens --------------------------
+
+const RATE_CARD = {
+  policy_version: 'autotune-policy-v1',
+  generated_at: '2026-12-11T12:04:06Z',
+  usd_per_million_credits: 1,
+  rows: {
+    'anthropic/claude-fable-5.2': { prompt_rate_per_mtok: 4250000, completion_rate_per_mtok: 21250000, global_multiplier_ppm: 1000000, provider_share_bps: 9000 },
+    'qwen3-8b': { prompt_rate_per_mtok: 50000, completion_rate_per_mtok: 80000, global_multiplier_ppm: 2000000 },
+  },
+};
+
+test('parseRateCard converts credits to USD per 1M tokens', () => {
+  const rc = parseRateCard(RATE_CARD);
+  assert.equal(rc.version, 'autotune-policy-v1');
+  const fable = rc.byModel['anthropic/claude-fable-5.2'];
+  assert.equal(fable.buyerInPerM, 4.25);
+  assert.equal(fable.buyerOutPerM, 21.25);
+  assert.equal(fable.buybackFactor, 0.9);
+  // global_multiplier_ppm scales; a missing provider share falls back to 0.90.
+  assert.ok(Math.abs(rc.byModel['qwen3-8b'].buyerInPerM - 0.1) < 1e-12);
+  assert.equal(rc.byModel['qwen3-8b'].buybackFactor, BUYBACK_FACTOR);
+  assert.deepEqual(parseRateCard(null).byModel, {});
+  assert.equal(parseRateCard({ ...RATE_CARD, usd_per_million_credits: 2 }).byModel['anthropic/claude-fable-5.2'].buyerInPerM, 8.5);
+});
+
+test('sellerRates gives exact USDC for fixed buyback and custom discount', () => {
+  const rate = parseRateCard(RATE_CARD).byModel['anthropic/claude-fable-5.2'];
+  const buyback = sellerRates(rate, 'buyback', 50);
+  assert.equal(formatRate(buyback.inPerM), '$3.83');
+  assert.equal(formatRate(buyback.outPerM), '$19.13');
+  const custom = sellerRates(rate, 'cost_multiplier', 60);
+  assert.equal(custom.factor, 0.6);
+  assert.equal(formatRate(custom.inPerM), '$2.55');
+  assert.equal(formatRate(custom.outPerM), '$12.75');
+  assert.equal(sellerRates(undefined, 'buyback', 50), null);
+  assert.equal(sellerRates({ buyerInPerM: 0, buyerOutPerM: 0 }, 'buyback', 50), null);
+});
+
+test('the view shows rate-card dollars, never a vague percentage promise', async () => {
+  const js = await read('console/views/earn.js');
+  assert.match(js, /parseRateCard\(/);
+  assert.match(js, /You are paid, USDC/);
+  assert.doesNotMatch(js, /90% of/);
+});
+
+// ---- Payouts: instant, $1.00 minimum, no hold ----------------------------
+
+test('withdrawals start at $1.00 with no holding period', async () => {
+  assert.equal(minWithdrawUSDC({}), 1);
+  assert.equal(minWithdrawUSDC({ min_payout_credits: 1000000 }), 1);
+  assert.equal(minWithdrawUSDC({ min_payout_usdc: 2 }), 2);
+  assert.equal(canWithdraw({ available_usdc: 0.99 }), false);
+  assert.equal(canWithdraw({ available_usdc: 1 }), true);
+  assert.equal(canWithdraw({ available_usdc: 0 }), false);
+  assert.match(errorMessage('seller_payout_minimum_not_met'), /\$1\.00/);
+  for (const path of ['console/views/earn.js', 'console/views/earn-helpers.mjs']) {
+    const src = await read(path);
+    assert.doesNotMatch(src, /\$0\.01|\$5 USDC|72 ?h|72 hours|7-day|seven day/i, path);
+  }
+});
+
+test('missing seller routes and unconfigured payouts read as "not open yet"', () => {
+  assert.equal(isNotOpenYet(404), true);
+  assert.equal(isNotOpenYet(503), true);
+  assert.equal(isNotOpenYet(400, 'payouts_not_configured'), true);
+  assert.equal(isNotOpenYet(503, 'seller_transfer_verifier_unavailable'), true);
+  assert.equal(isNotOpenYet(401, 'seller_console_auth_required'), false);
+  assert.equal(isNotOpenYet(409, 'seller_payout_already_in_flight'), false);
+});
+
+test('providers without live routing are hidden', () => {
+  const list = [
+    { id: 'a', live_routing_supported: true },
+    { id: 'b', live_routing_supported: false },
+    { id: 'c' },
+    null,
+  ];
+  assert.deepEqual(routableProviders(list).map((p) => p.id), ['a', 'c']);
+  assert.deepEqual(routableProviders(undefined), []);
+});
+
+// ---- Celebration and copy rules ------------------------------------------
+
+test('celebration respects reduced motion and the mute toggle', async () => {
+  const js = await read('console/views/earn.js');
+  assert.match(js, /function launchConfetti\(\) \{\n  if \(reducedMotion\(\)\) return;/);
+  assert.match(js, /if \(!soundEnabled\(\) \|\| !audioCtx\) return;/);
+  assert.match(js, /data-action="toggle-sound" aria-pressed=/);
+});
+
+test('the Earn view has no forbidden or internal copy', async () => {
+  const forbidden = /streamvc|MacProvider|coordinator|\byield\b|\bROI\b|guaranteed|passive income|\$\/h\b|\$\/day|\/day\b|Wholesale Pass/i;
+  for (const path of ['console/views/earn.js', 'console/views/earn-helpers.mjs', 'console/earn/index.html']) {
+    assert.doesNotMatch(await read(path), forbidden, path);
+  }
 });
