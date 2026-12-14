@@ -38,25 +38,47 @@ curl -sS https://api.malibu.tech/v1/chat/completions \
 
 ## Step 2: Add Malibu in Freebuff or FreeMilk
 
-Open the BYO provider settings in Freebuff or FreeMilk and add a new OpenAI-compatible provider:
+### Freebuff CLI
 
-1. Set the base URL to `https://api.malibu.tech/v1`. Keep the `/v1` suffix. The client adds `/chat/completions` itself.
-2. Paste your `mp_*` key as the API key.
-3. Add `glm-5.3-flash-uncensored` as the model ID. Add `deepseek-v4.1-flash-uncensored` as a second model if you plan to top up.
-4. Select the Malibu provider for the session and send a test prompt.
+Freebuff stores the name of an environment variable, not the key itself. Close Freebuff, then set the key in your terminal:
 
-If the client reads standard OpenAI environment variables, this works too:
+```bash theme={null}
+export MALIBU_API_KEY='mp_your_api_key_here'
+```
+
+Run `freebuff` in the same terminal and enter:
+
+```text theme={null}
+/byok add malibu openai-compatible glm-5.3-flash-uncensored MALIBU_API_KEY https://api.malibu.tech/v1
+/byok validate malibu
+/byok select malibu
+```
+
+`/byok select` starts a new chat on Malibu. BYOK runs do not spend your Freebuff hours, and `/byok off` switches back to the free pool. Freebuff reads the model's context window from `https://api.malibu.tech/v1/models`, so you do not need `--context-window`.
+
+### Freebuff Desktop and web
+
+In your account's provider settings, add a provider with type **OpenAI-compatible**, base URL `https://api.malibu.tech/v1`, model `glm-5.3-flash-uncensored`, and your `mp_*` key. Account providers are saved with your Freebuff account and are used by Cloud runs.
+
+### FreeMilk and other clients
+
+Add an OpenAI-compatible provider with base URL `https://api.malibu.tech/v1` (keep the `/v1`, the client adds `/chat/completions` itself), your `mp_*` key, and `glm-5.3-flash-uncensored` as the model ID. If the client reads standard OpenAI environment variables, this works too:
 
 ```bash theme={null}
 export OPENAI_BASE_URL="https://api.malibu.tech/v1"
 export OPENAI_API_KEY="$MALIBU_API_KEY"
 ```
 
-`GET https://api.malibu.tech/v1/models` lists every live model ID with its context window and tool-calling flags, so clients that auto-discover models will fill the picker on their own.
+## Step 3: Keep the loop running when the free allowance runs out
 
-## Step 3: Add failover so the loop never stalls
+A Freebuff BYOK connection sends one model ID. Add a second connection for the paid model so you can switch in one command:
 
-If the client lets you pass extra request body fields, send an ordered `models` array instead of a single `model`. Malibu tries each ID in order and switches before any bytes stream or any charge commits:
+```text theme={null}
+/byok add malibu-deepseek openai-compatible deepseek-v4.1-flash-uncensored MALIBU_API_KEY https://api.malibu.tech/v1
+/byok select malibu-deepseek
+```
+
+Clients that let you set extra request body fields can fail over automatically instead. Send an ordered `models` array in place of `model`, and Malibu tries each ID in order before any bytes stream or any charge commits:
 
 ```json theme={null}
 {
@@ -65,9 +87,9 @@ If the client lets you pass extra request body fields, send an ordered `models` 
 }
 ```
 
-The array takes 1 to 5 model IDs and uses the same shape as OpenRouter's `models` field. It works on `/v1/chat/completions`, `/v1/responses`, and `/v1/messages`. See [Chat Completions](/api/chat-completions) for the full parameter list.
+The array takes 1 to 5 model IDs and uses the same shape as OpenRouter's `models` field. See [Chat Completions](/api/chat-completions) for the full parameter list.
 
-Both models support OpenAI tool calls and structured output, which agent loops depend on. The paid fallback needs a balance on the key.
+Both models support OpenAI tool calls and structured output, which agent loops depend on. The paid model needs a balance on the key.
 
 ## Step 4: Top up when you outgrow the free tier
 
@@ -90,7 +112,8 @@ Free pool requests are served by admitted community Macs that process prompts in
 
 - **401 Unauthorized:** the key was pasted with spaces, or the client sent it to a different provider. Paste the key again into the Malibu provider entry.
 - **404 on every request:** the base URL is missing `/v1`, or has `/chat/completions` on the end. Use exactly `https://api.malibu.tech/v1`.
-- **429 `quota_exhausted` on the free model:** the daily allowance is used up. Wait for the 00:00 UTC reset, add the `models` fallback, or top up.
+- **429 `quota_exhausted` on the free model:** the daily allowance is used up. Wait for the 00:00 UTC reset, or top up and switch to `deepseek-v4.1-flash-uncensored`.
+- **`/byok validate` warns the model is not listed:** check the spelling against `https://api.malibu.tech/v1/models`.
 - **Tool calls ignored:** pick a model with `tools: true` in [model-health.json](https://malibu.tech/model-health.json).
 
 Other agent setups are in [Coding Agents](/guides/coding-agents-uncensored).
