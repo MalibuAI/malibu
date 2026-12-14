@@ -502,10 +502,10 @@ export function getHubPricing() {
     freeDailyTokens: FREE_DAILY_TOKENS.toLocaleString('en-US'),
     flagshipIn: formatHubRate(flagship.t2.in),
     flagshipOut: formatHubRate(flagship.t2.out),
-    starterIn: `$${flagship.t1.in.toFixed(3)}`,
-    starterOut: `$${flagship.t1.out.toFixed(3)}`,
-    builderIn: `$${flagship.t2.in.toFixed(3)}`,
-    builderOut: `$${flagship.t2.out.toFixed(3)}`,
+    starterIn: formatHubRate(flagship.t1.in),
+    starterOut: formatHubRate(flagship.t1.out),
+    builderIn: formatHubRate(flagship.t2.in),
+    builderOut: formatHubRate(flagship.t2.out),
     starterPrice: `$${starter.priceUsd}`,
     builderPrice: `$${builder.priceUsd}`,
     proPrice: `$${pro.priceUsd}`,
@@ -613,7 +613,39 @@ function renderHubFaqHtml(faqList) {
 </section>`;
 }
 
-function renderUncensoredHubHtml({ meta, catalog }) {
+/**
+ * Renders content/uncensored/index.md prose as an on-page guide below the funnel.
+ * The funnel already shows the live demo and table, so their directives become jump links.
+ */
+export function renderHubGuideHtml(body) {
+  const bodyWithoutTitle = String(body || '').replace(/^\s*#\s+[^\n]+\r?\n+/, '');
+  if (!bodyWithoutTitle.trim()) return '';
+  const guideHtml = expandLiveDirectivesHtml(bodyWithoutTitle, {
+    instantTry: '<p><a href="#instant-try">Jump to the instant demo &uarr;</a></p>',
+    uncensoredTable: '<p><a href="#live-models">Jump to the live models table &uarr;</a></p>',
+  });
+  return `<section class="uhub-section uhub-guide" aria-label="Uncensored AI guide">
+    <div class="uhub-container">
+      <article class="seo-article">
+        ${guideHtml}
+      </article>
+    </div>
+  </section>`;
+}
+
+const HUB_LINKED_MODEL_IDS = ['deepseek-v4.1-flash-uncensored', 'glm-5.3-flash-uncensored', 'kimi-k3.1-pro-uncensored'];
+
+/** Returns hub-linked model ids missing from a non-empty catalog (their /models/ pages would 404). */
+export function missingHubModelLinks(catalog) {
+  const slugs = new Set((Array.isArray(catalog) ? catalog : []).map((m) => modelPageSlug(m?.id)));
+  if (!slugs.size) return [];
+  return HUB_LINKED_MODEL_IDS.filter((id) => !slugs.has(modelPageSlug(id)));
+}
+
+function renderUncensoredHubHtml({ meta, catalog, body }) {
+  for (const id of missingHubModelLinks(catalog)) {
+    console.warn(`build-seo: /uncensored/ hub links ${modelPageHref(id)} but "${id}" is not in the live catalog`);
+  }
   const tryHtml = renderInstantTryHtml(catalog, { variant: 'hero' });
   const tableHtml = renderHubModelsTableHtml(catalog);
   const quickstartHtml = renderHubQuickstartHtml();
@@ -644,11 +676,11 @@ function renderUncensoredHubHtml({ meta, catalog }) {
         <a href="${attrEscape(assertSafeHref(meta.ctaHref || '/console/keys/', 'ctaHref'))}" class="seo-btn-ghost">${escapeHtml(meta.ctaLabel || 'Get free API key')}</a>
       </div>
       <div class="uhub-trust-row">
-        <a href="/models/deepseek-v4.1-flash-uncensored/">DeepSeek V4.1 Uncensored</a>
+        <a href="${attrEscape(modelPageHref('deepseek-v4.1-flash-uncensored'))}">DeepSeek V4.1 Uncensored</a>
         <span aria-hidden="true">&middot;</span>
-        <a href="/models/glm-5.3-flash-uncensored/">GLM 5.3 Uncensored</a>
+        <a href="${attrEscape(modelPageHref('glm-5.3-flash-uncensored'))}">GLM 5.3 Uncensored</a>
         <span aria-hidden="true">&middot;</span>
-        <a href="/models/kimi-k3.1-pro-uncensored/">Kimi K3.1 Pro</a>
+        <a href="${attrEscape(modelPageHref('kimi-k3.1-pro-uncensored'))}">Kimi K3.1 Pro</a>
         <span aria-hidden="true">&middot;</span>
         <a href="/verify/">Hardware TEE privacy</a>
         <span aria-hidden="true">&middot;</span>
@@ -667,7 +699,7 @@ function renderUncensoredHubHtml({ meta, catalog }) {
           <p class="uhub-spotlight-price"><strong>${HUB_PRICING.flagshipIn} in / ${HUB_PRICING.flagshipOut} out</strong> per 1M tokens on Builder Plan (non-expiring credits) &middot; TEE enclave option available.</p>
           <div class="uhub-spotlight-actions">
             <a href="/console/?model=deepseek-v4.1-flash-uncensored" class="seo-btn-primary">Chat now &rarr;</a>
-            <a href="/models/deepseek-v4.1-flash-uncensored/" class="seo-btn-ghost">View specs &amp; TEE</a>
+            <a href="${attrEscape(modelPageHref('deepseek-v4.1-flash-uncensored'))}" class="seo-btn-ghost">View specs &amp; TEE</a>
           </div>
         </div>
         <div class="uhub-proof-grid">
@@ -692,7 +724,7 @@ function renderUncensoredHubHtml({ meta, catalog }) {
     </div>
   </section>
 
-  <section class="uhub-section uhub-models" aria-label="Live uncensored models">
+  <section id="live-models" class="uhub-section uhub-models" aria-label="Live uncensored models">
     <div class="uhub-container">
       <div class="uhub-section-head uhub-section-head--split">
         <div>
@@ -782,6 +814,8 @@ function renderUncensoredHubHtml({ meta, catalog }) {
     </div>
   </section>
 
+  ${renderHubGuideHtml(body)}
+
   <div class="uhub-container">
     ${faqHtml}
     <section class="uhub-close" aria-label="Start using Malibu uncensored models">
@@ -826,7 +860,7 @@ export function renderSeoPageHtml({ shellHtml, slug, meta, body, catalog }) {
 
   let mainInner = '';
   if (isHub) {
-    mainInner = renderUncensoredHubHtml({ meta: meta || {}, catalog });
+    mainInner = renderUncensoredHubHtml({ meta: meta || {}, catalog, body });
   } else {
     const tableHtml = renderLiveUncensoredTableHtml(catalog);
     const tryHtml = renderInstantTryHtml(catalog);

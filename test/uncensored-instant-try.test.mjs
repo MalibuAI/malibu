@@ -11,6 +11,7 @@ import {
   renderSeoPageHtml,
   compileSeoPages,
   getHubPricing,
+  missingHubModelLinks,
 } from '../scripts/build-seo.mjs';
 import { FREE_DAILY_TOKENS, WHOLESALE_MODELS, WHOLESALE_TIERS } from '../src/plans-data.mjs';
 import {
@@ -472,7 +473,7 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
       ],
       related: [{ href: '/uncensored/what-is-uncensored-ai/', title: 'What Is Uncensored AI?' }],
     },
-    body: '# Hub\n\nBody',
+    body: '# Hub\n\n## Guide Heading\n\nGuide prose.\n\n<!--live:instant-try-->\n\n<!--live:uncensored-table-->',
     catalog,
   });
 
@@ -485,6 +486,20 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
   assert.match(hubHtml, /<details class="uhub-faq-item"/);
   assert.match(hubHtml, /data-uhub-tabs/);
   assert.doesNotMatch(hubHtml, /class="seo-direct-answer"/);
+
+  // Markdown body renders as an on-page guide; live directives become jump links, not duplicate widgets.
+  assert.match(hubHtml, /class="uhub-section uhub-guide"/);
+  assert.match(hubHtml, /<h2[^>]*>Guide Heading<\/h2>/);
+  assert.match(hubHtml, /Guide prose\./);
+  assert.match(hubHtml, /href="#instant-try"/);
+  assert.match(hubHtml, /href="#live-models"/);
+  assert.match(hubHtml, /<section id="live-models"/);
+  assert.equal((hubHtml.match(/id="instant-try"/g) || []).length, 1);
+  assert.doesNotMatch(hubHtml, /<!--live:/);
+
+  // Model-name links in the hub table resolve to real /models/<slug>/ pages, never "undefined".
+  assert.doesNotMatch(hubHtml, /href="undefined"/);
+  assert.match(hubTable, /class="uhub-model-link" href="\/models\/glm-5\.3-flash-uncensored\/"/);
 
   // Hub prices come from src/plans-data.mjs (same source as /plans/), never hardcoded.
   const flagship = WHOLESALE_MODELS.find((m) => m.id === 'deepseek-v4.1-flash-uncensored');
@@ -596,4 +611,15 @@ test('hub "Free 1M/day" badge only marks free-pool (Apple Silicon, live, text) m
   assert.match(rowFor('GLM 5.3 Flash Uncensored'), /Free 1M\/day/);
   assert.doesNotMatch(rowFor('Pool Image Uncensored'), /Free 1M\/day/);
   assert.doesNotMatch(rowFor('Kimi K3.1 Pro Uncensored'), /Free 1M\/day/);
+});
+
+test('missingHubModelLinks flags hub model links absent from a non-empty catalog', () => {
+  assert.deepEqual(missingHubModelLinks([]), []);
+  assert.deepEqual(
+    missingHubModelLinks([
+      { id: 'deepseek-v4.1-flash-uncensored' },
+      { id: 'zai-org/glm-5.3-flash-uncensored' },
+    ]),
+    ['kimi-k3.1-pro-uncensored'],
+  );
 });
