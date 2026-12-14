@@ -1,4 +1,5 @@
 const { API_ORIGIN, loadCatalogInputs } = require('./_catalog');
+const { loadVerifiedBundle, privateForbiddenTerms } = require('./model-verify');
 
 const SITE = 'https://malibu.tech';
 
@@ -7,7 +8,10 @@ function formatModelHealthPayload({
   modelPageSlug,
   excludedRe = null,
   generatedAt = new Date().toISOString(),
+  verifyBundle = null,
+  now = Date.now(),
 }) {
+  const verifyBySlug = new Map((verifyBundle?.services || []).map((svc) => [svc.service_slug, svc]));
   const seen = new Set();
   const models = [];
   for (const item of Array.isArray(catalog) ? catalog : []) {
@@ -37,6 +41,7 @@ function formatModelHealthPayload({
         response_format: Boolean(caps.responseFormat),
       },
       ...(item.tee ? { verify_url: `${SITE}/verify/` } : {}),
+      ...kbfFields(verifyBySlug.get(slug), slug, Boolean(verifyBundle), now),
       ...(item.provenance?.weights || item.provenance?.mlx || item.provenance?.revision
         ? {
             provenance: {
@@ -59,6 +64,19 @@ function formatModelHealthPayload({
   };
 }
 
+function kbfFields(svc, slug, haveBundle, now) {
+  if (!haveBundle) return {};
+  if (!svc) return { kbf_status: 'not_tracked' };
+  const latest = (svc.receipts || []).reduce((a, r) => (!a || (r.issued_at || 0) > (a.issued_at || 0) ? r : a), null);
+  const expired = latest && !(latest.payload?.expires_at > now);
+  const status = svc.status === 'VERIFIED' && expired ? 'expired' : String(svc.status || '').toLowerCase();
+  return {
+    kbf_status: status,
+    kbf_verify_url: `${SITE}/verify/#${encodeURIComponent(slug)}`,
+    ...(latest ? { kbf_checked_at: new Date(latest.issued_at).toISOString() } : {}),
+  };
+}
+
 async function handler(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Allow', 'GET, HEAD');
@@ -69,16 +87,24 @@ async function handler(req, res) {
   }
 
   try {
-    const [{ buildPricingCatalog, modelPageSlug }, { DOCS_EXCLUDED_TERM }, inputs] = await Promise.all([
+    const [{ buildPricingCatalog, modelPageSlug }, { DOCS_EXCLUDED_TERM }, { sanitizeVerifyBundle }, inputs] = await Promise.all([
       import('../src/models-data.mjs'),
       import('../scripts/sync-verified-catalog.mjs'),
+      import('../src/model-verify.mjs'),
       loadCatalogInputs(),
     ]);
+    // KBF receipts are optional: a missing feed only drops the kbf_* fields.
+    const verified = await loadVerifiedBundle({
+      sanitize: sanitizeVerifyBundle,
+      excludedRe: DOCS_EXCLUDED_TERM,
+      forbidden: privateForbiddenTerms(),
+    }).catch(() => null);
     const catalog = buildPricingCatalog(inputs);
     const payload = formatModelHealthPayload({
       catalog,
       modelPageSlug,
       excludedRe: DOCS_EXCLUDED_TERM,
+      verifyBundle: verified?.bundle || null,
     });
 
     res.statusCode = 200;

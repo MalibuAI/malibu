@@ -1,0 +1,337 @@
+// Live model verification receipts (malibu-verify-bundle/v1).
+//
+// Shared by /api/model-verify (shape validation before publishing), /verify/
+// (in-browser Ed25519 checks) and /models/<slug>/ (status strip). Pure ESM with
+// Web Crypto only, so it runs unchanged in browsers and Node 20+.
+
+export const BUNDLE_SCHEMA = 'malibu-verify-bundle/v1';
+export const RECEIPT_SCHEMA = 'malibu-verify-receipt/v1';
+export const VERIFY_PAGE_URL = 'https://malibu.tech/verify/';
+
+const SIGNER_KEYS = ['key_id', 'algorithm', 'canonicalization', 'public_key', 'public_key_spki_b64'];
+const AGGREGATE_KEYS = ['admitted_routes', 'quarantined_routes', 'unverified_routes', 'signed_receipt_count'];
+const RECEIPT_KEYS = [
+  'schema_version', 'receipt_id', 'issued_at', 'key_id', 'algorithm', 'canonicalization',
+  'public_key', 'public_key_spki_b64', 'payload_sha256', 'signature',
+];
+const PAYLOAD_KEYS = new Set([
+  'receipt_type', 'issued_at', 'expires_at', 'service_slug', 'model_family', 'modality',
+  'route_type', 'pool_label', 'route_fingerprint', 'tee_verified', 'trigger', 'verdict',
+  'violation_code', 'key_version', 'checks',
+]);
+const CHECK_BOOL_KEYS = [
+  'kbf_passed', 'assay_passed', 'prompt_bloat_passed', 'completion_billing_passed',
+  'stream_integrity_passed', 'tool_call_integrity_passed',
+];
+const CHECK_KEYS = new Set([...CHECK_BOOL_KEYS, 'kbf_verdict', 'assay_purity']);
+const SERVICE_STATUSES = new Set(['VERIFIED', 'DEGRADED', 'QUARANTINED', 'UNVERIFIED']);
+
+const SLUG_RE = /^[a-z0-9][a-z0-9._-]{0,95}$/;
+const ENUM_RE = /^[A-Za-z0-9_]{1,64}$/;
+const LABEL_RE = /^[A-Za-z0-9 ()&+.-]{1,48}$/;
+const HEX_RE = /^[0-9a-f]{16,64}$/;
+const B64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
+const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+
+/** Lower-case service slug as it appears in URLs and the bundle. */
+export function normalizeSlug(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  return SLUG_RE.test(s) ? s : '';
+}
+
+export function verifyUrlFor(slug) {
+  return `${VERIFY_PAGE_URL}#${normalizeSlug(slug)}`;
+}
+
+// ---------------------------------------------------------------------------
+// Shape validation (server side, before anything is published)
+// ---------------------------------------------------------------------------
+
+class BundleRejected extends Error {}
+
+function pick(obj, keys, where) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new BundleRejected(`${where} is not an object`);
+  const out = {};
+  for (const k of keys) if (Object.hasOwn(obj, k)) out[k] = obj[k];
+  return out;
+}
+
+function need(cond, msg) {
+  if (!cond) throw new BundleRejected(msg);
+}
+
+const isCount = (n) => Number.isInteger(n) && n >= 0 && n < 1e7;
+const isMs = (n) => Number.isInteger(n) && n > 1.5e12 && n < 4e12;
+
+function makeTextGuard(forbidden) {
+  const terms = (forbidden || []).map((t) => String(t).trim().toLowerCase()).filter(Boolean);
+  return (value, where) => {
+    if (typeof value !== 'string') return;
+    const v = value.toLowerCase();
+    for (const t of terms) need(!v.includes(t), `forbidden term at ${where}`);
+  };
+}
+
+function checkPayload(p, where, guard, excludedRe) {
+  need(p && typeof p === 'object' && !Array.isArray(p), `${where}.payload missing`);
+  for (const k of Object.keys(p)) need(PAYLOAD_KEYS.has(k), `${where}.payload has unexpected key`);
+  need(isMs(p.issued_at) && isMs(p.expires_at), `${where}.payload timestamps invalid`);
+  need(normalizeSlug(p.service_slug) === p.service_slug, `${where}.payload.service_slug invalid`);
+  need(normalizeSlug(p.model_family) === p.model_family, `${where}.payload.model_family invalid`);
+  for (const k of ['receipt_type', 'modality', 'route_type', 'trigger', 'verdict']) {
+    if (p[k] !== undefined) need(typeof p[k] === 'string' && ENUM_RE.test(p[k]), `${where}.payload.${k} invalid`);
+  }
+  if (p.key_version !== undefined) need(typeof p.key_version === 'string' && SLUG_RE.test(p.key_version.toLowerCase()), `${where}.payload.key_version invalid`);
+  need(p.violation_code === null || p.violation_code === undefined || (typeof p.violation_code === 'string' && ENUM_RE.test(p.violation_code)), `${where}.payload.violation_code invalid`);
+  need(typeof p.pool_label === 'string' && LABEL_RE.test(p.pool_label), `${where}.payload.pool_label invalid`);
+  need(typeof p.route_fingerprint === 'string' && HEX_RE.test(p.route_fingerprint), `${where}.payload.route_fingerprint invalid`);
+  need(typeof p.tee_verified === 'boolean', `${where}.payload.tee_verified invalid`);
+  const c = p.checks;
+  need(c && typeof c === 'object' && !Array.isArray(c), `${where}.payload.checks missing`);
+  for (const k of Object.keys(c)) need(CHECK_KEYS.has(k), `${where}.payload.checks has unexpected key`);
+  for (const k of CHECK_BOOL_KEYS) need(typeof c[k] === 'boolean', `${where}.payload.checks.${k} invalid`);
+  for (const k of ['kbf_verdict', 'assay_purity']) need(typeof c[k] === 'string' && ENUM_RE.test(c[k]), `${where}.payload.checks.${k} invalid`);
+  for (const [k, v] of Object.entries(p)) {
+    guard(v, `${where}.payload.${k}`);
+    if (excludedRe && typeof v === 'string') need(!excludedRe.test(v), `excluded term at ${where}.payload.${k}`);
+  }
+}
+
+function checkReceipt(rc, where, guard, excludedRe) {
+  const out = pick(rc, RECEIPT_KEYS, where);
+  need(out.schema_version === RECEIPT_SCHEMA, `${where} schema unsupported`);
+  need(out.algorithm === 'Ed25519' && out.canonicalization === 'RFC8785-JCS', `${where} algorithm unsupported`);
+  need(typeof out.receipt_id === 'string' && /^rcpt_[0-9a-f]{20}$/.test(out.receipt_id), `${where}.receipt_id invalid`);
+  need(typeof out.payload_sha256 === 'string' && /^[0-9a-f]{64}$/.test(out.payload_sha256), `${where}.payload_sha256 invalid`);
+  need(typeof out.key_id === 'string' && HEX_RE.test(out.key_id), `${where}.key_id invalid`);
+  for (const k of ['signature', 'public_key']) need(typeof out[k] === 'string' && B64_RE.test(out[k]), `${where}.${k} invalid`);
+  if (out.public_key_spki_b64 !== undefined) need(typeof out.public_key_spki_b64 === 'string' && B64_RE.test(out.public_key_spki_b64), `${where}.public_key_spki_b64 invalid`);
+  need(isMs(out.issued_at), `${where}.issued_at invalid`);
+  checkPayload(rc.payload, where, guard, excludedRe);
+  out.payload = rc.payload;
+  return out;
+}
+
+/**
+ * Rebuilds a bundle from allowlisted keys and validates every value by shape.
+ * Throws on anything unexpected; signed payloads are kept byte-identical so
+ * browsers can still verify them. `forbidden` is an optional private term list
+ * (set from the environment, never committed).
+ */
+export function sanitizeVerifyBundle(bundle, { excludedRe = null, forbidden = [] } = {}) {
+  need(bundle && typeof bundle === 'object' && bundle.schema_version === BUNDLE_SCHEMA, 'bundle schema unsupported');
+  const guard = makeTextGuard(forbidden);
+  const signer = pick(bundle.signer, SIGNER_KEYS, 'signer');
+  need(signer.algorithm === 'Ed25519' && signer.canonicalization === 'RFC8785-JCS', 'signer algorithm unsupported');
+  need(typeof signer.public_key === 'string' && B64_RE.test(signer.public_key), 'signer.public_key invalid');
+  need(typeof signer.key_id === 'string' && HEX_RE.test(signer.key_id), 'signer.key_id invalid');
+  if (signer.public_key_spki_b64 !== undefined) need(typeof signer.public_key_spki_b64 === 'string' && B64_RE.test(signer.public_key_spki_b64), 'signer.public_key_spki_b64 invalid');
+  const aggregate = pick(bundle.aggregate || {}, AGGREGATE_KEYS, 'aggregate');
+  for (const v of Object.values(aggregate)) need(isCount(v), 'aggregate count invalid');
+  need(typeof bundle.generated_at === 'string' && ISO_RE.test(bundle.generated_at), 'generated_at invalid');
+
+  const dropped = new Set();
+  const services = (Array.isArray(bundle.services) ? bundle.services : []).map((svc, i) => {
+    const where = `services[${i}]`;
+    const row = pick(svc, ['service_slug', 'model_family', 'status', 'verified_routes', 'failing_routes', 'unverified_routes'], where);
+    need(normalizeSlug(row.service_slug) === row.service_slug, `${where}.service_slug invalid`);
+    need(normalizeSlug(row.model_family) === row.model_family, `${where}.model_family invalid`);
+    need(SERVICE_STATUSES.has(row.status), `${where}.status invalid`);
+    for (const k of ['verified_routes', 'failing_routes', 'unverified_routes']) need(isCount(row[k]), `${where}.${k} invalid`);
+    for (const k of ['service_slug', 'model_family']) {
+      guard(row[k], `${where}.${k}`);
+      if (excludedRe) need(!excludedRe.test(row[k]), `excluded term at ${where}.${k}`);
+    }
+    row.receipts = keepValid(svc.receipts, `${where}.receipts`, guard, excludedRe, dropped)
+      .filter((r) => r.payload.service_slug === row.service_slug);
+    return row;
+  });
+
+  const receipts = keepValid(bundle.receipts, 'receipts', guard, excludedRe, dropped);
+  if (dropped.size && Object.hasOwn(aggregate, 'signed_receipt_count')) aggregate.signed_receipt_count = receipts.length;
+  return {
+    schema_version: BUNDLE_SCHEMA,
+    generated_at: bundle.generated_at,
+    signer,
+    aggregate,
+    services,
+    receipts,
+    dropped_receipts: dropped.size,
+  };
+}
+
+// A malformed receipt is dropped on its own (its signed payload can't be
+// edited); anything wrong outside receipts rejects the whole bundle.
+function keepValid(list, where, guard, excludedRe, dropped) {
+  const out = [];
+  (Array.isArray(list) ? list : []).forEach((r, j) => {
+    try {
+      out.push(checkReceipt(r, `${where}[${j}]`, guard, excludedRe));
+    } catch (err) {
+      if (!(err instanceof BundleRejected)) throw err;
+      dropped.add(typeof r?.receipt_id === 'string' ? r.receipt_id : `${where}[${j}]`);
+    }
+  });
+  return out;
+}
+
+/** Bundle narrowed to one service, same shape as the full bundle. */
+export function filterBundle(bundle, slug) {
+  const want = normalizeSlug(slug);
+  const svc = bundle.services.find((s) => s.service_slug === want);
+  if (!svc) return null;
+  return {
+    ...bundle,
+    aggregate: {
+      admitted_routes: svc.verified_routes,
+      quarantined_routes: svc.failing_routes,
+      unverified_routes: svc.unverified_routes,
+      signed_receipt_count: svc.receipts.length,
+    },
+    services: [svc],
+    receipts: svc.receipts,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// RFC 8785 JCS + Ed25519 verification (Web Crypto)
+// ---------------------------------------------------------------------------
+
+/** RFC 8785 canonical JSON. ES number formatting is what JCS specifies. */
+export function canonicalizeJCS(value) {
+  if (value === null) return 'null';
+  const t = typeof value;
+  if (t === 'boolean') return value ? 'true' : 'false';
+  if (t === 'number') {
+    if (!Number.isFinite(value)) throw new Error('JCS forbids non-finite numbers');
+    return Object.is(value, -0) ? '0' : JSON.stringify(value);
+  }
+  if (t === 'string') return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map((v) => (v === undefined ? 'null' : canonicalizeJCS(v))).join(',')}]`;
+  if (t === 'object') {
+    const keys = Object.keys(value).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    const parts = [];
+    for (const k of keys) {
+      if (value[k] === undefined) continue;
+      parts.push(`${JSON.stringify(k)}:${canonicalizeJCS(value[k])}`);
+    }
+    return `{${parts.join(',')}}`;
+  }
+  throw new Error(`JCS unsupported type ${t}`);
+}
+
+function b64ToBytes(b64) {
+  if (typeof b64 !== 'string' || !B64_RE.test(b64) || b64.length % 4 !== 0) return null;
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function toHex(buf) {
+  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+let ed25519Support = null;
+/** True when this browser's Web Crypto can verify Ed25519. */
+export async function supportsEd25519(subtle = globalThis.crypto?.subtle) {
+  if (ed25519Support !== null) return ed25519Support;
+  try {
+    // RFC 8032 test vector 1 public key.
+    const pk = new Uint8Array(32);
+    pk.set([0xd7, 0x5a, 0x98, 0x01, 0x82, 0xb1, 0x0a, 0xb7, 0xd5, 0x4b, 0xfe, 0xd3, 0xc9, 0x64, 0x07, 0x3a,
+      0x0e, 0xe1, 0x72, 0xf3, 0xda, 0xa6, 0x23, 0x25, 0xaf, 0x02, 0x1a, 0x68, 0xf7, 0x07, 0x51, 0x1a]);
+    await subtle.importKey('raw', pk, { name: 'Ed25519' }, false, ['verify']);
+    ed25519Support = true;
+  } catch {
+    ed25519Support = false;
+  }
+  return ed25519Support;
+}
+
+/**
+ * Verifies one receipt against the bundle signer key.
+ * Returns { valid, reason, expired } where reason names the first failed check.
+ */
+export async function verifyReceipt(receipt, trustedPublicKey, { now = Date.now(), subtle = globalThis.crypto?.subtle } = {}) {
+  const fail = (reason) => ({ valid: false, reason, expired: false });
+  if (!receipt || typeof receipt !== 'object') return fail('missing_receipt');
+  if (receipt.schema_version !== RECEIPT_SCHEMA) return fail('unsupported_schema');
+  if (receipt.algorithm !== 'Ed25519' || receipt.canonicalization !== 'RFC8785-JCS') return fail('unsupported_algorithm');
+  if (!receipt.payload || typeof receipt.payload !== 'object') return fail('missing_payload');
+  if (receipt.payload.issued_at !== receipt.issued_at) return fail('issued_at_mismatch');
+  if (!trustedPublicKey || receipt.public_key !== trustedPublicKey) return fail('signer_key_mismatch');
+  if (!subtle) return fail('webcrypto_unavailable');
+
+  const canonical = new TextEncoder().encode(canonicalizeJCS(receipt.payload));
+  const digest = toHex(await subtle.digest('SHA-256', canonical));
+  if (digest !== receipt.payload_sha256) return fail('payload_sha256_mismatch');
+  if (receipt.receipt_id !== `rcpt_${digest.slice(0, 20)}`) return fail('receipt_id_mismatch');
+
+  const pub = b64ToBytes(receipt.public_key);
+  const sig = b64ToBytes(receipt.signature);
+  if (!pub || pub.length !== 32) return fail('invalid_public_key');
+  if (!sig || sig.length !== 64) return fail('invalid_signature_encoding');
+  if (!(await supportsEd25519(subtle))) return fail('ed25519_unsupported');
+  let ok = false;
+  try {
+    const key = await subtle.importKey('raw', pub, { name: 'Ed25519' }, false, ['verify']);
+    ok = await subtle.verify({ name: 'Ed25519' }, key, sig, canonical);
+  } catch {
+    return fail('signature_check_error');
+  }
+  if (!ok) return fail('signature_invalid');
+  const exp = receipt.payload.expires_at;
+  return { valid: true, reason: '', expired: !(typeof exp === 'number' && exp > now) };
+}
+
+// ---------------------------------------------------------------------------
+// Presentation helpers (pure, shared by /verify/ and /models/<slug>/)
+// ---------------------------------------------------------------------------
+
+const passFail = (b) => (b ? 'PASS' : 'FAIL');
+
+/** Check chips for one receipt payload, in display order. */
+export function receiptChips(payload) {
+  const c = payload?.checks || {};
+  const chips = [
+    { label: 'KBF', value: String(c.kbf_verdict || 'UNKNOWN'), ok: c.kbf_passed === true },
+    { label: 'Prompt Bloat', value: passFail(c.prompt_bloat_passed), ok: c.prompt_bloat_passed === true },
+    { label: 'Stream Integrity', value: passFail(c.stream_integrity_passed), ok: c.stream_integrity_passed === true },
+    { label: 'Tool Calls', value: passFail(c.tool_call_integrity_passed), ok: c.tool_call_integrity_passed === true },
+    { label: 'Billing', value: passFail(c.completion_billing_passed), ok: c.completion_billing_passed === true },
+    { label: 'Assay', value: String(c.assay_purity || 'NOT_APPLICABLE').replace(/_/g, ' '), ok: c.assay_passed !== false },
+  ];
+  if (payload?.pool_label) chips.push({ label: 'Pool', value: payload.pool_label, ok: null });
+  return chips;
+}
+
+export function formatUtc(ms) {
+  if (typeof ms !== 'number' || !Number.isFinite(ms)) return 'unknown';
+  return `${new Date(ms).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+}
+
+const STATUS_TEXT = {
+  VERIFIED: 'KBF Verified',
+  DEGRADED: 'Partly verified',
+  QUARANTINED: 'Check failed',
+  UNVERIFIED: 'Not yet verified',
+};
+
+/** Short status for one service row: { label, tone, checkedAt, expiresAt }. */
+export function serviceSummary(svc, now = Date.now()) {
+  if (!svc) return { label: 'No receipt', tone: 'muted', checkedAt: null, expiresAt: null };
+  const latest = [...(svc.receipts || [])].sort((a, b) => (b.issued_at || 0) - (a.issued_at || 0))[0] || null;
+  const expiresAt = latest?.payload?.expires_at ?? null;
+  const expired = typeof expiresAt === 'number' && expiresAt <= now;
+  const tone = svc.status === 'VERIFIED' && !expired ? 'pass'
+    : svc.status === 'QUARANTINED' ? 'fail'
+      : svc.status === 'DEGRADED' ? 'warn' : 'muted';
+  return {
+    label: expired && svc.status === 'VERIFIED' ? 'Receipt expired' : (STATUS_TEXT[svc.status] || svc.status),
+    tone,
+    checkedAt: latest?.issued_at ?? null,
+    expiresAt,
+    latest,
+  };
+}

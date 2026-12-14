@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="theme-color" content="#143A45" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Verify in your browser that api.malibu.tech runs in an Intel TDX enclave: Intel DCAP quote, HPKE key binding, pinned measurements and dstack event log replay." />
+  <meta name="description" content="Verify in your browser that api.malibu.tech runs in an Intel TDX enclave, and check live Ed25519-signed receipts that each model route serves the model on its label." />
   <meta name="robots" content="index,follow" />
   <link rel="canonical" href="https://malibu.tech/verify/" />
   <meta property="og:title" content="Verify Malibu's TEE" />
@@ -106,6 +106,28 @@
     <p id="live-status-summary" class="verify-summary">Fetching <code>/.well-known/hpke-keys</code> and <code>/v1/ehbp/attestation</code>, then checking the Intel DCAP quote, the key binding, the pins below and the event log in your browser.</p>
     <div id="live-binding-fields" class="verify-kv-grid"></div>
     <div id="live-checks-list"></div>
+  </section>
+
+  <section class="verify-card" id="models" aria-labelledby="kbf-heading">
+    <div class="verify-card-head">
+      <div>
+        <h2 id="kbf-heading">Live model verification (KBF and integrity)</h2>
+        <div id="kbf-meta" class="verify-meta">Loading signed receipts</div>
+      </div>
+      <div class="verify-card-actions">
+        <span id="kbf-status-badge" class="verify-badge is-pending" role="status">VERIFYING</span>
+        <button id="kbf-refresh-btn" type="button" class="verify-btn">Re-check</button>
+      </div>
+    </div>
+    <p class="verify-summary">
+      Malibu probes every model route on a schedule and checks that the weights answering are the model on the label (KBF, a behavioral fingerprint), that no hidden prompt is added to your tokens, that streams and tool calls arrive intact, and that billed completion tokens match what was returned. Each result is a receipt signed with Ed25519 over the RFC 8785 canonical JSON payload. Your browser recomputes each payload&rsquo;s SHA-256 and checks every signature with Web Crypto. Receipts name the model and a salted route fingerprint, never the supplier. Link to one model with <code>malibu.tech/verify/#&lt;model&gt;</code>.
+    </p>
+    <div id="kbf-signer" class="verify-kv-grid"></div>
+    <label class="kbf-filter-label" for="kbf-filter">Find a model</label>
+    <input id="kbf-filter" class="kbf-filter" type="search" placeholder="kimi, glm, deepseek" autocomplete="off" spellcheck="false" />
+    <div id="kbf-list" class="kbf-list" aria-live="polite">
+      <div class="verify-empty">Fetching /api/model-verify</div>
+    </div>
   </section>
 
   <section class="verify-card" aria-labelledby="ref-measurements-heading">
@@ -362,5 +384,6 @@ go run ./cmd/macprovider-verify tee --url https://api.malibu.tech --json</code><
 
 <script type="module" src="/src/nav.js"></script>
 <script type="module" src="/src/verify-page.mjs"></script>
+<script type="module" src="/src/verify-models.mjs"></script>
 </body>
 </html>
