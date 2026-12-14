@@ -66,7 +66,7 @@ export function selectDemoPoolModels(catalog = []) {
  * Maps gateway stream errors into fixed public messages without echoing raw
  * server error text into the DOM.
  */
-export function classifyTryError(err, { usedSavedKey = false } = {}) {
+export function classifyTryError(err, { usedSavedKey = false, hasSavedKey = false } = {}) {
   const code = String(err?.code || '').toLowerCase();
   const status = Number(err?.status || 0);
   if (
@@ -80,6 +80,12 @@ export function classifyTryError(err, { usedSavedKey = false } = {}) {
       return {
         message: 'Your saved API key reached its quota or credit limit. Open Console to check usage or add credits.',
         showUpgradeCta: true,
+      };
+    }
+    if (hasSavedKey) {
+      return {
+        message: 'Browser demo limit reached. Tick "Use my saved Console API key" above to continue with your key.',
+        showUpgradeCta: false,
       };
     }
     return {
@@ -284,10 +290,11 @@ export function initUncensoredTry({
     let doneEvent = null;
     let assistantBody = null;
     let keyPresent = false;
+    let savedKey = false;
 
     try {
       const mode = getAuthMode();
-      const savedKey = Boolean(mode === 'key' && loadApiKey());
+      savedKey = Boolean(mode === 'key' && loadApiKey());
       if (savedKey && keyNoticeEl) keyNoticeEl.hidden = false;
       // A saved key is only used after explicit opt-in; otherwise the widget
       // runs on the free demo session like it does for signed-out visitors.
@@ -314,7 +321,8 @@ export function initUncensoredTry({
 
       for await (const ev of streamFn({
         model,
-        ...(savedKey && !keyPresent ? { useDemo: true } : {}),
+        // Never let chatStream fall back to a saved key without opt-in.
+        useDemo: !keyPresent,
         messages,
         maxTokens: 768,
         signal: controller.signal,
@@ -368,7 +376,7 @@ export function initUncensoredTry({
         pushTurnHistory(prompt, stoppedText);
         setStatus('Stopped.');
       } else {
-        const info = classifyTryError(err, { usedSavedKey: keyPresent });
+        const info = classifyTryError(err, { usedSavedKey: keyPresent, hasSavedKey: savedKey });
         if (assistantBody) assistantBody.textContent = info.message;
         setStatus(info.message, true);
         if (info.showUpgradeCta && upgradeCtaEl) {

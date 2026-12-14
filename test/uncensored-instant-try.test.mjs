@@ -198,6 +198,8 @@ test('classifyTryError maps demo quota exhaustion cleanly and never echoes raw u
   assert.match(quota.message, /Console API Keys/i);
   assert.doesNotMatch(quota.message, /internal detail/);
 
+  const demoWithKey = classifyTryError({ code: 'quota_exhausted', status: 429 }, { hasSavedKey: true });
+  assert.match(demoWithKey.message, /Use my saved Console API key/);
   const keyQuota = classifyTryError({ code: 'insufficient_credits', status: 402 }, { usedSavedKey: true });
   assert.equal(keyQuota.showUpgradeCta, true);
   assert.match(keyQuota.message, /saved API key/i);
@@ -353,7 +355,7 @@ test('initUncensoredTry stays lazy on load, uses the demo session instead of a s
   domKey.formEl.dispatchEvent({ type: 'submit', preventDefault() {} });
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(keyCallOpts.length, 2);
-  assert.equal(keyCallOpts[1].useDemo, undefined);
+  assert.equal(keyCallOpts[1].useDemo, false);
 
   // Stop button aborts active AbortController stream and preserves stopped turn in history
   const domAbort = makeFakeDom();
