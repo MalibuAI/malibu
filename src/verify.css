@@ -81,8 +81,8 @@ body.verify-body {
 .kbf-filter { width: 100%; box-sizing: border-box; background: rgba(10, 31, 38, 0.72); border: 1px solid rgba(250, 251, 255, 0.15); border-radius: 10px; padding: 10px 12px; color: #FAFBFF; font-family: 'JetBrains Mono', monospace; font-size: 13px; margin-bottom: 14px; }
 .kbf-filter:focus-visible { outline: 2px solid #FFC629; outline-offset: 2px; }
 .kbf-list { display: grid; gap: 8px; }
-.kbf-card { border-radius: 12px; background: rgba(10, 31, 38, 0.5); border: 1px solid rgba(250, 251, 255, 0.09); scroll-margin-top: 110px; transition: border-color 200ms ease-out, box-shadow 200ms ease-out; }
-.kbf-card.is-target { border-color: rgba(255, 198, 41, 0.6); box-shadow: 0 0 0 3px rgba(255, 198, 41, 0.14); }
+.kbf-card { border-radius: 12px; background: rgba(10, 31, 38, 0.5); border: 1px solid rgba(250, 251, 255, 0.09); scroll-margin-top: 110px; transition: border-color 200ms ease-out; }
+.kbf-card.is-target { border-color: rgba(255, 198, 41, 0.7); outline: 1px solid rgba(255, 198, 41, 0.7); }
 .kbf-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; cursor: pointer; list-style: none; }
 .kbf-card-head::-webkit-details-marker { display: none; }
 .kbf-card-head:focus-visible { outline: 2px solid #FFC629; outline-offset: -2px; border-radius: 12px; }
@@ -94,7 +94,7 @@ body.verify-body {
 .kbf-receipt .verify-kv-grid { margin-bottom: 0; }
 .kbf-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .kbf-check { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; background: rgba(10, 31, 38, 0.55); border: 1px solid rgba(250, 251, 255, 0.08); }
-.kbf-check-label { font-family: 'JetBrains Mono', monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.12em; color: rgba(250, 251, 255, 0.56); }
+.kbf-check-label { font-family: 'JetBrains Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: rgba(250, 251, 255, 0.56); }
 .kbf-check-value { font-family: 'JetBrains Mono', monospace; font-size: 12.5px; font-weight: 600; color: #FAFBFF; overflow-wrap: anywhere; }
 .kbf-check.is-pass .kbf-check-value { color: #6EE7B7; }
 .kbf-check.is-fail .kbf-check-value { color: #FCA5A5; }
