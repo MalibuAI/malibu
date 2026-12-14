@@ -1,11 +1,24 @@
 import { authMode, loadKey } from '../api.js';
-import { startGitHubSignIn } from '../auth.js';
+import { OAUTH_ORIGIN, authCallbackUrl, startGitHubSignIn } from '../auth.js';
+import {
+  SELLER_BIND_CHANNEL,
+  SELLER_BIND_HEADER,
+  SELLER_BIND_STATE_KEY,
+  bindFailureAction,
+  clearBindTicket,
+  isBindState,
+  loadBindTicket,
+  saveBindTicket,
+  sellerBindStartUrl,
+  ticketMinutesLeft,
+} from '../seller-bind.mjs';
 import {
   MAX_ACTIVE_OFFERS,
   MAX_COST_MULTIPLIER,
   MIN_COST_MULTIPLIER,
   OFFER_STATUS,
   canWithdraw,
+  dailyCapText,
   errorMessage,
   formatRate,
   formatUSD,
@@ -20,6 +33,7 @@ import {
   payoutFactor,
   performOfferAction,
   readApiError,
+  recentRequestsLabel,
   routableProviders,
   sellerRates,
   sharePctLabel,
@@ -64,6 +78,12 @@ function formatTimer(sec) {
 function formatDate(iso) {
   const d = new Date(iso);
   return iso && !Number.isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : '';
+}
+
+// "14:05 UTC" for a feed row; no buyer or token details are shown.
+function feedTime(iso) {
+  const d = new Date(iso);
+  return iso && !Number.isNaN(d.getTime()) ? `${d.toISOString().slice(11, 16)} UTC` : '';
 }
 
 function shortAddr(addr) {
@@ -234,6 +254,7 @@ function ensureStyles() {
 .earn-btn-ghost:hover:not(:disabled){background:rgba(250,251,255,.08)}
 .earn-sound{min-height:36px;padding:0 12px;font-size:12px}
 .earn-reason{font-size:13px;color:var(--e-w72)}
+.earn-bind{list-style:none;margin:20px 0 16px;padding:0;display:flex;flex-direction:column;gap:12px}.earn-bind-step{display:flex;gap:14px;align-items:flex-start;padding:16px;border-radius:14px;border:1px solid var(--e-w12);background:rgba(12,58,69,.55)}.earn-bind-step strong{font-size:15px}.earn-bind-step.is-done .earn-step-dot{background:var(--e-sea);color:var(--e-ink)}.earn-bind-step.is-waiting{opacity:.72}
 .earn-chip{display:inline-flex;align-items:center;gap:10px;padding:10px 16px;border-radius:14px;border:1px solid var(--e-sea);background:rgba(96,171,154,.12);font-size:14px}
 .earn-error-box,.earn-notice{padding:16px 18px;border-radius:14px;margin:18px 0;font-size:14px;line-height:1.5}
 .earn-error-box{border:1px solid rgba(247,107,87,.55);background:rgba(247,107,87,.12)}
@@ -329,9 +350,13 @@ export function mount(root, { openSignIn, toast }) {
     rateCard: { version: '', updated: '', byModel: {} },
     rateCardState: 'loading', // loading | ready | failed
     payoutAddress: '',
-    payoutMethod: '',
     payoutLocked: false, // true once the backend has bound a payout address
     walletError: '',
+    // First bind: a fresh GitHub sign-in ticket plus a wallet signature.
+    bindTicket: loadBindTicket(), // { ticket, expiresAt } in sessionStorage only
+    bindStep: 'idle', // idle | signing_in | connecting | signing | binding
+    walletAddress: '', // connected, not yet bound
+    bindErrorCode: '',
     authErrorCode: '',
     authErrorMessage: '',
     liveCheckState: 'idle', // idle | running | passed | failed
@@ -342,7 +367,7 @@ export function mount(root, { openSignIn, toast }) {
     offerBusyId: '',
     offerActionError: null, // { offerId, code, message }
     removeTargetId: '',
-    earnings: { available_usdc: 0, paid_usdc: 0, requests: 0, today_earned_usd: 0, today_cap_usd: 25, feed: [] },
+    earnings: { available_usdc: 0, paid_usdc: 0, total_earned_usdc: 0, recent_requests: 0, today_earned_usd: 0, today_cap_usd: 25, today_cap_unlimited: false, feed: [] },
     payouts: { available_usdc: 0, in_flight_usdc: 0, paid_usdc: 0, history: [] },
     earningsNotOpen: false,
     paidCount: null,
@@ -583,6 +608,7 @@ export function mount(root, { openSignIn, toast }) {
         status: OFFER_STATUS.ACTIVE, healthy: true,
       }));
       state.earnings.today_cap_usd = Number(state.capDailyUSD || 0);
+      state.earnings.today_cap_unlimited = !(Number(state.capDailyUSD) > 0);
       state.payoutLocked = true;
       goLiveSucceeded(models.length);
       return;
@@ -616,7 +642,8 @@ export function mount(root, { openSignIn, toast }) {
         state.liveCheckErrorCode = code;
         state.liveCheckError = errorMessage(code, fail?.message || data?.error?.message, 'Offer verification failed.');
         if (isAuthErrorCode(code)) setAuthError(code, state.liveCheckError);
-        if (code === 'payout_address_mismatch') await reloadBoundPayoutAddress();
+        if (code === 'payout_address_mismatch' || code === 'payout_wallet_locked') await reloadBoundPayoutAddress();
+        if (code === 'seller_payout_wallet_required') state.payoutLocked = false;
         render();
         return;
       }
@@ -630,23 +657,168 @@ export function mount(root, { openSignIn, toast }) {
     }
   }
 
+  // --- First payout-wallet bind: fresh GitHub sign-in + wallet signature ---
+
+  let pendingBindState = '';
+  try { pendingBindState = sessionStorage.getItem(SELLER_BIND_STATE_KEY) || ''; } catch { /* noop */ }
+  let bindChannel = null;
+
+  function setBindError(code) {
+    state.bindErrorCode = code;
+    state.bindStep = 'idle';
+    const action = bindFailureAction(code);
+    if (action === 'signin') {
+      clearBindTicket();
+      state.bindTicket = null;
+    }
+  }
+
+  function onBindMessage(ev) {
+    const msg = ev?.data;
+    // Only the sign-in this tab started; anything else is ignored.
+    if (!msg || msg.type !== 'seller_bind' || !pendingBindState || msg.state !== pendingBindState) return;
+    pendingBindState = '';
+    try { sessionStorage.removeItem(SELLER_BIND_STATE_KEY); } catch { /* noop */ }
+    if (msg.result === 'ticket') {
+      state.bindTicket = saveBindTicket(msg.ticket);
+      Object.assign(state, { bindStep: 'idle', bindErrorCode: '' });
+      trackEvent('seller_bind_signin_confirmed');
+    } else {
+      setBindError(msg.code || 'seller_bind_ticket_failed');
+    }
+    render();
+  }
+
+  try {
+    bindChannel = new BroadcastChannel(SELLER_BIND_CHANNEL);
+    bindChannel.onmessage = onBindMessage;
+  } catch { /* very old browser: the sign-in step explains a timeout */ }
+
+  function startFreshSignIn() {
+    Object.assign(state, { bindErrorCode: '' });
+    if (state.previewMode) {
+      state.bindStep = 'signing_in';
+      render();
+      setTimeout(() => {
+        if (destroyed) return;
+        state.bindTicket = saveBindTicket(`msbt_${'a'.repeat(64)}`);
+        state.bindStep = 'idle';
+        render();
+      }, 900);
+      return;
+    }
+    const st = crypto.randomUUID();
+    if (!isBindState(st)) return;
+    pendingBindState = st;
+    try { sessionStorage.setItem(SELLER_BIND_STATE_KEY, st); } catch { /* noop */ }
+    const url = sellerBindStartUrl(OAUTH_ORIGIN, authCallbackUrl(), st);
+    // A pop-up keeps this tab, and the provider key held in memory, as is.
+    const w = window.open(url, 'malibu-seller-bind', 'popup,width=560,height=720');
+    if (!w) {
+      setBindError('popup_blocked');
+    } else {
+      state.bindStep = 'signing_in';
+      trackEvent('seller_bind_signin_started');
+    }
+    render();
+  }
+
+  function cancelFreshSignIn() {
+    pendingBindState = '';
+    try { sessionStorage.removeItem(SELLER_BIND_STATE_KEY); } catch { /* noop */ }
+    state.bindStep = 'idle';
+    render();
+  }
+
   async function connectBaseWallet() {
     state.walletError = '';
-    if (!window.ethereum) {
-      state.walletError = 'No browser wallet found. Paste a Base 0x address instead.';
+    state.bindErrorCode = '';
+    if (state.previewMode) {
+      state.walletAddress = PREVIEW_ADDR;
       render();
       return;
     }
+    if (!window.ethereum) {
+      state.walletError = 'No browser wallet found. Open this page in a browser with a wallet such as Coinbase Wallet or MetaMask to bind your payout address.';
+      render();
+      return;
+    }
+    state.bindStep = 'connecting';
+    render();
     try {
-      // Phase 1: the wallet only fills in the address. Nothing is signed.
       const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
       const addr = accounts?.[0];
       if (!isValidEvmAddress(addr)) throw new Error('The wallet did not return a valid 0x address.');
-      state.payoutAddress = addr;
-      state.payoutMethod = 'wallet';
-      trackEvent('payout_address_set', { method: 'wallet' });
+      state.walletAddress = addr;
+      trackEvent('payout_wallet_connected');
     } catch (err) {
-      state.walletError = err?.message || 'Wallet connection was cancelled.';
+      state.walletError = err?.code === 4001 ? 'Wallet connection was cancelled.' : (err?.message || 'Wallet connection was cancelled.');
+    }
+    state.bindStep = 'idle';
+    render();
+  }
+
+  // Challenge, wallet signature (EIP-191, no gas, no transaction), then the
+  // bind with the fresh sign-in ticket. A failed signature keeps the ticket.
+  async function signAndBindWallet() {
+    const rec = loadBindTicket();
+    state.bindTicket = rec;
+    if (!rec) { setBindError('seller_fresh_signin_required'); render(); return; }
+    if (!isValidEvmAddress(state.walletAddress)) return;
+    Object.assign(state, { bindStep: 'signing', bindErrorCode: '', walletError: '' });
+    render();
+
+    if (state.previewMode) {
+      await new Promise((r) => setTimeout(r, 700));
+      if (destroyed) return;
+      clearBindTicket();
+      state.bindTicket = null;
+      state.bindStep = 'idle';
+      applyBoundPayoutAddress(state.walletAddress);
+      render();
+      return;
+    }
+
+    try {
+      const chRes = await fetch(`${API_BASE}/auth/challenge`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ address: state.walletAddress }),
+      });
+      if (!chRes.ok) { setBindError((await readApiError(chRes, 'seller_auth_unavailable')).code); render(); return; }
+      const ch = await chRes.json();
+      let signature = '';
+      try {
+        signature = await window.ethereum.request({ method: 'personal_sign', params: [ch.message, state.walletAddress] });
+      } catch (err) {
+        setBindError(err?.code === 4001 ? 'wallet_signature_rejected' : 'siwe_verification_failed');
+        render();
+        return;
+      }
+      state.bindStep = 'binding';
+      render();
+      const res = await fetch(`${API_BASE}/payout-wallet`, {
+        method: 'POST',
+        headers: { ...authHeaders(), [SELLER_BIND_HEADER]: rec.ticket },
+        body: JSON.stringify({ payout_address: state.walletAddress, nonce: ch.nonce, signature }),
+      });
+      if (!res.ok) {
+        const err = await readApiError(res, 'seller_auth_unavailable');
+        setBindError(err.code);
+        if (bindFailureAction(err.code) === 'locked') await reloadBoundPayoutAddress();
+        if (isAuthErrorCode(err.code)) setAuthError(err.code, err.message);
+        render();
+        return;
+      }
+      const data = await res.json();
+      clearBindTicket();
+      state.bindTicket = null;
+      state.bindStep = 'idle';
+      applyBoundPayoutAddress(data.payout_address || state.walletAddress);
+      trackEvent('payout_wallet_bound');
+      toast?.('Payout wallet locked to your seller account.');
+    } catch {
+      setBindError('network_error');
     }
     render();
   }
@@ -935,35 +1107,75 @@ export function mount(root, { openSignIn, toast }) {
 
   function renderStep4() {
     const lockedAddr = state.payoutLocked && isValidEvmAddress(state.payoutAddress);
-    const valid = isValidEvmAddress(state.payoutAddress);
-    const errCode = ['payout_address_mismatch', 'payout_address_required', 'invalid_payout_address'].includes(state.liveCheckErrorCode) ? state.liveCheckErrorCode : '';
-    return `
-      <h2 class="earn-h2">Payout address</h2>
-      ${lockedAddr ? `
+    const goLiveErr = ['payout_address_mismatch', 'payout_address_required', 'invalid_payout_address', 'seller_payout_wallet_required'].includes(state.liveCheckErrorCode) ? state.liveCheckErrorCode : '';
+    if (lockedAddr) {
+      return `
+        <h2 class="earn-h2">Payout wallet</h2>
         <div class="earn-row" style="margin-bottom:14px;">
           <span class="earn-chip earn-mono">${esc(shortAddr(state.payoutAddress))}</span>
           <span style="font-size:14px;color:var(--e-w82);">Locked. Payouts go here.</span>
         </div>
-        <p class="earn-help">Your seller account's payout address is locked once bound to an offer. New offers pay out to the same address, in USDC on Base.</p>` : `
-        <p class="earn-body">Where Malibu sends your USDC on Base (chain 8453). The address you go live with is locked to your seller account, so check it carefully.</p>
-        <div class="earn-field" style="margin-bottom:8px;">
-          <label class="earn-label" for="earn-wallet-addr">Base address</label>
-          <div class="earn-row">
-            <input id="earn-wallet-addr" type="text" class="earn-input earn-mono" data-input="payout-address" value="${esc(state.payoutAddress)}" placeholder="0x…" autocomplete="off" spellcheck="false" />
-            <button type="button" class="earn-btn-ghost" data-action="connect-wallet">Fill from wallet</button>
+        <p class="earn-help">This wallet is bound to your seller account and cannot be changed here. Every offer pays out to it, in USDC on Base.</p>
+        ${state.bindErrorCode === 'payout_wallet_locked' ? renderErrorBox('payout_wallet_locked', errorMessage('payout_wallet_locked')) : ''}
+        ${goLiveErr ? renderErrorBox(goLiveErr, state.liveCheckError) : ''}
+        <div class="earn-actions">
+          <button type="button" class="earn-btn" data-action="go-live">Go live</button>
+        </div>`;
+    }
+    const busy = state.bindStep !== 'idle';
+    const ticket = state.bindTicket;
+    const mins = ticketMinutesLeft(ticket);
+    const wallet = isValidEvmAddress(state.walletAddress) ? state.walletAddress : '';
+    const canSign = Boolean(ticket) && Boolean(wallet) && !busy;
+    const signLabel = { signing: 'Check your wallet…', binding: 'Locking wallet…' }[state.bindStep] || 'Sign and lock wallet';
+    const errCode = state.bindErrorCode;
+    const signinErr = errCode && bindFailureAction(errCode) === 'signin';
+    return `
+      <h2 class="earn-h2">Payout wallet</h2>
+      <p class="earn-body">Malibu pays you in USDC on Base (chain 8453). Your first payout wallet is locked to your seller account, so two quick checks make sure it is really you.</p>
+
+      <ol class="earn-bind">
+        <li class="earn-bind-step${ticket ? ' is-done' : ''}">
+          <span class="earn-step-dot" aria-hidden="true">${ticket ? '✓' : '1'}</span>
+          <div>
+            <strong>Confirm it's you on GitHub</strong>
+            ${ticket
+              ? `<p class="earn-help" style="margin:4px 0 0;">GitHub sign-in confirmed. Valid for <span class="earn-mono" data-bind-mins>${mins} min</span>.</p>`
+              : `<p class="earn-help" style="margin:4px 0 0;">A fresh GitHub sign-in opens in a small window. This page and your key stay as they are.</p>
+                 <div class="earn-row" style="margin-top:10px;">
+                   ${state.bindStep === 'signing_in'
+                     ? '<button type="button" class="earn-btn" aria-disabled="true">Waiting for GitHub…</button><button type="button" class="earn-btn-ghost" data-action="cancel-bind-signin">Cancel</button>'
+                     : `<button type="button" class="earn-btn" data-action="bind-signin" ${busy ? 'aria-disabled="true"' : ''}>Sign in with GitHub again</button>`}
+                 </div>`}
           </div>
-          <p class="earn-help">Paste a 0x address or fill it from a browser wallet. Nothing is signed. USDC on Base only; an exchange deposit address may not work.</p>
-        </div>
-        ${state.walletError ? renderErrorBox('', state.walletError) : ''}`}
-      ${errCode ? renderErrorBox(errCode, state.liveCheckError) : ''}
+        </li>
+        <li class="earn-bind-step${ticket ? '' : ' is-waiting'}">
+          <span class="earn-step-dot" aria-hidden="true">2</span>
+          <div>
+            <strong>Sign with your wallet</strong>
+            <p class="earn-help" style="margin:4px 0 0;">Your wallet signs a message that proves you own the address. It costs no gas and moves no funds.</p>
+            <div class="earn-row" style="margin-top:10px;">
+              ${wallet
+                ? `<span class="earn-chip earn-mono">${esc(shortAddr(wallet))}</span>
+                   <button type="button" class="earn-btn" data-action="sign-bind" aria-disabled="${!canSign}">${signLabel}</button>`
+                : `<button type="button" class="earn-btn${ticket ? '' : '-ghost'}" data-action="connect-wallet" ${busy ? 'aria-disabled="true"' : ''}>${state.bindStep === 'connecting' ? 'Connecting…' : 'Connect wallet'}</button>`}
+            </div>
+            ${wallet && !ticket ? '<p class="earn-reason" style="margin-top:8px;">Confirm on GitHub first, then sign.</p>' : ''}
+          </div>
+        </li>
+      </ol>
+      <p class="earn-help">USDC on Base only. Use a wallet you control; an exchange deposit address may not work.</p>
+      ${state.walletError ? renderErrorBox('', state.walletError) : ''}
+      ${errCode ? renderErrorBox(signinErr ? '' : errCode, errorMessage(errCode), { title: signinErr ? 'Sign in with GitHub again' : '' }) : ''}
+      ${goLiveErr ? renderErrorBox(goLiveErr, state.liveCheckError) : ''}
       <div class="earn-actions">
-        <button type="button" class="earn-btn" data-action="go-live" aria-disabled="${!valid}">Go live</button>
-        <span class="earn-reason" data-reason="payout" ${valid ? 'hidden' : ''}>Enter a valid 0x Base address.</span>
+        <button type="button" class="earn-btn" data-action="go-live" aria-disabled="true">Go live</button>
+        <span class="earn-reason">Lock your payout wallet to go live.</span>
       </div>`;
   }
 
   function renderStep5() {
-    const addrErr = ['payout_address_mismatch', 'payout_address_required', 'invalid_payout_address'].includes(state.liveCheckErrorCode);
+    const addrErr = ['payout_address_mismatch', 'payout_address_required', 'invalid_payout_address', 'seller_payout_wallet_required'].includes(state.liveCheckErrorCode);
     return `
       <h2 class="earn-h2">Verifying your offer</h2>
       <p class="earn-body">Running one last live request per model before your offer enters the order book.</p>
@@ -1033,10 +1245,10 @@ export function mount(root, { openSignIn, toast }) {
     const summary = summarizeOffers(state.offers);
     const e = state.earnings;
     const p = state.payouts;
-    const totalEarned = Number(e.available_usdc || 0) + Number(e.paid_usdc || 0);
-    const capText = Number(e.today_cap_usd) > 0
-      ? `${formatUSD(e.today_earned_usd, 4)} of ${formatUSD(e.today_cap_usd)} daily cap`
-      : `${formatUSD(e.today_earned_usd, 4)} today`;
+    const totalEarned = Number.isFinite(Number(e.total_earned_usdc))
+      ? Number(e.total_earned_usdc)
+      : Number(e.available_usdc || 0) + Number(e.paid_usdc || 0);
+    const capText = dailyCapText(e, formatUSD);
     const minW = minWithdrawUSDC(p);
     const withdrawable = canWithdraw(p);
     const header = {
@@ -1055,7 +1267,7 @@ export function mount(root, { openSignIn, toast }) {
       summary.other && `${summary.other} updating`,
     ].filter(Boolean).join(' · ');
     const feedRows = (e.feed || []).slice(0, 7).map((r) => {
-      const k = [r.id, r.model, r.prompt_tokens, r.completion_tokens, r.seller_earned_usd].join('|');
+      const k = [r.id, r.model, r.created_at, r.seller_earned_usd].join('|');
       const isNew = !seenFeed.has(k);
       seenFeed.add(k);
       return { ...r, isNew };
@@ -1066,7 +1278,7 @@ export function mount(root, { openSignIn, toast }) {
     return `
       <span class="earn-status"><span class="earn-dot ${header[0]}"></span> ${header[1]}</span>
       <div class="earn-live-total earn-mono">${formatUSD(totalEarned, totalEarned >= 1 ? 2 : 4)}</div>
-      <p class="earn-body" style="margin-bottom:16px;">Earned so far · <span class="earn-mono">${esc(e.requests || 0)}</span> completed requests · <span class="earn-mono">${esc(capText)}</span></p>
+      <p class="earn-body" style="margin-bottom:16px;">Earned so far · <span class="earn-mono">${esc(recentRequestsLabel(e.recent_requests))}</span> recent paid requests · <span class="earn-mono">${esc(capText)}</span></p>
       ${state.earningsNotOpen ? renderNotice('Earnings are not available right now', 'Your balance is safe. This page refreshes every 10 seconds.') : ''}
       ${renderErrorBox(state.authErrorCode, state.authErrorMessage)}
 
@@ -1119,7 +1331,7 @@ export function mount(root, { openSignIn, toast }) {
         ${feedRows.length === 0
           ? '<p class="earn-help" style="margin:0;">Waiting for buyer traffic. Completed requests show here, without prompts, outputs or buyer details.</p>'
           : `<ul class="earn-feed">${feedRows.map((r) => `<li class="earn-mono${r.isNew ? ' is-new' : ''}">
-              <span>${esc(r.model)} · ${esc((r.prompt_tokens || 0) + (r.completion_tokens || 0))} tok · ${esc(r.latency_ms || 0)} ms</span>
+              <span>${esc(r.model || 'Model')}${feedTime(r.created_at) ? ` · ${esc(feedTime(r.created_at))}` : ''}</span>
               <span class="earn-money">+${formatUSD(r.seller_earned_usd, 4)}</span></li>`).join('')}</ul>`}
       </div>
 
@@ -1149,7 +1361,9 @@ export function mount(root, { openSignIn, toast }) {
           ${b('data-preview-notopen="market"', 'Not open: listings')}
           ${b('data-preview-notopen="payouts"', 'Not open: payouts')}
           ${['live', 'backing_off', 'retired', 'paused'].map((m) => b(`data-preview-live="${m}"`, `Live: ${m.replace('_', ' ')}`)).join('')}
+          ${['signin', 'signed', 'locked', 'expired', 'conflict', 'rejected'].map((m) => b(`data-preview-bind="${m}"`, `Step 4: ${m}`)).join('')}
           ${b('data-preview-req="1"', '+ Paid request')}
+          ${b('data-preview-busy="1"', 'Live: 50+ requests, no cap')}
           ${b('data-preview-celebrate="1"', 'Replay celebration')}
         </div>
       </div>`;
@@ -1198,6 +1412,13 @@ export function mount(root, { openSignIn, toast }) {
   }
 
   function updateTimerDOM() {
+    if (state.step === 4 && state.bindTicket) {
+      // Drop an expired sign-in ticket; otherwise refresh its minutes left.
+      const rec = loadBindTicket();
+      if (!rec) { state.bindTicket = null; render(); return; }
+      const el = root.querySelector('[data-bind-mins]');
+      if (el) el.textContent = `${ticketMinutesLeft(rec)} min`;
+    }
     if (state.step === 7 && state.liveInText) return;
     const sec = elapsedSeconds();
     const txt = formatTimer(sec);
@@ -1307,21 +1528,61 @@ export function mount(root, { openSignIn, toast }) {
       render();
       return true;
     }
+    const bind = e.target.closest('[data-preview-bind]');
+    if (bind) {
+      const mode = bind.dataset.previewBind;
+      Object.assign(state, { previewMode: true, step: 4, bindStep: 'idle', bindErrorCode: '', walletError: '', liveCheckErrorCode: '' });
+      if (state.discoveredModels.length === 0) {
+        state.discoveredModels = (currentProvider().supported_models || []).map((m) => ({ model_id: m.model_id, check: { ok: true, latency_ms: 230 } }));
+        state.selectedModels = new Set(state.discoveredModels.map((m) => m.model_id));
+      }
+      for (let i = 1; i < 4; i++) markStepDone(i);
+      clearBindTicket();
+      Object.assign(state, { bindTicket: null, walletAddress: '', payoutLocked: false, payoutAddress: '' });
+      if (mode === 'signed' || mode === 'rejected') {
+        state.bindTicket = saveBindTicket(`msbt_${'a'.repeat(64)}`);
+        state.walletAddress = PREVIEW_ADDR;
+      }
+      if (mode === 'rejected') state.bindErrorCode = 'wallet_signature_rejected';
+      if (mode === 'expired') { state.walletAddress = PREVIEW_ADDR; state.bindErrorCode = 'seller_fresh_signin_required'; }
+      if (mode === 'locked' || mode === 'conflict') { state.payoutAddress = PREVIEW_ADDR; state.payoutLocked = true; }
+      if (mode === 'conflict') state.bindErrorCode = 'payout_wallet_locked';
+      render();
+      return true;
+    }
+    if (e.target.closest('[data-preview-busy]')) {
+      Object.assign(state, { step: 7, previewMode: true, payoutLocked: true });
+      for (let i = 1; i < 7; i++) markStepDone(i);
+      if (!isValidEvmAddress(state.payoutAddress)) state.payoutAddress = PREVIEW_ADDR;
+      ensurePreviewOffers();
+      const en = state.earnings;
+      Object.assign(en, { recent_requests: 50, today_cap_unlimited: true, today_cap_usd: 0, available_usdc: 14.2318, total_earned_usdc: 21.4818, paid_usdc: 7.25, today_earned_usd: 3.1904 });
+      Object.assign(state.payouts, { available_usdc: 14.2318, paid_usdc: 7.25, history: [{ amount_usdc: 7.25, status: 'paid', tx_hash: `0x${'4b'.repeat(32)}` }] });
+      const now = Date.now();
+      en.feed = Array.from({ length: 7 }, (_, i) => ({
+        id: 900 - i,
+        model: state.offers[i % state.offers.length]?.model || 'anthropic/claude-opus-5.5',
+        created_at: new Date(now - i * 97000).toISOString(),
+        seller_earned_usd: Number((0.21 + (i % 3) * 0.047).toFixed(4)),
+      }));
+      render();
+      return true;
+    }
     if (e.target.closest('[data-preview-req]')) {
       Object.assign(state, { step: 7, previewMode: true });
       ensurePreviewOffers();
       // About $0.30 per request so the $1.00 withdrawal minimum is reachable.
       const earned = Number((0.25 + Math.random() * 0.1).toFixed(4));
       const en = state.earnings;
-      en.requests += 1;
+      en.recent_requests = Math.min(50, en.recent_requests + 1);
       en.available_usdc = Number((en.available_usdc + earned).toFixed(4));
+      en.total_earned_usdc = Number((en.total_earned_usdc + earned).toFixed(4));
       en.today_earned_usd = Number((en.today_earned_usd + earned).toFixed(4));
       state.payouts.available_usdc = en.available_usdc;
       en.feed = [{
+        id: Date.now(),
         model: state.offers[0]?.model || 'anthropic/claude-opus-5.5',
-        prompt_tokens: 9200 + Math.floor(Math.random() * 9000),
-        completion_tokens: 2400 + Math.floor(Math.random() * 4800),
-        latency_ms: 310 + Math.floor(Math.random() * 320),
+        created_at: new Date().toISOString(),
         seller_earned_usd: earned,
       }, ...en.feed].slice(0, 7);
       render();
@@ -1389,15 +1650,23 @@ export function mount(root, { openSignIn, toast }) {
       trackEvent('pricing_configured', { mode: state.pricingMode });
       markStepDone(3);
       state.step = 4;
+      state.bindTicket = loadBindTicket();
       render();
+    } else if (action === 'bind-signin') {
+      if (!state.payoutLocked && state.bindStep === 'idle') startFreshSignIn();
+    } else if (action === 'cancel-bind-signin') {
+      cancelFreshSignIn();
     } else if (action === 'connect-wallet') {
-      if (!state.payoutLocked) await connectBaseWallet();
+      if (!state.payoutLocked && state.bindStep === 'idle') await connectBaseWallet();
+    } else if (action === 'sign-bind') {
+      if (!state.payoutLocked && state.bindStep === 'idle') await signAndBindWallet();
     } else if (action === 'back-to-payout') {
       state.step = 4;
+      state.bindTicket = loadBindTicket();
       render();
     } else if (action === 'go-live') {
-      if (!isValidEvmAddress(state.payoutAddress)) return;
-      if (!state.payoutMethod) trackEvent('payout_address_set', { method: 'paste' });
+      // Only a bound (signed and locked) wallet can go live.
+      if (!state.payoutLocked || !isValidEvmAddress(state.payoutAddress)) return;
       markStepDone(4);
       await runLiveCheckAndCreateOffers();
     } else if (action === 'retry-live-check') {
@@ -1459,17 +1728,6 @@ export function mount(root, { openSignIn, toast }) {
   // The rate slider updates the exact payout cells while dragging.
   const onInput = (e) => {
     const t = e.target;
-    if (t.matches('[data-input="payout-address"]')) {
-      // In place: re-rendering here would swallow the next click on Go live.
-      if (state.payoutLocked) return;
-      state.payoutAddress = t.value.trim();
-      state.payoutMethod = '';
-      const valid = isValidEvmAddress(state.payoutAddress);
-      root.querySelector('[data-action="go-live"]')?.setAttribute('aria-disabled', String(!valid));
-      const reason = root.querySelector('[data-reason="payout"]');
-      if (reason) reason.hidden = valid;
-      return;
-    }
     if (!t.matches('[data-input="share-pct"]')) return;
     state.sharePct = Math.round(payoutFactor('cost_multiplier', t.value) * 100);
     t.setAttribute('aria-valuetext', `${state.sharePct}% of the buyer price`);
@@ -1519,6 +1777,7 @@ export function mount(root, { openSignIn, toast }) {
   return () => {
     destroyed = true;
     ephemeralKey = '';
+    try { bindChannel?.close(); } catch { /* noop */ }
     clearInterval(timerInterval);
     clearInterval(pollInterval);
     clearTimeout(autoJumpTimeout);
