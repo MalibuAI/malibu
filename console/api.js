@@ -93,8 +93,8 @@ export function authMode() {
   return 'anonymous';
 }
 
-function authHeaders() {
-  const key = loadKey();
+function authHeaders({ useDemo = false } = {}) {
+  const key = useDemo ? '' : loadKey();
   if (key) return { Authorization: `Bearer ${key}` };
   const demo = loadDemoToken();
   if (demo) return { 'X-Demo-Token': demo };
@@ -103,8 +103,8 @@ function authHeaders() {
 
 let demoMintPromise = null;
 
-export async function ensureDemoToken() {
-  if (loadKey()) return null;
+export async function ensureDemoToken({ force = false } = {}) {
+  if (!force && loadKey()) return null;
   const existing = loadDemoToken();
   if (existing) return existing;
   if (!demoMintPromise) {
@@ -1086,13 +1086,16 @@ export async function* chatStream({
   toolChoice,
   responseFormat,
   reasoningEffort,
+  // Use the free demo session even when a Console API key is saved, so the
+  // public demo widget never spends key credits without opt-in.
+  useDemo = false,
 }) {
-  await ensureDemoToken();
+  await ensureDemoToken({ force: useDemo });
 
   const headers = {
     'Content-Type': 'application/json',
     Accept: 'text/event-stream',
-    ...authHeaders(),
+    ...authHeaders({ useDemo }),
   };
   if (conversationId) headers['X-MacProvider-Conversation'] = conversationId;
 
