@@ -430,7 +430,7 @@ function expandLiveDirectivesHtml(bodyWithoutTitle, liveBlocks) {
 
 /**
  * Renders a 4-column buyer-focused live table for the /uncensored/ landing hub.
- * Lists only rows with status 'live' (the section promises every listed model is online);
+ * Lists only rows with status 'live' at build time (the section copy says only models online then are listed);
  * with no live rows it renders a pointer to /models/ for live status instead.
  */
 export function renderHubModelsTableHtml(catalog) {
@@ -763,7 +763,7 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
       <div class="uhub-section-head uhub-section-head--split">
         <div>
           <h2>Live uncensored models</h2>
-          <p>Synced from live router state. Every model listed here is online and ready to call.</p>
+          <p>Synced from live router state at the last site build: only models that were online then are listed. Check current status on the models page.</p>
         </div>
         <a href="/models/" class="uhub-section-link">Browse all models &amp; live status &rarr;</a>
       </div>
