@@ -3,7 +3,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { canonicalCatalogId, renderModelCards } from '../src/models-data.mjs';
+import {
+  canonicalCatalogId,
+  renderHomeModelRows,
+  renderModelCards,
+  renderPricingTable,
+} from '../src/models-data.mjs';
 import { buildModelFaqs, renderModelPageHtml } from '../scripts/build-seo-models.mjs';
 import { WHOLESALE_MODELS } from '../src/plans-data.mjs';
 import { OFFICIAL_MODEL_BENCHMARKS, resolvePriceComparison } from '../src/pricing-benchmarks.mjs';
@@ -195,6 +200,28 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   assert.match(modelsHtml, />vs Reference</);
   assert.match(modelsHtml, /Card \(Soon\)/);
   assert.doesNotMatch(modelsHtml, /Local Mac App &amp; Node|Download Malibu for Mac|Smallest Mac memory/);
+
+  // Header column counts on / and /models/ match emitted renderHomeModelRows / renderPricingTable row cells.
+  const sampleRouterStats = {
+    models: [{ id: 'deepseek/deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', uncensored: false, tee: false, modality: 'text' }],
+  };
+  const sampleRateCard = {
+    usd_per_million_credits: 1,
+    rows: { 'deepseek/deepseek-v4.1-flash': { prompt_rate_per_mtok: 42000, completion_rate_per_mtok: 175000 } },
+  };
+  const homeHead = indexHtml.match(/<table[^>]*>[\s\S]*?<thead>([\s\S]*?)<\/thead>[\s\S]*?data-live-home-models/)?.[1] || '';
+  const homeThCount = (homeHead.match(/<th\b/g) || []).length;
+  const homeFirstRow = renderHomeModelRows({ models: [] }, sampleRateCard, sampleRouterStats).match(/<tr[^>]*data-model-href=[\s\S]*?<\/tr>/)?.[0] || '';
+  const homeTdCount = (homeFirstRow.match(/<td\b/g) || []).length;
+  assert.equal(homeThCount, 6);
+  assert.equal(homeTdCount, homeThCount);
+
+  const dirHead = modelsHtml.match(/<thead>([\s\S]*?)<\/thead>[\s\S]*?data-live-pricing-rows/)?.[1] || '';
+  const dirThCount = (dirHead.match(/<th\b/g) || []).length;
+  const dirFirstRow = renderPricingTable({ models: [] }, sampleRateCard, sampleRouterStats).match(/<tr[^>]*data-model-href=[\s\S]*?<\/tr>/)?.[0] || '';
+  const dirTdCount = (dirFirstRow.match(/<td\b/g) || []).length;
+  assert.equal(dirThCount, 7);
+  assert.equal(dirTdCount, dirThCount);
 
   // Guard hardcoded headline discount figures in models/index.html against canonical benchmarks & plans data.
   const flashBench = OFFICIAL_MODEL_BENCHMARKS['deepseek-v4.1-flash'];
