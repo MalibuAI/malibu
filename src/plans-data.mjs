@@ -3,6 +3,24 @@
 
 export const FREE_DAILY_TOKENS = 1_000_000;
 
+export const UNLIMITED_PLAN = Object.freeze({
+  id: 'unlimited',
+  name: 'Unlimited Plan',
+  shortName: 'Unlimited',
+  billingMode: 'subscription_fee',
+  priceUsd: 25,
+  priceCredits: 25_000_000,
+  durationDays: 30,
+  maxConcurrentSlots: 2,
+  model: 'deepseek/deepseek-v4.1-flash',
+  modelId: 'deepseek-v4.1-flash',
+  modelName: 'DeepSeek V4.1 Flash',
+  autoRenew: false,
+  betaCap: 50,
+  fairUseUnitsPerPeriod: 250_000_000,
+  summary: 'Flat-rate $25 monthly subscription fee for unlimited DeepSeek V4.1 Flash coding-agent calls across 2 concurrent slots. Consumed on activation (does not stay as credits), manual renewal, and stackable with Deposit Plans.',
+});
+
 export const WHOLESALE_TIERS = Object.freeze([
   {
     id: 'starter',

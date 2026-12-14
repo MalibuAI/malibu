@@ -1,5 +1,5 @@
 // Pure helpers for Base USDC deposits, ABI encoding, and withdrawal calculations (#2709).
-import { WHOLESALE_TIERS } from '../../src/plans-data.mjs';
+import { UNLIMITED_PLAN, WHOLESALE_TIERS } from '../../src/plans-data.mjs';
 
 export const BASE_CHAIN_ID = 8453;
 export const BASE_CHAIN_HEX = '0x2105';
@@ -18,7 +18,7 @@ export const STRIPE_AUTO_RECHARGE_MIN_TRIGGER_USD = 1;
 export const STRIPE_AUTO_RECHARGE_MAX_MONTHLY_CAP_USD = 10000;
 export const BASE_USDC_PRESET_AMOUNTS = [9, 10, 19, 25, 50, 100, 250];
 export const STRIPE_PRESET_AMOUNTS = [10, 19, 25, 50, 100, 250, 500];
-export const VALID_PLAN_IDS = ['starter', 'builder', 'pro', 'max'];
+export const VALID_PLAN_IDS = ['starter', 'builder', 'pro', 'max', 'unlimited'];
 
 export function getStripePresetAmounts(stripeMeta = null) {
   const minUsd = Number.isFinite(Number(stripeMeta?.minTopupUsd)) ? Number(stripeMeta.minTopupUsd) : STRIPE_DEFAULT_MIN_TOPUP_USD;
@@ -409,11 +409,118 @@ function escapeBalanceHtml(v) {
 }
 
 export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIERS) {
+  if (String(requestedPlanId || '').trim().toLowerCase() === 'unlimited') {
+    return `<div class="panel" style="margin-top:0;"><h2>Sign in to activate ${escapeBalanceHtml(UNLIMITED_PLAN.name)} ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d)</h2><p class="hint">Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to pay the $${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} monthly subscription fee for flat-rate ${escapeBalanceHtml(UNLIMITED_PLAN.modelName)} across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent coding-agent slots. Consumed on activation, manual renewal, stackable with 100%-credits-kept Deposit Plans.</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button><button class="btn ghost" type="button" data-prepaid>Create keyless USDC key</button></div></div>`;
+  }
   const tier = requestedPlanId ? (tiers || []).find((t) => t.id === requestedPlanId) : null;
   const heading = tier ? `Sign in to activate ${escapeBalanceHtml(tier.name)} ($${escapeBalanceHtml(tier.priceUsd)})` : 'Sign in to fund or withdraw Base USDC';
   const copy = tier
     ? `Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to fund $${escapeBalanceHtml(tier.priceUsd)} and activate ${escapeBalanceHtml(tier.name)}. 100% stays spendable as non-expiring universal credits across 80+ models.`
     : 'Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) for Base USDC deposits, affiliate earnings, and node withdrawals, or create a keyless Base USDC API key.';
   return `<div class="panel" style="margin-top:0;"><h2>${heading}</h2><p class="hint">${copy}</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button><button class="btn ghost" type="button" data-prepaid>Create keyless USDC key</button></div></div>`;
+}
+
+export function parseUnlimitedPlanSummary(planData, catalog = null, nowMs = Date.now()) {
+  const raw = planData?.unlimited || {};
+  const cat = catalog?.unlimited || {};
+  const active = Boolean(raw.active);
+  const priceCredits = Number(cat.price_credits ?? UNLIMITED_PLAN.priceCredits);
+  const priceUsd = Number.isFinite(priceCredits) && priceCredits > 0 ? priceCredits / 1_000_000 : UNLIMITED_PLAN.priceUsd;
+  const fairUseLimit = Math.max(1, Number(raw.fair_use_units_per_period ?? UNLIMITED_PLAN.fairUseUnitsPerPeriod) || UNLIMITED_PLAN.fairUseUnitsPerPeriod);
+  const fairUseUnits = Math.max(0, Number(raw.fair_use_units ?? 0) || 0);
+  const fairUsePct = Math.min(100, Math.round((fairUseUnits / fairUseLimit) * 100));
+
+  const formatDate = (iso) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString();
+  };
+
+  const renewableFromRaw = String(raw.renewable_from_utc || '').trim();
+  const renewableFromMs = renewableFromRaw ? Date.parse(renewableFromRaw) : NaN;
+  const isInRenewalWindow = active && Number.isFinite(renewableFromMs) && nowMs >= renewableFromMs;
+
+  const hasCatalog = Boolean(catalog && !catalog.unavailable && catalog.unlimited);
+  const salesEnabled = hasCatalog ? cat.sales_enabled === true : true;
+  const soldOut = hasCatalog ? cat.sold_out === true : false;
+
+  return {
+    active,
+    model: String(raw.model || UNLIMITED_PLAN.model).trim(),
+    maxConcurrentSlots: Math.max(1, Number(raw.max_concurrent_slots ?? cat.max_concurrent_slots ?? UNLIMITED_PLAN.maxConcurrentSlots) || UNLIMITED_PLAN.maxConcurrentSlots),
+    priceUsd,
+    periodStartUtc: String(raw.period_start_utc || '').trim(),
+    periodEndUtc: String(raw.period_end_utc || '').trim(),
+    periodEndDate: formatDate(raw.period_end_utc),
+    paidThroughUtc: String(raw.paid_through_utc || raw.period_end_utc || '').trim(),
+    paidThroughDate: formatDate(raw.paid_through_utc || raw.period_end_utc),
+    renewableFromUtc: renewableFromRaw,
+    renewableFromDate: formatDate(renewableFromRaw),
+    isInRenewalWindow,
+    requests: Math.max(0, Number(raw.requests ?? 0) || 0),
+    promptTokens: Math.max(0, Number(raw.prompt_tokens ?? 0) || 0),
+    cachedPromptTokens: Math.max(0, Number(raw.cached_prompt_tokens ?? 0) || 0),
+    completionTokens: Math.max(0, Number(raw.completion_tokens ?? 0) || 0),
+    fairUseUnits,
+    fairUseLimit,
+    fairUsePct,
+    fairUseExceeded: Boolean(raw.fair_use_exceeded),
+    hasCatalog,
+    salesEnabled,
+    soldOut,
+  };
+}
+
+export function formatPlanSubscribeError(err, planObj, balance = null, uncommittedUsd = 0) {
+  const code = String(err?.code || err?.body?.error?.code || '').trim().toLowerCase();
+  const isUnlimited = planObj?.id === 'unlimited';
+  const planName = planObj?.name || (isUnlimited ? UNLIMITED_PLAN.name : 'Malibu Plan');
+  const priceUsd = Number(planObj?.priceUsd || (isUnlimited ? UNLIMITED_PLAN.priceUsd : 0));
+
+  if (err?.status === 402 || code === 'insufficient_deposit') {
+    const errShortfallCredits = Number(err?.body?.error?.shortfall_credits ?? err?.body?.shortfall_credits ?? 0);
+    const diff = priceUsd - Number(uncommittedUsd || 0);
+    const computedShortfall = Number.isFinite(diff) && diff > 0 ? Math.max(0.01, Math.ceil(diff * 100) / 100) : 0;
+    const shortfall = errShortfallCredits > 0
+      ? Math.max(0.01, Math.ceil((errShortfallCredits / 1_000_000) * 100) / 100)
+      : computedShortfall;
+    const needed = shortfall > 0 ? shortfall : priceUsd;
+    const railsLabel = describeAcceptedDepositRails(balance);
+    if (isUnlimited) {
+      return {
+        shortfallUsd: needed,
+        clearPending: false,
+        message: `Insufficient available paid balance. Deposit ${formatUsd(needed)} more (${railsLabel}) below to pay the ${formatUsd(priceUsd)} Unlimited Plan subscription fee.`,
+      };
+    }
+    return {
+      shortfallUsd: needed,
+      clearPending: false,
+      message: `Insufficient uncommitted qualifying deposit. Deposit ${formatUsd(needed)} more (${railsLabel}) below to activate ${planName} (previously committed balance stays spendable forever but does not fund a new 30-day cycle).`,
+    };
+  }
+
+  switch (code) {
+    case 'plan_sales_closed':
+      return { shortfallUsd: 0, clearPending: true, message: 'Unlimited Plan sales are paused right now.' };
+    case 'plan_sold_out':
+      return { shortfallUsd: 0, clearPending: true, message: 'The Unlimited Plan beta is currently at its 50-subscriber capacity. Try again as slots open.' };
+    case 'plan_downgrade_not_allowed':
+      return { shortfallUsd: 0, clearPending: true, message: 'Cannot downgrade while a higher Malibu Plan tier is active.' };
+    case 'plan_already_active':
+      return {
+        shortfallUsd: 0,
+        clearPending: true,
+        message: isUnlimited
+          ? 'The Unlimited Plan is already active on your account and can be renewed within 7 days of the end of the period.'
+          : `${planName} is already active on your account.`,
+      };
+    case 'plan_idempotency_conflict':
+      return { shortfallUsd: 0, clearPending: true, message: 'Activation request conflicted with a previous attempt. Refresh your plan status and try again.' };
+    case 'auto_renew_unsupported':
+      return { shortfallUsd: 0, clearPending: true, message: 'The Unlimited Plan uses manual renewal only and cannot be set to auto-renew.' };
+    default:
+      return { shortfallUsd: 0, clearPending: false, message: err?.message || `Could not activate ${planName}.` };
+  }
 }
 

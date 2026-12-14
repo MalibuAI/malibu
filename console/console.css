@@ -1420,6 +1420,104 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   color: rgba(250, 251, 255, 0.72);
   flex: 1 1 auto;
 }
+.pass-unlimited-wrap {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(250, 251, 255, 0.12);
+}
+.pass-unlimited-card {
+  padding: 16px;
+  border-radius: 12px;
+  background: #101D29;
+  border: 1px solid rgba(247, 107, 87, 0.36);
+}
+.pass-unlimited-card.is-requested {
+  border-color: rgba(255, 198, 41, 0.7);
+}
+.pass-unlimited-card.is-active {
+  border-color: rgba(96, 171, 154, 0.65);
+}
+.pass-unlimited-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+.pass-unlimited-kicker {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #FFC629;
+  margin-bottom: 4px;
+}
+.pass-unlimited-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.pass-unlimited-title-row strong {
+  font-size: 16px;
+  color: #FAFBFF;
+}
+.pass-unlimited-sub {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: rgba(250, 251, 255, 0.78);
+  max-width: 68ch;
+}
+.pass-unlimited-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.pass-unlimited-price {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 20px;
+  font-weight: 600;
+  color: #FFC629;
+  white-space: nowrap;
+}
+.pass-unlimited-price span {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: rgba(250, 251, 255, 0.6);
+}
+.unlimited-status-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #0C3A45;
+  border: 1px solid rgba(250, 251, 255, 0.08);
+}
+.unlimited-status-grid span {
+  display: block;
+  font-size: 11px;
+  color: rgba(250, 251, 255, 0.64);
+  margin-bottom: 2px;
+}
+.unlimited-status-grid strong {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12.5px;
+  color: #FAFBFF;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 720px) {
+  .unlimited-status-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pass-unlimited-action {
+    align-items: flex-start;
+  }
+}
 
 /* Vision attachments & capability indicators */
 .model-vision-badge {

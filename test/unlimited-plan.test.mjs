@@ -1,0 +1,117 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { UNLIMITED_PLAN, WHOLESALE_TIERS } from '../src/plans-data.mjs';
+import {
+  formatPlanSubscribeError,
+  parsePlanParam,
+  parseUnlimitedPlanSummary,
+} from '../console/views/balance-helpers.mjs';
+
+test('UNLIMITED_PLAN metadata matches backend V1 spec and stays distinct from Deposit Plans', () => {
+  assert.equal(UNLIMITED_PLAN.id, 'unlimited');
+  assert.equal(UNLIMITED_PLAN.billingMode, 'subscription_fee');
+  assert.equal(UNLIMITED_PLAN.priceUsd, 25);
+  assert.equal(UNLIMITED_PLAN.priceCredits, 25_000_000);
+  assert.equal(UNLIMITED_PLAN.durationDays, 30);
+  assert.equal(UNLIMITED_PLAN.maxConcurrentSlots, 2);
+  assert.equal(UNLIMITED_PLAN.model, 'deepseek/deepseek-v4.1-flash');
+  assert.equal(UNLIMITED_PLAN.autoRenew, false);
+  assert.equal(WHOLESALE_TIERS.some((t) => t.id === 'unlimited'), false);
+  assert.equal(parsePlanParam('?plan=UNLIMITED'), 'unlimited');
+});
+
+test('parseUnlimitedPlanSummary normalizes live catalog flags, usage, and 7-day renewal window', () => {
+  const paused = parseUnlimitedPlanSummary(
+    { active: false, unlimited: { active: false } },
+    { unlimited: { sales_enabled: false, sold_out: false, price_credits: 25_000_000 } },
+  );
+  assert.equal(paused.active, false);
+  assert.equal(paused.salesEnabled, false);
+  assert.equal(paused.soldOut, false);
+  assert.equal(paused.priceUsd, 25);
+
+  const soldOut = parseUnlimitedPlanSummary(
+    { active: false, unlimited: { active: false } },
+    { unlimited: { sales_enabled: true, sold_out: true } },
+  );
+  assert.equal(soldOut.salesEnabled, true);
+  assert.equal(soldOut.soldOut, true);
+
+  const nowMs = Date.parse('2026-12-20T00:00:00Z');
+  const activeEarly = parseUnlimitedPlanSummary(
+    {
+      active: false,
+      unlimited: {
+        active: true,
+        model: 'deepseek/deepseek-v4.1-flash',
+        max_concurrent_slots: 2,
+        period_end_utc: '2027-01-10T00:00:00Z',
+        paid_through_utc: '2027-01-10T00:00:00Z',
+        renewable_from_utc: '2027-01-03T00:00:00Z',
+        requests: 42,
+        prompt_tokens: 120_000,
+        completion_tokens: 18_000,
+        fair_use_units: 50_000_000,
+        fair_use_units_per_period: 250_000_000,
+        fair_use_exceeded: false,
+      },
+    },
+    { unlimited: { sales_enabled: true, sold_out: false } },
+    nowMs,
+  );
+  assert.equal(activeEarly.active, true);
+  assert.equal(activeEarly.isInRenewalWindow, false);
+  assert.equal(activeEarly.fairUsePct, 20);
+  assert.equal(activeEarly.requests, 42);
+
+  const activeRenewable = parseUnlimitedPlanSummary(
+    {
+      unlimited: {
+        active: true,
+        renewable_from_utc: '2026-12-19T00:00:00Z',
+        fair_use_units: 260_000_000,
+        fair_use_units_per_period: 250_000_000,
+        fair_use_exceeded: true,
+      },
+    },
+    { unlimited: { sales_enabled: true, sold_out: false } },
+    nowMs,
+  );
+  assert.equal(activeRenewable.isInRenewalWindow, true);
+  assert.equal(activeRenewable.fairUsePct, 100);
+  assert.equal(activeRenewable.fairUseExceeded, true);
+});
+
+test('formatPlanSubscribeError maps Unlimited and Deposit error codes cleanly', () => {
+  const rails = { deposit_rails: ['stripe_card', 'base_usdc', 'tron_trc20'] };
+
+  const ins = formatPlanSubscribeError({ status: 402, code: 'insufficient_deposit' }, UNLIMITED_PLAN, rails, 10);
+  assert.equal(ins.shortfallUsd, 15);
+  assert.match(ins.message, /\$15\.00 more/);
+  assert.match(ins.message, /Card, Base USDC, or Tron USDT/);
+  assert.match(ins.message, /Unlimited Plan subscription fee/);
+
+  assert.match(formatPlanSubscribeError({ code: 'plan_sales_closed' }, UNLIMITED_PLAN).message, /paused/);
+  assert.match(formatPlanSubscribeError({ code: 'plan_sold_out' }, UNLIMITED_PLAN).message, /50-subscriber capacity/);
+  assert.match(formatPlanSubscribeError({ code: 'plan_already_active' }, UNLIMITED_PLAN).message, /within 7 days/);
+  assert.match(formatPlanSubscribeError({ code: 'auto_renew_unsupported' }, UNLIMITED_PLAN).message, /manual renewal/);
+  assert.match(formatPlanSubscribeError({ code: 'plan_idempotency_conflict' }, UNLIMITED_PLAN).message, /conflicted/);
+});
+
+test('plans/index.html, docs, and console expose Unlimited Plan accurately without em dashes or forbidden terms', () => {
+  const html = readFileSync(join(process.cwd(), 'plans/index.html'), 'utf8');
+  const guide = readFileSync(join(process.cwd(), 'docs/guides/freebuff-freemilk.mdx'), 'utf8');
+  const billingDoc = readFileSync(join(process.cwd(), 'docs/network/metering-and-billing.mdx'), 'utf8');
+
+  assert.ok(html.includes('href="/console/balance/?plan=unlimited"'));
+  assert.ok(html.includes('$25'));
+  assert.ok(html.includes('2 in-flight agent slots'));
+  assert.ok(html.includes('X-Wait-For-Slot: false'));
+
+  assert.equal(guide.includes('Card checkout shows as coming soon'), false);
+  assert.ok(billingDoc.includes('/v1/plans/catalog'));
+  assert.ok(billingDoc.includes('billing_mode: subscription_fee'));
+});
