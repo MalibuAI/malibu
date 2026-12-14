@@ -27,6 +27,9 @@ import {
   supportsImageEdits,
 } from '../images-helpers.mjs';
 
+import { dataUrlToBlob, firstStartFrameModel, startFrameProblem, stashStartFrame } from '../start-frame.mjs';
+import { extractVideoModels } from '../videos-helpers.mjs';
+
 export const title = 'Images';
 
 export function mount(root, { navigate, esc, toast, openSignIn }) {
@@ -45,6 +48,8 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
   let running = false;
   let abortCtrl = null;
   let editFiles = [];
+  // A live video model accepts a start frame (GET /v1/models).
+  let animateAvailable = false;
   let maskFile = null;
   let gallery = []; // [{ src, ext, model, size, quality, requestId, revisedPrompt, createdAt }]
   let chargesOpen = false;
@@ -401,11 +406,29 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
           ${item.revisedPrompt ? `<p class="img-revised">${esc(item.revisedPrompt)}</p>` : ''}
           <div class="img-card-actions">
             ${item.requestId ? `<span class="img-mono-hint" title="Request ID">${esc(item.requestId)}</span>` : '<span></span>'}
-            <a class="btn ghost sm" href="${esc(item.src)}" download="${esc(item.filename)}">Download</a>
+            <span class="row" style="margin-top:0;gap:6px;">
+              ${animateAvailable ? `<button type="button" class="btn ghost sm" data-animate-idx="${idx}">Animate in Video Studio</button>` : ''}
+              <a class="btn ghost sm" href="${esc(item.src)}" download="${esc(item.filename)}">Download</a>
+            </span>
           </div>
         </figcaption>
       </figure>
     `).join('');
+
+    galleryEl.querySelectorAll('[data-animate-idx]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const item = gallery[Number(btn.dataset.animateIdx)];
+        const blob = item ? dataUrlToBlob(item.src) : null;
+        const problem = blob ? startFrameProblem(blob) : 'This image cannot be used as a start frame.';
+        if (problem) {
+          toast?.(problem, 'error');
+          return;
+        }
+        btn.disabled = true;
+        await stashStartFrame(blob);
+        navigate('videos');
+      });
+    });
 
     galleryEl.querySelectorAll('[data-open-idx]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -449,6 +472,11 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
       const resp = await listMediaModels();
       if (disposed) return;
       imageModels = extractImageModels(resp);
+      const nextAnimate = Boolean(firstStartFrameModel(extractVideoModels(resp)));
+      if (nextAnimate !== animateAvailable) {
+        animateAvailable = nextAnimate;
+        renderGallery();
+      }
       modelsLoaded = true;
     } catch (err) {
       if (disposed) return;

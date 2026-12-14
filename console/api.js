@@ -1320,7 +1320,32 @@ async function videoRequest(path, { method = 'GET', body, signal, fallback } = {
   return j;
 }
 
-export async function createVideo({ model, prompt, size, seconds, signal } = {}) {
+export async function createVideo({ model, prompt, size, seconds, startFrame, signal } = {}) {
+  if (startFrame) {
+    const form = new FormData();
+    form.append('model', model);
+    form.append('prompt', prompt);
+    if (size) form.append('size', size);
+    if (seconds !== undefined && seconds !== null && seconds !== '') form.append('seconds', String(seconds));
+    form.append('input_reference', startFrame, startFrame.name || 'start-frame');
+    const r = await fetch(`${BASE}/v1/videos`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', ...authHeaders() },
+      body: form,
+      signal,
+    });
+    const j = await readJSON(r);
+    const requestId = r.headers.get('X-Request-ID') || j?.error?.request_id || '';
+    if (!r.ok) {
+      try {
+        throwGatewayError(r, j, 'Video job could not be created.');
+      } catch (err) {
+        err.requestId = requestId;
+        throw err;
+      }
+    }
+    return j;
+  }
   const body = { model, prompt };
   if (size) body.size = size;
   if (seconds !== undefined && seconds !== null && seconds !== '') body.seconds = String(seconds);
