@@ -604,5 +604,12 @@ test('changing the key or signing out drops any bind ticket', async () => {
   const api = await read('console/api.js');
   const fn = api.slice(api.indexOf('export function saveKey(key) {'), api.indexOf('localStorage.setItem(KEY_STORAGE, key);'));
   assert.match(fn, /sessionStorage\.removeItem\('malibu\.earn\.seller_bind'\)/);
+  assert.match(fn, /sessionStorage\.removeItem\('malibu\.earn\.seller_bind_state'\)/);
   assert.equal(bind.SELLER_BIND_TICKET_KEY, 'malibu.earn.seller_bind');
+  assert.equal(bind.SELLER_BIND_STATE_KEY, 'malibu.earn.seller_bind_state');
+  // An in-flight pop-up sign-in is dropped once its saved state is gone.
+  const js = await read('console/views/earn.js');
+  assert.match(js, /if \(saved !== pendingBindState\) \{ pendingBindState = '';/);
+  // An earnings response without total_earned_usdc falls back to available + paid.
+  assert.match(js, /e\.total_earned_usdc != null && Number\.isFinite\(Number\(e\.total_earned_usdc\)\)/);
 });

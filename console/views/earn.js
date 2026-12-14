@@ -370,7 +370,7 @@ export function mount(root, { openSignIn, toast }) {
     offerBusyId: '',
     offerActionError: null, // { offerId, code, message }
     removeTargetId: '',
-    earnings: { available_usdc: 0, paid_usdc: 0, total_earned_usdc: 0, recent_requests: 0, today_earned_usd: 0, today_cap_usd: 25, today_cap_unlimited: false, feed: [] },
+    earnings: { available_usdc: 0, paid_usdc: 0, total_earned_usdc: null, recent_requests: 0, today_earned_usd: 0, today_cap_usd: 25, today_cap_unlimited: false, feed: [] },
     payouts: { available_usdc: 0, in_flight_usdc: 0, paid_usdc: 0, history: [] },
     earningsNotOpen: false,
     paidCount: null,
@@ -687,6 +687,10 @@ export function mount(root, { openSignIn, toast }) {
     const msg = ev?.data;
     // Only the sign-in this tab started; anything else is ignored.
     if (!msg || msg.type !== 'seller_bind' || !pendingBindState || msg.state !== pendingBindState) return;
+    // A key change or sign-out since the sign-in started cancels it.
+    let saved = '';
+    try { saved = sessionStorage.getItem(SELLER_BIND_STATE_KEY) || ''; } catch { saved = ''; }
+    if (saved !== pendingBindState) { pendingBindState = ''; stopSignInTimer(); state.bindStep = 'idle'; render(); return; }
     pendingBindState = '';
     stopSignInTimer();
     try { sessionStorage.removeItem(SELLER_BIND_STATE_KEY); } catch { /* noop */ }
@@ -1340,7 +1344,8 @@ export function mount(root, { openSignIn, toast }) {
     const summary = summarizeOffers(state.offers);
     const e = state.earnings;
     const p = state.payouts;
-    const totalEarned = Number.isFinite(Number(e.total_earned_usdc))
+    // An older earnings response has no total: fall back to available + paid.
+    const totalEarned = e.total_earned_usdc != null && Number.isFinite(Number(e.total_earned_usdc))
       ? Number(e.total_earned_usdc)
       : Number(e.available_usdc || 0) + Number(e.paid_usdc || 0);
     const capText = dailyCapText(e, formatUSD);
@@ -1670,7 +1675,7 @@ export function mount(root, { openSignIn, toast }) {
       const en = state.earnings;
       en.recent_requests = Math.min(50, en.recent_requests + 1);
       en.available_usdc = Number((en.available_usdc + earned).toFixed(4));
-      en.total_earned_usdc = Number((en.total_earned_usdc + earned).toFixed(4));
+      en.total_earned_usdc = Number(((Number(en.total_earned_usdc) || 0) + earned).toFixed(4));
       en.today_earned_usd = Number((en.today_earned_usd + earned).toFixed(4));
       state.payouts.available_usdc = en.available_usdc;
       en.feed = [{
