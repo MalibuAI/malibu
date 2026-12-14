@@ -1063,7 +1063,7 @@ async function fetchChatCompletions({ headers, body, signal }) {
 
 /**
  * Stream a chat completion.
- * Yields { type: 'delta', text }, { type: 'tool_delta', toolCalls },
+ * Yields { type: 'reasoning', text }, { type: 'delta', text }, { type: 'tool_delta', toolCalls },
  * then { type: 'done', content, usage, meta, toolCalls, finishReason }.
  */
 export async function* chatStream({
@@ -1128,6 +1128,10 @@ export async function* chatStream({
           const choice = obj?.choices?.[0];
           const delta = choice?.delta;
           if (choice?.finish_reason) finishReason = choice.finish_reason;
+          const reasoningText = delta?.reasoning_content ?? delta?.reasoning;
+          if (typeof reasoningText === 'string' && reasoningText.length > 0) {
+            yield { type: 'reasoning', text: reasoningText };
+          }
           if (delta?.content) {
             const visibleText = thinkingFilter ? thinkingFilter.push(delta.content) : delta.content;
             if (visibleText) {
@@ -1157,10 +1161,10 @@ export async function* chatStream({
       throw new DOMException('Aborted', 'AbortError');
     }
     const { value, done } = await reader.read();
-    if (value) buf += decoder.decode(value, { stream: !done });
+    if (value) buf = (buf + decoder.decode(value, { stream: !done })).replace(/\r\n/g, '\n');
     yield* parseSSEBuffer();
     if (done) {
-      buf += decoder.decode();
+      buf = (buf + decoder.decode()).replace(/\r\n/g, '\n');
       if (buf.trim()) buf += '\n\n';
       yield* parseSSEBuffer();
       break;

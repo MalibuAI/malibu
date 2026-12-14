@@ -220,7 +220,8 @@ export function renderInstantTryHtml(catalog = [], { variant = 'article' } = {})
         const statusSuffix = isHero
           ? ''
           : (m.status === 'live' ? ' (Live pool)' : (m.status === 'busy' ? ' (Slots busy)' : ''));
-        return `<option value="${attrEscape(m.id)}"${idx === 0 ? ' selected' : ''}>${escapeHtml(`${m.name}${statusSuffix}`)}</option>`;
+        const effortAttr = m.reasoningEffort ? ` data-reasoning-effort="${attrEscape(m.reasoningEffort)}"` : '';
+        return `<option value="${attrEscape(m.id)}"${effortAttr}${idx === 0 ? ' selected' : ''}>${escapeHtml(`${m.name}${statusSuffix}`)}</option>`;
       })
       .join('')
     : '<option value="" disabled selected>No live demo models right now</option>';

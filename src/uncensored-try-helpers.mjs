@@ -3,6 +3,24 @@ const MAX_HISTORY_TURNS = 6;
 const MAX_PROMPT_CHARS = 2000;
 
 /**
+ * Picks the lowest-latency reasoning_effort supported by a demo pool model
+ * ('none' when available, else 'low') so instant-try replies stream immediately.
+ */
+export function pickDemoReasoningEffort(item) {
+  const raw = item?.liveCaps?.supportedReasoningEfforts
+    ?? item?.capabilities?.supported_reasoning_efforts
+    ?? item?.capabilities?.reasoning_efforts;
+  if (!Array.isArray(raw) || raw.length === 0) return '';
+  const efforts = raw
+    .filter((e) => typeof e === 'string')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  if (efforts.includes('none')) return 'none';
+  if (efforts.includes('low')) return 'low';
+  return '';
+}
+
+/**
  * Selects non-TEE Apple Silicon pool uncensored models using an explicit
  * whitelist (`source === 'apple_silicon'`). Excludes truthy `item.tee`, `-tee`,
  * `router`, unknown-source, and `'off'` items, and returns `[]` when no
@@ -26,6 +44,7 @@ export function selectDemoPoolModels(catalog = []) {
       id,
       name,
       status: item.status || 'listed',
+      reasoningEffort: pickDemoReasoningEffort(item),
     });
   }
 
@@ -176,11 +195,22 @@ export function initUncensoredTry({
     continueEl.href = selected ? `/console/?model=${encodeURIComponent(selected)}` : '/console/';
   };
 
+  const selectedReasoningEffort = () => {
+    const selected = String(modelEl.value || '').trim();
+    const options = modelEl.options ? [...modelEl.options] : [];
+    const opt = options.find((o) => String(o?.value || '').trim() === selected) || null;
+    return String(opt?.dataset?.reasoningEffort || opt?.getAttribute?.('data-reasoning-effort') || '').trim().toLowerCase();
+  };
+
   if ((!modelEl.options || modelEl.options.length === 0) && Array.isArray(catalog) && catalog.length > 0) {
     for (const m of selectDemoPoolModels(catalog)) {
       const opt = doc.createElement('option');
       opt.value = m.id;
       opt.textContent = m.name;
+      if (m.reasoningEffort) {
+        if (opt.dataset) opt.dataset.reasoningEffort = m.reasoningEffort;
+        opt.setAttribute?.('data-reasoning-effort', m.reasoningEffort);
+      }
       modelEl.appendChild(opt);
     }
   }
@@ -279,6 +309,8 @@ export function initUncensoredTry({
       const priorTurns = history.slice(-(MAX_HISTORY_TURNS * 2));
       const messages = [...priorTurns, { role: 'user', content: prompt }];
 
+      const reasoningEffort = selectedReasoningEffort();
+      let sawReasoning = false;
       setStatus(keyPresent ? 'Streaming with your confirmed API key...' : 'Starting zero-signup demo session...');
 
       for await (const ev of streamFn({
@@ -286,8 +318,18 @@ export function initUncensoredTry({
         messages,
         maxTokens: 768,
         signal: controller.signal,
+        ...(reasoningEffort ? { reasoningEffort } : {}),
       })) {
-        if (ev.type === 'delta' && ev.text) {
+        if (ev.type === 'reasoning' && ev.text) {
+          if (firstTokenAt === null && !sawReasoning) {
+            sawReasoning = true;
+            setStatus('Thinking...');
+            if (!assembled) {
+              assistantBody.textContent = 'Thinking...';
+              logEl.scrollTop = logEl.scrollHeight;
+            }
+          }
+        } else if (ev.type === 'delta' && ev.text) {
           if (firstTokenAt === null) {
             firstTokenAt = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
             setStatus('Streaming response...');
