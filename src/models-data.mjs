@@ -1195,7 +1195,7 @@ function factRows(item) {
     }
   }
   html += `<dt>List</dt><dd>${escapeHtml(listPriceText(item.price, item))}</dd>`;
-  html += `<dt>Quota</dt><dd class="model-free">${escapeHtml(item.source === 'apple_silicon' ? '1M/day on Mac pool' : 'Pay-as-you-go API rate')}</dd>`;
+  html += `<dt>Quota</dt><dd class="model-free">${escapeHtml(item.source === 'apple_silicon' ? '1M/day on Community pool (eligible accounts)' : 'Pay-as-you-go API rate')}</dd>`;
   return html;
 }
 
@@ -1431,7 +1431,7 @@ export function renderModelCards(routability, rateCard, routerStats = null, live
         : '')
       + (typeof telemetryStrip === 'function' ? `<dt>24h speed</dt><dd>${telemetryStrip(item, 'model-card-telemetry')}</dd>` : '')
       + `<dt>List price</dt><dd>${cardPriceHtml}</dd>`
-      + `<dt>Quota tier</dt><dd class="model-free">${escapeHtml(item.source === 'apple_silicon' ? '1M/day on Mac pool (Wallet or GitHub)' : 'Pay-as-you-go API rate')}</dd>`
+      + `<dt>Quota tier</dt><dd class="model-free">${escapeHtml(item.source === 'apple_silicon' ? '1M/day on Community pool (GitHub, wallet, email key, or $1+ deposit)' : 'Pay-as-you-go API rate')}</dd>`
       + `<dt>Capabilities</dt><dd>${renderPublicCapabilityBadgesHtml(item, { detailed: true })}</dd>`
       + '</dl>'
       + detailsHtml

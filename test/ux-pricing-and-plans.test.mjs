@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
@@ -196,8 +196,17 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
 
   const homeRouterJs = read('src/home-router.mjs');
   assert.match(homeRouterJs, /if \(typeof document !== 'undefined' && document\.querySelector\('\[data-app-tour\]'\)\) \{\s*initAppTour\(\);\s*\}/);
-  assert.doesNotMatch(read('host/index.html'), /\/#app-tour|\/#host/);
-  assert.doesNotMatch(read('models/index.html'), /\/#app-tour|\/#host/);
+  // Confirm zero remaining references to removed /#app-tour or /#host anchors across public HTML/docs/blog/console/src.
+  const scanRoots = ['index.html', 'host', 'models', 'plans', 'vs', 'docs', 'blog', 'console', 'src'];
+  const collectFiles = (entry) => {
+    const abs = join(ROOT, entry);
+    const st = statSync(abs);
+    if (st.isFile()) return /\.(html|mdx?|js|mjs)$/i.test(entry) ? [entry] : [];
+    return readdirSync(abs).flatMap((child) => collectFiles(join(entry, child)));
+  };
+  for (const rel of scanRoots.flatMap(collectFiles)) {
+    assert.doesNotMatch(read(rel), /\/#app-tour|\/#host|href="#(?:app-tour|host)"/i, `Stale anchor in ${rel}`);
+  }
 
   const modelsHtml = read('models/index.html');
   assert.match(modelsHtml, /data-dir-filter="discounted"/);
