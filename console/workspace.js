@@ -12,6 +12,7 @@ import * as flop from './views/flop.js';
 import * as earn from './views/earn.js';
 import * as images from './views/images.js';
 import * as videos from './views/videos.js';
+import { GROUPS, groupOf, railTarget } from './workspace-groups.mjs';
 
 const VIEWS = {
   dashboard,
@@ -43,6 +44,7 @@ export function createWorkspace({
   workspacePaneEl,
   workspaceContentEl,
   workspaceTitleEl,
+  workspaceTabsEl,
   closeBtnEl,
   railEl,
   toast,
@@ -54,12 +56,34 @@ export function createWorkspace({
 }) {
   let activeView = null;
   let cleanup = null;
+  const lastTab = {};
 
   function setRailActive(viewId) {
-    const effective = viewId || 'chat';
+    const effective = railTarget(viewId);
     railEl?.querySelectorAll('[data-workspace]').forEach((item) => {
-      item.classList.toggle('active', item.dataset.workspace === effective);
+      if (item.hasAttribute('data-rail-nav-ignore')) return;
+      const on = item.dataset.workspace === effective;
+      item.classList.toggle('active', on);
+      if (on) item.setAttribute('aria-current', 'page');
+      else item.removeAttribute('aria-current');
     });
+  }
+
+  function renderTabs(viewId) {
+    if (!workspaceTabsEl) return;
+    const groupId = groupOf(viewId);
+    if (!groupId) {
+      workspaceTabsEl.hidden = true;
+      workspaceTabsEl.innerHTML = '';
+      return;
+    }
+    const current = viewId === 'referrals' ? 'affiliates' : viewId;
+    workspaceTabsEl.setAttribute('aria-label', GROUPS[groupId].title);
+    workspaceTabsEl.innerHTML = GROUPS[groupId].tabs.map(([id, label]) => {
+      const on = id === current;
+      return `<button type="button" class="ws-tab${on ? ' active' : ''}" data-ws-tab="${esc(id)}"${on ? ' aria-current="page"' : ''}>${esc(label)}</button>`;
+    }).join('');
+    workspaceTabsEl.hidden = false;
   }
 
   function updateUrl(viewId) {
@@ -85,6 +109,7 @@ export function createWorkspace({
     activeView = null;
     panelEl?.classList.remove('workspace-open');
     workspaceContentEl.innerHTML = '';
+    renderTabs(null);
     setRailActive('chat');
     updateUrl('chat');
   }
@@ -94,8 +119,14 @@ export function createWorkspace({
       close();
       return;
     }
+    if (!VIEWS[viewId] && GROUPS[viewId]) {
+      open(lastTab[viewId] || GROUPS[viewId].tabs[0][0]);
+      return;
+    }
     const mod = VIEWS[viewId];
     if (!mod) return;
+    const groupId = groupOf(viewId);
+    if (groupId) lastTab[groupId] = viewId;
 
     if (cleanup) {
       cleanup();
@@ -104,8 +135,9 @@ export function createWorkspace({
 
     activeView = viewId;
     panelEl?.classList.add('workspace-open');
-    workspaceTitleEl.textContent = mod.title || viewId;
+    workspaceTitleEl.textContent = groupId ? GROUPS[groupId].title : (mod.title || viewId);
     workspaceContentEl.innerHTML = '';
+    renderTabs(viewId);
     setRailActive(viewId);
     updateUrl(viewId);
 
@@ -130,6 +162,11 @@ export function createWorkspace({
 
   closeBtnEl?.addEventListener('click', () => close());
 
+  workspaceTabsEl?.addEventListener('click', (e) => {
+    const tab = e.target.closest('[data-ws-tab]');
+    if (tab && tab.dataset.wsTab !== activeView) open(tab.dataset.wsTab);
+  });
+
   railEl?.querySelectorAll('[data-workspace]').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.preventDefault();
@@ -152,7 +189,7 @@ export function createWorkspace({
     || params.has('demo')
     || params.get('embed') === '1';
 
-  if (viewParam && VIEWS[viewParam]) open(viewParam);
+  if (viewParam && (VIEWS[viewParam] || GROUPS[viewParam])) open(viewParam);
   else if (wantsChat) close();
   else if (params.has('plan')) open('balance');
   else open('dashboard');

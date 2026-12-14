@@ -218,6 +218,7 @@ function ensureStyles() {
 .earn-label{display:block;font-size:14px;font-weight:500;margin-bottom:8px}
 .earn-help{font-size:13px;line-height:1.5;color:var(--e-w72);margin:6px 0 0}
 .earn-input,.earn-select{width:100%;min-height:46px;padding:10px 14px;border-radius:12px;border:1px solid var(--e-w18);background:var(--e-bg);color:var(--e-w);font-size:14px;box-sizing:border-box}
+.earn-select{color-scheme:dark}.earn-select option,.earn-select optgroup{background-color:#0C3A45;color:#FAFBFF}.earn-select option:disabled{color:#8FA6AD}
 .earn-shell :focus-visible{outline:2px solid var(--e-coral);outline-offset:1px}
 .earn-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .earn-row>.earn-input{flex:1;min-width:0}

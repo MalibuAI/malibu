@@ -1,6 +1,7 @@
 /* Malibu SEO & AI-Search Pillar Hub Styles (scoped to .seo-main) */
 
 .seo-main {
+  color-scheme: dark;
   position: relative;
   min-height: 70vh;
   background: var(--ocean-night, #143A45);
@@ -466,7 +467,15 @@
   background: rgba(8, 24, 30, 0.92);
   color: var(--ice-white, #FAFBFF);
   font: inherit;
+  color-scheme: dark;
 }
+
+/* Native <select> popups (#295): keep the option list dark on Windows browsers. */
+.seo-main select option,
+.seo-main select optgroup,
+.seo-try-select option,
+.seo-try-select optgroup { background-color: #0C3A45; color: #FAFBFF; }
+.seo-try-select option:disabled { background-color: #0C3A45; color: #8FA6AD; }
 
 .seo-try-select:focus-visible,
 .seo-try-input:focus-visible,
