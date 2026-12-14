@@ -164,6 +164,7 @@ test('sanitizeVerifyBundle drops malformed receipts alone and rejects bad bundle
   // Private terms are checked inside nested checks too, and across underscores.
   const nested = sign(kp, payloadFor('glm-5.3-uncensored', { checks: { ...payloadFor('x').checks, assay_purity: 'ACME_POOL' } }));
   assert.equal((await sanitizeVerifyBundle(bundleWith(kp, { 'glm-5.3-uncensored': [nested] }), { forbidden: ['acme'] })).receipts.length, 0);
+  assert.equal((await sanitizeVerifyBundle(bundleWith(kp, { 'glm-5.3-uncensored': [nested] }), { forbidden: ['acme pool'] })).receipts.length, 0);
   const venice = sign(kp, payloadFor('glm-5.3-uncensored', { route_type: 'VENICE_POOL' }));
   assert.equal((await sanitizeVerifyBundle(bundleWith(kp, { 'glm-5.3-uncensored': [venice] }), { excludedRe: DOCS_EXCLUDED_TERM })).receipts.length, 0);
 
@@ -175,7 +176,10 @@ test('sanitizeVerifyBundle drops malformed receipts alone and rejects bad bundle
   await assert.rejects(() => sanitizeVerifyBundle({ ...base(), schema_version: 'malibu-verify-bundle/v0' }));
   const badSlug = base();
   badSlug.services[0].service_slug = 'Vendor/Model';
-  await assert.rejects(() => sanitizeVerifyBundle(badSlug));
+  await assert.rejects(() => sanitizeVerifyBundle(badSlug), /every service row was malformed/);
+  const oneBad = bundleWith(kp, { 'glm-5.3-uncensored': [good], 'kimi-k3': [] });
+  oneBad.services[1].service_slug = 'Vendor/Model';
+  assert.deepEqual((await sanitizeVerifyBundle(oneBad)).services.map((s) => s.service_slug), ['glm-5.3-uncensored']);
   const excluded = base();
   excluded.services[0].service_slug = 'venice-x';
   excluded.services[0].model_family = 'venice-x';
@@ -278,10 +282,13 @@ test('presentation helpers render the issue chip set and deep links', async () =
   ]);
   const pass = { issued_at: 1, payload: { expires_at: NOW + 1, verdict: 'PASS', checks: { kbf_passed: true } } };
   const fail = { issued_at: 2, payload: { expires_at: NOW + 1, verdict: 'FAIL', checks: { kbf_passed: false } } };
-  assert.equal(serviceSummary({ status: 'VERIFIED', receipts: [pass] }, { now: NOW, genuine: () => true }).label, 'KBF Verified');
-  assert.equal(serviceSummary({ status: 'VERIFIED', receipts: [pass] }, { now: NOW }).state, 'unverified', 'nothing genuine, nothing green');
-  assert.equal(serviceSummary({ status: 'VERIFIED', receipts: [pass, fail] }, { now: NOW, genuine: () => true }).state, 'quarantined', 'newest signed verdict wins over status');
-  assert.deepEqual(candidateSlugs('minimax/h3/text-to-video'), ['h3-text-to-video', 'minimax-h3-text-to-video']);
+  pass.payload.service_slug = 'x';
+  fail.payload.service_slug = 'x';
+  assert.equal(serviceSummary({ service_slug: 'x', status: 'VERIFIED', receipts: [pass] }, { now: NOW, genuine: () => true }).label, 'KBF Verified');
+  assert.equal(serviceSummary({ service_slug: 'y', status: 'VERIFIED', receipts: [pass] }, { now: NOW, genuine: () => true }).state, 'unverified', 'a receipt for another model never counts');
+  assert.equal(serviceSummary({ service_slug: 'x', status: 'VERIFIED', receipts: [pass] }, { now: NOW }).state, 'unverified', 'nothing genuine, nothing green');
+  assert.equal(serviceSummary({ service_slug: 'x', status: 'VERIFIED', receipts: [pass, fail] }, { now: NOW, genuine: () => true }).state, 'quarantined', 'newest signed verdict wins over status');
+  assert.deepEqual(candidateSlugs('minimax/h3/text-to-video'), ['minimax-h3-text-to-video', 'h3-text-to-video']);
   assert.equal(verifyUrlFor('Kimi-K3.1-Pro-Uncensored'), 'https://malibu.tech/verify/#kimi-k3.1-pro-uncensored');
   const kp = keypair();
   const one = filterBundle(await sanitizeVerifyBundle(bundleWith(kp, { a1: [], b2: [] })), 'b2');

@@ -51,7 +51,8 @@ export function verifyUrlFor(slug) {
 export function candidateSlugs(id) {
   const raw = String(id || '').trim().toLowerCase();
   const bare = raw.includes('/') ? raw.split('/').slice(1).join('/') : raw;
-  const forms = [bare.replace(/[^a-z0-9.-]+/g, '-'), raw.replace(/\//g, '-'), bare.replace(/\//g, '-')];
+  // The relay's own form (slashes to dashes) first, so `x/foo` never matches another vendor's `foo`.
+  const forms = [raw.replace(/\//g, '-'), bare.replace(/[^a-z0-9.-]+/g, '-'), bare.replace(/\//g, '-')];
   return [...new Set(forms.map(normalizeSlug).filter(Boolean))];
 }
 
@@ -84,7 +85,8 @@ function makeTextGuard(forbidden, excludedRe) {
     }
     if (typeof value !== 'string') return;
     const v = value.toLowerCase();
-    for (const t of terms) need(!v.includes(t), `forbidden term at ${where}`);
+    const spaced = v.replace(/_/g, ' ');
+    for (const t of terms) need(!v.includes(t) && !spaced.includes(t.replace(/_/g, ' ')), `forbidden term at ${where}`);
     // Enum values join words with underscores, which \b treats as word characters.
     if (excludedRe) need(!excludedRe.test(value) && !excludedRe.test(value.replace(/_/g, ' ')), `excluded term at ${where}`);
   };
@@ -100,7 +102,7 @@ function checkPayload(p, where, guard) {
   for (const k of ['receipt_type', 'modality', 'route_type', 'trigger', 'verdict']) {
     if (p[k] !== undefined) need(typeof p[k] === 'string' && ENUM_RE.test(p[k]), `${where}.payload.${k} invalid`);
   }
-  if (p.key_version !== undefined) need(typeof p.key_version === 'string' && SLUG_RE.test(p.key_version.toLowerCase()), `${where}.payload.key_version invalid`);
+  if (p.key_version !== undefined) need(typeof p.key_version === 'string' && /^[\x20-\x7e]*$/.test(p.key_version) && SLUG_RE.test(p.key_version.toLowerCase()), `${where}.payload.key_version invalid`);
   need(p.violation_code === null || p.violation_code === undefined || (typeof p.violation_code === 'string' && ENUM_RE.test(p.violation_code)), `${where}.payload.violation_code invalid`);
   need(typeof p.pool_label === 'string' && LABEL_RE.test(p.pool_label), `${where}.payload.pool_label invalid`);
   need(typeof p.route_fingerprint === 'string' && HEX_RE.test(p.route_fingerprint), `${where}.payload.route_fingerprint invalid`);
@@ -129,6 +131,29 @@ function checkReceipt(rc, where, guard) {
   return out;
 }
 
+function serviceRow(svc, where, guard) {
+  const row = pick(svc, ['service_slug', 'model_family', 'status', 'verified_routes', 'failing_routes', 'unverified_routes'], where);
+  need(normalizeSlug(row.service_slug) === row.service_slug, `${where}.service_slug invalid`);
+  need(normalizeSlug(row.model_family) === row.model_family, `${where}.model_family invalid`);
+  need(SERVICE_STATUSES.has(row.status), `${where}.status invalid`);
+  for (const k of ['verified_routes', 'failing_routes', 'unverified_routes']) need(isCount(row[k]), `${where}.${k} invalid`);
+  for (const k of ['service_slug', 'model_family']) guard(row[k], `${where}.${k}`);
+  return row;
+}
+
+async function finishRow(row, svc, where, guard, subtle, dropped) {
+  row.receipts = (await keepValid(svc.receipts, `${where}.receipts`, guard, subtle, dropped)).filter((r) => {
+    if (r.payload.service_slug === row.service_slug) return true;
+    dropped.add(r.receipt_id);
+    return false;
+  });
+  // Status is unsigned: never leave a service green without a published PASS receipt.
+  if ((row.status === 'VERIFIED' || row.status === 'DEGRADED') && !row.receipts.some((r) => r.payload.verdict === 'PASS')) {
+    row.status = 'UNVERIFIED';
+  }
+  return row;
+}
+
 /**
  * Rebuilds a bundle from allowlisted keys and validates every value by shape.
  * Throws on anything unexpected; signed payloads are kept byte-identical so
@@ -150,25 +175,19 @@ export async function sanitizeVerifyBundle(bundle, { excludedRe = null, forbidde
   need(typeof bundle.generated_at === 'string' && ISO_RE.test(bundle.generated_at), 'generated_at invalid');
 
   const dropped = new Set();
-  const services = await Promise.all((Array.isArray(bundle.services) ? bundle.services : []).map(async (svc, i) => {
+  const rawServices = Array.isArray(bundle.services) ? bundle.services : [];
+  const services = (await Promise.all(rawServices.map(async (svc, i) => {
     const where = `services[${i}]`;
-    const row = pick(svc, ['service_slug', 'model_family', 'status', 'verified_routes', 'failing_routes', 'unverified_routes'], where);
-    need(normalizeSlug(row.service_slug) === row.service_slug, `${where}.service_slug invalid`);
-    need(normalizeSlug(row.model_family) === row.model_family, `${where}.model_family invalid`);
-    need(SERVICE_STATUSES.has(row.status), `${where}.status invalid`);
-    for (const k of ['verified_routes', 'failing_routes', 'unverified_routes']) need(isCount(row[k]), `${where}.${k} invalid`);
-    for (const k of ['service_slug', 'model_family']) guard(row[k], `${where}.${k}`);
-    row.receipts = (await keepValid(svc.receipts, `${where}.receipts`, guard, subtle, dropped)).filter((r) => {
-      if (r.payload.service_slug === row.service_slug) return true;
-      dropped.add(r.receipt_id);
-      return false;
-    });
-    // Status is unsigned: never leave a service green without a published PASS receipt.
-    if ((row.status === 'VERIFIED' || row.status === 'DEGRADED') && !row.receipts.some((r) => r.payload.verdict === 'PASS')) {
-      row.status = 'UNVERIFIED';
+    let row;
+    try {
+      row = serviceRow(svc, where, guard);
+    } catch (err) {
+      if (!(err instanceof BundleRejected)) throw err;
+      return null; // one bad row is dropped on its own
     }
-    return row;
-  }));
+    return finishRow(row, svc, where, guard, subtle, dropped);
+  }))).filter(Boolean);
+  need(!rawServices.length || services.length > 0, 'every service row was malformed');
 
   let receipts = (await keepValid(bundle.receipts, 'receipts', guard, subtle, dropped)).filter((r) => !dropped.has(r.receipt_id));
   // The router.json copy lists each receipt once, under services[] only.
@@ -381,7 +400,7 @@ const STATUS_TEXT = {
 export function serviceSummary(svc, { now = Date.now(), genuine = () => false } = {}) {
   const none = { label: 'No receipt', tone: 'muted', checkedAt: null, expiresAt: null, latest: null, state: 'unverified' };
   if (!svc) return none;
-  const latest = [...(svc.receipts || [])].filter(genuine).sort((a, b) => (b.issued_at || 0) - (a.issued_at || 0))[0] || null;
+  const latest = [...(svc.receipts || [])].filter((r) => r?.payload?.service_slug === svc.service_slug && genuine(r)).sort((a, b) => (b.issued_at || 0) - (a.issued_at || 0))[0] || null;
   if (!latest) {
     return { ...none, label: svc.status === 'QUARANTINED' ? STATUS_TEXT.QUARANTINED : 'No verified receipt', tone: svc.status === 'QUARANTINED' ? 'fail' : 'muted', state: svc.status === 'QUARANTINED' ? 'quarantined' : 'unverified' };
   }
@@ -393,6 +412,7 @@ export function serviceSummary(svc, { now = Date.now(), genuine = () => false } 
   else if (expired) state = 'expired';
   else if (svc.status === 'VERIFIED') state = 'verified';
   else if (svc.status === 'DEGRADED') state = 'degraded';
+  else if (svc.status === 'QUARANTINED') state = 'quarantined';
   else state = 'unverified';
   const view = {
     verified: ['KBF Verified', 'pass'],
