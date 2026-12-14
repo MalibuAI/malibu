@@ -289,6 +289,7 @@ const ROUTER_CANONICAL_ALIASES = Object.freeze({
   'deepseek-v4-1-flash': { canonicalSlug: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash' },
   'deepseek/deepseek-v4.1-flash-1214': { canonicalSlug: 'deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash 1214' },
   'deepseek-v4.1-flash-1214': { canonicalSlug: 'deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash 1214' },
+  'deepseek-v4-1-flash-1214': { canonicalSlug: 'deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash 1214' },
   'deepseek/deepseek-v4-pro-0813': { canonicalSlug: 'deepseek-v4-pro-0813', name: 'DeepSeek V4 Pro 0813' },
   'deepseek/deepseek-v4-flash': { canonicalSlug: 'deepseek-v4-flash', name: 'DeepSeek V4 Flash' },
   'deepseek-ai/deepseek-v4-flash-0731': { canonicalSlug: 'deepseek-v4-flash', name: 'DeepSeek V4 Flash' },
