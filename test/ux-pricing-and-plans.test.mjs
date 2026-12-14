@@ -5,7 +5,8 @@ import test from 'node:test';
 
 import { canonicalCatalogId, renderModelCards } from '../src/models-data.mjs';
 import { buildModelFaqs, renderModelPageHtml } from '../scripts/build-seo-models.mjs';
-import { resolvePriceComparison } from '../src/pricing-benchmarks.mjs';
+import { WHOLESALE_MODELS } from '../src/plans-data.mjs';
+import { OFFICIAL_MODEL_BENCHMARKS, resolvePriceComparison } from '../src/pricing-benchmarks.mjs';
 import {
   formatFlashTierSummary,
   renderPlanIncludedRowsHtml,
@@ -194,6 +195,19 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   assert.match(modelsHtml, />vs Reference</);
   assert.match(modelsHtml, /Card \(Soon\)/);
   assert.doesNotMatch(modelsHtml, /Local Mac App &amp; Node|Download Malibu for Mac|Smallest Mac memory/);
+
+  // Guard hardcoded headline discount figures in models/index.html against canonical benchmarks & plans data.
+  const flashBench = OFFICIAL_MODEL_BENCHMARKS['deepseek-v4.1-flash'];
+  const flashPlan = WHOLESALE_MODELS.find((m) => m.apiId === 'deepseek-v4.1-flash');
+  const flashCmp = resolvePriceComparison(
+    'deepseek/deepseek-v4.1-flash',
+    { prompt: `$${flashPlan.payg.in.toFixed(3)}`, completion: `$${flashPlan.payg.out.toFixed(3)}` },
+    canonicalCatalogId,
+  );
+  const inOffPct = Math.round(((flashBench.in - flashPlan.t2.in) / flashBench.in) * 100);
+  const outOffPct = Math.round(((flashBench.out - flashPlan.t2.out) / flashBench.out) * 100);
+  assert.ok(modelsHtml.includes(`Up to ${flashCmp.discountPct}% off official`));
+  assert.ok(modelsHtml.includes(`$${flashPlan.t2.in.toFixed(3)}/$${flashPlan.t2.out.toFixed(3)} (-${inOffPct}% in / -${outOffPct}% out vs official)`));
 
   // Verify SEO model page rendering guards against NaN and keeps -tee SKUs isolated.
   const shell = read('models/detail/index.html');

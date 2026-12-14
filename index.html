@@ -488,7 +488,7 @@ OPENAI_API_KEY=$MALIBU_API_KEY</code></pre>
             <div class="topo-node topo-node--local" data-topo-node="market">
               <div class="topo-node-tag">Supply side</div>
               <h3>API Key Sellers</h3>
-              <p>Verified lab keys and surplus cloud quota priced 50% to 95% of buyer list rate.</p>
+              <p>Lab and cloud quota keys listed by sellers in Console Earn.</p>
             </div>
           </div>
 
@@ -500,7 +500,7 @@ OPENAI_API_KEY=$MALIBU_API_KEY</code></pre>
             <div class="topo-node-tag">Control plane</div>
             <h3>Malibu AI Router</h3>
             <ul>
-              <li>Picks lowest verified seller or TEE enclave route</li>
+              <li>Routes across TEE enclaves, open pool, or seller keys</li>
               <li>Shifts traffic automatically on rate limits or errors</li>
               <li>Meters tokens &amp; binds Ed25519 receipt</li>
             </ul>
@@ -550,8 +550,8 @@ OPENAI_API_KEY=$MALIBU_API_KEY</code></pre>
             </tr>
             <tr>
               <th scope="row">API Key Market &amp; discounted frontier routes</th>
-              <td>Encrypted seller API keys routed by Malibu</td>
-              <td>Processed over TLS by the selected commercial lab or cloud endpoint under seller offer rules</td>
+              <td>Seller API keys configured in Console Earn</td>
+              <td>Processed over TLS by the selected commercial lab or cloud endpoint</td>
               <td>Best for cutting Claude, GPT, Gemini, and DeepSeek bills with automatic failover. <a href="/models/">Compare discounts &rarr;</a></td>
             </tr>
             <tr>
@@ -572,7 +572,7 @@ OPENAI_API_KEY=$MALIBU_API_KEY</code></pre>
       <div class="sellers-head">
         <div>
           <h2>Sell surplus API keys. Earn Base USDC.</h2>
-          <p class="home-strip-lead" style="margin-bottom: 0;">Turn unused cloud credits or direct lab API keys into Base USDC revenue. Set your own payout percentage from 50% to 95% of buyer list price; lower offers win more routed traffic.</p>
+          <p class="home-strip-lead" style="margin-bottom: 0;">Turn unused cloud credits or direct lab API keys into Base USDC revenue in <a href="/console/earn/">Console Earn</a>.</p>
         </div>
         <div class="sellers-actions">
           <a href="/console/earn/" class="home-btn home-btn-primary">Start selling in Console →</a>
@@ -583,18 +583,18 @@ OPENAI_API_KEY=$MALIBU_API_KEY</code></pre>
       <div class="sellers-grid">
         <article class="sellers-card">
           <span class="sellers-step-num">01 · Connect key</span>
-          <h3>Lab or surplus cloud quota</h3>
-          <p>Paste a direct lab key or surplus cloud API quota. Malibu validates active model access on connect and stores your key encrypted in its key vault.</p>
+          <h3>Lab or cloud quota</h3>
+          <p>Paste a lab key or cloud credit account in Console Earn and review supported models before listing.</p>
         </article>
         <article class="sellers-card">
           <span class="sellers-step-num">02 · Set your price</span>
-          <h3>50% to 95% of buyer price</h3>
-          <p>Pick your payout percentage per model. Lower-priced offers rank ahead of higher ones on the router, so you control the tradeoff between volume and margin.</p>
+          <h3>Choose your payout share</h3>
+          <p>Set your payout percentage per model against Malibu's live rate card and adjust margin anytime.</p>
         </article>
         <article class="sellers-card">
           <span class="sellers-step-num">03 · Automatic failover</span>
           <h3>Rate-limit safe routing</h3>
-          <p>When your key hits a quota or rate limit, the router shifts buyer requests to other sellers immediately and retries health checks until your key recovers.</p>
+          <p>Buyer requests fail over to healthy routes when an endpoint hits quotas or rate limits.</p>
         </article>
         <article class="sellers-card">
           <span class="sellers-step-num">04 · Earn Base USDC</span>
@@ -642,16 +642,16 @@ OPENAI_API_KEY=$MALIBU_API_KEY</code></pre>
 
         <aside id="plans-slab" class="host-slab">
           <h2>Cut your token bill up to 95%.</h2>
-          <p class="host-slab-lead">Pick a Deposit Plan ($9 to $149) and keep 100% of your deposit as non-expiring universal credits across 80+ models, or lock in flat-rate DeepSeek V4.1 Flash on Unlimited.</p>
+          <p class="host-slab-lead">Pick Starter Plan, Builder Plan, Pro Plan, or Max Plan ($9 to $149) and keep 100% of your deposit as non-expiring universal credits, or lock in flat-rate DeepSeek V4.1 Flash on Unlimited Plan.</p>
 
           <dl class="host-spec-dl">
             <div>
               <dt>DeepSeek V4.1 Flash</dt>
-              <dd><strong>$0.014 / $0.105 per 1M</strong> on Builder+ Plans vs $0.30 / $1.20 on DeepSeek API (95% cheaper input, 100% credits kept).</dd>
+              <dd><strong>$0.014 / $0.105 per 1M</strong> on Builder, Pro, and Max Plans vs $0.30 / $1.20 on DeepSeek API (-95% in / -91% out, 100% credits kept).</dd>
             </div>
             <div>
-              <dt>Deposit Plans ($9 to $149)</dt>
-              <dd><strong>Effective fee: $0.</strong> Every dollar stays spendable forever across Claude, GPT, Gemini, uncensored, and TEE models.</dd>
+              <dt>Starter, Builder, Pro &amp; Max Plans</dt>
+              <dd><strong>Effective fee: $0 ($9 to $149).</strong> Every dollar stays spendable forever across Claude, GPT, Gemini, uncensored, and TEE models.</dd>
             </div>
             <div>
               <dt>Unlimited Plan ($25 / 30d)</dt>

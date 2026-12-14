@@ -491,7 +491,7 @@ function initPlayground() {
     }).join('');
 
     let html = '';
-    if (teeRouter.length) html += `<optgroup label="Uncensored &amp; Discounted Router">${mkOpts(teeRouter)}</optgroup>`;
+    if (teeRouter.length) html += `<optgroup label="Malibu Router &amp; TEE">${mkOpts(teeRouter)}</optgroup>`;
     if (apple.length) html += `<optgroup label="Open-Weight Pool">${mkOpts(apple)}</optgroup>`;
     modelSelect.innerHTML = html;
 
@@ -590,7 +590,7 @@ function initPlayground() {
 
 const TOPO_COPY = {
   all: 'Multi-pool dispatch active: API calls route across competitive API key sellers, uncensored open-weight clusters, and hardware-attested NVIDIA TEE + Intel TDX enclaves.',
-  market: 'API Key Market route: Requests match encrypted seller API keys offering 50% to 95% of buyer list rates with automatic failover on rate limits.',
+  market: 'API Key Market route: Requests match verified seller API keys in Console Earn with automatic failover on rate limits.',
   tee: 'TEE-attested route: Requests enter NVIDIA Confidential Computing GPU memory paired with Intel TDX CPU enclaves, isolating prompt execution from host operators.',
   uncensored: 'Uncensored & Discounted route: Requests target abliterated open weights or discounted frontier models up to 95% below official APIs with Ed25519 receipts.',
 };
