@@ -24,9 +24,9 @@ SillyTavern connects natively to Malibu through its built-in **Chat Completion -
 | Model ID | Standard Rate (in / out per 1M) | Member / Free Eligibility | Best fit |
 | --- | --- | --- | --- |
 | `glm-5.3-flash-uncensored` | `$0.096 / $0.32` | Free 1M tokens/day Apple Silicon pool eligible | Fast daily roleplay, character dialogue, quick iteration |
-| `deepseek-v4.1-flash-uncensored` | `$0.12 / $0.48` | Starter `$0.095 / $0.440`, Builder `$0.080 / $0.420` | Deep reasoning, multi-character lorebooks, long context |
-| `kimi-k3.1-pro-uncensored` | `$0.40 / $1.60` | Prepaid universal credits | Prose nuance and long-arc scene continuity |
-| `deepseek-v4.1-flash-uncensored-tee` | `$0.29 / $1.19` | Prepaid universal credits | Private sessions inside attested Intel TDX / TEE enclaves |
+| `deepseek-v4.1-flash-uncensored` | `$0.15 / $0.55` | Starter `$0.135 / $0.510`, Builder `$0.128 / $0.485` | Deep reasoning, multi-character lorebooks, long context |
+| `kimi-k3.1-pro-uncensored` | `$1.69 / $3.39` | Prepaid universal credits | Prose nuance and long-arc scene continuity |
+| `deepseek-v4.1-flash-uncensored-tee` | `$0.45 / $1.79` | Prepaid universal credits | Private sessions inside attested Intel TDX / TEE enclaves |
 
 <Note>
 **Privacy boundary between routes:** Community Apple Silicon pool models (including free-tier `glm-5.3-flash-uncensored`) process prompts in host operator Mac RAM. Choose a `*-tee` SKU when sessions require hardware enclave isolation ([Verify Center](https://malibu.tech/verify/)). Standard legal boundaries (CSAM and illegal harm) still apply under [Terms](https://malibu.tech/terms).
@@ -34,4 +34,4 @@ SillyTavern connects natively to Malibu through its built-in **Chat Completion -
 
 ## Prompt cache hits on long character cards
 
-Long system prompts, world info entries, and lorebooks benefit automatically from Malibu's prompt cache discounts (`$0.03` per 1M cached tokens on DeepSeek V4.1 Flash Uncensored, `$0.029` on DeepSeek V4.1 Flash Uncensored TEE). To maximize cache hit rates during active chats, pass the sticky conversation header documented in [Sticky Conversations](/guides/sticky-conversations) and avoid editing static system instructions mid-session.
+Long system prompts, world info entries, and lorebooks benefit automatically from Malibu's prompt cache discounts (`$0.03` per 1M cached tokens on DeepSeek V4.1 Flash Uncensored, `$0.06` on DeepSeek V4.1 Flash Uncensored TEE). To maximize cache hit rates during active chats, pass the sticky conversation header documented in [Sticky Conversations](/guides/sticky-conversations) and avoid editing static system instructions mid-session.

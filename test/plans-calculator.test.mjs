@@ -25,9 +25,9 @@ test('exact rate card and model ID parity with billing rate table', () => {
   assert.deepEqual(byApiId['deepseek-v4.1-flash'].t1, { in: 0.016, out: 0.110 });
   assert.deepEqual(byApiId['deepseek-v4.1-flash'].t2, { in: 0.014, out: 0.105 });
 
-  assert.deepEqual(byApiId['deepseek-v4.1-flash-uncensored'].payg, { in: 0.120, out: 0.480 });
-  assert.deepEqual(byApiId['deepseek-v4.1-flash-uncensored'].t1, { in: 0.095, out: 0.440 });
-  assert.deepEqual(byApiId['deepseek-v4.1-flash-uncensored'].t2, { in: 0.080, out: 0.420 });
+  assert.deepEqual(byApiId['deepseek-v4.1-flash-uncensored'].payg, { in: 0.150, out: 0.550 });
+  assert.deepEqual(byApiId['deepseek-v4.1-flash-uncensored'].t1, { in: 0.135, out: 0.510 });
+  assert.deepEqual(byApiId['deepseek-v4.1-flash-uncensored'].t2, { in: 0.128, out: 0.485 });
 
   assert.deepEqual(byApiId['qwen-4-35b-uncensored'].payg, { in: 0.120, out: 0.720 });
   assert.deepEqual(byApiId['qwen-4-35b-uncensored'].t1, { in: 0.095, out: 0.450 });
@@ -102,21 +102,21 @@ test('standard 3:1 chat (75% prompt / 25% completion) token counts across all mo
     modelId: 'deepseek-v4.1-flash-uncensored',
     workloadId: 'standard',
   });
-  // 0.75 * 0.095 + 0.25 * 0.440 = 0.18125 / 1M
-  assert.ok(Math.abs(starterUnc.malibuBlendedPerM - 0.18125) < 1e-9);
+  // 0.75 * 0.135 + 0.25 * 0.510 = 0.22875 / 1M
+  assert.ok(Math.abs(starterUnc.malibuBlendedPerM - 0.22875) < 1e-9);
 
   const builderUnc = computeTokenPower({
     tierId: 'builder',
     modelId: 'deepseek-v4.1-flash-uncensored',
     workloadId: 'standard',
   });
-  // 0.75 * 0.080 + 0.25 * 0.420 = 0.165 / 1M
-  assert.ok(Math.abs(builderUnc.malibuBlendedPerM - 0.165) < 1e-9);
-  assert.ok(Math.abs(builderUnc.malibuTokens - (19 / 0.165) * 1e6) < 1);
-  assert.equal(formatCompactTokens(builderUnc.malibuTokens), '115M');
+  // 0.75 * 0.128 + 0.25 * 0.485 = 0.21725 / 1M
+  assert.ok(Math.abs(builderUnc.malibuBlendedPerM - 0.21725) < 1e-9);
+  assert.ok(Math.abs(builderUnc.malibuTokens - (19 / 0.21725) * 1e6) < 1);
+  assert.equal(formatCompactTokens(builderUnc.malibuTokens), '87.5M');
   // Boundless PAYG: 0.75 * 0.240 + 0.25 * 0.960 = 0.420 / 1M
   assert.ok(Math.abs(builderUnc.boundlessBlendedPerM - 0.420) < 1e-9);
-  assert.ok(builderUnc.multiplier > 2.5);
+  assert.ok(builderUnc.multiplier > 1.9);
 
   const starterQwen = computeTokenPower({
     tierId: 'starter',

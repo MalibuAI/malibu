@@ -35,8 +35,8 @@ No OAuth redirect loops, billing holds, or minimum commitments are needed to tes
 Transparency around cost and privacy prevents surprise bills or misunderstood threat models:
 
 - **1M Free Daily Allowance:** Applies to eligible standard models served on Malibu's Apple Silicon pool, including **GLM 5.3 Flash Uncensored** (`glm-5.3-flash-uncensored`, $0.096 in / $0.32 out once beyond the free daily allowance). Check live pool availability anytime at `https://api.malibu.tech/v1/stats/models` or [model-health.json](/model-health.json).
-- **Dedicated Router & TEE Uncensored SKUs:** Models routed outside the free Apple Silicon pool such as **DeepSeek V4.1 Flash Uncensored** ($0.120 in / $0.480 out standard, or $0.080 in / $0.420 out on Builder Plan), **DeepSeek V4.1 Flash Uncensored TEE** ($0.29 in / $1.19 out), and **Kimi K3.1 Pro Uncensored** ($0.40 in / $1.60 out) bill against prepaid universal credits.
-- **No Expiring Balances:** When you deposit $9 for Starter Plan or $19 for Builder Plan in Base USDC, **100% of that deposit remains spendable indefinitely** across every model in the catalog, while dropping DeepSeek V4.1 Flash Uncensored rates up to 33% lower for 30 days uncapped.
+- **Dedicated Router & TEE Uncensored SKUs:** Models routed outside the free Apple Silicon pool such as **DeepSeek V4.1 Flash Uncensored** ($0.150 in / $0.550 out standard, or $0.128 in / $0.485 out on Builder Plan), **DeepSeek V4.1 Flash Uncensored TEE** ($0.45 in / $1.79 out), and **Kimi K3.1 Pro Uncensored** ($1.69 in / $3.39 out) bill against prepaid universal credits.
+- **No Expiring Balances:** When you deposit $9 for Starter Plan or $19 for Builder Plan in Base USDC, **100% of that deposit remains spendable indefinitely** across every model in the catalog, while unlocking discounted member rates for 30 days uncapped.
 
 ## Calling the OpenAI SDK in Python or TypeScript
 

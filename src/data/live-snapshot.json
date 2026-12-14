@@ -1,42 +1,53 @@
 {
   "note": "Build-time fallback used only when the live feeds cannot be fetched during the build. Refresh with: node scripts/prerender-live.mjs --refresh-snapshot",
   "routability": {
-    "generated_at": "2026-12-01T05:11:44Z",
-    "stale_after": "2026-12-01T05:12:14Z",
+    "generated_at": "2026-12-14T09:13:32Z",
+    "stale_after": "2026-12-14T09:14:02Z",
     "summary": {
       "state": "redundant",
-      "models_total": 3,
+      "models_total": 4,
       "models_offline": 0,
       "models_unknown": 0,
       "models_degraded": 0,
-      "providers_total": 4,
+      "providers_total": 6,
       "models_redundant": 1,
-      "models_operational": 2,
-      "providers_routable": 2,
-      "providers_serving_capable": 4
+      "models_operational": 3,
+      "providers_routable": 4,
+      "providers_serving_capable": 6
     },
     "models": [
       {
         "state": "operational",
-        "model_id": "mlx-community/Inkling-2-Mini-oQ4e-mtp",
-        "slots_free": 1,
-        "slots_total": 1,
+        "model_id": "Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2",
+        "slots_free": 7,
+        "slots_total": 8,
         "provider_count": 1,
-        "max_context_tokens": 46319,
+        "max_context_tokens": 200000,
         "routable_provider_count": 1,
         "serving_capable_provider_count": 1,
-        "recent_success_provider_count_1h": 0
+        "recent_success_provider_count_1h": 1
       },
       {
         "state": "redundant",
         "model_id": "mlx-community/Llama-3.2-3B-Instruct-4bit",
-        "slots_free": 0,
-        "slots_total": 6,
-        "provider_count": 2,
-        "max_context_tokens": 50000,
-        "routable_provider_count": 0,
-        "serving_capable_provider_count": 2,
-        "recent_success_provider_count_1h": 2
+        "slots_free": 8,
+        "slots_total": 15,
+        "provider_count": 3,
+        "max_context_tokens": 131072,
+        "routable_provider_count": 1,
+        "serving_capable_provider_count": 3,
+        "recent_success_provider_count_1h": 3
+      },
+      {
+        "state": "operational",
+        "model_id": "mlx-community/Qwen3-30B-A3B-Instruct-2507-4bit",
+        "slots_free": 12,
+        "slots_total": 12,
+        "provider_count": 1,
+        "max_context_tokens": 120000,
+        "routable_provider_count": 1,
+        "serving_capable_provider_count": 1,
+        "recent_success_provider_count_1h": 1
       },
       {
         "state": "operational",
@@ -47,7 +58,7 @@
         "max_context_tokens": 40960,
         "routable_provider_count": 1,
         "serving_capable_provider_count": 1,
-        "recent_success_provider_count_1h": 0
+        "recent_success_provider_count_1h": 1
       }
     ],
     "methodology": {
@@ -58,23 +69,26 @@
     }
   },
   "overview": {
-    "generated_at": "2026-12-01T05:11:44Z",
-    "stale_after": "2026-12-01T05:12:14Z",
+    "generated_at": "2026-12-14T09:13:32Z",
+    "stale_after": "2026-12-14T09:14:02Z",
     "network": {
-      "tokens_served_total": 1818798356,
-      "tokens_in_total": 1222692192,
-      "tokens_out_total": 596106164,
-      "requests_total": 2023972,
-      "nodes_online": 4,
+      "tokens_served_total": 2485349378,
+      "tokens_in_total": 1759347108,
+      "tokens_out_total": 726002270,
+      "requests_total": 2275129,
+      "routed_tokens_in_total": 290300169,
+      "routed_tokens_out_total": 13573607,
+      "routed_requests_total": 11780,
+      "nodes_online": 6,
       "nodes_hardware_attested": 0,
-      "bandwidth_gb_per_s": 408,
-      "network_power_kw": 0.16,
-      "network_utilization_pct": 75,
-      "gpu_cores_total": 40,
-      "cpu_cores_total": 36,
-      "unified_ram_gb_total": 72,
-      "avg_tokens_per_request": 898,
-      "models_serving": 3,
+      "bandwidth_gb_per_s": 2453,
+      "network_power_kw": 0.435,
+      "network_utilization_pct": 22,
+      "gpu_cores_total": 208,
+      "cpu_cores_total": 100,
+      "unified_ram_gb_total": 600,
+      "avg_tokens_per_request": 1092,
+      "models_serving": 4,
       "capacity_estimate_sources": {
         "bandwidth_gb_per_s": "estimated_from_hardware_profile_or_provider_reported_summary",
         "network_power_kw": "estimated_from_hardware_profile_or_provider_reported_summary",
@@ -84,17 +98,38 @@
       }
     },
     "idle_prewarm": {
-      "pool_pct_with_b1_active": 50,
+      "pool_pct_with_b1_active": 16,
       "skips_by_reason_last_1h": {
-        "busy": 1417,
-        "not_idle_yet": 1169
+        "busy": 2118,
+        "not_idle_yet": 28
       }
     }
   },
   "rateCard": {
-    "generated_at": "2026-11-30T23:00:00Z",
+    "generated_at": "2026-12-14T07:47:06Z",
     "policy_version": "autotune-policy-v1",
     "rows": {
+      "anthropic/claude-fable-5.2": {
+        "completion_rate_per_mtok": 30950000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 160000,
+        "prompt_rate_per_mtok": 6190000,
+        "provider_share_bps": 9000
+      },
+      "anthropic/claude-opus-5.5": {
+        "completion_rate_per_mtok": 13200000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 140000,
+        "prompt_rate_per_mtok": 2640000,
+        "provider_share_bps": 9000
+      },
+      "anthropic/claude-sonnet-5.5": {
+        "completion_rate_per_mtok": 7950000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 80000,
+        "prompt_rate_per_mtok": 1590000,
+        "provider_share_bps": 9000
+      },
       "deepseek/deepseek-v4-flash": {
         "completion_rate_per_mtok": 220000,
         "global_multiplier_ppm": 1000000,
@@ -103,10 +138,38 @@
         "provider_share_bps": 9000
       },
       "deepseek/deepseek-v4-flash-abliterated": {
-        "completion_rate_per_mtok": 220000,
+        "completion_rate_per_mtok": 480000,
         "global_multiplier_ppm": 1000000,
         "prompt_cache_hit_rate_per_mtok": 24000,
-        "prompt_rate_per_mtok": 96000,
+        "prompt_rate_per_mtok": 120000,
+        "provider_share_bps": 9000
+      },
+      "deepseek/deepseek-v4-pro-0813": {
+        "completion_rate_per_mtok": 2590000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 100000,
+        "prompt_rate_per_mtok": 1290000,
+        "provider_share_bps": 9000
+      },
+      "deepseek/deepseek-v4.1-flash": {
+        "completion_rate_per_mtok": 175000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 6000,
+        "prompt_rate_per_mtok": 42000,
+        "provider_share_bps": 9000
+      },
+      "deepseek/deepseek-v4.1-flash-uncensored": {
+        "completion_rate_per_mtok": 550000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 30000,
+        "prompt_rate_per_mtok": 150000,
+        "provider_share_bps": 9000
+      },
+      "deepseek/deepseek-v4.1-flash-uncensored-tee": {
+        "completion_rate_per_mtok": 1790000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 60000,
+        "prompt_rate_per_mtok": 450000,
         "provider_share_bps": 9000
       },
       "default": {
@@ -114,6 +177,13 @@
         "global_multiplier_ppm": 1000000,
         "prompt_cache_hit_rate_per_mtok": 3375,
         "prompt_rate_per_mtok": 13500,
+        "provider_share_bps": 9000
+      },
+      "gemini-4-neon": {
+        "completion_rate_per_mtok": 9250000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 120000,
+        "prompt_rate_per_mtok": 1850000,
         "provider_share_bps": 9000
       },
       "gemma-4-26b-a4b-it": {
@@ -128,6 +198,13 @@
         "global_multiplier_ppm": 1000000,
         "prompt_cache_hit_rate_per_mtok": 18000,
         "prompt_rate_per_mtok": 72000,
+        "provider_share_bps": 9000
+      },
+      "gpt-6.2-astra": {
+        "completion_rate_per_mtok": 19990000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 290000,
+        "prompt_rate_per_mtok": 3990000,
         "provider_share_bps": 9000
       },
       "hygaard/sage-s2.1-flash-oq4e-mtp": {
@@ -166,10 +243,31 @@
         "provider_share_bps": 9000
       },
       "minimaxai/minimax-m3.1-flash-abliterated": {
-        "completion_rate_per_mtok": 136000,
+        "completion_rate_per_mtok": 480000,
         "global_multiplier_ppm": 1000000,
-        "prompt_cache_hit_rate_per_mtok": 17000,
-        "prompt_rate_per_mtok": 68000,
+        "prompt_cache_hit_rate_per_mtok": 20000,
+        "prompt_rate_per_mtok": 100000,
+        "provider_share_bps": 9000
+      },
+      "moonshotai/kimi-k3": {
+        "completion_rate_per_mtok": 9950000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 250000,
+        "prompt_rate_per_mtok": 1990000,
+        "provider_share_bps": 9000
+      },
+      "moonshotai/kimi-k3.1-pro": {
+        "completion_rate_per_mtok": 2950000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 170000,
+        "prompt_rate_per_mtok": 450000,
+        "provider_share_bps": 9000
+      },
+      "moonshotai/kimi-k3.1-pro-uncensored": {
+        "completion_rate_per_mtok": 3390000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 190000,
+        "prompt_rate_per_mtok": 1690000,
         "provider_share_bps": 9000
       },
       "nemotron-3-nano-30b-a3b": {
@@ -207,11 +305,25 @@
         "prompt_rate_per_mtok": 24000,
         "provider_share_bps": 9000
       },
+      "openuncensored/inkling-2-mini-uncensored": {
+        "completion_rate_per_mtok": 420000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 15000,
+        "prompt_rate_per_mtok": 90000,
+        "provider_share_bps": 9000
+      },
       "prism-ml/ternary-bonsai-2-2b-mlx-2bit": {
         "completion_rate_per_mtok": 27000,
         "global_multiplier_ppm": 1000000,
         "prompt_cache_hit_rate_per_mtok": 3375,
         "prompt_rate_per_mtok": 13500,
+        "provider_share_bps": 9000
+      },
+      "qwen-4-35b-a3b-uncensored": {
+        "completion_rate_per_mtok": 720000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 30000,
+        "prompt_rate_per_mtok": 120000,
         "provider_share_bps": 9000
       },
       "qwen2-vl-2b-instruct": {
@@ -291,6 +403,13 @@
         "prompt_rate_per_mtok": 120000,
         "provider_share_bps": 9000
       },
+      "qwen3.8-27b-uncensored": {
+        "completion_rate_per_mtok": 1600000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 30000,
+        "prompt_rate_per_mtok": 150000,
+        "provider_share_bps": 9000
+      },
       "radixark/daisyrose-27b": {
         "completion_rate_per_mtok": 1584000,
         "global_multiplier_ppm": 1000000,
@@ -319,6 +438,20 @@
         "prompt_rate_per_mtok": 112000,
         "provider_share_bps": 9000
       },
+      "z-ai/glm-5.2": {
+        "completion_rate_per_mtok": 2390000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 140000,
+        "prompt_rate_per_mtok": 750000,
+        "provider_share_bps": 9000
+      },
+      "z-ai/glm-5.3": {
+        "completion_rate_per_mtok": 2250000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 90000,
+        "prompt_rate_per_mtok": 600000,
+        "provider_share_bps": 9000
+      },
       "zai-org/glm-5.3-flash": {
         "completion_rate_per_mtok": 320000,
         "global_multiplier_ppm": 1000000,
@@ -332,9 +465,1757 @@
         "prompt_cache_hit_rate_per_mtok": 24000,
         "prompt_rate_per_mtok": 96000,
         "provider_share_bps": 9000
+      },
+      "zai-org/glm-5.3-uncensored": {
+        "completion_rate_per_mtok": 3150000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 190000,
+        "prompt_rate_per_mtok": 1250000,
+        "provider_share_bps": 9000
       }
     },
     "usd_per_million_credits": 1,
-    "version": "382d3064340d2a032d6aece96267d95f41f891e72f46c8a9a79ce8fefa484d84"
+    "version": "97d51c322624a90e85215f10ed3809a1c3df24ad07c0e8955d0829e5f2069d26"
+  },
+  "routerStats": {
+    "generated_at": "2026-12-14T09:13:33.881696+00:00",
+    "tokens_in_total": 1447623205,
+    "tokens_out_total": 47978558,
+    "tokens_total": 1495601761,
+    "requests_total": 131093,
+    "tokens_in_24h": 41833172,
+    "tokens_out_24h": 9564088,
+    "tokens_24h": 51397260,
+    "requests_24h": 20719,
+    "today_utc": {
+      "t": "2026-12-14",
+      "requests": 7260,
+      "input_tokens": 15817142,
+      "output_tokens": 1749490,
+      "tokens": 17566632,
+      "elapsed_seconds": 33213
+    },
+    "models": [
+      {
+        "id": "deepseek-v4.1-flash",
+        "name": "DeepSeek V4.1 Flash",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 33176308,
+        "requests_24h": 4451,
+        "tokens_total": 402164735,
+        "requests_total": 22036
+      },
+      {
+        "id": "gemini-4-neon",
+        "name": "Gemini 4 Neon",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 10282606,
+        "requests_24h": 389,
+        "tokens_total": 44666614,
+        "requests_total": 3412
+      },
+      {
+        "id": "qwen-4-35b-a3b-uncensored",
+        "name": "Qwen 4 35B A3B Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 5737409,
+        "requests_24h": 1178,
+        "tokens_total": 60097066,
+        "requests_total": 6101
+      },
+      {
+        "id": "claude-sonnet-5-5",
+        "name": "Claude Sonnet 5 5",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 787582,
+        "requests_24h": 609,
+        "tokens_total": 8394734,
+        "requests_total": 4493
+      },
+      {
+        "id": "kimi-k3",
+        "name": "Kimi K3",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 366464,
+        "requests_24h": 656,
+        "tokens_total": 377877,
+        "requests_total": 786
+      },
+      {
+        "id": "grok-4-7",
+        "name": "Grok 4 7",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 361441,
+        "requests_24h": 293,
+        "tokens_total": 441592,
+        "requests_total": 358
+      },
+      {
+        "id": "glm-5.3-uncensored",
+        "name": "GLM 5.3 Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 224708,
+        "requests_24h": 577,
+        "tokens_total": 751258021,
+        "requests_total": 6027
+      },
+      {
+        "id": "kimi-k3.1-pro",
+        "name": "Kimi K3.1 Pro",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 98534,
+        "requests_24h": 892,
+        "tokens_total": 635209,
+        "requests_total": 5646
+      },
+      {
+        "id": "gpt-6.2-astra",
+        "name": "Gpt 6.2 Astra",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 63692,
+        "requests_24h": 681,
+        "tokens_total": 173243,
+        "requests_total": 3356
+      },
+      {
+        "id": "deepseek-v4.1-flash-uncensored",
+        "name": "DeepSeek V4.1 Flash Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 57635,
+        "requests_24h": 1773,
+        "tokens_total": 12457320,
+        "requests_total": 9654
+      },
+      {
+        "id": "kimi-k3.1-pro-uncensored",
+        "name": "Kimi K3.1 Pro Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 52234,
+        "requests_24h": 574,
+        "tokens_total": 14937919,
+        "requests_total": 5078
+      },
+      {
+        "id": "kimi-k3-1-pro-highspeed",
+        "name": "Kimi K3 1 Pro Highspeed",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 25830,
+        "requests_24h": 288,
+        "tokens_total": 31680,
+        "requests_total": 353
+      },
+      {
+        "id": "kimi-k3.1-pro-highspeed",
+        "name": "Kimi K3.1 Pro Highspeed",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 25740,
+        "requests_24h": 288,
+        "tokens_total": 31590,
+        "requests_total": 353
+      },
+      {
+        "id": "deepseek-v4-pro",
+        "name": "DeepSeek V4 Pro",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 24352,
+        "requests_24h": 288,
+        "tokens_total": 574566,
+        "requests_total": 1623
+      },
+      {
+        "id": "gemini-4-carbon",
+        "name": "Gemini 4 Carbon",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 11866,
+        "requests_24h": 296,
+        "tokens_total": 332048,
+        "requests_total": 1998
+      },
+      {
+        "id": "gemini-4-argon",
+        "name": "Gemini 4 Argon",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 11406,
+        "requests_24h": 294,
+        "tokens_total": 13746,
+        "requests_total": 361
+      },
+      {
+        "id": "claude-fable-5-1",
+        "name": "Claude Fable 5 1",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 10406,
+        "requests_24h": 560,
+        "tokens_total": 48069,
+        "requests_total": 3420
+      },
+      {
+        "id": "glm-5.3",
+        "name": "GLM 5.3",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 9819,
+        "requests_24h": 607,
+        "tokens_total": 86055702,
+        "requests_total": 4322
+      },
+      {
+        "id": "glm-5.2",
+        "name": "GLM 5.2",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 8053,
+        "requests_24h": 576,
+        "tokens_total": 30634,
+        "requests_total": 2404
+      },
+      {
+        "id": "claude-fable-5-2",
+        "name": "Claude Fable 5 2",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 7735,
+        "requests_24h": 590,
+        "tokens_total": 88222,
+        "requests_total": 3835
+      },
+      {
+        "id": "claude-opus-5-5",
+        "name": "Claude Opus 5 5",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 7238,
+        "requests_24h": 726,
+        "tokens_total": 99826,
+        "requests_total": 4087
+      },
+      {
+        "id": "gpt-6.2-sol",
+        "name": "Gpt 6.2 Sol",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 6937,
+        "requests_24h": 600,
+        "tokens_total": 525601,
+        "requests_total": 4285
+      },
+      {
+        "id": "gpt-6-astra",
+        "name": "Gpt 6 Astra",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 6693,
+        "requests_24h": 576,
+        "tokens_total": 33127,
+        "requests_total": 2881
+      },
+      {
+        "id": "gpt-6.1-sol",
+        "name": "Gpt 6.1 Sol",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 6633,
+        "requests_24h": 576,
+        "tokens_total": 41454,
+        "requests_total": 3466
+      },
+      {
+        "id": "gpt-5.6-sol",
+        "name": "Gpt 5.6 Sol",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 6403,
+        "requests_24h": 576,
+        "tokens_total": 38736,
+        "requests_total": 3455
+      },
+      {
+        "id": "glm-5.2",
+        "name": "GLM 5.2",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 4018,
+        "requests_24h": 288,
+        "tokens_total": 4928,
+        "requests_total": 353
+      },
+      {
+        "id": "zai-org-glm-5-2",
+        "name": "Zai Org GLM 5 2",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 4018,
+        "requests_24h": 288,
+        "tokens_total": 4928,
+        "requests_total": 353
+      },
+      {
+        "id": "deepseek-v4-flash-0731-fast",
+        "name": "DeepSeek V4 Flash 0731 Fast",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 3518,
+        "requests_24h": 336,
+        "tokens_total": 1714686,
+        "requests_total": 2648
+      },
+      {
+        "id": "claude-sonnet-5",
+        "name": "Claude Sonnet 5",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 2871,
+        "requests_24h": 311,
+        "tokens_total": 28115,
+        "requests_total": 2407
+      },
+      {
+        "id": "mimo-v2-6-pro",
+        "name": "Mimo V2 6 Pro",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 2592,
+        "requests_24h": 288,
+        "tokens_total": 36251,
+        "requests_total": 1495
+      },
+      {
+        "id": "deepseek-v4-pro-0813",
+        "name": "DeepSeek V4 Pro 0813",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 2520,
+        "requests_24h": 295,
+        "tokens_total": 179757,
+        "requests_total": 2392
+      },
+      {
+        "id": "nano-banana-2",
+        "name": "Nano Banana 2",
+        "modality": "image",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "nano-banana-2-1",
+        "name": "Nano Banana 2 1",
+        "modality": "image",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "nano-banana-2.1",
+        "name": "Nano Banana 2.1",
+        "modality": "image",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "nano-banana-pro",
+        "name": "Nano Banana Pro",
+        "modality": "image",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "claude-fable-5.1",
+        "name": "Claude Fable 5.1",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "claude-fable-5.2",
+        "name": "Claude Fable 5.2",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "claude-opus-5.5",
+        "name": "Claude Opus 5.5",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "claude-sonnet-5.5",
+        "name": "Claude Sonnet 5.5",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "deepseek-v4-1-flash",
+        "name": "DeepSeek V4 1 Flash",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "deepseek-v4-1-flash",
+        "name": "DeepSeek V4 1 Flash",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "deepseek-v4-1-flash-1017",
+        "name": "DeepSeek V4 1 Flash 1017",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "deepseek-v4-1-flash-1017-uncensored",
+        "name": "DeepSeek V4 1 Flash 1017 Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "deepseek-v4-1-flash-uncensored",
+        "name": "DeepSeek V4 1 Flash Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "deepseek-v4.1-flash",
+        "name": "DeepSeek V4.1 Flash",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "deepseek-v4.1-flash-1017",
+        "name": "DeepSeek V4.1 Flash 1017",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "deepseek-v4.1-flash-1017",
+        "name": "DeepSeek V4.1 Flash 1017",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "deepseek-v4.1-flash-1017-uncensored",
+        "name": "DeepSeek V4.1 Flash 1017 Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 44447567,
+        "requests_total": 3018
+      },
+      {
+        "id": "deepseek-v4.1-flash-1017-uncensored",
+        "name": "DeepSeek V4.1 Flash 1017 Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "deepseek-v4.1-flash-uncensored",
+        "name": "DeepSeek V4.1 Flash Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "deepseek-v4.1-flash-uncensored-tee",
+        "name": "DeepSeek V4.1 Flash Uncensored TEE",
+        "modality": "text",
+        "uncensored": true,
+        "tee": true,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 16,
+        "requests_total": 2
+      },
+      {
+        "id": "glm-5-3-flash-uncensored",
+        "name": "GLM 5 3 Flash Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "glm-5.2",
+        "name": "GLM 5.2",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 4291,
+        "requests_total": 502
+      },
+      {
+        "id": "glm-5.3",
+        "name": "GLM 5.3",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 31506,
+        "requests_total": 946
+      },
+      {
+        "id": "glm-5.3-uncensored",
+        "name": "GLM 5.3 Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 17147497,
+        "requests_total": 1930
+      },
+      {
+        "id": "kimi-k3",
+        "name": "Kimi K3",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 914083,
+        "requests_total": 2469
+      },
+      {
+        "id": "kimi-k3-1-pro",
+        "name": "Kimi K3 1 Pro",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "kimi-k3.1-pro",
+        "name": "Kimi K3.1 Pro",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "kimi-k3.1-pro-uncensored",
+        "name": "Kimi K3.1 Pro Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 154383,
+        "requests_total": 1774
+      },
+      {
+        "id": "openai-gpt-56-sol",
+        "name": "Openai Gpt 56 Sol",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "openai-gpt-6-astra",
+        "name": "Openai Gpt 6 Astra",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 8994,
+        "requests_total": 592
+      },
+      {
+        "id": "openai-gpt-61-sol",
+        "name": "Openai Gpt 61 Sol",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "openai-gpt-62-astra",
+        "name": "Openai Gpt 62 Astra",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 23960,
+        "requests_total": 1413
+      },
+      {
+        "id": "openai-gpt-62-sol",
+        "name": "Openai Gpt 62 Sol",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "qwen-3-8-27b",
+        "name": "Qwen 3 8 27B",
+        "modality": "text",
+        "uncensored": false,
+        "tee": true,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "qwen3.8-27b",
+        "name": "Qwen 3.8 27B",
+        "modality": "text",
+        "uncensored": false,
+        "tee": true,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "qwen-3.8-27b",
+        "name": "Qwen 3.8 27B",
+        "modality": "text",
+        "uncensored": false,
+        "tee": true,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "qwen3.8-27b",
+        "name": "Qwen 3.8 27B",
+        "modality": "text",
+        "uncensored": false,
+        "tee": true,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 8727,
+        "requests_total": 87
+      },
+      {
+        "id": "qwen-4-35b-a3b-uncensored",
+        "name": "Qwen 4 35B A3B Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 47066543,
+        "requests_total": 2283
+      },
+      {
+        "id": "qwen4-35b-a3b-uncensored",
+        "name": "Qwen 4 35B A3B Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "qwen4-35b-a3b-uncensored",
+        "name": "Qwen 4 35B A3B Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "minimax/h3-max/image-to-video",
+        "name": "Image To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 1
+      },
+      {
+        "id": "kling-v3-pro-image-to-video",
+        "name": "Kling V3 Pro Image To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 9
+      },
+      {
+        "id": "kling-v3-pro-text-to-video",
+        "name": "Kling V3 Pro Text To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "kling-v3-standard-text-to-video",
+        "name": "Kling V3 Standard Text To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "minimax-h3-max-image-to-video",
+        "name": "Minimax H3 Max Image To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 9
+      },
+      {
+        "id": "minimax-h3-max-text-to-video",
+        "name": "Minimax H3 Max Text To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "minimax-h3-text-to-video",
+        "name": "Minimax H3 Text To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "seedance-2-0-fast-text-to-video",
+        "name": "Seedance 2 0 Fast Text To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "seedance-2-0-text-to-video",
+        "name": "Seedance 2 0 Text To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "seedance-2-5-image-to-video",
+        "name": "Seedance 2 5 Image To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 9
+      },
+      {
+        "id": "seedance-2-5-image-to-video-basic",
+        "name": "Seedance 2 5 Image To Video Basic",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 14
+      },
+      {
+        "id": "seedance-2-5-reference-to-video-basic",
+        "name": "Seedance 2 5 Reference To Video Basic",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "seedance-2-5-text-to-video",
+        "name": "Seedance 2 5 Text To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "seedance-2-5-text-to-video-basic",
+        "name": "Seedance 2 5 Text To Video Basic",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "seedance-2.5",
+        "name": "Seedance 2.5",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "minimax/h3/text-to-video",
+        "name": "Text To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "minimax/h3-max/text-to-video",
+        "name": "Text To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "wan-3-0-prime-text-to-video",
+        "name": "Wan 3 0 Prime Text To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      },
+      {
+        "id": "wan-3-0-text-to-video",
+        "name": "Wan 3 0 Text To Video",
+        "modality": "video",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 0,
+        "requests_24h": 0,
+        "tokens_total": 0,
+        "requests_total": 0
+      }
+    ],
+    "daily_90d": {
+      "points": [
+        {
+          "t": "2026-12-06",
+          "requests": 5055,
+          "input_tokens": 43956277,
+          "output_tokens": 278688
+        },
+        {
+          "t": "2026-12-07",
+          "requests": 9470,
+          "input_tokens": 142339458,
+          "output_tokens": 1098218
+        },
+        {
+          "t": "2026-12-08",
+          "requests": 10229,
+          "input_tokens": 77165655,
+          "output_tokens": 1328340
+        },
+        {
+          "t": "2026-12-09",
+          "requests": 17394,
+          "input_tokens": 78682119,
+          "output_tokens": 1444021
+        },
+        {
+          "t": "2026-12-10",
+          "requests": 24013,
+          "input_tokens": 200336873,
+          "output_tokens": 19706121
+        },
+        {
+          "t": "2026-12-11",
+          "requests": 20444,
+          "input_tokens": 621412653,
+          "output_tokens": 9643735
+        },
+        {
+          "t": "2026-12-12",
+          "requests": 16609,
+          "input_tokens": 186890917,
+          "output_tokens": 1594475
+        },
+        {
+          "t": "2026-12-13",
+          "requests": 20619,
+          "input_tokens": 81022111,
+          "output_tokens": 11135470
+        }
+      ]
+    },
+    "verify_bundle": {
+      "schema_version": "malibu-verify-bundle/v1",
+      "generated_at": "2026-12-14T09:13:33.862Z",
+      "signer": {
+        "key_id": "7d9fe326c55dd3e5",
+        "algorithm": "Ed25519",
+        "canonicalization": "RFC8785-JCS",
+        "public_key": "642msr2zT868ArNDH5fUgF8i4LFK/rlZGl7Gym183ls=",
+        "public_key_spki_b64": "MCowBQYDK2VwAyEA642msr2zT868ArNDH5fUgF8i4LFK/rlZGl7Gym183ls=",
+        "ephemeral": false
+      },
+      "aggregate": {
+        "admitted_routes": 0,
+        "quarantined_routes": 4,
+        "unverified_routes": 138,
+        "signed_receipt_count": 0
+      },
+      "services": [
+        {
+          "service_slug": "glm-5.3-flash-uncensored",
+          "model_family": "glm-5.3-flash-uncensored",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 4,
+          "receipts": []
+        },
+        {
+          "service_slug": "glm-5-3-flash-uncensored",
+          "model_family": "glm-5.3-flash-uncensored",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 2,
+          "receipts": []
+        },
+        {
+          "service_slug": "kimi-k3.1-pro-uncensored",
+          "model_family": "kimi-k3.1-pro-uncensored",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 2,
+          "receipts": []
+        },
+        {
+          "service_slug": "glm-5.3-uncensored",
+          "model_family": "glm-5.3-uncensored",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 2,
+          "receipts": []
+        },
+        {
+          "service_slug": "deepseek-v4.1-flash-uncensored",
+          "model_family": "deepseek-v4.1-flash-uncensored",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 4,
+          "receipts": []
+        },
+        {
+          "service_slug": "deepseek-v4.1-flash-1017-uncensored",
+          "model_family": "deepseek-v4.1-flash-uncensored",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 4,
+          "receipts": []
+        },
+        {
+          "service_slug": "deepseek-v4.1-flash",
+          "model_family": "deepseek-v4.1-flash",
+          "status": "QUARANTINED",
+          "verified_routes": 0,
+          "failing_routes": 1,
+          "unverified_routes": 3,
+          "receipts": []
+        },
+        {
+          "service_slug": "deepseek-v4.1-flash-1017",
+          "model_family": "deepseek-v4.1-flash",
+          "status": "QUARANTINED",
+          "verified_routes": 0,
+          "failing_routes": 2,
+          "unverified_routes": 2,
+          "receipts": []
+        },
+        {
+          "service_slug": "kimi-k3.1-pro",
+          "model_family": "kimi-k3.1-pro",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 6,
+          "receipts": []
+        },
+        {
+          "service_slug": "qwen-4-35b-a3b-uncensored",
+          "model_family": "qwen4-35b-uncensored",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 2,
+          "receipts": []
+        },
+        {
+          "service_slug": "deepseek-v4-1-flash",
+          "model_family": "deepseek-v4.1-flash",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 2,
+          "receipts": []
+        },
+        {
+          "service_slug": "deepseek-v4-1-flash-1017",
+          "model_family": "deepseek-v4.1-flash",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "deepseek-v4-1-flash-uncensored",
+          "model_family": "deepseek-v4.1-flash-uncensored",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 2,
+          "receipts": []
+        },
+        {
+          "service_slug": "deepseek-v4-1-flash-1017-uncensored",
+          "model_family": "deepseek-v4.1-flash-uncensored",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 2,
+          "receipts": []
+        },
+        {
+          "service_slug": "kimi-k3-1-pro",
+          "model_family": "kimi-k3.1-pro",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 3,
+          "receipts": []
+        },
+        {
+          "service_slug": "qwen4-35b-a3b-uncensored",
+          "model_family": "qwen4-35b-uncensored",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 2,
+          "receipts": []
+        },
+        {
+          "service_slug": "qwen3.8-27b",
+          "model_family": "qwen3.8-27b",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 2,
+          "receipts": []
+        },
+        {
+          "service_slug": "deepseek-v4.1-flash-uncensored-tee",
+          "model_family": "deepseek-v4.1-flash-1017-uncensored",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "qwen-3-8-27b",
+          "model_family": "qwen3.8-27b",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "qwen-3.8-27b",
+          "model_family": "qwen3.8-27b",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "seedance-2.5",
+          "model_family": "doubao-seedance-2.5",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "seedance-2-5-text-to-video-basic",
+          "model_family": "doubao-seedance-2.5",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "seedance-2-5-image-to-video-basic",
+          "model_family": "doubao-seedance-2.5",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "seedance-2-5-text-to-video",
+          "model_family": "doubao-seedance-2.5",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "seedance-2-5-image-to-video",
+          "model_family": "doubao-seedance-2.5",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "seedance-2-5-reference-to-video-basic",
+          "model_family": "doubao-seedance-2.5",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "seedance-2-0-text-to-video",
+          "model_family": "doubao-seedance-2.0",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "seedance-2-0-fast-text-to-video",
+          "model_family": "doubao-seedance-2.0",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "kling-v3-pro-text-to-video",
+          "model_family": "kling-3.0",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "kling-v3-standard-text-to-video",
+          "model_family": "kling-3.0",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "kling-v3-pro-image-to-video",
+          "model_family": "kling-3.0",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "wan-3-0-prime-text-to-video",
+          "model_family": "wan3.0-video-prime",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "wan-3-0-text-to-video",
+          "model_family": "wan3.0-video",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "minimax-h3-text-to-video",
+          "model_family": "minimax-h3",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 2,
+          "receipts": []
+        },
+        {
+          "service_slug": "minimax-h3-max-text-to-video",
+          "model_family": "minimax-h3",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 2,
+          "receipts": []
+        },
+        {
+          "service_slug": "minimax-h3-max-image-to-video",
+          "model_family": "minimax-h3",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 2,
+          "receipts": []
+        },
+        {
+          "service_slug": "nano-banana-pro",
+          "model_family": "nano-banana-pro",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "nano-banana-2",
+          "model_family": "nano-banana-2",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "nano-banana-2-1",
+          "model_family": "nano-banana-2-1",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "nano-banana-2.1",
+          "model_family": "nano-banana-2.1",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "glm-5.3",
+          "model_family": "glm-5.3",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 4,
+          "receipts": []
+        },
+        {
+          "service_slug": "glm-5.2",
+          "model_family": "glm-5.2",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 6,
+          "receipts": []
+        },
+        {
+          "service_slug": "deepseek-v4-pro-0813",
+          "model_family": "deepseek-v4-pro-0813",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 2,
+          "receipts": []
+        },
+        {
+          "service_slug": "kimi-k3",
+          "model_family": "kimi-k3",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 4,
+          "receipts": []
+        },
+        {
+          "service_slug": "deepseek-v4-flash-0731-fast",
+          "model_family": "deepseek-v4-flash-0731",
+          "status": "QUARANTINED",
+          "verified_routes": 0,
+          "failing_routes": 1,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "deepseek-v4-pro",
+          "model_family": "deepseek-v4-pro",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 2,
+          "receipts": []
+        },
+        {
+          "service_slug": "mimo-v2-6-pro",
+          "model_family": "mimo-v2.6-pro",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 2,
+          "receipts": []
+        },
+        {
+          "service_slug": "gemini-4-neon",
+          "model_family": "gemini-4-neon",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "gemini-4-carbon",
+          "model_family": "gemini-4-carbon",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "openai-gpt-62-astra",
+          "model_family": "gpt-6.2-astra",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 2,
+          "receipts": []
+        },
+        {
+          "service_slug": "gpt-6.2-astra",
+          "model_family": "gpt-6.2-astra",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 2,
+          "receipts": []
+        },
+        {
+          "service_slug": "openai-gpt-62-sol",
+          "model_family": "gpt-6.2-sol",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "gpt-6.2-sol",
+          "model_family": "gpt-6.2-sol",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "openai-gpt-61-sol",
+          "model_family": "gpt-6.1-sol",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "openai-gpt-56-sol",
+          "model_family": "gpt-5.6-sol",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 3,
+          "receipts": []
+        },
+        {
+          "service_slug": "openai-gpt-6-astra",
+          "model_family": "gpt-6-astra",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 3,
+          "receipts": []
+        },
+        {
+          "service_slug": "gpt-6-astra",
+          "model_family": "gpt-6-astra",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 3,
+          "receipts": []
+        },
+        {
+          "service_slug": "gpt-6.1-sol",
+          "model_family": "gpt-6.1-sol",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "gpt-5.6-sol",
+          "model_family": "gpt-5.6-sol",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 3,
+          "receipts": []
+        },
+        {
+          "service_slug": "claude-opus-5-5",
+          "model_family": "claude-opus-5-5",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 2,
+          "receipts": []
+        },
+        {
+          "service_slug": "claude-sonnet-5-5",
+          "model_family": "claude-sonnet-5-5",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 2,
+          "receipts": []
+        },
+        {
+          "service_slug": "claude-fable-5-2",
+          "model_family": "claude-fable-5-2",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 2,
+          "receipts": []
+        },
+        {
+          "service_slug": "claude-fable-5-1",
+          "model_family": "claude-fable-5-1",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 2,
+          "receipts": []
+        },
+        {
+          "service_slug": "claude-sonnet-5",
+          "model_family": "claude-sonnet-5",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 2,
+          "receipts": []
+        },
+        {
+          "service_slug": "claude-opus-5.5",
+          "model_family": "claude-opus-5-5",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 2,
+          "receipts": []
+        },
+        {
+          "service_slug": "claude-sonnet-5.5",
+          "model_family": "claude-sonnet-5-5",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 2,
+          "receipts": []
+        },
+        {
+          "service_slug": "claude-fable-5.2",
+          "model_family": "claude-fable-5-2",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 2,
+          "receipts": []
+        },
+        {
+          "service_slug": "claude-fable-5.1",
+          "model_family": "claude-fable-5-1",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 2,
+          "receipts": []
+        },
+        {
+          "service_slug": "zai-org-glm-5-2",
+          "model_family": "glm-5.2",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 2,
+          "receipts": []
+        },
+        {
+          "service_slug": "kimi-k3-1-pro-highspeed",
+          "model_family": "kimi-k3.1-pro",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "kimi-k3.1-pro-highspeed",
+          "model_family": "kimi-k3.1-pro",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "gemini-4-argon",
+          "model_family": "gemini-4-argon",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        },
+        {
+          "service_slug": "grok-4-7",
+          "model_family": "grok-4.7",
+          "status": "UNVERIFIED",
+          "verified_routes": 0,
+          "failing_routes": 0,
+          "unverified_routes": 1,
+          "receipts": []
+        }
+      ],
+      "receipts": []
+    }
   }
 }

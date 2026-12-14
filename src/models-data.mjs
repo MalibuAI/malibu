@@ -229,19 +229,19 @@ function fmtUsd(value) {
 
 const OFFICIAL_PHASE_A_ROUTER_RATES = Object.freeze({
   'deepseek-v4.1-flash-uncensored': {
-    prompt_rate_per_mtok: 120000,
-    completion_rate_per_mtok: 480000,
+    prompt_rate_per_mtok: 150000,
+    completion_rate_per_mtok: 550000,
     prompt_cache_hit_rate_per_mtok: 30000,
   },
   'deepseek-v4.1-flash-uncensored-tee': {
-    prompt_rate_per_mtok: 290000,
-    completion_rate_per_mtok: 1190000,
-    prompt_cache_hit_rate_per_mtok: 29000,
+    prompt_rate_per_mtok: 450000,
+    completion_rate_per_mtok: 1790000,
+    prompt_cache_hit_rate_per_mtok: 60000,
   },
   'kimi-k3.1-pro-uncensored': {
-    prompt_rate_per_mtok: 400000,
-    completion_rate_per_mtok: 1600000,
-    prompt_cache_hit_rate_per_mtok: 100000,
+    prompt_rate_per_mtok: 1690000,
+    completion_rate_per_mtok: 3390000,
+    prompt_cache_hit_rate_per_mtok: 190000,
   },
   'glm-5.3-uncensored': {
     prompt_rate_per_mtok: 1250000,
