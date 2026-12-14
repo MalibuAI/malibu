@@ -115,12 +115,14 @@ test('hasActiveWholesalePass and shouldShowPlansBanner handle active, inactive, 
   assert.equal(hasActiveWholesalePass({ unavailable: true }), false);
   assert.equal(hasActiveWholesalePass({ active: false, subscription: null }), false);
   assert.equal(hasActiveWholesalePass({ active: true, subscription: { tier: 'builder' } }), true);
+  assert.equal(hasActiveWholesalePass({ active: false, unlimited: { active: true } }), true);
 
   assert.equal(shouldShowPlansBanner({ dismissed: false, planData: null }), true);
   assert.equal(shouldShowPlansBanner({ dismissed: false, planData: { unavailable: true } }), true);
   assert.equal(shouldShowPlansBanner({ dismissed: false, planData: { active: false } }), true);
   assert.equal(shouldShowPlansBanner({ dismissed: true, planData: { active: false } }), false);
   assert.equal(shouldShowPlansBanner({ dismissed: false, planData: { active: true, subscription: { tier: 'starter' } } }), false);
+  assert.equal(shouldShowPlansBanner({ dismissed: false, planData: { active: false, unlimited: { active: true } } }), false);
 });
 
 test('mountPlansBanner renders immediately (fail-open), hides on active pass or dismiss, and cleans up listener', async () => {

@@ -178,6 +178,30 @@ body.has-news-banner .plans-hero { padding-top: 178px; }
 .plans-calc-footnote { margin: 0; font-size: 12px; line-height: 1.5; color: rgba(250, 251, 255, 0.62); }
 .plans-calc-cta { margin-top: auto; width: 100%; justify-content: center; }
 
+/* Section 2B: Unlimited Plan Split Panel */
+.plans-unlimited-card {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(22px, 3vw, 38px);
+  padding: clamp(24px, 3vw, 36px); border-radius: 20px; background: var(--ink-blue);
+  border: 1px solid rgba(247, 107, 87, 0.42);
+  box-shadow: 0 28px 64px -32px rgba(6, 18, 26, 0.72);
+}
+.plans-unlimited-main { display: flex; flex-direction: column; gap: 14px; }
+.plans-unlimited-kicker { font-size: 12.5px; font-weight: 600; color: var(--malibu-gold); }
+.plans-unlimited-price-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.plans-unlimited-price {
+  font-size: clamp(36px, 4vw, 48px); font-weight: 600; line-height: 1;
+  letter-spacing: -0.03em; color: var(--ice-white); font-variant-numeric: tabular-nums;
+}
+.plans-unlimited-unit { font-size: 14px; color: var(--ice-white-72); }
+.plans-unlimited-desc { margin: 0; font-size: 15px; line-height: 1.55; color: var(--ice-white-82); max-width: 52ch; }
+.plans-unlimited-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 6px; }
+.plans-unlimited-specs { margin: 0; display: flex; flex-direction: column; }
+.plans-unlimited-specs > div { padding: 12px 0; border-bottom: 1px solid rgba(250, 251, 255, 0.10); }
+.plans-unlimited-specs > div:first-child { padding-top: 0; }
+.plans-unlimited-specs > div:last-child { border-bottom: none; padding-bottom: 0; }
+.plans-unlimited-specs dt { font-size: 12.5px; font-weight: 600; color: var(--malibu-gold); margin-bottom: 4px; }
+.plans-unlimited-specs dd { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ice-white-82); }
+
 /* Section 3: Member Rate Card Table */
 .plans-table-wrap {
   border-radius: 18px; border: 1px solid rgba(250, 251, 255, 0.12);
@@ -229,7 +253,7 @@ body.has-news-banner .plans-hero { padding-top: 178px; }
 /* Responsive */
 @media (max-width: 1080px) {
   .plans-tier-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .plans-calc-shell { grid-template-columns: 1fr; }
+  .plans-calc-shell, .plans-unlimited-card { grid-template-columns: 1fr; }
 }
 @media (max-width: 860px) {
   .plans-faq-grid { grid-template-columns: 1fr; }

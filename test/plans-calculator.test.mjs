@@ -209,8 +209,9 @@ test('tiers, models, workloads, and SSR calculator parity invariants hold', () =
 
   // Verify console balance handles server-returned tier and 409 idempotency conflicts.
   const balanceJs = readFileSync(join(process.cwd(), 'console/views/balance.js'), 'utf8');
+  const balanceHelpersJs = readFileSync(join(process.cwd(), 'console/views/balance-helpers.mjs'), 'utf8');
   assert.ok(balanceJs.includes('res?.subscription?.tier'));
-  assert.ok(balanceJs.includes('plan_idempotency_conflict'));
+  assert.ok(balanceHelpersJs.includes('plan_idempotency_conflict') && balanceJs.includes('formatPlanSubscribeError'));
 });
 
 test('Malibu Plans page and modules contain zero forbidden supplier terms', () => {

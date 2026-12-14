@@ -1,0 +1,230 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { UNLIMITED_PLAN, WHOLESALE_TIERS } from '../src/plans-data.mjs';
+import { hasActiveWholesalePass } from '../console/plans-banner.mjs';
+import {
+  formatPlanPrice,
+  formatPlanSubscribeError,
+  parsePlanParam,
+  parseUnlimitedPlanSummary,
+  resolvePlanDepositPrefill,
+  resolveUnlimitedCardView,
+} from '../console/views/balance-helpers.mjs';
+
+const authModule = await import(
+  `data:text/javascript,${encodeURIComponent(readFileSync(join(process.cwd(), 'console/auth.js'), 'utf8'))}`
+);
+const { extractPreservedReturnQuery, normalizePlanId } = authModule;
+
+test('UNLIMITED_PLAN metadata matches backend V1 spec and stays distinct from Deposit Plans', () => {
+  assert.equal(UNLIMITED_PLAN.id, 'unlimited');
+  assert.equal(UNLIMITED_PLAN.billingMode, 'subscription_fee');
+  assert.equal(UNLIMITED_PLAN.priceUsd, 25);
+  assert.equal(UNLIMITED_PLAN.priceCredits, 25_000_000);
+  assert.equal(UNLIMITED_PLAN.durationDays, 30);
+  assert.equal(UNLIMITED_PLAN.maxConcurrentSlots, 2);
+  assert.equal(UNLIMITED_PLAN.model, 'deepseek-v4.1-flash');
+  assert.equal(UNLIMITED_PLAN.autoRenew, false);
+  assert.equal(WHOLESALE_TIERS.some((t) => t.id === 'unlimited'), false);
+  assert.equal(parsePlanParam('?plan=UNLIMITED'), 'unlimited');
+});
+
+test('parseUnlimitedPlanSummary normalizes live catalog flags, usage, and 7-day renewal window', () => {
+  const paused = parseUnlimitedPlanSummary(
+    { active: false, unlimited: { active: false } },
+    { unlimited: { sales_enabled: false, sold_out: false, price_credits: 25_000_000 } },
+  );
+  assert.equal(paused.active, false);
+  assert.equal(paused.salesEnabled, false);
+  assert.equal(paused.soldOut, false);
+  assert.equal(paused.priceUsd, 25);
+
+  const soldOut = parseUnlimitedPlanSummary(
+    { active: false, unlimited: { active: false } },
+    { unlimited: { sales_enabled: true, sold_out: true } },
+  );
+  assert.equal(soldOut.salesEnabled, true);
+  assert.equal(soldOut.soldOut, true);
+
+  const nowMs = Date.parse('2026-12-20T00:00:00Z');
+  const activeEarly = parseUnlimitedPlanSummary(
+    {
+      active: false,
+      unlimited: {
+        active: true,
+        model: 'deepseek/deepseek-v4.1-flash',
+        max_concurrent_slots: 2,
+        period_end_utc: '2027-01-10T00:00:00Z',
+        paid_through_utc: '2027-01-10T00:00:00Z',
+        renewable_from_utc: '2027-01-03T00:00:00Z',
+        requests: 42,
+        prompt_tokens: 120_000,
+        completion_tokens: 18_000,
+        fair_use_units: 50_000_000,
+        fair_use_units_per_period: 250_000_000,
+        fair_use_exceeded: false,
+      },
+    },
+    { unlimited: { sales_enabled: true, sold_out: false } },
+    nowMs,
+  );
+  assert.equal(activeEarly.active, true);
+  assert.equal(activeEarly.model, 'deepseek-v4.1-flash');
+  assert.equal(activeEarly.isInRenewalWindow, false);
+  assert.equal(activeEarly.fairUsePct, 20);
+  assert.equal(activeEarly.requests, 42);
+
+  const activeRenewable = parseUnlimitedPlanSummary(
+    {
+      unlimited: {
+        active: true,
+        renewable_from_utc: '2026-12-19T00:00:00Z',
+        fair_use_units: 260_000_000,
+        fair_use_units_per_period: 250_000_000,
+        fair_use_exceeded: true,
+      },
+    },
+    { unlimited: { sales_enabled: true, sold_out: false } },
+    nowMs,
+  );
+  assert.equal(activeRenewable.isInRenewalWindow, true);
+  assert.equal(activeRenewable.fairUsePct, 100);
+  assert.equal(activeRenewable.fairUseExceeded, true);
+
+  const unavailableCatalog = parseUnlimitedPlanSummary(
+    { active: false, unlimited: { active: false } },
+    { unavailable: true },
+  );
+  assert.equal(unavailableCatalog.hasCatalog, false);
+  assert.equal(unavailableCatalog.salesEnabled, false);
+  assert.equal(unavailableCatalog.soldOut, false);
+  assert.equal(unavailableCatalog.priceUsd, 25);
+
+  const nullCatalog = parseUnlimitedPlanSummary(
+    { active: false, unlimited: { active: false } },
+    null,
+  );
+  assert.equal(nullCatalog.hasCatalog, false);
+  assert.equal(nullCatalog.salesEnabled, false);
+
+  const customCatalog = parseUnlimitedPlanSummary(
+    { active: false, unlimited: { active: false } },
+    { unlimited: { sales_enabled: true, price_credits: 30_000_000, duration_days: 14 } },
+  );
+  assert.equal(customCatalog.hasCatalog, true);
+  assert.equal(customCatalog.salesEnabled, true);
+  assert.equal(customCatalog.priceUsd, 30);
+  assert.equal(customCatalog.durationDays, 14);
+  assert.equal(resolveUnlimitedCardView(customCatalog).ctaLabel, 'Activate ($30 / 14d)');
+
+  assert.equal(hasActiveWholesalePass({ active: false }), false);
+  assert.equal(hasActiveWholesalePass({ active: true, subscription: { tier: 'starter' } }), true);
+  assert.equal(hasActiveWholesalePass({ active: false, unlimited: { active: true } }), true);
+
+  const omittedSalesFlag = parseUnlimitedPlanSummary(
+    { active: false, unlimited: { active: false } },
+    { unlimited: { price_credits: 30_000_000 } },
+  );
+  assert.equal(omittedSalesFlag.salesEnabled, false);
+
+  assert.equal(normalizePlanId('unlimited'), 'unlimited');
+  assert.equal(extractPreservedReturnQuery('?plan=unlimited'), 'plan=unlimited');
+  assert.deepEqual(
+    resolvePlanDepositPrefill({ shortfallUsd: UNLIMITED_PLAN.priceUsd, stripeMeta: { minTopupUsd: 10, maxTopupUsd: 500 } }),
+    { depositAmount: '25.00', stripeAmount: '25', stripeClampedToMin: false },
+  );
+
+  assert.deepEqual(resolveUnlimitedCardView(unavailableCatalog), {
+    badgeText: 'Availability unavailable',
+    badgeClass: '',
+    ctaLabel: 'Unavailable',
+    ctaDisabled: true,
+  });
+  assert.deepEqual(resolveUnlimitedCardView({ active: false, hasCatalog: true, salesEnabled: false, soldOut: false, priceUsd: 25 }), {
+    badgeText: 'Sales paused',
+    badgeClass: '',
+    ctaLabel: 'Sales paused',
+    ctaDisabled: true,
+  });
+  assert.deepEqual(resolveUnlimitedCardView({ active: false, hasCatalog: true, salesEnabled: true, soldOut: true, priceUsd: 25 }), {
+    badgeText: 'Sold out (50 max)',
+    badgeClass: '',
+    ctaLabel: 'Sold out',
+    ctaDisabled: true,
+  });
+  assert.deepEqual(resolveUnlimitedCardView({ active: false, hasCatalog: true, salesEnabled: true, soldOut: false, priceUsd: 25 }), {
+    badgeText: 'Beta open · 50 max',
+    badgeClass: 'pro',
+    ctaLabel: 'Activate ($25 / 30d)',
+    ctaDisabled: false,
+  });
+  assert.deepEqual(resolveUnlimitedCardView({ active: false, hasCatalog: true, salesEnabled: true, soldOut: false, priceUsd: 25 }, { planInFlight: true }), {
+    badgeText: 'Beta open · 50 max',
+    badgeClass: 'pro',
+    ctaLabel: 'Activate ($25 / 30d)',
+    ctaDisabled: true,
+  });
+  assert.deepEqual(resolveUnlimitedCardView(activeEarly), {
+    badgeText: 'Active',
+    badgeClass: 'pro',
+    ctaLabel: `Renewable from ${activeEarly.renewableFromDate}`,
+    ctaDisabled: true,
+  });
+  assert.deepEqual(resolveUnlimitedCardView(activeRenewable), {
+    badgeText: 'Active · Standard PAYG overflow',
+    badgeClass: '',
+    ctaLabel: 'Renew ($25 / 30d)',
+    ctaDisabled: false,
+  });
+  assert.deepEqual(resolveUnlimitedCardView({ ...activeRenewable, hasCatalog: false }), {
+    badgeText: 'Active · Standard PAYG overflow',
+    badgeClass: '',
+    ctaLabel: 'Availability unavailable',
+    ctaDisabled: true,
+  });
+});
+
+test('formatPlanSubscribeError maps Unlimited and Deposit error codes cleanly', () => {
+  const rails = { deposit_rails: ['stripe_card', 'base_usdc', 'tron_trc20'] };
+
+  const ins = formatPlanSubscribeError({ status: 402, code: 'insufficient_deposit' }, UNLIMITED_PLAN, rails, 10);
+  assert.equal(ins.shortfallUsd, 15);
+  assert.match(ins.message, /\$15\.00 more/);
+  assert.match(ins.message, /Card, Base USDC, or Tron USDT/);
+  assert.match(ins.message, /Unlimited Plan subscription fee/);
+
+  const customIns = formatPlanSubscribeError({ status: 402, code: 'insufficient_deposit' }, { ...UNLIMITED_PLAN, priceUsd: 30 }, rails, 10);
+  assert.equal(customIns.shortfallUsd, 20);
+  assert.match(customIns.message, /\$20\.00 more/);
+
+  assert.match(formatPlanSubscribeError({ code: 'plan_sales_closed' }, UNLIMITED_PLAN).message, /paused/);
+  assert.match(formatPlanSubscribeError({ code: 'plan_sold_out' }, UNLIMITED_PLAN).message, /50-subscriber capacity/);
+  assert.match(formatPlanSubscribeError({ code: 'plan_already_active' }, UNLIMITED_PLAN).message, /within 7 days/);
+  assert.match(formatPlanSubscribeError({ code: 'auto_renew_unsupported' }, UNLIMITED_PLAN).message, /manual renewal/);
+  assert.match(formatPlanSubscribeError({ code: 'plan_idempotency_conflict' }, UNLIMITED_PLAN).message, /conflicted/);
+  assert.equal(formatPlanSubscribeError({ status: 409, message: 'Conflict' }, WHOLESALE_TIERS[0]).clearPending, true);
+});
+
+test('plans/index.html, docs, and console expose Unlimited Plan accurately without em dashes or forbidden terms', () => {
+  const html = readFileSync(join(process.cwd(), 'plans/index.html'), 'utf8');
+  const guide = readFileSync(join(process.cwd(), 'docs/guides/freebuff-freemilk.mdx'), 'utf8');
+  const billingDoc = readFileSync(join(process.cwd(), 'docs/network/metering-and-billing.mdx'), 'utf8');
+  const balanceJs = readFileSync(join(process.cwd(), 'console/views/balance.js'), 'utf8');
+
+  assert.ok(html.includes('href="/console/balance/?plan=unlimited"'));
+  assert.ok(html.includes('$25'));
+  assert.ok(html.includes('2 in-flight agent slots'));
+  assert.ok(html.includes('X-Wait-For-Slot: false'));
+
+  assert.equal(guide.includes('Card checkout shows as coming soon'), false);
+  assert.ok(billingDoc.includes('/v1/plans/catalog'));
+  assert.ok(billingDoc.includes('billing_mode: subscription_fee'));
+  assert.ok(balanceJs.includes('data-pass-subscribe="${esc(UNLIMITED_PLAN.id)}"'));
+  assert.ok(balanceJs.includes('resolveTierObj(tierId)'));
+  assert.equal(formatPlanPrice(25), '$25');
+  assert.equal(formatPlanPrice(24.999999), '$25');
+  assert.equal(formatPlanPrice(24.5), '$24.50');
+});

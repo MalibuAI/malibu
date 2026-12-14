@@ -30,6 +30,7 @@ export function dismissPlansBanner(storage = globalThis.localStorage) {
 /** Checks whether the /v1/plans/me payload reports an active Malibu Plan. */
 export function hasActiveWholesalePass(planData) {
   if (!planData || planData.unavailable) return false;
+  if (planData?.unlimited?.active === true) return true;
   const tier = String(planData?.subscription?.tier || planData?.tier || '').trim().toLowerCase();
   return Boolean(planData.active && (tier || planData.subscription));
 }

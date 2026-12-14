@@ -59,6 +59,10 @@ test('/console/balance/?topup=<amount> and ?plan=<tier> are read and preserved a
   const starterSignedOut = renderSignedOutHtml('starter');
   assert.match(starterSignedOut, /Sign in to activate Starter Plan \(\$9\)/);
   assert.match(starterSignedOut, /fund \$9 and activate Starter Plan/);
+  const unlimitedSignedOut = renderSignedOutHtml('unlimited');
+  assert.match(unlimitedSignedOut, /Sign in to activate Unlimited Plan \(\$25 \/ 30d\)/);
+  assert.match(unlimitedSignedOut, /monthly subscription fee/);
+  assert.equal(unlimitedSignedOut.includes('non-expiring universal credits'), false);
   const xssSignedOut = renderSignedOutHtml('custom', [{ id: 'custom', name: '<script>x</script>', priceUsd: 9 }]);
   assert.equal(xssSignedOut.includes('<script>x</script>'), false);
   assert.ok(xssSignedOut.includes('&lt;script&gt;x&lt;/script&gt;'));

@@ -278,6 +278,16 @@ export async function getStake() {
   return j;
 }
 
+export async function getPlansCatalog() {
+  const r = await fetch(`${BASE}/v1/plans/catalog`, {
+    headers: { Accept: 'application/json' },
+  });
+  if (r.status === 404) return { unavailable: true };
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load Malibu Plans catalog.');
+  return j;
+}
+
 export async function getMyPlan() {
   const r = await fetch(`${BASE}/v1/plans/me`, {
     headers: { Accept: 'application/json', ...authHeaders() },

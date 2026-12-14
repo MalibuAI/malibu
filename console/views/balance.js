@@ -11,6 +11,7 @@ import {
   getBalance,
   getMyPlan,
   getPayoutSummary,
+  getPlansCatalog,
   getStake,
   getUsage,
   quotaPct,
@@ -28,7 +29,7 @@ import {
 import {
   alertBody, alertView, describeAlertResult, featureUnavailable, keysView, parseTopupParam,
 } from '../budget-alerts.mjs';
-import { WHOLESALE_TIERS } from '../../src/plans-data.mjs';
+import { UNLIMITED_PLAN, WHOLESALE_TIERS } from '../../src/plans-data.mjs';
 import { renderQRSvg } from '../../src/qr-svg.mjs';
 import {
   readWalletAuthSession,
@@ -56,6 +57,8 @@ import {
   describeAcceptedDepositRails,
   encodeErc20TransferCalldata,
   formatBaseDepositHint,
+  formatPlanPrice,
+  formatPlanSubscribeError,
   formatStripeError,
   formatUsd,
   formatUsdAmount,
@@ -72,9 +75,11 @@ import {
   normalizeWalletError,
   parsePlanParam,
   parseStripeReturnParam,
+  parseUnlimitedPlanSummary,
   renderSignedOutHtml,
   resolveBaseDepositAddressDisplay,
   resolvePlanDepositPrefill,
+  resolveUnlimitedCardView,
   shouldAutoFetchBaseHDIntent,
   usdcToUnits,
   validateStripeTopupAmount,
@@ -229,6 +234,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         </div>
       </div>
       <div class="pass-tier-grid" data-pass-grid></div>
+      <div class="pass-unlimited-wrap" data-unlimited-wrap></div>
       <div class="pass-confirm-bar" data-pass-confirm hidden role="region" aria-label="Confirm Malibu Plan activation">
         <div class="pass-confirm-copy" data-pass-confirm-copy></div>
         <div class="pass-confirm-actions">
@@ -559,6 +565,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   let lastBalance = null;
   let lastSummary = null;
   let lastPlan = null;
+  let lastPlanCatalog = null;
   let lastUsage = null;
   let activeAddressIntent = null;
   let baseIntentLoading = false;
@@ -685,6 +692,20 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     target.classList.toggle('err', isErr);
   };
 
+  function resolveTierObj(tierId, planData = lastPlan) {
+    if (tierId === 'unlimited') {
+      const u = parseUnlimitedPlanSummary(planData, lastPlanCatalog);
+      return {
+        ...UNLIMITED_PLAN,
+        priceUsd: u.priceUsd,
+        durationDays: u.durationDays,
+        model: u.model,
+        maxConcurrentSlots: u.maxConcurrentSlots,
+      };
+    }
+    return WHOLESALE_TIERS.find((t) => t.id === tierId) || null;
+  }
+
   function paintConfirmBar() {
     const bar = el('pass-confirm');
     const copy = el('pass-confirm-copy');
@@ -692,7 +713,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     const cancelBtn = el('pass-confirm-cancel');
     if (!bar || !copy || !submitBtn || !cancelBtn) return;
 
-    const tierObj = WHOLESALE_TIERS.find((t) => t.id === pendingConfirmTierId) || null;
+    const tierObj = resolveTierObj(pendingConfirmTierId);
     if (!tierObj) {
       bar.hidden = true;
       return;
@@ -701,12 +722,23 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     const { uncommittedUsd } = parsePlanSummary(lastPlan);
     const shortfall = computeShortfallUsd(tierObj.priceUsd, uncommittedUsd);
     const railsLabel = describeAcceptedDepositRails(lastBalance);
-    if (shortfall > 0) {
-      copy.textContent = `You need ${formatUsd(shortfall)} more uncommitted ${railsLabel} deposit to activate ${tierObj.name} (${formatUsd(uncommittedUsd)} uncommitted of ${formatUsd(tierObj.priceUsd)} required). Previously committed unspent balance stays spendable forever and does not fund a new 30-day cycle. Deposit below first, then confirm.`;
+    if (tierObj.id === 'unlimited') {
+      const u = parseUnlimitedPlanSummary(lastPlan, lastPlanCatalog);
+      const verb = u.active ? 'renew' : 'activate';
+      if (shortfall > 0) {
+        copy.textContent = `You need ${formatUsd(shortfall)} more uncommitted paid balance (${railsLabel}) to ${verb} ${UNLIMITED_PLAN.name} (${formatUsd(uncommittedUsd)} uncommitted of ${formatUsd(tierObj.priceUsd)} required). Deposit below first, then confirm.`;
+      } else {
+        copy.textContent = `${formatUsd(tierObj.priceUsd)} will be charged from your uncommitted paid balance for ${tierObj.durationDays} days of Unlimited ${UNLIMITED_PLAN.modelName} (${tierObj.maxConcurrentSlots} concurrent slots). This subscription fee is consumed (not kept as universal credits) and does not auto-renew.`;
+      }
+      submitBtn.textContent = u.active ? `Confirm Renew (${formatPlanPrice(tierObj.priceUsd)})` : `Confirm Unlimited (${formatPlanPrice(tierObj.priceUsd)})`;
     } else {
-      copy.textContent = `Confirm ${tierObj.name} ($${tierObj.priceUsd} for 30 days) by committing ${formatUsd(tierObj.priceUsd)} of your uncommitted deposit (${formatUsd(uncommittedUsd)} available). 100% of that deposit remains spendable as non-expiring universal credits across all models.`;
+      if (shortfall > 0) {
+        copy.textContent = `You need ${formatUsd(shortfall)} more uncommitted ${railsLabel} deposit to activate ${tierObj.name} (${formatUsd(uncommittedUsd)} uncommitted of ${formatUsd(tierObj.priceUsd)} required). Previously committed unspent balance stays spendable forever and does not fund a new 30-day cycle. Deposit below first, then confirm.`;
+      } else {
+        copy.textContent = `Confirm ${tierObj.name} ($${tierObj.priceUsd} for 30 days) by committing ${formatUsd(tierObj.priceUsd)} of your uncommitted deposit (${formatUsd(uncommittedUsd)} available). 100% of that deposit remains spendable as non-expiring universal credits across all models.`;
+      }
+      submitBtn.textContent = `Confirm ${tierObj.shortName} ($${tierObj.priceUsd})`;
     }
-    submitBtn.textContent = `Confirm ${tierObj.shortName} ($${tierObj.priceUsd})`;
     submitBtn.disabled = planInFlight;
     cancelBtn.disabled = planInFlight;
     bar.hidden = false;
@@ -803,7 +835,49 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         </div>`;
     }).join('');
 
+    paintUnlimitedCard(planData);
     paintConfirmBar();
+  }
+
+  function paintUnlimitedCard(planData) {
+    const wrap = el('unlimited-wrap');
+    if (!wrap) return;
+    const u = parseUnlimitedPlanSummary(planData, lastPlanCatalog);
+    const requested = requestedPlanId === 'unlimited';
+    const { badgeText, badgeClass, ctaLabel, ctaDisabled } = resolveUnlimitedCardView(u, { planInFlight });
+    const stateBadge = `<span class="badge ${badgeClass}">${esc(badgeText)}</span>`;
+
+    const totalTokens = u.promptTokens + u.completionTokens;
+    const usageHtml = u.active ? `
+      <div class="unlimited-status-grid">
+        <div><span>Paid through</span><strong>${esc(u.paidThroughDate || u.periodEndDate || 'Active')}</strong></div>
+        <div><span>Concurrent slots</span><strong>${esc(u.maxConcurrentSlots)} coding agents</strong></div>
+        <div><span>Requests / tokens</span><strong>${esc(u.requests.toLocaleString())} · ${esc(formatTokenCount(totalTokens))}</strong></div>
+        <div><span>Fair-use allowance</span><strong>${esc(u.fairUsePct)}% of ${esc(formatTokenCount(u.fairUseLimit))} equiv.</strong></div>
+      </div>
+      ${u.fairUseExceeded
+        ? '<p class="hint" style="margin:8px 0 0;color:#FFC629;">Fair-use allowance reached for this period. Covered requests continue at standard PAYG rates until your next period.</p>'
+        : '<p class="hint" style="margin:8px 0 0;">Send <code>X-Wait-For-Slot: false</code> to fail fast with HTTP 429 when both slots are busy. Normal renewal opens 7 days before expiry.</p>'}`
+      : '<p class="hint" style="margin:8px 0 0;">Consumed subscription fee (not retained as credits). Manual renewal only, no auto-renew. Stackable with any Deposit Plan above.</p>';
+
+    wrap.innerHTML = `
+      <div class="pass-unlimited-card ${u.active ? 'is-active' : ''} ${requested && !u.active ? 'is-requested' : ''}" data-unlimited-card>
+        <div class="pass-unlimited-top">
+          <div>
+            <div class="pass-unlimited-kicker">Flat-rate subscription fee · Consumed (not credits)</div>
+            <div class="pass-unlimited-title-row">
+              <strong>${esc(UNLIMITED_PLAN.name)}</strong>
+              ${stateBadge}
+            </div>
+            <p class="pass-unlimited-sub">Unlimited <strong>${esc(UNLIMITED_PLAN.modelName)}</strong> (standard speed, <code>${esc(u.model)}</code>) across <strong>${esc(u.maxConcurrentSlots)} concurrent coding-agent slots</strong>. Includes ${esc(formatTokenCount(u.fairUseLimit))} weighted fair-use units/${esc(u.durationDays)}d (excess bills at standard PAYG); same API key as your PAYG and 1M/day free models.</p>
+          </div>
+          <div class="pass-unlimited-action">
+            <div class="pass-unlimited-price">${esc(formatPlanPrice(u.priceUsd))}<span> / ${esc(u.durationDays)}d</span></div>
+            <button type="button" class="btn ${u.active && !u.isInRenewalWindow ? 'ghost' : ''} sm" data-pass-subscribe="${esc(UNLIMITED_PLAN.id)}" ${ctaDisabled ? 'disabled' : ''}>${esc(ctaLabel)}</button>
+          </div>
+        </div>
+        ${usageHtml}
+      </div>`;
   }
 
   function paintBalance(b) {
@@ -1212,14 +1286,20 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   }
 
   async function refreshAll() {
-    const [balRes, sumRes, stakeRes, planRes, usageRes] = await Promise.allSettled([
+    const [balRes, sumRes, stakeRes, planRes, usageRes, catRes] = await Promise.allSettled([
       getBalance(),
       getPayoutSummary(),
       getStake(),
       getMyPlan(),
       getUsage('today'),
+      getPlansCatalog(),
     ]);
     if (closed) return;
+    if (catRes.status === 'fulfilled') {
+      lastPlanCatalog = catRes.value;
+    } else {
+      lastPlanCatalog = null;
+    }
     if (balRes.status === 'fulfilled') paintBalance(balRes.value);
     else sayDeposit(balRes.reason?.message || 'Could not load Base USDC balance.', true);
 
@@ -1239,10 +1319,41 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     if (planRes.status === 'fulfilled') {
       paintPlan(planRes.value);
       if (requestedPlanId && !planRes.value?.unavailable) {
-        const reqTier = WHOLESALE_TIERS.find((t) => t.id === requestedPlanId);
+        const reqTier = requestedPlanId === 'unlimited'
+          ? UNLIMITED_PLAN
+          : WHOLESALE_TIERS.find((t) => t.id === requestedPlanId);
         const { activeTierId, isActive, uncommittedUsd } = parsePlanSummary(planRes.value);
         const activeTier = WHOLESALE_TIERS.find((t) => t.id === activeTierId) || null;
-        if (reqTier) {
+        if (reqTier?.id === 'unlimited') {
+          const u = parseUnlimitedPlanSummary(planRes.value, lastPlanCatalog);
+          if (u.active && !u.isInRenewalWindow) {
+            sayPass(
+              u.renewableFromDate
+                ? `${UNLIMITED_PLAN.name} is already active (renewable from ${u.renewableFromDate}).`
+                : `${UNLIMITED_PLAN.name} is already active on your account.`,
+            );
+          } else if (!u.hasCatalog) {
+            sayPass('Unlimited Plan availability could not be verified right now. Refresh in a moment.', true);
+          } else if (!u.salesEnabled) {
+            sayPass('Unlimited Plan sales are paused right now.', true);
+          } else if (!u.active && u.soldOut) {
+            sayPass('The Unlimited Plan beta is currently at its 50-subscriber capacity. Try again as slots open.', true);
+          } else {
+            const shortfall = computeShortfallUsd(u.priceUsd, uncommittedUsd);
+            if (shortfall > 0) {
+              applyDepositPrefill(shortfall);
+              const railsLabel = describeAcceptedDepositRails(lastBalance);
+              sayPass(`Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${UNLIMITED_PLAN.name} (${formatPlanPrice(u.priceUsd)} consumed subscription fee; ${formatUsd(uncommittedUsd)} uncommitted).`);
+            } else {
+              if (pendingConfirmTierId !== 'unlimited' || !pendingIdempotencyKey) {
+                pendingIdempotencyKey = nextIdempotencyKey();
+              }
+              pendingConfirmTierId = 'unlimited';
+              paintConfirmBar();
+              sayPass(`Review and confirm ${UNLIMITED_PLAN.name} (${formatPlanPrice(u.priceUsd)} / ${u.durationDays}d subscription fee) above.`);
+            }
+          }
+        } else if (reqTier) {
           if (isActive && reqTier.id === activeTierId) {
             sayPass(`${reqTier.name} is already active on your account.`);
           } else if (isActive && activeTier && reqTier.priceUsd < activeTier.priceUsd) {
@@ -1518,7 +1629,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     const subBtn = e.target.closest('[data-pass-subscribe]');
     if (subBtn && !subBtn.disabled && !planInFlight) {
       const tierId = subBtn.dataset.passSubscribe;
-      const tierObj = WHOLESALE_TIERS.find((t) => t.id === tierId);
+      const tierObj = resolveTierObj(tierId);
       if (!tierObj) return;
       if (pendingConfirmTierId !== tierId || !pendingIdempotencyKey) {
         pendingIdempotencyKey = nextIdempotencyKey();
@@ -1529,7 +1640,12 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       if (shortfall > 0) {
         applyDepositPrefill(shortfall);
         const railsLabel = describeAcceptedDepositRails(lastBalance);
-        sayPass(`Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${tierObj.name} (${formatUsd(uncommittedUsd)} uncommitted of ${formatUsd(tierObj.priceUsd)} required).`, true);
+        sayPass(
+          tierId === 'unlimited'
+            ? `Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${UNLIMITED_PLAN.name} (${formatUsd(uncommittedUsd)} uncommitted of ${formatUsd(tierObj.priceUsd)} required).`
+            : `Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${tierObj.name} (${formatUsd(uncommittedUsd)} uncommitted of ${formatUsd(tierObj.priceUsd)} required).`,
+          true,
+        );
       } else {
         sayPass('');
       }
@@ -1547,7 +1663,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     const confirmSubmitBtn = e.target.closest('[data-pass-confirm-submit]');
     if (confirmSubmitBtn && !confirmSubmitBtn.disabled && !planInFlight && pendingConfirmTierId) {
       const tierId = pendingConfirmTierId;
-      const tierObj = WHOLESALE_TIERS.find((t) => t.id === tierId);
+      const tierObj = resolveTierObj(tierId);
       if (!pendingIdempotencyKey) {
         pendingIdempotencyKey = nextIdempotencyKey();
       }
@@ -1561,42 +1677,30 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
           clearRequestedPlan();
           planInFlight = false;
           paintPlan(res);
-          const serverTierId = String(res?.subscription?.tier || '').trim().toLowerCase();
-          const activeTierLabel = serverTierId
-            ? (WHOLESALE_TIERS.find((t) => t.id === serverTierId)?.name || serverTierId)
-            : (tierObj?.name || 'Malibu Plan');
-          sayPass(`${activeTierLabel} active. 100% of your committed deposit remains spendable as non-expiring universal credits.`);
-          toast?.(`${activeTierLabel} activated.`);
+          if (tierId === 'unlimited') {
+            sayPass(`${UNLIMITED_PLAN.name} active on ${UNLIMITED_PLAN.modelName} (${tierObj.maxConcurrentSlots} concurrent slots).`);
+            toast?.(`${UNLIMITED_PLAN.name} activated.`);
+          } else {
+            const serverTierId = String(res?.subscription?.tier || '').trim().toLowerCase();
+            const activeTierLabel = serverTierId
+              ? (WHOLESALE_TIERS.find((t) => t.id === serverTierId)?.name || serverTierId)
+              : (tierObj?.name || 'Malibu Plan');
+            sayPass(`${activeTierLabel} active. 100% of your committed deposit remains spendable as non-expiring universal credits.`);
+            toast?.(`${activeTierLabel} activated.`);
+          }
           await refreshAll();
         })
         .catch((err) => {
-          if ((err?.status === 402 || err?.code === 'insufficient_deposit') && tierObj) {
-            const errShortfallCredits = Number(
-              err?.body?.error?.shortfall_credits ?? err?.body?.shortfall_credits ?? 0,
-            );
-            const { uncommittedUsd } = parsePlanSummary(lastPlan);
-            const shortfall = errShortfallCredits > 0
-              ? Math.max(0.01, Math.ceil((errShortfallCredits / 1_000_000) * 100) / 100)
-              : computeShortfallUsd(tierObj.priceUsd, uncommittedUsd);
-            const needed = shortfall > 0 ? shortfall : tierObj.priceUsd;
-            applyDepositPrefill(needed);
-            const railsLabel = describeAcceptedDepositRails(lastBalance);
-            sayPass(`Insufficient uncommitted qualifying deposit. Deposit ${formatUsd(needed)} more (${railsLabel}) below to activate ${tierObj.name} (previously committed balance stays spendable forever but does not fund a new 30-day cycle).`, true);
-          } else if (err?.status === 409) {
+          const { uncommittedUsd } = parsePlanSummary(lastPlan);
+          const formatted = formatPlanSubscribeError(err, tierObj, lastBalance, uncommittedUsd);
+          if (formatted.shortfallUsd > 0) {
+            applyDepositPrefill(formatted.shortfallUsd);
+          }
+          if (formatted.clearPending) {
             pendingConfirmTierId = '';
             pendingIdempotencyKey = '';
-            if (err?.code === 'plan_downgrade_not_allowed') {
-              sayPass('Cannot downgrade while a higher Malibu Plan tier is active.', true);
-            } else if (err?.code === 'plan_already_active') {
-              sayPass(`${tierObj?.name || 'This Malibu Plan'} is already active on your account.`, true);
-            } else if (err?.code === 'plan_idempotency_conflict') {
-              sayPass('Activation request conflicted with a previous attempt. Refresh your plan status and try again.', true);
-            } else {
-              sayPass(err?.message || 'Malibu Plan cannot be updated right now.', true);
-            }
-          } else {
-            sayPass(err?.message || 'Could not activate Malibu Plan.', true);
           }
+          sayPass(formatted.message, true);
           setPlanBusy(false);
         });
       return;

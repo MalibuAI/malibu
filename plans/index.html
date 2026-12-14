@@ -118,7 +118,7 @@
         <div class="plans-hero-label">Malibu Plans</div>
         <h1 class="plans-hero-h1">13.5x more tokens. Credits never expire.</h1>
         <p class="plans-hero-sub">
-          Prepay $9 to $149 to unlock 30 days of member rates on 3 core models. Every dollar stays in your credit balance forever across all Malibu models, with zero 5-hour caps. No KYC: sign in with a wallet or GitHub.
+          Prepay $9 to $149 to unlock 30 days of member rates on 3 core models. Every dollar stays in your credit balance forever across all Malibu models, with zero 5-hour caps. Need flat-rate DeepSeek V4.1 Flash instead? See the <a href="#unlimited" style="color:var(--malibu-gold);text-decoration:underline;text-underline-offset:3px;">$25 Unlimited Plan</a> below.
         </p>
       </div>
 
@@ -388,6 +388,53 @@
     </div>
   </section>
 
+  <!-- SECTION 2B: FLAT-RATE UNLIMITED PLAN (CONSUMED SUBSCRIPTION FEE, DISTINCT FROM DEPOSIT PLANS) -->
+  <section id="unlimited" class="plans-section plans-section--deep" aria-labelledby="unlimited-heading">
+    <div class="plans-container">
+      <div class="plans-section-head">
+        <div class="plans-section-label">Flat-Rate Subscription</div>
+        <h2 id="unlimited-heading" class="plans-h2">Unlimited Plan for coding agents</h2>
+        <p class="plans-lead">Separate from 100%-credits-kept Deposit Plans: pay a consumed $25 monthly fee for flat-rate standard DeepSeek V4.1 Flash across 2 concurrent slots (up to 250M weighted fair-use units per 30 days; excess bills at standard PAYG).</p>
+      </div>
+
+      <div class="plans-unlimited-card">
+        <div class="plans-unlimited-main">
+          <div class="plans-unlimited-kicker">Subscription fee (not kept as universal credits) · 50-seat beta</div>
+          <div class="plans-unlimited-price-row">
+            <span class="plans-unlimited-price">$25</span>
+            <span class="plans-unlimited-unit">/ 30 days · manual renewal, no auto-charge</span>
+          </div>
+          <p class="plans-unlimited-desc">
+            Built for Claude Code, Codex, Cline, Cursor, and autonomous loops running DeepSeek V4.1 Flash all month without watching token burn. Works on the same API key alongside your PAYG catalog access, eligible free daily quota, and any Deposit Plan above.
+          </p>
+          <div class="plans-unlimited-actions">
+            <a href="/console/balance/?plan=unlimited" class="home-btn home-btn-primary">Start Unlimited ($25 / 30d) →</a>
+            <a href="#tiers" class="home-btn home-btn-ghost">Compare Deposit Plans</a>
+          </div>
+        </div>
+
+        <dl class="plans-unlimited-specs">
+          <div>
+            <dt>Covered model</dt>
+            <dd><code>deepseek-v4.1-flash</code> (standard speed; excludes <code>-uncensored</code>, <code>-tee</code>, and <code>:fast</code>)</dd>
+          </div>
+          <div>
+            <dt>Concurrency</dt>
+            <dd>2 in-flight agent slots per account. Send <code>X-Wait-For-Slot: false</code> to fail fast with HTTP 429 instead of waiting.</dd>
+          </div>
+          <div>
+            <dt>Same API key</dt>
+            <dd>Standard <code>deepseek-v4.1-flash</code> traffic uses the standard route; your same API key also accesses <a href="/verify/">hardware-attested</a> <code>-tee</code> models and 80+ PAYG catalog models.</dd>
+          </div>
+          <div>
+            <dt>Billing mode &amp; fair use</dt>
+            <dd>$25 is debited from your uncommitted paid balance (Card, Base USDC, or Tron USDT). Includes 250M weighted output-equivalent fair-use units per 30d; excess falls back to standard PAYG.</dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
   <!-- SECTION 3: MEMBER RATE CARD TABLE -->
   <section id="rate-card" class="plans-section" aria-labelledby="rates-heading">
     <div class="plans-container">
@@ -515,6 +562,14 @@
 
           <details class="plans-faq-item">
             <summary>
+              <span>How is Unlimited Plan ($25) different from Deposit Plans?</span>
+              <svg class="plans-faq-plus" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.5 V13.5 M2.5 8 H13.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            </summary>
+            <p class="plans-faq-answer">Deposit Plans ($9 to $149) keep 100% of your deposit as non-expiring credits across all models. Unlimited Plan is a consumed $25 monthly subscription fee covering standard <code>deepseek/deepseek-v4.1-flash</code> across 2 concurrent slots. Renewal is manual (available in the last 7 days, no auto-charge), and you can hold both a Deposit Plan and Unlimited Plan on the same account.</p>
+          </details>
+
+          <details class="plans-faq-item">
+            <summary>
               <span>Are there 5-hour caps or weekly throttles?</span>
               <svg class="plans-faq-plus" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.5 V13.5 M2.5 8 H13.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
             </summary>
@@ -561,6 +616,14 @@
           "acceptedAnswer": {
             "@type": "Answer",
             "text": "Auto-renew is optional and you can turn it off anytime in Billing. Each 30-day activation, renewal, or upgrade commits a fresh Base USDC deposit (FIFO); prior unspent credits stay spendable but do not renew a plan."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How is Unlimited Plan ($25) different from Deposit Plans?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Deposit Plans ($9 to $149) keep 100% of your deposit as non-expiring credits across all models. Unlimited Plan is a consumed $25 monthly subscription fee covering standard deepseek/deepseek-v4.1-flash across 2 concurrent slots. Renewal is manual (available in the last 7 days, no auto-charge), and you can hold both a Deposit Plan and Unlimited Plan on the same account."
           }
         },
         {

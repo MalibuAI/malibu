@@ -13,7 +13,7 @@ const RETURN_VIEW = 'malibu.signin.view';
 const RETURN_QUERY = 'malibu.signin.query';
 const PENDING_PLAN = 'malibu.pending.plan';
 const PRESERVED_RETURN_PARAMS = ['view', 'plan', 'topup', 'model', 'mode', 'q', 'thread', 'demo', 'embed'];
-const VALID_PLAN_IDS = new Set(['starter', 'builder', 'pro', 'max']);
+const VALID_PLAN_IDS = new Set(['starter', 'builder', 'pro', 'max', 'unlimited']);
 
 export function normalizePlanId(raw) {
   const id = String(raw || '').trim().toLowerCase();

@@ -107,7 +107,7 @@ test('homepage exposes Organization, WebSite, and WebAPI JSON-LD alongside entit
 });
 
 test('/plans/ and /affiliate/ include valid FAQPage JSON-LD matching visible FAQ questions and answers verbatim', () => {
-  assertFaqParity(readFileSync(join(ROOT, 'plans', 'index.html'), 'utf8'), 'plans/index.html', 'plans-faq-item', 'plans-faq-answer', 4);
+  assertFaqParity(readFileSync(join(ROOT, 'plans', 'index.html'), 'utf8'), 'plans/index.html', 'plans-faq-item', 'plans-faq-answer', 5);
   assertFaqParity(readFileSync(join(ROOT, 'affiliate', 'index.html'), 'utf8'), 'affiliate/index.html', 'aff-faq-item', 'aff-faq-answer', 5);
 });
 
