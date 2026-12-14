@@ -41,7 +41,6 @@ const PREVIEW_PROVIDERS = [
   { id: 'openai', name: 'OpenAI', category: 'direct_lab', live_routing_supported: true, supported_models: pm(['gpt-6.2-astra', 'openai/gpt-oss-120b']) },
   { id: 'anthropic', name: 'Anthropic', category: 'direct_lab', live_routing_supported: false, supported_models: pm(['anthropic/claude-opus-5.5']) },
   { id: 'aws_bedrock_mantle', name: 'AWS Bedrock Mantle', category: 'surplus_quota', live_routing_supported: true, requires_region: true, allowed_regions: ['us-east-1', 'us-west-2', 'eu-central-1'], supported_models: pm(['anthropic/claude-opus-5.5', 'anthropic/claude-sonnet-5.5', 'deepseek/deepseek-v4-pro-0813']) },
-  { id: 'openrouter', name: 'OpenRouter', category: 'surplus_quota', live_routing_supported: true, supported_models: pm(['anthropic/claude-opus-5.5', 'gemini-4-neon', 'moonshotai/kimi-k3.1-pro']) },
 ];
 const PREVIEW_ADDR = '0x7a3e00000000000000000000000000000000c91f';
 
@@ -64,8 +63,7 @@ function formatTimer(sec) {
 
 function formatDate(iso) {
   const d = new Date(iso);
-  if (!iso || Number.isNaN(d.getTime())) return '';
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  return iso && !Number.isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : '';
 }
 
 function shortAddr(addr) {
@@ -389,15 +387,14 @@ export function mount(root, { openSignIn, toast }) {
           if (!routable.some((p) => p.id === state.selectedProviderId)) state.selectedProviderId = routable[0].id;
         } else if (!state.previewMode) state.marketNotOpen = true;
       } else if (!state.previewMode) {
-        // 404/503 before the seller routes are deployed: a calm status banner.
-        state.marketNotOpen = true;
-        if (!isNotOpenYet(res.status)) {
-          const err = await readApiError(res);
-          if (isAuthErrorCode(err.code)) setAuthError(err.code, err.message);
-        }
+        // 404/503 or a not-open code before the seller routes deploy: a calm
+        // status banner. Anything else (auth, 500) is shown as an error.
+        const err = await readApiError(res);
+        if (isNotOpenYet(res.status, err.code)) state.marketNotOpen = true;
+        else setAuthError(err.code, err.message);
       }
     } catch {
-      if (!state.previewMode) state.marketNotOpen = true;
+      if (!state.previewMode) setAuthError('network_error');
     }
     state.providersLoaded = true;
     if (!destroyed) render();
@@ -453,7 +450,7 @@ export function mount(root, { openSignIn, toast }) {
         state.payouts = await payRes.json();
         // Celebrate the first time a payout lands while the page is open.
         const paid = (state.payouts.history || []).filter((p) => p.status === 'paid').length;
-        if (state.paidCount !== null && paid > state.paidCount) celebrate();
+        if (state.paidCount !== null && paid > state.paidCount && !destroyed) celebrate();
         state.paidCount = paid;
       }
       if (logRes.ok) state.healthLog = (await logRes.json()).events || [];
@@ -699,7 +696,7 @@ export function mount(root, { openSignIn, toast }) {
         ? `Payout sent on Base (${shortAddr(data.tx_hash)}).`
         : 'Payout queued. It appears under Recent payouts with a Basescan link once it is sent.';
       trackEvent('payout_withdrawn');
-      celebrate();
+      if (!destroyed) celebrate();
       await refreshLiveDashboard();
     } catch {
       Object.assign(state, { withdrawErrorCode: 'network_error', withdrawStatus: errorMessage('network_error') });
@@ -780,7 +777,7 @@ export function mount(root, { openSignIn, toast }) {
 
   function renderStep2() {
     if (!state.previewMode && state.providersLoaded && (state.marketNotOpen || state.providers.length === 0)) {
-      return `<h2 class="earn-h2">Add your key</h2>${marketNotice()}${renderErrorBox(state.authErrorCode, state.authErrorMessage)}`;
+      return `<h2 class="earn-h2">Add your key</h2>${state.marketNotOpen ? marketNotice() : ''}${renderErrorBox(state.authErrorCode, state.authErrorMessage)}`;
     }
     if (!state.providersLoaded && state.providers.length === 0) {
       return '<h2 class="earn-h2">Add your key</h2><p class="earn-body" aria-live="polite">Loading supported providers…</p>';
@@ -1176,6 +1173,7 @@ export function mount(root, { openSignIn, toast }) {
 
   let lastStep = 0;
   function render() {
+    if (destroyed) return; // late async results never touch the next view
     const entering = state.step !== lastStep;
     lastStep = state.step;
     root.innerHTML = `

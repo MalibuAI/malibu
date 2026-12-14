@@ -358,6 +358,13 @@ test('Try again after a failed live check resends the key held in memory', async
   assert.match(js, /function goLiveSucceeded\(count\) \{\n    ephemeralKey = '';/);
 });
 
+test('late async results never render into the next view', async () => {
+  const js = await read('console/views/earn.js');
+  assert.match(js, /function render\(\) \{\n    if \(destroyed\) return;/);
+  // Only 404/503 or a not-open code shows the banner; other failures are errors.
+  assert.match(js, /if \(isNotOpenYet\(res\.status, err\.code\)\) state\.marketNotOpen = true;\n        else setAuthError/);
+});
+
 test('the Earn view has no forbidden or internal copy', async () => {
   const forbidden = /streamvc|MacProvider|coordinator|\byield\b|\bROI\b|guaranteed|passive income|\$\/h\b|\$\/day|\/day\b|Wholesale Pass/i;
   for (const path of ['console/views/earn.js', 'console/views/earn-helpers.mjs', 'console/earn/index.html']) {

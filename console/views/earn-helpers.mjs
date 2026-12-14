@@ -1,6 +1,4 @@
-// Pure helpers for the Earn (seller onboarding) view. No DOM access, so the
-// rules here are unit tested in test/console-earn.test.mjs.
-// Contract: SPEC-056 (Seller API-Key & Quota Marketplace).
+// Pure, unit-tested helpers for the Earn view (SPEC-056). No DOM access.
 
 export const OFFER_STATUS = Object.freeze({
   ACTIVE: 'active',
@@ -17,10 +15,8 @@ export const MAX_ACTIVE_OFFERS = 50;
 // Seller ledger (SPEC-005 Appendix H): no hold window, $1.00 minimum withdrawal.
 export const MIN_WITHDRAW_USDC = 1;
 
-// Preview (simulated data) is allowed only on local hosts and Vercel branch
-// preview URLs (<project>-git-<branch>-<scope>.vercel.app). Production
-// aliases on vercel.app never contain "-git-", and malibu.tech never qualifies,
-// whatever the query string says.
+// Simulated data only on local hosts and Vercel branch previews
+// (*-git-*.vercel.app); never production aliases or malibu.tech.
 export function isPreviewHostname(hostname) {
   const h = String(hostname || '').toLowerCase().replace(/\.$/, '');
   if (!h) return false;
@@ -73,9 +69,7 @@ export function isAuthErrorCode(code) {
   return AUTH_ERROR_CODES.has(String(code || ''));
 }
 
-// Responses that mean "this part of Earn is not open yet" rather than a
-// broken page: the seller routes are not deployed (404/503) or payouts are
-// not configured. These render as a calm status banner, not an error.
+// "Not open yet" (routes not deployed, payouts off): a banner, not an error.
 const NOT_OPEN_CODES = new Set([
   'payouts_not_configured',
   'seller_transfer_verifier_unavailable',
@@ -88,15 +82,12 @@ export function isNotOpenYet(status, code) {
   return status === 404 || status === 503;
 }
 
-// Providers the order book can route to today. A provider flagged
-// live_routing_supported === false is hidden; a missing flag counts as true.
+// Hide providers with live_routing_supported === false.
 export function routableProviders(list) {
   return (Array.isArray(list) ? list : []).filter((p) => p && p.id && p.live_routing_supported !== false);
 }
 
-// Only mapped copy is ever shown. Unknown codes get the generic fallback
-// (the code itself is shown separately), never the server's message text,
-// because upstream provider errors can echo part of a submitted key.
+// Only mapped copy is shown, never server text: provider errors can echo a key.
 export function errorMessage(code, _serverMessage, fallback = 'Something went wrong. Try again.') {
   const c = String(code || '');
   if (Object.prototype.hasOwnProperty.call(ERROR_COPY, c)) return ERROR_COPY[c];
@@ -111,8 +102,7 @@ export async function readApiError(res, fallbackCode = 'request_failed') {
   return { code, message: errorMessage(code, data?.error?.message), data };
 }
 
-// Payout factor sent to and applied by the backend: the seller's share of
-// the buyer price for every token their key serves.
+// Seller share of the buyer price sent as cost_multiplier.
 export function clampCostMultiplier(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return BUYBACK_FACTOR;
@@ -140,16 +130,14 @@ export function sellerPayoutPerM(buyerPerM, factor) {
   return b * f;
 }
 
-// Parses GET /v1/rate-card into USD per 1M tokens. Rates are in credits per
-// 1M tokens; usd_per_million_credits converts them, global_multiplier_ppm
-// scales them, and provider_share_bps is the fixed buyback share.
+// GET /v1/rate-card to USD per 1M tokens (credits x usd_per_million_credits
+// x global_multiplier_ppm); provider_share_bps is the buyback share.
 export function parseRateCard(rc) {
   const out = { version: '', updated: '', byModel: {} };
   if (!rc || typeof rc !== 'object') return out;
   out.version = String(rc.policy_version || rc.version || '');
   out.updated = String(rc.generated_at || rc.updated_at || '');
-  // Fail closed: without every conversion field a row is left unpriced
-  // rather than guessed.
+  // Fail closed: a row missing any field stays unpriced.
   const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : NaN);
   const usdPerMillion = num(rc.usd_per_million_credits);
   if (!(usdPerMillion > 0)) return out;
@@ -167,8 +155,7 @@ export function parseRateCard(rc) {
   return out;
 }
 
-// Exact USDC the seller is paid per 1M input and output tokens for one rate
-// card row and the chosen pricing mode. Null when the model has no price.
+// Exact USDC per 1M in/out tokens for a row and mode; null if unpriced.
 export function sellerRates(rate, mode, sharePct) {
   if (!rate || !(rate.buyerInPerM > 0 || rate.buyerOutPerM > 0)) return null;
   const factor = mode === 'cost_multiplier' ? sharePctToMultiplier(sharePct) : rate.buybackFactor;
@@ -176,8 +163,7 @@ export function sellerRates(rate, mode, sharePct) {
   return { factor, inPerM: sellerPayoutPerM(rate.buyerInPerM, factor), outPerM: sellerPayoutPerM(rate.buyerOutPerM, factor) };
 }
 
-// "$3.83" for normal prices, four decimals under $0.10 so cheap models never
-// round to $0.00.
+// Four decimals under $0.10 so cheap models never show $0.00.
 export function formatRate(value) {
   const n = Number(value);
   if (!Number.isFinite(n) || n <= 0) return 'n/a';
@@ -235,8 +221,7 @@ export function offerActionRequest(action, offerId) {
 
 const ACTION_KEY = { pause: 'pause', resume: 'resume', 'check-again': 'checkAgain', remove: 'remove' };
 
-// Runs one offer action and reports the real outcome. Never reports success
-// unless the server answered 2xx.
+// Reports success only on a 2xx.
 export async function performOfferAction({ fetchFn, apiBase, headers, action, offer }) {
   const allowedKey = ACTION_KEY[action];
   if (!allowedKey || !offerActions(offer)[allowedKey]) {
