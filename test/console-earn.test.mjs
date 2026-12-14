@@ -3,6 +3,9 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 import {
+  RECENT_REQUESTS_CAP,
+  dailyCapText,
+  recentRequestsLabel,
   BUYBACK_FACTOR,
   ERROR_COPY,
   MAX_COST_MULTIPLIER,
@@ -230,9 +233,16 @@ test('summarizeOffers reports state across all offers', () => {
 
 // ---- View source guarantees ----------------------------------------------
 
-test('the Earn view signs nothing and has no dashes in copy', async () => {
+test('the Earn view signs only the bind challenge and has no dashes in copy', async () => {
   const js = await read('console/views/earn.js');
-  assert.doesNotMatch(js, /personal_sign/);
+  // One signature: the server's SIWE challenge, sent with the fresh sign-in ticket.
+  assert.equal(js.match(/personal_sign/g).length, 1);
+  assert.match(js, /method: 'personal_sign', params: \[ch\.message, addr\]/);
+  assert.match(js, /\[SELLER_BIND_HEADER\]: rec\.ticket/);
+  assert.doesNotMatch(js, /eth_sendTransaction|eth_signTypedData|wallet_switchEthereumChain/);
+  // No unsigned paste-only binding: no address input, Go live needs a locked wallet.
+  assert.doesNotMatch(js, /data-input="payout-address"/);
+  assert.match(js, /if \(!state\.payoutLocked \|\| !isValidEvmAddress\(state\.payoutAddress\)\) return;/);
   assert.doesNotMatch(js, DASHES);
   assert.doesNotMatch(await read('console/views/earn-helpers.mjs'), DASHES);
   assert.match(js, /prefers-reduced-motion: reduce/);
@@ -372,4 +382,234 @@ test('the Earn view has no forbidden or internal copy', async () => {
   for (const path of ['console/views/earn.js', 'console/views/earn-helpers.mjs', 'console/earn/index.html']) {
     assert.doesNotMatch(await read(path), forbidden, path);
   }
+});
+
+// ---- Fresh GitHub sign-in for the first payout-wallet bind ---------------
+
+const bind = await import('../console/seller-bind.mjs');
+const TICKET = `msbt_${'0123456789abcdef'.repeat(4)}`;
+const STATE = 'abcd1234-ef56-7890-abcd-ef1234567890';
+
+function memStore() {
+  const m = new Map();
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m };
+}
+
+test('the seller_bind sign-in starts on the API host with its own return state', () => {
+  const url = new URL(bind.sellerBindStartUrl('https://api.malibu.tech', 'https://malibu.tech/console/auth/callback.html', STATE));
+  assert.equal(url.origin + url.pathname, 'https://api.malibu.tech/auth/github/start');
+  assert.equal(url.searchParams.get('action'), 'seller_bind');
+  assert.equal(url.searchParams.get('return_to'), `https://malibu.tech/console/auth/callback.html?sellerbind=${STATE}`);
+});
+
+test('all four seller_bind callback cases map to one result', () => {
+  const r = (search, hash) => bind.sellerBindResult(bind.parseSellerBindCallback(search, hash));
+  assert.deepEqual(r(`?sellerbind=${STATE}`, `#seller_bind=${TICKET}`), { type: 'seller_bind', state: STATE, result: 'ticket', ticket: TICKET });
+  assert.equal(r(`?sellerbind=${STATE}&handoff=h1`, `#seller_bind=${TICKET}`).result, 'other_account');
+  assert.equal(r(`?sellerbind=${STATE}&handoff=h1&seller_bind_error=seller_bind_ticket_failed`, '').result, 'other_account');
+  assert.deepEqual(r(`?sellerbind=${STATE}&error=seller_marketplace_unavailable`, ''), { type: 'seller_bind', state: STATE, result: 'error', code: 'seller_marketplace_unavailable' });
+  // A ticket is read only from the fragment, never the query.
+  assert.equal(r(`?sellerbind=${STATE}&seller_bind=${TICKET}`, '').result, 'error');
+  assert.equal(r(`?sellerbind=${STATE}`, '#seller_bind=msbt_short').result, 'error');
+  assert.equal(r('?sellerbind=<x>', `#seller_bind=${TICKET}`).state, '');
+});
+
+test('the bind ticket lives in sessionStorage for under 10 minutes', () => {
+  const s = memStore();
+  const t0 = 1_000_000;
+  assert.equal(bind.saveBindTicket('nope', t0, s), null);
+  const rec = bind.saveBindTicket(TICKET, t0, s);
+  assert.ok(rec.expiresAt < t0 + 10 * 60 * 1000 && rec.expiresAt > t0 + 9 * 60 * 1000);
+  assert.equal(bind.loadBindTicket(t0 + 60_000, s).ticket, TICKET);
+  assert.equal(bind.ticketMinutesLeft(rec, t0), 10);
+  assert.equal(bind.loadBindTicket(rec.expiresAt, s), null);
+  assert.equal(s.m.size, 0, 'an expired ticket is removed');
+  bind.saveBindTicket(TICKET, t0, s);
+  bind.clearBindTicket(s);
+  assert.equal(bind.loadBindTicket(t0, s), null);
+});
+
+test('bind failures pick the right recovery', () => {
+  assert.equal(bind.bindFailureAction('seller_fresh_signin_required'), 'signin');
+  assert.equal(bind.bindFailureAction('seller_bind_other_account'), 'signin');
+  assert.equal(bind.bindFailureAction('siwe_verification_failed'), 'resign');
+  assert.equal(bind.bindFailureAction('wallet_signature_rejected'), 'resign');
+  assert.equal(bind.bindFailureAction('payout_wallet_locked'), 'locked');
+  assert.equal(bind.bindFailureAction('seller_auth_unavailable'), 'retry');
+});
+
+test('every new seller and bind error code has plain copy', () => {
+  for (const code of [
+    'seller_fresh_signin_required', 'seller_auth_unavailable', 'payout_wallet_signature_required',
+    'payout_wallet_locked', 'seller_marketplace_unavailable', 'seller_key_not_for_inference',
+    'seller_withdraw_rate_limited', 'seller_payout_velocity_exceeded', 'seller_bind_ticket_failed',
+    'seller_bind_other_account', 'siwe_verification_failed', 'seller_challenge_rate_limited',
+    'wallet_signature_rejected', 'popup_blocked', 'seller_payout_wallet_required',
+  ]) {
+    const msg = errorMessage(code, 'raw server text');
+    assert.ok(msg && msg !== 'raw server text', `${code} has no copy`);
+    assert.doesNotMatch(msg, DASHES, code);
+  }
+  assert.notEqual(errorMessage('seller_withdraw_rate_limited'), errorMessage('seller_payout_velocity_exceeded'));
+});
+
+test('the callback hands a seller_bind result to Earn and never exchanges its handoff', async () => {
+  const page = await read('console/auth/callback.html');
+  const branch = page.slice(page.indexOf('if (sellerBind) {'), page.indexOf('} else if (error || !handoff) {'));
+  assert.ok(branch.length > 0);
+  assert.ok(branch.indexOf("history.replaceState(null, '', location.pathname)") < branch.indexOf('postMessage('));
+  assert.doesNotMatch(branch, /exchangeHandoff|saveKey|localStorage|sessionStorage/);
+  assert.ok(page.indexOf('if (sellerBind) {') < page.indexOf('await exchangeHandoff('));
+});
+
+test('the Earn tab accepts a sign-in result only for the state it started', async () => {
+  const js = await read('console/views/earn.js');
+  assert.match(js, /msg\.type !== 'seller_bind' \|\| !pendingBindState \|\| msg\.state !== pendingBindState\) return;/);
+  assert.match(js, /window\.open\(url, 'malibu-seller-bind'/);
+});
+
+test('the Live dashboard caps recent requests at 50+ and shows no token or latency placeholders', async () => {
+  assert.equal(RECENT_REQUESTS_CAP, 50);
+  assert.equal(recentRequestsLabel(0), '0');
+  assert.equal(recentRequestsLabel(49), '49');
+  assert.equal(recentRequestsLabel(50), '50+');
+  assert.equal(recentRequestsLabel('x'), '0');
+  const fmt = (v, d = 2) => `$${Number(v || 0).toFixed(d)}`;
+  assert.equal(dailyCapText({ today_earned_usd: 0.5, today_cap_usd: 25 }, fmt), '$0.5000 of $25.00 daily cap');
+  assert.equal(dailyCapText({ today_earned_usd: 0.5, today_cap_usd: 0, today_cap_unlimited: true }, fmt), '$0.5000 today, no daily cap');
+  assert.equal(dailyCapText({ today_earned_usd: 0.5, today_cap_usd: 0 }, fmt), '$0.5000 today');
+  const js = await read('console/views/earn.js');
+  assert.doesNotMatch(js, / tok · |prompt_tokens|completion_tokens/);
+  assert.match(js, /recentRequestsLabel\(e\.recent_requests\)/);
+});
+
+// ---- One GitHub click: ticket captured from the normal Console sign-in ---
+
+function fakeLocation(url) {
+  const u = new URL(url);
+  const replaced = [];
+  return {
+    loc: { pathname: u.pathname, search: u.search, hash: u.hash },
+    hist: { replaceState: (_s, _t, next) => replaced.push(next) },
+    replaced,
+  };
+}
+
+test('a full-page sign-in strips #seller_bind and returns the ticket', () => {
+  const { loc, hist, replaced } = fakeLocation(`https://malibu.tech/console/auth/callback.html?signin=${STATE}&handoff=h1#seller_bind=${TICKET}`);
+  assert.equal(bind.captureSignInTicket(loc, hist), TICKET);
+  assert.deepEqual(replaced, [`/console/auth/callback.html?signin=${STATE}&handoff=h1`]);
+  // Stored for under 10 minutes, then Step 4 reads it at mount.
+  const s = memStore();
+  const t0 = 5_000_000;
+  bind.saveBindTicket(bind.captureSignInTicket(loc, hist), t0, s);
+  const rec = bind.loadBindTicket(t0 + 1000, s);
+  assert.equal(rec.ticket, TICKET);
+  assert.equal(rec.expiresAt, t0 + 10 * 60 * 1000 - 30 * 1000);
+});
+
+test('a malformed or missing sign-in ticket is stripped but never kept', () => {
+  const bad = fakeLocation('https://malibu.tech/console/auth/callback.html?handoff=h1#seller_bind=msbt_nothex');
+  assert.equal(bind.captureSignInTicket(bad.loc, bad.hist), '');
+  assert.equal(bad.replaced.length, 1);
+  const none = fakeLocation('https://malibu.tech/console/auth/callback.html?handoff=h1');
+  assert.equal(bind.captureSignInTicket(none.loc, none.hist), '');
+  assert.equal(none.replaced.length, 0);
+  // Another app's fragment is left alone.
+  const other = fakeLocation('https://malibu.tech/console/auth/callback.html?handoff=h1#tab=keys');
+  assert.equal(bind.captureSignInTicket(other.loc, other.hist), '');
+  assert.equal(other.replaced.length, 0);
+});
+
+test('the callback keeps a sign-in ticket only after the handoff key is saved', async () => {
+  const page = await read('console/auth/callback.html');
+  const capture = page.indexOf("const signInTicket = sellerBind ? '' : captureSignInTicket(location, history);");
+  assert.ok(capture > 0);
+  // Stripped before any branch runs, and before the handoff exchange.
+  assert.ok(capture < page.indexOf('if (sellerBind) {'));
+  assert.ok(capture < page.indexOf('await exchangeHandoff('));
+  const save = page.indexOf('if (signInTicket) saveBindTicket(signInTicket);');
+  assert.ok(save > page.indexOf('!saveKey(apiKey)'));
+  assert.ok(page.indexOf('clearBindTicket();') < save);
+  // The pop-up flow still refuses any handoff.
+  const popup = page.slice(page.indexOf('if (sellerBind) {'), page.indexOf('} else if (error || !handoff) {'));
+  assert.doesNotMatch(popup, /exchangeHandoff|signInTicket/);
+});
+
+test('Step 4 starts with the GitHub check done when a ticket is stored', async () => {
+  const js = await read('console/views/earn.js');
+  assert.match(js, /bindTicket: loadBindTicket\(\),/);
+  assert.match(js, /earn-bind-step\$\{ticket \? ' is-done' : ''\}/);
+  // Entering Step 4 re-reads storage; a 401 clears the ticket and falls back.
+  assert.match(js, /state\.step = 4;\n\s*state\.bindTicket = currentBindTicket\(\);/);
+  assert.match(js, /return state\.previewMode \? state\.bindTicket : loadBindTicket\(\);/);
+  assert.equal(bind.bindFailureAction('seller_fresh_signin_required'), 'signin');
+});
+
+// ---- Bind robustness -----------------------------------------------------
+
+test('the wallet signs only Malibu\'s message for this address, chain and nonce', () => {
+  const addr = '0x' + 'aB'.repeat(20);
+  const msg = (a = addr, chain = 8453, nonce = 'n1') => `malibu.tech wants you to sign in with your Ethereum account:\n${a}\n\nBind your payout wallet.\n\nURI: https://malibu.tech\nVersion: 1\nChain ID: ${chain}\nNonce: ${nonce}\nIssued At: 2026-12-14T00:00:00Z\nExpiration Time: 2026-12-14T00:10:00Z`;
+  assert.equal(bind.challengeMatches(msg(), addr.toLowerCase(), 'n1'), true);
+  assert.equal(bind.challengeMatches(msg('0x' + '11'.repeat(20)), addr, 'n1'), false);
+  assert.equal(bind.challengeMatches(msg(addr, 1), addr, 'n1'), false);
+  assert.equal(bind.challengeMatches(msg(addr, 8453, 'other'), addr, 'n1'), false);
+  assert.equal(bind.challengeMatches('Send 1 ETH', addr, 'n1'), false);
+  assert.equal(bind.challengeMatches(msg(), addr, ''), false);
+});
+
+test('the same-tab fallback accepts only the state this tab saved, once', () => {
+  const s = memStore();
+  const url = new URL(bind.sellerBindStartUrl('https://api.malibu.tech', 'https://malibu.tech/console/auth/callback.html', STATE, { sameTab: true }));
+  assert.equal(url.searchParams.get('return_to'), `https://malibu.tech/console/auth/callback.html?sellerbind=${STATE}&sametab=1`);
+  assert.equal(bind.parseSellerBindCallback(`?sellerbind=${STATE}&sametab=1`, '').sameTab, true);
+  assert.equal(bind.takeSameTabState(STATE, s), false, 'nothing saved');
+  s.setItem(bind.SELLER_BIND_STATE_KEY, STATE);
+  assert.equal(bind.takeSameTabState('ffffffff-ef56-7890-abcd-ef1234567890', s), false, 'another state');
+  s.setItem(bind.SELLER_BIND_STATE_KEY, STATE);
+  assert.equal(bind.takeSameTabState(STATE, s), true);
+  assert.equal(bind.takeSameTabState(STATE, s), false, 'spent');
+  bind.saveBindError('seller_marketplace_unavailable', s);
+  assert.equal(bind.takeBindError(s), 'seller_marketplace_unavailable');
+  assert.equal(bind.takeBindError(s), '');
+  s.setItem(bind.SELLER_BIND_ERROR_KEY, '<img>');
+  assert.equal(bind.takeBindError(s), '');
+});
+
+test('the callback same-tab branch checks state before keeping a ticket', async () => {
+  const page = await read('console/auth/callback.html');
+  const branch = page.slice(page.indexOf('if (parsed.sameTab) {'), page.indexOf('new BroadcastChannel(SELLER_BIND_CHANNEL)'));
+  assert.ok(branch.indexOf('!takeSameTabState(msg.state)') < branch.indexOf('saveBindTicket(msg.ticket)'));
+  assert.doesNotMatch(branch, /exchangeHandoff|saveKey/);
+});
+
+test('Step 4 recovers from a stuck or wrong wallet and a lost pop-up', async () => {
+  const js = await read('console/views/earn.js');
+  assert.match(js, /data-action="different-wallet"/);
+  assert.match(js, /data-action="cancel-bind"/);
+  assert.match(js, /data-action="bind-signin-sametab"/);
+  assert.match(js, /setBindError\('seller_bind_signin_timeout'\)/);
+  assert.match(js, /if \(!challengeMatches\(ch\?\.message, addr, ch\?\.nonce\)\)/);
+  assert.match(js, /err\.code === 'payout_address_mismatch' \? 'payout_wallet_in_use'/);
+  // Preview never writes a ticket to storage.
+  const preview = js.slice(js.indexOf('const bind = e.target.closest(\'[data-preview-bind]\');'), js.indexOf("if (e.target.closest('[data-preview-busy]'))"));
+  assert.doesNotMatch(preview, /saveBindTicket|clearBindTicket/);
+  for (const code of ['seller_bind_signin_timeout', 'wallet_sign_failed', 'challenge_mismatch', 'payout_wallet_in_use']) {
+    assert.ok(errorMessage(code, 'x') !== 'x', code);
+  }
+});
+
+test('changing the key or signing out drops any bind ticket', async () => {
+  const api = await read('console/api.js');
+  const fn = api.slice(api.indexOf('export function saveKey(key) {'), api.indexOf('localStorage.setItem(KEY_STORAGE, key);'));
+  assert.match(fn, /sessionStorage\.removeItem\('malibu\.earn\.seller_bind'\)/);
+  assert.match(fn, /sessionStorage\.removeItem\('malibu\.earn\.seller_bind_state'\)/);
+  assert.equal(bind.SELLER_BIND_TICKET_KEY, 'malibu.earn.seller_bind');
+  assert.equal(bind.SELLER_BIND_STATE_KEY, 'malibu.earn.seller_bind_state');
+  // An in-flight pop-up sign-in is dropped once its saved state is gone.
+  const js = await read('console/views/earn.js');
+  assert.match(js, /if \(saved !== pendingBindState\) \{ pendingBindState = '';/);
+  // An earnings response without total_earned_usdc falls back to available + paid.
+  assert.match(js, /e\.total_earned_usdc != null && Number\.isFinite\(Number\(e\.total_earned_usdc\)\)/);
 });

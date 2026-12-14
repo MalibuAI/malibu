@@ -44,7 +44,7 @@ export const ERROR_COPY = Object.freeze({
   seller_payout_insufficient_available: 'That is more than your available balance. Refresh and try again.',
   seller_payout_already_in_flight: 'A payout is already on its way. Wait for it to land, then withdraw again.',
   seller_payout_velocity_exceeded: 'You have reached the payout limit for the last 24 hours. Try again later.',
-  seller_payout_wallet_required: 'Add a Base payout address before withdrawing.',
+  seller_payout_wallet_required: 'Bind your Base payout wallet with a wallet signature first.',
   seller_payout_wallet_mismatch: 'Payouts can only go to the locked address on your seller account.',
   seller_transfer_verifier_unavailable: 'Payouts are not switched on yet. Your earnings are safe and you can withdraw once they are.',
   seller_ledger_unavailable: 'Earnings are not available right now. Your balance is safe. Try again in a few minutes.',
@@ -55,6 +55,22 @@ export const ERROR_COPY = Object.freeze({
   payout_address_mismatch: 'Your seller account already has a locked payout address, and payouts can only go there. Go live with that address instead.',
   invalid_payout_address: 'Enter a valid Base address: 0x followed by 40 hex characters.',
   offer_not_found: 'That offer no longer exists. Refresh to see your current offers.',
+  seller_fresh_signin_required: 'Binding a payout wallet needs a fresh GitHub sign-in. Sign in with GitHub again, then sign with your wallet.',
+  seller_bind_ticket_failed: 'GitHub sign-in finished, but Malibu could not confirm it. Sign in with GitHub again.',
+  seller_bind_other_account: 'That GitHub sign-in belongs to a different Malibu account. Sign in with the GitHub account you use here.',
+  seller_auth_unavailable: 'Malibu could not check your sign-in just now. Try again in a moment.',
+  payout_wallet_signature_required: 'Sign the message in your wallet to bind it as your payout wallet.',
+  payout_wallet_locked: 'Your seller account already has a locked payout wallet. Payouts go there, and it cannot be changed here.',
+  siwe_verification_failed: 'The wallet signature did not check out. Sign again with the same wallet.',
+  seller_challenge_rate_limited: 'Too many signing requests in the last minute. Wait a minute, then try again.',
+  popup_blocked: 'The GitHub sign-in window could not open here. Continue in this tab instead; you will add your provider key again.',
+  seller_bind_signin_timeout: 'GitHub sign-in did not finish. Try again, or continue in this tab; you will add your provider key again.',
+  wallet_sign_failed: 'Your wallet could not sign. Unlock it, select the account shown here, and sign again.',
+  challenge_mismatch: 'The message to sign did not match this wallet. Nothing was signed. Try again.',
+  payout_wallet_in_use: 'This wallet is already the payout wallet of another seller account. Connect a different wallet.',
+  wallet_signature_rejected: 'The signature was cancelled in your wallet. Sign again to bind it.',
+  seller_key_not_for_inference: 'Seller keys only work on seller pages. Use your Malibu API key for model requests.',
+  seller_withdraw_rate_limited: 'Too many withdrawals in the last minute. Wait a minute, then try again.',
   network_error: 'Could not reach api.malibu.tech. Check your connection and try again.',
 });
 
@@ -273,4 +289,20 @@ export function offerStatusLabel(offer) {
   if (offer?.status !== OFFER_STATUS.ACTIVE) return 'Updating';
   if (offer?.healthy === false) return 'Backing off';
   return 'Live';
+}
+
+// The earnings feed holds at most the newest 50 paid requests.
+export const RECENT_REQUESTS_CAP = 50;
+
+export function recentRequestsLabel(n) {
+  const v = Math.max(0, Math.floor(Number(n) || 0));
+  return v >= RECENT_REQUESTS_CAP ? `${RECENT_REQUESTS_CAP}+` : String(v);
+}
+
+// "$0.12 of $25.00 daily cap", "$0.12 today, no daily cap", or "$0.12 today".
+export function dailyCapText(e, fmt) {
+  const today = fmt(e?.today_earned_usd, 4);
+  if (e?.today_cap_unlimited) return `${today} today, no daily cap`;
+  const cap = Number(e?.today_cap_usd);
+  return cap > 0 ? `${today} of ${fmt(cap)} daily cap` : `${today} today`;
 }

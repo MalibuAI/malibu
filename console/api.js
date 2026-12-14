@@ -58,6 +58,12 @@ export function loadKey() {
 
 export function saveKey(key) {
   try {
+    // A seller bind ticket belongs to the account it was issued for: drop it
+    // whenever the key changes or the user signs out.
+    try {
+      sessionStorage.removeItem('malibu.earn.seller_bind');
+      sessionStorage.removeItem('malibu.earn.seller_bind_state');
+    } catch { /* noop */ }
     localStorage.removeItem('malibu.auth.wallet');
     if (key) {
       localStorage.setItem(KEY_STORAGE, key);

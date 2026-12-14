@@ -68,6 +68,16 @@
     import { exchangeHandoff, saveKey } from '../api.js';
     import { takeSignInState } from '../auth.js';
     import { callbackError } from './callback-errors.mjs';
+    import {
+      SELLER_BIND_CHANNEL,
+      captureSignInTicket,
+      clearBindTicket,
+      parseSellerBindCallback,
+      saveBindError,
+      saveBindTicket,
+      sellerBindResult,
+      takeSameTabState,
+    } from '../seller-bind.mjs';
 
     const panel = document.querySelector('[data-panel]');
     const spinner = document.querySelector('[data-spinner]');
@@ -93,7 +103,45 @@
     const handoff = params.get('handoff');
     const error = params.get('error');
 
-    if (error || !handoff) {
+    // Seller payout-wallet sign-in (opened by Earn in a pop-up). Strip the URL
+    // first so the one-time ticket leaves the address bar and history, then
+    // hand the result to the Earn tab. Never exchanges a handoff.
+    const sellerBind = params.has('sellerbind');
+
+    // Normal Console sign-in: a #seller_bind ticket may ride along with the
+    // handoff. It leaves the URL now and is kept only once the key is saved.
+    const signInTicket = sellerBind ? '' : captureSignInTicket(location, history);
+
+    if (sellerBind) {
+      const parsed = parseSellerBindCallback(location.search, location.hash);
+      history.replaceState(null, '', location.pathname);
+      const msg = sellerBindResult(parsed);
+      if (parsed.sameTab) {
+        // Same-tab fallback: only for the sign-in this tab started.
+        if (!takeSameTabState(msg.state)) {
+          fail('This sign-in was not started in this tab, or your browser blocks site data. Nothing was saved.');
+        } else {
+          if (msg.result === 'ticket') saveBindTicket(msg.ticket);
+          else saveBindError(msg.code);
+          location.replace('/console/?view=earn');
+        }
+      } else {
+        try {
+          const ch = new BroadcastChannel(SELLER_BIND_CHANNEL);
+          ch.postMessage(msg);
+          ch.close();
+        } catch { /* no BroadcastChannel: the Earn tab times out after 3 minutes */ }
+        spinner?.remove();
+        panel.innerHTML = '<h1 data-done-title></h1><p data-done-msg></p>';
+        const ok = msg.result === 'ticket';
+        panel.querySelector('[data-done-title]').textContent = ok ? 'GitHub sign-in confirmed' : 'Sign-in not confirmed';
+        panel.querySelector('[data-done-msg]').textContent = ok
+          ? 'Go back to the Earn tab to sign with your wallet. This window closes on its own.'
+          : 'Go back to the Earn tab for details. This window closes on its own.';
+        document.title = 'Malibu · GitHub sign-in';
+        setTimeout(() => window.close(), ok ? 600 : 1500);
+      }
+    } else if (error || !handoff) {
       const { title, message } = callbackError(error);
       fail(message, title);
     } else if (!takeSignInState(params.get('signin'))) {
@@ -104,6 +152,9 @@
         if (!apiKey || !saveKey(apiKey)) {
           throw new Error('Could not save API key in this browser.');
         }
+        // A ticket belongs to the account just signed in; drop any older one.
+        clearBindTicket();
+        if (signInTicket) saveBindTicket(signInTicket);
         location.replace('/console/?auth=connected');
       } catch (e) {
         fail(e?.message || 'Could not complete sign-in.');
