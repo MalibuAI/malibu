@@ -287,12 +287,11 @@ export function initUncensoredTry({
 
     try {
       const mode = getAuthMode();
-      keyPresent = Boolean(mode === 'key' && loadApiKey());
-      if (keyPresent && (!keyConsentEl || !keyConsentEl.checked)) {
-        if (keyNoticeEl) keyNoticeEl.hidden = false;
-        setStatus('You have a saved Console API key. Confirm key usage above or open Console Chat to avoid spending credits on this demo widget.', true);
-        return;
-      }
+      const savedKey = Boolean(mode === 'key' && loadApiKey());
+      if (savedKey && keyNoticeEl) keyNoticeEl.hidden = false;
+      // A saved key is only used after explicit opt-in; otherwise the widget
+      // runs on the free demo session like it does for signed-out visitors.
+      keyPresent = savedKey && Boolean(keyConsentEl?.checked);
 
       if (history.length === 0) {
         logEl.textContent = '';
@@ -311,10 +310,11 @@ export function initUncensoredTry({
 
       const reasoningEffort = selectedReasoningEffort();
       let sawReasoning = false;
-      setStatus(keyPresent ? 'Streaming with your confirmed API key...' : 'Starting zero-signup demo session...');
+      setStatus(keyPresent ? 'Streaming with your saved API key...' : 'Starting zero-signup demo session...');
 
       for await (const ev of streamFn({
         model,
+        ...(savedKey && !keyPresent ? { useDemo: true } : {}),
         messages,
         maxTokens: 768,
         signal: controller.signal,

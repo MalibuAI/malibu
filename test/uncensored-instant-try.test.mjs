@@ -226,7 +226,8 @@ test('console/api.js exports demo token minting, AbortSignal support, and status
   assert.match(apiSource, /export function loadKey\(\)/);
   assert.match(apiSource, /export function authMode\(\)/);
   assert.match(apiSource, /export async function\* chatStream\(/);
-  assert.match(apiSource, /await ensureDemoToken\(\)/);
+  assert.match(apiSource, /await ensureDemoToken\(\{ force: useDemo \}\)/);
+  assert.match(apiSource, /authHeaders\(\{ useDemo \}\)/);
   assert.match(apiSource, /fetchChatCompletions\(\{ headers, body, signal \}\)/);
   assert.match(apiSource, /throw new DOMException\('Aborted', 'AbortError'\)/);
   assert.match(apiSource, /err\.status = lastStatus;\s*\n\s*err\.code = errCode;/);
@@ -287,7 +288,7 @@ test('console/api.js exports demo token minting, AbortSignal support, and status
   }
 });
 
-test('initUncensoredTry stays lazy on load, blocks silent API key spend without consent, supports abort, and highlights CTA on quota error', async () => {
+test('initUncensoredTry stays lazy on load, uses the demo session instead of a saved API key without consent, supports abort, and highlights CTA on quota error', async () => {
   let streamCalls = 0;
   const dom = makeFakeDom({ withOptions: false });
 
@@ -326,29 +327,33 @@ test('initUncensoredTry stays lazy on load, blocks silent API key spend without 
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(streamCalls, 1);
 
-  // Signed-in key holders are NOT billed silently until opting in via consent checkbox
-  let keyCalls = 0;
+  // Signed-in key holders are NOT billed silently: without opt-in the widget
+  // still runs, on the free demo session; the saved key is used only after consent.
+  const keyCallOpts = [];
   const domKey = makeFakeDom();
   initUncensoredTry({
     doc: domKey.doc,
     getAuthMode: () => 'key',
     loadApiKey: () => 'sk-malibu-test',
-    streamFn: async function* () {
-      keyCalls += 1;
+    streamFn: async function* (opts) {
+      keyCallOpts.push(opts);
       yield { type: 'done', content: 'ok' };
     },
   });
   assert.equal(domKey.keyNoticeEl.hidden, false);
-  domKey.inputEl.value = 'Should require consent first';
+  domKey.inputEl.value = 'Runs on the demo session without consent';
   domKey.formEl.dispatchEvent({ type: 'submit', preventDefault() {} });
   await new Promise((r) => setTimeout(r, 10));
-  assert.equal(keyCalls, 0);
-  assert.equal(domKey.statusEl.dataset.state, 'error');
+  assert.equal(keyCallOpts.length, 1);
+  assert.equal(keyCallOpts[0].useDemo, true);
+  assert.notEqual(domKey.statusEl.dataset.state, 'error');
 
   domKey.keyConsentEl.checked = true;
+  domKey.inputEl.value = 'Uses the saved key after consent';
   domKey.formEl.dispatchEvent({ type: 'submit', preventDefault() {} });
   await new Promise((r) => setTimeout(r, 10));
-  assert.equal(keyCalls, 1);
+  assert.equal(keyCallOpts.length, 2);
+  assert.equal(keyCallOpts[1].useDemo, undefined);
 
   // Stop button aborts active AbortController stream and preserves stopped turn in history
   const domAbort = makeFakeDom();

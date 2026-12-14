@@ -260,7 +260,7 @@ export function renderInstantTryHtml(catalog = [], { variant = 'article' } = {})
   </form>
   <label id="seo-try-key-notice" class="seo-try-key-notice uhub-key-notice" hidden>
     <input id="seo-try-key-consent" type="checkbox" />
-    <span>Signed in with a Console API key. Use my saved key here (usage counts toward key quota).</span>
+    <span>Use my saved Console API key instead of the free demo (usage counts toward key quota).</span>
   </label>
   <div class="uhub-composer-meta">
     <span id="seo-try-status" class="seo-try-status" aria-live="polite">${escapeHtml(statusText)}</span>
@@ -298,7 +298,7 @@ export function renderInstantTryHtml(catalog = [], { variant = 'article' } = {})
   </form>
   <label id="seo-try-key-notice" class="seo-try-key-notice" hidden>
     <input id="seo-try-key-consent" type="checkbox" />
-    <span>Signed in with a Console API key. Use my saved key here (usage counts toward key quota).</span>
+    <span>Use my saved Console API key instead of the free demo (usage counts toward key quota).</span>
   </label>
   <div class="seo-try-footer">
     <span id="seo-try-status" class="seo-try-status" aria-live="polite">${escapeHtml(statusText)}</span>
