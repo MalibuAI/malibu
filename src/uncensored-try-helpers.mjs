@@ -343,8 +343,12 @@ export function initUncensoredTry({
       }
 
       const finalReply = doneEvent?.content ?? assembled;
-      assistantBody.textContent = finalReply || '(No text output returned.)';
-      pushTurnHistory(prompt, finalReply || '(No text output returned.)');
+      const fallbackReply = sawReasoning
+        ? '(Model spent its reply budget on internal reasoning before answering. Try a shorter prompt or open Console Chat.)'
+        : '(No text output returned.)';
+      const renderedReply = finalReply || fallbackReply;
+      assistantBody.textContent = renderedReply;
+      pushTurnHistory(prompt, renderedReply);
 
       const ttftMs = firstTokenAt !== null ? Math.max(1, firstTokenAt - startedAt) : null;
       const metricText = formatTryMetrics({
@@ -352,7 +356,11 @@ export function initUncensoredTry({
         usage: doneEvent?.usage || null,
         timing: doneEvent?.timing || null,
       });
-      setStatus(metricText || 'Completed.');
+      if (!finalReply && sawReasoning) {
+        setStatus(metricText ? `No visible reply returned (${metricText}).` : 'No visible reply returned.', true);
+      } else {
+        setStatus(metricText || 'Completed.');
+      }
     } catch (err) {
       if (err?.name === 'AbortError') {
         const stoppedText = assembled || '(Generation stopped.)';

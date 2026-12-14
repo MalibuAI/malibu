@@ -803,3 +803,135 @@ test('console/api.js forwards reasoning_effort, normalizes CRLF SSE frames, and 
   const reasoningSection = parseBlock.slice(reasoningIdx, contentIdx);
   assert.doesNotMatch(reasoningSection, /\bcontent\s*\+=|\bfirstTokenAt\b|\blastTokenAt\b|\bthinkingFilter\b/);
 });
+
+test('buildPricingCatalog propagates /v1/models supported_reasoning_efforts into hero instant-try options', () => {
+  const catalog = buildPricingCatalog({
+    routability: {
+      models: [
+        {
+          state: 'operational',
+          model_id: 'glm-5.3-flash-uncensored',
+          routable_provider_count: 2,
+          serving_capable_provider_count: 2,
+          slots_free: 2,
+          slots_total: 4,
+        },
+        {
+          state: 'operational',
+          model_id: 'plain-apple-uncensored',
+          routable_provider_count: 1,
+          serving_capable_provider_count: 1,
+          slots_free: 1,
+          slots_total: 2,
+        },
+      ],
+    },
+    rateCard: {
+      usd_per_million_credits: 1,
+      rows: {
+        'zai-org/glm-5.3-flash-uncensored': {
+          prompt_rate_per_mtok: 96000,
+          completion_rate_per_mtok: 320000,
+        },
+        'plain-apple-uncensored': {
+          prompt_rate_per_mtok: 50000,
+          completion_rate_per_mtok: 150000,
+        },
+      },
+    },
+    liveModels: {
+      data: [
+        {
+          id: 'glm-5.3-flash-uncensored',
+          name: 'GLM 5.3 Flash Uncensored',
+          capabilities: {
+            reasoning: true,
+            supported_reasoning_efforts: ['none', 'low', 'medium', 'high', 'max'],
+          },
+        },
+        {
+          id: 'plain-apple-uncensored',
+          name: 'Plain Apple Uncensored',
+          capabilities: {
+            reasoning: false,
+          },
+        },
+      ],
+    },
+  });
+
+  const glmEntry = catalog.find((m) => m.id === 'glm-5.3-flash-uncensored');
+  assert.deepEqual(glmEntry?.liveCaps?.supportedReasoningEfforts, ['none', 'low', 'medium', 'high', 'max']);
+
+  const pool = selectDemoPoolModels(catalog);
+  assert.equal(pool.find((m) => m.id === 'glm-5.3-flash-uncensored')?.reasoningEffort, 'none');
+  assert.equal(pool.find((m) => m.id === 'plain-apple-uncensored')?.reasoningEffort, '');
+
+  const heroHtml = renderInstantTryHtml(catalog, { variant: 'hero' });
+  assert.match(heroHtml, /<option value="glm-5\.3-flash-uncensored" data-reasoning-effort="none" selected>/);
+  assert.doesNotMatch(heroHtml, /<option value="plain-apple-uncensored"[^>]*data-reasoning-effort/);
+});
+
+test('all other chatStream callers guard on event.type === delta so reasoning events are ignored', () => {
+  for (const relPath of ['console/agent.js', 'console/index.html']) {
+    const src = readFileSync(join(ROOT, relPath), 'utf8');
+    const idx = src.indexOf('chatStream({');
+    assert.ok(idx !== -1, `expected chatStream({ in ${relPath}`);
+    const loopSlice = src.slice(idx, idx + 1200);
+    assert.match(loopSlice, /event\.type\s*===\s*'delta'/);
+    assert.doesNotMatch(loopSlice, /else\s*\{\s*[^}]*event\.text/);
+  }
+});
+
+test('initUncensoredTry clears Thinking... with an explicit fallback when reasoning exhausts reply budget', async () => {
+  // Case 1: reasoning events followed by done with empty content
+  const domDone = makeFakeDom({ withOptions: false });
+  const opt1 = makeElement('option', { value: 'glm-5.3-flash-uncensored' });
+  opt1.value = 'glm-5.3-flash-uncensored';
+  domDone.modelEl.appendChild(opt1);
+
+  const ctrl1 = initUncensoredTry({
+    doc: domDone.doc,
+    getAuthMode: () => 'anonymous',
+    loadApiKey: () => '',
+    streamFn: async function* () {
+      yield { type: 'reasoning', text: 'Internal thought 1 ' };
+      yield { type: 'reasoning', text: 'Internal thought 2' };
+      yield { type: 'done', content: '', usage: { completion_tokens: 768 } };
+    },
+  });
+
+  domDone.inputEl.value = 'Long reasoning prompt';
+  domDone.formEl.dispatchEvent({ type: 'submit', preventDefault() {} });
+  await new Promise((r) => setTimeout(r, 15));
+
+  const expectedFallback = '(Model spent its reply budget on internal reasoning before answering. Try a shorter prompt or open Console Chat.)';
+  assert.equal(domDone.logEl.children[1].children[1].textContent, expectedFallback);
+  assert.equal(domDone.statusEl.dataset.state, 'error');
+  assert.match(domDone.statusEl.textContent, /^No visible reply returned/);
+  assert.equal(ctrl1.history[1].content, expectedFallback);
+
+  // Case 2: reasoning events without a done event
+  const domNoDone = makeFakeDom({ withOptions: false });
+  const opt2 = makeElement('option', { value: 'glm-5.3-flash-uncensored' });
+  opt2.value = 'glm-5.3-flash-uncensored';
+  domNoDone.modelEl.appendChild(opt2);
+
+  const ctrl2 = initUncensoredTry({
+    doc: domNoDone.doc,
+    getAuthMode: () => 'anonymous',
+    loadApiKey: () => '',
+    streamFn: async function* () {
+      yield { type: 'reasoning', text: 'Only reasoning' };
+    },
+  });
+
+  domNoDone.inputEl.value = 'No done event';
+  domNoDone.formEl.dispatchEvent({ type: 'submit', preventDefault() {} });
+  await new Promise((r) => setTimeout(r, 15));
+
+  assert.equal(domNoDone.logEl.children[1].children[1].textContent, expectedFallback);
+  assert.equal(domNoDone.statusEl.dataset.state, 'error');
+  assert.match(domNoDone.statusEl.textContent, /^No visible reply returned/);
+  assert.equal(ctrl2.history[1].content, expectedFallback);
+});
