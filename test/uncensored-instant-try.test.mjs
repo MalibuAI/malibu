@@ -6,12 +6,22 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+  renderHubModelsTableHtml,
   renderInstantTryHtml,
+  renderSeoPageHtml,
   compileSeoPages,
+  getHubPricing,
+  hubConsoleChatHref,
+  hubFlagshipContext,
+  hubModelHref,
+  missingHubModelLinks,
 } from '../scripts/build-seo.mjs';
+import { FREE_DAILY_TOKENS, WHOLESALE_MODELS, WHOLESALE_TIERS } from '../src/plans-data.mjs';
+import { formatContextWindow } from '../console/catalog-helpers.mjs';
 import {
   classifyTryError,
   formatTryMetrics,
+  initHubQuickstart,
   initUncensoredTry,
   selectDemoPoolModels,
 } from '../src/uncensored-try-helpers.mjs';
@@ -403,4 +413,263 @@ test('initUncensoredTry stays lazy on load, blocks silent API key spend without 
   assert.equal(domQuota.upgradeEl.dataset.highlight, 'true');
   assert.equal(domQuota.statusEl.dataset.state, 'error');
   assert.doesNotMatch(domQuota.statusEl.textContent, /internal\.host/);
+});
+
+test('/uncensored/ hub renders conversion funnel while sub-guides keep article layout, and hero log unhides on submit', async () => {
+  const shellHtml = readFileSync(join(ROOT, 'uncensored', 'shell', 'index.html'), 'utf8');
+  const catalog = [
+    {
+      id: 'glm-5.3-flash-uncensored',
+      name: 'GLM 5.3 Flash Uncensored',
+      kind: 'uncensored',
+      source: 'apple_silicon',
+      status: 'live',
+      tee: false,
+      price: { prompt: '$0.096', completion: '$0.32' },
+    },
+    {
+      id: 'deepseek-v4.1-flash-uncensored-tee',
+      name: 'DeepSeek V4.1 Flash Uncensored TEE',
+      kind: 'uncensored',
+      source: 'router',
+      status: 'live',
+      tee: true,
+      price: { prompt: '$0.29', completion: '$1.19' },
+    },
+    {
+      id: 'busy-pool-model',
+      name: 'Busy Pool Model',
+      kind: 'uncensored',
+      source: 'apple_silicon',
+      status: 'busy',
+      tee: false,
+      price: { prompt: '$0.10', completion: '$0.30' },
+    },
+    {
+      id: 'offline-pool-model',
+      name: 'Offline Pool Model',
+      kind: 'uncensored',
+      source: 'apple_silicon',
+      status: 'off',
+      tee: false,
+      price: { prompt: '$0.10', completion: '$0.30' },
+    },
+  ];
+
+  // Hub table filters out busy and off rows when live rows exist
+  const hubTable = renderHubModelsTableHtml(catalog);
+  assert.match(hubTable, /data-live-uncensored-table="true"/);
+  assert.match(hubTable, /GLM 5\.3 Flash Uncensored/);
+  assert.match(hubTable, /DeepSeek V4\.1 Flash Uncensored TEE/);
+  assert.doesNotMatch(hubTable, /Busy Pool Model|Offline Pool Model/);
+
+  const hubHtml = renderSeoPageHtml({
+    shellHtml,
+    slug: 'index',
+    meta: {
+      title: 'Uncensored AI Models & Developer API',
+      description: 'Compare uncensored AI models on Malibu.',
+      directAnswer: 'Direct answer text.',
+      updated: '2026-12-14',
+      faq: [
+        { category: 'Models', q: 'Which models are live?', a: 'DeepSeek and GLM.' },
+        { category: 'Pricing', q: 'How do credits work?', a: 'Credits never expire.' },
+      ],
+      related: [{ href: '/uncensored/what-is-uncensored-ai/', title: 'What Is Uncensored AI?' }],
+    },
+    body: '# Hub\n\n## Guide Heading\n\nGuide prose.\n\n<!--live:instant-try-->\n\n<!--live:uncensored-table-->',
+    catalog,
+  });
+
+  assert.match(hubHtml, /data-uncensored-hub/);
+  assert.match(hubHtml, /id="instant-try"[^>]*data-try-variant="hero"/);
+  assert.match(hubHtml, /id="seo-try-log"[^>]*hidden/);
+  assert.match(hubHtml, /id="seo-try-continue"[^>]*hidden/);
+  assert.match(hubHtml, /href="\/console\/balance\/\?plan=starter"/);
+  assert.match(hubHtml, /href="\/console\/balance\/\?plan=builder"/);
+  assert.match(hubHtml, /<details class="uhub-faq-item"/);
+  assert.match(hubHtml, /data-uhub-tabs/);
+  assert.doesNotMatch(hubHtml, /class="seo-direct-answer"/);
+
+  // Markdown body renders as an on-page guide; live directives become jump links, not duplicate widgets.
+  assert.match(hubHtml, /class="uhub-section uhub-guide"/);
+  assert.match(hubHtml, /<h2[^>]*>Guide Heading<\/h2>/);
+  assert.match(hubHtml, /Guide prose\./);
+  assert.match(hubHtml, /href="#instant-try"/);
+  assert.match(hubHtml, /href="#live-models"/);
+  assert.match(hubHtml, /<section id="live-models"/);
+  assert.equal((hubHtml.match(/id="instant-try"/g) || []).length, 1);
+  assert.doesNotMatch(hubHtml, /<!--live:/);
+
+  // Model-name links in the hub table resolve to real /models/<slug>/ pages, never "undefined".
+  assert.doesNotMatch(hubHtml, /href="undefined"/);
+  assert.match(hubTable, /class="uhub-model-link" href="\/models\/glm-5\.3-flash-uncensored\/"/);
+
+  // Hub prices come from src/plans-data.mjs (same source as /plans/), never hardcoded.
+  const flagship = WHOLESALE_MODELS.find((m) => m.id === 'deepseek-v4.1-flash-uncensored');
+  const tier = (id) => WHOLESALE_TIERS.find((t) => t.id === id);
+  const pricing = getHubPricing();
+  assert.equal(Number(pricing.flagshipIn.slice(1)), flagship.t2.in);
+  assert.equal(Number(pricing.flagshipOut.slice(1)), flagship.t2.out);
+  assert.equal(Number(pricing.starterIn.slice(1)), flagship.t1.in);
+  assert.equal(Number(pricing.starterOut.slice(1)), flagship.t1.out);
+  assert.equal(pricing.starterPrice, `$${tier('starter').priceUsd}`);
+  assert.equal(pricing.builderPrice, `$${tier('builder').priceUsd}`);
+  assert.equal(pricing.freeDailyTokens, FREE_DAILY_TOKENS.toLocaleString('en-US'));
+  assert.ok(hubHtml.includes(`<strong>${pricing.flagshipIn} in / ${pricing.flagshipOut} out</strong>`));
+  assert.ok(hubHtml.includes(`<div class="uhub-plan-price">${pricing.starterPrice}<span>`));
+  assert.ok(hubHtml.includes(`<div class="uhub-plan-price">${pricing.builderPrice}<span>`));
+  assert.ok(hubHtml.includes(`Tier 1 rates: ${pricing.starterIn} in / ${pricing.starterOut} out`));
+  assert.ok(hubHtml.includes(`Lowest Tier 2 rates: ${pricing.builderIn} / ${pricing.builderOut}`));
+  assert.ok(hubHtml.includes(`Compare Pro (${pricing.proPrice}) and Max (${pricing.maxPrice}) Plans`));
+
+  // Hero starter chips must sit inside [data-instant-try]: initUncensoredTry binds them from that root.
+  const heroSection = hubHtml.match(/<section id="instant-try"[\s\S]*?<\/section>/)?.[0] || '';
+  assert.match(heroSection, /class="uhub-chips"/);
+  assert.match(heroSection, /data-try-prompt=/);
+
+  // FAQ copy in content/uncensored/index.md is plain text, so guard it against plans-data drift.
+  const hubSource = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'content', 'uncensored', 'index.md'), 'utf8');
+  assert.ok(hubSource.includes(`Starter Plan (${pricing.starterPrice}), Builder Plan (${pricing.builderPrice}), Pro Plan (${pricing.proPrice}), and Max Plan (${pricing.maxPrice})`));
+  assert.ok(hubSource.includes(`${pricing.freeDailyTokens} free tokens per UTC day`));
+  assert.ok(hubHtml.includes(`${pricing.freeDailyShort} free tokens/day`));
+  assert.doesNotMatch(hubHtml, /Hardware TEE routes|5-hour caps/);
+  assert.ok(hubHtml.includes(`<li>${pricing.starterBenefit}</li>`));
+  assert.ok(hubHtml.includes(`<li>${pricing.builderBenefit}</li>`));
+  assert.equal(pricing.starterBenefit, `${tier('starter').rateTierLabel}s on the ${WHOLESALE_MODELS.length} covered models for 30 days`);
+  assert.ok(hubSource.includes(`down to ${pricing.flagshipIn} input and ${pricing.flagshipOut} output per 1M on DeepSeek V4.1 Flash Uncensored`));
+
+  // Sub-guides preserve article layout
+  const subHtml = renderSeoPageHtml({
+    shellHtml,
+    slug: 'what-is-uncensored-ai',
+    meta: {
+      title: 'What Is Uncensored AI?',
+      description: 'Guide to uncensored models.',
+      directAnswer: 'Uncensored models remove arbitrary refusals.',
+      updated: '2026-12-14',
+      breadcrumb: 'What Is Uncensored AI',
+    },
+    body: '# What Is Uncensored AI?\n\nDetailed technical guide body.\n',
+    catalog,
+  });
+  assert.doesNotMatch(subHtml, /data-uncensored-hub/);
+  assert.match(subHtml, /class="seo-direct-answer"/);
+  assert.match(subHtml, /class="seo-article"/);
+
+  // Hero progressive disclosure unhides #seo-try-log and #seo-try-continue on submit
+  const dom = makeFakeDom();
+  dom.logEl.hidden = true;
+  const continueEl = makeElement('a', { id: 'seo-try-continue', href: '/console/' });
+  continueEl.hidden = true;
+  const origQuery = dom.root.querySelector.bind(dom.root);
+  dom.root.querySelector = (sel) => (sel === '#seo-try-continue' ? continueEl : origQuery(sel));
+
+  initUncensoredTry({
+    doc: dom.doc,
+    getAuthMode: () => 'anonymous',
+    loadApiKey: () => '',
+    streamFn: async function* () {
+      yield { type: 'done', content: 'Ready.' };
+    },
+  });
+  assert.equal(continueEl.href, '/console/?model=glm-5.3-flash-uncensored');
+  dom.inputEl.value = 'Test hero disclosure';
+  dom.formEl.dispatchEvent({ type: 'submit', preventDefault() {} });
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(dom.logEl.hidden, false);
+  assert.equal(continueEl.hidden, false);
+
+  // Quickstart tab switcher toggles aria-selected and hidden panels
+  const tabCurl = makeElement('button', { 'data-uhub-tab': 'curl', 'aria-selected': 'true' });
+  const tabSdk = makeElement('button', { 'data-uhub-tab': 'openai', 'aria-selected': 'false' });
+  tabCurl.setAttribute = (k, v) => { tabCurl.attrs[k] = v; };
+  tabSdk.setAttribute = (k, v) => { tabSdk.attrs[k] = v; };
+  const panelCurl = makeElement('div', { 'data-uhub-panel': 'curl' });
+  const panelSdk = makeElement('div', { 'data-uhub-panel': 'openai' });
+  panelSdk.hidden = true;
+  const tabsRoot = {
+    dataset: {},
+    querySelector: () => null,
+    querySelectorAll: (sel) => (sel === '[data-uhub-tab]' ? [tabCurl, tabSdk] : (sel === '[data-uhub-panel]' ? [panelCurl, panelSdk] : [])),
+  };
+  initHubQuickstart({ doc: { querySelector: (sel) => (sel === '[data-uhub-tabs]' ? tabsRoot : null) } });
+  tabSdk.dispatchEvent({ type: 'click' });
+  assert.equal(tabSdk.getAttribute('aria-selected'), 'true');
+  assert.equal(tabCurl.getAttribute('aria-selected'), 'false');
+  assert.equal(panelCurl.hidden, true);
+  assert.equal(panelSdk.hidden, false);
+  assert.equal(tabSdk.getAttribute('tabindex'), '0');
+  assert.equal(tabCurl.getAttribute('tabindex'), '-1');
+
+  // Arrow keys move selection (wrapping) per the ARIA tabs pattern
+  tabSdk.dispatchEvent({ type: 'keydown', key: 'ArrowRight', preventDefault() {} });
+  assert.equal(tabCurl.getAttribute('aria-selected'), 'true');
+  assert.equal(panelCurl.hidden, false);
+  tabCurl.dispatchEvent({ type: 'keydown', key: 'End', preventDefault() {} });
+  assert.equal(tabSdk.getAttribute('aria-selected'), 'true');
+  assert.match(hubHtml, /role="tab"[^>]*tabindex="0"/);
+});
+
+test('hub models table never lists offline models under the "online and ready" claim', () => {
+  const html = renderHubModelsTableHtml([
+    { id: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', kind: 'uncensored', source: 'apple_silicon', status: 'busy' },
+    { id: 'kimi-k3.1-pro-uncensored', name: 'Kimi K3.1 Pro Uncensored', kind: 'uncensored', source: 'router', status: 'off' },
+  ]);
+  assert.ok(html.includes('No uncensored models are live right now'));
+  assert.ok(renderHubModelsTableHtml([]).includes('list unavailable'));
+  assert.equal(html.includes('GLM 5.3 Flash Uncensored'), false);
+  assert.equal(html.includes('Try &rarr;'), false);
+});
+
+test('hub "Free 1M/day" badge only marks free-pool (Apple Silicon, live, text) models', () => {
+  const html = renderHubModelsTableHtml([
+    { id: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', kind: 'uncensored', source: 'apple_silicon', modality: 'text', status: 'live' },
+    { id: 'pool-image-uncensored', name: 'Pool Image Uncensored', kind: 'uncensored', source: 'apple_silicon', modality: 'image', status: 'live' },
+    { id: 'kimi-k3.1-pro-uncensored', name: 'Kimi K3.1 Pro Uncensored', kind: 'uncensored', source: 'router', modality: 'text', status: 'live' },
+  ]);
+  const rowFor = (name) => html.split('<tr>').find((r) => r.includes(name)) || '';
+  assert.match(rowFor('GLM 5.3 Flash Uncensored'), /Free 1M\/day/);
+  assert.doesNotMatch(rowFor('Pool Image Uncensored'), /Free 1M\/day/);
+  assert.doesNotMatch(rowFor('Kimi K3.1 Pro Uncensored'), /Free 1M\/day/);
+});
+
+test('hub model links fall back to /models/ when the model is not in the catalog (including empty)', () => {
+  assert.deepEqual(missingHubModelLinks([]), ['deepseek-v4.1-flash-uncensored', 'glm-5.3-flash-uncensored', 'kimi-k3.1-pro-uncensored']);
+  assert.equal(hubModelHref([], 'kimi-k3.1-pro-uncensored'), '/models/');
+  assert.equal(hubModelHref([{ id: 'moonshotai/kimi-k3.1-pro-uncensored' }], 'kimi-k3.1-pro-uncensored'), '/models/kimi-k3.1-pro-uncensored/');
+  assert.deepEqual(
+    missingHubModelLinks([
+      { id: 'deepseek-v4.1-flash-uncensored' },
+      { id: 'zai-org/glm-5.3-flash-uncensored' },
+    ]),
+    ['kimi-k3.1-pro-uncensored'],
+  );
+});
+
+test('spotlight Console deep link uses the catalog entry id, matching the live table', () => {
+  const catalog = [{ id: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored', kind: 'uncensored', source: 'router', status: 'live' }];
+  const href = hubConsoleChatHref(catalog, 'deepseek-v4.1-flash-uncensored');
+  assert.equal(href, '/console/?model=deepseek-v4.1-flash-uncensored');
+  assert.ok(renderHubModelsTableHtml(catalog).includes(`href="${href}"`));
+  assert.equal(
+    hubConsoleChatHref([{ id: 'deepseek/deepseek-v4.1-flash-uncensored' }], 'deepseek-v4.1-flash-uncensored'),
+    '/console/?model=deepseek%2Fdeepseek-v4.1-flash-uncensored',
+  );
+  assert.equal(hubConsoleChatHref([], 'deepseek-v4.1-flash-uncensored'), '/console/?model=deepseek-v4.1-flash-uncensored');
+});
+
+test('spotlight context tile comes from the catalog entry and is omitted without one', () => {
+  assert.equal(hubFlagshipContext([{ id: 'deepseek-v4.1-flash-uncensored', maxContextTokens: 1_048_576 }]), '1M');
+  assert.equal(hubFlagshipContext([{ id: 'deepseek-v4.1-flash-uncensored', maxContextTokens: 262_144 }]), formatContextWindow(262_144));
+  assert.equal(hubFlagshipContext([{ id: 'deepseek-v4.1-flash-uncensored' }]), null);
+  assert.equal(hubFlagshipContext([]), null);
+
+  // The spotlight sentence follows the same derived value (or drops the context claim).
+  const render = (catalog) => renderSeoPageHtml({ shellHtml: readFileSync(join(ROOT, 'uncensored', 'shell', 'index.html'), 'utf8'), slug: 'index', meta: { title: 'Hub', description: 'd' }, body: '# Hub', catalog });
+  const withCtx = render([{ id: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek', kind: 'uncensored', source: 'router', status: 'live', maxContextTokens: 262_144 }]);
+  assert.ok(withCtx.includes(`Keep the full ${formatContextWindow(262_144)} context window`));
+  assert.doesNotMatch(withCtx, /full 1M context/);
+  const noCtx = render([]);
+  assert.doesNotMatch(noCtx, /context window on one/);
 });
