@@ -39,7 +39,7 @@ export OPENAI_BASE_URL="https://api.malibu.tech/v1"
 export OPENAI_API_KEY="$MALIBU_API_KEY"
 ```
 
-- **Cursor:** Open **Settings -> Models -> Override OpenAI Base URL**, enter `https://api.malibu.tech/v1`, paste your `mp_*` key, and add `deepseek-v4.1-flash-uncensored` (plus `glm-5.3-flash-uncensored`) as custom model IDs.
+- **Cursor:** Open **Settings -> Models -> Override OpenAI Base URL**, enter `https://api.malibu.tech/v1`, paste your `mp_*` key, and add `deepseek-v4.1-flash-uncensored` (plus `glm-5.3-flash-uncensored`) as custom model IDs. If you also route Claude models through Malibu in Cursor, prefix their IDs with `anthropic/` (such as `anthropic/claude-sonnet-5.5` or `anthropic/claude-opus-5.5`) so Cursor does not bypass the override for Anthropic's official API.
 - **Cline / Roo Code:** Select **OpenAI Compatible** provider, set Base URL `https://api.malibu.tech/v1`, paste your `mp_*` key, and select any uncensored or frontier SKU from `/v1/models`.
 - **OpenCode:** Configure an OpenAI-compatible provider entry pointing at `https://api.malibu.tech/v1` with tool calling enabled.
 

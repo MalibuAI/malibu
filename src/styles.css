@@ -4370,17 +4370,20 @@ body.has-news-banner .legal-hero {
   text-decoration: line-through;
 }
 
-.pricing-price-sale,
-.pricing-discount-sale {
+.pricing-price-sale {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
-  color: #60AB9A;
+  color: #FAFBFF;
   white-space: nowrap;
 }
 
 .pricing-discount-sale {
+  font-family: 'JetBrains Mono', monospace;
   font-size: 12px;
+  font-weight: 600;
+  color: #60AB9A;
+  white-space: nowrap;
 }
 
 .pricing-cell-discount {
@@ -4491,7 +4494,7 @@ body.has-news-banner .legal-hero {
 }
 
 .pricing-price-out {
-  color: #FFC629;
+  color: #FAFBFF;
 }
 
 .pricing-price-free {

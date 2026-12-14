@@ -131,9 +131,7 @@ async function refreshLiveStats() {
       paintMetric('models_total_count', nfmt(totalModels));
       const splitSub = document.querySelector('[data-metric="models_split_sub"]');
       if (splitSub && (macCount > 0 || routerCount > 0)) {
-        splitSub.textContent = teeCount > 0
-          ? nfmt(routerCount) + ' router · ' + nfmt(teeCount) + ' TEE-attested'
-          : nfmt(routerCount) + ' router · ' + nfmt(macCount) + ' open-weight pool';
+        splitSub.textContent = 'Up to 95% off on Plans · 1M/day free';
       }
     }
 

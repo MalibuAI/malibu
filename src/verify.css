@@ -106,3 +106,7 @@ body.verify-body {
 @media (prefers-reduced-motion: reduce) {
   .kbf-card { transition: none; }
 }
+.net-verify-panel .verify-shell {
+  max-width: 1240px;
+  padding: 0 clamp(20px, 5vw, 80px) 96px;
+}
