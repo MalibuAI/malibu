@@ -92,6 +92,29 @@ export function extractImageModels(modelsResp) {
   return out;
 }
 
+/** True when the model accepts POST /v1/images/edits. */
+export function supportsImageEdits(model) {
+  return Boolean(model) && model.edits !== false;
+}
+
+/**
+ * Model id to use when the studio enters `mode`. Edit keeps the selected
+ * model if it accepts edits, otherwise picks the first model that does.
+ * Generate restores `previousId` (the model selected before Edit switched
+ * away from it) when it is still live, otherwise keeps the selection.
+ */
+export function pickImageModelForMode(models, mode, selectedId, previousId = '') {
+  const list = Array.isArray(models) ? models : [];
+  const current = list.find((m) => m.id === selectedId) || null;
+  if (mode === 'edit') {
+    if (supportsImageEdits(current)) return current.id;
+    const editable = list.find(supportsImageEdits);
+    return editable ? editable.id : (current?.id || '');
+  }
+  if (previousId && list.some((m) => m.id === previousId)) return previousId;
+  return current?.id || list[0]?.id || '';
+}
+
 export function clampImageCount(n, maxImages = 4) {
   const cap = Math.min(MAX_IMAGE_COUNT, Math.max(1, Number(maxImages) || 4));
   const val = Math.floor(Number(n) || 1);

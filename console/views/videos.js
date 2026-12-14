@@ -8,7 +8,7 @@ import {
   getBalance,
   getMediaCharges,
   getVideo,
-  listModels,
+  listMediaModels,
   listVideos,
 } from '../api.js';
 import {
@@ -525,7 +525,7 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
     modelsError = '';
     renderModelsState();
     try {
-      const resp = await listModels();
+      const resp = await listMediaModels();
       if (disposed) return;
       videoModels = extractVideoModels(resp);
     } catch (err) {

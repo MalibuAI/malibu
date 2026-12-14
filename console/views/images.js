@@ -5,7 +5,7 @@ import {
   generateImages,
   getBalance,
   getMediaCharges,
-  listModels,
+  listMediaModels,
 } from '../api.js';
 import {
   ALLOWED_OUTPUT_FORMATS,
@@ -20,7 +20,9 @@ import {
   estimateImageCostUsd,
   extractImageModels,
   formatImageError,
+  pickImageModelForMode,
   safeB64ImageSrc,
+  supportsImageEdits,
 } from '../images-helpers.mjs';
 
 export const title = 'Images';
@@ -30,6 +32,9 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
   let mode = 'generate'; // 'generate' | 'edit'
   let imageModels = [];
   let selectedModelId = '';
+  // Model selected before Edit switched to an edit-capable one; Generate
+  // restores it. Cleared when the user picks a model by hand.
+  let modelBeforeEdit = '';
   let balanceUsd = null;
   let modelsLoaded = false;
   let modelsError = '';
@@ -257,11 +262,12 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
     }).join('');
     countEl.value = String(prevCount);
 
+    // Edit stays available while any live model accepts edits; entering
+    // Edit selects one of them (setMode).
     const editBtn = root.querySelector('[data-mode="edit"]');
     if (editBtn) {
-      const editsSupported = !m || m.edits !== false;
-      editBtn.disabled = !editsSupported;
-      if (!editsSupported && mode === 'edit') setMode('generate');
+      editBtn.disabled = imageModels.length > 0 && !imageModels.some(supportsImageEdits);
+      if (mode === 'edit' && m && !supportsImageEdits(m)) setMode('generate');
     }
 
     updateCostNote();
@@ -285,8 +291,22 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
     loadingTextEl.textContent = mode === 'edit' ? 'Running image edit…' : 'Generating images…';
   }
 
+  function selectModel(id) {
+    if (!id || id === selectedModelId) return;
+    selectedModelId = id;
+    modelEl.value = id;
+    syncModelOptions();
+  }
+
   function setMode(next) {
     mode = next === 'edit' ? 'edit' : 'generate';
+    const target = pickImageModelForMode(imageModels, mode, selectedModelId, modelBeforeEdit);
+    if (mode === 'edit') {
+      if (target && target !== selectedModelId) modelBeforeEdit = selectedModelId;
+    } else {
+      modelBeforeEdit = '';
+    }
+    selectModel(target);
     root.querySelectorAll('[data-mode]').forEach((btn) => {
       const active = btn.dataset.mode === mode;
       btn.classList.toggle('is-active', active);
@@ -418,7 +438,7 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
     modelsError = '';
     renderModelsState();
     try {
-      const resp = await listModels();
+      const resp = await listMediaModels();
       if (disposed) return;
       imageModels = extractImageModels(resp);
       modelsLoaded = true;
@@ -582,6 +602,7 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
     btn.addEventListener('click', () => setMode(btn.dataset.mode));
   });
   modelEl.addEventListener('change', () => {
+    modelBeforeEdit = '';
     selectedModelId = modelEl.value;
     syncModelOptions();
   });
