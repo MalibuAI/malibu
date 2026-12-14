@@ -219,11 +219,14 @@ function paintOverview(data) {
       : 'Live router velocity';
   }
 
-  const macModelsCount = Array.isArray(latestHealth?.models)
+  const hasHealthModels = Array.isArray(latestHealth?.models);
+  const macModelsCount = hasHealthModels
     ? latestHealth.models.filter((m) => m.state !== 'offline' && m.state !== 'unknown').length
     : Number(n.models_serving || 0);
   const routerModelsCount = Array.isArray(router.models) ? router.models.length : 0;
-  const totalModels = Number(n.models_total_count || (macModelsCount + routerModelsCount));
+  const totalModels = hasHealthModels
+    ? (macModelsCount + routerModelsCount)
+    : Number(n.models_total_count || (macModelsCount + routerModelsCount));
   paintMetric('models_total_count', totalModels > 0 ? nfmt(totalModels) : '—');
   const splitSub = document.querySelector('[data-metric="models_split_sub"]');
   if (splitSub && (macModelsCount > 0 || routerModelsCount > 0)) {
@@ -752,7 +755,7 @@ function renderPoolCapacity() {
 
   const macCount = macModels.filter((m) => m.state !== 'offline' && m.state !== 'unknown').length;
   const routerCount = Array.isArray(latestData?.router?.models) ? latestData.router.models.length : 0;
-  const totalCount = Number(latestData?.network?.models_total_count || (macCount + routerCount));
+  const totalCount = macCount + routerCount;
   if (totalCount > 0) {
     paintMetric('models_total_count', nfmt(totalCount));
     const splitSub = document.querySelector('[data-metric="models_split_sub"]');

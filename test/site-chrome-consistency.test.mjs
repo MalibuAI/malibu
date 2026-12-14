@@ -152,3 +152,26 @@ test('affiliate copy has zero stale Wholesale Pass references and all console st
     assert.ok(stub.includes(`params.set('view', '${view}')`), `console/${view}/index.html missing view param`);
   }
 });
+
+test('network Verify tab stays synced with verify/index.html pins, has unique IDs, and boots on lazy import', () => {
+  const verifyHtml = readFileSync(resolve(ROOT, 'verify/index.html'), 'utf8');
+  const networkHtml = readFileSync(resolve(ROOT, 'network/index.html'), 'utf8');
+
+  const pinIds = ['ref-mrtd', 'ref-rtmr0', 'ref-rtmr1', 'ref-rtmr2', 'ref-confinement-hash'];
+  for (const id of pinIds) {
+    const re = new RegExp(`id="${id}"[^>]*>([^<]+)<`);
+    const vMatch = verifyHtml.match(re);
+    const nMatch = networkHtml.match(re);
+    assert.ok(vMatch && nMatch, `Missing ${id} in verify/index.html or network/index.html`);
+    assert.equal(nMatch[1], vMatch[1], `TEE pin ${id} drifted between verify/index.html and network/index.html`);
+  }
+
+  const netIds = [...networkHtml.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(netIds).size, netIds.length, 'Duplicate id attributes found in network/index.html');
+
+  for (const mod of ['src/verify-page.mjs', 'src/verify-models.mjs']) {
+    const src = readFileSync(resolve(ROOT, mod), 'utf8');
+    assert.equal(src.includes('DOMContentLoaded'), false, `${mod} must not wait on DOMContentLoaded`);
+    assert.equal(src.includes('verify-body'), false, `${mod} must not require verify-body class`);
+  }
+});
