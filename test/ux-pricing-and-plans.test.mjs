@@ -303,6 +303,22 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   const aboveBenchCard = aboveBenchHtml.match(/<article class="model-card" id="claude-sonnet-5-5"[\s\S]*?<\/article>/)?.[0] || '';
   assert.ok(aboveBenchCard.includes('$2.50 in'));
   assert.doesNotMatch(aboveBenchCard, /pricing-price-orig/);
+
+  // Plan-only model without reference discount (qwen-4-35b-uncensored) renders plan pill + rates cleanly without undefined or strikethrough.
+  const qwenRateCard = {
+    usd_per_million_credits: 1,
+    rows: { 'qwen/qwen-4-35b-a3b-uncensored': { prompt_rate_per_mtok: 120000, completion_rate_per_mtok: 720000 } },
+  };
+  const qwenTable = renderPricingTable({ models: [] }, qwenRateCard);
+  const qwenRow = qwenTable.match(/<tr[^>]*data-model-slug="qwen-4-35b-uncensored"[\s\S]*?<\/tr>/)?.[0] || '';
+  assert.match(qwenRow, /-54% on Plans \(vs Malibu PAYG\)/);
+  assert.match(qwenRow, /\$0\.082\/\$0\.28/);
+  assert.doesNotMatch(qwenRow, /undefined|pricing-price-orig/);
+
+  const qwenCard = renderModelCards({ models: [] }, qwenRateCard)
+    .match(/<article[^>]*data-model-slug="qwen-4-35b-uncensored"[\s\S]*?<\/article>/)?.[0] || '';
+  assert.match(qwenCard, /-54% on Plans \(vs Malibu PAYG\)/);
+  assert.doesNotMatch(qwenCard, /undefined|pricing-price-orig/);
 });
 
 test('all modified public and console files stay free of em/en dashes, Wholesale Pass, forbidden suppliers, and internal leaks', () => {

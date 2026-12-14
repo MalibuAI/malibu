@@ -1232,7 +1232,10 @@ function renderDiscountBadgeHtml(cmp) {
     return `<div class="pricing-discount-stack"><span class="pricing-discount-pill">-${cmp.discountPct}%</span><span class="pricing-discount-sub">vs ${escapeHtml(cmp.benchmarkLabel)}</span>${planLink}</div>`;
   }
   if (cmp.planBest && cmp.planDiscountPct > 0) {
-    return `<div class="pricing-discount-stack">${formatPlanPillHtml(cmp)}<span class="pricing-discount-sub">${escapeHtml(cmp.planBestPrompt)}/${escapeHtml(cmp.planBestCompletion)}</span></div>`;
+    const planRatesHtml = cmp.planBestPrompt && cmp.planBestCompletion
+      ? `<span class="pricing-discount-sub">${escapeHtml(cmp.planBestPrompt)}/${escapeHtml(cmp.planBestCompletion)}</span>`
+      : '';
+    return `<div class="pricing-discount-stack">${formatPlanPillHtml(cmp)}${planRatesHtml}</div>`;
   }
   return '<span class="pricing-price-muted">-</span>';
 }
