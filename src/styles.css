@@ -3055,7 +3055,8 @@ nav[data-nav-pill] .nav-links a { white-space: nowrap; }
 .topo-shell[data-mode="uncensored"] .topo-edge--tee,
 .topo-shell[data-mode="market"] [data-topo-node="tee"],
 .topo-shell[data-mode="market"] [data-topo-node="uncensored"],
-.topo-shell[data-mode="market"] .topo-edge--tee {
+.topo-shell[data-mode="market"] .topo-edge--tee,
+.topo-shell[data-mode="market"] .topo-edge--mlx {
   opacity: 0.34;
 }
 
