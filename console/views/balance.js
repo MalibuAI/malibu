@@ -869,7 +869,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
               <strong>${esc(UNLIMITED_PLAN.name)}</strong>
               ${stateBadge}
             </div>
-            <p class="pass-unlimited-sub">Unlimited <strong>${esc(UNLIMITED_PLAN.modelName)}</strong> (standard speed, <code>${esc(u.model)}</code>) across <strong>${esc(u.maxConcurrentSlots)} concurrent coding-agent slots</strong>. Includes ${esc(formatTokenCount(u.fairUseLimit))} weighted fair-use units/${esc(u.durationDays)}d (excess bills at standard PAYG); same API key as your PAYG and 1M/day free models.</p>
+            <p class="pass-unlimited-sub">Unlimited <strong>${esc(UNLIMITED_PLAN.modelName)}</strong> (standard speed, <code>${esc(u.model)}</code>) across <strong>${esc(u.maxConcurrentSlots)} concurrent coding-agent slots</strong>. Includes ${esc(formatTokenCount(u.fairUseLimit))} output-equivalent fair-use units/${esc(u.durationDays)}d (0.025x cached input, 0.125x uncached input, 1x output, ~1.2B to 2.8B+ coding tokens; excess bills at standard PAYG); same API key as your PAYG and 1M/day free models.</p>
           </div>
           <div class="pass-unlimited-action">
             <div class="pass-unlimited-price">${esc(formatPlanPrice(u.priceUsd))}<span> / ${esc(u.durationDays)}d</span></div>
