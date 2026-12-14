@@ -383,7 +383,7 @@ export function mount(root, { openSignIn, toast }) {
         const routable = routableProviders((await res.json()).providers);
         if (routable.length > 0) {
           state.providers = routable;
-          state.marketNotOpen = false;
+          Object.assign(state, { marketNotOpen: false, authErrorCode: '', authErrorMessage: '' });
           if (!routable.some((p) => p.id === state.selectedProviderId)) state.selectedProviderId = routable[0].id;
         } else if (!state.previewMode) state.marketNotOpen = true;
       } else if (!state.previewMode) {
@@ -417,6 +417,7 @@ export function mount(root, { openSignIn, toast }) {
           if (isAuthErrorCode(err.code)) setAuthError(err.code, err.message);
         } else {
           const data = await res.json();
+          setAuthError('', '');
           applyBoundPayoutAddress(data.payout_address);
           if (Array.isArray(data.offers) && data.offers.length > 0) {
             state.offers = data.offers;
@@ -439,6 +440,7 @@ export function mount(root, { openSignIn, toast }) {
       if (offRes.ok) {
         const d = await offRes.json();
         state.offers = d.offers || [];
+        setAuthError('', '');
         applyBoundPayoutAddress(d.payout_address);
       } else {
         const err = await readApiError(offRes);
@@ -464,7 +466,7 @@ export function mount(root, { openSignIn, toast }) {
 
   function setAuthError(code, message) {
     state.authErrorCode = code;
-    state.authErrorMessage = message || errorMessage(code);
+    state.authErrorMessage = code ? (message || errorMessage(code)) : '';
   }
 
   // The backend locks the first payout address bound to the seller account.
@@ -1174,6 +1176,9 @@ export function mount(root, { openSignIn, toast }) {
   let lastStep = 0;
   function render() {
     if (destroyed) return; // late async results never touch the next view
+    // Carry a typed key across re-renders (late loads, provider switch) in the
+    // DOM only; it is never put into state or storage.
+    const typedKey = root.querySelector('#earn-api-key')?.value || '';
     const entering = state.step !== lastStep;
     lastStep = state.step;
     root.innerHTML = `
@@ -1186,6 +1191,8 @@ export function mount(root, { openSignIn, toast }) {
         ${renderPreviewBar()}
         ${renderRemoveModal()}
       </div>`;
+    const keyInput = root.querySelector('#earn-api-key');
+    if (keyInput && typedKey && !keyInput.disabled) keyInput.value = typedKey;
     root.querySelector('.earn-modal .earn-btn-ghost')?.focus();
   }
 
@@ -1427,11 +1434,7 @@ export function mount(root, { openSignIn, toast }) {
       state.selectedProviderId = t.value;
       const p = currentProvider();
       if (p.allowed_regions?.length) state.region = p.allowed_regions[0];
-      // Carry a typed key across the re-render without storing it anywhere.
-      const typed = root.querySelector('#earn-api-key')?.value || '';
       render();
-      const inp = root.querySelector('#earn-api-key');
-      if (inp && typed) inp.value = typed;
     } else if (t.matches('[data-input="region"]')) {
       state.region = t.value;
     } else if (t.matches('[data-input="project"]')) {

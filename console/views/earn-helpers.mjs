@@ -130,8 +130,9 @@ export function sellerPayoutPerM(buyerPerM, factor) {
   return b * f;
 }
 
-// GET /v1/rate-card to USD per 1M tokens (credits x usd_per_million_credits
-// x global_multiplier_ppm); provider_share_bps is the buyback share.
+// GET /v1/rate-card to USD per 1M tokens, the same conversion /models/ and
+// console/api.js use (credits / 1e6 x usd_per_million_credits);
+// provider_share_bps is the buyback share.
 export function parseRateCard(rc) {
   const out = { version: '', updated: '', byModel: {} };
   if (!rc || typeof rc !== 'object') return out;
@@ -144,12 +145,11 @@ export function parseRateCard(rc) {
   const rows = rc.rows && typeof rc.rows === 'object' && !Array.isArray(rc.rows) ? rc.rows : {};
   for (const [id, r] of Object.entries(rows)) {
     if (!r || typeof r !== 'object') continue;
-    const ppm = num(r.global_multiplier_ppm);
     const bps = num(r.provider_share_bps);
     const pIn = num(r.prompt_rate_per_mtok);
     const pOut = num(r.completion_rate_per_mtok);
-    if (!(ppm > 0) || !(bps > 0 && bps <= 10000) || !(pIn >= 0) || !(pOut >= 0)) continue;
-    const scale = (usdPerMillion / 1e6) * (ppm / 1e6);
+    if (!(bps > 0 && bps <= 10000) || !(pIn >= 0) || !(pOut >= 0)) continue;
+    const scale = usdPerMillion / 1e6;
     out.byModel[id.toLowerCase()] = { buyerInPerM: pIn * scale, buyerOutPerM: pOut * scale, buybackFactor: bps / 10000 };
   }
   return out;

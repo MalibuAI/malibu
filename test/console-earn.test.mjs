@@ -268,7 +268,7 @@ const RATE_CARD = {
   rows: {
     'anthropic/claude-fable-5.2': { prompt_rate_per_mtok: 4250000, completion_rate_per_mtok: 21250000, global_multiplier_ppm: 1000000, provider_share_bps: 9000 },
     'qwen3-8b': { prompt_rate_per_mtok: 50000, completion_rate_per_mtok: 80000, global_multiplier_ppm: 2000000, provider_share_bps: 9000 },
-    'no-share': { prompt_rate_per_mtok: 50000, completion_rate_per_mtok: 80000, global_multiplier_ppm: 1000000 },
+    'no-share': { prompt_rate_per_mtok: 50000, completion_rate_per_mtok: 80000 },
   },
 };
 
@@ -279,8 +279,8 @@ test('parseRateCard converts credits to USD per 1M tokens', () => {
   assert.equal(fable.buyerInPerM, 4.25);
   assert.equal(fable.buyerOutPerM, 21.25);
   assert.equal(fable.buybackFactor, 0.9);
-  // global_multiplier_ppm scales the price.
-  assert.ok(Math.abs(rc.byModel['qwen3-8b'].buyerInPerM - 0.1) < 1e-12);
+  // Same conversion as /models/ (src/models-data.mjs usdPerMtok): no multiplier.
+  assert.ok(Math.abs(rc.byModel['qwen3-8b'].buyerInPerM - 0.05) < 1e-12);
   // Fail closed: a row or card missing a conversion field is left unpriced.
   assert.equal(rc.byModel['no-share'], undefined);
   assert.deepEqual(parseRateCard({ ...RATE_CARD, usd_per_million_credits: undefined }).byModel, {});
@@ -361,6 +361,8 @@ test('Try again after a failed live check resends the key held in memory', async
 test('late async results never render into the next view', async () => {
   const js = await read('console/views/earn.js');
   assert.match(js, /function render\(\) \{\n    if \(destroyed\) return;/);
+  // A typed key survives any re-render, in the DOM only.
+  assert.match(js, /if \(keyInput && typedKey && !keyInput\.disabled\) keyInput\.value = typedKey;/);
   // Only 404/503 or a not-open code shows the banner; other failures are errors.
   assert.match(js, /if \(isNotOpenYet\(res\.status, err\.code\)\) state\.marketNotOpen = true;\n        else setAuthError/);
 });
