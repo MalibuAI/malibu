@@ -219,6 +219,15 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
   assert.ok(html.includes('$25'));
   assert.ok(html.includes('2 in-flight agent slots'));
   assert.ok(html.includes('X-Wait-For-Slot: false'));
+  for (const [label, text] of [
+    ['plans/index.html', html],
+    ['docs/guides/freebuff-freemilk.mdx', guide],
+    ['docs/network/metering-and-billing.mdx', billingDoc],
+    ['console/views/balance.js', balanceJs],
+  ]) {
+    assert.ok(text.includes('0.025x'), `${label} must document 0.025x cached input weight`);
+    assert.ok(text.includes('0.125x'), `${label} must document 0.125x uncached input weight`);
+  }
 
   const vercel = JSON.parse(readFileSync(join(process.cwd(), 'vercel.json'), 'utf8'));
   assert.ok(
