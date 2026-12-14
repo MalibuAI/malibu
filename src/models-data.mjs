@@ -462,7 +462,8 @@ export function mediaPriceFromLive(entry) {
 }
 
 // mediaSnippets returns curl, Python and TypeScript calls for a media
-// studio model: POST /v1/images/generations (or /edits) or POST /v1/videos.
+// studio model: POST /v1/images/edits for edit models, otherwise
+// /v1/images/generations, or POST /v1/videos.
 export function mediaSnippets(item) {
   const id = String(item?.id || '');
   const caps = item?.mediaCaps || {};
@@ -476,6 +477,13 @@ export function mediaSnippets(item) {
     };
   }
   const size = Array.isArray(caps.sizes) && caps.sizes[0] ? caps.sizes[0] : '1024x1024';
+  if (caps.edits === true) {
+    return {
+      curl: `curl -s ${API_BASE_URL}/images/edits \\\n  -H "Authorization: Bearer $MALIBU_API_KEY" \\\n  -F model="${id}" \\\n  -F prompt="Make it golden hour, keep the composition" \\\n  -F size="${size}" \\\n  -F image="@input.png;type=image/png"`,
+      python: `from openai import OpenAI\n\nclient = OpenAI(base_url="${API_BASE_URL}", api_key="<key>")\nresult = client.images.edit(model="${id}", image=open("input.png", "rb"), prompt="Make it golden hour, keep the composition", size="${size}")\nprint(len(result.data))`,
+      typescript: `import fs from "node:fs";\nimport OpenAI from "openai";\n\nconst client = new OpenAI({ baseURL: "${API_BASE_URL}", apiKey: process.env.MALIBU_API_KEY });\nconst result = await client.images.edit({ model: "${id}", image: fs.createReadStream("input.png"), prompt: "Make it golden hour, keep the composition", size: "${size}" });\nconsole.log(result.data.length);`,
+    };
+  }
   return {
     curl: `curl -s ${API_BASE_URL}/images/generations \\\n  -H "Authorization: Bearer $MALIBU_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model": "${id}", "prompt": "A lighthouse at dusk, film photo", "n": 1, "size": "${size}"}'`,
     python: `from openai import OpenAI\n\nclient = OpenAI(base_url="${API_BASE_URL}", api_key="<key>")\nresult = client.images.generate(model="${id}", prompt="A lighthouse at dusk, film photo", n=1, size="${size}")\nprint(len(result.data))`,

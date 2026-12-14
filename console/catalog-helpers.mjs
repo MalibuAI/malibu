@@ -370,5 +370,8 @@ export function formatMediaUsd(n) {
   if (!Number.isFinite(v) || v < 0) return '';
   const cents = Math.round(v * 100);
   if (Math.abs(v * 100 - cents) < 1e-9) return '$' + (cents / 100).toFixed(2);
-  return '$' + v.toFixed(4).replace(/0+$/, '');
+  // Media prices are whole micro-dollars (1 credit = 1 µUSD), so six
+  // decimals are exact; anything smaller is shown as a bound, never "$0.".
+  if (v < 0.000001) return '< $0.000001';
+  return '$' + v.toFixed(6).replace(/0+$/, '');
 }

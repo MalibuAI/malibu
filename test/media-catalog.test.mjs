@@ -8,9 +8,11 @@ import {
   consoleTryHref,
   mediaPriceFromLive,
   mediaPriceText,
+  mediaSnippets,
   renderModelCards,
   renderPricingTable,
 } from '../src/models-data.mjs';
+import { formatMediaUsd } from '../console/catalog-helpers.mjs';
 
 const LIVE = {
   object: 'list',
@@ -109,4 +111,28 @@ test('video models that take a start frame say so in their summary', () => {
   const items = buildUnifiedCatalog({ liveModels: LIVE });
   assert.equal(items.find((i) => i.id === 'kling-3').summary, 'Video generation from a text prompt or start frame image.');
   assert.equal(items.find((i) => i.id === 'wan-3').summary, 'Video generation from a text prompt.');
+});
+
+test('media snippets call the endpoint the model serves', () => {
+  const edit = mediaSnippets({ id: 'gpt-image-2-edit', modality: 'image', mediaCaps: { edits: true, sizes: ['1024x1024'] } });
+  assert.match(edit.curl, /\/images\/edits/);
+  assert.match(edit.curl, /-F image="@input\.png/);
+  assert.match(edit.python, /client\.images\.edit\(/);
+  assert.match(edit.typescript, /client\.images\.edit\(/);
+  const gen = mediaSnippets({ id: 'gpt-image-2', modality: 'image', mediaCaps: { sizes: ['1024x1024'] } });
+  assert.match(gen.curl, /\/images\/generations/);
+  const vid = mediaSnippets({ id: 'kling-3', modality: 'video', mediaCaps: { sizes: ['1280x720'], seconds: [5] } });
+  assert.match(vid.curl, /\/videos /);
+});
+
+test('formatMediaUsd shows exact micro-dollar prices and never a bare "$0."', () => {
+  assert.equal(formatMediaUsd(0.011), '$0.011');
+  assert.equal(formatMediaUsd(0.005), '$0.005');
+  assert.equal(formatMediaUsd(0.00005), '$0.00005');
+  assert.equal(formatMediaUsd(0.00001), '$0.00001');
+  assert.equal(formatMediaUsd(0.000123), '$0.000123');
+  assert.equal(formatMediaUsd(0.0000001), '< $0.000001');
+  assert.equal(formatMediaUsd(0.4), '$0.40');
+  assert.equal(formatMediaUsd(0), '$0.00');
+  assert.equal(formatMediaUsd(-1), '');
 });
