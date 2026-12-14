@@ -369,9 +369,12 @@ test('pricing catalog and /models/ page surface real USD pricing without linking
   assert.match(tableHtml, /\$0\.32/);
   assert.match(tableHtml, /\$0\.024/);
   assert.match(tableHtml, /\$0\.12/);
-  assert.match(tableHtml, /\$0\.48/);
+  assert.match(tableHtml, /\$0\.15/);
+  assert.match(tableHtml, /\$0\.55/);
   assert.match(tableHtml, /\$0\.40/);
   assert.match(tableHtml, /\$1\.60/);
+  assert.match(tableHtml, /\$1\.69/);
+  assert.match(tableHtml, /\$3\.39/);
   assert.match(tableHtml, /\$0\.72/);
   assert.doesNotMatch(tableHtml, /pricing-cache-badge|data-load-playground|pricing-chat-btn|pricing-api-btn/);
   assert.doesNotMatch(tableHtml, /See \/v1\/rate-card|\$0 pre-beta|Pre-beta free/);

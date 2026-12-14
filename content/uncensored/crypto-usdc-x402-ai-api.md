@@ -27,8 +27,8 @@ When you sign in to [Malibu Console](/console/) with a Phantom or EVM wallet, ba
 
 If you run high volume on uncensored open-weight models, pairing a fresh Base USDC deposit with **Malibu Plans** cuts unit token prices dramatically while keeping your full deposit untouched:
 
-- **Starter Plan ($9 fresh Base USDC / 30d):** Unlocks Tier 1 rates (`deepseek-v4.1-flash-uncensored` drops from $0.120 / $0.480 to **$0.095 in / $0.440 out** per 1M tokens) plus keeps **$9.00** in universal credits.
-- **Builder Plan ($19 fresh Base USDC / 30d):** Unlocks Tier 2 rates (`deepseek-v4.1-flash-uncensored` drops to **$0.080 in / $0.420 out** per 1M tokens; `qwen-4-35b-uncensored` drops to **$0.082 in / $0.280 out**) plus keeps **$19.00** in universal credits.
+- **Starter Plan ($9 fresh Base USDC / 30d):** Unlocks Tier 1 rates (`deepseek-v4.1-flash-uncensored` drops from $0.150 / $0.550 to **$0.135 in / $0.510 out** per 1M tokens) plus keeps **$9.00** in universal credits.
+- **Builder Plan ($19 fresh Base USDC / 30d):** Unlocks Tier 2 rates (`deepseek-v4.1-flash-uncensored` drops to **$0.128 in / $0.485 out** per 1M tokens; `qwen-4-35b-uncensored` drops to **$0.082 in / $0.280 out**) plus keeps **$19.00** in universal credits.
 - **Pro Plan ($49) & Max Plan ($149):** Same Tier 2 member rates paired with $49 or $149 non-expiring universal credits for continuous production swarms.
 
 ## Mode 2: Accountless Pay-Per-Request Over HTTP 402 (`x402.malibu.tech`)

@@ -260,11 +260,11 @@ test('all hardcoded /models/<slug>/ links, cited catalog prices, docs, and feed 
 
   // Reconcile cited per-1M token rates in guides directly against real live-snapshot buildPricingCatalog output.
   const expectedPrices = [
-    ['deepseek-v4.1-flash-uncensored', '$0.12', '$0.48'],
-    ['deepseek-v4.1-flash-uncensored-tee', '$0.29', '$1.19'],
+    ['deepseek-v4.1-flash-uncensored', '$0.15', '$0.55'],
+    ['deepseek-v4.1-flash-uncensored-tee', '$0.45', '$1.79'],
     ['glm-5.3-flash-uncensored', '$0.096', '$0.32'],
     ['glm-5.3-uncensored', '$1.25', '$3.15'],
-    ['kimi-k3.1-pro-uncensored', '$0.40', '$1.60'],
+    ['kimi-k3.1-pro-uncensored', '$1.69', '$3.39'],
     ['qwen-4-35b-uncensored', '$0.12', '$0.72'],
   ];
   for (const [slug, expectedIn, expectedOut] of expectedPrices) {
@@ -284,8 +284,8 @@ test('all hardcoded /models/<slug>/ links, cited catalog prices, docs, and feed 
 
   const starter = WHOLESALE_TIERS.find((t) => t.id === 'starter');
   const builder = WHOLESALE_TIERS.find((t) => t.id === 'builder');
-  assert.ok(starter.highlights.some((h) => h.includes('$0.095 / $0.440')));
-  assert.ok(builder.highlights.some((h) => h.includes('$0.080 / $0.420') && h.includes('$0.082 / $0.280')));
+  assert.ok(starter.highlights.some((h) => h.includes('$0.135 / $0.510')));
+  assert.ok(builder.highlights.some((h) => h.includes('$0.128 / $0.485') && h.includes('$0.082 / $0.280')));
 
   // Verify non-model links referenced in guides exist as repo routes/rewrites/outputs.
   assert.ok(existsSync(join(ROOT, 'public', 'SETUP.md')));

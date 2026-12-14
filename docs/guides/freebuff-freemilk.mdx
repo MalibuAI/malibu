@@ -87,7 +87,7 @@ Clients that let you set extra request body fields can fail over automatically i
 }
 ```
 
-The array takes 1 to 5 model IDs and uses the same shape as OpenRouter's `models` field. See [Chat Completions](/api/chat-completions) for the full parameter list.
+The array takes 1 to 5 model IDs and tries them in order when the first model is unavailable. See [Chat Completions](/api/chat-completions) for the full parameter list.
 
 Both models support OpenAI tool calls and structured output, which agent loops depend on. The paid model needs a balance on the key.
 
@@ -99,8 +99,8 @@ For steady agent use, a [Malibu Plan](https://malibu.tech/plans/) lowers the rat
 
 | Plan | Price / 30 days | `deepseek-v4.1-flash` per 1M (in / out) | `deepseek-v4.1-flash-uncensored` per 1M (in / out) |
 | --- | --- | --- | --- |
-| Starter Plan | $9 | $0.016 / $0.110 | $0.095 / $0.440 |
-| Builder Plan | $19 | $0.014 / $0.105 | $0.080 / $0.420 |
+| Starter Plan | $9 | $0.016 / $0.110 | $0.135 / $0.510 |
+| Builder Plan | $19 | $0.014 / $0.105 | $0.128 / $0.485 |
 
 A plan activates from a Base USDC deposit equal to its price, and 100% of that deposit stays in your balance as non-expiring universal credits. Models outside the plan bill at the standard rate card and are still paid from the same credits. Live rates are on the public [rate card](https://api.malibu.tech/v1/rate-card).
 

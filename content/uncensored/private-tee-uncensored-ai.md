@@ -22,7 +22,7 @@ Most providers ask users to trust a "Zero Data Retention" checkbox in a dashboar
 Malibu never merges isolated hardware enclaves and community GPUs under a blurred marketing label. Every SKU in our catalog falls into one of three explicit execution boundaries:
 
 1. **Local Apple Silicon in Malibu.app:** Models run locally inside Malibu's Mac application with zero external network calls for inference.
-2. **Confidential Hardware TEE Routes (Intel TDX & NVIDIA Confidential Compute):** Marked explicitly as TEE SKUs such as [DeepSeek V4.1 Flash Uncensored TEE](/models/deepseek-v4.1-flash-uncensored-tee/) ($0.29 in / $1.19 out per 1M tokens, 1M context). Requests travel under **RFC 9458 EHBP** body encryption directly into an attested runtime.
+2. **Confidential Hardware TEE Routes (Intel TDX & NVIDIA Confidential Compute):** Marked explicitly as TEE SKUs such as [DeepSeek V4.1 Flash Uncensored TEE](/models/deepseek-v4.1-flash-uncensored-tee/) ($0.45 in / $1.79 out per 1M tokens, 1M context). Requests travel under **RFC 9458 EHBP** body encryption directly into an attested runtime.
 3. **Standard Community Apple Silicon Pool Routes:** Open-weight MLX instances hosted by vetted operator Macs under Ed25519 signed receipts. Prompts reside in host Mac RAM while generating tokens, meaning operators technically have memory access. Do not submit confidential secrets, PII, or unredacted customer records to community pool routes.
 
 ## Inside the Cryptographic & OS Confinement Stack
