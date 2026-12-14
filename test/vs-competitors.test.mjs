@@ -64,7 +64,7 @@ test('new /vs/ competitor comparison pages meet SEO, JSON-LD, vite/sitemap emiss
     assert.ok(html.includes(`href="https://malibu.tech/vs/${slug}/"`), `${slug}: missing canonical`);
     assert.ok(html.includes(`"@type": "WebPage"`), `${slug}: missing WebPage JSON-LD`);
     assert.ok(html.includes(`"@type": "BreadcrumbList"`), `${slug}: missing BreadcrumbList JSON-LD`);
-    assert.ok(html.includes('Verified December 13, 2026'), `${slug}: missing Verified December 13, 2026`);
+    assert.ok(html.includes('Verified December 14, 2026'), `${slug}: missing Verified December 14, 2026`);
     assert.ok(html.includes(name), `${slug}: missing competitor name ${name}`);
     assert.doesNotMatch(html, /href="\/vs\/"\s+aria-current="page"/, `${slug}: footer /vs/ link should not carry aria-current`);
     assert.doesNotMatch(html, /[\u2014\u2013\u2018\u2019\u201C\u201D]|Wholesale Pass/i, `${slug}: contains forbidden punctuation or Wholesale Pass`);
@@ -127,4 +127,89 @@ test('quoted Malibu rates and plan tiers on new /vs/ pages match derived catalog
   assert.ok(caiHtml.includes(`$${builder.priceUsd} Builder Plan`), 'character-ai-api missing Builder price');
   assert.match(caiHtml, /GLM 5\.3 Flash Uncensored/);
   assert.match(caiHtml, /DeepSeek V4\.1 Flash Uncensored TEE/);
+});
+
+test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and all /vs/ pages stay in sync with rate-card v312 and Malibu Plans', () => {
+  const snapshot = JSON.parse(readFileSync(join(ROOT, 'src', 'data', 'live-snapshot.json'), 'utf8'));
+  const byId = new Map(buildPricingCatalog(snapshot).map((m) => [m.id, m]));
+
+  const dsUnc = byId.get('deepseek-v4.1-flash-uncensored');
+  const dsTee = byId.get('deepseek-v4.1-flash-uncensored-tee');
+  const kimiUnc = byId.get('kimi-k3.1-pro-uncensored');
+  const sonnet = byId.get('claude-sonnet-5.5');
+  const opus = byId.get('claude-opus-5.5');
+  const fable = byId.get('claude-fable-5.2');
+  assert.ok(dsUnc && dsTee && kimiUnc && sonnet && opus && fable);
+
+  const starter = WHOLESALE_TIERS.find((t) => t.id === 'starter');
+  const builder = WHOLESALE_TIERS.find((t) => t.id === 'builder');
+  assert.ok(starter?.highlights?.some((h) => h.includes('$0.135 / $0.510')));
+  assert.ok(builder?.highlights?.some((h) => h.includes('$0.128 / $0.485')));
+
+  const llmsTxt = readFileSync(join(ROOT, 'public', 'llms.txt'), 'utf8');
+  assert.ok(hasRatePair(llmsTxt.replace(/ in \/ /g, ' / '), dsUnc), 'public/llms.txt missing dsUnc rate');
+  assert.ok(hasRatePair(llmsTxt.replace(/ in \/ /g, ' / '), dsTee), 'public/llms.txt missing dsTee rate');
+  assert.ok(hasRatePair(llmsTxt.replace(/ in \/ /g, ' / '), kimiUnc), 'public/llms.txt missing kimiUnc rate');
+  assert.ok(llmsTxt.includes('$0.135 in / $0.510 out'), 'public/llms.txt missing Starter dsUnc rate');
+  assert.ok(llmsTxt.includes('$0.128 in / $0.485 out'), 'public/llms.txt missing Builder dsUnc rate');
+  assert.ok(llmsTxt.includes('$0.280 vs $0.485'), 'public/llms.txt missing updated Qwen vs DeepSeek Builder comparison');
+
+  const affHtml = readFileSync(join(ROOT, 'affiliate', 'index.html'), 'utf8');
+  assert.ok(hasRatePair(affHtml.replace(/ in \/ /g, ' / '), dsUnc), 'affiliate/index.html missing dsUnc rate');
+  assert.ok(hasRatePair(affHtml, dsTee), 'affiliate/index.html missing dsTee rate');
+
+  const uncHubMd = readFileSync(join(ROOT, 'content', 'uncensored', 'index.md'), 'utf8');
+  assert.ok(uncHubMd.includes('$0.128 input and $0.485 output'), 'content/uncensored/index.md missing Builder dsUnc rate');
+  assert.ok(uncHubMd.includes('$0.280 vs $0.485'), 'content/uncensored/index.md missing Qwen vs DeepSeek comparison');
+  assert.doesNotMatch(uncHubMd, /\$0\.08 input|\$0\.42 output|\$0\.420/, 'content/uncensored/index.md has stale Builder rate');
+
+  const STALE_PATTERNS = [
+    /\$0\.120\s*(?:in\s*)?\/\s*\$0\.480/,
+    /\$0\.290?\s*(?:in\s*)?\/\s*\$1\.190?/,
+    /\$0\.40\s*(?:in\s*)?\/\s*\$1\.60/,
+    /\$0\.095\s*(?:in\s*)?\/\s*\$0\.440/,
+    /\$0\.080?\s*(?:in\s*)?\/\s*\$0\.420/,
+    /\$1\.20\s*\/\s*\$6\.00/,
+    /\$2\.10\s*\/\s*\$10\.50/,
+    /\$4\.25\s*\/\s*\$21\.25/,
+  ];
+
+  const guardedFiles = [
+    'public/llms.txt',
+    'affiliate/index.html',
+    'vs/index.html',
+    'vs/maple/index.html',
+    'vs/boundless/index.html',
+    'vs/cloud-apis/index.html',
+    'vs/venice/index.html',
+    ...COMPETITORS.map((c) => `vs/${c.slug}/index.html`),
+  ];
+
+  for (const rel of guardedFiles) {
+    const body = readFileSync(join(ROOT, rel), 'utf8');
+    for (const pat of STALE_PATTERNS) {
+      assert.doesNotMatch(body, pat, `${rel} matched stale rate pattern ${pat}`);
+    }
+  }
+
+  for (const rel of ['vs/cloud-apis/index.html', 'vs/boundless/index.html']) {
+    const html = readFileSync(join(ROOT, rel), 'utf8');
+    assert.ok(hasRatePair(html, sonnet), `${rel} missing Sonnet 5.5 rate`);
+    assert.ok(hasRatePair(html, opus), `${rel} missing Opus 5.5 rate`);
+    assert.ok(hasRatePair(html, fable), `${rel} missing Fable 5.2 rate`);
+    assert.ok(hasRatePair(html, dsUnc), `${rel} missing dsUnc rate`);
+    assert.ok(hasRatePair(html, kimiUnc), `${rel} missing kimiUnc rate`);
+  }
+
+  const veniceHtml = readFileSync(join(ROOT, 'vs', 'venice', 'index.html'), 'utf8');
+  assert.ok(hasRatePair(veniceHtml, dsUnc), 'vs/venice missing dsUnc rate');
+  assert.ok(hasRatePair(veniceHtml, dsTee), 'vs/venice missing dsTee rate');
+  assert.ok(hasRatePair(veniceHtml, sonnet), 'vs/venice missing Sonnet 5.5 rate');
+  assert.ok(hasRatePair(veniceHtml, opus), 'vs/venice missing Opus 5.5 rate');
+
+  const mapleHtml = readFileSync(join(ROOT, 'vs', 'maple', 'index.html'), 'utf8');
+  assert.ok(hasRatePair(mapleHtml, sonnet), 'vs/maple missing Sonnet 5.5 rate');
+
+  const nearAiHtml = readFileSync(join(ROOT, 'vs', 'near-ai', 'index.html'), 'utf8');
+  assert.doesNotMatch(nearAiHtml, /Lower hardware TEE rate on Malibu|lower TEE rates/i, 'vs/near-ai must not claim lower TEE rate than NEAR AI');
 });
