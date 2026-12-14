@@ -9,6 +9,7 @@ import * as settings from './views/settings.js';
 import * as agentDocs from './views/agent-docs.js';
 import * as team from './views/team.js';
 import * as flop from './views/flop.js';
+import * as earn from './views/earn.js';
 import * as images from './views/images.js';
 import * as videos from './views/videos.js';
 
@@ -27,6 +28,7 @@ const VIEWS = {
   'agent-docs': agentDocs,
   team,
   flop,
+  earn,
 };
 
 export function esc(s) {

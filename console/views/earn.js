@@ -1,0 +1,1530 @@
+import { authMode, loadKey } from '../api.js';
+import { startGitHubSignIn } from '../auth.js';
+import {
+  MAX_ACTIVE_OFFERS,
+  MAX_COST_MULTIPLIER,
+  MIN_COST_MULTIPLIER,
+  OFFER_STATUS,
+  canWithdraw,
+  errorMessage,
+  formatRate,
+  formatUSD,
+  isAuthErrorCode,
+  isNotOpenYet,
+  isPreviewHostname,
+  isValidEvmAddress,
+  minWithdrawUSDC,
+  offerActions,
+  offerStatusLabel,
+  parseRateCard,
+  payoutFactor,
+  performOfferAction,
+  readApiError,
+  routableProviders,
+  sellerRates,
+  sharePctLabel,
+  summarizeOffers,
+} from './earn-helpers.mjs';
+
+export const title = 'Earn';
+
+const API_BASE = '/api/mp/v1/seller';
+const RATE_CARD_URL = '/api/mp/v1/rate-card';
+const TIMER_KEY = 'malibu.earn.started_at';
+const SOUND_KEY = 'malibu.earn.sound';
+const STEPS = ['Sign in', 'Add your key', 'Set your price', 'Payout address', 'Live check', 'Ready to earn', 'Live'];
+
+// Preview-only providers with real rate-card model ids. Anthropic is not
+// routable and is filtered out, like the live list.
+const pm = (ids) => ids.map((model_id) => ({ model_id }));
+const PREVIEW_PROVIDERS = [
+  { id: 'openai', name: 'OpenAI', category: 'direct_lab', live_routing_supported: true, supported_models: pm(['gpt-6.2-astra', 'openai/gpt-oss-120b']) },
+  { id: 'anthropic', name: 'Anthropic', category: 'direct_lab', live_routing_supported: false, supported_models: pm(['anthropic/claude-opus-5.5']) },
+  { id: 'aws_bedrock_mantle', name: 'AWS Bedrock Mantle', category: 'surplus_quota', live_routing_supported: true, requires_region: true, allowed_regions: ['us-east-1', 'us-west-2', 'eu-central-1'], supported_models: pm(['anthropic/claude-opus-5.5', 'anthropic/claude-sonnet-5.5', 'deepseek/deepseek-v4-pro-0813']) },
+];
+const PREVIEW_ADDR = '0x7a3e00000000000000000000000000000000c91f';
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+function isPreviewHost() {
+  return isPreviewHostname(location.hostname);
+}
+
+function reducedMotion() {
+  try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
+}
+
+function formatTimer(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function formatDate(iso) {
+  const d = new Date(iso);
+  return iso && !Number.isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : '';
+}
+
+function shortAddr(addr) {
+  const s = String(addr || '').trim();
+  return s.length < 12 ? s : `${s.slice(0, 6)}…${s.slice(-4)}`;
+}
+
+function trackEvent(name, props = {}) {
+  // Never include key material or wallet addresses in analytics payloads.
+  try { window.dispatchEvent(new CustomEvent('malibu:analytics', { detail: { event: name, ...props } })); } catch { /* noop */ }
+}
+
+// --- Celebration: confetti (canvas, no dependencies) + a short chime ---
+
+function launchConfetti() {
+  if (reducedMotion()) return;
+  const canvas = document.createElement('canvas');
+  canvas.setAttribute('aria-hidden', 'true');
+  canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9999;';
+  document.body.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) { canvas.remove(); return; }
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  canvas.width = Math.floor(w * dpr);
+  canvas.height = Math.floor(h * dpr);
+  ctx.scale(dpr, dpr);
+  // Brand palette: Malibu gold, sunset coral, seafoam, ocean breeze, ice white.
+  const palette = ['#FFC629', '#F76B57', '#60AB9A', '#4BB8D0', '#FAFBFF'];
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const parts = [];
+  const add = (x, y, vx, vy, gravity, drag) => parts.push({
+    x, y, vx, vy, gravity, drag, w: rnd(6, 12), h: rnd(10, 18),
+    color: palette[Math.floor(Math.random() * palette.length)],
+    rot: rnd(0, 6.28), vRot: rnd(-0.12, 0.12), tilt: rnd(0, 6.28), vTilt: rnd(0.08, 0.22),
+  });
+  // Two lower-corner bursts plus a light shower from the top.
+  for (let i = 0; i < 40; i++) {
+    for (const [x, a0, a1] of [[0.06, -0.44, -0.16], [0.94, -0.84, -0.56]]) {
+      const ang = Math.PI * rnd(a0, a1);
+      const sp = rnd(11, 20);
+      add(w * x + rnd(-14, 14), h * 0.96, Math.cos(ang) * sp, Math.sin(ang) * sp, rnd(0.22, 0.32), 0.986);
+    }
+  }
+  for (let i = 0; i < 30; i++) add(rnd(0, w), rnd(-96, -16), rnd(-1.6, 1.6), rnd(2.2, 6), rnd(0.09, 0.15), 0.994);
+  const start = performance.now();
+  const tick = (now) => {
+    const t = now - start;
+    if (t >= 3200) { canvas.remove(); return; }
+    ctx.clearRect(0, 0, w, h);
+    ctx.globalAlpha = t > 2300 ? Math.max(0, 1 - (t - 2300) / 900) : 1;
+    for (const p of parts) {
+      p.vx *= p.drag;
+      p.vy = p.vy * p.drag + p.gravity;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.rot += p.vRot;
+      p.tilt += p.vTilt;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      ctx.scale(1, Math.max(0.18, Math.abs(Math.cos(p.tilt))));
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      ctx.restore();
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+function soundEnabled() {
+  try { return localStorage.getItem(SOUND_KEY) !== 'off'; } catch { return true; }
+}
+
+let audioCtx = null;
+// Browsers only start audio after a user gesture, so this runs on clicks.
+function unlockAudio() {
+  if (!soundEnabled()) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    audioCtx = audioCtx || new AC();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch { audioCtx = null; }
+}
+
+// A rising C major arpeggio, about 0.9s, quiet enough not to startle.
+function playChime() {
+  if (!soundEnabled() || !audioCtx) return;
+  try {
+    const t0 = audioCtx.currentTime + 0.02;
+    const master = audioCtx.createGain();
+    master.gain.value = 0.16;
+    master.connect(audioCtx.destination);
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      const t = t0 + i * 0.09;
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(1, t + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+      osc.connect(gain);
+      gain.connect(master);
+      osc.start(t);
+      osc.stop(t + 0.65);
+    });
+  } catch { /* audio is optional */ }
+}
+
+function celebrate() {
+  launchConfetti(); // skipped under prefers-reduced-motion
+  playChime(); // skipped when muted
+}
+
+function ensureStyles() {
+  if (document.getElementById('malibu-earn-styles')) return;
+  const style = document.createElement('style');
+  style.id = 'malibu-earn-styles';
+  // Tokens come from src/brand.css (loaded by console.css).
+  style.textContent = `
+.earn-shell{--e-card:var(--ocean-night-deep,#0C3A45);--e-bg:var(--ocean-night,#143A45);--e-coral:var(--sunset-coral,#F76B57);--e-gold:var(--malibu-gold,#FFC629);--e-sea:var(--seafoam-teal,#60AB9A);--e-ink:var(--ink-blue,#101D29);--e-w:var(--ice-white,#FAFBFF);--e-w82:var(--ice-white-82);--e-w72:rgba(250,251,255,.76);--e-w18:var(--ice-white-18);--e-w12:var(--ice-white-12);font-family:'Hanken Grotesk',system-ui,sans-serif;color:var(--e-w);max-width:1080px;margin:0 auto}
+.earn-mono{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums}
+.earn-layout{display:grid;grid-template-columns:280px minmax(0,760px);gap:28px;align-items:start}
+.earn-rail,.earn-card{background:var(--e-card);border:1px solid var(--e-w12);border-radius:24px}
+.earn-rail{padding:24px 20px;position:sticky;top:16px}
+.earn-rail-brand{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:20px}
+.earn-rail-brand>span{display:flex;align-items:center;gap:10px}
+.earn-timer-val{font-size:44px;line-height:1.05;font-weight:600;color:var(--e-gold);margin:0 0 8px}
+.earn-timer-caption{font-size:13px;color:var(--e-w72);margin:0 0 10px}
+.earn-timer-bar{height:3px;background:var(--e-w12);border-radius:999px;overflow:hidden;margin-bottom:22px}
+.earn-timer-bar>span{display:block;height:100%;background:var(--e-gold);transition:width .4s linear}
+.earn-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.earn-step-btn{width:100%;min-height:44px;display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:12px;border:1px solid transparent;background:none;color:var(--e-w72);font-family:inherit;font-size:14px;font-weight:500;text-align:left;cursor:default}
+.earn-step-btn.is-done{color:var(--e-w);cursor:pointer}
+.earn-step-btn.is-done:hover{background:rgba(250,251,255,.05)}
+.earn-step-btn.is-current{color:var(--e-w);background:rgba(247,107,87,.14);border-color:rgba(247,107,87,.35)}
+.earn-step-dot{width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex-shrink:0;background:rgba(250,251,255,.1);color:var(--e-w82)}
+.is-current .earn-step-dot{background:var(--e-coral);color:var(--e-ink)}
+.is-done .earn-step-dot{background:var(--e-sea);color:var(--e-ink)}
+.earn-step-ts{margin-left:auto;font-size:12px;color:var(--e-w72)}
+.earn-mobile-head{display:none}
+.earn-card{padding:40px;max-width:760px}.earn-card.is-entering{animation:earnIn 300ms var(--ease-out,cubic-bezier(.23,1,.32,1))}
+@keyframes earnIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.earn-h1,.earn-h2{font-weight:600;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
+.earn-h1{font-size:32px;line-height:1.15}.earn-h2{font-size:26px;line-height:1.2}
+.earn-body{font-size:15px;line-height:1.55;color:var(--e-w82);margin:0 0 24px;text-wrap:pretty}
+.earn-field{margin-bottom:20px}
+.earn-label{display:block;font-size:14px;font-weight:500;margin-bottom:8px}
+.earn-help{font-size:13px;line-height:1.5;color:var(--e-w72);margin:6px 0 0}
+.earn-input,.earn-select{width:100%;min-height:46px;padding:10px 14px;border-radius:12px;border:1px solid var(--e-w18);background:var(--e-bg);color:var(--e-w);font-size:14px;box-sizing:border-box}
+.earn-shell :focus-visible{outline:2px solid var(--e-coral);outline-offset:1px}
+.earn-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.earn-row>.earn-input{flex:1;min-width:0}
+.earn-checkbox{display:flex;align-items:flex-start;gap:12px;font-size:14px;line-height:1.45;color:var(--e-w82);margin:20px 0 24px;cursor:pointer}
+.earn-checkbox input{width:20px;height:20px;margin-top:2px;accent-color:var(--e-coral);flex-shrink:0}
+.earn-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:24px}
+.earn-btn,.earn-btn-ghost{display:inline-flex;align-items:center;justify-content:center;border-radius:9999px;font-family:inherit;cursor:pointer;text-decoration:none;transition:background-color 150ms,transform 150ms var(--ease-out,ease-out)}
+.earn-btn{min-height:48px;padding:0 26px;border:none;background:var(--e-coral);color:var(--e-ink);font-size:15px;font-weight:600}
+.earn-btn:hover:not([aria-disabled="true"]){background:var(--sunset-coral-hover,#FF836F)}
+.earn-btn:active:not([aria-disabled="true"]),.earn-btn-ghost:active:not(:disabled){transform:scale(.97)}
+.earn-btn[aria-disabled="true"],.earn-btn:disabled{opacity:.4;cursor:not-allowed}
+.earn-btn-ghost{min-height:44px;padding:0 18px;border:1px solid var(--e-w18);background:none;color:var(--e-w);font-size:14px;font-weight:500}
+.earn-btn-ghost:hover:not(:disabled){background:rgba(250,251,255,.08)}
+.earn-sound{min-height:36px;padding:0 12px;font-size:12px}
+.earn-reason{font-size:13px;color:var(--e-w72)}
+.earn-chip{display:inline-flex;align-items:center;gap:10px;padding:10px 16px;border-radius:14px;border:1px solid var(--e-sea);background:rgba(96,171,154,.12);font-size:14px}
+.earn-error-box,.earn-notice{padding:16px 18px;border-radius:14px;margin:18px 0;font-size:14px;line-height:1.5}
+.earn-error-box{border:1px solid rgba(247,107,87,.55);background:rgba(247,107,87,.12)}
+.earn-error-box strong{color:var(--sunset-coral-text,#FFB3A6);display:block;margin-bottom:4px}
+.earn-notice{border:1px solid rgba(75,184,208,.5);background:rgba(75,184,208,.1)}
+.earn-notice strong{display:block;margin-bottom:4px;font-size:15px}
+.earn-notice.is-preview{border-color:rgba(255,198,41,.6);background:rgba(255,198,41,.12);margin-top:0}
+.earn-notice.is-preview strong{display:inline;color:var(--e-gold)}
+.earn-mode-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:20px}
+.earn-mode-card{padding:16px;border-radius:16px;border:1px solid var(--e-w18);background:var(--e-bg);color:var(--e-w);font-family:inherit;text-align:left;cursor:pointer}
+.earn-mode-card.is-selected{border-color:var(--e-coral);background:rgba(247,107,87,.14)}
+.earn-mode-card strong{display:block;font-size:15px;margin-bottom:6px}
+.earn-mode-card span{display:block;font-size:13px;line-height:1.45;color:var(--e-w82)}
+.earn-table-wrap{overflow-x:auto;margin:16px 0 10px}
+.earn-table{width:100%;border-collapse:collapse;font-size:14px}
+.earn-table th{text-align:left;font-weight:500;font-size:13px;color:var(--e-w72);padding:10px 8px;border-bottom:1px solid var(--e-w12);vertical-align:bottom}
+.earn-table td{padding:12px 8px;border-bottom:1px solid rgba(250,251,255,.08);white-space:nowrap}
+.earn-table .num{text-align:right}
+.earn-money,.earn-cash{color:var(--e-gold)}.earn-cash{font-weight:600}
+.earn-sub{background:var(--e-bg);border:1px solid var(--e-w12);border-radius:16px;padding:20px;margin-top:20px}
+.earn-sub>strong{display:block;font-size:14px;margin-bottom:10px}
+.earn-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.earn-list>li{display:flex;justify-content:space-between;gap:10px}
+.earn-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;font-size:14px}
+.earn-kv span{display:block;font-size:12px;color:var(--e-w72);margin-bottom:2px}
+.earn-check-pop{width:56px;height:56px;border-radius:50%;background:var(--e-sea);color:var(--e-ink);display:inline-flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;margin-bottom:16px;animation:earnPop 600ms ease-out}
+@keyframes earnPop{0%{transform:scale(.6)}65%{transform:scale(1.06)}100%{transform:scale(1)}}
+.earn-live-total{font-size:56px;line-height:1.05;font-weight:600;color:var(--e-gold);margin:12px 0 8px}
+.earn-status{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:500}
+.earn-dot{width:10px;height:10px;border-radius:50%;display:inline-block;background:rgba(250,251,255,.45)}
+.earn-dot.seafoam{background:var(--e-sea)}.earn-dot.coral{background:var(--e-coral)}
+.earn-feed{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.earn-feed>li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:10px;background:rgba(12,58,69,.75);border:1px solid rgba(250,251,255,.08);font-size:13px}.earn-feed>li.is-new{animation:earnIn 250ms var(--ease-out,ease-out)}
+.earn-offer-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.earn-offer-row{padding:12px 14px;border-radius:12px;border:1px solid var(--e-w12);background:rgba(250,251,255,.03)}
+.earn-offer-row .earn-row{margin-top:10px}.earn-offer-row .earn-row:first-child{margin-top:0}
+.earn-offer-row .earn-error-box{margin:10px 0 0}
+.earn-range{width:100%;max-width:420px;accent-color:var(--e-coral)}
+.earn-modal-back{position:fixed;inset:0;background:rgba(16,29,41,.72);display:flex;align-items:center;justify-content:center;padding:20px;z-index:9999}
+.earn-modal{background:var(--e-card);border:1px solid var(--e-w18);border-radius:20px;padding:28px;max-width:440px;width:100%}
+.earn-preview-bar{margin-top:24px;padding:14px 18px;border-radius:16px;border:1px dashed rgba(255,198,41,.45);font-size:13px}
+.earn-preview-bar div{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.earn-preview-bar button{min-height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--e-w18);background:var(--e-bg);color:var(--e-w);font-size:12px;cursor:pointer}
+@media (max-width:1023px){.earn-layout{grid-template-columns:1fr;gap:16px}.earn-rail{display:none}.earn-mobile-head{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--e-card);border:1px solid var(--e-w12);border-radius:16px;padding:14px 18px}.earn-card{padding:20px;max-width:100%}.earn-mode-grid{grid-template-columns:1fr}.earn-live-total{font-size:44px}}
+@media (prefers-reduced-motion: reduce){.earn-shell *,.earn-shell *::before,.earn-shell *::after{animation:none!important;transition:none!important}}
+`;
+  document.head.appendChild(style);
+}
+
+export function mount(root, { openSignIn, toast }) {
+  ensureStyles();
+  trackEvent('earn_view');
+
+  const params = new URLSearchParams(location.search);
+  // Simulated data only on local and Vercel preview hosts; never on malibu.tech.
+  const localPreviewAvailable = isPreviewHost();
+  const signedInInitial = authMode() === 'key' || (localPreviewAvailable && params.get('signed_in') !== '0');
+
+  let startedAt = null;
+  try { startedAt = Number(sessionStorage.getItem(TIMER_KEY)) || null; } catch { /* noop */ }
+  if (signedInInitial && !startedAt) {
+    startedAt = Date.now();
+    try { sessionStorage.setItem(TIMER_KEY, String(startedAt)); } catch { /* noop */ }
+  }
+
+  // The key lives only in this closure; never stored, logged or re-rendered.
+  let ephemeralKey = '';
+
+  const previewProviders = routableProviders(PREVIEW_PROVIDERS);
+  const state = {
+    previewMode: localPreviewAvailable && authMode() !== 'key',
+    signedIn: signedInInitial,
+    step: signedInInitial ? 2 : 1,
+    completedSteps: signedInInitial ? { 1: '0:00' } : {},
+    liveInText: '',
+    providers: localPreviewAvailable ? previewProviders : [],
+    providersLoaded: false,
+    marketNotOpen: false,
+    selectedProviderId: localPreviewAvailable ? 'aws_bedrock_mantle' : '',
+    region: 'us-east-1',
+    project: '',
+    showKey: false,
+    declarationChecked: false,
+    discoverState: 'idle', // idle | checking | accepted | rejected
+    discoverErrorCode: '',
+    discoverErrorMessage: '',
+    keyLast4: '',
+    discoveredModels: [],
+    selectedModels: new Set(),
+    pricingMode: 'buyback', // buyback | cost_multiplier
+    sharePct: 85, // cost_multiplier: seller rate as % of the buyer price, 50..95
+    capDailyUSD: 25,
+    rateCard: { version: '', updated: '', byModel: {} },
+    rateCardState: 'loading', // loading | ready | failed
+    payoutAddress: '',
+    payoutMethod: '',
+    payoutLocked: false, // true once the backend has bound a payout address
+    walletError: '',
+    authErrorCode: '',
+    authErrorMessage: '',
+    liveCheckState: 'idle', // idle | running | passed | failed
+    liveCheckResults: [],
+    liveCheckError: '',
+    liveCheckErrorCode: '',
+    offers: [],
+    offerBusyId: '',
+    offerActionError: null, // { offerId, code, message }
+    removeTargetId: '',
+    earnings: { available_usdc: 0, paid_usdc: 0, requests: 0, today_earned_usd: 0, today_cap_usd: 25, feed: [] },
+    payouts: { available_usdc: 0, in_flight_usdc: 0, paid_usdc: 0, history: [] },
+    earningsNotOpen: false,
+    paidCount: null,
+    healthLog: [],
+    showHealthLog: false,
+    withdrawStatus: '',
+    withdrawing: false,
+    withdrawErrorCode: '',
+    payoutsNotOpen: false,
+    showRemoveModal: false,
+  };
+
+  let timerInterval = null;
+  let pollInterval = null;
+  let autoJumpTimeout = null;
+  let destroyed = false;
+  const seenFeed = new Set();
+
+  function authHeaders() {
+    const key = loadKey();
+    const h = { 'Content-Type': 'application/json' };
+    if (key) h.Authorization = `Bearer ${key}`;
+    return h;
+  }
+
+  function elapsedSeconds() {
+    return startedAt ? Math.max(0, (Date.now() - startedAt) / 1000) : 0;
+  }
+
+  function markStepDone(stepId) {
+    if (!state.completedSteps[stepId]) state.completedSteps[stepId] = formatTimer(elapsedSeconds());
+  }
+
+  async function loadInitialData() {
+    try {
+      const headers = authMode() === 'key' ? authHeaders() : { Accept: 'application/json' };
+      const res = await fetch(`${API_BASE}/providers`, { headers });
+      if (res.ok) {
+        const routable = routableProviders((await res.json()).providers);
+        if (routable.length > 0) {
+          state.providers = routable;
+          Object.assign(state, { marketNotOpen: false, authErrorCode: '', authErrorMessage: '' });
+          if (!routable.some((p) => p.id === state.selectedProviderId)) state.selectedProviderId = routable[0].id;
+        } else if (!state.previewMode) state.marketNotOpen = true;
+      } else if (!state.previewMode) {
+        // 404/503 or a not-open code before the seller routes deploy: a calm
+        // status banner. Anything else (auth, 500) is shown as an error.
+        const err = await readApiError(res);
+        if (isNotOpenYet(res.status, err.code)) state.marketNotOpen = true;
+        else setAuthError(err.code, err.message);
+      }
+    } catch {
+      if (!state.previewMode) setAuthError('network_error');
+    }
+    state.providersLoaded = true;
+    if (!destroyed) render();
+
+    try {
+      const res = await fetch(RATE_CARD_URL, { headers: { Accept: 'application/json' } });
+      if (!res.ok) throw new Error('rate card');
+      state.rateCard = parseRateCard(await res.json());
+      state.rateCardState = Object.keys(state.rateCard.byModel).length ? 'ready' : 'failed';
+    } catch {
+      state.rateCardState = 'failed';
+    }
+
+    // A seller with offers goes straight to the Live screen.
+    if (!state.previewMode && !state.marketNotOpen && authMode() === 'key') {
+      try {
+        const res = await fetch(`${API_BASE}/offers`, { headers: authHeaders() });
+        if (!res.ok) {
+          const err = await readApiError(res);
+          if (isAuthErrorCode(err.code)) setAuthError(err.code, err.message);
+        } else {
+          const data = await res.json();
+          setAuthError('', '');
+          applyBoundPayoutAddress(data.payout_address);
+          if (Array.isArray(data.offers) && data.offers.length > 0) {
+            state.offers = data.offers;
+            state.step = 7;
+            for (let i = 1; i <= 6; i++) markStepDone(i);
+            await refreshLiveDashboard();
+          }
+        }
+      } catch { /* stay on onboarding */ }
+    }
+    if (!destroyed) render();
+  }
+
+  async function refreshLiveDashboard() {
+    if (state.previewMode) return;
+    try {
+      const [offRes, earnRes, payRes, logRes] = await Promise.all(
+        ['offers', 'earnings', 'payouts', 'health-log'].map((p) => fetch(`${API_BASE}/${p}`, { headers: authHeaders() })),
+      );
+      if (offRes.ok) {
+        const d = await offRes.json();
+        state.offers = d.offers || [];
+        setAuthError('', '');
+        applyBoundPayoutAddress(d.payout_address);
+      } else {
+        const err = await readApiError(offRes);
+        if (isAuthErrorCode(err.code)) setAuthError(err.code, err.message);
+      }
+      state.earningsNotOpen = !earnRes.ok && isNotOpenYet(earnRes.status);
+      if (earnRes.ok) state.earnings = await earnRes.json();
+      if (payRes.ok) {
+        state.payouts = await payRes.json();
+        // Celebrate the first time a payout lands while the page is open.
+        const paid = (state.payouts.history || []).filter((p) => p.status === 'paid').length;
+        if (state.paidCount !== null && paid > state.paidCount && !destroyed) celebrate();
+        state.paidCount = paid;
+      }
+      if (logRes.ok) state.healthLog = (await logRes.json()).events || [];
+      if (!destroyed) render();
+    } catch { /* keep the last good data */ }
+  }
+
+  function currentProvider() {
+    return state.providers.find((p) => p.id === state.selectedProviderId) || state.providers[0] || { supported_models: [] };
+  }
+
+  function setAuthError(code, message) {
+    state.authErrorCode = code;
+    state.authErrorMessage = code ? (message || errorMessage(code)) : '';
+  }
+
+  // The backend locks the first payout address bound to the seller account.
+  function applyBoundPayoutAddress(addr) {
+    if (!isValidEvmAddress(addr)) return;
+    state.payoutAddress = String(addr).trim();
+    state.payoutLocked = true;
+  }
+
+  async function reloadBoundPayoutAddress() {
+    try {
+      const res = await fetch(`${API_BASE}/offers`, { headers: authHeaders() });
+      if (res.ok) applyBoundPayoutAddress((await res.json()).payout_address);
+    } catch { /* keep current state */ }
+  }
+
+  function modelRates(modelId) {
+    return sellerRates(state.rateCard.byModel[String(modelId || '').toLowerCase()], state.pricingMode, state.sharePct);
+  }
+
+  function currentFactor() {
+    return payoutFactor(state.pricingMode, state.sharePct);
+  }
+
+  function goLiveSucceeded(count) {
+    ephemeralKey = '';
+    state.liveCheckState = 'passed';
+    markStepDone(5);
+    state.liveInText = formatTimer(elapsedSeconds());
+    trackEvent('offer_created', { count });
+    render();
+    autoJumpTimeout = setTimeout(() => {
+      if (destroyed) return;
+      state.step = 6;
+      render();
+      celebrate();
+    }, 600);
+  }
+
+  async function runDiscover(rawKey) {
+    const key = String(rawKey || '').trim();
+    if (!key) return;
+    ephemeralKey = key;
+    Object.assign(state, { discoverState: 'checking', discoverErrorCode: '', discoverErrorMessage: '' });
+    trackEvent('key_submitted', { provider_id: state.selectedProviderId });
+    render();
+
+    if (state.previewMode) {
+      await new Promise((r) => setTimeout(r, 650));
+      if (destroyed) return;
+      state.keyLast4 = key.slice(-4);
+      state.discoveredModels = (currentProvider().supported_models || []).map((m, i) => ({ model_id: m.model_id, check: { ok: true, latency_ms: 210 + i * 75 } }));
+      state.selectedModels = new Set(state.discoveredModels.map((m) => m.model_id));
+      state.discoverState = 'accepted';
+      trackEvent('discover_passed', { provider_id: state.selectedProviderId });
+      render();
+      return;
+    }
+
+    const prov = currentProvider();
+    try {
+      const res = await fetch(`${API_BASE}/discover`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          provider_id: state.selectedProviderId,
+          api_key: key,
+          region: prov.requires_region ? state.region : undefined,
+          project: prov.requires_project ? state.project : undefined,
+        }),
+      });
+      if (!res.ok) {
+        const err = await readApiError(res, 'provider_probe_failed');
+        ephemeralKey = '';
+        Object.assign(state, { discoverState: 'rejected', discoverErrorCode: err.code, discoverErrorMessage: err.message });
+        trackEvent('discover_failed', { reason: err.code });
+        render();
+        return;
+      }
+      const data = await res.json();
+      state.keyLast4 = data.key_last4 || '';
+      state.discoveredModels = (data.models || []).filter((m) => m.check?.ok);
+      state.selectedModels = new Set(state.discoveredModels.map((m) => m.model_id));
+      state.discoverState = 'accepted';
+      trackEvent('discover_passed', { provider_id: state.selectedProviderId });
+    } catch {
+      ephemeralKey = '';
+      Object.assign(state, { discoverState: 'rejected', discoverErrorCode: 'network_error', discoverErrorMessage: errorMessage('network_error') });
+    }
+    render();
+  }
+
+  async function runLiveCheckAndCreateOffers() {
+    if (!state.previewMode && !ephemeralKey) {
+      Object.assign(state, { step: 2, discoverState: 'rejected', discoverErrorCode: '', discoverErrorMessage: 'Enter your API key again to create this offer. Malibu does not keep it on this page.' });
+      render();
+      return;
+    }
+    const models = Array.from(state.selectedModels);
+    Object.assign(state, { step: 5, liveCheckState: 'running', liveCheckError: '', liveCheckErrorCode: '' });
+    state.liveCheckResults = models.map((m) => ({ model: m, status: 'checking', latency_ms: 0 }));
+    render();
+
+    if (state.previewMode) {
+      for (let i = 0; i < models.length; i++) {
+        await new Promise((r) => setTimeout(r, 380));
+        if (destroyed) return;
+        state.liveCheckResults[i] = { model: models[i], status: 'live', latency_ms: 240 + i * 60 };
+        render();
+      }
+      state.offers = models.map((m, i) => ({
+        id: `off_preview_${i + 1}`, provider_id: state.selectedProviderId, model: m, key_last4: state.keyLast4 || '3f9a',
+        status: OFFER_STATUS.ACTIVE, healthy: true,
+      }));
+      state.earnings.today_cap_usd = Number(state.capDailyUSD || 0);
+      state.payoutLocked = true;
+      goLiveSucceeded(models.length);
+      return;
+    }
+
+    const prov = currentProvider();
+    try {
+      const res = await fetch(`${API_BASE}/offers/bulk`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({
+          provider_id: state.selectedProviderId,
+          api_key: ephemeralKey,
+          region: prov.requires_region ? state.region : undefined,
+          project: prov.requires_project ? state.project : undefined,
+          models,
+          pricing_mode: state.pricingMode,
+          cost_multiplier: state.pricingMode === 'cost_multiplier' ? currentFactor() : undefined,
+          cap_daily_usd: Number(state.capDailyUSD || 0),
+          payout_address: state.payoutAddress,
+        }),
+      });
+      let data = null;
+      try { data = await res.json(); } catch { /* non-JSON body */ }
+      // On failure the key stays in memory so Try again can resend it; it is
+      // cleared on success, on Change key, and when the view unmounts.
+      if (!res.ok || !(data?.offers?.length > 0)) {
+        const fail = data?.failures?.[0];
+        const code = fail?.code || data?.error?.code || 'provider_probe_failed';
+        state.liveCheckState = 'failed';
+        state.liveCheckErrorCode = code;
+        state.liveCheckError = errorMessage(code, fail?.message || data?.error?.message, 'Offer verification failed.');
+        if (isAuthErrorCode(code)) setAuthError(code, state.liveCheckError);
+        if (code === 'payout_address_mismatch') await reloadBoundPayoutAddress();
+        render();
+        return;
+      }
+      state.offers = data.offers;
+      applyBoundPayoutAddress(data.offers[0]?.payout_address || state.payoutAddress);
+      state.liveCheckResults = data.offers.map((o) => ({ model: o.model, status: 'live', latency_ms: 0 }));
+      goLiveSucceeded(data.offers.length);
+    } catch {
+      Object.assign(state, { liveCheckState: 'failed', liveCheckErrorCode: 'network_error', liveCheckError: errorMessage('network_error') });
+      render();
+    }
+  }
+
+  async function connectBaseWallet() {
+    state.walletError = '';
+    if (!window.ethereum) {
+      state.walletError = 'No browser wallet found. Paste a Base 0x address instead.';
+      render();
+      return;
+    }
+    try {
+      // Phase 1: the wallet only fills in the address. Nothing is signed.
+      const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+      const addr = accounts?.[0];
+      if (!isValidEvmAddress(addr)) throw new Error('The wallet did not return a valid 0x address.');
+      state.payoutAddress = addr;
+      state.payoutMethod = 'wallet';
+      trackEvent('payout_address_set', { method: 'wallet' });
+    } catch (err) {
+      state.walletError = err?.message || 'Wallet connection was cancelled.';
+    }
+    render();
+  }
+
+  async function triggerWithdraw() {
+    if (state.withdrawing) return;
+    Object.assign(state, { withdrawing: true, withdrawStatus: 'Sending your USDC withdrawal…', withdrawErrorCode: '', payoutsNotOpen: false });
+    render();
+    try { await sendWithdraw(); } finally { state.withdrawing = false; if (!destroyed) render(); }
+  }
+
+  async function sendWithdraw() {
+    if (state.previewMode) {
+      await new Promise((r) => setTimeout(r, 400));
+      if (destroyed) return;
+      const amt = state.payouts.available_usdc;
+      const txHash = `0x${Array.from({ length: 64 }, () => Math.floor(Math.random() * 16).toString(16)).join('')}`;
+      state.payouts.paid_usdc = Number((state.payouts.paid_usdc + amt).toFixed(4));
+      state.payouts.available_usdc = 0;
+      state.earnings.available_usdc = 0;
+      state.earnings.paid_usdc = state.payouts.paid_usdc;
+      state.payouts.history.unshift({ amount_usdc: amt, status: 'paid', tx_hash: txHash });
+      state.withdrawStatus = `Sent ${formatUSD(amt, 4)} USDC on Base.`;
+      trackEvent('payout_withdrawn');
+      render();
+      celebrate();
+      return;
+    }
+    try {
+      const res = await fetch(`${API_BASE}/payouts/withdraw`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ mode: 'sponsored', payout_address: state.payoutAddress }),
+      });
+      if (!res.ok) {
+        const err = await readApiError(res, 'withdraw_failed');
+        if (res.status === 503 || isNotOpenYet(0, err.code)) {
+          Object.assign(state, { payoutsNotOpen: true, withdrawStatus: '' });
+        } else {
+          state.withdrawErrorCode = err.code;
+          state.withdrawStatus = errorMessage(err.code, err.data?.error?.message, 'Withdrawal failed.');
+          if (isAuthErrorCode(err.code)) setAuthError(err.code, state.withdrawStatus);
+        }
+        render();
+        return;
+      }
+      let data = {};
+      try { data = await res.json(); } catch { /* empty body */ }
+      state.withdrawStatus = data.tx_hash
+        ? `Payout sent on Base (${shortAddr(data.tx_hash)}).`
+        : 'Payout queued. It appears under Recent payouts with a Basescan link once it is sent.';
+      trackEvent('payout_withdrawn');
+      if (!destroyed) celebrate();
+      await refreshLiveDashboard();
+    } catch {
+      Object.assign(state, { withdrawErrorCode: 'network_error', withdrawStatus: errorMessage('network_error') });
+      render();
+    }
+  }
+
+  // --- Rendering ---
+
+  function soundButton() {
+    const on = soundEnabled();
+    return `<button type="button" class="earn-btn-ghost earn-sound" data-action="toggle-sound" aria-pressed="${on}">Sound ${on ? 'on' : 'off'}</button>`;
+  }
+
+  function renderRail() {
+    const sec = elapsedSeconds();
+    const pct = Math.min(100, (sec / 300) * 100);
+    const timerText = state.step === 7 && state.liveInText ? state.liveInText : formatTimer(sec);
+    return `
+      <aside class="earn-rail" aria-label="Onboarding progress">
+        <div class="earn-rail-brand">
+          <span><span class="brand-mark-circle"><img src="/logo-mark-white.png" alt="" /></span>
+          <span class="brand-wordmark">Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span></span></span>
+          ${soundButton()}
+        </div>
+        <div class="earn-timer-val earn-mono" data-earn-timer aria-live="off">${esc(timerText)}</div>
+        <p class="earn-timer-caption">${state.step === 7 && state.liveInText ? 'Your time to go live' : 'Time since you started'}</p>
+        <div class="earn-timer-bar" aria-hidden="true"><span data-earn-timer-bar style="width:${pct.toFixed(1)}%"></span></div>
+        <ol class="earn-steps">
+          ${STEPS.map((label, i) => {
+            const id = i + 1;
+            const done = Boolean(state.completedSteps[id]) && id < state.step;
+            const cls = id === state.step ? 'is-current' : (done ? 'is-done' : '');
+            const canClick = done && state.step < 6;
+            return `<li><button type="button" class="earn-step-btn ${cls}" ${canClick ? `data-jump-step="${id}"` : 'disabled'} ${id === state.step ? 'aria-current="step"' : ''}>
+              <span class="earn-step-dot" aria-hidden="true">${done ? '✓' : id}</span><span>${esc(label)}</span>
+              ${done ? `<span class="earn-step-ts earn-mono">${esc(state.completedSteps[id])}</span>` : ''}
+            </button></li>`;
+          }).join('')}
+        </ol>
+      </aside>
+      <div class="earn-mobile-head">
+        <span class="earn-mono earn-money" style="font-size:20px;font-weight:600;" data-earn-timer-mobile aria-live="off">${esc(timerText)}</span>
+        <span style="font-size:14px;color:var(--e-w82);">Step ${state.step} of 7</span>
+        ${soundButton()}
+      </div>`;
+  }
+
+  // Auth errors get a GitHub sign-in button.
+  function renderErrorBox(code, message, { title = '' } = {}) {
+    if (!code && !message) return '';
+    return `
+      <div class="earn-error-box" role="alert">
+        ${title ? `<strong>${esc(title)}</strong>` : ''}
+        <div>${esc(message || errorMessage(code))}</div>
+        ${code ? `<div class="earn-mono" style="margin-top:6px;font-size:12px;opacity:.8;">${esc(code)}</div>` : ''}
+        ${isAuthErrorCode(code) ? '<div style="margin-top:12px;"><button type="button" class="earn-btn" data-action="signin">Sign in with GitHub</button></div>' : ''}
+      </div>`;
+  }
+
+  function renderNotice(title, body) {
+    return `<div class="earn-notice" role="status"><strong>${esc(title)}</strong>${esc(body)}</div>`;
+  }
+
+  function marketNotice() {
+    return renderNotice('Key listings are not open yet', 'When they open, this page lets you add a key, set your price and go live. Nothing is wrong with your account, and nothing has been charged.');
+  }
+
+  function renderStep1() {
+    return `
+      <h1 class="earn-h1">Turn unused API credits and quotas into USDC.</h1>
+      <p class="earn-body">Connect a key from a supported provider, set your price and daily cap, and get paid in USDC on Base for every buyer request your key serves.</p>
+      ${state.marketNotOpen ? marketNotice() : ''}
+      <p class="earn-help" style="margin:0 0 4px;">Selling needs a GitHub sign-in. Wallet-only sessions, prepaid-only keys and budgeted sub-keys cannot list offers.</p>
+      ${renderErrorBox(state.authErrorCode, state.authErrorMessage)}
+      <div class="earn-actions"><button type="button" class="earn-btn" data-action="signin">Sign in with GitHub</button></div>`;
+  }
+
+  function renderStep2() {
+    if (!state.previewMode && state.providersLoaded && (state.marketNotOpen || state.providers.length === 0)) {
+      return `<h2 class="earn-h2">Add your key</h2>${state.marketNotOpen ? marketNotice() : ''}${renderErrorBox(state.authErrorCode, state.authErrorMessage)}`;
+    }
+    if (!state.providersLoaded && state.providers.length === 0) {
+      return '<h2 class="earn-h2">Add your key</h2><p class="earn-body" aria-live="polite">Loading supported providers…</p>';
+    }
+    const prov = currentProvider();
+    const locked = state.discoverState === 'checking';
+    const atOfferLimit = state.offers.length >= MAX_ACTIVE_OFFERS;
+    const dis = locked ? 'disabled' : '';
+
+    if (state.discoverState === 'accepted') {
+      return `
+        <h2 class="earn-h2">Key verified</h2>
+        <p class="earn-body">Your key passed a 1-request live check and has been cleared from this page.</p>
+        <div class="earn-row" style="margin-bottom:22px;">
+          <span class="earn-chip earn-mono">••••${esc(state.keyLast4)} · ${esc(prov.name)}</span>
+          <button type="button" class="earn-btn-ghost" data-action="change-key">Change key</button>
+        </div>
+        <div class="earn-sub"><strong>Models this key can serve</strong>
+          <ul class="earn-list earn-mono">
+            ${state.discoveredModels.map((m) => `<li><span><span style="color:var(--e-sea);">✓</span> ${esc(m.model_id)}</span>
+              <span style="color:var(--e-w72);">${m.check?.latency_ms ? `${esc(m.check.latency_ms)} ms` : 'ready'}</span></li>`).join('')}
+          </ul>
+        </div>
+        <div class="earn-actions"><button type="button" class="earn-btn" data-action="to-step-3">Set your price</button></div>`;
+    }
+
+    const group = (label, list) => (list.length ? `<optgroup label="${label}">${list.map((p) => `<option value="${esc(p.id)}" ${p.id === state.selectedProviderId ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</optgroup>` : '');
+    const blocked = locked || atOfferLimit || !state.declarationChecked;
+    return `
+      <h2 class="earn-h2">Add your key</h2>
+      <p class="earn-body">Pick a lab or a surplus-quota source. Malibu sends one small check request per model, then stores your key encrypted (AES-256-GCM).</p>
+      ${renderErrorBox(state.authErrorCode, state.authErrorMessage)}
+      ${atOfferLimit ? renderErrorBox('', `You have ${MAX_ACTIVE_OFFERS} offers, the most one account can list. Remove one before adding another.`) : ''}
+      <form data-form="discover" novalidate>
+        <div class="earn-field">
+          <label class="earn-label" for="earn-provider">Provider</label>
+          <select id="earn-provider" class="earn-select" data-input="provider" ${dis}>
+            ${group('Direct labs', state.providers.filter((p) => p.category === 'direct_lab'))}
+            ${group('Surplus quota &amp; cloud credits', state.providers.filter((p) => p.category !== 'direct_lab'))}
+          </select>
+        </div>
+        ${prov.requires_region ? `
+          <div class="earn-field">
+            <label class="earn-label" for="earn-region">Region</label>
+            <select id="earn-region" class="earn-select earn-mono" data-input="region" ${dis}>
+              ${(prov.allowed_regions || ['us-east-1']).map((r) => `<option value="${esc(r)}" ${r === state.region ? 'selected' : ''}>${esc(r)}</option>`).join('')}
+            </select>
+          </div>` : ''}
+        ${prov.requires_project ? `
+          <div class="earn-field">
+            <label class="earn-label" for="earn-project">GCP project ID</label>
+            <input id="earn-project" type="text" class="earn-input earn-mono" data-input="project" value="${esc(state.project)}" autocomplete="off" spellcheck="false" ${dis} />
+          </div>` : ''}
+        <div class="earn-field">
+          <label class="earn-label" for="earn-api-key">API key</label>
+          <div class="earn-row">
+            <input id="earn-api-key" type="${state.showKey ? 'text' : 'password'}" class="earn-input earn-mono" autocomplete="off" spellcheck="false" ${dis} />
+            <button type="button" class="earn-btn-ghost" data-action="toggle-key-vis" aria-controls="earn-api-key" ${dis}>${state.showKey ? 'Hide' : 'Show'}</button>
+          </div>
+          <p class="earn-help">Use a dedicated key with a spend cap set at your provider.</p>
+        </div>
+        <label class="earn-checkbox">
+          <input type="checkbox" data-input="declaration" ${state.declarationChecked ? 'checked' : ''} ${dis} />
+          <span>This key is mine to use, and I authorize Malibu to route requests through it within my configured limits.</span>
+        </label>
+        ${locked ? `
+          <div class="earn-sub" aria-live="polite"><strong>Running a 1-request check per model…</strong>
+            <div class="earn-mono" style="font-size:13px;color:var(--e-w72);">${(prov.supported_models || []).map((m) => `<div>Checking ${esc(m.model_id)}…</div>`).join('')}</div>
+          </div>` : ''}
+        ${state.discoverState === 'rejected' ? renderErrorBox(state.discoverErrorCode, state.discoverErrorMessage) : ''}
+        <div class="earn-actions">
+          <button type="submit" class="earn-btn" data-btn="discover" aria-disabled="${blocked}">Check key</button>
+          ${!state.declarationChecked ? '<span class="earn-reason" data-reason="declaration">Tick the authorization box to continue.</span>' : ''}
+        </div>
+      </form>`;
+  }
+
+  function rateCells(modelId) {
+    if (state.rateCardState === 'loading') return { buyer: '…', seller: '…' };
+    const rate = state.rateCard.byModel[String(modelId).toLowerCase()];
+    const mine = modelRates(modelId);
+    if (!rate || !mine) return { buyer: 'Not priced', seller: 'Not priced' };
+    return {
+      buyer: `${formatRate(rate.buyerInPerM)} / ${formatRate(rate.buyerOutPerM)}`,
+      seller: `${formatRate(mine.inPerM)} / ${formatRate(mine.outPerM)}`,
+    };
+  }
+
+  function renderStep3() {
+    const models = state.discoveredModels.length > 0 ? state.discoveredModels : (currentProvider().supported_models || []);
+    const outPrice = (id) => state.rateCard.byModel[String(id).toLowerCase()]?.buyerOutPerM ?? 0;
+    const sorted = [...models].sort((a, b) => outPrice(b.model_id) - outPrice(a.model_id));
+    const noneSelected = state.selectedModels.size === 0;
+    const minPct = Math.round(MIN_COST_MULTIPLIER * 100);
+    const maxPct = Math.round(MAX_COST_MULTIPLIER * 100);
+    const sharePct = Math.round(currentFactor() * 100);
+    const custom = state.pricingMode === 'cost_multiplier';
+    const updated = formatDate(state.rateCard.updated);
+
+    return `
+      <h2 class="earn-h2">Choose how your quota sells</h2>
+      <p class="earn-body">Every number below is the exact USDC you are paid per 1M tokens your key serves, taken from Malibu's live rate card.</p>
+      <div class="earn-mode-grid" role="radiogroup" aria-label="Pricing mode">
+        <button type="button" class="earn-mode-card ${custom ? '' : 'is-selected'}" data-pricing-mode="buyback" role="radio" aria-checked="${!custom}">
+          <strong>Fixed buyback</strong>
+          <span>Take the buyback rate in the table. It follows the live rate card, so there is nothing to reprice.</span>
+        </button>
+        <button type="button" class="earn-mode-card ${custom ? 'is-selected' : ''}" data-pricing-mode="cost_multiplier" role="radio" aria-checked="${custom}">
+          <strong>Custom discount</strong>
+          <span>Set your rate from ${minPct}% to ${maxPct}% of the buyer price. A lower rate makes your offer cheaper than other sellers of the same model.</span>
+        </button>
+      </div>
+      ${custom ? `
+        <div class="earn-field">
+          <label class="earn-label" for="earn-share">Your rate: <span class="earn-mono" data-share-label>${sharePct}%</span> of the buyer price</label>
+          <input id="earn-share" type="range" class="earn-range" min="${minPct}" max="${maxPct}" step="1" data-input="share-pct" value="${sharePct}" aria-valuetext="${sharePct}% of the buyer price" />
+          <div class="earn-help" style="display:flex;justify-content:space-between;max-width:420px;"><span>${minPct}%: lowest price</span><span>${maxPct}%: highest rate</span></div>
+        </div>` : ''}
+      <div class="earn-table-wrap">
+        <table class="earn-table">
+          <thead><tr><th scope="col">Model</th><th scope="col" class="num">Buyer pays<br>in / out per 1M</th><th scope="col" class="num">You are paid, USDC<br>in / out per 1M</th></tr></thead>
+          <tbody>
+            ${sorted.map((m) => {
+              const cells = rateCells(m.model_id);
+              return `<tr>
+                <td><label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+                  <input type="checkbox" data-toggle-model="${esc(m.model_id)}" ${state.selectedModels.has(m.model_id) ? 'checked' : ''} />
+                  <span class="earn-mono" style="font-size:13px;">${esc(m.model_id)}</span></label></td>
+                <td class="earn-mono num">${esc(cells.buyer)}</td>
+                <td class="earn-mono num earn-cash" data-seller-cell="${esc(m.model_id)}">${esc(cells.seller)}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+      <p class="earn-help">
+        ${state.rateCardState === 'failed'
+          ? 'The live rate card did not load, so rates are not shown. Refresh to try again.'
+          : `Rate card <span class="earn-mono">${esc(state.rateCard.version || 'live')}</span>${updated ? `, updated ${esc(updated)}` : ''}. You are paid only for requests that run on your key.`}
+        <a href="/models/" style="color:var(--e-w);">See all model prices</a>
+      </p>
+      <div class="earn-field" style="margin-top:24px;">
+        <label class="earn-label" for="earn-cap">Daily spend cap in USD (optional)</label>
+        <input id="earn-cap" type="number" inputmode="decimal" min="0" max="1000000" step="1" class="earn-input earn-mono" style="max-width:200px;" data-input="cap" value="${esc(state.capDailyUSD)}" />
+        <p class="earn-help">0 means no Malibu-side cap. Your provider's own spend cap still applies.</p>
+      </div>
+      <div class="earn-actions">
+        <button type="button" class="earn-btn" data-action="to-step-4" aria-disabled="${noneSelected}">Choose payout wallet</button>
+        ${noneSelected ? '<span class="earn-reason">Select at least one model to continue.</span>' : ''}
+      </div>`;
+  }
+
+  function renderStep4() {
+    const lockedAddr = state.payoutLocked && isValidEvmAddress(state.payoutAddress);
+    const valid = isValidEvmAddress(state.payoutAddress);
+    const errCode = ['payout_address_mismatch', 'payout_address_required', 'invalid_payout_address'].includes(state.liveCheckErrorCode) ? state.liveCheckErrorCode : '';
+    return `
+      <h2 class="earn-h2">Payout address</h2>
+      ${lockedAddr ? `
+        <div class="earn-row" style="margin-bottom:14px;">
+          <span class="earn-chip earn-mono">${esc(shortAddr(state.payoutAddress))}</span>
+          <span style="font-size:14px;color:var(--e-w82);">Locked. Payouts go here.</span>
+        </div>
+        <p class="earn-help">Your seller account's payout address is locked once bound to an offer. New offers pay out to the same address, in USDC on Base.</p>` : `
+        <p class="earn-body">Where Malibu sends your USDC on Base (chain 8453). The address you go live with is locked to your seller account, so check it carefully.</p>
+        <div class="earn-field" style="margin-bottom:8px;">
+          <label class="earn-label" for="earn-wallet-addr">Base address</label>
+          <div class="earn-row">
+            <input id="earn-wallet-addr" type="text" class="earn-input earn-mono" data-input="payout-address" value="${esc(state.payoutAddress)}" placeholder="0x…" autocomplete="off" spellcheck="false" />
+            <button type="button" class="earn-btn-ghost" data-action="connect-wallet">Fill from wallet</button>
+          </div>
+          <p class="earn-help">Paste a 0x address or fill it from a browser wallet. Nothing is signed. USDC on Base only; an exchange deposit address may not work.</p>
+        </div>
+        ${state.walletError ? renderErrorBox('', state.walletError) : ''}`}
+      ${errCode ? renderErrorBox(errCode, state.liveCheckError) : ''}
+      <div class="earn-actions">
+        <button type="button" class="earn-btn" data-action="go-live" aria-disabled="${!valid}">Go live</button>
+        <span class="earn-reason" data-reason="payout" ${valid ? 'hidden' : ''}>Enter a valid 0x Base address.</span>
+      </div>`;
+  }
+
+  function renderStep5() {
+    const addrErr = ['payout_address_mismatch', 'payout_address_required', 'invalid_payout_address'].includes(state.liveCheckErrorCode);
+    return `
+      <h2 class="earn-h2">Verifying your offer</h2>
+      <p class="earn-body">Running one last live request per model before your offer enters the order book.</p>
+      <div class="earn-sub" aria-live="polite">
+        <ul class="earn-list earn-mono">
+          ${state.liveCheckResults.map((r) => `<li><span>${esc(r.model)}</span>
+            <span style="color:${r.status === 'live' ? 'var(--e-sea)' : 'var(--e-w72)'};">${r.status === 'live' ? `${r.latency_ms ? `${esc(r.latency_ms)} ms · ` : ''}✓ live` : 'checking…'}</span></li>`).join('')}
+        </ul>
+      </div>
+      ${state.liveCheckState === 'failed' ? `
+        ${renderErrorBox(state.liveCheckErrorCode, state.liveCheckError, { title: 'Verification failed' })}
+        <div class="earn-actions">
+          <button type="button" class="earn-btn" data-action="retry-live-check">Try again</button>
+          ${addrErr ? '<button type="button" class="earn-btn-ghost" data-action="back-to-payout">Back to payout address</button>' : '<button type="button" class="earn-btn-ghost" data-action="change-key">Change key</button>'}
+        </div>` : ''}`;
+  }
+
+  function renderStep6() {
+    const modeLabel = state.pricingMode === 'cost_multiplier' ? `Custom discount, ${sharePctLabel(currentFactor())} of buyer price` : 'Fixed buyback';
+    const cap = Number(state.capDailyUSD);
+    return `
+      <div class="earn-check-pop" aria-hidden="true">✓</div>
+      <h2 class="earn-h2">Your quota is live in the order book.</h2>
+      <div class="earn-sub">
+        <div class="earn-kv">
+          <div><span>Active models</span><strong class="earn-mono">${state.offers.length || state.selectedModels.size}</strong></div>
+          <div><span>Pricing</span><strong>${esc(modeLabel)}</strong></div>
+          <div><span>Daily cap</span><strong class="earn-mono">${cap > 0 ? `${formatUSD(cap)} a day` : 'None'}</strong></div>
+          <div><span>Base payout address</span><strong class="earn-mono">${esc(shortAddr(state.payoutAddress))}</strong></div>
+        </div>
+      </div>
+      <p class="earn-body" style="margin-top:20px;">You earn USDC for every completed request on your key. There is no holding period: once ${formatUSD(minWithdrawUSDC(state.payouts))} is available, withdraw from your dashboard and Malibu sends it to your Base address.</p>
+      <div class="earn-actions"><button type="button" class="earn-btn" data-action="to-step-7">Watch buyers arrive</button></div>`;
+  }
+
+  function renderOfferRow(o) {
+    const acts = offerActions(o);
+    const err = state.offerActionError?.offerId === o.id ? state.offerActionError : null;
+    const retired = o.status === OFFER_STATUS.RETIRED;
+    const label = offerStatusLabel(o);
+    const dot = label === 'Live' ? 'seafoam' : (label === 'Paused' || label === 'Updating' ? '' : 'coral');
+    const busy = state.offerBusyId === o.id;
+    const dis = busy ? 'disabled aria-busy="true"' : '';
+    const id = esc(o.id);
+    return `
+      <li class="earn-offer-row">
+        <div class="earn-row">
+          <span class="earn-status"><span class="earn-dot ${dot}"></span> ${esc(label)}</span>
+          <span class="earn-mono" style="font-size:13px;">${esc(o.model)}</span>
+          <span class="earn-help" style="margin:0;">${esc(state.providers.find((x) => x.id === o.provider_id)?.name || o.provider_id || '')}${o.key_last4 ? ` · key ••••${esc(o.key_last4)}` : ''}</span>
+        </div>
+        ${retired ? '<p class="earn-help">Paused after repeated failures. Check again once your quota resets.</p>' : ''}
+        ${!retired && o.healthy === false ? `<p class="earn-help">Your provider returned <span class="earn-mono">${esc(o.last_error_status || 'an error')}</span> (rate limit or quota). Traffic moved to other sellers; recovery checks are scheduled.</p>` : ''}
+        ${o.status === OFFER_STATUS.INACTIVE ? '<p class="earn-help">Offer paused. Buyers are not routed to this key.</p>' : ''}
+        <div class="earn-row">
+          ${acts.pause ? `<button type="button" class="earn-btn-ghost" data-offer-action="pause" data-offer-id="${id}" ${dis}>Pause</button>` : ''}
+          ${acts.resume ? `<button type="button" class="earn-btn-ghost" data-offer-action="resume" data-offer-id="${id}" ${dis}>Resume</button>` : ''}
+          ${acts.checkAgain ? `<button type="button" class="earn-btn" data-offer-action="check-again" data-offer-id="${id}" ${dis}>Check again</button>` : ''}
+          ${acts.remove ? `<button type="button" class="earn-btn-ghost" data-action="open-remove-modal" data-offer-id="${id}" ${dis}>Remove</button>` : ''}
+          ${busy ? '<span class="earn-help" style="margin:0;" aria-live="polite">Working…</span>' : ''}
+        </div>
+        ${err ? renderErrorBox(err.code, err.message) : ''}
+      </li>`;
+  }
+
+  function renderStep7() {
+    const summary = summarizeOffers(state.offers);
+    const e = state.earnings;
+    const p = state.payouts;
+    const totalEarned = Number(e.available_usdc || 0) + Number(e.paid_usdc || 0);
+    const capText = Number(e.today_cap_usd) > 0
+      ? `${formatUSD(e.today_earned_usd, 4)} of ${formatUSD(e.today_cap_usd)} daily cap`
+      : `${formatUSD(e.today_earned_usd, 4)} today`;
+    const minW = minWithdrawUSDC(p);
+    const withdrawable = canWithdraw(p);
+    const header = {
+      live: ['seafoam', 'Live · in order book'],
+      backing_off: ['coral', 'Backing off'],
+      paused: ['', 'Paused'],
+      retired: ['coral', 'Paused after failures'],
+      other: ['', 'Updating offer status'],
+      none: ['', 'No offers'],
+    }[summary.state];
+    const counts = [
+      summary.live && `${summary.live} live`,
+      summary.backingOff && `${summary.backingOff} backing off`,
+      summary.paused && `${summary.paused} paused`,
+      summary.retired && `${summary.retired} retired`,
+      summary.other && `${summary.other} updating`,
+    ].filter(Boolean).join(' · ');
+    const feedRows = (e.feed || []).slice(0, 7).map((r) => {
+      const k = [r.id, r.model, r.prompt_tokens, r.completion_tokens, r.seller_earned_usd].join('|');
+      const isNew = !seenFeed.has(k);
+      seenFeed.add(k);
+      return { ...r, isNew };
+    });
+    const atOfferLimit = state.offers.length >= MAX_ACTIVE_OFFERS;
+    const stat = (label, value, cls = '') => `<div><span>${label}</span><strong class="earn-mono ${cls}">${formatUSD(value, 4)}</strong></div>`;
+
+    return `
+      <span class="earn-status"><span class="earn-dot ${header[0]}"></span> ${header[1]}</span>
+      <div class="earn-live-total earn-mono">${formatUSD(totalEarned, totalEarned >= 1 ? 2 : 4)}</div>
+      <p class="earn-body" style="margin-bottom:16px;">Earned so far · <span class="earn-mono">${esc(e.requests || 0)}</span> completed requests · <span class="earn-mono">${esc(capText)}</span></p>
+      ${state.earningsNotOpen ? renderNotice('Earnings are not available right now', 'Your balance is safe. This page refreshes every 10 seconds.') : ''}
+      ${renderErrorBox(state.authErrorCode, state.authErrorMessage)}
+
+      <div class="earn-sub">
+        <div class="earn-kv" style="margin-bottom:14px;">${stat('Available', p.available_usdc, 'earn-money')}${stat('In flight', p.in_flight_usdc)}${stat('Paid total', p.paid_usdc)}</div>
+        <p class="earn-help" style="margin:0 0 14px;">No holding period. Withdraw any time once ${formatUSD(minW)} is available; USDC goes to <span class="earn-mono">${esc(shortAddr(state.payoutAddress))}</span> on Base.</p>
+        ${state.payoutsNotOpen
+          ? renderNotice('Payouts are not switched on yet', 'Your earnings keep accruing and are safe. Withdraw here as soon as payouts open.')
+          : `<div class="earn-row">
+              <button type="button" class="earn-btn" data-action="withdraw" aria-disabled="${!withdrawable || state.withdrawing}">${state.withdrawing ? 'Sending…' : 'Withdraw USDC'}</button>
+              ${!withdrawable ? `<span class="earn-reason">Withdrawals start at ${formatUSD(minW)} available.</span>` : ''}
+            </div>`}
+        ${state.withdrawErrorCode
+          ? renderErrorBox(state.withdrawErrorCode, state.withdrawStatus)
+          : `<div aria-live="assertive" style="margin-top:10px;font-size:13px;color:var(--e-w82);">${esc(state.withdrawStatus)}</div>`}
+        ${(p.history || []).length > 0 ? `
+          <div style="margin-top:14px;border-top:1px solid var(--e-w12);padding-top:12px;">
+            <strong style="font-size:13px;display:block;margin-bottom:8px;">Recent payouts</strong>
+            <ul class="earn-list earn-mono" style="font-size:12px;">
+            ${p.history.slice(0, 5).map((h) => `<li><span class="earn-money">${formatUSD(h.amount_usdc, 4)} USDC</span>
+              ${/^0x[0-9a-fA-F]{64}$/.test(h.tx_hash || '')
+                ? `<a href="https://basescan.org/tx/${esc(h.tx_hash)}" target="_blank" rel="noopener" style="color:var(--e-w);">${esc(shortAddr(h.tx_hash))}</a>`
+                : `<span>${esc(h.status)}</span>`}</li>`).join('')}
+            </ul>
+          </div>` : ''}
+      </div>
+
+      <div class="earn-sub">
+        <div class="earn-row" style="justify-content:space-between;margin-bottom:10px;">
+          <strong style="font-size:14px;">Your offers (${summary.total})</strong>
+          ${counts ? `<span class="earn-help" style="margin:0;">${esc(counts)}</span>` : ''}
+        </div>
+        ${state.offers.length === 0
+          ? '<p class="earn-help" style="margin:0;">No offers yet. Add a key to list one.</p>'
+          : `<ul class="earn-offer-list">${state.offers.map(renderOfferRow).join('')}</ul>`}
+        ${state.offers.some((o) => o.healthy === false && o.status === OFFER_STATUS.ACTIVE)
+          ? `<div style="margin-top:12px;"><button type="button" class="earn-btn-ghost" data-action="toggle-health-log" aria-expanded="${state.showHealthLog}">${state.showHealthLog ? 'Hide health log' : 'View health log'}</button></div>` : ''}
+      </div>
+
+      ${state.showHealthLog ? `
+        <div class="earn-sub"><strong>Recent health log</strong>
+          ${state.healthLog.length === 0
+            ? '<p class="earn-help" style="margin:0;">No failures recorded yet.</p>'
+            : `<ul class="earn-feed">${state.healthLog.slice(0, 8).map((ev) => `<li class="earn-mono">
+                <span>${esc(ev.event_type)} · HTTP ${esc(ev.status_code || 'n/a')} · ${esc(ev.reason)}</span>
+                <span style="color:var(--e-w72);">${ev.backoff_seconds ? `retry in ${esc(ev.backoff_seconds)}s` : ''}</span></li>`).join('')}</ul>`}
+        </div>` : ''}
+
+      <div class="earn-sub"><strong>Recent served requests</strong>
+        ${feedRows.length === 0
+          ? '<p class="earn-help" style="margin:0;">Waiting for buyer traffic. Completed requests show here, without prompts, outputs or buyer details.</p>'
+          : `<ul class="earn-feed">${feedRows.map((r) => `<li class="earn-mono${r.isNew ? ' is-new' : ''}">
+              <span>${esc(r.model)} · ${esc((r.prompt_tokens || 0) + (r.completion_tokens || 0))} tok · ${esc(r.latency_ms || 0)} ms</span>
+              <span class="earn-money">+${formatUSD(r.seller_earned_usd, 4)}</span></li>`).join('')}</ul>`}
+      </div>
+
+      <div class="earn-actions">
+        <button type="button" class="earn-btn-ghost" data-action="edit-price">Price and cap for new offers</button>
+        <button type="button" class="earn-btn-ghost" data-action="add-offer" ${atOfferLimit ? 'aria-disabled="true"' : ''}>Add another offer</button>
+        ${atOfferLimit ? `<span class="earn-reason">${MAX_ACTIVE_OFFERS} offers is the most one account can list.</span>` : ''}
+      </div>`;
+  }
+
+  // Shown whenever simulated data is on screen (local and Vercel previews only).
+  function renderPreviewBanner() {
+    if (!state.previewMode) return '';
+    return '<div class="earn-notice is-preview" role="status"><strong>Simulated preview data.</strong> Earnings and payouts on this page are made up for design review; prices come from the live rate card. Nothing is sent to Malibu.</div>';
+  }
+
+  function renderPreviewBar() {
+    if (!localPreviewAvailable) return '';
+    const b = (attr, label) => `<button type="button" ${attr}>${label}</button>`;
+    return `
+      <div class="earn-preview-bar" role="region" aria-label="Preview controls">
+        <strong class="earn-mono" style="color:var(--e-gold);">Preview controls (local and preview builds only)</strong>
+        <div>
+          ${[1, 2, 3, 4, 5, 6, 7].map((n) => b(`data-preview-step="${n}"`, `Step ${n}`)).join('')}
+          ${b('data-preview-reject="invalid_key"', 'Err: invalid_key')}
+          ${b('data-preview-reject="seller_console_auth_required"', 'Err: auth')}
+          ${b('data-preview-notopen="market"', 'Not open: listings')}
+          ${b('data-preview-notopen="payouts"', 'Not open: payouts')}
+          ${['live', 'backing_off', 'retired', 'paused'].map((m) => b(`data-preview-live="${m}"`, `Live: ${m.replace('_', ' ')}`)).join('')}
+          ${b('data-preview-req="1"', '+ Paid request')}
+          ${b('data-preview-celebrate="1"', 'Replay celebration')}
+        </div>
+      </div>`;
+  }
+
+  function renderRemoveModal() {
+    if (!state.showRemoveModal) return '';
+    const target = state.offers.find((o) => o.id === state.removeTargetId);
+    if (!target) return '';
+    return `
+      <div class="earn-modal-back" data-modal-backdrop>
+        <div class="earn-modal" role="dialog" aria-modal="true" aria-labelledby="earn-modal-title">
+          <h3 id="earn-modal-title" style="margin:0 0 10px;font-size:20px;">Remove this offer?</h3>
+          <p class="earn-body" style="margin-bottom:20px;">Removing <span class="earn-mono">${esc(target.model)}</span> stops serving and deletes the offer and its encrypted key. To stop traffic but keep the offer, pause it instead.</p>
+          <div class="earn-actions" style="margin-top:0;">
+            <button type="button" class="earn-btn" data-offer-action="remove" data-offer-id="${esc(target.id)}">Remove offer</button>
+            <button type="button" class="earn-btn-ghost" data-action="close-modal">Cancel</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  const RENDERERS = [renderStep1, renderStep2, renderStep3, renderStep4, renderStep5, renderStep6, renderStep7];
+
+  let lastStep = 0;
+  function render() {
+    if (destroyed) return; // late async results never touch the next view
+    // Carry a typed key across re-renders (late loads, provider switch) in the
+    // DOM only; it is never put into state or storage.
+    const typedKey = root.querySelector('#earn-api-key')?.value || '';
+    const entering = state.step !== lastStep;
+    lastStep = state.step;
+    root.innerHTML = `
+      <div class="earn-shell">
+        ${renderPreviewBanner()}
+        <div class="earn-layout">
+          ${renderRail()}
+          <section class="earn-card${entering ? ' is-entering' : ''}" aria-label="Step ${state.step} of 7">${(RENDERERS[state.step - 1] || renderStep2)()}</section>
+        </div>
+        ${renderPreviewBar()}
+        ${renderRemoveModal()}
+      </div>`;
+    const keyInput = root.querySelector('#earn-api-key');
+    if (keyInput && typedKey && !keyInput.disabled) keyInput.value = typedKey;
+    root.querySelector('.earn-modal .earn-btn-ghost')?.focus();
+  }
+
+  function updateTimerDOM() {
+    if (state.step === 7 && state.liveInText) return;
+    const sec = elapsedSeconds();
+    const txt = formatTimer(sec);
+    root.querySelectorAll('[data-earn-timer],[data-earn-timer-mobile]').forEach((el) => { el.textContent = txt; });
+    const bar = root.querySelector('[data-earn-timer-bar]');
+    if (bar) bar.style.width = `${Math.min(100, (sec / 300) * 100).toFixed(1)}%`;
+  }
+
+  // One offer by id; never reports success when the server refused.
+  async function runOfferAction(action, offerId) {
+    const offer = state.offers.find((o) => o.id === offerId);
+    if (!offer || state.offerBusyId) return;
+    state.offerActionError = null;
+    if (action === 'remove') Object.assign(state, { showRemoveModal: false, removeTargetId: '' });
+
+    if (state.previewMode) {
+      if (action === 'remove') state.offers = state.offers.filter((o) => o.id !== offerId);
+      else if (action === 'pause') offer.status = OFFER_STATUS.INACTIVE;
+      else if (action === 'resume' && offer.status === OFFER_STATUS.INACTIVE) offer.status = OFFER_STATUS.ACTIVE;
+      else if (action === 'check-again' && offer.status === OFFER_STATUS.RETIRED) Object.assign(offer, { status: OFFER_STATUS.ACTIVE, healthy: true });
+      render();
+      return;
+    }
+
+    state.offerBusyId = offerId;
+    render();
+    const result = await performOfferAction({ fetchFn: (...args) => fetch(...args), apiBase: API_BASE, headers: authHeaders(), action, offer });
+    state.offerBusyId = '';
+    if (destroyed) return;
+    if (!result.ok) {
+      state.offerActionError = { offerId, code: result.code, message: result.message };
+      if (isAuthErrorCode(result.code)) setAuthError(result.code, result.message);
+      render();
+      return;
+    }
+    const done = { pause: 'Offer paused.', resume: 'Offer resumed.', 'check-again': 'Check passed. Your offer is back in the order book.', remove: 'Offer removed.' };
+    toast?.(done[action] || 'Done.');
+    await refreshLiveDashboard();
+  }
+
+  function ensurePreviewOffers() {
+    if (state.offers.length > 0) return;
+    const models = state.selectedModels.size > 0 ? Array.from(state.selectedModels) : (currentProvider().supported_models || []).slice(0, 2).map((m) => m.model_id);
+    state.offers = models.map((m, i) => ({ id: `off_preview_${i + 1}`, provider_id: state.selectedProviderId, model: m, key_last4: '3f9a', status: OFFER_STATUS.ACTIVE, healthy: true }));
+  }
+
+  function previewClick(e) {
+    if (e.target.closest('[data-preview-celebrate]')) { celebrate(); return true; }
+    const stepBtn = e.target.closest('[data-preview-step]');
+    if (stepBtn) {
+      const target = Number(stepBtn.dataset.previewStep);
+      Object.assign(state, { previewMode: true, signedIn: target > 1, marketNotOpen: false, payoutsNotOpen: false });
+      if (target >= 3 && state.discoveredModels.length === 0) {
+        state.keyLast4 = '3f9a';
+        state.discoveredModels = (currentProvider().supported_models || []).map((m) => ({ model_id: m.model_id, check: { ok: true, latency_ms: 230 } }));
+        state.selectedModels = new Set(state.discoveredModels.map((m) => m.model_id));
+      }
+      if (target >= 5) {
+        if (!isValidEvmAddress(state.payoutAddress)) state.payoutAddress = PREVIEW_ADDR;
+        state.payoutLocked = true;
+      }
+      if (target === 5) {
+        state.liveCheckState = 'running';
+        state.liveCheckResults = Array.from(state.selectedModels).map((m) => ({ model: m, status: 'live', latency_ms: 245 }));
+      }
+      if (target >= 6) ensurePreviewOffers();
+      if (target === 7 && !state.liveInText) state.liveInText = formatTimer(elapsedSeconds());
+      for (let i = 1; i < target; i++) markStepDone(i);
+      state.step = target;
+      render();
+      if (target === 6) celebrate();
+      return true;
+    }
+    const rej = e.target.closest('[data-preview-reject]');
+    if (rej) {
+      const code = rej.dataset.previewReject;
+      Object.assign(state, { previewMode: true, step: 2, discoverState: 'rejected', discoverErrorCode: code, discoverErrorMessage: errorMessage(code) });
+      render();
+      return true;
+    }
+    const notOpen = e.target.closest('[data-preview-notopen]');
+    if (notOpen) {
+      // Shows the banners a real visitor sees before the seller routes deploy.
+      if (notOpen.dataset.previewNotopen === 'market') Object.assign(state, { previewMode: false, marketNotOpen: true, providersLoaded: true, step: 2 });
+      else Object.assign(state, { step: 7, payoutsNotOpen: true });
+      render();
+      return true;
+    }
+    const live = e.target.closest('[data-preview-live]');
+    if (live) {
+      Object.assign(state, { step: 7, previewMode: true, payoutLocked: true });
+      if (!isValidEvmAddress(state.payoutAddress)) state.payoutAddress = PREVIEW_ADDR;
+      ensurePreviewOffers();
+      const mode = live.dataset.previewLive;
+      // Apply the state to the first offer only, so mixed rows can be reviewed.
+      state.offers = state.offers.map((o, i) => {
+        const base = { ...o, status: OFFER_STATUS.ACTIVE, healthy: true };
+        if (i !== 0 && mode !== 'live') return base;
+        if (mode === 'backing_off') return { ...base, healthy: false, last_error_status: 429 };
+        if (mode === 'retired') return { ...base, status: OFFER_STATUS.RETIRED, healthy: false };
+        if (mode === 'paused') return { ...base, status: OFFER_STATUS.INACTIVE };
+        return base;
+      });
+      state.healthLog = mode === 'backing_off'
+        ? [{ event_type: 'backoff', status_code: 429, reason: 'upstream_rate_limited', backoff_seconds: 20 }, { event_type: 'recovery', status_code: 200, reason: 'live_request_succeeded' }]
+        : [];
+      render();
+      return true;
+    }
+    if (e.target.closest('[data-preview-req]')) {
+      Object.assign(state, { step: 7, previewMode: true });
+      ensurePreviewOffers();
+      // About $0.30 per request so the $1.00 withdrawal minimum is reachable.
+      const earned = Number((0.25 + Math.random() * 0.1).toFixed(4));
+      const en = state.earnings;
+      en.requests += 1;
+      en.available_usdc = Number((en.available_usdc + earned).toFixed(4));
+      en.today_earned_usd = Number((en.today_earned_usd + earned).toFixed(4));
+      state.payouts.available_usdc = en.available_usdc;
+      en.feed = [{
+        model: state.offers[0]?.model || 'anthropic/claude-opus-5.5',
+        prompt_tokens: 9200 + Math.floor(Math.random() * 9000),
+        completion_tokens: 2400 + Math.floor(Math.random() * 4800),
+        latency_ms: 310 + Math.floor(Math.random() * 320),
+        seller_earned_usd: earned,
+      }, ...en.feed].slice(0, 7);
+      render();
+      return true;
+    }
+    return false;
+  }
+
+  const onClick = async (e) => {
+    unlockAudio();
+    const jump = e.target.closest('[data-jump-step]');
+    if (jump) { state.step = Number(jump.dataset.jumpStep); render(); return; }
+
+    const modeBtn = e.target.closest('[data-pricing-mode]');
+    if (modeBtn) {
+      state.pricingMode = modeBtn.dataset.pricingMode === 'cost_multiplier' ? 'cost_multiplier' : 'buyback';
+      render();
+      return;
+    }
+
+    const offerBtn = e.target.closest('[data-offer-action]');
+    if (offerBtn) { await runOfferAction(offerBtn.dataset.offerAction, offerBtn.dataset.offerId); return; }
+
+    // Preview controls exist only on preview hosts; ignore them anywhere else.
+    if (localPreviewAvailable && previewClick(e)) return;
+
+    if (e.target.matches('[data-modal-backdrop]')) { Object.assign(state, { showRemoveModal: false, removeTargetId: '' }); render(); return; }
+
+    const actionEl = e.target.closest('[data-action]');
+    if (!actionEl || actionEl.getAttribute('aria-disabled') === 'true') return;
+    const action = actionEl.dataset.action;
+
+    if (action === 'signin') {
+      trackEvent('earn_signin');
+      if (state.previewMode) {
+        state.signedIn = true;
+        startedAt = Date.now();
+        markStepDone(1);
+        state.step = 2;
+        render();
+        return;
+      }
+      if (openSignIn) openSignIn();
+      else startGitHubSignIn();
+    } else if (action === 'toggle-sound') {
+      const on = !soundEnabled();
+      try { localStorage.setItem(SOUND_KEY, on ? 'on' : 'off'); } catch { /* noop */ }
+      if (on) unlockAudio();
+      render();
+    } else if (action === 'toggle-key-vis') {
+      state.showKey = !state.showKey;
+      const inp = root.querySelector('#earn-api-key');
+      if (inp) inp.type = state.showKey ? 'text' : 'password';
+      actionEl.textContent = state.showKey ? 'Hide' : 'Show';
+    } else if (action === 'change-key') {
+      ephemeralKey = '';
+      Object.assign(state, { discoverState: 'idle', discoverErrorCode: '', step: 2 });
+      render();
+    } else if (action === 'to-step-3') {
+      markStepDone(2);
+      state.step = 3;
+      render();
+    } else if (action === 'to-step-4') {
+      if (state.selectedModels.size === 0) return;
+      trackEvent('pricing_configured', { mode: state.pricingMode });
+      markStepDone(3);
+      state.step = 4;
+      render();
+    } else if (action === 'connect-wallet') {
+      if (!state.payoutLocked) await connectBaseWallet();
+    } else if (action === 'back-to-payout') {
+      state.step = 4;
+      render();
+    } else if (action === 'go-live') {
+      if (!isValidEvmAddress(state.payoutAddress)) return;
+      if (!state.payoutMethod) trackEvent('payout_address_set', { method: 'paste' });
+      markStepDone(4);
+      await runLiveCheckAndCreateOffers();
+    } else if (action === 'retry-live-check') {
+      await runLiveCheckAndCreateOffers();
+    } else if (action === 'to-step-7') {
+      markStepDone(6);
+      state.step = 7;
+      render();
+      await refreshLiveDashboard();
+    } else if (action === 'toggle-health-log') {
+      state.showHealthLog = !state.showHealthLog;
+      render();
+    } else if (action === 'withdraw') {
+      if (canWithdraw(state.payouts)) await triggerWithdraw();
+    } else if (action === 'edit-price') {
+      state.step = 3;
+      render();
+    } else if (action === 'add-offer') {
+      if (state.offers.length >= MAX_ACTIVE_OFFERS) return;
+      Object.assign(state, { discoverState: 'idle', step: 2 });
+      render();
+    } else if (action === 'open-remove-modal') {
+      state.removeTargetId = actionEl.dataset.offerId || '';
+      state.showRemoveModal = Boolean(state.removeTargetId);
+      render();
+    } else if (action === 'close-modal') {
+      Object.assign(state, { showRemoveModal: false, removeTargetId: '' });
+      render();
+    }
+  };
+
+  const onChange = (e) => {
+    const t = e.target;
+    if (t.matches('[data-input="provider"]')) {
+      state.selectedProviderId = t.value;
+      const p = currentProvider();
+      if (p.allowed_regions?.length) state.region = p.allowed_regions[0];
+      render();
+    } else if (t.matches('[data-input="region"]')) {
+      state.region = t.value;
+    } else if (t.matches('[data-input="project"]')) {
+      state.project = t.value.trim();
+    } else if (t.matches('[data-input="declaration"]')) {
+      // Update in place so a typed key is not wiped by a re-render.
+      state.declarationChecked = t.checked;
+      const blocked = !t.checked || state.discoverState === 'checking' || state.offers.length >= MAX_ACTIVE_OFFERS;
+      root.querySelector('[data-btn="discover"]')?.setAttribute('aria-disabled', String(blocked));
+      const reason = root.querySelector('[data-reason="declaration"]');
+      if (reason) reason.hidden = t.checked;
+    } else if (t.matches('[data-input="cap"]')) {
+      state.capDailyUSD = Math.min(1000000, Math.max(0, Number(t.value) || 0));
+    } else if (t.matches('[data-toggle-model]')) {
+      if (t.checked) state.selectedModels.add(t.dataset.toggleModel);
+      else state.selectedModels.delete(t.dataset.toggleModel);
+      render();
+    }
+  };
+
+  // The rate slider updates the exact payout cells while dragging.
+  const onInput = (e) => {
+    const t = e.target;
+    if (t.matches('[data-input="payout-address"]')) {
+      // In place: re-rendering here would swallow the next click on Go live.
+      if (state.payoutLocked) return;
+      state.payoutAddress = t.value.trim();
+      state.payoutMethod = '';
+      const valid = isValidEvmAddress(state.payoutAddress);
+      root.querySelector('[data-action="go-live"]')?.setAttribute('aria-disabled', String(!valid));
+      const reason = root.querySelector('[data-reason="payout"]');
+      if (reason) reason.hidden = valid;
+      return;
+    }
+    if (!t.matches('[data-input="share-pct"]')) return;
+    state.sharePct = Math.round(payoutFactor('cost_multiplier', t.value) * 100);
+    t.setAttribute('aria-valuetext', `${state.sharePct}% of the buyer price`);
+    const label = root.querySelector('[data-share-label]');
+    if (label) label.textContent = `${state.sharePct}%`;
+    root.querySelectorAll('[data-seller-cell]').forEach((td) => { td.textContent = rateCells(td.dataset.sellerCell).seller; });
+  };
+
+  const onSubmit = async (e) => {
+    const form = e.target.closest('[data-form="discover"]');
+    if (!form) return;
+    e.preventDefault();
+    if (!state.declarationChecked || state.discoverState === 'checking' || state.offers.length >= MAX_ACTIVE_OFFERS) return;
+    const inp = form.querySelector('#earn-api-key');
+    const rawKey = inp ? inp.value : '';
+    // Canary safety: clear the key from the DOM the moment it is submitted.
+    if (inp) inp.value = '';
+    if (!rawKey.trim()) {
+      Object.assign(state, { discoverState: 'rejected', discoverErrorCode: 'invalid_key', discoverErrorMessage: errorMessage('invalid_key') });
+      render();
+      return;
+    }
+    await runDiscover(rawKey);
+  };
+
+  const onKeyDown = (e) => {
+    if (e.key === 'Escape' && state.showRemoveModal) {
+      Object.assign(state, { showRemoveModal: false, removeTargetId: '' });
+      render();
+    }
+  };
+
+  root.addEventListener('click', onClick);
+  root.addEventListener('change', onChange);
+  root.addEventListener('input', onInput);
+  root.addEventListener('submit', onSubmit);
+  window.addEventListener('keydown', onKeyDown);
+
+  timerInterval = setInterval(updateTimerDOM, 1000);
+  pollInterval = setInterval(() => {
+    if (state.step === 7 && !state.previewMode) refreshLiveDashboard();
+  }, 10000);
+
+  render();
+  loadInitialData();
+
+  return () => {
+    destroyed = true;
+    ephemeralKey = '';
+    clearInterval(timerInterval);
+    clearInterval(pollInterval);
+    clearTimeout(autoJumpTimeout);
+    root.removeEventListener('click', onClick);
+    root.removeEventListener('change', onChange);
+    root.removeEventListener('input', onInput);
+    root.removeEventListener('submit', onSubmit);
+    window.removeEventListener('keydown', onKeyDown);
+  };
+}
