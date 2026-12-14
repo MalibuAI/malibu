@@ -28,7 +28,7 @@
       "kind": "feature",
       "date": "2026-12-13",
       "title": "Video Studio and Image & Video Generation APIs",
-      "summary": "Generate images and videos in Console or via /v1/images/generations and /v1/videos with Seedance 2.5, Kling v3, Wan 3.0, and Nano Banana.",
+      "summary": "Generate and edit images or create videos in Console or via /v1/images/generations, /v1/images/edits, and /v1/videos with GPT Image 2, Kling 3, Wan 3, and Seedance 2.5.",
       "badge": "NEW",
       "pill": "Image & Video",
       "cta": "Open Console",
