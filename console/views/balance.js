@@ -57,6 +57,7 @@ import {
   describeAcceptedDepositRails,
   encodeErc20TransferCalldata,
   formatBaseDepositHint,
+  formatPlanPrice,
   formatPlanSubscribeError,
   formatStripeError,
   formatUsd,
@@ -728,7 +729,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       } else {
         copy.textContent = `${formatUsd(tierObj.priceUsd)} will be charged from your prepaid balance for 30 days of Unlimited ${UNLIMITED_PLAN.modelName} (${tierObj.maxConcurrentSlots} concurrent slots). This subscription fee is consumed (not kept as universal credits) and does not auto-renew.`;
       }
-      submitBtn.textContent = u.active ? `Confirm Renew ($${tierObj.priceUsd})` : `Confirm Unlimited ($${tierObj.priceUsd})`;
+      submitBtn.textContent = u.active ? `Confirm Renew (${formatPlanPrice(tierObj.priceUsd)})` : `Confirm Unlimited (${formatPlanPrice(tierObj.priceUsd)})`;
     } else {
       if (shortfall > 0) {
         copy.textContent = `You need ${formatUsd(shortfall)} more uncommitted ${railsLabel} deposit to activate ${tierObj.name} (${formatUsd(uncommittedUsd)} uncommitted of ${formatUsd(tierObj.priceUsd)} required). Previously committed unspent balance stays spendable forever and does not fund a new 30-day cycle. Deposit below first, then confirm.`;
@@ -849,9 +850,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     const usageHtml = u.active ? `
       <div class="unlimited-status-grid">
         <div><span>Paid through</span><strong>${esc(u.paidThroughDate || u.periodEndDate || 'Active')}</strong></div>
-        <div><span>Concurrent slots</span><strong>${u.maxConcurrentSlots} coding agents</strong></div>
-        <div><span>Requests / tokens</span><strong>${u.requests.toLocaleString()} · ${esc(formatTokenCount(totalTokens))}</strong></div>
-        <div><span>Fair-use allowance</span><strong>${u.fairUsePct}% of ${esc(formatTokenCount(u.fairUseLimit))} equiv.</strong></div>
+        <div><span>Concurrent slots</span><strong>${esc(u.maxConcurrentSlots)} coding agents</strong></div>
+        <div><span>Requests / tokens</span><strong>${esc(u.requests.toLocaleString())} · ${esc(formatTokenCount(totalTokens))}</strong></div>
+        <div><span>Fair-use allowance</span><strong>${esc(u.fairUsePct)}% of ${esc(formatTokenCount(u.fairUseLimit))} equiv.</strong></div>
       </div>
       ${u.fairUseExceeded
         ? '<p class="hint" style="margin:8px 0 0;color:#FFC629;">Fair-use allowance reached for this period. Covered requests continue at standard PAYG rates until your next period.</p>'
@@ -867,10 +868,10 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
               <strong>${esc(UNLIMITED_PLAN.name)}</strong>
               ${stateBadge}
             </div>
-            <p class="pass-unlimited-sub">Unlimited <strong>${esc(UNLIMITED_PLAN.modelName)}</strong> (standard speed, <code>${esc(u.model)}</code>) across <strong>${u.maxConcurrentSlots} concurrent coding-agent slots</strong>. ZDR by default, same API key as your PAYG and 1M/day free models.</p>
+            <p class="pass-unlimited-sub">Unlimited <strong>${esc(UNLIMITED_PLAN.modelName)}</strong> (standard speed, <code>${esc(u.model)}</code>) across <strong>${esc(u.maxConcurrentSlots)} concurrent coding-agent slots</strong>. Includes 250M weighted fair-use units/30d (excess bills at standard PAYG); same API key as your PAYG and 1M/day free models.</p>
           </div>
           <div class="pass-unlimited-action">
-            <div class="pass-unlimited-price">$${u.priceUsd}<span> / 30d</span></div>
+            <div class="pass-unlimited-price">${esc(formatPlanPrice(u.priceUsd))}<span> / 30d</span></div>
             <button type="button" class="btn ${u.active && !u.isInRenewalWindow ? 'ghost' : ''} sm" data-pass-subscribe="${esc(UNLIMITED_PLAN.id)}" ${ctaDisabled ? 'disabled' : ''}>${esc(ctaLabel)}</button>
           </div>
         </div>
@@ -1295,6 +1296,8 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     if (closed) return;
     if (catRes.status === 'fulfilled') {
       lastPlanCatalog = catRes.value;
+    } else {
+      lastPlanCatalog = null;
     }
     if (balRes.status === 'fulfilled') paintBalance(balRes.value);
     else sayDeposit(balRes.reason?.message || 'Could not load Base USDC balance.', true);
@@ -1339,14 +1342,14 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
             if (shortfall > 0) {
               applyDepositPrefill(shortfall);
               const railsLabel = describeAcceptedDepositRails(lastBalance);
-              sayPass(`Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${UNLIMITED_PLAN.name} ($${u.priceUsd} consumed subscription fee; ${formatUsd(uncommittedUsd)} available).`);
+              sayPass(`Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${UNLIMITED_PLAN.name} (${formatPlanPrice(u.priceUsd)} consumed subscription fee; ${formatUsd(uncommittedUsd)} available).`);
             } else {
               if (pendingConfirmTierId !== 'unlimited' || !pendingIdempotencyKey) {
                 pendingIdempotencyKey = nextIdempotencyKey();
               }
               pendingConfirmTierId = 'unlimited';
               paintConfirmBar();
-              sayPass(`Review and confirm ${UNLIMITED_PLAN.name} ($${u.priceUsd} / 30d subscription fee) above.`);
+              sayPass(`Review and confirm ${UNLIMITED_PLAN.name} (${formatPlanPrice(u.priceUsd)} / 30d subscription fee) above.`);
             }
           }
         } else if (reqTier) {

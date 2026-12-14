@@ -5,6 +5,7 @@ import { join } from 'node:path';
 
 import { UNLIMITED_PLAN, WHOLESALE_TIERS } from '../src/plans-data.mjs';
 import {
+  formatPlanPrice,
   formatPlanSubscribeError,
   parsePlanParam,
   parseUnlimitedPlanSummary,
@@ -215,4 +216,7 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
   assert.ok(billingDoc.includes('billing_mode: subscription_fee'));
   assert.ok(balanceJs.includes('data-pass-subscribe="${esc(UNLIMITED_PLAN.id)}"'));
   assert.ok(balanceJs.includes('resolveTierObj(tierId)'));
+  assert.equal(formatPlanPrice(25), '$25');
+  assert.equal(formatPlanPrice(24.999999), '$25');
+  assert.equal(formatPlanPrice(24.5), '$24.50');
 });

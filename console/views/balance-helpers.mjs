@@ -44,6 +44,15 @@ export function formatUsdAmount(raw) {
   return n.toFixed(6).replace(/(\.\d{2})0+$/, '$1').replace(/\.$/, '');
 }
 
+export function formatPlanPrice(raw) {
+  const n = Number(raw || 0);
+  if (!Number.isFinite(n)) return '$0';
+  const cents = Math.round(n * 100);
+  const rounded = cents / 100;
+  const isWhole = cents % 100 === 0;
+  return formatUsd(rounded, { minDecimals: isWhole ? 0 : 2, maxDecimals: 2 });
+}
+
 export function usdcToUnits(rawAmount) {
   const s = String(rawAmount ?? '').trim();
   const match = s.match(/^(\d+)(?:\.(\d{1,6}))?$/);
@@ -491,7 +500,7 @@ export function resolveUnlimitedCardView(u, { planInFlight = false } = {}) {
     badgeClass = '';
   }
 
-  let ctaLabel = `Activate ($${u.priceUsd} / 30d)`;
+  let ctaLabel = `Activate (${formatPlanPrice(u.priceUsd)} / 30d)`;
   let ctaDisabled = Boolean(planInFlight) || !u.hasCatalog || !u.salesEnabled || (!u.active && u.soldOut);
   if (u.active) {
     if (u.isInRenewalWindow) {
@@ -499,7 +508,7 @@ export function resolveUnlimitedCardView(u, { planInFlight = false } = {}) {
         ctaLabel = 'Availability unavailable';
         ctaDisabled = true;
       } else {
-        ctaLabel = u.salesEnabled ? `Renew ($${u.priceUsd} / 30d)` : 'Renewals paused';
+        ctaLabel = u.salesEnabled ? `Renew (${formatPlanPrice(u.priceUsd)} / 30d)` : 'Renewals paused';
         ctaDisabled = Boolean(planInFlight) || !u.salesEnabled;
       }
     } else {
