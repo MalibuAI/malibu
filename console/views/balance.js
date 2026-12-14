@@ -698,6 +698,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       return {
         ...UNLIMITED_PLAN,
         priceUsd: u.priceUsd,
+        durationDays: u.durationDays,
         model: u.model,
         maxConcurrentSlots: u.maxConcurrentSlots,
       };
@@ -727,7 +728,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       if (shortfall > 0) {
         copy.textContent = `You need ${formatUsd(shortfall)} more uncommitted paid balance (${railsLabel}) to ${verb} ${UNLIMITED_PLAN.name} (${formatUsd(uncommittedUsd)} uncommitted of ${formatUsd(tierObj.priceUsd)} required). Deposit below first, then confirm.`;
       } else {
-        copy.textContent = `${formatUsd(tierObj.priceUsd)} will be charged from your prepaid balance for 30 days of Unlimited ${UNLIMITED_PLAN.modelName} (${tierObj.maxConcurrentSlots} concurrent slots). This subscription fee is consumed (not kept as universal credits) and does not auto-renew.`;
+        copy.textContent = `${formatUsd(tierObj.priceUsd)} will be charged from your uncommitted paid balance for ${tierObj.durationDays} days of Unlimited ${UNLIMITED_PLAN.modelName} (${tierObj.maxConcurrentSlots} concurrent slots). This subscription fee is consumed (not kept as universal credits) and does not auto-renew.`;
       }
       submitBtn.textContent = u.active ? `Confirm Renew (${formatPlanPrice(tierObj.priceUsd)})` : `Confirm Unlimited (${formatPlanPrice(tierObj.priceUsd)})`;
     } else {
@@ -868,10 +869,10 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
               <strong>${esc(UNLIMITED_PLAN.name)}</strong>
               ${stateBadge}
             </div>
-            <p class="pass-unlimited-sub">Unlimited <strong>${esc(UNLIMITED_PLAN.modelName)}</strong> (standard speed, <code>${esc(u.model)}</code>) across <strong>${esc(u.maxConcurrentSlots)} concurrent coding-agent slots</strong>. Includes 250M weighted fair-use units/30d (excess bills at standard PAYG); same API key as your PAYG and 1M/day free models.</p>
+            <p class="pass-unlimited-sub">Unlimited <strong>${esc(UNLIMITED_PLAN.modelName)}</strong> (standard speed, <code>${esc(u.model)}</code>) across <strong>${esc(u.maxConcurrentSlots)} concurrent coding-agent slots</strong>. Includes ${esc(formatTokenCount(u.fairUseLimit))} weighted fair-use units/${esc(u.durationDays)}d (excess bills at standard PAYG); same API key as your PAYG and 1M/day free models.</p>
           </div>
           <div class="pass-unlimited-action">
-            <div class="pass-unlimited-price">${esc(formatPlanPrice(u.priceUsd))}<span> / 30d</span></div>
+            <div class="pass-unlimited-price">${esc(formatPlanPrice(u.priceUsd))}<span> / ${esc(u.durationDays)}d</span></div>
             <button type="button" class="btn ${u.active && !u.isInRenewalWindow ? 'ghost' : ''} sm" data-pass-subscribe="${esc(UNLIMITED_PLAN.id)}" ${ctaDisabled ? 'disabled' : ''}>${esc(ctaLabel)}</button>
           </div>
         </div>
@@ -1349,7 +1350,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
               }
               pendingConfirmTierId = 'unlimited';
               paintConfirmBar();
-              sayPass(`Review and confirm ${UNLIMITED_PLAN.name} (${formatPlanPrice(u.priceUsd)} / 30d subscription fee) above.`);
+              sayPass(`Review and confirm ${UNLIMITED_PLAN.name} (${formatPlanPrice(u.priceUsd)} / ${u.durationDays}d subscription fee) above.`);
             }
           }
         } else if (reqTier) {

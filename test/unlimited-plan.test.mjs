@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { UNLIMITED_PLAN, WHOLESALE_TIERS } from '../src/plans-data.mjs';
+import { hasActiveWholesalePass } from '../console/plans-banner.mjs';
 import {
   formatPlanPrice,
   formatPlanSubscribeError,
@@ -111,11 +112,17 @@ test('parseUnlimitedPlanSummary normalizes live catalog flags, usage, and 7-day 
 
   const customCatalog = parseUnlimitedPlanSummary(
     { active: false, unlimited: { active: false } },
-    { unlimited: { sales_enabled: true, price_credits: 30_000_000 } },
+    { unlimited: { sales_enabled: true, price_credits: 30_000_000, duration_days: 14 } },
   );
   assert.equal(customCatalog.hasCatalog, true);
   assert.equal(customCatalog.salesEnabled, true);
   assert.equal(customCatalog.priceUsd, 30);
+  assert.equal(customCatalog.durationDays, 14);
+  assert.equal(resolveUnlimitedCardView(customCatalog).ctaLabel, 'Activate ($30 / 14d)');
+
+  assert.equal(hasActiveWholesalePass({ active: false }), false);
+  assert.equal(hasActiveWholesalePass({ active: true, subscription: { tier: 'starter' } }), true);
+  assert.equal(hasActiveWholesalePass({ active: false, unlimited: { active: true } }), true);
 
   const omittedSalesFlag = parseUnlimitedPlanSummary(
     { active: false, unlimited: { active: false } },

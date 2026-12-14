@@ -455,10 +455,12 @@ export function parseUnlimitedPlanSummary(planData, catalog = null, nowMs = Date
 
   const rawModel = String(raw.model || UNLIMITED_PLAN.model).trim();
   const model = rawModel.replace(/^deepseek\//i, '') || UNLIMITED_PLAN.model;
+  const durationDays = Math.max(1, Math.floor(Number(cat.duration_days ?? UNLIMITED_PLAN.durationDays) || UNLIMITED_PLAN.durationDays));
 
   return {
     active,
     model,
+    durationDays,
     maxConcurrentSlots: Math.max(1, Number(raw.max_concurrent_slots ?? cat.max_concurrent_slots ?? UNLIMITED_PLAN.maxConcurrentSlots) || UNLIMITED_PLAN.maxConcurrentSlots),
     priceUsd,
     periodStartUtc: String(raw.period_start_utc || '').trim(),
@@ -500,7 +502,8 @@ export function resolveUnlimitedCardView(u, { planInFlight = false } = {}) {
     badgeClass = '';
   }
 
-  let ctaLabel = `Activate (${formatPlanPrice(u.priceUsd)} / 30d)`;
+  const days = u.durationDays || UNLIMITED_PLAN.durationDays;
+  let ctaLabel = `Activate (${formatPlanPrice(u.priceUsd)} / ${days}d)`;
   let ctaDisabled = Boolean(planInFlight) || !u.hasCatalog || !u.salesEnabled || (!u.active && u.soldOut);
   if (u.active) {
     if (u.isInRenewalWindow) {
@@ -508,7 +511,7 @@ export function resolveUnlimitedCardView(u, { planInFlight = false } = {}) {
         ctaLabel = 'Availability unavailable';
         ctaDisabled = true;
       } else {
-        ctaLabel = u.salesEnabled ? `Renew (${formatPlanPrice(u.priceUsd)} / 30d)` : 'Renewals paused';
+        ctaLabel = u.salesEnabled ? `Renew (${formatPlanPrice(u.priceUsd)} / ${days}d)` : 'Renewals paused';
         ctaDisabled = Boolean(planInFlight) || !u.salesEnabled;
       }
     } else {
