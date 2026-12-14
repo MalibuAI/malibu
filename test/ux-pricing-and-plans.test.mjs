@@ -26,7 +26,8 @@ test('resolvePriceComparison computes official API benchmarks, live-rate guard, 
   // (0.90 - 0.1295) / 0.90 = 85.6% -> 86%
   assert.equal(ds.discountPct, 86);
   assert.equal(ds.planBest, true);
-  assert.equal(ds.planDiscountPct, 95);
+  assert.equal(ds.planBaseline, 'DeepSeek API');
+  assert.equal(ds.planDiscountPct, 93);
 
   const claude = resolvePriceComparison(
     'anthropic/claude-sonnet-5.5',
@@ -55,6 +56,17 @@ test('resolvePriceComparison computes official API benchmarks, live-rate guard, 
   assert.equal(gemini.officialCompletion, '$15.00');
   assert.equal(gemini.discountPct, 38);
 
+  const dsUncensored = resolvePriceComparison(
+    'deepseek/deepseek-v4.1-flash-uncensored',
+    { prompt: '$0.15', completion: '$0.55' },
+    canonicalCatalogId,
+  );
+  assert.equal(dsUncensored.officialPrompt, null);
+  assert.equal(dsUncensored.discountPct, 0);
+  assert.equal(dsUncensored.planBest, true);
+  assert.equal(dsUncensored.planBaseline, 'Malibu PAYG');
+  assert.equal(dsUncensored.planDiscountPct, 13);
+
   const qwen4 = resolvePriceComparison(
     'qwen-4-35b-uncensored',
     { prompt: '$0.12', completion: '$0.72' },
@@ -63,7 +75,8 @@ test('resolvePriceComparison computes official API benchmarks, live-rate guard, 
   assert.equal(qwen4.officialPrompt, null);
   assert.equal(qwen4.discountPct, 0);
   assert.equal(qwen4.planBest, true);
-  assert.equal(qwen4.planDiscountPct, 61);
+  assert.equal(qwen4.planBaseline, 'Malibu PAYG');
+  assert.equal(qwen4.planDiscountPct, 54);
 
   // Guard: if Malibu rate >= benchmark, never emit a negative or misleading discount.
   const expensive = resolvePriceComparison(
@@ -135,8 +148,12 @@ test('Console surfaces Plans & Billing, derived rates, official discounts, and W
   const modelsJs = read('console/views/models.js');
   assert.match(modelsJs, /resolvePriceComparison/);
   assert.match(modelsJs, /value="discounted"/);
-  assert.match(modelsJs, /vs Official/);
+  assert.match(modelsJs, /vs Reference/);
   assert.match(modelsJs, /View Plans \(up to 95% off\)/);
+  // Delegated click handler on root ignores buttons inside clickable table rows and navigates [data-go].
+  assert.match(modelsJs, /if \(row && !e\.target\.closest\('a, button'\)\)/);
+  assert.match(modelsJs, /const go = e\.target\.closest\('\[data-go\]'\);[\s\S]*e\.stopPropagation\(\);/);
+  assert.match(modelsJs, /root\.addEventListener\('click', onClick\)/);
 
   const dashboardJs = read('console/views/dashboard.js');
   assert.match(dashboardJs, /what-you-get-grid/);

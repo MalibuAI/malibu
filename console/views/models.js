@@ -68,7 +68,7 @@ export function mount(root, { navigate, esc, toast }) {
 
   root.innerHTML = `
     <div class="home-top-bar">
-      <p class="sub">Live model capabilities, limits, and discounted token pricing vs official APIs across Malibu Router and NVIDIA TEE endpoints. Click any ID to copy or click a row for specs.</p>
+      <p class="sub">Live model capabilities, limits, and discounted token pricing vs reference rates across Malibu Router and NVIDIA TEE endpoints. Click any ID to copy or click a row for specs.</p>
       <div class="home-top-actions">
         <button class="btn ghost" type="button" data-go="balance">View Plans (up to 95% off)</button>
         <a class="btn ghost" href="/models/">Full Catalog ↗</a>
@@ -83,7 +83,7 @@ export function mount(root, { navigate, esc, toast }) {
       <input type="search" data-search placeholder="Search model name or API ID…" aria-label="Search models" />
       <select data-filter aria-label="Pool filter">
         <option value="all">All models</option>
-        <option value="discounted">Discounted vs Official</option>
+        <option value="discounted">Discounted vs Reference</option>
         <option value="uncensored">Uncensored only</option>
         <option value="tee">TEE Attested</option>
         <option value="router">Malibu Router / TEE (API)</option>
@@ -160,7 +160,7 @@ export function mount(root, { navigate, esc, toast }) {
               <th style="text-align:right;">Context</th>
               <th style="text-align:right;">Max output</th>
               <th>Pool</th>
-              <th style="text-align:right;">vs Official</th>
+              <th style="text-align:right;">vs Reference</th>
               <th></th>
             </tr>
           </thead>
@@ -174,13 +174,14 @@ export function mount(root, { navigate, esc, toast }) {
               const ctxLabel = item.maxContextTokens ? formatContextWindow(item.maxContextTokens) : '-';
               const maxOutLabel = item.maxOutputTokens ? formatContextWindow(item.maxOutputTokens) : '-';
               const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
+              const planTitle = cmp.planBaseline ? `View Malibu Plans (-${cmp.planDiscountPct}% vs ${cmp.planBaseline})` : 'View Malibu Plans';
               const planBtnHtml = cmp.planBest && cmp.planDiscountPct > 0
-                ? `<button type="button" class="c-plan-pill" data-go="balance">Up to -${cmp.planDiscountPct}% Plan</button>`
+                ? `<button type="button" class="c-plan-pill" data-go="balance" title="${esc(planTitle)}">-${cmp.planDiscountPct}% Plan${cmp.discountPct === 0 && cmp.planBaseline ? ` (${esc(cmp.planBaseline)})` : ''}</button>`
                 : '';
               const discountHtml = cmp.discountPct > 0
                 ? `<div class="c-discount-stack"><span class="c-discount-badge">-${cmp.discountPct}%</span><span class="c-discount-sub">vs ${esc(cmp.benchmarkLabel)}</span>${planBtnHtml}</div>`
-                : (cmp.planBest && cmp.planDiscountPct > 0
-                  ? `<div class="c-discount-stack"><button type="button" class="c-plan-pill" data-go="balance">-${cmp.planDiscountPct}% on Plans</button></div>`
+                : (planBtnHtml
+                  ? `<div class="c-discount-stack">${planBtnHtml}</div>`
                   : '<span style="color:rgba(250,251,255,0.42);">-</span>');
               const offlineBadge = item.status === 'off'
                 ? '<span class="c-badge-cap c-badge-off" title="Priced in catalog; no node serving right now">Offline</span>'
@@ -350,6 +351,7 @@ export function mount(root, { navigate, esc, toast }) {
     const go = e.target.closest('[data-go]');
     if (go) {
       e.preventDefault();
+      e.stopPropagation();
       navigate(go.dataset.go);
     }
   };

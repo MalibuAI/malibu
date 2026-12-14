@@ -228,7 +228,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
           <div class="what-you-get-card">
             <div class="lbl">Live model routes</div>
             <div class="val">${esc(String(liveModelsCount))} live</div>
-            <div class="hint">Uncensored open weights + hardware-attested Intel TDX / NVIDIA TEE enclaves.</div>
+            <div class="hint">Uncensored open weights, plus hardware-attested Intel TDX / NVIDIA TEE enclaves on -tee routes.</div>
             <button type="button" class="linkish" data-go="chat">Open Chat &amp; Agent →</button>
           </div>
           <div class="what-you-get-card">

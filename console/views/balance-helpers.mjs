@@ -456,10 +456,11 @@ export function renderPlanIncludedRowsHtml() {
 
 export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIERS) {
   if (String(requestedPlanId || '').trim().toLowerCase() === 'unlimited') {
+    const fairUseM = Math.round(UNLIMITED_PLAN.fairUseUnitsPerPeriod / 1_000_000);
     const unlimitedPreview = `<div class="panel" style="margin-top:14px;">
       <div class="billing-col-head"><h2>What Unlimited Plan ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d) includes</h2><a href="/plans/#unlimited" class="btn ghost sm">Full plan specs ↗</a></div>
       <div class="pass-included-grid">
-        <div class="pass-included-row"><strong>${escapeBalanceHtml(UNLIMITED_PLAN.modelName)}</strong><span>Flat-rate standard route · 2 concurrent coding-agent slots</span><span class="c-discount-badge">250M fair-use units/30d</span></div>
+        <div class="pass-included-row"><strong>${escapeBalanceHtml(UNLIMITED_PLAN.modelName)}</strong><span>Flat-rate standard route · ${escapeBalanceHtml(UNLIMITED_PLAN.maxConcurrentSlots)} concurrent coding-agent slots</span><span class="c-discount-badge">${escapeBalanceHtml(fairUseM)}M fair-use units/${UNLIMITED_PLAN.durationDays}d</span></div>
         <div class="pass-included-row"><strong>Same API key across 80+ models</strong><span>Works alongside PAYG and eligible 1M/day free models</span><span class="badge">Manual renewal</span></div>
         <div class="pass-included-row"><strong>Zero 5-hour caps</strong><span>Built for Claude Code, Codex, Cline, and Cursor loops</span><span class="badge">Consumed monthly fee</span></div>
       </div>

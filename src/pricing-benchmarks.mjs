@@ -1,27 +1,11 @@
 // Verified official API and published market PAYG benchmarks per 1M tokens (USD).
 // Sources: public/announcements.json, vs/cloud-apis/index.html,
-// vs/boundless/index.html, docs/guides/pi-provider.mdx, and
+// vs/boundless/index.html, vs/index.html, and
 // docs/guides/pricing-comparison.mdx.
+import { WHOLESALE_MODELS } from './plans-data.mjs';
 
 export const OFFICIAL_MODEL_BENCHMARKS = Object.freeze({
-  'deepseek-v4.1-flash': {
-    in: 0.30,
-    out: 1.20,
-    label: 'DeepSeek API',
-    planBest: { in: 0.014, out: 0.105, tier: 'Builder Plan' },
-  },
-  'deepseek-v4.1-flash-uncensored': {
-    in: 0.30,
-    out: 1.20,
-    label: 'DeepSeek API',
-    planBest: { in: 0.128, out: 0.485, tier: 'Builder Plan' },
-  },
-  'qwen-4-35b-uncensored': {
-    in: null,
-    out: null,
-    label: null,
-    planBest: { in: 0.082, out: 0.280, tier: 'Builder Plan' },
-  },
+  'deepseek-v4.1-flash': { in: 0.30, out: 1.20, label: 'DeepSeek API' },
   'claude-sonnet-5.5': { in: 2.00, out: 10.00, label: 'Official API' },
   'claude-opus-5.5': { in: 4.00, out: 20.00, label: 'Official API' },
   'claude-fable-5.2': { in: 8.00, out: 40.00, label: 'Official API' },
@@ -43,6 +27,8 @@ export const OFFICIAL_MODEL_BENCHMARKS = Object.freeze({
   'gpt-oss-20b': { in: 0.03, out: 0.13, label: 'Market PAYG' },
   'qwen3.8-27b': { in: 0.15, out: 1.875, label: 'Market PAYG' },
 });
+
+const WHOLESALE_BY_API_ID = new Map(WHOLESALE_MODELS.map((m) => [m.apiId, m]));
 
 export function parseUsdPrice(value) {
   if (value === null || value === undefined || value === '') return NaN;
@@ -75,13 +61,14 @@ export function formatBenchmarkUsd(value) {
   return '$' + Number(n.toPrecision(3)).toString();
 }
 
-function lookupBenchmark(raw, canonical, bare) {
+function lookupByKeys(mapOrObj, raw, canonical, bare) {
   const rawIsTee = /-tee$/i.test(raw) || /-tee$/i.test(bare);
   for (const key of [canonical, raw, bare]) {
     if (!key) continue;
     // Never allow a -tee SKU to inherit a non-TEE base model's benchmark or Plan tier rates.
     if (/-tee$/i.test(key) !== rawIsTee) continue;
-    if (OFFICIAL_MODEL_BENCHMARKS[key]) return OFFICIAL_MODEL_BENCHMARKS[key];
+    const hit = mapOrObj instanceof Map ? mapOrObj.get(key) : mapOrObj[key];
+    if (hit) return hit;
   }
   return null;
 }
@@ -94,7 +81,9 @@ export function resolvePriceComparison(slug, price, canonicalize = null) {
   const raw = String(slug || '').trim().toLowerCase();
   const canonical = typeof canonicalize === 'function' ? String(canonicalize(raw) || raw).toLowerCase() : raw;
   const bare = canonical.replace(/^[^/]+\//, '');
-  const bench = lookupBenchmark(raw, canonical, bare);
+  const planModel = lookupByKeys(WHOLESALE_BY_API_ID, raw, canonical, bare);
+  const rawBench = lookupByKeys(OFFICIAL_MODEL_BENCHMARKS, raw, canonical, bare);
+  const bench = planModel?.openMarket === false ? null : rawBench;
 
   const curIn = parseUsdPrice(price?.prompt);
   const curOut = parseUsdPrice(price?.completion);
@@ -125,16 +114,19 @@ export function resolvePriceComparison(slug, price, canonicalize = null) {
   let planBestPrompt = null;
   let planBestCompletion = null;
   let planTier = null;
+  let planBaseline = null;
   let planDiscountPct = 0;
 
-  if (bench?.planBest) {
-    planBestPrompt = formatBenchmarkUsd(bench.planBest.in);
-    planBestCompletion = formatBenchmarkUsd(bench.planBest.out);
-    planTier = bench.planBest.tier || 'Builder Plan';
-    if (bench.in != null && bench.in > bench.planBest.in) {
-      planDiscountPct = Math.round(((bench.in - bench.planBest.in) / bench.in) * 100);
-    } else if (Number.isFinite(curOut) && curOut > bench.planBest.out) {
-      planDiscountPct = Math.round(((curOut - bench.planBest.out) / curOut) * 100);
+  if (planModel?.t2) {
+    planBestPrompt = formatBenchmarkUsd(planModel.t2.in);
+    planBestCompletion = formatBenchmarkUsd(planModel.t2.out);
+    planTier = 'Builder Plan';
+    if (bench?.in != null && bench?.out != null) {
+      planBaseline = bench.label || 'Official API';
+      planDiscountPct = calcBlendedSavingsPct(bench.in, bench.out, planModel.t2.in, planModel.t2.out);
+    } else if (planModel.payg?.in != null && planModel.payg?.out != null) {
+      planBaseline = 'Malibu PAYG';
+      planDiscountPct = calcBlendedSavingsPct(planModel.payg.in, planModel.payg.out, planModel.t2.in, planModel.t2.out);
     }
   }
 
@@ -143,10 +135,11 @@ export function resolvePriceComparison(slug, price, canonicalize = null) {
     officialCompletion,
     benchmarkLabel,
     discountPct,
-    planBest: Boolean(bench?.planBest),
+    planBest: Boolean(planModel?.t2),
     planBestPrompt,
     planBestCompletion,
     planTier,
+    planBaseline,
     planDiscountPct,
   };
 }
