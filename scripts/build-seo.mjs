@@ -16,6 +16,7 @@ import sanitizeHtml from 'sanitize-html';
 import {
   buildPricingCatalog,
   escapeHtml,
+  isConsoleRoutable,
   modelPageHref,
   modelPageSlug,
 } from '../src/models-data.mjs';
@@ -444,7 +445,7 @@ export function renderHubModelsTableHtml(catalog) {
   const bodyRows = rows.map((m) => {
     const tierBadge = m.tee
       ? '<span class="seo-status-badge seo-status-badge--tee">Intel TDX / TEE</span>'
-      : (m.source === 'apple_silicon'
+      : (isConsoleRoutable(m)
         ? '<span class="seo-status-badge uhub-badge--free">Free 1M/day</span>'
         : '<span class="seo-status-badge">Uncensored</span>');
     const chatHref = `/console/?model=${encodeURIComponent(m.id)}`;

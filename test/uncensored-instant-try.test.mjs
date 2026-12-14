@@ -585,3 +585,15 @@ test('hub models table never lists offline models under the "online and ready" c
   assert.equal(html.includes('GLM 5.3 Flash Uncensored'), false);
   assert.equal(html.includes('Try &rarr;'), false);
 });
+
+test('hub "Free 1M/day" badge only marks free-pool (Apple Silicon, live, text) models', () => {
+  const html = renderHubModelsTableHtml([
+    { id: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', kind: 'uncensored', source: 'apple_silicon', modality: 'text', status: 'live' },
+    { id: 'pool-image-uncensored', name: 'Pool Image Uncensored', kind: 'uncensored', source: 'apple_silicon', modality: 'image', status: 'live' },
+    { id: 'kimi-k3.1-pro-uncensored', name: 'Kimi K3.1 Pro Uncensored', kind: 'uncensored', source: 'router', modality: 'text', status: 'live' },
+  ]);
+  const rowFor = (name) => html.split('<tr>').find((r) => r.includes(name)) || '';
+  assert.match(rowFor('GLM 5.3 Flash Uncensored'), /Free 1M\/day/);
+  assert.doesNotMatch(rowFor('Pool Image Uncensored'), /Free 1M\/day/);
+  assert.doesNotMatch(rowFor('Kimi K3.1 Pro Uncensored'), /Free 1M\/day/);
+});
