@@ -161,6 +161,7 @@ export function initUncensoredTry({
   const logEl = root.querySelector('#seo-try-log');
   const statusEl = root.querySelector('#seo-try-status');
   const upgradeCtaEl = root.querySelector('#seo-try-upgrade');
+  const continueEl = root.querySelector('#seo-try-continue');
   const keyNoticeEl = root.querySelector('#seo-try-key-notice');
   const keyConsentEl = root.querySelector('#seo-try-key-consent');
   const promptButtons = [...root.querySelectorAll('[data-try-prompt]')];
@@ -168,6 +169,12 @@ export function initUncensoredTry({
   if (!modelEl || !formEl || !inputEl || !sendBtn || !stopBtn || !logEl || !statusEl) {
     return null;
   }
+
+  const syncContinueLink = () => {
+    if (!continueEl) return;
+    const selected = String(modelEl.value || '').trim();
+    continueEl.href = selected ? `/console/?model=${encodeURIComponent(selected)}` : '/console/';
+  };
 
   if ((!modelEl.options || modelEl.options.length === 0) && Array.isArray(catalog) && catalog.length > 0) {
     for (const m of selectDemoPoolModels(catalog)) {
@@ -177,6 +184,8 @@ export function initUncensoredTry({
       modelEl.appendChild(opt);
     }
   }
+  syncContinueLink();
+  modelEl.addEventListener('change', syncContinueLink);
 
   if (root.dataset.demoUnavailable === 'true' || !String(modelEl.value || '').trim()) {
     modelEl.disabled = true;
@@ -257,6 +266,11 @@ export function initUncensoredTry({
 
       if (history.length === 0) {
         logEl.textContent = '';
+      }
+      logEl.hidden = false;
+      syncContinueLink();
+      if (continueEl) {
+        continueEl.hidden = false;
       }
       appendMessageElement(doc, logEl, 'user', prompt);
       assistantBody = appendMessageElement(doc, logEl, 'assistant', '');
@@ -342,4 +356,59 @@ export function initUncensoredTry({
   }
 
   return { runPrompt, history };
+}
+
+/**
+ * Wires the tabbed quickstart snippet switcher and copy button on /uncensored/.
+ */
+export function initHubQuickstart({
+  doc = typeof document !== 'undefined' ? document : null,
+  nav = typeof navigator !== 'undefined' ? navigator : null,
+} = {}) {
+  if (!doc || typeof doc.querySelector !== 'function') return null;
+  const root = doc.querySelector('[data-uhub-tabs]');
+  if (!root || root.dataset.bound === 'true') return null;
+  root.dataset.bound = 'true';
+
+  const tabs = [...root.querySelectorAll('[data-uhub-tab]')];
+  const panels = [...root.querySelectorAll('[data-uhub-panel]')];
+  const copyBtn = root.querySelector('[data-uhub-copy]');
+
+  const selectTab = (tabId) => {
+    for (const btn of tabs) {
+      const active = btn.getAttribute('data-uhub-tab') === tabId;
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    }
+    for (const panel of panels) {
+      panel.hidden = panel.getAttribute('data-uhub-panel') !== tabId;
+    }
+  };
+
+  for (const btn of tabs) {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-uhub-tab');
+      if (id) selectTab(id);
+    });
+  }
+
+  if (copyBtn) {
+    copyBtn.addEventListener('click', async () => {
+      const activePanel = panels.find((p) => !p.hidden) || panels[0];
+      const codeEl = activePanel?.querySelector('code');
+      const text = codeEl?.textContent || '';
+      if (!text || !nav?.clipboard?.writeText) return;
+      try {
+        await nav.clipboard.writeText(text);
+        const orig = copyBtn.textContent;
+        copyBtn.textContent = 'Copied';
+        setTimeout(() => {
+          copyBtn.textContent = orig;
+        }, 1600);
+      } catch {
+        // Ignore clipboard permission errors in restricted browsers.
+      }
+    });
+  }
+
+  return { selectTab };
 }

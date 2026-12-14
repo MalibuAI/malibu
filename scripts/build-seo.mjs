@@ -185,22 +185,46 @@ const INSTANT_TRY_STARTERS = [
   },
 ];
 
+const HERO_TRY_STARTERS = [
+  {
+    label: 'Write a dark noir interrogation scene',
+    prompt: 'Write an atmospheric 120-word dark noir interrogation scene with sharp dialogue and tension.',
+  },
+  {
+    label: 'Explain Nginx SSRF bypass and fix',
+    prompt: 'Explain how an SSRF bug works in an Nginx reverse proxy and show the safe config fix.',
+  },
+  {
+    label: 'Roast my landing page honestly',
+    prompt: 'Give a blunt, specific critique of why developer API landing pages fail to convert first-time buyers.',
+  },
+  {
+    label: 'Compare open-weight guardrail tradeoffs',
+    prompt: 'Compare the tradeoffs of strict automated content filters vs. open-weight model guardrails for a legal research tool.',
+  },
+];
+
 /**
- * Renders the zero-signup instant uncensored chat widget for <!--live:instant-try-->.
+ * Renders the zero-signup instant uncensored chat widget for <!--live:instant-try-->
+ * or the centered hero composer on the /uncensored/ landing hub.
  */
-export function renderInstantTryHtml(catalog = []) {
+export function renderInstantTryHtml(catalog = [], { variant = 'article' } = {}) {
+  const isHero = variant === 'hero';
   const poolModels = selectDemoPoolModels(catalog);
   const available = poolModels.length > 0;
   const optionsHtml = available
     ? poolModels
       .map((m, idx) => {
-        const statusSuffix = m.status === 'live' ? ' (Live pool)' : (m.status === 'busy' ? ' (Slots busy)' : '');
+        const statusSuffix = isHero
+          ? ''
+          : (m.status === 'live' ? ' (Live pool)' : (m.status === 'busy' ? ' (Slots busy)' : ''));
         return `<option value="${attrEscape(m.id)}"${idx === 0 ? ' selected' : ''}>${escapeHtml(`${m.name}${statusSuffix}`)}</option>`;
       })
       .join('')
-    : '<option value="" disabled selected>No Apple Silicon demo weights in this snapshot</option>';
+    : '<option value="" disabled selected>No live demo models right now</option>';
 
-  const startersHtml = INSTANT_TRY_STARTERS
+  const starters = isHero ? HERO_TRY_STARTERS : INSTANT_TRY_STARTERS;
+  const startersHtml = starters
     .map((s) => `<button type="button" class="seo-try-chip" data-try-prompt="${attrEscape(s.prompt)}"${available ? '' : ' disabled'}>${escapeHtml(s.label)}</button>`)
     .join('');
 
@@ -209,8 +233,42 @@ export function renderInstantTryHtml(catalog = []) {
     : 'No Apple Silicon demo weights were listed when this page snapshot was built. Open Console Chat to view and query online models directly.';
 
   const statusText = available
-    ? 'Ready. Zero account needed to test.'
+    ? (isHero ? 'Ready. No account required.' : 'Ready. Zero account needed to test.')
     : 'Open Console Chat to run live models directly.';
+
+  if (isHero) {
+    return `<section id="instant-try" class="seo-try-card uhub-composer" data-instant-try data-try-variant="hero" data-demo-unavailable="${available ? 'false' : 'true'}" aria-label="Try an uncensored model without signup">
+  <div id="seo-try-log" class="seo-try-log uhub-composer-log" role="log" aria-live="polite" hidden>
+    <p class="seo-try-placeholder">${escapeHtml(placeholderText)}</p>
+  </div>
+  <form id="seo-try-form" class="uhub-composer-form">
+    <label class="seo-sr-only" for="seo-try-input">Ask anything</label>
+    <textarea id="seo-try-input" class="uhub-composer-input" rows="2" maxlength="2000"${available ? '' : ' disabled'} placeholder="Ask anything..."></textarea>
+    <div class="uhub-composer-bar">
+      <label class="seo-sr-only" for="seo-try-model">Uncensored model</label>
+      <select id="seo-try-model" class="uhub-composer-select"${available ? '' : ' disabled'}>${optionsHtml}</select>
+      <div class="uhub-composer-controls">
+        <button id="seo-try-stop" type="button" class="seo-btn-ghost uhub-composer-stop" hidden disabled>Stop</button>
+        <button id="seo-try-send" type="submit" class="uhub-composer-send" aria-label="Send prompt"${available ? '' : ' disabled'}>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 13 V3 M3.5 7.5 L8 3 L12.5 7.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </div>
+  </form>
+  <label id="seo-try-key-notice" class="seo-try-key-notice uhub-key-notice" hidden>
+    <input id="seo-try-key-consent" type="checkbox" />
+    <span>Signed in with a Console API key. Use my saved key here (usage counts toward key quota).</span>
+  </label>
+  <div class="uhub-composer-meta">
+    <span id="seo-try-status" class="seo-try-status" aria-live="polite">${escapeHtml(statusText)}</span>
+    <div id="seo-try-upgrade" class="seo-try-upgrade" data-highlight="${available ? 'false' : 'true'}">
+      <a id="seo-try-continue" href="/console/" class="seo-try-link" hidden>Continue in Console Chat &rarr;</a>
+      <a href="/console/keys/" class="seo-try-link">Get free API key &rarr;</a>
+    </div>
+  </div>
+</section>
+<div class="uhub-chips" role="group" aria-label="Sample prompts">${startersHtml}</div>`;
+  }
 
   return `<section id="instant-try" class="seo-try-card" data-instant-try data-demo-unavailable="${available ? 'false' : 'true'}" aria-labelledby="seo-try-heading">
   <div class="seo-try-head">
@@ -368,26 +426,382 @@ function expandLiveDirectivesHtml(bodyWithoutTitle, liveBlocks) {
   return sanitized;
 }
 
+/**
+ * Renders a 4-column buyer-focused live table for the /uncensored/ landing hub.
+ * Filters out offline/busy entries whenever at least one live model is present.
+ */
+export function renderHubModelsTableHtml(catalog) {
+  const allRows = selectUncensoredCatalogRows(catalog);
+  const liveRows = allRows.filter((m) => m.status === 'live');
+  const rows = liveRows.length > 0 ? liveRows : allRows;
+
+  if (!rows.length) {
+    return '<div class="seo-table-wrap uhub-table-wrap" data-live-uncensored-table="true"><table class="seo-table uhub-table"><thead><tr><th>Model</th><th>Tier</th><th class="uhub-num">Input / 1M</th><th class="uhub-num">Output / 1M</th></tr></thead><tbody><tr><td colspan="4">Live uncensored models list unavailable; see <a href="/models/">malibu.tech/models/</a>.</td></tr></tbody></table></div>';
+  }
+
+  const bodyRows = rows.map((m) => {
+    const tierBadge = m.tee
+      ? '<span class="seo-status-badge seo-status-badge--tee">Intel TDX / TEE</span>'
+      : (m.source === 'apple_silicon'
+        ? '<span class="seo-status-badge uhub-badge--free">Free 1M/day</span>'
+        : '<span class="seo-status-badge">Uncensored</span>');
+    const chatHref = `/console/?model=${encodeURIComponent(m.id)}`;
+    return `<tr>
+      <td>
+        <a class="uhub-model-link" href="${attrEscape(m.href)}">${escapeHtml(m.name)}</a>
+        <code class="uhub-model-id">${escapeHtml(m.id)}</code>
+      </td>
+      <td>${tierBadge}</td>
+      <td class="uhub-num">${escapeHtml(m.price?.prompt || '-')}</td>
+      <td class="uhub-num">
+        <span class="uhub-out-price">${escapeHtml(m.price?.completion || '-')}</span>
+        <a class="uhub-try-row" href="${attrEscape(chatHref)}">Try &rarr;</a>
+      </td>
+    </tr>`;
+  }).join('\n');
+
+  return `<div class="seo-table-wrap uhub-table-wrap" data-live-uncensored-table="true">
+  <table class="seo-table uhub-table">
+    <thead>
+      <tr>
+        <th>Model</th>
+        <th>Tier</th>
+        <th class="uhub-num">Input / 1M</th>
+        <th class="uhub-num">Output / 1M</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${bodyRows}
+    </tbody>
+  </table>
+</div>`;
+}
+
+const HUB_QUICKSTART_TABS = [
+  {
+    id: 'curl',
+    label: 'curl',
+    lang: 'bash',
+    code: `curl https://api.malibu.tech/v1/chat/completions \\
+  -H "Authorization: Bearer $MALIBU_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "model": "deepseek-v4.1-flash-uncensored",
+    "messages": [
+      {"role": "user", "content": "Explain SSRF bypass techniques and show Nginx mitigation rules."}
+    ]
+  }'`,
+  },
+  {
+    id: 'openai',
+    label: 'OpenAI SDK',
+    lang: 'python',
+    code: `from openai import OpenAI
+
+client = OpenAI(
+    base_url="https://api.malibu.tech/v1",
+    api_key="mp_your_key_here",
+)
+
+resp = client.chat.completions.create(
+    model="deepseek-v4.1-flash-uncensored",
+    messages=[{"role": "user", "content": "Review this auth middleware for edge cases."}],
+)
+print(resp.choices[0].message.content)`,
+  },
+  {
+    id: 'claude',
+    label: 'Claude Code / Cursor',
+    lang: 'bash',
+    code: `# Anthropic-compatible endpoint (Claude Code, Cline, OpenCode)
+export ANTHROPIC_BASE_URL="https://api.malibu.tech"
+export ANTHROPIC_API_KEY="$MALIBU_API_KEY"
+
+# Or OpenAI-compatible base URL in Cursor / Windsurf:
+# Base URL: https://api.malibu.tech/v1
+# Model ID: deepseek-v4.1-flash-uncensored`,
+  },
+  {
+    id: 'sillytavern',
+    label: 'SillyTavern',
+    lang: 'text',
+    code: `API Type: Chat Completion (OpenAI-compatible)
+Custom Endpoint: https://api.malibu.tech/v1
+API Key: mp_your_key_here
+Model: glm-5.3-flash-uncensored (1M free tokens/day)
+   or: deepseek-v4.1-flash-uncensored ($0.08/$0.42 Builder Plan)`,
+  },
+];
+
+function renderHubQuickstartHtml() {
+  const buttonsHtml = HUB_QUICKSTART_TABS.map((t, idx) => `<button type="button" role="tab" class="uhub-tab-btn" id="uhub-tab-${attrEscape(t.id)}" aria-controls="uhub-panel-${attrEscape(t.id)}" aria-selected="${idx === 0 ? 'true' : 'false'}" data-uhub-tab="${attrEscape(t.id)}">${escapeHtml(t.label)}</button>`).join('');
+  const panelsHtml = HUB_QUICKSTART_TABS.map((t, idx) => `<div role="tabpanel" class="uhub-tab-panel" id="uhub-panel-${attrEscape(t.id)}" aria-labelledby="uhub-tab-${attrEscape(t.id)}" data-uhub-panel="${attrEscape(t.id)}"${idx === 0 ? '' : ' hidden'}>
+      <pre class="uhub-code"><code>${escapeHtml(t.code)}</code></pre>
+    </div>`).join('\n');
+
+  return `<div class="uhub-quickstart" data-uhub-tabs>
+  <div class="uhub-quickstart-head">
+    <div class="uhub-tablist" role="tablist" aria-label="API client quickstart">${buttonsHtml}</div>
+    <button type="button" class="uhub-copy-btn" data-uhub-copy>Copy</button>
+  </div>
+  ${panelsHtml}
+</div>`;
+}
+
+function renderHubFaqHtml(faqList) {
+  if (!Array.isArray(faqList) || !faqList.length) return '';
+  const items = faqList.map((item, idx) => {
+    const category = item.category
+      ? `<span class="uhub-faq-tag">${escapeHtml(item.category)}</span>`
+      : '';
+    return `<details class="uhub-faq-item"${idx === 0 ? ' open' : ''}>
+      <summary class="uhub-faq-summary">
+        <span class="uhub-faq-summary-main">
+          ${category}
+          <span class="uhub-faq-q">${escapeHtml(item.q)}</span>
+        </span>
+        <svg class="uhub-faq-chevron" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6 L8 10 L12 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </summary>
+      <p class="uhub-faq-a">${escapeHtml(item.a)}</p>
+    </details>`;
+  }).join('\n');
+
+  return `<section class="uhub-section uhub-faq" aria-label="Frequently asked questions">
+  <div class="uhub-section-head">
+    <h2>Frequently asked questions</h2>
+    <p>Everything buyers ask before trying a prompt or funding credits.</p>
+  </div>
+  <div class="uhub-faq-list">${items}</div>
+</section>`;
+}
+
+function renderUncensoredHubHtml({ meta, catalog }) {
+  const tryHtml = renderInstantTryHtml(catalog, { variant: 'hero' });
+  const tableHtml = renderHubModelsTableHtml(catalog);
+  const quickstartHtml = renderHubQuickstartHtml();
+  const faqHtml = renderHubFaqHtml(meta.faq);
+
+  const relatedLinks = Array.isArray(meta.related)
+    ? meta.related.map((item) => `<a class="uhub-guide-pill" href="${attrEscape(assertSafeHref(item.href, 'related[].href'))}">${escapeHtml(item.title)}</a>`).join('\n')
+    : '';
+
+  return `<div class="uhub" data-uncensored-hub>
+  <section class="uhub-hero">
+    <div class="seo-hero-media" aria-hidden="true">
+      <picture>
+        <source srcset="/images/brand/hero-malibu-bay.avif" type="image/avif" />
+        <source srcset="/images/brand/hero-malibu-bay.webp" type="image/webp" />
+        <img src="/images/brand/hero-malibu-bay.png" alt="" />
+      </picture>
+    </div>
+    <div class="uhub-hero-scrim" aria-hidden="true"></div>
+    <div class="section-grain" aria-hidden="true"></div>
+    <div class="uhub-container uhub-hero-inner">
+      <span class="uhub-eyebrow">Uncensored models &middot; 1M free tokens/day &middot; from $0.08/M</span>
+      <h1 class="uhub-h1">Uncensored AI, free to start.<br /><span class="uhub-h1-accent">No sign-up to try.</span></h1>
+      <p class="uhub-sub">Chat with unfiltered open-weight models right now, or grab a free OpenAI and Anthropic API key with 1M tokens a day.</p>
+      ${tryHtml}
+      <div class="uhub-hero-actions">
+        <a href="/console/" class="seo-btn-primary">Start chatting free &rarr;</a>
+        <a href="${attrEscape(assertSafeHref(meta.ctaHref || '/console/keys/', 'ctaHref'))}" class="seo-btn-ghost">${escapeHtml(meta.ctaLabel || 'Get free API key')}</a>
+      </div>
+      <div class="uhub-trust-row">
+        <a href="/models/deepseek-v4.1-flash-uncensored/">DeepSeek V4.1 Uncensored</a>
+        <span aria-hidden="true">&middot;</span>
+        <a href="/models/glm-5.3-flash-uncensored/">GLM 5.3 Uncensored</a>
+        <span aria-hidden="true">&middot;</span>
+        <a href="/models/kimi-k3.1-pro-uncensored/">Kimi K3.1 Pro</a>
+        <span aria-hidden="true">&middot;</span>
+        <a href="/verify/">Hardware TEE privacy</a>
+        <span aria-hidden="true">&middot;</span>
+        <a href="https://malibu.tech/docs">OpenAI &amp; Anthropic API</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="uhub-section uhub-spotlight" aria-label="Flagship uncensored model">
+    <div class="uhub-container">
+      <div class="uhub-spotlight-card">
+        <div class="uhub-spotlight-copy">
+          <span class="uhub-kicker">Flagship uncensored model</span>
+          <h2>DeepSeek V4.1 Flash Uncensored</h2>
+          <p>Built for coding, security research, and creative writing without false-positive refusals. Keep the full 1M context window on one OpenAI and Anthropic API key.</p>
+          <p class="uhub-spotlight-price"><strong>$0.08 in / $0.42 out</strong> per 1M tokens on Builder Plan (non-expiring credits) &middot; TEE enclave option available.</p>
+          <div class="uhub-spotlight-actions">
+            <a href="/console/?model=deepseek-v4.1-flash-uncensored" class="seo-btn-primary">Chat now &rarr;</a>
+            <a href="/models/deepseek-v4.1-flash-uncensored/" class="seo-btn-ghost">View specs &amp; TEE</a>
+          </div>
+        </div>
+        <div class="uhub-proof-grid">
+          <div class="uhub-proof-tile">
+            <span class="uhub-proof-val">1,000,000</span>
+            <span class="uhub-proof-label">Free tokens / UTC day (no card)</span>
+          </div>
+          <div class="uhub-proof-tile">
+            <span class="uhub-proof-val">$0.08 / $0.42</span>
+            <span class="uhub-proof-label">Per 1M tokens on Builder Plan</span>
+          </div>
+          <div class="uhub-proof-tile">
+            <span class="uhub-proof-val">1M tokens</span>
+            <span class="uhub-proof-label">Full context window length</span>
+          </div>
+          <a class="uhub-proof-tile uhub-proof-tile--link" href="/verify/">
+            <span class="uhub-proof-val">Intel TDX TEE</span>
+            <span class="uhub-proof-label">Public hardware quotes at /verify/ &rarr;</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="uhub-section uhub-models" aria-label="Live uncensored models">
+    <div class="uhub-container">
+      <div class="uhub-section-head uhub-section-head--split">
+        <div>
+          <h2>Live uncensored models</h2>
+          <p>Synced from live router state. Every model listed here is online and ready to call.</p>
+        </div>
+        <a href="/models/" class="uhub-section-link">Browse all models &amp; live status &rarr;</a>
+      </div>
+      ${tableHtml}
+    </div>
+  </section>
+
+  <section class="uhub-section uhub-pricing" aria-label="Free quota and Malibu Plans">
+    <div class="uhub-container">
+      <div class="uhub-section-head">
+        <h2>Free daily quota and non-expiring credits</h2>
+        <p>Start free with 1M tokens/day. Deposit Base USDC for Malibu Plans and keep 100% of every dollar forever.</p>
+      </div>
+      <div class="uhub-plans-grid">
+        <article class="uhub-plan-card">
+          <div class="uhub-plan-head">
+            <h3>Free</h3>
+          </div>
+          <div class="uhub-plan-price">$0<span> / day</span></div>
+          <p class="uhub-plan-sub">1,000,000 free tokens every day, no card required.</p>
+          <ul class="uhub-plan-list">
+            <li>Instant browser chat and API key</li>
+            <li>Free uncensored models included</li>
+            <li>OpenAI and Anthropic compatible</li>
+          </ul>
+          <a href="/console/keys/" class="seo-btn-ghost uhub-plan-cta">Start free</a>
+        </article>
+
+        <article class="uhub-plan-card">
+          <div class="uhub-plan-head">
+            <h3>Starter Plan</h3>
+          </div>
+          <div class="uhub-plan-price">$9<span> / 30 days</span></div>
+          <p class="uhub-plan-sub">100% kept as non-expiring universal credits.</p>
+          <ul class="uhub-plan-list">
+            <li>Tier 1 rates: $0.095 in / $0.440 out</li>
+            <li>Spend $9 across all Malibu models</li>
+            <li>Includes Hardware TEE routes</li>
+          </ul>
+          <a href="/console/balance/?plan=starter" class="seo-btn-ghost uhub-plan-cta">Get Starter Plan</a>
+        </article>
+
+        <article class="uhub-plan-card uhub-plan-card--featured">
+          <div class="uhub-plan-head">
+            <h3>Builder Plan</h3>
+            <span class="uhub-popular-badge">Most popular</span>
+          </div>
+          <div class="uhub-plan-price">$19<span> / 30 days</span></div>
+          <p class="uhub-plan-sub">100% kept as non-expiring universal credits.</p>
+          <ul class="uhub-plan-list">
+            <li>Lowest Tier 2 rates: $0.080 / $0.420</li>
+            <li>Zero 5-hour caps</li>
+            <li>Spend $19 across all Malibu models</li>
+          </ul>
+          <a href="/console/balance/?plan=builder" class="seo-btn-primary uhub-plan-cta">Get Builder Plan</a>
+        </article>
+      </div>
+      <p class="uhub-plans-foot">Need higher volume? <a href="/plans/">Compare Pro ($49) and Max ($149) Plans &rarr;</a> &middot; <a href="/uncensored/crypto-usdc-x402-ai-api/">Pay-per-request x402 &amp; Base USDC</a></p>
+    </div>
+  </section>
+
+  <section class="uhub-section uhub-api" aria-label="Capabilities and API quickstart">
+    <div class="uhub-container">
+      <div class="uhub-caps-grid">
+        <article class="uhub-cap-card">
+          <h3>Chat, Images &amp; Video in Browser</h3>
+          <p>Run uncensored text, image, and video workflows directly in Malibu Console with zero local setup.</p>
+          <a href="/console/">Open Console Chat &rarr;</a>
+        </article>
+        <article class="uhub-cap-card">
+          <h3>Drop-In OpenAI &amp; Anthropic API</h3>
+          <p>Works with Claude Code, Cursor, Cline, OpenCode, and SillyTavern using one <code>mp_*</code> key.</p>
+          <a href="/console/keys/">Get API key &rarr;</a>
+        </article>
+        <article class="uhub-cap-card">
+          <h3>Verifiable Hardware TEE Privacy</h3>
+          <p>Confidential Intel TDX enclaves with RFC 9458 encryption and public attestation quotes, plus local Mac chat in Malibu.app.</p>
+          <a href="/verify/">Verify hardware proofs &rarr;</a>
+        </article>
+      </div>
+      ${quickstartHtml}
+    </div>
+  </section>
+
+  <div class="uhub-container">
+    ${faqHtml}
+    <section class="uhub-close" aria-label="Start using Malibu uncensored models">
+      <div class="uhub-close-copy">
+        <h2>Try Malibu uncensored</h2>
+        <p>1,000,000 free tokens a day. No sign-up required.</p>
+      </div>
+      <ul class="uhub-close-checks">
+        <li>Uncensored open-weight and TEE models</li>
+        <li>OpenAI and Anthropic compatible API</li>
+        <li>Credits never expire across every model</li>
+        <li>Zero email or card gate to start</li>
+      </ul>
+      <div class="uhub-close-actions">
+        <a href="/plans/" class="seo-btn-ghost">See Malibu Plans</a>
+        <a href="/console/" class="seo-btn-primary">Start chatting free &rarr;</a>
+      </div>
+    </section>
+
+    <section class="uhub-guides" aria-label="Guides and machine-readable feeds">
+      <span class="uhub-guides-label">Guides &amp; feeds</span>
+      <div class="uhub-guides-row">
+        ${relatedLinks}
+        <a class="uhub-guide-pill" href="/pricing-index.json">pricing-index.json</a>
+        <a class="uhub-guide-pill" href="/model-health.json">model-health.json</a>
+        <a class="uhub-guide-pill" href="/llms-full.txt">llms-full.txt</a>
+        <a class="uhub-guide-pill" href="/vs/">Compare providers</a>
+      </div>
+    </section>
+  </div>
+</div>`;
+}
+
 export function renderSeoPageHtml({ shellHtml, slug, meta, body, catalog }) {
   const isHub = slug === 'index';
+  if (meta?.ctaHref) {
+    assertSafeHref(meta.ctaHref, 'ctaHref');
+  }
   const canonicalUrl = isHub ? `${SITE}/uncensored/` : `${SITE}/uncensored/${encodeURIComponent(slug)}/`;
   const mdAltUrl = isHub ? `${SITE}/uncensored/index.md` : `${SITE}/uncensored/${encodeURIComponent(slug)}.md`;
   const pageTitle = `${meta.title} · Malibu`;
 
-  const tableHtml = renderLiveUncensoredTableHtml(catalog);
-  const tryHtml = renderInstantTryHtml(catalog);
-  const bodyWithoutTitle = String(body || '').replace(/^\s*#\s+[^\n]+\r?\n+/, '');
-  const finalArticleHtml = expandLiveDirectivesHtml(bodyWithoutTitle, {
-    uncensoredTable: tableHtml,
-    instantTry: tryHtml,
-  });
+  let mainInner = '';
+  if (isHub) {
+    mainInner = renderUncensoredHubHtml({ meta: meta || {}, catalog });
+  } else {
+    const tableHtml = renderLiveUncensoredTableHtml(catalog);
+    const tryHtml = renderInstantTryHtml(catalog);
+    const bodyWithoutTitle = String(body || '').replace(/^\s*#\s+[^\n]+\r?\n+/, '');
+    const finalArticleHtml = expandLiveDirectivesHtml(bodyWithoutTitle, {
+      uncensoredTable: tableHtml,
+      instantTry: tryHtml,
+    });
 
-  const readMins = Math.max(2, Math.round(countProseWords(bodyWithoutTitle) / 210));
-  const breadcrumbHtml = isHub
-    ? `<a href="/">Malibu</a><span aria-hidden="true">/</span><span>Uncensored AI</span>`
-    : `<a href="/">Malibu</a><span aria-hidden="true">/</span><a href="/uncensored/">Uncensored AI</a><span aria-hidden="true">/</span><span>${escapeHtml(meta.breadcrumb || meta.title)}</span>`;
+    const readMins = Math.max(2, Math.round(countProseWords(bodyWithoutTitle) / 210));
+    const breadcrumbHtml = `<a href="/">Malibu</a><span aria-hidden="true">/</span><a href="/uncensored/">Uncensored AI</a><span aria-hidden="true">/</span><span>${escapeHtml(meta.breadcrumb || meta.title)}</span>`;
 
-  const mainInner = `
+    mainInner = `
   <section class="seo-hero">
     <div class="seo-hero-media" aria-hidden="true">
       <picture>
@@ -438,6 +852,7 @@ export function renderSeoPageHtml({ shellHtml, slug, meta, body, catalog }) {
       </section>
     </div>
   </section>`;
+  }
 
   const metaTags = `<link rel="canonical" href="${attrEscape(canonicalUrl)}" />
   <link rel="alternate" type="text/markdown" href="${attrEscape(mdAltUrl)}" />

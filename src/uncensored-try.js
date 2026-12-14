@@ -1,11 +1,18 @@
 const boot = async () => {
-  if (typeof document === 'undefined' || !document.querySelector('[data-instant-try]')) {
+  if (typeof document === 'undefined') return null;
+  const hasTry = Boolean(document.querySelector('[data-instant-try]'));
+  const hasTabs = Boolean(document.querySelector('[data-uhub-tabs]'));
+  if (!hasTry && !hasTabs) {
     return null;
   }
-  const [{ authMode, chatStream, loadKey }, { initUncensoredTry }] = await Promise.all([
+  const [{ authMode, chatStream, loadKey }, { initHubQuickstart, initUncensoredTry }] = await Promise.all([
     import('../console/api.js'),
     import('./uncensored-try-helpers.mjs'),
   ]);
+  if (hasTabs) {
+    initHubQuickstart();
+  }
+  if (!hasTry) return null;
   return initUncensoredTry({
     streamFn: chatStream,
     getAuthMode: authMode,

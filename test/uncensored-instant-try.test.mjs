@@ -6,12 +6,15 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+  renderHubModelsTableHtml,
   renderInstantTryHtml,
+  renderSeoPageHtml,
   compileSeoPages,
 } from '../scripts/build-seo.mjs';
 import {
   classifyTryError,
   formatTryMetrics,
+  initHubQuickstart,
   initUncensoredTry,
   selectDemoPoolModels,
 } from '../src/uncensored-try-helpers.mjs';
@@ -403,4 +406,142 @@ test('initUncensoredTry stays lazy on load, blocks silent API key spend without 
   assert.equal(domQuota.upgradeEl.dataset.highlight, 'true');
   assert.equal(domQuota.statusEl.dataset.state, 'error');
   assert.doesNotMatch(domQuota.statusEl.textContent, /internal\.host/);
+});
+
+test('/uncensored/ hub renders conversion funnel while sub-guides keep article layout, and hero log unhides on submit', async () => {
+  const shellHtml = readFileSync(join(ROOT, 'uncensored', 'shell', 'index.html'), 'utf8');
+  const catalog = [
+    {
+      id: 'glm-5.3-flash-uncensored',
+      name: 'GLM 5.3 Flash Uncensored',
+      kind: 'uncensored',
+      source: 'apple_silicon',
+      status: 'live',
+      tee: false,
+      price: { prompt: '$0.096', completion: '$0.32' },
+    },
+    {
+      id: 'deepseek-v4.1-flash-uncensored-tee',
+      name: 'DeepSeek V4.1 Flash Uncensored TEE',
+      kind: 'uncensored',
+      source: 'router',
+      status: 'live',
+      tee: true,
+      price: { prompt: '$0.29', completion: '$1.19' },
+    },
+    {
+      id: 'busy-pool-model',
+      name: 'Busy Pool Model',
+      kind: 'uncensored',
+      source: 'apple_silicon',
+      status: 'busy',
+      tee: false,
+      price: { prompt: '$0.10', completion: '$0.30' },
+    },
+    {
+      id: 'offline-pool-model',
+      name: 'Offline Pool Model',
+      kind: 'uncensored',
+      source: 'apple_silicon',
+      status: 'off',
+      tee: false,
+      price: { prompt: '$0.10', completion: '$0.30' },
+    },
+  ];
+
+  // Hub table filters out busy and off rows when live rows exist
+  const hubTable = renderHubModelsTableHtml(catalog);
+  assert.match(hubTable, /data-live-uncensored-table="true"/);
+  assert.match(hubTable, /GLM 5\.3 Flash Uncensored/);
+  assert.match(hubTable, /DeepSeek V4\.1 Flash Uncensored TEE/);
+  assert.doesNotMatch(hubTable, /Busy Pool Model|Offline Pool Model/);
+
+  const hubHtml = renderSeoPageHtml({
+    shellHtml,
+    slug: 'index',
+    meta: {
+      title: 'Uncensored AI Models & Developer API',
+      description: 'Compare uncensored AI models on Malibu.',
+      directAnswer: 'Direct answer text.',
+      updated: '2026-12-14',
+      faq: [
+        { category: 'Models', q: 'Which models are live?', a: 'DeepSeek and GLM.' },
+        { category: 'Pricing', q: 'How do credits work?', a: 'Credits never expire.' },
+      ],
+      related: [{ href: '/uncensored/what-is-uncensored-ai/', title: 'What Is Uncensored AI?' }],
+    },
+    body: '# Hub\n\nBody',
+    catalog,
+  });
+
+  assert.match(hubHtml, /data-uncensored-hub/);
+  assert.match(hubHtml, /id="instant-try"[^>]*data-try-variant="hero"/);
+  assert.match(hubHtml, /id="seo-try-log"[^>]*hidden/);
+  assert.match(hubHtml, /id="seo-try-continue"[^>]*hidden/);
+  assert.match(hubHtml, /href="\/console\/balance\/\?plan=starter"/);
+  assert.match(hubHtml, /href="\/console\/balance\/\?plan=builder"/);
+  assert.match(hubHtml, /<details class="uhub-faq-item"/);
+  assert.match(hubHtml, /data-uhub-tabs/);
+  assert.doesNotMatch(hubHtml, /class="seo-direct-answer"/);
+
+  // Sub-guides preserve article layout
+  const subHtml = renderSeoPageHtml({
+    shellHtml,
+    slug: 'what-is-uncensored-ai',
+    meta: {
+      title: 'What Is Uncensored AI?',
+      description: 'Guide to uncensored models.',
+      directAnswer: 'Uncensored models remove arbitrary refusals.',
+      updated: '2026-12-14',
+      breadcrumb: 'What Is Uncensored AI',
+    },
+    body: '# What Is Uncensored AI?\n\nDetailed technical guide body.\n',
+    catalog,
+  });
+  assert.doesNotMatch(subHtml, /data-uncensored-hub/);
+  assert.match(subHtml, /class="seo-direct-answer"/);
+  assert.match(subHtml, /class="seo-article"/);
+
+  // Hero progressive disclosure unhides #seo-try-log and #seo-try-continue on submit
+  const dom = makeFakeDom();
+  dom.logEl.hidden = true;
+  const continueEl = makeElement('a', { id: 'seo-try-continue', href: '/console/' });
+  continueEl.hidden = true;
+  const origQuery = dom.root.querySelector.bind(dom.root);
+  dom.root.querySelector = (sel) => (sel === '#seo-try-continue' ? continueEl : origQuery(sel));
+
+  initUncensoredTry({
+    doc: dom.doc,
+    getAuthMode: () => 'anonymous',
+    loadApiKey: () => '',
+    streamFn: async function* () {
+      yield { type: 'done', content: 'Ready.' };
+    },
+  });
+  assert.equal(continueEl.href, '/console/?model=glm-5.3-flash-uncensored');
+  dom.inputEl.value = 'Test hero disclosure';
+  dom.formEl.dispatchEvent({ type: 'submit', preventDefault() {} });
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(dom.logEl.hidden, false);
+  assert.equal(continueEl.hidden, false);
+
+  // Quickstart tab switcher toggles aria-selected and hidden panels
+  const tabCurl = makeElement('button', { 'data-uhub-tab': 'curl', 'aria-selected': 'true' });
+  const tabSdk = makeElement('button', { 'data-uhub-tab': 'openai', 'aria-selected': 'false' });
+  tabCurl.setAttribute = (k, v) => { tabCurl.attrs[k] = v; };
+  tabSdk.setAttribute = (k, v) => { tabSdk.attrs[k] = v; };
+  const panelCurl = makeElement('div', { 'data-uhub-panel': 'curl' });
+  const panelSdk = makeElement('div', { 'data-uhub-panel': 'openai' });
+  panelSdk.hidden = true;
+  const tabsRoot = {
+    dataset: {},
+    querySelector: () => null,
+    querySelectorAll: (sel) => (sel === '[data-uhub-tab]' ? [tabCurl, tabSdk] : (sel === '[data-uhub-panel]' ? [panelCurl, panelSdk] : [])),
+  };
+  initHubQuickstart({ doc: { querySelector: (sel) => (sel === '[data-uhub-tabs]' ? tabsRoot : null) } });
+  tabSdk.dispatchEvent({ type: 'click' });
+  assert.equal(tabSdk.getAttribute('aria-selected'), 'true');
+  assert.equal(tabCurl.getAttribute('aria-selected'), 'false');
+  assert.equal(panelCurl.hidden, true);
+  assert.equal(panelSdk.hidden, false);
 });
