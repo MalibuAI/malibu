@@ -38,6 +38,7 @@ export const ERROR_COPY = Object.freeze({
   provider_probe_failed: 'The provider did not return a valid completion for this model.',
   github_identity_required: 'Seller onboarding needs a GitHub sign-in. Sign in with GitHub, then try again.',
   seller_console_auth_required: 'Seller onboarding needs a GitHub sign-in. Wallet sessions, prepaid-only keys and budgeted sub-keys cannot manage seller offers.',
+  missing_bearer_token: 'Your sign-in has expired. Sign in with GitHub again to continue.',
   seller_management_key_forbidden: 'This key cannot manage seller offers. Sign in with GitHub and use your main Console session.',
   seller_probe_rate_limited: 'Too many key checks in the last minute. Wait a minute, then try again.',
   min_payout_not_met: 'Withdrawals start at $1.00 USDC available.',

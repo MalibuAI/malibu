@@ -368,6 +368,7 @@ export function mount(root, { openSignIn, toast }) {
     healthLog: [],
     showHealthLog: false,
     withdrawStatus: '',
+    withdrawing: false,
     withdrawErrorCode: '',
     payoutsNotOpen: false,
     showRemoveModal: false,
@@ -669,8 +670,13 @@ export function mount(root, { openSignIn, toast }) {
   }
 
   async function triggerWithdraw() {
-    Object.assign(state, { withdrawStatus: 'Sending your USDC withdrawal…', withdrawErrorCode: '', payoutsNotOpen: false });
+    if (state.withdrawing) return;
+    Object.assign(state, { withdrawing: true, withdrawStatus: 'Sending your USDC withdrawal…', withdrawErrorCode: '', payoutsNotOpen: false });
     render();
+    try { await sendWithdraw(); } finally { state.withdrawing = false; if (!destroyed) render(); }
+  }
+
+  async function sendWithdraw() {
     if (state.previewMode) {
       await new Promise((r) => setTimeout(r, 400));
       if (destroyed) return;
@@ -738,7 +744,7 @@ export function mount(root, { openSignIn, toast }) {
           ${soundButton()}
         </div>
         <div class="earn-timer-val earn-mono" data-earn-timer aria-live="off">${esc(timerText)}</div>
-        <p class="earn-timer-caption">${state.step === 7 && state.liveInText ? 'Your time to go live' : 'Most sellers are live within 5:00'}</p>
+        <p class="earn-timer-caption">${state.step === 7 && state.liveInText ? 'Your time to go live' : 'Time since you started'}</p>
         <div class="earn-timer-bar" aria-hidden="true"><span data-earn-timer-bar style="width:${pct.toFixed(1)}%"></span></div>
         <ol class="earn-steps">
           ${STEPS.map((label, i) => {
@@ -824,7 +830,7 @@ export function mount(root, { openSignIn, toast }) {
     const blocked = locked || atOfferLimit || !state.declarationChecked;
     return `
       <h2 class="earn-h2">Add your key</h2>
-      <p class="earn-body">Pick a lab or a surplus-quota source. Malibu sends one small check request per model, then stores your key encrypted.</p>
+      <p class="earn-body">Pick a lab or a surplus-quota source. Malibu sends one small check request per model, then stores your key encrypted (AES-256-GCM).</p>
       ${renderErrorBox(state.authErrorCode, state.authErrorMessage)}
       ${atOfferLimit ? renderErrorBox('', `You have ${MAX_ACTIVE_OFFERS} offers, the most one account can list. Remove one before adding another.`) : ''}
       <form data-form="discover" novalidate>
@@ -903,14 +909,14 @@ export function mount(root, { openSignIn, toast }) {
         </button>
         <button type="button" class="earn-mode-card ${custom ? 'is-selected' : ''}" data-pricing-mode="cost_multiplier" role="radio" aria-checked="${custom}">
           <strong>Custom discount</strong>
-          <span>Set your rate from ${minPct}% to ${maxPct}% of the buyer price. Lower rates are routed first, so quota that resets daily sells sooner.</span>
+          <span>Set your rate from ${minPct}% to ${maxPct}% of the buyer price. A lower rate makes your offer cheaper than other sellers of the same model.</span>
         </button>
       </div>
       ${custom ? `
         <div class="earn-field">
           <label class="earn-label" for="earn-share">Your rate: <span class="earn-mono" data-share-label>${sharePct}%</span> of the buyer price</label>
           <input id="earn-share" type="range" class="earn-range" min="${minPct}" max="${maxPct}" step="1" data-input="share-pct" value="${sharePct}" aria-valuetext="${sharePct}% of the buyer price" />
-          <div class="earn-help" style="display:flex;justify-content:space-between;max-width:420px;"><span>${minPct}%: routed first</span><span>${maxPct}%: highest rate</span></div>
+          <div class="earn-help" style="display:flex;justify-content:space-between;max-width:420px;"><span>${minPct}%: lowest price</span><span>${maxPct}%: highest rate</span></div>
         </div>` : ''}
       <div class="earn-table-wrap">
         <table class="earn-table">
@@ -1087,7 +1093,7 @@ export function mount(root, { openSignIn, toast }) {
         ${state.payoutsNotOpen
           ? renderNotice('Payouts are not switched on yet', 'Your earnings keep accruing and are safe. Withdraw here as soon as payouts open.')
           : `<div class="earn-row">
-              <button type="button" class="earn-btn" data-action="withdraw" aria-disabled="${!withdrawable}">Withdraw USDC</button>
+              <button type="button" class="earn-btn" data-action="withdraw" aria-disabled="${!withdrawable || state.withdrawing}">${state.withdrawing ? 'Sending…' : 'Withdraw USDC'}</button>
               ${!withdrawable ? `<span class="earn-reason">Withdrawals start at ${formatUSD(minW)} available.</span>` : ''}
             </div>`}
         ${state.withdrawErrorCode
@@ -1453,7 +1459,8 @@ export function mount(root, { openSignIn, toast }) {
     } else if (t.matches('[data-input="declaration"]')) {
       // Update in place so a typed key is not wiped by a re-render.
       state.declarationChecked = t.checked;
-      root.querySelector('[data-btn="discover"]')?.setAttribute('aria-disabled', String(!t.checked));
+      const blocked = !t.checked || state.discoverState === 'checking' || state.offers.length >= MAX_ACTIVE_OFFERS;
+      root.querySelector('[data-btn="discover"]')?.setAttribute('aria-disabled', String(blocked));
       const reason = root.querySelector('[data-reason="declaration"]');
       if (reason) reason.hidden = t.checked;
     } else if (t.matches('[data-input="cap"]')) {
@@ -1485,7 +1492,7 @@ export function mount(root, { openSignIn, toast }) {
     const form = e.target.closest('[data-form="discover"]');
     if (!form) return;
     e.preventDefault();
-    if (!state.declarationChecked || state.discoverState === 'checking') return;
+    if (!state.declarationChecked || state.discoverState === 'checking' || state.offers.length >= MAX_ACTIVE_OFFERS) return;
     const inp = form.querySelector('#earn-api-key');
     const rawKey = inp ? inp.value : '';
     // Canary safety: clear the key from the DOM the moment it is submitted.

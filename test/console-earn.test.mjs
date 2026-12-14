@@ -79,7 +79,7 @@ test('every SPEC-056 seller error code has plain copy', () => {
 });
 
 test('auth error codes get the GitHub sign-in treatment', () => {
-  for (const code of ['github_identity_required', 'seller_console_auth_required', 'seller_management_key_forbidden']) {
+  for (const code of ['github_identity_required', 'seller_console_auth_required', 'seller_management_key_forbidden', 'missing_bearer_token']) {
     assert.equal(isAuthErrorCode(code), true, code);
     assert.match(errorMessage(code), /GitHub/);
   }
