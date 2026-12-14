@@ -8,6 +8,7 @@ import {
   renderHomeModelRows,
   renderModelCards,
   renderPricingTable,
+  unifiedModelMatchesFilter,
 } from '../src/models-data.mjs';
 import { buildModelFaqs, renderModelPageHtml } from '../scripts/build-seo-models.mjs';
 import { WHOLESALE_MODELS } from '../src/plans-data.mjs';
@@ -196,16 +197,20 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
 
   const homeRouterJs = read('src/home-router.mjs');
   assert.match(homeRouterJs, /if \(typeof document !== 'undefined' && document\.querySelector\('\[data-app-tour\]'\)\) \{\s*initAppTour\(\);\s*\}/);
-  // Confirm zero remaining references to removed /#app-tour or /#host anchors across public HTML/docs/blog/console/src.
-  const scanRoots = ['index.html', 'host', 'models', 'plans', 'vs', 'docs', 'blog', 'console', 'src'];
+  // Confirm zero remaining references to removed /#app-tour or /#host anchors across public HTML/docs/blog/console/content/src.
+  const scanRoots = ['index.html', 'host', 'models', 'plans', 'vs', 'docs', 'blog', 'console', 'content', 'public', 'src'];
   const collectFiles = (entry) => {
     const abs = join(ROOT, entry);
     const st = statSync(abs);
-    if (st.isFile()) return /\.(html|mdx?|js|mjs)$/i.test(entry) ? [entry] : [];
+    if (st.isFile()) return /\.(html|mdx?|js|mjs|xml|txt|json)$/i.test(entry) ? [entry] : [];
     return readdirSync(abs).flatMap((child) => collectFiles(join(entry, child)));
   };
   for (const rel of scanRoots.flatMap(collectFiles)) {
-    assert.doesNotMatch(read(rel), /\/#app-tour|\/#host|href="#(?:app-tour|host)"/i, `Stale anchor in ${rel}`);
+    assert.doesNotMatch(
+      read(rel),
+      /https?:\/\/malibu\.tech\/#(?:app-tour|host)|\/#app-tour|\/#host|href="#(?:app-tour|host)"/i,
+      `Stale anchor in ${rel}`,
+    );
   }
 
   const modelsHtml = read('models/index.html');
@@ -256,6 +261,8 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   const outOffPct = Math.round(((flashBench.out - flashPlan.t2.out) / flashBench.out) * 100);
   assert.ok(modelsHtml.includes(`Up to ${flashCmp.discountPct}% off official`));
   assert.ok(modelsHtml.includes(`$${flashPlan.t2.in.toFixed(3)}/$${flashPlan.t2.out.toFixed(3)} (-${inOffPct}% in / -${outOffPct}% out vs official)`));
+  assert.ok(indexHtml.includes(`$${flashPlan.t2.in.toFixed(3)}/$${flashPlan.t2.out.toFixed(3)} (-${inOffPct}% in / -${outOffPct}% out vs official)`));
+  assert.ok(indexHtml.includes(`up to -${inOffPct}% input`));
 
   // Verify SEO model page rendering guards against NaN and keeps -tee SKUs isolated.
   const shell = read('models/detail/index.html');
@@ -319,6 +326,32 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
     .match(/<article[^>]*data-model-slug="qwen-4-35b-uncensored"[\s\S]*?<\/article>/)?.[0] || '';
   assert.match(qwenCard, /-54% on Plans \(vs Malibu PAYG\)/);
   assert.doesNotMatch(qwenCard, /undefined|pricing-price-orig/);
+
+  // -tee SKUs never inherit base-model reference prices, Plan pills, or the discounted filter.
+  const teeRouterStats = {
+    models: [{ id: 'deepseek/deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek V4.1 Flash Uncensored TEE', uncensored: true, tee: true, modality: 'text' }],
+  };
+  const teeRateCard = {
+    usd_per_million_credits: 1,
+    rows: { 'deepseek/deepseek-v4.1-flash-uncensored-tee': { prompt_rate_per_mtok: 450000, completion_rate_per_mtok: 1790000 } },
+  };
+  const teeHomeRow = renderHomeModelRows({ models: [] }, teeRateCard, teeRouterStats)
+    .match(/<tr[^>]*data-model-slug="deepseek-v4\.1-flash-uncensored-tee"[\s\S]*?<\/tr>/)?.[0] || '';
+  const teeTableRow = renderPricingTable({ models: [] }, teeRateCard, teeRouterStats)
+    .match(/<tr[^>]*data-model-slug="deepseek-v4\.1-flash-uncensored-tee"[\s\S]*?<\/tr>/)?.[0] || '';
+  const teeCardHtml = renderModelCards({ models: [] }, teeRateCard, teeRouterStats)
+    .match(/<article[^>]*data-model-slug="deepseek-v4\.1-flash-uncensored-tee"[\s\S]*?<\/article>/)?.[0] || '';
+  for (const snippet of [teeHomeRow, teeTableRow, teeCardHtml]) {
+    assert.ok(snippet.length > 0);
+    assert.doesNotMatch(snippet, /pricing-price-orig|pricing-discount-pill|pricing-plan-pill|on Plans/);
+  }
+  assert.equal(
+    unifiedModelMatchesFilter(
+      { id: 'deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek V4.1 Flash Uncensored TEE', source: 'router', kind: 'uncensored', tee: true, modality: 'text', status: 'live', price: { prompt: '$0.45', completion: '$1.79' } },
+      'discounted',
+    ),
+    false,
+  );
 });
 
 test('all modified public and console files stay free of em/en dashes, Wholesale Pass, forbidden suppliers, and internal leaks', () => {
