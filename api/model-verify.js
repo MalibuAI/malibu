@@ -23,9 +23,21 @@ async function fetchJsonBounded(url, timeoutMs = 4500) {
   if (res.status !== 200) throw new Error(`HTTP ${res.status}`);
   const len = Number(res.headers.get('content-length') || 0);
   if (len > MAX_BYTES) throw new Error('body too large');
-  const text = await res.text();
-  if (text.length > MAX_BYTES) throw new Error('body too large');
-  return JSON.parse(text);
+  // Stream with a byte cap: Content-Length may be absent.
+  const reader = res.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_BYTES) {
+      try { await reader.cancel(); } catch {}
+      throw new Error('body too large');
+    }
+    chunks.push(value);
+  }
+  return JSON.parse(Buffer.concat(chunks.map((c) => Buffer.from(c))).toString('utf8'));
 }
 
 function privateForbiddenTerms() {
@@ -36,12 +48,13 @@ function privateForbiddenTerms() {
 }
 
 /** First source that yields a bundle passing validation, or null. */
-async function loadVerifiedBundle({ fetchJson = fetchJsonBounded, sanitize, excludedRe, forbidden }) {
+async function loadVerifiedBundle({ fetchJson, sanitize, excludedRe, forbidden, timeoutMs = 4500 }) {
+  const get = fetchJson || ((url) => fetchJsonBounded(url, timeoutMs));
   for (const src of SOURCES) {
     try {
-      const raw = src.pick(await fetchJson(src.url));
+      const raw = src.pick(await get(src.url));
       if (!raw) continue;
-      return { bundle: sanitize(raw, { excludedRe, forbidden }), source: src.name };
+      return { bundle: await sanitize(raw, { excludedRe, forbidden }), source: src.name };
     } catch (err) {
       console.warn(`[api/model-verify] ${src.name} rejected: ${err && err.message}`);
     }

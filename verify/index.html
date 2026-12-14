@@ -120,7 +120,7 @@
       </div>
     </div>
     <p class="verify-summary">
-      Malibu probes every model route on a schedule and checks that the weights answering are the model on the label (KBF, a behavioral fingerprint), that no hidden prompt is added to your tokens, that streams and tool calls arrive intact, and that billed completion tokens match what was returned. Each result is a receipt signed with Ed25519 over the RFC 8785 canonical JSON payload. Your browser recomputes each payload&rsquo;s SHA-256 and checks every signature with Web Crypto. Receipts name the model and a salted route fingerprint, never the supplier. Link to one model with <code>malibu.tech/verify/#&lt;model&gt;</code>.
+      Malibu probes every model route on a schedule and checks that the weights answering are the model on the label (KBF, a behavioral fingerprint), that no hidden prompt is added to your tokens, that streams and tool calls arrive intact, and that billed completion tokens match what was returned. Each result is a receipt signed with Ed25519 by Malibu&rsquo;s routing relay (not inside the enclave above) over the RFC 8785 canonical JSON payload. Your browser recomputes each payload&rsquo;s SHA-256, checks every signature with Web Crypto, and only marks a receipt verified when its signer matches the key pinned in this page&rsquo;s source. Receipts name the model and a salted route fingerprint, never the supplier. Link to one model with <code>malibu.tech/verify/#&lt;model&gt;</code>.
     </p>
     <div id="kbf-signer" class="verify-kv-grid"></div>
     <label class="kbf-filter-label" for="kbf-filter">Find a model</label>

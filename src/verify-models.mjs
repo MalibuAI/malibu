@@ -3,7 +3,7 @@
 import {
   normalizeSlug,
   verifyUrlFor,
-  verifyReceipt,
+  checkBundle,
   supportsEd25519,
   receiptChips,
   serviceSummary,
@@ -18,6 +18,7 @@ const REASON_TEXT = {
   signature_invalid: 'signature does not verify',
   ed25519_unsupported: 'this browser cannot check Ed25519 signatures',
   webcrypto_unavailable: 'Web Crypto is unavailable here',
+  issued_at_mismatch: 'issued_at does not match the payload',
 };
 
 function el(tag, className, text) {
@@ -70,14 +71,23 @@ function checkGrid(payload) {
   return grid;
 }
 
-function receiptBlock(receipt, sig, slug) {
+function receiptBlock(receipt, sig, pinned, slug) {
   const wrap = el('div', 'kbf-receipt');
   const p = receipt.payload || {};
   const head = el('div', 'kbf-receipt-head');
-  const sigText = sig?.valid
-    ? 'Cryptographically Verified (Ed25519)'
-    : `Signature not verified: ${REASON_TEXT[sig?.reason] || sig?.reason || 'pending'}`;
-  head.appendChild(el('span', `verify-badge ${sig?.valid ? 'is-pass' : sig?.reason === 'ed25519_unsupported' ? 'is-warn' : 'is-fail'}`, sigText));
+  let sigText;
+  let sigCls;
+  if (sig?.valid && pinned) {
+    sigText = 'Cryptographically Verified (Ed25519)';
+    sigCls = 'is-pass';
+  } else if (sig?.valid) {
+    sigText = 'Valid signature, signer not pinned';
+    sigCls = 'is-warn';
+  } else {
+    sigText = `Signature not verified: ${REASON_TEXT[sig?.reason] || sig?.reason || 'pending'}`;
+    sigCls = sig?.reason === 'ed25519_unsupported' ? 'is-warn' : 'is-fail';
+  }
+  head.appendChild(el('span', `verify-badge ${sigCls}`, sigText));
   head.appendChild(el('span', `verify-badge ${p.verdict === 'PASS' ? 'is-pass' : 'is-fail'}`, `Verdict ${p.verdict || 'UNKNOWN'}`));
   wrap.appendChild(head);
   wrap.appendChild(checkGrid(p));
@@ -104,18 +114,18 @@ function receiptBlock(receipt, sig, slug) {
   return wrap;
 }
 
-function serviceCard(svc, sigById, now) {
-  const summary = serviceSummary(svc, now);
+function serviceCard(svc, check, now) {
+  const summary = serviceSummary(svc, { now, genuine: check.genuine });
   const card = el('details', 'kbf-card');
-  card.id = svc.service_slug;
+  // No element id: a model slug must never shadow a page id. #<slug> links
+  // resolve through data-slug in focusFromHash.
   card.dataset.slug = svc.service_slug;
 
   const head = el('summary', 'kbf-card-head');
   head.appendChild(el('span', 'kbf-card-name', svc.service_slug));
   const right = el('span', 'kbf-card-right');
   if (summary.checkedAt) right.appendChild(el('span', 'verify-meta', `Checked ${formatUtc(summary.checkedAt)}`));
-  const sigs = svc.receipts.map((r) => sigById.get(r.receipt_id));
-  if (sigs.length && sigs.every((s) => s?.valid)) right.appendChild(el('span', 'verify-badge is-pass', 'Ed25519 OK'));
+  if (svc.receipts.length && svc.receipts.every(check.genuine)) right.appendChild(el('span', 'verify-badge is-pass', 'Ed25519 OK'));
   right.appendChild(el('span', `verify-badge ${TONE_CLASS[summary.tone]}`, summary.label));
   head.appendChild(right);
   card.appendChild(head);
@@ -127,7 +137,7 @@ function serviceCard(svc, sigById, now) {
     body.appendChild(el('div', 'verify-empty', 'No live signed receipt for this model yet.'));
   }
   for (const r of [...svc.receipts].sort((a, b) => b.issued_at - a.issued_at)) {
-    body.appendChild(receiptBlock(r, sigById.get(r.receipt_id), svc.service_slug));
+    body.appendChild(receiptBlock(r, check.result(r), check.pinned, svc.service_slug));
   }
   card.appendChild(body);
   return card;
@@ -136,7 +146,12 @@ function serviceCard(svc, sigById, now) {
 const STATUS_ORDER = { VERIFIED: 0, DEGRADED: 1, QUARANTINED: 2, UNVERIFIED: 3 };
 
 function focusFromHash({ smooth = true } = {}) {
-  const slug = normalizeSlug(decodeURIComponent(location.hash.slice(1)));
+  let slug = '';
+  try {
+    slug = normalizeSlug(decodeURIComponent(location.hash.slice(1)));
+  } catch {
+    return;
+  }
   if (!slug) return;
   const card = document.querySelector(`.kbf-card[data-slug="${CSS.escape(slug)}"]`);
   if (!card) return;
@@ -215,20 +230,15 @@ async function load() {
 
   const now = Date.now();
   const signerKey = bundle?.signer?.public_key || '';
-  const all = new Map();
-  for (const r of [...(bundle.receipts || []), ...(bundle.services || []).flatMap((s) => s.receipts || [])]) all.set(r.receipt_id, r);
-  const sigById = new Map();
-  await Promise.all([...all.values()].map(async (r) => {
-    sigById.set(r.receipt_id, await verifyReceipt(r, signerKey, { now }));
-  }));
-
-  const sigs = [...sigById.values()];
-  const valid = sigs.filter((s) => s.valid).length;
+  const check = await checkBundle(bundle, { now });
+  const valid = check.validCount;
   const canEd = await supportsEd25519();
   if (!canEd) setBadge(badge, 'BROWSER CANNOT CHECK', 'is-warn');
-  else if (sigs.length && valid === sigs.length) setBadge(badge, 'ED25519 VERIFIED', 'is-pass');
-  else if (!sigs.length) setBadge(badge, 'NO RECEIPTS', 'is-warn');
-  else setBadge(badge, `${sigs.length - valid} FAILED`, 'is-fail');
+  else if (!check.count) setBadge(badge, 'NO RECEIPTS', 'is-warn');
+  else if (valid !== check.count) setBadge(badge, `${check.count - valid} FAILED`, 'is-fail');
+  else if (!check.pinned) setBadge(badge, 'SIGNER NOT PINNED', 'is-warn');
+  else if (check.allExpired) setBadge(badge, 'RECEIPTS EXPIRED', 'is-warn');
+  else setBadge(badge, 'ED25519 VERIFIED', 'is-pass');
 
   const agg = bundle.aggregate || {};
   if (meta) {
@@ -236,7 +246,7 @@ async function load() {
     meta.textContent = [
       Number.isFinite(gen) ? `Generated ${formatUtc(gen)}` : null,
       `${(bundle.services || []).length} models`,
-      `${valid}/${sigs.length} signatures checked in your browser`,
+      `${valid}/${check.count} signatures checked in your browser`,
       `${agg.admitted_routes ?? 0} routes verified`,
     ].filter(Boolean).join(' · ');
   }
@@ -245,13 +255,14 @@ async function load() {
     signerEl.replaceChildren(
       kv('Signer key id', bundle.signer?.key_id || 'unknown', true),
       kv('Ed25519 public key', signerKey || 'missing', true),
+      kv('Pinned in this page', check.pinned ? 'yes, matches verify-signers.mjs' : 'no, so receipts are not shown as verified'),
     );
   }
 
   const services = [...(bundle.services || [])].sort((a, b) =>
     (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9) || a.service_slug.localeCompare(b.service_slug));
   const frag = document.createDocumentFragment();
-  for (const svc of services) frag.appendChild(serviceCard(svc, sigById, now));
+  for (const svc of services) frag.appendChild(serviceCard(svc, check, now));
   const empty = el('div', 'verify-empty', 'No model matches that search.');
   empty.id = 'kbf-filter-empty';
   empty.hidden = true;

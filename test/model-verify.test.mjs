@@ -11,6 +11,9 @@ import {
   receiptChips,
   serviceSummary,
   verifyUrlFor,
+  checkBundle,
+  isPinnedSigner,
+  candidateSlugs,
 } from '../src/model-verify.mjs';
 import { DOCS_EXCLUDED_TERM } from '../scripts/sync-verified-catalog.mjs';
 
@@ -22,8 +25,9 @@ const NOW = Date.UTC(2026, 11, 14, 12, 0, 0);
 
 function keypair() {
   const { privateKey, publicKey } = crypto.generateKeyPairSync('ed25519');
-  const raw = publicKey.export({ format: 'der', type: 'spki' }).subarray(12);
-  return { privateKey, publicKeyB64: raw.toString('base64'), keyId: crypto.createHash('sha256').update(raw).digest('hex').slice(0, 16) };
+  const spki = publicKey.export({ format: 'der', type: 'spki' });
+  const raw = spki.subarray(12);
+  return { privateKey, publicKeyB64: raw.toString('base64'), keyId: crypto.createHash('sha256').update(spki).digest('hex').slice(0, 16) };
 }
 
 function payloadFor(slug, overrides = {}) {
@@ -87,7 +91,7 @@ function bundleWith(kp, receiptsBySlug) {
   return {
     schema_version: 'malibu-verify-bundle/v1',
     generated_at: new Date(NOW).toISOString(),
-    signer: { key_id: kp.keyId, algorithm: 'Ed25519', canonicalization: 'RFC8785-JCS', public_key: kp.publicKeyB64, public_key_spki_b64: 'MCowBQYDK2VwAyEA' },
+    signer: { key_id: kp.keyId, algorithm: 'Ed25519', canonicalization: 'RFC8785-JCS', public_key: kp.publicKeyB64, public_key_spki_b64: 'MCowBQYDK2VwAyEA', ephemeral: false },
     aggregate: { admitted_routes: receipts.length, quarantined_routes: 0, unverified_routes: 0, signed_receipt_count: receipts.length },
     services,
     receipts,
@@ -122,23 +126,23 @@ test('sanitizeVerifyBundle keeps signed payloads intact and strips unlisted fiel
   const r = sign(kp, payloadFor('kimi-k3.1-pro-uncensored'));
   const raw = bundleWith(kp, { 'kimi-k3.1-pro-uncensored': [r] });
   raw.debug = { upstream: 'x' };
-  raw.signer.ephemeral = false;
+  raw.signer.note = 'x';
   raw.services[0].internal_note = 'x';
   raw.receipts[0].extra = 'x';
-  const clean = sanitizeVerifyBundle(raw);
+  const clean = await sanitizeVerifyBundle(raw);
   assert.equal(clean.debug, undefined);
-  assert.equal(clean.signer.ephemeral, undefined);
+  assert.equal(clean.signer.note, undefined);
   assert.equal(clean.services[0].internal_note, undefined);
   assert.equal(clean.receipts[0].extra, undefined);
   assert.equal((await verifyReceipt(clean.receipts[0], clean.signer.public_key, { now: NOW })).valid, true);
 });
 
-test('sanitizeVerifyBundle drops malformed receipts alone and rejects bad bundle-level values', () => {
+test('sanitizeVerifyBundle drops malformed receipts alone and rejects bad bundle-level values', async () => {
   const kp = keypair();
   const good = sign(kp, payloadFor('glm-5.3-uncensored'));
   const extraKey = sign(kp, { ...payloadFor('kimi-k3.1-pro-uncensored'), upstream_model: 'vendor/model' });
   const slashLabel = sign(kp, payloadFor('qwen4-35b', { pool_label: 'vendor/pool' }));
-  const clean = sanitizeVerifyBundle(bundleWith(kp, {
+  const clean = await sanitizeVerifyBundle(bundleWith(kp, {
     'glm-5.3-uncensored': [good],
     'kimi-k3.1-pro-uncensored': [extraKey],
     'qwen4-35b': [slashLabel],
@@ -146,23 +150,42 @@ test('sanitizeVerifyBundle drops malformed receipts alone and rejects bad bundle
   assert.equal(clean.receipts.length, 1);
   assert.equal(clean.aggregate.signed_receipt_count, 1);
   assert.equal(clean.dropped_receipts, 2);
-  assert.deepEqual(clean.services.find((s) => s.service_slug === 'kimi-k3.1-pro-uncensored').receipts, []);
+  const kimi = clean.services.find((s) => s.service_slug === 'kimi-k3.1-pro-uncensored');
+  assert.deepEqual(kimi.receipts, []);
+  assert.equal(kimi.status, 'UNVERIFIED', 'unsigned status may not stay green without a PASS receipt');
+
+  // A changed payload that keeps a genuine receipt's id, hash and signature is dropped.
+  const genuine = sign(kp, payloadFor('glm-5.3-uncensored', { verdict: 'FAIL' }));
+  const forged = structuredClone(genuine);
+  forged.payload.verdict = 'PASS';
+  const forgedClean = await sanitizeVerifyBundle(bundleWith(kp, { 'glm-5.3-uncensored': [forged, genuine] }));
+  assert.deepEqual(forgedClean.services[0].receipts.map((r) => r.payload.verdict), ['FAIL']);
+
+  // Private terms are checked inside nested checks too, and across underscores.
+  const nested = sign(kp, payloadFor('glm-5.3-uncensored', { checks: { ...payloadFor('x').checks, assay_purity: 'ACME_POOL' } }));
+  assert.equal((await sanitizeVerifyBundle(bundleWith(kp, { 'glm-5.3-uncensored': [nested] }), { forbidden: ['acme'] })).receipts.length, 0);
+  const venice = sign(kp, payloadFor('glm-5.3-uncensored', { route_type: 'VENICE_POOL' }));
+  assert.equal((await sanitizeVerifyBundle(bundleWith(kp, { 'glm-5.3-uncensored': [venice] }), { excludedRe: DOCS_EXCLUDED_TERM })).receipts.length, 0);
+
+  const eph = bundleWith(kp, { 'glm-5.3-uncensored': [good] });
+  eph.signer.ephemeral = true;
+  await assert.rejects(() => sanitizeVerifyBundle(eph));
 
   const base = () => bundleWith(kp, { 'glm-5.3-uncensored': [good] });
-  assert.throws(() => sanitizeVerifyBundle({ ...base(), schema_version: 'malibu-verify-bundle/v0' }));
+  await assert.rejects(() => sanitizeVerifyBundle({ ...base(), schema_version: 'malibu-verify-bundle/v0' }));
   const badSlug = base();
   badSlug.services[0].service_slug = 'Vendor/Model';
-  assert.throws(() => sanitizeVerifyBundle(badSlug));
+  await assert.rejects(() => sanitizeVerifyBundle(badSlug));
   const excluded = base();
   excluded.services[0].service_slug = 'venice-x';
   excluded.services[0].model_family = 'venice-x';
   excluded.services[0].receipts = [];
-  assert.throws(() => sanitizeVerifyBundle(excluded, { excludedRe: DOCS_EXCLUDED_TERM }));
+  await assert.rejects(() => sanitizeVerifyBundle(excluded, { excludedRe: DOCS_EXCLUDED_TERM }));
   // Private terms come from the environment at runtime, never from this repo.
   const privateTerm = base();
   privateTerm.services[0].receipts = [];
   privateTerm.services[0].model_family = 'glm-acme-host';
-  assert.throws(() => sanitizeVerifyBundle(privateTerm, { forbidden: ['acme'] }));
+  await assert.rejects(() => sanitizeVerifyBundle(privateTerm, { forbidden: ['acme'] }));
 });
 
 function fakeRes() {
@@ -186,7 +209,8 @@ test('GET /api/model-verify falls back to router stats and filters by model', as
   const fetchJson = async (url) => {
     seen.push(url);
     if (url.endsWith('/v1/verify/models.json')) throw new Error('HTTP 404');
-    return { generated_at: 'x', models: [], verify_bundle: bundle };
+    // router.json embeds each receipt once, under services[] only.
+    return { generated_at: 'x', models: [], verify_bundle: { ...bundle, receipts: [] } };
   };
 
   const res = fakeRes();
@@ -219,36 +243,64 @@ test('GET /api/model-verify falls back to router stats and filters by model', as
   assert.equal(post.statusCode, 405);
 });
 
-test('model-health adds kbf_status and kbf_verify_url only when the feed loaded', () => {
+test('model-health adds kbf_status and kbf_verify_url only when the feed loaded', async () => {
   const kp = keypair();
-  const bundle = sanitizeVerifyBundle(bundleWith(kp, { 'kimi-k3.1-pro-uncensored': [sign(kp, payloadFor('kimi-k3.1-pro-uncensored'))] }));
+  const bundle = await sanitizeVerifyBundle(bundleWith(kp, { 'kimi-k3.1-pro-uncensored': [sign(kp, payloadFor('kimi-k3.1-pro-uncensored'))] }));
   const catalog = [
     { id: 'kimi-k3.1-pro-uncensored', name: 'Kimi', status: 'live' },
     { id: 'other-model', name: 'Other', status: 'live' },
   ];
   const slugOf = (id) => id;
-  const withFeed = formatModelHealthPayload({ catalog, modelPageSlug: slugOf, verifyBundle: bundle, now: NOW });
+  const trusted = [{ key_id: kp.keyId, public_key: kp.publicKeyB64 }];
+  const opts = async (now, t = trusted) => ({
+    catalog, modelPageSlug: slugOf, verifyBundle: bundle, now, candidateSlugs, serviceSummary,
+    verifyCheck: await checkBundle(bundle, { now, trusted: t }),
+  });
+  const withFeed = formatModelHealthPayload(await opts(NOW));
   const kimi = withFeed.models.find((m) => m.slug === 'kimi-k3.1-pro-uncensored');
   assert.equal(kimi.kbf_status, 'verified');
   assert.equal(kimi.kbf_verify_url, 'https://malibu.tech/verify/#kimi-k3.1-pro-uncensored');
   assert.equal(kimi.kbf_checked_at, new Date(NOW - 600_000).toISOString());
   assert.equal(withFeed.models.find((m) => m.slug === 'other-model').kbf_status, 'not_tracked');
-  assert.equal(formatModelHealthPayload({ catalog, modelPageSlug: slugOf, verifyBundle: bundle, now: NOW + 4 * 3600_000 }).models[0].kbf_status, 'expired');
+  assert.equal(kimi.kbf_signer_pinned, true);
+  assert.equal(formatModelHealthPayload(await opts(NOW + 4 * 3600_000)).models[0].kbf_status, 'expired');
+  // Unpinned signer: never reported as verified.
+  assert.equal(formatModelHealthPayload(await opts(NOW, [])).models[0].kbf_status, 'unverified');
 
   const noFeed = formatModelHealthPayload({ catalog, modelPageSlug: slugOf });
   assert.equal(noFeed.models[0].kbf_status, undefined);
 });
 
-test('presentation helpers render the issue chip set and deep links', () => {
+test('presentation helpers render the issue chip set and deep links', async () => {
   const chips = receiptChips(payloadFor('x'));
   assert.deepEqual(chips.map((c) => `${c.label}: ${c.value}`), [
     'KBF: SAME', 'Prompt Bloat: PASS', 'Stream Integrity: PASS', 'Tool Calls: PASS', 'Billing: PASS', 'Assay: PURE', 'Pool: Text Pool A',
   ]);
-  assert.equal(serviceSummary({ status: 'VERIFIED', receipts: [{ issued_at: 1, payload: { expires_at: NOW + 1 } }] }, NOW).label, 'KBF Verified');
+  const pass = { issued_at: 1, payload: { expires_at: NOW + 1, verdict: 'PASS', checks: { kbf_passed: true } } };
+  const fail = { issued_at: 2, payload: { expires_at: NOW + 1, verdict: 'FAIL', checks: { kbf_passed: false } } };
+  assert.equal(serviceSummary({ status: 'VERIFIED', receipts: [pass] }, { now: NOW, genuine: () => true }).label, 'KBF Verified');
+  assert.equal(serviceSummary({ status: 'VERIFIED', receipts: [pass] }, { now: NOW }).state, 'unverified', 'nothing genuine, nothing green');
+  assert.equal(serviceSummary({ status: 'VERIFIED', receipts: [pass, fail] }, { now: NOW, genuine: () => true }).state, 'quarantined', 'newest signed verdict wins over status');
+  assert.deepEqual(candidateSlugs('minimax/h3/text-to-video'), ['h3-text-to-video', 'minimax-h3-text-to-video']);
   assert.equal(verifyUrlFor('Kimi-K3.1-Pro-Uncensored'), 'https://malibu.tech/verify/#kimi-k3.1-pro-uncensored');
   const kp = keypair();
-  const one = filterBundle(sanitizeVerifyBundle(bundleWith(kp, { a1: [], b2: [] })), 'b2');
+  const one = filterBundle(await sanitizeVerifyBundle(bundleWith(kp, { a1: [], b2: [] })), 'b2');
   assert.deepEqual(one.services.map((s) => s.service_slug), ['b2']);
+});
+
+test('checkBundle only marks receipts genuine under a pinned signer, by object identity', async () => {
+  const kp = keypair();
+  const good = sign(kp, payloadFor('glm-5.3-uncensored', { verdict: 'FAIL' }));
+  const forged = structuredClone(good);
+  forged.payload.verdict = 'PASS'; // same receipt_id, different payload
+  const bundle = bundleWith(kp, { 'glm-5.3-uncensored': [forged, good] });
+  const trusted = [{ key_id: kp.keyId, public_key: kp.publicKeyB64 }];
+  const check = await checkBundle(bundle, { now: NOW, trusted });
+  assert.equal(check.pinned, true);
+  assert.equal(check.genuine(good), true);
+  assert.equal(check.genuine(forged), false);
+  assert.equal((await checkBundle(bundle, { now: NOW, trusted: [] })).genuine(good), false);
+  assert.equal(await isPinnedSigner({ ...bundle.signer, key_id: '0000000000000000' }, { trusted: [{ ...trusted[0], key_id: '0000000000000000' }] }), false, 'key_id must match sha256(spki)');
 });
 
 test('new verify copy has no em or en dashes', () => {
