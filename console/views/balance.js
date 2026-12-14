@@ -690,6 +690,19 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     target.classList.toggle('err', isErr);
   };
 
+  function resolveTierObj(tierId, planData = lastPlan) {
+    if (tierId === 'unlimited') {
+      const u = parseUnlimitedPlanSummary(planData, lastPlanCatalog);
+      return {
+        ...UNLIMITED_PLAN,
+        priceUsd: u.priceUsd,
+        model: u.model,
+        maxConcurrentSlots: u.maxConcurrentSlots,
+      };
+    }
+    return WHOLESALE_TIERS.find((t) => t.id === tierId) || null;
+  }
+
   function paintConfirmBar() {
     const bar = el('pass-confirm');
     const copy = el('pass-confirm-copy');
@@ -697,9 +710,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     const cancelBtn = el('pass-confirm-cancel');
     if (!bar || !copy || !submitBtn || !cancelBtn) return;
 
-    const tierObj = pendingConfirmTierId === 'unlimited'
-      ? UNLIMITED_PLAN
-      : (WHOLESALE_TIERS.find((t) => t.id === pendingConfirmTierId) || null);
+    const tierObj = resolveTierObj(pendingConfirmTierId);
     if (!tierObj) {
       bar.hidden = true;
       return;
@@ -712,11 +723,11 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       const u = parseUnlimitedPlanSummary(lastPlan, lastPlanCatalog);
       const verb = u.active ? 'renew' : 'activate';
       if (shortfall > 0) {
-        copy.textContent = `You need ${formatUsd(shortfall)} more available paid balance (${railsLabel}) to ${verb} ${UNLIMITED_PLAN.name} (${formatUsd(uncommittedUsd)} available of ${formatUsd(UNLIMITED_PLAN.priceUsd)} required). Deposit below first, then confirm.`;
+        copy.textContent = `You need ${formatUsd(shortfall)} more available paid balance (${railsLabel}) to ${verb} ${UNLIMITED_PLAN.name} (${formatUsd(uncommittedUsd)} available of ${formatUsd(tierObj.priceUsd)} required). Deposit below first, then confirm.`;
       } else {
-        copy.textContent = `$${UNLIMITED_PLAN.priceUsd}.00 will be charged from your prepaid balance for 30 days of Unlimited ${UNLIMITED_PLAN.modelName} (${UNLIMITED_PLAN.maxConcurrentSlots} concurrent slots). This subscription fee is consumed (not kept as universal credits) and does not auto-renew.`;
+        copy.textContent = `${formatUsd(tierObj.priceUsd)} will be charged from your prepaid balance for 30 days of Unlimited ${UNLIMITED_PLAN.modelName} (${tierObj.maxConcurrentSlots} concurrent slots). This subscription fee is consumed (not kept as universal credits) and does not auto-renew.`;
       }
-      submitBtn.textContent = u.active ? `Confirm Renew ($${UNLIMITED_PLAN.priceUsd})` : `Confirm Unlimited ($${UNLIMITED_PLAN.priceUsd})`;
+      submitBtn.textContent = u.active ? `Confirm Renew ($${tierObj.priceUsd})` : `Confirm Unlimited ($${tierObj.priceUsd})`;
     } else {
       if (shortfall > 0) {
         copy.textContent = `You need ${formatUsd(shortfall)} more uncommitted ${railsLabel} deposit to activate ${tierObj.name} (${formatUsd(uncommittedUsd)} uncommitted of ${formatUsd(tierObj.priceUsd)} required). Previously committed unspent balance stays spendable forever and does not fund a new 30-day cycle. Deposit below first, then confirm.`;
@@ -1342,18 +1353,18 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
           } else if (!u.active && u.soldOut) {
             sayPass('The Unlimited Plan beta is currently at its 50-subscriber capacity. Try again as slots open.', true);
           } else {
-            const shortfall = computeShortfallUsd(UNLIMITED_PLAN.priceUsd, uncommittedUsd);
+            const shortfall = computeShortfallUsd(u.priceUsd, uncommittedUsd);
             if (shortfall > 0) {
               applyDepositPrefill(shortfall);
               const railsLabel = describeAcceptedDepositRails(lastBalance);
-              sayPass(`Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${UNLIMITED_PLAN.name} ($${UNLIMITED_PLAN.priceUsd} consumed subscription fee; ${formatUsd(uncommittedUsd)} available).`);
+              sayPass(`Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${UNLIMITED_PLAN.name} ($${u.priceUsd} consumed subscription fee; ${formatUsd(uncommittedUsd)} available).`);
             } else {
               if (pendingConfirmTierId !== 'unlimited' || !pendingIdempotencyKey) {
                 pendingIdempotencyKey = nextIdempotencyKey();
               }
               pendingConfirmTierId = 'unlimited';
               paintConfirmBar();
-              sayPass(`Review and confirm ${UNLIMITED_PLAN.name} ($${UNLIMITED_PLAN.priceUsd} / 30d subscription fee) above.`);
+              sayPass(`Review and confirm ${UNLIMITED_PLAN.name} ($${u.priceUsd} / 30d subscription fee) above.`);
             }
           }
         } else if (reqTier) {
@@ -1632,7 +1643,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     const subBtn = e.target.closest('[data-pass-subscribe]');
     if (subBtn && !subBtn.disabled && !planInFlight) {
       const tierId = subBtn.dataset.passSubscribe;
-      const tierObj = tierId === 'unlimited' ? UNLIMITED_PLAN : WHOLESALE_TIERS.find((t) => t.id === tierId);
+      const tierObj = resolveTierObj(tierId);
       if (!tierObj) return;
       if (pendingConfirmTierId !== tierId || !pendingIdempotencyKey) {
         pendingIdempotencyKey = nextIdempotencyKey();
@@ -1666,7 +1677,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     const confirmSubmitBtn = e.target.closest('[data-pass-confirm-submit]');
     if (confirmSubmitBtn && !confirmSubmitBtn.disabled && !planInFlight && pendingConfirmTierId) {
       const tierId = pendingConfirmTierId;
-      const tierObj = tierId === 'unlimited' ? UNLIMITED_PLAN : WHOLESALE_TIERS.find((t) => t.id === tierId);
+      const tierObj = resolveTierObj(tierId);
       if (!pendingIdempotencyKey) {
         pendingIdempotencyKey = nextIdempotencyKey();
       }
@@ -1681,7 +1692,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
           planInFlight = false;
           paintPlan(res);
           if (tierId === 'unlimited') {
-            sayPass(`${UNLIMITED_PLAN.name} active on ${UNLIMITED_PLAN.modelName} (${UNLIMITED_PLAN.maxConcurrentSlots} concurrent slots).`);
+            sayPass(`${UNLIMITED_PLAN.name} active on ${UNLIMITED_PLAN.modelName} (${tierObj.maxConcurrentSlots} concurrent slots).`);
             toast?.(`${UNLIMITED_PLAN.name} activated.`);
           } else {
             const serverTierId = String(res?.subscription?.tier || '').trim().toLowerCase();

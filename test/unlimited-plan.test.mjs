@@ -83,6 +83,13 @@ test('parseUnlimitedPlanSummary normalizes live catalog flags, usage, and 7-day 
   assert.equal(activeRenewable.isInRenewalWindow, true);
   assert.equal(activeRenewable.fairUsePct, 100);
   assert.equal(activeRenewable.fairUseExceeded, true);
+
+  const customCatalog = parseUnlimitedPlanSummary(
+    { active: false, unlimited: { active: false } },
+    { unlimited: { price_credits: 30_000_000 } },
+  );
+  assert.equal(customCatalog.salesEnabled, true);
+  assert.equal(customCatalog.priceUsd, 30);
 });
 
 test('formatPlanSubscribeError maps Unlimited and Deposit error codes cleanly', () => {
@@ -93,6 +100,10 @@ test('formatPlanSubscribeError maps Unlimited and Deposit error codes cleanly', 
   assert.match(ins.message, /\$15\.00 more/);
   assert.match(ins.message, /Card, Base USDC, or Tron USDT/);
   assert.match(ins.message, /Unlimited Plan subscription fee/);
+
+  const customIns = formatPlanSubscribeError({ status: 402, code: 'insufficient_deposit' }, { ...UNLIMITED_PLAN, priceUsd: 30 }, rails, 10);
+  assert.equal(customIns.shortfallUsd, 20);
+  assert.match(customIns.message, /\$20\.00 more/);
 
   assert.match(formatPlanSubscribeError({ code: 'plan_sales_closed' }, UNLIMITED_PLAN).message, /paused/);
   assert.match(formatPlanSubscribeError({ code: 'plan_sold_out' }, UNLIMITED_PLAN).message, /50-subscriber capacity/);
