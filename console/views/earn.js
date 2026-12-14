@@ -733,7 +733,7 @@ export function mount(root, { openSignIn, toast }) {
       signInTimer = setTimeout(() => {
         signInTimer = null;
         if (destroyed || state.bindStep !== 'signing_in') return;
-        pendingBindState = '';
+        // Keep the state: a sign-in that finishes late is still accepted.
         setBindError('seller_bind_signin_timeout');
         render();
       }, SELLER_BIND_SIGNIN_TIMEOUT_MS);
@@ -833,6 +833,9 @@ export function mount(root, { openSignIn, toast }) {
     state.bindTicket = rec;
     if (!rec) { setBindError('seller_fresh_signin_required'); render(); return; }
     if (!isValidEvmAddress(state.walletAddress)) return;
+    // The address being bound, fixed for this attempt even if the wallet
+    // switches accounts meanwhile.
+    const addr = state.walletAddress;
     Object.assign(state, { bindStep: 'signing', bindErrorCode: '', walletError: '' });
     render();
     const my = ++bindAttempt;
@@ -843,7 +846,7 @@ export function mount(root, { openSignIn, toast }) {
       if (stale()) return;
       state.bindTicket = null;
       state.bindStep = 'idle';
-      applyBoundPayoutAddress(state.walletAddress);
+      applyBoundPayoutAddress(addr);
       render();
       return;
     }
@@ -852,7 +855,7 @@ export function mount(root, { openSignIn, toast }) {
       const chRes = await fetch(`${API_BASE}/auth/challenge`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ address: state.walletAddress }),
+        body: JSON.stringify({ address: addr }),
       });
       if (stale()) return;
       if (!chRes.ok) {
@@ -864,14 +867,14 @@ export function mount(root, { openSignIn, toast }) {
       const ch = await chRes.json();
       if (stale()) return;
       // Sign only Malibu's sign-in message for this wallet, on Base.
-      if (!challengeMatches(ch?.message, state.walletAddress, ch?.nonce)) {
+      if (!challengeMatches(ch?.message, addr, ch?.nonce)) {
         setBindError('challenge_mismatch');
         render();
         return;
       }
       let signature = '';
       try {
-        signature = await window.ethereum.request({ method: 'personal_sign', params: [ch.message, state.walletAddress] });
+        signature = await window.ethereum.request({ method: 'personal_sign', params: [ch.message, addr] });
       } catch (err) {
         if (stale()) return;
         setBindError(err?.code === 4001 ? 'wallet_signature_rejected' : 'wallet_sign_failed');
@@ -884,7 +887,7 @@ export function mount(root, { openSignIn, toast }) {
       const res = await fetch(`${API_BASE}/payout-wallet`, {
         method: 'POST',
         headers: { ...authHeaders(), [SELLER_BIND_HEADER]: rec.ticket },
-        body: JSON.stringify({ payout_address: state.walletAddress, nonce: ch.nonce, signature }),
+        body: JSON.stringify({ payout_address: addr, nonce: ch.nonce, signature }),
       });
       if (!res.ok) {
         const err = await readApiError(res, 'seller_auth_unavailable');
@@ -899,7 +902,7 @@ export function mount(root, { openSignIn, toast }) {
       clearBindTicket();
       state.bindTicket = null;
       state.bindStep = 'idle';
-      applyBoundPayoutAddress(data.payout_address || state.walletAddress);
+      applyBoundPayoutAddress(data.payout_address || addr);
       trackEvent('payout_wallet_bound');
       toast?.('Payout wallet locked to your seller account.');
     } catch {
@@ -1768,6 +1771,7 @@ export function mount(root, { openSignIn, toast }) {
       // Go live needs a locked wallet; a retry cannot succeed without one.
       state.step = 4;
       state.bindTicket = currentBindTicket();
+      render();
     } else if (action === 'retry-live-check') {
       await runLiveCheckAndCreateOffers();
     } else if (action === 'to-step-7') {

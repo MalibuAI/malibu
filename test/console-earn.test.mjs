@@ -237,7 +237,7 @@ test('the Earn view signs only the bind challenge and has no dashes in copy', as
   const js = await read('console/views/earn.js');
   // One signature: the server's SIWE challenge, sent with the fresh sign-in ticket.
   assert.equal(js.match(/personal_sign/g).length, 1);
-  assert.match(js, /method: 'personal_sign', params: \[ch\.message, state\.walletAddress\]/);
+  assert.match(js, /method: 'personal_sign', params: \[ch\.message, addr\]/);
   assert.match(js, /\[SELLER_BIND_HEADER\]: rec\.ticket/);
   assert.doesNotMatch(js, /eth_sendTransaction|eth_signTypedData|wallet_switchEthereumChain/);
   // No unsigned paste-only binding: no address input, Go live needs a locked wallet.
@@ -590,7 +590,7 @@ test('Step 4 recovers from a stuck or wrong wallet and a lost pop-up', async () 
   assert.match(js, /data-action="cancel-bind"/);
   assert.match(js, /data-action="bind-signin-sametab"/);
   assert.match(js, /setBindError\('seller_bind_signin_timeout'\)/);
-  assert.match(js, /if \(!challengeMatches\(ch\?\.message, state\.walletAddress, ch\?\.nonce\)\)/);
+  assert.match(js, /if \(!challengeMatches\(ch\?\.message, addr, ch\?\.nonce\)\)/);
   assert.match(js, /err\.code === 'payout_address_mismatch' \? 'payout_wallet_in_use'/);
   // Preview never writes a ticket to storage.
   const preview = js.slice(js.indexOf('const bind = e.target.closest(\'[data-preview-bind]\');'), js.indexOf("if (e.target.closest('[data-preview-busy]'))"));
