@@ -14,6 +14,7 @@ import {
   modelPageHref,
   unifiedModelMatchesFilter,
 } from '../../src/models-data.mjs';
+import { resolvePriceComparison } from '../../src/pricing-benchmarks.mjs';
 import { applyTelemetry, fetchModelStats, renderTelemetryStrip } from '../../src/models-stats.mjs';
 
 export const title = 'Models';
@@ -67,8 +68,9 @@ export function mount(root, { navigate, esc, toast }) {
 
   root.innerHTML = `
     <div class="home-top-bar">
-      <p class="sub">Live model capabilities, limits, and pay-as-you-go token pricing across Apple Silicon MLX nodes and Malibu Router / TEE endpoints. Click any ID to copy or click a row for specs.</p>
+      <p class="sub">Live model capabilities, limits, and discounted token pricing vs reference rates across Malibu Router and NVIDIA TEE endpoints. Click any ID to copy or click a row for specs.</p>
       <div class="home-top-actions">
+        <button class="btn ghost" type="button" data-go="balance">View Plans (up to 95% off)</button>
         <a class="btn ghost" href="/models/">Full Catalog ↗</a>
         <button class="btn" type="button" data-go="balance">+ Add credits</button>
       </div>
@@ -81,13 +83,14 @@ export function mount(root, { navigate, esc, toast }) {
       <input type="search" data-search placeholder="Search model name or API ID…" aria-label="Search models" />
       <select data-filter aria-label="Pool filter">
         <option value="all">All models</option>
-        <option value="apple_silicon">Apple Silicon MLX (Console + API)</option>
+        <option value="discounted">Discounted vs Reference</option>
+        <option value="uncensored">Uncensored only</option>
+        <option value="tee">TEE Attested</option>
         <option value="router">Malibu Router / TEE (API)</option>
+        <option value="apple_silicon">Community Pool (Console + API)</option>
         <option value="vision">Vision</option>
         <option value="tools">Tools</option>
         <option value="reasoning">Reasoning</option>
-        <option value="uncensored">Uncensored only</option>
-        <option value="tee">TEE Attested</option>
       </select>
     </div>
     <div data-content class="empty">Loading live catalog and pricing…</div>`;
@@ -124,7 +127,8 @@ export function mount(root, { navigate, esc, toast }) {
       if (activeFilter === 'vision' && !isVisionModel(it)) return false;
       if (activeFilter === 'tools' && !hasTools(it)) return false;
       if (activeFilter === 'reasoning' && !hasReasoning(it)) return false;
-      const baseFilter = ['vision', 'tools', 'reasoning'].includes(activeFilter) ? 'all' : activeFilter;
+      if (activeFilter === 'discounted' && !(resolvePriceComparison(it.id, it.price, canonicalCatalogId).discountPct > 0)) return false;
+      const baseFilter = ['vision', 'tools', 'reasoning', 'discounted'].includes(activeFilter) ? 'all' : activeFilter;
       return unifiedModelMatchesFilter(it, baseFilter, searchQuery, false);
     });
     if (!filtered.length) {
@@ -156,7 +160,7 @@ export function mount(root, { navigate, esc, toast }) {
               <th style="text-align:right;">Context</th>
               <th style="text-align:right;">Max output</th>
               <th>Pool</th>
-              <th style="text-align:right;">Discount</th>
+              <th style="text-align:right;">vs Reference</th>
               <th></th>
             </tr>
           </thead>
@@ -165,13 +169,20 @@ export function mount(root, { navigate, esc, toast }) {
               const badge = modelFamilyBadge(item);
               const pageHref = modelPageHref(item);
               const poolLabel = item.source === 'apple_silicon'
-                ? 'Apple Silicon'
+                ? 'Community Pool'
                 : (item.tee ? 'NVIDIA TEE' : 'Malibu Router');
               const ctxLabel = item.maxContextTokens ? formatContextWindow(item.maxContextTokens) : '-';
               const maxOutLabel = item.maxOutputTokens ? formatContextWindow(item.maxOutputTokens) : '-';
-              const discountHtml = item.price?.discountPct > 0
-                ? `<span class="c-sale-price">${item.price.discountPct}% off</span>`
-                : '<span style="color:rgba(250,251,255,0.42);">-</span>';
+              const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
+              const planTitle = cmp.planBaseline ? `View Malibu Plans (-${cmp.planDiscountPct}% vs ${cmp.planBaseline})` : 'View Malibu Plans';
+              const planBtnHtml = cmp.planBest && cmp.planDiscountPct > 0
+                ? `<button type="button" class="c-plan-pill" data-go="balance" title="${esc(planTitle)}">-${cmp.planDiscountPct}% Plan${cmp.discountPct === 0 && cmp.planBaseline ? ` (${esc(cmp.planBaseline)})` : ''}</button>`
+                : '';
+              const discountHtml = cmp.discountPct > 0
+                ? `<div class="c-discount-stack"><span class="c-discount-badge">-${cmp.discountPct}%</span><span class="c-discount-sub">vs ${esc(cmp.benchmarkLabel)}</span>${planBtnHtml}</div>`
+                : (planBtnHtml
+                  ? `<div class="c-discount-stack">${planBtnHtml}</div>`
+                  : '<span style="color:rgba(250,251,255,0.42);">-</span>');
               const offlineBadge = item.status === 'off'
                 ? '<span class="c-badge-cap c-badge-off" title="Priced in catalog; no node serving right now">Offline</span>'
                 : '';
@@ -207,8 +218,8 @@ export function mount(root, { navigate, esc, toast }) {
                     </div>
                   </div>
                 </td>
-                <td class="mono-cell" style="text-align:right;">${fmtPrice(item.price?.prompt, item.price?.originalPrompt)}</td>
-                <td class="mono-cell" style="text-align:right;">${fmtPrice(item.price?.completion, item.price?.originalCompletion, 'color:#FFC629;')}</td>
+                <td class="mono-cell" style="text-align:right;">${fmtPrice(item.price?.prompt, cmp.officialPrompt)}</td>
+                <td class="mono-cell" style="text-align:right;">${fmtPrice(item.price?.completion, cmp.officialCompletion, 'color:#FFC629;')}</td>
                 <td class="mono-cell" style="text-align:right;">${fmtPrice(item.price?.cached, item.price?.originalCached)}</td>
                 <td class="mono-cell" style="text-align:right;">${esc(ctxLabel)}</td>
                 <td class="mono-cell" style="text-align:right;">${esc(maxOutLabel)}</td>
@@ -340,6 +351,7 @@ export function mount(root, { navigate, esc, toast }) {
     const go = e.target.closest('[data-go]');
     if (go) {
       e.preventDefault();
+      e.stopPropagation();
       navigate(go.dataset.go);
     }
   };

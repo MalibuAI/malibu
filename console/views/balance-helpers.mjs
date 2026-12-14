@@ -1,5 +1,6 @@
 // Pure helpers for Base USDC deposits, ABI encoding, and withdrawal calculations (#2709).
-import { UNLIMITED_PLAN, WHOLESALE_TIERS } from '../../src/plans-data.mjs';
+import { UNLIMITED_PLAN, WHOLESALE_MODELS, WHOLESALE_TIERS } from '../../src/plans-data.mjs';
+import { OFFICIAL_MODEL_BENCHMARKS, formatBenchmarkUsd } from '../../src/pricing-benchmarks.mjs';
 
 export const BASE_CHAIN_ID = 8453;
 export const BASE_CHAIN_HEX = '0x2105';
@@ -417,16 +418,75 @@ function escapeBalanceHtml(v) {
   return String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 }
 
+function pctOff(base, next) {
+  if (!Number.isFinite(base) || !Number.isFinite(next) || base <= 0 || next >= base) return 0;
+  return Math.round(((base - next) / base) * 100);
+}
+
+export function formatFlashTierSummary(rateTier) {
+  const flash = WHOLESALE_MODELS[0];
+  const r = rateTier === 't1' ? flash.t1 : flash.t2;
+  const bench = OFFICIAL_MODEL_BENCHMARKS[flash.id];
+  const inPct = pctOff(bench?.in, r.in);
+  const outPct = pctOff(bench?.out, r.out);
+  const pctLabel = inPct > 0 && outPct > 0 ? `(-${inPct}% in / -${outPct}% out vs official)` : '';
+  return `DeepSeek Flash $${r.in.toFixed(3)}/$${r.out.toFixed(3)}${pctLabel ? ` ${pctLabel}` : ''}`;
+}
+
+export function renderPlanIncludedRowsHtml() {
+  return WHOLESALE_MODELS.map((m) => {
+    const t1 = `$${m.t1.in.toFixed(3)}/$${m.t1.out.toFixed(3)}`;
+    const t2 = `$${m.t2.in.toFixed(3)}/$${m.t2.out.toFixed(3)}`;
+    const bench = m.openMarket === false ? null : OFFICIAL_MODEL_BENCHMARKS[m.id];
+    const hasBench = Boolean(bench && bench.in != null && bench.out != null);
+    const refIn = hasBench ? bench.in : m.payg.in;
+    const refOut = hasBench ? bench.out : m.payg.out;
+    const inPct = pctOff(refIn, m.t2.in);
+    const outPct = pctOff(refOut, m.t2.out);
+    const origHtml = hasBench
+      ? ` <s class="c-orig-price">${escapeBalanceHtml(formatBenchmarkUsd(bench.in))}/${escapeBalanceHtml(formatBenchmarkUsd(bench.out))}</s>`
+      : '';
+    const refLabel = hasBench ? 'official' : 'PAYG';
+    const badgeText = inPct > 0 && outPct > 0
+      ? `-${inPct}% in / -${outPct}% out vs ${refLabel}`
+      : `-${outPct}% out vs ${refLabel}`;
+    return `<div class="pass-included-row"><strong>${escapeBalanceHtml(m.name)}</strong><span>Starter ${t1} · Builder+ ${t2}${origHtml}</span><span class="c-discount-badge">${escapeBalanceHtml(badgeText)}</span></div>`;
+  }).join('');
+}
+
 export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIERS) {
   if (String(requestedPlanId || '').trim().toLowerCase() === 'unlimited') {
-    return `<div class="panel" style="margin-top:0;"><h2>Sign in to activate ${escapeBalanceHtml(UNLIMITED_PLAN.name)} ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d)</h2><p class="hint">Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to pay the $${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} monthly subscription fee for flat-rate ${escapeBalanceHtml(UNLIMITED_PLAN.modelName)} across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent coding-agent slots. Consumed on activation, manual renewal, stackable with 100%-credits-kept Deposit Plans.</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button><button class="btn ghost" type="button" data-prepaid>Create keyless USDC key</button></div></div>`;
+    const fairUseM = Math.round(UNLIMITED_PLAN.fairUseUnitsPerPeriod / 1_000_000);
+    const unlimitedPreview = `<div class="panel" style="margin-top:14px;">
+      <div class="billing-col-head"><h2>What Unlimited Plan ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d) includes</h2><a href="/plans/#unlimited" class="btn ghost sm">Full plan specs ↗</a></div>
+      <div class="pass-included-grid">
+        <div class="pass-included-row"><strong>${escapeBalanceHtml(UNLIMITED_PLAN.modelName)}</strong><span>Flat-rate standard route · ${escapeBalanceHtml(UNLIMITED_PLAN.maxConcurrentSlots)} concurrent coding-agent slots</span><span class="c-discount-badge">${escapeBalanceHtml(fairUseM)}M fair-use units/${UNLIMITED_PLAN.durationDays}d</span></div>
+        <div class="pass-included-row"><strong>Same API key across 80+ models</strong><span>Works alongside PAYG and eligible 1M/day free models</span><span class="badge">Manual renewal</span></div>
+        <div class="pass-included-row"><strong>Zero 5-hour caps</strong><span>Built for Claude Code, Codex, Cline, and Cursor loops</span><span class="badge">Consumed monthly fee</span></div>
+      </div>
+    </div>`;
+    return `<div class="panel" style="margin-top:0;"><h2>Sign in to activate ${escapeBalanceHtml(UNLIMITED_PLAN.name)} ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d)</h2><p class="hint">Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to pay the $${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} monthly subscription fee for flat-rate ${escapeBalanceHtml(UNLIMITED_PLAN.modelName)} across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent coding-agent slots. Consumed on activation, manual renewal, stackable with 100%-credits-kept Deposit Plans.</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button><button class="btn ghost" type="button" data-prepaid>Create keyless USDC key</button></div></div>${unlimitedPreview}`;
   }
   const tier = requestedPlanId ? (tiers || []).find((t) => t.id === requestedPlanId) : null;
   const heading = tier ? `Sign in to activate ${escapeBalanceHtml(tier.name)} ($${escapeBalanceHtml(tier.priceUsd)})` : 'Sign in to fund or withdraw Base USDC';
   const copy = tier
     ? `Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to fund $${escapeBalanceHtml(tier.priceUsd)} and activate ${escapeBalanceHtml(tier.name)}. 100% stays spendable as non-expiring universal credits across 80+ models.`
     : 'Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) for Base USDC deposits, affiliate earnings, and node withdrawals, or create a keyless Base USDC API key.';
-  return `<div class="panel" style="margin-top:0;"><h2>${heading}</h2><p class="hint">${copy}</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button><button class="btn ghost" type="button" data-prepaid>Create keyless USDC key</button></div></div>`;
+  const previewTiers = (tiers || []).map((t) => `<div class="pass-tier-card ${t.id === requestedPlanId ? 'is-requested' : ''}">
+      <div class="pass-tier-head"><strong>${escapeBalanceHtml(t.shortName)}</strong><span class="badge">${escapeBalanceHtml(t.headlineTokens)}</span></div>
+      <div class="pass-tier-price">$${escapeBalanceHtml(t.priceUsd)}<span style="font-size:11px;color:rgba(250,251,255,0.55);font-weight:400;"> / 30d</span></div>
+      <div class="pass-tier-rate">${escapeBalanceHtml(formatFlashTierSummary(t.rateTier))}</div>
+      <div class="pass-tier-desc">$${escapeBalanceHtml(t.creditsUsd)} kept forever as credits</div>
+    </div>`).join('');
+  const plansPreview = `<div class="panel" style="margin-top:14px;">
+    <div class="billing-col-head"><h2>What you get with Malibu Plans</h2><a href="/plans/" class="btn ghost sm">Compare rates ↗</a></div>
+    <p class="hint" style="margin:0 0 10px;">Every Deposit Plan keeps 100% of your deposit as non-expiring universal credits across all catalog models (Claude, GPT, Gemini, uncensored &amp; TEE) while unlocking 30-day member rates below.</p>
+    <div class="pass-included-strip">
+      <div class="pass-included-grid">${renderPlanIncludedRowsHtml()}</div>
+    </div>
+    <div class="pass-tier-grid" style="margin-top:12px;">${previewTiers}</div>
+  </div>`;
+  return `<div class="panel" style="margin-top:0;"><h2>${heading}</h2><p class="hint">${copy}</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button><button class="btn ghost" type="button" data-prepaid>Create keyless USDC key</button></div></div>${plansPreview}`;
 }
 
 export function parseUnlimitedPlanSummary(planData, catalog = null, nowMs = Date.now()) {
