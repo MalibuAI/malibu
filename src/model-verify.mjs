@@ -51,7 +51,7 @@ export function verifyUrlFor(slug) {
 export function candidateSlugs(id) {
   const raw = String(id || '').trim().toLowerCase();
   const bare = raw.includes('/') ? raw.split('/').slice(1).join('/') : raw;
-  // The relay's own form (slashes to dashes) first, so `x/foo` never matches another vendor's `foo`.
+  // The relay's own form (slashes to dashes) first, so `x/foo` prefers `x-foo` over another vendor's `foo`.
   const forms = [raw.replace(/\//g, '-'), bare.replace(/[^a-z0-9.-]+/g, '-'), bare.replace(/\//g, '-')];
   return [...new Set(forms.map(normalizeSlug).filter(Boolean))];
 }
@@ -189,10 +189,12 @@ export async function sanitizeVerifyBundle(bundle, { excludedRe = null, forbidde
   }))).filter(Boolean);
   need(!rawServices.length || services.length > 0, 'every service row was malformed');
 
-  let receipts = (await keepValid(bundle.receipts, 'receipts', guard, subtle, dropped)).filter((r) => !dropped.has(r.receipt_id));
+  // Top-level receipts only for services that survived validation.
+  const kept = new Set(services.flatMap((svc) => svc.receipts.map((r) => r.receipt_id)));
+  let receipts = (await keepValid(bundle.receipts, 'receipts', guard, subtle, dropped)).filter((r) => !dropped.has(r.receipt_id) && kept.has(r.receipt_id));
   // The router.json copy lists each receipt once, under services[] only.
   if (!receipts.length) receipts = services.flatMap((s) => s.receipts);
-  if (dropped.size && Object.hasOwn(aggregate, 'signed_receipt_count')) aggregate.signed_receipt_count = receipts.length;
+  if (Object.hasOwn(aggregate, 'signed_receipt_count')) aggregate.signed_receipt_count = receipts.length;
   return {
     schema_version: BUNDLE_SCHEMA,
     generated_at: bundle.generated_at,

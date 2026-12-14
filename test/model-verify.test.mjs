@@ -179,7 +179,12 @@ test('sanitizeVerifyBundle drops malformed receipts alone and rejects bad bundle
   await assert.rejects(() => sanitizeVerifyBundle(badSlug), /every service row was malformed/);
   const oneBad = bundleWith(kp, { 'glm-5.3-uncensored': [good], 'kimi-k3': [] });
   oneBad.services[1].service_slug = 'Vendor/Model';
-  assert.deepEqual((await sanitizeVerifyBundle(oneBad)).services.map((s) => s.service_slug), ['glm-5.3-uncensored']);
+  oneBad.services[1].receipts = [sign(kp, payloadFor('kimi-k3'))];
+  oneBad.receipts.push(oneBad.services[1].receipts[0]);
+  const ob = await sanitizeVerifyBundle(oneBad);
+  assert.deepEqual(ob.services.map((s) => s.service_slug), ['glm-5.3-uncensored']);
+  assert.deepEqual(ob.receipts.map((r) => r.payload.service_slug), ['glm-5.3-uncensored'], 'receipts of a dropped row are dropped too');
+  assert.equal(ob.aggregate.signed_receipt_count, 1);
   const excluded = base();
   excluded.services[0].service_slug = 'venice-x';
   excluded.services[0].model_family = 'venice-x';
