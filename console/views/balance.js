@@ -78,6 +78,7 @@ import {
   renderSignedOutHtml,
   resolveBaseDepositAddressDisplay,
   resolvePlanDepositPrefill,
+  resolveUnlimitedCardView,
   shouldAutoFetchBaseHDIntent,
   usdcToUnits,
   validateStripeTopupAmount,
@@ -841,38 +842,8 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     if (!wrap) return;
     const u = parseUnlimitedPlanSummary(planData, lastPlanCatalog);
     const requested = requestedPlanId === 'unlimited';
-    const stateBadge = u.active
-      ? (u.fairUseExceeded ? '<span class="badge">Active · Standard PAYG overflow</span>' : '<span class="badge pro">Active</span>')
-      : (!u.hasCatalog
-          ? '<span class="badge">Availability unavailable</span>'
-          : (!u.salesEnabled
-              ? '<span class="badge">Sales paused</span>'
-              : (u.soldOut
-                  ? '<span class="badge">Sold out (50 max)</span>'
-                  : '<span class="badge pro">Beta open · 50 max</span>')));
-
-    let ctaLabel = `Activate ($${u.priceUsd} / 30d)`;
-    let ctaDisabled = planInFlight || !u.hasCatalog || !u.salesEnabled || (!u.active && u.soldOut);
-    if (u.active) {
-      if (u.isInRenewalWindow) {
-        if (!u.hasCatalog) {
-          ctaLabel = 'Availability unavailable';
-          ctaDisabled = true;
-        } else {
-          ctaLabel = u.salesEnabled ? `Renew ($${u.priceUsd} / 30d)` : 'Renewals paused';
-          ctaDisabled = planInFlight || !u.salesEnabled;
-        }
-      } else {
-        ctaLabel = u.renewableFromDate ? `Renewable from ${u.renewableFromDate}` : 'Active';
-        ctaDisabled = true;
-      }
-    } else if (!u.hasCatalog) {
-      ctaLabel = 'Unavailable';
-    } else if (!u.salesEnabled) {
-      ctaLabel = 'Sales paused';
-    } else if (u.soldOut) {
-      ctaLabel = 'Sold out';
-    }
+    const { badgeText, badgeClass, ctaLabel, ctaDisabled } = resolveUnlimitedCardView(u, { planInFlight });
+    const stateBadge = `<span class="badge ${badgeClass}">${esc(badgeText)}</span>`;
 
     const totalTokens = u.promptTokens + u.completionTokens;
     const usageHtml = u.active ? `

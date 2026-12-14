@@ -444,9 +444,12 @@ export function parseUnlimitedPlanSummary(planData, catalog = null, nowMs = Date
   const salesEnabled = hasCatalog && cat.sales_enabled === true;
   const soldOut = hasCatalog && cat.sold_out === true;
 
+  const rawModel = String(raw.model || UNLIMITED_PLAN.model).trim();
+  const model = rawModel.replace(/^deepseek\//i, '') || UNLIMITED_PLAN.model;
+
   return {
     active,
-    model: String(raw.model || UNLIMITED_PLAN.model).trim(),
+    model,
     maxConcurrentSlots: Math.max(1, Number(raw.max_concurrent_slots ?? cat.max_concurrent_slots ?? UNLIMITED_PLAN.maxConcurrentSlots) || UNLIMITED_PLAN.maxConcurrentSlots),
     priceUsd,
     periodStartUtc: String(raw.period_start_utc || '').trim(),
@@ -469,6 +472,49 @@ export function parseUnlimitedPlanSummary(planData, catalog = null, nowMs = Date
     salesEnabled,
     soldOut,
   };
+}
+
+export function resolveUnlimitedCardView(u, { planInFlight = false } = {}) {
+  let badgeText = 'Beta open · 50 max';
+  let badgeClass = 'pro';
+  if (u.active) {
+    badgeText = u.fairUseExceeded ? 'Active · Standard PAYG overflow' : 'Active';
+    badgeClass = u.fairUseExceeded ? '' : 'pro';
+  } else if (!u.hasCatalog) {
+    badgeText = 'Availability unavailable';
+    badgeClass = '';
+  } else if (!u.salesEnabled) {
+    badgeText = 'Sales paused';
+    badgeClass = '';
+  } else if (u.soldOut) {
+    badgeText = 'Sold out (50 max)';
+    badgeClass = '';
+  }
+
+  let ctaLabel = `Activate ($${u.priceUsd} / 30d)`;
+  let ctaDisabled = Boolean(planInFlight) || !u.hasCatalog || !u.salesEnabled || (!u.active && u.soldOut);
+  if (u.active) {
+    if (u.isInRenewalWindow) {
+      if (!u.hasCatalog) {
+        ctaLabel = 'Availability unavailable';
+        ctaDisabled = true;
+      } else {
+        ctaLabel = u.salesEnabled ? `Renew ($${u.priceUsd} / 30d)` : 'Renewals paused';
+        ctaDisabled = Boolean(planInFlight) || !u.salesEnabled;
+      }
+    } else {
+      ctaLabel = u.renewableFromDate ? `Renewable from ${u.renewableFromDate}` : 'Active';
+      ctaDisabled = true;
+    }
+  } else if (!u.hasCatalog) {
+    ctaLabel = 'Unavailable';
+  } else if (!u.salesEnabled) {
+    ctaLabel = 'Sales paused';
+  } else if (u.soldOut) {
+    ctaLabel = 'Sold out';
+  }
+
+  return { badgeText, badgeClass, ctaLabel, ctaDisabled };
 }
 
 export function formatPlanSubscribeError(err, planObj, balance = null, uncommittedUsd = 0) {

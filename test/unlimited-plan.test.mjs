@@ -9,6 +9,7 @@ import {
   parsePlanParam,
   parseUnlimitedPlanSummary,
   resolvePlanDepositPrefill,
+  resolveUnlimitedCardView,
 } from '../console/views/balance-helpers.mjs';
 
 const authModule = await import(
@@ -23,7 +24,7 @@ test('UNLIMITED_PLAN metadata matches backend V1 spec and stays distinct from De
   assert.equal(UNLIMITED_PLAN.priceCredits, 25_000_000);
   assert.equal(UNLIMITED_PLAN.durationDays, 30);
   assert.equal(UNLIMITED_PLAN.maxConcurrentSlots, 2);
-  assert.equal(UNLIMITED_PLAN.model, 'deepseek/deepseek-v4.1-flash');
+  assert.equal(UNLIMITED_PLAN.model, 'deepseek-v4.1-flash');
   assert.equal(UNLIMITED_PLAN.autoRenew, false);
   assert.equal(WHOLESALE_TIERS.some((t) => t.id === 'unlimited'), false);
   assert.equal(parsePlanParam('?plan=UNLIMITED'), 'unlimited');
@@ -69,6 +70,7 @@ test('parseUnlimitedPlanSummary normalizes live catalog flags, usage, and 7-day 
     nowMs,
   );
   assert.equal(activeEarly.active, true);
+  assert.equal(activeEarly.model, 'deepseek-v4.1-flash');
   assert.equal(activeEarly.isInRenewalWindow, false);
   assert.equal(activeEarly.fairUsePct, 20);
   assert.equal(activeEarly.requests, 42);
@@ -126,6 +128,55 @@ test('parseUnlimitedPlanSummary normalizes live catalog flags, usage, and 7-day 
     resolvePlanDepositPrefill({ shortfallUsd: UNLIMITED_PLAN.priceUsd, stripeMeta: { minTopupUsd: 10, maxTopupUsd: 500 } }),
     { depositAmount: '25.00', stripeAmount: '25', stripeClampedToMin: false },
   );
+
+  assert.deepEqual(resolveUnlimitedCardView(unavailableCatalog), {
+    badgeText: 'Availability unavailable',
+    badgeClass: '',
+    ctaLabel: 'Unavailable',
+    ctaDisabled: true,
+  });
+  assert.deepEqual(resolveUnlimitedCardView({ active: false, hasCatalog: true, salesEnabled: false, soldOut: false, priceUsd: 25 }), {
+    badgeText: 'Sales paused',
+    badgeClass: '',
+    ctaLabel: 'Sales paused',
+    ctaDisabled: true,
+  });
+  assert.deepEqual(resolveUnlimitedCardView({ active: false, hasCatalog: true, salesEnabled: true, soldOut: true, priceUsd: 25 }), {
+    badgeText: 'Sold out (50 max)',
+    badgeClass: '',
+    ctaLabel: 'Sold out',
+    ctaDisabled: true,
+  });
+  assert.deepEqual(resolveUnlimitedCardView({ active: false, hasCatalog: true, salesEnabled: true, soldOut: false, priceUsd: 25 }), {
+    badgeText: 'Beta open · 50 max',
+    badgeClass: 'pro',
+    ctaLabel: 'Activate ($25 / 30d)',
+    ctaDisabled: false,
+  });
+  assert.deepEqual(resolveUnlimitedCardView({ active: false, hasCatalog: true, salesEnabled: true, soldOut: false, priceUsd: 25 }, { planInFlight: true }), {
+    badgeText: 'Beta open · 50 max',
+    badgeClass: 'pro',
+    ctaLabel: 'Activate ($25 / 30d)',
+    ctaDisabled: true,
+  });
+  assert.deepEqual(resolveUnlimitedCardView(activeEarly), {
+    badgeText: 'Active',
+    badgeClass: 'pro',
+    ctaLabel: `Renewable from ${activeEarly.renewableFromDate}`,
+    ctaDisabled: true,
+  });
+  assert.deepEqual(resolveUnlimitedCardView(activeRenewable), {
+    badgeText: 'Active · Standard PAYG overflow',
+    badgeClass: '',
+    ctaLabel: 'Renew ($25 / 30d)',
+    ctaDisabled: false,
+  });
+  assert.deepEqual(resolveUnlimitedCardView({ ...activeRenewable, hasCatalog: false }), {
+    badgeText: 'Active · Standard PAYG overflow',
+    badgeClass: '',
+    ctaLabel: 'Availability unavailable',
+    ctaDisabled: true,
+  });
 });
 
 test('formatPlanSubscribeError maps Unlimited and Deposit error codes cleanly', () => {
