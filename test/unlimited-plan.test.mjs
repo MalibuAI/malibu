@@ -214,10 +214,23 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
   const billingDoc = readFileSync(join(process.cwd(), 'docs/network/metering-and-billing.mdx'), 'utf8');
   const balanceJs = readFileSync(join(process.cwd(), 'console/views/balance.js'), 'utf8');
 
+  assert.ok(html.includes('id="unlimited"'));
   assert.ok(html.includes('href="/console/balance/?plan=unlimited"'));
   assert.ok(html.includes('$25'));
   assert.ok(html.includes('2 in-flight agent slots'));
   assert.ok(html.includes('X-Wait-For-Slot: false'));
+
+  const vercel = JSON.parse(readFileSync(join(process.cwd(), 'vercel.json'), 'utf8'));
+  assert.ok(
+    vercel.redirects.some(
+      (r) => r.source === '/unlimited' && r.destination === '/plans/#unlimited' && r.permanent === false,
+    ),
+  );
+  assert.ok(
+    vercel.redirects.some(
+      (r) => r.source === '/unlimited/' && r.destination === '/plans/#unlimited' && r.permanent === false,
+    ),
+  );
 
   assert.equal(guide.includes('Card checkout shows as coming soon'), false);
   assert.ok(billingDoc.includes('/v1/plans/catalog'));
