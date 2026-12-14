@@ -123,7 +123,7 @@ async function refreshLiveStats() {
 
     const macCount = Number(n.models_serving || 0);
     const routerModels = Array.isArray(router.models) ? router.models : [];
-    const isTeeModel = (m) => Boolean(m?.tee || /-tee$/i.test(String(m?.id || m?.slug || '')));
+    const isTeeModel = (m) => (typeof m?.tee === 'boolean' ? m.tee : /-tee$/i.test(String(m?.id || m?.slug || '')));
     const routerCount = routerModels.length;
     const teeCount = routerModels.filter(isTeeModel).length;
     const totalModels = Number(n.models_total_count || (macCount + routerCount));

@@ -137,10 +137,10 @@ export function selectSeoModels(catalog) {
   return out;
 }
 
-function formatPlanTierSavingsCell(tierIn, tierOut, payg, cmp) {
+function formatPlanTierSavingsCell(tierIn, tierOut, payg, cmp, showRef = false) {
   const offIn = parseUsdPrice(cmp?.officialPrompt);
   const offOut = parseUsdPrice(cmp?.officialCompletion);
-  if (Number.isFinite(offIn) && Number.isFinite(offOut)) {
+  if (showRef && Number.isFinite(offIn) && Number.isFinite(offOut)) {
     const pct = calcBlendedSavingsPct(offIn, offOut, tierIn, tierOut);
     return pct > 0
       ? `<span class="pricing-discount-pill">-${pct}% vs ${escapeHtml(cmp.benchmarkLabel || 'Official')}</span>`
@@ -322,9 +322,9 @@ function renderModelBodyHtml(item, allItems) {
           </thead>
           <tbody>
             ${showRef && cmp.officialPrompt && cmp.officialCompletion ? `<tr><td>${escapeHtml(cmp.benchmarkLabel || 'Official API')}</td><td class="pricing-cell-num"><s>${escapeHtml(cmp.officialPrompt)}</s></td><td class="pricing-cell-num"><s>${escapeHtml(cmp.officialCompletion)}</s></td><td class="pricing-cell-num"><span class="pricing-price-muted">Baseline</span></td></tr>` : ''}
-            <tr><td>Standard PAYG</td><td class="pricing-cell-num">$${plan.payg.in.toFixed(3)}</td><td class="pricing-cell-num">$${plan.payg.out.toFixed(3)}</td><td class="pricing-cell-num">${formatPlanTierSavingsCell(plan.payg.in, plan.payg.out, plan.payg, cmp)}</td></tr>
-            <tr><td>${escapeHtml(TIER1_LABEL)}</td><td class="pricing-cell-num">$${plan.t1.in.toFixed(3)}</td><td class="pricing-cell-num">$${plan.t1.out.toFixed(3)}</td><td class="pricing-cell-num">${formatPlanTierSavingsCell(plan.t1.in, plan.t1.out, plan.payg, cmp)}</td></tr>
-            <tr><td>${escapeHtml(TIER2_LABEL)}</td><td class="pricing-cell-num">$${plan.t2.in.toFixed(3)}</td><td class="pricing-cell-num">$${plan.t2.out.toFixed(3)}</td><td class="pricing-cell-num">${formatPlanTierSavingsCell(plan.t2.in, plan.t2.out, plan.payg, cmp)}</td></tr>
+            <tr><td>Standard PAYG</td><td class="pricing-cell-num">$${plan.payg.in.toFixed(3)}</td><td class="pricing-cell-num">$${plan.payg.out.toFixed(3)}</td><td class="pricing-cell-num">${formatPlanTierSavingsCell(plan.payg.in, plan.payg.out, plan.payg, cmp, showRef)}</td></tr>
+            <tr><td>${escapeHtml(TIER1_LABEL)}</td><td class="pricing-cell-num">$${plan.t1.in.toFixed(3)}</td><td class="pricing-cell-num">$${plan.t1.out.toFixed(3)}</td><td class="pricing-cell-num">${formatPlanTierSavingsCell(plan.t1.in, plan.t1.out, plan.payg, cmp, showRef)}</td></tr>
+            <tr><td>${escapeHtml(TIER2_LABEL)}</td><td class="pricing-cell-num">$${plan.t2.in.toFixed(3)}</td><td class="pricing-cell-num">$${plan.t2.out.toFixed(3)}</td><td class="pricing-cell-num">${formatPlanTierSavingsCell(plan.t2.in, plan.t2.out, plan.payg, cmp, showRef)}</td></tr>
           </tbody>
         </table>
       </div>
