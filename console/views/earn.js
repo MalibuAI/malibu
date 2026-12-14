@@ -3,13 +3,16 @@ import { OAUTH_ORIGIN, authCallbackUrl, startGitHubSignIn } from '../auth.js';
 import {
   SELLER_BIND_CHANNEL,
   SELLER_BIND_HEADER,
+  SELLER_BIND_SIGNIN_TIMEOUT_MS,
   SELLER_BIND_STATE_KEY,
   bindFailureAction,
+  challengeMatches,
   clearBindTicket,
   isBindState,
   loadBindTicket,
   saveBindTicket,
   sellerBindStartUrl,
+  takeBindError,
   ticketMinutesLeft,
 } from '../seller-bind.mjs';
 import {
@@ -356,7 +359,7 @@ export function mount(root, { openSignIn, toast }) {
     bindTicket: loadBindTicket(), // { ticket, expiresAt } in sessionStorage only
     bindStep: 'idle', // idle | signing_in | connecting | signing | binding
     walletAddress: '', // connected, not yet bound
-    bindErrorCode: '',
+    bindErrorCode: takeBindError(), // set once after a same-tab sign-in
     authErrorCode: '',
     authErrorMessage: '',
     liveCheckState: 'idle', // idle | running | passed | failed
@@ -662,6 +665,13 @@ export function mount(root, { openSignIn, toast }) {
   let pendingBindState = '';
   try { pendingBindState = sessionStorage.getItem(SELLER_BIND_STATE_KEY) || ''; } catch { /* noop */ }
   let bindChannel = null;
+  let bindAttempt = 0; // a cancelled wallet request never writes back
+  let signInTimer = null;
+
+  function stopSignInTimer() {
+    if (signInTimer) clearTimeout(signInTimer);
+    signInTimer = null;
+  }
 
   function setBindError(code) {
     state.bindErrorCode = code;
@@ -678,6 +688,7 @@ export function mount(root, { openSignIn, toast }) {
     // Only the sign-in this tab started; anything else is ignored.
     if (!msg || msg.type !== 'seller_bind' || !pendingBindState || msg.state !== pendingBindState) return;
     pendingBindState = '';
+    stopSignInTimer();
     try { sessionStorage.removeItem(SELLER_BIND_STATE_KEY); } catch { /* noop */ }
     if (msg.result === 'ticket') {
       state.bindTicket = saveBindTicket(msg.ticket);
@@ -692,25 +703,25 @@ export function mount(root, { openSignIn, toast }) {
   try {
     bindChannel = new BroadcastChannel(SELLER_BIND_CHANNEL);
     bindChannel.onmessage = onBindMessage;
-  } catch { /* very old browser: the sign-in step explains a timeout */ }
+  } catch { /* no BroadcastChannel: the sign-in times out, then same-tab works */ }
 
   function startFreshSignIn() {
     Object.assign(state, { bindErrorCode: '' });
     if (state.previewMode) {
       state.bindStep = 'signing_in';
       render();
+      const my = ++bindAttempt;
       setTimeout(() => {
-        if (destroyed) return;
-        state.bindTicket = saveBindTicket(`msbt_${'a'.repeat(64)}`);
+        if (destroyed || my !== bindAttempt) return;
+        // Preview never writes a ticket to storage.
+        state.bindTicket = previewTicket();
         state.bindStep = 'idle';
         render();
       }, 900);
       return;
     }
-    const st = crypto.randomUUID();
-    if (!isBindState(st)) return;
-    pendingBindState = st;
-    try { sessionStorage.setItem(SELLER_BIND_STATE_KEY, st); } catch { /* noop */ }
+    const st = newBindState();
+    if (!st) return;
     const url = sellerBindStartUrl(OAUTH_ORIGIN, authCallbackUrl(), st);
     // A pop-up keeps this tab, and the provider key held in memory, as is.
     const w = window.open(url, 'malibu-seller-bind', 'popup,width=560,height=720');
@@ -718,17 +729,71 @@ export function mount(root, { openSignIn, toast }) {
       setBindError('popup_blocked');
     } else {
       state.bindStep = 'signing_in';
+      stopSignInTimer();
+      signInTimer = setTimeout(() => {
+        signInTimer = null;
+        if (destroyed || state.bindStep !== 'signing_in') return;
+        pendingBindState = '';
+        setBindError('seller_bind_signin_timeout');
+        render();
+      }, SELLER_BIND_SIGNIN_TIMEOUT_MS);
       trackEvent('seller_bind_signin_started');
     }
     render();
   }
 
-  function cancelFreshSignIn() {
-    pendingBindState = '';
-    try { sessionStorage.removeItem(SELLER_BIND_STATE_KEY); } catch { /* noop */ }
+  function newBindState() {
+    const st = crypto.randomUUID();
+    if (!isBindState(st)) return '';
+    pendingBindState = st;
+    try { sessionStorage.setItem(SELLER_BIND_STATE_KEY, st); } catch { /* noop */ }
+    return st;
+  }
+
+  function previewTicket() {
+    return { ticket: `msbt_${'a'.repeat(64)}`, expiresAt: Date.now() + 9.5 * 60 * 1000 };
+  }
+
+  // Fallback when no pop-up can open: the sign-in runs in this tab and comes
+  // back to Earn. The provider key in memory is lost, so it is added again.
+  function startSameTabSignIn() {
+    if (state.previewMode) { startFreshSignIn(); return; }
+    const st = newBindState();
+    if (!st) return;
+    trackEvent('seller_bind_signin_started', { same_tab: true });
+    location.assign(sellerBindStartUrl(OAUTH_ORIGIN, authCallbackUrl(), st, { sameTab: true }));
+  }
+
+  // Cancel a sign-in, wallet connection or signature that is still waiting.
+  function cancelBindStep() {
+    bindAttempt += 1;
+    stopSignInTimer();
+    if (state.bindStep === 'signing_in') {
+      pendingBindState = '';
+      try { sessionStorage.removeItem(SELLER_BIND_STATE_KEY); } catch { /* noop */ }
+    }
     state.bindStep = 'idle';
     render();
   }
+
+  // Before the lock: pick another account in the wallet.
+  function useDifferentWallet() {
+    Object.assign(state, { walletAddress: '', walletError: '', bindErrorCode: '' });
+    render();
+  }
+
+  function currentBindTicket() {
+    return state.previewMode ? state.bindTicket : loadBindTicket();
+  }
+
+  // The wallet switched accounts before the lock: follow it.
+  function onAccountsChanged(accounts) {
+    if (destroyed || state.payoutLocked || !state.walletAddress) return;
+    const next = Array.isArray(accounts) ? accounts[0] : '';
+    state.walletAddress = isValidEvmAddress(next) ? next : '';
+    if (state.bindStep === 'idle') render();
+  }
+  try { window.ethereum?.on?.('accountsChanged', onAccountsChanged); } catch { /* noop */ }
 
   async function connectBaseWallet() {
     state.walletError = '';
@@ -745,14 +810,17 @@ export function mount(root, { openSignIn, toast }) {
     }
     state.bindStep = 'connecting';
     render();
+    const my = ++bindAttempt;
     try {
       const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+      if (destroyed || my !== bindAttempt) return;
       const addr = accounts?.[0];
       if (!isValidEvmAddress(addr)) throw new Error('The wallet did not return a valid 0x address.');
       state.walletAddress = addr;
       trackEvent('payout_wallet_connected');
     } catch (err) {
-      state.walletError = err?.code === 4001 ? 'Wallet connection was cancelled.' : (err?.message || 'Wallet connection was cancelled.');
+      if (destroyed || my !== bindAttempt) return;
+      state.walletError = err?.code === 4001 ? 'Wallet connection was cancelled.' : 'Your wallet did not connect. Unlock it and try again.';
     }
     state.bindStep = 'idle';
     render();
@@ -761,17 +829,18 @@ export function mount(root, { openSignIn, toast }) {
   // Challenge, wallet signature (EIP-191, no gas, no transaction), then the
   // bind with the fresh sign-in ticket. A failed signature keeps the ticket.
   async function signAndBindWallet() {
-    const rec = loadBindTicket();
+    const rec = currentBindTicket();
     state.bindTicket = rec;
     if (!rec) { setBindError('seller_fresh_signin_required'); render(); return; }
     if (!isValidEvmAddress(state.walletAddress)) return;
     Object.assign(state, { bindStep: 'signing', bindErrorCode: '', walletError: '' });
     render();
+    const my = ++bindAttempt;
+    const stale = () => destroyed || my !== bindAttempt;
 
     if (state.previewMode) {
       await new Promise((r) => setTimeout(r, 700));
-      if (destroyed) return;
-      clearBindTicket();
+      if (stale()) return;
       state.bindTicket = null;
       state.bindStep = 'idle';
       applyBoundPayoutAddress(state.walletAddress);
@@ -785,16 +854,31 @@ export function mount(root, { openSignIn, toast }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ address: state.walletAddress }),
       });
-      if (!chRes.ok) { setBindError((await readApiError(chRes, 'seller_auth_unavailable')).code); render(); return; }
+      if (stale()) return;
+      if (!chRes.ok) {
+        const fallback = chRes.status === 404 ? 'seller_marketplace_unavailable' : 'seller_auth_unavailable';
+        setBindError((await readApiError(chRes, fallback)).code);
+        render();
+        return;
+      }
       const ch = await chRes.json();
+      if (stale()) return;
+      // Sign only Malibu's sign-in message for this wallet, on Base.
+      if (!challengeMatches(ch?.message, state.walletAddress, ch?.nonce)) {
+        setBindError('challenge_mismatch');
+        render();
+        return;
+      }
       let signature = '';
       try {
         signature = await window.ethereum.request({ method: 'personal_sign', params: [ch.message, state.walletAddress] });
       } catch (err) {
-        setBindError(err?.code === 4001 ? 'wallet_signature_rejected' : 'siwe_verification_failed');
+        if (stale()) return;
+        setBindError(err?.code === 4001 ? 'wallet_signature_rejected' : 'wallet_sign_failed');
         render();
         return;
       }
+      if (stale()) return;
       state.bindStep = 'binding';
       render();
       const res = await fetch(`${API_BASE}/payout-wallet`, {
@@ -804,7 +888,8 @@ export function mount(root, { openSignIn, toast }) {
       });
       if (!res.ok) {
         const err = await readApiError(res, 'seller_auth_unavailable');
-        setBindError(err.code);
+        // At bind time a mismatch means another seller already owns the wallet.
+        setBindError(err.code === 'payout_address_mismatch' ? 'payout_wallet_in_use' : err.code);
         if (bindFailureAction(err.code) === 'locked') await reloadBoundPayoutAddress();
         if (isAuthErrorCode(err.code)) setAuthError(err.code, err.message);
         render();
@@ -1130,6 +1215,7 @@ export function mount(root, { openSignIn, toast }) {
     const signLabel = { signing: 'Check your wallet…', binding: 'Locking wallet…' }[state.bindStep] || 'Sign and lock wallet';
     const errCode = state.bindErrorCode;
     const signinErr = errCode && bindFailureAction(errCode) === 'signin';
+    const sameTabOffer = errCode === 'popup_blocked' || errCode === 'seller_bind_signin_timeout';
     return `
       <h2 class="earn-h2">Payout wallet</h2>
       <p class="earn-body">Malibu pays you in USDC on Base (chain 8453). Your first payout wallet is locked to your seller account, so two quick checks make sure it is really you.</p>
@@ -1144,8 +1230,9 @@ export function mount(root, { openSignIn, toast }) {
               : `<p class="earn-help" style="margin:4px 0 0;">A fresh GitHub sign-in opens in a small window. This page and your key stay as they are.</p>
                  <div class="earn-row" style="margin-top:10px;">
                    ${state.bindStep === 'signing_in'
-                     ? '<button type="button" class="earn-btn" aria-disabled="true">Waiting for GitHub…</button><button type="button" class="earn-btn-ghost" data-action="cancel-bind-signin">Cancel</button>'
+                     ? '<button type="button" class="earn-btn" aria-disabled="true">Waiting for GitHub…</button><button type="button" class="earn-btn-ghost" data-action="cancel-bind">Cancel</button>'
                      : `<button type="button" class="earn-btn" data-action="bind-signin" ${busy ? 'aria-disabled="true"' : ''}>Sign in with GitHub again</button>`}
+                   ${sameTabOffer ? `<button type="button" class="earn-btn-ghost" data-action="bind-signin-sametab" ${busy ? 'aria-disabled="true"' : ''}>Continue in this tab</button>` : ''}
                  </div>`}
           </div>
         </li>
@@ -1157,14 +1244,19 @@ export function mount(root, { openSignIn, toast }) {
             <div class="earn-row" style="margin-top:10px;">
               ${wallet
                 ? `<span class="earn-chip earn-mono">${esc(shortAddr(wallet))}</span>
-                   <button type="button" class="earn-btn" data-action="sign-bind" aria-disabled="${!canSign}">${signLabel}</button>`
-                : `<button type="button" class="earn-btn${ticket ? '' : '-ghost'}" data-action="connect-wallet" ${busy ? 'aria-disabled="true"' : ''}>${state.bindStep === 'connecting' ? 'Connecting…' : 'Connect wallet'}</button>`}
+                   <button type="button" class="earn-btn" data-action="sign-bind" aria-disabled="${!canSign}">${signLabel}</button>
+                   ${state.bindStep === 'signing'
+                     ? '<button type="button" class="earn-btn-ghost" data-action="cancel-bind">Cancel</button>'
+                     : `<button type="button" class="earn-btn-ghost" data-action="different-wallet" ${busy ? 'aria-disabled="true"' : ''}>Use a different wallet</button>`}`
+                : `<button type="button" class="earn-btn${ticket ? '' : '-ghost'}" data-action="connect-wallet" ${busy ? 'aria-disabled="true"' : ''}>${state.bindStep === 'connecting' ? 'Connecting…' : 'Connect wallet'}</button>
+                   ${state.bindStep === 'connecting' ? '<button type="button" class="earn-btn-ghost" data-action="cancel-bind">Cancel</button>' : ''}`}
             </div>
+            ${wallet ? `<p class="earn-help" style="margin:8px 0 0;">Payouts will go to <span class="earn-mono" style="word-break:break-all;">${esc(wallet)}</span>. Once locked, it cannot be changed here.</p>` : ''}
             ${wallet && !ticket ? '<p class="earn-reason" style="margin-top:8px;">Confirm on GitHub first, then sign.</p>' : ''}
           </div>
         </li>
       </ol>
-      <p class="earn-help">USDC on Base only. Use a wallet you control; an exchange deposit address may not work.</p>
+      <p class="earn-help">USDC on Base only. Use a wallet you control with a regular account; exchange deposit addresses and smart-contract wallets may not work.</p>
       ${state.walletError ? renderErrorBox('', state.walletError) : ''}
       ${errCode ? renderErrorBox(signinErr ? '' : errCode, errorMessage(errCode), { title: signinErr ? 'Sign in with GitHub again' : '' }) : ''}
       ${goLiveErr ? renderErrorBox(goLiveErr, state.liveCheckError) : ''}
@@ -1412,7 +1504,7 @@ export function mount(root, { openSignIn, toast }) {
   }
 
   function updateTimerDOM() {
-    if (state.step === 4 && state.bindTicket) {
+    if (state.step === 4 && state.bindTicket && !state.previewMode) {
       // Drop an expired sign-in ticket; otherwise refresh its minutes left.
       const rec = loadBindTicket();
       if (!rec) { state.bindTicket = null; render(); return; }
@@ -1537,10 +1629,9 @@ export function mount(root, { openSignIn, toast }) {
         state.selectedModels = new Set(state.discoveredModels.map((m) => m.model_id));
       }
       for (let i = 1; i < 4; i++) markStepDone(i);
-      clearBindTicket();
       Object.assign(state, { bindTicket: null, walletAddress: '', payoutLocked: false, payoutAddress: '' });
       if (mode === 'signed' || mode === 'rejected') {
-        state.bindTicket = saveBindTicket(`msbt_${'a'.repeat(64)}`);
+        state.bindTicket = previewTicket();
         state.walletAddress = PREVIEW_ADDR;
       }
       if (mode === 'rejected') state.bindErrorCode = 'wallet_signature_rejected';
@@ -1650,25 +1741,33 @@ export function mount(root, { openSignIn, toast }) {
       trackEvent('pricing_configured', { mode: state.pricingMode });
       markStepDone(3);
       state.step = 4;
-      state.bindTicket = loadBindTicket();
+      state.bindTicket = currentBindTicket();
       render();
     } else if (action === 'bind-signin') {
       if (!state.payoutLocked && state.bindStep === 'idle') startFreshSignIn();
-    } else if (action === 'cancel-bind-signin') {
-      cancelFreshSignIn();
+    } else if (action === 'bind-signin-sametab') {
+      if (!state.payoutLocked && state.bindStep === 'idle') startSameTabSignIn();
+    } else if (action === 'cancel-bind') {
+      cancelBindStep();
+    } else if (action === 'different-wallet') {
+      if (!state.payoutLocked && state.bindStep === 'idle') useDifferentWallet();
     } else if (action === 'connect-wallet') {
       if (!state.payoutLocked && state.bindStep === 'idle') await connectBaseWallet();
     } else if (action === 'sign-bind') {
       if (!state.payoutLocked && state.bindStep === 'idle') await signAndBindWallet();
     } else if (action === 'back-to-payout') {
       state.step = 4;
-      state.bindTicket = loadBindTicket();
+      state.bindTicket = currentBindTicket();
       render();
     } else if (action === 'go-live') {
       // Only a bound (signed and locked) wallet can go live.
       if (!state.payoutLocked || !isValidEvmAddress(state.payoutAddress)) return;
       markStepDone(4);
       await runLiveCheckAndCreateOffers();
+    } else if (action === 'retry-live-check' && !state.payoutLocked) {
+      // Go live needs a locked wallet; a retry cannot succeed without one.
+      state.step = 4;
+      state.bindTicket = currentBindTicket();
     } else if (action === 'retry-live-check') {
       await runLiveCheckAndCreateOffers();
     } else if (action === 'to-step-7') {
@@ -1778,6 +1877,8 @@ export function mount(root, { openSignIn, toast }) {
     destroyed = true;
     ephemeralKey = '';
     try { bindChannel?.close(); } catch { /* noop */ }
+    stopSignInTimer();
+    try { window.ethereum?.removeListener?.('accountsChanged', onAccountsChanged); } catch { /* noop */ }
     clearInterval(timerInterval);
     clearInterval(pollInterval);
     clearTimeout(autoJumpTimeout);

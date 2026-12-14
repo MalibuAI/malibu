@@ -8,11 +8,19 @@
 // BroadcastChannel. The Earn tab accepts it only for the state it generated,
 // keeps the ticket in sessionStorage, and sends it once as
 // X-Malibu-Seller-Bind-Ticket with the wallet-signed bind.
+//
+// When a pop-up cannot open (blocked, or a wallet's in-app browser), the same
+// sign-in runs in this tab instead (&sametab=1). The callback then checks the
+// state against this tab's sessionStorage, keeps the ticket, and returns to
+// Earn; the provider key has to be added again.
 
 export const SELLER_BIND_CHANNEL = 'malibu-seller-bind';
 export const SELLER_BIND_HEADER = 'X-Malibu-Seller-Bind-Ticket';
 export const SELLER_BIND_TICKET_KEY = 'malibu.earn.seller_bind';
 export const SELLER_BIND_STATE_KEY = 'malibu.earn.seller_bind_state';
+export const SELLER_BIND_ERROR_KEY = 'malibu.earn.seller_bind_error';
+// The pop-up sign-in gives up after 3 minutes with no answer.
+export const SELLER_BIND_SIGNIN_TIMEOUT_MS = 3 * 60 * 1000;
 // The server expires a ticket after 10 minutes; expire it locally a little
 // sooner so a bind never races the server clock.
 export const SELLER_BIND_TTL_MS = 10 * 60 * 1000;
@@ -29,10 +37,10 @@ export function isBindState(s) {
   return STATE_RE.test(String(s || ''));
 }
 
-export function sellerBindStartUrl(oauthOrigin, callbackUrl, state) {
+export function sellerBindStartUrl(oauthOrigin, callbackUrl, state, { sameTab = false } = {}) {
   const params = new URLSearchParams({
     action: 'seller_bind',
-    return_to: `${callbackUrl}?sellerbind=${encodeURIComponent(state)}`,
+    return_to: `${callbackUrl}?sellerbind=${encodeURIComponent(state)}${sameTab ? '&sametab=1' : ''}`,
   });
   return `${oauthOrigin}/auth/github/start?${params}`;
 }
@@ -44,6 +52,7 @@ export function parseSellerBindCallback(search, hash) {
   const f = new URLSearchParams(String(hash || '').replace(/^#/, ''));
   return {
     state: q.get('sellerbind') || '',
+    sameTab: q.get('sametab') === '1',
     ticket: f.get('seller_bind') || '',
     handoff: q.get('handoff') || '',
     bindError: q.get('seller_bind_error') || '',
@@ -114,6 +123,8 @@ export function bindFailureAction(code) {
     case 'siwe_verification_failed':
     case 'payout_wallet_signature_required':
     case 'wallet_signature_rejected':
+    case 'wallet_sign_failed':
+    case 'challenge_mismatch':
       return 'resign';
     case 'payout_wallet_locked':
       return 'locked';
@@ -135,4 +146,39 @@ export function captureSignInTicket(loc, hist) {
   try { hist?.replaceState(null, '', `${loc.pathname || ''}${loc.search || ''}`); } catch { /* noop */ }
   const t = f.get('seller_bind');
   return isBindTicket(t) ? t : '';
+}
+
+// Same-tab sign-in: the state must be the one this tab saved before leaving.
+// Spends the saved state either way.
+export function takeSameTabState(state, storage) {
+  const s = store(storage);
+  let saved = '';
+  try { saved = s?.getItem(SELLER_BIND_STATE_KEY) || ''; s?.removeItem(SELLER_BIND_STATE_KEY); } catch { saved = ''; }
+  return Boolean(saved) && isBindState(state) && saved === state;
+}
+
+// A bind or sign-in error to show once when Earn mounts after a same-tab
+// sign-in.
+export function saveBindError(code, storage) {
+  try { store(storage)?.setItem(SELLER_BIND_ERROR_KEY, String(code || '').slice(0, 64)); } catch { /* noop */ }
+}
+
+export function takeBindError(storage) {
+  const s = store(storage);
+  try {
+    const code = s?.getItem(SELLER_BIND_ERROR_KEY) || '';
+    s?.removeItem(SELLER_BIND_ERROR_KEY);
+    return /^[a-z0-9_]{1,64}$/.test(code) ? code : '';
+  } catch { return ''; }
+}
+
+// The wallet signs only Malibu's sign-in message for this address, on Base,
+// with the nonce the bind will send.
+export function challengeMatches(message, address, nonce, chainId = 8453) {
+  const m = String(message || '');
+  const lines = m.split('\n');
+  if (!/ wants you to sign in with your Ethereum account:$/.test(lines[0] || '')) return false;
+  if (String(lines[1] || '').toLowerCase() !== String(address || '').toLowerCase()) return false;
+  if (!lines.includes(`Chain ID: ${chainId}`)) return false;
+  return Boolean(nonce) && lines.includes(`Nonce: ${nonce}`);
 }

@@ -73,8 +73,10 @@
       captureSignInTicket,
       clearBindTicket,
       parseSellerBindCallback,
+      saveBindError,
       saveBindTicket,
       sellerBindResult,
+      takeSameTabState,
     } from '../seller-bind.mjs';
 
     const panel = document.querySelector('[data-panel]');
@@ -114,20 +116,31 @@
       const parsed = parseSellerBindCallback(location.search, location.hash);
       history.replaceState(null, '', location.pathname);
       const msg = sellerBindResult(parsed);
-      try {
-        const ch = new BroadcastChannel(SELLER_BIND_CHANNEL);
-        ch.postMessage(msg);
-        ch.close();
-      } catch { /* no BroadcastChannel: the Earn tab shows a timeout */ }
-      spinner?.remove();
-      panel.innerHTML = '<h1 data-done-title></h1><p data-done-msg></p>';
-      const ok = msg.result === 'ticket';
-      panel.querySelector('[data-done-title]').textContent = ok ? 'GitHub sign-in confirmed' : 'Sign-in not confirmed';
-      panel.querySelector('[data-done-msg]').textContent = ok
-        ? 'Go back to the Earn tab to sign with your wallet. This window closes on its own.'
-        : 'Go back to the Earn tab for details. This window closes on its own.';
-      document.title = 'Malibu · GitHub sign-in';
-      setTimeout(() => window.close(), ok ? 600 : 1500);
+      if (parsed.sameTab) {
+        // Same-tab fallback: only for the sign-in this tab started.
+        if (!takeSameTabState(msg.state)) {
+          fail('This sign-in was not started in this tab, or your browser blocks site data. Nothing was saved.');
+        } else {
+          if (msg.result === 'ticket') saveBindTicket(msg.ticket);
+          else saveBindError(msg.code);
+          location.replace('/console/?view=earn');
+        }
+      } else {
+        try {
+          const ch = new BroadcastChannel(SELLER_BIND_CHANNEL);
+          ch.postMessage(msg);
+          ch.close();
+        } catch { /* no BroadcastChannel: the Earn tab times out after 3 minutes */ }
+        spinner?.remove();
+        panel.innerHTML = '<h1 data-done-title></h1><p data-done-msg></p>';
+        const ok = msg.result === 'ticket';
+        panel.querySelector('[data-done-title]').textContent = ok ? 'GitHub sign-in confirmed' : 'Sign-in not confirmed';
+        panel.querySelector('[data-done-msg]').textContent = ok
+          ? 'Go back to the Earn tab to sign with your wallet. This window closes on its own.'
+          : 'Go back to the Earn tab for details. This window closes on its own.';
+        document.title = 'Malibu · GitHub sign-in';
+        setTimeout(() => window.close(), ok ? 600 : 1500);
+      }
     } else if (error || !handoff) {
       const { title, message } = callbackError(error);
       fail(message, title);
