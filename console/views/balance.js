@@ -725,7 +725,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       const u = parseUnlimitedPlanSummary(lastPlan, lastPlanCatalog);
       const verb = u.active ? 'renew' : 'activate';
       if (shortfall > 0) {
-        copy.textContent = `You need ${formatUsd(shortfall)} more available paid balance (${railsLabel}) to ${verb} ${UNLIMITED_PLAN.name} (${formatUsd(uncommittedUsd)} available of ${formatUsd(tierObj.priceUsd)} required). Deposit below first, then confirm.`;
+        copy.textContent = `You need ${formatUsd(shortfall)} more uncommitted paid balance (${railsLabel}) to ${verb} ${UNLIMITED_PLAN.name} (${formatUsd(uncommittedUsd)} uncommitted of ${formatUsd(tierObj.priceUsd)} required). Deposit below first, then confirm.`;
       } else {
         copy.textContent = `${formatUsd(tierObj.priceUsd)} will be charged from your prepaid balance for 30 days of Unlimited ${UNLIMITED_PLAN.modelName} (${tierObj.maxConcurrentSlots} concurrent slots). This subscription fee is consumed (not kept as universal credits) and does not auto-renew.`;
       }
@@ -1342,7 +1342,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
             if (shortfall > 0) {
               applyDepositPrefill(shortfall);
               const railsLabel = describeAcceptedDepositRails(lastBalance);
-              sayPass(`Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${UNLIMITED_PLAN.name} (${formatPlanPrice(u.priceUsd)} consumed subscription fee; ${formatUsd(uncommittedUsd)} available).`);
+              sayPass(`Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${UNLIMITED_PLAN.name} (${formatPlanPrice(u.priceUsd)} consumed subscription fee; ${formatUsd(uncommittedUsd)} uncommitted).`);
             } else {
               if (pendingConfirmTierId !== 'unlimited' || !pendingIdempotencyKey) {
                 pendingIdempotencyKey = nextIdempotencyKey();
@@ -1641,7 +1641,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         const railsLabel = describeAcceptedDepositRails(lastBalance);
         sayPass(
           tierId === 'unlimited'
-            ? `Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${UNLIMITED_PLAN.name} (${formatUsd(uncommittedUsd)} available of ${formatUsd(tierObj.priceUsd)} required).`
+            ? `Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${UNLIMITED_PLAN.name} (${formatUsd(uncommittedUsd)} uncommitted of ${formatUsd(tierObj.priceUsd)} required).`
             : `Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${tierObj.name} (${formatUsd(uncommittedUsd)} uncommitted of ${formatUsd(tierObj.priceUsd)} required).`,
           true,
         );

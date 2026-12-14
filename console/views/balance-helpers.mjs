@@ -545,7 +545,7 @@ export function formatPlanSubscribeError(err, planObj, balance = null, uncommitt
       return {
         shortfallUsd: needed,
         clearPending: false,
-        message: `Insufficient available paid balance. Deposit ${formatUsd(needed)} more (${railsLabel}) below to pay the ${formatUsd(priceUsd)} Unlimited Plan subscription fee.`,
+        message: `Insufficient uncommitted paid balance. Deposit ${formatUsd(needed)} more (${railsLabel}) below to pay the ${formatUsd(priceUsd)} Unlimited Plan subscription fee.`,
       };
     }
     return {
@@ -575,7 +575,7 @@ export function formatPlanSubscribeError(err, planObj, balance = null, uncommitt
     case 'auto_renew_unsupported':
       return { shortfallUsd: 0, clearPending: true, message: 'The Unlimited Plan uses manual renewal only and cannot be set to auto-renew.' };
     default:
-      return { shortfallUsd: 0, clearPending: false, message: err?.message || `Could not activate ${planName}.` };
+      return { shortfallUsd: 0, clearPending: err?.status === 409, message: err?.message || `Could not activate ${planName}.` };
   }
 }
 

@@ -198,6 +198,7 @@ test('formatPlanSubscribeError maps Unlimited and Deposit error codes cleanly', 
   assert.match(formatPlanSubscribeError({ code: 'plan_already_active' }, UNLIMITED_PLAN).message, /within 7 days/);
   assert.match(formatPlanSubscribeError({ code: 'auto_renew_unsupported' }, UNLIMITED_PLAN).message, /manual renewal/);
   assert.match(formatPlanSubscribeError({ code: 'plan_idempotency_conflict' }, UNLIMITED_PLAN).message, /conflicted/);
+  assert.equal(formatPlanSubscribeError({ status: 409, message: 'Conflict' }, WHOLESALE_TIERS[0]).clearPending, true);
 });
 
 test('plans/index.html, docs, and console expose Unlimited Plan accurately without em dashes or forbidden terms', () => {

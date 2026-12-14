@@ -405,7 +405,7 @@
             <span class="plans-unlimited-unit">/ 30 days · manual renewal, no auto-charge</span>
           </div>
           <p class="plans-unlimited-desc">
-            Built for Claude Code, Codex, Cline, Cursor, and autonomous loops running DeepSeek V4.1 Flash all month without watching token burn. Same API key keeps your 1M/day free GLM 5.3 Flash Uncensored quota and PAYG access to 80+ models, and stacks cleanly with any Deposit Plan above.
+            Built for Claude Code, Codex, Cline, Cursor, and autonomous loops running DeepSeek V4.1 Flash all month without watching token burn. Works on the same API key alongside your PAYG catalog access, eligible free daily quota, and any Deposit Plan above.
           </p>
           <div class="plans-unlimited-actions">
             <a href="/console/balance/?plan=unlimited" class="home-btn home-btn-primary">Start Unlimited ($25 / 30d) →</a>
@@ -416,19 +416,19 @@
         <dl class="plans-unlimited-specs">
           <div>
             <dt>Covered model</dt>
-            <dd><code>deepseek-v4.1-flash</code> (standard speed; excludes <code>-uncensored</code> and <code>:fast</code>)</dd>
+            <dd><code>deepseek-v4.1-flash</code> (standard speed; excludes <code>-uncensored</code>, <code>-tee</code>, and <code>:fast</code>)</dd>
           </div>
           <div>
             <dt>Concurrency</dt>
             <dd>2 in-flight agent slots per account. Send <code>X-Wait-For-Slot: false</code> to fail fast with HTTP 429 instead of waiting.</dd>
           </div>
           <div>
-            <dt>Privacy on same key</dt>
-            <dd>Routes through the attested Intel TDX gateway (<a href="/verify/">/verify/</a>); the same API key also accesses <a href="/models/">-tee</a> models and 80+ PAYG catalog models.</dd>
+            <dt>Same API key</dt>
+            <dd>Standard <code>deepseek-v4.1-flash</code> traffic uses the standard route; your same API key also accesses <a href="/verify/">hardware-attested</a> <code>-tee</code> models and 80+ PAYG catalog models.</dd>
           </div>
           <div>
             <dt>Billing mode &amp; fair use</dt>
-            <dd>$25 is debited from your paid balance (Card, Base USDC, or Tron USDT). Includes 250M weighted output-equivalent fair-use units per 30d; excess falls back to standard PAYG.</dd>
+            <dd>$25 is debited from your uncommitted paid balance (Card, Base USDC, or Tron USDT). Includes 250M weighted output-equivalent fair-use units per 30d; excess falls back to standard PAYG.</dd>
           </div>
         </dl>
       </div>
