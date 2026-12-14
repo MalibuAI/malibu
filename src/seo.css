@@ -909,6 +909,12 @@ html:has([data-uncensored-hub]) nav[data-nav-pill] {
   margin: 0 auto 24px;
 }
 
+/* Chips live inside the [data-instant-try] composer so the click handler binds them. */
+.uhub-composer .uhub-chips {
+  margin: 12px 0 0;
+  justify-content: flex-start;
+}
+
 .uhub-hero-actions {
   display: flex;
   flex-wrap: wrap;

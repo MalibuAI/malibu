@@ -10,7 +10,9 @@ import {
   renderInstantTryHtml,
   renderSeoPageHtml,
   compileSeoPages,
+  getHubPricing,
 } from '../scripts/build-seo.mjs';
+import { FREE_DAILY_TOKENS, WHOLESALE_MODELS, WHOLESALE_TIERS } from '../src/plans-data.mjs';
 import {
   classifyTryError,
   formatTryMetrics,
@@ -483,6 +485,34 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
   assert.match(hubHtml, /<details class="uhub-faq-item"/);
   assert.match(hubHtml, /data-uhub-tabs/);
   assert.doesNotMatch(hubHtml, /class="seo-direct-answer"/);
+
+  // Hub prices come from src/plans-data.mjs (same source as /plans/), never hardcoded.
+  const flagship = WHOLESALE_MODELS.find((m) => m.id === 'deepseek-v4.1-flash-uncensored');
+  const tier = (id) => WHOLESALE_TIERS.find((t) => t.id === id);
+  const pricing = getHubPricing();
+  assert.equal(Number(pricing.flagshipIn.slice(1)), flagship.t2.in);
+  assert.equal(Number(pricing.flagshipOut.slice(1)), flagship.t2.out);
+  assert.equal(Number(pricing.starterIn.slice(1)), flagship.t1.in);
+  assert.equal(Number(pricing.starterOut.slice(1)), flagship.t1.out);
+  assert.equal(pricing.starterPrice, `$${tier('starter').priceUsd}`);
+  assert.equal(pricing.builderPrice, `$${tier('builder').priceUsd}`);
+  assert.equal(pricing.freeDailyTokens, FREE_DAILY_TOKENS.toLocaleString('en-US'));
+  assert.ok(hubHtml.includes(`<strong>${pricing.flagshipIn} in / ${pricing.flagshipOut} out</strong>`));
+  assert.ok(hubHtml.includes(`<div class="uhub-plan-price">${pricing.starterPrice}<span>`));
+  assert.ok(hubHtml.includes(`<div class="uhub-plan-price">${pricing.builderPrice}<span>`));
+  assert.ok(hubHtml.includes(`Tier 1 rates: ${pricing.starterIn} in / ${pricing.starterOut} out`));
+  assert.ok(hubHtml.includes(`Lowest Tier 2 rates: ${pricing.builderIn} / ${pricing.builderOut}`));
+  assert.ok(hubHtml.includes(`Compare Pro (${pricing.proPrice}) and Max (${pricing.maxPrice}) Plans`));
+
+  // Hero starter chips must sit inside [data-instant-try]: initUncensoredTry binds them from that root.
+  const heroSection = hubHtml.match(/<section id="instant-try"[\s\S]*?<\/section>/)?.[0] || '';
+  assert.match(heroSection, /class="uhub-chips"/);
+  assert.match(heroSection, /data-try-prompt=/);
+
+  // FAQ copy in content/uncensored/index.md is plain text, so guard it against plans-data drift.
+  const hubSource = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'content', 'uncensored', 'index.md'), 'utf8');
+  assert.ok(hubSource.includes(`Starter Plan (${pricing.starterPrice}), Builder Plan (${pricing.builderPrice}), Pro Plan (${pricing.proPrice}), and Max Plan (${pricing.maxPrice})`));
+  assert.ok(hubSource.includes(`down to ${pricing.flagshipIn} input and ${pricing.flagshipOut} output per 1M on DeepSeek V4.1 Flash Uncensored`));
 
   // Sub-guides preserve article layout
   const subHtml = renderSeoPageHtml({

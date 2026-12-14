@@ -20,6 +20,7 @@ import {
   modelPageSlug,
 } from '../src/models-data.mjs';
 import { formatContextWindow } from '../console/catalog-helpers.mjs';
+import { FREE_DAILY_TOKENS, WHOLESALE_MODELS, WHOLESALE_TIERS } from '../src/plans-data.mjs';
 import { loadLiveData } from './prerender-live.mjs';
 import { DOCS_EXCLUDED_TERM } from './sync-verified-catalog.mjs';
 import { lintSeoDocument, parseSeoMarkdown } from './seo-lint.mjs';
@@ -266,8 +267,8 @@ export function renderInstantTryHtml(catalog = [], { variant = 'article' } = {})
       <a href="/console/keys/" class="seo-try-link">Get free API key &rarr;</a>
     </div>
   </div>
-</section>
-<div class="uhub-chips" role="group" aria-label="Sample prompts">${startersHtml}</div>`;
+  <div class="uhub-chips" role="group" aria-label="Sample prompts">${startersHtml}</div>
+</section>`;
   }
 
   return `<section id="instant-try" class="seo-try-card" data-instant-try data-demo-unavailable="${available ? 'false' : 'true'}" aria-labelledby="seo-try-heading">
@@ -428,7 +429,8 @@ function expandLiveDirectivesHtml(bodyWithoutTitle, liveBlocks) {
 
 /**
  * Renders a 4-column buyer-focused live table for the /uncensored/ landing hub.
- * Filters out offline/busy entries whenever at least one live model is present.
+ * Lists only rows with status 'live' (the section promises every listed model is online);
+ * with no live rows it renders a pointer to /models/ for live status instead.
  */
 export function renderHubModelsTableHtml(catalog) {
   const allRows = selectUncensoredCatalogRows(catalog);
@@ -476,6 +478,41 @@ export function renderHubModelsTableHtml(catalog) {
   </table>
 </div>`;
 }
+
+/** Rate with at least 2 decimals, trailing zero trimmed: 0.080 -> $0.08, 0.095 -> $0.095. */
+function formatHubRate(n) {
+  return `$${Number(n).toFixed(3).replace(/(\.\d\d)0$/, '$1')}`;
+}
+
+function requirePlanEntry(list, id) {
+  const entry = list.find((item) => item.id === id);
+  if (!entry) throw new Error(`build-seo: /uncensored/ hub needs "${id}" in src/plans-data.mjs`);
+  return entry;
+}
+
+/**
+ * Every price shown on the /uncensored/ hub, derived from src/plans-data.mjs
+ * (the same source as /plans/) so the funnel cannot drift from the rate card.
+ */
+export function getHubPricing() {
+  const flagship = requirePlanEntry(WHOLESALE_MODELS, 'deepseek-v4.1-flash-uncensored');
+  const [starter, builder, pro, max] = ['starter', 'builder', 'pro', 'max'].map((id) => requirePlanEntry(WHOLESALE_TIERS, id));
+  return {
+    freeDailyTokens: FREE_DAILY_TOKENS.toLocaleString('en-US'),
+    flagshipIn: formatHubRate(flagship.t2.in),
+    flagshipOut: formatHubRate(flagship.t2.out),
+    starterIn: `$${flagship.t1.in.toFixed(3)}`,
+    starterOut: `$${flagship.t1.out.toFixed(3)}`,
+    builderIn: `$${flagship.t2.in.toFixed(3)}`,
+    builderOut: `$${flagship.t2.out.toFixed(3)}`,
+    starterPrice: `$${starter.priceUsd}`,
+    builderPrice: `$${builder.priceUsd}`,
+    proPrice: `$${pro.priceUsd}`,
+    maxPrice: `$${max.priceUsd}`,
+  };
+}
+
+const HUB_PRICING = getHubPricing();
 
 const HUB_QUICKSTART_TABS = [
   {
@@ -529,7 +566,7 @@ export ANTHROPIC_API_KEY="$MALIBU_API_KEY"
 Custom Endpoint: https://api.malibu.tech/v1
 API Key: mp_your_key_here
 Model: glm-5.3-flash-uncensored (1M free tokens/day)
-   or: deepseek-v4.1-flash-uncensored ($0.08/$0.42 Builder Plan)`,
+   or: deepseek-v4.1-flash-uncensored (${HUB_PRICING.flagshipIn}/${HUB_PRICING.flagshipOut} Builder Plan)`,
   },
 ];
 
@@ -597,7 +634,7 @@ function renderUncensoredHubHtml({ meta, catalog }) {
     <div class="uhub-hero-scrim" aria-hidden="true"></div>
     <div class="section-grain" aria-hidden="true"></div>
     <div class="uhub-container uhub-hero-inner">
-      <span class="uhub-eyebrow">Uncensored models &middot; 1M free tokens/day &middot; from $0.08/M</span>
+      <span class="uhub-eyebrow">Uncensored models &middot; 1M free tokens/day &middot; from ${HUB_PRICING.flagshipIn}/M</span>
       <h1 class="uhub-h1">Uncensored AI, free to start.<br /><span class="uhub-h1-accent">No sign-up to try.</span></h1>
       <p class="uhub-sub">Chat with unfiltered open-weight models right now, or grab a free OpenAI and Anthropic API key with 1M tokens a day.</p>
       ${tryHtml}
@@ -626,7 +663,7 @@ function renderUncensoredHubHtml({ meta, catalog }) {
           <span class="uhub-kicker">Flagship uncensored model</span>
           <h2>DeepSeek V4.1 Flash Uncensored</h2>
           <p>Built for coding, security research, and creative writing without false-positive refusals. Keep the full 1M context window on one OpenAI and Anthropic API key.</p>
-          <p class="uhub-spotlight-price"><strong>$0.08 in / $0.42 out</strong> per 1M tokens on Builder Plan (non-expiring credits) &middot; TEE enclave option available.</p>
+          <p class="uhub-spotlight-price"><strong>${HUB_PRICING.flagshipIn} in / ${HUB_PRICING.flagshipOut} out</strong> per 1M tokens on Builder Plan (non-expiring credits) &middot; TEE enclave option available.</p>
           <div class="uhub-spotlight-actions">
             <a href="/console/?model=deepseek-v4.1-flash-uncensored" class="seo-btn-primary">Chat now &rarr;</a>
             <a href="/models/deepseek-v4.1-flash-uncensored/" class="seo-btn-ghost">View specs &amp; TEE</a>
@@ -634,11 +671,11 @@ function renderUncensoredHubHtml({ meta, catalog }) {
         </div>
         <div class="uhub-proof-grid">
           <div class="uhub-proof-tile">
-            <span class="uhub-proof-val">1,000,000</span>
+            <span class="uhub-proof-val">${HUB_PRICING.freeDailyTokens}</span>
             <span class="uhub-proof-label">Free tokens / UTC day (no card)</span>
           </div>
           <div class="uhub-proof-tile">
-            <span class="uhub-proof-val">$0.08 / $0.42</span>
+            <span class="uhub-proof-val">${HUB_PRICING.flagshipIn} / ${HUB_PRICING.flagshipOut}</span>
             <span class="uhub-proof-label">Per 1M tokens on Builder Plan</span>
           </div>
           <div class="uhub-proof-tile">
@@ -679,7 +716,7 @@ function renderUncensoredHubHtml({ meta, catalog }) {
             <h3>Free</h3>
           </div>
           <div class="uhub-plan-price">$0<span> / day</span></div>
-          <p class="uhub-plan-sub">1,000,000 free tokens every day, no card required.</p>
+          <p class="uhub-plan-sub">${HUB_PRICING.freeDailyTokens} free tokens every day, no card required.</p>
           <ul class="uhub-plan-list">
             <li>Instant browser chat and API key</li>
             <li>Free uncensored models included</li>
@@ -692,11 +729,11 @@ function renderUncensoredHubHtml({ meta, catalog }) {
           <div class="uhub-plan-head">
             <h3>Starter Plan</h3>
           </div>
-          <div class="uhub-plan-price">$9<span> / 30 days</span></div>
+          <div class="uhub-plan-price">${HUB_PRICING.starterPrice}<span> / 30 days</span></div>
           <p class="uhub-plan-sub">100% kept as non-expiring universal credits.</p>
           <ul class="uhub-plan-list">
-            <li>Tier 1 rates: $0.095 in / $0.440 out</li>
-            <li>Spend $9 across all Malibu models</li>
+            <li>Tier 1 rates: ${HUB_PRICING.starterIn} in / ${HUB_PRICING.starterOut} out</li>
+            <li>Spend ${HUB_PRICING.starterPrice} across all Malibu models</li>
             <li>Includes Hardware TEE routes</li>
           </ul>
           <a href="/console/balance/?plan=starter" class="seo-btn-ghost uhub-plan-cta">Get Starter Plan</a>
@@ -707,17 +744,17 @@ function renderUncensoredHubHtml({ meta, catalog }) {
             <h3>Builder Plan</h3>
             <span class="uhub-popular-badge">Most popular</span>
           </div>
-          <div class="uhub-plan-price">$19<span> / 30 days</span></div>
+          <div class="uhub-plan-price">${HUB_PRICING.builderPrice}<span> / 30 days</span></div>
           <p class="uhub-plan-sub">100% kept as non-expiring universal credits.</p>
           <ul class="uhub-plan-list">
-            <li>Lowest Tier 2 rates: $0.080 / $0.420</li>
+            <li>Lowest Tier 2 rates: ${HUB_PRICING.builderIn} / ${HUB_PRICING.builderOut}</li>
             <li>Zero 5-hour caps</li>
-            <li>Spend $19 across all Malibu models</li>
+            <li>Spend ${HUB_PRICING.builderPrice} across all Malibu models</li>
           </ul>
           <a href="/console/balance/?plan=builder" class="seo-btn-primary uhub-plan-cta">Get Builder Plan</a>
         </article>
       </div>
-      <p class="uhub-plans-foot">Need higher volume? <a href="/plans/">Compare Pro ($49) and Max ($149) Plans &rarr;</a> &middot; <a href="/uncensored/crypto-usdc-x402-ai-api/">Pay-per-request x402 &amp; Base USDC</a></p>
+      <p class="uhub-plans-foot">Need higher volume? <a href="/plans/">Compare Pro (${HUB_PRICING.proPrice}) and Max (${HUB_PRICING.maxPrice}) Plans &rarr;</a> &middot; <a href="/uncensored/crypto-usdc-x402-ai-api/">Pay-per-request x402 &amp; Base USDC</a></p>
     </div>
   </section>
 
@@ -749,7 +786,7 @@ function renderUncensoredHubHtml({ meta, catalog }) {
     <section class="uhub-close" aria-label="Start using Malibu uncensored models">
       <div class="uhub-close-copy">
         <h2>Try Malibu uncensored</h2>
-        <p>1,000,000 free tokens a day. No sign-up required.</p>
+        <p>${HUB_PRICING.freeDailyTokens} free tokens a day. No sign-up required.</p>
       </div>
       <ul class="uhub-close-checks">
         <li>Uncensored open-weight and TEE models</li>
@@ -843,7 +880,7 @@ export function renderSeoPageHtml({ shellHtml, slug, meta, body, catalog }) {
       <section class="seo-cta-box" aria-label="Get started on Malibu">
         <div class="seo-cta-copy">
           <h2>Run uncensored and TEE models over one API</h2>
-          <p>Start with 1,000,000 free daily tokens on available Apple Silicon models, verify hardware TEE quotes at malibu.tech/verify, or fund non-expiring universal credits with Base USDC and x402.</p>
+          <p>Start with ${HUB_PRICING.freeDailyTokens} free daily tokens on available Apple Silicon models, verify hardware TEE quotes at malibu.tech/verify, or fund non-expiring universal credits with Base USDC and x402.</p>
         </div>
         <div class="seo-cta-actions">
           <a href="/console/keys/" class="seo-btn-primary">Mint API key &rarr;</a>
