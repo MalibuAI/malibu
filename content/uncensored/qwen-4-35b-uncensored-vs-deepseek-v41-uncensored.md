@@ -13,7 +13,7 @@ related: [{"href":"/models/qwen-4-35b-uncensored/","title":"Qwen 4 35B Uncensore
 
 # Qwen 4 35B Uncensored vs. DeepSeek V4.1 Flash Uncensored
 
-Both **Qwen 4 35B Uncensored** (`qwen-4-35b-uncensored`) and **DeepSeek V4.1 Flash Uncensored** (`deepseek-v4.1-flash-uncensored`) are covered under Malibu Plans' 30-day Tier 1 and Tier 2 member discounts. Comparing them carefully reveals an important workload split: input pricing is nearly identical on member plans, while **output token economics flip sharply depending on what your application generates**.
+Both **Qwen 4 35B Uncensored** (`qwen-4-35b-uncensored`) and **DeepSeek V4.1 Flash Uncensored** (`deepseek-v4.1-flash-uncensored`) are covered under Malibu Plans' 30-day Tier 1 and Tier 2 member discounts. Comparing them carefully reveals a clear split: Qwen 4 35B Uncensored is cheaper on both input and output under Malibu Plans (`$0.082 / $0.280` on Builder Plan vs `$0.128 / $0.485`), while DeepSeek V4.1 Flash Uncensored brings a 1M context window, deeper coding/reasoning strength, and a drop-in Intel TDX TEE sibling.
 
 ## Verified Pricing Breakdown (Standard vs. Malibu Plans)
 
