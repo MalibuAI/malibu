@@ -281,7 +281,19 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
     modality: 'text',
     price: { prompt: '$0.45', completion: '$1.79' },
   }, [seoItem]);
-  assert.doesNotMatch(teeHtml, /-93%|-86%|on Plans/);
+  assert.doesNotMatch(teeHtml, /pricing-price-orig|DeepSeek API|Baseline|-93%|-86%|on Plans/);
+
+  // Non-discounted rows/cards never emit a reference strikethrough.
+  const aboveBenchHtml = renderModelCards(
+    { models: [] },
+    {
+      usd_per_million_credits: 1,
+      rows: { 'anthropic/claude-sonnet-5.5': { prompt_rate_per_mtok: 2500000, completion_rate_per_mtok: 12000000 } },
+    },
+  );
+  const aboveBenchCard = aboveBenchHtml.match(/<article class="model-card" id="claude-sonnet-5-5"[\s\S]*?<\/article>/)?.[0] || '';
+  assert.ok(aboveBenchCard.includes('$2.50 in'));
+  assert.doesNotMatch(aboveBenchCard, /pricing-price-orig/);
 });
 
 test('all modified public and console files stay free of em/en dashes, Wholesale Pass, forbidden suppliers, and internal leaks', () => {

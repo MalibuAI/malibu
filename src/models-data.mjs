@@ -1258,9 +1258,10 @@ function renderPricingRow(item, opts = {}) {
   const priceInAttr = Number.isFinite(inNum) ? inNum : 99999;
 
   const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
-  const inputCell = formatPriceCell(item.price?.prompt, cmp.officialPrompt);
-  const outputCell = formatPriceCell(item.price?.completion, cmp.officialCompletion, 'pricing-price-out');
-  const cachedCell = formatPriceCell(item.price?.cached, item.price?.originalCached);
+  const showRef = cmp.discountPct > 0;
+  const inputCell = formatPriceCell(item.price?.prompt, showRef ? cmp.officialPrompt : null);
+  const outputCell = formatPriceCell(item.price?.completion, showRef ? cmp.officialCompletion : null, 'pricing-price-out');
+  const cachedCell = formatPriceCell(item.price?.cached, showRef ? item.price?.originalCached : null);
   const discountCell = renderDiscountBadgeHtml(cmp);
 
   const liveDot = item.status === 'live'
@@ -1388,8 +1389,9 @@ export function renderModelCards(routability, rateCard, routerStats = null, live
       : '';
 
     const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
+    const showRef = cmp.discountPct > 0;
     const cardPriceHtml = item.price && !(item.modality === 'image' || item.modality === 'video')
-      ? `${cmp.officialPrompt && cmp.officialCompletion ? `<s class="pricing-price-orig">${escapeHtml(cmp.officialPrompt)} / ${escapeHtml(cmp.officialCompletion)}</s> ` : ''}`
+      ? `${showRef && cmp.officialPrompt && cmp.officialCompletion ? `<s class="pricing-price-orig">${escapeHtml(cmp.officialPrompt)} / ${escapeHtml(cmp.officialCompletion)}</s> ` : ''}`
         + `<span class="pricing-price-sale">${escapeHtml(item.price.prompt)} in · ${escapeHtml(item.price.completion)} out / 1M</span>`
         + (item.price?.cached ? ` · ${escapeHtml(item.price.cached)} cached` : '')
         + (cmp.discountPct > 0 ? ` <span class="pricing-discount-pill">-${cmp.discountPct}% vs ${escapeHtml(cmp.benchmarkLabel)}</span>` : '')

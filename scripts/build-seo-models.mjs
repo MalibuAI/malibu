@@ -231,6 +231,7 @@ function renderModelBodyHtml(item, allItems) {
     : 'Bills per million tokens via Base USDC, x402, or Malibu Plans';
   const plan = planMatchFor(item);
   const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
+  const showRef = cmp.discountPct > 0;
   const prov = item.provenance;
   const faqs = buildModelFaqs(item);
 
@@ -275,17 +276,17 @@ function renderModelBodyHtml(item, allItems) {
     <section class="model-detail-stats" aria-label="Token pricing and specifications">
       <div class="model-detail-stat">
         <div class="model-detail-stat-lbl">Input / 1M</div>
-        <div class="model-detail-stat-val">${renderPriceValue(item.price?.prompt, cmp.officialPrompt)}</div>
-        <div class="model-detail-stat-sub">${cmp.officialPrompt ? `vs ${escapeHtml(cmp.officialPrompt)} ${escapeHtml(cmp.benchmarkLabel)}` : 'Standard prompt tokens'}</div>
+        <div class="model-detail-stat-val">${renderPriceValue(item.price?.prompt, showRef ? cmp.officialPrompt : null)}</div>
+        <div class="model-detail-stat-sub">${showRef && cmp.officialPrompt ? `vs ${escapeHtml(cmp.officialPrompt)} ${escapeHtml(cmp.benchmarkLabel)}` : 'Standard prompt tokens'}</div>
       </div>
       <div class="model-detail-stat">
         <div class="model-detail-stat-lbl">Output / 1M</div>
-        <div class="model-detail-stat-val">${renderPriceValue(item.price?.completion, cmp.officialCompletion, 'pricing-price-out')}</div>
-        <div class="model-detail-stat-sub">${cmp.officialCompletion ? `vs ${escapeHtml(cmp.officialCompletion)} ${escapeHtml(cmp.benchmarkLabel)}` : 'Generated tokens'}</div>
+        <div class="model-detail-stat-val">${renderPriceValue(item.price?.completion, showRef ? cmp.officialCompletion : null, 'pricing-price-out')}</div>
+        <div class="model-detail-stat-sub">${showRef && cmp.officialCompletion ? `vs ${escapeHtml(cmp.officialCompletion)} ${escapeHtml(cmp.benchmarkLabel)}` : 'Generated tokens'}</div>
       </div>
       <div class="model-detail-stat">
         <div class="model-detail-stat-lbl">Cached Input / 1M</div>
-        <div class="model-detail-stat-val">${renderPriceValue(item.price?.cached, item.price?.originalCached)}</div>
+        <div class="model-detail-stat-val">${renderPriceValue(item.price?.cached, showRef ? item.price?.originalCached : null)}</div>
         <div class="model-detail-stat-sub">Sticky conversation cache</div>
       </div>
       <div class="model-detail-stat">
@@ -320,7 +321,7 @@ function renderModelBodyHtml(item, allItems) {
             </tr>
           </thead>
           <tbody>
-            ${cmp.officialPrompt && cmp.officialCompletion ? `<tr><td>${escapeHtml(cmp.benchmarkLabel || 'Official API')}</td><td class="pricing-cell-num"><s>${escapeHtml(cmp.officialPrompt)}</s></td><td class="pricing-cell-num"><s>${escapeHtml(cmp.officialCompletion)}</s></td><td class="pricing-cell-num"><span class="pricing-price-muted">Baseline</span></td></tr>` : ''}
+            ${showRef && cmp.officialPrompt && cmp.officialCompletion ? `<tr><td>${escapeHtml(cmp.benchmarkLabel || 'Official API')}</td><td class="pricing-cell-num"><s>${escapeHtml(cmp.officialPrompt)}</s></td><td class="pricing-cell-num"><s>${escapeHtml(cmp.officialCompletion)}</s></td><td class="pricing-cell-num"><span class="pricing-price-muted">Baseline</span></td></tr>` : ''}
             <tr><td>Standard PAYG</td><td class="pricing-cell-num">$${plan.payg.in.toFixed(3)}</td><td class="pricing-cell-num">$${plan.payg.out.toFixed(3)}</td><td class="pricing-cell-num">${formatPlanTierSavingsCell(plan.payg.in, plan.payg.out, plan.payg, cmp)}</td></tr>
             <tr><td>${escapeHtml(TIER1_LABEL)}</td><td class="pricing-cell-num">$${plan.t1.in.toFixed(3)}</td><td class="pricing-cell-num">$${plan.t1.out.toFixed(3)}</td><td class="pricing-cell-num">${formatPlanTierSavingsCell(plan.t1.in, plan.t1.out, plan.payg, cmp)}</td></tr>
             <tr><td>${escapeHtml(TIER2_LABEL)}</td><td class="pricing-cell-num">$${plan.t2.in.toFixed(3)}</td><td class="pricing-cell-num">$${plan.t2.out.toFixed(3)}</td><td class="pricing-cell-num">${formatPlanTierSavingsCell(plan.t2.in, plan.t2.out, plan.payg, cmp)}</td></tr>
