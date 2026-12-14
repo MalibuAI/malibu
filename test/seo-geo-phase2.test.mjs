@@ -277,7 +277,7 @@ test('all hardcoded /models/<slug>/ links, cited catalog prices, docs, and feed 
   // Verify Phase 3 Mintlify client integration guides exist and are registered in docs/docs.json.
   const docsCfg = JSON.parse(readFileSync(join(ROOT, 'docs', 'docs.json'), 'utf8'));
   const routerGroup = docsCfg.navigation.groups.find((g) => g.group === 'Router & API');
-  for (const guide of ['guides/sillytavern', 'guides/janitor-ai', 'guides/openwebui-librechat', 'guides/coding-agents-uncensored']) {
+  for (const guide of ['guides/sillytavern', 'guides/janitor-ai', 'guides/openwebui-librechat', 'guides/coding-agents-uncensored', 'guides/freebuff-freemilk']) {
     assert.ok(existsSync(join(ROOT, 'docs', `${guide}.mdx`)), `Missing docs/${guide}.mdx`);
     assert.ok(routerGroup.pages.includes(guide), `Missing ${guide} in docs/docs.json`);
   }

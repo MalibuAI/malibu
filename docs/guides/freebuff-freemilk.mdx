@@ -1,0 +1,96 @@
+---
+title: Using Malibu as a BYO Provider in Freebuff & FreeMilk
+description: Attach api.malibu.tech/v1 as an OpenAI-compatible BYO provider in Freebuff or FreeMilk so agent loops keep running after the daily ad-funded pool runs out.
+icon: plug
+---
+
+# Using Malibu as a BYO Provider in Freebuff & FreeMilk
+
+Freebuff and FreeMilk both let you attach your own OpenAI-compatible provider. Requests sent through that provider bill to your Malibu key, so they do not draw down the daily ad-funded pool. When the pool runs dry mid-session, point the agent at Malibu and keep going.
+
+## What you need
+
+| Setting | Value |
+| --- | --- |
+| Provider type | OpenAI-compatible |
+| Base URL | `https://api.malibu.tech/v1` |
+| API key | An `mp_*` key from [malibu.tech/console/keys](https://malibu.tech/console/keys) |
+| Model | `glm-5.3-flash-uncensored` to start on the free allowance |
+
+A new key comes with 1,000,000 free tokens per day (input + output, reset at 00:00 UTC) on the community Apple Silicon pool models, including `glm-5.3-flash-uncensored`. No card is needed.
+
+## Step 1: Get a key
+
+1. Open [malibu.tech/console/keys](https://malibu.tech/console/keys).
+2. Sign in with GitHub or a wallet, then create a key.
+3. Copy the `mp_*` key. It is shown once, so save it right away.
+
+No GitHub or wallet? The instant email signup in [SETUP.md](https://malibu.tech/SETUP.md) issues a key with the same free allowance.
+
+Check that the key works before you paste it into the agent:
+
+```bash theme={null}
+curl -sS https://api.malibu.tech/v1/chat/completions \
+  -H "Authorization: Bearer $MALIBU_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"glm-5.3-flash-uncensored","messages":[{"role":"user","content":"Say ok"}]}'
+```
+
+## Step 2: Add Malibu in Freebuff or FreeMilk
+
+Open the BYO provider settings in Freebuff or FreeMilk and add a new OpenAI-compatible provider:
+
+1. Set the base URL to `https://api.malibu.tech/v1`. Keep the `/v1` suffix. The client adds `/chat/completions` itself.
+2. Paste your `mp_*` key as the API key.
+3. Add `glm-5.3-flash-uncensored` as the model ID. Add `deepseek-v4.1-flash-uncensored` as a second model if you plan to top up.
+4. Select the Malibu provider for the session and send a test prompt.
+
+If the client reads standard OpenAI environment variables, this works too:
+
+```bash theme={null}
+export OPENAI_BASE_URL="https://api.malibu.tech/v1"
+export OPENAI_API_KEY="$MALIBU_API_KEY"
+```
+
+`GET https://api.malibu.tech/v1/models` lists every live model ID with its context window and tool-calling flags, so clients that auto-discover models will fill the picker on their own.
+
+## Step 3: Add failover so the loop never stalls
+
+If the client lets you pass extra request body fields, send an ordered `models` array instead of a single `model`. Malibu tries each ID in order and switches before any bytes stream or any charge commits:
+
+```json theme={null}
+{
+  "models": ["glm-5.3-flash-uncensored", "deepseek-v4.1-flash-uncensored"],
+  "messages": [{ "role": "user", "content": "Refactor utils.ts into smaller modules" }]
+}
+```
+
+The array takes 1 to 5 model IDs and uses the same shape as OpenRouter's `models` field. It works on `/v1/chat/completions`, `/v1/responses`, and `/v1/messages`. See [Chat Completions](/api/chat-completions) for the full parameter list.
+
+Both models support OpenAI tool calls and structured output, which agent loops depend on. The paid fallback needs a balance on the key.
+
+## Step 4: Top up when you outgrow the free tier
+
+Add funds in [Console -> Balance](https://malibu.tech/console/?view=balance) with USDC on Base or USDT on Tron (TRC-20). Card checkout shows as coming soon until it is enabled for your account. Prepaid balances do not expire and pay for every model in the catalog, including Claude, GPT, and Gemini.
+
+For steady agent use, a [Malibu Plan](https://malibu.tech/plans/) lowers the rate on the covered DeepSeek and Qwen models for 30 days:
+
+| Plan | Price / 30 days | `deepseek-v4.1-flash` per 1M (in / out) | `deepseek-v4.1-flash-uncensored` per 1M (in / out) |
+| --- | --- | --- | --- |
+| Starter Plan | $9 | $0.016 / $0.110 | $0.095 / $0.440 |
+| Builder Plan | $19 | $0.014 / $0.105 | $0.080 / $0.420 |
+
+A plan activates from a Base USDC deposit equal to its price, and 100% of that deposit stays in your balance as non-expiring universal credits. Models outside the plan bill at the standard rate card and are still paid from the same credits. Live rates are on the public [rate card](https://api.malibu.tech/v1/rate-card).
+
+## Privacy
+
+Free pool requests are served by admitted community Macs that process prompts in host memory. They are not a hardware TEE. For code that must stay inside an enclave, switch the model to `deepseek-v4.1-flash-uncensored-tee`, which runs on Intel TDX. You can check the live attestation in your browser at [malibu.tech/verify](https://malibu.tech/verify/), and read how retention is confined in [Confined ZDR & EHBP](/network/confined-zdr).
+
+## Troubleshooting
+
+- **401 Unauthorized:** the key was pasted with spaces, or the client sent it to a different provider. Paste the key again into the Malibu provider entry.
+- **404 on every request:** the base URL is missing `/v1`, or has `/chat/completions` on the end. Use exactly `https://api.malibu.tech/v1`.
+- **429 `quota_exhausted` on the free model:** the daily allowance is used up. Wait for the 00:00 UTC reset, add the `models` fallback, or top up.
+- **Tool calls ignored:** pick a model with `tools: true` in [model-health.json](https://malibu.tech/model-health.json).
+
+Other agent setups are in [Coding Agents](/guides/coding-agents-uncensored).

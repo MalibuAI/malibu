@@ -556,7 +556,7 @@ export function renderLlmsFullTxt(models, generatedAt = new Date().toISOString()
     `- USDC & x402 Uncensored AI API: ${SITE}/uncensored/crypto-usdc-x402-ai-api/`,
     `- DeepSeek V4.1 vs. GLM 5.3 Uncensored: ${SITE}/uncensored/deepseek-v41-uncensored-vs-glm-53-uncensored/`,
     `- Qwen 4 35B vs. DeepSeek V4.1 Uncensored: ${SITE}/uncensored/qwen-4-35b-uncensored-vs-deepseek-v41-uncensored/`,
-    `- Client Guides (SillyTavern, Janitor AI, OpenWebUI/LibreChat, Coding Agents): ${SITE}/docs/guides/sillytavern`,
+    `- Client Guides (SillyTavern, Janitor AI, OpenWebUI/LibreChat, Coding Agents, Freebuff & FreeMilk): ${SITE}/docs/guides/sillytavern`,
     '',
     '## Malibu Plans (30-Day Member Rates)',
     '100% of each Base USDC plan deposit stays spendable as non-expiring universal credits across all Malibu models.',
