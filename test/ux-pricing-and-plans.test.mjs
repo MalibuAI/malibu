@@ -223,6 +223,13 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   assert.equal(dirThCount, 7);
   assert.equal(dirTdCount, dirThCount);
 
+  // Directory filter count spans in models/index.html stay in sync with src/models-live.mjs counts and null-safe querySelectorAll.
+  const modelsLiveJs = read('src/models-live.mjs');
+  const htmlCountKeys = [...modelsHtml.matchAll(/data-dir-count="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(htmlCountKeys, ['all', 'discounted', 'uncensored', 'tee', 'router', 'text', 'image', 'video']);
+  assert.doesNotMatch(modelsLiveJs, /counts\.apple_silicon|filter === 'apple_silicon'/);
+  assert.match(modelsLiveJs, /document\.querySelectorAll\(`\[data-dir-count="\$\{k\}"\]`\)\.forEach/);
+
   // Guard hardcoded headline discount figures in models/index.html against canonical benchmarks & plans data.
   const flashBench = OFFICIAL_MODEL_BENCHMARKS['deepseek-v4.1-flash'];
   const flashPlan = WHOLESALE_MODELS.find((m) => m.apiId === 'deepseek-v4.1-flash');

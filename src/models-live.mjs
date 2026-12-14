@@ -75,7 +75,6 @@ function itemMatchesDirectoryState(el) {
   if (modelsState.filter === 'discounted' && !(Number(el.dataset.discount) > 0)) return false;
   if (modelsState.filter === 'uncensored' && el.dataset.kind !== 'uncensored') return false;
   if (modelsState.filter === 'tee' && el.dataset.tee !== 'true') return false;
-  if (modelsState.filter === 'apple_silicon' && el.dataset.source !== 'apple_silicon') return false;
   if (modelsState.filter === 'router' && el.dataset.source !== 'router') return false;
   if (['text', 'image', 'video'].includes(modelsState.filter) && el.dataset.modality !== modelsState.filter) return false;
 
@@ -113,7 +112,6 @@ function applyModelsDirectoryFilters() {
     discounted: 0,
     uncensored: 0,
     tee: 0,
-    apple_silicon: 0,
     router: 0,
     text: 0,
     image: 0,
@@ -129,7 +127,6 @@ function applyModelsDirectoryFilters() {
     if (Number(el.dataset.discount) > 0) counts.discounted += 1;
     if (el.dataset.kind === 'uncensored') counts.uncensored += 1;
     if (el.dataset.tee === 'true') counts.tee += 1;
-    if (el.dataset.source === 'apple_silicon') counts.apple_silicon += 1;
     if (el.dataset.source === 'router') counts.router += 1;
     if (counts[el.dataset.modality] !== undefined) counts[el.dataset.modality] += 1;
   }
