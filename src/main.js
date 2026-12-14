@@ -124,12 +124,15 @@ async function refreshLiveStats() {
     const macCount = Number(n.models_serving || 0);
     const routerModels = Array.isArray(router.models) ? router.models : [];
     const routerCount = routerModels.length;
+    const teeCount = routerModels.filter((m) => m.tee).length;
     const totalModels = Number(n.models_total_count || (macCount + routerCount));
     if (totalModels > 0) {
       paintMetric('models_total_count', nfmt(totalModels));
       const splitSub = document.querySelector('[data-metric="models_split_sub"]');
       if (splitSub && (macCount > 0 || routerCount > 0)) {
-        splitSub.textContent = nfmt(macCount) + ' Apple Silicon · ' + nfmt(routerCount) + ' Malibu Router';
+        splitSub.textContent = teeCount > 0
+          ? nfmt(routerCount) + ' router · ' + nfmt(teeCount) + ' TEE-attested'
+          : nfmt(routerCount) + ' router · ' + nfmt(macCount) + ' open-weight pool';
       }
     }
 

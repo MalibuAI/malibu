@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { canonicalCatalogId } from '../src/models-data.mjs';
+import { canonicalCatalogId, renderModelCards } from '../src/models-data.mjs';
+import { buildModelFaqs, renderModelPageHtml } from '../scripts/build-seo-models.mjs';
 import { resolvePriceComparison } from '../src/pricing-benchmarks.mjs';
 import {
   formatFlashTierSummary,
@@ -162,11 +163,86 @@ test('Console surfaces Plans & Billing, derived rates, official discounts, and W
   assert.match(dashboardJs, /API Key Sellers Market/);
 });
 
+test('renderModelCards, index.html, models/index.html, and build-seo-models expose reference discounts and router focus safely', () => {
+  const cards = renderModelCards(
+    { models: [] },
+    {
+      usd_per_million_credits: 1,
+      rows: {
+        'deepseek/deepseek-v4.1-flash': {
+          prompt_rate_per_mtok: 42000,
+          completion_rate_per_mtok: 175000,
+          prompt_cache_hit_rate_per_mtok: 6000,
+        },
+      },
+    },
+  );
+  assert.match(cards, /pricing-price-orig">\$0\.30 \/ \$1\.20<\/s>/);
+  assert.match(cards, /-86% vs DeepSeek API/);
+  assert.match(cards, /-93% on Plans \(vs DeepSeek API\)/);
+
+  const indexHtml = read('index.html');
+  assert.doesNotMatch(indexHtml, /Inside Malibu for Mac|Turn an idle Mac into supply|Have a Mac\? Earn credits|data-app-tour/);
+  assert.match(indexHtml, /id="sellers-market"/);
+  assert.match(indexHtml, /04 · Earn Base USDC<\/span>/);
+  assert.match(indexHtml, /data-home-filter="discounted"/);
+  assert.match(indexHtml, />vs Reference</);
+
+  const modelsHtml = read('models/index.html');
+  assert.match(modelsHtml, /data-dir-filter="discounted"/);
+  assert.match(modelsHtml, /value="discount-desc"/);
+  assert.match(modelsHtml, />vs Reference</);
+  assert.match(modelsHtml, /Card \(Soon\)/);
+  assert.doesNotMatch(modelsHtml, /Local Mac App &amp; Node|Download Malibu for Mac|Smallest Mac memory/);
+
+  // Verify SEO model page rendering guards against NaN and keeps -tee SKUs isolated.
+  const shell = read('models/detail/index.html');
+  const seoItem = {
+    id: 'deepseek-v4.1-flash',
+    slug: 'deepseek-v4.1-flash',
+    canonicalUrl: 'https://malibu.tech/models/deepseek-v4.1-flash/',
+    markdownUrl: 'https://malibu.tech/models/deepseek-v4.1-flash.md',
+    name: 'DeepSeek V4.1 Flash',
+    kind: 'stock',
+    source: 'router',
+    status: 'live',
+    tee: false,
+    modality: 'text',
+    price: { prompt: '$0.042', completion: '$0.175', cached: '$0.006' },
+  };
+  assert.ok(buildModelFaqs(seoItem).length >= 3);
+  const seoHtml = renderModelPageHtml(shell, seoItem, [seoItem]);
+  assert.doesNotMatch(seoHtml, /NaN/);
+  assert.match(seoHtml, /-93% vs DeepSeek API/);
+
+  const teeHtml = renderModelPageHtml(shell, {
+    id: 'deepseek-v4.1-flash-uncensored-tee',
+    slug: 'deepseek-v4.1-flash-uncensored-tee',
+    canonicalUrl: 'https://malibu.tech/models/deepseek-v4.1-flash-uncensored-tee/',
+    markdownUrl: 'https://malibu.tech/models/deepseek-v4.1-flash-uncensored-tee.md',
+    name: 'DeepSeek V4.1 Flash Uncensored TEE',
+    kind: 'uncensored',
+    source: 'router',
+    status: 'live',
+    tee: true,
+    modality: 'text',
+    price: { prompt: '$0.45', completion: '$1.79' },
+  }, [seoItem]);
+  assert.doesNotMatch(teeHtml, /-93%|-86%|on Plans/);
+});
+
 test('all modified public and console files stay free of em/en dashes, Wholesale Pass, forbidden suppliers, and internal leaks', () => {
   const forbiddenSuppliers = /\b(partner|partners|upstream|reseller|third-party|third parties|openrouter|chutes|phala|venice)\b/i;
   const internalLeak = /\b(streamvc|MacProvider)\b/i;
   const targets = [
     'src/pricing-benchmarks.mjs',
+    'src/home-router.mjs',
+    'src/main.js',
+    'src/models-data.mjs',
+    'src/models-live.mjs',
+    'src/model-detail.mjs',
+    'index.html',
+    'models/index.html',
     'plans/index.html',
     'console/index.html',
     'console/views/balance.js',

@@ -8,6 +8,7 @@
 
 import { modelDisplayName } from '../j/network-routability.mjs';
 import { normalizeRouterModels } from './network-router.mjs';
+import { resolvePriceComparison } from './pricing-benchmarks.mjs';
 import {
   extractLiveCapabilities,
   formatContextWindow,
@@ -287,9 +288,6 @@ const ROUTER_CANONICAL_ALIASES = Object.freeze({
   'deepseek-v4.1-flash-uncensored-tee': { canonicalSlug: 'deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek V4.1 Flash Uncensored TEE' },
   'deepseek/deepseek-v4.1-flash': { canonicalSlug: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash' },
   'deepseek-v4-1-flash': { canonicalSlug: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash' },
-  'deepseek/deepseek-v4.1-flash-1214': { canonicalSlug: 'deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash 1214' },
-  'deepseek-v4.1-flash-1214': { canonicalSlug: 'deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash 1214' },
-  'deepseek-v4-1-flash-1214': { canonicalSlug: 'deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash 1214' },
   'deepseek/deepseek-v4-pro-0813': { canonicalSlug: 'deepseek-v4-pro-0813', name: 'DeepSeek V4 Pro 0813' },
   'deepseek/deepseek-v4-flash': { canonicalSlug: 'deepseek-v4-flash', name: 'DeepSeek V4 Flash' },
   'deepseek-ai/deepseek-v4-flash-0731': { canonicalSlug: 'deepseek-v4-flash', name: 'DeepSeek V4 Flash' },
@@ -977,6 +975,7 @@ export function buildPricingCatalog({ routability, routerStats, rateCard, liveMo
 
 export function unifiedModelMatchesFilter(item, filter = 'all', query = '', liveOnly = false) {
   if (liveOnly && item.status === 'off') return false;
+  if (filter === 'discounted' && !(resolvePriceComparison(item.id, item.price, canonicalCatalogId).discountPct > 0)) return false;
   if (filter === 'uncensored' && item.kind !== 'uncensored') return false;
   if (filter === 'tee' && !item.tee) return false;
   if (filter === 'apple_silicon' && item.source !== 'apple_silicon') return false;
@@ -1216,6 +1215,25 @@ function formatPriceCell(current, original, extraClass = '') {
   return `<span class="pricing-price-main${extraClass ? ` ${extraClass}` : ''}">${escapeHtml(current)}</span>`;
 }
 
+export function formatPlanPillHtml(cmp) {
+  if (!cmp?.planBest || !(cmp.planDiscountPct > 0)) return '';
+  const suffix = cmp.planBaseline ? ` (vs ${escapeHtml(cmp.planBaseline)})` : '';
+  return `<a class="pricing-plan-pill" href="/plans/">-${cmp.planDiscountPct}% on Plans${suffix}</a>`;
+}
+
+function renderDiscountBadgeHtml(cmp) {
+  if (cmp.discountPct > 0) {
+    const planLink = cmp.planDiscountPct && cmp.planDiscountPct > cmp.discountPct
+      ? formatPlanPillHtml(cmp)
+      : '';
+    return `<div class="pricing-discount-stack"><span class="pricing-discount-pill">-${cmp.discountPct}%</span><span class="pricing-discount-sub">vs ${escapeHtml(cmp.benchmarkLabel)}</span>${planLink}</div>`;
+  }
+  if (cmp.planBest && cmp.planDiscountPct > 0) {
+    return `<div class="pricing-discount-stack">${formatPlanPillHtml(cmp)}<span class="pricing-discount-sub">${escapeHtml(cmp.planBestPrompt)}/${escapeHtml(cmp.planBestCompletion)}</span></div>`;
+  }
+  return '<span class="pricing-price-muted">-</span>';
+}
+
 function renderPricingRow(item, opts = {}) {
   const {
     rowClass = 'pricing-row',
@@ -1236,9 +1254,11 @@ function renderPricingRow(item, opts = {}) {
   const priceAttr = Number.isFinite(outNum) ? outNum : 99999;
   const priceInAttr = Number.isFinite(inNum) ? inNum : 99999;
 
-  const inputCell = formatPriceCell(item.price?.prompt, item.price?.originalPrompt);
-  const outputCell = formatPriceCell(item.price?.completion, item.price?.originalCompletion, 'pricing-price-out');
+  const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
+  const inputCell = formatPriceCell(item.price?.prompt, cmp.officialPrompt);
+  const outputCell = formatPriceCell(item.price?.completion, cmp.officialCompletion, 'pricing-price-out');
   const cachedCell = formatPriceCell(item.price?.cached, item.price?.originalCached);
+  const discountCell = renderDiscountBadgeHtml(cmp);
 
   const liveDot = item.status === 'live'
     ? '<span class="pricing-live-dot" title="Live now" aria-label="Live now"></span>'
@@ -1246,12 +1266,7 @@ function renderPricingRow(item, opts = {}) {
   const shield = item.tee ? teeShieldSvg() : '';
 
   const mod = item.modality || 'text';
-  const modalityIcons = mod === 'image'
-    ? '<span class="pricing-mod-badge" title="Image generation"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5" stroke="currentColor" stroke-width="1.3"/><circle cx="5.5" cy="6.5" r="1.1" fill="currentColor"/><path d="M3.5 11.5L7 8l2.5 2.5 1.8-1.8 1.7 2.8" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'
-    : mod === 'video'
-      ? '<span class="pricing-mod-badge" title="Video generation"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="2" y="3.5" width="9" height="9" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M11 6.5l3-1.8v6.6l-3-1.8" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg></span>'
-      : '<span class="pricing-mod-badge" title="Text">T</span>';
-  const capabilitiesCell = includeCapabilities ? renderPublicCapabilityBadgesHtml(item) : modalityIcons;
+  const capabilitiesCell = includeCapabilities ? renderPublicCapabilityBadgesHtml(item) : '';
   const consoleLinkHtml = includeConsoleAction && (mod === 'text' || (item.mediaStudio && item.status !== 'off'))
     ? `<a class="pricing-console-link" href="${escapeHtml(consoleTryHref(item))}" aria-label="Try ${escapeHtml(item.name)} in Console">Try in Console</a>`
     : '';
@@ -1262,6 +1277,9 @@ function renderPricingRow(item, opts = {}) {
     : `<td class="pricing-cell-num" data-label="Input">${inputCell}</td>`
       + `<td class="pricing-cell-num" data-label="Output">${outputCell}</td>`
       + `<td class="pricing-cell-num" data-label="Cached input">${cachedCell}</td>`;
+  const trailingCapsHtml = includeCapabilities
+    ? `<td class="pricing-cell-num pricing-cell-caps" data-label="Capabilities">${capabilitiesCell}</td>`
+    : '';
 
   return `<tr class="${escapeHtml(rowClass)}"`
     + (filterTags ? ` data-route-tags="${escapeHtml(filterTags)}"` : '')
@@ -1279,6 +1297,7 @@ function renderPricingRow(item, opts = {}) {
     + ` data-price-in-num="${Number.isFinite(inNum) ? inNum : ''}"`
     + ` data-price-out-num="${Number.isFinite(outNum) ? outNum : ''}"`
     + ` data-price-cache-num="${Number.isFinite(cacheNum) ? cacheNum : ''}"`
+    + ` data-discount="${cmp.discountPct || 0}"`
     + ` data-vol="${item.tokens24h || 0}"`
     + ` data-search="${escapeHtml(searchBlob)}">`
     + `<td class="pricing-cell-model" data-label="Model">`
@@ -1298,7 +1317,8 @@ function renderPricingRow(item, opts = {}) {
     + `</div>`
     + `</td>`
     + priceCellsHtml
-    + `<td class="pricing-cell-num ${includeCapabilities ? 'pricing-cell-caps' : 'pricing-cell-mod'}" data-label="${includeCapabilities ? 'Capabilities' : 'Modalities'}">${capabilitiesCell}</td>`
+    + `<td class="pricing-cell-num pricing-cell-discount" data-label="vs Reference">${discountCell}</td>`
+    + trailingCapsHtml
     + `<td class="pricing-cell-action">${consoleLinkHtml}<a class="pricing-row-chevron" href="${escapeHtml(pageHref)}" aria-label="View ${escapeHtml(item.name)} details">›</a></td>`
     + `</tr>`;
 }
@@ -1308,14 +1328,16 @@ export function renderHomeModelRows(routability, rateCard, routerStats = null, l
   const hasPricedRows = allLive.some((it) => it.price != null);
   const rows = hasPricedRows ? allLive.filter((it) => it.price != null) : allLive;
   if (!rows.length) {
-    return '<tr class="home-models-empty-row"><td colspan="6" class="home-models-empty-cell">No model is taking network requests at this moment. Macs join and leave through the day; <a href="/network/">see the live network</a>.</td></tr>';
+    return '<tr class="home-models-empty-row"><td colspan="6" class="home-models-empty-cell">No model is taking network requests at this moment. Inspect <a href="/models/">the full model catalog</a> or <a href="/network/">live network status</a>.</td></tr>';
   }
   return rows.map((item) => {
+    const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
     const filterTags = [
       item.source,
       item.kind,
       item.modality,
       item.tee ? 'tee' : '',
+      cmp.discountPct > 0 ? 'discounted' : '',
     ].filter(Boolean).join(' ');
     return renderPricingRow(item, {
       rowClass: 'pricing-row home-model-row',
@@ -1362,6 +1384,15 @@ export function renderModelCards(routability, rateCard, routerStats = null, live
       ? `${formatContextWindow(ctx)} ctx${maxOut > 0 ? ` · ${formatContextWindow(maxOut)} max out` : ''}`
       : '';
 
+    const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
+    const cardPriceHtml = item.price && !(item.modality === 'image' || item.modality === 'video')
+      ? `${cmp.officialPrompt && cmp.officialCompletion ? `<s class="pricing-price-orig">${escapeHtml(cmp.officialPrompt)} / ${escapeHtml(cmp.officialCompletion)}</s> ` : ''}`
+        + `<span class="pricing-price-sale">${escapeHtml(item.price.prompt)} in · ${escapeHtml(item.price.completion)} out / 1M</span>`
+        + (item.price?.cached ? ` · ${escapeHtml(item.price.cached)} cached` : '')
+        + (cmp.discountPct > 0 ? ` <span class="pricing-discount-pill">-${cmp.discountPct}% vs ${escapeHtml(cmp.benchmarkLabel)}</span>` : '')
+        + (cmp.planBest && cmp.planDiscountPct > 0 ? ` ${formatPlanPillHtml(cmp)}` : '')
+      : escapeHtml(listPriceText(item.price, item));
+
     const pageHref = modelPageHref(item);
     return `<article class="model-card" id="${escapeHtml(item.id.replace(/[^a-z0-9]+/gi, '-'))}"`
       + ` data-model-slug="${escapeHtml(item.id)}"`
@@ -1373,6 +1404,7 @@ export function renderModelCards(routability, rateCard, routerStats = null, live
       + ` data-ram="${item.minRamGb ?? 99999}"`
       + ` data-price="${priceAttr}"`
       + ` data-price-in="${priceInAttr}"`
+      + ` data-discount="${cmp.discountPct || 0}"`
       + ` data-vol="${item.tokens24h || 0}"`
       + ` data-search="${escapeHtml(searchBlob)}">`
       + `<header class="model-card-head"><div><h3 class="model-card-title"><a class="pricing-row-link" href="${escapeHtml(pageHref)}">${escapeHtml(item.name)}</a></h3><div class="model-badges">${routeBadgesHtml(item)}</div></div></header>`
@@ -1393,7 +1425,7 @@ export function renderModelCards(routability, rateCard, routerStats = null, live
         ? `<dt>Live slots</dt><dd>${escapeHtml(`${item.slotsFree ?? 0}/${item.slotsTotal} free`)}${ctx ? ` · ${escapeHtml(formatContextWindow(ctx))} ctx` : ''}</dd>`
         : '')
       + (typeof telemetryStrip === 'function' ? `<dt>24h speed</dt><dd>${telemetryStrip(item, 'model-card-telemetry')}</dd>` : '')
-      + `<dt>List price</dt><dd>${escapeHtml(listPriceText(item.price, item))}${item.price?.cached ? ` · ${escapeHtml(item.price.cached)} cached` : ''}</dd>`
+      + `<dt>List price</dt><dd>${cardPriceHtml}</dd>`
       + `<dt>Quota tier</dt><dd class="model-free">${escapeHtml(item.source === 'apple_silicon' ? '1M/day on Mac pool (Wallet or GitHub)' : 'Pay-as-you-go API rate')}</dd>`
       + `<dt>Capabilities</dt><dd>${renderPublicCapabilityBadgesHtml(item, { detailed: true })}</dd>`
       + '</dl>'

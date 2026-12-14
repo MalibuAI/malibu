@@ -3,7 +3,8 @@
 // 2. OpenAI-compatible Router Playground + Tool Compatibility drawer (#developers)
 // 3. 3-stage Routing Topology inspector (#architecture)
 
-import { escapeHtml, renderSnippetPanels } from './models-data.mjs';
+import { canonicalCatalogId, escapeHtml, renderSnippetPanels } from './models-data.mjs';
+import { resolvePriceComparison } from './pricing-benchmarks.mjs';
 import LIVE_PROOF_CAPTURES from './data/live-proof-captures.json';
 
 const REDUCED_MOTION = typeof window !== 'undefined'
@@ -454,20 +455,24 @@ function initPlayground() {
       routeLabelEl.textContent = item
         ? (item.source === 'router'
           ? (item.tee ? 'NVIDIA TEE enclave' : 'Malibu Router')
-          : 'Apple Silicon MLX')
-        : 'Apple Silicon MLX / Malibu Router';
+          : 'Open-Weight Pool')
+        : 'Malibu Router / NVIDIA TEE';
     }
     if (privacyLabelEl) {
       privacyLabelEl.textContent = item?.tee
         ? 'Hardware-isolated confidential compute (TEE)'
         : (item?.source === 'router'
           ? 'Malibu AI Router endpoint'
-          : 'Host Mac memory (or local in Malibu.app)');
+          : 'Community open-weight host');
     }
     if (rateLabelEl) {
-      rateLabelEl.textContent = item?.price
-        ? `${item.price.prompt} in · ${item.price.completion} out / 1M${item.source === 'apple_silicon' ? ' · 1M/day free on Mac pool' : ''}`
-        : 'Pay-as-you-go API rates · 1M/day free on Mac pool';
+      if (item?.price) {
+        const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
+        const discText = cmp.discountPct > 0 ? ` · ${cmp.discountPct}% off ${cmp.benchmarkLabel}` : '';
+        rateLabelEl.textContent = `${item.price.prompt} in · ${item.price.completion} out / 1M${discText}`;
+      } else {
+        rateLabelEl.textContent = 'Discounted USD per 1M · 1M/day free tier';
+      }
     }
     showTab(activeTab);
   }
@@ -486,8 +491,8 @@ function initPlayground() {
     }).join('');
 
     let html = '';
-    if (teeRouter.length) html += `<optgroup label="NVIDIA TEE &amp; Malibu Router">${mkOpts(teeRouter)}</optgroup>`;
-    if (apple.length) html += `<optgroup label="Apple Silicon MLX">${mkOpts(apple)}</optgroup>`;
+    if (teeRouter.length) html += `<optgroup label="Uncensored &amp; Discounted Router">${mkOpts(teeRouter)}</optgroup>`;
+    if (apple.length) html += `<optgroup label="Open-Weight Pool">${mkOpts(apple)}</optgroup>`;
     modelSelect.innerHTML = html;
 
     if (items.some((it) => it.id === prev)) {
@@ -584,10 +589,10 @@ function initPlayground() {
 // ---------------------------------------------------------------------------
 
 const TOPO_COPY = {
-  all: 'Dual-pool dispatch active: API calls route to Apple Silicon MLX nodes or into NVIDIA Confidential Computing + Intel TDX TEE enclaves. Desktop chat in Malibu.app stays local on your Mac.',
-  tee: 'TEE-attested route: Requests enter NVIDIA Confidential Computing GPU memory paired with Intel TDX CPU enclaves, isolating prompt execution from host node operators.',
-  mlx: 'Apple Silicon MLX route: Requests dispatch to admitted Macs verified against Malibu\'s signed SHA-256 catalog with Ed25519 settlement receipts. Prompts run in serving Mac memory.',
-  local: 'Local Mac app path: Chat runs inside Malibu.app on your own Mac\'s unified memory and GPU. Zero bytes leave your machine.',
+  all: 'Multi-pool dispatch active: API calls route across competitive API key sellers, uncensored open-weight clusters, and hardware-attested NVIDIA TEE + Intel TDX enclaves.',
+  market: 'API Key Market route: Requests match encrypted seller API keys offering 50% to 95% of buyer list rates with automatic failover on rate limits.',
+  tee: 'TEE-attested route: Requests enter NVIDIA Confidential Computing GPU memory paired with Intel TDX CPU enclaves, isolating prompt execution from host operators.',
+  uncensored: 'Uncensored & Discounted route: Requests target abliterated open weights or discounted frontier models up to 95% below official APIs with Ed25519 receipts.',
 };
 
 function initTopology() {

@@ -3047,16 +3047,15 @@ nav[data-nav-pill] .nav-links a { white-space: nowrap; }
   to { stroke-dashoffset: 0; }
 }
 
-.topo-shell[data-mode="tee"] [data-topo-node="mlx"],
-.topo-shell[data-mode="tee"] [data-topo-node="local"],
+.topo-shell[data-mode="tee"] [data-topo-node="uncensored"],
+.topo-shell[data-mode="tee"] [data-topo-node="market"],
 .topo-shell[data-mode="tee"] .topo-edge--mlx,
-.topo-shell[data-mode="mlx"] [data-topo-node="tee"],
-.topo-shell[data-mode="mlx"] [data-topo-node="local"],
-.topo-shell[data-mode="mlx"] .topo-edge--tee,
-.topo-shell[data-mode="local"] [data-topo-node="router"],
-.topo-shell[data-mode="local"] [data-topo-node="tee"],
-.topo-shell[data-mode="local"] [data-topo-node="mlx"],
-.topo-shell[data-mode="local"] .topo-edge {
+.topo-shell[data-mode="uncensored"] [data-topo-node="tee"],
+.topo-shell[data-mode="uncensored"] [data-topo-node="market"],
+.topo-shell[data-mode="uncensored"] .topo-edge--tee,
+.topo-shell[data-mode="market"] [data-topo-node="tee"],
+.topo-shell[data-mode="market"] [data-topo-node="uncensored"],
+.topo-shell[data-mode="market"] .topo-edge--tee {
   opacity: 0.34;
 }
 
@@ -3126,6 +3125,92 @@ nav[data-nav-pill] .nav-links a { white-space: nowrap; }
 .privacy-matrix a {
   color: #FFC629;
   text-decoration: underline;
+}
+
+/* API Key Sellers Market (#sellers-market) */
+.sellers-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.sellers-head h2 {
+  margin-bottom: 10px;
+}
+
+.sellers-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.sellers-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 26px;
+}
+
+.sellers-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px;
+  border-radius: 16px;
+  background: #0C3A45;
+  border: 1px solid rgba(250, 251, 255, 0.12);
+}
+
+.sellers-step-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #FFC629;
+}
+
+.sellers-card h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: #FAFBFF;
+}
+
+.sellers-card p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgba(250, 251, 255, 0.78);
+}
+
+.sellers-foot-strip {
+  margin-top: 18px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(250, 251, 255, 0.12);
+  background: rgba(12, 58, 69, 0.56);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  color: rgba(250, 251, 255, 0.82);
+}
+
+@media (max-width: 960px) {
+  .sellers-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 580px) {
+  .sellers-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Workloads & Host Slab */
@@ -4297,6 +4382,67 @@ body.has-news-banner .legal-hero {
   font-size: 12px;
 }
 
+.pricing-cell-discount {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.pricing-discount-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.pricing-discount-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 9999px;
+  background: rgba(96, 171, 154, 0.18);
+  border: 1px solid rgba(96, 171, 154, 0.42);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #60AB9A;
+  line-height: 1.2;
+}
+
+.pricing-discount-sub {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  color: rgba(250, 251, 255, 0.62);
+  line-height: 1.25;
+}
+
+.pricing-plan-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: rgba(255, 198, 41, 0.14);
+  border: 1px solid rgba(255, 198, 41, 0.36);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #FFC629;
+  text-decoration: none;
+  line-height: 1.25;
+  transition: background-color 140ms ease-out, border-color 140ms ease-out;
+}
+
+.pricing-plan-pill:hover {
+  background: rgba(255, 198, 41, 0.24);
+  border-color: #FFC629;
+}
+
+.model-card .pricing-discount-pill,
+.model-card .pricing-plan-pill {
+  vertical-align: middle;
+  margin-left: 4px;
+}
+
 .pricing-row-chevron {
   display: inline-block;
   padding: 2px 4px;
@@ -4815,6 +4961,10 @@ body.has-news-banner .legal-hero {
   }
   .pricing-cell-num > * {
     display: inline-block;
+  }
+  .pricing-cell-num > .pricing-discount-stack {
+    display: inline-flex;
+    align-items: flex-end;
   }
   .pricing-price-sub {
     margin-top: 0;

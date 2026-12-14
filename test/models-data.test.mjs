@@ -244,7 +244,7 @@ test('public pages, src modules, and docs contain zero forbidden supplier or res
   assert.deepEqual(hits, []);
 });
 
-test('Malibu app walkthrough screenshots and GIF exist and are wired into / and /host/', () => {
+test('Malibu app walkthrough screenshots and GIF exist and are wired into /host/', () => {
   const stems = ['chat', 'swarms', 'apps', 'models', 'earn'];
   for (const stem of stems) {
     const webp = join(process.cwd(), 'public', 'images', 'app', `malibu-app-${stem}.webp`);
@@ -255,13 +255,11 @@ test('Malibu app walkthrough screenshots and GIF exist and are wired into / and 
   const gif = join(process.cwd(), 'public', 'images', 'app', 'malibu-app-walkthrough.gif');
   assert.ok(statSync(gif).size > 50000, 'missing or empty walkthrough GIF');
 
-  for (const page of ['index.html', 'host/index.html']) {
-    const html = readFileSync(join(process.cwd(), page), 'utf8');
-    assert.match(html, /data-app-tour/);
-    assert.match(html, /\/images\/app\/malibu-app-walkthrough\.gif/);
-    for (const stem of stems) {
-      assert.match(html, new RegExp(`/images/app/malibu-app-${stem}\\.(webp|png)`));
-    }
+  const html = readFileSync(join(process.cwd(), 'host/index.html'), 'utf8');
+  assert.match(html, /data-app-tour/);
+  assert.match(html, /\/images\/app\/malibu-app-walkthrough\.gif/);
+  for (const stem of stems) {
+    assert.match(html, new RegExp(`/images/app/malibu-app-${stem}\\.(webp|png)`));
   }
 });
 
@@ -431,9 +429,26 @@ test('pricing catalog and /models/ page surface real USD pricing without linking
   const promoTable = renderPricingTable({ models: [] }, promoRateCard, null);
   assert.match(promoTable, /pricing-price-orig">\$1\.50<\/s>/);
   assert.match(promoTable, /pricing-price-sale">\$2\.50<\/span>/);
+  assert.match(promoTable, /pricing-cell-discount" data-label="vs Reference"/);
   assert.match(promoTable, /pricing-cell-caps" data-label="Capabilities"/);
   assert.match(promoTable, /Try in Console/);
-  assert.doesNotMatch(promoTable, /data-label="(Pool|Discount|Context)"/);
+  assert.doesNotMatch(promoTable, /data-label="(Pool|Context)"/);
+
+  const dsRateCard = {
+    usd_per_million_credits: 1,
+    rows: {
+      'deepseek/deepseek-v4.1-flash': {
+        prompt_rate_per_mtok: 42000,
+        completion_rate_per_mtok: 175000,
+        prompt_cache_hit_rate_per_mtok: 6000,
+      },
+    },
+  };
+  const dsTable = renderPricingTable({ models: [] }, dsRateCard, null);
+  assert.match(dsTable, /pricing-price-orig">\$0\.30<\/s>/);
+  assert.match(dsTable, /pricing-price-orig">\$1\.20<\/s>/);
+  assert.match(dsTable, /-86%/);
+  assert.match(dsTable, /-93% on Plans \(vs DeepSeek API\)/);
 });
 
 test('deepseek-v4.1-flash-uncensored-tee keeps its own TEE price and router models are classified as router', () => {
