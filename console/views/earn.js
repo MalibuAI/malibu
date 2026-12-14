@@ -977,7 +977,7 @@ export function mount(root, { openSignIn, toast }) {
       ${errCode ? renderErrorBox(errCode, state.liveCheckError) : ''}
       <div class="earn-actions">
         <button type="button" class="earn-btn" data-action="go-live" aria-disabled="${!valid}">Go live</button>
-        ${!valid ? '<span class="earn-reason">Enter a valid 0x Base address.</span>' : ''}
+        <span class="earn-reason" data-reason="payout" ${valid ? 'hidden' : ''}>Enter a valid 0x Base address.</span>
       </div>`;
   }
 
@@ -1023,7 +1023,7 @@ export function mount(root, { openSignIn, toast }) {
     const err = state.offerActionError?.offerId === o.id ? state.offerActionError : null;
     const retired = o.status === OFFER_STATUS.RETIRED;
     const label = offerStatusLabel(o);
-    const dot = label === 'Live' ? 'seafoam' : (label === 'Paused' ? '' : 'coral');
+    const dot = label === 'Live' ? 'seafoam' : (label === 'Paused' || label === 'Updating' ? '' : 'coral');
     const busy = state.offerBusyId === o.id;
     const dis = busy ? 'disabled aria-busy="true"' : '';
     const id = esc(o.id);
@@ -1063,6 +1063,7 @@ export function mount(root, { openSignIn, toast }) {
       backing_off: ['coral', 'Backing off'],
       paused: ['', 'Paused'],
       retired: ['coral', 'Paused after failures'],
+      other: ['', 'Updating offer status'],
       none: ['', 'No offers'],
     }[summary.state];
     const counts = [
@@ -1070,6 +1071,7 @@ export function mount(root, { openSignIn, toast }) {
       summary.backingOff && `${summary.backingOff} backing off`,
       summary.paused && `${summary.paused} paused`,
       summary.retired && `${summary.retired} retired`,
+      summary.other && `${summary.other} updating`,
     ].filter(Boolean).join(' · ');
     const feedRows = (e.feed || []).slice(0, 7).map((r) => {
       const k = [r.id, r.model, r.prompt_tokens, r.completion_tokens, r.seller_earned_usd].join('|');
@@ -1469,17 +1471,23 @@ export function mount(root, { openSignIn, toast }) {
       if (t.checked) state.selectedModels.add(t.dataset.toggleModel);
       else state.selectedModels.delete(t.dataset.toggleModel);
       render();
-    } else if (t.matches('[data-input="payout-address"]')) {
-      if (state.payoutLocked) return;
-      state.payoutAddress = t.value.trim();
-      state.payoutMethod = '';
-      render();
     }
   };
 
   // The rate slider updates the exact payout cells while dragging.
   const onInput = (e) => {
     const t = e.target;
+    if (t.matches('[data-input="payout-address"]')) {
+      // In place: re-rendering here would swallow the next click on Go live.
+      if (state.payoutLocked) return;
+      state.payoutAddress = t.value.trim();
+      state.payoutMethod = '';
+      const valid = isValidEvmAddress(state.payoutAddress);
+      root.querySelector('[data-action="go-live"]')?.setAttribute('aria-disabled', String(!valid));
+      const reason = root.querySelector('[data-reason="payout"]');
+      if (reason) reason.hidden = valid;
+      return;
+    }
     if (!t.matches('[data-input="share-pct"]')) return;
     state.sharePct = Math.round(payoutFactor('cost_multiplier', t.value) * 100);
     t.setAttribute('aria-valuetext', `${state.sharePct}% of the buyer price`);

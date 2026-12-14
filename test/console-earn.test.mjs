@@ -20,6 +20,7 @@ import {
   minWithdrawUSDC,
   offerActionRequest,
   offerActions,
+  offerStatusLabel,
   parseRateCard,
   payoutFactor,
   performOfferAction,
@@ -37,10 +38,10 @@ const DASHES = /[\u2013\u2014]/;
 // ---- Preview host gating -------------------------------------------------
 
 test('preview data is allowed only on local and Vercel preview hosts', () => {
-  for (const h of ['localhost', '127.0.0.1', '[::1]', 'malibu-git-feat-x.vercel.app', 'abc123.vercel.app']) {
+  for (const h of ['localhost', '127.0.0.1', '[::1]', 'malibu-git-feat-x-team.vercel.app']) {
     assert.equal(isPreviewHostname(h), true, h);
   }
-  for (const h of ['malibu.tech', 'www.malibu.tech', 'WWW.MALIBU.TECH', 'malibu.tech.', 'api.malibu.tech', 'vercel.app', '.vercel.app', 'evil-vercel.app.example.com', 'localhost.example.com', '']) {
+  for (const h of ['malibu.tech', 'www.malibu.tech', 'WWW.MALIBU.TECH', 'malibu.tech.', 'api.malibu.tech', 'vercel.app', '.vercel.app', 'evil-vercel.app.example.com', 'localhost.example.com', 'malibu.vercel.app', 'malibu-team.vercel.app', 'abc123.vercel.app', '']) {
     assert.equal(isPreviewHostname(h), false, h || '(empty)');
   }
 });
@@ -228,6 +229,11 @@ test('summarizeOffers reports state across all offers', () => {
     { total: s.total, live: s.live, backingOff: s.backingOff, paused: s.paused, retired: s.retired, state: s.state },
     { total: 4, live: 1, backingOff: 1, paused: 1, retired: 1, state: 'live' },
   );
+  // A status the view does not know is never counted or labelled as live.
+  const odd = { id: 'off_x', status: 'pending_review', healthy: true };
+  assert.equal(summarizeOffers([odd]).state, 'other');
+  assert.equal(summarizeOffers([odd]).live, 0);
+  assert.equal(offerStatusLabel(odd), 'Updating');
   assert.equal(summarizeOffers([retired, paused]).state, 'paused');
   assert.equal(summarizeOffers([retired]).state, 'retired');
 });
@@ -262,13 +268,17 @@ test('/console/earn/ deep-links to the earn view and is built', async () => {
 
 // ---- Rate card: exact USD payouts per 1M tokens --------------------------
 
+// Same shape and field names as a live GET https://api.malibu.tech/v1/rate-card
+// response (top level: generated_at, policy_version, rows,
+// usd_per_million_credits, version); the fable row is copied from it.
 const RATE_CARD = {
   policy_version: 'autotune-policy-v1',
   generated_at: '2026-12-11T12:04:06Z',
   usd_per_million_credits: 1,
   rows: {
     'anthropic/claude-fable-5.2': { prompt_rate_per_mtok: 4250000, completion_rate_per_mtok: 21250000, global_multiplier_ppm: 1000000, provider_share_bps: 9000 },
-    'qwen3-8b': { prompt_rate_per_mtok: 50000, completion_rate_per_mtok: 80000, global_multiplier_ppm: 2000000 },
+    'qwen3-8b': { prompt_rate_per_mtok: 50000, completion_rate_per_mtok: 80000, global_multiplier_ppm: 2000000, provider_share_bps: 9000 },
+    'no-share': { prompt_rate_per_mtok: 50000, completion_rate_per_mtok: 80000, global_multiplier_ppm: 1000000 },
   },
 };
 
@@ -279,9 +289,12 @@ test('parseRateCard converts credits to USD per 1M tokens', () => {
   assert.equal(fable.buyerInPerM, 4.25);
   assert.equal(fable.buyerOutPerM, 21.25);
   assert.equal(fable.buybackFactor, 0.9);
-  // global_multiplier_ppm scales; a missing provider share falls back to 0.90.
+  // global_multiplier_ppm scales the price.
   assert.ok(Math.abs(rc.byModel['qwen3-8b'].buyerInPerM - 0.1) < 1e-12);
-  assert.equal(rc.byModel['qwen3-8b'].buybackFactor, BUYBACK_FACTOR);
+  // Fail closed: a row or card missing a conversion field is left unpriced.
+  assert.equal(rc.byModel['no-share'], undefined);
+  assert.deepEqual(parseRateCard({ ...RATE_CARD, usd_per_million_credits: undefined }).byModel, {});
+  assert.deepEqual(parseRateCard({ ...RATE_CARD, usd_per_million_credits: '1' }).byModel, {});
   assert.deepEqual(parseRateCard(null).byModel, {});
   assert.equal(parseRateCard({ ...RATE_CARD, usd_per_million_credits: 2 }).byModel['anthropic/claude-fable-5.2'].buyerInPerM, 8.5);
 });

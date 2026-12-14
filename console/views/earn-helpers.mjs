@@ -8,8 +8,8 @@ export const OFFER_STATUS = Object.freeze({
   RETIRED: 'system:chronic_failure',
 });
 
-// SPEC-056 pricing: buyback pays the rate card's provider share (0.90 when a
-// row omits it); cost_multiplier lets the seller pick a share in [0.50, 0.95].
+// SPEC-056 pricing: buyback pays the rate card's provider_share_bps;
+// cost_multiplier lets the seller pick a share in [0.50, 0.95].
 export const BUYBACK_FACTOR = 0.9;
 export const MIN_COST_MULTIPLIER = 0.5;
 export const MAX_COST_MULTIPLIER = 0.95;
@@ -17,14 +17,16 @@ export const MAX_ACTIVE_OFFERS = 50;
 // Seller ledger (SPEC-005 Appendix H): no hold window, $1.00 minimum withdrawal.
 export const MIN_WITHDRAW_USDC = 1;
 
-// Preview (simulated data) is allowed only on local and Vercel preview hosts.
-// It is never available on malibu.tech, whatever the query string says.
+// Preview (simulated data) is allowed only on local hosts and Vercel branch
+// preview URLs (<project>-git-<branch>-<scope>.vercel.app). Production
+// aliases on vercel.app never contain "-git-", and malibu.tech never qualifies,
+// whatever the query string says.
 export function isPreviewHostname(hostname) {
   const h = String(hostname || '').toLowerCase().replace(/\.$/, '');
   if (!h) return false;
   if (h === 'malibu.tech' || h.endsWith('.malibu.tech')) return false;
   if (h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h === '::1') return true;
-  return h.endsWith('.vercel.app') && h.length > '.vercel.app'.length;
+  return h.endsWith('.vercel.app') && h.slice(0, -'.vercel.app'.length).includes('-git-');
 }
 
 // Error codes the seller API returns, mapped to plain, actionable copy.
@@ -146,17 +148,21 @@ export function parseRateCard(rc) {
   if (!rc || typeof rc !== 'object') return out;
   out.version = String(rc.policy_version || rc.version || '');
   out.updated = String(rc.generated_at || rc.updated_at || '');
-  const usdPerCredit = (Number(rc.usd_per_million_credits) || 1) / 1e6;
+  // Fail closed: without every conversion field a row is left unpriced
+  // rather than guessed.
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : NaN);
+  const usdPerMillion = num(rc.usd_per_million_credits);
+  if (!(usdPerMillion > 0)) return out;
   const rows = rc.rows && typeof rc.rows === 'object' && !Array.isArray(rc.rows) ? rc.rows : {};
   for (const [id, r] of Object.entries(rows)) {
     if (!r || typeof r !== 'object') continue;
-    const mult = (Number(r.global_multiplier_ppm) || 1e6) / 1e6;
-    const bps = Number(r.provider_share_bps);
-    out.byModel[id.toLowerCase()] = {
-      buyerInPerM: (Number(r.prompt_rate_per_mtok) || 0) * usdPerCredit * mult,
-      buyerOutPerM: (Number(r.completion_rate_per_mtok) || 0) * usdPerCredit * mult,
-      buybackFactor: bps > 0 && bps <= 10000 ? bps / 10000 : BUYBACK_FACTOR,
-    };
+    const ppm = num(r.global_multiplier_ppm);
+    const bps = num(r.provider_share_bps);
+    const pIn = num(r.prompt_rate_per_mtok);
+    const pOut = num(r.completion_rate_per_mtok);
+    if (!(ppm > 0) || !(bps > 0 && bps <= 10000) || !(pIn >= 0) || !(pOut >= 0)) continue;
+    const scale = (usdPerMillion / 1e6) * (ppm / 1e6);
+    out.byModel[id.toLowerCase()] = { buyerInPerM: pIn * scale, buyerOutPerM: pOut * scale, buybackFactor: bps / 10000 };
   }
   return out;
 }
@@ -165,7 +171,8 @@ export function parseRateCard(rc) {
 // card row and the chosen pricing mode. Null when the model has no price.
 export function sellerRates(rate, mode, sharePct) {
   if (!rate || !(rate.buyerInPerM > 0 || rate.buyerOutPerM > 0)) return null;
-  const factor = mode === 'cost_multiplier' ? sharePctToMultiplier(sharePct) : (rate.buybackFactor || BUYBACK_FACTOR);
+  const factor = mode === 'cost_multiplier' ? sharePctToMultiplier(sharePct) : rate.buybackFactor;
+  if (!(factor > 0)) return null;
   return { factor, inPerM: sellerPayoutPerM(rate.buyerInPerM, factor), outPerM: sellerPayoutPerM(rate.buyerOutPerM, factor) };
 }
 
@@ -258,10 +265,11 @@ export async function performOfferAction({ fetchFn, apiBase, headers, action, of
 // Overall status across all offers, for the live dashboard header.
 export function summarizeOffers(offers) {
   const list = Array.isArray(offers) ? offers : [];
-  const counts = { total: list.length, live: 0, backingOff: 0, paused: 0, retired: 0 };
+  const counts = { total: list.length, live: 0, backingOff: 0, paused: 0, retired: 0, other: 0 };
   for (const o of list) {
     if (o?.status === OFFER_STATUS.RETIRED) counts.retired += 1;
     else if (o?.status === OFFER_STATUS.INACTIVE) counts.paused += 1;
+    else if (o?.status !== OFFER_STATUS.ACTIVE) counts.other += 1;
     else if (o?.healthy === false) counts.backingOff += 1;
     else counts.live += 1;
   }
@@ -270,12 +278,14 @@ export function summarizeOffers(offers) {
   else if (counts.backingOff > 0) state = 'backing_off';
   else if (counts.paused > 0) state = 'paused';
   else if (counts.retired > 0) state = 'retired';
+  else if (counts.other > 0) state = 'other';
   return { ...counts, state };
 }
 
 export function offerStatusLabel(offer) {
   if (offer?.status === OFFER_STATUS.RETIRED) return 'Retired';
   if (offer?.status === OFFER_STATUS.INACTIVE) return 'Paused';
+  if (offer?.status !== OFFER_STATUS.ACTIVE) return 'Updating';
   if (offer?.healthy === false) return 'Backing off';
   return 'Live';
 }
