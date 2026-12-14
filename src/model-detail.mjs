@@ -1,9 +1,11 @@
 import {
   API_BASE_URL,
   buildPricingCatalog,
+  canonicalCatalogId,
   consoleTryHref,
   escapeHtml,
   findCatalogItemBySlug,
+  formatPlanPillHtml,
   macFitLabel,
   modelFamilyBadge,
   modelPageHref,
@@ -12,6 +14,7 @@ import {
   renderPublicCapabilityBadgesHtml,
   snippets,
 } from './models-data.mjs';
+import { resolvePriceComparison } from './pricing-benchmarks.mjs';
 import { formatContextWindow, formatMediaUsd, normalizeReasoningEfforts } from '../console/catalog-helpers.mjs';
 import { candidateSlugs, checkBundle, serviceSummary, formatUtc } from './model-verify.mjs';
 
@@ -325,6 +328,8 @@ function renderDetail(root, item, allItems) {
     : 'Bills per million tokens via USDC Base x402 or Enterprise USD';
 
   const prov = item.provenance;
+  const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
+  const showRef = cmp.discountPct > 0;
   const inRate = parseUsdNum(item.price?.prompt);
   const outRate = parseUsdNum(item.price?.completion);
   const cacheRateRaw = parseUsdNum(item.price?.cached);
@@ -346,7 +351,8 @@ function renderDetail(root, item, allItems) {
               <span class="payg-pill">${escapeHtml(poolLabel)}</span>
               ${item.kind === 'uncensored' ? '<span class="model-kind" data-kind="uncensored">Uncensored</span>' : '<span class="model-kind" data-kind="stock">Stock</span>'}
               ${item.tee ? '<span class="payg-pill">TEE Attested</span>' : ''}
-              ${item.price?.discountPct > 0 ? `<span class="pricing-discount-sale">${item.price.discountPct}% off</span>` : ''}
+              ${cmp.discountPct > 0 ? `<span class="pricing-discount-pill">-${cmp.discountPct}% vs ${escapeHtml(cmp.benchmarkLabel)}</span>` : ''}
+              ${cmp.planBest && cmp.planDiscountPct > 0 ? formatPlanPillHtml(cmp) : ''}
             </div>
             <h1>${escapeHtml(item.name)}</h1>
             <button type="button" class="pricing-id-copy" data-copy-text="${escapeHtml(item.id)}" aria-label="Copy model ID ${escapeHtml(item.id)}" title="Click to copy model ID">
@@ -370,17 +376,17 @@ function renderDetail(root, item, allItems) {
     <section class="model-detail-stats" aria-label="Token pricing and specifications">
       <div class="model-detail-stat">
         <div class="model-detail-stat-lbl">Input / 1M</div>
-        <div class="model-detail-stat-val">${renderPriceValue(item.price?.prompt, item.price?.originalPrompt)}</div>
-        <div class="model-detail-stat-sub">Standard prompt tokens</div>
+        <div class="model-detail-stat-val">${renderPriceValue(item.price?.prompt, showRef ? cmp.officialPrompt : null)}</div>
+        <div class="model-detail-stat-sub">${showRef && cmp.officialPrompt ? `vs ${escapeHtml(cmp.officialPrompt)} ${escapeHtml(cmp.benchmarkLabel)}` : 'Standard prompt tokens'}</div>
       </div>
       <div class="model-detail-stat">
         <div class="model-detail-stat-lbl">Output / 1M</div>
-        <div class="model-detail-stat-val">${renderPriceValue(item.price?.completion, item.price?.originalCompletion, 'pricing-price-out')}</div>
-        <div class="model-detail-stat-sub">Generated tokens</div>
+        <div class="model-detail-stat-val">${renderPriceValue(item.price?.completion, showRef ? cmp.officialCompletion : null, 'pricing-price-out')}</div>
+        <div class="model-detail-stat-sub">${showRef && cmp.officialCompletion ? `vs ${escapeHtml(cmp.officialCompletion)} ${escapeHtml(cmp.benchmarkLabel)}` : 'Generated tokens'}</div>
       </div>
       <div class="model-detail-stat">
         <div class="model-detail-stat-lbl">Cached Input / 1M</div>
-        <div class="model-detail-stat-val">${renderPriceValue(item.price?.cached, item.price?.originalCached)}</div>
+        <div class="model-detail-stat-val">${renderPriceValue(item.price?.cached, showRef ? item.price?.originalCached : null)}</div>
         <div class="model-detail-stat-sub">With <code>X-MacProvider-Conversation</code></div>
       </div>
       <div class="model-detail-stat">

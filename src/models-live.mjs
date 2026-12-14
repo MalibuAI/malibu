@@ -72,9 +72,9 @@ function applyHomeFilter() {
 function itemMatchesDirectoryState(el) {
   const isLive = el.dataset.live === 'true';
   if (modelsState.liveOnly && !isLive) return false;
+  if (modelsState.filter === 'discounted' && !(Number(el.dataset.discount) > 0)) return false;
   if (modelsState.filter === 'uncensored' && el.dataset.kind !== 'uncensored') return false;
   if (modelsState.filter === 'tee' && el.dataset.tee !== 'true') return false;
-  if (modelsState.filter === 'apple_silicon' && el.dataset.source !== 'apple_silicon') return false;
   if (modelsState.filter === 'router' && el.dataset.source !== 'router') return false;
   if (['text', 'image', 'video'].includes(modelsState.filter) && el.dataset.modality !== modelsState.filter) return false;
 
@@ -87,6 +87,7 @@ function itemMatchesDirectoryState(el) {
 function sortDirectoryElements(container, list) {
   if (modelsState.sort === 'default') return;
   const sorted = [...list].sort((a, b) => {
+    if (modelsState.sort === 'discount-desc') return Number(b.dataset.discount || 0) - Number(a.dataset.discount || 0);
     if (modelsState.sort === 'ram-asc') return Number(a.dataset.ram) - Number(b.dataset.ram);
     if (modelsState.sort === 'price-asc') return Number(a.dataset.price) - Number(b.dataset.price);
     if (modelsState.sort === 'price-in-asc') return Number(a.dataset.priceIn) - Number(b.dataset.priceIn);
@@ -108,9 +109,9 @@ function applyModelsDirectoryFilters() {
   // Update live filter badge counts
   const counts = {
     all: 0,
+    discounted: 0,
     uncensored: 0,
     tee: 0,
-    apple_silicon: 0,
     router: 0,
     text: 0,
     image: 0,
@@ -123,9 +124,9 @@ function applyModelsDirectoryFilters() {
     if (isLive) liveCount += 1;
     if (modelsState.liveOnly && !isLive) continue;
     counts.all += 1;
+    if (Number(el.dataset.discount) > 0) counts.discounted += 1;
     if (el.dataset.kind === 'uncensored') counts.uncensored += 1;
     if (el.dataset.tee === 'true') counts.tee += 1;
-    if (el.dataset.source === 'apple_silicon') counts.apple_silicon += 1;
     if (el.dataset.source === 'router') counts.router += 1;
     if (counts[el.dataset.modality] !== undefined) counts[el.dataset.modality] += 1;
   }

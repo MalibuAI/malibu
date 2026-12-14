@@ -123,19 +123,23 @@ async function refreshLiveStats() {
 
     const macCount = Number(n.models_serving || 0);
     const routerModels = Array.isArray(router.models) ? router.models : [];
+    const isTeeModel = (m) => (typeof m?.tee === 'boolean' ? m.tee : /-tee$/i.test(String(m?.id || m?.slug || '')));
     const routerCount = routerModels.length;
+    const teeCount = routerModels.filter(isTeeModel).length;
     const totalModels = Number(n.models_total_count || (macCount + routerCount));
     if (totalModels > 0) {
       paintMetric('models_total_count', nfmt(totalModels));
       const splitSub = document.querySelector('[data-metric="models_split_sub"]');
       if (splitSub && (macCount > 0 || routerCount > 0)) {
-        splitSub.textContent = nfmt(macCount) + ' Apple Silicon · ' + nfmt(routerCount) + ' Malibu Router';
+        splitSub.textContent = teeCount > 0
+          ? nfmt(routerCount) + ' router · ' + nfmt(teeCount) + ' TEE-attested'
+          : nfmt(routerCount) + ' router · ' + nfmt(macCount) + ' open-weight pool';
       }
     }
 
     if (routerModels.length) {
       paintMetric('router_models_count', nfmt(routerModels.length));
-      paintMetric('router_tee_count', nfmt(routerModels.filter((m) => m.tee).length));
+      paintMetric('router_tee_count', nfmt(teeCount));
     }
   } catch {
     // Keep prerendered metrics on transient network errors
