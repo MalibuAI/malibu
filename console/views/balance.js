@@ -843,22 +843,31 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     const requested = requestedPlanId === 'unlimited';
     const stateBadge = u.active
       ? (u.fairUseExceeded ? '<span class="badge">Active · Standard PAYG overflow</span>' : '<span class="badge pro">Active</span>')
-      : (!u.salesEnabled
-          ? '<span class="badge">Sales paused</span>'
-          : (u.soldOut
-              ? '<span class="badge">Sold out (50 max)</span>'
-              : '<span class="badge pro">Beta open · 50 max</span>'));
+      : (!u.hasCatalog
+          ? '<span class="badge">Availability unavailable</span>'
+          : (!u.salesEnabled
+              ? '<span class="badge">Sales paused</span>'
+              : (u.soldOut
+                  ? '<span class="badge">Sold out (50 max)</span>'
+                  : '<span class="badge pro">Beta open · 50 max</span>')));
 
     let ctaLabel = `Activate ($${u.priceUsd} / 30d)`;
-    let ctaDisabled = planInFlight || !u.salesEnabled || (!u.active && u.soldOut);
+    let ctaDisabled = planInFlight || !u.hasCatalog || !u.salesEnabled || (!u.active && u.soldOut);
     if (u.active) {
       if (u.isInRenewalWindow) {
-        ctaLabel = u.salesEnabled ? `Renew ($${u.priceUsd} / 30d)` : 'Renewals paused';
-        ctaDisabled = planInFlight || !u.salesEnabled;
+        if (!u.hasCatalog) {
+          ctaLabel = 'Availability unavailable';
+          ctaDisabled = true;
+        } else {
+          ctaLabel = u.salesEnabled ? `Renew ($${u.priceUsd} / 30d)` : 'Renewals paused';
+          ctaDisabled = planInFlight || !u.salesEnabled;
+        }
       } else {
         ctaLabel = u.renewableFromDate ? `Renewable from ${u.renewableFromDate}` : 'Active';
         ctaDisabled = true;
       }
+    } else if (!u.hasCatalog) {
+      ctaLabel = 'Unavailable';
     } else if (!u.salesEnabled) {
       ctaLabel = 'Sales paused';
     } else if (u.soldOut) {
@@ -1348,6 +1357,8 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
                 ? `${UNLIMITED_PLAN.name} is already active (renewable from ${u.renewableFromDate}).`
                 : `${UNLIMITED_PLAN.name} is already active on your account.`,
             );
+          } else if (!u.hasCatalog) {
+            sayPass('Unlimited Plan availability could not be verified right now. Refresh in a moment.', true);
           } else if (!u.salesEnabled) {
             sayPass('Unlimited Plan sales are paused right now.', true);
           } else if (!u.active && u.soldOut) {

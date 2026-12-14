@@ -441,8 +441,8 @@ export function parseUnlimitedPlanSummary(planData, catalog = null, nowMs = Date
   const isInRenewalWindow = active && Number.isFinite(renewableFromMs) && nowMs >= renewableFromMs;
 
   const hasCatalog = Boolean(catalog && !catalog.unavailable && catalog.unlimited);
-  const salesEnabled = hasCatalog && typeof cat.sales_enabled === 'boolean' ? cat.sales_enabled : true;
-  const soldOut = hasCatalog ? cat.sold_out === true : false;
+  const salesEnabled = hasCatalog && cat.sales_enabled === true;
+  const soldOut = hasCatalog && cat.sold_out === true;
 
   return {
     active,

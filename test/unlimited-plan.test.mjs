@@ -8,7 +8,13 @@ import {
   formatPlanSubscribeError,
   parsePlanParam,
   parseUnlimitedPlanSummary,
+  resolvePlanDepositPrefill,
 } from '../console/views/balance-helpers.mjs';
+
+const authModule = await import(
+  `data:text/javascript,${encodeURIComponent(readFileSync(join(process.cwd(), 'console/auth.js'), 'utf8'))}`
+);
+const { extractPreservedReturnQuery, normalizePlanId } = authModule;
 
 test('UNLIMITED_PLAN metadata matches backend V1 spec and stays distinct from Deposit Plans', () => {
   assert.equal(UNLIMITED_PLAN.id, 'unlimited');
@@ -84,12 +90,42 @@ test('parseUnlimitedPlanSummary normalizes live catalog flags, usage, and 7-day 
   assert.equal(activeRenewable.fairUsePct, 100);
   assert.equal(activeRenewable.fairUseExceeded, true);
 
+  const unavailableCatalog = parseUnlimitedPlanSummary(
+    { active: false, unlimited: { active: false } },
+    { unavailable: true },
+  );
+  assert.equal(unavailableCatalog.hasCatalog, false);
+  assert.equal(unavailableCatalog.salesEnabled, false);
+  assert.equal(unavailableCatalog.soldOut, false);
+  assert.equal(unavailableCatalog.priceUsd, 25);
+
+  const nullCatalog = parseUnlimitedPlanSummary(
+    { active: false, unlimited: { active: false } },
+    null,
+  );
+  assert.equal(nullCatalog.hasCatalog, false);
+  assert.equal(nullCatalog.salesEnabled, false);
+
   const customCatalog = parseUnlimitedPlanSummary(
+    { active: false, unlimited: { active: false } },
+    { unlimited: { sales_enabled: true, price_credits: 30_000_000 } },
+  );
+  assert.equal(customCatalog.hasCatalog, true);
+  assert.equal(customCatalog.salesEnabled, true);
+  assert.equal(customCatalog.priceUsd, 30);
+
+  const omittedSalesFlag = parseUnlimitedPlanSummary(
     { active: false, unlimited: { active: false } },
     { unlimited: { price_credits: 30_000_000 } },
   );
-  assert.equal(customCatalog.salesEnabled, true);
-  assert.equal(customCatalog.priceUsd, 30);
+  assert.equal(omittedSalesFlag.salesEnabled, false);
+
+  assert.equal(normalizePlanId('unlimited'), 'unlimited');
+  assert.equal(extractPreservedReturnQuery('?plan=unlimited'), 'plan=unlimited');
+  assert.deepEqual(
+    resolvePlanDepositPrefill({ shortfallUsd: UNLIMITED_PLAN.priceUsd, stripeMeta: { minTopupUsd: 10, maxTopupUsd: 500 } }),
+    { depositAmount: '25.00', stripeAmount: '25', stripeClampedToMin: false },
+  );
 });
 
 test('formatPlanSubscribeError maps Unlimited and Deposit error codes cleanly', () => {
