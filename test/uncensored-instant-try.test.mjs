@@ -545,3 +545,13 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
   assert.equal(panelCurl.hidden, true);
   assert.equal(panelSdk.hidden, false);
 });
+
+test('hub models table never lists offline models under the "online and ready" claim', () => {
+  const html = renderHubModelsTableHtml([
+    { id: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', kind: 'uncensored', source: 'apple_silicon', status: 'busy' },
+    { id: 'kimi-k3.1-pro-uncensored', name: 'Kimi K3.1 Pro Uncensored', kind: 'uncensored', source: 'router', status: 'off' },
+  ]);
+  assert.ok(html.includes('list unavailable'));
+  assert.equal(html.includes('GLM 5.3 Flash Uncensored'), false);
+  assert.equal(html.includes('Try &rarr;'), false);
+});

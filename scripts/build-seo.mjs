@@ -432,8 +432,8 @@ function expandLiveDirectivesHtml(bodyWithoutTitle, liveBlocks) {
  */
 export function renderHubModelsTableHtml(catalog) {
   const allRows = selectUncensoredCatalogRows(catalog);
-  const liveRows = allRows.filter((m) => m.status === 'live');
-  const rows = liveRows.length > 0 ? liveRows : allRows;
+  // Only live rows: the section copy promises every listed model is online.
+  const rows = allRows.filter((m) => m.status === 'live');
 
   if (!rows.length) {
     return '<div class="seo-table-wrap uhub-table-wrap" data-live-uncensored-table="true"><table class="seo-table uhub-table"><thead><tr><th>Model</th><th>Tier</th><th class="uhub-num">Input / 1M</th><th class="uhub-num">Output / 1M</th></tr></thead><tbody><tr><td colspan="4">Live uncensored models list unavailable; see <a href="/models/">malibu.tech/models/</a>.</td></tr></tbody></table></div>';

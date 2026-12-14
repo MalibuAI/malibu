@@ -392,6 +392,8 @@ export function initHubQuickstart({
   }
 
   if (copyBtn) {
+    const copyLabel = copyBtn.textContent;
+    let copyResetTimer = null;
     copyBtn.addEventListener('click', async () => {
       const activePanel = panels.find((p) => !p.hidden) || panels[0];
       const codeEl = activePanel?.querySelector('code');
@@ -399,10 +401,10 @@ export function initHubQuickstart({
       if (!text || !nav?.clipboard?.writeText) return;
       try {
         await nav.clipboard.writeText(text);
-        const orig = copyBtn.textContent;
         copyBtn.textContent = 'Copied';
-        setTimeout(() => {
-          copyBtn.textContent = orig;
+        clearTimeout(copyResetTimer);
+        copyResetTimer = setTimeout(() => {
+          copyBtn.textContent = copyLabel;
         }, 1600);
       } catch {
         // Ignore clipboard permission errors in restricted browsers.
