@@ -104,3 +104,9 @@ test('pricing table and cards render media rows with one price cell and studio l
   assert.match(cards, /href="\/console\/images\/\?model=gpt-image-2">Try in Console →/);
   assert.match(cards, /<dt>List price<\/dt><dd>\$0\.08 \/ s<\/dd>/);
 });
+
+test('video models that take a start frame say so in their summary', () => {
+  const items = buildUnifiedCatalog({ liveModels: LIVE });
+  assert.equal(items.find((i) => i.id === 'kling-3').summary, 'Video generation from a text prompt or start frame image.');
+  assert.equal(items.find((i) => i.id === 'wan-3').summary, 'Video generation from a text prompt.');
+});

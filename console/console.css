@@ -1872,8 +1872,8 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 
 /* Console Video Studio (SPEC-006-R033): job list with in-place playback. */
 .vid-jobs { display: flex; flex-direction: column; gap: 12px; }
-.vid-frame-drop {
-  position: relative; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 12px;
+.field .vid-frame-drop {
+  position: relative; display: flex; flex-direction: row; flex-wrap: nowrap; margin-bottom: 0; align-items: center; gap: 12px; min-height: 64px; padding: 10px 12px;
   border: 1px dashed rgba(250, 251, 255, 0.24); border-radius: 10px; cursor: pointer;
   text-transform: none; letter-spacing: normal; font-family: inherit;
   transition: border-color 150ms ease, background-color 150ms ease;
@@ -1884,7 +1884,7 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 .vid-frame-drop.is-disabled:hover { border-color: rgba(250, 251, 255, 0.24); background: none; }
 .vid-frame-drop input { position: absolute; inset: 0; opacity: 0; cursor: inherit; width: 100%; }
 .vid-frame-drop img { width: 72px; height: 48px; object-fit: cover; border-radius: 6px; flex: none; outline: 1px solid rgba(250, 251, 255, 0.12); outline-offset: -1px; }
-.vid-frame-text { font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 12.5px; text-transform: none; letter-spacing: normal; line-height: 1.4; color: rgba(250, 251, 255, 0.72); }
+.vid-frame-text { flex: 1 1 auto; min-width: 0; font-family: 'Hanken Grotesk', system-ui, sans-serif; font-size: 12.5px; text-transform: none; letter-spacing: normal; line-height: 1.4; color: rgba(250, 251, 255, 0.72); }
 .vid-job {
   display: flex; flex-direction: column; gap: 10px; padding: 12px; min-width: 0;
   background: #0C3A45; border: 1px solid rgba(250, 251, 255, 0.10); border-radius: 10px;

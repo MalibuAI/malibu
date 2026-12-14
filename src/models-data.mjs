@@ -720,7 +720,10 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, liveMo
       mediaPricing: listed && live.pricing && typeof live.pricing === 'object' ? live.pricing : null,
       mediaStudio: true,
       price: null,
-      summary: media.summary,
+      // Video models that take a start frame say so, matching the Start frame pill.
+      summary: media.modality === 'video' && listed && live.capabilities?.input_reference === true
+        ? 'Video generation from a text prompt or start frame image.'
+        : media.summary,
       provenance: null,
     });
   }
