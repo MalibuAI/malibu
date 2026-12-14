@@ -172,6 +172,14 @@ test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and al
     /\$1\.20\s*\/\s*\$6\.00/,
     /\$2\.10\s*\/\s*\$10\.50/,
     /\$4\.25\s*\/\s*\$21\.25/,
+    /\b40% to 50%\b/,
+    /\b7\.5x cheaper\b/,
+    /\b2x to 12x\b/,
+    /\b3\.5x to 7\.1x\b/,
+    /\b7\.1x lower\b/,
+    /\b10\.6x lower\b/,
+    /\bUp to 10x cheaper\b/,
+    /\b60% to 73% lower\b/,
   ];
 
   const guardedFiles = [
