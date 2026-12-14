@@ -87,8 +87,8 @@ test('auth error codes get the GitHub sign-in treatment', () => {
   assert.equal(isAuthErrorCode(undefined), false);
 });
 
-test('unknown codes fall back to the server message, then the fallback', () => {
-  assert.equal(errorMessage('brand_new_code', 'Server says no.'), 'Server says no.');
+test('unknown codes never echo server text, only the fallback', () => {
+  assert.equal(errorMessage('brand_new_code', 'Incorrect API key provided: sk-canary'), 'Something went wrong. Try again.');
   assert.equal(errorMessage('brand_new_code', '', 'Fallback.'), 'Fallback.');
   assert.equal(errorMessage('toString', ''), 'Something went wrong. Try again.');
 });

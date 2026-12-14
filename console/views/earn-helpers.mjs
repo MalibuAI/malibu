@@ -91,11 +91,13 @@ export function routableProviders(list) {
   return (Array.isArray(list) ? list : []).filter((p) => p && p.id && p.live_routing_supported !== false);
 }
 
-export function errorMessage(code, serverMessage, fallback = 'Something went wrong. Try again.') {
+// Only mapped copy is ever shown. Unknown codes get the generic fallback
+// (the code itself is shown separately), never the server's message text,
+// because upstream provider errors can echo part of a submitted key.
+export function errorMessage(code, _serverMessage, fallback = 'Something went wrong. Try again.') {
   const c = String(code || '');
   if (Object.prototype.hasOwnProperty.call(ERROR_COPY, c)) return ERROR_COPY[c];
-  const m = String(serverMessage || '').trim();
-  return m || fallback;
+  return fallback;
 }
 
 // Read { error: { code, message } } from a seller API response without throwing.

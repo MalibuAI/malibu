@@ -396,11 +396,13 @@ export function mount(root, { openSignIn, toast }) {
 
   async function loadInitialData() {
     try {
-      const res = await fetch(`${API_BASE}/providers`, { headers: { Accept: 'application/json' } });
+      const headers = authMode() === 'key' ? authHeaders() : { Accept: 'application/json' };
+      const res = await fetch(`${API_BASE}/providers`, { headers });
       if (res.ok) {
         const routable = routableProviders((await res.json()).providers);
         if (routable.length > 0) {
           state.providers = routable;
+          state.marketNotOpen = false;
           if (!routable.some((p) => p.id === state.selectedProviderId)) state.selectedProviderId = routable[0].id;
         } else if (!state.previewMode) state.marketNotOpen = true;
       } else if (!state.previewMode) {
