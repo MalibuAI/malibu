@@ -1,4 +1,5 @@
 import {
+  API_BASE_URL,
   buildPricingCatalog,
   consoleTryHref,
   escapeHtml,
@@ -6,10 +7,12 @@ import {
   macFitLabel,
   modelFamilyBadge,
   modelPageHref,
+  mediaPriceText,
+  mediaSnippets,
   renderPublicCapabilityBadgesHtml,
   snippets,
 } from './models-data.mjs';
-import { formatContextWindow, normalizeReasoningEfforts } from '../console/catalog-helpers.mjs';
+import { formatContextWindow, formatMediaUsd, normalizeReasoningEfforts } from '../console/catalog-helpers.mjs';
 import { candidateSlugs, checkBundle, serviceSummary, formatUtc } from './model-verify.mjs';
 
 const ROUTABILITY_URL = '/v1/stats/routability';
@@ -128,7 +131,171 @@ function renderNotFound(root, slug) {
     </section>`;
 }
 
+function renderMediaDetail(root, item, allItems) {
+  document.title = `${item.name} · Pricing & API · Malibu`;
+  const badge = modelFamilyBadge(item);
+  const caps = item.mediaCaps || {};
+  const pricing = item.mediaPricing || {};
+  const isVideo = item.modality === 'video';
+  const live = item.status !== 'off';
+  const snips = mediaSnippets(item);
+  const list = (arr) => (Array.isArray(arr) && arr.length ? arr.join(', ') : '—');
+  const usd = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? formatMediaUsd(n) : null;
+  };
+
+  // Exact prices: per image by size and quality, or per job by size and
+  // duration, straight from GET /v1/models.
+  let priceRows = '';
+  if (isVideo) {
+    const table = pricing.usd_by_resolution_seconds && typeof pricing.usd_by_resolution_seconds === 'object' ? pricing.usd_by_resolution_seconds : {};
+    for (const [size, bySecs] of Object.entries(table)) {
+      for (const [secs, v] of Object.entries(bySecs || {})) {
+        const p = usd(v);
+        if (p) priceRows += `<tr><td>${escapeHtml(size)}</td><td>${escapeHtml(secs)} s</td><td class="pricing-cell-num">${escapeHtml(p)}</td></tr>`;
+      }
+    }
+  } else {
+    const table = pricing.per_image_usd_by_size && typeof pricing.per_image_usd_by_size === 'object' ? pricing.per_image_usd_by_size : {};
+    for (const [size, byQ] of Object.entries(table)) {
+      for (const [quality, v] of Object.entries(byQ || {})) {
+        const p = usd(v);
+        if (p) priceRows += `<tr><td>${escapeHtml(size)}</td><td>${escapeHtml(quality)}</td><td class="pricing-cell-num">${escapeHtml(p)}</td></tr>`;
+      }
+    }
+  }
+
+  const related = allItems.filter((it) => it.mediaStudio && it.id !== item.id && it.modality === item.modality);
+  const statusLabel = item.status === 'live' ? 'Live now' : (item.status === 'busy' ? 'Busy' : 'Not live right now');
+
+  root.innerHTML = `
+    <section class="model-detail-hero">
+      <div class="model-detail-hero-top">
+        <div class="model-detail-title-wrap">
+          <span class="pricing-monogram pricing-monogram--lg" data-family="${escapeHtml(badge.family)}" aria-hidden="true">${escapeHtml(badge.letter)}</span>
+          <div style="min-width:0;">
+            <div class="model-detail-badges">
+              <span class="payg-pill ${item.status === 'live' ? 'payg-pill--live' : ''}">${item.status === 'live' ? '<span class="payg-dot"></span>' : ''}${escapeHtml(statusLabel)}</span>
+              <span class="payg-pill">${isVideo ? 'Video' : 'Image'}</span>
+            </div>
+            <h1>${escapeHtml(item.name)}</h1>
+            <button type="button" class="pricing-id-copy" data-copy-text="${escapeHtml(item.id)}" aria-label="Copy model ID ${escapeHtml(item.id)}" title="Click to copy model ID">
+              <code class="pricing-id-code" style="color:#FFC629;font-size:13px;">${escapeHtml(item.id)}</code>${copyIconSvg()}<span class="pricing-copied-tag" data-copy-label>Copy model ID</span>
+            </button>
+            <div class="model-detail-caps-bar" aria-label="Model capabilities">${renderPublicCapabilityBadgesHtml(item, { detailed: true })}</div>
+          </div>
+        </div>
+      </div>
+
+      <p class="model-detail-summary">${escapeHtml(item.summary || '')}</p>
+
+      <div class="model-detail-actions">
+        ${live ? `<a class="home-btn home-btn-primary" href="${escapeHtml(consoleTryHref(item))}">Try in Console →</a>` : ''}
+        <a class="home-btn ${live ? 'home-btn-ghost' : 'home-btn-primary'}" href="/console/keys/">Get API key →</a>
+        <a class="home-btn home-btn-ghost" href="/docs/api/${isVideo ? 'videos' : 'images'}">API docs →</a>
+      </div>
+    </section>
+
+    <section class="model-detail-stats" aria-label="Media pricing and specifications">
+      <div class="model-detail-stat">
+        <div class="model-detail-stat-lbl">${isVideo ? 'Price / second' : 'Price / image'}</div>
+        <div class="model-detail-stat-val">${escapeHtml(item.mediaPrice ? mediaPriceText(item.mediaPrice) : '—')}</div>
+        <div class="model-detail-stat-sub">${isVideo ? 'Charged only when the job completes' : 'Failed or timed-out jobs refund in full'}</div>
+      </div>
+      <div class="model-detail-stat">
+        <div class="model-detail-stat-lbl">Sizes</div>
+        <div class="model-detail-stat-val" style="font-size:16px;">${escapeHtml(list(caps.sizes))}</div>
+        <div class="model-detail-stat-sub">First listed is the default</div>
+      </div>
+      <div class="model-detail-stat">
+        <div class="model-detail-stat-lbl">${isVideo ? 'Durations' : 'Qualities'}</div>
+        <div class="model-detail-stat-val" style="font-size:16px;">${escapeHtml(isVideo ? list((caps.seconds || []).map((n) => `${n} s`)) : list(caps.qualities))}</div>
+        <div class="model-detail-stat-sub">${isVideo
+          ? escapeHtml(caps.input_reference === true ? 'Accepts a start frame image' : 'Text prompt only')
+          : escapeHtml(`Up to ${Number(caps.max_images) || 1} image${Number(caps.max_images) === 1 ? '' : 's'} per request${caps.edits === true ? ' · accepts edits' : ''}`)}</div>
+      </div>
+    </section>
+
+    ${priceRows ? `
+    <section class="model-detail-section" aria-label="Exact prices">
+      <h2>Exact prices</h2>
+      <div class="pricing-table-wrap">
+        <table class="pricing-table">
+          <thead><tr><th scope="col">Size</th><th scope="col">${isVideo ? 'Duration' : 'Quality'}</th><th scope="col" class="pricing-th-num">${isVideo ? 'Price per job' : 'Price per image'}</th></tr></thead>
+          <tbody>${priceRows}</tbody>
+        </table>
+      </div>
+    </section>` : ''}
+
+    <section class="model-detail-section" aria-label="API call">
+      <h2>Call it from the API</h2>
+      <p class="hint" style="margin:0;">OpenAI-compatible endpoint at <code>${escapeHtml(API_BASE_URL)}</code>. Pass your Malibu key via <code>Authorization: Bearer ...</code>.</p>
+      <div class="model-detail-code-tabs">
+        <div class="est-cache-pills" role="group" aria-label="Snippet language">
+          <button type="button" data-snip-tab="curl" aria-pressed="true">curl</button>
+          <button type="button" data-snip-tab="python" aria-pressed="false">Python</button>
+          <button type="button" data-snip-tab="typescript" aria-pressed="false">TypeScript</button>
+        </div>
+        <button type="button" class="copy-id-btn" data-copy-snippet><span data-copy-label>Copy snippet</span></button>
+      </div>
+      <pre class="dev-code" data-snip-panel="curl"><code>${escapeHtml(snips.curl)}</code></pre>
+      <pre class="dev-code" data-snip-panel="python" hidden><code>${escapeHtml(snips.python)}</code></pre>
+      <pre class="dev-code" data-snip-panel="typescript" hidden><code>${escapeHtml(snips.typescript)}</code></pre>
+    </section>
+
+    ${related.length ? `
+    <section class="model-detail-section" aria-label="Other ${isVideo ? 'video' : 'image'} models">
+      <div class="models-results-row" style="margin-bottom:12px;">
+        <h2 style="margin:0;">Other ${isVideo ? 'video' : 'image'} models</h2>
+        <a href="/models/" style="color:#FFC629;font-size:13.5px;">Full pricing directory →</a>
+      </div>
+      <div class="pricing-table-wrap">
+        <table class="pricing-table">
+          <thead><tr><th scope="col">Model</th><th scope="col" class="pricing-th-num">Price</th><th scope="col" class="pricing-th-action"><span class="sr-only">Details</span></th></tr></thead>
+          <tbody>
+            ${related.map((r) => {
+              const rHref = modelPageHref(r);
+              return `<tr class="pricing-row" data-model-href="${escapeHtml(rHref)}">
+                <td class="pricing-cell-model"><a class="pricing-row-link" href="${escapeHtml(rHref)}">${escapeHtml(r.name)}</a> <code class="pricing-id-code" style="font-size:11.5px;color:rgba(250,251,255,0.52);">${escapeHtml(r.id)}</code></td>
+                <td class="pricing-cell-num">${escapeHtml(r.status === 'off' ? '—' : mediaPriceText(r.mediaPrice))}</td>
+                <td class="pricing-cell-action"><a class="pricing-row-chevron" href="${escapeHtml(rHref)}" aria-label="View ${escapeHtml(r.name)}">›</a></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </section>` : ''}
+  `;
+
+  let activeLang = 'curl';
+  root.querySelectorAll('[data-snip-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeLang = btn.dataset.snipTab;
+      root.querySelectorAll('[data-snip-tab]').forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
+      root.querySelectorAll('[data-snip-panel]').forEach((p) => { p.hidden = p.dataset.snipPanel !== activeLang; });
+    });
+  });
+  const copySnipBtn = root.querySelector('[data-copy-snippet]');
+  copySnipBtn?.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(snips[activeLang] || ''); } catch {}
+    const lbl = copySnipBtn.querySelector('[data-copy-label]');
+    if (lbl) lbl.textContent = 'Copied';
+    setTimeout(() => { if (lbl) lbl.textContent = 'Copy snippet'; }, 1500);
+  });
+  root.querySelectorAll('tr[data-model-href]').forEach((tr) => {
+    tr.addEventListener('click', (e) => {
+      if (e.target.closest('a, button')) return;
+      window.location.assign(tr.dataset.modelHref);
+    });
+  });
+}
+
 function renderDetail(root, item, allItems) {
+  if (item.mediaStudio) {
+    renderMediaDetail(root, item, allItems);
+    return;
+  }
   document.title = `${item.name} · Pricing & API · Malibu`;
   const badge = modelFamilyBadge(item);
   const isTextModel = (item.modality || 'text') === 'text';

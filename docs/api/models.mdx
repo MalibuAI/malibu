@@ -100,6 +100,31 @@ Image and video generation models are listed in the same `data` array when they 
 
 Video entries use `modality: "video"` and `capabilities: {video_generation, sizes, seconds, input_reference}`. See [Images](/api/images) and [Videos](/api/videos).
 
+### Media prices
+
+Media entries carry a `pricing` object when prices are published. Treat it as optional: an entry without it is still callable, and the job's price is fixed when it is admitted. The values below are examples, not current prices:
+
+```json theme={null}
+"pricing": {
+  "currency": "usd",
+  "unit": "image",
+  "per_image_usd": 0.011,
+  "per_image_usd_by_size": {"1024x1024": {"low": 0.011, "high": 0.167}},
+  "per_image_usd_by_quality": {"low": 0.011, "high": 0.167}
+}
+```
+
+* Images: `per_image_usd` is the lowest price over the listed sizes and qualities. `per_image_usd_by_size` gives the exact price per image for each size and quality. `per_image_usd_by_quality` appears only when each quality costs the same at every size.
+* Videos: `unit` is `"second"`. `per_second_usd` is the lowest rate. `usd_by_resolution_seconds` gives the exact price of a whole job for each size and duration, for example `{"1280x720": {"5": 0.4, "10": 0.8}}`. `per_second_usd_by_resolution` appears for sizes where every duration has the same per-second rate.
+
+The same prices, with credits, are public without a key:
+
+```bash theme={null}
+curl -s https://api.malibu.tech/v1/media-rate-card | jq .
+```
+
+It lists only the media models the API serves. Prices can trail a change by up to about six minutes.
+
 ## From Python
 
 ```python theme={null}

@@ -22,7 +22,9 @@ curl -s https://api.malibu.tech/v1/models \
   | jq '.data[] | select(.modality == "video") | {id, capabilities}'
 ```
 
-`capabilities.sizes` lists the accepted resolutions and `capabilities.seconds` the accepted durations; the first of each is the default. Reference images (`input_reference`) are not supported yet. An empty result means no video model is enabled right now.
+`capabilities.sizes` lists the accepted resolutions and `capabilities.seconds` the accepted durations; the first of each is the default. `capabilities.input_reference: true` marks a model that accepts a start frame (see below). An empty result means no video model is enabled right now.
+
+A job's price depends on its size and duration. Read the exact price from `pricing.usd_by_resolution_seconds` on the model entry ([media prices](/api/models#media-prices)), for example `0.4` for a 5-second job at a rate of `0.08` per second.
 
 ## Create
 
@@ -33,7 +35,23 @@ curl -s https://api.malibu.tech/v1/videos \
   -d '{"model": "<video-model-id>", "prompt": "Slow dolly shot over a tide pool at sunrise", "size": "1280x720", "seconds": "8"}'
 ```
 
-Create takes a JSON object or `multipart/form-data` text fields: `model` (required), `prompt` (required, at most 32,000 bytes of UTF-8), `seconds` (string or integer, one of the model's `seconds`) and `size` (one of the model's `sizes`). Unknown fields and file parts return `400`.
+Create takes a JSON object or `multipart/form-data` text fields: `model` (required), `prompt` (required, at most 32,000 bytes of UTF-8), `seconds` (string or integer, one of the model's `seconds`) and `size` (one of the model's `sizes`). Unknown fields return `400`.
+
+### Start frame
+
+On a model whose `capabilities.input_reference` is `true`, a multipart create may carry one image file part, `input_reference`, and the video starts from that image. Send the `model` field before the file part.
+
+```bash theme={null}
+curl -s https://api.malibu.tech/v1/videos \
+  -H "Authorization: Bearer $MALIBU_API_KEY" \
+  -F model="<video-model-id>" \
+  -F prompt="The tide rolls in and the camera pushes forward" \
+  -F size="1280x720" \
+  -F seconds="5" \
+  -F input_reference="@start-frame.png;type=image/png"
+```
+
+The image must be a PNG, JPEG or WebP of at most 10 MB (`413` when larger). A start frame on a model without `input_reference` returns `400`. With 2 of your start frames already in flight, or when the service is at its start-frame capacity, a create with one returns `429`; retry shortly or create without it. A job with a start frame costs the same as one without, at the same size and duration. The image is held in memory only, never written to disk, and is discarded within 15 minutes.
 
 The answer is a video object:
 

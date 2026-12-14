@@ -24,6 +24,8 @@ curl -s https://api.malibu.tech/v1/models \
 
 `capabilities.sizes` and `capabilities.qualities` list the accepted values; the first of each is the default. `capabilities.max_images` caps `n`, and `capabilities.edits` says whether the model accepts edits. An empty result means no image model is enabled right now.
 
+The price per image depends on size and quality. Read it from `pricing.per_image_usd_by_size` on the model entry ([media prices](/api/models#media-prices)); a request costs that price times `n`.
+
 ## Generate
 
 ```bash theme={null}

@@ -49,6 +49,28 @@ export function isImageGenerationEntry(entry) {
   return false;
 }
 
+
+function positiveUsd(v) {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 && n < 1e6 ? n : null;
+}
+
+/** {key: {key2: usd}} from a gateway pricing table; invalid cells dropped. */
+function usdTable2(raw, normKey) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [k1, row] of Object.entries(raw)) {
+    if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
+    const inner = {};
+    for (const [k2, v] of Object.entries(row)) {
+      const usd = positiveUsd(v);
+      if (usd != null) inner[normKey(k2)] = usd;
+    }
+    if (Object.keys(inner).length) out[String(k1).trim().toLowerCase()] = inner;
+  }
+  return out;
+}
+
 export function extractImageModels(modelsResp) {
   const rawList = Array.isArray(modelsResp?.data)
     ? modelsResp.data
@@ -76,6 +98,9 @@ export function extractImageModels(modelsResp) {
       : (caps.edits !== undefined ? Boolean(caps.edits) : true);
     const rawPrice = Number(entry.price_per_image_usd ?? entry.pricing?.per_image_usd ?? caps.price_per_image_usd);
     const pricePerImageUsd = Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice : null;
+    // Exact per-image prices by size, then quality (GET /v1/models
+    // pricing.per_image_usd_by_size). Empty when the gateway sends none.
+    const priceBySize = usdTable2(entry.pricing?.per_image_usd_by_size, (q) => String(q).trim().toLowerCase());
 
     out.push({
       id,
@@ -86,6 +111,7 @@ export function extractImageModels(modelsResp) {
       maxImages,
       edits,
       pricePerImageUsd,
+      priceBySize,
       available: entry.available !== false,
     });
   }
@@ -274,11 +300,28 @@ export function safeB64ImageSrc(b64, outputFormat = 'png') {
   return `data:image/${fmt};base64,${raw}`;
 }
 
-export function estimateImageCostUsd(modelObj, count) {
-  if (!modelObj || !Number.isFinite(modelObj.pricePerImageUsd) || modelObj.pricePerImageUsd <= 0) {
-    return null;
+/**
+ * Exact price of one image at `size` and `quality`. When the gateway sends
+ * a size/quality table, only an exact cell counts: a missing cell is null
+ * rather than a guess. Without a table, the model's single
+ * pricePerImageUsd applies.
+ */
+export function imageUnitPriceUsd(modelObj, { size, quality } = {}) {
+  if (!modelObj) return null;
+  const table = modelObj.priceBySize;
+  if (table && Object.keys(table).length) {
+    const s = String(size || modelObj.sizes?.[0] || '').trim().toLowerCase();
+    const q = String(quality || modelObj.qualities?.[0] || '').trim().toLowerCase();
+    return table[s]?.[q] ?? null;
   }
-  return modelObj.pricePerImageUsd * clampImageCount(count, modelObj.maxImages);
+  return Number.isFinite(modelObj.pricePerImageUsd) && modelObj.pricePerImageUsd > 0 ? modelObj.pricePerImageUsd : null;
+}
+
+export function estimateImageCostUsd(modelObj, count, { size, quality } = {}) {
+  const unit = imageUnitPriceUsd(modelObj, { size, quality });
+  if (unit == null) return null;
+  // Whole micro-dollars, like the gateway, so 3 x 0.1 shows as 0.30.
+  return Math.round(unit * clampImageCount(count, modelObj.maxImages) * 1e6) / 1e6;
 }
 
 export function formatImageError(err) {

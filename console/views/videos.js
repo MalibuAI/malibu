@@ -1,3 +1,4 @@
+import { formatMediaUsd } from '../catalog-helpers.mjs';
 import {
   authMode,
   cancelVideo,
@@ -30,6 +31,7 @@ import {
   videoPollDelayMs,
   videoStatusLabel,
 } from '../videos-helpers.mjs';
+import { START_FRAME_TYPES, firstStartFrameModel, startFrameProblem, takeStartFrame } from '../start-frame.mjs';
 
 export const title = 'Videos';
 
@@ -42,7 +44,9 @@ function formatTime(sec) {
 export function mount(root, { navigate, esc, toast, openSignIn }) {
   let disposed = false;
   let videoModels = [];
-  let selectedModelId = '';
+  // ?model=<id> preselects a model when it is live; otherwise the first
+  // live model is used.
+  let selectedModelId = String(new URLSearchParams(globalThis.location?.search || '').get('model') || '').trim().toLowerCase();
   let modelsLoaded = false;
   let modelsError = '';
   let submitting = false;
@@ -95,6 +99,18 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
               <span class="img-mono-hint" data-prompt-count>0 / ${MAX_VIDEO_PROMPT_CHARS.toLocaleString('en-US')}</span>
             </div>
             <textarea id="vid-prompt" class="img-prompt-input" rows="5" placeholder="Describe the shot: subject, setting, camera movement, lighting…" data-prompt></textarea>
+          </div>
+
+          <div class="field vid-frame-field" data-frame-field>
+            <div class="img-label-row">
+              <label for="vid-frame">Start frame <span class="img-mono-hint">optional</span></label>
+              <button type="button" class="btn ghost sm" data-frame-clear hidden>Remove</button>
+            </div>
+            <label class="vid-frame-drop" data-frame-drop>
+              <input id="vid-frame" type="file" accept="${START_FRAME_TYPES.join(',')}" data-frame-input />
+              <img data-frame-preview alt="Start frame preview" hidden />
+              <span class="vid-frame-text" data-frame-text>Drop a PNG, JPEG or WebP image, or click to choose one. Up to 10 MB.</span>
+            </label>
           </div>
 
           <div class="img-params-grid">
@@ -153,6 +169,15 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
   const moreRowEl = $('[data-more-row]');
   const chargesBoxEl = $('[data-charges-box]');
   const chargesBtn = $('[data-toggle-charges]');
+  const frameDropEl = $('[data-frame-drop]');
+  const frameInputEl = $('[data-frame-input]');
+  const framePreviewEl = $('[data-frame-preview]');
+  const frameTextEl = $('[data-frame-text]');
+  const frameClearBtn = $('[data-frame-clear]');
+  // The start frame stays in this tab only; it is sent with the create.
+  let startFrame = null;
+  let framePreviewUrl = '';
+  let handoffChecked = false;
 
   const currentModel = () => videoModels.find((m) => m.id === selectedModelId) || null;
   const signedIn = () => authMode() === 'key';
@@ -160,9 +185,10 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
   function updateCostNote() {
     const m = currentModel();
     const secs = Number(secondsEl.value);
-    const est = estimateVideoCostUsd(m, secs);
+    const est = estimateVideoCostUsd(m, secs, sizeEl.value);
+    const rate = est != null ? Math.round((est / secs) * 1e6) / 1e6 : null;
     costNoteEl.textContent = est != null
-      ? `Estimated ${formatUsd(est)} (${secs} s at ${formatUsd(m.pricePerSecondUsd)}/s). Charged only if it completes.`
+      ? `Estimated ${formatMediaUsd(est)} (${secs} s at ${formatMediaUsd(rate)}/s). Charged only if it completes.`
       : 'Billed per second when the video completes. Failed or cancelled jobs are refunded in full.';
   }
 
@@ -183,12 +209,76 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
     sizeEl.disabled = !m;
     secondsEl.disabled = !m;
     updateCostNote();
+    syncFrameState();
+  }
+
+  function frameAccepted() {
+    return currentModel()?.inputReference === true;
+  }
+
+  function syncFrameState() {
+    const accepted = frameAccepted();
+    const anyModel = Boolean(firstStartFrameModel(videoModels));
+    frameDropEl.classList.toggle('is-disabled', !accepted);
+    frameInputEl.disabled = !accepted || submitting;
+    frameClearBtn.hidden = !startFrame;
+    framePreviewEl.hidden = !startFrame;
+    if (startFrame) {
+      frameTextEl.textContent = accepted
+        ? `${startFrame.name || 'Start frame'} · ${startFrame.size < 1024 * 1024 ? `${Math.max(1, Math.round(startFrame.size / 1024))} KB` : `${(startFrame.size / (1024 * 1024)).toFixed(1)} MB`}. The video starts from this image.`
+        : 'This model takes a text prompt only. Pick a model that accepts a start frame, or remove the image.';
+    } else if (accepted) {
+      frameTextEl.textContent = 'Drop a PNG, JPEG or WebP image, or click to choose one. Up to 10 MB.';
+    } else {
+      frameTextEl.textContent = anyModel
+        ? 'This model takes a text prompt only.'
+        : 'Start frames are not available yet. Text prompts work on every model.';
+    }
+  }
+
+  function setStartFrame(file) {
+    if (framePreviewUrl) URL.revokeObjectURL(framePreviewUrl);
+    framePreviewUrl = '';
+    startFrame = null;
+    if (file) {
+      const problem = startFrameProblem(file);
+      if (problem) {
+        showError({ title: problem, detail: 'Choose another image.' });
+      } else {
+        showError(null);
+        startFrame = file;
+        framePreviewUrl = URL.createObjectURL(file);
+        framePreviewEl.src = framePreviewUrl;
+      }
+    }
+    if (!startFrame) framePreviewEl.removeAttribute('src');
+    frameInputEl.value = '';
+    syncFrameState();
+    syncSubmitState();
+  }
+
+  async function pickUpHandoff() {
+    if (handoffChecked) return;
+    handoffChecked = true;
+    const handoff = await takeStartFrame();
+    if (disposed || !handoff) return;
+    const target = firstStartFrameModel(videoModels);
+    if (target && !frameAccepted()) {
+      selectedModelId = target.id;
+      modelEl.value = selectedModelId;
+      syncModelOptions();
+    }
+    const type = handoff.blob.type || 'image/png';
+    const ext = type === 'image/jpeg' ? 'jpg' : (type === 'image/webp' ? 'webp' : 'png');
+    setStartFrame(new File([handoff.blob], `start-frame.${ext}`, { type }));
+    if (!target) toast?.('Start frames are not available yet; the image is attached for when a model accepts one.', 'error');
   }
 
   function syncSubmitState() {
     const hasModel = !modelsError && videoModels.length > 0;
     const hasPrompt = Boolean(String(promptEl.value || '').trim());
-    submitBtn.disabled = submitting || !hasModel || !hasPrompt;
+    const frameBlocked = Boolean(startFrame) && !frameAccepted();
+    submitBtn.disabled = submitting || !hasModel || !hasPrompt || frameBlocked;
     submitBtn.textContent = submitting ? 'Submitting…' : (signedIn() ? 'Create video' : 'Sign in to create');
     if (!signedIn() && hasModel) submitBtn.disabled = submitting;
   }
@@ -496,6 +586,10 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
         seconds: secondsEl.value,
         models: videoModels,
       });
+      if (startFrame) {
+        if (!frameAccepted()) throw new Error('This model takes a text prompt only. Remove the start frame or pick another model.');
+        payload.startFrame = startFrame;
+      }
     } catch (err) {
       showError({ title: err.message, detail: 'Fix the highlighted option and try again.' });
       return;
@@ -536,6 +630,7 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
     }
     modelsLoaded = true;
     renderModelsState();
+    if (!modelsError) pickUpHandoff().catch(() => {});
   }
 
   async function refreshBalance() {
@@ -612,6 +707,22 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
     syncModelOptions();
   });
   secondsEl.addEventListener('change', updateCostNote);
+  frameInputEl.addEventListener('change', () => setStartFrame(frameInputEl.files?.[0] || null));
+  frameClearBtn.addEventListener('click', () => setStartFrame(null));
+  frameDropEl.addEventListener('dragover', (e) => {
+    if (!frameAccepted()) return;
+    e.preventDefault();
+    frameDropEl.classList.add('is-over');
+  });
+  frameDropEl.addEventListener('dragleave', () => frameDropEl.classList.remove('is-over'));
+  frameDropEl.addEventListener('drop', (e) => {
+    frameDropEl.classList.remove('is-over');
+    if (!frameAccepted()) return;
+    e.preventDefault();
+    const file = e.dataTransfer?.files?.[0];
+    if (file) setStartFrame(file);
+  });
+  sizeEl.addEventListener('change', updateCostNote);
   promptEl.addEventListener('input', () => {
     const len = promptBytes(promptEl.value);
     promptCountEl.textContent = `${len.toLocaleString('en-US')} / ${MAX_VIDEO_PROMPT_CHARS.toLocaleString('en-US')}`;
@@ -667,5 +778,6 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
     window.removeEventListener('storage', onStorage);
     for (const url of blobUrls.values()) URL.revokeObjectURL(url);
     blobUrls.clear();
+    if (framePreviewUrl) URL.revokeObjectURL(framePreviewUrl);
   };
 }

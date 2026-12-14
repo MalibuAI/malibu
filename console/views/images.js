@@ -1,3 +1,4 @@
+import { formatMediaUsd } from '../catalog-helpers.mjs';
 import {
   authMode,
   editImages,
@@ -18,6 +19,7 @@ import {
   buildImageGenerationPayload,
   clampImageCount,
   estimateImageCostUsd,
+  imageUnitPriceUsd,
   extractImageModels,
   formatImageError,
   pickImageModelForMode,
@@ -25,13 +27,18 @@ import {
   supportsImageEdits,
 } from '../images-helpers.mjs';
 
+import { dataUrlToBlob, firstStartFrameModel, startFrameProblem, stashStartFrame } from '../start-frame.mjs';
+import { extractVideoModels } from '../videos-helpers.mjs';
+
 export const title = 'Images';
 
 export function mount(root, { navigate, esc, toast, openSignIn }) {
   let disposed = false;
   let mode = 'generate'; // 'generate' | 'edit'
   let imageModels = [];
-  let selectedModelId = '';
+  // ?model=<id> preselects a model when it is live; otherwise the first
+  // live model is used.
+  let selectedModelId = String(new URLSearchParams(globalThis.location?.search || '').get('model') || '').trim().toLowerCase();
   // Model selected before Edit switched to an edit-capable one; Generate
   // restores it. Cleared when the user picks a model by hand.
   let modelBeforeEdit = '';
@@ -41,6 +48,8 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
   let running = false;
   let abortCtrl = null;
   let editFiles = [];
+  // A live video model accepts a start frame (GET /v1/models).
+  let animateAvailable = false;
   let maskFile = null;
   let gallery = []; // [{ src, ext, model, size, quality, requestId, revisedPrompt, createdAt }]
   let chargesOpen = false;
@@ -233,9 +242,13 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
   function updateCostNote() {
     const m = currentModel();
     const n = Number(countEl.value) || 1;
-    const est = estimateImageCostUsd(m, n);
+    const opts = { size: sizeEl.value, quality: qualityEl.value };
+    const est = estimateImageCostUsd(m, n, opts);
     if (est != null) {
-      costNoteEl.textContent = `Estimated: ${formatUsd(est)} (${n} × ${formatUsd(m.pricePerImageUsd)})`;
+      const unit = imageUnitPriceUsd(m, opts);
+      costNoteEl.textContent = n > 1
+        ? `Estimated ${formatMediaUsd(est)} (${n} images at ${formatMediaUsd(unit)} each). Failed or timed-out jobs refund in full.`
+        : `Estimated ${formatMediaUsd(est)} per image. Failed or timed-out jobs refund in full.`;
     } else {
       costNoteEl.textContent = 'Billed per delivered image. Failed or timed-out jobs refund in full.';
     }
@@ -393,11 +406,29 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
           ${item.revisedPrompt ? `<p class="img-revised">${esc(item.revisedPrompt)}</p>` : ''}
           <div class="img-card-actions">
             ${item.requestId ? `<span class="img-mono-hint" title="Request ID">${esc(item.requestId)}</span>` : '<span></span>'}
-            <a class="btn ghost sm" href="${esc(item.src)}" download="${esc(item.filename)}">Download</a>
+            <span class="row" style="margin-top:0;gap:6px;">
+              ${animateAvailable ? `<button type="button" class="btn ghost sm" data-animate-idx="${idx}">Animate in Video Studio</button>` : ''}
+              <a class="btn ghost sm" href="${esc(item.src)}" download="${esc(item.filename)}">Download</a>
+            </span>
           </div>
         </figcaption>
       </figure>
     `).join('');
+
+    galleryEl.querySelectorAll('[data-animate-idx]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const item = gallery[Number(btn.dataset.animateIdx)];
+        const blob = item ? dataUrlToBlob(item.src) : null;
+        const problem = blob ? startFrameProblem(blob) : 'This image cannot be used as a start frame.';
+        if (problem) {
+          toast?.(problem, 'error');
+          return;
+        }
+        btn.disabled = true;
+        await stashStartFrame(blob);
+        navigate('videos');
+      });
+    });
 
     galleryEl.querySelectorAll('[data-open-idx]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -441,6 +472,11 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
       const resp = await listMediaModels();
       if (disposed) return;
       imageModels = extractImageModels(resp);
+      const nextAnimate = Boolean(firstStartFrameModel(extractVideoModels(resp)));
+      if (nextAnimate !== animateAvailable) {
+        animateAvailable = nextAnimate;
+        renderGallery();
+      }
       modelsLoaded = true;
     } catch (err) {
       if (disposed) return;
@@ -607,6 +643,8 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
     syncModelOptions();
   });
   countEl.addEventListener('change', updateCostNote);
+  sizeEl.addEventListener('change', updateCostNote);
+  qualityEl.addEventListener('change', updateCostNote);
   promptEl.addEventListener('input', () => {
     const len = promptByteLength(promptEl.value);
     promptCountEl.textContent = `${len.toLocaleString('en-US')} / ${MAX_IMAGE_PROMPT_BYTES.toLocaleString('en-US')} bytes${len > MAX_IMAGE_PROMPT_BYTES ? ' (too long)' : ''}`;

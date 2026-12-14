@@ -58,6 +58,8 @@ test('extractVideoModels reads the gateway video entry exactly', () => {
     seconds: [4, 8, 12],
     inputReference: false,
     pricePerSecondUsd: null,
+    priceBySizeSeconds: {},
+    perSecondBySize: {},
     available: true,
   }]);
 });
@@ -296,4 +298,17 @@ test('media model discovery sends API keys but not demo or wallet sessions', asy
   assert.doesNotMatch(view, /await listModels\(\)/);
   // Creating a video still needs a signed-in API key.
   assert.match(view, /signedIn\(\) \? 'Create video' : 'Sign in to create'/);
+});
+
+test('video estimates use the exact size/duration table first', () => {
+  const [m] = extractVideoModels({ data: [{
+    id: 'kling-3', modality: 'video', capabilities: { video_generation: true, sizes: ['1280x720', '720x1280'], seconds: [5, 10] },
+    pricing: { currency: 'usd', unit: 'second', per_second_usd: 0.07,
+      usd_by_resolution_seconds: { '1280x720': { 5: 0.4, 10: 0.8 } },
+      per_second_usd_by_resolution: { '1280x720': 0.08, '720x1280': 0.07 } },
+  }] });
+  assert.equal(estimateVideoCostUsd(m, 5, '1280x720'), 0.4);
+  assert.equal(estimateVideoCostUsd(m, 10), 0.8, 'defaults to the first size');
+  assert.equal(estimateVideoCostUsd(m, 10, '720x1280'), 0.7, 'falls back to the per-size rate');
+  assert.equal(estimateVideoCostUsd(m, 5, '640x480'), null, 'an unpriced size is no estimate');
 });
