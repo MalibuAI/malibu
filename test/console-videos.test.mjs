@@ -2,7 +2,12 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
-import { buildLiveModelsList, isMediaModelEntry } from '../console/catalog-helpers.mjs';
+import {
+  WALLET_SESSION_PREFIX,
+  buildLiveModelsList,
+  isMediaModelEntry,
+  mediaModelsAuthHeaders,
+} from '../console/catalog-helpers.mjs';
 import { extractImageModels } from '../console/images-helpers.mjs';
 import {
   MAX_VIDEO_PROMPT_CHARS,
@@ -269,4 +274,25 @@ test('one media rule routes every entry shape to the right studio', async () => 
 test('allowance_exhausted has its own message', () => {
   assert.match(formatVideoError({ code: 'allowance_exhausted', status: 429 }).title, /allowance/);
   assert.match(formatVideoError({ code: 'insufficient_balance', status: 402 }).title, /balance/);
+});
+
+test('media model discovery sends API keys but not demo or wallet sessions', async () => {
+  // The gateway leaves routed media models out of GET /v1/models for demo and
+  // wallet sessions, so the studios discover models anonymously for them.
+  assert.deepEqual(mediaModelsAuthHeaders(''), {});
+  assert.deepEqual(mediaModelsAuthHeaders(null), {});
+  assert.deepEqual(mediaModelsAuthHeaders(`${WALLET_SESSION_PREFIX}abc`), {});
+  assert.deepEqual(mediaModelsAuthHeaders('sk-test'), { Authorization: 'Bearer sk-test' });
+
+  const api = await read('console/api.js');
+  const fn = api.slice(api.indexOf('export async function listMediaModels'));
+  const body = fn.slice(0, fn.indexOf('\n}\n'));
+  assert.match(body, /mediaModelsAuthHeaders\(loadKey\(\)\)/);
+  assert.doesNotMatch(body, /authHeaders\(\)|X-Demo-Token/);
+
+  const view = await read('console/views/videos.js');
+  assert.match(view, /await listMediaModels\(\)/);
+  assert.doesNotMatch(view, /await listModels\(\)/);
+  // Creating a video still needs a signed-in API key.
+  assert.match(view, /signedIn\(\) \? 'Create video' : 'Sign in to create'/);
 });

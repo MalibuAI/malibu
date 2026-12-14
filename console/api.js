@@ -20,6 +20,7 @@ import {
   markReferralAttributed,
   readStoredReferral,
 } from '../src/referral-attribution.mjs';
+import { mediaModelsAuthHeaders } from './catalog-helpers.mjs';
 
 const BASE = '/api/mp';
 const RATE_CARD_URL = '/v1/rate-card';
@@ -128,6 +129,20 @@ export async function getStatus() {
   const r = await fetch(`${BASE}/v1/status`, { headers: { Accept: 'application/json' } });
   if (!r.ok) throw new Error(`status ${r.status}`);
   return r.json();
+}
+
+/**
+ * GET /v1/models for the image and video studios. Demo and wallet sessions
+ * discover models anonymously because the gateway leaves routed media
+ * models out of their listing (see mediaModelsAuthHeaders).
+ */
+export async function listMediaModels() {
+  const r = await fetch(`${BASE}/v1/models`, {
+    headers: { Accept: 'application/json', ...mediaModelsAuthHeaders(loadKey()) },
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load models.');
+  return j;
 }
 
 export async function listModels() {

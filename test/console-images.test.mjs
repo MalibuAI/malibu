@@ -9,7 +9,9 @@ import {
   estimateImageCostUsd,
   extractImageModels,
   formatImageError,
+  pickImageModelForMode,
   safeB64ImageSrc,
+  supportsImageEdits,
   validateEditUploadFiles,
 } from '../console/images-helpers.mjs';
 
@@ -159,4 +161,39 @@ test('Console routes, workspace, Vite config, and copy stay wired and slop-free'
     assert.equal(/[—–]/.test(src), false, 'no em/en dashes in user-facing UI modules');
     assert.equal(/streamvc|macprovider/i.test(src), false, 'no internal/retired brand names');
   }
+});
+
+// Live lineup: gpt-image-2 generates only, gpt-image-2-edit takes edits.
+const LIVE_IMAGE_MODELS = [
+  { id: 'gpt-image-2', edits: false },
+  { id: 'gpt-image-2-edit', edits: true },
+];
+
+test('Edit mode selects an edit-capable model and Generate restores the previous one', () => {
+  assert.equal(supportsImageEdits({ id: 'a', edits: false }), false);
+  assert.equal(supportsImageEdits({ id: 'b', edits: true }), true);
+  assert.equal(supportsImageEdits(null), false);
+
+  // Entering Edit from the generation-only model picks the edit model.
+  assert.equal(pickImageModelForMode(LIVE_IMAGE_MODELS, 'edit', 'gpt-image-2'), 'gpt-image-2-edit');
+  // An already edit-capable selection is kept.
+  assert.equal(pickImageModelForMode(LIVE_IMAGE_MODELS, 'edit', 'gpt-image-2-edit'), 'gpt-image-2-edit');
+  // Back in Generate, the model chosen before Edit comes back.
+  assert.equal(pickImageModelForMode(LIVE_IMAGE_MODELS, 'generate', 'gpt-image-2-edit', 'gpt-image-2'), 'gpt-image-2');
+  // Without a remembered model, Generate keeps the selection.
+  assert.equal(pickImageModelForMode(LIVE_IMAGE_MODELS, 'generate', 'gpt-image-2-edit', ''), 'gpt-image-2-edit');
+  // A remembered model that is no longer live is ignored.
+  assert.equal(pickImageModelForMode(LIVE_IMAGE_MODELS, 'generate', 'gpt-image-2-edit', 'gone'), 'gpt-image-2-edit');
+  // No edit-capable model: Edit leaves the selection alone.
+  assert.equal(pickImageModelForMode([{ id: 'g', edits: false }], 'edit', 'g'), 'g');
+  assert.equal(pickImageModelForMode([], 'edit', ''), '');
+});
+
+test('image view keeps Edit enabled while any model accepts edits and discovers media models', async () => {
+  const src = await read('console/views/images.js');
+  assert.match(src, /editBtn\.disabled = imageModels\.length > 0 && !imageModels\.some\(supportsImageEdits\)/);
+  assert.doesNotMatch(src, /editBtn\.disabled = !editsSupported/);
+  assert.match(src, /pickImageModelForMode\(imageModels, mode, selectedModelId, modelBeforeEdit\)/);
+  assert.match(src, /await listMediaModels\(\)/);
+  assert.doesNotMatch(src, /await listModels\(\)/);
 });

@@ -189,6 +189,21 @@ export function isMediaModelEntry(entry) {
   return mediaModelKind(entry) !== null;
 }
 
+/** Bearer prefix of a wallet session token (the gateway's walletSessionBearerPrefix). */
+export const WALLET_SESSION_PREFIX = 'mps_';
+
+/**
+ * Headers for discovering live media models on GET /v1/models. The gateway
+ * lists routed image and video models for anonymous callers and API keys,
+ * but not for demo or wallet sessions, so those sessions discover models
+ * anonymously. Generating still uses the session's own credentials.
+ */
+export function mediaModelsAuthHeaders(key) {
+  const k = String(key || '').trim();
+  if (!k || k.startsWith(WALLET_SESSION_PREFIX)) return {};
+  return { Authorization: `Bearer ${k}` };
+}
+
 /**
  * Builds the default "Live" Console Models list directly from GET /v1/models
  * (every live callable model, never placing offline rows ahead of live models),
