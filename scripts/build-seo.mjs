@@ -729,7 +729,7 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
         <div class="uhub-spotlight-copy">
           <span class="uhub-kicker">Flagship uncensored model</span>
           <h2>DeepSeek V4.1 Flash Uncensored</h2>
-          <p>Built for coding, security research, and creative writing without false-positive refusals. Keep the full 1M context window on one OpenAI and Anthropic API key.</p>
+          <p>Built for coding, security research, and creative writing without false-positive refusals. ${flagshipContext ? `Keep the full ${escapeHtml(flagshipContext)} context window on one OpenAI and Anthropic API key.` : 'One OpenAI and Anthropic-compatible API key.'}</p>
           <p class="uhub-spotlight-price"><strong>${HUB_PRICING.flagshipIn} in / ${HUB_PRICING.flagshipOut} out</strong> per 1M tokens on Builder Plan (non-expiring credits) &middot; TEE enclave option available.</p>
           <div class="uhub-spotlight-actions">
             <a href="${attrEscape(hubConsoleChatHref(catalog, 'deepseek-v4.1-flash-uncensored'))}" class="seo-btn-primary">Chat now &rarr;</a>

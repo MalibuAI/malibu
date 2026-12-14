@@ -664,4 +664,12 @@ test('spotlight context tile comes from the catalog entry and is omitted without
   assert.equal(hubFlagshipContext([{ id: 'deepseek-v4.1-flash-uncensored', maxContextTokens: 262_144 }]), formatContextWindow(262_144));
   assert.equal(hubFlagshipContext([{ id: 'deepseek-v4.1-flash-uncensored' }]), null);
   assert.equal(hubFlagshipContext([]), null);
+
+  // The spotlight sentence follows the same derived value (or drops the context claim).
+  const render = (catalog) => renderSeoPageHtml({ shellHtml: readFileSync(join(ROOT, 'uncensored', 'shell', 'index.html'), 'utf8'), slug: 'index', meta: { title: 'Hub', description: 'd' }, body: '# Hub', catalog });
+  const withCtx = render([{ id: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek', kind: 'uncensored', source: 'router', status: 'live', maxContextTokens: 262_144 }]);
+  assert.ok(withCtx.includes(`Keep the full ${formatContextWindow(262_144)} context window`));
+  assert.doesNotMatch(withCtx, /full 1M context/);
+  const noCtx = render([]);
+  assert.doesNotMatch(noCtx, /context window on one/);
 });
