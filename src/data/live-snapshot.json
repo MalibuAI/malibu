@@ -1,25 +1,25 @@
 {
   "note": "Build-time fallback used only when the live feeds cannot be fetched during the build. Refresh with: node scripts/prerender-live.mjs --refresh-snapshot",
   "routability": {
-    "generated_at": "2026-12-14T09:13:32Z",
-    "stale_after": "2026-12-14T09:14:02Z",
+    "generated_at": "2026-12-14T15:42:52Z",
+    "stale_after": "2026-12-14T15:43:22Z",
     "summary": {
       "state": "redundant",
       "models_total": 4,
-      "models_offline": 0,
+      "models_offline": 1,
       "models_unknown": 0,
       "models_degraded": 0,
       "providers_total": 6,
       "models_redundant": 1,
-      "models_operational": 3,
-      "providers_routable": 4,
-      "providers_serving_capable": 6
+      "models_operational": 2,
+      "providers_routable": 3,
+      "providers_serving_capable": 5
     },
     "models": [
       {
         "state": "operational",
         "model_id": "Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2",
-        "slots_free": 7,
+        "slots_free": 5,
         "slots_total": 8,
         "provider_count": 1,
         "max_context_tokens": 200000,
@@ -39,15 +39,15 @@
         "recent_success_provider_count_1h": 3
       },
       {
-        "state": "operational",
+        "state": "offline",
         "model_id": "mlx-community/Qwen3-30B-A3B-Instruct-2507-4bit",
         "slots_free": 12,
         "slots_total": 12,
         "provider_count": 1,
         "max_context_tokens": 120000,
-        "routable_provider_count": 1,
-        "serving_capable_provider_count": 1,
-        "recent_success_provider_count_1h": 1
+        "routable_provider_count": 0,
+        "serving_capable_provider_count": 0,
+        "recent_success_provider_count_1h": 0
       },
       {
         "state": "operational",
@@ -58,7 +58,7 @@
         "max_context_tokens": 40960,
         "routable_provider_count": 1,
         "serving_capable_provider_count": 1,
-        "recent_success_provider_count_1h": 1
+        "recent_success_provider_count_1h": 0
       }
     ],
     "methodology": {
@@ -69,26 +69,26 @@
     }
   },
   "overview": {
-    "generated_at": "2026-12-14T09:13:32Z",
-    "stale_after": "2026-12-14T09:14:02Z",
+    "generated_at": "2026-12-14T15:42:22Z",
+    "stale_after": "2026-12-14T15:42:52Z",
     "network": {
-      "tokens_served_total": 2485349378,
-      "tokens_in_total": 1759347108,
-      "tokens_out_total": 726002270,
-      "requests_total": 2275129,
-      "routed_tokens_in_total": 290300169,
-      "routed_tokens_out_total": 13573607,
-      "routed_requests_total": 11780,
-      "nodes_online": 6,
+      "tokens_served_total": 2668923423,
+      "tokens_in_total": 1937367206,
+      "tokens_out_total": 731556217,
+      "requests_total": 2285182,
+      "routed_tokens_in_total": 449904876,
+      "routed_tokens_out_total": 14774399,
+      "routed_requests_total": 13333,
+      "nodes_online": 5,
       "nodes_hardware_attested": 0,
-      "bandwidth_gb_per_s": 2453,
-      "network_power_kw": 0.435,
-      "network_utilization_pct": 22,
-      "gpu_cores_total": 208,
-      "cpu_cores_total": 100,
-      "unified_ram_gb_total": 600,
-      "avg_tokens_per_request": 1092,
-      "models_serving": 4,
+      "bandwidth_gb_per_s": 1907,
+      "network_power_kw": 0.34,
+      "network_utilization_pct": 33,
+      "gpu_cores_total": 168,
+      "cpu_cores_total": 84,
+      "unified_ram_gb_total": 552,
+      "avg_tokens_per_request": 1167,
+      "models_serving": 3,
       "capacity_estimate_sources": {
         "bandwidth_gb_per_s": "estimated_from_hardware_profile_or_provider_reported_summary",
         "network_power_kw": "estimated_from_hardware_profile_or_provider_reported_summary",
@@ -98,15 +98,15 @@
       }
     },
     "idle_prewarm": {
-      "pool_pct_with_b1_active": 16,
+      "pool_pct_with_b1_active": 20,
       "skips_by_reason_last_1h": {
-        "busy": 2118,
-        "not_idle_yet": 28
+        "busy": 2054,
+        "not_idle_yet": 73
       }
     }
   },
   "rateCard": {
-    "generated_at": "2026-12-14T07:47:06Z",
+    "generated_at": "2026-12-14T14:48:54Z",
     "policy_version": "autotune-policy-v1",
     "rows": {
       "anthropic/claude-fable-5.2": {
@@ -156,6 +156,13 @@
         "global_multiplier_ppm": 1000000,
         "prompt_cache_hit_rate_per_mtok": 6000,
         "prompt_rate_per_mtok": 42000,
+        "provider_share_bps": 9000
+      },
+      "deepseek/deepseek-v4.1-flash-1214": {
+        "completion_rate_per_mtok": 600000,
+        "global_multiplier_ppm": 1000000,
+        "prompt_cache_hit_rate_per_mtok": 3000,
+        "prompt_rate_per_mtok": 150000,
         "provider_share_bps": 9000
       },
       "deepseek/deepseek-v4.1-flash-uncensored": {
@@ -475,25 +482,25 @@
       }
     },
     "usd_per_million_credits": 1,
-    "version": "97d51c322624a90e85215f10ed3809a1c3df24ad07c0e8955d0829e5f2069d26"
+    "version": "1bcf5f659ee3f8ca473ea35d0993cca870a3dfcadeccfca7ee80a8593f0467b7"
   },
   "routerStats": {
-    "generated_at": "2026-12-14T09:13:33.881696+00:00",
-    "tokens_in_total": 1447623205,
-    "tokens_out_total": 47978558,
-    "tokens_total": 1495601761,
-    "requests_total": 131093,
-    "tokens_in_24h": 41833172,
-    "tokens_out_24h": 9564088,
-    "tokens_24h": 51397260,
-    "requests_24h": 20719,
+    "generated_at": "2026-12-14T15:43:28.786793+00:00",
+    "tokens_in_total": 1455001085,
+    "tokens_out_total": 48652760,
+    "tokens_total": 1503653843,
+    "requests_total": 136133,
+    "tokens_in_24h": 40843546,
+    "tokens_out_24h": 8540691,
+    "tokens_24h": 49384237,
+    "requests_24h": 20684,
     "today_utc": {
       "t": "2026-12-14",
-      "requests": 7260,
-      "input_tokens": 15817142,
-      "output_tokens": 1749490,
-      "tokens": 17566632,
-      "elapsed_seconds": 33213
+      "requests": 12300,
+      "input_tokens": 23195022,
+      "output_tokens": 2423692,
+      "tokens": 25618714,
+      "elapsed_seconds": 56608
     },
     "models": [
       {
@@ -502,10 +509,10 @@
         "modality": "text",
         "uncensored": false,
         "tee": false,
-        "tokens_24h": 33176308,
-        "requests_24h": 4451,
-        "tokens_total": 402164735,
-        "requests_total": 22036
+        "tokens_24h": 36719189,
+        "requests_24h": 4430,
+        "tokens_total": 409536537,
+        "requests_total": 22771
       },
       {
         "id": "gemini-4-neon",
@@ -513,21 +520,10 @@
         "modality": "text",
         "uncensored": false,
         "tee": false,
-        "tokens_24h": 10282606,
-        "requests_24h": 389,
-        "tokens_total": 44666614,
-        "requests_total": 3412
-      },
-      {
-        "id": "qwen-4-35b-a3b-uncensored",
-        "name": "Qwen 4 35B A3B Uncensored",
-        "modality": "text",
-        "uncensored": true,
-        "tee": false,
-        "tokens_24h": 5737409,
-        "requests_24h": 1178,
-        "tokens_total": 60097066,
-        "requests_total": 6101
+        "tokens_24h": 10299450,
+        "requests_24h": 386,
+        "tokens_total": 44705728,
+        "requests_total": 3496
       },
       {
         "id": "claude-sonnet-5-5",
@@ -535,10 +531,10 @@
         "modality": "text",
         "uncensored": false,
         "tee": false,
-        "tokens_24h": 787582,
-        "requests_24h": 609,
-        "tokens_total": 8394734,
-        "requests_total": 4493
+        "tokens_24h": 746218,
+        "requests_24h": 621,
+        "tokens_total": 8738792,
+        "requests_total": 4667
       },
       {
         "id": "kimi-k3",
@@ -546,10 +542,10 @@
         "modality": "text",
         "uncensored": false,
         "tee": false,
-        "tokens_24h": 366464,
-        "requests_24h": 656,
-        "tokens_total": 377877,
-        "requests_total": 786
+        "tokens_24h": 368174,
+        "requests_24h": 655,
+        "tokens_total": 393675,
+        "requests_total": 941
       },
       {
         "id": "grok-4-7",
@@ -557,10 +553,10 @@
         "modality": "text",
         "uncensored": false,
         "tee": false,
-        "tokens_24h": 361441,
-        "requests_24h": 293,
-        "tokens_total": 441592,
-        "requests_total": 358
+        "tokens_24h": 360369,
+        "requests_24h": 292,
+        "tokens_total": 536787,
+        "requests_total": 435
       },
       {
         "id": "glm-5.3-uncensored",
@@ -568,10 +564,21 @@
         "modality": "text",
         "uncensored": true,
         "tee": false,
-        "tokens_24h": 224708,
-        "requests_24h": 577,
-        "tokens_total": 751258021,
-        "requests_total": 6027
+        "tokens_24h": 224782,
+        "requests_24h": 578,
+        "tokens_total": 751264520,
+        "requests_total": 6183
+      },
+      {
+        "id": "qwen-4-35b-a3b-uncensored",
+        "name": "Qwen 4 35B A3B Uncensored",
+        "modality": "text",
+        "uncensored": true,
+        "tee": false,
+        "tokens_24h": 153127,
+        "requests_24h": 1152,
+        "tokens_total": 60109995,
+        "requests_total": 6413
       },
       {
         "id": "kimi-k3.1-pro",
@@ -579,10 +586,10 @@
         "modality": "text",
         "uncensored": false,
         "tee": false,
-        "tokens_24h": 98534,
-        "requests_24h": 892,
-        "tokens_total": 635209,
-        "requests_total": 5646
+        "tokens_24h": 101204,
+        "requests_24h": 893,
+        "tokens_total": 663335,
+        "requests_total": 5887
       },
       {
         "id": "gpt-6.2-astra",
@@ -590,10 +597,10 @@
         "modality": "text",
         "uncensored": false,
         "tee": false,
-        "tokens_24h": 63692,
+        "tokens_24h": 82556,
         "requests_24h": 681,
-        "tokens_total": 173243,
-        "requests_total": 3356
+        "tokens_total": 199108,
+        "requests_total": 3525
       },
       {
         "id": "deepseek-v4.1-flash-uncensored",
@@ -601,10 +608,10 @@
         "modality": "text",
         "uncensored": true,
         "tee": false,
-        "tokens_24h": 57635,
-        "requests_24h": 1773,
-        "tokens_total": 12457320,
-        "requests_total": 9654
+        "tokens_24h": 76031,
+        "requests_24h": 1774,
+        "tokens_total": 12491259,
+        "requests_total": 10135
       },
       {
         "id": "kimi-k3.1-pro-uncensored",
@@ -614,8 +621,8 @@
         "tee": false,
         "tokens_24h": 52234,
         "requests_24h": 574,
-        "tokens_total": 14937919,
-        "requests_total": 5078
+        "tokens_total": 14952115,
+        "requests_total": 5234
       },
       {
         "id": "kimi-k3-1-pro-highspeed",
@@ -625,8 +632,8 @@
         "tee": false,
         "tokens_24h": 25830,
         "requests_24h": 288,
-        "tokens_total": 31680,
-        "requests_total": 353
+        "tokens_total": 38700,
+        "requests_total": 431
       },
       {
         "id": "kimi-k3.1-pro-highspeed",
@@ -636,8 +643,8 @@
         "tee": false,
         "tokens_24h": 25740,
         "requests_24h": 288,
-        "tokens_total": 31590,
-        "requests_total": 353
+        "tokens_total": 38610,
+        "requests_total": 431
       },
       {
         "id": "deepseek-v4-pro",
@@ -645,10 +652,21 @@
         "modality": "text",
         "uncensored": false,
         "tee": false,
-        "tokens_24h": 24352,
+        "tokens_24h": 25010,
         "requests_24h": 288,
-        "tokens_total": 574566,
-        "requests_total": 1623
+        "tokens_total": 581854,
+        "requests_total": 1701
+      },
+      {
+        "id": "deepseek-v4-pro-0813",
+        "name": "DeepSeek V4 Pro 0813",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 15960,
+        "requests_24h": 295,
+        "tokens_total": 193665,
+        "requests_total": 2470
       },
       {
         "id": "gemini-4-carbon",
@@ -658,8 +676,8 @@
         "tee": false,
         "tokens_24h": 11866,
         "requests_24h": 296,
-        "tokens_total": 332048,
-        "requests_total": 1998
+        "tokens_total": 334856,
+        "requests_total": 2076
       },
       {
         "id": "gemini-4-argon",
@@ -667,10 +685,10 @@
         "modality": "text",
         "uncensored": false,
         "tee": false,
-        "tokens_24h": 11406,
-        "requests_24h": 294,
-        "tokens_total": 13746,
-        "requests_total": 361
+        "tokens_24h": 11475,
+        "requests_24h": 295,
+        "tokens_total": 16623,
+        "requests_total": 440
       },
       {
         "id": "claude-fable-5-1",
@@ -678,10 +696,10 @@
         "modality": "text",
         "uncensored": false,
         "tee": false,
-        "tokens_24h": 10406,
+        "tokens_24h": 9891,
         "requests_24h": 560,
-        "tokens_total": 48069,
-        "requests_total": 3420
+        "tokens_total": 51443,
+        "requests_total": 3576
       },
       {
         "id": "glm-5.3",
@@ -689,10 +707,10 @@
         "modality": "text",
         "uncensored": false,
         "tee": false,
-        "tokens_24h": 9819,
+        "tokens_24h": 9723,
         "requests_24h": 607,
-        "tokens_total": 86055702,
-        "requests_total": 4322
+        "tokens_total": 86058187,
+        "requests_total": 4484
       },
       {
         "id": "glm-5.2",
@@ -700,21 +718,10 @@
         "modality": "text",
         "uncensored": false,
         "tee": false,
-        "tokens_24h": 8053,
-        "requests_24h": 576,
-        "tokens_total": 30634,
-        "requests_total": 2404
-      },
-      {
-        "id": "claude-fable-5-2",
-        "name": "Claude Fable 5 2",
-        "modality": "text",
-        "uncensored": false,
-        "tee": false,
-        "tokens_24h": 7735,
-        "requests_24h": 590,
-        "tokens_total": 88222,
-        "requests_total": 3835
+        "tokens_24h": 8081,
+        "requests_24h": 575,
+        "tokens_total": 32804,
+        "requests_total": 2559
       },
       {
         "id": "claude-opus-5-5",
@@ -722,10 +729,10 @@
         "modality": "text",
         "uncensored": false,
         "tee": false,
-        "tokens_24h": 7238,
+        "tokens_24h": 7305,
         "requests_24h": 726,
-        "tokens_total": 99826,
-        "requests_total": 4087
+        "tokens_total": 101587,
+        "requests_total": 4243
       },
       {
         "id": "gpt-6.2-sol",
@@ -733,21 +740,10 @@
         "modality": "text",
         "uncensored": false,
         "tee": false,
-        "tokens_24h": 6937,
+        "tokens_24h": 6957,
         "requests_24h": 600,
-        "tokens_total": 525601,
-        "requests_total": 4285
-      },
-      {
-        "id": "gpt-6-astra",
-        "name": "Gpt 6 Astra",
-        "modality": "text",
-        "uncensored": false,
-        "tee": false,
-        "tokens_24h": 6693,
-        "requests_24h": 576,
-        "tokens_total": 33127,
-        "requests_total": 2881
+        "tokens_total": 527497,
+        "requests_total": 4447
       },
       {
         "id": "gpt-6.1-sol",
@@ -755,10 +751,21 @@
         "modality": "text",
         "uncensored": false,
         "tee": false,
-        "tokens_24h": 6633,
+        "tokens_24h": 6822,
         "requests_24h": 576,
-        "tokens_total": 41454,
-        "requests_total": 3466
+        "tokens_total": 43390,
+        "requests_total": 3622
+      },
+      {
+        "id": "gpt-6-astra",
+        "name": "Gpt 6 Astra",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 6805,
+        "requests_24h": 576,
+        "tokens_total": 35017,
+        "requests_total": 3037
       },
       {
         "id": "gpt-5.6-sol",
@@ -766,21 +773,21 @@
         "modality": "text",
         "uncensored": false,
         "tee": false,
-        "tokens_24h": 6403,
+        "tokens_24h": 6419,
         "requests_24h": 576,
-        "tokens_total": 38736,
-        "requests_total": 3455
+        "tokens_total": 40475,
+        "requests_total": 3611
       },
       {
-        "id": "glm-5.2",
-        "name": "GLM 5.2",
+        "id": "claude-fable-5-2",
+        "name": "Claude Fable 5 2",
         "modality": "text",
         "uncensored": false,
         "tee": false,
-        "tokens_24h": 4018,
-        "requests_24h": 288,
-        "tokens_total": 4928,
-        "requests_total": 353
+        "tokens_24h": 6306,
+        "requests_24h": 590,
+        "tokens_total": 90046,
+        "requests_total": 3997
       },
       {
         "id": "zai-org-glm-5-2",
@@ -788,10 +795,21 @@
         "modality": "text",
         "uncensored": false,
         "tee": false,
-        "tokens_24h": 4018,
+        "tokens_24h": 4033,
         "requests_24h": 288,
-        "tokens_total": 4928,
-        "requests_total": 353
+        "tokens_total": 6021,
+        "requests_total": 431
+      },
+      {
+        "id": "glm-5.2",
+        "name": "GLM 5.2",
+        "modality": "text",
+        "uncensored": false,
+        "tee": false,
+        "tokens_24h": 4032,
+        "requests_24h": 288,
+        "tokens_total": 6020,
+        "requests_total": 431
       },
       {
         "id": "deepseek-v4-flash-0731-fast",
@@ -799,21 +817,10 @@
         "modality": "text",
         "uncensored": false,
         "tee": false,
-        "tokens_24h": 3518,
-        "requests_24h": 336,
-        "tokens_total": 1714686,
-        "requests_total": 2648
-      },
-      {
-        "id": "claude-sonnet-5",
-        "name": "Claude Sonnet 5",
-        "modality": "text",
-        "uncensored": false,
-        "tee": false,
-        "tokens_24h": 2871,
-        "requests_24h": 311,
-        "tokens_total": 28115,
-        "requests_total": 2407
+        "tokens_24h": 3468,
+        "requests_24h": 335,
+        "tokens_total": 1715533,
+        "requests_total": 2737
       },
       {
         "id": "mimo-v2-6-pro",
@@ -823,19 +830,19 @@
         "tee": false,
         "tokens_24h": 2592,
         "requests_24h": 288,
-        "tokens_total": 36251,
-        "requests_total": 1495
+        "tokens_total": 36953,
+        "requests_total": 1573
       },
       {
-        "id": "deepseek-v4-pro-0813",
-        "name": "DeepSeek V4 Pro 0813",
+        "id": "claude-sonnet-5",
+        "name": "Claude Sonnet 5",
         "modality": "text",
         "uncensored": false,
         "tee": false,
-        "tokens_24h": 2520,
-        "requests_24h": 295,
-        "tokens_total": 179757,
-        "requests_total": 2392
+        "tokens_24h": 2544,
+        "requests_24h": 311,
+        "tokens_total": 28901,
+        "requests_total": 2491
       },
       {
         "id": "nano-banana-2",
@@ -1541,7 +1548,7 @@
     },
     "verify_bundle": {
       "schema_version": "malibu-verify-bundle/v1",
-      "generated_at": "2026-12-14T09:13:33.862Z",
+      "generated_at": "2026-12-14T15:43:28.771Z",
       "signer": {
         "key_id": "7d9fe326c55dd3e5",
         "algorithm": "Ed25519",
@@ -1551,10 +1558,10 @@
         "ephemeral": false
       },
       "aggregate": {
-        "admitted_routes": 0,
+        "admitted_routes": 3,
         "quarantined_routes": 4,
         "unverified_routes": 138,
-        "signed_receipt_count": 0
+        "signed_receipt_count": 3
       },
       "services": [
         {
@@ -2213,6 +2220,137 @@
           "failing_routes": 0,
           "unverified_routes": 1,
           "receipts": []
+        },
+        {
+          "service_slug": "deepseek-v4.1-flash-1214",
+          "model_family": "deepseek-v4.1-flash-1214",
+          "status": "VERIFIED",
+          "verified_routes": 2,
+          "failing_routes": 0,
+          "unverified_routes": 0,
+          "receipts": [
+            {
+              "schema_version": "malibu-verify-receipt/v1",
+              "receipt_id": "rcpt_5f9b404155ca8fa041de",
+              "issued_at": 1797259638344,
+              "key_id": "7d9fe326c55dd3e5",
+              "algorithm": "Ed25519",
+              "canonicalization": "RFC8785-JCS",
+              "public_key": "642msr2zT868ArNDH5fUgF8i4LFK/rlZGl7Gym183ls=",
+              "payload_sha256": "5f9b404155ca8fa041dea3fe39b5626548abdff76b703b86edd87199ab082461",
+              "signature": "hPXNsQkrkKX4pDjhjCWuk+6m3u3x2qpg39z0cKkxuS7+FO91LiU1zTgnYIKuzYbQBjpclk/dPrcYeIbYk+CZAQ==",
+              "payload": {
+                "receipt_type": "admission_canary_v1",
+                "issued_at": 1797259638344,
+                "expires_at": 1797274038344,
+                "service_slug": "deepseek-v4.1-flash-1214",
+                "model_family": "deepseek-v4.1-flash-1214",
+                "modality": "text",
+                "route_type": "open_weight",
+                "pool_label": "Text Pool C",
+                "route_fingerprint": "7c48e75d01ca189c",
+                "tee_verified": false,
+                "trigger": "admission_gate",
+                "verdict": "PASS",
+                "violation_code": null,
+                "key_version": "v1",
+                "checks": {
+                  "kbf_verdict": "SAME",
+                  "kbf_passed": true,
+                  "assay_purity": "NOT_EXPOSED",
+                  "assay_passed": true,
+                  "prompt_bloat_passed": true,
+                  "completion_billing_passed": true,
+                  "stream_integrity_passed": true,
+                  "tool_call_integrity_passed": true
+                }
+              }
+            },
+            {
+              "schema_version": "malibu-verify-receipt/v1",
+              "receipt_id": "rcpt_ceee74fc830295ba0780",
+              "issued_at": 1797259656344,
+              "key_id": "7d9fe326c55dd3e5",
+              "algorithm": "Ed25519",
+              "canonicalization": "RFC8785-JCS",
+              "public_key": "642msr2zT868ArNDH5fUgF8i4LFK/rlZGl7Gym183ls=",
+              "payload_sha256": "ceee74fc830295ba07803c8e5903fd61856fe7ff57a768567ac840a293252f93",
+              "signature": "VybKxV8ewBoaxWKM0olqJtD4bmgp27qoqEiH+7Q48CdIyyEmj+nPJiNaVr9+1zDqJ4eLrDkv6I6b7n/r7T/TAw==",
+              "payload": {
+                "receipt_type": "admission_canary_v1",
+                "issued_at": 1797259656344,
+                "expires_at": 1797274056344,
+                "service_slug": "deepseek-v4.1-flash-1214",
+                "model_family": "deepseek-v4.1-flash-1214",
+                "modality": "text",
+                "route_type": "open_weight",
+                "pool_label": "Text Pool C",
+                "route_fingerprint": "a61e155fd4951441",
+                "tee_verified": false,
+                "trigger": "admission_gate",
+                "verdict": "PASS",
+                "violation_code": null,
+                "key_version": "v1",
+                "checks": {
+                  "kbf_verdict": "SAME",
+                  "kbf_passed": true,
+                  "assay_purity": "NOT_EXPOSED",
+                  "assay_passed": true,
+                  "prompt_bloat_passed": true,
+                  "completion_billing_passed": true,
+                  "stream_integrity_passed": true,
+                  "tool_call_integrity_passed": true
+                }
+              }
+            }
+          ]
+        },
+        {
+          "service_slug": "deepseek-v4-1-flash-1214",
+          "model_family": "deepseek-v4.1-flash-1214",
+          "status": "VERIFIED",
+          "verified_routes": 1,
+          "failing_routes": 0,
+          "unverified_routes": 0,
+          "receipts": [
+            {
+              "schema_version": "malibu-verify-receipt/v1",
+              "receipt_id": "rcpt_148e7c277c8d789b5fa1",
+              "issued_at": 1797259647104,
+              "key_id": "7d9fe326c55dd3e5",
+              "algorithm": "Ed25519",
+              "canonicalization": "RFC8785-JCS",
+              "public_key": "642msr2zT868ArNDH5fUgF8i4LFK/rlZGl7Gym183ls=",
+              "payload_sha256": "148e7c277c8d789b5fa11d10263bf4834deda9a7aa195ae618a9b94887e79932",
+              "signature": "EUuzRtn0RF44BflHZhann3iCg5cqEUniR66pNC/4vAonNy3abiR3BoLq8TG5AQ5lj3ciMIK45FcSh+we5K17Cg==",
+              "payload": {
+                "receipt_type": "admission_canary_v1",
+                "issued_at": 1797259647104,
+                "expires_at": 1797274047104,
+                "service_slug": "deepseek-v4-1-flash-1214",
+                "model_family": "deepseek-v4.1-flash-1214",
+                "modality": "text",
+                "route_type": "open_weight",
+                "pool_label": "Text Pool C",
+                "route_fingerprint": "4bd3060f12f91078",
+                "tee_verified": false,
+                "trigger": "admission_gate",
+                "verdict": "PASS",
+                "violation_code": null,
+                "key_version": "v1",
+                "checks": {
+                  "kbf_verdict": "SAME",
+                  "kbf_passed": true,
+                  "assay_purity": "NOT_EXPOSED",
+                  "assay_passed": true,
+                  "prompt_bloat_passed": true,
+                  "completion_billing_passed": true,
+                  "stream_integrity_passed": true,
+                  "tool_call_integrity_passed": true
+                }
+              }
+            }
+          ]
         }
       ],
       "receipts": []
