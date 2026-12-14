@@ -153,7 +153,9 @@ test('Console routes, workspace, Vite config, and copy stay wired and slop-free'
   ]);
 
   assert.match(workspace, /^\s*images,/m);
-  assert.match(consoleHtml, /data-workspace="images"/);
+  assert.match(consoleHtml, /data-workspace="studio"/);
+  const groups = await read('console/workspace-groups.mjs');
+  assert.match(groups, /studio: \{ title: 'Studio', tabs: \[\['images', 'Images'\]/);
   assert.match(stubHtml, /params\.set\('view', 'images'\)/);
   assert.ok(viteCfg.includes("'console/images/index.html'"));
 

@@ -8,6 +8,12 @@ html {
   scrollbar-width: thin;
 }
 
+/* Native <select> popups (#295): keep the option list dark on Windows browsers. */
+select { color-scheme: dark; }
+select option,
+select optgroup { background-color: #0C3A45; color: #FAFBFF; }
+select option:disabled { background-color: #0C3A45; color: #8FA6AD; }
+
 html, body {
   margin: 0;
   padding: 0;

@@ -1,0 +1,26 @@
+// Sidebar groups (#286): several views share one rail row and switch with
+// in-view tabs. Every view keeps its own id, so /console/<view>/ and ?view=<id>
+// deep links route exactly as before; the group id only picks the rail row.
+export const GROUPS = {
+  studio: { title: 'Studio', tabs: [['images', 'Images'], ['videos', 'Videos']] },
+  usage: { title: 'Usage', tabs: [['activity', 'Activity'], ['limits', 'Limits']] },
+  keys: { title: 'API keys', tabs: [['keys', 'Keys'], ['agent-docs', 'Agent SDK']] },
+  account: {
+    title: 'Account',
+    tabs: [['settings', 'Settings'], ['affiliates', 'Referrals'], ['flop', 'FLOP Miners'], ['team', 'Team']],
+  },
+};
+
+const GROUP_OF = { referrals: 'account' };
+for (const [groupId, group] of Object.entries(GROUPS)) {
+  for (const [viewId] of group.tabs) GROUP_OF[viewId] = groupId;
+}
+
+export function groupOf(viewId) {
+  return GROUP_OF[viewId] || null;
+}
+
+// The rail row a view lights up: its group, or the view itself.
+export function railTarget(viewId) {
+  return groupOf(viewId) || viewId || 'chat';
+}

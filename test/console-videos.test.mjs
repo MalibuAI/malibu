@@ -196,7 +196,8 @@ test('/console/videos forwards to the videos view and is built', async () => {
   assert.ok(config.includes("'console/videos/index.html'"));
   assert.ok(config.includes("'console/images/index.html'"));
   const index = await read('console/index.html');
-  assert.match(index, /data-workspace="videos"/);
+  assert.match(index, /data-workspace="studio"/);
+  assert.match(await read('console/workspace-groups.mjs'), /\['videos', 'Videos'\]/);
 });
 
 test('video view revokes object URLs and stops polling on unmount', async () => {

@@ -389,8 +389,8 @@ test('network/index.html, network/flop/index.html, vite.config.js, and console F
   assert.match(workspaceJs, /\bflop,/);
 
   const consoleHtml = readFileSync(join(root, 'console', 'index.html'), 'utf8');
-  assert.match(consoleHtml, /data-workspace="flop"/);
-  assert.match(consoleHtml, /FLOP Miners/);
+  assert.match(consoleHtml, /data-workspace="account"/);
+  assert.match(readFileSync(join(root, 'console', 'workspace-groups.mjs'), 'utf8'), /\['flop', 'FLOP Miners'\]/);
 
   const consoleFlopJs = readFileSync(join(root, 'console', 'views', 'flop.js'), 'utf8');
   assert.match(consoleFlopJs, /fetchMyFlopMiners/);

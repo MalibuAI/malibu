@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+
+import { GROUPS, groupOf, railTarget } from '../console/workspace-groups.mjs';
+
+const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+
+// #295: Windows browsers paint native <select> popups white unless the page
+// declares a dark color scheme and gives options a dark background.
+const OPTION_RULE = /select option,\s*select optgroup\s*\{\s*background-color:\s*#0C3A45;\s*color:\s*#FAFBFF;\s*\}/;
+
+test('console.css sets a dark color scheme and dark native select options', async () => {
+  const css = await read('console/console.css');
+  assert.match(css, /:root\s*\{\s*color-scheme:\s*dark;\s*\}/);
+  assert.match(css, /(^|\n)select\s*\{\s*color-scheme:\s*dark;\s*\}/);
+  assert.match(css, OPTION_RULE);
+  assert.match(css, /select option:disabled\s*\{[^}]*background-color:\s*#0C3A45;[^}]*color:\s*#8FA6AD;/);
+});
+
+test('marketing and SEO stylesheets keep select popups dark', async () => {
+  const styles = await read('src/styles.css');
+  assert.match(styles, /html\s*\{\s*color-scheme:\s*dark;/);
+  assert.match(styles, /(^|\n)select\s*\{\s*color-scheme:\s*dark;\s*\}/);
+  assert.match(styles, OPTION_RULE);
+
+  const seo = await read('src/seo.css');
+  assert.match(seo, /\.seo-main\s*\{\s*color-scheme:\s*dark;/);
+  assert.match(seo, /\.seo-try-select option,\s*\.seo-try-select optgroup\s*\{\s*background-color:\s*#0C3A45;\s*color:\s*#FAFBFF;\s*\}/);
+});
+
+test('Earn inline styles give .earn-select a dark popup', async () => {
+  const earn = await read('console/views/earn.js');
+  assert.match(earn, /\.earn-select\{color-scheme:dark\}/);
+  assert.match(earn, /\.earn-select option,\.earn-select optgroup\{background-color:#0C3A45;color:#FAFBFF\}/);
+});
+
+// #286: lean sidebar. Earn stays a primary row (PR #274).
+const railNav = (html) => html.match(/<nav class="rail-section rail-nav"[^>]*>([\s\S]*?)<\/nav>/)[1];
+
+test('primary sidebar has the 8 agreed rows, in order, with Earn visible', async () => {
+  const html = await read('console/index.html');
+  const rows = [...railNav(html).matchAll(/data-workspace="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(rows, ['dashboard', 'chat', 'models', 'studio', 'keys', 'usage', 'balance', 'earn']);
+  for (const gone of ['Agent SDK', 'API Docs', 'Telegram', '$MALIBU', "What's new", 'Referrals', 'Team', 'Settings']) {
+    assert.equal(railNav(html).includes(gone), false, `${gone} should not be a primary row`);
+  }
+});
+
+test("What's new is an icon button in the rail header with its unread dot", async () => {
+  const html = await read('console/index.html');
+  const head = html.match(/<div class="rail-head">([\s\S]*?)<\/div>\s*<button class="new-chat"/)[1];
+  assert.match(head, /data-whats-new aria-label="What's new"/);
+  assert.match(head, /aria-controls="whats-new-drawer"/);
+  assert.match(head, /data-whats-new-dot hidden/);
+});
+
+test('footer holds the Account hub entry and the external resource links', async () => {
+  const html = await read('console/index.html');
+  const footer = html.match(/<div class="rail-footer">([\s\S]*?)<\/aside>/)[1];
+  assert.match(footer, /class="rail-account-btn" data-open-settings/);
+  assert.match(footer, /data-workspace="account"/);
+  assert.match(footer, /data-workspace="balance" data-rail-nav-ignore/);
+  assert.match(footer, /href="\/docs"/);
+  assert.match(footer, /href="https:\/\/t\.me\//);
+  assert.match(footer, /\$MALIBU/);
+});
+
+test('consolidated views light up their group row and keep their own view id', () => {
+  const expected = {
+    images: 'studio',
+    videos: 'studio',
+    activity: 'usage',
+    limits: 'usage',
+    keys: 'keys',
+    'agent-docs': 'keys',
+    settings: 'account',
+    team: 'account',
+    affiliates: 'account',
+    referrals: 'account',
+    flop: 'account',
+  };
+  for (const [view, group] of Object.entries(expected)) {
+    assert.equal(groupOf(view), group, view);
+    assert.equal(railTarget(view), group, view);
+  }
+  for (const view of ['dashboard', 'models', 'balance', 'earn']) {
+    assert.equal(groupOf(view), null);
+    assert.equal(railTarget(view), view);
+  }
+  assert.equal(railTarget(null), 'chat');
+  assert.deepEqual(GROUPS.account.tabs.map(([id]) => id), ['settings', 'affiliates', 'flop', 'team']);
+});
+
+test('every grouped tab is a registered view and every legacy deep link still forwards', async () => {
+  const workspace = await read('console/workspace.js');
+  const views = workspace.match(/const VIEWS = \{([\s\S]*?)\};/)[1];
+  for (const group of Object.values(GROUPS)) {
+    for (const [id] of group.tabs) {
+      const key = id.includes('-') ? `'${id}'` : id;
+      assert.ok(views.includes(`${key}`), `${id} missing from VIEWS`);
+    }
+  }
+  assert.match(workspace, /if \(viewParam && \(VIEWS\[viewParam\] \|\| GROUPS\[viewParam\]\)\) open\(viewParam\);/);
+  for (const route of ['balance', 'images', 'videos', 'limits', 'agent-docs', 'team', 'settings', 'affiliates', 'flop', 'earn', 'activity', 'keys', 'models']) {
+    const stub = await read(`console/${route}/index.html`);
+    assert.match(stub, new RegExp(`params\\.set\\('view', '${route}'\\)`), `/console/${route}/ forward`);
+  }
+});
