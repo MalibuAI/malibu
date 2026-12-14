@@ -572,7 +572,7 @@ Model: glm-5.3-flash-uncensored (1M free tokens/day)
 ];
 
 function renderHubQuickstartHtml() {
-  const buttonsHtml = HUB_QUICKSTART_TABS.map((t, idx) => `<button type="button" role="tab" class="uhub-tab-btn" id="uhub-tab-${attrEscape(t.id)}" aria-controls="uhub-panel-${attrEscape(t.id)}" aria-selected="${idx === 0 ? 'true' : 'false'}" data-uhub-tab="${attrEscape(t.id)}">${escapeHtml(t.label)}</button>`).join('');
+  const buttonsHtml = HUB_QUICKSTART_TABS.map((t, idx) => `<button type="button" role="tab" class="uhub-tab-btn" id="uhub-tab-${attrEscape(t.id)}" aria-controls="uhub-panel-${attrEscape(t.id)}" aria-selected="${idx === 0 ? 'true' : 'false'}" tabindex="${idx === 0 ? '0' : '-1'}" data-uhub-tab="${attrEscape(t.id)}">${escapeHtml(t.label)}</button>`).join('');
   const panelsHtml = HUB_QUICKSTART_TABS.map((t, idx) => `<div role="tabpanel" class="uhub-tab-panel" id="uhub-panel-${attrEscape(t.id)}" aria-labelledby="uhub-tab-${attrEscape(t.id)}" data-uhub-panel="${attrEscape(t.id)}"${idx === 0 ? '' : ' hidden'}>
       <pre class="uhub-code"><code>${escapeHtml(t.code)}</code></pre>
     </div>`).join('\n');
@@ -635,16 +635,24 @@ export function renderHubGuideHtml(body) {
 
 const HUB_LINKED_MODEL_IDS = ['deepseek-v4.1-flash-uncensored', 'glm-5.3-flash-uncensored', 'kimi-k3.1-pro-uncensored'];
 
-/** Returns hub-linked model ids missing from a non-empty catalog (their /models/ pages would 404). */
+function catalogSlugSet(catalog) {
+  return new Set((Array.isArray(catalog) ? catalog : []).map((m) => modelPageSlug(m?.id)).filter(Boolean));
+}
+
+/** Returns hub-linked model ids missing from the catalog (no /models/<slug>/ page is built for them). */
 export function missingHubModelLinks(catalog) {
-  const slugs = new Set((Array.isArray(catalog) ? catalog : []).map((m) => modelPageSlug(m?.id)));
-  if (!slugs.size) return [];
+  const slugs = catalogSlugSet(catalog);
   return HUB_LINKED_MODEL_IDS.filter((id) => !slugs.has(modelPageSlug(id)));
+}
+
+/** Model page link when the model is in the catalog; otherwise the /models/ index, so the hub never links a 404. */
+export function hubModelHref(catalog, id) {
+  return catalogSlugSet(catalog).has(modelPageSlug(id)) ? modelPageHref(id) : '/models/';
 }
 
 function renderUncensoredHubHtml({ meta, catalog, body }) {
   for (const id of missingHubModelLinks(catalog)) {
-    console.warn(`build-seo: /uncensored/ hub links ${modelPageHref(id)} but "${id}" is not in the live catalog`);
+    console.warn(`build-seo: "${id}" is not in the live catalog; /uncensored/ hub links /models/ instead of ${modelPageHref(id)}`);
   }
   const tryHtml = renderInstantTryHtml(catalog, { variant: 'hero' });
   const tableHtml = renderHubModelsTableHtml(catalog);
@@ -676,11 +684,11 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
         <a href="${attrEscape(assertSafeHref(meta.ctaHref || '/console/keys/', 'ctaHref'))}" class="seo-btn-ghost">${escapeHtml(meta.ctaLabel || 'Get free API key')}</a>
       </div>
       <div class="uhub-trust-row">
-        <a href="${attrEscape(modelPageHref('deepseek-v4.1-flash-uncensored'))}">DeepSeek V4.1 Uncensored</a>
+        <a href="${attrEscape(hubModelHref(catalog, 'deepseek-v4.1-flash-uncensored'))}">DeepSeek V4.1 Uncensored</a>
         <span aria-hidden="true">&middot;</span>
-        <a href="${attrEscape(modelPageHref('glm-5.3-flash-uncensored'))}">GLM 5.3 Uncensored</a>
+        <a href="${attrEscape(hubModelHref(catalog, 'glm-5.3-flash-uncensored'))}">GLM 5.3 Uncensored</a>
         <span aria-hidden="true">&middot;</span>
-        <a href="${attrEscape(modelPageHref('kimi-k3.1-pro-uncensored'))}">Kimi K3.1 Pro</a>
+        <a href="${attrEscape(hubModelHref(catalog, 'kimi-k3.1-pro-uncensored'))}">Kimi K3.1 Pro</a>
         <span aria-hidden="true">&middot;</span>
         <a href="/verify/">Hardware TEE privacy</a>
         <span aria-hidden="true">&middot;</span>
@@ -699,7 +707,7 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
           <p class="uhub-spotlight-price"><strong>${HUB_PRICING.flagshipIn} in / ${HUB_PRICING.flagshipOut} out</strong> per 1M tokens on Builder Plan (non-expiring credits) &middot; TEE enclave option available.</p>
           <div class="uhub-spotlight-actions">
             <a href="/console/?model=deepseek-v4.1-flash-uncensored" class="seo-btn-primary">Chat now &rarr;</a>
-            <a href="${attrEscape(modelPageHref('deepseek-v4.1-flash-uncensored'))}" class="seo-btn-ghost">View specs &amp; TEE</a>
+            <a href="${attrEscape(hubModelHref(catalog, 'deepseek-v4.1-flash-uncensored'))}" class="seo-btn-ghost">View specs &amp; TEE</a>
           </div>
         </div>
         <div class="uhub-proof-grid">

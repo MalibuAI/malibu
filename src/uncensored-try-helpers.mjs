@@ -378,6 +378,7 @@ export function initHubQuickstart({
     for (const btn of tabs) {
       const active = btn.getAttribute('data-uhub-tab') === tabId;
       btn.setAttribute('aria-selected', active ? 'true' : 'false');
+      btn.setAttribute('tabindex', active ? '0' : '-1');
     }
     for (const panel of panels) {
       panel.hidden = panel.getAttribute('data-uhub-panel') !== tabId;
@@ -388,6 +389,18 @@ export function initHubQuickstart({
     btn.addEventListener('click', () => {
       const id = btn.getAttribute('data-uhub-tab');
       if (id) selectTab(id);
+    });
+    // ARIA tabs pattern: arrows/Home/End move focus and selection between tabs.
+    btn.addEventListener('keydown', (event) => {
+      const idx = tabs.indexOf(btn);
+      const last = tabs.length - 1;
+      const next = { ArrowRight: idx === last ? 0 : idx + 1, ArrowLeft: idx === 0 ? last : idx - 1, Home: 0, End: last }[event.key];
+      if (next === undefined) return;
+      event.preventDefault?.();
+      const target = tabs[next];
+      const id = target.getAttribute('data-uhub-tab');
+      if (id) selectTab(id);
+      target.focus?.();
     });
   }
 

@@ -11,6 +11,7 @@ import {
   renderSeoPageHtml,
   compileSeoPages,
   getHubPricing,
+  hubModelHref,
   missingHubModelLinks,
 } from '../scripts/build-seo.mjs';
 import { FREE_DAILY_TOKENS, WHOLESALE_MODELS, WHOLESALE_TIERS } from '../src/plans-data.mjs';
@@ -589,6 +590,16 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
   assert.equal(tabCurl.getAttribute('aria-selected'), 'false');
   assert.equal(panelCurl.hidden, true);
   assert.equal(panelSdk.hidden, false);
+  assert.equal(tabSdk.getAttribute('tabindex'), '0');
+  assert.equal(tabCurl.getAttribute('tabindex'), '-1');
+
+  // Arrow keys move selection (wrapping) per the ARIA tabs pattern
+  tabSdk.dispatchEvent({ type: 'keydown', key: 'ArrowRight', preventDefault() {} });
+  assert.equal(tabCurl.getAttribute('aria-selected'), 'true');
+  assert.equal(panelCurl.hidden, false);
+  tabCurl.dispatchEvent({ type: 'keydown', key: 'End', preventDefault() {} });
+  assert.equal(tabSdk.getAttribute('aria-selected'), 'true');
+  assert.match(hubHtml, /role="tab"[^>]*tabindex="0"/);
 });
 
 test('hub models table never lists offline models under the "online and ready" claim', () => {
@@ -613,8 +624,10 @@ test('hub "Free 1M/day" badge only marks free-pool (Apple Silicon, live, text) m
   assert.doesNotMatch(rowFor('Kimi K3.1 Pro Uncensored'), /Free 1M\/day/);
 });
 
-test('missingHubModelLinks flags hub model links absent from a non-empty catalog', () => {
-  assert.deepEqual(missingHubModelLinks([]), []);
+test('hub model links fall back to /models/ when the model is not in the catalog (including empty)', () => {
+  assert.deepEqual(missingHubModelLinks([]), ['deepseek-v4.1-flash-uncensored', 'glm-5.3-flash-uncensored', 'kimi-k3.1-pro-uncensored']);
+  assert.equal(hubModelHref([], 'kimi-k3.1-pro-uncensored'), '/models/');
+  assert.equal(hubModelHref([{ id: 'moonshotai/kimi-k3.1-pro-uncensored' }], 'kimi-k3.1-pro-uncensored'), '/models/kimi-k3.1-pro-uncensored/');
   assert.deepEqual(
     missingHubModelLinks([
       { id: 'deepseek-v4.1-flash-uncensored' },
