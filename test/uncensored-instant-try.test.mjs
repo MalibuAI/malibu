@@ -11,6 +11,7 @@ import {
   renderSeoPageHtml,
   compileSeoPages,
   getHubPricing,
+  hubConsoleChatHref,
   hubModelHref,
   missingHubModelLinks,
 } from '../scripts/build-seo.mjs';
@@ -607,7 +608,8 @@ test('hub models table never lists offline models under the "online and ready" c
     { id: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', kind: 'uncensored', source: 'apple_silicon', status: 'busy' },
     { id: 'kimi-k3.1-pro-uncensored', name: 'Kimi K3.1 Pro Uncensored', kind: 'uncensored', source: 'router', status: 'off' },
   ]);
-  assert.ok(html.includes('list unavailable'));
+  assert.ok(html.includes('No uncensored models are live right now'));
+  assert.ok(renderHubModelsTableHtml([]).includes('list unavailable'));
   assert.equal(html.includes('GLM 5.3 Flash Uncensored'), false);
   assert.equal(html.includes('Try &rarr;'), false);
 });
@@ -635,4 +637,16 @@ test('hub model links fall back to /models/ when the model is not in the catalog
     ]),
     ['kimi-k3.1-pro-uncensored'],
   );
+});
+
+test('spotlight Console deep link uses the catalog entry id, matching the live table', () => {
+  const catalog = [{ id: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored', kind: 'uncensored', source: 'router', status: 'live' }];
+  const href = hubConsoleChatHref(catalog, 'deepseek-v4.1-flash-uncensored');
+  assert.equal(href, '/console/?model=deepseek-v4.1-flash-uncensored');
+  assert.ok(renderHubModelsTableHtml(catalog).includes(`href="${href}"`));
+  assert.equal(
+    hubConsoleChatHref([{ id: 'deepseek/deepseek-v4.1-flash-uncensored' }], 'deepseek-v4.1-flash-uncensored'),
+    '/console/?model=deepseek%2Fdeepseek-v4.1-flash-uncensored',
+  );
+  assert.equal(hubConsoleChatHref([], 'deepseek-v4.1-flash-uncensored'), '/console/?model=deepseek-v4.1-flash-uncensored');
 });

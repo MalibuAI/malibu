@@ -439,7 +439,10 @@ export function renderHubModelsTableHtml(catalog) {
   const rows = allRows.filter((m) => m.status === 'live');
 
   if (!rows.length) {
-    return '<div class="seo-table-wrap uhub-table-wrap" data-live-uncensored-table="true"><table class="seo-table uhub-table"><thead><tr><th>Model</th><th>Tier</th><th class="uhub-num">Input / 1M</th><th class="uhub-num">Output / 1M</th></tr></thead><tbody><tr><td colspan="4">Live uncensored models list unavailable; see <a href="/models/">malibu.tech/models/</a>.</td></tr></tbody></table></div>';
+    const emptyCopy = allRows.length
+      ? 'No uncensored models are live right now (all are busy or offline); check live status at'
+      : 'Live uncensored models list unavailable; see';
+    return `<div class="seo-table-wrap uhub-table-wrap" data-live-uncensored-table="true"><table class="seo-table uhub-table"><thead><tr><th>Model</th><th>Tier</th><th class="uhub-num">Input / 1M</th><th class="uhub-num">Output / 1M</th></tr></thead><tbody><tr><td colspan="4">${emptyCopy} <a href="/models/">malibu.tech/models/</a>.</td></tr></tbody></table></div>`;
   }
 
   const bodyRows = rows.map((m) => {
@@ -645,6 +648,16 @@ export function missingHubModelLinks(catalog) {
   return HUB_LINKED_MODEL_IDS.filter((id) => !slugs.has(modelPageSlug(id)));
 }
 
+/**
+ * Console chat deep link (/console/?model=<id>) using the catalog entry's own id,
+ * the same form the live table and hero composer use; bare id when absent.
+ */
+export function hubConsoleChatHref(catalog, id) {
+  const slug = modelPageSlug(id);
+  const entry = (Array.isArray(catalog) ? catalog : []).find((m) => modelPageSlug(m?.id) === slug);
+  return `/console/?model=${encodeURIComponent(entry?.id || id)}`;
+}
+
 /** Model page link when the model is in the catalog; otherwise the /models/ index, so the hub never links a 404. */
 export function hubModelHref(catalog, id) {
   return catalogSlugSet(catalog).has(modelPageSlug(id)) ? modelPageHref(id) : '/models/';
@@ -706,7 +719,7 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
           <p>Built for coding, security research, and creative writing without false-positive refusals. Keep the full 1M context window on one OpenAI and Anthropic API key.</p>
           <p class="uhub-spotlight-price"><strong>${HUB_PRICING.flagshipIn} in / ${HUB_PRICING.flagshipOut} out</strong> per 1M tokens on Builder Plan (non-expiring credits) &middot; TEE enclave option available.</p>
           <div class="uhub-spotlight-actions">
-            <a href="/console/?model=deepseek-v4.1-flash-uncensored" class="seo-btn-primary">Chat now &rarr;</a>
+            <a href="${attrEscape(hubConsoleChatHref(catalog, 'deepseek-v4.1-flash-uncensored'))}" class="seo-btn-primary">Chat now &rarr;</a>
             <a href="${attrEscape(hubModelHref(catalog, 'deepseek-v4.1-flash-uncensored'))}" class="seo-btn-ghost">View specs &amp; TEE</a>
           </div>
         </div>
