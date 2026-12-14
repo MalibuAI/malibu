@@ -57,12 +57,14 @@ import {
   describeAcceptedDepositRails,
   encodeErc20TransferCalldata,
   formatBaseDepositHint,
+  formatFlashTierSummary,
   formatPlanPrice,
   formatPlanSubscribeError,
   formatStripeError,
   formatUsd,
   formatUsdAmount,
   getBaseHDMeta,
+  renderPlanIncludedRowsHtml,
   getStripeCardMeta,
   getStripePresetAmounts,
   getTronDepositMeta,
@@ -231,6 +233,15 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         <div class="row" style="margin:0;">
           <a href="/plans/" class="btn ghost sm">Compare rates</a>
           <button type="button" class="btn ghost sm" data-pass-cancel hidden>Turn off auto-renew</button>
+        </div>
+      </div>
+      <div class="pass-included-strip" aria-label="What every Deposit Plan includes">
+        <div class="pass-included-head">
+          <strong>What every Deposit Plan includes</strong>
+          <span>100% kept as non-expiring credits across all catalog models (Claude, GPT, Gemini, uncensored &amp; TEE)</span>
+        </div>
+        <div class="pass-included-grid">
+          ${renderPlanIncludedRowsHtml()}
         </div>
       </div>
       <div class="pass-tier-grid" data-pass-grid></div>
@@ -823,6 +834,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
           : isActive && tier.priceUsd > activePrice
             ? `Upgrade ($${tier.priceUsd} / 30d)`
             : `Activate ($${tier.priceUsd} / 30d)`;
+      const flashSummary = formatFlashTierSummary(tier.rateTier);
       return `
         <div class="pass-tier-card ${current ? 'is-active' : ''} ${lowerTier ? 'is-included' : ''} ${requested ? 'is-requested' : ''}">
           <div class="pass-tier-head">
@@ -830,6 +842,8 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
             <span class="badge ${current ? 'pro' : ''}">${esc(badgeLabel)}</span>
           </div>
           <div class="pass-tier-price">$${tier.priceUsd}<span style="font-size:11px;color:rgba(250,251,255,0.55);font-weight:400;"> / 30d</span></div>
+          <div class="pass-tier-tokens">${esc(tier.headlineTokens)} Flash tokens</div>
+          <div class="pass-tier-rate">${esc(flashSummary)}</div>
           <div class="pass-tier-desc">$${tier.creditsUsd} non-expiring universal credits · ${esc(tier.rateTierLabel)}</div>
           <button type="button" class="btn ${current || lowerTier ? 'ghost' : ''} sm" data-pass-subscribe="${esc(tier.id)}" ${disabled ? 'disabled' : ''}>${esc(ctaLabel)}</button>
         </div>`;

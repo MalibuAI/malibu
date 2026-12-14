@@ -100,10 +100,10 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
   root.innerHTML = `
     <div data-plans-banner-slot></div>
     <div class="home-top-bar">
-      <p class="sub">Usage, Pay-As-You-Go USDC balance, Apple Silicon free quota, and recent gateway requests.</p>
+      <p class="sub">Discounted router balance, 1M/day free tier on eligible accounts, Malibu Plans, and recent gateway requests.</p>
       <div class="home-top-actions">
         <button class="btn ghost" type="button" data-go="keys">+ Create API key</button>
-        <button class="btn" type="button" data-go="balance">+ Add credits</button>
+        <button class="btn" type="button" data-go="balance">Plans &amp; Credits</button>
       </div>
     </div>
     <div data-content class="empty">Loading…</div>`;
@@ -210,7 +210,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         <div class="auth-banner">
           <div>
             <h2>Sign in or fund a Pay-As-You-Go account</h2>
-            <p>Sign in with GitHub or an active Phantom / EVM wallet (or mint an instant email API key) to unlock <strong>1,000,000 free tokens/day</strong> across available Apple Silicon Mac pool models (no card, no KYC). Brand-new empty wallets start in prepaid mode and unlock the 1M/day tier after any $1+ deposit, or you can create a keyless USDC prepaid API account for pay-per-token routing.</p>
+            <p>Sign in with GitHub or an active Phantom / EVM wallet (or mint an instant email API key) to unlock <strong>1,000,000 free tokens/day</strong> on eligible free-tier models (no card, no KYC). Brand-new empty wallets start in prepaid mode and unlock the 1M/day tier after any $1+ deposit, or you can create a keyless USDC prepaid API account for pay-per-token routing.</p>
           </div>
           <div class="row" style="margin-top:0;">
             <button class="btn" type="button" data-action="signin">Sign in (GitHub or Wallet)</button>
@@ -218,15 +218,35 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
             <button class="btn ghost" type="button" data-go="chat">Open Chat →</button>
           </div>
         </div>
-        <div class="grid">
-          <div class="card"><div class="lbl">Nodes online</div><div class="val">${esc(String(totalNodes))}</div><div class="hint">${esc(String(readyNodes))} ready now · Apple Silicon</div></div>
-          <div class="card"><div class="lbl">Console models</div><div class="val">${esc(String(liveModelsCount))}</div><div class="hint">Apple Silicon MLX pool</div></div>
-          <div class="card"><div class="lbl">Free Mac quota</div><div class="val">1M/day</div><div class="hint">GitHub, instant keys, active wallets, or $1+ deposit · live slot availability</div></div>
-          <div class="card"><div class="lbl">Pay-As-You-Go</div><div class="val">USDC Base</div><div class="hint">x402 EIP-3009 + Enterprise USD</div></div>
+        <div class="what-you-get-grid" aria-label="What you get on Malibu">
+          <div class="what-you-get-card">
+            <div class="lbl">Up to 95% cheaper tokens</div>
+            <div class="val">80+ models</div>
+            <div class="hint">DeepSeek V4.1 Flash, Claude, GPT, and Gemini below official API rates.</div>
+            <button type="button" class="linkish" data-go="models">Compare model discounts →</button>
+          </div>
+          <div class="what-you-get-card">
+            <div class="lbl">Live model routes</div>
+            <div class="val">${esc(String(liveModelsCount))} live</div>
+            <div class="hint">Uncensored open weights + hardware-attested Intel TDX / NVIDIA TEE enclaves.</div>
+            <button type="button" class="linkish" data-go="chat">Open Chat &amp; Agent →</button>
+          </div>
+          <div class="what-you-get-card">
+            <div class="lbl">Malibu Plans ($9 to $149)</div>
+            <div class="val">100% kept</div>
+            <div class="hint">Deposits stay spendable forever as credits, or pick $25 flat-rate Unlimited Flash.</div>
+            <button type="button" class="linkish" data-go="balance">See Plans &amp; rates →</button>
+          </div>
+          <div class="what-you-get-card">
+            <div class="lbl">API Key Sellers Market</div>
+            <div class="val">Earn USDC</div>
+            <div class="hint">List spare lab keys or surplus cloud quota, set 50% to 95% rates, earn Base USDC.</div>
+            <button type="button" class="linkish" data-go="earn">Open Seller Earn →</button>
+          </div>
         </div>
         <div class="panel">
           <h2>Payment methods</h2>
-          <p class="hint" style="margin:0 0 8px;">Eligible accounts use free daily Apple Silicon tokens first; your credit balance covers overflow, prepaid-only wallets, and direct router billing.</p>
+          <p class="hint" style="margin:0 0 8px;">Eligible accounts use free daily quota first; your credit balance covers overflow, prepaid-only wallets, and direct router billing.</p>
           <div class="pay-rails-strip">
             <span class="pay-rail-pill live">● USDC on Base (x402) · Live</span>
             <span class="pay-rail-pill soon">USDT on Tron (TRC-20) · Soon</span>
@@ -314,6 +334,12 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
 
       el.className = '';
       el.innerHTML = `
+        <div class="console-quick-strip" aria-label="Quick navigation across Malibu Console">
+          <button type="button" class="quick-pill" data-go="models"><strong>Models</strong><span>Up to 95% off official</span></button>
+          <button type="button" class="quick-pill" data-go="balance"><strong>Malibu Plans</strong><span>$9-$149 · 100% credits kept</span></button>
+          <button type="button" class="quick-pill" data-go="keys"><strong>API Keys</strong><span>OpenAI &amp; Anthropic URL</span></button>
+          <button type="button" class="quick-pill" data-go="earn"><strong>Sell API Keys</strong><span>Earn Base USDC</span></button>
+        </div>
         <div class="home-hero-grid">
           <div class="console-card">
             <div class="console-card-head">
@@ -363,12 +389,12 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
 
             <div class="quota-well">
               <div class="quota-well-head">
-                <span>Mac Pool Quota (${esc(usage?.billing_class || q.billing_class || plan.label)})</span>
+                <span>Daily Free Quota (${esc(usage?.billing_class || q.billing_class || plan.label)})</span>
                 <strong>${limit > 0 ? `${formatTokenCount(remaining)} left` : 'Prepaid ledger'}</strong>
               </div>
               ${limit > 0 ? `
               <div class="bar-track" style="margin:8px 0 6px;"><div class="bar-fill ${pct >= 80 ? 'warn' : ''}" style="width:${pct.toFixed(1)}%"></div></div>
-              <div class="hint" style="font-size:11.5px;margin:0;">${formatTokenCount(used + reserved)} of ${formatTokenCount(limit)} daily tokens · applies to available Apple Silicon Mac pool models.</div>
+              <div class="hint" style="font-size:11.5px;margin:0;">${formatTokenCount(used + reserved)} of ${formatTokenCount(limit)} daily tokens · applies to eligible free-tier pool models.</div>
               ` : `
               <div class="hint" style="font-size:11.5px;margin:6px 0 0;">Pay-as-you-go accounts bill strictly from your Base USDC / credit balance with zero daily free grant.</div>`}
               ${stakeAllowance != null ? `<div class="hint" style="font-size:11.5px;margin:6px 0 0;color:#FFC629;">$MALIBU stake allowance: +${formatTokenCount(Number(stakeAllowance) || 0)}/day</div>` : ''}

@@ -1,0 +1,183 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import test from 'node:test';
+
+import { canonicalCatalogId } from '../src/models-data.mjs';
+import { resolvePriceComparison } from '../src/pricing-benchmarks.mjs';
+import {
+  formatFlashTierSummary,
+  renderPlanIncludedRowsHtml,
+  renderSignedOutHtml,
+} from '../console/views/balance-helpers.mjs';
+
+const ROOT = process.cwd();
+const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
+
+test('resolvePriceComparison computes official API benchmarks, live-rate guard, and Plan discounts', () => {
+  const ds = resolvePriceComparison(
+    'deepseek/deepseek-v4.1-flash',
+    { prompt: '$0.042', completion: '$0.175', cached: '$0.006' },
+    canonicalCatalogId,
+  );
+  assert.equal(ds.officialPrompt, '$0.30');
+  assert.equal(ds.officialCompletion, '$1.20');
+  assert.equal(ds.benchmarkLabel, 'DeepSeek API');
+  // (0.90 - 0.1295) / 0.90 = 85.6% -> 86%
+  assert.equal(ds.discountPct, 86);
+  assert.equal(ds.planBest, true);
+  assert.equal(ds.planDiscountPct, 95);
+
+  const claude = resolvePriceComparison(
+    'anthropic/claude-sonnet-5.5',
+    { prompt: '$1.59', completion: '$7.95' },
+    canonicalCatalogId,
+  );
+  assert.equal(claude.officialPrompt, '$2.00');
+  assert.equal(claude.officialCompletion, '$10.00');
+  assert.equal(claude.discountPct, 21);
+
+  const gpt = resolvePriceComparison(
+    'openai/gpt-6.2-astra',
+    { prompt: '$3.99', completion: '$19.99' },
+    canonicalCatalogId,
+  );
+  assert.equal(gpt.officialPrompt, '$8.00');
+  assert.equal(gpt.officialCompletion, '$40.00');
+  assert.equal(gpt.discountPct, 50);
+
+  const gemini = resolvePriceComparison(
+    'google/gemini-4-neon',
+    { prompt: '$1.85', completion: '$9.25' },
+    canonicalCatalogId,
+  );
+  assert.equal(gemini.officialPrompt, '$3.00');
+  assert.equal(gemini.officialCompletion, '$15.00');
+  assert.equal(gemini.discountPct, 38);
+
+  const qwen4 = resolvePriceComparison(
+    'qwen-4-35b-uncensored',
+    { prompt: '$0.12', completion: '$0.72' },
+    canonicalCatalogId,
+  );
+  assert.equal(qwen4.officialPrompt, null);
+  assert.equal(qwen4.discountPct, 0);
+  assert.equal(qwen4.planBest, true);
+  assert.equal(qwen4.planDiscountPct, 61);
+
+  // Guard: if Malibu rate >= benchmark, never emit a negative or misleading discount.
+  const expensive = resolvePriceComparison(
+    'claude-sonnet-5.5',
+    { prompt: '$2.50', completion: '$12.00' },
+    canonicalCatalogId,
+  );
+  assert.equal(expensive.officialPrompt, null);
+  assert.equal(expensive.discountPct, 0);
+
+  // Guard: -tee SKUs must remain isolated and never inherit base model benchmarks or Plan discounts.
+  const teeDs = resolvePriceComparison(
+    'deepseek/deepseek-v4.1-flash-uncensored-tee',
+    { prompt: '$0.28', completion: '$1.19' },
+    canonicalCatalogId,
+  );
+  assert.equal(teeDs.officialPrompt, null);
+  assert.equal(teeDs.discountPct, 0);
+  assert.equal(teeDs.planBest, false);
+  assert.equal(teeDs.planDiscountPct, 0);
+
+  // Even with a naive canonicalizer that strips -tee, lookupBenchmark refuses cross-TEE inheritance.
+  const forcedNonTeeCanonical = resolvePriceComparison(
+    'deepseek-v4.1-flash-uncensored-tee',
+    { prompt: '$0.28', completion: '$1.19' },
+    (s) => s.replace(/-tee$/, ''),
+  );
+  assert.equal(forcedNonTeeCanonical.officialPrompt, null);
+  assert.equal(forcedNonTeeCanonical.planBest, false);
+});
+
+test('plans/index.html exposes included models and rates above the fold plus Savings column', () => {
+  const html = read('plans/index.html');
+  const aboveCalc = html.split('<section id="calculator"')[0];
+  assert.match(aboveCalc, /Included on every Deposit Plan/);
+  assert.match(aboveCalc, /DeepSeek V4\.1 Flash \$0\.014 \/ \$0\.105/);
+  assert.match(aboveCalc, /-95% in \/ -91% out vs official/);
+  assert.match(html, /<th scope="col">Savings<\/th>/);
+  assert.match(html, /-95% in \/ -91% out vs Official/);
+  assert.match(html, /-15% in \/ -12% out vs Malibu PAYG/);
+  assert.match(html, /-32% in \/ -61% out vs Malibu PAYG/);
+});
+
+test('Console surfaces Plans & Billing, derived rates, official discounts, and What you get overview', () => {
+  const consoleHtml = read('console/index.html');
+  assert.match(consoleHtml, /data-workspace="balance"[^>]*>.*Plans &amp; Billing<\/button>/);
+
+  const balanceJs = read('console/views/balance.js');
+  assert.match(balanceJs, /pass-included-strip/);
+  assert.match(balanceJs, /What every Deposit Plan includes/);
+  assert.match(balanceJs, /renderPlanIncludedRowsHtml\(\)/);
+  assert.match(balanceJs, /formatFlashTierSummary\(tier\.rateTier\)/);
+
+  assert.equal(formatFlashTierSummary('t2'), 'DeepSeek Flash $0.014/$0.105 (-95% in / -91% out vs official)');
+  const includedRows = renderPlanIncludedRowsHtml();
+  assert.match(includedRows, /-95% in \/ -91% out vs official/);
+  assert.match(includedRows, /-15% in \/ -12% out vs PAYG/);
+  assert.match(includedRows, /-32% in \/ -61% out vs PAYG/);
+
+  const signedOutDefault = renderSignedOutHtml('');
+  assert.match(signedOutDefault, /What you get with Malibu Plans/);
+  assert.match(signedOutDefault, /DeepSeek V4\.1 Flash/);
+  assert.match(signedOutDefault, /-95% in \/ -91% out vs official/);
+
+  const signedOutUnlimited = renderSignedOutHtml('unlimited');
+  assert.match(signedOutUnlimited, /What Unlimited Plan \(\$25 \/ 30d\) includes/);
+  assert.equal(signedOutUnlimited.includes('non-expiring universal credits'), false);
+
+  const modelsJs = read('console/views/models.js');
+  assert.match(modelsJs, /resolvePriceComparison/);
+  assert.match(modelsJs, /value="discounted"/);
+  assert.match(modelsJs, /vs Official/);
+  assert.match(modelsJs, /View Plans \(up to 95% off\)/);
+
+  const dashboardJs = read('console/views/dashboard.js');
+  assert.match(dashboardJs, /what-you-get-grid/);
+  assert.match(dashboardJs, /Live model routes/);
+  assert.match(dashboardJs, /console-quick-strip/);
+  assert.match(dashboardJs, /API Key Sellers Market/);
+});
+
+test('all modified public and console files stay free of em/en dashes, Wholesale Pass, forbidden suppliers, and internal leaks', () => {
+  const forbiddenSuppliers = /\b(partner|partners|upstream|reseller|third-party|third parties|openrouter|chutes|phala|venice)\b/i;
+  const internalLeak = /\b(streamvc|MacProvider)\b/i;
+  const targets = [
+    'src/pricing-benchmarks.mjs',
+    'plans/index.html',
+    'console/index.html',
+    'console/views/balance.js',
+    'console/views/balance-helpers.mjs',
+    'console/views/models.js',
+    'console/views/dashboard.js',
+  ];
+  for (const rel of targets) {
+    const content = read(rel);
+    if (rel === 'index.html' || rel === 'models/index.html' || rel === 'plans/index.html' || rel === 'console/index.html') {
+      const visible = content
+        .replace(/<script[\s\S]*?<\/script>/gi, '')
+        .replace(/>—</g, '><')
+        .replace(/<!--live:[^>]+-->—<!--\/live:[^>]+-->/g, '')
+        .replace(/X-MacProvider-Conversation/g, '');
+      assert.equal(visible.match(forbiddenSuppliers), null, `Forbidden supplier term in ${rel}`);
+      if (rel !== 'console/index.html') {
+        assert.equal(visible.match(/[—–]/), null, `Found em/en dash in ${rel}`);
+      }
+      assert.equal(visible.match(/Wholesale Pass/i), null, `Found Wholesale Pass in ${rel}`);
+      assert.equal(visible.match(internalLeak), null, `Found internal leak in ${rel}`);
+    } else {
+      assert.equal(content.match(forbiddenSuppliers), null, `Forbidden supplier term in ${rel}`);
+      if (rel === 'console/views/balance.js' || rel === 'console/views/balance-helpers.mjs' || rel === 'console/views/dashboard.js' || rel === 'console/views/models.js') {
+        const stripped = content.replace(/X-MacProvider-Conversation/g, '');
+        assert.equal(stripped.match(/Wholesale Pass/i), null, `Found Wholesale Pass in ${rel}`);
+        assert.equal(stripped.match(internalLeak), null, `Found internal leak in ${rel}`);
+      }
+    }
+  }
+});
