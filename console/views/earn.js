@@ -578,6 +578,11 @@ export function mount(root, { openSignIn, toast }) {
   }
 
   async function runLiveCheckAndCreateOffers() {
+    if (!state.previewMode && !ephemeralKey) {
+      Object.assign(state, { step: 2, discoverState: 'rejected', discoverErrorCode: '', discoverErrorMessage: 'Enter your API key again to create this offer. Malibu does not keep it on this page.' });
+      render();
+      return;
+    }
     const models = Array.from(state.selectedModels);
     Object.assign(state, { step: 5, liveCheckState: 'running', liveCheckError: '', liveCheckErrorCode: '' });
     state.liveCheckResults = models.map((m) => ({ model: m, status: 'checking', latency_ms: 0 }));
@@ -619,7 +624,8 @@ export function mount(root, { openSignIn, toast }) {
       });
       let data = null;
       try { data = await res.json(); } catch { /* non-JSON body */ }
-      ephemeralKey = '';
+      // On failure the key stays in memory so Try again can resend it; it is
+      // cleared on success, on Change key, and when the view unmounts.
       if (!res.ok || !(data?.offers?.length > 0)) {
         const fail = data?.failures?.[0];
         const code = fail?.code || data?.error?.code || 'provider_probe_failed';
@@ -636,7 +642,6 @@ export function mount(root, { openSignIn, toast }) {
       state.liveCheckResults = data.offers.map((o) => ({ model: o.model, status: 'live', latency_ms: 0 }));
       goLiveSucceeded(data.offers.length);
     } catch {
-      ephemeralKey = '';
       Object.assign(state, { liveCheckState: 'failed', liveCheckErrorCode: 'network_error', liveCheckError: errorMessage('network_error') });
       render();
     }
@@ -1436,7 +1441,11 @@ export function mount(root, { openSignIn, toast }) {
       state.selectedProviderId = t.value;
       const p = currentProvider();
       if (p.allowed_regions?.length) state.region = p.allowed_regions[0];
+      // Carry a typed key across the re-render without storing it anywhere.
+      const typed = root.querySelector('#earn-api-key')?.value || '';
       render();
+      const inp = root.querySelector('#earn-api-key');
+      if (inp && typed) inp.value = typed;
     } else if (t.matches('[data-input="region"]')) {
       state.region = t.value;
     } else if (t.matches('[data-input="project"]')) {

@@ -351,6 +351,16 @@ test('celebration respects reduced motion and the mute toggle', async () => {
   assert.match(js, /data-action="toggle-sound" aria-pressed=/);
 });
 
+test('Try again after a failed live check resends the key held in memory', async () => {
+  const js = await read('console/views/earn.js');
+  const fn = js.slice(js.indexOf('async function runLiveCheckAndCreateOffers()'), js.indexOf('async function connectBaseWallet()'));
+  // The key is sent from memory and cleared only by goLiveSucceeded, never on failure.
+  assert.match(fn, /api_key: ephemeralKey/);
+  assert.doesNotMatch(fn, /ephemeralKey = ''/);
+  assert.match(fn, /if \(!state\.previewMode && !ephemeralKey\)/);
+  assert.match(js, /function goLiveSucceeded\(count\) \{\n    ephemeralKey = '';/);
+});
+
 test('the Earn view has no forbidden or internal copy', async () => {
   const forbidden = /streamvc|MacProvider|coordinator|\byield\b|\bROI\b|guaranteed|passive income|\$\/h\b|\$\/day|\/day\b|Wholesale Pass/i;
   for (const path of ['console/views/earn.js', 'console/views/earn-helpers.mjs', 'console/earn/index.html']) {
