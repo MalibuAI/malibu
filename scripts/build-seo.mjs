@@ -501,8 +501,12 @@ function requirePlanEntry(list, id) {
 export function getHubPricing() {
   const flagship = requirePlanEntry(WHOLESALE_MODELS, 'deepseek-v4.1-flash-uncensored');
   const [starter, builder, pro, max] = ['starter', 'builder', 'pro', 'max'].map((id) => requirePlanEntry(WHOLESALE_TIERS, id));
+  const coveredModels = `${WHOLESALE_MODELS.length} covered models`;
   return {
     freeDailyTokens: FREE_DAILY_TOKENS.toLocaleString('en-US'),
+    freeDailyShort: FREE_DAILY_TOKENS % 1_000_000 === 0 ? `${FREE_DAILY_TOKENS / 1_000_000}M` : FREE_DAILY_TOKENS.toLocaleString('en-US'),
+    starterBenefit: `${starter.rateTierLabel}s on the ${coveredModels} for 30 days`,
+    builderBenefit: `${builder.rateTierLabel}s on the ${coveredModels} for 30 days`,
     flagshipIn: formatHubRate(flagship.t2.in),
     flagshipOut: formatHubRate(flagship.t2.out),
     starterIn: formatHubRate(flagship.t1.in),
@@ -569,7 +573,7 @@ export ANTHROPIC_API_KEY="$MALIBU_API_KEY"
     code: `API Type: Chat Completion (OpenAI-compatible)
 Custom Endpoint: https://api.malibu.tech/v1
 API Key: mp_your_key_here
-Model: glm-5.3-flash-uncensored (1M free tokens/day)
+Model: glm-5.3-flash-uncensored (${HUB_PRICING.freeDailyShort} free tokens/day)
    or: deepseek-v4.1-flash-uncensored (${HUB_PRICING.flagshipIn}/${HUB_PRICING.flagshipOut} Builder Plan)`,
   },
 ];
@@ -663,7 +667,16 @@ export function hubModelHref(catalog, id) {
   return catalogSlugSet(catalog).has(modelPageSlug(id)) ? modelPageHref(id) : '/models/';
 }
 
+/** Flagship context window from the catalog entry (e.g. "1M"), or null when the catalog lacks it. */
+export function hubFlagshipContext(catalog, id = 'deepseek-v4.1-flash-uncensored') {
+  const slug = modelPageSlug(id);
+  const entry = (Array.isArray(catalog) ? catalog : []).find((m) => modelPageSlug(m?.id) === slug);
+  const formatted = formatContextWindow(entry?.maxContextTokens);
+  return formatted && formatted !== '-' ? formatted : null;
+}
+
 function renderUncensoredHubHtml({ meta, catalog, body }) {
+  const flagshipContext = hubFlagshipContext(catalog);
   for (const id of missingHubModelLinks(catalog)) {
     console.warn(`build-seo: "${id}" is not in the live catalog; /uncensored/ hub links /models/ instead of ${modelPageHref(id)}`);
   }
@@ -688,9 +701,9 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
     <div class="uhub-hero-scrim" aria-hidden="true"></div>
     <div class="section-grain" aria-hidden="true"></div>
     <div class="uhub-container uhub-hero-inner">
-      <span class="uhub-eyebrow">Uncensored models &middot; 1M free tokens/day &middot; from ${HUB_PRICING.flagshipIn}/M</span>
+      <span class="uhub-eyebrow">Uncensored models &middot; ${HUB_PRICING.freeDailyShort} free tokens/day &middot; from ${HUB_PRICING.flagshipIn}/M</span>
       <h1 class="uhub-h1">Uncensored AI, free to start.<br /><span class="uhub-h1-accent">No sign-up to try.</span></h1>
-      <p class="uhub-sub">Chat with unfiltered open-weight models right now, or grab a free OpenAI and Anthropic API key with 1M tokens a day.</p>
+      <p class="uhub-sub">Chat with unfiltered open-weight models right now, or grab a free OpenAI and Anthropic API key with ${HUB_PRICING.freeDailyShort} tokens a day.</p>
       ${tryHtml}
       <div class="uhub-hero-actions">
         <a href="/console/" class="seo-btn-primary">Start chatting free &rarr;</a>
@@ -732,10 +745,10 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
             <span class="uhub-proof-val">${HUB_PRICING.flagshipIn} / ${HUB_PRICING.flagshipOut}</span>
             <span class="uhub-proof-label">Per 1M tokens on Builder Plan</span>
           </div>
-          <div class="uhub-proof-tile">
-            <span class="uhub-proof-val">1M tokens</span>
+          ${flagshipContext ? `<div class="uhub-proof-tile">
+            <span class="uhub-proof-val">${escapeHtml(flagshipContext)} tokens</span>
             <span class="uhub-proof-label">Full context window length</span>
-          </div>
+          </div>` : ''}
           <a class="uhub-proof-tile uhub-proof-tile--link" href="/verify/">
             <span class="uhub-proof-val">Intel TDX TEE</span>
             <span class="uhub-proof-label">Public hardware quotes at /verify/ &rarr;</span>
@@ -762,7 +775,7 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
     <div class="uhub-container">
       <div class="uhub-section-head">
         <h2>Free daily quota and non-expiring credits</h2>
-        <p>Start free with 1M tokens/day. Deposit Base USDC for Malibu Plans and keep 100% of every dollar forever.</p>
+        <p>Start free with ${HUB_PRICING.freeDailyShort} tokens/day. Deposit Base USDC for Malibu Plans and keep 100% of every dollar forever.</p>
       </div>
       <div class="uhub-plans-grid">
         <article class="uhub-plan-card">
@@ -788,7 +801,7 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
           <ul class="uhub-plan-list">
             <li>Tier 1 rates: ${HUB_PRICING.starterIn} in / ${HUB_PRICING.starterOut} out</li>
             <li>Spend ${HUB_PRICING.starterPrice} across all Malibu models</li>
-            <li>Includes Hardware TEE routes</li>
+            <li>${HUB_PRICING.starterBenefit}</li>
           </ul>
           <a href="/console/balance/?plan=starter" class="seo-btn-ghost uhub-plan-cta">Get Starter Plan</a>
         </article>
@@ -802,7 +815,7 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
           <p class="uhub-plan-sub">100% kept as non-expiring universal credits.</p>
           <ul class="uhub-plan-list">
             <li>Lowest Tier 2 rates: ${HUB_PRICING.builderIn} / ${HUB_PRICING.builderOut}</li>
-            <li>Zero 5-hour caps</li>
+            <li>${HUB_PRICING.builderBenefit}</li>
             <li>Spend ${HUB_PRICING.builderPrice} across all Malibu models</li>
           </ul>
           <a href="/console/balance/?plan=builder" class="seo-btn-primary uhub-plan-cta">Get Builder Plan</a>

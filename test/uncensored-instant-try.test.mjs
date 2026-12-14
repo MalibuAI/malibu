@@ -12,10 +12,12 @@ import {
   compileSeoPages,
   getHubPricing,
   hubConsoleChatHref,
+  hubFlagshipContext,
   hubModelHref,
   missingHubModelLinks,
 } from '../scripts/build-seo.mjs';
 import { FREE_DAILY_TOKENS, WHOLESALE_MODELS, WHOLESALE_TIERS } from '../src/plans-data.mjs';
+import { formatContextWindow } from '../console/catalog-helpers.mjs';
 import {
   classifyTryError,
   formatTryMetrics,
@@ -529,6 +531,12 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
   // FAQ copy in content/uncensored/index.md is plain text, so guard it against plans-data drift.
   const hubSource = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'content', 'uncensored', 'index.md'), 'utf8');
   assert.ok(hubSource.includes(`Starter Plan (${pricing.starterPrice}), Builder Plan (${pricing.builderPrice}), Pro Plan (${pricing.proPrice}), and Max Plan (${pricing.maxPrice})`));
+  assert.ok(hubSource.includes(`${pricing.freeDailyTokens} free tokens per UTC day`));
+  assert.ok(hubHtml.includes(`${pricing.freeDailyShort} free tokens/day`));
+  assert.doesNotMatch(hubHtml, /Hardware TEE routes|5-hour caps/);
+  assert.ok(hubHtml.includes(`<li>${pricing.starterBenefit}</li>`));
+  assert.ok(hubHtml.includes(`<li>${pricing.builderBenefit}</li>`));
+  assert.equal(pricing.starterBenefit, `${tier('starter').rateTierLabel}s on the ${WHOLESALE_MODELS.length} covered models for 30 days`);
   assert.ok(hubSource.includes(`down to ${pricing.flagshipIn} input and ${pricing.flagshipOut} output per 1M on DeepSeek V4.1 Flash Uncensored`));
 
   // Sub-guides preserve article layout
@@ -649,4 +657,11 @@ test('spotlight Console deep link uses the catalog entry id, matching the live t
     '/console/?model=deepseek%2Fdeepseek-v4.1-flash-uncensored',
   );
   assert.equal(hubConsoleChatHref([], 'deepseek-v4.1-flash-uncensored'), '/console/?model=deepseek-v4.1-flash-uncensored');
+});
+
+test('spotlight context tile comes from the catalog entry and is omitted without one', () => {
+  assert.equal(hubFlagshipContext([{ id: 'deepseek-v4.1-flash-uncensored', maxContextTokens: 1_048_576 }]), '1M');
+  assert.equal(hubFlagshipContext([{ id: 'deepseek-v4.1-flash-uncensored', maxContextTokens: 262_144 }]), formatContextWindow(262_144));
+  assert.equal(hubFlagshipContext([{ id: 'deepseek-v4.1-flash-uncensored' }]), null);
+  assert.equal(hubFlagshipContext([]), null);
 });
