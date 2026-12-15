@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  countLiveModels,
   mergeRouterStats,
   normalizeRouterModels,
   todayPaceSummary,
@@ -143,4 +144,43 @@ test('mergeRouterStats ignores negative or invalid router numbers', () => {
   assert.equal(merged.network.tokens_served_total, 100);
   assert.equal(merged.network.requests_total, 10);
   assert.deepEqual(merged.timeseries.daily_90d.points, []);
+});
+
+test('countLiveModels filters offline/unknown Mac and router entries and falls back cleanly on empty health', () => {
+  const router = {
+    models: [
+      { id: 'deepseek-v4.1-flash' },
+      { id: 'glm-5.3-flash-uncensored', state: 'operational' },
+      { id: 'stale-router', state: 'offline' },
+      { id: 'unknown-router', state: 'unknown' },
+    ],
+  };
+  const healthModels = [
+    { modelId: 'm1', state: 'operational' },
+    { modelId: 'm2', state: 'redundant' },
+    { modelId: 'm3', state: 'offline' },
+  ];
+
+  // Live health excludes offline Mac (2) + excludes offline/unknown router (2) = 4, overriding stale server total.
+  const live = countLiveModels({
+    overviewNetwork: { models_serving: 2, models_total_count: 99 },
+    router,
+    healthModels,
+  });
+  assert.deepEqual(live, { total: 4, macCount: 2, routerCount: 2 });
+
+  // Empty health array falls back to server models_total_count so transient empty payloads do not drop count.
+  const emptyHealth = countLiveModels({
+    overviewNetwork: { models_serving: 2, models_total_count: 77 },
+    router,
+    healthModels: [],
+  });
+  assert.deepEqual(emptyHealth, { total: 77, macCount: 2, routerCount: 2 });
+
+  // Without healthModels (homepage), falls back to models_total_count or models_serving + filtered routerCount.
+  const noHealth = countLiveModels({
+    overviewNetwork: { models_serving: 2 },
+    router,
+  });
+  assert.deepEqual(noHealth, { total: 4, macCount: 2, routerCount: 2 });
 });

@@ -37,7 +37,7 @@ import {
   submitFlopClaim,
   submitFlopOptOut,
 } from './network-flop.mjs';
-import { mergeRouterStats } from './network-router.mjs';
+import { countLiveModels, mergeRouterStats } from './network-router.mjs';
 
 const STATS_BASE = (import.meta.env.VITE_MACPROVIDER_STATS_BASE_URL || '').replace(/\/+$/, '');
 const OVERVIEW_URL = STATS_BASE + '/v1/stats/overview';
@@ -219,17 +219,14 @@ function paintOverview(data) {
       : 'Live router velocity';
   }
 
-  const hasHealthModels = Array.isArray(latestHealth?.models);
-  const macModelsCount = hasHealthModels
-    ? latestHealth.models.filter((m) => m.state !== 'offline' && m.state !== 'unknown').length
-    : Number(n.models_serving || 0);
-  const routerModelsCount = Array.isArray(router.models) ? router.models.length : 0;
-  const totalModels = hasHealthModels
-    ? (macModelsCount + routerModelsCount)
-    : Number(n.models_total_count || (macModelsCount + routerModelsCount));
+  const { total: totalModels } = countLiveModels({
+    overviewNetwork: n,
+    router,
+    healthModels: latestHealth?.models,
+  });
   paintMetric('models_total_count', totalModels > 0 ? nfmt(totalModels) : '—');
   const splitSub = document.querySelector('[data-metric="models_split_sub"]');
-  if (splitSub && (macModelsCount > 0 || routerModelsCount > 0)) {
+  if (splitSub && totalModels > 0) {
     splitSub.textContent = 'Up to 95% off on Plans · 1M/day free';
   }
 
@@ -753,9 +750,11 @@ function renderPoolCapacity() {
       : '';
   }
 
-  const macCount = macModels.filter((m) => m.state !== 'offline' && m.state !== 'unknown').length;
-  const routerCount = Array.isArray(latestData?.router?.models) ? latestData.router.models.length : 0;
-  const totalCount = macCount + routerCount;
+  const { total: totalCount } = countLiveModels({
+    overviewNetwork: latestData?.network,
+    router: latestData?.router,
+    healthModels: macModels,
+  });
   if (totalCount > 0) {
     paintMetric('models_total_count', nfmt(totalCount));
     const splitSub = document.querySelector('[data-metric="models_split_sub"]');

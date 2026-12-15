@@ -153,18 +153,17 @@ test('affiliate copy has zero stale Wholesale Pass references and all console st
   }
 });
 
-test('network Verify tab stays synced with verify/index.html pins, has unique IDs, and boots on lazy import', () => {
+test('network Verify tab stays synced with verify/index.html cards & pins, has unique IDs, and boots on lazy import', () => {
   const verifyHtml = readFileSync(resolve(ROOT, 'verify/index.html'), 'utf8');
   const networkHtml = readFileSync(resolve(ROOT, 'network/index.html'), 'utf8');
 
-  const pinIds = ['ref-mrtd', 'ref-rtmr0', 'ref-rtmr1', 'ref-rtmr2', 'ref-confinement-hash'];
-  for (const id of pinIds) {
-    const re = new RegExp(`id="${id}"[^>]*>([^<]+)<`);
-    const vMatch = verifyHtml.match(re);
-    const nMatch = networkHtml.match(re);
-    assert.ok(vMatch && nMatch, `Missing ${id} in verify/index.html or network/index.html`);
-    assert.equal(nMatch[1], vMatch[1], `TEE pin ${id} drifted between verify/index.html and network/index.html`);
-  }
+  const extractCards = (html) =>
+    (html.match(/<section class="verify-card"[\s\S]*?<\/section>/g) || [])
+      .map((s) => s.replace(/\s+/g, ' ').trim());
+  const vCards = extractCards(verifyHtml);
+  const nCards = extractCards(networkHtml);
+  assert.equal(vCards.length, 8, 'Expected 8 verify-card sections in verify/index.html');
+  assert.deepEqual(nCards, vCards, 'Verify cards in network/index.html drifted from verify/index.html');
 
   const netIds = [...networkHtml.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(new Set(netIds).size, netIds.length, 'Duplicate id attributes found in network/index.html');
