@@ -76,8 +76,19 @@ module.exports = async function handler(req, res) {
     res.end(JSON.stringify(body));
   };
 
+  if (req.method === 'GET') {
+    try {
+      const { loadLiveHostCatalog } = await import('../j/host-compatibility.mjs');
+      const liveBundle = await loadLiveHostCatalog({ timeoutMs: 2500 });
+      sendJSON(200, liveBundle, 'public, s-maxage=300, stale-while-revalidate=600');
+    } catch {
+      sendJSON(500, { error: 'internal_error' });
+    }
+    return;
+  }
+
   if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST');
+    res.setHeader('Allow', 'GET, POST');
     sendJSON(405, { error: 'method_not_allowed' });
     return;
   }
@@ -86,11 +97,13 @@ module.exports = async function handler(req, res) {
     const {
       enrichCompatibilityWithCanIRunSpeeds,
       evaluateHostCompatibility,
+      loadLiveHostCatalog,
     } = await import('../j/host-compatibility.mjs');
     const rawBody = await readBody(req);
     const { hardware } = parseBody(rawBody);
+    const liveBundle = await loadLiveHostCatalog({ timeoutMs: 1800 }).catch(() => null);
     const result = await enrichCompatibilityWithCanIRunSpeeds(
-      evaluateHostCompatibility(hardware),
+      evaluateHostCompatibility(hardware, liveBundle || {}),
       { timeoutMs: 900 },
     );
     sendJSON(200, result, 'no-store');

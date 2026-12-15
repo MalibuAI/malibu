@@ -126,6 +126,8 @@
     .fit-grade { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 10px; font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 700; color: #143A45; background: #FFC629; }
     .fit-model { min-width: 0; }
     .fit-model .name { font-size: 15.5px; font-weight: 600; color: #FAFBFF; line-height: 1.2; }
+    .fit-build-pill { display: inline-block; vertical-align: middle; margin-left: 6px; padding: 2px 7px; border-radius: 9999px; font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; border: 1px solid rgba(250, 251, 255,0.16); color: rgba(250, 251, 255,0.72); }
+    .fit-build-pill[data-build="uncensored"] { border-color: rgba(247, 107, 87,0.45); color: #FFC7B8; background: rgba(247, 107, 87,0.14); }
     .fit-model .meta { margin-top: 5px; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(250, 251, 255,0.48); overflow-wrap: anywhere; }
     .fit-model .speed { margin-top: 4px; font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.04em; color: rgba(255, 198, 41,0.82); overflow-wrap: anywhere; }
     .fit-pill { justify-self: end; padding: 6px 9px; border-radius: 9999px; font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; border: 1px solid rgba(250, 251, 255,0.12); color: rgba(250, 251, 255,0.68); white-space: nowrap; }
@@ -392,21 +394,24 @@
               <option value="Apple M5">Apple M5</option>
               <option value="Apple M5 Pro">Apple M5 Pro</option>
               <option value="Apple M5 Max">Apple M5 Max</option>
+              <option value="Apple M5 Ultra">Apple M5 Ultra</option>
             </select>
           </div>
           <div class="fit-field">
             <label for="fit-ram">Unified memory</label>
             <select id="fit-ram">
               <option value="8">8 GB</option>
-              <option value="16" selected>16 GB</option>
+              <option value="16">16 GB</option>
               <option value="24">24 GB</option>
-              <option value="32">32 GB</option>
+              <option value="32" selected>32 GB</option>
               <option value="36">36 GB</option>
               <option value="48">48 GB</option>
               <option value="64">64 GB</option>
               <option value="96">96 GB</option>
               <option value="128">128 GB</option>
               <option value="192">192 GB</option>
+              <option value="256">256 GB</option>
+              <option value="512">512 GB</option>
             </select>
           </div>
         </div>
@@ -418,7 +423,7 @@
 
         <p class="fit-profile" id="fit-profile"><!--live:host-fit-profile-->Checking this Mac...<!--/live:host-fit-profile--></p>
 
-        <p class="fit-note">This preview stays scoped to Malibu's public pre-beta rows. The app still runs local autotune and verifies the exact model artifact before serving paid traffic.</p>
+        <p class="fit-note">Live catalog rows, rate-card prices, and network demand. Hosting requires Apple Silicon (M1-M5), 32 GB+ unified memory, and macOS 27+.</p>
         <p class="fit-source" id="fit-source"><!--live:host-fit-source-->Catalog snapshot loading...<!--/live:host-fit-source--></p>
       </div>
 
@@ -547,7 +552,7 @@
   // /api/malibu-release (GitHub Latest, checksum-bound). JS tracks Latest at
   // request time; no-JS / first-paint is the deploy-time pin.
   const { loadPublicMalibuRelease } = await import('/j/release.mjs');
-  const { enrichCompatibilityWithCanIRunSpeeds, evaluateHostCompatibility } = await import('/j/host-compatibility.mjs');
+  const { enrichCompatibilityWithCanIRunSpeeds, evaluateHostCompatibility, fetchLiveHostBundle } = await import('/j/host-compatibility.mjs');
   const { hostFitProfileText, hostFitSourceText, renderHostFitResults } = await import('/j/host-fit-render.mjs');
   const { initAppTour } = await import('/src/home-router.mjs');
   initAppTour();
@@ -657,7 +662,7 @@
   const browserMemoryGb = () => {
     const value = Number(navigator.deviceMemory);
     if (!Number.isFinite(value) || value <= 0) return null;
-    return Math.max(8, Math.min(192, Math.round(value)));
+    return Math.max(8, Math.min(512, Math.round(value)));
   };
 
   const nearestRamOption = (ramGb) => {
@@ -676,11 +681,22 @@
     ramGb: Number(fitEls.ram.value),
   });
 
+  let liveBundle = null;
+  const liveBundlePromise = fetchLiveHostBundle()
+    .then((bundle) => { liveBundle = bundle; return bundle; })
+    .catch(() => null);
+
   const refreshCompatibility = async (finalStatus = 'Preview ready') => {
     const statusLabel = typeof finalStatus === 'string' ? finalStatus : 'Preview ready';
     const hardware = selectedHardware();
     fitEls.status.textContent = 'Checking catalog...';
-    renderCompatibility(await enrichCompatibilityWithCanIRunSpeeds(evaluateHostCompatibility(hardware)));
+    renderCompatibility(await enrichCompatibilityWithCanIRunSpeeds(evaluateHostCompatibility(hardware, liveBundle || {})));
+    if (!liveBundle) {
+      const bundle = await liveBundlePromise;
+      if (bundle) {
+        renderCompatibility(await enrichCompatibilityWithCanIRunSpeeds(evaluateHostCompatibility(selectedHardware(), bundle)));
+      }
+    }
     fitEls.status.textContent = statusLabel;
   };
 
