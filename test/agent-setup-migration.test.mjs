@@ -95,7 +95,7 @@ test('agent setup card links SETUP.md on the landing page, console, and llms.txt
   assert.equal(AGENT_SETUP_HREF, '/SETUP.md');
   assert.match(renderAgentSetupCardHtml(), /15-second Agent Setup \(No Browser\)/);
   assert.match(renderAgentSetupCardHtml(), /href="\/SETUP\.md"/);
-  assert.match(await read('index.html'), /data-agent-setup-card[\s\S]*href="\/SETUP\.md"/);
+  assert.match(await read('index.html'), /data-copy-setup-prompt[\s\S]*https:\/\/malibu\.tech\/SETUP\.md/);
   assert.match(await read('public/llms.txt'), /https:\/\/malibu\.tech\/SETUP\.md/);
   assert.match(await read('console/views/keys.js'), /renderAgentSetupCardHtml\(\)/);
   assert.match(await read('console/views/agent-docs.js'), /renderAgentSetupCardHtml\(\)/);
