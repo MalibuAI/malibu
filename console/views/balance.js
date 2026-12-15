@@ -865,7 +865,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       <div class="unlimited-status-grid">
         <div><span>Paid through</span><strong>${esc(u.paidThroughDate || u.periodEndDate || 'Active')}</strong></div>
         <div><span>Concurrent slots</span><strong>${esc(u.maxConcurrentSlots)} coding agents</strong></div>
-        <div><span>Tokens &amp; requests</span><strong>${esc(formatTokenCount(u.totalTokens))}${u.cachedPromptTokens > 0 ? ` (${esc(u.cacheHitPct)}% cached)` : ''} · ${esc(u.requests.toLocaleString())} req</strong></div>
+        <div><span>Tokens &amp; requests</span><strong>${esc(formatTokenCount(u.totalTokens))}${u.cacheHitPct > 0 ? ` (${esc(u.cacheHitPct)}% cached)` : (u.cachedPromptTokens > 0 ? ' (<1% cached)' : '')} · ${esc(u.requests.toLocaleString())} req</strong></div>
         <div><span>${esc(u.durationDays)}d allowance</span><strong>${esc(u.fairUsePct)}% used (${esc(formatTokenCount(u.fairUseUnits))} / ${esc(formatTokenCount(u.fairUseLimit))} eq.)</strong></div>
       </div>
       ${u.fairUseExceeded
