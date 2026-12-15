@@ -118,7 +118,7 @@ function collectDocsRoutes(docsDir) {
             console.log(`build-sitemaps: skipped docs alias ${candidateUrl} (canonical: ${parsedCanonical.href})`);
             continue;
           }
-          routes.add(parsedCanonical.href);
+          routes.add(candidateUrl);
           continue;
         } catch {
           console.warn(`build-sitemaps: invalid canonical ${canonicalHref} on ${candidateUrl}; keeping route URL`);

@@ -44,14 +44,17 @@ export function rewriteDocsLocalOrigin(html, siteOrigin = SITE_ORIGIN) {
 export function patchExportedDocsSeo(html, siteOrigin = SITE_ORIGIN) {
   const origin = String(siteOrigin || SITE_ORIGIN).replace(/\/+$/, '');
   let out = String(html || '');
-  out = out.replace(
-    /(<link\b[^>]*\b(?:rel=["']alternate["'][^>]*\btype=["']application\/xml["']|type=["']application\/xml["'][^>]*\brel=["']alternate["'])[^>]*\bhref=["'])\/docs\/sitemap\.xml(["'][^>]*>)/gi,
-    `$1${origin}/sitemap-docs.xml$2`,
-  );
-  out = out.replace(
-    /<link\b[^>]*\b(?:rel=["']alternate["'][^>]*\btype=["']text\/markdown["']|type=["']text\/markdown["'][^>]*\brel=["']alternate["'])[^>]*>\s*/gi,
-    '',
-  );
+  out = out.replace(/<link\b[^>]*>/gi, (tag) => {
+    const isAlt = /\brel=["']alternate["']/i.test(tag);
+    if (!isAlt) return tag;
+    if (/\btype=["']text\/markdown["']/i.test(tag)) {
+      return '';
+    }
+    if (/\btype=["']application\/xml["']/i.test(tag) && /\bhref=["']\/docs\/sitemap\.xml["']/i.test(tag)) {
+      return tag.replace(/(\bhref=["'])\/docs\/sitemap\.xml(["'])/i, `$1${origin}/sitemap-docs.xml$2`);
+    }
+    return tag;
+  });
   if (/<\/head>/i.test(out)) {
     const tags = [];
     if (!/property=["']og:image["']/i.test(out)) {
@@ -120,6 +123,7 @@ export function assertBasePathExport(dir) {
     /\/docs\/docs\//,
     /\/docs\/v1\/(?:chat\/completions|responses|messages)/,
     /href=["']\/docs\/sitemap\.xml["']/i,
+    /<link\b[^>]*\btype=["']text\/markdown["'][^>]*>/i,
     new RegExp(LOCAL_ORIGIN_URL_PATTERN, 'i'),
     new RegExp(LOCAL_ORIGIN_ESCAPED_PATTERN, 'i'),
   ];

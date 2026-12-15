@@ -73,7 +73,7 @@ test('buildSitemapSets skips non-canonical docs aliases and preserves canonical 
     });
     const docsLocs = sets['sitemap-docs.xml'].map((e) => e.loc);
     assert.deepEqual(docsLocs, [
-      'https://malibu.tech/docs/getting-started/api-key/',
+      'https://malibu.tech/docs/getting-started/api-key',
       'https://malibu.tech/docs/getting-started/introduction',
       'https://malibu.tech/docs/guides',
     ]);
@@ -85,8 +85,8 @@ test('buildSitemapSets skips non-canonical docs aliases and preserves canonical 
 test('patchExportedDocsSeo fixes sitemap alternate, drops broken .md alternate, and injects OG tags once', () => {
   const raw = [
     '<html><head>',
-    '<link data-mint-head rel="alternate" type="application/xml" href="/docs/sitemap.xml">',
-    '<link data-mint-head rel="alternate" type="text/markdown" href="/docs/getting-started/introduction.md">',
+    '<link href="/docs/sitemap.xml" rel="alternate" type="application/xml" data-mint-head>',
+    '<link href="/docs/getting-started/introduction.md" type="text/markdown" rel="alternate" data-mint-head>',
     '</head><body></body></html>',
   ].join('');
   const once = patchExportedDocsSeo(raw);
