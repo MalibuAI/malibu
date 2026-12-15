@@ -1,13 +1,27 @@
-import MACPROVIDER_AUTOTUNE_CANDIDATES from './macprovider/autotune-candidates.json' with { type: 'json' };
-import MACPROVIDER_RELEASE from './macprovider/release.json' with { type: 'json' };
+import HOST_CATALOG_FALLBACK from './host-catalog-fallback.json' with { type: 'json' };
 
 const SAFETY_MARGIN_GB = 4;
 const TIER_ORDER = { C: 1, B: 2, A: 3, S: 4 };
 
-export const LIVE_CATALOG_CANDIDATES_URL = 'https://raw.githubusercontent.com/MalibuAI/malibu-core/main/catalog/autotune/autotune-candidates.json';
+export const TRUSTED_AUTOTUNE_V4_PUBLIC_KEY_BASE64 = 'zTKDIdMmKKkO1Cgf5OdTzMOytVqW7U8SGsJ9XrzAltU=';
+export const TRUSTED_AUTOTUNE_SIGNER_KEY_ID = 'streamvc-autotune-static-v4';
+
+export const LIVE_CATALOG_CANDIDATES_URL = 'https://raw.githubusercontent.com/MalibuAI/malibu-core/main/catalog/static/autotune-candidates.json';
+export const LIVE_CATALOG_SIG_URL = 'https://raw.githubusercontent.com/MalibuAI/malibu-core/main/catalog/static/autotune-candidates.json.sig';
 export const LIVE_CATALOG_RELEASE_URL = 'https://raw.githubusercontent.com/MalibuAI/malibu-core/main/catalog/autotune/release.json';
 export const LIVE_RATE_CARD_URL = 'https://api.malibu.tech/v1/rate-card';
 export const LIVE_ROUTABILITY_URL = 'https://api.malibu.tech/v1/stats/routability';
+
+export const RATE_CARD_KEY_ALIASES = Object.freeze({
+  'nvidia/nemotron-3-nano-30b-a3b': 'nemotron-3-nano-30b-a3b',
+  'qwen/qwen3-30b-a3b-instruct-2507': 'qwen3-30b-a3b-instruct-2507',
+  'qwen/qwen3.5-27b': 'qwen3.5-27b',
+  'qwen/qwen3.5-35b-a3b': 'qwen3.5-35b-a3b',
+  'qwen/qwen3.6-27b': 'qwen3.6-27b',
+  'qwen/qwen3.6-35b-a3b': 'qwen3.6-35b-a3b',
+  'qwen/qwen3.8-27b': 'qwen3.8-27b',
+  'qwen/qwen3.8-27b-uncensored': 'qwen3.8-27b-uncensored',
+});
 
 const DISPLAY_NAMES = Object.freeze({
   'cognitivecomputations/dolphin-mistral-24b-venice-edition': 'Dolphin Mistral 24B Venice',
@@ -111,6 +125,69 @@ const CANIRUN_SPEED_HINTS = Object.freeze([
   { rowKey: 'qwen3-coder-30b-a3b-instruct', chip: 'Apple M4 Max', ramGb: 128, tgTps: 223, observedAt: '2026-08-21' },
 ]);
 
+const ED25519_SPKI_PREFIX = new Uint8Array([0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00]);
+
+function base64ToBytes(b64) {
+  if (typeof Buffer !== 'undefined') {
+    return new Uint8Array(Buffer.from(b64, 'base64'));
+  }
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function bytesToHex(bytes) {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export async function verifyCatalogSignatureAndDigest(
+  rawTextOrBytes,
+  sigJson,
+  releaseJson,
+  { publicKeyBase64 = TRUSTED_AUTOTUNE_V4_PUBLIC_KEY_BASE64, expectedKeyId = TRUSTED_AUTOTUNE_SIGNER_KEY_ID } = {},
+) {
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) return { ok: false, reason: 'webcrypto_unavailable' };
+  const payloadBytes = typeof rawTextOrBytes === 'string'
+    ? new TextEncoder().encode(rawTextOrBytes)
+    : rawTextOrBytes;
+  if (!(payloadBytes instanceof Uint8Array) || payloadBytes.byteLength === 0) {
+    return { ok: false, reason: 'empty_payload' };
+  }
+
+  const expectedDigest = releaseJson?.feeds?.['autotune-candidates.json']?.sha256;
+  if (typeof expectedDigest !== 'string' || !/^[0-9a-f]{64}$/i.test(expectedDigest)) {
+    return { ok: false, reason: 'missing_release_digest' };
+  }
+  const actualDigest = bytesToHex(new Uint8Array(await subtle.digest('SHA-256', payloadBytes)));
+  if (actualDigest.toLowerCase() !== expectedDigest.toLowerCase()) {
+    return { ok: false, reason: 'digest_mismatch', actualDigest };
+  }
+
+  if (!sigJson || typeof sigJson !== 'object' || sigJson.alg !== 'ed25519' || typeof sigJson.signature !== 'string') {
+    return { ok: false, reason: 'invalid_signature_envelope' };
+  }
+  const releaseKeyId = releaseJson?.feeds?.['autotune-candidates.json']?.signer_key_id;
+  if (sigJson.key_id !== expectedKeyId || (releaseKeyId && releaseKeyId !== expectedKeyId)) {
+    return { ok: false, reason: 'untrusted_signer_key' };
+  }
+
+  try {
+    const rawPub = base64ToBytes(publicKeyBase64);
+    if (rawPub.byteLength !== 32) return { ok: false, reason: 'invalid_public_key' };
+    const spki = new Uint8Array(ED25519_SPKI_PREFIX.length + rawPub.length);
+    spki.set(ED25519_SPKI_PREFIX);
+    spki.set(rawPub, ED25519_SPKI_PREFIX.length);
+    const cryptoKey = await subtle.importKey('spki', spki, 'Ed25519', false, ['verify']);
+    const sigBytes = base64ToBytes(sigJson.signature);
+    const verified = await subtle.verify('Ed25519', cryptoKey, sigBytes, payloadBytes);
+    return verified ? { ok: true, sha256: actualDigest } : { ok: false, reason: 'signature_invalid' };
+  } catch {
+    return { ok: false, reason: 'signature_verify_error' };
+  }
+}
+
 function isUncensoredRow(key, modelId) {
   return /\b(uncensored|abliterated|venice)\b/i.test(String(key || ''))
     || /\b(uncensored|abliterated)\b/i.test(String(modelId || ''));
@@ -126,6 +203,7 @@ function normalizeHardwareChip(rawHardware) {
 }
 
 function extractBenchDecodeTps(row) {
+  if (Number.isFinite(row?.bench_tps) && row.bench_tps > 0) return Number(row.bench_tps);
   const notes = `${row?.bench_gate?.provenance?.notes || ''} ${row?.notes || ''}`;
   if (!notes.trim()) return null;
   const rangeMatch = notes.match(/(?:native\s+)?decode\s+(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)\s*tok\/s/i);
@@ -152,7 +230,7 @@ export function parseCatalogSnapshot(candidatesJson, releaseJson = null, { feedS
     .filter(([, row]) => row && row.runtime_status === 'recommendable')
     .map(([key, row]) => {
       const benchTps = extractBenchDecodeTps(row);
-      const benchChip = normalizeHardwareChip(row.bench_gate?.provenance?.hardware);
+      const benchChip = row.bench_chip || normalizeHardwareChip(row.bench_gate?.provenance?.hardware);
       const uncensored = isUncensoredRow(key, row.model_id);
       return Object.freeze({
         key,
@@ -162,9 +240,7 @@ export function parseCatalogSnapshot(candidatesJson, releaseJson = null, { feedS
         modelSha256: row.model_sha256,
         minRamGb: Number(row.min_ram_gb) || 0,
         minBandwidthTier: row.min_bandwidth_tier || 'C',
-        minSustainedTps: row.bench_gate?.min_sustained_tps,
-        max4kTtftMs: row.bench_gate?.max_4k_ttft_ms,
-        provenance: row.bench_gate?.provenance?.source || 'catalog',
+        provenance: row.provenance_source || row.bench_gate?.provenance?.source || 'catalog',
         benchTps,
         benchChip,
         uncensored,
@@ -177,46 +253,70 @@ export function parseCatalogSnapshot(candidatesJson, releaseJson = null, { feedS
     releaseId: candidatesJson.version || releaseJson?.release_id || 'unknown',
     generatedAt: candidatesJson.generated_at || releaseJson?.generated_at || '',
     policyVersion: candidatesJson.policy_version || releaseJson?.policy_version || 'autotune-policy-v1',
-    candidateCatalogSha256: feedMeta.sha256 || '',
-    candidateCatalogPath: 'j/macprovider/autotune-candidates.json',
-    releasePath: 'j/macprovider/release.json',
-    signerKeyId: feedMeta.signer_key_id || 'streamvc-autotune-static-v4',
+    candidateCatalogSha256: feedMeta.sha256 || candidatesJson.candidateCatalogSha256 || '',
     source: candidatesJson.source || 'operator_curated_autotune_candidate_catalog',
     feedSource,
     rows: Object.freeze(rows),
   });
 }
 
-export const HOST_CATALOG = parseCatalogSnapshot(MACPROVIDER_AUTOTUNE_CANDIDATES, MACPROVIDER_RELEASE, { feedSource: 'snapshot' });
+export const HOST_CATALOG = parseCatalogSnapshot(HOST_CATALOG_FALLBACK, null, { feedSource: 'snapshot' });
 
-async function fetchJsonOrNull(fetchImpl, url, timeoutMs) {
+async function fetchWithTimeout(fetchImpl, url, accept, timeoutMs) {
   if (typeof fetchImpl !== 'function') return null;
   try {
-    const res = await fetchImpl(url, {
-      headers: { Accept: 'application/json' },
+    return await fetchImpl(url, {
+      headers: { Accept: accept },
       signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(timeoutMs) : undefined,
     });
-    if (!res?.ok) return null;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchTextOrNull(fetchImpl, url, timeoutMs) {
+  const res = await fetchWithTimeout(fetchImpl, url, 'application/json, text/plain', timeoutMs);
+  if (!res?.ok) return null;
+  try {
+    return await res.text();
+  } catch {
+    return null;
+  }
+}
+
+async function fetchJsonOrNull(fetchImpl, url, timeoutMs) {
+  const res = await fetchWithTimeout(fetchImpl, url, 'application/json', timeoutMs);
+  if (!res?.ok) return null;
+  try {
     return await res.json();
   } catch {
     return null;
   }
 }
 
-export async function loadLiveHostCatalog({ fetchImpl = globalThis.fetch, timeoutMs = 4500 } = {}) {
-  const [liveCandidates, liveRelease, rateCard, routability] = await Promise.all([
-    fetchJsonOrNull(fetchImpl, LIVE_CATALOG_CANDIDATES_URL, timeoutMs),
+export async function loadLiveHostCatalog({
+  fetchImpl = globalThis.fetch,
+  timeoutMs = 4500,
+  includeNetworkFeeds = true,
+} = {}) {
+  const [rawCandidates, sigJson, releaseJson, rateCard, routability] = await Promise.all([
+    fetchTextOrNull(fetchImpl, LIVE_CATALOG_CANDIDATES_URL, timeoutMs),
+    fetchJsonOrNull(fetchImpl, LIVE_CATALOG_SIG_URL, timeoutMs),
     fetchJsonOrNull(fetchImpl, LIVE_CATALOG_RELEASE_URL, timeoutMs),
-    fetchJsonOrNull(fetchImpl, LIVE_RATE_CARD_URL, timeoutMs),
-    fetchJsonOrNull(fetchImpl, LIVE_ROUTABILITY_URL, timeoutMs),
+    includeNetworkFeeds ? fetchJsonOrNull(fetchImpl, LIVE_RATE_CARD_URL, timeoutMs) : Promise.resolve(null),
+    includeNetworkFeeds ? fetchJsonOrNull(fetchImpl, LIVE_ROUTABILITY_URL, timeoutMs) : Promise.resolve(null),
   ]);
 
   let catalog = HOST_CATALOG;
   let catalogSource = 'snapshot';
-  if (liveCandidates?.rows && typeof liveCandidates.rows === 'object') {
+  if (rawCandidates && sigJson && releaseJson) {
     try {
-      catalog = parseCatalogSnapshot(liveCandidates, liveRelease, { feedSource: 'live' });
-      catalogSource = 'live';
+      const verified = await verifyCatalogSignatureAndDigest(rawCandidates, sigJson, releaseJson);
+      if (verified.ok) {
+        const parsedCandidates = JSON.parse(rawCandidates);
+        catalog = parseCatalogSnapshot(parsedCandidates, releaseJson, { feedSource: 'live' });
+        catalogSource = 'live';
+      }
     } catch {
       catalog = HOST_CATALOG;
       catalogSource = 'snapshot';
@@ -333,14 +433,15 @@ function findOmlxSpeedHint(row, hardware) {
   };
 }
 
-function findCatalogBenchHint(row) {
+function findCatalogBenchHint(row, hardwareChip) {
   if (!Number.isFinite(row.benchTps) || row.benchTps <= 0) return null;
+  if (!row.benchChip || normalizeChip(row.benchChip) !== normalizeChip(hardwareChip)) return null;
   return {
     source: 'catalog_bench',
     confidence: 'measured',
     usedForAdmission: false,
     tgTps: row.benchTps,
-    benchmarkChip: row.benchChip || 'Apple Silicon',
+    benchmarkChip: row.benchChip,
   };
 }
 
@@ -371,15 +472,14 @@ function findCanIRunSpeedHint(row, hardware) {
   };
 }
 
-function resolveRateUsd(rowKey, rateCard) {
+export function resolveRateUsd(rowKey, rateCard) {
   const rows = rateCard?.rows;
   if (!rows || typeof rows !== 'object') return null;
-  const raw = rows[rowKey]
-    || rows[String(rowKey).toLowerCase()]
-    || rows[String(rowKey).split('/').pop()]
-    || null;
+  const alias = RATE_CARD_KEY_ALIASES[rowKey];
+  const raw = rows[rowKey] || (alias ? rows[alias] : null);
   if (!raw || typeof raw !== 'object') return null;
-  const usdPerMillionCredits = Number(rateCard.usd_per_million_credits) || 1;
+  const usdPerMillionCredits = Number(rateCard.usd_per_million_credits);
+  if (!Number.isFinite(usdPerMillionCredits) || usdPerMillionCredits <= 0) return null;
   const promptCredits = Number(raw.prompt_rate_per_mtok);
   const completionCredits = Number(raw.completion_rate_per_mtok);
   if (!Number.isFinite(promptCredits) || !Number.isFinite(completionCredits)) return null;
@@ -461,9 +561,8 @@ export function evaluateHostCompatibility(input = {}, options = {}) {
     const headroomGb = usableRamGb - row.minRamGb;
     const tierFits = TIER_ORDER[bandwidthTier] >= TIER_ORDER[row.minBandwidthTier];
     const verdict = gradeFor(headroomGb, tierFits);
-    const isExactBenchChip = row.benchChip && normalizeChip(row.benchChip) === chip;
     const advisorySpeed = findOmlxSpeedHint(row, { chip, ramGb: roundedRamGb })
-      || (isExactBenchChip ? findCatalogBenchHint(row) : null);
+      || findCatalogBenchHint(row, chip);
     const rateUsd = resolveRateUsd(row.key, rateCard);
     const supply = resolveSupply(row, routability);
     return {
@@ -490,7 +589,7 @@ export function evaluateHostCompatibility(input = {}, options = {}) {
   const maxCatalogMinRamGb = catalog.rows.reduce((max, row) => Math.max(max, row.minRamGb), 0);
   let catalogCeiling = {
     state: 'within_current_preview',
-    message: 'Preview reflects the current Malibu signed catalog and live network demand.',
+    message: 'Preview reflects the current Malibu catalog and live network demand.',
     maxCatalogMinRamGb,
   };
   if (usableRamGb > maxCatalogMinRamGb + 24 && compatibleRows.length === rows.length) {
@@ -513,9 +612,6 @@ export function evaluateHostCompatibility(input = {}, options = {}) {
       generatedAt: catalog.generatedAt,
       policyVersion: catalog.policyVersion,
       candidateCatalogSha256: catalog.candidateCatalogSha256 || '',
-      candidateCatalogPath: catalog.candidateCatalogPath || 'j/macprovider/autotune-candidates.json',
-      releasePath: catalog.releasePath || 'j/macprovider/release.json',
-      signerKeyId: catalog.signerKeyId || 'streamvc-autotune-static-v4',
       source: catalog.source,
       feedSource: catalog.feedSource || 'snapshot',
     },
@@ -539,7 +635,7 @@ export async function enrichCompatibilityWithCanIRunSpeeds(result) {
     rows: result.rows.map((row) => {
       const advisorySpeed = row.advisorySpeed
         || (row.eligiblePreview ? findCanIRunSpeedHint(row, result.hardware) : null)
-        || findCatalogBenchHint(row);
+        || findCatalogBenchHint(row, result.hardware.chip);
       return {
         ...row,
         advisorySpeed,

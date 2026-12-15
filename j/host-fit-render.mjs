@@ -37,7 +37,7 @@ export function hostFitProfileText(data) {
 }
 
 export function hostFitSourceText(data) {
-  const mode = data.catalog.feedSource === 'live' ? 'live catalog' : 'signed catalog';
+  const mode = data.catalog.feedSource === 'live' ? 'verified live catalog' : 'catalog fallback';
   const sha = data.catalog.candidateCatalogSha256
     ? data.catalog.candidateCatalogSha256.slice(0, 12) + '...'
     : (data.catalog.generatedAt || 'snapshot');

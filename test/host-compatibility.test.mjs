@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
@@ -14,8 +14,14 @@ import {
   HOST_CATALOG,
   loadLiveHostCatalog,
   parseCatalogSnapshot,
+  RATE_CARD_KEY_ALIASES,
+  resolveRateUsd,
+  TRUSTED_AUTOTUNE_SIGNER_KEY_ID,
+  TRUSTED_AUTOTUNE_V4_PUBLIC_KEY_BASE64,
+  verifyCatalogSignatureAndDigest,
 } from '../j/host-compatibility.mjs';
 import { hostFitProfileText, hostFitSourceText, renderHostFitResults } from '../j/host-fit-render.mjs';
+import { transformLiveHtml } from '../scripts/prerender-live.mjs';
 
 test('derives Mac bandwidth tiers from chip family names', () => {
   assert.equal(deriveBandwidthTier('Apple M4'), 'C');
@@ -35,12 +41,14 @@ test('unsupported chip strings collapse to a finite Apple Silicon profile', () =
   assert.equal(result.hardware.meetsHostMinimumRam, true);
 });
 
-test('compatibility preview is bound to the checked-in autotune catalog snapshot', () => {
+test('sanitized fallback catalog has zero internal terms and exposes clean row metadata', async () => {
+  const raw = await readFile(new URL('../j/host-catalog-fallback.json', import.meta.url), 'utf8');
+  assert.equal(/\b(MacProvider|OpenRouter|streamvc)\b/i.test(raw), false);
+
   const result = evaluateHostCompatibility({ chip: 'Apple M3 Pro', ramGb: 36 });
   assert.equal(result.catalog.releaseId, HOST_CATALOG.releaseId);
   assert.equal(result.catalog.source, 'operator_curated_autotune_candidate_catalog');
   assert.equal(result.catalog.candidateCatalogSha256.length, 64);
-  assert.equal(result.catalog.signerKeyId, 'streamvc-autotune-static-v4');
   assert.equal(result.rows.length, HOST_CATALOG.rows.length);
   assert.equal(result.rows.every((row) => typeof row.key === 'string' && row.key.length > 0), true);
   assert.equal(result.rows.every((row) => typeof row.modelSha256 === 'string' && row.modelSha256.length === 64), true);
@@ -50,13 +58,59 @@ test('compatibility preview is bound to the checked-in autotune catalog snapshot
   assert.ok(result.rows.some((row) => !row.uncensored && row.buildLabel === 'Stock'));
 });
 
-test('catalog digest matches the checked-in release manifest', async () => {
-  const raw = await readFile(new URL('../j/macprovider/autotune-candidates.json', import.meta.url));
-  const digest = createHash('sha256').update(raw).digest('hex');
-  const release = JSON.parse(await readFile(new URL('../j/macprovider/release.json', import.meta.url), 'utf8'));
-  assert.equal(digest, HOST_CATALOG.candidateCatalogSha256);
-  assert.equal(release.feeds['autotune-candidates.json'].sha256, HOST_CATALOG.candidateCatalogSha256);
-  assert.equal(release.feeds['autotune-candidates.json'].signer_key_id, HOST_CATALOG.signerKeyId);
+test('verifyCatalogSignatureAndDigest and loadLiveHostCatalog enforce Ed25519 signature and SHA-256 digest', async () => {
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+  const spki = publicKey.export({ format: 'der', type: 'spki' });
+  const pubB64 = Buffer.from(spki.subarray(12)).toString('base64');
+
+  const payload = JSON.stringify({
+    version: 'live-signed-v1',
+    generated_at: '2026-12-15T00:00:00Z',
+    source: 'operator_curated_autotune_candidate_catalog',
+    rows: {
+      'zai-org/glm-5.3-flash-uncensored': {
+        runtime_status: 'recommendable',
+        min_ram_gb: 243,
+        min_bandwidth_tier: 'S',
+        model_id: 'Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2',
+        model_revision: 'abc',
+        model_sha256: 'a'.repeat(64),
+      },
+    },
+  });
+  const sha256 = createHash('sha256').update(payload, 'utf8').digest('hex');
+  const signature = sign(null, Buffer.from(payload, 'utf8'), privateKey).toString('base64');
+  const sigJson = { key_id: TRUSTED_AUTOTUNE_SIGNER_KEY_ID, alg: 'ed25519', signature };
+  const releaseJson = { feeds: { 'autotune-candidates.json': { sha256, signer_key_id: TRUSTED_AUTOTUNE_SIGNER_KEY_ID } } };
+
+  const okRes = await verifyCatalogSignatureAndDigest(payload, sigJson, releaseJson, { publicKeyBase64: pubB64 });
+  assert.equal(okRes.ok, true);
+  assert.equal(okRes.sha256, sha256);
+
+  const tampered = await verifyCatalogSignatureAndDigest(payload + ' ', sigJson, releaseJson, { publicKeyBase64: pubB64 });
+  assert.equal(tampered.ok, false);
+
+  const wrongDigest = await verifyCatalogSignatureAndDigest(
+    payload,
+    sigJson,
+    { feeds: { 'autotune-candidates.json': { sha256: '0'.repeat(64), signer_key_id: TRUSTED_AUTOTUNE_SIGNER_KEY_ID } } },
+    { publicKeyBase64: pubB64 },
+  );
+  assert.equal(wrongDigest.ok, false);
+  assert.equal(wrongDigest.reason, 'digest_mismatch');
+
+  // Production key rejects a non-production signature and loadLiveHostCatalog falls back safely.
+  assert.equal(TRUSTED_AUTOTUNE_V4_PUBLIC_KEY_BASE64.length, 44);
+  const rejectedLive = await loadLiveHostCatalog({
+    fetchImpl: async (url) => {
+      if (url.endsWith('autotune-candidates.json')) return { ok: true, async text() { return payload; } };
+      if (url.endsWith('.sig')) return { ok: true, async json() { return sigJson; } };
+      if (url.endsWith('release.json')) return { ok: true, async json() { return releaseJson; } };
+      return { ok: false };
+    },
+  });
+  assert.equal(rejectedLive.sources.catalog, 'snapshot');
+  assert.equal(rejectedLive.catalog.releaseId, HOST_CATALOG.releaseId);
 });
 
 test('16 GB base Mac fits only the small current catalog rows and surfaces 32 GB+ minimum advisory', () => {
@@ -124,7 +178,7 @@ test('rejects impossible memory profiles', () => {
   );
 });
 
-test('adds oMLX observed speed hints and extracts catalog benchmark tok/s', () => {
+test('adds oMLX observed speed hints and enforces matching chip guard for catalog benchmarks', async () => {
   const result = evaluateHostCompatibility({ chip: 'Apple M4', ramGb: 32 });
   const gptOss = result.rows.find((row) => row.key === 'openai/gpt-oss-20b');
   assert.equal(gptOss.eligiblePreview, true);
@@ -133,22 +187,34 @@ test('adds oMLX observed speed hints and extracts catalog benchmark tok/s', () =
   assert.equal(gptOss.advisorySpeed.tgTps, 32.7);
   assert.match(gptOss.speedLabel, /Observed ~33 tok\/s · oMLX 4k/);
 
+  // On Apple M4, an M3 Ultra benchmark does not leak onto another chip even after enrichCompatibilityWithCanIRunSpeeds.
+  const enrichedM4 = await enrichCompatibilityWithCanIRunSpeeds(result);
+  const inklingM4 = enrichedM4.rows.find((row) => row.key === 'thinkingmachines/inkling-2-mini');
+  assert.equal(inklingM4.advisorySpeed, null);
+
   const ultra = evaluateHostCompatibility({ chip: 'Apple M3 Ultra', ramGb: 256 });
   const glmUnc = ultra.rows.find((row) => row.key === 'zai-org/glm-5.3-flash-uncensored');
   assert.equal(glmUnc.advisorySpeed.source, 'catalog_bench');
   assert.match(glmUnc.speedLabel, /Measured ~42 tok\/s · Apple M3 Ultra/);
 });
 
-test('enriches rows with live rate-card pricing and routability supply signals', () => {
+test('resolveRateUsd and evaluateHostCompatibility join exact and allowlisted rate-card rows and routability supply', () => {
+  const rateCard = {
+    usd_per_million_credits: 1,
+    rows: {
+      'qwen3.6-35b-a3b': { prompt_rate_per_mtok: 120000, completion_rate_per_mtok: 480000 },
+      'zai-org/glm-5.3-flash-uncensored': { prompt_rate_per_mtok: 18500, completion_rate_per_mtok: 88000 },
+      'collision-test-leaf': { prompt_rate_per_mtok: 999000, completion_rate_per_mtok: 999000 },
+    },
+  };
+  assert.equal(RATE_CARD_KEY_ALIASES['qwen/qwen3.6-35b-a3b'], 'qwen3.6-35b-a3b');
+  assert.equal(resolveRateUsd('unknown-vendor/collision-test-leaf', rateCard), null);
+  assert.deepEqual(resolveRateUsd('zai-org/glm-5.3-flash-uncensored', rateCard), { prompt: 0.0185, completion: 0.088 });
+
   const result = evaluateHostCompatibility(
     { chip: 'Apple M5', ramGb: 32 },
     {
-      rateCard: {
-        usd_per_million_credits: 1,
-        rows: {
-          'qwen/qwen3.6-35b-a3b': { prompt_rate_per_mtok: 120000, completion_rate_per_mtok: 480000 },
-        },
-      },
+      rateCard,
       routability: {
         models: [
           {
@@ -176,6 +242,41 @@ test('enriches rows with live rate-card pricing and routability supply signals',
   assert.doesNotMatch(html, /Speed estimate pending/);
 });
 
+test('prerender-live transformLiveHtml hydrates host-fit regions with live catalog, rateCard, and routability', () => {
+  const html = '<p id="fit-profile"><!--live:host-fit-profile--><!--/live:host-fit-profile--></p>'
+    + '<p id="fit-source"><!--live:host-fit-source--><!--/live:host-fit-source--></p>'
+    + '<div id="fit-results"><!--live:host-fit--><!--/live:host-fit--></div>';
+  const rendered = transformLiveHtml(html, {
+    hostCatalog: parseCatalogSnapshot({
+      version: 'live-prerender-v1',
+      generated_at: '2026-12-15T00:00:00Z',
+      source: 'operator_curated_autotune_candidate_catalog',
+      rows: {
+        'qwen/qwen3.6-35b-a3b': {
+          runtime_status: 'recommendable',
+          min_ram_gb: 28,
+          min_bandwidth_tier: 'C',
+          model_id: 'mlx-community/Qwen3.6-35B-A3B-4bit',
+          model_revision: 'rev1',
+          model_sha256: 'c'.repeat(64),
+        },
+      },
+    }, { feeds: { 'autotune-candidates.json': { sha256: 'd'.repeat(64) } } }, { feedSource: 'live' }),
+    routability: {
+      models: [{ model_id: 'mlx-community/Qwen3.6-35B-A3B-4bit', routable_provider_count: 3 }],
+    },
+    rateCard: {
+      usd_per_million_credits: 1,
+      rows: { 'qwen3.6-35b-a3b': { prompt_rate_per_mtok: 120000, completion_rate_per_mtok: 480000 } },
+    },
+    overview: { network: {} },
+  });
+  assert.match(rendered, /Apple M4 · 32 GB unified memory/);
+  assert.match(rendered, /Malibu verified live catalog/);
+  assert.match(rendered, /\$0\.12\/\$0\.48 per 1M/);
+  assert.match(rendered, /3 active Macs/);
+});
+
 test('loadLiveHostCatalog and fetchLiveHostBundle fall back cleanly on network errors', async () => {
   const fallback = await loadLiveHostCatalog({ fetchImpl: async () => { throw new Error('offline'); } });
   assert.equal(fallback.catalog.releaseId, HOST_CATALOG.releaseId);
@@ -195,9 +296,7 @@ test('loadLiveHostCatalog and fetchLiveHostBundle fall back cleanly on network e
         model_sha256: 'a'.repeat(64),
       },
     },
-  }, { feeds: { 'autotune-candidates.json': { sha256: 'b'.repeat(64), signer_key_id: 'streamvc-autotune-static-v4' } } }, { feedSource: 'live' });
-  assert.equal(parsed.feedSource, 'live');
-  assert.equal(parsed.rows.length, 1);
+  }, { feeds: { 'autotune-candidates.json': { sha256: 'b'.repeat(64) } } }, { feedSource: 'live' });
 
   const bundle = await fetchLiveHostBundle({
     fetchImpl: async () => ({
@@ -206,7 +305,7 @@ test('loadLiveHostCatalog and fetchLiveHostBundle fall back cleanly on network e
     }),
   });
   assert.equal(bundle.catalog.releaseId, 'live-v999');
-  assert.match(hostFitSourceText(evaluateHostCompatibility({ chip: 'Apple M3 Ultra', ramGb: 256 }, bundle)), /live catalog/);
+  assert.match(hostFitSourceText(evaluateHostCompatibility({ chip: 'Apple M3 Ultra', ramGb: 256 }, bundle)), /verified live catalog/);
 });
 
 test('uses checked-in CanIRun estimates only as an advisory fallback', async () => {

@@ -114,7 +114,7 @@ export async function loadLiveData({ timeoutMs = 15000, offline = process.env.MA
   }
   if (!offline) {
     try {
-      const liveHost = await loadLiveHostCatalog({ timeoutMs });
+      const liveHost = await loadLiveHostCatalog({ timeoutMs, includeNetworkFeeds: false });
       data.hostCatalog = liveHost.catalog;
       sources.hostCatalog = liveHost.sources.catalog;
     } catch (err) {
