@@ -7,6 +7,7 @@ import {
   DEPOSIT_RAIL_BASE,
   DEPOSIT_RAIL_STRIPE,
   DEPOSIT_RAIL_TRON,
+  applyStripeReturnPlanState,
   renderPlanIncludedRowsHtml,
   renderSignedOutHtml,
   resolvePlanShortfallRailActions,
@@ -85,7 +86,7 @@ test('Stripe Checkout pending plan persists across redirect and clears cleanly o
   assert.match(bal, /import\s*\{[\s\S]*peekPendingPlan[\s\S]*\}\s*from\s*'\.\.\/auth\.js'/);
   assert.match(bal, /const fromStorage = takePendingPlan\(\);\s*const fromUrl = parsePlanParam\(window\.location\.search\);\s*return fromUrl \|\| fromStorage;/);
   assert.match(bal, /savePendingPlan\(planToKeep\)/);
-  assert.match(bal, /else if \(stripeReturn === 'cancel'\)\s*\{\s*clearRequestedPlan\(\);/);
+  assert.match(bal, /applyStripeReturnPlanState\(\{[\s\S]*stripeReturn,[\s\S]*requestedPlanId,[\s\S]*savePendingPlan,[\s\S]*clearRequestedPlan/);
 
   const memStore = new Map();
   const prevStorage = globalThis.sessionStorage;
@@ -100,13 +101,36 @@ test('Stripe Checkout pending plan persists across redirect and clears cleanly o
     const { savePendingPlan, peekPendingPlan, takePendingPlan, clearPendingPlan } = await import(
       `data:text/javascript,${encodeURIComponent(read('console/auth.js'))}`
     );
+    // 1. Before redirect, pending plan is saved; first return mount reads takePendingPlan()
     savePendingPlan('builder');
+    let requestedPlanId = takePendingPlan();
+    assert.equal(requestedPlanId, 'builder');
+    assert.equal(peekPendingPlan(), '');
+    // 2. ?stripe=success preserves pending plan through remounts / 3s webhook delay until settled
+    assert.equal(
+      applyStripeReturnPlanState({
+        stripeReturn: 'success',
+        requestedPlanId,
+        savePendingPlan,
+        clearRequestedPlan: () => { requestedPlanId = ''; clearPendingPlan(); },
+      }),
+      'builder',
+    );
     assert.equal(peekPendingPlan(), 'builder');
     assert.equal(takePendingPlan(), 'builder');
-    assert.equal(peekPendingPlan(), '');
-    assert.equal(takePendingPlan(), '');
+    // 3. ?stripe=cancel clears both requestedPlanId and storage cleanly
     savePendingPlan('builder');
-    clearPendingPlan();
+    requestedPlanId = takePendingPlan();
+    assert.equal(
+      applyStripeReturnPlanState({
+        stripeReturn: 'cancel',
+        requestedPlanId,
+        savePendingPlan,
+        clearRequestedPlan: () => { requestedPlanId = ''; clearPendingPlan(); },
+      }),
+      '',
+    );
+    assert.equal(requestedPlanId, '');
     assert.equal(peekPendingPlan(), '');
   } finally {
     Object.defineProperty(globalThis, 'sessionStorage', {
@@ -163,7 +187,9 @@ test('Console Plans & Billing, Affiliates, Limits, Keys, and /plans/ uphold UX/l
   assert.match(bal, /data-rail-tab="tron_trc20">USDT \(Tron\)</);
   assert.equal((bal.match(/<button[^>]*data-fill-max/g) || []).length, 1, 'Withdraw max button must appear once');
   assert.match(bal, /savePendingPlan\(planToKeep\)/);
-  assert.match(bal, /else if \(stripeReturn === 'cancel'\)\s*\{\s*clearRequestedPlan\(\);/);
+  assert.match(bal, /applyStripeReturnPlanState\(/);
+  assert.match(bal, /if \(targetRail === DEPOSIT_RAIL_STRIPE && !stripeMeta\.enabled\)\s*\{[\s\S]*return;/);
+  assert.match(bal, /published PAYG rates/);
   assert.equal(bal.includes('Uncommitted qualifying deposit'), false);
 
   const aff = read('console/views/affiliates.js');

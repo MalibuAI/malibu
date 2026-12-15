@@ -463,7 +463,7 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
       <div class="billing-col-head"><h2>What Unlimited Plan ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d) includes</h2><a href="/plans/#unlimited" class="btn ghost sm">Full plan specs ↗</a></div>
       <div class="pass-included-grid">
         <div class="pass-included-row"><strong>${escapeBalanceHtml(UNLIMITED_PLAN.modelName)}</strong><span>Flat-rate standard route · ${escapeBalanceHtml(UNLIMITED_PLAN.maxConcurrentSlots)} concurrent coding-agent slots · 4.5B to 6.8B+ coding tokens</span><span class="c-discount-badge">${escapeBalanceHtml(fairUseM)}M fair-use units/${UNLIMITED_PLAN.durationDays}d</span></div>
-        <div class="pass-included-row"><strong>Same API key across all live models</strong><span>Works alongside PAYG and eligible 1M/day free models (excludes -1214, -uncensored, -tee, :fast)</span><span class="badge">Manual renewal</span></div>
+        <div class="pass-included-row"><strong>Same API key across all live models</strong><span>Flat-rate excludes -1214, -uncensored, -tee, and :fast; excluded routes bill separately at published PAYG rates</span><span class="badge">Manual renewal</span></div>
         <div class="pass-included-row"><strong>Zero 5-hour caps</strong><span>Built for Claude Code, Codex, Cline, and Cursor loops</span><span class="badge">Consumed monthly fee</span></div>
       </div>
     </div>`;
@@ -487,7 +487,7 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
         <div>
           <div class="pass-unlimited-kicker">Flat-rate subscription fee · Consumed (not credits)</div>
           <div class="pass-unlimited-title-row"><strong>${escapeBalanceHtml(UNLIMITED_PLAN.name)}</strong><span class="badge pro">Beta open · ${escapeBalanceHtml(UNLIMITED_PLAN.betaCap)} max</span></div>
-          <p class="pass-unlimited-sub">Flat-rate <strong>${escapeBalanceHtml(UNLIMITED_PLAN.modelName)}</strong> across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent coding-agent slots (~4.5B to 6.8B+ coding tokens / ${UNLIMITED_PLAN.durationDays}d, ${escapeBalanceHtml(fairUseM)}M fair-use units). Excludes <code>-1214</code>, <code>-uncensored</code>, <code>-tee</code>, and <code>:fast</code>.</p>
+          <p class="pass-unlimited-sub">Flat-rate <strong>${escapeBalanceHtml(UNLIMITED_PLAN.modelName)}</strong> across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent coding-agent slots (~4.5B to 6.8B+ coding tokens / ${UNLIMITED_PLAN.durationDays}d, ${escapeBalanceHtml(fairUseM)}M fair-use units). Excludes <code>-1214</code>, <code>-uncensored</code>, <code>-tee</code>, and <code>:fast</code> (all billed separately at published PAYG rates on your same API key).</p>
         </div>
         <div class="pass-unlimited-action">
           <div class="pass-unlimited-price">$${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)}<span> / ${UNLIMITED_PLAN.durationDays}d</span></div>
@@ -707,4 +707,16 @@ export function resolvePlanShortfallRailActions({ shortfallUsd = 0, balance = nu
     });
   }
   return actions;
+}
+
+export function applyStripeReturnPlanState({ stripeReturn, requestedPlanId, savePendingPlan, clearRequestedPlan } = {}) {
+  if (stripeReturn === 'success') {
+    if (requestedPlanId) savePendingPlan?.(requestedPlanId);
+    return requestedPlanId || '';
+  }
+  if (stripeReturn === 'cancel') {
+    clearRequestedPlan?.();
+    return '';
+  }
+  return requestedPlanId || '';
 }

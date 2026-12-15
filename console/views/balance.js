@@ -52,6 +52,7 @@ import {
   DEPOSIT_RAIL_TRON,
   STRIPE_AUTO_RECHARGE_MAX_MONTHLY_CAP_USD,
   STRIPE_AUTO_RECHARGE_MIN_TRIGGER_USD,
+  applyStripeReturnPlanState,
   buildAutoRechargePatch,
   canWithdrawSummary,
   describeAcceptedDepositRails,
@@ -926,7 +927,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
               <strong>${esc(UNLIMITED_PLAN.name)}</strong>
               ${stateBadge}
             </div>
-            <p class="pass-unlimited-sub"><strong>~4.5B to 6.8B+ coding tokens / 30d</strong> · Flat-rate <strong>${esc(UNLIMITED_PLAN.modelName)}</strong> (<code>${esc(u.model)}</code>, standard speed) across <strong>${esc(u.maxConcurrentSlots)} concurrent coding-agent slots</strong> with zero 5-hour or weekly caps. Includes ${esc(formatTokenCount(u.fairUseLimit))} output-equivalent units/${esc(u.durationDays)}d (0.025x cached input, 0.125x uncached input, 1x output, roughly 4.5B to 6.8B+ coding tokens assuming 95% to 97% cached input, 2% to 3% uncached, and 1% to 3% output, up to 10B cached; excess bills at standard PAYG). Excludes <code>-1214</code>, <code>-uncensored</code>, <code>-tee</code>, and <code>:fast</code>; uses the same API key as PAYG and 1M/day free models.</p>
+            <p class="pass-unlimited-sub"><strong>~4.5B to 6.8B+ coding tokens / 30d</strong> · Flat-rate <strong>${esc(UNLIMITED_PLAN.modelName)}</strong> (<code>${esc(u.model)}</code>, standard speed) across <strong>${esc(u.maxConcurrentSlots)} concurrent coding-agent slots</strong> with zero 5-hour or weekly caps. Includes ${esc(formatTokenCount(u.fairUseLimit))} output-equivalent units/${esc(u.durationDays)}d (0.025x cached input, 0.125x uncached input, 1x output, roughly 4.5B to 6.8B+ coding tokens assuming 95% to 97% cached input, 2% to 3% uncached, and 1% to 3% output, up to 10B cached; excess bills at standard PAYG). Excludes <code>-1214</code>, <code>-uncensored</code>, <code>-tee</code>, and <code>:fast</code> (all billed separately at published PAYG rates on the same API key, alongside eligible 1M/day free models).</p>
           </div>
           <div class="pass-unlimited-action">
             <div class="pass-unlimited-price">${esc(formatPlanPrice(u.priceUsd))}<span> / ${esc(u.durationDays)}d</span></div>
@@ -1646,6 +1647,14 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     const payRailBtn = e.target.closest('[data-pass-pay-rail]');
     if (payRailBtn) {
       const targetRail = payRailBtn.dataset.passPayRail;
+      if (targetRail === DEPOSIT_RAIL_STRIPE && !stripeMeta.enabled) {
+        sayStripe('Card checkout is not enabled on this account right now.', true);
+        return;
+      }
+      if (targetRail === DEPOSIT_RAIL_TRON && !isTronRailEnabled(lastBalance)) {
+        sayTron('Tron USDT deposits are not enabled on this account right now.', true);
+        return;
+      }
       const tierObj = resolveTierObj(pendingConfirmTierId || requestedPlanId);
       if (tierObj) {
         requestedPlanId = tierObj.id;
@@ -1653,9 +1662,6 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         const { uncommittedUsd } = parsePlanSummary(lastPlan);
         const shortfall = computeShortfallUsd(tierObj.priceUsd, uncommittedUsd);
         if (shortfall > 0) applyDepositPrefill(shortfall);
-      }
-      if (targetRail === DEPOSIT_RAIL_STRIPE && !stripeMeta.enabled) {
-        sayStripe('Card checkout is not enabled on this account right now.', true);
       }
       selectDepositRail(targetRail);
       const addTitle = root.querySelector('#add-funds-title');
@@ -2404,6 +2410,12 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
       }
     } catch {}
+    applyStripeReturnPlanState({
+      stripeReturn,
+      requestedPlanId,
+      savePendingPlan,
+      clearRequestedPlan,
+    });
     if (stripeReturn === 'success') {
       toast?.('Card payment received. Refreshing your balance and plan status…');
       stripeReturnTimer = setTimeout(() => {
@@ -2412,7 +2424,6 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         if (stripeMeta.enabled && stripeMeta.autoRechargeSupported) loadAutoRecharge();
       }, 3000);
     } else if (stripeReturn === 'cancel') {
-      clearRequestedPlan();
       pendingConfirmTierId = '';
       pendingIdempotencyKey = '';
       toast?.('Card top-up cancelled. No charge was made.');
