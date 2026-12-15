@@ -6,6 +6,7 @@ import test from 'node:test';
 import {
   buildUnifiedCatalog,
   canonicalCatalogId,
+  modelFamilyLogo,
   renderHomeModelRows,
   renderModelCards,
   renderPricingTable,
@@ -397,7 +398,21 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   assert.equal(dirThCount, 6);
   assert.equal(dirTdCount, dirThCount);
   assert.match(dirFirstRow, /pricing-live-dot/);
+  assert.match(dirFirstRow, /pricing-monogram--logo[\s\S]*?<img class="pricing-monogram-img"/);
+  assert.match(homeFirstRow, /pricing-monogram--logo[\s\S]*?<img class="pricing-monogram-img"/);
   assert.doesNotMatch(dirFirstRow, /pricing-plan-pill|pricing-discount-sub|pricing-cell-caps|Try in Console/);
+
+  for (const slug of [
+    'claude-opus-5.5', 'gpt-6.2-astra', 'gemini-4-neon', 'gemma-4-26b-a4b-it',
+    'deepseek-v4.1-flash', 'glm-5.3', 'kimi-k3', 'qwen3-8b', 'minimax-m3.1-flash',
+    'grok-4.7', 'llama-3.2-3b-instruct', 'nemotron-3-nano-30b-a3b', 'kling-3',
+    'seedance-2.5', 'wan-3', 'mimo-v2.6-pro', 'mistral-large', 'lfm3-1.7b', 'flux-pro',
+  ]) {
+    const logo = modelFamilyLogo(slug);
+    assert.ok(logo?.src, `Expected official logo mapping for ${slug}`);
+    assert.ok(existsSync(join(ROOT, 'public', logo.src.slice(1))), `Missing model logo asset on disk: ${logo.src}`);
+  }
+  assert.ok(existsSync(join(ROOT, 'public/images/ui/chevron-down.svg')));
 
   // Directory filter count spans in models/index.html stay in sync with src/models-live.mjs counts and null-safe querySelectorAll.
   const modelsLiveJs = read('src/models-live.mjs');

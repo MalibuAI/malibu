@@ -36,13 +36,9 @@ test('transformLiveHtml pre-renders /models/ ItemList JSON-LD and live summary c
   assert.equal(parsed.itemListElement[0].item.offers.priceSpecification[0].referenceQuantity.value, 1000000);
 
   const rowCount = (transformed.match(/class="pricing-row"/g) || []).length;
-  const liveRowCount = (transformed.match(/class="pricing-row"[^>]*data-live="true"/g) || []).length;
   assert.ok(rowCount >= 1, 'Expected rendered pricing rows in models/index.html');
   assert.equal(parsed.numberOfItems, rowCount, 'ItemList numberOfItems must equal rendered pricing rows');
-  assert.match(transformed, new RegExp(`data-models-summary-total><!--live:models-total-->${rowCount}<!--\\/live:models-total-->`));
-  assert.match(transformed, new RegExp(`data-models-summary-live><!--live:models-live-->${liveRowCount}<!--\\/live:models-live-->`));
-  assert.doesNotMatch(transformed, /models-results-row|models-count-label/);
-  assert.doesNotMatch(transformed, /<strong data-models-summary-total>(?:<!--live:models-total-->)?—/);
+  assert.doesNotMatch(transformed, /models-results-row|models-count-label|models-summary-strip|data-models-summary-total|data-models-summary-live/);
   assert.doesNotMatch(transformed, /Loading pricing catalog/);
 
   const multiList = renderModelsItemListJsonLd([
