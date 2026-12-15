@@ -184,9 +184,6 @@ function buildMediaFaqs(item) {
   const priceBreakdown = rows.length
     ? ` Exact prices: ${rows.slice(0, 6).map((r) => `${r.size} (${r.variant}) ${r.price}`).join(', ')}.`
     : '';
-  const refundRule = isVideo
-    ? 'Video jobs are charged only when generation completes.'
-    : 'Failed or timed-out image jobs refund in full.';
 
   const endpoint = isVideo
     ? `${API_BASE_URL}/videos`
@@ -200,7 +197,7 @@ function buildMediaFaqs(item) {
   return [
     {
       q: `How much does ${item.name} cost on Malibu?`,
-      a: `${item.name} bills ${priceLabel}.${priceBreakdown} ${refundRule}`.trim(),
+      a: `${item.name} bills ${priceLabel}.${priceBreakdown} Endpoint and pricing details are documented at ${docsPath}.`.trim(),
     },
     {
       q: `How do I call ${item.name} from the Malibu API?`,
@@ -399,7 +396,7 @@ function renderMediaBodyHtml(item, allItems) {
               const rHref = modelPageHref(r);
               return `<tr class="pricing-row" data-model-href="${escapeHtml(rHref)}">
                 <td class="pricing-cell-model"><a class="pricing-row-link" href="${escapeHtml(rHref)}">${escapeHtml(r.name)}</a> <code class="pricing-id-code" style="font-size:11.5px;color:rgba(250,251,255,0.52);">${escapeHtml(r.id)}</code></td>
-                <td class="pricing-cell-num">${escapeHtml(r.status === 'off' ? '-' : mediaPriceText(r.mediaPrice))}</td>
+                <td class="pricing-cell-num">${escapeHtml(r.status === 'off' || !r.mediaPrice ? '-' : mediaPriceText(r.mediaPrice))}</td>
                 <td class="pricing-cell-action"><a class="pricing-row-chevron" href="${escapeHtml(rHref)}" aria-label="View ${escapeHtml(r.name)}">›</a></td>
               </tr>`;
             }).join('')}
@@ -862,7 +859,8 @@ export function renderLlmsFullTxt(models, generatedAt = new Date().toISOString()
   const rowLines = active.map((m) => {
     if (m.mediaStudio) {
       const typeLabel = m.modality === 'video' ? 'Video' : 'Image';
-      return `| ${m.name} | \`${m.id}\` | ${typeLabel} | ${poolLabelFor(m)} | ${mediaPriceText(m.mediaPrice)} | - | - | ${m.canonicalUrl} |`;
+      const priceLabel = m.mediaPrice ? mediaPriceText(m.mediaPrice) : '-';
+      return `| ${m.name} | \`${m.id}\` | ${typeLabel} | ${poolLabelFor(m)} | ${priceLabel} | - | - | ${m.canonicalUrl} |`;
     }
     const ctx = m.liveCaps?.contextLength || m.maxContextTokens || 0;
     return `| ${m.name} | \`${m.id}\` | ${m.kind === 'uncensored' ? 'Uncensored' : 'Stock'} | ${poolLabelFor(m)} | ${m.price?.prompt || '-'} | ${m.price?.completion || '-'} | ${ctx ? formatContextWindow(ctx) : '-'} | ${m.canonicalUrl} |`;

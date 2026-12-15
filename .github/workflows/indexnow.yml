@@ -1,39 +1,11 @@
 name: IndexNow Sitemap Submit
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "index.html"
-      - "blog/**"
-      - "content/**"
-      - "docs/**"
-      - "host/**"
-      - "models/**"
-      - "network/**"
-      - "plans/**"
-      - "privacy/**"
-      - "terms/**"
-      - "trust/**"
-      - "uncensored/**"
-      - "verify/**"
-      - "vs/**"
-      - "affiliate/**"
-      - "public/**"
-      - "src/models-data.mjs"
-      - "src/plans-data.mjs"
-      - "src/pricing-benchmarks.mjs"
-      - "src/data/live-snapshot.json"
-      - "scripts/build-*.mjs"
-      - "scripts/prerender-live.mjs"
-      - "scripts/submit-indexnow.mjs"
-      - "vercel.json"
-      - ".github/workflows/indexnow.yml"
+  deployment_status:
   workflow_dispatch:
 
 permissions:
   contents: read
-  deployments: read
 
 concurrency:
   group: indexnow-submit
@@ -41,6 +13,11 @@ concurrency:
 
 jobs:
   submit:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'deployment_status' &&
+       github.event.deployment_status.state == 'success' &&
+       github.event.deployment.environment == 'Production')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -49,45 +26,5 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
-      - name: Wait for Vercel Production deployment of this commit
-        id: wait
-        if: github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
-        run: |
-          for i in $(seq 1 40); do
-            dep_id=$(gh api "repos/${REPO}/deployments?sha=${SHA}&environment=Production&per_page=1" --jq '.[0].id // empty')
-            if [ -z "$dep_id" ]; then
-              if [ "$i" -ge 20 ]; then
-                echo "::error::No Vercel Production deployment appeared for ${SHA}."
-                exit 1
-              fi
-              sleep 15
-              continue
-            fi
-            state=$(gh api "repos/${REPO}/deployments/${dep_id}/statuses?per_page=1" --jq '.[0].state // empty')
-            echo "Attempt ${i}: Vercel Production deployment ${dep_id} state=${state:-pending}"
-            case "$state" in
-              success)
-                echo "should_submit=true" >> "$GITHUB_OUTPUT"
-                exit 0
-                ;;
-              inactive)
-                echo "Deployment ${dep_id} marked inactive (skipped by Vercel build filter); skipping IndexNow."
-                echo "should_submit=false" >> "$GITHUB_OUTPUT"
-                exit 0
-                ;;
-              failure|error)
-                echo "::error::Vercel Production deployment ${dep_id} ended with state=${state}."
-                exit 1
-                ;;
-            esac
-            sleep 15
-          done
-          echo "::error::Timed out waiting for Vercel Production deployment of ${SHA} to succeed."
-          exit 1
       - name: Submit live sitemap URLs to IndexNow
-        if: github.event_name != 'push' || steps.wait.outputs.should_submit == 'true'
         run: node scripts/submit-indexnow.mjs --from-sitemap

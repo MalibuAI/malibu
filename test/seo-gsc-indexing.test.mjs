@@ -316,10 +316,10 @@ test('trust and verify pages both omit section-grain for strict img-src CSP and 
   }
 
   const wf = readFileSync(join(ROOT, '.github', 'workflows', 'indexnow.yml'), 'utf8');
+  assert.match(wf, /deployment_status:/);
   assert.match(wf, /contents:\s*read/);
-  assert.match(wf, /deployments:\s*read/);
-  assert.match(wf, /environment=Production/);
-  assert.match(wf, /should_submit == 'true'/);
+  assert.match(wf, /github\.event\.deployment_status\.state == 'success'/);
+  assert.match(wf, /github\.event\.deployment\.environment == 'Production'/);
   assert.match(wf, /node scripts\/submit-indexnow\.mjs --from-sitemap/);
 
   await assert.rejects(
