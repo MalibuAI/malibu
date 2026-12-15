@@ -102,6 +102,7 @@ export function takeReturnParams() {
 }
 
 const SIGNIN_STATE = 'malibu.signin.state';
+const SIGNIN_PROVIDER = 'malibu.signin.provider';
 
 // True only for the sign-in this tab started, once. Without it, someone else's
 // callback link could sign the buyer in to that person's account.
@@ -113,10 +114,28 @@ export function takeSignInState(state) {
   } catch { return false; }
 }
 
-export function startGitHubSignIn() {
+function normalizeProvider(raw) {
+  return raw === 'google' ? 'google' : 'github';
+}
+
+export function peekSignInProvider() {
+  try { return normalizeProvider(sessionStorage.getItem(SIGNIN_PROVIDER)); } catch { return 'github'; }
+}
+
+export function takeSignInProvider() {
+  try {
+    const raw = sessionStorage.getItem(SIGNIN_PROVIDER);
+    sessionStorage.removeItem(SIGNIN_PROVIDER);
+    return normalizeProvider(raw);
+  } catch { return 'github'; }
+}
+
+function startOAuthSignIn(provider) {
+  const normalized = normalizeProvider(provider);
   const state = crypto.randomUUID();
   try {
     sessionStorage.setItem(SIGNIN_STATE, state);
+    sessionStorage.setItem(SIGNIN_PROVIDER, normalized);
     const searchParams = new URLSearchParams(location.search);
     sessionStorage.setItem(RETURN_VIEW, searchParams.get('view') || '');
     const preserved = extractPreservedReturnQuery(location.search);
@@ -129,5 +148,13 @@ export function startGitHubSignIn() {
     return_to: `${authCallbackUrl()}?signin=${state}`,
     action: 'mint',
   });
-  location.assign(`${OAUTH_ORIGIN}/auth/github/start?${params}`);
+  location.assign(`${OAUTH_ORIGIN}/auth/${normalized}/start?${params}`);
+}
+
+export function startGitHubSignIn() {
+  startOAuthSignIn('github');
+}
+
+export function startGoogleSignIn() {
+  startOAuthSignIn('google');
 }

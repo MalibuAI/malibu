@@ -1,5 +1,5 @@
 // Messages for the ?error= codes the API sends back to
-// /console/auth/callback.html when GitHub sign-in fails.
+// /console/auth/callback.html when OAuth sign-in fails.
 
 const TRY_AGAIN_SOON = 'Malibu could not create your account. No key was created. Try again in a minute.';
 
@@ -38,12 +38,33 @@ const MESSAGES = {
   handoff_failed: { title: 'Sign-in failed', message: TRY_AGAIN_SOON },
 };
 
+const GOOGLE_OVERRIDES = {
+  no_key: {
+    title: 'Sign-in failed',
+    message: 'Your Google account is linked but no API key was issued. Try again from Malibu.',
+  },
+  oauth_exchange_failed: {
+    title: 'Google did not confirm the sign-in',
+    message: 'Malibu could not finish the sign-in with Google. This is usually brief. No key was created. Try again.',
+  },
+  oauth_scope_forbidden: {
+    title: 'Sign-in stopped',
+    message: 'Google gave Malibu more access than it asks for, usually from an earlier grant, so Malibu stopped '
+      + 'the sign-in. Remove Malibu in Google Account > Security > Third-party apps & services, then try again. '
+      + 'Malibu only needs your basic profile and email.',
+  },
+};
+
 const FALLBACK = { title: 'Sign-in failed', message: 'Sign-in did not finish. No key was created.' };
 
 for (const entry of Object.values(MESSAGES)) Object.freeze(entry);
+for (const entry of Object.values(GOOGLE_OVERRIDES)) Object.freeze(entry);
 Object.freeze(FALLBACK);
 
-export function callbackError(code) {
+export function callbackError(code, provider = 'github') {
+  if (provider === 'google' && Object.hasOwn(GOOGLE_OVERRIDES, code)) {
+    return GOOGLE_OVERRIDES[code];
+  }
   return Object.hasOwn(MESSAGES, code) ? MESSAGES[code] : FALLBACK;
 }
 

@@ -188,6 +188,8 @@
     .modal .btn { padding: 9px 14px; border-radius: 8px; font-size: 12.5px; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; }
     .modal .btn.primary { background: #F76B57; color: #101D29; font-weight: 600; }
     .modal .btn.primary:hover { background: #FF836F; color: #101D29; }
+    .modal .btn.google { background: #FAFBFF; color: #101D29; font-weight: 600; }
+    .modal .btn.google:hover { background: #E8ECF8; color: #101D29; }
     .modal .btn.ghost { background: rgba(250, 251, 255,0.06); color: #FAFBFF; border: 1px solid rgba(250, 251, 255,0.10); }
     .modal .btn.ghost:hover { background: rgba(250, 251, 255,0.10); }
     .modal .btn.danger { background: transparent; color: rgba(250, 251, 255,0.6); margin-left: auto; }
@@ -463,6 +465,16 @@
     <div data-signin-actions>
       <p class="disclosure">Before you get a key, know your route tier: <strong>Confidential TEE routes</strong> run inside hardware-attested Intel TDX and NVIDIA Confidential Compute enclaves with zero-data-retention routing. <strong>Community Apple Silicon pool routes</strong> (clearly labeled per model) process prompts and answers in standard non-TEE host memory on the serving Mac, so that node operator can technically read what passes through. Where model checks are enforced, a covered paid request is charged only if the reported model matches our catalog, though non-TEE checks don't make prompts private. If you tag a conversation on a community route, related requests may go to the same provider for up to 30 minutes.</p>
       <div class="actions">
+      <button class="btn google" type="button" data-google-signin hidden>
+        <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.44a5.5 5.5 0 0 1-2.39 3.61v3h3.87c2.26-2.08 3.57-5.15 3.57-8.85Z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.9l-3.87-3a7.17 7.17 0 0 1-10.67-3.76H1.4v3.09A12 12 0 0 0 12 24Z"/>
+          <path fill="#FBBC05" d="M5.39 14.34a7.19 7.19 0 0 1 0-4.68V6.57H1.4a12 12 0 0 0 0 10.86l3.99-3.09Z"/>
+          <path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44A11.95 11.95 0 0 0 1.4 6.57l3.99 3.09A7.16 7.16 0 0 1 12 4.75Z"/>
+        </svg>
+        Sign in with Google
+        <svg width="11" height="11" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M5 3 H11 V9 M11 3 L3 11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      </button>
       <button class="btn primary" type="button" data-github-signin>
         Sign in with GitHub
         <svg width="11" height="11" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M5 3 H11 V9 M11 3 L3 11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
@@ -552,7 +564,7 @@
   import { extractLiveCapabilities, mediaModelKind, renderChatCapabilityBadgesHtml, summarizeFreePoolStatus } from './catalog-helpers.mjs';
   import { renderInsufficientBalanceCtaHtml, renderQuotaExhaustedCtaHtml } from './keys-snippets.mjs';
   import { runAgentLoop } from './agent.js';
-  import { savePendingPlan, startGitHubSignIn, takeReturnParams } from './auth.js';
+  import { savePendingPlan, startGitHubSignIn, startGoogleSignIn, takeReturnParams, takeSignInProvider } from './auth.js';
   import {
     mountWalletSignInButtons,
     readWalletAuthSession,
@@ -597,6 +609,7 @@
   const savedKeyEl = document.querySelector('[data-saved-key]');
   const keyMaskEl = document.querySelector('[data-key-mask]');
   const clearKeyBtn = document.querySelector('[data-clear-key]');
+  const googleSignInBtn = document.querySelector('[data-google-signin]');
   const githubSignInBtn = document.querySelector('[data-github-signin]');
   const walletButtonsEl = document.querySelector('[data-wallet-buttons]');
   const walletStatusEl = document.querySelector('[data-wallet-status]');
@@ -1170,7 +1183,11 @@
     }
   }
 
+  let googleOAuthEnabled = false;
+  let modalNewKey = false;
+
   function syncAuthModal(newKey = false) {
+    modalNewKey = Boolean(newKey);
     const mode = authMode();
     const signedIn = mode === 'key' && !newKey;
     if (signedIn) {
@@ -1183,12 +1200,16 @@
       clearKeyBtn.hidden = false;
       return;
     }
-    modalTitleEl.textContent = newKey ? 'Sign in with GitHub' : 'Unlock full quota';
+    const providersCopy = googleOAuthEnabled ? 'Google, GitHub' : 'GitHub';
+    modalTitleEl.textContent = newKey
+      ? (googleOAuthEnabled ? 'Sign in' : 'Sign in with GitHub')
+      : 'Unlock full quota';
     modalDescEl.textContent = newKey
       ? 'Signing in creates a new API key and saves it in this browser.'
       : mode === 'demo'
-      ? 'You\'re on a demo session with limited quota. Sign in with GitHub, an active wallet, or paste an instant email API key for full quota (1M tokens/day), and you\'ll return here automatically.'
-      : 'Start chatting with a demo session. Sign in with GitHub, an active wallet, or paste an instant email API key for 1M free tokens/day, and you\'ll return here automatically.';
+      ? `You're on a demo session with limited quota. Sign in with ${providersCopy}, an active wallet, or paste an instant email API key for full quota (1M tokens/day), and you'll return here automatically.`
+      : `Start chatting with a demo session. Sign in with ${providersCopy}, an active wallet, or paste an instant email API key for 1M free tokens/day, and you'll return here automatically.`;
+    if (googleSignInBtn) googleSignInBtn.hidden = !googleOAuthEnabled;
     signinActionsEl.hidden = false;
     toggleAdvancedBtn.hidden = false;
     if (accountActionsEl) accountActionsEl.hidden = mode !== 'demo';
@@ -1275,13 +1296,17 @@
     setWalletStatus('');
     void renderWalletSignInButtons();
     modalEl.classList.add('open');
-    const focusEl = authMode() === 'key' && !newKey ? keyInput : githubSignInBtn;
+    const primaryBtn = (googleOAuthEnabled && googleSignInBtn) ? googleSignInBtn : githubSignInBtn;
+    const focusEl = authMode() === 'key' && !newKey ? keyInput : primaryBtn;
     setTimeout(() => focusEl?.focus(), 30);
   }
   function closeSettings() { modalEl.classList.remove('open'); }
 
   document.querySelectorAll('[data-open-settings]').forEach((btn) => {
     btn.addEventListener('click', openSettings);
+  });
+  googleSignInBtn?.addEventListener('click', () => {
+    startGoogleSignIn();
   });
   githubSignInBtn.addEventListener('click', () => {
     startGitHubSignIn();
@@ -1573,6 +1598,9 @@
     try {
       const s = await getStatus();
       lastStatusPayload = s;
+      googleOAuthEnabled = Boolean(s?.auth?.google);
+      if (googleSignInBtn) googleSignInBtn.hidden = !googleOAuthEnabled;
+      if (modalEl.classList.contains('open')) syncAuthModal(modalNewKey);
       const ready = s?.pool?.ready ?? 0;
       const total = s?.pool?.total_providers ?? 0;
       const modelCount = Array.isArray(s?.models) ? s.models.length : 0;
@@ -2351,7 +2379,8 @@
   if (authParam === 'connected') {
     refreshAuthBadge();
     closeSettings();
-    toast('Signed in with GitHub. Full quota unlocked.');
+    const signedInProvider = takeSignInProvider() === 'google' ? 'Google' : 'GitHub';
+    toast(`Signed in with ${signedInProvider}. Full quota unlocked.`);
     refreshStatus();
     refreshUsage();
     stripAuthQueryParams();
