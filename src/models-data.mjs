@@ -16,6 +16,7 @@ import {
   formatReasoningEffortsLabel,
   indexLiveModels,
   lookupLiveModel,
+  mediaModelKind,
   normalizeReasoningEfforts,
 } from '../console/catalog-helpers.mjs';
 
@@ -290,11 +291,15 @@ const ROUTER_CANONICAL_ALIASES = Object.freeze({
   'deepseek/deepseek-v4.1-flash-uncensored-tee': { canonicalSlug: 'deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek V4.1 Flash Uncensored TEE' },
   'deepseek-v4.1-flash-uncensored-tee': { canonicalSlug: 'deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek V4.1 Flash Uncensored TEE' },
   'deepseek/deepseek-v4.1-flash': { canonicalSlug: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash' },
+  'deepseek-v4.1-flash': { canonicalSlug: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash' },
   'deepseek-v4-1-flash': { canonicalSlug: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash' },
   'deepseek/deepseek-v4.1-flash-1214': { canonicalSlug: 'deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash 1214' },
   'deepseek-v4.1-flash-1214': { canonicalSlug: 'deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash 1214' },
   'deepseek-v4-1-flash-1214': { canonicalSlug: 'deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash 1214' },
+  'deepseek/deepseek-v4-pro': { canonicalSlug: 'deepseek-v4-pro', name: 'DeepSeek V4 Pro' },
+  'deepseek-v4-pro': { canonicalSlug: 'deepseek-v4-pro', name: 'DeepSeek V4 Pro' },
   'deepseek/deepseek-v4-pro-0813': { canonicalSlug: 'deepseek-v4-pro-0813', name: 'DeepSeek V4 Pro 0813' },
+  'deepseek-v4-pro-0813': { canonicalSlug: 'deepseek-v4-pro-0813', name: 'DeepSeek V4 Pro 0813' },
   'deepseek/deepseek-v4-flash': { canonicalSlug: 'deepseek-v4-flash', name: 'DeepSeek V4 Flash' },
   'deepseek-ai/deepseek-v4-flash-0731': { canonicalSlug: 'deepseek-v4-flash', name: 'DeepSeek V4 Flash' },
   'tensorfold/deepseek-v4-flash-0731-mxfp4-mlx': { canonicalSlug: 'deepseek-v4-flash', name: 'DeepSeek V4 Flash' },
@@ -311,14 +316,24 @@ const ROUTER_CANONICAL_ALIASES = Object.freeze({
   'z-ai/glm-5.3-flash': { canonicalSlug: 'glm-5.3-flash', name: 'GLM 5.3 Flash' },
   'jundot/glm-5.3-flash-oq4e-mtp': { canonicalSlug: 'glm-5.3-flash', name: 'GLM 5.3 Flash' },
   'z-ai/glm-5.3': { canonicalSlug: 'glm-5.3', name: 'GLM 5.3' },
+  'glm-5.3': { canonicalSlug: 'glm-5.3', name: 'GLM 5.3' },
   'z-ai/glm-5.2': { canonicalSlug: 'glm-5.2', name: 'GLM 5.2' },
+  'glm-5.2': { canonicalSlug: 'glm-5.2', name: 'GLM 5.2' },
   'z-ai/glm-4.5-air': { canonicalSlug: 'glm-4.5-air', name: 'GLM 4.5 Air' },
   'moonshotai/kimi-k3.1-pro-uncensored': { canonicalSlug: 'kimi-k3.1-pro-uncensored', name: 'Kimi K3.1 Pro Uncensored' },
   'kimi-k3.1-pro-uncensored': { canonicalSlug: 'kimi-k3.1-pro-uncensored', name: 'Kimi K3.1 Pro Uncensored' },
   'kimi-k3.1-pro-abliterated': { canonicalSlug: 'kimi-k3.1-pro-uncensored', name: 'Kimi K3.1 Pro Uncensored' },
+  'moonshotai/kimi-k3.1-pro-highspeed': { canonicalSlug: 'kimi-k3.1-pro-highspeed', name: 'Kimi K3.1 Pro Highspeed' },
+  'kimi-k3.1-pro-highspeed': { canonicalSlug: 'kimi-k3.1-pro-highspeed', name: 'Kimi K3.1 Pro Highspeed' },
+  'kimi-k3-1-pro-highspeed': { canonicalSlug: 'kimi-k3.1-pro-highspeed', name: 'Kimi K3.1 Pro Highspeed' },
   'moonshotai/kimi-k3.1-pro': { canonicalSlug: 'kimi-k3.1-pro', name: 'Kimi K3.1 Pro' },
+  'kimi-k3.1-pro': { canonicalSlug: 'kimi-k3.1-pro', name: 'Kimi K3.1 Pro' },
   'kimi-k3-1-pro': { canonicalSlug: 'kimi-k3.1-pro', name: 'Kimi K3.1 Pro' },
   'moonshotai/kimi-k3': { canonicalSlug: 'kimi-k3', name: 'Kimi K3' },
+  'kimi-k3': { canonicalSlug: 'kimi-k3', name: 'Kimi K3' },
+  'xiaomi/mimo-v2.6-pro': { canonicalSlug: 'mimo-v2.6-pro', name: 'MiMo V2.6 Pro' },
+  'mimo-v2.6-pro': { canonicalSlug: 'mimo-v2.6-pro', name: 'MiMo V2.6 Pro' },
+  'mimo-v2-6-pro': { canonicalSlug: 'mimo-v2.6-pro', name: 'MiMo V2.6 Pro' },
   'qwen/qwen-4-35b-a3b-uncensored': { canonicalSlug: 'qwen-4-35b-uncensored', name: 'Qwen 4 35B Uncensored' },
   'qwen-4-35b-a3b-uncensored': { canonicalSlug: 'qwen-4-35b-uncensored', name: 'Qwen 4 35B Uncensored' },
   'qwen-4-35b-a3b-abliterated': { canonicalSlug: 'qwen-4-35b-uncensored', name: 'Qwen 4 35B Uncensored' },
@@ -334,21 +349,66 @@ const ROUTER_CANONICAL_ALIASES = Object.freeze({
   'meta-llama/llama-3.2-3b-instruct': { canonicalSlug: 'llama-3.2-3b-instruct', name: 'Llama 3.2 3B Instruct' },
   'meta-llama/llama-3.1-8b-instruct': { canonicalSlug: 'llama-3.1-8b-instruct', name: 'Llama 3.1 8B Instruct' },
   'anthropic/claude-opus-5.5': { canonicalSlug: 'claude-opus-5.5', name: 'Claude Opus 5.5' },
+  'claude-opus-5.5': { canonicalSlug: 'claude-opus-5.5', name: 'Claude Opus 5.5' },
   'claude-opus-5-5': { canonicalSlug: 'claude-opus-5.5', name: 'Claude Opus 5.5' },
   'anthropic/claude-sonnet-5.5': { canonicalSlug: 'claude-sonnet-5.5', name: 'Claude Sonnet 5.5' },
+  'claude-sonnet-5.5': { canonicalSlug: 'claude-sonnet-5.5', name: 'Claude Sonnet 5.5' },
   'claude-sonnet-5-5': { canonicalSlug: 'claude-sonnet-5.5', name: 'Claude Sonnet 5.5' },
+  'anthropic/claude-sonnet-5': { canonicalSlug: 'claude-sonnet-5', name: 'Claude Sonnet 5' },
+  'claude-sonnet-5': { canonicalSlug: 'claude-sonnet-5', name: 'Claude Sonnet 5' },
   'anthropic/claude-fable-5.2': { canonicalSlug: 'claude-fable-5.2', name: 'Claude Fable 5.2' },
+  'claude-fable-5.2': { canonicalSlug: 'claude-fable-5.2', name: 'Claude Fable 5.2' },
   'claude-fable-5-2': { canonicalSlug: 'claude-fable-5.2', name: 'Claude Fable 5.2' },
-  'openai/gpt-6.2-astra': { canonicalSlug: 'gpt-6.2-astra', name: 'GPT 6.2 Astra' },
+  'anthropic/claude-fable-5.1': { canonicalSlug: 'claude-fable-5.1', name: 'Claude Fable 5.1' },
+  'claude-fable-5.1': { canonicalSlug: 'claude-fable-5.1', name: 'Claude Fable 5.1' },
+  'claude-fable-5-1': { canonicalSlug: 'claude-fable-5.1', name: 'Claude Fable 5.1' },
+  'openai/gpt-6.2-astra': { canonicalSlug: 'gpt-6.2-astra', name: 'GPT-6.2 Astra' },
+  'gpt-6.2-astra': { canonicalSlug: 'gpt-6.2-astra', name: 'GPT-6.2 Astra' },
+  'openai-gpt-62-astra': { canonicalSlug: 'gpt-6.2-astra', name: 'GPT-6.2 Astra' },
+  'openai/gpt-6.2-sol': { canonicalSlug: 'gpt-6.2-sol', name: 'GPT-6.2 Sol' },
+  'gpt-6.2-sol': { canonicalSlug: 'gpt-6.2-sol', name: 'GPT-6.2 Sol' },
+  'openai-gpt-62-sol': { canonicalSlug: 'gpt-6.2-sol', name: 'GPT-6.2 Sol' },
+  'openai/gpt-6-astra': { canonicalSlug: 'gpt-6-astra', name: 'GPT-6 Astra' },
+  'gpt-6-astra': { canonicalSlug: 'gpt-6-astra', name: 'GPT-6 Astra' },
+  'openai-gpt-6-astra': { canonicalSlug: 'gpt-6-astra', name: 'GPT-6 Astra' },
+  'openai/gpt-6.1-sol': { canonicalSlug: 'gpt-6.1-sol', name: 'GPT-6.1 Sol' },
+  'gpt-6.1-sol': { canonicalSlug: 'gpt-6.1-sol', name: 'GPT-6.1 Sol' },
+  'openai-gpt-61-sol': { canonicalSlug: 'gpt-6.1-sol', name: 'GPT-6.1 Sol' },
+  'openai/gpt-5.6-sol': { canonicalSlug: 'gpt-5.6-sol', name: 'GPT-5.6 Sol' },
+  'gpt-5.6-sol': { canonicalSlug: 'gpt-5.6-sol', name: 'GPT-5.6 Sol' },
+  'openai-gpt-56-sol': { canonicalSlug: 'gpt-5.6-sol', name: 'GPT-5.6 Sol' },
   'openai/gpt-oss-120b': { canonicalSlug: 'gpt-oss-120b', name: 'GPT OSS 120B' },
   'openai/gpt-oss-20b': { canonicalSlug: 'gpt-oss-20b', name: 'GPT OSS 20B' },
   'google/gemini-4-neon': { canonicalSlug: 'gemini-4-neon', name: 'Gemini 4 Neon' },
+  'gemini-4-neon': { canonicalSlug: 'gemini-4-neon', name: 'Gemini 4 Neon' },
+  'google/gemini-4-carbon': { canonicalSlug: 'gemini-4-carbon', name: 'Gemini 4 Carbon' },
+  'gemini-4-carbon': { canonicalSlug: 'gemini-4-carbon', name: 'Gemini 4 Carbon' },
+  'google/gemini-4-argon': { canonicalSlug: 'gemini-4-argon', name: 'Gemini 4 Argon' },
+  'gemini-4-argon': { canonicalSlug: 'gemini-4-argon', name: 'Gemini 4 Argon' },
+  'x-ai/grok-4.7': { canonicalSlug: 'grok-4.7', name: 'Grok 4.7' },
+  'grok-4.7': { canonicalSlug: 'grok-4.7', name: 'Grok 4.7' },
+  'grok-4-7': { canonicalSlug: 'grok-4.7', name: 'Grok 4.7' },
   'google-gemma-4-26b-a4b-it': { canonicalSlug: 'gemma-4-26b-a4b-it', name: 'Gemma 4 26B A4B IT' },
   'openuncensored/inkling-2-mini-uncensored': { canonicalSlug: 'inkling-2-mini-uncensored', name: 'Inkling 2 Mini Uncensored' },
   'aug11/inkling-2-mini-oq4e-mtp-uncensored': { canonicalSlug: 'inkling-2-mini-uncensored', name: 'Inkling 2 Mini Uncensored' },
   'thinkingmachines/inkling-2-mini': { canonicalSlug: 'inkling-2-mini', name: 'Inkling 2 Mini' },
   'inkling-2-mini-oq4e-mtp': { canonicalSlug: 'inkling-2-mini', name: 'Inkling 2 Mini' },
   'mlx-community/inkling-2-mini-oq4e-mtp': { canonicalSlug: 'inkling-2-mini', name: 'Inkling 2 Mini' },
+  'fal-ai/nano-banana-pro': { canonicalSlug: 'nano-banana-pro', name: 'Nano Banana Pro' },
+  'nano-banana-pro': { canonicalSlug: 'nano-banana-pro', name: 'Nano Banana Pro' },
+  'nano-banana-2': { canonicalSlug: 'nano-banana-2', name: 'Nano Banana 2' },
+  'nano-banana-2.1': { canonicalSlug: 'nano-banana-2.1', name: 'Nano Banana 2.1' },
+  'nano-banana-2-1': { canonicalSlug: 'nano-banana-2.1', name: 'Nano Banana 2.1' },
+  'seedance-2.0': { canonicalSlug: 'seedance-2.0', name: 'Seedance 2.0' },
+  'seedance-2-0-text-to-video': { canonicalSlug: 'seedance-2.0', name: 'Seedance 2.0' },
+  'seedance-2.0-fast': { canonicalSlug: 'seedance-2.0-fast', name: 'Seedance 2.0 Fast' },
+  'seedance-2-0-fast-text-to-video': { canonicalSlug: 'seedance-2.0-fast', name: 'Seedance 2.0 Fast' },
+  'minimax-h3': { canonicalSlug: 'minimax-h3', name: 'MiniMax H3' },
+  'minimax-h3-text-to-video': { canonicalSlug: 'minimax-h3', name: 'MiniMax H3' },
+  'minimax-h3-max': { canonicalSlug: 'minimax-h3-max', name: 'MiniMax H3 Max' },
+  'minimax-h3-max-text-to-video': { canonicalSlug: 'minimax-h3-max', name: 'MiniMax H3 Max' },
+  'wan-3-prime': { canonicalSlug: 'wan-3-prime', name: 'Wan 3 Prime' },
+  'wan-3-0-prime-text-to-video': { canonicalSlug: 'wan-3-prime', name: 'Wan 3 Prime' },
 });
 
 // Price of one model from the public rate card, in USD per 1M tokens. Uses the
@@ -405,17 +465,19 @@ export function modelFamilyBadge(itemOrSlug) {
     : `${itemOrSlug?.id || ''} ${itemOrSlug?.name || ''}`;
   const lower = String(s || '').toLowerCase();
   if (/\bglm\b|zai-org/.test(lower)) return { letter: 'Z', family: 'zai' };
+  if (/claude|anthropic/.test(lower)) return { letter: 'C', family: 'anthropic' };
   if (/deepseek/.test(lower)) return { letter: 'D', family: 'deepseek' };
   if (/kimi|moonshot/.test(lower)) return { letter: 'K', family: 'moonshot' };
   if (/qwen/.test(lower)) return { letter: 'Q', family: 'qwen' };
-  if (/minimax/.test(lower)) return { letter: 'M', family: 'minimax' };
+  if (/minimax|mimo/.test(lower)) return { letter: 'M', family: 'minimax' };
   if (/inkling|thinkingmachines/.test(lower)) return { letter: 'I', family: 'inkling' };
   if (/llama|meta-llama/.test(lower)) return { letter: 'L', family: 'llama' };
-  if (/gemma|google/.test(lower)) return { letter: 'G', family: 'google' };
+  if (/gemini|gemma|google/.test(lower)) return { letter: 'G', family: 'google' };
+  if (/grok|x-ai/.test(lower)) return { letter: 'X', family: 'xai' };
   if (/hermes|nousresearch/.test(lower)) return { letter: 'H', family: 'nous' };
   if (/flux|black-forest/.test(lower)) return { letter: 'F', family: 'flux' };
-  if (/veo|wan|video|sora|kling/.test(lower)) return { letter: 'V', family: 'video' };
-  if (/gpt-oss|openai/.test(lower)) return { letter: 'O', family: 'openai' };
+  if (/veo|wan|video|sora|kling|seedance/.test(lower)) return { letter: 'V', family: 'video' };
+  if (/\bgpt\b|gpt-|openai/.test(lower)) return { letter: 'O', family: 'openai' };
   if (/dolphin|mistral/.test(lower)) return { letter: 'M', family: 'mistral' };
   const name = typeof itemOrSlug === 'string' ? itemOrSlug : (itemOrSlug?.name || 'M');
   const ch = String(name).trim().charAt(0).toUpperCase();
@@ -667,6 +729,11 @@ function lookupLiveModelStrictTee(liveIndex, item) {
   return null;
 }
 
+function liveEntryStatus(entry, caps) {
+  if (caps?.available) return 'live';
+  return Number(entry?.provider_count) > 0 ? 'busy' : 'off';
+}
+
 export function enrichPublicCatalogWithLiveModels(items, liveModels) {
   const list = Array.isArray(items) ? items : [];
   if (!liveModels) return list;
@@ -676,14 +743,21 @@ export function enrichPublicCatalogWithLiveModels(items, liveModels) {
     const match = lookupLiveModelStrictTee(liveIndex, item);
     if (!match) return item;
     const { entry, caps } = match;
+    const liveStatus = liveEntryStatus(entry, caps);
     const nextAliases = [...new Set([
       ...(Array.isArray(item.aliases) ? item.aliases : []),
       ...(Array.isArray(entry?.aliases) ? entry.aliases.map((a) => String(a || '').trim()).filter(Boolean) : []),
     ])];
+    let nextStatus = item.status;
+    if (liveStatus === 'off') {
+      nextStatus = 'off';
+    } else if (item.status === 'off') {
+      nextStatus = liveStatus;
+    }
     return {
       ...item,
       aliases: nextAliases,
-      status: item.status === 'off' ? (caps.available ? 'live' : 'busy') : item.status,
+      status: nextStatus,
       maxContextTokens: caps.contextLength || item.maxContextTokens || null,
       maxOutputTokens: caps.maxOutputTokens || item.maxOutputTokens || null,
       vision: caps.vision || item.vision === true,
@@ -701,15 +775,20 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, liveMo
   const mergedRouterIds = new Set();
   const routerModels = normalizeRouterModels(routerStats?.models);
   const routerById = new Map(routerModels.map((m) => [m.id.toLowerCase(), m]));
+  const liveList = Array.isArray(liveModels?.data) ? liveModels.data : (Array.isArray(liveModels) ? liveModels : []);
+  const liveTextList = liveList.filter((e) => e && typeof e === 'object' && String(e.id || '').trim() && !mediaModelKind(e));
+  const hasLiveTextModels = liveTextList.length > 0;
+  const liveTextIndex = hasLiveTextModels ? indexLiveModels(liveTextList, canonicalCatalogId) : null;
 
   // 0. Image and video models served by the gateway media APIs. A model
   // GET /v1/models does not list right now stays in the directory as off.
   const liveMediaIndex = indexLiveModels(liveModels, (x) => x);
-  for (const media of MEDIA_MODEL_CATALOG) {
-    const live = liveMediaIndex.get(media.id)?.entry || null;
-    const listed = Boolean(live && live.modality === media.modality);
-    if (!listed && !includeOffline) continue;
-    seenSlugs.add(media.id);
+  const pushMediaItem = (media, live) => {
+    const listed = Boolean(live && mediaModelKind(live) === media.modality);
+    const caps = listed ? extractLiveCapabilities(live) : null;
+    const status = listed ? liveEntryStatus(live, caps) : 'off';
+    if (status === 'off' && !includeOffline) return;
+    seenSlugs.add(media.id.toLowerCase());
     items.push({
       id: media.id,
       serveId: media.id,
@@ -719,7 +798,7 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, liveMo
       kind: 'stock',
       tee: false,
       modality: media.modality,
-      status: listed ? (live.available === false ? 'busy' : 'live') : 'off',
+      status,
       routableProviders: 0,
       servingProviders: 0,
       slotsFree: null,
@@ -741,6 +820,23 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, liveMo
         : media.summary,
       provenance: null,
     });
+  };
+  for (const media of MEDIA_MODEL_CATALOG) {
+    const live = liveMediaIndex.get(media.id)?.entry || null;
+    pushMediaItem(media, live);
+  }
+  for (const live of liveList) {
+    const mod = mediaModelKind(live);
+    const id = String(live?.id || '').trim();
+    if (!mod || !id || seenSlugs.has(id.toLowerCase())) continue;
+    pushMediaItem({
+      id,
+      name: ROUTER_CANONICAL_ALIASES[id.toLowerCase()]?.name || modelDisplayName(id),
+      modality: mod,
+      summary: mod === 'video'
+        ? 'Video generation from a text prompt.'
+        : (live?.capabilities?.edits ? 'Edits an uploaded image from a text prompt.' : 'Image generation from a text prompt.'),
+    }, live);
   }
 
   // 1. Live Apple Silicon models from routability (sorted uncensored & live first)
@@ -795,6 +891,14 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, liveMo
       }
       continue;
     }
+    const liveMatch = hasLiveTextModels
+      ? lookupLiveModelStrictTee(liveTextIndex, { id: canonicalSlug, serveId: canonicalSlug, aliases: [rm.id] })
+      : null;
+    const rmStatus = hasLiveTextModels
+      ? (liveMatch ? liveEntryStatus(liveMatch.entry, liveMatch.caps) : 'off')
+      : 'live';
+    if (!includeOffline && rmStatus === 'off') continue;
+
     seenSlugs.add(key);
     const entry = catalogEntryFor(canonicalSlug);
     const kind = rm.uncensored || entry?.kind === 'uncensored' || /uncensored|abliterated/i.test(canonicalSlug)
@@ -807,12 +911,12 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, liveMo
       id: canonicalSlug,
       serveId: canonicalSlug,
       aliases: rm.id.toLowerCase() !== key ? [rm.id] : [],
-      name: alias ? alias.name : rm.name,
+      name: alias ? alias.name : (ROUTER_CANONICAL_ALIASES[key]?.name || rm.name),
       source: 'router',
       kind,
       tee: Boolean(rm.tee) || isTeeModelId(canonicalSlug),
       modality: rm.modality || 'text',
-      status: 'live',
+      status: rmStatus,
       routableProviders: 0,
       servingProviders: 0,
       slotsFree: null,
@@ -867,11 +971,63 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, liveMo
     }
   }
 
+  // 4. Direct /v1/models text entries not yet covered by routability, router.json, or MODEL_CATALOG
+  for (const live of liveTextList) {
+    const rawId = String(live.id || '').trim();
+    const rawLower = rawId.toLowerCase();
+    const alias = ROUTER_CANONICAL_ALIASES[rawLower] || null;
+    const canonicalSlug = alias ? alias.canonicalSlug : (canonicalCatalogId(rawId) || rawId);
+    const key = canonicalSlug.toLowerCase();
+    if (seenSlugs.has(key)) continue;
+    const caps = extractLiveCapabilities(live);
+    const st = liveEntryStatus(live, caps);
+    if (st === 'off' && !includeOffline) continue;
+    seenSlugs.add(key);
+    const catEntry = catalogEntryFor(canonicalSlug);
+    const isApple = live.owned_by === 'macprovider' || (!live.routed && !live.owned_by && Boolean(catEntry));
+    const tee = isTeeModelId(canonicalSlug);
+    const kind = catEntry?.kind || (/uncensored|abliterated|dolphin/i.test(canonicalSlug) ? 'uncensored' : 'stock');
+    const aliases = [...new Set([
+      ...(rawLower !== key ? [rawId] : []),
+      ...(Array.isArray(live.aliases) ? live.aliases.map((a) => String(a || '').trim()).filter((a) => a && a.toLowerCase() !== key) : []),
+    ])];
+    items.push({
+      id: canonicalSlug,
+      serveId: canonicalSlug,
+      aliases,
+      name: alias?.name || ROUTER_CANONICAL_ALIASES[key]?.name || catEntry?.name || modelDisplayName(canonicalSlug),
+      source: isApple ? 'apple_silicon' : 'router',
+      kind,
+      tee,
+      modality: 'text',
+      status: st,
+      routableProviders: 0,
+      servingProviders: 0,
+      slotsFree: null,
+      slotsTotal: null,
+      maxContextTokens: caps.contextLength || null,
+      maxOutputTokens: caps.maxOutputTokens || null,
+      vision: caps.vision,
+      liveCaps: caps,
+      tokens24h: 0,
+      requests24h: 0,
+      minRamGb: catEntry?.minRamGb ?? null,
+      smallestMacGb: catEntry ? smallestMacForRam(catEntry.minRamGb) : null,
+      capabilities: ['chat'],
+      price: listPrice(rateCard, canonicalSlug),
+      summary: tee
+        ? 'Hardware-isolated confidential compute route on the Malibu TEE router.'
+        : (isApple ? (catEntry?.summary || 'Open-weight MLX model served by admitted Apple Silicon Macs.') : 'Routed text model on the Malibu AI router.'),
+      provenance: catEntry?.provenance || null,
+    });
+  }
+
   const enriched = enrichPublicCatalogWithLiveModels(items, liveModels);
+  const finalItems = includeOffline ? enriched : enriched.filter((it) => it.status !== 'off');
 
   // Sort: live uncensored first, then live stock, then busy, then off; TEE / higher 24h volume / larger RAM tie-break
   const statusRank = (s) => (s === 'live' ? 0 : s === 'busy' ? 1 : 2);
-  enriched.sort((a, b) => {
+  finalItems.sort((a, b) => {
     const kindDiff = (a.kind === 'uncensored' ? 0 : 1) - (b.kind === 'uncensored' ? 0 : 1);
     if (kindDiff !== 0) return kindDiff;
     const statusDiff = statusRank(a.status) - statusRank(b.status);
@@ -885,7 +1041,7 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, liveMo
     return a.name.localeCompare(b.name);
   });
 
-  return enriched;
+  return finalItems;
 }
 
 function canonicalPricingKey(slug) {
@@ -1335,8 +1491,8 @@ function renderPricingRow(item, opts = {}) {
 
 export function renderHomeModelRows(routability, rateCard, routerStats = null, liveModels = null) {
   const allLive = buildUnifiedCatalog({ routability, routerStats, rateCard, liveModels, includeOffline: false });
-  const hasPricedRows = allLive.some((it) => it.price != null);
-  const rows = hasPricedRows ? allLive.filter((it) => it.price != null) : allLive;
+  const hasPricedRows = allLive.some((it) => it.price != null || it.mediaStudio);
+  const rows = hasPricedRows ? allLive.filter((it) => it.price != null || it.mediaStudio) : allLive;
   if (!rows.length) {
     return '<tr class="home-models-empty-row"><td colspan="6" class="home-models-empty-cell">No model is taking network requests at this moment. Inspect <a href="/models/">the full model catalog</a> or <a href="/network/">live network status</a>.</td></tr>';
   }
@@ -1506,7 +1662,7 @@ export function buildEstimatorModels(catalog = []) {
       inRate,
       outRate,
       cacheRate,
-      consoleRoutable: it.source === 'apple_silicon' && it.status === 'live' && it.modality === 'text',
+      consoleRoutable: it.status === 'live' && it.modality === 'text',
     };
   }).filter(Boolean);
 }

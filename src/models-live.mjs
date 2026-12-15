@@ -208,7 +208,7 @@ function readPricedModelsFromDom() {
       inRate,
       outRate,
       cacheRate,
-      consoleRoutable: row.dataset.source === 'apple_silicon' && row.dataset.live === 'true' && row.dataset.modality === 'text',
+      consoleRoutable: row.dataset.live === 'true' && row.dataset.modality === 'text',
     };
   }).filter(Boolean);
 }
