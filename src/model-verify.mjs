@@ -20,11 +20,12 @@ const PAYLOAD_KEYS = new Set([
   'route_type', 'pool_label', 'route_fingerprint', 'tee_verified', 'trigger', 'verdict',
   'violation_code', 'key_version', 'checks',
 ]);
-const CHECK_BOOL_KEYS = [
-  'kbf_passed', 'assay_passed', 'prompt_bloat_passed', 'completion_billing_passed',
+const REQUIRED_CHECK_BOOL_KEYS = [
+  'kbf_passed', 'prompt_bloat_passed', 'completion_billing_passed',
   'stream_integrity_passed', 'tool_call_integrity_passed',
 ];
-const CHECK_KEYS = new Set([...CHECK_BOOL_KEYS, 'kbf_verdict', 'assay_purity']);
+const OPTIONAL_CHECK_BOOL_KEYS = ['assay_passed'];
+const CHECK_KEYS = new Set([...REQUIRED_CHECK_BOOL_KEYS, ...OPTIONAL_CHECK_BOOL_KEYS, 'kbf_verdict', 'assay_purity']);
 const SERVICE_STATUSES = new Set(['VERIFIED', 'DEGRADED', 'QUARANTINED', 'UNVERIFIED']);
 
 const SLUG_RE = /^[a-z0-9][a-z0-9._-]{0,95}$/;
@@ -110,8 +111,12 @@ function checkPayload(p, where, guard) {
   const c = p.checks;
   need(c && typeof c === 'object' && !Array.isArray(c), `${where}.payload.checks missing`);
   for (const k of Object.keys(c)) need(CHECK_KEYS.has(k), `${where}.payload.checks has unexpected key`);
-  for (const k of CHECK_BOOL_KEYS) need(typeof c[k] === 'boolean', `${where}.payload.checks.${k} invalid`);
-  for (const k of ['kbf_verdict', 'assay_purity']) need(typeof c[k] === 'string' && ENUM_RE.test(c[k]), `${where}.payload.checks.${k} invalid`);
+  for (const k of REQUIRED_CHECK_BOOL_KEYS) need(typeof c[k] === 'boolean', `${where}.payload.checks.${k} invalid`);
+  for (const k of OPTIONAL_CHECK_BOOL_KEYS) {
+    if (c[k] !== undefined) need(typeof c[k] === 'boolean', `${where}.payload.checks.${k} invalid`);
+  }
+  need(typeof c.kbf_verdict === 'string' && ENUM_RE.test(c.kbf_verdict), `${where}.payload.checks.kbf_verdict invalid`);
+  if (c.assay_purity !== undefined) need(typeof c.assay_purity === 'string' && ENUM_RE.test(c.assay_purity), `${where}.payload.checks.assay_purity invalid`);
   guard(p, `${where}.payload`);
 }
 
@@ -374,7 +379,6 @@ export function receiptChips(payload) {
     { label: 'Stream Integrity', value: passFail(c.stream_integrity_passed), ok: c.stream_integrity_passed === true },
     { label: 'Tool Calls', value: passFail(c.tool_call_integrity_passed), ok: c.tool_call_integrity_passed === true },
     { label: 'Billing', value: passFail(c.completion_billing_passed), ok: c.completion_billing_passed === true },
-    { label: 'Assay', value: String(c.assay_purity || 'NOT_APPLICABLE').replace(/_/g, ' '), ok: c.assay_passed !== false },
   ];
   if (payload?.pool_label) chips.push({ label: 'Pool', value: payload.pool_label, ok: null });
   return chips;

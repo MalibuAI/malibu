@@ -283,7 +283,7 @@ test('model-health adds kbf_status and kbf_verify_url only when the feed loaded'
 test('presentation helpers render the issue chip set and deep links', async () => {
   const chips = receiptChips(payloadFor('x'));
   assert.deepEqual(chips.map((c) => `${c.label}: ${c.value}`), [
-    'KBF: SAME', 'Prompt Bloat: PASS', 'Stream Integrity: PASS', 'Tool Calls: PASS', 'Billing: PASS', 'Assay: PURE', 'Pool: Text Pool A',
+    'KBF: SAME', 'Prompt Bloat: PASS', 'Stream Integrity: PASS', 'Tool Calls: PASS', 'Billing: PASS', 'Pool: Text Pool A',
   ]);
   const pass = { issued_at: 1, payload: { expires_at: NOW + 1, verdict: 'PASS', checks: { kbf_passed: true } } };
   const fail = { issued_at: 2, payload: { expires_at: NOW + 1, verdict: 'FAIL', checks: { kbf_passed: false } } };
