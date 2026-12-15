@@ -1384,7 +1384,16 @@ export function formatPlanPillHtml(cmp) {
   return `<a class="pricing-plan-pill" href="/plans/">-${cmp.planDiscountPct}% on Plans${suffix}</a>`;
 }
 
-function renderDiscountBadgeHtml(cmp) {
+function renderDiscountBadgeHtml(cmp, { greenBadgeOnly = false, fallbackLabel = '' } = {}) {
+  if (greenBadgeOnly) {
+    if (cmp.discountPct > 0) {
+      return `<div class="pricing-discount-stack"><span class="pricing-discount-pill">-${cmp.discountPct}%</span></div>`;
+    }
+    if (fallbackLabel) {
+      return `<div class="pricing-discount-stack"><span class="pricing-neutral-pill">${escapeHtml(fallbackLabel)}</span></div>`;
+    }
+    return '<span class="pricing-price-muted">-</span>';
+  }
   if (cmp.discountPct > 0) {
     const planLink = cmp.planDiscountPct && cmp.planDiscountPct > cmp.discountPct
       ? formatPlanPillHtml(cmp)
@@ -1408,6 +1417,10 @@ function renderPricingRow(item, opts = {}) {
     includeConsoleAction = false,
     telemetryStrip = null,
     filterTags = '',
+    discountLabel = 'vs Reference',
+    greenBadgeOnly = false,
+    priceComparison = null,
+    fallbackDiscountLabel = '',
   } = opts;
 
   const pageHref = modelPageHref(item);
@@ -1420,12 +1433,12 @@ function renderPricingRow(item, opts = {}) {
   const priceAttr = Number.isFinite(outNum) ? outNum : 99999;
   const priceInAttr = Number.isFinite(inNum) ? inNum : 99999;
 
-  const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
+  const cmp = priceComparison || resolvePriceComparison(item.id, item.price, canonicalCatalogId);
   const showRef = cmp.discountPct > 0;
   const inputCell = formatPriceCell(item.price?.prompt, showRef ? cmp.officialPrompt : null);
   const outputCell = formatPriceCell(item.price?.completion, showRef ? cmp.officialCompletion : null, 'pricing-price-out');
   const cachedCell = formatPriceCell(item.price?.cached, showRef ? item.price?.originalCached : null);
-  const discountCell = renderDiscountBadgeHtml(cmp);
+  const discountCell = renderDiscountBadgeHtml(cmp, { greenBadgeOnly, fallbackLabel: fallbackDiscountLabel });
 
   const liveDot = item.status === 'live'
     ? '<span class="pricing-live-dot" title="Live now" aria-label="Live now"></span>'
@@ -1484,16 +1497,31 @@ function renderPricingRow(item, opts = {}) {
     + `</div>`
     + `</td>`
     + priceCellsHtml
-    + `<td class="pricing-cell-num pricing-cell-discount" data-label="vs Reference">${discountCell}</td>`
+    + `<td class="pricing-cell-num pricing-cell-discount" data-label="${escapeHtml(discountLabel)}">${discountCell}</td>`
     + trailingCapsHtml
     + `<td class="pricing-cell-action">${consoleLinkHtml}<a class="pricing-row-chevron" href="${escapeHtml(pageHref)}" aria-label="View ${escapeHtml(item.name)} details">›</a></td>`
     + `</tr>`;
 }
 
+function homeRecognizableRank(item) {
+  const hay = `${item?.id || ''} ${item?.name || ''}`.toLowerCase();
+  if (/(?:^|[\s/-])(openai|gpt|o[134])(?:\b|[-.])/.test(hay)) {
+    return (hay.includes('gpt-oss') || (item?.modality && item.modality !== 'text')) ? 0.5 : 0;
+  }
+  if (/(?:^|[\s/-])(anthropic|claude)(?:\b|[-.])/.test(hay)) return 1;
+  if (/(?:^|[\s/-])gemini(?:\b|[-.])/.test(hay)) return 2;
+  if (/(?:^|[\s/-])deepseek(?:\b|[-.])/.test(hay)) {
+    if (item?.tee || /-tee$/i.test(String(item?.id || ''))) return 3.75;
+    return item?.kind === 'uncensored' ? 3.5 : 3;
+  }
+  return 4;
+}
+
 export function renderHomeModelRows(routability, rateCard, routerStats = null, liveModels = null) {
   const allLive = buildUnifiedCatalog({ routability, routerStats, rateCard, liveModels, includeOffline: false });
   const hasPricedRows = allLive.some((it) => it.price != null || it.mediaStudio);
-  const rows = hasPricedRows ? allLive.filter((it) => it.price != null || it.mediaStudio) : allLive;
+  const rows = [...(hasPricedRows ? allLive.filter((it) => it.price != null || it.mediaStudio) : allLive)]
+    .sort((a, b) => homeRecognizableRank(a) - homeRecognizableRank(b));
   if (!rows.length) {
     return '<tr class="home-models-empty-row"><td colspan="6" class="home-models-empty-cell">No model is taking network requests at this moment. Inspect <a href="/models/">the full model catalog</a> or <a href="/network/">live network status</a>.</td></tr>';
   }
@@ -1510,6 +1538,10 @@ export function renderHomeModelRows(routability, rateCard, routerStats = null, l
       rowClass: 'pricing-row home-model-row',
       includeDetails: false,
       filterTags,
+      discountLabel: 'vs Official prices',
+      greenBadgeOnly: true,
+      priceComparison: cmp,
+      fallbackDiscountLabel: item.tee ? 'NVIDIA TEE' : (item.kind === 'uncensored' ? 'Uncensored' : 'Direct rate'),
     });
   }).join('');
 }

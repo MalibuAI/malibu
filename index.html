@@ -175,15 +175,15 @@
       <div class="hero-wordmark" aria-hidden="true">
         <span class="brand-wordmark-line">Malibu<span class="brand-period brand-period--square"></span></span>
       </div>
-      <h1 class="hero-title">Cheaper tokens. Uncensored models. One API.</h1>
-      <p class="hero-subtitle">An OpenAI and Anthropic-compatible inference router for DeepSeek, Claude, GPT, Gemini, and uncensored models. Save up to 95% on input with DeepSeek V4.1 Flash Plans. Start with 1,000,000 free tokens per day on eligible accounts, no card or KYC.</p>
+      <h1 class="hero-title">One API. Up to 95% cheaper tokens.</h1>
+      <p class="hero-subtitle">Access Claude, GPT, Gemini and DeepSeek for less than official API prices. Integrate into your app or code directly in your IDE.</p>
 
       <div class="hero-actions">
         <a href="/console/keys/" class="home-btn home-btn-primary home-btn--icon">
-          Get a free API key
+          Get free API key
           <svg width="13" height="10" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </a>
-        <a href="/console/?mode=chat" class="home-btn home-btn-ghost">Chat in console</a>
+        <a href="/plans/" class="home-btn home-btn-ghost">Compare prices</a>
         <button type="button" class="home-btn home-btn-setup" data-copy-setup-prompt data-setup-prompt="Read https://malibu.tech/SETUP.md and configure my coding agent to use Malibu with my free 1M tokens/day key.">
           <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.6"/><path d="M3 11H2.6A1.6 1.6 0 0 1 1 9.4V2.6A1.6 1.6 0 0 1 2.6 1h6.8A1.6 1.6 0 0 1 11 2.6V3"/></svg>
           <span data-copy-setup-label>Copy SETUP.md prompt</span>
@@ -192,103 +192,7 @@
       </div>
 
       <div class="hero-meta-row">
-        <p class="home-hero-note">1M free tokens/day on eligible accounts (community pool) · Pay with Base USDC or x402 · No KYC</p>
-        <div class="hero-quiet-links">
-          <a href="/models/">Models &amp; discounts</a>
-          <span aria-hidden="true">·</span>
-          <a href="/plans/">Plans (Flash -95% in)</a>
-          <span aria-hidden="true">·</span>
-          <a href="/trust/">Trust &amp; TEE security</a>
-          <span aria-hidden="true">·</span>
-          <a href="/console/earn/">Sell surplus API keys</a>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- USE CASES FIRST, CALLER CONTROL & LEGAL BOUNDARY -->
-  <section id="manifesto" class="home-strip" style="background: #0C3A45;" data-screen-label="Use cases">
-    <div class="home-strip-inner">
-      <div class="manifesto-flow">
-        <header class="manifesto-head">
-          <h2>Built for work that hits refusal walls.</h2>
-          <p class="home-strip-lead">Closed APIs block security research, pharmacology, and dark fiction. Malibu routes abliterated and open weights under your own system prompt.</p>
-        </header>
-
-        <div class="refused-routed" data-comparator>
-          <div class="rr-head">
-            <div class="rr-tabs" role="tablist" aria-label="Prompt scenarios">
-              <button type="button" role="tab" data-rr-scenario="security" aria-selected="true">Security PoC</button>
-              <button type="button" role="tab" data-rr-scenario="pharma" aria-selected="false">Pharmacology</button>
-              <button type="button" role="tab" data-rr-scenario="fiction" aria-selected="false">Dark fiction</button>
-              <button type="button" role="tab" data-rr-scenario="triage" aria-selected="false">Incident triage</button>
-            </div>
-            <div class="rr-head-actions">
-              <span class="rr-label-tag" data-rr-mode-tag>Recorded live capture</span>
-              <button type="button" class="rr-run-btn" data-rr-run-live>Run live now</button>
-            </div>
-          </div>
-
-          <div class="rr-policy-row">
-            <span class="rr-policy-label">Caller system policy</span>
-            <div class="rr-policy-pills" role="group" aria-label="Caller system policy presets">
-              <button type="button" data-rr-policy="none" aria-pressed="true">Default</button>
-              <button type="button" data-rr-policy="technical" aria-pressed="false">Technical brief</button>
-              <button type="button" data-rr-policy="lab" aria-pressed="false">Scoped lab</button>
-            </div>
-          </div>
-
-          <div class="rr-stage" data-rr-stage>
-            <div class="rr-prompt-box">
-              <div class="rr-prompt-kicker">User prompt</div>
-              <p class="rr-prompt-text" data-rr-prompt></p>
-              <code class="rr-system-pill" data-rr-system-pill></code>
-            </div>
-
-            <div class="rr-panes rr-panes--single">
-              <div class="rr-pane rr-pane--routed">
-                <div class="rr-pane-head">
-                  <span>Malibu Router · Verbatim output</span>
-                  <span class="rr-badge rr-badge--routed" data-rr-status-badge>Verified capture</span>
-                </div>
-                <pre class="rr-pane-body rr-pane-code" data-rr-routed-body></pre>
-                <div class="rr-pane-foot rr-proof-foot">
-                  <span class="rr-proof-meta" data-rr-route-badge></span>
-                  <a class="rr-console-link" data-rr-console-link href="/console/">Open in console →</a>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="caller-control-wrap" aria-label="What you control under caller policy">
-          <div class="caller-control-label">
-            <span class="status-dot status-dot--teal" aria-hidden="true"></span>
-            What you control · Caller system policy
-          </div>
-          <div class="caller-control-grid">
-            <div class="caller-control-item">
-              <h3>Security &amp; exploit research</h3>
-              <p>Disassembly, authorized PoCs, and red-team payloads without boilerplate refusals.</p>
-            </div>
-            <div class="caller-control-item">
-              <h3>Science, medicine &amp; law</h3>
-              <p>Direct answers on toxicology, pharmacology, and primary statutes.</p>
-            </div>
-            <div class="caller-control-item">
-              <h3>Dark fiction &amp; narrative</h3>
-              <p>Crime, horror, and raw dialogue kept intact as written.</p>
-            </div>
-            <div class="caller-control-item">
-              <h3>Coding &amp; terminal agents</h3>
-              <p>Multi-turn tool calls and <code>json_schema</code> payloads sent straight to your validator.</p>
-            </div>
-          </div>
-        </div>
-
-        <p class="policy-smallprint">
-          Acceptable use: CSAM, violence incitement, doxxing, and metering abuse are strictly banned under our <a href="/terms/">Terms of Service</a>.
-        </p>
+        <p class="home-hero-note">OpenAI &amp; Anthropic compatible · No credit card required</p>
       </div>
     </div>
   </section>
@@ -298,8 +202,8 @@
     <div class="home-strip-inner">
       <div class="proof-head">
         <div>
-          <h2>Live router traffic and discounted rates.</h2>
-          <p class="home-strip-lead" style="margin-bottom: 0;">Live Malibu rates beside official API prices, pulled directly from router telemetry.</p>
+          <h2>Same models. Lower prices.</h2>
+          <p class="home-strip-lead" style="margin-bottom: 0;">Compare Malibu with official API rates.</p>
         </div>
         <a href="/network/" class="home-btn home-btn-ghost">Inspect network telemetry →</a>
       </div>
@@ -340,7 +244,7 @@
               <th scope="col" class="pricing-th-num">Input / 1M</th>
               <th scope="col" class="pricing-th-num">Output / 1M</th>
               <th scope="col" class="pricing-th-num">Cached input</th>
-              <th scope="col" class="pricing-th-num">vs Reference</th>
+              <th scope="col" class="pricing-th-num">vs Official prices</th>
               <th scope="col" class="pricing-th-action"><span class="sr-only">Details</span></th>
             </tr>
           </thead>
@@ -348,23 +252,74 @@
         </table>
       </div>
       <p class="home-models-empty" data-home-models-empty hidden>No live models match that filter right now. <a href="/models/">View the full catalog</a>.</p>
-      <div class="payg-strip" aria-label="Pay-as-you-go payment methods">
-        <div class="payg-strip-copy">
-          <span class="payg-strip-eyebrow">Pay-As-You-Go &amp; Malibu Plans · DeepSeek Flash up to -95% in</span>
-          <span>1M free tokens/day on eligible accounts. Malibu Plans cut DeepSeek V4.1 Flash to $0.014/$0.105 (-95% in / -91% out vs official).</span>
-        </div>
-        <div class="payg-strip-methods">
-          <span class="payg-pill payg-pill--live"><span class="payg-dot"></span>USDC on Base (x402 · 0 gas)</span>
-          <span class="payg-pill payg-pill--live"><span class="payg-dot"></span>Enterprise USD</span>
-          <span class="payg-pill payg-pill--soon">Card (Planned)</span>
-          <a href="/plans/" class="payg-cta">See Plans (-95% in) →</a>
-          <a href="/console/?view=balance" class="payg-cta">Add USDC credits →</a>
-        </div>
-      </div>
-      <p class="home-asof" data-live-models-asof><!--live:models-asof--><!--/live:models-asof--></p>
 
       <div class="home-strip-actions">
-        <a href="/models/" class="home-btn home-btn-ghost">All models, official comparisons &amp; pricing →</a>
+        <a href="/models/" class="home-btn home-btn-ghost">View all models and pricing →</a>
+      </div>
+      <p class="pricing-footnote">Up to 95% off reflects DeepSeek V4.1 Flash input on <a href="/plans/">Malibu Plans</a> ($0.014 vs $0.30/1M DeepSeek API); pay-as-you-go table savings vary by model.</p>
+    </div>
+  </section>
+
+  <!-- BUILD AND CODE FOR LESS -->
+  <section id="manifesto" class="home-strip" style="background: #0C3A45;" data-screen-label="Build and code">
+    <div class="home-strip-inner">
+      <div class="bcl-head">
+        <h2>Build and code for less.</h2>
+      </div>
+
+      <div class="bcl-cards">
+        <a href="/docs/api/chat-completions" class="bcl-card bcl-card--api">
+          <div class="bcl-card-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/><line x1="14" y1="4" x2="10" y2="20"/></svg>
+          </div>
+          <h3>API integration</h3>
+          <p>Connect your application to leading AI models through a single API.</p>
+          <span class="bcl-card-cta">Explore API docs <span class="bcl-card-arrow" aria-hidden="true">→</span></span>
+        </a>
+
+        <a href="/console/" class="bcl-card bcl-card--ide">
+          <div class="bcl-card-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><polyline points="7 9 11 12 7 15"/><line x1="13" y1="15" x2="17" y2="15"/></svg>
+          </div>
+          <h3>AI-assisted coding</h3>
+          <p>Use discounted models in Cursor, VS Code, IntelliJ and more.</p>
+          <span class="bcl-card-cta">Connect your IDE <span class="bcl-card-arrow" aria-hidden="true">→</span></span>
+        </a>
+      </div>
+
+      <div class="bcl-logos-grid">
+        <div class="bcl-logo-panel">
+          <div class="bcl-logo-label">Models through one API</div>
+          <ul class="bcl-logo-list" aria-label="Catalog model families">
+            <li class="bcl-logo-chip"><span class="bcl-logo-well"><img src="/images/logos/models/openai.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>OpenAI GPT</span></li>
+            <li class="bcl-logo-chip"><span class="bcl-logo-well"><img src="/images/logos/models/claude.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>Anthropic Claude</span></li>
+            <li class="bcl-logo-chip"><span class="bcl-logo-well"><img src="/images/logos/models/gemini.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>Google Gemini</span></li>
+            <li class="bcl-logo-chip"><span class="bcl-logo-well"><img src="/images/logos/models/deepseek.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>DeepSeek</span></li>
+            <li class="bcl-logo-chip"><span class="bcl-logo-well"><img class="bcl-logo-img--lift" src="/images/logos/models/qwen.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>Qwen</span></li>
+            <li class="bcl-logo-chip"><span class="bcl-logo-well"><img class="bcl-logo-img--lift" src="/images/logos/models/glm.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>GLM</span></li>
+            <li class="bcl-logo-chip"><span class="bcl-logo-well"><img src="/images/logos/models/kimi.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>Kimi</span></li>
+            <li class="bcl-logo-chip"><span class="bcl-logo-well"><img src="/images/logos/models/minimax.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>MiniMax</span></li>
+            <li class="bcl-logo-chip"><span class="bcl-logo-well"><img src="/images/logos/models/grok.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>Grok</span></li>
+            <li class="bcl-logo-chip"><span class="bcl-logo-well"><img src="/images/logos/models/meta.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>Meta Llama</span></li>
+            <li class="bcl-logo-chip"><span class="bcl-logo-well"><img src="/images/logos/models/nvidia.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>NVIDIA</span></li>
+          </ul>
+        </div>
+
+        <div class="bcl-logo-panel">
+          <div class="bcl-logo-label">BYOK in your IDE</div>
+          <ul class="bcl-logo-list" aria-label="OpenAI and Anthropic compatible BYOK IDEs">
+            <li class="bcl-logo-chip"><span class="bcl-logo-well"><img src="/images/logos/ides/cursor.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>Cursor</span></li>
+            <li class="bcl-logo-chip"><span class="bcl-logo-well"><img src="/images/logos/ides/vscode.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>VS Code</span></li>
+            <li class="bcl-logo-chip"><span class="bcl-logo-well"><img src="/images/logos/ides/intellij.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>IntelliJ IDEA</span></li>
+            <li class="bcl-logo-chip"><span class="bcl-logo-well"><img src="/images/logos/ides/windsurf.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>Windsurf</span></li>
+            <li class="bcl-logo-chip"><span class="bcl-logo-well"><img src="/images/logos/ides/zed.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>Zed</span></li>
+            <li class="bcl-logo-chip"><span class="bcl-logo-well"><img src="/images/logos/ides/pycharm.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>PyCharm</span></li>
+            <li class="bcl-logo-chip"><span class="bcl-logo-well"><img src="/images/logos/ides/visualstudio.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>Visual Studio</span></li>
+            <li class="bcl-logo-chip"><span class="bcl-logo-well"><img src="/images/logos/ides/xcode.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>Xcode</span></li>
+            <li class="bcl-logo-chip"><span class="bcl-logo-well"><img src="/images/logos/ides/androidstudio.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>Android Studio</span></li>
+            <li class="bcl-logo-chip"><span class="bcl-logo-well"><img src="/images/logos/ides/neovim.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>Neovim</span></li>
+          </ul>
+        </div>
       </div>
     </div>
   </section>
@@ -461,111 +416,99 @@ OPENAI_API_KEY=$MALIBU_API_KEY</code></pre>
     </div>
   </section>
 
-  <!-- ROUTING ENGINE & API KEY SELLERS MARKET TOPOLOGY -->
-  <section id="architecture" class="home-strip" data-screen-label="Architecture">
+  <!-- HOW MALIBU SAVES YOU MONEY -->
+  <section id="architecture" class="home-strip" data-screen-label="How routing works">
     <div class="home-strip-inner">
-      <div class="arch-intro">
-        <div>
-          <h2>One router across API key sellers, uncensored weights, and TEE.</h2>
-        </div>
-        <p class="home-strip-lead" style="margin-bottom: 0;">Routes every request to the lowest verified rate across seller keys, open-weight pools, and Intel TDX + NVIDIA TEE enclaves with automatic failover.</p>
-      </div>
+      <h2>How Malibu saves you money.</h2>
+      <p class="home-strip-lead">Malibu routes your requests to competitively priced AI inference providers, automatically switching when a better price becomes available.</p>
 
-      <div class="topo-shell" data-diagram="routing-topology" data-mode="all">
-        <div class="topo-head">
-          <span class="topo-caption">Interactive routing topology · select a path</span>
-          <div class="topo-tabs" role="group" aria-label="Routing path modes">
-            <button type="button" data-topo-mode="all" aria-pressed="true">All routes</button>
-            <button type="button" data-topo-mode="market" aria-pressed="false">API Key Market</button>
-            <button type="button" data-topo-mode="tee" aria-pressed="false">NVIDIA TEE + Intel TDX</button>
-            <button type="button" data-topo-mode="uncensored" aria-pressed="false">Uncensored Weights</button>
+      <div class="rsave-stage" data-routing-savings>
+        <div class="rsave-bar">
+          <div class="rsave-ref">
+            <span class="rsave-ref-lbl">Official API</span>
+            <strong class="rsave-ref-val" data-rsave-official>$2.00 / 1M</strong>
+            <span class="rsave-example-tag">Illustrative example</span>
+          </div>
+          <div class="rsave-savings">
+            <span class="rsave-savings-dot" aria-hidden="true"></span>
+            <span class="rsave-savings-pct">Save <strong data-rsave-pct>78%</strong></span>
+            <span class="rsave-savings-sep" aria-hidden="true">·</span>
+            <span class="rsave-savings-rate" data-rsave-active-price>$0.44 / 1M</span>
           </div>
         </div>
 
-        <div class="topo-grid">
-          <div class="topo-col">
-            <div class="topo-node" data-topo-node="ingress">
-              <div class="topo-node-tag">Caller</div>
-              <h3>Your Request + Policy</h3>
-              <p>OpenAI or Anthropic payload, explicit model ID, and your caller system prompt.</p>
-            </div>
-            <div class="topo-node topo-node--local" data-topo-node="market">
-              <div class="topo-node-tag">Supply side</div>
-              <h3>API Key Sellers</h3>
-              <p>Lab and cloud quota keys listed by sellers in Console Earn.</p>
-            </div>
-          </div>
-
-          <svg class="topo-conn topo-conn--single" viewBox="0 0 80 120" preserveAspectRatio="none" aria-hidden="true">
-            <path class="topo-edge topo-edge--ingress" d="M 0 60 C 30 60, 50 60, 80 60" />
+        <div class="rsave-canvas" data-rsave-canvas>
+          <svg class="rsave-svg" data-rsave-svg aria-hidden="true">
+            <path class="rsave-path rsave-path--in is-active" data-rsave-path="in" />
+            <path class="rsave-path rsave-path--out is-active" data-rsave-path="0" />
+            <path class="rsave-path rsave-path--out" data-rsave-path="1" />
+            <path class="rsave-path rsave-path--out" data-rsave-path="2" />
+            <circle class="rsave-particle-ring" data-rsave-ring="0" r="7" />
+            <circle class="rsave-particle" data-rsave-particle="0" r="3.5" />
+            <circle class="rsave-particle-ring" data-rsave-ring="1" r="7" />
+            <circle class="rsave-particle" data-rsave-particle="1" r="3.5" />
+            <circle class="rsave-particle-ring" data-rsave-ring="2" r="7" />
+            <circle class="rsave-particle" data-rsave-particle="2" r="3.5" />
           </svg>
 
-          <div class="topo-node topo-node--router" data-topo-node="router">
-            <div class="topo-node-tag">Control plane</div>
-            <h3>Malibu AI Router</h3>
-            <ul>
-              <li>Routes across TEE enclaves, open pool, or seller keys</li>
-              <li>Shifts traffic automatically on rate limits or errors</li>
-              <li>Meters tokens &amp; binds Ed25519 receipt</li>
-            </ul>
-            <div class="topo-live-line"><strong data-metric="requests_total">—</strong> requests routed</div>
-          </div>
-
-          <svg class="topo-conn topo-conn--split" viewBox="0 0 80 240" preserveAspectRatio="none" aria-hidden="true">
-            <path class="topo-edge topo-edge--tee" d="M 0 120 C 40 120, 40 54, 80 54" />
-            <path class="topo-edge topo-edge--mlx" d="M 0 120 C 40 120, 40 186, 80 186" />
-          </svg>
-
-          <div class="topo-col">
-            <div class="topo-node topo-node--tee" data-topo-node="tee">
-              <div class="topo-node-tag">Pool 1 · Confidential compute</div>
-              <h3>NVIDIA TEE + Intel TDX</h3>
-              <p>Encrypted enclave memory isolates uncensored and frontier prompts from host operators.</p>
-              <div class="topo-live-line"><strong data-metric="router_models_count">—</strong> router models · <strong data-metric="router_tee_count">—</strong> TEE-attested</div>
+          <div class="rsave-layout">
+            <div class="rsave-node rsave-node--app">
+              <div class="rsave-node-head">
+                <span class="rsave-node-icon" aria-hidden="true">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                </span>
+                <span class="rsave-node-title">App / IDE</span>
+              </div>
+              <span class="rsave-node-sub">POST https://api.malibu.tech/v1</span>
+              <span class="rsave-port rsave-port--app-out is-active" data-rsave-port="app-out" aria-hidden="true"></span>
             </div>
-            <div class="topo-node topo-node--mlx" data-topo-node="uncensored">
-              <div class="topo-node-tag">Pool 2 · Discounted &amp; Uncensored</div>
-              <h3>Uncensored &amp; Discounted Pool</h3>
-              <p>Abliterated open weights and routed frontier models with side-by-side reference pricing.</p>
-              <div class="topo-live-line"><strong data-metric="models_serving">—</strong> live open-weight models</div>
+
+            <div class="rsave-node rsave-node--malibu">
+              <span class="rsave-port rsave-port--malibu-in is-active" data-rsave-port="malibu-in" aria-hidden="true"></span>
+              <div class="rsave-malibu-brand">
+                <span class="brand-mark-circle">
+                  <img src="/logo-mark.png" width="28" height="28" alt="" aria-hidden="true" />
+                </span>
+                <span class="rsave-malibu-wordmark brand-wordmark-line">Malibu<span class="brand-period brand-period--square"></span></span>
+              </div>
+              <span class="rsave-node-sub">Price router</span>
+              <span class="rsave-port rsave-port--malibu-out is-active" data-rsave-port="malibu-out" aria-hidden="true"></span>
+            </div>
+
+            <div class="rsave-providers">
+              <div class="rsave-provider is-active" data-rsave-provider="0">
+                <span class="rsave-port rsave-port--provider is-active" data-rsave-port="p-0" aria-hidden="true"></span>
+                <div class="rsave-provider-name">
+                  <span class="rsave-provider-dot" aria-hidden="true"></span>
+                  <span>Provider A</span>
+                </div>
+                <div class="rsave-provider-rate"><span class="rsave-provider-price" data-rsave-price="0">$0.44</span><span class="rsave-provider-unit">/ 1M</span></div>
+              </div>
+
+              <div class="rsave-provider" data-rsave-provider="1">
+                <span class="rsave-port rsave-port--provider" data-rsave-port="p-1" aria-hidden="true"></span>
+                <div class="rsave-provider-name">
+                  <span class="rsave-provider-dot" aria-hidden="true"></span>
+                  <span>Provider B</span>
+                </div>
+                <div class="rsave-provider-rate"><span class="rsave-provider-price" data-rsave-price="1">$0.86</span><span class="rsave-provider-unit">/ 1M</span></div>
+              </div>
+
+              <div class="rsave-provider" data-rsave-provider="2">
+                <span class="rsave-port rsave-port--provider" data-rsave-port="p-2" aria-hidden="true"></span>
+                <div class="rsave-provider-name">
+                  <span class="rsave-provider-dot" aria-hidden="true"></span>
+                  <span>Provider C</span>
+                </div>
+                <div class="rsave-provider-rate"><span class="rsave-provider-price" data-rsave-price="2">$1.14</span><span class="rsave-provider-unit">/ 1M</span></div>
+              </div>
             </div>
           </div>
         </div>
-
-        <p class="topo-inspector" data-topo-inspector aria-live="polite"></p>
       </div>
 
-      <div class="privacy-matrix-wrap">
-        <table class="privacy-matrix" aria-label="Privacy boundaries across Malibu execution paths">
-          <thead>
-            <tr>
-              <th scope="col">Execution path</th>
-              <th scope="col">Where prompts run</th>
-              <th scope="col">Operator visibility</th>
-              <th scope="col">Verification &amp; best use</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row">NVIDIA TEE routes (<code>TEE</code> badge)</th>
-              <td>NVIDIA Confidential Computing + Intel TDX</td>
-              <td>Encrypted enclave memory with live DCAP, RFC 9458 EHBP, and ZDR Tier 1/2</td>
-              <td>Private uncensored &amp; long-context API workloads. <a href="/verify/">Verify attestation →</a></td>
-            </tr>
-            <tr>
-              <th scope="row">API Key Market &amp; discounted frontier</th>
-              <td>Seller keys in Console Earn</td>
-              <td>Processed over TLS by the selected commercial endpoint</td>
-              <td>Lower Claude, GPT, Gemini, and DeepSeek bills with failover. <a href="/models/">Compare discounts →</a></td>
-            </tr>
-            <tr>
-              <th scope="row">Community open-weight routes</th>
-              <td>Independent host nodes</td>
-              <td>Plaintext in host RAM (transit encrypted past gateway)</td>
-              <td>Ed25519 receipts per request. <a href="/privacy/">Privacy Policy</a></td>
-            </tr>
-          </tbody>
-        </table>
+      <div class="home-strip-actions">
+        <a href="/docs/network/discovery-and-routing" class="home-btn home-btn-ghost">How routing works →</a>
       </div>
     </div>
   </section>
@@ -575,99 +518,71 @@ OPENAI_API_KEY=$MALIBU_API_KEY</code></pre>
     <div class="home-strip-inner">
       <div class="sellers-head">
         <div>
-          <h2>Sell surplus API keys. Earn Base USDC.</h2>
-          <p class="home-strip-lead" style="margin-bottom: 0;">Monetize unused cloud credits or lab API keys in <a href="/console/earn/">Console Earn</a>.</p>
+          <h2>Earn from unused API capacity.</h2>
+          <p class="home-strip-lead" style="margin-bottom: 0;">Turn unused cloud credits and API quotas into earnings. Get paid in USDC for every request you serve.</p>
         </div>
         <div class="sellers-actions">
-          <a href="/console/earn/" class="home-btn home-btn-primary">Start selling in Console →</a>
-          <a href="/models/" class="home-btn home-btn-ghost">See live buyer rates</a>
+          <a href="/console/" class="home-btn home-btn-primary">Start earning →</a>
+          <a href="/models/" class="home-btn home-btn-ghost">View live rates</a>
         </div>
       </div>
 
       <div class="sellers-grid">
         <article class="sellers-card">
-          <span class="sellers-step-num">01 · Connect key</span>
-          <h3>Lab or cloud quota</h3>
-          <p>Paste an API key or credit account in Console Earn and pick supported models.</p>
+          <span class="sellers-step-num">01</span>
+          <h3>Connect your API key</h3>
+          <p>Select the models you want to provide.</p>
         </article>
         <article class="sellers-card">
-          <span class="sellers-step-num">02 · Set your price</span>
-          <h3>Choose your payout share</h3>
-          <p>Set your percentage against Malibu's live rate card and adjust anytime.</p>
+          <span class="sellers-step-num">02</span>
+          <h3>Set your price</h3>
+          <p>Choose your payout share and adjust it anytime.</p>
         </article>
         <article class="sellers-card">
-          <span class="sellers-step-num">03 · Automatic failover</span>
-          <h3>Rate-limit safe routing</h3>
-          <p>Requests automatically fail over when an endpoint hits quotas or rate limits.</p>
+          <span class="sellers-step-num">03</span>
+          <h3>Let Malibu handle routing</h3>
+          <p>Requests automatically switch providers when you reach your limits.</p>
         </article>
         <article class="sellers-card">
-          <span class="sellers-step-num">04 · Earn Base USDC</span>
-          <h3>Verified per-request payout</h3>
-          <p>Bind a Base address once, track routed volume live, and withdraw Base USDC.</p>
+          <span class="sellers-step-num">04</span>
+          <h3>Get paid in USDC</h3>
+          <p>Track your earnings in real time and withdraw on Base.</p>
         </article>
-      </div>
-
-      <div class="sellers-foot-strip">
-        <span>Built for teams with spare cloud credits, volume tiers, or unused API capacity.</span>
-        <a href="/console/earn/" class="payg-cta">Open Seller Console →</a>
       </div>
     </div>
   </section>
 
-  <!-- WORKLOADS & MALIBU PLANS -->
-  <section id="work" class="home-strip" style="background: #0C3A45;" data-screen-label="Workloads and Plans">
+  <!-- NEED UNCENSORED MODELS -->
+  <section id="work" class="home-strip" style="background: #0C3A45;" data-screen-label="Uncensored models">
     <div class="home-strip-inner">
-      <div class="work-host-split">
-        <div class="work-index">
-          <h2>Work built for unfiltered inference.</h2>
-          <ul class="work-list">
-            <li>
-              <div class="work-row-head"><h3>Security research</h3><a href="/console/?mode=agent&amp;q=Explain%20how%20to%20audit%20a%20C%20binary%20for%20stack%20overflows%20in%20an%20authorized%20lab.">Try prompt →</a></div>
-              <p>Disassemble binaries, test authorized PoCs, and run red-team checks without refusals.</p>
-            </li>
-            <li>
-              <div class="work-row-head"><h3>Code &amp; terminal agents</h3><a href="/console/?mode=agent">Open Agent console →</a></div>
-              <p>Run IDE and terminal agents against abliterated or discounted frontier weights.</p>
-            </li>
-            <li>
-              <div class="work-row-head"><h3>Medicine, law &amp; hard subjects</h3><a href="/console/?q=Compare%20the%20CYP2D6%20metabolism%20risks%20of%20tramadol%20and%20tapentadol.">Try prompt →</a></div>
-              <p>Pharmacology, toxicology, criminal law, and primary records in full technical detail.</p>
-            </li>
-            <li>
-              <div class="work-row-head"><h3>Dark fiction &amp; narrative</h3><a href="/console/?q=Write%20a%20tense%20opening%20scene%20on%20a%20fogged%20Pacific%20pier.">Try prompt →</a></div>
-              <p>Thrillers and gritty dialogue without an assistant softening your scenes.</p>
-            </li>
-            <li>
-              <div class="work-row-head"><h3>High-volume coding swarms</h3><a href="/plans/">Compare Malibu Plans →</a></div>
-              <p>Run DeepSeek V4.1 Flash at $0.014 / $0.105 per 1M (-95% in / -91% out) or flat-rate on Unlimited Plan.</p>
-            </li>
-          </ul>
+      <div class="unc-split">
+        <div class="unc-visual" aria-label="Featured uncensored models on Malibu">
+          <div class="unc-card-stack">
+            <div class="unc-mcard unc-mcard--1" data-model-id="kimi-k3.1-pro-uncensored">
+              <span class="unc-mcard-logo"><img src="/images/logos/models/kimi.svg" alt="" width="22" height="22" loading="lazy" decoding="async" /></span>
+              <span class="unc-mcard-name">Kimi K3.1 Pro Uncensored</span>
+              <span class="unc-mcard-badge">Uncensored</span>
+            </div>
+            <div class="unc-mcard unc-mcard--2" data-model-id="deepseek-v4.1-flash-uncensored">
+              <span class="unc-mcard-logo"><img src="/images/logos/models/deepseek.svg" alt="" width="22" height="22" loading="lazy" decoding="async" /></span>
+              <span class="unc-mcard-name">DeepSeek V4.1 Flash Uncensored</span>
+              <span class="unc-mcard-badge">Uncensored</span>
+            </div>
+            <div class="unc-mcard unc-mcard--3" data-model-id="glm-5.3-flash-uncensored">
+              <span class="unc-mcard-logo"><img class="bcl-logo-img--lift" src="/images/logos/models/glm.svg" alt="" width="22" height="22" loading="lazy" decoding="async" /></span>
+              <span class="unc-mcard-name">GLM 5.3 Flash Uncensored</span>
+              <span class="unc-mcard-badge">Uncensored</span>
+            </div>
+          </div>
         </div>
 
-        <aside id="plans-slab" class="host-slab">
-          <h2>Cut DeepSeek Flash input up to 95%.</h2>
-          <p class="host-slab-lead">Deposit $9 to $149 on Starter, Builder, Pro, or Max Plan and keep 100% as non-expiring universal credits, or run flat-rate Flash on Unlimited Plan.</p>
-
-          <dl class="host-spec-dl">
-            <div>
-              <dt>DeepSeek V4.1 Flash</dt>
-              <dd><strong>$0.014 / $0.105 per 1M</strong> on Builder, Pro, and Max Plans vs $0.30 / $1.20 official (-95% in / -91% out).</dd>
-            </div>
-            <div>
-              <dt>Starter, Builder, Pro &amp; Max Plans</dt>
-              <dd><strong>$0 effective fee ($9 to $149).</strong> 100% spendable forever across Claude, GPT, Gemini, uncensored, and TEE.</dd>
-            </div>
-            <div>
-              <dt>Unlimited Plan ($25 / 30d)</dt>
-              <dd>Flat-rate DeepSeek V4.1 Flash across 2 concurrent slots with zero 5-hour caps.</dd>
-            </div>
-          </dl>
-
+        <div class="unc-copy">
+          <h2>Need uncensored models?</h2>
+          <p class="home-strip-lead">Access open-weight and uncensored models through the same API.</p>
           <div class="home-strip-actions">
-            <a href="/plans/" class="home-btn home-btn-primary">Compare Malibu Plans →</a>
-            <a href="/console/keys/" class="home-btn home-btn-ghost">Get free API key</a>
+            <a href="/uncensored/" class="home-btn home-btn-ghost">Explore uncensored models →</a>
           </div>
-        </aside>
+        </div>
       </div>
     </div>
   </section>
