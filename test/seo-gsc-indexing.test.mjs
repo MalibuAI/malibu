@@ -281,6 +281,7 @@ test('selectSeoModels, renderModelPageHtml, renderModelMarkdown, and renderLlmsF
   assert.match(imageHtml, /Exact prices/);
   assert.match(imageHtml, /\$0\.02/);
   assert.match(imageHtml, /"@type": "FAQPage"/);
+  assert.match(imageHtml, /"name": "GPT Image 2 · Image API \\u0026 Pricing"/);
   const imageBody = imageHtml.split('<div data-model-detail-root')[1]?.split('</main>')[0] || '';
   assert.doesNotMatch(imageBody, /per 1M|tokens|\u2014|Wholesale Pass|streamvc|MacProvider/i);
 
@@ -308,7 +309,7 @@ test('selectSeoModels, renderModelPageHtml, renderModelMarkdown, and renderLlmsF
   assert.doesNotMatch(llms, /offline-media/);
 });
 
-test('trust and verify pages omit section-grain for strict img-src CSP and indexnow workflow is configured', async () => {
+test('trust and verify pages both omit section-grain for strict img-src CSP and indexnow workflow awaits deploy', async () => {
   for (const page of ['trust', 'verify']) {
     const html = readFileSync(join(ROOT, page, 'index.html'), 'utf8');
     assert.doesNotMatch(html, /section-grain/, `${page}/index.html must not embed data-URI grain overlay under img-src 'self'`);
@@ -316,6 +317,8 @@ test('trust and verify pages omit section-grain for strict img-src CSP and index
 
   const wf = readFileSync(join(ROOT, '.github', 'workflows', 'indexnow.yml'), 'utf8');
   assert.match(wf, /contents:\s*read/);
+  assert.match(wf, /deployments:\s*read/);
+  assert.match(wf, /environment=Production/);
   assert.match(wf, /node scripts\/submit-indexnow\.mjs --from-sitemap/);
 
   await assert.rejects(

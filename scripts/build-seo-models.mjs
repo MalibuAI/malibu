@@ -628,7 +628,7 @@ export function renderModelPageHtml(shellHtml, item, allItems) {
   const webPageSchema = {
     '@context': 'https://schema.org',
     '@type': 'WebPage',
-    name: `${item.name} ${item.mediaStudio ? suffix : 'Pricing & API'}`,
+    name: `${item.name} · ${item.mediaStudio ? suffix : 'Pricing & API'}`,
     url: item.canonicalUrl,
     description,
     isPartOf: { '@type': 'WebSite', name: 'Malibu', url: `${SITE}/` },

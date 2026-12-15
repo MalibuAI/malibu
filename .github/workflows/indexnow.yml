@@ -33,6 +33,7 @@ on:
 
 permissions:
   contents: read
+  deployments: read
 
 concurrency:
   group: indexnow-submit
@@ -48,8 +49,41 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
-      - name: Wait for Vercel deployment after push to main
+      - name: Wait for Vercel Production deployment of this commit
         if: github.event_name == 'push'
-        run: sleep 120
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          for i in $(seq 1 40); do
+            dep_id=$(gh api "repos/${REPO}/deployments?sha=${SHA}&environment=Production&per_page=1" --jq '.[0].id // empty')
+            if [ -z "$dep_id" ]; then
+              if [ "$i" -ge 8 ]; then
+                echo "::warning::No Vercel Production deployment found for ${SHA}; proceeding cautiously."
+                exit 0
+              fi
+              sleep 15
+              continue
+            fi
+            state=$(gh api "repos/${REPO}/deployments/${dep_id}/statuses?per_page=1" --jq '.[0].state // empty')
+            echo "Attempt ${i}: Vercel Production deployment ${dep_id} state=${state:-pending}"
+            case "$state" in
+              success)
+                exit 0
+                ;;
+              inactive)
+                echo "Deployment ${dep_id} marked inactive (skipped by Vercel build filter)."
+                exit 0
+                ;;
+              failure|error)
+                echo "::error::Vercel Production deployment ${dep_id} ended with state=${state}."
+                exit 1
+                ;;
+            esac
+            sleep 15
+          done
+          echo "::error::Timed out waiting for Vercel Production deployment of ${SHA} to succeed."
+          exit 1
       - name: Submit live sitemap URLs to IndexNow
         run: node scripts/submit-indexnow.mjs --from-sitemap
