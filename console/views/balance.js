@@ -869,7 +869,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         ? 'Active'
         : lowerTier
           ? 'Included'
-          : (tier.badge || tier.rateTierLabel);
+          : (tier.badge || String(tier.rateTierLabel || '').replace('Wholesale ', ''));
       const highlightBadge = current || (!lowerTier && tier.badge === 'Most Popular');
       const ctaLabel = current
         ? 'Active'

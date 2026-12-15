@@ -481,12 +481,13 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
       <div class="pass-tier-rate">${escapeBalanceHtml(formatFlashTierSummary(t.rateTier))}</div>
       <div class="pass-tier-desc">$${escapeBalanceHtml(t.creditsUsd)} kept forever as credits</div>
     </div>`).join('');
+  const fairUseM = Math.round(UNLIMITED_PLAN.fairUseUnitsPerPeriod / 1_000_000);
   const unlimitedCard = `<div class="pass-unlimited-card" style="margin-top:12px;">
       <div class="pass-unlimited-top">
         <div>
           <div class="pass-unlimited-kicker">Flat-rate subscription fee · Consumed (not credits)</div>
-          <div class="pass-unlimited-title-row"><strong>${escapeBalanceHtml(UNLIMITED_PLAN.name)}</strong><span class="badge pro">Beta open · 50 max</span></div>
-          <p class="pass-unlimited-sub">Flat-rate <strong>${escapeBalanceHtml(UNLIMITED_PLAN.modelName)}</strong> across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent coding-agent slots (~4.5B to 6.8B+ coding tokens / 30d, 250M fair-use units). Excludes <code>-1214</code>, <code>-uncensored</code>, <code>-tee</code>, and <code>:fast</code>.</p>
+          <div class="pass-unlimited-title-row"><strong>${escapeBalanceHtml(UNLIMITED_PLAN.name)}</strong><span class="badge pro">Beta open · ${escapeBalanceHtml(UNLIMITED_PLAN.betaCap)} max</span></div>
+          <p class="pass-unlimited-sub">Flat-rate <strong>${escapeBalanceHtml(UNLIMITED_PLAN.modelName)}</strong> across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent coding-agent slots (~4.5B to 6.8B+ coding tokens / ${UNLIMITED_PLAN.durationDays}d, ${escapeBalanceHtml(fairUseM)}M fair-use units). Excludes <code>-1214</code>, <code>-uncensored</code>, <code>-tee</code>, and <code>:fast</code>.</p>
         </div>
         <div class="pass-unlimited-action">
           <div class="pass-unlimited-price">$${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)}<span> / ${UNLIMITED_PLAN.durationDays}d</span></div>
@@ -672,9 +673,10 @@ export function resolvePlanShortfallRailActions({ shortfallUsd = 0, balance = nu
   const stripe = stripeMeta || getStripeCardMeta(balance);
   const prefill = resolvePlanDepositPrefill({ shortfallUsd: rawShortfall, stripeMeta: stripe });
   const railsList = Array.isArray(balance?.deposit_rails) ? balance.deposit_rails : null;
+  const stripeEnabled = stripe.enabled && (!railsList || railsList.includes(DEPOSIT_RAIL_STRIPE));
   const baseEnabled = !railsList || railsList.includes(DEPOSIT_RAIL_BASE);
   const actions = [];
-  if (stripe.enabled) {
+  if (stripeEnabled) {
     const stripeAmt = Number(prefill.stripeAmount || prefill.depositAmount || rawShortfall);
     actions.push({
       rail: DEPOSIT_RAIL_STRIPE,

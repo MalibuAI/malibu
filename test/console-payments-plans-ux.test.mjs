@@ -64,11 +64,55 @@ test('resolvePlanShortfallRailActions exposes direct rail CTAs, gates disabled r
   assert.deepEqual(
     resolvePlanShortfallRailActions({
       shortfallUsd: 19,
+      balance: { deposit_rails: [DEPOSIT_RAIL_BASE] },
+      stripeMeta: { enabled: true, minTopupUsd: 10, maxTopupUsd: 500 },
+    }).map((a) => a.rail),
+    [DEPOSIT_RAIL_BASE],
+  );
+
+  assert.deepEqual(
+    resolvePlanShortfallRailActions({
+      shortfallUsd: 19,
       balance: { deposit_rails: [] },
     }),
     [],
   );
   assert.deepEqual(resolvePlanShortfallRailActions({ shortfallUsd: 0 }), []);
+});
+
+test('Stripe Checkout pending plan persists across redirect and clears cleanly on cancel', async () => {
+  const bal = read('console/views/balance.js');
+  assert.match(bal, /const fromStorage = takePendingPlan\(\);\s*const fromUrl = parsePlanParam\(window\.location\.search\);\s*return fromUrl \|\| fromStorage;/);
+  assert.match(bal, /savePendingPlan\(planToKeep\)/);
+  assert.match(bal, /else if \(stripeReturn === 'cancel'\)\s*\{\s*clearRequestedPlan\(\);/);
+
+  const memStore = new Map();
+  const prevStorage = globalThis.sessionStorage;
+  const prevLocation = globalThis.location;
+  globalThis.sessionStorage = {
+    getItem: (k) => memStore.get(k) ?? null,
+    setItem: (k, v) => memStore.set(k, v),
+    removeItem: (k) => memStore.delete(k),
+  };
+  globalThis.location = { origin: 'https://malibu.tech', search: '' };
+  try {
+    const { savePendingPlan, takePendingPlan, clearPendingPlan } = await import(
+      `data:text/javascript,${encodeURIComponent(read('console/auth.js'))}`
+    );
+    savePendingPlan('builder');
+    assert.equal(takePendingPlan(), 'builder');
+    assert.equal(takePendingPlan(), '');
+    savePendingPlan('builder');
+    clearPendingPlan();
+    assert.equal(takePendingPlan(), '');
+  } finally {
+    Object.defineProperty(globalThis, 'sessionStorage', {
+      configurable: true,
+      writable: true,
+      value: prevStorage,
+    });
+    globalThis.location = prevLocation;
+  }
 });
 
 test('renderSignedOutHtml and renderPlanIncludedRowsHtml present clear units, all rails, Unlimited Plan, and exclusions', () => {
@@ -87,6 +131,7 @@ test('renderSignedOutHtml and renderPlanIncludedRowsHtml present clear units, al
   assert.match(defaultHtml, /Unlimited Plan/);
   assert.match(defaultHtml, /4\.5B to 6\.8B\+ coding tokens/);
   assert.equal(/[—–]/.test(defaultHtml), false);
+  assert.equal(/\bWholesale\b/i.test(defaultHtml), false);
 
   const unlimitedHtml = renderSignedOutHtml('unlimited');
   assert.match(unlimitedHtml, /4\.5B to 6\.8B\+ coding tokens/);
@@ -96,6 +141,7 @@ test('renderSignedOutHtml and renderPlanIncludedRowsHtml present clear units, al
   assert.match(unlimitedHtml, /:fast/);
   assert.equal(unlimitedHtml.includes('non-expiring universal credits'), false);
   assert.equal(/[—–]/.test(unlimitedHtml), false);
+  assert.equal(/\bWholesale\b/i.test(unlimitedHtml), false);
 });
 
 test('Console Plans & Billing, Affiliates, Limits, Keys, and /plans/ uphold UX/leak/copy invariants', () => {
@@ -104,6 +150,7 @@ test('Console Plans & Billing, Affiliates, Limits, Keys, and /plans/ uphold UX/l
   assert.match(bal, /removeEventListener\('click', onSignedOutClick\)/);
   assert.match(bal, /removeEventListener\('click', onRootClick\)/);
   assert.match(bal, /navigate\?\.\(keepPlanView \? 'balance' : 'keys'\)/);
+  assert.match(bal, /tier\.badge \|\| String\(tier\.rateTierLabel \|\| ''\)\.replace\('Wholesale ', ''\)/);
   assert.match(bal, /data-pass-confirm-pay-actions/);
   assert.match(bal, /data-pass-pay-rail/);
   assert.match(bal, /data-retry-balance/);
