@@ -37,7 +37,7 @@ import {
   submitFlopClaim,
   submitFlopOptOut,
 } from './network-flop.mjs';
-import { mergeRouterStats } from './network-router.mjs';
+import { countLiveModels, mergeRouterStats } from './network-router.mjs';
 
 const STATS_BASE = (import.meta.env.VITE_MACPROVIDER_STATS_BASE_URL || '').replace(/\/+$/, '');
 const OVERVIEW_URL = STATS_BASE + '/v1/stats/overview';
@@ -219,13 +219,15 @@ function paintOverview(data) {
       : 'Live router velocity';
   }
 
-  const macModelsCount = latestHealth?.models?.length ?? Number(n.models_serving || 0);
-  const routerModelsCount = Array.isArray(router.models) ? router.models.length : 0;
-  const totalModels = Number(n.models_total_count || (macModelsCount + routerModelsCount));
+  const { total: totalModels } = countLiveModels({
+    overviewNetwork: n,
+    router,
+    healthModels: latestHealth?.models,
+  });
   paintMetric('models_total_count', totalModels > 0 ? nfmt(totalModels) : '—');
   const splitSub = document.querySelector('[data-metric="models_split_sub"]');
-  if (splitSub && (macModelsCount > 0 || routerModelsCount > 0)) {
-    splitSub.textContent = nfmt(macModelsCount) + ' Apple Silicon · ' + nfmt(routerModelsCount) + ' Malibu Router';
+  if (splitSub && totalModels > 0) {
+    splitSub.textContent = 'Up to 95% off on Plans · 1M/day free';
   }
 
   paintMetric('tokens_in_total', nfmt(n.tokens_in_total));
@@ -748,13 +750,15 @@ function renderPoolCapacity() {
       : '';
   }
 
-  const macCount = macModels.length;
-  const routerCount = Array.isArray(latestData?.router?.models) ? latestData.router.models.length : 0;
-  const totalCount = macCount + routerCount;
+  const { total: totalCount } = countLiveModels({
+    overviewNetwork: latestData?.network,
+    router: latestData?.router,
+    healthModels: macModels,
+  });
   if (totalCount > 0) {
     paintMetric('models_total_count', nfmt(totalCount));
     const splitSub = document.querySelector('[data-metric="models_split_sub"]');
-    if (splitSub) splitSub.textContent = nfmt(macCount) + ' Apple Silicon · ' + nfmt(routerCount) + ' Malibu Router';
+    if (splitSub) splitSub.textContent = 'Up to 95% off on Plans · 1M/day free';
   }
 
   if (!els.healthSlotsList) return;
@@ -2563,24 +2567,38 @@ function bindFlopModals() {
 
 function bindNetViewTabs() {
   if (!genesisEls.viewTabs.length || !genesisEls.viewPanels.length) return;
+  let verifyBooted = false;
+  const bootVerifyIfNeeded = () => {
+    if (verifyBooted) return;
+    verifyBooted = true;
+    void import('./verify-page.mjs').catch(() => {});
+    void import('./verify-models.mjs').catch(() => {});
+  };
+  const normalizeView = (v) => (v === 'stats' || v === 'verify' ? v : 'leaderboard');
   const setView = (viewName, { updateUrl = true } = {}) => {
-    const active = viewName === 'stats' ? 'stats' : 'leaderboard';
+    const active = normalizeView(viewName);
     for (const tab of genesisEls.viewTabs) {
       tab.setAttribute('aria-selected', String(tab.dataset.netViewTab === active));
     }
     for (const panel of genesisEls.viewPanels) {
       panel.hidden = panel.dataset.netViewPanel !== active;
     }
+    if (active === 'verify') bootVerifyIfNeeded();
     if (updateUrl && typeof history !== 'undefined' && history.replaceState) {
       const url = new URL(window.location.href);
-      if (active === 'stats') url.searchParams.set('tab', 'stats');
+      if (active === 'stats' || active === 'verify') url.searchParams.set('tab', active);
       else url.searchParams.delete('tab');
       history.replaceState(null, '', url.toString());
     }
   };
 
   const params = new URLSearchParams(window.location.search);
-  const initial = (params.get('tab') === 'stats' || window.location.hash === '#stats') ? 'stats' : 'leaderboard';
+  const tabParam = params.get('tab');
+  const initial = (tabParam === 'stats' || window.location.hash === '#stats')
+    ? 'stats'
+    : (tabParam === 'verify' || window.location.hash === '#verify')
+      ? 'verify'
+      : 'leaderboard';
   setView(initial, { updateUrl: false });
 
   for (const tab of genesisEls.viewTabs) {
@@ -2595,6 +2613,8 @@ function bindNetViewTabs() {
       setView('leaderboard');
     } else if (hash === '#stats') {
       setView('stats');
+    } else if (hash === '#verify') {
+      setView('verify');
     }
   });
 }

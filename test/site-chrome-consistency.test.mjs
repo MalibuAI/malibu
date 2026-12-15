@@ -39,12 +39,9 @@ const TELEGRAM_URL = 'https://t.me/+r3xhuwhFO-00Yjdk';
 const EXPECTED_NAV_LINKS = [
   ['/models/', 'Models'],
   ['/plans/', 'Plans'],
-  ['/verify/', 'Verify'],
-  ['/console/', 'Console'],
   ['/affiliate/', 'Affiliate'],
   ['/network/', 'Network'],
   ['https://malibu.tech/docs', 'Docs'],
-  [TELEGRAM_URL, 'Community'],
 ];
 
 const EXPECTED_FOOTER_HREFS = [
@@ -75,7 +72,7 @@ function extractLinks(fragment) {
   );
 }
 
-test('all 26 public HTML pages share canonical 8-link floating pill nav and Pacific Night footer', () => {
+test('all 26 public HTML pages share canonical 5-link floating pill nav and Pacific Night footer', () => {
   for (const rel of PUBLIC_PAGES) {
     const html = readFileSync(resolve(ROOT, rel), 'utf8');
 
@@ -119,7 +116,7 @@ test('docs/docs.json aligns dark default, nav links w/ Plans+Network, Get API ke
   assert.equal(docsJson.appearance?.default, 'dark');
   assert.equal(docsJson.navbar?.primary?.label, 'Get API key');
   const labels = (docsJson.navbar?.links || []).map((l) => l.label);
-  assert.deepEqual(labels, ['Models', 'Plans', 'Verify', 'Console', 'Affiliate', 'Network', 'Host']);
+  assert.deepEqual(labels, ['Models', 'Plans', 'Affiliate', 'Network', 'Host']);
   assert.equal(docsJson.footer?.socials?.x, 'https://x.com/malibuonbase');
   assert.equal(docsJson.footer?.socials?.telegram, TELEGRAM_URL);
 });
@@ -153,5 +150,27 @@ test('affiliate copy has zero stale Wholesale Pass references and all console st
     const stub = readFileSync(resolve(ROOT, 'console', view, 'index.html'), 'utf8');
     assert.ok(stub.includes('new URLSearchParams(location.search)'), `console/${view}/index.html drops query params`);
     assert.ok(stub.includes(`params.set('view', '${view}')`), `console/${view}/index.html missing view param`);
+  }
+});
+
+test('network Verify tab stays synced with verify/index.html cards & pins, has unique IDs, and boots on lazy import', () => {
+  const verifyHtml = readFileSync(resolve(ROOT, 'verify/index.html'), 'utf8');
+  const networkHtml = readFileSync(resolve(ROOT, 'network/index.html'), 'utf8');
+
+  const extractCards = (html) =>
+    (html.match(/<section class="verify-card"[\s\S]*?<\/section>/g) || [])
+      .map((s) => s.replace(/\s+/g, ' ').trim());
+  const vCards = extractCards(verifyHtml);
+  const nCards = extractCards(networkHtml);
+  assert.equal(vCards.length, 8, 'Expected 8 verify-card sections in verify/index.html');
+  assert.deepEqual(nCards, vCards, 'Verify cards in network/index.html drifted from verify/index.html');
+
+  const netIds = [...networkHtml.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(netIds).size, netIds.length, 'Duplicate id attributes found in network/index.html');
+
+  for (const mod of ['src/verify-page.mjs', 'src/verify-models.mjs']) {
+    const src = readFileSync(resolve(ROOT, mod), 'utf8');
+    assert.equal(src.includes('DOMContentLoaded'), false, `${mod} must not wait on DOMContentLoaded`);
+    assert.equal(src.includes('verify-body'), false, `${mod} must not require verify-body class`);
   }
 });

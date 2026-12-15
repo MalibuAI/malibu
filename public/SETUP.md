@@ -107,7 +107,9 @@ and never write the key itself into any file other than
      "MALIBU_API_KEY", and a models entry for the model id.
    - Cursor and Hermes: tell me the settings to enter by hand: OpenAI base URL
      https://api.malibu.tech/v1, the model id, and that the API key is in
-     ~/.config/malibu/api_key (I will copy it myself).
+     ~/.config/malibu/api_key (I will copy it myself). In Cursor, prefix Claude
+     model IDs with `anthropic/` (such as `anthropic/claude-sonnet-5.5`) so
+     Cursor routes them to Malibu instead of official Anthropic APIs.
 
 6. Test it with one short request and report only the HTTP status and model:
 

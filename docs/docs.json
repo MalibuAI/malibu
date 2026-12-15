@@ -24,8 +24,6 @@
     "links": [
       { "label": "Models", "href": "https://malibu.tech/models/" },
       { "label": "Plans", "href": "https://malibu.tech/plans/" },
-      { "label": "Verify", "href": "https://malibu.tech/verify/" },
-      { "label": "Console", "href": "https://malibu.tech/console/" },
       { "label": "Affiliate", "href": "https://malibu.tech/affiliate/" },
       { "label": "Network", "href": "https://malibu.tech/network/" },
       { "label": "Host", "href": "https://malibu.tech/host/" }

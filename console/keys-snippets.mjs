@@ -113,14 +113,15 @@ export const RAW_AGENT_SNIPPETS = [
     id: 'cursor',
     label: 'Cursor',
     endpoint: 'Settings > Models',
-    freeNote: 'Enable Override OpenAI Base URL and add free glm-5.3-flash-uncensored.',
-    paidNote: 'Enable Override OpenAI Base URL and add paid deepseek-v4.1-flash-uncensored (or any ID from GET /v1/models).',
+    freeNote: 'Enable Override OpenAI Base URL and add free glm-5.3-flash-uncensored. For Malibu-routed Claude models in Cursor, prefix with anthropic/ (for example anthropic/claude-sonnet-5.5 or anthropic/claude-opus-5.5) so Cursor does not bypass Malibu for official Anthropic APIs.',
+    paidNote: 'Enable Override OpenAI Base URL and add paid deepseek-v4.1-flash-uncensored (or any ID from GET /v1/models). For Malibu-routed Claude models, prefix with anthropic/ (for example anthropic/claude-sonnet-5.5 or anthropic/claude-opus-5.5) so Cursor routes through Malibu instead of official Anthropic APIs.',
     codeForTier(tier) {
       const model = tier === 'paid' ? PAID_CURL_MODEL : FREE_QUICKSTART_MODEL;
       return [
         'OpenAI Base URL: https://api.malibu.tech/v1',
         'OpenAI API Key:  $MALIBU_API_KEY',
         `Model ID:        ${model}`,
+        'Claude models:   anthropic/claude-sonnet-5.5 (prefix required in Cursor)',
       ].join('\n');
     },
   },

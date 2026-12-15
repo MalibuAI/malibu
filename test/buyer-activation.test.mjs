@@ -57,6 +57,10 @@ test('renderAgentSnippet pre-fills active session key safely and falls back to $
 
   const cursorFilled = renderAgentSnippet('cursor', { apiKey: trickyKey });
   assert.ok(cursorFilled.includes(`OpenAI API Key:  ${trickyKey}`));
+  const cursorSnippet = AGENT_SNIPPETS.find((s) => s.id === 'cursor');
+  assert.ok(cursorSnippet.freeNote.includes('anthropic/claude-sonnet-5.5'));
+  assert.ok(cursorSnippet.paidNote.includes('anthropic/claude-opus-5.5'));
+  assert.ok(cursorSnippet.code.includes('anthropic/claude-sonnet-5.5'));
 
   const opencodeFilled = JSON.parse(renderAgentSnippet('opencode', { apiKey: trickyKey }));
   assert.equal(opencodeFilled.provider.malibu.options.apiKey, trickyKey);

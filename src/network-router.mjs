@@ -180,3 +180,23 @@ export function mergeRouterStats(overview, routerStats) {
     ...(timeseries ? { timeseries } : {}),
   };
 }
+
+function isLiveModelEntry(model) {
+  if (!model || typeof model !== 'object') return false;
+  const state = typeof model.state === 'string' ? model.state.trim().toLowerCase() : '';
+  return state !== 'offline' && state !== 'off' && state !== 'unknown';
+}
+
+export function countLiveModels({ overviewNetwork = {}, router = {}, healthModels = null } = {}) {
+  const routerModels = Array.isArray(router?.models) ? router.models : [];
+  const routerCount = routerModels.filter(isLiveModelEntry).length;
+  const hasHealthModels = Array.isArray(healthModels) && healthModels.length > 0;
+  const macCount = hasHealthModels
+    ? healthModels.filter(isLiveModelEntry).length
+    : nonNegativeInt(overviewNetwork?.models_serving);
+  const serverTotal = nonNegativeInt(overviewNetwork?.models_total_count);
+  const total = hasHealthModels
+    ? (macCount + routerCount)
+    : (serverTotal || (macCount + routerCount));
+  return { total, macCount, routerCount };
+}

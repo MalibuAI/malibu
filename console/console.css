@@ -679,7 +679,7 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 .c-id-copy:hover { color: #FAFBFF; }
 .c-id-copy.is-copied { color: #60AB9A; }
 .c-orig-price { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: rgba(250, 251, 255, 0.42); text-decoration: line-through; margin-right: 6px; }
-.c-sale-price { color: #60AB9A; font-weight: 600; }
+.c-sale-price { color: #FAFBFF; font-weight: 600; }
 .c-chevron { font-size: 17px; color: rgba(250, 251, 255, 0.38); text-decoration: none; }
 .c-model-row:hover .c-chevron { color: #FFC629; }
 

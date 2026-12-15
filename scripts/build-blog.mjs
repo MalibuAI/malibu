@@ -334,12 +334,9 @@ const nav = (menuId = 'site-nav-menu') => `<nav data-nav-pill aria-label="Primar
     <div class="nav-links">
       <a href="/models/">Models</a>
       <a href="/plans/">Plans</a>
-      <a href="/verify/">Verify</a>
-      <a href="/console/">Console</a>
       <a href="/affiliate/">Affiliate</a>
       <a href="/network/">Network</a>
       <a href="https://malibu.tech/docs">Docs</a>
-      <a href="https://t.me/+r3xhuwhFO-00Yjdk" target="_blank" rel="noopener noreferrer">Community</a>
     </div>
     <a href="/console/keys/" class="nav-cta">
       Get API key
