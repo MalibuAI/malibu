@@ -14,12 +14,19 @@ globalThis.location = {
   search: '?view=balance',
   assign: (url) => { startedAt = new URL(url); },
 };
-const { startGitHubSignIn, takeSignInState } = await import(
+const {
+  startGitHubSignIn,
+  startGoogleSignIn,
+  takeSignInState,
+  peekSignInProvider,
+  takeSignInProvider,
+} = await import(
   `data:text/javascript,${encodeURIComponent(await readFile(new URL('../console/auth.js', import.meta.url), 'utf8'))}`
 );
 
-function start() {
-  startGitHubSignIn();
+function start(provider = 'github') {
+  if (provider === 'google') startGoogleSignIn();
+  else startGitHubSignIn();
   return new URL(startedAt.searchParams.get('return_to')).searchParams.get('signin');
 }
 
@@ -39,12 +46,49 @@ test('the callback checks the sign-in before it creates a key', async () => {
   assert.ok(page.indexOf('!takeSignInState(') < page.indexOf('await exchangeHandoff('));
 });
 
-test('GitHub sign-in starts only from the dialog that shows the disclosure', async () => {
+test('GitHub and Google sign-in start only from the dialog that shows the disclosure', async () => {
   const page = await readFile(new URL('../console/index.html', import.meta.url), 'utf8');
   const keys = await readFile(new URL('../console/views/keys.js', import.meta.url), 'utf8');
   assert.equal(page.match(/startGitHubSignIn\(\)/g).length, 1);
-  assert.doesNotMatch(keys, /startGitHubSignIn/);
+  assert.equal(page.match(/startGoogleSignIn\(\)/g).length, 1);
+  assert.doesNotMatch(keys, /startGitHubSignIn|startGoogleSignIn/);
   assert.match(page, /data-signin-actions>\s*<p class="disclosure">/);
+  assert.match(page, /<button class="btn google" type="button" data-google-signin hidden>/);
+  assert.match(page, /\.modal \.btn\[hidden\] \{ display: none; \}/);
+  assert.match(page, /googleOAuthEnabled = Boolean\(s\?\.auth\?\.google\)/);
+  assert.match(page, /googleSignInBtn\.hidden = !googleOAuthEnabled/);
+});
+
+test('Google sign-in tracks provider state and targets /auth/google/start', () => {
+  const state = start('google');
+  assert.equal(startedAt.pathname, '/auth/google/start');
+  assert.equal(peekSignInProvider(), 'google');
+  assert.equal(takeSignInProvider(), 'google');
+  assert.equal(peekSignInProvider(), 'github');
+  assert.equal(takeSignInState(state), true);
+
+  start('github');
+  assert.equal(startedAt.pathname, '/auth/github/start');
+  assert.equal(takeSignInProvider(), 'github');
+});
+
+test('Google callback errors explain Google-specific failures cleanly', async () => {
+  const { callbackError, callbackErrorCodes } = await import(
+    `data:text/javascript,${encodeURIComponent(await readFile(new URL('../console/auth/callback-errors.mjs', import.meta.url), 'utf8'))}`
+  );
+  for (const code of ['no_key', 'oauth_exchange_failed', 'oauth_scope_forbidden']) {
+    const { title, message } = callbackError(code, 'google');
+    assert.match(title + ' ' + message, /Google/);
+    assert.doesNotMatch(title + ' ' + message, /GitHub|—/);
+  }
+  for (const code of callbackErrorCodes) {
+    const { title, message } = callbackError(code, 'google');
+    assert.ok(title && message, code);
+    assert.doesNotMatch(title + message, /—/, `google ${code} uses an em dash`);
+  }
+  const callbackPage = await readFile(new URL('../console/auth/callback.html', import.meta.url), 'utf8');
+  assert.match(callbackPage, /peekSignInProvider/);
+  assert.match(callbackPage, /callbackError\(error, signInProvider\)/);
 });
 
 test('the callback explains each sign-in error the API can send back', async () => {

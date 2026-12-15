@@ -63,11 +63,11 @@
   <div class="panel" data-panel>
     <div class="spinner" data-spinner aria-hidden="true"></div>
     <h1>Signing in…</h1>
-    <p>Finishing GitHub sign-in and saving your API key.</p>
+    <p data-loading-msg>Finishing sign-in and saving your API key.</p>
   </div>
   <script type="module">
     import { exchangeHandoff, saveKey } from '../api.js';
-    import { takeSignInState } from '../auth.js';
+    import { peekSignInProvider, takeSignInProvider, takeSignInState } from '../auth.js';
     import { callbackError } from './callback-errors.mjs';
     import {
       SELLER_BIND_CHANNEL,
@@ -84,6 +84,7 @@
     const spinner = document.querySelector('[data-spinner]');
 
     function fail(message, title = 'Sign-in failed') {
+      takeSignInProvider();
       panel.classList.add('err');
       spinner?.remove();
       panel.innerHTML = `
@@ -108,6 +109,12 @@
     // first so the one-time ticket leaves the address bar and history, then
     // hand the result to the Earn tab. Never exchanges a handoff.
     const sellerBind = params.has('sellerbind');
+    const signInProvider = sellerBind ? 'github' : peekSignInProvider();
+    const providerLabel = signInProvider === 'google' ? 'Google' : 'GitHub';
+    const loadingMsgEl = document.querySelector('[data-loading-msg]');
+    if (loadingMsgEl) {
+      loadingMsgEl.textContent = `Finishing ${providerLabel} sign-in and saving your API key.`;
+    }
 
     // Normal Console sign-in: a #seller_bind ticket may ride along with the
     // handoff. It leaves the URL now and is kept only once the key is saved.
@@ -143,7 +150,7 @@
         setTimeout(() => window.close(), ok ? 600 : 1500);
       }
     } else if (error || !handoff) {
-      const { title, message } = callbackError(error);
+      const { title, message } = callbackError(error, signInProvider);
       fail(message, title);
     } else if (!takeSignInState(params.get('signin'))) {
       fail('This sign-in was not started in this tab, or your browser blocks site data. No key was created.');
