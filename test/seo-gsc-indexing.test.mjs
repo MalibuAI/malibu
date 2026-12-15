@@ -42,6 +42,7 @@ test('buildSitemapSets skips non-canonical docs aliases and preserves canonical 
   const tmpDist = mkdtempSync(join(tmpdir(), 'malibu-docs-sm-'));
   try {
     mkdirSync(join(tmpDist, 'docs', 'getting-started', 'introduction'), { recursive: true });
+    mkdirSync(join(tmpDist, 'docs', 'getting-started', 'api-key'), { recursive: true });
     mkdirSync(join(tmpDist, 'docs', 'guides', 'index'), { recursive: true });
 
     writeFileSync(
@@ -53,8 +54,12 @@ test('buildSitemapSets skips non-canonical docs aliases and preserves canonical 
       '<html><head><link rel="canonical" href="https://malibu.tech/docs/getting-started/introduction"></head></html>',
     );
     writeFileSync(
+      join(tmpDist, 'docs', 'getting-started', 'api-key', 'index.html'),
+      '<html><head><link rel="canonical" href="https://malibu.tech/docs/getting-started/api-key/"></head></html>',
+    );
+    writeFileSync(
       join(tmpDist, 'docs', 'guides', 'index.html'),
-      '<html><head><link rel="canonical" href="https://malibu.tech/docs/guides/"></head></html>',
+      '<html><head><link rel="canonical" href="https://malibu.tech/docs/guides"></head></html>',
     );
     writeFileSync(
       join(tmpDist, 'docs', 'guides', 'index', 'index.html'),
@@ -68,6 +73,7 @@ test('buildSitemapSets skips non-canonical docs aliases and preserves canonical 
     });
     const docsLocs = sets['sitemap-docs.xml'].map((e) => e.loc);
     assert.deepEqual(docsLocs, [
+      'https://malibu.tech/docs/getting-started/api-key',
       'https://malibu.tech/docs/getting-started/introduction',
       'https://malibu.tech/docs/guides',
     ]);
@@ -169,13 +175,18 @@ test('console/auth/callback.html is noindex and core pages expose valid JSON-LD 
 });
 
 test('submit-indexnow extractXmlLocs and fetchSitemapUrls expand sitemap indexes and filter off-host URLs', async () => {
-  const idxXml = '<sitemapindex><sitemap><loc>https://malibu.tech/sitemap-core.xml</loc></sitemap></sitemapindex>';
+  const idxXml = '<sitemapindex><sitemap><loc>https://malibu.tech/sitemap-core.xml</loc></sitemap><sitemap><loc>https://evil.example.com/sitemap.xml</loc></sitemap></sitemapindex>';
   const childXml = '<urlset><url><loc>https://malibu.tech/</loc></url><url><loc>https://evil.example.com/</loc></url><url><loc>https://malibu.tech/models/</loc></url></urlset>';
   assert.deepEqual(extractXmlLocs(childXml), ['https://malibu.tech/', 'https://evil.example.com/', 'https://malibu.tech/models/']);
-  const urls = await fetchSitemapUrls('https://malibu.tech/sitemap.xml', async (url) => ({
-    ok: true,
-    status: 200,
-    text: async () => (url.endsWith('sitemap.xml') ? idxXml : childXml),
-  }));
+  const fetched = [];
+  const urls = await fetchSitemapUrls('https://malibu.tech/sitemap.xml', async (url) => {
+    fetched.push(url);
+    return {
+      ok: true,
+      status: 200,
+      text: async () => (url.endsWith('sitemap.xml') ? idxXml : childXml),
+    };
+  });
+  assert.deepEqual(fetched, ['https://malibu.tech/sitemap.xml', 'https://malibu.tech/sitemap-core.xml']);
   assert.deepEqual(urls, ['https://malibu.tech/', 'https://malibu.tech/models/']);
 });

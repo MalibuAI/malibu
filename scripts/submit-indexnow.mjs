@@ -71,9 +71,9 @@ export async function fetchSitemapUrls(sitemapIndexUrl = `https://${SITE_HOST}/s
   const res = await fetchImpl(sitemapIndexUrl);
   if (!res.ok) throw new Error(`Failed to fetch ${sitemapIndexUrl}: HTTP ${res.status}`);
   const xml = await res.text();
-  const locs = extractXmlLocs(xml);
+  const locs = filterSameHostUrls(extractXmlLocs(xml));
   if (!/<sitemapindex\b/i.test(xml)) {
-    return filterSameHostUrls(locs);
+    return locs;
   }
   const all = new Set();
   for (const childUrl of locs) {

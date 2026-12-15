@@ -3,55 +3,42 @@
 
 User-agent: GPTBot
 Allow: /
-Disallow: /auth/
 
 User-agent: OAI-SearchBot
 Allow: /
-Disallow: /auth/
 
 User-agent: ChatGPT-User
 Allow: /
-Disallow: /auth/
 
 User-agent: ClaudeBot
 Allow: /
-Disallow: /auth/
 
 User-agent: Claude-Web
 Allow: /
-Disallow: /auth/
 
 User-agent: Claude-SearchBot
 Allow: /
-Disallow: /auth/
 
 User-agent: PerplexityBot
 Allow: /
-Disallow: /auth/
 
 User-agent: Perplexity-User
 Allow: /
-Disallow: /auth/
 
 User-agent: Google-Extended
 Allow: /
-Disallow: /auth/
 
 User-agent: Applebot
 Allow: /
-Disallow: /auth/
 
 User-agent: Applebot-Extended
 Allow: /
-Disallow: /auth/
 
 User-agent: DuckAssistBot
 Allow: /
-Disallow: /auth/
 
 User-agent: *
 Allow: /
-Disallow: /auth/
 
 Sitemap: https://malibu.tech/sitemap.xml
 
