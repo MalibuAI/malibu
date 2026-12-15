@@ -679,16 +679,22 @@ export function resolvePlanShortfallRailActions({ shortfallUsd = 0, balance = nu
   const stripeEnabled = stripe.enabled && (!railsList || railsList.includes(DEPOSIT_RAIL_STRIPE));
   const baseEnabled = !railsList || railsList.includes(DEPOSIT_RAIL_BASE);
   const actions = [];
+  let maxCardNote = '';
   if (stripeEnabled) {
     const stripeAmt = Number(prefill.stripeAmount || prefill.depositAmount || rawShortfall);
-    actions.push({
-      rail: DEPOSIT_RAIL_STRIPE,
-      amountUsd: stripeAmt,
-      label: `Pay ${formatUsd(stripeAmt)} by Card`,
-      note: prefill.stripeClampedToMin
-        ? `Card min is ${formatUsd(stripe.minTopupUsd)}; extra ${formatUsd(Math.max(0, stripeAmt - rawShortfall))} stays as spendable credit.`
-        : '',
-    });
+    const maxCardUsd = Number(stripe.maxTopupUsd) > 0 ? Number(stripe.maxTopupUsd) : STRIPE_DEFAULT_MAX_TOPUP_USD;
+    if (rawShortfall <= maxCardUsd && stripeAmt <= maxCardUsd) {
+      actions.push({
+        rail: DEPOSIT_RAIL_STRIPE,
+        amountUsd: stripeAmt,
+        label: `Pay ${formatUsd(stripeAmt)} by Card`,
+        note: prefill.stripeClampedToMin
+          ? `Card min is ${formatUsd(stripe.minTopupUsd)}; extra ${formatUsd(Math.max(0, stripeAmt - rawShortfall))} stays as spendable credit.`
+          : '',
+      });
+    } else {
+      maxCardNote = `Single card top-up max is ${formatUsd(maxCardUsd)}.`;
+    }
   }
   const baseAmt = Number(prefill.depositAmount || rawShortfall);
   if (baseEnabled) {
@@ -696,20 +702,34 @@ export function resolvePlanShortfallRailActions({ shortfallUsd = 0, balance = nu
       rail: DEPOSIT_RAIL_BASE,
       amountUsd: baseAmt,
       label: `Pay ${formatUsd(baseAmt)} Base USDC`,
-      note: '',
+      note: maxCardNote,
     });
   }
   if (isTronRailEnabled(balance)) {
-    const tronMin = Number(getTronDepositMeta(balance)?.minDepositUsd || TRON_DEFAULT_MIN_DEPOSIT_USD);
+    const tronMeta = getTronDepositMeta(balance);
+    const tronMin = Number.isFinite(tronMeta?.minDepositUsd) && tronMeta.minDepositUsd > 0
+      ? tronMeta.minDepositUsd
+      : TRON_DEFAULT_MIN_DEPOSIT_USD;
     const tronAmt = Math.max(baseAmt, tronMin);
+    const notes = [!baseEnabled ? maxCardNote : '', tronAmt > baseAmt + 1e-6 ? `Tron TRC-20 min is ${formatUsd(tronMin)}.` : ''].filter(Boolean);
     actions.push({
       rail: DEPOSIT_RAIL_TRON,
       amountUsd: tronAmt,
       label: `Pay ${formatUsd(tronAmt)} Tron USDT`,
-      note: tronAmt > baseAmt + 1e-6 ? `Tron TRC-20 min is ${formatUsd(tronMin)}.` : '',
+      note: notes.join(' '),
     });
   }
   return actions;
+}
+
+export function resolveConfirmBarMode({ hasTier = false, shortfallUsd = 0, planInFlight = false } = {}) {
+  if (!hasTier) {
+    return { visible: false, showConfirm: false, confirmDisabled: false, showPayActions: false };
+  }
+  if (Number(shortfallUsd) > 0) {
+    return { visible: true, showConfirm: false, confirmDisabled: true, showPayActions: true };
+  }
+  return { visible: true, showConfirm: true, confirmDisabled: Boolean(planInFlight), showPayActions: false };
 }
 
 export function applyStripeReturnPlanState({ stripeReturn, requestedPlanId, savePendingPlan, clearRequestedPlan } = {}) {

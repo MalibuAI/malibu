@@ -81,6 +81,7 @@ import {
   parseUnlimitedPlanSummary,
   renderSignedOutHtml,
   resolveBaseDepositAddressDisplay,
+  resolveConfirmBarMode,
   resolvePlanDepositPrefill,
   resolvePlanShortfallRailActions,
   resolveUnlimitedCardView,
@@ -602,6 +603,8 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   let arLoading = false;
   let arUnavailable = false;
   let stripeReturnTimer = null;
+  let stripeFollowupTimer = null;
+  let stripeSuccessPending = false;
   let pendingWithdrawAmount = '';
   let planInFlight = false;
   let pendingConfirmTierId = '';
@@ -737,7 +740,15 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     if (!bar || !copy || !submitBtn || !cancelBtn) return;
 
     const tierObj = resolveTierObj(pendingConfirmTierId);
-    if (!tierObj) {
+    const { uncommittedUsd } = parsePlanSummary(lastPlan);
+    const shortfall = tierObj ? computeShortfallUsd(tierObj.priceUsd, uncommittedUsd) : 0;
+    const mode = resolveConfirmBarMode({
+      hasTier: Boolean(tierObj),
+      shortfallUsd: shortfall,
+      planInFlight,
+    });
+
+    if (!mode.visible) {
       bar.hidden = true;
       submitBtn.hidden = false;
       submitBtn.disabled = false;
@@ -748,11 +759,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       return;
     }
 
-    const { uncommittedUsd } = parsePlanSummary(lastPlan);
-    const shortfall = computeShortfallUsd(tierObj.priceUsd, uncommittedUsd);
     const railsLabel = describeAcceptedDepositRails(lastBalance);
 
-    if (shortfall > 0) {
+    if (mode.showPayActions) {
       const railActions = resolvePlanShortfallRailActions({
         shortfallUsd: shortfall,
         balance: lastBalance,
@@ -775,25 +784,19 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
           payActionsEl.innerHTML = railActions
             .map((action, idx) => `<button type="button" class="btn ${idx === 0 ? '' : 'ghost '}sm" data-pass-pay-rail="${esc(action.rail)}">${esc(action.label)}</button>`)
             .join('');
-          payActionsEl.hidden = false;
-          submitBtn.hidden = true;
-          submitBtn.disabled = true;
         } else {
           payActionsEl.innerHTML = `<button type="button" class="btn ${lastBalance ? 'ghost ' : ''}sm" data-retry-balance>${lastBalance ? 'Refresh status' : 'Refresh payment options'}</button>`;
-          payActionsEl.hidden = false;
-          submitBtn.hidden = true;
-          submitBtn.disabled = true;
         }
-      } else {
-        submitBtn.hidden = false;
-        submitBtn.disabled = planInFlight;
+        payActionsEl.hidden = false;
       }
+      submitBtn.hidden = !mode.showConfirm;
+      submitBtn.disabled = mode.confirmDisabled;
     } else {
       if (payActionsEl) {
         payActionsEl.hidden = true;
         payActionsEl.innerHTML = '';
       }
-      submitBtn.hidden = false;
+      submitBtn.hidden = !mode.showConfirm;
       if (tierObj.id === 'unlimited') {
         const u = parseUnlimitedPlanSummary(lastPlan, lastPlanCatalog);
         copy.textContent = `${formatUsd(tierObj.priceUsd)} will be charged from your uncommitted paid balance for ${tierObj.durationDays} days of Unlimited ${UNLIMITED_PLAN.modelName} (${tierObj.maxConcurrentSlots} concurrent slots). This subscription fee is consumed (not kept as universal credits) and does not auto-renew.`;
@@ -802,7 +805,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         copy.textContent = `Confirm ${tierObj.name} ($${tierObj.priceUsd} for 30 days) by committing ${formatUsd(tierObj.priceUsd)} of your available deposit (${formatUsd(uncommittedUsd)} ready). 100% of that deposit remains spendable as non-expiring universal credits across all models.`;
         submitBtn.textContent = `Confirm ${tierObj.shortName} ($${tierObj.priceUsd})`;
       }
-      submitBtn.disabled = planInFlight;
+      submitBtn.disabled = mode.confirmDisabled;
     }
     cancelBtn.disabled = planInFlight;
     bar.hidden = false;
@@ -1013,6 +1016,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       const badge = el('add-funds-badge');
       if (badge) badge.textContent = stripeMeta.enabled ? 'Card · Stripe' : 'Card · Coming soon';
     }
+    paintConfirmBar();
   }
 
   function sayStripe(msg, isErr = false) {
@@ -1432,10 +1436,15 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
                 prefilledPlanShortfallKey = pfKey;
                 applyDepositPrefill(shortfall);
                 const railsLabel = describeAcceptedDepositRails(lastBalance);
-                sayPass(`Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${UNLIMITED_PLAN.name} (${formatPlanPrice(u.priceUsd)} consumed subscription fee; ${formatUsd(uncommittedUsd)} available).`);
+                sayPass(
+                  stripeSuccessPending
+                    ? `Card payment received for ${UNLIMITED_PLAN.name}. Waiting for balance confirmation (${formatUsd(uncommittedUsd)} available of ${formatUsd(u.priceUsd)} required)…`
+                    : `Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${UNLIMITED_PLAN.name} (${formatPlanPrice(u.priceUsd)} consumed subscription fee; ${formatUsd(uncommittedUsd)} available).`,
+                );
               }
               paintConfirmBar();
             } else {
+              stripeSuccessPending = false;
               prefilledPlanShortfallKey = '';
               paintConfirmBar();
               sayPass(`Review and confirm ${UNLIMITED_PLAN.name} (${formatPlanPrice(u.priceUsd)} / ${u.durationDays}d subscription fee) above.`);
@@ -1460,10 +1469,15 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
                 prefilledPlanShortfallKey = pfKey;
                 applyDepositPrefill(shortfall);
                 const railsLabel = describeAcceptedDepositRails(lastBalance);
-                sayPass(`Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${reqTier.name} (${formatUsd(uncommittedUsd)} available of ${formatUsd(reqTier.priceUsd)} required).`);
+                sayPass(
+                  stripeSuccessPending
+                    ? `Card payment received for ${reqTier.name}. Waiting for balance confirmation (${formatUsd(uncommittedUsd)} available of ${formatUsd(reqTier.priceUsd)} required)…`
+                    : `Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${reqTier.name} (${formatUsd(uncommittedUsd)} available of ${formatUsd(reqTier.priceUsd)} required).`,
+                );
               }
               paintConfirmBar();
             } else {
+              stripeSuccessPending = false;
               prefilledPlanShortfallKey = '';
               paintConfirmBar();
               sayPass(`Review and confirm ${reqTier.name} ($${reqTier.priceUsd} / 30d) above.`);
@@ -2448,13 +2462,21 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       clearRequestedPlan,
     });
     if (stripeReturn === 'success') {
+      stripeSuccessPending = true;
       toast?.('Card payment received. Refreshing your balance and plan status…');
-      stripeReturnTimer = setTimeout(() => {
+      stripeReturnTimer = setTimeout(async () => {
         if (closed) return;
-        refreshAll();
+        await refreshAll();
         if (stripeMeta.enabled && stripeMeta.autoRechargeSupported) loadAutoRecharge();
+        if (!closed && stripeSuccessPending) {
+          stripeFollowupTimer = setTimeout(async () => {
+            stripeSuccessPending = false;
+            if (!closed) await refreshAll();
+          }, 4000);
+        }
       }, 3000);
     } else if (stripeReturn === 'cancel') {
+      stripeSuccessPending = false;
       pendingConfirmTierId = '';
       pendingIdempotencyKey = '';
       toast?.('Card top-up cancelled. No charge was made.');
@@ -2470,6 +2492,10 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     if (stripeReturnTimer) {
       clearTimeout(stripeReturnTimer);
       stripeReturnTimer = null;
+    }
+    if (stripeFollowupTimer) {
+      clearTimeout(stripeFollowupTimer);
+      stripeFollowupTimer = null;
     }
   };
 }

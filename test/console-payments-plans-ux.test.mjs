@@ -10,6 +10,7 @@ import {
   applyStripeReturnPlanState,
   renderPlanIncludedRowsHtml,
   renderSignedOutHtml,
+  resolveConfirmBarMode,
   resolvePlanShortfallRailActions,
 } from '../console/views/balance-helpers.mjs';
 
@@ -73,12 +74,56 @@ test('resolvePlanShortfallRailActions exposes direct rail CTAs, gates disabled r
 
   assert.deepEqual(
     resolvePlanShortfallRailActions({
+      shortfallUsd: 149,
+      balance: {
+        deposit_rails: [DEPOSIT_RAIL_BASE, DEPOSIT_RAIL_STRIPE],
+        stripe_card: { enabled: true, min_topup_usd: 10, max_topup_usd: 100 },
+      },
+    }),
+    [
+      {
+        rail: DEPOSIT_RAIL_BASE,
+        amountUsd: 149,
+        label: 'Pay $149.00 Base USDC',
+        note: 'Single card top-up max is $100.00.',
+      },
+    ],
+  );
+
+  assert.deepEqual(
+    resolvePlanShortfallRailActions({
       shortfallUsd: 19,
       balance: { deposit_rails: [] },
     }),
     [],
   );
   assert.deepEqual(resolvePlanShortfallRailActions({ shortfallUsd: 0 }), []);
+
+  // Confirm bar transitions from shortfall -> funded ready confirm -> in-flight
+  assert.deepEqual(resolveConfirmBarMode({ hasTier: false, shortfallUsd: 19 }), {
+    visible: false,
+    showConfirm: false,
+    confirmDisabled: false,
+    showPayActions: false,
+  });
+  assert.deepEqual(resolveConfirmBarMode({ hasTier: true, shortfallUsd: 19 }), {
+    visible: true,
+    showConfirm: false,
+    confirmDisabled: true,
+    showPayActions: true,
+  });
+  assert.deepEqual(resolveConfirmBarMode({ hasTier: true, shortfallUsd: 0, planInFlight: false }), {
+    visible: true,
+    showConfirm: true,
+    confirmDisabled: false,
+    showPayActions: false,
+  });
+  assert.deepEqual(resolveConfirmBarMode({ hasTier: true, shortfallUsd: 0, planInFlight: true }), {
+    visible: true,
+    showConfirm: true,
+    confirmDisabled: true,
+    showPayActions: false,
+  });
 });
 
 test('Stripe Checkout pending plan persists across redirect and clears cleanly on cancel', async () => {
@@ -190,12 +235,8 @@ test('Console Plans & Billing, Affiliates, Limits, Keys, and /plans/ uphold UX/l
   assert.equal((bal.match(/<button[^>]*data-fill-max/g) || []).length, 1, 'Withdraw max button must appear once');
   assert.match(bal, /savePendingPlan\(planToKeep\)/);
   assert.match(bal, /applyStripeReturnPlanState\(/);
-  assert.match(bal, /if \(targetRail === DEPOSIT_RAIL_STRIPE && !stripeMeta\.enabled\)\s*\{[\s\S]*return;/);
-  assert.match(bal, /planRequestGen \+= 1;/);
-  assert.match(bal, /reqGen === planRequestGen && requestedPlanId/);
-  assert.match(bal, /Send at least \$\{formatUsd\(chosen\.amountUsd\)\} USDT \(Tron TRC-20\)/);
+  assert.match(bal, /resolveConfirmBarMode\(/);
   assert.match(bal, /published PAYG rates/);
-  assert.match(bal, /no online payment rail is currently available on this account/);
   assert.equal(bal.includes('Uncommitted qualifying deposit'), false);
 
   const aff = read('console/views/affiliates.js');
