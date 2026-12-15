@@ -1,0 +1,15 @@
+---
+title: Using Malibu with Cline
+description: Connect the Cline VS Code agent to api.malibu.tech/v1 for free glm-5.3-flash-uncensored, DeepSeek V4.1 Flash, and hardware TEE models.
+icon: bot
+---
+
+# Using Malibu with Cline
+
+Point Cline at `https://api.malibu.tech/v1` for free `glm-5.3-flash-uncensored` (1M/day on eligible accounts), DeepSeek V4.1 Flash, and Intel TDX TEE routes.
+
+## Configuration
+
+1. Open Cline **Settings** -> set **API Provider** to `OpenAI Compatible`.
+2. Set **Base URL** to `https://api.malibu.tech/v1`, **API Key** to your `mp_*` key from [Console API Keys](https://malibu.tech/console/keys/), and **Model ID** to `glm-5.3-flash-uncensored`, `deepseek-v4.1-flash` ([Malibu Plans](https://malibu.tech/plans/)), `deepseek-v4.1-flash-uncensored`, or `deepseek-v4.1-flash-uncensored-tee` ([Verify Center](https://malibu.tech/verify/)).
+3. Keep streaming enabled and avoid toggling system-prompt modes mid-task so automatic prefix caching stays active. Verify via [Chat Completions](/api/chat-completions).

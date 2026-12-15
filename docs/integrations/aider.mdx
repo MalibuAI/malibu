@@ -1,0 +1,37 @@
+---
+title: Using Malibu with Aider
+description: Run Aider in your terminal via api.malibu.tech/v1 using the openai/ prefix for free glm-5.3-flash-uncensored, DeepSeek V4.1 Flash, and TEE models.
+icon: git-branch
+---
+
+# Using Malibu with Aider
+
+Aider connects to Malibu via LiteLLM's OpenAI-compatible adapter. Point `OPENAI_API_BASE` at `https://api.malibu.tech/v1` and pass model IDs prefixed with `openai/` so Aider routes directly to Malibu instead of looking up a hardcoded local provider map.
+
+## Shell setup
+
+```bash theme={null}
+export OPENAI_API_BASE="https://api.malibu.tech/v1"
+export OPENAI_API_KEY="$MALIBU_API_KEY"
+
+# Free 1M tokens/day community pool model (eligible accounts)
+aider --model openai/glm-5.3-flash-uncensored
+
+# Paid coding & uncensored models
+aider --model openai/deepseek-v4.1-flash
+aider --model openai/deepseek-v4.1-flash-uncensored
+aider --model openai/deepseek-v4.1-flash-uncensored-tee
+```
+
+You can also store defaults in `~/.aider.conf.yml`:
+
+```yaml theme={null}
+openai-api-base: https://api.malibu.tech/v1
+model: openai/deepseek-v4.1-flash-uncensored
+edit-format: diff
+```
+
+## Gotchas
+
+- **Always include `openai/`:** Without the `openai/` prefix, Aider skips `OPENAI_API_BASE`. Test your key via [Chat Completions](/api/chat-completions).
+- **Context limit warnings:** Add `.aider.model.metadata.yml` or `--map-tokens 2048` if LiteLLM warns on custom IDs. Check live rates at [Malibu Models](https://malibu.tech/models/) or TEE status at [Verify Center](https://malibu.tech/verify/).

@@ -15,6 +15,47 @@ if (hero && !isTouch && !reduced) {
   }, { passive: true });
 }
 
+document.querySelectorAll('[data-copy-setup-prompt]').forEach((btn) => {
+  let resetTimer = null;
+  btn.addEventListener('click', async () => {
+    const text = btn.getAttribute('data-setup-prompt') || '';
+    if (!text) return;
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      try {
+        ta.select();
+        copied = Boolean(document.execCommand('copy'));
+      } finally {
+        ta.remove();
+      }
+    }
+    const label = btn.querySelector('[data-copy-setup-label]');
+    const statusEl = btn.parentElement?.querySelector('[data-copy-setup-status]');
+    btn.classList.toggle('is-copied', copied);
+    if (label) label.textContent = copied ? 'Copied! Paste into your agent' : 'Copy failed. Open /SETUP.md';
+    if (statusEl) {
+      statusEl.textContent = copied
+        ? 'Copied SETUP.md coding-agent prompt to clipboard.'
+        : 'Automatic copy failed. Open https://malibu.tech/SETUP.md directly.';
+    }
+    if (resetTimer) clearTimeout(resetTimer);
+    resetTimer = setTimeout(() => {
+      btn.classList.remove('is-copied');
+      if (label) label.textContent = 'Copy SETUP.md prompt';
+      if (statusEl) statusEl.textContent = '';
+    }, 2500);
+  });
+});
+
 const STATS_URL = '/v1/stats/overview';
 const ROUTER_STATS_URL = '/v1/stats/router.json';
 const STATUS_URL = '/api/mp/v1/status';

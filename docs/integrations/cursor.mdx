@@ -1,0 +1,33 @@
+---
+title: Using Malibu with Cursor
+description: Override Cursor's OpenAI Base URL with api.malibu.tech/v1 for uncensored, DeepSeek, and Malibu-routed Claude models (anthropic/ prefix guide).
+icon: code
+---
+
+# Using Malibu with Cursor
+
+Override Cursor's OpenAI Base URL with `https://api.malibu.tech/v1` to run `glm-5.3-flash-uncensored` (1M free tokens/day on eligible accounts), DeepSeek coding models, Confidential TEE routes, and `anthropic/*` Claude routes.
+
+## Cursor settings
+
+1. Open **Cursor Settings -> Models**, enable **Override OpenAI Base URL**, and enter `https://api.malibu.tech/v1`.
+2. Paste your `mp_*` key from [Console API Keys](https://malibu.tech/console/keys/) in **OpenAI API Key**.
+3. Click **Add Custom Model** for the SKUs you want:
+   - `glm-5.3-flash-uncensored` (1M/day free on eligible accounts)
+   - `deepseek-v4.1-flash`
+   - `deepseek-v4.1-flash-uncensored`
+   - `deepseek-v4.1-flash-uncensored-tee` (Intel TDX Confidential TEE)
+
+## Important: Prefix Claude models with `anthropic/` in Cursor
+
+Cursor special-cases bare `claude-*` names and routes them directly to Anthropic even when Override OpenAI Base URL is enabled. Add Claude SKUs with the `anthropic/` prefix so Cursor routes them via `https://api.malibu.tech/v1`:
+
+```text theme={null}
+anthropic/claude-sonnet-5.5
+anthropic/claude-opus-5.5
+```
+
+## Gotchas
+
+- Verify key connectivity against [Chat Completions](/api/chat-completions).
+- Dismiss Cursor's built-in `Verify` ping for `gpt-4`, keep Base URL strictly `https://api.malibu.tech/v1` (no `/chat/completions`), and pick `deepseek-v4.1-flash-uncensored-tee` for enclave isolation ([Verify Center](https://malibu.tech/verify/)).

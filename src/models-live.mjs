@@ -2,6 +2,7 @@
 // filter/search/sort controls, Request ID copy buttons, and developer snippets.
 import {
   buildPricingCatalog,
+  renderAgentTokenCostBar,
   renderHomeModelRows,
   renderModelCards,
   renderPricingTable,
@@ -350,6 +351,9 @@ async function refresh() {
     rateCard: rateCardCache,
     liveModels: liveModelsCache,
   });
+  if (document.querySelector('[data-live-agent-cost-bar]')) {
+    setHtml('[data-live-agent-cost-bar]', renderAgentTokenCostBar(pricingCatalog));
+  }
   refreshEstimatorOptions(pricingCatalog);
   window.dispatchEvent(new CustomEvent('malibu:models-updated', { detail: { items: pricingCatalog } }));
 

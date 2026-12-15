@@ -1459,6 +1459,101 @@ export function renderPricingTable(routability, rateCard, routerStats = null, li
   })).join('');
 }
 
+export const AGENT_TOKEN_MIX = Object.freeze({
+  cachedPct: 0.97,
+  uncachedPct: 0.02,
+  outputPct: 0.01,
+});
+
+const AGENT_COST_CARD_SPECS = Object.freeze([
+  { id: 'deepseek-v4.1-flash', planEligible: true, badge: 'Lower on Malibu Plans' },
+  { id: 'glm-5.3-flash-uncensored', planEligible: false, badge: '1M free tokens/day' },
+  { id: 'deepseek-v4.1-flash-uncensored', planEligible: true, badge: 'Lower on Malibu Plans' },
+  { id: 'deepseek-v4.1-flash-uncensored-tee', planEligible: false, requireTee: true, badge: 'Confidential enclave' },
+]);
+
+function fmtMixUsd(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return '—';
+  return `~$${n.toFixed(3)}`;
+}
+
+export function computeAgentTokenCostCards(catalog = []) {
+  const byId = new Map();
+  for (const item of Array.isArray(catalog) ? catalog : []) {
+    if (!item?.id) continue;
+    const key = String(item.id).toLowerCase();
+    if (!byId.has(key)) byId.set(key, item);
+  }
+
+  const cards = [];
+  for (const spec of AGENT_COST_CARD_SPECS) {
+    const item = byId.get(spec.id);
+    if (!item || (spec.requireTee && !item.tee)) continue;
+    if (!item.price?.prompt || !item.price?.completion || item.price?.cached == null) continue;
+    const inRate = parseUsdNum(item.price.prompt);
+    const outRate = parseUsdNum(item.price.completion);
+    const cachedRate = parseUsdNum(item.price.cached);
+    if (!Number.isFinite(inRate) || !Number.isFinite(outRate) || !Number.isFinite(cachedRate) || cachedRate < 0) continue;
+
+    const paygMix = (
+      AGENT_TOKEN_MIX.cachedPct * cachedRate
+      + AGENT_TOKEN_MIX.uncachedPct * inRate
+      + AGENT_TOKEN_MIX.outputPct * outRate
+    );
+
+    cards.push({
+      id: item.id,
+      name: item.name,
+      href: modelPageHref(item),
+      badge: spec.badge,
+      tee: Boolean(item.tee),
+      freeDaily: spec.id === 'glm-5.3-flash-uncensored',
+      planEligible: Boolean(spec.planEligible),
+      inRate,
+      cachedRate,
+      outRate,
+      paygMix,
+    });
+  }
+  return cards;
+}
+
+export function renderAgentTokenCostBar(catalog = []) {
+  const cards = computeAgentTokenCostCards(catalog);
+  if (!cards.length) return '';
+  const maxMix = Math.max(...cards.map((c) => c.paygMix), 0.001);
+
+  const cardsHtml = cards.map((card) => {
+    const widthPct = Math.max(8, Math.min(100, Math.round((card.paygMix / maxMix) * 100)));
+    const subNote = card.tee
+      ? '(PAYG · Intel TDX / TEE)'
+      : card.freeDaily
+        ? '(PAYG · plus 1M free tokens/day)'
+        : '(PAYG · lower on Malibu Plans)';
+    const rateSummary = `<strong>${escapeHtml(fmtMixUsd(card.paygMix))} / 1M</strong> <span class="agent-cost-sub">${subNote}</span>`;
+
+    return `<article class="agent-cost-card${card.tee ? ' is-tee' : ''}">`
+      + `<div class="agent-cost-card-top">`
+      + `<a class="agent-cost-name" href="${escapeHtml(card.href)}">${escapeHtml(card.name)}</a>`
+      + `<span class="agent-cost-tag">${escapeHtml(card.badge)}</span>`
+      + `</div>`
+      + `<div class="agent-cost-price">${rateSummary}</div>`
+      + `<div class="agent-cost-meter" aria-hidden="true"><span class="agent-cost-meter-fill" style="width:${widthPct}%"></span></div>`
+      + `<div class="agent-cost-id"><code>${escapeHtml(card.id)}</code></div>`
+      + `</article>`;
+  }).join('');
+
+  return `<div class="agent-cost-head">`
+    + `<div>`
+    + `<div class="pricing-eyebrow">WHAT 1M CODING-AGENT TOKENS COST</div>`
+    + `<p class="agent-cost-lead">97% of all tokens cached, 2% uncached input, 1% output at live PAYG rates (<a href="#cost-estimator">Monthly Cost Estimator</a>).</p>`
+    + `</div>`
+    + `<a href="/plans/" class="agent-cost-plans-link">See Malibu Plans rates →</a>`
+    + `</div>`
+    + `<div class="agent-cost-grid">${cardsHtml}</div>`;
+}
+
 export function snippets(modelId, systemPrompt = null) {
   const id = modelId;
   const messages = systemPrompt

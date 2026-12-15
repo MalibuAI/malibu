@@ -1,0 +1,17 @@
+---
+title: Using Malibu with LobeChat
+description: Connect LobeChat to api.malibu.tech/v1 via OpenAI proxy URL or server env vars for uncensored, frontier, and TEE models.
+icon: message-square
+---
+
+# Using Malibu with LobeChat
+
+Set LobeChat's custom OpenAI Proxy URL to `https://api.malibu.tech/v1` (via UI **Settings -> Language Model -> OpenAI** or server `.env` below).
+
+```bash theme={null}
+OPENAI_API_KEY=mp_your_api_key_here
+OPENAI_PROXY_URL=https://api.malibu.tech/v1
+CUSTOM_MODELS=-all,+glm-5.3-flash-uncensored,+deepseek-v4.1-flash,+deepseek-v4.1-flash-uncensored,+deepseek-v4.1-flash-uncensored-tee,+kimi-k3.1-pro-uncensored,+qwen-4-35b-uncensored
+```
+
+Keep server-side proxying enabled in self-hosted setups so your `mp_*` key from [Console API Keys](https://malibu.tech/console/keys/) stays off client browsers, verify via [Chat Completions](/api/chat-completions), and select `deepseek-v4.1-flash-uncensored-tee` for Intel TDX isolation ([Verify Center](https://malibu.tech/verify/)).

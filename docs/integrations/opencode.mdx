@@ -1,0 +1,40 @@
+---
+title: Using Malibu with OpenCode
+description: Configure OpenCode (opencode.json) to route DeepSeek V4.1 Flash, glm-5.3-flash-uncensored, and TEE models through api.malibu.tech/v1.
+icon: terminal
+---
+
+# Using Malibu with OpenCode
+
+OpenCode integrates with Malibu via `@ai-sdk/openai-compatible` in `opencode.json`. Paste `https://malibu.tech/SETUP.md` into OpenCode for automatic setup, or copy the config below.
+
+## `opencode.json`
+
+```json theme={null}
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "malibu": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Malibu",
+      "options": { "baseURL": "https://api.malibu.tech/v1", "apiKey": "{env:MALIBU_API_KEY}" },
+      "models": {
+        "glm-5.3-flash-uncensored": { "name": "GLM 5.3 Flash Uncensored" },
+        "deepseek-v4.1-flash": { "name": "DeepSeek V4.1 Flash" },
+        "deepseek-v4.1-flash-uncensored": { "name": "DeepSeek V4.1 Flash Uncensored" },
+        "deepseek-v4.1-flash-uncensored-tee": { "name": "DeepSeek V4.1 Flash Uncensored TEE" },
+        "qwen-4-35b-uncensored": { "name": "Qwen 4 35B A3B Uncensored" }
+      }
+    }
+  },
+  "model": "malibu/glm-5.3-flash-uncensored"
+}
+```
+
+Export `MALIBU_API_KEY="mp_your_api_key_here"` and run `opencode`. Switch `"model"` to `"malibu/deepseek-v4.1-flash"` ([Malibu Plans](https://malibu.tech/plans/)) or `"malibu/deepseek-v4.1-flash-uncensored"` for heavier runs, or verify via [Chat Completions](/api/chat-completions).
+
+## Caching, billing, and gotchas
+
+- **Prefix caching:** DeepSeek V4.1 routes apply automatic prefix-cache discounts; check live PAYG and member rates on [malibu.tech/models](https://malibu.tech/models/) and [malibu.tech/plans](https://malibu.tech/plans/).
+- **Zero rolling lockouts:** Prepaid credits and Starter, Builder, Pro, and Max Plans have no 5-hour or weekly caps.
+- **Confidential execution:** Use `malibu/deepseek-v4.1-flash-uncensored-tee` for Intel TDX attestation ([Trust Center](https://malibu.tech/trust/)).

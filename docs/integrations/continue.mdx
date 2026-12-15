@@ -1,0 +1,22 @@
+---
+title: Using Malibu with Continue
+description: Add Malibu to ~/.continue/config.yaml for inline edits, chat, and codebase agent workflows across free uncensored, DeepSeek, and TEE routes.
+icon: code
+---
+
+# Using Malibu with Continue
+
+Add `provider: openai` with `apiBase: https://api.malibu.tech/v1` in `~/.continue/config.yaml` (and `MALIBU_API_KEY` in `~/.continue/.env`) to bind chat, edit, and apply roles.
+
+```yaml theme={null}
+name: Malibu Workspace
+version: 1.0.0
+schema: v1
+models:
+  - { name: GLM 5.3 Flash Uncensored, provider: openai, model: glm-5.3-flash-uncensored, apiBase: https://api.malibu.tech/v1, apiKey: "${{ secrets.MALIBU_API_KEY }}", roles: [chat, edit, apply] }
+  - { name: DeepSeek V4.1 Flash, provider: openai, model: deepseek-v4.1-flash, apiBase: https://api.malibu.tech/v1, apiKey: "${{ secrets.MALIBU_API_KEY }}", roles: [chat, edit] }
+  - { name: DeepSeek V4.1 Flash Uncensored, provider: openai, model: deepseek-v4.1-flash-uncensored, apiBase: https://api.malibu.tech/v1, apiKey: "${{ secrets.MALIBU_API_KEY }}", roles: [chat, edit] }
+  - { name: DeepSeek V4.1 Flash Uncensored TEE, provider: openai, model: deepseek-v4.1-flash-uncensored-tee, apiBase: https://api.malibu.tech/v1, apiKey: "${{ secrets.MALIBU_API_KEY }}", roles: [chat, edit] }
+```
+
+Keep `/v1` in `apiBase`, test via [Chat Completions](/api/chat-completions), and use `deepseek-v4.1-flash-uncensored-tee` for enclave isolation ([Trust Center](https://malibu.tech/trust/)).
