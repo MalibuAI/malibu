@@ -211,12 +211,13 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
     if (authMode() !== 'key') {
       const local = aggregateLocalUsage(period === '7d' ? 7 : period === '30d' ? 30 : 1);
       const signedOutPills = buildPaymentRailPills({ signedOut: true });
+      const oauthProviders = status?.auth?.google ? 'Google, GitHub' : 'GitHub';
       el.className = '';
       el.innerHTML = `
         <div class="auth-banner">
           <div>
             <h2>Sign in or fund a Pay-As-You-Go account</h2>
-            <p>Sign in with Google, GitHub, or an active Phantom / EVM wallet (or mint an instant email API key) to unlock <strong>1,000,000 free tokens/day</strong> on eligible free-tier models (no card, no KYC). Brand-new empty wallets start in prepaid mode and unlock the 1M/day tier after any $1+ deposit, or you can create a keyless USDC prepaid API account for pay-per-token routing.</p>
+            <p>Sign in with ${oauthProviders}, or an active Phantom / EVM wallet (or mint an instant email API key) to unlock <strong>1,000,000 free tokens/day</strong> on eligible free-tier models (no card, no KYC). Brand-new empty wallets start in prepaid mode and unlock the 1M/day tier after any $1+ deposit, or you can create a keyless USDC prepaid API account for pay-per-token routing.</p>
           </div>
           <div class="row" style="margin-top:0;">
             <button class="btn" type="button" data-action="signin">Sign in</button>
