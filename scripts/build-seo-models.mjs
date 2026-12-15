@@ -161,6 +161,13 @@ function collectMediaPriceRows(item) {
     : (pricing.per_image_usd_by_size && typeof pricing.per_image_usd_by_size === 'object' ? pricing.per_image_usd_by_size : {});
   const rows = [];
   for (const [size, nested] of Object.entries(table)) {
+    if (typeof nested === 'number' || typeof nested === 'string') {
+      const n = Number(nested);
+      if (Number.isFinite(n) && n > 0) {
+        rows.push({ size, variant: 'standard', price: formatMediaUsd(n) });
+      }
+      continue;
+    }
     for (const [variant, val] of Object.entries(nested || {})) {
       const n = Number(val);
       if (Number.isFinite(n) && n > 0) {
@@ -182,7 +189,7 @@ function buildMediaFaqs(item) {
   const sizes = Array.isArray(caps.sizes) && caps.sizes.length ? caps.sizes.join(', ') : (isVideo ? '1280x720' : '1024x1024');
   const rows = collectMediaPriceRows(item);
   const priceBreakdown = rows.length
-    ? ` Exact prices: ${rows.slice(0, 6).map((r) => `${r.size} (${r.variant}) ${r.price}`).join(', ')}.`
+    ? ` Exact prices: ${rows.map((r) => `${r.size} (${r.variant}) ${r.price}`).join(', ')}.`
     : '';
 
   const endpoint = isVideo
@@ -274,9 +281,12 @@ function buildDescription(item) {
         ? item.mediaCaps.qualities.join('/')
         : '');
     const specText = [sizes, detail].filter(Boolean).join(', ');
-    const full = `${item.name} (${item.id}): ${isVideo ? 'video' : 'image'} generation API on Malibu. ${priceLabel}${specText ? ` (${specText})` : ''}. OpenAI-compatible at api.malibu.tech/v1.`;
+    const endpointTail = isVideo
+      ? 'POST /v1/videos API on api.malibu.tech.'
+      : 'OpenAI-compatible at api.malibu.tech/v1.';
+    const full = `${item.name} (${item.id}): ${isVideo ? 'video' : 'image'} generation API on Malibu. ${priceLabel}${specText ? ` (${specText})` : ''}. ${endpointTail}`;
     if (full.length <= 165) return full;
-    return `${item.name} (${item.id}): ${isVideo ? 'video' : 'image'} API on Malibu. ${priceLabel}. OpenAI-compatible at api.malibu.tech/v1.`;
+    return `${item.name} (${item.id}): ${isVideo ? 'video' : 'image'} API on Malibu. ${priceLabel}. ${endpointTail}`;
   }
   const ctxTokens = item.liveCaps?.contextLength || item.maxContextTokens || 0;
   const ctxText = ctxTokens ? `${formatContextWindow(ctxTokens)} context, ` : '';
@@ -361,7 +371,7 @@ function renderMediaBodyHtml(item, allItems) {
 
     <section class="model-detail-section" aria-label="API call">
       <h2>Call it from the API</h2>
-      <p class="hint" style="margin:0;">OpenAI-compatible endpoint at <code>${escapeHtml(API_BASE_URL)}</code>. Pass your Malibu key via <code>Authorization: Bearer ...</code>.</p>
+      <p class="hint" style="margin:0;">${isVideo ? 'Asynchronous video jobs endpoint at' : 'OpenAI-compatible endpoint at'} <code>${escapeHtml(API_BASE_URL)}</code>. Pass your Malibu key via <code>Authorization: Bearer ...</code>.</p>
       <div class="model-detail-code-tabs">
         <div class="est-cache-pills" role="group" aria-label="Snippet language">
           <button type="button" data-snip-tab="curl" aria-pressed="true">curl</button>
@@ -853,7 +863,7 @@ export function renderLlmsFullTxt(models, generatedAt = new Date().toISOString()
   ];
 
   const tableHeader = [
-    '| Name | Model ID | Type | Pool | Input / Unit Price | Output / 1M | Context | Page |',
+    '| Name | Model ID | Type | Pool | Input / 1M or Unit | Output / 1M | Context | Page |',
     '| --- | --- | --- | --- | ---: | ---: | ---: | --- |',
   ];
   const rowLines = active.map((m) => {

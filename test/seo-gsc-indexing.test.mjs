@@ -288,6 +288,8 @@ test('selectSeoModels, renderModelPageHtml, renderModelMarkdown, and renderLlmsF
   const videoHtml = renderModelPageHtml(shellHtml, selected[1], selected);
   assert.match(videoHtml, /<title>Kling 3 · Video API &amp; Pricing · Malibu<\/title>/);
   assert.match(videoHtml, /\/docs\/api\/videos/);
+  assert.match(videoHtml, /POST \/v1\/videos API on api\.malibu\.tech/);
+  assert.doesNotMatch(videoHtml, /Kling 3 \(kling-3\).*OpenAI-compatible/);
   assert.match(videoHtml, /\$0\.40/);
   assert.match(videoHtml, /\$0\.80/);
   const videoBody = videoHtml.split('<div data-model-detail-root')[1]?.split('</main>')[0] || '';
