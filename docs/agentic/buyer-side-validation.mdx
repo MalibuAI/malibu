@@ -4,8 +4,6 @@ description: Emitted tool_calls[] reflect model output, not provider-verified in
 icon: shield-check
 ---
 
-# Buyer-side validation
-
 > Emitted tool_calls[] reflect model output, not provider-verified intent.
 
 For tool-calling responses, emitted `tool_calls[]` reflect **model output**, not provider-verified intent. Buyer-side agent frameworks **MUST** validate before execution. Malibu delivers the parsed OpenAI-compatible shape. It does not decide whether a requested tool name or argument payload is safe for your agent policy.

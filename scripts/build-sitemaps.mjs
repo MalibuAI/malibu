@@ -76,9 +76,16 @@ function parseBlogFrontmatterDate(mdPath) {
   return updated || date || null;
 }
 
+function extractCanonicalHref(html) {
+  const m = String(html || '').match(
+    /<link\b[^>]*\brel=["']canonical["'][^>]*\bhref=["']([^"']+)["'][^>]*>|<link\b[^>]*\bhref=["']([^"']+)["'][^>]*\brel=["']canonical["'][^>]*>/i,
+  );
+  return (m?.[1] || m?.[2] || '').trim();
+}
+
 function collectDocsRoutes(docsDir) {
   if (!existsSync(docsDir)) return [];
-  const routes = [];
+  const routes = new Set();
   const walk = (dir) => {
     for (const name of readdirSync(dir)) {
       const full = join(dir, name);
@@ -92,11 +99,14 @@ function collectDocsRoutes(docsDir) {
       if (/http-equiv="refresh"|name="robots"\s+content="noindex/i.test(html)) continue;
       const rel = relative(docsDir, dirname(full)).replace(/\\/g, '/');
       if (rel === '404' || rel.startsWith('_')) continue;
-      routes.push(rel ? `${SITE}/docs/${rel}` : `${SITE}/docs`);
+      const candidateUrl = rel ? `${SITE}/docs/${rel}` : `${SITE}/docs`;
+      const canonicalHref = extractCanonicalHref(html);
+      if (canonicalHref && canonicalHref !== candidateUrl) continue;
+      routes.add(candidateUrl);
     }
   };
   walk(docsDir);
-  return routes.sort();
+  return [...routes].sort();
 }
 
 const VERIFIED_MONTHS = {

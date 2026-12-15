@@ -118,6 +118,18 @@
       "destination": "https://hgkdfutu6jsprxz5.public.blob.vercel-storage.com/:path*",
       "permanent": false
     },
+    {
+      "source": "/:path*",
+      "has": [
+        { "type": "host", "value": "www.malibu.tech" }
+      ],
+      "destination": "https://malibu.tech/:path*",
+      "permanent": true
+    },
+    { "source": "/docs", "destination": "/docs/getting-started/introduction", "permanent": true },
+    { "source": "/docs/", "destination": "/docs/getting-started/introduction", "permanent": true },
+    { "source": "/docs/guides/index", "destination": "/docs/guides", "permanent": true },
+    { "source": "/docs/guides/index/", "destination": "/docs/guides", "permanent": true },
     { "source": "/account", "destination": "/console/", "permanent": true },
     { "source": "/pricing", "destination": "/plans/", "permanent": false },
     { "source": "/pricing/", "destination": "/plans/", "permanent": false },
@@ -158,7 +170,6 @@
     { "source": "/v1/models", "destination": "https://api.malibu.tech/v1/models" },
     { "source": "/models/:slug", "destination": "/models/detail/index.html" },
     { "source": "/models/:slug/", "destination": "/models/detail/index.html" },
-    { "source": "/_mintlify/:path*", "destination": "/docs/_mintlify/:path*" },
-    { "source": "/docs", "destination": "/docs/getting-started/introduction" }
+    { "source": "/_mintlify/:path*", "destination": "/docs/_mintlify/:path*" }
   ]
 }

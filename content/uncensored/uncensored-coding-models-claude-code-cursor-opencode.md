@@ -1,5 +1,5 @@
 ---
-title: Uncensored Coding Models for Claude Code, Cursor, and OpenCode
+title: Uncensored Coding Models for Claude Code & Cursor
 description: Wire Cursor, OpenCode, and Claude Code to uncensored coding models on Malibu. Compare live endpoints, verified model IDs, and TEE options.
 directAnswer: Point Cursor and OpenCode at https://api.malibu.tech/v1 (OpenAI Chat Completions) and set Claude Code ANTHROPIC_BASE_URL to https://api.malibu.tech, then authenticate with your mp_ key and select a live uncensored route such as deepseek-v4.1-flash-uncensored or glm-5.3-flash-uncensored.
 updated: 2026-12-14

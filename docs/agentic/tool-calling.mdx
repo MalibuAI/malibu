@@ -4,8 +4,6 @@ description: Multi-turn OpenAI-shape tool loops on live router, GLM, DeepSeek, a
 icon: wrench
 ---
 
-# Tool calling
-
 > Multi-turn OpenAI-shape tool loops on live router, GLM, DeepSeek, and Qwen models. Cline drop-in.
 
 Malibu speaks OpenAI-compatible tool calling on `/v1/chat/completions`. It supports first-turn `tool_calls[]`, `role: "tool"` results sent back on later turns, assistant tool-call history, and streamed tool-call deltas. The agent loop runs on your machine. Malibu parses the model's native tool-call markup into OpenAI's `tool_calls[]` shape and never runs your tools. Anchor framework: [Cline](https://github.com/cline/cline). Point its OpenAI-compatible provider at the Malibu base URL and pick a live tool-capable model such as `deepseek-v4.1-flash-uncensored` or `glm-5.3-flash-uncensored`.

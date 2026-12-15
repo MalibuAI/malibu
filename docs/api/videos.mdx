@@ -4,8 +4,6 @@ description: POST /v1/videos and the video job routes. Asynchronous video genera
 icon: clapperboard
 ---
 
-# Videos
-
 > `POST /v1/videos`, `GET /v1/videos`, `GET /v1/videos/{id}`, `GET /v1/videos/{id}/content`, `POST /v1/videos/{id}/cancel`, `DELETE /v1/videos/{id}`: OpenAI-shaped asynchronous video jobs.
 
 You create a job, poll it until it completes, then download the MP4. You are charged per second of video only when a job completes; failed and cancelled jobs are refunded in full. Malibu keeps a record of each job (model, size, duration, status and expiry) but not your prompt or a copy of the video: the content endpoint streams the file through the API while the job is within its download window, authenticated by your API key. Every route needs an API key. Demo sessions and accounts without a prepaid balance or Malibu Plan cannot run video jobs.

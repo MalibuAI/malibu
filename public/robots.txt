@@ -39,6 +39,9 @@ Allow: /
 
 User-agent: *
 Allow: /
+Disallow: /api/
+Disallow: /auth/
+Disallow: /v1/
 
 Sitemap: https://malibu.tech/sitemap.xml
 

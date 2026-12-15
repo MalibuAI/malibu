@@ -4,8 +4,6 @@ description: POST /v1/messages — Anthropic Messages API for live Claude, uncen
 icon: messages-square
 ---
 
-# Messages (Anthropic-compatible)
-
 > `POST /v1/messages` — Anthropic Messages API over Malibu's router.
 
 `POST /v1/messages` accepts the Anthropic Messages API wire format and returns an Anthropic `message` object, or Anthropic SSE events when streaming. It supports live Claude models (`claude-opus-5.5`, `claude-sonnet-5.5`, `claude-fable-5.2`) as well as Malibu's uncensored, Confidential TEE, and open-weight models. Routing, quota, sticky conversations, and billing work the same as `/v1/chat/completions`.

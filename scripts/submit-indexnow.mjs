@@ -46,8 +46,34 @@ export function buildIndexNowPayload(
   };
 }
 
-async function main() {
-  const payload = buildIndexNowPayload(DEFAULT_PRIORITY_PATHS);
+export function extractXmlLocs(xml = '') {
+  return [...String(xml || '').matchAll(/<loc>\s*([^<\s][^<]*?)\s*<\/loc>/gi)]
+    .map((m) => m[1].replace(/&amp;/g, '&').trim())
+    .filter(Boolean);
+}
+
+export async function fetchSitemapUrls(sitemapIndexUrl = `https://${SITE_HOST}/sitemap.xml`, fetchImpl = fetch) {
+  const res = await fetchImpl(sitemapIndexUrl);
+  if (!res.ok) throw new Error(`Failed to fetch ${sitemapIndexUrl}: HTTP ${res.status}`);
+  const xml = await res.text();
+  const locs = extractXmlLocs(xml);
+  if (!/<sitemapindex\b/i.test(xml)) {
+    return [...new Set(locs)];
+  }
+  const all = new Set();
+  for (const childUrl of locs) {
+    const childRes = await fetchImpl(childUrl);
+    if (!childRes.ok) throw new Error(`Failed to fetch ${childUrl}: HTTP ${childRes.status}`);
+    const childXml = await childRes.text();
+    for (const url of extractXmlLocs(childXml)) {
+      all.add(url);
+    }
+  }
+  return [...all];
+}
+
+async function submitBatch(urls) {
+  const payload = buildIndexNowPayload(urls);
   const resp = await fetch('https://api.indexnow.org/indexnow', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json; charset=utf-8' },
@@ -57,6 +83,15 @@ async function main() {
   console.log(`indexnow: HTTP ${resp.status} (${payload.urlList.length} URLs)${body ? ` - ${body}` : ''}`);
   if (!resp.ok) {
     process.exit(1);
+  }
+}
+
+async function main() {
+  const fromSitemap = process.argv.includes('--from-sitemap');
+  const urls = fromSitemap ? await fetchSitemapUrls() : DEFAULT_PRIORITY_PATHS;
+  const BATCH_SIZE = 10000;
+  for (let i = 0; i < urls.length; i += BATCH_SIZE) {
+    await submitBatch(urls.slice(i, i + BATCH_SIZE));
   }
 }
 

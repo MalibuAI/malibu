@@ -8,7 +8,11 @@ const ROOT = resolve(process.cwd());
 test('#318 /trust/ security center is truthful, CSP-clean, wired into build/vercel/sitemap, and matches DPA/SECURITY.md', () => {
   const trustHtml = readFileSync(resolve(ROOT, 'trust/index.html'), 'utf8');
   assert.equal(trustHtml.match(/\sstyle="/), null, 'trust/index.html must not contain inline style=');
-  assert.equal(trustHtml.match(/<script(?![^>]*\bsrc=)[^>]*>/), null, 'trust/index.html must not contain inline script');
+  assert.equal(
+    trustHtml.match(/<script(?![^>]*\bsrc=)(?![^>]*\btype=["']application\/ld\+json["'])[^>]*>/i),
+    null,
+    'trust/index.html must not contain inline executable script',
+  );
 
   assert.ok(trustHtml.includes('/verify/#live-heading'));
   assert.ok(trustHtml.includes('/verify/#models'));
@@ -32,7 +36,8 @@ test('#318 /trust/ security center is truthful, CSP-clean, wired into build/verc
   const docsJson = JSON.parse(readFileSync(resolve(ROOT, 'docs/docs.json'), 'utf8'));
   const navPages = new Set((docsJson.navigation?.groups || []).flatMap((g) => g.pages || []));
   assert.equal(navPages.has('network/confined-zdr'), true, 'docs/docs.json missing network/confined-zdr');
-  assert.equal(/\[[^\]]+\]/.test(trustHtml), false, 'trust/index.html must not contain bracketed placeholder tokens');
+  const trustHtmlWithoutJsonLd = trustHtml.replace(/<script\s+type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/gi, '');
+  assert.equal(/\[[^\]]+\]/.test(trustHtmlWithoutJsonLd), false, 'trust/index.html must not contain bracketed placeholder tokens');
   assert.ok(trustHtml.includes('npx @malibu-ai/sdk verify'));
   assert.ok(trustHtml.includes('/trust/malibu-dpa-template.md'));
   assert.ok(trustHtml.includes('MalibuAI/malibu-core/blob/main/SECURITY.md'));

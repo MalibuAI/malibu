@@ -41,6 +41,31 @@ export function rewriteDocsLocalOrigin(html, siteOrigin = SITE_ORIGIN) {
     .replace(new RegExp(LOCAL_ORIGIN_ESCAPED_PATTERN, 'gi'), escapedOrigin);
 }
 
+export function patchExportedDocsSeo(html, siteOrigin = SITE_ORIGIN) {
+  const origin = String(siteOrigin || SITE_ORIGIN).replace(/\/+$/, '');
+  let out = String(html || '');
+  out = out.replace(
+    /(<link\b[^>]*\b(?:rel=["']alternate["'][^>]*\btype=["']application\/xml["']|type=["']application\/xml["'][^>]*\brel=["']alternate["'])[^>]*\bhref=["'])\/docs\/sitemap\.xml(["'][^>]*>)/gi,
+    `$1${origin}/sitemap-docs.xml$2`,
+  );
+  out = out.replace(
+    /<link\b[^>]*\b(?:rel=["']alternate["'][^>]*\btype=["']text\/markdown["']|type=["']text\/markdown["'][^>]*\brel=["']alternate["'])[^>]*>\s*/gi,
+    '',
+  );
+  if (!/property=["']og:image["']/i.test(out) && /<\/head>/i.test(out)) {
+    const metaBlock = [
+      `<meta data-mint-head property="og:image" content="${origin}/images/brand/og-card.jpg?v=2">`,
+      `<meta data-mint-head property="og:image:width" content="1200">`,
+      `<meta data-mint-head property="og:image:height" content="630">`,
+      `<meta data-mint-head property="og:image:alt" content="Malibu AI router and confidential compute documentation">`,
+      `<meta data-mint-head name="twitter:image" content="${origin}/images/brand/og-card.jpg?v=2">`,
+      `<meta data-mint-head name="twitter:site" content="@malibuonbase">`,
+    ].join('');
+    out = out.replace(/<\/head>/i, `${metaBlock}</head>`);
+  }
+  return out;
+}
+
 function rewriteExportedHtmlOrigins(dir, siteOrigin = SITE_ORIGIN) {
   for (const name of readdirSync(dir)) {
     const fullPath = join(dir, name);
@@ -50,7 +75,7 @@ function rewriteExportedHtmlOrigins(dir, siteOrigin = SITE_ORIGIN) {
     }
     if (!name.endsWith('.html')) continue;
     const raw = readFileSync(fullPath, 'utf8');
-    const updated = rewriteDocsLocalOrigin(raw, siteOrigin);
+    const updated = patchExportedDocsSeo(rewriteDocsLocalOrigin(raw, siteOrigin), siteOrigin);
     if (updated !== raw) {
       writeFileSync(fullPath, updated);
     }
@@ -76,11 +101,16 @@ export function assertBasePathExport(dir) {
       console.error(`Missing /docs asset or nav links in ${pagePath}`);
       process.exit(1);
     }
+    if (!/property=["']og:image["']/i.test(html)) {
+      console.error(`Missing og:image meta tag in ${pagePath}`);
+      process.exit(1);
+    }
   }
 
   const badPatterns = [
     /\/docs\/docs\//,
     /\/docs\/v1\/(?:chat\/completions|responses|messages)/,
+    /href=["']\/docs\/sitemap\.xml["']/i,
     new RegExp(LOCAL_ORIGIN_URL_PATTERN, 'i'),
     new RegExp(LOCAL_ORIGIN_ESCAPED_PATTERN, 'i'),
   ];

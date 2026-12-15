@@ -4,8 +4,6 @@ description: Some non-streaming responses carry an Ed25519-signed receipt. Offli
 icon: file-check
 ---
 
-# Signed receipts
-
 > Some non-streaming responses carry an Ed25519-signed receipt. Offline verification of current receipts is pending a verifier update.
 
 Some non-streaming `POST /v1/chat/completions` responses carry a v0.3 receipt in the `X-MacProvider-Receipt` header (currently roughly a quarter to a third). Streams never do. For the rest, use [`GET /v1/receipts`](#receipt-metadata). The provider signs the receipt with its Ed25519 receipt key. It binds the canonical prompt hash, output hash, model ID, provider public key, and timestamp.
