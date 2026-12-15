@@ -273,7 +273,10 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
   assert.ok(UNLIMITED_PLAN.summary.includes('1017'));
   assert.equal(UNLIMITED_PLAN.summary.includes('1.2B to 2.8B+'), false);
 
-  const unlimitedSection = html.slice(html.indexOf('id="unlimited"'), html.indexOf('id="rate-card"'));
+  const unlimitedIdx = html.indexOf('id="unlimited"');
+  const rateCardIdx = html.indexOf('id="rate-card"');
+  assert.ok(unlimitedIdx !== -1 && rateCardIdx > unlimitedIdx, 'plans/index.html must contain #unlimited followed by #rate-card');
+  const unlimitedSection = html.slice(unlimitedIdx, rateCardIdx);
   assert.equal(unlimitedSection.includes('—'), false, 'Unlimited section must not contain em dashes');
   assert.ok(balanceJs.includes('u.totalTokens'));
   assert.ok(balanceJs.includes('u.cacheHitPct'));
