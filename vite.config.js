@@ -241,6 +241,7 @@ export default defineConfig({
         uncensoredShell: resolve(__dirname, 'uncensored/shell/index.html'),
         privacy: resolve(__dirname, 'privacy/index.html'),
         terms: resolve(__dirname, 'terms/index.html'),
+        trust: resolve(__dirname, 'trust/index.html'),
         verify: resolve(__dirname, 'verify/index.html'),
         ...blogInputs(),
         ...vsInputs(),

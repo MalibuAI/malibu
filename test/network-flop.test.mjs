@@ -355,7 +355,10 @@ test('network/index.html, network/flop/index.html, vite.config.js, and console F
   assert.match(netHtml, /data-flop-optout-modal/);
   assert.match(netHtml, /flop_miner_claim_v1/);
   assert.match(netHtml, /flop_miner_opt_out_v1/);
-  assert.doesNotMatch(netHtml, /\b(macprovider|streamvc|passive income|guaranteed yield|guaranteed return|ROI|Vampire Upgrade)\b/i);
+  const allowedCliCmd = 'go run ./cmd/macprovider-verify tee --url https://api.malibu.tech --json';
+  assert.equal(netHtml.split(allowedCliCmd).length - 1, 1, 'Expected single Verify CLI command in network/index.html');
+  const netHtmlSanitized = netHtml.replace(allowedCliCmd, '');
+  assert.doesNotMatch(netHtmlSanitized, /\b(macprovider|streamvc|passive income|guaranteed yield|guaranteed return|ROI|Vampire Upgrade)\b/i);
 
   const netJs = readFileSync(join(root, 'src', 'network.js'), 'utf8');
   assert.match(netJs, /flop-catalog\.firstset\.xyz\/v1\/snapshot\.json/);

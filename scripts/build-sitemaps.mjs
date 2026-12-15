@@ -28,6 +28,7 @@ export const CORE_ROUTES = [
   '/host/',
   '/blog/',
   '/vs/',
+  '/trust/',
   '/privacy/',
   '/terms/',
 ];

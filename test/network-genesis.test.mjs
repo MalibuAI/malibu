@@ -306,7 +306,10 @@ test('network/index.html renders Genesis leaderboard & onboarding without forbid
   assert.match(html, /data-genesis-setup-tab="agent"/);
   assert.match(html, /malibu-connector/);
   assert.match(html, /https:\/\/coordinator\.malibu\.tech/);
-  assert.doesNotMatch(html, /\b(macprovider|streamvc|passive income|guaranteed yield|guaranteed return|ROI)\b/i);
+  const allowedCliCmd = 'go run ./cmd/macprovider-verify tee --url https://api.malibu.tech --json';
+  assert.equal(html.split(allowedCliCmd).length - 1, 1, 'Expected single Verify CLI command in network/index.html');
+  const htmlSanitized = html.replace(allowedCliCmd, '');
+  assert.doesNotMatch(htmlSanitized, /\b(macprovider|streamvc|passive income|guaranteed yield|guaranteed return|ROI)\b/i);
 });
 
 test('mergeUnifiedFlopMiners merges unclaimed FLOP miners cleanly when backend lacks flop rows', () => {

@@ -398,6 +398,7 @@ const footer = () => `  <footer data-screen-label="Footer" class="site-footer">
           <div>
             <div class="site-footer-col-title">Legal</div>
             <div class="site-footer-links">
+              <a href="/trust/">Trust Center</a>
               <a href="/privacy/">Privacy Policy</a>
               <a href="/terms/">Terms of Service</a>
             </div>
