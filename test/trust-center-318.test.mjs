@@ -29,8 +29,8 @@ test('#318 /trust/ security center is truthful, CSP-clean, wired into build/verc
   const balanceHelpers = readFileSync(resolve(ROOT, 'console/views/balance-helpers.mjs'), 'utf8');
   assert.ok(balanceHelpers.includes("DEPOSIT_RAIL_STRIPE = 'stripe_card'"));
   assert.ok(balanceHelpers.includes("DEPOSIT_RAIL_TRON = 'tron_trc20'"));
-  assert.ok(modelsHtml.includes('payg-pill--live"><span class="payg-dot"></span>Card (Stripe)'));
-  assert.ok(modelsHtml.includes('payg-pill--live"><span class="payg-dot"></span>USDT (Tron)'));
+  assert.ok(modelsHtml.includes('href="/trust/"'));
+  assert.ok(modelsHtml.includes('href="/privacy/"'));
 
   assert.equal(existsSync(resolve(ROOT, 'docs/network/confined-zdr.mdx')), true);
   const docsJson = JSON.parse(readFileSync(resolve(ROOT, 'docs/docs.json'), 'utf8'));

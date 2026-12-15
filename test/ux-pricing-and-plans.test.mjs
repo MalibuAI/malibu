@@ -6,6 +6,7 @@ import test from 'node:test';
 import {
   buildUnifiedCatalog,
   canonicalCatalogId,
+  modelFamilyLogo,
   renderHomeModelRows,
   renderModelCards,
   renderPricingTable,
@@ -361,9 +362,19 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   const modelsHtml = read('models/index.html');
   assert.match(modelsHtml, /data-dir-filter="discounted"/);
   assert.match(modelsHtml, /value="discount-desc"/);
-  assert.match(modelsHtml, />vs Reference</);
-  assert.match(modelsHtml, /Card \(Stripe\)/);
-  assert.doesNotMatch(modelsHtml, /Local Mac App &amp; Node|Download Malibu for Mac|Smallest Mac memory/);
+  assert.match(modelsHtml, />Input \/ 1M</);
+  assert.match(modelsHtml, />Output \/ 1M</);
+  assert.match(modelsHtml, />vs Official prices</);
+  assert.match(modelsHtml, /<h1>Models &amp; pricing\.<\/h1>/);
+  assert.match(modelsHtml, /data-live-popular-models/);
+  assert.match(modelsHtml, /class="pricing-tier-card pricing-tier-card--featured">[\s\S]*?Malibu Plans/);
+  assert.match(modelsHtml, /Save on every request[\s\S]*Start for free[\s\S]*Pay less for repeated prompts[\s\S]*More control over your AI/);
+  assert.match(modelsHtml, /href="\/docs\/guides\/pricing-comparison"/);
+  assert.match(modelsHtml, /href="\/docs\/guides\/sticky-conversations"/);
+  assert.match(modelsHtml, /href="\/docs\/network\/router-and-tee"/);
+  assert.match(modelsHtml, /href="\/trust\/"/);
+  assert.match(modelsHtml, /href="\/privacy\/"/);
+  assert.doesNotMatch(modelsHtml, /payg-tier-rails|data-live-only-toggle|Routable now|data-models-view|data-live-model-cards|models-results-row|Local Mac App &amp; Node|Download Malibu for Mac|Smallest Mac memory/);
 
   // Header column counts on / and /models/ match emitted renderHomeModelRows / renderPricingTable row cells.
   const sampleRouterStats = {
@@ -382,10 +393,29 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
 
   const dirHead = modelsHtml.match(/<thead>([\s\S]*?)<\/thead>[\s\S]*?data-live-pricing-rows/)?.[1] || '';
   const dirThCount = (dirHead.match(/<th\b/g) || []).length;
-  const dirFirstRow = renderPricingTable({ models: [] }, sampleRateCard, sampleRouterStats).match(/<tr[^>]*data-model-href=[\s\S]*?<\/tr>/)?.[0] || '';
+  const dirTableHtml = renderPricingTable({ models: [] }, sampleRateCard, sampleRouterStats);
+  const dirFirstRow = dirTableHtml.match(/<tr[^>]*data-model-href=[\s\S]*?<\/tr>/)?.[0] || '';
+  const dirLiveRow = dirTableHtml.match(/<tr[^>]*data-model-slug="deepseek-v4\.1-flash"[\s\S]*?<\/tr>/)?.[0] || '';
   const dirTdCount = (dirFirstRow.match(/<td\b/g) || []).length;
-  assert.equal(dirThCount, 7);
+  assert.equal(dirThCount, 6);
   assert.equal(dirTdCount, dirThCount);
+  assert.match(dirFirstRow, /pricing-catalog-dot" aria-hidden="true"/);
+  assert.match(dirLiveRow, /pricing-live-dot" title="Live now"/);
+  assert.match(dirFirstRow, /pricing-monogram--logo[\s\S]*?<img class="pricing-monogram-img"/);
+  assert.match(homeFirstRow, /pricing-monogram--logo[\s\S]*?<img class="pricing-monogram-img"/);
+  assert.doesNotMatch(dirFirstRow, /pricing-live-dot|title="Live now"|pricing-plan-pill|pricing-discount-sub|pricing-cell-caps|Try in Console/);
+
+  for (const slug of [
+    'claude-opus-5.5', 'gpt-6.2-astra', 'gemini-4-neon', 'gemma-4-26b-a4b-it',
+    'deepseek-v4.1-flash', 'glm-5.3', 'kimi-k3', 'qwen3-8b', 'minimax-m3.1-flash',
+    'grok-4.7', 'llama-3.2-3b-instruct', 'nemotron-3-nano-30b-a3b', 'kling-3',
+    'seedance-2.5', 'wan-3', 'mimo-v2.6-pro', 'mistral-large', 'lfm3-1.7b', 'flux-pro',
+  ]) {
+    const logo = modelFamilyLogo(slug);
+    assert.ok(logo?.src, `Expected official logo mapping for ${slug}`);
+    assert.ok(existsSync(join(ROOT, 'public', logo.src.slice(1))), `Missing model logo asset on disk: ${logo.src}`);
+  }
+  assert.ok(existsSync(join(ROOT, 'public/images/ui/chevron-down.svg')));
 
   // Directory filter count spans in models/index.html stay in sync with src/models-live.mjs counts and null-safe querySelectorAll.
   const modelsLiveJs = read('src/models-live.mjs');
@@ -403,9 +433,8 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
     canonicalCatalogId,
   );
   const inOffPct = Math.round(((flashBench.in - flashPlan.t2.in) / flashBench.in) * 100);
-  const outOffPct = Math.round(((flashBench.out - flashPlan.t2.out) / flashBench.out) * 100);
-  assert.ok(modelsHtml.includes(`Up to ${flashCmp.discountPct}% off official`));
-  assert.ok(modelsHtml.includes(`$${flashPlan.t2.in.toFixed(3)}/$${flashPlan.t2.out.toFixed(3)} (-${inOffPct}% in / -${outOffPct}% out vs official)`));
+  assert.ok(modelsHtml.includes(`Up to ${flashCmp.discountPct}% off`));
+  assert.ok(modelsHtml.includes(`Up to ${inOffPct}% off`));
   assert.ok(indexHtml.includes(`up to -${inOffPct}% input`));
 
   // Verify SEO model page rendering guards against NaN and keeps -tee SKUs isolated.
@@ -462,9 +491,8 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   };
   const qwenTable = renderPricingTable({ models: [] }, qwenRateCard);
   const qwenRow = qwenTable.match(/<tr[^>]*data-model-slug="qwen-4-35b-uncensored"[\s\S]*?<\/tr>/)?.[0] || '';
-  assert.match(qwenRow, /-54% on Plans \(vs Malibu PAYG\)/);
-  assert.match(qwenRow, /\$0\.082\/\$0\.28/);
-  assert.doesNotMatch(qwenRow, /undefined|pricing-price-orig/);
+  assert.match(qwenRow, /pricing-neutral-pill">Uncensored</);
+  assert.doesNotMatch(qwenRow, /undefined|pricing-price-orig|pricing-plan-pill|pricing-discount-sub/);
 
   const qwenCard = renderModelCards({ models: [] }, qwenRateCard)
     .match(/<article[^>]*data-model-slug="qwen-4-35b-uncensored"[\s\S]*?<\/article>/)?.[0] || '';

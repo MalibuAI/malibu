@@ -88,47 +88,33 @@
 
 <main id="main-content" class="models-page">
   <div class="pricing-eyebrow">MODELS &amp; OFFICIAL API DISCOUNTS</div>
-  <h1>Discounted tokens across uncensored &amp; frontier models.</h1>
-  <p class="lede">Live Malibu PAYG and Plan rates beside official API prices across DeepSeek, Claude, GPT, Gemini, uncensored weights, and NVIDIA TEE.</p>
+  <h1>Models &amp; pricing.</h1>
+  <p class="lede">Compare token prices across Claude, GPT, Gemini, DeepSeek and more. Save up to 95% compared to official API rates.</p>
 
   <section class="pricing-tiers" aria-label="Plans and pricing tiers">
     <article class="pricing-tier-card">
-      <div class="pricing-tier-kicker">Free Daily Allowance</div>
-      <div class="pricing-tier-price">1M <span>tokens / day</span></div>
-      <p class="pricing-tier-desc">1M free tokens/day on available community pool models for eligible accounts. No card required.</p>
-      <a href="/console/keys/" class="home-btn home-btn-ghost">Get a free API key →</a>
-    </article>
-    <article class="pricing-tier-card pricing-tier-card--featured">
-      <div class="pricing-tier-kicker">Pay-As-You-Go API · Up to 86% off official</div>
-      <div class="pricing-tier-price">From $0.0135 <span>/ 1M in</span></div>
-      <p class="pricing-tier-desc">Zero minimums. Pay discounted list rates via <strong>Card (Stripe)</strong>, <strong>USDC on Base (x402, 0 gas)</strong>, <strong>USDT (Tron)</strong>, or Enterprise USD.</p>
-      <div class="payg-tier-rails">
-        <span class="payg-pill payg-pill--live"><span class="payg-dot"></span>Card (Stripe)</span>
-        <span class="payg-pill payg-pill--live"><span class="payg-dot"></span>USDC (Base x402)</span>
-        <span class="payg-pill payg-pill--live"><span class="payg-dot"></span>USDT (Tron)</span>
-        <span class="payg-pill payg-pill--live"><span class="payg-dot"></span>Enterprise USD</span>
-      </div>
-      <a href="/console/?view=balance" class="home-btn home-btn-primary">Top up credits →</a>
+      <div class="pricing-tier-kicker">Free</div>
+      <div class="pricing-tier-price">1M tokens/day</div>
+      <p class="pricing-tier-desc">Free daily tokens on selected community models for eligible accounts. No card required.</p>
+      <a href="/console/keys/" class="home-btn home-btn-ghost">Get free API key →</a>
     </article>
     <article class="pricing-tier-card">
-      <div class="pricing-tier-kicker">Malibu Plans · Up to 95% off official</div>
-      <div class="pricing-tier-price">From $9 <span>/ 30d</span></div>
-      <p class="pricing-tier-desc">Keep 100% as non-expiring universal credits. DeepSeek V4.1 Flash drops to $0.014/$0.105 (-95% in / -91% out vs official), or pick Unlimited Plan ($25).</p>
-      <a href="/plans/" class="home-btn home-btn-ghost">Compare Malibu Plans →</a>
+      <div class="pricing-tier-kicker">Pay as you go</div>
+      <div class="pricing-tier-price">Up to 86% off</div>
+      <p class="pricing-tier-desc">Pay only for what you use. No minimum spend or subscription.</p>
+      <a href="/console/?view=balance" class="home-btn home-btn-ghost">Add credits →</a>
+    </article>
+    <article class="pricing-tier-card pricing-tier-card--featured">
+      <div class="pricing-tier-kicker">Malibu Plans</div>
+      <div class="pricing-tier-price">Up to 95% off</div>
+      <p class="pricing-tier-desc">Unlock lower rates from $9. Keep 100% of your deposit as non-expiring credits.</p>
+      <a href="/plans/" class="home-btn home-btn-primary">Compare plans →</a>
     </article>
   </section>
 
-  <section class="agent-cost-strip" aria-label="What 1M coding-agent tokens cost" data-live-agent-cost-bar><!--live:agent-cost-bar--><!--/live:agent-cost-bar--></section>
+  <section class="popular-models-strip" aria-label="Popular models" data-live-popular-models><!--live:popular-models--><!--/live:popular-models--></section>
 
   <section id="pricing-table" aria-label="Per-model token pricing and live availability">
-    <div class="models-summary-strip">
-      <p class="home-asof" data-live-models-asof><!--live:models-asof--><!--/live:models-asof--></p>
-      <div class="models-summary-counts">
-        <span><strong data-models-summary-total><!--live:models-total-->—<!--/live:models-total--></strong> priced models</span>
-        <span><strong data-models-summary-live><!--live:models-live-->—<!--/live:models-live--></strong> live now</span>
-      </div>
-    </div>
-
     <div class="models-controls">
       <div class="models-controls-top">
         <div class="models-search-wrap">
@@ -137,10 +123,6 @@
           <button type="button" class="models-search-clear" data-search-clear hidden aria-label="Clear search">Clear</button>
         </div>
         <div class="models-controls-right">
-          <button type="button" class="models-live-toggle" data-live-only-toggle aria-pressed="false">
-            <span class="live-toggle-dot" aria-hidden="true"></span>
-            Routable now
-          </button>
           <label for="model-sort" class="sr-only">Sort models</label>
           <select id="model-sort" class="models-sort-select" data-model-sort>
             <option value="default">Sort: Uncensored &amp; live first</option>
@@ -149,10 +131,6 @@
             <option value="price-in-asc">Sort: Lowest input price</option>
             <option value="vol-desc">Sort: Highest 24h volume</option>
           </select>
-          <div class="models-view-toggle" role="group" aria-label="Layout view">
-            <button type="button" class="models-view-btn" data-models-view="table" aria-pressed="true">Table</button>
-            <button type="button" class="models-view-btn" data-models-view="cards" aria-pressed="false">Cards</button>
-          </div>
         </div>
       </div>
 
@@ -166,31 +144,23 @@
         <button type="button" class="net-filter-pill" data-dir-filter="image" aria-pressed="false">Image <span data-dir-count="image">0</span></button>
         <button type="button" class="net-filter-pill" data-dir-filter="video" aria-pressed="false">Video <span data-dir-count="video">0</span></button>
       </div>
-
-      <div class="models-results-row">
-        <div class="models-results-count" data-models-count aria-live="polite"><!--live:models-count-label-->Loading pricing catalog…<!--/live:models-count-label--></div>
-        <span class="models-unit-label">USD per 1M tokens · strikethrough = official / market PAYG</span>
-      </div>
     </div>
 
     <div class="pricing-table-wrap" data-models-table-view>
-      <table class="pricing-table">
+      <table class="pricing-table" aria-label="Routable models and discounted per-million-token pricing vs official APIs">
         <thead>
           <tr>
             <th scope="col">Model</th>
-            <th scope="col" class="pricing-th-num">Input</th>
-            <th scope="col" class="pricing-th-num">Output</th>
+            <th scope="col" class="pricing-th-num">Input / 1M</th>
+            <th scope="col" class="pricing-th-num">Output / 1M</th>
             <th scope="col" class="pricing-th-num">Cached input</th>
-            <th scope="col" class="pricing-th-num">vs Reference</th>
-            <th scope="col" class="pricing-th-num">Capabilities</th>
-            <th scope="col" class="pricing-th-action"><span class="sr-only">Actions</span></th>
+            <th scope="col" class="pricing-th-num">vs Official prices</th>
+            <th scope="col" class="pricing-th-action"><span class="sr-only">Details</span></th>
           </tr>
         </thead>
         <tbody data-live-pricing-rows aria-live="polite"><!--live:pricing-rows--><!--/live:pricing-rows--></tbody>
       </table>
     </div>
-
-    <div class="model-cards" data-live-model-cards hidden aria-live="polite"><!--live:model-cards--><!--/live:model-cards--></div>
 
     <div class="models-empty" data-models-empty hidden>
       <p>No models match your current filter or search query.</p>
@@ -261,24 +231,63 @@
     </div>
   </section>
 
-  <section class="models-notes" aria-label="Pricing, billing, payment methods, and privacy details">
+  <section class="models-notes" aria-label="Pricing, caching, and privacy overview">
     <div class="models-notes-grid">
-      <div>
-        <h2>Official price comparisons &amp; Plans</h2>
-        <p>Strikethrough rates compare Malibu PAYG against published official API or market list prices. Need deeper cuts? <a href="/plans/">Malibu Plans</a> drop DeepSeek V4.1 Flash to $0.014 / $0.105 (-95% in / -91% out vs official) while keeping 100% of your deposit as non-expiring credits.</p>
-      </div>
-      <div>
-        <h2>Pay-as-you-go &amp; 1M/day quota</h2>
-        <p>Eligible accounts (GitHub, active wallet, instant email key, or $1+ deposit) get 1,000,000 free tokens/day on available community pool models. Paid traffic bills strictly at list rates via <strong>Card (Stripe)</strong>, <strong>USDC on Base (x402)</strong>, <strong>USDT (Tron TRC-20)</strong>, or Enterprise USD invoicing.</p>
-      </div>
-      <div>
-        <h2>Prompt-cache discounts &amp; sticky routing</h2>
-        <p>On routed models, prefix-cache hits bill at the discounted cached rate automatically. On community Apple Silicon pool routes, pass <code>X-MacProvider-Conversation</code> (1,800 s TTL) for discounted cache-hit billing when routed to the sticky provider (unpinned community prefix hits bill at the standard input rate; see <a href="https://malibu.tech/docs/guides/sticky-conversations">Sticky conversations</a>).</p>
-      </div>
-      <div>
-        <h2>Privacy &amp; TEE boundaries</h2>
-        <p>Requests to Confidential TEE routes execute inside hardware-isolated confidential compute enclaves, backed by live Intel TDX attestation, RFC 9458 EHBP encryption, and Confined ZDR Tier 1/2 proofs on <code>api.malibu.tech</code> (inspect at <a href="/verify/">malibu.tech/verify</a> and <a href="/trust/">malibu.tech/trust</a>). Non-TEE community routes process prompts in host memory; CSAM and illegal harm remain strictly prohibited under the <a href="/terms/">Terms of Service</a> and <a href="/privacy/">Privacy Policy</a>.</p>
-      </div>
+      <article class="models-note-card">
+        <div class="models-note-head">
+          <span class="models-note-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>
+          </span>
+          <h2>Save on every request</h2>
+        </div>
+        <p>Access leading AI models at discounted rates. Save up to 95% on selected models with Malibu Plans.</p>
+        <div class="models-note-links">
+          <a class="models-note-link" href="/plans/">Malibu Plans →</a>
+          <a class="models-note-link" href="/docs/guides/pricing-comparison">Pricing docs →</a>
+        </div>
+      </article>
+
+      <article class="models-note-card">
+        <div class="models-note-head">
+          <span class="models-note-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+          </span>
+          <h2>Start for free</h2>
+        </div>
+        <p>Get 1M free tokens daily on selected community models with an eligible account. No credit card required.</p>
+        <div class="models-note-links">
+          <a class="models-note-link" href="/console/keys/">Get API key →</a>
+          <a class="models-note-link" href="/docs/api/chat-completions">API docs →</a>
+        </div>
+      </article>
+
+      <article class="models-note-card">
+        <div class="models-note-head">
+          <span class="models-note-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+          </span>
+          <h2>Pay less for repeated prompts</h2>
+        </div>
+        <p>Reduce costs with prompt caching. Ideal for coding agents, long conversations and repetitive workloads.</p>
+        <div class="models-note-links">
+          <a class="models-note-link" href="/docs/guides/sticky-conversations">Prompt caching docs →</a>
+        </div>
+      </article>
+
+      <article class="models-note-card">
+        <div class="models-note-head">
+          <span class="models-note-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </span>
+          <h2>More control over your AI</h2>
+        </div>
+        <p>Access uncensored models for greater flexibility or choose confidential models for hardware-backed privacy.</p>
+        <div class="models-note-links">
+          <a class="models-note-link" href="/docs/network/router-and-tee">TEE &amp; routing docs →</a>
+          <a class="models-note-link" href="/trust/">Trust Center →</a>
+          <a class="models-note-link" href="/privacy/">Privacy Policy →</a>
+        </div>
+      </article>
     </div>
   </section>
 </main>

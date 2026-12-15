@@ -485,6 +485,33 @@ export function modelFamilyBadge(itemOrSlug) {
   return { letter: /[A-Z0-9]/.test(ch) ? ch : 'M', family: 'default' };
 }
 
+export function modelFamilyLogo(itemOrSlug) {
+  const s = typeof itemOrSlug === 'string'
+    ? itemOrSlug
+    : `${itemOrSlug?.id || ''} ${itemOrSlug?.name || ''}`;
+  const lower = String(s || '').toLowerCase();
+  if (/gemma/.test(lower)) return { src: '/images/logos/models/gemma.svg', lift: false };
+  if (/gemini|google|veo/.test(lower)) return { src: '/images/logos/models/gemini.svg', lift: false };
+  if (/claude|anthropic/.test(lower)) return { src: '/images/logos/models/claude.svg', lift: false };
+  if (/deepseek/.test(lower)) return { src: '/images/logos/models/deepseek.svg', lift: false };
+  if (/\bglm\b|zai-org/.test(lower)) return { src: '/images/logos/models/glm.svg', lift: true };
+  if (/kimi|moonshot/.test(lower)) return { src: '/images/logos/models/kimi.svg', lift: false };
+  if (/qwen/.test(lower)) return { src: '/images/logos/models/qwen.svg', lift: true };
+  if (/minimax/.test(lower)) return { src: '/images/logos/models/minimax.svg', lift: false };
+  if (/grok|x-ai/.test(lower)) return { src: '/images/logos/models/grok.svg', lift: false };
+  if (/llama|meta-llama/.test(lower)) return { src: '/images/logos/models/meta.svg', lift: false };
+  if (/nemotron|nvidia/.test(lower)) return { src: '/images/logos/models/nvidia.svg', lift: false };
+  if (/kling/.test(lower)) return { src: '/images/logos/models/kling.svg', lift: false };
+  if (/seedance/.test(lower)) return { src: '/images/logos/models/bytedance.svg', lift: false };
+  if (/\bwan\b|wan-/.test(lower)) return { src: '/images/logos/models/alibaba.svg', lift: false };
+  if (/mimo|xiaomi/.test(lower)) return { src: '/images/logos/models/xiaomi.svg', lift: false };
+  if (/mistral|dolphin/.test(lower)) return { src: '/images/logos/models/mistral.svg', lift: false };
+  if (/lfm|liquidai/.test(lower)) return { src: '/images/logos/models/liquid.svg', lift: false };
+  if (/flux|black-forest/.test(lower)) return { src: '/images/logos/models/flux.svg', lift: false };
+  if (/\bgpt\b|gpt-|openai|sora/.test(lower)) return { src: '/images/logos/models/openai.svg', lift: false };
+  return null;
+}
+
 export function isTeeModelId(id) {
   return /-tee$/i.test(String(id || '').trim());
 }
@@ -1421,10 +1448,15 @@ function renderPricingRow(item, opts = {}) {
     greenBadgeOnly = false,
     priceComparison = null,
     fallbackDiscountLabel = '',
+    neutralCatalogDot = false,
   } = opts;
 
   const pageHref = modelPageHref(item);
   const badge = modelFamilyBadge(item);
+  const logo = modelFamilyLogo(item);
+  const monogramHtml = logo
+    ? `<span class="pricing-monogram pricing-monogram--logo" data-family="${escapeHtml(badge.family)}" aria-hidden="true"><img class="pricing-monogram-img${logo.lift ? ' bcl-logo-img--lift' : ''}" src="${escapeHtml(logo.src)}" alt="" width="18" height="18" loading="lazy" decoding="async" /></span>`
+    : `<span class="pricing-monogram" data-family="${escapeHtml(badge.family)}" aria-hidden="true">${escapeHtml(badge.letter)}</span>`;
   const detailsHtml = includeDetails ? detailsHtmlFor(item) : '';
   const searchBlob = itemSearchBlob(item);
   const inNum = parseUsdNum(item.price?.prompt);
@@ -1442,7 +1474,9 @@ function renderPricingRow(item, opts = {}) {
 
   const liveDot = item.status === 'live'
     ? '<span class="pricing-live-dot" title="Live now" aria-label="Live now"></span>'
-    : (item.status === 'busy' ? '<span class="pricing-busy-dot" title="Slots busy" aria-label="Slots busy"></span>' : '');
+    : (neutralCatalogDot
+      ? '<span class="pricing-catalog-dot" aria-hidden="true"></span>'
+      : (item.status === 'busy' ? '<span class="pricing-busy-dot" title="Slots busy" aria-label="Slots busy"></span>' : ''));
   const shield = item.tee ? teeShieldSvg() : '';
 
   const mod = item.modality || 'text';
@@ -1482,7 +1516,7 @@ function renderPricingRow(item, opts = {}) {
     + ` data-search="${escapeHtml(searchBlob)}">`
     + `<td class="pricing-cell-model" data-label="Model">`
     + `<div class="pricing-model-cell-flex">`
-    + `<span class="pricing-monogram" data-family="${escapeHtml(badge.family)}" aria-hidden="true">${escapeHtml(badge.letter)}</span>`
+    + monogramHtml
     + `<div class="pricing-model-stack">`
     + `<div class="pricing-model-top">`
     + `<a class="pricing-row-link" href="${escapeHtml(pageHref)}">${escapeHtml(item.name)}</a>`
@@ -1642,9 +1676,13 @@ export function renderPricingTable(routability, rateCard, routerStats = null, li
   return items.map((item) => renderPricingRow(item, {
     rowClass: 'pricing-row',
     includeDetails: false,
-    includeCapabilities: true,
-    includeConsoleAction: true,
+    includeCapabilities: false,
+    includeConsoleAction: false,
     telemetryStrip,
+    discountLabel: 'vs Official prices',
+    greenBadgeOnly: true,
+    neutralCatalogDot: true,
+    fallbackDiscountLabel: item.tee ? 'NVIDIA TEE' : (item.kind === 'uncensored' ? 'Uncensored' : 'Direct rate'),
   })).join('');
 }
 
@@ -1803,6 +1841,52 @@ export function renderAgentTokenCostBar(catalog = []) {
     + `<a href="/plans/" class="agent-cost-plans-link">See Malibu Plans rates →</a>`
     + `</div>`
     + `<div class="agent-cost-grid">${cardsHtml}</div>`;
+}
+
+const POPULAR_MODEL_SPECS = Object.freeze([
+  { id: 'claude-opus-5.5', logo: '/images/logos/models/claude.svg', label: 'Claude Opus 5.5' },
+  { id: 'gpt-6.2-astra', logo: '/images/logos/models/openai.svg', label: 'GPT 6.2 Astra' },
+  { id: 'gemini-4-neon', logo: '/images/logos/models/gemini.svg', label: 'Gemini 4 Neon' },
+  { id: 'deepseek-v4.1-flash', logo: '/images/logos/models/deepseek.svg', label: 'DeepSeek V4.1 Flash' },
+]);
+
+export function computePopularModelCards(catalog = []) {
+  const items = Array.isArray(catalog) ? catalog : [];
+  const cards = [];
+  for (const spec of POPULAR_MODEL_SPECS) {
+    const matching = items.filter((item) => {
+      if (!item?.id || item.tee) return false;
+      const canonical = canonicalCatalogId(String(item.id).trim().toLowerCase());
+      return canonical === spec.id;
+    });
+    if (matching.length !== 1) continue;
+    const item = matching[0];
+    const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
+    if (!(cmp.discountPct > 0)) continue;
+    cards.push({
+      id: item.id,
+      name: spec.label,
+      href: modelPageHref(item),
+      logo: spec.logo,
+      discountPct: cmp.discountPct,
+    });
+  }
+  return cards;
+}
+
+export function renderPopularModelsBar(catalog = []) {
+  const cards = computePopularModelCards(catalog);
+  if (!cards.length) return '';
+  const itemsHtml = cards.map((card) => (
+    `<a class="popular-model-item" href="${escapeHtml(card.href)}">`
+    + `<span class="popular-model-logo"><img src="${escapeHtml(card.logo)}" alt="" width="18" height="18" loading="lazy" decoding="async" /></span>`
+    + `<span class="popular-model-name">${escapeHtml(card.name)}</span>`
+    + `<span class="pricing-discount-pill">${card.discountPct}% off</span>`
+    + `</a>`
+  )).join('');
+
+  return `<div class="popular-models-head"><span class="popular-models-title">Popular models</span></div>`
+    + `<div class="popular-models-grid">${itemsHtml}</div>`;
 }
 
 export function snippets(modelId, systemPrompt = null) {

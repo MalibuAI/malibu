@@ -10,6 +10,7 @@ import {
   computeAgentTokenCostCards,
   computeEstimatorCost,
   renderAgentTokenCostBar,
+  renderPopularModelsBar,
 } from '../src/models-data.mjs';
 
 const ROOT = resolve(process.cwd());
@@ -171,13 +172,26 @@ test('#317 97/2/1 agent cost strip computes dynamic live costs, excludes qwen-4-
 
   const modelsHtml = readFileSync(resolve(ROOT, 'models/index.html'), 'utf8');
   assert.ok(modelsHtml.includes('id="cost-estimator"'), 'models/index.html must define #cost-estimator anchor');
-  assert.ok(modelsHtml.includes('data-live-agent-cost-bar'));
+  assert.ok(modelsHtml.includes('data-live-popular-models'));
   assert.ok(modelsHtml.includes('data-est-cache="97"'));
   assert.doesNotMatch(modelsHtml, /live Intel TDX cutover[^\n]*pending/i);
   assert.doesNotMatch(modelsHtml, /unpinned prefix calls bill at standard input rates/i);
-  assert.ok(modelsHtml.includes('On routed models, prefix-cache hits bill at the discounted cached rate automatically.'));
-  assert.ok(modelsHtml.includes('X-MacProvider-Conversation'));
-  assert.ok(modelsHtml.includes('https://malibu.tech/docs/guides/sticky-conversations'));
+  assert.ok(modelsHtml.includes('/docs/guides/sticky-conversations'));
+  assert.ok(modelsHtml.includes('/docs/network/router-and-tee'));
+
+  const popularHtml = renderPopularModelsBar(catalog);
+  for (const [slug, label, pct, logo] of [
+    ['claude-opus-5.5', 'Claude Opus 5.5', '34% off', 'claude.svg'],
+    ['gpt-6.2-astra', 'GPT 6.2 Astra', '50% off', 'openai.svg'],
+    ['gemini-4-neon', 'Gemini 4 Neon', '38% off', 'gemini.svg'],
+    ['deepseek-v4.1-flash', 'DeepSeek V4.1 Flash', '86% off', 'deepseek.svg'],
+  ]) {
+    assert.ok(popularHtml.includes(`href="/models/${slug}/"`), `popular strip missing ${slug} link`);
+    assert.ok(popularHtml.includes(label), `popular strip missing ${label}`);
+    assert.ok(popularHtml.includes(pct), `popular strip missing ${pct}`);
+    assert.ok(popularHtml.includes(`/images/logos/models/${logo}`), `popular strip missing ${logo}`);
+    assert.equal(existsSync(resolve(ROOT, 'public/images/logos/models', logo)), true, `missing logo SVG ${logo}`);
+  }
 
   const stylesCss = readFileSync(resolve(ROOT, 'src/styles.css'), 'utf8');
   assert.ok(stylesCss.includes('.agent-cost-strip:empty { display: none; }'));
