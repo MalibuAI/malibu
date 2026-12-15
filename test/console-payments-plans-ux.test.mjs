@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { WHOLESALE_MODELS } from '../src/plans-data.mjs';
 import {
   DEPOSIT_RAIL_BASE,
   DEPOSIT_RAIL_STRIPE,
@@ -14,13 +15,13 @@ import {
 const rootDir = process.cwd();
 const read = (rel) => readFileSync(join(rootDir, rel), 'utf8');
 
-test('resolvePlanShortfallRailActions exposes direct rail CTAs and explains card/Tron minimums', () => {
+test('resolvePlanShortfallRailActions exposes direct rail CTAs, gates disabled rails, and explains minimums', () => {
   const starterActions = resolvePlanShortfallRailActions({
     shortfallUsd: 9,
     balance: {
       deposit_rails: [DEPOSIT_RAIL_BASE, DEPOSIT_RAIL_TRON, DEPOSIT_RAIL_STRIPE],
-      stripe: { enabled: true, min_topup_usd: 10, max_topup_usd: 500 },
-      tron: { enabled: true, min_deposit_usd: 5 },
+      stripe_card: { enabled: true, min_topup_usd: 10, max_topup_usd: 500 },
+      tron_trc20: { enabled: true, min_deposit_usd: 5 },
     },
   });
   assert.deepEqual(
@@ -38,7 +39,7 @@ test('resolvePlanShortfallRailActions exposes direct rail CTAs and explains card
     shortfallUsd: 3,
     balance: {
       deposit_rails: [DEPOSIT_RAIL_BASE, DEPOSIT_RAIL_TRON],
-      tron: { enabled: true, min_deposit_usd: 5 },
+      tron_trc20: { enabled: true, min_deposit_usd: 5 },
     },
     stripeMeta: { enabled: false, minTopupUsd: 10, maxTopupUsd: 500 },
   });
@@ -50,13 +51,33 @@ test('resolvePlanShortfallRailActions exposes direct rail CTAs and explains card
     ],
   );
   assert.match(smallGapActions[1].note, /Tron TRC-20 min is \$5\.00/);
+
+  const cardOnlyActions = resolvePlanShortfallRailActions({
+    shortfallUsd: 19,
+    balance: {
+      deposit_rails: [DEPOSIT_RAIL_STRIPE],
+      stripe_card: { enabled: true, min_topup_usd: 10, max_topup_usd: 500 },
+    },
+  });
+  assert.deepEqual(cardOnlyActions.map((a) => a.rail), [DEPOSIT_RAIL_STRIPE]);
+
+  assert.deepEqual(
+    resolvePlanShortfallRailActions({
+      shortfallUsd: 19,
+      balance: { deposit_rails: [] },
+    }),
+    [],
+  );
   assert.deepEqual(resolvePlanShortfallRailActions({ shortfallUsd: 0 }), []);
 });
 
 test('renderSignedOutHtml and renderPlanIncludedRowsHtml present clear units, all rails, Unlimited Plan, and exclusions', () => {
   const included = renderPlanIncludedRowsHtml();
   assert.match(included, /per 1M in\/out/);
-  assert.match(included, /PAYG \$0\.042\/\$0\.175/);
+  for (const m of WHOLESALE_MODELS) {
+    assert.ok(m.payg?.in != null && m.payg?.out != null, `${m.id} must define PAYG input/output rates`);
+    assert.ok(included.includes(`PAYG $${m.payg.in.toFixed(3)}/$${m.payg.out.toFixed(3)}`));
+  }
 
   const defaultHtml = renderSignedOutHtml('');
   assert.match(defaultHtml, /Card \(Stripe\), Base USDC, or Tron USDT/);
@@ -65,6 +86,7 @@ test('renderSignedOutHtml and renderPlanIncludedRowsHtml present clear units, al
   assert.match(defaultHtml, /Flash tokens/);
   assert.match(defaultHtml, /Unlimited Plan/);
   assert.match(defaultHtml, /4\.5B to 6\.8B\+ coding tokens/);
+  assert.equal(/[—–]/.test(defaultHtml), false);
 
   const unlimitedHtml = renderSignedOutHtml('unlimited');
   assert.match(unlimitedHtml, /4\.5B to 6\.8B\+ coding tokens/);
@@ -73,6 +95,7 @@ test('renderSignedOutHtml and renderPlanIncludedRowsHtml present clear units, al
   assert.match(unlimitedHtml, /-tee/);
   assert.match(unlimitedHtml, /:fast/);
   assert.equal(unlimitedHtml.includes('non-expiring universal credits'), false);
+  assert.equal(/[—–]/.test(unlimitedHtml), false);
 });
 
 test('Console Plans & Billing, Affiliates, Limits, Keys, and /plans/ uphold UX/leak/copy invariants', () => {
@@ -88,6 +111,7 @@ test('Console Plans & Billing, Affiliates, Limits, Keys, and /plans/ uphold UX/l
   assert.match(bal, /data-rail-tab="tron_trc20">USDT \(Tron\)</);
   assert.equal((bal.match(/<button[^>]*data-fill-max/g) || []).length, 1, 'Withdraw max button must appear once');
   assert.match(bal, /savePendingPlan\(planToKeep\)/);
+  assert.match(bal, /else if \(stripeReturn === 'cancel'\)\s*\{\s*clearRequestedPlan\(\);/);
   assert.equal(bal.includes('Uncommitted qualifying deposit'), false);
 
   const aff = read('console/views/affiliates.js');
@@ -114,7 +138,8 @@ test('Console Plans & Billing, Affiliates, Limits, Keys, and /plans/ uphold UX/l
     ['console/views/limits.js', limits],
     ['console/views/keys.js', keys],
   ]) {
-    assert.equal(/[—–]/.test(src.replace(/>—</g, '><').replace(/'—'/g, "''")), false, `${label} must not contain em/en dashes outside empty placeholders`);
+    const cleaned = src.replace(/>—</g, '><').replace(/'—'/g, "''");
+    assert.equal(/[—–]/.test(cleaned), false, `${label} must not contain prose em/en dashes`);
     assert.equal(/Wholesale Pass/i.test(src), false, `${label} must not contain Wholesale Pass`);
   }
 });

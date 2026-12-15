@@ -437,10 +437,11 @@ export function renderPlanIncludedRowsHtml() {
   return WHOLESALE_MODELS.map((m) => {
     const t1 = `$${m.t1.in.toFixed(3)}/$${m.t1.out.toFixed(3)}`;
     const t2 = `$${m.t2.in.toFixed(3)}/$${m.t2.out.toFixed(3)}`;
+    const hasPayg = Boolean(m?.payg && m.payg.in != null && m.payg.out != null);
     const bench = m.openMarket === false ? null : OFFICIAL_MODEL_BENCHMARKS[m.id];
     const hasBench = Boolean(bench && bench.in != null && bench.out != null);
-    const refIn = hasBench ? bench.in : m.payg.in;
-    const refOut = hasBench ? bench.out : m.payg.out;
+    const refIn = hasBench ? bench.in : (hasPayg ? m.payg.in : m.t2.in);
+    const refOut = hasBench ? bench.out : (hasPayg ? m.payg.out : m.t2.out);
     const inPct = pctOff(refIn, m.t2.in);
     const outPct = pctOff(refOut, m.t2.out);
     const origHtml = hasBench
@@ -450,7 +451,8 @@ export function renderPlanIncludedRowsHtml() {
     const badgeText = inPct > 0 && outPct > 0
       ? `-${inPct}% in / -${outPct}% out vs ${refLabel}`
       : `-${outPct}% out vs ${refLabel}`;
-    return `<div class="pass-included-row"><strong>${escapeBalanceHtml(m.name)}</strong><span>Starter ${t1} · Builder+ ${t2} per 1M in/out · PAYG $${m.payg.in.toFixed(3)}/$${m.payg.out.toFixed(3)}${origHtml ? ` (Official${origHtml})` : ''}</span><span class="c-discount-badge">${escapeBalanceHtml(badgeText)}</span></div>`;
+    const paygText = hasPayg ? ` · PAYG $${m.payg.in.toFixed(3)}/$${m.payg.out.toFixed(3)}` : '';
+    return `<div class="pass-included-row"><strong>${escapeBalanceHtml(m.name)}</strong><span>Starter ${t1} · Builder+ ${t2} per 1M in/out${paygText}${origHtml ? ` (Official${origHtml})` : ''}</span><span class="c-discount-badge">${escapeBalanceHtml(badgeText)}</span></div>`;
   }).join('');
 }
 
@@ -667,8 +669,10 @@ export function formatPlanSubscribeError(err, planObj, balance = null, uncommitt
 export function resolvePlanShortfallRailActions({ shortfallUsd = 0, balance = null, stripeMeta = null } = {}) {
   const rawShortfall = Number(shortfallUsd);
   if (!Number.isFinite(rawShortfall) || rawShortfall <= 0) return [];
-  const prefill = resolvePlanDepositPrefill({ shortfallUsd: rawShortfall, stripeMeta });
   const stripe = stripeMeta || getStripeCardMeta(balance);
+  const prefill = resolvePlanDepositPrefill({ shortfallUsd: rawShortfall, stripeMeta: stripe });
+  const railsList = Array.isArray(balance?.deposit_rails) ? balance.deposit_rails : null;
+  const baseEnabled = !railsList || railsList.includes(DEPOSIT_RAIL_BASE);
   const actions = [];
   if (stripe.enabled) {
     const stripeAmt = Number(prefill.stripeAmount || prefill.depositAmount || rawShortfall);
@@ -682,14 +686,16 @@ export function resolvePlanShortfallRailActions({ shortfallUsd = 0, balance = nu
     });
   }
   const baseAmt = Number(prefill.depositAmount || rawShortfall);
-  actions.push({
-    rail: DEPOSIT_RAIL_BASE,
-    amountUsd: baseAmt,
-    label: `Pay ${formatUsd(baseAmt)} Base USDC`,
-    note: '',
-  });
+  if (baseEnabled) {
+    actions.push({
+      rail: DEPOSIT_RAIL_BASE,
+      amountUsd: baseAmt,
+      label: `Pay ${formatUsd(baseAmt)} Base USDC`,
+      note: '',
+    });
+  }
   if (isTronRailEnabled(balance)) {
-    const tronMin = Number(getTronDepositMeta(balance)?.minDepositUsd || 5);
+    const tronMin = Number(getTronDepositMeta(balance)?.minDepositUsd || TRON_DEFAULT_MIN_DEPOSIT_USD);
     const tronAmt = Math.max(baseAmt, tronMin);
     actions.push({
       rail: DEPOSIT_RAIL_TRON,
@@ -700,5 +706,3 @@ export function resolvePlanShortfallRailActions({ shortfallUsd = 0, balance = nu
   }
   return actions;
 }
-
-

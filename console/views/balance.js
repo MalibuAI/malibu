@@ -761,13 +761,23 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         copy.textContent = `You need ${formatUsd(shortfall)} more qualifying deposit (${railsLabel}) to activate ${tierObj.name} (${formatUsd(uncommittedUsd)} available of ${formatUsd(tierObj.priceUsd)} required). Previously committed balance stays spendable forever. Pick a payment method to fund this deposit.${notes ? ` ${notes}` : ''}`;
       }
       if (payActionsEl) {
-        payActionsEl.innerHTML = railActions
-          .map((action, idx) => `<button type="button" class="btn ${idx === 0 ? '' : 'ghost '}sm" data-pass-pay-rail="${esc(action.rail)}">${esc(action.label)}</button>`)
-          .join('');
-        payActionsEl.hidden = railActions.length === 0;
+        if (railActions.length > 0) {
+          payActionsEl.innerHTML = railActions
+            .map((action, idx) => `<button type="button" class="btn ${idx === 0 ? '' : 'ghost '}sm" data-pass-pay-rail="${esc(action.rail)}">${esc(action.label)}</button>`)
+            .join('');
+          payActionsEl.hidden = false;
+          submitBtn.hidden = true;
+          submitBtn.disabled = true;
+        } else {
+          payActionsEl.innerHTML = '<button type="button" class="btn sm" data-retry-balance>Refresh payment options</button>';
+          payActionsEl.hidden = false;
+          submitBtn.hidden = true;
+          submitBtn.disabled = true;
+        }
+      } else {
+        submitBtn.hidden = false;
+        submitBtn.disabled = planInFlight;
       }
-      submitBtn.hidden = true;
-      submitBtn.disabled = true;
     } else {
       if (payActionsEl) {
         payActionsEl.hidden = true;
@@ -1644,6 +1654,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         const shortfall = computeShortfallUsd(tierObj.priceUsd, uncommittedUsd);
         if (shortfall > 0) applyDepositPrefill(shortfall);
       }
+      if (targetRail === DEPOSIT_RAIL_STRIPE && !stripeMeta.enabled) {
+        sayStripe('Card checkout is not enabled on this account right now.', true);
+      }
       selectDepositRail(targetRail);
       const addTitle = root.querySelector('#add-funds-title');
       addTitle?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
@@ -2399,6 +2412,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         if (stripeMeta.enabled && stripeMeta.autoRechargeSupported) loadAutoRecharge();
       }, 3000);
     } else if (stripeReturn === 'cancel') {
+      clearRequestedPlan();
+      pendingConfirmTierId = '';
+      pendingIdempotencyKey = '';
       toast?.('Card top-up cancelled. No charge was made.');
     }
   })();
