@@ -16,7 +16,10 @@ test('#318 /trust/ security center is truthful, CSP-clean, wired into build/verc
   assert.match(verifyHtml, /id="live-heading"/);
   assert.match(verifyHtml, /id="models"/);
   assert.equal(existsSync(resolve(ROOT, 'docs/network/confined-zdr.mdx')), true);
-  assert.equal(/\[(provider|tool|model|org|url|token|key)\]/i.test(trustHtml), false);
+  const docsJson = JSON.parse(readFileSync(resolve(ROOT, 'docs/docs.json'), 'utf8'));
+  const navPages = new Set((docsJson.navigation?.groups || []).flatMap((g) => g.pages || []));
+  assert.equal(navPages.has('network/confined-zdr'), true, 'docs/docs.json missing network/confined-zdr');
+  assert.equal(/\[[^\]]+\]/.test(trustHtml), false, 'trust/index.html must not contain bracketed placeholder tokens');
   assert.ok(trustHtml.includes('npx @malibu-ai/sdk verify'));
   assert.ok(trustHtml.includes('/trust/malibu-dpa-template.md'));
   assert.ok(trustHtml.includes('MalibuAI/malibu-core/blob/main/SECURITY.md'));
