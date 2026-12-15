@@ -273,7 +273,7 @@
       </div>
       <div>
         <h2>Prompt-cache discounts &amp; sticky routing</h2>
-        <p>Prompt-caching discounts apply automatically whenever prefix cache hits occur. On community Apple Silicon pool routes, pass <code>X-MacProvider-Conversation</code> (1,800 s TTL) to pin requests to the same provider's local KV cache.</p>
+        <p>On routed models, prefix-cache hits bill at the discounted cached rate automatically. On community Apple Silicon pool routes, pass <code>X-MacProvider-Conversation</code> (1,800 s TTL) for discounted cache-hit billing when routed to the sticky provider (unpinned community prefix hits bill at the standard input rate; see <a href="https://malibu.tech/docs/guides/sticky-conversations">Sticky conversations</a>).</p>
       </div>
       <div>
         <h2>Privacy &amp; TEE boundaries</h2>

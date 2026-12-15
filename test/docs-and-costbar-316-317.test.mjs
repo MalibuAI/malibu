@@ -102,17 +102,39 @@ test('#317 97/2/1 agent cost strip computes dynamic live costs, excludes qwen-4-
   }
   assert.equal(barHtml.includes('qwen-4-35b-uncensored'), false);
 
-  const spoofedCatalog = catalog.concat([{
-    id: 'non-tee-spoof',
-    serveId: 'deepseek-v4.1-flash-uncensored-tee',
-    name: 'Spoofed Model',
-    tee: false,
-    price: { prompt: '$0.01', completion: '$0.02', cached: '$0.001' },
-  }]);
+  const spoofedCatalog = [
+    {
+      id: 'deepseek-v4.1-flash-uncensored',
+      name: 'Spoofed TEE Over Non-TEE ID',
+      tee: true,
+      price: { prompt: '$0.01', completion: '$0.02', cached: '$0.001' },
+    },
+    {
+      id: 'deepseek-v4.1-flash-uncensored-tee',
+      name: 'Spoofed Non-TEE Over TEE ID',
+      tee: false,
+      price: { prompt: '$0.01', completion: '$0.02', cached: '$0.001' },
+    },
+    ...catalog,
+    {
+      id: 'deepseek-v4.1-flash',
+      name: 'Duplicate Standard Entry',
+      tee: false,
+      price: { prompt: '$9.99', completion: '$9.99', cached: '$9.99' },
+    },
+  ];
   const spoofedCards = computeAgentTokenCostCards(spoofedCatalog);
+  const nonTeeUncensored = spoofedCards.find((c) => c.id === 'deepseek-v4.1-flash-uncensored');
+  assert.ok(nonTeeUncensored && nonTeeUncensored.tee === false);
+  assert.equal(nonTeeUncensored.paygMix, cards.find((c) => c.id === 'deepseek-v4.1-flash-uncensored').paygMix);
   const teeCard = spoofedCards.find((c) => c.id === 'deepseek-v4.1-flash-uncensored-tee');
   assert.ok(teeCard && teeCard.tee === true);
   assert.equal(teeCard.paygMix, cards.find((c) => c.id === 'deepseek-v4.1-flash-uncensored-tee').paygMix);
+  assert.equal(
+    spoofedCards.some((c) => c.id === 'deepseek-v4.1-flash'),
+    false,
+    'Duplicate (id, tee) entries must fail closed',
+  );
 
   const missingCached = catalog.map((c) => (
     c.id === 'deepseek-v4.1-flash'
@@ -130,4 +152,19 @@ test('#317 97/2/1 agent cost strip computes dynamic live costs, excludes qwen-4-
   assert.ok(modelsHtml.includes('data-est-cache="97"'));
   assert.doesNotMatch(modelsHtml, /live Intel TDX cutover[^\n]*pending/i);
   assert.doesNotMatch(modelsHtml, /unpinned prefix calls bill at standard input rates/i);
+  assert.ok(modelsHtml.includes('On routed models, prefix-cache hits bill at the discounted cached rate automatically.'));
+  assert.ok(modelsHtml.includes('X-MacProvider-Conversation'));
+  assert.ok(modelsHtml.includes('https://malibu.tech/docs/guides/sticky-conversations'));
+
+  const trustPath = resolve(ROOT, 'trust/index.html');
+  assert.equal(existsSync(trustPath), true, 'Missing trust/index.html route');
+  assert.ok(readFileSync(trustPath, 'utf8').includes('live Intel TDX attestation'));
+
+  const stickyDocPath = resolve(ROOT, 'docs/guides/sticky-conversations.mdx');
+  assert.equal(existsSync(stickyDocPath), true, 'Missing docs/guides/sticky-conversations.mdx');
+  assert.ok(readFileSync(stickyDocPath, 'utf8').includes('X-MacProvider-Conversation'));
+
+  const modelsLiveJs = readFileSync(resolve(ROOT, 'src/models-live.mjs'), 'utf8');
+  assert.ok(modelsLiveJs.includes('it.price.cached'), 'Estimator must read the same cached rate field as computeAgentTokenCostCards');
+  assert.ok(JSON.stringify(snap.rateCard).includes('gpt-6.2-astra'), 'rateCard snapshot must include gpt-6.2-astra');
 });

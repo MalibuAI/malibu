@@ -1479,17 +1479,20 @@ function fmtMixUsd(val) {
 }
 
 export function computeAgentTokenCostCards(catalog = []) {
-  const byId = new Map();
-  for (const item of Array.isArray(catalog) ? catalog : []) {
-    if (!item?.id) continue;
-    const key = String(item.id).toLowerCase();
-    if (!byId.has(key)) byId.set(key, item);
-  }
+  const items = Array.isArray(catalog) ? catalog : [];
 
   const cards = [];
   for (const spec of AGENT_COST_CARD_SPECS) {
-    const item = byId.get(spec.id);
-    if (!item || (spec.requireTee && !item.tee)) continue;
+    const wantTee = Boolean(spec.requireTee);
+    const matching = items.filter((item) => {
+      if (!item?.id) return false;
+      const id = String(item.id).toLowerCase();
+      if (id !== spec.id) return false;
+      if (wantTee && !id.endsWith('-tee')) return false;
+      return Boolean(item.tee) === wantTee;
+    });
+    if (matching.length !== 1) continue;
+    const item = matching[0];
     if (!item.price?.prompt || !item.price?.completion || item.price?.cached == null) continue;
     const inRate = parseUsdNum(item.price.prompt);
     const outRate = parseUsdNum(item.price.completion);
