@@ -54,6 +54,7 @@ test('GitHub and Google sign-in start only from the dialog that shows the disclo
   assert.doesNotMatch(keys, /startGitHubSignIn|startGoogleSignIn/);
   assert.match(page, /data-signin-actions>\s*<p class="disclosure">/);
   assert.match(page, /<button class="btn google" type="button" data-google-signin hidden>/);
+  assert.match(page, /\.modal \.btn\[hidden\] \{ display: none; \}/);
   assert.match(page, /googleOAuthEnabled = Boolean\(s\?\.auth\?\.google\)/);
   assert.match(page, /googleSignInBtn\.hidden = !googleOAuthEnabled/);
 });

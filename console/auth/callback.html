@@ -67,7 +67,7 @@
   </div>
   <script type="module">
     import { exchangeHandoff, saveKey } from '../api.js';
-    import { peekSignInProvider, takeSignInState } from '../auth.js';
+    import { peekSignInProvider, takeSignInProvider, takeSignInState } from '../auth.js';
     import { callbackError } from './callback-errors.mjs';
     import {
       SELLER_BIND_CHANNEL,
@@ -84,6 +84,7 @@
     const spinner = document.querySelector('[data-spinner]');
 
     function fail(message, title = 'Sign-in failed') {
+      takeSignInProvider();
       panel.classList.add('err');
       spinner?.remove();
       panel.innerHTML = `
