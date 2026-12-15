@@ -11,10 +11,19 @@ function esc(value) {
     .replace(/'/g, '&#39;');
 }
 
+function fmtUsd(value) {
+  if (!Number.isFinite(value) || value <= 0) return '';
+  if (value >= 1) return `$${value.toFixed(2).replace(/\.00$/, '')}`;
+  return `$${Number(value.toFixed(4))}`;
+}
+
 function speedTitle(speed) {
-  if (!speed) return 'Waiting for a public oMLX or CanIRun speed match. This does not affect Malibu preview fit.';
+  if (!speed) return 'Decode throughput is measured during local autotune when Malibu launches on this Mac.';
   if (speed.source === 'omlx') {
     return `${speed.modelName} on ${speed.benchmarkChip} ${speed.benchmarkRamGb} GB, ${Math.round(speed.contextTokens / 1024)}k context, observed ${speed.observedAt}.`;
+  }
+  if (speed.source === 'catalog_bench') {
+    return `Measured in Malibu catalog qualification on ${speed.benchmarkChip}.`;
   }
   if (speed.source === 'canirun') {
     return `${speed.modelName || 'Model'} ${speed.quantization || ''}, estimated by CanIRun from hardware memory bandwidth.`;
@@ -23,11 +32,16 @@ function speedTitle(speed) {
 }
 
 export function hostFitProfileText(data) {
-  return `${data.hardware.chip} · ${data.hardware.ramGb} GB unified memory`;
+  const minNote = data.hardware.ramGb < 32 ? ' · Host minimum 32 GB+' : '';
+  return `${data.hardware.chip} · ${data.hardware.ramGb} GB unified memory${minNote}`;
 }
 
 export function hostFitSourceText(data) {
-  return `Malibu signed candidate feed · ${data.catalog.candidateCatalogSha256.slice(0, 12)}...`;
+  const mode = data.catalog.feedSource === 'live' ? 'verified live catalog' : 'catalog fallback';
+  const sha = data.catalog.candidateCatalogSha256
+    ? data.catalog.candidateCatalogSha256.slice(0, 12) + '...'
+    : (data.catalog.generatedAt || 'snapshot');
+  return `Malibu ${mode} · ${sha}`;
 }
 
 export function renderHostFitResults(data) {
@@ -38,22 +52,38 @@ export function renderHostFitResults(data) {
   const headline = bestRow
     ? `Best pick: ${bestRow.name}`
     : 'No current Malibu pick for this profile';
-  const detail = highCeiling
-    ? 'This Mac fits every current preview pick. More catalog rows can appear here after Malibu publishes their benchmark-backed host recommendations.'
+  const minWarning = data.hardware.ramGb < 32
+    ? ' Hosting requires 32 GB+ unified memory and macOS 27+.'
+    : '';
+  const baseDetail = highCeiling
+    ? 'This Mac fits every current catalog model.'
     : allFit
-      ? 'This Mac fits every current preview pick in the signed candidate feed.'
+      ? 'This Mac fits every current catalog model.'
       : bestRow
-        ? 'These are the strongest current preview picks for this Mac. More catalog rows appear here after Malibu benchmarks and signs their host recommendations.'
+        ? `Showing top picks across ${data.compatibleCount} compatible catalog models.`
         : data.catalogCeiling.message;
+  const detail = `${baseDetail}${minWarning}`;
 
   let html = `<div class="fit-summary"><div class="big">${esc(headline)}</div><div class="small">${esc(detail)}</div></div>`;
   eligibleRows.slice(0, 3).forEach((row, index) => {
+    const buildTag = `<span class="fit-build-pill" data-build="${row.uncensored ? 'uncensored' : 'stock'}">${esc(row.buildLabel || (row.uncensored ? 'Uncensored' : 'Stock'))}</span>`;
+    const metaParts = [`${row.minRamGb} GB min`];
+    if (row.rateUsd?.prompt && row.rateUsd?.completion) {
+      metaParts.push(`${fmtUsd(row.rateUsd.prompt)}/${fmtUsd(row.rateUsd.completion)} per 1M`);
+    }
+    if (row.supply) {
+      metaParts.push(
+        row.supply.activeMacs > 0
+          ? `${row.supply.activeMacs} active Mac${row.supply.activeMacs === 1 ? '' : 's'}`
+          : 'Needs supply',
+      );
+    }
     html += `<div class="fit-card" data-fit="${esc(row.fit)}">`
       + `<div class="fit-grade">${esc(row.grade)}</div>`
       + '<div class="fit-model">'
-      + `<div class="name">${esc(row.name)}</div>`
-      + `<div class="meta">${esc(row.minRamGb)} GB min · current Malibu preview</div>`
-      + `<div class="speed" title="${esc(speedTitle(row.advisorySpeed))}">${esc(row.speedLabel || 'Speed estimate pending')}</div>`
+      + `<div class="name">${esc(row.name)} ${buildTag}</div>`
+      + `<div class="meta">${esc(metaParts.join(' · '))}</div>`
+      + `<div class="speed" title="${esc(speedTitle(row.advisorySpeed))}">${esc(row.speedLabel || 'Measured during local autotune')}</div>`
       + '</div>'
       + `<div class="fit-pill">${esc(index === 0 ? 'Best pick' : row.label)}</div>`
       + '</div>';

@@ -29,7 +29,8 @@ import {
   escapeHtml,
 } from '../src/models-data.mjs';
 import { telemetryStripRenderer } from '../src/models-stats.mjs';
-import { evaluateHostCompatibility } from '../j/host-compatibility.mjs';
+import { HOST_CATALOG, evaluateHostCompatibility } from '../j/host-compatibility.mjs';
+import { loadLiveHostCatalog } from '../api/_host-catalog-loader.mjs';
 import {
   hostFitProfileText,
   hostFitSourceText,
@@ -48,8 +49,8 @@ const FEEDS = {
 const ROUTER_STATS_URL = process.env.VITE_MALIBU_ROUTER_STATS_URL || DEFAULT_ROUTER_STATS_URL;
 const LIVE_MODELS_URL = process.env.VITE_MALIBU_LIVE_MODELS_URL || DEFAULT_LIVE_MODELS_URL;
 // Default profile the /host fit preview shows before the visitor's Mac is
-// detected; matches the page's preselected options.
-const HOST_DEFAULT_PROFILE = { chip: 'Apple Silicon', ramGb: 16 };
+// detected; matches the page's preselected 32 GB+ minimum options.
+const HOST_DEFAULT_PROFILE = { chip: 'Apple M4', ramGb: 32 };
 
 async function fetchJson(url, timeoutMs, attempts = 2) {
   let lastErr;
@@ -111,6 +112,20 @@ export async function loadLiveData({ timeoutMs = 15000, offline = process.env.MA
   } else {
     data.liveModels = snapshot.liveModels || null;
     sources.liveModels = 'snapshot';
+  }
+  if (!offline) {
+    try {
+      const liveHost = await loadLiveHostCatalog({ timeoutMs, includeNetworkFeeds: false });
+      data.hostCatalog = liveHost.catalog;
+      sources.hostCatalog = liveHost.sources.catalog;
+    } catch (err) {
+      console.warn(`[prerender-live] hostCatalog: ${err.message}; using committed snapshot`);
+      data.hostCatalog = HOST_CATALOG;
+      sources.hostCatalog = 'snapshot';
+    }
+  } else {
+    data.hostCatalog = HOST_CATALOG;
+    sources.hostCatalog = 'snapshot';
   }
   data.sources = sources;
   return data;
@@ -261,7 +276,11 @@ export function transformLiveHtml(html, data) {
   out = replaceRegion(out, 'dev-snippets', renderSnippetPanels(modelId));
   out = replaceRegion(out, 'dev-model-id', escapeHtml(modelId));
   if (out.includes('<!--live:host-fit')) {
-    const fit = evaluateHostCompatibility(HOST_DEFAULT_PROFILE);
+    const fit = evaluateHostCompatibility(HOST_DEFAULT_PROFILE, {
+      catalog: data.hostCatalog || HOST_CATALOG,
+      rateCard,
+      routability,
+    });
     out = replaceRegion(out, 'host-fit', renderHostFitResults(fit));
     out = replaceRegion(out, 'host-fit-profile', escapeHtml(hostFitProfileText(fit)));
     out = replaceRegion(out, 'host-fit-source', escapeHtml(hostFitSourceText(fit)));
