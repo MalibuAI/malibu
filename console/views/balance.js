@@ -1421,6 +1421,8 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
                 : `${UNLIMITED_PLAN.name} is already active on your account.`,
             );
           } else if (!u.hasCatalog) {
+            keepPending = true;
+            savePendingPlan('unlimited');
             sayPass('Unlimited Plan availability could not be verified right now. Refresh in a moment.', true);
           } else if (!u.salesEnabled) {
             sayPass('Unlimited Plan sales are paused right now.', true);
@@ -1705,7 +1707,10 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         return;
       }
       const tierObj = resolveTierObj(pendingConfirmTierId || requestedPlanId);
-      if (!tierObj) return;
+      if (!tierObj) {
+        sayPass('Could not resolve the selected plan right now. Refresh status or pick a plan above.', true);
+        return;
+      }
       requestedPlanId = tierObj.id;
       savePendingPlan(tierObj.id);
       const { uncommittedUsd } = parsePlanSummary(lastPlan);

@@ -195,6 +195,7 @@ test('renderSignedOutHtml and renderPlanIncludedRowsHtml present clear units, al
   assert.match(included, /\(Official <s class="c-orig-price">/);
   assert.equal(/Official\s+Official/i.test(included), false);
   for (const m of WHOLESALE_MODELS) {
+    assert.equal(String(m.id || '').includes('-tee'), false, `${m.id} must not be a -tee SKU`);
     assert.ok(m.payg?.in != null && m.payg?.out != null, `${m.id} must define PAYG input/output rates`);
     assert.ok(included.includes(`PAYG $${m.payg.in.toFixed(3)}/$${m.payg.out.toFixed(3)}`));
   }
