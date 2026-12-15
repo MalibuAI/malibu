@@ -1186,6 +1186,21 @@
   let googleOAuthEnabled = false;
   let modalNewKey = false;
 
+  function updateModalProviderCopy() {
+    if (googleSignInBtn) googleSignInBtn.hidden = !googleOAuthEnabled;
+    if (authMode() === 'key' && !modalNewKey) return;
+    const mode = authMode();
+    const providersCopy = googleOAuthEnabled ? 'Google, GitHub' : 'GitHub';
+    modalTitleEl.textContent = modalNewKey
+      ? (googleOAuthEnabled ? 'Sign in' : 'Sign in with GitHub')
+      : 'Unlock full quota';
+    modalDescEl.textContent = modalNewKey
+      ? 'Signing in creates a new API key and saves it in this browser.'
+      : mode === 'demo'
+      ? `You're on a demo session with limited quota. Sign in with ${providersCopy}, an active wallet, or paste an instant email API key for full quota (1M tokens/day), and you'll return here automatically.`
+      : `Start chatting with a demo session. Sign in with ${providersCopy}, an active wallet, or paste an instant email API key for 1M free tokens/day, and you'll return here automatically.`;
+  }
+
   function syncAuthModal(newKey = false) {
     modalNewKey = Boolean(newKey);
     const mode = authMode();
@@ -1200,16 +1215,7 @@
       clearKeyBtn.hidden = false;
       return;
     }
-    const providersCopy = googleOAuthEnabled ? 'Google, GitHub' : 'GitHub';
-    modalTitleEl.textContent = newKey
-      ? (googleOAuthEnabled ? 'Sign in' : 'Sign in with GitHub')
-      : 'Unlock full quota';
-    modalDescEl.textContent = newKey
-      ? 'Signing in creates a new API key and saves it in this browser.'
-      : mode === 'demo'
-      ? `You're on a demo session with limited quota. Sign in with ${providersCopy}, an active wallet, or paste an instant email API key for full quota (1M tokens/day), and you'll return here automatically.`
-      : `Start chatting with a demo session. Sign in with ${providersCopy}, an active wallet, or paste an instant email API key for 1M free tokens/day, and you'll return here automatically.`;
-    if (googleSignInBtn) googleSignInBtn.hidden = !googleOAuthEnabled;
+    updateModalProviderCopy();
     signinActionsEl.hidden = false;
     toggleAdvancedBtn.hidden = false;
     if (accountActionsEl) accountActionsEl.hidden = mode !== 'demo';
@@ -1599,8 +1605,7 @@
       const s = await getStatus();
       lastStatusPayload = s;
       googleOAuthEnabled = Boolean(s?.auth?.google);
-      if (googleSignInBtn) googleSignInBtn.hidden = !googleOAuthEnabled;
-      if (modalEl.classList.contains('open')) syncAuthModal(modalNewKey);
+      updateModalProviderCopy();
       const ready = s?.pool?.ready ?? 0;
       const total = s?.pool?.total_providers ?? 0;
       const modelCount = Array.isArray(s?.models) ? s.models.length : 0;
