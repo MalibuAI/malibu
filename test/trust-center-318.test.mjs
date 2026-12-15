@@ -12,6 +12,11 @@ test('#318 /trust/ security center is truthful, CSP-clean, wired into build/verc
 
   assert.ok(trustHtml.includes('/verify/#live-heading'));
   assert.ok(trustHtml.includes('/verify/#models'));
+  const verifyHtml = readFileSync(resolve(ROOT, 'verify/index.html'), 'utf8');
+  assert.match(verifyHtml, /id="live-heading"/);
+  assert.match(verifyHtml, /id="models"/);
+  assert.equal(existsSync(resolve(ROOT, 'docs/network/confined-zdr.mdx')), true);
+  assert.equal(/\[(provider|tool|model|org|url|token|key)\]/i.test(trustHtml), false);
   assert.ok(trustHtml.includes('npx @malibu-ai/sdk verify'));
   assert.ok(trustHtml.includes('/trust/malibu-dpa-template.md'));
   assert.ok(trustHtml.includes('MalibuAI/malibu-core/blob/main/SECURITY.md'));

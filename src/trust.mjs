@@ -12,9 +12,14 @@ document.querySelectorAll('[data-copy-text]').forEach((btn) => {
       ta.value = value;
       ta.setAttribute('readonly', '');
       document.body.appendChild(ta);
-      ta.select();
-      copied = Boolean(document.execCommand('copy'));
-      ta.remove();
+      try {
+        ta.select();
+        copied = Boolean(document.execCommand('copy'));
+      } catch {
+        copied = false;
+      } finally {
+        ta.remove();
+      }
     }
     const orig = btn.dataset.origLabel || btn.textContent || 'Copy';
     btn.dataset.origLabel = orig;
