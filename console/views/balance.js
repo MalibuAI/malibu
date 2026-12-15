@@ -781,11 +781,14 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       }
       if (payActionsEl) {
         if (railActions.length > 0) {
+          const refreshBtn = stripeSuccessPending
+            ? '<button type="button" class="btn ghost sm" data-pass-retry-balance>Refresh status</button>'
+            : '';
           payActionsEl.innerHTML = railActions
             .map((action, idx) => `<button type="button" class="btn ${idx === 0 ? '' : 'ghost '}sm" data-pass-pay-rail="${esc(action.rail)}">${esc(action.label)}</button>`)
-            .join('');
+            .join('') + refreshBtn;
         } else {
-          payActionsEl.innerHTML = `<button type="button" class="btn ${lastBalance ? 'ghost ' : ''}sm" data-retry-balance>${lastBalance ? 'Refresh status' : 'Refresh payment options'}</button>`;
+          payActionsEl.innerHTML = `<button type="button" class="btn ${lastBalance ? 'ghost ' : ''}sm" data-pass-retry-balance>${lastBalance ? 'Refresh status' : 'Refresh payment options'}</button>`;
         }
         payActionsEl.hidden = false;
       }
@@ -1384,6 +1387,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       const retryBtn = el('retry-balance');
       if (retryBtn) retryBtn.hidden = false;
       sayDeposit(balRes.reason?.message || 'Could not load paid balance.', true);
+      paintConfirmBar();
     }
 
     if (usageRes.status === 'fulfilled') lastUsage = usageRes.value;
@@ -1676,10 +1680,16 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   });
 
   const onRootClick = (e) => {
-    const retryBal = e.target.closest('[data-retry-balance]');
+    const retryBal = e.target.closest('[data-retry-balance], [data-pass-retry-balance]');
     if (retryBal) {
-      retryBal.hidden = true;
-      sayDeposit('Refreshing balance…');
+      if (retryBal.hasAttribute('data-retry-balance')) {
+        retryBal.hidden = true;
+        sayDeposit('Refreshing balance…');
+      } else {
+        retryBal.disabled = true;
+        prefilledPlanShortfallKey = '';
+        sayPass('Refreshing balance…');
+      }
       refreshAll();
       return;
     }
@@ -2471,12 +2481,14 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         if (!closed && stripeSuccessPending) {
           stripeFollowupTimer = setTimeout(async () => {
             stripeSuccessPending = false;
+            prefilledPlanShortfallKey = '';
             if (!closed) await refreshAll();
           }, 4000);
         }
       }, 3000);
     } else if (stripeReturn === 'cancel') {
       stripeSuccessPending = false;
+      prefilledPlanShortfallKey = '';
       pendingConfirmTierId = '';
       pendingIdempotencyKey = '';
       toast?.('Card top-up cancelled. No charge was made.');

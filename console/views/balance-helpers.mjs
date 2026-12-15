@@ -448,11 +448,14 @@ export function renderPlanIncludedRowsHtml() {
       ? ` <s class="c-orig-price">${escapeBalanceHtml(formatBenchmarkUsd(bench.in))}/${escapeBalanceHtml(formatBenchmarkUsd(bench.out))}</s>`
       : '';
     const refLabel = hasBench ? 'official' : 'PAYG';
-    const badgeText = inPct > 0 && outPct > 0
-      ? `-${inPct}% in / -${outPct}% out vs ${refLabel}`
-      : `-${outPct}% out vs ${refLabel}`;
+    const badgeText = (hasBench || hasPayg)
+      ? (inPct > 0 && outPct > 0
+        ? `-${inPct}% in / -${outPct}% out vs ${refLabel}`
+        : `-${outPct}% out vs ${refLabel}`)
+      : '';
     const paygText = hasPayg ? ` · PAYG $${m.payg.in.toFixed(3)}/$${m.payg.out.toFixed(3)}` : '';
-    return `<div class="pass-included-row"><strong>${escapeBalanceHtml(m.name)}</strong><span>Starter ${t1} · Builder+ ${t2} per 1M in/out${paygText}${origHtml ? ` (Official${origHtml})` : ''}</span><span class="c-discount-badge">${escapeBalanceHtml(badgeText)}</span></div>`;
+    const badgeHtml = badgeText ? `<span class="c-discount-badge">${escapeBalanceHtml(badgeText)}</span>` : '';
+    return `<div class="pass-included-row"><strong>${escapeBalanceHtml(m.name)}</strong><span>Starter ${t1} · Builder+ ${t2} per 1M in/out${paygText}${origHtml ? ` (Official${origHtml})` : ''}</span>${badgeHtml}</div>`;
   }).join('');
 }
 
