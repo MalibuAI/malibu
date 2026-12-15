@@ -87,9 +87,35 @@ export async function fetchSitemapUrls(sitemapIndexUrl = `https://${SITE_HOST}/s
   return [...all];
 }
 
-async function submitBatch(urls, batchIndex) {
+export async function runSubmitIndexNow({
+  fromSitemap = false,
+  sitemapIndexUrl = `https://${SITE_HOST}/sitemap.xml`,
+  fetchImpl = fetch,
+  batchSize = 10000,
+} = {}) {
+  const urls = fromSitemap ? await fetchSitemapUrls(sitemapIndexUrl, fetchImpl) : DEFAULT_PRIORITY_PATHS;
+  if (!urls.length) {
+    throw new Error('No same-host URLs resolved for IndexNow submission.');
+  }
+  let failed = 0;
+  for (let i = 0; i < urls.length; i += batchSize) {
+    const batchIdx = Math.floor(i / batchSize) + 1;
+    try {
+      await submitBatch(urls.slice(i, i + batchSize), batchIdx, fetchImpl);
+    } catch (err) {
+      failed++;
+      console.error(err.message);
+    }
+  }
+  if (failed > 0) {
+    throw new Error(`IndexNow submission had ${failed} failed batch(es).`);
+  }
+  return urls;
+}
+
+async function submitBatch(urls, batchIndex, fetchImpl = fetch) {
   const payload = buildIndexNowPayload(urls);
-  const resp = await fetch('https://api.indexnow.org/indexnow', {
+  const resp = await fetchImpl('https://api.indexnow.org/indexnow', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json; charset=utf-8' },
     body: JSON.stringify(payload),
@@ -104,19 +130,7 @@ async function submitBatch(urls, batchIndex) {
 async function main() {
   // Run post-deploy when using --from-sitemap so IndexNow receives the newly published sitemap URLs.
   const fromSitemap = process.argv.includes('--from-sitemap');
-  const urls = fromSitemap ? await fetchSitemapUrls() : DEFAULT_PRIORITY_PATHS;
-  const BATCH_SIZE = 10000;
-  let failed = 0;
-  for (let i = 0; i < urls.length; i += BATCH_SIZE) {
-    const batchIdx = Math.floor(i / BATCH_SIZE) + 1;
-    try {
-      await submitBatch(urls.slice(i, i + BATCH_SIZE), batchIdx);
-    } catch (err) {
-      failed++;
-      console.error(err.message);
-    }
-  }
-  if (failed > 0) process.exit(1);
+  await runSubmitIndexNow({ fromSitemap });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
