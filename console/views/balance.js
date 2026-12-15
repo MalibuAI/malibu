@@ -607,6 +607,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   let pendingConfirmTierId = '';
   let pendingIdempotencyKey = '';
   let prefilledPlanShortfallKey = '';
+  let planRequestGen = 0;
   const nextIdempotencyKey = () => (globalThis.crypto?.randomUUID
     ? crypto.randomUUID()
     : `plan_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`);
@@ -621,6 +622,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   })();
 
   function clearRequestedPlan() {
+    planRequestGen += 1;
     requestedPlanId = '';
     clearPendingPlan();
     try {
@@ -1357,6 +1359,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   }
 
   async function refreshAll() {
+    const reqGen = planRequestGen;
     const [balRes, sumRes, stakeRes, planRes, usageRes, catRes] = await Promise.allSettled([
       getBalance(),
       getPayoutSummary(),
@@ -1394,7 +1397,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
 
     if (planRes.status === 'fulfilled') {
       paintPlan(planRes.value);
-      if (requestedPlanId && !planRes.value?.unavailable) {
+      if (reqGen === planRequestGen && requestedPlanId && !planRes.value?.unavailable) {
         const reqTier = requestedPlanId === 'unlimited'
           ? UNLIMITED_PLAN
           : WHOLESALE_TIERS.find((t) => t.id === requestedPlanId);
@@ -1683,6 +1686,10 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       savePendingPlan(tierObj.id);
       const { uncommittedUsd } = parsePlanSummary(lastPlan);
       const shortfall = computeShortfallUsd(tierObj.priceUsd, uncommittedUsd);
+      const railActions = shortfall > 0
+        ? resolvePlanShortfallRailActions({ shortfallUsd: shortfall, balance: lastBalance, stripeMeta })
+        : [];
+      const chosen = railActions.find((a) => a.rail === targetRail);
       if (shortfall > 0) applyDepositPrefill(shortfall);
       selectDepositRail(targetRail);
       const addTitle = root.querySelector('#add-funds-title');
@@ -1690,6 +1697,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       if (targetRail === DEPOSIT_RAIL_STRIPE) {
         (root.querySelector('#stripe-amount') || el('stripe-checkout-btn'))?.focus?.({ preventScroll: true });
       } else if (targetRail === DEPOSIT_RAIL_TRON) {
+        if (chosen) {
+          sayTron(`Send at least ${formatUsd(chosen.amountUsd)} USDT (Tron TRC-20) to cover ${tierObj.name}${chosen.note ? ` (${chosen.note})` : ''}.`);
+        }
         (el('verify-tron-tx') || el('copy-tron'))?.focus?.({ preventScroll: true });
       } else {
         amountInput?.focus?.({ preventScroll: true });

@@ -191,6 +191,9 @@ test('Console Plans & Billing, Affiliates, Limits, Keys, and /plans/ uphold UX/l
   assert.match(bal, /savePendingPlan\(planToKeep\)/);
   assert.match(bal, /applyStripeReturnPlanState\(/);
   assert.match(bal, /if \(targetRail === DEPOSIT_RAIL_STRIPE && !stripeMeta\.enabled\)\s*\{[\s\S]*return;/);
+  assert.match(bal, /planRequestGen \+= 1;/);
+  assert.match(bal, /reqGen === planRequestGen && requestedPlanId/);
+  assert.match(bal, /Send at least \$\{formatUsd\(chosen\.amountUsd\)\} USDT \(Tron TRC-20\)/);
   assert.match(bal, /published PAYG rates/);
   assert.match(bal, /no online payment rail is currently available on this account/);
   assert.equal(bal.includes('Uncommitted qualifying deposit'), false);
