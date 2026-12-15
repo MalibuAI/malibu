@@ -290,10 +290,10 @@ test('dashboard.js mounts and renders signed-in Home view with populated recent_
     assert.ok(root._content.innerHTML.includes('req_test_1'), 'expected rendered recent_requests table to include req_test_1');
     assert.ok(root._content.innerHTML.includes('<svg class="usage-svg"'), 'expected rendered Usage over time SVG chart');
     assert.ok(root._content.innerHTML.includes('+ Add credits'), 'expected generic Add credits CTA');
-    assert.ok(root._content.innerHTML.includes('USDC (Base)'), 'expected USDC (Base) pill');
-    assert.ok(root._content.innerHTML.includes('USDT (Tron)'), 'expected live USDT (Tron) pill');
-    assert.ok(root._content.innerHTML.includes('Card (Stripe)'), 'expected live Card (Stripe) pill');
-    assert.equal(root._content.innerHTML.includes('Card · Planned'), false, 'must not render Card · Planned when Stripe is enabled');
+    assert.ok(root._content.innerHTML.includes('<span class="pay-rail-pill live">● USDC (Base)</span>'), 'expected USDC (Base) pill');
+    assert.ok(root._content.innerHTML.includes('<span class="pay-rail-pill live">● USDT (Tron)</span>'), 'expected live USDT (Tron) pill');
+    assert.ok(root._content.innerHTML.includes('<span class="pay-rail-pill live">● Card (Stripe)</span>'), 'expected live Card (Stripe) pill');
+    assert.equal(root._content.innerHTML.includes('Card · Planned'), false, 'must not render Card · Planned');
 
     // Verify fallback when deposit_rails omits tron_trc20 and stripe_card.
     mockBalance = { balance_usd: 12.5, currency: 'USDC', deposit_rails: ['base_usdc'] };
@@ -306,9 +306,9 @@ test('dashboard.js mounts and renders signed-in Home view with populated recent_
       if (root._content.innerHTML.includes('USDC (Base)')) break;
       await new Promise((r) => setTimeout(r, 15));
     }
-    assert.ok(root._content.innerHTML.includes('USDC (Base)'), 'expected USDC (Base) pill on fallback');
+    assert.ok(root._content.innerHTML.includes('<span class="pay-rail-pill live">● USDC (Base)</span>'), 'expected USDC (Base) pill on fallback');
     assert.equal(root._content.innerHTML.includes('USDT (Tron)'), false, 'must omit USDT (Tron) pill when disabled');
-    assert.ok(root._content.innerHTML.includes('Card · Soon'), 'expected Card · Soon fallback when Stripe is disabled');
+    assert.ok(root._content.innerHTML.includes('<span class="pay-rail-pill soon">Card · Soon</span>'), 'expected Card · Soon fallback when Stripe is disabled');
 
     // Exercise downloadCsv() delegated click handler (which also calls reqTimestamp)
     root.dispatch('click', {
