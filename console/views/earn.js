@@ -366,8 +366,10 @@ export function mount(root, { toast }) {
   const localPreviewAvailable = isPreviewHost();
   // A wallet seller session (sessionStorage, this tab only) or a GitHub
   // Console key; the seller session wins when both exist.
+  // Re-read on use: a sign-out or key change elsewhere in this tab clears it.
   let sellerSession = loadSellerSession();
-  const hasSellerAuth = () => Boolean(sellerSession) || authMode() === 'key';
+  const currentSellerSession = () => (sellerSession = loadSellerSession());
+  const hasSellerAuth = () => Boolean(currentSellerSession()) || authMode() === 'key';
   const signedInInitial = hasSellerAuth() || (localPreviewAvailable && params.get('signed_in') !== '0');
 
   let startedAt = null;
@@ -445,6 +447,7 @@ export function mount(root, { toast }) {
     showRemoveModal: false,
   };
 
+  let sessionGen = 0; // bumped at each sign-in and sign-out
   let timerInterval = null;
   let pollInterval = null;
   let autoJumpTimeout = null;
@@ -452,7 +455,7 @@ export function mount(root, { toast }) {
   const seenFeed = new Set();
 
   function authHeaders() {
-    const key = sellerSession?.key || loadKey();
+    const key = currentSellerSession()?.key || loadKey();
     const h = { 'Content-Type': 'application/json' };
     if (key) h.Authorization = `Bearer ${key}`;
     return h;
@@ -499,16 +502,20 @@ export function mount(root, { toast }) {
     if (!destroyed) render();
   }
 
-  // A seller with offers goes straight to the Live screen.
+  // A seller with offers goes straight to the Live screen. Replies for a
+  // session that has since ended (sign-out, another sign-in) are dropped.
   async function loadExistingOffers() {
     if (!state.previewMode && !state.marketNotOpen && hasSellerAuth()) {
+      const gen = sessionGen;
       try {
         const res = await fetch(`${API_BASE}/offers`, { headers: authHeaders() });
         if (!res.ok) {
           const err = await readApiError(res);
+          if (gen !== sessionGen) return;
           if (isAuthErrorCode(err.code)) setAuthError(err.code, err.message);
         } else {
           const data = await res.json();
+          if (gen !== sessionGen || !state.signedIn) return;
           setAuthError('', '');
           applyBoundPayoutAddress(data.payout_address);
           if (Array.isArray(data.offers) && data.offers.length > 0) {
@@ -544,31 +551,39 @@ export function mount(root, { toast }) {
   }
 
   async function refreshLiveDashboard() {
-    if (state.previewMode) return;
+    if (state.previewMode || !hasSellerAuth()) return;
+    const gen = sessionGen;
     try {
       const [offRes, earnRes, payRes, logRes] = await Promise.all(
         ['offers', 'earnings', 'payouts', 'health-log'].map((p) => fetch(`${API_BASE}/${p}`, { headers: authHeaders() })),
       );
-      if (offRes.ok) {
-        const d = await offRes.json();
-        state.offers = d.offers || [];
+      // Read every body first, then apply them together, and only for the
+      // session that asked: nothing lands between reads or after sign-out.
+      const offers = offRes.ok ? await offRes.json() : null;
+      const offErr = offRes.ok ? null : await readApiError(offRes);
+      const earnings = earnRes.ok ? await earnRes.json() : null;
+      const payouts = payRes.ok ? await payRes.json() : null;
+      const log = logRes.ok ? await logRes.json() : null;
+      if (gen !== sessionGen || destroyed) return;
+      if (offers) {
+        state.offers = offers.offers || [];
         setAuthError('', '');
-        applyBoundPayoutAddress(d.payout_address);
-      } else {
-        const err = await readApiError(offRes);
-        if (isAuthErrorCode(err.code)) setAuthError(err.code, err.message);
+        applyBoundPayoutAddress(offers.payout_address);
+      } else if (isAuthErrorCode(offErr.code)) {
+        setAuthError(offErr.code, offErr.message);
+        if (gen !== sessionGen) { render(); return; }
       }
       state.earningsNotOpen = !earnRes.ok && isNotOpenYet(earnRes.status);
-      if (earnRes.ok) state.earnings = await earnRes.json();
-      if (payRes.ok) {
-        state.payouts = await payRes.json();
+      if (earnings) state.earnings = earnings;
+      if (payouts) {
+        state.payouts = payouts;
         // Celebrate the first time a payout lands while the page is open.
         const paid = (state.payouts.history || []).filter((p) => p.status === 'paid').length;
         if (state.paidCount !== null && paid > state.paidCount && !destroyed) celebrate();
         state.paidCount = paid;
       }
-      if (logRes.ok) state.healthLog = (await logRes.json()).events || [];
-      if (!destroyed) render();
+      if (log) state.healthLog = log.events || [];
+      render();
     } catch { /* keep the last good data */ }
   }
 
@@ -676,6 +691,8 @@ export function mount(root, { toast }) {
       if (!res.ok) {
         const err = await readApiError(res, 'provider_probe_failed');
         ephemeralKey = '';
+        if (isAuthErrorCode(err.code)) setAuthError(err.code, err.message);
+        if (!state.signedIn) { render(); return; }
         Object.assign(state, { discoverState: 'rejected', discoverErrorCode: err.code, discoverErrorMessage: err.message });
         trackEvent('discover_failed', { reason: err.code });
         render();
@@ -1022,7 +1039,7 @@ export function mount(root, { toast }) {
   }
 
   async function triggerWithdraw() {
-    if (state.withdrawing) return;
+    if (state.withdrawing || sellerAccountStatus(state.earnings).frozen) return;
     Object.assign(state, { withdrawing: true, withdrawStatus: 'Sending your USDC withdrawal…', withdrawErrorCode: '', payoutsNotOpen: false });
     render();
     try { await sendWithdraw(); } finally { state.withdrawing = false; if (!destroyed) render(); }
@@ -1152,7 +1169,8 @@ export function mount(root, { toast }) {
       if (stale()) return;
       if (!chRes.ok) {
         const fallback = chRes.status === 404 ? 'seller_marketplace_unavailable' : 'seller_auth_unavailable';
-        failSignIn((await readApiError(chRes, fallback)).code);
+        const { code } = await readApiError(chRes, fallback);
+        if (!stale()) failSignIn(code);
         return;
       }
       const ch = await chRes.json();
@@ -1175,9 +1193,16 @@ export function mount(root, { toast }) {
         body: JSON.stringify({ address: addr, nonce: ch.nonce, signature, label: 'Malibu Console' }),
       });
       if (stale()) return;
-      if (!res.ok) { failSignIn((await readApiError(res, 'seller_auth_unavailable')).code); return; }
-      const rec = saveSellerSession(await res.json());
+      if (!res.ok) {
+        const { code } = await readApiError(res, 'seller_auth_unavailable');
+        if (!stale()) failSignIn(code);
+        return;
+      }
+      const minted = await res.json();
       if (stale()) return;
+      // The key must belong to the wallet that just signed.
+      if (String(minted?.wallet_address || '').toLowerCase() !== addr.toLowerCase()) { failSignIn('seller_auth_unavailable'); return; }
+      const rec = saveSellerSession(minted);
       if (!rec) { failSignIn('seller_session_storage_blocked'); return; }
       sellerSession = rec;
       finishSignIn(rec.wallet, rec.payoutBound);
@@ -1188,7 +1213,22 @@ export function mount(root, { toast }) {
     }
   }
 
+  // The payout wallet, offers and balances of whoever was signed in before.
+  function resetIdentity() {
+    sessionGen += 1;
+    clearTimeout(autoJumpTimeout);
+    ephemeralKey = '';
+    Object.assign(state, {
+      payoutAddress: '', payoutLocked: false, offers: [], paidCount: null, healthLog: [],
+      earnings: { available_usdc: 0, paid_usdc: 0, total_earned_usdc: null, recent_requests: 0, today_earned_usd: 0, today_cap_usd: 25, today_cap_unlimited: false, feed: [] },
+      payouts: { available_usdc: 0, in_flight_usdc: 0, paid_usdc: 0, history: [] },
+      discoverState: 'idle', discoveredModels: [], selectedModels: new Set(), liveCheckState: 'idle',
+      withdrawStatus: '', withdrawErrorCode: '',
+    });
+  }
+
   function finishSignIn(wallet, payoutBound) {
+    resetIdentity();
     Object.assign(state, { showSignIn: false, signInStep: 'idle', signInError: '', signedIn: true });
     setAuthError('', '');
     startTimer();
@@ -1198,6 +1238,7 @@ export function mount(root, { toast }) {
     trackEvent('earn_signin_wallet');
     toast?.(payoutBound ? 'Signed in. Payouts go to this wallet.' : 'Signed in with your wallet.');
     render();
+    root.querySelector('.earn-card')?.focus();
   }
 
   function startTimer() {
@@ -1211,11 +1252,14 @@ export function mount(root, { toast }) {
     sellerSession = null;
     try { sessionStorage.removeItem(TIMER_KEY); } catch { /* noop */ }
     startedAt = null;
-    ephemeralKey = '';
-    Object.assign(state, {
-      signedIn: false, step: 1, completedSteps: {}, previewWallet: '', payoutAddress: '', payoutLocked: false,
-      offers: [], discoverState: 'idle', discoveredModels: [], selectedModels: new Set(), liveCheckState: 'idle',
-    });
+    resetIdentity();
+    Object.assign(state, { signedIn: false, step: 1, completedSteps: {}, previewWallet: '' });
+    if (authMode() === 'key') {
+      // Still signed in to the console with GitHub: continue as that seller.
+      Object.assign(state, { signedIn: true, step: 2, completedSteps: { 1: '0:00' } });
+      startTimer();
+      loadExistingOffers().then(() => { if (!destroyed) render(); });
+    }
   }
 
   // The wallet that is signed in on this tab, if the session is a wallet one.
@@ -1351,8 +1395,10 @@ export function mount(root, { toast }) {
           <div><dt>How you are paid</dt><dd>${esc(payoutMathLine(state.market, minWithdrawUSDC(state.payouts)))}</dd></div>
         </dl>`}
       ${renderErrorBox(state.authErrorCode, state.authErrorMessage)}
-      <div class="earn-actions"><button type="button" class="earn-btn" data-action="signin">Sign in to sell</button></div>
-      <p class="earn-help">Use the Base wallet that receives your payouts, or GitHub.</p>`;
+      ${state.signedIn
+        ? '<div class="earn-actions"><button type="button" class="earn-btn" data-action="to-step-2">Continue</button></div>'
+        : `<div class="earn-actions"><button type="button" class="earn-btn" data-action="signin">Sign in to sell</button></div>
+      <p class="earn-help">Use the Base wallet that receives your payouts, or GitHub.</p>`}`;
   }
 
   function renderStep2() {
@@ -1646,7 +1692,7 @@ export function mount(root, { toast }) {
     return `
       <div class="earn-error-box earn-frozen" role="alert">
         <strong>Payouts are paused on your account</strong>
-        <div>Malibu is reviewing your account. Your earnings still count and nothing is lost. Withdrawals stay paused until the review ends.
+        <div>Malibu is reviewing your account. Earnings keep accruing, and withdrawals stay paused until the review ends.
           <a href="mailto:${SUPPORT_EMAIL}" style="color:var(--e-w);text-decoration:underline;text-underline-offset:2px;">Contact support</a> to ask for a review.</div>
       </div>`;
   }
@@ -1850,20 +1896,25 @@ export function mount(root, { toast }) {
     const busy = state.signInStep !== 'idle';
     const walletLabel = { connecting: 'Open your wallet…', signing: 'Sign the message in your wallet…', minting: 'Signing you in…' }[state.signInStep] || 'Sign in with wallet';
     const noWallet = !state.previewMode && !window.ethereum;
+    // A wallet and a GitHub sign-in are two seller accounts; a GitHub seller
+    // re-signing in stays on GitHub rather than landing in an empty one.
+    const githubOnly = authMode() === 'key' && !state.previewMode;
     const err = state.signInError;
     return `
       <div class="earn-modal-back" data-signin-backdrop>
         <div class="earn-modal earn-signin" role="dialog" aria-modal="true" aria-labelledby="earn-signin-title" aria-describedby="earn-signin-desc">
           <h3 id="earn-signin-title" class="earn-signin-title">Sign in to sell</h3>
-          <p id="earn-signin-desc" class="earn-body" style="margin-bottom:18px;">Sellers sign in with the wallet that receives their USDC, or with GitHub.</p>
-          <div class="earn-signin-option">
+          <p id="earn-signin-desc" class="earn-body" style="margin-bottom:18px;">${githubOnly
+            ? 'You sell with your GitHub account. Sign in with GitHub again to continue.'
+            : 'Sign in with a wallet or with GitHub. They are separate seller accounts: offers and earnings stay with the one you list them under.'}</p>
+          ${githubOnly ? '' : `<div class="earn-signin-option">
             <button type="button" class="earn-btn" data-action="signin-wallet" ${busy ? 'aria-disabled="true"' : ''}>${walletLabel}</button>
             ${busy ? '<button type="button" class="earn-btn-ghost" data-action="signin-cancel">Cancel</button>' : ''}
             <p class="earn-help" aria-live="polite">${noWallet
               ? 'No browser wallet found on this page. Use a browser with Coinbase Wallet or MetaMask, or sign in with GitHub.'
               : 'Your wallet signs one message to prove you own it. No gas, no transaction. This wallet becomes your payout wallet on Base.'}</p>
           </div>
-          <div class="earn-signin-or" aria-hidden="true"><span>or</span></div>
+          <div class="earn-signin-or" aria-hidden="true"><span>or</span></div>`}
           <div class="earn-signin-option">
             <button type="button" class="earn-btn-ghost" data-action="signin-github" ${busy ? 'aria-disabled="true"' : ''}>Sign in with GitHub</button>
             <p class="earn-help">Uses your Malibu Console account. You lock a payout wallet in step 4.</p>
@@ -1919,7 +1970,7 @@ POST https://api.malibu.tech/v1/seller/auth/keys
         ${renderPreviewBanner()}
         <div class="earn-layout">
           ${renderRail()}
-          <section class="earn-card${entering ? ' is-entering' : ''}" aria-label="Step ${state.step} of 7">${renderSessionRow()}${(RENDERERS[state.step - 1] || renderStep2)()}</section>
+          <section class="earn-card${entering ? ' is-entering' : ''}" tabindex="-1" aria-label="Step ${state.step} of 7">${renderSessionRow()}${(RENDERERS[state.step - 1] || renderStep2)()}</section>
         </div>
         ${renderPreviewBar()}
         ${renderRemoveModal()}
@@ -1930,14 +1981,18 @@ POST https://api.malibu.tech/v1/seller/auth/keys
     root.querySelector('[data-remove-modal] .earn-btn-ghost')?.focus();
     // Each render rebuilds the dialog: keep focus on the action in progress.
     const signIn = root.querySelector('.earn-signin');
-    if (signIn) {
+    if (signIn && !signIn.querySelector('[data-action="signin-wallet"]')) {
+      signIn.querySelector('[data-action="signin-github"]')?.focus();
+    } else if (signIn) {
       if (cliOpen) signIn.querySelector('.earn-cli')?.setAttribute('open', '');
       const busy = state.signInStep !== 'idle';
-      const kept = dialogFocusSel && !(busy && dialogFocusSel.includes('signin-')) ? signIn.querySelector(dialogFocusSel) : null;
+      const yields = /signin-(wallet|github)/.test(dialogFocusSel);
+      const kept = dialogFocusSel && !(busy && yields) ? signIn.querySelector(dialogFocusSel) : null;
       const target = kept && kept.getAttribute('aria-disabled') !== 'true'
         ? kept
         : signIn.querySelector(busy ? '[data-action="signin-cancel"]' : '[data-action="signin-wallet"]');
-      (target || signIn.querySelector('button'))?.focus();
+      // Only pull focus into the dialog when it is not already inside it.
+      if (!dialogFocus || !kept) (target || signIn.querySelector('button'))?.focus();
     }
   }
 
@@ -2009,6 +2064,7 @@ POST https://api.malibu.tech/v1/seller/auth/keys
     if (e.target.closest('[data-preview-celebrate]')) { celebrate(); return true; }
     const signin = e.target.closest('[data-preview-signin]');
     if (signin) {
+      signInAttempt += 1;
       const mode = signin.dataset.previewSignin;
       endSellerSession();
       Object.assign(state, { previewMode: true, showSignIn: false, signInStep: 'idle', signInError: '' });
@@ -2230,6 +2286,9 @@ POST https://api.malibu.tech/v1/seller/auth/keys
       ephemeralKey = '';
       Object.assign(state, { discoverState: 'idle', discoverErrorCode: '', step: 2 });
       render();
+    } else if (action === 'to-step-2') {
+      state.step = 2;
+      render();
     } else if (action === 'to-step-3') {
       markStepDone(2);
       state.step = 3;
@@ -2278,7 +2337,7 @@ POST https://api.malibu.tech/v1/seller/auth/keys
       state.showHealthLog = !state.showHealthLog;
       render();
     } else if (action === 'withdraw') {
-      if (canWithdraw(state.payouts)) await triggerWithdraw();
+      if (canWithdraw(state.payouts) && !sellerAccountStatus(state.earnings).frozen) await triggerWithdraw();
     } else if (action === 'edit-price') {
       state.step = 3;
       render();

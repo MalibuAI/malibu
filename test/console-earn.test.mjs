@@ -735,13 +735,24 @@ test('Step 4 starts with the GitHub check done when a ticket is stored', async (
 
 test('the wallet signs only Malibu\'s message for this address, chain and nonce', () => {
   const addr = '0x' + 'aB'.repeat(20);
-  const msg = (a = addr, chain = 8453, nonce = 'n1') => `malibu.tech wants you to sign in with your Ethereum account:\n${a}\n\nBind your payout wallet.\n\nURI: https://malibu.tech\nVersion: 1\nChain ID: ${chain}\nNonce: ${nonce}\nIssued At: 2026-12-14T00:00:00Z\nExpiration Time: 2026-12-14T00:10:00Z`;
+  const msg = (a = addr, chain = 8453, nonce = 'n1', domain = 'malibu.tech', uri = 'https://malibu.tech/seller/auth') => `${domain} wants you to sign in with your Ethereum account:\n${a}\n\nAuthorize a Malibu seller API key (ml_seller_) to manage API-key offers and Base USDC payouts.\n\nURI: ${uri}\nVersion: 1\nChain ID: ${chain}\nNonce: ${nonce}\nIssued At: 2026-12-14T00:00:00Z\nExpiration Time: 2026-12-14T00:10:00Z`;
   assert.equal(bind.challengeMatches(msg(), addr.toLowerCase(), 'n1'), true);
   assert.equal(bind.challengeMatches(msg('0x' + '11'.repeat(20)), addr, 'n1'), false);
   assert.equal(bind.challengeMatches(msg(addr, 1), addr, 'n1'), false);
   assert.equal(bind.challengeMatches(msg(addr, 8453, 'other'), addr, 'n1'), false);
   assert.equal(bind.challengeMatches('Send 1 ETH', addr, 'n1'), false);
   assert.equal(bind.challengeMatches(msg(), addr, ''), false);
+  // Another site's sign-in, or a buyer login URI, is never signed.
+  assert.equal(bind.challengeMatches(msg(addr, 8453, 'n1', 'evil.example'), addr, 'n1'), false);
+  assert.equal(bind.challengeMatches(msg(addr, 8453, 'n1', 'malibu.tech', 'https://malibu.tech'), addr, 'n1'), false);
+  assert.equal(bind.challengeMatches(msg().replace('Version: 1', 'Version: 2'), addr, 'n1'), false);
+});
+
+test('a minted key for another wallet is refused, and the session is re-read on use', async () => {
+  const js = await read('console/views/earn.js');
+  assert.match(js, /if \(String\(minted\?\.wallet_address \|\| ''\)\.toLowerCase\(\) !== addr\.toLowerCase\(\)\)/);
+  assert.match(js, /const key = currentSellerSession\(\)\?\.key \|\| loadKey\(\);/);
+  assert.match(js, /const hasSellerAuth = \(\) => Boolean\(currentSellerSession\(\)\) \|\| authMode\(\) === 'key';/);
 });
 
 test('the same-tab fallback accepts only the state this tab saved, once', () => {
@@ -864,10 +875,10 @@ test('wallet sign-in mints through the seller auth routes and skips the bind', a
   const fn = js.slice(js.indexOf('async function walletSignIn()'), js.indexOf('function finishSignIn('));
   assert.ok(fn.indexOf('/auth/challenge') < fn.indexOf("method: 'personal_sign'"));
   assert.ok(fn.indexOf("method: 'personal_sign'") < fn.indexOf('/auth/keys'));
-  assert.match(fn, /saveSellerSession\(await res\.json\(\)\)/);
+  assert.match(fn, /const rec = saveSellerSession\(minted\);/);
   assert.match(js, /if \(payoutBound\) applyBoundPayoutAddress\(wallet\);/);
   // The seller key, when present, is the bearer for /v1/seller/*.
-  assert.match(js, /const key = sellerSession\?\.key \|\| loadKey\(\);/);
+  assert.match(js, /const key = currentSellerSession\(\)\?\.key \|\| loadKey\(\);/);
 });
 
 test('the seller sign-in dialog has seller copy only and no Sign out', async () => {
@@ -883,6 +894,10 @@ test('the seller sign-in dialog has seller copy only and no Sign out', async () 
   // Esc closes it and Tab stays inside.
   assert.match(js, /if \(e\.key === 'Escape'\) \{ e\.preventDefault\(\); closeSellerSignIn\(\); return; \}/);
   assert.match(js, /Keep Tab inside the dialog/);
+  // Wallet and GitHub are separate accounts: said in the dialog, and a
+  // signed-in GitHub seller is offered GitHub only.
+  assert.match(modal, /They are separate seller accounts/);
+  assert.match(modal, /const githubOnly = authMode\(\) === 'key' && !state\.previewMode;/);
   // Earn opens its own dialog, not the buyer sign-in modal.
   assert.doesNotMatch(js, /openSignIn\(\)/);
 });
@@ -953,10 +968,16 @@ test('account status reads track, level, hold, pending, voided and frozen', () =
   assert.equal(holdLabel(old.holdHours), null);
   assert.equal(old.frozen, false);
   assert.equal(sellerAccountStatus({ track: 'open', trust_level: 'boss' }).levelLabel, null);
+  // An open account with no level recorded is new, as in the ledger.
+  assert.equal(sellerAccountStatus({ track: 'open', trust_level: null }).levelLabel, 'New');
+  assert.equal(sellerAccountStatus({ track: 'open' }).levelLabel, 'New');
 });
 
 test('a 423 seller_frozen shows fixed copy and pauses withdrawals', async () => {
   assert.match(errorMessage('seller_frozen'), /paused while Malibu reviews your account/);
+  // A review can void earnings, so the copy never promises nothing is lost.
+  assert.doesNotMatch(errorMessage('seller_frozen'), /nothing is lost/);
+  assert.doesNotMatch(await read('console/views/earn.js'), /nothing is lost/);
   const js = await read('console/views/earn.js');
   assert.match(js, /else if \(err\.code === 'seller_frozen'\) \{/);
   assert.match(js, /const withdrawable = canWithdraw\(p\) && !acct\.frozen;/);
@@ -964,4 +985,54 @@ test('a 423 seller_frozen shows fixed copy and pauses withdrawals', async () => 
   // The hold copy only claims "no holding period" when the Gateway says so.
   assert.doesNotMatch(js, /No holding period\./);
   assert.match(js, /h === 0 \? 'There is no holding period\. '/);
+});
+
+// ---- Session safety: stale replies, frozen withdraw, preview gating -------
+
+test('replies for an ended session are dropped, and sign-in resets the old identity', async () => {
+  const js = await read('console/views/earn.js');
+  const offers = js.slice(js.indexOf('async function loadExistingOffers()'), js.indexOf('async function loadRateCard()'));
+  assert.match(offers, /const gen = sessionGen;/);
+  assert.match(offers, /if \(gen !== sessionGen \|\| !state\.signedIn\) return;/);
+  const dash = js.slice(js.indexOf('async function refreshLiveDashboard()'), js.indexOf('function currentProvider()'));
+  assert.match(dash, /if \(gen !== sessionGen \|\| destroyed\) return;/);
+  // Every body is read before any state changes.
+  assert.ok(dash.indexOf('const log = logRes.ok') < dash.indexOf('state.offers ='));
+  const reset = js.slice(js.indexOf('function resetIdentity() {'), js.indexOf('function finishSignIn('));
+  for (const field of ['sessionGen += 1', 'clearTimeout(autoJumpTimeout)', "payoutAddress: ''", 'payoutLocked: false', 'offers: []']) {
+    assert.ok(reset.includes(field), field);
+  }
+  assert.match(js, /function finishSignIn\(wallet, payoutBound\) \{\n\s*resetIdentity\(\);/);
+  assert.match(js, /startedAt = null;\n\s*resetIdentity\(\);/);
+});
+
+test('a frozen account cannot withdraw by any path', async () => {
+  const js = await read('console/views/earn.js');
+  assert.match(js, /if \(canWithdraw\(state\.payouts\) && !sellerAccountStatus\(state\.earnings\)\.frozen\) await triggerWithdraw\(\);/);
+  assert.match(js, /if \(state\.withdrawing \|\| sellerAccountStatus\(state\.earnings\)\.frozen\) return;/);
+});
+
+test('a revoked key during the key check ends the session', async () => {
+  const js = await read('console/views/earn.js');
+  const fn = js.slice(js.indexOf('async function runDiscover('), js.indexOf('async function runLiveCheckAndCreateOffers()'));
+  assert.match(fn, /if \(isAuthErrorCode\(err\.code\)\) setAuthError\(err\.code, err\.message\);/);
+});
+
+test('simulated data and preview controls stay off production hosts', async () => {
+  const js = await read('console/views/earn.js');
+  assert.match(js, /const localPreviewAvailable = isPreviewHost\(\);/);
+  assert.match(js, /if \(localPreviewAvailable && previewClick\(e\)\) return;/);
+  assert.match(js, /function renderPreviewBar\(\) \{\n\s*if \(!localPreviewAvailable\) return '';/);
+  assert.match(js, /previewMode: localPreviewAvailable && !hasSellerAuth\(\),/);
+  for (const host of ['malibu.tech', 'www.malibu.tech', 'console.malibu.tech', 'malibu.vercel.app']) {
+    assert.equal(isPreviewHostname(host), false, host);
+  }
+  // A signed-in seller back on step 1 sees Continue, not another sign-in.
+  assert.match(js, /\$\{state\.signedIn\n\s*\? '<div class="earn-actions"><button type="button" class="earn-btn" data-action="to-step-2">Continue<\/button><\/div>'/);
+});
+
+test('an unknown hold is not shown as no hold', () => {
+  assert.equal(sellerAccountStatus({ track: 'open', hold_window_hours: null }).holdHours, null);
+  assert.equal(sellerAccountStatus({ track: 'open', hold_window_hours: '' }).holdHours, null);
+  assert.equal(sellerAccountStatus({ track: 'partner', hold_window_hours: 0 }).holdHours, 0);
 });

@@ -57,8 +57,10 @@ const LEVEL_LABELS = { new: 'New', established: 'Established', trusted: 'Trusted
 export function sellerAccountStatus(earnings) {
   const e = earnings || {};
   const track = e.track === 'partner' || e.track === 'open' ? e.track : null;
-  const level = track === 'open' && LEVEL_LABELS[e.trust_level] ? e.trust_level : null;
-  const hours = Number(e.hold_window_hours);
+  // The ledger treats an open account with no level recorded as new.
+  const level = track === 'open' ? (LEVEL_LABELS[e.trust_level] ? e.trust_level : (e.trust_level == null || e.trust_level === '' ? 'new' : null)) : null;
+  // null or "" is unknown, not a zero-hour hold.
+  const hours = e.hold_window_hours === null || e.hold_window_hours === '' ? NaN : Number(e.hold_window_hours);
   const holdHours = Number.isFinite(hours) && hours >= 0 ? hours : null;
   const pending = Number(e.pending_usdc);
   const voided = Number(e.voided_usdc);
