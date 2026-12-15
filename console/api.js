@@ -22,6 +22,7 @@ import {
 } from '../src/referral-attribution.mjs';
 import { mediaModelsAuthHeaders } from './catalog-helpers.mjs';
 import { createSharedFetch, sessionCacheKey } from './shared-fetch.mjs';
+import { clearSellerSession } from './seller-session.mjs';
 
 const BASE = '/api/mp';
 const RATE_CARD_URL = `${BASE}/v1/rate-card`;
@@ -60,12 +61,14 @@ export function loadKey() {
 
 export function saveKey(key) {
   try {
-    // A seller bind ticket belongs to the account it was issued for: drop it
-    // whenever the key changes or the user signs out.
+    // A seller bind ticket and a wallet seller session belong to the account
+    // they were issued for: drop them whenever the key changes or the user
+    // signs out.
     try {
       sessionStorage.removeItem('malibu.earn.seller_bind');
       sessionStorage.removeItem('malibu.earn.seller_bind_state');
     } catch { /* noop */ }
+    clearSellerSession();
     localStorage.removeItem('malibu.auth.wallet');
     if (key) {
       localStorage.setItem(KEY_STORAGE, key);

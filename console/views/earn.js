@@ -1,6 +1,13 @@
 import { authMode, ensureDemoToken, getRateCard, listModels, loadKey } from '../api.js';
 import { OAUTH_ORIGIN, authCallbackUrl, startGitHubSignIn } from '../auth.js';
 import {
+  clearSellerSession,
+  holdLabel,
+  loadSellerSession,
+  saveSellerSession,
+  sellerAccountStatus,
+} from '../seller-session.mjs';
+import {
   SELLER_BIND_CHANNEL,
   SELLER_BIND_HEADER,
   SELLER_BIND_SIGNIN_TIMEOUT_MS,
@@ -32,6 +39,8 @@ import {
   minWithdrawUSDC,
   offerActions,
   offerStatusLabel,
+  payoutMathLine,
+  providerNamesLine,
   buildModelAliasMap,
   parseRateCard,
   resolveModelRate,
@@ -61,6 +70,8 @@ const PREVIEW_PROVIDERS = [
   { id: 'aws_bedrock_mantle', name: 'AWS Bedrock Mantle', category: 'surplus_quota', live_routing_supported: true, requires_region: true, allowed_regions: ['us-east-1', 'us-west-2', 'eu-central-1'], supported_models: pm(['anthropic/claude-opus-5.5', 'anthropic/claude-sonnet-5.5', 'deepseek/deepseek-v4-pro-0813']) },
 ];
 const PREVIEW_ADDR = '0x7a3e00000000000000000000000000000000c91f';
+const SUPPORT_EMAIL = 'team@malibu.tech';
+const LOCK_ICON = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><rect x="2" y="5.2" width="8" height="5.6" rx="1.3" stroke="currentColor" stroke-width="1.3"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -89,6 +100,14 @@ function formatTimer(sec) {
 function formatDate(iso) {
   const d = new Date(iso);
   return iso && !Number.isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : '';
+}
+
+// "Dec 17, 13:51 UTC": when the next held earning unlocks.
+function unlockTime(iso) {
+  const d = new Date(iso);
+  if (!iso || Number.isNaN(d.getTime())) return '';
+  const day = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  return `${day}, ${d.toISOString().slice(11, 16)} UTC`;
 }
 
 // "14:05 UTC" for a feed row; no buyer or token details are shown.
@@ -167,8 +186,9 @@ function launchConfetti() {
   requestAnimationFrame(tick);
 }
 
+// Off unless the seller turned it on.
 function soundEnabled() {
-  try { return localStorage.getItem(SOUND_KEY) !== 'off'; } catch { return true; }
+  try { return localStorage.getItem(SOUND_KEY) === 'on'; } catch { return false; }
 }
 
 let audioCtx = null;
@@ -239,6 +259,27 @@ function ensureStyles() {
 .is-current .earn-step-dot{background:var(--e-coral);color:var(--e-ink)}
 .is-done .earn-step-dot{background:var(--e-sea);color:var(--e-ink)}
 .earn-step-ts{margin-left:auto;font-size:12px;color:var(--e-w72)}
+.earn-step-btn.is-locked{color:rgba(250,251,255,.5);cursor:not-allowed}.is-locked .earn-step-dot{background:transparent;border:1px dashed rgba(250,251,255,.28);color:rgba(250,251,255,.5)}
+.earn-step-lock{margin-left:auto;display:inline-flex;color:rgba(250,251,255,.5)}
+.earn-steps-hint{display:flex;align-items:center;gap:8px;margin:14px 0 0;padding:10px 12px;border-radius:12px;background:rgba(250,251,255,.05);font-size:13px;line-height:1.4;color:var(--e-w82)}.earn-steps-hint svg{flex-shrink:0}
+.earn-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.earn-facts{margin:0 0 8px;padding:18px 20px;border-radius:16px;border:1px solid var(--e-w12);background:var(--e-bg);display:flex;flex-direction:column;gap:14px}
+.earn-facts dt{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--e-w72);margin:0 0 4px}
+.earn-facts dd{margin:0;font-size:14px;line-height:1.55;color:var(--e-w)}
+.earn-session{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin:-8px 0 20px;padding:8px 8px 8px 14px;border-radius:12px;border:1px solid var(--e-w12);font-size:13px;color:var(--e-w82)}
+.earn-session-out{min-height:36px;padding:0 14px;font-size:13px}
+.earn-signin{max-width:480px;max-height:calc(100vh - 40px);overflow-y:auto}
+.earn-signin-title{margin:0 0 8px;font-size:22px;font-weight:600;letter-spacing:-.01em}
+.earn-signin-option .earn-btn,.earn-signin-option .earn-btn-ghost{width:100%;min-height:48px}
+.earn-signin-option .earn-btn-ghost+.earn-help,.earn-signin-option .earn-btn+.earn-help{margin-top:8px}
+.earn-signin-option [data-action="signin-cancel"]{margin-top:8px}
+.earn-signin-or{display:flex;align-items:center;gap:12px;margin:16px 0;font-size:12px;color:var(--e-w72)}.earn-signin-or::before,.earn-signin-or::after{content:"";flex:1;height:1px;background:var(--e-w12)}
+.earn-cli{margin-top:18px;border-top:1px solid var(--e-w12);padding-top:14px}
+.earn-cli summary{cursor:pointer;font-size:13px;font-weight:500;color:var(--e-w82);min-height:32px;display:flex;align-items:center;gap:8px;list-style:none}.earn-cli summary::-webkit-details-marker{display:none}
+.earn-cli summary::before{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform 150ms}.earn-cli[open] summary::before{transform:rotate(45deg)}
+.earn-rail-foot{margin-top:16px;padding-top:14px;border-top:1px solid var(--e-w12)}
+.earn-cli pre{margin:10px 0;padding:12px;border-radius:10px;background:var(--e-bg);border:1px solid var(--e-w12);font-size:11.5px;line-height:1.5;white-space:pre-wrap;word-break:break-all;color:var(--e-w82)}
+.earn-frozen{margin-top:14px}
 .earn-mobile-head{display:none}
 .earn-card{padding:40px;max-width:760px}.earn-card.is-entering{animation:earnIn 300ms var(--ease-out,cubic-bezier(.23,1,.32,1))}
 @keyframes earnIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -263,7 +304,7 @@ function ensureStyles() {
 .earn-btn[aria-disabled="true"],.earn-btn:disabled{opacity:.4;cursor:not-allowed}
 .earn-btn-ghost{min-height:44px;padding:0 18px;border:1px solid var(--e-w18);background:none;color:var(--e-w);font-size:14px;font-weight:500}
 .earn-btn-ghost:hover:not(:disabled){background:rgba(250,251,255,.08)}
-.earn-sound{min-height:36px;padding:0 12px;font-size:12px}
+.earn-sound{min-height:36px;padding:0 12px;font-size:12px;white-space:nowrap;flex-shrink:0}
 .earn-sound-slot,.earn-rail-brand>.earn-sound-slot{display:contents}
 .earn-reason{font-size:13px;color:var(--e-w72)}
 .earn-bind{list-style:none;margin:20px 0 16px;padding:0;display:flex;flex-direction:column;gap:12px}.earn-bind-step{display:flex;gap:14px;align-items:flex-start;padding:16px;border-radius:14px;border:1px solid var(--e-w12);background:rgba(12,58,69,.55)}.earn-bind-step strong{font-size:15px}.earn-bind-step.is-done .earn-step-dot{background:var(--e-sea);color:var(--e-ink)}.earn-bind-step.is-waiting{opacity:.72}
@@ -316,14 +357,18 @@ function ensureStyles() {
   document.head.appendChild(style);
 }
 
-export function mount(root, { openSignIn, toast }) {
+export function mount(root, { toast }) {
   ensureStyles();
   trackEvent('earn_view');
 
   const params = new URLSearchParams(location.search);
   // Simulated data only on local and Vercel preview hosts; never on malibu.tech.
   const localPreviewAvailable = isPreviewHost();
-  const signedInInitial = authMode() === 'key' || (localPreviewAvailable && params.get('signed_in') !== '0');
+  // A wallet seller session (sessionStorage, this tab only) or a GitHub
+  // Console key; the seller session wins when both exist.
+  let sellerSession = loadSellerSession();
+  const hasSellerAuth = () => Boolean(sellerSession) || authMode() === 'key';
+  const signedInInitial = hasSellerAuth() || (localPreviewAvailable && params.get('signed_in') !== '0');
 
   let startedAt = null;
   try { startedAt = Number(sessionStorage.getItem(TIMER_KEY)) || null; } catch { /* noop */ }
@@ -337,13 +382,18 @@ export function mount(root, { openSignIn, toast }) {
 
   const previewProviders = routableProviders(PREVIEW_PROVIDERS);
   const state = {
-    previewMode: localPreviewAvailable && authMode() !== 'key',
+    previewMode: localPreviewAvailable && !hasSellerAuth(),
     signedIn: signedInInitial,
     step: signedInInitial ? 2 : 1,
     completedSteps: signedInInitial ? { 1: '0:00' } : {},
     liveInText: '',
     providers: localPreviewAvailable ? previewProviders : [],
     providersLoaded: false,
+    market: {}, // buyback_factor, min_multiplier, max_multiplier from /providers
+    showSignIn: false, // the seller sign-in dialog
+    signInStep: 'idle', // idle | connecting | signing | minting
+    signInError: '',
+    previewWallet: '', // preview hosts only: a simulated wallet session
     marketNotOpen: false,
     selfServe: true,
     selectedProviderId: localPreviewAvailable ? 'aws_bedrock_mantle' : '',
@@ -383,6 +433,7 @@ export function mount(root, { openSignIn, toast }) {
     removeTargetId: '',
     earnings: { available_usdc: 0, paid_usdc: 0, total_earned_usdc: null, recent_requests: 0, today_earned_usd: 0, today_cap_usd: 25, today_cap_unlimited: false, feed: [] },
     payouts: { available_usdc: 0, in_flight_usdc: 0, paid_usdc: 0, history: [] },
+    // An older Gateway sends no track or hold fields; the view hides them.
     earningsNotOpen: false,
     paidCount: null,
     healthLog: [],
@@ -401,7 +452,7 @@ export function mount(root, { openSignIn, toast }) {
   const seenFeed = new Set();
 
   function authHeaders() {
-    const key = loadKey();
+    const key = sellerSession?.key || loadKey();
     const h = { 'Content-Type': 'application/json' };
     if (key) h.Authorization = `Bearer ${key}`;
     return h;
@@ -417,12 +468,13 @@ export function mount(root, { openSignIn, toast }) {
 
   async function loadInitialData() {
     try {
-      const headers = authMode() === 'key' ? authHeaders() : { Accept: 'application/json' };
+      const headers = hasSellerAuth() ? authHeaders() : { Accept: 'application/json' };
       const res = await fetch(`${API_BASE}/providers`, { headers });
       if (res.ok) {
         const body = await res.json();
         const routable = routableProviders(body.providers);
         state.selfServe = body.self_serve !== false;
+        state.market = { buyback_factor: body.buyback_factor, min_multiplier: body.min_multiplier, max_multiplier: body.max_multiplier };
         if (routable.length > 0) {
           state.providers = routable;
           Object.assign(state, { marketNotOpen: false, authErrorCode: '', authErrorMessage: '' });
@@ -439,12 +491,17 @@ export function mount(root, { openSignIn, toast }) {
       if (!state.previewMode) setAuthError('network_error');
     }
     state.providersLoaded = true;
+    if (sellerSession?.payoutBound) applyBoundPayoutAddress(sellerSession.wallet);
     if (!destroyed) render();
 
     await loadRateCard();
+    await loadExistingOffers();
+    if (!destroyed) render();
+  }
 
-    // A seller with offers goes straight to the Live screen.
-    if (!state.previewMode && !state.marketNotOpen && authMode() === 'key') {
+  // A seller with offers goes straight to the Live screen.
+  async function loadExistingOffers() {
+    if (!state.previewMode && !state.marketNotOpen && hasSellerAuth()) {
       try {
         const res = await fetch(`${API_BASE}/offers`, { headers: authHeaders() });
         if (!res.ok) {
@@ -463,7 +520,6 @@ export function mount(root, { openSignIn, toast }) {
         }
       } catch { /* stay on onboarding */ }
     }
-    if (!destroyed) render();
   }
 
   // The console shell loads the same rate card and model list; api.js
@@ -521,6 +577,7 @@ export function mount(root, { openSignIn, toast }) {
   }
 
   function setAuthError(code, message) {
+    if (code === 'invalid_seller_key' && sellerSession) endSellerSession();
     state.authErrorCode = code;
     state.authErrorMessage = code ? (message || errorMessage(code)) : '';
   }
@@ -575,6 +632,7 @@ export function mount(root, { openSignIn, toast }) {
     state.liveInText = formatTimer(elapsedSeconds());
     trackEvent('offer_created', { count });
     render();
+    refreshLiveDashboard(); // loads the hold window shown on the next screen
     autoJumpTimeout = setTimeout(() => {
       if (destroyed) return;
       state.step = 6;
@@ -997,6 +1055,10 @@ export function mount(root, { openSignIn, toast }) {
         const err = await readApiError(res, 'withdraw_failed');
         if (res.status === 503 || isNotOpenYet(0, err.code)) {
           Object.assign(state, { payoutsNotOpen: true, withdrawStatus: '' });
+        } else if (err.code === 'seller_frozen') {
+          // 423: show the frozen banner; the reason is never sent to sellers.
+          state.earnings = { ...state.earnings, frozen: true };
+          state.withdrawStatus = '';
         } else {
           state.withdrawErrorCode = err.code;
           state.withdrawStatus = errorMessage(err.code, err.data?.error?.message, 'Withdrawal failed.');
@@ -1019,11 +1081,153 @@ export function mount(root, { openSignIn, toast }) {
     }
   }
 
+  // --- Seller sign-in: wallet signature (SIWE) or GitHub ---
+
+  let signInAttempt = 0; // a cancelled wallet request never writes back
+  let signInReturnFocus = '';
+
+  function openSellerSignIn(from) {
+    signInReturnFocus = from || 'signin';
+    Object.assign(state, { showSignIn: true, signInStep: 'idle', signInError: '' });
+    trackEvent('earn_signin_open');
+    render();
+  }
+
+  function closeSellerSignIn() {
+    signInAttempt += 1;
+    Object.assign(state, { showSignIn: false, signInStep: 'idle', signInError: '' });
+    render();
+    root.querySelector(`[data-action="${signInReturnFocus}"]`)?.focus();
+  }
+
+  function failSignIn(code) {
+    Object.assign(state, { signInStep: 'idle', signInError: code });
+    trackEvent('earn_signin_failed', { reason: code });
+    render();
+  }
+
+  // Wallet, Malibu's challenge, a personal_sign (no gas, no transaction),
+  // then POST /v1/seller/auth/keys mints an ml_seller_ key and locks this
+  // wallet as the payout wallet, so step 4 is already done.
+  async function walletSignIn() {
+    if (state.signInStep !== 'idle') return;
+    const my = ++signInAttempt;
+    const stale = () => destroyed || my !== signInAttempt || !state.showSignIn;
+    Object.assign(state, { signInStep: 'connecting', signInError: '' });
+    render();
+
+    if (state.previewMode) {
+      for (const next of ['signing', 'minting']) {
+        await new Promise((r) => setTimeout(r, 550));
+        if (stale()) return;
+        state.signInStep = next;
+        render();
+      }
+      await new Promise((r) => setTimeout(r, 450));
+      if (stale()) return;
+      state.previewWallet = PREVIEW_ADDR; // never written to storage
+      finishSignIn(PREVIEW_ADDR, true);
+      return;
+    }
+
+    if (!window.ethereum) { failSignIn('wallet_not_found'); return; }
+    let addr = '';
+    try {
+      const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+      addr = accounts?.[0];
+    } catch (err) {
+      if (!stale()) failSignIn(err?.code === 4001 ? 'wallet_connect_rejected' : 'wallet_connect_failed');
+      return;
+    }
+    if (stale()) return;
+    if (!isValidEvmAddress(addr)) { failSignIn('invalid_wallet_address'); return; }
+    state.signInStep = 'signing';
+    render();
+    try {
+      const chRes = await fetch(`${API_BASE}/auth/challenge`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ address: addr }),
+      });
+      if (stale()) return;
+      if (!chRes.ok) {
+        const fallback = chRes.status === 404 ? 'seller_marketplace_unavailable' : 'seller_auth_unavailable';
+        failSignIn((await readApiError(chRes, fallback)).code);
+        return;
+      }
+      const ch = await chRes.json();
+      if (stale()) return;
+      // Sign only Malibu's sign-in message for this wallet, on Base.
+      if (!challengeMatches(ch?.message, addr, ch?.nonce)) { failSignIn('challenge_mismatch'); return; }
+      let signature = '';
+      try {
+        signature = await window.ethereum.request({ method: 'personal_sign', params: [ch.message, addr] });
+      } catch (err) {
+        if (!stale()) failSignIn(err?.code === 4001 ? 'wallet_signature_rejected' : 'wallet_sign_failed');
+        return;
+      }
+      if (stale()) return;
+      state.signInStep = 'minting';
+      render();
+      const res = await fetch(`${API_BASE}/auth/keys`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ address: addr, nonce: ch.nonce, signature, label: 'Malibu Console' }),
+      });
+      if (stale()) return;
+      if (!res.ok) { failSignIn((await readApiError(res, 'seller_auth_unavailable')).code); return; }
+      const rec = saveSellerSession(await res.json());
+      if (stale()) return;
+      if (!rec) { failSignIn('seller_session_storage_blocked'); return; }
+      sellerSession = rec;
+      finishSignIn(rec.wallet, rec.payoutBound);
+      await loadExistingOffers();
+      if (!destroyed) render();
+    } catch {
+      if (!stale()) failSignIn('network_error');
+    }
+  }
+
+  function finishSignIn(wallet, payoutBound) {
+    Object.assign(state, { showSignIn: false, signInStep: 'idle', signInError: '', signedIn: true });
+    setAuthError('', '');
+    startTimer();
+    markStepDone(1);
+    state.step = 2;
+    if (payoutBound) applyBoundPayoutAddress(wallet);
+    trackEvent('earn_signin_wallet');
+    toast?.(payoutBound ? 'Signed in. Payouts go to this wallet.' : 'Signed in with your wallet.');
+    render();
+  }
+
+  function startTimer() {
+    startedAt = Date.now();
+    try { sessionStorage.setItem(TIMER_KEY, String(startedAt)); } catch { /* noop */ }
+  }
+
+  // Ends the wallet seller session in this tab and returns to step 1.
+  function endSellerSession() {
+    clearSellerSession();
+    sellerSession = null;
+    try { sessionStorage.removeItem(TIMER_KEY); } catch { /* noop */ }
+    startedAt = null;
+    ephemeralKey = '';
+    Object.assign(state, {
+      signedIn: false, step: 1, completedSteps: {}, previewWallet: '', payoutAddress: '', payoutLocked: false,
+      offers: [], discoverState: 'idle', discoveredModels: [], selectedModels: new Set(), liveCheckState: 'idle',
+    });
+  }
+
+  // The wallet that is signed in on this tab, if the session is a wallet one.
+  function sessionWallet() {
+    return sellerSession?.wallet || state.previewWallet || '';
+  }
+
   // --- Rendering ---
 
   function soundButton() {
     const on = soundEnabled();
-    return `<button type="button" class="earn-btn-ghost earn-sound" data-action="toggle-sound" aria-pressed="${on}">Sound ${on ? 'on' : 'off'}</button>`;
+    return `<button type="button" class="earn-btn-ghost earn-sound" data-action="toggle-sound" aria-pressed="${on}" title="A short chime when you go live and when a payout lands">Celebration sound ${on ? 'on' : 'off'}</button>`;
   }
 
   // The rail (desktop) and the mobile header each have a place for the sound
@@ -1042,41 +1246,72 @@ export function mount(root, { openSignIn, toast }) {
     });
   }
 
+  // Why a step cannot be opened yet.
+  function lockReason() {
+    return state.signedIn ? `Finish step ${state.step} to unlock the next one.` : 'Sign in to unlock the next steps.';
+  }
+
+  function renderStepItem(label, i) {
+    const id = i + 1;
+    const done = Boolean(state.completedSteps[id]) && id < state.step;
+    const current = id === state.step;
+    const dot = `<span class="earn-step-dot" aria-hidden="true">${done ? '✓' : id}</span><span>${esc(label)}</span>`;
+    const ts = done ? `<span class="earn-step-ts earn-mono">${esc(state.completedSteps[id])}</span>` : '';
+    if (done && state.step < 6) {
+      return `<li><button type="button" class="earn-step-btn is-done" data-jump-step="${id}">${dot}${ts}</button></li>`;
+    }
+    if (done || current) {
+      return `<li><span class="earn-step-btn ${current ? 'is-current' : 'is-done'}" ${current ? 'aria-current="step"' : ''}>${dot}${ts}</span></li>`;
+    }
+    return `<li><span class="earn-step-btn is-locked" aria-disabled="true" aria-describedby="earn-steps-hint" title="${esc(lockReason())}">
+      <span class="earn-step-dot" aria-hidden="true">${id}</span><span>${esc(label)}</span>
+      <span class="earn-step-lock">${LOCK_ICON}<span class="earn-sr">Locked</span></span></span></li>`;
+  }
+
+  // The timer starts at sign-in; before that the rail shows the steps only.
+  function timerRunning() {
+    return state.signedIn && Boolean(startedAt);
+  }
+
   function renderRail() {
     const sec = elapsedSeconds();
     const pct = Math.min(100, (sec / 300) * 100);
-    const timerText = state.step === 7 && state.liveInText ? state.liveInText : formatTimer(sec);
+    const finished = state.step === 7 && state.liveInText;
+    const timerText = finished ? state.liveInText : formatTimer(sec);
+    const anyLocked = state.step < 7;
     return `
       <aside class="earn-rail" aria-label="Onboarding progress">
         <div class="earn-rail-brand">
           <span><span class="brand-mark-circle"><img src="/logo-mark.png" width="28" height="28" alt="" aria-hidden="true" /></span>
           <span class="brand-wordmark">Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span></span></span>
-          ${soundSlot('rail')}
         </div>
-        <div class="earn-timer-val earn-mono" data-earn-timer aria-live="off">${esc(timerText)}</div>
-        <p class="earn-timer-caption">${state.step === 7 && state.liveInText ? 'Your time to go live' : 'Time since you started'}</p>
-        <div class="earn-timer-bar" aria-hidden="true"><span data-earn-timer-bar style="width:${pct.toFixed(1)}%"></span></div>
-        <ol class="earn-steps">
-          ${STEPS.map((label, i) => {
-            const id = i + 1;
-            const done = Boolean(state.completedSteps[id]) && id < state.step;
-            const cls = id === state.step ? 'is-current' : (done ? 'is-done' : '');
-            const canClick = done && state.step < 6;
-            return `<li><button type="button" class="earn-step-btn ${cls}" ${canClick ? `data-jump-step="${id}"` : 'disabled'} ${id === state.step ? 'aria-current="step"' : ''}>
-              <span class="earn-step-dot" aria-hidden="true">${done ? '✓' : id}</span><span>${esc(label)}</span>
-              ${done ? `<span class="earn-step-ts earn-mono">${esc(state.completedSteps[id])}</span>` : ''}
-            </button></li>`;
-          }).join('')}
-        </ol>
+        ${timerRunning() ? `
+          <div class="earn-timer-val earn-mono" data-earn-timer aria-live="off">${esc(timerText)}</div>
+          <p class="earn-timer-caption">${finished ? 'Your time to go live' : 'Time since you signed in'}</p>
+          <div class="earn-timer-bar" aria-hidden="true"><span data-earn-timer-bar style="width:${pct.toFixed(1)}%"></span></div>` : ''}
+        <ol class="earn-steps">${STEPS.map(renderStepItem).join('')}</ol>
+        ${anyLocked ? `<p class="earn-steps-hint" id="earn-steps-hint">${LOCK_ICON}<span>${esc(lockReason())}</span></p>` : ''}
+        <div class="earn-rail-foot">${soundSlot('rail')}</div>
       </aside>
       <div class="earn-mobile-head">
-        <span class="earn-mono earn-money" style="font-size:20px;font-weight:600;" data-earn-timer-mobile aria-live="off">${esc(timerText)}</span>
-        <span style="font-size:14px;color:var(--e-w82);">Step ${state.step} of 7</span>
+        ${timerRunning() ? `<span class="earn-mono earn-money" style="font-size:20px;font-weight:600;" data-earn-timer-mobile aria-live="off">${esc(timerText)}</span>` : ''}
+        <span style="font-size:14px;color:var(--e-w82);">Step ${state.step} of 7${state.signedIn ? '' : ' · Sign in to start'}</span>
         ${soundSlot('mobile')}
       </div>`;
   }
 
-  // Auth errors get a GitHub sign-in button.
+  // Signed in with a wallet: which one, and a way to end the session.
+  function renderSessionRow() {
+    const wallet = sessionWallet();
+    if (!wallet || state.step === 1) return '';
+    return `
+      <div class="earn-session">
+        <span>Signed in with wallet <span class="earn-mono">${esc(shortAddr(wallet))}</span></span>
+        <button type="button" class="earn-btn-ghost earn-session-out" data-action="seller-signout">Sign out</button>
+      </div>`;
+  }
+
+  // Auth errors get a sign-in button.
   function renderErrorBox(code, message, { title = '' } = {}) {
     if (!code && !message) return '';
     return `
@@ -1084,7 +1319,7 @@ export function mount(root, { openSignIn, toast }) {
         ${title ? `<strong>${esc(title)}</strong>` : ''}
         <div>${esc(message || errorMessage(code))}</div>
         ${code ? `<div class="earn-mono" style="margin-top:6px;font-size:12px;opacity:.8;">${esc(code)}</div>` : ''}
-        ${isAuthErrorCode(code) ? '<div style="margin-top:12px;"><button type="button" class="earn-btn" data-action="signin">Sign in with GitHub</button></div>' : ''}
+        ${isAuthErrorCode(code) ? '<div style="margin-top:12px;"><button type="button" class="earn-btn" data-action="signin-again">Sign in</button></div>' : ''}
       </div>`;
   }
 
@@ -1103,14 +1338,21 @@ export function mount(root, { openSignIn, toast }) {
     );
   }
 
+  // Before sign-in: which keys qualify and how payouts work.
   function renderStep1() {
+    const names = providerNamesLine(state.providers);
     return `
       <h1 class="earn-h1">Turn unused API credits and quotas into USDC.</h1>
       <p class="earn-body">Connect a key from a supported provider, set your price and daily cap, and get paid in USDC on Base for every buyer request your key serves.</p>
       ${state.marketNotOpen ? marketNotice() : (!state.selfServe ? inviteOnlyNotice() : '')}
-      <p class="earn-help" style="margin:0 0 4px;">Selling needs a GitHub sign-in. Wallet-only sessions, prepaid-only keys and budgeted sub-keys cannot list offers.</p>
+      ${state.marketNotOpen ? '' : `
+        <dl class="earn-facts">
+          <div><dt>Supported providers</dt><dd>${names ? esc(names) : (state.providersLoaded ? 'The provider list did not load. Sign in to see it.' : 'Loading…')}</dd></div>
+          <div><dt>How you are paid</dt><dd>${esc(payoutMathLine(state.market, minWithdrawUSDC(state.payouts)))}</dd></div>
+        </dl>`}
       ${renderErrorBox(state.authErrorCode, state.authErrorMessage)}
-      <div class="earn-actions"><button type="button" class="earn-btn" data-action="signin">Sign in with GitHub</button></div>`;
+      <div class="earn-actions"><button type="button" class="earn-btn" data-action="signin">Sign in to sell</button></div>
+      <p class="earn-help">Use the Base wallet that receives your payouts, or GitHub.</p>`;
   }
 
   function renderStep2() {
@@ -1290,6 +1532,12 @@ export function mount(root, { openSignIn, toast }) {
           <button type="button" class="earn-btn" data-action="go-live">Go live</button>
         </div>`;
     }
+    if (sessionWallet()) {
+      return `
+        <h2 class="earn-h2">Payout wallet</h2>
+        ${renderNotice('Your wallet is not locked as the payout wallet yet', `Malibu could not lock ${shortAddr(sessionWallet())} when you signed in. Sign out and sign in with the same wallet again to lock it.`)}
+        <div class="earn-actions"><button type="button" class="earn-btn" data-action="seller-signout">Sign out</button></div>`;
+    }
     const busy = state.bindStep !== 'idle';
     const ticket = state.bindTicket;
     const mins = ticketMinutesLeft(ticket);
@@ -1382,8 +1630,49 @@ export function mount(root, { openSignIn, toast }) {
           <div><span>Base payout address</span><strong class="earn-mono">${esc(shortAddr(state.payoutAddress))}</strong></div>
         </div>
       </div>
-      <p class="earn-body" style="margin-top:20px;">You earn USDC for every completed request on your key. There is no holding period: once ${formatUSD(minWithdrawUSDC(state.payouts))} is available, withdraw from your dashboard and Malibu sends it to your Base address.</p>
+      <p class="earn-body" style="margin-top:20px;">You earn USDC for every completed request on your key. ${esc(holdSentence())}Once ${formatUSD(minWithdrawUSDC(state.payouts))} is available, withdraw from your dashboard and Malibu sends it to your Base address.</p>
       <div class="earn-actions"><button type="button" class="earn-btn" data-action="to-step-7">Watch buyers arrive</button></div>`;
+  }
+
+  // "" when the Gateway does not report a hold (older versions).
+  function holdSentence() {
+    const h = sellerAccountStatus(state.earnings).holdHours;
+    if (h === null) return '';
+    return h === 0 ? 'There is no holding period. ' : `New earnings unlock after a ${h}-hour hold. `;
+  }
+
+  // SPEC-056 R009: fixed copy only; the freeze reason never reaches sellers.
+  function renderFrozenBanner() {
+    return `
+      <div class="earn-error-box earn-frozen" role="alert">
+        <strong>Payouts are paused on your account</strong>
+        <div>Malibu is reviewing your account. Your earnings still count and nothing is lost. Withdrawals stay paused until the review ends.
+          <a href="mailto:${SUPPORT_EMAIL}" style="color:var(--e-w);text-decoration:underline;text-underline-offset:2px;">Contact support</a> to ask for a review.</div>
+      </div>`;
+  }
+
+  // Track, trust level and hold (SPEC-056 R007); hidden on an older Gateway.
+  function renderAccountCard(acct) {
+    if (!acct.track) return '';
+    const hold = holdLabel(acct.holdHours);
+    const mature = acct.nextMatureAt ? unlockTime(acct.nextMatureAt) : '';
+    const cell = (label, value, cls = '') => `<div><span>${label}</span><strong class="${cls}">${value}</strong></div>`;
+    const help = acct.track === 'partner'
+      ? 'Partner sellers have no hold: earnings can be withdrawn as soon as they land.'
+      : 'Open sellers start with a hold on new earnings. It gets shorter as your level goes up after clean days of selling.';
+    return `
+      <div class="earn-sub">
+        <strong>Your seller account</strong>
+        <div class="earn-kv" style="margin-bottom:12px;">
+          ${cell('Track', esc(acct.trackLabel))}
+          ${acct.levelLabel ? cell('Trust level', esc(acct.levelLabel)) : ''}
+          ${hold ? cell('Payout hold', esc(hold)) : ''}
+          ${acct.pendingUSDC > 0 || (acct.holdHours || 0) > 0 ? cell('Pending', formatUSD(acct.pendingUSDC, 4), 'earn-mono') : ''}
+          ${mature ? cell('Next unlock', esc(mature)) : ''}
+          ${acct.voidedUSDC > 0 ? cell('Voided', formatUSD(acct.voidedUSDC, 4), 'earn-mono') : ''}
+        </div>
+        <p class="earn-help" style="margin:0;">${esc(help)}${acct.voidedUSDC > 0 ? ' Voided earnings were removed after a review and cannot be withdrawn.' : ''}</p>
+      </div>`;
   }
 
   function renderOfferRow(o) {
@@ -1426,7 +1715,8 @@ export function mount(root, { openSignIn, toast }) {
       : Number(e.available_usdc || 0) + Number(e.paid_usdc || 0);
     const capText = dailyCapText(e, formatUSD);
     const minW = minWithdrawUSDC(p);
-    const withdrawable = canWithdraw(p);
+    const acct = sellerAccountStatus(e);
+    const withdrawable = canWithdraw(p) && !acct.frozen;
     const header = {
       live: ['seafoam', 'Live · in order book'],
       backing_off: ['coral', 'Backing off'],
@@ -1455,17 +1745,18 @@ export function mount(root, { openSignIn, toast }) {
       <span class="earn-status"><span class="earn-dot ${header[0]}"></span> ${header[1]}</span>
       <div class="earn-live-total earn-mono">${formatUSD(totalEarned, totalEarned >= 1 ? 2 : 4)}</div>
       <p class="earn-body" style="margin-bottom:16px;">Earned so far · <span class="earn-mono">${esc(recentRequestsLabel(e.recent_requests))}</span> recent paid requests · <span class="earn-mono">${esc(capText)}</span></p>
+      ${acct.frozen ? renderFrozenBanner() : ''}
       ${state.earningsNotOpen ? renderNotice('Earnings are not available right now', 'Your balance is safe. This page refreshes every 10 seconds.') : ''}
       ${renderErrorBox(state.authErrorCode, state.authErrorMessage)}
 
       <div class="earn-sub">
         <div class="earn-kv" style="margin-bottom:14px;">${stat('Available', p.available_usdc, 'earn-money')}${stat('In flight', p.in_flight_usdc)}${stat('Paid total', p.paid_usdc)}</div>
-        <p class="earn-help" style="margin:0 0 14px;">No holding period. Withdraw any time once ${formatUSD(minW)} is available; USDC goes to <span class="earn-mono">${esc(shortAddr(state.payoutAddress))}</span> on Base.</p>
+        <p class="earn-help" style="margin:0 0 14px;">${esc(holdSentence())}Withdraw any time once ${formatUSD(minW)} is available; USDC goes to <span class="earn-mono">${esc(shortAddr(state.payoutAddress))}</span> on Base.</p>
         ${state.payoutsNotOpen
           ? renderNotice('Payouts are not switched on yet', 'Your earnings keep accruing and are safe. Withdraw here as soon as payouts open.')
           : `<div class="earn-row">
               <button type="button" class="earn-btn" data-action="withdraw" aria-disabled="${!withdrawable || state.withdrawing}">${state.withdrawing ? 'Sending…' : 'Withdraw USDC'}</button>
-              ${!withdrawable ? `<span class="earn-reason">Withdrawals start at ${formatUSD(minW)} available.</span>` : ''}
+              ${acct.frozen ? '<span class="earn-reason">Withdrawals are paused during the review.</span>' : (!withdrawable ? `<span class="earn-reason">Withdrawals start at ${formatUSD(minW)} available.</span>` : '')}
             </div>`}
         ${state.withdrawErrorCode
           ? renderErrorBox(state.withdrawErrorCode, state.withdrawStatus)
@@ -1481,6 +1772,8 @@ export function mount(root, { openSignIn, toast }) {
             </ul>
           </div>` : ''}
       </div>
+
+      ${renderAccountCard(acct)}
 
       <div class="earn-sub">
         <div class="earn-row" style="justify-content:space-between;margin-bottom:10px;">
@@ -1541,7 +1834,52 @@ export function mount(root, { openSignIn, toast }) {
           ${['signin', 'signed', 'locked', 'expired', 'conflict', 'rejected'].map((m) => b(`data-preview-bind="${m}"`, `Step 4: ${m}`)).join('')}
           ${b('data-preview-req="1"', '+ Paid request')}
           ${b('data-preview-busy="1"', 'Live: 50+ requests, no cap')}
+          ${b('data-preview-signin="modal"', 'Sign-in dialog')}
+          ${b('data-preview-signin="error"', 'Sign-in: wallet error')}
+          ${b('data-preview-signin="wallet"', 'Signed in: wallet')}
+          ${['partner', 'new', 'established', 'trusted', 'frozen', 'voided'].map((m) => b(`data-preview-account="${m}"`, `Account: ${m}`)).join('')}
           ${b('data-preview-celebrate="1"', 'Replay celebration')}
+        </div>
+      </div>`;
+  }
+
+  // Seller sign-in: seller copy only, no buyer privacy-tier text, and
+  // no Sign out button, since the visitor is not signed in.
+  function renderSignInModal() {
+    if (!state.showSignIn) return '';
+    const busy = state.signInStep !== 'idle';
+    const walletLabel = { connecting: 'Open your wallet…', signing: 'Sign the message in your wallet…', minting: 'Signing you in…' }[state.signInStep] || 'Sign in with wallet';
+    const noWallet = !state.previewMode && !window.ethereum;
+    const err = state.signInError;
+    return `
+      <div class="earn-modal-back" data-signin-backdrop>
+        <div class="earn-modal earn-signin" role="dialog" aria-modal="true" aria-labelledby="earn-signin-title" aria-describedby="earn-signin-desc">
+          <h3 id="earn-signin-title" class="earn-signin-title">Sign in to sell</h3>
+          <p id="earn-signin-desc" class="earn-body" style="margin-bottom:18px;">Sellers sign in with the wallet that receives their USDC, or with GitHub.</p>
+          <div class="earn-signin-option">
+            <button type="button" class="earn-btn" data-action="signin-wallet" ${busy ? 'aria-disabled="true"' : ''}>${walletLabel}</button>
+            ${busy ? '<button type="button" class="earn-btn-ghost" data-action="signin-cancel">Cancel</button>' : ''}
+            <p class="earn-help" aria-live="polite">${noWallet
+              ? 'No browser wallet found on this page. Use a browser with Coinbase Wallet or MetaMask, or sign in with GitHub.'
+              : 'Your wallet signs one message to prove you own it. No gas, no transaction. This wallet becomes your payout wallet on Base.'}</p>
+          </div>
+          <div class="earn-signin-or" aria-hidden="true"><span>or</span></div>
+          <div class="earn-signin-option">
+            <button type="button" class="earn-btn-ghost" data-action="signin-github" ${busy ? 'aria-disabled="true"' : ''}>Sign in with GitHub</button>
+            <p class="earn-help">Uses your Malibu Console account. You lock a payout wallet in step 4.</p>
+          </div>
+          ${err ? renderErrorBox(err, errorMessage(err)) : ''}
+          <details class="earn-cli">
+            <summary>CLI or agent: get a seller key with a wallet</summary>
+            <p class="earn-help">No browser needed. Ask for a challenge, sign its <span class="earn-mono">message</span> with <span class="earn-mono">personal_sign</span> (EIP-191), then trade the signature for an <span class="earn-mono">ml_seller_</span> key:</p>
+            <pre class="earn-mono">POST https://api.malibu.tech/v1/seller/auth/challenge
+{"address":"0xYOUR_WALLET"}
+
+POST https://api.malibu.tech/v1/seller/auth/keys
+{"address":"0xYOUR_WALLET","nonce":"NONCE","signature":"0xSIGNATURE"}</pre>
+            <p class="earn-help">Send the returned <span class="earn-mono">api_key</span> as <span class="earn-mono">Authorization: Bearer</span> on <span class="earn-mono">/v1/seller/*</span> only. It cannot call models.</p>
+          </details>
+          <div class="earn-actions" style="margin-top:18px;"><button type="button" class="earn-btn-ghost" data-action="signin-close">Not now</button></div>
         </div>
       </div>`;
   }
@@ -1552,7 +1890,7 @@ export function mount(root, { openSignIn, toast }) {
     if (!target) return '';
     return `
       <div class="earn-modal-back" data-modal-backdrop>
-        <div class="earn-modal" role="dialog" aria-modal="true" aria-labelledby="earn-modal-title">
+        <div class="earn-modal" data-remove-modal role="dialog" aria-modal="true" aria-labelledby="earn-modal-title">
           <h3 id="earn-modal-title" style="margin:0 0 10px;font-size:20px;">Remove this offer?</h3>
           <p class="earn-body" style="margin-bottom:20px;">Removing <span class="earn-mono">${esc(target.model)}</span> stops serving and deletes the offer and its encrypted key. To stop traffic but keep the offer, pause it instead.</p>
           <div class="earn-actions" style="margin-top:0;">
@@ -1571,6 +1909,9 @@ export function mount(root, { openSignIn, toast }) {
     // Carry a typed key across re-renders (late loads, provider switch) in the
     // DOM only; it is never put into state or storage.
     const typedKey = root.querySelector('#earn-api-key')?.value || '';
+    const dialogFocus = document.activeElement?.closest?.('.earn-signin') ? document.activeElement : null;
+    const dialogFocusSel = dialogFocus?.dataset?.action ? `[data-action="${dialogFocus.dataset.action}"]` : (dialogFocus?.tagName === 'SUMMARY' ? 'summary' : '');
+    const cliOpen = Boolean(root.querySelector('.earn-cli')?.open);
     const entering = state.step !== lastStep;
     lastStep = state.step;
     root.innerHTML = `
@@ -1578,14 +1919,26 @@ export function mount(root, { openSignIn, toast }) {
         ${renderPreviewBanner()}
         <div class="earn-layout">
           ${renderRail()}
-          <section class="earn-card${entering ? ' is-entering' : ''}" aria-label="Step ${state.step} of 7">${(RENDERERS[state.step - 1] || renderStep2)()}</section>
+          <section class="earn-card${entering ? ' is-entering' : ''}" aria-label="Step ${state.step} of 7">${renderSessionRow()}${(RENDERERS[state.step - 1] || renderStep2)()}</section>
         </div>
         ${renderPreviewBar()}
         ${renderRemoveModal()}
+        ${renderSignInModal()}
       </div>`;
     const keyInput = root.querySelector('#earn-api-key');
     if (keyInput && typedKey && !keyInput.disabled) keyInput.value = typedKey;
-    root.querySelector('.earn-modal .earn-btn-ghost')?.focus();
+    root.querySelector('[data-remove-modal] .earn-btn-ghost')?.focus();
+    // Each render rebuilds the dialog: keep focus on the action in progress.
+    const signIn = root.querySelector('.earn-signin');
+    if (signIn) {
+      if (cliOpen) signIn.querySelector('.earn-cli')?.setAttribute('open', '');
+      const busy = state.signInStep !== 'idle';
+      const kept = dialogFocusSel && !(busy && dialogFocusSel.includes('signin-')) ? signIn.querySelector(dialogFocusSel) : null;
+      const target = kept && kept.getAttribute('aria-disabled') !== 'true'
+        ? kept
+        : signIn.querySelector(busy ? '[data-action="signin-cancel"]' : '[data-action="signin-wallet"]');
+      (target || signIn.querySelector('button'))?.focus();
+    }
   }
 
   function updateTimerDOM() {
@@ -1642,8 +1995,45 @@ export function mount(root, { openSignIn, toast }) {
     state.offers = models.map((m, i) => ({ id: `off_preview_${i + 1}`, provider_id: state.selectedProviderId, model: m, key_last4: '3f9a', status: OFFER_STATUS.ACTIVE, healthy: true }));
   }
 
+  // Seller account states from the earnings response (SPEC-056 R007, R009).
+  const PREVIEW_ACCOUNTS = {
+    partner: { track: 'partner', trust_level: null, hold_window_hours: 0, pending_usdc: 0 },
+    new: { track: 'open', trust_level: 'new', hold_window_hours: 72, pending_usdc: 2.4135, next_mature_at_utc: new Date(Date.now() + 41 * 3600e3).toISOString() },
+    established: { track: 'open', trust_level: 'established', hold_window_hours: 24, pending_usdc: 0.8812, next_mature_at_utc: new Date(Date.now() + 9 * 3600e3).toISOString() },
+    trusted: { track: 'open', trust_level: 'trusted', hold_window_hours: 0, pending_usdc: 0 },
+    frozen: { track: 'open', trust_level: 'new', hold_window_hours: 72, pending_usdc: 2.4135, frozen: true, frozen_code: 'seller_frozen' },
+    voided: { track: 'open', trust_level: 'new', hold_window_hours: 72, pending_usdc: 0.5, voided_usdc: 3.25 },
+  };
+
   function previewClick(e) {
     if (e.target.closest('[data-preview-celebrate]')) { celebrate(); return true; }
+    const signin = e.target.closest('[data-preview-signin]');
+    if (signin) {
+      const mode = signin.dataset.previewSignin;
+      endSellerSession();
+      Object.assign(state, { previewMode: true, showSignIn: false, signInStep: 'idle', signInError: '' });
+      if (mode === 'wallet') {
+        state.previewWallet = PREVIEW_ADDR;
+        finishSignIn(PREVIEW_ADDR, true);
+        return true;
+      }
+      Object.assign(state, { showSignIn: true, signInError: mode === 'error' ? 'wallet_signature_rejected' : '' });
+      render();
+      return true;
+    }
+    const account = e.target.closest('[data-preview-account]');
+    if (account) {
+      Object.assign(state, { step: 7, previewMode: true, payoutLocked: true, signedIn: true });
+      for (let i = 1; i < 7; i++) markStepDone(i);
+      if (!isValidEvmAddress(state.payoutAddress)) state.payoutAddress = PREVIEW_ADDR;
+      ensurePreviewOffers();
+      const base = { ...state.earnings, frozen: false, frozen_code: null, voided_usdc: 0, next_mature_at_utc: null };
+      state.earnings = { ...base, ...PREVIEW_ACCOUNTS[account.dataset.previewAccount] };
+      if (!state.earnings.total_earned_usdc) Object.assign(state.earnings, { total_earned_usdc: 6.1442, available_usdc: 3.7307 });
+      state.payouts.available_usdc = state.earnings.available_usdc;
+      render();
+      return true;
+    }
     const stepBtn = e.target.closest('[data-preview-step]');
     if (stepBtn) {
       const target = Number(stepBtn.dataset.previewStep);
@@ -1788,23 +2178,39 @@ export function mount(root, { openSignIn, toast }) {
     if (localPreviewAvailable && previewClick(e)) return;
 
     if (e.target.matches('[data-modal-backdrop]')) { Object.assign(state, { showRemoveModal: false, removeTargetId: '' }); render(); return; }
+    if (e.target.matches('[data-signin-backdrop]')) { closeSellerSignIn(); return; }
 
     const actionEl = e.target.closest('[data-action]');
     if (!actionEl || actionEl.getAttribute('aria-disabled') === 'true') return;
     const action = actionEl.dataset.action;
 
-    if (action === 'signin') {
+    if (action === 'signin' || action === 'signin-again') {
+      openSellerSignIn(action);
+    } else if (action === 'signin-close') {
+      closeSellerSignIn();
+    } else if (action === 'signin-cancel') {
+      signInAttempt += 1;
+      Object.assign(state, { signInStep: 'idle' });
+      render();
+    } else if (action === 'signin-wallet') {
+      await walletSignIn();
+    } else if (action === 'signin-github') {
       trackEvent('earn_signin');
       if (state.previewMode) {
-        state.signedIn = true;
-        startedAt = Date.now();
+        Object.assign(state, { showSignIn: false, signedIn: true });
+        startTimer();
         markStepDone(1);
         state.step = 2;
         render();
         return;
       }
-      if (openSignIn) openSignIn();
-      else startGitHubSignIn();
+      startGitHubSignIn();
+    } else if (action === 'seller-signout') {
+      endSellerSession();
+      setAuthError('', '');
+      toast?.('Signed out of selling on this tab.');
+      render();
+      root.querySelector('[data-action="signin"]')?.focus();
     } else if (action === 'retry-rate-card') {
       state.rateCardState = 'loading';
       render();
@@ -1946,6 +2352,19 @@ export function mount(root, { openSignIn, toast }) {
   };
 
   const onKeyDown = (e) => {
+    if (state.showSignIn) {
+      if (e.key === 'Escape') { e.preventDefault(); closeSellerSignIn(); return; }
+      if (e.key === 'Tab') {
+        // Keep Tab inside the dialog.
+        const items = [...root.querySelectorAll('.earn-signin button, .earn-signin summary, .earn-signin a[href]')];
+        if (items.length === 0) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      }
+      return;
+    }
     if (e.key === 'Escape' && state.showRemoveModal) {
       Object.assign(state, { showRemoveModal: false, removeTargetId: '' });
       render();
