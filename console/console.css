@@ -2022,7 +2022,7 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   filter: brightness(1.06);
 }
 
-/* Console Models Live vs All priced catalog scope toggle */
+/* Console segmented scope toggle (used by Image Studio mode switch) */
 .scope-toggle {
   display: inline-flex;
   align-items: center;
@@ -2053,12 +2053,6 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   background: #0C3A45;
   color: #FAFBFF;
   box-shadow: inset 0 0 0 1px rgba(75, 187, 208, 0.38);
-}
-.c-badge-off {
-  margin-left: 7px;
-  background: rgba(250, 251, 255, 0.07);
-  border: 1px solid rgba(250, 251, 255, 0.18);
-  color: rgba(250, 251, 255, 0.58);
 }
 
 /* Console Chat live capability pills */

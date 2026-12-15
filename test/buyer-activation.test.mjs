@@ -186,7 +186,7 @@ test('buildLiveModelsList drives Console Models default Live view from GET /v1/m
   assert.deepEqual(malformedList[0].aliases, ['valid-alias']);
 });
 
-test('touched Console activation files have zero em/en dashes, zero Wholesale Pass copy, and wire Live toggle + synced agent docs', async () => {
+test('touched Console activation files have zero em/en dashes, zero Wholesale Pass copy, and show live-only models + synced agent docs', async () => {
   const [snippetsSrc, keysSrc, agentDocsSrc, modelsSrc, helpersSrc] = await Promise.all([
     readFile(new URL('../console/keys-snippets.mjs', import.meta.url), 'utf8'),
     readFile(new URL('../console/views/keys.js', import.meta.url), 'utf8'),
@@ -209,8 +209,10 @@ test('touched Console activation files have zero em/en dashes, zero Wholesale Pa
 
   assert.match(keysSrc, /mountAgentSnippetsPanel/);
   assert.match(agentDocsSrc, /mountAgentSnippetsPanel/);
-  assert.match(modelsSrc, /let catalogScope = 'live'/);
-  assert.match(modelsSrc, /All priced catalog/);
+  assert.match(modelsSrc, /buildLiveModelsList/);
+  assert.doesNotMatch(modelsSrc, /All priced catalog/);
+  assert.doesNotMatch(modelsSrc, /data-scope=/);
+  assert.doesNotMatch(modelsSrc, /Full Catalog/);
 });
 
 test('first-call quickstart and key smoke test use a free Apple Silicon pool model', async () => {

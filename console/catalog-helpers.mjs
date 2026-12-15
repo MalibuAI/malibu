@@ -205,7 +205,7 @@ export function mediaModelsAuthHeaders(key) {
 }
 
 /**
- * Builds the default "Live" Console Models list directly from GET /v1/models
+ * Builds the Console Models live list directly from GET /v1/models
  * (every live callable model, never placing offline rows ahead of live models),
  * enriched with pricing and pool metadata from the priced catalog.
  */
