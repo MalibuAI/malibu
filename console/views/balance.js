@@ -861,13 +861,12 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     const { badgeText, badgeClass, ctaLabel, ctaDisabled } = resolveUnlimitedCardView(u, { planInFlight });
     const stateBadge = `<span class="badge ${badgeClass}">${esc(badgeText)}</span>`;
 
-    const totalTokens = u.promptTokens + u.completionTokens;
     const usageHtml = u.active ? `
       <div class="unlimited-status-grid">
         <div><span>Paid through</span><strong>${esc(u.paidThroughDate || u.periodEndDate || 'Active')}</strong></div>
         <div><span>Concurrent slots</span><strong>${esc(u.maxConcurrentSlots)} coding agents</strong></div>
-        <div><span>Requests / tokens</span><strong>${esc(u.requests.toLocaleString())} · ${esc(formatTokenCount(totalTokens))}</strong></div>
-        <div><span>Fair-use allowance</span><strong>${esc(u.fairUsePct)}% of ${esc(formatTokenCount(u.fairUseLimit))} equiv.</strong></div>
+        <div><span>Tokens used</span><strong>${esc(formatTokenCount(u.totalTokens))}${u.cachedPromptTokens > 0 ? ` (${esc(u.cacheHitPct)}% cached)` : ` · ${esc(u.requests.toLocaleString())} req`}</strong></div>
+        <div><span>30d allowance</span><strong>${esc(u.fairUsePct)}% used (${esc(formatTokenCount(u.fairUseUnits))} / ${esc(formatTokenCount(u.fairUseLimit))} eq.)</strong></div>
       </div>
       ${u.fairUseExceeded
         ? '<p class="hint" style="margin:8px 0 0;color:#FFC629;">Fair-use allowance reached for this period. Covered requests continue at standard PAYG rates until your next period.</p>'
@@ -883,7 +882,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
               <strong>${esc(UNLIMITED_PLAN.name)}</strong>
               ${stateBadge}
             </div>
-            <p class="pass-unlimited-sub">Unlimited <strong>${esc(UNLIMITED_PLAN.modelName)}</strong> (standard speed, <code>${esc(u.model)}</code>) across <strong>${esc(u.maxConcurrentSlots)} concurrent coding-agent slots</strong>. Includes ${esc(formatTokenCount(u.fairUseLimit))} output-equivalent fair-use units/${esc(u.durationDays)}d (0.025x cached input, 0.125x uncached input, 1x output, ~1.2B to 2.8B+ coding tokens; excess bills at standard PAYG); same API key as your PAYG and 1M/day free models.</p>
+            <p class="pass-unlimited-sub">Flat-rate <strong>${esc(UNLIMITED_PLAN.modelName)} (1017)</strong> (<code>${esc(u.model)}</code>, ~200 to 245 tok/s typical) across <strong>${esc(u.maxConcurrentSlots)} concurrent coding-agent slots</strong> with zero 5-hour or weekly caps. Includes ${esc(formatTokenCount(u.fairUseLimit))} output-equivalent units/${esc(u.durationDays)}d (0.025x cached input, 0.125x uncached input, 1x output, roughly 4.5B to 6.8B+ coding tokens at 95% to 97% cache hit, up to 10B cached; excess bills at standard PAYG); same API key as your PAYG and 1M/day free models.</p>
           </div>
           <div class="pass-unlimited-action">
             <div class="pass-unlimited-price">${esc(formatPlanPrice(u.priceUsd))}<span> / ${esc(u.durationDays)}d</span></div>

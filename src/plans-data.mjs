@@ -17,7 +17,7 @@ export const UNLIMITED_PLAN = Object.freeze({
   autoRenew: false,
   betaCap: 50,
   fairUseUnitsPerPeriod: 250_000_000,
-  summary: 'Flat-rate $25 monthly subscription fee for unlimited DeepSeek V4.1 Flash coding-agent calls across 2 concurrent slots. Consumed on activation (does not stay as credits), manual renewal, and stackable with Deposit Plans.',
+  summary: 'Flat-rate $25/30d subscription fee for DeepSeek V4.1 Flash (1017) coding-agent calls across 2 concurrent slots with zero 5-hour or weekly lockouts (250M output-equivalent units/30d, roughly 4.5B to 6.8B+ coding tokens at 95% to 97% cache hit, up to 10B cached). Consumed on activation (does not stay as credits), manual renewal, and stackable with Deposit Plans.',
 });
 
 export const WHOLESALE_TIERS = Object.freeze([

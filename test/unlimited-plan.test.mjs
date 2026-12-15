@@ -209,6 +209,42 @@ test('formatPlanSubscribeError maps Unlimited and Deposit error codes cleanly', 
 });
 
 test('plans/index.html, docs, and console expose Unlimited Plan accurately without em dashes or forbidden terms', () => {
+  const apiSrc = readFileSync(join(process.cwd(), 'console/api.js'), 'utf8');
+  const fmtMatch = apiSrc.match(/export function formatTokenCount\(n\)\s*\{[\s\S]*?\n\}/);
+  assert.ok(fmtMatch, 'formatTokenCount must exist in console/api.js');
+  const formatTokenCount = new Function(`${fmtMatch[0].replace(/^export /, '')}\nreturn formatTokenCount;`)();
+  assert.equal(formatTokenCount(1_818_000_000), '1.82B');
+  assert.equal(formatTokenCount(2_000_000_000), '2B');
+  assert.equal(formatTokenCount(250_000_000), '250M');
+
+  const highVolume = parseUnlimitedPlanSummary(
+    {
+      unlimited: {
+        active: true,
+        prompt_tokens: 1_800_000_000,
+        cached_prompt_tokens: 1_746_000_000,
+        completion_tokens: 18_000_000,
+        fair_use_units: 70_000_000,
+        fair_use_units_per_period: 250_000_000,
+      },
+    },
+    { unlimited: { sales_enabled: true, sold_out: false } },
+  );
+  assert.equal(highVolume.totalTokens, 1_818_000_000);
+  assert.equal(highVolume.cacheHitPct, 97);
+
+  const clampedCache = parseUnlimitedPlanSummary({
+    unlimited: {
+      active: true,
+      prompt_tokens: 100,
+      cached_prompt_tokens: 500,
+      completion_tokens: 25,
+    },
+  });
+  assert.equal(clampedCache.cachedPromptTokens, 100);
+  assert.equal(clampedCache.cacheHitPct, 100);
+  assert.equal(clampedCache.totalTokens, 125);
+
   const html = readFileSync(join(process.cwd(), 'plans/index.html'), 'utf8');
   const guide = readFileSync(join(process.cwd(), 'docs/guides/freebuff-freemilk.mdx'), 'utf8');
   const billingDoc = readFileSync(join(process.cwd(), 'docs/network/metering-and-billing.mdx'), 'utf8');
@@ -219,6 +255,7 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
   assert.ok(html.includes('$25'));
   assert.ok(html.includes('2 in-flight agent slots'));
   assert.ok(html.includes('X-Wait-For-Slot: false'));
+  assert.ok(html.includes('~200 to 245 tok/s'));
   for (const [label, text] of [
     ['plans/index.html', html],
     ['docs/guides/freebuff-freemilk.mdx', guide],
@@ -227,7 +264,18 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
   ]) {
     assert.ok(text.includes('0.025x'), `${label} must document 0.025x cached input weight`);
     assert.ok(text.includes('0.125x'), `${label} must document 0.125x uncached input weight`);
+    assert.ok(text.includes('4.5B to 6.8B+'), `${label} must display updated 95%-97% coding token range`);
+    assert.ok(text.includes('1017'), `${label} must specify DeepSeek V4.1 Flash 1017 version`);
+    assert.equal(text.includes('1.2B to 2.8B+'), false, `${label} must not retain old 1.2B to 2.8B+ range`);
   }
+  assert.ok(UNLIMITED_PLAN.summary.includes('4.5B to 6.8B+'));
+  assert.ok(UNLIMITED_PLAN.summary.includes('1017'));
+  assert.equal(UNLIMITED_PLAN.summary.includes('1.2B to 2.8B+'), false);
+
+  const unlimitedSection = html.slice(html.indexOf('id="unlimited"'), html.indexOf('id="rate-card"'));
+  assert.equal(unlimitedSection.includes('—'), false, 'Unlimited section must not contain em dashes');
+  assert.ok(balanceJs.includes('u.totalTokens'));
+  assert.ok(balanceJs.includes('u.cacheHitPct'));
 
   const vercel = JSON.parse(readFileSync(join(process.cwd(), 'vercel.json'), 'utf8'));
   assert.ok(

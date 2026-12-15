@@ -1209,6 +1209,7 @@ export async function* chatStream({
 export function formatTokenCount(n) {
   const num = Number(n);
   if (!Number.isFinite(num)) return '—';
+  if (num >= 1e9) return (num / 1e9).toFixed(2).replace(/\.?0+$/, '') + 'B';
   if (num >= 1e6) return (num / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
   if (num >= 1e4) return Math.round(num).toLocaleString();
   if (num >= 1000) return (num / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
