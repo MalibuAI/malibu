@@ -80,6 +80,19 @@ Trimmed response showing the schema. Call the endpoint for the current live set.
 
 For the distinction between hardware-attested Confidential TEE routes and community Apple Silicon pool routes, see [Uncensored router & TEE](/network/router-and-tee) and [Security & trust model](/network/security).
 
+## Reasoning aliases
+
+Default `GET /v1/models` responses keep `data` unchanged in length and attach `capabilities.reasoning_aliases` on reasoning-capable models, mapping each supported effort (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`) to its callable suffixed ID (for example `glm-5.3-flash-uncensored-high`).
+
+Clients and IDEs that populate model dropdowns directly from `/v1/models` can pass `?include_reasoning_aliases=true`:
+
+```bash
+curl -s -H "Authorization: Bearer $MALIBU_API_KEY" \
+  "https://api.malibu.tech/v1/models?include_reasoning_aliases=true" | jq .
+```
+
+When `include_reasoning_aliases=true` is set, the response appends one entry per supported reasoning level (`id`, `alias_of`, and `default_reasoning_effort`). Exact model IDs and aliases are never overwritten by generated suffix entries.
+
 ## Media models
 
 Image and video generation models are listed in the same `data` array when they are enabled, so a chat client should filter on `modality`. They carry no token limits:

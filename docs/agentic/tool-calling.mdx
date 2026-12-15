@@ -172,3 +172,11 @@ Sizes are UTF-8 bytes of the unescaped string value. A value exactly at the cap 
 ## Buyer-side validation
 
 Emitted `tool_calls[]` reflect model output, not provider-verified intent. Validate every call before you run it. See [Buyer-side validation](/agentic/buyer-side-validation).
+
+## Custom tools (`type: "custom"`)
+
+BYOK IDEs such as Cursor send OpenAI-style `type: "custom"` tools (including `apply_patch`) on `/v1/chat/completions`.
+
+* Routes with native custom-tool support (`capabilities.custom_tools: true`) forward `type: "custom"` definitions directly.
+* Routed models with `capabilities.tools: true` and `capabilities.custom_tools: false` emulate declared custom tools as function tools accepting one string argument `input`, forward any grammar definition in the function description, map matching `tool_choice` (`{"type": "custom", ...}`) and assistant custom tool history, and rewrite returned tool calls back to `type: "custom"` in both non-streaming JSON and SSE deltas.
+* Duplicate or cross-type tool name collisions return `400 invalid_tools` or `400 invalid_tool_choice`. Models without tool support reject custom tools with `400 unsupported_tool_type`.

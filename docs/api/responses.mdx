@@ -60,11 +60,12 @@ Response shape. This one is a live 23 Sep 2026 response to the prompt `Say hi`, 
 
 | Field | Translation |
 | --- | --- |
-| `model` | Required unless `models` is provided. Same IDs as [`/v1/models`](/api/models). |
+| `model` | Required unless `models` is provided. Same IDs as [`/v1/models`](/api/models), including `-<effort>` reasoning aliases (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`). Conflicting `reasoning.effort` returns `400 invalid_request`. |
 | `models` | Optional ordered fallback array of 1 to 5 model IDs evaluated pre-stream before headers flush or charges commit. Pair with the `X-Malibu-Sort` header (`latency`, `throughput`, `price`, `privacy`) just like `/v1/chat/completions`. |
 | `input` | Required. A string, or a list of message items plus `function_call` / `function_call_output` items. |
 | `instructions` | Becomes a leading `system` message. |
 | `max_output_tokens` | Becomes `max_tokens`. The same 4,096 cap applies. |
+| `reasoning` | Optional `{"effort": "<level>"}` object for reasoning-capable models (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, or `max`). |
 | `stream` | Emits Responses SSE events: `response.created`, `response.output_text.delta`, `response.function_call_arguments.delta`, `response.completed`, and so on. |
 | `tools` | Function tools are passed through. `namespace` tools are flattened into functions. Hosted tools that cannot run on a provider are dropped. |
 | `tool_choice` | Only `auto` takes effect. `required` and a named function tool are accepted but treated as `auto` (not forced). `none` returns `400 unsupported_tool_choice`; omit `tools` instead. |
