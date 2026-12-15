@@ -68,6 +68,32 @@ test('sanitized fallback catalog and browser module contain zero internal terms 
   assert.equal(result.rows.every((row) => row.canIRunQuantization === undefined), true);
   assert.ok(result.rows.some((row) => row.uncensored && row.buildLabel === 'Uncensored'));
   assert.ok(result.rows.some((row) => !row.uncensored && row.buildLabel === 'Stock'));
+  assert.equal(HOST_CATALOG.rows.find((row) => row.key === 'google-gemma-4-26b-a4b-it')?.benchTps, 12.5);
+  assert.equal(HOST_CATALOG.rows.find((row) => row.key === 'qwen3-8b')?.benchTps, 23.9);
+
+  const parsedBench = parseCatalogSnapshot({
+    version: 'bench-parse-check',
+    rows: {
+      'google-gemma-4-26b-a4b-it': {
+        runtime_status: 'recommendable',
+        min_ram_gb: 28,
+        min_bandwidth_tier: 'C',
+        model_id: 'mlx-community/gemma-4-26b-a4b-it-4bit',
+        bench_gate: { provenance: { hardware: 'M5 32GB' } },
+        notes: 'published 2026-07-07 P1: P1-01 bench M5 32GB 12.5 tok/s sustained.',
+      },
+      'qwen3-8b': {
+        runtime_status: 'recommendable',
+        min_ram_gb: 12,
+        min_bandwidth_tier: 'C',
+        model_id: 'mlx-community/Qwen3-8B-4bit',
+        bench_gate: { provenance: { hardware: 'M5 32GB' } },
+        notes: 'published 2026-07-07 P2-02: P2-02 bench M5 32GB 23.9 tok/s sustained.',
+      },
+    },
+  });
+  assert.equal(parsedBench.rows.find((row) => row.key === 'google-gemma-4-26b-a4b-it')?.benchTps, 12.5);
+  assert.equal(parsedBench.rows.find((row) => row.key === 'qwen3-8b')?.benchTps, 23.9);
 });
 
 test('verifyCatalogSignatureAndDigest and loadLiveHostCatalog enforce Ed25519 signature and SHA-256 digest', async () => {

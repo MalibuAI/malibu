@@ -45,7 +45,7 @@
       "model_sha256": "b245e39f1476907653e3fe1897bba36b0e2a90c471828a9e13b5fdf3e1b6db01",
       "runtime_status": "recommendable",
       "provenance_source": "measured_single_host",
-      "bench_tps": 2.5,
+      "bench_tps": 12.5,
       "bench_chip": "Apple M5"
     },
     "meta-llama/llama-3.1-8b-instruct": {
@@ -214,7 +214,7 @@
       "model_sha256": "1f591f9c4fb38d05ea2d879d89a6eeab485c23a04eb75e3e0a289db9d95ec877",
       "runtime_status": "recommendable",
       "provenance_source": "measured_single_host",
-      "bench_tps": 3.9,
+      "bench_tps": 23.9,
       "bench_chip": "Apple M5"
     },
     "qwen3-coder-30b-a3b-instruct": {

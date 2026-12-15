@@ -141,8 +141,8 @@ function extractBenchDecodeTps(row) {
     const high = Number(rangeMatch[2]);
     if (Number.isFinite(low) && Number.isFinite(high)) return Math.round(((low + high) / 2) * 10) / 10;
   }
-  const singleMatch = notes.match(/(?:decode|bench[^.\n]*|~)\s*(\d+(?:\.\d+)?)\s*tok\/s/i)
-    || notes.match(/(\d+(?:\.\d+)?)\s*tok\/s\s+(?:sustained|measured|at\s+\d+K|on\s+one\s+row)/i);
+  const singleMatch = notes.match(/(?:decode|bench[^.\n]*?\s|~)(?<![\d.])(\d+(?:\.\d+)?)\s*tok\/s/i)
+    || notes.match(/(?<![\d.])(\d+(?:\.\d+)?)\s*tok\/s\s+(?:sustained|measured|at\s+\d+K|on\s+one\s+row)/i);
   if (singleMatch) {
     const n = Number(singleMatch[1]);
     if (Number.isFinite(n) && n > 0 && n <= 1000) return n;
