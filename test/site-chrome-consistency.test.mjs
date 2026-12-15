@@ -32,6 +32,7 @@ const PUBLIC_PAGES = [
   'vs/character-ai-api/index.html',
   'privacy/index.html',
   'terms/index.html',
+  'trust/index.html',
 ];
 
 const TELEGRAM_URL = 'https://t.me/+r3xhuwhFO-00Yjdk';
@@ -62,6 +63,7 @@ const EXPECTED_FOOTER_HREFS = [
   TELEGRAM_URL,
   'https://github.com/MalibuAI/malibu',
   'mailto:team@malibu.tech',
+  '/trust/',
   '/privacy/',
   '/terms/',
 ];
@@ -72,7 +74,7 @@ function extractLinks(fragment) {
   );
 }
 
-test('all 26 public HTML pages share canonical 5-link floating pill nav and Pacific Night footer', () => {
+test('all 27 public HTML pages share canonical 5-link floating pill nav and Pacific Night footer', () => {
   for (const rel of PUBLIC_PAGES) {
     const html = readFileSync(resolve(ROOT, rel), 'utf8');
 
@@ -100,9 +102,11 @@ test('all 26 public HTML pages share canonical 5-link floating pill nav and Paci
   }
 });
 
-test('verify/index.html contains zero inline style attributes for strict CSP compatibility', () => {
-  const verifyHtml = readFileSync(resolve(ROOT, 'verify/index.html'), 'utf8');
-  assert.equal(verifyHtml.match(/\sstyle="/), null, 'verify/index.html must not contain inline style= attributes');
+test('verify/index.html and trust/index.html contain zero inline style attributes for strict CSP compatibility', () => {
+  for (const rel of ['verify/index.html', 'trust/index.html']) {
+    const html = readFileSync(resolve(ROOT, rel), 'utf8');
+    assert.equal(html.match(/\sstyle="/), null, `${rel} must not contain inline style= attributes`);
+  }
 });
 
 test('affiliate hero grid constrains column width on narrow viewports', () => {

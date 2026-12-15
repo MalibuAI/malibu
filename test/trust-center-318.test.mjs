@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import test from 'node:test';
+
+const ROOT = resolve(process.cwd());
+
+test('#318 /trust/ security center is truthful, CSP-clean, wired into build/vercel/sitemap, and matches DPA/SECURITY.md', () => {
+  const trustHtml = readFileSync(resolve(ROOT, 'trust/index.html'), 'utf8');
+  assert.equal(trustHtml.match(/\sstyle="/), null, 'trust/index.html must not contain inline style=');
+  assert.equal(trustHtml.match(/<script(?![^>]*\bsrc=)[^>]*>/), null, 'trust/index.html must not contain inline script');
+
+  assert.ok(trustHtml.includes('/verify/#live-heading'));
+  assert.ok(trustHtml.includes('/verify/#models'));
+  assert.ok(trustHtml.includes('npx @malibu-ai/sdk verify'));
+  assert.ok(trustHtml.includes('/trust/malibu-dpa-template.md'));
+  assert.ok(trustHtml.includes('MalibuAI/malibu-core/blob/main/SECURITY.md'));
+  assert.ok(trustHtml.includes('Self-Attested by Malibu, Not a Third-Party Audit'));
+  assert.ok(trustHtml.includes('No SOC 2 Type I or Type II attestation report is completed today.'));
+  assert.ok(trustHtml.includes('No third-party penetration test attestation or report is published today.'));
+  assert.ok(trustHtml.includes('No HIPAA Business Associate Agreement (BAA)'));
+  assert.ok(trustHtml.includes('No SAML or OIDC Enterprise SSO'));
+
+  assert.equal(existsSync(resolve(ROOT, 'public/trust/malibu-dpa-template.md')), true);
+
+  const viteCfg = readFileSync(resolve(ROOT, 'vite.config.js'), 'utf8');
+  assert.ok(viteCfg.includes("trust: resolve(__dirname, 'trust/index.html')"));
+
+  const vercelCfg = JSON.parse(readFileSync(resolve(ROOT, 'vercel.json'), 'utf8'));
+  const trustHeaderRule = vercelCfg.headers.find((h) => h.source === '/trust/');
+  assert.ok(trustHeaderRule);
+  const cspHeader = trustHeaderRule.headers.find((h) => h.key === 'Content-Security-Policy')?.value || '';
+  for (const directive of [
+    "default-src 'none'",
+    "script-src 'self'",
+    "style-src 'self' https://fonts.googleapis.com",
+    "font-src https://fonts.gstatic.com",
+    "connect-src 'self'",
+    "img-src 'self'",
+    "media-src 'none'",
+    "manifest-src 'none'",
+    "worker-src 'none'",
+  ]) {
+    assert.ok(cspHeader.includes(directive), `/trust/ CSP missing ${directive}`);
+  }
+  const conflictingGlobalCsp = vercelCfg.headers.filter((h) => {
+    if (h.source === '/trust' || h.source === '/trust/') return false;
+    const hasCsp = h.headers?.some((x) => x.key === 'Content-Security-Policy');
+    return hasCsp && !h.source.startsWith('/j') && !h.source.startsWith('/verify');
+  });
+  assert.deepEqual(conflictingGlobalCsp, [], 'Global CSP rule must not conflict with /trust/');
+  assert.equal(trustHtml.match(/<(form|video|audio)\b/i), null);
+  assert.equal(trustHtml.match(/<link[^>]+rel=["']manifest["']/i), null);
+
+  const sitemapSrc = readFileSync(resolve(ROOT, 'scripts/build-sitemaps.mjs'), 'utf8');
+  assert.ok(sitemapSrc.includes("'/trust/'"));
+});

@@ -217,7 +217,7 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   assert.match(modelsHtml, /data-dir-filter="discounted"/);
   assert.match(modelsHtml, /value="discount-desc"/);
   assert.match(modelsHtml, />vs Reference</);
-  assert.match(modelsHtml, /Card \(Soon\)/);
+  assert.match(modelsHtml, /Card \(Stripe\)/);
   assert.doesNotMatch(modelsHtml, /Local Mac App &amp; Node|Download Malibu for Mac|Smallest Mac memory/);
 
   // Header column counts on / and /models/ match emitted renderHomeModelRows / renderPricingTable row cells.

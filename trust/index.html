@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#143A45" />
+  <meta name="description" content="Malibu Trust Center: live Intel TDX attestation, RFC 9458 EHBP key binding, Ed25519 KBF model-integrity receipts, execution boundaries, GDPR/PDPA DPA template, and CAIQ-Lite self-assessment." />
+  <meta name="robots" content="index,follow" />
+  <link rel="canonical" href="https://malibu.tech/trust/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Malibu" />
+  <meta property="og:url" content="https://malibu.tech/trust/" />
+  <meta property="og:title" content="Malibu Trust Center · Cryptographic Attestation &amp; Security" />
+  <meta property="og:description" content="Verify Intel TDX enclave proofs, execution boundaries across TEE vs routed pools, GDPR/PDPA DPA template, and truthful CAIQ-Lite self-assessment." />
+  <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@malibuonbase" />
+  <meta name="twitter:title" content="Malibu Trust Center" />
+  <meta name="twitter:description" content="Cryptographic attestation, execution boundaries, GDPR/PDPA DPA, and B2B security procurement facts for Malibu." />
+  <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+  <title>Malibu · Trust Center &amp; Security</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" href="/favicon.png" type="image/png" sizes="512x512" />
+  <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+  <link rel="apple-touch-icon" href="/favicon-192.png" />
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/styles.css" />
+  <link rel="stylesheet" href="/src/trust.css" />
+</head>
+<body class="trust-body page-has-atmosphere has-news-banner">
+
+<a href="#main-content" class="skip-link">Skip to content</a>
+
+<!--news-banner-->
+<div class="news-banner" role="region" aria-label="Site announcements" data-news-banner data-news-id="deepseek-v41-flash-plans-2026-12-09">
+  <a class="news-banner-link" data-news-link href="/plans/">
+    <span class="news-banner-badge" data-news-badge>PRICING</span>
+    <span class="news-banner-text" data-news-text>DeepSeek V4.1 Flash at $0.014/$0.105 per 1M (up to 95% off DeepSeek $0.30/$1.20 API, 24/7) on Malibu Plans: deposit $19, keep 100% as credits</span>
+    <svg class="news-banner-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.25 2.5 L7.75 6 L4.25 9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+  <div class="news-banner-controls">
+    <button type="button" class="news-banner-next" data-news-next aria-label="Next announcement">›</button>
+    <button type="button" class="news-banner-close" data-news-close aria-label="Dismiss announcement">×</button>
+  </div>
+</div>
+<!--/news-banner-->
+
+<nav data-nav-pill aria-label="Primary navigation">
+  <a href="/" class="brand-lockup" aria-label="Malibu home">
+    <span class="brand-mark-circle">
+      <img src="/logo-mark.png" width="28" height="28" alt="" aria-hidden="true" />
+    </span>
+    <span class="brand-wordmark">Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span></span>
+  </a>
+  <button type="button" data-nav-toggle aria-expanded="false" aria-controls="site-nav-menu" aria-label="Menu" class="nav-toggle">
+    <svg width="18" height="14" viewBox="0 0 18 14" fill="none" aria-hidden="true"><path d="M1 1 H17 M1 7 H17 M1 13 H17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+  </button>
+  <div data-nav-menu id="site-nav-menu" class="nav-menu">
+    <div class="nav-links">
+      <a href="/models/">Models</a>
+      <a href="/plans/">Plans</a>
+      <a href="/affiliate/">Affiliate</a>
+      <a href="/network/">Network</a>
+      <a href="https://malibu.tech/docs">Docs</a>
+    </div>
+    <a href="/console/keys/" class="nav-cta">
+      Get API key
+      <svg width="11" height="8" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>
+  </div>
+</nav>
+
+<div class="page-hero-atmosphere" aria-hidden="true">
+  <div class="page-hero-media">
+    <picture>
+      <source srcset="/images/brand/hero-malibu-bay.avif" type="image/avif" />
+      <source srcset="/images/brand/hero-malibu-bay.webp" type="image/webp" />
+      <img src="/images/brand/hero-malibu-bay.png" alt="" />
+    </picture>
+  </div>
+  <div class="page-hero-scrim"></div>
+  <div class="section-grain"></div>
+</div>
+
+<main id="main-content" class="trust-shell">
+<div class="trust-kicker">Trust &amp; Security Procurement Hub</div>
+<h1 class="trust-title">Verifiable enclave proofs and honest execution boundaries.</h1>
+<p class="trust-lead">Security architecture, live cryptographic verification, data retention rules, and procurement documents for B2B teams, API gateways, and security researchers evaluating Malibu.</p>
+<div class="trust-hero-actions">
+<a href="/verify/" class="home-btn home-btn-primary">Verify live enclave</a>
+<a href="/trust/malibu-dpa-template.md" download class="home-btn home-btn-ghost">Download DPA template (.md)</a>
+<button type="button" class="home-btn home-btn-ghost" data-print-trust>Print / Save PDF</button>
+</div>
+<section class="trust-card" id="proofs" aria-labelledby="proofs-heading">
+<div class="trust-card-head"><h2 id="proofs-heading">1. Live cryptographic verification</h2><span class="trust-badge is-live">Live on api.malibu.tech</span></div>
+<p class="trust-summary">Malibu publishes live Intel TDX quotes, RTMR0-3 event logs, RFC 9458 EHBP key bindings, Confined ZDR proofs, and Ed25519 KBF model-integrity receipts that any buyer can check independently.</p>
+<div class="trust-grid-3">
+<article class="trust-tile"><h3>Intel TDX + EHBP Attestation</h3><p>Browser Intel TDX DCAP v4/v5 verification replaying dstack RTMR0-3 logs and checking <code>compose_hash</code> / <code>MRCONFIGID</code> against <code>MalibuAI/malibu-core</code> with RAM-only RFC 9458 HPKE keys.</p><a href="/verify/#live-heading" class="trust-tile-link">Inspect live TDX quote →</a></article>
+<article class="trust-tile"><h3>Ed25519 KBF Model Receipts</h3><p>Cryptographic Knowledge-Behavior Fingerprinting (KBF) receipts verifying model routes serve the weights advertised on their label rather than silent downgrades.</p><a href="/verify/#models" class="trust-tile-link">Check KBF receipts →</a></article>
+<article class="trust-tile"><h3>Confined ZDR &amp; State Model</h3><p>Default-deny seccomp-bpf confinement, read-only rootfs, zero logging guards, post-request Go <code>clear(buf)</code> RAM zeroization, and CI-verified BFS invariant proofs.</p><a href="https://malibu.tech/docs/network/confined-zdr" class="trust-tile-link">Read Confined ZDR spec →</a></article>
+</div>
+<div class="trust-code-box"><code>npx @malibu-ai/sdk verify</code><button type="button" class="trust-btn" data-copy-text="npx @malibu-ai/sdk verify">Copy command</button></div>
+</section>
+<section class="trust-card" id="boundaries" aria-labelledby="boundaries-heading">
+<div class="trust-card-head"><h2 id="boundaries-heading">2. Execution-boundary matrix</h2><span class="trust-badge is-live">Synced with /privacy/ &amp; /verify/</span></div>
+<p class="trust-summary">Security guarantees depend on route class. Malibu labels boundaries per model in <a href="/models/">/models/</a> and <code>GET /v1/models</code>.</p>
+<div class="trust-table-wrap"><table class="trust-table"><thead><tr><th scope="col">Route Class</th><th scope="col">Hardware Enclave</th><th scope="col">Prompt Retention &amp; Cache</th><th scope="col">Transport / Verification</th></tr></thead><tbody>
+<tr><td><strong>Confidential TEE Routes</strong><br /><code>*-tee</code> SKUs (e.g. <code>deepseek-v4.1-flash-uncensored-tee</code>)</td><td>Intel TDX gateway enclave + NVIDIA Confidential Compute TEE where specified</td><td>Strict ZDR: no DB prompt storage, no community Mac cache, RAM buffers cleared</td><td>TLS + RFC 9458 EHBP; live TDX DCAP quote and log on <a href="/verify/">/verify/</a></td></tr>
+<tr><td><strong>Routed Open-Weight &amp; Frontier Pools</strong><br />Router SKUs without <code>-tee</code></td><td>Gateway inside Intel TDX; inference endpoint outside enclave over TLS</td><td>Zero DB prompt storage; external inference host not covered by TDX quote</td><td>TLS egress from enclave; Ed25519 KBF receipts on <a href="/verify/#models">/verify/#models</a></td></tr>
+<tr><td><strong>Community Apple Silicon Pool</strong><br />1M/day free-tier eligible models</td><td>No hardware enclave (admitted Mac host memory)</td><td>Operator Mac may cache encrypted prompt state up to 12h unless blind beta used</td><td>TLS in transit; opt-in <code>operator_constrained_beta_v1</code> blinds gateway</td></tr>
+<tr><td><strong>Local Chat (Malibu Mac App)</strong><br />macOS offline inference</td><td>Stays on your own Mac</td><td>Nothing leaves your device or touches Malibu infrastructure</td><td>Zero network calls</td></tr>
+</tbody></table></div>
+<div class="trust-callout trust-callout--neutral"><strong>Explicit technical caveats (live today):</strong> Intel PCS TCB level and PCK revocation checking is marked <code>tcb_status: not_evaluated</code> in the verifier today, and gateway billing/API-key metadata lives in KMS-encrypted <code>gateway.db</code> on the enclave disk (no prompts stored). Non-<code>-tee</code> external inference hosts are configured via encrypted env vars and are not covered by the gateway TDX quote.</div>
+</section>
+<section class="trust-card" id="workloads" aria-labelledby="workloads-heading">
+<div class="trust-card-head"><h2 id="workloads-heading">3. B2B &amp; research workloads</h2></div>
+<p class="trust-summary">Built for engineering, security, and data teams hitting false-positive safety refusals or strict procurement checks on standard APIs.</p>
+<div class="trust-grid-3">
+<article class="trust-tile"><h3>Security Research &amp; Authorized Red Teaming</h3><p>Run exploit triage, PoC analysis, malware inspection, and firewall audits without refusal loops using abliterated weights and Confidential TEE routes.</p></article>
+<article class="trust-tile"><h3>Synthetic Eval &amp; Safety Datasets</h3><p>Generate adversarial test suites, boundary evaluations, and benchmark data with model identity checked by KBF receipts.</p></article>
+<article class="trust-tile"><h3>High-Volume Coding Agents &amp; Gateways</h3><p>Drop-in OpenAI and Anthropic Messages endpoints for Claude Code, Codex, Cursor, OpenCode, and multi-tenant routers with prompt-cache discounts.</p></article>
+</div>
+</section>
+<section class="trust-card" id="artifacts" aria-labelledby="artifacts-heading">
+<div class="trust-card-head"><h2 id="artifacts-heading">4. Procurement artifacts &amp; compliance posture</h2><span class="trust-badge is-self">Truthful disclosure</span></div>
+<div class="trust-grid-2">
+<article class="trust-tile"><h3>GDPR &amp; Singapore PDPA DPA Template</h3><p>Standard Controller-to-Processor DPA incorporating GDPR SCCs and Singapore PDPA protections, aligned with our <a href="/privacy/">Privacy Policy</a>.</p><a href="/trust/malibu-dpa-template.md" download class="trust-tile-link">Download DPA template (.md) →</a></article>
+<article class="trust-tile"><h3>Vulnerability Disclosure &amp; Security Contact</h3><p>Report vulnerabilities privately via GitHub Advisories (<a href="https://github.com/MalibuAI/malibu-core/blob/main/SECURITY.md" target="_blank" rel="noopener">MalibuAI/malibu-core SECURITY.md</a>) or <a href="mailto:team@malibu.tech">team@malibu.tech</a> (no standalone PGP key published here yet).</p><a href="https://github.com/MalibuAI/malibu-core/security/advisories/new" target="_blank" rel="noopener" class="trust-tile-link">Open private advisory →</a></article>
+<article class="trust-tile"><h3>Data Retention &amp; Subprocessor Summary</h3><p>Zero prompt storage in DBs and zero training on customer data. Request logs retain ~14 days, service logs ~5 weeks, and billing hashes stay for settlement. See <a href="/privacy/">Privacy Policy §07–08</a>.</p><a href="/privacy/" class="trust-tile-link">Read full Privacy Policy →</a></article>
+<article class="trust-tile"><h3>Enterprise USD Invoicing &amp; Volume</h3><p>Need USD invoicing, higher throughput, or dedicated clusters? Email <a href="mailto:team@malibu.tech">team@malibu.tech</a>, or fund plans immediately via card checkout, Base USDC, or Tron TRC-20 USDT (no KYC).</p><a href="mailto:team@malibu.tech?subject=Enterprise%20Volume%20%26%20USD%20Invoicing" class="trust-tile-link">Contact team@malibu.tech →</a></article>
+</div>
+<details class="trust-details"><summary>CAIQ-Lite Self-Assessment (Self-Attested by Malibu, Not a Third-Party Audit)</summary><div class="trust-details-body">
+<p class="trust-summary">Self-attested by Malibu engineering for vendor questionnaires; not an external audit report.</p>
+<div class="trust-table-wrap"><table class="trust-table"><thead><tr><th scope="col">Control Area</th><th scope="col">Malibu Posture</th><th scope="col">Evidence / Verification</th></tr></thead><tbody>
+<tr><td><strong>Encryption in Transit &amp; Body</strong></td><td>TLS 1.2/1.3 across all endpoints; optional RFC 9458 HPKE bound to Intel TDX quote on <code>api.malibu.tech</code>.</td><td><a href="/verify/">/verify/</a> &amp; <code>/.well-known/hpke-keys</code></td></tr>
+<tr><td><strong>Enclave Memory &amp; Confinement</strong></td><td>Intel TDX memory encryption, default-deny seccomp-bpf, read-only rootfs, cap-drop ALL, post-request Go RAM zeroization.</td><td><a href="https://malibu.tech/docs/network/confined-zdr">Confined ZDR spec</a></td></tr>
+<tr><td><strong>Prompt Logging &amp; Training</strong></td><td>CI-guarded zero-prompt logging on gateway/coordinator/tee-router; prompts/completions never stored in DBs or used for training.</td><td><a href="/privacy/">Privacy Policy §05 &amp; §08</a></td></tr>
+<tr><td><strong>Model Integrity Verification</strong></td><td>Ed25519 KBF receipts published per model route.</td><td><a href="/verify/#models">/verify/#models</a></td></tr>
+<tr><td><strong>Access &amp; Credential Hygiene</strong></td><td>Scoped <code>mp_*</code> keys hashed at rest, per-key spend caps, GitHub OAuth or wallet auth, instant revocation.</td><td><a href="/console/keys/">Console API Keys</a></td></tr>
+<tr><td><strong>Vulnerability Management</strong></td><td>Private intake via GitHub Security Advisories; fixes ship against latest release.</td><td><a href="https://github.com/MalibuAI/malibu-core/blob/main/SECURITY.md" target="_blank" rel="noopener">SECURITY.md</a></td></tr>
+</tbody></table></div>
+</div></details>
+<div class="trust-callout trust-callout--spaced"><strong>What Malibu does NOT currently offer (do not assume in procurement reviews):</strong>
+<ul class="trust-list">
+<li>No SOC 2 Type I or Type II attestation report is completed today.</li>
+<li>No third-party penetration test attestation or report is published today.</li>
+<li>No HIPAA Business Associate Agreement (BAA): per <a href="/privacy/">Privacy Policy §04</a>, Malibu does not collect health data and must not be used for PHI.</li>
+<li>No SAML or OIDC Enterprise SSO (Console uses GitHub OAuth, Solana/EVM wallets, or API keys).</li>
+</ul></div>
+</section>
+</main>
+
+<footer data-screen-label="Footer" class="site-footer">
+  <picture>
+    <source srcset="/images/brand/footer-pacific-night.avif" type="image/avif" />
+    <source srcset="/images/brand/footer-pacific-night.webp" type="image/webp" />
+    <img aria-hidden="true" src="/images/brand/footer-pacific-night.png" alt="" class="site-footer-media" />
+  </picture>
+  <div aria-hidden="true" class="site-footer-scrim"></div>
+  <div class="site-footer-inner">
+    <div class="site-footer-mark-wrap">
+      <div class="site-footer-mark">
+        Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span>
+      </div>
+    </div>
+    <div class="site-footer-grid">
+      <div>
+        <div class="site-footer-col-title">Product</div>
+        <div class="site-footer-links">
+          <a href="/models/">Models</a>
+          <a href="/plans/">Plans</a>
+          <a href="/verify/">Verify</a>
+          <a href="/console/">Console &amp; Chat</a>
+          <a href="/console/keys/">API Keys</a>
+          <a href="/host/">Host a Mac</a>
+          <a href="/network/">Network</a>
+          <a href="/affiliate/">Affiliate Program</a>
+        </div>
+      </div>
+      <div class="site-footer-col-group">
+        <div>
+          <div class="site-footer-col-title">Learn</div>
+          <div class="site-footer-links">
+          <a href="https://malibu.tech/docs">Docs</a>
+          <a href="https://malibu.tech/docs/network/router-and-tee">Router &amp; TEE</a>
+          <a href="https://malibu.tech/docs/litepaper">Litepaper</a>
+          <a href="/blog/">Blog</a>
+          <a href="/vs/">Compare</a>
+          </div>
+        </div>
+        <div>
+          <div class="site-footer-col-title">Social</div>
+          <div class="site-footer-links">
+            <a href="https://x.com/malibuonbase" target="_blank" rel="me noopener" class="site-footer-social-x">
+              <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231L18.244 2.25zm-1.161 17.52h1.833L7.084 4.126H5.117l11.966 15.644z"/></svg>
+              <span>@malibuonbase</span>
+            </a>
+            <a href="https://t.me/+r3xhuwhFO-00Yjdk" target="_blank" rel="noopener noreferrer">Telegram</a>
+            <a href="https://github.com/MalibuAI/malibu" target="_blank" rel="noopener">GitHub</a>
+            <a href="mailto:team@malibu.tech">Contact</a>
+          </div>
+        </div>
+        <div>
+          <div class="site-footer-col-title">Legal</div>
+          <div class="site-footer-links">
+          <a href="/trust/" aria-current="page">Trust Center</a>
+          <a href="/privacy/">Privacy Policy</a>
+          <a href="/terms/">Terms of Service</a>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="site-footer-bottom">
+      <div>© 2026 Malibu. All rights reserved.</div>
+      <div>Built on the coast</div>
+    </div>
+  </div>
+</footer>
+
+<script type="module" src="/src/nav.js"></script>
+<script type="module" src="/src/trust.mjs"></script>
+</body>
+</html>

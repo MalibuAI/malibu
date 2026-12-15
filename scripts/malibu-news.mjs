@@ -50,6 +50,7 @@ export const PUBLIC_HTML_PAGES = Object.freeze([
   'vs/venice/index.html',
   'privacy/index.html',
   'terms/index.html',
+  'trust/index.html',
 ]);
 
 export function slugifyId(title, date) {
