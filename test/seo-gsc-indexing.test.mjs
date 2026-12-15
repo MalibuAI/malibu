@@ -5,9 +5,14 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { patchExportedDocsSeo } from '../scripts/build-docs.mjs';
-import { renderModelPageHtml } from '../scripts/build-seo-models.mjs';
+import {
+  renderLlmsFullTxt,
+  renderModelMarkdown,
+  renderModelPageHtml,
+  selectSeoModels,
+} from '../scripts/build-seo-models.mjs';
 import { buildSitemapSets } from '../scripts/build-sitemaps.mjs';
-import { extractXmlLocs, fetchSitemapUrls } from '../scripts/submit-indexnow.mjs';
+import { extractXmlLocs, fetchSitemapUrls, runSubmitIndexNow } from '../scripts/submit-indexnow.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
 
@@ -189,4 +194,136 @@ test('submit-indexnow extractXmlLocs and fetchSitemapUrls expand sitemap indexes
   });
   assert.deepEqual(fetched, ['https://malibu.tech/sitemap.xml', 'https://malibu.tech/sitemap-core.xml']);
   assert.deepEqual(urls, ['https://malibu.tech/', 'https://malibu.tech/models/']);
+});
+
+test('selectSeoModels, renderModelPageHtml, renderModelMarkdown, and renderLlmsFullTxt support media studio models', () => {
+  const shellHtml = readFileSync(join(ROOT, 'models', 'detail', 'index.html'), 'utf8');
+  const sampleMediaCatalog = [
+    {
+      id: 'gpt-image-2',
+      name: 'GPT Image 2',
+      kind: 'stock',
+      source: 'router',
+      modality: 'image',
+      mediaStudio: true,
+      status: 'live',
+      capabilities: ['image'],
+      summary: 'Image generation from a text prompt.',
+      mediaCaps: {
+        image_generation: true,
+        edits: false,
+        max_images: 4,
+        qualities: ['low', 'medium', 'high'],
+        sizes: ['1024x1024', '1536x1024', '1024x1536'],
+      },
+      mediaPrice: { unit: 'image', from: 0.02, uniform: false },
+      mediaPricing: {
+        unit: 'image',
+        per_image_usd: 0.02,
+        per_image_usd_by_size: {
+          '1024x1024': { low: 0.02, medium: 0.06, high: 0.19 },
+        },
+      },
+    },
+    {
+      id: 'kling-3',
+      name: 'Kling 3',
+      kind: 'stock',
+      source: 'router',
+      modality: 'video',
+      mediaStudio: true,
+      status: 'live',
+      capabilities: ['video'],
+      summary: 'Video generation from a text prompt or start frame image.',
+      mediaCaps: {
+        video_generation: true,
+        input_reference: true,
+        seconds: [5, 10],
+        sizes: ['1280x720'],
+      },
+      mediaPrice: { unit: 'second', from: 0.08, uniform: true },
+      mediaPricing: {
+        unit: 'second',
+        per_second_usd: 0.08,
+        usd_by_resolution_seconds: {
+          '1280x720': { '5': 0.4, '10': 0.8 },
+        },
+      },
+    },
+    {
+      id: 'offline-media',
+      name: 'Offline Media',
+      kind: 'stock',
+      source: 'router',
+      modality: 'image',
+      mediaStudio: true,
+      status: 'off',
+      capabilities: ['image'],
+      summary: 'Offline media model.',
+    },
+  ];
+
+  const selected = selectSeoModels(sampleMediaCatalog);
+  assert.deepEqual(
+    selected.map((m) => ({ slug: m.slug, noindex: m.noindex })),
+    [
+      { slug: 'gpt-image-2', noindex: false },
+      { slug: 'kling-3', noindex: false },
+      { slug: 'offline-media', noindex: true },
+    ],
+  );
+
+  const imageHtml = renderModelPageHtml(shellHtml, selected[0], selected);
+  assert.match(imageHtml, /<title>GPT Image 2 · Image API &amp; Pricing · Malibu<\/title>/);
+  assert.match(imageHtml, /<link rel="canonical" href="https:\/\/malibu\.tech\/models\/gpt-image-2\/" \/>/);
+  assert.match(imageHtml, /<link rel="alternate" type="text\/markdown" href="https:\/\/malibu\.tech\/models\/gpt-image-2\.md" \/>/);
+  assert.match(imageHtml, /\/docs\/api\/images/);
+  assert.match(imageHtml, /Exact prices/);
+  assert.match(imageHtml, /\$0\.02/);
+  assert.match(imageHtml, /"@type": "FAQPage"/);
+  const imageBody = imageHtml.split('<div data-model-detail-root')[1]?.split('</main>')[0] || '';
+  assert.doesNotMatch(imageBody, /per 1M|tokens|\u2014|Wholesale Pass|streamvc|MacProvider/i);
+
+  const videoHtml = renderModelPageHtml(shellHtml, selected[1], selected);
+  assert.match(videoHtml, /<title>Kling 3 · Video API &amp; Pricing · Malibu<\/title>/);
+  assert.match(videoHtml, /\/docs\/api\/videos/);
+  assert.match(videoHtml, /\$0\.40/);
+  assert.match(videoHtml, /\$0\.80/);
+  const videoBody = videoHtml.split('<div data-model-detail-root')[1]?.split('</main>')[0] || '';
+  assert.doesNotMatch(videoBody, /per 1M|tokens|\u2014|Wholesale Pass|streamvc/i);
+
+  const offlineHtml = renderModelPageHtml(shellHtml, selected[2], selected);
+  assert.match(offlineHtml, /<meta name="robots" content="noindex, follow" \/>/);
+
+  const videoMd = renderModelMarkdown(selected[1], '2026-12-15T00:00:00.000Z');
+  assert.match(videoMd, /title: "Kling 3 - Video API & Pricing"/);
+  assert.match(videoMd, /canonical: https:\/\/malibu\.tech\/models\/kling-3\//);
+  assert.match(videoMd, /## Exact prices/);
+  assert.doesNotMatch(videoMd, /Input per 1M|\u2014|Wholesale Pass/i);
+
+  const llms = renderLlmsFullTxt(selected, '2026-12-15T00:00:00.000Z');
+  assert.ok(Buffer.byteLength(llms, 'utf8') < 100 * 1024);
+  assert.match(llms, /\| GPT Image 2 \| `gpt-image-2` \| Image \| Image API \| From \$0\.02 \/ image \|/);
+  assert.match(llms, /\| Kling 3 \| `kling-3` \| Video \| Video API \| \$0\.08 \/ s \|/);
+  assert.doesNotMatch(llms, /offline-media/);
+});
+
+test('trust and verify pages omit section-grain for strict img-src CSP and indexnow workflow is configured', async () => {
+  for (const page of ['trust', 'verify']) {
+    const html = readFileSync(join(ROOT, page, 'index.html'), 'utf8');
+    assert.doesNotMatch(html, /section-grain/, `${page}/index.html must not embed data-URI grain overlay under img-src 'self'`);
+  }
+
+  const wf = readFileSync(join(ROOT, '.github', 'workflows', 'indexnow.yml'), 'utf8');
+  assert.match(wf, /contents:\s*read/);
+  assert.match(wf, /node scripts\/submit-indexnow\.mjs --from-sitemap/);
+
+  await assert.rejects(
+    () => runSubmitIndexNow({
+      fromSitemap: true,
+      sitemapIndexUrl: 'https://malibu.tech/sitemap.xml',
+      fetchImpl: async () => ({ ok: true, status: 200, text: async () => '<urlset></urlset>' }),
+    }),
+    /No same-host URLs resolved/,
+  );
 });

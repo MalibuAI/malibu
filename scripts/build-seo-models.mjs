@@ -17,6 +17,8 @@ import {
   escapeHtml,
   formatPlanPillHtml,
   macFitLabel,
+  mediaPriceText,
+  mediaSnippets,
   modelFamilyBadge,
   modelPageHref,
   modelPageSlug,
@@ -31,6 +33,7 @@ import {
 import { WHOLESALE_MODELS, WHOLESALE_TIERS } from '../src/plans-data.mjs';
 import {
   formatContextWindow,
+  formatMediaUsd,
   normalizeReasoningEfforts,
 } from '../console/catalog-helpers.mjs';
 import { loadLiveData } from './prerender-live.mjs';
@@ -93,14 +96,15 @@ function renderPriceValue(current, original, extra = '') {
 }
 
 function poolLabelFor(item) {
+  if (item.mediaStudio) return item.modality === 'video' ? 'Video API' : 'Image API';
   if (item.source === 'apple_silicon') return 'Apple Silicon MLX';
   return item.tee ? 'NVIDIA TEE' : 'Malibu Router';
 }
 
 function statusLabelFor(item) {
   if (item.status === 'live') return 'Live now';
-  if (item.status === 'busy') return 'Slots busy';
-  return 'Listed API rate';
+  if (item.status === 'busy') return item.mediaStudio ? 'Busy' : 'Slots busy';
+  return item.mediaStudio ? 'Not live right now' : 'Listed API rate';
 }
 
 function planMatchFor(item) {
@@ -119,9 +123,6 @@ export function selectSeoModels(catalog) {
   const out = [];
   for (const item of Array.isArray(catalog) ? catalog : []) {
     if (!item || !item.id || item.id === 'default') continue;
-    // Media studio models have no per-token copy to prerender; their
-    // /models/<slug>/ page renders client-side from the detail shell.
-    if (item.mediaStudio) continue;
     if (SEO_EXCLUDED_MODEL_RE.test(item.id) || SEO_EXCLUDED_MODEL_RE.test(item.name || '')) continue;
     const slug = modelPageSlug(item.id);
     if (!slug || slug === 'detail' || seenSlugs.has(slug)) continue;
@@ -152,7 +153,68 @@ function formatPlanTierSavingsCell(tierIn, tierOut, payg, cmp, showRef = false) 
     : '<span class="pricing-price-muted">-</span>';
 }
 
+function collectMediaPriceRows(item) {
+  const pricing = item.mediaPricing || {};
+  const isVideo = item.modality === 'video';
+  const table = isVideo
+    ? (pricing.usd_by_resolution_seconds && typeof pricing.usd_by_resolution_seconds === 'object' ? pricing.usd_by_resolution_seconds : {})
+    : (pricing.per_image_usd_by_size && typeof pricing.per_image_usd_by_size === 'object' ? pricing.per_image_usd_by_size : {});
+  const rows = [];
+  for (const [size, nested] of Object.entries(table)) {
+    for (const [variant, val] of Object.entries(nested || {})) {
+      const n = Number(val);
+      if (Number.isFinite(n) && n > 0) {
+        rows.push({ size, variant: isVideo ? `${variant} s` : variant, price: formatMediaUsd(n) });
+      }
+    }
+  }
+  return rows;
+}
+
+function buildMediaFaqs(item) {
+  const caps = item.mediaCaps || {};
+  const isVideo = item.modality === 'video';
+  const priceLabel = mediaPriceText(item.mediaPrice);
+  const sizes = Array.isArray(caps.sizes) && caps.sizes.length ? caps.sizes.join(', ') : (isVideo ? '1280x720' : '1024x1024');
+  const rows = collectMediaPriceRows(item);
+  const priceBreakdown = rows.length
+    ? ` Exact prices: ${rows.slice(0, 6).map((r) => `${r.size} (${r.variant}) ${r.price}`).join(', ')}.`
+    : '';
+  const refundRule = isVideo
+    ? 'Video jobs are charged only when generation completes.'
+    : 'Failed or timed-out image jobs refund in full.';
+
+  const endpoint = isVideo
+    ? `${API_BASE_URL}/videos`
+    : (caps.edits === true ? `${API_BASE_URL}/images/edits` : `${API_BASE_URL}/images/generations`);
+  const docsPath = `${SITE}/docs/api/${isVideo ? 'videos' : 'images'}`;
+
+  const capsSummary = isVideo
+    ? `Supported sizes: ${sizes}. Durations: ${(Array.isArray(caps.seconds) && caps.seconds.length ? caps.seconds.map((n) => `${n} s`).join(', ') : '5 s, 10 s')}. ${caps.input_reference === true ? 'Accepts a start frame image via input_reference.' : 'Supports text prompt input.'}`
+    : `Supported sizes: ${sizes}. Qualities: ${(Array.isArray(caps.qualities) && caps.qualities.length ? caps.qualities.join(', ') : 'standard')}. Up to ${Number(caps.max_images) || 1} image${Number(caps.max_images) === 1 ? '' : 's'} per request${caps.edits === true ? ' with image editing support' : ''}.`;
+
+  return [
+    {
+      q: `How much does ${item.name} cost on Malibu?`,
+      a: `${item.name} bills ${priceLabel}.${priceBreakdown} ${refundRule}`.trim(),
+    },
+    {
+      q: `How do I call ${item.name} from the Malibu API?`,
+      a: `Send a request to POST ${endpoint} with Authorization: Bearer mp_... and model set to "${item.id}". Full request schema and SDK examples are in ${docsPath}.`,
+    },
+    {
+      q: `What sizes and options does ${item.name} support?`,
+      a: capsSummary,
+    },
+    {
+      q: `How do I pay for ${item.name} or test it in the browser?`,
+      a: `Fund prepaid USD credits with Base USDC (zero gas via EIP-3009), Stripe, or x402 pay-per-request, or run prompts interactively at ${SITE}${consoleTryHref(item)}.`,
+    },
+  ];
+}
+
 export function buildModelFaqs(item) {
+  if (item?.mediaStudio) return buildMediaFaqs(item);
   const ctxTokens = item.liveCaps?.contextLength || item.maxContextTokens || 0;
   const ctxLabel = ctxTokens ? formatContextWindow(ctxTokens) : 'standard model context';
   const inPrice = item.price?.prompt || 'published rate-card pricing';
@@ -197,6 +259,24 @@ export function buildModelFaqs(item) {
 }
 
 function buildDescription(item) {
+  if (item?.mediaStudio) {
+    const isVideo = item.modality === 'video';
+    const priceLabel = mediaPriceText(item.mediaPrice);
+    const sizes = Array.isArray(item.mediaCaps?.sizes) && item.mediaCaps.sizes.length
+      ? item.mediaCaps.sizes.join(', ')
+      : '';
+    const detail = isVideo
+      ? (Array.isArray(item.mediaCaps?.seconds) && item.mediaCaps.seconds.length
+        ? item.mediaCaps.seconds.map((n) => `${n}s`).join('/')
+        : '')
+      : (Array.isArray(item.mediaCaps?.qualities) && item.mediaCaps.qualities.length
+        ? item.mediaCaps.qualities.join('/')
+        : '');
+    const specText = [sizes, detail].filter(Boolean).join(', ');
+    const full = `${item.name} (${item.id}): ${isVideo ? 'video' : 'image'} generation API on Malibu. ${priceLabel}${specText ? ` (${specText})` : ''}. OpenAI-compatible at api.malibu.tech/v1.`;
+    if (full.length <= 165) return full;
+    return `${item.name} (${item.id}): ${isVideo ? 'video' : 'image'} API on Malibu. ${priceLabel}. OpenAI-compatible at api.malibu.tech/v1.`;
+  }
   const ctxTokens = item.liveCaps?.contextLength || item.maxContextTokens || 0;
   const ctxText = ctxTokens ? `${formatContextWindow(ctxTokens)} context, ` : '';
   const priceText = item.price?.prompt && item.price?.completion
@@ -207,7 +287,127 @@ function buildDescription(item) {
   return `${item.name} (${item.id}): ${kindText}${teeText} on Malibu. ${priceText}, ${ctxText}OpenAI-compatible API at api.malibu.tech/v1.`;
 }
 
+function renderMediaBodyHtml(item, allItems) {
+  const badge = modelFamilyBadge(item);
+  const caps = item.mediaCaps || {};
+  const isVideo = item.modality === 'video';
+  const live = item.status !== 'off';
+  const snips = mediaSnippets(item);
+  const priceRows = collectMediaPriceRows(item);
+  const faqs = buildModelFaqs(item);
+  const list = (arr) => (Array.isArray(arr) && arr.length ? arr.join(', ') : '-');
+  const related = allItems.filter((it) => it.mediaStudio && it.id !== item.id && !it.noindex && it.modality === item.modality);
+  const statusLabel = statusLabelFor(item);
+
+  return `
+    <section class="model-detail-hero">
+      <div class="model-detail-hero-top">
+        <div class="model-detail-title-wrap">
+          <span class="pricing-monogram pricing-monogram--lg" data-family="${escapeHtml(badge.family)}" aria-hidden="true">${escapeHtml(badge.letter)}</span>
+          <div style="min-width:0;">
+            <div class="model-detail-badges">
+              <span class="payg-pill ${item.status === 'live' ? 'payg-pill--live' : ''}">${item.status === 'live' ? '<span class="payg-dot"></span>' : ''}${escapeHtml(statusLabel)}</span>
+              <span class="payg-pill">${isVideo ? 'Video' : 'Image'}</span>
+            </div>
+            <h1>${escapeHtml(item.name)}</h1>
+            <button type="button" class="pricing-id-copy" data-copy-text="${escapeHtml(item.id)}" aria-label="Copy model ID ${escapeHtml(item.id)}" title="Click to copy model ID">
+              <code class="pricing-id-code" style="color:#FFC629;font-size:13px;">${escapeHtml(item.id)}</code>${copyIconSvg()}<span class="pricing-copied-tag" data-copy-label>Copy model ID</span>
+            </button>
+            <div class="model-detail-caps-bar" aria-label="Model capabilities">${renderPublicCapabilityBadgesHtml(item, { detailed: true })}</div>
+          </div>
+        </div>
+      </div>
+
+      <p class="model-detail-summary">${escapeHtml(item.summary || '')}</p>
+
+      <div class="model-detail-actions">
+        ${live ? `<a class="home-btn home-btn-primary" href="${escapeHtml(consoleTryHref(item))}">Try in Console →</a>` : ''}
+        <a class="home-btn ${live ? 'home-btn-ghost' : 'home-btn-primary'}" href="/console/keys/">Get API key →</a>
+        <a class="home-btn home-btn-ghost" href="/docs/api/${isVideo ? 'videos' : 'images'}">API docs →</a>
+      </div>
+    </section>
+
+    <section class="model-detail-stats" aria-label="Media pricing and specifications">
+      <div class="model-detail-stat">
+        <div class="model-detail-stat-lbl">${isVideo ? 'Price / second' : 'Price / image'}</div>
+        <div class="model-detail-stat-val">${escapeHtml(item.mediaPrice ? mediaPriceText(item.mediaPrice) : '-')}</div>
+        <div class="model-detail-stat-sub">${isVideo ? 'Charged only when the job completes' : 'Failed or timed-out jobs refund in full'}</div>
+      </div>
+      <div class="model-detail-stat">
+        <div class="model-detail-stat-lbl">Sizes</div>
+        <div class="model-detail-stat-val" style="font-size:16px;">${escapeHtml(list(caps.sizes))}</div>
+        <div class="model-detail-stat-sub">First listed is the default</div>
+      </div>
+      <div class="model-detail-stat">
+        <div class="model-detail-stat-lbl">${isVideo ? 'Durations' : 'Qualities'}</div>
+        <div class="model-detail-stat-val" style="font-size:16px;">${escapeHtml(isVideo ? list((caps.seconds || []).map((n) => `${n} s`)) : list(caps.qualities))}</div>
+        <div class="model-detail-stat-sub">${isVideo
+          ? escapeHtml(caps.input_reference === true ? 'Accepts a start frame image' : 'Text prompt only')
+          : escapeHtml(`Up to ${Number(caps.max_images) || 1} image${Number(caps.max_images) === 1 ? '' : 's'} per request${caps.edits === true ? ' · accepts edits' : ''}`)}</div>
+      </div>
+    </section>
+
+    ${priceRows.length ? `
+    <section class="model-detail-section" aria-label="Exact prices">
+      <h2>Exact prices</h2>
+      <div class="pricing-table-wrap">
+        <table class="pricing-table">
+          <thead><tr><th scope="col">Size</th><th scope="col">${isVideo ? 'Duration' : 'Quality'}</th><th scope="col" class="pricing-th-num">${isVideo ? 'Price per job' : 'Price per image'}</th></tr></thead>
+          <tbody>${priceRows.map((r) => `<tr><td>${escapeHtml(r.size)}</td><td>${escapeHtml(r.variant)}</td><td class="pricing-cell-num">${escapeHtml(r.price)}</td></tr>`).join('')}</tbody>
+        </table>
+      </div>
+    </section>` : ''}
+
+    <section class="model-detail-section" aria-label="API call">
+      <h2>Call it from the API</h2>
+      <p class="hint" style="margin:0;">OpenAI-compatible endpoint at <code>${escapeHtml(API_BASE_URL)}</code>. Pass your Malibu key via <code>Authorization: Bearer ...</code>.</p>
+      <div class="model-detail-code-tabs">
+        <div class="est-cache-pills" role="group" aria-label="Snippet language">
+          <button type="button" data-snip-tab="curl" aria-pressed="true">curl</button>
+          <button type="button" data-snip-tab="python" aria-pressed="false">Python</button>
+          <button type="button" data-snip-tab="typescript" aria-pressed="false">TypeScript</button>
+        </div>
+        <button type="button" class="copy-id-btn" data-copy-snippet><span data-copy-label>Copy snippet</span></button>
+      </div>
+      <pre class="dev-code" data-snip-panel="curl"><code>${escapeHtml(snips.curl)}</code></pre>
+      <pre class="dev-code" data-snip-panel="python" hidden><code>${escapeHtml(snips.python)}</code></pre>
+      <pre class="dev-code" data-snip-panel="typescript" hidden><code>${escapeHtml(snips.typescript)}</code></pre>
+    </section>
+
+    <section class="model-detail-section" aria-label="Frequently asked questions">
+      <h2>Frequently asked questions</h2>
+      <dl class="model-detail-prov-dl">
+        ${faqs.map((f) => `<dt>${escapeHtml(f.q)}</dt><dd>${escapeHtml(f.a)}</dd>`).join('')}
+      </dl>
+    </section>
+
+    ${related.length ? `
+    <section class="model-detail-section" aria-label="Other ${isVideo ? 'video' : 'image'} models">
+      <div class="models-results-row" style="margin-bottom:12px;">
+        <h2 style="margin:0;">Other ${isVideo ? 'video' : 'image'} models</h2>
+        <a href="/models/" style="color:#FFC629;font-size:13.5px;">Full pricing directory →</a>
+      </div>
+      <div class="pricing-table-wrap">
+        <table class="pricing-table">
+          <thead><tr><th scope="col">Model</th><th scope="col" class="pricing-th-num">Price</th><th scope="col" class="pricing-th-action"><span class="sr-only">Details</span></th></tr></thead>
+          <tbody>
+            ${related.map((r) => {
+              const rHref = modelPageHref(r);
+              return `<tr class="pricing-row" data-model-href="${escapeHtml(rHref)}">
+                <td class="pricing-cell-model"><a class="pricing-row-link" href="${escapeHtml(rHref)}">${escapeHtml(r.name)}</a> <code class="pricing-id-code" style="font-size:11.5px;color:rgba(250,251,255,0.52);">${escapeHtml(r.id)}</code></td>
+                <td class="pricing-cell-num">${escapeHtml(r.status === 'off' ? '-' : mediaPriceText(r.mediaPrice))}</td>
+                <td class="pricing-cell-action"><a class="pricing-row-chevron" href="${escapeHtml(rHref)}" aria-label="View ${escapeHtml(r.name)}">›</a></td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    </section>` : ''}
+  `;
+}
+
 function renderModelBodyHtml(item, allItems) {
+  if (item?.mediaStudio) return renderMediaBodyHtml(item, allItems);
   const badge = modelFamilyBadge(item);
   const isTextModel = (item.modality || 'text') === 'text';
   const consoleHref = consoleTryHref(item);
@@ -414,7 +614,10 @@ function renderModelBodyHtml(item, allItems) {
  * Renders a complete static HTML page for one model using the built Vite shell.
  */
 export function renderModelPageHtml(shellHtml, item, allItems) {
-  const fullTitle = `${item.name} · Pricing, Context & API · Malibu`;
+  const suffix = item.mediaStudio
+    ? (item.modality === 'video' ? 'Video API & Pricing' : 'Image API & Pricing')
+    : 'Pricing, Context & API';
+  const fullTitle = `${item.name} · ${suffix} · Malibu`;
   const midTitle = `${item.name} · API & Pricing · Malibu`;
   const title = fullTitle.length <= 68
     ? fullTitle
@@ -425,7 +628,7 @@ export function renderModelPageHtml(shellHtml, item, allItems) {
   const webPageSchema = {
     '@context': 'https://schema.org',
     '@type': 'WebPage',
-    name: `${item.name} Pricing & API`,
+    name: `${item.name} ${item.mediaStudio ? suffix : 'Pricing & API'}`,
     url: item.canonicalUrl,
     description,
     isPartOf: { '@type': 'WebSite', name: 'Malibu', url: `${SITE}/` },
@@ -493,12 +696,62 @@ export function renderModelPageHtml(shellHtml, item, allItems) {
  * Renders the Markdown twin for an indexable model page.
  */
 export function renderModelMarkdown(item, generatedAt = new Date().toISOString()) {
+  const yamlStr = (s) => String(s || '').replace(/[\r\n]+/g, ' ').replace(/"/g, '\\"');
+  const faqs = buildModelFaqs(item);
+  if (item.mediaStudio) {
+    const isVideo = item.modality === 'video';
+    const caps = item.mediaCaps || {};
+    const priceRows = collectMediaPriceRows(item);
+    const snips = mediaSnippets(item);
+    const sizes = Array.isArray(caps.sizes) && caps.sizes.length ? caps.sizes.join(', ') : '-';
+    const optionLine = isVideo
+      ? `- Durations: ${Array.isArray(caps.seconds) && caps.seconds.length ? caps.seconds.map((n) => `${n} s`).join(', ') : '-'}`
+      : `- Qualities: ${Array.isArray(caps.qualities) && caps.qualities.length ? caps.qualities.join(', ') : '-'}`;
+    const lines = [
+      '---',
+      `title: "${yamlStr(item.name)} - ${isVideo ? 'Video' : 'Image'} API & Pricing"`,
+      `description: "${yamlStr(buildDescription(item))}"`,
+      `canonical: ${item.canonicalUrl}`,
+      `model_id: ${item.id}`,
+      `modality: ${item.modality}`,
+      `generated: ${generatedAt}`,
+      `base_url: ${API_BASE_URL}`,
+      '---',
+      '',
+      `# ${item.name}`,
+      '',
+      item.summary || `Media generation API served on Malibu.`,
+      '',
+      `- Model ID: \`${item.id}\``,
+      `- Modality: ${isVideo ? 'Video' : 'Image'}`,
+      `- Status: ${statusLabelFor(item)}`,
+      `- Price: ${item.mediaPrice ? mediaPriceText(item.mediaPrice) : '-'}`,
+      `- Sizes: ${sizes}`,
+      optionLine,
+      `- API docs: ${SITE}/docs/api/${isVideo ? 'videos' : 'images'}`,
+      `- Try in Console: ${SITE}${consoleTryHref(item)}`,
+      '',
+    ];
+    if (priceRows.length) {
+      lines.push(
+        '## Exact prices',
+        '',
+        `| Size | ${isVideo ? 'Duration' : 'Quality'} | ${isVideo ? 'Price per job' : 'Price per image'} |`,
+        '| --- | --- | ---: |',
+        ...priceRows.map((r) => `| ${r.size} | ${r.variant} | ${r.price} |`),
+        '',
+      );
+    }
+    lines.push('## Quickstart', '', '```bash', snips.curl, '```', '', '## Frequently asked questions', '');
+    for (const f of faqs) {
+      lines.push(`### ${f.q}`, '', f.a, '');
+    }
+    return lines.join('\n');
+  }
   const ctxTokens = item.liveCaps?.contextLength || item.maxContextTokens || 0;
   const maxOutTokens = item.liveCaps?.maxOutputTokens || item.maxOutputTokens || 0;
   const plan = planMatchFor(item);
-  const faqs = buildModelFaqs(item);
   const snips = snippets(item.id);
-  const yamlStr = (s) => String(s || '').replace(/[\r\n]+/g, ' ').replace(/"/g, '\\"');
   const lines = [
     '---',
     `title: "${yamlStr(item.name)} - Pricing, Context & API"`,
@@ -603,6 +856,10 @@ export function renderLlmsFullTxt(models, generatedAt = new Date().toISOString()
     '| --- | --- | --- | --- | ---: | ---: | ---: | --- |',
   ];
   const rowLines = active.map((m) => {
+    if (m.mediaStudio) {
+      const typeLabel = m.modality === 'video' ? 'Video' : 'Image';
+      return `| ${m.name} | \`${m.id}\` | ${typeLabel} | ${poolLabelFor(m)} | ${mediaPriceText(m.mediaPrice)} | - | - | ${m.canonicalUrl} |`;
+    }
     const ctx = m.liveCaps?.contextLength || m.maxContextTokens || 0;
     return `| ${m.name} | \`${m.id}\` | ${m.kind === 'uncensored' ? 'Uncensored' : 'Stock'} | ${poolLabelFor(m)} | ${m.price?.prompt || '-'} | ${m.price?.completion || '-'} | ${ctx ? formatContextWindow(ctx) : '-'} | ${m.canonicalUrl} |`;
   });

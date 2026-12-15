@@ -1,0 +1,55 @@
+name: IndexNow Sitemap Submit
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "blog/**"
+      - "content/**"
+      - "docs/**"
+      - "host/**"
+      - "models/**"
+      - "network/**"
+      - "plans/**"
+      - "privacy/**"
+      - "terms/**"
+      - "trust/**"
+      - "uncensored/**"
+      - "verify/**"
+      - "vs/**"
+      - "affiliate/**"
+      - "public/**"
+      - "src/models-data.mjs"
+      - "src/plans-data.mjs"
+      - "src/pricing-benchmarks.mjs"
+      - "src/data/live-snapshot.json"
+      - "scripts/build-*.mjs"
+      - "scripts/prerender-live.mjs"
+      - "scripts/submit-indexnow.mjs"
+      - "vercel.json"
+      - ".github/workflows/indexnow.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: indexnow-submit
+  cancel-in-progress: true
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - name: Wait for Vercel deployment after push to main
+        if: github.event_name == 'push'
+        run: sleep 120
+      - name: Submit live sitemap URLs to IndexNow
+        run: node scripts/submit-indexnow.mjs --from-sitemap
