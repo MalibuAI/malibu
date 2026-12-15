@@ -255,7 +255,7 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
   assert.ok(html.includes('$25'));
   assert.ok(html.includes('2 in-flight agent slots'));
   assert.ok(html.includes('X-Wait-For-Slot: false'));
-  assert.ok(html.includes('~200 to 245 tok/s'));
+  assert.ok(html.includes('standard streaming speed'));
   assert.ok(html.includes('($0.042/$0.175 per 1M in / out)'));
   for (const [label, text] of [
     ['plans/index.html', html],

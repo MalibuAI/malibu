@@ -403,7 +403,7 @@
       <div class="plans-section-head">
         <div class="plans-section-label">Flat-Rate Coding Plan</div>
         <h2 id="unlimited-heading" class="plans-h2">Unlimited Plan · Zero 5-hour or weekly lockouts</h2>
-        <p class="plans-lead">Separate from 100%-credits-kept Deposit Plans: pay a consumed $25/30d flat fee for DeepSeek V4.1 Flash (1017) across 2 concurrent slots (250M output-equivalent units per 30 days: cached input counts 0.025x, uncached input 0.125x, output 1x, roughly 4.5B to 6.8B+ total coding tokens at 95% to 97% cache hit, up to 10B cached; excess bills at standard PAYG).</p>
+        <p class="plans-lead">Separate from 100%-credits-kept Deposit Plans: pay a consumed $25/30d flat fee for DeepSeek V4.1 Flash (1017) across 2 concurrent slots (250M output-equivalent units per 30 days: cached input counts 0.025x, uncached input 0.125x, output 1x, roughly 4.5B to 6.8B+ total coding tokens at 95% to 97% cached input, 2% to 3% uncached input, and 1% to 3% output, up to 10B cached; excess bills at standard PAYG).</p>
       </div>
 
       <div class="plans-unlimited-card">
@@ -414,7 +414,7 @@
             <span class="plans-unlimited-unit">/ 30 days · manual renewal, no auto-charge</span>
           </div>
           <p class="plans-unlimited-desc">
-            Built for Claude Code, Codex, Cline, Cursor, OpenCode, and Pi running DeepSeek V4.1 Flash (1017) continuously with zero 5-hour windows or weekly lockouts (~200 to 245 tok/s decode, ~2s to 6s TTFT typical). Works on the same API key alongside your PAYG catalog access, eligible 1M/day free quota, and any Deposit Plan above.
+            Built for Claude Code, Codex, Cline, Cursor, OpenCode, and Pi running DeepSeek V4.1 Flash (1017) continuously with zero 5-hour windows or weekly lockouts. Works on the same API key alongside your PAYG catalog access, eligible free daily quota, and any Deposit Plan above.
           </p>
           <div class="plans-unlimited-actions">
             <a href="/console/balance/?plan=unlimited" class="home-btn home-btn-primary">Start Unlimited ($25 / 30d) →</a>
@@ -425,7 +425,7 @@
         <dl class="plans-unlimited-specs">
           <div>
             <dt>Covered model &amp; speed</dt>
-            <dd><strong>DeepSeek V4.1 Flash (1017)</strong> (<code>deepseek-v4.1-flash</code>, ~200 to 245 tok/s decode and ~2s to 6s TTFT observed Dec 2026 on this route; excludes <code>-uncensored</code>, <code>-tee</code>, and <code>:fast</code>; <code>deepseek-v4.1-flash-1214</code> is live on PAYG)</dd>
+            <dd><strong>DeepSeek V4.1 Flash (1017)</strong> (<code>deepseek-v4.1-flash</code>, standard streaming speed; excludes <code>-uncensored</code>, <code>-tee</code>, and <code>:fast</code>; <code>deepseek-v4.1-flash-1214</code> is live on PAYG)</dd>
           </div>
           <div>
             <dt>Concurrency &amp; queueing</dt>
@@ -433,11 +433,11 @@
           </div>
           <div>
             <dt>Same API key</dt>
-            <dd>Standard <code>deepseek-v4.1-flash</code> traffic uses the flat-rate route; your same API key also accesses <a href="/verify/">hardware-attested</a> <code>-tee</code> models, 1M/day free GLM 5.3 Flash Uncensored, and 80+ PAYG catalog models.</dd>
+            <dd>Standard <code>deepseek-v4.1-flash</code> traffic uses the flat-rate route; your same API key also accesses <a href="/verify/">hardware-attested</a> <code>-tee</code> models, eligible 1M/day free models, and 80+ PAYG catalog models.</dd>
           </div>
           <div>
             <dt>Billing mode &amp; allowance</dt>
-            <dd>$25 is debited from your uncommitted paid balance (Base USDC or Tron USDT with no KYC, or Card). Includes 250M output-equivalent units per 30d (0.025x cached input, 0.125x uncached input, 1x output: roughly 4.5B to 6.8B+ coding tokens at typical 95% to 97% cache hit rates, up to 10B cached, 2B uncached input, or 250M output); excess falls back to standard PAYG ($0.042/$0.175 per 1M in / out).</dd>
+            <dd>$25 is debited from your uncommitted paid balance (Base USDC or Tron USDT with no KYC, or Card). Includes 250M output-equivalent units per 30d (0.025x cached input, 0.125x uncached input, 1x output: roughly 4.5B to 6.8B+ coding tokens assuming 95% to 97% cached input, 2% to 3% uncached input, and 1% to 3% output, up to 10B cached, 2B uncached input, or 250M output); excess falls back to standard PAYG ($0.042/$0.175 per 1M in / out).</dd>
           </div>
         </dl>
       </div>

@@ -882,7 +882,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
               <strong>${esc(UNLIMITED_PLAN.name)}</strong>
               ${stateBadge}
             </div>
-            <p class="pass-unlimited-sub">Flat-rate <strong>${esc(UNLIMITED_PLAN.modelName)} (1017)</strong> (<code>${esc(u.model)}</code>, ~200 to 245 tok/s typical) across <strong>${esc(u.maxConcurrentSlots)} concurrent coding-agent slots</strong> with zero 5-hour or weekly caps. Includes ${esc(formatTokenCount(u.fairUseLimit))} output-equivalent units/${esc(u.durationDays)}d (0.025x cached input, 0.125x uncached input, 1x output, roughly 4.5B to 6.8B+ coding tokens at 95% to 97% cache hit, up to 10B cached; excess bills at standard PAYG); same API key as your PAYG and 1M/day free models.</p>
+            <p class="pass-unlimited-sub">Flat-rate <strong>${esc(UNLIMITED_PLAN.modelName)} (1017)</strong> (<code>${esc(u.model)}</code>, standard speed) across <strong>${esc(u.maxConcurrentSlots)} concurrent coding-agent slots</strong> with zero 5-hour or weekly caps. Includes ${esc(formatTokenCount(u.fairUseLimit))} output-equivalent units/${esc(u.durationDays)}d (0.025x cached input, 0.125x uncached input, 1x output, roughly 4.5B to 6.8B+ coding tokens assuming 95% to 97% cached input, 2% to 3% uncached, and 1% to 3% output, up to 10B cached; excess bills at standard PAYG); same API key as your PAYG and 1M/day free models.</p>
           </div>
           <div class="pass-unlimited-action">
             <div class="pass-unlimited-price">${esc(formatPlanPrice(u.priceUsd))}<span> / ${esc(u.durationDays)}d</span></div>
