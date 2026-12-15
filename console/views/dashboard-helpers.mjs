@@ -94,3 +94,55 @@ export function buildChartSeries(source, windowKey, metric, rateCard, { nowMs = 
   }
   return { buckets, start, now: nowMs, usedTimeseries: false };
 }
+
+/**
+ * Summarizes live model counts from GET /v1/models, deduplicated by lowercase id.
+ * Excludes -tee enclave SKUs from the uncensored open-weight count so TEE routes
+ * are not double-counted as non-TEE community routes.
+ */
+export function summarizeLiveModels(modelsResp, status, network) {
+  const list = Array.isArray(modelsResp?.data) ? modelsResp.data : [];
+  const seen = new Set();
+  const ids = [];
+  for (const m of list) {
+    const id = String(m?.id || '').trim().toLowerCase();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    ids.push(id);
+  }
+  const total = ids.length > 0
+    ? ids.length
+    : (Array.isArray(status?.models) ? status.models.length : (network?.network?.models_live ?? '—'));
+  const tee = ids.filter((id) => id.endsWith('-tee')).length;
+  const uncensored = ids.filter((id) => id.includes('uncensored') && !id.endsWith('-tee')).length;
+  return { total, uncensored, tee };
+}
+
+/**
+ * Builds the payment rail badges for signed-out overview vs signed-in balance.
+ * Signed-in strips gate each optional rail strictly on backend balance metadata
+ * so neither view makes contradictory Live claims.
+ */
+export function buildPaymentRailPills({
+  balance = null,
+  signedOut = false,
+  isTronEnabled = () => false,
+  getStripeMeta = () => null,
+} = {}) {
+  if (signedOut) {
+    return [
+      { label: 'Card (Stripe)', cls: '' },
+      { label: 'USDC (Base)', cls: '' },
+      { label: 'USDT (Tron)', cls: '' },
+      { label: 'Keyless Prepaid API', cls: '' },
+    ];
+  }
+  const pills = [{ label: '● USDC (Base)', cls: 'live' }];
+  if (Boolean(isTronEnabled(balance))) {
+    pills.push({ label: '● USDT (Tron)', cls: 'live' });
+  }
+  if (Boolean(getStripeMeta(balance)?.enabled)) {
+    pills.push({ label: '● Card (Stripe)', cls: 'live' });
+  }
+  return pills;
+}

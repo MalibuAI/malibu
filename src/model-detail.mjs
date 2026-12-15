@@ -340,8 +340,8 @@ function renderDetail(root, item, allItems) {
 
   const quotaTitle = item.source === 'apple_silicon' ? '1M/day Mac Pool' : 'Pay-As-You-Go';
   const quotaSub = item.source === 'apple_silicon'
-    ? 'Free daily tokens with GitHub, instant email key, active wallet, or $1+ deposit (subject to live slots), then USDC Base x402'
-    : 'Bills per million tokens via USDC Base x402 or Enterprise USD';
+    ? 'Free daily tokens with Google, GitHub, instant email key, active wallet, or $1+ deposit (subject to live slots), then USDC Base x402'
+    : 'Bills per million tokens via Card (Stripe), USDC on Base, or USDT on Tron';
 
   const prov = item.provenance;
   const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);

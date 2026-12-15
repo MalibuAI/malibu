@@ -1,6 +1,6 @@
 import {
   getUsage, getBalance, getStake, getStatus, getRateCard, getMyPlan, createPrepaidAccount,
-  authMode, saveKey, isInvalidLocalCredential,
+  listModels, authMode, saveKey, isInvalidLocalCredential,
   formatTokenCount, formatMicroUsd, estimateUsageRowUsd,
   aggregateLocalUsage, inferPlan, quotaPct, fetchNetworkOverview,
 } from '../api.js';
@@ -8,7 +8,7 @@ import { invalidLocalKeyRecovery, clearFailedRecovery } from '../credential-stat
 import { mountPlansBanner } from '../plans-banner.mjs';
 import { evaluateUpgradePromptState, renderUpgradePromptHtml } from './upgrade-prompt.mjs';
 import { modelDisplayName } from '../../j/network-routability.mjs';
-import { buildChartSeries, reqTimestamp } from './dashboard-helpers.mjs';
+import { buildChartSeries, buildPaymentRailPills, reqTimestamp, summarizeLiveModels } from './dashboard-helpers.mjs';
 import { isTronRailEnabled, getStripeCardMeta } from './balance-helpers.mjs';
 
 export const title = 'Home';
@@ -202,19 +202,25 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
     const net = network?.network || {};
     const totalNodes = status?.pool?.total_providers ?? net.nodes_online ?? '—';
     const readyNodes = status?.pool?.ready ?? '—';
-    const liveModelsCount = Array.isArray(status?.models) ? status.models.length : (net.models_live ?? '—');
+    const renderRailPillsHtml = (pills) => pills
+      .map((p) => `<span class="pay-rail-pill${p.cls ? ` ${esc(p.cls)}` : ''}">${esc(p.label)}</span>`)
+      .join('');
 
     if (authMode() !== 'key') {
+      const modelsResp = await listModels().catch(() => null);
+      const modelSummary = summarizeLiveModels(modelsResp, status, network);
       const local = aggregateLocalUsage(period === '7d' ? 7 : period === '30d' ? 30 : 1);
+      const signedOutPills = buildPaymentRailPills({ signedOut: true });
+      const oauthProviders = status?.auth?.google ? 'Google, GitHub' : 'GitHub';
       el.className = '';
       el.innerHTML = `
         <div class="auth-banner">
           <div>
             <h2>Sign in or fund a Pay-As-You-Go account</h2>
-            <p>Sign in with GitHub or an active Phantom / EVM wallet (or mint an instant email API key) to unlock <strong>1,000,000 free tokens/day</strong> on eligible free-tier models (no card, no KYC). Brand-new empty wallets start in prepaid mode and unlock the 1M/day tier after any $1+ deposit, or you can create a keyless USDC prepaid API account for pay-per-token routing.</p>
+            <p>Sign in with ${oauthProviders}, or an active Phantom / EVM wallet (or mint an instant email API key) to unlock <strong>1,000,000 free tokens/day</strong> on eligible free-tier models (no card, no KYC). Brand-new empty wallets start in prepaid mode and unlock the 1M/day tier after any $1+ deposit, or you can create a keyless USDC prepaid API account for pay-per-token routing.</p>
           </div>
           <div class="row" style="margin-top:0;">
-            <button class="btn" type="button" data-action="signin">Sign in (GitHub or Wallet)</button>
+            <button class="btn" type="button" data-action="signin">Sign in</button>
             <button class="btn ghost" type="button" data-action="prepaid">Create keyless USDC key</button>
             <button class="btn ghost" type="button" data-go="chat">Open Chat →</button>
           </div>
@@ -228,8 +234,8 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
           </div>
           <div class="what-you-get-card">
             <div class="lbl">Live model routes</div>
-            <div class="val">${esc(String(liveModelsCount))} live</div>
-            <div class="hint">Uncensored open weights, plus hardware-attested Intel TDX / NVIDIA TEE enclaves on -tee routes.</div>
+            <div class="val">${esc(String(modelSummary.total))} live</div>
+            <div class="hint">${modelSummary.uncensored > 0 ? `${modelSummary.uncensored} uncensored open-weight models` : 'Uncensored open weights'}, plus frontier models and hardware-attested Intel TDX / NVIDIA TEE routes.</div>
             <button type="button" class="linkish" data-go="chat">Open Chat &amp; Agent →</button>
           </div>
           <div class="what-you-get-card">
@@ -248,13 +254,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         <div class="panel">
           <h2>Payment methods</h2>
           <p class="hint" style="margin:0 0 8px;">Eligible accounts use free daily quota first; your credit balance covers overflow, prepaid-only wallets, and direct router billing.</p>
-          <div class="pay-rails-strip">
-            <span class="pay-rail-pill live">● USDC on Base (x402) · Live</span>
-            <span class="pay-rail-pill soon">USDT on Tron (TRC-20) · Soon</span>
-            <span class="pay-rail-pill live">● Keyless Prepaid API · Live</span>
-            <span class="pay-rail-pill live">● Enterprise Postpaid USD · Live</span>
-            <span class="pay-rail-pill soon">Credit / Debit Card (Stripe) · Planned</span>
-          </div>
+          <div class="pay-rails-strip">${renderRailPillsHtml(signedOutPills)}</div>
         </div>
         ${local.requests > 0 ? `
         <div class="panel">
@@ -319,8 +319,12 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         : (Number.isFinite(creditBal) ? creditBal : null);
       const held = Number(balance?.held);
       const spent = Number(balance?.spent);
-      const tronLive = isTronRailEnabled(balance);
-      const stripeLive = getStripeCardMeta(balance).enabled;
+      const signedInPills = buildPaymentRailPills({
+        balance,
+        signedOut: false,
+        isTronEnabled: isTronRailEnabled,
+        getStripeMeta: getStripeCardMeta,
+      });
       const stakeAllowance = stake?.daily_tokens_limit ?? stake?.allowance ?? stake?.daily_allowance ?? null;
       const upgradeState = evaluateUpgradePromptState({
         availableUsd: totalAvailUsd,
@@ -405,12 +409,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
 
             ${upgradePromptHtml}
 
-            <div class="pay-rails-strip">
-              <span class="pay-rail-pill live">● USDC (Base)</span>
-              ${tronLive ? '<span class="pay-rail-pill live">● USDT (Tron)</span>' : ''}
-              ${stripeLive ? '<span class="pay-rail-pill live">● Card (Stripe)</span>' : '<span class="pay-rail-pill soon">Card · Soon</span>'}
-              <span class="pay-rail-pill live">● Enterprise USD</span>
-            </div>
+            <div class="pay-rails-strip">${renderRailPillsHtml(signedInPills)}</div>
           </div>
         </div>
 

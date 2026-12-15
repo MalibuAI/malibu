@@ -18,6 +18,10 @@ import {
   renderPlanIncludedRowsHtml,
   renderSignedOutHtml,
 } from '../console/views/balance-helpers.mjs';
+import {
+  buildPaymentRailPills,
+  summarizeLiveModels,
+} from '../console/views/dashboard-helpers.mjs';
 
 const ROOT = process.cwd();
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
@@ -166,8 +170,60 @@ test('Console surfaces Plans & Billing, derived rates, official discounts, and W
   const dashboardJs = read('console/views/dashboard.js');
   assert.match(dashboardJs, /what-you-get-grid/);
   assert.match(dashboardJs, /Live model routes/);
+  assert.match(dashboardJs, /summarizeLiveModels/);
+  assert.match(dashboardJs, /buildPaymentRailPills/);
   assert.match(dashboardJs, /console-quick-strip/);
   assert.match(dashboardJs, /API Key Sellers Market/);
+  assert.doesNotMatch(dashboardJs, /Enterprise Postpaid USD|Enterprise USD|Credit \/ Debit Card \(Stripe\) · Planned|USDT on Tron \(TRC-20\) · Soon/);
+  assert.doesNotMatch(read('console/views/limits.js'), /postpaid enterprise limits|Enterprise USD/i);
+});
+
+test('summarizeLiveModels deduplicates /v1/models ids, excludes -tee from uncensored count, and falls back cleanly', () => {
+  const payload = {
+    data: [
+      { id: 'glm-5.3-flash-uncensored' },
+      { id: 'GLM-5.3-Flash-Uncensored' },
+      { id: 'deepseek-v4.1-flash-uncensored' },
+      { id: 'deepseek-v4.1-flash-uncensored-tee' },
+      { id: 'claude-sonnet-5.5' },
+    ],
+  };
+  assert.deepEqual(summarizeLiveModels(payload, { models: [{ id: 'a' }] }, {}), {
+    total: 4,
+    uncensored: 2,
+    tee: 1,
+  });
+  assert.deepEqual(summarizeLiveModels(null, { models: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] }, {}), {
+    total: 3,
+    uncensored: 0,
+    tee: 0,
+  });
+});
+
+test('buildPaymentRailPills keeps signed-out rails neutral and gates signed-in live rails on balance', () => {
+  const out = buildPaymentRailPills({ signedOut: true });
+  assert.equal(out.some((p) => p.label.includes('Enterprise')), false);
+  assert.equal(out.some((p) => p.cls === 'live'), false);
+
+  const baseOnly = buildPaymentRailPills({
+    balance: {},
+    signedOut: false,
+    isTronEnabled: () => false,
+    getStripeMeta: () => ({ enabled: false }),
+  });
+  assert.deepEqual(baseOnly, [{ label: '● USDC (Base)', cls: 'live' }]);
+
+  const allLive = buildPaymentRailPills({
+    balance: { tron: true, stripe: true },
+    signedOut: false,
+    isTronEnabled: () => true,
+    getStripeMeta: () => ({ enabled: true }),
+  });
+  assert.deepEqual(allLive, [
+    { label: '● USDC (Base)', cls: 'live' },
+    { label: '● USDT (Tron)', cls: 'live' },
+    { label: '● Card (Stripe)', cls: 'live' },
+  ]);
 });
 
 test('renderModelCards, index.html, models/index.html, and build-seo-models expose reference discounts and router focus safely', () => {
