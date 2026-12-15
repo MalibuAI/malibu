@@ -738,7 +738,8 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 .deposit-rail-tab {
   appearance: none;
   flex: 1 1 0;
-  min-width: 112px;
+  min-width: 96px;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1403,6 +1404,15 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+}
+.pass-confirm-pay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.pass-confirm-pay-actions[hidden] {
+  display: none !important;
 }
 .pass-tier-head {
   display: flex;

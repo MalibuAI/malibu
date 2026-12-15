@@ -437,56 +437,80 @@ export function renderPlanIncludedRowsHtml() {
   return WHOLESALE_MODELS.map((m) => {
     const t1 = `$${m.t1.in.toFixed(3)}/$${m.t1.out.toFixed(3)}`;
     const t2 = `$${m.t2.in.toFixed(3)}/$${m.t2.out.toFixed(3)}`;
+    const hasPayg = Boolean(m?.payg && m.payg.in != null && m.payg.out != null);
     const bench = m.openMarket === false ? null : OFFICIAL_MODEL_BENCHMARKS[m.id];
     const hasBench = Boolean(bench && bench.in != null && bench.out != null);
-    const refIn = hasBench ? bench.in : m.payg.in;
-    const refOut = hasBench ? bench.out : m.payg.out;
+    const refIn = hasBench ? bench.in : (hasPayg ? m.payg.in : m.t2.in);
+    const refOut = hasBench ? bench.out : (hasPayg ? m.payg.out : m.t2.out);
     const inPct = pctOff(refIn, m.t2.in);
     const outPct = pctOff(refOut, m.t2.out);
     const origHtml = hasBench
       ? ` <s class="c-orig-price">${escapeBalanceHtml(formatBenchmarkUsd(bench.in))}/${escapeBalanceHtml(formatBenchmarkUsd(bench.out))}</s>`
       : '';
     const refLabel = hasBench ? 'official' : 'PAYG';
-    const badgeText = inPct > 0 && outPct > 0
-      ? `-${inPct}% in / -${outPct}% out vs ${refLabel}`
-      : `-${outPct}% out vs ${refLabel}`;
-    return `<div class="pass-included-row"><strong>${escapeBalanceHtml(m.name)}</strong><span>Starter ${t1} · Builder+ ${t2}${origHtml}</span><span class="c-discount-badge">${escapeBalanceHtml(badgeText)}</span></div>`;
+    const badgeText = (hasBench || hasPayg)
+      ? (inPct > 0 && outPct > 0
+        ? `-${inPct}% in / -${outPct}% out vs ${refLabel}`
+        : `-${outPct}% out vs ${refLabel}`)
+      : '';
+    const paygText = hasPayg ? ` · PAYG $${m.payg.in.toFixed(3)}/$${m.payg.out.toFixed(3)}` : '';
+    const badgeHtml = badgeText ? `<span class="c-discount-badge">${escapeBalanceHtml(badgeText)}</span>` : '';
+    return `<div class="pass-included-row"><strong>${escapeBalanceHtml(m.name)}</strong><span>Starter ${t1} · Builder+ ${t2} per 1M in/out${paygText}${origHtml ? ` (Official${origHtml})` : ''}</span>${badgeHtml}</div>`;
   }).join('');
 }
 
 export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIERS) {
   if (String(requestedPlanId || '').trim().toLowerCase() === 'unlimited') {
     const fairUseM = Math.round(UNLIMITED_PLAN.fairUseUnitsPerPeriod / 1_000_000);
+    const exclHtml = (UNLIMITED_PLAN.excludedVariants || []).map((v) => `<code>${escapeBalanceHtml(v)}</code>`).join(', ');
+    const exclText = (UNLIMITED_PLAN.excludedVariants || []).join(', ');
     const unlimitedPreview = `<div class="panel" style="margin-top:14px;">
       <div class="billing-col-head"><h2>What Unlimited Plan ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d) includes</h2><a href="/plans/#unlimited" class="btn ghost sm">Full plan specs ↗</a></div>
       <div class="pass-included-grid">
-        <div class="pass-included-row"><strong>${escapeBalanceHtml(UNLIMITED_PLAN.modelName)}</strong><span>Flat-rate standard route · ${escapeBalanceHtml(UNLIMITED_PLAN.maxConcurrentSlots)} concurrent coding-agent slots</span><span class="c-discount-badge">${escapeBalanceHtml(fairUseM)}M fair-use units/${UNLIMITED_PLAN.durationDays}d</span></div>
-        <div class="pass-included-row"><strong>Same API key across all live models</strong><span>Works alongside PAYG and eligible 1M/day free models</span><span class="badge">Manual renewal</span></div>
+        <div class="pass-included-row"><strong>${escapeBalanceHtml(UNLIMITED_PLAN.modelName)}</strong><span>Flat-rate standard route · ${escapeBalanceHtml(UNLIMITED_PLAN.maxConcurrentSlots)} concurrent coding-agent slots · ${escapeBalanceHtml(UNLIMITED_PLAN.codingTokensRange)} coding tokens</span><span class="c-discount-badge">${escapeBalanceHtml(fairUseM)}M fair-use units/${UNLIMITED_PLAN.durationDays}d</span></div>
+        <div class="pass-included-row"><strong>Same API key across all live models</strong><span>Flat-rate excludes ${escapeBalanceHtml(exclText)}; excluded routes bill separately at published PAYG rates</span><span class="badge">Manual renewal</span></div>
         <div class="pass-included-row"><strong>Zero 5-hour caps</strong><span>Built for Claude Code, Codex, Cline, and Cursor loops</span><span class="badge">Consumed monthly fee</span></div>
       </div>
     </div>`;
-    return `<div class="panel" style="margin-top:0;"><h2>Sign in to activate ${escapeBalanceHtml(UNLIMITED_PLAN.name)} ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d)</h2><p class="hint">Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to pay the $${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} monthly subscription fee for flat-rate ${escapeBalanceHtml(UNLIMITED_PLAN.modelName)} across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent coding-agent slots. Consumed on activation, manual renewal, stackable with 100%-credits-kept Deposit Plans.</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button><button class="btn ghost" type="button" data-prepaid>Create keyless USDC key</button></div></div>${unlimitedPreview}`;
+    return `<div class="panel" style="margin-top:0;"><h2>Sign in to activate ${escapeBalanceHtml(UNLIMITED_PLAN.name)} ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d)</h2><p class="hint">Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to pay the $${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} monthly subscription fee by Card, Base USDC, or Tron USDT for flat-rate ${escapeBalanceHtml(UNLIMITED_PLAN.modelName)} across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent coding-agent slots (~${escapeBalanceHtml(UNLIMITED_PLAN.codingTokensRange)} coding tokens; excludes ${exclHtml}). Consumed on activation, manual renewal, stackable with 100%-credits-kept Deposit Plans.</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button><button class="btn ghost" type="button" data-prepaid>Create keyless paid key</button></div></div>${unlimitedPreview}`;
   }
   const tier = requestedPlanId ? (tiers || []).find((t) => t.id === requestedPlanId) : null;
-  const heading = tier ? `Sign in to activate ${escapeBalanceHtml(tier.name)} ($${escapeBalanceHtml(tier.priceUsd)})` : 'Sign in to fund or withdraw Base USDC';
+  const heading = tier ? `Sign in to activate ${escapeBalanceHtml(tier.name)} ($${escapeBalanceHtml(tier.priceUsd)})` : 'Sign in to add funds (Card, Base USDC, Tron USDT) or manage plans';
   const copy = tier
-    ? `Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to fund $${escapeBalanceHtml(tier.priceUsd)} and activate ${escapeBalanceHtml(tier.name)}. 100% stays spendable as non-expiring universal credits across all live models.`
-    : 'Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) for Base USDC deposits, affiliate earnings, and node withdrawals, or create a keyless Base USDC API key.';
+    ? `Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to fund $${escapeBalanceHtml(tier.priceUsd)} and activate ${escapeBalanceHtml(tier.name)} by Card ($${STRIPE_DEFAULT_MIN_TOPUP_USD} min), Base USDC, or Tron USDT. 100% stays spendable as non-expiring universal credits across all live models.`
+    : 'Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to fund with Card (Stripe), Base USDC, or Tron USDT, activate Malibu Plans, or withdraw earnings. Or create a keyless paid API key.';
   const previewTiers = (tiers || []).map((t) => `<div class="pass-tier-card ${t.id === requestedPlanId ? 'is-requested' : ''}">
-      <div class="pass-tier-head"><strong>${escapeBalanceHtml(t.shortName)}</strong><span class="badge">${escapeBalanceHtml(t.headlineTokens)}</span></div>
+      <div class="pass-tier-head"><strong>${escapeBalanceHtml(t.shortName)}</strong><span class="badge ${t.badge === 'Most Popular' ? 'pro' : ''}">${escapeBalanceHtml(t.badge || t.headlineTokens)}</span></div>
       <div class="pass-tier-price">$${escapeBalanceHtml(t.priceUsd)}<span style="font-size:11px;color:rgba(250,251,255,0.55);font-weight:400;"> / 30d</span></div>
+      <div class="pass-tier-tokens">${escapeBalanceHtml(t.headlineTokens)} Flash tokens</div>
       <div class="pass-tier-rate">${escapeBalanceHtml(formatFlashTierSummary(t.rateTier))}</div>
       <div class="pass-tier-desc">$${escapeBalanceHtml(t.creditsUsd)} kept forever as credits</div>
     </div>`).join('');
+  const fairUseM = Math.round(UNLIMITED_PLAN.fairUseUnitsPerPeriod / 1_000_000);
+  const exclHtml = (UNLIMITED_PLAN.excludedVariants || []).map((v) => `<code>${escapeBalanceHtml(v)}</code>`).join(', ');
+  const unlimitedCard = `<div class="pass-unlimited-card" style="margin-top:12px;">
+      <div class="pass-unlimited-top">
+        <div>
+          <div class="pass-unlimited-kicker">Flat-rate subscription fee · Consumed (not credits)</div>
+          <div class="pass-unlimited-title-row"><strong>${escapeBalanceHtml(UNLIMITED_PLAN.name)}</strong><span class="badge pro">Beta open · ${escapeBalanceHtml(UNLIMITED_PLAN.betaCap)} max</span></div>
+          <p class="pass-unlimited-sub">Flat-rate <strong>${escapeBalanceHtml(UNLIMITED_PLAN.modelName)}</strong> across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent coding-agent slots (~${escapeBalanceHtml(UNLIMITED_PLAN.codingTokensRange)} coding tokens / ${UNLIMITED_PLAN.durationDays}d, ${escapeBalanceHtml(fairUseM)}M fair-use units). Excludes ${exclHtml} (all billed separately at published PAYG rates on your same API key).</p>
+        </div>
+        <div class="pass-unlimited-action">
+          <div class="pass-unlimited-price">$${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)}<span> / ${UNLIMITED_PLAN.durationDays}d</span></div>
+          <button type="button" class="btn ghost sm" data-account>Sign in to activate</button>
+        </div>
+      </div>
+    </div>`;
   const plansPreview = `<div class="panel" style="margin-top:14px;">
     <div class="billing-col-head"><h2>What you get with Malibu Plans</h2><a href="/plans/" class="btn ghost sm">Compare rates ↗</a></div>
-    <p class="hint" style="margin:0 0 10px;">Every Deposit Plan keeps 100% of your deposit as non-expiring universal credits across all catalog models (Claude, GPT, Gemini, uncensored &amp; TEE) while unlocking 30-day member rates below.</p>
+    <p class="hint" style="margin:0 0 10px;">Every Deposit Plan keeps 100% of your deposit as non-expiring universal credits spendable across all catalog models. Member rates apply for 30 days on the 3 models below; Claude, GPT, Gemini, and <code>-tee</code> models use their published PAYG rates.</p>
     <div class="pass-included-strip">
       <div class="pass-included-grid">${renderPlanIncludedRowsHtml()}</div>
     </div>
     <div class="pass-tier-grid" style="margin-top:12px;">${previewTiers}</div>
+    ${unlimitedCard}
   </div>`;
-  return `<div class="panel" style="margin-top:0;"><h2>${heading}</h2><p class="hint">${copy}</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button><button class="btn ghost" type="button" data-prepaid>Create keyless USDC key</button></div></div>${plansPreview}`;
+  return `<div class="panel" style="margin-top:0;"><h2>${heading}</h2><p class="hint">${copy}</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button><button class="btn ghost" type="button" data-prepaid>Create keyless paid key</button></div></div>${plansPreview}`;
 }
 
 export function parseUnlimitedPlanSummary(planData, catalog = null, nowMs = Date.now()) {
@@ -649,3 +673,76 @@ export function formatPlanSubscribeError(err, planObj, balance = null, uncommitt
   }
 }
 
+export function resolvePlanShortfallRailActions({ shortfallUsd = 0, balance = null, stripeMeta = null } = {}) {
+  const rawShortfall = Number(shortfallUsd);
+  if (!Number.isFinite(rawShortfall) || rawShortfall <= 0) return [];
+  const stripe = stripeMeta || getStripeCardMeta(balance);
+  const prefill = resolvePlanDepositPrefill({ shortfallUsd: rawShortfall, stripeMeta: stripe });
+  const railsList = Array.isArray(balance?.deposit_rails) ? balance.deposit_rails : null;
+  const stripeEnabled = stripe.enabled && (!railsList || railsList.includes(DEPOSIT_RAIL_STRIPE));
+  const baseEnabled = !railsList || railsList.includes(DEPOSIT_RAIL_BASE);
+  const actions = [];
+  let maxCardNote = '';
+  if (stripeEnabled) {
+    const stripeAmt = Number(prefill.stripeAmount || prefill.depositAmount || rawShortfall);
+    const maxCardUsd = Number(stripe.maxTopupUsd) > 0 ? Number(stripe.maxTopupUsd) : STRIPE_DEFAULT_MAX_TOPUP_USD;
+    if (rawShortfall <= maxCardUsd && stripeAmt <= maxCardUsd) {
+      actions.push({
+        rail: DEPOSIT_RAIL_STRIPE,
+        amountUsd: stripeAmt,
+        label: `Pay ${formatUsd(stripeAmt)} by Card`,
+        note: prefill.stripeClampedToMin
+          ? `Card min is ${formatUsd(stripe.minTopupUsd)}; extra ${formatUsd(Math.max(0, stripeAmt - rawShortfall))} stays as spendable credit.`
+          : '',
+      });
+    } else {
+      maxCardNote = `Single card top-up max is ${formatUsd(maxCardUsd)}.`;
+    }
+  }
+  const baseAmt = Number(prefill.depositAmount || rawShortfall);
+  if (baseEnabled) {
+    actions.push({
+      rail: DEPOSIT_RAIL_BASE,
+      amountUsd: baseAmt,
+      label: `Pay ${formatUsd(baseAmt)} Base USDC`,
+      note: maxCardNote,
+    });
+  }
+  if (isTronRailEnabled(balance)) {
+    const tronMeta = getTronDepositMeta(balance);
+    const tronMin = Number.isFinite(tronMeta?.minDepositUsd) && tronMeta.minDepositUsd > 0
+      ? tronMeta.minDepositUsd
+      : TRON_DEFAULT_MIN_DEPOSIT_USD;
+    const tronAmt = Math.max(baseAmt, tronMin);
+    const notes = [!baseEnabled ? maxCardNote : '', tronAmt > baseAmt + 1e-6 ? `Tron TRC-20 min is ${formatUsd(tronMin)}.` : ''].filter(Boolean);
+    actions.push({
+      rail: DEPOSIT_RAIL_TRON,
+      amountUsd: tronAmt,
+      label: `Pay ${formatUsd(tronAmt)} Tron USDT`,
+      note: notes.join(' '),
+    });
+  }
+  return actions;
+}
+
+export function resolveConfirmBarMode({ hasTier = false, shortfallUsd = 0, planInFlight = false } = {}) {
+  if (!hasTier) {
+    return { visible: false, showConfirm: false, confirmDisabled: false, showPayActions: false };
+  }
+  if (Number(shortfallUsd) > 0) {
+    return { visible: true, showConfirm: false, confirmDisabled: true, showPayActions: true };
+  }
+  return { visible: true, showConfirm: true, confirmDisabled: Boolean(planInFlight), showPayActions: false };
+}
+
+export function applyStripeReturnPlanState({ stripeReturn, requestedPlanId, savePendingPlan, clearRequestedPlan } = {}) {
+  if (stripeReturn === 'success') {
+    if (requestedPlanId) savePendingPlan?.(requestedPlanId);
+    return requestedPlanId || '';
+  }
+  if (stripeReturn === 'cancel') {
+    clearRequestedPlan?.();
+    return '';
+  }
+  return requestedPlanId || '';
+}

@@ -31,7 +31,7 @@ export function mount(root, { navigate, esc, openSignIn, openAccount, onAuthChan
         <div class="grid">
           <div class="card"><div class="lbl">Anonymous guest</div><div class="val">Demo rate</div><div class="hint">Short session limit per IP</div></div>
           <div class="card"><div class="lbl">Eligible free tier</div><div class="val">1M/day</div><div class="hint">GitHub, instant email keys, active wallets, or $1+ deposit on available Apple Silicon models</div></div>
-          <div class="card"><div class="lbl">Prepaid USDC</div><div class="val">Pay-As-You-Go</div><div class="hint">No daily cap while funded via x402</div></div>
+          <div class="card"><div class="lbl">Paid balance</div><div class="val">Pay-As-You-Go</div><div class="hint">No daily cap while funded by Card, Base USDC, or Tron USDT</div></div>
           <div class="card"><div class="lbl">Mac pool live</div><div class="val">${esc(String(readyNodes))}/${esc(String(totalNodes))}</div><div class="hint">Ready / total nodes online</div></div>
         </div>
         <div class="panel">
@@ -77,7 +77,7 @@ export function mount(root, { navigate, esc, openSignIn, openAccount, onAuthChan
             <div class="bar-track"><div class="bar-fill ${pct >= 80 ? 'warn' : ''}" style="width:${pct.toFixed(1)}%"></div></div>
             <div class="hint">${formatTokenCount(used + reserved)} used (${formatTokenCount(reserved)} reserved) · ${formatTokenCount(remaining)} of ${formatTokenCount(limit)} left (${pct.toFixed(0)}%)</div>
           ` : `
-            <p class="hint" style="margin:0;">Your current API key is a pay-as-you-go ledger with <code>daily_tokens_limit = 0</code>. Sign in with GitHub or deposit Base USDC to route paid inference.</p>
+            <p class="hint" style="margin:0;">Your current API key is a pay-as-you-go ledger with <code>daily_tokens_limit = 0</code>. Sign in with GitHub or add funds (Card, Base USDC, or Tron USDT) to route paid inference.</p>
           `}
         </div>
         ${stake ? `
@@ -87,9 +87,9 @@ export function mount(root, { navigate, esc, openSignIn, openAccount, onAuthChan
         </div>` : ''}
         <div class="panel">
           <h2>Need higher concurrency or postpaid enterprise limits?</h2>
-          <p class="hint" style="margin:0;">Fund your balance with USDC on Base (x402) for instant overflow beyond free Mac pool tokens, or contact <a href="mailto:team@malibu.tech">team@malibu.tech</a> for monthly invoiced USD enterprise limits.</p>
+          <p class="hint" style="margin:0;">Fund your balance by Card (Stripe), USDC on Base (x402), or USDT on Tron (TRC-20) for instant overflow beyond free Mac pool tokens, or contact <a href="mailto:team@malibu.tech">team@malibu.tech</a> for monthly invoiced USD enterprise limits.</p>
           <div class="nav-links">
-            <button type="button" class="linkish" data-go="balance">Billing &amp; Payment Methods</button>
+            <button type="button" class="linkish" data-go="balance">Plans &amp; Billing</button>
             <button type="button" class="linkish" data-go="keys">API keys</button>
           </div>
         </div>`;

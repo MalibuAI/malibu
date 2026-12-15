@@ -52,6 +52,7 @@ import {
   DEPOSIT_RAIL_TRON,
   STRIPE_AUTO_RECHARGE_MAX_MONTHLY_CAP_USD,
   STRIPE_AUTO_RECHARGE_MIN_TRIGGER_USD,
+  applyStripeReturnPlanState,
   buildAutoRechargePatch,
   canWithdrawSummary,
   describeAcceptedDepositRails,
@@ -80,7 +81,9 @@ import {
   parseUnlimitedPlanSummary,
   renderSignedOutHtml,
   resolveBaseDepositAddressDisplay,
+  resolveConfirmBarMode,
   resolvePlanDepositPrefill,
+  resolvePlanShortfallRailActions,
   resolveUnlimitedCardView,
   shouldAutoFetchBaseHDIntent,
   usdcToUnits,
@@ -88,7 +91,7 @@ import {
 } from './balance-helpers.mjs';
 import { evaluateUpgradePromptState, renderUpgradePromptHtml } from './upgrade-prompt.mjs';
 
-export const title = 'Billing';
+export const title = 'Plans & Billing';
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -171,6 +174,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     }
   })();
   async function handleCreatePrepaid(btn) {
+    const keepPlanView = !signedIn && Boolean(urlPlanId || peekPendingPlan());
     btn.disabled = true;
     try {
       const res = await createPrepaidAccount();
@@ -179,8 +183,8 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         throw new Error('Could not save prepaid API key.');
       }
       onAuthChanged?.();
-      toast?.('Keyless Base USDC API key created and saved.');
-      navigate?.('keys');
+      toast?.('Keyless paid API key created and saved.');
+      navigate?.(keepPlanView ? 'balance' : 'keys');
     } catch (err) {
       toast?.(err?.message || 'Could not create prepaid account.', 'error');
       btn.disabled = false;
@@ -190,12 +194,15 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   if (!signedIn) {
     if (urlPlanId) savePendingPlan(urlPlanId);
     root.innerHTML = renderSignedOutHtml(urlPlanId || peekPendingPlan());
-    root.addEventListener('click', (e) => {
+    const onSignedOutClick = (e) => {
       if (e.target.closest('[data-account]')) openAccount?.();
       const pre = e.target.closest('[data-prepaid]');
       if (pre) handleCreatePrepaid(pre);
-    });
-    return () => {};
+    };
+    root.addEventListener('click', onSignedOutClick);
+    return () => {
+      root.removeEventListener('click', onSignedOutClick);
+    };
   }
 
   root.innerHTML = `
@@ -206,15 +213,15 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
           <span class="badge">Spent first · Not withdrawable</span>
         </div>
         <div class="val" data-credit-val>—</div>
-        <div class="hint" data-allowance-hint>Bonus credits + daily quota are used before USDC.</div>
+        <div class="hint" data-allowance-hint>Bonus credits + daily quota are used before paid balance.</div>
       </div>
       <div class="card balance-card">
         <div class="balance-card-head">
-          <span class="lbl">USDC (Base)</span>
-          <span class="badge pro" data-usdc-badge>Base Mainnet</span>
+          <span class="lbl">Paid Balance</span>
+          <span class="badge pro" data-usdc-badge>Card · Base · Tron</span>
         </div>
         <div class="val" data-usdc-val>—</div>
-        <div class="hint" data-usdc-hint>Spent in order: credit, then USDC.</div>
+        <div class="hint" data-usdc-hint>Spent in order: credit, then paid balance.</div>
       </div>
     </div>
 
@@ -227,7 +234,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       </div>
       <div class="pass-meta-row" data-pass-meta>
         <div class="pass-meta-items">
-          <span data-pass-expiry>30-day Malibu Plan. Each activation, renewal, or upgrade commits a fresh Base USDC deposit ($9/$19/$49/$149); 100% remains spendable as non-expiring universal credits.</span>
+          <span data-pass-expiry>30-day Malibu Plan. Each activation, renewal, or upgrade commits a fresh qualifying deposit ($9/$19/$49/$149); 100% remains spendable as non-expiring universal credits.</span>
           <span data-pass-bonus></span>
         </div>
         <div class="row" style="margin:0;">
@@ -238,7 +245,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       <div class="pass-included-strip" aria-label="What every Deposit Plan includes">
         <div class="pass-included-head">
           <strong>What every Deposit Plan includes</strong>
-          <span>100% kept as non-expiring credits across all catalog models (Claude, GPT, Gemini, uncensored &amp; TEE)</span>
+          <span>100% kept as non-expiring credits across all catalog models (member rates on the 3 models below; Claude, GPT, Gemini, and -tee models use their published PAYG rates)</span>
         </div>
         <div class="pass-included-grid">
           ${renderPlanIncludedRowsHtml()}
@@ -249,6 +256,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       <div class="pass-confirm-bar" data-pass-confirm hidden role="region" aria-label="Confirm Malibu Plan activation">
         <div class="pass-confirm-copy" data-pass-confirm-copy></div>
         <div class="pass-confirm-actions">
+          <div class="pass-confirm-pay-actions" data-pass-confirm-pay-actions hidden></div>
           <button type="button" class="btn sm" data-pass-confirm-submit>Confirm</button>
           <button type="button" class="btn ghost sm" data-pass-confirm-cancel>Cancel</button>
         </div>
@@ -266,8 +274,8 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
 
         <div class="deposit-rail-tabs" data-rail-tabs role="tablist" aria-label="Deposit rail" hidden>
           <button type="button" role="tab" aria-selected="true" class="deposit-rail-tab active" data-rail-tab="base_usdc">USDC (Base)</button>
-          <button type="button" role="tab" aria-selected="false" class="deposit-rail-tab" data-rail-tab="tron_trc20">USDT (Tron TRC-20)</button>
-          <button type="button" role="tab" aria-selected="false" class="deposit-rail-tab" data-rail-tab="stripe_card">Card <span class="rail-soon-pill" data-stripe-soon-pill>Coming soon</span></button>
+          <button type="button" role="tab" aria-selected="false" class="deposit-rail-tab" data-rail-tab="tron_trc20">USDT (Tron)</button>
+          <button type="button" role="tab" aria-selected="false" class="deposit-rail-tab" data-rail-tab="stripe_card">Card <span class="rail-soon-pill" data-stripe-soon-pill hidden>Coming soon</span></button>
         </div>
 
         <div data-rail-panel="base_usdc">
@@ -285,7 +293,10 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
             <button class="btn" type="submit" data-wallet-send>Send from your wallet</button>
             <button class="btn ghost" type="button" data-x402-pay hidden>Gasless sign (x402)</button>
           </div>
-          <p class="hint" data-deposit-status role="status" style="min-height:1.4em;margin-top:8px;"></p>
+          <div class="row" style="margin-top:8px;align-items:center;">
+            <p class="hint" data-deposit-status role="status" style="min-height:1.4em;margin:0;flex:1;"></p>
+            <button type="button" class="btn ghost sm" data-retry-balance hidden>Retry</button>
+          </div>
         </form>
 
         <div class="billing-divider"><span>Or send to your deposit address</span></div>
@@ -419,10 +430,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
 
         <form data-withdraw-form>
           <div class="field" style="margin-top:14px;">
-            <div class="field-label-row">
-              <label for="withdraw-amount">Amount to withdraw (USDC)</label>
-              <button type="button" class="linkish" data-fill-max>Max</button>
-            </div>
+            <label for="withdraw-amount">Amount to withdraw (USDC)</label>
             <div class="input-with-max">
               <input id="withdraw-amount" type="number" inputmode="decimal" min="1" step="0.01" placeholder="10.00" />
               <button type="button" class="btn ghost sm" data-fill-max>Max</button>
@@ -595,10 +603,25 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   let arLoading = false;
   let arUnavailable = false;
   let stripeReturnTimer = null;
+  let stripeFollowupTimer = null;
+  let stripeSuccessPending = false;
+  let stripeSuccessTimedOut = false;
+  function clearStripePollTimers() {
+    if (stripeReturnTimer) {
+      clearTimeout(stripeReturnTimer);
+      stripeReturnTimer = null;
+    }
+    if (stripeFollowupTimer) {
+      clearTimeout(stripeFollowupTimer);
+      stripeFollowupTimer = null;
+    }
+  }
   let pendingWithdrawAmount = '';
   let planInFlight = false;
   let pendingConfirmTierId = '';
   let pendingIdempotencyKey = '';
+  let prefilledPlanShortfallKey = '';
+  let planRequestGen = 0;
   const nextIdempotencyKey = () => (globalThis.crypto?.randomUUID
     ? crypto.randomUUID()
     : `plan_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`);
@@ -613,6 +636,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   })();
 
   function clearRequestedPlan() {
+    planRequestGen += 1;
     requestedPlanId = '';
     clearPendingPlan();
     try {
@@ -721,37 +745,82 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   function paintConfirmBar() {
     const bar = el('pass-confirm');
     const copy = el('pass-confirm-copy');
+    const payActionsEl = el('pass-confirm-pay-actions');
     const submitBtn = el('pass-confirm-submit');
     const cancelBtn = el('pass-confirm-cancel');
     if (!bar || !copy || !submitBtn || !cancelBtn) return;
 
     const tierObj = resolveTierObj(pendingConfirmTierId);
-    if (!tierObj) {
+    const { uncommittedUsd } = parsePlanSummary(lastPlan);
+    const shortfall = tierObj ? computeShortfallUsd(tierObj.priceUsd, uncommittedUsd) : 0;
+    const mode = resolveConfirmBarMode({
+      hasTier: Boolean(tierObj),
+      shortfallUsd: shortfall,
+      planInFlight,
+    });
+
+    if (!mode.visible) {
       bar.hidden = true;
+      submitBtn.hidden = false;
+      submitBtn.disabled = false;
+      if (payActionsEl) {
+        payActionsEl.hidden = true;
+        payActionsEl.innerHTML = '';
+      }
       return;
     }
 
-    const { uncommittedUsd } = parsePlanSummary(lastPlan);
-    const shortfall = computeShortfallUsd(tierObj.priceUsd, uncommittedUsd);
     const railsLabel = describeAcceptedDepositRails(lastBalance);
-    if (tierObj.id === 'unlimited') {
-      const u = parseUnlimitedPlanSummary(lastPlan, lastPlanCatalog);
-      const verb = u.active ? 'renew' : 'activate';
-      if (shortfall > 0) {
-        copy.textContent = `You need ${formatUsd(shortfall)} more uncommitted paid balance (${railsLabel}) to ${verb} ${UNLIMITED_PLAN.name} (${formatUsd(uncommittedUsd)} uncommitted of ${formatUsd(tierObj.priceUsd)} required). Deposit below first, then confirm.`;
+
+    if (mode.showPayActions) {
+      const railActions = resolvePlanShortfallRailActions({
+        shortfallUsd: shortfall,
+        balance: lastBalance,
+        stripeMeta,
+      });
+      const notes = railActions.map((a) => a.note).filter(Boolean).join(' ');
+      if (railActions.length === 0) {
+        copy.textContent = lastBalance
+          ? `You need ${formatUsd(shortfall)} more to activate ${tierObj.name}, and no online payment rail is currently available on this account (${formatUsd(uncommittedUsd)} available of ${formatUsd(tierObj.priceUsd)} required).`
+          : `You need ${formatUsd(shortfall)} more to activate ${tierObj.name} (${formatUsd(uncommittedUsd)} available of ${formatUsd(tierObj.priceUsd)} required), and payment rails could not be loaded yet.`;
+      } else if (tierObj.id === 'unlimited') {
+        const u = parseUnlimitedPlanSummary(lastPlan, lastPlanCatalog);
+        const verb = u.active ? 'renew' : 'activate';
+        copy.textContent = `You need ${formatUsd(shortfall)} more paid balance (${railsLabel}) to ${verb} ${UNLIMITED_PLAN.name} (${formatUsd(uncommittedUsd)} available of ${formatUsd(tierObj.priceUsd)} required). Pick a payment method to deposit first.${notes ? ` ${notes}` : ''}`;
       } else {
-        copy.textContent = `${formatUsd(tierObj.priceUsd)} will be charged from your uncommitted paid balance for ${tierObj.durationDays} days of Unlimited ${UNLIMITED_PLAN.modelName} (${tierObj.maxConcurrentSlots} concurrent slots). This subscription fee is consumed (not kept as universal credits) and does not auto-renew.`;
+        copy.textContent = `You need ${formatUsd(shortfall)} more qualifying deposit (${railsLabel}) to activate ${tierObj.name} (${formatUsd(uncommittedUsd)} available of ${formatUsd(tierObj.priceUsd)} required). Previously committed balance stays spendable forever. Pick a payment method to fund this deposit.${notes ? ` ${notes}` : ''}`;
       }
-      submitBtn.textContent = u.active ? `Confirm Renew (${formatPlanPrice(tierObj.priceUsd)})` : `Confirm Unlimited (${formatPlanPrice(tierObj.priceUsd)})`;
+      if (payActionsEl) {
+        if (railActions.length > 0) {
+          const refreshBtn = (stripeSuccessPending || stripeSuccessTimedOut)
+            ? '<button type="button" class="btn ghost sm" data-pass-retry-balance>Refresh status</button>'
+            : '';
+          payActionsEl.innerHTML = railActions
+            .map((action, idx) => `<button type="button" class="btn ${idx === 0 ? '' : 'ghost '}sm" data-pass-pay-rail="${esc(action.rail)}">${esc(action.label)}</button>`)
+            .join('') + refreshBtn;
+        } else {
+          payActionsEl.innerHTML = `<button type="button" class="btn ${lastBalance ? 'ghost ' : ''}sm" data-pass-retry-balance>${lastBalance ? 'Refresh status' : 'Refresh payment options'}</button><button type="button" class="btn sm" data-pass-scroll-add-funds>Go to Add Funds</button>`;
+        }
+        payActionsEl.hidden = false;
+      }
+      submitBtn.hidden = !mode.showConfirm;
+      submitBtn.disabled = mode.confirmDisabled;
     } else {
-      if (shortfall > 0) {
-        copy.textContent = `You need ${formatUsd(shortfall)} more uncommitted ${railsLabel} deposit to activate ${tierObj.name} (${formatUsd(uncommittedUsd)} uncommitted of ${formatUsd(tierObj.priceUsd)} required). Previously committed unspent balance stays spendable forever and does not fund a new 30-day cycle. Deposit below first, then confirm.`;
-      } else {
-        copy.textContent = `Confirm ${tierObj.name} ($${tierObj.priceUsd} for 30 days) by committing ${formatUsd(tierObj.priceUsd)} of your uncommitted deposit (${formatUsd(uncommittedUsd)} available). 100% of that deposit remains spendable as non-expiring universal credits across all models.`;
+      if (payActionsEl) {
+        payActionsEl.hidden = true;
+        payActionsEl.innerHTML = '';
       }
-      submitBtn.textContent = `Confirm ${tierObj.shortName} ($${tierObj.priceUsd})`;
+      submitBtn.hidden = !mode.showConfirm;
+      if (tierObj.id === 'unlimited') {
+        const u = parseUnlimitedPlanSummary(lastPlan, lastPlanCatalog);
+        copy.textContent = `${formatUsd(tierObj.priceUsd)} will be charged from your uncommitted paid balance for ${tierObj.durationDays} days of Unlimited ${UNLIMITED_PLAN.modelName} (${tierObj.maxConcurrentSlots} concurrent slots). This subscription fee is consumed (not kept as universal credits) and does not auto-renew.`;
+        submitBtn.textContent = u.active ? `Confirm Renew (${formatPlanPrice(tierObj.priceUsd)})` : `Confirm Unlimited (${formatPlanPrice(tierObj.priceUsd)})`;
+      } else {
+        copy.textContent = `Confirm ${tierObj.name} ($${tierObj.priceUsd} for 30 days) by committing ${formatUsd(tierObj.priceUsd)} of your available deposit (${formatUsd(uncommittedUsd)} ready). 100% of that deposit remains spendable as non-expiring universal credits across all models.`;
+        submitBtn.textContent = `Confirm ${tierObj.shortName} ($${tierObj.priceUsd})`;
+      }
+      submitBtn.disabled = mode.confirmDisabled;
     }
-    submitBtn.disabled = planInFlight;
     cancelBtn.disabled = planInFlight;
     bar.hidden = false;
   }
@@ -810,7 +879,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     }
 
     const bonusEl = el('pass-bonus');
-    bonusEl.textContent = `· Uncommitted qualifying deposit: ${formatUsd(uncommittedUsd)}`;
+    bonusEl.textContent = `· Available new deposit for a plan: ${formatUsd(uncommittedUsd)}`;
 
     const cancelBtn = el('pass-cancel');
     cancelBtn.hidden = !(isActive && autoRenew);
@@ -827,7 +896,8 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         ? 'Active'
         : lowerTier
           ? 'Included'
-          : tier.rateTierLabel.replace('Wholesale ', '');
+          : (tier.badge || String(tier.rateTierLabel || '').replace('Wholesale ', ''));
+      const highlightBadge = current || (!lowerTier && tier.badge === 'Most Popular');
       const ctaLabel = current
         ? 'Active'
         : lowerTier
@@ -840,7 +910,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         <div class="pass-tier-card ${current ? 'is-active' : ''} ${lowerTier ? 'is-included' : ''} ${requested ? 'is-requested' : ''}">
           <div class="pass-tier-head">
             <strong>${esc(tier.shortName)}</strong>
-            <span class="badge ${current ? 'pro' : ''}">${esc(badgeLabel)}</span>
+            <span class="badge ${highlightBadge ? 'pro' : ''}">${esc(badgeLabel)}</span>
           </div>
           <div class="pass-tier-price">$${tier.priceUsd}<span style="font-size:11px;color:rgba(250,251,255,0.55);font-weight:400;"> / 30d</span></div>
           <div class="pass-tier-tokens">${esc(tier.headlineTokens)} Flash tokens</div>
@@ -874,6 +944,8 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         : '<p class="hint" style="margin:8px 0 0;">Send <code>X-Wait-For-Slot: false</code> to fail fast with HTTP 429 when both slots are busy. Normal renewal opens 7 days before expiry.</p>'}`
       : '<p class="hint" style="margin:8px 0 0;">Consumed subscription fee (not retained as credits). Manual renewal only, no auto-renew. Stackable with any Deposit Plan above.</p>';
 
+    const codingRange = UNLIMITED_PLAN.codingTokensRange || '4.5B to 6.8B+';
+    const exclHtml = (UNLIMITED_PLAN.excludedVariants || []).map((v) => `<code>${esc(v)}</code>`).join(', ');
     wrap.innerHTML = `
       <div class="pass-unlimited-card ${u.active ? 'is-active' : ''} ${requested && !u.active ? 'is-requested' : ''}" data-unlimited-card>
         <div class="pass-unlimited-top">
@@ -883,7 +955,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
               <strong>${esc(UNLIMITED_PLAN.name)}</strong>
               ${stateBadge}
             </div>
-            <p class="pass-unlimited-sub">Flat-rate <strong>${esc(UNLIMITED_PLAN.modelName)}</strong> (<code>${esc(u.model)}</code>, standard speed) across <strong>${esc(u.maxConcurrentSlots)} concurrent coding-agent slots</strong> with zero 5-hour or weekly caps. Includes ${esc(formatTokenCount(u.fairUseLimit))} output-equivalent units/${esc(u.durationDays)}d (0.025x cached input, 0.125x uncached input, 1x output, roughly 4.5B to 6.8B+ coding tokens assuming 95% to 97% cached input, 2% to 3% uncached, and 1% to 3% output, up to 10B cached; excess bills at standard PAYG); same API key as your PAYG and 1M/day free models.</p>
+            <p class="pass-unlimited-sub"><strong>~${esc(codingRange)} coding tokens / ${esc(u.durationDays)}d</strong> · Flat-rate <strong>${esc(UNLIMITED_PLAN.modelName)}</strong> (<code>${esc(u.model)}</code>, standard speed) across <strong>${esc(u.maxConcurrentSlots)} concurrent coding-agent slots</strong> with zero 5-hour or weekly caps. Includes ${esc(formatTokenCount(u.fairUseLimit))} output-equivalent units/${esc(u.durationDays)}d (0.025x cached input, 0.125x uncached input, 1x output, roughly ${esc(codingRange)} coding tokens assuming 95% to 97% cached input, 2% to 3% uncached, and 1% to 3% output, up to 10B cached; excess bills at standard PAYG). Excludes ${exclHtml} (all billed separately at published PAYG rates on the same API key, alongside eligible 1M/day free models).</p>
           </div>
           <div class="pass-unlimited-action">
             <div class="pass-unlimited-price">${esc(formatPlanPrice(u.priceUsd))}<span> / ${esc(u.durationDays)}d</span></div>
@@ -902,11 +974,15 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
 
     el('credit-val').textContent = formatUsd(creditVal);
     el('usdc-val').textContent = formatUsd(usdcVal);
+    const usdcBadge = el('usdc-badge');
+    if (usdcBadge) usdcBadge.textContent = describeAcceptedDepositRails(b);
+    const retryBtn = el('retry-balance');
+    if (retryBtn) retryBtn.hidden = true;
 
     if (heldVal > 0) {
       el('usdc-hint').textContent = `${formatUsd(heldVal)} held in-flight · Spent after credits.`;
     } else {
-      el('usdc-hint').textContent = 'Spent in order: credit, then USDC.';
+      el('usdc-hint').textContent = 'Spent in order: credit, then paid balance.';
     }
 
     el('x402-pay').hidden = !b.payments_open;
@@ -954,6 +1030,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       const badge = el('add-funds-badge');
       if (badge) badge.textContent = stripeMeta.enabled ? 'Card · Stripe' : 'Card · Coming soon';
     }
+    paintConfirmBar();
   }
 
   function sayStripe(msg, isErr = false) {
@@ -1300,6 +1377,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   }
 
   async function refreshAll() {
+    const reqGen = planRequestGen;
     const [balRes, sumRes, stakeRes, planRes, usageRes, catRes] = await Promise.allSettled([
       getBalance(),
       getPayoutSummary(),
@@ -1314,8 +1392,14 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     } else {
       lastPlanCatalog = null;
     }
-    if (balRes.status === 'fulfilled') paintBalance(balRes.value);
-    else sayDeposit(balRes.reason?.message || 'Could not load Base USDC balance.', true);
+    if (balRes.status === 'fulfilled') {
+      paintBalance(balRes.value);
+    } else {
+      const retryBtn = el('retry-balance');
+      if (retryBtn) retryBtn.hidden = false;
+      sayDeposit(balRes.reason?.message || 'Could not load paid balance.', true);
+      paintConfirmBar();
+    }
 
     if (usageRes.status === 'fulfilled') lastUsage = usageRes.value;
 
@@ -1332,12 +1416,13 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
 
     if (planRes.status === 'fulfilled') {
       paintPlan(planRes.value);
-      if (requestedPlanId && !planRes.value?.unavailable) {
+      if (reqGen === planRequestGen && requestedPlanId && !planRes.value?.unavailable) {
         const reqTier = requestedPlanId === 'unlimited'
           ? UNLIMITED_PLAN
           : WHOLESALE_TIERS.find((t) => t.id === requestedPlanId);
         const { activeTierId, isActive, uncommittedUsd } = parsePlanSummary(planRes.value);
         const activeTier = WHOLESALE_TIERS.find((t) => t.id === activeTierId) || null;
+        let keepPending = false;
         if (reqTier?.id === 'unlimited') {
           const u = parseUnlimitedPlanSummary(planRes.value, lastPlanCatalog);
           if (u.active && !u.isInRenewalWindow) {
@@ -1347,6 +1432,8 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
                 : `${UNLIMITED_PLAN.name} is already active on your account.`,
             );
           } else if (!u.hasCatalog) {
+            keepPending = true;
+            savePendingPlan('unlimited');
             sayPass('Unlimited Plan availability could not be verified right now. Refresh in a moment.', true);
           } else if (!u.salesEnabled) {
             sayPass('Unlimited Plan sales are paused right now.', true);
@@ -1354,15 +1441,34 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
             sayPass('The Unlimited Plan beta is currently at its 50-subscriber capacity. Try again as slots open.', true);
           } else {
             const shortfall = computeShortfallUsd(u.priceUsd, uncommittedUsd);
+            if (pendingConfirmTierId !== 'unlimited' || !pendingIdempotencyKey) {
+              pendingIdempotencyKey = nextIdempotencyKey();
+            }
+            pendingConfirmTierId = 'unlimited';
             if (shortfall > 0) {
-              applyDepositPrefill(shortfall);
-              const railsLabel = describeAcceptedDepositRails(lastBalance);
-              sayPass(`Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${UNLIMITED_PLAN.name} (${formatPlanPrice(u.priceUsd)} consumed subscription fee; ${formatUsd(uncommittedUsd)} uncommitted).`);
-            } else {
-              if (pendingConfirmTierId !== 'unlimited' || !pendingIdempotencyKey) {
-                pendingIdempotencyKey = nextIdempotencyKey();
+              keepPending = true;
+              if (!stripeSuccessTimedOut) {
+                savePendingPlan('unlimited');
               }
-              pendingConfirmTierId = 'unlimited';
+              const pfKey = `unlimited:${shortfall}`;
+              if (prefilledPlanShortfallKey !== pfKey) {
+                prefilledPlanShortfallKey = pfKey;
+                applyDepositPrefill(shortfall);
+                const railsLabel = describeAcceptedDepositRails(lastBalance);
+                sayPass(
+                  stripeSuccessPending
+                    ? `Card payment received for ${UNLIMITED_PLAN.name}. Waiting for balance confirmation (${formatUsd(uncommittedUsd)} available of ${formatUsd(u.priceUsd)} required)…`
+                    : stripeSuccessTimedOut
+                      ? `Card payment is still settling for ${UNLIMITED_PLAN.name}. Click Refresh status above once it credits.`
+                      : `Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${UNLIMITED_PLAN.name} (${formatPlanPrice(u.priceUsd)} consumed subscription fee; ${formatUsd(uncommittedUsd)} available).`,
+                );
+              }
+              paintConfirmBar();
+            } else {
+              stripeSuccessPending = false;
+              stripeSuccessTimedOut = false;
+              clearStripePollTimers();
+              prefilledPlanShortfallKey = '';
               paintConfirmBar();
               sayPass(`Review and confirm ${UNLIMITED_PLAN.name} (${formatPlanPrice(u.priceUsd)} / ${u.durationDays}d subscription fee) above.`);
             }
@@ -1374,21 +1480,43 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
             sayPass(`${reqTier.name} is already included in your active ${activeTier.name}.`);
           } else {
             const shortfall = computeShortfallUsd(reqTier.priceUsd, uncommittedUsd);
+            if (pendingConfirmTierId !== reqTier.id || !pendingIdempotencyKey) {
+              pendingIdempotencyKey = nextIdempotencyKey();
+            }
+            pendingConfirmTierId = reqTier.id;
             if (shortfall > 0) {
-              applyDepositPrefill(shortfall);
-              const railsLabel = describeAcceptedDepositRails(lastBalance);
-              sayPass(`Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${reqTier.name} (${formatUsd(uncommittedUsd)} uncommitted of ${formatUsd(reqTier.priceUsd)} required).`);
-            } else {
-              if (pendingConfirmTierId !== reqTier.id || !pendingIdempotencyKey) {
-                pendingIdempotencyKey = nextIdempotencyKey();
+              keepPending = true;
+              if (!stripeSuccessTimedOut) {
+                savePendingPlan(reqTier.id);
               }
-              pendingConfirmTierId = reqTier.id;
+              const pfKey = `${reqTier.id}:${shortfall}`;
+              if (prefilledPlanShortfallKey !== pfKey) {
+                prefilledPlanShortfallKey = pfKey;
+                applyDepositPrefill(shortfall);
+                const railsLabel = describeAcceptedDepositRails(lastBalance);
+                sayPass(
+                  stripeSuccessPending
+                    ? `Card payment received for ${reqTier.name}. Waiting for balance confirmation (${formatUsd(uncommittedUsd)} available of ${formatUsd(reqTier.priceUsd)} required)…`
+                    : stripeSuccessTimedOut
+                      ? `Card payment is still settling for ${reqTier.name}. Click Refresh status above once it credits.`
+                      : `Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${reqTier.name} (${formatUsd(uncommittedUsd)} available of ${formatUsd(reqTier.priceUsd)} required).`,
+                );
+              }
+              paintConfirmBar();
+            } else {
+              stripeSuccessPending = false;
+              stripeSuccessTimedOut = false;
+              clearStripePollTimers();
+              prefilledPlanShortfallKey = '';
               paintConfirmBar();
               sayPass(`Review and confirm ${reqTier.name} ($${reqTier.priceUsd} / 30d) above.`);
             }
           }
         }
-        clearRequestedPlan();
+        if (!keepPending) {
+          prefilledPlanShortfallKey = '';
+          clearRequestedPlan();
+        }
       }
     } else if (!lastPlan) {
       paintPlan({ unavailable: true });
@@ -1496,7 +1624,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         return;
       }
     }
-    sayDeposit('Transfer submitted on Base — balance will credit automatically after confirmation.');
+    sayDeposit('Transfer submitted on Base. Balance will credit automatically after confirmation.');
   }
 
   async function payWithX402() {
@@ -1517,7 +1645,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     sayDeposit('Settling x402 authorization on Base…');
     const res = await topUpBalance(amt, payment);
     paintBalance(res);
-    sayDeposit(res.payment === 'credited' ? `Credited ${formatUsd(amt)} Base USDC.` : 'Settling on Base — updates automatically.');
+    sayDeposit(res.payment === 'credited' ? `Credited ${formatUsd(amt)} Base USDC.` : 'Settling on Base. Updates automatically.');
     await refreshAll();
   }
 
@@ -1576,7 +1704,71 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     await ensureBaseAddressIntent();
   });
 
-  root.addEventListener('click', (e) => {
+  const onRootClick = (e) => {
+    const retryBal = e.target.closest('[data-retry-balance], [data-pass-retry-balance]');
+    if (retryBal) {
+      if (retryBal.hasAttribute('data-retry-balance')) {
+        retryBal.hidden = true;
+        sayDeposit('Refreshing balance…');
+      } else {
+        retryBal.disabled = true;
+        prefilledPlanShortfallKey = '';
+        sayPass('Refreshing balance…');
+      }
+      refreshAll().finally(() => {
+        if (closed) return;
+        retryBal.disabled = false;
+        paintConfirmBar();
+      });
+      return;
+    }
+    const scrollAddFunds = e.target.closest('[data-pass-scroll-add-funds]');
+    if (scrollAddFunds) {
+      root.querySelector('#add-funds-title')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+      amountInput?.focus?.({ preventScroll: true });
+      return;
+    }
+    const payRailBtn = e.target.closest('[data-pass-pay-rail]');
+    if (payRailBtn) {
+      stripeSuccessTimedOut = false;
+      const targetRail = payRailBtn.dataset.passPayRail;
+      if (targetRail === DEPOSIT_RAIL_STRIPE && !stripeMeta.enabled) {
+        sayStripe('Card checkout is not enabled on this account right now.', true);
+        return;
+      }
+      if (targetRail === DEPOSIT_RAIL_TRON && !isTronRailEnabled(lastBalance)) {
+        sayTron('Tron USDT deposits are not enabled on this account right now.', true);
+        return;
+      }
+      const tierObj = resolveTierObj(pendingConfirmTierId || requestedPlanId);
+      if (!tierObj) {
+        sayPass('Could not resolve the selected plan right now. Refresh status or pick a plan above.', true);
+        return;
+      }
+      requestedPlanId = tierObj.id;
+      savePendingPlan(tierObj.id);
+      const { uncommittedUsd } = parsePlanSummary(lastPlan);
+      const shortfall = computeShortfallUsd(tierObj.priceUsd, uncommittedUsd);
+      const railActions = shortfall > 0
+        ? resolvePlanShortfallRailActions({ shortfallUsd: shortfall, balance: lastBalance, stripeMeta })
+        : [];
+      const chosen = railActions.find((a) => a.rail === targetRail);
+      if (shortfall > 0) applyDepositPrefill(shortfall);
+      selectDepositRail(targetRail);
+      const addTitle = root.querySelector('#add-funds-title');
+      addTitle?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+      if (targetRail === DEPOSIT_RAIL_STRIPE) {
+        (root.querySelector('#stripe-amount') || el('stripe-checkout-btn'))?.focus?.({ preventScroll: true });
+      } else if (targetRail === DEPOSIT_RAIL_TRON) {
+        if (chosen) {
+          sayTron(`Send at least ${formatUsd(chosen.amountUsd)} USDT (Tron TRC-20) to cover ${tierObj.name}${chosen.note ? ` (${chosen.note})` : ''}.`);
+        }
+        (el('verify-tron-tx') || el('copy-tron'))?.focus?.({ preventScroll: true });
+      } else {
+        amountInput?.focus?.({ preventScroll: true });
+      }
+      return;
+    }
     const railTab = e.target.closest('[data-rail-tab]');
     if (railTab) {
       selectDepositRail(railTab.dataset.railTab);
@@ -1646,6 +1838,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     }
     const subBtn = e.target.closest('[data-pass-subscribe]');
     if (subBtn && !subBtn.disabled && !planInFlight) {
+      stripeSuccessTimedOut = false;
       const tierId = subBtn.dataset.passSubscribe;
       const tierObj = resolveTierObj(tierId);
       if (!tierObj) return;
@@ -1656,12 +1849,14 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       const { uncommittedUsd } = parsePlanSummary(lastPlan);
       const shortfall = computeShortfallUsd(tierObj.priceUsd, uncommittedUsd);
       if (shortfall > 0) {
+        requestedPlanId = tierId;
+        savePendingPlan(tierId);
         applyDepositPrefill(shortfall);
         const railsLabel = describeAcceptedDepositRails(lastBalance);
         sayPass(
           tierId === 'unlimited'
-            ? `Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${UNLIMITED_PLAN.name} (${formatUsd(uncommittedUsd)} uncommitted of ${formatUsd(tierObj.priceUsd)} required).`
-            : `Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${tierObj.name} (${formatUsd(uncommittedUsd)} uncommitted of ${formatUsd(tierObj.priceUsd)} required).`,
+            ? `Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${UNLIMITED_PLAN.name} (${formatUsd(uncommittedUsd)} available of ${formatUsd(tierObj.priceUsd)} required).`
+            : `Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${tierObj.name} (${formatUsd(uncommittedUsd)} available of ${formatUsd(tierObj.priceUsd)} required).`,
           true,
         );
       } else {
@@ -1672,8 +1867,13 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     }
     const confirmCancelBtn = e.target.closest('[data-pass-confirm-cancel]');
     if (confirmCancelBtn && !planInFlight) {
+      clearStripePollTimers();
+      stripeSuccessPending = false;
+      stripeSuccessTimedOut = false;
+      prefilledPlanShortfallKey = '';
       pendingConfirmTierId = '';
       pendingIdempotencyKey = '';
+      clearRequestedPlan();
       paintConfirmBar();
       sayPass('');
       return;
@@ -1741,7 +1941,8 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
           setPlanBusy(false);
         });
     }
-  });
+  };
+  root.addEventListener('click', onRootClick);
 
   el('deposit-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -1940,6 +2141,8 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       if (!isSafeStripeCheckoutUrl(res?.checkout_url)) {
         throw new Error('Stripe returned an invalid checkout link.');
       }
+      const planToKeep = pendingConfirmTierId || requestedPlanId;
+      if (planToKeep) savePendingPlan(planToKeep);
       window.location.assign(res.checkout_url);
     } catch (err) {
       if (closed) return;
@@ -2306,14 +2509,46 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
       }
     } catch {}
+    requestedPlanId = applyStripeReturnPlanState({
+      stripeReturn,
+      requestedPlanId,
+      savePendingPlan,
+      clearRequestedPlan,
+    });
     if (stripeReturn === 'success') {
-      toast?.('Card payment received. Refreshing your balance…');
-      stripeReturnTimer = setTimeout(() => {
-        if (closed) return;
-        refreshAll();
-        if (stripeMeta.enabled && stripeMeta.autoRechargeSupported) loadAutoRecharge();
-      }, 3000);
+      stripeSuccessPending = true;
+      toast?.('Card payment received. Refreshing your balance and plan status…');
+      const pollDelaysMs = [3000, 5000, 7000, 10000];
+      const runStripePoll = (stepIdx) => {
+        stripeReturnTimer = setTimeout(async () => {
+          stripeReturnTimer = null;
+          if (closed || !stripeSuccessPending) return;
+          await refreshAll();
+          if (closed || !stripeSuccessPending) return;
+          if (stepIdx === 0 && stripeMeta.enabled && stripeMeta.autoRechargeSupported) loadAutoRecharge();
+          if (stepIdx + 1 < pollDelaysMs.length) {
+            runStripePoll(stepIdx + 1);
+            return;
+          }
+          stripeFollowupTimer = setTimeout(async () => {
+            stripeFollowupTimer = null;
+            if (closed || !stripeSuccessPending) return;
+            stripeSuccessPending = false;
+            stripeSuccessTimedOut = true;
+            prefilledPlanShortfallKey = '';
+            clearPendingPlan();
+            await refreshAll();
+          }, 0);
+        }, pollDelaysMs[stepIdx]);
+      };
+      runStripePoll(0);
     } else if (stripeReturn === 'cancel') {
+      clearStripePollTimers();
+      stripeSuccessPending = false;
+      stripeSuccessTimedOut = false;
+      prefilledPlanShortfallKey = '';
+      pendingConfirmTierId = '';
+      pendingIdempotencyKey = '';
       toast?.('Card top-up cancelled. No charge was made.');
     }
   })();
@@ -2323,9 +2558,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
 
   return () => {
     closed = true;
-    if (stripeReturnTimer) {
-      clearTimeout(stripeReturnTimer);
-      stripeReturnTimer = null;
-    }
+    root.removeEventListener('click', onRootClick);
+    clearStripePollTimers();
   };
 }
