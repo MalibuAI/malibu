@@ -13,6 +13,8 @@ import {
 } from '../scripts/build-seo-models.mjs';
 import { buildSitemapSets } from '../scripts/build-sitemaps.mjs';
 import { extractXmlLocs, fetchSitemapUrls, runSubmitIndexNow } from '../scripts/submit-indexnow.mjs';
+import { shouldLoadKbf } from '../src/model-detail.mjs';
+import { MEDIA_MODEL_CATALOG } from '../src/models-data.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
 
@@ -332,4 +334,12 @@ test('trust and verify pages both omit section-grain for strict img-src CSP and 
     }),
     /No same-host URLs resolved/,
   );
+
+  for (const media of MEDIA_MODEL_CATALOG) {
+    assert.equal(shouldLoadKbf(media.id), false, `shouldLoadKbf must skip media ID ${media.id}`);
+  }
+  assert.equal(shouldLoadKbf({ id: 'any-media', mediaStudio: true }), false);
+  assert.equal(shouldLoadKbf(''), false);
+  assert.equal(shouldLoadKbf('deepseek-v4.1-flash-uncensored'), true);
+  assert.equal(shouldLoadKbf({ id: 'glm-5.3-flash-uncensored', mediaStudio: false }), true);
 });
