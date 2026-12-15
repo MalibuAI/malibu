@@ -46,13 +46,14 @@ test('the callback checks the sign-in before it creates a key', async () => {
   assert.ok(page.indexOf('!takeSignInState(') < page.indexOf('await exchangeHandoff('));
 });
 
-test('GitHub and Google sign-in start only from the dialog that shows the disclosure', async () => {
+test('GitHub and Google sign-in render in the clean Sign in modal without promo disclosure copy', async () => {
   const page = await readFile(new URL('../console/index.html', import.meta.url), 'utf8');
   const keys = await readFile(new URL('../console/views/keys.js', import.meta.url), 'utf8');
   assert.equal(page.match(/startGitHubSignIn\(\)/g).length, 1);
   assert.equal(page.match(/startGoogleSignIn\(\)/g).length, 1);
   assert.doesNotMatch(keys, /startGitHubSignIn|startGoogleSignIn/);
-  assert.match(page, /data-signin-actions>\s*<p class="disclosure">/);
+  assert.doesNotMatch(page, /Unlock full quota|class="disclosure"/);
+  assert.match(page, /<h2 id="modal-title">Sign in<\/h2>/);
   assert.match(page, /<button class="btn google" type="button" data-google-signin hidden>/);
   assert.match(page, /\.modal \.btn\[hidden\] \{ display: none; \}/);
   assert.match(page, /googleOAuthEnabled = Boolean\(s\?\.auth\?\.google\)/);
