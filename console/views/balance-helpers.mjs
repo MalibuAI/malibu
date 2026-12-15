@@ -461,7 +461,7 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
       <div class="billing-col-head"><h2>What Unlimited Plan ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d) includes</h2><a href="/plans/#unlimited" class="btn ghost sm">Full plan specs ↗</a></div>
       <div class="pass-included-grid">
         <div class="pass-included-row"><strong>${escapeBalanceHtml(UNLIMITED_PLAN.modelName)}</strong><span>Flat-rate standard route · ${escapeBalanceHtml(UNLIMITED_PLAN.maxConcurrentSlots)} concurrent coding-agent slots</span><span class="c-discount-badge">${escapeBalanceHtml(fairUseM)}M fair-use units/${UNLIMITED_PLAN.durationDays}d</span></div>
-        <div class="pass-included-row"><strong>Same API key across 80+ models</strong><span>Works alongside PAYG and eligible 1M/day free models</span><span class="badge">Manual renewal</span></div>
+        <div class="pass-included-row"><strong>Same API key across all live models</strong><span>Works alongside PAYG and eligible 1M/day free models</span><span class="badge">Manual renewal</span></div>
         <div class="pass-included-row"><strong>Zero 5-hour caps</strong><span>Built for Claude Code, Codex, Cline, and Cursor loops</span><span class="badge">Consumed monthly fee</span></div>
       </div>
     </div>`;
@@ -470,7 +470,7 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
   const tier = requestedPlanId ? (tiers || []).find((t) => t.id === requestedPlanId) : null;
   const heading = tier ? `Sign in to activate ${escapeBalanceHtml(tier.name)} ($${escapeBalanceHtml(tier.priceUsd)})` : 'Sign in to fund or withdraw Base USDC';
   const copy = tier
-    ? `Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to fund $${escapeBalanceHtml(tier.priceUsd)} and activate ${escapeBalanceHtml(tier.name)}. 100% stays spendable as non-expiring universal credits across 80+ models.`
+    ? `Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to fund $${escapeBalanceHtml(tier.priceUsd)} and activate ${escapeBalanceHtml(tier.name)}. 100% stays spendable as non-expiring universal credits across all live models.`
     : 'Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) for Base USDC deposits, affiliate earnings, and node withdrawals, or create a keyless Base USDC API key.';
   const previewTiers = (tiers || []).map((t) => `<div class="pass-tier-card ${t.id === requestedPlanId ? 'is-requested' : ''}">
       <div class="pass-tier-head"><strong>${escapeBalanceHtml(t.shortName)}</strong><span class="badge">${escapeBalanceHtml(t.headlineTokens)}</span></div>

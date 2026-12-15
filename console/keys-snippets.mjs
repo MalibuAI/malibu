@@ -33,7 +33,7 @@ export const RAW_AGENT_SNIPPETS = [
     label: 'curl',
     endpoint: '/v1/chat/completions',
     freeNote: 'Runs free inside your 1M tokens/day quota (GitHub, instant-signup key, active wallet, or $1+ deposited wallet) on GLM 5.3 Flash Uncensored.',
-    paidNote: 'Paid uncensored route: DeepSeek V4.1 Flash Uncensored. Billed from your non-expiring credit balance across 80+ models (Starter $9 or Builder $19).',
+    paidNote: 'Paid uncensored route: DeepSeek V4.1 Flash Uncensored. Billed from your non-expiring credit balance across all live models (Starter $9 or Builder $19).',
     codeForTier(tier) {
       const model = tier === 'paid' ? PAID_CURL_MODEL : FREE_QUICKSTART_MODEL;
       return [
@@ -278,12 +278,12 @@ export function formatPoolStatusStripHtml(poolSummary, { esc = escapeHtmlText } 
   const totalFree = Number(poolSummary.freeSlots) || 0;
   const totalSlots = Number(poolSummary.totalSlots) || 0;
   if (!focus && totalSlots <= 0) {
-    return `<div class="keys-pool-strip" data-quickstart-pool-status role="status"><span class="keys-pool-dot" aria-hidden="true"></span><span class="keys-pool-text">${ready} ready node${ready === 1 ? '' : 's'} online. Funded credits route without free-queue waits across 80+ models.</span><a class="keys-pool-link" href="${STARTER_PLAN_HREF}">Starter Plan ($9) →</a></div>`;
+    return `<div class="keys-pool-strip" data-quickstart-pool-status role="status"><span class="keys-pool-dot" aria-hidden="true"></span><span class="keys-pool-text">${ready} ready node${ready === 1 ? '' : 's'} online. Funded credits route without free-queue waits across all live models.</span><a class="keys-pool-link" href="${STARTER_PLAN_HREF}">Starter Plan ($9) →</a></div>`;
   }
   const busy = focus ? focus.freeSlots === 0 : (totalSlots > 0 && totalFree === 0);
   const modelText = focus && focus.totalSlots > 0 ? `${focus.name}: ${focus.freeSlots}/${focus.totalSlots} slots free` : `${totalFree}/${totalSlots} slots free`;
   const poolTail = totalSlots > 0 && focus && totalSlots !== focus.totalSlots ? ` (${totalFree}/${totalSlots} pool total across ${ready} ready node${ready === 1 ? '' : 's'})` : ` (${ready} ready node${ready === 1 ? '' : 's'})`;
-  const priorityHint = busy ? 'Free queue is busy right now. Funded credits skip shared queues.' : 'Funded credits skip free-queue limits across 80+ models.';
+  const priorityHint = busy ? 'Free queue is busy right now. Funded credits skip shared queues.' : 'Funded credits skip free-queue limits across all live models.';
   return `<div class="keys-pool-strip${busy ? ' is-busy' : ''}" data-quickstart-pool-status role="status"><span class="keys-pool-dot${busy ? ' is-busy' : ''}" aria-hidden="true"></span><span class="keys-pool-text"><strong>Live free pool:</strong> ${esc(modelText)}${esc(poolTail)}. ${esc(priorityHint)}</span><a class="keys-pool-link" href="${STARTER_PLAN_HREF}">Starter Plan ($9) →</a></div>`;
 }
 
@@ -364,7 +364,7 @@ export function mountAgentSnippetsPanel(
         <div class="keys-quickstart-head">
           <div>
             <h2 style="margin-bottom:4px;">First API call in 10 seconds</h2>
-            <p class="hint" style="margin:0;">Start on free 1M/day (<code>${esc(FREE_QUICKSTART_MODEL)}</code>) for an instant 200 OK, or switch to Paid Credits for 80+ frontier and uncensored models.</p>
+            <p class="hint" style="margin:0;">Start on free 1M/day (<code>${esc(FREE_QUICKSTART_MODEL)}</code>) for an instant 200 OK, or switch to Paid Credits for all live frontier and uncensored models.</p>
           </div>
           <span class="keys-endpoint-pill" data-snippet-endpoint>${esc(active.endpoint)}</span>
         </div>
@@ -373,7 +373,7 @@ export function mountAgentSnippetsPanel(
             Free 1M/day (<code>${esc(FREE_QUICKSTART_MODEL)}</code>)
           </button>
           <button type="button" class="quickstart-tier-btn${activeTier === 'paid' ? ' active' : ''}" data-quickstart-tier="paid" aria-pressed="${activeTier === 'paid' ? 'true' : 'false'}">
-            Paid Credits (80+ models)
+            Paid Credits (all live models)
           </button>
         </div>
         <div data-quickstart-pool-slot>${poolHtml}</div>

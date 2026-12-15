@@ -1436,7 +1436,7 @@
         : `Free pool: ${activeFree}/${activeTotal} slots free across ${summary.readyProviders} ready node${summary.readyProviders === 1 ? '' : 's'}`;
       const statusCopy = busy
         ? 'Shared free queue is busy right now. Funded credits skip queues.'
-        : '1M/day free Mac pool, or add credits from $9 for priority across 80+ models.';
+        : '1M/day free Mac pool, or add credits from $9 for priority across all live models.';
       welcomeNoteEl.innerHTML = `<span class="welcome-pool-dot${busy ? ' is-busy' : ''}" aria-hidden="true"></span>`
         + `<span class="welcome-pool-copy"><strong>${escapeHtml(slotHeadline)}</strong> · ${escapeHtml(statusCopy)}</span>`
         + `<button type="button" class="welcome-pool-cta" data-welcome-billing>${busy ? 'Bypass queue ($9+)' : 'Starter Plan ($9)'}</button>`;

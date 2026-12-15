@@ -81,7 +81,7 @@ export function mount(root, { navigate, esc, toast }) {
         <button type="button" class="scope-btn" data-scope="all" aria-pressed="false">All priced catalog</button>
       </div>
       <input type="search" data-search placeholder="Search model name or API ID…" aria-label="Search models" />
-      <select data-filter aria-label="Pool filter">
+      <select data-filter aria-label="Model filter">
         <option value="all">All models</option>
         <option value="discounted">Discounted vs Reference</option>
         <option value="uncensored">Uncensored only</option>
@@ -159,7 +159,6 @@ export function mount(root, { navigate, esc, toast }) {
               <th style="text-align:right;">Cached input</th>
               <th style="text-align:right;">Context</th>
               <th style="text-align:right;">Max output</th>
-              <th>Pool</th>
               <th style="text-align:right;">vs Reference</th>
               <th></th>
             </tr>
@@ -168,9 +167,6 @@ export function mount(root, { navigate, esc, toast }) {
             ${filtered.map((item) => {
               const badge = modelFamilyBadge(item);
               const pageHref = modelPageHref(item);
-              const poolLabel = item.source === 'apple_silicon'
-                ? 'Community Pool'
-                : (item.tee ? 'NVIDIA TEE' : 'Malibu Router');
               const ctxLabel = item.maxContextTokens ? formatContextWindow(item.maxContextTokens) : '-';
               const maxOutLabel = item.maxOutputTokens ? formatContextWindow(item.maxOutputTokens) : '-';
               const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
@@ -223,7 +219,6 @@ export function mount(root, { navigate, esc, toast }) {
                 <td class="mono-cell" style="text-align:right;">${fmtPrice(item.price?.cached, item.price?.originalCached)}</td>
                 <td class="mono-cell" style="text-align:right;">${esc(ctxLabel)}</td>
                 <td class="mono-cell" style="text-align:right;">${esc(maxOutLabel)}</td>
-                <td>${esc(poolLabel)}</td>
                 <td class="mono-cell" style="text-align:right;">${discountHtml}</td>
                 <td style="text-align:right;"><a class="c-chevron" href="${esc(pageHref)}" aria-label="View ${esc(item.name)}">›</a></td>
               </tr>`;

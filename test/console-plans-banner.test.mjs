@@ -76,7 +76,7 @@ test('banner markup includes exact ledger-accurate copy, links, dismiss control,
   const html = renderPlansBannerHtml();
   assert.ok(html.includes(PLANS_BANNER_COPY));
   assert.ok(
-    html.includes('80+ uncensored and coding models including GLM 5.3 Flash Uncensored and DeepSeek V4.1 Flash. Deposit $9 or $19, keep 100% as non-expiring credits.'),
+    html.includes('Uncensored, frontier, and coding models including GLM 5.3 Flash Uncensored and DeepSeek V4.1 Flash. Deposit $9 or $19, keep 100% as non-expiring credits.'),
   );
   assert.ok(html.includes(`href="/console/balance/?plan=starter"`));
   assert.ok(html.includes(PLANS_BANNER_STARTER_CTA_LABEL));
@@ -91,7 +91,7 @@ test('banner markup includes exact ledger-accurate copy, links, dismiss control,
   const visibleText = html.replace(/<[^>]+>/g, ' ').replace(/&times;/g, '×').replace(/\s+/g, ' ').trim();
   assert.equal(
     visibleText,
-    '80+ uncensored and coding models including GLM 5.3 Flash Uncensored and DeepSeek V4.1 Flash. Deposit $9 or $19, keep 100% as non-expiring credits. Starter Plan ($9) Builder Plan ($19) → See plans ×',
+    'Uncensored, frontier, and coding models including GLM 5.3 Flash Uncensored and DeepSeek V4.1 Flash. Deposit $9 or $19, keep 100% as non-expiring credits. Starter Plan ($9) Builder Plan ($19) → See plans ×',
   );
 });
 
