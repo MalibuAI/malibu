@@ -274,7 +274,7 @@ export function buildLiveModelsList({
       kind,
       tee,
       modality: matched?.modality || entry.modality || 'text',
-      status: caps.available ? 'live' : 'busy',
+      status: caps.available ? 'live' : (Number(entry?.provider_count) > 0 ? 'busy' : 'off'),
       maxContextTokens: caps.contextLength || matched?.maxContextTokens || 0,
       maxOutputTokens: caps.maxOutputTokens || matched?.maxOutputTokens || 0,
       vision: caps.vision,

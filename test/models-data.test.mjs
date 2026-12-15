@@ -4,13 +4,16 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
+  buildEstimatorModels,
   buildPricingCatalog,
   buildUnifiedCatalog,
   canonicalCatalogId,
   findCatalogItemBySlug,
+  isConsoleRoutable,
   liveModelsFromRoutability,
   listPrice,
   macFitLabel,
+  modelFamilyBadge,
   modelPageHref,
   modelPageSlug,
   renderHomeModelRows,
@@ -19,6 +22,7 @@ import {
   snippetModelId,
   unifiedModelMatchesFilter,
 } from '../src/models-data.mjs';
+import { buildLiveModelsList } from '../console/catalog-helpers.mjs';
 import { transformLiveHtml } from '../scripts/prerender-live.mjs';
 import { DEFAULT_ANNOUNCEMENTS, normalizeAnnouncements } from '../src/announcements-data.mjs';
 
@@ -570,4 +574,93 @@ test('deepseek-v4.1-flash-uncensored-tee keeps its own TEE price and router mode
     assert.equal(findCatalogItemBySlug(snapshotCatalog, alias)?.id, 'deepseek-v4.1-flash-1214-uncensored');
     assert.equal(listPrice(snapshot.rateCard, alias)?.prompt, '$0.42');
   }
+});
+
+test('truthful liveModels gating, clean GPT/Claude/Gemini/Grok/Seedance names & badges, and dynamic media discovery', () => {
+  const rateCard = {
+    usd_per_million_credits: 1,
+    rows: {
+      'openai/gpt-6.2-astra': { prompt_rate_per_mtok: 3990000, completion_rate_per_mtok: 19990000 },
+      'deepseek/deepseek-v4.1-flash-1214': { prompt_rate_per_mtok: 150000, completion_rate_per_mtok: 600000 },
+      'z-ai/glm-5.2': { prompt_rate_per_mtok: 750000, completion_rate_per_mtok: 2390000 },
+      qwen38_ignored: undefined,
+      'qwen3.8-27b': { prompt_rate_per_mtok: 120000, completion_rate_per_mtok: 1600000 },
+    },
+  };
+  const routerStats = {
+    models: [
+      { id: 'gpt-6.2-astra', name: 'Gpt 6.2 Astra', uncensored: false, tee: false, modality: 'text', tokens_24h: 1000 },
+      { id: 'z-ai/glm-5.2', name: 'GLM 5.2', uncensored: false, tee: false, modality: 'text', tokens_24h: 2000 },
+      { id: 'qwen3.8-27b', name: 'Qwen 3.8 27B', uncensored: false, tee: true, modality: 'text', tokens_24h: 3000 },
+    ],
+  };
+  const liveModels = {
+    object: 'list',
+    data: [
+      { id: 'gpt-6.2-astra', available: true, routed: true, owned_by: 'openai', context_length: 400000 },
+      { id: 'deepseek-v4.1-flash-1214', available: true, routed: true, owned_by: 'deepseek', context_length: 128000 },
+      { id: 'qwen3.8-27b', available: false, provider_count: 0, owned_by: 'macprovider' },
+      { id: 'gpt-image-2', available: true, routed: true, modality: 'image', capabilities: { image_generation: true } },
+      { id: 'nano-banana-2', available: true, routed: true, modality: 'image', capabilities: { image_generation: true } },
+      { id: 'wan-3', modality: 'video', capabilities: { video_generation: true } },
+    ],
+  };
+
+  const homeCatalog = buildUnifiedCatalog({
+    routability: { models: [] },
+    routerStats,
+    rateCard,
+    liveModels,
+    includeOffline: false,
+  });
+
+  // 1. GPT-6.2 Astra gets clean hyphenated capitalization and openai badge even without vendor prefix.
+  const gpt = homeCatalog.find((it) => it.id === 'gpt-6.2-astra');
+  assert.equal(gpt?.name, 'GPT-6.2 Astra');
+  assert.equal(gpt?.status, 'live');
+  assert.equal(isConsoleRoutable(gpt), false);
+  assert.equal(buildEstimatorModels([gpt])[0]?.consoleRoutable, true);
+  assert.deepEqual(modelFamilyBadge(gpt), { letter: 'O', family: 'openai' });
+
+  // 2. deepseek-v4.1-flash-1214 is surfaced from liveModels even when absent from routerStats.
+  const ds1214 = homeCatalog.find((it) => it.id === 'deepseek-v4.1-flash-1214');
+  assert.equal(ds1214?.name, 'DeepSeek V4.1 Flash 1214');
+  assert.equal(ds1214?.status, 'live');
+  assert.equal(ds1214?.price?.prompt, '$0.15');
+
+  // 3. Uncallable models (absent from liveModels like glm-5.2, or available=false & provider_count=0 like qwen3.8-27b) are excluded from includeOffline:false.
+  assert.equal(homeCatalog.some((it) => it.id === 'glm-5.2'), false);
+  assert.equal(homeCatalog.some((it) => it.id === 'qwen3.8-27b'), false);
+
+  // 3b. Empty { data: [] } /v1/models feed fails closed rather than treating routerStats as live.
+  const emptyLiveFeed = buildUnifiedCatalog({
+    routability: { models: [] },
+    routerStats,
+    rateCard,
+    liveModels: { object: 'list', data: [] },
+    includeOffline: false,
+  });
+  assert.equal(emptyLiveFeed.length, 0);
+
+  // 4. Dynamic media discovery picks up nano-banana-2 alongside gpt-image-2; media entries omitting available default to live; homepage rows render both.
+  assert.equal(homeCatalog.some((it) => it.id === 'nano-banana-2' && it.modality === 'image' && it.status === 'live'), true);
+  assert.equal(homeCatalog.find((it) => it.id === 'wan-3')?.status, 'live');
+  const homeHtml = renderHomeModelRows({ models: [] }, rateCard, routerStats, liveModels);
+  assert.match(homeHtml, /GPT-6\.2 Astra/);
+  assert.match(homeHtml, /DeepSeek V4\.1 Flash 1214/);
+  assert.match(homeHtml, /GPT Image 2/);
+  assert.match(homeHtml, /Nano Banana 2/);
+  assert.doesNotMatch(homeHtml, /GLM 5\.2|Qwen 3\.8 27B|Gpt 6\.2 Astra/);
+
+  // 5. buildLiveModelsList marks zero-provider available=false entries as off rather than busy.
+  const consoleLive = buildLiveModelsList({ modelsResp: liveModels, enrichedPricedItems: [] });
+  assert.equal(consoleLive.find((it) => it.id === 'qwen3.8-27b')?.status, 'off');
+  assert.equal(consoleLive.find((it) => it.id === 'gpt-6.2-astra')?.status, 'live');
+
+  // 6. Family badges cover Claude, Gemini, Grok, GPT, MiMo, and Seedance.
+  assert.deepEqual(modelFamilyBadge('claude-opus-5.5'), { letter: 'C', family: 'anthropic' });
+  assert.deepEqual(modelFamilyBadge('gemini-4-neon'), { letter: 'G', family: 'google' });
+  assert.deepEqual(modelFamilyBadge('grok-4.7'), { letter: 'X', family: 'xai' });
+  assert.deepEqual(modelFamilyBadge('mimo-v2.6-pro'), { letter: 'M', family: 'xiaomi' });
+  assert.deepEqual(modelFamilyBadge('seedance-2.5'), { letter: 'V', family: 'video' });
 });
