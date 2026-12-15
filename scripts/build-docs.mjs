@@ -52,16 +52,25 @@ export function patchExportedDocsSeo(html, siteOrigin = SITE_ORIGIN) {
     /<link\b[^>]*\b(?:rel=["']alternate["'][^>]*\btype=["']text\/markdown["']|type=["']text\/markdown["'][^>]*\brel=["']alternate["'])[^>]*>\s*/gi,
     '',
   );
-  if (!/property=["']og:image["']/i.test(out) && /<\/head>/i.test(out)) {
-    const metaBlock = [
-      `<meta data-mint-head property="og:image" content="${origin}/images/brand/og-card.jpg?v=2">`,
-      `<meta data-mint-head property="og:image:width" content="1200">`,
-      `<meta data-mint-head property="og:image:height" content="630">`,
-      `<meta data-mint-head property="og:image:alt" content="Malibu AI router and confidential compute documentation">`,
-      `<meta data-mint-head name="twitter:image" content="${origin}/images/brand/og-card.jpg?v=2">`,
-      `<meta data-mint-head name="twitter:site" content="@malibuonbase">`,
-    ].join('');
-    out = out.replace(/<\/head>/i, `${metaBlock}</head>`);
+  if (/<\/head>/i.test(out)) {
+    const tags = [];
+    if (!/property=["']og:image["']/i.test(out)) {
+      tags.push(
+        `<meta data-mint-head property="og:image" content="${origin}/images/brand/og-card.jpg?v=2">`,
+        `<meta data-mint-head property="og:image:width" content="1200">`,
+        `<meta data-mint-head property="og:image:height" content="630">`,
+        `<meta data-mint-head property="og:image:alt" content="Malibu AI router and confidential compute documentation">`,
+      );
+    }
+    if (!/name=["']twitter:image["']/i.test(out)) {
+      tags.push(`<meta data-mint-head name="twitter:image" content="${origin}/images/brand/og-card.jpg?v=2">`);
+    }
+    if (!/name=["']twitter:site["']/i.test(out)) {
+      tags.push(`<meta data-mint-head name="twitter:site" content="@malibuonbase">`);
+    }
+    if (tags.length) {
+      out = out.replace(/<\/head>/i, `${tags.join('')}</head>`);
+    }
   }
   return out;
 }

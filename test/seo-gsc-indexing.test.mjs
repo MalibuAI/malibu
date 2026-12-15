@@ -73,7 +73,7 @@ test('buildSitemapSets skips non-canonical docs aliases and preserves canonical 
     });
     const docsLocs = sets['sitemap-docs.xml'].map((e) => e.loc);
     assert.deepEqual(docsLocs, [
-      'https://malibu.tech/docs/getting-started/api-key',
+      'https://malibu.tech/docs/getting-started/api-key/',
       'https://malibu.tech/docs/getting-started/introduction',
       'https://malibu.tech/docs/guides',
     ]);
