@@ -1,5 +1,6 @@
 import {
   API_BASE_URL,
+  MEDIA_MODEL_CATALOG,
   buildPricingCatalog,
   canonicalCatalogId,
   consoleTryHref,
@@ -22,6 +23,21 @@ const ROUTABILITY_URL = '/v1/stats/routability';
 const ROUTER_STATS_URL = '/v1/stats/router.json';
 const RATE_CARD_URL = '/v1/rate-card';
 const LIVE_MODELS_URL = '/v1/models';
+const MEDIA_MODEL_IDS = new Set(MEDIA_MODEL_CATALOG.map((m) => m.id.toLowerCase()));
+
+/**
+ * Returns whether the model detail view should fetch KBF verification receipts.
+ * Media studio models are not KBF-tested text models and 404 on /api/model-verify.
+ */
+export function shouldLoadKbf(itemOrSlug) {
+  if (!itemOrSlug) return false;
+  if (typeof itemOrSlug === 'object') {
+    if (itemOrSlug.mediaStudio) return false;
+    return shouldLoadKbf(itemOrSlug.id || itemOrSlug.serveId || '');
+  }
+  const id = String(itemOrSlug).trim().toLowerCase();
+  return Boolean(id) && !MEDIA_MODEL_IDS.has(id);
+}
 
 async function getJson(url) {
   const res = await fetch(url, { cache: 'no-store' });
@@ -135,11 +151,11 @@ function renderNotFound(root, slug) {
 }
 
 function renderMediaDetail(root, item, allItems) {
-  document.title = `${item.name} · Pricing & API · Malibu`;
+  const isVideo = item.modality === 'video';
+  document.title = `${item.name} · ${isVideo ? 'Video' : 'Image'} API & Pricing · Malibu`;
   const badge = modelFamilyBadge(item);
   const caps = item.mediaCaps || {};
   const pricing = item.mediaPricing || {};
-  const isVideo = item.modality === 'video';
   const live = item.status !== 'off';
   const snips = mediaSnippets(item);
   const list = (arr) => (Array.isArray(arr) && arr.length ? arr.join(', ') : '—');
@@ -684,7 +700,7 @@ async function init() {
     });
   }
 
-  mountKbf(root, kbfSlug);
+  if (shouldLoadKbf(kbfSlug)) mountKbf(root, kbfSlug);
 
   const [routability, routerStats, rateCard, liveModels] = await Promise.all([
     getJson(ROUTABILITY_URL).catch(() => null),
@@ -703,7 +719,7 @@ async function init() {
     return;
   }
   renderDetail(root, match, items);
-  mountKbf(root, match.id);
+  if (shouldLoadKbf(match)) mountKbf(root, match.id);
 }
 
 if (typeof document !== 'undefined') {
