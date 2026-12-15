@@ -465,7 +465,7 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
       <div class="billing-col-head"><h2>What Unlimited Plan ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d) includes</h2><a href="/plans/#unlimited" class="btn ghost sm">Full plan specs ↗</a></div>
       <div class="pass-included-grid">
         <div class="pass-included-row"><strong>${escapeBalanceHtml(UNLIMITED_PLAN.modelName)}</strong><span>Flat-rate standard route · ${escapeBalanceHtml(UNLIMITED_PLAN.maxConcurrentSlots)} concurrent coding-agent slots · ${escapeBalanceHtml(UNLIMITED_PLAN.codingTokensRange)} coding tokens</span><span class="c-discount-badge">${escapeBalanceHtml(fairUseM)}M fair-use units/${UNLIMITED_PLAN.durationDays}d</span></div>
-        <div class="pass-included-row"><strong>Same API key across all live models</strong><span>Flat-rate excludes ${exclText}; excluded routes bill separately at published PAYG rates</span><span class="badge">Manual renewal</span></div>
+        <div class="pass-included-row"><strong>Same API key across all live models</strong><span>Flat-rate excludes ${escapeBalanceHtml(exclText)}; excluded routes bill separately at published PAYG rates</span><span class="badge">Manual renewal</span></div>
         <div class="pass-included-row"><strong>Zero 5-hour caps</strong><span>Built for Claude Code, Codex, Cline, and Cursor loops</span><span class="badge">Consumed monthly fee</span></div>
       </div>
     </div>`;
@@ -500,7 +500,7 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
     </div>`;
   const plansPreview = `<div class="panel" style="margin-top:14px;">
     <div class="billing-col-head"><h2>What you get with Malibu Plans</h2><a href="/plans/" class="btn ghost sm">Compare rates ↗</a></div>
-    <p class="hint" style="margin:0 0 10px;">Every Deposit Plan keeps 100% of your deposit as non-expiring universal credits across all catalog models (Claude, GPT, Gemini, and <code>-tee</code> models are excluded from member discounts and bill at their published PAYG rates) while unlocking 30-day member rates below.</p>
+    <p class="hint" style="margin:0 0 10px;">Every Deposit Plan keeps 100% of your deposit as non-expiring universal credits spendable across all catalog models. Member rates apply for 30 days on the 3 models below; Claude, GPT, Gemini, and <code>-tee</code> models use their published PAYG rates.</p>
     <div class="pass-included-strip">
       <div class="pass-included-grid">${renderPlanIncludedRowsHtml()}</div>
     </div>

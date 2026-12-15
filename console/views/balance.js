@@ -244,7 +244,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       <div class="pass-included-strip" aria-label="What every Deposit Plan includes">
         <div class="pass-included-head">
           <strong>What every Deposit Plan includes</strong>
-          <span>100% kept as non-expiring credits across all catalog models (Claude, GPT, Gemini, and -tee models are excluded from member discounts and bill at their published PAYG rates)</span>
+          <span>100% kept as non-expiring credits across all catalog models (member rates on the 3 models below; Claude, GPT, Gemini, and -tee models use their published PAYG rates)</span>
         </div>
         <div class="pass-included-grid">
           ${renderPlanIncludedRowsHtml()}
@@ -606,6 +606,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   let planInFlight = false;
   let pendingConfirmTierId = '';
   let pendingIdempotencyKey = '';
+  let prefilledPlanShortfallKey = '';
   const nextIdempotencyKey = () => (globalThis.crypto?.randomUUID
     ? crypto.randomUUID()
     : `plan_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`);
@@ -1423,11 +1424,16 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
             if (shortfall > 0) {
               keepPending = true;
               savePendingPlan('unlimited');
-              applyDepositPrefill(shortfall);
+              const pfKey = `unlimited:${shortfall}`;
+              if (prefilledPlanShortfallKey !== pfKey) {
+                prefilledPlanShortfallKey = pfKey;
+                applyDepositPrefill(shortfall);
+                const railsLabel = describeAcceptedDepositRails(lastBalance);
+                sayPass(`Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${UNLIMITED_PLAN.name} (${formatPlanPrice(u.priceUsd)} consumed subscription fee; ${formatUsd(uncommittedUsd)} available).`);
+              }
               paintConfirmBar();
-              const railsLabel = describeAcceptedDepositRails(lastBalance);
-              sayPass(`Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${UNLIMITED_PLAN.name} (${formatPlanPrice(u.priceUsd)} consumed subscription fee; ${formatUsd(uncommittedUsd)} available).`);
             } else {
+              prefilledPlanShortfallKey = '';
               paintConfirmBar();
               sayPass(`Review and confirm ${UNLIMITED_PLAN.name} (${formatPlanPrice(u.priceUsd)} / ${u.durationDays}d subscription fee) above.`);
             }
@@ -1446,17 +1452,25 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
             if (shortfall > 0) {
               keepPending = true;
               savePendingPlan(reqTier.id);
-              applyDepositPrefill(shortfall);
+              const pfKey = `${reqTier.id}:${shortfall}`;
+              if (prefilledPlanShortfallKey !== pfKey) {
+                prefilledPlanShortfallKey = pfKey;
+                applyDepositPrefill(shortfall);
+                const railsLabel = describeAcceptedDepositRails(lastBalance);
+                sayPass(`Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${reqTier.name} (${formatUsd(uncommittedUsd)} available of ${formatUsd(reqTier.priceUsd)} required).`);
+              }
               paintConfirmBar();
-              const railsLabel = describeAcceptedDepositRails(lastBalance);
-              sayPass(`Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${reqTier.name} (${formatUsd(uncommittedUsd)} available of ${formatUsd(reqTier.priceUsd)} required).`);
             } else {
+              prefilledPlanShortfallKey = '';
               paintConfirmBar();
               sayPass(`Review and confirm ${reqTier.name} ($${reqTier.priceUsd} / 30d) above.`);
             }
           }
         }
-        if (!keepPending) clearRequestedPlan();
+        if (!keepPending) {
+          prefilledPlanShortfallKey = '';
+          clearRequestedPlan();
+        }
       }
     } else if (!lastPlan) {
       paintPlan({ unavailable: true });
