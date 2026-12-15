@@ -1,6 +1,6 @@
 import {
   getUsage, getBalance, getStake, getStatus, getRateCard, getMyPlan, createPrepaidAccount,
-  authMode, saveKey, isInvalidLocalCredential,
+  listModels, authMode, saveKey, isInvalidLocalCredential,
   formatTokenCount, formatMicroUsd, estimateUsageRowUsd,
   aggregateLocalUsage, inferPlan, quotaPct, fetchNetworkOverview,
 } from '../api.js';
@@ -195,14 +195,19 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
   }
 
   async function render() {
-    const [status, network] = await Promise.all([
+    const [status, network, modelsResp] = await Promise.all([
       getStatus().catch(() => null),
       fetchNetworkOverview().catch(() => null),
+      listModels().catch(() => null),
     ]);
     const net = network?.network || {};
     const totalNodes = status?.pool?.total_providers ?? net.nodes_online ?? '—';
     const readyNodes = status?.pool?.ready ?? '—';
-    const liveModelsCount = Array.isArray(status?.models) ? status.models.length : (net.models_live ?? '—');
+    const liveModelList = Array.isArray(modelsResp?.data) ? modelsResp.data : [];
+    const liveModelsCount = liveModelList.length > 0
+      ? liveModelList.length
+      : (Array.isArray(status?.models) ? status.models.length : (net.models_live ?? '—'));
+    const uncensoredCount = liveModelList.filter((m) => String(m?.id || '').toLowerCase().includes('uncensored')).length;
 
     if (authMode() !== 'key') {
       const local = aggregateLocalUsage(period === '7d' ? 7 : period === '30d' ? 30 : 1);
@@ -211,10 +216,10 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         <div class="auth-banner">
           <div>
             <h2>Sign in or fund a Pay-As-You-Go account</h2>
-            <p>Sign in with GitHub or an active Phantom / EVM wallet (or mint an instant email API key) to unlock <strong>1,000,000 free tokens/day</strong> on eligible free-tier models (no card, no KYC). Brand-new empty wallets start in prepaid mode and unlock the 1M/day tier after any $1+ deposit, or you can create a keyless USDC prepaid API account for pay-per-token routing.</p>
+            <p>Sign in with Google, GitHub, or an active Phantom / EVM wallet (or mint an instant email API key) to unlock <strong>1,000,000 free tokens/day</strong> on eligible free-tier models (no card, no KYC). Brand-new empty wallets start in prepaid mode and unlock the 1M/day tier after any $1+ deposit, or you can create a keyless USDC prepaid API account for pay-per-token routing.</p>
           </div>
           <div class="row" style="margin-top:0;">
-            <button class="btn" type="button" data-action="signin">Sign in (GitHub or Wallet)</button>
+            <button class="btn" type="button" data-action="signin">Sign in</button>
             <button class="btn ghost" type="button" data-action="prepaid">Create keyless USDC key</button>
             <button class="btn ghost" type="button" data-go="chat">Open Chat →</button>
           </div>
@@ -229,7 +234,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
           <div class="what-you-get-card">
             <div class="lbl">Live model routes</div>
             <div class="val">${esc(String(liveModelsCount))} live</div>
-            <div class="hint">Uncensored open weights, plus hardware-attested Intel TDX / NVIDIA TEE enclaves on -tee routes.</div>
+            <div class="hint">${uncensoredCount > 0 ? `${uncensoredCount} uncensored open-weight models` : 'Uncensored open weights'}, plus frontier models and hardware-attested Intel TDX / NVIDIA TEE routes.</div>
             <button type="button" class="linkish" data-go="chat">Open Chat &amp; Agent →</button>
           </div>
           <div class="what-you-get-card">
@@ -249,11 +254,10 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
           <h2>Payment methods</h2>
           <p class="hint" style="margin:0 0 8px;">Eligible accounts use free daily quota first; your credit balance covers overflow, prepaid-only wallets, and direct router billing.</p>
           <div class="pay-rails-strip">
+            <span class="pay-rail-pill live">● Card (Stripe) · Live</span>
             <span class="pay-rail-pill live">● USDC on Base (x402) · Live</span>
-            <span class="pay-rail-pill soon">USDT on Tron (TRC-20) · Soon</span>
+            <span class="pay-rail-pill live">● USDT on Tron (TRC-20) · Live</span>
             <span class="pay-rail-pill live">● Keyless Prepaid API · Live</span>
-            <span class="pay-rail-pill live">● Enterprise Postpaid USD · Live</span>
-            <span class="pay-rail-pill soon">Credit / Debit Card (Stripe) · Planned</span>
           </div>
         </div>
         ${local.requests > 0 ? `
@@ -408,8 +412,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
             <div class="pay-rails-strip">
               <span class="pay-rail-pill live">● USDC (Base)</span>
               ${tronLive ? '<span class="pay-rail-pill live">● USDT (Tron)</span>' : ''}
-              ${stripeLive ? '<span class="pay-rail-pill live">● Card (Stripe)</span>' : '<span class="pay-rail-pill soon">Card · Soon</span>'}
-              <span class="pay-rail-pill live">● Enterprise USD</span>
+              ${stripeLive ? '<span class="pay-rail-pill live">● Card (Stripe)</span>' : ''}
             </div>
           </div>
         </div>

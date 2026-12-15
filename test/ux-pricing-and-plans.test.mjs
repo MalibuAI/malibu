@@ -166,8 +166,10 @@ test('Console surfaces Plans & Billing, derived rates, official discounts, and W
   const dashboardJs = read('console/views/dashboard.js');
   assert.match(dashboardJs, /what-you-get-grid/);
   assert.match(dashboardJs, /Live model routes/);
+  assert.match(dashboardJs, /listModels/);
   assert.match(dashboardJs, /console-quick-strip/);
   assert.match(dashboardJs, /API Key Sellers Market/);
+  assert.doesNotMatch(dashboardJs, /Enterprise Postpaid USD|Enterprise USD|Credit \/ Debit Card \(Stripe\) · Planned|USDT on Tron \(TRC-20\) · Soon/);
 });
 
 test('renderModelCards, index.html, models/index.html, and build-seo-models expose reference discounts and router focus safely', () => {

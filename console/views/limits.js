@@ -87,7 +87,7 @@ export function mount(root, { navigate, esc, openSignIn, openAccount, onAuthChan
         </div>` : ''}
         <div class="panel">
           <h2>Need higher concurrency or postpaid enterprise limits?</h2>
-          <p class="hint" style="margin:0;">Fund your balance by Card (Stripe), USDC on Base (x402), or USDT on Tron (TRC-20) for instant overflow beyond free Mac pool tokens, or contact <a href="mailto:team@malibu.tech">team@malibu.tech</a> for monthly invoiced USD enterprise limits.</p>
+          <p class="hint" style="margin:0;">Fund your balance by Card (Stripe), USDC on Base (x402), or USDT on Tron (TRC-20) for overflow beyond free pool tokens.</p>
           <div class="nav-links">
             <button type="button" class="linkish" data-go="balance">Plans &amp; Billing</button>
             <button type="button" class="linkish" data-go="keys">API keys</button>
