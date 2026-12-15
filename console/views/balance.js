@@ -606,6 +606,16 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   let stripeFollowupTimer = null;
   let stripeSuccessPending = false;
   let stripeSuccessTimedOut = false;
+  function clearStripePollTimers() {
+    if (stripeReturnTimer) {
+      clearTimeout(stripeReturnTimer);
+      stripeReturnTimer = null;
+    }
+    if (stripeFollowupTimer) {
+      clearTimeout(stripeFollowupTimer);
+      stripeFollowupTimer = null;
+    }
+  }
   let pendingWithdrawAmount = '';
   let planInFlight = false;
   let pendingConfirmTierId = '';
@@ -782,7 +792,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       }
       if (payActionsEl) {
         if (railActions.length > 0) {
-          const refreshBtn = stripeSuccessPending
+          const refreshBtn = (stripeSuccessPending || stripeSuccessTimedOut)
             ? '<button type="button" class="btn ghost sm" data-pass-retry-balance>Refresh status</button>'
             : '';
           payActionsEl.innerHTML = railActions
@@ -1436,11 +1446,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
             }
             pendingConfirmTierId = 'unlimited';
             if (shortfall > 0) {
+              keepPending = true;
               if (!stripeSuccessTimedOut) {
-                keepPending = true;
                 savePendingPlan('unlimited');
-              } else {
-                clearPendingPlan();
               }
               const pfKey = `unlimited:${shortfall}`;
               if (prefilledPlanShortfallKey !== pfKey) {
@@ -1459,6 +1467,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
             } else {
               stripeSuccessPending = false;
               stripeSuccessTimedOut = false;
+              clearStripePollTimers();
               prefilledPlanShortfallKey = '';
               paintConfirmBar();
               sayPass(`Review and confirm ${UNLIMITED_PLAN.name} (${formatPlanPrice(u.priceUsd)} / ${u.durationDays}d subscription fee) above.`);
@@ -1476,11 +1485,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
             }
             pendingConfirmTierId = reqTier.id;
             if (shortfall > 0) {
+              keepPending = true;
               if (!stripeSuccessTimedOut) {
-                keepPending = true;
                 savePendingPlan(reqTier.id);
-              } else {
-                clearPendingPlan();
               }
               const pfKey = `${reqTier.id}:${shortfall}`;
               if (prefilledPlanShortfallKey !== pfKey) {
@@ -1499,6 +1506,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
             } else {
               stripeSuccessPending = false;
               stripeSuccessTimedOut = false;
+              clearStripePollTimers();
               prefilledPlanShortfallKey = '';
               paintConfirmBar();
               sayPass(`Review and confirm ${reqTier.name} ($${reqTier.priceUsd} / 30d) above.`);
@@ -1707,7 +1715,11 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         prefilledPlanShortfallKey = '';
         sayPass('Refreshing balance…');
       }
-      refreshAll();
+      refreshAll().finally(() => {
+        if (closed) return;
+        retryBal.disabled = false;
+        paintConfirmBar();
+      });
       return;
     }
     const scrollAddFunds = e.target.closest('[data-pass-scroll-add-funds]');
@@ -1855,6 +1867,10 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     }
     const confirmCancelBtn = e.target.closest('[data-pass-confirm-cancel]');
     if (confirmCancelBtn && !planInFlight) {
+      clearStripePollTimers();
+      stripeSuccessPending = false;
+      stripeSuccessTimedOut = false;
+      prefilledPlanShortfallKey = '';
       pendingConfirmTierId = '';
       pendingIdempotencyKey = '';
       clearRequestedPlan();
@@ -2502,21 +2518,32 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     if (stripeReturn === 'success') {
       stripeSuccessPending = true;
       toast?.('Card payment received. Refreshing your balance and plan status…');
-      stripeReturnTimer = setTimeout(async () => {
-        if (closed) return;
-        await refreshAll();
-        if (stripeMeta.enabled && stripeMeta.autoRechargeSupported) loadAutoRecharge();
-        if (!closed && stripeSuccessPending) {
+      const pollDelaysMs = [3000, 5000, 7000, 10000];
+      const runStripePoll = (stepIdx) => {
+        stripeReturnTimer = setTimeout(async () => {
+          stripeReturnTimer = null;
+          if (closed || !stripeSuccessPending) return;
+          await refreshAll();
+          if (closed || !stripeSuccessPending) return;
+          if (stepIdx === 0 && stripeMeta.enabled && stripeMeta.autoRechargeSupported) loadAutoRecharge();
+          if (stepIdx + 1 < pollDelaysMs.length) {
+            runStripePoll(stepIdx + 1);
+            return;
+          }
           stripeFollowupTimer = setTimeout(async () => {
+            stripeFollowupTimer = null;
+            if (closed || !stripeSuccessPending) return;
             stripeSuccessPending = false;
             stripeSuccessTimedOut = true;
             prefilledPlanShortfallKey = '';
             clearPendingPlan();
-            if (!closed) await refreshAll();
-          }, 4000);
-        }
-      }, 3000);
+            await refreshAll();
+          }, 0);
+        }, pollDelaysMs[stepIdx]);
+      };
+      runStripePoll(0);
     } else if (stripeReturn === 'cancel') {
+      clearStripePollTimers();
       stripeSuccessPending = false;
       stripeSuccessTimedOut = false;
       prefilledPlanShortfallKey = '';
@@ -2532,13 +2559,6 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   return () => {
     closed = true;
     root.removeEventListener('click', onRootClick);
-    if (stripeReturnTimer) {
-      clearTimeout(stripeReturnTimer);
-      stripeReturnTimer = null;
-    }
-    if (stripeFollowupTimer) {
-      clearTimeout(stripeFollowupTimer);
-      stripeFollowupTimer = null;
-    }
+    clearStripePollTimers();
   };
 }

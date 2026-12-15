@@ -174,11 +174,15 @@ test('Stripe Checkout pending plan persists across redirect and clears cleanly o
     assert.deepEqual(UNLIMITED_PLAN.excludedVariants, ['-1214', '-uncensored', '-tee', ':fast']);
     assert.equal(UNLIMITED_PLAN.codingTokensRange, '4.5B to 6.8B+');
   } finally {
-    Object.defineProperty(globalThis, 'sessionStorage', {
-      configurable: true,
-      writable: true,
-      value: prevStorage,
-    });
+    if (prevStorage === undefined) {
+      delete globalThis.sessionStorage;
+    } else {
+      Object.defineProperty(globalThis, 'sessionStorage', {
+        configurable: true,
+        writable: true,
+        value: prevStorage,
+      });
+    }
     globalThis.location = prevLocation;
   }
 });
@@ -224,6 +228,9 @@ test('Console Plans & Billing, Affiliates, Limits, Keys, and /plans/ uphold UX/l
   assert.match(bal, /data-pass-pay-rail/);
   assert.match(bal, /data-pass-scroll-add-funds/);
   assert.match(bal, /data-retry-balance/);
+  assert.match(bal, /stripeSuccessPending \|\| stripeSuccessTimedOut/);
+  assert.match(bal, /refreshAll\(\)\.finally/);
+  assert.match(bal, /clearStripePollTimers\(/);
   assert.match(bal, /data-stripe-soon-pill hidden/);
   assert.match(bal, /data-rail-tab="tron_trc20">USDT \(Tron\)</);
   assert.match(bal, /resolveConfirmBarMode\(/);
