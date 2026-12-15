@@ -294,7 +294,7 @@ test('Console Home and Billing contextual Malibu Plans upgrade prompt triggers o
   const homeHtml = renderUpgradePromptHtml(both, { surface: 'home' });
   assert.ok(homeHtml.includes('Starter Plan ($9)'));
   assert.ok(homeHtml.includes('Builder Plan ($19)'));
-  assert.ok(homeHtml.includes('80+ uncensored and coding models'));
+  assert.ok(homeHtml.includes('uncensored, frontier, and coding models'));
   assert.ok(homeHtml.includes('GLM 5.3 Flash Uncensored'));
   assert.ok(homeHtml.includes('DeepSeek V4.1 Flash'));
   assert.ok(homeHtml.includes('Pro Plan'));

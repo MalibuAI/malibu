@@ -406,7 +406,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         </div>
 
         <p class="hint" data-elig-desc style="margin:0 0 12px;">
-          Enabled for verified Apple Silicon &amp; NVIDIA node providers, API key sellers, and matured Affiliate USDC earners.
+          Node and matured Affiliate USDC withdraw here; API key seller USDC withdraws in <button type="button" class="linkish" data-open-earn>Earn</button>.
         </p>
 
         <div class="withdraw-breakdown">
@@ -1231,7 +1231,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       badge.textContent = '7-day hold active';
       badge.className = 'badge';
     } else {
-      badge.textContent = 'Node / Seller / Affiliate';
+      badge.textContent = 'Node / Affiliate only';
       badge.className = 'badge soon';
     }
 
@@ -1239,7 +1239,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     if (!payoutsEnabled) {
       desc.textContent = 'Base USDC withdrawal payouts are temporarily paused while automated settlement is offline. Your earned balance remains intact.';
     } else if (!eligible && affPending === 0) {
-      desc.innerHTML = 'Deposited inference USDC is non-withdrawable. Run an <a href="/host/">Apple Silicon or NVIDIA node</a>, <button type="button" class="linkish" data-open-earn>sell API quota in Earn</button>, or <button type="button" class="linkish" data-open-affiliates>earn Affiliate USDC</button> to unlock Base withdrawals.';
+      desc.innerHTML = 'Deposited inference USDC is non-withdrawable. Run an <a href="/host/">Apple Silicon or NVIDIA node</a> or <button type="button" class="linkish" data-open-affiliates>earn Affiliate USDC</button> to withdraw here, or <button type="button" class="linkish" data-open-earn>withdraw API key seller USDC in Earn</button>.';
     } else {
       desc.textContent = `Minimum withdrawal: ${formatUsd(sum.min_withdrawal_usdc || 10)} · Zero gas fees.`;
     }
