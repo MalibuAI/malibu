@@ -49,6 +49,26 @@ test('#316 dedicated integration docs cover all 15 tools, docs.json nav, Cursor 
     assert.equal(allNavPages.has(navSlug), true, `${navSlug} not wired into docs/docs.json`);
   }
 
+  for (const docRel of [
+    ...TOOL_INTEGRATION_PAGES,
+    'docs/guides/coding-agents-uncensored.mdx',
+    'docs/guides/openwebui-librechat.mdx',
+  ]) {
+    const mdxText = readFileSync(resolve(ROOT, docRel), 'utf8');
+    for (const match of mdxText.matchAll(/\]\(\/((?:integrations|guides|api)\/[^)#\s]+)/g)) {
+      const targetSlug = match[1].replace(/\/$/, '');
+      assert.equal(
+        existsSync(resolve(ROOT, 'docs', `${targetSlug}.mdx`)),
+        true,
+        `${docRel} links broken Mintlify route /${targetSlug}`,
+      );
+    }
+  }
+  assert.ok(
+    readFileSync(resolve(ROOT, 'scripts/build-docs.mjs'), 'utf8').includes('--base-path /docs'),
+    'Mintlify export must keep --base-path /docs so root-relative MDX links resolve under /docs/',
+  );
+
   const cursorDoc = readFileSync(resolve(ROOT, 'docs/integrations/cursor.mdx'), 'utf8');
   assert.ok(cursorDoc.includes('anthropic/<claude-model-id>'), 'cursor.mdx missing anthropic/ prefix rule');
 
@@ -188,6 +208,11 @@ test('#317 97/2/1 agent cost strip computes dynamic live costs, excludes qwen-4-
   const modelsLiveJs = readFileSync(resolve(ROOT, 'src/models-live.mjs'), 'utf8');
   assert.ok(modelsLiveJs.includes('buildEstimatorModels'));
   assert.ok(modelsLiveJs.includes('computeEstimatorCost'));
+  assert.ok(
+    modelsLiveJs.includes('const costBarHtml = renderAgentTokenCostBar(pricingCatalog)')
+      && modelsLiveJs.includes("if (costBarHtml) setHtml('[data-live-agent-cost-bar]', costBarHtml)"),
+    'Agent cost-bar refresh must not blank prerendered HTML when empty',
+  );
 
   const continueDoc = readFileSync(resolve(ROOT, 'docs/integrations/continue.mdx'), 'utf8');
   assert.doesNotMatch(continueDoc, /apiKey:\s*["']\$\{\{\s*secrets\./);

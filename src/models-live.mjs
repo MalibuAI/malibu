@@ -339,7 +339,8 @@ async function refresh() {
     liveModels: liveModelsCache,
   });
   if (document.querySelector('[data-live-agent-cost-bar]')) {
-    setHtml('[data-live-agent-cost-bar]', renderAgentTokenCostBar(pricingCatalog));
+    const costBarHtml = renderAgentTokenCostBar(pricingCatalog);
+    if (costBarHtml) setHtml('[data-live-agent-cost-bar]', costBarHtml);
   }
   refreshEstimatorOptions(pricingCatalog);
   window.dispatchEvent(new CustomEvent('malibu:models-updated', { detail: { items: pricingCatalog } }));
