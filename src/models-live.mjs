@@ -1,7 +1,9 @@
 // Browser refresh for the prerendered unified model ledger, /models/ directory,
 // filter/search/sort controls, Request ID copy buttons, and developer snippets.
 import {
+  buildEstimatorModels,
   buildPricingCatalog,
+  computeEstimatorCost,
   renderAgentTokenCostBar,
   renderHomeModelRows,
   renderModelCards,
@@ -217,22 +219,7 @@ function refreshEstimatorOptions(itemsFromCatalog = null) {
 
   let priced = [];
   if (Array.isArray(itemsFromCatalog) && itemsFromCatalog.length) {
-    priced = itemsFromCatalog.map((it) => {
-      if (!it.price?.prompt || !it.price?.completion) return null;
-      const inRate = Number(String(it.price.prompt).replace(/^\$/, ''));
-      const outRate = Number(String(it.price.completion).replace(/^\$/, ''));
-      const cacheRate = it.price.cached ? Number(String(it.price.cached).replace(/^\$/, '')) : null;
-      if (!Number.isFinite(inRate) || !Number.isFinite(outRate)) return null;
-      return {
-        id: it.id,
-        serveId: it.serveId || it.id,
-        name: it.name,
-        inRate,
-        outRate,
-        cacheRate,
-        consoleRoutable: it.source === 'apple_silicon' && it.status === 'live' && it.modality === 'text',
-      };
-    }).filter(Boolean);
+    priced = buildEstimatorModels(itemsFromCatalog);
   } else {
     priced = readPricedModelsFromDom();
   }
@@ -262,7 +249,6 @@ function renderCostEstimator() {
 
   const inputM = estimatorState.inputM;
   const outputM = estimatorState.outputM;
-  const cacheFrac = estimatorState.cachePct / 100;
 
   setText('[data-est-input-label]', `${inputM}M tokens`);
   setText('[data-est-output-label]', `${outputM}M tokens`);
@@ -272,16 +258,17 @@ function renderCostEstimator() {
     return;
   }
 
-  const uncachedInM = inputM * (1 - cacheFrac);
-  const cachedInM = inputM * cacheFrac;
-  const effectiveCacheRate = model.cacheRate != null ? model.cacheRate : model.inRate;
-
-  const uncachedCost = uncachedInM * model.inRate;
-  const cachedCost = cachedInM * effectiveCacheRate;
-  const outputCost = outputM * model.outRate;
-  const totalCost = uncachedCost + cachedCost + outputCost;
-  const baselineNoCacheCost = inputM * model.inRate + outputCost;
-  const savings = Math.max(0, baselineNoCacheCost - totalCost);
+  const {
+    uncachedCost,
+    cachedCost,
+    outputCost,
+    totalCost,
+    savings,
+  } = computeEstimatorCost(model, {
+    inputM,
+    outputM,
+    cachePct: estimatorState.cachePct,
+  });
 
   setText('[data-est-total]', fmtCurrency(totalCost));
   const cacheStr = model.cacheRate != null ? `${fmtRate(model.cacheRate)} cached` : 'standard input rate';
@@ -554,7 +541,8 @@ function initCostEstimator() {
   });
   cacheBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
-      estimatorState.cachePct = Number(btn.dataset.estCache) || 0;
+      const pct = Number(btn.dataset.estCache);
+      estimatorState.cachePct = Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) : 0;
       cacheBtns.forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
       renderCostEstimator();
     });

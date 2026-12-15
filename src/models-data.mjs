@@ -1466,16 +1466,76 @@ export const AGENT_TOKEN_MIX = Object.freeze({
 });
 
 const AGENT_COST_CARD_SPECS = Object.freeze([
-  { id: 'deepseek-v4.1-flash', planEligible: true, badge: 'Lower on Malibu Plans' },
-  { id: 'glm-5.3-flash-uncensored', planEligible: false, badge: '1M free tokens/day' },
-  { id: 'deepseek-v4.1-flash-uncensored', planEligible: true, badge: 'Lower on Malibu Plans' },
-  { id: 'deepseek-v4.1-flash-uncensored-tee', planEligible: false, requireTee: true, badge: 'Confidential enclave' },
+  { id: 'deepseek-v4.1-flash', badge: 'Coding flagship' },
+  { id: 'glm-5.3-flash-uncensored', badge: '1M free tokens/day' },
+  { id: 'deepseek-v4.1-flash-uncensored', badge: 'Uncensored coding' },
+  { id: 'deepseek-v4.1-flash-uncensored-tee', requireTee: true, badge: 'Confidential enclave' },
 ]);
 
 function fmtMixUsd(val) {
   const n = Number(val);
   if (!Number.isFinite(n)) return '—';
   return `~$${n.toFixed(3)}`;
+}
+
+export function buildEstimatorModels(catalog = []) {
+  const seenIds = new Set();
+  const duplicateIds = new Set();
+  const rawList = Array.isArray(catalog) ? catalog : [];
+  for (const it of rawList) {
+    if (!it?.id) continue;
+    const key = String(it.id).toLowerCase();
+    if (seenIds.has(key)) duplicateIds.add(key);
+    else seenIds.add(key);
+  }
+
+  return rawList.map((it) => {
+    if (!it?.id || !it.price?.prompt || !it.price?.completion) return null;
+    const key = String(it.id).toLowerCase();
+    if (duplicateIds.has(key)) return null;
+    const inRate = parseUsdNum(it.price.prompt);
+    const outRate = parseUsdNum(it.price.completion);
+    if (!Number.isFinite(inRate) || !Number.isFinite(outRate)) return null;
+    const parsedCache = it.price.cached != null ? parseUsdNum(it.price.cached) : null;
+    const cacheRate = parsedCache != null && Number.isFinite(parsedCache) && parsedCache >= 0 ? parsedCache : null;
+    return {
+      id: it.id,
+      serveId: it.serveId || it.id,
+      name: it.name,
+      tee: Boolean(it.tee),
+      inRate,
+      outRate,
+      cacheRate,
+      consoleRoutable: it.source === 'apple_silicon' && it.status === 'live' && it.modality === 'text',
+    };
+  }).filter(Boolean);
+}
+
+export function computeEstimatorCost(model, { inputM = 0, outputM = 0, cachePct = 0 } = {}) {
+  const pctNum = Number(cachePct);
+  const clampedPct = Number.isFinite(pctNum) ? Math.max(0, Math.min(100, pctNum)) : 0;
+  const inM = Number.isFinite(Number(inputM)) && Number(inputM) >= 0 ? Number(inputM) : 0;
+  const outM = Number.isFinite(Number(outputM)) && Number(outputM) >= 0 ? Number(outputM) : 0;
+  const cacheFrac = clampedPct / 100;
+  const uncachedInM = inM * (1 - cacheFrac);
+  const cachedInM = inM * cacheFrac;
+  const effectiveCacheRate = model?.cacheRate != null ? model.cacheRate : (model?.inRate || 0);
+  const uncachedCost = uncachedInM * (model?.inRate || 0);
+  const cachedCost = cachedInM * effectiveCacheRate;
+  const outputCost = outM * (model?.outRate || 0);
+  const totalCost = uncachedCost + cachedCost + outputCost;
+  const baselineNoCacheCost = inM * (model?.inRate || 0) + outputCost;
+  const savings = Math.max(0, baselineNoCacheCost - totalCost);
+  return {
+    uncachedInM,
+    cachedInM,
+    effectiveCacheRate,
+    uncachedCost,
+    cachedCost,
+    outputCost,
+    totalCost,
+    savings,
+  };
 }
 
 export function computeAgentTokenCostCards(catalog = []) {
@@ -1512,7 +1572,6 @@ export function computeAgentTokenCostCards(catalog = []) {
       badge: spec.badge,
       tee: Boolean(item.tee),
       freeDaily: spec.id === 'glm-5.3-flash-uncensored',
-      planEligible: Boolean(spec.planEligible),
       inRate,
       cachedRate,
       outRate,
@@ -1533,7 +1592,7 @@ export function renderAgentTokenCostBar(catalog = []) {
       ? '(PAYG · Intel TDX / TEE)'
       : card.freeDaily
         ? '(PAYG · plus 1M free tokens/day)'
-        : '(PAYG · lower on Malibu Plans)';
+        : '(PAYG · 97/2/1 mix)';
     const rateSummary = `<strong>${escapeHtml(fmtMixUsd(card.paygMix))} / 1M</strong> <span class="agent-cost-sub">${subNote}</span>`;
 
     return `<article class="agent-cost-card${card.tee ? ' is-tee' : ''}">`

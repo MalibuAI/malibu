@@ -5,8 +5,10 @@ import test from 'node:test';
 import { validateRepoClaims } from '../scripts/validate-docs-claims.mjs';
 import {
   AGENT_TOKEN_MIX,
+  buildEstimatorModels,
   buildPricingCatalog,
   computeAgentTokenCostCards,
+  computeEstimatorCost,
   renderAgentTokenCostBar,
 } from '../src/models-data.mjs';
 
@@ -164,7 +166,33 @@ test('#317 97/2/1 agent cost strip computes dynamic live costs, excludes qwen-4-
   assert.equal(existsSync(stickyDocPath), true, 'Missing docs/guides/sticky-conversations.mdx');
   assert.ok(readFileSync(stickyDocPath, 'utf8').includes('X-MacProvider-Conversation'));
 
+  const estModels = buildEstimatorModels(catalog);
+  const dsUncensored = estModels.find((m) => m.id === 'deepseek-v4.1-flash-uncensored');
+  const dsTee = estModels.find((m) => m.id === 'deepseek-v4.1-flash-uncensored-tee');
+  assert.ok(dsUncensored && dsUncensored.tee === false, 'Estimator must expose non-TEE deepseek-v4.1-flash-uncensored');
+  assert.ok(dsTee && dsTee.tee === true, 'Estimator must expose TEE deepseek-v4.1-flash-uncensored-tee');
+  assert.equal(dsUncensored.cacheRate, cards.find((c) => c.id === 'deepseek-v4.1-flash-uncensored').cachedRate);
+  assert.equal(dsTee.cacheRate, cards.find((c) => c.id === 'deepseek-v4.1-flash-uncensored-tee').cachedRate);
+
+  const est97 = computeEstimatorCost(dsUncensored, { inputM: 10, outputM: 1, cachePct: 97 });
+  assert.ok(Math.abs(est97.cachedInM - 9.7) < 1e-9);
+  assert.ok(Math.abs(est97.uncachedInM - 0.3) < 1e-9);
+  const expectedTotal = 9.7 * dsUncensored.cacheRate + 0.3 * dsUncensored.inRate + 1 * dsUncensored.outRate;
+  assert.ok(Math.abs(est97.totalCost - expectedTotal) < 1e-9);
+  assert.ok(est97.savings > 0);
+
+  const teeEst97 = computeEstimatorCost(dsTee, { inputM: 10, outputM: 1, cachePct: 97 });
+  const expectedTeeTotal = 9.7 * dsTee.cacheRate + 0.3 * dsTee.inRate + 1 * dsTee.outRate;
+  assert.ok(Math.abs(teeEst97.totalCost - expectedTeeTotal) < 1e-9);
+
   const modelsLiveJs = readFileSync(resolve(ROOT, 'src/models-live.mjs'), 'utf8');
-  assert.ok(modelsLiveJs.includes('it.price.cached'), 'Estimator must read the same cached rate field as computeAgentTokenCostCards');
+  assert.ok(modelsLiveJs.includes('buildEstimatorModels'));
+  assert.ok(modelsLiveJs.includes('computeEstimatorCost'));
+
+  const continueDoc = readFileSync(resolve(ROOT, 'docs/integrations/continue.mdx'), 'utf8');
+  assert.doesNotMatch(continueDoc, /apiKey:\s*["']\$\{\{\s*secrets\./);
+  const kiloDoc = readFileSync(resolve(ROOT, 'docs/integrations/kilo-code.mdx'), 'utf8');
+  assert.doesNotMatch(kiloDoc, /"openAiApiKey":\s*"\$MALIBU_API_KEY"/);
+
   assert.ok(JSON.stringify(snap.rateCard).includes('gpt-6.2-astra'), 'rateCard snapshot must include gpt-6.2-astra');
 });
