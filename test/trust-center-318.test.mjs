@@ -15,6 +15,19 @@ test('#318 /trust/ security center is truthful, CSP-clean, wired into build/verc
   const verifyHtml = readFileSync(resolve(ROOT, 'verify/index.html'), 'utf8');
   assert.match(verifyHtml, /id="live-heading"/);
   assert.match(verifyHtml, /id="models"/);
+  assert.ok(verifyHtml.includes('npx @malibu-ai/sdk verify'));
+
+  const privacyHtml = readFileSync(resolve(ROOT, 'privacy/index.html'), 'utf8');
+  assert.ok(privacyHtml.includes('operator_constrained_beta_v1'));
+  assert.ok(privacyHtml.includes('12 hours'));
+
+  const modelsHtml = readFileSync(resolve(ROOT, 'models/index.html'), 'utf8');
+  const balanceHelpers = readFileSync(resolve(ROOT, 'console/views/balance-helpers.mjs'), 'utf8');
+  assert.ok(balanceHelpers.includes("DEPOSIT_RAIL_STRIPE = 'stripe_card'"));
+  assert.ok(balanceHelpers.includes("DEPOSIT_RAIL_TRON = 'tron_trc20'"));
+  assert.ok(modelsHtml.includes('payg-pill--live"><span class="payg-dot"></span>Card (Stripe)'));
+  assert.ok(modelsHtml.includes('payg-pill--live"><span class="payg-dot"></span>USDT (Tron)'));
+
   assert.equal(existsSync(resolve(ROOT, 'docs/network/confined-zdr.mdx')), true);
   const docsJson = JSON.parse(readFileSync(resolve(ROOT, 'docs/docs.json'), 'utf8'));
   const navPages = new Set((docsJson.navigation?.groups || []).flatMap((g) => g.pages || []));
