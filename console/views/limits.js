@@ -77,7 +77,7 @@ export function mount(root, { navigate, esc, openSignIn, openAccount, onAuthChan
             <div class="bar-track"><div class="bar-fill ${pct >= 80 ? 'warn' : ''}" style="width:${pct.toFixed(1)}%"></div></div>
             <div class="hint">${formatTokenCount(used + reserved)} used (${formatTokenCount(reserved)} reserved) · ${formatTokenCount(remaining)} of ${formatTokenCount(limit)} left (${pct.toFixed(0)}%)</div>
           ` : `
-            <p class="hint" style="margin:0;">Your current API key is a pay-as-you-go ledger with <code>daily_tokens_limit = 0</code>. Sign in with GitHub or add funds (Card, Base USDC, or Tron USDT) to route paid inference.</p>
+            <p class="hint" style="margin:0;">Your current API key is a pay-as-you-go ledger with <code>daily_tokens_limit = 0</code>. Sign in with Google, GitHub, or a wallet, or add funds (Card, Base USDC, or Tron USDT) to route paid inference.</p>
           `}
         </div>
         ${stake ? `
@@ -86,7 +86,7 @@ export function mount(root, { navigate, esc, openSignIn, openAccount, onAuthChan
           <p class="hint" style="margin:0;">Gateway stake status active${stake.daily_tokens_limit ? `: +${formatTokenCount(Number(stake.daily_tokens_limit))} extra daily tokens` : ''}.</p>
         </div>` : ''}
         <div class="panel">
-          <h2>Need higher concurrency or postpaid enterprise limits?</h2>
+          <h2>Need higher limits?</h2>
           <p class="hint" style="margin:0;">Fund your balance by Card (Stripe), USDC on Base (x402), or USDT on Tron (TRC-20) for overflow beyond free pool tokens.</p>
           <div class="nav-links">
             <button type="button" class="linkish" data-go="balance">Plans &amp; Billing</button>

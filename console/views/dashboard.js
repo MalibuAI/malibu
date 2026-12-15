@@ -8,7 +8,7 @@ import { invalidLocalKeyRecovery, clearFailedRecovery } from '../credential-stat
 import { mountPlansBanner } from '../plans-banner.mjs';
 import { evaluateUpgradePromptState, renderUpgradePromptHtml } from './upgrade-prompt.mjs';
 import { modelDisplayName } from '../../j/network-routability.mjs';
-import { buildChartSeries, reqTimestamp } from './dashboard-helpers.mjs';
+import { buildChartSeries, buildPaymentRailPills, reqTimestamp, summarizeLiveModels } from './dashboard-helpers.mjs';
 import { isTronRailEnabled, getStripeCardMeta } from './balance-helpers.mjs';
 
 export const title = 'Home';
@@ -203,14 +203,14 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
     const net = network?.network || {};
     const totalNodes = status?.pool?.total_providers ?? net.nodes_online ?? '—';
     const readyNodes = status?.pool?.ready ?? '—';
-    const liveModelList = Array.isArray(modelsResp?.data) ? modelsResp.data : [];
-    const liveModelsCount = liveModelList.length > 0
-      ? liveModelList.length
-      : (Array.isArray(status?.models) ? status.models.length : (net.models_live ?? '—'));
-    const uncensoredCount = liveModelList.filter((m) => String(m?.id || '').toLowerCase().includes('uncensored')).length;
+    const modelSummary = summarizeLiveModels(modelsResp, status, network);
+    const renderRailPillsHtml = (pills) => pills
+      .map((p) => `<span class="pay-rail-pill${p.cls ? ` ${esc(p.cls)}` : ''}">${esc(p.label)}</span>`)
+      .join('');
 
     if (authMode() !== 'key') {
       const local = aggregateLocalUsage(period === '7d' ? 7 : period === '30d' ? 30 : 1);
+      const signedOutPills = buildPaymentRailPills({ signedOut: true });
       el.className = '';
       el.innerHTML = `
         <div class="auth-banner">
@@ -233,8 +233,8 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
           </div>
           <div class="what-you-get-card">
             <div class="lbl">Live model routes</div>
-            <div class="val">${esc(String(liveModelsCount))} live</div>
-            <div class="hint">${uncensoredCount > 0 ? `${uncensoredCount} uncensored open-weight models` : 'Uncensored open weights'}, plus frontier models and hardware-attested Intel TDX / NVIDIA TEE routes.</div>
+            <div class="val">${esc(String(modelSummary.total))} live</div>
+            <div class="hint">${modelSummary.uncensored > 0 ? `${modelSummary.uncensored} uncensored open-weight models` : 'Uncensored open weights'}, plus frontier models and hardware-attested Intel TDX / NVIDIA TEE routes.</div>
             <button type="button" class="linkish" data-go="chat">Open Chat &amp; Agent →</button>
           </div>
           <div class="what-you-get-card">
@@ -253,12 +253,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         <div class="panel">
           <h2>Payment methods</h2>
           <p class="hint" style="margin:0 0 8px;">Eligible accounts use free daily quota first; your credit balance covers overflow, prepaid-only wallets, and direct router billing.</p>
-          <div class="pay-rails-strip">
-            <span class="pay-rail-pill live">● Card (Stripe) · Live</span>
-            <span class="pay-rail-pill live">● USDC on Base (x402) · Live</span>
-            <span class="pay-rail-pill live">● USDT on Tron (TRC-20) · Live</span>
-            <span class="pay-rail-pill live">● Keyless Prepaid API · Live</span>
-          </div>
+          <div class="pay-rails-strip">${renderRailPillsHtml(signedOutPills)}</div>
         </div>
         ${local.requests > 0 ? `
         <div class="panel">
@@ -323,8 +318,12 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         : (Number.isFinite(creditBal) ? creditBal : null);
       const held = Number(balance?.held);
       const spent = Number(balance?.spent);
-      const tronLive = isTronRailEnabled(balance);
-      const stripeLive = getStripeCardMeta(balance).enabled;
+      const signedInPills = buildPaymentRailPills({
+        balance,
+        signedOut: false,
+        isTronEnabled: isTronRailEnabled,
+        getStripeMeta: getStripeCardMeta,
+      });
       const stakeAllowance = stake?.daily_tokens_limit ?? stake?.allowance ?? stake?.daily_allowance ?? null;
       const upgradeState = evaluateUpgradePromptState({
         availableUsd: totalAvailUsd,
@@ -409,11 +408,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
 
             ${upgradePromptHtml}
 
-            <div class="pay-rails-strip">
-              <span class="pay-rail-pill live">● USDC (Base)</span>
-              ${tronLive ? '<span class="pay-rail-pill live">● USDT (Tron)</span>' : ''}
-              ${stripeLive ? '<span class="pay-rail-pill live">● Card (Stripe)</span>' : ''}
-            </div>
+            <div class="pay-rails-strip">${renderRailPillsHtml(signedInPills)}</div>
           </div>
         </div>
 

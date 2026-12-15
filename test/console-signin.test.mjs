@@ -54,6 +54,7 @@ test('GitHub and Google sign-in render in the clean Sign in modal without promo 
   assert.doesNotMatch(keys, /startGitHubSignIn|startGoogleSignIn/);
   assert.doesNotMatch(page, /Unlock full quota|class="disclosure"/);
   assert.match(page, /<h2 id="modal-title">Sign in<\/h2>/);
+  assert.match(page, /data-signin-actions>[\s\S]*<p class="signin-footnote">[\s\S]*Community pool routes are non-TEE\./);
   assert.match(page, /<button class="btn google" type="button" data-google-signin hidden>/);
   assert.match(page, /\.modal \.btn\[hidden\] \{ display: none; \}/);
   assert.match(page, /googleOAuthEnabled = Boolean\(s\?\.auth\?\.google\)/);
