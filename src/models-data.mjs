@@ -278,6 +278,9 @@ const KNOWN_LEGACY_VENDOR_PREFIXES = new Set([
 ]);
 
 const ROUTER_CANONICAL_ALIASES = Object.freeze({
+  'deepseek/deepseek-v4.1-flash-1214-uncensored': { canonicalSlug: 'deepseek-v4.1-flash-1214-uncensored', name: 'DeepSeek V4.1 Flash 1214 Uncensored' },
+  'deepseek-v4.1-flash-1214-uncensored': { canonicalSlug: 'deepseek-v4.1-flash-1214-uncensored', name: 'DeepSeek V4.1 Flash 1214 Uncensored' },
+  'deepseek-v4-1-flash-1214-uncensored': { canonicalSlug: 'deepseek-v4.1-flash-1214-uncensored', name: 'DeepSeek V4.1 Flash 1214 Uncensored' },
   'deepseek/deepseek-v4.1-flash-uncensored': { canonicalSlug: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored' },
   'deepseek-v4.1-flash-uncensored': { canonicalSlug: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored' },
   'deepseek-v4.1-flash-1017-uncensored': { canonicalSlug: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored' },
