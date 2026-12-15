@@ -24,10 +24,13 @@ export function mount(root, { openAccount, toast, navigate }) {
           <a class="btn ghost" href="/affiliate/">View full program</a>
         </div>
       </div>`;
-    root.addEventListener('click', (e) => {
+    const onSignedOutClick = (e) => {
       if (e.target.closest('[data-account]')) openAccount?.();
-    });
-    return () => {};
+    };
+    root.addEventListener('click', onSignedOutClick);
+    return () => {
+      root.removeEventListener('click', onSignedOutClick);
+    };
   }
 
   root.innerHTML = `
@@ -88,7 +91,7 @@ export function mount(root, { openAccount, toast, navigate }) {
       </div>
       ${readWalletAuthSession()?.chain === 'evm'
         ? `<div class="wallet-prefill-note" data-evm-payout-banner>
-            <span>Signed in with EVM wallet <code>${esc(formatShortAddress(readWalletAuthSession().address))}</code> — ready for 1-click Base payout binding.</span>
+            <span>Signed in with EVM wallet <code>${esc(formatShortAddress(readWalletAuthSession().address))}</code> (ready for 1-click Base payout binding).</span>
             <button class="btn ghost sm" type="button" data-withdraw-usdc>Bind payout wallet →</button>
           </div>`
         : ''}
@@ -218,8 +221,10 @@ export function mount(root, { openAccount, toast, navigate }) {
     btn.disabled = false;
   });
 
-  el('withdraw-usdc').addEventListener('click', () => {
-    navigate?.('balance');
+  root.querySelectorAll('[data-withdraw-usdc]').forEach((withdrawBtn) => {
+    withdrawBtn.addEventListener('click', () => {
+      navigate?.('balance');
+    });
   });
 
   el('convert-credit').addEventListener('click', async () => {

@@ -67,7 +67,7 @@ test('/console/balance/?topup=<amount> and ?plan=<tier> are read and preserved a
   assert.equal(xssSignedOut.includes('<script>x</script>'), false);
   assert.ok(xssSignedOut.includes('&lt;script&gt;x&lt;/script&gt;'));
   const defaultSignedOut = renderSignedOutHtml('');
-  assert.match(defaultSignedOut, /Sign in to fund or withdraw Base USDC/);
+  assert.match(defaultSignedOut, /Sign in to add funds \(Card, Base USDC, Tron USDT\) or manage plans/);
 
   const memStore = new Map();
   const prevStorage = globalThis.sessionStorage;

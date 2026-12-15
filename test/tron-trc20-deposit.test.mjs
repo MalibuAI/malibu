@@ -66,7 +66,7 @@ test('console/api.js and console/views/balance.js wire tron_trc20 rail cleanly',
   const balSrc = fs.readFileSync(path.join(rootDir, 'console/views/balance.js'), 'utf8');
   assert.match(balSrc, /data-rail-tabs[^>]*hidden/);
   assert.match(balSrc, /data-rail-tab="base_usdc"[^>]*>USDC \(Base\)</);
-  assert.match(balSrc, /data-rail-tab="tron_trc20"[^>]*>USDT \(Tron TRC-20\)</);
+  assert.match(balSrc, /data-rail-tab="tron_trc20"[^>]*>USDT \(Tron\)</);
   assert.match(balSrc, /createDepositIntent\(\{\s*rail:\s*DEPOSIT_RAIL_TRON\s*\}\)/);
   assert.match(balSrc, /renderQRSvg\(addr,\s*\{\s*size:\s*164,\s*label:\s*`Tron TRC-20 USDT deposit address \$\{addr\}`/);
   assert.match(balSrc, /submitDepositTx\(\{\s*rail:\s*DEPOSIT_RAIL_TRON,\s*txHash:\s*txid\s*\}\)/);

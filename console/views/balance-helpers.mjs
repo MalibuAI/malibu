@@ -450,7 +450,7 @@ export function renderPlanIncludedRowsHtml() {
     const badgeText = inPct > 0 && outPct > 0
       ? `-${inPct}% in / -${outPct}% out vs ${refLabel}`
       : `-${outPct}% out vs ${refLabel}`;
-    return `<div class="pass-included-row"><strong>${escapeBalanceHtml(m.name)}</strong><span>Starter ${t1} · Builder+ ${t2}${origHtml}</span><span class="c-discount-badge">${escapeBalanceHtml(badgeText)}</span></div>`;
+    return `<div class="pass-included-row"><strong>${escapeBalanceHtml(m.name)}</strong><span>Starter ${t1} · Builder+ ${t2} per 1M in/out · PAYG $${m.payg.in.toFixed(3)}/$${m.payg.out.toFixed(3)}${origHtml ? ` (Official${origHtml})` : ''}</span><span class="c-discount-badge">${escapeBalanceHtml(badgeText)}</span></div>`;
   }).join('');
 }
 
@@ -460,33 +460,48 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
     const unlimitedPreview = `<div class="panel" style="margin-top:14px;">
       <div class="billing-col-head"><h2>What Unlimited Plan ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d) includes</h2><a href="/plans/#unlimited" class="btn ghost sm">Full plan specs ↗</a></div>
       <div class="pass-included-grid">
-        <div class="pass-included-row"><strong>${escapeBalanceHtml(UNLIMITED_PLAN.modelName)}</strong><span>Flat-rate standard route · ${escapeBalanceHtml(UNLIMITED_PLAN.maxConcurrentSlots)} concurrent coding-agent slots</span><span class="c-discount-badge">${escapeBalanceHtml(fairUseM)}M fair-use units/${UNLIMITED_PLAN.durationDays}d</span></div>
-        <div class="pass-included-row"><strong>Same API key across all live models</strong><span>Works alongside PAYG and eligible 1M/day free models</span><span class="badge">Manual renewal</span></div>
+        <div class="pass-included-row"><strong>${escapeBalanceHtml(UNLIMITED_PLAN.modelName)}</strong><span>Flat-rate standard route · ${escapeBalanceHtml(UNLIMITED_PLAN.maxConcurrentSlots)} concurrent coding-agent slots · 4.5B to 6.8B+ coding tokens</span><span class="c-discount-badge">${escapeBalanceHtml(fairUseM)}M fair-use units/${UNLIMITED_PLAN.durationDays}d</span></div>
+        <div class="pass-included-row"><strong>Same API key across all live models</strong><span>Works alongside PAYG and eligible 1M/day free models (excludes -1214, -uncensored, -tee, :fast)</span><span class="badge">Manual renewal</span></div>
         <div class="pass-included-row"><strong>Zero 5-hour caps</strong><span>Built for Claude Code, Codex, Cline, and Cursor loops</span><span class="badge">Consumed monthly fee</span></div>
       </div>
     </div>`;
-    return `<div class="panel" style="margin-top:0;"><h2>Sign in to activate ${escapeBalanceHtml(UNLIMITED_PLAN.name)} ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d)</h2><p class="hint">Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to pay the $${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} monthly subscription fee for flat-rate ${escapeBalanceHtml(UNLIMITED_PLAN.modelName)} across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent coding-agent slots. Consumed on activation, manual renewal, stackable with 100%-credits-kept Deposit Plans.</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button><button class="btn ghost" type="button" data-prepaid>Create keyless USDC key</button></div></div>${unlimitedPreview}`;
+    return `<div class="panel" style="margin-top:0;"><h2>Sign in to activate ${escapeBalanceHtml(UNLIMITED_PLAN.name)} ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d)</h2><p class="hint">Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to pay the $${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} monthly subscription fee by Card, Base USDC, or Tron USDT for flat-rate ${escapeBalanceHtml(UNLIMITED_PLAN.modelName)} across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent coding-agent slots (~4.5B to 6.8B+ coding tokens). Consumed on activation, manual renewal, stackable with 100%-credits-kept Deposit Plans.</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button><button class="btn ghost" type="button" data-prepaid>Create keyless paid key</button></div></div>${unlimitedPreview}`;
   }
   const tier = requestedPlanId ? (tiers || []).find((t) => t.id === requestedPlanId) : null;
-  const heading = tier ? `Sign in to activate ${escapeBalanceHtml(tier.name)} ($${escapeBalanceHtml(tier.priceUsd)})` : 'Sign in to fund or withdraw Base USDC';
+  const heading = tier ? `Sign in to activate ${escapeBalanceHtml(tier.name)} ($${escapeBalanceHtml(tier.priceUsd)})` : 'Sign in to add funds (Card, Base USDC, Tron USDT) or manage plans';
   const copy = tier
-    ? `Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to fund $${escapeBalanceHtml(tier.priceUsd)} and activate ${escapeBalanceHtml(tier.name)}. 100% stays spendable as non-expiring universal credits across all live models.`
-    : 'Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) for Base USDC deposits, affiliate earnings, and node withdrawals, or create a keyless Base USDC API key.';
+    ? `Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to fund $${escapeBalanceHtml(tier.priceUsd)} and activate ${escapeBalanceHtml(tier.name)} by Card ($10 min), Base USDC, or Tron USDT. 100% stays spendable as non-expiring universal credits across all live models.`
+    : 'Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to fund with Card (Stripe), Base USDC, or Tron USDT, activate Malibu Plans, or withdraw earnings. Or create a keyless paid API key.';
   const previewTiers = (tiers || []).map((t) => `<div class="pass-tier-card ${t.id === requestedPlanId ? 'is-requested' : ''}">
-      <div class="pass-tier-head"><strong>${escapeBalanceHtml(t.shortName)}</strong><span class="badge">${escapeBalanceHtml(t.headlineTokens)}</span></div>
+      <div class="pass-tier-head"><strong>${escapeBalanceHtml(t.shortName)}</strong><span class="badge ${t.badge === 'Most Popular' ? 'pro' : ''}">${escapeBalanceHtml(t.badge || t.headlineTokens)}</span></div>
       <div class="pass-tier-price">$${escapeBalanceHtml(t.priceUsd)}<span style="font-size:11px;color:rgba(250,251,255,0.55);font-weight:400;"> / 30d</span></div>
+      <div class="pass-tier-tokens">${escapeBalanceHtml(t.headlineTokens)} Flash tokens</div>
       <div class="pass-tier-rate">${escapeBalanceHtml(formatFlashTierSummary(t.rateTier))}</div>
       <div class="pass-tier-desc">$${escapeBalanceHtml(t.creditsUsd)} kept forever as credits</div>
     </div>`).join('');
+  const unlimitedCard = `<div class="pass-unlimited-card" style="margin-top:12px;">
+      <div class="pass-unlimited-top">
+        <div>
+          <div class="pass-unlimited-kicker">Flat-rate subscription fee · Consumed (not credits)</div>
+          <div class="pass-unlimited-title-row"><strong>${escapeBalanceHtml(UNLIMITED_PLAN.name)}</strong><span class="badge pro">Beta open · 50 max</span></div>
+          <p class="pass-unlimited-sub">Flat-rate <strong>${escapeBalanceHtml(UNLIMITED_PLAN.modelName)}</strong> across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent coding-agent slots (~4.5B to 6.8B+ coding tokens / 30d, 250M fair-use units). Excludes <code>-1214</code>, <code>-uncensored</code>, <code>-tee</code>, and <code>:fast</code>.</p>
+        </div>
+        <div class="pass-unlimited-action">
+          <div class="pass-unlimited-price">$${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)}<span> / ${UNLIMITED_PLAN.durationDays}d</span></div>
+          <button type="button" class="btn ghost sm" data-account>Sign in to activate</button>
+        </div>
+      </div>
+    </div>`;
   const plansPreview = `<div class="panel" style="margin-top:14px;">
     <div class="billing-col-head"><h2>What you get with Malibu Plans</h2><a href="/plans/" class="btn ghost sm">Compare rates ↗</a></div>
-    <p class="hint" style="margin:0 0 10px;">Every Deposit Plan keeps 100% of your deposit as non-expiring universal credits across all catalog models (Claude, GPT, Gemini, uncensored &amp; TEE) while unlocking 30-day member rates below.</p>
+    <p class="hint" style="margin:0 0 10px;">Every Deposit Plan keeps 100% of your deposit as non-expiring universal credits across all catalog models (Claude, GPT, Gemini, and <code>-tee</code> spend at standard PAYG rates) while unlocking 30-day member rates below.</p>
     <div class="pass-included-strip">
       <div class="pass-included-grid">${renderPlanIncludedRowsHtml()}</div>
     </div>
     <div class="pass-tier-grid" style="margin-top:12px;">${previewTiers}</div>
+    ${unlimitedCard}
   </div>`;
-  return `<div class="panel" style="margin-top:0;"><h2>${heading}</h2><p class="hint">${copy}</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button><button class="btn ghost" type="button" data-prepaid>Create keyless USDC key</button></div></div>${plansPreview}`;
+  return `<div class="panel" style="margin-top:0;"><h2>${heading}</h2><p class="hint">${copy}</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button><button class="btn ghost" type="button" data-prepaid>Create keyless paid key</button></div></div>${plansPreview}`;
 }
 
 export function parseUnlimitedPlanSummary(planData, catalog = null, nowMs = Date.now()) {
@@ -648,4 +663,42 @@ export function formatPlanSubscribeError(err, planObj, balance = null, uncommitt
       return { shortfallUsd: 0, clearPending: err?.status === 409, message: err?.message || `Could not activate ${planName}.` };
   }
 }
+
+export function resolvePlanShortfallRailActions({ shortfallUsd = 0, balance = null, stripeMeta = null } = {}) {
+  const rawShortfall = Number(shortfallUsd);
+  if (!Number.isFinite(rawShortfall) || rawShortfall <= 0) return [];
+  const prefill = resolvePlanDepositPrefill({ shortfallUsd: rawShortfall, stripeMeta });
+  const stripe = stripeMeta || getStripeCardMeta(balance);
+  const actions = [];
+  if (stripe.enabled) {
+    const stripeAmt = Number(prefill.stripeAmount || prefill.depositAmount || rawShortfall);
+    actions.push({
+      rail: DEPOSIT_RAIL_STRIPE,
+      amountUsd: stripeAmt,
+      label: `Pay ${formatUsd(stripeAmt)} by Card`,
+      note: prefill.stripeClampedToMin
+        ? `Card min is ${formatUsd(stripe.minTopupUsd)}; extra ${formatUsd(Math.max(0, stripeAmt - rawShortfall))} stays as spendable credit.`
+        : '',
+    });
+  }
+  const baseAmt = Number(prefill.depositAmount || rawShortfall);
+  actions.push({
+    rail: DEPOSIT_RAIL_BASE,
+    amountUsd: baseAmt,
+    label: `Pay ${formatUsd(baseAmt)} Base USDC`,
+    note: '',
+  });
+  if (isTronRailEnabled(balance)) {
+    const tronMin = Number(getTronDepositMeta(balance)?.minDepositUsd || 5);
+    const tronAmt = Math.max(baseAmt, tronMin);
+    actions.push({
+      rail: DEPOSIT_RAIL_TRON,
+      amountUsd: tronAmt,
+      label: `Pay ${formatUsd(tronAmt)} Tron USDT`,
+      note: tronAmt > baseAmt + 1e-6 ? `Tron TRC-20 min is ${formatUsd(tronMin)}.` : '',
+    });
+  }
+  return actions;
+}
+
 

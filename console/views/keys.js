@@ -130,7 +130,7 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
       <p>${esc(copy.title)}</p>
       <p class="hint">${esc(copy.hint)}</p>
       <button class="btn" type="button" data-signin>Sign in (GitHub or Wallet)</button>
-      <p style="margin-top:16px;"><button type="button" class="linkish" data-action="chat">Return to chat</button> or paste a key via the Signed in badge above.</p>`;
+      <p style="margin-top:16px;"><button type="button" class="linkish" data-action="chat">Return to chat</button> or paste a key via the account menu in the bottom-left.</p>`;
     bindNoKeyActions();
   }
 
