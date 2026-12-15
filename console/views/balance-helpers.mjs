@@ -472,7 +472,7 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
   const tier = requestedPlanId ? (tiers || []).find((t) => t.id === requestedPlanId) : null;
   const heading = tier ? `Sign in to activate ${escapeBalanceHtml(tier.name)} ($${escapeBalanceHtml(tier.priceUsd)})` : 'Sign in to add funds (Card, Base USDC, Tron USDT) or manage plans';
   const copy = tier
-    ? `Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to fund $${escapeBalanceHtml(tier.priceUsd)} and activate ${escapeBalanceHtml(tier.name)} by Card ($10 min), Base USDC, or Tron USDT. 100% stays spendable as non-expiring universal credits across all live models.`
+    ? `Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to fund $${escapeBalanceHtml(tier.priceUsd)} and activate ${escapeBalanceHtml(tier.name)} by Card ($${STRIPE_DEFAULT_MIN_TOPUP_USD} min), Base USDC, or Tron USDT. 100% stays spendable as non-expiring universal credits across all live models.`
     : 'Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to fund with Card (Stripe), Base USDC, or Tron USDT, activate Malibu Plans, or withdraw earnings. Or create a keyless paid API key.';
   const previewTiers = (tiers || []).map((t) => `<div class="pass-tier-card ${t.id === requestedPlanId ? 'is-requested' : ''}">
       <div class="pass-tier-head"><strong>${escapeBalanceHtml(t.shortName)}</strong><span class="badge ${t.badge === 'Most Popular' ? 'pro' : ''}">${escapeBalanceHtml(t.badge || t.headlineTokens)}</span></div>
@@ -497,7 +497,7 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
     </div>`;
   const plansPreview = `<div class="panel" style="margin-top:14px;">
     <div class="billing-col-head"><h2>What you get with Malibu Plans</h2><a href="/plans/" class="btn ghost sm">Compare rates ↗</a></div>
-    <p class="hint" style="margin:0 0 10px;">Every Deposit Plan keeps 100% of your deposit as non-expiring universal credits across all catalog models (Claude, GPT, Gemini, and <code>-tee</code> spend at standard PAYG rates) while unlocking 30-day member rates below.</p>
+    <p class="hint" style="margin:0 0 10px;">Every Deposit Plan keeps 100% of your deposit as non-expiring universal credits across all catalog models (Claude, GPT, Gemini, and <code>-tee</code> models bill at their published PAYG rates) while unlocking 30-day member rates below.</p>
     <div class="pass-included-strip">
       <div class="pass-included-grid">${renderPlanIncludedRowsHtml()}</div>
     </div>

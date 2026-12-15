@@ -243,7 +243,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       <div class="pass-included-strip" aria-label="What every Deposit Plan includes">
         <div class="pass-included-head">
           <strong>What every Deposit Plan includes</strong>
-          <span>100% kept as non-expiring credits across all catalog models (Claude, GPT, Gemini, and -tee use standard PAYG rates)</span>
+          <span>100% kept as non-expiring credits across all catalog models (Claude, GPT, Gemini, and TEE models bill at their published PAYG rates)</span>
         </div>
         <div class="pass-included-grid">
           ${renderPlanIncludedRowsHtml()}

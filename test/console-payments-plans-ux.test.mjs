@@ -82,6 +82,7 @@ test('resolvePlanShortfallRailActions exposes direct rail CTAs, gates disabled r
 
 test('Stripe Checkout pending plan persists across redirect and clears cleanly on cancel', async () => {
   const bal = read('console/views/balance.js');
+  assert.match(bal, /import\s*\{[\s\S]*peekPendingPlan[\s\S]*\}\s*from\s*'\.\.\/auth\.js'/);
   assert.match(bal, /const fromStorage = takePendingPlan\(\);\s*const fromUrl = parsePlanParam\(window\.location\.search\);\s*return fromUrl \|\| fromStorage;/);
   assert.match(bal, /savePendingPlan\(planToKeep\)/);
   assert.match(bal, /else if \(stripeReturn === 'cancel'\)\s*\{\s*clearRequestedPlan\(\);/);
@@ -96,15 +97,17 @@ test('Stripe Checkout pending plan persists across redirect and clears cleanly o
   };
   globalThis.location = { origin: 'https://malibu.tech', search: '' };
   try {
-    const { savePendingPlan, takePendingPlan, clearPendingPlan } = await import(
+    const { savePendingPlan, peekPendingPlan, takePendingPlan, clearPendingPlan } = await import(
       `data:text/javascript,${encodeURIComponent(read('console/auth.js'))}`
     );
     savePendingPlan('builder');
+    assert.equal(peekPendingPlan(), 'builder');
     assert.equal(takePendingPlan(), 'builder');
+    assert.equal(peekPendingPlan(), '');
     assert.equal(takePendingPlan(), '');
     savePendingPlan('builder');
     clearPendingPlan();
-    assert.equal(takePendingPlan(), '');
+    assert.equal(peekPendingPlan(), '');
   } finally {
     Object.defineProperty(globalThis, 'sessionStorage', {
       configurable: true,
@@ -118,6 +121,8 @@ test('Stripe Checkout pending plan persists across redirect and clears cleanly o
 test('renderSignedOutHtml and renderPlanIncludedRowsHtml present clear units, all rails, Unlimited Plan, and exclusions', () => {
   const included = renderPlanIncludedRowsHtml();
   assert.match(included, /per 1M in\/out/);
+  assert.match(included, /\(Official <s class="c-orig-price">/);
+  assert.equal(/Official\s+Official/i.test(included), false);
   for (const m of WHOLESALE_MODELS) {
     assert.ok(m.payg?.in != null && m.payg?.out != null, `${m.id} must define PAYG input/output rates`);
     assert.ok(included.includes(`PAYG $${m.payg.in.toFixed(3)}/$${m.payg.out.toFixed(3)}`));
