@@ -195,20 +195,20 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
   }
 
   async function render() {
-    const [status, network, modelsResp] = await Promise.all([
+    const [status, network] = await Promise.all([
       getStatus().catch(() => null),
       fetchNetworkOverview().catch(() => null),
-      listModels().catch(() => null),
     ]);
     const net = network?.network || {};
     const totalNodes = status?.pool?.total_providers ?? net.nodes_online ?? '—';
     const readyNodes = status?.pool?.ready ?? '—';
-    const modelSummary = summarizeLiveModels(modelsResp, status, network);
     const renderRailPillsHtml = (pills) => pills
       .map((p) => `<span class="pay-rail-pill${p.cls ? ` ${esc(p.cls)}` : ''}">${esc(p.label)}</span>`)
       .join('');
 
     if (authMode() !== 'key') {
+      const modelsResp = await listModels().catch(() => null);
+      const modelSummary = summarizeLiveModels(modelsResp, status, network);
       const local = aggregateLocalUsage(period === '7d' ? 7 : period === '30d' ? 30 : 1);
       const signedOutPills = buildPaymentRailPills({ signedOut: true });
       const oauthProviders = status?.auth?.google ? 'Google, GitHub' : 'GitHub';
