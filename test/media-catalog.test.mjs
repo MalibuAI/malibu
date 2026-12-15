@@ -101,6 +101,12 @@ test('pricing table and cards render media rows with one price cell and studio l
   assert.match(table, /data-model-href="\/models\/kling-3\/"/);
   assert.doesNotMatch(table, /pricing-cell-caps|Try in Console/);
 
+  const klingRow = table.match(/<tr[^>]*data-model-slug="kling-3"[\s\S]*?<\/tr>/)?.[0] || '';
+  assert.match(klingRow, /pricing-live-dot" title="Live now"/);
+  const wanRow = table.match(/<tr[^>]*data-model-slug="wan-3"[\s\S]*?<\/tr>/)?.[0] || '';
+  assert.match(wanRow, /pricing-catalog-dot" aria-hidden="true"/);
+  assert.doesNotMatch(wanRow, /pricing-live-dot|title="Live now"|aria-label="Live now"|pricing-busy-dot/);
+
   const cards = renderModelCards(null, null, null, LIVE);
   assert.match(cards, /href="\/console\/videos\/\?model=kling-3"/);
   assert.match(cards, /title="Accepts a start frame image">Start frame</);

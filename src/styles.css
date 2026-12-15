@@ -5631,7 +5631,8 @@ body.has-news-banner .legal-hero {
 }
 
 .pricing-live-dot,
-.pricing-busy-dot {
+.pricing-busy-dot,
+.pricing-catalog-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -5641,6 +5642,10 @@ body.has-news-banner .legal-hero {
 
 .pricing-live-dot {
   background: #60AB9A;
+}
+
+.pricing-catalog-dot {
+  background: rgba(96, 171, 154, 0.34);
 }
 
 .pricing-busy-dot {

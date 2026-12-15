@@ -393,14 +393,17 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
 
   const dirHead = modelsHtml.match(/<thead>([\s\S]*?)<\/thead>[\s\S]*?data-live-pricing-rows/)?.[1] || '';
   const dirThCount = (dirHead.match(/<th\b/g) || []).length;
-  const dirFirstRow = renderPricingTable({ models: [] }, sampleRateCard, sampleRouterStats).match(/<tr[^>]*data-model-href=[\s\S]*?<\/tr>/)?.[0] || '';
+  const dirTableHtml = renderPricingTable({ models: [] }, sampleRateCard, sampleRouterStats);
+  const dirFirstRow = dirTableHtml.match(/<tr[^>]*data-model-href=[\s\S]*?<\/tr>/)?.[0] || '';
+  const dirLiveRow = dirTableHtml.match(/<tr[^>]*data-model-slug="deepseek-v4\.1-flash"[\s\S]*?<\/tr>/)?.[0] || '';
   const dirTdCount = (dirFirstRow.match(/<td\b/g) || []).length;
   assert.equal(dirThCount, 6);
   assert.equal(dirTdCount, dirThCount);
-  assert.match(dirFirstRow, /pricing-live-dot/);
+  assert.match(dirFirstRow, /pricing-catalog-dot" aria-hidden="true"/);
+  assert.match(dirLiveRow, /pricing-live-dot" title="Live now"/);
   assert.match(dirFirstRow, /pricing-monogram--logo[\s\S]*?<img class="pricing-monogram-img"/);
   assert.match(homeFirstRow, /pricing-monogram--logo[\s\S]*?<img class="pricing-monogram-img"/);
-  assert.doesNotMatch(dirFirstRow, /pricing-plan-pill|pricing-discount-sub|pricing-cell-caps|Try in Console/);
+  assert.doesNotMatch(dirFirstRow, /pricing-live-dot|title="Live now"|pricing-plan-pill|pricing-discount-sub|pricing-cell-caps|Try in Console/);
 
   for (const slug of [
     'claude-opus-5.5', 'gpt-6.2-astra', 'gemini-4-neon', 'gemma-4-26b-a4b-it',

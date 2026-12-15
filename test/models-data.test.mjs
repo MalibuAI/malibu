@@ -434,8 +434,8 @@ test('pricing catalog and /models/ page surface real USD pricing without linking
   assert.match(promoTable, /pricing-price-orig">\$1\.50<\/s>/);
   assert.match(promoTable, /pricing-price-sale">\$2\.50<\/span>/);
   assert.match(promoTable, /pricing-cell-discount" data-label="vs Official prices"/);
-  assert.match(promoTable, /pricing-live-dot/);
-  assert.doesNotMatch(promoTable, /pricing-cell-caps|Try in Console|pricing-plan-pill|pricing-discount-sub|data-label="(Pool|Context)"/);
+  assert.match(promoTable, /pricing-catalog-dot/);
+  assert.doesNotMatch(promoTable, /pricing-live-dot|Live now|pricing-cell-caps|Try in Console|pricing-plan-pill|pricing-discount-sub|data-label="(Pool|Context)"/);
 
   const dsRateCard = {
     usd_per_million_credits: 1,
