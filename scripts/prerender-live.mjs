@@ -24,6 +24,7 @@ import {
   renderAgentTokenCostBar,
   renderHomeModelRows,
   renderModelCards,
+  renderPopularModelsBar,
   renderPricingTable,
   renderSnippetPanels,
   snippetModelId,
@@ -265,7 +266,7 @@ export function transformLiveHtml(html, data) {
   out = replaceRegion(out, 'pricing-rows', renderPricingTable(routability, rateCard, routerStats, liveModels, telemetryStripRenderer(null)));
   out = replaceRegion(out, 'model-cards', renderModelCards(routability, rateCard, routerStats, liveModels, telemetryStripRenderer(null)));
   out = replaceRegion(out, 'models-asof', escapeHtml(asOfText(routability, sources.routability)));
-  if (out.includes('<!--live:models-') || out.includes('<!--live:agent-cost-bar-->')) {
+  if (out.includes('<!--live:models-') || out.includes('<!--live:agent-cost-bar-->') || out.includes('<!--live:popular-models-->')) {
     const catalog = buildPricingCatalog({ routability, rateCard, routerStats, liveModels });
     const activeCount = catalog.filter((m) => m.status !== 'off').length;
     out = replaceRegion(out, 'models-jsonld', renderModelsItemListJsonLd(catalog));
@@ -273,6 +274,7 @@ export function transformLiveHtml(html, data) {
     out = replaceRegion(out, 'models-live', String(activeCount));
     out = replaceRegion(out, 'models-count-label', `Showing all ${catalog.length} models`);
     out = replaceRegion(out, 'agent-cost-bar', renderAgentTokenCostBar(catalog));
+    out = replaceRegion(out, 'popular-models', renderPopularModelsBar(catalog));
   }
   const modelId = snippetModelId(routability, routerStats);
   out = replaceRegion(out, 'dev-snippets', renderSnippetPanels(modelId));

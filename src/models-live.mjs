@@ -7,6 +7,7 @@ import {
   renderAgentTokenCostBar,
   renderHomeModelRows,
   renderModelCards,
+  renderPopularModelsBar,
   renderPricingTable,
   renderSnippetPanels,
   snippetModelId,
@@ -338,6 +339,10 @@ async function refresh() {
   if (document.querySelector('[data-live-agent-cost-bar]')) {
     const costBarHtml = renderAgentTokenCostBar(pricingCatalog);
     if (costBarHtml) setHtml('[data-live-agent-cost-bar]', costBarHtml);
+  }
+  if (document.querySelector('[data-live-popular-models]')) {
+    const popularHtml = renderPopularModelsBar(pricingCatalog);
+    if (popularHtml) setHtml('[data-live-popular-models]', popularHtml);
   }
   refreshEstimatorOptions(pricingCatalog);
   window.dispatchEvent(new CustomEvent('malibu:models-updated', { detail: { items: pricingCatalog } }));

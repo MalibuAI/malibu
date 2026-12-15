@@ -1810,6 +1810,52 @@ export function renderAgentTokenCostBar(catalog = []) {
     + `<div class="agent-cost-grid">${cardsHtml}</div>`;
 }
 
+const POPULAR_MODEL_SPECS = Object.freeze([
+  { id: 'claude-opus-5.5', logo: '/images/logos/models/claude.svg', label: 'Claude Opus 5.5' },
+  { id: 'gpt-6.2-astra', logo: '/images/logos/models/openai.svg', label: 'GPT 6.2 Astra' },
+  { id: 'gemini-4-neon', logo: '/images/logos/models/gemini.svg', label: 'Gemini 4 Neon' },
+  { id: 'deepseek-v4.1-flash', logo: '/images/logos/models/deepseek.svg', label: 'DeepSeek V4.1 Flash' },
+]);
+
+export function computePopularModelCards(catalog = []) {
+  const items = Array.isArray(catalog) ? catalog : [];
+  const cards = [];
+  for (const spec of POPULAR_MODEL_SPECS) {
+    const matching = items.filter((item) => {
+      if (!item?.id || item.tee) return false;
+      const canonical = canonicalCatalogId(String(item.id).trim().toLowerCase());
+      return canonical === spec.id;
+    });
+    if (matching.length !== 1) continue;
+    const item = matching[0];
+    const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
+    if (!(cmp.discountPct > 0)) continue;
+    cards.push({
+      id: item.id,
+      name: spec.label,
+      href: modelPageHref(item),
+      logo: spec.logo,
+      discountPct: cmp.discountPct,
+    });
+  }
+  return cards;
+}
+
+export function renderPopularModelsBar(catalog = []) {
+  const cards = computePopularModelCards(catalog);
+  if (!cards.length) return '';
+  const itemsHtml = cards.map((card) => (
+    `<a class="popular-model-item" href="${escapeHtml(card.href)}">`
+    + `<span class="popular-model-logo"><img src="${escapeHtml(card.logo)}" alt="" width="18" height="18" loading="lazy" decoding="async" /></span>`
+    + `<span class="popular-model-name">${escapeHtml(card.name)}</span>`
+    + `<span class="pricing-discount-pill">${card.discountPct}% off</span>`
+    + `</a>`
+  )).join('');
+
+  return `<div class="popular-models-head"><span class="popular-models-title">Popular models</span></div>`
+    + `<div class="popular-models-grid">${itemsHtml}</div>`;
+}
+
 export function snippets(modelId, systemPrompt = null) {
   const id = modelId;
   const messages = systemPrompt

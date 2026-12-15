@@ -364,8 +364,11 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   assert.match(modelsHtml, />Input \/ 1M</);
   assert.match(modelsHtml, />Output \/ 1M</);
   assert.match(modelsHtml, />vs Official prices</);
+  assert.match(modelsHtml, /<h1>Models &amp; pricing\.<\/h1>/);
+  assert.match(modelsHtml, /data-live-popular-models/);
+  assert.match(modelsHtml, /class="pricing-tier-card pricing-tier-card--featured">[\s\S]*?Malibu Plans/);
   assert.match(modelsHtml, /Card \(Stripe\)/);
-  assert.doesNotMatch(modelsHtml, /data-live-only-toggle|Routable now|data-models-view|data-live-model-cards|models-results-row|Local Mac App &amp; Node|Download Malibu for Mac|Smallest Mac memory/);
+  assert.doesNotMatch(modelsHtml, /payg-tier-rails|data-live-only-toggle|Routable now|data-models-view|data-live-model-cards|models-results-row|Local Mac App &amp; Node|Download Malibu for Mac|Smallest Mac memory/);
 
   // Header column counts on / and /models/ match emitted renderHomeModelRows / renderPricingTable row cells.
   const sampleRouterStats = {
@@ -407,9 +410,8 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
     canonicalCatalogId,
   );
   const inOffPct = Math.round(((flashBench.in - flashPlan.t2.in) / flashBench.in) * 100);
-  const outOffPct = Math.round(((flashBench.out - flashPlan.t2.out) / flashBench.out) * 100);
-  assert.ok(modelsHtml.includes(`Up to ${flashCmp.discountPct}% off official`));
-  assert.ok(modelsHtml.includes(`$${flashPlan.t2.in.toFixed(3)}/$${flashPlan.t2.out.toFixed(3)} (-${inOffPct}% in / -${outOffPct}% out vs official)`));
+  assert.ok(modelsHtml.includes(`Up to ${flashCmp.discountPct}% off`));
+  assert.ok(modelsHtml.includes(`Up to ${inOffPct}% off`));
   assert.ok(indexHtml.includes(`up to -${inOffPct}% input`));
 
   // Verify SEO model page rendering guards against NaN and keeps -tee SKUs isolated.
