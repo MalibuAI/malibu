@@ -336,6 +336,7 @@ export function mount(root, { openSignIn, toast }) {
     providers: localPreviewAvailable ? previewProviders : [],
     providersLoaded: false,
     marketNotOpen: false,
+    selfServe: true,
     selectedProviderId: localPreviewAvailable ? 'aws_bedrock_mantle' : '',
     region: 'us-east-1',
     project: '',
@@ -409,7 +410,9 @@ export function mount(root, { openSignIn, toast }) {
       const headers = authMode() === 'key' ? authHeaders() : { Accept: 'application/json' };
       const res = await fetch(`${API_BASE}/providers`, { headers });
       if (res.ok) {
-        const routable = routableProviders((await res.json()).providers);
+        const body = await res.json();
+        const routable = routableProviders(body.providers);
+        state.selfServe = body.self_serve !== false;
         if (routable.length > 0) {
           state.providers = routable;
           Object.assign(state, { marketNotOpen: false, authErrorCode: '', authErrorMessage: '' });
@@ -1032,11 +1035,18 @@ export function mount(root, { openSignIn, toast }) {
     return renderNotice('Key listings are not open yet', 'When they open, this page lets you add a key, set your price and go live. Nothing is wrong with your account, and nothing has been charged.');
   }
 
+  function inviteOnlyNotice() {
+    return renderNotice(
+      'Listing is invite-only for now',
+      'Invited partners can add keys below. If your account is not on the partner list yet, key checks will be refused; existing offers can still be paused and earnings withdrawn.',
+    );
+  }
+
   function renderStep1() {
     return `
       <h1 class="earn-h1">Turn unused API credits and quotas into USDC.</h1>
       <p class="earn-body">Connect a key from a supported provider, set your price and daily cap, and get paid in USDC on Base for every buyer request your key serves.</p>
-      ${state.marketNotOpen ? marketNotice() : ''}
+      ${state.marketNotOpen ? marketNotice() : (!state.selfServe ? inviteOnlyNotice() : '')}
       <p class="earn-help" style="margin:0 0 4px;">Selling needs a GitHub sign-in. Wallet-only sessions, prepaid-only keys and budgeted sub-keys cannot list offers.</p>
       ${renderErrorBox(state.authErrorCode, state.authErrorMessage)}
       <div class="earn-actions"><button type="button" class="earn-btn" data-action="signin">Sign in with GitHub</button></div>`;
@@ -1076,6 +1086,7 @@ export function mount(root, { openSignIn, toast }) {
     return `
       <h2 class="earn-h2">Add your key</h2>
       <p class="earn-body">Pick a lab or a surplus-quota source. Malibu sends one small check request per model, then stores your key encrypted (AES-256-GCM).</p>
+      ${!state.selfServe ? inviteOnlyNotice() : ''}
       ${renderErrorBox(state.authErrorCode, state.authErrorMessage)}
       ${atOfferLimit ? renderErrorBox('', `You have ${MAX_ACTIVE_OFFERS} offers, the most one account can list. Remove one before adding another.`) : ''}
       <form data-form="discover" novalidate>
@@ -1459,6 +1470,7 @@ export function mount(root, { openSignIn, toast }) {
           ${b('data-preview-reject="invalid_key"', 'Err: invalid_key')}
           ${b('data-preview-reject="seller_console_auth_required"', 'Err: auth')}
           ${b('data-preview-notopen="market"', 'Not open: listings')}
+          ${b('data-preview-notopen="invite"', 'Not open: invite-only')}
           ${b('data-preview-notopen="payouts"', 'Not open: payouts')}
           ${['live', 'backing_off', 'retired', 'paused'].map((m) => b(`data-preview-live="${m}"`, `Live: ${m.replace('_', ' ')}`)).join('')}
           ${['signin', 'signed', 'locked', 'expired', 'conflict', 'rejected'].map((m) => b(`data-preview-bind="${m}"`, `Step 4: ${m}`)).join('')}
@@ -1570,7 +1582,7 @@ export function mount(root, { openSignIn, toast }) {
     const stepBtn = e.target.closest('[data-preview-step]');
     if (stepBtn) {
       const target = Number(stepBtn.dataset.previewStep);
-      Object.assign(state, { previewMode: true, signedIn: target > 1, marketNotOpen: false, payoutsNotOpen: false });
+      Object.assign(state, { previewMode: true, signedIn: target > 1, marketNotOpen: false, selfServe: true, payoutsNotOpen: false });
       if (target >= 3 && state.discoveredModels.length === 0) {
         state.keyLast4 = '3f9a';
         state.discoveredModels = (currentProvider().supported_models || []).map((m) => ({ model_id: m.model_id, check: { ok: true, latency_ms: 230 } }));
@@ -1602,7 +1614,9 @@ export function mount(root, { openSignIn, toast }) {
     const notOpen = e.target.closest('[data-preview-notopen]');
     if (notOpen) {
       // Shows the banners a real visitor sees before the seller routes deploy.
-      if (notOpen.dataset.previewNotopen === 'market') Object.assign(state, { previewMode: false, marketNotOpen: true, providersLoaded: true, step: 2 });
+      const kind = notOpen.dataset.previewNotopen;
+      if (kind === 'market') Object.assign(state, { previewMode: false, marketNotOpen: true, selfServe: true, providersLoaded: true, step: 2 });
+      else if (kind === 'invite') Object.assign(state, { previewMode: true, marketNotOpen: false, selfServe: false, providersLoaded: true, step: 2, discoverState: 'idle' });
       else Object.assign(state, { step: 7, payoutsNotOpen: true });
       render();
       return true;

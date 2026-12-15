@@ -52,6 +52,7 @@ export const ERROR_COPY = Object.freeze({
   payout_address_required: 'Add a Base payout address before going live.',
   payouts_not_configured: 'Payouts are not switched on yet. Your earnings are safe and you can withdraw once they are.',
   seller_marketplace_unavailable: 'Seller onboarding is not available right now. Try again later.',
+  seller_self_serve_closed: 'Listing new keys is invite-only for now. If you already have offers or earnings here, you can still pause offers and withdraw.',
   payout_address_mismatch: 'Your seller account already has a locked payout address, and payouts can only go there. Go live with that address instead.',
   invalid_payout_address: 'Enter a valid Base address: 0x followed by 40 hex characters.',
   offer_not_found: 'That offer no longer exists. Refresh to see your current offers.',

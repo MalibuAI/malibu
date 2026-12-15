@@ -70,6 +70,7 @@ const SPEC_056_CODES = [
   'payout_address_required',
   'payouts_not_configured',
   'seller_marketplace_unavailable',
+  'seller_self_serve_closed',
 ];
 
 test('every SPEC-056 seller error code has plain copy', () => {
@@ -87,6 +88,8 @@ test('auth error codes get the GitHub sign-in treatment', () => {
     assert.match(errorMessage(code), /GitHub/);
   }
   assert.equal(isAuthErrorCode('seller_probe_rate_limited'), false);
+  assert.equal(isAuthErrorCode('seller_self_serve_closed'), false);
+  assert.equal(isNotOpenYet(403, 'seller_self_serve_closed'), false);
   assert.equal(isAuthErrorCode(undefined), false);
 });
 
@@ -250,6 +253,8 @@ test('the Earn view signs only the bind challenge and has no dashes in copy', as
   assert.match(js, /performOfferAction\(\{/);
   assert.match(js, /data-offer-action="resume" data-offer-id=/);
   assert.doesNotMatch(js, /state\.offers\[0\]\?\.id/);
+  assert.match(js, /state\.selfServe = body\.self_serve !== false;/);
+  assert.match(js, /inviteOnlyNotice\(\)/);
 });
 
 test('/console/earn/ deep-links to the earn view and is built', async () => {
