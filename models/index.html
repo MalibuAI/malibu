@@ -137,10 +137,6 @@
           <button type="button" class="models-search-clear" data-search-clear hidden aria-label="Clear search">Clear</button>
         </div>
         <div class="models-controls-right">
-          <button type="button" class="models-live-toggle" data-live-only-toggle aria-pressed="false">
-            <span class="live-toggle-dot" aria-hidden="true"></span>
-            Routable now
-          </button>
           <label for="model-sort" class="sr-only">Sort models</label>
           <select id="model-sort" class="models-sort-select" data-model-sort>
             <option value="default">Sort: Uncensored &amp; live first</option>
@@ -149,10 +145,6 @@
             <option value="price-in-asc">Sort: Lowest input price</option>
             <option value="vol-desc">Sort: Highest 24h volume</option>
           </select>
-          <div class="models-view-toggle" role="group" aria-label="Layout view">
-            <button type="button" class="models-view-btn" data-models-view="table" aria-pressed="true">Table</button>
-            <button type="button" class="models-view-btn" data-models-view="cards" aria-pressed="false">Cards</button>
-          </div>
         </div>
       </div>
 
@@ -166,31 +158,23 @@
         <button type="button" class="net-filter-pill" data-dir-filter="image" aria-pressed="false">Image <span data-dir-count="image">0</span></button>
         <button type="button" class="net-filter-pill" data-dir-filter="video" aria-pressed="false">Video <span data-dir-count="video">0</span></button>
       </div>
-
-      <div class="models-results-row">
-        <div class="models-results-count" data-models-count aria-live="polite"><!--live:models-count-label-->Loading pricing catalog…<!--/live:models-count-label--></div>
-        <span class="models-unit-label">USD per 1M tokens · strikethrough = official / market PAYG</span>
-      </div>
     </div>
 
     <div class="pricing-table-wrap" data-models-table-view>
-      <table class="pricing-table">
+      <table class="pricing-table" aria-label="Routable models and discounted per-million-token pricing vs official APIs">
         <thead>
           <tr>
             <th scope="col">Model</th>
-            <th scope="col" class="pricing-th-num">Input</th>
-            <th scope="col" class="pricing-th-num">Output</th>
+            <th scope="col" class="pricing-th-num">Input / 1M</th>
+            <th scope="col" class="pricing-th-num">Output / 1M</th>
             <th scope="col" class="pricing-th-num">Cached input</th>
-            <th scope="col" class="pricing-th-num">vs Reference</th>
-            <th scope="col" class="pricing-th-num">Capabilities</th>
-            <th scope="col" class="pricing-th-action"><span class="sr-only">Actions</span></th>
+            <th scope="col" class="pricing-th-num">vs Official prices</th>
+            <th scope="col" class="pricing-th-action"><span class="sr-only">Details</span></th>
           </tr>
         </thead>
         <tbody data-live-pricing-rows aria-live="polite"><!--live:pricing-rows--><!--/live:pricing-rows--></tbody>
       </table>
     </div>
-
-    <div class="model-cards" data-live-model-cards hidden aria-live="polite"><!--live:model-cards--><!--/live:model-cards--></div>
 
     <div class="models-empty" data-models-empty hidden>
       <p>No models match your current filter or search query.</p>

@@ -1421,6 +1421,7 @@ function renderPricingRow(item, opts = {}) {
     greenBadgeOnly = false,
     priceComparison = null,
     fallbackDiscountLabel = '',
+    alwaysLiveDot = false,
   } = opts;
 
   const pageHref = modelPageHref(item);
@@ -1440,7 +1441,7 @@ function renderPricingRow(item, opts = {}) {
   const cachedCell = formatPriceCell(item.price?.cached, showRef ? item.price?.originalCached : null);
   const discountCell = renderDiscountBadgeHtml(cmp, { greenBadgeOnly, fallbackLabel: fallbackDiscountLabel });
 
-  const liveDot = item.status === 'live'
+  const liveDot = alwaysLiveDot || item.status === 'live'
     ? '<span class="pricing-live-dot" title="Live now" aria-label="Live now"></span>'
     : (item.status === 'busy' ? '<span class="pricing-busy-dot" title="Slots busy" aria-label="Slots busy"></span>' : '');
   const shield = item.tee ? teeShieldSvg() : '';
@@ -1642,9 +1643,13 @@ export function renderPricingTable(routability, rateCard, routerStats = null, li
   return items.map((item) => renderPricingRow(item, {
     rowClass: 'pricing-row',
     includeDetails: false,
-    includeCapabilities: true,
-    includeConsoleAction: true,
+    includeCapabilities: false,
+    includeConsoleAction: false,
     telemetryStrip,
+    discountLabel: 'vs Official prices',
+    greenBadgeOnly: true,
+    alwaysLiveDot: true,
+    fallbackDiscountLabel: item.tee ? 'NVIDIA TEE' : (item.kind === 'uncensored' ? 'Uncensored' : 'Direct rate'),
   })).join('');
 }
 

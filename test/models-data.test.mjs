@@ -433,10 +433,9 @@ test('pricing catalog and /models/ page surface real USD pricing without linking
   const promoTable = renderPricingTable({ models: [] }, promoRateCard, null);
   assert.match(promoTable, /pricing-price-orig">\$1\.50<\/s>/);
   assert.match(promoTable, /pricing-price-sale">\$2\.50<\/span>/);
-  assert.match(promoTable, /pricing-cell-discount" data-label="vs Reference"/);
-  assert.match(promoTable, /pricing-cell-caps" data-label="Capabilities"/);
-  assert.match(promoTable, /Try in Console/);
-  assert.doesNotMatch(promoTable, /data-label="(Pool|Context)"/);
+  assert.match(promoTable, /pricing-cell-discount" data-label="vs Official prices"/);
+  assert.match(promoTable, /pricing-live-dot/);
+  assert.doesNotMatch(promoTable, /pricing-cell-caps|Try in Console|pricing-plan-pill|pricing-discount-sub|data-label="(Pool|Context)"/);
 
   const dsRateCard = {
     usd_per_million_credits: 1,
@@ -451,8 +450,8 @@ test('pricing catalog and /models/ page surface real USD pricing without linking
   const dsTable = renderPricingTable({ models: [] }, dsRateCard, null);
   assert.match(dsTable, /pricing-price-orig">\$0\.30<\/s>/);
   assert.match(dsTable, /pricing-price-orig">\$1\.20<\/s>/);
-  assert.match(dsTable, /-86%/);
-  assert.match(dsTable, /-93% on Plans \(vs DeepSeek API\)/);
+  assert.match(dsTable, /pricing-discount-pill">-86%<\/span>/);
+  assert.doesNotMatch(dsTable, /pricing-plan-pill|pricing-discount-sub/);
 });
 
 test('deepseek-v4.1-flash-uncensored-tee keeps its own TEE price and router models are classified as router', () => {

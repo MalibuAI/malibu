@@ -135,19 +135,21 @@ test('public /models/ catalog enriches live context_length, max_output_tokens, c
   assert.equal(listPrice(SAMPLE_RATE_CARD, 'openai/gpt-6.2-astra-tee'), null);
   assert.equal(listPrice(SAMPLE_RATE_CARD, 'gpt-6.2-astra-tee'), null);
 
-  // Table and Cards render live capability badges, 1-click copy model ID, and Try in Console deep link
+  // Table renders clickable model links, 1-click copy model ID, and live dots without Capabilities/Try in Console columns; Cards retain capabilities
   const tableHtml = renderPricingTable({ models: [] }, SAMPLE_RATE_CARD, null, SAMPLE_LIVE_MODELS);
-  assert.match(tableHtml, /400K ctx/);
-  assert.match(tableHtml, /128K out/);
-  assert.match(tableHtml, />Vision</);
-  assert.match(tableHtml, />Tools</);
-  assert.match(tableHtml, />Custom tools</);
-  assert.match(tableHtml, /Supported reasoning_effort: none, low, medium, high, xhigh/);
   assert.match(tableHtml, /data-copy-id="gpt-6\.2-astra"/);
-  assert.match(tableHtml, /href="\/console\/\?model=gpt-6\.2-astra"[^>]*>Try in Console<\/a>/);
-  assert.match(tableHtml, /href="\/console\/\?model=deepseek-v4\.1-flash-uncensored-tee"/);
+  assert.match(tableHtml, /data-model-href="\/models\/gpt-6\.2-astra\/"/);
+  assert.match(tableHtml, /data-model-href="\/models\/deepseek-v4\.1-flash-uncensored-tee\/"/);
+  assert.match(tableHtml, /pricing-live-dot/);
+  assert.doesNotMatch(tableHtml, /pricing-cell-caps|Try in Console/);
 
   const cardsHtml = renderModelCards({ models: [] }, SAMPLE_RATE_CARD, null, SAMPLE_LIVE_MODELS);
+  assert.match(cardsHtml, /400K ctx/);
+  assert.match(cardsHtml, /128K out/);
+  assert.match(cardsHtml, />Vision</);
+  assert.match(cardsHtml, />Tools</);
+  assert.match(cardsHtml, />Custom tools</);
+  assert.match(cardsHtml, /Supported reasoning_effort: none, low, medium, high, xhigh/);
   assert.match(cardsHtml, /Reasoning \(none\/low\/medium\/high\/xhigh\)/);
   assert.match(cardsHtml, /Copy model ID/);
   assert.match(cardsHtml, /Try in Console →/);

@@ -361,9 +361,11 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   const modelsHtml = read('models/index.html');
   assert.match(modelsHtml, /data-dir-filter="discounted"/);
   assert.match(modelsHtml, /value="discount-desc"/);
-  assert.match(modelsHtml, />vs Reference</);
+  assert.match(modelsHtml, />Input \/ 1M</);
+  assert.match(modelsHtml, />Output \/ 1M</);
+  assert.match(modelsHtml, />vs Official prices</);
   assert.match(modelsHtml, /Card \(Stripe\)/);
-  assert.doesNotMatch(modelsHtml, /Local Mac App &amp; Node|Download Malibu for Mac|Smallest Mac memory/);
+  assert.doesNotMatch(modelsHtml, /data-live-only-toggle|Routable now|data-models-view|data-live-model-cards|models-results-row|Local Mac App &amp; Node|Download Malibu for Mac|Smallest Mac memory/);
 
   // Header column counts on / and /models/ match emitted renderHomeModelRows / renderPricingTable row cells.
   const sampleRouterStats = {
@@ -384,8 +386,10 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   const dirThCount = (dirHead.match(/<th\b/g) || []).length;
   const dirFirstRow = renderPricingTable({ models: [] }, sampleRateCard, sampleRouterStats).match(/<tr[^>]*data-model-href=[\s\S]*?<\/tr>/)?.[0] || '';
   const dirTdCount = (dirFirstRow.match(/<td\b/g) || []).length;
-  assert.equal(dirThCount, 7);
+  assert.equal(dirThCount, 6);
   assert.equal(dirTdCount, dirThCount);
+  assert.match(dirFirstRow, /pricing-live-dot/);
+  assert.doesNotMatch(dirFirstRow, /pricing-plan-pill|pricing-discount-sub|pricing-cell-caps|Try in Console/);
 
   // Directory filter count spans in models/index.html stay in sync with src/models-live.mjs counts and null-safe querySelectorAll.
   const modelsLiveJs = read('src/models-live.mjs');
@@ -462,9 +466,8 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   };
   const qwenTable = renderPricingTable({ models: [] }, qwenRateCard);
   const qwenRow = qwenTable.match(/<tr[^>]*data-model-slug="qwen-4-35b-uncensored"[\s\S]*?<\/tr>/)?.[0] || '';
-  assert.match(qwenRow, /-54% on Plans \(vs Malibu PAYG\)/);
-  assert.match(qwenRow, /\$0\.082\/\$0\.28/);
-  assert.doesNotMatch(qwenRow, /undefined|pricing-price-orig/);
+  assert.match(qwenRow, /pricing-neutral-pill">Uncensored</);
+  assert.doesNotMatch(qwenRow, /undefined|pricing-price-orig|pricing-plan-pill|pricing-discount-sub/);
 
   const qwenCard = renderModelCards({ models: [] }, qwenRateCard)
     .match(/<article[^>]*data-model-slug="qwen-4-35b-uncensored"[\s\S]*?<\/article>/)?.[0] || '';

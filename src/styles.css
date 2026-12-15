@@ -5009,6 +5009,7 @@ body.has-news-banner .legal-hero {
 
 .pricing-th-action,
 .pricing-cell-action {
+  width: 1%;
   text-align: right;
   white-space: nowrap;
 }
@@ -5186,12 +5187,8 @@ body.has-news-banner .legal-hero {
 .pricing-price-orig {
   font-family: 'JetBrains Mono', monospace;
   font-size: 12px;
-  color: rgba(250, 251, 255, 0.42);
-  text-decoration: line-through;
-}
-
-.pricing-table--home .pricing-price-orig {
   color: rgba(255, 224, 220, 0.56);
+  text-decoration: line-through;
   text-decoration-color: currentColor;
 }
 
@@ -5810,7 +5807,7 @@ body.has-news-banner .legal-hero {
     display: inline-flex;
     align-items: flex-end;
   }
-  .pricing-table--home .pricing-cell-num > .pricing-price-pair {
+  .pricing-table .pricing-cell-num > .pricing-price-pair {
     display: inline-flex;
     align-items: baseline;
     gap: 8px;

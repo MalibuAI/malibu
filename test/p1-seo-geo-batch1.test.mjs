@@ -41,7 +41,7 @@ test('transformLiveHtml pre-renders /models/ ItemList JSON-LD and live summary c
   assert.equal(parsed.numberOfItems, rowCount, 'ItemList numberOfItems must equal rendered pricing rows');
   assert.match(transformed, new RegExp(`data-models-summary-total><!--live:models-total-->${rowCount}<!--\\/live:models-total-->`));
   assert.match(transformed, new RegExp(`data-models-summary-live><!--live:models-live-->${liveRowCount}<!--\\/live:models-live-->`));
-  assert.match(transformed, new RegExp(`<!--live:models-count-label-->Showing all ${rowCount} models<!--\\/live:models-count-label-->`));
+  assert.doesNotMatch(transformed, /models-results-row|models-count-label/);
   assert.doesNotMatch(transformed, /<strong data-models-summary-total>(?:<!--live:models-total-->)?—/);
   assert.doesNotMatch(transformed, /Loading pricing catalog/);
 

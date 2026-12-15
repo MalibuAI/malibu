@@ -98,11 +98,13 @@ test('pricing table and cards render media rows with one price cell and studio l
   const table = renderPricingTable(null, null, null, LIVE);
   assert.match(table, /<td class="pricing-cell-num pricing-cell-media" colspan="3" data-label="Price"><span class="pricing-price-main">From \$0\.011 \/ image<\/span><\/td>/);
   assert.match(table, /colspan="3" data-label="Price"><span class="pricing-price-main">\$0\.08 \/ s<\/span>/);
-  assert.match(table, /href="\/console\/videos\/\?model=kling-3"/);
-  assert.match(table, /title="Accepts a start frame image">Start frame</);
-  assert.doesNotMatch(table, /href="\/console\/videos\/\?model=wan-3"/, 'no studio link for a model that is off');
+  assert.match(table, /data-model-href="\/models\/kling-3\/"/);
+  assert.doesNotMatch(table, /pricing-cell-caps|Try in Console/);
 
   const cards = renderModelCards(null, null, null, LIVE);
+  assert.match(cards, /href="\/console\/videos\/\?model=kling-3"/);
+  assert.match(cards, /title="Accepts a start frame image">Start frame</);
+  assert.doesNotMatch(cards, /href="\/console\/videos\/\?model=wan-3"/, 'no studio link for a model that is off');
   assert.match(cards, /href="\/console\/images\/\?model=gpt-image-2">Try in Console →/);
   assert.match(cards, /<dt>List price<\/dt><dd>\$0\.08 \/ s<\/dd>/);
 });

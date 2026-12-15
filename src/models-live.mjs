@@ -41,9 +41,7 @@ let homeFilter = 'all';
 let modelsState = {
   filter: 'all',
   query: '',
-  liveOnly: false,
   sort: 'default',
-  view: 'table',
 };
 
 let estimatorState = {
@@ -73,8 +71,6 @@ function applyHomeFilter() {
 }
 
 function itemMatchesDirectoryState(el) {
-  const isLive = el.dataset.live === 'true';
-  if (modelsState.liveOnly && !isLive) return false;
   if (modelsState.filter === 'discounted' && !(Number(el.dataset.discount) > 0)) return false;
   if (modelsState.filter === 'uncensored' && el.dataset.kind !== 'uncensored') return false;
   if (modelsState.filter === 'tee' && el.dataset.tee !== 'true') return false;
@@ -125,7 +121,6 @@ function applyModelsDirectoryFilters() {
   for (const el of sourceItems) {
     const isLive = el.dataset.live === 'true';
     if (isLive) liveCount += 1;
-    if (modelsState.liveOnly && !isLive) continue;
     counts.all += 1;
     if (Number(el.dataset.discount) > 0) counts.discounted += 1;
     if (el.dataset.kind === 'uncensored') counts.uncensored += 1;
@@ -167,9 +162,11 @@ function applyModelsDirectoryFilters() {
     : `Showing ${visibleCount} of ${totalCount} models`;
   setText('[data-models-count]', countText);
 
-  if (tableWrap && cardGrid) {
-    tableWrap.hidden = modelsState.view !== 'table' || visibleCount === 0;
-    cardGrid.hidden = modelsState.view !== 'cards' || visibleCount === 0;
+  if (tableWrap) {
+    tableWrap.hidden = visibleCount === 0;
+  }
+  if (cardGrid) {
+    cardGrid.hidden = true;
   }
 
   const emptyEl = document.querySelector('[data-models-empty]');
@@ -368,36 +365,24 @@ function bindHomeFilters() {
 
 function bindModelsDirectoryControls() {
   const filterBtns = [...document.querySelectorAll('[data-dir-filter]')];
-  const viewBtns = [...document.querySelectorAll('[data-models-view]')];
   const searchInput = document.querySelector('[data-model-search]');
   const clearBtn = document.querySelector('[data-search-clear]');
-  const liveToggle = document.querySelector('[data-live-only-toggle]');
   const sortSelect = document.querySelector('[data-model-sort]');
   const resetBtn = document.querySelector('[data-reset-model-filters]');
 
   if (!document.querySelector('[data-live-pricing-rows]') && !document.querySelector('[data-live-model-cards]')) return;
 
-  // Read URL query filter (?filter=tee or ?pool=tee) and view (?view=cards)
+  // Read URL query filter (?filter=tee or ?pool=tee)
   const params = new URLSearchParams(window.location.search);
   const initialFilter = params.get('filter') || params.get('pool');
   if (initialFilter && filterBtns.some((b) => b.dataset.dirFilter === initialFilter)) {
     modelsState.filter = initialFilter;
-  }
-  const initialView = params.get('view');
-  if (initialView === 'cards' || initialView === 'table') {
-    modelsState.view = initialView;
   }
 
   function syncButtons() {
     filterBtns.forEach((b) => {
       b.setAttribute('aria-pressed', b.dataset.dirFilter === modelsState.filter ? 'true' : 'false');
     });
-    viewBtns.forEach((b) => {
-      b.setAttribute('aria-pressed', b.dataset.modelsView === modelsState.view ? 'true' : 'false');
-    });
-    if (liveToggle) {
-      liveToggle.setAttribute('aria-pressed', modelsState.liveOnly ? 'true' : 'false');
-    }
     if (clearBtn) {
       clearBtn.hidden = !modelsState.query;
     }
@@ -409,20 +394,6 @@ function bindModelsDirectoryControls() {
       syncButtons();
       applyModelsDirectoryFilters();
     });
-  });
-
-  viewBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      modelsState.view = btn.dataset.modelsView || 'table';
-      syncButtons();
-      applyModelsDirectoryFilters();
-    });
-  });
-
-  liveToggle?.addEventListener('click', () => {
-    modelsState.liveOnly = !modelsState.liveOnly;
-    syncButtons();
-    applyModelsDirectoryFilters();
   });
 
   searchInput?.addEventListener('input', () => {
@@ -447,7 +418,7 @@ function bindModelsDirectoryControls() {
   });
 
   resetBtn?.addEventListener('click', () => {
-    modelsState = { filter: 'all', query: '', liveOnly: false, sort: 'default', view: modelsState.view };
+    modelsState = { filter: 'all', query: '', sort: 'default' };
     if (searchInput) searchInput.value = '';
     if (sortSelect) sortSelect.value = 'default';
     syncButtons();
