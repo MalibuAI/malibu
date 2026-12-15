@@ -108,6 +108,7 @@ export function createWorkspace({
     }
     activeView = null;
     panelEl?.classList.remove('workspace-open');
+    if (panelEl) delete panelEl.dataset.workspaceView;
     workspaceContentEl.innerHTML = '';
     renderTabs(null);
     setRailActive('chat');
@@ -135,6 +136,8 @@ export function createWorkspace({
 
     activeView = viewId;
     panelEl?.classList.add('workspace-open');
+    // CSS hides the Mac pool chip on views where it is off-topic (Earn).
+    if (panelEl) panelEl.dataset.workspaceView = viewId;
     workspaceTitleEl.textContent = groupId ? GROUPS[groupId].title : (mod.title || viewId);
     workspaceContentEl.innerHTML = '';
     renderTabs(viewId);

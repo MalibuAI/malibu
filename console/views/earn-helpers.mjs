@@ -12,7 +12,8 @@ export const BUYBACK_FACTOR = 0.9;
 export const MIN_COST_MULTIPLIER = 0.5;
 export const MAX_COST_MULTIPLIER = 0.95;
 export const MAX_ACTIVE_OFFERS = 50;
-// Seller ledger (SPEC-005 Appendix H): no hold window, $1.00 minimum withdrawal.
+// Seller ledger (SPEC-005 Appendix H): $1.00 minimum withdrawal. Partners have
+// no hold; open-track sellers have a hold that follows their trust level.
 export const MIN_WITHDRAW_USDC = 1;
 
 // Simulated data only on local hosts and Vercel branch previews
@@ -34,10 +35,19 @@ export const ERROR_COPY = Object.freeze({
   rate_limited: 'Your provider is rate-limiting this key. Try again in a minute.',
   duplicate_offer_for_credential: 'This key already has an active offer for that model.',
   provider_probe_failed: 'The provider did not return a valid completion for this model.',
-  github_identity_required: 'Seller onboarding needs a GitHub sign-in. Sign in with GitHub, then try again.',
-  seller_console_auth_required: 'Seller onboarding needs a GitHub sign-in. Wallet sessions, prepaid-only keys and budgeted sub-keys cannot manage seller offers.',
-  missing_bearer_token: 'Your sign-in has expired. Sign in with GitHub again to continue.',
-  seller_management_key_forbidden: 'This key cannot manage seller offers. Sign in with GitHub and use your main Console session.',
+  github_identity_required: 'Selling needs a seller sign-in. Sign in with your wallet or GitHub, then try again.',
+  seller_console_auth_required: 'Selling needs a seller sign-in. Sign in with your wallet or GitHub. Prepaid-only keys and budgeted sub-keys cannot manage seller offers.',
+  missing_bearer_token: 'Your sign-in has expired. Sign in again to continue.',
+  seller_management_key_forbidden: 'This key cannot manage seller offers. Sign in with your wallet or GitHub instead.',
+  invalid_seller_key: 'Your seller sign-in is no longer valid. Sign in again to continue.',
+  too_many_seller_keys: 'This wallet has reached the limit of 20 active seller sign-ins. Contact support to clear the old ones.',
+  invalid_wallet_address: 'Your wallet did not give a valid Base address. Select an account in your wallet and try again.',
+  wallet_not_found: 'No browser wallet found. Open this page in a browser with a wallet such as Coinbase Wallet or MetaMask, or sign in with GitHub.',
+  wallet_connect_failed: 'Your wallet did not connect. Unlock it and try again.',
+  wallet_connect_rejected: 'Wallet connection was cancelled.',
+  seller_frozen: 'Payouts are paused while Malibu reviews your account. Earnings keep accruing during the review. Contact support to ask for a review.',
+  seller_payout_self_dealing: 'This payout wallet is not eligible. Contact support.',
+  seller_session_storage_blocked: 'This browser blocked session storage, so the sign-in could not be kept. Allow site data for malibu.tech, or sign in with GitHub.',
   seller_probe_rate_limited: 'Too many key checks in the last minute. Wait a minute, then try again.',
   min_payout_not_met: 'Withdrawals start at $1.00 USDC available.',
   seller_payout_minimum_not_met: 'Withdrawals start at $1.00 USDC available.',
@@ -80,6 +90,7 @@ export const AUTH_ERROR_CODES = Object.freeze(new Set([
   'seller_console_auth_required',
   'seller_management_key_forbidden',
   'missing_bearer_token',
+  'invalid_seller_key',
 ]));
 
 export function isAuthErrorCode(code) {
@@ -347,4 +358,29 @@ export function dailyCapText(e, fmt) {
   if (e?.today_cap_unlimited) return `${today} today, no daily cap`;
   const cap = Number(e?.today_cap_usd);
   return cap > 0 ? `${today} of ${fmt(cap)} daily cap` : `${today} today`;
+}
+
+// Pre-sign-in copy on Step 1 (no auth needed): provider names from
+// GET /v1/seller/providers, live-routed only, in the order served.
+export function providerNamesLine(providers) {
+  const names = routableProviders(providers)
+    .filter((p) => !Array.isArray(p.supported_models) || p.supported_models.length > 0)
+    .map((p) => String(p.name || p.id).trim())
+    .filter(Boolean);
+  if (names.length === 0) return '';
+  if (names.length === 1) return names[0];
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+// One line of payout math from the providers response; falls back to the
+// SPEC-056 launch values when a field is missing.
+export function payoutMathLine(market = {}, minWithdraw = MIN_WITHDRAW_USDC) {
+  const pct = (v, d) => {
+    const n = Number(v);
+    return Math.round((Number.isFinite(n) && n > 0 && n <= 1 ? n : d) * 100);
+  };
+  const buyback = pct(market.buyback_factor, BUYBACK_FACTOR);
+  const lo = pct(market.min_multiplier, MIN_COST_MULTIPLIER);
+  const hi = pct(market.max_multiplier, MAX_COST_MULTIPLIER);
+  return `Buyers pay Malibu's rate card price. You are paid ${buyback}% of it by default, or a rate you set from ${lo}% to ${hi}%, in USDC on Base. Withdraw from ${formatUSD(minWithdraw)}.`;
 }

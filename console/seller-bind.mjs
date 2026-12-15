@@ -172,12 +172,16 @@ export function takeBindError(storage) {
   } catch { return ''; }
 }
 
-// The wallet signs only Malibu's sign-in message for this address, on Base,
-// with the nonce the bind will send.
+// The wallet signs only Malibu's seller sign-in message: malibu.tech, the
+// seller auth URI, this address, Base, and the nonce that will be sent back.
+export const SELLER_SIWE_DOMAIN = 'malibu.tech';
+export const SELLER_SIWE_URI = 'https://malibu.tech/seller/auth';
+
 export function challengeMatches(message, address, nonce, chainId = 8453) {
   const m = String(message || '');
   const lines = m.split('\n');
-  if (!/ wants you to sign in with your Ethereum account:$/.test(lines[0] || '')) return false;
+  if (lines[0] !== `${SELLER_SIWE_DOMAIN} wants you to sign in with your Ethereum account:`) return false;
+  if (!lines.includes(`URI: ${SELLER_SIWE_URI}`) || !lines.includes('Version: 1')) return false;
   if (String(lines[1] || '').toLowerCase() !== String(address || '').toLowerCase()) return false;
   if (!lines.includes(`Chain ID: ${chainId}`)) return false;
   return Boolean(nonce) && lines.includes(`Nonce: ${nonce}`);
