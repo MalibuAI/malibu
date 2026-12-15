@@ -250,8 +250,8 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
           <p class="hint" style="margin:0 0 8px;">Eligible accounts use free daily quota first; your credit balance covers overflow, prepaid-only wallets, and direct router billing.</p>
           <div class="pay-rails-strip">
             <span class="pay-rail-pill live">● USDC on Base (x402)</span>
-            <span class="pay-rail-pill live">● USDT on Tron (TRC-20)</span>
-            <span class="pay-rail-pill live">● Card (Stripe)</span>
+            <span class="pay-rail-pill">USDT on Tron (TRC-20)</span>
+            <span class="pay-rail-pill">Card (Stripe)</span>
             <span class="pay-rail-pill live">● Keyless Prepaid API</span>
             <span class="pay-rail-pill live">● Enterprise Postpaid USD</span>
           </div>
