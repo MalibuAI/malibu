@@ -209,12 +209,16 @@ export function mount(root, { navigate, esc, toast }) {
         modelStats = stats;
         if (loaded) applyTelemetry(el, modelStats);
       });
+      let modelsFetchErr = null;
       const [routability, routerStats, rateCard, status, modelsResp] = await Promise.all([
         fetch('/v1/stats/routability', { headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         fetch('/v1/stats/router.json', { headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         getRateCard().catch(() => null),
         getStatus().catch(() => null),
-        listModels().catch(() => null),
+        listModels().catch((err) => {
+          modelsFetchErr = err || new Error('Could not load live models.');
+          return null;
+        }),
       ]);
       if (disposed) return;
       const addVisionId = (id) => {
@@ -263,13 +267,16 @@ export function mount(root, { navigate, esc, toast }) {
           }
           return null;
         },
-      });
+      }).filter((item) => item && item.status !== 'off');
+      if (modelsFetchErr && !liveItems.length) {
+        throw modelsFetchErr;
+      }
       loaded = true;
       draw();
     } catch (e) {
       if (disposed) return;
       el.className = 'empty err';
-      el.textContent = e?.message || 'Could not load live models.';
+      el.innerHTML = `<p>${esc(e?.message || 'Could not load live models.')}</p><p style="margin-top:10px;"><button type="button" class="linkish" data-retry-models>Retry</button></p>`;
     }
   }
 
@@ -282,6 +289,14 @@ export function mount(root, { navigate, esc, toast }) {
     if (loaded) draw();
   };
   const onClick = (e) => {
+    const retryBtn = e.target.closest('[data-retry-models]');
+    if (retryBtn) {
+      e.preventDefault();
+      el.className = 'empty';
+      el.textContent = 'Loading live models and pricing…';
+      load();
+      return;
+    }
     const copyBtn = e.target.closest('[data-copy-id]');
     if (copyBtn) {
       e.preventDefault();

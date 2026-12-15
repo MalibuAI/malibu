@@ -205,8 +205,8 @@ export function mediaModelsAuthHeaders(key) {
 }
 
 /**
- * Builds the Console Models live list directly from GET /v1/models
- * (every live callable model, never placing offline rows ahead of live models),
+ * Builds the Console Models live list strictly from GET /v1/models
+ * (only callable models, never emitting offline catalog rows),
  * enriched with pricing and pool metadata from the priced catalog.
  */
 export function buildLiveModelsList({
