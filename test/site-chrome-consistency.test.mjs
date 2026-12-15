@@ -96,6 +96,16 @@ test('all 27 public HTML pages share canonical 5-link floating pill nav and Paci
     const footerHtml = footerMatch[0];
     assert.ok(footerHtml.includes('/images/brand/footer-pacific-night.png'), `${rel} footer missing Pacific Night photo`);
     assert.ok(footerHtml.includes('© 2026 Malibu. All rights reserved.'), `${rel} footer missing © 2026 copyright`);
+    assert.equal(
+      (footerHtml.match(/<div\b/g) || []).length,
+      (footerHtml.match(/<\/div>/g) || []).length,
+      `${rel} footer has unbalanced <div> tags`,
+    );
+    assert.equal(
+      (footerHtml.match(/<div class="site-footer-links">/g) || []).length,
+      4,
+      `${rel} footer must have exactly 4 .site-footer-links columns (no duplicate nested div)`,
+    );
 
     const footerHrefs = extractLinks(footerHtml).map(([href]) => href);
     assert.deepEqual(footerHrefs, EXPECTED_FOOTER_HREFS, `${rel} footer links mismatch or duplicate`);
