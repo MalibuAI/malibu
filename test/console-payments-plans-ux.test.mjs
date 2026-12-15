@@ -98,8 +98,10 @@ test('Stripe Checkout pending plan persists across redirect and clears cleanly o
   };
   globalThis.location = { origin: 'https://malibu.tech', search: '' };
   try {
+    const authSrc = read('console/auth.js');
+    assert.equal(/^\s*import\s+/m.test(authSrc), false, 'console/auth.js must stay dependency-free for standalone ESM import');
     const { savePendingPlan, peekPendingPlan, takePendingPlan, clearPendingPlan } = await import(
-      `data:text/javascript,${encodeURIComponent(read('console/auth.js'))}`
+      `data:text/javascript,${encodeURIComponent(authSrc)}`
     );
     // 1. Before redirect, pending plan is saved; first return mount reads takePendingPlan()
     savePendingPlan('builder');
@@ -190,6 +192,7 @@ test('Console Plans & Billing, Affiliates, Limits, Keys, and /plans/ uphold UX/l
   assert.match(bal, /applyStripeReturnPlanState\(/);
   assert.match(bal, /if \(targetRail === DEPOSIT_RAIL_STRIPE && !stripeMeta\.enabled\)\s*\{[\s\S]*return;/);
   assert.match(bal, /published PAYG rates/);
+  assert.match(bal, /no online payment rail is currently available on this account/);
   assert.equal(bal.includes('Uncommitted qualifying deposit'), false);
 
   const aff = read('console/views/affiliates.js');

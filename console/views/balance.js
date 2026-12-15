@@ -244,7 +244,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       <div class="pass-included-strip" aria-label="What every Deposit Plan includes">
         <div class="pass-included-head">
           <strong>What every Deposit Plan includes</strong>
-          <span>100% kept as non-expiring credits across all catalog models (Claude, GPT, Gemini, and TEE models bill at their published PAYG rates)</span>
+          <span>100% kept as non-expiring credits across all catalog models (Claude, GPT, Gemini, and -tee models are excluded from member discounts and bill at their published PAYG rates)</span>
         </div>
         <div class="pass-included-grid">
           ${renderPlanIncludedRowsHtml()}
@@ -736,6 +736,8 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     const tierObj = resolveTierObj(pendingConfirmTierId);
     if (!tierObj) {
       bar.hidden = true;
+      submitBtn.hidden = false;
+      submitBtn.disabled = false;
       if (payActionsEl) {
         payActionsEl.hidden = true;
         payActionsEl.innerHTML = '';
@@ -754,7 +756,11 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         stripeMeta,
       });
       const notes = railActions.map((a) => a.note).filter(Boolean).join(' ');
-      if (tierObj.id === 'unlimited') {
+      if (railActions.length === 0) {
+        copy.textContent = lastBalance
+          ? `You need ${formatUsd(shortfall)} more to activate ${tierObj.name}, and no online payment rail is currently available on this account (${formatUsd(uncommittedUsd)} available of ${formatUsd(tierObj.priceUsd)} required).`
+          : `You need ${formatUsd(shortfall)} more to activate ${tierObj.name} (${formatUsd(uncommittedUsd)} available of ${formatUsd(tierObj.priceUsd)} required), and payment rails could not be loaded yet.`;
+      } else if (tierObj.id === 'unlimited') {
         const u = parseUnlimitedPlanSummary(lastPlan, lastPlanCatalog);
         const verb = u.active ? 'renew' : 'activate';
         copy.textContent = `You need ${formatUsd(shortfall)} more paid balance (${railsLabel}) to ${verb} ${UNLIMITED_PLAN.name} (${formatUsd(uncommittedUsd)} available of ${formatUsd(tierObj.priceUsd)} required). Pick a payment method to deposit first.${notes ? ` ${notes}` : ''}`;
@@ -770,7 +776,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
           submitBtn.hidden = true;
           submitBtn.disabled = true;
         } else {
-          payActionsEl.innerHTML = '<button type="button" class="btn sm" data-retry-balance>Refresh payment options</button>';
+          payActionsEl.innerHTML = `<button type="button" class="btn ${lastBalance ? 'ghost ' : ''}sm" data-retry-balance>${lastBalance ? 'Refresh status' : 'Refresh payment options'}</button>`;
           payActionsEl.hidden = false;
           submitBtn.hidden = true;
           submitBtn.disabled = true;

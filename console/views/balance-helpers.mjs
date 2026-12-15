@@ -500,7 +500,7 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
     </div>`;
   const plansPreview = `<div class="panel" style="margin-top:14px;">
     <div class="billing-col-head"><h2>What you get with Malibu Plans</h2><a href="/plans/" class="btn ghost sm">Compare rates ↗</a></div>
-    <p class="hint" style="margin:0 0 10px;">Every Deposit Plan keeps 100% of your deposit as non-expiring universal credits across all catalog models (Claude, GPT, Gemini, and <code>-tee</code> models bill at their published PAYG rates) while unlocking 30-day member rates below.</p>
+    <p class="hint" style="margin:0 0 10px;">Every Deposit Plan keeps 100% of your deposit as non-expiring universal credits across all catalog models (Claude, GPT, Gemini, and <code>-tee</code> models are excluded from member discounts and bill at their published PAYG rates) while unlocking 30-day member rates below.</p>
     <div class="pass-included-strip">
       <div class="pass-included-grid">${renderPlanIncludedRowsHtml()}</div>
     </div>
