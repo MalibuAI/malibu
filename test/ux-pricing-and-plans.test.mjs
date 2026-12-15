@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
 import {
+  buildUnifiedCatalog,
   canonicalCatalogId,
   renderHomeModelRows,
   renderModelCards,
@@ -247,9 +248,97 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   const indexHtml = read('index.html');
   assert.doesNotMatch(indexHtml, /Inside Malibu for Mac|Turn an idle Mac into supply|Have a Mac\? Earn credits|data-app-tour/);
   assert.match(indexHtml, /id="sellers-market"/);
-  assert.match(indexHtml, /04 · Earn Base USDC<\/span>/);
+  assert.match(indexHtml, /Earn from unused API capacity\./);
+  assert.match(indexHtml, /<span class="sellers-step-num">04<\/span>/);
+  assert.match(indexHtml, /Get paid in USDC/);
+  assert.match(indexHtml, /href="\/console\/"[^>]*>Start earning →/);
+  assert.match(indexHtml, /href="\/models\/"[^>]*>View live rates/);
+  assert.doesNotMatch(indexHtml, /class="sellers-foot-strip"/);
+  assert.match(indexHtml, /How Malibu saves you money\./);
+  assert.match(indexHtml, /Malibu routes your requests to competitively priced AI inference providers, automatically switching when a better price becomes available\./);
+  assert.match(indexHtml, /href="\/docs\/network\/discovery-and-routing"[^>]*>How routing works →/);
+  assert.match(indexHtml, /data-routing-savings/);
+  assert.match(indexHtml, /src="\/logo-mark\.png"/);
+  assert.equal((indexHtml.match(/data-rsave-provider="/g) || []).length, 3);
+  assert.match(indexHtml, /Need uncensored models\?/);
+  assert.match(indexHtml, /Access open-weight and uncensored models through the same API\./);
+  assert.match(indexHtml, /href="\/uncensored\/"[^>]*>Explore uncensored models →/);
+  assert.equal((indexHtml.match(/class="unc-mcard /g) || []).length, 3);
   assert.match(indexHtml, /data-home-filter="discounted"/);
-  assert.match(indexHtml, />vs Reference</);
+  assert.match(indexHtml, />vs Official prices</);
+  assert.match(indexHtml, /Same models\. Lower prices\./);
+  assert.match(indexHtml, /Compare Malibu with official API rates\./);
+  assert.match(indexHtml, /View all models and pricing →/);
+  assert.doesNotMatch(indexHtml, /class="payg-strip"|data-live-models-asof|class="home-asof"/);
+  assert.ok(indexHtml.indexOf('id="proof"') < indexHtml.indexOf('id="manifesto"'));
+
+  const homeRecognizableHtml = renderHomeModelRows(
+    { models: [] },
+    {
+      usd_per_million_credits: 1,
+      rows: {
+        'zai-org/glm-5.3': { prompt_rate_per_mtok: 600000, completion_rate_per_mtok: 2250000 },
+        'moonshotai/kimi-k3': { prompt_rate_per_mtok: 1990000, completion_rate_per_mtok: 9950000 },
+        'deepseek/deepseek-v4.1-flash-uncensored-tee': { prompt_rate_per_mtok: 450000, completion_rate_per_mtok: 1790000 },
+        'deepseek/deepseek-v4.1-flash-uncensored': { prompt_rate_per_mtok: 150000, completion_rate_per_mtok: 550000 },
+        'deepseek/deepseek-v4.1-flash': { prompt_rate_per_mtok: 42000, completion_rate_per_mtok: 175000 },
+        'google/gemini-4-neon': { prompt_rate_per_mtok: 1200000, completion_rate_per_mtok: 4500000 },
+        'anthropic/claude-sonnet-5.5': { prompt_rate_per_mtok: 1500000, completion_rate_per_mtok: 7500000 },
+        'openai/gpt-6.2-astra': { prompt_rate_per_mtok: 900000, completion_rate_per_mtok: 4500000 },
+      },
+    },
+    {
+      models: [
+        { id: 'zai-org/glm-5.3', name: 'GLM 5.3', uncensored: false, tee: false, modality: 'text' },
+        { id: 'moonshotai/kimi-k3', name: 'Kimi K3', uncensored: false, tee: false, modality: 'text' },
+        { id: 'deepseek/deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek V4.1 Flash Uncensored TEE', uncensored: true, tee: true, modality: 'text' },
+        { id: 'deepseek/deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored', uncensored: true, tee: false, modality: 'text' },
+        { id: 'deepseek/deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', uncensored: false, tee: false, modality: 'text' },
+        { id: 'google/gemini-4-neon', name: 'Gemini 4 Neon', uncensored: false, tee: false, modality: 'text' },
+        { id: 'anthropic/claude-sonnet-5.5', name: 'Claude Sonnet 5.5', uncensored: false, tee: false, modality: 'text' },
+        { id: 'openai/gpt-6.2-astra', name: 'Gpt 6.2 Astra', uncensored: false, tee: false, modality: 'text' },
+      ],
+    },
+  );
+  const gptIdx = homeRecognizableHtml.indexOf('data-model-slug="gpt-6.2-astra"');
+  const claudeIdx = homeRecognizableHtml.indexOf('data-model-slug="claude-sonnet-5.5"');
+  const geminiIdx = homeRecognizableHtml.indexOf('data-model-slug="gemini-4-neon"');
+  const dsIdx = homeRecognizableHtml.indexOf('data-model-slug="deepseek-v4.1-flash"');
+  const glmIdx = homeRecognizableHtml.indexOf('data-model-slug="glm-5.3"');
+  assert.ok(gptIdx >= 0 && gptIdx < claudeIdx && claudeIdx < geminiIdx && geminiIdx < dsIdx && dsIdx < glmIdx);
+  assert.match(homeRecognizableHtml, /data-label="vs Official prices"/);
+  assert.match(homeRecognizableHtml, /pricing-discount-pill">-89%</);
+  assert.match(homeRecognizableHtml, /pricing-discount-pill">-25%</);
+  assert.match(homeRecognizableHtml, /pricing-discount-pill">-67%</);
+  assert.match(homeRecognizableHtml, /pricing-discount-pill">-86%</);
+  assert.match(homeRecognizableHtml, /pricing-neutral-pill">NVIDIA TEE</);
+  assert.match(homeRecognizableHtml, /pricing-neutral-pill">Uncensored</);
+  assert.match(homeRecognizableHtml, /pricing-neutral-pill">Direct rate</);
+  assert.doesNotMatch(homeRecognizableHtml, /pricing-plan-pill|pricing-discount-sub|pricing-price-muted">-<\/span><\/td>/);
+
+  const logoPaths = [...new Set([...indexHtml.matchAll(/src="(\/images\/logos\/[^"]+\.svg)"/g)].map((m) => m[1]))];
+  assert.equal(logoPaths.length, 21);
+  for (const rel of logoPaths) {
+    assert.ok(existsSync(join(ROOT, 'public', rel.slice(1))), `Missing homepage logo asset: ${rel}`);
+  }
+
+  const uncCards = [...indexHtml.matchAll(/class="unc-mcard\b[^"]*"\s+data-model-id="([^"]+)"[\s\S]*?class="unc-mcard-name">([^<]+)</g)];
+  assert.equal(uncCards.length, 3);
+  const snap = JSON.parse(read('src/data/live-snapshot.json'));
+  const catalog = buildUnifiedCatalog({
+    routability: snap.routability,
+    rateCard: snap.rateCard,
+    routerStats: snap.routerStats,
+    includeOffline: true,
+  });
+  for (const [, id, name] of uncCards) {
+    assert.equal(canonicalCatalogId(id), id, `Uncensored card ID must be canonical: ${id}`);
+    const entry = catalog.find((m) => m.id === id || canonicalCatalogId(m.id) === id);
+    assert.ok(entry, `Featured uncensored card missing from models-data catalog: ${id}`);
+    assert.equal(entry.kind, 'uncensored', `Featured uncensored card is not uncensored: ${id}`);
+    assert.equal(entry.name, name.trim(), `Featured uncensored card name drift for ${id}`);
+    assert.ok(entry.price, `Featured uncensored card missing rate-card price: ${id}`);
+  }
 
   const homeRouterJs = read('src/home-router.mjs');
   assert.match(homeRouterJs, /if \(typeof document !== 'undefined' && document\.querySelector\('\[data-app-tour\]'\)\) \{\s*initAppTour\(\);\s*\}/);
@@ -317,7 +406,6 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   const outOffPct = Math.round(((flashBench.out - flashPlan.t2.out) / flashBench.out) * 100);
   assert.ok(modelsHtml.includes(`Up to ${flashCmp.discountPct}% off official`));
   assert.ok(modelsHtml.includes(`$${flashPlan.t2.in.toFixed(3)}/$${flashPlan.t2.out.toFixed(3)} (-${inOffPct}% in / -${outOffPct}% out vs official)`));
-  assert.ok(indexHtml.includes(`$${flashPlan.t2.in.toFixed(3)}/$${flashPlan.t2.out.toFixed(3)} (-${inOffPct}% in / -${outOffPct}% out vs official)`));
   assert.ok(indexHtml.includes(`up to -${inOffPct}% input`));
 
   // Verify SEO model page rendering guards against NaN and keeps -tee SKUs isolated.
