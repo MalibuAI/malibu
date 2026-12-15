@@ -76,9 +76,21 @@ function parseBlogFrontmatterDate(mdPath) {
   return updated || date || null;
 }
 
+function extractCanonicalHref(html) {
+  const m = String(html || '').match(
+    /<link\b[^>]*\brel=["']canonical["'][^>]*\bhref=["']([^"']+)["'][^>]*>|<link\b[^>]*\bhref=["']([^"']+)["'][^>]*\brel=["']canonical["'][^>]*>/i,
+  );
+  return (m?.[1] || m?.[2] || '').trim();
+}
+
+function normalizeDocPath(pathname) {
+  return String(pathname || '').replace(/\.html$/i, '').replace(/\/+$/, '') || '/';
+}
+
 function collectDocsRoutes(docsDir) {
   if (!existsSync(docsDir)) return [];
-  const routes = [];
+  const routes = new Set();
+  let htmlFilesSeen = 0;
   const walk = (dir) => {
     for (const name of readdirSync(dir)) {
       const full = join(dir, name);
@@ -91,12 +103,35 @@ function collectDocsRoutes(docsDir) {
       const html = readFileSync(full, 'utf8');
       if (/http-equiv="refresh"|name="robots"\s+content="noindex/i.test(html)) continue;
       const rel = relative(docsDir, dirname(full)).replace(/\\/g, '/');
-      if (rel === '404' || rel.startsWith('_')) continue;
-      routes.push(rel ? `${SITE}/docs/${rel}` : `${SITE}/docs`);
+      if (!rel || rel === 'guides/index' || rel === '404' || rel.startsWith('_')) continue;
+      htmlFilesSeen++;
+      const candidateUrl = rel ? `${SITE}/docs/${rel}` : `${SITE}/docs`;
+      const canonicalHref = extractCanonicalHref(html);
+      if (canonicalHref) {
+        try {
+          const parsedCanonical = new URL(canonicalHref, candidateUrl);
+          const parsedCandidate = new URL(candidateUrl);
+          if (
+            parsedCanonical.origin !== parsedCandidate.origin
+            || normalizeDocPath(parsedCanonical.pathname) !== normalizeDocPath(parsedCandidate.pathname)
+          ) {
+            console.log(`build-sitemaps: skipped docs alias ${candidateUrl} (canonical: ${parsedCanonical.href})`);
+            continue;
+          }
+          routes.add(candidateUrl);
+          continue;
+        } catch {
+          console.warn(`build-sitemaps: invalid canonical ${canonicalHref} on ${candidateUrl}; keeping route URL`);
+        }
+      }
+      routes.add(candidateUrl);
     }
   };
   walk(docsDir);
-  return routes.sort();
+  if (htmlFilesSeen > 0 && routes.size === 0) {
+    throw new Error(`build-sitemaps: ${htmlFilesSeen} docs HTML files found under ${docsDir}, but 0 canonical routes were emitted`);
+  }
+  return [...routes].sort();
 }
 
 const VERIFIED_MONTHS = {

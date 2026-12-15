@@ -4,8 +4,6 @@ description: How signed settlement receipts decide whether a buyer is charged an
 icon: circle-dollar-sign
 ---
 
-# Verified model settlement
-
 > How signed settlement receipts decide whether a buyer is charged and a provider is credited.
 
 A billed request settles only when the network can verify a signed **settlement receipt** from the provider. The receipt ties the request and response to the provider's key and to the exact catalog model artifact the provider served. If the receipt is missing or invalid, the buyer is not charged and the provider earns nothing for that request.

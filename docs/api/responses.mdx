@@ -4,8 +4,6 @@ description: POST /v1/responses — a stateless OpenAI Responses facade over cha
 icon: arrow-right-left
 ---
 
-# Responses
-
 > POST /v1/responses — a stateless OpenAI Responses facade over chat completions.
 
 `POST /v1/responses` accepts the OpenAI Responses request shape and translates it into a [chat completion](/api/chat-completions). It then translates the result back into a Responses `response` object or Responses SSE events. Routing, quota, sticky conversations, and settlement are the same as for `/v1/chat/completions`.

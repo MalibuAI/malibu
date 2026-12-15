@@ -4,8 +4,6 @@ description: Signed inference receipts as the network's proof primitive.
 icon: receipt
 ---
 
-# Receipts
-
 > Signed inference receipts as the network's proof primitive.
 
 Each completion a Malibu provider serves normally ends with a signed **receipt**: an Ed25519 signature over a canonical tuple that binds the request, the output, the provider and the provider's reported model hash. Receipts let the coordinator settle a request by checking the provider's signature instead of taking its word.

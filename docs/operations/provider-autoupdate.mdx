@@ -4,8 +4,6 @@ description: How a provider Mac moves to a newer signed release without manual s
 icon: refresh-cw
 ---
 
-# Provider autoupdate
-
 > How a provider Mac moves to a newer signed release without manual steps.
 
 Providers installed through the Malibu app or the standard installer upgrade themselves to newer signed releases. The network tells each provider which version it recommends. The provider verifies that release, drains its in-flight requests, and swaps the whole signed release set in place: CLI, companion files, and the Malibu app if it is installed.

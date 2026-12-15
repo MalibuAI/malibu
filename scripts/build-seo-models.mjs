@@ -414,7 +414,11 @@ function renderModelBodyHtml(item, allItems) {
  * Renders a complete static HTML page for one model using the built Vite shell.
  */
 export function renderModelPageHtml(shellHtml, item, allItems) {
-  const title = `${item.name} · Pricing, Context & API · Malibu`;
+  const fullTitle = `${item.name} · Pricing, Context & API · Malibu`;
+  const midTitle = `${item.name} · API & Pricing · Malibu`;
+  const title = fullTitle.length <= 68
+    ? fullTitle
+    : (midTitle.length <= 68 ? midTitle : `${item.name} · Malibu`);
   const description = buildDescription(item);
   const faqs = buildModelFaqs(item);
 

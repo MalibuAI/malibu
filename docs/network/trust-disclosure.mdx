@@ -4,8 +4,6 @@ description: The machine-readable trust posture returned with GET /v1/models for
 icon: file-check
 ---
 
-# Trust disclosure
-
 > The machine-readable trust posture returned with `GET /v1/models`.
 
 Every authenticated `GET https://api.malibu.tech/v1/models` response includes a `tier1_disclosure` object describing the live trust posture of the **community Apple Silicon pool**. Confidential TEE routes run separately on hardware-attested **Intel TDX and NVIDIA Confidential Compute TEEs** with zero-data-retention routing (see [Uncensored router & TEE](/network/router-and-tee)).

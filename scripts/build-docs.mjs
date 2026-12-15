@@ -41,6 +41,43 @@ export function rewriteDocsLocalOrigin(html, siteOrigin = SITE_ORIGIN) {
     .replace(new RegExp(LOCAL_ORIGIN_ESCAPED_PATTERN, 'gi'), escapedOrigin);
 }
 
+export function patchExportedDocsSeo(html, siteOrigin = SITE_ORIGIN) {
+  const origin = String(siteOrigin || SITE_ORIGIN).replace(/\/+$/, '');
+  let out = String(html || '');
+  out = out.replace(/<link\b[^>]*>/gi, (tag) => {
+    const isAlt = /\brel=["']alternate["']/i.test(tag);
+    if (!isAlt) return tag;
+    if (/\btype=["']text\/markdown["']/i.test(tag)) {
+      return '';
+    }
+    if (/\btype=["']application\/xml["']/i.test(tag) && /\bhref=["']\/docs\/sitemap\.xml["']/i.test(tag)) {
+      return tag.replace(/(\bhref=["'])\/docs\/sitemap\.xml(["'])/i, `$1${origin}/sitemap-docs.xml$2`);
+    }
+    return tag;
+  });
+  if (/<\/head>/i.test(out)) {
+    const tags = [];
+    if (!/property=["']og:image["']/i.test(out)) {
+      tags.push(
+        `<meta data-mint-head property="og:image" content="${origin}/images/brand/og-card.jpg?v=2">`,
+        `<meta data-mint-head property="og:image:width" content="1200">`,
+        `<meta data-mint-head property="og:image:height" content="630">`,
+        `<meta data-mint-head property="og:image:alt" content="Malibu AI router and confidential compute documentation">`,
+      );
+    }
+    if (!/name=["']twitter:image["']/i.test(out)) {
+      tags.push(`<meta data-mint-head name="twitter:image" content="${origin}/images/brand/og-card.jpg?v=2">`);
+    }
+    if (!/name=["']twitter:site["']/i.test(out)) {
+      tags.push(`<meta data-mint-head name="twitter:site" content="@malibuonbase">`);
+    }
+    if (tags.length) {
+      out = out.replace(/<\/head>/i, `${tags.join('')}</head>`);
+    }
+  }
+  return out;
+}
+
 function rewriteExportedHtmlOrigins(dir, siteOrigin = SITE_ORIGIN) {
   for (const name of readdirSync(dir)) {
     const fullPath = join(dir, name);
@@ -50,7 +87,7 @@ function rewriteExportedHtmlOrigins(dir, siteOrigin = SITE_ORIGIN) {
     }
     if (!name.endsWith('.html')) continue;
     const raw = readFileSync(fullPath, 'utf8');
-    const updated = rewriteDocsLocalOrigin(raw, siteOrigin);
+    const updated = patchExportedDocsSeo(rewriteDocsLocalOrigin(raw, siteOrigin), siteOrigin);
     if (updated !== raw) {
       writeFileSync(fullPath, updated);
     }
@@ -76,11 +113,17 @@ export function assertBasePathExport(dir) {
       console.error(`Missing /docs asset or nav links in ${pagePath}`);
       process.exit(1);
     }
+    if (!/property=["']og:image["']/i.test(html)) {
+      console.error(`Missing og:image meta tag in ${pagePath}`);
+      process.exit(1);
+    }
   }
 
   const badPatterns = [
     /\/docs\/docs\//,
     /\/docs\/v1\/(?:chat\/completions|responses|messages)/,
+    /href=["']\/docs\/sitemap\.xml["']/i,
+    /<link\b[^>]*\btype=["']text\/markdown["'][^>]*>/i,
     new RegExp(LOCAL_ORIGIN_URL_PATTERN, 'i'),
     new RegExp(LOCAL_ORIGIN_ESCAPED_PATTERN, 'i'),
   ];
