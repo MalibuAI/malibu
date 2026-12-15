@@ -20,11 +20,10 @@ Override Cursor's OpenAI Base URL with `https://api.malibu.tech/v1` to run `glm-
 
 ## Important: Prefix Claude models with `anthropic/` in Cursor
 
-Cursor special-cases bare `claude-*` names and routes them directly to Anthropic even when Override OpenAI Base URL is enabled. Add Claude SKUs with the `anthropic/` prefix so Cursor routes them via `https://api.malibu.tech/v1`:
+Cursor special-cases bare `claude-*` names and routes them directly to Anthropic even when Override OpenAI Base URL is enabled. Copy the exact `anthropic/...` Request ID from [Models](https://malibu.tech/models/) or live `GET https://api.malibu.tech/v1/models` with the `anthropic/` prefix so Cursor routes it via `https://api.malibu.tech/v1`:
 
 ```text theme={null}
-anthropic/claude-sonnet-5.5
-anthropic/claude-opus-5.5
+anthropic/<claude-model-id>
 ```
 
 ## Gotchas

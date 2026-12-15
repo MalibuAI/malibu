@@ -48,7 +48,7 @@ test('#316 dedicated integration docs cover all 15 tools, docs.json nav, Cursor 
   }
 
   const cursorDoc = readFileSync(resolve(ROOT, 'docs/integrations/cursor.mdx'), 'utf8');
-  assert.ok(cursorDoc.includes('anthropic/claude-sonnet-5.5'), 'cursor.mdx missing anthropic/ prefix rule');
+  assert.ok(cursorDoc.includes('anthropic/<claude-model-id>'), 'cursor.mdx missing anthropic/ prefix rule');
 
   const homeHtml = readFileSync(resolve(ROOT, 'index.html'), 'utf8');
   assert.ok(homeHtml.includes('data-copy-setup-prompt'), 'index.html missing hero SETUP.md copy button');
