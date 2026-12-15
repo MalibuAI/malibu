@@ -545,4 +545,29 @@ test('deepseek-v4.1-flash-uncensored-tee keeps its own TEE price and router mode
     listPrice(liveLikeCard, 'anthropic/claude-sonnet-5.5')?.prompt,
     '$1.20',
   );
+
+  const snapshot = JSON.parse(readFileSync(join(process.cwd(), 'src/data/live-snapshot.json'), 'utf8'));
+  const snapshotCatalog = buildPricingCatalog({
+    routability: snapshot.routability,
+    routerStats: snapshot.routerStats,
+    rateCard: snapshot.rateCard,
+  });
+  const ds1214Uncensored = snapshotCatalog.find((it) => it.id === 'deepseek-v4.1-flash-1214-uncensored');
+  assert.ok(ds1214Uncensored, 'rateCard.rows must materialize deepseek-v4.1-flash-1214-uncensored');
+  assert.equal(ds1214Uncensored.name, 'DeepSeek V4.1 Flash 1214 Uncensored');
+  assert.equal(ds1214Uncensored.source, 'router');
+  assert.equal(ds1214Uncensored.kind, 'uncensored');
+  assert.equal(ds1214Uncensored.tee, false);
+  assert.equal(ds1214Uncensored.price?.prompt, '$0.42');
+  assert.equal(ds1214Uncensored.price?.cached, '$0.018');
+  assert.equal(ds1214Uncensored.price?.completion, '$1.49');
+  for (const alias of [
+    'deepseek/deepseek-v4.1-flash-1214-uncensored',
+    'deepseek-v4.1-flash-1214-uncensored',
+    'deepseek-v4-1-flash-1214-uncensored',
+  ]) {
+    assert.equal(canonicalCatalogId(alias), 'deepseek-v4.1-flash-1214-uncensored');
+    assert.equal(findCatalogItemBySlug(snapshotCatalog, alias)?.id, 'deepseek-v4.1-flash-1214-uncensored');
+    assert.equal(listPrice(snapshot.rateCard, alias)?.prompt, '$0.42');
+  }
 });
