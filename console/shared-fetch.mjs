@@ -38,3 +38,17 @@ export function createSharedFetch({ ttlMs = SHARED_FETCH_TTL_MS, now = () => Dat
   shared.clear = () => entries.clear();
   return shared;
 }
+
+// A cache key for a session credential that never holds the credential
+// itself: a 32-bit FNV-1a hash plus its length. Two sessions sharing a key
+// would only share a 15-second model list, never a credential.
+export function sessionCacheKey(credential) {
+  const s = String(credential || '');
+  if (!s) return 'anonymous';
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return `s${h.toString(36)}.${s.length}`;
+}

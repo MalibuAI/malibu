@@ -21,7 +21,7 @@ import {
   readStoredReferral,
 } from '../src/referral-attribution.mjs';
 import { mediaModelsAuthHeaders } from './catalog-helpers.mjs';
-import { createSharedFetch } from './shared-fetch.mjs';
+import { createSharedFetch, sessionCacheKey } from './shared-fetch.mjs';
 
 const BASE = '/api/mp';
 const RATE_CARD_URL = `${BASE}/v1/rate-card`;
@@ -170,8 +170,7 @@ export async function listModels() {
   // without a token and then again with one; wait for it instead.
   if (!loadKey() && !loadDemoToken() && demoMintPromise) await demoMintPromise.catch(() => null);
   const headers = { Accept: 'application/json', ...authHeaders() };
-  const authKey = headers.Authorization || headers['X-Demo-Token'] || 'anonymous';
-  return sharedFetch(`models ${authKey}`, async () => {
+  return sharedFetch(`models ${sessionCacheKey(headers.Authorization || headers['X-Demo-Token'] || '')}`, async () => {
     const r = await fetch(`${BASE}/v1/models`, { headers });
     const j = await readJSON(r);
     if (!r.ok) throwGatewayError(r, j, 'Could not load models.');

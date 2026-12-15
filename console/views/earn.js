@@ -441,24 +441,7 @@ export function mount(root, { openSignIn, toast }) {
     state.providersLoaded = true;
     if (!destroyed) render();
 
-    // The console shell loads the same rate card and model list; api.js
-    // shares one request for each. The model list only adds aliases, so a
-    // failure there still leaves exact and vendor-prefix matches.
-    const [rateCardRes, modelsRes] = await Promise.allSettled([
-      getRateCard(),
-      (async () => {
-        if (authMode() !== 'key') await ensureDemoToken().catch(() => null);
-        return listModels();
-      })(),
-    ]);
-    if (modelsRes.status === 'fulfilled') state.modelAliases = buildModelAliasMap(modelsRes.value);
-    if (rateCardRes.status === 'fulfilled') {
-      state.rateCard = parseRateCard(rateCardRes.value);
-      state.rateCardState = Object.keys(state.rateCard.byModel).length ? 'ready' : 'failed';
-    } else {
-      state.rateCardState = 'failed';
-    }
-    dropUnpricedSelections();
+    await loadRateCard();
 
     // A seller with offers goes straight to the Live screen.
     if (!state.previewMode && !state.marketNotOpen && authMode() === 'key') {
@@ -481,6 +464,27 @@ export function mount(root, { openSignIn, toast }) {
       } catch { /* stay on onboarding */ }
     }
     if (!destroyed) render();
+  }
+
+  // The console shell loads the same rate card and model list; api.js
+  // shares one request for each. The model list only adds aliases, so a
+  // failure there still leaves exact and vendor-prefix matches.
+  async function loadRateCard() {
+    const [rateCardRes, modelsRes] = await Promise.allSettled([
+      getRateCard(),
+      (async () => {
+        if (authMode() !== 'key') await ensureDemoToken().catch(() => null);
+        return listModels();
+      })(),
+    ]);
+    if (modelsRes.status === 'fulfilled') state.modelAliases = buildModelAliasMap(modelsRes.value);
+    if (rateCardRes.status === 'fulfilled') {
+      state.rateCard = parseRateCard(rateCardRes.value);
+      state.rateCardState = Object.keys(state.rateCard.byModel).length ? 'ready' : 'failed';
+    } else {
+      state.rateCardState = 'failed';
+    }
+    dropUnpricedSelections();
   }
 
   async function refreshLiveDashboard() {
@@ -543,11 +547,12 @@ export function mount(root, { openSignIn, toast }) {
     return sellerRates(rateFor(modelId), state.pricingMode, state.sharePct);
   }
 
-  // A model with no rate card price would pay the seller nothing, so it is
-  // never selected. Before the rate card arrives every model counts as
-  // priced; dropUnpricedSelections() runs once it does.
+  // A model the loaded rate card has no price for would pay the seller
+  // nothing, so it is never selected. Until a rate card has loaded (still
+  // loading, or the request failed) nothing is known to be unpriced, so no
+  // model is blocked; dropUnpricedSelections() runs after each load.
   function isPriced(modelId) {
-    if (state.rateCardState === 'loading') return true;
+    if (state.rateCardState !== 'ready') return true;
     return Boolean(modelRates(modelId));
   }
 
@@ -1191,6 +1196,7 @@ export function mount(root, { openSignIn, toast }) {
 
   function rateCells(modelId) {
     if (state.rateCardState === 'loading') return { buyer: '…', seller: '…' };
+    if (state.rateCardState === 'failed') return { buyer: 'Not loaded', seller: 'Not loaded' };
     const rate = rateFor(modelId);
     const mine = modelRates(modelId);
     if (!rate || !mine) return { buyer: 'Not priced', seller: 'Not priced' };
@@ -1252,7 +1258,7 @@ export function mount(root, { openSignIn, toast }) {
       </div>
       <p class="earn-help">
         ${state.rateCardState === 'failed'
-          ? 'The live rate card did not load, so rates are not shown. Refresh to try again.'
+          ? 'The live rate card did not load, so rates are not shown. <button type="button" class="earn-btn-ghost" data-action="retry-rate-card" style="min-height:32px;padding:0 12px;font-size:13px;">Try again</button>'
           : `Rate card <span class="earn-mono">${esc(state.rateCard.version || 'live')}</span>${updated ? `, updated ${esc(updated)}` : ''}. You are paid only for requests that run on your key.`}
         <a href="/models/" style="color:var(--e-w);">See all model prices</a>
       </p>
@@ -1799,6 +1805,11 @@ export function mount(root, { openSignIn, toast }) {
       }
       if (openSignIn) openSignIn();
       else startGitHubSignIn();
+    } else if (action === 'retry-rate-card') {
+      state.rateCardState = 'loading';
+      render();
+      await loadRateCard();
+      if (!destroyed) render();
     } else if (action === 'toggle-sound') {
       const on = !soundEnabled();
       try { localStorage.setItem(SOUND_KEY, on ? 'on' : 'off'); } catch { /* noop */ }

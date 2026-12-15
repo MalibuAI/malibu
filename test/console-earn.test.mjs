@@ -35,7 +35,7 @@ import {
   sharePctToMultiplier,
   summarizeOffers,
 } from '../console/views/earn-helpers.mjs';
-import { createSharedFetch } from '../console/shared-fetch.mjs';
+import { createSharedFetch, sessionCacheKey } from '../console/shared-fetch.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const DASHES = /[\u2013\u2014]/;
@@ -438,7 +438,24 @@ test('Earn and the console shell use the shared rate card and model list', async
   assert.match(earn, /listModels\(\)/);
   const api = await read('console/api.js');
   assert.match(api, /sharedFetch\('rate-card'/);
-  assert.match(api, /sharedFetch\(`models \$\{authKey\}`/);
+  assert.match(api, /sharedFetch\(`models \$\{sessionCacheKey\(/);
+});
+
+test('the model list cache key never holds the session credential', () => {
+  const key = 'Bearer ml_live_0123456789abcdef';
+  const cacheKey = sessionCacheKey(key);
+  assert.ok(!cacheKey.includes('0123456789abcdef'));
+  assert.equal(cacheKey, sessionCacheKey(key));
+  assert.notEqual(cacheKey, sessionCacheKey('Bearer ml_live_0123456789abcdeg'));
+  assert.equal(sessionCacheKey(''), 'anonymous');
+});
+
+test('a failed rate card blocks no model and offers a retry', async () => {
+  const src = await read('console/views/earn.js');
+  // Only a loaded rate card can mark a model unpriced.
+  assert.match(src, /function isPriced\(modelId\) \{\n\s+if \(state\.rateCardState !== 'ready'\) return true;/);
+  assert.match(src, /data-action="retry-rate-card"/);
+  assert.match(src, /action === 'retry-rate-card'\) \{\n\s+state\.rateCardState = 'loading';\n\s+render\(\);\n\s+await loadRateCard\(\);/);
 });
 
 // ---- Session label, sign-in focus, sound toggle ---------------------------
