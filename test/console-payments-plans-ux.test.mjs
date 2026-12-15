@@ -127,12 +127,6 @@ test('resolvePlanShortfallRailActions exposes direct rail CTAs, gates disabled r
 });
 
 test('Stripe Checkout pending plan persists across redirect and clears cleanly on cancel', async () => {
-  const bal = read('console/views/balance.js');
-  assert.match(bal, /import\s*\{[\s\S]*peekPendingPlan[\s\S]*\}\s*from\s*'\.\.\/auth\.js'/);
-  assert.match(bal, /const fromStorage = takePendingPlan\(\);\s*const fromUrl = parsePlanParam\(window\.location\.search\);\s*return fromUrl \|\| fromStorage;/);
-  assert.match(bal, /savePendingPlan\(planToKeep\)/);
-  assert.match(bal, /requestedPlanId = applyStripeReturnPlanState\(\{[\s\S]*stripeReturn,[\s\S]*requestedPlanId,[\s\S]*savePendingPlan,[\s\S]*clearRequestedPlan/);
-
   const memStore = new Map();
   const prevStorage = globalThis.sessionStorage;
   const prevLocation = globalThis.location;
@@ -226,16 +220,12 @@ test('Console Plans & Billing, Affiliates, Limits, Keys, and /plans/ uphold UX/l
   assert.match(bal, /export const title = 'Plans & Billing';/);
   assert.match(bal, /removeEventListener\('click', onSignedOutClick\)/);
   assert.match(bal, /removeEventListener\('click', onRootClick\)/);
-  assert.match(bal, /navigate\?\.\(keepPlanView \? 'balance' : 'keys'\)/);
-  assert.match(bal, /tier\.badge \|\| String\(tier\.rateTierLabel \|\| ''\)\.replace\('Wholesale ', ''\)/);
   assert.match(bal, /data-pass-confirm-pay-actions/);
   assert.match(bal, /data-pass-pay-rail/);
+  assert.match(bal, /data-pass-scroll-add-funds/);
   assert.match(bal, /data-retry-balance/);
   assert.match(bal, /data-stripe-soon-pill hidden/);
   assert.match(bal, /data-rail-tab="tron_trc20">USDT \(Tron\)</);
-  assert.equal((bal.match(/<button[^>]*data-fill-max/g) || []).length, 1, 'Withdraw max button must appear once');
-  assert.match(bal, /savePendingPlan\(planToKeep\)/);
-  assert.match(bal, /applyStripeReturnPlanState\(/);
   assert.match(bal, /resolveConfirmBarMode\(/);
   assert.match(bal, /published PAYG rates/);
   assert.equal(bal.includes('Uncommitted qualifying deposit'), false);

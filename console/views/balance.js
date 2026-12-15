@@ -605,6 +605,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   let stripeReturnTimer = null;
   let stripeFollowupTimer = null;
   let stripeSuccessPending = false;
+  let stripeSuccessTimedOut = false;
   let pendingWithdrawAmount = '';
   let planInFlight = false;
   let pendingConfirmTierId = '';
@@ -788,7 +789,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
             .map((action, idx) => `<button type="button" class="btn ${idx === 0 ? '' : 'ghost '}sm" data-pass-pay-rail="${esc(action.rail)}">${esc(action.label)}</button>`)
             .join('') + refreshBtn;
         } else {
-          payActionsEl.innerHTML = `<button type="button" class="btn ${lastBalance ? 'ghost ' : ''}sm" data-pass-retry-balance>${lastBalance ? 'Refresh status' : 'Refresh payment options'}</button>`;
+          payActionsEl.innerHTML = `<button type="button" class="btn ${lastBalance ? 'ghost ' : ''}sm" data-pass-retry-balance>${lastBalance ? 'Refresh status' : 'Refresh payment options'}</button><button type="button" class="btn sm" data-pass-scroll-add-funds>Go to Add Funds</button>`;
         }
         payActionsEl.hidden = false;
       }
@@ -1435,8 +1436,12 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
             }
             pendingConfirmTierId = 'unlimited';
             if (shortfall > 0) {
-              keepPending = true;
-              savePendingPlan('unlimited');
+              if (!stripeSuccessTimedOut) {
+                keepPending = true;
+                savePendingPlan('unlimited');
+              } else {
+                clearPendingPlan();
+              }
               const pfKey = `unlimited:${shortfall}`;
               if (prefilledPlanShortfallKey !== pfKey) {
                 prefilledPlanShortfallKey = pfKey;
@@ -1445,12 +1450,15 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
                 sayPass(
                   stripeSuccessPending
                     ? `Card payment received for ${UNLIMITED_PLAN.name}. Waiting for balance confirmation (${formatUsd(uncommittedUsd)} available of ${formatUsd(u.priceUsd)} required)…`
-                    : `Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${UNLIMITED_PLAN.name} (${formatPlanPrice(u.priceUsd)} consumed subscription fee; ${formatUsd(uncommittedUsd)} available).`,
+                    : stripeSuccessTimedOut
+                      ? `Card payment is still settling for ${UNLIMITED_PLAN.name}. Click Refresh status above once it credits.`
+                      : `Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${UNLIMITED_PLAN.name} (${formatPlanPrice(u.priceUsd)} consumed subscription fee; ${formatUsd(uncommittedUsd)} available).`,
                 );
               }
               paintConfirmBar();
             } else {
               stripeSuccessPending = false;
+              stripeSuccessTimedOut = false;
               prefilledPlanShortfallKey = '';
               paintConfirmBar();
               sayPass(`Review and confirm ${UNLIMITED_PLAN.name} (${formatPlanPrice(u.priceUsd)} / ${u.durationDays}d subscription fee) above.`);
@@ -1468,8 +1476,12 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
             }
             pendingConfirmTierId = reqTier.id;
             if (shortfall > 0) {
-              keepPending = true;
-              savePendingPlan(reqTier.id);
+              if (!stripeSuccessTimedOut) {
+                keepPending = true;
+                savePendingPlan(reqTier.id);
+              } else {
+                clearPendingPlan();
+              }
               const pfKey = `${reqTier.id}:${shortfall}`;
               if (prefilledPlanShortfallKey !== pfKey) {
                 prefilledPlanShortfallKey = pfKey;
@@ -1478,12 +1490,15 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
                 sayPass(
                   stripeSuccessPending
                     ? `Card payment received for ${reqTier.name}. Waiting for balance confirmation (${formatUsd(uncommittedUsd)} available of ${formatUsd(reqTier.priceUsd)} required)…`
-                    : `Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${reqTier.name} (${formatUsd(uncommittedUsd)} available of ${formatUsd(reqTier.priceUsd)} required).`,
+                    : stripeSuccessTimedOut
+                      ? `Card payment is still settling for ${reqTier.name}. Click Refresh status above once it credits.`
+                      : `Deposit ${formatUsd(shortfall)} more (${railsLabel}) below to activate ${reqTier.name} (${formatUsd(uncommittedUsd)} available of ${formatUsd(reqTier.priceUsd)} required).`,
                 );
               }
               paintConfirmBar();
             } else {
               stripeSuccessPending = false;
+              stripeSuccessTimedOut = false;
               prefilledPlanShortfallKey = '';
               paintConfirmBar();
               sayPass(`Review and confirm ${reqTier.name} ($${reqTier.priceUsd} / 30d) above.`);
@@ -1695,8 +1710,15 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       refreshAll();
       return;
     }
+    const scrollAddFunds = e.target.closest('[data-pass-scroll-add-funds]');
+    if (scrollAddFunds) {
+      root.querySelector('#add-funds-title')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+      amountInput?.focus?.({ preventScroll: true });
+      return;
+    }
     const payRailBtn = e.target.closest('[data-pass-pay-rail]');
     if (payRailBtn) {
+      stripeSuccessTimedOut = false;
       const targetRail = payRailBtn.dataset.passPayRail;
       if (targetRail === DEPOSIT_RAIL_STRIPE && !stripeMeta.enabled) {
         sayStripe('Card checkout is not enabled on this account right now.', true);
@@ -1804,6 +1826,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     }
     const subBtn = e.target.closest('[data-pass-subscribe]');
     if (subBtn && !subBtn.disabled && !planInFlight) {
+      stripeSuccessTimedOut = false;
       const tierId = subBtn.dataset.passSubscribe;
       const tierObj = resolveTierObj(tierId);
       if (!tierObj) return;
@@ -2486,13 +2509,16 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         if (!closed && stripeSuccessPending) {
           stripeFollowupTimer = setTimeout(async () => {
             stripeSuccessPending = false;
+            stripeSuccessTimedOut = true;
             prefilledPlanShortfallKey = '';
+            clearPendingPlan();
             if (!closed) await refreshAll();
           }, 4000);
         }
       }, 3000);
     } else if (stripeReturn === 'cancel') {
       stripeSuccessPending = false;
+      stripeSuccessTimedOut = false;
       prefilledPlanShortfallKey = '';
       pendingConfirmTierId = '';
       pendingIdempotencyKey = '';
