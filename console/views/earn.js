@@ -1,4 +1,4 @@
-import { authMode, loadKey } from '../api.js';
+import { authMode, ensureDemoToken, getRateCard, listModels, loadKey } from '../api.js';
 import { OAUTH_ORIGIN, authCallbackUrl, startGitHubSignIn } from '../auth.js';
 import {
   SELLER_BIND_CHANNEL,
@@ -32,7 +32,9 @@ import {
   minWithdrawUSDC,
   offerActions,
   offerStatusLabel,
+  buildModelAliasMap,
   parseRateCard,
+  resolveModelRate,
   payoutFactor,
   performOfferAction,
   readApiError,
@@ -46,7 +48,6 @@ import {
 export const title = 'Earn';
 
 const API_BASE = '/api/mp/v1/seller';
-const RATE_CARD_URL = '/api/mp/v1/rate-card';
 const TIMER_KEY = 'malibu.earn.started_at';
 const SOUND_KEY = 'malibu.earn.sound';
 const STEPS = ['Sign in', 'Add your key', 'Set your price', 'Payout address', 'Live check', 'Ready to earn', 'Live'];
@@ -67,6 +68,13 @@ function esc(s) {
 
 function isPreviewHost() {
   return isPreviewHostname(location.hostname);
+}
+
+// Same breakpoint as the @media rule that swaps the rail for the mobile header.
+const MOBILE_LAYOUT_QUERY = '(max-width:1023px)';
+
+function isMobileLayout() {
+  try { return window.matchMedia(MOBILE_LAYOUT_QUERY).matches; } catch { return false; }
 }
 
 function reducedMotion() {
@@ -256,6 +264,7 @@ function ensureStyles() {
 .earn-btn-ghost{min-height:44px;padding:0 18px;border:1px solid var(--e-w18);background:none;color:var(--e-w);font-size:14px;font-weight:500}
 .earn-btn-ghost:hover:not(:disabled){background:rgba(250,251,255,.08)}
 .earn-sound{min-height:36px;padding:0 12px;font-size:12px}
+.earn-sound-slot,.earn-rail-brand>.earn-sound-slot{display:contents}
 .earn-reason{font-size:13px;color:var(--e-w72)}
 .earn-bind{list-style:none;margin:20px 0 16px;padding:0;display:flex;flex-direction:column;gap:12px}.earn-bind-step{display:flex;gap:14px;align-items:flex-start;padding:16px;border-radius:14px;border:1px solid var(--e-w12);background:rgba(12,58,69,.55)}.earn-bind-step strong{font-size:15px}.earn-bind-step.is-done .earn-step-dot{background:var(--e-sea);color:var(--e-ink)}.earn-bind-step.is-waiting{opacity:.72}
 .earn-chip{display:inline-flex;align-items:center;gap:10px;padding:10px 16px;border-radius:14px;border:1px solid var(--e-sea);background:rgba(96,171,154,.12);font-size:14px}
@@ -353,6 +362,7 @@ export function mount(root, { openSignIn, toast }) {
     capDailyUSD: 25,
     rateCard: { version: '', updated: '', byModel: {} },
     rateCardState: 'loading', // loading | ready | failed
+    modelAliases: new Map(), // lowercased model name -> its /v1/models alias group
     payoutAddress: '',
     payoutLocked: false, // true once the backend has bound a payout address
     walletError: '',
@@ -431,14 +441,7 @@ export function mount(root, { openSignIn, toast }) {
     state.providersLoaded = true;
     if (!destroyed) render();
 
-    try {
-      const res = await fetch(RATE_CARD_URL, { headers: { Accept: 'application/json' } });
-      if (!res.ok) throw new Error('rate card');
-      state.rateCard = parseRateCard(await res.json());
-      state.rateCardState = Object.keys(state.rateCard.byModel).length ? 'ready' : 'failed';
-    } catch {
-      state.rateCardState = 'failed';
-    }
+    await loadRateCard();
 
     // A seller with offers goes straight to the Live screen.
     if (!state.previewMode && !state.marketNotOpen && authMode() === 'key') {
@@ -461,6 +464,27 @@ export function mount(root, { openSignIn, toast }) {
       } catch { /* stay on onboarding */ }
     }
     if (!destroyed) render();
+  }
+
+  // The console shell loads the same rate card and model list; api.js
+  // shares one request for each. The model list only adds aliases, so a
+  // failure there still leaves exact and vendor-prefix matches.
+  async function loadRateCard() {
+    const [rateCardRes, modelsRes] = await Promise.allSettled([
+      getRateCard(),
+      (async () => {
+        if (authMode() !== 'key') await ensureDemoToken().catch(() => null);
+        return listModels();
+      })(),
+    ]);
+    if (modelsRes.status === 'fulfilled') state.modelAliases = buildModelAliasMap(modelsRes.value);
+    if (rateCardRes.status === 'fulfilled') {
+      state.rateCard = parseRateCard(rateCardRes.value);
+      state.rateCardState = Object.keys(state.rateCard.byModel).length ? 'ready' : 'failed';
+    } else {
+      state.rateCardState = 'failed';
+    }
+    dropUnpricedSelections();
   }
 
   async function refreshLiveDashboard() {
@@ -515,8 +539,29 @@ export function mount(root, { openSignIn, toast }) {
     } catch { /* keep current state */ }
   }
 
+  function rateFor(modelId) {
+    return resolveModelRate(modelId, state.rateCard.byModel, state.modelAliases);
+  }
+
   function modelRates(modelId) {
-    return sellerRates(state.rateCard.byModel[String(modelId || '').toLowerCase()], state.pricingMode, state.sharePct);
+    return sellerRates(rateFor(modelId), state.pricingMode, state.sharePct);
+  }
+
+  // A model the loaded rate card has no price for would pay the seller
+  // nothing, so it is never selected. Until a rate card has loaded (still
+  // loading, or the request failed) nothing is known to be unpriced, so no
+  // model is blocked; dropUnpricedSelections() runs after each load.
+  function isPriced(modelId) {
+    if (state.rateCardState !== 'ready') return true;
+    return Boolean(modelRates(modelId));
+  }
+
+  function pricedSelection(models) {
+    return new Set(models.map((m) => m.model_id).filter((id) => isPriced(id)));
+  }
+
+  function dropUnpricedSelections() {
+    for (const id of [...state.selectedModels]) if (!isPriced(id)) state.selectedModels.delete(id);
   }
 
   function currentFactor() {
@@ -551,7 +596,7 @@ export function mount(root, { openSignIn, toast }) {
       if (destroyed) return;
       state.keyLast4 = key.slice(-4);
       state.discoveredModels = (currentProvider().supported_models || []).map((m, i) => ({ model_id: m.model_id, check: { ok: true, latency_ms: 210 + i * 75 } }));
-      state.selectedModels = new Set(state.discoveredModels.map((m) => m.model_id));
+      state.selectedModels = pricedSelection(state.discoveredModels);
       state.discoverState = 'accepted';
       trackEvent('discover_passed', { provider_id: state.selectedProviderId });
       render();
@@ -581,7 +626,7 @@ export function mount(root, { openSignIn, toast }) {
       const data = await res.json();
       state.keyLast4 = data.key_last4 || '';
       state.discoveredModels = (data.models || []).filter((m) => m.check?.ok);
-      state.selectedModels = new Set(state.discoveredModels.map((m) => m.model_id));
+      state.selectedModels = pricedSelection(state.discoveredModels);
       state.discoverState = 'accepted';
       trackEvent('discover_passed', { provider_id: state.selectedProviderId });
     } catch {
@@ -597,7 +642,7 @@ export function mount(root, { openSignIn, toast }) {
       render();
       return;
     }
-    const models = Array.from(state.selectedModels);
+    const models = Array.from(state.selectedModels).filter((id) => isPriced(id));
     Object.assign(state, { step: 5, liveCheckState: 'running', liveCheckError: '', liveCheckErrorCode: '' });
     state.liveCheckResults = models.map((m) => ({ model: m, status: 'checking', latency_ms: 0 }));
     render();
@@ -981,6 +1026,22 @@ export function mount(root, { openSignIn, toast }) {
     return `<button type="button" class="earn-btn-ghost earn-sound" data-action="toggle-sound" aria-pressed="${on}">Sound ${on ? 'on' : 'off'}</button>`;
   }
 
+  // The rail (desktop) and the mobile header each have a place for the sound
+  // toggle. Only the visible one holds a button, so the page never has two.
+  function soundSlot(slot) {
+    const show = (slot === 'mobile') === isMobileLayout();
+    return `<span class="earn-sound-slot" data-sound-slot="${slot}">${show ? soundButton() : ''}</span>`;
+  }
+
+  function syncSoundSlots({ focus = false } = {}) {
+    const mobile = isMobileLayout();
+    root.querySelectorAll('[data-sound-slot]').forEach((el) => {
+      const show = (el.dataset.soundSlot === 'mobile') === mobile;
+      el.innerHTML = show ? soundButton() : '';
+      if (show && focus) el.querySelector('button')?.focus();
+    });
+  }
+
   function renderRail() {
     const sec = elapsedSeconds();
     const pct = Math.min(100, (sec / 300) * 100);
@@ -990,7 +1051,7 @@ export function mount(root, { openSignIn, toast }) {
         <div class="earn-rail-brand">
           <span><span class="brand-mark-circle"><img src="/logo-mark.png" width="28" height="28" alt="" aria-hidden="true" /></span>
           <span class="brand-wordmark">Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span></span></span>
-          ${soundButton()}
+          ${soundSlot('rail')}
         </div>
         <div class="earn-timer-val earn-mono" data-earn-timer aria-live="off">${esc(timerText)}</div>
         <p class="earn-timer-caption">${state.step === 7 && state.liveInText ? 'Your time to go live' : 'Time since you started'}</p>
@@ -1011,7 +1072,7 @@ export function mount(root, { openSignIn, toast }) {
       <div class="earn-mobile-head">
         <span class="earn-mono earn-money" style="font-size:20px;font-weight:600;" data-earn-timer-mobile aria-live="off">${esc(timerText)}</span>
         <span style="font-size:14px;color:var(--e-w82);">Step ${state.step} of 7</span>
-        ${soundButton()}
+        ${soundSlot('mobile')}
       </div>`;
   }
 
@@ -1135,7 +1196,8 @@ export function mount(root, { openSignIn, toast }) {
 
   function rateCells(modelId) {
     if (state.rateCardState === 'loading') return { buyer: '…', seller: '…' };
-    const rate = state.rateCard.byModel[String(modelId).toLowerCase()];
+    if (state.rateCardState === 'failed') return { buyer: 'Not loaded', seller: 'Not loaded' };
+    const rate = rateFor(modelId);
     const mine = modelRates(modelId);
     if (!rate || !mine) return { buyer: 'Not priced', seller: 'Not priced' };
     return {
@@ -1146,7 +1208,7 @@ export function mount(root, { openSignIn, toast }) {
 
   function renderStep3() {
     const models = state.discoveredModels.length > 0 ? state.discoveredModels : (currentProvider().supported_models || []);
-    const outPrice = (id) => state.rateCard.byModel[String(id).toLowerCase()]?.buyerOutPerM ?? 0;
+    const outPrice = (id) => rateFor(id)?.buyerOutPerM ?? 0;
     const sorted = [...models].sort((a, b) => outPrice(b.model_id) - outPrice(a.model_id));
     const noneSelected = state.selectedModels.size === 0;
     const minPct = Math.round(MIN_COST_MULTIPLIER * 100);
@@ -1180,10 +1242,13 @@ export function mount(root, { openSignIn, toast }) {
           <tbody>
             ${sorted.map((m) => {
               const cells = rateCells(m.model_id);
+              const unpriced = !isPriced(m.model_id);
+              const reasonId = `earn-unpriced-${String(m.model_id).replace(/[^a-zA-Z0-9_-]/g, '-')}`;
               return `<tr>
-                <td><label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
-                  <input type="checkbox" data-toggle-model="${esc(m.model_id)}" ${state.selectedModels.has(m.model_id) ? 'checked' : ''} />
-                  <span class="earn-mono" style="font-size:13px;">${esc(m.model_id)}</span></label></td>
+                <td><label style="display:flex;align-items:center;gap:10px;cursor:${unpriced ? 'not-allowed' : 'pointer'};">
+                  <input type="checkbox" data-toggle-model="${esc(m.model_id)}" ${state.selectedModels.has(m.model_id) ? 'checked' : ''} ${unpriced ? `disabled${state.rateCardState === 'ready' ? ` aria-describedby="${reasonId}"` : ''}` : ''} />
+                  <span class="earn-mono" style="font-size:13px;">${esc(m.model_id)}</span></label>
+                  ${unpriced && state.rateCardState === 'ready' ? `<div class="earn-help" id="${reasonId}" style="margin:4px 0 0 28px;">No rate card price, so this model cannot be sold yet.</div>` : ''}</td>
                 <td class="earn-mono num">${esc(cells.buyer)}</td>
                 <td class="earn-mono num earn-cash" data-seller-cell="${esc(m.model_id)}">${esc(cells.seller)}</td>
               </tr>`;
@@ -1193,7 +1258,7 @@ export function mount(root, { openSignIn, toast }) {
       </div>
       <p class="earn-help">
         ${state.rateCardState === 'failed'
-          ? 'The live rate card did not load, so rates are not shown. Refresh to try again.'
+          ? 'The live rate card did not load, so rates are not shown. <button type="button" class="earn-btn-ghost" data-action="retry-rate-card" style="min-height:32px;padding:0 12px;font-size:13px;">Try again</button>'
           : `Rate card <span class="earn-mono">${esc(state.rateCard.version || 'live')}</span>${updated ? `, updated ${esc(updated)}` : ''}. You are paid only for requests that run on your key.`}
         <a href="/models/" style="color:var(--e-w);">See all model prices</a>
       </p>
@@ -1586,7 +1651,7 @@ export function mount(root, { openSignIn, toast }) {
       if (target >= 3 && state.discoveredModels.length === 0) {
         state.keyLast4 = '3f9a';
         state.discoveredModels = (currentProvider().supported_models || []).map((m) => ({ model_id: m.model_id, check: { ok: true, latency_ms: 230 } }));
-        state.selectedModels = new Set(state.discoveredModels.map((m) => m.model_id));
+        state.selectedModels = pricedSelection(state.discoveredModels);
       }
       if (target >= 5) {
         if (!isValidEvmAddress(state.payoutAddress)) state.payoutAddress = PREVIEW_ADDR;
@@ -1648,7 +1713,7 @@ export function mount(root, { openSignIn, toast }) {
       Object.assign(state, { previewMode: true, step: 4, bindStep: 'idle', bindErrorCode: '', walletError: '', liveCheckErrorCode: '' });
       if (state.discoveredModels.length === 0) {
         state.discoveredModels = (currentProvider().supported_models || []).map((m) => ({ model_id: m.model_id, check: { ok: true, latency_ms: 230 } }));
-        state.selectedModels = new Set(state.discoveredModels.map((m) => m.model_id));
+        state.selectedModels = pricedSelection(state.discoveredModels);
       }
       for (let i = 1; i < 4; i++) markStepDone(i);
       Object.assign(state, { bindTicket: null, walletAddress: '', payoutLocked: false, payoutAddress: '' });
@@ -1740,11 +1805,16 @@ export function mount(root, { openSignIn, toast }) {
       }
       if (openSignIn) openSignIn();
       else startGitHubSignIn();
+    } else if (action === 'retry-rate-card') {
+      state.rateCardState = 'loading';
+      render();
+      await loadRateCard();
+      if (!destroyed) render();
     } else if (action === 'toggle-sound') {
       const on = !soundEnabled();
       try { localStorage.setItem(SOUND_KEY, on ? 'on' : 'off'); } catch { /* noop */ }
       if (on) unlockAudio();
-      render();
+      syncSoundSlots({ focus: true });
     } else if (action === 'toggle-key-vis') {
       state.showKey = !state.showKey;
       const inp = root.querySelector('#earn-api-key');
@@ -1841,7 +1911,7 @@ export function mount(root, { openSignIn, toast }) {
     } else if (t.matches('[data-input="cap"]')) {
       state.capDailyUSD = Math.min(1000000, Math.max(0, Number(t.value) || 0));
     } else if (t.matches('[data-toggle-model]')) {
-      if (t.checked) state.selectedModels.add(t.dataset.toggleModel);
+      if (t.checked && isPriced(t.dataset.toggleModel)) state.selectedModels.add(t.dataset.toggleModel);
       else state.selectedModels.delete(t.dataset.toggleModel);
       render();
     }
@@ -1887,6 +1957,12 @@ export function mount(root, { openSignIn, toast }) {
   root.addEventListener('input', onInput);
   root.addEventListener('submit', onSubmit);
   window.addEventListener('keydown', onKeyDown);
+  let layoutQuery = null;
+  const onLayoutChange = () => syncSoundSlots();
+  try {
+    layoutQuery = window.matchMedia(MOBILE_LAYOUT_QUERY);
+    layoutQuery.addEventListener('change', onLayoutChange);
+  } catch { layoutQuery = null; }
 
   timerInterval = setInterval(updateTimerDOM, 1000);
   pollInterval = setInterval(() => {
@@ -1910,5 +1986,6 @@ export function mount(root, { openSignIn, toast }) {
     root.removeEventListener('input', onInput);
     root.removeEventListener('submit', onSubmit);
     window.removeEventListener('keydown', onKeyDown);
+    try { layoutQuery?.removeEventListener('change', onLayoutChange); } catch { /* noop */ }
   };
 }

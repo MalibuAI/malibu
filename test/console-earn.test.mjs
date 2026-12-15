@@ -24,8 +24,10 @@ import {
   offerActionRequest,
   offerActions,
   offerStatusLabel,
+  buildModelAliasMap,
   parseRateCard,
   performOfferAction,
+  resolveModelRate,
   readApiError,
   routableProviders,
   sellerPayoutPerM,
@@ -33,6 +35,7 @@ import {
   sharePctToMultiplier,
   summarizeOffers,
 } from '../console/views/earn-helpers.mjs';
+import { createSharedFetch, sessionCacheKey } from '../console/shared-fetch.mjs';
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 const DASHES = /[\u2013\u2014]/;
@@ -315,6 +318,171 @@ test('sellerRates gives exact USDC for fixed buyback and custom discount', () =>
   assert.equal(formatRate(custom.outPerM), '$12.75');
   assert.equal(sellerRates(undefined, 'buyback', 50), null);
   assert.equal(sellerRates({ buyerInPerM: 0, buyerOutPerM: 0 }, 'buyback', 50), null);
+});
+
+// ---- Rate card: seller model ids with a vendor prefix ---------------------
+
+// Rows and aliases copied from live GET /v1/rate-card and /v1/models
+// (2026-12-15). The seller provider list names these models with a vendor
+// prefix that the rate card does not use.
+const PREFIX_RATE_CARD = {
+  policy_version: 'autotune-policy-v1',
+  generated_at: '2026-12-15T07:35:00Z',
+  usd_per_million_credits: 1,
+  rows: {
+    'gemini-4-neon': { prompt_rate_per_mtok: 1850000, completion_rate_per_mtok: 9250000, provider_share_bps: 9000 },
+    'gpt-6.2-astra': { prompt_rate_per_mtok: 3990000, completion_rate_per_mtok: 19990000, provider_share_bps: 9000 },
+    'qwen-4-35b-a3b-uncensored': { prompt_rate_per_mtok: 120000, completion_rate_per_mtok: 720000, provider_share_bps: 9000 },
+  },
+};
+const PREFIX_MODELS = {
+  data: [
+    { id: 'gemini-4-neon', aliases: ['google/gemini-4-neon'] },
+    { id: 'gpt-6.2-astra', aliases: ['openai/gpt-6.2-astra'] },
+    { id: 'qwen-4-35b-uncensored', aliases: ['qwen/qwen-4-35b-a3b-uncensored', 'qwen-4-35b-a3b-uncensored'] },
+  ],
+};
+const PREFIXED_PAIRS = [
+  ['openai', 'openai/gpt-6.2-astra', '$3.99 / $19.99', '$3.59 / $17.99'],
+  ['google_ai_studio', 'google/gemini-4-neon', '$1.85 / $9.25', '$1.66 / $8.33'],
+  ['openrouter', 'openai/gpt-6.2-astra', '$3.99 / $19.99', '$3.59 / $17.99'],
+  ['openrouter', 'google/gemini-4-neon', '$1.85 / $9.25', '$1.66 / $8.33'],
+  ['openrouter', 'qwen/qwen-4-35b-a3b-uncensored', '$0.12 / $0.72', '$0.11 / $0.65'],
+  ['venice', 'qwen/qwen-4-35b-a3b-uncensored', '$0.12 / $0.72', '$0.11 / $0.65'],
+  ['together', 'qwen/qwen-4-35b-a3b-uncensored', '$0.12 / $0.72', '$0.11 / $0.65'],
+];
+
+test('all 7 prefixed seller models get the rate card price, with or without /v1/models', () => {
+  const { byModel } = parseRateCard(PREFIX_RATE_CARD);
+  const aliases = buildModelAliasMap(PREFIX_MODELS);
+  for (const map of [aliases, new Map(), undefined]) {
+    for (const [provider, modelId, buyer, seller] of PREFIXED_PAIRS) {
+      const rate = resolveModelRate(modelId, byModel, map);
+      assert.ok(rate, `${provider} ${modelId} should be priced`);
+      assert.equal(`${formatRate(rate.buyerInPerM)} / ${formatRate(rate.buyerOutPerM)}`, buyer, `${provider} ${modelId} buyer`);
+      const mine = sellerRates(rate, 'buyback', 85);
+      assert.equal(`${formatRate(mine.inPerM)} / ${formatRate(mine.outPerM)}`, seller, `${provider} ${modelId} seller`);
+    }
+  }
+});
+
+test('the /v1/models alias group finds a row the bare id cannot', () => {
+  const { byModel } = parseRateCard(PREFIX_RATE_CARD);
+  const aliases = buildModelAliasMap(PREFIX_MODELS);
+  // The canonical id is not a rate card key, but one of its aliases is.
+  assert.equal(resolveModelRate('qwen-4-35b-uncensored', byModel, new Map()), null);
+  assert.equal(resolveModelRate('qwen-4-35b-uncensored', byModel, aliases), byModel['qwen-4-35b-a3b-uncensored']);
+  // Exact matches win and lookups ignore case.
+  assert.equal(resolveModelRate('GEMINI-4-NEON', byModel, aliases), byModel['gemini-4-neon']);
+});
+
+test('a model with no rate card row stays unpriced', () => {
+  const { byModel } = parseRateCard(PREFIX_RATE_CARD);
+  const aliases = buildModelAliasMap(PREFIX_MODELS);
+  for (const id of ['z-ai/glm-5.3', 'google/', '/gemini-4-neon', '', 'gemini-4', 'constructor', 'x/__proto__']) {
+    assert.equal(resolveModelRate(id, byModel, aliases), null, id);
+  }
+  assert.equal(sellerRates(resolveModelRate('z-ai/glm-5.3', byModel, aliases), 'buyback', 85), null);
+});
+
+test('Earn never pre-ticks or sells a model with no price', async () => {
+  const src = await read('console/views/earn.js');
+  // Every default selection goes through the price filter.
+  assert.doesNotMatch(src, /selectedModels = new Set\(state\.discoveredModels/);
+  assert.equal((src.match(/selectedModels = pricedSelection\(state\.discoveredModels\)/g) || []).length, 4);
+  // The rate card load drops unpriced picks, and offers are only made for priced models.
+  assert.match(src, /dropUnpricedSelections\(\);/);
+  assert.match(src, /Array\.from\(state\.selectedModels\)\.filter\(\(id\) => isPriced\(id\)\)/);
+  assert.match(src, /t\.checked && isPriced\(t\.dataset\.toggleModel\)/);
+  // An unpriced row is disabled and says why.
+  assert.match(src, /unpriced \? `disabled/);
+  assert.match(src, /No rate card price, so this model cannot be sold yet\./);
+  // Every price lookup resolves aliases and vendor prefixes.
+  assert.doesNotMatch(src, /state\.rateCard\.byModel\[/);
+});
+
+// ---- One request per resource on page load --------------------------------
+
+test('shared fetch makes one request for overlapping callers and gives each a copy', async () => {
+  let t = 0;
+  const shared = createSharedFetch({ ttlMs: 1000, now: () => t });
+  let calls = 0;
+  const load = async () => { calls += 1; return { rows: { a: 1 } }; };
+  const [a, b] = await Promise.all([shared('rate-card', load), shared('rate-card', load)]);
+  assert.equal(calls, 1);
+  assert.deepEqual(a, b);
+  a.rows.a = 99;
+  assert.equal((await shared('rate-card', load)).rows.a, 1);
+  assert.equal(calls, 1);
+  t = 1001;
+  await shared('rate-card', load);
+  assert.equal(calls, 2);
+  // Different keys (another session) never share.
+  await shared('models demo', load);
+  assert.equal(calls, 3);
+});
+
+test('shared fetch never keeps a failed load', async () => {
+  const shared = createSharedFetch();
+  let calls = 0;
+  const load = async () => { calls += 1; if (calls === 1) throw new Error('boom'); return 'ok'; };
+  await assert.rejects(shared('k', load), /boom/);
+  assert.equal(await shared('k', load), 'ok');
+  assert.equal(calls, 2);
+});
+
+test('Earn and the console shell use the shared rate card and model list', async () => {
+  const earn = await read('console/views/earn.js');
+  assert.doesNotMatch(earn, /fetch\([^)]*rate-card/);
+  assert.match(earn, /getRateCard\(\)/);
+  assert.match(earn, /listModels\(\)/);
+  const api = await read('console/api.js');
+  assert.match(api, /sharedFetch\('rate-card'/);
+  assert.match(api, /sharedFetch\(`models \$\{sessionCacheKey\(/);
+});
+
+test('the model list cache key never holds the session credential', () => {
+  const key = 'Bearer ml_live_0123456789abcdef';
+  const cacheKey = sessionCacheKey(key);
+  assert.ok(!cacheKey.includes('0123456789abcdef'));
+  assert.equal(cacheKey, sessionCacheKey(key));
+  assert.notEqual(cacheKey, sessionCacheKey('Bearer ml_live_0123456789abcdeg'));
+  assert.equal(sessionCacheKey(''), 'anonymous');
+});
+
+test('a failed rate card blocks no model and offers a retry', async () => {
+  const src = await read('console/views/earn.js');
+  // Only a loaded rate card can mark a model unpriced.
+  assert.match(src, /function isPriced\(modelId\) \{\n\s+if \(state\.rateCardState !== 'ready'\) return true;/);
+  assert.match(src, /data-action="retry-rate-card"/);
+  assert.match(src, /action === 'retry-rate-card'\) \{\n\s+state\.rateCardState = 'loading';\n\s+render\(\);\n\s+await loadRateCard\(\);/);
+});
+
+// ---- Session label, sign-in focus, sound toggle ---------------------------
+
+test('a new demo session repaints the header and sidebar label', async () => {
+  const api = await read('console/api.js');
+  assert.match(api, /export const SESSION_CHANGED_EVENT = 'malibu:session-changed'/);
+  assert.match(api, /announceSessionChange\(\);\n\s+return ok;/);
+  const shell = await read('console/index.html');
+  assert.match(shell, /window\.addEventListener\(SESSION_CHANGED_EVENT, \(\) => refreshAuthBadge\(\)\)/);
+});
+
+test('closing the sign-in dialog returns focus to the control that opened it', async () => {
+  const shell = await read('console/index.html');
+  assert.match(shell, /modalReturnFocusEl = active && active !== document\.body \? active : null;/);
+  assert.match(shell, /function closeSettings\(\) \{\n\s+if \(!modalEl\.classList\.contains\('open'\)\) return;/);
+  assert.match(shell, /if \(target\?\.isConnected && typeof target\.focus === 'function'\) target\.focus\(\);/);
+});
+
+test('Earn renders one sound toggle, in the slot for the current layout', async () => {
+  const src = await read('console/views/earn.js');
+  assert.equal((src.match(/\$\{soundButton\(\)\}/g) || []).length, 0);
+  assert.match(src, /\$\{soundSlot\('rail'\)\}/);
+  assert.match(src, /\$\{soundSlot\('mobile'\)\}/);
+  // The JS breakpoint matches the CSS one that hides the rail.
+  assert.match(src, /const MOBILE_LAYOUT_QUERY = '\(max-width:1023px\)'/);
+  assert.match(src, /@media \(max-width:1023px\)\{\.earn-layout\{[^}]*\}\.earn-rail\{display:none\}/);
 });
 
 // ---- Payouts: instant, $1.00 minimum, no hold ----------------------------

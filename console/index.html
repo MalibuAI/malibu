@@ -567,6 +567,7 @@
 <script type="module">
   import {
     getStatus, listModels, getUsage, getBalance, getRateCard, chatStream, loadKey, saveKey, saveDemoToken, authMode,
+    SESSION_CHANGED_EVENT,
     ensureDemoToken, createThreadId, loadThreads, upsertThread, getThread,
     formatBillMeta, formatTokenCount, formatModelPrice, loadSettings, saveSettings,
     checkQuotaAlert, estimateLocalSpendUsd, quotaPct, filterPoolModels, isModelAllowed,
@@ -698,6 +699,7 @@
     toast._t = setTimeout(() => toastEl.classList.remove('show'), 3200);
   }
 
+  window.addEventListener(SESSION_CHANGED_EVENT, () => refreshAuthBadge());
   function refreshAuthBadge() {
     const mode = authMode();
     settingsBtns.forEach((btn) => {
@@ -1309,12 +1311,25 @@
     renderSavedKey();
     setWalletStatus('');
     void renderWalletSignInButtons();
+    if (!modalEl.classList.contains('open')) {
+      const active = document.activeElement;
+      modalReturnFocusEl = active && active !== document.body ? active : null;
+    }
     modalEl.classList.add('open');
     const primaryBtn = (googleOAuthEnabled && googleSignInBtn) ? googleSignInBtn : githubSignInBtn;
     const focusEl = authMode() === 'key' && !newKey ? keyInput : primaryBtn;
     setTimeout(() => focusEl?.focus(), 30);
   }
-  function closeSettings() { modalEl.classList.remove('open'); }
+  // Closing the dialog (Esc, backdrop, or after a sign-in step) puts focus
+  // back on the control that opened it, if that control is still on the page.
+  let modalReturnFocusEl = null;
+  function closeSettings() {
+    if (!modalEl.classList.contains('open')) return;
+    modalEl.classList.remove('open');
+    const target = modalReturnFocusEl;
+    modalReturnFocusEl = null;
+    if (target?.isConnected && typeof target.focus === 'function') target.focus();
+  }
 
   document.querySelectorAll('[data-open-settings]').forEach((btn) => {
     btn.addEventListener('click', openSettings);
