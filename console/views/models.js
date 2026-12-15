@@ -21,10 +21,8 @@ export const title = 'Models';
 
 export function mount(root, { navigate, esc, toast }) {
   let activeFilter = 'all';
-  let catalogScope = 'live';
   let searchQuery = '';
   let liveItems = [];
-  let allItems = [];
   let loaded = false;
   let modelStats = null;
   let disposed = false;
@@ -68,21 +66,16 @@ export function mount(root, { navigate, esc, toast }) {
 
   root.innerHTML = `
     <div class="home-top-bar">
-      <p class="sub">Live model capabilities, limits, and discounted token pricing vs reference rates across Malibu Router and NVIDIA TEE endpoints. Click any ID to copy or click a row for specs.</p>
+      <p class="sub">Live models available to call right now, with token limits and discounted pricing vs reference rates. Click any ID to copy or click a row for specs.</p>
       <div class="home-top-actions">
         <button class="btn ghost" type="button" data-go="balance">View Plans (up to 95% off)</button>
-        <a class="btn ghost" href="/models/">Full Catalog ↗</a>
         <button class="btn" type="button" data-go="balance">+ Add credits</button>
       </div>
     </div>
     <div class="filter-bar">
-      <div class="scope-toggle" role="group" aria-label="Catalog scope">
-        <button type="button" class="scope-btn is-active" data-scope="live" aria-pressed="true">Live</button>
-        <button type="button" class="scope-btn" data-scope="all" aria-pressed="false">All priced catalog</button>
-      </div>
       <input type="search" data-search placeholder="Search model name or API ID…" aria-label="Search models" />
       <select data-filter aria-label="Model filter">
-        <option value="all">All models</option>
+        <option value="all">All live models</option>
         <option value="discounted">Discounted vs Reference</option>
         <option value="uncensored">Uncensored only</option>
         <option value="tee">TEE Attested</option>
@@ -93,13 +86,11 @@ export function mount(root, { navigate, esc, toast }) {
         <option value="reasoning">Reasoning</option>
       </select>
     </div>
-    <div data-content class="empty">Loading live catalog and pricing…</div>`;
+    <div data-content class="empty">Loading live models and pricing…</div>`;
 
   const el = root.querySelector('[data-content]');
   const searchEl = root.querySelector('[data-search]');
   const filterEl = root.querySelector('[data-filter]');
-  const liveScopeBtn = root.querySelector('[data-scope="live"]');
-  const allScopeBtn = root.querySelector('[data-scope="all"]');
 
   function fmtPrice(cur, orig, extra = '') {
     if (!cur) return '<span style="color:rgba(250,251,255,0.42);">-</span>';
@@ -107,23 +98,8 @@ export function mount(root, { navigate, esc, toast }) {
     return `<span${extra ? ` style="${extra}"` : ''}>${esc(cur)}</span>`;
   }
 
-  function syncScopeButtons() {
-    if (liveScopeBtn) {
-      liveScopeBtn.classList.toggle('is-active', catalogScope === 'live');
-      liveScopeBtn.setAttribute('aria-pressed', catalogScope === 'live' ? 'true' : 'false');
-      liveScopeBtn.textContent = liveItems.length ? `Live (${liveItems.length})` : 'Live';
-    }
-    if (allScopeBtn) {
-      allScopeBtn.classList.toggle('is-active', catalogScope === 'all');
-      allScopeBtn.setAttribute('aria-pressed', catalogScope === 'all' ? 'true' : 'false');
-      allScopeBtn.textContent = allItems.length ? `All priced catalog (${allItems.length})` : 'All priced catalog';
-    }
-  }
-
   function draw() {
-    syncScopeButtons();
-    const sourceList = catalogScope === 'live' ? liveItems : allItems;
-    const filtered = sourceList.filter((it) => {
+    const filtered = liveItems.filter((it) => {
       if (activeFilter === 'vision' && !isVisionModel(it)) return false;
       if (activeFilter === 'tools' && !hasTools(it)) return false;
       if (activeFilter === 'reasoning' && !hasReasoning(it)) return false;
@@ -133,20 +109,18 @@ export function mount(root, { navigate, esc, toast }) {
     });
     if (!filtered.length) {
       el.className = 'empty';
-      el.innerHTML = catalogScope === 'live'
-        ? '<p>No live models match that filter.</p><p style="margin-top:10px;"><button type="button" class="linkish" data-scope="all">Show all priced catalog</button></p>'
-        : '<p>No models match that filter.</p>';
+      el.innerHTML = liveItems.length
+        ? '<p>No live models match that filter.</p>'
+        : '<p>No live models are available right now.</p>';
       return;
     }
 
-    const scopeCopy = catalogScope === 'live'
-      ? `Showing <strong>${filtered.length}</strong> live callable models from <code>GET /v1/models</code>`
-      : `Showing <strong>${filtered.length}</strong> priced catalog entries (including offline/upcoming rows)`;
+    const countLabel = `${filtered.length} live ${filtered.length === 1 ? 'model' : 'models'}`;
 
     el.className = 'panel';
     el.innerHTML = `
       <div class="models-results-row" style="margin-bottom:10px;">
-        <span class="hint" style="margin:0;">${scopeCopy} · click a row for its model page, or hover an ID to copy</span>
+        <span class="hint" style="margin:0;">Showing <strong>${countLabel}</strong> ready to use · click a row for specs, or click an ID to copy</span>
         <span class="models-unit-label">USD per 1M tokens</span>
       </div>
       <div class="table-scroll">
@@ -179,9 +153,6 @@ export function mount(root, { navigate, esc, toast }) {
                 : (planBtnHtml
                   ? `<div class="c-discount-stack">${planBtnHtml}</div>`
                   : '<span style="color:rgba(250,251,255,0.42);">-</span>');
-              const offlineBadge = item.status === 'off'
-                ? '<span class="c-badge-cap c-badge-off" title="Priced in catalog; no node serving right now">Offline</span>'
-                : '';
               const capBadges = [];
               if (isVisionModel(item)) {
                 capBadges.push('<span class="c-badge-vision" title="Supports image attachments">Vision</span>');
@@ -203,7 +174,7 @@ export function mount(root, { navigate, esc, toast }) {
                     <span class="c-monogram" aria-hidden="true">${esc(badge.letter)}</span>
                     <div style="min-width:0;">
                       <div>
-                        <a class="c-model-link" href="${esc(pageHref)}">${esc(item.name)}</a>${offlineBadge}
+                        <a class="c-model-link" href="${esc(pageHref)}">${esc(item.name)}</a>
                       </div>
                       ${capBadges.length ? `<div class="c-cap-row">${capBadges.join('')}</div>` : ''}
                       <button type="button" class="c-id-copy" data-copy-id="${esc(item.id)}" title="Click to copy model ID">
@@ -238,14 +209,25 @@ export function mount(root, { navigate, esc, toast }) {
         modelStats = stats;
         if (loaded) applyTelemetry(el, modelStats);
       });
+      let modelsFetchErr = null;
       const [routability, routerStats, rateCard, status, modelsResp] = await Promise.all([
         fetch('/v1/stats/routability', { headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         fetch('/v1/stats/router.json', { headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         getRateCard().catch(() => null),
         getStatus().catch(() => null),
-        listModels().catch(() => null),
+        listModels().catch((err) => {
+          modelsFetchErr = err || new Error('Could not load live models.');
+          return null;
+        }),
       ]);
       if (disposed) return;
+      if (modelsFetchErr) throw modelsFetchErr;
+      const rawLiveModels = Array.isArray(modelsResp)
+        ? modelsResp
+        : (Array.isArray(modelsResp?.data) ? modelsResp.data : null);
+      if (!rawLiveModels) {
+        throw new Error('Could not load live models.');
+      }
       const addVisionId = (id) => {
         const raw = String(id || '').trim().toLowerCase();
         if (!raw) return;
@@ -254,7 +236,7 @@ export function mount(root, { navigate, esc, toast }) {
         if (canon) visionIds.add(canon);
       };
       visionIds.clear();
-      for (const m of (Array.isArray(modelsResp?.data) ? modelsResp.data : [])) {
+      for (const m of rawLiveModels) {
         if (m?.capabilities?.vision === true && m.id) addVisionId(m.id);
       }
       for (const m of (Array.isArray(status?.models) ? status.models : [])) {
@@ -277,12 +259,12 @@ export function mount(root, { navigate, esc, toast }) {
           if (s.total_slots != null) item.slotsTotal = s.total_slots;
         }
       }
-      allItems = items;
       liveItems = buildLiveModelsList({
         modelsResp,
         enrichedPricedItems: items,
         canonicalize: canonicalCatalogId,
         modelDisplayName,
+        allowCatalogFallback: false,
         lookupPrice: (entry) => {
           const candidates = [entry.id, ...(Array.isArray(entry.aliases) ? entry.aliases : [])]
             .map((c) => (c == null ? '' : String(c).trim()))
@@ -293,13 +275,13 @@ export function mount(root, { navigate, esc, toast }) {
           }
           return null;
         },
-      });
+      }).filter((item) => item && item.status !== 'off');
       loaded = true;
       draw();
     } catch (e) {
       if (disposed) return;
       el.className = 'empty err';
-      el.textContent = e?.message || 'Could not load live models.';
+      el.innerHTML = `<p>${esc(e?.message || 'Could not load live models.')}</p><p style="margin-top:10px;"><button type="button" class="linkish" data-retry-models>Retry</button></p>`;
     }
   }
 
@@ -312,15 +294,12 @@ export function mount(root, { navigate, esc, toast }) {
     if (loaded) draw();
   };
   const onClick = (e) => {
-    const scopeBtn = e.target.closest('[data-scope]');
-    if (scopeBtn) {
+    const retryBtn = e.target.closest('[data-retry-models]');
+    if (retryBtn) {
       e.preventDefault();
-      const next = scopeBtn.dataset.scope;
-      if (next === 'live' || next === 'all') {
-        catalogScope = next;
-        syncScopeButtons();
-        if (loaded) draw();
-      }
+      el.className = 'empty';
+      el.textContent = 'Loading live models and pricing…';
+      load();
       return;
     }
     const copyBtn = e.target.closest('[data-copy-id]');

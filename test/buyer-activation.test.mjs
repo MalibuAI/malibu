@@ -158,6 +158,12 @@ test('buildLiveModelsList drives Console Models default Live view from GET /v1/m
   assert.equal(live.length, 2);
   assert.ok(live.every((m) => m.status === 'live'));
   assert.ok(!live.some((m) => m.id === 'offline/not-served'));
+  assert.deepEqual(buildLiveModelsList({ modelsResp: null, enrichedPricedItems, allowCatalogFallback: false }), []);
+  assert.deepEqual(buildLiveModelsList({ modelsResp: { data: [] }, enrichedPricedItems, allowCatalogFallback: false }), []);
+  const fallbackOnly = buildLiveModelsList({ modelsResp: null, enrichedPricedItems });
+  assert.equal(fallbackOnly.length, 1);
+  assert.ok(fallbackOnly.every((m) => m.status !== 'off'));
+  assert.ok(!fallbackOnly.some((m) => m.id === 'offline/not-served'));
   assert.equal(
     unifiedModelMatchesFilter(live.find((m) => m.id.includes('Solstice-AI')), 'all', 'zai-org/glm-5.3-flash-uncensored', false),
     true,
@@ -186,7 +192,7 @@ test('buildLiveModelsList drives Console Models default Live view from GET /v1/m
   assert.deepEqual(malformedList[0].aliases, ['valid-alias']);
 });
 
-test('touched Console activation files have zero em/en dashes, zero Wholesale Pass copy, and wire Live toggle + synced agent docs', async () => {
+test('touched Console activation files have zero em/en dashes, zero Wholesale Pass copy, and show live-only models + synced agent docs', async () => {
   const [snippetsSrc, keysSrc, agentDocsSrc, modelsSrc, helpersSrc] = await Promise.all([
     readFile(new URL('../console/keys-snippets.mjs', import.meta.url), 'utf8'),
     readFile(new URL('../console/views/keys.js', import.meta.url), 'utf8'),
@@ -209,8 +215,14 @@ test('touched Console activation files have zero em/en dashes, zero Wholesale Pa
 
   assert.match(keysSrc, /mountAgentSnippetsPanel/);
   assert.match(agentDocsSrc, /mountAgentSnippetsPanel/);
-  assert.match(modelsSrc, /let catalogScope = 'live'/);
-  assert.match(modelsSrc, /All priced catalog/);
+  assert.match(modelsSrc, /buildLiveModelsList/);
+  assert.match(modelsSrc, /allowCatalogFallback:\s*false/);
+  assert.match(modelsSrc, /if \(modelsFetchErr\) throw modelsFetchErr;/);
+  assert.match(modelsSrc, /status !== 'off'/);
+  assert.match(modelsSrc, /data-retry-models/);
+  assert.doesNotMatch(modelsSrc, /All priced catalog/);
+  assert.doesNotMatch(modelsSrc, /data-scope=/);
+  assert.doesNotMatch(modelsSrc, /Full Catalog/);
 });
 
 test('first-call quickstart and key smoke test use a free Apple Silicon pool model', async () => {
