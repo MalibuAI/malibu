@@ -176,9 +176,8 @@ test('#317 97/2/1 agent cost strip computes dynamic live costs, excludes qwen-4-
   assert.ok(modelsHtml.includes('data-est-cache="97"'));
   assert.doesNotMatch(modelsHtml, /live Intel TDX cutover[^\n]*pending/i);
   assert.doesNotMatch(modelsHtml, /unpinned prefix calls bill at standard input rates/i);
-  assert.ok(modelsHtml.includes('On routed models, prefix-cache hits bill at the discounted cached rate automatically.'));
-  assert.ok(modelsHtml.includes('X-MacProvider-Conversation'));
-  assert.ok(modelsHtml.includes('https://malibu.tech/docs/guides/sticky-conversations'));
+  assert.ok(modelsHtml.includes('/docs/guides/sticky-conversations'));
+  assert.ok(modelsHtml.includes('/docs/network/router-and-tee'));
 
   const popularHtml = renderPopularModelsBar(catalog);
   for (const [slug, label, pct, logo] of [

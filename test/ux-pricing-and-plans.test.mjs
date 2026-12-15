@@ -367,7 +367,12 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   assert.match(modelsHtml, /<h1>Models &amp; pricing\.<\/h1>/);
   assert.match(modelsHtml, /data-live-popular-models/);
   assert.match(modelsHtml, /class="pricing-tier-card pricing-tier-card--featured">[\s\S]*?Malibu Plans/);
-  assert.match(modelsHtml, /Card \(Stripe\)/);
+  assert.match(modelsHtml, /Save on every request[\s\S]*Start for free[\s\S]*Pay less for repeated prompts[\s\S]*More control over your AI/);
+  assert.match(modelsHtml, /href="\/docs\/guides\/pricing-comparison"/);
+  assert.match(modelsHtml, /href="\/docs\/guides\/sticky-conversations"/);
+  assert.match(modelsHtml, /href="\/docs\/network\/router-and-tee"/);
+  assert.match(modelsHtml, /href="\/trust\/"/);
+  assert.match(modelsHtml, /href="\/privacy\/"/);
   assert.doesNotMatch(modelsHtml, /payg-tier-rails|data-live-only-toggle|Routable now|data-models-view|data-live-model-cards|models-results-row|Local Mac App &amp; Node|Download Malibu for Mac|Smallest Mac memory/);
 
   // Header column counts on / and /models/ match emitted renderHomeModelRows / renderPricingTable row cells.
