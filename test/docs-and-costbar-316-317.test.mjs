@@ -170,6 +170,7 @@ test('#317 97/2/1 agent cost strip computes dynamic live costs, excludes qwen-4-
   );
 
   const modelsHtml = readFileSync(resolve(ROOT, 'models/index.html'), 'utf8');
+  assert.ok(modelsHtml.includes('id="cost-estimator"'), 'models/index.html must define #cost-estimator anchor');
   assert.ok(modelsHtml.includes('data-live-agent-cost-bar'));
   assert.ok(modelsHtml.includes('data-est-cache="97"'));
   assert.doesNotMatch(modelsHtml, /live Intel TDX cutover[^\n]*pending/i);
@@ -177,6 +178,9 @@ test('#317 97/2/1 agent cost strip computes dynamic live costs, excludes qwen-4-
   assert.ok(modelsHtml.includes('On routed models, prefix-cache hits bill at the discounted cached rate automatically.'));
   assert.ok(modelsHtml.includes('X-MacProvider-Conversation'));
   assert.ok(modelsHtml.includes('https://malibu.tech/docs/guides/sticky-conversations'));
+
+  const stylesCss = readFileSync(resolve(ROOT, 'src/styles.css'), 'utf8');
+  assert.ok(stylesCss.includes('.agent-cost-strip:empty { display: none; }'));
 
   const trustPath = resolve(ROOT, 'trust/index.html');
   assert.equal(existsSync(trustPath), true, 'Missing trust/index.html route');
@@ -219,5 +223,12 @@ test('#317 97/2/1 agent cost strip computes dynamic live costs, excludes qwen-4-
   const kiloDoc = readFileSync(resolve(ROOT, 'docs/integrations/kilo-code.mdx'), 'utf8');
   assert.doesNotMatch(kiloDoc, /"openAiApiKey":\s*"\$MALIBU_API_KEY"/);
 
-  assert.ok(JSON.stringify(snap.rateCard).includes('gpt-6.2-astra'), 'rateCard snapshot must include gpt-6.2-astra');
+  const codexDoc = readFileSync(resolve(ROOT, 'docs/integrations/codex-cli.mdx'), 'utf8');
+  assert.doesNotMatch(codexDoc, /Covered by Starter Plan/i);
+  const openCodeDoc = readFileSync(resolve(ROOT, 'docs/integrations/opencode.mdx'), 'utf8');
+  assert.doesNotMatch(openCodeDoc, /no 5-hour or weekly caps/i);
+
+  const snapStr = JSON.stringify(snap);
+  assert.ok(snapStr.includes('gpt-6.2-astra'), 'snapshot must include gpt-6.2-astra');
+  assert.ok(snapStr.includes('kimi-k3.1-pro-uncensored'), 'snapshot must include kimi-k3.1-pro-uncensored');
 });

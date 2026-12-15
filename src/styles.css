@@ -7261,6 +7261,7 @@ body.page-has-atmosphere > footer {
 
 /* What 1M coding-agent tokens cost (97/2/1 strip on /models/) */
 .agent-cost-strip { margin-top: 24px; padding: 20px; border-radius: 20px; border: 1px solid rgba(250, 251, 255, 0.14); background: rgba(12, 58, 69, 0.62); }
+.agent-cost-strip:empty { display: none; }
 .agent-cost-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 20px; margin-bottom: 14px; }
 .agent-cost-lead { margin: 4px 0 0; font-size: 13.5px; line-height: 1.45; color: rgba(250, 251, 255, 0.78); }
 .agent-cost-lead a, .agent-cost-plans-link { color: #FFC629; font-weight: 600; text-decoration: none; border-bottom: 1px solid rgba(255, 198, 41, 0.35); }
