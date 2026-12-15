@@ -516,6 +516,11 @@ export function parseUnlimitedPlanSummary(planData, catalog = null, nowMs = Date
   const rawModel = String(raw.model || UNLIMITED_PLAN.model).trim();
   const model = rawModel.replace(/^deepseek\//i, '') || UNLIMITED_PLAN.model;
   const durationDays = Math.max(1, Math.floor(Number(cat.duration_days ?? UNLIMITED_PLAN.durationDays) || UNLIMITED_PLAN.durationDays));
+  const promptTokens = Math.max(0, Number(raw.prompt_tokens ?? 0) || 0);
+  const cachedPromptTokens = Math.min(promptTokens, Math.max(0, Number(raw.cached_prompt_tokens ?? 0) || 0));
+  const completionTokens = Math.max(0, Number(raw.completion_tokens ?? 0) || 0);
+  const totalTokens = promptTokens + completionTokens;
+  const cacheHitPct = promptTokens > 0 ? Math.min(100, Math.round((cachedPromptTokens / promptTokens) * 100)) : 0;
 
   return {
     active,
@@ -532,9 +537,11 @@ export function parseUnlimitedPlanSummary(planData, catalog = null, nowMs = Date
     renewableFromDate: formatDate(renewableFromRaw),
     isInRenewalWindow,
     requests: Math.max(0, Number(raw.requests ?? 0) || 0),
-    promptTokens: Math.max(0, Number(raw.prompt_tokens ?? 0) || 0),
-    cachedPromptTokens: Math.max(0, Number(raw.cached_prompt_tokens ?? 0) || 0),
-    completionTokens: Math.max(0, Number(raw.completion_tokens ?? 0) || 0),
+    promptTokens,
+    cachedPromptTokens,
+    completionTokens,
+    totalTokens,
+    cacheHitPct,
     fairUseUnits,
     fairUseLimit,
     fairUsePct,
