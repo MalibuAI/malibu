@@ -103,7 +103,7 @@ function collectDocsRoutes(docsDir) {
       const html = readFileSync(full, 'utf8');
       if (/http-equiv="refresh"|name="robots"\s+content="noindex/i.test(html)) continue;
       const rel = relative(docsDir, dirname(full)).replace(/\\/g, '/');
-      if (rel === '404' || rel.startsWith('_')) continue;
+      if (!rel || rel === 'guides/index' || rel === '404' || rel.startsWith('_')) continue;
       htmlFilesSeen++;
       const candidateUrl = rel ? `${SITE}/docs/${rel}` : `${SITE}/docs`;
       const canonicalHref = extractCanonicalHref(html);

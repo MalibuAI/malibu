@@ -47,7 +47,7 @@ test('buildSitemapSets skips non-canonical docs aliases and preserves canonical 
 
     writeFileSync(
       join(tmpDist, 'docs', 'index.html'),
-      '<html><head><link rel="canonical" href="https://malibu.tech/docs/getting-started/introduction"></head></html>',
+      '<html><head><link rel="canonical" href="https://malibu.tech/docs"></head></html>',
     );
     writeFileSync(
       join(tmpDist, 'docs', 'getting-started', 'introduction', 'index.html'),

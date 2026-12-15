@@ -102,6 +102,7 @@ async function submitBatch(urls, batchIndex) {
 }
 
 async function main() {
+  // Run post-deploy when using --from-sitemap so IndexNow receives the newly published sitemap URLs.
   const fromSitemap = process.argv.includes('--from-sitemap');
   const urls = fromSitemap ? await fetchSitemapUrls() : DEFAULT_PRIORITY_PATHS;
   const BATCH_SIZE = 10000;
