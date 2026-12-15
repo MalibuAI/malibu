@@ -205,9 +205,11 @@ export function mediaModelsAuthHeaders(key) {
 }
 
 /**
- * Builds the Console Models live list strictly from GET /v1/models
- * (only callable models, never emitting offline catalog rows),
- * enriched with pricing and pool metadata from the priced catalog.
+ * Builds the Console Models live list from GET /v1/models (only callable
+ * models, never emitting offline catalog rows), enriched with pricing and
+ * pool metadata from the priced catalog. Pass allowCatalogFallback: false
+ * to return [] instead of falling back to non-offline priced items when
+ * GET /v1/models is empty or missing.
  */
 export function buildLiveModelsList({
   modelsResp,
@@ -215,13 +217,15 @@ export function buildLiveModelsList({
   canonicalize = (s) => s,
   modelDisplayName = (s) => s,
   lookupPrice = null,
+  allowCatalogFallback = true,
 } = {}) {
+  const fallbackLive = () => (Array.isArray(enrichedPricedItems) ? enrichedPricedItems : []).filter((it) => it.status !== 'off');
   const sourceArray = Array.isArray(modelsResp)
     ? modelsResp
     : (Array.isArray(modelsResp?.data) ? modelsResp.data : []);
   const rawList = sourceArray.filter((entry) => entry && typeof entry === 'object' && String(entry.id || '').trim() && !isMediaModelEntry(entry));
   if (!rawList.length) {
-    return [];
+    return allowCatalogFallback ? fallbackLive() : [];
   }
 
   const pricedByKey = new Map();

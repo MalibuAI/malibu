@@ -222,7 +222,10 @@ export function mount(root, { navigate, esc, toast }) {
       ]);
       if (disposed) return;
       if (modelsFetchErr) throw modelsFetchErr;
-      if (!Array.isArray(modelsResp?.data)) {
+      const rawLiveModels = Array.isArray(modelsResp)
+        ? modelsResp
+        : (Array.isArray(modelsResp?.data) ? modelsResp.data : null);
+      if (!rawLiveModels) {
         throw new Error('Could not load live models.');
       }
       const addVisionId = (id) => {
@@ -233,7 +236,7 @@ export function mount(root, { navigate, esc, toast }) {
         if (canon) visionIds.add(canon);
       };
       visionIds.clear();
-      for (const m of (Array.isArray(modelsResp?.data) ? modelsResp.data : [])) {
+      for (const m of rawLiveModels) {
         if (m?.capabilities?.vision === true && m.id) addVisionId(m.id);
       }
       for (const m of (Array.isArray(status?.models) ? status.models : [])) {
@@ -261,6 +264,7 @@ export function mount(root, { navigate, esc, toast }) {
         enrichedPricedItems: items,
         canonicalize: canonicalCatalogId,
         modelDisplayName,
+        allowCatalogFallback: false,
         lookupPrice: (entry) => {
           const candidates = [entry.id, ...(Array.isArray(entry.aliases) ? entry.aliases : [])]
             .map((c) => (c == null ? '' : String(c).trim()))
