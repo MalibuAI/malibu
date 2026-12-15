@@ -3,7 +3,7 @@ export const PLANS_BANNER_STARTER_HREF = '/console/balance/?plan=starter';
 export const PLANS_BANNER_BUILDER_HREF = '/console/balance/?plan=builder';
 export const PLANS_BANNER_PLANS_HREF = '/plans/';
 export const PLANS_BANNER_COPY =
-  '80+ uncensored and coding models including GLM 5.3 Flash Uncensored and DeepSeek V4.1 Flash. Deposit $9 or $19, keep 100% as non-expiring credits.';
+  'Uncensored, frontier, and coding models including GLM 5.3 Flash Uncensored and DeepSeek V4.1 Flash. Deposit $9 or $19, keep 100% as non-expiring credits.';
 export const PLANS_BANNER_STARTER_CTA_LABEL = 'Starter Plan ($9)';
 export const PLANS_BANNER_CTA_LABEL = 'Builder Plan ($19) →';
 export const PLANS_BANNER_SECONDARY_LABEL = 'See plans';

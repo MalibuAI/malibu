@@ -221,7 +221,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         <div class="what-you-get-grid" aria-label="What you get on Malibu">
           <div class="what-you-get-card">
             <div class="lbl">Up to 95% cheaper tokens</div>
-            <div class="val">80+ models</div>
+            <div class="val">All live models</div>
             <div class="hint">DeepSeek V4.1 Flash, Claude, GPT, and Gemini below official API rates.</div>
             <button type="button" class="linkish" data-go="models">Compare model discounts →</button>
           </div>
