@@ -172,6 +172,47 @@ export function parseRateCard(rc) {
   return out;
 }
 
+// GET /v1/models lists each model's id plus its aliases. Map every name
+// (lowercased) to the whole group, so a seller listing such as
+// "google/gemini-4-neon" can find the rate card row "gemini-4-neon".
+export function buildModelAliasMap(modelsPayload) {
+  const map = new Map();
+  const rows = Array.isArray(modelsPayload?.data) ? modelsPayload.data : [];
+  for (const m of rows) {
+    if (!m || typeof m.id !== 'string' || !m.id) continue;
+    const names = [m.id, ...(Array.isArray(m.aliases) ? m.aliases : [])]
+      .filter((n) => typeof n === 'string' && n)
+      .map((n) => n.toLowerCase());
+    const group = [...new Set(names)];
+    for (const n of group) {
+      const prev = map.get(n);
+      map.set(n, prev ? [...new Set([...prev, ...group])] : group);
+    }
+  }
+  return map;
+}
+
+// The rate card row for a seller model id, or null. Tries, in order: the id
+// itself, its /v1/models aliases, then the id without its vendor prefix
+// (everything after the first "/") and that name's aliases.
+export function resolveModelRate(modelId, byModel, aliasMap) {
+  const rows = byModel || {};
+  const id = String(modelId || '').trim().toLowerCase();
+  if (!id) return null;
+  const lookup = (name) => {
+    if (Object.prototype.hasOwnProperty.call(rows, name)) return rows[name];
+    for (const alias of aliasMap?.get?.(name) || []) {
+      if (Object.prototype.hasOwnProperty.call(rows, alias)) return rows[alias];
+    }
+    return null;
+  };
+  const direct = lookup(id);
+  if (direct) return direct;
+  const slash = id.indexOf('/');
+  if (slash > 0 && slash < id.length - 1) return lookup(id.slice(slash + 1));
+  return null;
+}
+
 // Exact USDC per 1M in/out tokens for a row and mode; null if unpriced.
 export function sellerRates(rate, mode, sharePct) {
   if (!rate || !(rate.buyerInPerM > 0 || rate.buyerOutPerM > 0)) return null;

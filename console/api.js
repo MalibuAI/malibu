@@ -21,9 +21,11 @@ import {
   readStoredReferral,
 } from '../src/referral-attribution.mjs';
 import { mediaModelsAuthHeaders } from './catalog-helpers.mjs';
+import { createSharedFetch } from './shared-fetch.mjs';
 
 const BASE = '/api/mp';
-const RATE_CARD_URL = '/v1/rate-card';
+const RATE_CARD_URL = `${BASE}/v1/rate-card`;
+const sharedFetch = createSharedFetch();
 const KEY_STORAGE = 'malibu.mp.key';
 const DEMO_STORAGE = 'malibu.demo.token';
 const THREADS_STORAGE = 'malibu.threads';
@@ -80,17 +82,29 @@ export function loadDemoToken() {
   try { return sessionStorage.getItem(DEMO_STORAGE) || ''; } catch { return ''; }
 }
 
+export const SESSION_CHANGED_EVENT = 'malibu:session-changed';
+
+// The header chip and sidebar read authMode() when they paint. A demo session
+// is usually created after that first paint, so tell them to repaint.
+function announceSessionChange() {
+  try { window.dispatchEvent(new CustomEvent(SESSION_CHANGED_EVENT, { detail: { mode: authMode() } })); } catch { /* no window */ }
+}
+
 export function saveDemoToken(token) {
+  let ok = false;
   try {
     if (token) {
       sessionStorage.setItem(DEMO_STORAGE, token);
-      return sessionStorage.getItem(DEMO_STORAGE) === token;
+      ok = sessionStorage.getItem(DEMO_STORAGE) === token;
+    } else {
+      sessionStorage.removeItem(DEMO_STORAGE);
+      ok = !sessionStorage.getItem(DEMO_STORAGE);
     }
-    sessionStorage.removeItem(DEMO_STORAGE);
-    return !sessionStorage.getItem(DEMO_STORAGE);
   } catch {
     return false;
   }
+  announceSessionChange();
+  return ok;
 }
 
 export function authMode() {
@@ -152,12 +166,17 @@ export async function listMediaModels() {
 }
 
 export async function listModels() {
-  const r = await fetch(`${BASE}/v1/models`, {
-    headers: { Accept: 'application/json', ...authHeaders() },
+  // A demo session that is still being created would make this call go out
+  // without a token and then again with one; wait for it instead.
+  if (!loadKey() && !loadDemoToken() && demoMintPromise) await demoMintPromise.catch(() => null);
+  const headers = { Accept: 'application/json', ...authHeaders() };
+  const authKey = headers.Authorization || headers['X-Demo-Token'] || 'anonymous';
+  return sharedFetch(`models ${authKey}`, async () => {
+    const r = await fetch(`${BASE}/v1/models`, { headers });
+    const j = await readJSON(r);
+    if (!r.ok) throwGatewayError(r, j, 'Could not load models.');
+    return j;
   });
-  const j = await readJSON(r);
-  if (!r.ok) throwGatewayError(r, j, 'Could not load models.');
-  return j;
 }
 
 /**
@@ -535,9 +554,11 @@ export async function syncStoredReferralIfNeeded() {
 }
 
 export async function getRateCard() {
-  const r = await fetch(RATE_CARD_URL, { headers: { Accept: 'application/json' } });
-  if (!r.ok) throw new Error(`rate-card ${r.status}`);
-  return r.json();
+  return sharedFetch('rate-card', async () => {
+    const r = await fetch(RATE_CARD_URL, { headers: { Accept: 'application/json' } });
+    if (!r.ok) throw new Error(`rate-card ${r.status}`);
+    return r.json();
+  });
 }
 
 export async function exchangeHandoff(handoff) {
