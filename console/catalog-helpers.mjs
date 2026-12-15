@@ -216,13 +216,12 @@ export function buildLiveModelsList({
   modelDisplayName = (s) => s,
   lookupPrice = null,
 } = {}) {
-  const fallbackLive = () => (Array.isArray(enrichedPricedItems) ? enrichedPricedItems : []).filter((it) => it.status !== 'off');
   const sourceArray = Array.isArray(modelsResp)
     ? modelsResp
     : (Array.isArray(modelsResp?.data) ? modelsResp.data : []);
   const rawList = sourceArray.filter((entry) => entry && typeof entry === 'object' && String(entry.id || '').trim() && !isMediaModelEntry(entry));
   if (!rawList.length) {
-    return fallbackLive();
+    return [];
   }
 
   const pricedByKey = new Map();

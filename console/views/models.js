@@ -221,6 +221,10 @@ export function mount(root, { navigate, esc, toast }) {
         }),
       ]);
       if (disposed) return;
+      if (modelsFetchErr) throw modelsFetchErr;
+      if (!Array.isArray(modelsResp?.data)) {
+        throw new Error('Could not load live models.');
+      }
       const addVisionId = (id) => {
         const raw = String(id || '').trim().toLowerCase();
         if (!raw) return;
@@ -268,9 +272,6 @@ export function mount(root, { navigate, esc, toast }) {
           return null;
         },
       }).filter((item) => item && item.status !== 'off');
-      if (modelsFetchErr && !liveItems.length) {
-        throw modelsFetchErr;
-      }
       loaded = true;
       draw();
     } catch (e) {
