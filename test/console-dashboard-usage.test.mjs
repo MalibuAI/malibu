@@ -219,6 +219,12 @@ test('dashboard.js mounts and renders signed-in Home view with populated recent_
   };
 
   const nowIso = '2026-12-11T11:30:00.000Z';
+  let mockBalance = {
+    balance_usd: 12.5,
+    currency: 'USDC',
+    deposit_rails: ['base_usdc', 'tron_trc20', 'stripe_card'],
+    stripe_card: { enabled: true },
+  };
   globalThis.fetch = async (url) => {
     const u = String(url);
     const json = (body) => ({
@@ -256,7 +262,7 @@ test('dashboard.js mounts and renders signed-in Home view with populated recent_
         ],
       });
     }
-    if (u.includes('/v1/balance')) return json({ balance_usd: 12.5, currency: 'USDC' });
+    if (u.includes('/v1/balance')) return json(mockBalance);
     if (u.includes('/v1/stake')) return json({ staked: false });
     if (u.includes('/v1/status')) return json({ pool: { total_providers: 4, ready: 4 }, models: ['glm-5.3-flash'] });
     if (u.includes('/v1/rate-card')) return json(RATE_CARD);
@@ -283,6 +289,26 @@ test('dashboard.js mounts and renders signed-in Home view with populated recent_
 
     assert.ok(root._content.innerHTML.includes('req_test_1'), 'expected rendered recent_requests table to include req_test_1');
     assert.ok(root._content.innerHTML.includes('<svg class="usage-svg"'), 'expected rendered Usage over time SVG chart');
+    assert.ok(root._content.innerHTML.includes('+ Add credits'), 'expected generic Add credits CTA');
+    assert.ok(root._content.innerHTML.includes('USDC (Base)'), 'expected USDC (Base) pill');
+    assert.ok(root._content.innerHTML.includes('USDT (Tron)'), 'expected live USDT (Tron) pill');
+    assert.ok(root._content.innerHTML.includes('Card (Stripe)'), 'expected live Card (Stripe) pill');
+    assert.equal(root._content.innerHTML.includes('Card · Planned'), false, 'must not render Card · Planned when Stripe is enabled');
+
+    // Verify fallback when deposit_rails omits tron_trc20 and stripe_card.
+    mockBalance = { balance_usd: 12.5, currency: 'USDC', deposit_rails: ['base_usdc'] };
+    root._content.innerHTML = '';
+    root.dispatch('click', {
+      target: { closest: (sel) => (sel === '[data-period]' ? { dataset: { period: '7d' } } : null) },
+      preventDefault: () => {},
+    });
+    for (let i = 0; i < 40; i++) {
+      if (root._content.innerHTML.includes('USDC (Base)')) break;
+      await new Promise((r) => setTimeout(r, 15));
+    }
+    assert.ok(root._content.innerHTML.includes('USDC (Base)'), 'expected USDC (Base) pill on fallback');
+    assert.equal(root._content.innerHTML.includes('USDT (Tron)'), false, 'must omit USDT (Tron) pill when disabled');
+    assert.ok(root._content.innerHTML.includes('Card · Soon'), 'expected Card · Soon fallback when Stripe is disabled');
 
     // Exercise downloadCsv() delegated click handler (which also calls reqTimestamp)
     root.dispatch('click', {

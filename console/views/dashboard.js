@@ -9,6 +9,7 @@ import { mountPlansBanner } from '../plans-banner.mjs';
 import { evaluateUpgradePromptState, renderUpgradePromptHtml } from './upgrade-prompt.mjs';
 import { modelDisplayName } from '../../j/network-routability.mjs';
 import { buildChartSeries, reqTimestamp } from './dashboard-helpers.mjs';
+import { isTronRailEnabled, getStripeCardMeta } from './balance-helpers.mjs';
 
 export const title = 'Home';
 
@@ -248,11 +249,11 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
           <h2>Payment methods</h2>
           <p class="hint" style="margin:0 0 8px;">Eligible accounts use free daily quota first; your credit balance covers overflow, prepaid-only wallets, and direct router billing.</p>
           <div class="pay-rails-strip">
-            <span class="pay-rail-pill live">● USDC on Base (x402) · Live</span>
-            <span class="pay-rail-pill soon">USDT on Tron (TRC-20) · Soon</span>
-            <span class="pay-rail-pill live">● Keyless Prepaid API · Live</span>
-            <span class="pay-rail-pill live">● Enterprise Postpaid USD · Live</span>
-            <span class="pay-rail-pill soon">Credit / Debit Card (Stripe) · Planned</span>
+            <span class="pay-rail-pill live">● USDC on Base (x402)</span>
+            <span class="pay-rail-pill live">● USDT on Tron (TRC-20)</span>
+            <span class="pay-rail-pill live">● Card (Stripe)</span>
+            <span class="pay-rail-pill live">● Keyless Prepaid API</span>
+            <span class="pay-rail-pill live">● Enterprise Postpaid USD</span>
           </div>
         </div>
         ${local.requests > 0 ? `
@@ -318,6 +319,8 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         : (Number.isFinite(creditBal) ? creditBal : null);
       const held = Number(balance?.held);
       const spent = Number(balance?.spent);
+      const tronLive = isTronRailEnabled(balance);
+      const stripeLive = getStripeCardMeta(balance).enabled;
       const stakeAllowance = stake?.daily_tokens_limit ?? stake?.allowance ?? stake?.daily_allowance ?? null;
       const upgradeState = evaluateUpgradePromptState({
         availableUsd: totalAvailUsd,
@@ -385,7 +388,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
                 <div class="balance-kv-val">${Number.isFinite(spent) ? esc(`$${spent.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`) : '—'}</div>
               </div>
             </div>
-            <button class="btn" type="button" data-go="balance" style="width:100%;justify-content:center;">+ Add USDC credits</button>
+            <button class="btn" type="button" data-go="balance" style="width:100%;justify-content:center;">+ Add credits</button>
 
             <div class="quota-well">
               <div class="quota-well-head">
@@ -396,16 +399,17 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
               <div class="bar-track" style="margin:8px 0 6px;"><div class="bar-fill ${pct >= 80 ? 'warn' : ''}" style="width:${pct.toFixed(1)}%"></div></div>
               <div class="hint" style="font-size:11.5px;margin:0;">${formatTokenCount(used + reserved)} of ${formatTokenCount(limit)} daily tokens · applies to eligible free-tier pool models.</div>
               ` : `
-              <div class="hint" style="font-size:11.5px;margin:6px 0 0;">Pay-as-you-go accounts bill strictly from your Base USDC / credit balance with zero daily free grant.</div>`}
+              <div class="hint" style="font-size:11.5px;margin:6px 0 0;">Pay-as-you-go accounts bill strictly from your credit balance with zero daily free grant.</div>`}
               ${stakeAllowance != null ? `<div class="hint" style="font-size:11.5px;margin:6px 0 0;color:#FFC629;">$MALIBU stake allowance: +${formatTokenCount(Number(stakeAllowance) || 0)}/day</div>` : ''}
             </div>
 
             ${upgradePromptHtml}
 
             <div class="pay-rails-strip">
-              <span class="pay-rail-pill live">● USDC Base x402</span>
+              <span class="pay-rail-pill live">● USDC (Base)</span>
+              ${tronLive ? '<span class="pay-rail-pill live">● USDT (Tron)</span>' : ''}
+              ${stripeLive ? '<span class="pay-rail-pill live">● Card (Stripe)</span>' : '<span class="pay-rail-pill soon">Card · Soon</span>'}
               <span class="pay-rail-pill live">● Enterprise USD</span>
-              <span class="pay-rail-pill soon">Card · Planned</span>
             </div>
           </div>
         </div>

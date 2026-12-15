@@ -12,7 +12,7 @@ export function mount(root, { navigate, esc, openSignIn, openAccount, onAuthChan
       <p class="sub">Account rate limits, daily Apple Silicon free quota, soft spend alerts, and Pay-As-You-Go headroom.</p>
       <div class="home-top-actions">
         <button class="btn ghost" type="button" data-go="settings">Spend Alert Settings</button>
-        <button class="btn" type="button" data-go="balance">+ Add USDC credits</button>
+        <button class="btn" type="button" data-go="balance">+ Add credits</button>
       </div>
     </div>
     <div data-content class="empty">Loading…</div>`;
