@@ -853,7 +853,7 @@ export function renderLlmsFullTxt(models, generatedAt = new Date().toISOString()
   ];
 
   const tableHeader = [
-    '| Name | Model ID | Type | Pool | Input / 1M | Output / 1M | Context | Page |',
+    '| Name | Model ID | Type | Pool | Input / Unit Price | Output / 1M | Context | Page |',
     '| --- | --- | --- | --- | ---: | ---: | ---: | --- |',
   ];
   const rowLines = active.map((m) => {
