@@ -648,8 +648,9 @@ export function mount(root, { toast }) {
     trackEvent('offer_created', { count });
     render();
     refreshLiveDashboard(); // loads the hold window shown on the next screen
+    const gen = sessionGen;
     autoJumpTimeout = setTimeout(() => {
-      if (destroyed) return;
+      if (destroyed || gen !== sessionGen) return;
       state.step = 6;
       render();
       celebrate();
@@ -677,6 +678,7 @@ export function mount(root, { toast }) {
     }
 
     const prov = currentProvider();
+    const gen = sessionGen;
     try {
       const res = await fetch(`${API_BASE}/discover`, {
         method: 'POST',
@@ -690,6 +692,7 @@ export function mount(root, { toast }) {
       });
       if (!res.ok) {
         const err = await readApiError(res, 'provider_probe_failed');
+        if (gen !== sessionGen || destroyed) return;
         ephemeralKey = '';
         if (isAuthErrorCode(err.code)) setAuthError(err.code, err.message);
         if (!state.signedIn) { render(); return; }
@@ -699,12 +702,14 @@ export function mount(root, { toast }) {
         return;
       }
       const data = await res.json();
+      if (gen !== sessionGen || destroyed) return;
       state.keyLast4 = data.key_last4 || '';
       state.discoveredModels = (data.models || []).filter((m) => m.check?.ok);
       state.selectedModels = pricedSelection(state.discoveredModels);
       state.discoverState = 'accepted';
       trackEvent('discover_passed', { provider_id: state.selectedProviderId });
     } catch {
+      if (gen !== sessionGen || destroyed) return;
       ephemeralKey = '';
       Object.assign(state, { discoverState: 'rejected', discoverErrorCode: 'network_error', discoverErrorMessage: errorMessage('network_error') });
     }
@@ -741,6 +746,7 @@ export function mount(root, { toast }) {
     }
 
     const prov = currentProvider();
+    const gen = sessionGen;
     try {
       const res = await fetch(`${API_BASE}/offers/bulk`, {
         method: 'POST',
@@ -759,6 +765,8 @@ export function mount(root, { toast }) {
       });
       let data = null;
       try { data = await res.json(); } catch { /* non-JSON body */ }
+      // A reply for a session that has since ended never lands on the next one.
+      if (gen !== sessionGen || destroyed) return;
       // On failure the key stays in memory so Try again can resend it; it is
       // cleared on success, on Change key, and when the view unmounts.
       if (!res.ok || !(data?.offers?.length > 0)) {
@@ -768,7 +776,9 @@ export function mount(root, { toast }) {
         state.liveCheckErrorCode = code;
         state.liveCheckError = errorMessage(code, fail?.message || data?.error?.message, 'Offer verification failed.');
         if (isAuthErrorCode(code)) setAuthError(code, state.liveCheckError);
+        if (gen !== sessionGen) { render(); return; }
         if (code === 'payout_address_mismatch' || code === 'payout_wallet_locked') await reloadBoundPayoutAddress();
+        if (gen !== sessionGen || destroyed) return;
         if (code === 'seller_payout_wallet_required') state.payoutLocked = false;
         render();
         return;
@@ -778,6 +788,7 @@ export function mount(root, { toast }) {
       state.liveCheckResults = data.offers.map((o) => ({ model: o.model, status: 'live', latency_ms: 0 }));
       goLiveSucceeded(data.offers.length);
     } catch {
+      if (gen !== sessionGen || destroyed) return;
       Object.assign(state, { liveCheckState: 'failed', liveCheckErrorCode: 'network_error', liveCheckError: errorMessage('network_error') });
       render();
     }
@@ -1062,6 +1073,7 @@ export function mount(root, { toast }) {
       celebrate();
       return;
     }
+    const gen = sessionGen;
     try {
       const res = await fetch(`${API_BASE}/payouts/withdraw`, {
         method: 'POST',
@@ -1070,6 +1082,7 @@ export function mount(root, { toast }) {
       });
       if (!res.ok) {
         const err = await readApiError(res, 'withdraw_failed');
+        if (gen !== sessionGen || destroyed) return;
         if (res.status === 503 || isNotOpenYet(0, err.code)) {
           Object.assign(state, { payoutsNotOpen: true, withdrawStatus: '' });
         } else if (err.code === 'seller_frozen') {
@@ -1086,6 +1099,7 @@ export function mount(root, { toast }) {
       }
       let data = {};
       try { data = await res.json(); } catch { /* empty body */ }
+      if (gen !== sessionGen || destroyed) return;
       state.withdrawStatus = data.tx_hash
         ? `Payout sent on Base (${shortAddr(data.tx_hash)}).`
         : 'Payout queued. It appears under Recent payouts with a Basescan link once it is sent.';
@@ -2030,9 +2044,10 @@ POST https://api.malibu.tech/v1/seller/auth/keys
 
     state.offerBusyId = offerId;
     render();
+    const gen = sessionGen;
     const result = await performOfferAction({ fetchFn: (...args) => fetch(...args), apiBase: API_BASE, headers: authHeaders(), action, offer });
     state.offerBusyId = '';
-    if (destroyed) return;
+    if (destroyed || gen !== sessionGen) return;
     if (!result.ok) {
       state.offerActionError = { offerId, code: result.code, message: result.message };
       if (isAuthErrorCode(result.code)) setAuthError(result.code, result.message);

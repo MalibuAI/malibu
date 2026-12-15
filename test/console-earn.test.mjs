@@ -1036,3 +1036,19 @@ test('an unknown hold is not shown as no hold', () => {
   assert.equal(sellerAccountStatus({ track: 'open', hold_window_hours: '' }).holdHours, null);
   assert.equal(sellerAccountStatus({ track: 'partner', hold_window_hours: 0 }).holdHours, 0);
 });
+
+test('go-live, key check, withdraw and offer replies are dropped after the session ends', async () => {
+  const js = await read('console/views/earn.js');
+  const slice = (a, b) => js.slice(js.indexOf(a), js.indexOf(b));
+  const live = slice('async function runLiveCheckAndCreateOffers()', '// --- First payout-wallet bind');
+  assert.match(live, /const gen = sessionGen;/);
+  assert.ok(live.indexOf('if (gen !== sessionGen || destroyed) return;') < live.indexOf('state.liveCheckState = \'failed\';'));
+  assert.ok(live.indexOf('if (gen !== sessionGen || destroyed) return;') < live.indexOf('state.offers = data.offers;'));
+  const jump = slice('function goLiveSucceeded(count)', 'async function runDiscover(');
+  assert.match(jump, /if \(destroyed \|\| gen !== sessionGen\) return;/);
+  const disc = slice('async function runDiscover(', 'async function runLiveCheckAndCreateOffers()');
+  assert.equal((disc.match(/gen !== sessionGen/g) || []).length, 3);
+  const wd = slice('async function sendWithdraw()', 'function renderStep');
+  assert.equal((wd.match(/if \(gen !== sessionGen \|\| destroyed\) return;/g) || []).length, 2);
+  assert.match(js, /if \(destroyed \|\| gen !== sessionGen\) return;\n\s*if \(!result\.ok\) \{/);
+});
