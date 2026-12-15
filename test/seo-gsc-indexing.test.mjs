@@ -319,6 +319,7 @@ test('trust and verify pages both omit section-grain for strict img-src CSP and 
   assert.match(wf, /contents:\s*read/);
   assert.match(wf, /deployments:\s*read/);
   assert.match(wf, /environment=Production/);
+  assert.match(wf, /should_submit == 'true'/);
   assert.match(wf, /node scripts\/submit-indexnow\.mjs --from-sitemap/);
 
   await assert.rejects(

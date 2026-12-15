@@ -171,10 +171,14 @@ function collectMediaPriceRows(item) {
   return rows;
 }
 
+function mediaPriceLabel(item) {
+  return item?.mediaPrice ? mediaPriceText(item.mediaPrice) : 'published in Console when live';
+}
+
 function buildMediaFaqs(item) {
   const caps = item.mediaCaps || {};
   const isVideo = item.modality === 'video';
-  const priceLabel = mediaPriceText(item.mediaPrice);
+  const priceLabel = mediaPriceLabel(item);
   const sizes = Array.isArray(caps.sizes) && caps.sizes.length ? caps.sizes.join(', ') : (isVideo ? '1280x720' : '1024x1024');
   const rows = collectMediaPriceRows(item);
   const priceBreakdown = rows.length
@@ -261,7 +265,7 @@ export function buildModelFaqs(item) {
 function buildDescription(item) {
   if (item?.mediaStudio) {
     const isVideo = item.modality === 'video';
-    const priceLabel = mediaPriceText(item.mediaPrice);
+    const priceLabel = mediaPriceLabel(item);
     const sizes = Array.isArray(item.mediaCaps?.sizes) && item.mediaCaps.sizes.length
       ? item.mediaCaps.sizes.join(', ')
       : '';
