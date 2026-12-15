@@ -78,7 +78,7 @@ module.exports = async function handler(req, res) {
 
   if (req.method === 'GET') {
     try {
-      const { loadLiveHostCatalog } = await import('../j/host-compatibility.mjs');
+      const { loadLiveHostCatalog } = await import('./_host-catalog-loader.mjs');
       const liveBundle = await loadLiveHostCatalog({ timeoutMs: 2500 });
       sendJSON(200, liveBundle, 'public, s-maxage=300, stale-while-revalidate=600');
     } catch {
@@ -94,11 +94,13 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const {
-      enrichCompatibilityWithCanIRunSpeeds,
-      evaluateHostCompatibility,
-      loadLiveHostCatalog,
-    } = await import('../j/host-compatibility.mjs');
+    const [
+      { enrichCompatibilityWithCanIRunSpeeds, evaluateHostCompatibility },
+      { loadLiveHostCatalog },
+    ] = await Promise.all([
+      import('../j/host-compatibility.mjs'),
+      import('./_host-catalog-loader.mjs'),
+    ]);
     const rawBody = await readBody(req);
     const { hardware } = parseBody(rawBody);
     const liveBundle = await loadLiveHostCatalog({ timeoutMs: 1800 }).catch(() => null);

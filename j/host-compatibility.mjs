@@ -3,16 +3,8 @@ import HOST_CATALOG_FALLBACK from './host-catalog-fallback.json' with { type: 'j
 const SAFETY_MARGIN_GB = 4;
 const TIER_ORDER = { C: 1, B: 2, A: 3, S: 4 };
 
-export const TRUSTED_AUTOTUNE_V4_PUBLIC_KEY_BASE64 = 'zTKDIdMmKKkO1Cgf5OdTzMOytVqW7U8SGsJ9XrzAltU=';
-export const TRUSTED_AUTOTUNE_SIGNER_KEY_ID = 'streamvc-autotune-static-v4';
-
-export const LIVE_CATALOG_CANDIDATES_URL = 'https://raw.githubusercontent.com/MalibuAI/malibu-core/main/catalog/static/autotune-candidates.json';
-export const LIVE_CATALOG_SIG_URL = 'https://raw.githubusercontent.com/MalibuAI/malibu-core/main/catalog/static/autotune-candidates.json.sig';
-export const LIVE_CATALOG_RELEASE_URL = 'https://raw.githubusercontent.com/MalibuAI/malibu-core/main/catalog/autotune/release.json';
-export const LIVE_RATE_CARD_URL = 'https://api.malibu.tech/v1/rate-card';
-export const LIVE_ROUTABILITY_URL = 'https://api.malibu.tech/v1/stats/routability';
-
 export const RATE_CARD_KEY_ALIASES = Object.freeze({
+  'mlx-community/qwen2-vl-2b-instruct-4bit': 'qwen2-vl-2b-instruct',
   'nvidia/nemotron-3-nano-30b-a3b': 'nemotron-3-nano-30b-a3b',
   'qwen/qwen3-30b-a3b-instruct-2507': 'qwen3-30b-a3b-instruct-2507',
   'qwen/qwen3.5-27b': 'qwen3.5-27b',
@@ -125,69 +117,6 @@ const CANIRUN_SPEED_HINTS = Object.freeze([
   { rowKey: 'qwen3-coder-30b-a3b-instruct', chip: 'Apple M4 Max', ramGb: 128, tgTps: 223, observedAt: '2026-08-21' },
 ]);
 
-const ED25519_SPKI_PREFIX = new Uint8Array([0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00]);
-
-function base64ToBytes(b64) {
-  if (typeof Buffer !== 'undefined') {
-    return new Uint8Array(Buffer.from(b64, 'base64'));
-  }
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
-function bytesToHex(bytes) {
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-export async function verifyCatalogSignatureAndDigest(
-  rawTextOrBytes,
-  sigJson,
-  releaseJson,
-  { publicKeyBase64 = TRUSTED_AUTOTUNE_V4_PUBLIC_KEY_BASE64, expectedKeyId = TRUSTED_AUTOTUNE_SIGNER_KEY_ID } = {},
-) {
-  const subtle = globalThis.crypto?.subtle;
-  if (!subtle) return { ok: false, reason: 'webcrypto_unavailable' };
-  const payloadBytes = typeof rawTextOrBytes === 'string'
-    ? new TextEncoder().encode(rawTextOrBytes)
-    : rawTextOrBytes;
-  if (!(payloadBytes instanceof Uint8Array) || payloadBytes.byteLength === 0) {
-    return { ok: false, reason: 'empty_payload' };
-  }
-
-  const expectedDigest = releaseJson?.feeds?.['autotune-candidates.json']?.sha256;
-  if (typeof expectedDigest !== 'string' || !/^[0-9a-f]{64}$/i.test(expectedDigest)) {
-    return { ok: false, reason: 'missing_release_digest' };
-  }
-  const actualDigest = bytesToHex(new Uint8Array(await subtle.digest('SHA-256', payloadBytes)));
-  if (actualDigest.toLowerCase() !== expectedDigest.toLowerCase()) {
-    return { ok: false, reason: 'digest_mismatch', actualDigest };
-  }
-
-  if (!sigJson || typeof sigJson !== 'object' || sigJson.alg !== 'ed25519' || typeof sigJson.signature !== 'string') {
-    return { ok: false, reason: 'invalid_signature_envelope' };
-  }
-  const releaseKeyId = releaseJson?.feeds?.['autotune-candidates.json']?.signer_key_id;
-  if (sigJson.key_id !== expectedKeyId || (releaseKeyId && releaseKeyId !== expectedKeyId)) {
-    return { ok: false, reason: 'untrusted_signer_key' };
-  }
-
-  try {
-    const rawPub = base64ToBytes(publicKeyBase64);
-    if (rawPub.byteLength !== 32) return { ok: false, reason: 'invalid_public_key' };
-    const spki = new Uint8Array(ED25519_SPKI_PREFIX.length + rawPub.length);
-    spki.set(ED25519_SPKI_PREFIX);
-    spki.set(rawPub, ED25519_SPKI_PREFIX.length);
-    const cryptoKey = await subtle.importKey('spki', spki, 'Ed25519', false, ['verify']);
-    const sigBytes = base64ToBytes(sigJson.signature);
-    const verified = await subtle.verify('Ed25519', cryptoKey, sigBytes, payloadBytes);
-    return verified ? { ok: true, sha256: actualDigest } : { ok: false, reason: 'signature_invalid' };
-  } catch {
-    return { ok: false, reason: 'signature_verify_error' };
-  }
-}
-
 function isUncensoredRow(key, modelId) {
   return /\b(uncensored|abliterated|venice)\b/i.test(String(key || ''))
     || /\b(uncensored|abliterated)\b/i.test(String(modelId || ''));
@@ -262,88 +191,27 @@ export function parseCatalogSnapshot(candidatesJson, releaseJson = null, { feedS
 
 export const HOST_CATALOG = parseCatalogSnapshot(HOST_CATALOG_FALLBACK, null, { feedSource: 'snapshot' });
 
-async function fetchWithTimeout(fetchImpl, url, accept, timeoutMs) {
-  if (typeof fetchImpl !== 'function') return null;
-  try {
-    return await fetchImpl(url, {
-      headers: { Accept: accept },
-      signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(timeoutMs) : undefined,
-    });
-  } catch {
-    return null;
-  }
-}
-
-async function fetchTextOrNull(fetchImpl, url, timeoutMs) {
-  const res = await fetchWithTimeout(fetchImpl, url, 'application/json, text/plain', timeoutMs);
-  if (!res?.ok) return null;
-  try {
-    return await res.text();
-  } catch {
-    return null;
-  }
-}
-
-async function fetchJsonOrNull(fetchImpl, url, timeoutMs) {
-  const res = await fetchWithTimeout(fetchImpl, url, 'application/json', timeoutMs);
-  if (!res?.ok) return null;
-  try {
-    return await res.json();
-  } catch {
-    return null;
-  }
-}
-
-export async function loadLiveHostCatalog({
-  fetchImpl = globalThis.fetch,
-  timeoutMs = 4500,
-  includeNetworkFeeds = true,
-} = {}) {
-  const [rawCandidates, sigJson, releaseJson, rateCard, routability] = await Promise.all([
-    fetchTextOrNull(fetchImpl, LIVE_CATALOG_CANDIDATES_URL, timeoutMs),
-    fetchJsonOrNull(fetchImpl, LIVE_CATALOG_SIG_URL, timeoutMs),
-    fetchJsonOrNull(fetchImpl, LIVE_CATALOG_RELEASE_URL, timeoutMs),
-    includeNetworkFeeds ? fetchJsonOrNull(fetchImpl, LIVE_RATE_CARD_URL, timeoutMs) : Promise.resolve(null),
-    includeNetworkFeeds ? fetchJsonOrNull(fetchImpl, LIVE_ROUTABILITY_URL, timeoutMs) : Promise.resolve(null),
-  ]);
-
-  let catalog = HOST_CATALOG;
-  let catalogSource = 'snapshot';
-  if (rawCandidates && sigJson && releaseJson) {
+export async function fetchLiveHostBundle({ fetchImpl = globalThis.fetch, timeoutMs = 4500 } = {}) {
+  if (typeof fetchImpl === 'function') {
     try {
-      const verified = await verifyCatalogSignatureAndDigest(rawCandidates, sigJson, releaseJson);
-      if (verified.ok) {
-        const parsedCandidates = JSON.parse(rawCandidates);
-        catalog = parseCatalogSnapshot(parsedCandidates, releaseJson, { feedSource: 'live' });
-        catalogSource = 'live';
+      const res = await fetchImpl('/api/host-compatibility', {
+        headers: { Accept: 'application/json' },
+        signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(timeoutMs) : undefined,
+      });
+      if (res?.ok) {
+        const bundle = await res.json().catch(() => null);
+        if (bundle?.catalog?.rows?.length) {
+          return {
+            catalog: bundle.catalog,
+            rateCard: bundle.rateCard || null,
+            routability: bundle.routability || null,
+            sources: bundle.sources || { catalog: 'live' },
+          };
+        }
       }
     } catch {
-      catalog = HOST_CATALOG;
-      catalogSource = 'snapshot';
+      // Fall through to checked-in catalog fallback.
     }
-  }
-
-  return {
-    catalog,
-    rateCard: rateCard && typeof rateCard === 'object' ? rateCard : null,
-    routability: routability && typeof routability === 'object' ? routability : null,
-    sources: {
-      catalog: catalogSource,
-      rateCard: rateCard ? 'live' : 'unavailable',
-      routability: routability ? 'live' : 'unavailable',
-    },
-  };
-}
-
-export async function fetchLiveHostBundle({ fetchImpl = globalThis.fetch, timeoutMs = 4500 } = {}) {
-  const bundle = await fetchJsonOrNull(fetchImpl, '/api/host-compatibility', timeoutMs);
-  if (bundle?.catalog?.rows?.length) {
-    return {
-      catalog: bundle.catalog,
-      rateCard: bundle.rateCard || null,
-      routability: bundle.routability || null,
-      sources: bundle.sources || { catalog: 'live' },
-    };
   }
   return {
     catalog: HOST_CATALOG,
@@ -475,8 +343,23 @@ function findCanIRunSpeedHint(row, hardware) {
 export function resolveRateUsd(rowKey, rateCard) {
   const rows = rateCard?.rows;
   if (!rows || typeof rows !== 'object') return null;
-  const alias = RATE_CARD_KEY_ALIASES[rowKey];
-  const raw = rows[rowKey] || (alias ? rows[alias] : null);
+  const normalizedKey = String(rowKey || '').trim().toLowerCase();
+  if (!normalizedKey || normalizedKey === 'default') return null;
+
+  const isTeeRequest = normalizedKey.endsWith('-tee');
+  const alias = Object.prototype.hasOwnProperty.call(RATE_CARD_KEY_ALIASES, rowKey)
+    ? RATE_CARD_KEY_ALIASES[rowKey]
+    : null;
+  const candidateKey = Object.prototype.hasOwnProperty.call(rows, rowKey)
+    ? rowKey
+    : (alias && Object.prototype.hasOwnProperty.call(rows, alias) ? alias : null);
+  if (!candidateKey) return null;
+
+  const normalizedCandidate = candidateKey.toLowerCase();
+  if (normalizedCandidate === 'default') return null;
+  if (!isTeeRequest && normalizedCandidate.endsWith('-tee')) return null;
+
+  const raw = rows[candidateKey];
   if (!raw || typeof raw !== 'object') return null;
   const usdPerMillionCredits = Number(rateCard.usd_per_million_credits);
   if (!Number.isFinite(usdPerMillionCredits) || usdPerMillionCredits <= 0) return null;
@@ -492,6 +375,12 @@ export function resolveRateUsd(rowKey, rateCard) {
 function resolveSupply(row, routability) {
   const models = Array.isArray(routability?.models) ? routability.models : null;
   if (!models) return null;
+  if (
+    models.length > 0
+    && !models.some((m) => (typeof m?.model_id === 'string' && m.model_id.trim()) || (typeof m?.id === 'string' && m.id.trim()))
+  ) {
+    return null;
+  }
   const targetId = String(row.modelId || '').toLowerCase();
   const targetKey = String(row.key || '').toLowerCase();
   const match = models.find((m) => {

@@ -12,14 +12,20 @@ import {
   evaluateHostCompatibility,
   fetchLiveHostBundle,
   HOST_CATALOG,
-  loadLiveHostCatalog,
   parseCatalogSnapshot,
   RATE_CARD_KEY_ALIASES,
   resolveRateUsd,
-  TRUSTED_AUTOTUNE_SIGNER_KEY_ID,
+} from '../j/host-compatibility.mjs';
+import {
+  LIVE_CATALOG_CANDIDATES_URL,
+  LIVE_CATALOG_RELEASE_URL,
+  LIVE_CATALOG_SIG_URL,
+  LIVE_RATE_CARD_URL,
+  LIVE_ROUTABILITY_URL,
+  loadLiveHostCatalog,
   TRUSTED_AUTOTUNE_V4_PUBLIC_KEY_BASE64,
   verifyCatalogSignatureAndDigest,
-} from '../j/host-compatibility.mjs';
+} from '../api/_host-catalog-loader.mjs';
 import { hostFitProfileText, hostFitSourceText, renderHostFitResults } from '../j/host-fit-render.mjs';
 import { transformLiveHtml } from '../scripts/prerender-live.mjs';
 
@@ -41,9 +47,15 @@ test('unsupported chip strings collapse to a finite Apple Silicon profile', () =
   assert.equal(result.hardware.meetsHostMinimumRam, true);
 });
 
-test('sanitized fallback catalog has zero internal terms and exposes clean row metadata', async () => {
-  const raw = await readFile(new URL('../j/host-catalog-fallback.json', import.meta.url), 'utf8');
-  assert.equal(/\b(MacProvider|OpenRouter|streamvc)\b/i.test(raw), false);
+test('sanitized fallback catalog and browser module contain zero internal terms or internal repo URLs', async () => {
+  const [fallbackRaw, browserModuleRaw, serverLoaderRaw] = await Promise.all([
+    readFile(new URL('../j/host-catalog-fallback.json', import.meta.url), 'utf8'),
+    readFile(new URL('../j/host-compatibility.mjs', import.meta.url), 'utf8'),
+    readFile(new URL('../api/_host-catalog-loader.mjs', import.meta.url), 'utf8'),
+  ]);
+  assert.equal(/\b(MacProvider|OpenRouter|streamvc)\b/i.test(fallbackRaw), false);
+  assert.equal(/streamvc|malibu-core|raw\.githubusercontent\.com/i.test(browserModuleRaw), false);
+  assert.equal(/streamvc/i.test(serverLoaderRaw), false);
 
   const result = evaluateHostCompatibility({ chip: 'Apple M3 Pro', ramGb: 36 });
   assert.equal(result.catalog.releaseId, HOST_CATALOG.releaseId);
@@ -80,12 +92,21 @@ test('verifyCatalogSignatureAndDigest and loadLiveHostCatalog enforce Ed25519 si
   });
   const sha256 = createHash('sha256').update(payload, 'utf8').digest('hex');
   const signature = sign(null, Buffer.from(payload, 'utf8'), privateKey).toString('base64');
-  const sigJson = { key_id: TRUSTED_AUTOTUNE_SIGNER_KEY_ID, alg: 'ed25519', signature };
-  const releaseJson = { feeds: { 'autotune-candidates.json': { sha256, signer_key_id: TRUSTED_AUTOTUNE_SIGNER_KEY_ID } } };
+  const sigJson = { key_id: 'autotune-test-signer-v4', alg: 'ed25519', signature };
+  const releaseJson = { feeds: { 'autotune-candidates.json': { sha256, signer_key_id: 'autotune-test-signer-v4' } } };
 
   const okRes = await verifyCatalogSignatureAndDigest(payload, sigJson, releaseJson, { publicKeyBase64: pubB64 });
   assert.equal(okRes.ok, true);
   assert.equal(okRes.sha256, sha256);
+
+  const mismatchedKeyId = await verifyCatalogSignatureAndDigest(
+    payload,
+    sigJson,
+    { feeds: { 'autotune-candidates.json': { sha256, signer_key_id: 'other-signer' } } },
+    { publicKeyBase64: pubB64 },
+  );
+  assert.equal(mismatchedKeyId.ok, false);
+  assert.equal(mismatchedKeyId.reason, 'untrusted_signer_key');
 
   const tampered = await verifyCatalogSignatureAndDigest(payload + ' ', sigJson, releaseJson, { publicKeyBase64: pubB64 });
   assert.equal(tampered.ok, false);
@@ -93,7 +114,7 @@ test('verifyCatalogSignatureAndDigest and loadLiveHostCatalog enforce Ed25519 si
   const wrongDigest = await verifyCatalogSignatureAndDigest(
     payload,
     sigJson,
-    { feeds: { 'autotune-candidates.json': { sha256: '0'.repeat(64), signer_key_id: TRUSTED_AUTOTUNE_SIGNER_KEY_ID } } },
+    { feeds: { 'autotune-candidates.json': { sha256: '0'.repeat(64), signer_key_id: 'autotune-test-signer-v4' } } },
     { publicKeyBase64: pubB64 },
   );
   assert.equal(wrongDigest.ok, false);
@@ -202,13 +223,20 @@ test('resolveRateUsd and evaluateHostCompatibility join exact and allowlisted ra
   const rateCard = {
     usd_per_million_credits: 1,
     rows: {
+      default: { prompt_rate_per_mtok: 13500, completion_rate_per_mtok: 27000 },
+      'qwen2-vl-2b-instruct': { prompt_rate_per_mtok: 40000, completion_rate_per_mtok: 120000 },
       'qwen3.6-35b-a3b': { prompt_rate_per_mtok: 120000, completion_rate_per_mtok: 480000 },
       'zai-org/glm-5.3-flash-uncensored': { prompt_rate_per_mtok: 18500, completion_rate_per_mtok: 88000 },
+      'deepseek/deepseek-v4.1-flash-uncensored-tee': { prompt_rate_per_mtok: 450000, completion_rate_per_mtok: 1790000 },
       'collision-test-leaf': { prompt_rate_per_mtok: 999000, completion_rate_per_mtok: 999000 },
     },
   };
   assert.equal(RATE_CARD_KEY_ALIASES['qwen/qwen3.6-35b-a3b'], 'qwen3.6-35b-a3b');
+  assert.equal(RATE_CARD_KEY_ALIASES['mlx-community/qwen2-vl-2b-instruct-4bit'], 'qwen2-vl-2b-instruct');
   assert.equal(resolveRateUsd('unknown-vendor/collision-test-leaf', rateCard), null);
+  assert.equal(resolveRateUsd('default', rateCard), null);
+  assert.equal(resolveRateUsd('deepseek/deepseek-v4.1-flash-uncensored', rateCard), null);
+  assert.deepEqual(resolveRateUsd('mlx-community/qwen2-vl-2b-instruct-4bit', rateCard), { prompt: 0.04, completion: 0.12 });
   assert.deepEqual(resolveRateUsd('zai-org/glm-5.3-flash-uncensored', rateCard), { prompt: 0.0185, completion: 0.088 });
 
   const result = evaluateHostCompatibility(
@@ -221,6 +249,7 @@ test('resolveRateUsd and evaluateHostCompatibility join exact and allowlisted ra
             model_id: 'mlx-community/Qwen3.6-35B-A3B-4bit',
             state: 'operational',
             routable_provider_count: 2,
+            serving_capable_provider_count: 2,
             provider_count: 2,
             slots_free: 4,
             slots_total: 8,
@@ -235,6 +264,15 @@ test('resolveRateUsd and evaluateHostCompatibility join exact and allowlisted ra
   assert.equal(top.rateUsd.completion, 0.48);
   assert.equal(top.supply.activeMacs, 2);
   assert.equal(top.supply.needsSupply, false);
+
+  const schemaMismatch = evaluateHostCompatibility(
+    { chip: 'Apple M5', ramGb: 32 },
+    {
+      rateCard,
+      routability: { models: [{ slug: 'unexpected-field-only' }] },
+    },
+  );
+  assert.equal(schemaMismatch.rows[0].supply, null);
 
   const html = renderHostFitResults(result);
   assert.match(html, /\$0\.12\/\$0\.48 per 1M/);
@@ -356,35 +394,69 @@ test('host preview does not expose internal tier or pseudo-speed targets and def
 
 test('host compatibility handler serves GET live bundle and accepts POST byte JSON bodies', async () => {
   const handler = require('../api/host-compatibility.js');
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    if (url === LIVE_RATE_CARD_URL) {
+      return {
+        ok: true,
+        async json() {
+          return {
+            usd_per_million_credits: 1,
+            rows: { 'qwen3.6-35b-a3b': { prompt_rate_per_mtok: 80000, completion_rate_per_mtok: 720000 } },
+          };
+        },
+      };
+    }
+    if (url === LIVE_ROUTABILITY_URL) {
+      return {
+        ok: true,
+        async json() {
+          return {
+            models: [{ model_id: 'mlx-community/Qwen3.6-35B-A3B-4bit', routable_provider_count: 1, slots_free: 2, slots_total: 4 }],
+          };
+        },
+      };
+    }
+    if (url === LIVE_CATALOG_CANDIDATES_URL || url === LIVE_CATALOG_SIG_URL || url === LIVE_CATALOG_RELEASE_URL) {
+      return { ok: false, status: 404 };
+    }
+    throw new Error(`Unexpected outbound fetch in unit test: ${url}`);
+  };
 
-  const getReq = { method: 'GET', headers: {} };
-  const getRes = {
-    headers: {},
-    setHeader(key, value) { this.headers[key.toLowerCase()] = value; },
-    end(value) { this.body = value; },
-  };
-  await handler(getReq, getRes);
-  assert.equal(getRes.statusCode, 200);
-  assert.match(getRes.headers['cache-control'], /s-maxage=300/);
-  const getBody = JSON.parse(getRes.body);
-  assert.ok(Array.isArray(getBody.catalog?.rows));
-  assert.ok(getBody.catalog.rows.length > 0);
+  try {
+    const getReq = { method: 'GET', headers: {} };
+    const getRes = {
+      headers: {},
+      setHeader(key, value) { this.headers[key.toLowerCase()] = value; },
+      end(value) { this.body = value; },
+    };
+    await handler(getReq, getRes);
+    assert.equal(getRes.statusCode, 200);
+    assert.match(getRes.headers['cache-control'], /s-maxage=300/);
+    const getBody = JSON.parse(getRes.body);
+    assert.ok(Array.isArray(getBody.catalog?.rows));
+    assert.ok(getBody.catalog.rows.length > 0);
+    assert.equal(getBody.sources.rateCard, 'live');
+    assert.equal(getBody.sources.routability, 'live');
 
-  const req = {
-    method: 'POST',
-    headers: { 'x-forwarded-for': '203.0.113.88' },
-    body: Buffer.from(JSON.stringify({ hardware: { chip: 'Apple M4', ramGb: 32 } })),
-    socket: { remoteAddress: '127.0.0.1' },
-  };
-  const res = {
-    headers: {},
-    setHeader(key, value) { this.headers[key.toLowerCase()] = value; },
-    end(value) { this.body = value; },
-  };
-  await handler(req, res);
-  const body = JSON.parse(res.body);
-  assert.equal(res.statusCode, 200);
-  assert.equal(body.hardware.chip, 'Apple M4');
-  assert.equal(body.hardware.ramGb, 32);
-  assert.equal(body.hardware.meetsHostMinimumRam, true);
+    const req = {
+      method: 'POST',
+      headers: { 'x-forwarded-for': '203.0.113.88' },
+      body: Buffer.from(JSON.stringify({ hardware: { chip: 'Apple M4', ramGb: 32 } })),
+      socket: { remoteAddress: '127.0.0.1' },
+    };
+    const res = {
+      headers: {},
+      setHeader(key, value) { this.headers[key.toLowerCase()] = value; },
+      end(value) { this.body = value; },
+    };
+    await handler(req, res);
+    const body = JSON.parse(res.body);
+    assert.equal(res.statusCode, 200);
+    assert.equal(body.hardware.chip, 'Apple M4');
+    assert.equal(body.hardware.ramGb, 32);
+    assert.equal(body.hardware.meetsHostMinimumRam, true);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

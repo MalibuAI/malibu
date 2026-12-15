@@ -29,7 +29,8 @@ import {
   escapeHtml,
 } from '../src/models-data.mjs';
 import { telemetryStripRenderer } from '../src/models-stats.mjs';
-import { HOST_CATALOG, evaluateHostCompatibility, loadLiveHostCatalog } from '../j/host-compatibility.mjs';
+import { HOST_CATALOG, evaluateHostCompatibility } from '../j/host-compatibility.mjs';
+import { loadLiveHostCatalog } from '../api/_host-catalog-loader.mjs';
 import {
   hostFitProfileText,
   hostFitSourceText,
