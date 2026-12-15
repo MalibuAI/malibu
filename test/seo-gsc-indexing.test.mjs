@@ -54,7 +54,7 @@ test('buildSitemapSets skips non-canonical docs aliases and preserves canonical 
     );
     writeFileSync(
       join(tmpDist, 'docs', 'guides', 'index.html'),
-      '<html><head><link rel="canonical" href="https://malibu.tech/docs/guides"></head></html>',
+      '<html><head><link rel="canonical" href="https://malibu.tech/docs/guides/"></head></html>',
     );
     writeFileSync(
       join(tmpDist, 'docs', 'guides', 'index', 'index.html'),
@@ -133,6 +133,20 @@ test('renderModelPageHtml shortens titles over 68 chars while preserving standar
     [],
   );
   assert.match(longItem, /<title>DeepSeek V4\.1 Flash 1214 Uncensored · API &amp; Pricing · Malibu<\/title>/);
+
+  const veryLongItem = renderModelPageHtml(
+    shellHtml,
+    {
+      ...base,
+      id: 'very-long-experimental-model-name-for-testing-fallback-lengths',
+      slug: 'very-long-experimental-model-name-for-testing-fallback-lengths',
+      name: 'Very Long Experimental Model Name For Testing Fallback',
+      canonicalUrl: 'https://malibu.tech/models/very-long-experimental-model-name-for-testing-fallback-lengths/',
+      markdownUrl: 'https://malibu.tech/models/very-long-experimental-model-name-for-testing-fallback-lengths.md',
+    },
+    [],
+  );
+  assert.match(veryLongItem, /<title>Very Long Experimental Model Name For Testing Fallback · Malibu<\/title>/);
 });
 
 test('console/auth/callback.html is noindex and core pages expose valid JSON-LD without em dashes', () => {
@@ -154,10 +168,10 @@ test('console/auth/callback.html is noindex and core pages expose valid JSON-LD 
   }
 });
 
-test('submit-indexnow extractXmlLocs and fetchSitemapUrls expand sitemap indexes', async () => {
+test('submit-indexnow extractXmlLocs and fetchSitemapUrls expand sitemap indexes and filter off-host URLs', async () => {
   const idxXml = '<sitemapindex><sitemap><loc>https://malibu.tech/sitemap-core.xml</loc></sitemap></sitemapindex>';
-  const childXml = '<urlset><url><loc>https://malibu.tech/</loc></url><url><loc>https://malibu.tech/models/</loc></url></urlset>';
-  assert.deepEqual(extractXmlLocs(childXml), ['https://malibu.tech/', 'https://malibu.tech/models/']);
+  const childXml = '<urlset><url><loc>https://malibu.tech/</loc></url><url><loc>https://evil.example.com/</loc></url><url><loc>https://malibu.tech/models/</loc></url></urlset>';
+  assert.deepEqual(extractXmlLocs(childXml), ['https://malibu.tech/', 'https://evil.example.com/', 'https://malibu.tech/models/']);
   const urls = await fetchSitemapUrls('https://malibu.tech/sitemap.xml', async (url) => ({
     ok: true,
     status: 200,

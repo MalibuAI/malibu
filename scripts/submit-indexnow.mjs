@@ -52,27 +52,42 @@ export function extractXmlLocs(xml = '') {
     .filter(Boolean);
 }
 
+function filterSameHostUrls(urls, host = SITE_HOST) {
+  const out = new Set();
+  for (const raw of urls) {
+    try {
+      const parsed = new URL(raw, `https://${host}`);
+      if (parsed.protocol === 'https:' && parsed.hostname === host) {
+        out.add(parsed.toString());
+      }
+    } catch {
+      // Skip malformed URLs from external/unexpected feeds
+    }
+  }
+  return [...out];
+}
+
 export async function fetchSitemapUrls(sitemapIndexUrl = `https://${SITE_HOST}/sitemap.xml`, fetchImpl = fetch) {
   const res = await fetchImpl(sitemapIndexUrl);
   if (!res.ok) throw new Error(`Failed to fetch ${sitemapIndexUrl}: HTTP ${res.status}`);
   const xml = await res.text();
   const locs = extractXmlLocs(xml);
   if (!/<sitemapindex\b/i.test(xml)) {
-    return [...new Set(locs)];
+    return filterSameHostUrls(locs);
   }
   const all = new Set();
   for (const childUrl of locs) {
     const childRes = await fetchImpl(childUrl);
     if (!childRes.ok) throw new Error(`Failed to fetch ${childUrl}: HTTP ${childRes.status}`);
     const childXml = await childRes.text();
-    for (const url of extractXmlLocs(childXml)) {
+    for (const url of filterSameHostUrls(extractXmlLocs(childXml))) {
       all.add(url);
     }
   }
   return [...all];
 }
 
-async function submitBatch(urls) {
+async function submitBatch(urls, batchIndex) {
   const payload = buildIndexNowPayload(urls);
   const resp = await fetch('https://api.indexnow.org/indexnow', {
     method: 'POST',
@@ -80,9 +95,9 @@ async function submitBatch(urls) {
     body: JSON.stringify(payload),
   });
   const body = await resp.text().catch(() => '');
-  console.log(`indexnow: HTTP ${resp.status} (${payload.urlList.length} URLs)${body ? ` - ${body}` : ''}`);
+  console.log(`indexnow batch ${batchIndex}: HTTP ${resp.status} (${payload.urlList.length} URLs)${body ? ` - ${body}` : ''}`);
   if (!resp.ok) {
-    process.exit(1);
+    throw new Error(`IndexNow batch ${batchIndex} failed with HTTP ${resp.status}`);
   }
 }
 
@@ -90,9 +105,17 @@ async function main() {
   const fromSitemap = process.argv.includes('--from-sitemap');
   const urls = fromSitemap ? await fetchSitemapUrls() : DEFAULT_PRIORITY_PATHS;
   const BATCH_SIZE = 10000;
+  let failed = 0;
   for (let i = 0; i < urls.length; i += BATCH_SIZE) {
-    await submitBatch(urls.slice(i, i + BATCH_SIZE));
+    const batchIdx = Math.floor(i / BATCH_SIZE) + 1;
+    try {
+      await submitBatch(urls.slice(i, i + BATCH_SIZE), batchIdx);
+    } catch (err) {
+      failed++;
+      console.error(err.message);
+    }
   }
+  if (failed > 0) process.exit(1);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

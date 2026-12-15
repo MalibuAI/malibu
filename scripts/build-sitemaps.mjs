@@ -83,6 +83,10 @@ function extractCanonicalHref(html) {
   return (m?.[1] || m?.[2] || '').trim();
 }
 
+function normalizeDocUrl(url) {
+  return String(url || '').trim().replace(/\/+$/, '');
+}
+
 function collectDocsRoutes(docsDir) {
   if (!existsSync(docsDir)) return [];
   const routes = new Set();
@@ -101,7 +105,7 @@ function collectDocsRoutes(docsDir) {
       if (rel === '404' || rel.startsWith('_')) continue;
       const candidateUrl = rel ? `${SITE}/docs/${rel}` : `${SITE}/docs`;
       const canonicalHref = extractCanonicalHref(html);
-      if (canonicalHref && canonicalHref !== candidateUrl) continue;
+      if (canonicalHref && normalizeDocUrl(canonicalHref) !== normalizeDocUrl(candidateUrl)) continue;
       routes.add(candidateUrl);
     }
   };

@@ -415,7 +415,10 @@ function renderModelBodyHtml(item, allItems) {
  */
 export function renderModelPageHtml(shellHtml, item, allItems) {
   const fullTitle = `${item.name} · Pricing, Context & API · Malibu`;
-  const title = fullTitle.length > 68 ? `${item.name} · API & Pricing · Malibu` : fullTitle;
+  const midTitle = `${item.name} · API & Pricing · Malibu`;
+  const title = fullTitle.length <= 68
+    ? fullTitle
+    : (midTitle.length <= 68 ? midTitle : `${item.name} · Malibu`);
   const description = buildDescription(item);
   const faqs = buildModelFaqs(item);
 
