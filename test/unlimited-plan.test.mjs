@@ -266,11 +266,11 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
     assert.ok(text.includes('0.025x'), `${label} must document 0.025x cached input weight`);
     assert.ok(text.includes('0.125x'), `${label} must document 0.125x uncached input weight`);
     assert.ok(text.includes('4.5B to 6.8B+'), `${label} must display updated 95%-97% coding token range`);
-    assert.ok(text.includes('1017'), `${label} must specify DeepSeek V4.1 Flash 1017 version`);
+    assert.ok(text.includes('95% to 97%'), `${label} must document coding token cache-hit assumption`);
     assert.equal(text.includes('1.2B to 2.8B+'), false, `${label} must not retain old 1.2B to 2.8B+ range`);
   }
   assert.ok(UNLIMITED_PLAN.summary.includes('4.5B to 6.8B+'));
-  assert.ok(UNLIMITED_PLAN.summary.includes('1017'));
+  assert.ok(UNLIMITED_PLAN.summary.includes('95% to 97%'));
   assert.equal(UNLIMITED_PLAN.summary.includes('1.2B to 2.8B+'), false);
 
   const unlimitedIdx = html.indexOf('id="unlimited"');
