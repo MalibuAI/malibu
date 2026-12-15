@@ -602,6 +602,7 @@ test('truthful liveModels gating, clean GPT/Claude/Gemini/Grok/Seedance names & 
       { id: 'qwen3.8-27b', available: false, provider_count: 0, owned_by: 'macprovider' },
       { id: 'gpt-image-2', available: true, routed: true, modality: 'image', capabilities: { image_generation: true } },
       { id: 'nano-banana-2', available: true, routed: true, modality: 'image', capabilities: { image_generation: true } },
+      { id: 'wan-3', modality: 'video', capabilities: { video_generation: true } },
     ],
   };
 
@@ -631,12 +632,24 @@ test('truthful liveModels gating, clean GPT/Claude/Gemini/Grok/Seedance names & 
   assert.equal(homeCatalog.some((it) => it.id === 'glm-5.2'), false);
   assert.equal(homeCatalog.some((it) => it.id === 'qwen3.8-27b'), false);
 
-  // 4. Dynamic media discovery picks up nano-banana-2 alongside gpt-image-2, and homepage rows surface media models.
+  // 3b. Empty { data: [] } /v1/models feed fails closed rather than treating routerStats as live.
+  const emptyLiveFeed = buildUnifiedCatalog({
+    routability: { models: [] },
+    routerStats,
+    rateCard,
+    liveModels: { object: 'list', data: [] },
+    includeOffline: false,
+  });
+  assert.equal(emptyLiveFeed.length, 0);
+
+  // 4. Dynamic media discovery picks up nano-banana-2 alongside gpt-image-2; media entries omitting available default to live; homepage rows render both.
   assert.equal(homeCatalog.some((it) => it.id === 'nano-banana-2' && it.modality === 'image' && it.status === 'live'), true);
+  assert.equal(homeCatalog.find((it) => it.id === 'wan-3')?.status, 'live');
   const homeHtml = renderHomeModelRows({ models: [] }, rateCard, routerStats, liveModels);
   assert.match(homeHtml, /GPT-6\.2 Astra/);
   assert.match(homeHtml, /DeepSeek V4\.1 Flash 1214/);
   assert.match(homeHtml, /GPT Image 2/);
+  assert.match(homeHtml, /Nano Banana 2/);
   assert.doesNotMatch(homeHtml, /GLM 5\.2|Qwen 3\.8 27B|Gpt 6\.2 Astra/);
 
   // 5. buildLiveModelsList marks zero-provider available=false entries as off rather than busy.
@@ -644,9 +657,10 @@ test('truthful liveModels gating, clean GPT/Claude/Gemini/Grok/Seedance names & 
   assert.equal(consoleLive.find((it) => it.id === 'qwen3.8-27b')?.status, 'off');
   assert.equal(consoleLive.find((it) => it.id === 'gpt-6.2-astra')?.status, 'live');
 
-  // 6. Family badges cover Claude, Gemini, Grok, GPT, and Seedance.
+  // 6. Family badges cover Claude, Gemini, Grok, GPT, MiMo, and Seedance.
   assert.deepEqual(modelFamilyBadge('claude-opus-5.5'), { letter: 'C', family: 'anthropic' });
   assert.deepEqual(modelFamilyBadge('gemini-4-neon'), { letter: 'G', family: 'google' });
   assert.deepEqual(modelFamilyBadge('grok-4.7'), { letter: 'X', family: 'xai' });
+  assert.deepEqual(modelFamilyBadge('mimo-v2.6-pro'), { letter: 'M', family: 'xiaomi' });
   assert.deepEqual(modelFamilyBadge('seedance-2.5'), { letter: 'V', family: 'video' });
 });

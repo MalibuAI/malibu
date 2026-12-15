@@ -469,7 +469,8 @@ export function modelFamilyBadge(itemOrSlug) {
   if (/deepseek/.test(lower)) return { letter: 'D', family: 'deepseek' };
   if (/kimi|moonshot/.test(lower)) return { letter: 'K', family: 'moonshot' };
   if (/qwen/.test(lower)) return { letter: 'Q', family: 'qwen' };
-  if (/minimax|mimo/.test(lower)) return { letter: 'M', family: 'minimax' };
+  if (/minimax/.test(lower)) return { letter: 'M', family: 'minimax' };
+  if (/mimo|xiaomi/.test(lower)) return { letter: 'M', family: 'xiaomi' };
   if (/inkling|thinkingmachines/.test(lower)) return { letter: 'I', family: 'inkling' };
   if (/llama|meta-llama/.test(lower)) return { letter: 'L', family: 'llama' };
   if (/gemini|gemma|google/.test(lower)) return { letter: 'G', family: 'google' };
@@ -775,10 +776,10 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, liveMo
   const mergedRouterIds = new Set();
   const routerModels = normalizeRouterModels(routerStats?.models);
   const routerById = new Map(routerModels.map((m) => [m.id.toLowerCase(), m]));
+  const hasLiveModelsFeed = liveModels != null && (Array.isArray(liveModels) || Array.isArray(liveModels?.data));
   const liveList = Array.isArray(liveModels?.data) ? liveModels.data : (Array.isArray(liveModels) ? liveModels : []);
   const liveTextList = liveList.filter((e) => e && typeof e === 'object' && String(e.id || '').trim() && !mediaModelKind(e));
-  const hasLiveTextModels = liveTextList.length > 0;
-  const liveTextIndex = hasLiveTextModels ? indexLiveModels(liveTextList, canonicalCatalogId) : null;
+  const liveTextIndex = hasLiveModelsFeed ? indexLiveModels(liveTextList, canonicalCatalogId) : null;
 
   // 0. Image and video models served by the gateway media APIs. A model
   // GET /v1/models does not list right now stays in the directory as off.
@@ -891,10 +892,10 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, liveMo
       }
       continue;
     }
-    const liveMatch = hasLiveTextModels
+    const liveMatch = hasLiveModelsFeed
       ? lookupLiveModelStrictTee(liveTextIndex, { id: canonicalSlug, serveId: canonicalSlug, aliases: [rm.id] })
       : null;
-    const rmStatus = hasLiveTextModels
+    const rmStatus = hasLiveModelsFeed
       ? (liveMatch ? liveEntryStatus(liveMatch.entry, liveMatch.caps) : 'off')
       : 'live';
     if (!includeOffline && rmStatus === 'off') continue;
