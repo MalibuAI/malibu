@@ -918,6 +918,8 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         : '<p class="hint" style="margin:8px 0 0;">Send <code>X-Wait-For-Slot: false</code> to fail fast with HTTP 429 when both slots are busy. Normal renewal opens 7 days before expiry.</p>'}`
       : '<p class="hint" style="margin:8px 0 0;">Consumed subscription fee (not retained as credits). Manual renewal only, no auto-renew. Stackable with any Deposit Plan above.</p>';
 
+    const codingRange = UNLIMITED_PLAN.codingTokensRange || '4.5B to 6.8B+';
+    const exclHtml = (UNLIMITED_PLAN.excludedVariants || []).map((v) => `<code>${esc(v)}</code>`).join(', ');
     wrap.innerHTML = `
       <div class="pass-unlimited-card ${u.active ? 'is-active' : ''} ${requested && !u.active ? 'is-requested' : ''}" data-unlimited-card>
         <div class="pass-unlimited-top">
@@ -927,7 +929,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
               <strong>${esc(UNLIMITED_PLAN.name)}</strong>
               ${stateBadge}
             </div>
-            <p class="pass-unlimited-sub"><strong>~4.5B to 6.8B+ coding tokens / 30d</strong> · Flat-rate <strong>${esc(UNLIMITED_PLAN.modelName)}</strong> (<code>${esc(u.model)}</code>, standard speed) across <strong>${esc(u.maxConcurrentSlots)} concurrent coding-agent slots</strong> with zero 5-hour or weekly caps. Includes ${esc(formatTokenCount(u.fairUseLimit))} output-equivalent units/${esc(u.durationDays)}d (0.025x cached input, 0.125x uncached input, 1x output, roughly 4.5B to 6.8B+ coding tokens assuming 95% to 97% cached input, 2% to 3% uncached, and 1% to 3% output, up to 10B cached; excess bills at standard PAYG). Excludes <code>-1214</code>, <code>-uncensored</code>, <code>-tee</code>, and <code>:fast</code> (all billed separately at published PAYG rates on the same API key, alongside eligible 1M/day free models).</p>
+            <p class="pass-unlimited-sub"><strong>~${esc(codingRange)} coding tokens / ${esc(u.durationDays)}d</strong> · Flat-rate <strong>${esc(UNLIMITED_PLAN.modelName)}</strong> (<code>${esc(u.model)}</code>, standard speed) across <strong>${esc(u.maxConcurrentSlots)} concurrent coding-agent slots</strong> with zero 5-hour or weekly caps. Includes ${esc(formatTokenCount(u.fairUseLimit))} output-equivalent units/${esc(u.durationDays)}d (0.025x cached input, 0.125x uncached input, 1x output, roughly ${esc(codingRange)} coding tokens assuming 95% to 97% cached input, 2% to 3% uncached, and 1% to 3% output, up to 10B cached; excess bills at standard PAYG). Excludes ${exclHtml} (all billed separately at published PAYG rates on the same API key, alongside eligible 1M/day free models).</p>
           </div>
           <div class="pass-unlimited-action">
             <div class="pass-unlimited-price">${esc(formatPlanPrice(u.priceUsd))}<span> / ${esc(u.durationDays)}d</span></div>
@@ -1656,13 +1658,12 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         return;
       }
       const tierObj = resolveTierObj(pendingConfirmTierId || requestedPlanId);
-      if (tierObj) {
-        requestedPlanId = tierObj.id;
-        savePendingPlan(tierObj.id);
-        const { uncommittedUsd } = parsePlanSummary(lastPlan);
-        const shortfall = computeShortfallUsd(tierObj.priceUsd, uncommittedUsd);
-        if (shortfall > 0) applyDepositPrefill(shortfall);
-      }
+      if (!tierObj) return;
+      requestedPlanId = tierObj.id;
+      savePendingPlan(tierObj.id);
+      const { uncommittedUsd } = parsePlanSummary(lastPlan);
+      const shortfall = computeShortfallUsd(tierObj.priceUsd, uncommittedUsd);
+      if (shortfall > 0) applyDepositPrefill(shortfall);
       selectDepositRail(targetRail);
       const addTitle = root.querySelector('#add-funds-title');
       addTitle?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
@@ -2410,7 +2411,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
       }
     } catch {}
-    applyStripeReturnPlanState({
+    requestedPlanId = applyStripeReturnPlanState({
       stripeReturn,
       requestedPlanId,
       savePendingPlan,

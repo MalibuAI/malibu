@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { WHOLESALE_MODELS } from '../src/plans-data.mjs';
+import { UNLIMITED_PLAN, WHOLESALE_MODELS } from '../src/plans-data.mjs';
 import {
   DEPOSIT_RAIL_BASE,
   DEPOSIT_RAIL_STRIPE,
@@ -86,7 +86,7 @@ test('Stripe Checkout pending plan persists across redirect and clears cleanly o
   assert.match(bal, /import\s*\{[\s\S]*peekPendingPlan[\s\S]*\}\s*from\s*'\.\.\/auth\.js'/);
   assert.match(bal, /const fromStorage = takePendingPlan\(\);\s*const fromUrl = parsePlanParam\(window\.location\.search\);\s*return fromUrl \|\| fromStorage;/);
   assert.match(bal, /savePendingPlan\(planToKeep\)/);
-  assert.match(bal, /applyStripeReturnPlanState\(\{[\s\S]*stripeReturn,[\s\S]*requestedPlanId,[\s\S]*savePendingPlan,[\s\S]*clearRequestedPlan/);
+  assert.match(bal, /requestedPlanId = applyStripeReturnPlanState\(\{[\s\S]*stripeReturn,[\s\S]*requestedPlanId,[\s\S]*savePendingPlan,[\s\S]*clearRequestedPlan/);
 
   const memStore = new Map();
   const prevStorage = globalThis.sessionStorage;
@@ -118,20 +118,20 @@ test('Stripe Checkout pending plan persists across redirect and clears cleanly o
     );
     assert.equal(peekPendingPlan(), 'builder');
     assert.equal(takePendingPlan(), 'builder');
-    // 3. ?stripe=cancel clears both requestedPlanId and storage cleanly
+    // 3. ?stripe=cancel clears both requestedPlanId and storage synchronously before refreshAll()
     savePendingPlan('builder');
     requestedPlanId = takePendingPlan();
-    assert.equal(
-      applyStripeReturnPlanState({
-        stripeReturn: 'cancel',
-        requestedPlanId,
-        savePendingPlan,
-        clearRequestedPlan: () => { requestedPlanId = ''; clearPendingPlan(); },
-      }),
-      '',
-    );
+    requestedPlanId = applyStripeReturnPlanState({
+      stripeReturn: 'cancel',
+      requestedPlanId,
+      savePendingPlan,
+      clearRequestedPlan: () => { requestedPlanId = ''; clearPendingPlan(); },
+    });
     assert.equal(requestedPlanId, '');
     assert.equal(peekPendingPlan(), '');
+    // Verify UNLIMITED_PLAN shares single-source exclusions & range
+    assert.deepEqual(UNLIMITED_PLAN.excludedVariants, ['-1214', '-uncensored', '-tee', ':fast']);
+    assert.equal(UNLIMITED_PLAN.codingTokensRange, '4.5B to 6.8B+');
   } finally {
     Object.defineProperty(globalThis, 'sessionStorage', {
       configurable: true,
