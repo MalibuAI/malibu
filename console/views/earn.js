@@ -985,7 +985,7 @@ export function mount(root, { openSignIn, toast }) {
     return `
       <aside class="earn-rail" aria-label="Onboarding progress">
         <div class="earn-rail-brand">
-          <span><span class="brand-mark-circle"><img src="/logo-mark-white.png" alt="" /></span>
+          <span><span class="brand-mark-circle"><img src="/logo-mark.png" width="28" height="28" alt="" aria-hidden="true" /></span>
           <span class="brand-wordmark">Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span></span></span>
           ${soundButton()}
         </div>
