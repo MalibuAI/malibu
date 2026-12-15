@@ -8,6 +8,21 @@ icon: terminal
 
 Security researchers, exploit-analysis engineers, and infrastructure developers often hit false-positive refusals when coding agents inspect vulnerability PoCs, parse obfuscated binaries, or audit defensive firewall rules. Malibu exposes direct Anthropic Messages and OpenAI Chat Completions facades at `https://api.malibu.tech` so coding agents can target uncensored and TEE-isolated models cleanly.
 
+## Dedicated tool setup guides
+
+Pick a dedicated integration page for exact config files, canonical model IDs, and tool-specific gotchas:
+
+- [Claude Code](/integrations/claude-code) (`ANTHROPIC_BASE_URL`)
+- [Codex CLI](/integrations/codex-cli) (`OPENAI_BASE_URL` / `/v1/responses`)
+- [Cursor](/integrations/cursor) (including `anthropic/` prefix for Claude models)
+- [Cline](/integrations/cline)
+- [Kilo Code](/integrations/kilo-code)
+- [OpenCode](/integrations/opencode) (`opencode.json`)
+- [Aider](/integrations/aider) (`openai/` prefix)
+- [Zed](/integrations/zed) (`settings.json`)
+- [Roo Code](/integrations/roo-code)
+- [Continue](/integrations/continue) (`config.yaml`)
+
 ## Zero-touch agent bootstrap (`SETUP.md`)
 
 To let a local agent mint its own `mp_*` key (including 1,000,000 free tokens/day on eligible standard Apple Silicon pool models) and write its own configuration without a browser, instruct the agent to read:

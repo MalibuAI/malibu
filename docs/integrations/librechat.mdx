@@ -1,0 +1,41 @@
+---
+title: Using Malibu with LibreChat
+description: Configure librechat.yaml with a custom Malibu OpenAI endpoint for live /v1/models discovery, uncensored weights, and Confidential TEE routes.
+icon: server
+---
+
+# Using Malibu with LibreChat
+
+LibreChat supports multiple custom endpoints in `librechat.yaml` with live model fetching (`fetch: true`) directly from `https://api.malibu.tech/v1/models`.
+
+## `librechat.yaml` configuration
+
+```yaml theme={null}
+version: 1.2.1
+endpoints:
+  custom:
+    - name: "Malibu"
+      apiKey: "${MALIBU_API_KEY}"
+      baseURL: "https://api.malibu.tech/v1"
+      models:
+        default:
+          - "glm-5.3-flash-uncensored"
+          - "deepseek-v4.1-flash"
+          - "deepseek-v4.1-flash-uncensored"
+          - "deepseek-v4.1-flash-uncensored-tee"
+          - "kimi-k3.1-pro-uncensored"
+          - "qwen-4-35b-uncensored"
+        fetch: true
+      titleConvo: true
+      titleModel: "glm-5.3-flash-uncensored"
+      summarize: false
+      forcePrompt: false
+      modelDisplayLabel: "Malibu"
+```
+
+Export `MALIBU_API_KEY` in LibreChat's `.env` file and restart so `librechat.yaml` reloads.
+
+## Streaming & gotchas
+
+- **`titleModel: "glm-5.3-flash-uncensored"`:** Keeps automatic thread titles on your 1M/day free allowance (eligible accounts) while `fetch: true` syncs live `/v1/models` ([Models API](/api/models)).
+- **Execution boundary:** Pin `deepseek-v4.1-flash-uncensored-tee` for hardware TEE isolation ([Trust Center](https://malibu.tech/trust/)).

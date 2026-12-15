@@ -1459,6 +1459,163 @@ export function renderPricingTable(routability, rateCard, routerStats = null, li
   })).join('');
 }
 
+export const AGENT_TOKEN_MIX = Object.freeze({
+  cachedPct: 0.97,
+  uncachedPct: 0.02,
+  outputPct: 0.01,
+});
+
+const AGENT_COST_CARD_SPECS = Object.freeze([
+  { id: 'deepseek-v4.1-flash', badge: 'Coding flagship' },
+  { id: 'glm-5.3-flash-uncensored', badge: '1M free tokens/day' },
+  { id: 'deepseek-v4.1-flash-uncensored', badge: 'Uncensored coding' },
+  { id: 'deepseek-v4.1-flash-uncensored-tee', requireTee: true, badge: 'Confidential enclave' },
+]);
+
+function fmtMixUsd(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return '—';
+  return `~$${n.toFixed(3)}`;
+}
+
+export function buildEstimatorModels(catalog = []) {
+  const seenIds = new Set();
+  const duplicateIds = new Set();
+  const rawList = Array.isArray(catalog) ? catalog : [];
+  for (const it of rawList) {
+    if (!it?.id) continue;
+    const key = String(it.id).toLowerCase();
+    if (seenIds.has(key)) duplicateIds.add(key);
+    else seenIds.add(key);
+  }
+
+  return rawList.map((it) => {
+    if (!it?.id || !it.price?.prompt || !it.price?.completion) return null;
+    const key = String(it.id).toLowerCase();
+    if (duplicateIds.has(key)) return null;
+    const inRate = parseUsdNum(it.price.prompt);
+    const outRate = parseUsdNum(it.price.completion);
+    if (!Number.isFinite(inRate) || !Number.isFinite(outRate)) return null;
+    const parsedCache = it.price.cached != null ? parseUsdNum(it.price.cached) : null;
+    const cacheRate = parsedCache != null && Number.isFinite(parsedCache) && parsedCache >= 0 ? parsedCache : null;
+    return {
+      id: it.id,
+      serveId: it.serveId || it.id,
+      name: it.name,
+      tee: Boolean(it.tee),
+      inRate,
+      outRate,
+      cacheRate,
+      consoleRoutable: it.source === 'apple_silicon' && it.status === 'live' && it.modality === 'text',
+    };
+  }).filter(Boolean);
+}
+
+export function computeEstimatorCost(model, { inputM = 0, outputM = 0, cachePct = 0 } = {}) {
+  const pctNum = Number(cachePct);
+  const clampedPct = Number.isFinite(pctNum) ? Math.max(0, Math.min(100, pctNum)) : 0;
+  const inM = Number.isFinite(Number(inputM)) && Number(inputM) >= 0 ? Number(inputM) : 0;
+  const outM = Number.isFinite(Number(outputM)) && Number(outputM) >= 0 ? Number(outputM) : 0;
+  const cacheFrac = clampedPct / 100;
+  const uncachedInM = inM * (1 - cacheFrac);
+  const cachedInM = inM * cacheFrac;
+  const effectiveCacheRate = model?.cacheRate != null ? model.cacheRate : (model?.inRate || 0);
+  const uncachedCost = uncachedInM * (model?.inRate || 0);
+  const cachedCost = cachedInM * effectiveCacheRate;
+  const outputCost = outM * (model?.outRate || 0);
+  const totalCost = uncachedCost + cachedCost + outputCost;
+  const baselineNoCacheCost = inM * (model?.inRate || 0) + outputCost;
+  const savings = Math.max(0, baselineNoCacheCost - totalCost);
+  return {
+    uncachedInM,
+    cachedInM,
+    effectiveCacheRate,
+    uncachedCost,
+    cachedCost,
+    outputCost,
+    totalCost,
+    savings,
+  };
+}
+
+export function computeAgentTokenCostCards(catalog = []) {
+  const items = Array.isArray(catalog) ? catalog : [];
+
+  const cards = [];
+  for (const spec of AGENT_COST_CARD_SPECS) {
+    const wantTee = Boolean(spec.requireTee);
+    const matching = items.filter((item) => {
+      if (!item?.id) return false;
+      const id = String(item.id).toLowerCase();
+      if (id !== spec.id) return false;
+      if (wantTee && !id.endsWith('-tee')) return false;
+      return Boolean(item.tee) === wantTee;
+    });
+    if (matching.length !== 1) continue;
+    const item = matching[0];
+    if (!item.price?.prompt || !item.price?.completion || item.price?.cached == null) continue;
+    const inRate = parseUsdNum(item.price.prompt);
+    const outRate = parseUsdNum(item.price.completion);
+    const cachedRate = parseUsdNum(item.price.cached);
+    if (!Number.isFinite(inRate) || !Number.isFinite(outRate) || !Number.isFinite(cachedRate) || cachedRate < 0) continue;
+
+    const paygMix = (
+      AGENT_TOKEN_MIX.cachedPct * cachedRate
+      + AGENT_TOKEN_MIX.uncachedPct * inRate
+      + AGENT_TOKEN_MIX.outputPct * outRate
+    );
+
+    cards.push({
+      id: item.id,
+      name: item.name,
+      href: modelPageHref(item),
+      badge: spec.badge,
+      tee: Boolean(item.tee),
+      freeDaily: spec.id === 'glm-5.3-flash-uncensored',
+      inRate,
+      cachedRate,
+      outRate,
+      paygMix,
+    });
+  }
+  return cards;
+}
+
+export function renderAgentTokenCostBar(catalog = []) {
+  const cards = computeAgentTokenCostCards(catalog);
+  if (!cards.length) return '';
+  const maxMix = Math.max(...cards.map((c) => c.paygMix), 0.001);
+
+  const cardsHtml = cards.map((card) => {
+    const widthPct = Math.max(8, Math.min(100, Math.round((card.paygMix / maxMix) * 100)));
+    const subNote = card.tee
+      ? '(PAYG · Intel TDX / TEE)'
+      : card.freeDaily
+        ? '(PAYG · plus 1M free tokens/day)'
+        : '(PAYG · 97/2/1 mix)';
+    const rateSummary = `<strong>${escapeHtml(fmtMixUsd(card.paygMix))} / 1M</strong> <span class="agent-cost-sub">${subNote}</span>`;
+
+    return `<article class="agent-cost-card${card.tee ? ' is-tee' : ''}">`
+      + `<div class="agent-cost-card-top">`
+      + `<a class="agent-cost-name" href="${escapeHtml(card.href)}">${escapeHtml(card.name)}</a>`
+      + `<span class="agent-cost-tag">${escapeHtml(card.badge)}</span>`
+      + `</div>`
+      + `<div class="agent-cost-price">${rateSummary}</div>`
+      + `<div class="agent-cost-meter" aria-hidden="true"><span class="agent-cost-meter-fill" style="width:${widthPct}%"></span></div>`
+      + `<div class="agent-cost-id"><code>${escapeHtml(card.id)}</code></div>`
+      + `</article>`;
+  }).join('');
+
+  return `<div class="agent-cost-head">`
+    + `<div>`
+    + `<div class="pricing-eyebrow">WHAT 1M CODING-AGENT TOKENS COST</div>`
+    + `<p class="agent-cost-lead">97% of all tokens cached, 2% uncached input, 1% output at live PAYG rates (<a href="#cost-estimator">Monthly Cost Estimator</a>).</p>`
+    + `</div>`
+    + `<a href="/plans/" class="agent-cost-plans-link">See Malibu Plans rates →</a>`
+    + `</div>`
+    + `<div class="agent-cost-grid">${cardsHtml}</div>`;
+}
+
 export function snippets(modelId, systemPrompt = null) {
   const id = modelId;
   const messages = systemPrompt

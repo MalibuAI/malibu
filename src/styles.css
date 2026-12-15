@@ -538,6 +538,9 @@ nav[data-nav-pill] .nav-cta:active { transform: scale(0.97); }
   border: 1px solid rgba(250, 251, 255, 0.24);
 }
 .home-btn-ghost:hover { background: rgba(250, 251, 255, 0.08); border-color: rgba(250, 251, 255, 0.44); }
+.home-btn-setup { background: rgba(12, 58, 69, 0.62); color: #FAFBFF; border: 1px solid rgba(255, 198, 41, 0.34); cursor: pointer; }
+.home-btn-setup:hover { background: rgba(12, 58, 69, 0.84); border-color: rgba(255, 198, 41, 0.65); }
+.home-btn-setup.is-copied { background: rgba(52, 211, 153, 0.16); border-color: rgba(52, 211, 153, 0.55); color: #6EE7B7; }
 
 .home-proof {
   background: #0C3A45;
@@ -7254,3 +7257,31 @@ body.page-has-atmosphere > footer {
   /* Four metrics can wrap to two lines on phones; reserve both up front. */
   .model-telemetry { min-height: 32px; align-content: flex-start; }
 }
+
+
+/* What 1M coding-agent tokens cost (97/2/1 strip on /models/) */
+.agent-cost-strip { margin-top: 24px; padding: 20px; border-radius: 20px; border: 1px solid rgba(250, 251, 255, 0.14); background: rgba(12, 58, 69, 0.62); }
+.agent-cost-strip:empty { display: none; }
+.agent-cost-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 20px; margin-bottom: 14px; }
+.agent-cost-lead { margin: 4px 0 0; font-size: 13.5px; line-height: 1.45; color: rgba(250, 251, 255, 0.78); }
+.agent-cost-lead a, .agent-cost-plans-link { color: #FFC629; font-weight: 600; text-decoration: none; border-bottom: 1px solid rgba(255, 198, 41, 0.35); }
+.agent-cost-lead a:hover, .agent-cost-plans-link:hover { color: #FAFBFF; border-color: #F76B57; }
+.agent-cost-plans-link { font-size: 13px; white-space: nowrap; }
+.agent-cost-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.agent-cost-card { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 14px; background: rgba(10, 31, 38, 0.56); border: 1px solid rgba(250, 251, 255, 0.1); min-width: 0; }
+.agent-cost-card.is-tee { border-color: rgba(52, 211, 153, 0.28); }
+.agent-cost-card-top { display: flex; flex-direction: column; gap: 4px; }
+.agent-cost-name { font-family: 'Hanken Grotesk', sans-serif; font-size: 14.5px; font-weight: 600; color: #FAFBFF; text-decoration: none; line-height: 1.25; }
+.agent-cost-name:hover { color: #FFC629; }
+.agent-cost-tag { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: #FFC629; }
+.agent-cost-card.is-tee .agent-cost-tag { color: #6EE7B7; }
+.agent-cost-price { font-size: 13.5px; line-height: 1.4; color: #FAFBFF; font-variant-numeric: tabular-nums; }
+.agent-cost-price strong { font-family: 'JetBrains Mono', monospace; font-size: 15px; font-weight: 600; color: #FAFBFF; }
+.agent-cost-sub { display: block; margin-top: 2px; font-size: 12px; color: rgba(250, 251, 255, 0.72); }
+.agent-cost-meter { height: 5px; border-radius: 9999px; background: rgba(250, 251, 255, 0.08); overflow: hidden; margin-top: auto; }
+.agent-cost-meter-fill { display: block; height: 100%; border-radius: 9999px; background: linear-gradient(90deg, #FFC629, #F76B57); }
+.agent-cost-card.is-tee .agent-cost-meter-fill { background: linear-gradient(90deg, #6EE7B7, #34D399); }
+.agent-cost-id code { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: rgba(250, 251, 255, 0.62); word-break: break-word; }
+.est-cache-note { margin: 8px 0 0; font-size: 12px; line-height: 1.4; color: rgba(250, 251, 255, 0.68); }
+@media (max-width: 1020px) { .agent-cost-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 580px) { .agent-cost-strip { padding: 16px; } .agent-cost-grid { grid-template-columns: 1fr; } }

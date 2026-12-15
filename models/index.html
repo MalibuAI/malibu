@@ -118,6 +118,8 @@
     </article>
   </section>
 
+  <section class="agent-cost-strip" aria-label="What 1M coding-agent tokens cost" data-live-agent-cost-bar><!--live:agent-cost-bar--><!--/live:agent-cost-bar--></section>
+
   <section id="pricing-table" aria-label="Per-model token pricing and live availability">
     <div class="models-summary-strip">
       <p class="home-asof" data-live-models-asof><!--live:models-asof--><!--/live:models-asof--></p>
@@ -232,7 +234,9 @@
             <button type="button" data-est-cache="0" aria-pressed="false">0%</button>
             <button type="button" data-est-cache="50" aria-pressed="true">50%</button>
             <button type="button" data-est-cache="75" aria-pressed="false">75%</button>
+            <button type="button" data-est-cache="97" aria-pressed="false">97% (Coding Agent)</button>
           </div>
+          <p class="est-cache-note">Cache hit percentage applies to input tokens (the 97/2/1 bar above reflects percentage of total tokens).</p>
         </div>
       </div>
 
@@ -268,12 +272,12 @@
         <p>Eligible accounts (GitHub, active wallet, instant email key, or $1+ deposit) get 1,000,000 free tokens/day on available community pool models. Paid traffic bills strictly at list rates via <strong>Card (Stripe)</strong>, <strong>USDC on Base (x402)</strong>, <strong>USDT (Tron TRC-20)</strong>, or Enterprise USD invoicing.</p>
       </div>
       <div>
-        <h2>Sticky prompt-cache discounts</h2>
-        <p>Cached input discounts apply to sticky conversation prefix hits when passing <code>X-MacProvider-Conversation</code> (1,800 s TTL); unpinned prefix calls bill at standard input rates.</p>
+        <h2>Prompt-cache discounts &amp; sticky routing</h2>
+        <p>On routed models, prefix-cache hits bill at the discounted cached rate automatically. On community Apple Silicon pool routes, pass <code>X-MacProvider-Conversation</code> (1,800 s TTL) for discounted cache-hit billing when routed to the sticky provider (unpinned community prefix hits bill at the standard input rate; see <a href="https://malibu.tech/docs/guides/sticky-conversations">Sticky conversations</a>).</p>
       </div>
       <div>
         <h2>Privacy &amp; TEE boundaries</h2>
-        <p>Requests to <code>NVIDIA TEE</code> routes execute inside hardware-isolated confidential compute enclaves, backed by merged RFC 9458 EHBP and Confined ZDR Tier 1/2 proofs (inspect at <a href="/verify/">malibu.tech/verify</a>; live Intel TDX cutover on <code>api.malibu.tech</code> pending). Non-TEE community routes process prompts in host memory; CSAM and illegal harm remain strictly prohibited under the <a href="/terms/">Terms of Service</a> and <a href="/privacy/">Privacy Policy</a>.</p>
+        <p>Requests to Confidential TEE routes execute inside hardware-isolated confidential compute enclaves, backed by live Intel TDX attestation, RFC 9458 EHBP encryption, and Confined ZDR Tier 1/2 proofs on <code>api.malibu.tech</code> (inspect at <a href="/verify/">malibu.tech/verify</a> and <a href="/trust/">malibu.tech/trust</a>). Non-TEE community routes process prompts in host memory; CSAM and illegal harm remain strictly prohibited under the <a href="/terms/">Terms of Service</a> and <a href="/privacy/">Privacy Policy</a>.</p>
       </div>
     </div>
   </section>

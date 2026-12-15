@@ -1,0 +1,35 @@
+---
+title: Using Malibu with Claude Code
+description: Point Claude Code at api.malibu.tech (/v1/messages) for free 1M/day glm-5.3-flash-uncensored, discounted Claude and DeepSeek, and Intel TDX TEE routes.
+icon: terminal
+---
+
+# Using Malibu with Claude Code
+
+Malibu exposes a native Anthropic Messages facade at `https://api.malibu.tech` (without `/v1` in `ANTHROPIC_BASE_URL`). Paste `https://malibu.tech/SETUP.md` into Claude Code for automatic setup, or export your shell vars below.
+
+```bash theme={null}
+export ANTHROPIC_BASE_URL="https://api.malibu.tech"
+export ANTHROPIC_AUTH_TOKEN="$MALIBU_API_KEY"
+export ANTHROPIC_MODEL="glm-5.3-flash-uncensored"
+export ANTHROPIC_SMALL_FAST_MODEL="glm-5.3-flash-uncensored"
+claude
+```
+
+Or add an isolated `~/.zshrc` alias:
+
+```bash theme={null}
+alias claude-malibu='env -u ANTHROPIC_API_KEY ANTHROPIC_BASE_URL=https://api.malibu.tech ANTHROPIC_AUTH_TOKEN="$MALIBU_API_KEY" ANTHROPIC_MODEL=deepseek-v4.1-flash-uncensored ANTHROPIC_SMALL_FAST_MODEL=glm-5.3-flash-uncensored claude'
+```
+
+## Smoke test & models
+
+```bash theme={null}
+curl -sS https://api.malibu.tech/v1/messages -H "x-api-key: $MALIBU_API_KEY" -H "anthropic-version: 2023-06-01" -H "Content-Type: application/json" \
+  -d '{"model":"glm-5.3-flash-uncensored","max_tokens":32,"messages":[{"role":"user","content":"Reply OK"}]}'
+```
+
+- `glm-5.3-flash-uncensored`: 1M free tokens/day (eligible accounts).
+- `deepseek-v4.1-flash`: High-cache coding runs ([Malibu Plans](https://malibu.tech/plans/)).
+- `deepseek-v4.1-flash-uncensored` (plus any frontier coding model listed on [Models](https://malibu.tech/models/)): Paid uncensored and frontier coding routes.
+- `deepseek-v4.1-flash-uncensored-tee`: Hardware Intel TDX TEE ([Verify Center](https://malibu.tech/verify/), [Trust Center](https://malibu.tech/trust/)). Keep `/v1` off `ANTHROPIC_BASE_URL` and unset `ANTHROPIC_API_KEY` when using `ANTHROPIC_AUTH_TOKEN`.

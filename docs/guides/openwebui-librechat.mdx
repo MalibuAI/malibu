@@ -8,6 +8,16 @@ icon: server
 
 Self-hosted interfaces like OpenWebUI and LibreChat work out of the box with Malibu's public `/v1/models` and `/v1/chat/completions` endpoints. Because `GET https://api.malibu.tech/v1/models` exposes live model capabilities, context windows, and aliases over standard OpenAI JSON, connecting once populates your entire model selector across uncensored checkpoints, Intel TDX TEE SKUs, and frontier models.
 
+## Dedicated Chat UI setup guides
+
+Pick your client for exact environment variables, config files, and smoke tests:
+
+- [Open WebUI](/integrations/open-webui)
+- [LibreChat](/integrations/librechat)
+- [LobeChat](/integrations/lobechat)
+- [SillyTavern](/guides/sillytavern)
+- [Chatbox](/integrations/chatbox)
+
 ## OpenWebUI configuration
 
 Pass two environment variables to your OpenWebUI container or set them inside **Admin Panel -> Connections -> OpenAI API**:

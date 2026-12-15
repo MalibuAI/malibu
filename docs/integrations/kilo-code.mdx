@@ -1,0 +1,20 @@
+---
+title: Using Malibu with Kilo Code
+description: Set up Kilo Code in VS Code with api.malibu.tech/v1 for OpenAI-compatible tool calling across free uncensored, DeepSeek, and TEE models.
+icon: bot
+---
+
+# Using Malibu with Kilo Code
+
+Configure `https://api.malibu.tech/v1` in Kilo Code (`OpenAI Compatible`) for 1M/day free `glm-5.3-flash-uncensored` on eligible accounts, DeepSeek V4.1 Flash, and `deepseek-v4.1-flash-uncensored-tee` ([Verify Center](https://malibu.tech/verify/)).
+
+```json theme={null}
+{
+  "apiProvider": "openai",
+  "openAiBaseUrl": "https://api.malibu.tech/v1",
+  "openAiApiKey": "mp_your_api_key_here",
+  "openAiModelId": "deepseek-v4.1-flash-uncensored"
+}
+```
+
+JSON settings do not expand shell environment variables, so paste your `mp_*` key directly or enter it in the Kilo Code provider UI. Pair fast loops with `glm-5.3-flash-uncensored`, Architect mode with `deepseek-v4.1-flash-uncensored` or `kimi-k3.1-pro-uncensored`, and confidential codebases with `deepseek-v4.1-flash-uncensored-tee` ([Console API Keys](https://malibu.tech/console/keys/), [Chat Completions](/api/chat-completions)).

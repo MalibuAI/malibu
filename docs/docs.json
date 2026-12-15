@@ -91,6 +91,25 @@
         ]
       },
       {
+        "group": "Integrations",
+        "pages": [
+          "integrations/claude-code",
+          "integrations/codex-cli",
+          "integrations/cursor",
+          "integrations/cline",
+          "integrations/kilo-code",
+          "integrations/opencode",
+          "integrations/aider",
+          "integrations/zed",
+          "integrations/roo-code",
+          "integrations/continue",
+          "integrations/open-webui",
+          "integrations/librechat",
+          "integrations/lobechat",
+          "integrations/chatbox"
+        ]
+      },
+      {
         "group": "Privacy & security",
         "pages": [
           "network/confined-zdr",
