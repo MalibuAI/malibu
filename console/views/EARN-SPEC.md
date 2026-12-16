@@ -1,7 +1,7 @@
 # Console Earn View Specification
 
 **Status:** Canonical UI and client-contract spec for `/console/?view=earn` (source-only; not copied into `dist/` by Vite)
-**Reconciled to:** `console/views/earn.js`, `console/views/earn-helpers.mjs`, `console/seller-session.mjs`, `console/seller-bind.mjs`, and `SPEC-056` v0.4.12.
+**Reconciled to:** `console/views/earn.js`, `console/views/earn-helpers.mjs`, `console/seller-session.mjs`, `console/seller-bind.mjs`, and `SPEC-056` v0.4.15.
 
 This document specifies the Console Earn view's auth lifecycle, step state machine, Gateway contract, error-code parity, UI/security invariants, and test coverage. Normative backend rules live in `SPEC-056` and `SPEC-005` Appendix H.
 
@@ -46,6 +46,7 @@ The Earn view uses a 7-step progress rail (desktop) / compact header (mobile `< 
 3. **Step 3 - Set your price:**
    - Whole-number discount off Malibu's rate card, clamped to `[min_discount_percent, max_discount_percent]` (default `50%`, floor `5%` so Malibu keeps at least `5%` and sellers receive up to `95%`).
    - Key-wide default discount input plus per-model discount override inputs in the model table, showing buyer price (in / out per 1M tokens) and seller USDC payout (in / out per 1M tokens) from `GET /v1/rate-card` + `GET /v1/models` aliases.
+   - **Market summary and "Match cheapest offer" (`SPEC-056` v0.4.15):** when `GET /v1/seller/providers` includes `market_summary`, each model with active eligible offers shows `Cheapest active: <N>% off` (privacy-floored, no seller counts or identities). Ticking **Match cheapest offer** syncs each model's discount to its `marketBestDiscount(market_summary, model_id, bounds)` value clamped to `[min_discount_percent, max_discount_percent]`; manually editing any discount input unchecks the toggle.
    - Models without a rate-card price are disabled and excluded from selection once the rate card is loaded (`rateCardState === 'ready'`).
    - Optional daily spend cap in USD (`0` = no Malibu-side cap).
 4. **Step 4 - Payout address:**
@@ -64,6 +65,7 @@ The Earn view uses a 7-step progress rail (desktop) / compact header (mobile `< 
    - **Payout card:** available, in-flight, and paid USDC totals, **Withdraw USDC** (`POST /v1/seller/payouts/withdraw` with `{ mode: 'sponsored', payout_address }`, enabled when `available >= minWithdrawUSDC` and not frozen), and recent payouts with Basescan links.
    - **Seller account card (`SPEC-056` R007):** track (`Partner` / `Open`), trust level (`New` / `Established` / `Trusted`), payout hold window, pending balance, next unlock time in UTC, and voided amount when `> 0`. Hidden on older Gateways that omit `track`.
    - **Offers list:** per-offer status, inline discount repricing (`PATCH /v1/seller/offers/{id}`), Pause / Resume (`PATCH`), Check again (`POST /check-again` for `system:chronic_failure` offers only), and Remove (`DELETE` behind confirmation modal).
+   - **Demand by model (`SPEC-056` v0.4.15):** displays per-model win rate and daily skip-reason breakdown (`won`, `outbid`, `backed off`, `hit cap`, `at concurrency limit`) from `earnings.demand_by_model` (`formatDemandRow`), or a calm empty state when no routing demand has been recorded yet today or on older Gateways.
    - **Health log & recent served requests:** collapsible health log on backing-off offers; anonymized feed of newest served requests (model, UTC time, USDC earned; no prompts, outputs, token counts, or buyer identity).
 
 ---

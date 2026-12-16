@@ -41,12 +41,14 @@ import {
   dailyCapText,
   errorMessage,
   filterProviders,
+  formatDemandRow,
   formatRate,
   formatUSD,
   isAuthErrorCode,
   isNotOpenYet,
   isPreviewHostname,
   isValidEvmAddress,
+  marketBestDiscount,
   minWithdrawUSDC,
   offerActions,
   offerStatusLabel,
@@ -83,6 +85,17 @@ const PREVIEW_PROVIDERS = [
   { id: 'akashml', name: 'AkashML', category: 'cloud_aggregator', live_routing_supported: true, verified: false, supported_models: pm(['deepseek/deepseek-v4-pro-0813', 'qwen/qwen3-32b']) },
   { id: 'baseten', name: 'Baseten', category: 'cloud_aggregator', live_routing_supported: true, verified: false, supported_models: pm(['deepseek/deepseek-v4-pro-0813']) },
   { id: 'ollama_cloud', name: 'Ollama Cloud', category: 'cloud_aggregator', live_routing_supported: true, verified: false, supported_models: pm(['qwen/qwen3-32b']) },
+];
+const PREVIEW_MARKET_SUMMARY = {
+  'anthropic/claude-opus-5.5': { model_id: 'anthropic/claude-opus-5.5', best_discount_percent: 45, competition_band: 'active' },
+  'anthropic/claude-sonnet-5.5': { model_id: 'anthropic/claude-sonnet-5.5', best_discount_percent: 40, competition_band: 'low' },
+  'deepseek/deepseek-v4-pro-0813': { model_id: 'deepseek/deepseek-v4-pro-0813', best_discount_percent: 50, competition_band: 'active' },
+  'gpt-6.2-astra': { model_id: 'gpt-6.2-astra', best_discount_percent: 35, competition_band: 'low' },
+};
+const PREVIEW_DEMAND_BY_MODEL = [
+  { model: 'anthropic/claude-opus-5.5', requests_won: 18, skipped_price: 6, skipped_backoff: 0, skipped_cap: 0, skipped_concurrency: 0, win_rate_pct: 75 },
+  { model: 'anthropic/claude-sonnet-5.5', requests_won: 4, skipped_price: 9, skipped_backoff: 2, skipped_cap: 0, skipped_concurrency: 0, win_rate_pct: 26.7 },
+  { model: 'deepseek/deepseek-v4-pro-0813', requests_won: 0, skipped_price: 0, skipped_backoff: 0, skipped_cap: 5, skipped_concurrency: 0, win_rate_pct: 0 },
 ];
 const PREVIEW_ADDR = '0x7a3e00000000000000000000000000000000c91f';
 const SUPPORT_EMAIL = 'team@malibu.tech';
@@ -355,6 +368,19 @@ function ensureStyles() {
 .earn-pct{display:inline-flex;align-items:center;gap:6px}.earn-pct input{width:84px;text-align:right}.earn-pct-sm input{width:64px;min-height:36px;padding:0 8px;font-size:14px}
 .earn-price-table td:first-child{white-space:normal;overflow-wrap:anywhere;min-width:150px}.earn-price-table th{white-space:nowrap}
 .earn-offer-price{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:10px 0}
+.earn-match-toggle{margin:14px 0 0;padding:12px 14px;border-radius:12px;border:1px solid var(--e-w12);background:rgba(250,251,255,.03)}
+.earn-market-hint{font-size:12px;color:var(--e-w72);margin:4px 0 0 28px}
+.earn-market-hint strong{color:var(--e-sea);font-weight:600}
+.earn-demand-list{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.earn-demand-row{padding:11px 13px;border-radius:11px;border:1px solid var(--e-w12);background:rgba(12,58,69,.6);display:flex;flex-direction:column;gap:5px}
+.earn-demand-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.earn-demand-model{font-size:13px;overflow-wrap:anywhere}
+.earn-demand-detail{font-size:12px;color:var(--e-w72)}
+.earn-demand-pill{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap;flex-shrink:0}
+.earn-demand-pill.is-good{color:var(--e-sea);background:rgba(96,171,154,.14);border:1px solid rgba(96,171,154,.38)}
+.earn-demand-pill.is-warn{color:var(--e-gold);background:rgba(255,198,41,.13);border:1px solid rgba(255,198,41,.38)}
+.earn-demand-pill.is-bad{color:var(--sunset-coral-text,#FFB3A6);background:rgba(247,107,87,.14);border:1px solid rgba(247,107,87,.42)}
+.earn-demand-pill.is-neutral{color:var(--e-w72);background:rgba(250,251,255,.06);border:1px solid var(--e-w18)}
 @media (max-width:640px){.earn-table.earn-price-table thead{display:none}.earn-table.earn-price-table,.earn-table.earn-price-table tbody{display:block}.earn-table.earn-price-table tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;padding:14px 0;border-bottom:1px solid rgba(250,251,255,.08)}.earn-table.earn-price-table td{border:0;padding:0;min-width:0}.earn-table.earn-price-table td.num{text-align:right}.earn-table.earn-price-table td[data-label]{grid-column:1 / -1;display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:13px}.earn-table.earn-price-table td[data-label]::before{content:attr(data-label);color:var(--e-w72);font-family:'Hanken Grotesk',system-ui,sans-serif;font-size:12px;white-space:normal;text-align:left}.earn-table.earn-price-table td.earn-pct-cell{grid-column:2;grid-row:1}}
 .earn-checkbox input{width:20px;height:20px;margin-top:2px;accent-color:var(--e-coral);flex-shrink:0}
 .earn-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:24px}
@@ -478,6 +504,8 @@ export function mount(root, { toast }) {
     selectedModels: new Set(),
     discountPct: null, // key default discount off list price; null = the advertised default
     modelDiscounts: new Map(), // model id -> discount, only where it differs from the key default
+    matchBest: false,
+    marketSummary: localPreviewAvailable ? { ...PREVIEW_MARKET_SUMMARY } : {},
     capDailyUSD: 25,
     rateCard: { version: '', updated: '', byModel: {} },
     rateCardState: 'loading', // loading | ready | failed
@@ -508,7 +536,7 @@ export function mount(root, { toast }) {
     offerBusyId: '',
     offerActionError: null, // { offerId, code, message }
     removeTargetId: '',
-    earnings: { available_usdc: 0, paid_usdc: 0, total_earned_usdc: null, recent_requests: 0, today_earned_usd: 0, today_cap_usd: 25, today_cap_unlimited: false, feed: [] },
+    earnings: { available_usdc: 0, paid_usdc: 0, total_earned_usdc: null, recent_requests: 0, today_earned_usd: 0, today_cap_usd: 25, today_cap_unlimited: false, feed: [], demand_by_model: localPreviewAvailable ? PREVIEW_DEMAND_BY_MODEL : [] },
     payouts: { available_usdc: 0, in_flight_usdc: 0, paid_usdc: 0, history: [] },
     // An older Gateway sends no track or hold fields; the view hides them.
     earningsNotOpen: false,
@@ -558,6 +586,11 @@ export function mount(root, { toast }) {
           default_discount_percent: body.default_discount_percent, marketplace_fee_bps: body.marketplace_fee_bps,
           seller_terms_version: body.seller_terms_version,
         };
+        if (body.market_summary && typeof body.market_summary === 'object') {
+          state.marketSummary = body.market_summary;
+        } else if (!state.previewMode) {
+          state.marketSummary = {};
+        }
         if (routable.length > 0) {
           state.providers = routable;
           Object.assign(state, { marketNotOpen: false, authErrorCode: '', authErrorMessage: '' });
@@ -1877,6 +1910,13 @@ export function mount(root, { toast }) {
           <p class="earn-discount-hint" id="earn-discount-hint">A bigger discount puts your key first in line, as long as it's healthy and under its daily cap.</p>
         </div>
         <p class="earn-help" id="earn-discount-help">A whole number from ${b.min}% to ${b.max}%, used for every model unless you change it in the table. A ${b.min}% discount pays you ${100 - b.min}% of list.</p>
+        <label class="earn-checkbox earn-match-toggle">
+          <input type="checkbox" data-input="match-best" ${state.matchBest ? 'checked' : ''} />
+          <span>
+            <strong>Match cheapest offer</strong>
+            <span class="earn-help" style="display:block;margin:2px 0 0;">Set each model to match the deepest active discount on the book (within ${b.min}% to ${b.max}%).</span>
+          </span>
+        </label>
       </div>
       <div class="earn-table-wrap">
         <table class="earn-table earn-price-table">
@@ -1885,11 +1925,13 @@ export function mount(root, { toast }) {
             ${sorted.map((m) => {
               const cells = rateCells(m.model_id);
               const unpriced = !isPriced(m.model_id);
+              const mkt = marketBestDiscount(state.marketSummary, m.model_id, b);
               const reasonId = `earn-unpriced-${String(m.model_id).replace(/[^a-zA-Z0-9_-]/g, '-')}`;
               return `<tr>
                 <td><label style="display:flex;align-items:center;gap:10px;cursor:${unpriced ? 'not-allowed' : 'pointer'};">
                   <input type="checkbox" data-toggle-model="${esc(m.model_id)}" ${state.selectedModels.has(m.model_id) ? 'checked' : ''} ${unpriced ? `disabled${state.rateCardState === 'ready' ? ` aria-describedby="${reasonId}"` : ''}` : ''} />
                   <span class="earn-mono" style="font-size:13px;">${esc(m.model_id)}</span></label>
+                  ${mkt.bestDiscount !== null ? `<div class="earn-market-hint">Cheapest active: <strong>${esc(mkt.bestDiscount)}% off</strong></div>` : ''}
                   ${unpriced && state.rateCardState === 'ready' ? `<div class="earn-help" id="${reasonId}" style="margin:4px 0 0 28px;">No rate card price, so this model cannot be sold yet.</div>` : ''}</td>
                 <td class="num earn-pct-cell"><span class="earn-pct earn-pct-sm"><input type="number" inputmode="numeric" min="${b.min}" max="${b.max}" step="1" class="earn-input earn-mono" data-model-discount="${esc(m.model_id)}" value="${modelDiscount(m.model_id)}" aria-label="Discount for ${esc(m.model_id)}, percent" ${unpriced ? 'disabled' : ''} /><span aria-hidden="true">%</span></span></td>
                 <td class="earn-mono num" data-label="Buyer pays, per 1M in / out">${esc(cells.buyer)}</td>
@@ -2238,6 +2280,22 @@ export function mount(root, { toast }) {
                 <span>${esc(ev.event_type)} · HTTP ${esc(ev.status_code || 'n/a')} · ${esc(ev.reason)}</span>
                 <span style="color:var(--e-w72);">${ev.backoff_seconds ? `retry in ${esc(ev.backoff_seconds)}s` : ''}</span></li>`).join('')}</ul>`}
         </div>` : ''}
+
+      ${(() => {
+        const demandRows = Array.isArray(e.demand_by_model) ? e.demand_by_model.map(formatDemandRow) : [];
+        return `
+      <div class="earn-sub"><strong>Demand by model</strong>
+        ${demandRows.length === 0
+          ? '<p class="earn-help" style="margin:0;">No routing demand recorded yet today. Win rate and skip reasons appear here as buyer traffic arrives.</p>'
+          : `<ul class="earn-demand-list">${demandRows.map((d) => `<li class="earn-demand-row">
+              <div class="earn-demand-head">
+                <span class="earn-mono earn-demand-model">${esc(d.model)}</span>
+                <span class="earn-demand-pill is-${esc(d.tone)}">${esc(d.winRateText)}</span>
+              </div>
+              <div class="earn-demand-detail">${esc(d.detail)}</div>
+            </li>`).join('')}</ul>`}
+      </div>`;
+      })()}
 
       <div class="earn-sub"><strong>Recent served requests</strong>
         ${feedRows.length === 0
@@ -2913,10 +2971,31 @@ POST https://api.malibu.tech/v1/seller/auth/keys
       root.querySelector('[data-btn="discover"]')?.setAttribute('aria-disabled', String(blocked));
       const reason = root.querySelector('[data-reason="acks"]');
       if (reason) reason.hidden = acksGiven();
+    } else if (t.matches('[data-input="match-best"]')) {
+      state.matchBest = t.checked;
+      if (state.matchBest) {
+        const b = pricingBounds();
+        const models = state.discoveredModels.length > 0 ? state.discoveredModels : (currentProvider().supported_models || []);
+        for (const m of models) {
+          const mkt = marketBestDiscount(state.marketSummary, m.model_id, b);
+          if (mkt.bestDiscount !== null) setModelDiscount(m.model_id, mkt.bestDiscount);
+        }
+        render();
+      }
     } else if (t.matches('[data-input="discount"]')) {
+      if (state.matchBest) {
+        state.matchBest = false;
+        const mb = root.querySelector('[data-input="match-best"]');
+        if (mb) mb.checked = false;
+      }
       setKeyDiscount(clampDiscount(t.value, pricingBounds(), keyDiscount()));
       t.value = String(keyDiscount());
     } else if (t.matches('[data-model-discount]')) {
+      if (state.matchBest) {
+        state.matchBest = false;
+        const mb = root.querySelector('[data-input="match-best"]');
+        if (mb) mb.checked = false;
+      }
       setModelDiscount(t.dataset.modelDiscount, clampDiscount(t.value, pricingBounds(), modelDiscount(t.dataset.modelDiscount)));
       t.value = String(modelDiscount(t.dataset.modelDiscount));
     } else if (t.matches('[data-offer-discount-input]')) {

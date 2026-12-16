@@ -1520,3 +1520,47 @@ test('Step 2 renders a searchable provider combobox with Verified badge and pres
   const selectFn = js.slice(js.indexOf('function selectProviderOption('), js.indexOf('const onClick = async'));
   assert.match(selectFn, /#earn-api-key/);
 });
+
+test('marketBestDiscount clamps to bounds and handles missing models cleanly', async () => {
+  const { marketBestDiscount, discountBounds } = await import('../console/views/earn-helpers.mjs');
+  const b = discountBounds({ seller_terms_version: 'v', min_discount_percent: 5, max_discount_percent: 50 });
+  const sum = {
+    'openai/gpt-6.2-astra': { model_id: 'openai/gpt-6.2-astra', best_discount_percent: 35, competition_band: 'low' },
+    'deepseek/deepseek-v4': { model_id: 'deepseek/deepseek-v4', best_discount_percent: 70, competition_band: 'active' },
+  };
+  assert.deepEqual(marketBestDiscount(sum, 'openai/gpt-6.2-astra', b), { bestDiscount: 35, band: 'low' });
+  assert.deepEqual(marketBestDiscount(sum, 'OPENAI/GPT-6.2-ASTRA', b), { bestDiscount: 35, band: 'low' });
+  assert.deepEqual(marketBestDiscount(sum, 'deepseek/deepseek-v4', b), { bestDiscount: 50, band: 'active' });
+  assert.deepEqual(marketBestDiscount(sum, 'unknown/model', b), { bestDiscount: null, band: 'none' });
+  assert.deepEqual(marketBestDiscount(null, 'openai/gpt-6.2-astra', b), { bestDiscount: null, band: 'none' });
+});
+
+test('formatDemandRow formats win rate, skip reasons, and tone without dashes', async () => {
+  const { formatDemandRow } = await import('../console/views/earn-helpers.mjs');
+  const good = formatDemandRow({ model: 'openai/gpt-6.2-astra', requests_won: 15, skipped_price: 5, win_rate_pct: 75 });
+  assert.equal(good.winRateText, '75% win rate');
+  assert.equal(good.detail, '15 won · 5 outbid');
+  assert.equal(good.tone, 'good');
+
+  const bad = formatDemandRow({ model: 'deepseek/deepseek-v4', requests_won: 0, skipped_backoff: 2, skipped_cap: 3, win_rate_pct: 0 });
+  assert.equal(bad.winRateText, '0% win rate');
+  assert.equal(bad.detail, '2 backed off · 3 hit cap');
+  assert.equal(bad.tone, 'bad');
+
+  const empty = formatDemandRow({ model: 'qwen/qwen3-32b' });
+  assert.equal(empty.winRateText, 'No traffic');
+  assert.equal(empty.detail, 'No traffic yet today');
+  assert.equal(empty.tone, 'neutral');
+});
+
+test('Step 3 shows Match cheapest offer toggle + cheapest active hint and Step 7 shows Demand by model', async () => {
+  const js = await read('console/views/earn.js');
+  const step3 = js.slice(js.indexOf('function renderStep3()'), js.indexOf('function renderStep4()'));
+  assert.match(step3, /data-input="match-best"/);
+  assert.match(step3, /Match cheapest offer/);
+  assert.match(step3, /Cheapest active:/);
+
+  const step7 = js.slice(js.indexOf('function renderStep7()'), js.indexOf('function renderPreviewBanner()'));
+  assert.match(step7, /Demand by model/);
+  assert.match(step7, /demand_by_model/);
+});
