@@ -1363,11 +1363,14 @@ test('wallet RPC timeout defaults to 60s and formats the wallet name cleanly', a
   assert.equal(walletTimeoutMessage(''), 'No response from your wallet. Look for its window, or try again.');
   // Resolves normally before timeout.
   assert.equal(await withWalletTimeout(Promise.resolve('0xsig'), { walletName: 'MetaMask', timeoutMs: 50 }), '0xsig');
-  // Rejects with wallet_timeout and exact message when hanging.
+  // Rejects with wallet_timeout and exact message when hanging, even if the underlying promise resolves late.
+  let resolveLate;
+  const latePromise = new Promise((res) => { resolveLate = res; });
   await assert.rejects(
-    withWalletTimeout(new Promise(() => {}), { walletName: 'Phantom EVM', timeoutMs: 10 }),
+    withWalletTimeout(latePromise, { walletName: 'Phantom EVM', timeoutMs: 10 }),
     (err) => err?.code === 'wallet_timeout' && err?.message === 'No response from Phantom EVM. Look for its window, or try again.',
   );
+  resolveLate('0xlate');
   // Both eth_requestAccounts and personal_sign in Earn are wrapped with withWalletTimeout,
   // and timeouts invalidate bindAttempt/signInAttempt so late resolutions cannot proceed.
   const js = await read('console/views/earn.js');

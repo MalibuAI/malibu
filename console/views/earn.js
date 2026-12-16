@@ -1049,9 +1049,11 @@ export function mount(root, { toast }) {
 
   // Before the lock: pick another EVM wallet from the shared picker.
   async function useDifferentWallet() {
+    bindAttempt += 1;
+    discoveryAttempt += 1;
     setSelectedEvmProvider(null);
     Object.assign(state, {
-      walletAddress: '', walletId: '', walletName: '', walletError: '', bindErrorCode: '',
+      bindStep: 'idle', walletAddress: '', walletId: '', walletName: '', walletError: '', bindErrorCode: '',
       evmShortcut: null, walletPickerDismissedShortcut: true,
     });
     await connectBaseWallet();
