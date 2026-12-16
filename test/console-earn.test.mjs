@@ -1187,3 +1187,36 @@ test('a partial go-live names the models that were not listed', async () => {
   assert.match(step6, /data-not-listed/);
   assert.match(step6, /Not listed:/);
 });
+
+test('an older Gateway is never sent a multiplier outside its advertised range', async () => {
+  const { buildOfferRequests, discountBounds, discountPatchBody } = await import('../console/views/earn-helpers.mjs');
+  const acks = { providerTerms: true, persistsState: true };
+  const lows = [0.1, 0.2, 0.25, 0.333, 0.5, 0.505, 0.555, 0.6, 0.75, 0.9];
+  const highs = [0.95, 0.949, 0.9, 0.851];
+  for (const lo of lows) {
+    for (const hi of highs) {
+      if (hi < lo) continue;
+      const bounds = discountBounds({ min_multiplier: lo, max_multiplier: hi });
+      for (let d = 0; d <= 100; d++) {
+        const reqs = buildOfferRequests({ bounds, defaultDiscount: d, modelDiscounts: { b: 100 - d }, models: ['a', 'b'], acks });
+        for (const r of reqs) {
+          assert.ok(r.cost_multiplier >= lo - 1e-12 && r.cost_multiplier <= hi + 1e-12, `lo=${lo} hi=${hi} d=${d} sent ${r.cost_multiplier}`);
+        }
+        const patch = discountPatchBody(d, bounds);
+        assert.ok(patch.cost_multiplier >= lo - 1e-12 && patch.cost_multiplier <= hi + 1e-12, `patch lo=${lo} hi=${hi} d=${d}`);
+      }
+    }
+  }
+  // Fractional limits round inward.
+  assert.equal(discountBounds({ min_multiplier: 0.555, max_multiplier: 0.95 }).max, 44);
+  assert.equal(discountBounds({ min_multiplier: 0.5, max_multiplier: 0.949 }).min, 6);
+});
+
+test('saving an invalid live-offer discount shows an error and sends nothing', async () => {
+  const js = await read('console/views/earn.js');
+  const run = js.slice(js.indexOf('async function runOfferAction('), js.indexOf('function ensurePreviewOffers()'));
+  const guard = run.indexOf("code: 'invalid_pricing'");
+  assert.ok(guard > 0);
+  assert.ok(guard < run.indexOf('performOfferAction('));
+  assert.ok(guard < run.indexOf('if (state.previewMode)'));
+});

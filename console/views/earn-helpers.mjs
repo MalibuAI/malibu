@@ -159,8 +159,10 @@ export function discountBounds(market = {}) {
   } else {
     const lo = Number(m.min_multiplier);
     const hi = Number(m.max_multiplier);
-    max = lo > 0 && lo <= 1 ? Math.round((1 - lo) * 100) : NaN;
-    min = hi > 0 && hi <= 1 ? Math.round((1 - hi) * 100) : NaN;
+    // Round inward, so (100 - d) / 100 always stays inside the Gateway's
+    // advertised [min_multiplier, max_multiplier]: never a multiplier it refuses.
+    max = lo > 0 && lo <= 1 ? Math.floor((1 - lo) * 100 + 1e-9) : NaN;
+    min = hi > 0 && hi <= 1 ? Math.ceil((1 - hi) * 100 - 1e-9) : NaN;
   }
   if (!Number.isFinite(min)) min = MIN_DISCOUNT_PERCENT;
   if (!Number.isFinite(max)) max = LEGACY_MAX_DISCOUNT_PERCENT;

@@ -2119,7 +2119,14 @@ POST https://api.malibu.tech/v1/seller/auth/keys
     let discount;
     if (action === 'reprice') {
       const inp = [...root.querySelectorAll('[data-offer-discount-input]')].find((el) => el.dataset.offerDiscountInput === offerId);
-      discount = clampDiscount(inp?.value, pricingBounds(), offerDiscountPercent(offer) ?? pricingBounds().def);
+      const b = pricingBounds();
+      const n = Number(String(inp?.value ?? '').trim());
+      if (String(inp?.value ?? '').trim() === '' || !Number.isInteger(n) || n < b.min || n > b.max) {
+        state.offerActionError = { offerId, code: 'invalid_pricing', message: `Enter a whole number from ${b.min}% to ${b.max}%.` };
+        render();
+        return;
+      }
+      discount = n;
     }
 
     if (state.previewMode) {
