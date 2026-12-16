@@ -112,7 +112,8 @@ function vercelDeploymentHosts(env = process.env) {
 function isTrustedOrigin(origin, env = process.env) {
   if (typeof origin !== 'string' || !origin) return false;
   if (origin === 'https://malibu.tech' || origin === 'https://www.malibu.tech') return true;
-  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
+  const isProd = String((env && env.VERCEL_ENV) || '').trim() === 'production';
+  if (!isProd && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
   for (const host of vercelDeploymentHosts(env)) {
     if (origin === `https://${host}`) return true;
   }
@@ -122,6 +123,10 @@ function isTrustedOrigin(origin, env = process.env) {
 function resolvePublicBaseURL(req, env = process.env) {
   const configured = String(env.WAITLIST_PUBLIC_URL || '').trim().replace(/\/+$/, '');
   if (configured) return configured;
+
+  if (String((env && env.VERCEL_ENV) || '').trim() === 'production') {
+    return 'https://malibu.tech';
+  }
 
   const origin = req && req.headers && req.headers.origin;
   if (typeof origin === 'string' && isTrustedOrigin(origin, env)) {

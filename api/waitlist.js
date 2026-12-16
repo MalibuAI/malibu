@@ -98,26 +98,6 @@ function readRateLimitStoreConfig(env) {
   return url && token ? { url, token } : null;
 }
 
-async function kvGetCount(fetchImpl, kv, key) {
-  try {
-    const res = await fetchImpl(`${kv.url}/get/${encodeURIComponent(key)}`, {
-      method: 'GET',
-      headers: {
-        Authorization: `Bearer ${kv.token}`,
-      },
-      signal: AbortSignal.timeout(2000),
-    });
-    if (!res.ok) return null;
-    const data = await res.json();
-    const raw = data && data.result;
-    if (raw === null || raw === undefined) return 0;
-    const count = Number(raw);
-    return Number.isFinite(count) && count >= 0 ? count : null;
-  } catch {
-    return null;
-  }
-}
-
 async function kvIncrementWithTTL(fetchImpl, kv, key, ttlSeconds) {
   try {
     const res = await fetchImpl(`${kv.url}/pipeline`, {
@@ -138,6 +118,22 @@ async function kvIncrementWithTTL(fetchImpl, kv, key, ttlSeconds) {
     return Number.isFinite(count) && count > 0 ? count : null;
   } catch {
     return null;
+  }
+}
+
+async function kvDecrement(fetchImpl, kv, key) {
+  try {
+    await fetchImpl(`${kv.url}/pipeline`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${kv.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify([['DECR', key]]),
+      signal: AbortSignal.timeout(2000),
+    });
+  } catch {
+    // Best-effort release; key still expires via TTL.
   }
 }
 
@@ -171,21 +167,28 @@ async function allowDurableRateSlot(fetchImpl, env, ip, nowMs, memoryStore) {
   return { ok: true, allowed: allowRateSlot(memoryStore, ip, nowMs) };
 }
 
-async function isUnderGlobalDailyCap(fetchImpl, env, nowMs) {
+async function reserveGlobalDailySlot(fetchImpl, env, nowMs) {
   const kv = readRateLimitStoreConfig(env);
-  if (!kv) return true;
+  if (!kv) return { ok: true, reserved: false, key: '' };
   const utcDay = new Date(nowMs).toISOString().slice(0, 10);
   const key = `waitlist:day:${utcDay}`;
-  const count = await kvGetCount(fetchImpl, kv, key);
-  return count !== null && count < readGlobalDailyCap(env);
+  const count = await kvIncrementWithTTL(fetchImpl, kv, key, 172800);
+  if (count === null) {
+    return { ok: false, reserved: false, key };
+  }
+  if (count > readGlobalDailyCap(env)) {
+    await kvDecrement(fetchImpl, kv, key);
+    return { ok: false, reserved: false, key };
+  }
+  return { ok: true, reserved: true, key };
 }
 
-async function recordGlobalDailySignup(fetchImpl, env, nowMs) {
+async function releaseGlobalDailySlot(fetchImpl, env, slot) {
+  if (!slot || !slot.reserved) return;
   const kv = readRateLimitStoreConfig(env);
-  if (!kv) return;
-  const utcDay = new Date(nowMs).toISOString().slice(0, 10);
-  const key = `waitlist:day:${utcDay}`;
-  await kvIncrementWithTTL(fetchImpl, kv, key, 172800);
+  if (kv) {
+    await kvDecrement(fetchImpl, kv, slot.key);
+  }
 }
 
 function allowRateSlot(store, key, nowMs) {
@@ -317,7 +320,8 @@ function createWaitlistHandler(deps = {}) {
       return;
     }
 
-    if (!(await isUnderGlobalDailyCap(fetchImpl, env, nowMs))) {
+    const dailySlot = await reserveGlobalDailySlot(fetchImpl, env, nowMs);
+    if (!dailySlot.ok) {
       sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
       return;
     }
@@ -329,15 +333,18 @@ function createWaitlistHandler(deps = {}) {
     try {
       checkRes = await resendRequest(fetchImpl, cfg.apiKey, contactPath);
     } catch {
+      await releaseGlobalDailySlot(fetchImpl, env, dailySlot);
       sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
       return;
     }
     if (checkRes.ok) {
-      // Existing or unsubscribed contact: keep state untouched and return idempotent 202.
+      // Existing or unsubscribed contact: release daily slot and return idempotent 202.
+      await releaseGlobalDailySlot(fetchImpl, env, dailySlot);
       sendJSON(res, 202, { status: 'ok' });
       return;
     }
     if (checkRes.status !== 404) {
+      await releaseGlobalDailySlot(fetchImpl, env, dailySlot);
       sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
       return;
     }
@@ -385,10 +392,12 @@ function createWaitlistHandler(deps = {}) {
         idempotencyKey: `waitlist-${campaign}-${idempotencyHash}`,
       });
     } catch {
+      await releaseGlobalDailySlot(fetchImpl, env, dailySlot);
       sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
       return;
     }
     if (!mailRes.ok) {
+      await releaseGlobalDailySlot(fetchImpl, env, dailySlot);
       sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
       return;
     }
@@ -413,7 +422,6 @@ function createWaitlistHandler(deps = {}) {
       return;
     }
 
-    await recordGlobalDailySignup(fetchImpl, env, nowMs);
     sendJSON(res, 202, { status: 'ok' });
   };
 }

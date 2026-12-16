@@ -282,17 +282,18 @@ test('waitlist resists spoofed x-forwarded-for and enforces both in-memory and s
 
   // Durable KV REST pipeline shares limits across independent cold-started instances.
   const kvCounts = new Map();
-  let lastExpireCmd = null;
+  let lastRlExpireCmd = null;
   const sharedFetch = async (url, init) => {
-    if (url.startsWith('https://kv.example/get/')) {
-      const key = decodeURIComponent(url.slice('https://kv.example/get/'.length));
-      const val = kvCounts.has(key) ? String(kvCounts.get(key)) : null;
-      return { ok: true, status: 200, json: async () => ({ result: val }) };
-    }
     if (url.startsWith('https://kv.example/pipeline')) {
       const cmds = JSON.parse(init.body);
+      const op = cmds[0][0];
       const key = cmds[0][1];
-      lastExpireCmd = cmds[1];
+      if (op === 'DECR') {
+        const next = Math.max(0, (kvCounts.get(key) || 0) - 1);
+        kvCounts.set(key, next);
+        return { ok: true, status: 200, json: async () => [{ result: next }] };
+      }
+      if (key.startsWith('waitlist:rl:')) lastRlExpireCmd = cmds[1];
       const next = (kvCounts.get(key) || 0) + 1;
       kvCounts.set(key, next);
       return { ok: true, status: 200, json: async () => [{ result: next }, { result: 1 }] };
@@ -308,10 +309,10 @@ test('waitlist resists spoofed x-forwarded-for and enforces both in-memory and s
     });
     assert.equal(r.statusCode, 202);
   }
-  assert.equal(lastExpireCmd[0], 'EXPIRE');
-  assert.match(lastExpireCmd[1], /^waitlist:rl:\d+:[0-9a-f]{24}$/);
-  assert.equal(lastExpireCmd[2], '7200');
-  assert.equal(lastExpireCmd.length, 3);
+  assert.equal(lastRlExpireCmd[0], 'EXPIRE');
+  assert.match(lastRlExpireCmd[1], /^waitlist:rl:\d+:[0-9a-f]{24}$/);
+  assert.equal(lastRlExpireCmd[2], '7200');
+  assert.equal(lastRlExpireCmd.length, 3);
 
   const freshInst = createWaitlistHandler({ env: kvEnv, now: () => 1_765_000_000_000, fetch: sharedFetch });
   const kvBlocked = await invoke(freshInst, {
@@ -321,34 +322,53 @@ test('waitlist resists spoofed x-forwarded-for and enforces both in-memory and s
   assert.equal(kvBlocked.statusCode, 429);
   assert.equal(kvBlocked.json().error.code, 'waitlist_rate_limited');
 
-  // Global daily KV cap checks read-only before Resend lookup, increments only after POST /contacts succeeds,
-  // and stops all Resend API calls (GET or POST) across different IPs once the cap is reached.
+  // Atomic INCR/DECR global daily KV cap releases slots on existing contacts and failed email sends,
+  // forces https://malibu.tech for unsubscribe links in production even when Origin/Host is a preview URL,
+  // and stops all Resend API calls (GET or POST) once the daily cap is reached.
   const nowMs = 1_765_000_000_000;
   const dayKey = `waitlist:day:${new Date(nowMs).toISOString().slice(0, 10)}`;
   const dayEnv = { ...kvEnv, WAITLIST_GLOBAL_DAILY_CAP: '2' };
   let failEmailNext = false;
+  let existingLookupNext = false;
   const resendRequests = [];
   const dayFetch = async (url, init) => {
-    if (url.startsWith('https://kv.example/get/')) {
-      const key = decodeURIComponent(url.slice('https://kv.example/get/'.length));
-      const val = kvCounts.has(key) ? String(kvCounts.get(key)) : null;
-      return { ok: true, status: 200, json: async () => ({ result: val }) };
-    }
     if (url.startsWith('https://kv.example/pipeline')) {
       const cmds = JSON.parse(init.body);
+      const op = cmds[0][0];
       const key = cmds[0][1];
+      if (op === 'DECR') {
+        const next = Math.max(0, (kvCounts.get(key) || 0) - 1);
+        kvCounts.set(key, next);
+        return { ok: true, status: 200, json: async () => [{ result: next }] };
+      }
       const next = (kvCounts.get(key) || 0) + 1;
       kvCounts.set(key, next);
       return { ok: true, status: 200, json: async () => [{ result: next }, { result: 1 }] };
     }
-    resendRequests.push({ url, method: (init && init.method) || 'GET' });
+    resendRequests.push({
+      url,
+      method: (init && init.method) || 'GET',
+      body: init && init.body ? JSON.parse(init.body) : null,
+    });
     if (url.endsWith('/emails')) {
       if (failEmailNext) return { ok: false, status: 502 };
       return { ok: true, status: 200 };
     }
-    if (init && init.method === 'GET') return { ok: false, status: 404 };
+    if (init && init.method === 'GET') {
+      return existingLookupNext ? { ok: true, status: 200 } : { ok: false, status: 404 };
+    }
     return { ok: true, status: 200 };
   };
+
+  existingLookupNext = true;
+  const existingInst = createWaitlistHandler({ env: dayEnv, now: () => nowMs, fetch: dayFetch });
+  const existingRes = await invoke(existingInst, {
+    headers: { 'x-vercel-forwarded-for': '203.0.113.98' },
+    body: { email: 'already@example.com', campaign: 'unlimited-pilot' },
+  });
+  assert.equal(existingRes.statusCode, 202);
+  assert.equal(kvCounts.get(dayKey) || 0, 0);
+  existingLookupNext = false;
 
   failEmailNext = true;
   const failedEmailInst = createWaitlistHandler({ env: dayEnv, now: () => nowMs, fetch: dayFetch });
@@ -364,11 +384,17 @@ test('waitlist resists spoofed x-forwarded-for and enforces both in-memory and s
   for (let i = 0; i < 2; i++) {
     const inst = createWaitlistHandler({ env: dayEnv, now: () => nowMs, fetch: dayFetch });
     const r = await invoke(inst, {
-      headers: { 'x-vercel-forwarded-for': `203.0.113.${100 + i}` },
+      headers: {
+        origin: 'https://malibu-preview-123.vercel.app',
+        host: 'malibu-preview-123.vercel.app',
+        'x-vercel-forwarded-for': `203.0.113.${100 + i}`,
+      },
       body: { email: `day${i}@example.com`, campaign: 'unlimited-pilot' },
     });
     assert.equal(r.statusCode, 202);
   }
+  const prodMail = resendRequests.find((r) => r.url.endsWith('/emails'));
+  assert.match(prodMail.body.headers['List-Unsubscribe'], /^<https:\/\/malibu\.tech\/api\/waitlist-unsubscribe\?token=v1\..+>$/);
   assert.equal(kvCounts.get(dayKey), 2);
   const resendCallsBeforeCap = resendRequests.length;
 
@@ -379,7 +405,16 @@ test('waitlist resists spoofed x-forwarded-for and enforces both in-memory and s
   });
   assert.equal(dayCapBlocked.statusCode, 503);
   assert.equal(dayCapBlocked.json().error.code, 'waitlist_unavailable');
+  assert.equal(kvCounts.get(dayKey), 2);
   assert.equal(resendRequests.length, resendCallsBeforeCap);
+
+  // Production rejects localhost origins even though previews allow them.
+  const prodLocalhost = await invoke(dayCapInst, {
+    headers: { origin: 'http://localhost:5173', 'x-vercel-forwarded-for': '203.0.113.111' },
+    body: { email: 'local@example.com', campaign: 'unlimited-pilot' },
+  });
+  assert.equal(prodLocalhost.statusCode, 403);
+  assert.equal(prodLocalhost.json().error.code, 'forbidden_origin');
 
   // Production fails closed without KV (even if memory mode requested) unless vercel_waf is set.
   for (const extra of [{}, { WAITLIST_RATE_LIMIT_MODE: 'memory' }]) {
