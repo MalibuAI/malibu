@@ -1113,10 +1113,10 @@ test('discountBounds reads 30-95% and 5-50% Gateways dynamically', async () => {
   assert.deepEqual(discountBounds({ min_multiplier: 0.5, max_multiplier: 0.95, buyback_factor: 0.9 }), { min: 5, max: 50, def: 50, newApi: false, termsVersion: '' });
   // Nothing known (legacy fallback): 5..50.
   assert.deepEqual(discountBounds({}), { min: 5, max: 50, def: 50, newApi: false, termsVersion: '' });
-  // New-API Gateway with missing min or max falls back consistently to 30..50.
-  assert.deepEqual(discountBounds({ seller_terms_version: 'v' }), { min: 30, max: 50, def: 50, newApi: true, termsVersion: 'v' });
+  // New-API Gateway with missing min or max falls back uniformly to 5..50.
+  assert.deepEqual(discountBounds({ seller_terms_version: 'v' }), { min: 5, max: 50, def: 50, newApi: true, termsVersion: 'v' });
   assert.deepEqual(discountBounds({ seller_terms_version: 'v', min_discount_percent: 30 }), { min: 30, max: 50, def: 50, newApi: true, termsVersion: 'v' });
-  assert.deepEqual(discountBounds({ seller_terms_version: 'v', max_discount_percent: 95 }), { min: 30, max: 95, def: 50, newApi: true, termsVersion: 'v' });
+  assert.deepEqual(discountBounds({ seller_terms_version: 'v', max_discount_percent: 95 }), { min: 5, max: 95, def: 50, newApi: true, termsVersion: 'v' });
   // Nonsense never widens past 5..95.
   assert.deepEqual(discountBounds({ seller_terms_version: 'v', min_discount_percent: 0, max_discount_percent: 99 }), { min: 5, max: 95, def: 50, newApi: true, termsVersion: 'v' });
   assert.equal(discountBounds({ min_multiplier: 0.05, max_multiplier: 0.7 }).max, 95);

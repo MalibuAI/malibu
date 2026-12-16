@@ -13,12 +13,10 @@ export const MIN_COST_MULTIPLIER = 0.5;
 export const MAX_COST_MULTIPLIER = 0.95;
 export const MAX_ACTIVE_OFFERS = 50;
 // SPEC-056 discount pricing: a whole-number percent off Malibu's rate card,
-// 30..95, pre-filled at 50. The seller is paid (100 - discount)% of the buyer
-// price. HARD_MIN/HARD_MAX bound dynamic Gateway responses so both older
-// Gateways (5..50%) and current Gateways (30..95%) work seamlessly.
-export const HARD_MIN_DISCOUNT_PERCENT = 5;
-export const HARD_MAX_DISCOUNT_PERCENT = 95;
-export const MIN_DISCOUNT_PERCENT = 30;
+// bounded dynamically by GET /v1/seller/providers (5..50% on older Gateways,
+// 30..95% on current Gateways, pre-filled at 50%). The seller is paid
+// (100 - discount)% of the buyer price.
+export const MIN_DISCOUNT_PERCENT = 5;
 export const MAX_DISCOUNT_PERCENT = 95;
 export const DEFAULT_DISCOUNT_PERCENT = 50;
 // Older Gateways advertise only min/max_multiplier; their floor is 0.50.
@@ -162,13 +160,8 @@ export function discountBounds(market = {}) {
   let min;
   let max;
   if (terms) {
-    // Deployed terms-versioned Gateways always advertise min/max_discount_percent.
-    // If either field is ever omitted, fall back to [30, 50], the safe
-    // intersection accepted by both 5-50% and 30-95% Gateways.
     min = whole(m.min_discount_percent);
     max = whole(m.max_discount_percent);
-    if (!Number.isFinite(min)) min = MIN_DISCOUNT_PERCENT;
-    if (!Number.isFinite(max)) max = LEGACY_MAX_DISCOUNT_PERCENT;
   } else {
     const lo = Number(m.min_multiplier);
     const hi = Number(m.max_multiplier);
@@ -176,11 +169,11 @@ export function discountBounds(market = {}) {
     // advertised [min_multiplier, max_multiplier]: never a multiplier it refuses.
     max = lo > 0 && lo <= 1 ? Math.floor((1 - lo) * 100 + 1e-9) : NaN;
     min = hi > 0 && hi <= 1 ? Math.ceil((1 - hi) * 100 - 1e-9) : NaN;
-    if (!Number.isFinite(min)) min = HARD_MIN_DISCOUNT_PERCENT;
-    if (!Number.isFinite(max)) max = LEGACY_MAX_DISCOUNT_PERCENT;
   }
-  min = clampInt(min, HARD_MIN_DISCOUNT_PERCENT, HARD_MAX_DISCOUNT_PERCENT);
-  max = clampInt(max, min, HARD_MAX_DISCOUNT_PERCENT);
+  if (!Number.isFinite(min)) min = MIN_DISCOUNT_PERCENT;
+  if (!Number.isFinite(max)) max = LEGACY_MAX_DISCOUNT_PERCENT;
+  min = clampInt(min, MIN_DISCOUNT_PERCENT, MAX_DISCOUNT_PERCENT);
+  max = clampInt(max, min, MAX_DISCOUNT_PERCENT);
   const def = terms && Number.isInteger(m.default_discount_percent) ? m.default_discount_percent : DEFAULT_DISCOUNT_PERCENT;
   return { min, max, def: clampInt(def, min, max), newApi: Boolean(terms), termsVersion: terms };
 }

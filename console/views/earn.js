@@ -884,6 +884,7 @@ export function mount(root, { toast }) {
   try { pendingBindState = sessionStorage.getItem(SELLER_BIND_STATE_KEY) || ''; } catch { /* noop */ }
   let bindChannel = null;
   let bindAttempt = 0; // a cancelled wallet request never writes back
+  let discoveryAttempt = 0; // separate counter for wallet picker discovery
   let signInTimer = null;
 
   function stopSignInTimer() {
@@ -989,11 +990,13 @@ export function mount(root, { toast }) {
   // Cancel a sign-in, wallet connection or signature that is still waiting.
   function cancelBindStep() {
     bindAttempt += 1;
+    discoveryAttempt += 1;
     stopSignInTimer();
     if (state.bindStep === 'signing_in') {
       pendingBindState = '';
       try { sessionStorage.removeItem(SELLER_BIND_STATE_KEY); } catch { /* noop */ }
     }
+    state.pickerLoading = false;
     state.bindStep = 'idle';
     render();
   }
@@ -1072,9 +1075,9 @@ export function mount(root, { toast }) {
     state.showWalletPicker = true;
     state.pickerLoading = true;
     render();
-    const my = ++bindAttempt;
+    const my = ++discoveryAttempt;
     const evmWallets = await discoverEvmWallets();
-    if (destroyed || my !== bindAttempt) return;
+    if (destroyed || my !== discoveryAttempt) return;
     detectedEvmWallets = evmWallets;
     state.pickerLoading = false;
     if (evmWallets.length === 0) {
@@ -1087,6 +1090,7 @@ export function mount(root, { toast }) {
   async function connectSelectedEvmWallet(walletId) {
     const chosen = detectedEvmWallets.find((w) => w.id === walletId);
     if (!chosen || !chosen.provider) return;
+    discoveryAttempt += 1;
     setSelectedEvmProvider(chosen.provider);
     Object.assign(state, {
       showWalletPicker: false, pickerLoading: false, bindStep: 'connecting',
@@ -2681,6 +2685,7 @@ POST https://api.malibu.tech/v1/seller/auth/keys
     } else if (action === 'cancel-bind') {
       cancelBindStep();
     } else if (action === 'close-wallet-picker') {
+      discoveryAttempt += 1;
       state.showWalletPicker = false;
       state.pickerLoading = false;
       if (!state.walletAddress) {
