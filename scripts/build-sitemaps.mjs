@@ -22,6 +22,7 @@ export const CORE_ROUTES = [
   '/',
   '/models/',
   '/plans/',
+  '/unlimited/',
   '/verify/',
   '/affiliate/',
   '/network/',
