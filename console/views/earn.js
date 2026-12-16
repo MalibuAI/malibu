@@ -1899,6 +1899,8 @@ export function mount(root, { toast }) {
     const b = pricingBounds();
     const def = keyDiscount();
     const updated = formatDate(state.rateCard.updated);
+    const hasAnyMarket = sorted.some((m) => marketBestDiscount(state.marketSummary, m.model_id, b).bestDiscount !== null);
+    if (!hasAnyMarket) state.matchBest = false;
 
     return `
       <h2 class="earn-h2">Set your price</h2>
@@ -1910,13 +1912,14 @@ export function mount(root, { toast }) {
           <p class="earn-discount-hint" id="earn-discount-hint">A bigger discount puts your key first in line, as long as it's healthy and under its daily cap.</p>
         </div>
         <p class="earn-help" id="earn-discount-help">A whole number from ${b.min}% to ${b.max}%, used for every model unless you change it in the table. A ${b.min}% discount pays you ${100 - b.min}% of list.</p>
+        ${hasAnyMarket ? `
         <label class="earn-checkbox earn-match-toggle">
           <input type="checkbox" data-input="match-best" ${state.matchBest ? 'checked' : ''} />
           <span>
             <strong>Match cheapest offer</strong>
-            <span class="earn-help" style="display:block;margin:2px 0 0;">Set each model to match the deepest active discount on the book (within ${b.min}% to ${b.max}%).</span>
+            <span class="earn-help" style="display:block;margin:2px 0 0;">Set each model with active offers to match the deepest active discount on the book (within ${b.min}% to ${b.max}%).</span>
           </span>
-        </label>
+        </label>` : ''}
       </div>
       <div class="earn-table-wrap">
         <table class="earn-table earn-price-table">
@@ -2972,15 +2975,22 @@ POST https://api.malibu.tech/v1/seller/auth/keys
       const reason = root.querySelector('[data-reason="acks"]');
       if (reason) reason.hidden = acksGiven();
     } else if (t.matches('[data-input="match-best"]')) {
-      state.matchBest = t.checked;
-      if (state.matchBest) {
+      if (t.checked) {
         const b = pricingBounds();
         const models = state.discoveredModels.length > 0 ? state.discoveredModels : (currentProvider().supported_models || []);
+        let applied = 0;
         for (const m of models) {
           const mkt = marketBestDiscount(state.marketSummary, m.model_id, b);
-          if (mkt.bestDiscount !== null) setModelDiscount(m.model_id, mkt.bestDiscount);
+          if (mkt.bestDiscount !== null) {
+            setModelDiscount(m.model_id, mkt.bestDiscount);
+            applied += 1;
+          }
         }
+        state.matchBest = applied > 0;
+        t.checked = state.matchBest;
         render();
+      } else {
+        state.matchBest = false;
       }
     } else if (t.matches('[data-input="discount"]')) {
       if (state.matchBest) {
