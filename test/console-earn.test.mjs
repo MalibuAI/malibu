@@ -1314,11 +1314,16 @@ test('every error code in console/views/EARN-SPEC.md has a dedicated ERROR_COPY 
   assert.ok(tableStart > 0 && tableEnd > tableStart, 'Error-Code Parity Table section not found');
   const table = spec.slice(tableStart, tableEnd);
   const codes = [...table.matchAll(/^\|\s*`([a-z0-9_]+)`\s*\|/gm)].map((m) => m[1]);
+  const codeSet = new Set(codes);
+  assert.equal(codeSet.size, codes.length, 'duplicate error code in EARN-SPEC.md table');
   assert.ok(codes.length >= 50, `expected at least 50 error codes in spec table, got ${codes.length}`);
   for (const code of codes) {
     assert.ok(Object.prototype.hasOwnProperty.call(ERROR_COPY, code), `missing ERROR_COPY entry for ${code}`);
     assert.ok(ERROR_COPY[code].trim().length > 0, `empty ERROR_COPY entry for ${code}`);
     assert.doesNotMatch(ERROR_COPY[code], DASHES, `${code} copy has a dash`);
+  }
+  for (const key of Object.keys(ERROR_COPY)) {
+    assert.ok(codeSet.has(key), `ERROR_COPY key ${key} missing from EARN-SPEC.md Error-Code Parity Table`);
   }
   // Explicitly verify credential_reported and seller_frozen have dedicated copy.
   assert.ok(codes.includes('credential_reported'));

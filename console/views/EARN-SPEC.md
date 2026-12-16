@@ -1,7 +1,7 @@
 # Console Earn View Specification
 
-**Status:** Canonical UI and client-contract spec for `/console/?view=earn`
-**Reconciled to:** `console/views/earn.js`, `console/views/earn-helpers.mjs`, `console/seller-session.mjs`, `console/seller-bind.mjs`, and `SPEC-056` v0.4.12 (Gateway TEE `e7f3882f`, Coordinator `v1.8.351`).
+**Status:** Canonical UI and client-contract spec for `/console/?view=earn` (source-only; not copied into `dist/` by Vite)
+**Reconciled to:** `console/views/earn.js`, `console/views/earn-helpers.mjs`, `console/seller-session.mjs`, `console/seller-bind.mjs`, and `SPEC-056` v0.4.12.
 
 This document specifies the Console Earn view's auth lifecycle, step state machine, Gateway contract, error-code parity, UI/security invariants, and test coverage. Normative backend rules live in `SPEC-056` and `SPEC-005` Appendix H.
 
