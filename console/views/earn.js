@@ -1157,6 +1157,7 @@ export function mount(root, { toast }) {
         provider = matched.provider;
       }
     }
+    if (stale()) return;
     if (!state.previewMode && (!provider || typeof provider.request !== 'function')) {
       state.bindStep = 'idle';
       state.walletError = `Could not find ${walletName || 'your EVM wallet'}. Choose a wallet below to connect and sign.`;

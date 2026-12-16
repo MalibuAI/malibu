@@ -55,7 +55,7 @@ export const ERROR_COPY = Object.freeze({
   invalid_seller_key: 'Your seller sign-in is no longer valid. Sign in again to continue.',
   too_many_seller_keys: 'This wallet has reached the limit of 20 active seller sign-ins. Contact support to clear the old ones.',
   invalid_wallet_address: 'Your wallet did not give a valid Base address. Select an account in your wallet and try again.',
-  wallet_not_found: 'No browser wallet found. Open this page in a browser with a wallet such as Coinbase Wallet or MetaMask, or sign in with GitHub.',
+  wallet_not_found: 'No browser EVM wallet found. Open this page in a browser with a wallet such as Phantom, MetaMask, Coinbase Wallet, or Rabby, or sign in with GitHub.',
   wallet_connect_failed: 'Your wallet did not connect. Unlock it and try again.',
   wallet_connect_rejected: 'Wallet connection was cancelled.',
   seller_frozen: 'Payouts are paused while Malibu reviews your account. Earnings keep accruing during the review. Contact support to ask for a review.',
