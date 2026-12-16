@@ -161,6 +161,9 @@ export function discountBounds(market = {}) {
   let min;
   let max;
   if (terms) {
+    // Deployed terms-versioned Gateways always advertise min/max_discount_percent.
+    // If either field is ever omitted, fall back to [30, 50], the safe
+    // intersection accepted by both 5-50% and 30-95% Gateways.
     min = whole(m.min_discount_percent);
     max = whole(m.max_discount_percent);
     if (!Number.isFinite(min)) min = MIN_DISCOUNT_PERCENT;

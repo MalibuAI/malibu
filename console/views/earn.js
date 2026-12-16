@@ -1132,9 +1132,15 @@ export function mount(root, { toast }) {
     const walletName = shortcut ? shortcut.walletName : state.walletName;
     if (!isValidEvmAddress(addr)) return;
 
+    const my = ++bindAttempt;
+    const stale = () => destroyed || my !== bindAttempt;
+    Object.assign(state, { bindStep: 'signing', bindErrorCode: '', walletError: '', walletName });
+    render();
+
     let provider = shortcut ? null : selectedEvmProvider;
     if (!state.previewMode && shortcut) {
       const evmWallets = await discoverEvmWallets();
+      if (stale()) return;
       detectedEvmWallets = evmWallets;
       const matched = evmSignInShortcut(readWalletAuthSession(), evmWallets)?.matchedWallet;
       if (matched?.provider) {
@@ -1143,18 +1149,12 @@ export function mount(root, { toast }) {
       }
     }
     if (!state.previewMode && (!provider || typeof provider.request !== 'function')) {
+      state.bindStep = 'idle';
       state.walletError = `Could not find ${walletName || 'your EVM wallet'}. Choose a wallet below to connect and sign.`;
       state.evmShortcut = null;
       await connectBaseWallet();
       return;
     }
-
-    // The address being bound, fixed for this attempt even if the wallet
-    // switches accounts meanwhile.
-    Object.assign(state, { bindStep: 'signing', bindErrorCode: '', walletError: '', walletName });
-    render();
-    const my = ++bindAttempt;
-    const stale = () => destroyed || my !== bindAttempt;
 
     if (state.previewMode) {
       await new Promise((r) => setTimeout(r, 700));
