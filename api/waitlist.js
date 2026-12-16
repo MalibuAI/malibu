@@ -392,6 +392,32 @@ function createWaitlistHandler(deps = {}) {
       return;
     }
 
+    // Store the Resend contact first so persistent contact-create failures
+    // never leave a user with a confirmation email but no waitlist entry.
+    let createRes;
+    try {
+      createRes = await resendRequest(fetchImpl, cfg.apiKey, `${audPath}/contacts`, {
+        method: 'POST',
+        body: {
+          email: parsedEmail.email,
+          first_name: source,
+          last_name: campaign,
+          unsubscribed: false,
+        },
+      });
+    } catch {
+      await releasePerEmailPending(fetchImpl, env, emailSlot);
+      await releaseGlobalDailySlot(fetchImpl, env, dailySlot);
+      sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
+      return;
+    }
+    if (!createRes.ok) {
+      await releasePerEmailPending(fetchImpl, env, emailSlot);
+      await releaseGlobalDailySlot(fetchImpl, env, dailySlot);
+      sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
+      return;
+    }
+
     if (emailSlot.shouldSend) {
       let unsubscribeURL = '';
       if (cfg.unsubscribeSecret) {
@@ -425,51 +451,32 @@ function createWaitlistHandler(deps = {}) {
         };
       }
 
-      // Send confirmation before storing the contact so transient email failures
-      // return 503 and allow a retry, while 2-phase KV send dedupe + Idempotency-Key
-      // prevent repeat emails (and 120s pending lock never strands timeouts).
-      let mailRes;
+      let mailFailed = false;
       try {
-        mailRes = await resendRequest(fetchImpl, cfg.apiKey, '/emails', {
+        const mailRes = await resendRequest(fetchImpl, cfg.apiKey, '/emails', {
           method: 'POST',
           body: emailPayload,
           idempotencyKey: `waitlist-${campaign}-${idempotencyHash}`,
         });
+        mailFailed = !mailRes.ok;
       } catch {
-        await releasePerEmailPending(fetchImpl, env, emailSlot);
-        await releaseGlobalDailySlot(fetchImpl, env, dailySlot);
-        sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
-        return;
+        mailFailed = true;
       }
-      if (!mailRes.ok) {
+
+      if (mailFailed) {
+        // Best-effort rollback so failed confirmation emails leave neither
+        // an un-emailed contact nor a blocked retry path.
+        try {
+          await resendRequest(fetchImpl, cfg.apiKey, contactPath, { method: 'DELETE' });
+        } catch {
+          // Best-effort rollback only; 120s pending lock still clears cleanly.
+        }
         await releasePerEmailPending(fetchImpl, env, emailSlot);
         await releaseGlobalDailySlot(fetchImpl, env, dailySlot);
         sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
         return;
       }
       await markPerEmailSent(fetchImpl, env, emailSlot);
-    }
-
-    let createRes;
-    try {
-      createRes = await resendRequest(fetchImpl, cfg.apiKey, `${audPath}/contacts`, {
-        method: 'POST',
-        body: {
-          email: parsedEmail.email,
-          first_name: source,
-          last_name: campaign,
-          unsubscribed: false,
-        },
-      });
-    } catch {
-      await releaseGlobalDailySlot(fetchImpl, env, dailySlot);
-      sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
-      return;
-    }
-    if (!createRes.ok) {
-      await releaseGlobalDailySlot(fetchImpl, env, dailySlot);
-      sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
-      return;
     }
 
     sendJSON(res, 202, { status: 'ok' });

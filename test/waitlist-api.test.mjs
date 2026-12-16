@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 
@@ -152,7 +154,7 @@ test('waitlist rejects non-empty company_url with 400 without calling Resend or 
   assert.equal(calls.length, 1);
 });
 
-test('waitlist sends confirmation email before storing contact, returns 503 if send fails, and uses List-Unsubscribe + Idempotency-Key', async () => {
+test('waitlist stores contact, sends confirmation email with List-Unsubscribe + Idempotency-Key, and rolls back contact on email failure', async () => {
   const calls = [];
   const handler = createWaitlistHandler({
     env: BASE_ENV,
@@ -184,21 +186,25 @@ test('waitlist sends confirmation email before storing contact, returns 503 if s
     calls[0].url,
     'https://api.resend.com/audiences/aud_123/contacts/alice%2Btest%40example.com',
   );
-  const mailCall = calls[1];
-  assert.equal(mailCall.url, 'https://api.resend.com/emails');
-  assert.match(mailCall.headers['Idempotency-Key'], /^waitlist-unlimited-pilot-[0-9a-f]{24}$/);
-  assert.deepEqual(mailCall.body.to, ['alice+test@example.com']);
-  const unsubHeader = mailCall.body.headers['List-Unsubscribe'];
-  assert.match(unsubHeader, /^<https:\/\/malibu\.tech\/api\/waitlist-unsubscribe\?token=v1\..+>$/);
-  assert.equal(mailCall.body.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
+  assert.equal(calls[0].method, 'GET');
 
-  assert.equal(calls[2].url, 'https://api.resend.com/audiences/aud_123/contacts');
-  assert.deepEqual(calls[2].body, {
+  assert.equal(calls[1].url, 'https://api.resend.com/audiences/aud_123/contacts');
+  assert.equal(calls[1].method, 'POST');
+  assert.deepEqual(calls[1].body, {
     email: 'alice+test@example.com',
     first_name: 'other',
     last_name: 'unlimited-pilot',
     unsubscribed: false,
   });
+
+  const mailCall = calls[2];
+  assert.equal(mailCall.url, 'https://api.resend.com/emails');
+  assert.equal(mailCall.method, 'POST');
+  assert.match(mailCall.headers['Idempotency-Key'], /^waitlist-unlimited-pilot-[0-9a-f]{24}$/);
+  assert.deepEqual(mailCall.body.to, ['alice+test@example.com']);
+  const unsubHeader = mailCall.body.headers['List-Unsubscribe'];
+  assert.match(unsubHeader, /^<https:\/\/malibu\.tech\/api\/waitlist-unsubscribe\?token=v1\..+>$/);
+  assert.equal(mailCall.body.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
 
   const token = new URL(unsubHeader.slice(1, -1)).searchParams.get('token');
   const verified = verifyUnsubscribeToken(token, BASE_ENV.WAITLIST_UNSUBSCRIBE_SECRET, 1_765_000_000_000);
@@ -210,15 +216,17 @@ test('waitlist sends confirmation email before storing contact, returns 503 if s
   assert.equal(resolvePublicBaseURL({}, { WAITLIST_PUBLIC_URL: 'http://evil.example' }), 'https://malibu.tech');
   assert.equal(resolvePublicBaseURL({}, { WAITLIST_PUBLIC_URL: 'https://custom.malibu.tech/' }), 'https://custom.malibu.tech');
 
-  // Email failure returns 503 and does not create an orphaned contact.
+  // Email failure returns 503 and rolls back the just-created contact via DELETE.
   const failCalls = [];
   const failingMail = createWaitlistHandler({
     env: BASE_ENV,
     fetch: async (url, init) => {
       failCalls.push({ url, method: init.method });
       if (init.method === 'GET') return { ok: false, status: 404 };
+      if (url.endsWith('/contacts') && init.method === 'POST') return { ok: true, status: 201 };
       if (url.endsWith('/emails')) return { ok: false, status: 502 };
-      throw new Error('contacts should not be created after email failure');
+      if (init.method === 'DELETE') return { ok: true, status: 200 };
+      throw new Error('unexpected request');
     },
   });
   const failRes = await invoke(failingMail, {
@@ -227,7 +235,9 @@ test('waitlist sends confirmation email before storing contact, returns 503 if s
   });
   assert.equal(failRes.statusCode, 503);
   assert.equal(failRes.json().error.code, 'waitlist_unavailable');
-  assert.equal(failCalls.length, 2);
+  assert.equal(failCalls.length, 4);
+  assert.equal(failCalls[3].method, 'DELETE');
+  assert.equal(failCalls[3].url, 'https://api.resend.com/audiences/aud_123/contacts/retry%40example.com');
 });
 
 test('waitlist is idempotent for existing or unsubscribed contacts (202 without re-create or email)', async () => {
@@ -403,6 +413,9 @@ test('waitlist resists spoofed x-forwarded-for and enforces both in-memory and s
       if (failCreateNext) return { ok: false, status: 502 };
       return { ok: true, status: 201 };
     }
+    if (init && init.method === 'DELETE') {
+      return { ok: true, status: 200 };
+    }
     if (init && init.method === 'GET') {
       return existingLookupNext ? { ok: true, status: 200 } : { ok: false, status: 404 };
     }
@@ -419,46 +432,61 @@ test('waitlist resists spoofed x-forwarded-for and enforces both in-memory and s
   assert.equal(Number(kvStore.get(dayKey) || 0), 0);
   existingLookupNext = false;
 
-  // Failed POST /emails deletes `pending` claim and releases daily slot so retry sends mail.
-  failEmailNext = true;
-  const failedEmailRes = await invoke(createWaitlistHandler({ env: dayEnv, now: () => nowMs, fetch: dayFetch }), {
-    headers: { 'x-vercel-forwarded-for': '203.0.113.99' },
-    body: { email: 'failmail@example.com', campaign: 'unlimited-pilot' },
-  });
-  assert.equal(failedEmailRes.statusCode, 503);
-  assert.equal(failedEmailRes.json().error.code, 'waitlist_unavailable');
-  assert.equal(Number(kvStore.get(dayKey) || 0), 0);
-  failEmailNext = false;
-
-  const retryMailRes = await invoke(createWaitlistHandler({ env: dayEnv, now: () => nowMs, fetch: dayFetch }), {
-    headers: { 'x-vercel-forwarded-for': '203.0.113.100' },
-    body: { email: 'failmail@example.com', campaign: 'unlimited-pilot' },
-  });
-  assert.equal(retryMailRes.statusCode, 202);
-  assert.equal(Number(kvStore.get(dayKey)), 1);
-
-  // Overlapping concurrent `pending` request gets 503 without double-sending; failed POST /contacts
-  // keeps `sent` (30d) while releasing daily slot back to 1; retry sends 0 emails and doesn't reset TTL.
+  // Failed POST /contacts never calls POST /emails, deletes `pending`, and releases daily slot.
   failCreateNext = true;
-  concurrentOverlapOnce = true;
+  const emailsBeforeFailCreate = resendRequests.filter((r) => r.url.endsWith('/emails')).length;
   const failedCreateRes = await invoke(createWaitlistHandler({ env: dayEnv, now: () => nowMs, fetch: dayFetch }), {
     headers: { 'x-vercel-forwarded-for': '203.0.113.108' },
     body: { email: 'failcreate@example.com', campaign: 'unlimited-pilot' },
   });
   assert.equal(failedCreateRes.statusCode, 503);
-  assert.equal(Number(kvStore.get(dayKey)), 1);
+  assert.equal(Number(kvStore.get(dayKey) || 0), 0);
+  assert.equal(resendRequests.filter((r) => r.url.endsWith('/emails')).length, emailsBeforeFailCreate);
   failCreateNext = false;
 
-  const setLogBeforeRetry = kvSetLog.length;
-  const emailsBeforeRetryCreate = resendRequests.filter((r) => r.url.endsWith('/emails')).length;
-  const retryCreateRes = await invoke(createWaitlistHandler({ env: dayEnv, now: () => nowMs, fetch: dayFetch }), {
-    headers: { 'x-vercel-forwarded-for': '203.0.113.107' },
+  // Failed POST /emails rolls back via DELETE /contacts/{email}, deletes `pending`, and releases daily slot;
+  // overlapping concurrent `pending` request gets 503 without double-sending; retry then succeeds cleanly.
+  failEmailNext = true;
+  concurrentOverlapOnce = true;
+  const failedEmailRes = await invoke(createWaitlistHandler({ env: dayEnv, now: () => nowMs, fetch: dayFetch }), {
+    headers: { 'x-vercel-forwarded-for': '203.0.113.99' },
     body: { email: 'failcreate@example.com', campaign: 'unlimited-pilot' },
   });
-  assert.equal(retryCreateRes.statusCode, 202);
+  assert.equal(failedEmailRes.statusCode, 503);
+  assert.equal(failedEmailRes.json().error.code, 'waitlist_unavailable');
+  assert.equal(Number(kvStore.get(dayKey) || 0), 0);
+  assert.ok(resendRequests.some((r) => r.method === 'DELETE' && r.url.endsWith('/contacts/failcreate%40example.com')));
+  failEmailNext = false;
+
+  const retryMailRes = await invoke(createWaitlistHandler({ env: dayEnv, now: () => nowMs, fetch: dayFetch }), {
+    headers: { 'x-vercel-forwarded-for': '203.0.113.100' },
+    body: { email: 'failcreate@example.com', campaign: 'unlimited-pilot' },
+  });
+  assert.equal(retryMailRes.statusCode, 202);
+  assert.equal(Number(kvStore.get(dayKey)), 1);
+
+  // Deleted/re-added contact within 30d (`sent` key present) stores contact without re-sending email or resetting TTL.
+  const sentHash = crypto.createHash('sha256').update('unlimited-pilot:deleted@example.com').digest('hex').slice(0, 24);
+  kvStore.set(`waitlist:em:${sentHash}`, 'sent');
+  kvTTLs.set(`waitlist:em:${sentHash}`, 12345);
+  const setLogBeforeSent = kvSetLog.length;
+  const emailsBeforeSentSkip = resendRequests.filter((r) => r.url.endsWith('/emails')).length;
+  const sentSkipRes = await invoke(createWaitlistHandler({ env: dayEnv, now: () => nowMs, fetch: dayFetch }), {
+    headers: { 'x-vercel-forwarded-for': '203.0.113.107' },
+    body: { email: 'deleted@example.com', campaign: 'unlimited-pilot' },
+  });
+  assert.equal(sentSkipRes.statusCode, 202);
   assert.equal(Number(kvStore.get(dayKey)), 2);
-  assert.equal(resendRequests.filter((r) => r.url.endsWith('/emails')).length, emailsBeforeRetryCreate);
-  assert.equal(kvSetLog.slice(setLogBeforeRetry).filter((e) => e.key.startsWith('waitlist:em:')).length, 0);
+  assert.equal(kvTTLs.get(`waitlist:em:${sentHash}`), 12345);
+  assert.equal(resendRequests.filter((r) => r.url.endsWith('/emails')).length, emailsBeforeSentSkip);
+  assert.equal(kvSetLog.slice(setLogBeforeSent).filter((e) => e.key.startsWith('waitlist:em:')).length, 0);
+
+  // Verify vercel.json does not shadow or rewrite /api/waitlist routes.
+  const vercelCfg = JSON.parse(fs.readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+  const shadowingRules = [...(vercelCfg.rewrites || []), ...(vercelCfg.redirects || [])].filter((r) =>
+    /^\/api\/waitlist/.test(r.source || ''),
+  );
+  assert.deepEqual(shadowingRules, []);
 
   const previewOriginRes = await invoke(createWaitlistHandler({ env: dayEnv, now: () => nowMs, fetch: dayFetch }), {
     headers: {
