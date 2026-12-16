@@ -120,8 +120,22 @@ function isTrustedOrigin(origin, env = process.env) {
   return false;
 }
 
+function parseTrustedPublicOrigin(raw) {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return '';
+  try {
+    const u = new URL(trimmed);
+    if (u.protocol !== 'https:') return '';
+    if (u.username || u.password) return '';
+    if (u.pathname !== '/' || u.search || u.hash) return '';
+    return u.origin;
+  } catch {
+    return '';
+  }
+}
+
 function resolvePublicBaseURL(req, env = process.env) {
-  const configured = String(env.WAITLIST_PUBLIC_URL || '').trim().replace(/\/+$/, '');
+  const configured = parseTrustedPublicOrigin(env && env.WAITLIST_PUBLIC_URL);
   if (configured) return configured;
 
   if (String((env && env.VERCEL_ENV) || '').trim() === 'production') {

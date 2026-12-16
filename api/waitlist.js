@@ -15,6 +15,7 @@ const RATE_WINDOW_MS = 3600 * 1000;
 const RATE_LIMIT_PER_IP = 3;
 const MAX_RATE_KEYS = 2048;
 const DEFAULT_GLOBAL_DAILY_CAP = 500;
+const EMAIL_PENDING_TTL_SECONDS = 120;
 const EMAIL_DEDUPE_TTL_SECONDS = 30 * 86400;
 
 // Keep disposable domains consistent with gateway signup validation.
@@ -100,7 +101,7 @@ function readRateLimitStoreConfig(env) {
   return url && token ? { url, token } : null;
 }
 
-async function kvIncrementWithTTL(fetchImpl, kv, key, ttlSeconds) {
+async function kvPipeline(fetchImpl, kv, commands) {
   try {
     const res = await fetchImpl(`${kv.url}/pipeline`, {
       method: 'POST',
@@ -108,35 +109,32 @@ async function kvIncrementWithTTL(fetchImpl, kv, key, ttlSeconds) {
         Authorization: `Bearer ${kv.token}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify([
-        ['INCR', key],
-        ['EXPIRE', key, String(ttlSeconds)],
-      ]),
+      body: JSON.stringify(commands),
       signal: AbortSignal.timeout(2000),
     });
     if (!res.ok) return null;
     const results = await res.json();
-    const count = Number(results && results[0] && results[0].result);
-    return Number.isFinite(count) && count > 0 ? count : null;
+    return Array.isArray(results) ? results : null;
   } catch {
     return null;
   }
 }
 
-async function kvDecrement(fetchImpl, kv, key) {
-  try {
-    await fetchImpl(`${kv.url}/pipeline`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${kv.token}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify([['DECR', key]]),
-      signal: AbortSignal.timeout(2000),
-    });
-  } catch {
-    // Best-effort release; key still expires via TTL.
-  }
+async function kvIncrementWithTTL(fetchImpl, kv, key, ttlSeconds) {
+  // Set TTL only if the key does not exist yet (universal Redis 2.6+ SET NX EX),
+  // so repeat increments never refresh the window.
+  const results = await kvPipeline(fetchImpl, kv, [
+    ['SET', key, '0', 'EX', String(ttlSeconds), 'NX'],
+    ['INCR', key],
+  ]);
+  const count = Number(results && results[1] && results[1].result);
+  return Number.isFinite(count) && count > 0 ? count : null;
+}
+
+async function kvSafeDecrement(fetchImpl, kv, key) {
+  await kvPipeline(fetchImpl, kv, [
+    ['EVAL', "local v = tonumber(redis.call('GET', KEYS[1])); if v and v > 0 then return redis.call('DECR', KEYS[1]) end; return 0", '1', key],
+  ]);
 }
 
 function readGlobalDailyCap(env) {
@@ -148,11 +146,8 @@ function readGlobalDailyCap(env) {
 
 async function allowDurableRateSlot(fetchImpl, env, ip, nowMs, memoryStore) {
   const isProd = String((env && env.VERCEL_ENV) || '').trim() === 'production';
-  const mode = String((env && env.WAITLIST_RATE_LIMIT_MODE) || '').trim().toLowerCase();
   const kv = readRateLimitStoreConfig(env);
   if (kv) {
-    // Fixed hour-bucketed keys + 2-arg EXPIRE so every Redis/Upstash
-    // version expires keys automatically (no Redis-7 NX requirement).
     const bucket = Math.floor(nowMs / RATE_WINDOW_MS);
     const keyHash = crypto.createHash('sha256').update(ip).digest('hex').slice(0, 24);
     const key = `waitlist:rl:${bucket}:${keyHash}`;
@@ -162,8 +157,8 @@ async function allowDurableRateSlot(fetchImpl, env, ip, nowMs, memoryStore) {
     }
     return { ok: true, allowed: count <= RATE_LIMIT_PER_IP };
   }
-  // In production, fail closed unless KV REST or explicit vercel_waf mode is configured.
-  if (isProd && mode !== 'vercel_waf') {
+  // In production, durable KV is required to enforce rate limits, daily cap, and email dedupe.
+  if (isProd) {
     return { ok: false, allowed: false };
   }
   return { ok: true, allowed: allowRateSlot(memoryStore, ip, nowMs) };
@@ -179,7 +174,7 @@ async function reserveGlobalDailySlot(fetchImpl, env, nowMs) {
     return { ok: false, reserved: false, key };
   }
   if (count > readGlobalDailyCap(env)) {
-    await kvDecrement(fetchImpl, kv, key);
+    await kvSafeDecrement(fetchImpl, kv, key);
     return { ok: false, reserved: false, key };
   }
   return { ok: true, reserved: true, key };
@@ -189,30 +184,46 @@ async function releaseGlobalDailySlot(fetchImpl, env, slot) {
   if (!slot || !slot.reserved) return;
   const kv = readRateLimitStoreConfig(env);
   if (kv) {
-    await kvDecrement(fetchImpl, kv, slot.key);
+    await kvSafeDecrement(fetchImpl, kv, slot.key);
   }
 }
 
 async function claimPerEmailSendSlot(fetchImpl, env, campaign, email) {
   const kv = readRateLimitStoreConfig(env);
-  if (!kv) return { ok: true, shouldSend: true, claimed: false, key: '' };
+  if (!kv) return { ok: true, shouldSend: true, pending: false, key: '' };
   const emailHash = crypto.createHash('sha256').update(`${campaign}:${email}`).digest('hex').slice(0, 24);
   const key = `waitlist:em:${emailHash}`;
-  const count = await kvIncrementWithTTL(fetchImpl, kv, key, EMAIL_DEDUPE_TTL_SECONDS);
-  if (count === null) {
-    return { ok: false, shouldSend: false, claimed: false, key };
+  const results = await kvPipeline(fetchImpl, kv, [
+    ['SET', key, 'pending', 'EX', String(EMAIL_PENDING_TTL_SECONDS), 'NX'],
+    ['GET', key],
+  ]);
+  if (!results) {
+    return { ok: false, shouldSend: false, pending: false, key };
   }
-  if (count === 1) {
-    return { ok: true, shouldSend: true, claimed: true, key };
+  if (results[0] && results[0].result === 'OK') {
+    return { ok: true, shouldSend: true, pending: true, key };
   }
-  return { ok: true, shouldSend: false, claimed: false, key };
+  if (results[1] && results[1].result === 'sent') {
+    return { ok: true, shouldSend: false, pending: false, key };
+  }
+  return { ok: false, shouldSend: false, pending: false, key };
 }
 
-async function releasePerEmailSendSlot(fetchImpl, env, slot) {
-  if (!slot || !slot.claimed) return;
+async function markPerEmailSent(fetchImpl, env, slot) {
+  if (!slot || !slot.pending) return;
   const kv = readRateLimitStoreConfig(env);
   if (kv) {
-    await kvDecrement(fetchImpl, kv, slot.key);
+    await kvPipeline(fetchImpl, kv, [
+      ['SET', slot.key, 'sent', 'EX', String(EMAIL_DEDUPE_TTL_SECONDS)],
+    ]);
+  }
+}
+
+async function releasePerEmailPending(fetchImpl, env, slot) {
+  if (!slot || !slot.pending) return;
+  const kv = readRateLimitStoreConfig(env);
+  if (kv) {
+    await kvPipeline(fetchImpl, kv, [['DEL', slot.key]]);
   }
 }
 
@@ -415,8 +426,8 @@ function createWaitlistHandler(deps = {}) {
       }
 
       // Send confirmation before storing the contact so transient email failures
-      // return 503 and allow a retry, while 30-day KV send dedupe + Idempotency-Key
-      // prevent repeat emails even if contact creation fails later.
+      // return 503 and allow a retry, while 2-phase KV send dedupe + Idempotency-Key
+      // prevent repeat emails (and 120s pending lock never strands timeouts).
       let mailRes;
       try {
         mailRes = await resendRequest(fetchImpl, cfg.apiKey, '/emails', {
@@ -425,17 +436,18 @@ function createWaitlistHandler(deps = {}) {
           idempotencyKey: `waitlist-${campaign}-${idempotencyHash}`,
         });
       } catch {
-        await releasePerEmailSendSlot(fetchImpl, env, emailSlot);
+        await releasePerEmailPending(fetchImpl, env, emailSlot);
         await releaseGlobalDailySlot(fetchImpl, env, dailySlot);
         sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
         return;
       }
       if (!mailRes.ok) {
-        await releasePerEmailSendSlot(fetchImpl, env, emailSlot);
+        await releasePerEmailPending(fetchImpl, env, emailSlot);
         await releaseGlobalDailySlot(fetchImpl, env, dailySlot);
         sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
         return;
       }
+      await markPerEmailSent(fetchImpl, env, emailSlot);
     }
 
     let createRes;
