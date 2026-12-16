@@ -19,6 +19,7 @@ const TOOL_INTEGRATION_PAGES = [
   'docs/integrations/claude-code.mdx',
   'docs/integrations/codex-cli.mdx',
   'docs/integrations/cursor.mdx',
+  'docs/integrations/hermes.mdx',
   'docs/integrations/cline.mdx',
   'docs/integrations/kilo-code.mdx',
   'docs/integrations/opencode.mdx',

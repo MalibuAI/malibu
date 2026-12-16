@@ -83,6 +83,7 @@ test('SETUP.md gives one prompt that signs up through the instant endpoint witho
     assert.ok(md.includes(name), `names ${name}`);
   }
   assert.equal((md.match(/```text/g) || []).length, 1, 'exactly one copy-paste prompt');
+  assert.match(md, /hermes plugins install malibu/);
   assert.match(md, /email_sign_in_required/);
   assert.match(md, /curl -sS -o reply\.json/, 'signup reply goes to a file, not the transcript');
   assert.match(md, /umask 077/);
