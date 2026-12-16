@@ -46,6 +46,14 @@ const THROWAWAY_DOMAINS = new Set([
   'yopmail.fr',
 ]);
 
+function isThrowawayDomain(domain) {
+  const labels = String(domain || '').split('.');
+  for (let i = 0; i <= labels.length - 2; i++) {
+    if (THROWAWAY_DOMAINS.has(labels.slice(i).join('.'))) return true;
+  }
+  return false;
+}
+
 function parseJSONObject(rawBody) {
   let body;
   try {
@@ -326,7 +334,7 @@ function createWaitlistHandler(deps = {}) {
       sendJSON(res, 400, { error: { code: 'invalid_email', message: 'Invalid email address.' } });
       return;
     }
-    if (THROWAWAY_DOMAINS.has(parsedEmail.domain)) {
+    if (isThrowawayDomain(parsedEmail.domain)) {
       sendJSON(res, 400, { error: { code: 'email_not_accepted', message: 'Disposable emails are not accepted.' } });
       return;
     }

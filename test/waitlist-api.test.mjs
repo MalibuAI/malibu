@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
@@ -104,12 +105,40 @@ test('waitlist rejects non-POST, forbidden/wildcard-vercel origins, invalid JSON
   assert.equal(badEmail.statusCode, 400);
   assert.equal(badEmail.json().error.code, 'invalid_email');
 
-  const throwaway = await invoke(handler, {
-    headers: { origin: 'https://malibu.tech' },
-    body: { email: 'spam@mailinator.com', campaign: 'unlimited-pilot' },
-  });
-  assert.equal(throwaway.statusCode, 400);
-  assert.equal(throwaway.json().error.code, 'email_not_accepted');
+  for (const spamAddr of ['spam@mailinator.com', 'spam@sub.mailinator.com', 'alias@inbox.yopmail.com']) {
+    const throwaway = await invoke(handler, {
+      headers: { origin: 'https://malibu.tech' },
+      body: { email: spamAddr, campaign: 'unlimited-pilot' },
+    });
+    assert.equal(throwaway.statusCode, 400);
+    assert.equal(throwaway.json().error.code, 'email_not_accepted');
+  }
+
+  // Streaming >4 KB payload pauses without destroying socket so 413 reaches the client.
+  const streamReq = new EventEmitter();
+  streamReq.method = 'POST';
+  streamReq.url = '/api/waitlist';
+  streamReq.headers = { host: 'malibu.tech', origin: 'https://malibu.tech', 'x-real-ip': '198.51.100.10' };
+  streamReq.socket = { remoteAddress: '198.51.100.10' };
+  let paused = false;
+  let destroyed = false;
+  streamReq.pause = () => {
+    paused = true;
+  };
+  streamReq.destroy = () => {
+    destroyed = true;
+  };
+  const { res: streamRes, ended: streamEnded } = makeRes();
+  const streamDone = handler(streamReq, streamRes);
+  streamReq.emit('data', Buffer.from('{"email":"a@example.com","pad":"' + 'x'.repeat(5000)));
+  streamReq.emit('data', Buffer.from('trailing"}'));
+  streamReq.emit('end');
+  await streamDone;
+  await streamEnded;
+  assert.equal(streamRes.statusCode, 413);
+  assert.equal(streamRes.json().error.code, 'payload_too_large');
+  assert.equal(paused, true);
+  assert.equal(destroyed, false);
 
   const badCampaign = await invoke(handler, {
     headers: { origin: 'https://malibu.tech' },
@@ -648,4 +677,20 @@ test('waitlist-unsubscribe does not mutate on GET and updates Resend on POST (fo
   });
   assert.equal(notFoundRes.statusCode, 200);
   assert.deepEqual(notFoundRes.json(), { status: 'unsubscribed' });
+});
+
+test('pilot/index.html stays in parity with plans/index.html#unlimited and src/models-data.mjs', () => {
+  const pilotHTML = fs.readFileSync(new URL('../pilot/index.html', import.meta.url), 'utf8');
+  const plansHTML = fs.readFileSync(new URL('../plans/index.html', import.meta.url), 'utf8');
+  const modelsSrc = fs.readFileSync(new URL('../src/models-data.mjs', import.meta.url), 'utf8');
+
+  for (const figure of ['$25 / 30 days', '15M / 24h &amp; 100M / 30d', '$0.042 / $0.175 per 1M', 'DeepSeek V4.1 Flash']) {
+    assert.ok(pilotHTML.includes(figure), `pilot/index.html missing ${figure}`);
+  }
+  for (const planFact of ['$25', '15M', '100M', '$0.042/$0.175 per 1M', 'DeepSeek V4.1 Flash']) {
+    assert.ok(plansHTML.includes(planFact), `plans/index.html missing ${planFact}`);
+  }
+  assert.ok(pilotHTML.includes('DeepSeek V4.1 Flash 1214'));
+  assert.ok(modelsSrc.includes("'deepseek/deepseek-v4.1-flash-1214'"));
+  assert.ok(modelsSrc.includes("'DeepSeek V4.1 Flash 1214'"));
 });

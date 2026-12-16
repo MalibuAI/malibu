@@ -176,15 +176,33 @@ function readBoundedBody(req, maxBytes = 4096) {
   }
   return new Promise((resolve, reject) => {
     let raw = '';
+    let totalBytes = 0;
+    let settled = false;
     req.on('data', (chunk) => {
-      raw += chunk;
-      if (Buffer.byteLength(raw) > maxBytes) {
+      if (settled) return;
+      totalBytes += Buffer.isBuffer(chunk) || chunk instanceof Uint8Array
+        ? chunk.byteLength
+        : Buffer.byteLength(String(chunk));
+      if (totalBytes > maxBytes) {
+        settled = true;
+        if (typeof req.pause === 'function') req.pause();
         reject(Object.assign(new Error('body too large'), { statusCode: 413, code: 'payload_too_large' }));
-        req.destroy();
+        return;
+      }
+      raw += Buffer.isBuffer(chunk) || chunk instanceof Uint8Array ? Buffer.from(chunk).toString('utf8') : chunk;
+    });
+    req.on('end', () => {
+      if (!settled) {
+        settled = true;
+        resolve(raw);
       }
     });
-    req.on('end', () => resolve(raw));
-    req.on('error', reject);
+    req.on('error', (err) => {
+      if (!settled) {
+        settled = true;
+        reject(err);
+      }
+    });
   });
 }
 
