@@ -15,6 +15,7 @@ import {
   encodeSolanaSignature,
   findEvmProviderForWallet,
   readWalletAuthSession,
+  signChallengeWithWallet,
   signInWithWallet,
   utf8ToHex,
   WALLET_SESSION_STORAGE_KEY,
@@ -368,4 +369,25 @@ test('quotaPct returns 0 when daily_tokens_limit is 0', async () => {
   const fn = new Function(`${match[0].replace(/^export /, '')}\nreturn quotaPct;`)();
   assert.equal(fn({ quota: { daily_tokens_limit: 0, daily_tokens_used: 5000 } }), 0);
   assert.equal(fn({ quota: { daily_tokens_used: 500000 } }), 50);
+});
+
+test('signChallengeWithWallet switches EVM provider to Base 0x2105 when SIWE includes Chain ID: 8453', async () => {
+  const seen = [];
+  const wallet = {
+    id: 'phantom-evm',
+    chain: 'evm',
+    provider: {
+      request: async ({ method, params }) => {
+        seen.push([method, params]);
+        if (method === 'eth_chainId') return '0x1';
+        if (method === 'wallet_switchEthereumChain') return null;
+        if (method === 'personal_sign') return '0xsig_base';
+        throw new Error(`unexpected ${method}`);
+      },
+    },
+  };
+  const sig = await signChallengeWithWallet(wallet, 'malibu.tech\nChain ID: 8453\nNonce: abc', '0xD3aCC7f287E4896096f71F59619F50e91465176C');
+  assert.equal(sig, '0xsig_base');
+  assert.deepEqual(seen.map((x) => x[0]), ['eth_chainId', 'wallet_switchEthereumChain', 'personal_sign']);
+  assert.deepEqual(seen[1][1], [{ chainId: '0x2105' }]);
 });

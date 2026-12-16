@@ -269,6 +269,7 @@ test('the Earn view signs only the bind challenge and has no dashes in copy', as
   assert.equal(js.match(/if \(!challengeMatches\(ch\?\.message, addr, ch\?\.nonce\)\)/g).length, 2);
   assert.match(js, /\[SELLER_BIND_HEADER\]: rec\.ticket/);
   assert.doesNotMatch(js, /eth_sendTransaction|eth_signTypedData|wallet_switchEthereumChain/);
+  assert.doesNotMatch(helpers, /eth_sendTransaction|eth_signTypedData/);
   // No unsigned paste-only binding: no address input, Go live needs a locked wallet.
   assert.doesNotMatch(js, /data-input="payout-address"/);
   assert.match(js, /if \(!state\.payoutLocked \|\| !isValidEvmAddress\(state\.payoutAddress\)\) return;/);
@@ -1596,7 +1597,13 @@ test('requestEvmPersonalSign tries hex+checksummed first, falls back cleanly on 
 
   const calls1 = [];
   const sig1 = await requestEvmPersonalSign({
-    provider: { request: async ({ method, params }) => { calls1.push([method, ...params]); return '0xok1'; } },
+    provider: {
+      request: async ({ method, params }) => {
+        if (method === 'eth_chainId') return '0x2105';
+        calls1.push([method, ...params]);
+        return '0xok1';
+      },
+    },
     message: 'hello',
     activeAddress: '0xd3acc7f287e4896096f71f59619f50e91465176c',
     challengeAddress: '0xD3aCC7f287E4896096f71F59619F50e91465176C',
@@ -1609,7 +1616,8 @@ test('requestEvmPersonalSign tries hex+checksummed first, falls back cleanly on 
   const calls2 = [];
   const sig2 = await requestEvmPersonalSign({
     provider: {
-      request: async ({ params }) => {
+      request: async ({ method, params }) => {
+        if (method === 'eth_chainId') return '0x2105';
         calls2.push(params);
         if (calls2.length < 3) {
           const e = new Error('Invalid params');
@@ -1636,7 +1644,8 @@ test('requestEvmPersonalSign tries hex+checksummed first, falls back cleanly on 
   await assert.rejects(
     requestEvmPersonalSign({
       provider: {
-        request: async () => {
+        request: async ({ method }) => {
+          if (method === 'eth_chainId') return '0x2105';
           rejectCalls += 1;
           const e = new Error('User rejected the request.');
           e.code = 4001;
@@ -1662,7 +1671,8 @@ test('requestEvmPersonalSign tries hex+checksummed first, falls back cleanly on 
     await assert.rejects(
       requestEvmPersonalSign({
         provider: {
-          request: async () => {
+          request: async ({ method }) => {
+            if (method === 'eth_chainId') return '0x2105';
             calls += 1;
             const e = new Error(errObj.message);
             if (errObj.code !== undefined) e.code = errObj.code;
@@ -1679,6 +1689,103 @@ test('requestEvmPersonalSign tries hex+checksummed first, falls back cleanly on 
     );
     assert.equal(calls, 1);
   }
+});
+
+test('requestEvmPersonalSign switches wallet to Base 0x2105 before signing when on another chain', async () => {
+  const { requestEvmPersonalSign } = await import('../console/views/earn-helpers.mjs');
+  const { utf8ToHex } = await import('../src/wallet-auth.mjs');
+
+  // On Ethereum Mainnet (0x1): switches to 0x2105 before personal_sign.
+  const methods1 = [];
+  const sig1 = await requestEvmPersonalSign({
+    provider: {
+      request: async ({ method, params }) => {
+        methods1.push([method, params]);
+        if (method === 'eth_chainId') return '0x1';
+        if (method === 'wallet_switchEthereumChain') return null;
+        if (method === 'personal_sign') return '0xsig_switched';
+        throw new Error(`unexpected ${method}`);
+      },
+    },
+    message: 'siwe',
+    activeAddress: '0xd3acc7f287e4896096f71f59619f50e91465176c',
+    challengeAddress: '0xD3aCC7f287E4896096f71F59619F50e91465176C',
+    walletName: 'Phantom EVM',
+    encodeHex: utf8ToHex,
+  });
+  assert.equal(sig1, '0xsig_switched');
+  assert.deepEqual(methods1.map((m) => m[0]), ['eth_chainId', 'wallet_switchEthereumChain', 'personal_sign']);
+  assert.deepEqual(methods1[1][1], [{ chainId: '0x2105' }]);
+
+  // 4902 unknown chain: adds Base chain 0x2105, then signs.
+  const methods2 = [];
+  const sig2 = await requestEvmPersonalSign({
+    provider: {
+      request: async ({ method, params }) => {
+        methods2.push([method, params]);
+        if (method === 'eth_chainId') return '0x89';
+        if (method === 'wallet_switchEthereumChain') {
+          const e = new Error('Unrecognized chain ID');
+          e.code = 4902;
+          throw e;
+        }
+        if (method === 'wallet_addEthereumChain') return null;
+        if (method === 'personal_sign') return '0xsig_added';
+        throw new Error(`unexpected ${method}`);
+      },
+    },
+    message: 'siwe',
+    activeAddress: '0xd3acc7f287e4896096f71f59619f50e91465176c',
+    challengeAddress: '0xD3aCC7f287E4896096f71F59619F50e91465176C',
+    walletName: 'Phantom EVM',
+    encodeHex: utf8ToHex,
+  });
+  assert.equal(sig2, '0xsig_added');
+  assert.deepEqual(methods2.map((m) => m[0]), ['eth_chainId', 'wallet_switchEthereumChain', 'wallet_addEthereumChain', 'personal_sign']);
+
+  // Unsupported -32601 on eth_chainId: proceeds to personal_sign without blocking.
+  const sig3 = await requestEvmPersonalSign({
+    provider: {
+      request: async ({ method }) => {
+        if (method === 'eth_chainId') {
+          const e = new Error('Method not found');
+          e.code = -32601;
+          throw e;
+        }
+        return '0xsig_fallback';
+      },
+    },
+    message: 'siwe',
+    activeAddress: '0xd3acc7f287e4896096f71f59619f50e91465176c',
+    walletName: 'Phantom EVM',
+    encodeHex: utf8ToHex,
+  });
+  assert.equal(sig3, '0xsig_fallback');
+
+  // Rejected chain switch (4001): stops before personal_sign.
+  let signedAfterReject = false;
+  await assert.rejects(
+    requestEvmPersonalSign({
+      provider: {
+        request: async ({ method }) => {
+          if (method === 'eth_chainId') return '0x1';
+          if (method === 'wallet_switchEthereumChain') {
+            const e = new Error('User rejected the request.');
+            e.code = 4001;
+            throw e;
+          }
+          signedAfterReject = true;
+          return '0xnever';
+        },
+      },
+      message: 'siwe',
+      activeAddress: '0xd3acc7f287e4896096f71f59619f50e91465176c',
+      walletName: 'Phantom EVM',
+      encodeHex: utf8ToHex,
+    }),
+    (e) => e?.code === 4001,
+  );
+  assert.equal(signedAfterReject, false);
 });
 
 test('canConvertCredits enforces matured $0.01 minimum, freeze guard, and Console-only account rule', async () => {

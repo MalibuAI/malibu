@@ -3,6 +3,56 @@ import { markReferralAttributed, readStoredReferral } from './referral-attributi
 export const WALLET_AUTH_DOMAIN = 'malibu.tech';
 export const WALLET_SESSION_STORAGE_KEY = 'malibu.auth.wallet';
 export const API_KEY_STORAGE_KEY = 'malibu.mp.key';
+export const BASE_CHAIN_ID = 8453;
+export const BASE_CHAIN_HEX = '0x2105';
+
+const BASE_CHAIN_PARAMS = Object.freeze({
+  chainId: BASE_CHAIN_HEX,
+  chainName: 'Base',
+  nativeCurrency: Object.freeze({ name: 'Ether', symbol: 'ETH', decimals: 18 }),
+  rpcUrls: Object.freeze(['https://mainnet.base.org']),
+  blockExplorerUrls: Object.freeze(['https://basescan.org']),
+});
+
+function rpcErrorCode(err) {
+  return err?.code ?? err?.cause?.code ?? err?.data?.originalError?.code;
+}
+
+function isUnsupportedRpcMethod(err) {
+  if (rpcErrorCode(err) === -32601) return true;
+  const msg = String(err?.message || err?.cause?.message || '');
+  return /method not found|does not exist|not supported|unsupported method/i.test(msg);
+}
+
+/** Ensures an EIP-1193 provider is on Base Mainnet (8453 / 0x2105) before EIP-4361 signing. */
+export async function ensureEvmBaseChain(provider, { wrap = (p) => p } = {}) {
+  if (!provider || typeof provider.request !== 'function') return;
+  let chainHex = '';
+  try {
+    chainHex = await wrap(provider.request({ method: 'eth_chainId' }));
+  } catch (err) {
+    if (isUnsupportedRpcMethod(err)) return;
+    throw err;
+  }
+  const parsed = Number.parseInt(String(chainHex || '').trim(), 16);
+  if (parsed === BASE_CHAIN_ID) return;
+  try {
+    await wrap(provider.request({
+      method: 'wallet_switchEthereumChain',
+      params: [{ chainId: BASE_CHAIN_HEX }],
+    }));
+  } catch (err) {
+    if (rpcErrorCode(err) === 4902) {
+      await wrap(provider.request({
+        method: 'wallet_addEthereumChain',
+        params: [BASE_CHAIN_PARAMS],
+      }));
+      return;
+    }
+    if (isUnsupportedRpcMethod(err)) return;
+    throw err;
+  }
+}
 
 const SUPPORTED_WALLET_META = Object.freeze([
   { id: 'phantom-solana', name: 'Phantom', chain: 'solana', badge: 'Solana' },
@@ -303,6 +353,9 @@ export async function signChallengeWithWallet(walletEntry, message, address) {
     return encodeSolanaSignature(signed);
   }
   if (chain === 'evm') {
+    if (String(message || '').includes('Chain ID: 8453')) {
+      await ensureEvmBaseChain(provider);
+    }
     const sig = await provider.request({
       method: 'personal_sign',
       params: [utf8ToHex(message), address],
