@@ -25,9 +25,11 @@ function sendHTML(res, status, title, message, extraHTML = '') {
   );
 }
 
-function prefersHTML(req) {
+function prefersHTML(req, isFormSubmission = false) {
   const accept = String((req && req.headers && req.headers.accept) || '').toLowerCase();
-  return accept.includes('text/html') && !accept.includes('application/json');
+  if (accept.includes('application/json')) return false;
+  if (accept.includes('text/html')) return true;
+  return Boolean(isFormSubmission);
 }
 
 function extractBodyToken(raw) {
@@ -65,9 +67,14 @@ function createUnsubscribeHandler(deps = {}) {
       return;
     }
 
+    const url = new URL(req.url || '/', 'https://malibu.tech');
+    const contentType = String((req.headers && req.headers['content-type']) || '').toLowerCase();
+    const isFormSubmission =
+      isPost && !url.searchParams.has('token') && contentType.includes('application/x-www-form-urlencoded');
+
     const cfg = readResendConfig(env);
     if (!cfg.apiKey || !cfg.audienceId || !cfg.unsubscribeSecret) {
-      if (isPost && !prefersHTML(req)) {
+      if (isPost && !prefersHTML(req, isFormSubmission)) {
         sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Unsubscribe is temporarily unavailable.' } });
       } else {
         sendHTML(res, 503, 'Temporarily unavailable', 'Please try again in a minute.');
@@ -75,14 +82,13 @@ function createUnsubscribeHandler(deps = {}) {
       return;
     }
 
-    const url = new URL(req.url || '/', 'https://malibu.tech');
     let token = url.searchParams.get('token') || '';
     if (!token && isPost) {
       try {
         const raw = await readBoundedBody(req);
         token = extractBodyToken(raw);
       } catch {
-        if (prefersHTML(req)) {
+        if (prefersHTML(req, isFormSubmission)) {
           sendHTML(res, 400, 'Invalid link', 'This unsubscribe link is invalid or has expired.');
         } else {
           sendJSON(res, 400, { error: { code: 'invalid_token', message: 'Invalid or expired unsubscribe link.' } });
@@ -93,7 +99,7 @@ function createUnsubscribeHandler(deps = {}) {
 
     const verified = verifyUnsubscribeToken(token, cfg.unsubscribeSecret, now());
     if (!verified) {
-      if (isPost && !prefersHTML(req)) {
+      if (isPost && !prefersHTML(req, isFormSubmission)) {
         sendJSON(res, 400, { error: { code: 'invalid_token', message: 'Invalid or expired unsubscribe link.' } });
       } else {
         sendHTML(res, 400, 'Invalid link', 'This unsubscribe link is invalid or has expired.');
@@ -126,7 +132,7 @@ function createUnsubscribeHandler(deps = {}) {
         body: { unsubscribed: true },
       });
     } catch {
-      if (prefersHTML(req)) {
+      if (prefersHTML(req, isFormSubmission)) {
         sendHTML(res, 503, 'Temporarily unavailable', 'Please try again in a minute.');
       } else {
         sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Could not update preference.' } });
@@ -135,7 +141,7 @@ function createUnsubscribeHandler(deps = {}) {
     }
 
     if (!patchRes.ok && patchRes.status !== 404) {
-      if (prefersHTML(req)) {
+      if (prefersHTML(req, isFormSubmission)) {
         sendHTML(res, 503, 'Temporarily unavailable', 'Please try again in a minute.');
       } else {
         sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Could not update preference.' } });
@@ -143,7 +149,7 @@ function createUnsubscribeHandler(deps = {}) {
       return;
     }
 
-    if (prefersHTML(req)) {
+    if (prefersHTML(req, isFormSubmission)) {
       sendHTML(res, 200, "You're unsubscribed", 'You will not receive any further waitlist emails from Malibu.');
       return;
     }

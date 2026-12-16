@@ -317,6 +317,11 @@ function createWaitlistHandler(deps = {}) {
       return;
     }
 
+    if (!(await isUnderGlobalDailyCap(fetchImpl, env, nowMs))) {
+      sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
+      return;
+    }
+
     const audPath = `/audiences/${encodeURIComponent(cfg.audienceId)}`;
     const contactPath = `${audPath}/contacts/${encodeURIComponent(parsedEmail.email)}`;
 
@@ -333,11 +338,6 @@ function createWaitlistHandler(deps = {}) {
       return;
     }
     if (checkRes.status !== 404) {
-      sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
-      return;
-    }
-
-    if (!(await isUnderGlobalDailyCap(fetchImpl, env, nowMs))) {
       sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
       return;
     }

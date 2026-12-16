@@ -284,6 +284,11 @@ test('waitlist resists spoofed x-forwarded-for and enforces both in-memory and s
   const kvCounts = new Map();
   let lastExpireCmd = null;
   const sharedFetch = async (url, init) => {
+    if (url.startsWith('https://kv.example/get/')) {
+      const key = decodeURIComponent(url.slice('https://kv.example/get/'.length));
+      const val = kvCounts.has(key) ? String(kvCounts.get(key)) : null;
+      return { ok: true, status: 200, json: async () => ({ result: val }) };
+    }
     if (url.startsWith('https://kv.example/pipeline')) {
       const cmds = JSON.parse(init.body);
       const key = cmds[0][1];
@@ -316,13 +321,13 @@ test('waitlist resists spoofed x-forwarded-for and enforces both in-memory and s
   assert.equal(kvBlocked.statusCode, 429);
   assert.equal(kvBlocked.json().error.code, 'waitlist_rate_limited');
 
-  // Global daily KV cap checks read-only before send, increments only after POST /contacts succeeds,
-  // and stops new sends across different IPs once the cap is reached.
+  // Global daily KV cap checks read-only before Resend lookup, increments only after POST /contacts succeeds,
+  // and stops all Resend API calls (GET or POST) across different IPs once the cap is reached.
   const nowMs = 1_765_000_000_000;
   const dayKey = `waitlist:day:${new Date(nowMs).toISOString().slice(0, 10)}`;
   const dayEnv = { ...kvEnv, WAITLIST_GLOBAL_DAILY_CAP: '2' };
   let failEmailNext = false;
-  const resendEmailAttempts = [];
+  const resendRequests = [];
   const dayFetch = async (url, init) => {
     if (url.startsWith('https://kv.example/get/')) {
       const key = decodeURIComponent(url.slice('https://kv.example/get/'.length));
@@ -336,8 +341,8 @@ test('waitlist resists spoofed x-forwarded-for and enforces both in-memory and s
       kvCounts.set(key, next);
       return { ok: true, status: 200, json: async () => [{ result: next }, { result: 1 }] };
     }
+    resendRequests.push({ url, method: (init && init.method) || 'GET' });
     if (url.endsWith('/emails')) {
-      resendEmailAttempts.push(url);
       if (failEmailNext) return { ok: false, status: 502 };
       return { ok: true, status: 200 };
     }
@@ -365,7 +370,7 @@ test('waitlist resists spoofed x-forwarded-for and enforces both in-memory and s
     assert.equal(r.statusCode, 202);
   }
   assert.equal(kvCounts.get(dayKey), 2);
-  const emailsBeforeCap = resendEmailAttempts.length;
+  const resendCallsBeforeCap = resendRequests.length;
 
   const dayCapInst = createWaitlistHandler({ env: dayEnv, now: () => nowMs, fetch: dayFetch });
   const dayCapBlocked = await invoke(dayCapInst, {
@@ -374,7 +379,7 @@ test('waitlist resists spoofed x-forwarded-for and enforces both in-memory and s
   });
   assert.equal(dayCapBlocked.statusCode, 503);
   assert.equal(dayCapBlocked.json().error.code, 'waitlist_unavailable');
-  assert.equal(resendEmailAttempts.length, emailsBeforeCap);
+  assert.equal(resendRequests.length, resendCallsBeforeCap);
 
   // Production fails closed without KV (even if memory mode requested) unless vercel_waf is set.
   for (const extra of [{}, { WAITLIST_RATE_LIMIT_MODE: 'memory' }]) {
@@ -452,13 +457,27 @@ test('waitlist-unsubscribe does not mutate on GET and updates Resend on POST (fo
   assert.match(browserPostRes.headers['content-type'], /^text\/html/);
   assert.match(browserPostRes.bodyText, /unsubscribed/i);
 
-  // RFC 8058 mail client one-click POST passes token in query string and returns JSON.
+  // RFC 8058 mail client one-click POST passes token in query string + form body List-Unsubscribe=One-Click
+  // with no Accept header and receives JSON.
   const postRes = await invoke(handler, {
     method: 'POST',
     url: `/api/waitlist-unsubscribe?token=${encodeURIComponent(token)}`,
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: 'List-Unsubscribe=One-Click',
   });
   assert.equal(postRes.statusCode, 200);
   assert.deepEqual(postRes.json(), { status: 'unsubscribed' });
+
+  // Browser form POST with no Accept header still receives HTML on both 200 and 400 errors.
+  const browserNoAcceptErrRes = await invoke(handler, {
+    method: 'POST',
+    url: '/api/waitlist-unsubscribe',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: `token=${encodeURIComponent(token)}tamper`,
+  });
+  assert.equal(browserNoAcceptErrRes.statusCode, 400);
+  assert.match(browserNoAcceptErrRes.headers['content-type'], /^text\/html/);
+  assert.match(browserNoAcceptErrRes.bodyText, /Invalid link/);
 
   assert.equal(patches.length, 2);
   assert.equal(
