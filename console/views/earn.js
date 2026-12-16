@@ -35,6 +35,7 @@ import {
   canWithdraw,
   dailyCapText,
   errorMessage,
+  filterProviders,
   formatRate,
   formatUSD,
   isAuthErrorCode,
@@ -67,9 +68,16 @@ const STEPS = ['Sign in', 'Add your key', 'Set your price', 'Payout address', 'L
 // routable and is filtered out, like the live list.
 const pm = (ids) => ids.map((model_id) => ({ model_id }));
 const PREVIEW_PROVIDERS = [
-  { id: 'openai', name: 'OpenAI', category: 'direct_lab', live_routing_supported: true, supported_models: pm(['gpt-6.2-astra', 'openai/gpt-oss-120b']) },
-  { id: 'anthropic', name: 'Anthropic', category: 'direct_lab', live_routing_supported: false, supported_models: pm(['anthropic/claude-opus-5.5']) },
-  { id: 'aws_bedrock_mantle', name: 'AWS Bedrock Mantle', category: 'surplus_quota', live_routing_supported: true, requires_region: true, allowed_regions: ['us-east-1', 'us-west-2', 'eu-central-1'], supported_models: pm(['anthropic/claude-opus-5.5', 'anthropic/claude-sonnet-5.5', 'deepseek/deepseek-v4-pro-0813']) },
+  { id: 'openai', name: 'OpenAI', category: 'direct_lab', live_routing_supported: true, verified: true, supported_models: pm(['gpt-6.2-astra', 'openai/gpt-oss-120b']) },
+  { id: 'anthropic', name: 'Anthropic', category: 'direct_lab', live_routing_supported: false, verified: false, supported_models: pm(['anthropic/claude-opus-5.5']) },
+  { id: 'zai_coding', name: 'Z.ai Coding', category: 'direct_lab', live_routing_supported: true, verified: true, supported_models: pm(['z-ai/glm-5.3']) },
+  { id: 'mistral', name: 'Mistral AI', category: 'direct_lab', live_routing_supported: true, verified: true, supported_models: pm(['mistralai/mistral-large']) },
+  { id: 'aws_bedrock_mantle', name: 'AWS Bedrock Mantle', category: 'cloud_aggregator', live_routing_supported: true, verified: true, requires_region: true, allowed_regions: ['us-east-1', 'us-west-2', 'eu-central-1'], supported_models: pm(['anthropic/claude-opus-5.5', 'anthropic/claude-sonnet-5.5', 'deepseek/deepseek-v4-pro-0813']) },
+  { id: 'groq', name: 'Groq', category: 'cloud_aggregator', live_routing_supported: true, verified: true, supported_models: pm(['openai/gpt-oss-120b', 'qwen/qwen3-32b']) },
+  { id: 'openrouter', name: 'OpenRouter', category: 'cloud_aggregator', live_routing_supported: true, verified: true, supported_models: pm(['anthropic/claude-opus-5.5', 'openai/gpt-6.2-astra']) },
+  { id: 'akashml', name: 'AkashML', category: 'cloud_aggregator', live_routing_supported: true, verified: false, supported_models: pm(['deepseek/deepseek-v4-pro-0813', 'qwen/qwen3-32b']) },
+  { id: 'baseten', name: 'Baseten', category: 'cloud_aggregator', live_routing_supported: true, verified: false, supported_models: pm(['deepseek/deepseek-v4-pro-0813']) },
+  { id: 'ollama_cloud', name: 'Ollama Cloud', category: 'cloud_aggregator', live_routing_supported: true, verified: false, supported_models: pm(['qwen/qwen3-32b']) },
 ];
 const PREVIEW_ADDR = '0x7a3e00000000000000000000000000000000c91f';
 const SUPPORT_EMAIL = 'team@malibu.tech';
@@ -294,6 +302,28 @@ function ensureStyles() {
 .earn-help{font-size:13px;line-height:1.5;color:var(--e-w72);margin:6px 0 0}
 .earn-input,.earn-select{width:100%;min-height:46px;padding:10px 14px;border-radius:12px;border:1px solid var(--e-w18);background:var(--e-bg);color:var(--e-w);font-size:14px;box-sizing:border-box}
 .earn-select{color-scheme:dark}.earn-select option,.earn-select optgroup{background-color:#0C3A45;color:#FAFBFF}.earn-select option:disabled{color:#8FA6AD}
+.earn-combo{position:relative;width:100%}
+.earn-combo-btn{width:100%;min-height:46px;padding:10px 14px;border-radius:12px;border:1px solid var(--e-w18);background:var(--e-bg);color:var(--e-w);font-family:inherit;font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;text-align:left;box-sizing:border-box}
+.earn-combo-btn:hover:not(:disabled){border-color:rgba(250,251,255,.32)}
+.earn-combo-btn:disabled{opacity:.5;cursor:not-allowed}
+.earn-combo-val{display:flex;align-items:center;gap:8px;min-width:0;flex:1;overflow:hidden}
+.earn-combo-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.earn-combo-chev{width:8px;height:8px;border-right:1.5px solid var(--e-w72);border-bottom:1.5px solid var(--e-w72);transform:rotate(45deg);flex-shrink:0;margin-right:2px;transition:transform 150ms}
+.earn-combo-btn[aria-expanded="true"] .earn-combo-chev{transform:rotate(-135deg);margin-top:4px}
+.earn-badge-verified{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;line-height:1.35;color:var(--e-sea);background:rgba(96,171,154,.14);border:1px solid rgba(96,171,154,.38);flex-shrink:0;white-space:nowrap}
+.earn-combo-panel{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:40;border-radius:14px;border:1px solid var(--e-w18);background:#0C3A45;box-shadow:0 16px 36px rgba(5,16,24,.45);overflow:hidden}
+.earn-combo-panel[hidden]{display:none}
+.earn-combo-search-wrap{padding:10px;border-bottom:1px solid var(--e-w12);background:rgba(16,29,41,.35)}
+.earn-combo-search{width:100%;min-height:40px;padding:8px 12px;border-radius:10px;border:1px solid var(--e-w18);background:var(--e-bg);color:var(--e-w);font-family:inherit;font-size:14px;box-sizing:border-box}
+.earn-combo-search::placeholder{color:var(--e-w72)}
+.earn-combo-list{list-style:none;margin:0;padding:6px;max-height:280px;overflow-y:auto;overscroll-behavior:contain}
+.earn-combo-group{padding:8px 10px 4px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--e-w72)}
+.earn-combo-opt{width:100%;min-height:44px;padding:8px 10px;border:0;border-radius:10px;background:transparent;color:var(--e-w);font-family:inherit;font-size:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;text-align:left;box-sizing:border-box}
+.earn-combo-opt:hover,.earn-combo-opt.is-active{background:rgba(250,251,255,.1)}
+.earn-combo-opt[aria-selected="true"]{background:rgba(96,171,154,.14)}
+.earn-combo-opt-label{display:flex;align-items:center;gap:8px;min-width:0;flex:1;overflow-wrap:anywhere}
+.earn-combo-check{width:14px;color:var(--e-sea);font-weight:700;flex-shrink:0}
+.earn-combo-empty{padding:14px 12px;font-size:13px;color:var(--e-w72);text-align:center}
 .earn-shell :focus-visible{outline:2px solid var(--e-coral);outline-offset:1px}
 .earn-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .earn-row>.earn-input{flex:1;min-width:0}
@@ -409,6 +439,9 @@ export function mount(root, { toast }) {
     marketNotOpen: false,
     selfServe: true,
     selectedProviderId: localPreviewAvailable ? 'aws_bedrock_mantle' : '',
+    providerMenuOpen: false,
+    providerQuery: '',
+    providerActiveIdx: -1,
     region: 'us-east-1',
     project: '',
     showKey: false,
@@ -606,7 +639,8 @@ export function mount(root, { toast }) {
   }
 
   function currentProvider() {
-    return state.providers.find((p) => p.id === state.selectedProviderId) || state.providers[0] || { supported_models: [] };
+    const list = routableProviders(state.providers);
+    return list.find((p) => p.id === state.selectedProviderId) || list[0] || { supported_models: [] };
   }
 
   function setAuthError(code, message) {
@@ -1471,6 +1505,30 @@ export function mount(root, { toast }) {
       <p class="earn-help">Use the Base wallet that receives your payouts, or GitHub.</p>`}`;
   }
 
+  const VERIFIED_BADGE = '<span class="earn-badge-verified" aria-label="Verified provider"><span aria-hidden="true">✓</span>Verified</span>';
+
+  function renderProviderOptionsHTML() {
+    const { direct, aggregators, flat } = filterProviders(state.providers, state.providerQuery);
+    if (state.providerActiveIdx >= flat.length) state.providerActiveIdx = flat.length ? 0 : -1;
+    if (flat.length === 0) {
+      const q = state.providerQuery.trim();
+      const msg = q ? `No providers match "${esc(q)}".` : 'No providers available.';
+      return `<li class="earn-combo-empty" role="status">${msg}</li>`;
+    }
+    let idx = 0;
+    const renderGroup = (label, items) => {
+      if (!items.length) return '';
+      const rows = items.map((p) => {
+        const i = idx++;
+        const selected = p.id === state.selectedProviderId;
+        const active = i === state.providerActiveIdx;
+        return `<li role="presentation"><button type="button" role="option" tabindex="-1" id="earn-prov-opt-${i}" class="earn-combo-opt${active ? ' is-active' : ''}" data-provider-option="${esc(p.id)}" data-opt-idx="${i}" aria-selected="${selected}"><span class="earn-combo-opt-label"><span class="earn-combo-check" aria-hidden="true">${selected ? '✓' : ''}</span><span>${esc(p.name)}</span></span>${p.verified ? VERIFIED_BADGE : ''}</button></li>`;
+      }).join('');
+      return `<li class="earn-combo-group" role="presentation">${label}</li>${rows}`;
+    };
+    return renderGroup('Direct labs', direct) + renderGroup('Surplus quota &amp; cloud credits', aggregators);
+  }
+
   function renderStep2() {
     if (!state.previewMode && state.providersLoaded && (state.marketNotOpen || state.providers.length === 0)) {
       return `<h2 class="earn-h2">Add your key</h2>${state.marketNotOpen ? marketNotice() : ''}${renderErrorBox(state.authErrorCode, state.authErrorMessage)}`;
@@ -1500,8 +1558,9 @@ export function mount(root, { toast }) {
         <div class="earn-actions"><button type="button" class="earn-btn" data-action="to-step-3">Set your price</button></div>`;
     }
 
-    const group = (label, list) => (list.length ? `<optgroup label="${label}">${list.map((p) => `<option value="${esc(p.id)}" ${p.id === state.selectedProviderId ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</optgroup>` : '');
+    const count = routableProviders(state.providers).length;
     const blocked = locked || atOfferLimit || !acksGiven();
+    const menuOpen = state.providerMenuOpen && !locked && !atOfferLimit;
     return `
       <h2 class="earn-h2">Add your key</h2>
       <p class="earn-body">Pick a lab or a surplus-quota source. Malibu sends one small check request per model, then stores your key encrypted (AES-256-GCM).</p>
@@ -1510,11 +1569,24 @@ export function mount(root, { toast }) {
       ${atOfferLimit ? renderErrorBox('', `You have ${MAX_ACTIVE_OFFERS} offers, the most one account can list. Remove one before adding another.`) : ''}
       <form data-form="discover" novalidate>
         <div class="earn-field">
-          <label class="earn-label" for="earn-provider">Provider</label>
-          <select id="earn-provider" class="earn-select" data-input="provider" ${dis}>
-            ${group('Direct labs', state.providers.filter((p) => p.category === 'direct_lab'))}
-            ${group('Surplus quota &amp; cloud credits', state.providers.filter((p) => p.category !== 'direct_lab'))}
-          </select>
+          <label class="earn-label" id="earn-provider-label" for="earn-provider">Provider</label>
+          <div class="earn-combo" data-provider-combo>
+            <button type="button" id="earn-provider" class="earn-combo-btn" aria-labelledby="earn-provider-label" aria-haspopup="listbox" aria-expanded="${menuOpen}" aria-controls="earn-provider-listbox" data-action="toggle-provider-menu" ${dis}>
+              <span class="earn-combo-val">
+                <span class="earn-combo-name">${esc(prov.name || 'Choose a provider')}</span>
+                ${prov.verified ? VERIFIED_BADGE : ''}
+              </span>
+              <span class="earn-combo-chev" aria-hidden="true"></span>
+            </button>
+            <div class="earn-combo-panel" data-provider-panel ${menuOpen ? '' : 'hidden'}>
+              <div class="earn-combo-search-wrap">
+                <input type="search" class="earn-combo-search" role="combobox" aria-autocomplete="list" aria-expanded="${menuOpen}" aria-controls="earn-provider-listbox" data-input="provider-search" value="${esc(state.providerQuery)}" placeholder="${count > 1 ? `Search ${count} providers…` : 'Search providers…'}" aria-label="Search providers" autocomplete="off" spellcheck="false" />
+              </div>
+              <ul id="earn-provider-listbox" class="earn-combo-list" role="listbox" aria-labelledby="earn-provider-label" data-provider-list>
+                ${renderProviderOptionsHTML()}
+              </ul>
+            </div>
+          </div>
         </div>
         ${prov.requires_region ? `
           <div class="earn-field">
@@ -2321,8 +2393,83 @@ POST https://api.malibu.tech/v1/seller/auth/keys
     return false;
   }
 
+  function refreshProviderList() {
+    const listEl = root.querySelector('[data-provider-list]');
+    if (!listEl) return;
+    listEl.innerHTML = renderProviderOptionsHTML();
+    const search = root.querySelector('[data-input="provider-search"]');
+    const activeOpt = listEl.querySelector('.earn-combo-opt.is-active');
+    if (activeOpt) {
+      search?.setAttribute('aria-activedescendant', activeOpt.id);
+      activeOpt.scrollIntoView?.({ block: 'nearest' });
+    } else {
+      search?.removeAttribute('aria-activedescendant');
+    }
+  }
+
+  function openProviderMenu() {
+    if (state.discoverState === 'checking' || state.offers.length >= MAX_ACTIVE_OFFERS) return;
+    state.providerMenuOpen = true;
+    state.providerQuery = '';
+    const { flat } = filterProviders(state.providers, '');
+    state.providerActiveIdx = Math.max(0, flat.findIndex((p) => p.id === state.selectedProviderId));
+    const btn = root.querySelector('#earn-provider');
+    const panel = root.querySelector('[data-provider-panel]');
+    const search = root.querySelector('[data-input="provider-search"]');
+    if (btn) btn.setAttribute('aria-expanded', 'true');
+    if (panel) panel.hidden = false;
+    if (search) {
+      search.value = '';
+      search.setAttribute('aria-expanded', 'true');
+    }
+    refreshProviderList();
+    search?.focus();
+  }
+
+  function closeProviderMenu(restoreFocus = false) {
+    if (!state.providerMenuOpen) return;
+    state.providerMenuOpen = false;
+    state.providerQuery = '';
+    state.providerActiveIdx = -1;
+    const btn = root.querySelector('#earn-provider');
+    const panel = root.querySelector('[data-provider-panel]');
+    const search = root.querySelector('[data-input="provider-search"]');
+    if (search) {
+      search.setAttribute('aria-expanded', 'false');
+      search.removeAttribute('aria-activedescendant');
+    }
+    if (btn) {
+      btn.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) btn.focus();
+    }
+    if (panel) panel.hidden = true;
+  }
+
+  function selectProviderOption(providerId) {
+    if (!providerId) return;
+    const prevKey = root.querySelector('#earn-api-key')?.value || '';
+    const projectEl = root.querySelector('#earn-project');
+    if (projectEl) state.project = projectEl.value.trim();
+    const regionEl = root.querySelector('#earn-region');
+    if (regionEl) state.region = regionEl.value;
+    state.selectedProviderId = providerId;
+    state.providerMenuOpen = false;
+    state.providerQuery = '';
+    state.providerActiveIdx = -1;
+    const p = currentProvider();
+    if (p.allowed_regions?.length && !p.allowed_regions.includes(state.region)) state.region = p.allowed_regions[0];
+    render();
+    const keyInp = root.querySelector('#earn-api-key');
+    if (keyInp && prevKey) keyInp.value = prevKey;
+    root.querySelector('#earn-provider')?.focus();
+  }
+
   const onClick = async (e) => {
     unlockAudio();
+    const provOpt = e.target.closest('[data-provider-option]');
+    if (provOpt) { selectProviderOption(provOpt.dataset.providerOption); return; }
+    if (state.providerMenuOpen && !e.target.closest('[data-provider-combo]')) closeProviderMenu(false);
+
     const jump = e.target.closest('[data-jump-step]');
     if (jump) { state.step = Number(jump.dataset.jumpStep); render(); return; }
 
@@ -2450,6 +2597,9 @@ POST https://api.malibu.tech/v1/seller/auth/keys
       state.removeTargetId = actionEl.dataset.offerId || '';
       state.showRemoveModal = Boolean(state.removeTargetId);
       render();
+    } else if (action === 'toggle-provider-menu') {
+      if (state.providerMenuOpen) closeProviderMenu(true);
+      else openProviderMenu();
     } else if (action === 'close-modal') {
       Object.assign(state, { showRemoveModal: false, removeTargetId: '' });
       render();
@@ -2458,12 +2608,7 @@ POST https://api.malibu.tech/v1/seller/auth/keys
 
   const onChange = (e) => {
     const t = e.target;
-    if (t.matches('[data-input="provider"]')) {
-      state.selectedProviderId = t.value;
-      const p = currentProvider();
-      if (p.allowed_regions?.length) state.region = p.allowed_regions[0];
-      render();
-    } else if (t.matches('[data-input="region"]')) {
+    if (t.matches('[data-input="region"]')) {
       state.region = t.value;
     } else if (t.matches('[data-input="project"]')) {
       state.project = t.value.trim();
@@ -2515,6 +2660,12 @@ POST https://api.malibu.tech/v1/seller/auth/keys
 
   const onInput = (e) => {
     const t = e.target;
+    if (t.matches('[data-input="provider-search"]')) {
+      state.providerQuery = t.value;
+      state.providerActiveIdx = 0;
+      refreshProviderList();
+      return;
+    }
     const b = pricingBounds();
     const n = Number(t.value);
     const valid = t.value.trim() !== '' && Number.isInteger(n) && n >= b.min && n <= b.max;
@@ -2556,16 +2707,68 @@ POST https://api.malibu.tech/v1/seller/auth/keys
       }
       return;
     }
+    if (state.providerMenuOpen) {
+      if (e.key === 'Escape') { e.preventDefault(); closeProviderMenu(true); return; }
+      const inCombo = Boolean(e.target?.closest?.('[data-provider-combo]'));
+      if (inCombo) {
+        const { flat } = filterProviders(state.providers, state.providerQuery);
+        if (e.key === 'ArrowDown' && flat.length > 0) {
+          e.preventDefault();
+          state.providerActiveIdx = (state.providerActiveIdx + 1) % flat.length;
+          refreshProviderList();
+          return;
+        }
+        if (e.key === 'ArrowUp' && flat.length > 0) {
+          e.preventDefault();
+          state.providerActiveIdx = state.providerActiveIdx <= 0 ? flat.length - 1 : state.providerActiveIdx - 1;
+          refreshProviderList();
+          return;
+        }
+        if (e.key === 'Enter' && e.target?.matches?.('[data-input="provider-search"]')) {
+          e.preventDefault();
+          if (flat.length > 0) {
+            const picked = flat[Math.max(0, state.providerActiveIdx)];
+            if (picked) selectProviderOption(picked.id);
+          }
+          return;
+        }
+      }
+    }
     if (e.key === 'Escape' && state.showRemoveModal) {
       Object.assign(state, { showRemoveModal: false, removeTargetId: '' });
       render();
     }
   };
 
+  // Prevent focusout from hiding the panel before click/tap lands on Safari/iOS
+  // (where tapping a button can blur the search input with relatedTarget === null).
+  let comboCloseTimer = null;
+  const onPointerDown = (e) => {
+    if (state.providerMenuOpen && e.target?.closest?.('[data-provider-option]')) {
+      clearTimeout(comboCloseTimer);
+      e.preventDefault();
+    }
+  };
+
+  const onFocusOut = (e) => {
+    if (!state.providerMenuOpen) return;
+    if (!e.target?.closest?.('[data-provider-combo]')) return;
+    if (e.relatedTarget?.closest?.('[data-provider-combo]')) return;
+    clearTimeout(comboCloseTimer);
+    comboCloseTimer = setTimeout(() => {
+      if (destroyed || !state.providerMenuOpen) return;
+      if (root.querySelector('[data-provider-combo]')?.contains(document.activeElement)) return;
+      closeProviderMenu(false);
+    }, 120);
+  };
+
   root.addEventListener('click', onClick);
   root.addEventListener('change', onChange);
   root.addEventListener('input', onInput);
   root.addEventListener('submit', onSubmit);
+  root.addEventListener('pointerdown', onPointerDown);
+  root.addEventListener('mousedown', onPointerDown);
+  root.addEventListener('focusout', onFocusOut);
   window.addEventListener('keydown', onKeyDown);
   let layoutQuery = null;
   const onLayoutChange = () => syncSoundSlots();
@@ -2591,10 +2794,14 @@ POST https://api.malibu.tech/v1/seller/auth/keys
     clearInterval(timerInterval);
     clearInterval(pollInterval);
     clearTimeout(autoJumpTimeout);
+    clearTimeout(comboCloseTimer);
     root.removeEventListener('click', onClick);
     root.removeEventListener('change', onChange);
     root.removeEventListener('input', onInput);
     root.removeEventListener('submit', onSubmit);
+    root.removeEventListener('pointerdown', onPointerDown);
+    root.removeEventListener('mousedown', onPointerDown);
+    root.removeEventListener('focusout', onFocusOut);
     window.removeEventListener('keydown', onKeyDown);
     try { layoutQuery?.removeEventListener('change', onLayoutChange); } catch { /* noop */ }
   };

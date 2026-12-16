@@ -1331,3 +1331,41 @@ test('every error code in console/views/EARN-SPEC.md has a dedicated ERROR_COPY 
   assert.doesNotMatch(ERROR_COPY.credential_reported, /stolen|import|deny/i, 'credential_reported must not reveal source');
   assert.match(ERROR_COPY.seller_frozen, /paused|review/i);
 });
+
+test('filterProviders filters by query, sorts verified first, and hides non-routable providers', async () => {
+  const { filterProviders } = await import('../console/views/earn-helpers.mjs');
+  const sample = [
+    { id: 'anthropic', name: 'Anthropic', category: 'direct_lab', live_routing_supported: false, verified: false },
+    { id: 'zai_coding', name: 'Z.ai Coding', category: 'direct_lab', live_routing_supported: true, verified: true, base_url: 'https://api.z.ai/api/coding/paas/v4' },
+    { id: 'openai', name: 'OpenAI', category: 'direct_lab', live_routing_supported: true, verified: true, base_url: 'https://api.openai.com/v1' },
+    { id: 'baseten', name: 'Baseten', category: 'cloud_aggregator', live_routing_supported: true, verified: false, base_url: 'https://inference.baseten.co/v1' },
+    { id: 'groq', name: 'Groq', category: 'cloud_aggregator', live_routing_supported: true, verified: true, base_url: 'https://api.groq.com/openai/v1' },
+    { id: 'akashml', name: 'AkashML', category: 'cloud_aggregator', live_routing_supported: true, verified: false, base_url: 'https://api.akashml.com/v1' },
+  ];
+  const all = filterProviders(sample, '');
+  assert.deepEqual(all.direct.map((p) => p.id), ['openai', 'zai_coding']);
+  assert.deepEqual(all.aggregators.map((p) => p.id), ['groq', 'akashml', 'baseten']);
+  assert.equal(all.flat.some((p) => p.id === 'anthropic'), false);
+
+  const byName = filterProviders(sample, 'baseten');
+  assert.deepEqual(byName.flat.map((p) => p.id), ['baseten']);
+
+  const byId = filterProviders(sample, 'zai_coding');
+  assert.deepEqual(byId.flat.map((p) => p.id), ['zai_coding']);
+
+  const none = filterProviders(sample, 'nonexistent-provider-xyz');
+  assert.equal(none.flat.length, 0);
+});
+
+test('Step 2 renders a searchable provider combobox with Verified badge and preserves typed key', async () => {
+  const js = await read('console/views/earn.js');
+  const step2 = js.slice(js.indexOf('const VERIFIED_BADGE'), js.indexOf('function rateCells('));
+  assert.match(step2, /role="combobox"/);
+  assert.match(step2, /data-input="provider-search"/);
+  assert.match(step2, /role="listbox"/);
+  assert.match(step2, /tabindex="-1"/);
+  assert.match(step2, /earn-badge-verified/);
+  assert.doesNotMatch(step2, /<select id="earn-provider"/);
+  const selectFn = js.slice(js.indexOf('function selectProviderOption('), js.indexOf('const onClick = async'));
+  assert.match(selectFn, /#earn-api-key/);
+});
