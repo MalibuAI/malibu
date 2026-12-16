@@ -84,7 +84,16 @@ const SPEC_056_CODES = [
   'payouts_not_configured',
   'seller_marketplace_unavailable',
   'seller_self_serve_closed',
+  'provider_quota_exhausted',
 ];
+
+test('an out-of-quota provider account gets its own copy, not the rate-limit copy', () => {
+  const msg = errorMessage('provider_quota_exhausted', 'raw server text');
+  assert.match(msg, /out of credit/);
+  assert.match(msg, /raise your spend limit/);
+  assert.notEqual(msg, ERROR_COPY.rate_limited);
+  assert.equal(isAuthErrorCode('provider_quota_exhausted'), false);
+});
 
 test('every SPEC-056 seller error code has plain copy', () => {
   for (const code of [...SPEC_056_CODES, 'payout_address_mismatch']) {

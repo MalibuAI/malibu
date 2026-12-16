@@ -41,6 +41,7 @@ export const ERROR_COPY = Object.freeze({
   provider_protocol_unsupported: 'Direct Anthropic /v1/messages keys are not supported yet. Use an AWS Bedrock, GCP Vertex or OpenRouter key for Anthropic models.',
   no_servable_models: "This key can't call any model Malibu sells right now.",
   rate_limited: 'Your provider is rate-limiting this key. Try again in a minute.',
+  provider_quota_exhausted: 'Your provider account is out of credit or hit its spend limit. Add credit or raise your spend limit at your provider, then check again.',
   duplicate_offer_for_credential: 'This key already has an active offer for that model.',
   provider_probe_failed: 'The provider did not return a valid completion for this model.',
   github_identity_required: 'Selling needs a seller sign-in. Sign in with your wallet or GitHub, then try again.',
