@@ -85,7 +85,6 @@
     border-radius: 12px; padding: 14px 22px; cursor: pointer; white-space: nowrap; transition: transform .12s, filter .12s; }
   button:hover { filter: brightness(1.06); transform: translateY(-1px); }
   button:disabled { opacity: .6; cursor: default; transform: none; }
-  .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
   .fine { margin-top: 10px; font-size: 13px; color: rgba(250,251,255,.5); }
   .msg { margin-top: 12px; font-size: 15px; font-weight: 600; display: none; }
   .msg.ok { display: block; color: #9BE0CF; }
@@ -173,7 +172,6 @@
       <form id="waitlist" novalidate>
         <input type="email" name="email" id="email" placeholder="you@company.com" autocomplete="email" required aria-label="Email address">
         <button type="submit" id="submit">Claim my seat</button>
-        <div class="hp" aria-hidden="true"><label>Leave empty <input type="text" name="wl_hp" id="wl_hp" tabindex="-1" autocomplete="off" data-1p-ignore data-lpignore="true"></label></div>
       </form>
       <div class="msg" id="msg" role="status" aria-live="polite"></div>
       <p class="fine">Seats go in signup order. After 50, you join the waitlist for the next round. No spam, unsubscribe anytime.</p>
@@ -299,7 +297,6 @@
       email,
       campaign: 'unlimited-pilot',
       source: sourceLabel(),
-      company_url: document.getElementById('wl_hp').value,
     };
     btn.disabled = true; btn.textContent = 'Joining…';
     try {

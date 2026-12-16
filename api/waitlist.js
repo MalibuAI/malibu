@@ -98,6 +98,26 @@ function readRateLimitStoreConfig(env) {
   return url && token ? { url, token } : null;
 }
 
+async function kvGetCount(fetchImpl, kv, key) {
+  try {
+    const res = await fetchImpl(`${kv.url}/get/${encodeURIComponent(key)}`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${kv.token}`,
+      },
+      signal: AbortSignal.timeout(2000),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const raw = data && data.result;
+    if (raw === null || raw === undefined) return 0;
+    const count = Number(raw);
+    return Number.isFinite(count) && count >= 0 ? count : null;
+  } catch {
+    return null;
+  }
+}
+
 async function kvIncrementWithTTL(fetchImpl, kv, key, ttlSeconds) {
   try {
     const res = await fetchImpl(`${kv.url}/pipeline`, {
@@ -151,13 +171,21 @@ async function allowDurableRateSlot(fetchImpl, env, ip, nowMs, memoryStore) {
   return { ok: true, allowed: allowRateSlot(memoryStore, ip, nowMs) };
 }
 
-async function allowGlobalDailySignup(fetchImpl, env, nowMs) {
+async function isUnderGlobalDailyCap(fetchImpl, env, nowMs) {
   const kv = readRateLimitStoreConfig(env);
   if (!kv) return true;
   const utcDay = new Date(nowMs).toISOString().slice(0, 10);
   const key = `waitlist:day:${utcDay}`;
-  const count = await kvIncrementWithTTL(fetchImpl, kv, key, 172800);
-  return count !== null && count <= readGlobalDailyCap(env);
+  const count = await kvGetCount(fetchImpl, kv, key);
+  return count !== null && count < readGlobalDailyCap(env);
+}
+
+async function recordGlobalDailySignup(fetchImpl, env, nowMs) {
+  const kv = readRateLimitStoreConfig(env);
+  if (!kv) return;
+  const utcDay = new Date(nowMs).toISOString().slice(0, 10);
+  const key = `waitlist:day:${utcDay}`;
+  await kvIncrementWithTTL(fetchImpl, kv, key, 172800);
 }
 
 function allowRateSlot(store, key, nowMs) {
@@ -248,9 +276,9 @@ function createWaitlistHandler(deps = {}) {
       return;
     }
 
-    // Honeypot: accept silently without touching Resend or consuming NAT IP budget.
+    // Reject unexpected non-empty honeypot field loudly instead of returning silent 202.
     if (typeof body.company_url === 'string' && body.company_url.trim() !== '') {
-      sendJSON(res, 202, { status: 'ok' });
+      sendJSON(res, 400, { error: { code: 'invalid_request', message: 'Invalid submission.' } });
       return;
     }
 
@@ -309,7 +337,7 @@ function createWaitlistHandler(deps = {}) {
       return;
     }
 
-    if (!(await allowGlobalDailySignup(fetchImpl, env, nowMs))) {
+    if (!(await isUnderGlobalDailyCap(fetchImpl, env, nowMs))) {
       sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
       return;
     }
@@ -385,6 +413,7 @@ function createWaitlistHandler(deps = {}) {
       return;
     }
 
+    await recordGlobalDailySignup(fetchImpl, env, nowMs);
     sendJSON(res, 202, { status: 'ok' });
   };
 }

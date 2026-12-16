@@ -119,7 +119,7 @@ test('waitlist rejects non-POST, forbidden/wildcard-vercel origins, invalid JSON
   assert.equal(calls.length, 0);
 });
 
-test('waitlist honeypot returns 202 without calling Resend or burning NAT rate-limit slots', async () => {
+test('waitlist rejects non-empty company_url with 400 without calling Resend or burning NAT rate-limit slots', async () => {
   const calls = [];
   const handler = createWaitlistHandler({
     env: BASE_ENV,
@@ -138,8 +138,8 @@ test('waitlist honeypot returns 202 without calling Resend or burning NAT rate-l
         company_url: 'https://spam.example',
       },
     });
-    assert.equal(res.statusCode, 202);
-    assert.deepEqual(res.json(), { status: 'ok' });
+    assert.equal(res.statusCode, 400);
+    assert.equal(res.json().error.code, 'invalid_request');
   }
   assert.equal(calls.length, 0);
 
@@ -316,9 +316,19 @@ test('waitlist resists spoofed x-forwarded-for and enforces both in-memory and s
   assert.equal(kvBlocked.statusCode, 429);
   assert.equal(kvBlocked.json().error.code, 'waitlist_rate_limited');
 
-  // Global daily KV cap stops new sends across different IPs.
+  // Global daily KV cap checks read-only before send, increments only after POST /contacts succeeds,
+  // and stops new sends across different IPs once the cap is reached.
+  const nowMs = 1_765_000_000_000;
+  const dayKey = `waitlist:day:${new Date(nowMs).toISOString().slice(0, 10)}`;
   const dayEnv = { ...kvEnv, WAITLIST_GLOBAL_DAILY_CAP: '2' };
+  let failEmailNext = false;
+  const resendEmailAttempts = [];
   const dayFetch = async (url, init) => {
+    if (url.startsWith('https://kv.example/get/')) {
+      const key = decodeURIComponent(url.slice('https://kv.example/get/'.length));
+      const val = kvCounts.has(key) ? String(kvCounts.get(key)) : null;
+      return { ok: true, status: 200, json: async () => ({ result: val }) };
+    }
     if (url.startsWith('https://kv.example/pipeline')) {
       const cmds = JSON.parse(init.body);
       const key = cmds[0][1];
@@ -326,24 +336,45 @@ test('waitlist resists spoofed x-forwarded-for and enforces both in-memory and s
       kvCounts.set(key, next);
       return { ok: true, status: 200, json: async () => [{ result: next }, { result: 1 }] };
     }
+    if (url.endsWith('/emails')) {
+      resendEmailAttempts.push(url);
+      if (failEmailNext) return { ok: false, status: 502 };
+      return { ok: true, status: 200 };
+    }
     if (init && init.method === 'GET') return { ok: false, status: 404 };
     return { ok: true, status: 200 };
   };
+
+  failEmailNext = true;
+  const failedEmailInst = createWaitlistHandler({ env: dayEnv, now: () => nowMs, fetch: dayFetch });
+  const failedEmailRes = await invoke(failedEmailInst, {
+    headers: { 'x-vercel-forwarded-for': '203.0.113.99' },
+    body: { email: 'failmail@example.com', campaign: 'unlimited-pilot' },
+  });
+  assert.equal(failedEmailRes.statusCode, 503);
+  assert.equal(failedEmailRes.json().error.code, 'waitlist_unavailable');
+  assert.equal(kvCounts.get(dayKey) || 0, 0);
+  failEmailNext = false;
+
   for (let i = 0; i < 2; i++) {
-    const inst = createWaitlistHandler({ env: dayEnv, now: () => 1_765_000_000_000, fetch: dayFetch });
+    const inst = createWaitlistHandler({ env: dayEnv, now: () => nowMs, fetch: dayFetch });
     const r = await invoke(inst, {
       headers: { 'x-vercel-forwarded-for': `203.0.113.${100 + i}` },
       body: { email: `day${i}@example.com`, campaign: 'unlimited-pilot' },
     });
     assert.equal(r.statusCode, 202);
   }
-  const dayCapInst = createWaitlistHandler({ env: dayEnv, now: () => 1_765_000_000_000, fetch: dayFetch });
+  assert.equal(kvCounts.get(dayKey), 2);
+  const emailsBeforeCap = resendEmailAttempts.length;
+
+  const dayCapInst = createWaitlistHandler({ env: dayEnv, now: () => nowMs, fetch: dayFetch });
   const dayCapBlocked = await invoke(dayCapInst, {
     headers: { 'x-vercel-forwarded-for': '203.0.113.109' },
     body: { email: 'day2@example.com', campaign: 'unlimited-pilot' },
   });
   assert.equal(dayCapBlocked.statusCode, 503);
   assert.equal(dayCapBlocked.json().error.code, 'waitlist_unavailable');
+  assert.equal(resendEmailAttempts.length, emailsBeforeCap);
 
   // Production fails closed without KV (even if memory mode requested) unless vercel_waf is set.
   for (const extra of [{}, { WAITLIST_RATE_LIMIT_MODE: 'memory' }]) {
