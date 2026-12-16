@@ -261,10 +261,11 @@ test('summarizeOffers reports state across all offers', () => {
 
 test('the Earn view signs only the bind challenge and has no dashes in copy', async () => {
   const js = await read('console/views/earn.js');
+  const helpers = await read('console/views/earn-helpers.mjs');
   // Two signatures, both of the server's SIWE challenge after challengeMatches:
   // the wallet sign-in (mints a seller key) and the GitHub seller's bind.
-  assert.equal(js.match(/method: 'personal_sign'/g).length, 2);
-  assert.equal(js.match(/method: 'personal_sign', params: \[utf8ToHex\(ch\.message\), addr\]/g).length, 2);
+  assert.equal(js.match(/requestEvmPersonalSign\(/g).length, 2);
+  assert.equal(helpers.match(/method: 'personal_sign'/g).length, 1);
   assert.equal(js.match(/if \(!challengeMatches\(ch\?\.message, addr, ch\?\.nonce\)\)/g).length, 2);
   assert.match(js, /\[SELLER_BIND_HEADER\]: rec\.ticket/);
   assert.doesNotMatch(js, /eth_sendTransaction|eth_signTypedData|wallet_switchEthereumChain/);
@@ -915,8 +916,8 @@ test('signing out or changing the console key ends the wallet session', async ()
 test('wallet sign-in mints through the seller auth routes and skips the bind', async () => {
   const js = await read('console/views/earn.js');
   const fn = js.slice(js.indexOf('async function walletSignIn('), js.indexOf('function finishSignIn('));
-  assert.ok(fn.indexOf('/auth/challenge') < fn.indexOf("method: 'personal_sign'"));
-  assert.ok(fn.indexOf("method: 'personal_sign'") < fn.indexOf('/auth/keys'));
+  assert.ok(fn.indexOf('/auth/challenge') < fn.indexOf('requestEvmPersonalSign('));
+  assert.ok(fn.indexOf('requestEvmPersonalSign(') < fn.indexOf('/auth/keys'));
   assert.match(fn, /const rec = saveSellerSession\(minted\);/);
   assert.match(js, /if \(payoutBound\) applyBoundPayoutAddress\(wallet\);/);
   // The seller key, when present, is the bearer for /v1/seller/*.
@@ -1332,7 +1333,7 @@ test('Earn never calls raw window.ethereum and routes RPCs to the selected EVM p
   assert.match(js, /import \{ discoverWalletProviders, readWalletAuthSession, utf8ToHex \} from '\.\.\/\.\.\/src\/wallet-auth\.mjs';/);
   assert.match(js, /filterEvmWallets\(res\)/);
   assert.match(js, /chosen\.provider\.request\(\{ method: 'eth_requestAccounts' \}\)/);
-  assert.match(js, /provider\.request\(\{ method: 'personal_sign', params: \[utf8ToHex\(ch\.message\), addr\] \}\)/);
+  assert.match(js, /requestEvmPersonalSign\(\{[\s\S]*?encodeHex: utf8ToHex/);
   const { utf8ToHex } = await import('../src/wallet-auth.mjs');
   const siweSample = 'malibu.tech wants you to sign in with your Ethereum account:\n0xd3acc7f287e4896096f71f59619f50e91465176c';
   const expectedHex = `0x${Buffer.from(siweSample, 'utf8').toString('hex')}`;
@@ -1391,7 +1392,9 @@ test('wallet RPC timeout defaults to 60s and formats the wallet name cleanly', a
   // Both eth_requestAccounts and personal_sign in Earn are wrapped with withWalletTimeout,
   // and timeouts invalidate bindAttempt/signInAttempt so late resolutions cannot proceed.
   const js = await read('console/views/earn.js');
-  assert.ok((js.match(/withWalletTimeout\(/g) || []).length >= 5);
+  const helpers = await read('console/views/earn-helpers.mjs');
+  assert.ok((js.match(/withWalletTimeout\(/g) || []).length >= 3);
+  assert.ok((helpers.match(/withWalletTimeout\(/g) || []).length >= 2);
   assert.match(js, /if \(err\?\.code === 'wallet_timeout'\) \{\n\s+bindAttempt \+= 1;\n\s+state\.bindStep = 'idle';\n\s+state\.walletError = walletTimeoutMessage\(walletName\);/);
 });
 
@@ -1567,4 +1570,86 @@ test('Step 3 shows Match cheapest offer toggle + cheapest active hint and Step 7
   const step7 = js.slice(js.indexOf('function renderStep7()'), js.indexOf('function renderPreviewBanner()'));
   assert.match(step7, /Demand by model/);
   assert.match(step7, /demand_by_model/);
+});
+
+test('isWalletUserRejection detects EIP-1193, ethers, nested cause, and standard messages', async () => {
+  const { isWalletUserRejection } = await import('../console/views/earn-helpers.mjs');
+  assert.equal(isWalletUserRejection({ code: 4001 }), true);
+  assert.equal(isWalletUserRejection({ cause: { code: 4001 } }), true);
+  assert.equal(isWalletUserRejection({ code: 'ACTION_REJECTED' }), true);
+  assert.equal(isWalletUserRejection({ message: 'User rejected the request.' }), true);
+  assert.equal(isWalletUserRejection({ code: -32602, message: 'Invalid params' }), false);
+  assert.equal(isWalletUserRejection(null), false);
+});
+
+test('formatWalletSignFailure sanitizes RPC code and reason without dashes or secrets', async () => {
+  const { formatWalletSignFailure, ERROR_COPY } = await import('../console/views/earn-helpers.mjs');
+  assert.equal(formatWalletSignFailure('Phantom EVM', null), ERROR_COPY.wallet_sign_failed);
+  const formatted = formatWalletSignFailure('Phantom EVM', { code: -32602, message: 'Invalid \u2014 params\n\tfor personal_sign' });
+  assert.match(formatted, /Phantom EVM returned code -32602: Invalid - params for personal_sign/);
+  assert.doesNotMatch(formatted, /[\u2013\u2014]/);
+});
+
+test('requestEvmPersonalSign tries hex+checksummed first, falls back cleanly on RPC error, and never retries user rejections', async () => {
+  const { requestEvmPersonalSign } = await import('../console/views/earn-helpers.mjs');
+  const { utf8ToHex } = await import('../src/wallet-auth.mjs');
+
+  const calls1 = [];
+  const sig1 = await requestEvmPersonalSign({
+    provider: { request: async ({ method, params }) => { calls1.push([method, ...params]); return '0xok1'; } },
+    message: 'hello',
+    activeAddress: '0xd3acc7f287e4896096f71f59619f50e91465176c',
+    challengeAddress: '0xD3aCC7f287E4896096f71F59619F50e91465176C',
+    walletName: 'Phantom EVM',
+    encodeHex: utf8ToHex,
+  });
+  assert.equal(sig1, '0xok1');
+  assert.deepEqual(calls1, [['personal_sign', utf8ToHex('hello'), '0xD3aCC7f287E4896096f71F59619F50e91465176C']]);
+
+  const calls2 = [];
+  const sig2 = await requestEvmPersonalSign({
+    provider: {
+      request: async ({ params }) => {
+        calls2.push(params);
+        if (calls2.length < 3) {
+          const e = new Error('Invalid params');
+          e.code = -32602;
+          throw e;
+        }
+        return '0xok3';
+      },
+    },
+    message: 'hello',
+    activeAddress: '0xd3acc7f287e4896096f71f59619f50e91465176c',
+    challengeAddress: '0xD3aCC7f287E4896096f71F59619F50e91465176C',
+    walletName: 'Phantom EVM',
+    encodeHex: utf8ToHex,
+  });
+  assert.equal(sig2, '0xok3');
+  assert.deepEqual(calls2, [
+    [utf8ToHex('hello'), '0xD3aCC7f287E4896096f71F59619F50e91465176C'],
+    [utf8ToHex('hello'), '0xd3acc7f287e4896096f71f59619f50e91465176c'],
+    ['hello', '0xd3acc7f287e4896096f71f59619f50e91465176c'],
+  ]);
+
+  let rejectCalls = 0;
+  await assert.rejects(
+    requestEvmPersonalSign({
+      provider: {
+        request: async () => {
+          rejectCalls += 1;
+          const e = new Error('User rejected the request.');
+          e.code = 4001;
+          throw e;
+        },
+      },
+      message: 'hello',
+      activeAddress: '0xd3acc7f287e4896096f71f59619f50e91465176c',
+      challengeAddress: '0xD3aCC7f287E4896096f71F59619F50e91465176C',
+      walletName: 'Phantom EVM',
+      encodeHex: utf8ToHex,
+    }),
+    (e) => e?.code === 4001,
+  );
+  assert.equal(rejectCalls, 1);
 });

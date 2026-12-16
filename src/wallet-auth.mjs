@@ -163,7 +163,7 @@ function addEvmCandidate(map, provider, info = null) {
     ? `browser-evm:${String(info.rdns || info.uuid).toLowerCase()}`
     : baseId;
   const existing = map.get(key);
-  if (existing && !info) return; // EIP-6963 announcement wins over window.ethereum fallback
+  if (existing) return; // EIP-6963 announcement wins over window.ethereum / extension globals
   const canonical = SUPPORTED_WALLET_META.find((m) => m.id === baseId);
   map.set(key, {
     id: key,

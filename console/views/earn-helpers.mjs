@@ -658,3 +658,81 @@ export function evmSignInShortcut(walletSession, detectedEvmWallets = []) {
   };
 }
 
+// Normalizes user-rejection errors across EIP-1193 wallets (4001, ethers
+// ACTION_REJECTED, nested cause, or standard rejection messages).
+export function isWalletUserRejection(err) {
+  const code = err?.code ?? err?.cause?.code ?? err?.data?.originalError?.code;
+  if (code === 4001 || code === 'ACTION_REJECTED') return true;
+  const msg = String(err?.message || err?.cause?.message || '');
+  return /user rejected|user denied|rejected the request|request rejected/i.test(msg);
+}
+
+// Formats a client-side wallet personal_sign failure with a sanitized RPC error
+// code and short reason while keeping plain recovery guidance.
+export function formatWalletSignFailure(walletName, err) {
+  const base = ERROR_COPY.wallet_sign_failed;
+  const name = String(walletName || '').trim() || 'Wallet';
+  const rawCode = err?.code ?? err?.cause?.code ?? err?.data?.originalError?.code;
+  const codeStr = (rawCode !== undefined && rawCode !== null && String(rawCode).trim() !== '')
+    ? String(rawCode).trim().replace(/[^\x20-\x7E]/g, '').slice(0, 32)
+    : '';
+  const rawMsg = String(err?.shortMessage || err?.message || err?.cause?.message || '')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/[^\x20-\x7E]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
+  if (!codeStr && !rawMsg) return base;
+  const detail = codeStr && rawMsg
+    ? `${name} returned code ${codeStr}: ${rawMsg}`
+    : (codeStr ? `${name} returned code ${codeStr}.` : `${name}: ${rawMsg}`);
+  return `${base} (${detail})`;
+}
+
+// Executes EIP-191 personal_sign on the chosen provider with ordered parameter
+// variants so wallets requiring checksummed address + hex message or UTF-8
+// fallback work reliably. Never retries user rejections or timeouts.
+export async function requestEvmPersonalSign({
+  provider,
+  message,
+  activeAddress,
+  challengeAddress = '',
+  walletName = '',
+  encodeHex,
+  timeoutMs = WALLET_REQUEST_TIMEOUT_MS,
+} = {}) {
+  const msg = String(message || '');
+  const hex = typeof encodeHex === 'function' ? encodeHex(msg) : msg;
+  const primaryAddr = isValidEvmAddress(challengeAddress) ? challengeAddress.trim() : String(activeAddress || '').trim();
+  const activeAddr = isValidEvmAddress(activeAddress) ? activeAddress.trim() : primaryAddr;
+
+  const candidates = [];
+  const seen = new Set();
+  const push = (payload, addr) => {
+    if (!payload || !addr) return;
+    const k = `${payload}::${addr}`;
+    if (seen.has(k)) return;
+    seen.add(k);
+    candidates.push([payload, addr]);
+  };
+  push(hex, primaryAddr);
+  push(hex, activeAddr);
+  push(msg, activeAddr);
+
+  let firstErr = null;
+  for (const params of candidates) {
+    try {
+      const sig = await withWalletTimeout(
+        provider.request({ method: 'personal_sign', params }),
+        { walletName, timeoutMs },
+      );
+      if (typeof sig === 'string' && sig.trim()) return sig.trim();
+      throw new Error('Wallet returned an empty signature.');
+    } catch (err) {
+      if (err?.code === 'wallet_timeout' || isWalletUserRejection(err)) throw err;
+      if (!firstErr) firstErr = err;
+    }
+  }
+  throw firstErr || new Error('Wallet signing failed.');
+}
+
