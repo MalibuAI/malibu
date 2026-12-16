@@ -26,9 +26,11 @@ import {
 } from '../seller-bind.mjs';
 import {
   MAX_ACTIVE_OFFERS,
+  MIN_CONVERT_CREDITS_USD,
   OFFER_STATUS,
   WALLET_REQUEST_TIMEOUT_MS,
   buildOfferRequests,
+  canConvertCredits,
   createOffersInSequence,
   clampDiscount,
   discountBounds,
@@ -541,7 +543,9 @@ export function mount(root, { toast }) {
     offerActionError: null, // { offerId, code, message }
     removeTargetId: '',
     earnings: { available_usdc: 0, paid_usdc: 0, total_earned_usdc: null, recent_requests: 0, today_earned_usd: 0, today_cap_usd: 25, today_cap_unlimited: false, feed: [], demand_by_model: localPreviewAvailable ? PREVIEW_DEMAND_BY_MODEL : [] },
-    payouts: { available_usdc: 0, in_flight_usdc: 0, paid_usdc: 0, history: [] },
+    payouts: { available_usdc: 0, in_flight_usdc: 0, paid_usdc: 0, converted_usdc: 0, history: [] },
+    payoutDestination: 'usdc', // 'usdc' | 'credits'
+    converting: false,
     // An older Gateway sends no track or hold fields; the view hides them.
     earningsNotOpen: false,
     paidCount: null,
@@ -1360,6 +1364,64 @@ export function mount(root, { toast }) {
       setBindError('network_error');
     }
     render();
+  }
+
+  async function triggerConvertCredits() {
+    const walletOnly = Boolean(sessionWallet());
+    if (state.converting || state.withdrawing || sellerAccountStatus(state.earnings).frozen || walletOnly) return;
+    Object.assign(state, { converting: true, withdrawStatus: 'Applying matured earnings as Malibu API credits…', withdrawErrorCode: '', payoutsNotOpen: false });
+    render();
+    try { await sendConvertCredits(); } finally { state.converting = false; if (!destroyed) render(); }
+  }
+
+  async function sendConvertCredits() {
+    if (state.previewMode) {
+      await new Promise((r) => setTimeout(r, 350));
+      if (destroyed) return;
+      const amt = Number(state.payouts.available_usdc || 0);
+      if (amt < MIN_CONVERT_CREDITS_USD) {
+        Object.assign(state, { withdrawErrorCode: 'seller_credit_convert_minimum_not_met', withdrawStatus: errorMessage('seller_credit_convert_minimum_not_met') });
+        render();
+        return;
+      }
+      state.payouts.converted_usdc = Number((Number(state.payouts.converted_usdc || 0) + amt).toFixed(4));
+      state.payouts.available_usdc = 0;
+      state.earnings.available_usdc = 0;
+      state.earnings.converted_usdc = state.payouts.converted_usdc;
+      state.withdrawStatus = `Applied ${formatUSD(amt, 4)} as non-withdrawable Malibu API credits.`;
+      trackEvent('payout_converted_credits');
+      render();
+      celebrate();
+      return;
+    }
+    const gen = sessionGen;
+    const idem = `conv_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+    try {
+      const res = await fetch(`${API_BASE}/payouts/convert-credits`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify({ idempotency_key: idem }),
+      });
+      if (!res.ok) {
+        const err = await readApiError(res, 'convert_failed');
+        if (gen !== sessionGen || destroyed) return;
+        if (res.status === 404 || res.status === 503 || isNotOpenYet(0, err.code)) {
+          Object.assign(state, { payoutsNotOpen: true, withdrawStatus: '' });
+        } else {
+          if (err.code === 'seller_frozen') state.earnings = { ...state.earnings, frozen: true, frozen_code: 'seller_frozen' };
+          Object.assign(state, { withdrawErrorCode: err.code, withdrawStatus: err.message });
+        }
+        return;
+      }
+      const conv = await res.json();
+      if (gen !== sessionGen || destroyed) return;
+      state.withdrawStatus = `Applied ${formatUSD(conv.amount_usdc, 4)} as non-withdrawable Malibu API credits.`;
+      trackEvent('payout_converted_credits');
+      await refreshLiveDashboard();
+      if (gen === sessionGen && !destroyed) celebrate();
+    } catch {
+      if (gen === sessionGen && !destroyed) Object.assign(state, { withdrawErrorCode: 'network_error', withdrawStatus: errorMessage('network_error') });
+    }
   }
 
   async function triggerWithdraw() {
@@ -2228,7 +2290,10 @@ export function mount(root, { toast }) {
     const capText = dailyCapText(e, formatUSD);
     const minW = minWithdrawUSDC(p);
     const acct = sellerAccountStatus(e);
+    const walletOnly = Boolean(sessionWallet());
+    const dest = state.payoutDestination === 'credits' ? 'credits' : 'usdc';
     const withdrawable = canWithdraw(p) && !acct.frozen;
+    const convertible = canConvertCredits(p, { frozen: acct.frozen, walletOnly });
     const header = {
       live: ['seafoam', 'Live · in order book'],
       backing_off: ['coral', 'Backing off'],
@@ -2262,14 +2327,35 @@ export function mount(root, { toast }) {
       ${renderErrorBox(state.authErrorCode, state.authErrorMessage)}
 
       <div class="earn-sub">
-        <div class="earn-kv" style="margin-bottom:14px;">${stat('Available', p.available_usdc, 'earn-money')}${stat('In flight', p.in_flight_usdc)}${stat('Paid total', p.paid_usdc)}</div>
-        <p class="earn-help" style="margin:0 0 14px;">${esc(holdSentence())}Withdraw any time once ${formatUSD(minW)} is available; USDC goes to <span class="earn-mono">${esc(shortAddr(state.payoutAddress))}</span> on Base.</p>
+        <div class="earn-kv" style="margin-bottom:14px;">${stat('Available', p.available_usdc, 'earn-money')}${stat('In flight', p.in_flight_usdc)}${stat('Paid total', p.paid_usdc)}${Number(p.converted_usdc || 0) > 0 ? stat('API credits', p.converted_usdc) : ''}</div>
+        <div class="earn-mode-grid" role="radiogroup" aria-label="Payout destination" style="margin-bottom:14px;">
+          <button type="button" role="radio" aria-checked="${dest === 'usdc'}" class="earn-mode-card${dest === 'usdc' ? ' is-selected' : ''}" data-payout-dest="usdc">
+            <strong>USDC on Base</strong>
+            <span>Withdraw matured earnings (${formatUSD(minW)} minimum) to your bound Base wallet.</span>
+          </button>
+          <button type="button" role="radio" aria-checked="${dest === 'credits'}" class="earn-mode-card${dest === 'credits' ? ' is-selected' : ''}" data-payout-dest="credits">
+            <strong>Malibu API credits</strong>
+            <span>Apply matured earnings (${formatUSD(MIN_CONVERT_CREDITS_USD)} minimum) as non-withdrawable, non-expiring API credits.</span>
+          </button>
+        </div>
+        <p class="earn-help" style="margin:0 0 14px;">${esc(holdSentence())}${dest === 'credits'
+          ? 'Converted credits land on your Console account for inference only and cannot be withdrawn as USDC.'
+          : `Withdraw any time once ${formatUSD(minW)} is available; USDC goes to <span class="earn-mono">${esc(shortAddr(state.payoutAddress))}</span> on Base.`}</p>
         ${state.payoutsNotOpen
           ? renderNotice('Payouts are not switched on yet', 'Your earnings keep accruing and are safe. Withdraw here as soon as payouts open.')
-          : `<div class="earn-row">
-              <button type="button" class="earn-btn" data-action="withdraw" aria-disabled="${!withdrawable || state.withdrawing}">${state.withdrawing ? 'Sending…' : 'Withdraw USDC'}</button>
-              ${acct.frozen ? '<span class="earn-reason">Withdrawals are paused during the review.</span>' : (!withdrawable ? `<span class="earn-reason">Withdrawals start at ${formatUSD(minW)} available.</span>` : '')}
-            </div>`}
+          : (dest === 'credits'
+            ? `<div class="earn-row">
+                <button type="button" class="earn-btn" data-action="convert-credits" aria-disabled="${!convertible || state.converting || state.withdrawing}">${state.converting ? 'Applying…' : 'Apply as API credits'}</button>
+                ${acct.frozen
+                  ? '<span class="earn-reason">Payouts are paused during the review.</span>'
+                  : (walletOnly
+                    ? '<span class="earn-reason">Sign in with a Malibu Console account to convert to API credits.</span>'
+                    : (!convertible ? `<span class="earn-reason">Conversions start at ${formatUSD(MIN_CONVERT_CREDITS_USD)} available.</span>` : ''))}
+              </div>`
+            : `<div class="earn-row">
+                <button type="button" class="earn-btn" data-action="withdraw" aria-disabled="${!withdrawable || state.withdrawing || state.converting}">${state.withdrawing ? 'Sending…' : 'Withdraw USDC'}</button>
+                ${acct.frozen ? '<span class="earn-reason">Withdrawals are paused during the review.</span>' : (!withdrawable ? `<span class="earn-reason">Withdrawals start at ${formatUSD(minW)} available.</span>` : '')}
+              </div>`)}
         ${state.withdrawErrorCode
           ? renderErrorBox(state.withdrawErrorCode, state.withdrawStatus)
           : `<div aria-live="assertive" style="margin-top:10px;font-size:13px;color:var(--e-w82);">${esc(state.withdrawStatus)}</div>`}
@@ -2824,6 +2910,14 @@ POST https://api.malibu.tech/v1/seller/auth/keys
     const jump = e.target.closest('[data-jump-step]');
     if (jump) { state.step = Number(jump.dataset.jumpStep); render(); return; }
 
+    const destBtn = e.target.closest('[data-payout-dest]');
+    if (destBtn) {
+      state.payoutDestination = destBtn.dataset.payoutDest === 'credits' ? 'credits' : 'usdc';
+      state.withdrawErrorCode = '';
+      render();
+      return;
+    }
+
     const offerBtn = e.target.closest('[data-offer-action]');
     if (offerBtn) { await runOfferAction(offerBtn.dataset.offerAction, offerBtn.dataset.offerId); return; }
 
@@ -2964,6 +3058,8 @@ POST https://api.malibu.tech/v1/seller/auth/keys
       render();
     } else if (action === 'withdraw') {
       if (canWithdraw(state.payouts) && !sellerAccountStatus(state.earnings).frozen) await triggerWithdraw();
+    } else if (action === 'convert-credits') {
+      if (canConvertCredits(state.payouts, { frozen: sellerAccountStatus(state.earnings).frozen, walletOnly: Boolean(sessionWallet()) })) await triggerConvertCredits();
     } else if (action === 'edit-price') {
       state.step = 3;
       render();
