@@ -1,5 +1,6 @@
 const crypto = require('node:crypto');
 const {
+  escapeHTML,
   isTrustedOrigin,
   readBoundedBody,
   readResendConfig,
@@ -11,9 +12,10 @@ const {
 
 const MAX_BODY_BYTES = 4096;
 const RATE_WINDOW_MS = 3600 * 1000;
-const RATE_LIMIT_PER_IP = 5;
+const RATE_LIMIT_PER_IP = 3;
 const MAX_RATE_KEYS = 2048;
 const DEFAULT_GLOBAL_DAILY_CAP = 500;
+const EMAIL_DEDUPE_TTL_SECONDS = 30 * 86400;
 
 // Keep disposable domains consistent with gateway signup validation.
 const THROWAWAY_DOMAINS = new Set([
@@ -191,6 +193,29 @@ async function releaseGlobalDailySlot(fetchImpl, env, slot) {
   }
 }
 
+async function claimPerEmailSendSlot(fetchImpl, env, campaign, email) {
+  const kv = readRateLimitStoreConfig(env);
+  if (!kv) return { ok: true, shouldSend: true, claimed: false, key: '' };
+  const emailHash = crypto.createHash('sha256').update(`${campaign}:${email}`).digest('hex').slice(0, 24);
+  const key = `waitlist:em:${emailHash}`;
+  const count = await kvIncrementWithTTL(fetchImpl, kv, key, EMAIL_DEDUPE_TTL_SECONDS);
+  if (count === null) {
+    return { ok: false, shouldSend: false, claimed: false, key };
+  }
+  if (count === 1) {
+    return { ok: true, shouldSend: true, claimed: true, key };
+  }
+  return { ok: true, shouldSend: false, claimed: false, key };
+}
+
+async function releasePerEmailSendSlot(fetchImpl, env, slot) {
+  if (!slot || !slot.claimed) return;
+  const kv = readRateLimitStoreConfig(env);
+  if (kv) {
+    await kvDecrement(fetchImpl, kv, slot.key);
+  }
+}
+
 function allowRateSlot(store, key, nowMs) {
   const cutoff = nowMs - RATE_WINDOW_MS;
   const prev = (store.get(key) || []).filter((ts) => ts > cutoff);
@@ -235,7 +260,7 @@ function buildConfirmationEmail(unsubscribeURL) {
   }
 
   const unsubHTML = unsubscribeURL
-    ? `<p style="margin-top:24px;font-size:13px;color:#8fa3b3;"><a href="${unsubscribeURL}" style="color:#8fa3b3;">Unsubscribe from waitlist emails</a></p>`
+    ? `<p style="margin-top:24px;font-size:13px;color:#8fa3b3;"><a href="${escapeHTML(unsubscribeURL)}" style="color:#8fa3b3;">Unsubscribe from waitlist emails</a></p>`
     : '';
 
   return {
@@ -349,57 +374,68 @@ function createWaitlistHandler(deps = {}) {
       return;
     }
 
-    let unsubscribeURL = '';
-    if (cfg.unsubscribeSecret) {
-      const token = signUnsubscribeToken({
-        email: parsedEmail.email,
-        campaign,
-        secret: cfg.unsubscribeSecret,
-        nowMs,
-      });
-      unsubscribeURL = `${resolvePublicBaseURL(req, env)}/api/waitlist-unsubscribe?token=${encodeURIComponent(token)}`;
+    const emailSlot = await claimPerEmailSendSlot(fetchImpl, env, campaign, parsedEmail.email);
+    if (!emailSlot.ok) {
+      await releaseGlobalDailySlot(fetchImpl, env, dailySlot);
+      sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
+      return;
     }
 
-    const content = buildConfirmationEmail(unsubscribeURL);
-    const idempotencyHash = crypto
-      .createHash('sha256')
-      .update(`${campaign}:${parsedEmail.email}`)
-      .digest('hex')
-      .slice(0, 24);
-    const emailPayload = {
-      from: cfg.from,
-      reply_to: cfg.replyTo,
-      to: [parsedEmail.email],
-      subject: content.subject,
-      text: content.text,
-      html: content.html,
-    };
-    if (unsubscribeURL) {
-      emailPayload.headers = {
-        'List-Unsubscribe': `<${unsubscribeURL}>`,
-        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    if (emailSlot.shouldSend) {
+      let unsubscribeURL = '';
+      if (cfg.unsubscribeSecret) {
+        const token = signUnsubscribeToken({
+          email: parsedEmail.email,
+          campaign,
+          secret: cfg.unsubscribeSecret,
+          nowMs,
+        });
+        unsubscribeURL = `${resolvePublicBaseURL(req, env)}/api/waitlist-unsubscribe?token=${encodeURIComponent(token)}`;
+      }
+
+      const content = buildConfirmationEmail(unsubscribeURL);
+      const idempotencyHash = crypto
+        .createHash('sha256')
+        .update(`${campaign}:${parsedEmail.email}`)
+        .digest('hex')
+        .slice(0, 24);
+      const emailPayload = {
+        from: cfg.from,
+        reply_to: cfg.replyTo,
+        to: [parsedEmail.email],
+        subject: content.subject,
+        text: content.text,
+        html: content.html,
       };
-    }
+      if (unsubscribeURL) {
+        emailPayload.headers = {
+          'List-Unsubscribe': `<${unsubscribeURL}>`,
+          'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+        };
+      }
 
-    // Send confirmation before storing the contact so transient email failures
-    // return 503 and allow a retry, while Idempotency-Key deduplicates retries
-    // if contact creation later fails.
-    let mailRes;
-    try {
-      mailRes = await resendRequest(fetchImpl, cfg.apiKey, '/emails', {
-        method: 'POST',
-        body: emailPayload,
-        idempotencyKey: `waitlist-${campaign}-${idempotencyHash}`,
-      });
-    } catch {
-      await releaseGlobalDailySlot(fetchImpl, env, dailySlot);
-      sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
-      return;
-    }
-    if (!mailRes.ok) {
-      await releaseGlobalDailySlot(fetchImpl, env, dailySlot);
-      sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
-      return;
+      // Send confirmation before storing the contact so transient email failures
+      // return 503 and allow a retry, while 30-day KV send dedupe + Idempotency-Key
+      // prevent repeat emails even if contact creation fails later.
+      let mailRes;
+      try {
+        mailRes = await resendRequest(fetchImpl, cfg.apiKey, '/emails', {
+          method: 'POST',
+          body: emailPayload,
+          idempotencyKey: `waitlist-${campaign}-${idempotencyHash}`,
+        });
+      } catch {
+        await releasePerEmailSendSlot(fetchImpl, env, emailSlot);
+        await releaseGlobalDailySlot(fetchImpl, env, dailySlot);
+        sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
+        return;
+      }
+      if (!mailRes.ok) {
+        await releasePerEmailSendSlot(fetchImpl, env, emailSlot);
+        await releaseGlobalDailySlot(fetchImpl, env, dailySlot);
+        sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
+        return;
+      }
     }
 
     let createRes;

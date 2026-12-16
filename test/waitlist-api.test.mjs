@@ -204,6 +204,27 @@ test('waitlist sends confirmation email before storing contact, returns 503 if s
   const verified = verifyUnsubscribeToken(token, BASE_ENV.WAITLIST_UNSUBSCRIBE_SECRET, 1_765_000_000_000);
   assert.deepEqual(verified, { email: 'alice+test@example.com', campaign: 'unlimited-pilot' });
 
+  // Preview-mode HTML-escaping of WAITLIST_PUBLIC_URL in email href attribute.
+  let escapedMailHTML = '';
+  const escapedHandler = createWaitlistHandler({
+    env: { ...BASE_ENV, WAITLIST_PUBLIC_URL: 'https://malibu.tech/?a=1&b="2"' },
+    now: () => 1_765_000_000_000,
+    fetch: async (url, init) => {
+      if (init.method === 'GET') return { ok: false, status: 404 };
+      if (url.endsWith('/emails')) {
+        escapedMailHTML = JSON.parse(init.body).html;
+        return { ok: true, status: 200 };
+      }
+      return { ok: true, status: 201 };
+    },
+  });
+  const escRes = await invoke(escapedHandler, {
+    headers: { origin: 'https://malibu.tech' },
+    body: { email: 'escape@example.com', campaign: 'unlimited-pilot' },
+  });
+  assert.equal(escRes.statusCode, 202);
+  assert.match(escapedMailHTML, /href="https:\/\/malibu\.tech\/\?a=1&amp;b=&quot;2&quot;\/api\/waitlist-unsubscribe\?token=/);
+
   // Email failure returns 503 and does not create an orphaned contact.
   const failCalls = [];
   const failingMail = createWaitlistHandler({
@@ -259,7 +280,7 @@ test('waitlist resists spoofed x-forwarded-for and enforces both in-memory and s
     fetch: async () => ({ ok: true, status: 200 }),
   });
 
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 3; i++) {
     const okRes = await invoke(limitedHandler, {
       headers: {
         'x-vercel-forwarded-for': '203.0.113.5',
@@ -301,7 +322,7 @@ test('waitlist resists spoofed x-forwarded-for and enforces both in-memory and s
     return { ok: true, status: 200 };
   };
   const kvEnv = { ...BASE_ENV, VERCEL_ENV: 'production', KV_REST_API_URL: 'https://kv.example', KV_REST_API_TOKEN: 'kv_tok' };
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 3; i++) {
     const inst = createWaitlistHandler({ env: kvEnv, now: () => 1_765_000_000_000, fetch: sharedFetch });
     const r = await invoke(inst, {
       headers: { 'x-vercel-forwarded-for': '203.0.113.88' },
@@ -322,12 +343,14 @@ test('waitlist resists spoofed x-forwarded-for and enforces both in-memory and s
   assert.equal(kvBlocked.statusCode, 429);
   assert.equal(kvBlocked.json().error.code, 'waitlist_rate_limited');
 
-  // Atomic INCR/DECR global daily KV cap releases slots on existing contacts and failed email sends,
-  // forces https://malibu.tech for unsubscribe links in production even when Origin/Host is a preview URL,
-  // and stops all Resend API calls (GET or POST) once the daily cap is reached.
+  // Atomic INCR/DECR global daily KV cap + 30-day per-email KV send dedupe:
+  // - releases daily slot on existing contacts, failed email sends, and failed contact creates
+  // - releases per-email slot ONLY if POST /emails failed (so failed contact-create retries send 0 duplicate emails)
+  // - forces https://malibu.tech for unsubscribe links in production even when Origin/Host is a preview URL
+  // - stops all Resend API calls (GET or POST) once the daily cap is reached
   const nowMs = 1_765_000_000_000;
   const dayKey = `waitlist:day:${new Date(nowMs).toISOString().slice(0, 10)}`;
-  const dayEnv = { ...kvEnv, WAITLIST_GLOBAL_DAILY_CAP: '2' };
+  const dayEnv = { ...kvEnv, WAITLIST_GLOBAL_DAILY_CAP: '3' };
   let failEmailNext = false;
   let failCreateNext = false;
   let existingLookupNext = false;
@@ -375,6 +398,7 @@ test('waitlist resists spoofed x-forwarded-for and enforces both in-memory and s
   assert.equal(kvCounts.get(dayKey) || 0, 0);
   existingLookupNext = false;
 
+  // Failed POST /emails releases BOTH daily slot and per-email dedupe slot so retry sends mail.
   failEmailNext = true;
   const failedEmailInst = createWaitlistHandler({ env: dayEnv, now: () => nowMs, fetch: dayFetch });
   const failedEmailRes = await invoke(failedEmailInst, {
@@ -386,6 +410,15 @@ test('waitlist resists spoofed x-forwarded-for and enforces both in-memory and s
   assert.equal(kvCounts.get(dayKey) || 0, 0);
   failEmailNext = false;
 
+  const retryMailRes = await invoke(createWaitlistHandler({ env: dayEnv, now: () => nowMs, fetch: dayFetch }), {
+    headers: { 'x-vercel-forwarded-for': '203.0.113.100' },
+    body: { email: 'failmail@example.com', campaign: 'unlimited-pilot' },
+  });
+  assert.equal(retryMailRes.statusCode, 202);
+  assert.equal(kvCounts.get(dayKey), 1);
+
+  // Failed POST /contacts releases daily slot back to 1, keeps per-email dedupe slot,
+  // and retry from another IP completes POST /contacts with 0 additional /emails calls.
   failCreateNext = true;
   const failedCreateInst = createWaitlistHandler({ env: dayEnv, now: () => nowMs, fetch: dayFetch });
   const failedCreateRes = await invoke(failedCreateInst, {
@@ -394,24 +427,31 @@ test('waitlist resists spoofed x-forwarded-for and enforces both in-memory and s
   });
   assert.equal(failedCreateRes.statusCode, 503);
   assert.equal(failedCreateRes.json().error.code, 'waitlist_unavailable');
-  assert.equal(kvCounts.get(dayKey) || 0, 0);
+  assert.equal(kvCounts.get(dayKey), 1);
   failCreateNext = false;
 
-  for (let i = 0; i < 2; i++) {
-    const inst = createWaitlistHandler({ env: dayEnv, now: () => nowMs, fetch: dayFetch });
-    const r = await invoke(inst, {
-      headers: {
-        origin: 'https://malibu-preview-123.vercel.app',
-        host: 'malibu-preview-123.vercel.app',
-        'x-vercel-forwarded-for': `203.0.113.${100 + i}`,
-      },
-      body: { email: `day${i}@example.com`, campaign: 'unlimited-pilot' },
-    });
-    assert.equal(r.statusCode, 202);
-  }
-  const prodMail = resendRequests.find((r) => r.url.endsWith('/emails'));
-  assert.match(prodMail.body.headers['List-Unsubscribe'], /^<https:\/\/malibu\.tech\/api\/waitlist-unsubscribe\?token=v1\..+>$/);
+  const emailsBeforeRetryCreate = resendRequests.filter((r) => r.url.endsWith('/emails')).length;
+  const retryCreateRes = await invoke(createWaitlistHandler({ env: dayEnv, now: () => nowMs, fetch: dayFetch }), {
+    headers: { 'x-vercel-forwarded-for': '203.0.113.107' },
+    body: { email: 'failcreate@example.com', campaign: 'unlimited-pilot' },
+  });
+  assert.equal(retryCreateRes.statusCode, 202);
   assert.equal(kvCounts.get(dayKey), 2);
+  assert.equal(resendRequests.filter((r) => r.url.endsWith('/emails')).length, emailsBeforeRetryCreate);
+
+  const previewInst = createWaitlistHandler({ env: dayEnv, now: () => nowMs, fetch: dayFetch });
+  const previewOriginRes = await invoke(previewInst, {
+    headers: {
+      origin: 'https://malibu-preview-123.vercel.app',
+      host: 'malibu-preview-123.vercel.app',
+      'x-vercel-forwarded-for': '203.0.113.101',
+    },
+    body: { email: 'day0@example.com', campaign: 'unlimited-pilot' },
+  });
+  assert.equal(previewOriginRes.statusCode, 202);
+  const prodMail = resendRequests.find((r) => r.url.endsWith('/emails') && r.body.to[0] === 'day0@example.com');
+  assert.match(prodMail.body.headers['List-Unsubscribe'], /^<https:\/\/malibu\.tech\/api\/waitlist-unsubscribe\?token=v1\..+>$/);
+  assert.equal(kvCounts.get(dayKey), 3);
   const resendCallsBeforeCap = resendRequests.length;
 
   const dayCapInst = createWaitlistHandler({ env: dayEnv, now: () => nowMs, fetch: dayFetch });
@@ -421,7 +461,7 @@ test('waitlist resists spoofed x-forwarded-for and enforces both in-memory and s
   });
   assert.equal(dayCapBlocked.statusCode, 503);
   assert.equal(dayCapBlocked.json().error.code, 'waitlist_unavailable');
-  assert.equal(kvCounts.get(dayKey), 2);
+  assert.equal(kvCounts.get(dayKey), 3);
   assert.equal(resendRequests.length, resendCallsBeforeCap);
 
   // Production rejects localhost origins even though previews allow them.
