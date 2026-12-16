@@ -1039,7 +1039,6 @@ export function mount(root, { toast }) {
       const shortcut = evmSignInShortcut(readWalletAuthSession(), evmWallets);
       if (shortcut?.matchedWallet?.provider) {
         state.evmShortcut = { address: shortcut.address, walletId: shortcut.matchedWallet.id, walletName: shortcut.matchedWallet.name };
-        setSelectedEvmProvider(shortcut.matchedWallet.provider);
       } else {
         state.evmShortcut = null;
       }
@@ -2441,6 +2440,7 @@ POST https://api.malibu.tech/v1/seller/auth/keys
     if (gw) {
       state.market = gw.dataset.previewGateway === 'legacy'
         ? { buyback_factor: 0.9, min_multiplier: 0.5, max_multiplier: 0.95 }
+        // 30-95% discount corresponds to 0.70 down to 0.05 seller share.
         : { ...PREVIEW_MARKET, min_multiplier: 0.05, max_multiplier: 0.7 };
       render();
       return true;

@@ -1333,6 +1333,15 @@ test('Earn never calls raw window.ethereum and routes RPCs to the selected EVM p
   assert.match(js, /filterEvmWallets\(res\)/);
   assert.match(js, /chosen\.provider\.request\(\{ method: 'eth_requestAccounts' \}\)/);
   assert.match(js, /provider\.request\(\{ method: 'personal_sign', params: \[ch\.message, addr\] \}\)/);
+  // Picking a wallet replaces selectedEvmProvider and switching wallets clears it.
+  const syncFn = js.slice(js.indexOf('async function syncStep4Wallets()'), js.indexOf('// Before the lock:'));
+  assert.doesNotMatch(syncFn, /setSelectedEvmProvider/);
+  const pickFn = js.slice(js.indexOf('async function connectSelectedEvmWallet('), js.indexOf('// Challenge, wallet signature'));
+  assert.ok(pickFn.indexOf('setSelectedEvmProvider(chosen.provider)') > 0);
+  assert.ok(pickFn.indexOf('setSelectedEvmProvider(chosen.provider)') < pickFn.indexOf("method: 'eth_requestAccounts'"));
+  const diffFn = js.slice(js.indexOf('async function useDifferentWallet()'), js.indexOf('function currentBindTicket()'));
+  assert.match(diffFn, /bindAttempt \+= 1;/);
+  assert.match(diffFn, /setSelectedEvmProvider\(null\);/);
 });
 
 test('filterEvmWallets excludes Solana and non-installed wallets', async () => {
