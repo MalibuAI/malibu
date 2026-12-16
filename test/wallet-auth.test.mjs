@@ -182,6 +182,7 @@ test('signInWithWallet completes EVM SIWE via hex personal_sign', async () => {
         isMetaMask: true,
         request: async ({ method, params }) => {
           if (method === 'eth_requestAccounts') return [evmAddr.toLowerCase()];
+          if (method === 'eth_chainId') return '0x2105';
           if (method === 'personal_sign') {
             seenPersonalSignParams = params;
             return '0x' + 'ab'.repeat(64) + '1b';
