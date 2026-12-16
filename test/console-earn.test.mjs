@@ -264,7 +264,7 @@ test('the Earn view signs only the bind challenge and has no dashes in copy', as
   // Two signatures, both of the server's SIWE challenge after challengeMatches:
   // the wallet sign-in (mints a seller key) and the GitHub seller's bind.
   assert.equal(js.match(/method: 'personal_sign'/g).length, 2);
-  assert.equal(js.match(/method: 'personal_sign', params: \[ch\.message, addr\]/g).length, 2);
+  assert.equal(js.match(/method: 'personal_sign', params: \[utf8ToHex\(ch\.message\), addr\]/g).length, 2);
   assert.equal(js.match(/if \(!challengeMatches\(ch\?\.message, addr, ch\?\.nonce\)\)/g).length, 2);
   assert.match(js, /\[SELLER_BIND_HEADER\]: rec\.ticket/);
   assert.doesNotMatch(js, /eth_sendTransaction|eth_signTypedData|wallet_switchEthereumChain/);
@@ -1329,10 +1329,14 @@ test('saving an invalid live-offer discount shows an error and sends nothing', a
 test('Earn never calls raw window.ethereum and routes RPCs to the selected EVM provider', async () => {
   const js = await read('console/views/earn.js');
   assert.doesNotMatch(js, /window\.ethereum/);
-  assert.match(js, /import \{ discoverWalletProviders, readWalletAuthSession \} from '\.\.\/\.\.\/src\/wallet-auth\.mjs';/);
+  assert.match(js, /import \{ discoverWalletProviders, readWalletAuthSession, utf8ToHex \} from '\.\.\/\.\.\/src\/wallet-auth\.mjs';/);
   assert.match(js, /filterEvmWallets\(res\)/);
   assert.match(js, /chosen\.provider\.request\(\{ method: 'eth_requestAccounts' \}\)/);
-  assert.match(js, /provider\.request\(\{ method: 'personal_sign', params: \[ch\.message, addr\] \}\)/);
+  assert.match(js, /provider\.request\(\{ method: 'personal_sign', params: \[utf8ToHex\(ch\.message\), addr\] \}\)/);
+  const { utf8ToHex } = await import('../src/wallet-auth.mjs');
+  const siweSample = 'malibu.tech wants you to sign in with your Ethereum account:\n0xd3acc7f287e4896096f71f59619f50e91465176c';
+  const expectedHex = `0x${Buffer.from(siweSample, 'utf8').toString('hex')}`;
+  assert.equal(utf8ToHex(siweSample), expectedHex);
   // Picking a wallet replaces selectedEvmProvider and switching wallets clears it.
   const syncFn = js.slice(js.indexOf('async function syncStep4Wallets()'), js.indexOf('// Before the lock:'));
   assert.doesNotMatch(syncFn, /setSelectedEvmProvider/);

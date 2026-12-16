@@ -1,6 +1,6 @@
 import { authMode, ensureDemoToken, getRateCard, listModels, loadKey } from '../api.js';
 import { OAUTH_ORIGIN, authCallbackUrl, startGitHubSignIn } from '../auth.js';
-import { discoverWalletProviders, readWalletAuthSession } from '../../src/wallet-auth.mjs';
+import { discoverWalletProviders, readWalletAuthSession, utf8ToHex } from '../../src/wallet-auth.mjs';
 import {
   clearSellerSession,
   holdLabel,
@@ -1300,7 +1300,7 @@ export function mount(root, { toast }) {
       let signature = '';
       try {
         signature = await withWalletTimeout(
-          provider.request({ method: 'personal_sign', params: [ch.message, addr] }),
+          provider.request({ method: 'personal_sign', params: [utf8ToHex(ch.message), addr] }),
           { walletName, timeoutMs: WALLET_REQUEST_TIMEOUT_MS },
         );
       } catch (err) {
@@ -1517,7 +1517,7 @@ export function mount(root, { toast }) {
       let signature = '';
       try {
         signature = await withWalletTimeout(
-          chosen.provider.request({ method: 'personal_sign', params: [ch.message, addr] }),
+          chosen.provider.request({ method: 'personal_sign', params: [utf8ToHex(ch.message), addr] }),
           { walletName: chosen.name, timeoutMs: WALLET_REQUEST_TIMEOUT_MS },
         );
       } catch (err) {
