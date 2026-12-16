@@ -173,7 +173,7 @@
       <form id="waitlist" novalidate>
         <input type="email" name="email" id="email" placeholder="you@company.com" autocomplete="email" required aria-label="Email address">
         <button type="submit" id="submit">Claim my seat</button>
-        <div class="hp" aria-hidden="true"><label>Leave empty <input type="text" name="company_url" id="company_url" tabindex="-1" autocomplete="off"></label></div>
+        <div class="hp" aria-hidden="true"><label>Leave empty <input type="text" name="wl_hp" id="wl_hp" tabindex="-1" autocomplete="off" data-1p-ignore data-lpignore="true"></label></div>
       </form>
       <div class="msg" id="msg" role="status" aria-live="polite"></div>
       <p class="fine">Seats go in signup order. After 50, you join the waitlist for the next round. No spam, unsubscribe anytime.</p>
@@ -221,11 +221,12 @@
       <table>
         <thead><tr><th></th><th>New Unlimited</th><th>Unlimited today</th></tr></thead>
         <tbody>
+          <tr><td>Price</td><td class="us">$29 / month</td><td class="them">$25 / month</td></tr>
           <tr><td>Model</td><td class="us">DeepSeek V4.1 Flash 1214</td><td class="them">DeepSeek V4.1 Flash</td></tr>
-          <tr><td>Token cap</td><td class="us">None</td><td class="them">Monthly fair-use cap</td></tr>
+          <tr><td>Token cap</td><td class="us">None</td><td class="them">Daily and monthly fair-use caps</td></tr>
           <tr><td>Past a heavy day</td><td class="us">Slower lane, never stops</td><td class="them">Normal per-token rates</td></tr>
           <tr><td>Extra charges</td><td class="us">Never</td><td class="them">After the cap</td></tr>
-          <tr><td>Same API key for Claude, GPT, Gemini + 80 more</td><td class="us">Yes</td><td class="them">Yes</td></tr>
+          <tr><td>Same API key for Claude, GPT, Gemini and 50+ models</td><td class="us">Yes</td><td class="them">Yes</td></tr>
         </tbody>
       </table>
     </div>
@@ -300,7 +301,7 @@
       email,
       campaign: 'unlimited-pilot',
       source: sourceLabel(),
-      company_url: document.getElementById('company_url').value,
+      company_url: document.getElementById('wl_hp').value,
     };
     btn.disabled = true; btn.textContent = 'Joining…';
     try {
@@ -310,7 +311,7 @@
       if (!res.ok) {
         let code = '';
         try { code = (await res.json()).error.code; } catch (_) {}
-        show(ERRORS[code] || 'Something went wrong. Please try again in a minute.', 'err');
+        show((Object.hasOwn(ERRORS, code) && ERRORS[code]) || 'Something went wrong. Please try again in a minute.', 'err');
         btn.disabled = false; btn.textContent = 'Claim my seat';
         return;
       }
