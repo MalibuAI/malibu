@@ -105,10 +105,12 @@ and never write the key itself into any file other than
    - Pi: add a "malibu" provider to ~/.pi/agent/models.json with baseUrl
      https://api.malibu.tech/v1, api "openai-completions", apiKey
      "MALIBU_API_KEY", and a models entry for the model id.
-   - Hermes: run `hermes plugins install malibu` (requires Hermes >= 0.22.5),
-     keep MALIBU_API_KEY loaded from ~/.config/malibu/api_key (do not write the
-     raw key into files), and launch with `hermes --provider malibu` (or select
-     Malibu in `hermes model`).
+   - Hermes: on Hermes >= 0.22.5, run `hermes plugins install malibu`, keep
+     MALIBU_API_KEY loaded from ~/.config/malibu/api_key (never inline the raw
+     key into files), and launch `hermes --provider malibu` (or select Malibu
+     in `hermes model`). On older Hermes versions or if catalog install is
+     unavailable, tell me the OpenAI base URL https://api.malibu.tech/v1, the
+     model id, and that my API key is in ~/.config/malibu/api_key.
    - Cursor: tell me the settings to enter by hand: OpenAI base URL
      https://api.malibu.tech/v1, the model id, and that the API key is in
      ~/.config/malibu/api_key (I will copy it myself). In Cursor, prefix Claude
