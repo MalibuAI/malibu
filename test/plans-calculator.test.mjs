@@ -25,7 +25,7 @@ test('exact rate card and model ID parity with billing rate table', () => {
   assert.deepEqual(byApiId['deepseek-v4.1-flash'].t1, { in: 0.016, out: 0.110 });
   assert.deepEqual(byApiId['deepseek-v4.1-flash'].t2, { in: 0.014, out: 0.105 });
 
-  assert.deepEqual(byApiId['deepseek-v4.1-flash-uncensored'].payg, { in: 0.150, out: 0.550 });
+  assert.deepEqual(byApiId['deepseek-v4.1-flash-uncensored'].payg, { in: 0.150, out: 0.560 });
   assert.deepEqual(byApiId['deepseek-v4.1-flash-uncensored'].t1, { in: 0.135, out: 0.510 });
   assert.deepEqual(byApiId['deepseek-v4.1-flash-uncensored'].t2, { in: 0.128, out: 0.485 });
 

@@ -1,5 +1,5 @@
 // Pure helpers for Base USDC deposits, ABI encoding, and withdrawal calculations (#2709).
-import { UNLIMITED_PLAN, WHOLESALE_MODELS, WHOLESALE_TIERS } from '../../src/plans-data.mjs';
+import { UNLIMITED_PLAN, WHOLESALE_MODELS, WHOLESALE_TIERS, formatCompactTokens } from '../../src/plans-data.mjs';
 import { OFFICIAL_MODEL_BENCHMARKS, formatBenchmarkUsd } from '../../src/pricing-benchmarks.mjs';
 
 export const BASE_CHAIN_ID = 8453;
@@ -433,10 +433,15 @@ export function formatFlashTierSummary(rateTier) {
   return `DeepSeek Flash $${r.in.toFixed(3)}/$${r.out.toFixed(3)}${pctLabel ? ` ${pctLabel}` : ''}`;
 }
 
+function formatPlanUnits(n) {
+  return formatCompactTokens(n).replace(/\.0([KMB])$/, '$1');
+}
+
 export function renderPlanIncludedRowsHtml() {
-  return WHOLESALE_MODELS.map((m) => {
-    const t1 = `$${m.t1.in.toFixed(3)}/$${m.t1.out.toFixed(3)}`;
-    const t2 = `$${m.t2.in.toFixed(3)}/$${m.t2.out.toFixed(3)}`;
+  const head = '<div class="pass-included-row is-head" aria-hidden="true"><span>Model</span><span>Starter</span><span>Builder+</span><span>PAYG</span><span>Savings</span></div>';
+  const rows = WHOLESALE_MODELS.map((m) => {
+    const t1 = `$${m.t1.in.toFixed(3)} / $${m.t1.out.toFixed(3)}`;
+    const t2 = `$${m.t2.in.toFixed(3)} / $${m.t2.out.toFixed(3)}`;
     const hasPayg = Boolean(m?.payg && m.payg.in != null && m.payg.out != null);
     const bench = m.openMarket === false ? null : OFFICIAL_MODEL_BENCHMARKS[m.id];
     const hasBench = Boolean(bench && bench.in != null && bench.out != null);
@@ -445,7 +450,7 @@ export function renderPlanIncludedRowsHtml() {
     const inPct = pctOff(refIn, m.t2.in);
     const outPct = pctOff(refOut, m.t2.out);
     const origHtml = hasBench
-      ? ` <s class="c-orig-price">${escapeBalanceHtml(formatBenchmarkUsd(bench.in))}/${escapeBalanceHtml(formatBenchmarkUsd(bench.out))}</s>`
+      ? ` <s class="c-orig-price" title="Official API rate">${escapeBalanceHtml(formatBenchmarkUsd(bench.in))}/${escapeBalanceHtml(formatBenchmarkUsd(bench.out))}</s>`
       : '';
     const refLabel = hasBench ? 'official' : 'PAYG';
     const badgeText = (hasBench || hasPayg)
@@ -453,26 +458,52 @@ export function renderPlanIncludedRowsHtml() {
         ? `-${inPct}% in / -${outPct}% out vs ${refLabel}`
         : `-${outPct}% out vs ${refLabel}`)
       : '';
-    const paygText = hasPayg ? ` · PAYG $${m.payg.in.toFixed(3)}/$${m.payg.out.toFixed(3)}` : '';
+    const paygVal = hasPayg
+      ? `$${m.payg.in.toFixed(3)} / $${m.payg.out.toFixed(3)}${origHtml}`
+      : 'n/a';
     const badgeHtml = badgeText ? `<span class="c-discount-badge">${escapeBalanceHtml(badgeText)}</span>` : '';
-    return `<div class="pass-included-row"><strong>${escapeBalanceHtml(m.name)}</strong><span>Starter ${t1} · Builder+ ${t2} per 1M in/out${paygText}${origHtml ? ` (Official${origHtml})` : ''}</span>${badgeHtml}</div>`;
+    return `<div class="pass-included-row"><strong class="pass-included-model">${escapeBalanceHtml(m.name)}</strong><span class="pass-rate-cell" data-label="Starter">${t1}</span><span class="pass-rate-cell is-accent" data-label="Builder+">${t2}</span><span class="pass-rate-cell is-muted" data-label="PAYG">${paygVal}</span><span class="pass-included-savings" data-label="Savings">${badgeHtml}</span></div>`;
   }).join('');
+  return `${head}${rows}`;
+}
+
+export function renderUnlimitedSpecsGridHtml({
+  model = UNLIMITED_PLAN.model,
+  maxConcurrentSlots = UNLIMITED_PLAN.maxConcurrentSlots,
+  durationDays = UNLIMITED_PLAN.durationDays,
+  priceUsd = UNLIMITED_PLAN.priceUsd,
+  fairUseLimit = UNLIMITED_PLAN.fairUseUnitsPerPeriod,
+  dailyCapUnits = UNLIMITED_PLAN.fairUseUnitsPerDay,
+  codingRange = UNLIMITED_PLAN.codingTokensRange || '1.7B to 2.5B+',
+} = {}) {
+  const safeModel = String(model || UNLIMITED_PLAN.model).replace(/^deepseek\//i, '') || UNLIMITED_PLAN.model;
+  const flashModel = WHOLESALE_MODELS[0];
+  const paygRate = flashModel?.payg
+    ? `$${flashModel.payg.in.toFixed(3)}/$${flashModel.payg.out.toFixed(3)}`
+    : '$0.042/$0.175';
+  const exclList = ['deepseek-v4.1-flash-1214', '-uncensored', '-tee', ':fast']
+    .map((v) => `<code>${escapeBalanceHtml(v)}</code>`)
+    .join(', ');
+  const fairUseLabel = `${formatPlanUnits(fairUseLimit)} eq. units/${durationDays}d`;
+  const dailyCapLabel = dailyCapUnits > 0 ? ` + ${formatPlanUnits(dailyCapUnits)} rolling 24h pace cap` : '';
+  return `<dl class="unlimited-specs-grid">
+      <div><dt>Covered model</dt><dd><strong>${escapeBalanceHtml(UNLIMITED_PLAN.modelName)}</strong> (<code>${escapeBalanceHtml(safeModel)}</code>, standard speed). Excludes ${exclList} (<code>deepseek-v4.1-flash-1214</code> is live separately on PAYG).</dd></div>
+      <div><dt>Concurrency &amp; queue</dt><dd><strong>${escapeBalanceHtml(maxConcurrentSlots)} concurrent slots</strong> with zero 5-hour or weekly lockouts. A 3rd request waits briefly; send <code>X-Wait-For-Slot: false</code> for HTTP 429.</dd></div>
+      <div><dt>Allowance &amp; 24h pace</dt><dd><strong>${escapeBalanceHtml(fairUseLabel)}${escapeBalanceHtml(dailyCapLabel)}</strong> (0.025x cached input, 0.25x uncached input, 1x output: roughly ${escapeBalanceHtml(codingRange)} coding tokens at 95% to 97% cached, 2% uncached, 1% to 3% output, up to 4B cached). Excess bills at PAYG (${escapeBalanceHtml(paygRate)}).</dd></div>
+      <div><dt>Billing &amp; API key</dt><dd>${escapeBalanceHtml(formatPlanPrice(priceUsd))} consumed fee (Card, Base USDC, or Tron USDT; manual renewal in last 7d, no auto-renew). Works on your same API key with PAYG, <code>-tee</code>, 1M/day free models, and any Malibu Plan.</dd></div>
+    </dl>`;
 }
 
 export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIERS) {
   if (String(requestedPlanId || '').trim().toLowerCase() === 'unlimited') {
-    const fairUseM = Math.round(UNLIMITED_PLAN.fairUseUnitsPerPeriod / 1_000_000);
-    const exclHtml = (UNLIMITED_PLAN.excludedVariants || []).map((v) => `<code>${escapeBalanceHtml(v)}</code>`).join(', ');
-    const exclText = (UNLIMITED_PLAN.excludedVariants || []).join(', ');
+    const exclHtml = ['deepseek-v4.1-flash-1214', '-uncensored', '-tee', ':fast'].map((v) => `<code>${escapeBalanceHtml(v)}</code>`).join(', ');
+    const specsGrid = renderUnlimitedSpecsGridHtml();
     const unlimitedPreview = `<div class="panel" style="margin-top:14px;">
       <div class="billing-col-head"><h2>What Unlimited Plan ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d) includes</h2><a href="/plans/#unlimited" class="btn ghost sm">Full plan specs ↗</a></div>
-      <div class="pass-included-grid">
-        <div class="pass-included-row"><strong>${escapeBalanceHtml(UNLIMITED_PLAN.modelName)}</strong><span>Flat-rate standard route · ${escapeBalanceHtml(UNLIMITED_PLAN.maxConcurrentSlots)} concurrent coding-agent slots · ${escapeBalanceHtml(UNLIMITED_PLAN.codingTokensRange)} coding tokens</span><span class="c-discount-badge">${escapeBalanceHtml(fairUseM)}M fair-use units/${UNLIMITED_PLAN.durationDays}d</span></div>
-        <div class="pass-included-row"><strong>Same API key across all live models</strong><span>Flat-rate excludes ${escapeBalanceHtml(exclText)}; excluded routes bill separately at published PAYG rates</span><span class="badge">Manual renewal</span></div>
-        <div class="pass-included-row"><strong>Zero 5-hour caps</strong><span>Built for Claude Code, Codex, Cline, and Cursor loops</span><span class="badge">Consumed monthly fee</span></div>
-      </div>
+      <p class="hint" style="margin:0;">Consumed subscription fee for flat-rate ${escapeBalanceHtml(UNLIMITED_PLAN.modelName)} across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent slots, built for Claude Code, Codex, Cline, Cursor, OpenCode, and Pi.</p>
+      ${specsGrid}
     </div>`;
-    return `<div class="panel" style="margin-top:0;"><h2>Sign in to activate ${escapeBalanceHtml(UNLIMITED_PLAN.name)} ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d)</h2><p class="hint">Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to pay the $${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} monthly subscription fee by Card, Base USDC, or Tron USDT for flat-rate ${escapeBalanceHtml(UNLIMITED_PLAN.modelName)} across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent coding-agent slots (~${escapeBalanceHtml(UNLIMITED_PLAN.codingTokensRange)} coding tokens; excludes ${exclHtml}). Consumed on activation, manual renewal, stackable with 100%-credits-kept Deposit Plans.</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button><button class="btn ghost" type="button" data-prepaid>Create keyless paid key</button></div></div>${unlimitedPreview}`;
+    return `<div class="panel" style="margin-top:0;"><h2>Sign in to activate ${escapeBalanceHtml(UNLIMITED_PLAN.name)} ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d)</h2><p class="hint">Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to pay the $${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} monthly subscription fee by Card, Base USDC, or Tron USDT for flat-rate ${escapeBalanceHtml(UNLIMITED_PLAN.modelName)} across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent coding-agent slots (~${escapeBalanceHtml(UNLIMITED_PLAN.codingTokensRange)} coding tokens; excludes ${exclHtml}). Consumed on activation, manual renewal, stackable with Starter to Max Malibu Plans.</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button><button class="btn ghost" type="button" data-prepaid>Create keyless paid key</button></div></div>${unlimitedPreview}`;
   }
   const tier = requestedPlanId ? (tiers || []).find((t) => t.id === requestedPlanId) : null;
   const heading = tier ? `Sign in to activate ${escapeBalanceHtml(tier.name)} ($${escapeBalanceHtml(tier.priceUsd)})` : 'Sign in to add funds (Card, Base USDC, Tron USDT) or manage plans';
@@ -486,24 +517,23 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
       <div class="pass-tier-rate">${escapeBalanceHtml(formatFlashTierSummary(t.rateTier))}</div>
       <div class="pass-tier-desc">$${escapeBalanceHtml(t.creditsUsd)} kept forever as credits</div>
     </div>`).join('');
-  const fairUseM = Math.round(UNLIMITED_PLAN.fairUseUnitsPerPeriod / 1_000_000);
-  const exclHtml = (UNLIMITED_PLAN.excludedVariants || []).map((v) => `<code>${escapeBalanceHtml(v)}</code>`).join(', ');
   const unlimitedCard = `<div class="pass-unlimited-card" style="margin-top:12px;">
       <div class="pass-unlimited-top">
         <div>
           <div class="pass-unlimited-kicker">Flat-rate subscription fee · Consumed (not credits)</div>
           <div class="pass-unlimited-title-row"><strong>${escapeBalanceHtml(UNLIMITED_PLAN.name)}</strong><span class="badge pro">Beta open · ${escapeBalanceHtml(UNLIMITED_PLAN.betaCap)} max</span></div>
-          <p class="pass-unlimited-sub">Flat-rate <strong>${escapeBalanceHtml(UNLIMITED_PLAN.modelName)}</strong> across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent coding-agent slots (~${escapeBalanceHtml(UNLIMITED_PLAN.codingTokensRange)} coding tokens / ${UNLIMITED_PLAN.durationDays}d, ${escapeBalanceHtml(fairUseM)}M fair-use units). Excludes ${exclHtml} (all billed separately at published PAYG rates on your same API key).</p>
+          <p class="pass-unlimited-sub"><strong>~${escapeBalanceHtml(UNLIMITED_PLAN.codingTokensRange)} coding tokens / ${UNLIMITED_PLAN.durationDays}d</strong> on <strong>${escapeBalanceHtml(UNLIMITED_PLAN.modelName)}</strong> across <strong>${UNLIMITED_PLAN.maxConcurrentSlots} concurrent slots</strong> with zero 5-hour or weekly lockouts. <a href="/plans/#unlimited" class="pass-unlimited-link">Full specs ↗</a></p>
         </div>
         <div class="pass-unlimited-action">
           <div class="pass-unlimited-price">$${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)}<span> / ${UNLIMITED_PLAN.durationDays}d</span></div>
           <button type="button" class="btn ghost sm" data-account>Sign in to activate</button>
         </div>
       </div>
+      ${renderUnlimitedSpecsGridHtml()}
     </div>`;
   const plansPreview = `<div class="panel" style="margin-top:14px;">
     <div class="billing-col-head"><h2>What you get with Malibu Plans</h2><a href="/plans/" class="btn ghost sm">Compare rates ↗</a></div>
-    <p class="hint" style="margin:0 0 10px;">Every Deposit Plan keeps 100% of your deposit as non-expiring universal credits spendable across all catalog models. Member rates apply for 30 days on the 3 models below; Claude, GPT, Gemini, and <code>-tee</code> models use their published PAYG rates.</p>
+    <p class="hint" style="margin:0 0 10px;">Every Malibu Plan (Starter, Builder, Pro, Max) keeps 100% of your deposit as non-expiring universal credits spendable across all catalog models. Member rates (USD per 1M in/out) apply for 30 days on the 3 models below; Claude, GPT, Gemini, and <code>-tee</code> models use their published PAYG rates.</p>
     <div class="pass-included-strip">
       <div class="pass-included-grid">${renderPlanIncludedRowsHtml()}</div>
     </div>

@@ -72,14 +72,14 @@ test('resolvePriceComparison computes official API benchmarks, live-rate guard, 
 
   const dsUncensored = resolvePriceComparison(
     'deepseek/deepseek-v4.1-flash-uncensored',
-    { prompt: '$0.15', completion: '$0.55' },
+    { prompt: '$0.15', completion: '$0.56' },
     canonicalCatalogId,
   );
   assert.equal(dsUncensored.officialPrompt, null);
   assert.equal(dsUncensored.discountPct, 0);
   assert.equal(dsUncensored.planBest, true);
   assert.equal(dsUncensored.planBaseline, 'Malibu PAYG');
-  assert.equal(dsUncensored.planDiscountPct, 13);
+  assert.equal(dsUncensored.planDiscountPct, 14);
 
   const qwen4 = resolvePriceComparison(
     'qwen-4-35b-uncensored',
@@ -125,12 +125,12 @@ test('resolvePriceComparison computes official API benchmarks, live-rate guard, 
 test('plans/index.html exposes included models and rates above the fold plus Savings column', () => {
   const html = read('plans/index.html');
   const aboveCalc = html.split('<section id="calculator"')[0];
-  assert.match(aboveCalc, /Included on every Deposit Plan/);
+  assert.match(aboveCalc, /Included on every Malibu Plan/);
   assert.match(aboveCalc, /DeepSeek V4\.1 Flash \$0\.014 \/ \$0\.105/);
   assert.match(aboveCalc, /-95% in \/ -91% out vs official/);
   assert.match(html, /<th scope="col">Savings<\/th>/);
   assert.match(html, /-95% in \/ -91% out vs Official/);
-  assert.match(html, /-15% in \/ -12% out vs Malibu PAYG/);
+  assert.match(html, /-15% in \/ -13% out vs Malibu PAYG/);
   assert.match(html, /-32% in \/ -61% out vs Malibu PAYG/);
 });
 
@@ -140,14 +140,14 @@ test('Console surfaces Plans & Billing, derived rates, official discounts, and W
 
   const balanceJs = read('console/views/balance.js');
   assert.match(balanceJs, /pass-included-strip/);
-  assert.match(balanceJs, /What every Deposit Plan includes/);
+  assert.match(balanceJs, /Included in every Malibu Plan/);
   assert.match(balanceJs, /renderPlanIncludedRowsHtml\(\)/);
   assert.match(balanceJs, /formatFlashTierSummary\(tier\.rateTier\)/);
 
   assert.equal(formatFlashTierSummary('t2'), 'DeepSeek Flash $0.014/$0.105 (-95% in / -91% out vs official)');
   const includedRows = renderPlanIncludedRowsHtml();
   assert.match(includedRows, /-95% in \/ -91% out vs official/);
-  assert.match(includedRows, /-15% in \/ -12% out vs PAYG/);
+  assert.match(includedRows, /-15% in \/ -13% out vs PAYG/);
   assert.match(includedRows, /-32% in \/ -61% out vs PAYG/);
 
   const signedOutDefault = renderSignedOutHtml('');
