@@ -13,6 +13,7 @@ const MAX_BODY_BYTES = 4096;
 const RATE_WINDOW_MS = 3600 * 1000;
 const RATE_LIMIT_PER_IP = 5;
 const MAX_RATE_KEYS = 2048;
+const DEFAULT_GLOBAL_DAILY_CAP = 500;
 
 // Keep disposable domains consistent with gateway signup validation.
 const THROWAWAY_DOMAINS = new Set([
@@ -97,48 +98,66 @@ function readRateLimitStoreConfig(env) {
   return url && token ? { url, token } : null;
 }
 
+async function kvIncrementWithTTL(fetchImpl, kv, key, ttlSeconds) {
+  try {
+    const res = await fetchImpl(`${kv.url}/pipeline`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${kv.token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify([
+        ['INCR', key],
+        ['EXPIRE', key, String(ttlSeconds)],
+      ]),
+      signal: AbortSignal.timeout(2000),
+    });
+    if (!res.ok) return null;
+    const results = await res.json();
+    const count = Number(results && results[0] && results[0].result);
+    return Number.isFinite(count) && count > 0 ? count : null;
+  } catch {
+    return null;
+  }
+}
+
+function readGlobalDailyCap(env) {
+  const raw = env && env.WAITLIST_GLOBAL_DAILY_CAP;
+  if (raw === undefined || String(raw).trim() === '') return DEFAULT_GLOBAL_DAILY_CAP;
+  const parsed = Number(String(raw).trim());
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : DEFAULT_GLOBAL_DAILY_CAP;
+}
+
 async function allowDurableRateSlot(fetchImpl, env, ip, nowMs, memoryStore) {
   const isProd = String((env && env.VERCEL_ENV) || '').trim() === 'production';
   const mode = String((env && env.WAITLIST_RATE_LIMIT_MODE) || '').trim().toLowerCase();
   const kv = readRateLimitStoreConfig(env);
   if (kv) {
-    // Use fixed hour-bucketed keys + 2-arg EXPIRE so every Redis/Upstash
+    // Fixed hour-bucketed keys + 2-arg EXPIRE so every Redis/Upstash
     // version expires keys automatically (no Redis-7 NX requirement).
     const bucket = Math.floor(nowMs / RATE_WINDOW_MS);
     const keyHash = crypto.createHash('sha256').update(ip).digest('hex').slice(0, 24);
     const key = `waitlist:rl:${bucket}:${keyHash}`;
-    const ttlSeconds = String(Math.floor(RATE_WINDOW_MS / 1000) * 2);
-    try {
-      const res = await fetchImpl(`${kv.url}/pipeline`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${kv.token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify([
-          ['INCR', key],
-          ['EXPIRE', key, ttlSeconds],
-        ]),
-        signal: AbortSignal.timeout(2000),
-      });
-      if (!res.ok) {
-        return { ok: false, allowed: false };
-      }
-      const results = await res.json();
-      const count = Number(results && results[0] && results[0].result);
-      if (!Number.isFinite(count) || count <= 0) {
-        return { ok: false, allowed: false };
-      }
-      return { ok: true, allowed: count <= RATE_LIMIT_PER_IP };
-    } catch {
+    const count = await kvIncrementWithTTL(fetchImpl, kv, key, Math.floor(RATE_WINDOW_MS / 1000) * 2);
+    if (count === null) {
       return { ok: false, allowed: false };
     }
+    return { ok: true, allowed: count <= RATE_LIMIT_PER_IP };
   }
   // In production, fail closed unless KV REST or explicit vercel_waf mode is configured.
   if (isProd && mode !== 'vercel_waf') {
     return { ok: false, allowed: false };
   }
   return { ok: true, allowed: allowRateSlot(memoryStore, ip, nowMs) };
+}
+
+async function allowGlobalDailySignup(fetchImpl, env, nowMs) {
+  const kv = readRateLimitStoreConfig(env);
+  if (!kv) return true;
+  const utcDay = new Date(nowMs).toISOString().slice(0, 10);
+  const key = `waitlist:day:${utcDay}`;
+  const count = await kvIncrementWithTTL(fetchImpl, kv, key, 172800);
+  return count !== null && count <= readGlobalDailyCap(env);
 }
 
 function allowRateSlot(store, key, nowMs) {
@@ -290,22 +309,7 @@ function createWaitlistHandler(deps = {}) {
       return;
     }
 
-    let createRes;
-    try {
-      createRes = await resendRequest(fetchImpl, cfg.apiKey, `${audPath}/contacts`, {
-        method: 'POST',
-        body: {
-          email: parsedEmail.email,
-          first_name: source,
-          last_name: campaign,
-          unsubscribed: false,
-        },
-      });
-    } catch {
-      sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
-      return;
-    }
-    if (!createRes.ok) {
+    if (!(await allowGlobalDailySignup(fetchImpl, env, nowMs))) {
       sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
       return;
     }
@@ -342,17 +346,43 @@ function createWaitlistHandler(deps = {}) {
       };
     }
 
+    // Send confirmation before storing the contact so transient email failures
+    // return 503 and allow a retry, while Idempotency-Key deduplicates retries
+    // if contact creation later fails.
+    let mailRes;
     try {
-      const mailRes = await resendRequest(fetchImpl, cfg.apiKey, '/emails', {
+      mailRes = await resendRequest(fetchImpl, cfg.apiKey, '/emails', {
         method: 'POST',
         body: emailPayload,
         idempotencyKey: `waitlist-${campaign}-${idempotencyHash}`,
       });
-      if (!mailRes.ok) {
-        console.warn(`waitlist confirmation send returned status=${mailRes.status}`);
-      }
     } catch {
-      console.warn('waitlist confirmation send failed');
+      sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
+      return;
+    }
+    if (!mailRes.ok) {
+      sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
+      return;
+    }
+
+    let createRes;
+    try {
+      createRes = await resendRequest(fetchImpl, cfg.apiKey, `${audPath}/contacts`, {
+        method: 'POST',
+        body: {
+          email: parsedEmail.email,
+          first_name: source,
+          last_name: campaign,
+          unsubscribed: false,
+        },
+      });
+    } catch {
+      sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
+      return;
+    }
+    if (!createRes.ok) {
+      sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
+      return;
     }
 
     sendJSON(res, 202, { status: 'ok' });

@@ -152,7 +152,7 @@ test('waitlist honeypot returns 202 without calling Resend or burning NAT rate-l
   assert.equal(calls.length, 1);
 });
 
-test('waitlist creates new Resend contact and sends confirmation email with List-Unsubscribe + Idempotency-Key', async () => {
+test('waitlist sends confirmation email before storing contact, returns 503 if send fails, and uses List-Unsubscribe + Idempotency-Key', async () => {
   const calls = [];
   const handler = createWaitlistHandler({
     env: BASE_ENV,
@@ -161,6 +161,9 @@ test('waitlist creates new Resend contact and sends confirmation email with List
       calls.push({ url, method: init.method, headers: init.headers, body: init.body ? JSON.parse(init.body) : null });
       if (init.method === 'GET') {
         return { ok: false, status: 404 };
+      }
+      if (url.endsWith('/emails')) {
+        return { ok: true, status: 200 };
       }
       if (url.endsWith('/contacts')) {
         return { ok: true, status: 201 };
@@ -181,15 +184,7 @@ test('waitlist creates new Resend contact and sends confirmation email with List
     calls[0].url,
     'https://api.resend.com/audiences/aud_123/contacts/alice%2Btest%40example.com',
   );
-  assert.equal(calls[1].url, 'https://api.resend.com/audiences/aud_123/contacts');
-  assert.deepEqual(calls[1].body, {
-    email: 'alice+test@example.com',
-    first_name: 'other',
-    last_name: 'unlimited-pilot',
-    unsubscribed: false,
-  });
-
-  const mailCall = calls[2];
+  const mailCall = calls[1];
   assert.equal(mailCall.url, 'https://api.resend.com/emails');
   assert.match(mailCall.headers['Idempotency-Key'], /^waitlist-unlimited-pilot-[0-9a-f]{24}$/);
   assert.deepEqual(mailCall.body.to, ['alice+test@example.com']);
@@ -197,9 +192,36 @@ test('waitlist creates new Resend contact and sends confirmation email with List
   assert.match(unsubHeader, /^<https:\/\/malibu\.tech\/api\/waitlist-unsubscribe\?token=v1\..+>$/);
   assert.equal(mailCall.body.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
 
+  assert.equal(calls[2].url, 'https://api.resend.com/audiences/aud_123/contacts');
+  assert.deepEqual(calls[2].body, {
+    email: 'alice+test@example.com',
+    first_name: 'other',
+    last_name: 'unlimited-pilot',
+    unsubscribed: false,
+  });
+
   const token = new URL(unsubHeader.slice(1, -1)).searchParams.get('token');
   const verified = verifyUnsubscribeToken(token, BASE_ENV.WAITLIST_UNSUBSCRIBE_SECRET, 1_765_000_000_000);
   assert.deepEqual(verified, { email: 'alice+test@example.com', campaign: 'unlimited-pilot' });
+
+  // Email failure returns 503 and does not create an orphaned contact.
+  const failCalls = [];
+  const failingMail = createWaitlistHandler({
+    env: BASE_ENV,
+    fetch: async (url, init) => {
+      failCalls.push({ url, method: init.method });
+      if (init.method === 'GET') return { ok: false, status: 404 };
+      if (url.endsWith('/emails')) return { ok: false, status: 502 };
+      throw new Error('contacts should not be created after email failure');
+    },
+  });
+  const failRes = await invoke(failingMail, {
+    headers: { origin: 'https://malibu.tech' },
+    body: { email: 'retry@example.com', campaign: 'unlimited-pilot' },
+  });
+  assert.equal(failRes.statusCode, 503);
+  assert.equal(failRes.json().error.code, 'waitlist_unavailable');
+  assert.equal(failCalls.length, 2);
 });
 
 test('waitlist is idempotent for existing or unsubscribed contacts (202 without re-create or email)', async () => {
@@ -294,6 +316,35 @@ test('waitlist resists spoofed x-forwarded-for and enforces both in-memory and s
   assert.equal(kvBlocked.statusCode, 429);
   assert.equal(kvBlocked.json().error.code, 'waitlist_rate_limited');
 
+  // Global daily KV cap stops new sends across different IPs.
+  const dayEnv = { ...kvEnv, WAITLIST_GLOBAL_DAILY_CAP: '2' };
+  const dayFetch = async (url, init) => {
+    if (url.startsWith('https://kv.example/pipeline')) {
+      const cmds = JSON.parse(init.body);
+      const key = cmds[0][1];
+      const next = (kvCounts.get(key) || 0) + 1;
+      kvCounts.set(key, next);
+      return { ok: true, status: 200, json: async () => [{ result: next }, { result: 1 }] };
+    }
+    if (init && init.method === 'GET') return { ok: false, status: 404 };
+    return { ok: true, status: 200 };
+  };
+  for (let i = 0; i < 2; i++) {
+    const inst = createWaitlistHandler({ env: dayEnv, now: () => 1_765_000_000_000, fetch: dayFetch });
+    const r = await invoke(inst, {
+      headers: { 'x-vercel-forwarded-for': `203.0.113.${100 + i}` },
+      body: { email: `day${i}@example.com`, campaign: 'unlimited-pilot' },
+    });
+    assert.equal(r.statusCode, 202);
+  }
+  const dayCapInst = createWaitlistHandler({ env: dayEnv, now: () => 1_765_000_000_000, fetch: dayFetch });
+  const dayCapBlocked = await invoke(dayCapInst, {
+    headers: { 'x-vercel-forwarded-for': '203.0.113.109' },
+    body: { email: 'day2@example.com', campaign: 'unlimited-pilot' },
+  });
+  assert.equal(dayCapBlocked.statusCode, 503);
+  assert.equal(dayCapBlocked.json().error.code, 'waitlist_unavailable');
+
   // Production fails closed without KV (even if memory mode requested) unless vercel_waf is set.
   for (const extra of [{}, { WAITLIST_RATE_LIMIT_MODE: 'memory' }]) {
     const prodNoKV = createWaitlistHandler({
@@ -347,12 +398,13 @@ test('waitlist-unsubscribe does not mutate on GET and updates Resend on POST (fo
     },
   });
 
-  // GET renders an explicit POST form with hidden token and makes zero Resend PATCH calls.
+  // GET renders an explicit POST form with hidden token, no-referrer header, and zero Resend PATCH calls.
   const getRes = await invoke(handler, {
     method: 'GET',
     url: `/api/waitlist-unsubscribe?token=${encodeURIComponent(token)}`,
   });
   assert.equal(getRes.statusCode, 200);
+  assert.equal(getRes.headers['referrer-policy'], 'no-referrer');
   assert.match(getRes.headers['content-type'], /^text\/html/);
   assert.match(getRes.bodyText, /<form method="POST" action="\/api\/waitlist-unsubscribe">/i);
   assert.match(getRes.bodyText, /<input type="hidden" name="token"/i);
