@@ -126,6 +126,55 @@ export function isNotOpenYet(status, code) {
   return status === 404 || status === 503;
 }
 
+// Look up the non-supply-disclosing cheapest active discount for modelId from
+// GET /v1/seller/providers market_summary, clamped to the allowed discount bounds.
+export function marketBestDiscount(summary, modelId, bounds) {
+  const b = bounds || discountBounds();
+  if (!summary || typeof summary !== 'object' || !modelId) return { bestDiscount: null, band: 'none' };
+  let entry = summary[modelId];
+  if (!entry) {
+    const key = String(modelId).trim().toLowerCase();
+    for (const [k, v] of Object.entries(summary)) {
+      if (String(k).trim().toLowerCase() === key) { entry = v; break; }
+    }
+  }
+  if (!entry || typeof entry !== 'object') return { bestDiscount: null, band: 'none' };
+  const raw = Number(entry.best_discount_percent);
+  if (!Number.isFinite(raw)) return { bestDiscount: null, band: 'none' };
+  const band = entry.competition_band === 'active' ? 'active' : (entry.competition_band === 'low' ? 'low' : 'none');
+  return { bestDiscount: clampDiscount(raw, b), band };
+}
+
+// Format one demand_by_model row from GET /v1/seller/earnings for the Live tab.
+export function formatDemandRow(row) {
+  const won = Math.max(0, Number(row?.requests_won) || 0);
+  const outbid = Math.max(0, Number(row?.skipped_price) || 0);
+  const backoff = Math.max(0, Number(row?.skipped_backoff) || 0);
+  const capped = Math.max(0, Number(row?.skipped_cap) || 0);
+  const concurrency = Math.max(0, Number(row?.skipped_concurrency) || 0);
+  const total = won + outbid + backoff + capped + concurrency;
+  const pct = row?.win_rate_pct != null && Number.isFinite(Number(row.win_rate_pct))
+    ? Math.round(Number(row.win_rate_pct))
+    : (total > 0 ? Math.round((won * 100) / total) : null);
+  const parts = [];
+  if (won > 0) parts.push(`${won} won`);
+  if (outbid > 0) parts.push(`${outbid} outbid`);
+  if (backoff > 0) parts.push(`${backoff} backed off`);
+  if (capped > 0) parts.push(`${capped} hit cap`);
+  if (concurrency > 0) parts.push(`${concurrency} at concurrency limit`);
+  const detail = parts.length > 0 ? parts.join(' · ') : 'No traffic yet today';
+  const tone = pct === null ? 'neutral' : (pct >= 50 ? 'good' : (pct > 0 ? 'warn' : 'bad'));
+  return {
+    model: String(row?.model || ''),
+    won,
+    total,
+    winRatePct: pct,
+    winRateText: pct === null ? 'No traffic' : `${pct}% win rate`,
+    detail,
+    tone,
+  };
+}
+
 // Hide providers with live_routing_supported === false.
 export function routableProviders(list) {
   return (Array.isArray(list) ? list : []).filter((p) => p && p.id && p.live_routing_supported !== false);
