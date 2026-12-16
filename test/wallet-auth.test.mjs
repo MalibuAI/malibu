@@ -63,8 +63,10 @@ test('discoverWalletProviders detects Phantom Solana, Phantom EVM, MetaMask, Rab
     dispatchEvent(evt) {
       if (evt.type === 'eip6963:requestProvider') {
         const rabbyEip6963 = { request: async () => ['0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed'] };
+        const phantomEip6963 = { isPhantom: true, request: async () => ['0xEIP6963Phantom'] };
         for (const fn of listeners.get('eip6963:announceProvider') || []) {
           fn({ detail: { info: { rdns: 'io.rabby', name: 'Rabby' }, provider: rabbyEip6963 } });
+          fn({ detail: { info: { rdns: 'app.phantom', name: 'Phantom' }, provider: phantomEip6963 } });
         }
       }
       return true;
@@ -77,6 +79,8 @@ test('discoverWalletProviders detects Phantom Solana, Phantom EVM, MetaMask, Rab
   assert.equal(res.solana.length, 1);
   assert.equal(res.evm.length, 4);
 
+  const chosenPhantom = await findEvmProviderForWallet({ walletId: 'phantom-evm' }, fakeWindow);
+  assert.deepEqual(await chosenPhantom.request({ method: 'eth_accounts' }), ['0xEIP6963Phantom']);
   const chosenRabby = await findEvmProviderForWallet({ walletId: 'rabby' }, fakeWindow);
   assert.deepEqual(await chosenRabby.request({ method: 'eth_accounts' }), ['0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed']);
 });

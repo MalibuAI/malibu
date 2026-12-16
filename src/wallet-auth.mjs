@@ -156,14 +156,15 @@ function classifyEvmProvider(provider, info = null) {
   return 'browser-evm';
 }
 
-function addEvmCandidate(map, provider, info = null) {
+function addEvmCandidate(map, provider, info = null, { announced = false, announcedKeys = null } = {}) {
   if (!provider || typeof provider.request !== 'function') return;
   const baseId = classifyEvmProvider(provider, info);
   const key = baseId === 'browser-evm' && (info?.rdns || info?.uuid)
     ? `browser-evm:${String(info.rdns || info.uuid).toLowerCase()}`
     : baseId;
   const existing = map.get(key);
-  if (existing && !info) return; // EIP-6963 announcement wins over window.ethereum fallback
+  if (existing && (announcedKeys?.has(key) || !announced)) return;
+  if (announced) announcedKeys?.add(key);
   const canonical = SUPPORTED_WALLET_META.find((m) => m.id === baseId);
   map.set(key, {
     id: key,
@@ -177,6 +178,7 @@ function addEvmCandidate(map, provider, info = null) {
 
 export function buildWalletDiscoveryList({ windowObj = globalThis?.window, eip6963Details = [] } = {}) {
   const byId = new Map();
+  const announcedKeys = new Set();
 
   // 1. Solana wallet detection (Phantom Solana)
   const solanaProvider = windowObj?.phantom?.solana || (windowObj?.solana?.isPhantom ? windowObj.solana : null);
@@ -191,9 +193,9 @@ export function buildWalletDiscoveryList({ windowObj = globalThis?.window, eip69
     });
   }
 
-  // 2. EIP-6963 announced EVM providers (take precedence cleanly)
+  // 2. EIP-6963 announced EVM providers (always win over legacy fallbacks)
   for (const detail of Array.isArray(eip6963Details) ? eip6963Details : []) {
-    if (detail?.provider) addEvmCandidate(byId, detail.provider, detail.info || null);
+    if (detail?.provider) addEvmCandidate(byId, detail.provider, detail.info || null, { announced: true, announcedKeys });
   }
 
   // 3. Dedicated extension globals & window.ethereum(.providers) fallback

@@ -35,6 +35,7 @@ import {
   evmSignInShortcut,
   filterEvmWallets,
   formatWalletChipLabel,
+  formatWalletSignFailure,
   offerDiscountPercent,
   sellerRatesAtDiscount,
   canWithdraw,
@@ -48,6 +49,7 @@ import {
   isNotOpenYet,
   isPreviewHostname,
   isValidEvmAddress,
+  isWalletUserRejection,
   marketBestDiscount,
   minWithdrawUSDC,
   offerActions,
@@ -58,6 +60,7 @@ import {
   performOfferAction,
   readApiError,
   recentRequestsLabel,
+  requestEvmPersonalSign,
   routableProviders,
   summarizeOffers,
   walletTimeoutMessage,
@@ -524,6 +527,7 @@ export function mount(root, { toast }) {
     evmShortcut: null, // default EVM sign-in wallet shortcut when Console signed in with EVM
     walletPickerDismissedShortcut: false,
     bindErrorCode: takeBindError(), // set once after a same-tab sign-in
+    bindErrorDetail: '', // optional sanitized client wallet RPC error detail
     authErrorCode: '',
     authErrorMessage: '',
     liveCheckState: 'idle', // idle | running | passed | failed
@@ -959,8 +963,9 @@ export function mount(root, { toast }) {
     signInTimer = null;
   }
 
-  function setBindError(code) {
+  function setBindError(code, detail = '') {
     state.bindErrorCode = code;
+    state.bindErrorDetail = detail;
     state.bindStep = 'idle';
     const action = bindFailureAction(code);
     if (action === 'signin') {
@@ -982,7 +987,7 @@ export function mount(root, { toast }) {
     try { sessionStorage.removeItem(SELLER_BIND_STATE_KEY); } catch { /* noop */ }
     if (msg.result === 'ticket') {
       state.bindTicket = saveBindTicket(msg.ticket);
-      Object.assign(state, { bindStep: 'idle', bindErrorCode: '' });
+      Object.assign(state, { bindStep: 'idle', bindErrorCode: '', bindErrorDetail: '' });
       trackEvent('seller_bind_signin_confirmed');
     } else {
       setBindError(msg.code || 'seller_bind_ticket_failed');
@@ -996,7 +1001,7 @@ export function mount(root, { toast }) {
   } catch { /* no BroadcastChannel: the sign-in times out, then same-tab works */ }
 
   function startFreshSignIn() {
-    Object.assign(state, { bindErrorCode: '' });
+    Object.assign(state, { bindErrorCode: '', bindErrorDetail: '' });
     if (state.previewMode) {
       state.bindStep = 'signing_in';
       render();
@@ -1119,7 +1124,7 @@ export function mount(root, { toast }) {
     discoveryAttempt += 1;
     setSelectedEvmProvider(null);
     Object.assign(state, {
-      bindStep: 'idle', walletAddress: '', walletId: '', walletName: '', walletError: '', bindErrorCode: '',
+      bindStep: 'idle', walletAddress: '', walletId: '', walletName: '', walletError: '', bindErrorCode: '', bindErrorDetail: '',
       evmShortcut: null, walletPickerDismissedShortcut: true,
     });
     await connectBaseWallet();
@@ -1140,6 +1145,7 @@ export function mount(root, { toast }) {
   async function connectBaseWallet() {
     state.walletError = '';
     state.bindErrorCode = '';
+    state.bindErrorDetail = '';
     state.showWalletPicker = true;
     state.pickerLoading = true;
     render();
@@ -1162,7 +1168,7 @@ export function mount(root, { toast }) {
     setSelectedEvmProvider(chosen.provider);
     Object.assign(state, {
       showWalletPicker: false, pickerLoading: false, bindStep: 'connecting',
-      walletId: chosen.id, walletName: chosen.name, walletError: '', bindErrorCode: '', evmShortcut: null,
+      walletId: chosen.id, walletName: chosen.name, walletError: '', bindErrorCode: '', bindErrorDetail: '', evmShortcut: null,
     });
     render();
     const my = ++bindAttempt;
@@ -1210,7 +1216,7 @@ export function mount(root, { toast }) {
 
     const my = ++bindAttempt;
     const stale = () => destroyed || my !== bindAttempt;
-    Object.assign(state, { bindStep: 'signing', bindErrorCode: '', walletError: '', walletName });
+    Object.assign(state, { bindStep: 'signing', bindErrorCode: '', bindErrorDetail: '', walletError: '', walletName });
     render();
 
     let provider = shortcut ? null : selectedEvmProvider;
@@ -1247,35 +1253,33 @@ export function mount(root, { toast }) {
     }
 
     try {
-      if (shortcut) {
-        let accounts = [];
-        try {
-          accounts = await withWalletTimeout(
-            provider.request({ method: 'eth_requestAccounts' }),
-            { walletName, timeoutMs: WALLET_REQUEST_TIMEOUT_MS },
-          );
-        } catch (err) {
-          if (stale()) return;
-          if (err?.code === 'wallet_timeout') {
-            bindAttempt += 1;
-            state.bindStep = 'idle';
-            state.walletError = walletTimeoutMessage(walletName);
-            render();
-            return;
-          }
-          state.bindStep = 'idle';
-          state.walletError = err?.code === 4001 ? 'Wallet connection was cancelled.' : 'Your wallet did not connect. Unlock it and try again.';
-          render();
-          return;
-        }
+      let activeAccount = '';
+      try {
+        const accounts = await withWalletTimeout(
+          provider.request({ method: 'eth_requestAccounts' }),
+          { walletName, timeoutMs: WALLET_REQUEST_TIMEOUT_MS },
+        );
         if (stale()) return;
-        const activeAccount = Array.isArray(accounts) ? String(accounts[0] || '') : '';
-        if (!isValidEvmAddress(activeAccount) || activeAccount.toLowerCase() !== addr.toLowerCase()) {
+        activeAccount = Array.isArray(accounts) ? String(accounts[0] || '') : '';
+      } catch (err) {
+        if (stale()) return;
+        if (err?.code === 'wallet_timeout') {
+          bindAttempt += 1;
           state.bindStep = 'idle';
-          state.walletError = `Switch to ${shortAddr(addr)} in ${walletName || 'your wallet'}, or use a different wallet.`;
+          state.walletError = walletTimeoutMessage(walletName);
           render();
           return;
         }
+        state.bindStep = 'idle';
+        state.walletError = isWalletUserRejection(err) ? 'Wallet connection was cancelled.' : 'Your wallet did not connect. Unlock it and try again.';
+        render();
+        return;
+      }
+      if (!isValidEvmAddress(activeAccount) || activeAccount.toLowerCase() !== addr.toLowerCase()) {
+        state.bindStep = 'idle';
+        state.walletError = `Switch to ${shortAddr(addr)} in ${walletName || 'your wallet'}, or use a different wallet.`;
+        render();
+        return;
       }
       const chRes = await fetch(`${API_BASE}/auth/challenge`, {
         method: 'POST',
@@ -1299,10 +1303,15 @@ export function mount(root, { toast }) {
       }
       let signature = '';
       try {
-        signature = await withWalletTimeout(
-          provider.request({ method: 'personal_sign', params: [utf8ToHex(ch.message), addr] }),
-          { walletName, timeoutMs: WALLET_REQUEST_TIMEOUT_MS },
-        );
+        signature = await requestEvmPersonalSign({
+          provider,
+          message: ch.message,
+          activeAddress: activeAccount || addr,
+          challengeAddress: ch.address,
+          walletName,
+          encodeHex: utf8ToHex,
+          timeoutMs: WALLET_REQUEST_TIMEOUT_MS,
+        });
       } catch (err) {
         if (stale()) return;
         if (err?.code === 'wallet_timeout') {
@@ -1312,7 +1321,13 @@ export function mount(root, { toast }) {
           render();
           return;
         }
-        setBindError(err?.code === 4001 ? 'wallet_signature_rejected' : 'wallet_sign_failed');
+        if (isWalletUserRejection(err)) {
+          setBindError('wallet_signature_rejected');
+        } else {
+          const detail = formatWalletSignFailure(walletName, err);
+          console.warn('[malibu-earn] personal_sign failed', detail);
+          setBindError('wallet_sign_failed', detail);
+        }
         render();
         return;
       }
@@ -1516,17 +1531,26 @@ export function mount(root, { toast }) {
       if (!challengeMatches(ch?.message, addr, ch?.nonce)) { failSignIn('challenge_mismatch'); return; }
       let signature = '';
       try {
-        signature = await withWalletTimeout(
-          chosen.provider.request({ method: 'personal_sign', params: [utf8ToHex(ch.message), addr] }),
-          { walletName: chosen.name, timeoutMs: WALLET_REQUEST_TIMEOUT_MS },
-        );
+        signature = await requestEvmPersonalSign({
+          provider: chosen.provider,
+          message: ch.message,
+          activeAddress: addr,
+          challengeAddress: ch.address,
+          walletName: chosen.name,
+          encodeHex: utf8ToHex,
+          timeoutMs: WALLET_REQUEST_TIMEOUT_MS,
+        });
       } catch (err) {
         if (!stale()) {
           if (err?.code === 'wallet_timeout') {
             signInAttempt += 1;
             failSignIn('wallet_timeout', walletTimeoutMessage(chosen.name));
+          } else if (isWalletUserRejection(err)) {
+            failSignIn('wallet_signature_rejected');
           } else {
-            failSignIn(err?.code === 4001 ? 'wallet_signature_rejected' : 'wallet_sign_failed');
+            const detail = formatWalletSignFailure(chosen.name, err);
+            console.warn('[malibu-earn] personal_sign failed', detail);
+            failSignIn('wallet_sign_failed', detail);
           }
         }
         return;
@@ -2061,7 +2085,7 @@ export function mount(root, { toast }) {
       </ol>
       <p class="earn-help">USDC on Base only. Use a wallet you control with a regular account; exchange deposit addresses and smart-contract wallets may not work.</p>
       ${state.walletError ? renderErrorBox('', state.walletError) : ''}
-      ${errCode ? renderErrorBox(signinErr ? '' : errCode, errorMessage(errCode), { title: signinErr ? 'Sign in with GitHub again' : '' }) : ''}
+      ${errCode ? renderErrorBox(signinErr ? '' : errCode, state.bindErrorDetail || errorMessage(errCode), { title: signinErr ? 'Sign in with GitHub again' : '' }) : ''}
       ${goLiveErr ? renderErrorBox(goLiveErr, state.liveCheckError) : ''}
       <div class="earn-actions">
         <button type="button" class="earn-btn" data-action="go-live" aria-disabled="true">Go live</button>
@@ -2647,7 +2671,7 @@ POST https://api.malibu.tech/v1/seller/auth/keys
     if (bind) {
       const mode = bind.dataset.previewBind;
       Object.assign(state, {
-        previewMode: true, step: 4, bindStep: 'idle', bindErrorCode: '', walletError: '', liveCheckErrorCode: '',
+        previewMode: true, step: 4, bindStep: 'idle', bindErrorCode: '', bindErrorDetail: '', walletError: '', liveCheckErrorCode: '',
         showWalletPicker: false, pickerLoading: false, evmShortcut: null, walletPickerDismissedShortcut: false,
       });
       if (state.discoveredModels.length === 0) {
