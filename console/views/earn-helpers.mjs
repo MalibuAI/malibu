@@ -1,6 +1,6 @@
 // Pure, unit-tested helpers for the Earn view (SPEC-056). No DOM access.
 
-import { ensureEvmBaseChain } from '../../src/wallet-auth.mjs';
+import { challengeRequiresBaseChain, ensureEvmBaseChain } from '../../src/wallet-auth.mjs';
 
 export const OFFER_STATUS = Object.freeze({
   ACTIVE: 'active',
@@ -720,6 +720,7 @@ export async function requestEvmPersonalSign({
   message,
   activeAddress,
   challengeAddress = '',
+  chainId = null,
   walletName = '',
   encodeHex,
   timeoutMs = WALLET_REQUEST_TIMEOUT_MS,
@@ -729,9 +730,11 @@ export async function requestEvmPersonalSign({
   const primaryAddr = isValidEvmAddress(challengeAddress) ? challengeAddress.trim() : String(activeAddress || '').trim();
   const activeAddr = isValidEvmAddress(activeAddress) ? activeAddress.trim() : primaryAddr;
 
-  await ensureEvmBaseChain(provider, {
-    wrap: (p) => withWalletTimeout(p, { walletName, timeoutMs }),
-  });
+  if (challengeRequiresBaseChain(msg, chainId)) {
+    await ensureEvmBaseChain(provider, {
+      wrap: (p) => withWalletTimeout(p, { walletName, timeoutMs }),
+    });
+  }
 
   const candidates = [];
   const seen = new Set();

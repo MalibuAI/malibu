@@ -1691,11 +1691,41 @@ test('requestEvmPersonalSign tries hex+checksummed first, falls back cleanly on 
   }
 });
 
-test('requestEvmPersonalSign switches wallet to Base 0x2105 before signing when on another chain', async () => {
+test('requestEvmPersonalSign switches wallet to Base 0x2105 only when challenge specifies Base 8453', async () => {
   const { requestEvmPersonalSign } = await import('../console/views/earn-helpers.mjs');
-  const { utf8ToHex } = await import('../src/wallet-auth.mjs');
+  const { utf8ToHex, ensureEvmBaseChain } = await import('../src/wallet-auth.mjs');
 
-  // On Ethereum Mainnet (0x1): switches to 0x2105 before personal_sign.
+  // Challenge with no chainId and no Chain ID: 8453 does NOT prompt to switch networks.
+  let switchedWithoutChain = false;
+  const sigNoChain = await requestEvmPersonalSign({
+    provider: {
+      request: async ({ method }) => {
+        if (method === 'wallet_switchEthereumChain' || method === 'eth_chainId') switchedWithoutChain = true;
+        return '0xsig_nochain';
+      },
+    },
+    message: 'plain message without chain id',
+    activeAddress: '0xd3acc7f287e4896096f71f59619f50e91465176c',
+    walletName: 'Phantom EVM',
+    encodeHex: utf8ToHex,
+  });
+  assert.equal(sigNoChain, '0xsig_nochain');
+  assert.equal(switchedWithoutChain, false);
+
+  // Empty or non-hex eth_chainId response does NOT trigger a spurious switch prompt.
+  for (const weirdChain of ['', null, 'invalid']) {
+    let switchedWeird = false;
+    await ensureEvmBaseChain({
+      request: async ({ method }) => {
+        if (method === 'eth_chainId') return weirdChain;
+        if (method === 'wallet_switchEthereumChain') switchedWeird = true;
+        return null;
+      },
+    });
+    assert.equal(switchedWeird, false);
+  }
+
+  // On Ethereum Mainnet (0x1) with Chain ID: 8453: switches to 0x2105 before personal_sign.
   const methods1 = [];
   const sig1 = await requestEvmPersonalSign({
     provider: {
@@ -1707,7 +1737,7 @@ test('requestEvmPersonalSign switches wallet to Base 0x2105 before signing when 
         throw new Error(`unexpected ${method}`);
       },
     },
-    message: 'siwe',
+    message: 'malibu.tech\nChain ID: 8453\nNonce: abc',
     activeAddress: '0xd3acc7f287e4896096f71f59619f50e91465176c',
     challengeAddress: '0xD3aCC7f287E4896096f71F59619F50e91465176C',
     walletName: 'Phantom EVM',
@@ -1717,7 +1747,7 @@ test('requestEvmPersonalSign switches wallet to Base 0x2105 before signing when 
   assert.deepEqual(methods1.map((m) => m[0]), ['eth_chainId', 'wallet_switchEthereumChain', 'personal_sign']);
   assert.deepEqual(methods1[1][1], [{ chainId: '0x2105' }]);
 
-  // 4902 unknown chain: adds Base chain 0x2105, then signs.
+  // 4902 unknown chain with explicit chainId: 8453: adds Base chain 0x2105, then signs.
   const methods2 = [];
   const sig2 = await requestEvmPersonalSign({
     provider: {
@@ -1737,6 +1767,7 @@ test('requestEvmPersonalSign switches wallet to Base 0x2105 before signing when 
     message: 'siwe',
     activeAddress: '0xd3acc7f287e4896096f71f59619f50e91465176c',
     challengeAddress: '0xD3aCC7f287E4896096f71F59619F50e91465176C',
+    chainId: 8453,
     walletName: 'Phantom EVM',
     encodeHex: utf8ToHex,
   });
@@ -1756,6 +1787,7 @@ test('requestEvmPersonalSign switches wallet to Base 0x2105 before signing when 
       },
     },
     message: 'siwe',
+    chainId: 8453,
     activeAddress: '0xd3acc7f287e4896096f71f59619f50e91465176c',
     walletName: 'Phantom EVM',
     encodeHex: utf8ToHex,
@@ -1779,6 +1811,7 @@ test('requestEvmPersonalSign switches wallet to Base 0x2105 before signing when 
         },
       },
       message: 'siwe',
+      chainId: 8453,
       activeAddress: '0xd3acc7f287e4896096f71f59619f50e91465176c',
       walletName: 'Phantom EVM',
       encodeHex: utf8ToHex,

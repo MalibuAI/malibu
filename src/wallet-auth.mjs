@@ -24,6 +24,11 @@ function isUnsupportedRpcMethod(err) {
   return /method not found|does not exist|not supported|unsupported method/i.test(msg);
 }
 
+export function challengeRequiresBaseChain(message, chainId = null) {
+  if (Number(chainId) === BASE_CHAIN_ID) return true;
+  return /^Chain ID:\s*8453\s*$/im.test(String(message || ''));
+}
+
 /** Ensures an EIP-1193 provider is on Base Mainnet (8453 / 0x2105) before EIP-4361 signing. */
 export async function ensureEvmBaseChain(provider, { wrap = (p) => p } = {}) {
   if (!provider || typeof provider.request !== 'function') return;
@@ -34,8 +39,10 @@ export async function ensureEvmBaseChain(provider, { wrap = (p) => p } = {}) {
     if (isUnsupportedRpcMethod(err)) return;
     throw err;
   }
-  const parsed = Number.parseInt(String(chainHex || '').trim(), 16);
-  if (parsed === BASE_CHAIN_ID) return;
+  const trimmed = String(chainHex || '').trim();
+  if (!/^0x[0-9a-f]+$/i.test(trimmed)) return;
+  const parsed = Number.parseInt(trimmed, 16);
+  if (!Number.isFinite(parsed) || parsed === BASE_CHAIN_ID) return;
   try {
     await wrap(provider.request({
       method: 'wallet_switchEthereumChain',
@@ -345,7 +352,7 @@ export async function connectWalletAccount(walletEntry) {
   throw new Error(`Unsupported wallet chain: ${chain}`);
 }
 
-export async function signChallengeWithWallet(walletEntry, message, address) {
+export async function signChallengeWithWallet(walletEntry, message, address, { chainId = null } = {}) {
   const { chain, provider } = walletEntry;
   if (chain === 'solana') {
     const bytes = new TextEncoder().encode(message);
@@ -353,7 +360,7 @@ export async function signChallengeWithWallet(walletEntry, message, address) {
     return encodeSolanaSignature(signed);
   }
   if (chain === 'evm') {
-    if (String(message || '').includes('Chain ID: 8453')) {
+    if (challengeRequiresBaseChain(message, chainId)) {
       await ensureEvmBaseChain(provider);
     }
     const sig = await provider.request({
@@ -431,7 +438,12 @@ export async function signInWithWallet(walletEntry, {
   onStatus?.(`Approve signature in ${walletEntry.name}…`);
   let signature;
   try {
-    signature = await signChallengeWithWallet(walletEntry, challenge.message, challenge.address || connected.address);
+    signature = await signChallengeWithWallet(
+      walletEntry,
+      challenge.message,
+      challenge.address || connected.address,
+      { chainId: challenge.chain_id },
+    );
   } catch (err) {
     if (err?.code === 4001) throw new Error('Signature request declined in wallet.');
     throw err;
