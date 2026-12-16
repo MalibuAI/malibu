@@ -10,6 +10,7 @@ import {
   formatPlanSubscribeError,
   parsePlanParam,
   parseUnlimitedPlanSummary,
+  renderUnlimitedSpecsGridHtml,
   resolvePlanDepositPrefill,
   resolveUnlimitedCardView,
 } from '../console/views/balance-helpers.mjs';
@@ -306,7 +307,7 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
   assert.ok(html.includes('($0.042/$0.175 per 1M in / out)'));
   assert.ok(balanceJs.includes('renderUnlimitedSpecsGridHtml('));
   assert.ok(balanceHelpersJs.includes('unlimited-specs-grid'));
-  assert.ok(balanceHelpersJs.includes('deepseek-v4.1-flash-1214'));
+  assert.ok(renderUnlimitedSpecsGridHtml().includes('deepseek-v4.1-flash-1214'));
   for (const [label, text] of [
     ['plans/index.html', html],
     ['docs/guides/freebuff-freemilk.mdx', guide],

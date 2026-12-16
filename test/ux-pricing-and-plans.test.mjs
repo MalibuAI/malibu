@@ -72,14 +72,14 @@ test('resolvePriceComparison computes official API benchmarks, live-rate guard, 
 
   const dsUncensored = resolvePriceComparison(
     'deepseek/deepseek-v4.1-flash-uncensored',
-    { prompt: '$0.15', completion: '$0.56' },
+    { prompt: '$0.15', completion: '$0.55' },
     canonicalCatalogId,
   );
   assert.equal(dsUncensored.officialPrompt, null);
   assert.equal(dsUncensored.discountPct, 0);
   assert.equal(dsUncensored.planBest, true);
   assert.equal(dsUncensored.planBaseline, 'Malibu PAYG');
-  assert.equal(dsUncensored.planDiscountPct, 14);
+  assert.equal(dsUncensored.planDiscountPct, 13);
 
   const qwen4 = resolvePriceComparison(
     'qwen-4-35b-uncensored',
@@ -130,7 +130,7 @@ test('plans/index.html exposes included models and rates above the fold plus Sav
   assert.match(aboveCalc, /-95% in \/ -91% out vs official/);
   assert.match(html, /<th scope="col">Savings<\/th>/);
   assert.match(html, /-95% in \/ -91% out vs Official/);
-  assert.match(html, /-15% in \/ -13% out vs Malibu PAYG/);
+  assert.match(html, /-15% in \/ -12% out vs Malibu PAYG/);
   assert.match(html, /-32% in \/ -61% out vs Malibu PAYG/);
 });
 
@@ -147,7 +147,7 @@ test('Console surfaces Plans & Billing, derived rates, official discounts, and W
   assert.equal(formatFlashTierSummary('t2'), 'DeepSeek Flash $0.014/$0.105 (-95% in / -91% out vs official)');
   const includedRows = renderPlanIncludedRowsHtml();
   assert.match(includedRows, /-95% in \/ -91% out vs official/);
-  assert.match(includedRows, /-15% in \/ -13% out vs PAYG/);
+  assert.match(includedRows, /-15% in \/ -12% out vs PAYG/);
   assert.match(includedRows, /-32% in \/ -61% out vs PAYG/);
 
   const signedOutDefault = renderSignedOutHtml('');

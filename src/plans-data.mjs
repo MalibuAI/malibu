@@ -133,7 +133,7 @@ export const WHOLESALE_MODELS = Object.freeze([
     id: 'deepseek-v4.1-flash-uncensored',
     name: 'DeepSeek V4.1 Uncensored',
     apiId: 'deepseek-v4.1-flash-uncensored',
-    payg: { in: 0.150, out: 0.560 },
+    payg: { in: 0.150, out: 0.550 },
     t1: { in: 0.135, out: 0.510 },
     t2: { in: 0.128, out: 0.485 },
     boundless: { in: 0.240, out: 0.960 },

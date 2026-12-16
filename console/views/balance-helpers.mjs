@@ -1,5 +1,5 @@
 // Pure helpers for Base USDC deposits, ABI encoding, and withdrawal calculations (#2709).
-import { UNLIMITED_PLAN, WHOLESALE_MODELS, WHOLESALE_TIERS, formatCompactTokens } from '../../src/plans-data.mjs';
+import { UNLIMITED_PLAN, WHOLESALE_MODELS, WHOLESALE_TIERS, formatCompactTokens, getModelById } from '../../src/plans-data.mjs';
 import { OFFICIAL_MODEL_BENCHMARKS, formatBenchmarkUsd } from '../../src/pricing-benchmarks.mjs';
 
 export const BASE_CHAIN_ID = 8453;
@@ -467,6 +467,14 @@ export function renderPlanIncludedRowsHtml() {
   return `${head}${rows}`;
 }
 
+function formatUnlimitedExcludedVariantsHtml(baseModel = UNLIMITED_PLAN.model) {
+  const cleanBase = String(baseModel || UNLIMITED_PLAN.model).replace(/^deepseek\//i, '') || UNLIMITED_PLAN.model;
+  return (UNLIMITED_PLAN.excludedVariants || [])
+    .map((v) => (v === '-1214' ? `${cleanBase}-1214` : v))
+    .map((v) => `<code>${escapeBalanceHtml(v)}</code>`)
+    .join(', ');
+}
+
 export function renderUnlimitedSpecsGridHtml({
   model = UNLIMITED_PLAN.model,
   maxConcurrentSlots = UNLIMITED_PLAN.maxConcurrentSlots,
@@ -477,17 +485,14 @@ export function renderUnlimitedSpecsGridHtml({
   codingRange = UNLIMITED_PLAN.codingTokensRange || '1.7B to 2.5B+',
 } = {}) {
   const safeModel = String(model || UNLIMITED_PLAN.model).replace(/^deepseek\//i, '') || UNLIMITED_PLAN.model;
-  const flashModel = WHOLESALE_MODELS[0];
-  const paygRate = flashModel?.payg
-    ? `$${flashModel.payg.in.toFixed(3)}/$${flashModel.payg.out.toFixed(3)}`
-    : '$0.042/$0.175';
-  const exclList = ['deepseek-v4.1-flash-1214', '-uncensored', '-tee', ':fast']
-    .map((v) => `<code>${escapeBalanceHtml(v)}</code>`)
-    .join(', ');
+  const flashModel = getModelById(safeModel) || getModelById(UNLIMITED_PLAN.model);
+  const paygRate = `$${flashModel.payg.in.toFixed(3)}/$${flashModel.payg.out.toFixed(3)}`;
+  const exclList = formatUnlimitedExcludedVariantsHtml(safeModel);
+  const full1214Id = `${safeModel}-1214`;
   const fairUseLabel = `${formatPlanUnits(fairUseLimit)} eq. units/${durationDays}d`;
   const dailyCapLabel = dailyCapUnits > 0 ? ` + ${formatPlanUnits(dailyCapUnits)} rolling 24h pace cap` : '';
   return `<dl class="unlimited-specs-grid">
-      <div><dt>Covered model</dt><dd><strong>${escapeBalanceHtml(UNLIMITED_PLAN.modelName)}</strong> (<code>${escapeBalanceHtml(safeModel)}</code>, standard speed). Excludes ${exclList} (<code>deepseek-v4.1-flash-1214</code> is live separately on PAYG).</dd></div>
+      <div><dt>Covered model</dt><dd><strong>${escapeBalanceHtml(UNLIMITED_PLAN.modelName)}</strong> (<code>${escapeBalanceHtml(safeModel)}</code>, standard speed). Excludes ${exclList} (<code>${escapeBalanceHtml(full1214Id)}</code> is live separately on PAYG).</dd></div>
       <div><dt>Concurrency &amp; queue</dt><dd><strong>${escapeBalanceHtml(maxConcurrentSlots)} concurrent slots</strong> with zero 5-hour or weekly lockouts. A 3rd request waits briefly; send <code>X-Wait-For-Slot: false</code> for HTTP 429.</dd></div>
       <div><dt>Allowance &amp; 24h pace</dt><dd><strong>${escapeBalanceHtml(fairUseLabel)}${escapeBalanceHtml(dailyCapLabel)}</strong> (0.025x cached input, 0.25x uncached input, 1x output: roughly ${escapeBalanceHtml(codingRange)} coding tokens at 95% to 97% cached, 2% uncached, 1% to 3% output, up to 4B cached). Excess bills at PAYG (${escapeBalanceHtml(paygRate)}).</dd></div>
       <div><dt>Billing &amp; API key</dt><dd>${escapeBalanceHtml(formatPlanPrice(priceUsd))} consumed fee (Card, Base USDC, or Tron USDT; manual renewal in last 7d, no auto-renew). Works on your same API key with PAYG, <code>-tee</code>, 1M/day free models, and any Malibu Plan.</dd></div>
@@ -496,7 +501,7 @@ export function renderUnlimitedSpecsGridHtml({
 
 export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIERS) {
   if (String(requestedPlanId || '').trim().toLowerCase() === 'unlimited') {
-    const exclHtml = ['deepseek-v4.1-flash-1214', '-uncensored', '-tee', ':fast'].map((v) => `<code>${escapeBalanceHtml(v)}</code>`).join(', ');
+    const exclHtml = formatUnlimitedExcludedVariantsHtml(UNLIMITED_PLAN.model);
     const specsGrid = renderUnlimitedSpecsGridHtml();
     const unlimitedPreview = `<div class="panel" style="margin-top:14px;">
       <div class="billing-col-head"><h2>What Unlimited Plan ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d) includes</h2><a href="/plans/#unlimited" class="btn ghost sm">Full plan specs ↗</a></div>
