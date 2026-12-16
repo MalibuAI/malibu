@@ -112,7 +112,7 @@ function initCalculator() {
   const outStreams = document.getElementById('unl-calc-streams');
   const outStreamsLabel = document.getElementById('unl-calc-streams-label');
   const outPrice = document.getElementById('unl-calc-price');
-  const outBaudwell = document.getElementById('unl-calc-baudwell');
+  const outOther = document.getElementById('unl-calc-other');
   const outApiValue = document.getElementById('unl-calc-api');
   const barPay = document.getElementById('unl-bar-pay');
   const barApi = document.getElementById('unl-bar-api');
@@ -126,7 +126,7 @@ function initCalculator() {
     const seats = Number(slider.value) || 1;
     const streams = seats * concurrentStreamsPerSeat;
     const flatCost = seats * monthlyUsd;
-    const baudwellCost = streams * monthlyUsd;
+    const otherCost = streams * monthlyUsd;
     const apiCost = seats * apiEquivalentPerSeatUsd;
     const maxApi = maxSeats * apiEquivalentPerSeatUsd;
 
@@ -134,7 +134,7 @@ function initCalculator() {
     if (outStreams) outStreams.textContent = String(streams);
     if (outStreamsLabel) outStreamsLabel.textContent = 'concurrent streams (2 per $25 seat)';
     if (outPrice) outPrice.textContent = `$${flatCost}`;
-    if (outBaudwell) outBaudwell.textContent = `$${baudwellCost}/mo`;
+    if (outOther) outOther.textContent = `$${otherCost}/mo`;
     if (outApiValue) outApiValue.textContent = `~$${apiCost.toLocaleString('en-US')}`;
 
     if (barPay) barPay.style.width = `${Math.max(2, (flatCost / maxApi) * 100).toFixed(1)}%`;

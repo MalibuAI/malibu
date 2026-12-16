@@ -26,7 +26,7 @@ export const UNLIMITED_FUNNEL_CONFIG = Object.freeze({
     proKimiMonthlyAllowanceUsd: 300,
     proKimiDailyCapUsd: 50,
     concurrentStreamsPerSeat: 2,
-    baudwellStreamsPer25: 1,
+    otherProviderStreamsPer25: 1,
     apiEquivalentPerSeatUsd: 300,
     codingTokensRange: '1.7B to 2.5B+',
     fairUseUnitsPerPeriod: 100_000_000,
@@ -36,10 +36,8 @@ export const UNLIMITED_FUNNEL_CONFIG = Object.freeze({
   }),
 
   models: Object.freeze({
-    standardId: 'deepseek-v4.1-flash',
-    standardName: 'DeepSeek V4.1 Flash',
-    earlyAccessId: 'deepseek-v4.1-flash-1214',
-    earlyAccessName: 'DeepSeek V4.1 Flash 1214',
+    standardId: 'deepseek-v4.1-flash-1214',
+    standardName: 'DeepSeek V4.1 Flash 1214',
     proPrimaryId: 'kimi-k3.1-pro',
     proPrimaryName: 'Kimi K3.1 Pro',
     proAdaptiveId: 'adaptive',
