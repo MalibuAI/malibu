@@ -888,6 +888,16 @@ test('sign out revokes the seller key best effort, ignoring any failure', async 
   const js = await read('console/views/earn.js');
   const signout = js.slice(js.indexOf("action === 'seller-signout'"), js.indexOf("action === 'retry-rate-card'"));
   assert.match(signout, /void revokeSellerKey\(sellerSession\.key, API_BASE\);[\s\S]*endSellerSession\(\);/);
+
+  // The production base is the same-origin seller path, so the DELETE hits
+  // /api/mp/v1/seller/auth/keys/current, which Vercel rewrites to the API.
+  const base = js.match(/^const API_BASE = '([^']+)';$/m)?.[1];
+  assert.equal(base, '/api/mp/v1/seller');
+  calls.length = 0;
+  await revokeSellerKey('ml_seller_abc123', base, fake(200));
+  assert.equal(calls[0].url, '/api/mp/v1/seller/auth/keys/current');
+  const vercel = JSON.parse(await read('vercel.json'));
+  assert.ok((vercel.rewrites || []).some((r) => r.source === '/api/mp/:path*' && r.destination === 'https://api.malibu.tech/:path*'));
 });
 
 test('signing out or changing the console key ends the wallet session', async () => {
