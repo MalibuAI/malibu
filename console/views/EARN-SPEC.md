@@ -140,6 +140,7 @@ Every error code below MUST have an entry in `ERROR_COPY` (`console/views/earn-h
 | `popup_blocked` | Client `window.open` | Wallet & bind | No |
 | `seller_bind_signin_timeout` | Client 3-min popup timeout | Wallet & bind | No |
 | `wallet_sign_failed` | Client `personal_sign` | Wallet & bind | No |
+| `wallet_timeout` | Client `eth_requestAccounts` / `personal_sign` (60s timeout) | Wallet & bind | No |
 | `challenge_mismatch` | Client `challengeMatches` | Wallet & bind | No |
 | `payout_wallet_in_use` | Client mapped 409 on bind | Wallet & bind | No |
 | `wallet_signature_rejected` | Client wallet code 4001 | Wallet & bind | No |

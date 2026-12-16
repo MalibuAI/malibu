@@ -1,5 +1,6 @@
 import { authMode, ensureDemoToken, getRateCard, listModels, loadKey } from '../api.js';
 import { OAUTH_ORIGIN, authCallbackUrl, startGitHubSignIn } from '../auth.js';
+import { discoverWalletProviders, readWalletAuthSession } from '../../src/wallet-auth.mjs';
 import {
   clearSellerSession,
   holdLabel,
@@ -26,10 +27,14 @@ import {
 import {
   MAX_ACTIVE_OFFERS,
   OFFER_STATUS,
+  WALLET_REQUEST_TIMEOUT_MS,
   buildOfferRequests,
   createOffersInSequence,
   clampDiscount,
   discountBounds,
+  evmSignInShortcut,
+  filterEvmWallets,
+  formatWalletChipLabel,
   offerDiscountPercent,
   sellerRatesAtDiscount,
   canWithdraw,
@@ -45,8 +50,6 @@ import {
   minWithdrawUSDC,
   offerActions,
   offerStatusLabel,
-  payoutMathLine,
-  providerNamesLine,
   buildModelAliasMap,
   parseRateCard,
   resolveModelRate,
@@ -55,6 +58,8 @@ import {
   recentRequestsLabel,
   routableProviders,
   summarizeOffers,
+  walletTimeoutMessage,
+  withWalletTimeout,
 } from './earn-helpers.mjs';
 
 export const title = 'Earn';
@@ -277,6 +282,22 @@ function ensureStyles() {
 .earn-facts{margin:0 0 8px;padding:18px 20px;border-radius:16px;border:1px solid var(--e-w12);background:var(--e-bg);display:flex;flex-direction:column;gap:14px}
 .earn-facts dt{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--e-w72);margin:0 0 4px}
 .earn-facts dd{margin:0;font-size:14px;line-height:1.55;color:var(--e-w)}
+.earn-points{list-style:none;margin:0 0 18px;padding:20px 22px;border-radius:16px;border:1px solid var(--e-w12);background:var(--e-bg);display:flex;flex-direction:column;gap:14px}
+.earn-points li{position:relative;padding-left:18px;font-size:14px;line-height:1.55;color:var(--e-w82);text-wrap:pretty}
+.earn-points li::before{content:"";position:absolute;left:0;top:.55em;width:6px;height:6px;border-radius:50%;background:var(--e-coral)}
+.earn-points strong{color:var(--e-w);font-weight:600}
+.earn-resale-foot{font-size:13px;line-height:1.5;color:var(--e-w72);margin:0 0 20px}
+.earn-resale-foot a{color:var(--e-w);text-decoration:underline;text-underline-offset:2px}
+.earn-discount-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.earn-discount-hint{font-size:13px;line-height:1.45;color:var(--e-w82);margin:0;flex:1 1 260px;min-width:0;text-wrap:pretty}
+.earn-wallet-picker{margin-top:12px;padding:14px;border-radius:14px;border:1px solid var(--e-w18);background:var(--e-bg)}
+.earn-wallet-picker-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;font-size:13px;color:var(--e-w82)}
+.earn-wallet-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.earn-wallet-opt{width:100%;min-height:46px;padding:10px 14px;border-radius:12px;border:1px solid var(--e-w18);background:rgba(250,251,255,.03);color:var(--e-w);font-family:inherit;font-size:14px;font-weight:500;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;text-align:left;transition:background-color 150ms,border-color 150ms}
+.earn-wallet-opt:hover:not(:disabled){background:rgba(250,251,255,.08);border-color:var(--e-coral)}
+.earn-wallet-badge{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:3px 8px;border-radius:999px;background:rgba(96,171,154,.16);color:var(--e-sea);flex-shrink:0}
+.earn-shortcut-card{margin-top:10px;padding:14px 16px;border-radius:14px;border:1px solid rgba(96,171,154,.4);background:rgba(96,171,154,.08)}
+.earn-shortcut-title{font-size:14px;font-weight:600;color:var(--e-w);margin:0 0 10px;overflow-wrap:anywhere}
 .earn-session{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin:-8px 0 20px;padding:8px 8px 8px 14px;border-radius:12px;border:1px solid var(--e-w12);font-size:13px;color:var(--e-w82)}
 .earn-session-out{min-height:36px;padding:0 14px;font-size:13px}
 .earn-signin{max-width:480px;max-height:calc(100vh - 40px);overflow-y:auto}
@@ -348,7 +369,7 @@ function ensureStyles() {
 .earn-sound-slot,.earn-rail-brand>.earn-sound-slot{display:contents}
 .earn-reason{font-size:13px;color:var(--e-w72)}
 .earn-bind{list-style:none;margin:20px 0 16px;padding:0;display:flex;flex-direction:column;gap:12px}.earn-bind-step{display:flex;gap:14px;align-items:flex-start;padding:16px;border-radius:14px;border:1px solid var(--e-w12);background:rgba(12,58,69,.55)}.earn-bind-step strong{font-size:15px}.earn-bind-step.is-done .earn-step-dot{background:var(--e-sea);color:var(--e-ink)}.earn-bind-step.is-waiting{opacity:.72}
-.earn-chip{display:inline-flex;align-items:center;gap:10px;padding:10px 16px;border-radius:14px;border:1px solid var(--e-sea);background:rgba(96,171,154,.12);font-size:14px}
+.earn-chip{display:inline-flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 16px;border-radius:14px;border:1px solid var(--e-sea);background:rgba(96,171,154,.12);font-size:14px;max-width:100%;overflow-wrap:anywhere}
 .earn-error-box,.earn-notice{padding:16px 18px;border-radius:14px;margin:18px 0;font-size:14px;line-height:1.5}
 .earn-error-box{border:1px solid rgba(247,107,87,.55);background:rgba(247,107,87,.12)}
 .earn-error-box strong{color:var(--sunset-coral-text,#FFB3A6);display:block;margin-bottom:4px}
@@ -435,6 +456,8 @@ export function mount(root, { toast }) {
     showSignIn: false, // the seller sign-in dialog
     signInStep: 'idle', // idle | connecting | signing | minting
     signInError: '',
+    signInErrorMessage: '',
+    showSignInWalletPicker: false,
     previewWallet: '', // preview hosts only: a simulated wallet session
     marketNotOpen: false,
     selfServe: true,
@@ -466,6 +489,12 @@ export function mount(root, { toast }) {
     bindTicket: loadBindTicket(), // { ticket, expiresAt } in sessionStorage only
     bindStep: 'idle', // idle | signing_in | connecting | signing | binding
     walletAddress: '', // connected, not yet bound
+    walletId: '', // selected EVM wallet id from discoverWalletProviders
+    walletName: '', // selected EVM wallet display name (e.g. Phantom EVM, MetaMask)
+    showWalletPicker: false,
+    pickerLoading: false,
+    evmShortcut: null, // default EVM sign-in wallet shortcut when Console signed in with EVM
+    walletPickerDismissedShortcut: false,
     bindErrorCode: takeBindError(), // set once after a same-tab sign-in
     authErrorCode: '',
     authErrorMessage: '',
@@ -667,9 +696,9 @@ export function mount(root, { toast }) {
     return resolveModelRate(modelId, state.rateCard.byModel, state.modelAliases);
   }
 
-  // Preview hosts with no /providers answer price like a v0.4.8 Gateway
-  // with the full 5-80% range.
-  const PREVIEW_MARKET = { seller_terms_version: 'preview', min_discount_percent: 5, max_discount_percent: 80, default_discount_percent: 50 };
+  // Preview hosts with no /providers answer price like a Gateway with the
+  // 30-95% discount range, pre-filled at 50%.
+  const PREVIEW_MARKET = { seller_terms_version: 'preview', min_discount_percent: 30, max_discount_percent: 95, default_discount_percent: 50 };
 
   function pricingBounds() {
     const live = state.market && (state.market.seller_terms_version || state.market.min_multiplier);
@@ -889,6 +918,7 @@ export function mount(root, { toast }) {
   try { pendingBindState = sessionStorage.getItem(SELLER_BIND_STATE_KEY) || ''; } catch { /* noop */ }
   let bindChannel = null;
   let bindAttempt = 0; // a cancelled wallet request never writes back
+  let discoveryAttempt = 0; // separate counter for wallet picker discovery
   let signInTimer = null;
 
   function stopSignInTimer() {
@@ -994,52 +1024,128 @@ export function mount(root, { toast }) {
   // Cancel a sign-in, wallet connection or signature that is still waiting.
   function cancelBindStep() {
     bindAttempt += 1;
+    discoveryAttempt += 1;
     stopSignInTimer();
     if (state.bindStep === 'signing_in') {
       pendingBindState = '';
       try { sessionStorage.removeItem(SELLER_BIND_STATE_KEY); } catch { /* noop */ }
     }
+    state.pickerLoading = false;
     state.bindStep = 'idle';
     render();
   }
 
-  // Before the lock: pick another account in the wallet.
-  function useDifferentWallet() {
-    Object.assign(state, { walletAddress: '', walletError: '', bindErrorCode: '' });
-    render();
+  let selectedEvmProvider = null;
+  let detectedEvmWallets = [];
+  let signInEvmWallets = [];
+
+  function setSelectedEvmProvider(provider) {
+    if (selectedEvmProvider === provider) return;
+    try { selectedEvmProvider?.removeListener?.('accountsChanged', onAccountsChanged); } catch { /* noop */ }
+    selectedEvmProvider = provider || null;
+    try { selectedEvmProvider?.on?.('accountsChanged', onAccountsChanged); } catch { /* noop */ }
+  }
+
+  const PREVIEW_EVM_WALLETS = [
+    { id: 'phantom-evm', name: 'Phantom EVM', chain: 'evm', badge: 'EVM', installed: true },
+    { id: 'metamask', name: 'MetaMask', chain: 'evm', badge: 'EVM', installed: true },
+    { id: 'coinbase', name: 'Coinbase Wallet', chain: 'evm', badge: 'EVM', installed: true },
+    { id: 'rabby', name: 'Rabby', chain: 'evm', badge: 'EVM', installed: true },
+  ];
+
+  async function discoverEvmWallets() {
+    if (state.previewMode) {
+      return PREVIEW_EVM_WALLETS.map((w) => ({
+        ...w,
+        provider: { request: async () => [PREVIEW_ADDR] },
+      }));
+    }
+    const res = await discoverWalletProviders();
+    return filterEvmWallets(res);
+  }
+
+  async function syncStep4Wallets() {
+    const gen = sessionGen;
+    const evmWallets = await discoverEvmWallets();
+    if (destroyed || gen !== sessionGen) return;
+    detectedEvmWallets = evmWallets;
+    if (!state.payoutLocked && !state.walletAddress && !state.walletPickerDismissedShortcut) {
+      const shortcut = evmSignInShortcut(readWalletAuthSession(), evmWallets);
+      if (shortcut?.matchedWallet?.provider) {
+        state.evmShortcut = { address: shortcut.address, walletId: shortcut.matchedWallet.id, walletName: shortcut.matchedWallet.name };
+      } else {
+        state.evmShortcut = null;
+      }
+    }
+    if (state.step === 4) render();
+  }
+
+  // Before the lock: pick another EVM wallet from the shared picker.
+  async function useDifferentWallet() {
+    bindAttempt += 1;
+    discoveryAttempt += 1;
+    setSelectedEvmProvider(null);
+    Object.assign(state, {
+      bindStep: 'idle', walletAddress: '', walletId: '', walletName: '', walletError: '', bindErrorCode: '',
+      evmShortcut: null, walletPickerDismissedShortcut: true,
+    });
+    await connectBaseWallet();
   }
 
   function currentBindTicket() {
     return state.previewMode ? state.bindTicket : loadBindTicket();
   }
 
-  // The wallet switched accounts before the lock: follow it.
+  // The selected EVM wallet switched accounts before the lock: follow it.
   function onAccountsChanged(accounts) {
     if (destroyed || state.payoutLocked || !state.walletAddress) return;
     const next = Array.isArray(accounts) ? accounts[0] : '';
     state.walletAddress = isValidEvmAddress(next) ? next : '';
     if (state.bindStep === 'idle') render();
   }
-  try { window.ethereum?.on?.('accountsChanged', onAccountsChanged); } catch { /* noop */ }
 
   async function connectBaseWallet() {
     state.walletError = '';
     state.bindErrorCode = '';
-    if (state.previewMode) {
-      state.walletAddress = PREVIEW_ADDR;
-      render();
-      return;
+    state.showWalletPicker = true;
+    state.pickerLoading = true;
+    render();
+    const my = ++discoveryAttempt;
+    const evmWallets = await discoverEvmWallets();
+    if (destroyed || my !== discoveryAttempt) return;
+    detectedEvmWallets = evmWallets;
+    state.pickerLoading = false;
+    if (evmWallets.length === 0) {
+      state.showWalletPicker = false;
+      state.walletError = 'No browser EVM wallet found. Open this page in a browser with a wallet such as Phantom, MetaMask, Coinbase Wallet, or Rabby to bind your payout address.';
     }
-    if (!window.ethereum) {
-      state.walletError = 'No browser wallet found. Open this page in a browser with a wallet such as Coinbase Wallet or MetaMask to bind your payout address.';
-      render();
-      return;
-    }
-    state.bindStep = 'connecting';
+    render();
+  }
+
+  async function connectSelectedEvmWallet(walletId) {
+    const chosen = detectedEvmWallets.find((w) => w.id === walletId);
+    if (!chosen || !chosen.provider) return;
+    discoveryAttempt += 1;
+    setSelectedEvmProvider(chosen.provider);
+    Object.assign(state, {
+      showWalletPicker: false, pickerLoading: false, bindStep: 'connecting',
+      walletId: chosen.id, walletName: chosen.name, walletError: '', bindErrorCode: '', evmShortcut: null,
+    });
     render();
     const my = ++bindAttempt;
+    if (state.previewMode) {
+      await new Promise((r) => setTimeout(r, 250));
+      if (destroyed || my !== bindAttempt) return;
+      state.walletAddress = PREVIEW_ADDR;
+      state.bindStep = 'idle';
+      render();
+      return;
+    }
     try {
-      const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+      const accounts = await withWalletTimeout(
+        chosen.provider.request({ method: 'eth_requestAccounts' }),
+        { walletName: chosen.name, timeoutMs: WALLET_REQUEST_TIMEOUT_MS },
+      );
       if (destroyed || my !== bindAttempt) return;
       const addr = accounts?.[0];
       if (!isValidEvmAddress(addr)) throw new Error('The wallet did not return a valid 0x address.');
@@ -1047,7 +1153,12 @@ export function mount(root, { toast }) {
       trackEvent('payout_wallet_connected');
     } catch (err) {
       if (destroyed || my !== bindAttempt) return;
-      state.walletError = err?.code === 4001 ? 'Wallet connection was cancelled.' : 'Your wallet did not connect. Unlock it and try again.';
+      if (err?.code === 'wallet_timeout') {
+        bindAttempt += 1;
+        state.walletError = walletTimeoutMessage(chosen.name);
+      } else {
+        state.walletError = err?.code === 4001 ? 'Wallet connection was cancelled.' : 'Your wallet did not connect. Unlock it and try again.';
+      }
     }
     state.bindStep = 'idle';
     render();
@@ -1055,30 +1166,84 @@ export function mount(root, { toast }) {
 
   // Challenge, wallet signature (EIP-191, no gas, no transaction), then the
   // bind with the fresh sign-in ticket. A failed signature keeps the ticket.
-  async function signAndBindWallet() {
+  async function signAndBindWallet({ useShortcut = false } = {}) {
     const rec = currentBindTicket();
     state.bindTicket = rec;
     if (!rec) { setBindError('seller_fresh_signin_required'); render(); return; }
-    if (!isValidEvmAddress(state.walletAddress)) return;
-    // The address being bound, fixed for this attempt even if the wallet
-    // switches accounts meanwhile.
-    const addr = state.walletAddress;
-    Object.assign(state, { bindStep: 'signing', bindErrorCode: '', walletError: '' });
-    render();
+    const shortcut = useShortcut ? state.evmShortcut : null;
+    const addr = shortcut ? shortcut.address : state.walletAddress;
+    const walletName = shortcut ? shortcut.walletName : state.walletName;
+    if (!isValidEvmAddress(addr)) return;
+
     const my = ++bindAttempt;
     const stale = () => destroyed || my !== bindAttempt;
+    Object.assign(state, { bindStep: 'signing', bindErrorCode: '', walletError: '', walletName });
+    render();
+
+    let provider = shortcut ? null : selectedEvmProvider;
+    if (!state.previewMode && shortcut) {
+      const evmWallets = await discoverEvmWallets();
+      if (stale()) return;
+      detectedEvmWallets = evmWallets;
+      const matched = evmSignInShortcut(readWalletAuthSession(), evmWallets)?.matchedWallet;
+      if (matched?.provider) {
+        setSelectedEvmProvider(matched.provider);
+        state.walletId = matched.id;
+        state.walletName = matched.name;
+        provider = matched.provider;
+      }
+    }
+    if (stale()) return;
+    if (!state.previewMode && (!provider || typeof provider.request !== 'function')) {
+      state.bindStep = 'idle';
+      state.walletError = `Could not find ${walletName || 'your EVM wallet'}. Choose a wallet below to connect and sign.`;
+      state.evmShortcut = null;
+      await connectBaseWallet();
+      return;
+    }
 
     if (state.previewMode) {
       await new Promise((r) => setTimeout(r, 700));
       if (stale()) return;
       state.bindTicket = null;
       state.bindStep = 'idle';
+      state.evmShortcut = null;
       applyBoundPayoutAddress(addr);
       render();
       return;
     }
 
     try {
+      if (shortcut) {
+        let accounts = [];
+        try {
+          accounts = await withWalletTimeout(
+            provider.request({ method: 'eth_requestAccounts' }),
+            { walletName, timeoutMs: WALLET_REQUEST_TIMEOUT_MS },
+          );
+        } catch (err) {
+          if (stale()) return;
+          if (err?.code === 'wallet_timeout') {
+            bindAttempt += 1;
+            state.bindStep = 'idle';
+            state.walletError = walletTimeoutMessage(walletName);
+            render();
+            return;
+          }
+          state.bindStep = 'idle';
+          state.walletError = err?.code === 4001 ? 'Wallet connection was cancelled.' : 'Your wallet did not connect. Unlock it and try again.';
+          render();
+          return;
+        }
+        if (stale()) return;
+        const activeAccount = Array.isArray(accounts) ? String(accounts[0] || '') : '';
+        if (!isValidEvmAddress(activeAccount) || activeAccount.toLowerCase() !== addr.toLowerCase()) {
+          state.bindStep = 'idle';
+          state.walletError = `Switch to ${shortAddr(addr)} in ${walletName || 'your wallet'}, or use a different wallet.`;
+          render();
+          return;
+        }
+      }
       const chRes = await fetch(`${API_BASE}/auth/challenge`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1101,9 +1266,19 @@ export function mount(root, { toast }) {
       }
       let signature = '';
       try {
-        signature = await window.ethereum.request({ method: 'personal_sign', params: [ch.message, addr] });
+        signature = await withWalletTimeout(
+          provider.request({ method: 'personal_sign', params: [ch.message, addr] }),
+          { walletName, timeoutMs: WALLET_REQUEST_TIMEOUT_MS },
+        );
       } catch (err) {
         if (stale()) return;
+        if (err?.code === 'wallet_timeout') {
+          bindAttempt += 1;
+          state.bindStep = 'idle';
+          state.walletError = walletTimeoutMessage(walletName);
+          render();
+          return;
+        }
         setBindError(err?.code === 4001 ? 'wallet_signature_rejected' : 'wallet_sign_failed');
         render();
         return;
@@ -1129,6 +1304,7 @@ export function mount(root, { toast }) {
       clearBindTicket();
       state.bindTicket = null;
       state.bindStep = 'idle';
+      state.evmShortcut = null;
       applyBoundPayoutAddress(data.payout_address || addr);
       trackEvent('payout_wallet_bound');
       toast?.('Payout wallet locked to your seller account.');
@@ -1208,20 +1384,20 @@ export function mount(root, { toast }) {
 
   function openSellerSignIn(from) {
     signInReturnFocus = from || 'signin';
-    Object.assign(state, { showSignIn: true, signInStep: 'idle', signInError: '' });
+    Object.assign(state, { showSignIn: true, signInStep: 'idle', signInError: '', signInErrorMessage: '', showSignInWalletPicker: false });
     trackEvent('earn_signin_open');
     render();
   }
 
   function closeSellerSignIn() {
     signInAttempt += 1;
-    Object.assign(state, { showSignIn: false, signInStep: 'idle', signInError: '' });
+    Object.assign(state, { showSignIn: false, signInStep: 'idle', signInError: '', signInErrorMessage: '', showSignInWalletPicker: false });
     render();
     root.querySelector(`[data-action="${signInReturnFocus}"]`)?.focus();
   }
 
-  function failSignIn(code) {
-    Object.assign(state, { signInStep: 'idle', signInError: code });
+  function failSignIn(code, customMessage = '') {
+    Object.assign(state, { signInStep: 'idle', signInError: code, signInErrorMessage: customMessage });
     trackEvent('earn_signin_failed', { reason: code });
     render();
   }
@@ -1229,11 +1405,11 @@ export function mount(root, { toast }) {
   // Wallet, Malibu's challenge, a personal_sign (no gas, no transaction),
   // then POST /v1/seller/auth/keys mints an ml_seller_ key and locks this
   // wallet as the payout wallet, so step 4 is already done.
-  async function walletSignIn() {
+  async function walletSignIn(chosenWalletId = '') {
     if (state.signInStep !== 'idle') return;
     const my = ++signInAttempt;
     const stale = () => destroyed || my !== signInAttempt || !state.showSignIn;
-    Object.assign(state, { signInStep: 'connecting', signInError: '' });
+    Object.assign(state, { signInStep: 'connecting', signInError: '', signInErrorMessage: '' });
     render();
 
     if (state.previewMode) {
@@ -1250,13 +1426,38 @@ export function mount(root, { toast }) {
       return;
     }
 
-    if (!window.ethereum) { failSignIn('wallet_not_found'); return; }
+    const evmWallets = await discoverEvmWallets();
+    if (stale()) return;
+    signInEvmWallets = evmWallets;
+    if (evmWallets.length === 0) { failSignIn('wallet_not_found'); return; }
+    if (!chosenWalletId && evmWallets.length > 1) {
+      Object.assign(state, { signInStep: 'idle', showSignInWalletPicker: true });
+      render();
+      return;
+    }
+    const chosen = chosenWalletId ? evmWallets.find((w) => w.id === chosenWalletId) : evmWallets[0];
+    if (!chosen || !chosen.provider) {
+      state.showSignInWalletPicker = false;
+      failSignIn('wallet_not_found');
+      return;
+    }
+    state.showSignInWalletPicker = false;
     let addr = '';
     try {
-      const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+      const accounts = await withWalletTimeout(
+        chosen.provider.request({ method: 'eth_requestAccounts' }),
+        { walletName: chosen.name, timeoutMs: WALLET_REQUEST_TIMEOUT_MS },
+      );
       addr = accounts?.[0];
     } catch (err) {
-      if (!stale()) failSignIn(err?.code === 4001 ? 'wallet_connect_rejected' : 'wallet_connect_failed');
+      if (!stale()) {
+        if (err?.code === 'wallet_timeout') {
+          signInAttempt += 1;
+          failSignIn('wallet_timeout', walletTimeoutMessage(chosen.name));
+        } else {
+          failSignIn(err?.code === 4001 ? 'wallet_connect_rejected' : 'wallet_connect_failed');
+        }
+      }
       return;
     }
     if (stale()) return;
@@ -1282,9 +1483,19 @@ export function mount(root, { toast }) {
       if (!challengeMatches(ch?.message, addr, ch?.nonce)) { failSignIn('challenge_mismatch'); return; }
       let signature = '';
       try {
-        signature = await window.ethereum.request({ method: 'personal_sign', params: [ch.message, addr] });
+        signature = await withWalletTimeout(
+          chosen.provider.request({ method: 'personal_sign', params: [ch.message, addr] }),
+          { walletName: chosen.name, timeoutMs: WALLET_REQUEST_TIMEOUT_MS },
+        );
       } catch (err) {
-        if (!stale()) failSignIn(err?.code === 4001 ? 'wallet_signature_rejected' : 'wallet_sign_failed');
+        if (!stale()) {
+          if (err?.code === 'wallet_timeout') {
+            signInAttempt += 1;
+            failSignIn('wallet_timeout', walletTimeoutMessage(chosen.name));
+          } else {
+            failSignIn(err?.code === 4001 ? 'wallet_signature_rejected' : 'wallet_sign_failed');
+          }
+        }
         return;
       }
       if (stale()) return;
@@ -1308,7 +1519,7 @@ export function mount(root, { toast }) {
       const rec = saveSellerSession(minted);
       if (!rec) { failSignIn('seller_session_storage_blocked'); return; }
       sellerSession = rec;
-      finishSignIn(rec.wallet, rec.payoutBound);
+      finishSignIn(rec.wallet, rec.payoutBound, chosen.name);
       await loadExistingOffers();
       if (!destroyed) render();
     } catch {
@@ -1321,8 +1532,11 @@ export function mount(root, { toast }) {
     sessionGen += 1;
     clearTimeout(autoJumpTimeout);
     ephemeralKey = '';
+    setSelectedEvmProvider(null);
     Object.assign(state, {
-      payoutAddress: '', payoutLocked: false, offers: [], paidCount: null, healthLog: [],
+      payoutAddress: '', payoutLocked: false, walletAddress: '', walletId: '', walletName: '',
+      showWalletPicker: false, pickerLoading: false, evmShortcut: null, walletPickerDismissedShortcut: false,
+      offers: [], paidCount: null, healthLog: [],
       earnings: { available_usdc: 0, paid_usdc: 0, total_earned_usdc: null, recent_requests: 0, today_earned_usd: 0, today_cap_usd: 25, today_cap_unlimited: false, feed: [] },
       payouts: { available_usdc: 0, in_flight_usdc: 0, paid_usdc: 0, history: [] },
       discoverState: 'idle', discoveredModels: [], selectedModels: new Set(), liveCheckState: 'idle',
@@ -1330,9 +1544,9 @@ export function mount(root, { toast }) {
     });
   }
 
-  function finishSignIn(wallet, payoutBound) {
+  function finishSignIn(wallet, payoutBound, walletName = '') {
     resetIdentity();
-    Object.assign(state, { showSignIn: false, signInStep: 'idle', signInError: '', signedIn: true });
+    Object.assign(state, { showSignIn: false, signInStep: 'idle', signInError: '', signInErrorMessage: '', signedIn: true, walletName });
     setAuthError('', '');
     startTimer();
     markStepDone(1);
@@ -1485,23 +1699,23 @@ export function mount(root, { toast }) {
     );
   }
 
-  // Before sign-in: which keys qualify and how payouts work.
+  // Before sign-in: marketing-style summary without provider names or percentages.
   function renderStep1() {
-    const names = providerNamesLine(state.providers);
     return `
       <h1 class="earn-h1">Turn unused API credits and quotas into USDC.</h1>
       <p class="earn-body">Connect a key from a supported provider, set your price and daily cap, and get paid in USDC on Base for every buyer request your key serves.</p>
-      <p class="earn-help earn-resale-note">You're responsible for making sure your provider's terms allow resale before you list a key. <a href="${SELLER_TERMS_URL}" style="color:var(--e-w);">Read the seller terms</a></p>
       ${state.marketNotOpen ? marketNotice() : (!state.selfServe ? inviteOnlyNotice() : '')}
       ${state.marketNotOpen ? '' : `
-        <dl class="earn-facts">
-          <div><dt>Supported providers</dt><dd>${names ? esc(names) : (state.providersLoaded ? 'The provider list did not load. Sign in to see it.' : 'Loading…')}</dd></div>
-          <div><dt>How you are paid</dt><dd>${esc(payoutMathLine(state.previewMode && !state.market?.min_multiplier && !state.market?.seller_terms_version ? PREVIEW_MARKET : state.market, minWithdrawUSDC(state.payouts)))}</dd></div>
-        </dl>`}
+        <ul class="earn-points">
+          <li><strong>Bring your key.</strong> Works with keys from leading AI labs and gateways. We check yours when you add it.</li>
+          <li><strong>You set the price.</strong> Pick your discount. The bigger the discount, the sooner your key gets traffic.</li>
+          <li><strong>Get paid in USDC.</strong> Withdraw from $1.</li>
+        </ul>`}
+      <p class="earn-resale-foot">Only list keys your provider's terms allow you to resell. <a href="${SELLER_TERMS_URL}">Seller terms</a></p>
       ${renderErrorBox(state.authErrorCode, state.authErrorMessage)}
       ${state.signedIn
-        ? '<div class="earn-actions"><button type="button" class="earn-btn" data-action="to-step-2">Continue</button></div>'
-        : `<div class="earn-actions"><button type="button" class="earn-btn" data-action="signin">Sign in to sell</button></div>
+        ? '<div class="earn-actions"><button type="button" class="earn-btn" data-action="to-step-2">Start earning</button></div>'
+        : `<div class="earn-actions"><button type="button" class="earn-btn" data-action="signin">Start earning</button></div>
       <p class="earn-help">Use the Base wallet that receives your payouts, or GitHub.</p>`}`;
   }
 
@@ -1655,11 +1869,14 @@ export function mount(root, { toast }) {
 
     return `
       <h2 class="earn-h2">Set your price</h2>
-      <p class="earn-body">Buyers pay Malibu's list price. You choose a discount off it and are paid the rest, in USDC. When several sellers offer a model, the deepest discount is tried first.</p>
+      <p class="earn-body">Buyers pay Malibu's list price. You choose a discount off it and are paid the rest, in USDC.</p>
       <div class="earn-field">
         <label class="earn-label" for="earn-discount">Discount off list price</label>
-        <span class="earn-pct"><input id="earn-discount" type="number" inputmode="numeric" min="${b.min}" max="${b.max}" step="1" class="earn-input earn-mono" data-input="discount" value="${def}" aria-describedby="earn-discount-help" /><span aria-hidden="true">%</span></span>
-        <p class="earn-help" id="earn-discount-help">A whole number from ${b.min}% to ${b.max}%, used for every model unless you change it in the table. Malibu keeps at least 5%, so a 5% discount pays you 95% of list.</p>
+        <div class="earn-discount-row">
+          <span class="earn-pct"><input id="earn-discount" type="number" inputmode="numeric" min="${b.min}" max="${b.max}" step="1" class="earn-input earn-mono" data-input="discount" value="${def}" aria-describedby="earn-discount-hint earn-discount-help" /><span aria-hidden="true">%</span></span>
+          <p class="earn-discount-hint" id="earn-discount-hint">A bigger discount puts your key first in line, as long as it's healthy and under its daily cap.</p>
+        </div>
+        <p class="earn-help" id="earn-discount-help">A whole number from ${b.min}% to ${b.max}%, used for every model unless you change it in the table. A ${b.min}% discount pays you ${100 - b.min}% of list.</p>
       </div>
       <div class="earn-table-wrap">
         <table class="earn-table earn-price-table">
@@ -1706,7 +1923,7 @@ export function mount(root, { toast }) {
       return `
         <h2 class="earn-h2">Payout wallet</h2>
         <div class="earn-row" style="margin-bottom:14px;">
-          <span class="earn-chip earn-mono">${esc(shortAddr(state.payoutAddress))}</span>
+          <span class="earn-chip earn-mono">${esc(formatWalletChipLabel({ walletName: state.walletName, address: state.payoutAddress, locked: true }))}</span>
           <span style="font-size:14px;color:var(--e-w82);">Locked. Payouts go here.</span>
         </div>
         <p class="earn-help">This wallet is bound to your seller account and cannot be changed here. Every offer pays out to it, in USDC on Base.</p>
@@ -1726,11 +1943,25 @@ export function mount(root, { toast }) {
     const ticket = state.bindTicket;
     const mins = ticketMinutesLeft(ticket);
     const wallet = isValidEvmAddress(state.walletAddress) ? state.walletAddress : '';
+    const shortcut = !wallet && !state.showWalletPicker && state.evmShortcut && isValidEvmAddress(state.evmShortcut.address) ? state.evmShortcut : null;
     const canSign = Boolean(ticket) && Boolean(wallet) && !busy;
+    const canSignShortcut = Boolean(ticket) && Boolean(shortcut) && !busy;
     const signLabel = { signing: 'Check your wallet…', binding: 'Locking wallet…' }[state.bindStep] || 'Sign and lock wallet';
     const errCode = state.bindErrorCode;
     const signinErr = errCode && bindFailureAction(errCode) === 'signin';
     const sameTabOffer = errCode === 'popup_blocked' || errCode === 'seller_bind_signin_timeout';
+    const renderWalletPicker = () => `
+      <div class="earn-wallet-picker" data-wallet-picker role="region" aria-label="Choose an EVM wallet">
+        <div class="earn-wallet-picker-head">
+          <strong>Choose an EVM wallet for Base payouts</strong>
+          <button type="button" class="earn-btn-ghost" style="min-height:32px;padding:0 12px;font-size:12px;" data-action="close-wallet-picker">Cancel</button>
+        </div>
+        ${state.pickerLoading
+          ? '<p class="earn-help" style="margin:0;">Checking installed EVM wallets…</p>'
+          : `<ul class="earn-wallet-list">
+              ${detectedEvmWallets.map((w) => `<li><button type="button" class="earn-wallet-opt" data-pick-wallet="${esc(w.id)}"><span>${esc(w.name)}</span><span class="earn-wallet-badge">EVM</span></button></li>`).join('')}
+            </ul>`}
+      </div>`;
     return `
       <h2 class="earn-h2">Payout wallet</h2>
       <p class="earn-body">Malibu pays you in USDC on Base (chain 8453). Your first payout wallet is locked to your seller account, so two quick checks make sure it is really you.</p>
@@ -1753,21 +1984,33 @@ export function mount(root, { toast }) {
         </li>
         <li class="earn-bind-step${ticket ? '' : ' is-waiting'}">
           <span class="earn-step-dot" aria-hidden="true">2</span>
-          <div>
+          <div style="min-width:0;flex:1;">
             <strong>Sign with your wallet</strong>
             <p class="earn-help" style="margin:4px 0 0;">Your wallet signs a message that proves you own the address. It costs no gas and moves no funds.</p>
-            <div class="earn-row" style="margin-top:10px;">
-              ${wallet
-                ? `<span class="earn-chip earn-mono">${esc(shortAddr(wallet))}</span>
-                   <button type="button" class="earn-btn" data-action="sign-bind" aria-disabled="${!canSign}">${signLabel}</button>
-                   ${state.bindStep === 'signing'
-                     ? '<button type="button" class="earn-btn-ghost" data-action="cancel-bind">Cancel</button>'
-                     : `<button type="button" class="earn-btn-ghost" data-action="different-wallet" ${busy ? 'aria-disabled="true"' : ''}>Use a different wallet</button>`}`
-                : `<button type="button" class="earn-btn${ticket ? '' : '-ghost'}" data-action="connect-wallet" ${busy ? 'aria-disabled="true"' : ''}>${state.bindStep === 'connecting' ? 'Connecting…' : 'Connect wallet'}</button>
-                   ${state.bindStep === 'connecting' ? '<button type="button" class="earn-btn-ghost" data-action="cancel-bind">Cancel</button>' : ''}`}
-            </div>
-            ${wallet ? `<p class="earn-help" style="margin:8px 0 0;">Payouts will go to <span class="earn-mono" style="word-break:break-all;">${esc(wallet)}</span>. Once locked, it cannot be changed here.</p>` : ''}
-            ${wallet && !ticket ? '<p class="earn-reason" style="margin-top:8px;">Confirm on GitHub first, then sign.</p>' : ''}
+            ${shortcut
+              ? `<div class="earn-shortcut-card" data-evm-shortcut>
+                  <p class="earn-shortcut-title">Get paid to this wallet: <span class="earn-mono">${esc(shortcut.walletName)} · ${esc(shortAddr(shortcut.address))}</span></p>
+                  <div class="earn-row">
+                    <button type="button" class="earn-btn" data-action="sign-bind-shortcut" aria-disabled="${!canSignShortcut}">${signLabel}</button>
+                    ${state.bindStep === 'signing'
+                      ? '<button type="button" class="earn-btn-ghost" data-action="cancel-bind">Cancel</button>'
+                      : `<button type="button" class="earn-btn-ghost" data-action="different-wallet" ${busy ? 'aria-disabled="true"' : ''}>Use a different wallet</button>`}
+                  </div>
+                </div>
+                ${!ticket ? '<p class="earn-reason" style="margin-top:8px;">Confirm on GitHub first, then sign.</p>' : ''}`
+              : `<div class="earn-row" style="margin-top:10px;">
+                  ${wallet
+                    ? `<span class="earn-chip earn-mono">${esc(formatWalletChipLabel({ walletName: state.walletName, address: wallet, locked: false }))}</span>
+                       <button type="button" class="earn-btn" data-action="sign-bind" aria-disabled="${!canSign}">${signLabel}</button>
+                       ${state.bindStep === 'signing'
+                         ? '<button type="button" class="earn-btn-ghost" data-action="cancel-bind">Cancel</button>'
+                         : `<button type="button" class="earn-btn-ghost" data-action="different-wallet" ${busy ? 'aria-disabled="true"' : ''}>Use a different wallet</button>`}`
+                    : `<button type="button" class="earn-btn${ticket ? '' : '-ghost'}" data-action="connect-wallet" ${busy ? 'aria-disabled="true"' : ''}>${state.bindStep === 'connecting' ? 'Connecting…' : 'Connect wallet'}</button>
+                       ${state.bindStep === 'connecting' ? '<button type="button" class="earn-btn-ghost" data-action="cancel-bind">Cancel</button>' : ''}`}
+                </div>
+                ${state.showWalletPicker ? renderWalletPicker() : ''}
+                ${wallet ? `<p class="earn-help" style="margin:8px 0 0;">Payouts will go to <span class="earn-mono" style="word-break:break-all;">${esc(wallet)}</span>. Once locked, it cannot be changed here.</p>` : ''}
+                ${wallet && !ticket ? '<p class="earn-reason" style="margin-top:8px;">Confirm on GitHub first, then sign.</p>' : ''}`}
           </div>
         </li>
       </ol>
@@ -2031,14 +2274,14 @@ export function mount(root, { toast }) {
           ${b('data-preview-notopen="invite"', 'Not open: invite-only')}
           ${b('data-preview-notopen="payouts"', 'Not open: payouts')}
           ${['live', 'backing_off', 'retired', 'paused'].map((m) => b(`data-preview-live="${m}"`, `Live: ${m.replace('_', ' ')}`)).join('')}
-          ${['signin', 'signed', 'locked', 'expired', 'conflict', 'rejected'].map((m) => b(`data-preview-bind="${m}"`, `Step 4: ${m}`)).join('')}
+          ${['signin', 'picker', 'shortcut', 'signed', 'timeout', 'locked', 'expired', 'conflict', 'rejected'].map((m) => b(`data-preview-bind="${m}"`, `Step 4: ${m}`)).join('')}
           ${b('data-preview-req="1"', '+ Paid request')}
           ${b('data-preview-busy="1"', 'Live: 50+ requests, no cap')}
           ${b('data-preview-signin="modal"', 'Sign-in dialog')}
           ${b('data-preview-signin="error"', 'Sign-in: wallet error')}
           ${b('data-preview-signin="wallet"', 'Signed in: wallet')}
           ${['partner', 'new', 'established', 'trusted', 'frozen', 'voided'].map((m) => b(`data-preview-account="${m}"`, `Account: ${m}`)).join('')}
-          ${b('data-preview-gateway="v048"', 'Gateway: 5-80%')}${b('data-preview-gateway="legacy"', 'Gateway: older, 5-50%')}
+          ${b('data-preview-gateway="v049"', 'Gateway: 30-95%')}${b('data-preview-gateway="legacy"', 'Gateway: older, 5-50%')}
           ${b('data-preview-celebrate="1"', 'Replay celebration')}
         </div>
       </div>`;
@@ -2050,7 +2293,6 @@ export function mount(root, { toast }) {
     if (!state.showSignIn) return '';
     const busy = state.signInStep !== 'idle';
     const walletLabel = { connecting: 'Open your wallet…', signing: 'Sign the message in your wallet…', minting: 'Signing you in…' }[state.signInStep] || 'Sign in with wallet';
-    const noWallet = !state.previewMode && !window.ethereum;
     // A wallet and a GitHub sign-in are two seller accounts; a GitHub seller
     // re-signing in stays on GitHub rather than landing in an empty one.
     const githubOnly = authMode() === 'key' && !state.previewMode;
@@ -2065,16 +2307,24 @@ export function mount(root, { toast }) {
           ${githubOnly ? '' : `<div class="earn-signin-option">
             <button type="button" class="earn-btn" data-action="signin-wallet" ${busy ? 'aria-disabled="true"' : ''}>${walletLabel}</button>
             ${busy ? '<button type="button" class="earn-btn-ghost" data-action="signin-cancel">Cancel</button>' : ''}
-            <p class="earn-help" aria-live="polite">${noWallet
-              ? 'No browser wallet found on this page. Use a browser with Coinbase Wallet or MetaMask, or sign in with GitHub.'
-              : 'Your wallet signs one message to prove you own it. No gas, no transaction. This wallet becomes your payout wallet on Base.'}</p>
+            ${state.showSignInWalletPicker ? `
+              <div class="earn-wallet-picker" role="region" aria-label="Choose an EVM wallet">
+                <div class="earn-wallet-picker-head">
+                  <strong>Choose an EVM wallet</strong>
+                  <button type="button" class="earn-btn-ghost" style="min-height:32px;padding:0 12px;font-size:12px;" data-action="close-signin-picker">Cancel</button>
+                </div>
+                <ul class="earn-wallet-list">
+                  ${signInEvmWallets.map((w) => `<li><button type="button" class="earn-wallet-opt" data-signin-pick-wallet="${esc(w.id)}"><span>${esc(w.name)}</span><span class="earn-wallet-badge">EVM</span></button></li>`).join('')}
+                </ul>
+              </div>` : ''}
+            <p class="earn-help" aria-live="polite">Your wallet signs one message to prove you own it. No gas, no transaction. This wallet becomes your payout wallet on Base.</p>
           </div>
           <div class="earn-signin-or" aria-hidden="true"><span>or</span></div>`}
           <div class="earn-signin-option">
             <button type="button" class="earn-btn-ghost" data-action="signin-github" ${busy ? 'aria-disabled="true"' : ''}>Sign in with GitHub</button>
             <p class="earn-help">Uses your Malibu Console account. You lock a payout wallet in step 4.</p>
           </div>
-          ${err ? renderErrorBox(err, errorMessage(err)) : ''}
+          ${err ? renderErrorBox(err, state.signInErrorMessage || errorMessage(err)) : ''}
           <details class="earn-cli">
             <summary>CLI or agent: get a seller key with a wallet</summary>
             <p class="earn-help">No browser needed. Ask for a challenge, sign its <span class="earn-mono">message</span> with <span class="earn-mono">personal_sign</span> (EIP-191), then trade the signature for an <span class="earn-mono">ml_seller_</span> key:</p>
@@ -2264,7 +2514,8 @@ POST https://api.malibu.tech/v1/seller/auth/keys
     if (gw) {
       state.market = gw.dataset.previewGateway === 'legacy'
         ? { buyback_factor: 0.9, min_multiplier: 0.5, max_multiplier: 0.95 }
-        : { ...PREVIEW_MARKET, min_multiplier: 0.2, max_multiplier: 0.95 };
+        // 30-95% discount corresponds to 0.70 down to 0.05 seller share.
+        : { ...PREVIEW_MARKET, min_multiplier: 0.05, max_multiplier: 0.7 };
       render();
       return true;
     }
@@ -2334,20 +2585,35 @@ POST https://api.malibu.tech/v1/seller/auth/keys
     const bind = e.target.closest('[data-preview-bind]');
     if (bind) {
       const mode = bind.dataset.previewBind;
-      Object.assign(state, { previewMode: true, step: 4, bindStep: 'idle', bindErrorCode: '', walletError: '', liveCheckErrorCode: '' });
+      Object.assign(state, {
+        previewMode: true, step: 4, bindStep: 'idle', bindErrorCode: '', walletError: '', liveCheckErrorCode: '',
+        showWalletPicker: false, pickerLoading: false, evmShortcut: null, walletPickerDismissedShortcut: false,
+      });
       if (state.discoveredModels.length === 0) {
         state.discoveredModels = (currentProvider().supported_models || []).map((m) => ({ model_id: m.model_id, check: { ok: true, latency_ms: 230 } }));
         state.selectedModels = pricedSelection(state.discoveredModels);
       }
       for (let i = 1; i < 4; i++) markStepDone(i);
-      Object.assign(state, { bindTicket: null, walletAddress: '', payoutLocked: false, payoutAddress: '' });
-      if (mode === 'signed' || mode === 'rejected') {
+      Object.assign(state, { bindTicket: null, walletAddress: '', walletId: '', walletName: '', payoutLocked: false, payoutAddress: '' });
+      if (mode === 'picker') {
+        state.bindTicket = previewTicket();
+        detectedEvmWallets = PREVIEW_EVM_WALLETS.map((w) => ({ ...w, provider: { request: async () => [PREVIEW_ADDR] } }));
+        state.showWalletPicker = true;
+      }
+      if (mode === 'shortcut') {
+        state.bindTicket = previewTicket();
+        state.evmShortcut = { address: PREVIEW_ADDR, walletId: 'phantom-evm', walletName: 'Phantom EVM' };
+      }
+      if (mode === 'signed' || mode === 'rejected' || mode === 'timeout') {
         state.bindTicket = previewTicket();
         state.walletAddress = PREVIEW_ADDR;
+        state.walletId = 'phantom-evm';
+        state.walletName = 'Phantom EVM';
       }
+      if (mode === 'timeout') state.walletError = walletTimeoutMessage('Phantom EVM');
       if (mode === 'rejected') state.bindErrorCode = 'wallet_signature_rejected';
-      if (mode === 'expired') { state.walletAddress = PREVIEW_ADDR; state.bindErrorCode = 'seller_fresh_signin_required'; }
-      if (mode === 'locked' || mode === 'conflict') { state.payoutAddress = PREVIEW_ADDR; state.payoutLocked = true; }
+      if (mode === 'expired') { state.walletAddress = PREVIEW_ADDR; state.walletName = 'Phantom EVM'; state.bindErrorCode = 'seller_fresh_signin_required'; }
+      if (mode === 'locked' || mode === 'conflict') { state.payoutAddress = PREVIEW_ADDR; state.walletName = 'Phantom EVM'; state.payoutLocked = true; }
       if (mode === 'conflict') state.bindErrorCode = 'payout_wallet_locked';
       render();
       return true;
@@ -2482,6 +2748,17 @@ POST https://api.malibu.tech/v1/seller/auth/keys
     if (e.target.matches('[data-modal-backdrop]')) { Object.assign(state, { showRemoveModal: false, removeTargetId: '' }); render(); return; }
     if (e.target.matches('[data-signin-backdrop]')) { closeSellerSignIn(); return; }
 
+    const pickWallet = e.target.closest('[data-pick-wallet]');
+    if (pickWallet) {
+      if (!state.payoutLocked && state.bindStep === 'idle') await connectSelectedEvmWallet(pickWallet.dataset.pickWallet);
+      return;
+    }
+    const signInPickWallet = e.target.closest('[data-signin-pick-wallet]');
+    if (signInPickWallet) {
+      if (state.signInStep === 'idle') await walletSignIn(signInPickWallet.dataset.signinPickWallet);
+      return;
+    }
+
     const actionEl = e.target.closest('[data-action]');
     if (!actionEl || actionEl.getAttribute('aria-disabled') === 'true') return;
     const action = actionEl.dataset.action;
@@ -2490,9 +2767,12 @@ POST https://api.malibu.tech/v1/seller/auth/keys
       openSellerSignIn(action);
     } else if (action === 'signin-close') {
       closeSellerSignIn();
+    } else if (action === 'close-signin-picker') {
+      state.showSignInWalletPicker = false;
+      render();
     } else if (action === 'signin-cancel') {
       signInAttempt += 1;
-      Object.assign(state, { signInStep: 'idle' });
+      Object.assign(state, { signInStep: 'idle', showSignInWalletPicker: false });
       render();
     } else if (action === 'signin-wallet') {
       await walletSignIn();
@@ -2548,22 +2828,35 @@ POST https://api.malibu.tech/v1/seller/auth/keys
       state.step = 4;
       state.bindTicket = currentBindTicket();
       render();
+      void syncStep4Wallets();
     } else if (action === 'bind-signin') {
       if (!state.payoutLocked && state.bindStep === 'idle') startFreshSignIn();
     } else if (action === 'bind-signin-sametab') {
       if (!state.payoutLocked && state.bindStep === 'idle') startSameTabSignIn();
     } else if (action === 'cancel-bind') {
       cancelBindStep();
+    } else if (action === 'close-wallet-picker') {
+      discoveryAttempt += 1;
+      state.showWalletPicker = false;
+      state.pickerLoading = false;
+      if (!state.walletAddress) {
+        state.walletPickerDismissedShortcut = false;
+        void syncStep4Wallets();
+      }
+      render();
     } else if (action === 'different-wallet') {
-      if (!state.payoutLocked && state.bindStep === 'idle') useDifferentWallet();
+      if (!state.payoutLocked && state.bindStep === 'idle') await useDifferentWallet();
     } else if (action === 'connect-wallet') {
       if (!state.payoutLocked && state.bindStep === 'idle') await connectBaseWallet();
     } else if (action === 'sign-bind') {
       if (!state.payoutLocked && state.bindStep === 'idle') await signAndBindWallet();
+    } else if (action === 'sign-bind-shortcut') {
+      if (!state.payoutLocked && state.bindStep === 'idle') await signAndBindWallet({ useShortcut: true });
     } else if (action === 'back-to-payout') {
       state.step = 4;
       state.bindTicket = currentBindTicket();
       render();
+      void syncStep4Wallets();
     } else if (action === 'go-live') {
       // Only a bound (signed and locked) wallet can go live.
       if (!state.payoutLocked || !isValidEvmAddress(state.payoutAddress)) return;
@@ -2790,7 +3083,7 @@ POST https://api.malibu.tech/v1/seller/auth/keys
     ephemeralKey = '';
     try { bindChannel?.close(); } catch { /* noop */ }
     stopSignInTimer();
-    try { window.ethereum?.removeListener?.('accountsChanged', onAccountsChanged); } catch { /* noop */ }
+    setSelectedEvmProvider(null);
     clearInterval(timerInterval);
     clearInterval(pollInterval);
     clearTimeout(autoJumpTimeout);
