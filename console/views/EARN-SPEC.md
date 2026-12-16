@@ -1,7 +1,7 @@
 # Console Earn View Specification
 
 **Status:** Canonical UI and client-contract spec for `/console/?view=earn` (source-only; not copied into `dist/` by Vite)
-**Reconciled to:** `console/views/earn.js`, `console/views/earn-helpers.mjs`, `console/seller-session.mjs`, `console/seller-bind.mjs`, and `SPEC-056` v0.4.17.
+**Reconciled to:** `console/views/earn.js`, `console/views/earn-helpers.mjs`, `console/seller-session.mjs`, `console/seller-bind.mjs`, and `SPEC-056` v0.4.19.
 
 This document specifies the Console Earn view's auth lifecycle, step state machine, Gateway contract, error-code parity, UI/security invariants, and test coverage. Normative backend rules live in `SPEC-056` and `SPEC-005` Appendix H.
 
@@ -18,9 +18,9 @@ This document specifies the Console Earn view's auth lifecycle, step state machi
 - **Sign out and key revocation:**
   - Clicking **Sign out** calls `revokeSellerKey(key)` -> `DELETE /v1/seller/auth/keys/current` with `Authorization: Bearer <ml_seller_key>` and `keepalive: true` (best effort; 404 on older Gateways and 401 on expired/revoked keys are ignored), clears `malibu.earn.seller_session` and the onboarding timer, bumps `sessionGen`, wipes in-memory `ephemeralKey` and account state, and returns to Step 1 (or falls back to an active GitHub Console key if one is present).
   - Any `401 invalid_seller_key` response ends the wallet seller session immediately.
-- **GitHub OAuth and fresh `seller_bind` ticket:**
-  - GitHub remains an optional sign-in path using the Console bearer key (`authMode() === 'key'`).
-  - First-time payout-wallet binding for a GitHub seller requires a fresh GitHub OAuth ticket (`GET /auth/github/start?action=seller_bind&return_to=...`) opened in a popup (`malibu-seller-bind`) so the in-memory provider key survives. `/console/auth/callback.html` reads `#seller_bind=<ticket>` from the URL fragment, strips the URL via `history.replaceState`, and posts the result over same-origin `BroadcastChannel('malibu-seller-bind')`. The Earn tab accepts only messages matching its generated `pendingBindState`, stores the ticket in `sessionStorage` (`malibu.earn.seller_bind`, 9.5 min local TTL vs 10 min server TTL), and sends it once in `X-Malibu-Seller-Bind-Ticket` alongside the SIWE signature on `POST /v1/seller/payout-wallet`.
+- **GitHub and Google OAuth with fresh `seller_bind` ticket (`SPEC-056` v0.4.19):**
+  - Both Google OAuth (verified email) and GitHub OAuth are supported Console sign-in paths using the Console bearer key (`authMode() === 'key'`).
+  - First-time payout-wallet binding for a Google or GitHub Console seller requires a fresh OAuth ticket (`GET /auth/google/start?action=seller_bind&return_to=...` or `GET /auth/github/start?action=seller_bind&return_to=...`) opened in a popup (`malibu-seller-bind`) so the in-memory provider key survives. `/console/auth/callback.html` reads `#seller_bind=<ticket>` from the URL fragment, strips the URL via `history.replaceState`, and posts the result over same-origin `BroadcastChannel('malibu-seller-bind')`. The Earn tab accepts only messages matching its generated `pendingBindState`, stores the ticket in `sessionStorage` (`malibu.earn.seller_bind`, 9.5 min local TTL vs 10 min server TTL), and sends it once in `X-Malibu-Seller-Bind-Ticket` alongside the SIWE signature on `POST /v1/seller/payout-wallet`.
   - If popups are blocked or time out (3 min), the user can continue in the same tab (`&sametab=1`), re-entering the provider key afterward.
   - A full-page Console GitHub sign-in (`action=mint`) may also return `#seller_bind=<ticket>` alongside `?handoff=`; `captureSignInTicket` strips the fragment immediately and saves the ticket only after handoff exchange succeeds.
 - **Separate-account rule:**

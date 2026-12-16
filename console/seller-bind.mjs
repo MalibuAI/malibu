@@ -37,12 +37,13 @@ export function isBindState(s) {
   return STATE_RE.test(String(s || ''));
 }
 
-export function sellerBindStartUrl(oauthOrigin, callbackUrl, state, { sameTab = false } = {}) {
+export function sellerBindStartUrl(oauthOrigin, callbackUrl, state, { sameTab = false, provider = 'github' } = {}) {
+  const prov = provider === 'google' ? 'google' : 'github';
   const params = new URLSearchParams({
     action: 'seller_bind',
     return_to: `${callbackUrl}?sellerbind=${encodeURIComponent(state)}${sameTab ? '&sametab=1' : ''}`,
   });
-  return `${oauthOrigin}/auth/github/start?${params}`;
+  return `${oauthOrigin}/auth/${prov}/start?${params}`;
 }
 
 // What the callback URL says, without side effects. The ticket is only ever
