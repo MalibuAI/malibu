@@ -24,9 +24,12 @@ import {
 } from '../seller-bind.mjs';
 import {
   MAX_ACTIVE_OFFERS,
-  MAX_COST_MULTIPLIER,
-  MIN_COST_MULTIPLIER,
   OFFER_STATUS,
+  buildOfferRequests,
+  clampDiscount,
+  discountBounds,
+  offerDiscountPercent,
+  sellerRatesAtDiscount,
   canWithdraw,
   dailyCapText,
   errorMessage,
@@ -44,13 +47,10 @@ import {
   buildModelAliasMap,
   parseRateCard,
   resolveModelRate,
-  payoutFactor,
   performOfferAction,
   readApiError,
   recentRequestsLabel,
   routableProviders,
-  sellerRates,
-  sharePctLabel,
   summarizeOffers,
 } from './earn-helpers.mjs';
 
@@ -71,6 +71,7 @@ const PREVIEW_PROVIDERS = [
 ];
 const PREVIEW_ADDR = '0x7a3e00000000000000000000000000000000c91f';
 const SUPPORT_EMAIL = 'team@malibu.tech';
+const SELLER_TERMS_URL = '/terms/#selling-api-keys';
 const LOCK_ICON = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><rect x="2" y="5.2" width="8" height="5.6" rx="1.3" stroke="currentColor" stroke-width="1.3"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
 
 function esc(s) {
@@ -295,6 +296,13 @@ function ensureStyles() {
 .earn-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .earn-row>.earn-input{flex:1;min-width:0}
 .earn-checkbox{display:flex;align-items:flex-start;gap:12px;font-size:14px;line-height:1.45;color:var(--e-w82);margin:20px 0 24px;cursor:pointer}
+.earn-acks{border:0;margin:20px 0 24px;padding:0;min-width:0}.earn-acks legend{padding:0;margin:0 0 10px;font-size:14px;font-weight:600;color:var(--e-w)}.earn-acks .earn-checkbox{margin:0 0 12px}.earn-acks .earn-help{margin:0}
+.earn-resale-note{border-left:2px solid var(--e-coral);padding:2px 0 2px 12px;margin:0 0 20px}
+.earn-acks a,.earn-resale-note a{text-decoration:underline;text-underline-offset:2px}
+.earn-pct{display:inline-flex;align-items:center;gap:6px}.earn-pct input{width:84px;text-align:right}.earn-pct-sm input{width:64px;min-height:36px;padding:0 8px;font-size:14px}
+.earn-price-table td:first-child{white-space:normal;overflow-wrap:anywhere;min-width:150px}.earn-price-table th{white-space:nowrap}
+.earn-offer-price{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:10px 0}
+@media (max-width:640px){.earn-table.earn-price-table thead{display:none}.earn-table.earn-price-table,.earn-table.earn-price-table tbody{display:block}.earn-table.earn-price-table tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;padding:14px 0;border-bottom:1px solid rgba(250,251,255,.08)}.earn-table.earn-price-table td{border:0;padding:0;min-width:0}.earn-table.earn-price-table td.num{text-align:right}.earn-table.earn-price-table td[data-label]{grid-column:1 / -1;display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:13px}.earn-table.earn-price-table td[data-label]::before{content:attr(data-label);color:var(--e-w72);font-family:'Hanken Grotesk',system-ui,sans-serif;font-size:12px;white-space:normal;text-align:left}.earn-table.earn-price-table td.earn-pct-cell{grid-column:2;grid-row:1}}
 .earn-checkbox input{width:20px;height:20px;margin-top:2px;accent-color:var(--e-coral);flex-shrink:0}
 .earn-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:24px}
 .earn-btn,.earn-btn-ghost{display:inline-flex;align-items:center;justify-content:center;border-radius:9999px;font-family:inherit;cursor:pointer;text-decoration:none;transition:background-color 150ms,transform 150ms var(--ease-out,ease-out)}
@@ -391,7 +399,7 @@ export function mount(root, { toast }) {
     liveInText: '',
     providers: localPreviewAvailable ? previewProviders : [],
     providersLoaded: false,
-    market: {}, // buyback_factor, min_multiplier, max_multiplier from /providers
+    market: {}, // pricing bounds and seller_terms_version from /providers
     showSignIn: false, // the seller sign-in dialog
     signInStep: 'idle', // idle | connecting | signing | minting
     signInError: '',
@@ -402,15 +410,16 @@ export function mount(root, { toast }) {
     region: 'us-east-1',
     project: '',
     showKey: false,
-    declarationChecked: false,
+    ackProviderTerms: false, // resale acknowledgements (SPEC-056 v0.4.8)
+    ackPersistsState: false,
     discoverState: 'idle', // idle | checking | accepted | rejected
     discoverErrorCode: '',
     discoverErrorMessage: '',
     keyLast4: '',
     discoveredModels: [],
     selectedModels: new Set(),
-    pricingMode: 'buyback', // buyback | cost_multiplier
-    sharePct: 85, // cost_multiplier: seller rate as % of the buyer price, 50..95
+    discountPct: null, // key default discount off list price; null = the advertised default
+    modelDiscounts: new Map(), // model id -> discount, only where it differs from the key default
     capDailyUSD: 25,
     rateCard: { version: '', updated: '', byModel: {} },
     rateCardState: 'loading', // loading | ready | failed
@@ -477,7 +486,12 @@ export function mount(root, { toast }) {
         const body = await res.json();
         const routable = routableProviders(body.providers);
         state.selfServe = body.self_serve !== false;
-        state.market = { buyback_factor: body.buyback_factor, min_multiplier: body.min_multiplier, max_multiplier: body.max_multiplier };
+        state.market = {
+          buyback_factor: body.buyback_factor, min_multiplier: body.min_multiplier, max_multiplier: body.max_multiplier,
+          min_discount_percent: body.min_discount_percent, max_discount_percent: body.max_discount_percent,
+          default_discount_percent: body.default_discount_percent, marketplace_fee_bps: body.marketplace_fee_bps,
+          seller_terms_version: body.seller_terms_version,
+        };
         if (routable.length > 0) {
           state.providers = routable;
           Object.assign(state, { marketNotOpen: false, authErrorCode: '', authErrorMessage: '' });
@@ -615,8 +629,39 @@ export function mount(root, { toast }) {
     return resolveModelRate(modelId, state.rateCard.byModel, state.modelAliases);
   }
 
+  // Preview hosts with no /providers answer price like a v0.4.8 Gateway
+  // with the full 5-80% range.
+  const PREVIEW_MARKET = { seller_terms_version: 'preview', min_discount_percent: 5, max_discount_percent: 80, default_discount_percent: 50 };
+
+  function pricingBounds() {
+    const live = state.market && (state.market.seller_terms_version || state.market.min_multiplier);
+    return discountBounds(state.previewMode && !live ? PREVIEW_MARKET : state.market);
+  }
+
+  function keyDiscount() {
+    const b = pricingBounds();
+    return clampDiscount(state.discountPct ?? b.def, b);
+  }
+
+  function modelDiscount(modelId) {
+    const def = keyDiscount();
+    return state.modelDiscounts.has(modelId) ? clampDiscount(state.modelDiscounts.get(modelId), pricingBounds(), def) : def;
+  }
+
   function modelRates(modelId) {
-    return sellerRates(rateFor(modelId), state.pricingMode, state.sharePct);
+    return sellerRatesAtDiscount(rateFor(modelId), modelDiscount(modelId));
+  }
+
+  function acksGiven() {
+    return state.ackProviderTerms && state.ackPersistsState;
+  }
+
+  function pricingSummary(models) {
+    const ds = models.map((m) => modelDiscount(m));
+    if (ds.length === 0) return `${keyDiscount()}% off list price`;
+    const lo = Math.min(...ds);
+    const hi = Math.max(...ds);
+    return lo === hi ? `${lo}% off list price` : `${lo}% to ${hi}% off list price, set per model`;
   }
 
   // A model the loaded rate card has no price for would pay the seller
@@ -634,10 +679,6 @@ export function mount(root, { toast }) {
 
   function dropUnpricedSelections() {
     for (const id of [...state.selectedModels]) if (!isPriced(id)) state.selectedModels.delete(id);
-  }
-
-  function currentFactor() {
-    return payoutFactor(state.pricingMode, state.sharePct);
   }
 
   function goLiveSucceeded(count) {
@@ -736,7 +777,7 @@ export function mount(root, { toast }) {
       }
       state.offers = models.map((m, i) => ({
         id: `off_preview_${i + 1}`, provider_id: state.selectedProviderId, model: m, key_last4: state.keyLast4 || '3f9a',
-        status: OFFER_STATUS.ACTIVE, healthy: true,
+        status: OFFER_STATUS.ACTIVE, healthy: true, discount_percent: modelDiscount(m),
       }));
       state.earnings.today_cap_usd = Number(state.capDailyUSD || 0);
       state.earnings.today_cap_unlimited = !(Number(state.capDailyUSD) > 0);
@@ -747,34 +788,52 @@ export function mount(root, { toast }) {
 
     const prov = currentProvider();
     const gen = sessionGen;
+    // One request on a v0.4.8 Gateway; one per distinct discount on an older
+    // one, which takes no per-model price and refuses the new fields.
+    const requests = buildOfferRequests({
+      bounds: pricingBounds(),
+      defaultDiscount: keyDiscount(),
+      modelDiscounts: new Map(models.map((m) => [m, modelDiscount(m)])),
+      models,
+      acks: { providerTerms: state.ackProviderTerms, persistsState: state.ackPersistsState },
+      base: {
+        provider_id: state.selectedProviderId,
+        api_key: ephemeralKey,
+        region: prov.requires_region ? state.region : undefined,
+        project: prov.requires_project ? state.project : undefined,
+        cap_daily_usd: Number(state.capDailyUSD || 0),
+        payout_address: state.payoutAddress,
+      },
+    });
+    if (requests.length === 0) {
+      Object.assign(state, { liveCheckState: 'failed', liveCheckErrorCode: 'seller_terms_ack_required', liveCheckError: errorMessage('seller_terms_ack_required') });
+      render();
+      return;
+    }
     try {
-      const res = await fetch(`${API_BASE}/offers/bulk`, {
-        method: 'POST',
-        headers: authHeaders(),
-        body: JSON.stringify({
-          provider_id: state.selectedProviderId,
-          api_key: ephemeralKey,
-          region: prov.requires_region ? state.region : undefined,
-          project: prov.requires_project ? state.project : undefined,
-          models,
-          pricing_mode: state.pricingMode,
-          cost_multiplier: state.pricingMode === 'cost_multiplier' ? currentFactor() : undefined,
-          cap_daily_usd: Number(state.capDailyUSD || 0),
-          payout_address: state.payoutAddress,
-        }),
-      });
-      let data = null;
-      try { data = await res.json(); } catch { /* non-JSON body */ }
-      // A reply for a session that has since ended never lands on the next one.
-      if (gen !== sessionGen || destroyed) return;
+      const created = [];
+      let failure = null;
+      for (const body of requests) {
+        const res = await fetch(`${API_BASE}/offers/bulk`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(body) });
+        let data = null;
+        try { data = await res.json(); } catch { /* non-JSON body */ }
+        // A reply for a session that has since ended never lands on the next one.
+        if (gen !== sessionGen || destroyed) return;
+        if (res.ok && data?.offers?.length > 0) {
+          created.push(...data.offers);
+          continue;
+        }
+        const fail = data?.failures?.[0];
+        failure = { code: fail?.code || data?.error?.code || 'provider_probe_failed', message: fail?.message || data?.error?.message };
+        break;
+      }
       // On failure the key stays in memory so Try again can resend it; it is
       // cleared on success, on Change key, and when the view unmounts.
-      if (!res.ok || !(data?.offers?.length > 0)) {
-        const fail = data?.failures?.[0];
-        const code = fail?.code || data?.error?.code || 'provider_probe_failed';
+      if (created.length === 0) {
+        const code = failure?.code || 'provider_probe_failed';
         state.liveCheckState = 'failed';
         state.liveCheckErrorCode = code;
-        state.liveCheckError = errorMessage(code, fail?.message || data?.error?.message, 'Offer verification failed.');
+        state.liveCheckError = errorMessage(code, failure?.message, 'Offer verification failed.');
         if (isAuthErrorCode(code)) setAuthError(code, state.liveCheckError);
         if (gen !== sessionGen) { render(); return; }
         if (code === 'payout_address_mismatch' || code === 'payout_wallet_locked') await reloadBoundPayoutAddress();
@@ -783,10 +842,10 @@ export function mount(root, { toast }) {
         render();
         return;
       }
-      state.offers = data.offers;
-      applyBoundPayoutAddress(data.offers[0]?.payout_address || state.payoutAddress);
-      state.liveCheckResults = data.offers.map((o) => ({ model: o.model, status: 'live', latency_ms: 0 }));
-      goLiveSucceeded(data.offers.length);
+      state.offers = created;
+      applyBoundPayoutAddress(created[0]?.payout_address || state.payoutAddress);
+      state.liveCheckResults = created.map((o) => ({ model: o.model, status: 'live', latency_ms: 0 }));
+      goLiveSucceeded(created.length);
     } catch {
       if (gen !== sessionGen || destroyed) return;
       Object.assign(state, { liveCheckState: 'failed', liveCheckErrorCode: 'network_error', liveCheckError: errorMessage('network_error') });
@@ -1402,11 +1461,12 @@ export function mount(root, { toast }) {
     return `
       <h1 class="earn-h1">Turn unused API credits and quotas into USDC.</h1>
       <p class="earn-body">Connect a key from a supported provider, set your price and daily cap, and get paid in USDC on Base for every buyer request your key serves.</p>
+      <p class="earn-help earn-resale-note">You're responsible for making sure your provider's terms allow resale before you list a key. <a href="${SELLER_TERMS_URL}" style="color:var(--e-w);">Read the seller terms</a></p>
       ${state.marketNotOpen ? marketNotice() : (!state.selfServe ? inviteOnlyNotice() : '')}
       ${state.marketNotOpen ? '' : `
         <dl class="earn-facts">
           <div><dt>Supported providers</dt><dd>${names ? esc(names) : (state.providersLoaded ? 'The provider list did not load. Sign in to see it.' : 'Loading…')}</dd></div>
-          <div><dt>How you are paid</dt><dd>${esc(payoutMathLine(state.market, minWithdrawUSDC(state.payouts)))}</dd></div>
+          <div><dt>How you are paid</dt><dd>${esc(payoutMathLine(state.previewMode && !state.market?.min_multiplier && !state.market?.seller_terms_version ? PREVIEW_MARKET : state.market, minWithdrawUSDC(state.payouts)))}</dd></div>
         </dl>`}
       ${renderErrorBox(state.authErrorCode, state.authErrorMessage)}
       ${state.signedIn
@@ -1445,7 +1505,7 @@ export function mount(root, { toast }) {
     }
 
     const group = (label, list) => (list.length ? `<optgroup label="${label}">${list.map((p) => `<option value="${esc(p.id)}" ${p.id === state.selectedProviderId ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</optgroup>` : '');
-    const blocked = locked || atOfferLimit || !state.declarationChecked;
+    const blocked = locked || atOfferLimit || !acksGiven();
     return `
       <h2 class="earn-h2">Add your key</h2>
       <p class="earn-body">Pick a lab or a surplus-quota source. Malibu sends one small check request per model, then stores your key encrypted (AES-256-GCM).</p>
@@ -1480,10 +1540,18 @@ export function mount(root, { toast }) {
           </div>
           <p class="earn-help">Use a dedicated key with a spend cap set at your provider.</p>
         </div>
-        <label class="earn-checkbox">
-          <input type="checkbox" data-input="declaration" ${state.declarationChecked ? 'checked' : ''} ${dis} />
-          <span>This key is mine to use, and I authorize Malibu to route requests through it within my configured limits.</span>
-        </label>
+        <fieldset class="earn-acks">
+          <legend>Before you list this key</legend>
+          <label class="earn-checkbox">
+            <input type="checkbox" data-input="ack-provider-terms" ${state.ackProviderTerms ? 'checked' : ''} ${dis} />
+            <span>My agreement with this provider lets me resell or share access to this key, and I authorize Malibu to route buyer requests through it within my limits. I alone am responsible for following the provider's terms. Malibu does not check provider terms and is not responsible if the provider restricts, suspends or closes my account.</span>
+          </label>
+          <label class="earn-checkbox">
+            <input type="checkbox" data-input="ack-persists-state" ${state.ackPersistsState ? 'checked' : ''} ${dis} />
+            <span>I accept that the provider may keep records of buyers' requests made with this key, on my account.</span>
+          </label>
+          <p class="earn-help"><a href="${SELLER_TERMS_URL}" style="color:var(--e-w);">Seller terms</a></p>
+        </fieldset>
         ${locked ? `
           <div class="earn-sub" aria-live="polite"><strong>Running a 1-request check per model…</strong>
             <div class="earn-mono" style="font-size:13px;color:var(--e-w72);">${(prov.supported_models || []).map((m) => `<div>Checking ${esc(m.model_id)}…</div>`).join('')}</div>
@@ -1491,7 +1559,7 @@ export function mount(root, { toast }) {
         ${state.discoverState === 'rejected' ? renderErrorBox(state.discoverErrorCode, state.discoverErrorMessage) : ''}
         <div class="earn-actions">
           <button type="submit" class="earn-btn" data-btn="discover" aria-disabled="${blocked}">Check key</button>
-          ${!state.declarationChecked ? '<span class="earn-reason" data-reason="declaration">Tick the authorization box to continue.</span>' : ''}
+          ${!acksGiven() ? '<span class="earn-reason" data-reason="acks">Tick both boxes to continue.</span>' : ''}
         </div>
       </form>`;
   }
@@ -1513,34 +1581,21 @@ export function mount(root, { toast }) {
     const outPrice = (id) => rateFor(id)?.buyerOutPerM ?? 0;
     const sorted = [...models].sort((a, b) => outPrice(b.model_id) - outPrice(a.model_id));
     const noneSelected = state.selectedModels.size === 0;
-    const minPct = Math.round(MIN_COST_MULTIPLIER * 100);
-    const maxPct = Math.round(MAX_COST_MULTIPLIER * 100);
-    const sharePct = Math.round(currentFactor() * 100);
-    const custom = state.pricingMode === 'cost_multiplier';
+    const b = pricingBounds();
+    const def = keyDiscount();
     const updated = formatDate(state.rateCard.updated);
 
     return `
-      <h2 class="earn-h2">Choose how your quota sells</h2>
-      <p class="earn-body">Every number below is the exact USDC you are paid per 1M tokens your key serves, taken from Malibu's live rate card.</p>
-      <div class="earn-mode-grid" role="radiogroup" aria-label="Pricing mode">
-        <button type="button" class="earn-mode-card ${custom ? '' : 'is-selected'}" data-pricing-mode="buyback" role="radio" aria-checked="${!custom}">
-          <strong>Fixed buyback</strong>
-          <span>Take the buyback rate in the table. It follows the live rate card, so there is nothing to reprice.</span>
-        </button>
-        <button type="button" class="earn-mode-card ${custom ? 'is-selected' : ''}" data-pricing-mode="cost_multiplier" role="radio" aria-checked="${custom}">
-          <strong>Custom discount</strong>
-          <span>Set your rate from ${minPct}% to ${maxPct}% of the buyer price. A lower rate makes your offer cheaper than other sellers of the same model.</span>
-        </button>
+      <h2 class="earn-h2">Set your price</h2>
+      <p class="earn-body">Buyers pay Malibu's list price. You choose a discount off it and are paid the rest, in USDC. When several sellers offer a model, the deepest discount is tried first.</p>
+      <div class="earn-field">
+        <label class="earn-label" for="earn-discount">Discount off list price</label>
+        <span class="earn-pct"><input id="earn-discount" type="number" inputmode="numeric" min="${b.min}" max="${b.max}" step="1" class="earn-input earn-mono" data-input="discount" value="${def}" aria-describedby="earn-discount-help" /><span aria-hidden="true">%</span></span>
+        <p class="earn-help" id="earn-discount-help">A whole number from ${b.min}% to ${b.max}%, used for every model unless you change it in the table. Malibu keeps at least 5%, so a 5% discount pays you 95% of list.</p>
       </div>
-      ${custom ? `
-        <div class="earn-field">
-          <label class="earn-label" for="earn-share">Your rate: <span class="earn-mono" data-share-label>${sharePct}%</span> of the buyer price</label>
-          <input id="earn-share" type="range" class="earn-range" min="${minPct}" max="${maxPct}" step="1" data-input="share-pct" value="${sharePct}" aria-valuetext="${sharePct}% of the buyer price" />
-          <div class="earn-help" style="display:flex;justify-content:space-between;max-width:420px;"><span>${minPct}%: lowest price</span><span>${maxPct}%: highest rate</span></div>
-        </div>` : ''}
       <div class="earn-table-wrap">
-        <table class="earn-table">
-          <thead><tr><th scope="col">Model</th><th scope="col" class="num">Buyer pays<br>in / out per 1M</th><th scope="col" class="num">You are paid, USDC<br>in / out per 1M</th></tr></thead>
+        <table class="earn-table earn-price-table">
+          <thead><tr><th scope="col">Model</th><th scope="col" class="num">Discount</th><th scope="col" class="num">Buyer pays<br>in / out per 1M</th><th scope="col" class="num">You are paid, USDC<br>in / out per 1M</th></tr></thead>
           <tbody>
             ${sorted.map((m) => {
               const cells = rateCells(m.model_id);
@@ -1551,8 +1606,9 @@ export function mount(root, { toast }) {
                   <input type="checkbox" data-toggle-model="${esc(m.model_id)}" ${state.selectedModels.has(m.model_id) ? 'checked' : ''} ${unpriced ? `disabled${state.rateCardState === 'ready' ? ` aria-describedby="${reasonId}"` : ''}` : ''} />
                   <span class="earn-mono" style="font-size:13px;">${esc(m.model_id)}</span></label>
                   ${unpriced && state.rateCardState === 'ready' ? `<div class="earn-help" id="${reasonId}" style="margin:4px 0 0 28px;">No rate card price, so this model cannot be sold yet.</div>` : ''}</td>
-                <td class="earn-mono num">${esc(cells.buyer)}</td>
-                <td class="earn-mono num earn-cash" data-seller-cell="${esc(m.model_id)}">${esc(cells.seller)}</td>
+                <td class="num earn-pct-cell"><span class="earn-pct earn-pct-sm"><input type="number" inputmode="numeric" min="${b.min}" max="${b.max}" step="1" class="earn-input earn-mono" data-model-discount="${esc(m.model_id)}" value="${modelDiscount(m.model_id)}" aria-label="Discount for ${esc(m.model_id)}, percent" ${unpriced ? 'disabled' : ''} /><span aria-hidden="true">%</span></span></td>
+                <td class="earn-mono num" data-label="Buyer pays, per 1M in / out">${esc(cells.buyer)}</td>
+                <td class="earn-mono num earn-cash" data-label="You are paid, per 1M in / out" data-seller-cell="${esc(m.model_id)}">${esc(cells.seller)}</td>
               </tr>`;
             }).join('')}
           </tbody>
@@ -1677,7 +1733,7 @@ export function mount(root, { toast }) {
   }
 
   function renderStep6() {
-    const modeLabel = state.pricingMode === 'cost_multiplier' ? `Custom discount, ${sharePctLabel(currentFactor())} of buyer price` : 'Fixed buyback';
+    const modeLabel = pricingSummary(state.offers.length > 0 ? state.offers.map((o) => o.model) : Array.from(state.selectedModels));
     const cap = Number(state.capDailyUSD);
     return `
       <div class="earn-check-pop" aria-hidden="true">✓</div>
@@ -1735,6 +1791,20 @@ export function mount(root, { toast }) {
       </div>`;
   }
 
+  function renderOfferPrice(o, acts, dis) {
+    const d = offerDiscountPercent(o);
+    if (!acts.reprice) return d === null ? '' : `<p class="earn-help">Discount: <span class="earn-mono">${esc(d)}%</span> off list price</p>`;
+    const b = pricingBounds();
+    const id = esc(o.id);
+    const value = d === null ? b.def : clampDiscount(d, b);
+    return `
+        <div class="earn-offer-price">
+          <label class="earn-help" style="margin:0;" for="earn-offer-discount-${id}">Discount off list price</label>
+          <span class="earn-pct earn-pct-sm"><input id="earn-offer-discount-${id}" type="number" inputmode="numeric" min="${b.min}" max="${b.max}" step="1" class="earn-input earn-mono" data-offer-discount-input="${id}" value="${value}" ${dis} /><span aria-hidden="true">%</span></span>
+          <button type="button" class="earn-btn-ghost" data-offer-action="reprice" data-offer-id="${id}" ${dis}>Save</button>
+        </div>`;
+  }
+
   function renderOfferRow(o) {
     const acts = offerActions(o);
     const err = state.offerActionError?.offerId === o.id ? state.offerActionError : null;
@@ -1754,6 +1824,7 @@ export function mount(root, { toast }) {
         ${retired ? '<p class="earn-help">Paused after repeated failures. Check again once your quota resets.</p>' : ''}
         ${!retired && o.healthy === false ? `<p class="earn-help">Your provider returned <span class="earn-mono">${esc(o.last_error_status || 'an error')}</span> (rate limit or quota). Traffic moved to other sellers; recovery checks are scheduled.</p>` : ''}
         ${o.status === OFFER_STATUS.INACTIVE ? '<p class="earn-help">Offer paused. Buyers are not routed to this key.</p>' : ''}
+        ${renderOfferPrice(o, acts, dis)}
         <div class="earn-row">
           ${acts.pause ? `<button type="button" class="earn-btn-ghost" data-offer-action="pause" data-offer-id="${id}" ${dis}>Pause</button>` : ''}
           ${acts.resume ? `<button type="button" class="earn-btn-ghost" data-offer-action="resume" data-offer-id="${id}" ${dis}>Resume</button>` : ''}
@@ -1898,6 +1969,7 @@ export function mount(root, { toast }) {
           ${b('data-preview-signin="error"', 'Sign-in: wallet error')}
           ${b('data-preview-signin="wallet"', 'Signed in: wallet')}
           ${['partner', 'new', 'established', 'trusted', 'frozen', 'voided'].map((m) => b(`data-preview-account="${m}"`, `Account: ${m}`)).join('')}
+          ${b('data-preview-gateway="v048"', 'Gateway: 5-80%')}${b('data-preview-gateway="legacy"', 'Gateway: older, 5-50%')}
           ${b('data-preview-celebrate="1"', 'Replay celebration')}
         </div>
       </div>`;
@@ -2033,7 +2105,14 @@ POST https://api.malibu.tech/v1/seller/auth/keys
     state.offerActionError = null;
     if (action === 'remove') Object.assign(state, { showRemoveModal: false, removeTargetId: '' });
 
+    let discount;
+    if (action === 'reprice') {
+      const inp = [...root.querySelectorAll('[data-offer-discount-input]')].find((el) => el.dataset.offerDiscountInput === offerId);
+      discount = clampDiscount(inp?.value, pricingBounds(), offerDiscountPercent(offer) ?? pricingBounds().def);
+    }
+
     if (state.previewMode) {
+      if (action === 'reprice') offer.discount_percent = discount;
       if (action === 'remove') state.offers = state.offers.filter((o) => o.id !== offerId);
       else if (action === 'pause') offer.status = OFFER_STATUS.INACTIVE;
       else if (action === 'resume' && offer.status === OFFER_STATUS.INACTIVE) offer.status = OFFER_STATUS.ACTIVE;
@@ -2045,7 +2124,7 @@ POST https://api.malibu.tech/v1/seller/auth/keys
     state.offerBusyId = offerId;
     render();
     const gen = sessionGen;
-    const result = await performOfferAction({ fetchFn: (...args) => fetch(...args), apiBase: API_BASE, headers: authHeaders(), action, offer });
+    const result = await performOfferAction({ fetchFn: (...args) => fetch(...args), apiBase: API_BASE, headers: authHeaders(), action, offer, discount, bounds: pricingBounds() });
     state.offerBusyId = '';
     if (destroyed || gen !== sessionGen) return;
     if (!result.ok) {
@@ -2054,7 +2133,7 @@ POST https://api.malibu.tech/v1/seller/auth/keys
       render();
       return;
     }
-    const done = { pause: 'Offer paused.', resume: 'Offer resumed.', 'check-again': 'Check passed. Your offer is back in the order book.', remove: 'Offer removed.' };
+    const done = { pause: 'Offer paused.', resume: 'Offer resumed.', reprice: `Discount set to ${discount}%.`, 'check-again': 'Check passed. Your offer is back in the order book.', remove: 'Offer removed.' };
     toast?.(done[action] || 'Done.');
     await refreshLiveDashboard();
   }
@@ -2102,6 +2181,14 @@ POST https://api.malibu.tech/v1/seller/auth/keys
       state.earnings = { ...base, ...PREVIEW_ACCOUNTS[account.dataset.previewAccount] };
       if (!state.earnings.total_earned_usdc) Object.assign(state.earnings, { total_earned_usdc: 6.1442, available_usdc: 3.7307 });
       state.payouts.available_usdc = state.earnings.available_usdc;
+      render();
+      return true;
+    }
+    const gw = e.target.closest('[data-preview-gateway]');
+    if (gw) {
+      state.market = gw.dataset.previewGateway === 'legacy'
+        ? { buyback_factor: 0.9, min_multiplier: 0.5, max_multiplier: 0.95 }
+        : { ...PREVIEW_MARKET, min_multiplier: 0.2, max_multiplier: 0.95 };
       render();
       return true;
     }
@@ -2235,13 +2322,6 @@ POST https://api.malibu.tech/v1/seller/auth/keys
     const jump = e.target.closest('[data-jump-step]');
     if (jump) { state.step = Number(jump.dataset.jumpStep); render(); return; }
 
-    const modeBtn = e.target.closest('[data-pricing-mode]');
-    if (modeBtn) {
-      state.pricingMode = modeBtn.dataset.pricingMode === 'cost_multiplier' ? 'cost_multiplier' : 'buyback';
-      render();
-      return;
-    }
-
     const offerBtn = e.target.closest('[data-offer-action]');
     if (offerBtn) { await runOfferAction(offerBtn.dataset.offerAction, offerBtn.dataset.offerId); return; }
 
@@ -2310,7 +2390,7 @@ POST https://api.malibu.tech/v1/seller/auth/keys
       render();
     } else if (action === 'to-step-4') {
       if (state.selectedModels.size === 0) return;
-      trackEvent('pricing_configured', { mode: state.pricingMode });
+      trackEvent('pricing_configured', { discount: keyDiscount(), per_model: state.modelDiscounts.size });
       markStepDone(3);
       state.step = 4;
       state.bindTicket = currentBindTicket();
@@ -2381,13 +2461,22 @@ POST https://api.malibu.tech/v1/seller/auth/keys
       state.region = t.value;
     } else if (t.matches('[data-input="project"]')) {
       state.project = t.value.trim();
-    } else if (t.matches('[data-input="declaration"]')) {
+    } else if (t.matches('[data-input="ack-provider-terms"], [data-input="ack-persists-state"]')) {
       // Update in place so a typed key is not wiped by a re-render.
-      state.declarationChecked = t.checked;
-      const blocked = !t.checked || state.discoverState === 'checking' || state.offers.length >= MAX_ACTIVE_OFFERS;
+      if (t.dataset.input === 'ack-provider-terms') state.ackProviderTerms = t.checked;
+      else state.ackPersistsState = t.checked;
+      const blocked = !acksGiven() || state.discoverState === 'checking' || state.offers.length >= MAX_ACTIVE_OFFERS;
       root.querySelector('[data-btn="discover"]')?.setAttribute('aria-disabled', String(blocked));
-      const reason = root.querySelector('[data-reason="declaration"]');
-      if (reason) reason.hidden = t.checked;
+      const reason = root.querySelector('[data-reason="acks"]');
+      if (reason) reason.hidden = acksGiven();
+    } else if (t.matches('[data-input="discount"]')) {
+      setKeyDiscount(clampDiscount(t.value, pricingBounds(), keyDiscount()));
+      t.value = String(keyDiscount());
+    } else if (t.matches('[data-model-discount]')) {
+      setModelDiscount(t.dataset.modelDiscount, clampDiscount(t.value, pricingBounds(), modelDiscount(t.dataset.modelDiscount)));
+      t.value = String(modelDiscount(t.dataset.modelDiscount));
+    } else if (t.matches('[data-offer-discount-input]')) {
+      t.value = String(clampDiscount(t.value, pricingBounds(), pricingBounds().def));
     } else if (t.matches('[data-input="cap"]')) {
       state.capDailyUSD = Math.min(1000000, Math.max(0, Number(t.value) || 0));
     } else if (t.matches('[data-toggle-model]')) {
@@ -2397,22 +2486,44 @@ POST https://api.malibu.tech/v1/seller/auth/keys
     }
   };
 
-  // The rate slider updates the exact payout cells while dragging.
+  // Discount edits update the exact payout cells in place, so focus stays
+  // in the field; blur (change) clamps the value to the allowed range.
+  function refreshPriceCells() {
+    root.querySelectorAll('[data-seller-cell]').forEach((td) => { td.textContent = rateCells(td.dataset.sellerCell).seller; });
+  }
+
+  function setKeyDiscount(d) {
+    state.discountPct = d;
+    for (const [m, v] of [...state.modelDiscounts]) if (v === d) state.modelDiscounts.delete(m);
+    root.querySelectorAll('[data-model-discount]').forEach((inp) => {
+      if (!state.modelDiscounts.has(inp.dataset.modelDiscount) && document.activeElement !== inp) inp.value = String(d);
+    });
+    refreshPriceCells();
+  }
+
+  function setModelDiscount(modelId, d) {
+    if (d === keyDiscount()) state.modelDiscounts.delete(modelId);
+    else state.modelDiscounts.set(modelId, d);
+    refreshPriceCells();
+  }
+
   const onInput = (e) => {
     const t = e.target;
-    if (!t.matches('[data-input="share-pct"]')) return;
-    state.sharePct = Math.round(payoutFactor('cost_multiplier', t.value) * 100);
-    t.setAttribute('aria-valuetext', `${state.sharePct}% of the buyer price`);
-    const label = root.querySelector('[data-share-label]');
-    if (label) label.textContent = `${state.sharePct}%`;
-    root.querySelectorAll('[data-seller-cell]').forEach((td) => { td.textContent = rateCells(td.dataset.sellerCell).seller; });
+    const b = pricingBounds();
+    const n = Number(t.value);
+    const valid = t.value.trim() !== '' && Number.isInteger(n) && n >= b.min && n <= b.max;
+    if (t.matches('[data-input="discount"]')) {
+      if (valid) setKeyDiscount(n);
+    } else if (t.matches('[data-model-discount]')) {
+      if (valid) setModelDiscount(t.dataset.modelDiscount, n);
+    }
   };
 
   const onSubmit = async (e) => {
     const form = e.target.closest('[data-form="discover"]');
     if (!form) return;
     e.preventDefault();
-    if (!state.declarationChecked || state.discoverState === 'checking' || state.offers.length >= MAX_ACTIVE_OFFERS) return;
+    if (!acksGiven() || state.discoverState === 'checking' || state.offers.length >= MAX_ACTIVE_OFFERS) return;
     const inp = form.querySelector('#earn-api-key');
     const rawKey = inp ? inp.value : '';
     // Canary safety: clear the key from the DOM the moment it is submitted.
