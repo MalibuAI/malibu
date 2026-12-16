@@ -4,6 +4,7 @@ import {
   clearSellerSession,
   holdLabel,
   loadSellerSession,
+  revokeSellerKey,
   saveSellerSession,
   sellerAccountStatus,
 } from '../seller-session.mjs';
@@ -2360,6 +2361,8 @@ POST https://api.malibu.tech/v1/seller/auth/keys
       }
       startGitHubSignIn();
     } else if (action === 'seller-signout') {
+      // Revoke the key on the Gateway too; sign-out never waits for it.
+      if (sellerSession?.key) void revokeSellerKey(sellerSession.key, API_BASE);
       endSellerSession();
       setAuthError('', '');
       toast?.('Signed out of selling on this tab.');

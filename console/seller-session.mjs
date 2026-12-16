@@ -44,6 +44,24 @@ export function saveSellerSession(mintResponse, storage) {
   }
 }
 
+// Revokes the seller key on the Gateway when the seller signs out
+// (DELETE /v1/seller/auth/keys/current). Best effort: it never throws and
+// never blocks sign-out. A Gateway without the route answers 404, and an
+// already expired or revoked key answers 401; both are fine to ignore.
+export async function revokeSellerKey(key, base = '/api/mp/v1/seller', fetchImpl = globalThis.fetch) {
+  if (!isSellerKey(key) || typeof fetchImpl !== 'function') return false;
+  try {
+    const res = await fetchImpl(`${base}/auth/keys/current`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${key}` },
+      keepalive: true,
+    });
+    return Boolean(res?.ok);
+  } catch {
+    return false;
+  }
+}
+
 export function clearSellerSession(storage) {
   const s = store(storage);
   try { s?.removeItem(SELLER_SESSION_KEY); } catch { /* noop */ }

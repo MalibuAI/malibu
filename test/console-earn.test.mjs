@@ -42,6 +42,7 @@ import {
   holdLabel,
   isSellerKey,
   loadSellerSession,
+  revokeSellerKey,
   saveSellerSession,
   sellerAccountStatus,
 } from '../console/seller-session.mjs';
@@ -865,6 +866,28 @@ test('the seller key never touches localStorage, cookies or the URL', async () =
     assert.doesNotMatch(src, /localStorage|document\.cookie|history\.(push|replace)State|location\.(assign|href|search)/);
   }
   assert.match(mod, /globalThis\.sessionStorage/);
+});
+
+test('sign out revokes the seller key best effort, ignoring any failure', async () => {
+  const calls = [];
+  const fake = (status) => async (url, init) => { calls.push({ url, init }); return { ok: status >= 200 && status < 300, status }; };
+  assert.equal(await revokeSellerKey('ml_seller_abc123', '/api/mp/v1/seller', fake(200)), true);
+  assert.equal(calls[0].url, '/api/mp/v1/seller/auth/keys/current');
+  assert.equal(calls[0].init.method, 'DELETE');
+  assert.equal(calls[0].init.headers.Authorization, 'Bearer ml_seller_abc123');
+  assert.equal(calls[0].init.keepalive, true);
+  // An older Gateway (404), an expired key (401) or a network error never throw.
+  assert.equal(await revokeSellerKey('ml_seller_abc123', '/api/mp/v1/seller', fake(404)), false);
+  assert.equal(await revokeSellerKey('ml_seller_abc123', '/api/mp/v1/seller', fake(401)), false);
+  assert.equal(await revokeSellerKey('ml_seller_abc123', '/api/mp/v1/seller', async () => { throw new TypeError('offline'); }), false);
+  // Never sends anything that is not a seller key.
+  calls.length = 0;
+  assert.equal(await revokeSellerKey('mp_live_x', '/api/mp/v1/seller', fake(200)), false);
+  assert.equal(await revokeSellerKey('', '/api/mp/v1/seller', fake(200)), false);
+  assert.equal(calls.length, 0);
+  const js = await read('console/views/earn.js');
+  const signout = js.slice(js.indexOf("action === 'seller-signout'"), js.indexOf("action === 'retry-rate-card'"));
+  assert.match(signout, /void revokeSellerKey\(sellerSession\.key, API_BASE\);[\s\S]*endSellerSession\(\);/);
 });
 
 test('signing out or changing the console key ends the wallet session', async () => {
