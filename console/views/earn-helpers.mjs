@@ -127,6 +127,26 @@ export function routableProviders(list) {
   return (Array.isArray(list) ? list : []).filter((p) => p && p.id && p.live_routing_supported !== false);
 }
 
+// Filter and group routable providers for the searchable Step 2 combobox.
+// Verified providers sort ahead of unverified providers within each group.
+export function filterProviders(list, query = '') {
+  const q = String(query || '').trim().toLowerCase();
+  const base = routableProviders(list).filter((p) => {
+    if (!q) return true;
+    const hay = `${p.name || ''} ${p.id || ''}`.toLowerCase();
+    return hay.includes(q);
+  });
+  const sortGroup = (arr) => [...arr].sort((a, b) => {
+    const va = a.verified ? 1 : 0;
+    const vb = b.verified ? 1 : 0;
+    if (va !== vb) return vb - va;
+    return String(a.name || a.id).localeCompare(String(b.name || b.id));
+  });
+  const direct = sortGroup(base.filter((p) => p.category === 'direct_lab'));
+  const aggregators = sortGroup(base.filter((p) => p.category !== 'direct_lab'));
+  return { direct, aggregators, flat: [...direct, ...aggregators] };
+}
+
 // Only mapped copy is shown, never server text: provider errors can echo a key.
 export function errorMessage(code, _serverMessage, fallback = 'Something went wrong. Try again.') {
   const c = String(code || '');
