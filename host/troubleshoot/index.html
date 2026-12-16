@@ -143,22 +143,22 @@
 
     <article class="topic">
       <h2>Login item / “Open at Login” denied</h2>
-      <p>Malibu registers as a login item so your provider can restart after reboot. If you declined during onboarding:</p>
+      <p>Malibu registers as a login item at install start so your provider can restart after reboot. If you declined or disabled it later:</p>
       <ol>
         <li>Open <strong>System Settings → General → Login Items</strong>.</li>
         <li>Enable <strong>Malibu</strong> under “Open at Login”.</li>
-        <li>Relaunch Malibu and click <strong>Launch Provider</strong> again.</li>
+        <li>Relaunch Malibu and check the <strong>Earn</strong> tab until status clears <code>Checking…</code>.</li>
       </ol>
       <p>Malibu never re-enables this without you clicking — if status shows disabled in the app, use the in-app nudge or Settings above.</p>
     </article>
 
     <article class="topic">
-      <h2>First model download stuck</h2>
-      <p>After launch, Malibu downloads the best model for your Mac. Large weights need disk space and a stable connection.</p>
+      <h2>First model download or serving stuck</h2>
+      <p>After launch, Malibu benchmarks a starting model for your Mac and shows a single progress line in GB before running a self-test. Large weights need disk space and a stable connection.</p>
       <ul>
         <li>Confirm at least <strong>30 GB free</strong> on your boot volume (70B-class models need more).</li>
-        <li>Stay on power and avoid sleep until the progress bar completes.</li>
-        <li>Check Malibu’s menu bar status — “Starting…” usually means the bundled provider is still warming up (give it 2–3 minutes).</li>
+        <li>Stay plugged into AC power and avoid sleep until the progress bar completes. Malibu pauses network serving automatically when running on battery.</li>
+        <li>Check Malibu’s status — <code>Checking…</code> appears briefly on open before the first read, and “Starting…” means the bundled provider is still warming up (give it 2–3 minutes).</li>
         <li>Use <strong>Check for Updates</strong> in the Malibu menu if the app or provider version looks stale.</li>
       </ul>
       <p>If it fails repeatedly, quit Malibu, delete <code>~/Library/Application Support/Malibu/models</code>, and launch again.</p>

@@ -522,6 +522,11 @@ export function parseUnlimitedPlanSummary(planData, catalog = null, nowMs = Date
   const fairUseLimit = Math.max(1, Number(raw.fair_use_units_per_period ?? UNLIMITED_PLAN.fairUseUnitsPerPeriod) || UNLIMITED_PLAN.fairUseUnitsPerPeriod);
   const fairUseUnits = Math.max(0, Number(raw.fair_use_units ?? 0) || 0);
   const fairUsePct = Math.min(100, Math.round((fairUseUnits / fairUseLimit) * 100));
+  const hasDailyLimit = raw.fair_use_units_per_day !== undefined && raw.fair_use_units_per_day !== null;
+  const fairUseDailyLimit = hasDailyLimit ? Math.max(0, Number(raw.fair_use_units_per_day) || 0) : 0;
+  const fairUseUnits24h = Math.max(0, Number(raw.fair_use_units_24h ?? 0) || 0);
+  const fairUseDailyPct = fairUseDailyLimit > 0 ? Math.min(100, Math.round((fairUseUnits24h / fairUseDailyLimit) * 100)) : 0;
+  const fairUseDailyExceeded = Boolean(raw.fair_use_daily_exceeded);
 
   const formatDate = (iso) => {
     if (!iso) return '';
@@ -570,6 +575,11 @@ export function parseUnlimitedPlanSummary(planData, catalog = null, nowMs = Date
     fairUseLimit,
     fairUsePct,
     fairUseExceeded: Boolean(raw.fair_use_exceeded),
+    fairUseUnits24h,
+    fairUseDailyLimit,
+    fairUseDailyLimitExplicit: hasDailyLimit,
+    fairUseDailyPct,
+    fairUseDailyExceeded,
     hasCatalog,
     salesEnabled,
     soldOut,
@@ -580,8 +590,9 @@ export function resolveUnlimitedCardView(u, { planInFlight = false } = {}) {
   let badgeText = 'Beta open · 50 max';
   let badgeClass = 'pro';
   if (u.active) {
-    badgeText = u.fairUseExceeded ? 'Active · Standard PAYG overflow' : 'Active';
-    badgeClass = u.fairUseExceeded ? '' : 'pro';
+    const anyExceeded = Boolean(u.fairUseExceeded || u.fairUseDailyExceeded);
+    badgeText = anyExceeded ? 'Active · Standard PAYG overflow' : 'Active';
+    badgeClass = anyExceeded ? '' : 'pro';
   } else if (!u.hasCatalog) {
     badgeText = 'Availability unavailable';
     badgeClass = '';

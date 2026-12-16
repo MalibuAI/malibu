@@ -172,7 +172,7 @@ test('Stripe Checkout pending plan persists across redirect and clears cleanly o
     assert.equal(peekPendingPlan(), '');
     // Verify UNLIMITED_PLAN shares single-source exclusions & range
     assert.deepEqual(UNLIMITED_PLAN.excludedVariants, ['-1214', '-uncensored', '-tee', ':fast']);
-    assert.equal(UNLIMITED_PLAN.codingTokensRange, '4.5B to 6.8B+');
+    assert.equal(UNLIMITED_PLAN.codingTokensRange, '1.7B to 2.5B+');
   } finally {
     if (prevStorage === undefined) {
       delete globalThis.sessionStorage;
@@ -204,12 +204,12 @@ test('renderSignedOutHtml and renderPlanIncludedRowsHtml present clear units, al
   assert.match(defaultHtml, /Most Popular/);
   assert.match(defaultHtml, /Flash tokens/);
   assert.match(defaultHtml, /Unlimited Plan/);
-  assert.match(defaultHtml, /4\.5B to 6\.8B\+ coding tokens/);
+  assert.match(defaultHtml, /1\.7B to 2\.5B\+ coding tokens/);
   assert.equal(/[—–]/.test(defaultHtml), false);
   assert.equal(/\bWholesale\b/i.test(defaultHtml), false);
 
   const unlimitedHtml = renderSignedOutHtml('unlimited');
-  assert.match(unlimitedHtml, /4\.5B to 6\.8B\+ coding tokens/);
+  assert.match(unlimitedHtml, /1\.7B to 2\.5B\+ coding tokens/);
   assert.match(unlimitedHtml, /-1214/);
   assert.match(unlimitedHtml, /-uncensored/);
   assert.match(unlimitedHtml, /-tee/);

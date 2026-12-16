@@ -20,20 +20,18 @@ The Malibu Mac app is an optional desktop application for Apple Silicon hosts wh
   macOS 27+ · 32 GB+ unified memory · Apple Silicon (M1 or newer) · invite required to register
 </Card>
 
-The `/host` page follows the GitHub Latest release (**v1.8.327** as of December 2026). It links the versioned, immutable release DMG (`github.com/MalibuAI/malibu-apple/releases/download/<tag>/Malibu-<tag>.dmg`), never a floating `latest.dmg`, and prints its SHA-256. Check the tag and checksum on the host page before you install.
+The `/host` page follows the GitHub Latest full-checksummed release (**v1.8.328** as of December 2026) and Sparkle in-app updates deliver newer signed releases such as **1.9.1**. It links the versioned, immutable release DMG (`github.com/MalibuAI/malibu-apple/releases/download/<tag>/Malibu-<tag>.dmg`), never a floating `latest.dmg`, and prints its SHA-256. Check the tag and checksum on the host page before you install.
 
 ## What host onboarding looks like
 
-1. **Open your invite.** Use the link you were sent, then download the DMG, drag Malibu to Applications, and launch it.
-2. **Paste the invite code and click Launch Provider.** From here Malibu:
+1. **Open your invite.** Use the link you were sent, then download the DMG, drag Malibu to Applications, and launch it. Pick **Earn** (shown alongside **Local-Only**; models that do not fit your Mac's memory are disabled).
+2. **Paste the invite code and start setup.** At install start, Malibu registers its login item so your provider restarts after reboot, then:
    * installs the provider software;
-   * benchmarks your Mac and picks the best paid model that fits its memory, from the signed [model catalog](/operations/model-catalog);
-   * downloads the model and verifies it against the catalog hash;
-   * registers the Mac with the network.
-
-   The first run can take a while, mostly model download and local checks.
-3. **Provider live.** The app shows the model in use. New Macs join the **provisional** routing tier until they meet the criteria for **trusted**. See [Payments → Routing tiers](/guides/payments#routing-tiers).
-4. **Open the dashboard.** The dashboard shows today's credits, the current model, and the model-recommendation status. From there you can change models, add a payout wallet address, and repair or update the provider software.
+   * benchmarks only the starting model that fits your Mac (the full catalog sweep runs later in the background so you can serve faster);
+   * downloads the model with a single progress line in GB and verifies it against the signed [model catalog](/operations/model-catalog);
+   * registers the Mac with the network and runs a live self-test on the loaded model.
+3. **Provider live.** Once the self-test passes, **Provider live** names the model loaded on your Mac and **Open Malibu** opens directly on the **Earn** tab with live numbers (`Checking…` shows briefly before the first status read completes). Malibu serves while plugged into AC power and pauses automatically on battery. New Macs join the **provisional** routing tier until they meet the criteria for **trusted**. See [Payments → Routing tiers](/guides/payments#routing-tiers).
+4. **Monitor on the Earn tab.** The Earn view shows live status, today's credits, the current model, and model-recommendation status. From there you can change models, add a payout wallet address, and repair or update the provider software.
 
 You do not need a wallet to start. Provider USDC-on-Base payouts are off until public beta, and adding a wallet only registers an address.
 
