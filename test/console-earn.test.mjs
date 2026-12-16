@@ -862,7 +862,7 @@ test('the seller key never touches localStorage, cookies or the URL', async () =
   const mod = await read('console/seller-session.mjs');
   const js = await read('console/views/earn.js');
   const code = (src) => src.split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
-  for (const src of [code(mod), code(js.slice(js.indexOf('async function walletSignIn()'), js.indexOf('function finishSignIn(')))]) {
+  for (const src of [code(mod), code(js.slice(js.indexOf('async function walletSignIn('), js.indexOf('function finishSignIn(')))]) {
     assert.doesNotMatch(src, /localStorage|document\.cookie|history\.(push|replace)State|location\.(assign|href|search)/);
   }
   assert.match(mod, /globalThis\.sessionStorage/);
@@ -914,7 +914,7 @@ test('signing out or changing the console key ends the wallet session', async ()
 
 test('wallet sign-in mints through the seller auth routes and skips the bind', async () => {
   const js = await read('console/views/earn.js');
-  const fn = js.slice(js.indexOf('async function walletSignIn()'), js.indexOf('function finishSignIn('));
+  const fn = js.slice(js.indexOf('async function walletSignIn('), js.indexOf('function finishSignIn('));
   assert.ok(fn.indexOf('/auth/challenge') < fn.indexOf("method: 'personal_sign'"));
   assert.ok(fn.indexOf("method: 'personal_sign'") < fn.indexOf('/auth/keys'));
   assert.match(fn, /const rec = saveSellerSession\(minted\);/);
@@ -946,7 +946,7 @@ test('the seller sign-in dialog has seller copy only and no Sign out', async () 
 
 // ---- Pre-sign-in clarity, locked steps, timer and sound -------------
 
-test('step 1 lists live providers and the payout math before sign-in', () => {
+test('providerNamesLine and payoutMathLine format dynamic ranges', () => {
   const list = [
     { id: 'anthropic', name: 'Anthropic', live_routing_supported: false, supported_models: [] },
     { id: 'openai', name: 'OpenAI', live_routing_supported: true, supported_models: [{ model_id: 'x' }] },
@@ -959,9 +959,9 @@ test('step 1 lists live providers and the payout math before sign-in', () => {
   assert.equal(providerNamesLine([list[1]]), 'OpenAI');
   const line = payoutMathLine({ buyback_factor: 0.9, min_multiplier: 0.5, max_multiplier: 0.95 });
   assert.equal(line, "Buyers pay Malibu's list price. You set a discount from 5% to 50% off it and are paid the rest in USDC on Base, so a 5% discount pays you 95%. Withdraw from $1.00.");
-  // Missing or nonsense fields fall back to the older Gateway's safe range.
-  assert.equal(payoutMathLine({ buyback_factor: 'x', max_multiplier: 7 }), line);
-  assert.match(payoutMathLine({ seller_terms_version: 'v1', min_discount_percent: 5, max_discount_percent: 80 }), /from 5% to 80% off/);
+  // Missing or nonsense fields fall back to the safe intersection range (30-50%).
+  assert.equal(payoutMathLine({ buyback_factor: 'x', max_multiplier: 7 }), "Buyers pay Malibu's list price. You set a discount from 30% to 50% off it and are paid the rest in USDC on Base, so a 30% discount pays you 70%. Withdraw from $1.00.");
+  assert.match(payoutMathLine({ seller_terms_version: 'v1', min_discount_percent: 30, max_discount_percent: 95 }), /from 30% to 95% off/);
 });
 
 test('locked steps are not buttons and say why', async () => {
@@ -1070,8 +1070,8 @@ test('simulated data and preview controls stay off production hosts', async () =
   for (const host of ['malibu.tech', 'www.malibu.tech', 'console.malibu.tech', 'malibu.vercel.app']) {
     assert.equal(isPreviewHostname(host), false, host);
   }
-  // A signed-in seller back on step 1 sees Continue, not another sign-in.
-  assert.match(js, /\$\{state\.signedIn\n\s*\? '<div class="earn-actions"><button type="button" class="earn-btn" data-action="to-step-2">Continue<\/button><\/div>'/);
+  // A signed-in seller back on step 1 sees Start earning, not another sign-in.
+  assert.match(js, /\$\{state\.signedIn\n\s*\? '<div class="earn-actions"><button type="button" class="earn-btn" data-action="to-step-2">Start earning<\/button><\/div>'/);
 });
 
 test('an unknown hold is not shown as no hold', () => {
@@ -1100,21 +1100,22 @@ test('go-live, key check, withdraw and offer replies are dropped after the sessi
 
 // ---- Discount pricing and resale acknowledgements (SPEC-056 v0.4.8) ------
 
-test('discountBounds reads a v0.4.8 Gateway and falls back to the older multiplier range', async () => {
+test('discountBounds reads 30-95% and 5-50% Gateways dynamically', async () => {
   const { discountBounds } = await import('../console/views/earn-helpers.mjs');
-  assert.deepEqual(discountBounds({ seller_terms_version: '2026-12-16-v1', min_discount_percent: 5, max_discount_percent: 80, default_discount_percent: 50 }),
-    { min: 5, max: 80, def: 50, newApi: true, termsVersion: '2026-12-16-v1' });
-  // The new Gateway's default cap is 50 until the operator raises it.
-  assert.deepEqual(discountBounds({ seller_terms_version: 'v', min_discount_percent: 5, max_discount_percent: 50, default_discount_percent: 50 }).max, 50);
+  assert.deepEqual(discountBounds({ seller_terms_version: '2026-12-16-v1', min_discount_percent: 30, max_discount_percent: 95, default_discount_percent: 50 }),
+    { min: 30, max: 95, def: 50, newApi: true, termsVersion: '2026-12-16-v1' });
+  // Today's Gateway (5-50%) continues to work cleanly before the backend deploys.
+  assert.deepEqual(discountBounds({ seller_terms_version: 'v', min_discount_percent: 5, max_discount_percent: 50, default_discount_percent: 50 }),
+    { min: 5, max: 50, def: 50, newApi: true, termsVersion: 'v' });
   // A default above the cap is pulled inside it.
   assert.equal(discountBounds({ seller_terms_version: 'v', min_discount_percent: 5, max_discount_percent: 20, default_discount_percent: 50 }).def, 20);
   // Older Gateway: no seller_terms_version, range from its multipliers.
   assert.deepEqual(discountBounds({ min_multiplier: 0.5, max_multiplier: 0.95, buyback_factor: 0.9 }), { min: 5, max: 50, def: 50, newApi: false, termsVersion: '' });
-  // Nothing known: the safe older range, never 80.
-  assert.deepEqual(discountBounds({}), { min: 5, max: 50, def: 50, newApi: false, termsVersion: '' });
-  // Nonsense never widens past 5..80.
-  assert.deepEqual(discountBounds({ seller_terms_version: 'v', min_discount_percent: 0, max_discount_percent: 99 }), { min: 5, max: 80, def: 50, newApi: true, termsVersion: 'v' });
-  assert.equal(discountBounds({ min_multiplier: 0.1, max_multiplier: 0.95 }).max, 80);
+  // Nothing known: safe intersection range (30..50).
+  assert.deepEqual(discountBounds({}), { min: 30, max: 50, def: 50, newApi: false, termsVersion: '' });
+  // Nonsense never widens past 5..95.
+  assert.deepEqual(discountBounds({ seller_terms_version: 'v', min_discount_percent: 0, max_discount_percent: 99 }), { min: 5, max: 95, def: 50, newApi: true, termsVersion: 'v' });
+  assert.equal(discountBounds({ min_multiplier: 0.05, max_multiplier: 0.7 }).max, 95);
 });
 
 test('clampDiscount keeps whole numbers inside the bounds', async () => {
@@ -1198,7 +1199,7 @@ test('Earn view requires both resale boxes, shows the notice and drops buyback m
   assert.match(js, /data-input="ack-persists-state"/);
   assert.match(js, /const blocked = locked \|\| atOfferLimit \|\| !acksGiven\(\);/);
   assert.match(js, /if \(!acksGiven\(\) \|\| state\.discoverState === 'checking'/);
-  assert.match(js, /You're responsible for making sure your provider's terms allow resale before you list a key\./);
+  assert.match(js, /Only list keys your provider's terms allow you to resell\./);
   assert.match(js, /SELLER_TERMS_URL = '\/terms\/#selling-api-keys'/);
   assert.doesNotMatch(js, /data-pricing-mode|Fixed buyback|declarationChecked/);
   // The create path only builds requests through the gated helper.
@@ -1305,3 +1306,114 @@ test('saving an invalid live-offer discount shows an error and sends nothing', a
   assert.ok(guard < run.indexOf('performOfferAction('));
   assert.ok(guard < run.indexOf('if (state.previewMode)'));
 });
+
+// ---- Shared EVM wallet picker, timeout, named chip, and EVM shortcut -----
+
+test('Earn never calls raw window.ethereum and routes RPCs to the selected EVM provider', async () => {
+  const js = await read('console/views/earn.js');
+  assert.doesNotMatch(js, /window\.ethereum/);
+  assert.match(js, /import \{ discoverWalletProviders, readWalletAuthSession \} from '\.\.\/\.\.\/src\/wallet-auth\.mjs';/);
+  assert.match(js, /filterEvmWallets\(res\)/);
+  assert.match(js, /chosen\.provider\.request\(\{ method: 'eth_requestAccounts' \}\)/);
+  assert.match(js, /provider\.request\(\{ method: 'personal_sign', params: \[ch\.message, addr\] \}\)/);
+});
+
+test('filterEvmWallets excludes Solana and non-installed wallets', async () => {
+  const { filterEvmWallets } = await import('../console/views/earn-helpers.mjs');
+  const req = async () => [];
+  const discovered = {
+    detected: [
+      { id: 'phantom-solana', name: 'Phantom', chain: 'solana', installed: true, provider: { connect: req } },
+      { id: 'phantom-evm', name: 'Phantom EVM', chain: 'evm', installed: true, provider: { request: req } },
+      { id: 'metamask', name: 'MetaMask', chain: 'evm', installed: true, provider: { request: req } },
+      { id: 'rabby', name: 'Rabby', chain: 'evm', installed: false, provider: null },
+    ],
+    evm: [
+      { id: 'phantom-evm', name: 'Phantom EVM', chain: 'evm', installed: true, provider: { request: req } },
+      { id: 'metamask', name: 'MetaMask', chain: 'evm', installed: true, provider: { request: req } },
+      { id: 'phantom-solana', name: 'Phantom', chain: 'solana', installed: true, provider: { request: req } },
+    ],
+  };
+  const filtered = filterEvmWallets(discovered);
+  assert.deepEqual(filtered.map((w) => w.id), ['phantom-evm', 'metamask']);
+  assert.equal(filtered.some((w) => w.chain === 'solana'), false);
+});
+
+test('wallet RPC timeout defaults to 60s and formats the wallet name cleanly', async () => {
+  const { WALLET_REQUEST_TIMEOUT_MS, walletTimeoutMessage, withWalletTimeout } = await import('../console/views/earn-helpers.mjs');
+  assert.equal(WALLET_REQUEST_TIMEOUT_MS, 60_000);
+  assert.equal(walletTimeoutMessage('Phantom EVM'), 'No response from Phantom EVM. Look for its window, or try again.');
+  assert.equal(walletTimeoutMessage(''), 'No response from your wallet. Look for its window, or try again.');
+  // Resolves normally before timeout.
+  assert.equal(await withWalletTimeout(Promise.resolve('0xsig'), { walletName: 'MetaMask', timeoutMs: 50 }), '0xsig');
+  // Rejects with wallet_timeout and exact message when hanging.
+  await assert.rejects(
+    withWalletTimeout(new Promise(() => {}), { walletName: 'Phantom EVM', timeoutMs: 10 }),
+    (err) => err?.code === 'wallet_timeout' && err?.message === 'No response from Phantom EVM. Look for its window, or try again.',
+  );
+  // Both eth_requestAccounts and personal_sign in Earn are wrapped with withWalletTimeout.
+  const js = await read('console/views/earn.js');
+  assert.ok((js.match(/withWalletTimeout\(/g) || []).length >= 4);
+  assert.match(js, /if \(err\?\.code === 'wallet_timeout'\) \{\n\s+state\.bindStep = 'idle';\n\s+state\.walletError = walletTimeoutMessage\(walletName\);/);
+});
+
+test('wallet chip always names the wallet and marks unlocked wallets', async () => {
+  const { formatWalletChipLabel } = await import('../console/views/earn-helpers.mjs');
+  const addr = '0xd3ac00000000000000000000000000000000176c';
+  assert.equal(formatWalletChipLabel({ walletName: 'Phantom', address: addr, locked: false }), 'Phantom · 0xd3ac…176c · not locked yet');
+  assert.equal(formatWalletChipLabel({ walletName: 'Phantom EVM', address: addr, locked: true }), 'Phantom EVM · 0xd3ac…176c');
+  assert.equal(formatWalletChipLabel({ walletName: '', address: addr, locked: false }), 'Base wallet · 0xd3ac…176c · not locked yet');
+});
+
+test('evmSignInShortcut activates only for EVM sign-in sessions, never GitHub or Solana', async () => {
+  const { evmSignInShortcut } = await import('../console/views/earn-helpers.mjs');
+  const addr = '0xd3ac00000000000000000000000000000000176c';
+  const phantom = { id: 'phantom-evm', name: 'Phantom EVM', chain: 'evm', installed: true, provider: { request: async () => [addr] } };
+  const metamask = { id: 'metamask', name: 'MetaMask', chain: 'evm', installed: true, provider: { request: async () => [addr] } };
+  // EVM session matches its provider by walletId.
+  const sc = evmSignInShortcut({ chain: 'evm', address: addr, walletId: 'phantom-evm', walletName: 'Phantom EVM' }, [phantom, metamask]);
+  assert.equal(sc?.address, addr);
+  assert.equal(sc?.walletName, 'Phantom EVM');
+  assert.equal(sc?.matchedWallet, phantom);
+  // Solana and GitHub (null) sessions return null and open the EVM picker.
+  assert.equal(evmSignInShortcut({ chain: 'solana', address: 'So11111111111111111111111111111111111111112', walletId: 'phantom-solana', walletName: 'Phantom' }, [phantom]), null);
+  assert.equal(evmSignInShortcut(null, [phantom]), null);
+});
+
+// ---- Step 1 marketing card & Step 3 pricing hint + 30-95% bounds ---------
+
+test('Step 1 is a marketing card with no provider names or percentages and Start earning CTA', async () => {
+  const js = await read('console/views/earn.js');
+  const step1 = js.slice(js.indexOf('function renderStep1()'), js.indexOf('function renderStep2()'));
+  assert.match(step1, /Turn unused API credits and quotas into USDC\./);
+  assert.match(step1, /Connect a key from a supported provider, set your price and daily cap, and get paid in USDC on Base for every buyer request your key serves\./);
+  assert.match(step1, /Bring your key\.<\/strong> Works with keys from leading AI labs and gateways\. We check yours when you add it\./);
+  assert.match(step1, /You set the price\.<\/strong> Pick your discount\. The bigger the discount, the sooner your key gets traffic\./);
+  assert.match(step1, /Get paid in USDC\.<\/strong> Withdraw from \$1\./);
+  assert.match(step1, /Only list keys your provider's terms allow you to resell\./);
+  assert.match(step1, />Seller terms<\/a>/);
+  assert.match(step1, />Start earning<\/button>/);
+  // No provider list box, no "HOW YOU ARE PAID" box, no percentages, no "all providers".
+  assert.doesNotMatch(step1, /Supported providers|How you are paid|payoutMathLine|providerNamesLine|all providers|%|Continue/i);
+  // Resale notice appears after the three points.
+  assert.ok(step1.indexOf('Get paid in USDC.') < step1.indexOf('Only list keys'));
+});
+
+test('Step 3 shows the bigger-discount hint and handles 30-95% payouts accurately', async () => {
+  const js = await read('console/views/earn.js');
+  const step3 = js.slice(js.indexOf('function renderStep3()'), js.indexOf('function renderStep4()'));
+  assert.match(step3, /A bigger discount puts your key first in line, as long as it's healthy and under its daily cap\./);
+  // Dynamic helper text based on b.min and b.max, never hardcoded 5% / 95%.
+  assert.doesNotMatch(step3, /Malibu keeps at least 5%/);
+  assert.match(step3, /A \$\{b\.min\}% discount pays you \$\{100 - b\.min\}% of list\./);
+
+  const { sellerRatesAtDiscount, discountFactor } = await import('../console/views/earn-helpers.mjs');
+  const rate = { buyerInPerM: 10, buyerOutPerM: 20 };
+  assert.equal(discountFactor(30), 0.7);
+  assert.equal(discountFactor(95), 0.05);
+  assert.ok(Math.abs(sellerRatesAtDiscount(rate, 30).inPerM - 7) < 1e-9);
+  assert.ok(Math.abs(sellerRatesAtDiscount(rate, 30).outPerM - 14) < 1e-9);
+  assert.ok(Math.abs(sellerRatesAtDiscount(rate, 95).inPerM - 0.5) < 1e-9);
+  assert.ok(Math.abs(sellerRatesAtDiscount(rate, 95).outPerM - 1) < 1e-9);
+});
+

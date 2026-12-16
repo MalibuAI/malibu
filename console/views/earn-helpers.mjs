@@ -12,14 +12,19 @@ export const BUYBACK_FACTOR = 0.9;
 export const MIN_COST_MULTIPLIER = 0.5;
 export const MAX_COST_MULTIPLIER = 0.95;
 export const MAX_ACTIVE_OFFERS = 50;
-// SPEC-056 v0.4.8 discount pricing: a whole-number percent off Malibu's rate
-// card, 5..80, pre-filled at 50. The seller is paid (100 - discount)% of the
-// buyer price, so Malibu keeps at least 5%.
-export const MIN_DISCOUNT_PERCENT = 5;
-export const MAX_DISCOUNT_PERCENT = 80;
+// SPEC-056 discount pricing: a whole-number percent off Malibu's rate card,
+// 30..95, pre-filled at 50. The seller is paid (100 - discount)% of the buyer
+// price. HARD_MIN/HARD_MAX bound dynamic Gateway responses so both older
+// Gateways (5..50%) and current Gateways (30..95%) work seamlessly.
+export const HARD_MIN_DISCOUNT_PERCENT = 5;
+export const HARD_MAX_DISCOUNT_PERCENT = 95;
+export const MIN_DISCOUNT_PERCENT = 30;
+export const MAX_DISCOUNT_PERCENT = 95;
 export const DEFAULT_DISCOUNT_PERCENT = 50;
 // Older Gateways advertise only min/max_multiplier; their floor is 0.50.
 export const LEGACY_MAX_DISCOUNT_PERCENT = 50;
+// Wallet RPC timeout for eth_requestAccounts and personal_sign.
+export const WALLET_REQUEST_TIMEOUT_MS = 60_000;
 // Seller ledger (SPEC-005 Appendix H): $1.00 minimum withdrawal. Partners have
 // no hold; open-track sellers have a hold that follows their trust level.
 export const MIN_WITHDRAW_USDC = 1;
@@ -88,6 +93,7 @@ export const ERROR_COPY = Object.freeze({
   popup_blocked: 'The GitHub sign-in window could not open here. Continue in this tab instead; you will add your provider key again.',
   seller_bind_signin_timeout: 'GitHub sign-in did not finish. Try again, or continue in this tab; you will add your provider key again.',
   wallet_sign_failed: 'Your wallet could not sign. Unlock it, select the account shown here, and sign again.',
+  wallet_timeout: 'No response from your wallet. Look for its window, or try again.',
   challenge_mismatch: 'The message to sign did not match this wallet. Nothing was signed. Try again.',
   payout_wallet_in_use: 'This wallet is already the payout wallet of another seller account. Connect a different wallet.',
   wallet_signature_rejected: 'The signature was cancelled in your wallet. Sign again to bind it.',
@@ -167,8 +173,8 @@ export function discountBounds(market = {}) {
   }
   if (!Number.isFinite(min)) min = MIN_DISCOUNT_PERCENT;
   if (!Number.isFinite(max)) max = LEGACY_MAX_DISCOUNT_PERCENT;
-  min = clampInt(min, MIN_DISCOUNT_PERCENT, MAX_DISCOUNT_PERCENT);
-  max = clampInt(max, min, MAX_DISCOUNT_PERCENT);
+  min = clampInt(min, HARD_MIN_DISCOUNT_PERCENT, HARD_MAX_DISCOUNT_PERCENT);
+  max = clampInt(max, min, HARD_MAX_DISCOUNT_PERCENT);
   const def = terms && Number.isInteger(m.default_discount_percent) ? m.default_discount_percent : DEFAULT_DISCOUNT_PERCENT;
   return { min, max, def: clampInt(def, min, max), newApi: Boolean(terms), termsVersion: terms };
 }
@@ -525,3 +531,62 @@ export async function createOffersInSequence({ fetchFn, apiBase, headers, reques
   const live = new Set(created.map((o) => o.model));
   return { stale: false, created, failure, notListed: [...new Set(notListed)].filter((m) => !live.has(m)) };
 }
+
+// Keep only installed EIP-1193 EVM wallets; Solana is excluded because seller
+// payouts are USDC on Base.
+export function filterEvmWallets(discovered) {
+  const list = Array.isArray(discovered)
+    ? discovered
+    : (Array.isArray(discovered?.evm) ? discovered.evm : (Array.isArray(discovered?.detected) ? discovered.detected : []));
+  return list.filter((w) => w && w.chain === 'evm' && w.installed !== false && w.provider && typeof w.provider.request === 'function');
+}
+
+// Friendly timeout copy when an extension never surfaces its prompt.
+export function walletTimeoutMessage(walletName) {
+  const name = String(walletName || '').trim() || 'your wallet';
+  return `No response from ${name}. Look for its window, or try again.`;
+}
+
+// Races a wallet RPC promise against a timeout and clears the timer on settle.
+export function withWalletTimeout(promise, { walletName = '', timeoutMs = WALLET_REQUEST_TIMEOUT_MS } = {}) {
+  const ms = Number(timeoutMs) > 0 ? Number(timeoutMs) : WALLET_REQUEST_TIMEOUT_MS;
+  let timer = null;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const err = new Error(walletTimeoutMessage(walletName));
+      err.code = 'wallet_timeout';
+      reject(err);
+    }, ms);
+  });
+  return Promise.race([Promise.resolve(promise), timeout]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
+
+// Formats the Step 4 payout wallet chip with the wallet name (never a bare
+// address alone when the wallet name is known or the wallet is unlocked).
+export function formatWalletChipLabel({ walletName = '', address = '', locked = false } = {}) {
+  const raw = String(address || '').trim();
+  const short = raw.length < 12 ? raw : `${raw.slice(0, 6)}…${raw.slice(-4)}`;
+  const name = String(walletName || '').trim() || 'Base wallet';
+  return locked ? `${name} · ${short}` : `${name} · ${short} · not locked yet`;
+}
+
+// Default payout-wallet shortcut when the Console session signed in with an
+// EVM wallet. GitHub (null) and Solana sessions return null and use the picker.
+export function evmSignInShortcut(walletSession, detectedEvmWallets = []) {
+  if (!walletSession || walletSession.chain !== 'evm' || !isValidEvmAddress(walletSession.address)) return null;
+  const evmList = filterEvmWallets(detectedEvmWallets);
+  const byId = walletSession.walletId ? evmList.find((w) => w.id === walletSession.walletId) : null;
+  const byName = !byId && walletSession.walletName
+    ? evmList.find((w) => String(w.name || '').toLowerCase() === String(walletSession.walletName).toLowerCase())
+    : null;
+  const matched = byId || byName || null;
+  return {
+    address: walletSession.address.trim(),
+    walletId: matched?.id || walletSession.walletId || '',
+    walletName: matched?.name || walletSession.walletName || 'EVM wallet',
+    matchedWallet: matched,
+  };
+}
+
