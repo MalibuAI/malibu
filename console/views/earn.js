@@ -1324,8 +1324,9 @@ export function mount(root, { toast }) {
         if (isWalletUserRejection(err)) {
           setBindError('wallet_signature_rejected');
         } else {
-          console.warn('[malibu-earn] personal_sign failed', { walletName, code: err?.code ?? err?.cause?.code, message: err?.message });
-          setBindError('wallet_sign_failed', formatWalletSignFailure(walletName, err));
+          const detail = formatWalletSignFailure(walletName, err);
+          console.warn('[malibu-earn] personal_sign failed', detail);
+          setBindError('wallet_sign_failed', detail);
         }
         render();
         return;
@@ -1547,8 +1548,9 @@ export function mount(root, { toast }) {
           } else if (isWalletUserRejection(err)) {
             failSignIn('wallet_signature_rejected');
           } else {
-            console.warn('[malibu-earn] personal_sign failed', { walletName: chosen.name, code: err?.code ?? err?.cause?.code, message: err?.message });
-            failSignIn('wallet_sign_failed', formatWalletSignFailure(chosen.name, err));
+            const detail = formatWalletSignFailure(chosen.name, err);
+            console.warn('[malibu-earn] personal_sign failed', detail);
+            failSignIn('wallet_sign_failed', detail);
           }
         }
         return;

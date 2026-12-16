@@ -659,12 +659,22 @@ export function evmSignInShortcut(walletSession, detectedEvmWallets = []) {
 }
 
 // Normalizes user-rejection errors across EIP-1193 wallets (4001, ethers
-// ACTION_REJECTED, nested cause, or standard rejection messages).
+// ACTION_REJECTED, nested cause, or standard rejection/cancellation messages).
 export function isWalletUserRejection(err) {
   const code = err?.code ?? err?.cause?.code ?? err?.data?.originalError?.code;
   if (code === 4001 || code === 'ACTION_REJECTED') return true;
   const msg = String(err?.message || err?.cause?.message || '');
-  return /user rejected|user denied|rejected the request|request rejected/i.test(msg);
+  return /user rejected|user denied|rejected the request|request rejected|user cancel|cancelled|canceled|declined|aborted/i.test(msg);
+}
+
+// Retries alternate EIP-191 parameter shapes only on clear invalid-parameter or
+// encoding errors (-32602 / -32600 / hex/param message), never on unrelated errors.
+export function isRetryableSignParamError(err) {
+  if (!err || err?.code === 'wallet_timeout' || isWalletUserRejection(err)) return false;
+  const code = err?.code ?? err?.cause?.code ?? err?.data?.originalError?.code;
+  if (code === -32602 || code === -32600) return true;
+  const msg = String(err?.message || err?.cause?.message || '');
+  return /invalid params|invalid input|invalid hex|expected.*hex|non-hex|hex string/i.test(msg);
 }
 
 // Formats a client-side wallet personal_sign failure with a sanitized RPC error
@@ -729,8 +739,8 @@ export async function requestEvmPersonalSign({
       if (typeof sig === 'string' && sig.trim()) return sig.trim();
       throw new Error('Wallet returned an empty signature.');
     } catch (err) {
-      if (err?.code === 'wallet_timeout' || isWalletUserRejection(err)) throw err;
       if (!firstErr) firstErr = err;
+      if (!isRetryableSignParamError(err)) throw err;
     }
   }
   throw firstErr || new Error('Wallet signing failed.');

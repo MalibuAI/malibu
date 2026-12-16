@@ -1652,4 +1652,31 @@ test('requestEvmPersonalSign tries hex+checksummed first, falls back cleanly on 
     (e) => e?.code === 4001,
   );
   assert.equal(rejectCalls, 1);
+
+  for (const errObj of [
+    { code: -32603, message: 'Internal JSON-RPC error' },
+    { code: -32002, message: 'Request of type wallet_sign already pending' },
+    { message: 'User cancelled the signing prompt' },
+  ]) {
+    let calls = 0;
+    await assert.rejects(
+      requestEvmPersonalSign({
+        provider: {
+          request: async () => {
+            calls += 1;
+            const e = new Error(errObj.message);
+            if (errObj.code !== undefined) e.code = errObj.code;
+            throw e;
+          },
+        },
+        message: 'hello',
+        activeAddress: '0xd3acc7f287e4896096f71f59619f50e91465176c',
+        challengeAddress: '0xD3aCC7f287E4896096f71F59619F50e91465176C',
+        walletName: 'Phantom EVM',
+        encodeHex: utf8ToHex,
+      }),
+      (e) => e?.message === errObj.message,
+    );
+    assert.equal(calls, 1);
+  }
 });
