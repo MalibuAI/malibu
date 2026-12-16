@@ -1482,8 +1482,7 @@ export function mount(root, { toast }) {
       const rec = saveSellerSession(minted);
       if (!rec) { failSignIn('seller_session_storage_blocked'); return; }
       sellerSession = rec;
-      state.walletName = chosen.name;
-      finishSignIn(rec.wallet, rec.payoutBound);
+      finishSignIn(rec.wallet, rec.payoutBound, chosen.name);
       await loadExistingOffers();
       if (!destroyed) render();
     } catch {
@@ -1508,9 +1507,9 @@ export function mount(root, { toast }) {
     });
   }
 
-  function finishSignIn(wallet, payoutBound) {
+  function finishSignIn(wallet, payoutBound, walletName = '') {
     resetIdentity();
-    Object.assign(state, { showSignIn: false, signInStep: 'idle', signInError: '', signedIn: true });
+    Object.assign(state, { showSignIn: false, signInStep: 'idle', signInError: '', signInErrorMessage: '', signedIn: true, walletName });
     setAuthError('', '');
     startTimer();
     markStepDone(1);
