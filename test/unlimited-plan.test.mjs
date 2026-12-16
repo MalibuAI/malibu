@@ -63,9 +63,12 @@ test('parseUnlimitedPlanSummary normalizes live catalog flags, usage, and 7-day 
         requests: 42,
         prompt_tokens: 120_000,
         completion_tokens: 18_000,
-        fair_use_units: 50_000_000,
-        fair_use_units_per_period: 250_000_000,
+        fair_use_units: 20_000_000,
+        fair_use_units_per_period: 100_000_000,
         fair_use_exceeded: false,
+        fair_use_units_24h: 3_000_000,
+        fair_use_units_per_day: 15_000_000,
+        fair_use_daily_exceeded: false,
       },
     },
     { unlimited: { sales_enabled: true, sold_out: false } },
@@ -75,16 +78,39 @@ test('parseUnlimitedPlanSummary normalizes live catalog flags, usage, and 7-day 
   assert.equal(activeEarly.model, 'deepseek-v4.1-flash');
   assert.equal(activeEarly.isInRenewalWindow, false);
   assert.equal(activeEarly.fairUsePct, 20);
+  assert.equal(activeEarly.fairUseDailyPct, 20);
+  assert.equal(activeEarly.fairUseDailyExceeded, false);
   assert.equal(activeEarly.requests, 42);
+
+  const activeDailyCapped = parseUnlimitedPlanSummary(
+    {
+      unlimited: {
+        active: true,
+        fair_use_units: 20_000_000,
+        fair_use_units_per_period: 100_000_000,
+        fair_use_exceeded: true,
+        fair_use_units_24h: 15_500_000,
+        fair_use_units_per_day: 15_000_000,
+        fair_use_daily_exceeded: true,
+      },
+    },
+    { unlimited: { sales_enabled: true, sold_out: false } },
+    nowMs,
+  );
+  assert.equal(activeDailyCapped.fairUsePct, 20);
+  assert.equal(activeDailyCapped.fairUseDailyPct, 100);
+  assert.equal(activeDailyCapped.fairUseExceeded, true);
+  assert.equal(activeDailyCapped.fairUseDailyExceeded, true);
 
   const activeRenewable = parseUnlimitedPlanSummary(
     {
       unlimited: {
         active: true,
         renewable_from_utc: '2026-12-19T00:00:00Z',
-        fair_use_units: 260_000_000,
-        fair_use_units_per_period: 250_000_000,
+        fair_use_units: 105_000_000,
+        fair_use_units_per_period: 100_000_000,
         fair_use_exceeded: true,
+        fair_use_units_per_day: 0,
       },
     },
     { unlimited: { sales_enabled: true, sold_out: false } },
@@ -93,6 +119,8 @@ test('parseUnlimitedPlanSummary normalizes live catalog flags, usage, and 7-day 
   assert.equal(activeRenewable.isInRenewalWindow, true);
   assert.equal(activeRenewable.fairUsePct, 100);
   assert.equal(activeRenewable.fairUseExceeded, true);
+  assert.equal(activeRenewable.fairUseDailyLimit, 0);
+  assert.equal(activeRenewable.fairUseDailyPct, 0);
 
   const unavailableCatalog = parseUnlimitedPlanSummary(
     { active: false, unlimited: { active: false } },
@@ -215,7 +243,7 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
   const formatTokenCount = new Function(`${fmtMatch[0].replace(/^export /, '')}\nreturn formatTokenCount;`)();
   assert.equal(formatTokenCount(1_818_000_000), '1.82B');
   assert.equal(formatTokenCount(2_000_000_000), '2B');
-  assert.equal(formatTokenCount(250_000_000), '250M');
+  assert.equal(formatTokenCount(100_000_000), '100M');
 
   const highVolume = parseUnlimitedPlanSummary(
     {
@@ -225,7 +253,7 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
         cached_prompt_tokens: 1_746_000_000,
         completion_tokens: 18_000_000,
         fair_use_units: 70_000_000,
-        fair_use_units_per_period: 250_000_000,
+        fair_use_units_per_period: 100_000_000,
       },
     },
     { unlimited: { sales_enabled: true, sold_out: false } },
@@ -264,14 +292,16 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
     ['console/views/balance.js', balanceJs],
   ]) {
     assert.ok(text.includes('0.025x'), `${label} must document 0.025x cached input weight`);
-    assert.ok(text.includes('0.125x'), `${label} must document 0.125x uncached input weight`);
-    assert.ok(text.includes('4.5B to 6.8B+'), `${label} must display updated 95%-97% coding token range`);
+    assert.ok(text.includes('0.25x'), `${label} must document 0.25x uncached input weight`);
+    assert.ok(text.includes('1.7B to 2.5B+'), `${label} must display updated 95%-97% coding token range`);
     assert.ok(text.includes('95% to 97%'), `${label} must document coding token cache-hit assumption`);
-    assert.equal(text.includes('1.2B to 2.8B+'), false, `${label} must not retain old 1.2B to 2.8B+ range`);
+    assert.equal(text.includes('4.5B to 6.8B+'), false, `${label} must not retain old 4.5B to 6.8B+ range`);
   }
-  assert.ok(UNLIMITED_PLAN.summary.includes('4.5B to 6.8B+'));
+  assert.ok(UNLIMITED_PLAN.summary.includes('1.7B to 2.5B+'));
   assert.ok(UNLIMITED_PLAN.summary.includes('95% to 97%'));
-  assert.equal(UNLIMITED_PLAN.summary.includes('1.2B to 2.8B+'), false);
+  assert.equal(UNLIMITED_PLAN.summary.includes('4.5B to 6.8B+'), false);
+  assert.ok(balanceJs.includes('u.fairUseDailyLimit'));
+  assert.ok(balanceJs.includes('u.fairUseDailyExceeded'));
 
   const unlimitedIdx = html.indexOf('id="unlimited"');
   const rateCardIdx = html.indexOf('id="rate-card"');

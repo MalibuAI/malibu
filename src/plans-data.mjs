@@ -16,10 +16,11 @@ export const UNLIMITED_PLAN = Object.freeze({
   modelName: 'DeepSeek V4.1 Flash',
   autoRenew: false,
   betaCap: 50,
-  fairUseUnitsPerPeriod: 250_000_000,
-  codingTokensRange: '4.5B to 6.8B+',
+  fairUseUnitsPerPeriod: 100_000_000,
+  fairUseUnitsPerDay: 15_000_000,
+  codingTokensRange: '1.7B to 2.5B+',
   excludedVariants: Object.freeze(['-1214', '-uncensored', '-tee', ':fast']),
-  summary: 'Flat-rate $25/30d subscription fee for DeepSeek V4.1 Flash coding-agent calls across 2 concurrent slots with zero 5-hour or weekly lockouts (250M output-equivalent units/30d: 0.025x cached input, 0.125x uncached input, 1x output, roughly 4.5B to 6.8B+ coding tokens assuming 95% to 97% cached input, 2% to 3% uncached input, and 1% to 3% output, up to 10B cached). Consumed on activation (does not stay as credits), manual renewal, and stackable with Deposit Plans.',
+  summary: 'Flat-rate $25/30d subscription fee for DeepSeek V4.1 Flash coding-agent calls across 2 concurrent slots with zero 5-hour or weekly lockouts (100M output-equivalent units/30d with a 15M rolling 24-hour pace cap: 0.025x cached input, 0.25x uncached input, 1x output, roughly 1.7B to 2.5B+ coding tokens assuming 95% to 97% cached input, 2% uncached input, and 1% to 3% output, up to 4B cached). Consumed on activation (does not stay as credits), manual renewal, and stackable with Deposit Plans.',
 });
 
 export const WHOLESALE_TIERS = Object.freeze([
