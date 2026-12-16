@@ -125,7 +125,7 @@ test('resolvePriceComparison computes official API benchmarks, live-rate guard, 
 test('plans/index.html exposes included models and rates above the fold plus Savings column', () => {
   const html = read('plans/index.html');
   const aboveCalc = html.split('<section id="calculator"')[0];
-  assert.match(aboveCalc, /Included on every Deposit Plan/);
+  assert.match(aboveCalc, /Included on every Malibu Plan/);
   assert.match(aboveCalc, /DeepSeek V4\.1 Flash \$0\.014 \/ \$0\.105/);
   assert.match(aboveCalc, /-95% in \/ -91% out vs official/);
   assert.match(html, /<th scope="col">Savings<\/th>/);
@@ -140,7 +140,7 @@ test('Console surfaces Plans & Billing, derived rates, official discounts, and W
 
   const balanceJs = read('console/views/balance.js');
   assert.match(balanceJs, /pass-included-strip/);
-  assert.match(balanceJs, /What every Deposit Plan includes/);
+  assert.match(balanceJs, /Included in every Malibu Plan/);
   assert.match(balanceJs, /renderPlanIncludedRowsHtml\(\)/);
   assert.match(balanceJs, /formatFlashTierSummary\(tier\.rateTier\)/);
 

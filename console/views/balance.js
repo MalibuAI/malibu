@@ -66,6 +66,8 @@ import {
   formatUsdAmount,
   getBaseHDMeta,
   renderPlanIncludedRowsHtml,
+  renderSignedOutHtml,
+  renderUnlimitedSpecsGridHtml,
   getStripeCardMeta,
   getStripePresetAmounts,
   getTronDepositMeta,
@@ -79,7 +81,6 @@ import {
   parsePlanParam,
   parseStripeReturnParam,
   parseUnlimitedPlanSummary,
-  renderSignedOutHtml,
   resolveBaseDepositAddressDisplay,
   resolveConfirmBarMode,
   resolvePlanDepositPrefill,
@@ -242,10 +243,10 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
           <button type="button" class="btn ghost sm" data-pass-cancel hidden>Turn off auto-renew</button>
         </div>
       </div>
-      <div class="pass-included-strip" aria-label="What every Deposit Plan includes">
+      <div class="pass-included-strip" aria-label="Included in every Malibu Plan">
         <div class="pass-included-head">
-          <strong>What every Deposit Plan includes</strong>
-          <span>100% kept as non-expiring credits across all catalog models (member rates on the 3 models below; Claude, GPT, Gemini, and -tee models use their published PAYG rates)</span>
+          <strong>Included in every Malibu Plan</strong>
+          <span>100% kept as non-expiring credits · USD per 1M in/out (Claude, GPT, Gemini, and -tee use published PAYG rates)</span>
         </div>
         <div class="pass-included-grid">
           ${renderPlanIncludedRowsHtml()}
@@ -932,6 +933,17 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     const { badgeText, badgeClass, ctaLabel, ctaDisabled } = resolveUnlimitedCardView(u, { planInFlight });
     const stateBadge = `<span class="badge ${badgeClass}">${esc(badgeText)}</span>`;
 
+    const codingRange = UNLIMITED_PLAN.codingTokensRange || '1.7B to 2.5B+';
+    const dailyCapUnits = u.fairUseDailyLimitExplicit ? u.fairUseDailyLimit : (UNLIMITED_PLAN.fairUseUnitsPerDay || 0);
+    const specsGridHtml = renderUnlimitedSpecsGridHtml({
+      model: u.model,
+      maxConcurrentSlots: u.maxConcurrentSlots,
+      durationDays: u.durationDays,
+      priceUsd: u.priceUsd,
+      fairUseLimit: u.fairUseLimit,
+      dailyCapUnits,
+      codingRange,
+    });
     const usageHtml = u.active ? `
       <div class="unlimited-status-grid">
         <div><span>Paid through</span><strong>${esc(u.paidThroughDate || u.periodEndDate || 'Active')}</strong></div>
@@ -944,12 +956,10 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         ? (u.fairUseDailyExceeded && u.fairUseUnits < u.fairUseLimit
             ? '<p class="hint" style="margin:8px 0 0;color:#FFC629;">Rolling 24-hour pace cap reached. Covered requests continue at standard PAYG rates until usage ages out of the 24h window.</p>'
             : '<p class="hint" style="margin:8px 0 0;color:#FFC629;">Fair-use allowance reached for this period. Covered requests continue at standard PAYG rates until your next period.</p>')
-        : '<p class="hint" style="margin:8px 0 0;">Send <code>X-Wait-For-Slot: false</code> to fail fast with HTTP 429 when both slots are busy. Normal renewal opens 7 days before expiry.</p>'}`
-      : '<p class="hint" style="margin:8px 0 0;">Consumed subscription fee (not retained as credits). Manual renewal only, no auto-renew. Stackable with any Deposit Plan above.</p>';
+        : '<p class="hint" style="margin:8px 0 0;">Send <code>X-Wait-For-Slot: false</code> to fail fast with HTTP 429 when both slots are busy. Normal renewal opens 7 days before expiry.</p>'}
+      ${specsGridHtml}`
+      : specsGridHtml;
 
-    const codingRange = UNLIMITED_PLAN.codingTokensRange || '1.7B to 2.5B+';
-    const dailyCapUnits = u.fairUseDailyLimitExplicit ? u.fairUseDailyLimit : (UNLIMITED_PLAN.fairUseUnitsPerDay || 0);
-    const exclHtml = (UNLIMITED_PLAN.excludedVariants || []).map((v) => `<code>${esc(v)}</code>`).join(', ');
     wrap.innerHTML = `
       <div class="pass-unlimited-card ${u.active ? 'is-active' : ''} ${requested && !u.active ? 'is-requested' : ''}" data-unlimited-card>
         <div class="pass-unlimited-top">
@@ -959,7 +969,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
               <strong>${esc(UNLIMITED_PLAN.name)}</strong>
               ${stateBadge}
             </div>
-            <p class="pass-unlimited-sub"><strong>~${esc(codingRange)} coding tokens / ${esc(u.durationDays)}d</strong> · Flat-rate <strong>${esc(UNLIMITED_PLAN.modelName)}</strong> (<code>${esc(u.model)}</code>, standard speed) across <strong>${esc(u.maxConcurrentSlots)} concurrent coding-agent slots</strong> with zero 5-hour or weekly caps. Includes ${esc(formatTokenCount(u.fairUseLimit))} output-equivalent units/${esc(u.durationDays)}d${dailyCapUnits > 0 ? ` and a ${esc(formatTokenCount(dailyCapUnits))} rolling 24h pace cap` : ''} (0.025x cached input, 0.25x uncached input, 1x output, roughly ${esc(codingRange)} coding tokens assuming 95% to 97% cached input, 2% uncached, and 1% to 3% output, up to 4B cached; excess bills at standard PAYG). Excludes ${exclHtml} (all billed separately at published PAYG rates on the same API key, alongside eligible 1M/day free models).</p>
+            <p class="pass-unlimited-sub"><strong>~${esc(codingRange)} coding tokens / ${esc(u.durationDays)}d</strong> on <strong>${esc(UNLIMITED_PLAN.modelName)}</strong> across <strong>${esc(u.maxConcurrentSlots)} concurrent slots</strong> with zero 5-hour or weekly lockouts. <a href="/plans/#unlimited" class="pass-unlimited-link">Full specs ↗</a></p>
           </div>
           <div class="pass-unlimited-action">
             <div class="pass-unlimited-price">${esc(formatPlanPrice(u.priceUsd))}<span> / ${esc(u.durationDays)}d</span></div>

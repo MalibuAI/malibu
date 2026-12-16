@@ -1454,8 +1454,8 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   flex: 1 1 auto;
 }
 .pass-included-strip {
-  margin: 0 0 12px;
-  padding: 12px 14px;
+  margin: 0 0 14px;
+  padding: 14px 16px;
   border-radius: 12px;
   background: rgba(12, 58, 69, 0.65);
   border: 1px solid rgba(250, 251, 255, 0.12);
@@ -1466,7 +1466,7 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   justify-content: space-between;
   gap: 8px 16px;
   flex-wrap: wrap;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 .pass-included-head strong {
   font-size: 13px;
@@ -1479,25 +1479,55 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 .pass-included-grid {
   display: flex;
   flex-direction: column;
-  gap: 6px;
 }
 .pass-included-row {
   display: grid;
-  grid-template-columns: minmax(150px, 0.9fr) minmax(0, 1.8fr) auto;
+  grid-template-columns: minmax(175px, 1.35fr) repeat(2, minmax(115px, 0.85fr)) minmax(150px, 1.15fr) auto;
   align-items: center;
-  gap: 8px 14px;
-  padding-top: 6px;
+  gap: 6px 14px;
+  padding: 9px 0;
   border-top: 1px solid rgba(250, 251, 255, 0.08);
   font-size: 12px;
 }
-.pass-included-row strong {
+.pass-included-row.is-head {
+  padding: 0 0 6px;
+  border-top: none;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(250, 251, 255, 0.52);
+}
+.pass-included-row.is-head span:last-child {
+  text-align: right;
+}
+.pass-included-model {
   color: #FAFBFF;
   font-size: 12.5px;
+  font-weight: 600;
 }
-.pass-included-row > span:nth-child(2) {
+.pass-rate-cell {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 11.5px;
-  color: rgba(250, 251, 255, 0.8);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(250, 251, 255, 0.86);
+  white-space: nowrap;
+}
+.pass-rate-cell.is-accent {
+  color: #FAFBFF;
+  font-weight: 600;
+}
+.pass-rate-cell.is-muted {
+  color: rgba(250, 251, 255, 0.68);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.pass-included-savings {
+  display: flex;
+  justify-content: flex-end;
 }
 .c-discount-stack {
   display: inline-flex;
@@ -1611,11 +1641,35 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (max-width: 680px) {
+@media (max-width: 820px) {
+  .pass-included-row.is-head {
+    display: none;
+  }
   .pass-included-row {
     grid-template-columns: 1fr;
-    gap: 4px;
+    gap: 6px;
+    padding: 10px 0;
   }
+  .pass-included-row [data-label] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .pass-included-row [data-label]::before {
+    content: attr(data-label);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: rgba(250, 251, 255, 0.52);
+  }
+  .pass-included-savings {
+    justify-content: space-between;
+  }
+}
+@media (max-width: 680px) {
   .what-you-get-grid,
   .console-quick-strip {
     grid-template-columns: 1fr;
@@ -1711,9 +1765,51 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   color: #FAFBFF;
   font-variant-numeric: tabular-nums;
 }
+.pass-unlimited-link {
+  color: #60AB9A;
+  text-decoration: none;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.pass-unlimited-link:hover {
+  text-decoration: underline;
+}
+.unlimited-specs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(12, 58, 69, 0.55);
+  border: 1px solid rgba(250, 251, 255, 0.09);
+}
+.unlimited-specs-grid dt {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #FFC629;
+  margin-bottom: 3px;
+}
+.unlimited-specs-grid dd {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: rgba(250, 251, 255, 0.8);
+  font-variant-numeric: tabular-nums;
+}
+.unlimited-specs-grid dd strong {
+  color: #FAFBFF;
+  font-weight: 600;
+}
 @media (max-width: 720px) {
   .unlimited-status-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .unlimited-specs-grid {
+    grid-template-columns: 1fr;
   }
   .pass-unlimited-action {
     align-items: flex-start;

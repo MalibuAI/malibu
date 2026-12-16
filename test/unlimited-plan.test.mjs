@@ -10,6 +10,7 @@ import {
   formatPlanSubscribeError,
   parsePlanParam,
   parseUnlimitedPlanSummary,
+  renderUnlimitedSpecsGridHtml,
   resolvePlanDepositPrefill,
   resolveUnlimitedCardView,
 } from '../console/views/balance-helpers.mjs';
@@ -19,7 +20,7 @@ const authModule = await import(
 );
 const { extractPreservedReturnQuery, normalizePlanId } = authModule;
 
-test('UNLIMITED_PLAN metadata matches backend V1 spec and stays distinct from Deposit Plans', () => {
+test('UNLIMITED_PLAN metadata matches backend V1 spec and stays distinct from Starter to Max Malibu Plans', () => {
   assert.equal(UNLIMITED_PLAN.id, 'unlimited');
   assert.equal(UNLIMITED_PLAN.billingMode, 'subscription_fee');
   assert.equal(UNLIMITED_PLAN.priceUsd, 25);
@@ -294,6 +295,8 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
   const guide = readFileSync(join(process.cwd(), 'docs/guides/freebuff-freemilk.mdx'), 'utf8');
   const billingDoc = readFileSync(join(process.cwd(), 'docs/network/metering-and-billing.mdx'), 'utf8');
   const balanceJs = readFileSync(join(process.cwd(), 'console/views/balance.js'), 'utf8');
+  const balanceHelpersJs = readFileSync(join(process.cwd(), 'console/views/balance-helpers.mjs'), 'utf8');
+  const plansDataJs = readFileSync(join(process.cwd(), 'src/plans-data.mjs'), 'utf8');
 
   assert.ok(html.includes('id="unlimited"'));
   assert.ok(html.includes('href="/console/balance/?plan=unlimited"'));
@@ -302,11 +305,15 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
   assert.ok(html.includes('X-Wait-For-Slot: false'));
   assert.ok(html.includes('standard streaming speed'));
   assert.ok(html.includes('($0.042/$0.175 per 1M in / out)'));
+  assert.ok(balanceJs.includes('renderUnlimitedSpecsGridHtml('));
+  assert.ok(balanceHelpersJs.includes('unlimited-specs-grid'));
+  assert.ok(renderUnlimitedSpecsGridHtml().includes('deepseek-v4.1-flash-1214'));
   for (const [label, text] of [
     ['plans/index.html', html],
     ['docs/guides/freebuff-freemilk.mdx', guide],
     ['docs/network/metering-and-billing.mdx', billingDoc],
-    ['console/views/balance.js', balanceJs],
+    ['console/views/balance-helpers.mjs', balanceHelpersJs],
+    ['console/views/balance.js + balance-helpers.mjs', `${balanceJs}\n${balanceHelpersJs}`],
   ]) {
     assert.ok(text.includes('0.025x'), `${label} must document 0.025x cached input weight`);
     assert.ok(text.includes('0.25x'), `${label} must document 0.25x uncached input weight`);
@@ -318,7 +325,9 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
     assert.equal(text.includes('250,000,000'), false, `${label} must not retain old 250,000,000 period allowance`);
     assert.equal(text.includes('10B cached'), false, `${label} must not retain old 10B cached ceiling`);
     assert.equal(text.includes('2B uncached'), false, `${label} must not retain old 2B uncached ceiling`);
+    assert.equal(/deposit plan/i.test(text), false, `${label} must not use forbidden term Deposit Plan`);
   }
+  assert.equal(/deposit plan/i.test(plansDataJs), false, 'src/plans-data.mjs must not use forbidden term Deposit Plan');
   assert.ok(UNLIMITED_PLAN.summary.includes('1.7B to 2.5B+'));
   assert.ok(UNLIMITED_PLAN.summary.includes('95% to 97%'));
   assert.equal(UNLIMITED_PLAN.summary.includes('4.5B to 6.8B+'), false);

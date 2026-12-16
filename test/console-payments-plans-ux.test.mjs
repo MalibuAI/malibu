@@ -187,15 +187,17 @@ test('Stripe Checkout pending plan persists across redirect and clears cleanly o
   }
 });
 
-test('renderSignedOutHtml and renderPlanIncludedRowsHtml present clear units, all rails, Unlimited Plan, and exclusions', () => {
+test('renderSignedOutHtml and renderPlanIncludedRowsHtml present clean tabular rates, all rails, Unlimited Plan, and exclusions', () => {
   const included = renderPlanIncludedRowsHtml();
-  assert.match(included, /per 1M in\/out/);
-  assert.match(included, /\(Official <s class="c-orig-price">/);
+  assert.match(included, /class="pass-included-row is-head"/);
+  assert.match(included, />Starter<\/span><span>Builder\+<\/span><span>PAYG<\/span><span>Savings<\/span>/);
+  assert.match(included, /<s class="c-orig-price"[^>]*>/);
+  assert.equal(/per 1M in\/out/.test(included), false);
   assert.equal(/Official\s+Official/i.test(included), false);
   for (const m of WHOLESALE_MODELS) {
     assert.equal(String(m.id || '').includes('-tee'), false, `${m.id} must not be a -tee SKU`);
     assert.ok(m.payg?.in != null && m.payg?.out != null, `${m.id} must define PAYG input/output rates`);
-    assert.ok(included.includes(`PAYG $${m.payg.in.toFixed(3)}/$${m.payg.out.toFixed(3)}`));
+    assert.ok(included.includes(`$${m.payg.in.toFixed(3)} / $${m.payg.out.toFixed(3)}`));
   }
 
   const defaultHtml = renderSignedOutHtml('');
@@ -204,17 +206,26 @@ test('renderSignedOutHtml and renderPlanIncludedRowsHtml present clear units, al
   assert.match(defaultHtml, /Most Popular/);
   assert.match(defaultHtml, /Flash tokens/);
   assert.match(defaultHtml, /Unlimited Plan/);
+  assert.match(defaultHtml, /unlimited-specs-grid/);
+  assert.match(defaultHtml, /15M rolling 24h pace cap/);
+  assert.match(defaultHtml, /0\.025x cached input/);
+  assert.match(defaultHtml, /X-Wait-For-Slot: false/);
   assert.match(defaultHtml, /1\.7B to 2\.5B\+ coding tokens/);
+  assert.equal(/deposit plan/i.test(defaultHtml), false);
   assert.equal(/[—–]/.test(defaultHtml), false);
   assert.equal(/\bWholesale\b/i.test(defaultHtml), false);
 
   const unlimitedHtml = renderSignedOutHtml('unlimited');
+  assert.match(unlimitedHtml, /unlimited-specs-grid/);
   assert.match(unlimitedHtml, /1\.7B to 2\.5B\+ coding tokens/);
+  assert.match(unlimitedHtml, /15M rolling 24h pace cap/);
+  assert.match(unlimitedHtml, /X-Wait-For-Slot: false/);
   assert.match(unlimitedHtml, /-1214/);
   assert.match(unlimitedHtml, /-uncensored/);
   assert.match(unlimitedHtml, /-tee/);
   assert.match(unlimitedHtml, /:fast/);
   assert.equal(unlimitedHtml.includes('non-expiring universal credits'), false);
+  assert.equal(/deposit plan/i.test(unlimitedHtml), false);
   assert.equal(/[—–]/.test(unlimitedHtml), false);
   assert.equal(/\bWholesale\b/i.test(unlimitedHtml), false);
 });
