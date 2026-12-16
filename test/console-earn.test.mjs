@@ -941,7 +941,7 @@ test('the seller sign-in dialog has seller copy only and no Sign out', async () 
   // Wallet and GitHub are separate accounts: said in the dialog, and a
   // signed-in GitHub seller is offered GitHub only.
   assert.match(modal, /They are separate seller accounts/);
-  assert.match(modal, /const githubOnly = authMode\(\) === 'key' && !state\.previewMode;/);
+  assert.match(modal, /const consoleOnly = authMode\(\) === 'key' && !state\.previewMode;/);
   // Earn opens its own dialog, not the buyer sign-in modal.
   assert.doesNotMatch(js, /openSignIn\(\)/);
 });
@@ -1846,4 +1846,25 @@ test('Step 7 offers USDC on Base vs Malibu API credits payout destination choice
   assert.match(step7, /Malibu API credits/);
   assert.match(step7, /data-action="convert-credits"/);
   assert.match(js, /\/payouts\/convert-credits/);
+});
+
+test('sellerBindStartUrl supports both GitHub and Google OAuth providers', async () => {
+  const { sellerBindStartUrl } = await import('../console/seller-bind.mjs');
+  const gh = sellerBindStartUrl('https://api.malibu.tech', 'https://malibu.tech/console/auth/callback.html', '12345678-1234-1234-1234-1234567890ab');
+  assert.match(gh, /^https:\/\/api\.malibu\.tech\/auth\/github\/start\?/);
+  const gg = sellerBindStartUrl('https://api.malibu.tech', 'https://malibu.tech/console/auth/callback.html', '12345678-1234-1234-1234-1234567890ab', { provider: 'google' });
+  assert.match(gg, /^https:\/\/api\.malibu\.tech\/auth\/google\/start\?/);
+  assert.match(gg, /action=seller_bind/);
+  const ggSame = sellerBindStartUrl('https://api.malibu.tech', 'https://malibu.tech/console/auth/callback.html', '12345678-1234-1234-1234-1234567890ab', { provider: 'google', sameTab: true });
+  assert.match(ggSame, /sametab%3D1/);
+});
+
+test('Earn sign-in modal and Step 4 fresh sign-in offer Google alongside GitHub', async () => {
+  const js = await read('console/views/earn.js');
+  const modal = js.slice(js.indexOf('function renderSignInModal('), js.indexOf('function renderRemoveModal('));
+  assert.match(modal, /data-action="signin-google"/);
+  assert.match(modal, /data-action="signin-github"/);
+  const step4 = js.slice(js.indexOf('function renderStep4()'), js.indexOf('function renderStep5()'));
+  assert.match(step4, /data-action="bind-signin-google"/);
+  assert.match(step4, /data-action="bind-signin"/);
 });

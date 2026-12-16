@@ -1,5 +1,5 @@
 import { authMode, ensureDemoToken, getRateCard, listModels, loadKey } from '../api.js';
-import { OAUTH_ORIGIN, authCallbackUrl, startGitHubSignIn } from '../auth.js';
+import { OAUTH_ORIGIN, authCallbackUrl, startGitHubSignIn, startGoogleSignIn } from '../auth.js';
 import { discoverWalletProviders, readWalletAuthSession, utf8ToHex } from '../../src/wallet-auth.mjs';
 import {
   clearSellerSession,
@@ -521,6 +521,7 @@ export function mount(root, { toast }) {
     // First bind: a fresh GitHub sign-in ticket plus a wallet signature.
     bindTicket: loadBindTicket(), // { ticket, expiresAt } in sessionStorage only
     bindStep: 'idle', // idle | signing_in | connecting | signing | binding
+    bindProvider: 'github', // 'github' | 'google'
     walletAddress: '', // connected, not yet bound
     walletId: '', // selected EVM wallet id from discoverWalletProviders
     walletName: '', // selected EVM wallet display name (e.g. Phantom EVM, MetaMask)
@@ -1004,7 +1005,9 @@ export function mount(root, { toast }) {
     bindChannel.onmessage = onBindMessage;
   } catch { /* no BroadcastChannel: the sign-in times out, then same-tab works */ }
 
-  function startFreshSignIn() {
+  function startFreshSignIn(provider = 'github') {
+    const prov = provider === 'google' ? 'google' : 'github';
+    state.bindProvider = prov;
     Object.assign(state, { bindErrorCode: '', bindErrorDetail: '' });
     if (state.previewMode) {
       state.bindStep = 'signing_in';
@@ -1021,7 +1024,7 @@ export function mount(root, { toast }) {
     }
     const st = newBindState();
     if (!st) return;
-    const url = sellerBindStartUrl(OAUTH_ORIGIN, authCallbackUrl(), st);
+    const url = sellerBindStartUrl(OAUTH_ORIGIN, authCallbackUrl(), st, { provider: prov });
     // A pop-up keeps this tab, and the provider key held in memory, as is.
     const w = window.open(url, 'malibu-seller-bind', 'popup,width=560,height=720');
     if (!w) {
@@ -1036,7 +1039,7 @@ export function mount(root, { toast }) {
         setBindError('seller_bind_signin_timeout');
         render();
       }, SELLER_BIND_SIGNIN_TIMEOUT_MS);
-      trackEvent('seller_bind_signin_started');
+      trackEvent('seller_bind_signin_started', { provider: prov });
     }
     render();
   }
@@ -1055,12 +1058,13 @@ export function mount(root, { toast }) {
 
   // Fallback when no pop-up can open: the sign-in runs in this tab and comes
   // back to Earn. The provider key in memory is lost, so it is added again.
-  function startSameTabSignIn() {
-    if (state.previewMode) { startFreshSignIn(); return; }
+  function startSameTabSignIn(provider = state.bindProvider || 'github') {
+    const prov = provider === 'google' ? 'google' : 'github';
+    if (state.previewMode) { startFreshSignIn(prov); return; }
     const st = newBindState();
     if (!st) return;
-    trackEvent('seller_bind_signin_started', { same_tab: true });
-    location.assign(sellerBindStartUrl(OAUTH_ORIGIN, authCallbackUrl(), st, { sameTab: true }));
+    trackEvent('seller_bind_signin_started', { same_tab: true, provider: prov });
+    location.assign(sellerBindStartUrl(OAUTH_ORIGIN, authCallbackUrl(), st, { sameTab: true, provider: prov }));
   }
 
   // Cancel a sign-in, wallet connection or signature that is still waiting.
@@ -1837,7 +1841,7 @@ export function mount(root, { toast }) {
       ${state.signedIn
         ? '<div class="earn-actions"><button type="button" class="earn-btn" data-action="to-step-2">Start earning</button></div>'
         : `<div class="earn-actions"><button type="button" class="earn-btn" data-action="signin">Start earning</button></div>
-      <p class="earn-help">Use the Base wallet that receives your payouts, or GitHub.</p>`}`;
+      <p class="earn-help">Use the Base wallet that receives your payouts, Google, or GitHub.</p>`}`;
   }
 
   const VERIFIED_BADGE = '<span class="earn-badge-verified" aria-label="Verified provider"><span aria-hidden="true">✓</span>Verified</span>';
@@ -2103,14 +2107,15 @@ export function mount(root, { toast }) {
         <li class="earn-bind-step${ticket ? ' is-done' : ''}">
           <span class="earn-step-dot" aria-hidden="true">${ticket ? '✓' : '1'}</span>
           <div>
-            <strong>Confirm it's you on GitHub</strong>
+            <strong>Confirm your Console sign-in</strong>
             ${ticket
-              ? `<p class="earn-help" style="margin:4px 0 0;">GitHub sign-in confirmed. Valid for <span class="earn-mono" data-bind-mins>${mins} min</span>.</p>`
-              : `<p class="earn-help" style="margin:4px 0 0;">A fresh GitHub sign-in opens in a small window. This page and your key stay as they are.</p>
+              ? `<p class="earn-help" style="margin:4px 0 0;">Console sign-in confirmed. Valid for <span class="earn-mono" data-bind-mins>${mins} min</span>.</p>`
+              : `<p class="earn-help" style="margin:4px 0 0;">A fresh Google or GitHub sign-in opens in a small window. This page and your key stay as they are.</p>
                  <div class="earn-row" style="margin-top:10px;">
                    ${state.bindStep === 'signing_in'
-                     ? '<button type="button" class="earn-btn" aria-disabled="true">Waiting for GitHub…</button><button type="button" class="earn-btn-ghost" data-action="cancel-bind">Cancel</button>'
-                     : `<button type="button" class="earn-btn" data-action="bind-signin" ${busy ? 'aria-disabled="true"' : ''}>Sign in with GitHub again</button>`}
+                     ? `<button type="button" class="earn-btn" aria-disabled="true">Waiting for ${state.bindProvider === 'google' ? 'Google' : 'GitHub'}…</button><button type="button" class="earn-btn-ghost" data-action="cancel-bind">Cancel</button>`
+                     : `<button type="button" class="earn-btn" data-action="bind-signin-google" ${busy ? 'aria-disabled="true"' : ''}>Sign in with Google</button>
+                        <button type="button" class="earn-btn-ghost" data-action="bind-signin" ${busy ? 'aria-disabled="true"' : ''}>Sign in with GitHub</button>`}
                    ${sameTabOffer ? `<button type="button" class="earn-btn-ghost" data-action="bind-signin-sametab" ${busy ? 'aria-disabled="true"' : ''}>Continue in this tab</button>` : ''}
                  </div>`}
           </div>
@@ -2130,7 +2135,7 @@ export function mount(root, { toast }) {
                       : `<button type="button" class="earn-btn-ghost" data-action="different-wallet" ${busy ? 'aria-disabled="true"' : ''}>Use a different wallet</button>`}
                   </div>
                 </div>
-                ${!ticket ? '<p class="earn-reason" style="margin-top:8px;">Confirm on GitHub first, then sign.</p>' : ''}`
+                ${!ticket ? '<p class="earn-reason" style="margin-top:8px;">Confirm your Console sign-in first, then sign.</p>' : ''}`
               : `<div class="earn-row" style="margin-top:10px;">
                   ${wallet
                     ? `<span class="earn-chip earn-mono">${esc(formatWalletChipLabel({ walletName: state.walletName, address: wallet, locked: false }))}</span>
@@ -2143,13 +2148,13 @@ export function mount(root, { toast }) {
                 </div>
                 ${state.showWalletPicker ? renderWalletPicker() : ''}
                 ${wallet ? `<p class="earn-help" style="margin:8px 0 0;">Payouts will go to <span class="earn-mono" style="word-break:break-all;">${esc(wallet)}</span>. Once locked, it cannot be changed here.</p>` : ''}
-                ${wallet && !ticket ? '<p class="earn-reason" style="margin-top:8px;">Confirm on GitHub first, then sign.</p>' : ''}`}
+                ${wallet && !ticket ? '<p class="earn-reason" style="margin-top:8px;">Confirm your Console sign-in first, then sign.</p>' : ''}`}
           </div>
         </li>
       </ol>
       <p class="earn-help">USDC on Base only. Use a wallet you control with a regular account; exchange deposit addresses and smart-contract wallets may not work.</p>
       ${state.walletError ? renderErrorBox('', state.walletError) : ''}
-      ${errCode ? renderErrorBox(signinErr ? '' : errCode, state.bindErrorDetail || errorMessage(errCode), { title: signinErr ? 'Sign in with GitHub again' : '' }) : ''}
+      ${errCode ? renderErrorBox(signinErr ? '' : errCode, state.bindErrorDetail || errorMessage(errCode), { title: signinErr ? 'Sign in with Google or GitHub again' : '' }) : ''}
       ${goLiveErr ? renderErrorBox(goLiveErr, state.liveCheckError) : ''}
       <div class="earn-actions">
         <button type="button" class="earn-btn" data-action="go-live" aria-disabled="true">Go live</button>
@@ -2468,16 +2473,16 @@ export function mount(root, { toast }) {
     const walletLabel = { connecting: 'Open your wallet…', signing: 'Sign the message in your wallet…', minting: 'Signing you in…' }[state.signInStep] || 'Sign in with wallet';
     // A wallet and a GitHub sign-in are two seller accounts; a GitHub seller
     // re-signing in stays on GitHub rather than landing in an empty one.
-    const githubOnly = authMode() === 'key' && !state.previewMode;
+    const consoleOnly = authMode() === 'key' && !state.previewMode;
     const err = state.signInError;
     return `
       <div class="earn-modal-back" data-signin-backdrop>
         <div class="earn-modal earn-signin" role="dialog" aria-modal="true" aria-labelledby="earn-signin-title" aria-describedby="earn-signin-desc">
           <h3 id="earn-signin-title" class="earn-signin-title">Sign in to sell</h3>
-          <p id="earn-signin-desc" class="earn-body" style="margin-bottom:18px;">${githubOnly
-            ? 'You sell with your GitHub account. Sign in with GitHub again to continue.'
-            : 'Sign in with a wallet or with GitHub. They are separate seller accounts: offers and earnings stay with the one you list them under.'}</p>
-          ${githubOnly ? '' : `<div class="earn-signin-option">
+          <p id="earn-signin-desc" class="earn-body" style="margin-bottom:18px;">${consoleOnly
+            ? 'You sell with your Malibu Console account. Sign in with Google or GitHub again to continue.'
+            : 'Sign in with a wallet, Google, or GitHub. They are separate seller accounts: offers and earnings stay with the one you list them under.'}</p>
+          ${consoleOnly ? '' : `<div class="earn-signin-option">
             <button type="button" class="earn-btn" data-action="signin-wallet" ${busy ? 'aria-disabled="true"' : ''}>${walletLabel}</button>
             ${busy ? '<button type="button" class="earn-btn-ghost" data-action="signin-cancel">Cancel</button>' : ''}
             ${state.showSignInWalletPicker ? `
@@ -2494,7 +2499,10 @@ export function mount(root, { toast }) {
           </div>
           <div class="earn-signin-or" aria-hidden="true"><span>or</span></div>`}
           <div class="earn-signin-option">
-            <button type="button" class="earn-btn-ghost" data-action="signin-github" ${busy ? 'aria-disabled="true"' : ''}>Sign in with GitHub</button>
+            <div class="earn-row">
+              <button type="button" class="earn-btn-ghost" data-action="signin-google" ${busy ? 'aria-disabled="true"' : ''}>Sign in with Google</button>
+              <button type="button" class="earn-btn-ghost" data-action="signin-github" ${busy ? 'aria-disabled="true"' : ''}>Sign in with GitHub</button>
+            </div>
             <p class="earn-help">Uses your Malibu Console account. You lock a payout wallet in step 4.</p>
           </div>
           ${err ? renderErrorBox(err, state.signInErrorMessage || errorMessage(err)) : ''}
@@ -2957,6 +2965,17 @@ POST https://api.malibu.tech/v1/seller/auth/keys
       render();
     } else if (action === 'signin-wallet') {
       await walletSignIn();
+    } else if (action === 'signin-google') {
+      trackEvent('earn_signin', { provider: 'google' });
+      if (state.previewMode) {
+        Object.assign(state, { showSignIn: false, signedIn: true });
+        startTimer();
+        markStepDone(1);
+        state.step = 2;
+        render();
+        return;
+      }
+      startGoogleSignIn();
     } else if (action === 'signin-github') {
       trackEvent('earn_signin');
       if (state.previewMode) {
@@ -3011,7 +3030,9 @@ POST https://api.malibu.tech/v1/seller/auth/keys
       render();
       void syncStep4Wallets();
     } else if (action === 'bind-signin') {
-      if (!state.payoutLocked && state.bindStep === 'idle') startFreshSignIn();
+      if (!state.payoutLocked && state.bindStep === 'idle') startFreshSignIn('github');
+    } else if (action === 'bind-signin-google') {
+      if (!state.payoutLocked && state.bindStep === 'idle') startFreshSignIn('google');
     } else if (action === 'bind-signin-sametab') {
       if (!state.payoutLocked && state.bindStep === 'idle') startSameTabSignIn();
     } else if (action === 'cancel-bind') {
