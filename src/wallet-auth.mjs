@@ -3,6 +3,63 @@ import { markReferralAttributed, readStoredReferral } from './referral-attributi
 export const WALLET_AUTH_DOMAIN = 'malibu.tech';
 export const WALLET_SESSION_STORAGE_KEY = 'malibu.auth.wallet';
 export const API_KEY_STORAGE_KEY = 'malibu.mp.key';
+export const BASE_CHAIN_ID = 8453;
+export const BASE_CHAIN_HEX = '0x2105';
+
+const BASE_CHAIN_PARAMS = Object.freeze({
+  chainId: BASE_CHAIN_HEX,
+  chainName: 'Base',
+  nativeCurrency: Object.freeze({ name: 'Ether', symbol: 'ETH', decimals: 18 }),
+  rpcUrls: Object.freeze(['https://mainnet.base.org']),
+  blockExplorerUrls: Object.freeze(['https://basescan.org']),
+});
+
+function rpcErrorCode(err) {
+  return err?.code ?? err?.cause?.code ?? err?.data?.originalError?.code;
+}
+
+function isUnsupportedRpcMethod(err) {
+  if (rpcErrorCode(err) === -32601) return true;
+  const msg = String(err?.message || err?.cause?.message || '');
+  return /method not found|does not exist|not supported|unsupported method/i.test(msg);
+}
+
+export function challengeRequiresBaseChain(message, chainId = null) {
+  if (Number(chainId) === BASE_CHAIN_ID) return true;
+  return /^Chain ID:\s*8453\s*$/im.test(String(message || ''));
+}
+
+/** Ensures an EIP-1193 provider is on Base Mainnet (8453 / 0x2105) before EIP-4361 signing. */
+export async function ensureEvmBaseChain(provider, { wrap = (p) => p } = {}) {
+  if (!provider || typeof provider.request !== 'function') return;
+  let chainHex = '';
+  try {
+    chainHex = await wrap(provider.request({ method: 'eth_chainId' }));
+  } catch (err) {
+    if (isUnsupportedRpcMethod(err)) return;
+    throw err;
+  }
+  const trimmed = String(chainHex || '').trim();
+  if (!/^0x[0-9a-f]+$/i.test(trimmed)) return;
+  const parsed = Number.parseInt(trimmed, 16);
+  if (!Number.isFinite(parsed) || parsed === BASE_CHAIN_ID) return;
+  try {
+    await wrap(provider.request({
+      method: 'wallet_switchEthereumChain',
+      params: [{ chainId: BASE_CHAIN_HEX }],
+    }));
+  } catch (err) {
+    if (rpcErrorCode(err) === 4902) {
+      await wrap(provider.request({
+        method: 'wallet_addEthereumChain',
+        params: [BASE_CHAIN_PARAMS],
+      }));
+      return;
+    }
+    if (isUnsupportedRpcMethod(err)) return;
+    throw err;
+  }
+}
 
 const SUPPORTED_WALLET_META = Object.freeze([
   { id: 'phantom-solana', name: 'Phantom', chain: 'solana', badge: 'Solana' },
@@ -295,7 +352,7 @@ export async function connectWalletAccount(walletEntry) {
   throw new Error(`Unsupported wallet chain: ${chain}`);
 }
 
-export async function signChallengeWithWallet(walletEntry, message, address) {
+export async function signChallengeWithWallet(walletEntry, message, address, { chainId = null } = {}) {
   const { chain, provider } = walletEntry;
   if (chain === 'solana') {
     const bytes = new TextEncoder().encode(message);
@@ -303,6 +360,9 @@ export async function signChallengeWithWallet(walletEntry, message, address) {
     return encodeSolanaSignature(signed);
   }
   if (chain === 'evm') {
+    if (challengeRequiresBaseChain(message, chainId)) {
+      await ensureEvmBaseChain(provider);
+    }
     const sig = await provider.request({
       method: 'personal_sign',
       params: [utf8ToHex(message), address],
@@ -378,7 +438,12 @@ export async function signInWithWallet(walletEntry, {
   onStatus?.(`Approve signature in ${walletEntry.name}…`);
   let signature;
   try {
-    signature = await signChallengeWithWallet(walletEntry, challenge.message, challenge.address || connected.address);
+    signature = await signChallengeWithWallet(
+      walletEntry,
+      challenge.message,
+      challenge.address || connected.address,
+      { chainId: challenge.chain_id },
+    );
   } catch (err) {
     if (err?.code === 4001) throw new Error('Signature request declined in wallet.');
     throw err;
