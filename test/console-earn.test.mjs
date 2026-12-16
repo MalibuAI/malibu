@@ -1043,8 +1043,10 @@ test('go-live, key check, withdraw and offer replies are dropped after the sessi
   const slice = (a, b) => js.slice(js.indexOf(a), js.indexOf(b));
   const live = slice('async function runLiveCheckAndCreateOffers()', '// --- First payout-wallet bind');
   assert.match(live, /const gen = sessionGen;/);
-  assert.ok(live.indexOf('if (gen !== sessionGen || destroyed) return;') < live.indexOf('state.liveCheckState = \'failed\';'));
-  assert.ok(live.indexOf('if (gen !== sessionGen || destroyed) return;') < live.indexOf('state.offers = created;'));
+  assert.match(live, /isCurrent: \(\) => gen === sessionGen && !destroyed/);
+  assert.ok(live.indexOf('if (stale) return;') > 0);
+  assert.ok(live.indexOf('if (stale) return;') < live.indexOf('state.liveCheckState = \'failed\';'));
+  assert.ok(live.indexOf('if (stale) return;') < live.indexOf('state.offers = created;'));
   const jump = slice('function goLiveSucceeded(count)', 'async function runDiscover(');
   assert.match(jump, /if \(destroyed \|\| gen !== sessionGen\) return;/);
   const disc = slice('async function runDiscover(', 'async function runLiveCheckAndCreateOffers()');
@@ -1175,17 +1177,58 @@ test('seller_terms_ack_required and invalid_pricing have plain copy', async () =
 });
 
 test('a partial go-live names the models that were not listed', async () => {
+  const { createOffersInSequence } = await import('../console/views/earn-helpers.mjs');
+  const reply = (status, body) => ({ ok: status < 300, status, json: async () => body });
+  const run = async (replies, requests, isCurrent) => {
+    const sent = [];
+    const out = await createOffersInSequence({
+      fetchFn: async (url, init) => { sent.push({ url, body: JSON.parse(init.body) }); return replies[sent.length - 1]; },
+      apiBase: '/api', headers: {}, requests, isCurrent,
+    });
+    return { out, sent };
+  };
+  const reqs = [{ models: ['a', 'd'], cost_multiplier: 0.7 }, { models: ['c'], cost_multiplier: 0.95 }, { models: ['b'], cost_multiplier: 0.5 }];
+
+  // All succeed: three requests, nothing missing.
+  let r = await run([reply(201, { offers: [{ model: 'a' }, { model: 'd' }] }), reply(201, { offers: [{ model: 'c' }] }), reply(201, { offers: [{ model: 'b' }] })], reqs);
+  assert.equal(r.sent.length, 3);
+  assert.equal(r.sent[0].url, '/api/offers/bulk');
+  assert.deepEqual(r.out.created.map((o) => o.model), ['a', 'd', 'c', 'b']);
+  assert.deepEqual(r.out.notListed, []);
+  assert.equal(r.out.failure, null);
+
+  // The second request fails: it stops, and c plus the unsent b are named.
+  r = await run([reply(201, { offers: [{ model: 'a' }, { model: 'd' }] }), reply(422, { failures: [{ model: 'c', code: 'provider_probe_failed', message: 'x' }] })], reqs);
+  assert.equal(r.sent.length, 2);
+  assert.deepEqual(r.out.created.map((o) => o.model), ['a', 'd']);
+  assert.deepEqual(r.out.notListed, ['c', 'b']);
+  assert.equal(r.out.failure.code, 'provider_probe_failed');
+
+  // A per-model failure inside a successful reply is named too.
+  r = await run([reply(201, { offers: [{ model: 'a' }], failures: [{ model: 'd', code: 'model_not_available' }] }), reply(201, { offers: [{ model: 'c' }] }), reply(201, { offers: [{ model: 'b' }] })], reqs);
+  assert.deepEqual(r.out.notListed, ['d']);
+  assert.equal(r.out.failure, null);
+
+  // The first request fails: nothing created, every model named, error code kept.
+  r = await run([reply(401, { error: { code: 'invalid_token', message: 'no' } })], reqs);
+  assert.equal(r.sent.length, 1);
+  assert.deepEqual(r.out.created, []);
+  assert.deepEqual(r.out.notListed, ['a', 'd', 'c', 'b']);
+  assert.equal(r.out.failure.code, 'invalid_token');
+
+  // A reply after the session ended is dropped.
+  r = await run([reply(201, { offers: [{ model: 'a' }] })], reqs, () => false);
+  assert.equal(r.out.stale, true);
+  assert.deepEqual(r.out.created, []);
+
+  // The success screen names them and says how to list them.
   const js = await read('console/views/earn.js');
-  const live = js.slice(js.indexOf('async function runLiveCheckAndCreateOffers()'), js.indexOf('// --- First payout-wallet bind'));
-  // A failed request marks its models and every unsent request's models.
-  assert.match(live, /for \(const rest of requests\.slice\(i\)\) notListed\.push\(\.\.\.rest\.models\);/);
-  // Per-model failures inside a successful reply are kept too.
-  assert.match(live, /for \(const f of data\.failures \|\| \[\]\) if \(f\?\.model\) notListed\.push/);
-  assert.match(live, /state\.notListed = \[\.\.\.new Set\(notListed\)\]\.filter/);
-  // The success screen shows them.
-  const step6 = js.slice(js.indexOf('function renderStep6()'), js.indexOf('function renderStep6()') + 1200);
+  const step6 = js.slice(js.indexOf('function renderStep6()'), js.indexOf('function renderStep6()') + 1400);
   assert.match(step6, /data-not-listed/);
-  assert.match(step6, /Not listed:/);
+  assert.match(step6, /enter your key again/);
+  const live = js.slice(js.indexOf('async function runLiveCheckAndCreateOffers()'), js.indexOf('// --- First payout-wallet bind'));
+  assert.match(live, /createOffersInSequence\(/);
+  assert.match(live, /isCurrent: \(\) => gen === sessionGen && !destroyed/);
 });
 
 test('an older Gateway is never sent a multiplier outside its advertised range', async () => {

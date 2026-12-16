@@ -495,3 +495,32 @@ export function payoutMathLine(market = {}, minWithdraw = MIN_WITHDRAW_USDC) {
   const b = discountBounds(market);
   return `Buyers pay Malibu's list price. You set a discount from ${b.min}% to ${b.max}% off it and are paid the rest in USDC on Base, so a ${b.min}% discount pays you ${100 - b.min}%. Withdraw from ${formatUSD(minWithdraw)}.`;
 }
+
+// Sends offer requests one at a time and stops at the first refusal, so a
+// failing key or auth error is not repeated. Returns the created offers, the
+// first failure, and every model that was not listed: the failed request's
+// models, any request not sent after it, and per-model failures inside a
+// successful reply. isCurrent() false (the session ended) stops with
+// stale: true and nothing applied.
+export async function createOffersInSequence({ fetchFn, apiBase, headers, requests, isCurrent = () => true }) {
+  const created = [];
+  const notListed = [];
+  let failure = null;
+  for (const [i, body] of (requests || []).entries()) {
+    const res = await fetchFn(`${apiBase}/offers/bulk`, { method: 'POST', headers, body: JSON.stringify(body) });
+    let data = null;
+    try { data = await res.json(); } catch { /* non-JSON body */ }
+    if (!isCurrent()) return { stale: true, created: [], failure: null, notListed: [] };
+    if (res.ok && Array.isArray(data?.offers) && data.offers.length > 0) {
+      created.push(...data.offers);
+      for (const f of Array.isArray(data.failures) ? data.failures : []) if (f?.model) notListed.push(String(f.model));
+      continue;
+    }
+    const fail = data?.failures?.[0];
+    failure = { code: fail?.code || data?.error?.code || 'provider_probe_failed', message: fail?.message || data?.error?.message };
+    for (const rest of requests.slice(i)) notListed.push(...(rest.models || []));
+    break;
+  }
+  const live = new Set(created.map((o) => o.model));
+  return { stale: false, created, failure, notListed: [...new Set(notListed)].filter((m) => !live.has(m)) };
+}
