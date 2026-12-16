@@ -160,9 +160,9 @@ const paused = { id: 'off_p', status: OFFER_STATUS.INACTIVE };
 const retired = { id: 'off_r', status: OFFER_STATUS.RETIRED, healthy: false };
 
 test('retired offers cannot be resumed, only checked again (SPEC-056 R002)', () => {
-  assert.deepEqual(offerActions(retired), { pause: false, resume: false, checkAgain: true, remove: true });
-  assert.deepEqual(offerActions(paused), { pause: false, resume: true, checkAgain: false, remove: true });
-  assert.deepEqual(offerActions(active), { pause: true, resume: false, checkAgain: false, remove: true });
+  assert.deepEqual(offerActions(retired), { pause: false, resume: false, checkAgain: true, reprice: false, remove: true });
+  assert.deepEqual(offerActions(paused), { pause: false, resume: true, checkAgain: false, reprice: true, remove: true });
+  assert.deepEqual(offerActions(active), { pause: true, resume: false, checkAgain: false, reprice: true, remove: true });
 });
 
 test('offer action requests target one offer by id', () => {
@@ -916,9 +916,10 @@ test('step 1 lists live providers and the payout math before sign-in', () => {
   assert.equal(providerNamesLine([]), '');
   assert.equal(providerNamesLine([list[1]]), 'OpenAI');
   const line = payoutMathLine({ buyback_factor: 0.9, min_multiplier: 0.5, max_multiplier: 0.95 });
-  assert.equal(line, "Buyers pay Malibu's rate card price. You are paid 90% of it by default, or a rate you set from 50% to 95%, in USDC on Base. Withdraw from $1.00.");
-  // Missing or nonsense fields fall back to the launch values.
+  assert.equal(line, "Buyers pay Malibu's list price. You set a discount from 5% to 50% off it and are paid the rest in USDC on Base, so a 5% discount pays you 95%. Withdraw from $1.00.");
+  // Missing or nonsense fields fall back to the older Gateway's safe range.
   assert.equal(payoutMathLine({ buyback_factor: 'x', max_multiplier: 7 }), line);
+  assert.match(payoutMathLine({ seller_terms_version: 'v1', min_discount_percent: 5, max_discount_percent: 80 }), /from 5% to 80% off/);
 });
 
 test('locked steps are not buttons and say why', async () => {
@@ -1042,8 +1043,10 @@ test('go-live, key check, withdraw and offer replies are dropped after the sessi
   const slice = (a, b) => js.slice(js.indexOf(a), js.indexOf(b));
   const live = slice('async function runLiveCheckAndCreateOffers()', '// --- First payout-wallet bind');
   assert.match(live, /const gen = sessionGen;/);
-  assert.ok(live.indexOf('if (gen !== sessionGen || destroyed) return;') < live.indexOf('state.liveCheckState = \'failed\';'));
-  assert.ok(live.indexOf('if (gen !== sessionGen || destroyed) return;') < live.indexOf('state.offers = data.offers;'));
+  assert.match(live, /isCurrent: \(\) => gen === sessionGen && !destroyed/);
+  assert.ok(live.indexOf('if (stale) return;') > 0);
+  assert.ok(live.indexOf('if (stale) return;') < live.indexOf('state.liveCheckState = \'failed\';'));
+  assert.ok(live.indexOf('if (stale) return;') < live.indexOf('state.offers = created;'));
   const jump = slice('function goLiveSucceeded(count)', 'async function runDiscover(');
   assert.match(jump, /if \(destroyed \|\| gen !== sessionGen\) return;/);
   const disc = slice('async function runDiscover(', 'async function runLiveCheckAndCreateOffers()');
@@ -1051,4 +1054,212 @@ test('go-live, key check, withdraw and offer replies are dropped after the sessi
   const wd = slice('async function sendWithdraw()', 'function renderStep');
   assert.equal((wd.match(/if \(gen !== sessionGen \|\| destroyed\) return;/g) || []).length, 2);
   assert.match(js, /if \(destroyed \|\| gen !== sessionGen\) return;\n\s*if \(!result\.ok\) \{/);
+});
+
+// ---- Discount pricing and resale acknowledgements (SPEC-056 v0.4.8) ------
+
+test('discountBounds reads a v0.4.8 Gateway and falls back to the older multiplier range', async () => {
+  const { discountBounds } = await import('../console/views/earn-helpers.mjs');
+  assert.deepEqual(discountBounds({ seller_terms_version: '2026-12-16-v1', min_discount_percent: 5, max_discount_percent: 80, default_discount_percent: 50 }),
+    { min: 5, max: 80, def: 50, newApi: true, termsVersion: '2026-12-16-v1' });
+  // The new Gateway's default cap is 50 until the operator raises it.
+  assert.deepEqual(discountBounds({ seller_terms_version: 'v', min_discount_percent: 5, max_discount_percent: 50, default_discount_percent: 50 }).max, 50);
+  // A default above the cap is pulled inside it.
+  assert.equal(discountBounds({ seller_terms_version: 'v', min_discount_percent: 5, max_discount_percent: 20, default_discount_percent: 50 }).def, 20);
+  // Older Gateway: no seller_terms_version, range from its multipliers.
+  assert.deepEqual(discountBounds({ min_multiplier: 0.5, max_multiplier: 0.95, buyback_factor: 0.9 }), { min: 5, max: 50, def: 50, newApi: false, termsVersion: '' });
+  // Nothing known: the safe older range, never 80.
+  assert.deepEqual(discountBounds({}), { min: 5, max: 50, def: 50, newApi: false, termsVersion: '' });
+  // Nonsense never widens past 5..80.
+  assert.deepEqual(discountBounds({ seller_terms_version: 'v', min_discount_percent: 0, max_discount_percent: 99 }), { min: 5, max: 80, def: 50, newApi: true, termsVersion: 'v' });
+  assert.equal(discountBounds({ min_multiplier: 0.1, max_multiplier: 0.95 }).max, 80);
+});
+
+test('clampDiscount keeps whole numbers inside the bounds', async () => {
+  const { clampDiscount, discountBounds } = await import('../console/views/earn-helpers.mjs');
+  const b = discountBounds({ seller_terms_version: 'v', min_discount_percent: 5, max_discount_percent: 80 });
+  assert.equal(clampDiscount('37', b), 37);
+  assert.equal(clampDiscount('12.6', b), 13);
+  assert.equal(clampDiscount('2', b), 5);
+  assert.equal(clampDiscount(95, b), 80);
+  assert.equal(clampDiscount('', b), 50);
+  assert.equal(clampDiscount('abc', b, 30), 30);
+  assert.equal(clampDiscount(70, discountBounds({ min_multiplier: 0.5, max_multiplier: 0.95 })), 50);
+});
+
+test('payout at 5%, 50% and 80% discount is list x (1 - discount)', async () => {
+  const { sellerRatesAtDiscount, discountFactor } = await import('../console/views/earn-helpers.mjs');
+  const rate = { buyerInPerM: 1.85, buyerOutPerM: 9.25 };
+  const at = (d) => sellerRatesAtDiscount(rate, d);
+  assert.equal(discountFactor(5), 0.95);
+  assert.equal(discountFactor(50), 0.5);
+  assert.equal(discountFactor(80), 0.2);
+  assert.ok(Math.abs(at(5).inPerM - 1.7575) < 1e-9 && Math.abs(at(5).outPerM - 8.7875) < 1e-9);
+  assert.ok(Math.abs(at(50).inPerM - 0.925) < 1e-9 && Math.abs(at(50).outPerM - 4.625) < 1e-9);
+  assert.ok(Math.abs(at(80).inPerM - 0.37) < 1e-9 && Math.abs(at(80).outPerM - 1.85) < 1e-9);
+  assert.equal(sellerRatesAtDiscount(undefined, 50), null);
+});
+
+test('a v0.4.8 Gateway gets one bulk request with discounts and both acknowledgements', async () => {
+  const { buildOfferRequests, discountBounds } = await import('../console/views/earn-helpers.mjs');
+  const bounds = discountBounds({ seller_terms_version: 'v', min_discount_percent: 5, max_discount_percent: 80, default_discount_percent: 50 });
+  const acks = { providerTerms: true, persistsState: true };
+  const base = { provider_id: 'p', api_key: 'k', cap_daily_usd: 0 };
+  assert.deepEqual(buildOfferRequests({ bounds, defaultDiscount: 50, modelDiscounts: new Map([['b', 80], ['c', 50]]), models: ['a', 'b', 'c'], acks, base }), [{
+    provider_id: 'p', api_key: 'k', cap_daily_usd: 0, models: ['a', 'b', 'c'], discount_percent: 50, model_discounts: { b: 80 },
+    ack_provider_terms: true, ack_persists_state: true,
+  }]);
+  // No overrides: no model_discounts field at all.
+  assert.equal('model_discounts' in buildOfferRequests({ bounds, defaultDiscount: 30, models: ['a'], acks })[0], false);
+  // Out-of-range overrides are clamped, never sent raw.
+  assert.deepEqual(buildOfferRequests({ bounds, defaultDiscount: 50, modelDiscounts: { a: 99 }, models: ['a'], acks })[0].model_discounts, { a: 80 });
+  // Without both acknowledgements nothing is sent.
+  assert.deepEqual(buildOfferRequests({ bounds, defaultDiscount: 50, models: ['a'], acks: { providerTerms: true } }), []);
+  assert.deepEqual(buildOfferRequests({ bounds, defaultDiscount: 50, models: [], acks }), []);
+});
+
+test('an older Gateway gets only legacy fields, one request per discount, capped at 50%', async () => {
+  const { buildOfferRequests, discountBounds } = await import('../console/views/earn-helpers.mjs');
+  const bounds = discountBounds({ min_multiplier: 0.5, max_multiplier: 0.95, buyback_factor: 0.9 });
+  const reqs = buildOfferRequests({ bounds, defaultDiscount: 30, modelDiscounts: { b: 80, c: 5, d: 30 }, models: ['a', 'b', 'c', 'd'], acks: { providerTerms: true, persistsState: true }, base: { provider_id: 'p' } });
+  assert.deepEqual(reqs, [
+    { provider_id: 'p', models: ['a', 'd'], pricing_mode: 'cost_multiplier', cost_multiplier: 0.7 },
+    { provider_id: 'p', models: ['c'], pricing_mode: 'cost_multiplier', cost_multiplier: 0.95 },
+    { provider_id: 'p', models: ['b'], pricing_mode: 'cost_multiplier', cost_multiplier: 0.5 },
+  ]);
+  for (const r of reqs) {
+    for (const k of ['ack_provider_terms', 'ack_persists_state', 'discount_percent', 'model_discounts']) assert.equal(k in r, false, k);
+  }
+});
+
+test('repricing a live offer sends discount_percent or the legacy pair', async () => {
+  const { offerActionRequest, discountBounds, offerDiscountPercent, performOfferAction } = await import('../console/views/earn-helpers.mjs');
+  const fresh = discountBounds({ seller_terms_version: 'v', min_discount_percent: 5, max_discount_percent: 80 });
+  const old = discountBounds({ min_multiplier: 0.5, max_multiplier: 0.95 });
+  assert.deepEqual(offerActionRequest('reprice', 'off_1', { discount: 60, bounds: fresh }), { path: '/offers/off_1', method: 'PATCH', body: { discount_percent: 60 } });
+  assert.deepEqual(offerActionRequest('reprice', 'off_1', { discount: 60, bounds: old }), { path: '/offers/off_1', method: 'PATCH', body: { pricing_mode: 'cost_multiplier', cost_multiplier: 0.5 } });
+  assert.equal(offerDiscountPercent({ discount_percent: 35 }), 35);
+  assert.equal(offerDiscountPercent({ cost_multiplier: 0.9 }), 10);
+  assert.equal(offerDiscountPercent({}), null);
+  // A retired offer cannot be repriced.
+  const out = await performOfferAction({ fetchFn: () => { throw new Error('no call'); }, apiBase: '', headers: {}, action: 'reprice', offer: { id: 'o', status: 'system:chronic_failure' }, discount: 50, bounds: fresh });
+  assert.equal(out.ok, false);
+  let sent = null;
+  const ok = await performOfferAction({ fetchFn: async (url, init) => { sent = { url, init }; return { ok: true, status: 200 }; }, apiBase: '/api', headers: {}, action: 'reprice', offer: { id: 'o', status: 'active' }, discount: 70, bounds: fresh });
+  assert.equal(ok.ok, true);
+  assert.deepEqual(JSON.parse(sent.init.body), { discount_percent: 70 });
+});
+
+test('Earn view requires both resale boxes, shows the notice and drops buyback mode', async () => {
+  const js = await read('console/views/earn.js');
+  assert.match(js, /data-input="ack-provider-terms"/);
+  assert.match(js, /data-input="ack-persists-state"/);
+  assert.match(js, /const blocked = locked \|\| atOfferLimit \|\| !acksGiven\(\);/);
+  assert.match(js, /if \(!acksGiven\(\) \|\| state\.discoverState === 'checking'/);
+  assert.match(js, /You're responsible for making sure your provider's terms allow resale before you list a key\./);
+  assert.match(js, /SELLER_TERMS_URL = '\/terms\/#selling-api-keys'/);
+  assert.doesNotMatch(js, /data-pricing-mode|Fixed buyback|declarationChecked/);
+  // The create path only builds requests through the gated helper.
+  const live = js.slice(js.indexOf('async function runLiveCheckAndCreateOffers()'), js.indexOf('// --- First payout-wallet bind'));
+  assert.match(live, /buildOfferRequests\(/);
+  assert.doesNotMatch(live, /ack_provider_terms|ack_persists_state|model_discounts|pricing_mode|cost_multiplier/);
+  assert.match(js, /data-model-discount=/);
+  assert.match(js, /Buyer pays<br>in \/ out per 1M/);
+  assert.match(js, /You are paid, USDC<br>in \/ out per 1M/);
+  const terms = await read('terms/index.html');
+  assert.match(terms, /<h3 id="selling-api-keys">/);
+});
+
+test('seller_terms_ack_required and invalid_pricing have plain copy', async () => {
+  const { errorMessage } = await import('../console/views/earn-helpers.mjs');
+  assert.match(errorMessage('seller_terms_ack_required'), /Tick both boxes/);
+  assert.match(errorMessage('invalid_pricing'), /discount/);
+});
+
+test('a partial go-live names the models that were not listed', async () => {
+  const { createOffersInSequence } = await import('../console/views/earn-helpers.mjs');
+  const reply = (status, body) => ({ ok: status < 300, status, json: async () => body });
+  const run = async (replies, requests, isCurrent) => {
+    const sent = [];
+    const out = await createOffersInSequence({
+      fetchFn: async (url, init) => { sent.push({ url, body: JSON.parse(init.body) }); return replies[sent.length - 1]; },
+      apiBase: '/api', headers: {}, requests, isCurrent,
+    });
+    return { out, sent };
+  };
+  const reqs = [{ models: ['a', 'd'], cost_multiplier: 0.7 }, { models: ['c'], cost_multiplier: 0.95 }, { models: ['b'], cost_multiplier: 0.5 }];
+
+  // All succeed: three requests, nothing missing.
+  let r = await run([reply(201, { offers: [{ model: 'a' }, { model: 'd' }] }), reply(201, { offers: [{ model: 'c' }] }), reply(201, { offers: [{ model: 'b' }] })], reqs);
+  assert.equal(r.sent.length, 3);
+  assert.equal(r.sent[0].url, '/api/offers/bulk');
+  assert.deepEqual(r.out.created.map((o) => o.model), ['a', 'd', 'c', 'b']);
+  assert.deepEqual(r.out.notListed, []);
+  assert.equal(r.out.failure, null);
+
+  // The second request fails: it stops, and c plus the unsent b are named.
+  r = await run([reply(201, { offers: [{ model: 'a' }, { model: 'd' }] }), reply(422, { failures: [{ model: 'c', code: 'provider_probe_failed', message: 'x' }] })], reqs);
+  assert.equal(r.sent.length, 2);
+  assert.deepEqual(r.out.created.map((o) => o.model), ['a', 'd']);
+  assert.deepEqual(r.out.notListed, ['c', 'b']);
+  assert.equal(r.out.failure.code, 'provider_probe_failed');
+
+  // A per-model failure inside a successful reply is named too.
+  r = await run([reply(201, { offers: [{ model: 'a' }], failures: [{ model: 'd', code: 'model_not_available' }] }), reply(201, { offers: [{ model: 'c' }] }), reply(201, { offers: [{ model: 'b' }] })], reqs);
+  assert.deepEqual(r.out.notListed, ['d']);
+  assert.equal(r.out.failure, null);
+
+  // The first request fails: nothing created, every model named, error code kept.
+  r = await run([reply(401, { error: { code: 'invalid_token', message: 'no' } })], reqs);
+  assert.equal(r.sent.length, 1);
+  assert.deepEqual(r.out.created, []);
+  assert.deepEqual(r.out.notListed, ['a', 'd', 'c', 'b']);
+  assert.equal(r.out.failure.code, 'invalid_token');
+
+  // A reply after the session ended is dropped.
+  r = await run([reply(201, { offers: [{ model: 'a' }] })], reqs, () => false);
+  assert.equal(r.out.stale, true);
+  assert.deepEqual(r.out.created, []);
+
+  // The success screen names them and says how to list them.
+  const js = await read('console/views/earn.js');
+  const step6 = js.slice(js.indexOf('function renderStep6()'), js.indexOf('function renderStep6()') + 1400);
+  assert.match(step6, /data-not-listed/);
+  assert.match(step6, /enter your key again/);
+  const live = js.slice(js.indexOf('async function runLiveCheckAndCreateOffers()'), js.indexOf('// --- First payout-wallet bind'));
+  assert.match(live, /createOffersInSequence\(/);
+  assert.match(live, /isCurrent: \(\) => gen === sessionGen && !destroyed/);
+});
+
+test('an older Gateway is never sent a multiplier outside its advertised range', async () => {
+  const { buildOfferRequests, discountBounds, discountPatchBody } = await import('../console/views/earn-helpers.mjs');
+  const acks = { providerTerms: true, persistsState: true };
+  const lows = [0.1, 0.2, 0.25, 0.333, 0.5, 0.505, 0.555, 0.6, 0.75, 0.9];
+  const highs = [0.95, 0.949, 0.9, 0.851];
+  for (const lo of lows) {
+    for (const hi of highs) {
+      if (hi < lo) continue;
+      const bounds = discountBounds({ min_multiplier: lo, max_multiplier: hi });
+      for (let d = 0; d <= 100; d++) {
+        const reqs = buildOfferRequests({ bounds, defaultDiscount: d, modelDiscounts: { b: 100 - d }, models: ['a', 'b'], acks });
+        for (const r of reqs) {
+          assert.ok(r.cost_multiplier >= lo - 1e-12 && r.cost_multiplier <= hi + 1e-12, `lo=${lo} hi=${hi} d=${d} sent ${r.cost_multiplier}`);
+        }
+        const patch = discountPatchBody(d, bounds);
+        assert.ok(patch.cost_multiplier >= lo - 1e-12 && patch.cost_multiplier <= hi + 1e-12, `patch lo=${lo} hi=${hi} d=${d}`);
+      }
+    }
+  }
+  // Fractional limits round inward.
+  assert.equal(discountBounds({ min_multiplier: 0.555, max_multiplier: 0.95 }).max, 44);
+  assert.equal(discountBounds({ min_multiplier: 0.5, max_multiplier: 0.949 }).min, 6);
+});
+
+test('saving an invalid live-offer discount shows an error and sends nothing', async () => {
+  const js = await read('console/views/earn.js');
+  const run = js.slice(js.indexOf('async function runOfferAction('), js.indexOf('function ensurePreviewOffers()'));
+  const guard = run.indexOf("code: 'invalid_pricing'");
+  assert.ok(guard > 0);
+  assert.ok(guard < run.indexOf('performOfferAction('));
+  assert.ok(guard < run.indexOf('if (state.previewMode)'));
 });

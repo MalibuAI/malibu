@@ -12,6 +12,14 @@ export const BUYBACK_FACTOR = 0.9;
 export const MIN_COST_MULTIPLIER = 0.5;
 export const MAX_COST_MULTIPLIER = 0.95;
 export const MAX_ACTIVE_OFFERS = 50;
+// SPEC-056 v0.4.8 discount pricing: a whole-number percent off Malibu's rate
+// card, 5..80, pre-filled at 50. The seller is paid (100 - discount)% of the
+// buyer price, so Malibu keeps at least 5%.
+export const MIN_DISCOUNT_PERCENT = 5;
+export const MAX_DISCOUNT_PERCENT = 80;
+export const DEFAULT_DISCOUNT_PERCENT = 50;
+// Older Gateways advertise only min/max_multiplier; their floor is 0.50.
+export const LEGACY_MAX_DISCOUNT_PERCENT = 50;
 // Seller ledger (SPEC-005 Appendix H): $1.00 minimum withdrawal. Partners have
 // no hold; open-track sellers have a hold that follows their trust level.
 export const MIN_WITHDRAW_USDC = 1;
@@ -57,6 +65,8 @@ export const ERROR_COPY = Object.freeze({
   seller_payout_wallet_required: 'Bind your Base payout wallet with a wallet signature first.',
   seller_payout_wallet_mismatch: 'Payouts can only go to the locked address on your seller account.',
   seller_transfer_verifier_unavailable: 'Payouts are not switched on yet. Your earnings are safe and you can withdraw once they are.',
+  seller_terms_ack_required: 'Tick both boxes about your provider\'s terms before listing this key.',
+  invalid_pricing: 'That discount is outside the allowed range. Pick a whole number in the range shown.',
   seller_ledger_unavailable: 'Earnings are not available right now. Your balance is safe. Try again in a few minutes.',
   payout_cap_exceeded: 'This withdrawal is over the payout limit for now. Try a smaller amount later, or wait for the daily limit to reset.',
   payout_address_required: 'Add a Base payout address before going live.',
@@ -128,6 +138,111 @@ export async function readApiError(res, fallbackCode = 'request_failed') {
   try { data = await res.json(); } catch { /* non-JSON body */ }
   const code = data?.error?.code || fallbackCode;
   return { code, message: errorMessage(code, data?.error?.message), data };
+}
+
+const clampInt = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
+
+// Discount bounds from GET /v1/seller/providers. A Gateway with
+// seller_terms_version takes discount_percent and the resale
+// acknowledgements (newApi); an older one refuses unknown JSON fields, so the
+// Console sends it only pricing_mode + cost_multiplier inside its advertised
+// multiplier range.
+export function discountBounds(market = {}) {
+  const m = market && typeof market === 'object' ? market : {};
+  const terms = typeof m.seller_terms_version === 'string' ? m.seller_terms_version.trim() : '';
+  const whole = (v) => (Number.isInteger(v) ? v : NaN);
+  let min;
+  let max;
+  if (terms) {
+    min = whole(m.min_discount_percent);
+    max = whole(m.max_discount_percent);
+  } else {
+    const lo = Number(m.min_multiplier);
+    const hi = Number(m.max_multiplier);
+    // Round inward, so (100 - d) / 100 always stays inside the Gateway's
+    // advertised [min_multiplier, max_multiplier]: never a multiplier it refuses.
+    max = lo > 0 && lo <= 1 ? Math.floor((1 - lo) * 100 + 1e-9) : NaN;
+    min = hi > 0 && hi <= 1 ? Math.ceil((1 - hi) * 100 - 1e-9) : NaN;
+  }
+  if (!Number.isFinite(min)) min = MIN_DISCOUNT_PERCENT;
+  if (!Number.isFinite(max)) max = LEGACY_MAX_DISCOUNT_PERCENT;
+  min = clampInt(min, MIN_DISCOUNT_PERCENT, MAX_DISCOUNT_PERCENT);
+  max = clampInt(max, min, MAX_DISCOUNT_PERCENT);
+  const def = terms && Number.isInteger(m.default_discount_percent) ? m.default_discount_percent : DEFAULT_DISCOUNT_PERCENT;
+  return { min, max, def: clampInt(def, min, max), newApi: Boolean(terms), termsVersion: terms };
+}
+
+// A typed discount as a whole number inside bounds; blank or invalid gives
+// fallback (the key default).
+export function clampDiscount(value, bounds, fallback = bounds?.def ?? DEFAULT_DISCOUNT_PERCENT) {
+  const b = bounds || discountBounds();
+  const raw = typeof value === 'string' ? value.trim() : value;
+  const n = raw === '' || raw === null || raw === undefined ? NaN : Math.round(Number(raw));
+  return clampInt(Number.isFinite(n) ? n : fallback, b.min, b.max);
+}
+
+// Seller share of the buyer price for a discount, as cost_multiplier.
+export function discountFactor(discountPct) {
+  return Math.round(100 - Number(discountPct)) / 100;
+}
+
+// The discount an offer is priced at: discount_percent from a v0.4.8
+// Gateway, else 1 - cost_multiplier.
+export function offerDiscountPercent(offer) {
+  const d = Number(offer?.discount_percent);
+  if (offer && offer.discount_percent !== undefined && offer.discount_percent !== null && Number.isFinite(d)) return Math.round(d * 10) / 10;
+  const f = Number(offer?.cost_multiplier);
+  if (Number.isFinite(f) && f > 0 && f <= 1) return Math.round((1 - f) * 1000) / 10;
+  return null;
+}
+
+// Exact USDC per 1M in/out tokens at a discount; null if unpriced.
+export function sellerRatesAtDiscount(rate, discountPct) {
+  if (!rate || !(rate.buyerInPerM > 0 || rate.buyerOutPerM > 0)) return null;
+  const factor = discountFactor(discountPct);
+  if (!(factor > 0)) return null;
+  return { factor, inPerM: sellerPayoutPerM(rate.buyerInPerM, factor), outPerM: sellerPayoutPerM(rate.buyerOutPerM, factor) };
+}
+
+// Create-offer request bodies for the selected models. A v0.4.8 Gateway gets
+// one bulk request with discount_percent, model_discounts and both
+// acknowledgements. An older Gateway gets one legacy request per distinct
+// discount (it has no per-model price), with no new fields. Returns [] when
+// a model is missing or the acknowledgements are not both given.
+export function buildOfferRequests({ bounds, defaultDiscount, modelDiscounts, models, acks, base = {} }) {
+  const b = bounds || discountBounds();
+  const list = Array.isArray(models) ? models.filter((m) => typeof m === 'string' && m) : [];
+  if (list.length === 0 || !acks?.providerTerms || !acks?.persistsState) return [];
+  const def = clampDiscount(defaultDiscount, b);
+  const per = modelDiscounts instanceof Map ? modelDiscounts : new Map(Object.entries(modelDiscounts || {}));
+  const priceOf = (m) => (per.has(m) ? clampDiscount(per.get(m), b, def) : def);
+  if (b.newApi) {
+    const overrides = {};
+    for (const m of list) if (priceOf(m) !== def) overrides[m] = priceOf(m);
+    return [{
+      ...base,
+      models: list,
+      discount_percent: def,
+      ...(Object.keys(overrides).length > 0 ? { model_discounts: overrides } : {}),
+      ack_provider_terms: true,
+      ack_persists_state: true,
+    }];
+  }
+  const groups = new Map();
+  for (const m of list) {
+    const d = priceOf(m);
+    if (!groups.has(d)) groups.set(d, []);
+    groups.get(d).push(m);
+  }
+  const order = [...groups.keys()].sort((x, y) => (x === def ? -1 : y === def ? 1 : x - y));
+  return order.map((d) => ({ ...base, models: groups.get(d), pricing_mode: 'cost_multiplier', cost_multiplier: discountFactor(d) }));
+}
+
+// PATCH body that reprices one offer to a discount.
+export function discountPatchBody(discountPct, bounds) {
+  const b = bounds || discountBounds();
+  const d = clampDiscount(discountPct, b);
+  return b.newApi ? { discount_percent: d } : { pricing_mode: 'cost_multiplier', cost_multiplier: discountFactor(d) };
 }
 
 // Seller share of the buyer price sent as cost_multiplier.
@@ -271,11 +386,12 @@ export function offerActions(offer) {
     pause: status === OFFER_STATUS.ACTIVE,
     resume: status === OFFER_STATUS.INACTIVE,
     checkAgain: status === OFFER_STATUS.RETIRED,
+    reprice: status === OFFER_STATUS.ACTIVE || status === OFFER_STATUS.INACTIVE,
     remove: Boolean(offer?.id),
   };
 }
 
-export function offerActionRequest(action, offerId) {
+export function offerActionRequest(action, offerId, opts = {}) {
   const id = String(offerId || '');
   if (!id) return null;
   const path = `/offers/${encodeURIComponent(id)}`;
@@ -284,21 +400,22 @@ export function offerActionRequest(action, offerId) {
     case 'resume': return { path, method: 'PATCH', body: { status: OFFER_STATUS.ACTIVE } };
     case 'check-again': return { path: `${path}/check-again`, method: 'POST', body: null };
     case 'remove': return { path, method: 'DELETE', body: null };
+    case 'reprice': return { path, method: 'PATCH', body: discountPatchBody(opts.discount, opts.bounds) };
     default: return null;
   }
 }
 
-const ACTION_KEY = { pause: 'pause', resume: 'resume', 'check-again': 'checkAgain', remove: 'remove' };
+const ACTION_KEY = { pause: 'pause', resume: 'resume', 'check-again': 'checkAgain', reprice: 'reprice', remove: 'remove' };
 
 // Reports success only on a 2xx.
-export async function performOfferAction({ fetchFn, apiBase, headers, action, offer }) {
+export async function performOfferAction({ fetchFn, apiBase, headers, action, offer, discount, bounds }) {
   const allowedKey = ACTION_KEY[action];
   if (!allowedKey || !offerActions(offer)[allowedKey]) {
     return { ok: false, code: 'action_not_allowed', message: action === 'resume' && offer?.status === OFFER_STATUS.RETIRED
       ? 'This offer was retired after repeated failures. Use Check again to re-test it.'
       : 'That action is not available for this offer.' };
   }
-  const req = offerActionRequest(action, offer.id);
+  const req = offerActionRequest(action, offer.id, { discount, bounds });
   let res;
   try {
     res = await fetchFn(`${apiBase}${req.path}`, {
@@ -375,12 +492,35 @@ export function providerNamesLine(providers) {
 // One line of payout math from the providers response; falls back to the
 // SPEC-056 launch values when a field is missing.
 export function payoutMathLine(market = {}, minWithdraw = MIN_WITHDRAW_USDC) {
-  const pct = (v, d) => {
-    const n = Number(v);
-    return Math.round((Number.isFinite(n) && n > 0 && n <= 1 ? n : d) * 100);
-  };
-  const buyback = pct(market.buyback_factor, BUYBACK_FACTOR);
-  const lo = pct(market.min_multiplier, MIN_COST_MULTIPLIER);
-  const hi = pct(market.max_multiplier, MAX_COST_MULTIPLIER);
-  return `Buyers pay Malibu's rate card price. You are paid ${buyback}% of it by default, or a rate you set from ${lo}% to ${hi}%, in USDC on Base. Withdraw from ${formatUSD(minWithdraw)}.`;
+  const b = discountBounds(market);
+  return `Buyers pay Malibu's list price. You set a discount from ${b.min}% to ${b.max}% off it and are paid the rest in USDC on Base, so a ${b.min}% discount pays you ${100 - b.min}%. Withdraw from ${formatUSD(minWithdraw)}.`;
+}
+
+// Sends offer requests one at a time and stops at the first refusal, so a
+// failing key or auth error is not repeated. Returns the created offers, the
+// first failure, and every model that was not listed: the failed request's
+// models, any request not sent after it, and per-model failures inside a
+// successful reply. isCurrent() false (the session ended) stops with
+// stale: true and nothing applied.
+export async function createOffersInSequence({ fetchFn, apiBase, headers, requests, isCurrent = () => true }) {
+  const created = [];
+  const notListed = [];
+  let failure = null;
+  for (const [i, body] of (requests || []).entries()) {
+    const res = await fetchFn(`${apiBase}/offers/bulk`, { method: 'POST', headers, body: JSON.stringify(body) });
+    let data = null;
+    try { data = await res.json(); } catch { /* non-JSON body */ }
+    if (!isCurrent()) return { stale: true, created: [], failure: null, notListed: [] };
+    if (res.ok && Array.isArray(data?.offers) && data.offers.length > 0) {
+      created.push(...data.offers);
+      for (const f of Array.isArray(data.failures) ? data.failures : []) if (f?.model) notListed.push(String(f.model));
+      continue;
+    }
+    const fail = data?.failures?.[0];
+    failure = { code: fail?.code || data?.error?.code || 'provider_probe_failed', message: fail?.message || data?.error?.message };
+    for (const rest of requests.slice(i)) notListed.push(...(rest.models || []));
+    break;
+  }
+  const live = new Set(created.map((o) => o.model));
+  return { stale: false, created, failure, notListed: [...new Set(notListed)].filter((m) => !live.has(m)) };
 }
