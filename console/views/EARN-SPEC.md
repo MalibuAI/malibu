@@ -1,7 +1,7 @@
 # Console Earn View Specification
 
 **Status:** Canonical UI and client-contract spec for `/console/?view=earn` (source-only; not copied into `dist/` by Vite)
-**Reconciled to:** `console/views/earn.js`, `console/views/earn-helpers.mjs`, `console/seller-session.mjs`, `console/seller-bind.mjs`, and `SPEC-056` v0.4.15.
+**Reconciled to:** `console/views/earn.js`, `console/views/earn-helpers.mjs`, `console/seller-session.mjs`, `console/seller-bind.mjs`, and `SPEC-056` v0.4.17.
 
 This document specifies the Console Earn view's auth lifecycle, step state machine, Gateway contract, error-code parity, UI/security invariants, and test coverage. Normative backend rules live in `SPEC-056` and `SPEC-005` Appendix H.
 
@@ -62,7 +62,7 @@ The Earn view uses a 7-step progress rail (desktop) / compact header (mobile `< 
    - Polls `offers`, `earnings`, `payouts`, and `health-log` every 10 seconds.
    - Displays overall offer status (`Live · in order book`, `Backing off`, `Paused`, `Paused after failures`), total earned USDC, recent paid requests (`50+` cap), today's spend vs daily cap.
    - **Frozen banner (`SPEC-056` R009):** when `earnings.frozen === true` or withdraw returns `423 seller_frozen`, shows fixed review copy with support link and disables **Withdraw USDC**. Never reads or displays `frozen_reason`.
-   - **Payout card:** available, in-flight, and paid USDC totals, **Withdraw USDC** (`POST /v1/seller/payouts/withdraw` with `{ mode: 'sponsored', payout_address }`, enabled when `available >= minWithdrawUSDC` and not frozen), and recent payouts with Basescan links.
+   - **Payout card:** available, in-flight, paid, and converted API-credit totals, a 2-option payout destination picker (**USDC on Base** vs **Malibu API credits**), **Withdraw USDC** (`POST /v1/seller/payouts/withdraw` with `{ mode: 'sponsored', payout_address }`, enabled when `available >= minWithdrawUSDC` and not frozen), **Apply as API credits** (`POST /v1/seller/payouts/convert-credits` with `{ idempotency_key }`, enabled for Console buyer-capable accounts when `available >= $0.01` and not frozen; wallet-only sessions are informed to withdraw to Base USDC), and recent payouts with Basescan links.
    - **Seller account card (`SPEC-056` R007):** track (`Partner` / `Open`), trust level (`New` / `Established` / `Trusted`), payout hold window, pending balance, next unlock time in UTC, and voided amount when `> 0`. Hidden on older Gateways that omit `track`.
    - **Offers list:** per-offer status, inline discount repricing (`PATCH /v1/seller/offers/{id}`), Pause / Resume (`PATCH`), Check again (`POST /check-again` for `system:chronic_failure` offers only), and Remove (`DELETE` behind confirmation modal).
    - **Demand by model (`SPEC-056` v0.4.15):** displays per-model win rate and daily skip-reason breakdown (`won`, `outbid`, `backed off`, `hit cap`, `at concurrency limit`) from `earnings.demand_by_model` (`formatDemandRow`), or a calm empty state when no routing demand has been recorded yet today or on older Gateways.
@@ -148,6 +148,9 @@ Every error code below MUST have an entry in `ERROR_COPY` (`console/views/earn-h
 | `wallet_signature_rejected` | Client wallet code 4001 | Wallet & bind | No |
 | `seller_key_not_for_inference` | 403 Gateway buyer routes | Auth | No |
 | `seller_withdraw_rate_limited` | 429 Gateway 1-min cap | Account & payout | No |
+| `seller_credit_convert_requires_console_account` | 403 Gateway / Coordinator (H.2) | Account & payout | No |
+| `seller_credit_convert_minimum_not_met` | 400 Coordinator (H.2) | Account & payout | No |
+| `seller_credit_convert_idempotency_conflict` | 409 Coordinator (H.2) | Account & payout | No |
 | `network_error` | Client `fetch` rejection | Transport | No |
 
 ---

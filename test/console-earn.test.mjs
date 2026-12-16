@@ -521,7 +521,7 @@ test('withdrawals start at $1.00 with no holding period', async () => {
   assert.doesNotMatch(await read('console/views/earn.js'), /90% of/);
   for (const path of ['console/views/earn.js', 'console/views/earn-helpers.mjs']) {
     const src = await read(path);
-    assert.doesNotMatch(src, /\$0\.01|\$5 USDC|72 ?h|72 hours|7-day|seven day/i, path);
+    assert.doesNotMatch(src, /\$5 USDC|72 ?h|72 hours|7-day|seven day/i, path);
   }
 });
 
@@ -1679,4 +1679,31 @@ test('requestEvmPersonalSign tries hex+checksummed first, falls back cleanly on 
     );
     assert.equal(calls, 1);
   }
+});
+
+test('canConvertCredits enforces matured $0.01 minimum, freeze guard, and Console-only account rule', async () => {
+  const { canConvertCredits, ERROR_COPY } = await import('../console/views/earn-helpers.mjs');
+  assert.equal(canConvertCredits({ available_usdc: 0.01 }, { frozen: false, walletOnly: false }), true);
+  assert.equal(canConvertCredits({ available_usdc: 0.009 }, { frozen: false, walletOnly: false }), false);
+  assert.equal(canConvertCredits({ available_usdc: 5 }, { frozen: true, walletOnly: false }), false);
+  assert.equal(canConvertCredits({ available_usdc: 5 }, { frozen: false, walletOnly: true }), false);
+  for (const code of [
+    'seller_credit_convert_requires_console_account',
+    'seller_credit_convert_minimum_not_met',
+    'seller_credit_convert_idempotency_conflict',
+  ]) {
+    assert.ok(ERROR_COPY[code], `missing ERROR_COPY for ${code}`);
+    assert.doesNotMatch(ERROR_COPY[code], /[—–]/);
+  }
+});
+
+test('Step 7 offers USDC on Base vs Malibu API credits payout destination choice', async () => {
+  const js = await read('console/views/earn.js');
+  const step7 = js.slice(js.indexOf('function renderStep7()'), js.indexOf('function renderPreviewBanner()'));
+  assert.match(step7, /data-payout-dest="usdc"/);
+  assert.match(step7, /data-payout-dest="credits"/);
+  assert.match(step7, /USDC on Base/);
+  assert.match(step7, /Malibu API credits/);
+  assert.match(step7, /data-action="convert-credits"/);
+  assert.match(js, /\/payouts\/convert-credits/);
 });

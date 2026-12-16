@@ -26,6 +26,7 @@ export const WALLET_REQUEST_TIMEOUT_MS = 60_000;
 // Seller ledger (SPEC-005 Appendix H): $1.00 minimum withdrawal. Partners have
 // no hold; open-track sellers have a hold that follows their trust level.
 export const MIN_WITHDRAW_USDC = 1;
+export const MIN_CONVERT_CREDITS_USD = 0.01;
 
 // Simulated data only on local hosts and Vercel branch previews
 // (*-git-*.vercel.app); never production aliases or malibu.tech.
@@ -98,6 +99,9 @@ export const ERROR_COPY = Object.freeze({
   wallet_signature_rejected: 'The signature was cancelled in your wallet. Sign again to bind it.',
   seller_key_not_for_inference: 'Seller keys only work on seller pages. Use your Malibu API key for model requests.',
   seller_withdraw_rate_limited: 'Too many withdrawals in the last minute. Wait a minute, then try again.',
+  seller_credit_convert_requires_console_account: 'Sign in with a Malibu Console account to convert earnings into API credits. Wallet-only sessions withdraw to Base USDC.',
+  seller_credit_convert_minimum_not_met: 'Credit conversions start at $0.01 available.',
+  seller_credit_convert_idempotency_conflict: 'That conversion request was already used for a different amount. Refresh and try again.',
   network_error: 'Could not reach api.malibu.tech. Check your connection and try again.',
 });
 
@@ -441,6 +445,13 @@ export function minWithdrawUSDC(payouts) {
 export function canWithdraw(payouts) {
   const available = Number(payouts?.available_usdc || 0);
   return available > 0 && available >= minWithdrawUSDC(payouts);
+}
+
+// Matured earnings can convert to non-withdrawable API credits on Console
+// buyer-capable accounts (wallet-only sessions withdraw to Base USDC).
+export function canConvertCredits(payouts, { frozen = false, walletOnly = false } = {}) {
+  if (frozen || walletOnly) return false;
+  return Number(payouts?.available_usdc || 0) >= MIN_CONVERT_CREDITS_USD;
 }
 
 export function formatUSD(value, decimals = 2) {
