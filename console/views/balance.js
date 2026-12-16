@@ -935,6 +935,15 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
 
     const codingRange = UNLIMITED_PLAN.codingTokensRange || '1.7B to 2.5B+';
     const dailyCapUnits = u.fairUseDailyLimitExplicit ? u.fairUseDailyLimit : (UNLIMITED_PLAN.fairUseUnitsPerDay || 0);
+    const specsGridHtml = renderUnlimitedSpecsGridHtml({
+      model: u.model,
+      maxConcurrentSlots: u.maxConcurrentSlots,
+      durationDays: u.durationDays,
+      priceUsd: u.priceUsd,
+      fairUseLimit: u.fairUseLimit,
+      dailyCapUnits,
+      codingRange,
+    });
     const usageHtml = u.active ? `
       <div class="unlimited-status-grid">
         <div><span>Paid through</span><strong>${esc(u.paidThroughDate || u.periodEndDate || 'Active')}</strong></div>
@@ -947,16 +956,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         ? (u.fairUseDailyExceeded && u.fairUseUnits < u.fairUseLimit
             ? '<p class="hint" style="margin:8px 0 0;color:#FFC629;">Rolling 24-hour pace cap reached. Covered requests continue at standard PAYG rates until usage ages out of the 24h window.</p>'
             : '<p class="hint" style="margin:8px 0 0;color:#FFC629;">Fair-use allowance reached for this period. Covered requests continue at standard PAYG rates until your next period.</p>')
-        : '<p class="hint" style="margin:8px 0 0;">Send <code>X-Wait-For-Slot: false</code> to fail fast with HTTP 429 when both slots are busy. Normal renewal opens 7 days before expiry.</p>'}`
-      : renderUnlimitedSpecsGridHtml({
-        model: u.model,
-        maxConcurrentSlots: u.maxConcurrentSlots,
-        durationDays: u.durationDays,
-        priceUsd: u.priceUsd,
-        fairUseLimit: u.fairUseLimit,
-        dailyCapUnits,
-        codingRange,
-      });
+        : '<p class="hint" style="margin:8px 0 0;">Send <code>X-Wait-For-Slot: false</code> to fail fast with HTTP 429 when both slots are busy. Normal renewal opens 7 days before expiry.</p>'}
+      ${specsGridHtml}`
+      : specsGridHtml;
 
     wrap.innerHTML = `
       <div class="pass-unlimited-card ${u.active ? 'is-active' : ''} ${requested && !u.active ? 'is-requested' : ''}" data-unlimited-card>

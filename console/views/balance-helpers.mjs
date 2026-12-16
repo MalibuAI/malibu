@@ -1,5 +1,5 @@
 // Pure helpers for Base USDC deposits, ABI encoding, and withdrawal calculations (#2709).
-import { UNLIMITED_PLAN, WHOLESALE_MODELS, WHOLESALE_TIERS, formatCompactTokens, getModelById } from '../../src/plans-data.mjs';
+import { UNLIMITED_PLAN, WHOLESALE_MODELS, WHOLESALE_TIERS } from '../../src/plans-data.mjs';
 import { OFFICIAL_MODEL_BENCHMARKS, formatBenchmarkUsd } from '../../src/pricing-benchmarks.mjs';
 
 export const BASE_CHAIN_ID = 8453;
@@ -434,7 +434,14 @@ export function formatFlashTierSummary(rateTier) {
 }
 
 function formatPlanUnits(n) {
-  return formatCompactTokens(n).replace(/\.0([KMB])$/, '$1');
+  const num = Number(n);
+  if (!Number.isFinite(num) || num <= 0) return '0';
+  if (num >= 1_000_000_000) {
+    return `${(num / 1_000_000_000).toFixed(1).replace(/\.0$/, '')}B`;
+  }
+  if (num >= 1_000_000) return `${Math.round(num / 1_000_000)}M`;
+  if (num >= 1_000) return `${Math.round(num / 1_000)}K`;
+  return String(Math.round(num));
 }
 
 export function renderPlanIncludedRowsHtml() {
@@ -485,16 +492,20 @@ export function renderUnlimitedSpecsGridHtml({
   codingRange = UNLIMITED_PLAN.codingTokensRange || '1.7B to 2.5B+',
 } = {}) {
   const safeModel = String(model || UNLIMITED_PLAN.model).replace(/^deepseek\//i, '') || UNLIMITED_PLAN.model;
-  const flashModel = getModelById(safeModel) || getModelById(UNLIMITED_PLAN.model);
-  const paygRate = `$${flashModel.payg.in.toFixed(3)}/$${flashModel.payg.out.toFixed(3)}`;
+  const flashModel = WHOLESALE_MODELS.find((m) => m.id === safeModel || m.apiId === safeModel)
+    || WHOLESALE_MODELS.find((m) => m.id === UNLIMITED_PLAN.model);
+  const modelName = flashModel?.name || (safeModel === UNLIMITED_PLAN.model ? UNLIMITED_PLAN.modelName : safeModel);
+  const paygRateSuffix = (flashModel?.payg?.in != null && flashModel?.payg?.out != null)
+    ? ` ($${flashModel.payg.in.toFixed(3)}/$${flashModel.payg.out.toFixed(3)})`
+    : '';
   const exclList = formatUnlimitedExcludedVariantsHtml(safeModel);
   const full1214Id = `${safeModel}-1214`;
   const fairUseLabel = `${formatPlanUnits(fairUseLimit)} eq. units/${durationDays}d`;
   const dailyCapLabel = dailyCapUnits > 0 ? ` + ${formatPlanUnits(dailyCapUnits)} rolling 24h pace cap` : '';
   return `<dl class="unlimited-specs-grid">
-      <div><dt>Covered model</dt><dd><strong>${escapeBalanceHtml(UNLIMITED_PLAN.modelName)}</strong> (<code>${escapeBalanceHtml(safeModel)}</code>, standard speed). Excludes ${exclList} (<code>${escapeBalanceHtml(full1214Id)}</code> is live separately on PAYG).</dd></div>
+      <div><dt>Covered model</dt><dd><strong>${escapeBalanceHtml(modelName)}</strong> (<code>${escapeBalanceHtml(safeModel)}</code>, standard speed). Excludes ${exclList} (<code>${escapeBalanceHtml(full1214Id)}</code> is live separately on PAYG).</dd></div>
       <div><dt>Concurrency &amp; queue</dt><dd><strong>${escapeBalanceHtml(maxConcurrentSlots)} concurrent slots</strong> with zero 5-hour or weekly lockouts. A 3rd request waits briefly; send <code>X-Wait-For-Slot: false</code> for HTTP 429.</dd></div>
-      <div><dt>Allowance &amp; 24h pace</dt><dd><strong>${escapeBalanceHtml(fairUseLabel)}${escapeBalanceHtml(dailyCapLabel)}</strong> (0.025x cached input, 0.25x uncached input, 1x output: roughly ${escapeBalanceHtml(codingRange)} coding tokens at 95% to 97% cached, 2% uncached, 1% to 3% output, up to 4B cached). Excess bills at PAYG (${escapeBalanceHtml(paygRate)}).</dd></div>
+      <div><dt>Allowance &amp; 24h pace</dt><dd><strong>${escapeBalanceHtml(fairUseLabel)}${escapeBalanceHtml(dailyCapLabel)}</strong> (0.025x cached input, 0.25x uncached input, 1x output: roughly ${escapeBalanceHtml(codingRange)} coding tokens at 95% to 97% cached, 2% uncached, 1% to 3% output, up to 4B cached). Excess bills at PAYG${escapeBalanceHtml(paygRateSuffix)}.</dd></div>
       <div><dt>Billing &amp; API key</dt><dd>${escapeBalanceHtml(formatPlanPrice(priceUsd))} consumed fee (Card, Base USDC, or Tron USDT; manual renewal in last 7d, no auto-renew). Works on your same API key with PAYG, <code>-tee</code>, 1M/day free models, and any Malibu Plan.</dd></div>
     </dl>`;
 }
