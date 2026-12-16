@@ -329,6 +329,7 @@ test('waitlist resists spoofed x-forwarded-for and enforces both in-memory and s
   const dayKey = `waitlist:day:${new Date(nowMs).toISOString().slice(0, 10)}`;
   const dayEnv = { ...kvEnv, WAITLIST_GLOBAL_DAILY_CAP: '2' };
   let failEmailNext = false;
+  let failCreateNext = false;
   let existingLookupNext = false;
   const resendRequests = [];
   const dayFetch = async (url, init) => {
@@ -353,6 +354,10 @@ test('waitlist resists spoofed x-forwarded-for and enforces both in-memory and s
     if (url.endsWith('/emails')) {
       if (failEmailNext) return { ok: false, status: 502 };
       return { ok: true, status: 200 };
+    }
+    if (url.endsWith('/contacts') && init && init.method === 'POST') {
+      if (failCreateNext) return { ok: false, status: 502 };
+      return { ok: true, status: 201 };
     }
     if (init && init.method === 'GET') {
       return existingLookupNext ? { ok: true, status: 200 } : { ok: false, status: 404 };
@@ -380,6 +385,17 @@ test('waitlist resists spoofed x-forwarded-for and enforces both in-memory and s
   assert.equal(failedEmailRes.json().error.code, 'waitlist_unavailable');
   assert.equal(kvCounts.get(dayKey) || 0, 0);
   failEmailNext = false;
+
+  failCreateNext = true;
+  const failedCreateInst = createWaitlistHandler({ env: dayEnv, now: () => nowMs, fetch: dayFetch });
+  const failedCreateRes = await invoke(failedCreateInst, {
+    headers: { 'x-vercel-forwarded-for': '203.0.113.108' },
+    body: { email: 'failcreate@example.com', campaign: 'unlimited-pilot' },
+  });
+  assert.equal(failedCreateRes.statusCode, 503);
+  assert.equal(failedCreateRes.json().error.code, 'waitlist_unavailable');
+  assert.equal(kvCounts.get(dayKey) || 0, 0);
+  failCreateNext = false;
 
   for (let i = 0; i < 2; i++) {
     const inst = createWaitlistHandler({ env: dayEnv, now: () => nowMs, fetch: dayFetch });

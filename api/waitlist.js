@@ -414,10 +414,12 @@ function createWaitlistHandler(deps = {}) {
         },
       });
     } catch {
+      await releaseGlobalDailySlot(fetchImpl, env, dailySlot);
       sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
       return;
     }
     if (!createRes.ok) {
+      await releaseGlobalDailySlot(fetchImpl, env, dailySlot);
       sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
       return;
     }
