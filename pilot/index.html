@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Malibu Unlimited — tokens never stop</title>
+<title>Malibu Unlimited — run your agent all day</title>
 <meta name="description" content="Malibu Unlimited is being rebuilt: DeepSeek V4.1 Flash 1214, no token cap, never billed extra. The pilot opens with 50 seats. Claim yours.">
-<meta property="og:title" content="Malibu Unlimited — tokens never stop">
+<meta property="og:title" content="Malibu Unlimited — run your agent all day">
 <meta property="og:description" content="DeepSeek V4.1 Flash 1214. No token cap. No lockouts. Never billed extra. 50 pilot seats, first come, first served.">
 <meta property="og:url" content="https://malibu.tech/pilot">
 <meta property="og:image" content="https://malibu.tech/pilot/og.png">
@@ -44,10 +44,13 @@
     padding: 7px 13px; border-radius: 999px; white-space: nowrap; }
   .hero > .wrap { width: 100%; }
   .hero-body { margin: auto; padding-top: 40px; padding-bottom: 88px; }
-  .hero-body h1, .hero-body .kicker { max-width: 760px; }
+  .hero-body .kicker { max-width: 760px; }
   .kicker { font-size: 14px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--coral-text); }
-  h1 { margin-top: 14px; font-size: clamp(52px, 9vw, 112px); line-height: .9; font-weight: 900; letter-spacing: -.05em; }
-  h1 em { font-style: normal; background: linear-gradient(90deg, #fff 0%, #FFB07A 55%, var(--coral) 100%);
+  h1 { margin-top: 10px; display: flex; align-items: center; gap: .16em; font-size: clamp(64px, 13vw, 168px);
+    line-height: .95; font-weight: 900; letter-spacing: -.035em; }
+  h1 svg { width: 1.32em; height: .66em; flex: none; filter: drop-shadow(0 0 22px rgba(247,107,87,.4)); }
+  .headline { margin-top: 14px; font-size: clamp(36px, 6vw, 76px); line-height: 1; font-weight: 900; letter-spacing: -.04em; }
+  .headline em { font-style: normal; background: linear-gradient(90deg, #FFC9A8 0%, #FF9A7A 50%, var(--coral) 100%);
     -webkit-background-clip: text; background-clip: text; color: transparent; }
   .lede { margin-top: 22px; font-size: clamp(18px, 2.2vw, 22px); color: var(--muted); max-width: 620px; }
   .lede b { color: var(--ice); font-weight: 700; }
@@ -147,8 +150,13 @@
     </nav>
   </div>
   <div class="wrap hero-body">
-    <div class="kicker mono">Malibu Unlimited · rebuilt</div>
-    <h1>Tokens<br><em>never stop.</em></h1>
+    <div class="kicker mono">Malibu · rebuilt</div>
+    <h1>Unlimited<svg viewBox="0 0 200 100" role="img" aria-label="infinity">
+      <defs><linearGradient id="inf" x1="0" x2="1" y1="0" y2="0">
+        <stop offset="0" stop-color="#FFC9A8"/><stop offset=".5" stop-color="#FF9A7A"/><stop offset="1" stop-color="#F76B57"/></linearGradient></defs>
+      <path d="M100 50 C 80 18, 50 10, 34 24 C 18 38, 18 62, 34 76 C 50 90, 80 82, 100 50 C 120 18, 150 10, 166 24 C 182 38, 182 62, 166 76 C 150 90, 120 82, 100 50 Z"
+        fill="none" stroke="url(#inf)" stroke-width="17" stroke-linejoin="round"/></svg></h1>
+    <p class="headline">Run your agent <em>all day.</em></p>
     <p class="lede">You told us caps kill agent runs. So we're rebuilding Unlimited around <b>DeepSeek V4.1 Flash 1214</b> with <b>no token cap</b>. Your agent runs 24/7, and you are never billed extra.</p>
     <div class="chips">
       <span class="chip no">Token cap</span>
