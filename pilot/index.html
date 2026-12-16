@@ -267,10 +267,8 @@
 </footer>
 
 <script>
-  // Signups go to the Malibu gateway (POST /v1/waitlist). On a local preview
-  // (localhost) they go to a gateway on this machine instead.
-  const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
-  const WAITLIST_ENDPOINT = LOCAL ? 'http://localhost:8080/v1/waitlist' : 'https://api.malibu.tech/v1/waitlist';
+  // Signups go to the same-origin Vercel serverless endpoint (POST /api/waitlist).
+  const WAITLIST_ENDPOINT = '/api/waitlist';
 
   const form = document.getElementById('waitlist');
   const msg = document.getElementById('msg');
@@ -291,6 +289,7 @@
     email_not_accepted: 'Please use a permanent email address.',
     waitlist_rate_limited: 'Too many signups from your network. Please try again in an hour.',
     waitlist_closed: "We've reached today's signup limit. Please come back tomorrow.",
+    waitlist_unavailable: 'The waitlist is temporarily unavailable. Please try again in a minute.',
   };
 
   form.addEventListener('submit', async (e) => {

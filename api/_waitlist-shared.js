@@ -1,0 +1,122 @@
+const crypto = require('node:crypto');
+
+const TOKEN_VERSION = 'v1';
+const TOKEN_DOMAIN = 'malibu-waitlist-unsub-v1';
+const DEFAULT_TTL_DAYS = 400;
+const RESEND_BASE_URL = 'https://api.resend.com';
+const DEFAULT_TIMEOUT_MS = 8000;
+
+function sendJSON(res, status, body, cacheControl = 'no-store') {
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', cacheControl);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.end(JSON.stringify(body));
+}
+
+function readResendConfig(env = process.env) {
+  return {
+    apiKey: String(env.RESEND_API_KEY || '').trim(),
+    audienceId: String(env.RESEND_WAITLIST_AUDIENCE_ID || '').trim(),
+    from: String(env.RESEND_WAITLIST_FROM || 'Malibu <hello@mail.malibu.tech>').trim(),
+    replyTo: String(env.RESEND_WAITLIST_REPLY_TO || 'hello@malibu.tech').trim(),
+    unsubscribeSecret: String(env.WAITLIST_UNSUBSCRIBE_SECRET || '').trim(),
+  };
+}
+
+async function resendRequest(fetchImpl, apiKey, path, opts = {}) {
+  const { method = 'GET', body, idempotencyKey, timeoutMs = DEFAULT_TIMEOUT_MS } = opts;
+  const headers = {
+    Authorization: `Bearer ${apiKey}`,
+    Accept: 'application/json',
+  };
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (idempotencyKey) {
+    headers['Idempotency-Key'] = idempotencyKey;
+  }
+  return fetchImpl(`${RESEND_BASE_URL}${path}`, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+}
+
+function hmacDigest(payloadB64, secret) {
+  return crypto
+    .createHmac('sha256', secret)
+    .update(`${TOKEN_DOMAIN}:${payloadB64}`)
+    .digest('base64url');
+}
+
+function signUnsubscribeToken({ email, campaign, secret, nowMs = Date.now(), ttlDays = DEFAULT_TTL_DAYS }) {
+  if (!secret) throw new Error('missing unsubscribe secret');
+  const exp = Math.floor(nowMs / 1000) + ttlDays * 86400;
+  const payloadB64 = Buffer.from(JSON.stringify({ e: email, c: campaign, exp }), 'utf8').toString('base64url');
+  const sig = hmacDigest(payloadB64, secret);
+  return `${TOKEN_VERSION}.${payloadB64}.${sig}`;
+}
+
+function verifyUnsubscribeToken(token, secret, nowMs = Date.now()) {
+  if (!token || !secret || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 3 || parts[0] !== TOKEN_VERSION) return null;
+  const [, payloadB64, gotSig] = parts;
+  if (!payloadB64 || !gotSig) return null;
+
+  const wantSig = hmacDigest(payloadB64, secret);
+  const gotBuf = Buffer.from(gotSig, 'utf8');
+  const wantBuf = Buffer.from(wantSig, 'utf8');
+  if (gotBuf.length !== wantBuf.length || !crypto.timingSafeEqual(gotBuf, wantBuf)) {
+    return null;
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed.e !== 'string' || !parsed.e || typeof parsed.exp !== 'number') {
+    return null;
+  }
+  if (parsed.exp <= Math.floor(nowMs / 1000)) {
+    return null;
+  }
+  return { email: parsed.e, campaign: typeof parsed.c === 'string' ? parsed.c : '' };
+}
+
+function resolvePublicBaseURL(req, env = process.env) {
+  const configured = String(env.WAITLIST_PUBLIC_URL || '').trim().replace(/\/+$/, '');
+  if (configured) return configured;
+
+  const origin = req && req.headers && req.headers.origin;
+  if (typeof origin === 'string' && isTrustedOrigin(origin)) {
+    return origin;
+  }
+  const host = String((req && req.headers && req.headers.host) || '').trim().toLowerCase();
+  if (host === 'malibu.tech' || host === 'www.malibu.tech' || /^[a-z0-9-]+\.vercel\.app$/.test(host)) {
+    return `https://${host}`;
+  }
+  return 'https://malibu.tech';
+}
+
+function isTrustedOrigin(origin) {
+  if (typeof origin !== 'string' || !origin) return false;
+  if (origin === 'https://malibu.tech' || origin === 'https://www.malibu.tech') return true;
+  if (/^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(origin)) return true;
+  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
+  return false;
+}
+
+module.exports = {
+  isTrustedOrigin,
+  readResendConfig,
+  resendRequest,
+  resolvePublicBaseURL,
+  sendJSON,
+  signUnsubscribeToken,
+  verifyUnsubscribeToken,
+};

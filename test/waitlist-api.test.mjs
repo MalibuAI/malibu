@@ -1,0 +1,296 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import test from 'node:test';
+
+const require = createRequire(import.meta.url);
+const { createWaitlistHandler } = require('../api/waitlist.js');
+const { createUnsubscribeHandler } = require('../api/waitlist-unsubscribe.js');
+const { signUnsubscribeToken, verifyUnsubscribeToken } = require('../api/_waitlist-shared.js');
+
+function makeRes() {
+  const headers = {};
+  let resolveEnd;
+  const ended = new Promise((r) => {
+    resolveEnd = r;
+  });
+  const res = {
+    statusCode: 200,
+    headers,
+    bodyText: '',
+    setHeader(k, v) {
+      headers[k.toLowerCase()] = String(v);
+    },
+    end(chunk = '') {
+      res.bodyText += String(chunk);
+      resolveEnd();
+    },
+    json() {
+      return JSON.parse(res.bodyText || '{}');
+    },
+  };
+  return { res, ended };
+}
+
+async function invoke(handler, { method = 'POST', url = '/api/waitlist', headers = {}, body } = {}) {
+  const { res, ended } = makeRes();
+  const req = {
+    method,
+    url,
+    headers: { host: 'malibu.tech', 'x-real-ip': '198.51.100.10', ...headers },
+    body,
+    socket: { remoteAddress: '198.51.100.10' },
+  };
+  await handler(req, res);
+  await ended;
+  return res;
+}
+
+const BASE_ENV = {
+  RESEND_API_KEY: 're_test_key',
+  RESEND_WAITLIST_AUDIENCE_ID: 'aud_123',
+  WAITLIST_UNSUBSCRIBE_SECRET: 'unsub_secret_test_value',
+};
+
+test('waitlist rejects non-POST, forbidden origin, invalid JSON, oversized payload, invalid email, disposable domain, and bad campaign', async () => {
+  const calls = [];
+  const handler = createWaitlistHandler({
+    env: BASE_ENV,
+    fetch: async (url) => {
+      calls.push(url);
+      throw new Error('fetch should not be called');
+    },
+  });
+
+  const getRes = await invoke(handler, { method: 'GET' });
+  assert.equal(getRes.statusCode, 405);
+  assert.equal(getRes.headers.allow, 'POST');
+  assert.equal(getRes.headers['cache-control'], 'no-store');
+
+  const badOrigin = await invoke(handler, {
+    headers: { origin: 'https://evil.example' },
+    body: { email: 'alice@example.com', campaign: 'unlimited-pilot' },
+  });
+  assert.equal(badOrigin.statusCode, 403);
+  assert.equal(badOrigin.json().error.code, 'forbidden_origin');
+
+  const badJSON = await invoke(handler, {
+    headers: { origin: 'https://malibu.tech' },
+    body: '{bad json',
+  });
+  assert.equal(badJSON.statusCode, 400);
+  assert.equal(badJSON.json().error.code, 'invalid_json');
+
+  const bigBody = await invoke(handler, {
+    headers: { origin: 'https://malibu.tech' },
+    body: JSON.stringify({ email: 'a@example.com', campaign: 'unlimited-pilot', pad: 'x'.repeat(5000) }),
+  });
+  assert.equal(bigBody.statusCode, 413);
+  assert.equal(bigBody.json().error.code, 'payload_too_large');
+
+  const badEmail = await invoke(handler, {
+    headers: { origin: 'https://malibu.tech', 'x-real-ip': '198.51.100.11' },
+    body: { email: 'not-an-email', campaign: 'unlimited-pilot' },
+  });
+  assert.equal(badEmail.statusCode, 400);
+  assert.equal(badEmail.json().error.code, 'invalid_email');
+
+  const throwaway = await invoke(handler, {
+    headers: { origin: 'https://malibu.tech', 'x-real-ip': '198.51.100.12' },
+    body: { email: 'spam@mailinator.com', campaign: 'unlimited-pilot' },
+  });
+  assert.equal(throwaway.statusCode, 400);
+  assert.equal(throwaway.json().error.code, 'email_not_accepted');
+
+  const badCampaign = await invoke(handler, {
+    headers: { origin: 'https://malibu.tech', 'x-real-ip': '198.51.100.13' },
+    body: { email: 'alice@example.com', campaign: 'other-campaign' },
+  });
+  assert.equal(badCampaign.statusCode, 400);
+  assert.equal(badCampaign.json().error.code, 'invalid_campaign');
+
+  assert.equal(calls.length, 0);
+});
+
+test('waitlist honeypot silently returns 202 without calling Resend', async () => {
+  const calls = [];
+  const handler = createWaitlistHandler({
+    env: BASE_ENV,
+    fetch: async (url) => {
+      calls.push(url);
+      return { ok: true, status: 200 };
+    },
+  });
+
+  const res = await invoke(handler, {
+    headers: { origin: 'https://malibu-preview-123.vercel.app' },
+    body: {
+      email: 'bot@example.com',
+      campaign: 'unlimited-pilot',
+      company_url: 'https://spam.example',
+    },
+  });
+  assert.equal(res.statusCode, 202);
+  assert.deepEqual(res.json(), { status: 'ok' });
+  assert.equal(calls.length, 0);
+});
+
+test('waitlist creates new Resend contact and sends confirmation email with List-Unsubscribe + Idempotency-Key', async () => {
+  const calls = [];
+  const handler = createWaitlistHandler({
+    env: BASE_ENV,
+    now: () => 1_765_000_000_000,
+    fetch: async (url, init) => {
+      calls.push({ url, method: init.method, headers: init.headers, body: init.body ? JSON.parse(init.body) : null });
+      if (init.method === 'GET') {
+        return { ok: false, status: 404 };
+      }
+      if (url.endsWith('/contacts')) {
+        return { ok: true, status: 201 };
+      }
+      return { ok: true, status: 200 };
+    },
+  });
+
+  const res = await invoke(handler, {
+    headers: { origin: 'https://malibu.tech' },
+    body: { email: '  Alice+Test@Example.COM ', campaign: 'unlimited-pilot', source: 'x.com!' },
+  });
+  assert.equal(res.statusCode, 202);
+  assert.deepEqual(res.json(), { status: 'ok' });
+
+  assert.equal(calls.length, 3);
+  assert.equal(
+    calls[0].url,
+    'https://api.resend.com/audiences/aud_123/contacts/alice%2Btest%40example.com',
+  );
+  assert.equal(calls[1].url, 'https://api.resend.com/audiences/aud_123/contacts');
+  assert.deepEqual(calls[1].body, {
+    email: 'alice+test@example.com',
+    first_name: 'other',
+    last_name: 'unlimited-pilot',
+    unsubscribed: false,
+  });
+
+  const mailCall = calls[2];
+  assert.equal(mailCall.url, 'https://api.resend.com/emails');
+  assert.match(mailCall.headers['Idempotency-Key'], /^waitlist-unlimited-pilot-[0-9a-f]{24}$/);
+  assert.deepEqual(mailCall.body.to, ['alice+test@example.com']);
+  const unsubHeader = mailCall.body.headers['List-Unsubscribe'];
+  assert.match(unsubHeader, /^<https:\/\/malibu\.tech\/api\/waitlist-unsubscribe\?token=v1\..+>$/);
+  assert.equal(mailCall.body.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
+
+  const token = new URL(unsubHeader.slice(1, -1)).searchParams.get('token');
+  const verified = verifyUnsubscribeToken(token, BASE_ENV.WAITLIST_UNSUBSCRIBE_SECRET, 1_765_000_000_000);
+  assert.deepEqual(verified, { email: 'alice+test@example.com', campaign: 'unlimited-pilot' });
+});
+
+test('waitlist is idempotent for existing or unsubscribed contacts (202 without re-create or email)', async () => {
+  const calls = [];
+  const handler = createWaitlistHandler({
+    env: BASE_ENV,
+    fetch: async (url, init) => {
+      calls.push({ url, method: init.method });
+      return { ok: true, status: 200 };
+    },
+  });
+
+  const res = await invoke(handler, {
+    headers: { origin: 'http://localhost:5173' },
+    body: { email: 'existing@example.com', campaign: 'unlimited-pilot', source: 'x.com' },
+  });
+  assert.equal(res.statusCode, 202);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].method, 'GET');
+});
+
+test('waitlist returns 503 when Resend env missing or lookup fails, and enforces per-IP rate limit', async () => {
+  const unconfigured = createWaitlistHandler({ env: {} });
+  const res503 = await invoke(unconfigured, {
+    body: { email: 'alice@example.com', campaign: 'unlimited-pilot' },
+  });
+  assert.equal(res503.statusCode, 503);
+  assert.equal(res503.json().error.code, 'waitlist_unavailable');
+
+  let clockMs = 1_765_000_000_000;
+  const limitedHandler = createWaitlistHandler({
+    env: BASE_ENV,
+    now: () => clockMs,
+    fetch: async () => ({ ok: true, status: 200 }),
+  });
+
+  for (let i = 0; i < 5; i++) {
+    const okRes = await invoke(limitedHandler, {
+      headers: { 'x-forwarded-for': '203.0.113.5, 10.0.0.1' },
+      body: { email: `user${i}@example.com`, campaign: 'unlimited-pilot' },
+    });
+    assert.equal(okRes.statusCode, 202);
+  }
+  const blocked = await invoke(limitedHandler, {
+    headers: { 'x-forwarded-for': '203.0.113.5, 10.0.0.1' },
+    body: { email: 'user6@example.com', campaign: 'unlimited-pilot' },
+  });
+  assert.equal(blocked.statusCode, 429);
+  assert.equal(blocked.headers['retry-after'], '3600');
+  assert.equal(blocked.json().error.code, 'waitlist_rate_limited');
+});
+
+test('waitlist-unsubscribe validates token and updates Resend contact for GET and POST RFC 8058', async () => {
+  const nowMs = 1_765_000_000_000;
+  const token = signUnsubscribeToken({
+    email: 'alice@example.com',
+    campaign: 'unlimited-pilot',
+    secret: BASE_ENV.WAITLIST_UNSUBSCRIBE_SECRET,
+    nowMs,
+  });
+
+  const patches = [];
+  const handler = createUnsubscribeHandler({
+    env: BASE_ENV,
+    now: () => nowMs + 60_000,
+    fetch: async (url, init) => {
+      patches.push({ url, method: init.method, body: JSON.parse(init.body) });
+      return { ok: true, status: 200 };
+    },
+  });
+
+  const getRes = await invoke(handler, {
+    method: 'GET',
+    url: `/api/waitlist-unsubscribe?token=${encodeURIComponent(token)}`,
+  });
+  assert.equal(getRes.statusCode, 200);
+  assert.match(getRes.headers['content-type'], /^text\/html/);
+  assert.match(getRes.bodyText, /unsubscribed/i);
+
+  const postRes = await invoke(handler, {
+    method: 'POST',
+    url: `/api/waitlist-unsubscribe?token=${encodeURIComponent(token)}`,
+  });
+  assert.equal(postRes.statusCode, 200);
+  assert.deepEqual(postRes.json(), { status: 'unsubscribed' });
+
+  assert.equal(patches.length, 2);
+  assert.equal(
+    patches[0].url,
+    'https://api.resend.com/audiences/aud_123/contacts/alice%40example.com',
+  );
+  assert.equal(patches[0].method, 'PATCH');
+  assert.deepEqual(patches[0].body, { unsubscribed: true });
+
+  const badRes = await invoke(handler, {
+    method: 'POST',
+    url: `/api/waitlist-unsubscribe?token=${encodeURIComponent(token)}tamper`,
+  });
+  assert.equal(badRes.statusCode, 400);
+  assert.equal(badRes.json().error.code, 'invalid_token');
+
+  const expiredHandler = createUnsubscribeHandler({
+    env: BASE_ENV,
+    now: () => nowMs + 401 * 86400 * 1000,
+    fetch: async () => ({ ok: true, status: 200 }),
+  });
+  const expiredRes = await invoke(expiredHandler, {
+    method: 'POST',
+    url: `/api/waitlist-unsubscribe?token=${encodeURIComponent(token)}`,
+  });
+  assert.equal(expiredRes.statusCode, 400);
+});
