@@ -220,9 +220,9 @@ function launchConfetti() {
   requestAnimationFrame(tick);
 }
 
-// Off unless the seller turned it on.
+// On unless the seller turned it off.
 function soundEnabled() {
-  try { return localStorage.getItem(SOUND_KEY) === 'on'; } catch { return false; }
+  try { return localStorage.getItem(SOUND_KEY) !== 'off'; } catch { return true; }
 }
 
 let audioCtx = null;

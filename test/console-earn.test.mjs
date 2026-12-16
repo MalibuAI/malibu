@@ -976,11 +976,11 @@ test('locked steps are not buttons and say why', async () => {
   assert.match(js, /'Sign in to unlock the next steps\.'/);
 });
 
-test('the timer starts at sign-in and sound is off by default', async () => {
+test('the timer starts at sign-in and sound is on by default', async () => {
   const js = await read('console/views/earn.js');
   assert.match(js, /return state\.signedIn && Boolean\(startedAt\);/);
   assert.match(js, /\$\{timerRunning\(\) \? `/);
-  assert.match(js, /return localStorage\.getItem\(SOUND_KEY\) === 'on';/);
+  assert.match(js, /return localStorage\.getItem\(SOUND_KEY\) !== 'off';/);
   assert.match(js, /Celebration sound \$\{on \? 'on' : 'off'\}/);
 });
 
