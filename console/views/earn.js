@@ -1034,8 +1034,12 @@ export function mount(root, { toast }) {
     detectedEvmWallets = evmWallets;
     if (!state.payoutLocked && !state.walletAddress && !state.walletPickerDismissedShortcut) {
       const shortcut = evmSignInShortcut(readWalletAuthSession(), evmWallets);
-      state.evmShortcut = shortcut ? { address: shortcut.address, walletId: shortcut.walletId, walletName: shortcut.walletName } : null;
-      if (shortcut?.matchedWallet?.provider) setSelectedEvmProvider(shortcut.matchedWallet.provider);
+      if (shortcut?.matchedWallet?.provider) {
+        state.evmShortcut = { address: shortcut.address, walletId: shortcut.matchedWallet.id, walletName: shortcut.matchedWallet.name };
+        setSelectedEvmProvider(shortcut.matchedWallet.provider);
+      } else {
+        state.evmShortcut = null;
+      }
     }
     if (state.step === 4) render();
   }

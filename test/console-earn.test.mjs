@@ -1380,6 +1380,12 @@ test('evmSignInShortcut activates only for EVM sign-in sessions, never GitHub or
   assert.equal(sc?.address, addr);
   assert.equal(sc?.walletName, 'Phantom EVM');
   assert.equal(sc?.matchedWallet, phantom);
+  // Session without walletId falls back to walletName match; missing provider yields matchedWallet: null.
+  const byName = evmSignInShortcut({ chain: 'evm', address: addr, walletId: '', walletName: 'MetaMask' }, [phantom, metamask]);
+  assert.equal(byName?.matchedWallet, metamask);
+  assert.equal(byName?.walletName, 'MetaMask');
+  const missing = evmSignInShortcut({ chain: 'evm', address: addr, walletId: 'rabby', walletName: 'Rabby' }, [phantom]);
+  assert.equal(missing?.matchedWallet, null);
   // Solana and GitHub (null) sessions return null and open the EVM picker.
   assert.equal(evmSignInShortcut({ chain: 'solana', address: 'So11111111111111111111111111111111111111112', walletId: 'phantom-solana', walletName: 'Phantom' }, [phantom]), null);
   assert.equal(evmSignInShortcut(null, [phantom]), null);
