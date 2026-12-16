@@ -96,6 +96,7 @@
           "integrations/claude-code",
           "integrations/codex-cli",
           "integrations/cursor",
+          "integrations/hermes",
           "integrations/cline",
           "integrations/kilo-code",
           "integrations/opencode",

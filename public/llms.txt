@@ -23,7 +23,8 @@
 ## Use it
 
 - [Console & Chat](https://malibu.tech/console/): Web chat, Agent mode, Billing, API keys, and Affiliate dashboard. Sign in in 1 click with a Phantom or EVM wallet, or with GitHub.
-- [API Keys](https://malibu.tech/console/keys/): Mint `mp_*` keys for the OpenAI-compatible API (`base_url = https://api.malibu.tech/v1`) and Anthropic Messages facade (`ANTHROPIC_BASE_URL = https://api.malibu.tech`). Works with Claude Code, Codex, Cline, Roo Code, Cursor, and OpenAI SDKs.
+- [API Keys](https://malibu.tech/console/keys/): Mint `mp_*` keys for the OpenAI-compatible API (`base_url = https://api.malibu.tech/v1`) and Anthropic Messages facade (`ANTHROPIC_BASE_URL = https://api.malibu.tech`). Works with Claude Code, Hermes Agent (`hermes plugins install malibu`), Codex, Cline, Roo Code, Cursor, and OpenAI SDKs.
+- [Hermes Agent integration guide](https://malibu.tech/docs/integrations/hermes): Official plugin catalog provider (`hermes --provider malibu`).
 - [OpenAI SDK guide](https://malibu.tech/docs/guides/openai-sdk): Python and TypeScript examples, streaming, and tool calls.
 - [Download for Mac](https://malibu.tech/host/): Malibu for Mac runs local AI privately on Apple Silicon and lets eligible Macs join the community pool.
 - [Agent setup without a browser](https://malibu.tech/SETUP.md): One prompt for Claude Code, Cursor, Codex, Pi, OpenCode, or Hermes. The agent asks for an email, calls `POST https://api.malibu.tech/v1/signup/instant`, gets a key with 1,000,000 free tokens per day (no card), and writes its own provider config.

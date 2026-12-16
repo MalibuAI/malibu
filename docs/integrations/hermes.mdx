@@ -1,0 +1,45 @@
+---
+title: Using Malibu with Hermes Agent
+description: Install the official Malibu plugin in Hermes Agent (hermes plugins install malibu) for free 1M/day glm-5.3-flash-uncensored, DeepSeek V4.1 Flash, Intel TDX TEE, and frontier models via api.malibu.tech/v1.
+icon: terminal
+---
+
+Malibu ships in the official [NousResearch/hermes-agent](https://github.com/NousResearch/hermes-agent) plugin catalog (`malibu`, Hermes `>= 0.22.5`, backed by [`malibu-integrations/hermes-malibu`](https://github.com/malibu-integrations/hermes-malibu)). Paste `https://malibu.tech/SETUP.md` into Hermes for zero-browser instant signup, or install and run the catalog plugin below.
+
+## Install & quick start
+
+```bash theme={null}
+hermes plugins install malibu
+export MALIBU_API_KEY="mp_your_api_key_here"
+hermes --provider malibu
+```
+
+Or run `hermes model` and select **Malibu** interactively. Keep `MALIBU_API_KEY` loaded from `~/.config/malibu/api_key` or your environment rather than committing raw keys into config files.
+
+If you are on an older Hermes build or want to install straight from GitHub:
+
+```bash theme={null}
+hermes plugins install https://github.com/malibu-integrations/hermes-malibu
+```
+
+## Live catalog discovery & models
+
+The `malibu` provider connects to `https://api.malibu.tech/v1` and reads live context windows, max output limits, and supported reasoning efforts from `GET /v1/models` (cached 10 minutes per base URL and key):
+
+- `glm-5.3-flash-uncensored`: 1M free tokens/day on eligible accounts, no card required.
+- `deepseek-v4.1-flash`: High-cache coding runs with member pricing on [Malibu Plans](https://malibu.tech/plans/).
+- `deepseek-v4.1-flash-uncensored`: Uncensored reasoning and coding over standard PAYG credits.
+- `deepseek-v4.1-flash-uncensored-tee`: Hardware-attested Intel TDX TEE route ([Verify Center](https://malibu.tech/verify/), [Trust Center](https://malibu.tech/trust/)).
+
+Verify connectivity and key permissions at any time using [Chat Completions](/api/chat-completions):
+
+```bash theme={null}
+curl -sS https://api.malibu.tech/v1/chat/completions \
+  -H "Authorization: Bearer $MALIBU_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"glm-5.3-flash-uncensored","max_tokens":24,"messages":[{"role":"user","content":"Reply OK"}]}'
+```
+
+## Security boundary
+
+The catalog plugin registers a single `malibu` model-provider profile and adds no tools, hooks, middleware, commands, or background daemons. It disables HTTP redirects on `GET /v1/models` lookups so `MALIBU_API_KEY` never leaves `https://api.malibu.tech/v1` (or your explicit `MALIBU_BASE_URL`), collects no telemetry, performs no self-updates, and uses only the Python standard library.
