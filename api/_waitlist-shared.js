@@ -88,30 +88,54 @@ function verifyUnsubscribeToken(token, secret, nowMs = Date.now()) {
   return { email: parsed.e, campaign: typeof parsed.c === 'string' ? parsed.c : '' };
 }
 
+function escapeHTML(str) {
+  return String(str || '').replace(/[&<>"']/g, (ch) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]
+  ));
+}
+
+function vercelDeploymentHosts(env = process.env) {
+  const hosts = new Set();
+  for (const key of ['VERCEL_URL', 'VERCEL_BRANCH_URL']) {
+    const raw = String((env && env[key]) || '')
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .replace(/\/.*$/, '');
+    if (raw && /^[a-z0-9.-]+$/.test(raw)) {
+      hosts.add(raw);
+    }
+  }
+  return hosts;
+}
+
+function isTrustedOrigin(origin, env = process.env) {
+  if (typeof origin !== 'string' || !origin) return false;
+  if (origin === 'https://malibu.tech' || origin === 'https://www.malibu.tech') return true;
+  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
+  for (const host of vercelDeploymentHosts(env)) {
+    if (origin === `https://${host}`) return true;
+  }
+  return false;
+}
+
 function resolvePublicBaseURL(req, env = process.env) {
   const configured = String(env.WAITLIST_PUBLIC_URL || '').trim().replace(/\/+$/, '');
   if (configured) return configured;
 
   const origin = req && req.headers && req.headers.origin;
-  if (typeof origin === 'string' && isTrustedOrigin(origin)) {
+  if (typeof origin === 'string' && isTrustedOrigin(origin, env)) {
     return origin;
   }
   const host = String((req && req.headers && req.headers.host) || '').trim().toLowerCase();
-  if (host === 'malibu.tech' || host === 'www.malibu.tech' || /^[a-z0-9-]+\.vercel\.app$/.test(host)) {
+  if (host === 'malibu.tech' || host === 'www.malibu.tech' || vercelDeploymentHosts(env).has(host)) {
     return `https://${host}`;
   }
   return 'https://malibu.tech';
 }
 
-function isTrustedOrigin(origin) {
-  if (typeof origin !== 'string' || !origin) return false;
-  if (origin === 'https://malibu.tech' || origin === 'https://www.malibu.tech') return true;
-  if (/^https:\/\/[a-z0-9-]+\.vercel\.app$/.test(origin)) return true;
-  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
-  return false;
-}
-
 module.exports = {
+  escapeHTML,
   isTrustedOrigin,
   readResendConfig,
   resendRequest,

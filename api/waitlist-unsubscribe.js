@@ -1,11 +1,14 @@
 const {
+  escapeHTML,
   readResendConfig,
   resendRequest,
   sendJSON,
   verifyUnsubscribeToken,
 } = require('./_waitlist-shared');
 
-function sendHTML(res, status, title, message) {
+function sendHTML(res, status, title, message, extraHTML = '') {
+  const safeTitle = escapeHTML(title);
+  const safeMsg = escapeHTML(message);
   res.statusCode = status;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
@@ -13,11 +16,16 @@ function sendHTML(res, status, title, message) {
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
   res.end(
     '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">' +
-      `<title>${title}</title>` +
+      `<title>${safeTitle}</title>` +
       '<meta name="viewport" content="width=device-width,initial-scale=1">' +
-      '<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0B1620;color:#FAFBFF;font-family:system-ui,-apple-system,sans-serif;padding:24px;text-align:center}a{color:#FF9A7A}</style>' +
-      `</head><body><main><h1>${title}</h1><p>${message}</p><p><a href="https://malibu.tech">Back to Malibu</a></p></main></body></html>`,
+      '<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0B1620;color:#FAFBFF;font-family:system-ui,-apple-system,sans-serif;padding:24px;text-align:center}a{color:#FF9A7A}button{margin-top:16px;padding:12px 22px;border:0;border-radius:10px;background:#FFC629;color:#101D29;font:inherit;font-weight:700;cursor:pointer}</style>' +
+      `</head><body><main><h1>${safeTitle}</h1><p>${safeMsg}</p>${extraHTML}<p><a href="https://malibu.tech">Back to Malibu</a></p></main></body></html>`,
   );
+}
+
+function prefersHTML(req) {
+  const accept = String((req && req.headers && req.headers.accept) || '').toLowerCase();
+  return accept.includes('text/html') && !accept.includes('application/json');
 }
 
 function createUnsubscribeHandler(deps = {}) {
@@ -36,7 +44,7 @@ function createUnsubscribeHandler(deps = {}) {
 
     const cfg = readResendConfig(env);
     if (!cfg.apiKey || !cfg.audienceId || !cfg.unsubscribeSecret) {
-      if (isPost) {
+      if (isPost && !prefersHTML(req)) {
         sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Unsubscribe is temporarily unavailable.' } });
       } else {
         sendHTML(res, 503, 'Temporarily unavailable', 'Please try again in a minute.');
@@ -48,11 +56,26 @@ function createUnsubscribeHandler(deps = {}) {
     const token = url.searchParams.get('token') || '';
     const verified = verifyUnsubscribeToken(token, cfg.unsubscribeSecret, now());
     if (!verified) {
-      if (isPost) {
+      if (isPost && !prefersHTML(req)) {
         sendJSON(res, 400, { error: { code: 'invalid_token', message: 'Invalid or expired unsubscribe link.' } });
       } else {
         sendHTML(res, 400, 'Invalid link', 'This unsubscribe link is invalid or has expired.');
       }
+      return;
+    }
+
+    // Never mutate state on GET so mail scanners and link prefetchers cannot
+    // silently unsubscribe recipients; render a POST confirmation button.
+    if (isGet) {
+      const action = `/api/waitlist-unsubscribe?token=${encodeURIComponent(token)}`;
+      const formHTML = `<form method="POST" action="${escapeHTML(action)}"><button type="submit">Confirm unsubscribe</button></form>`;
+      sendHTML(
+        res,
+        200,
+        'Unsubscribe from Malibu waitlist',
+        'Click below to stop receiving waitlist emails from Malibu.',
+        formHTML,
+      );
       return;
     }
 
@@ -64,28 +87,28 @@ function createUnsubscribeHandler(deps = {}) {
         body: { unsubscribed: true },
       });
     } catch {
-      if (isPost) {
-        sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Could not update preference.' } });
-      } else {
+      if (prefersHTML(req)) {
         sendHTML(res, 503, 'Temporarily unavailable', 'Please try again in a minute.');
+      } else {
+        sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Could not update preference.' } });
       }
       return;
     }
 
     if (!patchRes.ok && patchRes.status !== 404) {
-      if (isPost) {
-        sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Could not update preference.' } });
-      } else {
+      if (prefersHTML(req)) {
         sendHTML(res, 503, 'Temporarily unavailable', 'Please try again in a minute.');
+      } else {
+        sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Could not update preference.' } });
       }
       return;
     }
 
-    if (isPost) {
-      sendJSON(res, 200, { status: 'unsubscribed' });
+    if (prefersHTML(req)) {
+      sendHTML(res, 200, "You're unsubscribed", 'You will not receive any further waitlist emails from Malibu.');
       return;
     }
-    sendHTML(res, 200, "You're unsubscribed", 'You will not receive any further waitlist emails from Malibu.');
+    sendJSON(res, 200, { status: 'unsubscribed' });
   };
 }
 

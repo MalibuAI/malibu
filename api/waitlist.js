@@ -112,11 +112,55 @@ function normalizeEmail(raw) {
 }
 
 function clientIP(req) {
+  // Prefer headers overwritten by Vercel's edge proxy; never trust client-set
+  // x-forwarded-for which can be spoofed to bypass per-IP limits.
+  const vercelFwd = req && req.headers && req.headers['x-vercel-forwarded-for'];
+  if (typeof vercelFwd === 'string' && vercelFwd.trim()) {
+    return vercelFwd.split(',')[0].trim();
+  }
   const real = req && req.headers && req.headers['x-real-ip'];
   if (typeof real === 'string' && real.trim()) return real.trim();
-  const fwd = req && req.headers && req.headers['x-forwarded-for'];
-  if (typeof fwd === 'string' && fwd.trim()) return fwd.split(',')[0].trim();
   return (req && req.socket && req.socket.remoteAddress) || 'unknown';
+}
+
+function readRateLimitStoreConfig(env) {
+  const url = String((env && (env.KV_REST_API_URL || env.UPSTASH_REDIS_REST_URL)) || '')
+    .trim()
+    .replace(/\/+$/, '');
+  const token = String((env && (env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN)) || '').trim();
+  return url && token ? { url, token } : null;
+}
+
+async function allowDurableRateSlot(fetchImpl, env, ip, nowMs, memoryStore) {
+  const kv = readRateLimitStoreConfig(env);
+  if (kv) {
+    const keyHash = crypto.createHash('sha256').update(ip).digest('hex').slice(0, 24);
+    const key = `waitlist:rl:${keyHash}`;
+    try {
+      const res = await fetchImpl(`${kv.url}/pipeline`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${kv.token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify([
+          ['INCR', key],
+          ['EXPIRE', key, String(Math.floor(RATE_WINDOW_MS / 1000)), 'NX'],
+        ]),
+        signal: AbortSignal.timeout(2000),
+      });
+      if (res.ok) {
+        const results = await res.json();
+        const count = Number(results && results[0] && results[0].result);
+        if (Number.isFinite(count) && count > 0) {
+          return count <= RATE_LIMIT_PER_IP;
+        }
+      }
+    } catch {
+      // Fall back to bounded in-memory window if KV is transiently unreachable.
+    }
+  }
+  return allowRateSlot(memoryStore, ip, nowMs);
 }
 
 function allowRateSlot(store, key, nowMs) {
@@ -193,7 +237,7 @@ function createWaitlistHandler(deps = {}) {
     }
 
     const origin = req.headers && req.headers.origin;
-    if (origin !== undefined && !isTrustedOrigin(origin)) {
+    if (origin !== undefined && !isTrustedOrigin(origin, env)) {
       sendJSON(res, 403, { error: { code: 'forbidden_origin', message: 'Origin is not allowed.' } });
       return;
     }
@@ -207,14 +251,7 @@ function createWaitlistHandler(deps = {}) {
       return;
     }
 
-    const nowMs = now();
-    if (!allowRateSlot(rateStore, clientIP(req), nowMs)) {
-      res.setHeader('Retry-After', '3600');
-      sendJSON(res, 429, { error: { code: 'waitlist_rate_limited', message: 'Too many signups from this network.' } });
-      return;
-    }
-
-    // Honeypot: accept silently without touching Resend.
+    // Honeypot: accept silently without touching Resend or consuming NAT IP budget.
     if (typeof body.company_url === 'string' && body.company_url.trim() !== '') {
       sendJSON(res, 202, { status: 'ok' });
       return;
@@ -240,6 +277,13 @@ function createWaitlistHandler(deps = {}) {
     const cfg = readResendConfig(env);
     if (!cfg.apiKey || !cfg.audienceId) {
       sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
+      return;
+    }
+
+    const nowMs = now();
+    if (!(await allowDurableRateSlot(fetchImpl, env, clientIP(req), nowMs, rateStore))) {
+      res.setHeader('Retry-After', '3600');
+      sendJSON(res, 429, { error: { code: 'waitlist_rate_limited', message: 'Too many signups from this network.' } });
       return;
     }
 

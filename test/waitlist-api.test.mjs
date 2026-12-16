@@ -49,9 +49,10 @@ const BASE_ENV = {
   RESEND_API_KEY: 're_test_key',
   RESEND_WAITLIST_AUDIENCE_ID: 'aud_123',
   WAITLIST_UNSUBSCRIBE_SECRET: 'unsub_secret_test_value',
+  VERCEL_URL: 'malibu-preview-123.vercel.app',
 };
 
-test('waitlist rejects non-POST, forbidden origin, invalid JSON, oversized payload, invalid email, disposable domain, and bad campaign', async () => {
+test('waitlist rejects non-POST, forbidden/wildcard-vercel origins, invalid JSON, oversized payload, invalid email, disposable domain, and bad campaign', async () => {
   const calls = [];
   const handler = createWaitlistHandler({
     env: BASE_ENV,
@@ -73,6 +74,13 @@ test('waitlist rejects non-POST, forbidden origin, invalid JSON, oversized paylo
   assert.equal(badOrigin.statusCode, 403);
   assert.equal(badOrigin.json().error.code, 'forbidden_origin');
 
+  const wildcardVercelOrigin = await invoke(handler, {
+    headers: { origin: 'https://unrelated-attacker.vercel.app' },
+    body: { email: 'alice@example.com', campaign: 'unlimited-pilot' },
+  });
+  assert.equal(wildcardVercelOrigin.statusCode, 403);
+  assert.equal(wildcardVercelOrigin.json().error.code, 'forbidden_origin');
+
   const badJSON = await invoke(handler, {
     headers: { origin: 'https://malibu.tech' },
     body: '{bad json',
@@ -88,21 +96,21 @@ test('waitlist rejects non-POST, forbidden origin, invalid JSON, oversized paylo
   assert.equal(bigBody.json().error.code, 'payload_too_large');
 
   const badEmail = await invoke(handler, {
-    headers: { origin: 'https://malibu.tech', 'x-real-ip': '198.51.100.11' },
+    headers: { origin: 'https://malibu.tech' },
     body: { email: 'not-an-email', campaign: 'unlimited-pilot' },
   });
   assert.equal(badEmail.statusCode, 400);
   assert.equal(badEmail.json().error.code, 'invalid_email');
 
   const throwaway = await invoke(handler, {
-    headers: { origin: 'https://malibu.tech', 'x-real-ip': '198.51.100.12' },
+    headers: { origin: 'https://malibu.tech' },
     body: { email: 'spam@mailinator.com', campaign: 'unlimited-pilot' },
   });
   assert.equal(throwaway.statusCode, 400);
   assert.equal(throwaway.json().error.code, 'email_not_accepted');
 
   const badCampaign = await invoke(handler, {
-    headers: { origin: 'https://malibu.tech', 'x-real-ip': '198.51.100.13' },
+    headers: { origin: 'https://malibu.tech' },
     body: { email: 'alice@example.com', campaign: 'other-campaign' },
   });
   assert.equal(badCampaign.statusCode, 400);
@@ -111,7 +119,7 @@ test('waitlist rejects non-POST, forbidden origin, invalid JSON, oversized paylo
   assert.equal(calls.length, 0);
 });
 
-test('waitlist honeypot silently returns 202 without calling Resend', async () => {
+test('waitlist honeypot returns 202 without calling Resend or burning NAT rate-limit slots', async () => {
   const calls = [];
   const handler = createWaitlistHandler({
     env: BASE_ENV,
@@ -121,17 +129,27 @@ test('waitlist honeypot silently returns 202 without calling Resend', async () =
     },
   });
 
-  const res = await invoke(handler, {
-    headers: { origin: 'https://malibu-preview-123.vercel.app' },
-    body: {
-      email: 'bot@example.com',
-      campaign: 'unlimited-pilot',
-      company_url: 'https://spam.example',
-    },
-  });
-  assert.equal(res.statusCode, 202);
-  assert.deepEqual(res.json(), { status: 'ok' });
+  for (let i = 0; i < 6; i++) {
+    const res = await invoke(handler, {
+      headers: { origin: 'https://malibu-preview-123.vercel.app', 'x-vercel-forwarded-for': '198.51.100.77' },
+      body: {
+        email: `bot${i}@example.com`,
+        campaign: 'unlimited-pilot',
+        company_url: 'https://spam.example',
+      },
+    });
+    assert.equal(res.statusCode, 202);
+    assert.deepEqual(res.json(), { status: 'ok' });
+  }
   assert.equal(calls.length, 0);
+
+  // Real user behind the same IP still has full rate budget.
+  const realRes = await invoke(handler, {
+    headers: { origin: 'https://malibu-preview-123.vercel.app', 'x-vercel-forwarded-for': '198.51.100.77' },
+    body: { email: 'real@example.com', campaign: 'unlimited-pilot' },
+  });
+  assert.equal(realRes.statusCode, 202);
+  assert.equal(calls.length, 1);
 });
 
 test('waitlist creates new Resend contact and sends confirmation email with List-Unsubscribe + Idempotency-Key', async () => {
@@ -203,7 +221,7 @@ test('waitlist is idempotent for existing or unsubscribed contacts (202 without 
   assert.equal(calls[0].method, 'GET');
 });
 
-test('waitlist returns 503 when Resend env missing or lookup fails, and enforces per-IP rate limit', async () => {
+test('waitlist resists spoofed x-forwarded-for and enforces both in-memory and shared KV rate limits', async () => {
   const unconfigured = createWaitlistHandler({ env: {} });
   const res503 = await invoke(unconfigured, {
     body: { email: 'alice@example.com', campaign: 'unlimited-pilot' },
@@ -211,6 +229,7 @@ test('waitlist returns 503 when Resend env missing or lookup fails, and enforces
   assert.equal(res503.statusCode, 503);
   assert.equal(res503.json().error.code, 'waitlist_unavailable');
 
+  // Spoofed x-forwarded-for rotation cannot bypass x-vercel-forwarded-for limit.
   let clockMs = 1_765_000_000_000;
   const limitedHandler = createWaitlistHandler({
     env: BASE_ENV,
@@ -220,21 +239,56 @@ test('waitlist returns 503 when Resend env missing or lookup fails, and enforces
 
   for (let i = 0; i < 5; i++) {
     const okRes = await invoke(limitedHandler, {
-      headers: { 'x-forwarded-for': '203.0.113.5, 10.0.0.1' },
+      headers: {
+        'x-vercel-forwarded-for': '203.0.113.5',
+        'x-forwarded-for': `198.51.100.${i + 1}`,
+      },
       body: { email: `user${i}@example.com`, campaign: 'unlimited-pilot' },
     });
     assert.equal(okRes.statusCode, 202);
   }
   const blocked = await invoke(limitedHandler, {
-    headers: { 'x-forwarded-for': '203.0.113.5, 10.0.0.1' },
+    headers: {
+      'x-vercel-forwarded-for': '203.0.113.5',
+      'x-forwarded-for': '198.51.100.99',
+    },
     body: { email: 'user6@example.com', campaign: 'unlimited-pilot' },
   });
   assert.equal(blocked.statusCode, 429);
   assert.equal(blocked.headers['retry-after'], '3600');
   assert.equal(blocked.json().error.code, 'waitlist_rate_limited');
+
+  // Durable KV REST pipeline shares limits across independent cold-started instances.
+  const kvCounts = new Map();
+  const sharedFetch = async (url, init) => {
+    if (url.startsWith('https://kv.example/pipeline')) {
+      const cmds = JSON.parse(init.body);
+      const key = cmds[0][1];
+      const next = (kvCounts.get(key) || 0) + 1;
+      kvCounts.set(key, next);
+      return { ok: true, status: 200, json: async () => [{ result: next }, { result: 1 }] };
+    }
+    return { ok: true, status: 200 };
+  };
+  const kvEnv = { ...BASE_ENV, KV_REST_API_URL: 'https://kv.example', KV_REST_API_TOKEN: 'kv_tok' };
+  for (let i = 0; i < 5; i++) {
+    const inst = createWaitlistHandler({ env: kvEnv, fetch: sharedFetch });
+    const r = await invoke(inst, {
+      headers: { 'x-vercel-forwarded-for': '203.0.113.88' },
+      body: { email: `kv${i}@example.com`, campaign: 'unlimited-pilot' },
+    });
+    assert.equal(r.statusCode, 202);
+  }
+  const freshInst = createWaitlistHandler({ env: kvEnv, fetch: sharedFetch });
+  const kvBlocked = await invoke(freshInst, {
+    headers: { 'x-vercel-forwarded-for': '203.0.113.88' },
+    body: { email: 'kv5@example.com', campaign: 'unlimited-pilot' },
+  });
+  assert.equal(kvBlocked.statusCode, 429);
+  assert.equal(kvBlocked.json().error.code, 'waitlist_rate_limited');
 });
 
-test('waitlist-unsubscribe validates token and updates Resend contact for GET and POST RFC 8058', async () => {
+test('waitlist-unsubscribe does not mutate on GET and updates Resend on POST (HTML + RFC 8058 JSON)', async () => {
   const nowMs = 1_765_000_000_000;
   const token = signUnsubscribeToken({
     email: 'alice@example.com',
@@ -253,14 +307,27 @@ test('waitlist-unsubscribe validates token and updates Resend contact for GET an
     },
   });
 
+  // GET renders an explicit POST form and makes zero Resend PATCH calls (prefetch-safe).
   const getRes = await invoke(handler, {
     method: 'GET',
     url: `/api/waitlist-unsubscribe?token=${encodeURIComponent(token)}`,
   });
   assert.equal(getRes.statusCode, 200);
   assert.match(getRes.headers['content-type'], /^text\/html/);
-  assert.match(getRes.bodyText, /unsubscribed/i);
+  assert.match(getRes.bodyText, /<form method="POST"/i);
+  assert.equal(patches.length, 0);
 
+  // Browser form POST with Accept: text/html returns confirmation HTML and PATCHes Resend.
+  const browserPostRes = await invoke(handler, {
+    method: 'POST',
+    url: `/api/waitlist-unsubscribe?token=${encodeURIComponent(token)}`,
+    headers: { accept: 'text/html,application/xhtml+xml' },
+  });
+  assert.equal(browserPostRes.statusCode, 200);
+  assert.match(browserPostRes.headers['content-type'], /^text\/html/);
+  assert.match(browserPostRes.bodyText, /unsubscribed/i);
+
+  // RFC 8058 mail client one-click POST returns JSON and PATCHes Resend.
   const postRes = await invoke(handler, {
     method: 'POST',
     url: `/api/waitlist-unsubscribe?token=${encodeURIComponent(token)}`,
