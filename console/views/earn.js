@@ -1154,6 +1154,8 @@ export function mount(root, { toast }) {
       const matched = evmSignInShortcut(readWalletAuthSession(), evmWallets)?.matchedWallet;
       if (matched?.provider) {
         setSelectedEvmProvider(matched.provider);
+        state.walletId = matched.id;
+        state.walletName = matched.name;
         provider = matched.provider;
       }
     }
@@ -2623,7 +2625,7 @@ POST https://api.malibu.tech/v1/seller/auth/keys
       render();
     } else if (action === 'signin-cancel') {
       signInAttempt += 1;
-      Object.assign(state, { signInStep: 'idle' });
+      Object.assign(state, { signInStep: 'idle', showSignInWalletPicker: false });
       render();
     } else if (action === 'signin-wallet') {
       await walletSignIn();
