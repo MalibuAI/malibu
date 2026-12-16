@@ -1217,10 +1217,23 @@ test('Earn view requires both resale boxes, shows the notice and drops buyback m
   assert.match(terms, /<h3 id="selling-api-keys">/);
 });
 
-test('seller_terms_ack_required and invalid_pricing have plain copy', async () => {
-  const { errorMessage } = await import('../console/views/earn-helpers.mjs');
+test('seller_terms_ack_required and invalid_pricing have plain copy and surface cleanly on offer create', async () => {
+  const { createOffersInSequence, errorMessage } = await import('../console/views/earn-helpers.mjs');
   assert.match(errorMessage('seller_terms_ack_required'), /Tick both boxes/);
   assert.match(errorMessage('invalid_pricing'), /discount/);
+  const res = await createOffersInSequence({
+    fetchFn: async () => ({
+      ok: false,
+      status: 400,
+      json: async () => ({ error: { code: 'invalid_pricing', message: 'discount out of range' } }),
+    }),
+    apiBase: '/api',
+    headers: {},
+    requests: [{ models: ['gpt-6.2-astra'], discount_percent: 95 }],
+  });
+  assert.deepEqual(res.created, []);
+  assert.equal(res.failure?.code, 'invalid_pricing');
+  assert.deepEqual(res.notListed, ['gpt-6.2-astra']);
 });
 
 test('a partial go-live names the models that were not listed', async () => {

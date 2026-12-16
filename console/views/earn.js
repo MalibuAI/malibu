@@ -1194,8 +1194,8 @@ export function mount(root, { toast }) {
           return;
         }
         if (stale()) return;
-        const matchedAccount = Array.isArray(accounts) && accounts.some((a) => String(a || '').toLowerCase() === addr.toLowerCase());
-        if (!matchedAccount) {
+        const activeAccount = Array.isArray(accounts) ? String(accounts[0] || '') : '';
+        if (!isValidEvmAddress(activeAccount) || activeAccount.toLowerCase() !== addr.toLowerCase()) {
           state.bindStep = 'idle';
           state.walletError = `Switch to ${shortAddr(addr)} in ${walletName || 'your wallet'}, or use a different wallet.`;
           render();
