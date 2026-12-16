@@ -55,7 +55,7 @@ The Earn view uses a 7-step progress rail (desktop) / compact header (mobile `< 
 5. **Step 5 - Live check (Go live):**
    - Calls `POST /v1/seller/offers/bulk` via `createOffersInSequence`.
    - Clears `ephemeralKey` on success; retains it in memory on failure so **Try again** works without re-typing, and clears it on **Change key**, Sign out, or unmount.
-   - Advances to Step 6 after 600 ms with celebration (confetti skipped under `prefers-reduced-motion`; optional chime off by default).
+   - Advances to Step 6 after 600 ms with celebration (confetti skipped under `prefers-reduced-motion`; optional chime on by default).
 6. **Step 6 - Ready to earn:**
    - Summary card (active model count, pricing summary, daily cap, locked Base address), hold-window note from `sellerAccountStatus(state.earnings)`, any partial `notListed` models with retry instructions, and **Watch buyers arrive** -> Step 7.
 7. **Step 7 - Live dashboard:**
