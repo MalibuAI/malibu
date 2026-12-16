@@ -436,6 +436,8 @@ export function mount(root, { toast }) {
     authErrorMessage: '',
     liveCheckState: 'idle', // idle | running | passed | failed
     liveCheckResults: [],
+    notListed: [], // models a partial go-live could not list
+    notListedError: '',
     liveCheckError: '',
     liveCheckErrorCode: '',
     offers: [],
@@ -764,7 +766,7 @@ export function mount(root, { toast }) {
       return;
     }
     const models = Array.from(state.selectedModels).filter((id) => isPriced(id));
-    Object.assign(state, { step: 5, liveCheckState: 'running', liveCheckError: '', liveCheckErrorCode: '' });
+    Object.assign(state, { step: 5, liveCheckState: 'running', liveCheckError: '', liveCheckErrorCode: '', notListed: [], notListedError: '' });
     state.liveCheckResults = models.map((m) => ({ model: m, status: 'checking', latency_ms: 0 }));
     render();
 
@@ -813,7 +815,10 @@ export function mount(root, { toast }) {
     try {
       const created = [];
       let failure = null;
-      for (const body of requests) {
+      // Models that were not listed: a failed request's models, any request
+      // not sent after it, and per-model failures inside a successful reply.
+      const notListed = [];
+      for (const [i, body] of requests.entries()) {
         const res = await fetch(`${API_BASE}/offers/bulk`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(body) });
         let data = null;
         try { data = await res.json(); } catch { /* non-JSON body */ }
@@ -821,10 +826,12 @@ export function mount(root, { toast }) {
         if (gen !== sessionGen || destroyed) return;
         if (res.ok && data?.offers?.length > 0) {
           created.push(...data.offers);
+          for (const f of data.failures || []) if (f?.model) notListed.push(String(f.model));
           continue;
         }
         const fail = data?.failures?.[0];
         failure = { code: fail?.code || data?.error?.code || 'provider_probe_failed', message: fail?.message || data?.error?.message };
+        for (const rest of requests.slice(i)) notListed.push(...rest.models);
         break;
       }
       // On failure the key stays in memory so Try again can resend it; it is
@@ -843,6 +850,9 @@ export function mount(root, { toast }) {
         return;
       }
       state.offers = created;
+      const live = new Set(created.map((o) => o.model));
+      state.notListed = [...new Set(notListed)].filter((m) => !live.has(m));
+      state.notListedError = state.notListed.length > 0 && failure ? errorMessage(failure.code, failure.message, '') : '';
       applyBoundPayoutAddress(created[0]?.payout_address || state.payoutAddress);
       state.liveCheckResults = created.map((o) => ({ model: o.model, status: 'live', latency_ms: 0 }));
       goLiveSucceeded(created.length);
@@ -1738,6 +1748,7 @@ export function mount(root, { toast }) {
     return `
       <div class="earn-check-pop" aria-hidden="true">✓</div>
       <h2 class="earn-h2">Your quota is live in the order book.</h2>
+      ${state.notListed.length > 0 ? `<div class="earn-notice" role="status" data-not-listed><p class="earn-help" style="margin:0;"><strong>Not listed:</strong> <span class="earn-mono">${state.notListed.map(esc).join(', ')}</span>. ${esc(state.notListedError)} Add ${state.notListed.length === 1 ? 'it' : 'them'} again from Add your key.</p></div>` : ''}
       <div class="earn-sub">
         <div class="earn-kv">
           <div><span>Active models</span><strong class="earn-mono">${state.offers.length || state.selectedModels.size}</strong></div>

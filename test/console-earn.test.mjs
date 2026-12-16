@@ -1173,3 +1173,17 @@ test('seller_terms_ack_required and invalid_pricing have plain copy', async () =
   assert.match(errorMessage('seller_terms_ack_required'), /Tick both boxes/);
   assert.match(errorMessage('invalid_pricing'), /discount/);
 });
+
+test('a partial go-live names the models that were not listed', async () => {
+  const js = await read('console/views/earn.js');
+  const live = js.slice(js.indexOf('async function runLiveCheckAndCreateOffers()'), js.indexOf('// --- First payout-wallet bind'));
+  // A failed request marks its models and every unsent request's models.
+  assert.match(live, /for \(const rest of requests\.slice\(i\)\) notListed\.push\(\.\.\.rest\.models\);/);
+  // Per-model failures inside a successful reply are kept too.
+  assert.match(live, /for \(const f of data\.failures \|\| \[\]\) if \(f\?\.model\) notListed\.push/);
+  assert.match(live, /state\.notListed = \[\.\.\.new Set\(notListed\)\]\.filter/);
+  // The success screen shows them.
+  const step6 = js.slice(js.indexOf('function renderStep6()'), js.indexOf('function renderStep6()') + 1200);
+  assert.match(step6, /data-not-listed/);
+  assert.match(step6, /Not listed:/);
+});
