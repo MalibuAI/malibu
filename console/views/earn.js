@@ -1110,8 +1110,12 @@ export function mount(root, { toast }) {
       trackEvent('payout_wallet_connected');
     } catch (err) {
       if (destroyed || my !== bindAttempt) return;
-      if (err?.code === 'wallet_timeout') state.walletError = walletTimeoutMessage(chosen.name);
-      else state.walletError = err?.code === 4001 ? 'Wallet connection was cancelled.' : 'Your wallet did not connect. Unlock it and try again.';
+      if (err?.code === 'wallet_timeout') {
+        bindAttempt += 1;
+        state.walletError = walletTimeoutMessage(chosen.name);
+      } else {
+        state.walletError = err?.code === 4001 ? 'Wallet connection was cancelled.' : 'Your wallet did not connect. Unlock it and try again.';
+      }
     }
     state.bindStep = 'idle';
     render();
@@ -1164,6 +1168,36 @@ export function mount(root, { toast }) {
     }
 
     try {
+      if (shortcut) {
+        let accounts = [];
+        try {
+          accounts = await withWalletTimeout(
+            provider.request({ method: 'eth_requestAccounts' }),
+            { walletName, timeoutMs: WALLET_REQUEST_TIMEOUT_MS },
+          );
+        } catch (err) {
+          if (stale()) return;
+          if (err?.code === 'wallet_timeout') {
+            bindAttempt += 1;
+            state.bindStep = 'idle';
+            state.walletError = walletTimeoutMessage(walletName);
+            render();
+            return;
+          }
+          state.bindStep = 'idle';
+          state.walletError = err?.code === 4001 ? 'Wallet connection was cancelled.' : 'Your wallet did not connect. Unlock it and try again.';
+          render();
+          return;
+        }
+        if (stale()) return;
+        const matchedAccount = Array.isArray(accounts) && accounts.some((a) => String(a || '').toLowerCase() === addr.toLowerCase());
+        if (!matchedAccount) {
+          state.bindStep = 'idle';
+          state.walletError = `Switch to ${shortAddr(addr)} in ${walletName || 'your wallet'}, or use a different wallet.`;
+          render();
+          return;
+        }
+      }
       const chRes = await fetch(`${API_BASE}/auth/challenge`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1193,6 +1227,7 @@ export function mount(root, { toast }) {
       } catch (err) {
         if (stale()) return;
         if (err?.code === 'wallet_timeout') {
+          bindAttempt += 1;
           state.bindStep = 'idle';
           state.walletError = walletTimeoutMessage(walletName);
           render();
@@ -1354,7 +1389,12 @@ export function mount(root, { toast }) {
       render();
       return;
     }
-    const chosen = (chosenWalletId ? evmWallets.find((w) => w.id === chosenWalletId) : evmWallets[0]) || evmWallets[0];
+    const chosen = chosenWalletId ? evmWallets.find((w) => w.id === chosenWalletId) : evmWallets[0];
+    if (!chosen || !chosen.provider) {
+      state.showSignInWalletPicker = false;
+      failSignIn('wallet_not_found');
+      return;
+    }
     state.showSignInWalletPicker = false;
     let addr = '';
     try {
@@ -1365,8 +1405,12 @@ export function mount(root, { toast }) {
       addr = accounts?.[0];
     } catch (err) {
       if (!stale()) {
-        if (err?.code === 'wallet_timeout') failSignIn('wallet_timeout', walletTimeoutMessage(chosen.name));
-        else failSignIn(err?.code === 4001 ? 'wallet_connect_rejected' : 'wallet_connect_failed');
+        if (err?.code === 'wallet_timeout') {
+          signInAttempt += 1;
+          failSignIn('wallet_timeout', walletTimeoutMessage(chosen.name));
+        } else {
+          failSignIn(err?.code === 4001 ? 'wallet_connect_rejected' : 'wallet_connect_failed');
+        }
       }
       return;
     }
@@ -1399,8 +1443,12 @@ export function mount(root, { toast }) {
         );
       } catch (err) {
         if (!stale()) {
-          if (err?.code === 'wallet_timeout') failSignIn('wallet_timeout', walletTimeoutMessage(chosen.name));
-          else failSignIn(err?.code === 4001 ? 'wallet_signature_rejected' : 'wallet_sign_failed');
+          if (err?.code === 'wallet_timeout') {
+            signInAttempt += 1;
+            failSignIn('wallet_timeout', walletTimeoutMessage(chosen.name));
+          } else {
+            failSignIn(err?.code === 4001 ? 'wallet_signature_rejected' : 'wallet_sign_failed');
+          }
         }
         return;
       }

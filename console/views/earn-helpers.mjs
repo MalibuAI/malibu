@@ -163,6 +163,8 @@ export function discountBounds(market = {}) {
   if (terms) {
     min = whole(m.min_discount_percent);
     max = whole(m.max_discount_percent);
+    if (!Number.isFinite(min)) min = MIN_DISCOUNT_PERCENT;
+    if (!Number.isFinite(max)) max = LEGACY_MAX_DISCOUNT_PERCENT;
   } else {
     const lo = Number(m.min_multiplier);
     const hi = Number(m.max_multiplier);
@@ -170,9 +172,9 @@ export function discountBounds(market = {}) {
     // advertised [min_multiplier, max_multiplier]: never a multiplier it refuses.
     max = lo > 0 && lo <= 1 ? Math.floor((1 - lo) * 100 + 1e-9) : NaN;
     min = hi > 0 && hi <= 1 ? Math.ceil((1 - hi) * 100 - 1e-9) : NaN;
+    if (!Number.isFinite(min)) min = HARD_MIN_DISCOUNT_PERCENT;
+    if (!Number.isFinite(max)) max = LEGACY_MAX_DISCOUNT_PERCENT;
   }
-  if (!Number.isFinite(min)) min = MIN_DISCOUNT_PERCENT;
-  if (!Number.isFinite(max)) max = LEGACY_MAX_DISCOUNT_PERCENT;
   min = clampInt(min, HARD_MIN_DISCOUNT_PERCENT, HARD_MAX_DISCOUNT_PERCENT);
   max = clampInt(max, min, HARD_MAX_DISCOUNT_PERCENT);
   const def = terms && Number.isInteger(m.default_discount_percent) ? m.default_discount_percent : DEFAULT_DISCOUNT_PERCENT;

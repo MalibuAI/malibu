@@ -959,8 +959,8 @@ test('providerNamesLine and payoutMathLine format dynamic ranges', () => {
   assert.equal(providerNamesLine([list[1]]), 'OpenAI');
   const line = payoutMathLine({ buyback_factor: 0.9, min_multiplier: 0.5, max_multiplier: 0.95 });
   assert.equal(line, "Buyers pay Malibu's list price. You set a discount from 5% to 50% off it and are paid the rest in USDC on Base, so a 5% discount pays you 95%. Withdraw from $1.00.");
-  // Missing or nonsense fields fall back to the safe intersection range (30-50%).
-  assert.equal(payoutMathLine({ buyback_factor: 'x', max_multiplier: 7 }), "Buyers pay Malibu's list price. You set a discount from 30% to 50% off it and are paid the rest in USDC on Base, so a 30% discount pays you 70%. Withdraw from $1.00.");
+  // Missing or nonsense fields fall back to the legacy 5-50% range when no seller_terms_version is present.
+  assert.equal(payoutMathLine({ buyback_factor: 'x', max_multiplier: 7 }), line);
   assert.match(payoutMathLine({ seller_terms_version: 'v1', min_discount_percent: 30, max_discount_percent: 95 }), /from 30% to 95% off/);
 });
 
@@ -1111,8 +1111,12 @@ test('discountBounds reads 30-95% and 5-50% Gateways dynamically', async () => {
   assert.equal(discountBounds({ seller_terms_version: 'v', min_discount_percent: 5, max_discount_percent: 20, default_discount_percent: 50 }).def, 20);
   // Older Gateway: no seller_terms_version, range from its multipliers.
   assert.deepEqual(discountBounds({ min_multiplier: 0.5, max_multiplier: 0.95, buyback_factor: 0.9 }), { min: 5, max: 50, def: 50, newApi: false, termsVersion: '' });
-  // Nothing known: safe intersection range (30..50).
-  assert.deepEqual(discountBounds({}), { min: 30, max: 50, def: 50, newApi: false, termsVersion: '' });
+  // Nothing known (legacy fallback): 5..50.
+  assert.deepEqual(discountBounds({}), { min: 5, max: 50, def: 50, newApi: false, termsVersion: '' });
+  // New-API Gateway with missing min or max falls back consistently to 30..50.
+  assert.deepEqual(discountBounds({ seller_terms_version: 'v' }), { min: 30, max: 50, def: 50, newApi: true, termsVersion: 'v' });
+  assert.deepEqual(discountBounds({ seller_terms_version: 'v', min_discount_percent: 30 }), { min: 30, max: 50, def: 50, newApi: true, termsVersion: 'v' });
+  assert.deepEqual(discountBounds({ seller_terms_version: 'v', max_discount_percent: 95 }), { min: 30, max: 95, def: 50, newApi: true, termsVersion: 'v' });
   // Nonsense never widens past 5..95.
   assert.deepEqual(discountBounds({ seller_terms_version: 'v', min_discount_percent: 0, max_discount_percent: 99 }), { min: 5, max: 95, def: 50, newApi: true, termsVersion: 'v' });
   assert.equal(discountBounds({ min_multiplier: 0.05, max_multiplier: 0.7 }).max, 95);
@@ -1351,10 +1355,11 @@ test('wallet RPC timeout defaults to 60s and formats the wallet name cleanly', a
     withWalletTimeout(new Promise(() => {}), { walletName: 'Phantom EVM', timeoutMs: 10 }),
     (err) => err?.code === 'wallet_timeout' && err?.message === 'No response from Phantom EVM. Look for its window, or try again.',
   );
-  // Both eth_requestAccounts and personal_sign in Earn are wrapped with withWalletTimeout.
+  // Both eth_requestAccounts and personal_sign in Earn are wrapped with withWalletTimeout,
+  // and timeouts invalidate bindAttempt/signInAttempt so late resolutions cannot proceed.
   const js = await read('console/views/earn.js');
-  assert.ok((js.match(/withWalletTimeout\(/g) || []).length >= 4);
-  assert.match(js, /if \(err\?\.code === 'wallet_timeout'\) \{\n\s+state\.bindStep = 'idle';\n\s+state\.walletError = walletTimeoutMessage\(walletName\);/);
+  assert.ok((js.match(/withWalletTimeout\(/g) || []).length >= 5);
+  assert.match(js, /if \(err\?\.code === 'wallet_timeout'\) \{\n\s+bindAttempt \+= 1;\n\s+state\.bindStep = 'idle';\n\s+state\.walletError = walletTimeoutMessage\(walletName\);/);
 });
 
 test('wallet chip always names the wallet and marks unlocked wallets', async () => {
