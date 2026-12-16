@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const {
   isTrustedOrigin,
+  readBoundedBody,
   readResendConfig,
   resendRequest,
   resolvePublicBaseURL,
@@ -40,41 +41,6 @@ const THROWAWAY_DOMAINS = new Set([
   'yopmail.com',
   'yopmail.fr',
 ]);
-
-function readBody(req) {
-  if (req.body !== undefined) {
-    if (typeof req.body === 'string') {
-      if (Buffer.byteLength(req.body) > MAX_BODY_BYTES) {
-        return Promise.reject(Object.assign(new Error('body too large'), { statusCode: 413, code: 'payload_too_large' }));
-      }
-      return Promise.resolve(req.body);
-    }
-    if (Buffer.isBuffer(req.body) || req.body instanceof Uint8Array) {
-      if (req.body.byteLength > MAX_BODY_BYTES) {
-        return Promise.reject(Object.assign(new Error('body too large'), { statusCode: 413, code: 'payload_too_large' }));
-      }
-      return Promise.resolve(req.body);
-    }
-    if (typeof req.body === 'object') {
-      if (Buffer.byteLength(JSON.stringify(req.body || {})) > MAX_BODY_BYTES) {
-        return Promise.reject(Object.assign(new Error('body too large'), { statusCode: 413, code: 'payload_too_large' }));
-      }
-      return Promise.resolve(req.body);
-    }
-  }
-  return new Promise((resolve, reject) => {
-    let raw = '';
-    req.on('data', (chunk) => {
-      raw += chunk;
-      if (Buffer.byteLength(raw) > MAX_BODY_BYTES) {
-        reject(Object.assign(new Error('body too large'), { statusCode: 413, code: 'payload_too_large' }));
-        req.destroy();
-      }
-    });
-    req.on('end', () => resolve(raw));
-    req.on('error', reject);
-  });
-}
 
 function parseJSONObject(rawBody) {
   let body;
@@ -132,10 +98,16 @@ function readRateLimitStoreConfig(env) {
 }
 
 async function allowDurableRateSlot(fetchImpl, env, ip, nowMs, memoryStore) {
+  const isProd = String((env && env.VERCEL_ENV) || '').trim() === 'production';
+  const mode = String((env && env.WAITLIST_RATE_LIMIT_MODE) || '').trim().toLowerCase();
   const kv = readRateLimitStoreConfig(env);
   if (kv) {
+    // Use fixed hour-bucketed keys + 2-arg EXPIRE so every Redis/Upstash
+    // version expires keys automatically (no Redis-7 NX requirement).
+    const bucket = Math.floor(nowMs / RATE_WINDOW_MS);
     const keyHash = crypto.createHash('sha256').update(ip).digest('hex').slice(0, 24);
-    const key = `waitlist:rl:${keyHash}`;
+    const key = `waitlist:rl:${bucket}:${keyHash}`;
+    const ttlSeconds = String(Math.floor(RATE_WINDOW_MS / 1000) * 2);
     try {
       const res = await fetchImpl(`${kv.url}/pipeline`, {
         method: 'POST',
@@ -145,7 +117,7 @@ async function allowDurableRateSlot(fetchImpl, env, ip, nowMs, memoryStore) {
         },
         body: JSON.stringify([
           ['INCR', key],
-          ['EXPIRE', key, String(Math.floor(RATE_WINDOW_MS / 1000)), 'NX'],
+          ['EXPIRE', key, ttlSeconds],
         ]),
         signal: AbortSignal.timeout(2000),
       });
@@ -153,14 +125,19 @@ async function allowDurableRateSlot(fetchImpl, env, ip, nowMs, memoryStore) {
         const results = await res.json();
         const count = Number(results && results[0] && results[0].result);
         if (Number.isFinite(count) && count > 0) {
-          return count <= RATE_LIMIT_PER_IP;
+          return { ok: true, allowed: count <= RATE_LIMIT_PER_IP };
         }
       }
     } catch {
-      // Fall back to bounded in-memory window if KV is transiently unreachable.
+      if (isProd) return { ok: false, allowed: false };
     }
+    if (isProd) return { ok: false, allowed: false };
   }
-  return allowRateSlot(memoryStore, ip, nowMs);
+  // In production, fail closed unless KV REST or explicit vercel_waf mode is configured.
+  if (isProd && mode !== 'vercel_waf' && mode !== 'memory') {
+    return { ok: false, allowed: false };
+  }
+  return { ok: true, allowed: allowRateSlot(memoryStore, ip, nowMs) };
 }
 
 function allowRateSlot(store, key, nowMs) {
@@ -244,7 +221,7 @@ function createWaitlistHandler(deps = {}) {
 
     let body;
     try {
-      const raw = await readBody(req);
+      const raw = await readBoundedBody(req, MAX_BODY_BYTES);
       body = parseJSONObject(raw);
     } catch (err) {
       sendJSON(res, err.statusCode || 400, { error: { code: err.code || 'invalid_request', message: err.message } });
@@ -281,7 +258,12 @@ function createWaitlistHandler(deps = {}) {
     }
 
     const nowMs = now();
-    if (!(await allowDurableRateSlot(fetchImpl, env, clientIP(req), nowMs, rateStore))) {
+    const rateCheck = await allowDurableRateSlot(fetchImpl, env, clientIP(req), nowMs, rateStore);
+    if (!rateCheck.ok) {
+      sendJSON(res, 503, { error: { code: 'waitlist_unavailable', message: 'Waitlist is temporarily unavailable.' } });
+      return;
+    }
+    if (!rateCheck.allowed) {
       res.setHeader('Retry-After', '3600');
       sendJSON(res, 429, { error: { code: 'waitlist_rate_limited', message: 'Too many signups from this network.' } });
       return;

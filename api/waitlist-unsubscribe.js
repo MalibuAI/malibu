@@ -1,5 +1,6 @@
 const {
   escapeHTML,
+  readBoundedBody,
   readResendConfig,
   resendRequest,
   sendJSON,
@@ -28,6 +29,27 @@ function prefersHTML(req) {
   return accept.includes('text/html') && !accept.includes('application/json');
 }
 
+function extractBodyToken(raw) {
+  if (!raw) return '';
+  if (typeof raw === 'object' && !Buffer.isBuffer(raw) && !(raw instanceof Uint8Array)) {
+    return typeof raw.token === 'string' ? raw.token : '';
+  }
+  const str = Buffer.isBuffer(raw) || raw instanceof Uint8Array
+    ? Buffer.from(raw).toString('utf8')
+    : String(raw);
+  const trimmed = str.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      return parsed && typeof parsed.token === 'string' ? parsed.token : '';
+    } catch {
+      return '';
+    }
+  }
+  return new URLSearchParams(trimmed).get('token') || '';
+}
+
 function createUnsubscribeHandler(deps = {}) {
   const fetchImpl = deps.fetch || globalThis.fetch;
   const env = deps.env || process.env;
@@ -53,7 +75,21 @@ function createUnsubscribeHandler(deps = {}) {
     }
 
     const url = new URL(req.url || '/', 'https://malibu.tech');
-    const token = url.searchParams.get('token') || '';
+    let token = url.searchParams.get('token') || '';
+    if (!token && isPost) {
+      try {
+        const raw = await readBoundedBody(req);
+        token = extractBodyToken(raw);
+      } catch {
+        if (prefersHTML(req)) {
+          sendHTML(res, 400, 'Invalid link', 'This unsubscribe link is invalid or has expired.');
+        } else {
+          sendJSON(res, 400, { error: { code: 'invalid_token', message: 'Invalid or expired unsubscribe link.' } });
+        }
+        return;
+      }
+    }
+
     const verified = verifyUnsubscribeToken(token, cfg.unsubscribeSecret, now());
     if (!verified) {
       if (isPost && !prefersHTML(req)) {
@@ -67,8 +103,10 @@ function createUnsubscribeHandler(deps = {}) {
     // Never mutate state on GET so mail scanners and link prefetchers cannot
     // silently unsubscribe recipients; render a POST confirmation button.
     if (isGet) {
-      const action = `/api/waitlist-unsubscribe?token=${encodeURIComponent(token)}`;
-      const formHTML = `<form method="POST" action="${escapeHTML(action)}"><button type="submit">Confirm unsubscribe</button></form>`;
+      const formHTML =
+        '<form method="POST" action="/api/waitlist-unsubscribe">' +
+        `<input type="hidden" name="token" value="${escapeHTML(token)}">` +
+        '<button type="submit">Confirm unsubscribe</button></form>';
       sendHTML(
         res,
         200,

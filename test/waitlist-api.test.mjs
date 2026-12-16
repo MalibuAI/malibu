@@ -260,35 +260,62 @@ test('waitlist resists spoofed x-forwarded-for and enforces both in-memory and s
 
   // Durable KV REST pipeline shares limits across independent cold-started instances.
   const kvCounts = new Map();
+  let lastExpireCmd = null;
   const sharedFetch = async (url, init) => {
     if (url.startsWith('https://kv.example/pipeline')) {
       const cmds = JSON.parse(init.body);
       const key = cmds[0][1];
+      lastExpireCmd = cmds[1];
       const next = (kvCounts.get(key) || 0) + 1;
       kvCounts.set(key, next);
       return { ok: true, status: 200, json: async () => [{ result: next }, { result: 1 }] };
     }
     return { ok: true, status: 200 };
   };
-  const kvEnv = { ...BASE_ENV, KV_REST_API_URL: 'https://kv.example', KV_REST_API_TOKEN: 'kv_tok' };
+  const kvEnv = { ...BASE_ENV, VERCEL_ENV: 'production', KV_REST_API_URL: 'https://kv.example', KV_REST_API_TOKEN: 'kv_tok' };
   for (let i = 0; i < 5; i++) {
-    const inst = createWaitlistHandler({ env: kvEnv, fetch: sharedFetch });
+    const inst = createWaitlistHandler({ env: kvEnv, now: () => 1_765_000_000_000, fetch: sharedFetch });
     const r = await invoke(inst, {
       headers: { 'x-vercel-forwarded-for': '203.0.113.88' },
       body: { email: `kv${i}@example.com`, campaign: 'unlimited-pilot' },
     });
     assert.equal(r.statusCode, 202);
   }
-  const freshInst = createWaitlistHandler({ env: kvEnv, fetch: sharedFetch });
+  assert.equal(lastExpireCmd[0], 'EXPIRE');
+  assert.match(lastExpireCmd[1], /^waitlist:rl:\d+:[0-9a-f]{24}$/);
+  assert.equal(lastExpireCmd[2], '7200');
+  assert.equal(lastExpireCmd.length, 3);
+
+  const freshInst = createWaitlistHandler({ env: kvEnv, now: () => 1_765_000_000_000, fetch: sharedFetch });
   const kvBlocked = await invoke(freshInst, {
     headers: { 'x-vercel-forwarded-for': '203.0.113.88' },
     body: { email: 'kv5@example.com', campaign: 'unlimited-pilot' },
   });
   assert.equal(kvBlocked.statusCode, 429);
   assert.equal(kvBlocked.json().error.code, 'waitlist_rate_limited');
+
+  // Production fails closed without KV unless WAITLIST_RATE_LIMIT_MODE=vercel_waf is set.
+  const prodNoKV = createWaitlistHandler({
+    env: { ...BASE_ENV, VERCEL_ENV: 'production' },
+    fetch: async () => ({ ok: true, status: 200 }),
+  });
+  const noKVRes = await invoke(prodNoKV, {
+    body: { email: 'alice@example.com', campaign: 'unlimited-pilot' },
+  });
+  assert.equal(noKVRes.statusCode, 503);
+  assert.equal(noKVRes.json().error.code, 'waitlist_unavailable');
+
+  const prodWAF = createWaitlistHandler({
+    env: { ...BASE_ENV, VERCEL_ENV: 'production', WAITLIST_RATE_LIMIT_MODE: 'vercel_waf' },
+    fetch: async () => ({ ok: true, status: 200 }),
+  });
+  const wafRes = await invoke(prodWAF, {
+    body: { email: 'alice@example.com', campaign: 'unlimited-pilot' },
+  });
+  assert.equal(wafRes.statusCode, 202);
 });
 
-test('waitlist-unsubscribe does not mutate on GET and updates Resend on POST (HTML + RFC 8058 JSON)', async () => {
+test('waitlist-unsubscribe does not mutate on GET and updates Resend on POST (form body + RFC 8058 query)', async () => {
   const nowMs = 1_765_000_000_000;
   const token = signUnsubscribeToken({
     email: 'alice@example.com',
@@ -307,27 +334,29 @@ test('waitlist-unsubscribe does not mutate on GET and updates Resend on POST (HT
     },
   });
 
-  // GET renders an explicit POST form and makes zero Resend PATCH calls (prefetch-safe).
+  // GET renders an explicit POST form with hidden token and makes zero Resend PATCH calls.
   const getRes = await invoke(handler, {
     method: 'GET',
     url: `/api/waitlist-unsubscribe?token=${encodeURIComponent(token)}`,
   });
   assert.equal(getRes.statusCode, 200);
   assert.match(getRes.headers['content-type'], /^text\/html/);
-  assert.match(getRes.bodyText, /<form method="POST"/i);
+  assert.match(getRes.bodyText, /<form method="POST" action="\/api\/waitlist-unsubscribe">/i);
+  assert.match(getRes.bodyText, /<input type="hidden" name="token"/i);
   assert.equal(patches.length, 0);
 
-  // Browser form POST with Accept: text/html returns confirmation HTML and PATCHes Resend.
+  // Browser form POST passes token in urlencoded body (no query param) and gets HTML.
   const browserPostRes = await invoke(handler, {
     method: 'POST',
-    url: `/api/waitlist-unsubscribe?token=${encodeURIComponent(token)}`,
-    headers: { accept: 'text/html,application/xhtml+xml' },
+    url: '/api/waitlist-unsubscribe',
+    headers: { accept: 'text/html,application/xhtml+xml', 'content-type': 'application/x-www-form-urlencoded' },
+    body: `token=${encodeURIComponent(token)}`,
   });
   assert.equal(browserPostRes.statusCode, 200);
   assert.match(browserPostRes.headers['content-type'], /^text\/html/);
   assert.match(browserPostRes.bodyText, /unsubscribed/i);
 
-  // RFC 8058 mail client one-click POST returns JSON and PATCHes Resend.
+  // RFC 8058 mail client one-click POST passes token in query string and returns JSON.
   const postRes = await invoke(handler, {
     method: 'POST',
     url: `/api/waitlist-unsubscribe?token=${encodeURIComponent(token)}`,

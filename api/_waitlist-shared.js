@@ -134,9 +134,45 @@ function resolvePublicBaseURL(req, env = process.env) {
   return 'https://malibu.tech';
 }
 
+function readBoundedBody(req, maxBytes = 4096) {
+  if (req.body !== undefined) {
+    if (typeof req.body === 'string') {
+      if (Buffer.byteLength(req.body) > maxBytes) {
+        return Promise.reject(Object.assign(new Error('body too large'), { statusCode: 413, code: 'payload_too_large' }));
+      }
+      return Promise.resolve(req.body);
+    }
+    if (Buffer.isBuffer(req.body) || req.body instanceof Uint8Array) {
+      if (req.body.byteLength > maxBytes) {
+        return Promise.reject(Object.assign(new Error('body too large'), { statusCode: 413, code: 'payload_too_large' }));
+      }
+      return Promise.resolve(req.body);
+    }
+    if (typeof req.body === 'object') {
+      if (Buffer.byteLength(JSON.stringify(req.body || {})) > maxBytes) {
+        return Promise.reject(Object.assign(new Error('body too large'), { statusCode: 413, code: 'payload_too_large' }));
+      }
+      return Promise.resolve(req.body);
+    }
+  }
+  return new Promise((resolve, reject) => {
+    let raw = '';
+    req.on('data', (chunk) => {
+      raw += chunk;
+      if (Buffer.byteLength(raw) > maxBytes) {
+        reject(Object.assign(new Error('body too large'), { statusCode: 413, code: 'payload_too_large' }));
+        req.destroy();
+      }
+    });
+    req.on('end', () => resolve(raw));
+    req.on('error', reject);
+  });
+}
+
 module.exports = {
   escapeHTML,
   isTrustedOrigin,
+  readBoundedBody,
   readResendConfig,
   resendRequest,
   resolvePublicBaseURL,
