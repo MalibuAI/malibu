@@ -88,7 +88,7 @@ test('parseUnlimitedPlanSummary normalizes live catalog flags, usage, and 7-day 
         active: true,
         fair_use_units: 20_000_000,
         fair_use_units_per_period: 100_000_000,
-        fair_use_exceeded: true,
+        fair_use_exceeded: false,
         fair_use_units_24h: 15_500_000,
         fair_use_units_per_day: 15_000_000,
         fair_use_daily_exceeded: true,
@@ -99,8 +99,24 @@ test('parseUnlimitedPlanSummary normalizes live catalog flags, usage, and 7-day 
   );
   assert.equal(activeDailyCapped.fairUsePct, 20);
   assert.equal(activeDailyCapped.fairUseDailyPct, 100);
-  assert.equal(activeDailyCapped.fairUseExceeded, true);
+  assert.equal(activeDailyCapped.fairUseExceeded, false);
   assert.equal(activeDailyCapped.fairUseDailyExceeded, true);
+  assert.equal(resolveUnlimitedCardView(activeDailyCapped).badgeText, 'Active · Standard PAYG overflow');
+
+  const activeNoDailyField = parseUnlimitedPlanSummary(
+    {
+      unlimited: {
+        active: true,
+        fair_use_units: 10_000_000,
+        fair_use_units_per_period: 100_000_000,
+      },
+    },
+    { unlimited: { sales_enabled: true, sold_out: false } },
+    nowMs,
+  );
+  assert.equal(activeNoDailyField.fairUseDailyLimit, 0);
+  assert.equal(activeNoDailyField.fairUseDailyLimitExplicit, false);
+  assert.equal(activeNoDailyField.fairUseDailyPct, 0);
 
   const activeRenewable = parseUnlimitedPlanSummary(
     {
@@ -120,6 +136,7 @@ test('parseUnlimitedPlanSummary normalizes live catalog flags, usage, and 7-day 
   assert.equal(activeRenewable.fairUsePct, 100);
   assert.equal(activeRenewable.fairUseExceeded, true);
   assert.equal(activeRenewable.fairUseDailyLimit, 0);
+  assert.equal(activeRenewable.fairUseDailyLimitExplicit, true);
   assert.equal(activeRenewable.fairUseDailyPct, 0);
 
   const unavailableCatalog = parseUnlimitedPlanSummary(
@@ -296,12 +313,21 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
     assert.ok(text.includes('1.7B to 2.5B+'), `${label} must display updated 95%-97% coding token range`);
     assert.ok(text.includes('95% to 97%'), `${label} must document coding token cache-hit assumption`);
     assert.equal(text.includes('4.5B to 6.8B+'), false, `${label} must not retain old 4.5B to 6.8B+ range`);
+    assert.equal(text.includes('0.125x'), false, `${label} must not retain old 0.125x uncached input weight`);
+    assert.equal(text.includes('250M'), false, `${label} must not retain old 250M period allowance`);
+    assert.equal(text.includes('250,000,000'), false, `${label} must not retain old 250,000,000 period allowance`);
+    assert.equal(text.includes('10B cached'), false, `${label} must not retain old 10B cached ceiling`);
+    assert.equal(text.includes('2B uncached'), false, `${label} must not retain old 2B uncached ceiling`);
   }
   assert.ok(UNLIMITED_PLAN.summary.includes('1.7B to 2.5B+'));
   assert.ok(UNLIMITED_PLAN.summary.includes('95% to 97%'));
   assert.equal(UNLIMITED_PLAN.summary.includes('4.5B to 6.8B+'), false);
+  assert.equal(UNLIMITED_PLAN.summary.includes('0.125x'), false);
+  assert.equal(UNLIMITED_PLAN.summary.includes('250M'), false);
+  assert.equal(UNLIMITED_PLAN.summary.includes('10B cached'), false);
   assert.ok(balanceJs.includes('u.fairUseDailyLimit'));
   assert.ok(balanceJs.includes('u.fairUseDailyExceeded'));
+  assert.ok(balanceJs.includes('u.fairUseExceeded || u.fairUseDailyExceeded'));
 
   const unlimitedIdx = html.indexOf('id="unlimited"');
   const rateCardIdx = html.indexOf('id="rate-card"');

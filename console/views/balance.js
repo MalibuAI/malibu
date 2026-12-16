@@ -940,7 +940,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         <div><span>${esc(u.durationDays)}d allowance</span><strong>${esc(u.fairUsePct)}% used (${esc(formatTokenCount(u.fairUseUnits))} / ${esc(formatTokenCount(u.fairUseLimit))} eq.)</strong></div>
         ${u.fairUseDailyLimit > 0 ? `<div><span>24h pace</span><strong>${esc(u.fairUseDailyPct)}% used (${esc(formatTokenCount(u.fairUseUnits24h))} / ${esc(formatTokenCount(u.fairUseDailyLimit))} eq.)</strong></div>` : ''}
       </div>
-      ${u.fairUseExceeded
+      ${(u.fairUseExceeded || u.fairUseDailyExceeded)
         ? (u.fairUseDailyExceeded && u.fairUseUnits < u.fairUseLimit
             ? '<p class="hint" style="margin:8px 0 0;color:#FFC629;">Rolling 24-hour pace cap reached. Covered requests continue at standard PAYG rates until usage ages out of the 24h window.</p>'
             : '<p class="hint" style="margin:8px 0 0;color:#FFC629;">Fair-use allowance reached for this period. Covered requests continue at standard PAYG rates until your next period.</p>')
@@ -948,6 +948,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       : '<p class="hint" style="margin:8px 0 0;">Consumed subscription fee (not retained as credits). Manual renewal only, no auto-renew. Stackable with any Deposit Plan above.</p>';
 
     const codingRange = UNLIMITED_PLAN.codingTokensRange || '1.7B to 2.5B+';
+    const dailyCapUnits = u.fairUseDailyLimitExplicit ? u.fairUseDailyLimit : (UNLIMITED_PLAN.fairUseUnitsPerDay || 0);
     const exclHtml = (UNLIMITED_PLAN.excludedVariants || []).map((v) => `<code>${esc(v)}</code>`).join(', ');
     wrap.innerHTML = `
       <div class="pass-unlimited-card ${u.active ? 'is-active' : ''} ${requested && !u.active ? 'is-requested' : ''}" data-unlimited-card>
@@ -958,7 +959,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
               <strong>${esc(UNLIMITED_PLAN.name)}</strong>
               ${stateBadge}
             </div>
-            <p class="pass-unlimited-sub"><strong>~${esc(codingRange)} coding tokens / ${esc(u.durationDays)}d</strong> · Flat-rate <strong>${esc(UNLIMITED_PLAN.modelName)}</strong> (<code>${esc(u.model)}</code>, standard speed) across <strong>${esc(u.maxConcurrentSlots)} concurrent coding-agent slots</strong> with zero 5-hour or weekly caps. Includes ${esc(formatTokenCount(u.fairUseLimit))} output-equivalent units/${esc(u.durationDays)}d${u.fairUseDailyLimit > 0 ? ` and a ${esc(formatTokenCount(u.fairUseDailyLimit))} rolling 24h pace cap` : ''} (0.025x cached input, 0.25x uncached input, 1x output, roughly ${esc(codingRange)} coding tokens assuming 95% to 97% cached input, 2% uncached, and 1% to 3% output, up to 4B cached; excess bills at standard PAYG). Excludes ${exclHtml} (all billed separately at published PAYG rates on the same API key, alongside eligible 1M/day free models).</p>
+            <p class="pass-unlimited-sub"><strong>~${esc(codingRange)} coding tokens / ${esc(u.durationDays)}d</strong> · Flat-rate <strong>${esc(UNLIMITED_PLAN.modelName)}</strong> (<code>${esc(u.model)}</code>, standard speed) across <strong>${esc(u.maxConcurrentSlots)} concurrent coding-agent slots</strong> with zero 5-hour or weekly caps. Includes ${esc(formatTokenCount(u.fairUseLimit))} output-equivalent units/${esc(u.durationDays)}d${dailyCapUnits > 0 ? ` and a ${esc(formatTokenCount(dailyCapUnits))} rolling 24h pace cap` : ''} (0.025x cached input, 0.25x uncached input, 1x output, roughly ${esc(codingRange)} coding tokens assuming 95% to 97% cached input, 2% uncached, and 1% to 3% output, up to 4B cached; excess bills at standard PAYG). Excludes ${exclHtml} (all billed separately at published PAYG rates on the same API key, alongside eligible 1M/day free models).</p>
           </div>
           <div class="pass-unlimited-action">
             <div class="pass-unlimited-price">${esc(formatPlanPrice(u.priceUsd))}<span> / ${esc(u.durationDays)}d</span></div>
