@@ -121,20 +121,21 @@ async function allowDurableRateSlot(fetchImpl, env, ip, nowMs, memoryStore) {
         ]),
         signal: AbortSignal.timeout(2000),
       });
-      if (res.ok) {
-        const results = await res.json();
-        const count = Number(results && results[0] && results[0].result);
-        if (Number.isFinite(count) && count > 0) {
-          return { ok: true, allowed: count <= RATE_LIMIT_PER_IP };
-        }
+      if (!res.ok) {
+        return { ok: false, allowed: false };
       }
+      const results = await res.json();
+      const count = Number(results && results[0] && results[0].result);
+      if (!Number.isFinite(count) || count <= 0) {
+        return { ok: false, allowed: false };
+      }
+      return { ok: true, allowed: count <= RATE_LIMIT_PER_IP };
     } catch {
-      if (isProd) return { ok: false, allowed: false };
+      return { ok: false, allowed: false };
     }
-    if (isProd) return { ok: false, allowed: false };
   }
   // In production, fail closed unless KV REST or explicit vercel_waf mode is configured.
-  if (isProd && mode !== 'vercel_waf' && mode !== 'memory') {
+  if (isProd && mode !== 'vercel_waf') {
     return { ok: false, allowed: false };
   }
   return { ok: true, allowed: allowRateSlot(memoryStore, ip, nowMs) };

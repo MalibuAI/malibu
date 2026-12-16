@@ -294,16 +294,29 @@ test('waitlist resists spoofed x-forwarded-for and enforces both in-memory and s
   assert.equal(kvBlocked.statusCode, 429);
   assert.equal(kvBlocked.json().error.code, 'waitlist_rate_limited');
 
-  // Production fails closed without KV unless WAITLIST_RATE_LIMIT_MODE=vercel_waf is set.
-  const prodNoKV = createWaitlistHandler({
-    env: { ...BASE_ENV, VERCEL_ENV: 'production' },
-    fetch: async () => ({ ok: true, status: 200 }),
+  // Production fails closed without KV (even if memory mode requested) unless vercel_waf is set.
+  for (const extra of [{}, { WAITLIST_RATE_LIMIT_MODE: 'memory' }]) {
+    const prodNoKV = createWaitlistHandler({
+      env: { ...BASE_ENV, VERCEL_ENV: 'production', ...extra },
+      fetch: async () => ({ ok: true, status: 200 }),
+    });
+    const noKVRes = await invoke(prodNoKV, {
+      body: { email: 'alice@example.com', campaign: 'unlimited-pilot' },
+    });
+    assert.equal(noKVRes.statusCode, 503);
+    assert.equal(noKVRes.json().error.code, 'waitlist_unavailable');
+  }
+
+  // Configured KV always fails closed when unreachable/non-OK, even outside production.
+  const previewBrokenKV = createWaitlistHandler({
+    env: { ...BASE_ENV, VERCEL_ENV: 'preview', KV_REST_API_URL: 'https://kv.example', KV_REST_API_TOKEN: 'kv_tok' },
+    fetch: async () => ({ ok: false, status: 500 }),
   });
-  const noKVRes = await invoke(prodNoKV, {
+  const brokenKVRes = await invoke(previewBrokenKV, {
     body: { email: 'alice@example.com', campaign: 'unlimited-pilot' },
   });
-  assert.equal(noKVRes.statusCode, 503);
-  assert.equal(noKVRes.json().error.code, 'waitlist_unavailable');
+  assert.equal(brokenKVRes.statusCode, 503);
+  assert.equal(brokenKVRes.json().error.code, 'waitlist_unavailable');
 
   const prodWAF = createWaitlistHandler({
     env: { ...BASE_ENV, VERCEL_ENV: 'production', WAITLIST_RATE_LIMIT_MODE: 'vercel_waf' },
