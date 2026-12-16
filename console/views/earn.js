@@ -1132,8 +1132,8 @@ export function mount(root, { toast }) {
     const walletName = shortcut ? shortcut.walletName : state.walletName;
     if (!isValidEvmAddress(addr)) return;
 
-    let provider = selectedEvmProvider;
-    if (!state.previewMode && !provider && shortcut) {
+    let provider = shortcut ? null : selectedEvmProvider;
+    if (!state.previewMode && shortcut) {
       const evmWallets = await discoverEvmWallets();
       detectedEvmWallets = evmWallets;
       const matched = evmSignInShortcut(readWalletAuthSession(), evmWallets)?.matchedWallet;
@@ -1487,8 +1487,11 @@ export function mount(root, { toast }) {
     sessionGen += 1;
     clearTimeout(autoJumpTimeout);
     ephemeralKey = '';
+    setSelectedEvmProvider(null);
     Object.assign(state, {
-      payoutAddress: '', payoutLocked: false, offers: [], paidCount: null, healthLog: [],
+      payoutAddress: '', payoutLocked: false, walletAddress: '', walletId: '', walletName: '',
+      showWalletPicker: false, pickerLoading: false, evmShortcut: null, walletPickerDismissedShortcut: false,
+      offers: [], paidCount: null, healthLog: [],
       earnings: { available_usdc: 0, paid_usdc: 0, total_earned_usdc: null, recent_requests: 0, today_earned_usd: 0, today_cap_usd: 25, today_cap_unlimited: false, feed: [] },
       payouts: { available_usdc: 0, in_flight_usdc: 0, paid_usdc: 0, history: [] },
       discoverState: 'idle', discoveredModels: [], selectedModels: new Set(), liveCheckState: 'idle',
@@ -2676,6 +2679,10 @@ POST https://api.malibu.tech/v1/seller/auth/keys
     } else if (action === 'close-wallet-picker') {
       state.showWalletPicker = false;
       state.pickerLoading = false;
+      if (!state.walletAddress) {
+        state.walletPickerDismissedShortcut = false;
+        void syncStep4Wallets();
+      }
       render();
     } else if (action === 'different-wallet') {
       if (!state.payoutLocked && state.bindStep === 'idle') await useDifferentWallet();
