@@ -1342,6 +1342,10 @@ test('Earn never calls raw window.ethereum and routes RPCs to the selected EVM p
   const diffFn = js.slice(js.indexOf('async function useDifferentWallet()'), js.indexOf('function currentBindTicket()'));
   assert.match(diffFn, /bindAttempt \+= 1;/);
   assert.match(diffFn, /setSelectedEvmProvider\(null\);/);
+  // Shortcut bind confirms active wallet account matches session address before fetching challenge.
+  const bindFn = js.slice(js.indexOf('async function signAndBindWallet('), js.indexOf('async function triggerWithdraw()'));
+  assert.ok(bindFn.indexOf('activeAccount.toLowerCase() !== addr.toLowerCase()') > 0);
+  assert.ok(bindFn.indexOf('activeAccount.toLowerCase() !== addr.toLowerCase()') < bindFn.indexOf('/auth/challenge'));
 });
 
 test('filterEvmWallets excludes Solana and non-installed wallets', async () => {
