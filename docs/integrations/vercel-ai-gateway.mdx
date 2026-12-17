@@ -8,16 +8,17 @@ Connect Malibu (`https://api.malibu.tech/v1`) to Vercel projects in two ways wit
 
 ## Option 1: Vercel AI Gateway Private Inference
 
-Vercel AI Gateway Private Inference lets your Vercel team invoke custom OpenAI-compatible endpoints under `private/<model-slug>` with unified AI Gateway logs, team-scoped keys, and fallbacks. Requires a current Vercel CLI with `ai-gateway private-inference` support; see Vercel's AI Gateway Private Inference docs for the latest CLI flags.
+Vercel AI Gateway Private Inference lets your Vercel team invoke custom OpenAI-compatible endpoints under `private/<model-slug>` with unified AI Gateway logs, team-scoped keys, and fallbacks. Verified with Vercel CLI `69.4.0` (`vercel ai-gateway private-inference --help`).
 
 ### 1. Register Malibu as a private provider
 
-Pass your `mp_*` key from [Console API Keys](https://malibu.tech/console/keys/) over stdin (`--api-key -`) so the secret does not stay in shell history:
+Pass your `mp_*` key from [Console API Keys](https://malibu.tech/console/keys/) over stdin (`--api-key -`) so the secret does not stay in shell history (add `--zdr` if you are routing TEE / zero-data-retention models):
 
 ```bash theme={null}
 printf '%s' "$MALIBU_API_KEY" | vercel ai-gateway private-inference providers create malibu \
   --base-url https://api.malibu.tech/v1 \
   --connection-type openai \
+  --zdr \
   --api-key -
 ```
 
@@ -60,7 +61,7 @@ const { text } = await generateText({
 console.log(text);
 ```
 
-Private models stay scoped to your Vercel team and share AI Gateway observability and fallback configuration with public catalog models.
+Vercel deployments authenticate with AI Gateway automatically via OIDC; for local development or non-Vercel hosts, set `AI_GATEWAY_API_KEY` in your environment. Private models stay scoped to your Vercel team and share AI Gateway observability and fallback configuration with public catalog models.
 
 ## Option 2: Direct Vercel AI SDK Usage
 
@@ -119,5 +120,5 @@ for await (const delta of stream.textStream) {
 ## Plans, quotas, and confidential TEE routes
 
 - **Free quota & PAYG:** Eligible accounts include daily free pool tokens on community pool routes such as `glm-5.3-flash-uncensored`; see [Get an API key](/getting-started/api-key) for eligibility details and [the live rate card](https://api.malibu.tech/v1/rate-card) for per-token rates.
-- **Malibu Plans & Unlimited Plan:** Compare Deposit Plans (`Starter Plan`, `Builder Plan`, `Pro Plan`, `Max Plan`) and the flat-rate Unlimited Plan on [malibu.tech/plans](https://malibu.tech/plans/) and [Metering & Billing](/network/metering-and-billing).
+- **Malibu Plans:** Compare **Starter Plan**, **Builder Plan**, **Pro Plan**, **Max Plan**, and the **Unlimited Plan** on [malibu.tech/plans](https://malibu.tech/plans/) and [Metering & Billing](/network/metering-and-billing).
 - **Confidential TEE verification:** `deepseek-v4.1-flash-uncensored-tee` routes to Intel TDX enclaves with RAM-only ZDR. Inspect live DCAP quotes and `zdr_ramonly` binary proofs at [malibu.tech/verify](https://malibu.tech/verify/) and [Confined ZDR & EHBP](/network/confined-zdr).
