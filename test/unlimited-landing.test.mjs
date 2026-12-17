@@ -238,6 +238,8 @@ test('each flag alone shows only copy for that flag', async () => {
   assert.doesNotMatch(only('proTierEnabled'), /\$250\/yr|wildcard model aliasing/);
   assert.match(only('proTierEnabled'), /Standard · \$25\/mo/);
   assert.doesNotMatch(visibleUnder(html, base), /\(24h, all traffic\)|speed \(24h\)/);
+  // No annual-billing wording while annualEnabled ships off.
+  if (!base.annualEnabled) assert.doesNotMatch(visibleUnder(html, base), /annual|yearly|\/yr\b|per year/i);
   assert.match(only('liveSpeedEnabled'), /\(24h, all traffic\)/);
 });
 

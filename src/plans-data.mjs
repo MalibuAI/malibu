@@ -61,7 +61,7 @@ export const UNLIMITED_PLAN = Object.freeze({
   fairUseUnitsPerDay: 15_000_000,
   codingTokensRange: '1.7B to 2.5B+',
   excludedVariants: unlimitedExcludedVariants(),
-  summary: `Flat-rate $25/30d subscription fee for ${UNLIMITED_MODEL.name} coding-agent calls across 2 concurrent slots with zero 5-hour or weekly lockouts (100M output-equivalent units/30d with a 15M rolling 24-hour pace cap: 0.025x cached input, 0.25x uncached input, 1x output, roughly 1.7B to 2.5B+ coding tokens assuming 95% to 97% cached input, 2% uncached input, and 1% to 3% output, up to 4B cached). Consumed on activation (does not stay as credits), manual renewal, and stackable with Starter to Max Malibu Plans.`,
+  summary: `Flat-rate $${UNLIMITED_SEAT_PRICE_USD}/30d subscription fee for ${UNLIMITED_MODEL.name} coding-agent calls across 2 concurrent slots with zero 5-hour or weekly lockouts (100M output-equivalent units/30d with a 15M rolling 24-hour pace cap: 0.025x cached input, 0.25x uncached input, 1x output, roughly 1.7B to 2.5B+ coding tokens assuming 95% to 97% cached input, 2% uncached input, and 1% to 3% output, up to 4B cached). Consumed on activation (does not stay as credits), manual renewal, and stackable with Starter to Max Malibu Plans.`,
 });
 
 export const WHOLESALE_TIERS = Object.freeze([
