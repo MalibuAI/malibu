@@ -185,7 +185,7 @@
         <a class="unl-btn unl-btn--ghost" href="#pricing">See plans</a>
       </div>
 
-      <p class="unl-hero-micro">
+      <p class="unl-hero-micro" data-copy="hero-micro">
         $1 for 24h, then $25/mo · cancel in 1 click anytime · <a href="/console/balance/?plan=unlimited&amp;billing=monthly" data-checkout-mode="monthly">or start at $25/mo now</a>
       </p>
 
@@ -474,13 +474,13 @@
           </p>
         </div>
         <ul class="unl-feature-list">
-          <li>$1 1-day trial included</li>
+          <li data-feature="trialEnabled">$1 1-day trial included</li>
           <li>2 concurrent agent streams per $25 seat</li>
           <li>Uncensored &amp; frontier Claude, GPT, Gemini on the same key</li>
         </ul>
       </article>
 
-      <article class="unl-tile unl-span-2" id="pro-tier">
+      <article class="unl-tile unl-span-2" id="pro-tier" data-feature="proTierEnabled">
         <div class="unl-badge-icon" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/><path d="M3 17.5l9 5 9-5"/></svg>
         </div>
@@ -498,7 +498,7 @@
         </ul>
       </article>
 
-      <article class="unl-tile unl-span-2" id="dev-extras">
+      <article class="unl-tile unl-span-2" id="dev-extras" data-feature="hostedSearchEnabled">
         <div class="unl-badge-icon" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/><path d="M8 11h6M11 8v6"/></svg>
         </div>
@@ -582,7 +582,7 @@
             <button type="button" class="unl-proto-btn" data-setup-proto="chat" aria-pressed="false">/v1/chat/completions</button>
             <button type="button" class="unl-proto-btn" data-setup-proto="responses" aria-pressed="false">/v1/responses</button>
           </div>
-          <div class="unl-plan-pick" role="group" aria-label="Plan model">
+          <div class="unl-plan-pick" role="group" aria-label="Plan model" data-feature="proTierEnabled">
             <button type="button" class="unl-proto-btn" data-setup-plan="standard" aria-pressed="true">Standard ($25)</button>
             <button type="button" class="unl-proto-btn" data-setup-plan="pro" aria-pressed="false">Pro (Kimi)</button>
           </div>
@@ -603,10 +603,10 @@
         <p class="unl-kicker">Pricing</p>
         <h2 id="pricing-heading" class="unl-h2">Flat rate. Double the streams.</h2>
         <p class="unl-body">
-          Start with a $1 1-day trial or save 2 months with annual billing. Want 100%-credits-kept member rates instead? Compare <a href="/plans/" style="color:var(--unl-breeze);text-decoration:underline;text-underline-offset:3px;">Malibu Plans ($9 to $149)</a>.
+          <span data-copy="pricing-intro">Start with a $1 1-day trial or save 2 months with annual billing.</span> Want 100%-credits-kept member rates instead? Compare <a href="/plans/" style="color:var(--unl-breeze);text-decoration:underline;text-underline-offset:3px;">Malibu Plans ($9 to $149)</a>.
         </p>
 
-        <div class="unl-billing-toggle" role="group" aria-label="Billing interval">
+        <div class="unl-billing-toggle" role="group" aria-label="Billing interval" data-feature="annualEnabled">
           <button type="button" class="unl-billing-btn" data-billing-cycle="monthly" aria-pressed="true">Monthly ($25/mo)</button>
           <button type="button" class="unl-billing-btn" data-billing-cycle="annual" aria-pressed="false">Annual (Save 2 months: $250/yr)</button>
         </div>
@@ -628,20 +628,20 @@
           <ul class="unl-feature-list">
             <li><strong>2 concurrent agent streams</strong> (2x other providers' 1 stream)</li>
             <li>DeepSeek V4.1 Flash 1214 with zero 5-hour or weekly lockouts</li>
-            <li>Tri-protocol API + opt-in wildcard model aliasing</li>
-            <li>50/day free web search + BYOK Exa/Firecrawl/Context7</li>
-            <li>Account MCP (<code>/mcp/account</code>) + Intel TDX TEE privacy</li>
+            <li>Tri-protocol API<span data-feature="wildcardAliasingEnabled"> + opt-in wildcard model aliasing</span></li>
+            <li data-feature="hostedSearchEnabled">50/day free web search + BYOK Exa/Firecrawl/Context7</li>
+            <li><span data-feature="accountMcpEnabled">Account MCP (<code>/mcp/account</code>) + </span>Intel TDX TEE privacy</li>
             <li>Same-key PAYG access to 100+ frontier &amp; uncensored models</li>
           </ul>
           <a id="unl-std-cta" class="unl-btn unl-btn--primary" href="/console/balance/?plan=unlimited&amp;mode=trial">Try a day for $1</a>
           <div class="unl-price-links">
-            <a id="unl-std-skip" href="/console/balance/?plan=unlimited&amp;billing=monthly">Skip trial, start at $25/mo</a>
-            <a id="unl-std-crypto" href="/console/balance/?plan=unlimited&amp;payment=crypto">Pay with Base USDC / Tron USDT ($25 / 30d)</a>
+            <a id="unl-std-skip" data-feature="trialEnabled" href="/console/balance/?plan=unlimited&amp;billing=monthly">Skip trial, start at $25/mo</a>
+            <a id="unl-std-crypto" data-feature="cryptoPayEnabled" href="/console/balance/?plan=unlimited&amp;payment=crypto">Pay with Base USDC / Tron USDT ($25 / 30d)</a>
           </div>
         </article>
 
         <!-- Pro Unlimited -->
-        <article class="unl-price-card">
+        <article class="unl-price-card" data-feature="proTierEnabled">
           <div class="unl-price-head">
             <p class="unl-kicker">Unlimited Pro</p>
             <span class="unl-price-badge unl-price-badge--breeze">Kimi K3.1 Pro + Adaptive</span>
@@ -676,7 +676,7 @@
       </div>
 
       <div class="unl-faq">
-        <details name="unl-faq" open>
+        <details name="unl-faq" open data-feature="trialEnabled">
           <summary>How does the $1 1-day trial and 1-click cancel work?</summary>
           <p>Pay $1 today for 24 hours of full Unlimited Plan access (2 concurrent streams, tri-protocol API, 50/day web search). Cancel in 1 click inside Console before the 24 hours end and you are not billed again. If you stay on, your plan renews at $25/month (or switch to $250/year for 2 months free). Limited to one $1 trial per card.</p>
         </details>
@@ -696,7 +696,7 @@
           <summary>What is the difference between Unlimited Plan and Malibu Plans (Starter to Max)?</summary>
           <p>The <strong>Unlimited Plan</strong> is a flat-rate subscription fee ($25/mo or $250/yr) for continuous DeepSeek V4.1 Flash coding-agent loops across 2 concurrent streams. <strong>Malibu Plans</strong> (Starter Plan $9, Builder Plan $19, Pro Plan $49, Max Plan $149) keep 100% of your deposit as non-expiring universal credits while unlocking discounted member rates on 3 core models. Both can be active on the same account.</p>
         </details>
-        <details name="unl-faq">
+        <details name="unl-faq" data-feature="accountMcpEnabled">
           <summary>How does Account MCP (/mcp/account) work?</summary>
           <p>Connect your coding agent to <code>https://api.malibu.tech/mcp/account</code> over Streamable HTTP using your Malibu key. Your agent can check remaining balance, inspect 24h usage, rotate or scope API keys, and check plan status without leaving the terminal.</p>
         </details>
@@ -763,7 +763,7 @@
     <section class="unl-closing" aria-labelledby="closing-heading">
       <p class="unl-kicker" style="color:var(--unl-coral)">Malibu Unlimited Plan</p>
       <h2 id="closing-heading">Let your agents run.</h2>
-      <p>2 concurrent streams for $25/mo ($250/yr). Start with a $1 1-day trial and cancel in 1 click anytime.</p>
+      <p data-copy="closing">2 concurrent streams for $25/mo ($250/yr). Start with a $1 1-day trial and cancel in 1 click anytime.</p>
       <div class="unl-cta-row">
         <a class="unl-btn unl-btn--primary" href="/console/balance/?plan=unlimited&amp;mode=trial" data-checkout-mode="trial">Try a day for $1</a>
         <a class="unl-btn unl-btn--ghost" href="/models/">See all 100+ models</a>
@@ -845,7 +845,7 @@
 
 <!-- MOBILE STICKY CTA BAR -->
 <div class="unl-sticky" id="unl-sticky" aria-hidden="true">
-  <span><b>$1 for 24h</b> · then $25/mo (2 streams)</span>
+  <span data-copy="sticky"><b>$1 for 24h</b> · then $25/mo (2 streams)</span>
   <a class="unl-btn unl-btn--primary unl-btn--small" href="/console/balance/?plan=unlimited&amp;mode=trial" tabindex="-1" data-checkout-mode="trial">Try for $1</a>
 </div>
 

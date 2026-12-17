@@ -355,6 +355,51 @@ export async function cancelPlanAutoRenew() {
   return j;
 }
 
+// Unlimited Plan card subscriptions (Stripe). Console calls these only while
+// features.cardSubscriptionEnabled is on in src/unlimited-config.mjs.
+async function postUnlimited(path, body, fallbackMessage, idempotencyKey = '') {
+  const key = idempotencyKey ? String(idempotencyKey).trim() : '';
+  const r = await fetch(`${BASE}/v1/plans/unlimited/${path}`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      ...authHeaders(),
+      ...(key ? { 'Idempotency-Key': key } : {}),
+    },
+    body: JSON.stringify(body || {}),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, fallbackMessage);
+  return j;
+}
+
+/** mode: 'trial' | 'monthly' | 'annual'. Returns { url } for Stripe Checkout. */
+export function createUnlimitedCheckout({ mode, seats = 1, src = '', successPath, cancelPath, idempotencyKey = '' }) {
+  return postUnlimited('checkout', {
+    mode,
+    seats: Number(seats) || 1,
+    ...(src ? { src } : {}),
+    success_path: successPath,
+    cancel_path: cancelPath,
+  }, 'Could not start Unlimited Plan checkout.', idempotencyKey);
+}
+
+/** Sets cancel_at_period_end; the plan keeps working until the period ends. */
+export function cancelUnlimitedSubscription() {
+  return postUnlimited('cancel', {}, 'Could not cancel the Unlimited Plan.');
+}
+
+/** Prorated seat change on the active subscription. */
+export function updateUnlimitedSeats(seats, { idempotencyKey = '' } = {}) {
+  return postUnlimited('seats', { seats: Number(seats) }, 'Could not change Unlimited Plan seats.', idempotencyKey);
+}
+
+/** Returns { url } for the Stripe Billing Portal. */
+export function createUnlimitedPortalSession({ returnPath }) {
+  return postUnlimited('portal', { return_path: returnPath }, 'Could not open the billing portal.');
+}
+
 export async function createPrepaidAccount() {
   const ref = readStoredReferral();
   const opts = {

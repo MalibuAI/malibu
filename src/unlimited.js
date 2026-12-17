@@ -2,9 +2,59 @@ import {
   AGENT_TOOLS,
   UNLIMITED_FUNNEL_CONFIG,
   buildAgentSetupPrompt,
+  currentUnlimitedFeatures,
+  effectiveCheckoutMode,
   fetchLiveSpeedTelemetry,
   resolveCheckoutHref,
 } from './unlimited-config.mjs';
+
+const FEATURES = currentUnlimitedFeatures();
+const { pricing: PRICE } = UNLIMITED_FUNNEL_CONFIG;
+
+// CTA labels for the flow a link really opens (see effectiveCheckoutMode).
+const CTA_LABELS = {
+  trial: { full: `Try a day for $${PRICE.trialUsd}`, short: `Try for $${PRICE.trialUsd}` },
+  monthly: { full: `Start at $${PRICE.monthlyUsd}/mo`, short: `$${PRICE.monthlyUsd}/mo` },
+  annual: { full: `Start annual ($${PRICE.annualUsd}/yr)`, short: `$${PRICE.annualUsd}/yr` },
+  balance: { full: `Get 30 days for $${PRICE.monthlyUsd}`, short: `Get it · $${PRICE.monthlyUsd}` },
+  crypto: { full: `Pay with Base USDC / Tron USDT ($${PRICE.monthlyUsd} / 30d)`, short: `$${PRICE.monthlyUsd} / 30d` },
+};
+
+// Copy for spots that describe the trial, keyed by what is live. null keeps
+// the static HTML (the full Wave 1 launch copy).
+export function flagCopy(key, features) {
+  const m = PRICE.monthlyUsd;
+  const card = features.cardSubscriptionEnabled;
+  const trial = features.trialEnabled;
+  const annual = features.annualEnabled;
+  const balanceTerms = `$${m} for 30 days, paid from card, Base USDC, or Tron USDT balance. No auto-renew.`;
+  const copy = {
+    'hero-micro': trial ? null : card ? `$${m}/mo per seat · cancel in 1 click anytime` : balanceTerms,
+    'pricing-intro': trial && annual ? null
+      : trial ? `Start with a $${PRICE.trialUsd} 1-day trial.`
+        : annual ? 'Save 2 months with annual billing.'
+          : card ? `$${m} a month per seat, cancel in 1 click.` : balanceTerms,
+    closing: trial ? null
+      : card ? `2 concurrent streams for $${m}/mo${annual ? ` ($${PRICE.annualUsd}/yr)` : ''}. Cancel in 1 click anytime.`
+        : `2 concurrent streams for $${m} per 30 days.`,
+    sticky: trial ? null : card ? `$${m}/mo · 2 streams` : `$${m} / 30 days · 2 streams`,
+    'std-summary': card
+      ? `<strong>$${m}/mo auto-renew</strong> per seat. Cancel in 1 click anytime in Console; the plan runs to the end of the paid month.`
+      : `<strong>$${m} for 30 days</strong>, paid from card, Base USDC, or Tron USDT balance. No auto-renew; renew from Console in the last 7 days.`,
+  };
+  return copy[key] ?? null;
+}
+
+/** Hides [data-feature] blocks whose flag is off and swaps trial copy. */
+function applyFeatureFlags(features) {
+  document.querySelectorAll('[data-feature]').forEach((node) => {
+    if (!features[node.dataset.feature]) node.hidden = true;
+  });
+  document.querySelectorAll('[data-copy]').forEach((node) => {
+    const text = flagCopy(node.dataset.copy, features);
+    if (text !== null) node.textContent = text;
+  });
+}
 
 function getVisitSource() {
   try {
@@ -31,7 +81,7 @@ function initLiveSpeed() {
     if (statusEl) {
       statusEl.textContent = metrics.live
         ? `Live ${metrics.windowHours}h production telemetry (/v1/speed)`
-        : 'Target 24h envelope (live /v1/speed feed connects in Phase 3)';
+        : 'Target 24h envelope (live telemetry feed coming soon)';
     }
   });
 }
@@ -260,27 +310,38 @@ function initBillingToggle(visitSrc) {
 
     if (priceEl) priceEl.textContent = annual ? `$${pricing.annualUsd}` : `$${pricing.monthlyUsd}`;
     if (unitEl) unitEl.textContent = annual ? '/year (2 months free)' : '/month';
-    if (summaryEl) {
+    if (summaryEl && !annual && !FEATURES.trialEnabled) {
+      summaryEl.innerHTML = flagCopy('std-summary', FEATURES);
+    } else if (summaryEl) {
       summaryEl.innerHTML = annual
         ? '<strong>$250 billed yearly</strong> (equals $20.83/mo, 2 months free). Includes 2 concurrent streams and zero 5-hour or weekly lockouts.'
         : '<strong>$1 today for 24h trial</strong>, then $25/mo auto-renew. Cancel in 1 click anytime in Console before 24h to pay nothing more.';
     }
     if (ctaEl) {
-      ctaEl.textContent = annual ? 'Start annual ($250/yr)' : 'Try a day for $1';
-      ctaEl.href = resolveCheckoutHref(annual ? 'annual' : 'trial', { src: visitSrc });
+      const mode = effectiveCheckoutMode(annual ? 'annual' : 'trial', FEATURES);
+      ctaEl.textContent = CTA_LABELS[mode].full;
+      ctaEl.href = resolveCheckoutHref(mode, { src: visitSrc, features: FEATURES });
     }
     if (skipEl) {
-      skipEl.hidden = annual;
-      skipEl.href = resolveCheckoutHref('monthly', { src: visitSrc });
+      skipEl.hidden = annual || !FEATURES.trialEnabled;
+      skipEl.href = resolveCheckoutHref('monthly', { src: visitSrc, features: FEATURES });
     }
   };
 
-  if (cryptoEl) cryptoEl.href = resolveCheckoutHref('crypto', { src: visitSrc });
-  if (proCtaEl) proCtaEl.href = resolveCheckoutHref('pro', { src: visitSrc });
+  if (cryptoEl) cryptoEl.href = resolveCheckoutHref('crypto', { src: visitSrc, features: FEATURES });
+  if (proCtaEl) proCtaEl.href = resolveCheckoutHref('pro', { src: visitSrc, features: FEATURES });
 
   document.querySelectorAll('[data-checkout-mode]').forEach((link) => {
-    const mode = link.dataset.checkoutMode || 'trial';
-    link.href = resolveCheckoutHref(mode, { src: visitSrc });
+    const asked = link.dataset.checkoutMode || 'trial';
+    const mode = effectiveCheckoutMode(asked, FEATURES);
+    link.href = resolveCheckoutHref(mode, { src: visitSrc, features: FEATURES });
+    if (mode !== asked && CTA_LABELS[mode]) {
+      if (link.closest('.unl-hero-micro')) {
+        link.hidden = true;
+      } else {
+        link.textContent = CTA_LABELS[mode][link.classList.contains('unl-btn--small') ? 'short' : 'full'];
+      }
+    }
   });
 
   toggleBtns.forEach((btn) => {
@@ -321,6 +382,7 @@ function initStickyBar() {
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   const visitSrc = getVisitSource();
+  applyFeatureFlags(FEATURES);
   initLiveSpeed();
   initTimeline();
   initCalculator();

@@ -7,6 +7,8 @@
  * changing page layout or component structure.
  */
 
+import { UNLIMITED_SEAT_PRICE_USD } from './plans-data.mjs';
+
 export const UNLIMITED_FUNNEL_CONFIG = Object.freeze({
   brand: Object.freeze({
     name: 'Malibu',
@@ -19,9 +21,10 @@ export const UNLIMITED_FUNNEL_CONFIG = Object.freeze({
   pricing: Object.freeze({
     trialUsd: 1,
     trialHours: 24,
-    monthlyUsd: 25,
-    annualUsd: 250,
+    monthlyUsd: UNLIMITED_SEAT_PRICE_USD,
+    annualUsd: UNLIMITED_SEAT_PRICE_USD * 10,
     annualMonthsFree: 2,
+    maxSeats: 2,
     proMonthlyUsd: 99,
     proKimiMonthlyAllowanceUsd: 300,
     proKimiDailyCapUsd: 50,
@@ -43,15 +46,27 @@ export const UNLIMITED_FUNNEL_CONFIG = Object.freeze({
     proAdaptiveId: 'adaptive',
   }),
 
+  // Flags must match what is deployed in production. Each one stays false
+  // until the backend it depends on is live, so the page and Console never
+  // offer a flow the API cannot complete.
   features: Object.freeze({
-    trialEnabled: true,
-    annualEnabled: true,
-    proTierEnabled: true,
+    // Wave 1. Card subscriptions: POST /v1/plans/unlimited/checkout (monthly),
+    // /cancel, /seats, /portal and the extended GET /v1/plans/me. Off: Console
+    // keeps today's 30-day balance activation as the only way to buy.
+    cardSubscriptionEnabled: false,
+    // Wave 1. $1 24h trial checkout (needs cardSubscriptionEnabled).
+    trialEnabled: false,
+    // Wave 1. Annual checkout (needs cardSubscriptionEnabled).
+    annualEnabled: false,
+    // Live today: 30-day activation paid from Base USDC / Tron USDT balance.
     cryptoPayEnabled: true,
-    wildcardAliasingEnabled: true,
-    accountMcpEnabled: true,
-    hostedSearchEnabled: true,
-    liveSpeedEnabled: true,
+    // Wave 1. Public GET /v1/speed telemetry.
+    liveSpeedEnabled: false,
+    // Wave 2.
+    proTierEnabled: false,
+    wildcardAliasingEnabled: false,
+    accountMcpEnabled: false,
+    hostedSearchEnabled: false,
   }),
 
   endpoints: Object.freeze({
@@ -66,7 +81,13 @@ export const UNLIMITED_FUNNEL_CONFIG = Object.freeze({
     checkoutAnnual: '/console/balance/?plan=unlimited&billing=annual',
     checkoutPro: '/console/balance/?plan=unlimited-pro',
     checkoutCrypto: '/console/balance/?plan=unlimited&payment=crypto',
+    checkoutBalance: '/console/balance/?plan=unlimited',
     cancelPlan: '/console/balance/?action=cancel-unlimited',
+    apiCheckout: '/v1/plans/unlimited/checkout',
+    apiCancel: '/v1/plans/unlimited/cancel',
+    apiSeats: '/v1/plans/unlimited/seats',
+    apiPortal: '/v1/plans/unlimited/portal',
+    apiPlanStatus: '/v1/plans/me',
     setupGuide: '/SETUP.md',
     modelsCatalog: '/models/',
     plansPage: '/plans/',
@@ -99,8 +120,76 @@ export const PROTOCOLS = Object.freeze([
   { id: 'responses', label: '/v1/responses', desc: 'OpenAI Responses' },
 ]);
 
+const FEATURE_KEYS = Object.freeze(Object.keys(UNLIMITED_FUNNEL_CONFIG.features));
+
+/**
+ * True on hosts where QA may turn flags on with ?unl_flags=a,b (Vercel
+ * previews and local dev). Production hosts always use the shipped flags.
+ */
+export function isFeaturePreviewHost(hostname = '') {
+  const host = String(hostname || '').trim().toLowerCase();
+  return host === 'localhost'
+    || host === '127.0.0.1'
+    || host === '[::1]'
+    || host.endsWith('.localhost')
+    || host.endsWith('.vercel.app');
+}
+
+/**
+ * Effective feature flags. Dependent flags are forced off when the flow they
+ * need is off: trial and annual checkout both need card subscriptions.
+ */
+export function resolveUnlimitedFeatures({ hostname = '', search = '' } = {}) {
+  const out = { ...UNLIMITED_FUNNEL_CONFIG.features };
+  if (isFeaturePreviewHost(hostname)) {
+    let requested = '';
+    try {
+      requested = new URLSearchParams(search || '').get('unl_flags') || '';
+    } catch {
+      requested = '';
+    }
+    for (const raw of requested.split(',')) {
+      const key = raw.trim();
+      if (FEATURE_KEYS.includes(key)) out[key] = true;
+    }
+  }
+  if (!out.cardSubscriptionEnabled) {
+    out.trialEnabled = false;
+    out.annualEnabled = false;
+  }
+  return Object.freeze(out);
+}
+
+/** Flags for the current page (browser) or the shipped flags (Node). */
+export function currentUnlimitedFeatures() {
+  try {
+    if (typeof window !== 'undefined' && window.location) {
+      return resolveUnlimitedFeatures({ hostname: window.location.hostname, search: window.location.search });
+    }
+  } catch {
+    /* fall through */
+  }
+  return resolveUnlimitedFeatures();
+}
+
+/**
+ * The checkout mode a CTA should really link to under the given flags: a
+ * trial or annual CTA falls back to monthly, and monthly falls back to the
+ * 30-day balance activation until card subscriptions are live.
+ */
+export function effectiveCheckoutMode(mode = 'trial', features = UNLIMITED_FUNNEL_CONFIG.features) {
+  const f = features || {};
+  if (mode === 'pro') return f.proTierEnabled ? 'pro' : 'balance';
+  if (mode === 'crypto') return f.cryptoPayEnabled ? 'crypto' : 'balance';
+  if (!f.cardSubscriptionEnabled) return 'balance';
+  if (mode === 'trial' && !f.trialEnabled) return 'monthly';
+  if (mode === 'annual' && !f.annualEnabled) return 'monthly';
+  return ['trial', 'monthly', 'annual'].includes(mode) ? mode : 'monthly';
+}
+
 /**
  * Resolve a checkout URL with optional attribution query parameters preserved.
+ * Pass opts.features to apply flag fallbacks (see effectiveCheckoutMode).
  */
 export function resolveCheckoutHref(mode = 'trial', opts = {}) {
   const map = {
@@ -109,11 +198,15 @@ export function resolveCheckoutHref(mode = 'trial', opts = {}) {
     annual: UNLIMITED_FUNNEL_CONFIG.endpoints.checkoutAnnual,
     pro: UNLIMITED_FUNNEL_CONFIG.endpoints.checkoutPro,
     crypto: UNLIMITED_FUNNEL_CONFIG.endpoints.checkoutCrypto,
+    balance: UNLIMITED_FUNNEL_CONFIG.endpoints.checkoutBalance,
   };
-  const base = map[mode] || map.trial;
+  const resolved = opts.features ? effectiveCheckoutMode(mode, opts.features) : mode;
+  const base = map[resolved] || map.trial;
   const params = [];
-  if (opts.src) params.push(`src=${encodeURIComponent(String(opts.src).slice(0, 48))}`);
-  if (opts.seats && Number(opts.seats) > 1) params.push(`seats=${encodeURIComponent(String(opts.seats))}`);
+  const src = String(opts.src || '').toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 48);
+  if (src) params.push(`src=${encodeURIComponent(src)}`);
+  const seats = Math.floor(Number(opts.seats));
+  if (Number.isFinite(seats) && seats > 1) params.push(`seats=${encodeURIComponent(String(seats))}`);
   if (!params.length) return base;
   return `${base}${base.includes('?') ? '&' : '?'}${params.join('&')}`;
 }
@@ -122,9 +215,9 @@ export function resolveCheckoutHref(mode = 'trial', opts = {}) {
  * Fetch 24h speed telemetry from /v1/speed with a clean fallback when the
  * backend endpoint is not yet deployed.
  */
-export async function fetchLiveSpeedTelemetry(fetchImpl = globalThis.fetch) {
+export async function fetchLiveSpeedTelemetry(fetchImpl = globalThis.fetch, features = currentUnlimitedFeatures()) {
   const fallback = { ...UNLIMITED_FUNNEL_CONFIG.telemetryFallback };
-  if (!UNLIMITED_FUNNEL_CONFIG.features.liveSpeedEnabled || typeof fetchImpl !== 'function') {
+  if (!features?.liveSpeedEnabled || typeof fetchImpl !== 'function') {
     return fallback;
   }
 

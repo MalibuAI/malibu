@@ -1,0 +1,317 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import {
+  UNLIMITED_FUNNEL_CONFIG,
+  effectiveCheckoutMode,
+  isFeaturePreviewHost,
+  resolveCheckoutHref,
+  resolveUnlimitedFeatures,
+} from '../src/unlimited-config.mjs';
+import { UNLIMITED_PLAN, UNLIMITED_SEAT_PRICE_USD } from '../src/plans-data.mjs';
+import {
+  UNLIMITED_RETURN_PATHS,
+  buildRenewalDisclosure,
+  clampSeats,
+  formatUnlimitedSubscriptionError,
+  formatUtc,
+  isSafeStripePortalUrl,
+  parseUnlimitedFunnelParams,
+  parseUnlimitedSubscription,
+  renderUnlimitedOfferHtml,
+  renderUnlimitedSubscriptionHtml,
+  resolveUnlimitedCheckoutIntent,
+} from '../console/views/unlimited-subscription.mjs';
+
+// console/*.js is browser ESM without a package "type"; load it as a data: module.
+const { extractPreservedReturnQuery, sanitizeConsoleReturnPath } = await import(
+  `data:text/javascript,${encodeURIComponent(await readFile(new URL('../console/auth.js', import.meta.url), 'utf8'))}`
+);
+
+const ROOT = process.cwd();
+const read = (p) => readFileSync(join(ROOT, p), 'utf8');
+const ALL_ON = Object.freeze({
+  cardSubscriptionEnabled: true,
+  trialEnabled: true,
+  annualEnabled: true,
+  cryptoPayEnabled: true,
+});
+
+test('shipped flags match what is live: card, trial, annual, speed and Wave 2 off; crypto on', () => {
+  const f = UNLIMITED_FUNNEL_CONFIG.features;
+  assert.equal(f.cardSubscriptionEnabled, false);
+  assert.equal(f.trialEnabled, false);
+  assert.equal(f.annualEnabled, false);
+  assert.equal(f.liveSpeedEnabled, false);
+  assert.equal(f.cryptoPayEnabled, true);
+  for (const k of ['proTierEnabled', 'accountMcpEnabled', 'hostedSearchEnabled', 'wildcardAliasingEnabled']) {
+    assert.equal(f[k], false, `${k} must stay off until Wave 2 deploys`);
+  }
+});
+
+test('flag overrides work only on preview hosts, and trial/annual need card subscriptions', () => {
+  assert.equal(isFeaturePreviewHost('malibu.tech'), false);
+  assert.equal(isFeaturePreviewHost('www.malibu.tech'), false);
+  assert.equal(isFeaturePreviewHost('malibu-git-x.vercel.app'), true);
+  assert.equal(isFeaturePreviewHost('localhost'), true);
+
+  const qs = '?unl_flags=cardSubscriptionEnabled,trialEnabled,bogus';
+  const prod = resolveUnlimitedFeatures({ hostname: 'malibu.tech', search: qs });
+  assert.equal(prod.cardSubscriptionEnabled, false);
+  assert.equal(prod.trialEnabled, false);
+  assert.equal('bogus' in prod, false);
+
+  const preview = resolveUnlimitedFeatures({ hostname: 'malibu-abc.vercel.app', search: qs });
+  assert.equal(preview.cardSubscriptionEnabled, true);
+  assert.equal(preview.trialEnabled, true);
+
+  const trialOnly = resolveUnlimitedFeatures({ hostname: 'localhost', search: '?unl_flags=trialEnabled,annualEnabled' });
+  assert.equal(trialOnly.trialEnabled, false, 'trial without card subscriptions is forced off');
+  assert.equal(trialOnly.annualEnabled, false);
+});
+
+test('CTAs fall back to the flow that is live', () => {
+  const shipped = UNLIMITED_FUNNEL_CONFIG.features;
+  assert.equal(effectiveCheckoutMode('trial', shipped), 'balance');
+  assert.equal(effectiveCheckoutMode('annual', shipped), 'balance');
+  assert.equal(effectiveCheckoutMode('crypto', shipped), 'crypto');
+  assert.equal(effectiveCheckoutMode('pro', shipped), 'balance');
+  assert.equal(resolveCheckoutHref('trial', { features: shipped, src: 'vs-baudwell' }), '/console/balance/?plan=unlimited&src=vs-baudwell');
+
+  const cardOnly = { ...shipped, cardSubscriptionEnabled: true };
+  assert.equal(effectiveCheckoutMode('trial', cardOnly), 'monthly');
+  assert.equal(effectiveCheckoutMode('annual', cardOnly), 'monthly');
+  assert.equal(effectiveCheckoutMode('trial', { ...cardOnly, trialEnabled: true }), 'trial');
+
+  assert.equal(resolveCheckoutHref('monthly', { src: '"><script>' }), '/console/balance/?plan=unlimited&billing=monthly&src=script');
+});
+
+test('seat price has one source and the landing copy matches it', () => {
+  assert.equal(UNLIMITED_PLAN.priceUsd, UNLIMITED_SEAT_PRICE_USD);
+  assert.equal(UNLIMITED_PLAN.priceCredits, UNLIMITED_SEAT_PRICE_USD * 1_000_000);
+  assert.equal(UNLIMITED_FUNNEL_CONFIG.pricing.monthlyUsd, UNLIMITED_SEAT_PRICE_USD);
+  assert.equal(UNLIMITED_FUNNEL_CONFIG.pricing.annualUsd, UNLIMITED_SEAT_PRICE_USD * 10);
+
+  // The static landing page states the seat price in copy; a price change
+  // must update it too. Check the phrases that state Unlimited's own price.
+  const html = read('unlimited/index.html');
+  const phrases = [
+    /then \$(\d+)\/mo/g,
+    /start at \$(\d+)\/mo/gi,
+    /Monthly \(\$(\d+)\/mo\)/g,
+    /Standard · \$(\d+)\/mo/g,
+    /\$(\d+) a month/g,
+    /\$(\d+)\/mo \(\$\d+\/yr\)/g,
+    /id="unl-std-price">\$(\d+)</g,
+    /per \$(\d+) seat/g,
+  ];
+  let seen = 0;
+  for (const re of phrases) {
+    for (const m of html.matchAll(re)) {
+      seen += 1;
+      assert.equal(Number(m[1]), UNLIMITED_SEAT_PRICE_USD, `landing copy "${m[0]}" does not match the configured seat price`);
+    }
+  }
+  assert.ok(seen >= 8, `expected the seat price in at least 8 places, found ${seen}`);
+});
+
+test('vercel.json proxies /v1/speed to the API', () => {
+  const cfg = JSON.parse(read('vercel.json'));
+  const rule = cfg.rewrites.find((r) => r.source === '/v1/speed');
+  assert.ok(rule);
+  assert.equal(rule.destination, 'https://api.malibu.tech/v1/speed');
+});
+
+test('sign-in keeps the Unlimited funnel params and drops malformed values', () => {
+  const kept = new URLSearchParams(extractPreservedReturnQuery(
+    '?view=balance&plan=unlimited&mode=trial&billing=annual&payment=crypto&seats=2&src=vs-baudwell&action=cancel-unlimited',
+  ));
+  assert.equal(kept.get('plan'), 'unlimited');
+  assert.equal(kept.get('mode'), 'trial');
+  assert.equal(kept.get('billing'), 'annual');
+  assert.equal(kept.get('payment'), 'crypto');
+  assert.equal(kept.get('seats'), '2');
+  assert.equal(kept.get('src'), 'vs-baudwell');
+  assert.equal(kept.get('action'), 'cancel-unlimited');
+
+  const bad = new URLSearchParams(extractPreservedReturnQuery(
+    '?plan=unlimited&mode=evil&billing=weekly&payment=wire&seats=0&src=%3Cscript%3E&action=delete-account&return=https://evil.example',
+  ));
+  assert.equal(bad.get('plan'), 'unlimited');
+  for (const k of ['mode', 'billing', 'payment', 'seats', 'src', 'action', 'return']) {
+    assert.equal(bad.has(k), false, `${k} should be dropped`);
+  }
+  // Chat's agent mode still survives sign-in.
+  assert.equal(new URLSearchParams(extractPreservedReturnQuery('?mode=agent')).get('mode'), 'agent');
+});
+
+test('return paths must be relative paths under /console/', () => {
+  for (const ok of Object.values(UNLIMITED_RETURN_PATHS)) {
+    assert.equal(sanitizeConsoleReturnPath(ok), ok);
+  }
+  for (const bad of [
+    'https://malibu.tech/console/',
+    '//evil.example/console/',
+    '/\\evil.example',
+    '/console/..//evil',
+    '/console/../admin',
+    '/console/%2f%2fevil.example',
+    '/console/\nset-cookie',
+    '/consolex/',
+    'javascript:alert(1)',
+    '',
+    null,
+  ]) {
+    assert.equal(sanitizeConsoleReturnPath(bad), '', `should reject ${JSON.stringify(bad)}`);
+  }
+});
+
+test('parseUnlimitedFunnelParams reads the funnel query strictly', () => {
+  const p = parseUnlimitedFunnelParams('?plan=unlimited&mode=trial&billing=annual&payment=crypto&seats=9&src=X_1&action=cancel-unlimited&checkout=success');
+  assert.deepEqual(p, {
+    plan: 'unlimited', mode: 'trial', billing: 'annual', payment: 'crypto', seats: 2, src: 'x_1', action: 'cancel-unlimited', checkout: 'success',
+  });
+  const junk = parseUnlimitedFunnelParams('?plan=pro&mode=x&seats=-1&src=../../');
+  assert.equal(junk.plan, '');
+  assert.equal(junk.mode, '');
+  assert.equal(junk.seats, 1);
+  assert.equal(junk.src, '');
+  assert.equal(clampSeats(5), 2);
+});
+
+test('checkout intent applies flags and trial eligibility', () => {
+  const trial = { plan: 'unlimited', mode: 'trial', seats: 1 };
+  assert.equal(resolveUnlimitedCheckoutIntent(trial, UNLIMITED_FUNNEL_CONFIG.features).kind, 'legacy');
+  assert.equal(resolveUnlimitedCheckoutIntent(trial, ALL_ON).kind, 'trial');
+  assert.equal(resolveUnlimitedCheckoutIntent(trial, { ...ALL_ON, trialEnabled: false }).kind, 'monthly');
+  const used = resolveUnlimitedCheckoutIntent(trial, ALL_ON, { trialEligible: false });
+  assert.equal(used.kind, 'monthly');
+  assert.match(used.note, /already used/);
+  assert.equal(resolveUnlimitedCheckoutIntent({ billing: 'annual', seats: 2 }, ALL_ON).kind, 'annual');
+  assert.equal(resolveUnlimitedCheckoutIntent({ billing: 'annual' }, { ...ALL_ON, annualEnabled: false }).kind, 'monthly');
+  assert.equal(resolveUnlimitedCheckoutIntent({ payment: 'crypto' }, ALL_ON).kind, 'crypto');
+  assert.equal(resolveUnlimitedCheckoutIntent({ billing: 'monthly', seats: 2 }, ALL_ON).seats, 2);
+  assert.equal(resolveUnlimitedCheckoutIntent({ mode: 'trial', seats: 2 }, ALL_ON).seats, 1);
+});
+
+test('renewal disclosure states today, the renewal date and amount, and how to cancel', () => {
+  const now = Date.parse('2026-12-17T10:00:00Z');
+  const t = buildRenewalDisclosure('trial', 1, now);
+  assert.match(t.today, /^\$1 today for 24 hours/);
+  assert.match(t.renewal, /\$25 a month/);
+  assert.match(t.renewal, /Dec 18, 2026, 10:00 UTC/);
+  assert.match(t.cancel, /Cancel in 1 click/);
+  assert.match(t.cancel, /One trial per card/);
+  const m = buildRenewalDisclosure('monthly', 2, now);
+  assert.match(m.today, /\$50 today for 1 month \(2 seats\)/);
+  assert.match(m.renewal, /every month at \$50/);
+  const a = buildRenewalDisclosure('annual', 1, now);
+  assert.match(a.today, /\$250 today for 1 year/);
+  assert.match(a.renewal, /every year at \$250/);
+  assert.equal(formatUtc('2026-12-18T00:05:00Z'), 'Dec 18, 2026, 00:05 UTC');
+});
+
+test('parseUnlimitedSubscription reads the extended /v1/plans/me fields', () => {
+  const now = Date.parse('2026-12-17T10:00:00Z');
+  const sub = parseUnlimitedSubscription({
+    unlimited: {
+      active: true,
+      agents: 2,
+      max_concurrent_slots: 4,
+      subscription_status: 'active',
+      renewal_date_utc: '2027-01-17T10:00:00Z',
+      cancel_at_period_end: false,
+      trial_active: false,
+      trial_eligible: false,
+      fair_use_units_24h: 1_250_000,
+      fair_use_units_per_day: 5_000_000,
+      slow_lane: false,
+      daily_reset_at_utc: '2026-12-18T00:00:00Z',
+    },
+  }, now);
+  assert.equal(sub.hasSubscription, true);
+  assert.equal(sub.seats, 2);
+  assert.equal(sub.streams, 4);
+  assert.equal(sub.priceUsd, 50);
+  assert.equal(sub.fastPct, 25);
+  assert.equal(sub.trialEligible, false);
+  assert.equal(sub.resetIso, '2026-12-18T00:00:00Z');
+
+  // A 30-day balance purchase has no subscription_status: not a card subscription.
+  assert.equal(parseUnlimitedSubscription({ unlimited: { active: true } }).hasSubscription, false);
+  assert.equal(parseUnlimitedSubscription({ unlimited: { subscription_status: 'canceled' } }).hasSubscription, false);
+  assert.equal(parseUnlimitedSubscription({}).trialEligible, null);
+});
+
+test('offer card shows terms, the right CTA, and the balance option', () => {
+  const html = renderUnlimitedOfferHtml({ kind: 'trial', seats: 2, features: ALL_ON, nowMs: Date.parse('2026-12-17T10:00:00Z') });
+  assert.match(html, /data-unl-checkout="trial"/);
+  assert.match(html, /Start \$1 trial/);
+  assert.match(html, /Dec 18, 2026, 10:00 UTC/);
+  assert.match(html, /Skip the trial/);
+  assert.match(html, /data-pass-subscribe="unlimited"/);
+  assert.doesNotMatch(html, /data-unl-seat-step/, 'trial is 1 seat, no stepper');
+
+  const monthly = renderUnlimitedOfferHtml({ kind: 'monthly', seats: 2, features: { ...ALL_ON, annualEnabled: false } });
+  assert.match(monthly, /Subscribe \(\$50\/mo\)/);
+  assert.match(monthly, /data-unl-seat-step="1"[^>]*disabled/, 'at max seats the + button is disabled');
+  assert.doesNotMatch(monthly, /data-unl-kind="annual"/);
+
+  const paused = renderUnlimitedOfferHtml({ kind: 'monthly', features: ALL_ON, unavailableReason: 'Sales paused' });
+  assert.match(paused, /data-unl-checkout="monthly" disabled/);
+  assert.doesNotMatch(renderUnlimitedOfferHtml({ kind: 'monthly', features: ALL_ON, note: '<img src=x>' }), /<img/);
+});
+
+test('subscription card has seat stepper, lane meter, UTC reset, cancel and portal', () => {
+  const now = Date.parse('2026-12-17T10:00:00Z');
+  const sub = parseUnlimitedSubscription({
+    unlimited: {
+      active: true, agents: 1, subscription_status: 'active', renewal_date_utc: '2027-01-17T10:00:00Z',
+      fair_use_units_24h: 2_500_000, fair_use_units_per_day: 2_500_000, slow_lane: true,
+      slow_lane_units_per_hour: 200_000, next_admit_utc: '2026-12-17T10:02:00Z', daily_reset_at_utc: '2026-12-18T00:00:00Z',
+    },
+  }, now);
+  const html = renderUnlimitedSubscriptionHtml({ sub, pendingSeats: 2, highlightCancel: true });
+  assert.match(html, /data-unl-seat-step/);
+  assert.match(html, /data-unl-seats-save/);
+  assert.match(html, /Slow lane, paced to 200k units an hour/);
+  assert.match(html, /next request admitted 10:02 UTC/);
+  assert.match(html, /full speed resets 00:00 UTC/);
+  assert.match(html, /data-unl-cancel/);
+  assert.match(html, /data-unl-portal/);
+  assert.match(html, /Jan 17, 2027, 10:00 UTC/);
+  assert.match(html, /One click cancels renewal/);
+
+  const ending = renderUnlimitedSubscriptionHtml({ sub: { ...sub, cancelAtPeriodEnd: true } });
+  assert.doesNotMatch(ending, /data-unl-cancel/);
+  assert.match(ending, /Cancels at period end/);
+  assert.match(ending, /Off, no further charges/);
+});
+
+test('portal links must be Stripe billing portal URLs; error codes map to plain messages', () => {
+  assert.equal(isSafeStripePortalUrl('https://billing.stripe.com/p/session/abc'), true);
+  assert.equal(isSafeStripePortalUrl('https://billing.stripe.com.evil.example/'), false);
+  assert.equal(isSafeStripePortalUrl('http://billing.stripe.com/x'), false);
+  assert.match(formatUnlimitedSubscriptionError({ body: { error: { code: 'trial_already_used' } } }, 'x'), /already used its \$1 trial/);
+  assert.equal(formatUnlimitedSubscriptionError({ message: 'boom' }, 'x'), 'boom');
+});
+
+test('balance.js calls the subscription endpoints only behind cardSubscriptionEnabled', () => {
+  const src = read('console/views/balance.js');
+  const handler = src.slice(src.indexOf('function handleUnlimitedClick'), src.indexOf('const onRootClick'));
+  assert.match(handler, /^function handleUnlimitedClick\(e\) \{\n\s+if \(!unlFeatures\.cardSubscriptionEnabled\) return false;/);
+  for (const fn of ['createUnlimitedCheckout(', 'cancelUnlimitedSubscription(', 'updateUnlimitedSeats(', 'createUnlimitedPortalSession(']) {
+    const outside = src.replace(handler, '');
+    assert.equal(outside.includes(fn), false, `${fn} must only be called inside handleUnlimitedClick`);
+  }
+  assert.match(src, /function paintUnlimitedSubscriptionCard\(planData, wrap\) \{\n\s+if \(!unlFeatures\.cardSubscriptionEnabled\) return false;/);
+
+  const api = read('console/api.js');
+  for (const path of ['checkout', 'cancel', 'seats', 'portal']) {
+    assert.match(api, new RegExp(`postUnlimited\\('${path}'`));
+  }
+  assert.match(api, /\/v1\/plans\/unlimited\/\$\{path\}/);
+});

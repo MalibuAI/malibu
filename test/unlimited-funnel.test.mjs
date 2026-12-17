@@ -34,23 +34,30 @@ test('UNLIMITED_FUNNEL_CONFIG exposes typed pricing, feature flags, and backend 
 });
 
 test('fetchLiveSpeedTelemetry returns live telemetry when /v1/speed responds and falls back cleanly on error', async () => {
+  const on = { liveSpeedEnabled: true };
   const live = await fetchLiveSpeedTelemetry(async () => ({
     ok: true,
     json: async () => ({ median_tok_s: 114.6, p50_ttft_ms: 210.2, p95_ttft_ms: 488.9, window_hours: 24 }),
-  }));
+  }), on);
   assert.equal(live.live, true);
   assert.equal(live.medianTokPerSec, 115);
   assert.equal(live.p50TtftMs, 210);
   assert.equal(live.p95TtftMs, 489);
 
-  const fallback404 = await fetchLiveSpeedTelemetry(async () => ({ ok: false, status: 404 }));
+  const fallback404 = await fetchLiveSpeedTelemetry(async () => ({ ok: false, status: 404 }), on);
   assert.equal(fallback404.live, false);
   assert.equal(fallback404.medianTokPerSec, UNLIMITED_FUNNEL_CONFIG.telemetryFallback.medianTokPerSec);
 
   const fallbackErr = await fetchLiveSpeedTelemetry(async () => {
     throw new Error('network_down');
-  });
+  }, on);
   assert.equal(fallbackErr.live, false);
+
+  // Shipped flags keep /v1/speed off until PR 3 is deployed: no fetch at all.
+  let called = false;
+  const off = await fetchLiveSpeedTelemetry(async () => { called = true; return { ok: true }; });
+  assert.equal(off.live, false);
+  assert.equal(called, false);
 });
 
 test('buildAgentSetupPrompt generates copy-safe prompts for all 8 tools and 3 protocols', () => {
