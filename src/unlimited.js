@@ -197,7 +197,7 @@ function initCalculator() {
 
     if (seatsChip) seatsChip.textContent = String(seats);
     if (outStreams) outStreams.textContent = String(streams);
-    if (outStreamsLabel) outStreamsLabel.textContent = 'concurrent streams (2 per $25 seat)';
+    if (outStreamsLabel) outStreamsLabel.textContent = `concurrent streams (${PRICE.concurrentStreamsPerSeat} per $${PRICE.monthlyUsd} seat)`;
     if (outPrice) outPrice.textContent = `$${flatCost}`;
     if (outOther) outOther.textContent = `$${otherCost}/mo`;
     if (outApiValue) outApiValue.textContent = `~$${apiCost.toLocaleString('en-US')}`;

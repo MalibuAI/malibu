@@ -442,3 +442,15 @@ test('static meta and JSON-LD describe only what production flags sell', () => {
   const offers = ld['@graph'].find((n) => n['@type'] === 'SoftwareApplication').offers;
   assert.deepEqual(offers.map((o) => [o.name, o.price]), [['Unlimited Plan (30 days)', '25.00']]);
 });
+
+test('Stripe checkout URL guard is imported, and std-summary markup never goes through textContent', () => {
+  const balance = read('console/views/balance.js');
+  const importBlock = balance.slice(0, balance.indexOf("from './balance-helpers.mjs'"));
+  assert.match(importBlock, /\bisSafeStripeCheckoutUrl,/);
+  assert.match(read('console/views/balance-helpers.mjs'), /export function isSafeStripeCheckoutUrl\(/);
+
+  // std-summary holds <strong> markup from constants; it is written with
+  // innerHTML on #unl-std-summary, never via the [data-copy] textContent path.
+  assert.doesNotMatch(read('unlimited/index.html'), /data-copy="std-summary"/);
+  assert.match(read('src/unlimited.js'), /summaryEl\.innerHTML = flagCopy\('std-summary', FEATURES\);/);
+});

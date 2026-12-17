@@ -82,11 +82,10 @@ test('buildAgentSetupPrompt generates copy-safe prompts for all 8 tools and 3 pr
   assert.ok(proPrompt.includes('CLAUDE_CODE_SUBAGENT_MODEL=deepseek-v4.1-flash-1214'));
 });
 
-test('unlimited/index.html and vs/baudwell/index.html meet brand, funnel, and no-slop gates', () => {
+test('unlimited/index.html meets brand, funnel, and no-slop gates', () => {
   const unlHtml = readFileSync(join(ROOT, 'unlimited/index.html'), 'utf8');
-  const vsHtml = readFileSync(join(ROOT, 'vs/baudwell/index.html'), 'utf8');
 
-  for (const [label, html] of [['unlimited/index.html', unlHtml], ['vs/baudwell/index.html', vsHtml]]) {
+  for (const [label, html] of [['unlimited/index.html', unlHtml]]) {
     assert.ok(html.includes('/logo-mark-white.png'), `${label}: missing official /logo-mark-white.png`);
     assert.ok(html.includes('brand-period'), `${label}: missing coral .brand-period`);
     assert.equal(html.includes('docs/logo-dark.svg'), false, `${label}: forbidden docs/logo-dark.svg`);
@@ -107,7 +106,8 @@ test('unlimited/index.html and vs/baudwell/index.html meet brand, funnel, and no
   assert.ok(unlHtml.includes('Guides and data for coding agents.'));
   assert.ok(unlHtml.includes('Let your agents run.'));
   assert.ok(unlHtml.includes('/mcp/account'));
-  assert.ok(unlHtml.includes('/vs/baudwell/'));
+  // The Baudwell comparison is held back until its claims match production.
+  assert.ok(!unlHtml.includes('/vs/baudwell/'));
   assert.ok(unlHtml.includes('/SETUP.md'));
 
   for (const tool of AGENT_TOOLS) {
