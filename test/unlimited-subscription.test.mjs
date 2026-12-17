@@ -229,7 +229,7 @@ test('parseUnlimitedSubscription reads the extended /v1/plans/me fields', () => 
       fair_use_units_24h: 1_250_000,
       fair_use_units_per_day: 5_000_000,
       slow_lane: false,
-      daily_reset_at_utc: '2026-12-18T00:00:00Z',
+      daily_reset_utc: '2026-12-18T00:00:00Z',
     },
   }, now);
   assert.equal(sub.hasSubscription, true);
@@ -271,7 +271,7 @@ test('subscription card has seat stepper, lane meter, UTC reset, cancel and port
     unlimited: {
       active: true, agents: 1, subscription_status: 'active', renewal_date_utc: '2027-01-17T10:00:00Z',
       fair_use_units_24h: 2_500_000, fair_use_units_per_day: 2_500_000, slow_lane: true,
-      slow_lane_units_per_hour: 200_000, next_admit_utc: '2026-12-17T10:02:00Z', daily_reset_at_utc: '2026-12-18T00:00:00Z',
+      slow_lane_units_per_hour: 200_000, next_admit_utc: '2026-12-17T10:02:00Z', daily_reset_utc: '2026-12-18T00:00:00Z',
     },
   }, now);
   const html = renderUnlimitedSubscriptionHtml({ sub, pendingSeats: 2, highlightCancel: true });
@@ -335,4 +335,51 @@ test('setup prompt and landing blocks follow the Wave 2 flags', async () => {
     assert.match(html, new RegExp(`id="${id}" data-feature="`), `#${id} must be flag-gated`);
   }
   assert.match(read('src/unlimited.css'), /\[data-feature\]\[hidden\] \{\n  display: none !important;/);
+});
+
+test('Console matches the PR 2B card API shapes', async () => {
+  const mod = await import('../console/views/unlimited-subscription.mjs');
+  // Redirects are absolute https://malibu.tech URLs built from checked paths.
+  assert.equal(mod.unlimitedReturnUrl(sanitizeConsoleReturnPath(mod.UNLIMITED_RETURN_PATHS.checkoutSuccess)),
+    'https://malibu.tech/console/balance/?plan=unlimited&checkout=success');
+  assert.equal(mod.unlimitedReturnUrl(sanitizeConsoleReturnPath('//evil.example/')), '');
+
+  const api = read('console/api.js');
+  assert.match(api, /success_url: successUrl/);
+  assert.match(api, /cancel_url: cancelUrl/);
+  assert.match(api, /return_url: returnUrl/);
+  assert.doesNotMatch(api, /success_path|cancel_path|return_path/);
+  const bal = read('console/views/balance.js');
+  assert.match(bal, /res\?\.checkout_url/);
+  assert.match(bal, /res\?\.portal_url/);
+  assert.match(bal, /res\?\.seats_status/);
+
+  // /me fields: subscription_mode, subscription_seats, lane, daily_reset_utc.
+  const annual = parseUnlimitedSubscription({ unlimited: {
+    active: true, subscription_status: 'active', subscription_mode: 'annual', subscription_seats: 1, agents: 2,
+    lane: 'metered', daily_reset_utc: '2026-12-18T00:00:00Z',
+  } });
+  assert.equal(annual.interval, 'year');
+  assert.equal(annual.priceUsd, 250);
+  assert.equal(annual.seats, 1);
+  assert.equal(annual.entitledSeats, 2);
+  assert.equal(annual.metered, true);
+  assert.equal(annual.slowLane, false);
+  const html = renderUnlimitedSubscriptionHtml({ sub: annual });
+  assert.match(html, /bill at pay-as-you-go rates/);
+  assert.match(html, /2 seats until the next renewal, then 1/);
+  assert.equal(parseUnlimitedSubscription({ unlimited: { lane: 'slow' } }).slowLane, true);
+  assert.equal(parseUnlimitedSubscription({ unlimited: { subscription_status: 'active', subscription_mode: 'trial' } }).trialActive, true);
+
+  // Seat copy: more seats now (prorated), fewer from next renewal.
+  const one = parseUnlimitedSubscription({ unlimited: { active: true, subscription_status: 'active', subscription_seats: 1, agents: 1 } });
+  assert.match(renderUnlimitedSubscriptionHtml({ sub: one, pendingSeats: 2 }), /charged now and the seat is added once it is paid/);
+  const two = parseUnlimitedSubscription({ unlimited: { active: true, subscription_status: 'active', subscription_seats: 2, agents: 2 } });
+  assert.match(renderUnlimitedSubscriptionHtml({ sub: two, pendingSeats: 1 }), /from your next renewal/);
+
+  for (const code of ['plan_already_active', 'plan_sold_out', 'plan_sales_closed', 'mode_unavailable', 'plan_checkout_unavailable',
+    'seats_unavailable_in_trial', 'stripe_account_frozen', 'plan_not_found', 'billing_portal_unavailable', 'invalid_redirect_url']) {
+    const msg = formatUnlimitedSubscriptionError({ body: { error: { code } }, message: 'RAW' }, 'x');
+    assert.notEqual(msg, 'RAW', `${code} should map to Console copy`);
+  }
 });

@@ -16,6 +16,15 @@ export const UNLIMITED_RETURN_PATHS = Object.freeze({
   portal: '/console/balance/',
 });
 
+// The API accepts redirect URLs on this origin only, so previews and local
+// dev also return to production Console after Stripe.
+export const UNLIMITED_RETURN_ORIGIN = 'https://malibu.tech';
+
+/** Absolute return URL for a path already checked by sanitizeConsoleReturnPath. */
+export function unlimitedReturnUrl(safePath) {
+  return safePath ? `${UNLIMITED_RETURN_ORIGIN}${safePath}` : '';
+}
+
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -154,33 +163,41 @@ export function parseUnlimitedSubscription(planData, nowMs = Date.now()) {
   const raw = planData?.unlimited || {};
   const status = String(raw.subscription_status || '').trim().toLowerCase();
   const hasSubscription = Boolean(status) && status !== 'canceled' && status !== 'incomplete_expired';
-  const seats = clampSeats(raw.agents ?? raw.seats ?? 1, Math.max(PRICING.maxSeats, Number(raw.agents) || 1));
+  // subscription_seats = seats on the card subscription (a decrease shows
+  // here before it applies); agents = seats entitled right now.
+  const seatsRaw = raw.subscription_seats ?? raw.agents ?? 1;
+  const seats = clampSeats(seatsRaw, Math.max(PRICING.maxSeats, Number(seatsRaw) || 1));
+  const entitledSeats = clampSeats(raw.agents ?? seatsRaw, Math.max(PRICING.maxSeats, Number(raw.agents) || 1));
   const perDay = Math.max(0, Number(raw.fair_use_units_per_day) || 0);
   const used24h = Math.max(0, Number(raw.fair_use_units_24h) || 0);
   const fastPct = perDay > 0 ? Math.min(100, Math.round((used24h / perDay) * 100)) : 0;
-  const interval = String(raw.billing_interval || '').trim().toLowerCase() === 'year' ? 'year' : 'month';
+  const mode = String(raw.subscription_mode || '').trim().toLowerCase();
+  const interval = mode === 'annual' ? 'year' : 'month';
+  const lane = String(raw.lane || '').trim().toLowerCase();
   const trialEligibleKnown = typeof raw.trial_eligible === 'boolean';
   const renewalIso = String(raw.renewal_date_utc || raw.paid_through_utc || raw.period_end_utc || '').trim();
-  const resetIso = String(raw.daily_reset_at_utc || '').trim();
+  const resetIso = String(raw.daily_reset_utc || '').trim();
   const nextAdmitIso = String(raw.next_admit_utc || '').trim();
   return {
     hasSubscription,
     status,
     active: Boolean(raw.active),
     pastDue: status === 'past_due' || status === 'unpaid',
-    trialActive: Boolean(raw.trial_active) || status === 'trialing',
+    trialActive: Boolean(raw.trial_active) || status === 'trialing' || mode === 'trial',
     trialEndsIso: String(raw.trial_ends_utc || '').trim(),
     trialEligible: trialEligibleKnown ? raw.trial_eligible : null,
     cancelAtPeriodEnd: Boolean(raw.cancel_at_period_end),
     renewalIso,
     interval,
     seats,
-    streams: Math.max(1, Number(raw.max_concurrent_slots) || seats * PRICING.concurrentStreamsPerSeat),
+    entitledSeats,
+    streams: Math.max(1, Number(raw.max_concurrent_slots) || entitledSeats * PRICING.concurrentStreamsPerSeat),
     priceUsd: (interval === 'year' ? PRICING.annualUsd : PRICING.monthlyUsd) * seats,
     perDay,
     used24h,
     fastPct,
-    slowLane: Boolean(raw.slow_lane),
+    slowLane: lane === 'slow' || (lane === '' && Boolean(raw.slow_lane)),
+    metered: lane === 'metered',
     slowLaneUnitsPerHour: Math.max(0, Number(raw.slow_lane_units_per_hour) || 0),
     nextAdmitIso: Number.isFinite(Date.parse(nextAdmitIso)) && Date.parse(nextAdmitIso) > nowMs ? nextAdmitIso : '',
     resetIso: Number.isFinite(Date.parse(resetIso)) ? resetIso : '',
@@ -203,21 +220,33 @@ export function formatUnlimitedSubscriptionError(err, fallback) {
   switch (code) {
     case 'trial_already_used':
       return 'This account or card already used its $1 trial. Start the monthly plan instead.';
-    case 'already_subscribed':
-      return 'You already have an Unlimited Plan subscription. Manage it below.';
-    case 'sold_out':
-    case 'unlimited_sold_out':
+    case 'plan_already_active':
+      return 'You already have an active Unlimited Plan. Manage it below.';
+    case 'plan_sold_out':
       return 'The Unlimited Plan beta is full right now. Try again as seats open.';
-    case 'sales_paused':
-    case 'unlimited_sales_disabled':
+    case 'plan_sales_closed':
       return 'Unlimited Plan sales are paused right now.';
+    case 'mode_unavailable':
+      return 'That billing option is not available right now. Choose monthly instead.';
+    case 'plan_checkout_unavailable':
+      return 'Card checkout for the Unlimited Plan is not available right now. Try again later or pay from your balance.';
+    case 'seats_unavailable_in_trial':
+      return 'Seats can change once the trial converts to the monthly plan.';
     case 'invalid_seats':
       return `Choose between 1 and ${PRICING.maxSeats} seats.`;
-    case 'key_budget_locked':
-      return 'This API key has a spending budget, so it cannot manage billing. Sign in with GitHub, Google, or a wallet.';
-    case 'stripe_unavailable':
+    case 'stripe_account_frozen':
+      return 'Card billing is paused on this account while a payment dispute is open.';
+    case 'plan_not_found':
+      return 'No card subscription was found on this account. Refresh the page.';
+    case 'billing_portal_unavailable':
+      return 'The billing portal is available after your first card payment.';
     case 'stripe_upstream_error':
       return 'Card billing is temporarily unavailable. Try again shortly.';
+    case 'invalid_mode':
+    case 'invalid_attribution':
+    case 'invalid_redirect_url':
+    case 'invalid_json':
+      return 'Checkout could not start because of a Console error. Refresh the page and try again.';
     default:
       return err?.message || fallback;
   }
@@ -293,17 +322,19 @@ export function renderUnlimitedOfferHtml(state = {}) {
 }
 
 function laneMeterHtml(sub) {
-  const pct = sub.slowLane ? 100 : sub.fastPct;
-  const status = sub.slowLane
-    ? `Slow lane${sub.slowLaneUnitsPerHour ? `, paced to ${formatUnits(sub.slowLaneUnitsPerHour)} units an hour` : ''}`
-    : 'Fast lane';
+  const pct = sub.slowLane || sub.metered ? 100 : sub.fastPct;
+  const status = sub.metered
+    ? 'Allowance used: covered requests bill at pay-as-you-go rates'
+    : sub.slowLane
+      ? `Slow lane${sub.slowLaneUnitsPerHour ? `, paced to ${formatUnits(sub.slowLaneUnitsPerHour)} units an hour` : ''}`
+      : 'Fast lane';
   const detail = sub.perDay > 0
     ? `${formatUnits(sub.used24h)} of ${formatUnits(sub.perDay)} full-speed units used in the last 24h`
     : 'Full speed';
   const when = [];
   if (sub.slowLane && sub.nextAdmitIso) when.push(`next request admitted ${formatUtcClock(sub.nextAdmitIso)}`);
   if (sub.resetIso) when.push(`full speed resets ${formatUtcClock(sub.resetIso)}`);
-  return `<div class="unl-lane ${sub.slowLane ? 'is-slow' : ''}" data-unl-lane>
+  return `<div class="unl-lane ${sub.slowLane || sub.metered ? 'is-slow' : ''}" data-unl-lane>
       <div class="unl-lane-head">
         <strong>${esc(status)}</strong>
         <span>${esc(detail)}</span>
@@ -352,8 +383,12 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
     : sub.cancelAtPeriodEnd
       ? 'Seats are fixed while the plan is set to end.'
       : seatsChanged
-        ? `New total ${money(seatUnit * pending)}/${unit}. Stripe prorates the difference on your next invoice.`
-        : `${money(seatUnit)}/${unit} per seat, ${PRICING.concurrentStreamsPerSeat} streams each.`;
+        ? (pending > sub.seats
+          ? `New total ${money(seatUnit * pending)}/${unit}. The prorated difference is charged now and the seat is added once it is paid.`
+          : `New total ${money(seatUnit * pending)}/${unit} from your next renewal. This period keeps its current seats.`)
+        : sub.entitledSeats !== sub.seats
+          ? `${sub.entitledSeats} seat${sub.entitledSeats === 1 ? '' : 's'} until the next renewal, then ${sub.seats}.`
+          : `${money(seatUnit)}/${unit} per seat, ${PRICING.concurrentStreamsPerSeat} streams each.`;
 
   return `<div class="pass-unlimited-card is-active unl-sub ${state.highlightCancel ? 'is-requested' : ''}" data-unl-sub>
       <div class="pass-unlimited-top">

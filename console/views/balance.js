@@ -50,6 +50,7 @@ import {
 import { currentUnlimitedFeatures } from '../../src/unlimited-config.mjs';
 import {
   UNLIMITED_RETURN_PATHS,
+  unlimitedReturnUrl,
   clampSeats,
   formatUnlimitedSubscriptionError,
   formatUtc,
@@ -1841,8 +1842,8 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     if (checkoutBtn && !checkoutBtn.disabled && !unlState.busy) {
       const mode = checkoutBtn.dataset.unlCheckout;
       const seats = mode === 'trial' ? 1 : clampSeats(unlState.seats);
-      const successPath = sanitizeConsoleReturnPath(UNLIMITED_RETURN_PATHS.checkoutSuccess);
-      const cancelPath = sanitizeConsoleReturnPath(UNLIMITED_RETURN_PATHS.checkoutCancel);
+      const successUrl = unlimitedReturnUrl(sanitizeConsoleReturnPath(UNLIMITED_RETURN_PATHS.checkoutSuccess));
+      const cancelUrl = unlimitedReturnUrl(sanitizeConsoleReturnPath(UNLIMITED_RETURN_PATHS.checkoutCancel));
       const intentKey = `${mode}:${seats}`;
       if (unlState.checkoutKey.split('|')[0] !== intentKey) {
         unlState.checkoutKey = `${intentKey}|${nextIdempotencyKey()}`;
@@ -1853,12 +1854,12 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         mode,
         seats,
         src: unlParams.src,
-        successPath,
-        cancelPath,
+        successUrl,
+        cancelUrl,
         idempotencyKey: unlState.checkoutKey.split('|')[1],
       })
         .then((res) => {
-          const url = res?.url || res?.checkout_url || '';
+          const url = res?.checkout_url || '';
           if (!isSafeStripeCheckoutUrl(url)) throw new Error('Checkout returned an unexpected link. Nothing was charged.');
           clearPendingPlan();
           window.location.assign(url);
@@ -1880,12 +1881,20 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       setUnlimitedBusy(true);
       sayPass(`Changing to ${seats} seat${seats === 1 ? '' : 's'}…`);
       updateUnlimitedSeats(seats, { idempotencyKey: unlState.seatsKey.split('|')[1] })
-        .then(async () => {
+        .then(async (res) => {
           unlState.seatsKey = '';
           unlState.pendingSeats = null;
           unlState.busy = false;
-          sayPass(`Seats updated to ${seats}. The prorated difference appears on your next invoice.`);
+          const label = `${seats} seat${seats === 1 ? '' : 's'}`;
+          const status = String(res?.seats_status || '');
+          sayPass({
+            applied: `Seats updated to ${seats}.`,
+            pending_payment: `Change to ${label} is waiting for the prorated payment. The seat is added once it is paid.`,
+            scheduled: `Change to ${label} takes effect at your next renewal. This period keeps its current seats.`,
+            unchanged: `You already have ${label}.`,
+          }[status] || `Seat change to ${seats} submitted.`);
           toast?.('Unlimited Plan seats updated.');
+          if (res?.plans) paintPlan(res.plans);
           await refreshAll();
         })
         .catch((err) => {
@@ -1923,9 +1932,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     if (portalBtn && !portalBtn.disabled && !unlState.busy) {
       setUnlimitedBusy(true);
       sayPass('Opening the billing portal…');
-      createUnlimitedPortalSession({ returnPath: sanitizeConsoleReturnPath(UNLIMITED_RETURN_PATHS.portal) })
+      createUnlimitedPortalSession({ returnUrl: unlimitedReturnUrl(sanitizeConsoleReturnPath(UNLIMITED_RETURN_PATHS.portal)) })
         .then((res) => {
-          const url = res?.url || res?.portal_url || '';
+          const url = res?.portal_url || '';
           if (!isSafeStripePortalUrl(url)) throw new Error('The billing portal returned an unexpected link.');
           window.location.assign(url);
         })

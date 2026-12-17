@@ -374,30 +374,37 @@ async function postUnlimited(path, body, fallbackMessage, idempotencyKey = '') {
   return j;
 }
 
-/** mode: 'trial' | 'monthly' | 'annual'. Returns { url } for Stripe Checkout. */
-export function createUnlimitedCheckout({ mode, seats = 1, src = '', successPath, cancelPath, idempotencyKey = '' }) {
+/**
+ * mode: 'trial' | 'monthly' | 'annual'. Returns { checkout_url, session_id, mode, seats }.
+ * successUrl / cancelUrl must be https://malibu.tech/... (the API refuses any
+ * other origin); omit them to get the API's /console/balance/ defaults.
+ */
+export function createUnlimitedCheckout({ mode, seats = 1, src = '', successUrl = '', cancelUrl = '', idempotencyKey = '' }) {
   return postUnlimited('checkout', {
     mode,
     seats: Number(seats) || 1,
     ...(src ? { src } : {}),
-    success_path: successPath,
-    cancel_path: cancelPath,
+    ...(successUrl ? { success_url: successUrl } : {}),
+    ...(cancelUrl ? { cancel_url: cancelUrl } : {}),
   }, 'Could not start Unlimited Plan checkout.', idempotencyKey);
 }
 
-/** Sets cancel_at_period_end; the plan keeps working until the period ends. */
+/** Sets cancel_at_period_end; returns the GET /v1/plans/me body. */
 export function cancelUnlimitedSubscription() {
   return postUnlimited('cancel', {}, 'Could not cancel the Unlimited Plan.');
 }
 
-/** Prorated seat change on the active subscription. */
+/**
+ * Seat change. More seats: charged prorated now, applied once paid. Fewer
+ * seats: from the next renewal. Returns { seats_status, plans }.
+ */
 export function updateUnlimitedSeats(seats, { idempotencyKey = '' } = {}) {
   return postUnlimited('seats', { seats: Number(seats) }, 'Could not change Unlimited Plan seats.', idempotencyKey);
 }
 
-/** Returns { url } for the Stripe Billing Portal. */
-export function createUnlimitedPortalSession({ returnPath }) {
-  return postUnlimited('portal', { return_path: returnPath }, 'Could not open the billing portal.');
+/** Returns { portal_url } for the Stripe Billing Portal. */
+export function createUnlimitedPortalSession({ returnUrl = '' } = {}) {
+  return postUnlimited('portal', returnUrl ? { return_url: returnUrl } : {}, 'Could not open the billing portal.');
 }
 
 export async function createPrepaidAccount() {
