@@ -60,7 +60,7 @@ Example response:
 
 ## Supported request fields
 
-* `model` (same IDs as [`/v1/models`](/api/models), including `<model>-<effort>` reasoning aliases) or `models` (ordered fallback array of 1 to 5 model IDs evaluated with pre-stream failover), plus `max_tokens` (4,096 cap)
+* `model` (same IDs as [`/v1/models`](/api/models), including `<model>-<effort>` reasoning aliases) or `models` (ordered fallback array of 1 to 5 model IDs evaluated with pre-stream failover), plus `max_tokens` (values above the model's output limit are clamped to that limit)
 * `X-Malibu-Sort` request header (`latency`, `throughput`, `price`, `privacy`) is honored on `/v1/messages` using the same route ranking rules as `/v1/chat/completions`
 * `thinking` (`enabled`, `adaptive`, `disabled`) and `output_config.effort` (`low`, `medium`, `high`, `xhigh`, `max`). Model suffix aliases work for all levels advertised in `GET /v1/models` (including `none` and `minimal`). When using a `-<effort>` alias with `thinking: {"type": "adaptive"}` and no explicit `output_config.effort`, the gateway uses the alias effort and keeps thinking blocks enabled; explicit conflicting `thinking` or `output_config.effort` values return `400`.
 * `system`, as a string or text-only content blocks
