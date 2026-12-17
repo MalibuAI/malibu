@@ -6,6 +6,7 @@ import {
   effectiveCheckoutMode,
   fetchLiveSpeedTelemetry,
   resolveCheckoutHref,
+  unlimitedStandardModel,
 } from './unlimited-config.mjs';
 
 const FEATURES = currentUnlimitedFeatures();
@@ -54,6 +55,13 @@ function applyFeatureFlags(features) {
     const text = flagCopy(node.dataset.copy, features);
     if (text !== null) node.textContent = text;
   });
+  // The static HTML names the model sold today; switch to 1214 (and say
+  // "live") only once model1214Live is on.
+  const model = unlimitedStandardModel(features);
+  document.querySelectorAll('[data-model-name]').forEach((node) => { node.textContent = model.name; });
+  document.querySelectorAll('[data-model-id]').forEach((node) => { node.textContent = model.id; });
+  document.querySelectorAll('[data-model-href]').forEach((node) => { node.setAttribute('href', model.href); });
+  document.querySelectorAll('[data-model-live]').forEach((node) => { node.hidden = !features.model1214Live; });
   document.querySelectorAll('.unl-pricing-grid').forEach((grid) => {
     const shown = Array.from(grid.children).filter((n) => !n.hidden);
     grid.classList.toggle('is-single', shown.length === 1);

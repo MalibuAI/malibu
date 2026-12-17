@@ -1713,6 +1713,7 @@ nav[data-nav-pill].unl-nav .nav-links a[aria-current="page"] {
 }
 
 /* Blocks turned off by a feature flag (src/unlimited-config.mjs). */
-[data-feature][hidden] {
+[data-feature][hidden],
+[data-model-live][hidden] {
   display: none !important;
 }

@@ -334,7 +334,7 @@ test('setup prompt and landing blocks follow the Wave 2 flags', async () => {
   for (const id of ['pro-tier', 'dev-extras', 'models']) {
     assert.match(html, new RegExp(`id="${id}" data-feature="`), `#${id} must be flag-gated`);
   }
-  assert.match(read('src/unlimited.css'), /\[data-feature\]\[hidden\] \{\n  display: none !important;/);
+  assert.match(read('src/unlimited.css'), /\[data-feature\]\[hidden\],\n\[data-model-live\]\[hidden\] \{\n  display: none !important;/);
 });
 
 test('Console matches the PR 2B card API shapes', async () => {
@@ -416,4 +416,29 @@ test('signed-out copy follows card subscriptions when they are on', async () => 
   const monthly = mod.renderUnlimitedSignedOutPanelHtml({ kind: 'monthly', seats: 2 });
   assert.match(monthly, /\$50 a month/);
   assert.match(monthly, /4 concurrent streams/);
+});
+
+test('model1214Live gates the 1214 model name and the "live" badge', async () => {
+  const { UNLIMITED_FUNNEL_CONFIG, unlimitedStandardModel, resolveUnlimitedFeatures } = await import('../src/unlimited-config.mjs');
+  assert.equal(UNLIMITED_FUNNEL_CONFIG.features.model1214Live, false);
+  assert.deepEqual({ ...unlimitedStandardModel(resolveUnlimitedFeatures()) }, { id: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', href: '/models/deepseek-v4.1-flash/' });
+  assert.equal(unlimitedStandardModel({ model1214Live: true }).id, 'deepseek-v4.1-flash-1214');
+
+  const html = read('unlimited/index.html');
+  assert.doesNotMatch(html, /1214/, 'static HTML names the model sold today');
+  assert.match(html, /<span data-model-live hidden> live<\/span>/);
+  assert.match(html, /class="unl-pill-dot" aria-hidden="true" data-model-live hidden/);
+  assert.match(html, /href="\/models\/deepseek-v4\.1-flash\/" data-model-href/);
+
+  const js = read('src/unlimited.js');
+  assert.match(js, /\[data-model-live\]'\)\.forEach\(\(node\) => \{ node\.hidden = !features\.model1214Live; \}\)/);
+});
+
+test('static meta and JSON-LD describe only what production flags sell', () => {
+  const html = read('unlimited/index.html');
+  const head = html.slice(0, html.indexOf('</head>'));
+  assert.doesNotMatch(head, /\$250|\$1 1-day|try a day for \$1|Account MCP|web search|1214|Unlimited Pro/i);
+  const ld = JSON.parse(head.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  const offers = ld['@graph'].find((n) => n['@type'] === 'SoftwareApplication').offers;
+  assert.deepEqual(offers.map((o) => [o.name, o.price]), [['Unlimited Plan (30 days)', '25.00']]);
 });

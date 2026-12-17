@@ -39,8 +39,12 @@ export const UNLIMITED_FUNNEL_CONFIG = Object.freeze({
   }),
 
   models: Object.freeze({
+    // The model Unlimited covers once model1214Live is on.
     standardId: 'deepseek-v4.1-flash-1214',
     standardName: 'DeepSeek V4.1 Flash 1214',
+    // The model Unlimited covers today (see UNLIMITED_PLAN in plans-data.mjs).
+    currentId: 'deepseek-v4.1-flash',
+    currentName: 'DeepSeek V4.1 Flash',
     proPrimaryId: 'kimi-k3.1-pro',
     proPrimaryName: 'Kimi K3.1 Pro',
     proAdaptiveId: 'adaptive',
@@ -62,6 +66,9 @@ export const UNLIMITED_FUNNEL_CONFIG = Object.freeze({
     cryptoPayEnabled: true,
     // Wave 1. Public GET /v1/speed telemetry.
     liveSpeedEnabled: false,
+    // Wave 1. Unlimited covers DeepSeek V4.1 Flash 1214. Off: the page and
+    // Console name the model sold today, and nothing says "live".
+    model1214Live: false,
     // Wave 2.
     proTierEnabled: false,
     wildcardAliasingEnabled: false,
@@ -158,6 +165,14 @@ export function resolveUnlimitedFeatures({ hostname = '', search = '' } = {}) {
     out.annualEnabled = false;
   }
   return Object.freeze(out);
+}
+
+/** The model Unlimited covers under these flags: { id, name, href }. */
+export function unlimitedStandardModel(features = currentUnlimitedFeatures()) {
+  const { models } = UNLIMITED_FUNNEL_CONFIG;
+  const id = features?.model1214Live ? models.standardId : models.currentId;
+  const name = features?.model1214Live ? models.standardName : models.currentName;
+  return Object.freeze({ id, name, href: `/models/${id}/` });
 }
 
 /** Flags for the current page (browser) or the shipped flags (Node). */
@@ -260,8 +275,9 @@ export function buildAgentSetupPrompt(toolId = 'claude-code', protocol = 'messag
   const mcpOn = Boolean(features?.accountMcpEnabled);
   const aliasOn = Boolean(features?.wildcardAliasingEnabled);
   const isPro = planMode === 'pro';
-  const mainModel = isPro ? models.proAdaptiveId : models.standardId;
-  const fastModel = models.standardId;
+  const standardId = unlimitedStandardModel(features).id;
+  const mainModel = isPro ? models.proAdaptiveId : standardId;
+  const fastModel = standardId;
 
   const protoBase = protocol === 'messages' ? endpoints.anthropicBase : endpoints.openaiBase;
   const protoPath =

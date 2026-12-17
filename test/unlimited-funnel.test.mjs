@@ -69,12 +69,15 @@ test('buildAgentSetupPrompt generates copy-safe prompts for all 8 tools and 3 pr
       const prompt = buildAgentSetupPrompt(tool.id, proto.id, 'standard');
       assert.ok(prompt.includes('$MALIBU_API_KEY'), `${tool.id}/${proto.id} missing $MALIBU_API_KEY`);
       assert.ok(prompt.includes('~/.config/malibu/api_key'), `${tool.id}/${proto.id} missing key file hygiene`);
-      assert.ok(prompt.includes('deepseek-v4.1-flash-1214'), `${tool.id}/${proto.id} missing standard model`);
+      assert.ok(prompt.includes('deepseek-v4.1-flash'), `${tool.id}/${proto.id} missing standard model`);
+      assert.ok(!prompt.includes('deepseek-v4.1-flash-1214'), `${tool.id}/${proto.id} names 1214 before model1214Live`);
       assert.equal(/[—–]/.test(prompt), false, `${tool.id}/${proto.id} contains em/en dash`);
     }
   }
 
-  const proPrompt = buildAgentSetupPrompt('claude-code', 'messages', 'pro');
+  const live = { model1214Live: true };
+  assert.ok(buildAgentSetupPrompt('codex', 'responses', 'standard', live).includes('deepseek-v4.1-flash-1214'));
+  const proPrompt = buildAgentSetupPrompt('claude-code', 'messages', 'pro', { ...live, proTierEnabled: true });
   assert.ok(proPrompt.includes('ANTHROPIC_MODEL=adaptive'));
   assert.ok(proPrompt.includes('CLAUDE_CODE_SUBAGENT_MODEL=deepseek-v4.1-flash-1214'));
 });
