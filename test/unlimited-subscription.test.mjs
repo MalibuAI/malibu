@@ -487,3 +487,24 @@ test('the chat view reads only mode=agent, so the mode allowlist drops no chat v
   for (const r of reads) assert.doesNotMatch(r, /=== '(?!agent')/, r);
   assert.match(index, /setChatMode\(modeParam === 'agent' \? 'agent' : /);
 });
+
+test('Unlimited overage rates match the model catalog entry, so the two cannot drift', async () => {
+  const { UNLIMITED_MODEL_CHOICES, WHOLESALE_MODELS } = await import('../src/plans-data.mjs');
+  for (const choice of Object.values(UNLIMITED_MODEL_CHOICES)) {
+    const row = WHOLESALE_MODELS.find((m) => m.id === choice.id || m.apiId === choice.id);
+    // Models not in the Plans calculator catalog (1214 today) have no second copy.
+    if (!row) continue;
+    assert.deepEqual({ in: choice.payg.in, out: choice.payg.out }, { ...row.payg }, choice.id);
+  }
+  assert.ok(WHOLESALE_MODELS.some((m) => m.id === UNLIMITED_MODEL_CHOICES.current.id), 'today\'s model is in the catalog');
+});
+
+test('Unlimited handlers rely on helpers and an error shape that main already provides', () => {
+  const balance = read('console/views/balance.js');
+  assert.match(balance, /const nextIdempotencyKey = \(\) =>/);
+  const api = read('console/api.js');
+  const thrower = api.slice(api.indexOf('function throwGatewayError('), api.indexOf('function throwGatewayError(') + 400);
+  assert.match(thrower, /err\.status = r\.status;/);
+  assert.match(thrower, /err\.body = payload;/);
+  assert.match(api, /throwGatewayError\(r, j, /);
+});
