@@ -84,8 +84,11 @@ function initLiveSpeed() {
     p95El.textContent = `${metrics.p95TtftMs} ms`;
     if (statusEl) {
       statusEl.textContent = metrics.live
-        ? `Live ${metrics.windowHours}h production telemetry (/v1/speed)`
-        : 'Target 24h envelope (live telemetry feed coming soon)';
+        // /v1/speed measures the model across all traffic, one attempt
+        // per request. It does not include slot waits or slow-lane pacing, so it
+        // must not be presented as what a subscriber sees end to end.
+        ? `Live, model-wide, last ${metrics.windowHours}h. Excludes slot waits and slow-lane pacing.`
+        : 'Reference figures, not live measurements';
     }
   });
 }

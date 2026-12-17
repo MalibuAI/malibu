@@ -417,3 +417,49 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
       ${state.highlightCancel && !sub.cancelAtPeriodEnd ? `<p class="hint">One click cancels renewal. The plan keeps working until ${esc(renewDate || 'the end of the paid period')}.</p>` : ''}
     </div>`;
 }
+
+/**
+ * Signed-out panel for ?plan=unlimited while card subscriptions are on.
+ * Replaces the 30-day "consumed fee, manual renewal" wording.
+ */
+export function renderUnlimitedSignedOutPanelHtml({ kind = 'monthly', seats = 1, note = '', nowMs = Date.now() } = {}) {
+  const k = kind === 'trial' || kind === 'annual' ? kind : 'monthly';
+  const n = k === 'trial' ? 1 : clampSeats(seats);
+  const d = buildRenewalDisclosure(k, n, nowMs);
+  const price = k === 'annual'
+    ? `${money(PRICING.annualUsd * n)} a year`
+    : k === 'trial'
+      ? `${money(PRICING.trialUsd)} for ${PRICING.trialHours} hours, then ${money(PRICING.monthlyUsd)} a month`
+      : `${money(PRICING.monthlyUsd * n)} a month`;
+  return `<div class="panel" style="margin-top:0;">
+      <h2>Sign in to start the ${esc(UNLIMITED_FUNNEL_CONFIG.brand.planName)} (${esc(price)})</h2>
+      <p class="hint">Sign in with Google, GitHub, or a crypto wallet, or create a keyless paid key. Your plan choice carries through sign-in, and nothing is charged until you confirm in Stripe checkout.</p>
+      <div class="row"><button class="btn" type="button" data-account>Sign in</button><button class="btn ghost" type="button" data-prepaid>Create keyless paid key</button></div>
+    </div>
+    <div class="panel" style="margin-top:14px;">
+      <div class="billing-col-head"><h2>What you get</h2><a href="/unlimited/" class="btn ghost sm">Plan details ↗</a></div>
+      <p class="hint" style="margin:0;">${esc(UNLIMITED_FUNNEL_CONFIG.models.standardName)} across ${n * PRICING.concurrentStreamsPerSeat} concurrent streams (${PRICING.concurrentStreamsPerSeat} per seat), no 5-hour or weekly lockouts. After the daily full-speed allowance, requests keep running in a paced slow lane instead of stopping.</p>
+      <div class="unl-terms">
+        <p><strong>${esc(d.today)}</strong> ${esc(d.renewal)}</p>
+        <p>${esc(d.cancel)}</p>
+        ${note ? `<p class="unl-terms-note">${esc(note)}</p>` : ''}
+      </div>
+    </div>`;
+}
+
+/** Signed-out Unlimited card inside the general Plans preview. */
+export function renderUnlimitedSignedOutCardHtml() {
+  return `<div class="pass-unlimited-card" style="margin-top:12px;">
+      <div class="pass-unlimited-top">
+        <div>
+          <div class="pass-unlimited-kicker">Flat-rate subscription · ${esc(UNLIMITED_FUNNEL_CONFIG.models.standardName)}</div>
+          <div class="pass-unlimited-title-row"><strong>${esc(UNLIMITED_FUNNEL_CONFIG.brand.planName)}</strong></div>
+          <p class="pass-unlimited-sub">${PRICING.concurrentStreamsPerSeat} concurrent streams per seat, no 5-hour or weekly lockouts. Renews monthly until you cancel; cancel in 1 click. <a href="/unlimited/" class="pass-unlimited-link">Plan details ↗</a></p>
+        </div>
+        <div class="pass-unlimited-action">
+          <div class="pass-unlimited-price">${money(PRICING.monthlyUsd)}<span> / month per seat</span></div>
+          <button type="button" class="btn ghost sm" data-account>Sign in to subscribe</button>
+        </div>
+      </div>
+    </div>`;
+}

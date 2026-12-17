@@ -383,3 +383,37 @@ test('Console matches the PR 2B card API shapes', async () => {
     assert.notEqual(msg, 'RAW', `${code} should map to Console copy`);
   }
 });
+
+test('speed strip is labelled as model-wide, not a subscriber experience', () => {
+  const html = read('unlimited/index.html');
+  assert.match(html, /Model speed \(24h, all traffic\)/);
+  assert.doesNotMatch(html, /Unlimited Plan speed|Live Speed ·/i);
+  const js = read('src/unlimited.js');
+  assert.match(js, /Excludes slot waits and slow-lane pacing/);
+  assert.match(js, /Reference figures, not live measurements/);
+  assert.doesNotMatch(js, /production telemetry/);
+});
+
+test('signed-out copy follows card subscriptions when they are on', async () => {
+  const mod = await import('../console/views/unlimited-subscription.mjs');
+  const { renderSignedOutHtml } = await import('../console/views/balance-helpers.mjs');
+  const legacy = renderSignedOutHtml('unlimited');
+  assert.match(legacy, /\/ 30d/, 'default stays the 30-day wording while the flag is off');
+
+  const now = Date.parse('2026-12-17T10:00:00Z');
+  const panel = mod.renderUnlimitedSignedOutPanelHtml({ kind: 'trial', seats: 2, nowMs: now });
+  const html = renderSignedOutHtml('unlimited', undefined, { unlimitedPanelHtml: panel });
+  assert.match(html, /Sign in to start the Unlimited Plan \(\$1 for 24 hours, then \$25 a month\)/);
+  assert.match(html, /Dec 18, 2026, 10:00 UTC/);
+  assert.match(html, /data-account/);
+  assert.match(html, /data-prepaid/);
+  assert.doesNotMatch(html, /manual renewal|30d|Consumed/i);
+
+  const general = renderSignedOutHtml('', undefined, { unlimitedCardHtml: mod.renderUnlimitedSignedOutCardHtml() });
+  assert.match(general, /Renews monthly until you cancel/);
+  assert.doesNotMatch(general, /Flat-rate subscription fee · Consumed/);
+
+  const monthly = mod.renderUnlimitedSignedOutPanelHtml({ kind: 'monthly', seats: 2 });
+  assert.match(monthly, /\$50 a month/);
+  assert.match(monthly, /4 concurrent streams/);
+});

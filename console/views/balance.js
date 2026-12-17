@@ -58,6 +58,8 @@ import {
   parseUnlimitedFunnelParams,
   parseUnlimitedSubscription,
   renderUnlimitedOfferHtml,
+  renderUnlimitedSignedOutCardHtml,
+  renderUnlimitedSignedOutPanelHtml,
   renderUnlimitedSubscriptionHtml,
   resolveUnlimitedCheckoutIntent,
 } from './unlimited-subscription.mjs';
@@ -213,7 +215,21 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
 
   if (!signedIn) {
     if (urlPlanId) savePendingPlan(urlPlanId);
-    root.innerHTML = renderSignedOutHtml(urlPlanId || peekPendingPlan());
+    // With card subscriptions on, signed-out copy describes the subscription
+    // (renewal terms included) instead of the 30-day balance activation.
+    const signedOutFeatures = currentUnlimitedFeatures();
+    let signedOutOpts = {};
+    if (signedOutFeatures.cardSubscriptionEnabled) {
+      const params = parseUnlimitedFunnelParams(window.location.search);
+      const intent = resolveUnlimitedCheckoutIntent(params, signedOutFeatures, null);
+      signedOutOpts = {
+        unlimitedCardHtml: renderUnlimitedSignedOutCardHtml(),
+        ...(intent.kind === 'crypto' ? {} : {
+          unlimitedPanelHtml: renderUnlimitedSignedOutPanelHtml({ kind: intent.kind, seats: intent.seats, note: intent.note }),
+        }),
+      };
+    }
+    root.innerHTML = renderSignedOutHtml(urlPlanId || peekPendingPlan(), undefined, signedOutOpts);
     const onSignedOutClick = (e) => {
       if (e.target.closest('[data-account]')) openAccount?.();
       const pre = e.target.closest('[data-prepaid]');
