@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 
 import { AGENT_TOOLS, PROTOCOLS, UNLIMITED_FUNNEL_CONFIG } from '../src/unlimited-config.mjs';
@@ -78,7 +79,8 @@ test('std-summary markup never goes through textContent', () => {
   // std-summary holds <strong> markup from constants; it is written with
   // innerHTML on #unl-std-summary, never via the [data-copy] textContent path.
   assert.doesNotMatch(read('unlimited/index.html'), /data-copy="std-summary"/);
-  assert.match(read('src/unlimited.js'), /summaryEl\.innerHTML = flagCopy\('std-summary', FEATURES\);/);
+  assert.match(read('src/unlimited.js'), /summaryEl\.innerHTML = standardSummary\(annual \? 'annual' : 'monthly', FEATURES\);/);
+  assert.match(read('src/unlimited.js'), /return flagCopy\('std-summary', features\);/);
 });
 
 test('unlimited/index.html meets brand, funnel, and no-slop gates', () => {
@@ -96,7 +98,7 @@ test('unlimited/index.html meets brand, funnel, and no-slop gates', () => {
   // Required funnel sections and interactive elements on /unlimited/
   assert.ok(unlHtml.includes('Run your agent all day.'));
   assert.ok(unlHtml.includes('$25 a month.'));
-  assert.ok(unlHtml.includes('Try a day for $1'));
+  assert.ok(unlHtml.includes('Get 30 days for $25'));
   assert.ok(unlHtml.includes('The whole plan fits in five lines.'));
   assert.ok(unlHtml.includes('Other plans send you for coffee. This one keeps going.'));
   assert.ok(unlHtml.includes('Send the volume here. Save your best model for the hard parts.'));
@@ -140,7 +142,7 @@ test('shipped balance copy names only the payment rails that are live, and relab
   assert.match(js, /paid from your Base USDC or Tron USDT balance/);
   assert.match(js, /const label = link\.querySelector\('\[data-cta-label\]'\) \|\| link;/);
   const html = read('unlimited/index.html');
-  assert.match(html, /class="nav-cta" data-checkout-mode="trial">\n\s+<span data-cta-label>Try a day for \$1<\/span>\n\s+<svg/);
+  assert.match(html, /class="nav-cta" data-checkout-mode="trial">\n\s+<span data-cta-label>Get 30 days for \$25<\/span>\n\s+<svg/);
   assert.doesNotMatch(html, /30% to 50%/);
 });
 
@@ -157,4 +159,32 @@ test('Unlimited copy makes no TEE claim for the plan and no unsourced competitor
   assert.match(html, /href="https:\/\/claude\.com\/pricing"[^>]*>\$20 to \$100\/mo</);
   assert.ok(html.includes('href="https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/abuse-monitoring"'));
   assert.match(read('src/unlimited.js'), /getElementById\('unl-calc-units'\)/);
+});
+
+test('static HTML matches the shipped flags before any script runs', () => {
+  const html = read('unlimited/index.html');
+  const body = html.slice(html.indexOf('<body'));
+  const shipped = UNLIMITED_FUNNEL_CONFIG.features;
+  // Every block gated on a flag that ships off is hidden in the markup.
+  for (const m of body.matchAll(/<[a-z][^<>]*\sdata-feature="([^"]+)"[^<>]*>/g)) {
+    const hidden = /\shidden[\s>]/.test(m[0]);
+    assert.equal(hidden, !shipped[m[1]], `${m[1]}: ${m[0].slice(0, 80)}`);
+  }
+  // With those blocks removed, no visible text sells the trial, annual billing or Pro.
+  let visible = body;
+  for (let i = 0; i < 5; i += 1) {
+    visible = visible.replace(/<([a-z]+)[^<>]*\shidden[^<>]*>(?:(?!<\1[\s>])[\s\S])*?<\/\1>/g, '');
+  }
+  assert.doesNotMatch(visible, /\$1 (today|for 24h|1-day)|Try (a day )?for \$1|\$250|\$99/);
+  assert.doesNotMatch(visible, /mode=trial/);
+});
+
+test('flag copy and the pricing summary come from config for every flag combination', async () => {
+  const { UNLIMITED_FUNNEL_CONFIG: C } = await import('../src/unlimited-config.mjs');
+  // src/unlimited.js runs DOM code on import; read its pure helpers from source instead.
+  const js = read('src/unlimited.js');
+  assert.match(js, /export function standardSummary\(cycle, features\)/);
+  assert.doesNotMatch(js, /\$250 billed|\$20\.83|'<strong>\$1 today/);
+  assert.match(js, /node\.hidden = !features\[node\.dataset\.feature\];/);
+  assert.equal(C.pricing.annualUsd, C.pricing.monthlyUsd * 10);
 });

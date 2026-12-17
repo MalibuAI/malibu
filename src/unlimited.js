@@ -21,24 +21,29 @@ const CTA_LABELS = {
   crypto: { full: `Pay with Base USDC / Tron USDT ($${PRICE.monthlyUsd} / 30d)`, short: `$${PRICE.monthlyUsd} / 30d` },
 };
 
-// Copy for spots that describe the trial, keyed by what is live. null keeps
-// the static HTML (the full Wave 1 launch copy).
+// Copy for spots that describe how to buy, keyed by what is live. The static
+// HTML carries the shipped-flags text; these strings replace it.
 export function flagCopy(key, features) {
   const m = PRICE.monthlyUsd;
+  const t = PRICE.trialUsd;
+  const h = PRICE.trialHours;
+  const s = PRICE.concurrentStreamsPerSeat;
   const card = features.cardSubscriptionEnabled;
   const trial = features.trialEnabled;
   const annual = features.annualEnabled;
   const balanceTerms = `$${m} for 30 days, paid from your Base USDC or Tron USDT balance. No auto-renew.`;
+  const yearly = annual ? ` ($${PRICE.annualUsd}/yr)` : '';
   const copy = {
-    'hero-micro': trial ? null : card ? `$${m}/mo per seat · cancel in 1 click anytime` : balanceTerms,
-    'pricing-intro': trial && annual ? null
-      : trial ? `Start with a $${PRICE.trialUsd} 1-day trial.`
-        : annual ? 'Save 2 months with annual billing.'
+    'hero-micro': trial ? `$${t} for ${h}h, then $${m}/mo · cancel in 1 click anytime`
+      : card ? `$${m}/mo per seat · cancel in 1 click anytime` : balanceTerms,
+    'pricing-intro': trial && annual ? `Start with a $${t} 1-day trial or save ${PRICE.annualMonthsFree} months with annual billing.`
+      : trial ? `Start with a $${t} 1-day trial.`
+        : annual ? `Save ${PRICE.annualMonthsFree} months with annual billing.`
           : card ? `$${m} a month per seat, cancel in 1 click.` : balanceTerms,
-    closing: trial ? null
-      : card ? `2 concurrent streams for $${m}/mo${annual ? ` ($${PRICE.annualUsd}/yr)` : ''}. Cancel in 1 click anytime.`
-        : `2 concurrent streams for $${m} per 30 days.`,
-    sticky: trial ? null : card ? `$${m}/mo · 2 streams` : `$${m} / 30 days · 2 streams`,
+    closing: trial ? `${s} concurrent streams for $${m}/mo${yearly}. Start with a $${t} 1-day trial and cancel in 1 click anytime.`
+      : card ? `${s} concurrent streams for $${m}/mo${yearly}. Cancel in 1 click anytime.`
+        : `${s} concurrent streams for $${m} per 30 days.`,
+    sticky: trial ? `$${t} for ${h}h · then $${m}/mo (${s} streams)` : card ? `$${m}/mo · ${s} streams` : `$${m} / 30 days · ${s} streams`,
     'std-summary': card
       ? `<strong>$${m}/mo auto-renew</strong> per seat. Cancel in 1 click anytime in Console; the plan runs to the end of the paid month.`
       : `<strong>$${m} for 30 days</strong>, paid from your Base USDC or Tron USDT balance. No auto-renew; renew from Console in the last 7 days.`,
@@ -46,10 +51,22 @@ export function flagCopy(key, features) {
   return copy[key] ?? null;
 }
 
+/** Pricing-card summary for the chosen cycle under these flags (HTML from constants). */
+export function standardSummary(cycle, features) {
+  if (cycle === 'annual' && features.annualEnabled) {
+    const perMonth = (PRICE.annualUsd / 12).toFixed(2);
+    return `<strong>$${PRICE.annualUsd} billed yearly</strong> (equals $${perMonth}/mo, ${PRICE.annualMonthsFree} months free). Includes ${PRICE.concurrentStreamsPerSeat} concurrent streams and zero 5-hour or weekly lockouts.`;
+  }
+  if (features.trialEnabled) {
+    return `<strong>$${PRICE.trialUsd} today for ${PRICE.trialHours}h trial</strong>, then $${PRICE.monthlyUsd}/mo auto-renew. Cancel in 1 click anytime in Console before ${PRICE.trialHours}h to pay nothing more.`;
+  }
+  return flagCopy('std-summary', features);
+}
+
 /** Hides [data-feature] blocks whose flag is off and swaps trial copy. */
 function applyFeatureFlags(features) {
   document.querySelectorAll('[data-feature]').forEach((node) => {
-    if (!features[node.dataset.feature]) node.hidden = true;
+    node.hidden = !features[node.dataset.feature];
   });
   document.querySelectorAll('[data-copy]').forEach((node) => {
     const text = flagCopy(node.dataset.copy, features);
@@ -317,20 +334,14 @@ function initBillingToggle(visitSrc) {
   const { pricing } = UNLIMITED_FUNNEL_CONFIG;
 
   const applyCycle = (cycle) => {
-    const annual = cycle === 'annual';
+    const annual = cycle === 'annual' && FEATURES.annualEnabled;
     toggleBtns.forEach((btn) => {
       btn.setAttribute('aria-pressed', btn.dataset.billingCycle === cycle ? 'true' : 'false');
     });
 
     if (priceEl) priceEl.textContent = annual ? `$${pricing.annualUsd}` : `$${pricing.monthlyUsd}`;
     if (unitEl) unitEl.textContent = annual ? '/year (2 months free)' : '/month';
-    if (summaryEl && !annual && !FEATURES.trialEnabled) {
-      summaryEl.innerHTML = flagCopy('std-summary', FEATURES);
-    } else if (summaryEl) {
-      summaryEl.innerHTML = annual
-        ? '<strong>$250 billed yearly</strong> (equals $20.83/mo, 2 months free). Includes 2 concurrent streams and zero 5-hour or weekly lockouts.'
-        : '<strong>$1 today for 24h trial</strong>, then $25/mo auto-renew. Cancel in 1 click anytime in Console before 24h to pay nothing more.';
-    }
+    if (summaryEl) summaryEl.innerHTML = standardSummary(annual ? 'annual' : 'monthly', FEATURES);
     if (ctaEl) {
       const mode = effectiveCheckoutMode(annual ? 'annual' : 'trial', FEATURES);
       ctaEl.textContent = CTA_LABELS[mode].full;
@@ -350,12 +361,13 @@ function initBillingToggle(visitSrc) {
     const mode = effectiveCheckoutMode(asked, FEATURES);
     link.href = resolveCheckoutHref(mode, { src: visitSrc, features: FEATURES });
     if (mode !== asked && CTA_LABELS[mode]) {
-      if (link.closest('.unl-hero-micro')) {
-        link.hidden = true;
-      } else {
-        const label = link.querySelector('[data-cta-label]') || link;
-        label.textContent = CTA_LABELS[mode][link.classList.contains('unl-btn--small') ? 'short' : 'full'];
-      }
+      if (link.closest('.unl-hero-micro')) link.hidden = true;
+    }
+    // The static label is the shipped-flags one; set the label for the flow
+    // this link really opens.
+    if (CTA_LABELS[mode] && !link.closest('.unl-hero-micro')) {
+      const label = link.querySelector('[data-cta-label]') || link;
+      label.textContent = CTA_LABELS[mode][link.classList.contains('unl-btn--small') ? 'short' : 'full'];
     }
   });
 
