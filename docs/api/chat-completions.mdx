@@ -57,8 +57,8 @@ Accepted fields:
 | `model`                                   | Required unless `models` is supplied. An `id` from [`/v1/models`](/api/models), or a `<model>-<effort>` reasoning alias. Matching is case-insensitive. |
 | `models`                                  | Optional ordered fallback array of `1` to `5` model IDs (for example `["glm-5.3-flash-uncensored", "deepseek-v4.1-flash-uncensored"]`). Evaluated in list order by default (or reordered when `X-Malibu-Sort` is set), with pre-stream failover before headers, bytes, or charges commit if a candidate returns busy/unavailable or provider errors. When combined with `model`, candidates are normalized and deduplicated cleanly. If `Idempotency-Key` or a caller-supplied UUID `X-Request-ID` is sent, only the first resolved candidate runs (no secondary fallback attempts). |
 | `messages`                                | Required. OpenAI shape, including assistant `tool_calls` and `role: "tool"` results.                          |
-| `max_tokens`                              | Per-request cap. Values above the gateway limit (currently 4,096) are rejected with `400 max_tokens_exceeded`, not clamped. |
-| `reasoning_effort`                        | Optional reasoning depth (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`) for reasoning-capable models. |
+| `max_tokens`                              | Per-request cap. Values above the gateway limit (currently 4,096) are rejected with `400 max_tokens_exceeded`, not clamped. Counts reasoning tokens as well as the answer; see [Reasoning and `max_tokens`](#reasoning-and-max_tokens). |
+| `reasoning_effort`                        | Optional reasoning depth (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`) for reasoning-capable models. Higher effort uses more of your `max_tokens` budget. |
 | `temperature`, `top_p`                    | Forwarded to the provider.                                                                                    |
 | `n`                                       | Accepted for SDK compatibility. Must be `1`; anything else returns `400 n_must_be_1`.                         |
 | `stream`, `stream_options`                | `stream: true` for SSE. The final `usage` chunk is always sent; `stream_options` is accepted for SDK compatibility. |
@@ -86,6 +86,15 @@ Pass `models` (1 to 5 IDs) for pre-stream failover before bytes or charges commi
   "messages": [{"role": "user", "content": "Refactor this retry loop cleanly."}]
 }
 ```
+
+## Reasoning and `max_tokens`
+
+`max_tokens` caps everything the model generates, reasoning included. Reasoning text comes back separately from `content`, and its tokens count in `usage.completion_tokens`. This matches OpenAI, where `max_completion_tokens` also includes reasoning tokens.
+
+A higher `reasoning_effort` makes the model reason for longer before it answers. If the cap is small, reasoning can use all of it, and the response ends with `finish_reason: "length"` and a cut-off or empty `content`.
+
+* When you set `reasoning_effort`, leave room for the reasoning: start at 2,000 tokens or more, and raise it for multi-step tasks.
+* `finish_reason: "length"` means generation stopped at a token limit. Raise `max_tokens` and retry.
 
 ## Reasoning-effort model aliases
 
