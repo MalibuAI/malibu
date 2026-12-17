@@ -187,7 +187,8 @@ export function createWorkspace({
   const wantsChat = viewParam === 'chat'
     || params.has('model')
     || params.has('q')
-    || params.has('mode')
+    // `mode=trial` belongs to the Unlimited checkout, not chat.
+    || ['chat', 'agent'].includes(params.get('mode'))
     || params.has('thread')
     || params.has('demo')
     || params.get('embed') === '1';

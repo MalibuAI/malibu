@@ -3,13 +3,19 @@
 
 export const FREE_DAILY_TOKENS = 1_000_000;
 
+// Single source of truth for the Unlimited Plan seat price. The /unlimited
+// funnel config, the console checkout, and the 30d balance activation all
+// derive from this value; the landing page copy is checked against it in
+// test/unlimited-funnel.test.mjs.
+export const UNLIMITED_SEAT_PRICE_USD = 25;
+
 export const UNLIMITED_PLAN = Object.freeze({
   id: 'unlimited',
   name: 'Unlimited Plan',
   shortName: 'Unlimited',
   billingMode: 'subscription_fee',
-  priceUsd: 25,
-  priceCredits: 25_000_000,
+  priceUsd: UNLIMITED_SEAT_PRICE_USD,
+  priceCredits: UNLIMITED_SEAT_PRICE_USD * 1_000_000,
   durationDays: 30,
   maxConcurrentSlots: 2,
   model: 'deepseek-v4.1-flash',

@@ -25,6 +25,10 @@ import {
   saveBalanceAlert,
   testBalanceAlert,
   listApiKeys,
+  createUnlimitedCheckout,
+  cancelUnlimitedSubscription,
+  updateUnlimitedSeats,
+  createUnlimitedPortalSession,
 } from '../api.js';
 import {
   alertBody, alertView, describeAlertResult, featureUnavailable, keysView, parseTopupParam,
@@ -39,9 +43,26 @@ import {
 import {
   clearPendingPlan,
   peekPendingPlan,
+  sanitizeConsoleReturnPath,
   savePendingPlan,
   takePendingPlan,
 } from '../auth.js';
+import { currentUnlimitedFeatures } from '../../src/unlimited-config.mjs';
+import {
+  UNLIMITED_RETURN_PATHS,
+  unlimitedReturnUrl,
+  clampSeats,
+  formatUnlimitedSubscriptionError,
+  formatUtc,
+  isSafeStripePortalUrl,
+  parseUnlimitedFunnelParams,
+  parseUnlimitedSubscription,
+  renderUnlimitedOfferHtml,
+  renderUnlimitedSignedOutCardHtml,
+  renderUnlimitedSignedOutPanelHtml,
+  renderUnlimitedSubscriptionHtml,
+  resolveUnlimitedCheckoutIntent,
+} from './unlimited-subscription.mjs';
 import {
   BASE_CHAIN_HEX,
   BASE_CHAIN_ID,
@@ -194,7 +215,21 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
 
   if (!signedIn) {
     if (urlPlanId) savePendingPlan(urlPlanId);
-    root.innerHTML = renderSignedOutHtml(urlPlanId || peekPendingPlan());
+    // With card subscriptions on, signed-out copy describes the subscription
+    // (renewal terms included) instead of the 30-day balance activation.
+    const signedOutFeatures = currentUnlimitedFeatures();
+    let signedOutOpts = {};
+    if (signedOutFeatures.cardSubscriptionEnabled) {
+      const params = parseUnlimitedFunnelParams(window.location.search);
+      const intent = resolveUnlimitedCheckoutIntent(params, signedOutFeatures, null);
+      signedOutOpts = {
+        unlimitedCardHtml: renderUnlimitedSignedOutCardHtml(),
+        ...(intent.kind === 'crypto' ? {} : {
+          unlimitedPanelHtml: renderUnlimitedSignedOutPanelHtml({ kind: intent.kind, seats: intent.seats, note: intent.note }),
+        }),
+      };
+    }
+    root.innerHTML = renderSignedOutHtml(urlPlanId || peekPendingPlan(), undefined, signedOutOpts);
     const onSignedOutClick = (e) => {
       if (e.target.closest('[data-account]')) openAccount?.();
       const pre = e.target.closest('[data-prepaid]');
@@ -583,6 +618,21 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   const withdrawInput = root.querySelector('#withdraw-amount');
 
   let closed = false;
+  // Unlimited card subscriptions. Everything below that reads unl* is inert
+  // while unlFeatures.cardSubscriptionEnabled is false (today's production).
+  const unlFeatures = currentUnlimitedFeatures();
+  const unlParams = parseUnlimitedFunnelParams(window.location.search);
+  const unlState = {
+    kind: '',
+    seats: unlParams.seats,
+    pendingSeats: null,
+    busy: false,
+    highlightCancel: unlParams.action === 'cancel-unlimited',
+    scrolled: false,
+    checkoutKey: '',
+    seatsKey: '',
+  };
+  let unlReturnTimers = [];
   let lastBalance = null;
   let lastSummary = null;
   let lastPlan = null;
@@ -925,9 +975,59 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     paintConfirmBar();
   }
 
+  // Card-subscription view. Returns false to fall back to the 30d card: flag
+  // off, a 30d balance plan is active, or the buyer asked to pay from balance.
+  function paintUnlimitedSubscriptionCard(planData, wrap) {
+    if (!unlFeatures.cardSubscriptionEnabled) return false;
+    const sub = parseUnlimitedSubscription(planData);
+    if (sub.hasSubscription) {
+      if (unlState.pendingSeats === null) unlState.pendingSeats = sub.seats;
+      wrap.innerHTML = renderUnlimitedSubscriptionHtml({
+        sub,
+        pendingSeats: unlState.pendingSeats,
+        busy: unlState.busy,
+        highlightCancel: unlState.highlightCancel,
+        features: unlFeatures,
+      });
+      // Never focus Cancel: a stray Enter or Space must not cancel renewal.
+      if (unlState.highlightCancel) scrollUnlimitedIntoView('');
+      return true;
+    }
+    const u = parseUnlimitedPlanSummary(planData, lastPlanCatalog);
+    if (u.active) return false;
+    if (unlParams.payment === 'crypto' && !unlState.kind) return false;
+    const intent = resolveUnlimitedCheckoutIntent(unlParams, unlFeatures, sub);
+    const kind = unlState.kind || (intent.kind === 'crypto' || intent.kind === 'legacy' ? 'monthly' : intent.kind);
+    let unavailableReason = '';
+    if (!u.hasCatalog) unavailableReason = 'Unlimited Plan availability could not be checked. Refresh in a moment.';
+    else if (!u.salesEnabled) unavailableReason = 'Unlimited Plan sales are paused right now.';
+    else if (u.soldOut) unavailableReason = 'The Unlimited Plan beta is full right now. Try again as seats open.';
+    wrap.innerHTML = renderUnlimitedOfferHtml({
+      kind,
+      seats: unlState.seats,
+      note: unlState.kind ? '' : intent.note,
+      features: unlFeatures,
+      trialEligible: sub.trialEligible,
+      busy: unlState.busy,
+      highlighted: requestedPlanId === 'unlimited' || unlParams.plan === 'unlimited',
+      unavailableReason,
+    });
+    if (requestedPlanId === 'unlimited' || unlParams.plan === 'unlimited') scrollUnlimitedIntoView('[data-unl-checkout]');
+    return true;
+  }
+
+  function scrollUnlimitedIntoView(focusSelector) {
+    if (unlState.scrolled) return;
+    unlState.scrolled = true;
+    const wrap = el('unlimited-wrap');
+    wrap?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    if (focusSelector) wrap?.querySelector(focusSelector)?.focus?.({ preventScroll: true });
+  }
+
   function paintUnlimitedCard(planData) {
     const wrap = el('unlimited-wrap');
     if (!wrap) return;
+    if (paintUnlimitedSubscriptionCard(planData, wrap)) return;
     const u = parseUnlimitedPlanSummary(planData, lastPlanCatalog);
     const requested = requestedPlanId === 'unlimited';
     const { badgeText, badgeClass, ctaLabel, ctaDisabled } = resolveUnlimitedCardView(u, { planInFlight });
@@ -1437,7 +1537,15 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         const { activeTierId, isActive, uncommittedUsd } = parsePlanSummary(planRes.value);
         const activeTier = WHOLESALE_TIERS.find((t) => t.id === activeTierId) || null;
         let keepPending = false;
-        if (reqTier?.id === 'unlimited') {
+        const unlCardFlow = reqTier?.id === 'unlimited'
+          && unlFeatures.cardSubscriptionEnabled
+          && unlParams.payment !== 'crypto'
+          && !parseUnlimitedPlanSummary(planRes.value, lastPlanCatalog).active;
+        if (unlCardFlow) {
+          // The offer card (paintUnlimitedSubscriptionCard) shows the terms
+          // and the checkout button; nothing is charged until it is clicked.
+          sayPass('');
+        } else if (reqTier?.id === 'unlimited') {
           const u = parseUnlimitedPlanSummary(planRes.value, lastPlanCatalog);
           if (u.active && !u.isInRenewalWindow) {
             sayPass(
@@ -1718,7 +1826,146 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     await ensureBaseAddressIntent();
   });
 
+  function repaintUnlimited() {
+    if (lastPlan) paintUnlimitedCard(lastPlan);
+  }
+
+  function setUnlimitedBusy(busy) {
+    unlState.busy = Boolean(busy);
+    repaintUnlimited();
+  }
+
+  function handleUnlimitedClick(e) {
+    if (!unlFeatures.cardSubscriptionEnabled) return false;
+    const stepBtn = e.target.closest('[data-unl-seat-step]');
+    if (stepBtn && !stepBtn.disabled) {
+      const delta = Number(stepBtn.dataset.unlSeatStep) || 0;
+      if (root.querySelector('[data-unl-sub]')) {
+        unlState.pendingSeats = clampSeats((unlState.pendingSeats ?? 1) + delta);
+      } else {
+        unlState.seats = clampSeats(unlState.seats + delta);
+      }
+      repaintUnlimited();
+      return true;
+    }
+    const kindBtn = e.target.closest('[data-unl-kind]');
+    if (kindBtn && !unlState.busy) {
+      unlState.kind = kindBtn.dataset.unlKind;
+      repaintUnlimited();
+      return true;
+    }
+    const checkoutBtn = e.target.closest('[data-unl-checkout]');
+    if (checkoutBtn && !checkoutBtn.disabled && !unlState.busy) {
+      const mode = checkoutBtn.dataset.unlCheckout;
+      const seats = mode === 'trial' ? 1 : clampSeats(unlState.seats);
+      const successUrl = unlimitedReturnUrl(sanitizeConsoleReturnPath(UNLIMITED_RETURN_PATHS.checkoutSuccess));
+      const cancelUrl = unlimitedReturnUrl(sanitizeConsoleReturnPath(UNLIMITED_RETURN_PATHS.checkoutCancel));
+      const intentKey = `${mode}:${seats}`;
+      if (unlState.checkoutKey.split('|')[0] !== intentKey) {
+        unlState.checkoutKey = `${intentKey}|${nextIdempotencyKey()}`;
+      }
+      setUnlimitedBusy(true);
+      sayPass('Opening secure checkout…');
+      createUnlimitedCheckout({
+        mode,
+        seats,
+        src: unlParams.src,
+        successUrl,
+        cancelUrl,
+        idempotencyKey: unlState.checkoutKey.split('|')[1],
+      })
+        .then((res) => {
+          const url = res?.checkout_url || '';
+          if (!isSafeStripeCheckoutUrl(url)) throw new Error('Checkout returned an unexpected link. Nothing was charged.');
+          clearPendingPlan();
+          window.location.assign(url);
+        })
+        .catch((err) => {
+          if (closed) return;
+          unlState.checkoutKey = '';
+          sayPass(formatUnlimitedSubscriptionError(err, 'Could not start checkout.'), true);
+          setUnlimitedBusy(false);
+        });
+      return true;
+    }
+    const seatsSaveBtn = e.target.closest('[data-unl-seats-save]');
+    if (seatsSaveBtn && !unlState.busy) {
+      const seats = clampSeats(unlState.pendingSeats);
+      if (unlState.seatsKey.split('|')[0] !== String(seats)) {
+        unlState.seatsKey = `${seats}|${nextIdempotencyKey()}`;
+      }
+      setUnlimitedBusy(true);
+      sayPass(`Changing to ${seats} seat${seats === 1 ? '' : 's'}…`);
+      updateUnlimitedSeats(seats, { idempotencyKey: unlState.seatsKey.split('|')[1] })
+        .then(async (res) => {
+          unlState.seatsKey = '';
+          unlState.pendingSeats = null;
+          unlState.busy = false;
+          const label = `${seats} seat${seats === 1 ? '' : 's'}`;
+          const status = String(res?.seats_status || '');
+          sayPass({
+            applied: `Seats updated to ${seats}.`,
+            pending_payment: `Change to ${label} is waiting for the prorated payment. The seat is added once it is paid.`,
+            scheduled: `Change to ${label} takes effect at your next renewal. This period keeps its current seats.`,
+            unchanged: `You already have ${label}.`,
+          }[status] || `Seat change to ${seats} submitted.`);
+          toast?.('Unlimited Plan seats updated.');
+          if (res?.plans) paintPlan(res.plans);
+          await refreshAll();
+        })
+        .catch((err) => {
+          if (closed) return;
+          sayPass(formatUnlimitedSubscriptionError(err, 'Could not change seats.'), true);
+          setUnlimitedBusy(false);
+        });
+      return true;
+    }
+    const cancelBtn = e.target.closest('[data-unl-cancel]');
+    if (cancelBtn && !cancelBtn.disabled && !unlState.busy) {
+      setUnlimitedBusy(true);
+      sayPass('Cancelling renewal…');
+      cancelUnlimitedSubscription()
+        .then(async (res) => {
+          unlState.busy = false;
+          unlState.highlightCancel = false;
+          const endIso = String(res?.unlimited?.renewal_date_utc || res?.renewal_date_utc || '')
+            || parseUnlimitedSubscription(lastPlan).renewalIso;
+          const endLabel = formatUtc(endIso);
+          sayPass(endLabel
+            ? `Renewal cancelled. No further charges; the plan keeps working until ${endLabel}.`
+            : 'Renewal cancelled. No further charges; the plan keeps working until the end of the paid period.');
+          toast?.('Unlimited Plan renewal cancelled.');
+          await refreshAll();
+        })
+        .catch((err) => {
+          if (closed) return;
+          sayPass(formatUnlimitedSubscriptionError(err, 'Could not cancel. Try again or use the billing portal.'), true);
+          setUnlimitedBusy(false);
+        });
+      return true;
+    }
+    const portalBtn = e.target.closest('[data-unl-portal]');
+    if (portalBtn && !portalBtn.disabled && !unlState.busy) {
+      setUnlimitedBusy(true);
+      sayPass('Opening the billing portal…');
+      createUnlimitedPortalSession({ returnUrl: unlimitedReturnUrl(sanitizeConsoleReturnPath(UNLIMITED_RETURN_PATHS.portal)) })
+        .then((res) => {
+          const url = res?.portal_url || '';
+          if (!isSafeStripePortalUrl(url)) throw new Error('The billing portal returned an unexpected link.');
+          window.location.assign(url);
+        })
+        .catch((err) => {
+          if (closed) return;
+          sayPass(formatUnlimitedSubscriptionError(err, 'Could not open the billing portal.'), true);
+          setUnlimitedBusy(false);
+        });
+      return true;
+    }
+    return false;
+  }
+
   const onRootClick = (e) => {
+    if (handleUnlimitedClick(e)) return;
     const retryBal = e.target.closest('[data-retry-balance], [data-pass-retry-balance]');
     if (retryBal) {
       if (retryBal.hasAttribute('data-retry-balance')) {
@@ -2567,6 +2814,24 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     }
   })();
 
+  // ---- ?checkout=success / ?checkout=cancel from Unlimited Stripe Checkout ----
+  if (unlFeatures.cardSubscriptionEnabled && unlParams.checkout) {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('checkout');
+      window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    } catch {}
+    if (unlParams.checkout === 'success') {
+      sayPass('Payment received. Your Unlimited Plan turns on as soon as Stripe confirms it, usually within a few seconds.');
+      toast?.('Unlimited Plan checkout complete.');
+      unlReturnTimers = [3000, 8000, 15000].map((ms) => setTimeout(() => {
+        if (!closed) refreshAll();
+      }, ms));
+    } else {
+      sayPass('Checkout cancelled. Nothing was charged.');
+    }
+  }
+
   refreshAll();
   loadAlert();
 
@@ -2574,5 +2839,6 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     closed = true;
     root.removeEventListener('click', onRootClick);
     clearStripePollTimers();
+    unlReturnTimers.forEach((t) => clearTimeout(t));
   };
 }
