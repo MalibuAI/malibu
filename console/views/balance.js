@@ -1638,6 +1638,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         }
         if (!keepPending) {
           prefilledPlanShortfallKey = '';
+          unlState.balanceIntent = false;
           clearRequestedPlan();
         }
       }

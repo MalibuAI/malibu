@@ -523,6 +523,8 @@ test('pay-from-balance keeps the deposit-then-confirm flow when card checkout is
   const start = balance.indexOf("const subBtn = e.target.closest('[data-pass-subscribe]');");
   const click = balance.slice(start, balance.indexOf('computeShortfallUsd(tierObj.priceUsd', start));
   assert.match(click, /if \(tierId === UNLIMITED_PLAN\.id\) unlState\.balanceIntent = true;/);
+  // The intent lasts only until the pending plan is consumed or dropped.
+  assert.match(balance, /if \(!keepPending\) \{\s*prefilledPlanShortfallKey = '';\s*unlState\.balanceIntent = false;\s*clearRequestedPlan\(\);/);
 });
 
 test('an account with more seats than the funnel sells shows no unprompted change', async () => {
