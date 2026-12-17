@@ -457,3 +457,11 @@ test('checkout mode resolution is idempotent, so a CTA resolved once keeps its U
   assert.equal(effectiveCheckoutMode('balance', cardOn), 'balance');
   assert.equal(resolveCheckoutHref('crypto', { features: cardOn }), '/console/balance/?plan=unlimited');
 });
+
+test('a failed refresh after a successful seat change or cancel is not reported as a failure', () => {
+  const balance = read('console/views/balance.js');
+  for (const [start, end] of [['updateUnlimitedSeats(seats', 'Could not change seats.'], ['cancelUnlimitedSubscription()', 'Could not cancel.']]) {
+    const block = balance.slice(balance.indexOf(start), balance.indexOf(end));
+    assert.match(block, /try \{[^}]*await refreshAll\(\);\s*\} catch \{/, start);
+  }
+});

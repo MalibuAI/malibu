@@ -1903,8 +1903,14 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
             unchanged: `You already have ${label}.`,
           }[status] || `Seat change to ${seats} submitted.`);
           toast?.('Unlimited Plan seats updated.');
-          if (res?.plans) paintPlan(res.plans);
-          await refreshAll();
+          // The change succeeded; a failed refresh must not read as a failed
+          // change (or invite a duplicate one).
+          try {
+            if (res?.plans) paintPlan(res.plans);
+            await refreshAll();
+          } catch {
+            if (!closed) toast?.('Seats updated. Reload to see the latest plan details.');
+          }
         })
         .catch((err) => {
           if (closed) return;
@@ -1929,7 +1935,11 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
             ? `Renewal cancelled. No further charges; the plan keeps working until ${endLabel}.`
             : 'Renewal cancelled. No further charges; the plan keeps working until the end of the paid period.');
           toast?.('Unlimited Plan renewal cancelled.');
-          await refreshAll();
+          try {
+            await refreshAll();
+          } catch {
+            if (!closed) toast?.('Renewal cancelled. Reload to see the latest plan details.');
+          }
         })
         .catch((err) => {
           if (closed) return;
