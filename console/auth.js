@@ -28,8 +28,6 @@ export function normalizePlanId(raw) {
 // not match is dropped, never passed on.
 const RETURN_PARAM_RULES = {
   plan: (v) => normalizePlanId(v),
-  // `mode` is shared with chat (agent) and the Unlimited trial checkout.
-  mode: (v) => (['chat', 'agent', 'trial'].includes(v) ? v : ''),
   billing: (v) => (v === 'monthly' || v === 'annual' ? v : ''),
   payment: (v) => (v === 'crypto' || v === 'card' ? v : ''),
   seats: (v) => (/^[1-9][0-9]?$/.test(v) ? v : ''),

@@ -122,11 +122,13 @@ test('sign-in keeps the Unlimited funnel params and drops malformed values', () 
     '?plan=unlimited&mode=evil&billing=weekly&payment=wire&seats=0&src=%3Cscript%3E&action=delete-account&return=https://evil.example',
   ));
   assert.equal(bad.get('plan'), 'unlimited');
-  for (const k of ['mode', 'billing', 'payment', 'seats', 'src', 'action', 'return']) {
+  for (const k of ['billing', 'payment', 'seats', 'src', 'action', 'return']) {
     assert.equal(bad.has(k), false, `${k} should be dropped`);
   }
-  // Chat's agent mode still survives sign-in.
-  assert.equal(new URLSearchParams(extractPreservedReturnQuery('?mode=agent')).get('mode'), 'agent');
+  // `mode` has no rule: any value passes sign-in unchanged, as before this PR.
+  for (const v of ['agent', 'chat', 'trial', 'evil', 'Other']) {
+    assert.equal(new URLSearchParams(extractPreservedReturnQuery(`?mode=${v}`)).get('mode'), v);
+  }
 });
 
 test('return paths must be relative paths under /console/', () => {
@@ -480,7 +482,8 @@ test('checkout and seat keys survive a network error or 5xx and are dropped afte
   assert.doesNotMatch(checkout, /^\s*unlState\.checkoutKey = '';$/m);
 });
 
-test('the chat view reads only mode=agent, so the mode allowlist drops no chat value', () => {
+test('any mode except trial still opens chat, as before this PR', () => {
+  assert.match(read('console/workspace.js'), /\|\| \(params\.has\('mode'\) && params\.get\('mode'\) !== 'trial'\)/);
   const index = read('console/index.html');
   const reads = index.match(/modeParam\b[^;\n]*/g) || [];
   assert.ok(reads.length > 0);
