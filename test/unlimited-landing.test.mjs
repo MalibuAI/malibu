@@ -80,7 +80,7 @@ test('std-summary markup never goes through textContent', () => {
   // innerHTML on #unl-std-summary, never via the [data-copy] textContent path.
   assert.doesNotMatch(read('unlimited/index.html'), /data-copy="std-summary"/);
   assert.match(read('src/unlimited.js'), /summaryEl\.innerHTML = standardSummary\(annual \? 'annual' : 'monthly', FEATURES\);/);
-  assert.match(read('src/unlimited.js'), /return flagCopy\('std-summary', features\);/);
+  assert.match(read('src/unlimited-copy.mjs'), /return flagCopy\('std-summary', features\);/);
 });
 
 test('unlimited/index.html meets brand, funnel, and no-slop gates', () => {
@@ -138,8 +138,9 @@ test('unlimited/index.html meets brand, funnel, and no-slop gates', () => {
 
 test('shipped balance copy names only the payment rails that are live, and relabelling keeps icons', () => {
   const js = read('src/unlimited.js');
-  assert.doesNotMatch(js, /paid from card/);
-  assert.match(js, /paid from your Base USDC or Tron USDT balance/);
+  const copy = read('src/unlimited-copy.mjs');
+  assert.doesNotMatch(copy, /paid from card/);
+  assert.match(copy, /paid from your Base USDC or Tron USDT balance/);
   assert.match(js, /const label = link\.querySelector\('\[data-cta-label\]'\) \|\| link;/);
   const html = read('unlimited/index.html');
   assert.match(html, /class="nav-cta" data-checkout-mode="trial">\n\s+<span data-cta-label>Get 30 days for \$25<\/span>\n\s+<svg/);
@@ -183,8 +184,8 @@ test('flag copy and the pricing summary come from config for every flag combinat
   const { UNLIMITED_FUNNEL_CONFIG: C } = await import('../src/unlimited-config.mjs');
   // src/unlimited.js runs DOM code on import; read its pure helpers from source instead.
   const js = read('src/unlimited.js');
-  assert.match(js, /export function standardSummary\(cycle, features\)/);
-  assert.doesNotMatch(js, /\$250 billed|\$20\.83|'<strong>\$1 today/);
+  assert.match(read('src/unlimited-copy.mjs'), /export function standardSummary\(cycle, features\)/);
+  assert.doesNotMatch(js + read('src/unlimited-copy.mjs'), /\$250 billed|\$20\.83|'<strong>\$1 today/);
   assert.match(js, /node\.hidden = !features\[node\.dataset\.feature\];/);
   assert.equal(C.pricing.annualUsd, C.pricing.monthlyUsd * 10);
 });
@@ -258,4 +259,42 @@ test('footer sits outside <main>; guide cards state no competitor facts; prompt 
   const calls = js.match(/buildAgentSetupPrompt\([^)]*\)/g);
   assert.equal(calls.length, 2);
   for (const c of calls) assert.match(c, /, FEATURES\)$/);
+});
+
+test('copy helpers return the right text for every flag combination', async () => {
+  const { CTA_LABELS, flagCopy, standardSummary } = await import('../src/unlimited-copy.mjs');
+  const { UNLIMITED_FUNNEL_CONFIG: C, effectiveCheckoutMode } = await import('../src/unlimited-config.mjs');
+  // Same rule as resolveUnlimitedFeatures: trial and annual need card checkout.
+  const resolve = (f) => ({ ...f, trialEnabled: f.trialEnabled && f.cardSubscriptionEnabled, annualEnabled: f.annualEnabled && f.cardSubscriptionEnabled });
+  const P = C.pricing;
+  const keys = ['hero-micro', 'pricing-intro', 'closing', 'sticky', 'std-summary'];
+  for (const card of [false, true]) {
+    for (const trial of [false, true]) {
+      for (const annual of [false, true]) {
+        const f = resolve({ ...C.features, cardSubscriptionEnabled: card, trialEnabled: trial, annualEnabled: annual });
+        const label = JSON.stringify({ card, trial, annual });
+        for (const k of keys) assert.equal(typeof flagCopy(k, f), 'string', `${k} ${label}`);
+        const all = keys.map((k) => flagCopy(k, f)).join(' ') + standardSummary('monthly', f) + standardSummary('annual', f);
+        // Trial and annual are only offered when their flag resolves on.
+        assert.equal(/\$1 |1-day trial|24h trial/.test(all), f.trialEnabled, `trial copy ${label}`);
+        assert.equal(/\/yr|billed yearly|annual billing/.test(all), f.annualEnabled, `annual copy ${label}`);
+        // Without card subscriptions the copy sells the 30-day balance activation.
+        if (!f.cardSubscriptionEnabled) {
+          assert.match(standardSummary('monthly', f), new RegExp(`\\$${P.monthlyUsd} for 30 days</strong>, paid from your Base USDC or Tron USDT balance`));
+          assert.equal(standardSummary('annual', f), standardSummary('monthly', f));
+        }
+        // Every mode a checkout link can resolve to has a label.
+        for (const asked of ['trial', 'monthly', 'annual', 'crypto', 'balance']) {
+          assert.ok(CTA_LABELS[effectiveCheckoutMode(asked, f)], `${asked} ${label}`);
+        }
+      }
+    }
+  }
+  const on = resolve({ ...C.features, cardSubscriptionEnabled: true, annualEnabled: true });
+  assert.equal(standardSummary('annual', on).startsWith(`<strong>$${P.annualUsd} billed yearly</strong> (equals $${(P.annualUsd / 12).toFixed(2)}/mo`), true);
+  assert.equal(flagCopy('no-such-key', on), null);
+});
+
+test('no unverified model count on the page', () => {
+  assert.doesNotMatch(read('unlimited/index.html'), /100\+/);
 });
