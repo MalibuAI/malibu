@@ -60,8 +60,10 @@ test('landing names the model sold today until model1214Live', () => {
   const html = read('unlimited/index.html');
   // Only the speed strip's measurement note names 1214 (the model it measured);
   // everything else names the model sold today.
-  const rest = html.replace(/<span id="unl-speed-status"[^>]*>[^<]*<\/span>/, '');
-  assert.notEqual(rest, html, 'speed measurement note present');
+  // The speed strip holds a 1214 measurement, so it ships hidden behind model1214Live.
+  assert.match(html, /<section id="live-speed"[^>]* data-feature="model1214Live" hidden>/);
+  const rest = html.replace(/<section id="live-speed"[\s\S]*?<\/section>/, '');
+  assert.notEqual(rest, html, 'speed strip present');
   assert.doesNotMatch(rest, /1214/, 'static HTML names the model sold today');
   assert.match(html, /<span data-model-live hidden> live<\/span>/);
   assert.match(html, /class="unl-pill-dot" aria-hidden="true" data-model-live hidden/);
@@ -250,7 +252,9 @@ test('each flag alone shows only copy for that flag', async () => {
   assert.doesNotMatch(visibleUnder(html, base), /\(24h, all traffic\)|speed \(24h\)/);
   // No annual-billing wording while annualEnabled ships off.
   if (!base.annualEnabled) assert.doesNotMatch(visibleUnder(html, base), /annual|yearly|\/yr\b|per year/i);
-  assert.match(only('liveSpeedEnabled'), /\(24h, all traffic\)/);
+  // The speed strip itself ships behind model1214Live.
+  assert.doesNotMatch(only('liveSpeedEnabled'), /id="live-speed"/);
+  assert.match(visibleUnder(html, { ...base, liveSpeedEnabled: true, model1214Live: true }), /\(24h, all traffic\)/);
 });
 
 test('speed telemetry uses the existing /api/mp proxy', async () => {
