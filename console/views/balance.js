@@ -615,6 +615,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     kind: '',
     seats: unlParams.seats,
     pendingSeats: null,
+    // The server seat count the stepper was seeded from; a different count on
+    // refresh (portal change, a pending seat that applied) re-seeds it.
+    seatsSeed: null,
     busy: false,
     highlightCancel: unlParams.action === 'cancel-unlimited',
     scrolled: false,
@@ -975,7 +978,10 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     });
     if (mode === 'legacy') return false;
     if (mode === 'subscription') {
-      if (unlState.pendingSeats === null) unlState.pendingSeats = sub.seats;
+      if (unlState.pendingSeats === null || unlState.seatsSeed !== sub.seats) {
+        unlState.pendingSeats = sub.seats;
+        unlState.seatsSeed = sub.seats;
+      }
       wrap.innerHTML = renderUnlimitedSubscriptionHtml({
         sub,
         pendingSeats: unlState.pendingSeats,
@@ -1914,6 +1920,10 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         })
         .catch((err) => {
           if (closed) return;
+          // Keep the key only when the server may have applied the change
+          // (network error or 5xx), so a retry is deduplicated; a definite
+          // answer gets a fresh key next time.
+          if (err?.status && err.status < 500) unlState.seatsKey = '';
           sayPass(formatUnlimitedSubscriptionError(err, 'Could not change seats.'), true);
           setUnlimitedBusy(false);
         });

@@ -465,3 +465,10 @@ test('a failed refresh after a successful seat change or cancel is not reported 
     assert.match(block, /try \{[^}]*await refreshAll\(\);\s*\} catch \{/, start);
   }
 });
+
+test('seat stepper re-seeds when the server seat count changes, and a definite error drops the seat key', () => {
+  const balance = read('console/views/balance.js');
+  assert.match(balance, /if \(unlState\.pendingSeats === null \|\| unlState\.seatsSeed !== sub\.seats\) \{\s*unlState\.pendingSeats = sub\.seats;\s*unlState\.seatsSeed = sub\.seats;/);
+  const catchBlock = balance.slice(balance.indexOf("updateUnlimitedSeats(seats"), balance.indexOf("'Could not change seats.'"));
+  assert.match(catchBlock, /if \(err\?\.status && err\.status < 500\) unlState\.seatsKey = '';/);
+});
