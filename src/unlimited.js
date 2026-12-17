@@ -340,7 +340,7 @@ function initBillingToggle(visitSrc) {
     });
 
     if (priceEl) priceEl.textContent = annual ? `$${pricing.annualUsd}` : `$${pricing.monthlyUsd}`;
-    if (unitEl) unitEl.textContent = annual ? '/year (2 months free)' : '/month';
+    if (unitEl) unitEl.textContent = annual ? `/year (${pricing.annualMonthsFree} months free)` : '/month';
     if (summaryEl) summaryEl.innerHTML = standardSummary(annual ? 'annual' : 'monthly', FEATURES);
     if (ctaEl) {
       const mode = effectiveCheckoutMode(annual ? 'annual' : 'trial', FEATURES);

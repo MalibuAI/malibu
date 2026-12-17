@@ -188,3 +188,13 @@ test('flag copy and the pricing summary come from config for every flag combinat
   assert.match(js, /node\.hidden = !features\[node\.dataset\.feature\];/);
   assert.equal(C.pricing.annualUsd, C.pricing.monthlyUsd * 10);
 });
+
+test('visible markup sells no search or Account MCP while those flags ship off', () => {
+  const html = read('unlimited/index.html');
+  let visible = html.slice(html.indexOf('<body'));
+  for (let i = 0; i < 5; i += 1) {
+    visible = visible.replace(/<([a-z]+)[^<>]*\shidden[^<>]*>(?:(?!<\1[\s>])[\s\S])*?<\/\1>/g, '');
+  }
+  assert.doesNotMatch(visible, /mcp\/account|Account MCP|web search/i);
+  assert.ok(html.includes('/mcp/account'), 'gated Account MCP copy is still in the page for when the flag turns on');
+});
