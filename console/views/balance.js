@@ -1916,7 +1916,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
             scheduled: `Change to ${label} takes effect at your next renewal. This period keeps its current seats.`,
             unchanged: `You already have ${label}.`,
           }[status] || `Seat change to ${seats} submitted.`);
-          toast?.('Unlimited Plan seats updated.');
+          if (status === 'applied') toast?.('Unlimited Plan seats updated.');
           // The change succeeded; a failed refresh must not read as a failed
           // change (or invite a duplicate one).
           try {

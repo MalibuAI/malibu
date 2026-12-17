@@ -540,3 +540,9 @@ test('an account with more seats than the funnel sells shows no unprompted chang
   assert.match(balance, /clampSeats\(\(unlState\.pendingSeats \?\? 1\) \+ delta, seatMax\)/);
   assert.doesNotMatch(balance, /if \(!closed\) refreshAll\(\);/);
 });
+
+test('the seats-updated toast fires only when the change was applied', () => {
+  const balance = read('console/views/balance.js');
+  assert.match(balance, /if \(status === 'applied'\) toast\?\.\('Unlimited Plan seats updated\.'\);/);
+  assert.doesNotMatch(balance, /\n\s*toast\?\.\('Unlimited Plan seats updated\.'\);/);
+});
