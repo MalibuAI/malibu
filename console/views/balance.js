@@ -2849,11 +2849,21 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     }
   }
 
+  // Back from Stripe Checkout can restore this page from the back-forward
+  // cache with the card still busy ("Opening secure checkout…"). Clear it.
+  const onPageShow = (e) => {
+    if (!e.persisted || closed) return;
+    if (unlState.busy) setUnlimitedBusy(false);
+    refreshAll();
+  };
+  window.addEventListener('pageshow', onPageShow);
+
   refreshAll();
   loadAlert();
 
   return () => {
     closed = true;
+    window.removeEventListener('pageshow', onPageShow);
     root.removeEventListener('click', onRootClick);
     clearStripePollTimers();
     unlReturnTimers.forEach((t) => clearTimeout(t));

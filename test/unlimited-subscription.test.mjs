@@ -508,3 +508,10 @@ test('Unlimited handlers rely on helpers and an error shape that main already pr
   assert.match(thrower, /err\.body = payload;/);
   assert.match(api, /throwGatewayError\(r, j, /);
 });
+
+test('a page restored from the back-forward cache after checkout is not left busy', () => {
+  const balance = read('console/views/balance.js');
+  assert.match(balance, /const onPageShow = \(e\) => \{\s*if \(!e\.persisted \|\| closed\) return;\s*if \(unlState\.busy\) setUnlimitedBusy\(false\);/);
+  assert.match(balance, /window\.addEventListener\('pageshow', onPageShow\);/);
+  assert.match(balance, /closed = true;\s*window\.removeEventListener\('pageshow', onPageShow\);/);
+});
