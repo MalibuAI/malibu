@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143A45" />
-  <meta name="description" content="Malibu Unlimited Plan: run DeepSeek V4.1 Flash across 2 concurrent coding-agent streams for $25 per 30 days. Zero 5-hour or weekly lockouts, tri-protocol OpenAI + Anthropic + Responses API, and hardware Intel TDX TEE privacy." />
+  <meta name="description" content="Malibu Unlimited Plan: run DeepSeek V4.1 Flash across 2 concurrent coding-agent streams for $25 per 30 days. Zero 5-hour or weekly lockouts and a tri-protocol OpenAI + Anthropic + Responses API." />
 
   <link rel="canonical" href="https://malibu.tech/unlimited/" />
 
@@ -12,7 +12,7 @@
   <meta property="og:site_name" content="Malibu" />
   <meta property="og:url" content="https://malibu.tech/unlimited/" />
   <meta property="og:title" content="Malibu Unlimited Plan · Run your agent all day. $25 a month." />
-  <meta property="og:description" content="Flat-rate DeepSeek V4.1 Flash across 2 concurrent streams for $25 per 30 days. Zero 5-hour windows, tri-protocol OpenAI + Anthropic + Responses API, and Intel TDX TEE privacy." />
+  <meta property="og:description" content="Flat-rate DeepSeek V4.1 Flash across 2 concurrent streams for $25 per 30 days. Zero 5-hour windows and a tri-protocol OpenAI + Anthropic + Responses API." />
   <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -23,7 +23,7 @@
   <meta name="twitter:site" content="@malibuonbase" />
   <meta name="twitter:creator" content="@malibuonbase" />
   <meta name="twitter:title" content="Malibu Unlimited Plan · Run your agent all day. $25 a month." />
-  <meta name="twitter:description" content="2 concurrent coding-agent streams of DeepSeek V4.1 Flash for $25 per 30 days, zero 5-hour lockouts, tri-protocol API, and Intel TDX TEE privacy." />
+  <meta name="twitter:description" content="2 concurrent coding-agent streams of DeepSeek V4.1 Flash for $25 per 30 days, zero 5-hour lockouts, and a tri-protocol API." />
   <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
 
   <title>Malibu Unlimited Plan · Run your agent all day. $25 a month.</title>
@@ -37,7 +37,7 @@
         "@id": "https://malibu.tech/unlimited/#webpage",
         "name": "Malibu Unlimited Plan",
         "url": "https://malibu.tech/unlimited/",
-        "description": "Flat-rate DeepSeek V4.1 Flash coding-agent plan across 2 concurrent streams for $25 per 30 days, with a tri-protocol API and Intel TDX TEE privacy.",
+        "description": "Flat-rate DeepSeek V4.1 Flash coding-agent plan across 2 concurrent streams for $25 per 30 days, with a tri-protocol API.",
         "isPartOf": {
           "@type": "WebSite",
           "name": "Malibu",
@@ -69,7 +69,7 @@
             "name": "How many concurrent streams are included per $25?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Every $25 Unlimited Plan seat includes 2 concurrent agent streams (2x the 1 stream per $25 on other providers). A 3rd in-flight request waits briefly for an open slot, or returns HTTP 429 immediately if you send X-Wait-For-Slot: false."
+              "text": "Every $25 Unlimited Plan seat includes 2 concurrent agent streams. A 3rd in-flight request waits briefly for an open slot, or returns HTTP 429 immediately if you send X-Wait-For-Slot: false."
             }
           },
           {
@@ -82,10 +82,10 @@
           },
           {
             "@type": "Question",
-            "name": "How does Malibu protect my code compared to cloud API wrappers?",
+            "name": "Does the Unlimited Plan run in a hardware enclave?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Malibu runs hardware-attested Intel TDX TEEs with strict Zero Data Retention, RAM-only ephemeral keys, and zero prompt logging or training. Verify live DCAP attestation quotes anytime at malibu.tech/verify/."
+              "text": "No. Unlimited runs DeepSeek V4.1 Flash on standard API routes. For hardware-isolated inference with zero-data-retention routing, use a -tee route with the same API key, billed pay-as-you-go. Verify live attestation quotes at malibu.tech/verify/."
             }
           }
         ]
@@ -153,7 +153,7 @@
       </h1>
 
       <p class="unl-lede">
-        Flat-rate coding-agent access to <strong><span data-model-name>DeepSeek V4.1 Flash</span></strong> across <strong>2 concurrent streams</strong> (2x other providers' 1 stream), zero 5-hour or weekly lockouts, tri-protocol OpenAI + Anthropic + Responses API,<span data-feature="hostedSearchEnabled"> 50/day free web search,</span> and hardware Intel TDX TEE privacy.
+        Flat-rate coding-agent access to <strong><span data-model-name>DeepSeek V4.1 Flash</span></strong> across <strong>2 concurrent streams</strong>, zero 5-hour or weekly lockouts, and a tri-protocol OpenAI + Anthropic + Responses API<span data-feature="hostedSearchEnabled">, plus 50/day free web search</span>.
       </p>
 
       <div class="unl-cta-row">
@@ -245,8 +245,8 @@
             <dd><strong>50/day</strong> free hosted web search + BYOK Firecrawl, Exa, Context7 + Account MCP (<code>/mcp/account</code>).</dd>
           </div>
           <div class="unl-spec-row">
-            <dt>05 · privacy &amp; catalog</dt>
-            <dd>Hardware-attested <strong>Intel TDX TEEs</strong> + strict ZDR, plus 100+ catalog &amp; uncensored models on the same API key.</dd>
+            <dt>05 · catalog &amp; privacy</dt>
+            <dd>100+ catalog &amp; uncensored models on the same API key, including hardware-attested <code>-tee</code> routes billed pay-as-you-go.</dd>
           </div>
         </dl>
       </section>
@@ -257,7 +257,7 @@
           <p class="unl-kicker">A day of agent work</p>
           <h2 id="lockouts-heading" class="unl-h2">Other plans send you for coffee. This one keeps going.</h2>
           <p class="unl-body">
-            Claude Max and OpenCode Go enforce rolling 5-hour (20% burst) and weekly (50%) lockouts. One busy refactor loop burns the window by late morning and stalls your terminal. Malibu Unlimited gives you 2 always-on concurrent streams for $25/mo, half what other providers charge for 2 streams.
+            Claude Pro and Max plans have a session limit that resets every five hours, plus weekly limits (<a href="https://support.claude.com/en/articles/11647753-how-do-usage-and-length-limits-work" style="color:var(--unl-breeze);text-decoration:underline;text-underline-offset:3px;" rel="noopener">Anthropic help</a>). A busy refactor loop can use up a session and leave your terminal waiting. Malibu Unlimited gives you 2 concurrent streams for $25 with no 5-hour or weekly lockouts.
           </p>
         </div>
 
@@ -326,16 +326,10 @@
                   <td>None (5h or weekly)</td>
                 </tr>
                 <tr>
-                  <td>Other providers</td>
-                  <td>$25/mo ($50 for 2)</td>
-                  <td>1 per $25</td>
-                  <td>None (5h or weekly)</td>
-                </tr>
-                <tr>
-                  <td>Claude Max / OpenCode Go</td>
-                  <td>$20 to $200/mo</td>
-                  <td>Windowed</td>
-                  <td>5h (20%) &amp; weekly (50%)</td>
+                  <td>Claude Pro / Max</td>
+                  <td><a href="https://claude.com/pricing" style="color:var(--unl-breeze);text-decoration:underline;text-underline-offset:3px;" rel="noopener">$20 to $100/mo</a></td>
+                  <td>Usage-limited</td>
+                  <td><a href="https://support.claude.com/en/articles/11647753-how-do-usage-and-length-limits-work" style="color:var(--unl-breeze);text-decoration:underline;text-underline-offset:3px;" rel="noopener">Every 5 hours &amp; weekly</a></td>
                 </tr>
               </tbody>
             </table>
@@ -414,8 +408,8 @@
             <span>flat monthly cost on Malibu</span>
           </div>
           <div class="unl-calc-card">
-            <b id="unl-calc-other">$50/mo</b>
-            <span>same concurrency on other providers ($25/stream)</span>
+            <b id="unl-calc-units">100M</b>
+            <span>output-equivalent units per 30 days</span>
           </div>
           <div class="unl-calc-card unl-calc-card--hi">
             <b id="unl-calc-api">~$300</b>
@@ -492,36 +486,34 @@
         </ul>
       </article>
 
-      <!-- SECTION 7: "YOUR CODE STAYS YOURS" (PRIVACY & TEE ADVANTAGE) -->
+      <!-- SECTION 7: HARDWARE ENCLAVE ROUTES ON THE SAME KEY -->
       <section class="unl-tile unl-span-6" id="privacy" aria-labelledby="privacy-heading">
         <div class="unl-cap">
-          <p class="unl-kicker">Hardware Privacy &amp; Strict ZDR</p>
-          <h2 id="privacy-heading" class="unl-h2">Your code stays yours.</h2>
+          <p class="unl-kicker">Privacy</p>
+          <h2 id="privacy-heading" class="unl-h2">Need a hardware enclave? Same key.</h2>
           <p class="unl-body">
-            Cloud API wrappers rely on privacy policies while routing prompts through hyperscaler endpoints that retain traffic for automated abuse monitoring. Malibu runs hardware-attested Intel TDX TEEs with cryptographic verification you can inspect yourself.
+            Unlimited runs <span data-model-name>DeepSeek V4.1 Flash</span> on standard API routes. When a task needs hardware-isolated inference, send it to a <code>-tee</code> route with the same API key, billed pay-as-you-go. Hosted cloud APIs work differently: on Azure OpenAI, for example, prompts flagged by content classification can be sampled for abuse review unless the customer is approved for modified abuse monitoring (<a href="https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/abuse-monitoring" style="color:var(--unl-breeze);text-decoration:underline;text-underline-offset:3px;" rel="noopener">Microsoft docs</a>).
           </p>
         </div>
 
         <div class="unl-privacy-grid">
-          <div class="unl-privacy-col unl-privacy-col--tee">
-            <p class="unl-kicker">Malibu · Intel TDX TEE + Strict ZDR</p>
-            <h3 class="unl-h3">Cryptographic isolation, verifiable in your browser</h3>
+          <div class="unl-privacy-col">
+            <p class="unl-kicker" style="color:var(--unl-faint)">Unlimited Plan</p>
+            <h3 class="unl-h3">Flat rate on standard routes</h3>
             <ul class="unl-privacy-checks">
-              <li><span class="unl-check-ok">✓</span><span>Hardware-attested Intel TDX TEEs with live DCAP quotes and RFC 9458 EHBP channel binding at <a href="/verify/" style="color:var(--unl-breeze);text-decoration:underline;text-underline-offset:3px;">/verify/</a></span></li>
-              <li><span class="unl-check-ok">✓</span><span>Strict Zero Data Retention: zero prompt logging, zero completion storage, zero model training</span></li>
-              <li><span class="unl-check-ok">✓</span><span>RAM-only ephemeral keys zeroized in memory, with seccomp-bpf and Landlock confinement</span></li>
-              <li><span class="unl-check-ok">✓</span><span>Zero cloud abuse-monitoring prompt retention on private TEE routes</span></li>
+              <li><span class="unl-check-ok">✓</span><span>2 concurrent streams per seat, no 5-hour or weekly lockouts</span></li>
+              <li><span class="unl-check-ok">✓</span><span>Standard API routing, not a hardware enclave</span></li>
+              <li><span class="unl-check-ok">✓</span><span>One API key for Unlimited, pay-as-you-go models, and <code>-tee</code> routes</span></li>
             </ul>
           </div>
 
-          <div class="unl-privacy-col">
-            <p class="unl-kicker" style="color:var(--unl-faint)">Generic Cloud API Wrappers</p>
-            <h3 class="unl-h3">Policy promises on top of cloud retention</h3>
+          <div class="unl-privacy-col unl-privacy-col--tee">
+            <p class="unl-kicker">TEE routes · pay-as-you-go</p>
+            <h3 class="unl-h3">Hardware isolation you can verify</h3>
             <ul class="unl-privacy-checks">
-              <li><span class="unl-check-warn">!</span><span>No hardware TEE enclave or public attestation quote to verify what runs on the server</span></li>
-              <li><span class="unl-check-warn">!</span><span>Upstream cloud APIs (such as Azure Global) can retain prompts up to 30 days for automated abuse monitoring unless granted a special exemption</span></li>
-              <li><span class="unl-check-warn">!</span><span>Router operators and cloud hosts hold plaintext access to source code in transit</span></li>
-              <li><span class="unl-check-warn">!</span><span>No same-key access to dedicated <code>-tee</code> or uncensored private routes</span></li>
+              <li><span class="unl-check-ok">✓</span><span>Hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing</span></li>
+              <li><span class="unl-check-ok">✓</span><span>Live DCAP attestation quotes and RFC 9458 EHBP channel binding at <a href="/verify/" style="color:var(--unl-breeze);text-decoration:underline;text-underline-offset:3px;">/verify/</a></span></li>
+              <li><span class="unl-check-ok">✓</span><span>Pick a <code>-tee</code> model ID, such as <code>deepseek-v4.1-flash-uncensored-tee</code>; see <a href="https://malibu.tech/docs/network/router-and-tee" style="color:var(--unl-breeze);text-decoration:underline;text-underline-offset:3px;">Router &amp; TEE</a></span></li>
             </ul>
           </div>
         </div>
@@ -602,11 +594,11 @@
             <strong>$1 today for 24h trial</strong>, then $25/mo auto-renew. Cancel in 1 click anytime in Console before 24h to pay nothing more.
           </p>
           <ul class="unl-feature-list">
-            <li><strong>2 concurrent agent streams</strong> (2x other providers' 1 stream)</li>
+            <li><strong>2 concurrent agent streams</strong>, no 5-hour or weekly lockouts</li>
             <li><span data-model-name>DeepSeek V4.1 Flash</span> with zero 5-hour or weekly lockouts</li>
             <li>Tri-protocol API<span data-feature="wildcardAliasingEnabled"> + opt-in wildcard model aliasing</span></li>
             <li data-feature="hostedSearchEnabled">50/day free web search + BYOK Exa/Firecrawl/Context7</li>
-            <li><span data-feature="accountMcpEnabled">Account MCP (<code>/mcp/account</code>) + </span>Intel TDX TEE privacy</li>
+            <li><span data-feature="accountMcpEnabled">Account MCP (<code>/mcp/account</code>) + </span><code>-tee</code> routes on the same key (pay-as-you-go)</li>
             <li>Same-key PAYG access to 100+ frontier &amp; uncensored models</li>
           </ul>
           <a id="unl-std-cta" class="unl-btn unl-btn--primary" href="/console/balance/?plan=unlimited&amp;mode=trial">Try a day for $1</a>
@@ -633,7 +625,7 @@
             <li><strong>Kimi K3.1 Pro</strong>: $300/mo list allowance ($50/day cap)</li>
             <li><code>adaptive</code> model runs Kimi first, then DeepSeek V4.1 Flash</li>
             <li>50/day free web search + BYOK + Account MCP</li>
-            <li>Intel TDX TEE privacy + strict ZDR</li>
+            <li><code>-tee</code> routes on the same key (pay-as-you-go)</li>
             <li>Cancel in 1 click anytime in Console</li>
           </ul>
           <a id="unl-pro-cta" class="unl-btn unl-btn--ghost" href="/console/balance/?plan=unlimited-pro">Get Unlimited Pro ($99/mo)</a>
@@ -658,7 +650,7 @@
         </details>
         <details name="unl-faq">
           <summary>How do 2 concurrent streams work when running subagents?</summary>
-          <p>Each $25 Unlimited seat runs 2 requests in parallel under the same API key, double the 1 stream per $25 on other providers. If your coding tool sends a 3rd concurrent request, it waits briefly for a free slot so parallel subagents do not crash. Send <code>X-Wait-For-Slot: false</code> if you prefer an immediate HTTP 429.</p>
+          <p>Each $25 Unlimited seat runs 2 requests in parallel under the same API key. If your coding tool sends a 3rd concurrent request, it waits briefly for a free slot so parallel subagents do not crash. Send <code>X-Wait-For-Slot: false</code> if you prefer an immediate HTTP 429.</p>
         </details>
         <details name="unl-faq">
           <summary>How does prompt caching affect the fair-use allowance?</summary>
@@ -677,8 +669,8 @@
           <p>Connect your coding agent to <code>https://api.malibu.tech/mcp/account</code> over Streamable HTTP using your Malibu key. Your agent can check remaining balance, inspect 24h usage, rotate or scope API keys, and check plan status without leaving the terminal.</p>
         </details>
         <details name="unl-faq">
-          <summary>Is my code logged or used for training?</summary>
-          <p>No. Malibu enforces strict Zero Data Retention with zero prompt logging and zero training. Private routes execute inside hardware-attested Intel TDX TEEs with live DCAP attestation quotes you can verify independently at <a href="/verify/">malibu.tech/verify/</a>.</p>
+          <summary>Does the Unlimited Plan run in a hardware enclave?</summary>
+          <p>No. Unlimited runs <span data-model-name>DeepSeek V4.1 Flash</span> on standard API routes. When a workload needs hardware-isolated inference and zero-data-retention routing, use a <code>-tee</code> route, such as <code>deepseek-v4.1-flash-uncensored-tee</code>, with the same API key, billed pay-as-you-go. Verify live attestation quotes at <a href="/verify/">malibu.tech/verify/</a>.</p>
         </details>
         <details name="unl-faq">
           <summary>Can I pay with crypto instead of a card?</summary>

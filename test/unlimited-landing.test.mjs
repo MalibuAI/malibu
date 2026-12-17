@@ -100,7 +100,7 @@ test('unlimited/index.html meets brand, funnel, and no-slop gates', () => {
   assert.ok(unlHtml.includes('The whole plan fits in five lines.'));
   assert.ok(unlHtml.includes('Other plans send you for coffee. This one keeps going.'));
   assert.ok(unlHtml.includes('Send the volume here. Save your best model for the hard parts.'));
-  assert.ok(unlHtml.includes('Your code stays yours.'));
+  assert.ok(unlHtml.includes('Need a hardware enclave? Same key.'));
   assert.ok(unlHtml.includes('One prompt, then work as usual.'));
   assert.ok(unlHtml.includes('Guides and data for coding agents.'));
   assert.ok(unlHtml.includes('Let your agents run.'));
@@ -142,4 +142,19 @@ test('shipped balance copy names only the payment rails that are live, and relab
   const html = read('unlimited/index.html');
   assert.match(html, /class="nav-cta" data-checkout-mode="trial">\n\s+<span data-cta-label>Try a day for \$1<\/span>\n\s+<svg/);
   assert.doesNotMatch(html, /30% to 50%/);
+});
+
+test('Unlimited copy makes no TEE claim for the plan and no unsourced competitor claims', () => {
+  const html = read('unlimited/index.html');
+  const llms = read('public/llms.txt');
+  // TEE privacy belongs to -tee routes, which Unlimited excludes.
+  assert.doesNotMatch(html, /TEE privacy|strict ZDR|Strict Zero Data Retention|RAM-only/i);
+  assert.doesNotMatch(llms.split('\n').find((l) => l.includes('/unlimited/')), /TEE privacy/);
+  assert.match(html, /Unlimited runs <span data-model-name>DeepSeek V4\.1 Flash<\/span> on standard API routes/);
+  // Competitor claims: dropped, or linked to the page that states them.
+  assert.doesNotMatch(html, /OpenCode Go|other providers|\$25\/stream|20% burst|weekly \(50%\)|30 days for automated abuse/i);
+  assert.ok(html.includes('href="https://support.claude.com/en/articles/11647753-how-do-usage-and-length-limits-work"'));
+  assert.match(html, /href="https:\/\/claude\.com\/pricing"[^>]*>\$20 to \$100\/mo</);
+  assert.ok(html.includes('href="https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/abuse-monitoring"'));
+  assert.match(read('src/unlimited.js'), /getElementById\('unl-calc-units'\)/);
 });
