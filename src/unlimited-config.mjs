@@ -110,10 +110,15 @@ export const UNLIMITED_FUNNEL_CONFIG = Object.freeze({
     verifyPage: '/verify/',
   }),
 
+  // Reference figures shown until liveSpeedEnabled. Measured 2026-12-17 (UTC)
+  // against https://api.malibu.tech/v1/chat/completions, model
+  // deepseek-v4.1-flash-1214: 40 sequential streamed requests, max_tokens 400,
+  // 40/40 OK. TTFT is when the first streamed chunk reached the client; tok/s
+  // counts tokens after the first chunk over first-to-last chunk time.
   telemetryFallback: Object.freeze({
-    medianTokPerSec: 108,
-    p50TtftMs: 240,
-    p95TtftMs: 520,
+    medianTokPerSec: 241,
+    p50TtftMs: 2284,
+    p95TtftMs: 3551,
     windowHours: 24,
     live: false,
   }),

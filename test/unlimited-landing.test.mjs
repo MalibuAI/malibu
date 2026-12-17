@@ -52,13 +52,17 @@ test('speed strip is labelled as model-wide, not a subscriber experience', () =>
   assert.doesNotMatch(html, /Unlimited Plan speed|Live Speed ·/i);
   const js = read('src/unlimited.js');
   assert.match(js, /Excludes slot waits and slow-lane pacing/);
-  assert.match(js, /Reference figures, not live measurements/);
+  assert.match(js, /Reference, not live: DeepSeek V4\.1 Flash 1214 measured on api\.malibu\.tech/);
   assert.doesNotMatch(js, /production telemetry/);
 });
 
 test('landing names the model sold today until model1214Live', () => {
   const html = read('unlimited/index.html');
-  assert.doesNotMatch(html, /1214/, 'static HTML names the model sold today');
+  // Only the speed strip's measurement note names 1214 (the model it measured);
+  // everything else names the model sold today.
+  const rest = html.replace(/<span id="unl-speed-status"[^>]*>[^<]*<\/span>/, '');
+  assert.notEqual(rest, html, 'speed measurement note present');
+  assert.doesNotMatch(rest, /1214/, 'static HTML names the model sold today');
   assert.match(html, /<span data-model-live hidden> live<\/span>/);
   assert.match(html, /class="unl-pill-dot" aria-hidden="true" data-model-live hidden/);
   assert.match(html, /href="\/models\/deepseek-v4\.1-flash\/" data-model-href/);
@@ -302,4 +306,15 @@ test('copy helpers return the right text for every flag combination', async () =
 
 test('no unverified model count on the page', () => {
   assert.doesNotMatch(read('unlimited/index.html'), /100\+/);
+});
+
+test('reference speed figures match the measured config fallback', async () => {
+  const html = read('unlimited/index.html');
+  const { UNLIMITED_FUNNEL_CONFIG: C } = await import('../src/unlimited-config.mjs');
+  const f = C.telemetryFallback;
+  assert.equal(f.live, false);
+  assert.ok(html.includes(`>${f.medianTokPerSec} tok/s<`));
+  assert.ok(html.includes(`>${f.p50TtftMs} ms<`));
+  assert.ok(html.includes(`>${f.p95TtftMs} ms<`));
+  assert.match(html, /measured on api\.malibu\.tech, 40 streamed requests, 17 Dec 2026/);
 });

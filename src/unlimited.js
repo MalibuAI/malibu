@@ -65,7 +65,7 @@ function initLiveSpeed() {
         // per request. It does not include slot waits or slow-lane pacing, so it
         // must not be presented as what a subscriber sees end to end.
         ? `Live, model-wide, last ${metrics.windowHours}h. Excludes slot waits and slow-lane pacing.`
-        : 'Reference figures, not live measurements';
+        : 'Reference, not live: DeepSeek V4.1 Flash 1214 measured on api.malibu.tech, 40 streamed requests, 17 Dec 2026';
     }
   });
 }
