@@ -193,7 +193,7 @@ test('compileSeoPages renders all 8 HTML + .md twins, live tables, JSON-LD, and 
     assert.match(hubHtml, /"@type": "BreadcrumbList"/);
 
     const hubMd = readFileSync(join(distDir, 'uncensored', 'index.md'), 'utf8');
-    assert.match(hubMd, /\| DeepSeek V4\.1 Flash Uncensored \|/);
+    assert.match(hubMd, /\| DeepSeek V4\.1 Flash 1214 Uncensored \(Fast\) \|/);
     assert.doesNotMatch(hubMd, /<!--live:uncensored-table-->|venice/i);
 
     assert.ok(existsSync(join(distDir, 'uncensored', 'what-is-uncensored-ai', 'index.html')));

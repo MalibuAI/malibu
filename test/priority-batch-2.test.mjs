@@ -188,7 +188,7 @@ test('public /models/ handles missing live /v1/models gracefully and escapes XSS
   const teeFlaggedCatalog = buildPricingCatalog({
     routability: { models: [] },
     routerStats: {
-      models: [{ id: 'deepseek/deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored', tee: true }],
+      models: [{ id: 'deepseek/deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash 1214 Uncensored (Fast)', tee: true }],
     },
     rateCard: SAMPLE_RATE_CARD,
     liveModels: SAMPLE_LIVE_MODELS,

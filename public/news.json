@@ -96,12 +96,12 @@
     {
       "id": "uncensored-tee-models-2026-12-09",
       "date": "2026-12-09",
-      "title": "DeepSeek V4.1 Flash Uncensored & Qwen4-35B Uncensored on Intel TDX & NVIDIA TEEs",
+      "title": "DeepSeek V4.1 Flash 1214 Uncensored (Fast) & Qwen4-35B Uncensored on Intel TDX & NVIDIA TEEs",
       "summary": "Hardware-attested Intel TDX and NVIDIA Confidential Compute routing with zero-data-retention guarantees across uncensored open weights.",
       "badge": "MODEL",
       "cta_label": "Browse Models",
       "cta_url": "/models/",
-      "banner_text": "DeepSeek V4.1 Flash Uncensored & Qwen4-35B Uncensored on Intel TDX & NVIDIA TEEs",
+      "banner_text": "DeepSeek V4.1 Flash 1214 Uncensored (Fast) & Qwen4-35B Uncensored on Intel TDX & NVIDIA TEEs",
       "pinned_banner": false,
       "surfaces": ["web_banner", "console", "macos_app"]
     },

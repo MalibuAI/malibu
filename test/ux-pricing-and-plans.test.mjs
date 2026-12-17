@@ -293,7 +293,7 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
         { id: 'zai-org/glm-5.3', name: 'GLM 5.3', uncensored: false, tee: false, modality: 'text' },
         { id: 'moonshotai/kimi-k3', name: 'Kimi K3', uncensored: false, tee: false, modality: 'text' },
         { id: 'deepseek/deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek V4.1 Flash Uncensored TEE', uncensored: true, tee: true, modality: 'text' },
-        { id: 'deepseek/deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored', uncensored: true, tee: false, modality: 'text' },
+        { id: 'deepseek/deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash 1214 Uncensored (Fast)', uncensored: true, tee: false, modality: 'text' },
         { id: 'deepseek/deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', uncensored: false, tee: false, modality: 'text' },
         { id: 'google/gemini-4-neon', name: 'Gemini 4 Neon', uncensored: false, tee: false, modality: 'text' },
         { id: 'anthropic/claude-sonnet-5.5', name: 'Claude Sonnet 5.5', uncensored: false, tee: false, modality: 'text' },

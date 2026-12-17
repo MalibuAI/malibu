@@ -545,7 +545,7 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
   assert.ok(hubHtml.includes(`<li>${pricing.starterBenefit}</li>`));
   assert.ok(hubHtml.includes(`<li>${pricing.builderBenefit}</li>`));
   assert.equal(pricing.starterBenefit, `${tier('starter').rateTierLabel}s on the ${WHOLESALE_MODELS.length} covered models for 30 days`);
-  assert.ok(hubSource.includes(`down to ${pricing.flagshipIn} input and ${pricing.flagshipOut} output per 1M on DeepSeek V4.1 Flash Uncensored`));
+  assert.ok(hubSource.includes(`down to ${pricing.flagshipIn} input and ${pricing.flagshipOut} output per 1M on DeepSeek V4.1 Flash 1214 Uncensored (Fast)`));
 
   // Sub-guides preserve article layout
   const subHtml = renderSeoPageHtml({
@@ -656,7 +656,7 @@ test('hub model links fall back to /models/ when the model is not in the catalog
 });
 
 test('spotlight Console deep link uses the catalog entry id, matching the live table', () => {
-  const catalog = [{ id: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored', kind: 'uncensored', source: 'router', status: 'live' }];
+  const catalog = [{ id: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash 1214 Uncensored (Fast)', kind: 'uncensored', source: 'router', status: 'live' }];
   const href = hubConsoleChatHref(catalog, 'deepseek-v4.1-flash-uncensored');
   assert.equal(href, '/console/?model=deepseek-v4.1-flash-uncensored');
   assert.ok(renderHubModelsTableHtml(catalog).includes(`href="${href}"`));
