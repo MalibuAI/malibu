@@ -972,7 +972,8 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         highlightCancel: unlState.highlightCancel,
         features: unlFeatures,
       });
-      scrollUnlimitedIntoView(unlState.highlightCancel ? '[data-unl-cancel]' : '');
+      // Never focus Cancel: a stray Enter or Space must not cancel renewal.
+      if (unlState.highlightCancel) scrollUnlimitedIntoView('');
       return true;
     }
     const u = parseUnlimitedPlanSummary(planData, lastPlanCatalog);

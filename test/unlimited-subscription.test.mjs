@@ -307,6 +307,7 @@ test('balance.js calls the subscription endpoints only behind cardSubscriptionEn
     const outside = src.replace(handler, '');
     assert.equal(outside.includes(fn), false, `${fn} must only be called inside handleUnlimitedClick`);
   }
+  assert.doesNotMatch(src, /scrollUnlimitedIntoView\(['"]\[data-unl-cancel\]/, 'the cancel link must not focus the Cancel button');
   assert.match(src, /function paintUnlimitedSubscriptionCard\(planData, wrap\) \{\n\s+if \(!unlFeatures\.cardSubscriptionEnabled\) return false;/);
 
   const api = read('console/api.js');
