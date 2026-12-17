@@ -7,6 +7,7 @@
 // balance activation exactly as it was.
 
 import { UNLIMITED_FUNNEL_CONFIG, unlimitedStandardModel } from '../../src/unlimited-config.mjs';
+import { UNLIMITED_PLAN } from '../../src/plans-data.mjs';
 
 const PRICING = UNLIMITED_FUNNEL_CONFIG.pricing;
 
@@ -290,7 +291,7 @@ export function renderUnlimitedOfferHtml(state = {}) {
   const altLinks = [];
   if (kind === 'trial') altLinks.push(`<button type="button" class="unl-link-btn" data-unl-kind="monthly">Skip the trial and start at ${money(PRICING.monthlyUsd)}/mo</button>`);
   if (kind !== 'trial' && f.trialEnabled && state.trialEligible !== false) altLinks.push(`<button type="button" class="unl-link-btn" data-unl-kind="trial">Try a day for ${money(PRICING.trialUsd)} first</button>`);
-  if (f.cryptoPayEnabled) altLinks.push(`<button type="button" class="unl-link-btn" data-pass-subscribe="unlimited">Pay ${money(PRICING.monthlyUsd)} for 30 days from Base USDC / Tron USDT balance (no auto-renew)</button>`);
+  if (f.cryptoPayEnabled) altLinks.push(`<button type="button" class="unl-link-btn" data-pass-subscribe="${esc(UNLIMITED_PLAN.id)}">Pay ${money(PRICING.monthlyUsd)} for 30 days from Base USDC / Tron USDT balance (no auto-renew)</button>`);
 
   return `<div class="pass-unlimited-card unl-offer ${state.highlighted ? 'is-requested' : ''}" data-unl-offer>
       <div class="pass-unlimited-top">

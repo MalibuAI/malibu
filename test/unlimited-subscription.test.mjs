@@ -231,7 +231,9 @@ test('offer card shows terms, the right CTA, and the balance option', () => {
   assert.match(html, /Start \$1 trial/);
   assert.match(html, /Dec 18, 2026, 10:00 UTC/);
   assert.match(html, /Skip the trial/);
-  assert.match(html, /data-pass-subscribe="unlimited"/);
+  // The pay-from-balance button carries the plan id the existing Plans & Billing handler reads.
+  assert.equal(UNLIMITED_PLAN.id, 'unlimited');
+  assert.ok(html.includes(`data-pass-subscribe="${UNLIMITED_PLAN.id}"`));
   assert.doesNotMatch(html, /data-unl-seat-step/, 'trial is 1 seat, no stepper');
 
   const monthly = renderUnlimitedOfferHtml({ kind: 'monthly', seats: 2, features: { ...ALL_ON, annualEnabled: false } });
