@@ -12,10 +12,19 @@ Vercel AI Gateway Private Inference lets your Vercel team invoke custom OpenAI-c
 
 ### 1. Register Malibu as a private provider
 
-Pass your `mp_*` key from [Console API Keys](https://malibu.tech/console/keys/) over stdin (`--api-key -`) so the secret does not stay in shell history (add `--zdr` if you are routing TEE / zero-data-retention models):
+Pass your `mp_*` key from [Console API Keys](https://malibu.tech/console/keys/) over stdin (`--api-key -`) so the secret does not stay in shell history:
 
 ```bash theme={null}
 printf '%s' "$MALIBU_API_KEY" | vercel ai-gateway private-inference providers create malibu \
+  --base-url https://api.malibu.tech/v1 \
+  --connection-type openai \
+  --api-key -
+```
+
+If you want to mark a provider as zero data retention (`--zdr`), create a dedicated provider slug (such as `malibu-tee`) and register only TEE / Confined ZDR models under it. Do not set `--zdr` on a shared provider that also routes non-TEE models:
+
+```bash theme={null}
+printf '%s' "$MALIBU_API_KEY" | vercel ai-gateway private-inference providers create malibu-tee \
   --base-url https://api.malibu.tech/v1 \
   --connection-type openai \
   --zdr \
@@ -24,7 +33,7 @@ printf '%s' "$MALIBU_API_KEY" | vercel ai-gateway private-inference providers cr
 
 ### 2. Register Malibu models
 
-Map the Malibu model IDs you want to expose in your Vercel team gateway:
+Map the Malibu model IDs you want to expose in your Vercel team gateway, binding `-tee` models to `malibu-tee` if you created a separate ZDR provider:
 
 ```bash theme={null}
 vercel ai-gateway private-inference models create malibu-deepseek-v4.1-flash \
@@ -35,20 +44,24 @@ vercel ai-gateway private-inference models create malibu-deepseek-uncensored \
   --provider malibu \
   --api-model deepseek-v4.1-flash-uncensored
 
-vercel ai-gateway private-inference models create malibu-deepseek-tee \
-  --provider malibu \
-  --api-model deepseek-v4.1-flash-uncensored-tee
-
 vercel ai-gateway private-inference models create malibu-glm-uncensored \
   --provider malibu \
   --api-model glm-5.3-flash-uncensored
+
+vercel ai-gateway private-inference models create malibu-deepseek-tee \
+  --provider malibu-tee \
+  --api-model deepseek-v4.1-flash-uncensored-tee
 ```
 
 Check `GET https://api.malibu.tech/v1/models` or [malibu.tech/models](https://malibu.tech/models/) for all live canonical model IDs.
 
 ### 3. Call models through the gateway
 
-Invoke any registered model using its `private/` prefix in the AI SDK:
+Install `ai` (v5 or newer, which uses Vercel AI Gateway as the default string-model provider) and invoke any registered model using its `private/` prefix:
+
+```bash theme={null}
+npm install ai
+```
 
 ```ts theme={null}
 import { generateText } from 'ai';
@@ -120,5 +133,5 @@ for await (const delta of stream.textStream) {
 ## Plans, quotas, and confidential TEE routes
 
 - **Free quota & PAYG:** Eligible accounts include daily free pool tokens on community pool routes such as `glm-5.3-flash-uncensored`; see [Get an API key](/getting-started/api-key) for eligibility details and [the live rate card](https://api.malibu.tech/v1/rate-card) for per-token rates.
-- **Malibu Plans:** Compare **Starter Plan**, **Builder Plan**, **Pro Plan**, **Max Plan**, and the **Unlimited Plan** on [malibu.tech/plans](https://malibu.tech/plans/) and [Metering & Billing](/network/metering-and-billing).
+- **Malibu Plans:** Compare **Starter Plan**, **Builder Plan**, **Pro Plan**, and **Max Plan** (plus current flat-rate options) on [malibu.tech/plans](https://malibu.tech/plans/) and [Metering & Billing](/network/metering-and-billing).
 - **Confidential TEE verification:** `deepseek-v4.1-flash-uncensored-tee` routes to Intel TDX enclaves with RAM-only ZDR. Inspect live DCAP quotes and `zdr_ramonly` binary proofs at [malibu.tech/verify](https://malibu.tech/verify/) and [Confined ZDR & EHBP](/network/confined-zdr).
