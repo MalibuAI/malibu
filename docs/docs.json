@@ -107,7 +107,8 @@
           "integrations/open-webui",
           "integrations/librechat",
           "integrations/lobechat",
-          "integrations/chatbox"
+          "integrations/chatbox",
+          "integrations/vercel-ai-gateway"
         ]
       },
       {

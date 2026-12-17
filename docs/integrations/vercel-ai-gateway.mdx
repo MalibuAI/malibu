@@ -1,0 +1,137 @@
+---
+title: Using Malibu with Vercel AI Gateway & AI SDK
+description: Connect api.malibu.tech/v1 to Vercel AI Gateway Private Inference or use Vercel AI SDK (@ai-sdk/openai-compatible or @malibu-ai/ai-sdk-provider) in Next.js and Node.js apps.
+icon: server
+---
+
+Connect Malibu (`https://api.malibu.tech/v1`) to Vercel projects in two ways without waiting for marketplace approval: register Malibu as a team-scoped provider in **Vercel AI Gateway Private Inference**, or call Malibu directly from the **Vercel AI SDK**.
+
+## Option 1: Vercel AI Gateway Private Inference
+
+Vercel AI Gateway Private Inference lets your Vercel team invoke custom OpenAI-compatible endpoints under `private/<model-slug>` with unified AI Gateway logs, team-scoped keys, and fallbacks. Verified with Vercel CLI `69.4.0` (`vercel ai-gateway private-inference --help`).
+
+### 1. Register Malibu as a private provider
+
+Pass your `mp_*` key from [Console API Keys](https://malibu.tech/console/keys/) over stdin (`--api-key -`) so the secret does not stay in shell history:
+
+```bash theme={null}
+printf '%s' "$MALIBU_API_KEY" | vercel ai-gateway private-inference providers create malibu \
+  --base-url https://api.malibu.tech/v1 \
+  --connection-type openai \
+  --api-key -
+```
+
+If you want to mark a provider as zero data retention (`--zdr`), create a dedicated provider slug (such as `malibu-tee`) and register only TEE / Confined ZDR models under it. Do not set `--zdr` on a shared provider that also routes non-TEE models:
+
+```bash theme={null}
+printf '%s' "$MALIBU_API_KEY" | vercel ai-gateway private-inference providers create malibu-tee \
+  --base-url https://api.malibu.tech/v1 \
+  --connection-type openai \
+  --zdr \
+  --api-key -
+```
+
+### 2. Register Malibu models
+
+Map the Malibu model IDs you want to expose in your Vercel team gateway, binding `-tee` models to `malibu-tee` if you created a separate ZDR provider:
+
+```bash theme={null}
+vercel ai-gateway private-inference models create malibu-deepseek-v4.1-flash \
+  --provider malibu \
+  --api-model deepseek-v4.1-flash
+
+vercel ai-gateway private-inference models create malibu-deepseek-uncensored \
+  --provider malibu \
+  --api-model deepseek-v4.1-flash-uncensored
+
+vercel ai-gateway private-inference models create malibu-glm-uncensored \
+  --provider malibu \
+  --api-model glm-5.3-flash-uncensored
+
+vercel ai-gateway private-inference models create malibu-deepseek-tee \
+  --provider malibu-tee \
+  --api-model deepseek-v4.1-flash-uncensored-tee
+```
+
+Check `GET https://api.malibu.tech/v1/models` or [malibu.tech/models](https://malibu.tech/models/) for all live canonical model IDs.
+
+### 3. Call models through the gateway
+
+Install `ai` (v5 or newer, which uses Vercel AI Gateway as the default string-model provider) and invoke any registered model using its `private/` prefix:
+
+```bash theme={null}
+npm install ai
+```
+
+```ts theme={null}
+import { generateText } from 'ai';
+
+const { text } = await generateText({
+  model: 'private/malibu-deepseek-tee',
+  prompt: 'Explain RFC 9458 Oblivious HTTP in two sentences.',
+});
+
+console.log(text);
+```
+
+Vercel deployments authenticate with AI Gateway automatically via OIDC; for local development or non-Vercel hosts, set `AI_GATEWAY_API_KEY` in your environment. Private models stay scoped to your Vercel team and share AI Gateway observability and fallback configuration with public catalog models.
+
+## Option 2: Direct Vercel AI SDK Usage
+
+You can connect with Vercel's first-party `@ai-sdk/openai-compatible` adapter or with Malibu's published `@malibu-ai/ai-sdk-provider` wrapper ([malibu-integrations/ai-sdk-provider](https://github.com/malibu-integrations/ai-sdk-provider)).
+
+### Using `@ai-sdk/openai-compatible`
+
+```bash theme={null}
+npm install @ai-sdk/openai-compatible ai
+export MALIBU_API_KEY="mp_your_api_key_here"
+```
+
+```ts theme={null}
+import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
+import { generateText } from 'ai';
+
+const malibu = createOpenAICompatible({
+  name: 'malibu',
+  baseURL: 'https://api.malibu.tech/v1',
+  apiKey: process.env.MALIBU_API_KEY,
+});
+
+const { text } = await generateText({
+  model: malibu('deepseek-v4.1-flash-uncensored-tee'),
+  prompt: 'Summarize zero-data-retention enclave guarantees.',
+});
+```
+
+### Using `@malibu-ai/ai-sdk-provider`
+
+If you prefer preconfigured defaults (`baseURL`, `MALIBU_API_KEY` env lookup, and TypeScript model ID autocomplete), install `@malibu-ai/ai-sdk-provider`:
+
+```bash theme={null}
+npm install @malibu-ai/ai-sdk-provider ai
+```
+
+```ts theme={null}
+import { streamText } from 'ai';
+import { createMalibu } from '@malibu-ai/ai-sdk-provider';
+
+const malibu = createMalibu({
+  apiKey: process.env.MALIBU_API_KEY,
+  baseURL: 'https://api.malibu.tech/v1',
+});
+
+const stream = streamText({
+  model: malibu('deepseek-v4.1-flash'),
+  prompt: 'Write a TypeScript helper to retry HTTP 503 with jitter.',
+});
+
+for await (const delta of stream.textStream) {
+  process.stdout.write(delta);
+}
+```
+
+## Plans, quotas, and confidential TEE routes
+
+- **Billing & quotas:** See [Get an API key](/getting-started/api-key) for current free-tier eligibility and [the live rate card](https://api.malibu.tech/v1/rate-card) for per-token rates.
+- **Malibu Plans:** Compare **Starter Plan**, **Builder Plan**, **Pro Plan**, and **Max Plan** on [malibu.tech/plans](https://malibu.tech/plans/) and [Metering & Billing](/network/metering-and-billing).
+- **Confidential TEE verification:** Inspect live Intel TDX DCAP quotes, confinement hash, and `binary_zdr_proof_sha256` attestation (`GET https://api.malibu.tech/v1/ehbp/attestation`) at [malibu.tech/verify](https://malibu.tech/verify/), and see [Confined ZDR & EHBP](/network/confined-zdr) for the exact enclave boundary and scope.
