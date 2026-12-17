@@ -64,7 +64,7 @@ Private models stay scoped to your Vercel team and share AI Gateway observabilit
 
 ## Option 2: Direct Vercel AI SDK Usage
 
-You can connect with Vercel's first-party `@ai-sdk/openai-compatible` adapter or with the community-maintained `@malibu-ai/ai-sdk-provider` wrapper ([malibu-integrations/ai-sdk-provider](https://github.com/malibu-integrations/ai-sdk-provider)).
+You can connect with Vercel's first-party `@ai-sdk/openai-compatible` adapter or with Malibu's published `@malibu-ai/ai-sdk-provider` wrapper ([malibu-integrations/ai-sdk-provider](https://github.com/malibu-integrations/ai-sdk-provider)).
 
 ### Using `@ai-sdk/openai-compatible`
 
@@ -99,9 +99,9 @@ npm install @malibu-ai/ai-sdk-provider ai
 
 ```ts theme={null}
 import { streamText } from 'ai';
-import { createMalibu, malibu } from '@malibu-ai/ai-sdk-provider';
+import { createMalibu } from '@malibu-ai/ai-sdk-provider';
 
-const customMalibu = createMalibu({
+const malibu = createMalibu({
   apiKey: process.env.MALIBU_API_KEY,
   baseURL: 'https://api.malibu.tech/v1',
 });
