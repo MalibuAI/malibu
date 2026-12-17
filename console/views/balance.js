@@ -623,6 +623,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     scrolled: false,
     checkoutKey: '',
     seatsKey: '',
+    // Set when the buyer picks pay-from-balance, so the pending-plan flow
+    // (deposit shortfall, then confirm) runs even with card checkout on.
+    balanceIntent: false,
   };
   let unlReturnTimers = [];
   let lastBalance = null;
@@ -1537,6 +1540,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         const unlCardFlow = reqTier?.id === 'unlimited'
           && unlFeatures.cardSubscriptionEnabled
           && unlParams.payment !== 'crypto'
+          && !unlState.balanceIntent
           && !parseUnlimitedPlanSummary(planRes.value, lastPlanCatalog).active;
         if (unlCardFlow) {
           // The offer card (paintUnlimitedSubscriptionCard) shows the terms
@@ -2120,6 +2124,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       const tierId = subBtn.dataset.passSubscribe;
       const tierObj = resolveTierObj(tierId);
       if (!tierObj) return;
+      if (tierId === UNLIMITED_PLAN.id) unlState.balanceIntent = true;
       if (pendingConfirmTierId !== tierId || !pendingIdempotencyKey) {
         pendingIdempotencyKey = nextIdempotencyKey();
       }

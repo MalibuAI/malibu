@@ -515,3 +515,12 @@ test('a page restored from the back-forward cache after checkout is not left bus
   assert.match(balance, /window\.addEventListener\('pageshow', onPageShow\);/);
   assert.match(balance, /closed = true;\s*window\.removeEventListener\('pageshow', onPageShow\);/);
 });
+
+test('pay-from-balance keeps the deposit-then-confirm flow when card checkout is on', () => {
+  const balance = read('console/views/balance.js');
+  const guard = balance.slice(balance.indexOf('const unlCardFlow ='), balance.indexOf('if (unlCardFlow) {'));
+  assert.match(guard, /&& !unlState\.balanceIntent/);
+  const start = balance.indexOf("const subBtn = e.target.closest('[data-pass-subscribe]');");
+  const click = balance.slice(start, balance.indexOf('computeShortfallUsd(tierObj.priceUsd', start));
+  assert.match(click, /if \(tierId === UNLIMITED_PLAN\.id\) unlState\.balanceIntent = true;/);
+});
