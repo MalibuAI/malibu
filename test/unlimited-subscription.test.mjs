@@ -97,11 +97,13 @@ test('seat price has one source', () => {
 
 });
 
-test('vercel.json proxies /v1/speed to the API', () => {
+test('speed telemetry goes through the /api/mp proxy to the API', async () => {
+  const { UNLIMITED_FUNNEL_CONFIG } = await import('../src/unlimited-config.mjs');
   const cfg = JSON.parse(read('vercel.json'));
-  const rule = cfg.rewrites.find((r) => r.source === '/v1/speed');
-  assert.ok(rule);
-  assert.equal(rule.destination, 'https://api.malibu.tech/v1/speed');
+  const proxy = cfg.rewrites.find((r) => r.source === '/api/mp/:path*');
+  assert.equal(proxy.destination, 'https://api.malibu.tech/:path*');
+  assert.equal(UNLIMITED_FUNNEL_CONFIG.endpoints.speedTelemetry, '/api/mp/v1/speed');
+  assert.equal(cfg.rewrites.some((r) => r.source === '/v1/speed'), false);
 });
 
 test('sign-in keeps the Unlimited funnel params and drops malformed values', () => {
@@ -383,7 +385,8 @@ test('signed-out copy follows card subscriptions when they are on', async () => 
 test('model1214Live picks the 1214 model', async () => {
   const { UNLIMITED_FUNNEL_CONFIG, unlimitedStandardModel, resolveUnlimitedFeatures } = await import('../src/unlimited-config.mjs');
   assert.equal(UNLIMITED_FUNNEL_CONFIG.features.model1214Live, false);
-  assert.deepEqual({ ...unlimitedStandardModel(resolveUnlimitedFeatures()) }, { id: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', href: '/models/deepseek-v4.1-flash/' });
+  const { id, name, href } = unlimitedStandardModel(resolveUnlimitedFeatures());
+  assert.deepEqual({ id, name, href }, { id: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', href: '/models/deepseek-v4.1-flash/' });
   assert.equal(unlimitedStandardModel({ model1214Live: true }).id, 'deepseek-v4.1-flash-1214');
 
 });

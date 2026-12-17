@@ -7,7 +7,12 @@
  * changing page layout or component structure.
  */
 
-import { UNLIMITED_SEAT_PRICE_USD } from './plans-data.mjs';
+import {
+  UNLIMITED_SEAT_PRICE_USD,
+  UNLIMITED_MODEL_1214_LIVE,
+  UNLIMITED_MODEL_CHOICES,
+  unlimitedPlanModel,
+} from './plans-data.mjs';
 
 export const UNLIMITED_FUNNEL_CONFIG = Object.freeze({
   brand: Object.freeze({
@@ -40,11 +45,11 @@ export const UNLIMITED_FUNNEL_CONFIG = Object.freeze({
 
   models: Object.freeze({
     // The model Unlimited covers once model1214Live is on.
-    standardId: 'deepseek-v4.1-flash-1214',
-    standardName: 'DeepSeek V4.1 Flash 1214',
-    // The model Unlimited covers today (see UNLIMITED_PLAN in plans-data.mjs).
-    currentId: 'deepseek-v4.1-flash',
-    currentName: 'DeepSeek V4.1 Flash',
+    standardId: UNLIMITED_MODEL_CHOICES.live1214.id,
+    standardName: UNLIMITED_MODEL_CHOICES.live1214.name,
+    // The model Unlimited covers while model1214Live is off.
+    currentId: UNLIMITED_MODEL_CHOICES.current.id,
+    currentName: UNLIMITED_MODEL_CHOICES.current.name,
     proPrimaryId: 'kimi-k3.1-pro',
     proPrimaryName: 'Kimi K3.1 Pro',
     proAdaptiveId: 'adaptive',
@@ -66,9 +71,11 @@ export const UNLIMITED_FUNNEL_CONFIG = Object.freeze({
     cryptoPayEnabled: true,
     // Wave 1. Public GET /v1/speed telemetry.
     liveSpeedEnabled: false,
-    // Wave 1. Unlimited covers DeepSeek V4.1 Flash 1214. Off: the page and
-    // Console name the model sold today, and nothing says "live".
-    model1214Live: false,
+    // Wave 1. Unlimited covers DeepSeek V4.1 Flash 1214. Set in
+    // plans-data.mjs (UNLIMITED_MODEL_1214_LIVE) so the plan model, excluded
+    // variants and overage rates switch with it. Off: the page and Console
+    // name the model sold today, and nothing says "live".
+    model1214Live: UNLIMITED_MODEL_1214_LIVE,
     // Wave 2.
     proTierEnabled: false,
     wildcardAliasingEnabled: false,
@@ -82,7 +89,9 @@ export const UNLIMITED_FUNNEL_CONFIG = Object.freeze({
     anthropicBase: 'https://api.malibu.tech',
     responsesBase: 'https://api.malibu.tech/v1',
     mcpAccount: 'https://api.malibu.tech/mcp/account',
-    speedTelemetry: '/v1/speed',
+    // Through the site's /api/mp/* proxy to the API (vercel.json on main;
+    // the Console uses the same proxy), so it is same-origin under the CSP.
+    speedTelemetry: '/api/mp/v1/speed',
     checkoutTrial: '/console/balance/?plan=unlimited&mode=trial',
     checkoutMonthly: '/console/balance/?plan=unlimited&billing=monthly',
     checkoutAnnual: '/console/balance/?plan=unlimited&billing=annual',
@@ -167,12 +176,16 @@ export function resolveUnlimitedFeatures({ hostname = '', search = '' } = {}) {
   return Object.freeze(out);
 }
 
-/** The model Unlimited covers under these flags: { id, name, href }. */
+/** The model Unlimited covers under these flags: { id, name, href, payg }. */
 export function unlimitedStandardModel(features = currentUnlimitedFeatures()) {
-  const { models } = UNLIMITED_FUNNEL_CONFIG;
-  const id = features?.model1214Live ? models.standardId : models.currentId;
-  const name = features?.model1214Live ? models.standardName : models.currentName;
-  return Object.freeze({ id, name, href: `/models/${id}/` });
+  const { id, name, payg } = unlimitedPlanModel(Boolean(features?.model1214Live));
+  return Object.freeze({ id, name, href: `/models/${id}/`, payg });
+}
+
+/** Overage text for the fair-use FAQ, e.g. "$0.042 / $0.175 per 1M". */
+export function unlimitedOverageRateText(features = currentUnlimitedFeatures()) {
+  const { payg } = unlimitedStandardModel(features);
+  return `$${payg.in.toFixed(3)} / $${payg.out.toFixed(3)} per 1M`;
 }
 
 /** Flags for the current page (browser) or the shipped flags (Node). */

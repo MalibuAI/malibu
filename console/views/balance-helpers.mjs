@@ -1,5 +1,5 @@
 // Pure helpers for Base USDC deposits, ABI encoding, and withdrawal calculations (#2709).
-import { UNLIMITED_PLAN, WHOLESALE_MODELS, WHOLESALE_TIERS } from '../../src/plans-data.mjs';
+import { UNLIMITED_PLAN, WHOLESALE_MODELS, WHOLESALE_TIERS, unlimitedPlanModel } from '../../src/plans-data.mjs';
 import { OFFICIAL_MODEL_BENCHMARKS, formatBenchmarkUsd } from '../../src/pricing-benchmarks.mjs';
 
 export const BASE_CHAIN_ID = 8453;
@@ -492,8 +492,9 @@ export function renderUnlimitedSpecsGridHtml({
   codingRange = UNLIMITED_PLAN.codingTokensRange || '1.7B to 2.5B+',
 } = {}) {
   const safeModel = String(model || UNLIMITED_PLAN.model).replace(/^deepseek\//i, '') || UNLIMITED_PLAN.model;
+  const planModel = unlimitedPlanModel();
   const flashModel = WHOLESALE_MODELS.find((m) => m.id === safeModel || m.apiId === safeModel)
-    || WHOLESALE_MODELS.find((m) => m.id === UNLIMITED_PLAN.model);
+    || (safeModel === planModel.id ? planModel : WHOLESALE_MODELS.find((m) => m.id === UNLIMITED_PLAN.model));
   const modelName = flashModel?.name || (safeModel === UNLIMITED_PLAN.model ? UNLIMITED_PLAN.modelName : safeModel);
   const paygRateSuffix = (flashModel?.payg?.in != null && flashModel?.payg?.out != null)
     ? ` ($${flashModel.payg.in.toFixed(3)}/$${flashModel.payg.out.toFixed(3)})`
