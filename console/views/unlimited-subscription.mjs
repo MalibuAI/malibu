@@ -463,3 +463,32 @@ export function renderUnlimitedSignedOutCardHtml() {
       </div>
     </div>`;
 }
+
+/**
+ * Which Unlimited card Plans & Billing paints for a signed-in buyer:
+ * 'legacy' (today's 30-day card, unchanged), 'subscription' or 'offer'.
+ * With cardSubscriptionEnabled off it is always 'legacy'.
+ */
+export function unlimitedCardMode({ features = {}, sub = {}, legacyActive = false, params = {}, chosenKind = '' } = {}) {
+  if (!features.cardSubscriptionEnabled) return 'legacy';
+  if (sub.hasSubscription) return 'subscription';
+  if (legacyActive) return 'legacy';
+  if (params.payment === 'crypto' && !chosenKind) return 'legacy';
+  return 'offer';
+}
+
+/**
+ * Options for renderSignedOutHtml. Empty while cardSubscriptionEnabled is
+ * off, so the signed-out page renders exactly as it does today.
+ */
+export function unlimitedSignedOutOptions(features = {}, search = '') {
+  if (!features.cardSubscriptionEnabled) return {};
+  const params = parseUnlimitedFunnelParams(search);
+  const intent = resolveUnlimitedCheckoutIntent(params, features, null);
+  return {
+    unlimitedCardHtml: renderUnlimitedSignedOutCardHtml(),
+    ...(intent.kind === 'crypto' ? {} : {
+      unlimitedPanelHtml: renderUnlimitedSignedOutPanelHtml({ kind: intent.kind, seats: intent.seats, note: intent.note }),
+    }),
+  };
+}

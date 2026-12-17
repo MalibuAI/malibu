@@ -58,8 +58,8 @@ import {
   parseUnlimitedFunnelParams,
   parseUnlimitedSubscription,
   renderUnlimitedOfferHtml,
-  renderUnlimitedSignedOutCardHtml,
-  renderUnlimitedSignedOutPanelHtml,
+  unlimitedCardMode,
+  unlimitedSignedOutOptions,
   renderUnlimitedSubscriptionHtml,
   resolveUnlimitedCheckoutIntent,
 } from './unlimited-subscription.mjs';
@@ -217,18 +217,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     if (urlPlanId) savePendingPlan(urlPlanId);
     // With card subscriptions on, signed-out copy describes the subscription
     // (renewal terms included) instead of the 30-day balance activation.
-    const signedOutFeatures = currentUnlimitedFeatures();
-    let signedOutOpts = {};
-    if (signedOutFeatures.cardSubscriptionEnabled) {
-      const params = parseUnlimitedFunnelParams(window.location.search);
-      const intent = resolveUnlimitedCheckoutIntent(params, signedOutFeatures, null);
-      signedOutOpts = {
-        unlimitedCardHtml: renderUnlimitedSignedOutCardHtml(),
-        ...(intent.kind === 'crypto' ? {} : {
-          unlimitedPanelHtml: renderUnlimitedSignedOutPanelHtml({ kind: intent.kind, seats: intent.seats, note: intent.note }),
-        }),
-      };
-    }
+    const signedOutOpts = unlimitedSignedOutOptions(currentUnlimitedFeatures(), window.location.search);
     root.innerHTML = renderSignedOutHtml(urlPlanId || peekPendingPlan(), undefined, signedOutOpts);
     const onSignedOutClick = (e) => {
       if (e.target.closest('[data-account]')) openAccount?.();
@@ -980,7 +969,12 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   function paintUnlimitedSubscriptionCard(planData, wrap) {
     if (!unlFeatures.cardSubscriptionEnabled) return false;
     const sub = parseUnlimitedSubscription(planData);
-    if (sub.hasSubscription) {
+    const u = parseUnlimitedPlanSummary(planData, lastPlanCatalog);
+    const mode = unlimitedCardMode({
+      features: unlFeatures, sub, legacyActive: u.active, params: unlParams, chosenKind: unlState.kind,
+    });
+    if (mode === 'legacy') return false;
+    if (mode === 'subscription') {
       if (unlState.pendingSeats === null) unlState.pendingSeats = sub.seats;
       wrap.innerHTML = renderUnlimitedSubscriptionHtml({
         sub,
@@ -993,9 +987,6 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       if (unlState.highlightCancel) scrollUnlimitedIntoView('');
       return true;
     }
-    const u = parseUnlimitedPlanSummary(planData, lastPlanCatalog);
-    if (u.active) return false;
-    if (unlParams.payment === 'crypto' && !unlState.kind) return false;
     const intent = resolveUnlimitedCheckoutIntent(unlParams, unlFeatures, sub);
     const kind = unlState.kind || (intent.kind === 'crypto' || intent.kind === 'legacy' ? 'monthly' : intent.kind);
     let unavailableReason = '';
@@ -1875,6 +1866,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         idempotencyKey: unlState.checkoutKey.split('|')[1],
       })
         .then((res) => {
+          if (closed) return;
           const url = res?.checkout_url || '';
           if (!isSafeStripeCheckoutUrl(url)) throw new Error('Checkout returned an unexpected link. Nothing was charged.');
           clearPendingPlan();
@@ -1898,6 +1890,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       sayPass(`Changing to ${seats} seat${seats === 1 ? '' : 's'}…`);
       updateUnlimitedSeats(seats, { idempotencyKey: unlState.seatsKey.split('|')[1] })
         .then(async (res) => {
+          if (closed) return;
           unlState.seatsKey = '';
           unlState.pendingSeats = null;
           unlState.busy = false;
@@ -1926,6 +1919,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       sayPass('Cancelling renewal…');
       cancelUnlimitedSubscription()
         .then(async (res) => {
+          if (closed) return;
           unlState.busy = false;
           unlState.highlightCancel = false;
           const endIso = String(res?.unlimited?.renewal_date_utc || res?.renewal_date_utc || '')
@@ -1950,6 +1944,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       sayPass('Opening the billing portal…');
       createUnlimitedPortalSession({ returnUrl: unlimitedReturnUrl(sanitizeConsoleReturnPath(UNLIMITED_RETURN_PATHS.portal)) })
         .then((res) => {
+          if (closed) return;
           const url = res?.portal_url || '';
           if (!isSafeStripePortalUrl(url)) throw new Error('The billing portal returned an unexpected link.');
           window.location.assign(url);

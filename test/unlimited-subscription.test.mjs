@@ -393,3 +393,62 @@ test('Stripe checkout URL guard is imported', () => {
   assert.match(read('console/views/balance-helpers.mjs'), /export function isSafeStripeCheckoutUrl\(/);
 
 });
+
+test('with cardSubscriptionEnabled off, Plans & Billing renders exactly as before', async () => {
+  const mod = await import('../console/views/unlimited-subscription.mjs');
+  const { renderSignedOutHtml } = await import('../console/views/balance-helpers.mjs');
+  const shipped = resolveUnlimitedFeatures({ hostname: 'malibu.tech', search: '?unl_flags=cardSubscriptionEnabled' });
+  assert.equal(shipped.cardSubscriptionEnabled, false);
+
+  // Signed out: no options, so the output equals the call without options.
+  for (const search of ['', '?plan=unlimited', '?plan=unlimited&mode=trial&billing=annual&seats=2', '?plan=unlimited&payment=crypto']) {
+    const opts = mod.unlimitedSignedOutOptions(shipped, search);
+    assert.deepEqual(opts, {});
+    for (const plan of ['', 'unlimited', 'starter']) {
+      assert.equal(renderSignedOutHtml(plan, undefined, opts), renderSignedOutHtml(plan), `${plan} ${search}`);
+    }
+  }
+
+  // Signed in: always the legacy 30-day card, even if /v1/plans/me reports a subscription.
+  const activeSub = parseUnlimitedSubscription({ unlimited: { active: true, subscription_status: 'active', subscription_seats: 1, agents: 1 } });
+  assert.equal(activeSub.hasSubscription, true);
+  for (const args of [
+    { sub: activeSub },
+    { sub: {}, legacyActive: false },
+    { sub: {}, params: { payment: 'card', billing: 'annual' } },
+  ]) {
+    assert.equal(mod.unlimitedCardMode({ features: shipped, ...args }), 'legacy');
+  }
+
+  // With the flag on, the same inputs pick the new cards.
+  const on = { ...shipped, cardSubscriptionEnabled: true };
+  assert.equal(mod.unlimitedCardMode({ features: on, sub: activeSub }), 'subscription');
+  assert.equal(mod.unlimitedCardMode({ features: on, sub: {}, legacyActive: true }), 'legacy');
+  assert.equal(mod.unlimitedCardMode({ features: on, sub: {}, params: { payment: 'crypto' } }), 'legacy');
+  assert.equal(mod.unlimitedCardMode({ features: on, sub: {} }), 'offer');
+  assert.ok(mod.unlimitedSignedOutOptions(on, '?plan=unlimited').unlimitedPanelHtml);
+
+  // balance.js uses these functions, and every success path checks for teardown.
+  const bal = read('console/views/balance.js');
+  assert.match(bal, /const mode = unlimitedCardMode\(\{/);
+  assert.match(bal, /const signedOutOpts = unlimitedSignedOutOptions\(currentUnlimitedFeatures\(\), window\.location\.search\);/);
+  const handler = bal.slice(bal.indexOf('function handleUnlimitedClick'), bal.indexOf('const onRootClick'));
+  const thens = handler.match(/\.then\((async )?\(res\) => \{\n\s+if \(closed\) return;/g) || [];
+  assert.equal(thens.length, 4, 'checkout, seats, cancel and portal success paths check closed');
+});
+
+test('checkout mode resolution is idempotent, so a CTA resolved once keeps its URL', () => {
+  const MODES = ['trial', 'monthly', 'annual', 'pro', 'crypto', 'balance', 'bogus'];
+  const KEYS = ['cardSubscriptionEnabled', 'trialEnabled', 'annualEnabled', 'cryptoPayEnabled', 'proTierEnabled'];
+  for (let bits = 0; bits < 1 << KEYS.length; bits += 1) {
+    const features = Object.fromEntries(KEYS.map((k, i) => [k, Boolean(bits & (1 << i))]));
+    for (const mode of MODES) {
+      const once = effectiveCheckoutMode(mode, features);
+      assert.equal(effectiveCheckoutMode(once, features), once, `${mode} with ${JSON.stringify(features)}`);
+      assert.equal(resolveCheckoutHref(once, { features }), resolveCheckoutHref(mode, { features }));
+    }
+  }
+  const cardOn = { cardSubscriptionEnabled: true, cryptoPayEnabled: false };
+  assert.equal(effectiveCheckoutMode('balance', cardOn), 'balance');
+  assert.equal(resolveCheckoutHref('crypto', { features: cardOn }), '/console/balance/?plan=unlimited');
+});
