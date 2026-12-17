@@ -1880,7 +1880,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         })
         .catch((err) => {
           if (closed) return;
-          unlState.checkoutKey = '';
+          // Same rule as seats: after a network error or 5xx the session may
+          // exist, so a retry reuses the key and the server deduplicates it.
+          if (err?.status && err.status < 500) unlState.checkoutKey = '';
           sayPass(formatUnlimitedSubscriptionError(err, 'Could not start checkout.'), true);
           setUnlimitedBusy(false);
         });

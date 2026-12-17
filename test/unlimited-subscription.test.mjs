@@ -472,3 +472,18 @@ test('seat stepper re-seeds when the server seat count changes, and a definite e
   const catchBlock = balance.slice(balance.indexOf("updateUnlimitedSeats(seats"), balance.indexOf("'Could not change seats.'"));
   assert.match(catchBlock, /if \(err\?\.status && err\.status < 500\) unlState\.seatsKey = '';/);
 });
+
+test('checkout and seat keys survive a network error or 5xx and are dropped after a 4xx', () => {
+  const balance = read('console/views/balance.js');
+  const checkout = balance.slice(balance.indexOf('idempotencyKey: unlState.checkoutKey'), balance.indexOf("'Could not start checkout.'"));
+  assert.match(checkout, /if \(err\?\.status && err\.status < 500\) unlState\.checkoutKey = '';/);
+  assert.doesNotMatch(checkout, /^\s*unlState\.checkoutKey = '';$/m);
+});
+
+test('the chat view reads only mode=agent, so the mode allowlist drops no chat value', () => {
+  const index = read('console/index.html');
+  const reads = index.match(/modeParam\b[^;\n]*/g) || [];
+  assert.ok(reads.length > 0);
+  for (const r of reads) assert.doesNotMatch(r, /=== '(?!agent')/, r);
+  assert.match(index, /setChatMode\(modeParam === 'agent' \? 'agent' : /);
+});
