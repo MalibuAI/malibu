@@ -34,7 +34,7 @@ Notice two distinct patterns directly from [Malibu Plans](/plans/):
 
 - **High-Output Generation, Fiction, Translation & Synthetic Data (`qwen-4-35b-uncensored` + Builder Plan):** When prompts are concise (under 2K tokens) and replies run 2K-8K tokens per turn, completion rate dominates your invoice. At `$0.280` out per 1M tokens uncapped for 30 days, a `$19` Builder Plan deposit buys tens of millions of generated words while leaving every dollar as permanent universal credit.
 - **High-Input Coding Context & Agentic Reasoning (`deepseek-v4.1-flash-uncensored`):** When coding agents pass 50K-200K input context tokens to produce compact diffs or JSON tool calls, input rate (`$0.128` on Builder Plan, `$0.03` cached read) dominates cost and DeepSeek V4.1's reasoning profile excels.
-- **Enclave-Attested Sensitive Jobs (`deepseek-v4.1-flash-uncensored-tee`):** Only DeepSeek V4.1 Flash 1214 Uncensored (Fast) currently provides a dedicated Intel TDX / TEE endpoint (`$0.45` in / `$1.79` out) verified publicly at [malibu.tech/verify](/verify/). Both models accept the same OpenAI SDK schema.
+- **Enclave-Attested Sensitive Jobs (`deepseek-v4.1-flash-uncensored-tee`):** Only DeepSeek V4.1 Flash Uncensored TEE currently provides a dedicated Intel TDX / TEE endpoint (`$0.45` in / `$1.79` out) verified publicly at [malibu.tech/verify](/verify/). Both models accept the same OpenAI SDK schema.
 
 ## Live Matrix Across All Active Uncensored Models
 
