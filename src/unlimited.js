@@ -229,7 +229,7 @@ function initSetupTerminal() {
   let activePlan = 'standard';
 
   const render = () => {
-    pre.textContent = buildAgentSetupPrompt(activeTool, activeProto, activePlan);
+    pre.textContent = buildAgentSetupPrompt(activeTool, activeProto, activePlan, FEATURES);
     tabBtns.forEach((btn) => {
       btn.setAttribute('aria-selected', btn.dataset.setupTool === activeTool ? 'true' : 'false');
     });
@@ -283,7 +283,7 @@ function initSetupTerminal() {
 
   if (copyBtn) {
     copyBtn.addEventListener('click', () => {
-      const text = buildAgentSetupPrompt(activeTool, activeProto, activePlan);
+      const text = buildAgentSetupPrompt(activeTool, activeProto, activePlan, FEATURES);
       const done = () => {
         copyBtn.textContent = 'Copied';
         setTimeout(() => {

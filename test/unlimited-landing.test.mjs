@@ -99,7 +99,7 @@ test('unlimited/index.html meets brand, funnel, and no-slop gates', () => {
   assert.ok(unlHtml.includes('Run your agent all day.'));
   assert.ok(unlHtml.includes('$25 a month.'));
   assert.ok(unlHtml.includes('Get 30 days for $25'));
-  assert.ok(unlHtml.includes('The whole plan fits in five lines.'));
+  assert.ok(unlHtml.includes('The whole plan, line by line.'));
   assert.ok(unlHtml.includes('Other plans send you for coffee. This one keeps going.'));
   assert.ok(unlHtml.includes('Send the volume here. Save your best model for the hard parts.'));
   assert.ok(unlHtml.includes('Need a hardware enclave? Same key.'));
@@ -248,4 +248,14 @@ test('speed telemetry uses the existing /api/mp proxy', async () => {
   assert.equal(C.endpoints.speedTelemetry, '/api/mp/v1/speed');
   const proxy = JSON.parse(read('vercel.json')).rewrites.find((r) => r.source === '/api/mp/:path*');
   assert.equal(proxy.destination, 'https://api.malibu.tech/:path*');
+});
+
+test('footer sits outside <main>; guide cards state no competitor facts; prompt uses page flags', () => {
+  const html = read('unlimited/index.html');
+  assert.ok(html.indexOf('</main>') < html.indexOf('<footer'), 'footer after </main>');
+  assert.doesNotMatch(html, /5\.5% card fees|human-only \$25\/mo|0% Base USDC deposits/);
+  const js = read('src/unlimited.js');
+  const calls = js.match(/buildAgentSetupPrompt\([^)]*\)/g);
+  assert.equal(calls.length, 2);
+  for (const c of calls) assert.match(c, /, FEATURES\)$/);
 });
