@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Malibu Unlimited Pilot — run your agent all day</title>
+<meta name="description" content="Waitlist for the upcoming Malibu Unlimited rebuild: DeepSeek V4.1 Flash 1214, no token cap, planned at $29 a month flat (terms subject to launch confirmation). 50 pilot seats.">
+<meta property="og:title" content="Malibu Unlimited Pilot — run your agent all day">
+<meta property="og:description" content="Planned Unlimited pilot: DeepSeek V4.1 Flash 1214, no token cap, $29 a month flat. 50 pilot seats, first come, first served.">
+<meta property="og:url" content="https://malibu.tech/pilot">
+<meta property="og:image" content="https://malibu.tech/pilot/og.png">
+<meta name="twitter:image" content="https://malibu.tech/pilot/og.png">
+<link rel="canonical" href="https://malibu.tech/pilot">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --coral: #F76B57; --coral-text: #FFB3A6; --gold: #FFC629; --teal: #60AB9A;
+    --breeze: #4BB8D0; --ink: #101D29; --ink-2: #0B1620; --ice: #FAFBFF;
+    --line: rgba(250,251,255,.14); --muted: rgba(250,251,255,.68);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--ink-2); color-scheme: dark; }
+  body { font-family: 'Hanken Grotesk', system-ui, sans-serif; color: var(--ice); background: var(--ink-2);
+    -webkit-font-smoothing: antialiased; line-height: 1.5; }
+  a { color: inherit; }
+  .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  /* Hero */
+  .hero { position: relative; overflow: hidden; min-height: 92vh; display: flex; flex-direction: column; }
+  .hero::before { content: ""; position: absolute; inset: -4%; background: url(/pilot/bg.jpg) right 52% / cover no-repeat; }
+  .hero::after { content: ""; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(10,22,32,.82) 0%, rgba(10,22,32,.40) 40%, rgba(10,22,32,.70) 70%, var(--ink-2) 100%),
+                linear-gradient(90deg, rgba(10,22,32,.72) 0%, rgba(10,22,32,0) 70%); }
+  .hero > * { position: relative; z-index: 1; }
+  nav { display: flex; align-items: center; justify-content: space-between; padding: 28px 0; }
+  .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 22px; text-decoration: none; }
+  .brand img { height: 26px; }
+  .pill { font-size: 12px; font-weight: 700; letter-spacing: .14em; color: var(--ink); background: var(--gold);
+    padding: 7px 13px; border-radius: 999px; white-space: nowrap; }
+  .hero > .wrap { width: 100%; }
+  .hero-body { margin: auto; padding-top: 40px; padding-bottom: 88px; }
+  .hero-body .kicker { max-width: 760px; }
+  .kicker { font-size: 14px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--coral-text); }
+  h1 { margin-top: 10px; display: flex; align-items: center; gap: .16em; font-size: clamp(64px, 13vw, 168px);
+    line-height: .95; font-weight: 900; letter-spacing: -.035em; }
+  h1 svg { width: 1.32em; height: .66em; flex: none; filter: drop-shadow(0 0 22px rgba(247,107,87,.4)); }
+  .headline { margin-top: 14px; font-size: clamp(36px, 6vw, 76px); line-height: 1; font-weight: 900; letter-spacing: -.04em; }
+  .headline em { font-style: normal; background: linear-gradient(90deg, #FFC9A8 0%, #FF9A7A 50%, var(--coral) 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .price { margin-top: 22px; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .price b { font-size: clamp(40px, 5vw, 60px); font-weight: 900; letter-spacing: -.03em; color: var(--ice); }
+  .price span { font-size: clamp(18px, 2.2vw, 22px); font-weight: 600; color: var(--muted); }
+  .lede { margin-top: 14px; font-size: clamp(18px, 2.2vw, 22px); color: var(--muted); max-width: 620px; }
+  .lede b { color: var(--ice); font-weight: 700; }
+  .chips { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 10px; }
+  .chip { padding: 9px 14px; border-radius: 12px; background: rgba(12,26,38,.66); border: 1px solid var(--line);
+    font-size: 16px; font-weight: 600; }
+  .chip.no { position: relative; color: rgba(250,251,255,.62); }
+  .chip.no::after { content: ""; position: absolute; left: 10px; right: 10px; top: 52%; height: 2px;
+    background: var(--coral); transform: rotate(-3deg); border-radius: 2px; }
+  .chip.yes { border-color: rgba(96,171,154,.6); background: rgba(96,171,154,.16); }
+  .chip.yes::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    background: var(--teal); margin-right: 8px; vertical-align: 2px; box-shadow: 0 0 10px rgba(96,171,154,.9); }
+
+  /* Form */
+  .signup { margin-top: 34px; padding: 22px; border-radius: 20px; background: rgba(12,26,38,.78);
+    border: 1px solid var(--line); backdrop-filter: blur(10px); max-width: 620px; }
+  .deal { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; }
+  .deal .off { font-weight: 800; color: var(--ink); background: var(--coral); padding: 2px 10px 3px; border-radius: 8px; }
+  form { margin-top: 14px; display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+  input[type=email], select { width: 100%; font: inherit; font-size: 17px; color: var(--ice); background: rgba(250,251,255,.06);
+    border: 1px solid rgba(250,251,255,.22); border-radius: 12px; padding: 14px 16px; outline: none; }
+  input[type=email]::placeholder { color: rgba(250,251,255,.45); }
+  input:focus, select:focus { border-color: var(--breeze); box-shadow: 0 0 0 3px rgba(75,184,208,.25); }
+  select { grid-column: 1 / -1; appearance: none; cursor: pointer;
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position: calc(100% - 22px) 52%, calc(100% - 16px) 52%; background-size: 6px 6px; background-repeat: no-repeat; }
+  select option { background: var(--ink); }
+  button { font: inherit; font-size: 17px; font-weight: 800; color: var(--ink); background: var(--gold); border: 0;
+    border-radius: 12px; padding: 14px 22px; cursor: pointer; white-space: nowrap; transition: transform .12s, filter .12s; }
+  button:hover { filter: brightness(1.06); transform: translateY(-1px); }
+  button:disabled { opacity: .6; cursor: default; transform: none; }
+  .fine { margin-top: 10px; font-size: 13px; color: rgba(250,251,255,.5); }
+  .msg { margin-top: 12px; font-size: 15px; font-weight: 600; display: none; }
+  .msg.ok { display: block; color: #9BE0CF; }
+  .msg.err { display: block; color: var(--coral-text); }
+  .count { margin-top: 12px; font-size: 13px; color: rgba(250,251,255,.55); }
+
+  /* Sections */
+  section { padding: 84px 0; border-top: 1px solid rgba(250,251,255,.06); }
+  h2 { font-size: clamp(32px, 4.4vw, 52px); line-height: 1; font-weight: 900; letter-spacing: -.035em; max-width: 760px; }
+  .sub { margin-top: 14px; color: var(--muted); font-size: 19px; max-width: 680px; }
+  .grid { margin-top: 40px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .card { padding: 26px; border-radius: 18px; background: rgba(250,251,255,.035); border: 1px solid rgba(250,251,255,.1); }
+  .card .tag { font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+  .card h3 { margin-top: 12px; font-size: 24px; letter-spacing: -.02em; line-height: 1.15; }
+  .card p { margin-top: 10px; color: var(--muted); font-size: 16px; }
+  .t-gold { color: var(--gold); } .t-teal { color: var(--teal); } .t-breeze { color: var(--breeze); }
+
+  /* Day timeline */
+  .day { margin-top: 44px; padding: 26px; border-radius: 18px; background: rgba(250,251,255,.035); border: 1px solid rgba(250,251,255,.1); }
+  .bar { position: relative; height: 46px; border-radius: 12px; overflow: hidden; display: flex; }
+  .bar .full { flex: 0 0 62%; background: linear-gradient(90deg, var(--teal), var(--breeze)); display: flex; align-items: center; padding-left: 16px;
+    font-weight: 800; color: var(--ink); font-size: 15px; }
+  .bar .slow { flex: 1; background: repeating-linear-gradient(135deg, rgba(255,198,41,.32) 0 10px, rgba(255,198,41,.18) 10px 20px);
+    display: flex; align-items: center; padding-left: 16px; font-weight: 700; font-size: 15px; color: var(--gold); }
+  .ticks { margin-top: 10px; display: flex; justify-content: space-between; font-size: 13px; color: rgba(250,251,255,.5); }
+  .day p { margin-top: 16px; color: var(--muted); font-size: 16px; }
+
+  /* Compare */
+  table { margin-top: 36px; width: 100%; border-collapse: collapse; font-size: 16px; }
+  th, td { text-align: left; padding: 14px 12px; border-bottom: 1px solid rgba(250,251,255,.08); }
+  th { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: rgba(250,251,255,.5); font-weight: 700; }
+  td.us { color: var(--ice); font-weight: 700; }
+  td.them { color: rgba(250,251,255,.55); }
+
+  /* FAQ */
+  details { border-bottom: 1px solid rgba(250,251,255,.08); padding: 18px 0; }
+  summary { cursor: pointer; font-size: 19px; font-weight: 700; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+  summary::after { content: "+"; color: var(--coral-text); font-weight: 600; }
+  details[open] summary::after { content: "–"; }
+  details p { margin-top: 10px; color: var(--muted); font-size: 16px; max-width: 760px; }
+  .faq { margin-top: 26px; }
+
+  .final { text-align: center; }
+  .final h2 { margin: 0 auto; }
+  .final .btn { display: inline-block; margin-top: 26px; text-decoration: none; font-weight: 800; color: var(--ink);
+    background: var(--gold); border-radius: 12px; padding: 15px 26px; font-size: 18px; }
+  footer { padding: 34px 0 48px; color: rgba(250,251,255,.42); font-size: 13px; border-top: 1px solid rgba(250,251,255,.06); }
+
+  @media (max-width: 820px) {
+    .grid { grid-template-columns: 1fr; }
+    form { grid-template-columns: 1fr; }
+    .hero { min-height: auto; }
+    .hero-body { padding-bottom: 56px; }
+    th:nth-child(3), td:nth-child(3) { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <nav>
+      <a class="brand" href="https://malibu.tech" aria-label="Malibu home"><img src="/logo-mark-white.png" alt=""></a>
+    </nav>
+  </div>
+  <div class="wrap hero-body">
+    <h1>Unlimited<svg viewBox="0 0 200 100" role="img" aria-label="infinity">
+      <defs><linearGradient id="inf" x1="0" x2="1" y1="0" y2="0">
+        <stop offset="0" stop-color="#FFC9A8"/><stop offset=".5" stop-color="#FF9A7A"/><stop offset="1" stop-color="#F76B57"/></linearGradient></defs>
+      <path d="M100 50 C 80 18, 50 10, 34 24 C 18 38, 18 62, 34 76 C 50 90, 80 82, 100 50 C 120 18, 150 10, 166 24 C 182 38, 182 62, 166 76 C 150 90, 120 82, 100 50 Z"
+        fill="none" stroke="url(#inf)" stroke-width="17" stroke-linejoin="round"/></svg></h1>
+    <p class="headline">Run your agent <em>all day.</em></p>
+    <div class="price"><b>$29</b><span>/ month · planned pilot price, flat</span></div>
+    <p class="lede">You told us caps kill agent runs. We're rebuilding Unlimited around <b>DeepSeek V4.1 Flash 1214</b> with a <b>planned $29/month flat price and no token cap</b> (terms finalized at launch).</p>
+    <div class="chips">
+      <span class="chip no">Token cap</span>
+      <span class="chip no">5-hour windows</span>
+      <span class="chip no">Weekly lockouts</span>
+      <span class="chip no">Surprise bills</span>
+      <span class="chip yes">Runs 24/7</span>
+    </div>
+
+    <div class="signup" id="join">
+      <div class="deal"><span class="off">50 SEATS</span> in the pilot. First come, first served.</div>
+      <form id="waitlist" novalidate>
+        <input type="email" name="email" id="email" placeholder="you@company.com" autocomplete="email" required aria-label="Email address">
+        <button type="submit" id="submit">Claim my seat</button>
+      </form>
+      <div class="msg" id="msg" role="status" aria-live="polite"></div>
+      <p class="fine">Seats go in signup order. After 50, you join the waitlist for the next round. No spam, unsubscribe anytime.</p>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="wrap">
+      <h2>Unlimited that actually means it.</h2>
+      <p class="sub">No meter to run out. Instead of cutting you off or billing you, heavy days just get slower, then reset at midnight UTC.</p>
+      <div class="grid">
+        <div class="card">
+          <div class="tag t-breeze mono">The model</div>
+          <h3>DeepSeek V4.1 Flash 1214</h3>
+          <p>DeepSeek's 1214 Flash build as the plan's main model at full speed, not an add-on.</p>
+        </div>
+        <div class="card">
+          <div class="tag t-teal mono">The cap</div>
+          <h3>There isn't one.</h3>
+          <p>No monthly token cap, no 5-hour windows, no weekly lockouts. Your agent keeps going overnight and through the weekend.</p>
+        </div>
+        <div class="card">
+          <div class="tag t-gold mono">The bill</div>
+          <h3>One flat price. That's it.</h3>
+          <p>Planned at $29 a month, flat, with no per-token charges or overage fees.</p>
+        </div>
+      </div>
+
+      <div class="day">
+        <div class="bar">
+          <div class="full">Full speed: a full day of heavy agent work</div>
+          <div class="slow">Slower lane: still running</div>
+        </div>
+        <div class="ticks mono"><span>00:00 UTC</span><span>resets daily</span><span>24:00 UTC</span></div>
+        <p>How it stays unlimited: every day you get a full-speed budget sized for a full working day of heavy agent use. If your agent keeps going past it, it moves to a slower lane until 00:00 UTC. Under planned pilot terms, it stays running instead of cutting off or billing overages.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>What changes</h2>
+      <table>
+        <thead><tr><th></th><th>New Unlimited (planned pilot)</th><th>Unlimited today</th></tr></thead>
+        <tbody>
+          <tr><td>Price</td><td class="us">$29 / month (planned)</td><td class="them">$25 / 30 days</td></tr>
+          <tr><td>Model</td><td class="us">DeepSeek V4.1 Flash 1214</td><td class="them">DeepSeek V4.1 Flash</td></tr>
+          <tr><td>Token cap</td><td class="us">None (planned)</td><td class="them">15M / 24h &amp; 100M / 30d pace cap</td></tr>
+          <tr><td>Past a heavy day</td><td class="us">Slower lane, never stops</td><td class="them">Standard PAYG ($0.042 / $0.175 per 1M)</td></tr>
+          <tr><td>Extra charges</td><td class="us">Never (planned)</td><td class="them">Standard PAYG above cap</td></tr>
+          <tr><td>Same API key for Claude, GPT, Gemini and 50+ models</td><td class="us">Yes</td><td class="them">Yes</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Questions</h2>
+      <div class="faq">
+        <details><summary>What is a pilot seat?</summary>
+          <p>The pilot is the first round of the new Unlimited, capped at 50 subscribers so we can watch it closely. The first 50 people to sign up get the first invitations to subscribe, in signup order. It is planned as a $29/month paid plan (final terms confirmed at launch). Everyone after the first 50 joins the waitlist for the next round.</p></details>
+        <details><summary>Is it really unlimited?</summary>
+          <p>Under planned pilot terms, yes: no token cap and no overage bill. The one limit is speed: after a full day of heavy use at full speed, your agent runs in a slower lane until 00:00 UTC instead of cutting off.</p></details>
+        <details><summary>How much is the full-speed budget?</summary>
+          <p>It is sized for a full working day of heavy coding-agent use. We will publish the exact number on the plan page before launch.</p></details>
+        <details><summary>When does it ship, and what does it cost?</summary>
+          <p>Planned at $29 a month, flat (final terms confirmed at launch). We are building it now, and you get an email the day your seat is ready.</p></details>
+        <details><summary>I already have Malibu Unlimited. What happens to me?</summary>
+          <p>Nothing changes until the new plan ships, and your current plan keeps working as it does today. We will email subscribers with the upgrade details before launch.</p></details>
+        <details><summary>Which tools does it work with?</summary>
+          <p>Any agent that speaks the OpenAI or Anthropic API: Claude Code, OpenCode, Cline, Roo, Kilo, Codex CLI, Aider and your own.</p></details>
+        <details><summary>What is fair use?</summary>
+          <p>Personal coding-agent use. No reselling, no shared team keys and no production app backends.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="final">
+    <div class="wrap">
+      <h2>Let your agent run.</h2>
+      <a class="btn" href="#join">Claim one of 50 pilot seats</a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">© Malibu · <a href="https://malibu.tech/terms">Terms</a> · <a href="https://malibu.tech/privacy">Privacy</a> · <a href="https://t.me/+r3xhuwhFO-00Yjdk">Telegram</a> · Plan details may change before launch.</div>
+</footer>
+
+<script>
+  // Signups go to the same-origin Vercel serverless endpoint (POST /api/waitlist).
+  const WAITLIST_ENDPOINT = '/api/waitlist';
+
+  const form = document.getElementById('waitlist');
+  const msg = document.getElementById('msg');
+  const btn = document.getElementById('submit');
+  const show = (text, kind) => { msg.textContent = text; msg.className = 'msg ' + kind; };
+
+  // A short attribution label only: utm_source, ref, or the referring site's host.
+  function sourceLabel() {
+    const params = new URLSearchParams(location.search);
+    let src = params.get('utm_source') || params.get('ref') || '';
+    if (!src && document.referrer) { try { src = new URL(document.referrer).hostname; } catch (_) {} }
+    src = (src || 'direct').toLowerCase().replace(/^www\./, '');
+    return /^[a-z0-9._-]{1,64}$/.test(src) ? src : 'other';
+  }
+
+  const ERRORS = {
+    invalid_email: 'Please enter a valid email address.',
+    email_not_accepted: 'Please use a permanent email address.',
+    waitlist_rate_limited: 'Too many signups from your network. Please try again in an hour.',
+    waitlist_unavailable: 'The waitlist is temporarily unavailable. Please try again in a minute.',
+  };
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = document.getElementById('email').value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { show('Please enter a valid email address.', 'err'); return; }
+    const payload = {
+      email,
+      campaign: 'unlimited-pilot',
+      source: sourceLabel(),
+    };
+    btn.disabled = true; btn.textContent = 'Joining…';
+    try {
+      const res = await fetch(WAITLIST_ENDPOINT, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        let code = '';
+        try { code = (await res.json()).error.code; } catch (_) {}
+        show((Object.hasOwn(ERRORS, code) && ERRORS[code]) || 'Something went wrong. Please try again in a minute.', 'err');
+        btn.disabled = false; btn.textContent = 'Claim my seat';
+        return;
+      }
+      form.reset();
+      show("You're in line. Seats go in signup order. If this is a new address, check your inbox for confirmation, and we'll email you when the pilot opens.", 'ok');
+      btn.textContent = "You're in line";
+    } catch (err) {
+      show('Something went wrong. Please try again in a minute.', 'err');
+      btn.disabled = false; btn.textContent = 'Claim my seat';
+    }
+  });
+</script>
+<script type="module" src="/src/nav.js"></script>
+</body>
+</html>

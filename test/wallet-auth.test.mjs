@@ -15,6 +15,7 @@ import {
   encodeSolanaSignature,
   findEvmProviderForWallet,
   readWalletAuthSession,
+  signChallengeWithWallet,
   signInWithWallet,
   utf8ToHex,
   WALLET_SESSION_STORAGE_KEY,
@@ -63,8 +64,10 @@ test('discoverWalletProviders detects Phantom Solana, Phantom EVM, MetaMask, Rab
     dispatchEvent(evt) {
       if (evt.type === 'eip6963:requestProvider') {
         const rabbyEip6963 = { request: async () => ['0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed'] };
+        const phantomEip6963 = { isPhantom: true, request: async () => ['0xEIP6963Phantom'] };
         for (const fn of listeners.get('eip6963:announceProvider') || []) {
           fn({ detail: { info: { rdns: 'io.rabby', name: 'Rabby' }, provider: rabbyEip6963 } });
+          fn({ detail: { info: { rdns: 'app.phantom', name: 'Phantom' }, provider: phantomEip6963 } });
         }
       }
       return true;
@@ -77,6 +80,8 @@ test('discoverWalletProviders detects Phantom Solana, Phantom EVM, MetaMask, Rab
   assert.equal(res.solana.length, 1);
   assert.equal(res.evm.length, 4);
 
+  const chosenPhantom = await findEvmProviderForWallet({ walletId: 'phantom-evm' }, fakeWindow);
+  assert.deepEqual(await chosenPhantom.request({ method: 'eth_accounts' }), ['0xEIP6963Phantom']);
   const chosenRabby = await findEvmProviderForWallet({ walletId: 'rabby' }, fakeWindow);
   assert.deepEqual(await chosenRabby.request({ method: 'eth_accounts' }), ['0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed']);
 });
@@ -177,6 +182,7 @@ test('signInWithWallet completes EVM SIWE via hex personal_sign', async () => {
         isMetaMask: true,
         request: async ({ method, params }) => {
           if (method === 'eth_requestAccounts') return [evmAddr.toLowerCase()];
+          if (method === 'eth_chainId') return '0x2105';
           if (method === 'personal_sign') {
             seenPersonalSignParams = params;
             return '0x' + 'ab'.repeat(64) + '1b';
@@ -364,4 +370,44 @@ test('quotaPct returns 0 when daily_tokens_limit is 0', async () => {
   const fn = new Function(`${match[0].replace(/^export /, '')}\nreturn quotaPct;`)();
   assert.equal(fn({ quota: { daily_tokens_limit: 0, daily_tokens_used: 5000 } }), 0);
   assert.equal(fn({ quota: { daily_tokens_used: 500000 } }), 50);
+});
+
+test('signChallengeWithWallet switches EVM provider to Base 0x2105 when SIWE specifies 8453 and skips otherwise', async () => {
+  const seen = [];
+  const wallet = {
+    id: 'phantom-evm',
+    chain: 'evm',
+    provider: {
+      request: async ({ method, params }) => {
+        seen.push([method, params]);
+        if (method === 'eth_chainId') return '0x1';
+        if (method === 'wallet_switchEthereumChain') return null;
+        if (method === 'personal_sign') return '0xsig_base';
+        throw new Error(`unexpected ${method}`);
+      },
+    },
+  };
+  const sig = await signChallengeWithWallet(wallet, 'malibu.tech\nChain ID: 8453\nNonce: abc', '0xD3aCC7f287E4896096f71F59619F50e91465176C');
+  assert.equal(sig, '0xsig_base');
+  assert.deepEqual(seen.map((x) => x[0]), ['eth_chainId', 'wallet_switchEthereumChain', 'personal_sign']);
+  assert.deepEqual(seen[1][1], [{ chainId: '0x2105' }]);
+
+  const seen2 = [];
+  await signChallengeWithWallet(
+    {
+      ...wallet,
+      provider: {
+        request: async ({ method, params }) => {
+          seen2.push([method, params]);
+          if (method === 'eth_chainId') return '0x1';
+          if (method === 'wallet_switchEthereumChain') return null;
+          return '0xsig_cid';
+        },
+      },
+    },
+    'plain challenge',
+    '0xD3aCC7f287E4896096f71F59619F50e91465176C',
+    { chainId: 8453 },
+  );
+  assert.deepEqual(seen2.map((x) => x[0]), ['eth_chainId', 'wallet_switchEthereumChain', 'personal_sign']);
 });

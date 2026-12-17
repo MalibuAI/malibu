@@ -1,5 +1,7 @@
 // Pure, unit-tested helpers for the Earn view (SPEC-056). No DOM access.
 
+import { challengeRequiresBaseChain, ensureEvmBaseChain } from '../../src/wallet-auth.mjs';
+
 export const OFFER_STATUS = Object.freeze({
   ACTIVE: 'active',
   INACTIVE: 'inactive',
@@ -26,6 +28,7 @@ export const WALLET_REQUEST_TIMEOUT_MS = 60_000;
 // Seller ledger (SPEC-005 Appendix H): $1.00 minimum withdrawal. Partners have
 // no hold; open-track sellers have a hold that follows their trust level.
 export const MIN_WITHDRAW_USDC = 1;
+export const MIN_CONVERT_CREDITS_USD = 0.01;
 
 // Simulated data only on local hosts and Vercel branch previews
 // (*-git-*.vercel.app); never production aliases or malibu.tech.
@@ -48,19 +51,19 @@ export const ERROR_COPY = Object.freeze({
   credential_reported: 'This key cannot be listed on Malibu. Rotate the key at your provider or use a different key.',
   duplicate_offer_for_credential: 'This key already has an active offer for that model.',
   provider_probe_failed: 'The provider did not return a valid completion for this model.',
-  github_identity_required: 'Selling needs a seller sign-in. Sign in with your wallet or GitHub, then try again.',
-  seller_console_auth_required: 'Selling needs a seller sign-in. Sign in with your wallet or GitHub. Prepaid-only keys and budgeted sub-keys cannot manage seller offers.',
+  github_identity_required: 'Selling needs a seller sign-in. Sign in with your wallet, Google, or GitHub, then try again.',
+  seller_console_auth_required: 'Selling needs a seller sign-in. Sign in with your wallet, Google, or GitHub. Prepaid-only keys and budgeted sub-keys cannot manage seller offers.',
   missing_bearer_token: 'Your sign-in has expired. Sign in again to continue.',
-  seller_management_key_forbidden: 'This key cannot manage seller offers. Sign in with your wallet or GitHub instead.',
+  seller_management_key_forbidden: 'This key cannot manage seller offers. Sign in with your wallet, Google, or GitHub instead.',
   invalid_seller_key: 'Your seller sign-in is no longer valid. Sign in again to continue.',
   too_many_seller_keys: 'This wallet has reached the limit of 20 active seller sign-ins. Contact support to clear the old ones.',
   invalid_wallet_address: 'Your wallet did not give a valid Base address. Select an account in your wallet and try again.',
-  wallet_not_found: 'No browser EVM wallet found. Open this page in a browser with a wallet such as Phantom, MetaMask, Coinbase Wallet, or Rabby, or sign in with GitHub.',
+  wallet_not_found: 'No browser EVM wallet found. Open this page in a browser with a wallet such as Phantom, MetaMask, Coinbase Wallet, or Rabby, or sign in with Google or GitHub.',
   wallet_connect_failed: 'Your wallet did not connect. Unlock it and try again.',
   wallet_connect_rejected: 'Wallet connection was cancelled.',
   seller_frozen: 'Payouts are paused while Malibu reviews your account. Earnings keep accruing during the review. Contact support to ask for a review.',
   seller_payout_self_dealing: 'This payout wallet is not eligible. Contact support.',
-  seller_session_storage_blocked: 'This browser blocked session storage, so the sign-in could not be kept. Allow site data for malibu.tech, or sign in with GitHub.',
+  seller_session_storage_blocked: 'This browser blocked session storage, so the sign-in could not be kept. Allow site data for malibu.tech, or sign in with Google or GitHub.',
   seller_probe_rate_limited: 'Too many key checks in the last minute. Wait a minute, then try again.',
   min_payout_not_met: 'Withdrawals start at $1.00 USDC available.',
   seller_payout_minimum_not_met: 'Withdrawals start at $1.00 USDC available.',
@@ -81,16 +84,16 @@ export const ERROR_COPY = Object.freeze({
   payout_address_mismatch: 'Your seller account already has a locked payout address, and payouts can only go there. Go live with that address instead.',
   invalid_payout_address: 'Enter a valid Base address: 0x followed by 40 hex characters.',
   offer_not_found: 'That offer no longer exists. Refresh to see your current offers.',
-  seller_fresh_signin_required: 'Binding a payout wallet needs a fresh GitHub sign-in. Sign in with GitHub again, then sign with your wallet.',
-  seller_bind_ticket_failed: 'GitHub sign-in finished, but Malibu could not confirm it. Sign in with GitHub again.',
-  seller_bind_other_account: 'That GitHub sign-in belongs to a different Malibu account. Sign in with the GitHub account you use here.',
+  seller_fresh_signin_required: 'Binding a payout wallet needs a fresh Console sign-in. Sign in with Google or GitHub again, then sign with your wallet.',
+  seller_bind_ticket_failed: 'Console sign-in finished, but Malibu could not confirm it. Sign in with Google or GitHub again.',
+  seller_bind_other_account: 'That sign-in belongs to a different Malibu account. Sign in with the Google or GitHub account you use here.',
   seller_auth_unavailable: 'Malibu could not check your sign-in just now. Try again in a moment.',
   payout_wallet_signature_required: 'Sign the message in your wallet to bind it as your payout wallet.',
   payout_wallet_locked: 'Your seller account already has a locked payout wallet. Payouts go there, and it cannot be changed here.',
   siwe_verification_failed: 'The wallet signature did not check out. Sign again with the same wallet.',
   seller_challenge_rate_limited: 'Too many signing requests in the last minute. Wait a minute, then try again.',
-  popup_blocked: 'The GitHub sign-in window could not open here. Continue in this tab instead; you will add your provider key again.',
-  seller_bind_signin_timeout: 'GitHub sign-in did not finish. Try again, or continue in this tab; you will add your provider key again.',
+  popup_blocked: 'The sign-in window could not open here. Continue in this tab instead; you will add your provider key again.',
+  seller_bind_signin_timeout: 'Console sign-in did not finish. Try again, or continue in this tab; you will add your provider key again.',
   wallet_sign_failed: 'Your wallet could not sign. Unlock it, select the account shown here, and sign again.',
   wallet_timeout: 'No response from your wallet. Look for its window, or try again.',
   challenge_mismatch: 'The message to sign did not match this wallet. Nothing was signed. Try again.',
@@ -98,6 +101,9 @@ export const ERROR_COPY = Object.freeze({
   wallet_signature_rejected: 'The signature was cancelled in your wallet. Sign again to bind it.',
   seller_key_not_for_inference: 'Seller keys only work on seller pages. Use your Malibu API key for model requests.',
   seller_withdraw_rate_limited: 'Too many withdrawals in the last minute. Wait a minute, then try again.',
+  seller_credit_convert_requires_console_account: 'Sign in with a Malibu Console account to convert earnings into API credits. Wallet-only sessions withdraw to Base USDC.',
+  seller_credit_convert_minimum_not_met: 'Credit conversions start at $0.01 available.',
+  seller_credit_convert_idempotency_conflict: 'That conversion request was already used for a different amount. Refresh and try again.',
   network_error: 'Could not reach api.malibu.tech. Check your connection and try again.',
 });
 
@@ -443,6 +449,13 @@ export function canWithdraw(payouts) {
   return available > 0 && available >= minWithdrawUSDC(payouts);
 }
 
+// Matured earnings can convert to non-withdrawable API credits on Console
+// buyer-capable accounts (wallet-only sessions withdraw to Base USDC).
+export function canConvertCredits(payouts, { frozen = false, walletOnly = false } = {}) {
+  if (frozen || walletOnly) return false;
+  return Number(payouts?.available_usdc || 0) >= MIN_CONVERT_CREDITS_USD;
+}
+
 export function formatUSD(value, decimals = 2) {
   const n = Number(value);
   if (!Number.isFinite(n)) return 'n/a';
@@ -656,5 +669,100 @@ export function evmSignInShortcut(walletSession, detectedEvmWallets = []) {
     walletName: matched?.name || walletSession.walletName || 'EVM wallet',
     matchedWallet: matched,
   };
+}
+
+// Normalizes user-rejection errors across EIP-1193 wallets (4001, ethers
+// ACTION_REJECTED, nested cause, or standard rejection/cancellation messages).
+export function isWalletUserRejection(err) {
+  const code = err?.code ?? err?.cause?.code ?? err?.data?.originalError?.code;
+  if (code === 4001 || code === 'ACTION_REJECTED') return true;
+  const msg = String(err?.message || err?.cause?.message || '');
+  return /user rejected|user denied|rejected the request|request rejected|user cancel|cancelled|canceled|declined|aborted/i.test(msg);
+}
+
+// Retries alternate EIP-191 parameter shapes only on clear invalid-parameter or
+// encoding errors (-32602 / -32600 / hex/param message), never on unrelated errors.
+export function isRetryableSignParamError(err) {
+  if (!err || err?.code === 'wallet_timeout' || isWalletUserRejection(err)) return false;
+  const code = err?.code ?? err?.cause?.code ?? err?.data?.originalError?.code;
+  if (code === -32602 || code === -32600) return true;
+  const msg = String(err?.message || err?.cause?.message || '');
+  return /invalid params|invalid input|invalid hex|expected.*hex|non-hex|hex string/i.test(msg);
+}
+
+// Formats a client-side wallet personal_sign failure with a sanitized RPC error
+// code and short reason while keeping plain recovery guidance.
+export function formatWalletSignFailure(walletName, err) {
+  const base = ERROR_COPY.wallet_sign_failed;
+  const name = String(walletName || '').trim() || 'Wallet';
+  const rawCode = err?.code ?? err?.cause?.code ?? err?.data?.originalError?.code;
+  const codeStr = (rawCode !== undefined && rawCode !== null && String(rawCode).trim() !== '')
+    ? String(rawCode).trim().replace(/[^\x20-\x7E]/g, '').slice(0, 32)
+    : '';
+  const rawMsg = String(err?.shortMessage || err?.message || err?.cause?.message || '')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/[^\x20-\x7E]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
+  if (!codeStr && !rawMsg) return base;
+  const detail = codeStr && rawMsg
+    ? `${name} returned code ${codeStr}: ${rawMsg}`
+    : (codeStr ? `${name} returned code ${codeStr}.` : `${name}: ${rawMsg}`);
+  return `${base} (${detail})`;
+}
+
+// Executes EIP-191 personal_sign on the chosen provider with ordered parameter
+// variants so wallets requiring checksummed address + hex message or UTF-8
+// fallback work reliably. Never retries user rejections or timeouts.
+export async function requestEvmPersonalSign({
+  provider,
+  message,
+  activeAddress,
+  challengeAddress = '',
+  chainId = null,
+  walletName = '',
+  encodeHex,
+  timeoutMs = WALLET_REQUEST_TIMEOUT_MS,
+} = {}) {
+  const msg = String(message || '');
+  const hex = typeof encodeHex === 'function' ? encodeHex(msg) : msg;
+  const primaryAddr = isValidEvmAddress(challengeAddress) ? challengeAddress.trim() : String(activeAddress || '').trim();
+  const activeAddr = isValidEvmAddress(activeAddress) ? activeAddress.trim() : primaryAddr;
+
+  if (challengeRequiresBaseChain(msg, chainId)) {
+    await ensureEvmBaseChain(provider, {
+      wrap: (p) => withWalletTimeout(p, { walletName, timeoutMs }),
+    });
+  }
+
+  const candidates = [];
+  const seen = new Set();
+  const push = (payload, addr) => {
+    if (!payload || !addr) return;
+    const k = `${payload}::${addr}`;
+    if (seen.has(k)) return;
+    seen.add(k);
+    candidates.push([payload, addr]);
+  };
+  push(hex, primaryAddr);
+  push(hex, activeAddr);
+  push(msg, activeAddr);
+
+  let firstErr = null;
+  for (const params of candidates) {
+    try {
+      const sig = await withWalletTimeout(
+        provider.request({ method: 'personal_sign', params }),
+        { walletName, timeoutMs },
+      );
+      if (typeof sig === 'string' && sig.trim()) return sig.trim();
+      throw new Error('Wallet returned an empty signature.');
+    } catch (err) {
+      if (!firstErr) firstErr = err;
+      if (!isRetryableSignParamError(err)) throw err;
+    }
+  }
+  throw firstErr || new Error('Wallet signing failed.');
 }
 

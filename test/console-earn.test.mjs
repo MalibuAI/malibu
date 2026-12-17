@@ -261,13 +261,15 @@ test('summarizeOffers reports state across all offers', () => {
 
 test('the Earn view signs only the bind challenge and has no dashes in copy', async () => {
   const js = await read('console/views/earn.js');
+  const helpers = await read('console/views/earn-helpers.mjs');
   // Two signatures, both of the server's SIWE challenge after challengeMatches:
   // the wallet sign-in (mints a seller key) and the GitHub seller's bind.
-  assert.equal(js.match(/method: 'personal_sign'/g).length, 2);
-  assert.equal(js.match(/method: 'personal_sign', params: \[ch\.message, addr\]/g).length, 2);
+  assert.equal(js.match(/requestEvmPersonalSign\(/g).length, 2);
+  assert.equal(helpers.match(/method: 'personal_sign'/g).length, 1);
   assert.equal(js.match(/if \(!challengeMatches\(ch\?\.message, addr, ch\?\.nonce\)\)/g).length, 2);
   assert.match(js, /\[SELLER_BIND_HEADER\]: rec\.ticket/);
   assert.doesNotMatch(js, /eth_sendTransaction|eth_signTypedData|wallet_switchEthereumChain/);
+  assert.doesNotMatch(helpers, /eth_sendTransaction|eth_signTypedData/);
   // No unsigned paste-only binding: no address input, Go live needs a locked wallet.
   assert.doesNotMatch(js, /data-input="payout-address"/);
   assert.match(js, /if \(!state\.payoutLocked \|\| !isValidEvmAddress\(state\.payoutAddress\)\) return;/);
@@ -520,7 +522,7 @@ test('withdrawals start at $1.00 with no holding period', async () => {
   assert.doesNotMatch(await read('console/views/earn.js'), /90% of/);
   for (const path of ['console/views/earn.js', 'console/views/earn-helpers.mjs']) {
     const src = await read(path);
-    assert.doesNotMatch(src, /\$0\.01|\$5 USDC|72 ?h|72 hours|7-day|seven day/i, path);
+    assert.doesNotMatch(src, /\$5 USDC|72 ?h|72 hours|7-day|seven day/i, path);
   }
 });
 
@@ -915,8 +917,8 @@ test('signing out or changing the console key ends the wallet session', async ()
 test('wallet sign-in mints through the seller auth routes and skips the bind', async () => {
   const js = await read('console/views/earn.js');
   const fn = js.slice(js.indexOf('async function walletSignIn('), js.indexOf('function finishSignIn('));
-  assert.ok(fn.indexOf('/auth/challenge') < fn.indexOf("method: 'personal_sign'"));
-  assert.ok(fn.indexOf("method: 'personal_sign'") < fn.indexOf('/auth/keys'));
+  assert.ok(fn.indexOf('/auth/challenge') < fn.indexOf('requestEvmPersonalSign('));
+  assert.ok(fn.indexOf('requestEvmPersonalSign(') < fn.indexOf('/auth/keys'));
   assert.match(fn, /const rec = saveSellerSession\(minted\);/);
   assert.match(js, /if \(payoutBound\) applyBoundPayoutAddress\(wallet\);/);
   // The seller key, when present, is the bearer for /v1/seller/*.
@@ -939,7 +941,7 @@ test('the seller sign-in dialog has seller copy only and no Sign out', async () 
   // Wallet and GitHub are separate accounts: said in the dialog, and a
   // signed-in GitHub seller is offered GitHub only.
   assert.match(modal, /They are separate seller accounts/);
-  assert.match(modal, /const githubOnly = authMode\(\) === 'key' && !state\.previewMode;/);
+  assert.match(modal, /const consoleOnly = authMode\(\) === 'key' && !state\.previewMode;/);
   // Earn opens its own dialog, not the buyer sign-in modal.
   assert.doesNotMatch(js, /openSignIn\(\)/);
 });
@@ -974,11 +976,11 @@ test('locked steps are not buttons and say why', async () => {
   assert.match(js, /'Sign in to unlock the next steps\.'/);
 });
 
-test('the timer starts at sign-in and sound is off by default', async () => {
+test('the timer starts at sign-in and sound is on by default', async () => {
   const js = await read('console/views/earn.js');
   assert.match(js, /return state\.signedIn && Boolean\(startedAt\);/);
   assert.match(js, /\$\{timerRunning\(\) \? `/);
-  assert.match(js, /return localStorage\.getItem\(SOUND_KEY\) === 'on';/);
+  assert.match(js, /return localStorage\.getItem\(SOUND_KEY\) !== 'off';/);
   assert.match(js, /Celebration sound \$\{on \? 'on' : 'off'\}/);
 });
 
@@ -1329,10 +1331,14 @@ test('saving an invalid live-offer discount shows an error and sends nothing', a
 test('Earn never calls raw window.ethereum and routes RPCs to the selected EVM provider', async () => {
   const js = await read('console/views/earn.js');
   assert.doesNotMatch(js, /window\.ethereum/);
-  assert.match(js, /import \{ discoverWalletProviders, readWalletAuthSession \} from '\.\.\/\.\.\/src\/wallet-auth\.mjs';/);
+  assert.match(js, /import \{ discoverWalletProviders, readWalletAuthSession, utf8ToHex \} from '\.\.\/\.\.\/src\/wallet-auth\.mjs';/);
   assert.match(js, /filterEvmWallets\(res\)/);
   assert.match(js, /chosen\.provider\.request\(\{ method: 'eth_requestAccounts' \}\)/);
-  assert.match(js, /provider\.request\(\{ method: 'personal_sign', params: \[ch\.message, addr\] \}\)/);
+  assert.match(js, /requestEvmPersonalSign\(\{[\s\S]*?encodeHex: utf8ToHex/);
+  const { utf8ToHex } = await import('../src/wallet-auth.mjs');
+  const siweSample = 'malibu.tech wants you to sign in with your Ethereum account:\n0xd3acc7f287e4896096f71f59619f50e91465176c';
+  const expectedHex = `0x${Buffer.from(siweSample, 'utf8').toString('hex')}`;
+  assert.equal(utf8ToHex(siweSample), expectedHex);
   // Picking a wallet replaces selectedEvmProvider and switching wallets clears it.
   const syncFn = js.slice(js.indexOf('async function syncStep4Wallets()'), js.indexOf('// Before the lock:'));
   assert.doesNotMatch(syncFn, /setSelectedEvmProvider/);
@@ -1387,7 +1393,9 @@ test('wallet RPC timeout defaults to 60s and formats the wallet name cleanly', a
   // Both eth_requestAccounts and personal_sign in Earn are wrapped with withWalletTimeout,
   // and timeouts invalidate bindAttempt/signInAttempt so late resolutions cannot proceed.
   const js = await read('console/views/earn.js');
-  assert.ok((js.match(/withWalletTimeout\(/g) || []).length >= 5);
+  const helpers = await read('console/views/earn-helpers.mjs');
+  assert.ok((js.match(/withWalletTimeout\(/g) || []).length >= 3);
+  assert.ok((helpers.match(/withWalletTimeout\(/g) || []).length >= 2);
   assert.match(js, /if \(err\?\.code === 'wallet_timeout'\) \{\n\s+bindAttempt \+= 1;\n\s+state\.bindStep = 'idle';\n\s+state\.walletError = walletTimeoutMessage\(walletName\);/);
 });
 
@@ -1563,4 +1571,300 @@ test('Step 3 shows Match cheapest offer toggle + cheapest active hint and Step 7
   const step7 = js.slice(js.indexOf('function renderStep7()'), js.indexOf('function renderPreviewBanner()'));
   assert.match(step7, /Demand by model/);
   assert.match(step7, /demand_by_model/);
+});
+
+test('isWalletUserRejection detects EIP-1193, ethers, nested cause, and standard messages', async () => {
+  const { isWalletUserRejection } = await import('../console/views/earn-helpers.mjs');
+  assert.equal(isWalletUserRejection({ code: 4001 }), true);
+  assert.equal(isWalletUserRejection({ cause: { code: 4001 } }), true);
+  assert.equal(isWalletUserRejection({ code: 'ACTION_REJECTED' }), true);
+  assert.equal(isWalletUserRejection({ message: 'User rejected the request.' }), true);
+  assert.equal(isWalletUserRejection({ code: -32602, message: 'Invalid params' }), false);
+  assert.equal(isWalletUserRejection(null), false);
+});
+
+test('formatWalletSignFailure sanitizes RPC code and reason without dashes or secrets', async () => {
+  const { formatWalletSignFailure, ERROR_COPY } = await import('../console/views/earn-helpers.mjs');
+  assert.equal(formatWalletSignFailure('Phantom EVM', null), ERROR_COPY.wallet_sign_failed);
+  const formatted = formatWalletSignFailure('Phantom EVM', { code: -32602, message: 'Invalid \u2014 params\n\tfor personal_sign' });
+  assert.match(formatted, /Phantom EVM returned code -32602: Invalid - params for personal_sign/);
+  assert.doesNotMatch(formatted, /[\u2013\u2014]/);
+});
+
+test('requestEvmPersonalSign tries hex+checksummed first, falls back cleanly on RPC error, and never retries user rejections', async () => {
+  const { requestEvmPersonalSign } = await import('../console/views/earn-helpers.mjs');
+  const { utf8ToHex } = await import('../src/wallet-auth.mjs');
+
+  const calls1 = [];
+  const sig1 = await requestEvmPersonalSign({
+    provider: {
+      request: async ({ method, params }) => {
+        if (method === 'eth_chainId') return '0x2105';
+        calls1.push([method, ...params]);
+        return '0xok1';
+      },
+    },
+    message: 'hello',
+    activeAddress: '0xd3acc7f287e4896096f71f59619f50e91465176c',
+    challengeAddress: '0xD3aCC7f287E4896096f71F59619F50e91465176C',
+    walletName: 'Phantom EVM',
+    encodeHex: utf8ToHex,
+  });
+  assert.equal(sig1, '0xok1');
+  assert.deepEqual(calls1, [['personal_sign', utf8ToHex('hello'), '0xD3aCC7f287E4896096f71F59619F50e91465176C']]);
+
+  const calls2 = [];
+  const sig2 = await requestEvmPersonalSign({
+    provider: {
+      request: async ({ method, params }) => {
+        if (method === 'eth_chainId') return '0x2105';
+        calls2.push(params);
+        if (calls2.length < 3) {
+          const e = new Error('Invalid params');
+          e.code = -32602;
+          throw e;
+        }
+        return '0xok3';
+      },
+    },
+    message: 'hello',
+    activeAddress: '0xd3acc7f287e4896096f71f59619f50e91465176c',
+    challengeAddress: '0xD3aCC7f287E4896096f71F59619F50e91465176C',
+    walletName: 'Phantom EVM',
+    encodeHex: utf8ToHex,
+  });
+  assert.equal(sig2, '0xok3');
+  assert.deepEqual(calls2, [
+    [utf8ToHex('hello'), '0xD3aCC7f287E4896096f71F59619F50e91465176C'],
+    [utf8ToHex('hello'), '0xd3acc7f287e4896096f71f59619f50e91465176c'],
+    ['hello', '0xd3acc7f287e4896096f71f59619f50e91465176c'],
+  ]);
+
+  let rejectCalls = 0;
+  await assert.rejects(
+    requestEvmPersonalSign({
+      provider: {
+        request: async ({ method }) => {
+          if (method === 'eth_chainId') return '0x2105';
+          rejectCalls += 1;
+          const e = new Error('User rejected the request.');
+          e.code = 4001;
+          throw e;
+        },
+      },
+      message: 'hello',
+      activeAddress: '0xd3acc7f287e4896096f71f59619f50e91465176c',
+      challengeAddress: '0xD3aCC7f287E4896096f71F59619F50e91465176C',
+      walletName: 'Phantom EVM',
+      encodeHex: utf8ToHex,
+    }),
+    (e) => e?.code === 4001,
+  );
+  assert.equal(rejectCalls, 1);
+
+  for (const errObj of [
+    { code: -32603, message: 'Internal JSON-RPC error' },
+    { code: -32002, message: 'Request of type wallet_sign already pending' },
+    { message: 'User cancelled the signing prompt' },
+  ]) {
+    let calls = 0;
+    await assert.rejects(
+      requestEvmPersonalSign({
+        provider: {
+          request: async ({ method }) => {
+            if (method === 'eth_chainId') return '0x2105';
+            calls += 1;
+            const e = new Error(errObj.message);
+            if (errObj.code !== undefined) e.code = errObj.code;
+            throw e;
+          },
+        },
+        message: 'hello',
+        activeAddress: '0xd3acc7f287e4896096f71f59619f50e91465176c',
+        challengeAddress: '0xD3aCC7f287E4896096f71F59619F50e91465176C',
+        walletName: 'Phantom EVM',
+        encodeHex: utf8ToHex,
+      }),
+      (e) => e?.message === errObj.message,
+    );
+    assert.equal(calls, 1);
+  }
+});
+
+test('requestEvmPersonalSign switches wallet to Base 0x2105 only when challenge specifies Base 8453', async () => {
+  const { requestEvmPersonalSign } = await import('../console/views/earn-helpers.mjs');
+  const { utf8ToHex, ensureEvmBaseChain } = await import('../src/wallet-auth.mjs');
+
+  // Challenge with no chainId and no Chain ID: 8453 does NOT prompt to switch networks.
+  let switchedWithoutChain = false;
+  const sigNoChain = await requestEvmPersonalSign({
+    provider: {
+      request: async ({ method }) => {
+        if (method === 'wallet_switchEthereumChain' || method === 'eth_chainId') switchedWithoutChain = true;
+        return '0xsig_nochain';
+      },
+    },
+    message: 'plain message without chain id',
+    activeAddress: '0xd3acc7f287e4896096f71f59619f50e91465176c',
+    walletName: 'Phantom EVM',
+    encodeHex: utf8ToHex,
+  });
+  assert.equal(sigNoChain, '0xsig_nochain');
+  assert.equal(switchedWithoutChain, false);
+
+  // Empty or non-hex eth_chainId response does NOT trigger a spurious switch prompt.
+  for (const weirdChain of ['', null, 'invalid']) {
+    let switchedWeird = false;
+    await ensureEvmBaseChain({
+      request: async ({ method }) => {
+        if (method === 'eth_chainId') return weirdChain;
+        if (method === 'wallet_switchEthereumChain') switchedWeird = true;
+        return null;
+      },
+    });
+    assert.equal(switchedWeird, false);
+  }
+
+  // On Ethereum Mainnet (0x1) with Chain ID: 8453: switches to 0x2105 before personal_sign.
+  const methods1 = [];
+  const sig1 = await requestEvmPersonalSign({
+    provider: {
+      request: async ({ method, params }) => {
+        methods1.push([method, params]);
+        if (method === 'eth_chainId') return '0x1';
+        if (method === 'wallet_switchEthereumChain') return null;
+        if (method === 'personal_sign') return '0xsig_switched';
+        throw new Error(`unexpected ${method}`);
+      },
+    },
+    message: 'malibu.tech\nChain ID: 8453\nNonce: abc',
+    activeAddress: '0xd3acc7f287e4896096f71f59619f50e91465176c',
+    challengeAddress: '0xD3aCC7f287E4896096f71F59619F50e91465176C',
+    walletName: 'Phantom EVM',
+    encodeHex: utf8ToHex,
+  });
+  assert.equal(sig1, '0xsig_switched');
+  assert.deepEqual(methods1.map((m) => m[0]), ['eth_chainId', 'wallet_switchEthereumChain', 'personal_sign']);
+  assert.deepEqual(methods1[1][1], [{ chainId: '0x2105' }]);
+
+  // 4902 unknown chain with explicit chainId: 8453: adds Base chain 0x2105, then signs.
+  const methods2 = [];
+  const sig2 = await requestEvmPersonalSign({
+    provider: {
+      request: async ({ method, params }) => {
+        methods2.push([method, params]);
+        if (method === 'eth_chainId') return '0x89';
+        if (method === 'wallet_switchEthereumChain') {
+          const e = new Error('Unrecognized chain ID');
+          e.code = 4902;
+          throw e;
+        }
+        if (method === 'wallet_addEthereumChain') return null;
+        if (method === 'personal_sign') return '0xsig_added';
+        throw new Error(`unexpected ${method}`);
+      },
+    },
+    message: 'siwe',
+    activeAddress: '0xd3acc7f287e4896096f71f59619f50e91465176c',
+    challengeAddress: '0xD3aCC7f287E4896096f71F59619F50e91465176C',
+    chainId: 8453,
+    walletName: 'Phantom EVM',
+    encodeHex: utf8ToHex,
+  });
+  assert.equal(sig2, '0xsig_added');
+  assert.deepEqual(methods2.map((m) => m[0]), ['eth_chainId', 'wallet_switchEthereumChain', 'wallet_addEthereumChain', 'personal_sign']);
+
+  // Unsupported -32601 on eth_chainId: proceeds to personal_sign without blocking.
+  const sig3 = await requestEvmPersonalSign({
+    provider: {
+      request: async ({ method }) => {
+        if (method === 'eth_chainId') {
+          const e = new Error('Method not found');
+          e.code = -32601;
+          throw e;
+        }
+        return '0xsig_fallback';
+      },
+    },
+    message: 'siwe',
+    chainId: 8453,
+    activeAddress: '0xd3acc7f287e4896096f71f59619f50e91465176c',
+    walletName: 'Phantom EVM',
+    encodeHex: utf8ToHex,
+  });
+  assert.equal(sig3, '0xsig_fallback');
+
+  // Rejected chain switch (4001): stops before personal_sign.
+  let signedAfterReject = false;
+  await assert.rejects(
+    requestEvmPersonalSign({
+      provider: {
+        request: async ({ method }) => {
+          if (method === 'eth_chainId') return '0x1';
+          if (method === 'wallet_switchEthereumChain') {
+            const e = new Error('User rejected the request.');
+            e.code = 4001;
+            throw e;
+          }
+          signedAfterReject = true;
+          return '0xnever';
+        },
+      },
+      message: 'siwe',
+      chainId: 8453,
+      activeAddress: '0xd3acc7f287e4896096f71f59619f50e91465176c',
+      walletName: 'Phantom EVM',
+      encodeHex: utf8ToHex,
+    }),
+    (e) => e?.code === 4001,
+  );
+  assert.equal(signedAfterReject, false);
+});
+
+test('canConvertCredits enforces matured $0.01 minimum, freeze guard, and Console-only account rule', async () => {
+  const { canConvertCredits, ERROR_COPY } = await import('../console/views/earn-helpers.mjs');
+  assert.equal(canConvertCredits({ available_usdc: 0.01 }, { frozen: false, walletOnly: false }), true);
+  assert.equal(canConvertCredits({ available_usdc: 0.009 }, { frozen: false, walletOnly: false }), false);
+  assert.equal(canConvertCredits({ available_usdc: 5 }, { frozen: true, walletOnly: false }), false);
+  assert.equal(canConvertCredits({ available_usdc: 5 }, { frozen: false, walletOnly: true }), false);
+  for (const code of [
+    'seller_credit_convert_requires_console_account',
+    'seller_credit_convert_minimum_not_met',
+    'seller_credit_convert_idempotency_conflict',
+  ]) {
+    assert.ok(ERROR_COPY[code], `missing ERROR_COPY for ${code}`);
+    assert.doesNotMatch(ERROR_COPY[code], /[—–]/);
+  }
+});
+
+test('Step 7 offers USDC on Base vs Malibu API credits payout destination choice', async () => {
+  const js = await read('console/views/earn.js');
+  const step7 = js.slice(js.indexOf('function renderStep7()'), js.indexOf('function renderPreviewBanner()'));
+  assert.match(step7, /data-payout-dest="usdc"/);
+  assert.match(step7, /data-payout-dest="credits"/);
+  assert.match(step7, /USDC on Base/);
+  assert.match(step7, /Malibu API credits/);
+  assert.match(step7, /data-action="convert-credits"/);
+  assert.match(js, /\/payouts\/convert-credits/);
+});
+
+test('sellerBindStartUrl supports both GitHub and Google OAuth providers', async () => {
+  const { sellerBindStartUrl } = await import('../console/seller-bind.mjs');
+  const gh = sellerBindStartUrl('https://api.malibu.tech', 'https://malibu.tech/console/auth/callback.html', '12345678-1234-1234-1234-1234567890ab');
+  assert.match(gh, /^https:\/\/api\.malibu\.tech\/auth\/github\/start\?/);
+  const gg = sellerBindStartUrl('https://api.malibu.tech', 'https://malibu.tech/console/auth/callback.html', '12345678-1234-1234-1234-1234567890ab', { provider: 'google' });
+  assert.match(gg, /^https:\/\/api\.malibu\.tech\/auth\/google\/start\?/);
+  assert.match(gg, /action=seller_bind/);
+  const ggSame = sellerBindStartUrl('https://api.malibu.tech', 'https://malibu.tech/console/auth/callback.html', '12345678-1234-1234-1234-1234567890ab', { provider: 'google', sameTab: true });
+  assert.match(ggSame, /sametab%3D1/);
+});
+
+test('Earn sign-in modal and Step 4 fresh sign-in offer Google alongside GitHub', async () => {
+  const js = await read('console/views/earn.js');
+  const modal = js.slice(js.indexOf('function renderSignInModal('), js.indexOf('function renderRemoveModal('));
+  assert.match(modal, /data-action="signin-google"/);
+  assert.match(modal, /data-action="signin-github"/);
+  const step4 = js.slice(js.indexOf('function renderStep4()'), js.indexOf('function renderStep5()'));
+  assert.match(step4, /data-action="bind-signin-google"/);
+  assert.match(step4, /data-action="bind-signin"/);
 });
