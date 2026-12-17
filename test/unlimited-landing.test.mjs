@@ -47,7 +47,7 @@ test('landing blocks use known flags and Wave 2 tiles are gated', () => {
 
 test('speed strip is labelled as model-wide, not a subscriber experience', () => {
   const html = read('unlimited/index.html');
-  assert.match(html, /Model speed \(24h, all traffic\)/);
+  assert.match(html, /Model speed<span data-feature="liveSpeedEnabled" hidden> \(24h, all traffic\)<\/span>/);
   assert.doesNotMatch(html, /Unlimited Plan speed|Live Speed ·/i);
   const js = read('src/unlimited.js');
   assert.match(js, /Excludes slot waits and slow-lane pacing/);
@@ -205,4 +205,45 @@ test('calculator makes no official-API price comparison', () => {
   assert.doesNotMatch(html, /official API|unl-calc-api|unl-bar-api|~\$300/);
   assert.doesNotMatch(js, /apiEquivalentPerSeatUsd|unl-bar-api|unl-calc-api/);
   for (const id of ['unl-calc-streams', 'unl-calc-price', 'unl-calc-units']) assert.ok(html.includes(`id="${id}"`), id);
+});
+
+test('fair-use FAQ overage rate is the shipped model rate and switches with model1214Live', async () => {
+  const { unlimitedOverageRateText, UNLIMITED_FUNNEL_CONFIG: C } = await import('../src/unlimited-config.mjs');
+  const html = read('unlimited/index.html');
+  assert.ok(html.includes(`<span data-overage-rate>${unlimitedOverageRateText(C.features)}</span>`));
+  assert.match(read('src/unlimited.js'), /\[data-overage-rate\]'\)\.forEach\(\(node\) => \{ node\.textContent = unlimitedOverageRateText\(features\); \}\)/);
+});
+
+// Strip elements hidden under these flags, then return the visible markup.
+function visibleUnder(html, features) {
+  let out = html.slice(html.indexOf('<body'));
+  // Unhide blocks whose flag is on, hide blocks whose flag is off.
+  out = out.replace(/<([a-z]+)([^<>]*)\sdata-feature="([^"]+)"([^<>]*)>/g, (m, tag, a, flag, b) => {
+    const attrs = `${a} data-feature="${flag}"${b}`.replace(/\shidden(?=[\s>]|$)/g, '');
+    return `<${tag}${attrs}${features[flag] ? '' : ' hidden'}>`;
+  });
+  for (let i = 0; i < 6; i += 1) {
+    out = out.replace(/<([a-z]+)[^<>]*\shidden[^<>]*>(?:(?!<\1[\s>])[\s\S])*?<\/\1>/g, '');
+  }
+  return out;
+}
+
+test('each flag alone shows only copy for that flag', async () => {
+  const { UNLIMITED_FUNNEL_CONFIG: C } = await import('../src/unlimited-config.mjs');
+  const html = read('unlimited/index.html');
+  const base = { ...C.features };
+  const only = (flag) => visibleUnder(html, { ...base, [flag]: true });
+  assert.doesNotMatch(only('hostedSearchEnabled'), /Account MCP|mcp\/account|self-service account/);
+  assert.match(only('hostedSearchEnabled'), /50\/day Search/);
+  assert.doesNotMatch(only('proTierEnabled'), /\$250\/yr|wildcard model aliasing/);
+  assert.match(only('proTierEnabled'), /Standard · \$25\/mo/);
+  assert.doesNotMatch(visibleUnder(html, base), /\(24h, all traffic\)|speed \(24h\)/);
+  assert.match(only('liveSpeedEnabled'), /\(24h, all traffic\)/);
+});
+
+test('speed telemetry uses the existing /api/mp proxy', async () => {
+  const { UNLIMITED_FUNNEL_CONFIG: C } = await import('../src/unlimited-config.mjs');
+  assert.equal(C.endpoints.speedTelemetry, '/api/mp/v1/speed');
+  const proxy = JSON.parse(read('vercel.json')).rewrites.find((r) => r.source === '/api/mp/:path*');
+  assert.equal(proxy.destination, 'https://api.malibu.tech/:path*');
 });

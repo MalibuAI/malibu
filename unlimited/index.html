@@ -186,18 +186,18 @@
     </section>
 
     <!-- LIVE 24H SPEED & TELEMETRY STRIP -->
-    <section id="live-speed" class="unl-speed-strip" aria-label="Model speed and latency over 24 hours, all traffic">
+    <section id="live-speed" class="unl-speed-strip" aria-label="Model speed and latency">
       <div class="unl-speed-head">
         <span class="unl-speed-badge">
           <span class="unl-speed-dot" aria-hidden="true"></span>
-          <span>Model speed (24h, all traffic) · <span data-model-name>DeepSeek V4.1 Flash</span></span>
+          <span>Model speed<span data-feature="liveSpeedEnabled" hidden> (24h, all traffic)</span> · <span data-model-name>DeepSeek V4.1 Flash</span></span>
         </span>
         <span id="unl-speed-status" class="unl-speed-meta">Reference figures, not live measurements</span>
       </div>
       <div class="unl-speed-grid">
         <div class="unl-speed-cell">
           <span id="unl-speed-median" class="unl-speed-val unl-speed-val--accent">108 tok/s</span>
-          <span class="unl-speed-label">median output speed (24h)</span>
+          <span class="unl-speed-label">median output speed<span data-feature="liveSpeedEnabled" hidden> (24h)</span></span>
         </div>
         <div class="unl-speed-cell">
           <span id="unl-speed-p50" class="unl-speed-val">240 ms</span>
@@ -242,7 +242,7 @@
           </div>
           <div data-feature="hostedSearchEnabled" class="unl-spec-row" hidden>
             <dt>04 · built-in tools</dt>
-            <dd><strong>50/day</strong> free hosted web search + BYOK Firecrawl, Exa, Context7 + Account MCP (<code>/mcp/account</code>).</dd>
+            <dd><strong>50/day</strong> free hosted web search + BYOK Firecrawl, Exa, Context7<span data-feature="accountMcpEnabled" hidden> + Account MCP (<code>/mcp/account</code>)</span>.</dd>
           </div>
           <div class="unl-spec-row">
             <dt>05 · catalog &amp; privacy</dt>
@@ -424,10 +424,10 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>
         </div>
         <div class="unl-cap">
-          <p class="unl-kicker">Standard · $25/mo or $250/yr</p>
+          <p class="unl-kicker">Standard · $25/mo<span data-feature="annualEnabled" hidden> or $250/yr</span></p>
           <h3 class="unl-h3"><span data-model-name>DeepSeek V4.1 Flash</span></h3>
           <p class="unl-body">
-            Flat-rate <code data-model-id>deepseek-v4.1-flash</code> across 2 concurrent streams, with opt-in wildcard model aliasing so Claude Code and Codex work without renaming models.
+            Flat-rate <code data-model-id>deepseek-v4.1-flash</code> across 2 concurrent streams<span data-feature="wildcardAliasingEnabled" hidden>, with opt-in wildcard model aliasing so Claude Code and Codex work without renaming models</span>.
           </p>
         </div>
         <ul class="unl-feature-list">
@@ -461,15 +461,15 @@
         </div>
         <div class="unl-cap">
           <p class="unl-kicker">Built-in Developer Extras</p>
-          <h3 class="unl-h3">50/day Search + Account MCP</h3>
+          <h3 class="unl-h3">50/day Search<span data-feature="accountMcpEnabled" hidden> + Account MCP</span></h3>
           <p class="unl-body">
-            Give your coding agent web search, documentation lookup, and self-service account controls without extra subscriptions.
+            Give your coding agent web search and documentation lookup<span data-feature="accountMcpEnabled" hidden>, plus self-service account controls,</span> without extra subscriptions.
           </p>
         </div>
         <ul class="unl-feature-list">
           <li><strong>50/day free hosted web search</strong> included</li>
           <li>BYOK Exa, Firecrawl, Context7, and Context.dev passthrough</li>
-          <li>Streamable HTTP <strong>Account MCP</strong> (<code>/mcp/account</code>) to manage keys, balance, and usage inside Claude Code, Codex, or Cursor</li>
+          <li data-feature="accountMcpEnabled" hidden>Streamable HTTP <strong>Account MCP</strong> (<code>/mcp/account</code>) to manage keys, balance, and usage inside Claude Code, Codex, or Cursor</li>
         </ul>
       </article>
 
@@ -641,7 +641,7 @@
         </details>
         <details name="unl-faq">
           <summary>How does prompt caching affect the fair-use allowance?</summary>
-          <p>Coding agents typically send 95% to 97% cached input, 2% to 3% uncached input, and 1% to 3% output. Each seat includes 100M output-equivalent units per 30 days with a 15M rolling 24-hour pace cap (cached input counts 0.025x, uncached input 0.25x, output 1x). At real coding-agent cache ratios, that covers roughly 1.7B to 2.5B+ tokens per month (up to 4B cached). Beyond the cap, calls fall back transparently to standard PAYG ($0.042 / $0.175 per 1M) rather than locking you out.</p>
+          <p>Coding agents typically send 95% to 97% cached input, 2% to 3% uncached input, and 1% to 3% output. Each seat includes 100M output-equivalent units per 30 days with a 15M rolling 24-hour pace cap (cached input counts 0.025x, uncached input 0.25x, output 1x). At real coding-agent cache ratios, that covers roughly 1.7B to 2.5B+ tokens per month (up to 4B cached). Beyond the cap, calls fall back transparently to standard PAYG (<span data-overage-rate>$0.042 / $0.175 per 1M</span>) rather than locking you out.</p>
         </details>
         <details name="unl-faq" data-feature="wildcardAliasingEnabled" hidden>
           <summary>What is opt-in wildcard model aliasing?</summary>
