@@ -132,6 +132,6 @@ for await (const delta of stream.textStream) {
 
 ## Plans, quotas, and confidential TEE routes
 
-- **Free quota & PAYG:** Eligible accounts include daily free pool tokens on community pool routes such as `glm-5.3-flash-uncensored`; see [Get an API key](/getting-started/api-key) for eligibility details and [the live rate card](https://api.malibu.tech/v1/rate-card) for per-token rates.
-- **Malibu Plans:** Compare **Starter Plan**, **Builder Plan**, **Pro Plan**, and **Max Plan** (plus current flat-rate options) on [malibu.tech/plans](https://malibu.tech/plans/) and [Metering & Billing](/network/metering-and-billing).
-- **Confidential TEE verification:** `deepseek-v4.1-flash-uncensored-tee` routes to Intel TDX enclaves with RAM-only ZDR. Inspect live DCAP quotes and `zdr_ramonly` binary proofs at [malibu.tech/verify](https://malibu.tech/verify/) and [Confined ZDR & EHBP](/network/confined-zdr).
+- **Billing & quotas:** See [Get an API key](/getting-started/api-key) for current free-tier eligibility and [the live rate card](https://api.malibu.tech/v1/rate-card) for per-token rates.
+- **Malibu Plans:** Compare **Starter Plan**, **Builder Plan**, **Pro Plan**, and **Max Plan** on [malibu.tech/plans](https://malibu.tech/plans/) and [Metering & Billing](/network/metering-and-billing).
+- **Confidential TEE verification:** Inspect live Intel TDX DCAP quotes, confinement hash, and `binary_zdr_proof_sha256` attestation (`GET https://api.malibu.tech/v1/ehbp/attestation`) at [malibu.tech/verify](https://malibu.tech/verify/), and see [Confined ZDR & EHBP](/network/confined-zdr) for the exact enclave boundary and scope.
