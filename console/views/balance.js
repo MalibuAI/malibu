@@ -2846,7 +2846,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
     } catch {}
     if (unlParams.checkout === 'success') {
-      sayPass('Payment received. Your Unlimited Plan turns on as soon as Stripe confirms it, usually within a few seconds.');
+      sayPass('Checkout complete. Your Unlimited Plan turns on once Stripe confirms the payment, usually within a few seconds. If it has not appeared, refresh this page.');
       toast?.('Unlimited Plan checkout complete.');
       unlReturnTimers = [3000, 8000, 15000].map((ms) => setTimeout(() => {
         if (!closed) refreshAll().catch(() => {});
