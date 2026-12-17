@@ -31,7 +31,7 @@ verifiedAt: ${today}
 breadcrumb: Uncensored Coding
 ctaLabel: Create free API key
 ctaHref: /console/keys/
-faq: [{"q":"Which endpoint URL do coding agents use?","a":"Set base URL to https://api.malibu.tech/v1 for OpenAI-compatible tools or https://api.malibu.tech for Anthropic SDK clients."},{"q":"Which uncensored weights fit coding tasks?","a":"DeepSeek V4.1 Flash Uncensored and GLM 5.3 Flash Uncensored cover tool calls and long context windows listed at /models/."}]
+faq: [{"q":"Which endpoint URL do coding agents use?","a":"Set base URL to https://api.malibu.tech/v1 for OpenAI-compatible tools or https://api.malibu.tech for Anthropic SDK clients."},{"q":"Which uncensored weights fit coding tasks?","a":"DeepSeek V4.1 Flash 1214 Uncensored (Fast) and GLM 5.3 Flash Uncensored cover tool calls and long context windows listed at /models/."}]
 related: [{"href":"/uncensored/","title":"Uncensored Hub","description":"Compare open weights."},{"href":"/models/","title":"Models & Pricing","description":"Live rates."}]
 ---
 

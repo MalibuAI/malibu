@@ -43,7 +43,7 @@ const SAMPLE_CATALOG = [
   },
   {
     id: 'deepseek-v4.1-flash-uncensored',
-    name: 'DeepSeek V4.1 Flash Uncensored',
+    name: 'DeepSeek V4.1 Flash 1214 Uncensored (Fast)',
     kind: 'uncensored',
     source: 'router',
     tee: false,
@@ -100,7 +100,7 @@ test('renderModelPageHtml injects canonical, markdown alternate, escaped JSON-LD
   const offItem = models[1];
 
   const liveHtml = renderModelPageHtml(shellHtml, liveItem, models);
-  assert.match(liveHtml, /<title>DeepSeek V4\.1 Flash Uncensored · Pricing, Context &amp; API · Malibu<\/title>/);
+  assert.match(liveHtml, /<title>DeepSeek V4\.1 Flash 1214 Uncensored \(Fast\) · API &amp; Pricing · Malibu<\/title>/);
   assert.match(liveHtml, /<link rel="canonical" href="https:\/\/malibu\.tech\/models\/deepseek-v4\.1-flash-uncensored\/" \/>/);
   assert.match(liveHtml, /<link rel="alternate" type="text\/markdown" href="https:\/\/malibu\.tech\/models\/deepseek-v4\.1-flash-uncensored\.md" \/>/);
   assert.match(liveHtml, /data-model-detail-root data-prerendered="true"/);
