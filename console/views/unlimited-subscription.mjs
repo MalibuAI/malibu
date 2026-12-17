@@ -1,0 +1,465 @@
+// Unlimited Plan card subscriptions in Console (Plans & Billing).
+//
+// Pure helpers: funnel params, checkout intent, renewal disclosure, status
+// parsing, and the offer / active-subscription card markup. balance.js wires
+// them to the API, and only while features.cardSubscriptionEnabled is on in
+// src/unlimited-config.mjs. With the flag off, Console keeps today's 30-day
+// balance activation exactly as it was.
+
+import { UNLIMITED_FUNNEL_CONFIG, unlimitedStandardModel } from '../../src/unlimited-config.mjs';
+
+const PRICING = UNLIMITED_FUNNEL_CONFIG.pricing;
+
+export const UNLIMITED_RETURN_PATHS = Object.freeze({
+  checkoutSuccess: '/console/balance/?plan=unlimited&checkout=success',
+  checkoutCancel: '/console/balance/?plan=unlimited&checkout=cancel',
+  portal: '/console/balance/',
+});
+
+// The API accepts redirect URLs on this origin only, so previews and local
+// dev also return to production Console after Stripe.
+export const UNLIMITED_RETURN_ORIGIN = 'https://malibu.tech';
+
+/** Absolute return URL for a path already checked by sanitizeConsoleReturnPath. */
+export function unlimitedReturnUrl(safePath) {
+  return safePath ? `${UNLIMITED_RETURN_ORIGIN}${safePath}` : '';
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
+}
+
+function money(usd) {
+  const n = Number(usd) || 0;
+  return Number.isInteger(n) ? `$${n}` : `$${n.toFixed(2)}`;
+}
+
+export function clampSeats(raw, maxSeats = PRICING.maxSeats) {
+  const n = Math.floor(Number(raw));
+  if (!Number.isFinite(n) || n < 1) return 1;
+  return Math.min(Math.max(1, Number(maxSeats) || 1), n);
+}
+
+/** Formats an ISO time as "Dec 18, 2026, 14:05 UTC" (always UTC). */
+export function formatUtc(iso, { withTime = true } = {}) {
+  const ms = Date.parse(String(iso || ''));
+  if (!Number.isFinite(ms)) return '';
+  const opts = { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' };
+  if (withTime) Object.assign(opts, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  return `${new Date(ms).toLocaleString('en-US', opts)} UTC`;
+}
+
+function formatUtcClock(iso) {
+  const ms = Date.parse(String(iso || ''));
+  if (!Number.isFinite(ms)) return '';
+  const d = new Date(ms);
+  return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} UTC`;
+}
+
+function formatUnits(n) {
+  const v = Math.max(0, Number(n) || 0);
+  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(v >= 10_000_000 ? 0 : 1).replace(/\.0$/, '')}M`;
+  if (v >= 1_000) return `${Math.round(v / 1_000)}k`;
+  return String(Math.round(v));
+}
+
+/**
+ * Reads the Unlimited funnel params from a /console/balance/ query string.
+ * Unknown or malformed values are dropped.
+ */
+export function parseUnlimitedFunnelParams(search = '', { maxSeats = PRICING.maxSeats } = {}) {
+  let p;
+  try {
+    p = new URLSearchParams(search || '');
+  } catch {
+    p = new URLSearchParams();
+  }
+  const get = (k) => String(p.get(k) || '').trim().toLowerCase();
+  const plan = get('plan') === 'unlimited' ? 'unlimited' : '';
+  const mode = get('mode') === 'trial' ? 'trial' : '';
+  const billingRaw = get('billing');
+  const billing = billingRaw === 'monthly' || billingRaw === 'annual' ? billingRaw : '';
+  const payment = get('payment') === 'crypto' ? 'crypto' : '';
+  const seatsRaw = get('seats');
+  const seats = /^[1-9][0-9]?$/.test(seatsRaw) ? clampSeats(seatsRaw, maxSeats) : 1;
+  const srcRaw = get('src');
+  const src = /^[a-z0-9][a-z0-9._-]{0,47}$/.test(srcRaw) ? srcRaw : '';
+  const action = get('action') === 'cancel-unlimited' ? 'cancel-unlimited' : '';
+  const checkoutRaw = get('checkout');
+  const checkout = checkoutRaw === 'success' || checkoutRaw === 'cancel' ? checkoutRaw : '';
+  return { plan, mode, billing, payment, seats, src, action, checkout };
+}
+
+/** Funnel params that balance.js removes from the URL once handled. */
+export const UNLIMITED_FUNNEL_PARAM_KEYS = Object.freeze(['billing', 'payment', 'seats', 'src', 'action', 'checkout']);
+
+/**
+ * The checkout the buyer asked for, after flags and trial eligibility.
+ * kind: 'trial' | 'monthly' | 'annual' | 'crypto' | 'legacy'.
+ * 'legacy' means card subscriptions are off: use today's 30d activation.
+ */
+export function resolveUnlimitedCheckoutIntent(params = {}, features = {}, status = null) {
+  if (!features.cardSubscriptionEnabled) {
+    return { kind: 'legacy', seats: 1, note: '' };
+  }
+  const seats = clampSeats(params.seats);
+  if (params.payment === 'crypto' && features.cryptoPayEnabled) {
+    return { kind: 'crypto', seats: 1, note: '' };
+  }
+  if (params.billing === 'annual') {
+    return features.annualEnabled
+      ? { kind: 'annual', seats, note: '' }
+      : { kind: 'monthly', seats, note: 'Annual billing is not available yet, so this is the monthly plan.' };
+  }
+  const wantsTrial = params.mode === 'trial' || (!params.billing && !params.payment);
+  if (wantsTrial && features.trialEnabled) {
+    if (status && status.trialEligible === false) {
+      return { kind: 'monthly', seats, note: 'This account or card already used its $1 trial, so checkout starts the monthly plan.' };
+    }
+    return { kind: 'trial', seats: 1, note: seats > 1 ? 'The $1 trial covers 1 seat. Add a second seat once the plan is active.' : '' };
+  }
+  if (params.mode === 'trial') {
+    return { kind: 'monthly', seats, note: 'The $1 trial is not available right now, so this is the monthly plan.' };
+  }
+  return { kind: 'monthly', seats, note: '' };
+}
+
+/**
+ * Plain-language renewal terms shown next to the checkout button. The text
+ * names today's charge, the first renewal date and amount, and how to cancel.
+ */
+export function buildRenewalDisclosure(kind, seats = 1, nowMs = Date.now()) {
+  const n = clampSeats(seats);
+  const seatLabel = `${n} seat${n === 1 ? '' : 's'}`;
+  const monthly = PRICING.monthlyUsd * n;
+  const annual = PRICING.annualUsd * n;
+  const cancel = 'Cancel in 1 click under Plans & Billing in Console. The plan keeps working until the end of the time you paid for.';
+  if (kind === 'trial') {
+    const renewIso = new Date(nowMs + PRICING.trialHours * 3_600_000).toISOString();
+    return {
+      today: `${money(PRICING.trialUsd)} today for ${PRICING.trialHours} hours (1 seat).`,
+      renewal: `Then ${money(PRICING.monthlyUsd)} a month, charged automatically to the same card from about ${formatUtc(renewIso)} and every month after, unless you cancel before then.`,
+      cancel: `${cancel} One trial per card and account.`,
+    };
+  }
+  if (kind === 'annual') {
+    return {
+      today: `${money(annual)} today for 1 year (${seatLabel}).`,
+      renewal: `Renews automatically every year at ${money(annual)} until you cancel.`,
+      cancel,
+    };
+  }
+  return {
+    today: `${money(monthly)} today for 1 month (${seatLabel}).`,
+    renewal: `Renews automatically every month at ${money(monthly)} until you cancel.`,
+    cancel,
+  };
+}
+
+/** Normalizes the subscription fields of GET /v1/plans/me (planData.unlimited). */
+export function parseUnlimitedSubscription(planData, nowMs = Date.now()) {
+  const raw = planData?.unlimited || {};
+  const status = String(raw.subscription_status || '').trim().toLowerCase();
+  const hasSubscription = Boolean(status) && status !== 'canceled' && status !== 'incomplete_expired';
+  // subscription_seats = seats on the card subscription (a decrease shows
+  // here before it applies); agents = seats entitled right now.
+  const seatsRaw = raw.subscription_seats ?? raw.agents ?? 1;
+  const seats = clampSeats(seatsRaw, Math.max(PRICING.maxSeats, Number(seatsRaw) || 1));
+  const entitledSeats = clampSeats(raw.agents ?? seatsRaw, Math.max(PRICING.maxSeats, Number(raw.agents) || 1));
+  const perDay = Math.max(0, Number(raw.fair_use_units_per_day) || 0);
+  const used24h = Math.max(0, Number(raw.fair_use_units_24h) || 0);
+  const fastPct = perDay > 0 ? Math.min(100, Math.round((used24h / perDay) * 100)) : 0;
+  const mode = String(raw.subscription_mode || '').trim().toLowerCase();
+  const interval = mode === 'annual' ? 'year' : 'month';
+  const lane = String(raw.lane || '').trim().toLowerCase();
+  const trialEligibleKnown = typeof raw.trial_eligible === 'boolean';
+  const renewalIso = String(raw.renewal_date_utc || raw.paid_through_utc || raw.period_end_utc || '').trim();
+  const resetIso = String(raw.daily_reset_utc || '').trim();
+  const nextAdmitIso = String(raw.next_admit_utc || '').trim();
+  return {
+    hasSubscription,
+    status,
+    active: Boolean(raw.active),
+    pastDue: status === 'past_due' || status === 'unpaid',
+    trialActive: Boolean(raw.trial_active) || status === 'trialing' || mode === 'trial',
+    trialEndsIso: String(raw.trial_ends_utc || '').trim(),
+    trialEligible: trialEligibleKnown ? raw.trial_eligible : null,
+    cancelAtPeriodEnd: Boolean(raw.cancel_at_period_end),
+    renewalIso,
+    interval,
+    seats,
+    entitledSeats,
+    streams: Math.max(1, Number(raw.max_concurrent_slots) || entitledSeats * PRICING.concurrentStreamsPerSeat),
+    priceUsd: (interval === 'year' ? PRICING.annualUsd : PRICING.monthlyUsd) * seats,
+    perDay,
+    used24h,
+    fastPct,
+    slowLane: lane === 'slow' || (lane === '' && Boolean(raw.slow_lane)),
+    metered: lane === 'metered',
+    slowLaneUnitsPerHour: Math.max(0, Number(raw.slow_lane_units_per_hour) || 0),
+    nextAdmitIso: Number.isFinite(Date.parse(nextAdmitIso)) && Date.parse(nextAdmitIso) > nowMs ? nextAdmitIso : '',
+    resetIso: Number.isFinite(Date.parse(resetIso)) ? resetIso : '',
+  };
+}
+
+export function isSafeStripePortalUrl(rawUrl) {
+  try {
+    const u = new URL(String(rawUrl || '').trim());
+    if (u.protocol !== 'https:' || u.username || u.password) return false;
+    return u.hostname.toLowerCase() === 'billing.stripe.com';
+  } catch {
+    return false;
+  }
+}
+
+/** Message for a failed checkout / cancel / seats / portal call. */
+export function formatUnlimitedSubscriptionError(err, fallback) {
+  const code = String(err?.body?.error?.code || err?.code || '').trim().toLowerCase();
+  switch (code) {
+    case 'trial_already_used':
+      return 'This account or card already used its $1 trial. Start the monthly plan instead.';
+    case 'plan_already_active':
+      return 'You already have an active Unlimited Plan. Manage it below.';
+    case 'plan_sold_out':
+      return 'The Unlimited Plan beta is full right now. Try again as seats open.';
+    case 'plan_sales_closed':
+      return 'Unlimited Plan sales are paused right now.';
+    case 'mode_unavailable':
+      return 'That billing option is not available right now. Choose monthly instead.';
+    case 'plan_checkout_unavailable':
+      return 'Card checkout for the Unlimited Plan is not available right now. Try again later or pay from your balance.';
+    case 'seats_unavailable_in_trial':
+      return 'Seats can change once the trial converts to the monthly plan.';
+    case 'invalid_seats':
+      return `Choose between 1 and ${PRICING.maxSeats} seats.`;
+    case 'stripe_account_frozen':
+      return 'Card billing is paused on this account while a payment dispute is open.';
+    case 'plan_not_found':
+      return 'No card subscription was found on this account. Refresh the page.';
+    case 'billing_portal_unavailable':
+      return 'The billing portal is available after your first card payment.';
+    case 'stripe_upstream_error':
+      return 'Card billing is temporarily unavailable. Try again shortly.';
+    case 'invalid_mode':
+    case 'invalid_attribution':
+    case 'invalid_redirect_url':
+    case 'invalid_json':
+      return 'Checkout could not start because of a Console error. Refresh the page and try again.';
+    default:
+      return err?.message || fallback;
+  }
+}
+
+function seatStepperHtml({ seats, min = 1, max = PRICING.maxSeats, disabled = false, label = 'Seats' }) {
+  const n = clampSeats(seats, max);
+  return `<div class="unl-seats" role="group" aria-label="${esc(label)}">
+      <span class="unl-seats-lbl">${esc(label)}</span>
+      <button type="button" class="unl-seats-btn" data-unl-seat-step="-1" aria-label="Remove a seat" ${disabled || n <= min ? 'disabled' : ''}>&minus;</button>
+      <output class="unl-seats-val" data-unl-seat-value aria-live="polite">${n}</output>
+      <button type="button" class="unl-seats-btn" data-unl-seat-step="1" aria-label="Add a seat" ${disabled || n >= max ? 'disabled' : ''}>+</button>
+      <span class="unl-seats-meta">${n * PRICING.concurrentStreamsPerSeat} concurrent streams</span>
+    </div>`;
+}
+
+/**
+ * The buy card while the account has no card subscription.
+ * state: { kind, seats, note, features, busy, highlighted, unavailableReason }
+ */
+export function renderUnlimitedOfferHtml(state = {}) {
+  const f = state.features || {};
+  const kind = state.kind === 'annual' || state.kind === 'trial' ? state.kind : 'monthly';
+  const seats = kind === 'trial' ? 1 : clampSeats(state.seats);
+  const d = buildRenewalDisclosure(kind, seats, state.nowMs ?? Date.now());
+  const priceMain = kind === 'annual'
+    ? `${money(PRICING.annualUsd * seats)}<span> / year</span>`
+    : kind === 'trial'
+      ? `${money(PRICING.trialUsd)}<span> for ${PRICING.trialHours}h, then ${money(PRICING.monthlyUsd)}/mo</span>`
+      : `${money(PRICING.monthlyUsd * seats)}<span> / month</span>`;
+  const blocked = Boolean(state.unavailableReason);
+  const ctaLabel = kind === 'trial'
+    ? `Start ${money(PRICING.trialUsd)} trial`
+    : kind === 'annual'
+      ? `Subscribe (${money(PRICING.annualUsd * seats)}/yr)`
+      : `Subscribe (${money(PRICING.monthlyUsd * seats)}/mo)`;
+  const billingToggle = f.annualEnabled ? `<div class="unl-cycle" role="group" aria-label="Billing period">
+        <button type="button" class="unl-cycle-btn" data-unl-kind="${f.trialEnabled ? 'trial' : 'monthly'}" aria-pressed="${kind !== 'annual'}">Monthly</button>
+        <button type="button" class="unl-cycle-btn" data-unl-kind="annual" aria-pressed="${kind === 'annual'}">Annual · ${PRICING.annualMonthsFree} months free</button>
+      </div>` : '';
+  const altLinks = [];
+  if (kind === 'trial') altLinks.push(`<button type="button" class="unl-link-btn" data-unl-kind="monthly">Skip the trial and start at ${money(PRICING.monthlyUsd)}/mo</button>`);
+  if (kind !== 'trial' && f.trialEnabled && state.trialEligible !== false) altLinks.push(`<button type="button" class="unl-link-btn" data-unl-kind="trial">Try a day for ${money(PRICING.trialUsd)} first</button>`);
+  if (f.cryptoPayEnabled) altLinks.push(`<button type="button" class="unl-link-btn" data-pass-subscribe="unlimited">Pay ${money(PRICING.monthlyUsd)} for 30 days from Base USDC / Tron USDT balance (no auto-renew)</button>`);
+
+  return `<div class="pass-unlimited-card unl-offer ${state.highlighted ? 'is-requested' : ''}" data-unl-offer>
+      <div class="pass-unlimited-top">
+        <div>
+          <div class="pass-unlimited-kicker">Flat-rate subscription · ${esc(unlimitedStandardModel().name)}</div>
+          <div class="pass-unlimited-title-row"><strong>${esc(UNLIMITED_FUNNEL_CONFIG.brand.planName)}</strong></div>
+          <p class="pass-unlimited-sub">${PRICING.concurrentStreamsPerSeat} concurrent streams per seat, no 5-hour or weekly lockouts. After the daily full-speed allowance, requests keep running in a paced slow lane instead of stopping. <a href="/unlimited/" class="pass-unlimited-link">Plan details ↗</a></p>
+        </div>
+        <div class="pass-unlimited-action">
+          <div class="pass-unlimited-price">${priceMain}</div>
+        </div>
+      </div>
+      <div class="unl-offer-controls">
+        ${billingToggle}
+        ${kind === 'trial' ? '' : seatStepperHtml({ seats, disabled: state.busy })}
+      </div>
+      <div class="unl-terms" data-unl-terms>
+        <p><strong>${esc(d.today)}</strong> ${esc(d.renewal)}</p>
+        <p>${esc(d.cancel)}</p>
+        ${state.note ? `<p class="unl-terms-note">${esc(state.note)}</p>` : ''}
+      </div>
+      <div class="unl-offer-actions">
+        <button type="button" class="btn" data-unl-checkout="${esc(kind)}" ${state.busy || blocked ? 'disabled' : ''}>${esc(ctaLabel)}</button>
+        <span class="unl-offer-secure">Secure checkout by Stripe</span>
+      </div>
+      ${blocked ? `<p class="hint unl-warn">${esc(state.unavailableReason)}</p>` : ''}
+      ${altLinks.length ? `<div class="unl-alt">${altLinks.join('')}</div>` : ''}
+    </div>`;
+}
+
+function laneMeterHtml(sub) {
+  const pct = sub.slowLane || sub.metered ? 100 : sub.fastPct;
+  const status = sub.metered
+    ? 'Allowance used: covered requests bill at pay-as-you-go rates'
+    : sub.slowLane
+      ? `Slow lane${sub.slowLaneUnitsPerHour ? `, paced to ${formatUnits(sub.slowLaneUnitsPerHour)} units an hour` : ''}`
+      : 'Fast lane';
+  const detail = sub.perDay > 0
+    ? `${formatUnits(sub.used24h)} of ${formatUnits(sub.perDay)} full-speed units used in the last 24h`
+    : 'Full speed';
+  const when = [];
+  if (sub.slowLane && sub.nextAdmitIso) when.push(`next request admitted ${formatUtcClock(sub.nextAdmitIso)}`);
+  if (sub.resetIso) when.push(`full speed resets ${formatUtcClock(sub.resetIso)}`);
+  return `<div class="unl-lane ${sub.slowLane || sub.metered ? 'is-slow' : ''}" data-unl-lane>
+      <div class="unl-lane-head">
+        <strong>${esc(status)}</strong>
+        <span>${esc(detail)}</span>
+      </div>
+      <div class="unl-lane-track" role="meter" aria-label="Full-speed allowance used today" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}">
+        <div class="unl-lane-fill" style="width:${pct}%"></div>
+      </div>
+      ${when.length ? `<div class="unl-lane-foot">${esc(when.join(' · '))}</div>` : ''}
+    </div>`;
+}
+
+/**
+ * The card for an account with a card subscription.
+ * state: { sub, pendingSeats, busy, highlightCancel, features }
+ */
+export function renderUnlimitedSubscriptionHtml(state = {}) {
+  const sub = state.sub;
+  if (!sub) return '';
+  const pending = clampSeats(state.pendingSeats ?? sub.seats);
+  const seatsChanged = pending !== sub.seats;
+  const unit = sub.interval === 'year' ? 'yr' : 'mo';
+  const seatUnit = sub.interval === 'year' ? PRICING.annualUsd : PRICING.monthlyUsd;
+  let badgeText = 'Active';
+  let badgeClass = 'pro';
+  if (sub.pastDue) { badgeText = 'Payment failed'; badgeClass = ''; }
+  else if (sub.cancelAtPeriodEnd) { badgeText = 'Cancels at period end'; badgeClass = ''; }
+  else if (sub.trialActive) { badgeText = 'Trial'; }
+
+  const renewDate = formatUtc(sub.renewalIso);
+  const rows = [];
+  if (sub.trialActive && !sub.cancelAtPeriodEnd) {
+    rows.push(['Trial ends', formatUtc(sub.trialEndsIso || sub.renewalIso) || '—']);
+    rows.push(['Then', `${money(sub.priceUsd)}/${unit}, charged automatically`]);
+  } else if (sub.cancelAtPeriodEnd) {
+    rows.push(['Plan ends', renewDate || '—']);
+    rows.push(['Renewal', 'Off, no further charges']);
+  } else {
+    rows.push(['Renews', renewDate || '—']);
+    rows.push(['Next charge', `${money(sub.priceUsd)}/${unit}`]);
+  }
+  rows.push(['Seats', `${sub.seats} · ${sub.streams} concurrent streams`]);
+
+  const seatLocked = state.busy || sub.cancelAtPeriodEnd || sub.trialActive || sub.pastDue;
+  const seatHint = sub.trialActive
+    ? 'Seats can change once the trial converts.'
+    : sub.cancelAtPeriodEnd
+      ? 'Seats are fixed while the plan is set to end.'
+      : seatsChanged
+        ? (pending > sub.seats
+          ? `New total ${money(seatUnit * pending)}/${unit}. The prorated difference is charged now and the seat is added once it is paid.`
+          : `New total ${money(seatUnit * pending)}/${unit} from your next renewal. This period keeps its current seats.`)
+        : sub.entitledSeats !== sub.seats
+          ? `${sub.entitledSeats} seat${sub.entitledSeats === 1 ? '' : 's'} until the next renewal, then ${sub.seats}.`
+          : `${money(seatUnit)}/${unit} per seat, ${PRICING.concurrentStreamsPerSeat} streams each.`;
+
+  return `<div class="pass-unlimited-card is-active unl-sub ${state.highlightCancel ? 'is-requested' : ''}" data-unl-sub>
+      <div class="pass-unlimited-top">
+        <div>
+          <div class="pass-unlimited-kicker">Your subscription · ${esc(unlimitedStandardModel().name)}</div>
+          <div class="pass-unlimited-title-row"><strong>${esc(UNLIMITED_FUNNEL_CONFIG.brand.planName)}</strong><span class="badge ${badgeClass}">${esc(badgeText)}</span></div>
+          ${sub.pastDue ? '<p class="pass-unlimited-sub unl-warn">Your last payment failed. Update the card in the billing portal to keep the plan.</p>' : ''}
+        </div>
+        <div class="pass-unlimited-action">
+          <div class="pass-unlimited-price">${money(sub.priceUsd)}<span> / ${sub.interval === 'year' ? 'year' : 'month'}</span></div>
+        </div>
+      </div>
+      <dl class="unl-sub-rows">
+        ${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}
+      </dl>
+      ${laneMeterHtml(sub)}
+      <div class="unl-sub-seats">
+        ${seatStepperHtml({ seats: pending, disabled: seatLocked })}
+        ${seatsChanged && !seatLocked ? `<button type="button" class="btn sm" data-unl-seats-save>Change to ${pending} seat${pending === 1 ? '' : 's'}</button>` : ''}
+        <p class="hint">${esc(seatHint)}</p>
+      </div>
+      <div class="unl-sub-actions">
+        <button type="button" class="btn ghost sm" data-unl-portal ${state.busy ? 'disabled' : ''}>Billing portal ↗</button>
+        ${sub.cancelAtPeriodEnd ? '' : `<button type="button" class="btn ghost sm unl-cancel-btn" data-unl-cancel ${state.busy ? 'disabled' : ''}>Cancel plan</button>`}
+      </div>
+      ${state.highlightCancel && !sub.cancelAtPeriodEnd ? `<p class="hint">One click cancels renewal. The plan keeps working until ${esc(renewDate || 'the end of the paid period')}.</p>` : ''}
+    </div>`;
+}
+
+/**
+ * Signed-out panel for ?plan=unlimited while card subscriptions are on.
+ * Replaces the 30-day "consumed fee, manual renewal" wording.
+ */
+export function renderUnlimitedSignedOutPanelHtml({ kind = 'monthly', seats = 1, note = '', nowMs = Date.now() } = {}) {
+  const k = kind === 'trial' || kind === 'annual' ? kind : 'monthly';
+  const n = k === 'trial' ? 1 : clampSeats(seats);
+  const d = buildRenewalDisclosure(k, n, nowMs);
+  const price = k === 'annual'
+    ? `${money(PRICING.annualUsd * n)} a year`
+    : k === 'trial'
+      ? `${money(PRICING.trialUsd)} for ${PRICING.trialHours} hours, then ${money(PRICING.monthlyUsd)} a month`
+      : `${money(PRICING.monthlyUsd * n)} a month`;
+  return `<div class="panel" style="margin-top:0;">
+      <h2>Sign in to start the ${esc(UNLIMITED_FUNNEL_CONFIG.brand.planName)} (${esc(price)})</h2>
+      <p class="hint">Sign in with Google, GitHub, or a crypto wallet, or create a keyless paid key. Your plan choice carries through sign-in, and nothing is charged until you confirm in Stripe checkout.</p>
+      <div class="row"><button class="btn" type="button" data-account>Sign in</button><button class="btn ghost" type="button" data-prepaid>Create keyless paid key</button></div>
+    </div>
+    <div class="panel" style="margin-top:14px;">
+      <div class="billing-col-head"><h2>What you get</h2><a href="/unlimited/" class="btn ghost sm">Plan details ↗</a></div>
+      <p class="hint" style="margin:0;">${esc(unlimitedStandardModel().name)} across ${n * PRICING.concurrentStreamsPerSeat} concurrent streams (${PRICING.concurrentStreamsPerSeat} per seat), no 5-hour or weekly lockouts. After the daily full-speed allowance, requests keep running in a paced slow lane instead of stopping.</p>
+      <div class="unl-terms">
+        <p><strong>${esc(d.today)}</strong> ${esc(d.renewal)}</p>
+        <p>${esc(d.cancel)}</p>
+        ${note ? `<p class="unl-terms-note">${esc(note)}</p>` : ''}
+      </div>
+    </div>`;
+}
+
+/** Signed-out Unlimited card inside the general Plans preview. */
+export function renderUnlimitedSignedOutCardHtml() {
+  return `<div class="pass-unlimited-card" style="margin-top:12px;">
+      <div class="pass-unlimited-top">
+        <div>
+          <div class="pass-unlimited-kicker">Flat-rate subscription · ${esc(unlimitedStandardModel().name)}</div>
+          <div class="pass-unlimited-title-row"><strong>${esc(UNLIMITED_FUNNEL_CONFIG.brand.planName)}</strong></div>
+          <p class="pass-unlimited-sub">${PRICING.concurrentStreamsPerSeat} concurrent streams per seat, no 5-hour or weekly lockouts. Renews monthly until you cancel; cancel in 1 click. <a href="/unlimited/" class="pass-unlimited-link">Plan details ↗</a></p>
+        </div>
+        <div class="pass-unlimited-action">
+          <div class="pass-unlimited-price">${money(PRICING.monthlyUsd)}<span> / month per seat</span></div>
+          <button type="button" class="btn ghost sm" data-account>Sign in to subscribe</button>
+        </div>
+      </div>
+    </div>`;
+}

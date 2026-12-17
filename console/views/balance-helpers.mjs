@@ -510,7 +510,12 @@ export function renderUnlimitedSpecsGridHtml({
     </dl>`;
 }
 
-export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIERS) {
+// opts.unlimitedPanelHtml / opts.unlimitedCardHtml replace the 30-day Unlimited
+// copy while card subscriptions are on (see unlimited-subscription.mjs).
+export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIERS, opts = {}) {
+  if (String(requestedPlanId || '').trim().toLowerCase() === 'unlimited' && opts.unlimitedPanelHtml) {
+    return opts.unlimitedPanelHtml;
+  }
   if (String(requestedPlanId || '').trim().toLowerCase() === 'unlimited') {
     const exclHtml = formatUnlimitedExcludedVariantsHtml(UNLIMITED_PLAN.model);
     const specsGrid = renderUnlimitedSpecsGridHtml();
@@ -533,7 +538,7 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
       <div class="pass-tier-rate">${escapeBalanceHtml(formatFlashTierSummary(t.rateTier))}</div>
       <div class="pass-tier-desc">$${escapeBalanceHtml(t.creditsUsd)} kept forever as credits</div>
     </div>`).join('');
-  const unlimitedCard = `<div class="pass-unlimited-card" style="margin-top:12px;">
+  const unlimitedCard = opts.unlimitedCardHtml || `<div class="pass-unlimited-card" style="margin-top:12px;">
       <div class="pass-unlimited-top">
         <div>
           <div class="pass-unlimited-kicker">Flat-rate subscription fee · Consumed (not credits)</div>
