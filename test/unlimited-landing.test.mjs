@@ -1,0 +1,135 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { AGENT_TOOLS, PROTOCOLS, UNLIMITED_FUNNEL_CONFIG } from '../src/unlimited-config.mjs';
+import { UNLIMITED_SEAT_PRICE_USD } from '../src/plans-data.mjs';
+
+const ROOT = process.cwd();
+const read = (p) => readFileSync(join(ROOT, p), 'utf8');
+
+test('landing copy states the configured seat price', () => {
+  // The static landing page states the seat price in copy; a price change
+  // must update it too. Check the phrases that state Unlimited's own price.
+  const html = read('unlimited/index.html');
+  const phrases = [
+    /then \$(\d+)\/mo/g,
+    /start at \$(\d+)\/mo/gi,
+    /Monthly \(\$(\d+)\/mo\)/g,
+    /Standard · \$(\d+)\/mo/g,
+    /\$(\d+) a month/g,
+    /\$(\d+)\/mo \(\$\d+\/yr\)/g,
+    /id="unl-std-price">\$(\d+)</g,
+    /per \$(\d+) seat/g,
+  ];
+  let seen = 0;
+  for (const re of phrases) {
+    for (const m of html.matchAll(re)) {
+      seen += 1;
+      assert.equal(Number(m[1]), UNLIMITED_SEAT_PRICE_USD, `landing copy "${m[0]}" does not match the configured seat price`);
+    }
+  }
+  assert.ok(seen >= 8, `expected the seat price in at least 8 places, found ${seen}`);
+});
+
+test('landing blocks use known flags and Wave 2 tiles are gated', () => {
+  const html = read('unlimited/index.html');
+  const flags = Object.keys(UNLIMITED_FUNNEL_CONFIG.features);
+  const used = [...html.matchAll(/data-feature="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(used.length >= 10);
+  for (const f of used) assert.ok(flags.includes(f), `unknown flag ${f} in unlimited/index.html`);
+  for (const id of ['pro-tier', 'dev-extras', 'models']) {
+    assert.match(html, new RegExp(`id="${id}" data-feature="`), `#${id} must be flag-gated`);
+  }
+});
+
+test('speed strip is labelled as model-wide, not a subscriber experience', () => {
+  const html = read('unlimited/index.html');
+  assert.match(html, /Model speed \(24h, all traffic\)/);
+  assert.doesNotMatch(html, /Unlimited Plan speed|Live Speed ·/i);
+  const js = read('src/unlimited.js');
+  assert.match(js, /Excludes slot waits and slow-lane pacing/);
+  assert.match(js, /Reference figures, not live measurements/);
+  assert.doesNotMatch(js, /production telemetry/);
+});
+
+test('landing names the model sold today until model1214Live', () => {
+  const html = read('unlimited/index.html');
+  assert.doesNotMatch(html, /1214/, 'static HTML names the model sold today');
+  assert.match(html, /<span data-model-live hidden> live<\/span>/);
+  assert.match(html, /class="unl-pill-dot" aria-hidden="true" data-model-live hidden/);
+  assert.match(html, /href="\/models\/deepseek-v4\.1-flash\/" data-model-href/);
+
+  const js = read('src/unlimited.js');
+  assert.match(js, /\[data-model-live\]'\)\.forEach\(\(node\) => \{ node\.hidden = !features\.model1214Live; \}\)/);
+});
+
+test('static meta and JSON-LD describe only what production flags sell', () => {
+  const html = read('unlimited/index.html');
+  const head = html.slice(0, html.indexOf('</head>'));
+  assert.doesNotMatch(head, /\$250|\$1 1-day|try a day for \$1|Account MCP|web search|1214|Unlimited Pro/i);
+  const ld = JSON.parse(head.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  const offers = ld['@graph'].find((n) => n['@type'] === 'SoftwareApplication').offers;
+  assert.deepEqual(offers.map((o) => [o.name, o.price]), [['Unlimited Plan (30 days)', '25.00']]);
+});
+
+test('std-summary markup never goes through textContent', () => {
+  // std-summary holds <strong> markup from constants; it is written with
+  // innerHTML on #unl-std-summary, never via the [data-copy] textContent path.
+  assert.doesNotMatch(read('unlimited/index.html'), /data-copy="std-summary"/);
+  assert.match(read('src/unlimited.js'), /summaryEl\.innerHTML = flagCopy\('std-summary', FEATURES\);/);
+});
+
+test('unlimited/index.html meets brand, funnel, and no-slop gates', () => {
+  const unlHtml = readFileSync(join(ROOT, 'unlimited/index.html'), 'utf8');
+
+  for (const [label, html] of [['unlimited/index.html', unlHtml]]) {
+    assert.ok(html.includes('/logo-mark-white.png'), `${label}: missing official /logo-mark-white.png`);
+    assert.ok(html.includes('brand-period'), `${label}: missing coral .brand-period`);
+    assert.equal(html.includes('docs/logo-dark.svg'), false, `${label}: forbidden docs/logo-dark.svg`);
+    assert.equal(/[—–]/.test(html), false, `${label}: contains forbidden em/en dash`);
+    assert.equal(/Deposit Plan|Wholesale Pass/i.test(html), false, `${label}: contains forbidden legacy plan name`);
+    assert.equal(/streamvc|MacProvider/i.test(html), false, `${label}: contains internal hostname/name`);
+  }
+
+  // Required funnel sections and interactive elements on /unlimited/
+  assert.ok(unlHtml.includes('Run your agent all day.'));
+  assert.ok(unlHtml.includes('$25 a month.'));
+  assert.ok(unlHtml.includes('Try a day for $1'));
+  assert.ok(unlHtml.includes('The whole plan fits in five lines.'));
+  assert.ok(unlHtml.includes('Other plans send you for coffee. This one keeps going.'));
+  assert.ok(unlHtml.includes('Send the volume here. Save your best model for the hard parts.'));
+  assert.ok(unlHtml.includes('Your code stays yours.'));
+  assert.ok(unlHtml.includes('One prompt, then work as usual.'));
+  assert.ok(unlHtml.includes('Guides and data for coding agents.'));
+  assert.ok(unlHtml.includes('Let your agents run.'));
+  assert.ok(unlHtml.includes('/mcp/account'));
+  // The Baudwell comparison is held back until its claims match production.
+  assert.ok(!unlHtml.includes('/vs/baudwell/'));
+  assert.ok(unlHtml.includes('/SETUP.md'));
+
+  for (const tool of AGENT_TOOLS) {
+    assert.ok(unlHtml.includes(`data-setup-tool="${tool.id}"`), `missing tool tab ${tool.id}`);
+  }
+  for (const proto of PROTOCOLS) {
+    assert.ok(unlHtml.includes(`data-setup-proto="${proto.id}"`), `missing protocol button ${proto.id}`);
+  }
+
+  // Routing and build wiring
+  const viteCfg = readFileSync(join(ROOT, 'vite.config.js'), 'utf8');
+  const vercelCfg = JSON.parse(readFileSync(join(ROOT, 'vercel.json'), 'utf8'));
+  const sitemapScript = readFileSync(join(ROOT, 'scripts/build-sitemaps.mjs'), 'utf8');
+
+  assert.ok(viteCfg.includes("unlimited: resolve(__dirname, 'unlimited/index.html')"));
+  assert.equal(
+    vercelCfg.redirects.some((r) => r.source === '/unlimited' || r.source === '/unlimited/'),
+    false,
+    'vercel.json must not redirect /unlimited away from unlimited/index.html',
+  );
+  assert.ok(
+    vercelCfg.rewrites.some((r) => r.source === '/unlimited/' && r.destination === '/unlimited/index.html'),
+    'vercel.json missing /unlimited/ rewrite',
+  );
+  assert.ok(sitemapScript.includes("'/unlimited/'"), 'build-sitemaps.mjs missing /unlimited/');
+});
