@@ -1,0 +1,105 @@
+---
+title: Using Malibu with Vercel AI Gateway & AI SDK
+description: Connect api.malibu.tech/v1 to Vercel AI Gateway Private Inference via the Vercel CLI or use @malibu-ai/ai-sdk-provider directly in Next.js and Node.js apps.
+icon: server
+---
+
+Connect Malibu (`https://api.malibu.tech/v1`) to Vercel projects in two ways without waiting for marketplace review: register Malibu as a team-scoped provider in **Vercel AI Gateway Private Inference**, or install [`@malibu-ai/ai-sdk-provider`](https://www.npmjs.com/package/@malibu-ai/ai-sdk-provider) directly with the Vercel AI SDK.
+
+## Option 1: Vercel AI Gateway Private Inference
+
+Vercel AI Gateway Private Inference (Vercel CLI `v65.16.0` or later) lets your Vercel team call custom OpenAI-compatible endpoints under `private/<model-slug>` with unified AI Gateway logs, team-scoped keys, and model fallbacks.
+
+### 1. Register Malibu as a private provider
+
+Pass your `mp_*` key from [Console API Keys](https://malibu.tech/console/keys/) over stdin (`--api-key -`) so the secret does not stay in shell history:
+
+```bash theme={null}
+printf '%s' "$MALIBU_API_KEY" | vercel ai-gateway private-inference providers create malibu \
+  --base-url https://api.malibu.tech/v1 \
+  --connection-type openai \
+  --api-key -
+```
+
+### 2. Register Malibu models
+
+Map the Malibu model IDs you want to expose in your Vercel team gateway:
+
+```bash theme={null}
+vercel ai-gateway private-inference models create malibu-deepseek-v4.1-flash \
+  --provider malibu \
+  --api-model deepseek-v4.1-flash
+
+vercel ai-gateway private-inference models create malibu-deepseek-uncensored \
+  --provider malibu \
+  --api-model deepseek-v4.1-flash-uncensored
+
+vercel ai-gateway private-inference models create malibu-deepseek-tee \
+  --provider malibu \
+  --api-model deepseek-v4.1-flash-uncensored-tee
+
+vercel ai-gateway private-inference models create malibu-glm-uncensored \
+  --provider malibu \
+  --api-model glm-5.3-flash-uncensored
+```
+
+Check `GET https://api.malibu.tech/v1/models` or [malibu.tech/models](https://malibu.tech/models/) for all live canonical model IDs.
+
+### 3. Call models through the gateway
+
+Invoke any registered model using its `private/` prefix in the AI SDK:
+
+```ts theme={null}
+import { generateText } from 'ai';
+
+const { text } = await generateText({
+  model: 'private/malibu-deepseek-tee',
+  prompt: 'Explain RFC 9458 Oblivious HTTP in two sentences.',
+});
+
+console.log(text);
+```
+
+Private models stay scoped to your Vercel team and share AI Gateway observability and fallback configuration with public catalog models.
+
+## Option 2: Direct Vercel AI SDK Provider (`@malibu-ai/ai-sdk-provider`)
+
+Install the official open-source provider package ([malibu-integrations/ai-sdk-provider](https://github.com/malibu-integrations/ai-sdk-provider)) alongside `ai`:
+
+```bash theme={null}
+npm install @malibu-ai/ai-sdk-provider ai
+export MALIBU_API_KEY="mp_your_api_key_here"
+```
+
+Call `malibu()` with any live model ID for text generation, streaming, or tool calling:
+
+```ts theme={null}
+import { generateText, streamText } from 'ai';
+import { createMalibu, malibu } from '@malibu-ai/ai-sdk-provider';
+
+const { text } = await generateText({
+  model: malibu('deepseek-v4.1-flash-uncensored-tee'),
+  prompt: 'Summarize zero-data-retention enclave guarantees.',
+});
+
+// Or configure explicit settings per instance:
+const customMalibu = createMalibu({
+  apiKey: process.env.MALIBU_API_KEY,
+  baseURL: 'https://api.malibu.tech/v1',
+});
+
+const stream = streamText({
+  model: customMalibu('deepseek-v4.1-flash'),
+  prompt: 'Write a TypeScript helper to retry HTTP 503 with jitter.',
+});
+
+for await (const delta of stream.textStream) {
+  process.stdout.write(delta);
+}
+```
+
+## Plans, quotas, and confidential TEE routes
+
+- **Free community pool:** `glm-5.3-flash-uncensored` includes 1M free tokens/day on eligible accounts ([Get an API key](/getting-started/api-key)).
+- **Malibu Plans & Unlimited Plan:** **Malibu Plans** (`Starter Plan`, `Builder Plan`, `Pro Plan`, and `Max Plan`) keep 100% of deposits as non-expiring universal credits with 30-day discounted rates. The flat-rate **Unlimited Plan** (`$25 / 30 days`) covers `deepseek-v4.1-flash` across 2 concurrent slots ([malibu.tech/plans](https://malibu.tech/plans/)).
+- **Confidential TEE verification:** `deepseek-v4.1-flash-uncensored-tee` routes to Intel TDX enclaves with RAM-only ZDR. Inspect live DCAP quotes and `zdr_ramonly` binary proofs at [malibu.tech/verify](https://malibu.tech/verify/) and [Confined ZDR & EHBP](/network/confined-zdr).
