@@ -198,3 +198,11 @@ test('visible markup sells no search or Account MCP while those flags ship off',
   assert.doesNotMatch(visible, /mcp\/account|Account MCP|web search/i);
   assert.ok(html.includes('/mcp/account'), 'gated Account MCP copy is still in the page for when the flag turns on');
 });
+
+test('calculator makes no official-API price comparison', () => {
+  const html = read('unlimited/index.html');
+  const js = read('src/unlimited.js');
+  assert.doesNotMatch(html, /official API|unl-calc-api|unl-bar-api|~\$300/);
+  assert.doesNotMatch(js, /apiEquivalentPerSeatUsd|unl-bar-api|unl-calc-api/);
+  for (const id of ['unl-calc-streams', 'unl-calc-price', 'unl-calc-units']) assert.ok(html.includes(`id="${id}"`), id);
+});

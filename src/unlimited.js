@@ -195,33 +195,19 @@ function initCalculator() {
   const outStreamsLabel = document.getElementById('unl-calc-streams-label');
   const outPrice = document.getElementById('unl-calc-price');
   const outUnits = document.getElementById('unl-calc-units');
-  const outApiValue = document.getElementById('unl-calc-api');
-  const barPay = document.getElementById('unl-bar-pay');
-  const barApi = document.getElementById('unl-bar-api');
-  const barPayVal = document.getElementById('unl-bar-pay-v');
-  const barApiVal = document.getElementById('unl-bar-api-v');
 
-  const { monthlyUsd, concurrentStreamsPerSeat, apiEquivalentPerSeatUsd, fairUseUnitsPerPeriod } = UNLIMITED_FUNNEL_CONFIG.pricing;
-  const maxSeats = Number(slider.max) || 10;
+  const { monthlyUsd, concurrentStreamsPerSeat, fairUseUnitsPerPeriod } = UNLIMITED_FUNNEL_CONFIG.pricing;
 
   const update = () => {
     const seats = Number(slider.value) || 1;
     const streams = seats * concurrentStreamsPerSeat;
     const flatCost = seats * monthlyUsd;
-    const apiCost = seats * apiEquivalentPerSeatUsd;
-    const maxApi = maxSeats * apiEquivalentPerSeatUsd;
 
     if (seatsChip) seatsChip.textContent = String(seats);
     if (outStreams) outStreams.textContent = String(streams);
     if (outStreamsLabel) outStreamsLabel.textContent = `concurrent streams (${PRICE.concurrentStreamsPerSeat} per $${PRICE.monthlyUsd} seat)`;
     if (outPrice) outPrice.textContent = `$${flatCost}`;
     if (outUnits) outUnits.textContent = `${Math.round((seats * fairUseUnitsPerPeriod) / 1_000_000)}M`;
-    if (outApiValue) outApiValue.textContent = `~$${apiCost.toLocaleString('en-US')}`;
-
-    if (barPay) barPay.style.width = `${Math.max(2, (flatCost / maxApi) * 100).toFixed(1)}%`;
-    if (barApi) barApi.style.width = `${Math.max(6, (apiCost / maxApi) * 100).toFixed(1)}%`;
-    if (barPayVal) barPayVal.textContent = `$${flatCost}/mo`;
-    if (barApiVal) barApiVal.textContent = `~$${apiCost.toLocaleString('en-US')}/mo`;
   };
 
   slider.addEventListener('input', update);
