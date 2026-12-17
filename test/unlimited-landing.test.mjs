@@ -133,3 +133,13 @@ test('unlimited/index.html meets brand, funnel, and no-slop gates', () => {
   );
   assert.ok(sitemapScript.includes("'/unlimited/'"), 'build-sitemaps.mjs missing /unlimited/');
 });
+
+test('shipped balance copy names only the payment rails that are live, and relabelling keeps icons', () => {
+  const js = read('src/unlimited.js');
+  assert.doesNotMatch(js, /paid from card/);
+  assert.match(js, /paid from your Base USDC or Tron USDT balance/);
+  assert.match(js, /const label = link\.querySelector\('\[data-cta-label\]'\) \|\| link;/);
+  const html = read('unlimited/index.html');
+  assert.match(html, /class="nav-cta" data-checkout-mode="trial">\n\s+<span data-cta-label>Try a day for \$1<\/span>\n\s+<svg/);
+  assert.doesNotMatch(html, /30% to 50%/);
+});

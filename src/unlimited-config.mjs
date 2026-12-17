@@ -194,6 +194,9 @@ export function currentUnlimitedFeatures() {
  */
 export function effectiveCheckoutMode(mode = 'trial', features = UNLIMITED_FUNNEL_CONFIG.features) {
   const f = features || {};
+  // The 30-day balance activation is always available; resolving it again
+  // must not turn it into a card checkout.
+  if (mode === 'balance') return 'balance';
   if (mode === 'pro') return f.proTierEnabled ? 'pro' : 'balance';
   if (mode === 'crypto') return f.cryptoPayEnabled ? 'crypto' : 'balance';
   if (!f.cardSubscriptionEnabled) return 'balance';

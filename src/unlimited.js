@@ -28,7 +28,7 @@ export function flagCopy(key, features) {
   const card = features.cardSubscriptionEnabled;
   const trial = features.trialEnabled;
   const annual = features.annualEnabled;
-  const balanceTerms = `$${m} for 30 days, paid from card, Base USDC, or Tron USDT balance. No auto-renew.`;
+  const balanceTerms = `$${m} for 30 days, paid from your Base USDC or Tron USDT balance. No auto-renew.`;
   const copy = {
     'hero-micro': trial ? null : card ? `$${m}/mo per seat · cancel in 1 click anytime` : balanceTerms,
     'pricing-intro': trial && annual ? null
@@ -41,7 +41,7 @@ export function flagCopy(key, features) {
     sticky: trial ? null : card ? `$${m}/mo · 2 streams` : `$${m} / 30 days · 2 streams`,
     'std-summary': card
       ? `<strong>$${m}/mo auto-renew</strong> per seat. Cancel in 1 click anytime in Console; the plan runs to the end of the paid month.`
-      : `<strong>$${m} for 30 days</strong>, paid from card, Base USDC, or Tron USDT balance. No auto-renew; renew from Console in the last 7 days.`,
+      : `<strong>$${m} for 30 days</strong>, paid from your Base USDC or Tron USDT balance. No auto-renew; renew from Console in the last 7 days.`,
   };
   return copy[key] ?? null;
 }
@@ -354,7 +354,8 @@ function initBillingToggle(visitSrc) {
       if (link.closest('.unl-hero-micro')) {
         link.hidden = true;
       } else {
-        link.textContent = CTA_LABELS[mode][link.classList.contains('unl-btn--small') ? 'short' : 'full'];
+        const label = link.querySelector('[data-cta-label]') || link;
+        label.textContent = CTA_LABELS[mode][link.classList.contains('unl-btn--small') ? 'short' : 'full'];
       }
     }
   });
