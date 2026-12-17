@@ -354,7 +354,11 @@ function laneMeterHtml(sub) {
 export function renderUnlimitedSubscriptionHtml(state = {}) {
   const sub = state.sub;
   if (!sub) return '';
-  const pending = clampSeats(state.pendingSeats ?? sub.seats);
+  // An account can hold more seats than the funnel sells (portal or
+  // backend grant). Never clamp below what it has, so no change is
+  // suggested until the buyer moves the stepper.
+  const seatMax = Math.max(PRICING.maxSeats, sub.seats);
+  const pending = clampSeats(state.pendingSeats ?? sub.seats, seatMax);
   const seatsChanged = pending !== sub.seats;
   const unit = sub.interval === 'year' ? 'yr' : 'mo';
   const seatUnit = sub.interval === 'year' ? PRICING.annualUsd : PRICING.monthlyUsd;
@@ -407,7 +411,7 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
       </dl>
       ${laneMeterHtml(sub)}
       <div class="unl-sub-seats">
-        ${seatStepperHtml({ seats: pending, disabled: seatLocked })}
+        ${seatStepperHtml({ seats: pending, max: seatMax, disabled: seatLocked })}
         ${seatsChanged && !seatLocked ? `<button type="button" class="btn sm" data-unl-seats-save>Change to ${pending} seat${pending === 1 ? '' : 's'}</button>` : ''}
         <p class="hint">${esc(seatHint)}</p>
       </div>

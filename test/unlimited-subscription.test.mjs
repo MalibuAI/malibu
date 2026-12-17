@@ -524,3 +524,17 @@ test('pay-from-balance keeps the deposit-then-confirm flow when card checkout is
   const click = balance.slice(start, balance.indexOf('computeShortfallUsd(tierObj.priceUsd', start));
   assert.match(click, /if \(tierId === UNLIMITED_PLAN\.id\) unlState\.balanceIntent = true;/);
 });
+
+test('an account with more seats than the funnel sells shows no unprompted change', async () => {
+  const { renderUnlimitedSubscriptionHtml, parseUnlimitedSubscription } = await import('../console/views/unlimited-subscription.mjs');
+  const sub = parseUnlimitedSubscription({
+    unlimited: { active: true, billing_mode: 'card_subscription', subscription_status: 'active', subscription_seats: 3, subscription_interval: 'month', renewal_date_utc: '2027-01-15T00:00:00Z' },
+  });
+  assert.equal(sub.seats, 3);
+  const html = renderUnlimitedSubscriptionHtml({ sub, pendingSeats: null, busy: false, features: { cardSubscriptionEnabled: true } });
+  assert.doesNotMatch(html, /Change to 2 seats/);
+  assert.doesNotMatch(html, /data-unl-seats-save(?![^>]*\bdisabled\b)[^>]*>/);
+  const balance = read('console/views/balance.js');
+  assert.match(balance, /clampSeats\(\(unlState\.pendingSeats \?\? 1\) \+ delta, seatMax\)/);
+  assert.doesNotMatch(balance, /if \(!closed\) refreshAll\(\);/);
+});

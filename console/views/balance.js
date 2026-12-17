@@ -47,7 +47,7 @@ import {
   savePendingPlan,
   takePendingPlan,
 } from '../auth.js';
-import { currentUnlimitedFeatures } from '../../src/unlimited-config.mjs';
+import { UNLIMITED_FUNNEL_CONFIG, currentUnlimitedFeatures } from '../../src/unlimited-config.mjs';
 import {
   UNLIMITED_RETURN_PATHS,
   unlimitedReturnUrl,
@@ -1842,7 +1842,8 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     if (stepBtn && !stepBtn.disabled) {
       const delta = Number(stepBtn.dataset.unlSeatStep) || 0;
       if (root.querySelector('[data-unl-sub]')) {
-        unlState.pendingSeats = clampSeats((unlState.pendingSeats ?? 1) + delta);
+        const seatMax = Math.max(UNLIMITED_FUNNEL_CONFIG.pricing.maxSeats, unlState.seatsSeed || 1);
+        unlState.pendingSeats = clampSeats((unlState.pendingSeats ?? 1) + delta, seatMax);
       } else {
         unlState.seats = clampSeats(unlState.seats + delta);
       }
@@ -2847,7 +2848,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       sayPass('Payment received. Your Unlimited Plan turns on as soon as Stripe confirms it, usually within a few seconds.');
       toast?.('Unlimited Plan checkout complete.');
       unlReturnTimers = [3000, 8000, 15000].map((ms) => setTimeout(() => {
-        if (!closed) refreshAll();
+        if (!closed) refreshAll().catch(() => {});
       }, ms));
     } else {
       sayPass('Checkout cancelled. Nothing was charged.');
@@ -2859,7 +2860,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   const onPageShow = (e) => {
     if (!e.persisted || closed) return;
     if (unlState.busy) setUnlimitedBusy(false);
-    refreshAll();
+    refreshAll().catch(() => {});
   };
   window.addEventListener('pageshow', onPageShow);
 
