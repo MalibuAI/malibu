@@ -1705,3 +1705,14 @@ nav[data-nav-pill].unl-nav .nav-links a[aria-current="page"] {
     transition: none;
   }
 }
+
+/* Only one plan card visible (Pro hidden by flag): center it. */
+.unl-pricing-grid.is-single {
+  grid-template-columns: minmax(0, 560px);
+  justify-content: center;
+}
+
+/* Blocks turned off by a feature flag (src/unlimited-config.mjs). */
+[data-feature][hidden] {
+  display: none !important;
+}

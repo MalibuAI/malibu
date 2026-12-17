@@ -315,3 +315,23 @@ test('balance.js calls the subscription endpoints only behind cardSubscriptionEn
   }
   assert.match(api, /\/v1\/plans\/unlimited\/\$\{path\}/);
 });
+
+test('setup prompt and landing blocks follow the Wave 2 flags', async () => {
+  const { buildAgentSetupPrompt } = await import('../src/unlimited-config.mjs');
+  const off = buildAgentSetupPrompt('claude-code', 'messages', 'standard');
+  assert.doesNotMatch(off, /mcp\/account/);
+  assert.doesNotMatch(off, /Wildcard aliasing/);
+  const on = buildAgentSetupPrompt('claude-code', 'messages', 'standard', { accountMcpEnabled: true, wildcardAliasingEnabled: true });
+  assert.match(on, /claude mcp add --transport http malibu-account https:\/\/api\.malibu\.tech\/mcp\/account/);
+  assert.match(on, /Wildcard aliasing/);
+
+  const html = read('unlimited/index.html');
+  const flags = Object.keys(UNLIMITED_FUNNEL_CONFIG.features);
+  const used = [...html.matchAll(/data-feature="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(used.length >= 10);
+  for (const f of used) assert.ok(flags.includes(f), `unknown flag ${f} in unlimited/index.html`);
+  for (const id of ['pro-tier', 'dev-extras', 'models']) {
+    assert.match(html, new RegExp(`id="${id}" data-feature="`), `#${id} must be flag-gated`);
+  }
+  assert.match(read('src/unlimited.css'), /\[data-feature\]\[hidden\] \{\n  display: none !important;/);
+});

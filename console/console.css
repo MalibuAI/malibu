@@ -1951,6 +1951,9 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 .unl-lane.is-slow .unl-lane-fill { background: #FFC629; }
 .unl-lane-foot { margin-top: 6px; font-size: 12px; color: rgba(250, 251, 255, 0.6); font-variant-numeric: tabular-nums; }
 .unl-cancel-btn { color: #FFB3A6; }
+/* ?action=cancel-unlimited: point at the subscription card and its Cancel button. */
+.pass-unlimited-card.unl-sub.is-requested { border-color: rgba(255, 198, 41, 0.7); }
+.pass-unlimited-card.unl-sub.is-requested .unl-cancel-btn { box-shadow: 0 0 0 1px rgba(255, 179, 166, 0.7); }
 @media (max-width: 720px) {
   .unl-sub-rows { grid-template-columns: 1fr; }
 }

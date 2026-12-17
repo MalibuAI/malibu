@@ -54,6 +54,10 @@ function applyFeatureFlags(features) {
     const text = flagCopy(node.dataset.copy, features);
     if (text !== null) node.textContent = text;
   });
+  document.querySelectorAll('.unl-pricing-grid').forEach((grid) => {
+    const shown = Array.from(grid.children).filter((n) => !n.hidden);
+    grid.classList.toggle('is-single', shown.length === 1);
+  });
 }
 
 function getVisitSource() {

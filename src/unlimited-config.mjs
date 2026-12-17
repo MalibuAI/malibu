@@ -255,8 +255,10 @@ export async function fetchLiveSpeedTelemetry(fetchImpl = globalThis.fetch, feat
  * Build a copy-safe agent setup prompt that keeps API keys in $MALIBU_API_KEY
  * or ~/.config/malibu/api_key and never writes raw secrets into git-tracked files.
  */
-export function buildAgentSetupPrompt(toolId = 'claude-code', protocol = 'messages', planMode = 'standard') {
+export function buildAgentSetupPrompt(toolId = 'claude-code', protocol = 'messages', planMode = 'standard', features = currentUnlimitedFeatures()) {
   const { endpoints, models } = UNLIMITED_FUNNEL_CONFIG;
+  const mcpOn = Boolean(features?.accountMcpEnabled);
+  const aliasOn = Boolean(features?.wildcardAliasingEnabled);
   const isPro = planMode === 'pro';
   const mainModel = isPro ? models.proAdaptiveId : models.standardId;
   const fastModel = models.standardId;
@@ -281,7 +283,7 @@ export function buildAgentSetupPrompt(toolId = 'claude-code', protocol = 'messag
     'API key env var: $MALIBU_API_KEY (stored in ~/.config/malibu/api_key)',
     `Primary model: ${mainModel}`,
     ...(isPro ? [`Subagent / fast model: ${fastModel}`] : []),
-    `Account MCP (optional): ${endpoints.mcpAccount}`,
+    ...(mcpOn ? [`Account MCP (optional): ${endpoints.mcpAccount}`] : []),
   ];
 
   const formatPrompt = (intro, details, steps) => {
@@ -312,8 +314,8 @@ export function buildAgentSetupPrompt(toolId = 'claude-code', protocol = 'messag
                 `ANTHROPIC_DEFAULT_HAIKU_MODEL=${fastModel}`,
                 `CLAUDE_CODE_SUBAGENT_MODEL=${fastModel}`,
               ]
-            : ['Wildcard aliasing (optional): enable on your Unlimited key in Console to route default Claude model names automatically.']),
-          `Account MCP: claude mcp add --transport http malibu-account ${endpoints.mcpAccount}`,
+            : aliasOn ? ['Wildcard aliasing (optional): enable on your Unlimited key in Console to route default Claude model names automatically.'] : []),
+          ...(mcpOn ? [`Account MCP: claude mcp add --transport http malibu-account ${endpoints.mcpAccount}`] : []),
         ],
         [
           'Export ANTHROPIC_BASE_URL, ANTHROPIC_AUTH_TOKEN (sourced from ~/.config/malibu/api_key), and ANTHROPIC_MODEL in my shell profile or ~/.claude/settings.json env block.',
