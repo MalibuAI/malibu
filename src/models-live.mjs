@@ -13,7 +13,7 @@ import {
   snippetModelId,
 } from './models-data.mjs';
 import { applyTelemetry, fetchModelStats, telemetryStripRenderer } from './models-stats.mjs';
-import { loadRateCard } from './rate-card-source.mjs';
+import { isFallbackRateCard, loadRateCard } from './rate-card-source.mjs';
 
 const ROUTABILITY_URL = '/v1/stats/routability';
 const ROUTER_STATS_URL = '/v1/stats/router.json';
@@ -303,7 +303,7 @@ async function refresh() {
   const [routRes, routerRes, cardRes, liveModelsRes] = await Promise.allSettled([
     getJson(ROUTABILITY_URL),
     getJson(ROUTER_STATS_URL),
-    rateCardCache ? Promise.resolve(rateCardCache) : loadRateCard(getJson),
+    rateCardCache && !isFallbackRateCard(rateCardCache) ? Promise.resolve(rateCardCache) : loadRateCard(getJson),
     getJson(LIVE_MODELS_URL),
   ]);
 

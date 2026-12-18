@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { loadRateCard, RATE_CARD_MERGED_PATH, RATE_CARD_PATH } from '../src/rate-card-source.mjs';
+import { isFallbackRateCard, loadRateCard, RATE_CARD_MERGED_PATH, RATE_CARD_PATH } from '../src/rate-card-source.mjs';
 
 const { API_ORIGIN, loadCatalogInputs } = createRequire(import.meta.url)('../api/_catalog.js');
 
@@ -12,6 +12,7 @@ test('reads the merged view first', async () => {
   const seen = [];
   const card = await loadRateCard(async (url) => { seen.push(url); return merged; }, 'https://api.example');
   assert.equal(card, merged);
+  assert.equal(isFallbackRateCard(card), false);
   assert.deepEqual(seen, [`https://api.example${RATE_CARD_MERGED_PATH}`]);
 });
 
@@ -23,6 +24,7 @@ test('falls back to the plain card when the merged view fails or has no rows', a
       return url.endsWith(RATE_CARD_MERGED_PATH) ? failure() : signed;
     });
     assert.equal(card, signed);
+    assert.equal(isFallbackRateCard(card), true);
     assert.deepEqual(seen, [RATE_CARD_MERGED_PATH, RATE_CARD_PATH]);
   }
 });
@@ -43,4 +45,10 @@ test('api/_catalog.js reads the merged view first and falls back to the plain ca
     inputs = await loadCatalogInputs({ fetchJson: feeds({ [RATE_CARD_MERGED_PATH]: bad, [RATE_CARD_PATH]: signed }) });
     assert.equal(inputs.rateCard, signed);
   }
+  const throwingMerged = async (url) => {
+    if (url.endsWith(RATE_CARD_MERGED_PATH)) throw new Error('429');
+    return feeds({ [RATE_CARD_PATH]: signed })(url);
+  };
+  inputs = await loadCatalogInputs({ fetchJson: throwingMerged });
+  assert.equal(inputs.rateCard, signed);
 });

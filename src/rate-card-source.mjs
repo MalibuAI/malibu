@@ -13,6 +13,14 @@ function hasRows(card) {
   return Boolean(card && typeof card === 'object' && card.rows && typeof card.rows === 'object' && Object.keys(card.rows).length > 0);
 }
 
+// Plain cards returned because the merged view failed. Callers that cache a
+// card should not cache these, so a later poll retries the merged view.
+const fallbackCards = new WeakSet();
+
+export function isFallbackRateCard(card) {
+  return Boolean(card && typeof card === 'object' && fallbackCards.has(card));
+}
+
 // loadRateCard(getJson, base) returns the merged card, else the plain card.
 // getJson(url) must resolve to parsed JSON or throw.
 export async function loadRateCard(getJson, base = '') {
@@ -22,5 +30,7 @@ export async function loadRateCard(getJson, base = '') {
   } catch {
     // fall through to the plain card
   }
-  return getJson(`${base}${RATE_CARD_PATH}`);
+  const plain = await getJson(`${base}${RATE_CARD_PATH}`);
+  if (plain && typeof plain === 'object') fallbackCards.add(plain);
+  return plain;
 }
