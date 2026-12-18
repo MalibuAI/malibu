@@ -30,6 +30,9 @@ function startSnow() {
   const canvas = document.createElement('canvas');
   canvas.className = 'holiday-snow';
   canvas.setAttribute('aria-hidden', 'true');
+  // Size it inline too: pages without brand.css would otherwise lay the canvas out at its
+  // device-pixel size (2x the viewport on retina phones) and make the page scroll sideways.
+  canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:60';
   document.body.appendChild(canvas);
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
