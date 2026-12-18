@@ -160,6 +160,10 @@ export function resolveUnlimitedCheckoutIntent(params = {}, features = {}, statu
   return { kind: 'monthly', seats, note: '' };
 }
 
+/** Use rules shown next to the checkout button; full text is in the Terms. */
+export const UNLIMITED_USE_RULES = 'Each seat is for one person\u2019s own use. No reselling, no shared team keys, no listing on Earn and no production app backends.';
+export const UNLIMITED_RULES_URL = '/terms/#unlimited';
+
 /**
  * Plain-language renewal terms shown next to the checkout button. The text
  * names today's charge, the first renewal date and amount, and how to cancel.
@@ -170,12 +174,14 @@ export function buildRenewalDisclosure(kind, seats = 1, nowMs = Date.now()) {
   const monthly = PRICING.monthlyUsd * n;
   const annual = PRICING.annualUsd * n;
   const cancel = 'Cancel in 1 click under Plans & Billing in Console. The plan keeps working until the end of the time you paid for.';
+  const rules = UNLIMITED_USE_RULES;
   if (kind === 'trial') {
     const renewIso = new Date(nowMs + PRICING.trialHours * 3_600_000).toISOString();
     return {
       today: `${money(PRICING.trialUsd)} today for ${PRICING.trialHours} hours (1 seat).`,
       renewal: `Then ${money(PRICING.monthlyUsd)} a month, charged automatically to the same card from about ${formatUtc(renewIso)} and every month after, unless you cancel before then.`,
       cancel: `${cancel} One trial per card and account.`,
+      rules,
     };
   }
   if (kind === 'annual') {
@@ -183,12 +189,14 @@ export function buildRenewalDisclosure(kind, seats = 1, nowMs = Date.now()) {
       today: `${money(annual)} today for 1 year (${seatLabel}).`,
       renewal: `Renews automatically every year at ${money(annual)} until you cancel.`,
       cancel,
+      rules,
     };
   }
   return {
     today: `${money(monthly)} today for 1 month (${seatLabel}).`,
     renewal: `Renews automatically every month at ${money(monthly)} until you cancel.`,
     cancel,
+    rules,
   };
 }
 
@@ -344,6 +352,7 @@ export function renderUnlimitedOfferHtml(state = {}) {
       <div class="unl-terms" data-unl-terms>
         <p><strong>${esc(d.today)}</strong> ${esc(d.renewal)}</p>
         <p>${esc(d.cancel)}</p>
+        <p data-unl-rules>${esc(d.rules)} <a href="${UNLIMITED_RULES_URL}">Plan rules</a></p>
         ${state.note ? `<p class="unl-terms-note">${esc(state.note)}</p>` : ''}
       </div>
       <div class="unl-offer-actions">
@@ -480,6 +489,7 @@ export function renderUnlimitedSignedOutPanelHtml({ kind = 'monthly', seats = 1,
       <div class="unl-terms">
         <p><strong>${esc(d.today)}</strong> ${esc(d.renewal)}</p>
         <p>${esc(d.cancel)}</p>
+        <p data-unl-rules>${esc(d.rules)} <a href="${UNLIMITED_RULES_URL}">Plan rules</a></p>
         ${note ? `<p class="unl-terms-note">${esc(note)}</p>` : ''}
       </div>
     </div>`;
