@@ -348,6 +348,13 @@ test('vercel.json 301s legacy root docs paths to /docs/* (GSC 404 cleanup)', asy
   const { existsSync, readdirSync } = await import('node:fs');
   const vercel = JSON.parse(readFileSync(join(ROOT, 'vercel.json'), 'utf8'));
   const find = (src) => vercel.redirects.find((r) => r.source === src);
+  // Redirects run before the filesystem, so a legacy source must not be a live page.
+  const notSiteRoute = (path) => {
+    for (const candidate of [path, `${path}.html`, join(path, 'index.html')]) {
+      assert.equal(existsSync(join(ROOT, candidate)), false, `/${path} is a site route (${candidate})`);
+      assert.equal(existsSync(join(ROOT, 'public', candidate)), false, `/${path} is a public file (${candidate})`);
+    }
+  };
 
   for (const section of ['getting-started', 'guides', 'agentic', 'cli', 'integrations', 'operations']) {
     const rule = find(`/${section}/:path+`);
@@ -355,7 +362,8 @@ test('vercel.json 301s legacy root docs paths to /docs/* (GSC 404 cleanup)', asy
     assert.equal(rule.destination, `/docs/${section}/:path+`);
     assert.equal(rule.permanent, true);
     assert.ok(existsSync(join(ROOT, 'docs', section)), `docs/${section} must exist`);
-    assert.equal(existsSync(join(ROOT, section)), false, `/${section} must not be a site route`);
+    notSiteRoute(section);
+    assert.equal(find(`/${section}/:path+/`)?.destination, `/docs/${section}/:path+/`, `Missing trailing-slash twin for /${section}/*`);
   }
 
   // /api and /network are live site routes, so only named docs pages redirect.
@@ -368,11 +376,10 @@ test('vercel.json 301s legacy root docs paths to /docs/* (GSC 404 cleanup)', asy
     for (const page of pages) {
       assert.ok(existsSync(join(ROOT, 'docs', section, `${page}.mdx`)), `docs/${section}/${page}.mdx must exist`);
     }
-    for (const page of pages) {
-      // The source must not be a live site page today.
-      assert.equal(existsSync(join(ROOT, section, page)), false, `/${section}/${page} is a site route`);
-      assert.equal(existsSync(join(ROOT, section, `${page}.html`)), false, `/${section}/${page}.html is a site route`);
-    }
+    for (const page of pages) notSiteRoute(join(section, page));
+    const twin = vercel.redirects.find((r) => r.source === `${rule.source}/`);
+    assert.equal(twin?.destination, `/docs/${section}/:page/`, `Missing trailing-slash twin for /${section}/<page>`);
+    assert.equal(twin?.permanent, true);
     if (section === 'api') {
       const functions = readdirSync(join(ROOT, 'api')).map((f) => f.replace(/\.(m?js|ts)$/, ''));
       for (const page of pages) assert.equal(functions.includes(page), false, `/api/${page} is a serverless function`);
@@ -384,7 +391,10 @@ test('vercel.json 301s legacy root docs paths to /docs/* (GSC 404 cleanup)', asy
   assert.equal(top?.permanent, true);
   for (const page of ['status', 'changelog', 'litepaper', 'roadmap']) {
     assert.ok(existsSync(join(ROOT, 'docs', `${page}.mdx`)), `docs/${page}.mdx must exist`);
+    notSiteRoute(page);
   }
+  assert.equal(find('/:page(status|changelog|litepaper|roadmap)/')?.destination, '/docs/:page/');
+  assert.equal(find('/index/')?.destination, '/');
   assert.equal(find('/index')?.destination, '/');
   assert.equal(find('/index')?.permanent, true);
   // /docs/guides has an index page, so the bare section redirects too.
