@@ -132,6 +132,7 @@
     { "source": "/docs/guides/index/", "destination": "/docs/guides", "permanent": true },
     { "source": "/getting-started/:path+", "destination": "/docs/getting-started/:path+", "permanent": true },
     { "source": "/guides/:path+", "destination": "/docs/guides/:path+", "permanent": true },
+    { "source": "/guides", "destination": "/docs/guides", "permanent": true },
     { "source": "/agentic/:path+", "destination": "/docs/agentic/:path+", "permanent": true },
     { "source": "/cli/:path+", "destination": "/docs/cli/:path+", "permanent": true },
     { "source": "/integrations/:path+", "destination": "/docs/integrations/:path+", "permanent": true },

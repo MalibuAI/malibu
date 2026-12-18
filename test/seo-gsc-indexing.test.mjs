@@ -363,9 +363,15 @@ test('vercel.json 301s legacy root docs paths to /docs/* (GSC 404 cleanup)', asy
     const rule = vercel.redirects.find((r) => r.source.startsWith(`/${section}/:page(`));
     assert.ok(rule, `Missing legacy redirect for /${section}/<docs page>`);
     assert.equal(rule.destination, `/docs/${section}/:page`);
+    assert.equal(rule.permanent, true);
     const pages = rule.source.slice(`/${section}/:page(`.length, -1).split('|');
     for (const page of pages) {
       assert.ok(existsSync(join(ROOT, 'docs', section, `${page}.mdx`)), `docs/${section}/${page}.mdx must exist`);
+    }
+    for (const page of pages) {
+      // The source must not be a live site page today.
+      assert.equal(existsSync(join(ROOT, section, page)), false, `/${section}/${page} is a site route`);
+      assert.equal(existsSync(join(ROOT, section, `${page}.html`)), false, `/${section}/${page}.html is a site route`);
     }
     if (section === 'api') {
       const functions = readdirSync(join(ROOT, 'api')).map((f) => f.replace(/\.(m?js|ts)$/, ''));
@@ -375,8 +381,13 @@ test('vercel.json 301s legacy root docs paths to /docs/* (GSC 404 cleanup)', asy
 
   const top = find('/:page(status|changelog|litepaper|roadmap)');
   assert.equal(top?.destination, '/docs/:page');
+  assert.equal(top?.permanent, true);
   for (const page of ['status', 'changelog', 'litepaper', 'roadmap']) {
     assert.ok(existsSync(join(ROOT, 'docs', `${page}.mdx`)), `docs/${page}.mdx must exist`);
   }
   assert.equal(find('/index')?.destination, '/');
+  assert.equal(find('/index')?.permanent, true);
+  // /docs/guides has an index page, so the bare section redirects too.
+  assert.equal(find('/guides')?.destination, '/docs/guides');
+  assert.equal(find('/guides')?.permanent, true);
 });
