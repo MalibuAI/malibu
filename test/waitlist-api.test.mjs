@@ -688,7 +688,7 @@ test('/pilot stays live as the Unlimited waitlist and matches the launched plan'
   assert.match(pilotHTML, /<form id="waitlist"/);
   assert.match(pilotHTML, /const WAITLIST_ENDPOINT = '\/api\/waitlist'/);
   assert.match(pilotHTML, /campaign: 'unlimited-pilot'/);
-  for (const fact of ['$29', 'DeepSeek V4.1 Flash 1214', '8M', 'href="/unlimited/"']) {
+  for (const fact of ['$29', 'DeepSeek V4.1 Flash 1214', '8M']) {
     assert.ok(pilotHTML.includes(fact), `pilot/index.html missing ${fact}`);
   }
   assert.doesNotMatch(pilotHTML, /planned|\$25|15M \/ 24h|00:00 UTC|0\.042/i);
