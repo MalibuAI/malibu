@@ -679,16 +679,21 @@ test('waitlist-unsubscribe does not mutate on GET and updates Resend on POST (fo
   assert.deepEqual(notFoundRes.json(), { status: 'unsubscribed' });
 });
 
-test('/pilot redirects to the launched Unlimited Plan on /unlimited/', () => {
+test('/pilot stays live as the Unlimited waitlist and matches the launched plan', () => {
   const vercel = JSON.parse(fs.readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
-  for (const source of ['/pilot', '/pilot/']) {
-    assert.ok(
-      vercel.redirects.some((r) => r.source === source && r.destination === '/unlimited/' && r.permanent === false),
-      `${source} must redirect to /unlimited/`,
-    );
+  assert.equal(vercel.redirects.some((r) => r.source === '/pilot' || r.source === '/pilot/'), false, '/pilot must not redirect');
+  const vite = fs.readFileSync(new URL('../vite.config.js', import.meta.url), 'utf8');
+  assert.match(vite, /pilot: resolve\(__dirname, 'pilot\/index\.html'\)/);
+  const pilotHTML = fs.readFileSync(new URL('../pilot/index.html', import.meta.url), 'utf8');
+  assert.match(pilotHTML, /<form id="waitlist"/);
+  assert.match(pilotHTML, /const WAITLIST_ENDPOINT = '\/api\/waitlist'/);
+  assert.match(pilotHTML, /campaign: 'unlimited-pilot'/);
+  for (const fact of ['$29', 'DeepSeek V4.1 Flash 1214', '8M', 'href="/unlimited/"']) {
+    assert.ok(pilotHTML.includes(fact), `pilot/index.html missing ${fact}`);
   }
+  assert.doesNotMatch(pilotHTML, /planned|\$25|15M \/ 24h|00:00 UTC|0\.042/i);
   const plansHTML = fs.readFileSync(new URL('../plans/index.html', import.meta.url), 'utf8');
-  for (const planFact of ['$29', 'DeepSeek V4.1 Flash 1214', '50 seats', 'href="/unlimited/"']) {
+  for (const planFact of ['$29', 'DeepSeek V4.1 Flash 1214', 'href="/unlimited/"']) {
     assert.ok(plansHTML.includes(planFact), `plans/index.html missing ${planFact}`);
   }
 });

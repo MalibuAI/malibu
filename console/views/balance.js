@@ -34,14 +34,6 @@ import {
   alertBody, alertView, describeAlertResult, featureUnavailable, keysView, parseTopupParam,
 } from '../budget-alerts.mjs';
 import { UNLIMITED_MODEL_CHOICES, UNLIMITED_PLAN, WHOLESALE_TIERS } from '../../src/plans-data.mjs';
-
-// The model the account's current Unlimited period covers. A period bought
-// before the 1214 switch keeps its model until it renews.
-function unlimitedModelName(model) {
-  const id = String(model || '').replace(/^deepseek\//i, '');
-  const choice = Object.values(UNLIMITED_MODEL_CHOICES).find((c) => c.id === id);
-  return choice ? choice.name : UNLIMITED_PLAN.modelName;
-}
 import { renderQRSvg } from '../../src/qr-svg.mjs';
 import {
   readWalletAuthSession,
@@ -121,6 +113,14 @@ import {
   validateStripeTopupAmount,
 } from './balance-helpers.mjs';
 import { evaluateUpgradePromptState, renderUpgradePromptHtml } from './upgrade-prompt.mjs';
+
+// The model the account's current Unlimited period covers. A period bought
+// before the 1214 switch keeps its model until it renews.
+function unlimitedModelName(model) {
+  const id = String(model || '').replace(/^deepseek\//i, '');
+  const choice = Object.values(UNLIMITED_MODEL_CHOICES).find((c) => c.id === id);
+  return choice ? choice.name : UNLIMITED_PLAN.modelName;
+}
 
 export const title = 'Plans & Billing';
 
