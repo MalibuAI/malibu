@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -363,7 +363,7 @@ test('vercel.json 301s legacy root docs paths to /docs/* (GSC 404 cleanup)', asy
     assert.equal(rule.permanent, true);
     assert.ok(existsSync(join(ROOT, 'docs', section)), `docs/${section} must exist`);
     notSiteRoute(section);
-    assert.equal(find(`/${section}/:path+/`)?.destination, `/docs/${section}/:path+/`, `Missing trailing-slash twin for /${section}/*`);
+    assert.equal(find(`/${section}/:path+/`)?.destination, `/docs/${section}/:path+`, `Missing trailing-slash twin for /${section}/*`);
   }
 
   // /api and /network are live site routes, so only named docs pages redirect.
@@ -378,11 +378,12 @@ test('vercel.json 301s legacy root docs paths to /docs/* (GSC 404 cleanup)', asy
     }
     for (const page of pages) notSiteRoute(join(section, page));
     const twin = vercel.redirects.find((r) => r.source === `${rule.source}/`);
-    assert.equal(twin?.destination, `/docs/${section}/:page/`, `Missing trailing-slash twin for /${section}/<page>`);
+    assert.equal(twin?.destination, `/docs/${section}/:page`, `Missing trailing-slash twin for /${section}/<page>`);
     assert.equal(twin?.permanent, true);
     if (section === 'api') {
       const functions = readdirSync(join(ROOT, 'api')).map((f) => f.replace(/\.(m?js|ts)$/, ''));
       for (const page of pages) assert.equal(functions.includes(page), false, `/api/${page} is a serverless function`);
+      assert.equal(functions.some((f) => f.includes('[')), false, 'a dynamic /api route could be shadowed by these redirects');
     }
   }
 
@@ -393,11 +394,48 @@ test('vercel.json 301s legacy root docs paths to /docs/* (GSC 404 cleanup)', asy
     assert.ok(existsSync(join(ROOT, 'docs', `${page}.mdx`)), `docs/${page}.mdx must exist`);
     notSiteRoute(page);
   }
-  assert.equal(find('/:page(status|changelog|litepaper|roadmap)/')?.destination, '/docs/:page/');
+  assert.equal(find('/:page(status|changelog|litepaper|roadmap)/')?.destination, '/docs/:page');
   assert.equal(find('/index/')?.destination, '/');
   assert.equal(find('/index')?.destination, '/');
   assert.equal(find('/index')?.permanent, true);
   // /docs/guides has an index page, so the bare section redirects too.
   assert.equal(find('/guides')?.destination, '/docs/guides');
   assert.equal(find('/guides')?.permanent, true);
+});
+
+test('legacy docs URLs reported as 404 in Search Console redirect to existing docs pages', () => {
+  const vercel = JSON.parse(readFileSync(join(ROOT, 'vercel.json'), 'utf8'));
+  const toRegex = (source) =>
+    new RegExp(
+      `^${source
+        .replace(/:(\w+)\(([^)]+)\)/g, '(?<$1>$2)')
+        .replace(/:(\w+)\+/g, '(?<$1>[^/]+(?:/[^/]+)*)')}$`,
+    );
+  const resolve = (url) => {
+    for (const rule of vercel.redirects) {
+      if (rule.has) continue;
+      if (!/^[\w/:().|+-]+$/.test(rule.source) || rule.source.includes('*')) continue;
+      const match = toRegex(rule.source).exec(url);
+      if (!match) continue;
+      return rule.destination.replace(/:(\w+)\+?/g, (_, name) => match.groups[name]);
+    }
+    return null;
+  };
+  for (const url of [
+    '/getting-started/api-key',
+    '/getting-started/introduction',
+    '/guides/payments',
+    '/guides/receipts',
+    '/guides/pricing-comparison',
+    '/guides/provider-economics',
+    '/api/messages',
+    '/status',
+    '/status/',
+    '/guides/payments/',
+  ]) {
+    const dest = resolve(url);
+    assert.ok(dest?.startsWith('/docs/'), `${url} must redirect into /docs, got ${dest}`);
+    assert.ok(existsSync(join(ROOT, `${dest.slice(1)}.mdx`)), `${url} -> ${dest} must be an existing docs page`);
+  }
+  assert.equal(resolve('/index'), '/');
 });
