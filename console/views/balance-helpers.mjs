@@ -1,5 +1,5 @@
 // Pure helpers for Base USDC deposits, ABI encoding, and withdrawal calculations (#2709).
-import { UNLIMITED_PILOT, UNLIMITED_PLAN, WHOLESALE_MODELS, WHOLESALE_TIERS } from '../../src/plans-data.mjs';
+import { UNLIMITED_PLAN, WHOLESALE_MODELS, WHOLESALE_TIERS, unlimitedPlanModel } from '../../src/plans-data.mjs';
 import { OFFICIAL_MODEL_BENCHMARKS, formatBenchmarkUsd } from '../../src/pricing-benchmarks.mjs';
 
 export const BASE_CHAIN_ID = 8453;
@@ -497,49 +497,46 @@ export function renderUnlimitedSpecsGridHtml({
   priceUsd = UNLIMITED_PLAN.priceUsd,
   fairUseLimit = UNLIMITED_PLAN.fairUseUnitsPerPeriod,
   dailyCapUnits = UNLIMITED_PLAN.fairUseUnitsPerDay,
-  codingRange = UNLIMITED_PLAN.codingTokensRange || '1.7B to 2.5B+',
+  slowLane = true,
 } = {}) {
   const safeModel = String(model || UNLIMITED_PLAN.model).replace(/^deepseek\//i, '') || UNLIMITED_PLAN.model;
+  const planModel = unlimitedPlanModel();
   const flashModel = WHOLESALE_MODELS.find((m) => m.id === safeModel || m.apiId === safeModel)
-    || WHOLESALE_MODELS.find((m) => m.id === UNLIMITED_PLAN.model);
+    || (safeModel === planModel.id ? planModel : WHOLESALE_MODELS.find((m) => m.id === UNLIMITED_PLAN.model));
   const modelName = flashModel?.name || (safeModel === UNLIMITED_PLAN.model ? UNLIMITED_PLAN.modelName : safeModel);
   const paygRateSuffix = (flashModel?.payg?.in != null && flashModel?.payg?.out != null)
     ? ` ($${flashModel.payg.in.toFixed(3)}/$${flashModel.payg.out.toFixed(3)})`
     : '';
   const exclList = formatUnlimitedExcludedVariantsHtml(safeModel);
   const full1214Id = `${safeModel}-1214`;
-  const fairUseLabel = `${formatPlanUnits(fairUseLimit)} eq. units/${durationDays}d`;
-  const dailyCapLabel = dailyCapUnits > 0 ? ` + ${formatPlanUnits(dailyCapUnits)} rolling 24h pace cap` : '';
+  const periodLabel = fairUseLimit > 0 ? `${formatPlanUnits(fairUseLimit)} eq. units/${durationDays}d` : 'No monthly token cap';
+  const dailyLabel = dailyCapUnits > 0 ? `${formatPlanUnits(dailyCapUnits)} full-speed eq. units per rolling 24h` : 'No daily allowance';
+  const pastDaily = slowLane
+    ? `Past the 24h allowance, requests keep running in a slower lane (${formatPlanUnits(UNLIMITED_PLAN.slowLaneStartUnitsPerHour)} units/hour, easing to ${formatPlanUnits(UNLIMITED_PLAN.slowLaneFloorUnitsPerHour)}) until the rolling total drops back; never billed extra. A paced request may wait or get HTTP 429 with <code>Retry-After</code>.`
+    : `Excess bills at PAYG${escapeBalanceHtml(paygRateSuffix)}.`;
   return `<dl class="unlimited-specs-grid">
-      <div><dt>Covered model</dt><dd><strong>${escapeBalanceHtml(modelName)}</strong> (<code>${escapeBalanceHtml(safeModel)}</code>, standard speed). Excludes ${exclList} (<code>${escapeBalanceHtml(full1214Id)}</code> is live separately on PAYG).</dd></div>
-      <div><dt>Concurrency &amp; queue</dt><dd><strong>${escapeBalanceHtml(maxConcurrentSlots)} concurrent slots</strong> and no 5-hour or weekly windows (the 24h pace cap below still applies). A 3rd request waits briefly; send <code>X-Wait-For-Slot: false</code> for HTTP 429.</dd></div>
-      <div><dt>Allowance &amp; 24h pace</dt><dd><strong>${escapeBalanceHtml(fairUseLabel)}${escapeBalanceHtml(dailyCapLabel)}</strong> (0.025x cached input, 0.25x uncached input, 1x output: roughly ${escapeBalanceHtml(codingRange)} coding tokens at 95% to 97% cached, 2% uncached, 1% to 3% output, up to 4B cached). Excess bills at PAYG${escapeBalanceHtml(paygRateSuffix)}.</dd></div>
-      <div><dt>Billing &amp; API key</dt><dd>${escapeBalanceHtml(formatPlanPrice(priceUsd))} consumed fee (Card, Base USDC, or Tron USDT; manual renewal in last 7d, no auto-renew). Works on your same API key with PAYG, <code>-tee</code>, 1M/day free models, and any Malibu Plan.</dd></div>
+      <div><dt>Covered model</dt><dd><strong>${escapeBalanceHtml(modelName)}</strong> (<code>${escapeBalanceHtml(safeModel)}</code>, standard speed). Excludes ${exclList}.</dd></div>
+      <div><dt>Concurrency &amp; queue</dt><dd><strong>${escapeBalanceHtml(maxConcurrentSlots)} concurrent slots</strong>, no 5-hour or weekly resets. A 3rd request waits briefly; send <code>X-Wait-For-Slot: false</code> for HTTP 429.</dd></div>
+      <div><dt>Allowance &amp; slow lane</dt><dd><strong>${escapeBalanceHtml(periodLabel)} · ${escapeBalanceHtml(dailyLabel)}</strong> (0.005x cached input, 0.25x uncached input, 1x output: roughly ${escapeBalanceHtml(UNLIMITED_PLAN.codingTokensPerDayRange)} coding tokens a day at 95% to 97% cached, 2% uncached, 1% to 3% output). ${pastDaily}</dd></div>
+      <div><dt>Billing &amp; API key</dt><dd>${escapeBalanceHtml(formatPlanPrice(priceUsd))} per seat, consumed fee. Card subscription: renews automatically each month (or year), cancel in 1 click. Base USDC or Tron USDT balance: 30 days, renew by hand in the last 7 days. Works on your same API key with PAYG, <code>-tee</code>, 1M/day free models, and any Malibu Plan.</dd></div>
     </dl>`;
 }
 
-// Card shown instead of the $25 Unlimited Plan to anyone without an active
-// subscription: that plan is no longer offered to new buyers (see UNLIMITED_PILOT).
-export function renderUnlimitedPilotCardHtml({ style = '' } = {}) {
-  const p = UNLIMITED_PILOT;
-  return `<div class="pass-unlimited-card is-pilot"${style ? ` style="${escapeBalanceHtml(style)}"` : ''} data-unlimited-pilot>
-      <div class="pass-unlimited-top">
-        <div>
-          <div class="pass-unlimited-kicker">New Unlimited · ${escapeBalanceHtml(p.seats)}-seat pilot</div>
-          <div class="pass-unlimited-title-row"><strong>${escapeBalanceHtml(p.name)}</strong><span class="badge pro">Seats open</span></div>
-          <p class="pass-unlimited-sub">${escapeBalanceHtml(p.summary)} The $${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} Unlimited Plan is no longer offered to new buyers.</p>
-        </div>
-        <div class="pass-unlimited-action">
-          <div class="pass-unlimited-price">$${escapeBalanceHtml(p.plannedPriceUsd)}<span> / month, planned</span></div>
-          <a class="btn sm" href="${escapeBalanceHtml(p.url)}">Claim a pilot seat</a>
-        </div>
-      </div>
-    </div>`;
-}
-
-export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIERS, { pilotCard = true } = {}) {
+// opts.unlimitedPanelHtml / opts.unlimitedCardHtml replace the 30-day Unlimited
+// copy while card subscriptions are on (see unlimited-subscription.mjs).
+export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIERS, opts = {}) {
+  if (String(requestedPlanId || '').trim().toLowerCase() === 'unlimited' && opts.unlimitedPanelHtml) {
+    return opts.unlimitedPanelHtml;
+  }
   if (String(requestedPlanId || '').trim().toLowerCase() === 'unlimited') {
-    return `<div class="panel" style="margin-top:0;"><h2>The $${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} Unlimited Plan is no longer offered to new buyers</h2><p class="hint">It is being replaced by the new Unlimited pilot. Claim one of ${escapeBalanceHtml(UNLIMITED_PILOT.seats)} seats, or pick a Malibu Plan below: 100% of the deposit stays spendable as credits.</p>${renderUnlimitedPilotCardHtml()}</div>${renderSignedOutHtml('', tiers, { pilotCard: false })}`;
+    const exclHtml = formatUnlimitedExcludedVariantsHtml(UNLIMITED_PLAN.model);
+    const specsGrid = renderUnlimitedSpecsGridHtml();
+    const unlimitedPreview = `<div class="panel" style="margin-top:14px;">
+      <div class="billing-col-head"><h2>What Unlimited Plan ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d) includes</h2><a href="/plans/#unlimited" class="btn ghost sm">Full plan specs ↗</a></div>
+      <p class="hint" style="margin:0;">Consumed subscription fee for flat-rate ${escapeBalanceHtml(UNLIMITED_PLAN.modelName)} across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent slots, built for Claude Code, Codex, Cline, Cursor, OpenCode, and Pi.</p>
+      ${specsGrid}
+    </div>`;
+    return `<div class="panel" style="margin-top:0;"><h2>Sign in to activate ${escapeBalanceHtml(UNLIMITED_PLAN.name)} ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d)</h2><p class="hint">Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to pay the $${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} monthly subscription fee by card (renews automatically, cancel in 1 click) or for 30 days from a Base USDC or Tron USDT balance (renew by hand) for flat-rate ${escapeBalanceHtml(UNLIMITED_PLAN.modelName)} across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent coding-agent slots (no monthly token cap, ~${escapeBalanceHtml(UNLIMITED_PLAN.codingTokensPerDayRange)} coding tokens a day at full speed, then a slower lane; excludes ${exclHtml}). Consumed on activation, stackable with Starter to Max Malibu Plans.</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button><button class="btn ghost" type="button" data-prepaid>Create keyless paid key</button></div></div>${unlimitedPreview}`;
   }
   const tier = requestedPlanId ? (tiers || []).find((t) => t.id === requestedPlanId) : null;
   const heading = tier ? `Sign in to activate ${escapeBalanceHtml(tier.name)} ($${escapeBalanceHtml(tier.priceUsd)})` : 'Sign in to add funds (Card, Base USDC, Tron USDT) or manage plans';
@@ -553,7 +550,20 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
       <div class="pass-tier-rate">${escapeBalanceHtml(formatFlashTierSummary(t.rateTier))}</div>
       <div class="pass-tier-desc">$${escapeBalanceHtml(t.creditsUsd)} kept forever as credits</div>
     </div>`).join('');
-  const unlimitedCard = pilotCard ? renderUnlimitedPilotCardHtml({ style: 'margin-top:12px;' }) : '';
+  const unlimitedCard = opts.unlimitedCardHtml || `<div class="pass-unlimited-card" style="margin-top:12px;">
+      <div class="pass-unlimited-top">
+        <div>
+          <div class="pass-unlimited-kicker">Flat-rate subscription fee · Consumed (not credits)</div>
+          <div class="pass-unlimited-title-row"><strong>${escapeBalanceHtml(UNLIMITED_PLAN.name)}</strong><span class="badge pro">Beta open · ${escapeBalanceHtml(UNLIMITED_PLAN.betaCap)} max</span></div>
+          <p class="pass-unlimited-sub"><strong>No monthly token cap</strong> on <strong>${escapeBalanceHtml(UNLIMITED_PLAN.modelName)}</strong> across <strong>${UNLIMITED_PLAN.maxConcurrentSlots} concurrent slots</strong>: ~${escapeBalanceHtml(UNLIMITED_PLAN.codingTokensPerDayRange)} coding tokens a day at full speed, then a slower lane instead of a lockout or overage bill. <a href="/plans/#unlimited" class="pass-unlimited-link">Full specs ↗</a></p>
+        </div>
+        <div class="pass-unlimited-action">
+          <div class="pass-unlimited-price">$${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)}<span> / ${UNLIMITED_PLAN.durationDays}d</span></div>
+          <button type="button" class="btn ghost sm" data-account>Sign in to activate</button>
+        </div>
+      </div>
+      ${renderUnlimitedSpecsGridHtml()}
+    </div>`;
   const plansPreview = `<div class="panel" style="margin-top:14px;">
     <div class="billing-col-head"><h2>What you get with Malibu Plans</h2><a href="/plans/" class="btn ghost sm">Compare rates ↗</a></div>
     <p class="hint" style="margin:0 0 10px;">Every Malibu Plan (Starter, Builder, Pro, Max) keeps 100% of your deposit as non-expiring universal credits spendable across all catalog models. Member rates (USD per 1M in/out) apply for 30 days on the 3 models below; Claude, GPT, Gemini, and <code>-tee</code> models use their published PAYG rates.</p>
@@ -572,14 +582,17 @@ export function parseUnlimitedPlanSummary(planData, catalog = null, nowMs = Date
   const active = Boolean(raw.active);
   const priceCredits = Number(cat.price_credits ?? UNLIMITED_PLAN.priceCredits);
   const priceUsd = Number.isFinite(priceCredits) && priceCredits > 0 ? priceCredits / 1_000_000 : UNLIMITED_PLAN.priceUsd;
-  const fairUseLimit = Math.max(1, Number(raw.fair_use_units_per_period ?? UNLIMITED_PLAN.fairUseUnitsPerPeriod) || UNLIMITED_PLAN.fairUseUnitsPerPeriod);
+  // 0 (or absent) means the plan has no monthly token cap.
+  const fairUseLimit = Math.max(0, Number(raw.fair_use_units_per_period ?? UNLIMITED_PLAN.fairUseUnitsPerPeriod) || 0);
   const fairUseUnits = Math.max(0, Number(raw.fair_use_units ?? 0) || 0);
-  const fairUsePct = Math.min(100, Math.round((fairUseUnits / fairUseLimit) * 100));
+  const fairUsePct = fairUseLimit > 0 ? Math.min(100, Math.round((fairUseUnits / fairUseLimit) * 100)) : 0;
   const hasDailyLimit = raw.fair_use_units_per_day !== undefined && raw.fair_use_units_per_day !== null;
   const fairUseDailyLimit = hasDailyLimit ? Math.max(0, Number(raw.fair_use_units_per_day) || 0) : 0;
   const fairUseUnits24h = Math.max(0, Number(raw.fair_use_units_24h ?? 0) || 0);
   const fairUseDailyPct = fairUseDailyLimit > 0 ? Math.min(100, Math.round((fairUseUnits24h / fairUseDailyLimit) * 100)) : 0;
   const fairUseDailyExceeded = Boolean(raw.fair_use_daily_exceeded);
+  const slowLane = Boolean(raw.slow_lane);
+  const slowLaneUnitsPerHour = Math.max(0, Number(raw.slow_lane_units_per_hour ?? 0) || 0);
 
   const formatDate = (iso) => {
     if (!iso) return '';
@@ -633,6 +646,8 @@ export function parseUnlimitedPlanSummary(planData, catalog = null, nowMs = Date
     fairUseDailyLimitExplicit: hasDailyLimit,
     fairUseDailyPct,
     fairUseDailyExceeded,
+    slowLane,
+    slowLaneUnitsPerHour,
     hasCatalog,
     salesEnabled,
     soldOut,
@@ -643,9 +658,16 @@ export function resolveUnlimitedCardView(u, { planInFlight = false } = {}) {
   let badgeText = 'Beta open · 50 max';
   let badgeClass = 'pro';
   if (u.active) {
-    const anyExceeded = Boolean(u.fairUseExceeded || u.fairUseDailyExceeded);
-    badgeText = anyExceeded ? 'Active · Standard PAYG overflow' : 'Active';
-    badgeClass = anyExceeded ? '' : 'pro';
+    if (u.fairUseExceeded || (u.fairUseDailyExceeded && !u.slowLane)) {
+      badgeText = 'Active · Standard PAYG overflow';
+      badgeClass = '';
+    } else if (u.slowLane) {
+      badgeText = 'Active · Slow lane';
+      badgeClass = '';
+    } else {
+      badgeText = 'Active';
+      badgeClass = 'pro';
+    }
   } else if (!u.hasCatalog) {
     badgeText = 'Availability unavailable';
     badgeClass = '';
@@ -731,7 +753,7 @@ export function formatPlanSubscribeError(err, planObj, balance = null, uncommitt
     case 'plan_idempotency_conflict':
       return { shortfallUsd: 0, clearPending: true, message: 'Activation request conflicted with a previous attempt. Refresh your plan status and try again.' };
     case 'auto_renew_unsupported':
-      return { shortfallUsd: 0, clearPending: true, message: 'The Unlimited Plan uses manual renewal only and cannot be set to auto-renew.' };
+      return { shortfallUsd: 0, clearPending: true, message: 'An Unlimited Plan paid from your balance renews by hand. For automatic renewal, subscribe by card.' };
     default:
       return { shortfallUsd: 0, clearPending: err?.status === 409, message: err?.message || `Could not activate ${planName}.` };
   }

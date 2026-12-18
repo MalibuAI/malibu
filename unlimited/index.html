@@ -1,0 +1,804 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#143A45" />
+  <meta name="description" content="Malibu Unlimited Plan: run DeepSeek V4.1 Flash 1214 across 2 concurrent coding-agent streams for $29 per 30 days. No monthly token cap, a slower lane after 8M units a day instead of a lockout, and a tri-protocol OpenAI + Anthropic + Responses API." />
+
+  <link rel="canonical" href="https://malibu.tech/unlimited/" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Malibu" />
+  <meta property="og:url" content="https://malibu.tech/unlimited/" />
+  <meta property="og:title" content="Malibu Unlimited Plan · Run your agent all day. $29 a month." />
+  <meta property="og:description" content="Flat-rate DeepSeek V4.1 Flash 1214 across 2 concurrent streams for $29 per 30 days. No monthly token cap and a tri-protocol OpenAI + Anthropic + Responses API." />
+  <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Malibu Unlimited Plan: Run your agent all day. $29 a month." />
+  <meta property="og:locale" content="en_US" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@malibuonbase" />
+  <meta name="twitter:creator" content="@malibuonbase" />
+  <meta name="twitter:title" content="Malibu Unlimited Plan · Run your agent all day. $29 a month." />
+  <meta name="twitter:description" content="2 concurrent coding-agent streams of DeepSeek V4.1 Flash 1214 for $29 per 30 days, no monthly token cap, and a tri-protocol API." />
+  <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+
+  <title>Malibu Unlimited Plan · Run your agent all day. $29 a month.</title>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": "https://malibu.tech/unlimited/#webpage",
+        "name": "Malibu Unlimited Plan",
+        "url": "https://malibu.tech/unlimited/",
+        "description": "Flat-rate DeepSeek V4.1 Flash 1214 coding-agent plan across 2 concurrent streams for $29 per 30 days, with a tri-protocol API.",
+        "isPartOf": {
+          "@type": "WebSite",
+          "name": "Malibu",
+          "url": "https://malibu.tech/"
+        }
+      },
+      {
+        "@type": "SoftwareApplication",
+        "name": "Malibu Unlimited Plan",
+        "url": "https://malibu.tech/unlimited/",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Any",
+        "offers": [
+          {
+            "@type": "Offer",
+            "name": "Unlimited Plan (30 days)",
+            "price": "29.00",
+            "priceCurrency": "USD",
+            "availability": "https://schema.org/InStock",
+            "url": "https://malibu.tech/unlimited/#pricing"
+          }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "How many concurrent streams are included per $29?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Every $29 Unlimited Plan seat includes 2 concurrent agent streams. A 3rd in-flight request waits briefly for an open slot, or returns HTTP 429 immediately if you send X-Wait-For-Slot: false."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How does prompt caching and the daily allowance work on coding agents?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Coding agents send 95% to 97% cached prompt input, 2% to 3% uncached input, and 1% to 3% output. No monthly token cap. Each rolling 24 hours runs at full speed up to 8M output-equivalent units (cached input counts 0.005x, uncached input 0.25x, output 1x), which is roughly 200M to 400M coding tokens at real agent cache ratios. Past that, requests keep running in a slower lane (400k units per hour, easing to 200k) until your rolling total drops back under 8M. The slow lane is never billed extra; a paced request may wait or get HTTP 429 with Retry-After."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does the Unlimited Plan run in a hardware enclave?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Unlimited runs DeepSeek V4.1 Flash on standard API routes. For hardware-isolated inference with zero-data-retention routing, use a -tee route with the same API key, billed pay-as-you-go. Verify live attestation quotes at malibu.tech/verify/."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" href="/favicon.png" type="image/png" sizes="512x512" />
+  <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+  <link rel="apple-touch-icon" href="/favicon-192.png" />
+  <link rel="stylesheet" href="/src/styles.css" />
+  <link rel="stylesheet" href="/src/unlimited.css" />
+</head>
+<body class="unl-page">
+
+<a href="#main-content" class="skip-link">Skip to content</a>
+
+<!-- SECTION 1: SHARED MALIBU TOP BAR -->
+<nav data-nav-pill class="unl-nav" aria-label="Primary navigation">
+  <a href="/" class="brand-lockup" aria-label="Malibu home">
+    <span class="brand-mark-circle">
+      <img src="/logo-mark-white.png" width="28" height="28" alt="" aria-hidden="true" />
+    </span>
+    <span class="brand-wordmark">Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span></span>
+  </a>
+  <button type="button" data-nav-toggle aria-expanded="false" aria-controls="site-nav-menu" aria-label="Menu" class="nav-toggle">
+    <svg width="18" height="14" viewBox="0 0 18 14" fill="none" aria-hidden="true"><path d="M1 1 H17 M1 7 H17 M1 13 H17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+  </button>
+  <div data-nav-menu id="site-nav-menu" class="nav-menu">
+    <div class="nav-links">
+      <a href="/models/">Models</a>
+      <a href="/plans/">Plans</a>
+      <a href="/unlimited/" aria-current="page">Unlimited</a>
+      <a href="https://malibu.tech/docs">Docs</a>
+      <a href="#live-speed">Model speed</a>
+    </div>
+    <div class="unl-nav-right">
+      <a href="/console/keys/" class="nav-signin-link">Sign in</a>
+      <a href="/console/balance/?plan=unlimited&amp;mode=trial" class="nav-cta" data-checkout-mode="trial">
+        <span data-cta-label>Try a day for $1</span>
+        <svg width="11" height="8" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+    </div>
+  </div>
+</nav>
+
+<main id="main-content" class="unl-main">
+  <div class="unl-wrap">
+
+    <!-- SECTION 2: HERO (SINGLE DOMINANT CONVERSION BLOCK) -->
+    <section class="unl-hero" id="top" aria-labelledby="unl-hero-heading">
+      <a class="unl-pill" href="/models/deepseek-v4.1-flash-1214/" data-model-href>
+        <span class="unl-pill-dot" aria-hidden="true" data-model-live></span>
+        <span><span data-model-name>DeepSeek V4.1 Flash 1214</span> · Unlimited Plan<span data-model-live> live</span> &rarr;</span>
+      </a>
+
+      <h1 id="unl-hero-heading" class="unl-h1">
+        Run your agent all day.<br />
+        <span class="unl-h1-accent">$29 a month.</span>
+      </h1>
+
+      <p class="unl-lede">
+        Flat-rate coding-agent access to <strong><span data-model-name>DeepSeek V4.1 Flash 1214</span></strong> across <strong>2 concurrent streams</strong> with no monthly token cap, a slower lane after 8M units a day instead of a lockout, and a tri-protocol OpenAI + Anthropic + Responses API<span data-feature="hostedSearchEnabled" hidden>, plus 50/day free web search</span>.
+      </p>
+
+      <div class="unl-cta-row">
+        <a id="unl-hero-cta" class="unl-btn unl-btn--primary" href="/console/balance/?plan=unlimited&amp;mode=trial" data-checkout-mode="trial">Try a day for $1</a>
+        <a class="unl-btn unl-btn--ghost" href="#pricing">See plans</a>
+      </div>
+
+      <p class="unl-hero-micro">
+        <span data-copy="hero-micro">$1 for 24h, then $29/mo · cancel in 1 click anytime</span><span data-feature="trialEnabled"> · <a href="/console/balance/?plan=unlimited&amp;billing=monthly" data-checkout-mode="monthly">Start at $29/mo</a></span>
+      </p>
+
+      <p class="unl-hero-free-link">
+        Or start with 1M free tokens/day &rarr; <a href="/SETUP.md">/SETUP.md</a>
+      </p>
+
+      <div class="unl-works-band" aria-label="Supported coding agents and IDEs">
+        <span class="unl-works-label">Works with</span>
+        <ul class="unl-works-list">
+          <li class="bcl-logo-chip"><span class="bcl-logo-well"><img src="/images/logos/models/claude.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>Claude Code</span></li>
+          <li class="bcl-logo-chip"><span class="bcl-logo-well"><img src="/images/logos/models/openai.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>Codex</span></li>
+          <li class="bcl-logo-chip"><span class="bcl-logo-well"><img src="/images/logos/ides/cursor.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>Cursor</span></li>
+          <li class="bcl-logo-chip"><span class="bcl-logo-well"><img src="/images/logos/ides/vscode.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>VS Code</span></li>
+          <li class="bcl-logo-chip"><span class="bcl-logo-well"><img src="/images/logos/ides/windsurf.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>Windsurf</span></li>
+          <li class="bcl-logo-chip"><span class="bcl-logo-well"><img src="/images/logos/ides/zed.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>Zed</span></li>
+          <li class="bcl-logo-chip"><span class="bcl-logo-well"><img src="/images/logos/ides/neovim.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>Neovim</span></li>
+          <li class="bcl-logo-chip"><span class="bcl-logo-well"><img src="/images/logos/ides/intellij.svg" alt="" width="18" height="18" loading="lazy" decoding="async" /></span><span>IntelliJ IDEA</span></li>
+        </ul>
+        <p class="unl-works-also">Plus OpenCode · Cline · Roo Code · Pi · Hermes · any OpenAI or Anthropic-compatible agent</p>
+      </div>
+    </section>
+
+    <!-- LIVE 24H SPEED & TELEMETRY STRIP -->
+    <section id="live-speed" class="unl-speed-strip" aria-label="Model speed and latency" data-feature="model1214Live">
+      <div class="unl-speed-head">
+        <span class="unl-speed-badge">
+          <span class="unl-speed-dot" aria-hidden="true"></span>
+          <span>Model speed<span data-feature="liveSpeedEnabled" hidden> (24h, all traffic)</span> · <span data-model-name>DeepSeek V4.1 Flash 1214</span></span>
+        </span>
+        <span id="unl-speed-status" class="unl-speed-meta">Reference, not live: DeepSeek V4.1 Flash 1214 measured on api.malibu.tech, 40 streamed requests, 17 Dec 2026</span>
+      </div>
+      <div class="unl-speed-grid">
+        <div class="unl-speed-cell">
+          <span id="unl-speed-median" class="unl-speed-val unl-speed-val--accent">241 tok/s</span>
+          <span class="unl-speed-label">median output speed<span data-feature="liveSpeedEnabled" hidden> (24h)</span></span>
+        </div>
+        <div class="unl-speed-cell">
+          <span id="unl-speed-p50" class="unl-speed-val">2284 ms</span>
+          <span class="unl-speed-label">p50 time to first token</span>
+        </div>
+        <div class="unl-speed-cell">
+          <span id="unl-speed-p95" class="unl-speed-val">3551 ms</span>
+          <span class="unl-speed-label">p95 time to first token</span>
+        </div>
+        <div class="unl-speed-cell">
+          <span class="unl-speed-val unl-speed-val--coral">2 streams</span>
+          <span class="unl-speed-label">concurrent per $29 seat</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- MAIN BENTO GRID: SECTIONS 3, 4, 5, 6, 7 -->
+    <div class="unl-grid">
+
+      <!-- SECTION 3: "THE WHOLE PLAN FITS IN FIVE LINES." -->
+      <section class="unl-tile unl-span-6 unl-split" id="spec" aria-labelledby="spec-heading">
+        <div class="unl-cap">
+          <p class="unl-kicker">What $29 buys</p>
+          <h2 id="spec-heading" class="unl-h2">The whole plan, line by line.</h2>
+          <p class="unl-body">
+            One flat fee for always-on <span data-model-name>DeepSeek V4.1 Flash 1214</span> agent loops. Distinct from non-expiring <a href="/plans/" style="color:var(--unl-breeze);text-decoration:underline;text-underline-offset:3px;">Malibu Plans</a> (Starter Plan to Max Plan), and stackable on the same API key.
+          </p>
+        </div>
+
+        <dl class="unl-spec">
+          <div class="unl-spec-row">
+            <dt>01 · price</dt>
+            <dd><strong>$29/mo</strong><span data-feature="annualEnabled"> (or <strong>$290/yr</strong>, 2 months free)</span>.<span data-feature="trialEnabled"> Start with a $1 1-day trial.</span></dd>
+          </div>
+          <div class="unl-spec-row">
+            <dt>02 · concurrency</dt>
+            <dd><strong>2 concurrent agent streams</strong> included per $29 seat. No monthly token cap: 8M full-speed units per rolling 24 hours, then a slower lane, never an overage bill.</dd>
+          </div>
+          <div class="unl-spec-row">
+            <dt>03 · protocols</dt>
+            <dd>Tri-protocol (<code>/v1/chat/completions</code>, <code>/v1/messages</code>, <code>/v1/responses</code>)<span data-feature="wildcardAliasingEnabled" hidden> + opt-in wildcard model aliasing</span>.</dd>
+          </div>
+          <div data-feature="hostedSearchEnabled" class="unl-spec-row" hidden>
+            <dt>04 · built-in tools</dt>
+            <dd><strong>50/day</strong> free hosted web search + BYOK Firecrawl, Exa, Context7<span data-feature="accountMcpEnabled" hidden> + Account MCP (<code>/mcp/account</code>)</span>.</dd>
+          </div>
+          <div class="unl-spec-row">
+            <dt>05 · catalog &amp; privacy</dt>
+            <dd>Not part of the $29: the rest of the catalog, including uncensored models and hardware-attested <code>-tee</code> routes, works on the same API key and is billed pay-as-you-go.</dd>
+          </div>
+        </dl>
+      </section>
+
+      <!-- SECTION 4: "OTHER PLANS SEND YOU FOR COFFEE. THIS ONE KEEPS GOING." -->
+      <section class="unl-tile unl-span-6 unl-split" id="lockouts" aria-labelledby="lockouts-heading">
+        <div class="unl-cap">
+          <p class="unl-kicker">A day of agent work</p>
+          <h2 id="lockouts-heading" class="unl-h2">Other plans send you for coffee. This one keeps going.</h2>
+          <p class="unl-body">
+            Claude Pro and Max plans have a session limit that resets every five hours, plus weekly limits (<a href="https://support.claude.com/en/articles/11647753-how-do-usage-and-length-limits-work" style="color:var(--unl-breeze);text-decoration:underline;text-underline-offset:3px;" rel="noopener">Anthropic help</a>). A busy refactor loop can use up a session and leave your terminal waiting. Malibu Unlimited gives you 2 concurrent streams for $29 with no 5-hour or weekly resets. After 8M full-speed units in a rolling 24 hours, the streams slow down instead of stopping.
+          </p>
+        </div>
+
+        <div class="unl-tl-wrap">
+          <div class="unl-tl" id="unl-timeline">
+            <div class="unl-tl-clock" data-tl-anim hidden>
+              <span>24-hour coding-agent simulation</span>
+              <span class="unl-tl-time" data-tl-time>09:00 UTC</span>
+            </div>
+
+            <div class="unl-tl-row">
+              <span class="unl-tl-name">
+                5h / weekly caps
+                <small class="unl-tl-state" data-tl-anim data-tl-state="windowed" hidden></small>
+              </span>
+              <div class="unl-track" role="img" aria-label="Windowed plans alternate between working and waiting for 5-hour or weekly resets">
+                <span class="unl-seg unl-seg--on" data-tl-seg="on" style="left:33.3%;width:10.5%"></span>
+                <span class="unl-seg unl-seg--wait" data-tl-seg="wait" style="left:43.8%;width:11.5%"></span>
+                <span class="unl-seg unl-seg--on" data-tl-seg="on" style="left:55.3%;width:10.5%"></span>
+                <span class="unl-seg unl-seg--wait" data-tl-seg="wait" style="left:65.8%;width:11.5%"></span>
+                <span class="unl-seg unl-seg--on" data-tl-seg="on" style="left:77.3%;width:10.5%"></span>
+                <span class="unl-tl-ph" data-tl-anim hidden></span>
+              </div>
+            </div>
+
+            <div class="unl-tl-row">
+              <span class="unl-tl-name unl-tl-name--us">
+                Malibu (2 streams)
+                <small class="unl-tl-state" data-tl-anim data-tl-state="malibu" hidden></small>
+              </span>
+              <div class="unl-track" role="img" aria-label="Malibu Unlimited keeps 2 concurrent streams running all day, in a slower lane after 8M units in 24 hours">
+                <span class="unl-seg unl-seg--stream"></span>
+                <span class="unl-tl-ph" data-tl-anim hidden></span>
+              </div>
+            </div>
+
+            <div class="unl-tl-row">
+              <span></span>
+              <div class="unl-axis">
+                <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span>
+              </div>
+            </div>
+
+            <div class="unl-tl-key">
+              <span><i class="unl-key-on"></i>working</span>
+              <span><i class="unl-key-wait"></i>5-hour / weekly lockout</span>
+              <span><i class="unl-key-us"></i>2 Malibu streams (slower lane after 8M units / 24h)</span>
+            </div>
+          </div>
+
+          <div class="unl-mini-table-wrap">
+            <table class="unl-mini-table">
+              <thead>
+                <tr>
+                  <th scope="col">Plan</th>
+                  <th scope="col">Price</th>
+                  <th scope="col">Streams</th>
+                  <th scope="col">Limits</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="is-malibu">
+                  <td><strong>Malibu Unlimited</strong></td>
+                  <td><strong>$29/mo</strong><span data-feature="annualEnabled"> ($290/yr)</span></td>
+                  <td><span class="unl-tag-win">2 concurrent</span></td>
+                  <td>8M units / rolling 24h, then a slower lane</td>
+                </tr>
+                <tr>
+                  <td>Claude Pro / Max</td>
+                  <td><a href="https://claude.com/pricing" style="color:var(--unl-breeze);text-decoration:underline;text-underline-offset:3px;" rel="noopener">$20 to $200/mo</a></td>
+                  <td>Usage-limited</td>
+                  <td><a href="https://support.claude.com/en/articles/11647753-how-do-usage-and-length-limits-work" style="color:var(--unl-breeze);text-decoration:underline;text-underline-offset:3px;" rel="noopener">Every 5 hours &amp; weekly</a></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 5: "SEND THE VOLUME HERE. SAVE YOUR BEST MODEL FOR THE HARD PARTS." -->
+      <section class="unl-tile unl-span-6" id="pairing" aria-labelledby="pairing-heading">
+        <div class="unl-cap">
+          <p class="unl-kicker">One API key for both</p>
+          <h2 id="pairing-heading" class="unl-h2">Send the volume here. Save your best model for the hard parts.</h2>
+          <p class="unl-body">
+            Most coding-agent turns do not need a frontier reasoning model. Route long subagent loops to Malibu Unlimited and keep frontier Claude or GPT models for architecture and tricky bugs on the exact same Malibu API key.
+          </p>
+        </div>
+
+        <div class="unl-pair">
+          <div class="unl-pair-col">
+            <p class="unl-kicker">Frontier PAYG on your same Malibu key</p>
+            <h3 class="unl-h3">Architecture, tricky bugs, the hardest reasoning</h3>
+            <ul>
+              <li><strong>Claude Opus 5.5, Claude Sonnet 5.5, and GPT-6.2</strong> live on your exact same Malibu API key</li>
+              <li><strong>21% to 50% off list price</strong> via non-expiring PAYG credits (<a href="/vs/cloud-apis/" style="color:var(--unl-breeze);text-decoration:underline;text-underline-offset:3px;">comparison</a>)</li>
+              <li>No second billing account or separate subscription required</li>
+              <li>Spend frontier tokens only when reasoning quality decides the outcome</li>
+            </ul>
+          </div>
+
+          <div class="unl-pair-col unl-pair-col--us">
+            <p class="unl-kicker" style="color:var(--unl-coral)">Malibu Unlimited · $29/mo</p>
+            <h3 class="unl-h3">Everything that runs long or runs often</h3>
+            <ul>
+              <li>Parallel subagents across <strong>2 concurrent streams</strong> per seat</li>
+              <li>Bulk refactors, migrations, and codebase search loops</li>
+              <li>Automated test suites, lint fixes, and CI review bots</li>
+              <li>Overnight runs that slow down after 8M units in 24 hours instead of stopping</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Real coding-agent prompt caching breakdown -->
+        <div class="unl-cache-box" aria-label="Coding-agent prompt caching breakdown">
+          <div class="unl-cache-head">
+            <strong style="font-size:15px">Why flat-rate agent math works: real prompt-caching ratios</strong>
+            <span class="unl-speed-meta">8M output-eq units per rolling 24h at full speed ≈ 200M to 400M coding tokens at the mix below (<a href="/plans/#unlimited" style="color:var(--unl-breeze);text-decoration:underline;text-underline-offset:3px;">plan terms</a>)</span>
+          </div>
+          <div class="unl-cache-bar" role="img" aria-label="95 to 97 percent cached prompt input, 2 to 3 percent uncached input, 1 to 3 percent output">
+            <span class="unl-cache-seg--hit"></span>
+            <span class="unl-cache-seg--miss"></span>
+            <span class="unl-cache-seg--out"></span>
+          </div>
+          <div class="unl-cache-legend">
+            <span><i class="unl-cache-dot unl-cache-dot--hit"></i>95% to 97% cached input (0.005x weight)</span>
+            <span><i class="unl-cache-dot unl-cache-dot--miss"></i>2% to 3% uncached input (0.25x weight)</span>
+            <span><i class="unl-cache-dot unl-cache-dot--out"></i>1% to 3% output tokens (1x weight)</span>
+          </div>
+        </div>
+
+        <!-- Interactive seat / concurrency calculator -->
+        <div class="unl-calc-controls">
+          <label class="unl-calc-label" for="unl-seats">
+            <span>Unlimited seats (each seat = 2 concurrent streams)</span>
+            <span id="unl-seats-n" class="unl-calc-chip">1</span>
+          </label>
+          <input id="unl-seats" class="unl-range" type="range" min="1" max="2" step="1" value="1" />
+        </div>
+
+        <div class="unl-calc-out">
+          <div class="unl-calc-card">
+            <b id="unl-calc-streams">2</b>
+            <span id="unl-calc-streams-label">concurrent streams (2 per $29 seat)</span>
+          </div>
+          <div class="unl-calc-card">
+            <b id="unl-calc-price">$29</b>
+            <span>flat monthly cost on Malibu</span>
+          </div>
+          <div class="unl-calc-card">
+            <b id="unl-calc-units">8M</b>
+            <span>full-speed output-equivalent units per rolling 24h</span>
+          </div>
+          <div class="unl-calc-card unl-calc-card--hi">
+            <b>$0</b>
+            <span>overage: past the daily allowance, a slower lane, one flat bill per seat</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 6: MODELS, PRO SLOT & BUILT-IN DEVELOPER EXTRAS -->
+      <article class="unl-tile unl-span-2" id="models" data-feature="proTierEnabled" hidden>
+        <div class="unl-badge-icon unl-badge-icon--coral" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>
+        </div>
+        <div class="unl-cap">
+          <p class="unl-kicker">Standard · $29/mo<span data-feature="annualEnabled"> or $290/yr</span></p>
+          <h3 class="unl-h3"><span data-model-name>DeepSeek V4.1 Flash 1214</span></h3>
+          <p class="unl-body">
+            Flat-rate <code data-model-id>deepseek-v4.1-flash-1214</code> across 2 concurrent streams<span data-feature="wildcardAliasingEnabled" hidden>, with opt-in wildcard model aliasing so Claude Code and Codex work without renaming models</span>.
+          </p>
+        </div>
+        <ul class="unl-feature-list">
+          <li data-feature="trialEnabled">$1 1-day trial included</li>
+          <li>2 concurrent agent streams per $29 seat</li>
+          <li>Uncensored &amp; frontier Claude, GPT, Gemini on the same key</li>
+        </ul>
+      </article>
+
+      <article class="unl-tile unl-span-2" id="pro-tier" data-feature="proTierEnabled" hidden>
+        <div class="unl-badge-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/><path d="M3 17.5l9 5 9-5"/></svg>
+        </div>
+        <div class="unl-cap">
+          <p class="unl-kicker">Optional Pro · $99/mo</p>
+          <h3 class="unl-h3">Kimi K3.1 Pro + adaptive</h3>
+          <p class="unl-body">
+            Everything in Standard, plus a $300/mo ($50/day) Kimi K3.1 Pro allowance per seat. Use <code>adaptive</code> to run Kimi first and fall back to DeepSeek V4.1 Flash automatically.
+          </p>
+        </div>
+        <ul class="unl-feature-list">
+          <li>2 concurrent streams per seat</li>
+          <li><code>adaptive</code> auto-fallback prevents mid-run stops</li>
+          <li>Never billed extra for overages</li>
+        </ul>
+      </article>
+
+      <article class="unl-tile unl-span-2" id="dev-extras" data-feature="hostedSearchEnabled" hidden>
+        <div class="unl-badge-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/><path d="M8 11h6M11 8v6"/></svg>
+        </div>
+        <div class="unl-cap">
+          <p class="unl-kicker">Built-in Developer Extras</p>
+          <h3 class="unl-h3">50/day Search<span data-feature="accountMcpEnabled" hidden> + Account MCP</span></h3>
+          <p class="unl-body">
+            Give your coding agent web search and documentation lookup<span data-feature="accountMcpEnabled" hidden>, plus self-service account controls,</span> without extra subscriptions.
+          </p>
+        </div>
+        <ul class="unl-feature-list">
+          <li><strong>50/day free hosted web search</strong> included</li>
+          <li>BYOK Exa, Firecrawl, Context7, and Context.dev passthrough</li>
+          <li data-feature="accountMcpEnabled" hidden>Streamable HTTP <strong>Account MCP</strong> (<code>/mcp/account</code>) to manage keys, balance, and usage inside Claude Code, Codex, or Cursor</li>
+        </ul>
+      </article>
+
+      <!-- SECTION 7: HARDWARE ENCLAVE ROUTES ON THE SAME KEY -->
+      <section class="unl-tile unl-span-6" id="privacy" aria-labelledby="privacy-heading">
+        <div class="unl-cap">
+          <p class="unl-kicker">Privacy</p>
+          <h2 id="privacy-heading" class="unl-h2">Need a hardware enclave? Same key.</h2>
+          <p class="unl-body">
+            Unlimited runs <span data-model-name>DeepSeek V4.1 Flash 1214</span> on standard API routes. When a task needs hardware-isolated inference, send it to a <code>-tee</code> route with the same API key, billed pay-as-you-go. Hosted cloud APIs work differently: on Azure OpenAI, for example, prompts flagged by content classification can be sampled for abuse review unless the customer is approved for modified abuse monitoring (<a href="https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/abuse-monitoring" style="color:var(--unl-breeze);text-decoration:underline;text-underline-offset:3px;" rel="noopener">Microsoft docs</a>).
+          </p>
+        </div>
+
+        <div class="unl-privacy-grid">
+          <div class="unl-privacy-col">
+            <p class="unl-kicker" style="color:var(--unl-faint)">Unlimited Plan</p>
+            <h3 class="unl-h3">Flat rate on standard routes</h3>
+            <ul class="unl-privacy-checks">
+              <li><span class="unl-check-ok">✓</span><span>2 concurrent streams per seat, no monthly token cap</span></li>
+              <li><span class="unl-check-ok">✓</span><span>Standard API routing, not a hardware enclave</span></li>
+              <li><span class="unl-check-ok">✓</span><span>One API key for Unlimited, pay-as-you-go models, and <code>-tee</code> routes</span></li>
+            </ul>
+          </div>
+
+          <div class="unl-privacy-col unl-privacy-col--tee">
+            <p class="unl-kicker">TEE routes · pay-as-you-go</p>
+            <h3 class="unl-h3">Hardware isolation you can verify</h3>
+            <ul class="unl-privacy-checks">
+              <li><span class="unl-check-ok">✓</span><span>Hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing</span></li>
+              <li><span class="unl-check-ok">✓</span><span>Live DCAP attestation quotes and RFC 9458 EHBP channel binding at <a href="/verify/" style="color:var(--unl-breeze);text-decoration:underline;text-underline-offset:3px;">/verify/</a></span></li>
+              <li><span class="unl-check-ok">✓</span><span>Pick a <code>-tee</code> model ID, such as <code>deepseek-v4.1-flash-uncensored-tee</code>; see <a href="https://malibu.tech/docs/network/router-and-tee" style="color:var(--unl-breeze);text-decoration:underline;text-underline-offset:3px;">Router &amp; TEE</a></span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- SECTION 8: INTERACTIVE SETUP SECTION -->
+    <section id="setup" class="unl-section" aria-labelledby="setup-heading">
+      <div class="unl-sec-head unl-sec-head--center">
+        <p class="unl-kicker">Setup in 30 seconds</p>
+        <h2 id="setup-heading" class="unl-h2">One prompt, then work as usual.</h2>
+        <p class="unl-body">
+          Pick your coding agent and API protocol, paste the prompt, and let the agent configure itself while keeping your key safely inside <code>$MALIBU_API_KEY</code> or <code>~/.config/malibu/api_key</code>.
+        </p>
+      </div>
+
+      <div class="unl-term" aria-label="Interactive agent setup prompt">
+        <div class="unl-term-top">
+          <div class="unl-tabs" role="tablist" aria-label="Coding agent">
+            <button type="button" class="unl-tab" role="tab" aria-selected="true" aria-controls="unl-snippet" data-setup-tool="claude-code">Claude Code</button>
+            <button type="button" class="unl-tab" role="tab" aria-selected="false" aria-controls="unl-snippet" data-setup-tool="opencode">OpenCode</button>
+            <button type="button" class="unl-tab" role="tab" aria-selected="false" aria-controls="unl-snippet" data-setup-tool="codex">Codex</button>
+            <button type="button" class="unl-tab" role="tab" aria-selected="false" aria-controls="unl-snippet" data-setup-tool="cline">Cline</button>
+            <button type="button" class="unl-tab" role="tab" aria-selected="false" aria-controls="unl-snippet" data-setup-tool="roo-code">Roo Code</button>
+            <button type="button" class="unl-tab" role="tab" aria-selected="false" aria-controls="unl-snippet" data-setup-tool="pi">Pi</button>
+            <button type="button" class="unl-tab" role="tab" aria-selected="false" aria-controls="unl-snippet" data-setup-tool="hermes">Hermes</button>
+            <button type="button" class="unl-tab" role="tab" aria-selected="false" aria-controls="unl-snippet" data-setup-tool="other">Other tools</button>
+          </div>
+        </div>
+
+        <div class="unl-proto-bar">
+          <div class="unl-proto-group" role="group" aria-label="API protocol">
+            <button type="button" class="unl-proto-btn" data-setup-proto="messages" aria-pressed="true">/v1/messages</button>
+            <button type="button" class="unl-proto-btn" data-setup-proto="chat" aria-pressed="false">/v1/chat/completions</button>
+            <button type="button" class="unl-proto-btn" data-setup-proto="responses" aria-pressed="false">/v1/responses</button>
+          </div>
+          <div class="unl-plan-pick" role="group" aria-label="Plan model" data-feature="proTierEnabled" hidden>
+            <button type="button" class="unl-proto-btn" data-setup-plan="standard" aria-pressed="true">Standard ($29)</button>
+            <button type="button" class="unl-proto-btn" data-setup-plan="pro" aria-pressed="false">Pro (Kimi)</button>
+          </div>
+        </div>
+
+        <pre id="unl-snippet" role="tabpanel"></pre>
+
+        <div class="unl-term-foot">
+          <span>Your existing provider profiles stay intact. Keys never touch git.</span>
+          <button type="button" id="unl-copy-btn" class="unl-btn unl-btn--primary unl-btn--small">Copy prompt</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 9: PRICING CARDS -->
+    <section id="pricing" class="unl-section" aria-labelledby="pricing-heading">
+      <div class="unl-sec-head unl-sec-head--center">
+        <p class="unl-kicker">Pricing</p>
+        <h2 id="pricing-heading" class="unl-h2">Flat rate. Double the streams.</h2>
+        <p class="unl-body">
+          <span data-copy="pricing-intro">Start with a $1 1-day trial or save 2 months with annual billing.</span> Want 100%-credits-kept member rates instead? Compare <a href="/plans/" style="color:var(--unl-breeze);text-decoration:underline;text-underline-offset:3px;">Malibu Plans ($9 to $149)</a>.
+        </p>
+
+        <div class="unl-billing-toggle" role="group" aria-label="Billing interval" data-feature="annualEnabled">
+          <button type="button" class="unl-billing-btn" data-billing-cycle="monthly" aria-pressed="true">Monthly ($29/mo)</button>
+          <button type="button" class="unl-billing-btn" data-billing-cycle="annual" aria-pressed="false">Annual (Save 2 months: $290/yr)</button>
+        </div>
+      </div>
+
+      <div class="unl-pricing-grid">
+        <!-- Standard Unlimited -->
+        <article class="unl-price-card unl-price-card--featured">
+          <div class="unl-price-head">
+            <p class="unl-kicker" style="color:var(--unl-coral)">Unlimited Plan</p>
+            <span class="unl-price-badge">2 Concurrent Streams</span>
+          </div>
+          <div class="unl-amount">
+            <span id="unl-std-price">$29</span><small id="unl-std-unit">/month</small>
+          </div>
+          <p id="unl-std-summary" class="unl-price-summary">
+            <strong>$1 today for 24h trial</strong>, then $29/mo auto-renew. Cancel in 1 click anytime in Console before 24h to pay nothing more.
+          </p>
+          <ul class="unl-feature-list">
+            <li><strong>2 concurrent agent streams</strong>, no monthly token cap</li>
+            <li><span data-model-name>DeepSeek V4.1 Flash 1214</span>: 8M full-speed units per rolling 24h, then a slower lane</li>
+            <li>Tri-protocol API<span data-feature="wildcardAliasingEnabled" hidden> + opt-in wildcard model aliasing</span></li>
+            <li data-feature="hostedSearchEnabled" hidden>50/day free web search + BYOK Exa/Firecrawl/Context7</li>
+            <li><span data-feature="accountMcpEnabled" hidden>Account MCP (<code>/mcp/account</code>) + </span><code>-tee</code> routes on the same key (pay-as-you-go)</li>
+            <li>Same-key PAYG access to the full catalog of frontier &amp; uncensored models</li>
+          </ul>
+          <a id="unl-std-cta" class="unl-btn unl-btn--primary" href="/console/balance/?plan=unlimited&amp;mode=trial" data-checkout-mode="trial">Try a day for $1</a>
+          <div class="unl-price-links">
+            <a id="unl-std-skip" data-feature="trialEnabled" href="/console/balance/?plan=unlimited&amp;billing=monthly">Skip trial, start at $29/mo</a>
+            <a id="unl-std-crypto" data-feature="cryptoPayEnabled" href="/console/balance/?plan=unlimited&amp;payment=crypto">Pay with Base USDC / Tron USDT ($29 / 30d)</a>
+          </div>
+        </article>
+
+        <!-- Pro Unlimited -->
+        <article class="unl-price-card" data-feature="proTierEnabled" hidden>
+          <div class="unl-price-head">
+            <p class="unl-kicker">Unlimited Pro</p>
+            <span class="unl-price-badge unl-price-badge--breeze">Kimi K3.1 Pro + Adaptive</span>
+          </div>
+          <div class="unl-amount">
+            $99<small>/month</small>
+          </div>
+          <p class="unl-price-summary">
+            <strong>$99/mo per seat</strong>, flat. Includes everything in Unlimited Standard plus $300/mo ($50/day) of Kimi K3.1 Pro allowance.
+          </p>
+          <ul class="unl-feature-list">
+            <li>Everything in Unlimited Standard (2 concurrent streams)</li>
+            <li><strong>Kimi K3.1 Pro</strong>: $300/mo list allowance ($50/day cap)</li>
+            <li><code>adaptive</code> model runs Kimi first, then DeepSeek V4.1 Flash</li>
+            <li>50/day free web search + BYOK<span data-feature="accountMcpEnabled" hidden> + Account MCP</span></li>
+            <li><code>-tee</code> routes on the same key (pay-as-you-go)</li>
+            <li>Cancel in 1 click anytime in Console</li>
+          </ul>
+          <a id="unl-pro-cta" class="unl-btn unl-btn--ghost" href="/console/balance/?plan=unlimited-pro">Get Unlimited Pro ($99/mo)</a>
+          <div class="unl-price-links">
+            <span>No trial on Pro. Switch or cancel anytime from Console.</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- SECTION 10: FAQ + GUIDES + CLOSING CTA -->
+    <section id="faq" class="unl-section" aria-labelledby="faq-heading">
+      <div class="unl-sec-head unl-sec-head--center">
+        <p class="unl-kicker">FAQ</p>
+        <h2 id="faq-heading" class="unl-h2">Technical details, no fine print.</h2>
+      </div>
+
+      <div class="unl-faq">
+        <details name="unl-faq" open data-feature="trialEnabled">
+          <summary>How does the $1 1-day trial and 1-click cancel work?</summary>
+          <p>Pay $1 today for 24 hours of full Unlimited Plan access (2 concurrent streams, tri-protocol API). Cancel in 1 click inside Console before the 24 hours end and you are not billed again. If you stay on, your plan renews at $29/month (or switch to $290/year for 2 months free). Limited to one $1 trial per card and per account.</p>
+        </details>
+        <details name="unl-faq">
+          <summary>How do 2 concurrent streams work when running subagents?</summary>
+          <p>Each $29 Unlimited seat runs 2 requests in parallel under the same API key. If your coding tool sends a 3rd concurrent request, it waits briefly for a free slot so parallel subagents do not crash. Send <code>X-Wait-For-Slot: false</code> if you prefer an immediate HTTP 429.</p>
+        </details>
+        <details name="unl-faq">
+          <summary>How does prompt caching affect the daily allowance?</summary>
+          <p>Coding agents typically send 95% to 97% cached input, 2% to 3% uncached input, and 1% to 3% output. No monthly token cap. Each rolling 24 hours runs at full speed up to 8M output-equivalent units (cached input counts 0.005x, uncached input 0.25x, output 1x), which is roughly 200M to 400M coding tokens at real agent cache ratios. Past that, requests keep running in a slower lane (400k units per hour, easing to 200k) until your rolling total drops back under 8M. The slow lane is never billed extra; a paced request may wait or get HTTP 429 with <code>Retry-After</code>.</p>
+        </details>
+        <details name="unl-faq" data-feature="wildcardAliasingEnabled" hidden>
+          <summary>What is opt-in wildcard model aliasing?</summary>
+          <p>Some editors and CLI agents hardcode model IDs like <code>claude-sonnet-4-5</code> or <code>gpt-5</code>. Turn on wildcard aliasing on an Unlimited API key in Console and Malibu routes those requests directly to your flat-rate Unlimited stream without editing per-project configs. Leave it off to call frontier Claude, GPT, Gemini, or uncensored models on the same key via PAYG.</p>
+        </details>
+        <details name="unl-faq">
+          <summary>What is the difference between Unlimited Plan and Malibu Plans (Starter to Max)?</summary>
+          <p>The <strong>Unlimited Plan</strong> is a flat-rate subscription fee ($29/mo<span data-feature="annualEnabled"> or $290/yr</span>) for continuous <span data-model-name>DeepSeek V4.1 Flash 1214</span> coding-agent loops across 2 concurrent streams per seat. <strong>Malibu Plans</strong> (Starter Plan $9, Builder Plan $19, Pro Plan $49, Max Plan $149) keep 100% of your deposit as non-expiring universal credits while unlocking discounted member rates on 3 core models. Both can be active on the same account.</p>
+        </details>
+        <details name="unl-faq" data-feature="accountMcpEnabled" hidden>
+          <summary>How does Account MCP (/mcp/account) work?</summary>
+          <p>Connect your coding agent to <code>https://api.malibu.tech/mcp/account</code> over Streamable HTTP using your Malibu key. Your agent can check remaining balance, inspect 24h usage, rotate or scope API keys, and check plan status without leaving the terminal.</p>
+        </details>
+        <details name="unl-faq">
+          <summary>Does the Unlimited Plan run in a hardware enclave?</summary>
+          <p>No. Unlimited runs <span data-model-name>DeepSeek V4.1 Flash 1214</span> on standard API routes. When a workload needs hardware-isolated inference and zero-data-retention routing, use a <code>-tee</code> route, such as <code>deepseek-v4.1-flash-uncensored-tee</code>, with the same API key, billed pay-as-you-go. Verify live attestation quotes at <a href="/verify/">malibu.tech/verify/</a>.</p>
+        </details>
+        <details name="unl-faq">
+          <summary>Can I pay with crypto instead of a card?</summary>
+          <p>Yes. You can activate the $29 / 30d Unlimited Plan with Base USDC (0 gas) or Tron USDT directly in Console, with manual renewal and no auto-charge.</p>
+        </details>
+      </div>
+    </section>
+
+    <!-- GUIDES & COMPARISONS -->
+    <section id="guides" class="unl-section" aria-labelledby="guides-heading">
+      <div class="unl-sec-head unl-sec-head--center">
+        <p class="unl-kicker">Compare &amp; Build</p>
+        <h2 id="guides-heading" class="unl-h2">Guides and data for coding agents.</h2>
+        <p class="unl-body">Side-by-side pricing breakdowns, hardware TEE verification, and copy-paste agent onboarding.</p>
+      </div>
+
+      <div class="unl-guides-grid">
+        <a class="unl-guide-card" href="/vs/featherless/">
+          <span class="unl-guide-tag">Comparison</span>
+          <h3>Malibu vs. Featherless AI</h3>
+          <p>How Malibu's agent plans, context windows and 1M free tokens a day compare, side by side.</p>
+          <span class="unl-guide-more">Read comparison &rarr;</span>
+        </a>
+        <a class="unl-guide-card" href="/vs/cloud-apis/">
+          <span class="unl-guide-tag">Comparison</span>
+          <h3>Malibu vs. Direct Cloud APIs</h3>
+          <p>Save 21% to 50% on Claude and GPT (see the comparison) on the exact same API key alongside flat-rate Unlimited DeepSeek V4.1 Flash.</p>
+          <span class="unl-guide-more">Read comparison &rarr;</span>
+        </a>
+        <a class="unl-guide-card" href="/vs/openrouter/">
+          <span class="unl-guide-tag">Comparison</span>
+          <h3>Malibu vs. OpenRouter</h3>
+          <p>How deposits, fees, TEE routes and flat-rate coding plans compare, side by side.</p>
+          <span class="unl-guide-more">Read comparison &rarr;</span>
+        </a>
+        <a class="unl-guide-card" href="/SETUP.md">
+          <span class="unl-guide-tag">Agent Setup</span>
+          <h3>Zero-browser setup (1M free tokens/day)</h3>
+          <p>Paste /SETUP.md into Claude Code, Codex, OpenCode, Pi, or Hermes to mint a key and configure your provider automatically.</p>
+          <span class="unl-guide-more">Open /SETUP.md &rarr;</span>
+        </a>
+        <a class="unl-guide-card" href="/verify/">
+          <span class="unl-guide-tag">Verification</span>
+          <h3>Verify Intel TDX TEE quotes live</h3>
+          <p>Inspect live DCAP attestation quotes, RFC 9458 EHBP keys, and Confined ZDR proofs directly in your browser.</p>
+          <span class="unl-guide-more">Open Verification Center &rarr;</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- CLOSING CTA BAND -->
+    <section class="unl-closing" aria-labelledby="closing-heading">
+      <p class="unl-kicker" style="color:var(--unl-coral)">Malibu Unlimited Plan</p>
+      <h2 id="closing-heading">Let your agents run.</h2>
+      <p data-copy="closing">2 concurrent streams for $29/mo ($290/yr). Start with a $1 1-day trial and cancel in 1 click anytime.</p>
+      <div class="unl-cta-row">
+        <a class="unl-btn unl-btn--primary" href="/console/balance/?plan=unlimited&amp;mode=trial" data-checkout-mode="trial">Try a day for $1</a>
+        <a class="unl-btn unl-btn--ghost" href="/models/">See all models</a>
+      </div>
+    </section>
+
+  </div>
+
+</main>
+
+  <!-- CANONICAL PACIFIC-NIGHT FOOTER -->
+  <footer data-screen-label="Footer" class="site-footer">
+    <picture>
+      <source srcset="/images/brand/footer-pacific-night.avif" type="image/avif" />
+      <source srcset="/images/brand/footer-pacific-night.webp" type="image/webp" />
+      <img aria-hidden="true" src="/images/brand/footer-pacific-night.png" alt="" class="site-footer-media" />
+    </picture>
+    <div aria-hidden="true" class="site-footer-scrim"></div>
+    <div class="site-footer-inner">
+      <div class="site-footer-mark-wrap">
+        <div class="site-footer-mark">
+          Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span>
+        </div>
+      </div>
+      <div class="site-footer-grid">
+        <div>
+          <div class="site-footer-col-title">Product</div>
+          <div class="site-footer-links">
+            <a href="/models/">Models</a>
+            <a href="/plans/">Plans</a>
+            <a href="/unlimited/">Unlimited Plan</a>
+            <a href="/verify/">Verify</a>
+            <a href="/console/">Console &amp; Chat</a>
+            <a href="/console/keys/">API Keys</a>
+            <a href="/host/">Host a Mac</a>
+            <a href="/network/">Network</a>
+            <a href="/affiliate/">Affiliate Program</a>
+          </div>
+        </div>
+        <div class="site-footer-col-group">
+          <div>
+            <div class="site-footer-col-title">Learn</div>
+            <div class="site-footer-links">
+              <a href="https://malibu.tech/docs">Docs</a>
+              <a href="https://malibu.tech/docs/network/router-and-tee">Router &amp; TEE</a>
+              <a href="https://malibu.tech/docs/litepaper">Litepaper</a>
+              <a href="/blog/">Blog</a>
+              <a href="/vs/">Compare</a>
+            </div>
+          </div>
+          <div>
+            <div class="site-footer-col-title">Social</div>
+            <div class="site-footer-links">
+              <a href="https://x.com/malibuonbase" target="_blank" rel="me noopener" class="site-footer-social-x">
+                <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231L18.244 2.25zm-1.161 17.52h1.833L7.084 4.126H5.117l11.966 15.644z"/></svg>
+                <span>@malibuonbase</span>
+              </a>
+              <a href="https://t.me/+r3xhuwhFO-00Yjdk" target="_blank" rel="noopener noreferrer">Telegram</a>
+              <a href="https://github.com/MalibuAI/malibu" target="_blank" rel="noopener">GitHub</a>
+              <a href="mailto:team@malibu.tech">Contact</a>
+            </div>
+          </div>
+          <div>
+            <div class="site-footer-col-title">Legal</div>
+            <div class="site-footer-links">
+              <a href="/trust/">Trust Center</a>
+              <a href="/privacy/">Privacy Policy</a>
+              <a href="/terms/">Terms of Service</a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="site-footer-bottom">
+        <div>© 2026 Malibu. All rights reserved.</div>
+        <div>Built on the coast</div>
+      </div>
+    </div>
+  </footer>
+
+<!-- MOBILE STICKY CTA BAR -->
+<div class="unl-sticky" id="unl-sticky" aria-hidden="true">
+  <span data-copy="sticky">$1 for 24h · then $29/mo (2 streams)</span>
+  <a class="unl-btn unl-btn--primary unl-btn--small" href="/console/balance/?plan=unlimited&amp;mode=trial" tabindex="-1" data-checkout-mode="trial">Try for $1</a>
+</div>
+
+<script type="module" src="/src/nav.js"></script>
+<script type="module" src="/src/unlimited.js"></script>
+</body>
+</html>

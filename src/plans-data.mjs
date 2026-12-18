@@ -3,39 +3,84 @@
 
 export const FREE_DAILY_TOKENS = 1_000_000;
 
+// Single source of truth for the Unlimited Plan seat price. The /unlimited
+// funnel config, the console checkout, and the 30d balance activation all
+// derive from this value; the landing page copy is checked against it in
+// test/unlimited-funnel.test.mjs.
+export const UNLIMITED_SEAT_PRICE_USD = 29;
+
+// True once the backend bills Unlimited against DeepSeek V4.1 Flash 1214.
+// The /unlimited funnel reads it as features.model1214Live, so the plan
+// model, excluded variants and overage rates all switch together.
+export const UNLIMITED_MODEL_1214_LIVE = true;
+
+// Models Unlimited can cover, with pay-as-you-go rates in USD per 1M tokens
+// (GET https://api.malibu.tech/v1/rate-card, 1,000,000 credits per USD).
+// Unlimited never bills these for the covered model: past the daily allowance
+// requests move to a slower lane. Other models on the same key bill at their own rates.
+export const UNLIMITED_MODEL_CHOICES = Object.freeze({
+  current: Object.freeze({
+    id: 'deepseek-v4.1-flash',
+    name: 'DeepSeek V4.1 Flash',
+    payg: Object.freeze({ cached: 0.0025, in: 0.042, out: 0.175 }),
+  }),
+  live1214: Object.freeze({
+    id: 'deepseek-v4.1-flash-1214',
+    name: 'DeepSeek V4.1 Flash 1214',
+    payg: Object.freeze({ cached: 0.002, in: 0.099, out: 0.395 }),
+  }),
+});
+
+const UNLIMITED_VARIANTS = Object.freeze(['-1214', '-uncensored', '-tee', ':fast']);
+
+/** The model Unlimited covers: { id, name, payg }. */
+export function unlimitedPlanModel(model1214Live = UNLIMITED_MODEL_1214_LIVE) {
+  return model1214Live ? UNLIMITED_MODEL_CHOICES.live1214 : UNLIMITED_MODEL_CHOICES.current;
+}
+
+/** Model variants Unlimited does not cover; -1214 is covered once it is live. */
+export function unlimitedExcludedVariants(model1214Live = UNLIMITED_MODEL_1214_LIVE) {
+  return Object.freeze(model1214Live ? UNLIMITED_VARIANTS.filter((v) => v !== '-1214') : [...UNLIMITED_VARIANTS]);
+}
+
+const UNLIMITED_MODEL = unlimitedPlanModel();
+
 export const UNLIMITED_PLAN = Object.freeze({
   id: 'unlimited',
   name: 'Unlimited Plan',
   shortName: 'Unlimited',
   billingMode: 'subscription_fee',
-  priceUsd: 25,
-  priceCredits: 25_000_000,
+  priceUsd: UNLIMITED_SEAT_PRICE_USD,
+  priceCredits: UNLIMITED_SEAT_PRICE_USD * 1_000_000,
   durationDays: 30,
   maxConcurrentSlots: 2,
-  model: 'deepseek-v4.1-flash',
-  modelName: 'DeepSeek V4.1 Flash',
+  model: UNLIMITED_MODEL.id,
+  modelName: UNLIMITED_MODEL.name,
+  // Balance purchases only; the card subscription renews automatically.
   autoRenew: false,
   betaCap: 50,
-  fairUseUnitsPerPeriod: 100_000_000,
-  fairUseUnitsPerDay: 15_000_000,
-  codingTokensRange: '1.7B to 2.5B+',
-  excludedVariants: Object.freeze(['-1214', '-uncensored', '-tee', ':fast']),
-  // No longer offered to new buyers: existing subscribers keep it (and can renew) until
-  // the Unlimited pilot replaces it. New buyers go to UNLIMITED_PILOT.
-  newSignups: false,
-  summary: 'Flat-rate $25/30d subscription fee for DeepSeek V4.1 Flash coding-agent calls across 2 concurrent slots (100M output-equivalent units/30d with a 15M rolling 24-hour pace cap: 0.025x cached input, 0.25x uncached input, 1x output, roughly 1.7B to 2.5B+ coding tokens assuming 95% to 97% cached input, 2% uncached input, and 1% to 3% output, up to 4B cached). Consumed on activation (does not stay as credits), manual renewal, and stackable with Starter to Max Malibu Plans.',
+  // No monthly token cap. Past fairUseUnitsPerDay weighted units in a rolling
+  // 24 hours, requests run in a slower lane (slowLaneStartUnitsPerHour, easing to
+  // slowLaneFloorUnitsPerHour) until the rolling total drops back under it.
+  fairUseUnitsPerPeriod: 0,
+  fairUseUnitsPerDay: 8_000_000,
+  slowLaneStartUnitsPerHour: 400_000,
+  slowLaneFloorUnitsPerHour: 200_000,
+  fairUseWeights: Object.freeze({ cached: 0.005, uncached: 0.25, output: 1 }),
+  codingTokensPerDayRange: '200M to 400M',
+  newSignups: true,
+  excludedVariants: unlimitedExcludedVariants(),
+  summary: `Flat-rate $${UNLIMITED_SEAT_PRICE_USD}/month per seat subscription fee for ${UNLIMITED_MODEL.name} coding-agent calls across 2 concurrent slots per seat. No monthly token cap. Each rolling 24 hours runs at full speed up to 8M output-equivalent units (0.005x cached input, 0.25x uncached input, 1x output: roughly 200M to 400M coding tokens at a 95% to 97% cached agent mix); past that, requests keep running in a slower lane (400k units/hour, easing to 200k) until the rolling total drops back under 8M. Never billed extra for the covered model. Consumed on activation (does not stay as credits); card subscriptions renew automatically, balance purchases renew by hand; stackable with Starter to Max Malibu Plans.`,
 });
 
-// Replacement for the $25 Unlimited Plan, sold through the waitlist at /pilot/.
-// Terms mirror pilot/index.html and stay planned until launch.
+// The /pilot/ waitlist now points at the launched plan on /unlimited/.
 export const UNLIMITED_PILOT = Object.freeze({
-  url: '/pilot/',
-  name: 'Unlimited pilot',
-  plannedPriceUsd: 29,
+  url: '/unlimited/',
+  name: 'Unlimited Plan',
+  plannedPriceUsd: UNLIMITED_SEAT_PRICE_USD,
   seats: 50,
-  model: 'deepseek-v4.1-flash-1214',
-  modelName: 'DeepSeek V4.1 Flash 1214',
-  summary: 'Planned $29/month flat on DeepSeek V4.1 Flash 1214 with no token cap. After a full day of heavy agent use, requests move to a slower lane until 00:00 UTC instead of stopping or billing overages. Final terms are confirmed at launch.',
+  model: UNLIMITED_MODEL_CHOICES.live1214.id,
+  modelName: UNLIMITED_MODEL_CHOICES.live1214.name,
 });
 
 export const WHOLESALE_TIERS = Object.freeze([

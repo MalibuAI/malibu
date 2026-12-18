@@ -40,6 +40,7 @@ const TELEGRAM_URL = 'https://t.me/+r3xhuwhFO-00Yjdk';
 const EXPECTED_NAV_LINKS = [
   ['/models/', 'Models'],
   ['/plans/', 'Plans'],
+  ['/unlimited/', 'Unlimited'],
   ['/affiliate/', 'Affiliate'],
   ['/network/', 'Network'],
   ['https://malibu.tech/docs', 'Docs'],
@@ -74,7 +75,7 @@ function extractLinks(fragment) {
   );
 }
 
-test('all 27 public HTML pages share canonical 5-link floating pill nav and Pacific Night footer', () => {
+test('all public HTML pages share canonical 6-link floating pill nav and Pacific Night footer', () => {
   for (const rel of PUBLIC_PAGES) {
     const html = readFileSync(resolve(ROOT, rel), 'utf8');
 

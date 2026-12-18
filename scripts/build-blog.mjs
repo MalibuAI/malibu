@@ -334,6 +334,7 @@ const nav = (menuId = 'site-nav-menu') => `<nav data-nav-pill aria-label="Primar
     <div class="nav-links">
       <a href="/models/">Models</a>
       <a href="/plans/">Plans</a>
+      <a href="/unlimited/">Unlimited</a>
       <a href="/affiliate/">Affiliate</a>
       <a href="/network/">Network</a>
       <a href="https://malibu.tech/docs">Docs</a>

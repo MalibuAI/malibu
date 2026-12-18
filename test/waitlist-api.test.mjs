@@ -679,19 +679,21 @@ test('waitlist-unsubscribe does not mutate on GET and updates Resend on POST (fo
   assert.deepEqual(notFoundRes.json(), { status: 'unsubscribed' });
 });
 
-test('pilot/index.html stays in parity with plans/index.html#unlimited and src/models-data.mjs', () => {
+test('/pilot stays live as the Unlimited waitlist and matches the launched plan', () => {
+  const vercel = JSON.parse(fs.readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+  assert.equal(vercel.redirects.some((r) => r.source === '/pilot' || r.source === '/pilot/'), false, '/pilot must not redirect');
+  const vite = fs.readFileSync(new URL('../vite.config.js', import.meta.url), 'utf8');
+  assert.match(vite, /pilot: resolve\(__dirname, 'pilot\/index\.html'\)/);
   const pilotHTML = fs.readFileSync(new URL('../pilot/index.html', import.meta.url), 'utf8');
-  const plansHTML = fs.readFileSync(new URL('../plans/index.html', import.meta.url), 'utf8');
-  const modelsSrc = fs.readFileSync(new URL('../src/models-data.mjs', import.meta.url), 'utf8');
-
-  for (const figure of ['$25 / 30 days', '15M / 24h &amp; 100M / 30d', '$0.042 / $0.175 per 1M', 'DeepSeek V4.1 Flash']) {
-    assert.ok(pilotHTML.includes(figure), `pilot/index.html missing ${figure}`);
+  assert.match(pilotHTML, /<form id="waitlist"/);
+  assert.match(pilotHTML, /const WAITLIST_ENDPOINT = '\/api\/waitlist'/);
+  assert.match(pilotHTML, /campaign: 'unlimited-pilot'/);
+  for (const fact of ['$29', 'DeepSeek V4.1 Flash 1214', '8M']) {
+    assert.ok(pilotHTML.includes(fact), `pilot/index.html missing ${fact}`);
   }
-  // plans/index.html#unlimited now promotes the pilot with the same planned terms.
-  for (const planFact of ['$29', 'DeepSeek V4.1 Flash 1214', '00:00 UTC', '50 seats', 'href="/pilot/"']) {
+  assert.doesNotMatch(pilotHTML, /planned|\$25|15M \/ 24h|00:00 UTC|0\.042/i);
+  const plansHTML = fs.readFileSync(new URL('../plans/index.html', import.meta.url), 'utf8');
+  for (const planFact of ['$29', 'DeepSeek V4.1 Flash 1214', 'href="/unlimited/"']) {
     assert.ok(plansHTML.includes(planFact), `plans/index.html missing ${planFact}`);
   }
-  assert.ok(pilotHTML.includes('DeepSeek V4.1 Flash 1214'));
-  assert.ok(modelsSrc.includes("'deepseek/deepseek-v4.1-flash-1214'"));
-  assert.ok(modelsSrc.includes("'DeepSeek V4.1 Flash 1214'"));
 });

@@ -12,7 +12,11 @@ export function authCallbackUrl() {
 const RETURN_VIEW = 'malibu.signin.view';
 const RETURN_QUERY = 'malibu.signin.query';
 const PENDING_PLAN = 'malibu.pending.plan';
-const PRESERVED_RETURN_PARAMS = ['view', 'plan', 'topup', 'model', 'mode', 'q', 'thread', 'demo', 'embed'];
+const PRESERVED_RETURN_PARAMS = [
+  'view', 'plan', 'topup', 'model', 'mode', 'q', 'thread', 'demo', 'embed',
+  // Unlimited funnel: /console/balance/?plan=unlimited&mode=trial&billing=...
+  'billing', 'payment', 'seats', 'src', 'action', 'checkout',
+];
 // A device sign-in code (?code=XXXX-XXXX on /console/connect) survives
 // sign-in only on the connect view and only in the device-code alphabet, so
 // an OAuth authorization code (also ?code=, with digits) is never carried.
@@ -24,6 +28,48 @@ export function normalizePlanId(raw) {
   return VALID_PLAN_IDS.has(id) ? id : '';
 }
 
+// Allowlists for the funnel params carried through sign-in. A value that does
+// not match is dropped, never passed on.
+const RETURN_PARAM_RULES = {
+  plan: (v) => normalizePlanId(v),
+  billing: (v) => (v === 'monthly' || v === 'annual' ? v : ''),
+  payment: (v) => (v === 'crypto' || v === 'card' ? v : ''),
+  seats: (v) => (/^[1-9][0-9]?$/.test(v) ? v : ''),
+  src: (v) => (/^[a-z0-9][a-z0-9._-]{0,47}$/.test(v) ? v : ''),
+  action: (v) => (v === 'cancel-unlimited' ? v : ''),
+  checkout: (v) => (v === 'success' || v === 'cancel' ? v : ''),
+};
+
+function normalizeReturnParam(key, raw) {
+  const rule = RETURN_PARAM_RULES[key];
+  if (!rule) return raw;
+  return rule(String(raw || '').trim().toLowerCase());
+}
+
+/**
+ * Returns `raw` if it is a same-origin relative path under /console/, else ''.
+ * Rejects absolute and protocol-relative URLs, backslashes, control
+ * characters, `..` segments, and encoded slashes so a stored or posted return
+ * path can never send the buyer off malibu.tech.
+ */
+export function sanitizeConsoleReturnPath(raw) {
+  const path = String(raw ?? '');
+  if (!path || path.length > 512) return '';
+  if (!path.startsWith('/console/')) return '';
+  if (path.startsWith('//') || path.includes('\\')) return '';
+  if (/[\u0000-\u001f\u007f\s]/.test(path)) return '';
+  if (/%(2f|5c|2e)/i.test(path)) return '';
+  const pathname = path.split(/[?#]/, 1)[0];
+  if (pathname.split('/').some((seg) => seg === '..' || seg === '.')) return '';
+  try {
+    const u = new URL(path, 'https://malibu.tech');
+    if (u.origin !== 'https://malibu.tech' || !u.pathname.startsWith('/console/')) return '';
+  } catch {
+    return '';
+  }
+  return path;
+}
+
 export function extractPreservedReturnQuery(search = '') {
   try {
     const incoming = new URLSearchParams(search || '');
@@ -31,12 +77,8 @@ export function extractPreservedReturnQuery(search = '') {
     for (const key of PRESERVED_RETURN_PARAMS) {
       const val = incoming.get(key);
       if (val !== null && val !== '') {
-        if (key === 'plan') {
-          const plan = normalizePlanId(val);
-          if (plan) out.set('plan', plan);
-        } else {
-          out.set(key, val);
-        }
+        const normalized = normalizeReturnParam(key, val);
+        if (normalized) out.set(key, normalized);
       }
     }
     const deviceCode = String(incoming.get('code') || '').toUpperCase();
@@ -90,7 +132,8 @@ export function takeReturnParams() {
   const view = takeReturnView();
   let query = '';
   try {
-    query = sessionStorage.getItem(RETURN_QUERY) || '';
+    // Re-validate on the way out: storage is not trusted input.
+    query = extractPreservedReturnQuery(sessionStorage.getItem(RETURN_QUERY) || '');
     sessionStorage.removeItem(RETURN_QUERY);
   } catch { query = ''; }
   const params = new URLSearchParams(query);

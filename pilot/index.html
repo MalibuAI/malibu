@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Malibu Unlimited Pilot — run your agent all day</title>
-<meta name="description" content="Waitlist for the upcoming Malibu Unlimited rebuild: DeepSeek V4.1 Flash 1214, no token cap, planned at $29 a month flat (terms subject to launch confirmation). 50 pilot seats.">
-<meta property="og:title" content="Malibu Unlimited Pilot — run your agent all day">
-<meta property="og:description" content="Planned Unlimited pilot: DeepSeek V4.1 Flash 1214, no token cap, $29 a month flat. 50 pilot seats, first come, first served.">
+<title>Malibu Unlimited waitlist — run your agent all day</title>
+<meta name="description" content="Waitlist for Malibu Unlimited: DeepSeek V4.1 Flash 1214, no token cap, $29 a month flat. Seats are limited; join the list and we email you when one opens.">
+<meta property="og:title" content="Malibu Unlimited waitlist — run your agent all day">
+<meta property="og:description" content="Malibu Unlimited waitlist: DeepSeek V4.1 Flash 1214, no token cap, $29 a month flat. 50 seats per round, invitations in signup order.">
 <meta property="og:url" content="https://malibu.tech/pilot">
 <meta property="og:image" content="https://malibu.tech/pilot/og.png">
 <meta name="twitter:image" content="https://malibu.tech/pilot/og.png">
@@ -157,8 +157,8 @@
       <path d="M100 50 C 80 18, 50 10, 34 24 C 18 38, 18 62, 34 76 C 50 90, 80 82, 100 50 C 120 18, 150 10, 166 24 C 182 38, 182 62, 166 76 C 150 90, 120 82, 100 50 Z"
         fill="none" stroke="url(#inf)" stroke-width="17" stroke-linejoin="round"/></svg></h1>
     <p class="headline">Run your agent <em>all day.</em></p>
-    <div class="price"><b>$29</b><span>/ month · planned pilot price, flat</span></div>
-    <p class="lede">You told us caps kill agent runs. We're rebuilding Unlimited around <b>DeepSeek V4.1 Flash 1214</b> with a <b>planned $29/month flat price and no token cap</b> (terms finalized at launch).</p>
+    <div class="price"><b>$29</b><span>/ month per seat · flat</span></div>
+    <p class="lede">You told us caps kill agent runs. Unlimited now runs on <b>DeepSeek V4.1 Flash 1214</b> at a <b>flat $29/month with no token cap</b>. Seats are limited: join the list and we email you when one opens.</p>
     <div class="chips">
       <span class="chip no">Token cap</span>
       <span class="chip no">5-hour windows</span>
@@ -168,13 +168,13 @@
     </div>
 
     <div class="signup" id="join">
-      <div class="deal"><span class="off">50 SEATS</span> in the pilot. First come, first served.</div>
+      <div class="deal"><span class="off">50 SEATS</span> in this round. Invitations in signup order.</div>
       <form id="waitlist" novalidate>
         <input type="email" name="email" id="email" placeholder="you@company.com" autocomplete="email" required aria-label="Email address">
-        <button type="submit" id="submit">Claim my seat</button>
+        <button type="submit" id="submit">Join the waitlist</button>
       </form>
       <div class="msg" id="msg" role="status" aria-live="polite"></div>
-      <p class="fine">Seats go in signup order. After 50, you join the waitlist for the next round. No spam, unsubscribe anytime.</p>
+      <p class="fine">Invitations go out in signup order as seats open. No spam, unsubscribe anytime.</p>
     </div>
   </div>
 </header>
@@ -183,7 +183,7 @@
   <section>
     <div class="wrap">
       <h2>Unlimited that actually means it.</h2>
-      <p class="sub">No meter to run out. Instead of cutting you off or billing you, heavy days just get slower, then reset at midnight UTC.</p>
+      <p class="sub">No meter to run out. Instead of cutting you off or billing you, heavy days just get slower until your rolling 24-hour usage drops back under the full-speed allowance.</p>
       <div class="grid">
         <div class="card">
           <div class="tag t-breeze mono">The model</div>
@@ -198,52 +198,36 @@
         <div class="card">
           <div class="tag t-gold mono">The bill</div>
           <h3>One flat price. That's it.</h3>
-          <p>Planned at $29 a month, flat, with no per-token charges or overage fees.</p>
+          <p>$29 a month per seat, flat, with no per-token charges or overage fees.</p>
         </div>
       </div>
 
       <div class="day">
         <div class="bar">
-          <div class="full">Full speed: a full day of heavy agent work</div>
+          <div class="full">Full speed: 8M units per rolling 24h</div>
           <div class="slow">Slower lane: still running</div>
         </div>
-        <div class="ticks mono"><span>00:00 UTC</span><span>resets daily</span><span>24:00 UTC</span></div>
-        <p>How it stays unlimited: every day you get a full-speed budget sized for a full working day of heavy agent use. If your agent keeps going past it, it moves to a slower lane until 00:00 UTC. Under planned pilot terms, it stays running instead of cutting off or billing overages.</p>
+        <div class="ticks mono"><span>0h</span><span>rolling 24-hour window</span><span>24h</span></div>
+        <p>How it stays unlimited: each seat gets 8M output-equivalent units at full speed per rolling 24 hours (about 200M to 400M coding tokens at a typical cached agent mix). Past that, your agent moves to a slower lane (400k units an hour, easing to 200k) until older usage ages out of the window. It stays running instead of cutting off or billing overages.</p>
       </div>
     </div>
   </section>
 
-  <section>
-    <div class="wrap">
-      <h2>What changes</h2>
-      <table>
-        <thead><tr><th></th><th>New Unlimited (planned pilot)</th><th>Unlimited today</th></tr></thead>
-        <tbody>
-          <tr><td>Price</td><td class="us">$29 / month (planned)</td><td class="them">$25 / 30 days</td></tr>
-          <tr><td>Model</td><td class="us">DeepSeek V4.1 Flash 1214</td><td class="them">DeepSeek V4.1 Flash</td></tr>
-          <tr><td>Token cap</td><td class="us">None (planned)</td><td class="them">15M / 24h &amp; 100M / 30d pace cap</td></tr>
-          <tr><td>Past a heavy day</td><td class="us">Slower lane, never stops</td><td class="them">Standard PAYG ($0.042 / $0.175 per 1M)</td></tr>
-          <tr><td>Extra charges</td><td class="us">Never (planned)</td><td class="them">Standard PAYG above cap</td></tr>
-          <tr><td>Same API key for Claude, GPT, Gemini and 50+ models</td><td class="us">Yes</td><td class="them">Yes</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </section>
 
   <section>
     <div class="wrap">
       <h2>Questions</h2>
       <div class="faq">
-        <details><summary>What is a pilot seat?</summary>
-          <p>The pilot is the first round of the new Unlimited, capped at 50 subscribers so we can watch it closely. The first 50 people to sign up get the first invitations to subscribe, in signup order. It is planned as a $29/month paid plan (final terms confirmed at launch). Everyone after the first 50 joins the waitlist for the next round.</p></details>
+        <details><summary>Why is there a waitlist?</summary>
+          <p>Unlimited is capped at 50 active subscribers in this round so we can watch it closely. When seats are taken, this list gets invitations in signup order as seats open.</p></details>
         <details><summary>Is it really unlimited?</summary>
-          <p>Under planned pilot terms, yes: no token cap and no overage bill. The one limit is speed: after a full day of heavy use at full speed, your agent runs in a slower lane until 00:00 UTC instead of cutting off.</p></details>
+          <p>No token cap and no overage bill. The one limit is speed: past 8M units in a rolling 24 hours, your agent runs in a slower lane instead of cutting off.</p></details>
         <details><summary>How much is the full-speed budget?</summary>
-          <p>It is sized for a full working day of heavy coding-agent use. We will publish the exact number on the plan page before launch.</p></details>
-        <details><summary>When does it ship, and what does it cost?</summary>
-          <p>Planned at $29 a month, flat (final terms confirmed at launch). We are building it now, and you get an email the day your seat is ready.</p></details>
+          <p>8M output-equivalent units per seat per rolling 24 hours: cached input counts 0.005x, uncached input 0.25x and output 1x, which is about 200M to 400M coding tokens a day at a typical cached agent mix.</p></details>
+        <details><summary>What does it cost?</summary>
+          <p>$29 a month per seat by card (renews automatically, cancel in 1 click; or start with a $1 24-hour trial that then renews at $29 a month, one per card and account; or $290 a year), or $29 for 30 days paid from a Base USDC or Tron USDT balance.</p></details>
         <details><summary>I already have Malibu Unlimited. What happens to me?</summary>
-          <p>Nothing changes until the new plan ships, and your current plan keeps working as it does today. We will email subscribers with the upgrade details before launch.</p></details>
+          <p>Your current period keeps working until it ends. When you renew, you move to the new plan on DeepSeek V4.1 Flash 1214 at $29.</p></details>
         <details><summary>Which tools does it work with?</summary>
           <p>Any agent that speaks the OpenAI or Anthropic API: Claude Code, OpenCode, Cline, Roo, Kilo, Codex CLI, Aider and your own.</p></details>
         <details><summary>What is fair use?</summary>
@@ -255,13 +239,13 @@
   <section class="final">
     <div class="wrap">
       <h2>Let your agent run.</h2>
-      <a class="btn" href="#join">Claim one of 50 pilot seats</a>
+      <a class="btn" href="#join">Join the waitlist</a>
     </div>
   </section>
 </main>
 
 <footer>
-  <div class="wrap">© Malibu · <a href="https://malibu.tech/terms">Terms</a> · <a href="https://malibu.tech/privacy">Privacy</a> · <a href="https://t.me/+r3xhuwhFO-00Yjdk">Telegram</a> · Plan details may change before launch.</div>
+  <div class="wrap">© Malibu · <a href="https://malibu.tech/terms">Terms</a> · <a href="https://malibu.tech/privacy">Privacy</a> · <a href="https://t.me/+r3xhuwhFO-00Yjdk">Telegram</a> · Plan details may change between rounds.</div>
 </footer>
 
 <script>
@@ -307,15 +291,15 @@
         let code = '';
         try { code = (await res.json()).error.code; } catch (_) {}
         show((Object.hasOwn(ERRORS, code) && ERRORS[code]) || 'Something went wrong. Please try again in a minute.', 'err');
-        btn.disabled = false; btn.textContent = 'Claim my seat';
+        btn.disabled = false; btn.textContent = 'Join the waitlist';
         return;
       }
       form.reset();
-      show("You're in line. Seats go in signup order. If this is a new address, check your inbox for confirmation, and we'll email you when the pilot opens.", 'ok');
+      show("You're on the list. Invitations go out in signup order. If this is a new address, check your inbox for confirmation, and we'll email you when a seat opens.", 'ok');
       btn.textContent = "You're in line";
     } catch (err) {
       show('Something went wrong. Please try again in a minute.', 'err');
-      btn.disabled = false; btn.textContent = 'Claim my seat';
+      btn.disabled = false; btn.textContent = 'Join the waitlist';
     }
   });
 </script>
