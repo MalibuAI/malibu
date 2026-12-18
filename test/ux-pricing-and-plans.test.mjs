@@ -103,7 +103,7 @@ test('resolvePriceComparison computes official API benchmarks, live-rate guard, 
 
   // Guard: -tee SKUs must remain isolated and never inherit base model benchmarks or Plan discounts.
   const teeDs = resolvePriceComparison(
-    'deepseek/deepseek-v4.1-flash-uncensored-tee',
+    'deepseek/deepseek-v4.1-flash-1214-uncensored-tee',
     { prompt: '$0.28', completion: '$1.19' },
     canonicalCatalogId,
   );
@@ -114,7 +114,7 @@ test('resolvePriceComparison computes official API benchmarks, live-rate guard, 
 
   // Even with a naive canonicalizer that strips -tee, lookupBenchmark refuses cross-TEE inheritance.
   const forcedNonTeeCanonical = resolvePriceComparison(
-    'deepseek-v4.1-flash-uncensored-tee',
+    'deepseek-v4.1-flash-1214-uncensored-tee',
     { prompt: '$0.28', completion: '$1.19' },
     (s) => s.replace(/-tee$/, ''),
   );
@@ -186,7 +186,7 @@ test('summarizeLiveModels deduplicates /v1/models ids, excludes -tee from uncens
       { id: 'glm-5.3-flash-uncensored' },
       { id: 'GLM-5.3-Flash-Uncensored' },
       { id: 'deepseek-v4.1-flash-uncensored' },
-      { id: 'deepseek-v4.1-flash-uncensored-tee' },
+      { id: 'deepseek-v4.1-flash-1214-uncensored-tee' },
       { id: 'claude-sonnet-5.5' },
     ],
   };
@@ -280,7 +280,7 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
       rows: {
         'zai-org/glm-5.3': { prompt_rate_per_mtok: 600000, completion_rate_per_mtok: 2250000 },
         'moonshotai/kimi-k3': { prompt_rate_per_mtok: 1990000, completion_rate_per_mtok: 9950000 },
-        'deepseek/deepseek-v4.1-flash-uncensored-tee': { prompt_rate_per_mtok: 450000, completion_rate_per_mtok: 1790000 },
+        'deepseek/deepseek-v4.1-flash-1214-uncensored-tee': { prompt_rate_per_mtok: 580000, completion_rate_per_mtok: 1790000 },
         'deepseek/deepseek-v4.1-flash-uncensored': { prompt_rate_per_mtok: 150000, completion_rate_per_mtok: 550000 },
         'deepseek/deepseek-v4.1-flash': { prompt_rate_per_mtok: 42000, completion_rate_per_mtok: 175000 },
         'google/gemini-4-neon': { prompt_rate_per_mtok: 1200000, completion_rate_per_mtok: 4500000 },
@@ -292,7 +292,7 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
       models: [
         { id: 'zai-org/glm-5.3', name: 'GLM 5.3', uncensored: false, tee: false, modality: 'text' },
         { id: 'moonshotai/kimi-k3', name: 'Kimi K3', uncensored: false, tee: false, modality: 'text' },
-        { id: 'deepseek/deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek V4.1 Flash Uncensored TEE', uncensored: true, tee: true, modality: 'text' },
+        { id: 'deepseek/deepseek-v4.1-flash-1214-uncensored-tee', name: 'DeepSeek V4.1 Flash 1214 Uncensored TEE', uncensored: true, tee: true, modality: 'text' },
         { id: 'deepseek/deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash 1214 Uncensored (Fast)', uncensored: true, tee: false, modality: 'text' },
         { id: 'deepseek/deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', uncensored: false, tee: false, modality: 'text' },
         { id: 'google/gemini-4-neon', name: 'Gemini 4 Neon', uncensored: false, tee: false, modality: 'text' },
@@ -458,11 +458,11 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   assert.match(seoHtml, /-93% vs DeepSeek API/);
 
   const teeHtml = renderModelPageHtml(shell, {
-    id: 'deepseek-v4.1-flash-uncensored-tee',
-    slug: 'deepseek-v4.1-flash-uncensored-tee',
-    canonicalUrl: 'https://malibu.tech/models/deepseek-v4.1-flash-uncensored-tee/',
-    markdownUrl: 'https://malibu.tech/models/deepseek-v4.1-flash-uncensored-tee.md',
-    name: 'DeepSeek V4.1 Flash Uncensored TEE',
+    id: 'deepseek-v4.1-flash-1214-uncensored-tee',
+    slug: 'deepseek-v4.1-flash-1214-uncensored-tee',
+    canonicalUrl: 'https://malibu.tech/models/deepseek-v4.1-flash-1214-uncensored-tee/',
+    markdownUrl: 'https://malibu.tech/models/deepseek-v4.1-flash-1214-uncensored-tee.md',
+    name: 'DeepSeek V4.1 Flash 1214 Uncensored TEE',
     kind: 'uncensored',
     source: 'router',
     status: 'live',
@@ -501,25 +501,25 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
 
   // -tee SKUs never inherit base-model reference prices, Plan pills, or the discounted filter.
   const teeRouterStats = {
-    models: [{ id: 'deepseek/deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek V4.1 Flash Uncensored TEE', uncensored: true, tee: true, modality: 'text' }],
+    models: [{ id: 'deepseek/deepseek-v4.1-flash-1214-uncensored-tee', name: 'DeepSeek V4.1 Flash 1214 Uncensored TEE', uncensored: true, tee: true, modality: 'text' }],
   };
   const teeRateCard = {
     usd_per_million_credits: 1,
-    rows: { 'deepseek/deepseek-v4.1-flash-uncensored-tee': { prompt_rate_per_mtok: 450000, completion_rate_per_mtok: 1790000 } },
+    rows: { 'deepseek/deepseek-v4.1-flash-1214-uncensored-tee': { prompt_rate_per_mtok: 580000, completion_rate_per_mtok: 1790000 } },
   };
   const teeHomeRow = renderHomeModelRows({ models: [] }, teeRateCard, teeRouterStats)
-    .match(/<tr[^>]*data-model-slug="deepseek-v4\.1-flash-uncensored-tee"[\s\S]*?<\/tr>/)?.[0] || '';
+    .match(/<tr[^>]*data-model-slug="deepseek-v4\.1-flash-1214-uncensored-tee"[\s\S]*?<\/tr>/)?.[0] || '';
   const teeTableRow = renderPricingTable({ models: [] }, teeRateCard, teeRouterStats)
-    .match(/<tr[^>]*data-model-slug="deepseek-v4\.1-flash-uncensored-tee"[\s\S]*?<\/tr>/)?.[0] || '';
+    .match(/<tr[^>]*data-model-slug="deepseek-v4\.1-flash-1214-uncensored-tee"[\s\S]*?<\/tr>/)?.[0] || '';
   const teeCardHtml = renderModelCards({ models: [] }, teeRateCard, teeRouterStats)
-    .match(/<article[^>]*data-model-slug="deepseek-v4\.1-flash-uncensored-tee"[\s\S]*?<\/article>/)?.[0] || '';
+    .match(/<article[^>]*data-model-slug="deepseek-v4\.1-flash-1214-uncensored-tee"[\s\S]*?<\/article>/)?.[0] || '';
   for (const snippet of [teeHomeRow, teeTableRow, teeCardHtml]) {
     assert.ok(snippet.length > 0);
     assert.doesNotMatch(snippet, /pricing-price-orig|pricing-discount-pill|pricing-plan-pill|on Plans/);
   }
   assert.equal(
     unifiedModelMatchesFilter(
-      { id: 'deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek V4.1 Flash Uncensored TEE', source: 'router', kind: 'uncensored', tee: true, modality: 'text', status: 'live', price: { prompt: '$0.45', completion: '$1.79' } },
+      { id: 'deepseek-v4.1-flash-1214-uncensored-tee', name: 'DeepSeek V4.1 Flash 1214 Uncensored TEE', source: 'router', kind: 'uncensored', tee: true, modality: 'text', status: 'live', price: { prompt: '$0.45', completion: '$1.79' } },
       'discounted',
     ),
     false,

@@ -266,7 +266,7 @@ const resp = await client.chat.completions.create(
 
 * Evaluated in list order by default, or sorted by `X-Malibu-Sort`. Once stream bytes flush, execution continues on that candidate.
 * Requests carrying `Idempotency-Key` or a caller-supplied UUID `X-Request-ID` run on the first resolved candidate only.
-* Invalid `X-Malibu-Sort` values return `400 invalid_sort_header`. `privacy` restricts to Intel TDX / NVIDIA TEE `-tee` routes (for example `["deepseek-v4.1-flash-uncensored-tee"]`) and returns `400 privacy_mode_unsatisfied` otherwise.
+* Invalid `X-Malibu-Sort` values return `400 invalid_sort_header`. `privacy` restricts to Intel TDX / NVIDIA TEE `-tee` routes (for example `["deepseek-v4.1-flash-1214-uncensored-tee"]`) and returns `400 privacy_mode_unsatisfied` otherwise.
 
 ## Header reference
 

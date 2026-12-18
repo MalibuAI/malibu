@@ -43,7 +43,7 @@ test('rewriteDocsLocalOrigin eliminates https://local. canonicals without matchi
 test('pricing-index and model-health reconcile active_models_count and total_models_count', () => {
   const catalog = [
     { id: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', kind: 'uncensored', source: 'apple_silicon', status: 'live', tee: false, price: { prompt: '$0.10', completion: '$0.30' } },
-    { id: 'deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek V4.1 TEE', kind: 'uncensored', source: 'router', status: 'live', tee: true, price: { prompt: '$0.29', completion: '$1.19' } },
+    { id: 'deepseek-v4.1-flash-1214-uncensored-tee', name: 'DeepSeek V4.1 TEE', kind: 'uncensored', source: 'router', status: 'live', tee: true, price: { prompt: '$0.29', completion: '$1.19' } },
     { id: 'archived-sku', name: 'Archived SKU', kind: 'stock', source: 'apple_silicon', status: 'off', tee: false, price: { prompt: '$0.10', completion: '$0.20' } },
   ];
   const slugFn = (id) => id;
@@ -62,10 +62,10 @@ test('pricing-index and model-health reconcile active_models_count and total_mod
 test('model FAQs omit Stripe card top-up and llms-full.txt states indexed and active route counts', () => {
   const sampleModels = [
     {
-      id: 'deepseek-v4.1-flash-uncensored-tee',
-      slug: 'deepseek-v4.1-flash-uncensored-tee',
-      canonicalUrl: 'https://malibu.tech/models/deepseek-v4.1-flash-uncensored-tee/',
-      name: 'DeepSeek V4.1 Flash Uncensored TEE',
+      id: 'deepseek-v4.1-flash-1214-uncensored-tee',
+      slug: 'deepseek-v4.1-flash-1214-uncensored-tee',
+      canonicalUrl: 'https://malibu.tech/models/deepseek-v4.1-flash-1214-uncensored-tee/',
+      name: 'DeepSeek V4.1 Flash 1214 Uncensored TEE',
       kind: 'uncensored',
       source: 'router',
       status: 'live',
@@ -163,9 +163,9 @@ test('sillytavern-janitor-ai guide links resolve against real docs pages and sna
   assert.ok(byId.get('deepseek-v4.1-flash-uncensored')?.price?.cached);
   assert.ok((byId.get('qwen-4-35b-uncensored')?.liveCaps?.contextLength || 0) >= 1000000);
   assert.ok(byId.get('qwen-4-35b-uncensored')?.price?.cached);
-  assert.ok(byId.get('deepseek-v4.1-flash-uncensored-tee')?.tee);
-  assert.ok((byId.get('deepseek-v4.1-flash-uncensored-tee')?.liveCaps?.contextLength || 0) >= 1000000);
-  assert.ok(byId.get('deepseek-v4.1-flash-uncensored-tee')?.price?.cached);
+  assert.ok(byId.get('deepseek-v4.1-flash-1214-uncensored-tee')?.tee);
+  assert.ok((byId.get('deepseek-v4.1-flash-1214-uncensored-tee')?.liveCaps?.contextLength || 0) >= 1000000);
+  assert.ok(byId.get('deepseek-v4.1-flash-1214-uncensored-tee')?.price?.cached);
 
   const shellHtml = readFileSync(join(ROOT, 'uncensored', 'shell', 'index.html'), 'utf8');
   const tmpDist = mkdtempSync(join(tmpdir(), 'malibu-guide-links-'));

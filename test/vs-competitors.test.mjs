@@ -82,7 +82,7 @@ test('quoted Malibu rates and plan tiers on new /vs/ pages match derived catalog
 
   const glmFlash = byId.get('glm-5.3-flash-uncensored');
   const dsUnc = byId.get('deepseek-v4.1-flash-uncensored');
-  const dsTee = byId.get('deepseek-v4.1-flash-uncensored-tee');
+  const dsTee = byId.get('deepseek-v4.1-flash-1214-uncensored-tee');
   const glmLarge = byId.get('glm-5.3-uncensored');
   assert.ok(glmFlash && dsUnc && dsTee && glmLarge);
 
@@ -95,7 +95,7 @@ test('quoted Malibu rates and plan tiers on new /vs/ pages match derived catalog
   assert.ok(hasRatePair(unrestrictableHtml, dsUnc), 'unrestrictable missing dsUnc rate');
   assert.ok(hasRatePair(unrestrictableHtml, dsTee), 'unrestrictable missing dsTee rate');
   assert.ok(hasRatePair(unrestrictableHtml, glmLarge), 'unrestrictable missing glmLarge rate');
-  assert.match(unrestrictableHtml, /DeepSeek V4\.1 Flash Uncensored TEE/);
+  assert.match(unrestrictableHtml, /DeepSeek V4.1 Flash 1214 Uncensored TEE/);
 
   const openrouterHtml = readFileSync(join(ROOT, 'vs', 'openrouter', 'index.html'), 'utf8');
   assert.ok(hasRatePair(openrouterHtml, dsTee), 'openrouter missing dsTee rate');
@@ -106,12 +106,12 @@ test('quoted Malibu rates and plan tiers on new /vs/ pages match derived catalog
   assert.ok(hasRatePair(featherlessHtml, dsTee), 'featherless missing dsTee rate');
   assert.ok(featherlessHtml.includes(`$${starter.priceUsd} Starter Plan`), 'featherless missing Starter Plan price');
   assert.ok(featherlessHtml.includes(`$${builder.priceUsd} Builder Plan`), 'featherless missing Builder Plan price');
-  assert.match(featherlessHtml, /DeepSeek V4\.1 Flash Uncensored TEE/);
+  assert.match(featherlessHtml, /DeepSeek V4.1 Flash 1214 Uncensored TEE/);
 
   const nanogptHtml = readFileSync(join(ROOT, 'vs', 'nanogpt', 'index.html'), 'utf8');
   assert.ok(hasRatePair(nanogptHtml, dsTee), 'nanogpt missing dsTee rate');
   assert.match(nanogptHtml, /GLM 5\.3 Flash Uncensored/);
-  assert.match(nanogptHtml, /DeepSeek V4\.1 Flash Uncensored TEE/);
+  assert.match(nanogptHtml, /DeepSeek V4.1 Flash 1214 Uncensored TEE/);
   assert.ok(builder.highlights?.some((h) => h.includes('$0.082 / $0.280')));
   assert.ok(nanogptHtml.includes('$0.082/$0.280'), 'nanogpt missing Qwen 4 Builder rate');
 
@@ -119,14 +119,14 @@ test('quoted Malibu rates and plan tiers on new /vs/ pages match derived catalog
   assert.ok(hasRatePair(nearAiHtml, dsTee), 'near-ai missing dsTee rate');
   assert.ok(hasRatePair(nearAiHtml, dsUnc), 'near-ai missing dsUnc rate');
   assert.ok(hasRatePair(nearAiHtml, glmFlash), 'near-ai missing glmFlash rate');
-  assert.match(nearAiHtml, /DeepSeek V4\.1 Flash Uncensored TEE/);
+  assert.match(nearAiHtml, /DeepSeek V4.1 Flash 1214 Uncensored TEE/);
 
   const caiHtml = readFileSync(join(ROOT, 'vs', 'character-ai-api', 'index.html'), 'utf8');
   assert.ok(hasRatePair(caiHtml, dsTee), 'character-ai-api missing dsTee rate');
   assert.ok(caiHtml.includes(`$${starter.priceUsd} Starter`), 'character-ai-api missing Starter price');
   assert.ok(caiHtml.includes(`$${builder.priceUsd} Builder Plan`), 'character-ai-api missing Builder price');
   assert.match(caiHtml, /GLM 5\.3 Flash Uncensored/);
-  assert.match(caiHtml, /DeepSeek V4\.1 Flash Uncensored TEE/);
+  assert.match(caiHtml, /DeepSeek V4.1 Flash 1214 Uncensored TEE/);
 });
 
 test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and all /vs/ pages stay in sync with rate-card v312 and Malibu Plans', () => {
@@ -134,7 +134,7 @@ test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and al
   const byId = new Map(buildPricingCatalog(snapshot).map((m) => [m.id, m]));
 
   const dsUnc = byId.get('deepseek-v4.1-flash-uncensored');
-  const dsTee = byId.get('deepseek-v4.1-flash-uncensored-tee');
+  const dsTee = byId.get('deepseek-v4.1-flash-1214-uncensored-tee');
   const kimiUnc = byId.get('kimi-k3.1-pro-uncensored');
   const sonnet = byId.get('claude-sonnet-5.5');
   const opus = byId.get('claude-opus-5.5');

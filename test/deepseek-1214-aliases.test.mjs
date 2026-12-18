@@ -6,5 +6,5 @@ import { canonicalCatalogId } from '../src/models-data.mjs';
 test('DeepSeek uncensored router aliases roll up to the service that serves them', () => {
   assert.equal(canonicalCatalogId('deepseek-v4.1-flash-1017-uncensored'), 'deepseek-v4.1-flash-uncensored');
   assert.equal(canonicalCatalogId('deepseek-v4-1-flash-1017-uncensored'), 'deepseek-v4.1-flash-uncensored');
-  assert.equal(canonicalCatalogId('deepseek-v4.1-flash-uncensored-tee'), 'deepseek-v4.1-flash-uncensored-tee');
+  assert.equal(canonicalCatalogId('deepseek-v4.1-flash-1214-uncensored-tee'), 'deepseek-v4.1-flash-1214-uncensored-tee');
 });

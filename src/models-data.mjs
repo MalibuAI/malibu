@@ -235,10 +235,10 @@ const OFFICIAL_PHASE_A_ROUTER_RATES = Object.freeze({
     completion_rate_per_mtok: 550000,
     prompt_cache_hit_rate_per_mtok: 30000,
   },
-  'deepseek-v4.1-flash-uncensored-tee': {
-    prompt_rate_per_mtok: 450000,
+  'deepseek-v4.1-flash-1214-uncensored-tee': {
+    prompt_rate_per_mtok: 580000,
     completion_rate_per_mtok: 1790000,
-    prompt_cache_hit_rate_per_mtok: 60000,
+    prompt_cache_hit_rate_per_mtok: 82000,
   },
   'kimi-k3.1-pro-uncensored': {
     prompt_rate_per_mtok: 1690000,
@@ -288,8 +288,8 @@ const ROUTER_CANONICAL_ALIASES = Object.freeze({
   'deepseek-v4-1-flash-uncensored': { canonicalSlug: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash 1214 Uncensored (Fast)' },
   'deepseek-v4-1-flash-1017-uncensored': { canonicalSlug: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash 1214 Uncensored (Fast)' },
   'deepseek-v4.1-flash-abliterated': { canonicalSlug: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash 1214 Uncensored (Fast)' },
-  'deepseek/deepseek-v4.1-flash-uncensored-tee': { canonicalSlug: 'deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek V4.1 Flash Uncensored TEE' },
-  'deepseek-v4.1-flash-uncensored-tee': { canonicalSlug: 'deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek V4.1 Flash Uncensored TEE' },
+  'deepseek/deepseek-v4.1-flash-1214-uncensored-tee': { canonicalSlug: 'deepseek-v4.1-flash-1214-uncensored-tee', name: 'DeepSeek V4.1 Flash 1214 Uncensored TEE' },
+  'deepseek-v4.1-flash-1214-uncensored-tee': { canonicalSlug: 'deepseek-v4.1-flash-1214-uncensored-tee', name: 'DeepSeek V4.1 Flash 1214 Uncensored TEE' },
   'deepseek/deepseek-v4.1-flash': { canonicalSlug: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash' },
   'deepseek-v4.1-flash': { canonicalSlug: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash' },
   'deepseek-v4-1-flash': { canonicalSlug: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash' },
@@ -1696,7 +1696,7 @@ const AGENT_COST_CARD_SPECS = Object.freeze([
   { id: 'deepseek-v4.1-flash', badge: 'Coding flagship' },
   { id: 'glm-5.3-flash-uncensored', badge: '1M free tokens/day' },
   { id: 'deepseek-v4.1-flash-uncensored', badge: 'Uncensored coding' },
-  { id: 'deepseek-v4.1-flash-uncensored-tee', requireTee: true, badge: 'Confidential enclave' },
+  { id: 'deepseek-v4.1-flash-1214-uncensored-tee', requireTee: true, badge: 'Confidential enclave' },
 ]);
 
 function fmtMixUsd(val) {

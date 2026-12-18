@@ -23,7 +23,7 @@ export const DEFAULT_PRIORITY_PATHS = [
   '/vs/character-ai-api/',
   '/models/glm-5.3-flash-uncensored/',
   '/models/deepseek-v4.1-flash-uncensored/',
-  '/models/deepseek-v4.1-flash-uncensored-tee/',
+  '/models/deepseek-v4.1-flash-1214-uncensored-tee/',
   '/models/qwen-4-35b-uncensored/',
   '/affiliate/',
   '/docs/guides/sillytavern',

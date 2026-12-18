@@ -50,7 +50,7 @@ vercel ai-gateway private-inference models create malibu-glm-uncensored \
 
 vercel ai-gateway private-inference models create malibu-deepseek-tee \
   --provider malibu-tee \
-  --api-model deepseek-v4.1-flash-uncensored-tee
+  --api-model deepseek-v4.1-flash-1214-uncensored-tee
 ```
 
 Check `GET https://api.malibu.tech/v1/models` or [malibu.tech/models](https://malibu.tech/models/) for all live canonical model IDs.
@@ -98,7 +98,7 @@ const malibu = createOpenAICompatible({
 });
 
 const { text } = await generateText({
-  model: malibu('deepseek-v4.1-flash-uncensored-tee'),
+  model: malibu('deepseek-v4.1-flash-1214-uncensored-tee'),
   prompt: 'Summarize zero-data-retention enclave guarantees.',
 });
 ```
