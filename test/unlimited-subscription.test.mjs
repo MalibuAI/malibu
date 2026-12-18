@@ -551,3 +551,27 @@ test('the seats-updated toast fires only when the change was applied', () => {
   assert.match(balance, /if \(status === 'applied'\) toast\?\.\('Unlimited Plan seats updated\.'\);/);
   assert.doesNotMatch(balance, /\n\s*toast\?\.\('Unlimited Plan seats updated\.'\);/);
 });
+
+test('a card subscriber on ?plan=unlimited gets the manage card, no checkout and no balance-renewal bar', async () => {
+  const mod = await import('../console/views/unlimited-subscription.mjs');
+  // The live trial shape from /v1/plans/me.
+  const sub = mod.parseUnlimitedSubscription({ unlimited: {
+    active: true, subscription_mode: 'trial', subscription_status: 'trialing', trial_active: true,
+    agents: 1, subscription_seats: 1, max_concurrent_slots: 2, trial_eligible: false,
+    period_end_utc: '2026-12-19T09:39:25Z', fair_use_units_per_day: 8000000, fair_use_units_24h: 17,
+  } });
+  assert.equal(sub.hasSubscription, true);
+  const on = { cardSubscriptionEnabled: true, trialEnabled: true, annualEnabled: true };
+  for (const params of [{ plan: 'unlimited' }, { plan: 'unlimited', mode: 'trial' }, { plan: 'unlimited', billing: 'annual' }]) {
+    assert.equal(mod.unlimitedCardMode({ features: on, sub, legacyActive: true, params }), 'subscription');
+  }
+  const html = mod.renderUnlimitedSubscriptionHtml({ sub, pendingSeats: 1, busy: false });
+  assert.match(html, /data-unl-portal/);
+  assert.match(html, /data-unl-cancel/);
+  assert.doesNotMatch(html, /data-unl-checkout/);
+  // The ?plan=unlimited handler skips the balance confirm bar for it.
+  const src = readFileSync(new URL('../console/views/balance.js', import.meta.url), 'utf8');
+  const branch = src.match(/const unlHasCardSub = reqTier\?\.id === 'unlimited'\s*&& parseUnlimitedSubscription\(planRes\.value\)\.hasSubscription;\s*if \(unlCardFlow \|\| unlHasCardSub\) \{([\s\S]*?)\} else if/);
+  assert.ok(branch, 'card-subscriber branch present');
+  assert.doesNotMatch(branch[1], /pendingConfirmTierId|paintConfirmBar|savePendingPlan|applyDepositPrefill/);
+});
