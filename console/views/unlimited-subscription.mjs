@@ -90,11 +90,23 @@ export function parseUnlimitedFunnelParams(search = '', { maxSeats = PRICING.max
   const action = get('action') === 'cancel-unlimited' ? 'cancel-unlimited' : '';
   const checkoutRaw = get('checkout');
   const checkout = checkoutRaw === 'success' || checkoutRaw === 'cancel' ? checkoutRaw : '';
-  return { plan, mode, billing, payment, seats, src, action, checkout };
+  const go = get('go') === 'checkout' ? 'checkout' : '';
+  return { plan, mode, billing, payment, seats, src, action, checkout, go };
+}
+
+/**
+ * The checkout a ?go=checkout link asks to open right away, or '' when the
+ * link is not a direct-checkout link. Crypto and legacy never auto-start.
+ */
+export function unlimitedAutoCheckoutKind(params = {}) {
+  if (params.go !== 'checkout' || params.plan !== 'unlimited' || params.payment === 'crypto') return '';
+  if (params.mode === 'trial') return 'trial';
+  if (params.billing === 'monthly' || params.billing === 'annual') return params.billing;
+  return '';
 }
 
 /** Funnel params that balance.js removes from the URL once handled. */
-export const UNLIMITED_FUNNEL_PARAM_KEYS = Object.freeze(['billing', 'payment', 'seats', 'src', 'action', 'checkout']);
+export const UNLIMITED_FUNNEL_PARAM_KEYS = Object.freeze(['billing', 'payment', 'seats', 'src', 'action', 'checkout', 'go']);
 
 /**
  * The checkout the buyer asked for, after flags and trial eligibility.

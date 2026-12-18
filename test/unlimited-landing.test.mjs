@@ -167,7 +167,7 @@ test('Unlimited copy makes no TEE claim for the plan and no unsourced competitor
   assert.ok(html.includes('href="https://support.claude.com/en/articles/11647753-how-do-usage-and-length-limits-work"'));
   assert.match(html, /href="https:\/\/claude\.com\/pricing"[^>]*>\$20 to \$200\/mo</);
   assert.ok(html.includes('href="https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/abuse-monitoring"'));
-  assert.match(read('src/unlimited.js'), /getElementById\('unl-calc-units'\)/);
+  assert.doesNotMatch(read('src/unlimited.js'), /unl-calc-units|fairUseUnitsPerDay/);
 });
 
 test('static copy and CTA labels equal the shipped-flags render; llms.txt states the live plan', async () => {
@@ -247,14 +247,15 @@ test('calculator makes no official-API price comparison', () => {
   const js = read('src/unlimited.js');
   assert.doesNotMatch(html, /official API|unl-calc-api|unl-bar-api|~\$300/);
   assert.doesNotMatch(js, /apiEquivalentPerSeatUsd|unl-bar-api|unl-calc-api/);
-  for (const id of ['unl-calc-streams', 'unl-calc-price', 'unl-calc-units']) assert.ok(html.includes(`id="${id}"`), id);
+  for (const id of ['unl-calc-streams', 'unl-calc-price']) assert.ok(html.includes(`id="${id}"`), id);
 });
 
-test('daily-allowance FAQ states the slow lane and no overage billing', () => {
+test('daily-allowance FAQ states the slow lane and no overage billing, without the unit allowance', () => {
   const html = read('unlimited/index.html');
   assert.doesNotMatch(html, /data-overage-rate|fall back transparently to standard PAYG/);
-  assert.match(html, /No monthly token cap\. Each rolling 24 hours runs at full speed up to 8M output-equivalent units/);
-  assert.match(html, /The slow lane is never billed extra/);
+  assert.match(html, /There is no monthly token cap and no overage bill\. On very heavy days requests keep running in a slower lane/);
+  // The per-24h unit allowance is not published on /unlimited/ (business decision).
+  assert.doesNotMatch(html, /\b8M\b|output-equivalent|output-eq units|rolling 24/i);
   assert.doesNotMatch(html, /100M output|15M rolling|0\.025x|00:00 UTC/);
 });
 

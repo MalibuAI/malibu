@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143A45" />
-  <meta name="description" content="Malibu Unlimited Plan: run DeepSeek V4.1 Flash 1214 across 2 concurrent coding-agent streams for $29 per 30 days. No monthly token cap, a slower lane after 8M units a day instead of a lockout, and a tri-protocol OpenAI + Anthropic + Responses API." />
+  <meta name="description" content="Malibu Unlimited Plan: run DeepSeek V4.1 Flash 1214 across 2 concurrent coding-agent streams for $29 per 30 days. No monthly token cap and no overage bills, and a tri-protocol OpenAI + Anthropic + Responses API." />
 
   <link rel="canonical" href="https://malibu.tech/unlimited/" />
 
@@ -77,7 +77,7 @@
             "name": "How does prompt caching and the daily allowance work on coding agents?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Coding agents send 95% to 97% cached prompt input, 2% to 3% uncached input, and 1% to 3% output. No monthly token cap. Each rolling 24 hours runs at full speed up to 8M output-equivalent units (cached input counts 0.005x, uncached input 0.25x, output 1x), which is roughly 200M to 400M coding tokens at real agent cache ratios. Past that, requests keep running in a slower lane (400k units per hour, easing to 200k) until your rolling total drops back under 8M. The slow lane is never billed extra; a paced request may wait or get HTTP 429 with Retry-After."
+              "text": "There is no monthly token cap and no overage bill. On very heavy days requests keep running in a slower lane instead of stopping; a paced request may wait or get HTTP 429 with Retry-After."
             }
           },
           {
@@ -153,12 +153,11 @@
       </h1>
 
       <p class="unl-lede">
-        Flat-rate coding-agent access to <strong><span data-model-name>DeepSeek V4.1 Flash 1214</span></strong> across <strong>2 concurrent streams</strong> with no monthly token cap, a slower lane after 8M units a day instead of a lockout, and a tri-protocol OpenAI + Anthropic + Responses API<span data-feature="hostedSearchEnabled" hidden>, plus 50/day free web search</span>.
+        Flat-rate coding-agent access to <strong><span data-model-name>DeepSeek V4.1 Flash 1214</span></strong> across <strong>2 concurrent streams</strong> with no monthly token cap, no lockouts and a tri-protocol OpenAI + Anthropic + Responses API<span data-feature="hostedSearchEnabled" hidden>, plus 50/day free web search</span>.
       </p>
 
       <div class="unl-cta-row">
         <a id="unl-hero-cta" class="unl-btn unl-btn--primary" href="/console/balance/?plan=unlimited&amp;mode=trial" data-checkout-mode="trial">Try a day for $1</a>
-        <a class="unl-btn unl-btn--ghost" href="#pricing">See plans</a>
       </div>
 
       <p class="unl-hero-micro">
@@ -234,7 +233,7 @@
           </div>
           <div class="unl-spec-row">
             <dt>02 · concurrency</dt>
-            <dd><strong>2 concurrent agent streams</strong> included per $29 seat. No monthly token cap: 8M full-speed units per rolling 24 hours, then a slower lane, never an overage bill.</dd>
+            <dd><strong>2 concurrent agent streams</strong> included per $29 seat. No monthly token cap and never an overage bill.</dd>
           </div>
           <div class="unl-spec-row">
             <dt>03 · protocols</dt>
@@ -257,7 +256,7 @@
           <p class="unl-kicker">A day of agent work</p>
           <h2 id="lockouts-heading" class="unl-h2">Other plans send you for coffee. This one keeps going.</h2>
           <p class="unl-body">
-            Claude Pro and Max plans have a session limit that resets every five hours, plus weekly limits (<a href="https://support.claude.com/en/articles/11647753-how-do-usage-and-length-limits-work" style="color:var(--unl-breeze);text-decoration:underline;text-underline-offset:3px;" rel="noopener">Anthropic help</a>). A busy refactor loop can use up a session and leave your terminal waiting. Malibu Unlimited gives you 2 concurrent streams for $29 with no 5-hour or weekly resets. After 8M full-speed units in a rolling 24 hours, the streams slow down instead of stopping.
+            Claude Pro and Max plans have a session limit that resets every five hours, plus weekly limits (<a href="https://support.claude.com/en/articles/11647753-how-do-usage-and-length-limits-work" style="color:var(--unl-breeze);text-decoration:underline;text-underline-offset:3px;" rel="noopener">Anthropic help</a>). A busy refactor loop can use up a session and leave your terminal waiting. Malibu Unlimited gives you 2 concurrent streams for $29 with no 5-hour or weekly resets. On very heavy days the streams slow down instead of stopping.
           </p>
         </div>
 
@@ -288,7 +287,7 @@
                 Malibu (2 streams)
                 <small class="unl-tl-state" data-tl-anim data-tl-state="malibu" hidden></small>
               </span>
-              <div class="unl-track" role="img" aria-label="Malibu Unlimited keeps 2 concurrent streams running all day, in a slower lane after 8M units in 24 hours">
+              <div class="unl-track" role="img" aria-label="Malibu Unlimited keeps 2 concurrent streams running all day with no lockouts">
                 <span class="unl-seg unl-seg--stream"></span>
                 <span class="unl-tl-ph" data-tl-anim hidden></span>
               </div>
@@ -304,7 +303,7 @@
             <div class="unl-tl-key">
               <span><i class="unl-key-on"></i>working</span>
               <span><i class="unl-key-wait"></i>5-hour / weekly lockout</span>
-              <span><i class="unl-key-us"></i>2 Malibu streams (slower lane after 8M units / 24h)</span>
+              <span><i class="unl-key-us"></i>2 Malibu streams (no lockouts)</span>
             </div>
           </div>
 
@@ -323,7 +322,7 @@
                   <td><strong>Malibu Unlimited</strong></td>
                   <td><strong>$29/mo</strong><span data-feature="annualEnabled"> ($290/yr)</span></td>
                   <td><span class="unl-tag-win">2 concurrent</span></td>
-                  <td>8M units / rolling 24h, then a slower lane</td>
+                  <td>No token cap, no lockouts</td>
                 </tr>
                 <tr>
                   <td>Claude Pro / Max</td>
@@ -366,7 +365,7 @@
               <li>Parallel subagents across <strong>2 concurrent streams</strong> per seat</li>
               <li>Bulk refactors, migrations, and codebase search loops</li>
               <li>Automated test suites, lint fixes, and CI review bots</li>
-              <li>Overnight runs that slow down after 8M units in 24 hours instead of stopping</li>
+              <li>Overnight runs that keep going instead of stopping</li>
             </ul>
           </div>
         </div>
@@ -375,7 +374,6 @@
         <div class="unl-cache-box" aria-label="Coding-agent prompt caching breakdown">
           <div class="unl-cache-head">
             <strong style="font-size:15px">Why flat-rate agent math works: real prompt-caching ratios</strong>
-            <span class="unl-speed-meta">8M output-eq units per rolling 24h at full speed ≈ 200M to 400M coding tokens at the mix below (<a href="/plans/#unlimited" style="color:var(--unl-breeze);text-decoration:underline;text-underline-offset:3px;">plan terms</a>)</span>
           </div>
           <div class="unl-cache-bar" role="img" aria-label="95 to 97 percent cached prompt input, 2 to 3 percent uncached input, 1 to 3 percent output">
             <span class="unl-cache-seg--hit"></span>
@@ -407,13 +405,9 @@
             <b id="unl-calc-price">$29</b>
             <span>flat monthly cost on Malibu</span>
           </div>
-          <div class="unl-calc-card">
-            <b id="unl-calc-units">8M</b>
-            <span>full-speed output-equivalent units per rolling 24h</span>
-          </div>
           <div class="unl-calc-card unl-calc-card--hi">
             <b>$0</b>
-            <span>overage: past the daily allowance, a slower lane, one flat bill per seat</span>
+            <span>overage: one flat bill per seat</span>
           </div>
         </div>
       </section>
@@ -582,7 +576,7 @@
           </p>
           <ul class="unl-feature-list">
             <li><strong>2 concurrent agent streams</strong>, no monthly token cap</li>
-            <li><span data-model-name>DeepSeek V4.1 Flash 1214</span>: 8M full-speed units per rolling 24h, then a slower lane</li>
+            <li><span data-model-name>DeepSeek V4.1 Flash 1214</span>: no monthly token cap, no overage bill</li>
             <li>Tri-protocol API<span data-feature="wildcardAliasingEnabled" hidden> + opt-in wildcard model aliasing</span></li>
             <li data-feature="hostedSearchEnabled" hidden>50/day free web search + BYOK Exa/Firecrawl/Context7</li>
             <li><span data-feature="accountMcpEnabled" hidden>Account MCP (<code>/mcp/account</code>) + </span><code>-tee</code> routes on the same key (pay-as-you-go)</li>
@@ -641,7 +635,7 @@
         </details>
         <details name="unl-faq">
           <summary>How does prompt caching affect the daily allowance?</summary>
-          <p>Coding agents typically send 95% to 97% cached input, 2% to 3% uncached input, and 1% to 3% output. No monthly token cap. Each rolling 24 hours runs at full speed up to 8M output-equivalent units (cached input counts 0.005x, uncached input 0.25x, output 1x), which is roughly 200M to 400M coding tokens at real agent cache ratios. Past that, requests keep running in a slower lane (400k units per hour, easing to 200k) until your rolling total drops back under 8M. The slow lane is never billed extra; a paced request may wait or get HTTP 429 with <code>Retry-After</code>.</p>
+          <p>There is no monthly token cap and no overage bill. On very heavy days requests keep running in a slower lane instead of stopping; a paced request may wait or get HTTP 429 with <code>Retry-After</code>.</p>
         </details>
         <details name="unl-faq" data-feature="wildcardAliasingEnabled" hidden>
           <summary>What is opt-in wildcard model aliasing?</summary>

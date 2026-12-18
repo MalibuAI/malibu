@@ -96,9 +96,11 @@ export const UNLIMITED_FUNNEL_CONFIG = Object.freeze({
     // Through the site's /api/mp/* proxy to the API (vercel.json on main;
     // the Console uses the same proxy), so it is same-origin under the CSP.
     speedTelemetry: '/api/mp/v1/speed',
-    checkoutTrial: '/console/balance/?plan=unlimited&mode=trial',
-    checkoutMonthly: '/console/balance/?plan=unlimited&billing=monthly',
-    checkoutAnnual: '/console/balance/?plan=unlimited&billing=annual',
+    // go=checkout: the Console opens Stripe Checkout as soon as the account
+    // is known (after sign-in when needed), with no extra click.
+    checkoutTrial: '/console/balance/?plan=unlimited&mode=trial&go=checkout',
+    checkoutMonthly: '/console/balance/?plan=unlimited&billing=monthly&go=checkout',
+    checkoutAnnual: '/console/balance/?plan=unlimited&billing=annual&go=checkout',
     checkoutPro: '/console/balance/?plan=unlimited-pro',
     checkoutCrypto: '/console/balance/?plan=unlimited&payment=crypto',
     checkoutBalance: '/console/balance/?plan=unlimited',

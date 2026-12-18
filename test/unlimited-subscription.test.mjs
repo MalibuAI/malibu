@@ -87,7 +87,7 @@ test('CTAs fall back to the flow that is live', () => {
   assert.equal(effectiveCheckoutMode('annual', cardOnly), 'monthly');
   assert.equal(effectiveCheckoutMode('trial', { ...cardOnly, trialEnabled: true }), 'trial');
 
-  assert.equal(resolveCheckoutHref('monthly', { src: '"><script>' }), '/console/balance/?plan=unlimited&billing=monthly&src=script');
+  assert.equal(resolveCheckoutHref('monthly', { src: '"><script>' }), '/console/balance/?plan=unlimited&billing=monthly&go=checkout&src=script');
 });
 
 test('seat price has one source', () => {
@@ -154,9 +154,9 @@ test('return paths must be relative paths under /console/', () => {
 });
 
 test('parseUnlimitedFunnelParams reads the funnel query strictly', () => {
-  const p = parseUnlimitedFunnelParams('?plan=unlimited&mode=trial&billing=annual&payment=crypto&seats=9&src=X_1&action=cancel-unlimited&checkout=success');
+  const p = parseUnlimitedFunnelParams('?plan=unlimited&mode=trial&billing=annual&payment=crypto&seats=9&src=X_1&action=cancel-unlimited&checkout=success&go=checkout');
   assert.deepEqual(p, {
-    plan: 'unlimited', mode: 'trial', billing: 'annual', payment: 'crypto', seats: 2, src: 'x_1', action: 'cancel-unlimited', checkout: 'success',
+    plan: 'unlimited', mode: 'trial', billing: 'annual', payment: 'crypto', seats: 2, src: 'x_1', action: 'cancel-unlimited', checkout: 'success', go: 'checkout',
   });
   const junk = parseUnlimitedFunnelParams('?plan=pro&mode=x&seats=-1&src=../../');
   assert.equal(junk.plan, '');
@@ -574,4 +574,27 @@ test('a card subscriber on ?plan=unlimited gets the manage card, no checkout and
   const branch = src.match(/const unlHasCardSub = reqTier\?\.id === 'unlimited'\s*&& parseUnlimitedSubscription\(planRes\.value\)\.hasSubscription;\s*if \(unlCardFlow \|\| unlHasCardSub\) \{([\s\S]*?)\} else if/);
   assert.ok(branch, 'card-subscriber branch present');
   assert.doesNotMatch(branch[1], /pendingConfirmTierId|paintConfirmBar|savePendingPlan|applyDepositPrefill/);
+});
+
+test('go=checkout links open Stripe for exactly the plan clicked, and survive sign-in', async () => {
+  const mod = await import('../console/views/unlimited-subscription.mjs');
+  const kind = (q) => mod.unlimitedAutoCheckoutKind(mod.parseUnlimitedFunnelParams(q));
+  assert.equal(kind('?plan=unlimited&mode=trial&go=checkout'), 'trial');
+  assert.equal(kind('?plan=unlimited&billing=monthly&go=checkout'), 'monthly');
+  assert.equal(kind('?plan=unlimited&billing=annual&go=checkout'), 'annual');
+  assert.equal(kind('?plan=unlimited&mode=trial'), '');
+  assert.equal(kind('?plan=unlimited&go=checkout&payment=crypto'), '');
+  assert.equal(kind('?plan=unlimited&go=other&mode=trial'), '');
+  assert.equal(kind('?go=checkout&mode=trial'), '');
+  const { UNLIMITED_FUNNEL_CONFIG: C } = await import('../src/unlimited-config.mjs');
+  for (const k of ['checkoutTrial', 'checkoutMonthly', 'checkoutAnnual']) assert.match(C.endpoints[k], /&go=checkout$/);
+  assert.doesNotMatch(C.endpoints.checkoutCrypto, /go=checkout/);
+  const auth = readFileSync(new URL('../console/auth.js', import.meta.url), 'utf8');
+  assert.match(auth, /'checkout', 'go',\n\];/);
+  assert.match(auth, /go: \(v\) => \(v === 'checkout' \? v : ''\),/);
+  const balance = readFileSync(new URL('../console/views/balance.js', import.meta.url), 'utf8');
+  const fn = balance.slice(balance.indexOf('function maybeAutoStartUnlimitedCheckout'), balance.indexOf('function scrollUnlimitedIntoView'));
+  assert.match(fn, /unlState\.autoCheckoutTried = true;/);
+  assert.match(fn, /searchParams\.delete\('go'\)/);
+  assert.match(fn, /if \(!asked \|\| unavailableReason \|\| intentKind !== asked\) return;/);
 });
