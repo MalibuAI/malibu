@@ -101,7 +101,9 @@ test('the offer card swaps every way to pay for Sign in to subscribe', () => {
   for (const kind of ['trial', 'monthly', 'annual']) {
     const html = renderUnlimitedOfferHtml({ ...base, kind, signInRequired: true });
     assert.doesNotMatch(html, /data-unl-checkout|data-pass-subscribe|data-unl-kind="(trial|monthly)"[^>]*class="unl-link-btn"|Secure checkout by Stripe/);
-    assert.match(html, /<button[^>]*data-account[^>]*data-unl-signin[^>]*>Sign in to subscribe<\/button>/);
+    assert.match(html, /<button[^>]*data-unl-signin[^>]*>Sign in to subscribe<\/button>/);
+    // One handler only: the shell's data-account handling must not also fire.
+    assert.doesNotMatch(html, /data-account/);
     assert.match(html, /keeps working for pay-as-you-go/);
   }
 });
@@ -143,6 +145,8 @@ test('in-app browsers get an Open in Safari or Chrome hint', () => {
     'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
     'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36',
+    // Google app and X app webviews share no reliable token; not flagged.
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) GSA/350.0 Mobile/15E148 Safari/604.1',
     '',
   ];
   for (const ua of inApp) assert.equal(isInAppBrowser(ua), true, ua);
@@ -155,4 +159,11 @@ test('in-app browsers get an Open in Safari or Chrome hint', () => {
   assert.doesNotMatch(renderUnlimitedSignedOutPanelHtml({ kind: 'trial' }), hint);
   assert.match(unlimitedSignedOutOptions(ALL_ON, '?plan=unlimited', { inAppBrowser: true }).unlimitedPanelHtml, hint);
   assert.match(UNLIMITED_IN_APP_BROWSER_HINT, /Safari or Chrome/);
+});
+
+test('the Console shell passes openSignIn to views', () => {
+  const ws = read('console/workspace.js');
+  const mountCall = ws.slice(ws.lastIndexOf('mount(', ws.indexOf('openSignIn,\n      onAuthChanged')), ws.indexOf('selectModel: onSelectModel'));
+  assert.match(mountCall, /openAccount,\n\s+openSignIn,/);
+  assert.match(read('console/index.html'), /openSignIn,\n/);
 });

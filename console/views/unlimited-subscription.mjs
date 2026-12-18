@@ -264,7 +264,7 @@ export function unlimitedNeedsSignIn(accountId) {
 // In-app browsers (Telegram, Instagram, Facebook, TikTok, LINE, WeChat, ...)
 // often keep their own storage and drop it, so a Console sign-in made there
 // can be lost after paying.
-const IN_APP_BROWSER_RE = /\b(Telegram|Instagram|FBAN|FBAV|FB_IAB|musical_ly|BytedanceWebview|TikTok|Line\/|MicroMessenger|Snapchat|LinkedInApp|Twitter for|GSA\/|Pinterest)/i;
+const IN_APP_BROWSER_RE = /\b(Telegram|Instagram|FBAN|FBAV|FB_IAB|musical_ly|BytedanceWebview|TikTok|\bLine\/\d|MicroMessenger|Snapchat|LinkedInApp|Pinterest)/i;
 
 /** True when the user agent looks like an app's built-in browser. */
 export function isInAppBrowser(userAgent = '') {
@@ -383,7 +383,7 @@ export function renderUnlimitedOfferHtml(state = {}) {
         ${state.note ? `<p class="unl-terms-note">${esc(state.note)}</p>` : ''}
       </div>
       ${state.signInRequired ? `<div class="unl-offer-actions">
-        <button type="button" class="btn" data-account data-unl-signin>Sign in to subscribe</button>
+        <button type="button" class="btn" data-unl-signin>Sign in to subscribe</button>
       </div>
       <p class="hint" data-unl-signin-note>This key has no sign-in to recover it, so it cannot buy the Unlimited Plan. Sign in with GitHub, Google, or a crypto wallet; your plan choice carries through. The key keeps working for pay-as-you-go.</p>` : `<div class="unl-offer-actions">
         <button type="button" class="btn" data-unl-checkout="${esc(kind)}" ${state.busy || blocked ? 'disabled' : ''}>${esc(ctaLabel)}</button>
