@@ -623,6 +623,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   const unlParams = parseUnlimitedFunnelParams(window.location.search);
   const unlState = {
     kind: '',
+    autoCheckoutTried: false,
     seats: unlParams.seats,
     pendingSeats: null,
     // The server seat count the stepper was seeded from; a different count on

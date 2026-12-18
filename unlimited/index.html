@@ -74,7 +74,7 @@
           },
           {
             "@type": "Question",
-            "name": "How does prompt caching and the daily allowance work on coding agents?",
+            "name": "What happens on very heavy days?",
             "acceptedAnswer": {
               "@type": "Answer",
               "text": "There is no monthly token cap and no overage bill. On very heavy days requests keep running in a slower lane instead of stopping; a paced request may wait or get HTTP 429 with Retry-After."
@@ -634,7 +634,7 @@
           <p>Each $29 Unlimited seat runs 2 requests in parallel under the same API key. If your coding tool sends a 3rd concurrent request, it waits briefly for a free slot so parallel subagents do not crash. Send <code>X-Wait-For-Slot: false</code> if you prefer an immediate HTTP 429.</p>
         </details>
         <details name="unl-faq">
-          <summary>How does prompt caching affect the daily allowance?</summary>
+          <summary>What happens on very heavy days?</summary>
           <p>There is no monthly token cap and no overage bill. On very heavy days requests keep running in a slower lane instead of stopping; a paced request may wait or get HTTP 429 with <code>Retry-After</code>.</p>
         </details>
         <details name="unl-faq" data-feature="wildcardAliasingEnabled" hidden>

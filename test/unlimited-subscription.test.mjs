@@ -598,6 +598,10 @@ test('go=checkout links open Stripe for exactly the plan clicked, and survive si
   const waitIdx = fn.indexOf("if (decision === 'none' || decision === 'wait') return;");
   assert.ok(waitIdx > 0 && waitIdx < fn.indexOf('unlState.autoCheckoutTried = true;'));
   assert.ok(fn.indexOf('unlState.autoCheckoutTried = true;') < fn.indexOf("searchParams.delete('go')"));
+  // No plan is pre-picked on mount, so a go=checkout visit is not a no-op.
+  const stateInit = balance.slice(balance.indexOf('const unlState = {'), balance.indexOf('};', balance.indexOf('const unlState = {')));
+  assert.match(stateInit, /\n\s*kind: '',/);
+  assert.match(stateInit, /\n\s*autoCheckoutTried: false,/);
 });
 
 test('go=checkout waits for account state, then starts only the exact plan clicked', async () => {

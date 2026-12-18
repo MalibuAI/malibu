@@ -67,7 +67,6 @@ export const UNLIMITED_PLAN = Object.freeze({
   slowLaneStartUnitsPerHour: 400_000,
   slowLaneFloorUnitsPerHour: 200_000,
   fairUseWeights: Object.freeze({ cached: 0.005, uncached: 0.25, output: 1 }),
-  codingTokensPerDayRange: '200M to 400M',
   newSignups: true,
   excludedVariants: unlimitedExcludedVariants(),
   summary: `Flat-rate $${UNLIMITED_SEAT_PRICE_USD}/month per seat subscription fee for ${UNLIMITED_MODEL.name} coding-agent calls across 2 concurrent slots per seat. No monthly token cap; very heavy days run in a slower lane instead of stopping. Never billed extra for the covered model. Consumed on activation (does not stay as credits); card subscriptions renew automatically, balance purchases renew by hand; stackable with Starter to Max Malibu Plans.`,

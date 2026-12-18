@@ -173,7 +173,7 @@ test('Stripe Checkout pending plan persists across redirect and clears cleanly o
     assert.equal(peekPendingPlan(), '');
     // Verify UNLIMITED_PLAN shares single-source exclusions & range
     assert.deepEqual(UNLIMITED_PLAN.excludedVariants, ['-uncensored', '-tee', ':fast']);
-    assert.equal(UNLIMITED_PLAN.codingTokensPerDayRange, '200M to 400M');
+    assert.equal('codingTokensPerDayRange' in UNLIMITED_PLAN, false);
   } finally {
     if (prevStorage === undefined) {
       delete globalThis.sessionStorage;

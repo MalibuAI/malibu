@@ -38,7 +38,6 @@ export const UNLIMITED_FUNNEL_CONFIG = Object.freeze({
     concurrentStreamsPerSeat: 2,
     otherProviderStreamsPer25: 1,
     apiEquivalentPerSeatUsd: 300,
-    codingTokensPerDayRange: UNLIMITED_PLAN.codingTokensPerDayRange,
     fairUseUnitsPerPeriod: UNLIMITED_PLAN.fairUseUnitsPerPeriod,
     fairUseUnitsPerDay: UNLIMITED_PLAN.fairUseUnitsPerDay,
     slowLaneStartUnitsPerHour: UNLIMITED_PLAN.slowLaneStartUnitsPerHour,
