@@ -14,7 +14,7 @@ async function fetchJsonOrNull(url, timeoutMs = 4500) {
 // fall back to the plain signed card so signed prices never regress.
 async function fetchRateCard(fetchJson) {
   const merged = await fetchJson(`${API_ORIGIN}/v1/rate-card?include_routed=1`);
-  if (merged && typeof merged === 'object' && merged.rows && typeof merged.rows === 'object') return merged;
+  if (merged && typeof merged === 'object' && merged.rows && typeof merged.rows === 'object' && Object.keys(merged.rows).length > 0) return merged;
   return fetchJson(`${API_ORIGIN}/v1/rate-card`);
 }
 

@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { loadRateCard, RATE_CARD_MERGED_PATH, RATE_CARD_PATH } from '../src/rate-card-source.mjs';
+
+const { API_ORIGIN, loadCatalogInputs } = createRequire(import.meta.url)('../api/_catalog.js');
 
 const signed = { version: 'v', rows: { default: {}, 'native/model': {} } };
 const merged = { version: 'v', rows: { default: {}, 'native/model': {}, 'routed/model': {} } };
@@ -13,7 +16,7 @@ test('reads the merged view first', async () => {
 });
 
 test('falls back to the plain card when the merged view fails or has no rows', async () => {
-  for (const failure of [() => { throw new Error('429'); }, () => null, () => ({ error: {} })]) {
+  for (const failure of [() => { throw new Error('429'); }, () => null, () => ({ error: {} }), () => ({ rows: {} })]) {
     const seen = [];
     const card = await loadRateCard(async (url) => {
       seen.push(url);
@@ -26,4 +29,18 @@ test('falls back to the plain card when the merged view fails or has no rows', a
 
 test('a plain-card failure still rejects', async () => {
   await assert.rejects(loadRateCard(async () => { throw new Error('down'); }));
+});
+
+test('api/_catalog.js reads the merged view first and falls back to the plain card', async () => {
+  const feeds = (rateCards) => async (url) => {
+    if (url.startsWith(`${API_ORIGIN}/v1/rate-card`)) return rateCards[url.slice(API_ORIGIN.length)] ?? null;
+    if (url.endsWith('/v1/models')) return { data: [] };
+    return null;
+  };
+  let inputs = await loadCatalogInputs({ fetchJson: feeds({ [RATE_CARD_MERGED_PATH]: merged, [RATE_CARD_PATH]: signed }) });
+  assert.equal(inputs.rateCard, merged);
+  for (const bad of [null, { rows: {} }, { error: {} }]) {
+    inputs = await loadCatalogInputs({ fetchJson: feeds({ [RATE_CARD_MERGED_PATH]: bad, [RATE_CARD_PATH]: signed }) });
+    assert.equal(inputs.rateCard, signed);
+  }
 });
