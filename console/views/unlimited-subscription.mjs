@@ -90,11 +90,44 @@ export function parseUnlimitedFunnelParams(search = '', { maxSeats = PRICING.max
   const action = get('action') === 'cancel-unlimited' ? 'cancel-unlimited' : '';
   const checkoutRaw = get('checkout');
   const checkout = checkoutRaw === 'success' || checkoutRaw === 'cancel' ? checkoutRaw : '';
-  return { plan, mode, billing, payment, seats, src, action, checkout };
+  const go = get('go') === 'checkout' ? 'checkout' : '';
+  return { plan, mode, billing, payment, seats, src, action, checkout, go };
+}
+
+/**
+ * The checkout a ?go=checkout link asks to open right away, or '' when the
+ * link is not a direct-checkout link. Crypto and legacy never auto-start.
+ */
+export function unlimitedAutoCheckoutKind(params = {}) {
+  if (params.go !== 'checkout' || params.plan !== 'unlimited' || params.payment === 'crypto') return '';
+  if (params.mode === 'trial') return 'trial';
+  if (params.billing === 'monthly' || params.billing === 'annual') return params.billing;
+  return '';
+}
+
+// What a go=checkout visit does on this render:
+// - 'none': nothing to do (no go=checkout, or the buyer already picked a plan
+//   on the card).
+// - 'wait': account state is not loaded yet (no plan data, plan or catalog
+//   fetch failed, trial eligibility unknown). Keep go=checkout and decide on a
+//   later render.
+// - 'skip': decided not to start checkout (existing subscription, sold out,
+//   paused, or the offer shown is not what was clicked, such as a used trial).
+// - 'trial' | 'monthly' | 'annual': start that checkout.
+export function unlimitedAutoCheckoutDecision({
+  params = {}, planData = null, sub = null, intentKind = '', catalogKnown = false, blocked = false, chosenKind = '',
+} = {}) {
+  if (params.go !== 'checkout' || chosenKind) return 'none';
+  if (!planData || planData.unavailable || !catalogKnown || !sub) return 'wait';
+  const asked = unlimitedAutoCheckoutKind(params);
+  if (!asked || sub.hasSubscription || blocked) return 'skip';
+  if (asked === 'trial' && sub.trialEligible == null) return 'wait';
+  if (intentKind !== asked) return 'skip';
+  return asked;
 }
 
 /** Funnel params that balance.js removes from the URL once handled. */
-export const UNLIMITED_FUNNEL_PARAM_KEYS = Object.freeze(['billing', 'payment', 'seats', 'src', 'action', 'checkout']);
+export const UNLIMITED_FUNNEL_PARAM_KEYS = Object.freeze(['billing', 'payment', 'seats', 'src', 'action', 'checkout', 'go']);
 
 /**
  * The checkout the buyer asked for, after flags and trial eligibility.

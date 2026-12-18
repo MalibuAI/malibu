@@ -354,12 +354,11 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
     ['console/views/balance-helpers.mjs', balanceHelpersJs],
     ['console/views/balance.js + balance-helpers.mjs', `${balanceJs}\n${balanceHelpersJs}`],
   ]) {
-    assert.ok(text.includes('0.005x'), `${label} must document 0.005x cached input weight`);
+    // The per-24h unit allowance and its weights are not published (business decision 2026-12-18).
+    assert.equal(/\b8M\b|8,000,000|output-equivalent|200M to 400M|codingTokensPerDayRange/.test(text), false, `${label} must not publish the daily unit allowance`);
     assert.equal(text.includes('0.025x'), false, `${label} must not retain old 0.025x cached weight`);
-    assert.ok(text.includes('0.25x'), `${label} must document 0.25x uncached input weight`);
-    assert.ok(/200M to 400M/.test(text) || text.includes('codingTokensPerDayRange'), `${label} must display the daily coding token range`);
+    assert.ok(/slower lane|slow lane/.test(text), `${label} must state the slow lane`);
     assert.equal(text.includes('1.7B to 2.5B+'), false, `${label} must not retain the old monthly token range`);
-    assert.ok(text.includes('95% to 97%'), `${label} must document coding token cache-hit assumption`);
     assert.equal(text.includes('4.5B to 6.8B+'), false, `${label} must not retain old 4.5B to 6.8B+ range`);
     assert.equal(text.includes('0.125x'), false, `${label} must not retain old 0.125x uncached input weight`);
     assert.equal(text.includes('250M'), false, `${label} must not retain old 250M period allowance`);
@@ -369,9 +368,9 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
     assert.equal(/deposit plan/i.test(text), false, `${label} must not use forbidden term Deposit Plan`);
   }
   assert.equal(/deposit plan/i.test(plansDataJs), false, 'src/plans-data.mjs must not use forbidden term Deposit Plan');
-  assert.ok(UNLIMITED_PLAN.summary.includes('200M to 400M'));
+  assert.equal(/8M|200M to 400M|output-equivalent/.test(UNLIMITED_PLAN.summary), false);
   assert.ok(UNLIMITED_PLAN.summary.includes('No monthly token cap'));
-  assert.ok(UNLIMITED_PLAN.summary.includes('95% to 97%'));
+  assert.ok(UNLIMITED_PLAN.summary.includes('slower lane'));
   assert.equal(UNLIMITED_PLAN.summary.includes('4.5B to 6.8B+'), false);
   assert.equal(UNLIMITED_PLAN.summary.includes('0.125x'), false);
   assert.equal(UNLIMITED_PLAN.summary.includes('250M'), false);

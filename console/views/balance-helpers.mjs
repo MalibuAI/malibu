@@ -510,14 +510,13 @@ export function renderUnlimitedSpecsGridHtml({
   const exclList = formatUnlimitedExcludedVariantsHtml(safeModel);
   const full1214Id = `${safeModel}-1214`;
   const periodLabel = fairUseLimit > 0 ? `${formatPlanUnits(fairUseLimit)} eq. units/${durationDays}d` : 'No monthly token cap';
-  const dailyLabel = dailyCapUnits > 0 ? `${formatPlanUnits(dailyCapUnits)} full-speed eq. units per rolling 24h` : 'No daily allowance';
   const pastDaily = slowLane
-    ? `Past the 24h allowance, requests keep running in a slower lane (${formatPlanUnits(UNLIMITED_PLAN.slowLaneStartUnitsPerHour)} units/hour, easing to ${formatPlanUnits(UNLIMITED_PLAN.slowLaneFloorUnitsPerHour)}) until the rolling total drops back; never billed extra. A paced request may wait or get HTTP 429 with <code>Retry-After</code>.`
+    ? 'On very heavy days requests keep running in a slower lane instead of stopping; never billed extra. A paced request may wait or get HTTP 429 with <code>Retry-After</code>.'
     : `Excess bills at PAYG${escapeBalanceHtml(paygRateSuffix)}.`;
   return `<dl class="unlimited-specs-grid">
       <div><dt>Covered model</dt><dd><strong>${escapeBalanceHtml(modelName)}</strong> (<code>${escapeBalanceHtml(safeModel)}</code>, standard speed). Excludes ${exclList}.</dd></div>
       <div><dt>Concurrency &amp; queue</dt><dd><strong>${escapeBalanceHtml(maxConcurrentSlots)} concurrent slots</strong>, no 5-hour or weekly resets. A 3rd request waits briefly; send <code>X-Wait-For-Slot: false</code> for HTTP 429.</dd></div>
-      <div><dt>Allowance &amp; slow lane</dt><dd><strong>${escapeBalanceHtml(periodLabel)} · ${escapeBalanceHtml(dailyLabel)}</strong> (0.005x cached input, 0.25x uncached input, 1x output: roughly ${escapeBalanceHtml(UNLIMITED_PLAN.codingTokensPerDayRange)} coding tokens a day at 95% to 97% cached, 2% uncached, 1% to 3% output). ${pastDaily}</dd></div>
+      <div><dt>Allowance &amp; slow lane</dt><dd><strong>${escapeBalanceHtml(periodLabel)}</strong>. ${pastDaily}</dd></div>
       <div><dt>Billing &amp; API key</dt><dd>${escapeBalanceHtml(formatPlanPrice(priceUsd))} per seat, consumed fee. Card subscription: renews automatically each month (or year), cancel in 1 click. Base USDC or Tron USDT balance: 30 days, renew by hand in the last 7 days. Works on your same API key with PAYG, <code>-tee</code>, 1M/day free models, and any Malibu Plan.</dd></div>
     </dl>`;
 }
@@ -536,7 +535,7 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
       <p class="hint" style="margin:0;">Consumed subscription fee for flat-rate ${escapeBalanceHtml(UNLIMITED_PLAN.modelName)} across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent slots, built for Claude Code, Codex, Cline, Cursor, OpenCode, and Pi.</p>
       ${specsGrid}
     </div>`;
-    return `<div class="panel" style="margin-top:0;"><h2>Sign in to activate ${escapeBalanceHtml(UNLIMITED_PLAN.name)} ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d)</h2><p class="hint">Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to pay the $${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} monthly subscription fee by card (renews automatically, cancel in 1 click) or for 30 days from a Base USDC or Tron USDT balance (renew by hand) for flat-rate ${escapeBalanceHtml(UNLIMITED_PLAN.modelName)} across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent coding-agent slots (no monthly token cap, ~${escapeBalanceHtml(UNLIMITED_PLAN.codingTokensPerDayRange)} coding tokens a day at full speed, then a slower lane; excludes ${exclHtml}). Consumed on activation, stackable with Starter to Max Malibu Plans.</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button><button class="btn ghost" type="button" data-prepaid>Create keyless paid key</button></div></div>${unlimitedPreview}`;
+    return `<div class="panel" style="margin-top:0;"><h2>Sign in to activate ${escapeBalanceHtml(UNLIMITED_PLAN.name)} ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d)</h2><p class="hint">Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to pay the $${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} monthly subscription fee by card (renews automatically, cancel in 1 click) or for 30 days from a Base USDC or Tron USDT balance (renew by hand) for flat-rate ${escapeBalanceHtml(UNLIMITED_PLAN.modelName)} across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent coding-agent slots (no monthly token cap, a slower lane on very heavy days; excludes ${exclHtml}). Consumed on activation, stackable with Starter to Max Malibu Plans.</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button><button class="btn ghost" type="button" data-prepaid>Create keyless paid key</button></div></div>${unlimitedPreview}`;
   }
   const tier = requestedPlanId ? (tiers || []).find((t) => t.id === requestedPlanId) : null;
   const heading = tier ? `Sign in to activate ${escapeBalanceHtml(tier.name)} ($${escapeBalanceHtml(tier.priceUsd)})` : 'Sign in to add funds (Card, Base USDC, Tron USDT) or manage plans';
@@ -555,7 +554,7 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
         <div>
           <div class="pass-unlimited-kicker">Flat-rate subscription fee · Consumed (not credits)</div>
           <div class="pass-unlimited-title-row"><strong>${escapeBalanceHtml(UNLIMITED_PLAN.name)}</strong><span class="badge pro">Beta open · ${escapeBalanceHtml(UNLIMITED_PLAN.betaCap)} max</span></div>
-          <p class="pass-unlimited-sub"><strong>No monthly token cap</strong> on <strong>${escapeBalanceHtml(UNLIMITED_PLAN.modelName)}</strong> across <strong>${UNLIMITED_PLAN.maxConcurrentSlots} concurrent slots</strong>: ~${escapeBalanceHtml(UNLIMITED_PLAN.codingTokensPerDayRange)} coding tokens a day at full speed, then a slower lane instead of a lockout or overage bill. <a href="/plans/#unlimited" class="pass-unlimited-link">Full specs ↗</a></p>
+          <p class="pass-unlimited-sub"><strong>No monthly token cap</strong> on <strong>${escapeBalanceHtml(UNLIMITED_PLAN.modelName)}</strong> across <strong>${UNLIMITED_PLAN.maxConcurrentSlots} concurrent slots</strong>: a slower lane on very heavy days instead of a lockout or overage bill. <a href="/plans/#unlimited" class="pass-unlimited-link">Full specs ↗</a></p>
         </div>
         <div class="pass-unlimited-action">
           <div class="pass-unlimited-price">$${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)}<span> / ${UNLIMITED_PLAN.durationDays}d</span></div>

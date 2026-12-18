@@ -173,7 +173,7 @@ test('Stripe Checkout pending plan persists across redirect and clears cleanly o
     assert.equal(peekPendingPlan(), '');
     // Verify UNLIMITED_PLAN shares single-source exclusions & range
     assert.deepEqual(UNLIMITED_PLAN.excludedVariants, ['-uncensored', '-tee', ':fast']);
-    assert.equal(UNLIMITED_PLAN.codingTokensPerDayRange, '200M to 400M');
+    assert.equal('codingTokensPerDayRange' in UNLIMITED_PLAN, false);
   } finally {
     if (prevStorage === undefined) {
       delete globalThis.sessionStorage;
@@ -221,10 +221,10 @@ test('renderSignedOutHtml and renderPlanIncludedRowsHtml present clean tabular r
   assert.doesNotMatch(unlimitedHtml, /00:00 UTC|no longer offered/);
   const specs = renderUnlimitedSpecsGridHtml();
   assert.match(specs, /No monthly token cap/);
-  assert.match(specs, /8M full-speed eq\. units per rolling 24h/);
+  assert.doesNotMatch(specs, /8M|full-speed eq\. units|rolling 24h/);
   assert.match(specs, /slower lane/);
   assert.match(specs, /never billed extra/);
-  assert.match(specs, /0\.005x cached input/);
+  assert.doesNotMatch(specs, /0\.005x|200M to 400M/);
   assert.match(specs, /X-Wait-For-Slot: false/);
   assert.doesNotMatch(specs, /Excludes[^<]*<code>-1214|Excess bills at PAYG/);
   // Without the slow lane (an older config), the specs grid states PAYG overflow instead.

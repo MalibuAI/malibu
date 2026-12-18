@@ -146,9 +146,8 @@ function initCalculator() {
   const outStreams = document.getElementById('unl-calc-streams');
   const outStreamsLabel = document.getElementById('unl-calc-streams-label');
   const outPrice = document.getElementById('unl-calc-price');
-  const outUnits = document.getElementById('unl-calc-units');
 
-  const { monthlyUsd, concurrentStreamsPerSeat, fairUseUnitsPerDay } = UNLIMITED_FUNNEL_CONFIG.pricing;
+  const { monthlyUsd, concurrentStreamsPerSeat } = UNLIMITED_FUNNEL_CONFIG.pricing;
 
   const update = () => {
     const seats = Number(slider.value) || 1;
@@ -159,7 +158,6 @@ function initCalculator() {
     if (outStreams) outStreams.textContent = String(streams);
     if (outStreamsLabel) outStreamsLabel.textContent = `concurrent streams (${PRICE.concurrentStreamsPerSeat} per $${PRICE.monthlyUsd} seat)`;
     if (outPrice) outPrice.textContent = `$${flatCost}`;
-    if (outUnits) outUnits.textContent = `${Math.round((seats * fairUseUnitsPerDay) / 1_000_000)}M`;
   };
 
   slider.addEventListener('input', update);

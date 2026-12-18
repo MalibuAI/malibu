@@ -87,7 +87,7 @@ test('CTAs fall back to the flow that is live', () => {
   assert.equal(effectiveCheckoutMode('annual', cardOnly), 'monthly');
   assert.equal(effectiveCheckoutMode('trial', { ...cardOnly, trialEnabled: true }), 'trial');
 
-  assert.equal(resolveCheckoutHref('monthly', { src: '"><script>' }), '/console/balance/?plan=unlimited&billing=monthly&src=script');
+  assert.equal(resolveCheckoutHref('monthly', { src: '"><script>' }), '/console/balance/?plan=unlimited&billing=monthly&go=checkout&src=script');
 });
 
 test('seat price has one source', () => {
@@ -154,9 +154,9 @@ test('return paths must be relative paths under /console/', () => {
 });
 
 test('parseUnlimitedFunnelParams reads the funnel query strictly', () => {
-  const p = parseUnlimitedFunnelParams('?plan=unlimited&mode=trial&billing=annual&payment=crypto&seats=9&src=X_1&action=cancel-unlimited&checkout=success');
+  const p = parseUnlimitedFunnelParams('?plan=unlimited&mode=trial&billing=annual&payment=crypto&seats=9&src=X_1&action=cancel-unlimited&checkout=success&go=checkout');
   assert.deepEqual(p, {
-    plan: 'unlimited', mode: 'trial', billing: 'annual', payment: 'crypto', seats: 2, src: 'x_1', action: 'cancel-unlimited', checkout: 'success',
+    plan: 'unlimited', mode: 'trial', billing: 'annual', payment: 'crypto', seats: 2, src: 'x_1', action: 'cancel-unlimited', checkout: 'success', go: 'checkout',
   });
   const junk = parseUnlimitedFunnelParams('?plan=pro&mode=x&seats=-1&src=../../');
   assert.equal(junk.plan, '');
@@ -574,4 +574,71 @@ test('a card subscriber on ?plan=unlimited gets the manage card, no checkout and
   const branch = src.match(/const unlHasCardSub = reqTier\?\.id === 'unlimited'\s*&& parseUnlimitedSubscription\(planRes\.value\)\.hasSubscription;\s*if \(unlCardFlow \|\| unlHasCardSub\) \{([\s\S]*?)\} else if/);
   assert.ok(branch, 'card-subscriber branch present');
   assert.doesNotMatch(branch[1], /pendingConfirmTierId|paintConfirmBar|savePendingPlan|applyDepositPrefill/);
+});
+
+test('go=checkout links open Stripe for exactly the plan clicked, and survive sign-in', async () => {
+  const mod = await import('../console/views/unlimited-subscription.mjs');
+  const kind = (q) => mod.unlimitedAutoCheckoutKind(mod.parseUnlimitedFunnelParams(q));
+  assert.equal(kind('?plan=unlimited&mode=trial&go=checkout'), 'trial');
+  assert.equal(kind('?plan=unlimited&billing=monthly&go=checkout'), 'monthly');
+  assert.equal(kind('?plan=unlimited&billing=annual&go=checkout'), 'annual');
+  assert.equal(kind('?plan=unlimited&mode=trial'), '');
+  assert.equal(kind('?plan=unlimited&go=checkout&payment=crypto'), '');
+  assert.equal(kind('?plan=unlimited&go=other&mode=trial'), '');
+  assert.equal(kind('?go=checkout&mode=trial'), '');
+  const { UNLIMITED_FUNNEL_CONFIG: C } = await import('../src/unlimited-config.mjs');
+  for (const k of ['checkoutTrial', 'checkoutMonthly', 'checkoutAnnual']) assert.match(C.endpoints[k], /&go=checkout$/);
+  assert.doesNotMatch(C.endpoints.checkoutCrypto, /go=checkout/);
+  const auth = readFileSync(new URL('../console/auth.js', import.meta.url), 'utf8');
+  assert.match(auth, /'checkout', 'go',\n\];/);
+  assert.match(auth, /go: \(v\) => \(v === 'checkout' \? v : ''\),/);
+  const balance = readFileSync(new URL('../console/views/balance.js', import.meta.url), 'utf8');
+  const fn = balance.slice(balance.indexOf('function maybeAutoStartUnlimitedCheckout'), balance.indexOf('function scrollUnlimitedIntoView'));
+  // The single attempt is spent (and go removed) only once a decision is made.
+  const waitIdx = fn.indexOf("if (decision === 'none' || decision === 'wait') return;");
+  assert.ok(waitIdx > 0 && waitIdx < fn.indexOf('unlState.autoCheckoutTried = true;'));
+  assert.ok(fn.indexOf('unlState.autoCheckoutTried = true;') < fn.indexOf("searchParams.delete('go')"));
+  // No plan is pre-picked on mount, so a go=checkout visit is not a no-op.
+  const stateInit = balance.slice(balance.indexOf('const unlState = {'), balance.indexOf('};', balance.indexOf('const unlState = {')));
+  assert.match(stateInit, /\n\s*kind: '',/);
+  assert.match(stateInit, /\n\s*autoCheckoutTried: false,/);
+});
+
+test('go=checkout waits for account state, then starts only the exact plan clicked', async () => {
+  const mod = await import('../console/views/unlimited-subscription.mjs');
+  const { resolveUnlimitedCheckoutIntent: intentFor, parseUnlimitedFunnelParams: parse, parseUnlimitedSubscription: parseSub } = mod;
+  const { UNLIMITED_FUNNEL_CONFIG: C } = await import('../src/unlimited-config.mjs');
+  const decide = (q, planData, extra = {}) => {
+    const params = parse(q);
+    const sub = planData && !planData.unavailable ? parseSub(planData) : null;
+    const intentKind = sub ? intentFor(params, C.features, sub).kind : '';
+    return mod.unlimitedAutoCheckoutDecision({ params, planData, sub, intentKind, catalogKnown: true, ...extra });
+  };
+  const trialQ = '?plan=unlimited&mode=trial&go=checkout';
+  const fresh = { unlimited: { trial_eligible: true } };
+  const usedTrial = { unlimited: { trial_eligible: false } };
+  // Signed out or still loading: keep waiting, never start or spend the attempt.
+  assert.equal(decide(trialQ, null), 'wait');
+  assert.equal(decide(trialQ, { unavailable: true }), 'wait');
+  assert.equal(decide(trialQ, fresh, { catalogKnown: false }), 'wait');
+  assert.equal(decide(trialQ, { unlimited: {} }), 'wait'); // trial eligibility unknown
+  // Signed in, fresh account: start exactly what was clicked.
+  assert.equal(decide(trialQ, fresh), 'trial');
+  assert.equal(decide('?plan=unlimited&billing=monthly&go=checkout', usedTrial), 'monthly');
+  assert.equal(decide('?plan=unlimited&billing=annual&go=checkout', fresh), 'annual');
+  // Used trial: the offer is not what was clicked, so nothing starts.
+  assert.equal(decide(trialQ, usedTrial), 'skip');
+  // Existing subscription, sold out or paused: nothing starts.
+  assert.equal(decide(trialQ, { unlimited: { trial_eligible: false, subscription_status: 'active' } }), 'skip');
+  assert.equal(decide(trialQ, fresh, { blocked: true }), 'skip');
+  // No go=checkout, or the buyer already picked on the card: no-op.
+  assert.equal(decide('?plan=unlimited&mode=trial', fresh), 'none');
+  assert.equal(decide(trialQ, fresh, { chosenKind: 'annual' }), 'none');
+});
+
+test('/unlimited/ static checkout hrefs carry go=checkout like the runtime hrefs', () => {
+  const html = readFileSync(new URL('../unlimited/index.html', import.meta.url), 'utf8');
+  const hrefs = [...html.matchAll(/href="(\/console\/balance\/\?plan=unlimited&amp;(?:mode=trial|billing=(?:monthly|annual))[^"]*)"/g)].map((m) => m[1]);
+  assert.ok(hrefs.length >= 6, String(hrefs.length));
+  for (const h of hrefs) assert.match(h, /&amp;go=checkout$/, h);
 });

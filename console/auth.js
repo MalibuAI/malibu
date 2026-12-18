@@ -15,7 +15,7 @@ const PENDING_PLAN = 'malibu.pending.plan';
 const PRESERVED_RETURN_PARAMS = [
   'view', 'plan', 'topup', 'model', 'mode', 'q', 'thread', 'demo', 'embed',
   // Unlimited funnel: /console/balance/?plan=unlimited&mode=trial&billing=...
-  'billing', 'payment', 'seats', 'src', 'action', 'checkout',
+  'billing', 'payment', 'seats', 'src', 'action', 'checkout', 'go',
 ];
 // A device sign-in code (?code=XXXX-XXXX on /console/connect) survives
 // sign-in only on the connect view and only in the device-code alphabet, so
@@ -38,6 +38,7 @@ const RETURN_PARAM_RULES = {
   src: (v) => (/^[a-z0-9][a-z0-9._-]{0,47}$/.test(v) ? v : ''),
   action: (v) => (v === 'cancel-unlimited' ? v : ''),
   checkout: (v) => (v === 'success' || v === 'cancel' ? v : ''),
+  go: (v) => (v === 'checkout' ? v : ''),
 };
 
 function normalizeReturnParam(key, raw) {

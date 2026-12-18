@@ -25,11 +25,11 @@ test('UNLIMITED_FUNNEL_CONFIG exposes typed pricing, feature flags, and backend 
 
   assert.equal(
     resolveCheckoutHref('trial', { src: 'x' }),
-    '/console/balance/?plan=unlimited&mode=trial&src=x',
+    '/console/balance/?plan=unlimited&mode=trial&go=checkout&src=x',
   );
   assert.equal(
     resolveCheckoutHref('annual', { seats: 3 }),
-    '/console/balance/?plan=unlimited&billing=annual&seats=3',
+    '/console/balance/?plan=unlimited&billing=annual&go=checkout&seats=3',
   );
 });
 

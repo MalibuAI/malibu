@@ -57,6 +57,7 @@ import {
   isSafeStripePortalUrl,
   parseUnlimitedFunnelParams,
   parseUnlimitedSubscription,
+  unlimitedAutoCheckoutDecision,
   renderUnlimitedOfferHtml,
   unlimitedCardMode,
   unlimitedSignedOutOptions,
@@ -622,6 +623,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   const unlParams = parseUnlimitedFunnelParams(window.location.search);
   const unlState = {
     kind: '',
+    autoCheckoutTried: false,
     seats: unlParams.seats,
     pendingSeats: null,
     // The server seat count the stepper was seeded from; a different count on
@@ -1022,8 +1024,36 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       unavailableReason,
     });
     if (requestedPlanId === 'unlimited' || unlParams.plan === 'unlimited') scrollUnlimitedIntoView('[data-unl-checkout]');
+    maybeAutoStartUnlimitedCheckout(wrap, {
+      planData, sub, intentKind: intent.kind, catalogKnown: u.hasCatalog, blocked: Boolean(unavailableReason),
+    });
     return true;
   }
+
+  // ?go=checkout (from the /unlimited/ buttons): open Stripe Checkout for the
+  // plan the buyer clicked, once, without another click. Only when the offer
+  // is exactly what they asked for: a used trial or any blocker leaves the
+  // offer card on screen so nothing unexpected is started.
+  function maybeAutoStartUnlimitedCheckout(wrap, { planData, sub, intentKind, catalogKnown, blocked }) {
+    if (unlState.autoCheckoutTried) return;
+    const decision = unlimitedAutoCheckoutDecision({
+      params: unlParams, planData, sub, intentKind, catalogKnown, blocked, chosenKind: unlState.kind,
+    });
+    if (decision === 'none' || decision === 'wait') return;
+    unlState.autoCheckoutTried = true;
+    // Drop go=checkout from the address bar so Back from Stripe lands on the
+    // offer card instead of opening checkout again.
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('go');
+      window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    } catch { /* address bar update is best effort */ }
+    if (decision === 'skip') return;
+    const btn = wrap.querySelector(`[data-unl-checkout="${decision}"]`);
+    if (!btn || btn.disabled) return;
+    btn.click();
+  }
+
 
   function scrollUnlimitedIntoView(focusSelector) {
     if (unlState.scrolled) return;
@@ -1078,7 +1108,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
               <strong>${esc(UNLIMITED_PLAN.name)}</strong>
               ${stateBadge}
             </div>
-            <p class="pass-unlimited-sub"><strong>No monthly token cap</strong> on <strong>${esc(unlimitedModelName(u.model))}</strong> across <strong>${esc(u.maxConcurrentSlots)} concurrent slots</strong>: ~${esc(UNLIMITED_PLAN.codingTokensPerDayRange)} coding tokens a day at full speed, then a slower lane. <a href="/plans/#unlimited" class="pass-unlimited-link">Full specs ↗</a></p>
+            <p class="pass-unlimited-sub"><strong>No monthly token cap</strong> on <strong>${esc(unlimitedModelName(u.model))}</strong> across <strong>${esc(u.maxConcurrentSlots)} concurrent slots</strong>: a slower lane on very heavy days, never an overage bill. <a href="/plans/#unlimited" class="pass-unlimited-link">Full specs ↗</a></p>
           </div>
           <div class="pass-unlimited-action">
             <div class="pass-unlimited-price">${esc(formatPlanPrice(u.priceUsd))}<span> / ${esc(u.durationDays)}d</span></div>

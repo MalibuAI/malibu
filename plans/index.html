@@ -409,7 +409,7 @@
       <div class="plans-section-head">
         <div class="plans-section-label">Unlimited Plan · limited to 50 seats</div>
         <h2 id="unlimited-heading" class="plans-h2">One flat price. No token cap.</h2>
-        <p class="plans-lead">$29 a month per seat by card (renews automatically, cancel in 1 click; $290 a year), or 30 days from a Base USDC or Tron USDT balance, for DeepSeek V4.1 Flash 1214 with no monthly token cap. Each rolling 24 hours runs at full speed up to 8M output-equivalent units (about 200M to 400M coding tokens at a typical cached agent mix). Past that, requests keep running in a slower lane until your rolling total drops back under 8M, instead of stopping or billing overages.</p>
+        <p class="plans-lead">$29 a month per seat by card (renews automatically, cancel in 1 click; $290 a year), or 30 days from a Base USDC or Tron USDT balance, for DeepSeek V4.1 Flash 1214 with no monthly token cap. On very heavy days requests keep running in a slower lane instead of stopping or billing overages.</p>
       </div>
 
       <div class="plans-unlimited-card">
@@ -435,11 +435,11 @@
           </div>
           <div>
             <dt>Token cap</dt>
-            <dd>No monthly token cap and no 5-hour or weekly resets. Full speed covers 8M output-equivalent units per rolling 24 hours (0.005x cached input, 0.25x uncached input, 1x output).</dd>
+            <dd>No monthly token cap and no 5-hour or weekly resets.</dd>
           </div>
           <div>
-            <dt>Past 8M in 24 hours</dt>
-            <dd>A slower lane (400k units per hour, easing to 200k) until the rolling total drops back under 8M. Your agent keeps running, a paced request may wait or get HTTP 429 with <code>Retry-After</code>, and there are no overage charges.</dd>
+            <dt>Very heavy days</dt>
+            <dd>A slower lane instead of a lockout. Your agent keeps running, a paced request may wait or get HTTP 429 with <code>Retry-After</code>, and there are no overage charges.</dd>
           </div>
           <div>
             <dt>Concurrency</dt>
@@ -586,10 +586,10 @@
 
           <details class="plans-faq-item">
             <summary>
-              <span>What happens when Unlimited hits its daily allowance?</span>
+              <span>What happens on very heavy Unlimited days?</span>
               <svg class="plans-faq-plus" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.5 V13.5 M2.5 8 H13.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
             </summary>
-            <p class="plans-faq-answer">Nothing stops. Each rolling 24 hours runs at full speed up to 8M output-equivalent units (about 200M to 400M coding tokens at a typical cached agent mix). Past that, requests keep running in a slower lane until your rolling total drops back under 8M, instead of stopping or billing overages. There is no monthly token cap, and the slow lane is never billed extra.</p>
+            <p class="plans-faq-answer">Nothing stops. On very heavy days requests keep running in a slower lane instead of stopping or billing overages. There is no monthly token cap, and the slow lane is never billed extra.</p>
           </details>
 
           <details class="plans-faq-item">
@@ -644,10 +644,10 @@
         },
         {
           "@type": "Question",
-          "name": "What happens when Unlimited hits its daily allowance?",
+          "name": "What happens on very heavy Unlimited days?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Nothing stops. Each rolling 24 hours runs at full speed up to 8M output-equivalent units (about 200M to 400M coding tokens at a typical cached agent mix). Past that, requests keep running in a slower lane until your rolling total drops back under 8M, instead of stopping or billing overages. There is no monthly token cap, and the slow lane is never billed extra."
+            "text": "Nothing stops. On very heavy days requests keep running in a slower lane instead of stopping or billing overages. There is no monthly token cap, and the slow lane is never billed extra."
           }
         },
         {
