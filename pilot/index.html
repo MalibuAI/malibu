@@ -168,7 +168,7 @@
     </div>
 
     <div class="signup" id="join">
-      <div class="deal"><span class="off">50 SEATS</span> in this round. First come, first served.</div>
+      <div class="deal"><span class="off">50 SEATS</span> in this round. Invitations in signup order.</div>
       <form id="waitlist" novalidate>
         <input type="email" name="email" id="email" placeholder="you@company.com" autocomplete="email" required aria-label="Email address">
         <button type="submit" id="submit">Join the waitlist</button>
@@ -225,7 +225,7 @@
         <details><summary>How much is the full-speed budget?</summary>
           <p>8M output-equivalent units per seat per rolling 24 hours: cached input counts 0.005x, uncached input 0.25x and output 1x, which is about 200M to 400M coding tokens a day at a typical cached agent mix.</p></details>
         <details><summary>What does it cost?</summary>
-          <p>$29 a month per seat by card (renews automatically, cancel in 1 click; a $1 24-hour trial is available, or $290 a year), or $29 for 30 days paid from a Base USDC or Tron USDT balance.</p></details>
+          <p>$29 a month per seat by card (renews automatically, cancel in 1 click; or start with a $1 24-hour trial that then renews at $29 a month, one per card and account; or $290 a year), or $29 for 30 days paid from a Base USDC or Tron USDT balance.</p></details>
         <details><summary>I already have Malibu Unlimited. What happens to me?</summary>
           <p>Your current period keeps working until it ends. When you renew, you move to the new plan on DeepSeek V4.1 Flash 1214 at $29.</p></details>
         <details><summary>Which tools does it work with?</summary>
@@ -245,7 +245,7 @@
 </main>
 
 <footer>
-  <div class="wrap">© Malibu · <a href="https://malibu.tech/terms">Terms</a> · <a href="https://malibu.tech/privacy">Privacy</a> · <a href="https://t.me/+r3xhuwhFO-00Yjdk">Telegram</a> · Plan details may change before launch.</div>
+  <div class="wrap">© Malibu · <a href="https://malibu.tech/terms">Terms</a> · <a href="https://malibu.tech/privacy">Privacy</a> · <a href="https://t.me/+r3xhuwhFO-00Yjdk">Telegram</a> · Plan details may change between rounds.</div>
 </footer>
 
 <script>
@@ -291,7 +291,7 @@
         let code = '';
         try { code = (await res.json()).error.code; } catch (_) {}
         show((Object.hasOwn(ERRORS, code) && ERRORS[code]) || 'Something went wrong. Please try again in a minute.', 'err');
-        btn.disabled = false; btn.textContent = 'Claim my seat';
+        btn.disabled = false; btn.textContent = 'Join the waitlist';
         return;
       }
       form.reset();
@@ -299,7 +299,7 @@
       btn.textContent = "You're in line";
     } catch (err) {
       show('Something went wrong. Please try again in a minute.', 'err');
-      btn.disabled = false; btn.textContent = 'Claim my seat';
+      btn.disabled = false; btn.textContent = 'Join the waitlist';
     }
   });
 </script>
