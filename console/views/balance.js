@@ -1551,7 +1551,11 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
           && unlParams.payment !== 'crypto'
           && !unlState.balanceIntent
           && !parseUnlimitedPlanSummary(planRes.value, lastPlanCatalog).active;
-        if (unlCardFlow) {
+        // A card subscription renews through Stripe: never open the
+        // balance-renewal bar for it (its card shows status and cancel).
+        const unlHasCardSub = reqTier?.id === 'unlimited'
+          && parseUnlimitedSubscription(planRes.value).hasSubscription;
+        if (unlCardFlow || unlHasCardSub) {
           // The offer card (paintUnlimitedSubscriptionCard) shows the terms
           // and the checkout button; nothing is charged until it is clicked.
           sayPass('');

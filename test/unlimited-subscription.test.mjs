@@ -551,3 +551,9 @@ test('the seats-updated toast fires only when the change was applied', () => {
   assert.match(balance, /if \(status === 'applied'\) toast\?\.\('Unlimited Plan seats updated\.'\);/);
   assert.doesNotMatch(balance, /\n\s*toast\?\.\('Unlimited Plan seats updated\.'\);/);
 });
+
+test('a card subscription never opens the balance-renewal bar from ?plan=unlimited', () => {
+  const src = readFileSync(new URL('../console/views/balance.js', import.meta.url), 'utf8');
+  assert.match(src, /const unlHasCardSub = reqTier\?\.id === 'unlimited'\s*&& parseUnlimitedSubscription\(planRes\.value\)\.hasSubscription;/);
+  assert.match(src, /if \(unlCardFlow \|\| unlHasCardSub\) \{/);
+});
