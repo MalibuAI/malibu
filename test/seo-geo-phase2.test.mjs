@@ -53,7 +53,7 @@ const SAMPLE_CATALOG = buildPricingCatalog({
         completion_rate_per_mtok: 480_000,
         cached_rate_per_mtok: 30_000,
       },
-      'deepseek/deepseek-v4.1-flash-uncensored-tee': {
+      'deepseek/deepseek-v4.1-flash-1214-uncensored-tee': {
         prompt_rate_per_mtok: 290_000,
         completion_rate_per_mtok: 1_190_000,
       },
@@ -66,7 +66,7 @@ const SAMPLE_CATALOG = buildPricingCatalog({
   routerStats: {
     models: {
       'deepseek-v4.1-flash-uncensored': { status: 'live', context_length: 1_048_576 },
-      'deepseek-v4.1-flash-uncensored-tee': { status: 'live', tee: true, context_length: 1_048_576 },
+      'deepseek-v4.1-flash-1214-uncensored-tee': { status: 'live', tee: true, context_length: 1_048_576 },
     },
   },
 });
@@ -261,7 +261,7 @@ test('all hardcoded /models/<slug>/ links, cited catalog prices, docs, and feed 
   // Reconcile cited per-1M token rates in guides directly against real live-snapshot buildPricingCatalog output.
   const expectedPrices = [
     ['deepseek-v4.1-flash-uncensored', '$0.15', '$0.55'],
-    ['deepseek-v4.1-flash-uncensored-tee', '$0.45', '$1.79'],
+    ['deepseek-v4.1-flash-1214-uncensored-tee', '$0.58', '$1.79'],
     ['glm-5.3-flash-uncensored', '$0.096', '$0.32'],
     ['glm-5.3-uncensored', '$1.25', '$3.15'],
     ['kimi-k3.1-pro-uncensored', '$1.69', '$3.39'],

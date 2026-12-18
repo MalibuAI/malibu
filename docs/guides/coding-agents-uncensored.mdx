@@ -41,7 +41,7 @@ export ANTHROPIC_API_KEY="$MALIBU_API_KEY"
 claude --model deepseek-v4.1-flash-uncensored
 ```
 
-For proprietary repositories or vulnerability assessments that must remain inside a hardware enclave, swap `--model` to `deepseek-v4.1-flash-uncensored-tee` and inspect live attestation at [malibu.tech/verify](https://malibu.tech/verify/).
+For proprietary repositories or vulnerability assessments that must remain inside a hardware enclave, swap `--model` to `deepseek-v4.1-flash-1214-uncensored-tee` and inspect live attestation at [malibu.tech/verify](https://malibu.tech/verify/).
 
 ## Codex, Cline, Roo Code & OpenCode (`OPENAI_BASE_URL`)
 
@@ -56,4 +56,4 @@ export OPENAI_API_KEY="$MALIBU_API_KEY"
 - **Cline / Roo Code:** Select **OpenAI Compatible** provider, set Base URL `https://api.malibu.tech/v1`, paste your `mp_*` key, and select any uncensored or frontier SKU from `/v1/models`.
 - **OpenCode:** Configure an OpenAI-compatible provider entry pointing at `https://api.malibu.tech/v1` with tool calling enabled.
 
-All listed uncensored checkpoints (`deepseek-v4.1-flash-uncensored`, `deepseek-v4.1-flash-uncensored-tee`, `glm-5.3-flash-uncensored`, `kimi-k3.1-pro-uncensored`, `qwen-4-35b-uncensored`) support OpenAI tool calls and structured outputs. Confirm live `tools` and context flags anytime via [model-health.json](https://malibu.tech/model-health.json) or inspect pricing at [Uncensored AI Hub](https://malibu.tech/uncensored/).
+All listed uncensored checkpoints (`deepseek-v4.1-flash-uncensored`, `deepseek-v4.1-flash-1214-uncensored-tee`, `glm-5.3-flash-uncensored`, `kimi-k3.1-pro-uncensored`, `qwen-4-35b-uncensored`) support OpenAI tool calls and structured outputs. Confirm live `tools` and context flags anytime via [model-health.json](https://malibu.tech/model-health.json) or inspect pricing at [Uncensored AI Hub](https://malibu.tech/uncensored/).

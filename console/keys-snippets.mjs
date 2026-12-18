@@ -456,7 +456,7 @@ async function copyTextWithToast(text, successMsg, failMsg, toast) {
 export const FALLBACK_SORT_PRESETS = [
   { id: 'models-fallback', label: 'Fallback array (models: [...])', endpoint: 'POST /v1/chat/completions', note: 'Pass 1 to 5 candidates in models: [...]. Fails over pre-stream when a candidate is busy or unavailable, with zero double-charging (omit Idempotency-Key and X-Request-ID for multi-candidate failover).', code: fallbackCurl(['glm-5.3-flash-uncensored', 'deepseek-v4.1-flash-uncensored']) },
   { id: 'sort-routing', label: 'X-Malibu-Sort (latency / price)', endpoint: 'X-Malibu-Sort', note: 'Reorder candidates dynamically using X-Malibu-Sort: latency, throughput, price, or privacy on /v1/chat/completions, /v1/messages, and /v1/responses (400 invalid_sort_header on invalid values).', code: fallbackCurl(['glm-5.3-flash-uncensored', 'deepseek-v4.1-flash-uncensored'], 'latency') },
-  { id: 'sort-privacy', label: 'Strict TEE privacy', endpoint: 'X-Malibu-Sort: privacy', note: 'Pins candidate selection and failover strictly to attested Intel TDX and NVIDIA TEE `-tee` routes. Returns 400 privacy_mode_unsatisfied if no TEE route qualifies, never falling back to non-TEE nodes.', code: fallbackCurl(['deepseek-v4.1-flash-uncensored-tee'], 'privacy') },
+  { id: 'sort-privacy', label: 'Strict TEE privacy', endpoint: 'X-Malibu-Sort: privacy', note: 'Pins candidate selection and failover strictly to attested Intel TDX and NVIDIA TEE `-tee` routes. Returns 400 privacy_mode_unsatisfied if no TEE route qualifies, never falling back to non-TEE nodes.', code: fallbackCurl(['deepseek-v4.1-flash-1214-uncensored-tee'], 'privacy') },
 ];
 
 export function renderFallbackSortSnippet(presetId, { apiKey = '' } = {}) {

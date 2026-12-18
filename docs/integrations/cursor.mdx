@@ -14,7 +14,7 @@ Override Cursor's OpenAI Base URL with `https://api.malibu.tech/v1` to run `glm-
    - `glm-5.3-flash-uncensored` (1M/day free on eligible accounts)
    - `deepseek-v4.1-flash`
    - `deepseek-v4.1-flash-uncensored`
-   - `deepseek-v4.1-flash-uncensored-tee` (Intel TDX Confidential TEE)
+   - `deepseek-v4.1-flash-1214-uncensored-tee` (Intel TDX Confidential TEE)
 
 ## Important: Prefix Claude models with `anthropic/` in Cursor
 
@@ -27,4 +27,4 @@ anthropic/<claude-model-id>
 ## Gotchas
 
 - Verify key connectivity against [Chat Completions](/api/chat-completions).
-- Dismiss Cursor's built-in `Verify` ping for `gpt-4`, keep Base URL strictly `https://api.malibu.tech/v1` (no `/chat/completions`), and pick `deepseek-v4.1-flash-uncensored-tee` for enclave isolation ([Verify Center](https://malibu.tech/verify/)).
+- Dismiss Cursor's built-in `Verify` ping for `gpt-4`, keep Base URL strictly `https://api.malibu.tech/v1` (no `/chat/completions`), and pick `deepseek-v4.1-flash-1214-uncensored-tee` for enclave isolation ([Verify Center](https://malibu.tech/verify/)).

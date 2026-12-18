@@ -30,7 +30,7 @@ Rates are credits per million tokens, and `usd_per_million_credits` converts the
 | `deepseek/deepseek-v4.1-flash-1214` | Stock router | $0.150 | $0.003 | $0.600 |
 | `deepseek/deepseek-v4.1-flash-1214-uncensored` | Uncensored router | $0.150 | $0.025 | $0.500 |
 | `deepseek/deepseek-v4.1-flash-uncensored` | Uncensored router | $0.150 | $0.030 | $0.550 |
-| `deepseek/deepseek-v4.1-flash-uncensored-tee` | Uncensored NVIDIA TEE | $0.45 | $0.06 | $1.79 |
+| `deepseek-v4.1-flash-1214-uncensored-tee` | Uncensored NVIDIA TEE | $0.58 | $0.082 | $1.79 |
 | `zai-org/glm-5.3-flash-uncensored` | Uncensored router / MLX | $0.096 | $0.024 | $0.32 |
 | `zai-org/glm-5.3-uncensored` | Uncensored router | $1.25 | $0.19 | $3.15 |
 | `moonshotai/kimi-k3.1-pro-uncensored` | Uncensored router | $1.69 | $0.19 | $3.39 |
@@ -91,7 +91,7 @@ A request for a model with no matching rate-card row bills at the `default` row:
 
 - **MLX-only supply.** Router-backed models stay online independently of the Mac pool, while MLX-only models require at least one routable Apple Silicon provider.
 - **Per-model variance.** In the table above, 13 of 18 open-weight rows undercut the aggregator list snapshot, while 5 rows (`DeepSeek V4 Flash`, `Qwen3 32B`, `Gemma 4 26B A4B`, `Llama 3.1 8B`, and `GLM-5.3-Flash`) sit above it.
-- **Confidential compute.** Use `-tee` routes (such as `deepseek/deepseek-v4.1-flash-uncensored-tee`) when you need hardware-backed NVIDIA TEE confidential compute. Non-TEE Apple Silicon routes do not run inside a GPU TEE. See [Router & TEE](/network/router-and-tee).
+- **Confidential compute.** Use `-tee` routes (such as `deepseek-v4.1-flash-1214-uncensored-tee`) when you need hardware-backed NVIDIA TEE confidential compute. Non-TEE Apple Silicon routes do not run inside a GPU TEE. See [Router & TEE](/network/router-and-tee).
 
 ## Related
 

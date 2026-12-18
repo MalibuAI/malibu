@@ -172,7 +172,7 @@ test('tiers, models, workloads, and SSR calculator parity invariants hold', () =
   assert.ok(!html.includes('every Base USDC top-up'));
   assert.ok(!html.includes('all open-weight models'));
   assert.ok(html.includes('qwen-4-35b-uncensored'));
-  assert.ok(html.includes('deepseek-v4.1-flash-uncensored-tee'));
+  assert.ok(html.includes('deepseek-v4.1-flash-1214-uncensored-tee'));
   assert.ok(!html.includes('qwen/qwen4-35b-a3b-uncensored'));
 
   // Verify zero em/en dashes in plans/index.html and src/plans-page.mjs.
@@ -196,7 +196,7 @@ test('tiers, models, workloads, and SSR calculator parity invariants hold', () =
     'deepseek-v4.1-flash',
     'deepseek-v4.1-flash-uncensored',
     'qwen-4-35b-uncensored',
-    'deepseek-v4.1-flash-uncensored-tee',
+    'deepseek-v4.1-flash-1214-uncensored-tee',
   ]) {
     assert.ok(!heroSection.includes(slug), `Raw API slug "${slug}" should not appear in hero/cards`);
   }

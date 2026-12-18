@@ -271,7 +271,7 @@ test('fallback models array and X-Malibu-Sort presets and pool slot status rende
     assert.equal(/[—–]/.test(preset.code + preset.note), false, `em/en dash in preset ${preset.id}`);
   }
   const privCode = renderFallbackSortSnippet('sort-privacy', { apiKey: 'mp_abc"123' });
-  assert.ok(privCode.includes('X-Malibu-Sort: privacy') && privCode.includes('"deepseek-v4.1-flash-uncensored-tee"') && privCode.includes('Bearer mp_abc\\"123"'));
+  assert.ok(privCode.includes('X-Malibu-Sort: privacy') && privCode.includes('"deepseek-v4.1-flash-1214-uncensored-tee"') && privCode.includes('Bearer mp_abc\\"123"'));
   const busySummary = summarizeFreePoolStatus({ status: 'ok', pool: { ready: 2, total_providers: 3 }, models: [{ id: 'zai-org/glm-5.3-flash-uncensored', slots_free: 0, total_slots: 2 }, { id: 'qwen/qwen3-8b', slots_free: 1, total_slots: 2 }] }, { selectedModelId: 'zai-org/glm-5.3-flash-uncensored' });
   assert.equal(busySummary.available, true);
   assert.equal(busySummary.freeSlots, 1);
@@ -298,8 +298,8 @@ test('fallback models array and X-Malibu-Sort presets and pool slot status rende
   const snap = JSON.parse(await readFile(new URL('../src/data/live-snapshot.json', import.meta.url), 'utf8'));
   assert.equal(canonicalCatalogId('deepseek-v4.1-flash-uncensored'), 'deepseek-v4.1-flash-uncensored');
   assert.ok(listPrice(snap.rateCard, 'deepseek-v4.1-flash-uncensored'));
-  assert.equal(isTeeModelId('deepseek-v4.1-flash-uncensored-tee'), true);
-  assert.ok(listPrice(snap.rateCard, 'deepseek-v4.1-flash-uncensored-tee'));
+  assert.equal(isTeeModelId('deepseek-v4.1-flash-1214-uncensored-tee'), true);
+  assert.ok(listPrice(snap.rateCard, 'deepseek-v4.1-flash-1214-uncensored-tee'));
 
   const [keysSrc, agentDocsSrc, snippetsSrc] = await Promise.all([
     readFile(new URL('../console/views/keys.js', import.meta.url), 'utf8'),

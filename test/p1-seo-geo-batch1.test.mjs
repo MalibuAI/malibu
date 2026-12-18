@@ -43,14 +43,14 @@ test('transformLiveHtml pre-renders /models/ ItemList JSON-LD and live summary c
 
   const multiList = renderModelsItemListJsonLd([
     { id: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Uncensored', status: 'live', price: { prompt: '$0.096', completion: '$0.32' } },
-    { id: 'deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek V4.1 TEE', status: 'live', price: { prompt: '$0.29', completion: '$1.19' } },
+    { id: 'deepseek-v4.1-flash-1214-uncensored-tee', name: 'DeepSeek V4.1 TEE', status: 'live', price: { prompt: '$0.29', completion: '$1.19' } },
     { id: 'unpriced-model', name: 'Unpriced', status: 'live', price: null },
     { id: 'archived-model', name: 'Archived', status: 'off', price: { prompt: '$0.10', completion: '$0.20' } },
   ]);
   const multiParsed = JSON.parse(multiList.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
   assert.equal(multiParsed.numberOfItems, 4);
   assert.equal(multiParsed.itemListElement[0].item.url, 'https://malibu.tech/models/deepseek-v4.1-flash-uncensored/');
-  assert.equal(multiParsed.itemListElement[1].item.url, 'https://malibu.tech/models/deepseek-v4.1-flash-uncensored-tee/');
+  assert.equal(multiParsed.itemListElement[1].item.url, 'https://malibu.tech/models/deepseek-v4.1-flash-1214-uncensored-tee/');
   assert.equal(multiParsed.itemListElement[1].item.offers.availability, 'https://schema.org/InStock');
   assert.deepEqual(
     multiParsed.itemListElement[1].item.offers.priceSpecification.map((s) => s.price),

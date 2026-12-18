@@ -139,20 +139,20 @@ test('router ids join the curated catalog card instead of adding a second one', 
       kind: 'model',
       date: '2026-12-08',
       title: 'DeepSeek V4.1 Flash 1214 Uncensored (Fast)',
-      model_id: 'deepseek/deepseek-v4.1-flash-uncensored-tee',
+      model_id: 'deepseek/deepseek-v4.1-flash-1214-uncensored-tee',
       pill: 'from $0.29 / 1M',
-      href: '/console/?model=deepseek%2Fdeepseek-v4.1-flash-uncensored-tee',
+      href: '/console/?model=deepseek%2Fdeepseek-v4.1-flash-1214-uncensored-tee',
       cta: 'Try it',
     }],
     routerModels: [{
-      id: 'deepseek-v4.1-flash-uncensored-tee',
-      name: 'DeepSeek V4.1 Flash Uncensored TEE',
-      aliases: ['deepseek/deepseek-v4.1-flash-uncensored-tee'],
+      id: 'deepseek-v4.1-flash-1214-uncensored-tee',
+      name: 'DeepSeek V4.1 Flash 1214 Uncensored TEE',
+      aliases: ['deepseek/deepseek-v4.1-flash-1214-uncensored-tee'],
     }],
     rateCard: {
       usd_per_million_credits: 1,
       rows: {
-        'deepseek/deepseek-v4.1-flash-uncensored-tee': {
+        'deepseek/deepseek-v4.1-flash-1214-uncensored-tee': {
           prompt_rate_per_mtok: 200000,
           completion_rate_per_mtok: 800000,
         },

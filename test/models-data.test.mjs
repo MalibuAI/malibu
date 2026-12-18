@@ -454,12 +454,12 @@ test('pricing catalog and /models/ page surface real USD pricing without linking
   assert.doesNotMatch(dsTable, /pricing-plan-pill|pricing-discount-sub/);
 });
 
-test('deepseek-v4.1-flash-uncensored-tee keeps its own TEE price and router models are classified as router', () => {
+test('deepseek-v4.1-flash-1214-uncensored-tee keeps its own TEE price and router models are classified as router', () => {
   const liveLikeCard = {
     usd_per_million_credits: 1,
     rows: {
       'deepseek/deepseek-v4.1-flash-uncensored': { prompt_rate_per_mtok: 120000, completion_rate_per_mtok: 480000, prompt_cache_hit_rate_per_mtok: 30000 },
-      'deepseek/deepseek-v4.1-flash-uncensored-tee': { prompt_rate_per_mtok: 290000, completion_rate_per_mtok: 1190000, prompt_cache_hit_rate_per_mtok: 29000 },
+      'deepseek/deepseek-v4.1-flash-1214-uncensored-tee': { prompt_rate_per_mtok: 290000, completion_rate_per_mtok: 1190000, prompt_cache_hit_rate_per_mtok: 29000 },
       'anthropic/claude-sonnet-5.5': { prompt_rate_per_mtok: 1200000, completion_rate_per_mtok: 6000000 },
       'gpt-6.2-astra': { prompt_rate_per_mtok: 3990000, completion_rate_per_mtok: 19990000 },
       'gemini-4-neon': { prompt_rate_per_mtok: 1850000, completion_rate_per_mtok: 9250000 },
@@ -468,12 +468,12 @@ test('deepseek-v4.1-flash-uncensored-tee keeps its own TEE price and router mode
     },
   };
 
-  assert.deepEqual(listPrice(liveLikeCard, 'deepseek-v4.1-flash-uncensored-tee'), {
+  assert.deepEqual(listPrice(liveLikeCard, 'deepseek-v4.1-flash-1214-uncensored-tee'), {
     prompt: '$0.29',
     completion: '$1.19',
     cached: '$0.029',
   });
-  assert.deepEqual(listPrice(liveLikeCard, 'deepseek/deepseek-v4.1-flash-uncensored-tee'), {
+  assert.deepEqual(listPrice(liveLikeCard, 'deepseek/deepseek-v4.1-flash-1214-uncensored-tee'), {
     prompt: '$0.29',
     completion: '$1.19',
     cached: '$0.029',
@@ -486,7 +486,7 @@ test('deepseek-v4.1-flash-uncensored-tee keeps its own TEE price and router mode
 
   const catalog = buildPricingCatalog({ routability: { models: [] }, routerStats: null, rateCard: liveLikeCard });
   for (const id of [
-    'deepseek-v4.1-flash-uncensored-tee',
+    'deepseek-v4.1-flash-1214-uncensored-tee',
     'claude-sonnet-5.5',
     'gpt-6.2-astra',
     'gemini-4-neon',
@@ -497,7 +497,7 @@ test('deepseek-v4.1-flash-uncensored-tee keeps its own TEE price and router mode
     assert.ok(item, `missing ${id}`);
     assert.equal(item.source, 'router', `${id} must be classified as router`);
   }
-  const teeItem = catalog.find((it) => it.id === 'deepseek-v4.1-flash-uncensored-tee');
+  const teeItem = catalog.find((it) => it.id === 'deepseek-v4.1-flash-1214-uncensored-tee');
   assert.equal(teeItem.tee, true);
   assert.equal(teeItem.price.prompt, '$0.29');
   assert.equal(teeItem.price.completion, '$1.19');

@@ -20,7 +20,7 @@ endpoints:
           - "glm-5.3-flash-uncensored"
           - "deepseek-v4.1-flash"
           - "deepseek-v4.1-flash-uncensored"
-          - "deepseek-v4.1-flash-uncensored-tee"
+          - "deepseek-v4.1-flash-1214-uncensored-tee"
           - "kimi-k3.1-pro-uncensored"
           - "qwen-4-35b-uncensored"
         fetch: true
@@ -36,4 +36,4 @@ Export `MALIBU_API_KEY` in LibreChat's `.env` file and restart so `librechat.yam
 ## Streaming & gotchas
 
 - **`titleModel: "glm-5.3-flash-uncensored"`:** Keeps automatic thread titles on your 1M/day free allowance (eligible accounts) while `fetch: true` syncs live `/v1/models` ([Models API](/api/models)).
-- **Execution boundary:** Pin `deepseek-v4.1-flash-uncensored-tee` for hardware TEE isolation ([Trust Center](https://malibu.tech/trust/)).
+- **Execution boundary:** Pin `deepseek-v4.1-flash-1214-uncensored-tee` for hardware TEE isolation ([Trust Center](https://malibu.tech/trust/)).

@@ -161,7 +161,7 @@ test('selectDemoPoolModels requires explicit apple_silicon source and excludes t
     routerStats: {
       models: [
         { id: 'glm-5.3-uncensored', name: 'GLM 5.3 Uncensored', tee: false },
-        { id: 'deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek TEE', tee: true },
+        { id: 'deepseek-v4.1-flash-1214-uncensored-tee', name: 'DeepSeek TEE', tee: true },
       ],
     },
     rateCard: {
@@ -436,8 +436,8 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
       price: { prompt: '$0.096', completion: '$0.32' },
     },
     {
-      id: 'deepseek-v4.1-flash-uncensored-tee',
-      name: 'DeepSeek V4.1 Flash Uncensored TEE',
+      id: 'deepseek-v4.1-flash-1214-uncensored-tee',
+      name: 'DeepSeek V4.1 Flash 1214 Uncensored TEE',
       kind: 'uncensored',
       source: 'router',
       status: 'live',
@@ -468,7 +468,7 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
   const hubTable = renderHubModelsTableHtml(catalog);
   assert.match(hubTable, /data-live-uncensored-table="true"/);
   assert.match(hubTable, /GLM 5\.3 Flash Uncensored/);
-  assert.match(hubTable, /DeepSeek V4\.1 Flash Uncensored TEE/);
+  assert.match(hubTable, /DeepSeek V4\.1 Flash 1214 Uncensored TEE/);
   assert.doesNotMatch(hubTable, /Busy Pool Model|Offline Pool Model/);
 
   const hubHtml = renderSeoPageHtml({

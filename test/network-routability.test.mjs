@@ -245,7 +245,7 @@ test('console and same-origin gateway proxies target api.malibu.tech, not the pa
 
 test('modelDisplayName preserves TEE acronym uppercase', () => {
   assert.equal(
-    modelDisplayName('deepseek/deepseek-v4.1-flash-uncensored-tee'),
-    'DeepSeek V4.1 Flash Uncensored TEE',
+    modelDisplayName('deepseek/deepseek-v4.1-flash-1214-uncensored-tee'),
+    'DeepSeek V4.1 Flash 1214 Uncensored TEE',
   );
 });

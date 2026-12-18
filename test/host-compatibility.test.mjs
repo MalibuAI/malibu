@@ -253,7 +253,7 @@ test('resolveRateUsd and evaluateHostCompatibility join exact and allowlisted ra
       'qwen2-vl-2b-instruct': { prompt_rate_per_mtok: 40000, completion_rate_per_mtok: 120000 },
       'qwen3.6-35b-a3b': { prompt_rate_per_mtok: 120000, completion_rate_per_mtok: 480000 },
       'zai-org/glm-5.3-flash-uncensored': { prompt_rate_per_mtok: 18500, completion_rate_per_mtok: 88000 },
-      'deepseek/deepseek-v4.1-flash-uncensored-tee': { prompt_rate_per_mtok: 450000, completion_rate_per_mtok: 1790000 },
+      'deepseek/deepseek-v4.1-flash-1214-uncensored-tee': { prompt_rate_per_mtok: 580000, completion_rate_per_mtok: 1790000 },
       'collision-test-leaf': { prompt_rate_per_mtok: 999000, completion_rate_per_mtok: 999000 },
     },
   };
