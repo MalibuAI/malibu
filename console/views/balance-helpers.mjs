@@ -512,14 +512,14 @@ export function renderUnlimitedSpecsGridHtml({
   const dailyCapLabel = dailyCapUnits > 0 ? ` + ${formatPlanUnits(dailyCapUnits)} rolling 24h pace cap` : '';
   return `<dl class="unlimited-specs-grid">
       <div><dt>Covered model</dt><dd><strong>${escapeBalanceHtml(modelName)}</strong> (<code>${escapeBalanceHtml(safeModel)}</code>, standard speed). Excludes ${exclList} (<code>${escapeBalanceHtml(full1214Id)}</code> is live separately on PAYG).</dd></div>
-      <div><dt>Concurrency &amp; queue</dt><dd><strong>${escapeBalanceHtml(maxConcurrentSlots)} concurrent slots</strong> with zero 5-hour or weekly lockouts. A 3rd request waits briefly; send <code>X-Wait-For-Slot: false</code> for HTTP 429.</dd></div>
+      <div><dt>Concurrency &amp; queue</dt><dd><strong>${escapeBalanceHtml(maxConcurrentSlots)} concurrent slots</strong> and no 5-hour or weekly windows (the 24h pace cap below still applies). A 3rd request waits briefly; send <code>X-Wait-For-Slot: false</code> for HTTP 429.</dd></div>
       <div><dt>Allowance &amp; 24h pace</dt><dd><strong>${escapeBalanceHtml(fairUseLabel)}${escapeBalanceHtml(dailyCapLabel)}</strong> (0.025x cached input, 0.25x uncached input, 1x output: roughly ${escapeBalanceHtml(codingRange)} coding tokens at 95% to 97% cached, 2% uncached, 1% to 3% output, up to 4B cached). Excess bills at PAYG${escapeBalanceHtml(paygRateSuffix)}.</dd></div>
       <div><dt>Billing &amp; API key</dt><dd>${escapeBalanceHtml(formatPlanPrice(priceUsd))} consumed fee (Card, Base USDC, or Tron USDT; manual renewal in last 7d, no auto-renew). Works on your same API key with PAYG, <code>-tee</code>, 1M/day free models, and any Malibu Plan.</dd></div>
     </dl>`;
 }
 
 // Card shown instead of the $25 Unlimited Plan to anyone without an active
-// subscription: that plan is closed to new sign-ups (see UNLIMITED_PILOT).
+// subscription: that plan is no longer offered to new buyers (see UNLIMITED_PILOT).
 export function renderUnlimitedPilotCardHtml({ style = '' } = {}) {
   const p = UNLIMITED_PILOT;
   return `<div class="pass-unlimited-card is-pilot"${style ? ` style="${escapeBalanceHtml(style)}"` : ''} data-unlimited-pilot>
@@ -527,7 +527,7 @@ export function renderUnlimitedPilotCardHtml({ style = '' } = {}) {
         <div>
           <div class="pass-unlimited-kicker">New Unlimited · ${escapeBalanceHtml(p.seats)}-seat pilot</div>
           <div class="pass-unlimited-title-row"><strong>${escapeBalanceHtml(p.name)}</strong><span class="badge pro">Seats open</span></div>
-          <p class="pass-unlimited-sub">${escapeBalanceHtml(p.summary)} The $${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} Unlimited Plan is closed to new sign-ups.</p>
+          <p class="pass-unlimited-sub">${escapeBalanceHtml(p.summary)} The $${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} Unlimited Plan is no longer offered to new buyers.</p>
         </div>
         <div class="pass-unlimited-action">
           <div class="pass-unlimited-price">$${escapeBalanceHtml(p.plannedPriceUsd)}<span> / month, planned</span></div>
@@ -537,9 +537,9 @@ export function renderUnlimitedPilotCardHtml({ style = '' } = {}) {
     </div>`;
 }
 
-export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIERS) {
+export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIERS, { pilotCard = true } = {}) {
   if (String(requestedPlanId || '').trim().toLowerCase() === 'unlimited') {
-    return `<div class="panel" style="margin-top:0;"><h2>The $${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} Unlimited Plan is closed to new sign-ups</h2><p class="hint">It is being replaced by the new Unlimited pilot. Claim one of ${escapeBalanceHtml(UNLIMITED_PILOT.seats)} seats, or pick a Malibu Plan below: 100% of the deposit stays spendable as credits.</p>${renderUnlimitedPilotCardHtml()}</div>${renderSignedOutHtml('', tiers)}`;
+    return `<div class="panel" style="margin-top:0;"><h2>The $${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} Unlimited Plan is no longer offered to new buyers</h2><p class="hint">It is being replaced by the new Unlimited pilot. Claim one of ${escapeBalanceHtml(UNLIMITED_PILOT.seats)} seats, or pick a Malibu Plan below: 100% of the deposit stays spendable as credits.</p>${renderUnlimitedPilotCardHtml()}</div>${renderSignedOutHtml('', tiers, { pilotCard: false })}`;
   }
   const tier = requestedPlanId ? (tiers || []).find((t) => t.id === requestedPlanId) : null;
   const heading = tier ? `Sign in to activate ${escapeBalanceHtml(tier.name)} ($${escapeBalanceHtml(tier.priceUsd)})` : 'Sign in to add funds (Card, Base USDC, Tron USDT) or manage plans';
@@ -553,7 +553,7 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
       <div class="pass-tier-rate">${escapeBalanceHtml(formatFlashTierSummary(t.rateTier))}</div>
       <div class="pass-tier-desc">$${escapeBalanceHtml(t.creditsUsd)} kept forever as credits</div>
     </div>`).join('');
-  const unlimitedCard = renderUnlimitedPilotCardHtml({ style: 'margin-top:12px;' });
+  const unlimitedCard = pilotCard ? renderUnlimitedPilotCardHtml({ style: 'margin-top:12px;' }) : '';
   const plansPreview = `<div class="panel" style="margin-top:14px;">
     <div class="billing-col-head"><h2>What you get with Malibu Plans</h2><a href="/plans/" class="btn ghost sm">Compare rates ↗</a></div>
     <p class="hint" style="margin:0 0 10px;">Every Malibu Plan (Starter, Builder, Pro, Max) keeps 100% of your deposit as non-expiring universal credits spendable across all catalog models. Member rates (USD per 1M in/out) apply for 30 days on the 3 models below; Claude, GPT, Gemini, and <code>-tee</code> models use their published PAYG rates.</p>

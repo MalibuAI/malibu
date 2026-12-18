@@ -20,7 +20,7 @@ export const UNLIMITED_PLAN = Object.freeze({
   fairUseUnitsPerDay: 15_000_000,
   codingTokensRange: '1.7B to 2.5B+',
   excludedVariants: Object.freeze(['-1214', '-uncensored', '-tee', ':fast']),
-  // Closed to new sign-ups: existing subscribers keep it (and can renew) until
+  // No longer offered to new buyers: existing subscribers keep it (and can renew) until
   // the Unlimited pilot replaces it. New buyers go to UNLIMITED_PILOT.
   newSignups: false,
   summary: 'Flat-rate $25/30d subscription fee for DeepSeek V4.1 Flash coding-agent calls across 2 concurrent slots (100M output-equivalent units/30d with a 15M rolling 24-hour pace cap: 0.025x cached input, 0.25x uncached input, 1x output, roughly 1.7B to 2.5B+ coding tokens assuming 95% to 97% cached input, 2% uncached input, and 1% to 3% output, up to 4B cached). Consumed on activation (does not stay as credits), manual renewal, and stackable with Starter to Max Malibu Plans.',

@@ -206,7 +206,7 @@ test('renderSignedOutHtml and renderPlanIncludedRowsHtml present clean tabular r
   assert.match(defaultHtml, /Create keyless paid key/);
   assert.match(defaultHtml, /Most Popular/);
   assert.match(defaultHtml, /Flash tokens/);
-  // The $25 Unlimited Plan is closed to new sign-ups: the preview promotes the pilot.
+  // The $25 Unlimited Plan is no longer offered to new buyers: the preview promotes the pilot.
   assert.match(defaultHtml, /Unlimited pilot/);
   assert.match(defaultHtml, /data-unlimited-pilot/);
   assert.match(defaultHtml, /href="\/pilot\/"/);
@@ -216,7 +216,7 @@ test('renderSignedOutHtml and renderPlanIncludedRowsHtml present clean tabular r
   assert.equal(/\bWholesale\b/i.test(defaultHtml), false);
 
   const unlimitedHtml = renderSignedOutHtml('unlimited');
-  assert.match(unlimitedHtml, /closed to new sign-ups/);
+  assert.match(unlimitedHtml, /no longer offered to new buyers/);
   assert.match(unlimitedHtml, /DeepSeek V4\.1 Flash 1214/);
   assert.match(unlimitedHtml, /00:00 UTC/);
   assert.equal(unlimitedHtml.includes('data-pass-subscribe="unlimited"'), false);

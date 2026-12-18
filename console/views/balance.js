@@ -931,7 +931,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     const wrap = el('unlimited-wrap');
     if (!wrap) return;
     const u = parseUnlimitedPlanSummary(planData, lastPlanCatalog);
-    // Closed to new sign-ups: only active subscribers see (and can renew) it.
+    // No longer offered to new buyers: only active subscribers see (and can renew) it.
     if (!u.active) {
       wrap.innerHTML = renderUnlimitedPilotCardHtml();
       return;
@@ -976,7 +976,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
               <strong>${esc(UNLIMITED_PLAN.name)}</strong>
               ${stateBadge}
             </div>
-            <p class="pass-unlimited-sub"><strong>~${esc(codingRange)} coding tokens / ${esc(u.durationDays)}d</strong> on <strong>${esc(UNLIMITED_PLAN.modelName)}</strong> across <strong>${esc(u.maxConcurrentSlots)} concurrent slots</strong>. Closed to new sign-ups; your plan keeps working and can be renewed. <a href="${esc(UNLIMITED_PILOT.url)}" class="pass-unlimited-link">New Unlimited pilot ↗</a></p>
+            <p class="pass-unlimited-sub"><strong>~${esc(codingRange)} coding tokens / ${esc(u.durationDays)}d</strong> on <strong>${esc(UNLIMITED_PLAN.modelName)}</strong> across <strong>${esc(u.maxConcurrentSlots)} concurrent slots</strong>. No longer offered to new buyers; your plan keeps working and can be renewed. <a href="${esc(UNLIMITED_PILOT.url)}" class="pass-unlimited-link">New Unlimited pilot ↗</a></p>
           </div>
           <div class="pass-unlimited-action">
             <div class="pass-unlimited-price">${esc(formatPlanPrice(u.priceUsd))}<span> / ${esc(u.durationDays)}d</span></div>
@@ -1447,7 +1447,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         if (reqTier?.id === 'unlimited') {
           const u = parseUnlimitedPlanSummary(planRes.value, lastPlanCatalog);
           if (!u.active) {
-            sayPass(`The ${formatPlanPrice(u.priceUsd)} ${UNLIMITED_PLAN.name} is closed to new sign-ups. Claim a seat in the new ${UNLIMITED_PILOT.name} at malibu.tech${UNLIMITED_PILOT.url}.`);
+            sayPass(`The ${formatPlanPrice(u.priceUsd)} ${UNLIMITED_PLAN.name} is no longer offered to new buyers. Claim a seat in the new ${UNLIMITED_PILOT.name} at malibu.tech${UNLIMITED_PILOT.url}.`);
           } else if (u.active && !u.isInRenewalWindow) {
             sayPass(
               u.renewableFromDate
@@ -1866,7 +1866,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       const tierObj = resolveTierObj(tierId);
       if (!tierObj) return;
       if (tierId === 'unlimited' && !parseUnlimitedPlanSummary(lastPlan, lastPlanCatalog).active) {
-        sayPass(`${UNLIMITED_PLAN.name} is closed to new sign-ups. Claim a seat in the new ${UNLIMITED_PILOT.name} at malibu.tech${UNLIMITED_PILOT.url}.`);
+        sayPass(`${UNLIMITED_PLAN.name} is no longer offered to new buyers. Claim a seat in the new ${UNLIMITED_PILOT.name} at malibu.tech${UNLIMITED_PILOT.url}.`);
         return;
       }
       if (pendingConfirmTierId !== tierId || !pendingIdempotencyKey) {
