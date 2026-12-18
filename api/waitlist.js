@@ -270,9 +270,9 @@ function sanitizeSource(raw) {
 
 function buildConfirmationEmail(unsubscribeURL) {
   const textLines = [
-    "You're on the Malibu Unlimited pilot waitlist.",
+    "You're on the Malibu Unlimited waitlist.",
     '',
-    'We are opening 50 pilot seats ($29/month flat, DeepSeek V4.1 Flash 1214, no token cap). We will email you in signup order as soon as your seat is ready.',
+    'Unlimited is $29/month flat on DeepSeek V4.1 Flash 1214 with no token cap. Seats are limited to 50 per round; we will email you in signup order when one opens.',
   ];
   if (unsubscribeURL) {
     textLines.push('', `Unsubscribe: ${unsubscribeURL}`);
@@ -283,13 +283,13 @@ function buildConfirmationEmail(unsubscribeURL) {
     : '';
 
   return {
-    subject: "You're on the Malibu Unlimited pilot waitlist",
+    subject: "You're on the Malibu Unlimited waitlist",
     text: textLines.join('\n'),
     html:
       '<div style="font-family:system-ui,-apple-system,sans-serif;max-width:520px;line-height:1.5;color:#101D29;">' +
-      '<h2 style="margin:0 0 12px;">You\'re on the Malibu Unlimited pilot waitlist.</h2>' +
-      '<p>We are opening 50 pilot seats ($29/month flat, DeepSeek V4.1 Flash 1214, no token cap). ' +
-      'We will email you in signup order as soon as your seat is ready.</p>' +
+      '<h2 style="margin:0 0 12px;">You\'re on the Malibu Unlimited waitlist.</h2>' +
+      '<p>Unlimited is $29/month flat on DeepSeek V4.1 Flash 1214 with no token cap. Seats are limited to 50 per round. ' +
+      'We will email you in signup order when one opens.</p>' +
       unsubHTML +
       '</div>',
   };
