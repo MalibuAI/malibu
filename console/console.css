@@ -1816,6 +1816,147 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   }
 }
 
+/* Unlimited Plan card subscription (offer + active subscription) */
+.unl-offer-controls,
+.unl-sub-seats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 14px;
+}
+.unl-sub-seats .hint { flex-basis: 100%; margin: 0; font-size: 12px; color: rgba(250, 251, 255, 0.6); }
+.unl-cycle {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: #0C3A45;
+  border: 1px solid rgba(250, 251, 255, 0.1);
+}
+.unl-cycle-btn {
+  border: 0;
+  background: transparent;
+  color: rgba(250, 251, 255, 0.72);
+  font-size: 12.5px;
+  padding: 7px 12px;
+  border-radius: 8px;
+}
+.unl-cycle-btn[aria-pressed="true"] { background: #143A45; color: #FAFBFF; box-shadow: inset 0 0 0 1px rgba(255, 198, 41, 0.45); }
+.unl-seats { display: inline-flex; align-items: center; gap: 8px; }
+.unl-seats-lbl {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(250, 251, 255, 0.6);
+}
+.unl-seats-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid rgba(250, 251, 255, 0.18);
+  background: #0C3A45;
+  color: #FAFBFF;
+  font-size: 16px;
+  line-height: 1;
+}
+.unl-seats-btn:hover:not(:disabled) { border-color: rgba(255, 198, 41, 0.6); }
+.unl-seats-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.unl-seats-val {
+  min-width: 18px;
+  text-align: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.unl-seats-meta { font-size: 12px; color: rgba(250, 251, 255, 0.6); }
+.unl-terms {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(12, 58, 69, 0.55);
+  border: 1px solid rgba(255, 198, 41, 0.38);
+}
+.unl-terms p { margin: 0; font-size: 12.5px; line-height: 1.55; color: rgba(250, 251, 255, 0.82); }
+.unl-terms p + p { margin-top: 6px; }
+.unl-terms strong { color: #FAFBFF; }
+.unl-terms-note { color: #FFC629 !important; }
+.unl-offer-actions,
+.unl-sub-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 14px;
+}
+.unl-offer-secure { font-size: 12px; color: rgba(250, 251, 255, 0.55); }
+.unl-alt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(250, 251, 255, 0.08);
+}
+.unl-link-btn {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: #60AB9A;
+  font-size: 12.5px;
+  text-align: left;
+}
+.unl-link-btn:hover { text-decoration: underline; }
+.unl-warn { color: #FFC629 !important; }
+.unl-sub-rows {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #0C3A45;
+  border: 1px solid rgba(250, 251, 255, 0.08);
+}
+.unl-sub-rows dt { font-size: 11px; color: rgba(250, 251, 255, 0.64); margin-bottom: 2px; }
+.unl-sub-rows dd {
+  margin: 0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12.5px;
+  color: #FAFBFF;
+  font-variant-numeric: tabular-nums;
+}
+.unl-lane { margin-top: 12px; }
+.unl-lane-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 12.5px;
+}
+.unl-lane-head strong { color: #60AB9A; font-weight: 600; }
+.unl-lane.is-slow .unl-lane-head strong { color: #FFC629; }
+.unl-lane-head span { color: rgba(250, 251, 255, 0.66); font-variant-numeric: tabular-nums; }
+.unl-lane-track {
+  height: 8px;
+  margin-top: 8px;
+  border-radius: 4px;
+  background: rgba(250, 251, 255, 0.08);
+  overflow: hidden;
+}
+.unl-lane-fill { height: 100%; border-radius: 4px; background: #60AB9A; transition: width 300ms ease; }
+.unl-lane.is-slow .unl-lane-fill { background: #FFC629; }
+.unl-lane-foot { margin-top: 6px; font-size: 12px; color: rgba(250, 251, 255, 0.6); font-variant-numeric: tabular-nums; }
+.unl-cancel-btn { color: #FFB3A6; }
+/* ?action=cancel-unlimited: point at the subscription card and its Cancel button. */
+.pass-unlimited-card.unl-sub.is-requested { border-color: rgba(255, 198, 41, 0.7); }
+.pass-unlimited-card.unl-sub.is-requested .unl-cancel-btn { box-shadow: 0 0 0 1px rgba(255, 179, 166, 0.7); }
+@media (max-width: 720px) {
+  .unl-sub-rows { grid-template-columns: 1fr; }
+}
+
 /* Vision attachments & capability indicators */
 .model-vision-badge {
   display: inline-flex;
