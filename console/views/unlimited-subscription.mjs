@@ -9,6 +9,11 @@
 import { UNLIMITED_FUNNEL_CONFIG, unlimitedStandardModel } from '../../src/unlimited-config.mjs';
 import { UNLIMITED_PLAN } from '../../src/plans-data.mjs';
 
+/** One sentence on image input when the flag is on, else ''. Text from constants only. */
+export function unlimitedImageInputNote(features = UNLIMITED_FUNNEL_CONFIG.features) {
+  return features?.imageInputEnabled ? ' Reads screenshots and images (PNG, JPEG, WebP, GIF) at no extra charge.' : '';
+}
+
 const PRICING = UNLIMITED_FUNNEL_CONFIG.pricing;
 
 export const UNLIMITED_RETURN_PATHS = Object.freeze({
@@ -376,7 +381,7 @@ export function renderUnlimitedOfferHtml(state = {}) {
         <div>
           <div class="pass-unlimited-kicker">Flat-rate subscription · ${esc(unlimitedStandardModel().name)}</div>
           <div class="pass-unlimited-title-row"><strong>${esc(UNLIMITED_FUNNEL_CONFIG.brand.planName)}</strong></div>
-          <p class="pass-unlimited-sub">${PRICING.concurrentStreamsPerSeat} concurrent streams per seat, no 5-hour or weekly resets. After ${formatUnits(PRICING.fairUseUnitsPerDay)} full-speed units in a rolling 24 hours, requests keep running in a paced slow lane instead of stopping or billing extra. <a href="/unlimited/" class="pass-unlimited-link">Plan details ↗</a></p>
+          <p class="pass-unlimited-sub">${PRICING.concurrentStreamsPerSeat} concurrent streams per seat, no 5-hour or weekly resets. After ${formatUnits(PRICING.fairUseUnitsPerDay)} full-speed units in a rolling 24 hours, requests keep running in a paced slow lane instead of stopping or billing extra.${unlimitedImageInputNote({ ...UNLIMITED_FUNNEL_CONFIG.features, ...f })} <a href="/unlimited/" class="pass-unlimited-link">Plan details ↗</a></p>
         </div>
         <div class="pass-unlimited-action">
           <div class="pass-unlimited-price">${priceMain}</div>
@@ -527,7 +532,7 @@ export function renderUnlimitedSignedOutPanelHtml({ kind = 'monthly', seats = 1,
     </div>
     <div class="panel" style="margin-top:14px;">
       <div class="billing-col-head"><h2>What you get</h2><a href="/unlimited/" class="btn ghost sm">Plan details ↗</a></div>
-      <p class="hint" style="margin:0;">${esc(unlimitedStandardModel().name)} across ${n * PRICING.concurrentStreamsPerSeat} concurrent streams (${PRICING.concurrentStreamsPerSeat} per seat), no 5-hour or weekly resets. After ${formatUnits(PRICING.fairUseUnitsPerDay)} full-speed units in a rolling 24 hours, requests keep running in a paced slow lane instead of stopping or billing extra.</p>
+      <p class="hint" style="margin:0;">${esc(unlimitedStandardModel().name)} across ${n * PRICING.concurrentStreamsPerSeat} concurrent streams (${PRICING.concurrentStreamsPerSeat} per seat), no 5-hour or weekly resets. After ${formatUnits(PRICING.fairUseUnitsPerDay)} full-speed units in a rolling 24 hours, requests keep running in a paced slow lane instead of stopping or billing extra.${unlimitedImageInputNote()}</p>
       <div class="unl-terms">
         <p><strong>${esc(d.today)}</strong> ${esc(d.renewal)}</p>
         <p>${esc(d.cancel)}</p>
@@ -543,7 +548,7 @@ export function renderUnlimitedSignedOutCardHtml() {
         <div>
           <div class="pass-unlimited-kicker">Flat-rate subscription · ${esc(unlimitedStandardModel().name)}</div>
           <div class="pass-unlimited-title-row"><strong>${esc(UNLIMITED_FUNNEL_CONFIG.brand.planName)}</strong></div>
-          <p class="pass-unlimited-sub">${PRICING.concurrentStreamsPerSeat} concurrent streams per seat, no 5-hour or weekly resets, and a paced slow lane after ${formatUnits(PRICING.fairUseUnitsPerDay)} full-speed units in a rolling 24 hours. Renews monthly until you cancel; cancel in 1 click. <a href="/unlimited/" class="pass-unlimited-link">Plan details ↗</a></p>
+          <p class="pass-unlimited-sub">${PRICING.concurrentStreamsPerSeat} concurrent streams per seat, no 5-hour or weekly resets, and a paced slow lane after ${formatUnits(PRICING.fairUseUnitsPerDay)} full-speed units in a rolling 24 hours. Renews monthly until you cancel; cancel in 1 click.${unlimitedImageInputNote()} <a href="/unlimited/" class="pass-unlimited-link">Plan details ↗</a></p>
         </div>
         <div class="pass-unlimited-action">
           <div class="pass-unlimited-price">${money(PRICING.monthlyUsd)}<span> / month per seat</span></div>
