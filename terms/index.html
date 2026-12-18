@@ -138,8 +138,8 @@
         The agreement between Malibu and everyone who uses the Malibu network, console, or provider app.
       </p>
       <div class="legal-meta">
-        <div><strong>Last updated</strong> December 16, 2026</div>
-        <div><strong>Effective</strong> December 16, 2026</div>
+        <div><strong>Last updated</strong> December 18, 2026</div>
+        <div><strong>Effective</strong> December 18, 2026</div>
       </div>
     </div>
   </section>
@@ -153,17 +153,17 @@
       <p>By accessing or using the Services, you agree to be bound by these Terms and by our <a href="/privacy/">Privacy Policy</a>. If you do not agree, do not use the Services.</p>
 
       <h2><span class="n">02</span>What Malibu is</h2>
-      <p>Malibu is an uncensored and private AI router and inference network connecting buyers with hardware-attested Intel TDX and NVIDIA Confidential Compute TEE routes as well as standard community Apple Silicon pool routes running open-weight models. Buyers can use a free daily quota (1M tokens/day on eligible standard models), prepaid pay-as-you-go USD-denominated balances (funded and withdrawn via Base USDC), or x402 pay-per-request payments. Affiliates earn up to 20% lifetime commissions in USD on referred paid usage, paid in Base USDC. Providers earn verified settlements for billed requests they serve, while on-chain $MALIBU rewards for provider activity remain on the roadmap and will become subject to these Terms when emission launches. Malibu operates the routing layer, the console, and the provider desktop app.</p>
+      <p>Malibu is an uncensored and private AI router and inference network connecting buyers with hardware-attested Intel TDX and NVIDIA Confidential Compute TEE routes as well as standard community Apple Silicon pool routes running open-weight models. Buyers can use a free daily quota (1M tokens/day on eligible standard models), prepaid pay-as-you-go USD-denominated credit balances (funded by card, Base USDC, or Tron USDT), 30-day Malibu Plans, or x402 pay-per-request payments. Affiliates earn up to 20% lifetime commissions in USD on referred paid usage, paid in Base USDC. Providers earn verified settlements for billed requests they serve, while on-chain $MALIBU rewards for provider activity remain on the roadmap and will become subject to these Terms when emission launches. Malibu operates the routing layer, the console, and the provider desktop app.</p>
       <div class="legal-callout"><strong>The Services are pre-1.0.</strong> Features, rate cards, verification rules, token mechanics, and available payment rails are actively evolving. What runs today versus what is planned is tracked on the public status page in the Malibu docs.</div>
 
       <h2><span class="n">03</span>Eligibility and accounts</h2>
       <p>You must be at least 18 years old and legally able to enter into a contract to use the Services. If you use the Services on behalf of an entity, you represent that you have authority to bind that entity to these Terms.</p>
-      <p>Some features (such as the console) require you to authenticate via GitHub OAuth or 1-click wallet sign-in (Phantom on Solana or an EVM wallet). GitHub OAuth and wallet sign-in accounts receive the free daily quota on eligible standard models; wallet sign-in accounts also support prepaid stablecoin balances, x402, and Affiliate payouts. You are responsible for the security of your account credentials, API keys, and connected wallets, and for all activity that occurs under your account. Notify us promptly at <a href="mailto:team@malibu.tech">team@malibu.tech</a> if you suspect unauthorized use.</p>
+      <p>Some features (such as the console) require you to authenticate via GitHub OAuth, Google OAuth, or 1-click wallet sign-in (Phantom on Solana or an EVM wallet). You may also link a device, such as the Malibu Mac app or a command-line tool, by approving its sign-in code at malibu.tech/console/connect; anything you approve this way acts on your account. Eligible signed-in accounts receive the free daily quota on eligible standard models; wallet sign-in accounts also support stablecoin balances, x402, and Affiliate payouts. You are responsible for the security of your account credentials, API keys, and connected wallets, and for all activity that occurs under your account. Notify us promptly at <a href="mailto:team@malibu.tech">team@malibu.tech</a> if you suspect unauthorized use.</p>
 
       <h2><span class="n">04</span>Using the Services as a buyer</h2>
       <h3>API keys and billing</h3>
       <p>Buyers use API keys issued through the console to submit inference requests. You are responsible for keeping your API keys confidential and for any usage attributable to them.</p>
-      <p>Buyer usage is metered per request based on model, input tokens, output tokens, and the applicable rate card at the time of the request. Eligible GitHub or wallet sign-in accounts receive a free daily quota of 1M tokens/day on eligible standard models. Paid usage is supported via prepaid pay-as-you-go USD-denominated balances (funded and withdrawn via Base USDC) and x402 pay-per-request settlements.</p>
+      <p>Buyer usage is metered per request based on model, input tokens, output tokens, and the applicable rate card at the time of the request. Eligible signed-in accounts receive a free daily quota of 1M tokens/day on eligible standard models. Paid usage is supported via prepaid pay-as-you-go USD-denominated credit balances, <a href="#plans">Malibu Plans</a>, and x402 pay-per-request settlements.</p>
       <h3>Your prompts and outputs</h3>
       <p>You retain all rights in the prompts you submit and the model outputs you receive through the Services. Malibu does not claim ownership of your prompts or outputs.</p>
       <p>Malibu offers two clearly labeled route tiers. <strong>Confidential TEE routes</strong> run inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing, backed by RFC 9458 EHBP and Confined ZDR Tier 1/2 OS sandboxing and formal proofs (live on Intel TDX at <code>api.malibu.tech</code> and inspectable at <a href="/verify/">malibu.tech/verify</a>). <strong>Standard / Community Apple Silicon pool routes</strong> process prompt content in host memory (not a hardware TEE) on the serving Mac, where the operator can technically observe prompts and outputs that route through that machine.</p>
@@ -185,17 +185,30 @@
       <h3 id="selling-api-keys">Selling API keys and quota</h3>
       <p>If you list an API key or quota from an AI provider on Malibu (as a &ldquo;seller&rdquo;), you represent that your agreement with that provider allows you to resell or share access to that key, and that you will follow that provider&rsquo;s terms for as long as the key is listed. You alone are responsible for complying with those terms and for the standing of your provider account. Malibu does not review provider terms and is not responsible if a provider restricts, suspends, or closes your account, or withholds credits, because of your listing.</p>
       <p>The provider may keep records of requests made with your key, including buyer requests that Malibu routes through it, on your account. When you list a key, Malibu records the time you accepted these points and the version of the notice you accepted.</p>
+      <p>You set the discount at which your key or quota is offered, within the range the console allows, and you may let Malibu match the cheapest comparable offer for you. Seller earnings are paid, at your choice, in USDC on Base to the wallet you designate or as Malibu API credits on your account. Earnings taken as API credits are subject to the same terms as other credits and cannot later be converted to USDC.</p>
 
       <h2><span class="n">06</span>Payments and on-chain transactions</h2>
-      <p>Live payment and settlement rails include: (a) buyer prepaid pay-as-you-go USD-denominated credit balances funded and withdrawn via Base USDC; (b) x402 pay-per-request payments; (c) Affiliate commissions of up to 20% lifetime in USD on referred paid usage, paid in Base USDC to the wallet address you designate (subject to anti-fraud and self-referral checks); and (d) verified provider settlements based on the verdict returned by the inference-receipt verifier for each billed request.</p>
+      <p>Live payment and settlement rails include: (a) buyer prepaid USD-denominated credit balances and Malibu Plans, funded by card (through our card payment processor), Base USDC, or Tron USDT; (b) x402 pay-per-request payments; (c) Affiliate commissions of up to 20% lifetime in USD on referred paid usage, paid in Base USDC to the wallet address you designate (subject to anti-fraud and self-referral checks); and (d) verified provider settlements based on the verdict returned by the inference-receipt verifier for each billed request; and (e) seller earnings, paid in USDC on Base or as Malibu API credits.</p>
+      <h3 id="refunds">Refunds and chargebacks</h3>
+      <p>Credits, Plan deposits, and subscription fees are non-refundable and cannot be exchanged for cash or crypto assets, except where these Terms say otherwise or where the law requires a refund. If a charge was made in error or you were billed for a request that failed, write to <a href="mailto:team@malibu.tech">team@malibu.tech</a> within thirty (30) days and we will review it in good faith. If you dispute a card payment with your bank instead of contacting us, we may suspend the account and remove credits linked to that payment while the dispute is open.</p>
       <p>On-chain $MALIBU rewards for provider activity are planned (currently &ldquo;Planned v0&rdquo; on the public status page). Once emission is live, $MALIBU rewards will be settled on-chain to the wallet address you provide, according to the network rules described in the docs and provider app at that time.</p>
       <div class="legal-callout"><strong>On-chain transactions are final.</strong> Once a transaction is confirmed on a public blockchain, it cannot be reversed by Malibu.</div>
       <p>You are responsible for the accuracy of any wallet address you provide. Malibu is not responsible for funds sent to a wrong or otherwise incorrect address, for network congestion, for gas fees, for token price movements, or for the availability of any independent bridge, wallet, exchange, or payment processor.</p>
 
-      <h2><span class="n">07</span>Wallets, keys, and security</h2>
+      <h2 id="plans"><span class="n">07</span>Plans and subscriptions</h2>
+      <h3>Malibu Plans</h3>
+      <p>Malibu Plans (Starter, Builder, Pro, and Max) run for thirty (30) days. Each activation, renewal, or upgrade requires a fresh qualifying deposit at the Plan price shown on <a href="/plans/">malibu.tech/plans</a>. The full deposit is added to your balance as universal credits that do not expire and can be spent on any Malibu model. During the 30 days, usage of the models listed for your Plan is billed at member rates; after the Plan ends, unspent credits remain and are billed at standard pay-as-you-go rates. Credits already on your balance do not activate or renew a Plan.</p>
+      <h3 id="auto-renew">Automatic renewal</h3>
+      <p>Auto-renew is off unless you turn it on. If you turn it on, we will charge the payment method you chose for the same Plan at the end of each 30-day period, at the price shown in the console at that time, until you turn it off. You can turn auto-renew off at any time in Billing in the console; this stops future renewals and does not end the current period early. If we change a Plan price, we will show the new price in the console before your next renewal.</p>
+      <h3>Unlimited Plan ($25)</h3>
+      <p>The $25 Unlimited Plan is no longer offered to new buyers. Existing subscribers may keep it and renew it manually. Its fee is consumed on activation and is not added to your credit balance. It covers the models and concurrency described in the console and is subject to the fair-use limits shown there, including a 30-day usage allowance and a rolling 24-hour pace limit. We will give at least thirty (30) days&rsquo; notice before withdrawing the plan from existing subscribers; any period you have already paid for will run to its end.</p>
+      <h3>Unlimited pilot</h3>
+      <p>Joining the waitlist at <a href="/pilot/">malibu.tech/pilot</a> does not create a subscription or a commitment to pay. The pilot&rsquo;s price, model, and limits shown on that page are planned, not final. Before you are charged, we will show you the final pilot terms, including how heavy usage moves requests to a slower lane until 00:00 UTC, and ask you to accept them.</p>
+
+      <h2><span class="n">08</span>Wallets, keys, and security</h2>
       <p>The Services are non-custodial with respect to your crypto assets: Malibu does not hold your private keys and cannot recover them. If you lose access to a wallet you use with the Services, we cannot restore access, undo transactions, or reissue funds routed through that wallet.</p>
 
-      <h2><span class="n">08</span>Blockchain risks</h2>
+      <h2><span class="n">09</span>Blockchain risks</h2>
       <p>Using the Services involves interacting with public blockchain networks. You acknowledge that:</p>
       <ul>
         <li>Blockchain networks are experimental and subject to bugs, forks, congestion, and consensus changes outside of Malibu&rsquo;s control</li>
@@ -204,7 +217,7 @@
         <li>Regulatory treatment of tokens, providers, and inference-as-a-service is unsettled in many jurisdictions and may change without notice</li>
       </ul>
 
-      <h2><span class="n">09</span>Acceptable use</h2>
+      <h2><span class="n">10</span>Acceptable use</h2>
       <p>You agree not to use the Services to:</p>
       <ul>
         <li>Violate any applicable law, regulation, or another party&rsquo;s legal right</li>
@@ -216,35 +229,36 @@
       </ul>
       <p>We may suspend or terminate access, revoke API keys, disable provider nodes, or withhold undistributed rewards where we reasonably believe these Terms have been violated.</p>
 
-      <h2><span class="n">10</span>Open-weight models and content</h2>
+      <h2><span class="n">11</span>Open-weight models and content</h2>
       <p>The Services route requests to open-weight models operated by independent compute nodes. Those models are licensed by their respective authors under their own terms. You are responsible for reviewing and complying with the license of any model you use, including any restrictions on commercial use, output attribution, or redistribution.</p>
 
-      <h2><span class="n">11</span>Intellectual property</h2>
+      <h2><span class="n">12</span>Intellectual property</h2>
       <p>Malibu, the Malibu name, the Malibu logo, malibu.tech, the console, the provider app, and all associated code, designs, and documentation are owned by Malibu or its licensors. Except for open-source components released under their own licenses, nothing in these Terms grants you any right in Malibu&rsquo;s trademarks or proprietary code.</p>
       <p>If you send us feedback, suggestions, or bug reports, you grant Malibu a perpetual, worldwide, royalty-free license to use them without restriction. You warrant that you have the right to share what you send.</p>
 
-      <h2><span class="n">12</span>Disclaimer of warranties</h2>
+      <h2><span class="n">13</span>Disclaimer of warranties</h2>
       <p class="legal-emph" style="max-width:68ch;">The Services are provided &ldquo;as is&rdquo; and &ldquo;as available.&rdquo; To the fullest extent permitted by law, Malibu disclaims all warranties, express or implied, including merchantability, fitness for a particular purpose, non-infringement, uninterrupted or error-free operation, and the accuracy or reliability of any model outputs, price, receipt, or on-chain state.</p>
       <p>We do not warrant that any model, provider, or portion of the network will be available at any particular time or performance level, nor that any specific reward, price, or refund will result from your use of the Services.</p>
 
-      <h2><span class="n">13</span>Limitation of liability</h2>
+      <h2><span class="n">14</span>Limitation of liability</h2>
       <p class="legal-emph" style="max-width:68ch;">To the fullest extent permitted by law, Malibu will not be liable for any indirect, incidental, special, consequential, exemplary, or punitive damages, or for lost profits, revenue, goodwill, data, or crypto-asset value, arising out of or related to the Services, whether based in contract, tort, statute, or otherwise, and even if Malibu has been advised of the possibility of such damages.</p>
       <p class="legal-emph" style="max-width:68ch;">Malibu&rsquo;s aggregate liability for any claim arising out of or related to the Services is limited to the greater of (a) the total fees you paid to Malibu in the three months preceding the event giving rise to the claim, or (b) one hundred U.S. dollars ($100).</p>
 
-      <h2><span class="n">14</span>Indemnification</h2>
+      <h2><span class="n">15</span>Indemnification</h2>
       <p>You agree to defend, indemnify, and hold harmless Malibu and its officers, directors, employees, and agents from any claim, loss, or expense (including reasonable attorneys&rsquo; fees) arising out of your use of the Services, your content, your operation of a provider node, or your violation of these Terms, applicable law, or another party&rsquo;s legal right.</p>
 
-      <h2><span class="n">15</span>Termination</h2>
+      <h2><span class="n">16</span>Termination</h2>
       <p>You may stop using the Services at any time. We may suspend or terminate your access to the Services, revoke API keys, disable provider nodes, or refuse settlement of contested amounts if we reasonably believe you have violated these Terms, created legal or security risk for Malibu or other users, or become unavailable to us for a period we determine impracticable to continue serving.</p>
       <p>Sections that by their nature should survive termination &mdash; including intellectual property, disclaimer of warranties, limitation of liability, indemnification, and any accrued payment obligations &mdash; will survive.</p>
 
-      <h2><span class="n">16</span>Dispute resolution</h2>
-      <p>The parties will attempt in good faith to resolve any dispute informally by writing to <a href="mailto:team@malibu.tech">team@malibu.tech</a> before starting a formal proceeding. If a dispute is not resolved within thirty (30) days, either party may proceed under applicable law.</p>
+      <h2><span class="n">17</span>Dispute resolution</h2>
+      <p>The parties will attempt in good faith to resolve any dispute informally by writing to <a href="mailto:team@malibu.tech">team@malibu.tech</a> before starting a formal proceeding. If a dispute is not resolved within thirty (30) days, either party may proceed as set out below.</p>
+      <p>These Terms and any dispute arising out of or related to them or the Services are governed by the laws of Singapore, without regard to its conflict-of-laws rules. The courts of Singapore have exclusive jurisdiction over such disputes. Nothing in this section removes rights you have under the mandatory consumer-protection laws of the country where you live.</p>
 
-      <h2><span class="n">17</span>Changes to these terms</h2>
-      <p>We may update these Terms from time to time. The &ldquo;Last updated&rdquo; date above reflects the effective date of the current version. If a change is material we will make reasonable efforts to notify active users through the console, the provider app, or by email. Continued use of the Services after an update constitutes acceptance of the revised Terms.</p>
+      <h2><span class="n">18</span>Changes to these terms</h2>
+      <p>We may update these Terms from time to time. The &ldquo;Last updated&rdquo; date above reflects the effective date of the current version. If a change is material we will make reasonable efforts to notify active users through the console, the provider app, or by email. A change to the price of a Plan with auto-renew turned on applies only from a renewal after we have shown you the new price. Continued use of the Services after an update constitutes acceptance of the revised Terms.</p>
 
-      <h2><span class="n">18</span>Contact</h2>
+      <h2><span class="n">19</span>Contact</h2>
       <p>Questions about these Terms can be sent to <a href="mailto:team@malibu.tech">team@malibu.tech</a>.</p>
 
     </div>
