@@ -39,6 +39,7 @@ import {
   renderHostFitResults,
 } from '../j/host-fit-render.mjs';
 import { DEFAULT_LIVE_MODELS_URL, DEFAULT_ROUTER_STATS_URL, mergeRouterStats } from '../src/network-router.mjs';
+import { loadRateCard } from '../src/rate-card-source.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SNAPSHOT_PATH = join(root, 'src', 'data', 'live-snapshot.json');
@@ -46,7 +47,7 @@ const API = 'https://api.malibu.tech';
 const FEEDS = {
   routability: `${API}/v1/stats/routability`,
   overview: `${API}/v1/stats/overview`,
-  rateCard: `${API}/v1/rate-card`,
+  rateCard: `${API}/v1/rate-card`, // read through loadRateCard (merged view first)
 };
 const ROUTER_STATS_URL = process.env.VITE_MALIBU_ROUTER_STATS_URL || DEFAULT_ROUTER_STATS_URL;
 const LIVE_MODELS_URL = process.env.VITE_MALIBU_LIVE_MODELS_URL || DEFAULT_LIVE_MODELS_URL;
@@ -79,7 +80,9 @@ export async function loadLiveData({ timeoutMs = 15000, offline = process.env.MA
   for (const [key, url] of Object.entries(FEEDS)) {
     if (!offline) {
       try {
-        data[key] = await fetchJson(url, timeoutMs);
+        data[key] = key === 'rateCard'
+          ? await loadRateCard((u) => fetchJson(u, timeoutMs), API)
+          : await fetchJson(url, timeoutMs);
         sources[key] = 'live';
         continue;
       } catch (err) {

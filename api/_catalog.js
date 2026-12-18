@@ -10,11 +10,19 @@ async function fetchJsonOrNull(url, timeoutMs = 4500) {
   }
 }
 
+// Routed models are priced in the merged view (signed rows plus routed rows);
+// fall back to the plain signed card so signed prices never regress.
+async function fetchRateCard(fetchJson) {
+  const merged = await fetchJson(`${API_ORIGIN}/v1/rate-card?include_routed=1`);
+  if (merged && typeof merged === 'object' && merged.rows && typeof merged.rows === 'object') return merged;
+  return fetchJson(`${API_ORIGIN}/v1/rate-card`);
+}
+
 async function loadCatalogInputs({ fetchJson = fetchJsonOrNull } = {}) {
   const [routability, routerStats, rateCard, liveModels] = await Promise.all([
     fetchJson(`${API_ORIGIN}/v1/stats/routability`),
     fetchJson(`${API_ORIGIN}/v1/stats/router.json`),
-    fetchJson(`${API_ORIGIN}/v1/rate-card`),
+    fetchRateCard(fetchJson),
     fetchJson(`${API_ORIGIN}/v1/models`),
   ]);
 

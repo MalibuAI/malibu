@@ -13,10 +13,10 @@ import {
   snippetModelId,
 } from './models-data.mjs';
 import { applyTelemetry, fetchModelStats, telemetryStripRenderer } from './models-stats.mjs';
+import { loadRateCard } from './rate-card-source.mjs';
 
 const ROUTABILITY_URL = '/v1/stats/routability';
 const ROUTER_STATS_URL = '/v1/stats/router.json';
-const RATE_CARD_URL = '/v1/rate-card';
 const LIVE_MODELS_URL = '/v1/models';
 const POLL_MS = 60000;
 
@@ -303,7 +303,7 @@ async function refresh() {
   const [routRes, routerRes, cardRes, liveModelsRes] = await Promise.allSettled([
     getJson(ROUTABILITY_URL),
     getJson(ROUTER_STATS_URL),
-    rateCardCache ? Promise.resolve(rateCardCache) : getJson(RATE_CARD_URL),
+    rateCardCache ? Promise.resolve(rateCardCache) : loadRateCard(getJson),
     getJson(LIVE_MODELS_URL),
   ]);
 

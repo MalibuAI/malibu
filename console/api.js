@@ -24,9 +24,9 @@ import {
 import { mediaModelsAuthHeaders } from './catalog-helpers.mjs';
 import { createSharedFetch, sessionCacheKey } from './shared-fetch.mjs';
 import { clearSellerSession } from './seller-session.mjs';
+import { loadRateCard } from '../src/rate-card-source.mjs';
 
 const BASE = '/api/mp';
-const RATE_CARD_URL = `${BASE}/v1/rate-card`;
 const sharedFetch = createSharedFetch();
 const KEY_STORAGE = 'malibu.mp.key';
 const DEMO_STORAGE = 'malibu.demo.token';
@@ -612,9 +612,11 @@ export async function syncStoredReferralIfNeeded() {
 
 export async function getRateCard() {
   return sharedFetch('rate-card', async () => {
-    const r = await fetch(RATE_CARD_URL, { headers: { Accept: 'application/json' } });
-    if (!r.ok) throw new Error(`rate-card ${r.status}`);
-    return r.json();
+    return loadRateCard(async (url) => {
+      const r = await fetch(url, { headers: { Accept: 'application/json' } });
+      if (!r.ok) throw new Error(`rate-card ${r.status}`);
+      return r.json();
+    }, BASE);
   });
 }
 
