@@ -165,6 +165,8 @@
     { "source": "/network/proposal/", "destination": "/network/", "permanent": true },
     { "source": "/skill.md", "destination": "https://get.malibu.tech/skill.md", "permanent": true },
     { "source": "/.well-known/skills/index.json", "destination": "https://get.malibu.tech/.well-known/skills/index.json", "permanent": true },
+    { "source": "/models/deepseek-v4.1-flash-uncensored-tee", "destination": "/models/deepseek-v4.1-flash-1214-uncensored-tee/", "permanent": true },
+    { "source": "/models/deepseek-v4.1-flash-uncensored-tee/", "destination": "/models/deepseek-v4.1-flash-1214-uncensored-tee/", "permanent": true },
     {
       "source": "/models/:vendor(deepseek|zai-org|z-ai|moonshotai|minimaxai|meta-llama|openai|anthropic|thinkingmachines|openuncensored|cognitivecomputations|liquidai|hygaard|radixark|ricursiveai|prism-ml)/:slug",
       "destination": "/models/:slug/",
