@@ -338,3 +338,6 @@ html.is-holiday .brand-lockup:hover .brand-hat { transform: rotate(-4deg) transl
   pointer-events: none;
   z-index: 60;
 }
+@media (prefers-reduced-motion: reduce) {
+  html.is-holiday .brand-hat { transition: none; }
+}
