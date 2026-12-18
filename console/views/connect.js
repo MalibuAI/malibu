@@ -19,6 +19,7 @@ function clearCodeParam() {
 export function mount(root, { navigate, esc, openSignIn, openAccount }) {
   let timer = null;
   let busy = false;
+  let alive = true;
   let state = { step: 'enter', code: codeFromSearch(location.search) };
 
   root.innerHTML = '<div class="connect-view" data-connect></div>';
@@ -157,17 +158,21 @@ export function mount(root, { navigate, esc, openSignIn, openAccount }) {
     if (btn) { btn.disabled = true; btn.textContent = 'Checking…'; }
     try {
       const request = await lookupDeviceAuthorization(code);
-      clearCodeParam();
       state = { step: 'review', code, request, secondsLeft: Number(request.expires_in) || 0 };
     } catch (err) {
       state = { step: 'enter', code, error: err };
     } finally {
       busy = false;
+      // The link's code has been used either way; keep it out of the address
+      // bar so it does not follow the buyer to other views.
+      clearCodeParam();
     }
-    render();
+    if (alive) render();
   }
 
   async function decide(decision) {
+    // The decision is in flight: the gateway answers for an expired code.
+    stopTimer();
     busy = true;
     el.querySelectorAll('[data-decide]').forEach((b) => { b.disabled = true; });
     const pressed = el.querySelector(`[data-decide="${decision}"]`);
@@ -184,7 +189,7 @@ export function mount(root, { navigate, esc, openSignIn, openAccount }) {
     } finally {
       busy = false;
     }
-    render();
+    if (alive) render();
   }
 
   const onClick = (e) => {
@@ -233,6 +238,7 @@ export function mount(root, { navigate, esc, openSignIn, openAccount }) {
   root.addEventListener('input', onInput);
   render();
   return () => {
+    alive = false;
     stopTimer();
     root.removeEventListener('click', onClick);
     root.removeEventListener('submit', onSubmit);

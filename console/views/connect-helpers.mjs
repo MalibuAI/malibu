@@ -58,8 +58,13 @@ export function formatRequestedAgo(requestedAt, now = Date.now()) {
   return `${hours} hour${hours === 1 ? '' : 's'} ago`;
 }
 
-function minutesText(retryAfter) {
-  const mins = Math.max(1, Math.ceil((Number(retryAfter) || 60) / 60));
+// waitText turns Retry-After into words. The gateway does not expose
+// Retry-After to cross-origin scripts, so it usually reads 0; then the
+// stated fallback is used rather than a made-up number.
+function waitText(retryAfter, fallback) {
+  const secs = Number(retryAfter) || 0;
+  if (secs <= 0) return fallback;
+  const mins = Math.max(1, Math.ceil(secs / 60));
   return `${mins} minute${mins === 1 ? '' : 's'}`;
 }
 
@@ -78,15 +83,21 @@ export function deviceErrorView({ status, code, retryAfter } = {}) {
       return {
         kind: 'wait',
         title: 'Too many wrong codes',
-        body: `Codes are locked for this account for ${minutesText(retryAfter)}. If you did not enter these codes, someone may be trying to connect to your account.`,
+        body: `Codes are locked for this account for ${waitText(retryAfter, 'up to an hour')}. If you did not enter these codes, someone may be trying to connect to your account.`,
       };
     case 'rate_limited':
-      return { kind: 'wait', title: 'Too many requests', body: `Try again in ${minutesText(retryAfter)}.` };
+      return { kind: 'wait', title: 'Too many requests', body: `Try again in ${waitText(retryAfter, 'a minute')}.` };
     case 'device_approve_restricted_key':
       return {
         kind: 'keys',
         title: 'This browser’s key cannot approve apps',
         body: 'The key you are signed in with has a spend limit, budget, model list or trust tier set. Sign in with a key that has no limits to approve, or remove the limits in API keys.',
+      };
+    case 'seller_key_not_for_inference':
+      return {
+        kind: 'keys',
+        title: 'Seller keys cannot approve apps',
+        body: 'Sign in with your buyer account’s API key to approve this code.',
       };
     case 'too_many_api_keys':
       return {

@@ -49,6 +49,9 @@ test('gateway errors map to what the buyer should do', () => {
   const locked = deviceErrorView({ status: 429, code: 'device_code_attempts_exceeded', retryAfter: 1800 });
   assert.equal(locked.kind, 'wait');
   assert.match(locked.body, /30 minutes/);
+  // Cross-origin scripts cannot read Retry-After; never invent a short wait.
+  assert.match(deviceErrorView({ status: 429, code: 'device_code_attempts_exceeded' }).body, /up to an hour/);
+  assert.equal(deviceErrorView({ status: 403, code: 'seller_key_not_for_inference' }).kind, 'keys');
   assert.equal(deviceErrorView({ status: 403, code: 'device_approve_restricted_key' }).kind, 'keys');
   assert.equal(deviceErrorView({ status: 409, code: 'too_many_api_keys' }).kind, 'keys');
   assert.equal(deviceErrorView({ status: 503, code: 'key_budgets_unavailable' }).kind, 'retry');
@@ -71,6 +74,8 @@ test('sign-in keeps a device code from the link, and only that', async () => {
   assert.equal(new URLSearchParams(extractPreservedReturnQuery('?view=keys&code=BCDF-GHJK')).get('code'), null);
 });
 
+// /console/connect is a contract too: the gateway's device_auth.verification_uri
+// (default https://malibu.tech/console/connect) links buyers here.
 test('/console/connect is built, routed, and calls the gateway directly', async () => {
   const html = await read('console/connect/index.html');
   assert.match(html, /url=\/console\/\?view=connect"/);
