@@ -96,7 +96,8 @@ test('unlimited/index.html meets brand, funnel, and no-slop gates', () => {
   const unlHtml = readFileSync(join(ROOT, 'unlimited/index.html'), 'utf8');
 
   for (const [label, html] of [['unlimited/index.html', unlHtml]]) {
-    assert.ok(html.includes('/logo-mark-white.png'), `${label}: missing official /logo-mark-white.png`);
+    assert.match(html, /<span class="brand-mark-circle">\s*<img src="\/logo-mark\.png" width="28" height="28"/, `${label}: nav must use the square coral /logo-mark.png`);
+    assert.ok(!html.includes('/logo-mark-white.png'), `${label}: wide white mark distorts in the nav circle`);
     assert.ok(html.includes('brand-period'), `${label}: missing coral .brand-period`);
     assert.equal(html.includes('docs/logo-dark.svg'), false, `${label}: forbidden docs/logo-dark.svg`);
     assert.equal(/[—–]/.test(html), false, `${label}: contains forbidden em/en dash`);
@@ -247,7 +248,8 @@ test('calculator makes no official-API price comparison', () => {
   const js = read('src/unlimited.js');
   assert.doesNotMatch(html, /official API|unl-calc-api|unl-bar-api|~\$300/);
   assert.doesNotMatch(js, /apiEquivalentPerSeatUsd|unl-bar-api|unl-calc-api/);
-  for (const id of ['unl-calc-streams', 'unl-calc-price']) assert.ok(html.includes(`id="${id}"`), id);
+  assert.doesNotMatch(html, /unl-seats|unl-calc-out|unl-calc-card|unl-cache-|0\.005x weight/);
+  assert.doesNotMatch(js, /initCalculator/);
 });
 
 test('daily-allowance FAQ states the slow lane and no overage billing, without the unit allowance', () => {

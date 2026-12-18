@@ -66,6 +66,14 @@
         "mainEntity": [
           {
             "@type": "Question",
+            "name": "Is the Unlimited Plan really unlimited?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. There are no 5-hour windows, no weekly lockouts, no monthly token cap, and you are never billed extra. Your 2 concurrent streams per seat are yours at any hour, all month. Past a daily fair-use allowance, requests keep running in a slower lane instead of stopping. What sets how much runs at once is your streams: 2 requests in parallel per seat."
+            }
+          },
+          {
+            "@type": "Question",
             "name": "How many concurrent streams are included per $29?",
             "acceptedAnswer": {
               "@type": "Answer",
@@ -112,7 +120,7 @@
 <nav data-nav-pill class="unl-nav" aria-label="Primary navigation">
   <a href="/" class="brand-lockup" aria-label="Malibu home">
     <span class="brand-mark-circle">
-      <img src="/logo-mark-white.png" width="28" height="28" alt="" aria-hidden="true" />
+      <img src="/logo-mark.png" width="28" height="28" alt="" aria-hidden="true" />
     </span>
     <span class="brand-wordmark">Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span></span>
   </a>
@@ -369,47 +377,6 @@
             </ul>
           </div>
         </div>
-
-        <!-- Real coding-agent prompt caching breakdown -->
-        <div class="unl-cache-box" aria-label="Coding-agent prompt caching breakdown">
-          <div class="unl-cache-head">
-            <strong style="font-size:15px">Why flat-rate agent math works: real prompt-caching ratios</strong>
-          </div>
-          <div class="unl-cache-bar" role="img" aria-label="95 to 97 percent cached prompt input, 2 to 3 percent uncached input, 1 to 3 percent output">
-            <span class="unl-cache-seg--hit"></span>
-            <span class="unl-cache-seg--miss"></span>
-            <span class="unl-cache-seg--out"></span>
-          </div>
-          <div class="unl-cache-legend">
-            <span><i class="unl-cache-dot unl-cache-dot--hit"></i>95% to 97% cached input (0.005x weight)</span>
-            <span><i class="unl-cache-dot unl-cache-dot--miss"></i>2% to 3% uncached input (0.25x weight)</span>
-            <span><i class="unl-cache-dot unl-cache-dot--out"></i>1% to 3% output tokens (1x weight)</span>
-          </div>
-        </div>
-
-        <!-- Interactive seat / concurrency calculator -->
-        <div class="unl-calc-controls">
-          <label class="unl-calc-label" for="unl-seats">
-            <span>Unlimited seats (each seat = 2 concurrent streams)</span>
-            <span id="unl-seats-n" class="unl-calc-chip">1</span>
-          </label>
-          <input id="unl-seats" class="unl-range" type="range" min="1" max="2" step="1" value="1" />
-        </div>
-
-        <div class="unl-calc-out">
-          <div class="unl-calc-card">
-            <b id="unl-calc-streams">2</b>
-            <span id="unl-calc-streams-label">concurrent streams (2 per $29 seat)</span>
-          </div>
-          <div class="unl-calc-card">
-            <b id="unl-calc-price">$29</b>
-            <span>flat monthly cost on Malibu</span>
-          </div>
-          <div class="unl-calc-card unl-calc-card--hi">
-            <b>$0</b>
-            <span>overage: one flat bill per seat</span>
-          </div>
-        </div>
       </section>
 
       <!-- SECTION 6: MODELS, PRO SLOT & BUILT-IN DEVELOPER EXTRAS -->
@@ -628,6 +595,10 @@
         <details name="unl-faq" open data-feature="trialEnabled">
           <summary>How does the $1 1-day trial and 1-click cancel work?</summary>
           <p>Pay $1 today for 24 hours of full Unlimited Plan access (2 concurrent streams, tri-protocol API). Cancel in 1 click inside Console before the 24 hours end and you are not billed again. If you stay on, your plan renews at $29/month (or switch to $290/year for 2 months free). Limited to one $1 trial per card and per account.</p>
+        </details>
+        <details name="unl-faq">
+          <summary>Is the Unlimited Plan really unlimited?</summary>
+          <p>Yes. There are no 5-hour windows, no weekly lockouts, no monthly token cap, and you are never billed extra. Your 2 concurrent streams per seat are yours at any hour, all month. Past a daily fair-use allowance, requests keep running in a slower lane instead of stopping. What sets how much runs at once is your streams: 2 requests in parallel per seat.</p>
         </details>
         <details name="unl-faq">
           <summary>How do 2 concurrent streams work when running subagents?</summary>

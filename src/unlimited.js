@@ -12,7 +12,6 @@ import {
 import { CTA_LABELS, flagCopy, standardSummary } from './unlimited-copy.mjs';
 
 const FEATURES = currentUnlimitedFeatures();
-const { pricing: PRICE } = UNLIMITED_FUNNEL_CONFIG;
 
 /** Hides [data-feature] blocks whose flag is off and swaps trial copy. */
 function applyFeatureFlags(features) {
@@ -136,32 +135,6 @@ function initTimeline() {
       rafId = 0;
     }
   }).observe(box);
-}
-
-function initCalculator() {
-  const slider = document.getElementById('unl-seats');
-  if (!slider) return;
-
-  const seatsChip = document.getElementById('unl-seats-n');
-  const outStreams = document.getElementById('unl-calc-streams');
-  const outStreamsLabel = document.getElementById('unl-calc-streams-label');
-  const outPrice = document.getElementById('unl-calc-price');
-
-  const { monthlyUsd, concurrentStreamsPerSeat } = UNLIMITED_FUNNEL_CONFIG.pricing;
-
-  const update = () => {
-    const seats = Number(slider.value) || 1;
-    const streams = seats * concurrentStreamsPerSeat;
-    const flatCost = seats * monthlyUsd;
-
-    if (seatsChip) seatsChip.textContent = String(seats);
-    if (outStreams) outStreams.textContent = String(streams);
-    if (outStreamsLabel) outStreamsLabel.textContent = `concurrent streams (${PRICE.concurrentStreamsPerSeat} per $${PRICE.monthlyUsd} seat)`;
-    if (outPrice) outPrice.textContent = `$${flatCost}`;
-  };
-
-  slider.addEventListener('input', update);
-  update();
 }
 
 function initSetupTerminal() {
@@ -348,7 +321,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   applyFeatureFlags(FEATURES);
   initLiveSpeed();
   initTimeline();
-  initCalculator();
   initSetupTerminal();
   initBillingToggle(visitSrc);
   initStickyBar();
