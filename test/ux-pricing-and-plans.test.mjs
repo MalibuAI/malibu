@@ -468,7 +468,7 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
     status: 'live',
     tee: true,
     modality: 'text',
-    price: { prompt: '$0.45', completion: '$1.79' },
+    price: { prompt: '$0.58', completion: '$1.79' },
   }, [seoItem]);
   assert.doesNotMatch(teeHtml, /pricing-price-orig|DeepSeek API|Baseline|-93%|-86%|on Plans/);
 
@@ -519,7 +519,7 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   }
   assert.equal(
     unifiedModelMatchesFilter(
-      { id: 'deepseek-v4.1-flash-1214-uncensored-tee', name: 'DeepSeek V4.1 Flash 1214 Uncensored TEE', source: 'router', kind: 'uncensored', tee: true, modality: 'text', status: 'live', price: { prompt: '$0.45', completion: '$1.79' } },
+      { id: 'deepseek-v4.1-flash-1214-uncensored-tee', name: 'DeepSeek V4.1 Flash 1214 Uncensored TEE', source: 'router', kind: 'uncensored', tee: true, modality: 'text', status: 'live', price: { prompt: '$0.58', completion: '$1.79' } },
       'discounted',
     ),
     false,

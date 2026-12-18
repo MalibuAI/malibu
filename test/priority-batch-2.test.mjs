@@ -159,7 +159,7 @@ test('public /models/ catalog enriches live context_length, max_output_tokens, c
 
 test('public /models/ handles missing live /v1/models gracefully and escapes XSS payloads', () => {
   const fallbackTable = renderPricingTable({ models: [] }, SAMPLE_RATE_CARD, null, null);
-  assert.match(fallbackTable, /DeepSeek V4.1 Flash 1214 Uncensored TEE/);
+  assert.match(fallbackTable, /DeepSeek V4\.1 Flash 1214 Uncensored TEE/);
   assert.match(fallbackTable, /\$0\.29/);
 
   const xssHtml = renderPublicCapabilityBadgesHtml({

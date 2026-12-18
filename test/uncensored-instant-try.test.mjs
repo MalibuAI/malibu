@@ -468,7 +468,7 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
   const hubTable = renderHubModelsTableHtml(catalog);
   assert.match(hubTable, /data-live-uncensored-table="true"/);
   assert.match(hubTable, /GLM 5\.3 Flash Uncensored/);
-  assert.match(hubTable, /DeepSeek V4.1 Flash 1214 Uncensored TEE/);
+  assert.match(hubTable, /DeepSeek V4\.1 Flash 1214 Uncensored TEE/);
   assert.doesNotMatch(hubTable, /Busy Pool Model|Offline Pool Model/);
 
   const hubHtml = renderSeoPageHtml({
