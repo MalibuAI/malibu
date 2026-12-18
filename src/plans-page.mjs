@@ -63,14 +63,22 @@ function initCalculator() {
       malibuMetaEl.textContent = `${res.tier.rateTierLabel} · ${formatBlendedUsd(res.malibuBlendedPerM)} / 1M blended`;
     }
     const openMarket = res.model.openMarket !== false;
-    if (boundlessTokensEl) boundlessTokensEl.textContent = openMarket ? `${formatCompactTokens(res.boundlessTokens)} tokens` : 'n/a';
+    // A cached mix has no like-for-like market comparison when the market rate
+    // publishes no cached-input price.
+    const noCachedComparator = openMarket && !(res.boundlessTokens > 0);
+    const comparable = openMarket && !noCachedComparator;
+    if (boundlessTokensEl) boundlessTokensEl.textContent = comparable ? `${formatCompactTokens(res.boundlessTokens)} tokens` : 'n/a';
     if (boundlessMetaEl) {
-      boundlessMetaEl.textContent = openMarket
+      boundlessMetaEl.textContent = comparable
         ? `${res.model.boundlessNote} · ${formatBlendedUsd(res.boundlessBlendedPerM)} / 1M blended`
-        : 'No open-access PAYG rate for this uncensored model';
+        : noCachedComparator
+          ? `${res.model.boundlessNote} · no published cached-input rate to compare`
+          : 'No open-access PAYG rate for this uncensored model';
     }
     if (multiplierEl) {
-      if (!openMarket) {
+      if (noCachedComparator) {
+        multiplierEl.textContent = `${formatBlendedUsd(res.malibuBlendedPerM)} / 1M blended with caching`;
+      } else if (!openMarket) {
         multiplierEl.textContent = 'Instant uncensored access, no application';
       } else if (res.multiplier >= 1.02) {
         multiplierEl.textContent = `${res.multiplier.toFixed(1)}x more tokens on Malibu`;
@@ -82,9 +90,11 @@ function initCalculator() {
     }
     if (boundlessEquivEl) {
       const equivDollars = Math.round(res.boundlessEquivUsd).toLocaleString('en-US');
-      boundlessEquivEl.textContent = openMarket
+      boundlessEquivEl.textContent = comparable
         ? `$${equivDollars} worth at market PAYG for $${res.budgetUsd}`
-        : `$${res.budgetUsd} of credits at member rates, with no application`;
+        : noCachedComparator
+          ? `$${res.budgetUsd} of credits at member rates, cached input at ${formatBlendedUsd(Math.min(res.malibuRates.cached, res.malibuRates.in))} / 1M`
+          : `$${res.budgetUsd} of credits at member rates, with no application`;
     }
     if (creditBudgetEl) {
       creditBudgetEl.textContent = `$${res.budgetUsd} non-expiring universal credits`;
@@ -98,14 +108,17 @@ function initCalculator() {
       malibuBarEl.style.width = `${Math.max(4, Math.min(100, (res.malibuTokens / maxTokens) * 100)).toFixed(1)}%`;
     }
     if (boundlessBarEl) {
-      boundlessBarEl.style.width = openMarket
+      boundlessBarEl.style.width = comparable
         ? `${Math.max(4, Math.min(100, (res.boundlessTokens / maxTokens) * 100)).toFixed(1)}%`
         : '0%';
     }
     if (footnoteEl) {
       const promptPct = Math.round(res.workload.promptPct * 100);
       const completionPct = Math.round(res.workload.completionPct * 100);
-      footnoteEl.textContent = `${promptPct}% prompt / ${completionPct}% completion on ${res.model.name} (${res.model.apiId}). Credit-purchased plan tokens only; 100% of deposit stays spendable forever.`;
+      const mix = res.workload.cachedPct
+        ? `${res.workload.mixText}, cached input at ${formatBlendedUsd(Math.min(res.malibuRates.cached, res.malibuRates.in))} / 1M`
+        : `${promptPct}% prompt / ${completionPct}% completion, no cache hits`;
+      footnoteEl.textContent = `${mix} on ${res.model.name} (${res.model.apiId}). Credit-purchased plan tokens only; 100% of deposit stays spendable forever.`;
     }
     if (ctaEl) {
       ctaEl.setAttribute('href', `/console/balance/?plan=${encodeURIComponent(res.tier.id)}`);

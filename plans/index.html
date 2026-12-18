@@ -135,7 +135,8 @@
               </div>
               <div class="plans-eq-col">
                 <span class="plans-eq-label">You get</span>
-                <div class="plans-eq-val plans-eq-val--accent">354M<span class="plans-eq-unit">tokens*</span></div>
+                <div class="plans-eq-val plans-eq-val--accent plans-eq-val--range">1.50B to 2.34B<span class="plans-eq-unit">tokens*</span></div>
+                <span class="plans-eq-sub">354M with zero caching</span>
               </div>
             </div>
             <div class="plans-boundless-anchor">$111 at market PAYG</div>
@@ -173,7 +174,8 @@
               </div>
               <div class="plans-eq-col">
                 <span class="plans-eq-label">You get</span>
-                <div class="plans-eq-val plans-eq-val--accent">823M<span class="plans-eq-unit">tokens*</span></div>
+                <div class="plans-eq-val plans-eq-val--accent plans-eq-val--range">3.27B to 5.06B<span class="plans-eq-unit">tokens*</span></div>
+                <span class="plans-eq-sub">823M with zero caching</span>
               </div>
             </div>
             <div class="plans-boundless-anchor">$257 at market PAYG</div>
@@ -214,7 +216,8 @@
               </div>
               <div class="plans-eq-col">
                 <span class="plans-eq-label">You get</span>
-                <div class="plans-eq-val plans-eq-val--accent">2.12B<span class="plans-eq-unit">tokens*</span></div>
+                <div class="plans-eq-val plans-eq-val--accent plans-eq-val--range">8.44B to 13.0B<span class="plans-eq-unit">tokens*</span></div>
+                <span class="plans-eq-sub">2.12B with zero caching</span>
               </div>
             </div>
             <div class="plans-boundless-anchor">$662 at market PAYG</div>
@@ -251,7 +254,8 @@
               </div>
               <div class="plans-eq-col">
                 <span class="plans-eq-label">You get</span>
-                <div class="plans-eq-val plans-eq-val--accent">6.45B<span class="plans-eq-unit">tokens*</span></div>
+                <div class="plans-eq-val plans-eq-val--accent plans-eq-val--range">25.7B to 39.7B<span class="plans-eq-unit">tokens*</span></div>
+                <span class="plans-eq-sub">6.45B with zero caching</span>
               </div>
             </div>
             <div class="plans-boundless-anchor">$2,012 at market PAYG</div>
@@ -298,7 +302,7 @@
         </div>
       </div>
       <p class="plans-grid-footnote">
-        *Token estimates reflect 9:1 coding context on DeepSeek V4.1 Flash. Fresh qualifying deposit (Card, Base USDC, or Tron USDT) activates 30 days of member rates.
+        *DeepSeek V4.1 Flash tokens at member rates for a coding agent with conversation caching: 95% to 97% cached input ($0.0025 / 1M), 2% uncached input, 1% to 3% output, the same mix as the Unlimited Plan estimate. With zero cache hits (90% input / 10% output) the figure is the lower number shown. Fresh qualifying deposit (Card, Base USDC, or Tron USDT) activates 30 days of member rates.
       </p>
     </div>
   </section>
@@ -327,7 +331,8 @@
           <div>
             <span class="plans-field-label">2. Select Workload Mix</span>
             <div class="plans-pill-group" role="group" aria-label="Select workload mix">
-              <button type="button" data-calc-workload="coding" aria-pressed="true">9:1 Coding (90/10)</button>
+              <button type="button" data-calc-workload="agent" aria-pressed="false">Coding Agent (95% cached)</button>
+              <button type="button" data-calc-workload="coding" aria-pressed="true">9:1 Coding, no cache (90/10)</button>
               <button type="button" data-calc-workload="standard" aria-pressed="false">3:1 Standard (75/25)</button>
             </div>
           </div>

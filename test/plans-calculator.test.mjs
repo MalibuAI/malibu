@@ -21,17 +21,17 @@ test('exact rate card and model ID parity with billing rate table', () => {
     'qwen-4-35b-uncensored',
   ]);
 
-  assert.deepEqual(byApiId['deepseek-v4.1-flash'].payg, { in: 0.042, out: 0.175 });
-  assert.deepEqual(byApiId['deepseek-v4.1-flash'].t1, { in: 0.016, out: 0.110 });
-  assert.deepEqual(byApiId['deepseek-v4.1-flash'].t2, { in: 0.014, out: 0.105 });
+  assert.deepEqual(byApiId['deepseek-v4.1-flash'].payg, { in: 0.042, out: 0.175, cached: 0.0025 });
+  assert.deepEqual(byApiId['deepseek-v4.1-flash'].t1, { in: 0.016, out: 0.110, cached: 0.0025 });
+  assert.deepEqual(byApiId['deepseek-v4.1-flash'].t2, { in: 0.014, out: 0.105, cached: 0.0025 });
 
-  assert.deepEqual(byApiId['deepseek-v4.1-flash-uncensored'].payg, { in: 0.150, out: 0.550 });
-  assert.deepEqual(byApiId['deepseek-v4.1-flash-uncensored'].t1, { in: 0.135, out: 0.510 });
-  assert.deepEqual(byApiId['deepseek-v4.1-flash-uncensored'].t2, { in: 0.128, out: 0.485 });
+  assert.deepEqual(byApiId['deepseek-v4.1-flash-uncensored'].payg, { in: 0.150, out: 0.550, cached: 0.030 });
+  assert.deepEqual(byApiId['deepseek-v4.1-flash-uncensored'].t1, { in: 0.135, out: 0.510, cached: 0.030 });
+  assert.deepEqual(byApiId['deepseek-v4.1-flash-uncensored'].t2, { in: 0.128, out: 0.485, cached: 0.030 });
 
-  assert.deepEqual(byApiId['qwen-4-35b-uncensored'].payg, { in: 0.120, out: 0.720 });
-  assert.deepEqual(byApiId['qwen-4-35b-uncensored'].t1, { in: 0.095, out: 0.450 });
-  assert.deepEqual(byApiId['qwen-4-35b-uncensored'].t2, { in: 0.082, out: 0.280 });
+  assert.deepEqual(byApiId['qwen-4-35b-uncensored'].payg, { in: 0.120, out: 0.720, cached: 0.030 });
+  assert.deepEqual(byApiId['qwen-4-35b-uncensored'].t1, { in: 0.095, out: 0.450, cached: 0.030 });
+  assert.deepEqual(byApiId['qwen-4-35b-uncensored'].t2, { in: 0.082, out: 0.280, cached: 0.030 });
 });
 
 test('high-input 9:1 coding context DeepSeek V4.1 Flash credit-only token counts for Starter, Builder, Pro, Max', () => {
@@ -241,4 +241,45 @@ test('uncensored plan models have no open-access market rate', () => {
   assert.ok(pageJs.includes('Instant uncensored access, no application'));
   const html = readFileSync(join(process.cwd(), 'plans/index.html'), 'utf8');
   assert.equal(html.match(/No open-access PAYG<\/span>/g)?.length, 2);
+});
+
+test('cache-aware plan headlines match the agent cache mixes at member rates', async () => {
+  const { computeCachedTokenRange, AGENT_CACHE_MIXES } = await import('../src/plans-data.mjs');
+  assert.deepEqual({ ...AGENT_CACHE_MIXES.low }, { promptPct: 0.97, completionPct: 0.03, cachedPct: 0.95 });
+  assert.deepEqual({ ...AGENT_CACHE_MIXES.high }, { promptPct: 0.99, completionPct: 0.01, cachedPct: 0.97 });
+  const html = readFileSync(join(process.cwd(), 'plans/index.html'), 'utf8');
+  for (const tier of WHOLESALE_TIERS) {
+    const { low, high } = computeCachedTokenRange(tier.id);
+    const expected = `${formatCompactTokens(low)} to ${formatCompactTokens(high)}`;
+    assert.equal(tier.headlineTokensCached, expected, `${tier.id} cached headline`);
+    assert.ok(html.includes(`${expected}<span class="plans-eq-unit">tokens*</span>`), `${tier.id} card shows ${expected}`);
+    assert.ok(html.includes(`${tier.headlineTokens} with zero caching`), `${tier.id} card keeps zero-cache floor`);
+    assert.ok(high > low && low > computeTokenPower({ tierId: tier.id }).malibuTokens);
+  }
+  assert.equal(WHOLESALE_TIERS.find((t) => t.id === 'builder').headlineTokensCached, '3.27B to 5.06B');
+});
+
+test('cached input bills at the lower of cached and input rate; no cached rate means no comparison', () => {
+  const agent = WORKLOAD_PRESETS.agent;
+  assert.equal(agent.cachedPct, 0.95);
+  const flash = WHOLESALE_MODELS.find((m) => m.id === 'deepseek-v4.1-flash');
+  for (const key of ['payg', 't1', 't2']) assert.equal(flash[key].cached, 0.0025);
+  const t2 = blendedRatePerMillion(flash.t2, agent);
+  assert.ok(Math.abs(t2 - (0.95 * 0.0025 + 0.02 * 0.014 + 0.03 * 0.105)) < 1e-12);
+  assert.ok(Number.isNaN(blendedRatePerMillion(flash.boundless, agent)));
+  assert.equal(blendedRatePerMillion({ in: 0.01, out: 0.1, cached: 0.05 }, agent),
+    0.95 * 0.01 + 0.02 * 0.01 + 0.03 * 0.1);
+  const res = computeTokenPower({ tierId: 'builder', workloadId: 'agent' });
+  assert.equal(res.boundlessTokens, 0);
+  assert.equal(res.multiplier, 0);
+  assert.equal(formatCompactTokens(res.malibuTokens), '3.27B');
+  // Non-cached presets are unchanged.
+  assert.equal(formatCompactTokens(computeTokenPower({ tierId: 'builder' }).malibuTokens), '823M');
+});
+
+test('console plan cards show the cache-aware range with the zero-cache floor', async () => {
+  const { formatTierTokensLine } = await import('../console/views/balance-helpers.mjs');
+  const builder = WHOLESALE_TIERS.find((t) => t.id === 'builder');
+  assert.equal(formatTierTokensLine(builder), '3.27B to 5.06B Flash tokens with caching · 823M without');
+  assert.equal(formatTierTokensLine({ headlineTokens: '1B' }), '1B Flash tokens');
 });
