@@ -261,6 +261,15 @@ export function unlimitedNeedsSignIn(accountId) {
   return NO_RECOVERABLE_LOGIN_PREFIXES.some((p) => id.startsWith(p));
 }
 
+/**
+ * Whether the offer card must ask for sign-in, from the GET /v1/balance body
+ * (its top-level account_id, the same field the Base deposit flow signs).
+ * Unknown (no balance yet) is false: the gateway still refuses the purchase.
+ */
+export function unlimitedOfferNeedsSignIn(balance) {
+  return unlimitedNeedsSignIn(balance?.account_id);
+}
+
 // In-app browsers (Telegram, Instagram, Facebook, TikTok, LINE, WeChat, ...)
 // often keep their own storage and drop it, so a Console sign-in made there
 // can be lost after paying.

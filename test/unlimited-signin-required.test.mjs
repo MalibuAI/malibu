@@ -22,6 +22,7 @@ import {
   renderUnlimitedSignedOutPanelHtml,
   renderUnlimitedSubscriptionHtml,
   unlimitedNeedsSignIn,
+  unlimitedOfferNeedsSignIn,
   unlimitedSignedOutOptions,
 } from '../console/views/unlimited-subscription.mjs';
 import { renderSignedOutHtml } from '../console/views/balance-helpers.mjs';
@@ -110,7 +111,10 @@ test('the offer card swaps every way to pay for Sign in to subscribe', () => {
 
 test('balance.js gates the offer on the account and keeps the plan through sign-in', () => {
   const bal = read('console/views/balance.js');
-  assert.match(bal, /signInRequired: unlimitedNeedsSignIn\(lastBalance\?\.account_id\)/);
+  assert.match(bal, /signInRequired: unlimitedOfferNeedsSignIn\(lastBalance\),/);
+  // The same top-level field the Base deposit flow already signs.
+  assert.match(bal, /const accountId = lastBalance\?\.account_id;/);
+  assert.match(bal, /function paintBalance\(b\) \{\n\s+lastBalance = b;/);
   const handler = bal.slice(bal.indexOf('function handleUnlimitedClick'), bal.indexOf('const onRootClick'));
   assert.match(handler, /closest\('\[data-unl-signin\]'\)\) \{\n\s+\/\/[^\n]*\n\s+savePendingPlan\('unlimited'\);\n\s+\(openSignIn \|\| openAccount\)\?\.\(\);/);
   assert.match(bal, /sayPass\(UNLIMITED_CHECKOUT_SUCCESS_MESSAGE\)/);
@@ -166,4 +170,29 @@ test('the Console shell passes openSignIn to views', () => {
   const mountCall = ws.slice(ws.lastIndexOf('mount(', ws.indexOf('openSignIn,\n      onAuthChanged')), ws.indexOf('selectModel: onSelectModel'));
   assert.match(mountCall, /openAccount,\n\s+openSignIn,/);
   assert.match(read('console/index.html'), /openSignIn,\n/);
+});
+
+test('a realistic /v1/balance body drives the offer card swap', () => {
+  // Shape of GET /v1/balance (top-level account_id next to the balances).
+  const balance = (account_id) => ({
+    account_id,
+    credit_balance: 0,
+    usdc_available: '0',
+    held: '0',
+    deposit_address: '0x0000000000000000000000000000000000000001',
+    verifying_contract: '0x0000000000000000000000000000000000000002',
+  });
+  const render = (b) => renderUnlimitedOfferHtml({
+    kind: 'monthly', features: ALL_ON, trialEligible: true, signInRequired: unlimitedOfferNeedsSignIn(b),
+  });
+  for (const id of ['prepaid_7f3a', 'acct_inst_91bc']) {
+    const html = render(balance(id));
+    assert.match(html, /data-unl-signin/, id);
+    assert.doesNotMatch(html, /data-unl-checkout|data-pass-subscribe/, id);
+  }
+  for (const b of [balance('acct_5d2e'), null, undefined, {}]) {
+    const html = render(b);
+    assert.match(html, /data-unl-checkout="monthly"/, JSON.stringify(b));
+    assert.doesNotMatch(html, /data-unl-signin/, JSON.stringify(b));
+  }
 });

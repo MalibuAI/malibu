@@ -62,7 +62,7 @@ import {
   renderUnlimitedOfferHtml,
   UNLIMITED_CHECKOUT_SUCCESS_MESSAGE,
   isInAppBrowser,
-  unlimitedNeedsSignIn,
+  unlimitedOfferNeedsSignIn,
   unlimitedCardMode,
   unlimitedSignedOutOptions,
   renderUnlimitedSubscriptionHtml,
@@ -1063,7 +1063,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       unavailableReason,
       // A keyless or instant-signup key gets "Sign in to subscribe" instead
       // of checkout; the gateway refuses it as well.
-      signInRequired: unlimitedNeedsSignIn(lastBalance?.account_id),
+      signInRequired: unlimitedOfferNeedsSignIn(lastBalance),
       inAppBrowser,
     });
     if (requestedPlanId === 'unlimited' || unlParams.plan === 'unlimited') scrollUnlimitedIntoView('[data-unl-checkout]');
