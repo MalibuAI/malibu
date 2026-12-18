@@ -8,6 +8,8 @@
  */
 
 import {
+  FREE_DAILY_TOKENS,
+  UNLIMITED_PLAN,
   UNLIMITED_SEAT_PRICE_USD,
   UNLIMITED_MODEL_1214_LIVE,
   UNLIMITED_MODEL_CHOICES,
@@ -36,12 +38,12 @@ export const UNLIMITED_FUNNEL_CONFIG = Object.freeze({
     concurrentStreamsPerSeat: 2,
     otherProviderStreamsPer25: 1,
     apiEquivalentPerSeatUsd: 300,
-    codingTokensPerDayRange: '200M to 400M',
-    fairUseUnitsPerPeriod: 0,
-    fairUseUnitsPerDay: 8_000_000,
-    slowLaneStartUnitsPerHour: 400_000,
-    slowLaneFloorUnitsPerHour: 200_000,
-    freeDailyTokens: 1_000_000,
+    codingTokensPerDayRange: UNLIMITED_PLAN.codingTokensPerDayRange,
+    fairUseUnitsPerPeriod: UNLIMITED_PLAN.fairUseUnitsPerPeriod,
+    fairUseUnitsPerDay: UNLIMITED_PLAN.fairUseUnitsPerDay,
+    slowLaneStartUnitsPerHour: UNLIMITED_PLAN.slowLaneStartUnitsPerHour,
+    slowLaneFloorUnitsPerHour: UNLIMITED_PLAN.slowLaneFloorUnitsPerHour,
+    freeDailyTokens: FREE_DAILY_TOKENS,
     freeSearchPerDay: 50,
   }),
 
@@ -353,11 +355,17 @@ export function buildAgentSetupPrompt(toolId = 'claude-code', protocol = 'messag
                 `ANTHROPIC_DEFAULT_HAIKU_MODEL=${fastModel}`,
                 `CLAUDE_CODE_SUBAGENT_MODEL=${fastModel}`,
               ]
-            : aliasOn ? ['Wildcard aliasing (optional): enable on your Unlimited key in Console to route default Claude model names automatically.'] : []),
+            : [
+                `ANTHROPIC_DEFAULT_OPUS_MODEL=${mainModel}`,
+                `ANTHROPIC_DEFAULT_SONNET_MODEL=${mainModel}`,
+                `ANTHROPIC_DEFAULT_HAIKU_MODEL=${mainModel}`,
+                `CLAUDE_CODE_SUBAGENT_MODEL=${mainModel}`,
+                ...(aliasOn ? ['Wildcard aliasing (optional): enable on your Unlimited key in Console to route default Claude model names automatically.'] : []),
+              ]),
           ...(mcpOn ? [`Account MCP: claude mcp add --transport http malibu-account ${endpoints.mcpAccount}`] : []),
         ],
         [
-          'Export ANTHROPIC_BASE_URL, ANTHROPIC_AUTH_TOKEN (sourced from ~/.config/malibu/api_key), and ANTHROPIC_MODEL in my shell profile or ~/.claude/settings.json env block.',
+          'Export ANTHROPIC_BASE_URL, ANTHROPIC_AUTH_TOKEN (sourced from ~/.config/malibu/api_key), ANTHROPIC_MODEL, the ANTHROPIC_DEFAULT_*_MODEL variables and CLAUDE_CODE_SUBAGENT_MODEL in my shell profile or ~/.claude/settings.json env block, so background calls and subagents also use the plan model instead of billing pay-as-you-go.',
           'Verify with: claude -p "Reply with the single word: ready".',
         ],
       );

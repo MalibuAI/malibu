@@ -33,7 +33,15 @@ import {
 import {
   alertBody, alertView, describeAlertResult, featureUnavailable, keysView, parseTopupParam,
 } from '../budget-alerts.mjs';
-import { UNLIMITED_PLAN, WHOLESALE_TIERS } from '../../src/plans-data.mjs';
+import { UNLIMITED_MODEL_CHOICES, UNLIMITED_PLAN, WHOLESALE_TIERS } from '../../src/plans-data.mjs';
+
+// The model the account's current Unlimited period covers. A period bought
+// before the 1214 switch keeps its model until it renews.
+function unlimitedModelName(model) {
+  const id = String(model || '').replace(/^deepseek\//i, '');
+  const choice = Object.values(UNLIMITED_MODEL_CHOICES).find((c) => c.id === id);
+  return choice ? choice.name : UNLIMITED_PLAN.modelName;
+}
 import { renderQRSvg } from '../../src/qr-svg.mjs';
 import {
   readWalletAuthSession,
@@ -1070,7 +1078,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
               <strong>${esc(UNLIMITED_PLAN.name)}</strong>
               ${stateBadge}
             </div>
-            <p class="pass-unlimited-sub"><strong>No monthly token cap</strong> on <strong>${esc(UNLIMITED_PLAN.modelName)}</strong> across <strong>${esc(u.maxConcurrentSlots)} concurrent slots</strong>: ~${esc(UNLIMITED_PLAN.codingTokensPerDayRange)} coding tokens a day at full speed, then a slower lane. <a href="/plans/#unlimited" class="pass-unlimited-link">Full specs ↗</a></p>
+            <p class="pass-unlimited-sub"><strong>No monthly token cap</strong> on <strong>${esc(unlimitedModelName(u.model))}</strong> across <strong>${esc(u.maxConcurrentSlots)} concurrent slots</strong>: ~${esc(UNLIMITED_PLAN.codingTokensPerDayRange)} coding tokens a day at full speed, then a slower lane. <a href="/plans/#unlimited" class="pass-unlimited-link">Full specs ↗</a></p>
           </div>
           <div class="pass-unlimited-action">
             <div class="pass-unlimited-price">${esc(formatPlanPrice(u.priceUsd))}<span> / ${esc(u.durationDays)}d</span></div>
@@ -1897,7 +1905,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     }
     const seatsSaveBtn = e.target.closest('[data-unl-seats-save]');
     if (seatsSaveBtn && !unlState.busy) {
-      const seats = clampSeats(unlState.pendingSeats);
+      const seats = clampSeats(unlState.pendingSeats, Math.max(UNLIMITED_FUNNEL_CONFIG.pricing.maxSeats, unlState.seatsSeed || 1));
       if (unlState.seatsKey.split('|')[0] !== String(seats)) {
         unlState.seatsKey = `${seats}|${nextIdempotencyKey()}`;
       }

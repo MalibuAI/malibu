@@ -518,7 +518,7 @@ export function renderUnlimitedSpecsGridHtml({
       <div><dt>Covered model</dt><dd><strong>${escapeBalanceHtml(modelName)}</strong> (<code>${escapeBalanceHtml(safeModel)}</code>, standard speed). Excludes ${exclList}.</dd></div>
       <div><dt>Concurrency &amp; queue</dt><dd><strong>${escapeBalanceHtml(maxConcurrentSlots)} concurrent slots</strong>, no 5-hour or weekly resets. A 3rd request waits briefly; send <code>X-Wait-For-Slot: false</code> for HTTP 429.</dd></div>
       <div><dt>Allowance &amp; slow lane</dt><dd><strong>${escapeBalanceHtml(periodLabel)} · ${escapeBalanceHtml(dailyLabel)}</strong> (0.005x cached input, 0.25x uncached input, 1x output: roughly ${escapeBalanceHtml(UNLIMITED_PLAN.codingTokensPerDayRange)} coding tokens a day at 95% to 97% cached, 2% uncached, 1% to 3% output). ${pastDaily}</dd></div>
-      <div><dt>Billing &amp; API key</dt><dd>${escapeBalanceHtml(formatPlanPrice(priceUsd))} consumed fee (Card, Base USDC, or Tron USDT; manual renewal in last 7d, no auto-renew). Works on your same API key with PAYG, <code>-tee</code>, 1M/day free models, and any Malibu Plan.</dd></div>
+      <div><dt>Billing &amp; API key</dt><dd>${escapeBalanceHtml(formatPlanPrice(priceUsd))} per seat, consumed fee. Card subscription: renews automatically each month (or year), cancel in 1 click. Base USDC or Tron USDT balance: 30 days, renew by hand in the last 7 days. Works on your same API key with PAYG, <code>-tee</code>, 1M/day free models, and any Malibu Plan.</dd></div>
     </dl>`;
 }
 
@@ -536,7 +536,7 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
       <p class="hint" style="margin:0;">Consumed subscription fee for flat-rate ${escapeBalanceHtml(UNLIMITED_PLAN.modelName)} across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent slots, built for Claude Code, Codex, Cline, Cursor, OpenCode, and Pi.</p>
       ${specsGrid}
     </div>`;
-    return `<div class="panel" style="margin-top:0;"><h2>Sign in to activate ${escapeBalanceHtml(UNLIMITED_PLAN.name)} ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d)</h2><p class="hint">Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to pay the $${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} monthly subscription fee by Card, Base USDC, or Tron USDT for flat-rate ${escapeBalanceHtml(UNLIMITED_PLAN.modelName)} across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent coding-agent slots (no monthly token cap, ~${escapeBalanceHtml(UNLIMITED_PLAN.codingTokensPerDayRange)} coding tokens a day at full speed, then a slower lane; excludes ${exclHtml}). Consumed on activation, manual renewal, stackable with Starter to Max Malibu Plans.</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button><button class="btn ghost" type="button" data-prepaid>Create keyless paid key</button></div></div>${unlimitedPreview}`;
+    return `<div class="panel" style="margin-top:0;"><h2>Sign in to activate ${escapeBalanceHtml(UNLIMITED_PLAN.name)} ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d)</h2><p class="hint">Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to pay the $${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} monthly subscription fee by card (renews automatically, cancel in 1 click) or for 30 days from a Base USDC or Tron USDT balance (renew by hand) for flat-rate ${escapeBalanceHtml(UNLIMITED_PLAN.modelName)} across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent coding-agent slots (no monthly token cap, ~${escapeBalanceHtml(UNLIMITED_PLAN.codingTokensPerDayRange)} coding tokens a day at full speed, then a slower lane; excludes ${exclHtml}). Consumed on activation, stackable with Starter to Max Malibu Plans.</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button><button class="btn ghost" type="button" data-prepaid>Create keyless paid key</button></div></div>${unlimitedPreview}`;
   }
   const tier = requestedPlanId ? (tiers || []).find((t) => t.id === requestedPlanId) : null;
   const heading = tier ? `Sign in to activate ${escapeBalanceHtml(tier.name)} ($${escapeBalanceHtml(tier.priceUsd)})` : 'Sign in to add funds (Card, Base USDC, Tron USDT) or manage plans';
@@ -753,7 +753,7 @@ export function formatPlanSubscribeError(err, planObj, balance = null, uncommitt
     case 'plan_idempotency_conflict':
       return { shortfallUsd: 0, clearPending: true, message: 'Activation request conflicted with a previous attempt. Refresh your plan status and try again.' };
     case 'auto_renew_unsupported':
-      return { shortfallUsd: 0, clearPending: true, message: 'The Unlimited Plan uses manual renewal only and cannot be set to auto-renew.' };
+      return { shortfallUsd: 0, clearPending: true, message: 'An Unlimited Plan paid from your balance renews by hand. For automatic renewal, subscribe by card.' };
     default:
       return { shortfallUsd: 0, clearPending: err?.status === 409, message: err?.message || `Could not activate ${planName}.` };
   }

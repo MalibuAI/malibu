@@ -285,7 +285,7 @@ export function renderUnlimitedOfferHtml(state = {}) {
       ? `Subscribe (${money(PRICING.annualUsd * seats)}/yr)`
       : `Subscribe (${money(PRICING.monthlyUsd * seats)}/mo)`;
   const billingToggle = f.annualEnabled ? `<div class="unl-cycle" role="group" aria-label="Billing period">
-        <button type="button" class="unl-cycle-btn" data-unl-kind="${f.trialEnabled ? 'trial' : 'monthly'}" aria-pressed="${kind !== 'annual'}">Monthly</button>
+        <button type="button" class="unl-cycle-btn" data-unl-kind="${f.trialEnabled && state.trialEligible !== false ? 'trial' : 'monthly'}" aria-pressed="${kind !== 'annual'}">Monthly</button>
         <button type="button" class="unl-cycle-btn" data-unl-kind="annual" aria-pressed="${kind === 'annual'}">Annual · ${PRICING.annualMonthsFree} months free</button>
       </div>` : '';
   const altLinks = [];

@@ -53,7 +53,7 @@ export function flagCopy(key, features) {
 export function standardSummary(cycle, features) {
   if (cycle === 'annual' && features.annualEnabled) {
     const perMonth = (PRICE.annualUsd / 12).toFixed(2);
-    return `<strong>$${PRICE.annualUsd} billed yearly</strong> (equals $${perMonth}/mo, ${PRICE.annualMonthsFree} months free). Includes ${PRICE.concurrentStreamsPerSeat} concurrent streams and zero 5-hour or weekly lockouts.`;
+    return `<strong>$${PRICE.annualUsd} billed yearly</strong> (equals $${perMonth}/mo, ${PRICE.annualMonthsFree} months free). Includes ${PRICE.concurrentStreamsPerSeat} concurrent streams per seat, no 5-hour or weekly resets. Renews automatically every year at $${PRICE.annualUsd} per seat; cancel in 1 click in Console.`;
   }
   if (features.trialEnabled) {
     return `<strong>$${PRICE.trialUsd} today for ${PRICE.trialHours}h trial</strong>, then $${PRICE.monthlyUsd}/mo auto-renew. Cancel in 1 click anytime in Console before ${PRICE.trialHours}h to pay nothing more.`;

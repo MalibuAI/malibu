@@ -107,7 +107,7 @@ test('unlimited/index.html meets brand, funnel, and no-slop gates', () => {
   // Required funnel sections and interactive elements on /unlimited/
   assert.ok(unlHtml.includes('Run your agent all day.'));
   assert.ok(unlHtml.includes('$29 a month.'));
-  assert.ok(unlHtml.includes('Get 30 days for $29'));
+  assert.ok(unlHtml.includes('Try a day for $1'));
   assert.ok(unlHtml.includes('The whole plan, line by line.'));
   assert.ok(unlHtml.includes('Other plans send you for coffee. This one keeps going.'));
   assert.ok(unlHtml.includes('Send the volume here. Save your best model for the hard parts.'));
@@ -151,7 +151,7 @@ test('shipped balance copy names only the payment rails that are live, and relab
   assert.match(copy, /paid from your Base USDC or Tron USDT balance/);
   assert.match(js, /const label = link\.querySelector\('\[data-cta-label\]'\) \|\| link;/);
   const html = read('unlimited/index.html');
-  assert.match(html, /class="nav-cta" data-checkout-mode="trial">\n\s+<span data-cta-label>Get 30 days for \$29<\/span>\n\s+<svg/);
+  assert.match(html, /class="nav-cta" data-checkout-mode="trial">\n\s+<span data-cta-label>Try a day for \$1<\/span>\n\s+<svg/);
   assert.doesNotMatch(html, /30% to 50%/);
 });
 
@@ -165,9 +165,37 @@ test('Unlimited copy makes no TEE claim for the plan and no unsourced competitor
   // Competitor claims: dropped, or linked to the page that states them.
   assert.doesNotMatch(html, /OpenCode Go|other providers|\$25\/stream|20% burst|weekly \(50%\)|30 days for automated abuse/i);
   assert.ok(html.includes('href="https://support.claude.com/en/articles/11647753-how-do-usage-and-length-limits-work"'));
-  assert.match(html, /href="https:\/\/claude\.com\/pricing"[^>]*>\$20 to \$100\/mo</);
+  assert.match(html, /href="https:\/\/claude\.com\/pricing"[^>]*>\$20 to \$200\/mo</);
   assert.ok(html.includes('href="https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/abuse-monitoring"'));
   assert.match(read('src/unlimited.js'), /getElementById\('unl-calc-units'\)/);
+});
+
+test('static copy and CTA labels equal the shipped-flags render; llms.txt states the live plan', async () => {
+  const { UNLIMITED_FUNNEL_CONFIG: C, effectiveCheckoutMode } = await import('../src/unlimited-config.mjs');
+  const { CTA_LABELS, flagCopy, standardSummary } = await import('../src/unlimited-copy.mjs');
+  const { UNLIMITED_PLAN } = await import('../src/plans-data.mjs');
+  const html = read('unlimited/index.html');
+  const F = C.features;
+  let copies = 0;
+  for (const m of html.matchAll(/<(span|p) data-copy="([a-z-]+)">([\s\S]*?)<\/\1>/g)) {
+    assert.equal(m[3], flagCopy(m[2], F), `data-copy ${m[2]}`);
+    copies += 1;
+  }
+  assert.ok(copies >= 4, 'data-copy nodes found');
+  const summary = html.match(/<p id="unl-std-summary" class="unl-price-summary">\s*([\s\S]*?)\s*<\/p>/);
+  assert.equal(summary[1], standardSummary('monthly', F));
+  for (const m of html.matchAll(/<a ([^>]*)data-checkout-mode="([a-z]+)"([^>]*)>([\s\S]*?)<\/a>/g)) {
+    if (/unl-hero-micro|data-feature/.test(m[0])) continue;
+    const mode = effectiveCheckoutMode(m[2], F);
+    const label = (m[4].match(/<span data-cta-label>([^<]*)<\/span>/) || [null, m[4]])[1].trim();
+    const short = /unl-btn--small/.test(m[1] + m[3]);
+    if (label) assert.equal(label, CTA_LABELS[mode][short ? 'short' : 'full'], `CTA ${m[2]}`);
+  }
+  const llms = read('public/llms.txt');
+  const line = llms.split('\n').find((l) => l.includes('https://malibu.tech/unlimited/'));
+  assert.ok(line.includes(`$${UNLIMITED_PLAN.priceUsd}`), 'llms.txt Unlimited price');
+  assert.ok(line.includes(UNLIMITED_PLAN.modelName), 'llms.txt Unlimited model');
+  assert.doesNotMatch(line, /\$25\b|lockouts/);
 });
 
 test('static HTML matches the shipped flags before any script runs', () => {
