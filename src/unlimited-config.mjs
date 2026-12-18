@@ -64,11 +64,11 @@ export const UNLIMITED_FUNNEL_CONFIG = Object.freeze({
     // Wave 1. Card subscriptions: POST /v1/plans/unlimited/checkout (monthly),
     // /cancel, /seats, /portal and the extended GET /v1/plans/me. Off: Console
     // keeps today's 30-day balance activation as the only way to buy.
-    cardSubscriptionEnabled: false,
+    cardSubscriptionEnabled: true,
     // Wave 1. $1 24h trial checkout (needs cardSubscriptionEnabled).
-    trialEnabled: false,
+    trialEnabled: true,
     // Wave 1. Annual checkout (needs cardSubscriptionEnabled).
-    annualEnabled: false,
+    annualEnabled: true,
     // Live today: 30-day activation paid from Base USDC / Tron USDT balance.
     cryptoPayEnabled: true,
     // Wave 1. Public GET /v1/speed telemetry.

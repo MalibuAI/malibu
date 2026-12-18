@@ -184,8 +184,9 @@ test('static HTML matches the shipped flags before any script runs', () => {
   for (let i = 0; i < 5; i += 1) {
     visible = visible.replace(/<([a-z]+)[^<>]*\shidden[^<>]*>(?:(?!<\1[\s>])[\s\S])*?<\/\1>/g, '');
   }
-  assert.doesNotMatch(visible, /\$1 (today|for 24h|1-day)|Try (a day )?for \$1|\$290|\$99/);
-  assert.doesNotMatch(visible, /mode=trial/);
+  if (!shipped.trialEnabled) assert.doesNotMatch(visible, /\$1 (today|for 24h|1-day)|Try (a day )?for \$1|mode=trial/);
+  if (!shipped.annualEnabled) assert.doesNotMatch(visible, /\$290/);
+  assert.doesNotMatch(visible, /\$99/);
 });
 
 test('flag copy and the pricing summary come from config for every flag combination', async () => {
@@ -250,7 +251,7 @@ test('each flag alone shows only copy for that flag', async () => {
   const only = (flag) => visibleUnder(html, { ...base, [flag]: true });
   assert.doesNotMatch(only('hostedSearchEnabled'), /Account MCP|mcp\/account|self-service account/);
   assert.match(only('hostedSearchEnabled'), /50\/day Search/);
-  assert.doesNotMatch(only('proTierEnabled'), /\$290\/yr|wildcard model aliasing/);
+  assert.doesNotMatch(only('proTierEnabled'), /wildcard model aliasing/);
   assert.match(only('proTierEnabled'), /Standard · \$29\/mo/);
   assert.doesNotMatch(visibleUnder(html, base), /\(24h, all traffic\)|speed \(24h\)/);
   // No annual-billing wording while annualEnabled ships off.

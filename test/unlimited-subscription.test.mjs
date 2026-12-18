@@ -40,11 +40,11 @@ const ALL_ON = Object.freeze({
   cryptoPayEnabled: true,
 });
 
-test('shipped flags match what is live: card, trial, annual, speed and Wave 2 off; crypto on', () => {
+test('shipped flags match what is live: card, trial and annual on; speed and Wave 2 off; crypto on', () => {
   const f = UNLIMITED_FUNNEL_CONFIG.features;
-  assert.equal(f.cardSubscriptionEnabled, false);
-  assert.equal(f.trialEnabled, false);
-  assert.equal(f.annualEnabled, false);
+  assert.equal(f.cardSubscriptionEnabled, true);
+  assert.equal(f.trialEnabled, true);
+  assert.equal(f.annualEnabled, true);
   assert.equal(f.liveSpeedEnabled, false);
   assert.equal(f.cryptoPayEnabled, true);
   for (const k of ['proTierEnabled', 'accountMcpEnabled', 'hostedSearchEnabled', 'wildcardAliasingEnabled']) {
@@ -59,22 +59,23 @@ test('flag overrides work only on preview hosts, and trial/annual need card subs
   assert.equal(isFeaturePreviewHost('localhost'), true);
 
   const qs = '?unl_flags=cardSubscriptionEnabled,trialEnabled,bogus';
-  const prod = resolveUnlimitedFeatures({ hostname: 'malibu.tech', search: qs });
-  assert.equal(prod.cardSubscriptionEnabled, false);
-  assert.equal(prod.trialEnabled, false);
+  const prod = resolveUnlimitedFeatures({ hostname: 'malibu.tech', search: '?unl_flags=liveSpeedEnabled,proTierEnabled,bogus' });
+  assert.equal(prod.liveSpeedEnabled, false);
+  assert.equal(prod.proTierEnabled, false);
   assert.equal('bogus' in prod, false);
 
   const preview = resolveUnlimitedFeatures({ hostname: 'malibu-abc.vercel.app', search: qs });
   assert.equal(preview.cardSubscriptionEnabled, true);
   assert.equal(preview.trialEnabled, true);
 
-  const trialOnly = resolveUnlimitedFeatures({ hostname: 'localhost', search: '?unl_flags=trialEnabled,annualEnabled' });
-  assert.equal(trialOnly.trialEnabled, false, 'trial without card subscriptions is forced off');
-  assert.equal(trialOnly.annualEnabled, false);
+  // Trial and annual depend on card subscriptions: the resolver forces them off without it.
+  assert.match(read('src/unlimited-config.mjs'), /if \(!out\.cardSubscriptionEnabled\) \{\s*out\.trialEnabled = false;\s*out\.annualEnabled = false;/);
 });
 
 test('CTAs fall back to the flow that is live', () => {
-  const shipped = UNLIMITED_FUNNEL_CONFIG.features;
+  const shipped = { ...UNLIMITED_FUNNEL_CONFIG.features, cardSubscriptionEnabled: false, trialEnabled: false, annualEnabled: false };
+  assert.equal(effectiveCheckoutMode('trial', UNLIMITED_FUNNEL_CONFIG.features), 'trial');
+  assert.equal(effectiveCheckoutMode('annual', UNLIMITED_FUNNEL_CONFIG.features), 'annual');
   assert.equal(effectiveCheckoutMode('trial', shipped), 'balance');
   assert.equal(effectiveCheckoutMode('annual', shipped), 'balance');
   assert.equal(effectiveCheckoutMode('crypto', shipped), 'crypto');
@@ -167,7 +168,8 @@ test('parseUnlimitedFunnelParams reads the funnel query strictly', () => {
 
 test('checkout intent applies flags and trial eligibility', () => {
   const trial = { plan: 'unlimited', mode: 'trial', seats: 1 };
-  assert.equal(resolveUnlimitedCheckoutIntent(trial, UNLIMITED_FUNNEL_CONFIG.features).kind, 'legacy');
+  assert.equal(resolveUnlimitedCheckoutIntent(trial, { ...ALL_ON, cardSubscriptionEnabled: false }).kind, 'legacy');
+  assert.equal(resolveUnlimitedCheckoutIntent(trial, UNLIMITED_FUNNEL_CONFIG.features).kind, 'trial');
   assert.equal(resolveUnlimitedCheckoutIntent(trial, ALL_ON).kind, 'trial');
   assert.equal(resolveUnlimitedCheckoutIntent(trial, { ...ALL_ON, trialEnabled: false }).kind, 'monthly');
   const used = resolveUnlimitedCheckoutIntent(trial, ALL_ON, { trialEligible: false });
@@ -405,8 +407,7 @@ test('Stripe checkout URL guard is imported', () => {
 test('with cardSubscriptionEnabled off, Plans & Billing renders exactly as before', async () => {
   const mod = await import('../console/views/unlimited-subscription.mjs');
   const { renderSignedOutHtml } = await import('../console/views/balance-helpers.mjs');
-  const shipped = resolveUnlimitedFeatures({ hostname: 'malibu.tech', search: '?unl_flags=cardSubscriptionEnabled' });
-  assert.equal(shipped.cardSubscriptionEnabled, false);
+  const shipped = { ...resolveUnlimitedFeatures({ hostname: 'malibu.tech' }), cardSubscriptionEnabled: false, trialEnabled: false, annualEnabled: false };
 
   // Signed out: no options, so the output equals the call without options.
   for (const search of ['', '?plan=unlimited', '?plan=unlimited&mode=trial&billing=annual&seats=2', '?plan=unlimited&payment=crypto']) {
