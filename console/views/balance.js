@@ -1556,8 +1556,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         const unlHasCardSub = reqTier?.id === 'unlimited'
           && parseUnlimitedSubscription(planRes.value).hasSubscription;
         if (unlCardFlow || unlHasCardSub) {
-          // The offer card (paintUnlimitedSubscriptionCard) shows the terms
-          // and the checkout button; nothing is charged until it is clicked.
+          // paintUnlimitedSubscriptionCard shows the offer (terms + checkout,
+          // nothing charged until clicked) or, for a card subscriber, the
+          // manage card (status, portal, cancel; no checkout button).
           sayPass('');
         } else if (reqTier?.id === 'unlimited') {
           const u = parseUnlimitedPlanSummary(planRes.value, lastPlanCatalog);
