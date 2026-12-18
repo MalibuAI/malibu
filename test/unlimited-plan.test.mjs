@@ -359,13 +359,13 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
 
   const vercel = JSON.parse(readFileSync(join(process.cwd(), 'vercel.json'), 'utf8'));
   assert.ok(
-    vercel.redirects.some(
-      (r) => r.source === '/unlimited' && r.destination === '/pilot/' && r.permanent === false,
+    vercel.rewrites.some(
+      (r) => r.source === '/unlimited' && r.destination === '/unlimited/index.html',
     ),
   );
   assert.ok(
-    vercel.redirects.some(
-      (r) => r.source === '/unlimited/' && r.destination === '/pilot/' && r.permanent === false,
+    vercel.rewrites.some(
+      (r) => r.source === '/unlimited/' && r.destination === '/unlimited/index.html',
     ),
   );
 

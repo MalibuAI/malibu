@@ -3,29 +3,68 @@
 
 export const FREE_DAILY_TOKENS = 1_000_000;
 
+// Single source of truth for the Unlimited Plan seat price. The /unlimited
+// funnel config, the console checkout, and the 30d balance activation all
+// derive from this value; the landing page copy is checked against it in
+// test/unlimited-funnel.test.mjs.
+export const UNLIMITED_SEAT_PRICE_USD = 25;
+
+// True once the backend bills Unlimited against DeepSeek V4.1 Flash 1214.
+// The /unlimited funnel reads it as features.model1214Live, so the plan
+// model, excluded variants and overage rates all switch together.
+export const UNLIMITED_MODEL_1214_LIVE = false;
+
+// Models Unlimited can cover, with pay-as-you-go rates in USD per 1M tokens
+// (GET https://api.malibu.tech/v1/rate-card, 1,000,000 credits per USD).
+// Usage past the fair-use allowance bills at these rates.
+export const UNLIMITED_MODEL_CHOICES = Object.freeze({
+  current: Object.freeze({
+    id: 'deepseek-v4.1-flash',
+    name: 'DeepSeek V4.1 Flash',
+    payg: Object.freeze({ cached: 0.0025, in: 0.042, out: 0.175 }),
+  }),
+  live1214: Object.freeze({
+    id: 'deepseek-v4.1-flash-1214',
+    name: 'DeepSeek V4.1 Flash 1214',
+    payg: Object.freeze({ cached: 0.002, in: 0.099, out: 0.395 }),
+  }),
+});
+
+const UNLIMITED_VARIANTS = Object.freeze(['-1214', '-uncensored', '-tee', ':fast']);
+
+/** The model Unlimited covers: { id, name, payg }. */
+export function unlimitedPlanModel(model1214Live = UNLIMITED_MODEL_1214_LIVE) {
+  return model1214Live ? UNLIMITED_MODEL_CHOICES.live1214 : UNLIMITED_MODEL_CHOICES.current;
+}
+
+/** Model variants Unlimited does not cover; -1214 is covered once it is live. */
+export function unlimitedExcludedVariants(model1214Live = UNLIMITED_MODEL_1214_LIVE) {
+  return Object.freeze(model1214Live ? UNLIMITED_VARIANTS.filter((v) => v !== '-1214') : [...UNLIMITED_VARIANTS]);
+}
+
+const UNLIMITED_MODEL = unlimitedPlanModel();
+
 export const UNLIMITED_PLAN = Object.freeze({
   id: 'unlimited',
   name: 'Unlimited Plan',
   shortName: 'Unlimited',
   billingMode: 'subscription_fee',
-  priceUsd: 25,
-  priceCredits: 25_000_000,
+  priceUsd: UNLIMITED_SEAT_PRICE_USD,
+  priceCredits: UNLIMITED_SEAT_PRICE_USD * 1_000_000,
   durationDays: 30,
   maxConcurrentSlots: 2,
-  model: 'deepseek-v4.1-flash',
-  modelName: 'DeepSeek V4.1 Flash',
+  model: UNLIMITED_MODEL.id,
+  modelName: UNLIMITED_MODEL.name,
   autoRenew: false,
   betaCap: 50,
   fairUseUnitsPerPeriod: 100_000_000,
   fairUseUnitsPerDay: 15_000_000,
   codingTokensRange: '1.7B to 2.5B+',
-  excludedVariants: Object.freeze(['-1214', '-uncensored', '-tee', ':fast']),
-  // No longer offered to new buyers: existing subscribers keep it (and can renew) until
-  // the Unlimited pilot replaces it. New buyers go to UNLIMITED_PILOT.
-  newSignups: false,
-  summary: 'Flat-rate $25/30d subscription fee for DeepSeek V4.1 Flash coding-agent calls across 2 concurrent slots (100M output-equivalent units/30d with a 15M rolling 24-hour pace cap: 0.025x cached input, 0.25x uncached input, 1x output, roughly 1.7B to 2.5B+ coding tokens assuming 95% to 97% cached input, 2% uncached input, and 1% to 3% output, up to 4B cached). Consumed on activation (does not stay as credits), manual renewal, and stackable with Starter to Max Malibu Plans.',
+  excludedVariants: unlimitedExcludedVariants(),
+  summary: `Flat-rate $${UNLIMITED_SEAT_PRICE_USD}/30d subscription fee for ${UNLIMITED_MODEL.name} coding-agent calls across 2 concurrent slots with zero 5-hour or weekly lockouts (100M output-equivalent units/30d with a 15M rolling 24-hour pace cap: 0.025x cached input, 0.25x uncached input, 1x output, roughly 1.7B to 2.5B+ coding tokens assuming 95% to 97% cached input, 2% uncached input, and 1% to 3% output, up to 4B cached). Consumed on activation (does not stay as credits), manual renewal, and stackable with Starter to Max Malibu Plans.`,
 });
 
+// Former waitlist page; kept so the Console's old references resolve.
 // Replacement for the $25 Unlimited Plan, sold through the waitlist at /pilot/.
 // Terms mirror pilot/index.html and stay planned until launch.
 export const UNLIMITED_PILOT = Object.freeze({
