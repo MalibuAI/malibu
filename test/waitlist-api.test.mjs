@@ -679,6 +679,14 @@ test('waitlist-unsubscribe does not mutate on GET and updates Resend on POST (fo
   assert.deepEqual(notFoundRes.json(), { status: 'unsubscribed' });
 });
 
+test('waitlist confirmation email describes the launched plan, not a pilot', async () => {
+  const src = fs.readFileSync(new URL('../api/waitlist.js', import.meta.url), 'utf8');
+  const fn = src.slice(src.indexOf('function buildConfirmationEmail'), src.indexOf('function createWaitlistHandler'));
+  assert.doesNotMatch(fn, /pilot|as soon as your seat is ready/i);
+  assert.match(fn, /\$29\/month flat on DeepSeek V4\.1 Flash 1214/);
+  assert.match(fn, /signup order when one opens/);
+});
+
 test('/pilot stays live as the Unlimited waitlist and matches the launched plan', () => {
   const vercel = JSON.parse(fs.readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
   assert.equal(vercel.redirects.some((r) => r.source === '/pilot' || r.source === '/pilot/'), false, '/pilot must not redirect');
