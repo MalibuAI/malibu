@@ -374,7 +374,8 @@ test('signed-out copy follows card subscriptions when they are on', async () => 
   assert.match(html, /Sign in to start the Unlimited Plan \(\$1 for 24 hours, then \$29 a month\)/);
   assert.match(html, /Dec 18, 2026, 10:00 UTC/);
   assert.match(html, /data-account/);
-  assert.match(html, /data-prepaid/);
+  // No keyless key on the Unlimited panel; sign-in is the only way.
+  assert.doesNotMatch(html, /data-prepaid|keyless/i);
   assert.doesNotMatch(html, /manual renewal|30d|Consumed/i);
 
   const general = renderSignedOutHtml('', undefined, { unlimitedCardHtml: mod.renderUnlimitedSignedOutCardHtml() });
@@ -440,7 +441,7 @@ test('with cardSubscriptionEnabled off, Plans & Billing renders exactly as befor
   // balance.js uses these functions, and every success path checks for teardown.
   const bal = read('console/views/balance.js');
   assert.match(bal, /const mode = unlimitedCardMode\(\{/);
-  assert.match(bal, /const signedOutOpts = unlimitedSignedOutOptions\(currentUnlimitedFeatures\(\), window\.location\.search\);/);
+  assert.match(bal, /const signedOutOpts = unlimitedSignedOutOptions\(currentUnlimitedFeatures\(\), window\.location\.search, \{ inAppBrowser \}\);/);
   const handler = bal.slice(bal.indexOf('function handleUnlimitedClick'), bal.indexOf('const onRootClick'));
   const thens = handler.match(/\.then\((async )?\(res\) => \{\n\s+if \(closed\) return;/g) || [];
   assert.equal(thens.length, 4, 'checkout, seats, cancel and portal success paths check closed');

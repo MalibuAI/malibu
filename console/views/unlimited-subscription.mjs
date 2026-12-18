@@ -248,6 +248,37 @@ export function isSafeStripePortalUrl(rawUrl) {
   }
 }
 
+// Account ids with no recoverable login: keyless prepaid accounts
+// (POST /v1/balance/account) and instant-signup email keys. Their only key
+// lives in one browser, so a lost key would strand a paid plan. Unlimited
+// checkout needs a GitHub, Google or wallet sign-in instead; the gateway
+// refuses these with unlimited_sign_in_required too. PAYG is unchanged.
+const NO_RECOVERABLE_LOGIN_PREFIXES = Object.freeze(['prepaid_', 'acct_inst_']);
+
+/** True when the account behind the current key cannot sign in again. */
+export function unlimitedNeedsSignIn(accountId) {
+  const id = String(accountId || '');
+  return NO_RECOVERABLE_LOGIN_PREFIXES.some((p) => id.startsWith(p));
+}
+
+// In-app browsers (Telegram, Instagram, Facebook, TikTok, LINE, WeChat, ...)
+// often keep their own storage and drop it, so a Console sign-in made there
+// can be lost after paying.
+const IN_APP_BROWSER_RE = /\b(Telegram|Instagram|FBAN|FBAV|FB_IAB|musical_ly|BytedanceWebview|TikTok|Line\/|MicroMessenger|Snapchat|LinkedInApp|Twitter for|GSA\/|Pinterest)/i;
+
+/** True when the user agent looks like an app's built-in browser. */
+export function isInAppBrowser(userAgent = '') {
+  return IN_APP_BROWSER_RE.test(String(userAgent || ''));
+}
+
+export const UNLIMITED_IN_APP_BROWSER_HINT = 'You are in an app\u2019s built-in browser, which can lose your sign-in. Open this page in Safari or Chrome before you pay.';
+
+export const UNLIMITED_CHECKOUT_SUCCESS_MESSAGE = 'Checkout complete. Your Unlimited Plan turns on once Stripe confirms the payment, usually within a few seconds; refresh this page if it has not appeared. Your API key is in Console \u2192 Keys, tied to the GitHub, Google or wallet sign-in you used, so you can sign in on any browser to get it.';
+
+function inAppHintHtml(show) {
+  return show ? `<p class="hint unl-warn" data-unl-inapp>${esc(UNLIMITED_IN_APP_BROWSER_HINT)}</p>` : '';
+}
+
 /** Message for a failed checkout / cancel / seats / portal call. */
 export function formatUnlimitedSubscriptionError(err, fallback) {
   const code = String(err?.body?.error?.code || err?.code || '').trim().toLowerCase();
@@ -270,6 +301,8 @@ export function formatUnlimitedSubscriptionError(err, fallback) {
       return `Choose between 1 and ${PRICING.maxSeats} seats.`;
     case 'stripe_account_frozen':
       return 'Card billing is paused on this account while a payment dispute is open.';
+    case 'unlimited_sign_in_required':
+      return 'Sign in with GitHub, Google, or a crypto wallet to subscribe. Keyless and instant-signup keys cannot buy the Unlimited Plan because a lost key cannot be recovered.';
     case 'plan_not_found':
       return 'No card subscription was found on this account. Refresh the page.';
     case 'billing_portal_unavailable':
@@ -299,7 +332,10 @@ function seatStepperHtml({ seats, min = 1, max = PRICING.maxSeats, disabled = fa
 
 /**
  * The buy card while the account has no card subscription.
- * state: { kind, seats, note, features, busy, highlighted, unavailableReason }
+ * state: { kind, seats, note, features, busy, highlighted, unavailableReason,
+ *          signInRequired, inAppBrowser }
+ * signInRequired (a key with no recoverable login) swaps every way to pay for
+ * a "Sign in to subscribe" button.
  */
 export function renderUnlimitedOfferHtml(state = {}) {
   const f = state.features || {};
@@ -324,7 +360,7 @@ export function renderUnlimitedOfferHtml(state = {}) {
   const altLinks = [];
   if (kind === 'trial') altLinks.push(`<button type="button" class="unl-link-btn" data-unl-kind="monthly">Skip the trial and start at ${money(PRICING.monthlyUsd)}/mo</button>`);
   if (kind !== 'trial' && f.trialEnabled && state.trialEligible !== false) altLinks.push(`<button type="button" class="unl-link-btn" data-unl-kind="trial">Try a day for ${money(PRICING.trialUsd)} first</button>`);
-  if (f.cryptoPayEnabled) altLinks.push(`<button type="button" class="unl-link-btn" data-pass-subscribe="${esc(UNLIMITED_PLAN.id)}">Pay ${money(PRICING.monthlyUsd)} for 30 days from Base USDC / Tron USDT balance (no auto-renew)</button>`);
+  if (f.cryptoPayEnabled && !state.signInRequired) altLinks.push(`<button type="button" class="unl-link-btn" data-pass-subscribe="${esc(UNLIMITED_PLAN.id)}">Pay ${money(PRICING.monthlyUsd)} for 30 days from Base USDC / Tron USDT balance (no auto-renew)</button>`);
 
   return `<div class="pass-unlimited-card unl-offer ${state.highlighted ? 'is-requested' : ''}" data-unl-offer>
       <div class="pass-unlimited-top">
@@ -346,12 +382,16 @@ export function renderUnlimitedOfferHtml(state = {}) {
         <p>${esc(d.cancel)}</p>
         ${state.note ? `<p class="unl-terms-note">${esc(state.note)}</p>` : ''}
       </div>
-      <div class="unl-offer-actions">
+      ${state.signInRequired ? `<div class="unl-offer-actions">
+        <button type="button" class="btn" data-account data-unl-signin>Sign in to subscribe</button>
+      </div>
+      <p class="hint" data-unl-signin-note>This key has no sign-in to recover it, so it cannot buy the Unlimited Plan. Sign in with GitHub, Google, or a crypto wallet; your plan choice carries through. The key keeps working for pay-as-you-go.</p>` : `<div class="unl-offer-actions">
         <button type="button" class="btn" data-unl-checkout="${esc(kind)}" ${state.busy || blocked ? 'disabled' : ''}>${esc(ctaLabel)}</button>
         <span class="unl-offer-secure">Secure checkout by Stripe</span>
-      </div>
+      </div>`}
       ${blocked ? `<p class="hint unl-warn">${esc(state.unavailableReason)}</p>` : ''}
-      ${altLinks.length ? `<div class="unl-alt">${altLinks.join('')}</div>` : ''}
+      ${inAppHintHtml(state.inAppBrowser)}
+      ${altLinks.length && !state.signInRequired ? `<div class="unl-alt">${altLinks.join('')}</div>` : ''}
     </div>`;
 }
 
@@ -448,6 +488,7 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
         ${seatsChanged && !seatLocked ? `<button type="button" class="btn sm" data-unl-seats-save>Change to ${pending} seat${pending === 1 ? '' : 's'}</button>` : ''}
         <p class="hint">${esc(seatHint)}</p>
       </div>
+      <p class="hint" data-unl-key-home>Your API key is in <a href="/console/keys/">Console \u2192 Keys</a>. Sign in with the same GitHub, Google, or wallet login on any browser to get it.</p>
       <div class="unl-sub-actions">
         <button type="button" class="btn ghost sm" data-unl-portal ${state.busy ? 'disabled' : ''}>Billing portal ↗</button>
         ${sub.cancelAtPeriodEnd ? '' : `<button type="button" class="btn ghost sm unl-cancel-btn" data-unl-cancel ${state.busy ? 'disabled' : ''}>Cancel plan</button>`}
@@ -460,7 +501,7 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
  * Signed-out panel for ?plan=unlimited while card subscriptions are on.
  * Replaces the 30-day "consumed fee, manual renewal" wording.
  */
-export function renderUnlimitedSignedOutPanelHtml({ kind = 'monthly', seats = 1, note = '', nowMs = Date.now() } = {}) {
+export function renderUnlimitedSignedOutPanelHtml({ kind = 'monthly', seats = 1, note = '', nowMs = Date.now(), inAppBrowser = false } = {}) {
   const k = kind === 'trial' || kind === 'annual' ? kind : 'monthly';
   const n = k === 'trial' ? 1 : clampSeats(seats);
   const d = buildRenewalDisclosure(k, n, nowMs);
@@ -471,8 +512,9 @@ export function renderUnlimitedSignedOutPanelHtml({ kind = 'monthly', seats = 1,
       : `${money(PRICING.monthlyUsd * n)} a month`;
   return `<div class="panel" style="margin-top:0;">
       <h2>Sign in to start the ${esc(UNLIMITED_FUNNEL_CONFIG.brand.planName)} (${esc(price)})</h2>
-      <p class="hint">Sign in with Google, GitHub, or a crypto wallet, or create a keyless paid key. Your plan choice carries through sign-in, and nothing is charged until you confirm in Stripe checkout.</p>
-      <div class="row"><button class="btn" type="button" data-account>Sign in</button><button class="btn ghost" type="button" data-prepaid>Create keyless paid key</button></div>
+      <p class="hint">Sign in with Google, GitHub, or a crypto wallet. Your plan choice carries through sign-in, and nothing is charged until you confirm in Stripe checkout. Your API key stays in Console \u2192 Keys, so you can sign in on any browser to get it.</p>
+      ${inAppHintHtml(inAppBrowser)}
+      <div class="row"><button class="btn" type="button" data-account>Sign in</button></div>
     </div>
     <div class="panel" style="margin-top:14px;">
       <div class="billing-col-head"><h2>What you get</h2><a href="/unlimited/" class="btn ghost sm">Plan details ↗</a></div>
@@ -519,14 +561,14 @@ export function unlimitedCardMode({ features = {}, sub = {}, legacyActive = fals
  * Options for renderSignedOutHtml. Empty while cardSubscriptionEnabled is
  * off, so the signed-out page renders exactly as it does today.
  */
-export function unlimitedSignedOutOptions(features = {}, search = '') {
+export function unlimitedSignedOutOptions(features = {}, search = '', { inAppBrowser = false } = {}) {
   if (!features.cardSubscriptionEnabled) return {};
   const params = parseUnlimitedFunnelParams(search);
   const intent = resolveUnlimitedCheckoutIntent(params, features, null);
   return {
     unlimitedCardHtml: renderUnlimitedSignedOutCardHtml(),
     ...(intent.kind === 'crypto' ? {} : {
-      unlimitedPanelHtml: renderUnlimitedSignedOutPanelHtml({ kind: intent.kind, seats: intent.seats, note: intent.note }),
+      unlimitedPanelHtml: renderUnlimitedSignedOutPanelHtml({ kind: intent.kind, seats: intent.seats, note: intent.note, inAppBrowser }),
     }),
   };
 }

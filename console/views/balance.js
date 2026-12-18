@@ -60,6 +60,9 @@ import {
   unlimitedAutoCheckoutDecision,
   unlimitedAutoCheckoutKind,
   renderUnlimitedOfferHtml,
+  UNLIMITED_CHECKOUT_SUCCESS_MESSAGE,
+  isInAppBrowser,
+  unlimitedNeedsSignIn,
   unlimitedCardMode,
   unlimitedSignedOutOptions,
   renderUnlimitedSubscriptionHtml,
@@ -197,8 +200,20 @@ async function signX402Payment(wallet, { accepts: [terms], resource }, wSession 
   return btoa(JSON.stringify({ x402Version: 2, resource, accepted: terms, payload: { signature, authorization } }));
 }
 
-export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
+// In-app browsers (Telegram, Instagram, ...) can drop the Console sign-in.
+// Telegram's own browser does not always name itself in the user agent, so
+// also look for the bridge object it injects.
+function detectInAppBrowser() {
+  try {
+    return isInAppBrowser(navigator.userAgent) || typeof window.TelegramWebviewProxy !== 'undefined';
+  } catch {
+    return false;
+  }
+}
+
+export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, navigate }) {
   const signedIn = authMode() === 'key';
+  const inAppBrowser = detectInAppBrowser();
   const urlPlanId = (() => {
     try {
       return parsePlanParam(window.location.search);
@@ -228,7 +243,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     if (urlPlanId) savePendingPlan(urlPlanId);
     // With card subscriptions on, signed-out copy describes the subscription
     // (renewal terms included) instead of the 30-day balance activation.
-    const signedOutOpts = unlimitedSignedOutOptions(currentUnlimitedFeatures(), window.location.search);
+    const signedOutOpts = unlimitedSignedOutOptions(currentUnlimitedFeatures(), window.location.search, { inAppBrowser });
     root.innerHTML = renderSignedOutHtml(urlPlanId || peekPendingPlan(), undefined, signedOutOpts);
     const onSignedOutClick = (e) => {
       if (e.target.closest('[data-account]')) openAccount?.();
@@ -1046,6 +1061,10 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       busy: unlState.busy,
       highlighted: requestedPlanId === 'unlimited' || unlParams.plan === 'unlimited',
       unavailableReason,
+      // A keyless or instant-signup key gets "Sign in to subscribe" instead
+      // of checkout; the gateway refuses it as well.
+      signInRequired: unlimitedNeedsSignIn(lastBalance?.account_id),
+      inAppBrowser,
     });
     if (requestedPlanId === 'unlimited' || unlParams.plan === 'unlimited') scrollUnlimitedIntoView('[data-unl-checkout]');
     maybeAutoStartUnlimitedCheckout(wrap, {
@@ -1907,6 +1926,12 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
 
   function handleUnlimitedClick(e) {
     if (!unlFeatures.cardSubscriptionEnabled) return false;
+    if (e.target.closest('[data-unl-signin]')) {
+      // Keep the plan choice through sign-in, as the signed-out panel does.
+      savePendingPlan('unlimited');
+      (openSignIn || openAccount)?.();
+      return true;
+    }
     const stepBtn = e.target.closest('[data-unl-seat-step]');
     if (stepBtn && !stepBtn.disabled) {
       const delta = Number(stepBtn.dataset.unlSeatStep) || 0;
@@ -2915,7 +2940,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
     } catch {}
     if (unlParams.checkout === 'success') {
-      sayPass('Checkout complete. Your Unlimited Plan turns on once Stripe confirms the payment, usually within a few seconds. If it has not appeared, refresh this page.');
+      sayPass(UNLIMITED_CHECKOUT_SUCCESS_MESSAGE);
       toast?.('Unlimited Plan checkout complete.');
       unlReturnTimers = [3000, 8000, 15000].map((ms) => setTimeout(() => {
         if (!closed) refreshAll().catch(() => {});
