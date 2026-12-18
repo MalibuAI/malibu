@@ -70,7 +70,7 @@ export const UNLIMITED_PLAN = Object.freeze({
   codingTokensPerDayRange: '200M to 400M',
   newSignups: true,
   excludedVariants: unlimitedExcludedVariants(),
-  summary: `Flat-rate $${UNLIMITED_SEAT_PRICE_USD}/month per seat subscription fee for ${UNLIMITED_MODEL.name} coding-agent calls across 2 concurrent slots per seat. No monthly token cap. Each rolling 24 hours runs at full speed up to 8M output-equivalent units (0.005x cached input, 0.25x uncached input, 1x output: roughly 200M to 400M coding tokens at a 95% to 97% cached agent mix); past that, requests keep running in a slower lane (400k units/hour, easing to 200k) until the rolling total drops back under 8M. Never billed extra for the covered model. Consumed on activation (does not stay as credits); card subscriptions renew automatically, balance purchases renew by hand; stackable with Starter to Max Malibu Plans.`,
+  summary: `Flat-rate $${UNLIMITED_SEAT_PRICE_USD}/month per seat subscription fee for ${UNLIMITED_MODEL.name} coding-agent calls across 2 concurrent slots per seat. No monthly token cap; very heavy days run in a slower lane instead of stopping. Never billed extra for the covered model. Consumed on activation (does not stay as credits); card subscriptions renew automatically, balance purchases renew by hand; stackable with Starter to Max Malibu Plans.`,
 });
 
 // The /pilot/ waitlist now points at the launched plan on /unlimited/.

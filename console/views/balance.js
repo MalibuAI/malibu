@@ -1101,7 +1101,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
               <strong>${esc(UNLIMITED_PLAN.name)}</strong>
               ${stateBadge}
             </div>
-            <p class="pass-unlimited-sub"><strong>No monthly token cap</strong> on <strong>${esc(unlimitedModelName(u.model))}</strong> across <strong>${esc(u.maxConcurrentSlots)} concurrent slots</strong>: ~${esc(UNLIMITED_PLAN.codingTokensPerDayRange)} coding tokens a day at full speed, then a slower lane. <a href="/plans/#unlimited" class="pass-unlimited-link">Full specs ↗</a></p>
+            <p class="pass-unlimited-sub"><strong>No monthly token cap</strong> on <strong>${esc(unlimitedModelName(u.model))}</strong> across <strong>${esc(u.maxConcurrentSlots)} concurrent slots</strong>: a slower lane on very heavy days, never an overage bill. <a href="/plans/#unlimited" class="pass-unlimited-link">Full specs ↗</a></p>
           </div>
           <div class="pass-unlimited-action">
             <div class="pass-unlimited-price">${esc(formatPlanPrice(u.priceUsd))}<span> / ${esc(u.durationDays)}d</span></div>
