@@ -93,14 +93,14 @@ Both models support OpenAI tool calls and structured output, which agent loops d
 
 Add funds in [Console -> Balance](https://malibu.tech/console/balance/) by card (Stripe Checkout), USDC on Base, or USDT on Tron (TRC-20). Prepaid balances do not expire and pay for every model in the catalog, including Claude, GPT, and Gemini.
 
-For steady coding agent use, pick a [Malibu Plan](https://malibu.tech/plans/): either a 100%-credits-kept plan (Starter Plan `$9` or Builder Plan `$19`, shown below; Pro Plan `$49` and Max Plan `$149` share Builder's Tier 2 rates) for discounted rates on covered DeepSeek and Qwen models, or the flat-rate **Unlimited Plan** (`$25 / 30 days`) for standard **DeepSeek V4.1 Flash** (`deepseek-v4.1-flash`, distinct from `deepseek-v4.1-flash-1214` on PAYG) across 2 concurrent agent slots with zero 5-hour or weekly caps (100M output-equivalent units per 30 days with a 15M rolling 24-hour pace cap: 0.025x cached input, 0.25x uncached input, 1x output, roughly 1.7B to 2.5B+ total coding tokens assuming 95% to 97% cached input, 2% uncached input, and 1% to 3% output, up to 4B cached; excess bills at standard PAYG).
+For steady coding agent use, pick a [Malibu Plan](https://malibu.tech/plans/): either a 100%-credits-kept plan (Starter Plan `$9` or Builder Plan `$19`, shown below; Pro Plan `$49` and Max Plan `$149` share Builder's Tier 2 rates) for discounted rates on covered DeepSeek and Qwen models. For one flat price, join the new [Unlimited pilot](https://malibu.tech/pilot/) (planned `$29/month` on `deepseek-v4.1-flash-1214` with no token cap, 50 seats); the `$25` Unlimited Plan is closed to new sign-ups.
 
 | Malibu Plan | Fresh deposit / 30d | `deepseek-v4.1-flash` per 1M (in / out) | `deepseek-v4.1-flash-uncensored` per 1M (in / out) |
 | --- | --- | --- | --- |
 | Starter Plan | $9 (kept as credits) | $0.016 / $0.110 | $0.135 / $0.510 |
 | Builder Plan | $19 (kept as credits) | $0.014 / $0.105 | $0.128 / $0.485 |
 
-Starter, Builder, Pro, and Max Plans commit a fresh deposit equal to the plan price, and 100% of that deposit stays in your balance as non-expiring universal credits. The `$25` Unlimited Plan fee is consumed on activation and renews manually within 7 days of expiry. Models outside a plan bill at the standard [rate card](https://api.malibu.tech/v1/rate-card) from your prepaid credits.
+Starter, Builder, Pro, and Max Plans commit a fresh deposit equal to the plan price, and 100% of that deposit stays in your balance as non-expiring universal credits. Models outside a plan bill at the standard [rate card](https://api.malibu.tech/v1/rate-card) from your prepaid credits.
 
 ## Privacy
 

@@ -298,19 +298,18 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
   const balanceHelpersJs = readFileSync(join(process.cwd(), 'console/views/balance-helpers.mjs'), 'utf8');
   const plansDataJs = readFileSync(join(process.cwd(), 'src/plans-data.mjs'), 'utf8');
 
+  // /plans no longer sells the $25 plan: #unlimited now promotes the pilot.
   assert.ok(html.includes('id="unlimited"'));
-  assert.ok(html.includes('href="/console/balance/?plan=unlimited"'));
-  assert.ok(html.includes('$25'));
-  assert.ok(html.includes('2 in-flight agent slots'));
-  assert.ok(html.includes('X-Wait-For-Slot: false'));
-  assert.ok(html.includes('standard streaming speed'));
-  assert.ok(html.includes('($0.042/$0.175 per 1M in / out)'));
+  assert.equal(html.includes('?plan=unlimited'), false);
+  assert.ok(html.includes('href="/pilot/"'));
+  assert.ok(html.includes('Closed to new sign-ups'));
+  assert.equal(/zero 5-hour or weekly lockouts/i.test(html), false);
   assert.ok(balanceJs.includes('renderUnlimitedSpecsGridHtml('));
   assert.ok(balanceHelpersJs.includes('unlimited-specs-grid'));
   assert.ok(renderUnlimitedSpecsGridHtml().includes('deepseek-v4.1-flash-1214'));
+  assert.ok(guide.includes('https://malibu.tech/pilot/'));
+  assert.ok(billingDoc.includes('closed to new sign-ups'));
   for (const [label, text] of [
-    ['plans/index.html', html],
-    ['docs/guides/freebuff-freemilk.mdx', guide],
     ['docs/network/metering-and-billing.mdx', billingDoc],
     ['console/views/balance-helpers.mjs', balanceHelpersJs],
     ['console/views/balance.js + balance-helpers.mjs', `${balanceJs}\n${balanceHelpersJs}`],
@@ -349,12 +348,12 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
   const vercel = JSON.parse(readFileSync(join(process.cwd(), 'vercel.json'), 'utf8'));
   assert.ok(
     vercel.redirects.some(
-      (r) => r.source === '/unlimited' && r.destination === '/plans/#unlimited' && r.permanent === false,
+      (r) => r.source === '/unlimited' && r.destination === '/pilot/' && r.permanent === false,
     ),
   );
   assert.ok(
     vercel.redirects.some(
-      (r) => r.source === '/unlimited/' && r.destination === '/plans/#unlimited' && r.permanent === false,
+      (r) => r.source === '/unlimited/' && r.destination === '/pilot/' && r.permanent === false,
     ),
   );
 

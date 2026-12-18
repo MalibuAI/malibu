@@ -156,8 +156,8 @@ test('Console surfaces Plans & Billing, derived rates, official discounts, and W
   assert.match(signedOutDefault, /-95% in \/ -91% out vs official/);
 
   const signedOutUnlimited = renderSignedOutHtml('unlimited');
-  assert.match(signedOutUnlimited, /What Unlimited Plan \(\$25 \/ 30d\) includes/);
-  assert.equal(signedOutUnlimited.includes('non-expiring universal credits'), false);
+  assert.match(signedOutUnlimited, /closed to new sign-ups/);
+  assert.match(signedOutUnlimited, /Claim a pilot seat/);
 
   const modelsJs = read('console/views/models.js');
   assert.match(modelsJs, /resolvePriceComparison/);

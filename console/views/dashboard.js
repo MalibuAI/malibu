@@ -241,7 +241,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
           <div class="what-you-get-card">
             <div class="lbl">Malibu Plans ($9 to $149)</div>
             <div class="val">100% kept</div>
-            <div class="hint">Deposits stay spendable forever as credits, or pick $25 flat-rate Unlimited Flash.</div>
+            <div class="hint">Deposits stay spendable forever as credits. Flat-rate Unlimited is moving to a <a href="/pilot/">50-seat pilot</a>.</div>
             <button type="button" class="linkish" data-go="balance">See Plans &amp; rates →</button>
           </div>
           <div class="what-you-get-card">

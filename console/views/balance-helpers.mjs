@@ -1,5 +1,5 @@
 // Pure helpers for Base USDC deposits, ABI encoding, and withdrawal calculations (#2709).
-import { UNLIMITED_PLAN, WHOLESALE_MODELS, WHOLESALE_TIERS } from '../../src/plans-data.mjs';
+import { UNLIMITED_PILOT, UNLIMITED_PLAN, WHOLESALE_MODELS, WHOLESALE_TIERS } from '../../src/plans-data.mjs';
 import { OFFICIAL_MODEL_BENCHMARKS, formatBenchmarkUsd } from '../../src/pricing-benchmarks.mjs';
 
 export const BASE_CHAIN_ID = 8453;
@@ -518,16 +518,28 @@ export function renderUnlimitedSpecsGridHtml({
     </dl>`;
 }
 
+// Card shown instead of the $25 Unlimited Plan to anyone without an active
+// subscription: that plan is closed to new sign-ups (see UNLIMITED_PILOT).
+export function renderUnlimitedPilotCardHtml({ style = '' } = {}) {
+  const p = UNLIMITED_PILOT;
+  return `<div class="pass-unlimited-card is-pilot"${style ? ` style="${escapeBalanceHtml(style)}"` : ''} data-unlimited-pilot>
+      <div class="pass-unlimited-top">
+        <div>
+          <div class="pass-unlimited-kicker">New Unlimited · ${escapeBalanceHtml(p.seats)}-seat pilot</div>
+          <div class="pass-unlimited-title-row"><strong>${escapeBalanceHtml(p.name)}</strong><span class="badge pro">Seats open</span></div>
+          <p class="pass-unlimited-sub">${escapeBalanceHtml(p.summary)} The $${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} Unlimited Plan is closed to new sign-ups.</p>
+        </div>
+        <div class="pass-unlimited-action">
+          <div class="pass-unlimited-price">$${escapeBalanceHtml(p.plannedPriceUsd)}<span> / month, planned</span></div>
+          <a class="btn sm" href="${escapeBalanceHtml(p.url)}">Claim a pilot seat</a>
+        </div>
+      </div>
+    </div>`;
+}
+
 export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIERS) {
   if (String(requestedPlanId || '').trim().toLowerCase() === 'unlimited') {
-    const exclHtml = formatUnlimitedExcludedVariantsHtml(UNLIMITED_PLAN.model);
-    const specsGrid = renderUnlimitedSpecsGridHtml();
-    const unlimitedPreview = `<div class="panel" style="margin-top:14px;">
-      <div class="billing-col-head"><h2>What Unlimited Plan ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d) includes</h2><a href="/plans/#unlimited" class="btn ghost sm">Full plan specs ↗</a></div>
-      <p class="hint" style="margin:0;">Consumed subscription fee for flat-rate ${escapeBalanceHtml(UNLIMITED_PLAN.modelName)} across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent slots, built for Claude Code, Codex, Cline, Cursor, OpenCode, and Pi.</p>
-      ${specsGrid}
-    </div>`;
-    return `<div class="panel" style="margin-top:0;"><h2>Sign in to activate ${escapeBalanceHtml(UNLIMITED_PLAN.name)} ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d)</h2><p class="hint">Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to pay the $${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} monthly subscription fee by Card, Base USDC, or Tron USDT for flat-rate ${escapeBalanceHtml(UNLIMITED_PLAN.modelName)} across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent coding-agent slots (~${escapeBalanceHtml(UNLIMITED_PLAN.codingTokensRange)} coding tokens; excludes ${exclHtml}). Consumed on activation, manual renewal, stackable with Starter to Max Malibu Plans.</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button><button class="btn ghost" type="button" data-prepaid>Create keyless paid key</button></div></div>${unlimitedPreview}`;
+    return `<div class="panel" style="margin-top:0;"><h2>The $${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} Unlimited Plan is closed to new sign-ups</h2><p class="hint">It is being replaced by the new Unlimited pilot. Claim one of ${escapeBalanceHtml(UNLIMITED_PILOT.seats)} seats, or pick a Malibu Plan below: 100% of the deposit stays spendable as credits.</p>${renderUnlimitedPilotCardHtml()}</div>${renderSignedOutHtml('', tiers)}`;
   }
   const tier = requestedPlanId ? (tiers || []).find((t) => t.id === requestedPlanId) : null;
   const heading = tier ? `Sign in to activate ${escapeBalanceHtml(tier.name)} ($${escapeBalanceHtml(tier.priceUsd)})` : 'Sign in to add funds (Card, Base USDC, Tron USDT) or manage plans';
@@ -541,20 +553,7 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
       <div class="pass-tier-rate">${escapeBalanceHtml(formatFlashTierSummary(t.rateTier))}</div>
       <div class="pass-tier-desc">$${escapeBalanceHtml(t.creditsUsd)} kept forever as credits</div>
     </div>`).join('');
-  const unlimitedCard = `<div class="pass-unlimited-card" style="margin-top:12px;">
-      <div class="pass-unlimited-top">
-        <div>
-          <div class="pass-unlimited-kicker">Flat-rate subscription fee · Consumed (not credits)</div>
-          <div class="pass-unlimited-title-row"><strong>${escapeBalanceHtml(UNLIMITED_PLAN.name)}</strong><span class="badge pro">Beta open · ${escapeBalanceHtml(UNLIMITED_PLAN.betaCap)} max</span></div>
-          <p class="pass-unlimited-sub"><strong>~${escapeBalanceHtml(UNLIMITED_PLAN.codingTokensRange)} coding tokens / ${UNLIMITED_PLAN.durationDays}d</strong> on <strong>${escapeBalanceHtml(UNLIMITED_PLAN.modelName)}</strong> across <strong>${UNLIMITED_PLAN.maxConcurrentSlots} concurrent slots</strong> with zero 5-hour or weekly lockouts. <a href="/plans/#unlimited" class="pass-unlimited-link">Full specs ↗</a></p>
-        </div>
-        <div class="pass-unlimited-action">
-          <div class="pass-unlimited-price">$${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)}<span> / ${UNLIMITED_PLAN.durationDays}d</span></div>
-          <button type="button" class="btn ghost sm" data-account>Sign in to activate</button>
-        </div>
-      </div>
-      ${renderUnlimitedSpecsGridHtml()}
-    </div>`;
+  const unlimitedCard = renderUnlimitedPilotCardHtml({ style: 'margin-top:12px;' });
   const plansPreview = `<div class="panel" style="margin-top:14px;">
     <div class="billing-col-head"><h2>What you get with Malibu Plans</h2><a href="/plans/" class="btn ghost sm">Compare rates ↗</a></div>
     <p class="hint" style="margin:0 0 10px;">Every Malibu Plan (Starter, Builder, Pro, Max) keeps 100% of your deposit as non-expiring universal credits spendable across all catalog models. Member rates (USD per 1M in/out) apply for 30 days on the 3 models below; Claude, GPT, Gemini, and <code>-tee</code> models use their published PAYG rates.</p>

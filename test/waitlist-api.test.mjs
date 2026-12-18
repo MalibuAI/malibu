@@ -687,7 +687,8 @@ test('pilot/index.html stays in parity with plans/index.html#unlimited and src/m
   for (const figure of ['$25 / 30 days', '15M / 24h &amp; 100M / 30d', '$0.042 / $0.175 per 1M', 'DeepSeek V4.1 Flash']) {
     assert.ok(pilotHTML.includes(figure), `pilot/index.html missing ${figure}`);
   }
-  for (const planFact of ['$25', '15M', '100M', '$0.042/$0.175 per 1M', 'DeepSeek V4.1 Flash']) {
+  // plans/index.html#unlimited now promotes the pilot with the same planned terms.
+  for (const planFact of ['$29', 'DeepSeek V4.1 Flash 1214', '00:00 UTC', '50 seats', 'href="/pilot/"']) {
     assert.ok(plansHTML.includes(planFact), `plans/index.html missing ${planFact}`);
   }
   assert.ok(pilotHTML.includes('DeepSeek V4.1 Flash 1214'));
