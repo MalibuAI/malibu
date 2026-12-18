@@ -92,6 +92,8 @@ body.has-news-banner .plans-hero { padding-top: 152px; }
 .plans-eq-val--accent { color: var(--ocean-night); }
 .plans-tier-card--featured .plans-eq-val--accent { color: #C63F2D; }
 .plans-eq-unit { font-size: 12px; font-weight: 500; color: #56707A; margin-left: 2px; }
+.plans-eq-val--range { font-size: 19px; white-space: normal; overflow-wrap: anywhere; }
+.plans-eq-sub { display: block; margin-top: 4px; font-size: 11.5px; font-weight: 500; color: #56707A; }
 .plans-boundless-anchor { margin: 10px 0 16px; font-size: 12px; font-weight: 500; color: #465F69; }
 
 .plans-card-cta {

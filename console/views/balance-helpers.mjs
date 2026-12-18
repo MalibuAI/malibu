@@ -423,6 +423,14 @@ function pctOff(base, next) {
   return Math.round(((base - next) / base) * 100);
 }
 
+// Plan card token line: cache-aware range first, zero-cache figure as the floor.
+export function formatTierTokensLine(tier) {
+  const uncached = String(tier?.headlineTokens ?? '');
+  const cached = String(tier?.headlineTokensCached ?? '');
+  if (!cached) return `${uncached} Flash tokens`;
+  return `${cached} Flash tokens with caching · ${uncached} without`;
+}
+
 export function formatFlashTierSummary(rateTier) {
   const flash = WHOLESALE_MODELS[0];
   const r = rateTier === 't1' ? flash.t1 : flash.t2;
@@ -529,7 +537,7 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
   const previewTiers = (tiers || []).map((t) => `<div class="pass-tier-card ${t.id === requestedPlanId ? 'is-requested' : ''}">
       <div class="pass-tier-head"><strong>${escapeBalanceHtml(t.shortName)}</strong><span class="badge ${t.badge === 'Most Popular' ? 'pro' : ''}">${escapeBalanceHtml(t.badge || t.headlineTokens)}</span></div>
       <div class="pass-tier-price">$${escapeBalanceHtml(t.priceUsd)}<span style="font-size:11px;color:rgba(250,251,255,0.55);font-weight:400;"> / 30d</span></div>
-      <div class="pass-tier-tokens">${escapeBalanceHtml(t.headlineTokens)} Flash tokens</div>
+      <div class="pass-tier-tokens">${escapeBalanceHtml(formatTierTokensLine(t))}</div>
       <div class="pass-tier-rate">${escapeBalanceHtml(formatFlashTierSummary(t.rateTier))}</div>
       <div class="pass-tier-desc">$${escapeBalanceHtml(t.creditsUsd)} kept forever as credits</div>
     </div>`).join('');

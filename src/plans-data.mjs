@@ -35,6 +35,7 @@ export const WHOLESALE_TIERS = Object.freeze([
     recommended: false,
     badge: 'Tier 1 Rates',
     headlineTokens: '354M',
+    headlineTokensCached: '1.50B to 2.34B',
     summary: 'Commit a fresh $9 Base USDC deposit to unlock Tier 1 member rates for 30 days on the 3 covered models. 100% remains spendable as non-expiring universal credits across all Malibu models.',
     highlights: [
       '$9 non-expiring universal credits across all Malibu models',
@@ -54,6 +55,7 @@ export const WHOLESALE_TIERS = Object.freeze([
     recommended: true,
     badge: 'Most Popular',
     headlineTokens: '823M',
+    headlineTokensCached: '3.27B to 5.06B',
     summary: 'Commit a fresh $19 Base USDC deposit to unlock Tier 2 member rates for 30 days on the 3 covered models. 100% remains spendable as non-expiring universal credits across all Malibu models.',
     highlights: [
       '$19 non-expiring universal credits across all Malibu models',
@@ -73,11 +75,12 @@ export const WHOLESALE_TIERS = Object.freeze([
     recommended: false,
     badge: 'High Volume',
     headlineTokens: '2.12B',
+    headlineTokensCached: '8.44B to 13.0B',
     summary: 'Commit a fresh $49 Base USDC deposit to unlock Tier 2 member rates for 30 days on the 3 covered models. 100% remains spendable as non-expiring universal credits across all Malibu models.',
     highlights: [
       'All Builder Tier 2 rates',
       '$49 non-expiring universal credits (2.6x Builder)',
-      '2.12B Flash tokens · zero mid-month top-ups',
+      '8.44B to 13.0B Flash tokens at agent cache rates (2.12B uncached) · zero mid-month top-ups',
     ],
   },
   {
@@ -91,10 +94,11 @@ export const WHOLESALE_TIERS = Object.freeze([
     recommended: false,
     badge: 'High Volume',
     headlineTokens: '6.45B',
+    headlineTokensCached: '25.7B to 39.7B',
     summary: 'Commit a fresh $149 Base USDC deposit to unlock Tier 2 member rates for 30 days on the 3 covered models. 100% remains spendable as non-expiring universal credits.',
     highlights: [
       '$149 non-expiring universal credits (7.8x Builder)',
-      '6.45B Flash tokens · single Base USDC tx for 24/7 swarms',
+      '25.7B to 39.7B Flash tokens at agent cache rates (6.45B uncached) · single Base USDC tx for 24/7 swarms',
     ],
   },
 ]);
@@ -116,6 +120,25 @@ export const WORKLOAD_PRESETS = Object.freeze({
     completionPct: 0.25,
     mixText: '75% prompt input / 25% completion output (3:1 standard)',
   },
+  agent: {
+    id: 'agent',
+    label: 'Coding Agent (cached)',
+    shortLabel: 'Agent (95% cached)',
+    promptPct: 0.97,
+    completionPct: 0.03,
+    cachedPct: 0.95,
+    mixText: '95% cached input / 2% uncached input / 3% output (coding agent with conversation caching)',
+  },
+});
+
+// Coding-agent cache mixes behind the cache-aware plan headlines. Same
+// assumptions as UNLIMITED_PLAN.codingTokensRange: 95% to 97% cached input,
+// 2% uncached input, 1% to 3% output. Cached input bills at the lower of the
+// model's cached rate and the member input rate (malibu-core
+// applyWholesaleRateOverride / effectiveRoutedCacheRate).
+export const AGENT_CACHE_MIXES = Object.freeze({
+  low: Object.freeze({ promptPct: 0.97, completionPct: 0.03, cachedPct: 0.95 }),
+  high: Object.freeze({ promptPct: 0.99, completionPct: 0.01, cachedPct: 0.97 }),
 });
 
 export const WHOLESALE_MODELS = Object.freeze([
@@ -123,9 +146,9 @@ export const WHOLESALE_MODELS = Object.freeze([
     id: 'deepseek-v4.1-flash',
     name: 'DeepSeek V4.1 Flash',
     apiId: 'deepseek-v4.1-flash',
-    payg: { in: 0.042, out: 0.175 },
-    t1: { in: 0.016, out: 0.110 },
-    t2: { in: 0.014, out: 0.105 },
+    payg: { in: 0.042, out: 0.175, cached: 0.0025 },
+    t1: { in: 0.016, out: 0.110, cached: 0.0025 },
+    t2: { in: 0.014, out: 0.105, cached: 0.0025 },
     boundless: { in: 0.240, out: 0.960 },
     boundlessNote: 'Published $0.24/$0.96 PAYG',
   },
@@ -133,9 +156,9 @@ export const WHOLESALE_MODELS = Object.freeze([
     id: 'deepseek-v4.1-flash-uncensored',
     name: 'DeepSeek V4.1 Uncensored',
     apiId: 'deepseek-v4.1-flash-uncensored',
-    payg: { in: 0.150, out: 0.550 },
-    t1: { in: 0.135, out: 0.510 },
-    t2: { in: 0.128, out: 0.485 },
+    payg: { in: 0.150, out: 0.550, cached: 0.030 },
+    t1: { in: 0.135, out: 0.510, cached: 0.030 },
+    t2: { in: 0.128, out: 0.485, cached: 0.030 },
     boundless: { in: 0.240, out: 0.960 },
     boundlessNote: 'Application-only offer $0.24/$0.96 PAYG',
     openMarket: false,
@@ -144,9 +167,9 @@ export const WHOLESALE_MODELS = Object.freeze([
     id: 'qwen4-35b-uncensored',
     name: 'Qwen4-35B Uncensored',
     apiId: 'qwen-4-35b-uncensored',
-    payg: { in: 0.120, out: 0.720 },
-    t1: { in: 0.095, out: 0.450 },
-    t2: { in: 0.082, out: 0.280 },
+    payg: { in: 0.120, out: 0.720, cached: 0.030 },
+    t1: { in: 0.095, out: 0.450, cached: 0.030 },
+    t2: { in: 0.082, out: 0.280, cached: 0.030 },
     boundless: { in: 0.072, out: 0.432 },
     boundlessNote: 'Application-only offer $0.072/$0.432 PAYG',
     openMarket: false,
@@ -166,15 +189,45 @@ export function getWorkloadById(workloadId) {
 }
 
 /**
- * Computes blended USD cost per 1M tokens for a given prompt/completion rate object and workload mix.
- * @param {{ in: number, out: number }} rates
- * @param {{ promptPct: number, completionPct: number }} workload
+ * Computes blended USD cost per 1M tokens for a given rate object and workload mix.
+ * `workload.cachedPct` (part of promptPct) bills at `rates.cached`, capped at the
+ * uncached input rate. Returns NaN when the mix has cached input but the rate
+ * object publishes no cached rate (no like-for-like comparison possible).
+ * @param {{ in: number, out: number, cached?: number }} rates
+ * @param {{ promptPct: number, completionPct: number, cachedPct?: number }} workload
  * @returns {number}
  */
 export function blendedRatePerMillion(rates, workload) {
   const prompt = Number(rates?.in ?? 0);
   const completion = Number(rates?.out ?? 0);
-  return workload.promptPct * prompt + workload.completionPct * completion;
+  const cachedPct = Number(workload.cachedPct ?? 0);
+  if (cachedPct <= 0) {
+    return workload.promptPct * prompt + workload.completionPct * completion;
+  }
+  const cachedRate = Number(rates?.cached);
+  if (!Number.isFinite(cachedRate) || cachedRate <= 0) return Number.NaN;
+  const effectiveCached = Math.min(cachedRate, prompt);
+  return cachedPct * effectiveCached
+    + (workload.promptPct - cachedPct) * prompt
+    + workload.completionPct * completion;
+}
+
+function tokensForBudget(budgetUsd, blendedPerM) {
+  return Number.isFinite(blendedPerM) && blendedPerM > 0 ? (budgetUsd / blendedPerM) * 1_000_000 : 0;
+}
+
+/**
+ * Tokens a plan's credits buy at member rates across AGENT_CACHE_MIXES.
+ * @returns {{ low: number, high: number }}
+ */
+export function computeCachedTokenRange(tierId, modelId = 'deepseek-v4.1-flash') {
+  const tier = getTierById(tierId);
+  const model = getModelById(modelId);
+  const rates = tier.rateTier === 't1' ? model.t1 : model.t2;
+  return {
+    low: tokensForBudget(tier.creditsUsd, blendedRatePerMillion(rates, AGENT_CACHE_MIXES.low)),
+    high: tokensForBudget(tier.creditsUsd, blendedRatePerMillion(rates, AGENT_CACHE_MIXES.high)),
+  };
 }
 
 /**
@@ -195,15 +248,16 @@ export function computeTokenPower({
   const paygBlendedPerM = blendedRatePerMillion(model.payg, workload);
 
   const budgetUsd = tier.creditsUsd;
-  const malibuTokens = malibuBlendedPerM > 0 ? (budgetUsd / malibuBlendedPerM) * 1_000_000 : 0;
-  const boundlessTokens = boundlessBlendedPerM > 0 ? (budgetUsd / boundlessBlendedPerM) * 1_000_000 : 0;
-  const paygTokens = paygBlendedPerM > 0 ? (budgetUsd / paygBlendedPerM) * 1_000_000 : 0;
+  const malibuTokens = tokensForBudget(budgetUsd, malibuBlendedPerM);
+  const boundlessTokens = tokensForBudget(budgetUsd, boundlessBlendedPerM);
+  const paygTokens = tokensForBudget(budgetUsd, paygBlendedPerM);
 
-  const multiplier = boundlessTokens > 0 ? malibuTokens / boundlessTokens : 0;
-  const savingsPct = boundlessBlendedPerM > 0
+  const hasBoundless = boundlessTokens > 0;
+  const multiplier = hasBoundless ? malibuTokens / boundlessTokens : 0;
+  const savingsPct = hasBoundless
     ? ((boundlessBlendedPerM - malibuBlendedPerM) / boundlessBlendedPerM) * 100
     : 0;
-  const boundlessEquivUsd = boundlessBlendedPerM > 0
+  const boundlessEquivUsd = hasBoundless
     ? (malibuTokens / 1_000_000) * boundlessBlendedPerM
     : 0;
 

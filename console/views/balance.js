@@ -59,6 +59,7 @@ import {
   encodeErc20TransferCalldata,
   formatBaseDepositHint,
   formatFlashTierSummary,
+  formatTierTokensLine,
   formatPlanPrice,
   formatPlanSubscribeError,
   formatStripeError,
@@ -914,7 +915,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
             <span class="badge ${highlightBadge ? 'pro' : ''}">${esc(badgeLabel)}</span>
           </div>
           <div class="pass-tier-price">$${tier.priceUsd}<span style="font-size:11px;color:rgba(250,251,255,0.55);font-weight:400;"> / 30d</span></div>
-          <div class="pass-tier-tokens">${esc(tier.headlineTokens)} Flash tokens</div>
+          <div class="pass-tier-tokens">${esc(formatTierTokensLine(tier))}</div>
           <div class="pass-tier-rate">${esc(flashSummary)}</div>
           <div class="pass-tier-desc">$${tier.creditsUsd} non-expiring universal credits · ${esc(tier.rateTierLabel)}</div>
           <button type="button" class="btn ${current || lowerTier ? 'ghost' : ''} sm" data-pass-subscribe="${esc(tier.id)}" ${disabled ? 'disabled' : ''}>${esc(ctaLabel)}</button>
