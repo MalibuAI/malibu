@@ -58,6 +58,7 @@ import {
   parseUnlimitedFunnelParams,
   parseUnlimitedSubscription,
   unlimitedAutoCheckoutDecision,
+  unlimitedAutoCheckoutKind,
   renderUnlimitedOfferHtml,
   unlimitedCardMode,
   unlimitedSignedOutOptions,
@@ -238,6 +239,29 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     return () => {
       root.removeEventListener('click', onSignedOutClick);
     };
+  }
+
+  // go=checkout from /unlimited/: cover the Console with a plain "opening
+  // checkout" screen so the buyer goes from the button to Stripe without
+  // seeing the billing page load and scroll. Removed if checkout is not
+  // started (used trial, sold out, error) or after a timeout.
+  const autoCheckoutOverlay = (() => {
+    const asked = unlimitedAutoCheckoutKind(parseUnlimitedFunnelParams(window.location.search));
+    if (!asked) return null;
+    const node = document.createElement('div');
+    node.className = 'unl-autocheckout';
+    node.setAttribute('role', 'status');
+    node.setAttribute('aria-live', 'polite');
+    node.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0b1220;color:#fafbff;font:500 16px/1.5 system-ui,-apple-system,sans-serif;text-align:center;padding:24px;';
+    node.innerHTML = `<div style="width:28px;height:28px;border-radius:50%;border:3px solid rgba(250,251,255,0.2);border-top-color:#ff7a59;animation:unl-spin .8s linear infinite"></div><div>Opening secure checkout…</div><div style="font-size:13px;color:rgba(250,251,255,0.6)">${asked === 'trial' ? '$1 for 24 hours, then $29 a month' : asked === 'annual' ? '$290 a year' : '$29 a month'} · Stripe</div><style>@keyframes unl-spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.unl-autocheckout [style*=unl-spin]{animation:none}}</style>`;
+    document.body.appendChild(node);
+    return node;
+  })();
+  let autoCheckoutOverlayTimer = autoCheckoutOverlay ? setTimeout(() => removeAutoCheckoutOverlay(), 15000) : 0;
+  function removeAutoCheckoutOverlay() {
+    if (autoCheckoutOverlayTimer) clearTimeout(autoCheckoutOverlayTimer);
+    autoCheckoutOverlayTimer = 0;
+    autoCheckoutOverlay?.remove();
   }
 
   root.innerHTML = `
@@ -1048,15 +1072,15 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       url.searchParams.delete('go');
       window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
     } catch { /* address bar update is best effort */ }
-    if (decision === 'skip') return;
+    if (decision === 'skip') { removeAutoCheckoutOverlay(); return; }
     const btn = wrap.querySelector(`[data-unl-checkout="${decision}"]`);
-    if (!btn || btn.disabled) return;
+    if (!btn || btn.disabled) { removeAutoCheckoutOverlay(); return; }
     btn.click();
   }
 
 
   function scrollUnlimitedIntoView(focusSelector) {
-    if (unlState.scrolled) return;
+    if (unlState.scrolled || (autoCheckoutOverlay && autoCheckoutOverlay.isConnected)) return;
     unlState.scrolled = true;
     const wrap = el('unlimited-wrap');
     wrap?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
@@ -1933,6 +1957,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
           // Same rule as seats: after a network error or 5xx the session may
           // exist, so a retry reuses the key and the server deduplicates it.
           if (err?.status && err.status < 500) unlState.checkoutKey = '';
+          removeAutoCheckoutOverlay();
           sayPass(formatUnlimitedSubscriptionError(err, 'Could not start checkout.'), true);
           setUnlimitedBusy(false);
         });
@@ -2914,6 +2939,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
 
   return () => {
     closed = true;
+    removeAutoCheckoutOverlay();
     window.removeEventListener('pageshow', onPageShow);
     root.removeEventListener('click', onRootClick);
     clearStripePollTimers();

@@ -518,7 +518,7 @@ test('a page restored from the back-forward cache after checkout is not left bus
   const balance = read('console/views/balance.js');
   assert.match(balance, /const onPageShow = \(e\) => \{\s*if \(!e\.persisted \|\| closed\) return;\s*if \(unlState\.busy\) setUnlimitedBusy\(false\);/);
   assert.match(balance, /window\.addEventListener\('pageshow', onPageShow\);/);
-  assert.match(balance, /closed = true;\s*window\.removeEventListener\('pageshow', onPageShow\);/);
+  assert.match(balance, /closed = true;\s*removeAutoCheckoutOverlay\(\);\s*window\.removeEventListener\('pageshow', onPageShow\);/);
 });
 
 test('pay-from-balance keeps the deposit-then-confirm flow when card checkout is on', () => {
@@ -641,4 +641,14 @@ test('/unlimited/ static checkout hrefs carry go=checkout like the runtime hrefs
   const hrefs = [...html.matchAll(/href="(\/console\/balance\/\?plan=unlimited&amp;(?:mode=trial|billing=(?:monthly|annual))[^"]*)"/g)].map((m) => m[1]);
   assert.ok(hrefs.length >= 6, String(hrefs.length));
   for (const h of hrefs) assert.match(h, /&amp;go=checkout$/, h);
+});
+
+test('go=checkout covers the Console with an opening-checkout screen until Stripe or a decision', () => {
+  const balance = readFileSync(new URL('../console/views/balance.js', import.meta.url), 'utf8');
+  assert.match(balance, /const autoCheckoutOverlay = \(\(\) => \{\n\s*const asked = unlimitedAutoCheckoutKind\(parseUnlimitedFunnelParams\(window\.location\.search\)\);/);
+  assert.ok(balance.indexOf('const autoCheckoutOverlay') < balance.indexOf('<div class="balance-strip" data-balance-strip>'));
+  assert.match(balance, /if \(decision === 'skip'\) \{ removeAutoCheckoutOverlay\(\); return; \}/);
+  assert.match(balance, /removeAutoCheckoutOverlay\(\);\n\s*sayPass\(formatUnlimitedSubscriptionError\(err, 'Could not start checkout\.'\), true\);/);
+  assert.match(balance, /if \(unlState\.scrolled \|\| \(autoCheckoutOverlay && autoCheckoutOverlay\.isConnected\)\) return;/);
+  assert.match(balance, /closed = true;\n\s*removeAutoCheckoutOverlay\(\);/);
 });
