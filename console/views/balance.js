@@ -57,7 +57,7 @@ import {
   isSafeStripePortalUrl,
   parseUnlimitedFunnelParams,
   parseUnlimitedSubscription,
-  unlimitedAutoCheckoutKind,
+  unlimitedAutoCheckoutDecision,
   renderUnlimitedOfferHtml,
   unlimitedCardMode,
   unlimitedSignedOutOptions,
@@ -1023,7 +1023,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       unavailableReason,
     });
     if (requestedPlanId === 'unlimited' || unlParams.plan === 'unlimited') scrollUnlimitedIntoView('[data-unl-checkout]');
-    maybeAutoStartUnlimitedCheckout(wrap, intent.kind, unavailableReason);
+    maybeAutoStartUnlimitedCheckout(wrap, {
+      planData, sub, intentKind: intent.kind, catalogKnown: u.hasCatalog, blocked: Boolean(unavailableReason),
+    });
     return true;
   }
 
@@ -1031,8 +1033,12 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
   // plan the buyer clicked, once, without another click. Only when the offer
   // is exactly what they asked for: a used trial or any blocker leaves the
   // offer card on screen so nothing unexpected is started.
-  function maybeAutoStartUnlimitedCheckout(wrap, intentKind, unavailableReason) {
-    if (unlParams.go !== 'checkout' || unlState.autoCheckoutTried || unlState.kind) return;
+  function maybeAutoStartUnlimitedCheckout(wrap, { planData, sub, intentKind, catalogKnown, blocked }) {
+    if (unlState.autoCheckoutTried) return;
+    const decision = unlimitedAutoCheckoutDecision({
+      params: unlParams, planData, sub, intentKind, catalogKnown, blocked, chosenKind: unlState.kind,
+    });
+    if (decision === 'none' || decision === 'wait') return;
     unlState.autoCheckoutTried = true;
     // Drop go=checkout from the address bar so Back from Stripe lands on the
     // offer card instead of opening checkout again.
@@ -1041,12 +1047,12 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       url.searchParams.delete('go');
       window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
     } catch { /* address bar update is best effort */ }
-    const asked = unlimitedAutoCheckoutKind(unlParams);
-    if (!asked || unavailableReason || intentKind !== asked) return;
-    const btn = wrap.querySelector(`[data-unl-checkout="${asked}"]`);
+    if (decision === 'skip') return;
+    const btn = wrap.querySelector(`[data-unl-checkout="${decision}"]`);
     if (!btn || btn.disabled) return;
     btn.click();
   }
+
 
   function scrollUnlimitedIntoView(focusSelector) {
     if (unlState.scrolled) return;
