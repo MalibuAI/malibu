@@ -343,3 +343,40 @@ test('trust and verify pages both omit section-grain for strict img-src CSP and 
   assert.equal(shouldLoadKbf('deepseek-v4.1-flash-uncensored'), true);
   assert.equal(shouldLoadKbf({ id: 'glm-5.3-flash-uncensored', mediaStudio: false }), true);
 });
+
+test('vercel.json 301s legacy root docs paths to /docs/* (GSC 404 cleanup)', async () => {
+  const { existsSync, readdirSync } = await import('node:fs');
+  const vercel = JSON.parse(readFileSync(join(ROOT, 'vercel.json'), 'utf8'));
+  const find = (src) => vercel.redirects.find((r) => r.source === src);
+
+  for (const section of ['getting-started', 'guides', 'agentic', 'cli', 'integrations', 'operations']) {
+    const rule = find(`/${section}/:path+`);
+    assert.ok(rule, `Missing legacy redirect for /${section}/*`);
+    assert.equal(rule.destination, `/docs/${section}/:path+`);
+    assert.equal(rule.permanent, true);
+    assert.ok(existsSync(join(ROOT, 'docs', section)), `docs/${section} must exist`);
+    assert.equal(existsSync(join(ROOT, section)), false, `/${section} must not be a site route`);
+  }
+
+  // /api and /network are live site routes, so only named docs pages redirect.
+  for (const section of ['api', 'network']) {
+    const rule = vercel.redirects.find((r) => r.source.startsWith(`/${section}/:page(`));
+    assert.ok(rule, `Missing legacy redirect for /${section}/<docs page>`);
+    assert.equal(rule.destination, `/docs/${section}/:page`);
+    const pages = rule.source.slice(`/${section}/:page(`.length, -1).split('|');
+    for (const page of pages) {
+      assert.ok(existsSync(join(ROOT, 'docs', section, `${page}.mdx`)), `docs/${section}/${page}.mdx must exist`);
+    }
+    if (section === 'api') {
+      const functions = readdirSync(join(ROOT, 'api')).map((f) => f.replace(/\.(m?js|ts)$/, ''));
+      for (const page of pages) assert.equal(functions.includes(page), false, `/api/${page} is a serverless function`);
+    }
+  }
+
+  const top = find('/:page(status|changelog|litepaper|roadmap)');
+  assert.equal(top?.destination, '/docs/:page');
+  for (const page of ['status', 'changelog', 'litepaper', 'roadmap']) {
+    assert.ok(existsSync(join(ROOT, 'docs', `${page}.mdx`)), `docs/${page}.mdx must exist`);
+  }
+  assert.equal(find('/index')?.destination, '/');
+});
