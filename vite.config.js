@@ -228,6 +228,7 @@ export default defineConfig({
         consoleTeam: resolve(__dirname, 'console/team/index.html'),
         consoleFlop: resolve(__dirname, 'console/flop/index.html'),
         consoleEarn: resolve(__dirname, 'console/earn/index.html'),
+        consoleConnect: resolve(__dirname, 'console/connect/index.html'),
         consoleAuthCallback: resolve(__dirname, 'console/auth/callback.html'),
         host: resolve(__dirname, 'host/index.html'),
         hostTroubleshoot: resolve(__dirname, 'host/troubleshoot/index.html'),

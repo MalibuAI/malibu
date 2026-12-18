@@ -12,6 +12,7 @@ import * as flop from './views/flop.js';
 import * as earn from './views/earn.js';
 import * as images from './views/images.js';
 import * as videos from './views/videos.js';
+import * as connect from './views/connect.js';
 import { GROUPS, groupOf, railTarget } from './workspace-groups.mjs';
 
 const VIEWS = {
@@ -30,6 +31,7 @@ const VIEWS = {
   team,
   flop,
   earn,
+  connect,
 };
 
 export function esc(s) {

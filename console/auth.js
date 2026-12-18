@@ -13,6 +13,10 @@ const RETURN_VIEW = 'malibu.signin.view';
 const RETURN_QUERY = 'malibu.signin.query';
 const PENDING_PLAN = 'malibu.pending.plan';
 const PRESERVED_RETURN_PARAMS = ['view', 'plan', 'topup', 'model', 'mode', 'q', 'thread', 'demo', 'embed'];
+// A device sign-in code (?code=XXXX-XXXX on /console/connect) survives
+// sign-in only on the connect view and only in the device-code alphabet, so
+// an OAuth authorization code (also ?code=, with digits) is never carried.
+const DEVICE_CODE_RE = /^[BCDFGHJKLMNPQRSTVWXZ]{4}-?[BCDFGHJKLMNPQRSTVWXZ]{4}$/;
 const VALID_PLAN_IDS = new Set(['starter', 'builder', 'pro', 'max', 'unlimited']);
 
 export function normalizePlanId(raw) {
@@ -34,6 +38,10 @@ export function extractPreservedReturnQuery(search = '') {
           out.set(key, val);
         }
       }
+    }
+    const deviceCode = String(incoming.get('code') || '').toUpperCase();
+    if (incoming.get('view') === 'connect' && DEVICE_CODE_RE.test(deviceCode)) {
+      out.set('code', deviceCode);
     }
     return out.toString();
   } catch {

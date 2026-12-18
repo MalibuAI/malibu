@@ -599,6 +599,43 @@ export async function revokeApiKey(keyId) {
   return j;
 }
 
+// Device sign-in (SPEC-006 §6.6a). These go straight from the browser to the
+// gateway, never through the /api/mp proxy: the gateway counts wrong codes
+// per client address, and through the proxy every buyer would share one.
+export const DEVICE_AUTH_ORIGIN = 'https://api.malibu.tech';
+
+async function deviceAuthCall(path, body, fallback) {
+  const r = await fetch(`${DEVICE_AUTH_ORIGIN}/v1/auth/device/${path}`, {
+    method: 'POST',
+    mode: 'cors',
+    credentials: 'omit',
+    cache: 'no-store',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify(body),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) {
+    const err = new Error(j?.error?.message || fallback);
+    err.status = r.status;
+    err.body = j;
+    err.code = gatewayErrorCode(j);
+    err.retryAfter = Number(r.headers.get('Retry-After')) || 0;
+    throw err;
+  }
+  return j;
+}
+
+// lookupDeviceAuthorization returns {user_code, client_name, requested_at,
+// requested_from_network, expires_in} for a pending code.
+export function lookupDeviceAuthorization(userCode) {
+  return deviceAuthCall('lookup', { user_code: userCode }, 'Could not look up this code.');
+}
+
+// decideDeviceAuthorization approves or denies a pending code.
+export function decideDeviceAuthorization(userCode, decision) {
+  return deviceAuthCall('approve', { user_code: userCode, decision }, 'Could not record your decision.');
+}
+
 // listApiKeys returns GET /v1/keys: the account's keys with budget and spend
 // (SPEC-052-R006). A gateway without the route answers 404.
 export async function listApiKeys() {
