@@ -23,8 +23,8 @@ function applyFeatureFlags(features) {
     const text = flagCopy(node.dataset.copy, features);
     if (text !== null) node.textContent = text;
   });
-  // The static HTML names the model sold today; switch to 1214 (and say
-  // "live") only once model1214Live is on.
+  // The static HTML names the model sold today (1214 since launch); the flag
+  // still drives it so a rollback only needs plans-data.mjs.
   const model = unlimitedStandardModel(features);
   document.querySelectorAll('[data-model-name]').forEach((node) => { node.textContent = model.name; });
   document.querySelectorAll('[data-model-id]').forEach((node) => { node.textContent = model.id; });
@@ -148,7 +148,7 @@ function initCalculator() {
   const outPrice = document.getElementById('unl-calc-price');
   const outUnits = document.getElementById('unl-calc-units');
 
-  const { monthlyUsd, concurrentStreamsPerSeat, fairUseUnitsPerPeriod } = UNLIMITED_FUNNEL_CONFIG.pricing;
+  const { monthlyUsd, concurrentStreamsPerSeat, fairUseUnitsPerDay } = UNLIMITED_FUNNEL_CONFIG.pricing;
 
   const update = () => {
     const seats = Number(slider.value) || 1;
@@ -159,7 +159,7 @@ function initCalculator() {
     if (outStreams) outStreams.textContent = String(streams);
     if (outStreamsLabel) outStreamsLabel.textContent = `concurrent streams (${PRICE.concurrentStreamsPerSeat} per $${PRICE.monthlyUsd} seat)`;
     if (outPrice) outPrice.textContent = `$${flatCost}`;
-    if (outUnits) outUnits.textContent = `${Math.round((seats * fairUseUnitsPerPeriod) / 1_000_000)}M`;
+    if (outUnits) outUnits.textContent = `${Math.round((seats * fairUseUnitsPerDay) / 1_000_000)}M`;
   };
 
   slider.addEventListener('input', update);

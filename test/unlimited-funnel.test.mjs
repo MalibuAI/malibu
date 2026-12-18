@@ -16,8 +16,8 @@ const ROOT = process.cwd();
 
 test('UNLIMITED_FUNNEL_CONFIG exposes typed pricing, feature flags, and backend adapter hooks', () => {
   assert.equal(UNLIMITED_FUNNEL_CONFIG.pricing.trialUsd, 1);
-  assert.equal(UNLIMITED_FUNNEL_CONFIG.pricing.monthlyUsd, 25);
-  assert.equal(UNLIMITED_FUNNEL_CONFIG.pricing.annualUsd, 250);
+  assert.equal(UNLIMITED_FUNNEL_CONFIG.pricing.monthlyUsd, 29);
+  assert.equal(UNLIMITED_FUNNEL_CONFIG.pricing.annualUsd, 290);
   assert.equal(UNLIMITED_FUNNEL_CONFIG.pricing.concurrentStreamsPerSeat, 2);
   assert.equal(UNLIMITED_FUNNEL_CONFIG.pricing.freeSearchPerDay, 50);
   assert.equal(UNLIMITED_FUNNEL_CONFIG.endpoints.mcpAccount, 'https://api.malibu.tech/mcp/account');
@@ -70,7 +70,9 @@ test('buildAgentSetupPrompt generates copy-safe prompts for all 8 tools and 3 pr
       assert.ok(prompt.includes('$MALIBU_API_KEY'), `${tool.id}/${proto.id} missing $MALIBU_API_KEY`);
       assert.ok(prompt.includes('~/.config/malibu/api_key'), `${tool.id}/${proto.id} missing key file hygiene`);
       assert.ok(prompt.includes('deepseek-v4.1-flash'), `${tool.id}/${proto.id} missing standard model`);
-      assert.ok(!prompt.includes('deepseek-v4.1-flash-1214'), `${tool.id}/${proto.id} names 1214 before model1214Live`);
+      assert.ok(prompt.includes('deepseek-v4.1-flash-1214'), `${tool.id}/${proto.id} must name 1214, the covered model`);
+      const old = buildAgentSetupPrompt(tool.id, proto.id, 'standard', { model1214Live: false });
+      assert.ok(!old.includes('deepseek-v4.1-flash-1214'), `${tool.id}/${proto.id} names 1214 with model1214Live off`);
       assert.equal(/[—–]/.test(prompt), false, `${tool.id}/${proto.id} contains em/en dash`);
     }
   }

@@ -156,8 +156,8 @@ test('Console surfaces Plans & Billing, derived rates, official discounts, and W
   assert.match(signedOutDefault, /-95% in \/ -91% out vs official/);
 
   const signedOutUnlimited = renderSignedOutHtml('unlimited');
-  assert.match(signedOutUnlimited, /no longer offered to new buyers/);
-  assert.match(signedOutUnlimited, /Claim a pilot seat/);
+  assert.match(signedOutUnlimited, /Sign in to activate Unlimited Plan \(\$29 \/ 30d\)/);
+  assert.doesNotMatch(signedOutUnlimited, /no longer offered|pilot seat/);
 
   const modelsJs = read('console/views/models.js');
   assert.match(modelsJs, /resolvePriceComparison/);

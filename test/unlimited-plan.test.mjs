@@ -23,11 +23,13 @@ const { extractPreservedReturnQuery, normalizePlanId } = authModule;
 test('UNLIMITED_PLAN metadata matches backend V1 spec and stays distinct from Starter to Max Malibu Plans', () => {
   assert.equal(UNLIMITED_PLAN.id, 'unlimited');
   assert.equal(UNLIMITED_PLAN.billingMode, 'subscription_fee');
-  assert.equal(UNLIMITED_PLAN.priceUsd, 25);
-  assert.equal(UNLIMITED_PLAN.priceCredits, 25_000_000);
+  assert.equal(UNLIMITED_PLAN.priceUsd, 29);
+  assert.equal(UNLIMITED_PLAN.priceCredits, 29_000_000);
   assert.equal(UNLIMITED_PLAN.durationDays, 30);
   assert.equal(UNLIMITED_PLAN.maxConcurrentSlots, 2);
-  assert.equal(UNLIMITED_PLAN.model, 'deepseek-v4.1-flash');
+  assert.equal(UNLIMITED_PLAN.model, 'deepseek-v4.1-flash-1214');
+  assert.equal(UNLIMITED_PLAN.fairUseUnitsPerPeriod, 0);
+  assert.equal(UNLIMITED_PLAN.fairUseUnitsPerDay, 8_000_000);
   assert.equal(UNLIMITED_PLAN.autoRenew, false);
   assert.equal(WHOLESALE_TIERS.some((t) => t.id === 'unlimited'), false);
   assert.equal(parsePlanParam('?plan=UNLIMITED'), 'unlimited');
@@ -104,6 +106,31 @@ test('parseUnlimitedPlanSummary normalizes live catalog flags, usage, and 7-day 
   assert.equal(activeDailyCapped.fairUseDailyExceeded, true);
   assert.equal(resolveUnlimitedCardView(activeDailyCapped).badgeText, 'Active · Standard PAYG overflow');
 
+  // Launched plan: no monthly cap (0), slow lane past the rolling 24h allowance.
+  const slowLane = parseUnlimitedPlanSummary(
+    {
+      unlimited: {
+        active: true,
+        fair_use_units: 40_000_000,
+        fair_use_units_per_period: 0,
+        fair_use_exceeded: false,
+        fair_use_units_24h: 9_000_000,
+        fair_use_units_per_day: 8_000_000,
+        fair_use_daily_exceeded: true,
+        slow_lane: true,
+        slow_lane_units_per_hour: 300_000,
+      },
+    },
+    { unlimited: { sales_enabled: true, sold_out: false } },
+    nowMs,
+  );
+  assert.equal(slowLane.fairUseLimit, 0);
+  assert.equal(slowLane.fairUsePct, 0);
+  assert.equal(slowLane.fairUseDailyPct, 100);
+  assert.equal(slowLane.slowLane, true);
+  assert.equal(slowLane.slowLaneUnitsPerHour, 300_000);
+  assert.equal(resolveUnlimitedCardView(slowLane).badgeText, 'Active · Slow lane');
+
   const activeNoDailyField = parseUnlimitedPlanSummary(
     {
       unlimited: {
@@ -147,7 +174,7 @@ test('parseUnlimitedPlanSummary normalizes live catalog flags, usage, and 7-day 
   assert.equal(unavailableCatalog.hasCatalog, false);
   assert.equal(unavailableCatalog.salesEnabled, false);
   assert.equal(unavailableCatalog.soldOut, false);
-  assert.equal(unavailableCatalog.priceUsd, 25);
+  assert.equal(unavailableCatalog.priceUsd, 29);
 
   const nullCatalog = parseUnlimitedPlanSummary(
     { active: false, unlimited: { active: false } },
@@ -180,7 +207,7 @@ test('parseUnlimitedPlanSummary normalizes live catalog flags, usage, and 7-day 
   assert.equal(extractPreservedReturnQuery('?plan=unlimited'), 'plan=unlimited');
   assert.deepEqual(
     resolvePlanDepositPrefill({ shortfallUsd: UNLIMITED_PLAN.priceUsd, stripeMeta: { minTopupUsd: 10, maxTopupUsd: 500 } }),
-    { depositAmount: '25.00', stripeAmount: '25', stripeClampedToMin: false },
+    { depositAmount: '29.00', stripeAmount: '29', stripeClampedToMin: false },
   );
 
   assert.deepEqual(resolveUnlimitedCardView(unavailableCatalog), {
@@ -222,7 +249,7 @@ test('parseUnlimitedPlanSummary normalizes live catalog flags, usage, and 7-day 
   assert.deepEqual(resolveUnlimitedCardView(activeRenewable), {
     badgeText: 'Active · Standard PAYG overflow',
     badgeClass: '',
-    ctaLabel: 'Renew ($25 / 30d)',
+    ctaLabel: 'Renew ($29 / 30d)',
     ctaDisabled: false,
   });
   assert.deepEqual(resolveUnlimitedCardView({ ...activeRenewable, hasCatalog: false }), {
@@ -237,8 +264,8 @@ test('formatPlanSubscribeError maps Unlimited and Deposit error codes cleanly', 
   const rails = { deposit_rails: ['stripe_card', 'base_usdc', 'tron_trc20'] };
 
   const ins = formatPlanSubscribeError({ status: 402, code: 'insufficient_deposit' }, UNLIMITED_PLAN, rails, 10);
-  assert.equal(ins.shortfallUsd, 15);
-  assert.match(ins.message, /\$15\.00 more/);
+  assert.equal(ins.shortfallUsd, 19);
+  assert.match(ins.message, /\$19\.00 more/);
   assert.match(ins.message, /Card, Base USDC, or Tron USDT/);
   assert.match(ins.message, /Unlimited Plan subscription fee/);
 
@@ -298,19 +325,20 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
   const balanceHelpersJs = readFileSync(join(process.cwd(), 'console/views/balance-helpers.mjs'), 'utf8');
   const plansDataJs = readFileSync(join(process.cwd(), 'src/plans-data.mjs'), 'utf8');
 
-  // /plans no longer sells the $25 plan: #unlimited now promotes the pilot.
+  // /plans #unlimited sells the launched $29 plan through /unlimited/.
   assert.ok(html.includes('id="unlimited"'));
   assert.equal(html.includes('?plan=unlimited'), false);
-  assert.ok(html.includes('href="/pilot/"'));
-  assert.ok(html.includes('No longer offered to new buyers'));
+  assert.ok(html.includes('href="/unlimited/"'));
+  assert.equal(/\/pilot\/|No longer offered|planned|00:00 UTC/i.test(html), false);
+  assert.ok(html.includes('no monthly token cap'));
   assert.equal(/subscribers get the upgrade details by email/i.test(html), false);
   assert.equal(/zero 5-hour or weekly lockouts/i.test(html), false);
   assert.ok(balanceJs.includes('renderUnlimitedSpecsGridHtml('));
   assert.ok(balanceHelpersJs.includes('unlimited-specs-grid'));
   assert.ok(renderUnlimitedSpecsGridHtml().includes('deepseek-v4.1-flash-1214'));
-  assert.ok(guide.includes('https://malibu.tech/pilot/'));
-  assert.ok(billingDoc.includes('no longer offered to new buyers'));
-  // Pages rewritten for the pilot keep the copy-safety checks.
+  assert.ok(guide.includes('https://malibu.tech/unlimited/'));
+  assert.equal(/\/pilot\/|no longer offered/i.test(guide + billingDoc), false);
+  // Pages keep the copy-safety checks.
   for (const [label, text] of [
     ['plans/index.html', html],
     ['docs/guides/freebuff-freemilk.mdx', guide],
@@ -326,9 +354,11 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
     ['console/views/balance-helpers.mjs', balanceHelpersJs],
     ['console/views/balance.js + balance-helpers.mjs', `${balanceJs}\n${balanceHelpersJs}`],
   ]) {
-    assert.ok(text.includes('0.025x'), `${label} must document 0.025x cached input weight`);
+    assert.ok(text.includes('0.005x'), `${label} must document 0.005x cached input weight`);
+    assert.equal(text.includes('0.025x'), false, `${label} must not retain old 0.025x cached weight`);
     assert.ok(text.includes('0.25x'), `${label} must document 0.25x uncached input weight`);
-    assert.ok(text.includes('1.7B to 2.5B+'), `${label} must display updated 95%-97% coding token range`);
+    assert.ok(/200M to 400M/.test(text) || text.includes('codingTokensPerDayRange'), `${label} must display the daily coding token range`);
+    assert.equal(text.includes('1.7B to 2.5B+'), false, `${label} must not retain the old monthly token range`);
     assert.ok(text.includes('95% to 97%'), `${label} must document coding token cache-hit assumption`);
     assert.equal(text.includes('4.5B to 6.8B+'), false, `${label} must not retain old 4.5B to 6.8B+ range`);
     assert.equal(text.includes('0.125x'), false, `${label} must not retain old 0.125x uncached input weight`);
@@ -339,7 +369,8 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
     assert.equal(/deposit plan/i.test(text), false, `${label} must not use forbidden term Deposit Plan`);
   }
   assert.equal(/deposit plan/i.test(plansDataJs), false, 'src/plans-data.mjs must not use forbidden term Deposit Plan');
-  assert.ok(UNLIMITED_PLAN.summary.includes('1.7B to 2.5B+'));
+  assert.ok(UNLIMITED_PLAN.summary.includes('200M to 400M'));
+  assert.ok(UNLIMITED_PLAN.summary.includes('No monthly token cap'));
   assert.ok(UNLIMITED_PLAN.summary.includes('95% to 97%'));
   assert.equal(UNLIMITED_PLAN.summary.includes('4.5B to 6.8B+'), false);
   assert.equal(UNLIMITED_PLAN.summary.includes('0.125x'), false);
@@ -348,6 +379,7 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
   assert.ok(balanceJs.includes('u.fairUseDailyLimit'));
   assert.ok(balanceJs.includes('u.fairUseDailyExceeded'));
   assert.ok(balanceJs.includes('u.fairUseExceeded || u.fairUseDailyExceeded'));
+  assert.ok(balanceJs.includes('u.slowLane'));
 
   const unlimitedIdx = html.indexOf('id="unlimited"');
   const rateCardIdx = html.indexOf('id="rate-card"');

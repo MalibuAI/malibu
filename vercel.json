@@ -133,6 +133,8 @@
     { "source": "/account", "destination": "/console/", "permanent": true },
     { "source": "/pricing", "destination": "/plans/", "permanent": false },
     { "source": "/pricing/", "destination": "/plans/", "permanent": false },
+    { "source": "/pilot", "destination": "/unlimited/", "permanent": false },
+    { "source": "/pilot/", "destination": "/unlimited/", "permanent": false },
     { "source": "/signup", "destination": "/console/keys/", "permanent": false },
     { "source": "/signup/", "destination": "/console/keys/", "permanent": false },
     { "source": "/login", "destination": "/console/keys/", "permanent": false },

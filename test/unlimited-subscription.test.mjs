@@ -184,16 +184,16 @@ test('renewal disclosure states today, the renewal date and amount, and how to c
   const now = Date.parse('2026-12-17T10:00:00Z');
   const t = buildRenewalDisclosure('trial', 1, now);
   assert.match(t.today, /^\$1 today for 24 hours/);
-  assert.match(t.renewal, /\$25 a month/);
+  assert.match(t.renewal, /\$29 a month/);
   assert.match(t.renewal, /Dec 18, 2026, 10:00 UTC/);
   assert.match(t.cancel, /Cancel in 1 click/);
   assert.match(t.cancel, /One trial per card/);
   const m = buildRenewalDisclosure('monthly', 2, now);
-  assert.match(m.today, /\$50 today for 1 month \(2 seats\)/);
-  assert.match(m.renewal, /every month at \$50/);
+  assert.match(m.today, /\$58 today for 1 month \(2 seats\)/);
+  assert.match(m.renewal, /every month at \$58/);
   const a = buildRenewalDisclosure('annual', 1, now);
-  assert.match(a.today, /\$250 today for 1 year/);
-  assert.match(a.renewal, /every year at \$250/);
+  assert.match(a.today, /\$290 today for 1 year/);
+  assert.match(a.renewal, /every year at \$290/);
   assert.equal(formatUtc('2026-12-18T00:05:00Z'), 'Dec 18, 2026, 00:05 UTC');
 });
 
@@ -218,7 +218,7 @@ test('parseUnlimitedSubscription reads the extended /v1/plans/me fields', () => 
   assert.equal(sub.hasSubscription, true);
   assert.equal(sub.seats, 2);
   assert.equal(sub.streams, 4);
-  assert.equal(sub.priceUsd, 50);
+  assert.equal(sub.priceUsd, 58);
   assert.equal(sub.fastPct, 25);
   assert.equal(sub.trialEligible, false);
   assert.equal(sub.resetIso, '2026-12-18T00:00:00Z');
@@ -241,7 +241,7 @@ test('offer card shows terms, the right CTA, and the balance option', () => {
   assert.doesNotMatch(html, /data-unl-seat-step/, 'trial is 1 seat, no stepper');
 
   const monthly = renderUnlimitedOfferHtml({ kind: 'monthly', seats: 2, features: { ...ALL_ON, annualEnabled: false } });
-  assert.match(monthly, /Subscribe \(\$50\/mo\)/);
+  assert.match(monthly, /Subscribe \(\$58\/mo\)/);
   assert.match(monthly, /data-unl-seat-step="1"[^>]*disabled/, 'at max seats the + button is disabled');
   assert.doesNotMatch(monthly, /data-unl-kind="annual"/);
 
@@ -336,7 +336,7 @@ test('Console matches the PR 2B card API shapes', async () => {
     lane: 'metered', daily_reset_utc: '2026-12-18T00:00:00Z',
   } });
   assert.equal(annual.interval, 'year');
-  assert.equal(annual.priceUsd, 250);
+  assert.equal(annual.priceUsd, 290);
   assert.equal(annual.seats, 1);
   assert.equal(annual.entitledSeats, 2);
   assert.equal(annual.metered, true);
@@ -369,7 +369,7 @@ test('signed-out copy follows card subscriptions when they are on', async () => 
   const now = Date.parse('2026-12-17T10:00:00Z');
   const panel = mod.renderUnlimitedSignedOutPanelHtml({ kind: 'trial', seats: 2, nowMs: now });
   const html = renderSignedOutHtml('unlimited', undefined, { unlimitedPanelHtml: panel });
-  assert.match(html, /Sign in to start the Unlimited Plan \(\$1 for 24 hours, then \$25 a month\)/);
+  assert.match(html, /Sign in to start the Unlimited Plan \(\$1 for 24 hours, then \$29 a month\)/);
   assert.match(html, /Dec 18, 2026, 10:00 UTC/);
   assert.match(html, /data-account/);
   assert.match(html, /data-prepaid/);
@@ -380,15 +380,16 @@ test('signed-out copy follows card subscriptions when they are on', async () => 
   assert.doesNotMatch(general, /Flat-rate subscription fee · Consumed/);
 
   const monthly = mod.renderUnlimitedSignedOutPanelHtml({ kind: 'monthly', seats: 2 });
-  assert.match(monthly, /\$50 a month/);
+  assert.match(monthly, /\$58 a month/);
   assert.match(monthly, /4 concurrent streams/);
 });
 
 test('model1214Live picks the 1214 model', async () => {
   const { UNLIMITED_FUNNEL_CONFIG, unlimitedStandardModel, resolveUnlimitedFeatures } = await import('../src/unlimited-config.mjs');
-  assert.equal(UNLIMITED_FUNNEL_CONFIG.features.model1214Live, false);
+  assert.equal(UNLIMITED_FUNNEL_CONFIG.features.model1214Live, true);
   const { id, name, href } = unlimitedStandardModel(resolveUnlimitedFeatures());
-  assert.deepEqual({ id, name, href }, { id: 'deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', href: '/models/deepseek-v4.1-flash/' });
+  assert.deepEqual({ id, name, href }, { id: 'deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash 1214', href: '/models/deepseek-v4.1-flash-1214/' });
+  assert.equal(unlimitedStandardModel({ model1214Live: false }).id, 'deepseek-v4.1-flash');
   assert.equal(unlimitedStandardModel({ model1214Live: true }).id, 'deepseek-v4.1-flash-1214');
 
 });
@@ -497,7 +498,7 @@ test('Unlimited overage rates match the model catalog entry, so the two cannot d
     const row = WHOLESALE_MODELS.find((m) => m.id === choice.id || m.apiId === choice.id);
     // Models not in the Plans calculator catalog (1214 today) have no second copy.
     if (!row) continue;
-    assert.deepEqual({ in: choice.payg.in, out: choice.payg.out }, { ...row.payg }, choice.id);
+    assert.deepEqual({ in: choice.payg.in, out: choice.payg.out }, { in: row.payg.in, out: row.payg.out }, choice.id);
   }
   assert.ok(WHOLESALE_MODELS.some((m) => m.id === UNLIMITED_MODEL_CHOICES.current.id), 'today\'s model is in the catalog');
 });

@@ -172,8 +172,8 @@ test('Stripe Checkout pending plan persists across redirect and clears cleanly o
     assert.equal(requestedPlanId, '');
     assert.equal(peekPendingPlan(), '');
     // Verify UNLIMITED_PLAN shares single-source exclusions & range
-    assert.deepEqual(UNLIMITED_PLAN.excludedVariants, ['-1214', '-uncensored', '-tee', ':fast']);
-    assert.equal(UNLIMITED_PLAN.codingTokensRange, '1.7B to 2.5B+');
+    assert.deepEqual(UNLIMITED_PLAN.excludedVariants, ['-uncensored', '-tee', ':fast']);
+    assert.equal(UNLIMITED_PLAN.codingTokensPerDayRange, '200M to 400M');
   } finally {
     if (prevStorage === undefined) {
       delete globalThis.sessionStorage;
@@ -206,25 +206,29 @@ test('renderSignedOutHtml and renderPlanIncludedRowsHtml present clean tabular r
   assert.match(defaultHtml, /Create keyless paid key/);
   assert.match(defaultHtml, /Most Popular/);
   assert.match(defaultHtml, /Flash tokens/);
-  // The $25 Unlimited Plan is no longer offered to new buyers: the preview promotes the pilot.
-  assert.match(defaultHtml, /Unlimited pilot/);
-  assert.match(defaultHtml, /data-unlimited-pilot/);
-  assert.match(defaultHtml, /href="\/pilot\/"/);
-  assert.equal(defaultHtml.includes('unlimited-specs-grid'), false);
+  // The signed-out preview sells the launched $29 plan with its real limits.
+  assert.match(defaultHtml, /Unlimited Plan/);
+  assert.match(defaultHtml, /\$29<span> \/ 30d<\/span>/);
+  assert.match(defaultHtml, /No monthly token cap/);
+  assert.match(defaultHtml, /unlimited-specs-grid/);
+  assert.doesNotMatch(defaultHtml, /\/pilot\/|zero 5-hour or weekly lockouts/);
   assert.equal(/deposit plan/i.test(defaultHtml), false);
   assert.equal(/[—–]/.test(defaultHtml), false);
   assert.equal(/\bWholesale\b/i.test(defaultHtml), false);
 
   const unlimitedHtml = renderSignedOutHtml('unlimited');
-  assert.match(unlimitedHtml, /no longer offered to new buyers/);
   assert.match(unlimitedHtml, /DeepSeek V4\.1 Flash 1214/);
-  assert.match(unlimitedHtml, /00:00 UTC/);
-  assert.equal(unlimitedHtml.includes('data-pass-subscribe="unlimited"'), false);
-  // Active subscribers still see the full specs grid with the live limits.
+  assert.doesNotMatch(unlimitedHtml, /00:00 UTC|no longer offered/);
   const specs = renderUnlimitedSpecsGridHtml();
-  assert.match(specs, /15M rolling 24h pace cap/);
+  assert.match(specs, /No monthly token cap/);
+  assert.match(specs, /8M full-speed eq\. units per rolling 24h/);
+  assert.match(specs, /slower lane/);
+  assert.match(specs, /never billed extra/);
+  assert.match(specs, /0\.005x cached input/);
   assert.match(specs, /X-Wait-For-Slot: false/);
-  assert.match(specs, /-1214/);
+  assert.doesNotMatch(specs, /Excludes[^<]*<code>-1214|Excess bills at PAYG/);
+  // Without the slow lane (an older config), the specs grid states PAYG overflow instead.
+  assert.match(renderUnlimitedSpecsGridHtml({ slowLane: false }), /Excess bills at PAYG/);
   assert.equal(/deposit plan/i.test(unlimitedHtml), false);
   assert.equal(/[—–]/.test(unlimitedHtml), false);
   assert.equal(/\bWholesale\b/i.test(unlimitedHtml), false);

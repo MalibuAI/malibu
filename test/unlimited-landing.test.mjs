@@ -56,18 +56,18 @@ test('speed strip is labelled as model-wide, not a subscriber experience', () =>
   assert.doesNotMatch(js, /production telemetry/);
 });
 
-test('landing names the model sold today until model1214Live', () => {
+test('landing names DeepSeek V4.1 Flash 1214, the model Unlimited covers since launch', () => {
   const html = read('unlimited/index.html');
-  // Only the speed strip's measurement note names 1214 (the model it measured);
-  // everything else names the model sold today.
-  // The speed strip holds a 1214 measurement, so it ships hidden behind model1214Live.
-  assert.match(html, /<section id="live-speed"[^>]* data-feature="model1214Live" hidden>/);
-  const rest = html.replace(/<section id="live-speed"[\s\S]*?<\/section>/, '');
-  assert.notEqual(rest, html, 'speed strip present');
-  assert.doesNotMatch(rest, /1214/, 'static HTML names the model sold today');
-  assert.match(html, /<span data-model-live hidden> live<\/span>/);
-  assert.match(html, /class="unl-pill-dot" aria-hidden="true" data-model-live hidden/);
-  assert.match(html, /href="\/models\/deepseek-v4\.1-flash\/" data-model-href/);
+  assert.equal(UNLIMITED_FUNNEL_CONFIG.features.model1214Live, true);
+  // The speed strip holds a 1214 measurement and shows with model1214Live.
+  assert.match(html, /<section id="live-speed"[^>]* data-feature="model1214Live">/);
+  for (const m of html.matchAll(/<span data-model-name>([^<]*)<\/span>/g)) {
+    assert.equal(m[1], 'DeepSeek V4.1 Flash 1214', 'static HTML names the covered model');
+  }
+  assert.match(html, /<span data-model-live> live<\/span>/);
+  assert.match(html, /class="unl-pill-dot" aria-hidden="true" data-model-live>/);
+  assert.match(html, /href="\/models\/deepseek-v4\.1-flash-1214\/" data-model-href/);
+  assert.match(html, /<code data-model-id>deepseek-v4\.1-flash-1214<\/code>/);
 
   const js = read('src/unlimited.js');
   assert.match(js, /\[data-model-live\]'\)\.forEach\(\(node\) => \{ node\.hidden = !features\.model1214Live; \}\)/);
@@ -76,10 +76,12 @@ test('landing names the model sold today until model1214Live', () => {
 test('static meta and JSON-LD describe only what production flags sell', () => {
   const html = read('unlimited/index.html');
   const head = html.slice(0, html.indexOf('</head>'));
-  assert.doesNotMatch(head, /\$250|\$1 1-day|try a day for \$1|Account MCP|web search|1214|Unlimited Pro/i);
+  assert.doesNotMatch(head, /\$290|\$1 1-day|try a day for \$1|Account MCP|web search|Unlimited Pro/i);
+  assert.match(head, /DeepSeek V4\.1 Flash 1214/);
+  assert.match(head, /no monthly token cap/i);
   const ld = JSON.parse(head.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
   const offers = ld['@graph'].find((n) => n['@type'] === 'SoftwareApplication').offers;
-  assert.deepEqual(offers.map((o) => [o.name, o.price]), [['Unlimited Plan (30 days)', '25.00']]);
+  assert.deepEqual(offers.map((o) => [o.name, o.price]), [['Unlimited Plan (30 days)', '29.00']]);
 });
 
 test('std-summary markup never goes through textContent', () => {
@@ -104,8 +106,8 @@ test('unlimited/index.html meets brand, funnel, and no-slop gates', () => {
 
   // Required funnel sections and interactive elements on /unlimited/
   assert.ok(unlHtml.includes('Run your agent all day.'));
-  assert.ok(unlHtml.includes('$25 a month.'));
-  assert.ok(unlHtml.includes('Get 30 days for $25'));
+  assert.ok(unlHtml.includes('$29 a month.'));
+  assert.ok(unlHtml.includes('Get 30 days for $29'));
   assert.ok(unlHtml.includes('The whole plan, line by line.'));
   assert.ok(unlHtml.includes('Other plans send you for coffee. This one keeps going.'));
   assert.ok(unlHtml.includes('Send the volume here. Save your best model for the hard parts.'));
@@ -149,7 +151,7 @@ test('shipped balance copy names only the payment rails that are live, and relab
   assert.match(copy, /paid from your Base USDC or Tron USDT balance/);
   assert.match(js, /const label = link\.querySelector\('\[data-cta-label\]'\) \|\| link;/);
   const html = read('unlimited/index.html');
-  assert.match(html, /class="nav-cta" data-checkout-mode="trial">\n\s+<span data-cta-label>Get 30 days for \$25<\/span>\n\s+<svg/);
+  assert.match(html, /class="nav-cta" data-checkout-mode="trial">\n\s+<span data-cta-label>Get 30 days for \$29<\/span>\n\s+<svg/);
   assert.doesNotMatch(html, /30% to 50%/);
 });
 
@@ -159,7 +161,7 @@ test('Unlimited copy makes no TEE claim for the plan and no unsourced competitor
   // TEE privacy belongs to -tee routes, which Unlimited excludes.
   assert.doesNotMatch(html, /TEE privacy|strict ZDR|Strict Zero Data Retention|RAM-only/i);
   assert.doesNotMatch(llms.split('\n').find((l) => l.includes('/unlimited/')), /TEE privacy/);
-  assert.match(html, /Unlimited runs <span data-model-name>DeepSeek V4\.1 Flash<\/span> on standard API routes/);
+  assert.match(html, /Unlimited runs <span data-model-name>DeepSeek V4\.1 Flash 1214<\/span> on standard API routes/);
   // Competitor claims: dropped, or linked to the page that states them.
   assert.doesNotMatch(html, /OpenCode Go|other providers|\$25\/stream|20% burst|weekly \(50%\)|30 days for automated abuse/i);
   assert.ok(html.includes('href="https://support.claude.com/en/articles/11647753-how-do-usage-and-length-limits-work"'));
@@ -182,7 +184,7 @@ test('static HTML matches the shipped flags before any script runs', () => {
   for (let i = 0; i < 5; i += 1) {
     visible = visible.replace(/<([a-z]+)[^<>]*\shidden[^<>]*>(?:(?!<\1[\s>])[\s\S])*?<\/\1>/g, '');
   }
-  assert.doesNotMatch(visible, /\$1 (today|for 24h|1-day)|Try (a day )?for \$1|\$250|\$99/);
+  assert.doesNotMatch(visible, /\$1 (today|for 24h|1-day)|Try (a day )?for \$1|\$290|\$99/);
   assert.doesNotMatch(visible, /mode=trial/);
 });
 
@@ -191,7 +193,7 @@ test('flag copy and the pricing summary come from config for every flag combinat
   // src/unlimited.js runs DOM code on import; read its pure helpers from source instead.
   const js = read('src/unlimited.js');
   assert.match(read('src/unlimited-copy.mjs'), /export function standardSummary\(cycle, features\)/);
-  assert.doesNotMatch(js + read('src/unlimited-copy.mjs'), /\$250 billed|\$20\.83|'<strong>\$1 today/);
+  assert.doesNotMatch(js + read('src/unlimited-copy.mjs'), /\$290 billed|\$24\.17|'<strong>\$1 today/);
   assert.match(js, /node\.hidden = !features\[node\.dataset\.feature\];/);
   assert.equal(C.pricing.annualUsd, C.pricing.monthlyUsd * 10);
 });
@@ -219,11 +221,12 @@ test('calculator makes no official-API price comparison', () => {
   for (const id of ['unl-calc-streams', 'unl-calc-price', 'unl-calc-units']) assert.ok(html.includes(`id="${id}"`), id);
 });
 
-test('fair-use FAQ overage rate is the shipped model rate and switches with model1214Live', async () => {
-  const { unlimitedOverageRateText, UNLIMITED_FUNNEL_CONFIG: C } = await import('../src/unlimited-config.mjs');
+test('daily-allowance FAQ states the slow lane and no overage billing', () => {
   const html = read('unlimited/index.html');
-  assert.ok(html.includes(`<span data-overage-rate>${unlimitedOverageRateText(C.features)}</span>`));
-  assert.match(read('src/unlimited.js'), /\[data-overage-rate\]'\)\.forEach\(\(node\) => \{ node\.textContent = unlimitedOverageRateText\(features\); \}\)/);
+  assert.doesNotMatch(html, /data-overage-rate|fall back transparently to standard PAYG/);
+  assert.match(html, /No monthly token cap\. Each rolling 24 hours runs at full speed up to 8M output-equivalent units/);
+  assert.match(html, /The slow lane is never billed extra/);
+  assert.doesNotMatch(html, /100M output|15M rolling|0\.025x|00:00 UTC/);
 });
 
 // Strip elements hidden under these flags, then return the visible markup.
@@ -247,13 +250,14 @@ test('each flag alone shows only copy for that flag', async () => {
   const only = (flag) => visibleUnder(html, { ...base, [flag]: true });
   assert.doesNotMatch(only('hostedSearchEnabled'), /Account MCP|mcp\/account|self-service account/);
   assert.match(only('hostedSearchEnabled'), /50\/day Search/);
-  assert.doesNotMatch(only('proTierEnabled'), /\$250\/yr|wildcard model aliasing/);
-  assert.match(only('proTierEnabled'), /Standard · \$25\/mo/);
+  assert.doesNotMatch(only('proTierEnabled'), /\$290\/yr|wildcard model aliasing/);
+  assert.match(only('proTierEnabled'), /Standard · \$29\/mo/);
   assert.doesNotMatch(visibleUnder(html, base), /\(24h, all traffic\)|speed \(24h\)/);
   // No annual-billing wording while annualEnabled ships off.
   if (!base.annualEnabled) assert.doesNotMatch(visibleUnder(html, base), /annual|yearly|\/yr\b|per year/i);
   // The speed strip itself ships behind model1214Live.
-  assert.doesNotMatch(only('liveSpeedEnabled'), /id="live-speed"/);
+  assert.doesNotMatch(visibleUnder(html, { ...base, liveSpeedEnabled: true, model1214Live: false }), /id="live-speed"/);
+  assert.match(visibleUnder(html, base), /id="live-speed"/);
   assert.match(visibleUnder(html, { ...base, liveSpeedEnabled: true, model1214Live: true }), /\(24h, all traffic\)/);
 });
 
@@ -267,7 +271,7 @@ test('speed telemetry uses the existing /api/mp proxy', async () => {
 test('footer sits outside <main>; guide cards state no competitor facts; prompt uses page flags', () => {
   const html = read('unlimited/index.html');
   assert.ok(html.indexOf('</main>') < html.indexOf('<footer'), 'footer after </main>');
-  assert.doesNotMatch(html, /5\.5% card fees|human-only \$25\/mo|0% Base USDC deposits/);
+  assert.doesNotMatch(html, /5\.5% card fees|human-only \$2[59]\/mo|0% Base USDC deposits/);
   const js = read('src/unlimited.js');
   const calls = js.match(/buildAgentSetupPrompt\([^)]*\)/g);
   assert.equal(calls.length, 2);
