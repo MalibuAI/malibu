@@ -115,7 +115,7 @@
         <div class="plans-hero-label">Malibu Plans</div>
         <h1 class="plans-hero-h1">13.5x more tokens. Credits never expire.</h1>
         <p class="plans-hero-sub">
-          Prepay $9 to $149 to unlock 30 days of member rates on 3 core models. Every dollar stays in your credit balance forever across all Malibu models, with zero 5-hour caps. Need flat-rate DeepSeek V4.1 Flash instead? See the <a href="#unlimited" style="color:var(--malibu-gold);text-decoration:underline;text-underline-offset:3px;">$25 Unlimited Plan</a> below.
+          Prepay $9 to $149 to unlock 30 days of member rates on 3 core models. Every dollar stays in your credit balance forever across all Malibu models, with zero 5-hour caps. Want one flat price instead? Claim a seat in the new <a href="/pilot/" style="color:var(--malibu-gold);text-decoration:underline;text-underline-offset:3px;">Unlimited pilot</a>.
         </p>
       </div>
 
@@ -283,7 +283,7 @@
           <span class="plans-included-kicker">Included on every Malibu Plan</span>
           <span>3 member-rate models (DeepSeek V4.1 Flash, DeepSeek V4.1 Uncensored, Qwen4-35B Uncensored) + all catalog frontier and uncensored models at discounted PAYG using your 100% kept credits.</span>
         </div>
-        <a href="#unlimited" class="plans-included-link">Or $25 Unlimited Plan (2 flat-rate Flash slots) →</a>
+        <a href="#unlimited" class="plans-included-link">Or the new Unlimited pilot ($29 / month planned) →</a>
       </div>
 
       <!-- Unboxed 3-Column Hairline Proof Strip -->
@@ -302,7 +302,7 @@
         </div>
       </div>
       <p class="plans-grid-footnote">
-        *DeepSeek V4.1 Flash tokens at member rates for a coding agent with conversation caching: 95% to 97% cached input ($0.0025 / 1M), 2% uncached input, 1% to 3% output, the same mix as the Unlimited Plan estimate. With zero cache hits (90% input / 10% output) the figure is the lower number shown. Fresh qualifying deposit (Card, Base USDC, or Tron USDT) activates 30 days of member rates.
+        *DeepSeek V4.1 Flash tokens at member rates for a coding agent with conversation caching: 95% to 97% cached input ($0.0025 / 1M), 2% uncached input, 1% to 3% output. Only input billed as a cache hit gets the cached rate. With zero cache hits (90% input / 10% output) the figure is the lower number shown. Fresh qualifying deposit (Card, Base USDC, or Tron USDT) activates 30 days of member rates.
       </p>
     </div>
   </section>
@@ -402,47 +402,47 @@
     </div>
   </section>
 
-  <!-- SECTION 2B: FLAT-RATE UNLIMITED PLAN (CONSUMED SUBSCRIPTION FEE, DISTINCT FROM CREDIT-KEPT MALIBU PLANS) -->
+  <!-- SECTION 2B: UNLIMITED PILOT (REPLACES THE $25 UNLIMITED PLAN FOR NEW BUYERS) -->
   <section id="unlimited" class="plans-section plans-section--deep" aria-labelledby="unlimited-heading">
     <div class="plans-container">
       <div class="plans-section-head">
-        <div class="plans-section-label">Flat-Rate Coding Plan</div>
-        <h2 id="unlimited-heading" class="plans-h2">Unlimited Plan · Zero 5-hour or weekly lockouts</h2>
-        <p class="plans-lead">Separate from 100%-credits-kept Malibu Plans (Starter to Max): pay a consumed $25/30d flat fee for DeepSeek V4.1 Flash (<code>deepseek-v4.1-flash</code>) across 2 concurrent slots (100M output-equivalent units per 30 days with a 15M rolling 24-hour pace cap: cached input counts 0.025x, uncached input 0.25x, output 1x, roughly 1.7B to 2.5B+ total coding tokens at 95% to 97% cached input, 2% uncached input, and 1% to 3% output, up to 4B cached; excess bills at standard PAYG).</p>
+        <div class="plans-section-label">New Unlimited · 50-seat pilot</div>
+        <h2 id="unlimited-heading" class="plans-h2">One flat price. No token cap.</h2>
+        <p class="plans-lead">We are rebuilding Unlimited around DeepSeek V4.1 Flash 1214 with a planned $29/month flat price and no token cap. After a full day of heavy agent use, requests move to a slower lane until 00:00 UTC instead of stopping or billing overages. Final terms are confirmed at launch.</p>
       </div>
 
       <div class="plans-unlimited-card">
         <div class="plans-unlimited-main">
-          <div class="plans-unlimited-kicker">Subscription fee (not kept as universal credits) · 50-seat beta</div>
+          <div class="plans-unlimited-kicker">Pilot seats go in signup order · 50 seats</div>
           <div class="plans-unlimited-price-row">
-            <span class="plans-unlimited-price">$25</span>
-            <span class="plans-unlimited-unit">/ 30 days · manual renewal, no auto-charge</span>
+            <span class="plans-unlimited-price">$29</span>
+            <span class="plans-unlimited-unit">/ month · planned pilot price</span>
           </div>
           <p class="plans-unlimited-desc">
-            Built for Claude Code, Codex, Cline, Cursor, OpenCode, and Pi running DeepSeek V4.1 Flash continuously with zero 5-hour windows or weekly lockouts. Works on the same API key alongside your PAYG catalog access, eligible free daily quota, and any Malibu Plan above.
+            For coding agents that run all day: Claude Code, OpenCode, Cline, Roo, Kilo, Codex CLI, Aider, or your own agent on the OpenAI or Anthropic API. The same API key keeps access to the full Malibu catalog.
           </p>
           <div class="plans-unlimited-actions">
-            <a href="/console/balance/?plan=unlimited" class="home-btn home-btn-primary">Start Unlimited ($25 / 30d) →</a>
+            <a href="/pilot/" class="home-btn home-btn-primary">Claim a pilot seat →</a>
             <a href="#tiers" class="home-btn home-btn-ghost">Compare Malibu Plans</a>
           </div>
         </div>
 
         <dl class="plans-unlimited-specs">
           <div>
-            <dt>Covered model &amp; speed</dt>
-            <dd><strong>DeepSeek V4.1 Flash</strong> (<code>deepseek-v4.1-flash</code>, standard streaming speed; excludes <code>deepseek-v4.1-flash-1214</code>, <code>-uncensored</code>, <code>-tee</code>, and <code>:fast</code>; <code>deepseek-v4.1-flash-1214</code> is live separately on PAYG)</dd>
+            <dt>Model</dt>
+            <dd><strong>DeepSeek V4.1 Flash 1214</strong> (<code>deepseek-v4.1-flash-1214</code>) at full speed.</dd>
           </div>
           <div>
-            <dt>Concurrency &amp; queueing</dt>
-            <dd>2 in-flight agent slots per account, zero 5-hour or weekly caps. A 3rd concurrent request waits briefly for a free slot; send <code>X-Wait-For-Slot: false</code> to fail fast with HTTP 429.</dd>
+            <dt>Token cap</dt>
+            <dd>None planned: no monthly token cap, no 5-hour windows, no weekly lockouts.</dd>
           </div>
           <div>
-            <dt>Same API key</dt>
-            <dd>Standard <code>deepseek-v4.1-flash</code> traffic uses the flat-rate route; your same API key also accesses <a href="/verify/">hardware-attested</a> <code>-tee</code> models, eligible 1M/day free models, and the full PAYG catalog.</dd>
+            <dt>After a heavy day</dt>
+            <dd>A slower lane until 00:00 UTC. Your agent keeps running; there are no overage charges.</dd>
           </div>
           <div>
-            <dt>Billing mode &amp; allowance</dt>
-            <dd>$25 is debited from your uncommitted paid balance (Card, Base USDC, or Tron USDT). Includes 100M output-equivalent units per 30d with a 15M rolling 24h pace cap (0.025x cached input, 0.25x uncached input, 1x output: roughly 1.7B to 2.5B+ coding tokens assuming 95% to 97% cached input, 2% uncached input, and 1% to 3% output, up to 4B cached, 400M uncached input, or 100M output); excess falls back to standard PAYG ($0.042/$0.175 per 1M in / out).</dd>
+            <dt>The $25 Unlimited Plan</dt>
+            <dd>No longer offered to new buyers. Existing subscriptions keep working and can still be renewed.</dd>
           </div>
         </dl>
       </div>
@@ -585,10 +585,10 @@
 
           <details class="plans-faq-item">
             <summary>
-              <span>How is Unlimited Plan ($25) different from Starter to Max Malibu Plans?</span>
+              <span>What happened to the $25 Unlimited Plan?</span>
               <svg class="plans-faq-plus" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.5 V13.5 M2.5 8 H13.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
             </summary>
-            <p class="plans-faq-answer">Starter, Builder, Pro, and Max Plans ($9 to $149) keep 100% of your deposit as non-expiring credits across all models. Unlimited Plan is a consumed $25 monthly subscription fee covering standard <code>deepseek/deepseek-v4.1-flash</code> across 2 concurrent slots. Renewal is manual (available in the last 7 days, no auto-charge), and you can hold both a Malibu Plan and Unlimited Plan on the same account.</p>
+            <p class="plans-faq-answer">It is no longer offered to new buyers. Existing subscriptions keep working and can still be renewed. The pilot is planned at $29/month on DeepSeek V4.1 Flash 1214 with no token cap; claim one of 50 seats at malibu.tech/pilot. Starter, Builder, Pro, and Max Plans are unchanged and keep 100% of your deposit as non-expiring credits.</p>
           </details>
 
           <details class="plans-faq-item">
@@ -643,10 +643,10 @@
         },
         {
           "@type": "Question",
-          "name": "How is Unlimited Plan ($25) different from Starter to Max Malibu Plans?",
+          "name": "What happened to the $25 Unlimited Plan?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Starter, Builder, Pro, and Max Plans ($9 to $149) keep 100% of your deposit as non-expiring credits across all models. Unlimited Plan is a consumed $25 monthly subscription fee covering standard deepseek/deepseek-v4.1-flash across 2 concurrent slots. Renewal is manual (available in the last 7 days, no auto-charge), and you can hold both a Malibu Plan and Unlimited Plan on the same account."
+            "text": "It is no longer offered to new buyers. Existing subscriptions keep working and can still be renewed. The pilot is planned at $29/month on DeepSeek V4.1 Flash 1214 with no token cap; claim one of 50 seats at malibu.tech/pilot. Starter, Builder, Pro, and Max Plans are unchanged and keep 100% of your deposit as non-expiring credits."
           }
         },
         {

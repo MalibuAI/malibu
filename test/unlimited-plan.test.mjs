@@ -298,19 +298,30 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
   const balanceHelpersJs = readFileSync(join(process.cwd(), 'console/views/balance-helpers.mjs'), 'utf8');
   const plansDataJs = readFileSync(join(process.cwd(), 'src/plans-data.mjs'), 'utf8');
 
+  // /plans no longer sells the $25 plan: #unlimited now promotes the pilot.
   assert.ok(html.includes('id="unlimited"'));
-  assert.ok(html.includes('href="/console/balance/?plan=unlimited"'));
-  assert.ok(html.includes('$25'));
-  assert.ok(html.includes('2 in-flight agent slots'));
-  assert.ok(html.includes('X-Wait-For-Slot: false'));
-  assert.ok(html.includes('standard streaming speed'));
-  assert.ok(html.includes('($0.042/$0.175 per 1M in / out)'));
+  assert.equal(html.includes('?plan=unlimited'), false);
+  assert.ok(html.includes('href="/pilot/"'));
+  assert.ok(html.includes('No longer offered to new buyers'));
+  assert.equal(/subscribers get the upgrade details by email/i.test(html), false);
+  assert.equal(/zero 5-hour or weekly lockouts/i.test(html), false);
   assert.ok(balanceJs.includes('renderUnlimitedSpecsGridHtml('));
   assert.ok(balanceHelpersJs.includes('unlimited-specs-grid'));
   assert.ok(renderUnlimitedSpecsGridHtml().includes('deepseek-v4.1-flash-1214'));
+  assert.ok(guide.includes('https://malibu.tech/pilot/'));
+  assert.ok(billingDoc.includes('no longer offered to new buyers'));
+  // Pages rewritten for the pilot keep the copy-safety checks.
   for (const [label, text] of [
     ['plans/index.html', html],
     ['docs/guides/freebuff-freemilk.mdx', guide],
+  ]) {
+    for (const old of ['4.5B to 6.8B+', '0.125x', '250M', '250,000,000', '10B cached', '2B uncached']) {
+      assert.equal(text.includes(old), false, `${label} must not retain old figure ${old}`);
+    }
+    assert.equal(/deposit plan/i.test(text), false, `${label} must not use forbidden term Deposit Plan`);
+    assert.equal(/zero 5-hour or weekly (lockouts|caps)/i.test(text), false, `${label} must not claim zero Unlimited caps`);
+  }
+  for (const [label, text] of [
     ['docs/network/metering-and-billing.mdx', billingDoc],
     ['console/views/balance-helpers.mjs', balanceHelpersJs],
     ['console/views/balance.js + balance-helpers.mjs', `${balanceJs}\n${balanceHelpersJs}`],
@@ -349,12 +360,12 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
   const vercel = JSON.parse(readFileSync(join(process.cwd(), 'vercel.json'), 'utf8'));
   assert.ok(
     vercel.redirects.some(
-      (r) => r.source === '/unlimited' && r.destination === '/plans/#unlimited' && r.permanent === false,
+      (r) => r.source === '/unlimited' && r.destination === '/pilot/' && r.permanent === false,
     ),
   );
   assert.ok(
     vercel.redirects.some(
-      (r) => r.source === '/unlimited/' && r.destination === '/plans/#unlimited' && r.permanent === false,
+      (r) => r.source === '/unlimited/' && r.destination === '/pilot/' && r.permanent === false,
     ),
   );
 

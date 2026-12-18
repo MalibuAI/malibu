@@ -29,7 +29,7 @@ import {
 import {
   alertBody, alertView, describeAlertResult, featureUnavailable, keysView, parseTopupParam,
 } from '../budget-alerts.mjs';
-import { UNLIMITED_PLAN, WHOLESALE_TIERS } from '../../src/plans-data.mjs';
+import { UNLIMITED_PILOT, UNLIMITED_PLAN, WHOLESALE_TIERS } from '../../src/plans-data.mjs';
 import { renderQRSvg } from '../../src/qr-svg.mjs';
 import {
   readWalletAuthSession,
@@ -68,6 +68,7 @@ import {
   getBaseHDMeta,
   renderPlanIncludedRowsHtml,
   renderSignedOutHtml,
+  renderUnlimitedPilotCardHtml,
   renderUnlimitedSpecsGridHtml,
   getStripeCardMeta,
   getStripePresetAmounts,
@@ -930,6 +931,11 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
     const wrap = el('unlimited-wrap');
     if (!wrap) return;
     const u = parseUnlimitedPlanSummary(planData, lastPlanCatalog);
+    // No longer offered to new buyers: only active subscribers see (and can renew) it.
+    if (!u.active) {
+      wrap.innerHTML = renderUnlimitedPilotCardHtml();
+      return;
+    }
     const requested = requestedPlanId === 'unlimited';
     const { badgeText, badgeClass, ctaLabel, ctaDisabled } = resolveUnlimitedCardView(u, { planInFlight });
     const stateBadge = `<span class="badge ${badgeClass}">${esc(badgeText)}</span>`;
@@ -970,7 +976,7 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
               <strong>${esc(UNLIMITED_PLAN.name)}</strong>
               ${stateBadge}
             </div>
-            <p class="pass-unlimited-sub"><strong>~${esc(codingRange)} coding tokens / ${esc(u.durationDays)}d</strong> on <strong>${esc(UNLIMITED_PLAN.modelName)}</strong> across <strong>${esc(u.maxConcurrentSlots)} concurrent slots</strong> with zero 5-hour or weekly lockouts. <a href="/plans/#unlimited" class="pass-unlimited-link">Full specs ↗</a></p>
+            <p class="pass-unlimited-sub"><strong>~${esc(codingRange)} coding tokens / ${esc(u.durationDays)}d</strong> on <strong>${esc(UNLIMITED_PLAN.modelName)}</strong> across <strong>${esc(u.maxConcurrentSlots)} concurrent slots</strong>. No longer offered to new buyers; your plan keeps working and can be renewed. <a href="${esc(UNLIMITED_PILOT.url)}" class="pass-unlimited-link">New Unlimited pilot ↗</a></p>
           </div>
           <div class="pass-unlimited-action">
             <div class="pass-unlimited-price">${esc(formatPlanPrice(u.priceUsd))}<span> / ${esc(u.durationDays)}d</span></div>
@@ -1440,7 +1446,9 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
         let keepPending = false;
         if (reqTier?.id === 'unlimited') {
           const u = parseUnlimitedPlanSummary(planRes.value, lastPlanCatalog);
-          if (u.active && !u.isInRenewalWindow) {
+          if (!u.active) {
+            sayPass(`The ${formatPlanPrice(u.priceUsd)} ${UNLIMITED_PLAN.name} is no longer offered to new buyers. Claim a seat in the new ${UNLIMITED_PILOT.name} at malibu.tech${UNLIMITED_PILOT.url}.`);
+          } else if (u.active && !u.isInRenewalWindow) {
             sayPass(
               u.renewableFromDate
                 ? `${UNLIMITED_PLAN.name} is already active (renewable from ${u.renewableFromDate}).`
@@ -1857,6 +1865,10 @@ export function mount(root, { openAccount, onAuthChanged, toast, navigate }) {
       const tierId = subBtn.dataset.passSubscribe;
       const tierObj = resolveTierObj(tierId);
       if (!tierObj) return;
+      if (tierId === 'unlimited' && !parseUnlimitedPlanSummary(lastPlan, lastPlanCatalog).active) {
+        sayPass(`${UNLIMITED_PLAN.name} is no longer offered to new buyers. Claim a seat in the new ${UNLIMITED_PILOT.name} at malibu.tech${UNLIMITED_PILOT.url}.`);
+        return;
+      }
       if (pendingConfirmTierId !== tierId || !pendingIdempotencyKey) {
         pendingIdempotencyKey = nextIdempotencyKey();
       }

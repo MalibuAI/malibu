@@ -20,7 +20,22 @@ export const UNLIMITED_PLAN = Object.freeze({
   fairUseUnitsPerDay: 15_000_000,
   codingTokensRange: '1.7B to 2.5B+',
   excludedVariants: Object.freeze(['-1214', '-uncensored', '-tee', ':fast']),
-  summary: 'Flat-rate $25/30d subscription fee for DeepSeek V4.1 Flash coding-agent calls across 2 concurrent slots with zero 5-hour or weekly lockouts (100M output-equivalent units/30d with a 15M rolling 24-hour pace cap: 0.025x cached input, 0.25x uncached input, 1x output, roughly 1.7B to 2.5B+ coding tokens assuming 95% to 97% cached input, 2% uncached input, and 1% to 3% output, up to 4B cached). Consumed on activation (does not stay as credits), manual renewal, and stackable with Starter to Max Malibu Plans.',
+  // No longer offered to new buyers: existing subscribers keep it (and can renew) until
+  // the Unlimited pilot replaces it. New buyers go to UNLIMITED_PILOT.
+  newSignups: false,
+  summary: 'Flat-rate $25/30d subscription fee for DeepSeek V4.1 Flash coding-agent calls across 2 concurrent slots (100M output-equivalent units/30d with a 15M rolling 24-hour pace cap: 0.025x cached input, 0.25x uncached input, 1x output, roughly 1.7B to 2.5B+ coding tokens assuming 95% to 97% cached input, 2% uncached input, and 1% to 3% output, up to 4B cached). Consumed on activation (does not stay as credits), manual renewal, and stackable with Starter to Max Malibu Plans.',
+});
+
+// Replacement for the $25 Unlimited Plan, sold through the waitlist at /pilot/.
+// Terms mirror pilot/index.html and stay planned until launch.
+export const UNLIMITED_PILOT = Object.freeze({
+  url: '/pilot/',
+  name: 'Unlimited pilot',
+  plannedPriceUsd: 29,
+  seats: 50,
+  model: 'deepseek-v4.1-flash-1214',
+  modelName: 'DeepSeek V4.1 Flash 1214',
+  summary: 'Planned $29/month flat on DeepSeek V4.1 Flash 1214 with no token cap. After a full day of heavy agent use, requests move to a slower lane until 00:00 UTC instead of stopping or billing overages. Final terms are confirmed at launch.',
 });
 
 export const WHOLESALE_TIERS = Object.freeze([
