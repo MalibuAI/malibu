@@ -18,23 +18,34 @@ export function isHolidaySeason(now = new Date()) {
   return month === 11 || (month === 0 && day <= 6);
 }
 
-// Mirrored in public/holiday-hero.js; test/holiday.test.mjs keeps them in step.
+// Mirrored in the inline scripts in index.html; test/holiday.test.mjs keeps them in step.
 export const HOLIDAY_MASCOT = {
   src: '/images/brand/sea-lion-hero-christmas.webp',
   width: 769,
   height: 756,
 };
 
+// Set on <html> by the inline season script in index.html's <head>.
+export const HERO_PENDING_CLASS = 'holiday-hero-pending';
+
+function revealHero(doc) {
+  doc.documentElement?.classList?.remove(HERO_PENDING_CLASS);
+}
+
 /**
  * Fallback swap of the homepage hero sea lion for the Santa-hat plate.
- * public/holiday-hero.js normally sets it before first paint (and marks
- * data-holiday), so this only runs if that script did not. The plate is
- * loaded first and swapped in once it has loaded, so the hero never blanks;
- * if it fails to load, the neutral sea lion simply stays.
+ * Inline scripts in index.html normally hide the hero, set the plate before
+ * first paint and mark data-holiday, so this only runs if they did not. The
+ * plate is loaded first and swapped in once it has loaded; if it fails, the
+ * neutral sea lion stays. Either way the hero is revealed again.
  */
 export function swapHeroMascot(doc = document, ImageCtor = globalThis.Image) {
   const img = doc.querySelector('img.home-hero-mascot');
-  if (!img || typeof ImageCtor !== 'function' || img.dataset.holiday) return;
+  if (!img || img.dataset.holiday) return;
+  if (typeof ImageCtor !== 'function') {
+    revealHero(doc);
+    return;
+  }
   img.dataset.holiday = 'pending';
   const next = new ImageCtor();
   next.decoding = 'async';
@@ -43,9 +54,11 @@ export function swapHeroMascot(doc = document, ImageCtor = globalThis.Image) {
     img.height = HOLIDAY_MASCOT.height;
     img.src = HOLIDAY_MASCOT.src;
     img.dataset.holiday = 'on';
+    revealHero(doc);
   };
   next.onerror = () => {
     delete img.dataset.holiday;
+    revealHero(doc);
   };
   next.src = HOLIDAY_MASCOT.src;
 }
@@ -134,7 +147,12 @@ function startSnow() {
 }
 
 export function initHoliday(now = new Date()) {
-  if (typeof document === 'undefined' || !isHolidaySeason(now)) return;
+  if (typeof document === 'undefined') return;
+  if (!isHolidaySeason(now)) {
+    // A load that straddles midnight into Jan 7 can leave the hero hidden.
+    revealHero(document);
+    return;
+  }
   document.documentElement.classList.add('is-holiday');
   addHats();
   swapHeroMascot();

@@ -2151,6 +2151,12 @@ nav[data-nav-pill] .nav-links a { white-space: nowrap; }
   animation: mascotBreath 8s ease-in-out infinite;
 }
 
+/* Holiday season: hide the hero sea lion until the Santa-hat plate has loaded
+   (inline scripts in index.html), so the neutral one is never painted first. */
+html.holiday-hero-pending .home-hero-mascot {
+  opacity: 0;
+}
+
 @keyframes mascotBreath {
   0%, 100% { transform: scale(1) translateY(0); }
   50% { transform: scale(1.015) translateY(-2px); }
