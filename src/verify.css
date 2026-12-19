@@ -30,8 +30,8 @@ body.verify-body {
 .verify-badge.is-info { background: rgba(250, 251, 255, 0.08); color: #FAFBFF; border-color: rgba(250, 251, 255, 0.35); }
 .verify-badge.is-warn, .verify-badge.is-pending { background: rgba(255, 198, 41, 0.14); color: #FFC629; border-color: rgba(255, 198, 41, 0.35); }
 .verify-summary { color: rgba(250, 251, 255, 0.82); font-size: 15px; line-height: 1.55; margin: 0 0 18px; }
-.verify-kv-grid { display: grid; gap: 10px; margin-bottom: 18px; }
-.verify-kv { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 12px; padding: 10px 14px; background: rgba(10, 31, 38, 0.55); border-radius: 10px; border: 1px solid rgba(250, 251, 255, 0.08); }
+.verify-kv-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-bottom: 18px; }
+.verify-kv { min-width: 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 12px; padding: 10px 14px; background: rgba(10, 31, 38, 0.55); border-radius: 10px; border: 1px solid rgba(250, 251, 255, 0.08); }
 .verify-k { font-family: 'JetBrains Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: rgba(250, 251, 255, 0.56); }
 .verify-v { font-size: 14px; color: #FAFBFF; overflow-wrap: anywhere; min-width: 0; }
 .verify-hex { font-family: 'JetBrains Mono', monospace; font-size: 12.5px; word-break: break-all; }
@@ -63,6 +63,10 @@ body.verify-body {
 .verify-steps li + li { margin-top: 6px; }
 .verify-code-box-multi { align-items: flex-start; }
 .verify-code-box pre { margin: 0; white-space: pre; }
+/* Keep Copy beside the command on phones: the command wraps (one-liners) or scrolls on its own (multi-line), never the button. */
+.verify-code-box > code { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.verify-code-box > pre { flex: 1 1 auto; min-width: 0; overflow-x: auto; }
+.verify-code-box > .verify-btn { flex: none; }
 .verify-fieldset { border: 0; padding: 0; margin: 0; }
 .verify-fieldset legend { font-family: 'JetBrains Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em; color: rgba(250, 251, 255, 0.85); margin: 16px 0 0; padding: 0; }
 .verify-proof-tile p { font-size: 13.5px; line-height: 1.5; color: rgba(250, 251, 255, 0.78); margin: 0; }
@@ -72,7 +76,7 @@ body.verify-body {
 .verify-manual-output { margin-top: 14px; }
 .verify-meta { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: rgba(250, 251, 255, 0.72); }
 @media (max-width: 680px) {
-  .verify-kv, .verify-check-row, .verify-grid-2 { grid-template-columns: 1fr; }
+  .verify-kv, .verify-check-row, .verify-grid-2 { grid-template-columns: minmax(0, 1fr); }
 }
 .verify-v-row > span { min-width: 0; }
 

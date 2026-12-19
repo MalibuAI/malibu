@@ -421,7 +421,10 @@ function expandLiveDirectivesHtml(bodyWithoutTitle, liveBlocks) {
       replacements.push({ marker, html: directives[i].html });
     }
   }
-  let sanitized = sanitizeHtml(marked.parse(source), SANITIZE_OPTIONS);
+  // Markdown tables come out bare; put each in the scrolling .seo-table-wrap so a wide
+  // comparison table scrolls inside its box on phones instead of being cut off.
+  let sanitized = sanitizeHtml(marked.parse(source), SANITIZE_OPTIONS)
+    .replace(/<table>([\s\S]*?)<\/table>/g, '<div class="seo-table-wrap"><table>$1</table></div>');
   for (const { marker, html } of replacements) {
     const wrappedRe = new RegExp(`<p>\\s*${marker}\\s*</p>|${marker}`, 'g');
     sanitized = sanitized.replace(wrappedRe, () => html);

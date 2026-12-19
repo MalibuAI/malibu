@@ -216,6 +216,8 @@
   font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-size: 0.88em;
   color: #DDF7FC;
+  /* Long model IDs and URLs must break on phones instead of running off the screen. */
+  overflow-wrap: anywhere;
 }
 
 .seo-article pre {
@@ -225,6 +227,13 @@
   border-radius: 12px;
   background: #0A1E25;
   border: 1px solid rgba(250, 251, 255, 0.14);
+}
+
+/* Tables scroll inside .seo-table-wrap, so code there breaks only at hyphens, not mid-word. */
+.seo-article td code,
+.seo-article th code,
+.seo-article pre code {
+  overflow-wrap: normal;
 }
 
 .seo-article pre code {
@@ -320,6 +329,7 @@
 
 .seo-faq-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
@@ -335,6 +345,11 @@
   font-size: 1.05rem;
   font-weight: 600;
   color: var(--ice-white, #FAFBFF);
+}
+
+.seo-faq-q,
+.seo-faq-a {
+  overflow-wrap: anywhere;
 }
 
 .seo-faq-a {
