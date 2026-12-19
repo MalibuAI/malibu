@@ -369,7 +369,6 @@
         <button type="button" data-mode="agent">Agent<span class="mode-ext"> · tools &amp; code</span></button>
       </div>
       <div class="status">
-        <span><span class="dot" data-pool-dot></span> <span data-live-nodes class="skeleton-pulse">checking pool…</span></span>
         <span class="pool-slots-pill" data-pool-slots hidden></span>
         <span class="activity-header" data-activity-header hidden>
           <span class="activity-dots sm" aria-hidden="true"><span></span><span></span><span></span></span>
@@ -392,7 +391,6 @@
       </button>
       <span class="ws-title" data-workspace-title>Home</span>
       <div class="ws-head-actions">
-        <span class="status ws-head-status"><span><span class="dot" data-pool-dot></span> <span data-live-nodes class="skeleton-pulse">checking pool…</span></span></span>
         <button type="button" class="ws-close" data-close-workspace>Chat →</button>
         <button class="settings-btn" data-open-settings type="button" title="Sign in">
           <span class="auth-dot"></span>
@@ -572,7 +570,7 @@
     ensureDemoToken, createThreadId, loadThreads, upsertThread, getThread,
     formatBillMeta, formatTokenCount, formatModelPrice, loadSettings, saveSettings,
     checkQuotaAlert, estimateLocalSpendUsd, quotaPct, filterPoolModels, isModelAllowed,
-    isInvalidLocalCredential, fetchNetworkOverview, shouldClearInvalidKeyAfterUsageFailure,
+    isInvalidLocalCredential, shouldClearInvalidKeyAfterUsageFailure,
     syncStoredReferralIfNeeded,
   } from './api.js';
   import { modelDisplayName } from '../j/network-routability.mjs';
@@ -609,9 +607,7 @@
   const submit = document.querySelector('[data-submit]');
   const modelEl = document.querySelector('[data-model]');
   const railModelsEl = document.querySelector('[data-rail-models]');
-  const liveNodesEls = document.querySelectorAll('[data-live-nodes]');
   const poolSlotsEl = document.querySelector('[data-pool-slots]');
-  const poolDotEls = document.querySelectorAll('[data-pool-dot]');
   const authLabelEls = document.querySelectorAll('[data-auth-label]');
   const settingsBtns = document.querySelectorAll('[data-open-settings]');
   const railBalanceEl = document.querySelector('[data-rail-balance]');
@@ -1453,14 +1449,6 @@
   if (q || demoParam === 'agent') grow();
   input.addEventListener('input', grow);
 
-  function setPoolDot(kind) {
-    poolDotEls.forEach((el) => {
-      el.classList.remove('warn', 'bad');
-      if (kind === 'warn') el.classList.add('warn');
-      if (kind === 'bad') el.classList.add('bad');
-    });
-  }
-
   function openBalanceWorkspace(planId = '') {
     const nextUrl = new URL(location.href);
     if (planId) {
@@ -1648,20 +1636,6 @@
       lastStatusPayload = s;
       googleOAuthEnabled = Boolean(s?.auth?.google);
       updateModalProviderCopy();
-      const ready = s?.pool?.ready ?? 0;
-      const total = s?.pool?.total_providers ?? 0;
-      const modelCount = Array.isArray(s?.models) ? s.models.length : 0;
-      let label;
-      if (s?.status === 'idle' && total > 0) label = `${total} node${total === 1 ? '' : 's'} · warming up`;
-      else if (s?.degraded) label = `${total || ready} node${(total || ready) === 1 ? '' : 's'} · ${ready} ready (degraded)`;
-      else if (ready > 0) label = `${total || ready} node${(total || ready) === 1 ? '' : 's'} · ${ready} ready`;
-      else if (total > 0) label = `${total} node${total === 1 ? '' : 's'} · ${modelCount} model${modelCount === 1 ? '' : 's'}`;
-      else label = 'pool idle';
-      liveNodesEls.forEach((el) => {
-        el.textContent = label;
-        el.classList.remove('skeleton-pulse');
-      });
-      setPoolDot(ready > 0 ? 'ok' : (total > 0 ? 'warn' : 'bad'));
       updatePoolSlotsDisplay();
       const statusModels = Array.isArray(s?.models) ? s.models : [];
       if (authMode() !== 'key') await ensureDemoToken().catch(() => null);
@@ -1698,13 +1672,6 @@
       updatePoolSlotsDisplay();
     } catch {
       lastStatusPayload = null;
-      const overview = await fetchNetworkOverview().catch(() => null);
-      const nodes = Number(overview?.network?.nodes_online) || 0;
-      liveNodesEls.forEach((el) => {
-        el.textContent = nodes > 0 ? `${nodes} node${nodes === 1 ? '' : 's'} · gateway unreachable` : 'pool offline';
-        el.classList.remove('skeleton-pulse');
-      });
-      setPoolDot(nodes > 0 ? 'warn' : 'bad');
       updatePoolSlotsDisplay();
     }
   }

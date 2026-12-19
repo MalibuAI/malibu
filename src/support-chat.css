@@ -376,44 +376,6 @@
   color: #FFC0B0;
 }
 
-/* Console compact chat trigger (does not use marketing community-dock) */
-.console-support-fab {
-  position: fixed;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  right: calc(16px + env(safe-area-inset-right, 0px));
-  z-index: 200;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 40px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1px solid rgba(250, 251, 255, 0.16);
-  background: #143A45;
-  color: #FAFBFF;
-  font-family: 'Hanken Grotesk', system-ui, sans-serif;
-  font-size: 13px;
-  font-weight: 600;
-  box-shadow: 0 12px 32px -12px rgba(6, 18, 26, 0.78), 0 2px 6px rgba(6, 18, 26, 0.32);
-  cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
-}
-
-.console-support-fab:hover {
-  background: #0C3A45;
-  border-color: rgba(247, 107, 87, 0.55);
-}
-
-.console-support-fab:focus-visible {
-  outline: 2px solid #FFC629;
-  outline-offset: 2px;
-}
-
-.console-support-fab svg {
-  color: #F76B57;
-  flex-shrink: 0;
-}
-
 @media (max-width: 639px) {
   .support-drawer {
     right: 0;
@@ -431,12 +393,6 @@
   .support-drawer-email-input {
     font-size: 16px;
   }
-
-  .console-support-fab {
-    min-height: 36px;
-    padding: 0 12px;
-    font-size: 12.5px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -445,8 +401,7 @@
   }
   .support-drawer-icon-btn,
   .support-drawer-send,
-  .support-drawer-chip,
-  .console-support-fab {
+  .support-drawer-chip {
     transition: none;
   }
 }

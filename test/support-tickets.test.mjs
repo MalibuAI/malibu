@@ -3,7 +3,13 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 import { looksLikeSecret, redactSupportSecrets, REDACTED_MARKER } from '../src/support-redact.mjs';
-import { createSupportChatDrawer, loadStoredVisitorThread, saveStoredVisitorThread } from '../src/support-chat-drawer.mjs';
+import {
+  createSupportChatDrawer,
+  initConsoleSupportChat,
+  loadStoredVisitorThread,
+  openConsoleSupportChat,
+  saveStoredVisitorThread,
+} from '../src/support-chat-drawer.mjs';
 import {
   CATEGORIES,
   formatRoleLabel,
@@ -261,6 +267,40 @@ test('public drawer stays anonymous even with Console key in localStorage; Conso
   const collectText = (n) => [n.textContent || '', ...(n.children || []).flatMap(collectText)];
   assert.equal(collectText(raceDoc.body).some((s) => s.includes('stale')), false, 'stale response must be dropped after sign-out');
   raceDrawer.close();
+});
+
+test('Console support chat mounts no floating button and opens via openConsoleSupportChat', async () => {
+  const doc = makeFakeDom();
+  const win = {
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    location: { pathname: '/console/' },
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+  };
+  const instance = initConsoleSupportChat({
+    win,
+    doc,
+    getApiKey: () => '',
+    fetchImpl: async () => ({ ok: true, json: async () => ({}) }),
+  });
+  assert.ok(instance && instance.drawer);
+  assert.equal(instance.button, undefined);
+  assert.equal(doc.body.children.some((n) => n.className === 'console-support-fab'), false);
+  assert.equal(openConsoleSupportChat({ doc }), true);
+  assert.equal(instance.drawer.isOpen(), true);
+  instance.drawer.close();
+
+  const ticketsSrc = await readFile(new URL('../console/views/tickets.js', import.meta.url), 'utf8');
+  assert.match(ticketsSrc, /openConsoleSupportChat/);
+  assert.equal(ticketsSrc.includes('data-console-support-fab'), false);
+
+  const supportCss = await readFile(new URL('../src/support-chat.css', import.meta.url), 'utf8');
+  assert.equal(supportCss.includes('.console-support-fab'), false);
+
+  const consoleHtml = await readFile(new URL('../console/index.html', import.meta.url), 'utf8');
+  assert.equal(consoleHtml.includes('data-live-nodes'), false);
+  assert.equal(consoleHtml.includes('data-pool-dot'), false);
+  assert.equal(consoleHtml.includes('ws-head-status'), false);
 });
 
 test('support copy has zero em/en dashes and zero internal references or Wholesale Pass', async () => {
