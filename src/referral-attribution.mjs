@@ -125,6 +125,16 @@ export function persistFirstTouchReferral(rec, {
   return payload;
 }
 
+/**
+ * Referral code to send as `referral_code` on Unlimited checkout: the fresh
+ * first-touch code (90-day window) or '' when there is none, so a
+ * malibu.tech/unlimited/?ref=<code> link stays attributed through checkout.
+ */
+export function referralCodeForCheckout(opts = {}) {
+  const rec = readStoredReferral(opts);
+  return rec && rec.code ? rec.code : '';
+}
+
 export function markReferralAttributed(opts = {}) {
   const existing = readStoredReferral(opts);
   if (!existing) return null;
