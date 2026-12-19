@@ -35,6 +35,11 @@ const PUBLIC_PAGES = [
   'trust/index.html',
 ];
 
+// Pages with the standard nav and footer but their own hero: nav and footer checked, hero imagery not.
+const OWN_HERO_PAGES = [
+  'uncensored/shell/index.html',
+];
+
 const TELEGRAM_URL = 'https://t.me/+r3xhuwhFO-00Yjdk';
 const TRUSTPILOT_URL = 'https://www.trustpilot.com/review/malibu.tech';
 
@@ -72,14 +77,14 @@ const EXPECTED_FOOTER_HREFS = [
 ];
 
 // Pages with their own nav and hero that still use the shared footer: checked for footer drift only.
-// /unlimited/ also lists itself under Product, right after Plans.
+// /unlimited/ also lists itself under Product, right after Plans (only that page does; see #388).
+const AFTER_PLANS = EXPECTED_FOOTER_HREFS.indexOf('/plans/') + 1;
 const FOOTER_ONLY_PAGES = {
   'unlimited/index.html': [
-    ...EXPECTED_FOOTER_HREFS.slice(0, 2),
+    ...EXPECTED_FOOTER_HREFS.slice(0, AFTER_PLANS),
     '/unlimited/',
-    ...EXPECTED_FOOTER_HREFS.slice(2),
+    ...EXPECTED_FOOTER_HREFS.slice(AFTER_PLANS),
   ],
-  'uncensored/shell/index.html': EXPECTED_FOOTER_HREFS,
 };
 
 function extractLinks(fragment) {
@@ -89,7 +94,7 @@ function extractLinks(fragment) {
 }
 
 test('all public HTML pages share canonical 6-link floating pill nav and Pacific Night footer', () => {
-  for (const rel of PUBLIC_PAGES) {
+  for (const rel of [...PUBLIC_PAGES, ...OWN_HERO_PAGES]) {
     const html = readFileSync(resolve(ROOT, rel), 'utf8');
 
     const navMatch = html.match(/<nav data-nav-pill\b[\s\S]*?<\/nav>/);
@@ -134,6 +139,16 @@ function assertCanonicalFooter(rel, html, expectedHrefs = EXPECTED_FOOTER_HREFS)
 
   const footerHrefs = extractLinks(footerHtml).map(([href]) => href);
   assert.deepEqual(footerHrefs, expectedHrefs, `${rel} footer links mismatch or duplicate`);
+
+  // Outbound footer links open in a new tab without an opener or a referrer (the X link keeps
+  // rel="me" for profile verification and only needs noopener).
+  for (const [tag] of footerHtml.matchAll(/<a\b[^>]*target="_blank"[^>]*>/g)) {
+    const relAttr = (tag.match(/\brel="([^"]*)"/) || [, ''])[1].split(/\s+/);
+    assert.ok(relAttr.includes('noopener'), `${rel} footer link missing rel=noopener: ${tag}`);
+    if (!relAttr.includes('me')) {
+      assert.ok(relAttr.includes('noreferrer'), `${rel} footer link missing rel=noreferrer: ${tag}`);
+    }
+  }
 }
 
 test('verify/index.html and trust/index.html contain zero inline style attributes for strict CSP compatibility', () => {
