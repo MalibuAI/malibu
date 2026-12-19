@@ -308,8 +308,15 @@ test('dashboard.js mounts and renders signed-in Home view with populated recent_
     }
     assert.ok(root._content.innerHTML.includes('<span class="pay-rail-pill live">● USDC (Base)</span>'), 'expected USDC (Base) pill on fallback');
     assert.equal(root._content.innerHTML.includes('USDT (Tron)'), false, 'must omit USDT (Tron) pill when disabled');
-    assert.equal(root._content.innerHTML.includes('Card (Stripe)'), false, 'must omit Card (Stripe) pill when disabled');
-    assert.equal(root._content.innerHTML.includes('Card · Soon'), false, 'must not render a Card · Soon placeholder');
+    // With only base_usdc enabled the whole view renders exactly one rail pill (USDC), and no card pill
+    // or placeholder under any label, inside or outside the rail strip.
+    const html = root._content.innerHTML;
+    assert.equal((html.match(/class="pay-rail-pill\b/g) || []).length, 1, 'Stripe-disabled view must render exactly one rail pill');
+    assert.doesNotMatch(html, /Card \(Stripe\)|Card · Soon|Card · Planned/, 'must not render a Card pill or placeholder when Stripe is disabled');
+    const railStrip = html.match(/<div class="pay-rails-strip"[^>]*>((?:(?!<\/?div\b)[\s\S])*)<\/div>/);
+    assert.ok(railStrip, 'expected the payment rail strip (with no nested divs) on fallback');
+    assert.equal(railStrip[1].trim(), '<span class="pay-rail-pill live">● USDC (Base)</span>', 'Stripe-disabled strip must hold only the USDC pill');
+    assert.doesNotMatch(railStrip[1], /card/i, 'rail strip must not mention a card when Stripe is disabled');
 
     // Exercise downloadCsv() delegated click handler (which also calls reqTimestamp)
     root.dispatch('click', {
