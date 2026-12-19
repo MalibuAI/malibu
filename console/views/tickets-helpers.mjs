@@ -3,6 +3,7 @@ export const CATEGORIES = [
   ['plans', 'Malibu Plans'],
   ['api_error', 'API / Model Error'],
   ['account_keys', 'Account & Keys'],
+  ['general', 'General'],
   ['other', 'Other'],
 ];
 

@@ -30,6 +30,7 @@ export function mount(root, { esc, toast, openSignIn, onAuthChanged }) {
   let recentRequests = [];
   let attachedRequestId = '';
   let disposed = false;
+  let renderSeq = 0;
 
   const urlTicket = new URLSearchParams(window.location.search).get('ticket');
   if (urlTicket) {
@@ -83,6 +84,7 @@ export function mount(root, { esc, toast, openSignIn, onAuthChanged }) {
   }
 
   async function renderList() {
+    const seq = ++renderSeq;
     mode = 'list';
     activeTicketId = '';
     setTicketQuery('');
@@ -97,7 +99,7 @@ export function mount(root, { esc, toast, openSignIn, onAuthChanged }) {
     try {
       // Gateway groups resolved and closed together for status=resolved.
       const res = await listTickets({ status: activeTab });
-      if (disposed || mode !== 'list') return;
+      if (disposed || seq !== renderSeq) return;
       const items = Array.isArray(res?.data) ? res.data : [];
       const listEl = bodyEl.querySelector('[data-ticket-list]');
       if (!listEl) return;
@@ -107,7 +109,7 @@ export function mount(root, { esc, toast, openSignIn, onAuthChanged }) {
       }
       listEl.innerHTML = `<div class="ticket-list">${items.map((t) => renderTicketRowHtml(t, esc)).join('')}</div>`;
     } catch (err) {
-      if (handleAuthError(err) || disposed) return;
+      if (handleAuthError(err) || disposed || seq !== renderSeq) return;
       const listEl = bodyEl.querySelector('[data-ticket-list]');
       if (listEl) listEl.innerHTML = `<div class="empty err">${esc(err?.message || 'Could not load tickets.')}</div>`;
     }
@@ -123,6 +125,7 @@ export function mount(root, { esc, toast, openSignIn, onAuthChanged }) {
   }
 
   async function renderNewForm() {
+    const seq = ++renderSeq;
     mode = 'new';
     activeTicketId = '';
     setTicketQuery('');
@@ -173,7 +176,7 @@ export function mount(root, { esc, toast, openSignIn, onAuthChanged }) {
     subEl?.addEventListener('input', updateWarn);
 
     await loadRecentRequests();
-    if (disposed || mode !== 'new') return;
+    if (disposed || seq !== renderSeq) return;
     const reqWrap = bodyEl.querySelector('[data-recent-reqs]');
     if (!reqWrap) return;
     if (recentRequests.length === 0) {
@@ -191,6 +194,7 @@ export function mount(root, { esc, toast, openSignIn, onAuthChanged }) {
   }
 
   async function renderDetail(ticketId) {
+    const seq = ++renderSeq;
     mode = 'detail';
     activeTicketId = ticketId;
     setTicketQuery(ticketId);
@@ -199,7 +203,7 @@ export function mount(root, { esc, toast, openSignIn, onAuthChanged }) {
 
     try {
       const res = await getTicket(ticketId);
-      if (disposed || mode !== 'detail' || activeTicketId !== ticketId) return;
+      if (disposed || seq !== renderSeq) return;
       const t = res?.ticket;
       const msgs = Array.isArray(res?.messages) ? res.messages : [];
       if (!t) {
@@ -248,7 +252,7 @@ export function mount(root, { esc, toast, openSignIn, onAuthChanged }) {
         if (replyWarn) replyWarn.hidden = !looksLikeSecret(replyInput.value);
       });
     } catch (err) {
-      if (handleAuthError(err) || disposed) return;
+      if (handleAuthError(err) || disposed || seq !== renderSeq) return;
       bodyEl.innerHTML = `<div class="panel"><div class="empty err">${esc(err?.message || 'Could not load ticket.')}</div><div class="row"><button type="button" class="btn ghost" data-back-list>Back to tickets</button></div></div>`;
     }
   }
@@ -303,11 +307,14 @@ export function mount(root, { esc, toast, openSignIn, onAuthChanged }) {
     }
     if (e.target.closest('[data-close-ticket]') && activeTicketId) {
       const btn = e.target.closest('[data-close-ticket]');
+      const closingId = activeTicketId;
+      const seqAtClick = renderSeq;
       btn.disabled = true;
       try {
-        await closeTicket(activeTicketId);
+        await closeTicket(closingId);
+        if (disposed || seqAtClick !== renderSeq) return;
         toast?.('Ticket closed.');
-        renderDetail(activeTicketId);
+        renderDetail(closingId);
       } catch (err) {
         btn.disabled = false;
         if (!handleAuthError(err)) toast?.(err?.message || 'Could not close ticket.');

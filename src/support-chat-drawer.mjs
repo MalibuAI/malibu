@@ -2,7 +2,6 @@ import { looksLikeSecret, redactSupportSecrets } from './support-redact.mjs';
 
 const API_BASE = '/api/mp';
 const VISITOR_STORAGE_KEY = 'malibu.support.visitor_thread';
-const KEY_STORAGE = 'malibu.mp.key';
 const FAST_POLL_MS = 2500;
 const IDLE_POLL_MS = 12000;
 const FAST_POLL_WINDOW_MS = 120000;
@@ -45,14 +44,6 @@ export function saveStoredVisitorThread(thread, storage = globalThis.localStorag
   writeJsonStorage(storage, VISITOR_STORAGE_KEY, thread);
 }
 
-function loadConsoleKey(storage = globalThis.localStorage) {
-  try {
-    return storage?.getItem(KEY_STORAGE) || '';
-  } catch {
-    return '';
-  }
-}
-
 function formatTime(iso) {
   if (!iso) return '';
   const d = new Date(iso);
@@ -81,7 +72,9 @@ export function createSupportChatDrawer(options = {}) {
   const win = options.win ?? (typeof window !== 'undefined' ? window : null);
   const doc = options.doc ?? (typeof document !== 'undefined' ? document : null);
   const fetchImpl = options.fetchImpl ?? (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
-  const getApiKey = options.getApiKey ?? (() => loadConsoleKey(win?.localStorage));
+  // Public pages stay anonymous and never read the Console API key from storage.
+  // Console passes getApiKey explicitly via initConsoleSupportChat.
+  const getApiKey = options.getApiKey ?? (() => '');
   const onOpenTickets = options.onOpenTickets ?? null;
   const isConsole = Boolean(options.isConsole);
   const onClose = options.onClose ?? null;
@@ -108,7 +101,7 @@ export function createSupportChatDrawer(options = {}) {
   let pollTimer = null;
   let lastUserSendAt = 0;
   let sending = false;
-  let claimAttemptedFor = '';
+  let claimAttemptedTicketId = '';
 
   function currentAuthKey() {
     return String(getApiKey() || '').trim();
@@ -314,9 +307,8 @@ export function createSupportChatDrawer(options = {}) {
   async function tryClaimVisitorThread() {
     const authKey = currentAuthKey();
     if (!authKey || !visitorThread) return;
-    const claimKey = `${visitorThread.ticketId}:${authKey.slice(0, 12)}`;
-    if (claimAttemptedFor === claimKey) return;
-    claimAttemptedFor = claimKey;
+    if (claimAttemptedTicketId === visitorThread.ticketId) return;
+    claimAttemptedTicketId = visitorThread.ticketId;
     try {
       const res = await apiRequest('/v1/tickets/claim', {
         method: 'POST',
@@ -500,6 +492,7 @@ export function createSupportChatDrawer(options = {}) {
     activeAccountTicketId = '';
     if (!hasAccountAuth()) {
       visitorThread = null;
+      claimAttemptedTicketId = '';
       saveStoredVisitorThread(null, win.localStorage);
     }
     syncDefaultBanner();
@@ -663,9 +656,10 @@ export function createSupportChatDrawer(options = {}) {
 let sharedDrawer = null;
 const consoleChatInstances = new WeakMap();
 
+// Public marketing-page singleton (anonymous only; Console uses initConsoleSupportChat).
 export function openSupportChatDrawer(options = {}) {
   if (!sharedDrawer) {
-    sharedDrawer = createSupportChatDrawer(options);
+    sharedDrawer = createSupportChatDrawer({ win: options.win, doc: options.doc, fetchImpl: options.fetchImpl });
   }
   return sharedDrawer.open(options.triggerEl ?? null);
 }

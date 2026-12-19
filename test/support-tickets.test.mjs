@@ -3,8 +3,9 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 import { looksLikeSecret, redactSupportSecrets, REDACTED_MARKER } from '../src/support-redact.mjs';
-import { loadStoredVisitorThread, saveStoredVisitorThread } from '../src/support-chat-drawer.mjs';
+import { createSupportChatDrawer, loadStoredVisitorThread, saveStoredVisitorThread } from '../src/support-chat-drawer.mjs';
 import {
+  CATEGORIES,
   formatRoleLabel,
   formatStamp,
   renderSignedOutTicketsHtml,
@@ -127,10 +128,96 @@ test('support client documents email-only capture and grouped resolved status co
   const drawerSrc = await readFile(new URL('../src/support-chat-drawer.mjs', import.meta.url), 'utf8');
   assert.match(drawerSrc, /\/v1\/support\/chat\/\$\{encodeURIComponent\(visitorThread\.ticketId\)\}\/messages/);
   assert.match(drawerSrc, /body:\s*\{\s*email\s*\}/);
+  assert.equal(drawerSrc.includes('malibu.mp.key'), false, 'public drawer must not read Console key from storage');
+  assert.equal(CATEGORIES.some(([id]) => id === 'general'), true, 'CATEGORIES must include general');
 
   const ticketsSrc = await readFile(new URL('../console/views/tickets.js', import.meta.url), 'utf8');
   assert.match(ticketsSrc, /data-tab="resolved">Resolved &amp; Closed</);
   assert.match(ticketsSrc, /listTickets\(\{\s*status:\s*activeTab\s*\}\)/);
+});
+
+function makeFakeDom() {
+  const makeNode = (tag) => ({
+    tag,
+    className: '',
+    textContent: '',
+    innerHTML: '',
+    value: '',
+    type: '',
+    hidden: false,
+    disabled: false,
+    children: [],
+    style: {},
+    classList: { add() {}, remove() {}, toggle() {} },
+    setAttribute() {},
+    addEventListener() {},
+    appendChild(child) { this.children.push(child); return child; },
+    focus() {},
+    querySelector() { return null; },
+    scrollHeight: 0,
+    scrollTop: 0,
+    clientHeight: 100,
+  });
+  const body = makeNode('body');
+  const doc = {
+    body,
+    activeElement: body,
+    createElement: (tag) => makeNode(tag),
+    querySelector: () => null,
+    addEventListener() {},
+  };
+  return doc;
+}
+
+test('public drawer stays anonymous even with Console key in localStorage; Console drawer claims stored thread', async () => {
+  const map = new Map([
+    ['malibu.mp.key', 'mp_should_not_be_read_by_public_drawer'],
+    ['malibu.support.visitor_thread', JSON.stringify({ ticketId: 'tkt_vis_9', visitorToken: 'sv_tok9', email: '' })],
+  ]);
+  const storage = {
+    getItem: (k) => map.get(k) ?? null,
+    setItem: (k, v) => map.set(k, v),
+    removeItem: (k) => map.delete(k),
+  };
+  const win = { localStorage: storage, location: { pathname: '/pricing' }, setTimeout: () => 0, clearTimeout: () => {} };
+
+  const publicCalls = [];
+  const pubDrawer = createSupportChatDrawer({
+    win,
+    doc: makeFakeDom(),
+    fetchImpl: async (url, init) => {
+      publicCalls.push({ url, headers: init?.headers || {} });
+      return { ok: true, json: async () => ({ ticket: { ticket_id: 'tkt_vis_9', status: 'open' }, messages: [] }) };
+    },
+  });
+  await pubDrawer.open();
+  assert.equal(publicCalls.length, 1);
+  assert.equal(publicCalls[0].url, '/api/mp/v1/support/chat/tkt_vis_9');
+  assert.equal(publicCalls[0].headers.Authorization, undefined);
+  assert.equal(publicCalls[0].headers['X-Support-Visitor-Token'], 'sv_tok9');
+  pubDrawer.close();
+
+  const consoleCalls = [];
+  const consoleDrawer = createSupportChatDrawer({
+    win,
+    doc: makeFakeDom(),
+    isConsole: true,
+    getApiKey: () => 'mp_console_token',
+    fetchImpl: async (url, init) => {
+      consoleCalls.push({ url, method: init?.method || 'GET', headers: init?.headers || {}, body: init?.body });
+      if (url === '/api/mp/v1/tickets/claim') {
+        return { ok: true, json: async () => ({ ticket: { ticket_id: 'tkt_vis_9', status: 'open' } }) };
+      }
+      return { ok: true, json: async () => ({ ticket: { ticket_id: 'tkt_vis_9', status: 'open' }, messages: [] }) };
+    },
+  });
+  await consoleDrawer.open();
+  assert.equal(consoleCalls[0].url, '/api/mp/v1/tickets/claim');
+  assert.equal(consoleCalls[0].method, 'POST');
+  assert.equal(consoleCalls[0].headers.Authorization, 'Bearer mp_console_token');
+  assert.equal(consoleCalls[0].headers['X-Support-Visitor-Token'], 'sv_tok9');
+  assert.equal(loadStoredVisitorThread(storage), null);
+  consoleDrawer.close();
 });
 
 test('support copy has zero em/en dashes and zero internal references or Wholesale Pass', async () => {
