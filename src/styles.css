@@ -2208,6 +2208,14 @@ html.holiday-hero-pending .home-hero-mascot {
     min-height: auto;
     align-items: flex-start;
   }
+  /* The hero's bottom padding plus the next section's top padding read as
+     one ~150px gap on phones; trim both so the copy flows into #proof. */
+  .home-hero .hero-content {
+    padding-bottom: 40px;
+  }
+  .home-hero + .home-strip {
+    padding-top: 48px;
+  }
 }
 
 .hero-content {
