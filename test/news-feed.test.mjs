@@ -39,9 +39,9 @@ test('canonical public/news.json validates, includes Dec 13 updates, and stays s
   const result = validateNewsFeed(feed);
   assert.equal(result.ok, true, result.errors.join('\n'));
   assert.equal(feed.schema_version, NEWS_SCHEMA_VERSION);
-  assert.equal(feed.updated_at, '2026-12-13');
-  assert.equal(feed.items.length, 9);
-  assert.equal(feed.items[0].date, '2026-12-13');
+  assert.equal(feed.updated_at, '2026-12-19');
+  assert.equal(feed.items.length, 14);
+  assert.equal(feed.items[0].date, '2026-12-19');
 
   const pinned = feed.items.filter((i) => i.pinned_banner);
   assert.equal(pinned.length, 1);
@@ -184,16 +184,16 @@ test('surface selectors and runtime normalizers respect surfaces and pinned_bann
 
 test('Console drawer normalizer and unread tracking react to new /news.json items', () => {
   const feed = JSON.parse(readFileSync(join(ROOT, 'public', 'news.json'), 'utf8'));
-  const normalized = normalizeChangelog(feed, Date.parse('2026-12-13T12:00:00Z'));
-  assert.equal(normalized.length, 9);
+  const normalized = normalizeChangelog(feed, Date.parse('2026-12-19T12:00:00Z'));
+  assert.equal(normalized.length, 14);
   assert.equal(normalized[0].feedBadge, 'NEW');
-  assert.equal(normalized[0].pill, 'No signup');
+  assert.equal(normalized[0].pill, 'Support');
 
   const html = renderWhatsNewList(normalized.map((item, i) => ({ ...item, unread: i === 0 })));
   assert.match(html, /whats-new-badge">NEW</);
-  assert.match(html, /whats-new-pill">No signup</);
+  assert.match(html, /whats-new-pill">Support</);
 
-  const { items } = buildWhatsNewFeed({ changelog: feed, now: Date.parse('2026-12-13T12:00:00Z') });
+  const { items } = buildWhatsNewFeed({ changelog: feed, now: Date.parse('2026-12-19T12:00:00Z') });
   const prevSeen = items.slice(1).map((i) => i.id);
   assert.deepEqual(unreadIds(items, prevSeen), [items[0].id]);
 

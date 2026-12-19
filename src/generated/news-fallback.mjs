@@ -2,8 +2,93 @@
 // Do not edit by hand; run `npm run news:sync` after modifying public/news.json.
 export const DEFAULT_NEWS_FEED = Object.freeze({
   "schema_version": 1,
-  "updated_at": "2026-12-13",
+  "updated_at": "2026-12-19",
   "items": [
+    {
+      "id": "support-chat-tickets-2026-12-19",
+      "date": "2026-12-19",
+      "title": "First-party support chat and Console tickets",
+      "summary": "Message Malibu support directly from any page or track active and resolved tickets inside Console without leaving your account.",
+      "badge": "NEW",
+      "cta_label": "Open Tickets",
+      "cta_url": "/console/tickets/",
+      "banner_text": "Live first-party support chat and Console ticket tracking are now available",
+      "pinned_banner": false,
+      "surfaces": [
+        "web_banner",
+        "console",
+        "macos_app"
+      ],
+      "price_pill": "Support"
+    },
+    {
+      "id": "deepseek-1214-vision-2026-12-19",
+      "date": "2026-12-19",
+      "title": "Image input support for DeepSeek V4.1 Flash 1214",
+      "summary": "Send screenshots, diagrams, and images directly to DeepSeek V4.1 Flash 1214 over the API and in Console.",
+      "badge": "MODEL",
+      "cta_label": "Browse Models",
+      "cta_url": "/models/",
+      "banner_text": "DeepSeek V4.1 Flash 1214 now accepts image inputs over the API and Console",
+      "pinned_banner": false,
+      "surfaces": [
+        "web_banner",
+        "console",
+        "macos_app"
+      ],
+      "price_pill": "Vision"
+    },
+    {
+      "id": "unlimited-plan-1214-2026-12-18",
+      "date": "2026-12-18",
+      "title": "Malibu Unlimited Plan is live at $29 for 30 days",
+      "summary": "Run DeepSeek V4.1 Flash 1214 across 2 concurrent coding-agent streams with no monthly token cap over OpenAI, Anthropic, and Responses APIs.",
+      "badge": "PRICING",
+      "cta_label": "See Unlimited",
+      "cta_url": "/unlimited/",
+      "banner_text": "Malibu Unlimited Plan: DeepSeek V4.1 Flash 1214 across 2 agent streams for $29 / 30 days",
+      "pinned_banner": false,
+      "surfaces": [
+        "web_banner",
+        "console",
+        "macos_app"
+      ],
+      "price_pill": "$29 / 30 days"
+    },
+    {
+      "id": "deepseek-1214-uncensored-tee-2026-12-18",
+      "date": "2026-12-18",
+      "title": "DeepSeek V4.1 Flash 1214 Uncensored TEE is live",
+      "summary": "Upgraded to the 1214 build with hardware-attested Intel TDX isolation and zero data retention at $0.58 input, $0.082 cached, and $1.79 output per 1M tokens.",
+      "badge": "MODEL",
+      "cta_label": "Browse Models",
+      "cta_url": "/models/",
+      "banner_text": "DeepSeek V4.1 Flash 1214 Uncensored TEE is live at $0.58 / $1.79 per 1M",
+      "pinned_banner": false,
+      "surfaces": [
+        "web_banner",
+        "console",
+        "macos_app"
+      ],
+      "price_pill": "$0.58 / 1M"
+    },
+    {
+      "id": "console-google-signin-device-connect-2026-12-18",
+      "date": "2026-12-18",
+      "title": "Google sign-in, device connect, and Earn USDC payouts",
+      "summary": "Sign in to Console with Google, approve CLI device logins at malibu.tech/console/connect, and choose USDC on Base or API credits on Earn.",
+      "badge": "UPGRADE",
+      "cta_label": "Open Console",
+      "cta_url": "/console/",
+      "banner_text": "Sign in to Console with Google and approve CLI logins at /console/connect",
+      "pinned_banner": false,
+      "surfaces": [
+        "web_banner",
+        "console",
+        "macos_app"
+      ],
+      "price_pill": "Console"
+    },
     {
       "id": "instant-uncensored-demo-2026-12-13",
       "date": "2026-12-13",
