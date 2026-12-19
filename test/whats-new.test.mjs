@@ -18,7 +18,7 @@ import {
   unreadIds,
 } from '../src/whats-new.mjs';
 
-const NOW = Date.parse('2026-12-13T12:00:00Z');
+const NOW = Date.parse('2026-12-19T12:00:00Z');
 
 function memoryStorage(initial = {}) {
   const data = { ...initial };
@@ -37,11 +37,16 @@ test('published news feed matches the default Console feed and stays public', ()
   const defaults = normalizeChangelog(DEFAULT_WHATS_NEW, NOW);
   assert.deepEqual(published, defaults);
   assert.deepEqual(fromNews, defaults);
-  assert.equal(published.length, 9);
-  assert.equal(published[0].date, '2026-12-13');
+  assert.equal(published.length, 14);
+  assert.equal(published[0].date, '2026-12-19');
 
   const blob = JSON.stringify(raw);
   assert.equal(hasForbiddenTerms(blob), false);
+  assert.match(blob, /First-party support chat and Console tickets/);
+  assert.match(blob, /Image input support for DeepSeek V4\.1 Flash 1214/);
+  assert.match(blob, /Malibu Unlimited Plan is live at \$29 for 30 days/);
+  assert.match(blob, /DeepSeek V4\.1 Flash 1214 Uncensored TEE is live/);
+  assert.match(blob, /Google sign-in, device connect, and Earn USDC payouts/);
   assert.match(blob, /Zero-signup uncensored demo chat is live/);
   assert.match(blob, /DeepSeek V4\.1 Flash at \$0\.014\/\$0\.105/);
   assert.match(blob, /Malibu Plans are live/);

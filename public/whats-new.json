@@ -2,6 +2,61 @@
   "schema_version": 1,
   "items": [
     {
+      "id": "support-chat-tickets-2026-12-19",
+      "kind": "feature",
+      "date": "2026-12-19",
+      "title": "First-party support chat and Console tickets",
+      "summary": "Message Malibu support directly from any page or track active and resolved tickets inside Console without leaving your account.",
+      "badge": "NEW",
+      "pill": "Support",
+      "cta": "Open Tickets",
+      "href": "/console/tickets/"
+    },
+    {
+      "id": "deepseek-1214-vision-2026-12-19",
+      "kind": "feature",
+      "date": "2026-12-19",
+      "title": "Image input support for DeepSeek V4.1 Flash 1214",
+      "summary": "Send screenshots, diagrams, and images directly to DeepSeek V4.1 Flash 1214 over the API and in Console.",
+      "badge": "MODEL",
+      "pill": "Vision",
+      "cta": "Browse Models",
+      "href": "/models/"
+    },
+    {
+      "id": "unlimited-plan-1214-2026-12-18",
+      "kind": "feature",
+      "date": "2026-12-18",
+      "title": "Malibu Unlimited Plan is live at $29 for 30 days",
+      "summary": "Run DeepSeek V4.1 Flash 1214 across 2 concurrent coding-agent streams with no monthly token cap over OpenAI, Anthropic, and Responses APIs.",
+      "badge": "PRICING",
+      "pill": "$29 / 30 days",
+      "cta": "See Unlimited",
+      "href": "/unlimited/"
+    },
+    {
+      "id": "deepseek-1214-uncensored-tee-2026-12-18",
+      "kind": "feature",
+      "date": "2026-12-18",
+      "title": "DeepSeek V4.1 Flash 1214 Uncensored TEE is live",
+      "summary": "Upgraded to the 1214 build with hardware-attested Intel TDX isolation and zero data retention at $0.58 input, $0.082 cached, and $1.79 output per 1M tokens.",
+      "badge": "MODEL",
+      "pill": "$0.58 / 1M",
+      "cta": "Browse Models",
+      "href": "/models/"
+    },
+    {
+      "id": "console-google-signin-device-connect-2026-12-18",
+      "kind": "feature",
+      "date": "2026-12-18",
+      "title": "Google sign-in, device connect, and Earn USDC payouts",
+      "summary": "Sign in to Console with Google, approve CLI device logins at malibu.tech/console/connect, and choose USDC on Base or API credits on Earn.",
+      "badge": "UPGRADE",
+      "pill": "Console",
+      "cta": "Open Console",
+      "href": "/console/"
+    },
+    {
       "id": "instant-uncensored-demo-2026-12-13",
       "kind": "feature",
       "date": "2026-12-13",
