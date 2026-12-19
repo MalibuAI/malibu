@@ -287,6 +287,75 @@ export async function getActivity({ window = '24h', status = 'all', model = '', 
   return j;
 }
 
+// First-party Support Tickets & Chat (/v1/tickets*).
+export async function listTickets({ status = '' } = {}) {
+  const qs = status ? `?status=${encodeURIComponent(status)}` : '';
+  const r = await fetch(`${BASE}/v1/tickets${qs}`, {
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load support tickets.');
+  return j;
+}
+
+export async function getTicket(ticketId) {
+  const r = await fetch(`${BASE}/v1/tickets/${encodeURIComponent(ticketId)}`, {
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load ticket.');
+  return j;
+}
+
+export async function createTicket({ channel = 'console_ticket', category = 'general', subject = '', message = '', request_id = '', source_page = '/console/tickets/' } = {}) {
+  const r = await fetch(`${BASE}/v1/tickets`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ channel, category, subject, message, request_id, source_page }),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not create ticket.');
+  return j;
+}
+
+export async function postTicketMessage(ticketId, message) {
+  const r = await fetch(`${BASE}/v1/tickets/${encodeURIComponent(ticketId)}/messages`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ message }),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not send reply.');
+  return j;
+}
+
+export async function closeTicket(ticketId) {
+  const r = await fetch(`${BASE}/v1/tickets/${encodeURIComponent(ticketId)}/close`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({}),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not close ticket.');
+  return j;
+}
+
+export async function claimVisitorTicket(ticketId, visitorToken) {
+  const r = await fetch(`${BASE}/v1/tickets/claim`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'X-Support-Visitor-Token': visitorToken,
+      ...authHeaders(),
+    },
+    body: JSON.stringify({ ticket_id: ticketId }),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not link chat to your account.');
+  return j;
+}
+
 export async function getBalance() {
   const r = await fetch(`${BASE}/v1/balance`, {
     headers: { Accept: 'application/json', ...authHeaders() },

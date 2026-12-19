@@ -133,11 +133,27 @@ function createMockDom(pathname = '/') {
   return { win, doc, appendedScripts, openedUrls };
 }
 
-test('default config ships Telegram URL, Crisp provider, /console exclusion, and chat disabled', () => {
+test('default config ships Telegram URL, first-party Malibu chat enabled, and /console exclusion', () => {
   assert.match(TELEGRAM_URL, /^https:\/\/t\.me\//);
-  assert.equal(CHAT_PROVIDER, 'crisp');
-  assert.equal(CHAT_ENABLED, false);
+  assert.equal(CHAT_PROVIDER, 'malibu');
+  assert.equal(CHAT_ENABLED, true);
   assert.deepEqual(EXCLUDED_PATH_PREFIXES, ['/console']);
+});
+
+test('malibu chat provider opens first-party drawer without loading third-party scripts', async () => {
+  const { win, doc, appendedScripts } = createMockDom('/');
+  let opened = 0;
+  const dock = initCommunityDock({
+    win,
+    doc,
+    pathname: '/',
+    config: { TELEGRAM_URL, CHAT_PROVIDER: 'malibu', CHAT_ENABLED: true },
+    openMalibuChat: async () => { opened += 1; },
+  });
+  dock.querySelector('[data-community-chat]').dispatch('click');
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(opened, 1);
+  assert.equal(appendedScripts.length, 0);
 });
 
 test('dock renders both buttons with expected hrefs and aria-labels when CHAT_ENABLED is true', () => {
@@ -197,7 +213,7 @@ test('chat script loads lazily on first click and falls back to Telegram if bloc
     doc,
     pathname: '/models/',
     timeoutMs: 0,
-    config: { TELEGRAM_URL, CHAT_ENABLED: true, CHAT_SITE_ID: 'crisp-public-id' },
+    config: { TELEGRAM_URL, CHAT_PROVIDER: 'crisp', CHAT_ENABLED: true, CHAT_SITE_ID: 'crisp-public-id' },
   });
 
   assert.ok(dock, 'dock should mount on /models/');
@@ -231,7 +247,7 @@ test('chat loader falls back to Telegram when CHAT_SITE_ID is empty', () => {
     win,
     doc,
     timeoutMs: 0,
-    config: { TELEGRAM_URL, CHAT_ENABLED: true, CHAT_SITE_ID: '' },
+    config: { TELEGRAM_URL, CHAT_PROVIDER: 'crisp', CHAT_ENABLED: true, CHAT_SITE_ID: '' },
   });
 
   const started = openChat();
@@ -252,7 +268,7 @@ test('chat loader surfaces in-dock Telegram fallback when window.open is popup-b
     doc: mobile.doc,
     pathname: '/plans/',
     timeoutMs: 0,
-    config: { TELEGRAM_URL, CHAT_ENABLED: true, CHAT_SITE_ID: 'crisp-public-id' },
+    config: { TELEGRAM_URL, CHAT_PROVIDER: 'crisp', CHAT_ENABLED: true, CHAT_SITE_ID: 'crisp-public-id' },
   });
 
   mobileDock.querySelector('[data-community-chat]').dispatch('click');
@@ -276,7 +292,7 @@ test('chat loader surfaces in-dock Telegram fallback when window.open is popup-b
     doc: desktop.doc,
     pathname: '/plans/',
     timeoutMs: 0,
-    config: { TELEGRAM_URL, CHAT_ENABLED: true, CHAT_SITE_ID: 'crisp-public-id' },
+    config: { TELEGRAM_URL, CHAT_PROVIDER: 'crisp', CHAT_ENABLED: true, CHAT_SITE_ID: 'crisp-public-id' },
   });
 
   desktopDock.querySelector('[data-community-chat]').dispatch('click');

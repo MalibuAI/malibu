@@ -1,0 +1,695 @@
+import { looksLikeSecret, redactSupportSecrets } from './support-redact.mjs';
+
+const API_BASE = '/api/mp';
+const VISITOR_STORAGE_KEY = 'malibu.support.visitor_thread';
+const KEY_STORAGE = 'malibu.mp.key';
+const FAST_POLL_MS = 2500;
+const IDLE_POLL_MS = 12000;
+const FAST_POLL_WINDOW_MS = 120000;
+
+const QUICK_PROMPTS = [
+  'How do I connect Claude Code?',
+  'Which Malibu Plan fits me?',
+  'My API request failed',
+];
+
+function readJsonStorage(storage, key) {
+  try {
+    const raw = storage?.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeJsonStorage(storage, key, val) {
+  try {
+    if (!val) storage?.removeItem(key);
+    else storage?.setItem(key, JSON.stringify(val));
+  } catch {
+    // storage blocked
+  }
+}
+
+export function loadStoredVisitorThread(storage = globalThis.localStorage) {
+  const data = readJsonStorage(storage, VISITOR_STORAGE_KEY);
+  if (!data || !data.ticketId || !data.visitorToken) return null;
+  return {
+    ticketId: String(data.ticketId),
+    visitorToken: String(data.visitorToken),
+    email: data.email ? String(data.email) : '',
+  };
+}
+
+export function saveStoredVisitorThread(thread, storage = globalThis.localStorage) {
+  writeJsonStorage(storage, VISITOR_STORAGE_KEY, thread);
+}
+
+function loadConsoleKey(storage = globalThis.localStorage) {
+  try {
+    return storage?.getItem(KEY_STORAGE) || '';
+  } catch {
+    return '';
+  }
+}
+
+function formatTime(iso) {
+  if (!iso) return '';
+  try {
+    return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  } catch {
+    return '';
+  }
+}
+
+function roleLabel(msg) {
+  if (msg?.sender_role === 'user') return 'You';
+  if (msg?.sender_label) return msg.sender_label;
+  return msg?.sender_role === 'operator' ? 'Malibu Support' : 'Malibu Support Agent';
+}
+
+function el(doc, tag, className, text) {
+  const node = doc.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+
+/**
+ * Create a single reusable Malibu Support Chat drawer controller.
+ * Public pages and Console both use this component with same-origin /api/mp/*.
+ */
+export function createSupportChatDrawer(options = {}) {
+  const win = options.win ?? (typeof window !== 'undefined' ? window : null);
+  const doc = options.doc ?? (typeof document !== 'undefined' ? document : null);
+  const fetchImpl = options.fetchImpl ?? (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
+  const getApiKey = options.getApiKey ?? (() => loadConsoleKey(win?.localStorage));
+  const onOpenTickets = options.onOpenTickets ?? null;
+  const isConsole = Boolean(options.isConsole);
+  const onClose = options.onClose ?? null;
+
+  if (!win || !doc || !doc.body || !fetchImpl) {
+    return { open: () => false, close: () => {}, isOpen: () => false };
+  }
+
+  let root = null;
+  let listEl = null;
+  let statusEl = null;
+  let bannerEl = null;
+  let emailBoxEl = null;
+  let emailInputEl = null;
+  let inputEl = null;
+  let sendBtnEl = null;
+  let errEl = null;
+  let lastTriggerEl = null;
+
+  let ticket = null;
+  let messages = [];
+  let visitorThread = loadStoredVisitorThread(win.localStorage);
+  let activeAccountTicketId = '';
+  let pollTimer = null;
+  let lastUserSendAt = 0;
+  let sending = false;
+  let claimAttemptedFor = '';
+
+  function currentAuthKey() {
+    return String(getApiKey() || '').trim();
+  }
+
+  function hasAccountAuth() {
+    return Boolean(currentAuthKey());
+  }
+
+  function sourcePage() {
+    const p = String(win.location?.pathname || '/');
+    return p.startsWith('/') ? p.slice(0, 180) : '/';
+  }
+
+  async function apiRequest(path, { method = 'GET', body = null, visitorToken = '', authKey = '' } = {}) {
+    const headers = { Accept: 'application/json' };
+    if (body !== null) headers['Content-Type'] = 'application/json';
+    if (authKey) headers.Authorization = `Bearer ${authKey}`;
+    if (visitorToken) headers['X-Support-Visitor-Token'] = visitorToken;
+    const res = await fetchImpl(`${API_BASE}${path}`, {
+      method,
+      headers,
+      body: body !== null ? JSON.stringify(body) : undefined,
+    });
+    let json = null;
+    try {
+      json = await res.json();
+    } catch {
+      json = null;
+    }
+    if (!res.ok) {
+      const msg = json?.error?.message || `Support request failed (${res.status}).`;
+      const err = new Error(msg);
+      err.status = res.status;
+      err.code = json?.error?.code || '';
+      throw err;
+    }
+    return json;
+  }
+
+  function showError(msg) {
+    if (!errEl) return;
+    errEl.textContent = msg || '';
+    errEl.hidden = !msg;
+  }
+
+  function renderBanner({ warn = false, text = '', actionLabel = '', onAction = null } = {}) {
+    if (!bannerEl) return;
+    bannerEl.innerHTML = '';
+    if (!text) {
+      bannerEl.hidden = true;
+      return;
+    }
+    bannerEl.hidden = false;
+    bannerEl.classList.toggle('is-warn', warn);
+    bannerEl.appendChild(el(doc, 'span', '', text));
+    if (actionLabel && onAction) {
+      const btn = el(doc, 'button', 'support-drawer-banner-link', actionLabel);
+      btn.type = 'button';
+      btn.addEventListener('click', onAction);
+      bannerEl.appendChild(btn);
+    }
+  }
+
+  function syncDefaultBanner() {
+    if (looksLikeSecret(inputEl?.value || '')) {
+      renderBanner({
+        warn: true,
+        text: 'We will scrub secret keys before sending. Please do not paste API keys.',
+      });
+      return;
+    }
+    if (hasAccountAuth()) {
+      renderBanner({
+        text: isConsole
+          ? 'Linked to your account automatically. Never paste API keys.'
+          : 'Signed in. Messages link to your account.',
+        actionLabel: onOpenTickets ? 'All tickets' : (isConsole ? '' : 'Console'),
+        onAction: onOpenTickets
+          ? () => {
+              close();
+              onOpenTickets(ticket?.ticket_id || '');
+            }
+          : !isConsole
+            ? () => {
+                win.location.href = '/console/tickets/';
+              }
+            : null,
+      });
+    } else {
+      renderBanner({
+        text: 'Ask anything about Malibu. No login required.',
+      });
+    }
+  }
+
+  function renderStatus() {
+    if (!statusEl) return;
+    if (ticket?.human_assigned || ticket?.status === 'escalated') {
+      statusEl.textContent = 'Forwarded to a human';
+      statusEl.classList.add('is-human');
+      return;
+    }
+    if (ticket?.status === 'closed') {
+      statusEl.textContent = 'Closed';
+      statusEl.classList.remove('is-human');
+      return;
+    }
+    if (ticket?.status === 'resolved') {
+      statusEl.textContent = 'Resolved';
+      statusEl.classList.remove('is-human');
+      return;
+    }
+    statusEl.textContent = 'Support agent online';
+    statusEl.classList.remove('is-human');
+  }
+
+  function shouldShowEmailBox() {
+    if (hasAccountAuth()) return false;
+    if (!ticket || ticket.has_email || visitorThread?.email) return false;
+    return messages.length >= 1 || ticket.status === 'escalated' || ticket.status === 'waiting_on_user';
+  }
+
+  function renderMessages() {
+    if (!listEl) return;
+    const atBottom = listEl.scrollHeight - listEl.scrollTop - listEl.clientHeight < 64;
+    listEl.innerHTML = '';
+
+    if (messages.length === 0) {
+      const empty = el(doc, 'div', 'support-drawer-empty');
+      empty.appendChild(
+        el(
+          doc,
+          'p',
+          '',
+          'Questions about models, pricing, or an API error? Our support agent replies first and brings in a human when needed.',
+        ),
+      );
+      const chips = el(doc, 'div', 'support-drawer-chips');
+      for (const prompt of QUICK_PROMPTS) {
+        const chip = el(doc, 'button', 'support-drawer-chip', prompt);
+        chip.type = 'button';
+        chip.addEventListener('click', () => {
+          if (inputEl) {
+            inputEl.value = prompt;
+            inputEl.focus();
+            syncDefaultBanner();
+          }
+        });
+        chips.appendChild(chip);
+      }
+      empty.appendChild(chips);
+      listEl.appendChild(empty);
+    } else {
+      for (const msg of messages) {
+        const isUser = msg.sender_role === 'user';
+        const isOperator = msg.sender_role === 'operator';
+        const wrap = el(
+          doc,
+          'div',
+          `support-msg ${isUser ? 'is-user' : 'is-staff'}${isOperator ? ' is-operator' : ''}`,
+        );
+        const metaText = [roleLabel(msg), formatTime(msg.created_at)].filter(Boolean).join(' · ');
+        wrap.appendChild(el(doc, 'div', 'support-msg-meta', metaText));
+        wrap.appendChild(el(doc, 'div', 'support-msg-bubble', msg.body || ''));
+        listEl.appendChild(wrap);
+      }
+      if (ticket?.status === 'escalated' && !ticket.human_assigned) {
+        listEl.appendChild(
+          el(doc, 'div', 'support-drawer-status-note', 'A human team member has been notified and will follow up here.'),
+        );
+      }
+      if (ticket?.status === 'closed') {
+        listEl.appendChild(
+          el(doc, 'div', 'support-drawer-status-note', 'This conversation is closed. Click New to start another.'),
+        );
+      }
+    }
+
+    if (emailBoxEl) emailBoxEl.hidden = !shouldShowEmailBox();
+    renderStatus();
+    if (atBottom) listEl.scrollTop = listEl.scrollHeight;
+  }
+
+  function stopPolling() {
+    if (pollTimer) {
+      clearTimeout(pollTimer);
+      pollTimer = null;
+    }
+  }
+
+  function schedulePoll() {
+    stopPolling();
+    if (!root || root.hidden || doc.hidden) return;
+    if (!ticket || ticket.status === 'closed') return;
+    const isFast = Date.now() - lastUserSendAt < FAST_POLL_WINDOW_MS;
+    pollTimer = setTimeout(async () => {
+      await refreshThread({ silent: true });
+      schedulePoll();
+    }, isFast ? FAST_POLL_MS : IDLE_POLL_MS);
+  }
+
+  async function tryClaimVisitorThread() {
+    const authKey = currentAuthKey();
+    if (!authKey || !visitorThread) return;
+    const claimKey = `${visitorThread.ticketId}:${authKey.slice(0, 12)}`;
+    if (claimAttemptedFor === claimKey) return;
+    claimAttemptedFor = claimKey;
+    try {
+      const res = await apiRequest('/v1/tickets/claim', {
+        method: 'POST',
+        authKey,
+        visitorToken: visitorThread.visitorToken,
+        body: { ticket_id: visitorThread.ticketId },
+      });
+      if (res?.ticket?.ticket_id) {
+        activeAccountTicketId = res.ticket.ticket_id;
+        ticket = res.ticket;
+        saveStoredVisitorThread(null, win.localStorage);
+        visitorThread = null;
+      }
+    } catch {
+      // Already claimed, expired, or offline; ignore cleanly.
+    }
+  }
+
+  async function refreshThread({ silent = false } = {}) {
+    const authKey = currentAuthKey();
+    if (authKey && activeAccountTicketId) {
+      try {
+        const res = await apiRequest(`/v1/tickets/${encodeURIComponent(activeAccountTicketId)}`, { authKey });
+        ticket = res.ticket;
+        messages = Array.isArray(res.messages) ? res.messages : [];
+        renderMessages();
+      } catch (err) {
+        if (err.status === 404) {
+          activeAccountTicketId = '';
+          ticket = null;
+          messages = [];
+          renderMessages();
+        } else if (!silent) {
+          showError(err.message);
+        }
+      }
+      return;
+    }
+
+    if (visitorThread) {
+      try {
+        const res = await apiRequest(`/v1/support/chat/${encodeURIComponent(visitorThread.ticketId)}`, {
+          visitorToken: visitorThread.visitorToken,
+        });
+        ticket = res.ticket;
+        messages = Array.isArray(res.messages) ? res.messages : [];
+        renderMessages();
+      } catch (err) {
+        if (err.status === 404) {
+          saveStoredVisitorThread(null, win.localStorage);
+          visitorThread = null;
+          ticket = null;
+          messages = [];
+          renderMessages();
+        } else if (!silent) {
+          showError(err.message);
+        }
+      }
+    }
+  }
+
+  async function sendMessage() {
+    if (sending || !inputEl) return;
+    const raw = inputEl.value.trim();
+    if (!raw) return;
+    showError('');
+    const { text, redacted } = redactSupportSecrets(raw);
+    sending = true;
+    sendBtnEl.disabled = true;
+
+    try {
+      const authKey = currentAuthKey();
+      if (authKey) {
+        await tryClaimVisitorThread();
+        if (!activeAccountTicketId || ticket?.status === 'closed') {
+          const res = await apiRequest('/v1/tickets', {
+            method: 'POST',
+            authKey,
+            body: {
+              channel: 'console_chat',
+              category: 'general',
+              message: text,
+              source_page: sourcePage(),
+            },
+          });
+          ticket = res.ticket;
+          activeAccountTicketId = res.ticket.ticket_id;
+          messages = Array.isArray(res.messages) ? res.messages : [];
+        } else {
+          const res = await apiRequest(`/v1/tickets/${encodeURIComponent(activeAccountTicketId)}/messages`, {
+            method: 'POST',
+            authKey,
+            body: { message: text },
+          });
+          ticket = res.ticket;
+          if (res.message) messages = [...messages, res.message];
+        }
+      } else {
+        if (!visitorThread || ticket?.status === 'closed') {
+          const res = await apiRequest('/v1/support/chat', {
+            method: 'POST',
+            body: {
+              category: 'general',
+              message: text,
+              source_page: sourcePage(),
+            },
+          });
+          ticket = res.ticket;
+          messages = Array.isArray(res.messages) ? res.messages : [];
+          if (res.visitor_token) {
+            visitorThread = {
+              ticketId: res.ticket.ticket_id,
+              visitorToken: res.visitor_token,
+              email: '',
+            };
+            saveStoredVisitorThread(visitorThread, win.localStorage);
+          }
+        } else {
+          const res = await apiRequest(`/v1/support/chat/${encodeURIComponent(visitorThread.ticketId)}/messages`, {
+            method: 'POST',
+            visitorToken: visitorThread.visitorToken,
+            body: { message: text },
+          });
+          ticket = res.ticket;
+          if (res.message) messages = [...messages, res.message];
+        }
+      }
+
+      inputEl.value = '';
+      lastUserSendAt = Date.now();
+      renderMessages();
+      if (redacted) {
+        renderBanner({ warn: true, text: 'We removed a secret-looking value before sending.' });
+      } else {
+        syncDefaultBanner();
+      }
+      if (listEl) listEl.scrollTop = listEl.scrollHeight;
+      schedulePoll();
+    } catch (err) {
+      showError(err.message || 'Could not send message.');
+    } finally {
+      sending = false;
+      sendBtnEl.disabled = false;
+      inputEl?.focus();
+    }
+  }
+
+  async function submitVisitorEmail() {
+    if (!visitorThread || !emailInputEl) return;
+    const email = emailInputEl.value.trim();
+    if (!email || !email.includes('@')) {
+      showError('Enter a valid email address.');
+      return;
+    }
+    showError('');
+    try {
+      const res = await apiRequest(`/v1/support/chat/${encodeURIComponent(visitorThread.ticketId)}/messages`, {
+        method: 'POST',
+        visitorToken: visitorThread.visitorToken,
+        body: { email },
+      });
+      visitorThread.email = email;
+      saveStoredVisitorThread(visitorThread, win.localStorage);
+      ticket = res.ticket;
+      if (res.message) messages = [...messages, res.message];
+      emailInputEl.value = '';
+      renderMessages();
+      schedulePoll();
+    } catch (err) {
+      showError(err.message || 'Could not save email.');
+    }
+  }
+
+  function startNewConversation() {
+    stopPolling();
+    showError('');
+    ticket = null;
+    messages = [];
+    activeAccountTicketId = '';
+    if (!hasAccountAuth()) {
+      visitorThread = null;
+      saveStoredVisitorThread(null, win.localStorage);
+    }
+    syncDefaultBanner();
+    renderMessages();
+    inputEl?.focus();
+  }
+
+  function ensureDom() {
+    if (root) return;
+    root = el(doc, 'section', 'support-drawer');
+    root.hidden = true;
+    root.setAttribute('role', 'dialog');
+    root.setAttribute('aria-label', 'Malibu Support Chat');
+    root.setAttribute('data-support-drawer', '');
+
+    const head = el(doc, 'div', 'support-drawer-head');
+    const brand = el(doc, 'div', 'support-drawer-brand');
+    const logo = doc.createElement('img');
+    logo.className = 'support-drawer-logo';
+    logo.src = '/logo-mark-white.png';
+    logo.alt = '';
+    logo.width = 22;
+    logo.height = 22;
+    brand.appendChild(logo);
+
+    const tg = el(doc, 'div', 'support-drawer-title-group');
+    tg.appendChild(el(doc, 'h2', 'support-drawer-title', 'Malibu Support'));
+    statusEl = el(doc, 'p', 'support-drawer-sub', 'Support agent online');
+    tg.appendChild(statusEl);
+    brand.appendChild(tg);
+    head.appendChild(brand);
+
+    const actions = el(doc, 'div', 'support-drawer-actions');
+    const newBtn = el(doc, 'button', 'support-drawer-icon-btn', 'New');
+    newBtn.type = 'button';
+    newBtn.setAttribute('aria-label', 'Start a new chat');
+    newBtn.addEventListener('click', startNewConversation);
+    actions.appendChild(newBtn);
+
+    const closeBtn = el(doc, 'button', 'support-drawer-icon-btn', '×');
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', 'Close support chat');
+    closeBtn.addEventListener('click', close);
+    actions.appendChild(closeBtn);
+    head.appendChild(actions);
+    root.appendChild(head);
+
+    bannerEl = el(doc, 'div', 'support-drawer-banner');
+    bannerEl.hidden = true;
+    root.appendChild(bannerEl);
+
+    listEl = el(doc, 'div', 'support-drawer-messages');
+    listEl.setAttribute('role', 'log');
+    listEl.setAttribute('aria-live', 'polite');
+    root.appendChild(listEl);
+
+    emailBoxEl = el(doc, 'div', 'support-drawer-email');
+    emailBoxEl.hidden = true;
+    emailBoxEl.appendChild(el(doc, 'label', 'support-drawer-email-label', 'Want an email reply if you close this tab?'));
+    const emailRow = el(doc, 'div', 'support-drawer-email-row');
+    emailInputEl = doc.createElement('input');
+    emailInputEl.className = 'support-drawer-email-input';
+    emailInputEl.type = 'email';
+    emailInputEl.placeholder = 'you@company.com (optional)';
+    emailInputEl.setAttribute('aria-label', 'Email for follow-up replies');
+    const emailBtn = el(doc, 'button', 'support-drawer-email-btn', 'Save');
+    emailBtn.type = 'button';
+    emailBtn.addEventListener('click', submitVisitorEmail);
+    emailInputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        submitVisitorEmail();
+      }
+    });
+    emailRow.appendChild(emailInputEl);
+    emailRow.appendChild(emailBtn);
+    emailBoxEl.appendChild(emailRow);
+    root.appendChild(emailBoxEl);
+
+    const compose = el(doc, 'div', 'support-drawer-compose');
+    errEl = el(doc, 'p', 'support-drawer-error');
+    errEl.hidden = true;
+    compose.appendChild(errEl);
+
+    const row = el(doc, 'div', 'support-drawer-compose-row');
+    inputEl = doc.createElement('textarea');
+    inputEl.className = 'support-drawer-input';
+    inputEl.rows = 1;
+    inputEl.placeholder = 'Ask a question...';
+    inputEl.setAttribute('aria-label', 'Message Malibu Support');
+    inputEl.addEventListener('input', () => {
+      syncDefaultBanner();
+      inputEl.style.height = 'auto';
+      inputEl.style.height = `${Math.min(inputEl.scrollHeight, 112)}px`;
+    });
+    inputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    sendBtnEl = el(doc, 'button', 'support-drawer-send', 'Send');
+    sendBtnEl.type = 'button';
+    sendBtnEl.addEventListener('click', sendMessage);
+    row.appendChild(inputEl);
+    row.appendChild(sendBtnEl);
+    compose.appendChild(row);
+    root.appendChild(compose);
+
+    doc.body.appendChild(root);
+
+    doc.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && root && !root.hidden) {
+        e.stopPropagation();
+        close();
+      }
+    });
+
+    doc.addEventListener('visibilitychange', () => {
+      if (doc.hidden) stopPolling();
+      else if (root && !root.hidden) schedulePoll();
+    });
+  }
+
+  async function open(triggerEl = null) {
+    ensureDom();
+    if (triggerEl) lastTriggerEl = triggerEl;
+    else if (doc.activeElement && doc.activeElement !== doc.body) lastTriggerEl = doc.activeElement;
+    root.hidden = false;
+    syncDefaultBanner();
+    renderMessages();
+    inputEl?.focus();
+    if (hasAccountAuth() && visitorThread) {
+      await tryClaimVisitorThread();
+    }
+    if (activeAccountTicketId || visitorThread) {
+      await refreshThread({ silent: true });
+      schedulePoll();
+    }
+    return true;
+  }
+
+  function close() {
+    stopPolling();
+    if (!root) return;
+    root.hidden = true;
+    onClose?.();
+    if (lastTriggerEl && typeof lastTriggerEl.focus === 'function') {
+      lastTriggerEl.focus();
+    }
+  }
+
+  function isOpen() {
+    return Boolean(root && !root.hidden);
+  }
+
+  return { open, close, isOpen, refresh: () => refreshThread({ silent: true }) };
+}
+
+let sharedDrawer = null;
+
+export function openSupportChatDrawer(options = {}) {
+  if (!sharedDrawer) {
+    sharedDrawer = createSupportChatDrawer(options);
+  }
+  return sharedDrawer.open(options.triggerEl ?? null);
+}
+
+/**
+ * Mount a compact floating Support Chat button inside Console (independent of
+ * the public marketing community dock).
+ */
+export function initConsoleSupportChat(options = {}) {
+  const doc = options.doc ?? (typeof document !== 'undefined' ? document : null);
+  if (!doc || !doc.body) return null;
+  if (doc.querySelector('[data-console-support-fab]')) {
+    return doc.querySelector('[data-console-support-fab]');
+  }
+  const drawer = createSupportChatDrawer({ ...options, isConsole: true });
+  const btn = el(doc, 'button', 'console-support-fab');
+  btn.type = 'button';
+  btn.setAttribute('data-console-support-fab', '');
+  btn.setAttribute('aria-label', 'Open Malibu Support Chat');
+  btn.innerHTML =
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span>Support</span>';
+  btn.addEventListener('click', () => {
+    if (drawer.isOpen()) drawer.close();
+    else drawer.open(btn);
+  });
+  doc.body.appendChild(btn);
+  return { button: btn, drawer };
+}

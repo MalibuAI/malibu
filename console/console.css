@@ -2779,3 +2779,234 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   .connect-facts > div { grid-template-columns: 1fr; gap: 2px; }
   .connect-code-input { max-width: none; }
 }
+
+/* ============ SUPPORT TICKETS VIEW ============ */
+.ticket-safety-banner {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 198, 41, 0.28);
+  background: rgba(255, 198, 41, 0.08);
+  color: rgba(250, 251, 255, 0.88);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.ticket-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ticket-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(250, 251, 255, 0.10);
+  background: #0C3A45;
+  color: #FAFBFF;
+  text-align: left;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.ticket-row:hover {
+  border-color: rgba(247, 107, 87, 0.55);
+  background: #114350;
+}
+
+.ticket-row-main {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.ticket-row-subject {
+  font-size: 14.5px;
+  font-weight: 500;
+  color: #FAFBFF;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ticket-row-meta {
+  margin-top: 4px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: rgba(250, 251, 255, 0.55);
+  overflow-wrap: break-word;
+}
+
+.ticket-status {
+  flex-shrink: 0;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ticket-status.is-open {
+  background: rgba(75, 184, 208, 0.16);
+  color: #7AD6EA;
+}
+
+.ticket-status.is-waiting {
+  background: rgba(255, 198, 41, 0.16);
+  color: #FFC629;
+}
+
+.ticket-status.is-escalated {
+  background: rgba(247, 107, 87, 0.18);
+  color: #FFB3A6;
+}
+
+.ticket-status.is-closed {
+  background: rgba(250, 251, 255, 0.10);
+  color: rgba(250, 251, 255, 0.65);
+}
+
+.ticket-detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.ticket-detail-title-wrap {
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.ticket-detail-title-wrap h2 {
+  margin: 6px 0 4px;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.ticket-detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.ticket-form textarea,
+.ticket-reply-form textarea {
+  width: 100%;
+  max-width: 680px;
+  padding: 10px 12px;
+  background: #0C3A45;
+  border: 1px solid rgba(250, 251, 255, 0.14);
+  border-radius: 8px;
+  color: #FAFBFF;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.ticket-form input[type="text"] {
+  max-width: 680px;
+}
+
+.ticket-secret-warn {
+  margin-top: 6px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(247, 107, 87, 0.14);
+  border: 1px solid rgba(247, 107, 87, 0.36);
+  color: #FFC0B0;
+  font-size: 12.5px;
+  max-width: 680px;
+}
+
+.ticket-recent-reqs {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ticket-req-chip {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(250, 251, 255, 0.14);
+  background: #0C3A45;
+  color: rgba(250, 251, 255, 0.84);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.ticket-req-chip:hover {
+  border-color: rgba(247, 107, 87, 0.55);
+}
+
+.ticket-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.ticket-msg {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #0C3A45;
+  border: 1px solid rgba(250, 251, 255, 0.10);
+}
+
+.ticket-msg.is-user {
+  border-color: rgba(247, 107, 87, 0.32);
+  background: rgba(247, 107, 87, 0.08);
+}
+
+.ticket-msg.is-operator {
+  border-color: rgba(255, 198, 41, 0.35);
+}
+
+.ticket-msg-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(250, 251, 255, 0.52);
+}
+
+.ticket-msg-body {
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  color: rgba(250, 251, 255, 0.94);
+}
+
+.ticket-reply-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(250, 251, 255, 0.10);
+}
+
+@media (max-width: 639px) {
+  .ticket-form textarea,
+  .ticket-reply-form textarea,
+  .ticket-form input,
+  .ticket-form select {
+    font-size: 16px;
+  }
+}
