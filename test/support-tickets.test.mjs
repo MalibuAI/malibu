@@ -123,6 +123,16 @@ test('tickets and support routes are registered in workspace.js, vite.config.js,
   assert.equal(formatStamp(''), '');
 });
 
+test('support client documents email-only capture and grouped resolved status contracts', async () => {
+  const drawerSrc = await readFile(new URL('../src/support-chat-drawer.mjs', import.meta.url), 'utf8');
+  assert.match(drawerSrc, /\/v1\/support\/chat\/\$\{encodeURIComponent\(visitorThread\.ticketId\)\}\/messages/);
+  assert.match(drawerSrc, /body:\s*\{\s*email\s*\}/);
+
+  const ticketsSrc = await readFile(new URL('../console/views/tickets.js', import.meta.url), 'utf8');
+  assert.match(ticketsSrc, /data-tab="resolved">Resolved &amp; Closed</);
+  assert.match(ticketsSrc, /listTickets\(\{\s*status:\s*activeTab\s*\}\)/);
+});
+
 test('support copy has zero em/en dashes and zero internal references or Wholesale Pass', async () => {
   for (const rel of ['src/support-chat-drawer.mjs', 'console/views/tickets.js']) {
     const src = await readFile(new URL(`../${rel}`, import.meta.url), 'utf8');

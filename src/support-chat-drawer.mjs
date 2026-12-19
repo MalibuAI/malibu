@@ -464,6 +464,8 @@ export function createSupportChatDrawer(options = {}) {
     }
   }
 
+  // Gateway POST /v1/support/chat/{id}/messages accepts email-only payloads
+  // (storing visitor_email and recording a default follow-up note message).
   async function submitVisitorEmail() {
     if (!visitorThread || !emailInputEl) return;
     const email = emailInputEl.value.trim();
