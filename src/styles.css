@@ -7910,6 +7910,7 @@ body.has-news-banner .legal-hero {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 5px;
+  max-width: 100%;
 }
 
 .model-card .pub-cap-list,
@@ -7940,6 +7941,14 @@ body.has-news-banner .legal-hero {
   line-height: 1.35;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+  max-width: 100%;
+}
+
+/* A pill wider than its row (e.g. "Reasoning (none/low/medium/high/xhigh)" on a phone) wraps inside itself. */
+.pub-cap-pill--reasoning,
+.pub-cap-pill--custom {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .pub-cap-pill--ctx {
