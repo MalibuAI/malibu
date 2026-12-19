@@ -138,6 +138,13 @@ test('support client documents email-only capture and grouped resolved status co
   const ticketsSrc = await readFile(new URL('../console/views/tickets.js', import.meta.url), 'utf8');
   assert.match(ticketsSrc, /data-tab="resolved">Resolved &amp; Closed</);
   assert.match(ticketsSrc, /listTickets\(\{\s*status:\s*activeTab\s*\}\)/);
+
+  const vercel = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
+  assert.equal(
+    vercel.rewrites.some((r) => r.source === '/api/mp/:path*' && r.destination === 'https://api.malibu.tech/:path*'),
+    true,
+    'vercel.json must rewrite /api/mp/:path* to https://api.malibu.tech/:path*',
+  );
 });
 
 function makeFakeDom() {
@@ -230,6 +237,26 @@ test('public drawer stays anonymous even with Console key in localStorage; Conso
   await consoleDrawer.open();
   assert.equal(consoleCalls.length, callsBeforeSignOutOpen);
   consoleDrawer.close();
+
+  // In-flight refresh resolving after sign-out is dropped by stateGen.
+  let resolveInFlight;
+  let raceKey = 'key_race_demo';
+  const raceDrawer = createSupportChatDrawer({
+    win: { localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, location: { pathname: '/console/' }, setTimeout: () => 0, clearTimeout: () => {} },
+    doc: makeFakeDom(),
+    isConsole: true,
+    getApiKey: () => raceKey,
+    fetchImpl: () => new Promise((resolve) => { resolveInFlight = resolve; }),
+  });
+  await raceDrawer.open();
+  const refreshPromise = raceDrawer.refresh();
+  raceKey = '';
+  await raceDrawer.open();
+  if (resolveInFlight) {
+    resolveInFlight({ ok: true, json: async () => ({ ticket: { ticket_id: 'tkt_stale', status: 'open' }, messages: [{ sender_role: 'agent', body: 'stale' }] }) });
+  }
+  await refreshPromise;
+  raceDrawer.close();
 });
 
 test('support copy has zero em/en dashes and zero internal references or Wholesale Pass', async () => {

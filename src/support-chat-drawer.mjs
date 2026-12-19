@@ -103,6 +103,7 @@ export function createSupportChatDrawer(options = {}) {
   let sending = false;
   let claimAttemptedTicketId = '';
   let lastSignedIn = false;
+  let stateGen = 0;
 
   function currentAuthKey() {
     return String(getApiKey() || '').trim();
@@ -116,6 +117,7 @@ export function createSupportChatDrawer(options = {}) {
     const signedIn = hasAccountAuth();
     if (signedIn !== lastSignedIn) {
       lastSignedIn = signedIn;
+      stateGen += 1;
       stopPolling();
       ticket = null;
       messages = [];
@@ -326,6 +328,7 @@ export function createSupportChatDrawer(options = {}) {
     if (!authKey || !visitorThread) return;
     if (claimAttemptedTicketId === visitorThread.ticketId) return;
     claimAttemptedTicketId = visitorThread.ticketId;
+    const gen = stateGen;
     try {
       const res = await apiRequest('/v1/tickets/claim', {
         method: 'POST',
@@ -333,6 +336,7 @@ export function createSupportChatDrawer(options = {}) {
         visitorToken: visitorThread.visitorToken,
         body: { ticket_id: visitorThread.ticketId },
       });
+      if (gen !== stateGen) return;
       if (res?.ticket?.ticket_id) {
         activeAccountTicketId = res.ticket.ticket_id;
         ticket = res.ticket;
@@ -340,6 +344,7 @@ export function createSupportChatDrawer(options = {}) {
         visitorThread = null;
       }
     } catch (err) {
+      if (gen !== stateGen) return;
       // Clear stored visitor token on definitive 4xx (except 429); allow retry on transient failures.
       if (err?.status >= 400 && err?.status < 500 && err?.status !== 429) {
         saveStoredVisitorThread(null, win.localStorage);
@@ -353,14 +358,17 @@ export function createSupportChatDrawer(options = {}) {
   async function refreshThread({ silent = false } = {}) {
     const signedIn = syncAuthState();
     const authKey = currentAuthKey();
+    const gen = stateGen;
     if (signedIn) {
       if (!activeAccountTicketId) return;
       try {
         const res = await apiRequest(`/v1/tickets/${encodeURIComponent(activeAccountTicketId)}`, { authKey });
+        if (gen !== stateGen) return;
         ticket = res.ticket;
         messages = Array.isArray(res.messages) ? res.messages : [];
         renderMessages();
       } catch (err) {
+        if (gen !== stateGen) return;
         if (err.status === 404) {
           activeAccountTicketId = '';
           ticket = null;
@@ -378,10 +386,12 @@ export function createSupportChatDrawer(options = {}) {
         const res = await apiRequest(`/v1/support/chat/${encodeURIComponent(visitorThread.ticketId)}`, {
           visitorToken: visitorThread.visitorToken,
         });
+        if (gen !== stateGen) return;
         ticket = res.ticket;
         messages = Array.isArray(res.messages) ? res.messages : [];
         renderMessages();
       } catch (err) {
+        if (gen !== stateGen) return;
         if (err.status === 404) {
           saveStoredVisitorThread(null, win.localStorage);
           visitorThread = null;
@@ -402,6 +412,7 @@ export function createSupportChatDrawer(options = {}) {
     if (!raw) return;
     showError('');
     const { text, redacted } = redactSupportSecrets(raw);
+    const gen = stateGen;
     sending = true;
     sendBtnEl.disabled = true;
 
@@ -409,6 +420,7 @@ export function createSupportChatDrawer(options = {}) {
       const authKey = currentAuthKey();
       if (authKey) {
         await tryClaimVisitorThread();
+        if (gen !== stateGen) return;
         if (!activeAccountTicketId || ticket?.status === 'closed') {
           const res = await apiRequest('/v1/tickets', {
             method: 'POST',
@@ -420,6 +432,7 @@ export function createSupportChatDrawer(options = {}) {
               source_page: sourcePage(),
             },
           });
+          if (gen !== stateGen) return;
           ticket = res.ticket;
           activeAccountTicketId = res.ticket.ticket_id;
           messages = Array.isArray(res.messages) ? res.messages : [];
@@ -429,6 +442,7 @@ export function createSupportChatDrawer(options = {}) {
             authKey,
             body: { message: text },
           });
+          if (gen !== stateGen) return;
           ticket = res.ticket;
           if (res.message) messages = [...messages, res.message];
         }
@@ -442,6 +456,7 @@ export function createSupportChatDrawer(options = {}) {
               source_page: sourcePage(),
             },
           });
+          if (gen !== stateGen) return;
           ticket = res.ticket;
           messages = Array.isArray(res.messages) ? res.messages : [];
           if (res.visitor_token) {
@@ -458,11 +473,13 @@ export function createSupportChatDrawer(options = {}) {
             visitorToken: visitorThread.visitorToken,
             body: { message: text },
           });
+          if (gen !== stateGen) return;
           ticket = res.ticket;
           if (res.message) messages = [...messages, res.message];
         }
       }
 
+      if (gen !== stateGen) return;
       inputEl.value = '';
       lastUserSendAt = Date.now();
       renderMessages();
@@ -474,6 +491,7 @@ export function createSupportChatDrawer(options = {}) {
       if (listEl) listEl.scrollTop = listEl.scrollHeight;
       schedulePoll();
     } catch (err) {
+      if (gen !== stateGen) return;
       showError(err.message || 'Could not send message.');
     } finally {
       sending = false;
@@ -491,6 +509,7 @@ export function createSupportChatDrawer(options = {}) {
       showError('Enter a valid email address.');
       return;
     }
+    const gen = stateGen;
     showError('');
     try {
       const res = await apiRequest(`/v1/support/chat/${encodeURIComponent(visitorThread.ticketId)}/messages`, {
@@ -498,6 +517,7 @@ export function createSupportChatDrawer(options = {}) {
         visitorToken: visitorThread.visitorToken,
         body: { email },
       });
+      if (gen !== stateGen) return;
       visitorThread.email = email;
       saveStoredVisitorThread(visitorThread, win.localStorage);
       ticket = res.ticket;
@@ -506,11 +526,13 @@ export function createSupportChatDrawer(options = {}) {
       renderMessages();
       schedulePoll();
     } catch (err) {
+      if (gen !== stateGen) return;
       showError(err.message || 'Could not save email.');
     }
   }
 
   function startNewConversation() {
+    stateGen += 1;
     stopPolling();
     showError('');
     ticket = null;
