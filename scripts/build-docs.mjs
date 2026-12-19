@@ -75,7 +75,7 @@ export function patchExportedDocsSeo(html, siteOrigin = SITE_ORIGIN) {
       tags.push(`<meta data-mint-head name="twitter:site" content="@malibuonbase">`);
     }
     if (tags.length) {
-      out = out.replace(/<\/head>/i, `${tags.join('')}</head>`);
+      out = out.replace(/<\/head>/i, () => `${tags.join('')}</head>`);
     }
   }
   return out;
