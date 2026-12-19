@@ -202,11 +202,12 @@ test('public drawer stays anonymous even with Console key in localStorage; Conso
   pubDrawer.close();
 
   const consoleCalls = [];
+  let activeKey = 'key_console_demo';
   const consoleDrawer = createSupportChatDrawer({
     win,
     doc: makeFakeDom(),
     isConsole: true,
-    getApiKey: () => 'key_console_demo',
+    getApiKey: () => activeKey,
     fetchImpl: async (url, init) => {
       consoleCalls.push({ url, method: init?.method || 'GET', headers: init?.headers || {}, body: init?.body });
       if (url === '/api/mp/v1/tickets/claim') {
@@ -221,6 +222,13 @@ test('public drawer stays anonymous even with Console key in localStorage; Conso
   assert.equal(consoleCalls[0].headers.Authorization, 'Bearer key_console_demo');
   assert.equal(consoleCalls[0].headers['X-Support-Visitor-Token'], 'tok_visitor_demo');
   assert.equal(loadStoredVisitorThread(storage), null);
+  consoleDrawer.close();
+
+  // Signing out clears account ticket state so the next anonymous session never fetches it.
+  activeKey = '';
+  const callsBeforeSignOutOpen = consoleCalls.length;
+  await consoleDrawer.open();
+  assert.equal(consoleCalls.length, callsBeforeSignOutOpen);
   consoleDrawer.close();
 });
 

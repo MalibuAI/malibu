@@ -334,6 +334,13 @@ export function mount(root, { esc, toast, openSignIn, onAuthChanged }) {
       const rawSub = createForm.querySelector('#ticket-subject')?.value || '';
       const rawMsg = createForm.querySelector('#ticket-message')?.value || '';
       const requestId = (createForm.querySelector('#ticket-request-id')?.value || '').trim();
+      if (requestId && (looksLikeSecret(requestId) || !/^[A-Za-z0-9._:-]{1,128}$/.test(requestId))) {
+        if (errEl) {
+          errEl.textContent = 'Enter a valid request ID (no API keys).';
+          errEl.hidden = false;
+        }
+        return;
+      }
       const { text: subject, redacted: subRed } = redactSupportSecrets(rawSub.trim());
       const { text: message, redacted: msgRed } = redactSupportSecrets(rawMsg.trim());
       if (errEl) errEl.hidden = true;
@@ -370,12 +377,15 @@ export function mount(root, { esc, toast, openSignIn, onAuthChanged }) {
       const errEl = replyForm.querySelector('[data-reply-err]');
       const rawMsg = replyForm.querySelector('#ticket-reply')?.value || '';
       const { text: message, redacted } = redactSupportSecrets(rawMsg.trim());
+      const replyTicketId = activeTicketId;
+      const seqAtSubmit = renderSeq;
       if (errEl) errEl.hidden = true;
       if (submitBtn) submitBtn.disabled = true;
       try {
-        const res = await postTicketMessage(activeTicketId, message);
+        const res = await postTicketMessage(replyTicketId, message);
+        if (disposed || seqAtSubmit !== renderSeq) return;
         if (redacted || res?.redacted) toast?.('Secret-looking text was removed before sending.');
-        renderDetail(activeTicketId);
+        renderDetail(replyTicketId);
       } catch (err) {
         if (submitBtn) submitBtn.disabled = false;
         if (!handleAuthError(err) && errEl) {

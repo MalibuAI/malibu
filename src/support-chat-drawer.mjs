@@ -102,6 +102,7 @@ export function createSupportChatDrawer(options = {}) {
   let lastUserSendAt = 0;
   let sending = false;
   let claimAttemptedTicketId = '';
+  let lastSignedIn = false;
 
   function currentAuthKey() {
     return String(getApiKey() || '').trim();
@@ -110,6 +111,21 @@ export function createSupportChatDrawer(options = {}) {
   function hasAccountAuth() {
     return Boolean(currentAuthKey());
   }
+
+  function syncAuthState() {
+    const signedIn = hasAccountAuth();
+    if (signedIn !== lastSignedIn) {
+      lastSignedIn = signedIn;
+      stopPolling();
+      ticket = null;
+      messages = [];
+      activeAccountTicketId = '';
+      claimAttemptedTicketId = '';
+      visitorThread = loadStoredVisitorThread(win.localStorage);
+    }
+    return signedIn;
+  }
+  lastSignedIn = hasAccountAuth();
 
   function sourcePage() {
     const p = String(win.location?.pathname || '/');
@@ -144,8 +160,9 @@ export function createSupportChatDrawer(options = {}) {
 
   function showError(msg) {
     if (!errEl) return;
-    errEl.textContent = msg || '';
-    errEl.hidden = !msg;
+    const clean = msg ? redactSupportSecrets(String(msg)).text.slice(0, 240) : '';
+    errEl.textContent = clean;
+    errEl.hidden = !clean;
   }
 
   function renderBanner({ warn = false, text = '', actionLabel = '', onAction = null } = {}) {
@@ -334,8 +351,10 @@ export function createSupportChatDrawer(options = {}) {
   }
 
   async function refreshThread({ silent = false } = {}) {
+    const signedIn = syncAuthState();
     const authKey = currentAuthKey();
-    if (authKey && activeAccountTicketId) {
+    if (signedIn) {
+      if (!activeAccountTicketId) return;
       try {
         const res = await apiRequest(`/v1/tickets/${encodeURIComponent(activeAccountTicketId)}`, { authKey });
         ticket = res.ticket;
@@ -377,6 +396,7 @@ export function createSupportChatDrawer(options = {}) {
   }
 
   async function sendMessage() {
+    syncAuthState();
     if (sending || !inputEl) return;
     const raw = inputEl.value.trim();
     if (!raw) return;
@@ -616,10 +636,12 @@ export function createSupportChatDrawer(options = {}) {
     doc.body.appendChild(root);
 
     doc.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && root && !root.hidden) {
-        e.stopPropagation();
-        close();
+      if (e.key !== 'Escape' || !root || root.hidden) return;
+      const active = doc.activeElement;
+      if (active && active !== doc.body && typeof root.contains === 'function' && !root.contains(active)) {
+        return;
       }
+      close();
     });
 
     doc.addEventListener('visibilitychange', () => {
@@ -630,6 +652,7 @@ export function createSupportChatDrawer(options = {}) {
 
   async function open(triggerEl = null) {
     ensureDom();
+    syncAuthState();
     if (triggerEl) lastTriggerEl = triggerEl;
     else if (doc.activeElement && doc.activeElement !== doc.body) lastTriggerEl = doc.activeElement;
     root.hidden = false;
