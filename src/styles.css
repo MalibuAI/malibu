@@ -2128,10 +2128,75 @@ nav[data-nav-pill] .nav-links a { white-space: nowrap; }
   position: relative;
   overflow: hidden;
   min-height: 100svh;
-  background: #143A45;
+  background: #05090D;
   color: #FAFBFF;
   display: flex;
   align-items: flex-end;
+}
+
+.home-hero-nocturne-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 52% 62% at 74% 52%, rgba(247, 107, 87, 0.14) 0%, rgba(20, 58, 69, 0.14) 44%, transparent 74%),
+    linear-gradient(104deg, rgba(5, 9, 13, 0.96) 0%, rgba(5, 9, 13, 0.88) 46%, rgba(5, 9, 13, 0.68) 100%);
+}
+
+.home-hero-mascot {
+  position: absolute;
+  right: max(0px, calc(50% - 680px));
+  bottom: 0;
+  z-index: 2;
+  height: min(86svh, 760px);
+  width: auto;
+  max-width: 56vw;
+  object-fit: contain;
+  object-position: right bottom;
+  pointer-events: none;
+  user-select: none;
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.9) 18%, #000 34%);
+  mask-image: linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.9) 18%, #000 34%);
+  animation: mascotBreath 8s ease-in-out infinite;
+}
+
+@keyframes mascotBreath {
+  0%, 100% { transform: scale(1) translateY(0); }
+  50% { transform: scale(1.015) translateY(-2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-hero-mascot { animation: none; }
+}
+
+.home-hero-bottom-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 180px;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent 0%, rgba(12, 34, 44, 0.55) 68%, #143A45 100%);
+}
+
+.home-hero--nocturne .hero-content {
+  padding-right: clamp(24px, 38vw, 520px);
+}
+
+@media (max-width: 900px) {
+  .home-hero-mascot {
+    right: -12%;
+    height: min(62svh, 460px);
+    max-width: 84vw;
+    opacity: 0.42;
+    -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.9) 35%, transparent 96%);
+    mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.9) 35%, transparent 96%);
+  }
+  .home-hero--nocturne .hero-content {
+    padding-right: clamp(24px, 5vw, 64px);
+  }
 }
 
 .hero-content {

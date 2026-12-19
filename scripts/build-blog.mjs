@@ -761,7 +761,7 @@ function renderIndex(posts) {
   <meta property="og:description" content="Writing from the Malibu team — notes on uncensored AI routing, TEE confidential compute, and open-weight models." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="${SITE}/blog/" />
-  <meta property="og:image" content="${SITE}/images/brand/og-card.jpg?v=2" />
+  <meta property="og:image" content="${SITE}/images/brand/og-card.jpg?v=3" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="Malibu — uncensored AI models router on TEE" />
@@ -769,7 +769,7 @@ function renderIndex(posts) {
   <meta name="twitter:site" content="@malibuonbase" />
   <meta name="twitter:title" content="Malibu · Blog" />
   <meta name="twitter:description" content="Writing from the Malibu team — notes on uncensored AI routing, TEE confidential compute, and open-weight models." />
-  <meta name="twitter:image" content="${SITE}/images/brand/og-card.jpg?v=2" />
+  <meta name="twitter:image" content="${SITE}/images/brand/og-card.jpg?v=3" />
   <title>Malibu Blog · Uncensored AI routing, TEE, and Apple Silicon</title>
 ${HEAD_ASSETS}
 ${indexJsonLd(posts)}
