@@ -18,8 +18,22 @@ test('image input is on and every mention of it on the page is flag-gated and vi
   assert.equal(gated.length, 3, 'spec row, model card and FAQ');
   // Flag-gated, so turning the flag off hides them again; visible without JS while it is on.
   for (const m of gated) assert.doesNotMatch(m[0], /\shidden[\s>]/);
-  // The FAQ structured data carries the same answer.
-  assert.match(html.slice(0, html.indexOf('<body')), /"name": "Can I send screenshots and images\?"/);
+  // Structured data in <head> cannot follow the flag, so the claim stays out of it.
+  assert.doesNotMatch(html.slice(0, html.indexOf('<body')), /screenshot|image input/i);
+});
+
+test('the page script hides flag-gated copy when its flag is off, and shows it when on', () => {
+  const script = readFileSync(new URL('../src/unlimited.js', import.meta.url), 'utf8');
+  const m = script.match(/function applyFeatureFlags\(features\) \{\n  document\.querySelectorAll\('\[data-feature\]'\)\.forEach\(\(node\) => \{\n([^\n]+)\n  \}\);/);
+  assert.ok(m, 'applyFeatureFlags toggles [data-feature] nodes');
+  const toggle = new Function('node', 'features', m[1]);
+  for (const on of [false, true]) {
+    for (const startHidden of [false, true]) {
+      const node = { dataset: { feature: 'imageInputEnabled' }, hidden: startHidden };
+      toggle(node, { imageInputEnabled: on });
+      assert.equal(node.hidden, !on);
+    }
+  }
 });
 
 test('production follows the config flag, which is on', () => {
