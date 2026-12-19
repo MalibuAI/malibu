@@ -100,8 +100,9 @@ test('patchExportedDocsSeo fixes sitemap alternate, drops broken .md alternate, 
   assert.match(once, /href="https:\/\/malibu\.tech\/sitemap-docs\.xml"/);
   assert.doesNotMatch(once, /href="\/docs\/sitemap\.xml"/);
   assert.doesNotMatch(once, /type="text\/markdown"/);
-  assert.match(once, /property="og:image" content="https:\/\/malibu\.tech\/images\/brand\/og-card\.jpg\?v=2"/);
-  assert.match(once, /name="twitter:image"/);
+  assert.match(once, /property="og:image" content="https:\/\/malibu\.tech\/images\/brand\/og-card\.jpg\?v=3"/);
+  assert.match(once, /name="twitter:image" content="https:\/\/malibu\.tech\/images\/brand\/og-card\.jpg\?v=3"/);
+  assert.match(once, /name="twitter:image:alt"/);
   assert.match(once, /name="twitter:site" content="@malibuonbase"/);
 
   const twice = patchExportedDocsSeo(once);

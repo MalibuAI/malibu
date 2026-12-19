@@ -971,16 +971,18 @@ export function renderSeoPageHtml({ shellHtml, slug, meta, body, catalog }) {
   <meta property="og:url" content="${attrEscape(canonicalUrl)}" />
   <meta property="og:title" content="${attrEscape(pageTitle)}" />
   <meta property="og:description" content="${attrEscape(meta.description)}" />
-  <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+  <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg?v=3" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Malibu: Uncensored AI. Routed on TEE." />
   <meta property="og:locale" content="en_US" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@malibuonbase" />
   <meta name="twitter:creator" content="@malibuonbase" />
   <meta name="twitter:title" content="${attrEscape(pageTitle)}" />
   <meta name="twitter:description" content="${attrEscape(meta.description)}" />
-  <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+  <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg?v=3" />
+  <meta name="twitter:image:alt" content="Malibu: Uncensored AI. Routed on TEE." />
   ${buildJsonLdScripts({ meta, canonicalUrl, isHub })}`;
 
   let html = String(shellHtml || '')
