@@ -67,6 +67,8 @@ const EXPECTED_FOOTER_HREFS = [
   '/blog/',
   '/vs/',
   'https://x.com/malibuonbase',
+  'https://www.instagram.com/askmalibu/',
+  'https://www.threads.com/@askmalibu',
   TELEGRAM_URL,
   TRUSTPILOT_URL,
   'https://github.com/MalibuAI/malibu',
@@ -171,6 +173,8 @@ test('docs/docs.json aligns dark default, nav links w/ Plans+Network, Get API ke
   const labels = (docsJson.navbar?.links || []).map((l) => l.label);
   assert.deepEqual(labels, ['Models', 'Plans', 'Affiliate', 'Network', 'Host']);
   assert.equal(docsJson.footer?.socials?.x, 'https://x.com/malibuonbase');
+  assert.equal(docsJson.footer?.socials?.instagram, 'https://www.instagram.com/askmalibu/');
+  assert.equal(docsJson.footer?.socials?.threads, 'https://www.threads.com/@askmalibu');
   assert.equal(docsJson.footer?.socials?.telegram, TELEGRAM_URL);
 });
 
