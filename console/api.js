@@ -19,6 +19,7 @@ import {
   captureFirstTouchReferral,
   markReferralAttributed,
   readStoredReferral,
+  referralCodeForCheckout,
 } from '../src/referral-attribution.mjs';
 import { mediaModelsAuthHeaders } from './catalog-helpers.mjs';
 import { createSharedFetch, sessionCacheKey } from './shared-fetch.mjs';
@@ -380,10 +381,12 @@ async function postUnlimited(path, body, fallbackMessage, idempotencyKey = '') {
  * other origin); omit them to get the API's /console/balance/ defaults.
  */
 export function createUnlimitedCheckout({ mode, seats = 1, src = '', successUrl = '', cancelUrl = '', idempotencyKey = '' }) {
+  const referralCode = referralCodeForCheckout();
   return postUnlimited('checkout', {
     mode,
     seats: Number(seats) || 1,
     ...(src ? { src } : {}),
+    ...(referralCode ? { referral_code: referralCode } : {}),
     ...(successUrl ? { success_url: successUrl } : {}),
     ...(cancelUrl ? { cancel_url: cancelUrl } : {}),
   }, 'Could not start Unlimited Plan checkout.', idempotencyKey);
