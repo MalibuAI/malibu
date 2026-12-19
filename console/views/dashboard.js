@@ -1,5 +1,5 @@
 import {
-  getUsage, getBalance, getStake, getStatus, getRateCard, getMyPlan, createPrepaidAccount,
+  getUsage, getBalance, getStatus, getRateCard, getMyPlan, createPrepaidAccount,
   listModels, authMode, saveKey, isInvalidLocalCredential,
   formatTokenCount, formatMicroUsd, estimateUsageRowUsd,
   aggregateLocalUsage, inferPlan, quotaPct, fetchNetworkOverview,
@@ -265,10 +265,9 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
     }
 
     try {
-      const [usage, balance, stake, rateCard, planData] = await Promise.all([
+      const [usage, balance, rateCard, planData] = await Promise.all([
         getUsage(period),
         getBalance().catch(() => null),
-        getStake().catch(() => null),
         getRateCard().catch(() => null),
         getMyPlan().catch(() => null),
       ]);
@@ -325,7 +324,6 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         isTronEnabled: isTronRailEnabled,
         getStripeMeta: getStripeCardMeta,
       });
-      const stakeAllowance = stake?.daily_tokens_limit ?? stake?.allowance ?? stake?.daily_allowance ?? null;
       const upgradeState = evaluateUpgradePromptState({
         availableUsd: totalAvailUsd,
         quotaPercent: pct,
@@ -396,15 +394,14 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
 
             <div class="quota-well">
               <div class="quota-well-head">
-                <span>Daily Free Quota (${esc(usage?.billing_class || q.billing_class || plan.label)})</span>
+                <span>Daily Free Quota</span>
                 <strong>${limit > 0 ? `${formatTokenCount(remaining)} left` : 'Prepaid ledger'}</strong>
               </div>
               ${limit > 0 ? `
               <div class="bar-track" style="margin:8px 0 6px;"><div class="bar-fill ${pct >= 80 ? 'warn' : ''}" style="width:${pct.toFixed(1)}%"></div></div>
-              <div class="hint" style="font-size:11.5px;margin:0;">${formatTokenCount(used + reserved)} of ${formatTokenCount(limit)} daily tokens · applies to eligible free-tier pool models.</div>
+              <div class="hint" style="font-size:11.5px;margin:0;">${formatTokenCount(used + reserved)} of ${formatTokenCount(limit)} daily tokens · applies to GLM 5.3 Flash Uncensored.</div>
               ` : `
               <div class="hint" style="font-size:11.5px;margin:6px 0 0;">Pay-as-you-go accounts bill strictly from your credit balance with zero daily free grant.</div>`}
-              ${stakeAllowance != null ? `<div class="hint" style="font-size:11.5px;margin:6px 0 0;color:#FFC629;">$MALIBU stake allowance: +${formatTokenCount(Number(stakeAllowance) || 0)}/day</div>` : ''}
             </div>
 
             ${upgradePromptHtml}

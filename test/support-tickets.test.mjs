@@ -357,6 +357,23 @@ test('Console support chat mounts no floating button and opens via openConsoleSu
   assert.equal(consoleHtml.includes('data-live-nodes'), false);
   assert.equal(consoleHtml.includes('data-pool-dot'), false);
   assert.equal(consoleHtml.includes('ws-head-status'), false);
+  assert.equal(consoleHtml.includes('console-support-fab'), false);
+  assert.match(consoleHtml, /glm-5\.3-flash-uncensored/);
+  assert.match(consoleHtml, /Chatting with GLM 5\.3 Flash Uncensored/);
+  assert.match(consoleHtml, /Chatting with \$\{activeModelName\}/);
+
+  const limitsSrc = await readFile(new URL('../console/views/limits.js', import.meta.url), 'utf8');
+  assert.equal(limitsSrc.includes('Billing class'), false);
+  assert.equal(limitsSrc.includes('billing_class'), false);
+  assert.equal(limitsSrc.includes('$MALIBU Stake'), false);
+  assert.equal(limitsSrc.includes('Mac pool live'), false);
+  assert.match(limitsSrc, /Account tier/);
+  assert.match(limitsSrc, /GLM 5\.3 Flash Uncensored/);
+
+  const dashSrc = await readFile(new URL('../console/views/dashboard.js', import.meta.url), 'utf8');
+  assert.equal(dashSrc.includes('billing_class'), false);
+  assert.equal(dashSrc.includes('$MALIBU stake allowance'), false);
+  assert.equal(dashSrc.includes('getStake'), false);
 });
 
 test('support copy has zero em/en dashes and zero internal references or Wholesale Pass', async () => {

@@ -963,6 +963,7 @@
         modelEl.value = id;
         updateModelPrice();
         syncVisionUi();
+        updatePoolSlotsDisplay();
       }
     },
   });
@@ -1466,38 +1467,50 @@
       displayName: modelDisplayName,
     });
     const welcomeNoteEl = stream.querySelector('[data-welcome-pool-note]');
-    const focus = summary.focus && Number(summary.focus.totalSlots) > 0 ? summary.focus : null;
-    if (!summary.available || (!focus && summary.totalSlots <= 0)) {
-      for (const node of [poolSlotsEl, welcomeNoteEl]) {
-        if (!node) continue;
-        node.textContent = '';
-        node.hidden = true;
-        node.classList.remove('is-busy');
-      }
-      return;
-    }
-
-    const activeFree = focus ? focus.freeSlots : summary.freeSlots;
-    const activeTotal = focus ? focus.totalSlots : summary.totalSlots;
-    const busy = activeFree === 0;
-    const compactText = `${activeFree}/${activeTotal} free slots`;
+    const selectedId = String(modelEl.value || '').trim();
+    const selectedCanon = selectedId ? String(canonicalCatalogId(selectedId) || selectedId).trim().toLowerCase() : '';
+    const activeModelName = selectedId ? modelDisplayName(selectedId) : 'GLM 5.3 Flash Uncensored';
+    const isFreeFlagship = !selectedCanon || selectedCanon === 'glm-5.3-flash-uncensored';
+    const flagshipFocus = summary.flagship
+      && summary.flagship.canonicalId === 'glm-5.3-flash-uncensored'
+      && Number(summary.flagship.totalSlots) > 0
+      ? summary.flagship
+      : null;
+    const selectedFocus = summary.selected && Number(summary.selected.totalSlots) > 0
+      ? summary.selected
+      : null;
+    const pillFocus = selectedFocus || (isFreeFlagship ? flagshipFocus : null);
 
     if (poolSlotsEl) {
-      poolSlotsEl.textContent = compactText;
-      poolSlotsEl.title = focus
-        ? `Free pool: ${focus.name} (${compactText}). Funded credits skip shared free queues.`
-        : 'Live free Mac pool concurrency slots. Funded credits skip shared free queues.';
-      poolSlotsEl.classList.toggle('is-busy', busy);
-      poolSlotsEl.hidden = false;
+      if (summary.available && pillFocus) {
+        const busy = pillFocus.freeSlots === 0;
+        const compactText = `${pillFocus.freeSlots}/${pillFocus.totalSlots} free slots`;
+        poolSlotsEl.textContent = compactText;
+        poolSlotsEl.title = `Free pool: ${pillFocus.name} (${compactText}). Funded credits skip shared free queues.`;
+        poolSlotsEl.classList.toggle('is-busy', busy);
+        poolSlotsEl.hidden = false;
+      } else {
+        poolSlotsEl.textContent = '';
+        poolSlotsEl.hidden = true;
+        poolSlotsEl.classList.remove('is-busy');
+      }
     }
 
     if (welcomeNoteEl) {
-      const slotHeadline = focus
-        ? `Free pool (${focus.name}): ${activeFree}/${activeTotal} slots free`
-        : `Free pool: ${activeFree}/${activeTotal} slots free across ${summary.readyProviders} ready node${summary.readyProviders === 1 ? '' : 's'}`;
-      const statusCopy = busy
-        ? 'Shared free queue is busy right now. Funded credits skip queues.'
-        : '1M/day free Mac pool, or add credits from $9 for priority across all live models.';
+      let busy = false;
+      let slotHeadline;
+      let statusCopy;
+      if (isFreeFlagship) {
+        busy = Boolean(flagshipFocus && flagshipFocus.freeSlots === 0);
+        const slotTag = flagshipFocus ? ` (${flagshipFocus.freeSlots}/${flagshipFocus.totalSlots} free slots)` : '';
+        slotHeadline = `Chatting with GLM 5.3 Flash Uncensored${slotTag}`;
+        statusCopy = busy
+          ? '1M free tokens/day (free slots busy right now; add credits from $9 for priority).'
+          : '1M free tokens/day, or add credits from $9 for priority across all live models.';
+      } else {
+        slotHeadline = `Chatting with ${activeModelName}`;
+        statusCopy = '1M free tokens/day applies to GLM 5.3 Flash Uncensored. Credits cover all live models.';
+      }
       welcomeNoteEl.innerHTML = `<span class="welcome-pool-dot${busy ? ' is-busy' : ''}" aria-hidden="true"></span>`
         + `<span class="welcome-pool-copy"><strong>${escapeHtml(slotHeadline)}</strong> · ${escapeHtml(statusCopy)}</span>`
         + `<button type="button" class="welcome-pool-cta" data-welcome-billing>${busy ? 'Bypass queue ($9+)' : 'Starter Plan ($9)'}</button>`;
@@ -1557,6 +1570,7 @@
           modelEl.value = m.id;
           updateModelPrice();
           syncVisionUi();
+          updatePoolSlotsDisplay();
         });
         railModelsEl.appendChild(item);
       }
@@ -1574,7 +1588,8 @@
       const preferred = settings.defaultModel;
       if (preferred && [...modelEl.options].some((o) => o.value === preferred && !o.disabled)) modelEl.value = preferred;
       else {
-        const first = [...modelEl.options].find((o) => !o.disabled);
+        const flagshipOpt = [...modelEl.options].find((o) => !o.disabled && String(canonicalCatalogId(o.value) || o.value).trim().toLowerCase() === 'glm-5.3-flash-uncensored');
+        const first = flagshipOpt || [...modelEl.options].find((o) => !o.disabled);
         if (first) modelEl.value = first.value;
       }
     }
@@ -1641,7 +1656,14 @@
       if (authMode() !== 'key') await ensureDemoToken().catch(() => null);
       const catalog = await listModels().catch(() => null);
       if (Array.isArray(catalog?.data) && catalog.data.length) {
-        const byId = new Map(statusModels.map((m) => [m.id, { ...m }]));
+        const statusByCanon = new Map();
+        for (const sm of statusModels) {
+          if (!sm?.id) continue;
+          const canon = String(canonicalCatalogId(sm.id) || sm.id).trim().toLowerCase();
+          if (!statusByCanon.has(canon)) statusByCanon.set(canon, sm);
+        }
+        const merged = [];
+        const seenCanon = new Set();
         for (const rm of catalog.data) {
           if (!rm?.id) continue;
           const mediaKind = mediaModelKind(rm);
@@ -1649,22 +1671,19 @@
             mediaModelViews.set(rm.id, mediaKind === 'video' ? 'videos' : 'images');
             continue;
           }
-          const prev = byId.get(rm.id);
-          byId.set(rm.id, prev ? {
-            ...prev,
-            available: rm.available === undefined ? prev.available : (prev.available !== false && rm.available !== false),
-            context_length: rm.context_length ?? prev.context_length,
-            max_output_tokens: rm.max_output_tokens ?? prev.max_output_tokens,
-            capabilities: rm.capabilities || prev.capabilities,
-          } : {
+          const canon = String(canonicalCatalogId(rm.id) || rm.id).trim().toLowerCase();
+          if (seenCanon.has(canon)) continue;
+          seenCanon.add(canon);
+          const sm = statusByCanon.get(canon);
+          merged.push({
+            ...(sm || {}),
             id: rm.id,
             available: rm.available !== false,
-            context_length: rm.context_length,
-            max_output_tokens: rm.max_output_tokens,
-            capabilities: rm.capabilities || {},
+            context_length: rm.context_length ?? sm?.context_length,
+            max_output_tokens: rm.max_output_tokens ?? sm?.max_output_tokens,
+            capabilities: rm.capabilities || sm?.capabilities || {},
           });
         }
-        const merged = [...byId.values()];
         if (merged.length) populateModels(merged);
       } else if (statusModels.length) {
         populateModels(statusModels);
