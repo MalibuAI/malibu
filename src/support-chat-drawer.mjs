@@ -74,13 +74,13 @@ export function createSupportChatDrawer(options = {}) {
   const fetchImpl = options.fetchImpl ?? (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
   // Public pages stay anonymous and never read the Console API key from storage.
   // Console passes getApiKey explicitly via initConsoleSupportChat.
-  const getApiKey = options.getApiKey ?? (() => '');
-  const onOpenTickets = options.onOpenTickets ?? null;
+  let getApiKey = options.getApiKey ?? (() => '');
+  let onOpenTickets = options.onOpenTickets ?? null;
   const isConsole = Boolean(options.isConsole);
   const onClose = options.onClose ?? null;
 
   if (!win || !doc || !doc.body || !fetchImpl) {
-    return { open: () => false, close: () => {}, isOpen: () => false };
+    return { open: () => false, close: () => {}, isOpen: () => false, setOptions: () => {} };
   }
 
   let root = null;
@@ -708,11 +708,18 @@ export function createSupportChatDrawer(options = {}) {
     return Boolean(root && !root.hidden);
   }
 
-  return { open, close, isOpen, refresh: () => refreshThread({ silent: true }) };
+  function setOptions(next = {}) {
+    if (typeof next.getApiKey === 'function') getApiKey = next.getApiKey;
+    if (next.onOpenTickets === null || typeof next.onOpenTickets === 'function') {
+      onOpenTickets = next.onOpenTickets;
+    }
+  }
+
+  return { open, close, isOpen, setOptions, refresh: () => refreshThread({ silent: true }) };
 }
 
 let sharedDrawer = null;
-const consoleChatInstances = new WeakMap();
+const consoleChatDrawers = new WeakMap();
 
 // Public marketing-page singleton (anonymous only; Console uses initConsoleSupportChat).
 export function openSupportChatDrawer(options = {}) {
@@ -723,29 +730,37 @@ export function openSupportChatDrawer(options = {}) {
 }
 
 /**
- * Mount a compact floating Support Chat button inside Console (independent of
- * the public marketing community dock).
+ * Initialize the Console support chat drawer singleton without mounting a
+ * duplicate floating button (Console already has Support in the left rail).
  */
 export function initConsoleSupportChat(options = {}) {
   const doc = options.doc ?? (typeof document !== 'undefined' ? document : null);
   if (!doc || !doc.body) return null;
-  const existing = doc.querySelector('[data-console-support-fab]');
+  const existing = consoleChatDrawers.get(doc);
   if (existing) {
-    return consoleChatInstances.get(existing) || { button: existing, drawer: null };
+    existing.setOptions?.(options);
+    return { drawer: existing };
   }
-  const drawer = createSupportChatDrawer({ ...options, isConsole: true });
-  const btn = el(doc, 'button', 'console-support-fab');
-  btn.type = 'button';
-  btn.setAttribute('data-console-support-fab', '');
-  btn.setAttribute('aria-label', 'Open Malibu Support Chat');
-  btn.innerHTML =
-    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span>Support</span>';
-  btn.addEventListener('click', () => {
-    if (drawer.isOpen()) drawer.close();
-    else drawer.open(btn);
-  });
-  doc.body.appendChild(btn);
-  const instance = { button: btn, drawer };
-  consoleChatInstances.set(btn, instance);
-  return instance;
+  const drawer = createSupportChatDrawer({ ...options, doc, isConsole: true });
+  consoleChatDrawers.set(doc, drawer);
+  return { drawer };
+}
+
+/**
+ * Open the initialized Console support chat drawer. Lazily initializes it if
+ * not yet mounted and getApiKey is supplied, and applies updated callbacks.
+ */
+export function openConsoleSupportChat(options = {}) {
+  const doc = options.doc ?? (typeof document !== 'undefined' ? document : null);
+  if (!doc) return false;
+  let drawer = consoleChatDrawers.get(doc);
+  if (!drawer && options.getApiKey) {
+    const initialized = initConsoleSupportChat({ ...options, doc });
+    drawer = initialized?.drawer ?? null;
+  } else if (drawer) {
+    drawer.setOptions?.(options);
+  }
+  if (!drawer) return false;
+  drawer.open(options.triggerEl ?? null);
+  return true;
 }

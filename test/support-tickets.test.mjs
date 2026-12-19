@@ -3,7 +3,13 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 import { looksLikeSecret, redactSupportSecrets, REDACTED_MARKER } from '../src/support-redact.mjs';
-import { createSupportChatDrawer, loadStoredVisitorThread, saveStoredVisitorThread } from '../src/support-chat-drawer.mjs';
+import {
+  createSupportChatDrawer,
+  initConsoleSupportChat,
+  loadStoredVisitorThread,
+  openConsoleSupportChat,
+  saveStoredVisitorThread,
+} from '../src/support-chat-drawer.mjs';
 import {
   CATEGORIES,
   formatRoleLabel,
@@ -261,6 +267,113 @@ test('public drawer stays anonymous even with Console key in localStorage; Conso
   const collectText = (n) => [n.textContent || '', ...(n.children || []).flatMap(collectText)];
   assert.equal(collectText(raceDoc.body).some((s) => s.includes('stale')), false, 'stale response must be dropped after sign-out');
   raceDrawer.close();
+});
+
+test('Console support chat mounts no floating button and opens via openConsoleSupportChat', async () => {
+  const doc = makeFakeDom();
+  const win = {
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    location: { pathname: '/console/' },
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+  };
+  const instance = initConsoleSupportChat({
+    win,
+    doc,
+    getApiKey: () => '',
+    fetchImpl: async () => ({ ok: true, json: async () => ({}) }),
+  });
+  assert.ok(instance && instance.drawer);
+  assert.equal(instance.button, undefined);
+  assert.equal(doc.body.children.some((n) => n.className === 'console-support-fab'), false);
+  assert.equal(openConsoleSupportChat({ doc }), true);
+  assert.equal(instance.drawer.isOpen(), true);
+  instance.drawer.close();
+
+  // Verify pre-initialized singleton honors updated getApiKey, onOpenTickets, and triggerEl.
+  const openedUrls = [];
+  let updatedOpenedId = null;
+  let triggerFocused = false;
+  const triggerBtn = { focus() { triggerFocused = true; } };
+  const doc2 = makeFakeDom();
+  const map2 = new Map([
+    ['malibu.support.visitor_thread', JSON.stringify({ ticketId: 'tkt_new', visitorToken: 'tok_v2', email: '' })],
+  ]);
+  const win2 = {
+    localStorage: { getItem: (k) => map2.get(k) ?? null, setItem: (k, v) => map2.set(k, v), removeItem: (k) => map2.delete(k) },
+    location: { pathname: '/console/' },
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+  };
+  const findAll = (n, pred, out = []) => {
+    if (!n) return out;
+    if (pred(n)) out.push(n);
+    for (const c of n.children || []) findAll(c, pred, out);
+    return out;
+  };
+  const origCreate = doc2.createElement.bind(doc2);
+  doc2.createElement = (tag) => {
+    const node = origCreate(tag);
+    node.listeners = {};
+    node.addEventListener = (type, fn) => {
+      node.listeners[type] = node.listeners[type] || [];
+      node.listeners[type].push(fn);
+    };
+    return node;
+  };
+  const first = initConsoleSupportChat({
+    win: win2,
+    doc: doc2,
+    getApiKey: () => '',
+    onOpenTickets: () => { throw new Error('stale callback should not run'); },
+    fetchImpl: async (url, init) => {
+      openedUrls.push({ url, auth: init?.headers?.Authorization });
+      return { ok: true, json: async () => ({ ticket: { ticket_id: 'tkt_new', status: 'open' }, messages: [] }) };
+    },
+  });
+  openConsoleSupportChat({
+    doc: doc2,
+    triggerEl: triggerBtn,
+    getApiKey: () => 'key_updated_123',
+    onOpenTickets: (id) => { updatedOpenedId = id; },
+  });
+  await new Promise((r) => setTimeout(r, 0));
+  const bannerAction = findAll(doc2.body, (n) => n.textContent === 'All tickets')[0];
+  assert.ok(bannerAction, 'updated onOpenTickets must render All tickets banner action');
+  assert.ok(openedUrls.some((c) => c.auth === 'Bearer key_updated_123'), 'updated getApiKey must be used');
+  for (const fn of bannerAction.listeners?.click || []) fn();
+  assert.equal(updatedOpenedId, 'tkt_new');
+  assert.equal(triggerFocused, true, 'close triggered by All tickets must restore focus to triggerEl');
+  first.drawer.close();
+
+  const ticketsSrc = await readFile(new URL('../console/views/tickets.js', import.meta.url), 'utf8');
+  assert.match(ticketsSrc, /openConsoleSupportChat/);
+  assert.equal(ticketsSrc.includes('data-console-support-fab'), false);
+
+  const supportCss = await readFile(new URL('../src/support-chat.css', import.meta.url), 'utf8');
+  assert.equal(supportCss.includes('.console-support-fab'), false);
+
+  const consoleHtml = await readFile(new URL('../console/index.html', import.meta.url), 'utf8');
+  assert.equal(consoleHtml.includes('data-live-nodes'), false);
+  assert.equal(consoleHtml.includes('data-pool-dot'), false);
+  assert.equal(consoleHtml.includes('ws-head-status'), false);
+  assert.equal(consoleHtml.includes('console-support-fab'), false);
+  assert.match(consoleHtml, /glm-5\.3-flash-uncensored/);
+  assert.match(consoleHtml, /Chatting with GLM 5\.3 Flash Uncensored/);
+  assert.match(consoleHtml, /Chatting with \$\{activeModelName\}/);
+
+  const limitsSrc = await readFile(new URL('../console/views/limits.js', import.meta.url), 'utf8');
+  assert.equal(limitsSrc.includes('Billing class'), false);
+  assert.equal(limitsSrc.includes('billing_class'), false);
+  assert.equal(limitsSrc.includes('$MALIBU Stake'), false);
+  assert.equal(limitsSrc.includes('Mac pool live'), false);
+  assert.match(limitsSrc, /Account tier/);
+  assert.match(limitsSrc, /GLM 5\.3 Flash Uncensored/);
+
+  const dashSrc = await readFile(new URL('../console/views/dashboard.js', import.meta.url), 'utf8');
+  assert.equal(dashSrc.includes('billing_class'), false);
+  assert.equal(dashSrc.includes('$MALIBU stake allowance'), false);
+  assert.equal(dashSrc.includes('getStake'), false);
 });
 
 test('support copy has zero em/en dashes and zero internal references or Wholesale Pass', async () => {
