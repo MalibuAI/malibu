@@ -18,10 +18,10 @@ import {
 import { resolvePriceComparison } from './pricing-benchmarks.mjs';
 import { formatContextWindow, formatMediaUsd, normalizeReasoningEfforts } from '../console/catalog-helpers.mjs';
 import { candidateSlugs, checkBundle, serviceSummary, formatUtc } from './model-verify.mjs';
+import { loadRateCard } from './rate-card-source.mjs';
 
 const ROUTABILITY_URL = '/v1/stats/routability';
 const ROUTER_STATS_URL = '/v1/stats/router.json';
-const RATE_CARD_URL = '/v1/rate-card';
 const LIVE_MODELS_URL = '/v1/models';
 const MEDIA_MODEL_IDS = new Set(MEDIA_MODEL_CATALOG.map((m) => m.id.toLowerCase()));
 
@@ -705,7 +705,7 @@ async function init() {
   const [routability, routerStats, rateCard, liveModels] = await Promise.all([
     getJson(ROUTABILITY_URL).catch(() => null),
     getJson(ROUTER_STATS_URL).catch(() => null),
-    getJson(RATE_CARD_URL).catch(() => null),
+    loadRateCard(getJson).catch(() => null),
     getJson(LIVE_MODELS_URL).catch(() => null),
   ]);
 
