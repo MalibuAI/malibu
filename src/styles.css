@@ -2204,17 +2204,6 @@ nav[data-nav-pill] .nav-links a { white-space: nowrap; }
   padding: 128px clamp(24px, 5vw, 64px) clamp(48px, 8vh, 84px);
 }
 
-.hero-wordmark {
-  font-family: 'Hanken Grotesk', sans-serif;
-  font-weight: 500;
-  font-size: clamp(38px, 4.2vw, 54px);
-  line-height: 1;
-  letter-spacing: -0.03em;
-  color: #FAFBFF;
-  margin: 0 0 14px;
-  text-shadow: 0 4px 24px rgba(12, 58, 69, 0.85);
-}
-
 .hero-title {
   font-family: 'Hanken Grotesk', sans-serif;
   font-weight: 600;
