@@ -38,10 +38,10 @@ test('Earn inline styles give .earn-select a dark popup', async () => {
 // #286: lean sidebar. Earn stays a primary row (PR #274).
 const railNav = (html) => html.match(/<nav class="rail-section rail-nav"[^>]*>([\s\S]*?)<\/nav>/)[1];
 
-test('primary sidebar has the 8 agreed rows, in order, with Earn visible', async () => {
+test('primary sidebar has the 9 agreed rows, in order, with Earn and Support visible', async () => {
   const html = await read('console/index.html');
   const rows = [...railNav(html).matchAll(/data-workspace="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(rows, ['dashboard', 'chat', 'models', 'studio', 'keys', 'usage', 'balance', 'earn']);
+  assert.deepEqual(rows, ['dashboard', 'chat', 'models', 'studio', 'keys', 'usage', 'balance', 'earn', 'tickets']);
   for (const gone of ['Agent SDK', 'API Docs', 'Telegram', '$MALIBU', "What's new", 'Referrals', 'Team', 'Settings']) {
     assert.equal(railNav(html).includes(gone), false, `${gone} should not be a primary row`);
   }

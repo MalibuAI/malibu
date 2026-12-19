@@ -6,9 +6,11 @@ import {
   getTicket,
   isInvalidLocalCredential,
   listTickets,
+  loadKey,
   postTicketMessage,
   saveKey,
 } from '../api.js';
+import { openConsoleSupportChat } from '../../src/support-chat-drawer.mjs';
 import { looksLikeSecret, redactSupportSecrets } from '../../src/support-redact.mjs';
 import {
   CATEGORIES,
@@ -54,10 +56,15 @@ export function mount(root, { esc, toast, openSignIn, onAuthChanged }) {
   const bodyEl = root.querySelector('[data-tickets-body]');
   const newBtn = root.querySelector('[data-new-ticket]');
 
-  function openChatDrawer() {
-    const fab = document.querySelector('[data-console-support-fab]');
-    if (fab) fab.click();
-    else toast?.('Use the Support button in the bottom-right corner.');
+  function openChatDrawer(triggerEl = null) {
+    const opened = openConsoleSupportChat({
+      triggerEl,
+      getApiKey: loadKey,
+      onOpenTickets: (ticketId) => {
+        if (!disposed && ticketId) renderDetail(ticketId);
+      },
+    });
+    if (!opened) toast?.('Support chat is unavailable right now.');
   }
 
   function setTicketQuery(id) {
@@ -277,8 +284,9 @@ export function mount(root, { esc, toast, openSignIn, onAuthChanged }) {
       openSignIn?.();
       return;
     }
-    if (e.target.closest('[data-open-support-chat]')) {
-      openChatDrawer();
+    const chatTrigger = e.target.closest('[data-open-support-chat]');
+    if (chatTrigger) {
+      openChatDrawer(chatTrigger);
       return;
     }
     if (e.target.closest('[data-new-ticket]')) {
