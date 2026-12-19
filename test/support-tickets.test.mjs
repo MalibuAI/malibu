@@ -290,6 +290,62 @@ test('Console support chat mounts no floating button and opens via openConsoleSu
   assert.equal(instance.drawer.isOpen(), true);
   instance.drawer.close();
 
+  // Verify pre-initialized singleton honors updated getApiKey, onOpenTickets, and triggerEl.
+  const openedUrls = [];
+  let updatedOpenedId = null;
+  let triggerFocused = false;
+  const triggerBtn = { focus() { triggerFocused = true; } };
+  const doc2 = makeFakeDom();
+  const map2 = new Map([
+    ['malibu.support.visitor_thread', JSON.stringify({ ticketId: 'tkt_new', visitorToken: 'tok_v2', email: '' })],
+  ]);
+  const win2 = {
+    localStorage: { getItem: (k) => map2.get(k) ?? null, setItem: (k, v) => map2.set(k, v), removeItem: (k) => map2.delete(k) },
+    location: { pathname: '/console/' },
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+  };
+  const findAll = (n, pred, out = []) => {
+    if (!n) return out;
+    if (pred(n)) out.push(n);
+    for (const c of n.children || []) findAll(c, pred, out);
+    return out;
+  };
+  const origCreate = doc2.createElement.bind(doc2);
+  doc2.createElement = (tag) => {
+    const node = origCreate(tag);
+    node.listeners = {};
+    node.addEventListener = (type, fn) => {
+      node.listeners[type] = node.listeners[type] || [];
+      node.listeners[type].push(fn);
+    };
+    return node;
+  };
+  const first = initConsoleSupportChat({
+    win: win2,
+    doc: doc2,
+    getApiKey: () => '',
+    onOpenTickets: () => { throw new Error('stale callback should not run'); },
+    fetchImpl: async (url, init) => {
+      openedUrls.push({ url, auth: init?.headers?.Authorization });
+      return { ok: true, json: async () => ({ ticket: { ticket_id: 'tkt_new', status: 'open' }, messages: [] }) };
+    },
+  });
+  openConsoleSupportChat({
+    doc: doc2,
+    triggerEl: triggerBtn,
+    getApiKey: () => 'key_updated_123',
+    onOpenTickets: (id) => { updatedOpenedId = id; },
+  });
+  await new Promise((r) => setTimeout(r, 0));
+  const bannerAction = findAll(doc2.body, (n) => n.textContent === 'All tickets')[0];
+  assert.ok(bannerAction, 'updated onOpenTickets must render All tickets banner action');
+  assert.ok(openedUrls.some((c) => c.auth === 'Bearer key_updated_123'), 'updated getApiKey must be used');
+  for (const fn of bannerAction.listeners?.click || []) fn();
+  assert.equal(updatedOpenedId, 'tkt_new');
+  assert.equal(triggerFocused, true, 'close triggered by All tickets must restore focus to triggerEl');
+  first.drawer.close();
+
   const ticketsSrc = await readFile(new URL('../console/views/tickets.js', import.meta.url), 'utf8');
   assert.match(ticketsSrc, /openConsoleSupportChat/);
   assert.equal(ticketsSrc.includes('data-console-support-fab'), false);

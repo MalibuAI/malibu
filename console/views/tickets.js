@@ -61,7 +61,7 @@ export function mount(root, { esc, toast, openSignIn, onAuthChanged }) {
       triggerEl,
       getApiKey: loadKey,
       onOpenTickets: (ticketId) => {
-        if (ticketId) renderDetail(ticketId);
+        if (!disposed && ticketId) renderDetail(ticketId);
       },
     });
     if (!opened) toast?.('Support chat is unavailable right now.');

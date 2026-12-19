@@ -74,13 +74,13 @@ export function createSupportChatDrawer(options = {}) {
   const fetchImpl = options.fetchImpl ?? (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
   // Public pages stay anonymous and never read the Console API key from storage.
   // Console passes getApiKey explicitly via initConsoleSupportChat.
-  const getApiKey = options.getApiKey ?? (() => '');
-  const onOpenTickets = options.onOpenTickets ?? null;
+  let getApiKey = options.getApiKey ?? (() => '');
+  let onOpenTickets = options.onOpenTickets ?? null;
   const isConsole = Boolean(options.isConsole);
   const onClose = options.onClose ?? null;
 
   if (!win || !doc || !doc.body || !fetchImpl) {
-    return { open: () => false, close: () => {}, isOpen: () => false };
+    return { open: () => false, close: () => {}, isOpen: () => false, setOptions: () => {} };
   }
 
   let root = null;
@@ -708,7 +708,14 @@ export function createSupportChatDrawer(options = {}) {
     return Boolean(root && !root.hidden);
   }
 
-  return { open, close, isOpen, refresh: () => refreshThread({ silent: true }) };
+  function setOptions(next = {}) {
+    if (typeof next.getApiKey === 'function') getApiKey = next.getApiKey;
+    if (next.onOpenTickets === null || typeof next.onOpenTickets === 'function') {
+      onOpenTickets = next.onOpenTickets;
+    }
+  }
+
+  return { open, close, isOpen, setOptions, refresh: () => refreshThread({ silent: true }) };
 }
 
 let sharedDrawer = null;
@@ -731,6 +738,7 @@ export function initConsoleSupportChat(options = {}) {
   if (!doc || !doc.body) return null;
   const existing = consoleChatDrawers.get(doc);
   if (existing) {
+    existing.setOptions?.(options);
     return { drawer: existing };
   }
   const drawer = createSupportChatDrawer({ ...options, doc, isConsole: true });
@@ -740,7 +748,7 @@ export function initConsoleSupportChat(options = {}) {
 
 /**
  * Open the initialized Console support chat drawer. Lazily initializes it if
- * not yet mounted and getApiKey is supplied.
+ * not yet mounted and getApiKey is supplied, and applies updated callbacks.
  */
 export function openConsoleSupportChat(options = {}) {
   const doc = options.doc ?? (typeof document !== 'undefined' ? document : null);
@@ -749,6 +757,8 @@ export function openConsoleSupportChat(options = {}) {
   if (!drawer && options.getApiKey) {
     const initialized = initConsoleSupportChat({ ...options, doc });
     drawer = initialized?.drawer ?? null;
+  } else if (drawer) {
+    drawer.setOptions?.(options);
   }
   if (!drawer) return false;
   drawer.open(options.triggerEl ?? null);
