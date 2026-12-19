@@ -569,7 +569,6 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   color: rgba(250, 251, 255, 0.82);
 }
 .pay-rail-pill.live { border-color: rgba(96, 171, 154, 0.45); color: #9DE2D1; }
-.pay-rail-pill.soon { color: rgba(250, 251, 255, 0.5); }
 
 .preset-chips {
   display: flex;

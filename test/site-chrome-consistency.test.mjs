@@ -36,6 +36,7 @@ const PUBLIC_PAGES = [
 ];
 
 const TELEGRAM_URL = 'https://t.me/+r3xhuwhFO-00Yjdk';
+const TRUSTPILOT_URL = 'https://www.trustpilot.com/review/malibu.tech';
 
 const EXPECTED_NAV_LINKS = [
   ['/models/', 'Models'],
@@ -62,13 +63,24 @@ const EXPECTED_FOOTER_HREFS = [
   '/vs/',
   'https://x.com/malibuonbase',
   TELEGRAM_URL,
-  'https://www.trustpilot.com/review/malibu.tech',
+  TRUSTPILOT_URL,
   'https://github.com/MalibuAI/malibu',
   'mailto:team@malibu.tech',
   '/trust/',
   '/privacy/',
   '/terms/',
 ];
+
+// Pages with their own nav and hero that still use the shared footer: checked for footer drift only.
+// /unlimited/ also lists itself under Product, right after Plans.
+const FOOTER_ONLY_PAGES = {
+  'unlimited/index.html': [
+    ...EXPECTED_FOOTER_HREFS.slice(0, 2),
+    '/unlimited/',
+    ...EXPECTED_FOOTER_HREFS.slice(2),
+  ],
+  'uncensored/shell/index.html': EXPECTED_FOOTER_HREFS,
+};
 
 function extractLinks(fragment) {
   return Array.from(fragment.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)).map(
@@ -93,26 +105,36 @@ test('all public HTML pages share canonical 6-link floating pill nav and Pacific
     assert.equal(ctaMatch[1], '/console/keys/', `${rel} .nav-cta must point to /console/keys/`);
     assert.equal(ctaMatch[2].replace(/<[^>]+>/g, '').trim(), 'Get API key', `${rel} .nav-cta text drift`);
 
-    const footerMatch = html.match(/<footer\b[^>]*class="site-footer"[\s\S]*?<\/footer>/);
-    assert.ok(footerMatch, `${rel} missing canonical .site-footer`);
-    const footerHtml = footerMatch[0];
-    assert.ok(footerHtml.includes('/images/brand/footer-pacific-night.png'), `${rel} footer missing Pacific Night photo`);
-    assert.ok(footerHtml.includes('© 2026 Malibu. All rights reserved.'), `${rel} footer missing © 2026 copyright`);
-    assert.equal(
-      (footerHtml.match(/<div\b/g) || []).length,
-      (footerHtml.match(/<\/div>/g) || []).length,
-      `${rel} footer has unbalanced <div> tags`,
-    );
-    assert.equal(
-      (footerHtml.match(/<div class="site-footer-links">/g) || []).length,
-      4,
-      `${rel} footer must have exactly 4 .site-footer-links columns (no duplicate nested div)`,
-    );
-
-    const footerHrefs = extractLinks(footerHtml).map(([href]) => href);
-    assert.deepEqual(footerHrefs, EXPECTED_FOOTER_HREFS, `${rel} footer links mismatch or duplicate`);
+    assertCanonicalFooter(rel, html);
   }
 });
+
+test('pages with their own nav still share the canonical Pacific Night footer', () => {
+  for (const [rel, expectedHrefs] of Object.entries(FOOTER_ONLY_PAGES)) {
+    assertCanonicalFooter(rel, readFileSync(resolve(ROOT, rel), 'utf8'), expectedHrefs);
+  }
+});
+
+function assertCanonicalFooter(rel, html, expectedHrefs = EXPECTED_FOOTER_HREFS) {
+  const footerMatch = html.match(/<footer\b[^>]*class="site-footer"[\s\S]*?<\/footer>/);
+  assert.ok(footerMatch, `${rel} missing canonical .site-footer`);
+  const footerHtml = footerMatch[0];
+  assert.ok(footerHtml.includes('/images/brand/footer-pacific-night.png'), `${rel} footer missing Pacific Night photo`);
+  assert.ok(footerHtml.includes('© 2026 Malibu. All rights reserved.'), `${rel} footer missing © 2026 copyright`);
+  assert.equal(
+    (footerHtml.match(/<div\b/g) || []).length,
+    (footerHtml.match(/<\/div>/g) || []).length,
+    `${rel} footer has unbalanced <div> tags`,
+  );
+  assert.equal(
+    (footerHtml.match(/<div class="site-footer-links">/g) || []).length,
+    4,
+    `${rel} footer must have exactly 4 .site-footer-links columns (no duplicate nested div)`,
+  );
+
+  const footerHrefs = extractLinks(footerHtml).map(([href]) => href);
+  assert.deepEqual(footerHrefs, expectedHrefs, `${rel} footer links mismatch or duplicate`);
+}
 
 test('verify/index.html and trust/index.html contain zero inline style attributes for strict CSP compatibility', () => {
   for (const rel of ['verify/index.html', 'trust/index.html']) {
