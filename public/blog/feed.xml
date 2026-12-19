@@ -5,8 +5,15 @@
     <link>https://malibu.tech/blog/</link>
     <description>Engineering notes and network updates on uncensored AI routing, TEE confidential compute, and the Apple Silicon + NVIDIA fleet behind Malibu.</description>
     <language>en-us</language>
-    <lastBuildDate>Sat, 01 Aug 2026 00:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Tue, 15 Dec 2026 00:00:00 GMT</lastBuildDate>
     <atom:link href="https://malibu.tech/blog/feed.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Can a Mac run large language models?</title>
+      <link>https://malibu.tech/blog/can-a-mac-run-large-language-models/</link>
+      <guid isPermaLink="true">https://malibu.tech/blog/can-a-mac-run-large-language-models/</guid>
+      <pubDate>Tue, 15 Dec 2026 00:00:00 GMT</pubDate>
+      <description>Apple Silicon Macs run large language models because unified memory removes the copy step between CPU and GPU. Here is what fits, what does not, and why serving is a different job than chatting.</description>
+    </item>
     <item>
       <title>Malibu&apos;s pre-beta is rolling out, one Mac at a time</title>
       <link>https://malibu.tech/blog/meet-the-first-providers/</link>
