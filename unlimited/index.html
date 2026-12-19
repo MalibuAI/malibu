@@ -90,6 +90,14 @@
           },
           {
             "@type": "Question",
+            "name": "Can I send screenshots and images?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. DeepSeek V4.1 Flash 1214 reads PNG, JPEG, WebP and GIF images at no extra charge. Send each image inline as base64 (data:image/png;base64,...), up to 4 MB; links to hosted images are not fetched. An image counts as input tokens toward the daily fair-use allowance: about 1,000 for a large screenshot, about 200 for a small one."
+            }
+          },
+          {
+            "@type": "Question",
             "name": "Does the Unlimited Plan run in a hardware enclave?",
             "acceptedAnswer": {
               "@type": "Answer",
@@ -245,7 +253,7 @@
           </div>
           <div class="unl-spec-row">
             <dt>03 · protocols</dt>
-            <dd>Tri-protocol (<code>/v1/chat/completions</code>, <code>/v1/messages</code>, <code>/v1/responses</code>)<span data-feature="wildcardAliasingEnabled" hidden> + opt-in wildcard model aliasing</span>.<span data-feature="imageInputEnabled" hidden> Image input: PNG, JPEG, WebP and GIF.</span></dd>
+            <dd>Tri-protocol (<code>/v1/chat/completions</code>, <code>/v1/messages</code>, <code>/v1/responses</code>)<span data-feature="wildcardAliasingEnabled" hidden> + opt-in wildcard model aliasing</span>.<span data-feature="imageInputEnabled"> Image input: PNG, JPEG, WebP and GIF.</span></dd>
           </div>
           <div data-feature="hostedSearchEnabled" class="unl-spec-row" hidden>
             <dt>04 · built-in tools</dt>
@@ -394,7 +402,7 @@
         <ul class="unl-feature-list">
           <li data-feature="trialEnabled">$1 1-day trial included</li>
           <li>2 concurrent agent streams per $29 seat</li>
-          <li data-feature="imageInputEnabled" hidden>Reads screenshots and diagrams at no extra charge</li>
+          <li data-feature="imageInputEnabled">Reads screenshots and diagrams at no extra charge</li>
           <li>Uncensored &amp; frontier Claude, GPT, Gemini on the same key</li>
         </ul>
       </article>
@@ -609,7 +617,7 @@
           <summary>What happens on very heavy days?</summary>
           <p>There is no monthly token cap and no overage bill. On very heavy days requests keep running in a slower lane instead of stopping; a paced request may wait or get HTTP 429 with <code>Retry-After</code>.</p>
         </details>
-        <details name="unl-faq" data-feature="imageInputEnabled" hidden>
+        <details name="unl-faq" data-feature="imageInputEnabled">
           <summary>Can I send screenshots and images?</summary>
           <p>Yes. <span data-model-name>DeepSeek V4.1 Flash 1214</span> reads PNG, JPEG, WebP and GIF images at no extra charge. Send each image inline as base64 (<code>data:image/png;base64,…</code>), up to 4 MB; links to hosted images are not fetched. An image counts as input tokens toward the daily fair-use allowance: about 1,000 for a large screenshot, about 200 for a small one.</p>
         </details>

@@ -11,30 +11,27 @@ import {
 
 const html = readFileSync(new URL('../unlimited/index.html', import.meta.url), 'utf8');
 
-test('image input ships off and every mention of it on the page is flag-gated and hidden', () => {
-  assert.equal(UNLIMITED_FUNNEL_CONFIG.features.imageInputEnabled, false);
+test('image input is on and every mention of it on the page is flag-gated and visible', () => {
+  assert.equal(UNLIMITED_FUNNEL_CONFIG.features.imageInputEnabled, true);
   const body = html.slice(html.indexOf('<body'));
   const gated = [...body.matchAll(/<([a-z]+)[^<>]*\sdata-feature="imageInputEnabled"[^<>]*>/g)];
   assert.equal(gated.length, 3, 'spec row, model card and FAQ');
-  for (const m of gated) assert.match(m[0], /\shidden[\s>]/);
-  let visible = body;
-  for (let i = 0; i < 5; i += 1) {
-    visible = visible.replace(/<([a-z]+)[^<>]*\shidden[^<>]*>(?:(?!<\1[\s>])[\s\S])*?<\/\1>/g, '');
-  }
-  assert.doesNotMatch(visible, /[Ss]creenshot|[Ii]mage input|WebP/);
-  // The FAQ structured data must not promise it before the flag flips.
-  assert.doesNotMatch(html.slice(0, html.indexOf('<body')), /screenshot|image input/i);
+  // Flag-gated, so turning the flag off hides them again; visible without JS while it is on.
+  for (const m of gated) assert.doesNotMatch(m[0], /\shidden[\s>]/);
+  // The FAQ structured data carries the same answer.
+  assert.match(html.slice(0, html.indexOf('<body')), /"name": "Can I send screenshots and images\?"/);
 });
 
-test('QA can preview the image copy with ?unl_flags=imageInputEnabled on preview hosts only', () => {
+test('production follows the config flag, which is on', () => {
+  assert.equal(resolveUnlimitedFeatures({ hostname: 'malibu.tech', search: '' }).imageInputEnabled, true);
   assert.equal(resolveUnlimitedFeatures({ hostname: 'x.vercel.app', search: '?unl_flags=imageInputEnabled' }).imageInputEnabled, true);
-  assert.equal(resolveUnlimitedFeatures({ hostname: 'malibu.tech', search: '?unl_flags=imageInputEnabled' }).imageInputEnabled, false);
 });
 
 test('Console cards mention images only when the flag is on', () => {
-  assert.equal(unlimitedImageInputNote(), '');
+  assert.equal(unlimitedImageInputNote({ imageInputEnabled: false }), '');
+  assert.match(unlimitedImageInputNote(), /screenshots and images/);
   assert.match(unlimitedImageInputNote({ imageInputEnabled: true }), /screenshots and images/);
-  assert.doesNotMatch(renderUnlimitedSignedOutCardHtml(), /screenshot/);
-  assert.doesNotMatch(renderUnlimitedOfferHtml({ kind: 'monthly', features: {} }), /screenshot/);
+  assert.match(renderUnlimitedSignedOutCardHtml(), /screenshots and images/);
+  assert.doesNotMatch(renderUnlimitedOfferHtml({ kind: 'monthly', features: { imageInputEnabled: false } }), /screenshot/);
   assert.match(renderUnlimitedOfferHtml({ kind: 'monthly', features: { imageInputEnabled: true } }), /screenshots and images/);
 });

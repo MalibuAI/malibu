@@ -82,7 +82,7 @@ export const UNLIMITED_FUNNEL_CONFIG = Object.freeze({
     // Image input on the Unlimited model (screenshots, diagrams). Stays off
     // until the API accepts images for this model on every route; on, the
     // page and Console say so.
-    imageInputEnabled: false,
+    imageInputEnabled: true,
     // Wave 2.
     proTierEnabled: false,
     wildcardAliasingEnabled: false,
