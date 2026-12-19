@@ -79,6 +79,10 @@ export const UNLIMITED_FUNNEL_CONFIG = Object.freeze({
     // variants and overage rates switch with it. Off: the page and Console
     // name the model sold today, and nothing says "live".
     model1214Live: UNLIMITED_MODEL_1214_LIVE,
+    // Image input on the Unlimited model (screenshots, diagrams). On: the
+    // page and Console say so. Turn off to hide that copy again (the page
+    // script sets hidden on every [data-feature] node whose flag is off).
+    imageInputEnabled: true,
     // Wave 2.
     proTierEnabled: false,
     wildcardAliasingEnabled: false,
