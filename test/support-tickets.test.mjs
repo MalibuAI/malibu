@@ -136,6 +136,7 @@ test('support client documents email-only capture and grouped resolved status co
   assert.equal(CATEGORIES.some(([id]) => id === 'general'), true, 'CATEGORIES must include general');
 
   const ticketsSrc = await readFile(new URL('../console/views/tickets.js', import.meta.url), 'utf8');
+  assert.match(ticketsSrc, /data-tab="active">Active</);
   assert.match(ticketsSrc, /data-tab="resolved">Resolved &amp; Closed</);
   assert.match(ticketsSrc, /listTickets\(\{\s*status:\s*activeTab\s*\}\)/);
 

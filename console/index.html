@@ -986,7 +986,7 @@
         },
       });
     })
-    .catch(() => {});
+    .catch((err) => console.warn('[malibu-support] chat drawer init failed', err));
 
   function openReceipt(receipt) {
     if (!receipt) return;

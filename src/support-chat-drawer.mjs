@@ -430,6 +430,7 @@ export function createSupportChatDrawer(options = {}) {
             body: {
               channel: 'console_chat',
               category: 'general',
+              subject: '',
               message: text,
               source_page: sourcePage(),
             },

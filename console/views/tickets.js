@@ -97,7 +97,7 @@ export function mount(root, { esc, toast, openSignIn, onAuthChanged }) {
       <div class="panel" data-ticket-list><div class="empty">Loading tickets...</div></div>`;
 
     try {
-      // Gateway groups resolved and closed together for status=resolved.
+      // Gateway accepts status=active (open|waiting_on_user|escalated) and status=resolved (resolved|closed).
       const res = await listTickets({ status: activeTab });
       if (disposed || seq !== renderSeq) return;
       const items = Array.isArray(res?.data) ? res.data : [];
