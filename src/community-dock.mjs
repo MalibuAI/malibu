@@ -111,6 +111,9 @@ export function createChatLoader(options = {}) {
         import('./support-chat-drawer.mjs').then((mod) => mod.openSupportChatDrawer({ win, doc, triggerEl })));
       Promise.resolve()
         .then(() => loader(triggerEl))
+        .then((opened) => {
+          if (opened === false) openFallback(config.TELEGRAM_URL);
+        })
         .catch(() => openFallback(config.TELEGRAM_URL));
       return true;
     }

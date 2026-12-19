@@ -421,6 +421,8 @@ export function createSupportChatDrawer(options = {}) {
       if (authKey) {
         await tryClaimVisitorThread();
         if (gen !== stateGen) return;
+        // Resolved tickets intentionally accept follow-up replies (gateway reopens resolved -> open);
+        // closed tickets are terminal and start a new conversation.
         if (!activeAccountTicketId || ticket?.status === 'closed') {
           const res = await apiRequest('/v1/tickets', {
             method: 'POST',
@@ -505,8 +507,8 @@ export function createSupportChatDrawer(options = {}) {
   async function submitVisitorEmail() {
     if (!visitorThread || !emailInputEl) return;
     const email = emailInputEl.value.trim();
-    if (!email || !email.includes('@')) {
-      showError('Enter a valid email address.');
+    if (!email || looksLikeSecret(email) || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      showError('Enter a valid email address (no API keys).');
       return;
     }
     const gen = stateGen;

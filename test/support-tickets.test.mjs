@@ -241,9 +241,10 @@ test('public drawer stays anonymous even with Console key in localStorage; Conso
   // In-flight refresh resolving after sign-out is dropped by stateGen.
   let resolveInFlight;
   let raceKey = 'key_race_demo';
+  const raceDoc = makeFakeDom();
   const raceDrawer = createSupportChatDrawer({
     win: { localStorage: { getItem: () => null, setItem() {}, removeItem() {} }, location: { pathname: '/console/' }, setTimeout: () => 0, clearTimeout: () => {} },
-    doc: makeFakeDom(),
+    doc: raceDoc,
     isConsole: true,
     getApiKey: () => raceKey,
     fetchImpl: () => new Promise((resolve) => { resolveInFlight = resolve; }),
@@ -256,6 +257,8 @@ test('public drawer stays anonymous even with Console key in localStorage; Conso
     resolveInFlight({ ok: true, json: async () => ({ ticket: { ticket_id: 'tkt_stale', status: 'open' }, messages: [{ sender_role: 'agent', body: 'stale' }] }) });
   }
   await refreshPromise;
+  const collectText = (n) => [n.textContent || '', ...(n.children || []).flatMap(collectText)];
+  assert.equal(collectText(raceDoc.body).some((s) => s.includes('stale')), false, 'stale response must be dropped after sign-out');
   raceDrawer.close();
 });
 

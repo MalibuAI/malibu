@@ -156,6 +156,22 @@ test('malibu chat provider opens first-party drawer without loading third-party 
   assert.equal(appendedScripts.length, 0);
 });
 
+test('malibu chat provider falls back to Telegram when loader rejects', async () => {
+  const { win, doc } = createMockDom('/');
+  let fallbackUrl = '';
+  const dock = initCommunityDock({
+    win,
+    doc,
+    pathname: '/',
+    config: { TELEGRAM_URL, CHAT_PROVIDER: 'malibu', CHAT_ENABLED: true },
+    openMalibuChat: async () => { throw new Error('chunk load failed'); },
+    openFallback: (url) => { fallbackUrl = url; return false; },
+  });
+  dock.querySelector('[data-community-chat]').dispatch('click');
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(fallbackUrl, TELEGRAM_URL);
+});
+
 test('dock renders both buttons with expected hrefs and aria-labels when CHAT_ENABLED is true', () => {
   const html = buildDockMarkup({
     TELEGRAM_URL,
