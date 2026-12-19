@@ -17,7 +17,7 @@ test('the site-wide rule sets only headers whose value never differs per path', 
   const catchAll = vercel.headers.find((rule) => rule.source === '/:path*');
   for (const { key, value } of catchAll.headers) {
     for (const rule of vercel.headers) {
-      const other = rule.headers.find((h) => h.key === key);
+      const other = rule.headers.find((h) => h.key.toLowerCase() === key.toLowerCase());
       if (other) assert.equal(other.value, value, `${rule.source} sets ${key} to a different value`);
     }
   }
