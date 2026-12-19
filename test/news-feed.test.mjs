@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
@@ -34,7 +34,7 @@ import { PUBLIC_HTML_PAGES, checkSyncDrift, runCli } from '../scripts/malibu-new
 
 const ROOT = resolve(process.cwd());
 
-test('canonical public/news.json validates, includes Dec 13 updates, and stays synced across all surfaces', () => {
+test('canonical public/news.json validates, includes Dec 19 updates, and stays synced across all surfaces', () => {
   const feed = JSON.parse(readFileSync(join(ROOT, 'public', 'news.json'), 'utf8'));
   const result = validateNewsFeed(feed);
   assert.equal(result.ok, true, result.errors.join('\n'));
@@ -58,6 +58,18 @@ test('canonical public/news.json validates, includes Dec 13 updates, and stays s
 
   const drifted = checkSyncDrift(ROOT, feed);
   assert.deepEqual(drifted, [], `Sync drift detected in: ${drifted.join(', ')}`);
+
+  // Verify the new Dec 18-19 entries match repo routes and catalog metadata.
+  assert.equal(existsSync(join(ROOT, 'console', 'tickets', 'index.html')), true);
+  assert.equal(existsSync(join(ROOT, 'console', 'connect', 'index.html')), true);
+  const unlimitedHtml = readFileSync(join(ROOT, 'unlimited', 'index.html'), 'utf8');
+  assert.match(unlimitedHtml, /Malibu Unlimited Plan/);
+  assert.match(unlimitedHtml, /\$29 per 30 days/);
+  assert.match(unlimitedHtml, /2 concurrent coding-agent streams/);
+
+  const modelsDataSrc = readFileSync(join(ROOT, 'src', 'models-data.mjs'), 'utf8');
+  assert.match(modelsDataSrc, /'deepseek-v4\.1-flash-1214-uncensored-tee':\s*\{\s*prompt_rate_per_mtok:\s*580000,\s*completion_rate_per_mtok:\s*1790000,\s*prompt_cache_hit_rate_per_mtok:\s*82000,/);
+  assert.match(modelsDataSrc, /id:\s*'deepseek-v4\.1-flash-1214-uncensored-tee',\s*requireTee:\s*true/);
 });
 
 test('all 20 public HTML pages carry prerendered pinned coral banner with zero inline styles', () => {
