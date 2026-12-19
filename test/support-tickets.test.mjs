@@ -110,7 +110,14 @@ test('tickets and support routes are registered in workspace.js, vite.config.js,
   assert.equal(railTarget('support'), 'tickets');
 
   const consoleCss = await readFile(new URL('../console/console.css', import.meta.url), 'utf8');
-  assert.ok(consoleCss.includes('@import url("../src/support-chat.css");'));
+  assert.ok(consoleCss.includes('@import url("../src/brand.css");'));
+  assert.equal(consoleCss.includes('support-chat.css";'), false, 'avoid duplicate support-chat.css import');
+  const brandCss = await readFile(new URL('../src/brand.css', import.meta.url), 'utf8');
+  assert.ok(brandCss.includes('@import url("./support-chat.css");'));
+
+  assert.match(ws, /const viewParam = params\.get\('view'\);/);
+  const apiJs = await readFile(new URL('../console/api.js', import.meta.url), 'utf8');
+  assert.match(apiJs, /const KEY_STORAGE = 'malibu\.mp\.key';/);
 
   assert.equal(formatStamp('not-a-date'), '');
   assert.equal(formatStamp(''), '');

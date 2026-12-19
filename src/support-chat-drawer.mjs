@@ -659,6 +659,7 @@ export function createSupportChatDrawer(options = {}) {
 }
 
 let sharedDrawer = null;
+const consoleChatInstances = new WeakMap();
 
 export function openSupportChatDrawer(options = {}) {
   if (!sharedDrawer) {
@@ -674,8 +675,9 @@ export function openSupportChatDrawer(options = {}) {
 export function initConsoleSupportChat(options = {}) {
   const doc = options.doc ?? (typeof document !== 'undefined' ? document : null);
   if (!doc || !doc.body) return null;
-  if (doc.querySelector('[data-console-support-fab]')) {
-    return doc.querySelector('[data-console-support-fab]');
+  const existing = doc.querySelector('[data-console-support-fab]');
+  if (existing) {
+    return consoleChatInstances.get(existing) || { button: existing, drawer: null };
   }
   const drawer = createSupportChatDrawer({ ...options, isConsole: true });
   const btn = el(doc, 'button', 'console-support-fab');
@@ -689,5 +691,7 @@ export function initConsoleSupportChat(options = {}) {
     else drawer.open(btn);
   });
   doc.body.appendChild(btn);
-  return { button: btn, drawer };
+  const instance = { button: btn, drawer };
+  consoleChatInstances.set(btn, instance);
+  return instance;
 }

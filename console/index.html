@@ -974,6 +974,7 @@
   import('../src/support-chat-drawer.mjs')
     .then(({ initConsoleSupportChat }) => {
       initConsoleSupportChat({
+        getApiKey: loadKey,
         onOpenTickets: (ticketId) => {
           if (ticketId) {
             const params = new URLSearchParams(location.search);

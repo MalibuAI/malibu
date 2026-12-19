@@ -1,5 +1,5 @@
+/* brand.css imports support-chat.css for both public pages and Console. */
 @import url("../src/brand.css");
-@import url("../src/support-chat.css");
 
 [hidden] { display: none !important; }
 
