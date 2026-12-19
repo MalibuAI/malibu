@@ -1,6 +1,6 @@
 /**
- * Seasonal holiday layer for marketing pages: a Santa hat on the brand mark
- * and light snowfall. Runs only from Dec 1 through Jan 6 (visitor's local
+ * Seasonal holiday layer for marketing pages: a Santa hat on the brand mark,
+ * the Santa-hat sea lion as the homepage hero, and light snowfall. Runs only from Dec 1 through Jan 6 (visitor's local
  * time), so it switches itself off without a follow-up deploy.
  * Styles live in src/brand.css under `html.is-holiday`.
  */
@@ -16,6 +16,35 @@ export function isHolidaySeason(now = new Date()) {
   const month = now.getMonth(); // 0-based
   const day = now.getDate();
   return month === 11 || (month === 0 && day <= 6);
+}
+
+export const HOLIDAY_MASCOT = {
+  src: '/images/brand/sea-lion-hero-christmas.webp',
+  width: 769,
+  height: 756,
+};
+
+/**
+ * Swap the homepage hero sea lion for the Santa-hat plate. The new image is
+ * loaded first and swapped in only once it has decoded, so the hero never
+ * blanks out; if it fails to load, the neutral sea lion simply stays.
+ */
+export function swapHeroMascot(doc = document, ImageCtor = globalThis.Image) {
+  const img = doc.querySelector('img.home-hero-mascot');
+  if (!img || typeof ImageCtor !== 'function' || img.dataset.holiday) return;
+  img.dataset.holiday = 'pending';
+  const next = new ImageCtor();
+  next.decoding = 'async';
+  next.onload = () => {
+    img.width = HOLIDAY_MASCOT.width;
+    img.height = HOLIDAY_MASCOT.height;
+    img.src = HOLIDAY_MASCOT.src;
+    img.dataset.holiday = 'on';
+  };
+  next.onerror = () => {
+    delete img.dataset.holiday;
+  };
+  next.src = HOLIDAY_MASCOT.src;
 }
 
 function addHats() {
@@ -105,6 +134,7 @@ export function initHoliday(now = new Date()) {
   if (typeof document === 'undefined' || !isHolidaySeason(now)) return;
   document.documentElement.classList.add('is-holiday');
   addHats();
+  swapHeroMascot();
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   if (!reduceMotion) startSnow();
 }
