@@ -18,6 +18,7 @@ export function isHolidaySeason(now = new Date()) {
   return month === 11 || (month === 0 && day <= 6);
 }
 
+// Mirrored in public/holiday-hero.js; test/holiday.test.mjs keeps them in step.
 export const HOLIDAY_MASCOT = {
   src: '/images/brand/sea-lion-hero-christmas.webp',
   width: 769,
@@ -25,9 +26,11 @@ export const HOLIDAY_MASCOT = {
 };
 
 /**
- * Swap the homepage hero sea lion for the Santa-hat plate. The new image is
- * loaded first and swapped in only once it has decoded, so the hero never
- * blanks out; if it fails to load, the neutral sea lion simply stays.
+ * Fallback swap of the homepage hero sea lion for the Santa-hat plate.
+ * public/holiday-hero.js normally sets it before first paint (and marks
+ * data-holiday), so this only runs if that script did not. The plate is
+ * loaded first and swapped in once it has loaded, so the hero never blanks;
+ * if it fails to load, the neutral sea lion simply stays.
  */
 export function swapHeroMascot(doc = document, ImageCtor = globalThis.Image) {
   const img = doc.querySelector('img.home-hero-mascot');
