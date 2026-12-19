@@ -44,6 +44,10 @@ test('client-side secret redaction catches keys, bearer tokens, visitor tokens, 
     assert.equal(text.includes(leak), false, `secret leaked: ${leak}`);
   }
   assert.equal(looksLikeSecret('How do I connect Claude Code?'), false);
+
+  const prefixed = redactSupportSecrets('sent (bearer 1234567890abcdef123456)');
+  assert.equal(prefixed.redacted, true);
+  assert.equal(prefixed.text, `sent (${REDACTED_MARKER})`);
 });
 
 test('visitor thread storage helper persists and clears anonymous thread safely', () => {
@@ -171,8 +175,8 @@ function makeFakeDom() {
 
 test('public drawer stays anonymous even with Console key in localStorage; Console drawer claims stored thread', async () => {
   const map = new Map([
-    ['malibu.mp.key', 'mp_should_not_be_read_by_public_drawer'],
-    ['malibu.support.visitor_thread', JSON.stringify({ ticketId: 'tkt_vis_9', visitorToken: 'sv_tok9', email: '' })],
+    ['malibu.mp.key', 'key_should_not_be_read_by_public_drawer'],
+    ['malibu.support.visitor_thread', JSON.stringify({ ticketId: 'tkt_vis_9', visitorToken: 'tok_visitor_demo', email: '' })],
   ]);
   const storage = {
     getItem: (k) => map.get(k) ?? null,
@@ -194,7 +198,7 @@ test('public drawer stays anonymous even with Console key in localStorage; Conso
   assert.equal(publicCalls.length, 1);
   assert.equal(publicCalls[0].url, '/api/mp/v1/support/chat/tkt_vis_9');
   assert.equal(publicCalls[0].headers.Authorization, undefined);
-  assert.equal(publicCalls[0].headers['X-Support-Visitor-Token'], 'sv_tok9');
+  assert.equal(publicCalls[0].headers['X-Support-Visitor-Token'], 'tok_visitor_demo');
   pubDrawer.close();
 
   const consoleCalls = [];
@@ -202,7 +206,7 @@ test('public drawer stays anonymous even with Console key in localStorage; Conso
     win,
     doc: makeFakeDom(),
     isConsole: true,
-    getApiKey: () => 'mp_console_token',
+    getApiKey: () => 'key_console_demo',
     fetchImpl: async (url, init) => {
       consoleCalls.push({ url, method: init?.method || 'GET', headers: init?.headers || {}, body: init?.body });
       if (url === '/api/mp/v1/tickets/claim') {
@@ -214,8 +218,8 @@ test('public drawer stays anonymous even with Console key in localStorage; Conso
   await consoleDrawer.open();
   assert.equal(consoleCalls[0].url, '/api/mp/v1/tickets/claim');
   assert.equal(consoleCalls[0].method, 'POST');
-  assert.equal(consoleCalls[0].headers.Authorization, 'Bearer mp_console_token');
-  assert.equal(consoleCalls[0].headers['X-Support-Visitor-Token'], 'sv_tok9');
+  assert.equal(consoleCalls[0].headers.Authorization, 'Bearer key_console_demo');
+  assert.equal(consoleCalls[0].headers['X-Support-Visitor-Token'], 'tok_visitor_demo');
   assert.equal(loadStoredVisitorThread(storage), null);
   consoleDrawer.close();
 });

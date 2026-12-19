@@ -322,8 +322,14 @@ export function createSupportChatDrawer(options = {}) {
         saveStoredVisitorThread(null, win.localStorage);
         visitorThread = null;
       }
-    } catch {
-      // Already claimed, expired, or offline; ignore cleanly.
+    } catch (err) {
+      // Clear stored visitor token on definitive 4xx (except 429); allow retry on transient failures.
+      if (err?.status >= 400 && err?.status < 500 && err?.status !== 429) {
+        saveStoredVisitorThread(null, win.localStorage);
+        visitorThread = null;
+      } else {
+        claimAttemptedTicketId = '';
+      }
     }
   }
 
@@ -491,6 +497,10 @@ export function createSupportChatDrawer(options = {}) {
     messages = [];
     activeAccountTicketId = '';
     if (!hasAccountAuth()) {
+      visitorThread = null;
+      claimAttemptedTicketId = '';
+      saveStoredVisitorThread(null, win.localStorage);
+    } else if (visitorThread) {
       visitorThread = null;
       claimAttemptedTicketId = '';
       saveStoredVisitorThread(null, win.localStorage);

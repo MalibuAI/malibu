@@ -33,7 +33,7 @@ export function mount(root, { esc, toast, openSignIn, onAuthChanged }) {
   let renderSeq = 0;
 
   const urlTicket = new URLSearchParams(window.location.search).get('ticket');
-  if (urlTicket) {
+  if (urlTicket && /^[A-Za-z0-9_-]{1,64}$/.test(urlTicket)) {
     mode = 'detail';
     activeTicketId = urlTicket;
   }
@@ -261,6 +261,8 @@ export function mount(root, { esc, toast, openSignIn, onAuthChanged }) {
     const signedIn = authMode() === 'key';
     if (newBtn) newBtn.hidden = !signedIn;
     if (!signedIn) {
+      mode = 'list';
+      activeTicketId = '';
       bodyEl.className = '';
       bodyEl.innerHTML = renderSignedOutTicketsHtml(esc);
       return;
