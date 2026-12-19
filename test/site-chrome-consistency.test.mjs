@@ -62,6 +62,7 @@ const EXPECTED_FOOTER_HREFS = [
   '/vs/',
   'https://x.com/malibuonbase',
   TELEGRAM_URL,
+  'https://www.trustpilot.com/review/malibu.tech',
   'https://github.com/MalibuAI/malibu',
   'mailto:team@malibu.tech',
   '/trust/',
