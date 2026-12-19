@@ -6,6 +6,8 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 
 import { DEFAULT_ANNOUNCEMENTS, normalizeAnnouncements } from '../src/announcements-data.mjs';
+import { canonicalCatalogId, isTeeModelId, listPrice } from '../src/models-data.mjs';
+import { UNLIMITED_FUNNEL_CONFIG } from '../src/unlimited-config.mjs';
 import { initNewsBanner } from '../src/news-banner.mjs';
 import {
   NEWS_SCHEMA_VERSION,
@@ -59,7 +61,7 @@ test('canonical public/news.json validates, includes Dec 19 updates, and stays s
   const drifted = checkSyncDrift(ROOT, feed);
   assert.deepEqual(drifted, [], `Sync drift detected in: ${drifted.join(', ')}`);
 
-  // Verify the new Dec 18-19 entries match repo routes and catalog metadata.
+  // Verify the new Dec 18-19 entries match repo routes, config flags, and catalog metadata.
   assert.equal(existsSync(join(ROOT, 'console', 'tickets', 'index.html')), true);
   assert.equal(existsSync(join(ROOT, 'console', 'connect', 'index.html')), true);
   const unlimitedHtml = readFileSync(join(ROOT, 'unlimited', 'index.html'), 'utf8');
@@ -67,9 +69,25 @@ test('canonical public/news.json validates, includes Dec 19 updates, and stays s
   assert.match(unlimitedHtml, /\$29 per 30 days/);
   assert.match(unlimitedHtml, /2 concurrent coding-agent streams/);
 
-  const modelsDataSrc = readFileSync(join(ROOT, 'src', 'models-data.mjs'), 'utf8');
-  assert.match(modelsDataSrc, /'deepseek-v4\.1-flash-1214-uncensored-tee':\s*\{\s*prompt_rate_per_mtok:\s*580000,\s*completion_rate_per_mtok:\s*1790000,\s*prompt_cache_hit_rate_per_mtok:\s*82000,/);
-  assert.match(modelsDataSrc, /id:\s*'deepseek-v4\.1-flash-1214-uncensored-tee',\s*requireTee:\s*true/);
+  assert.equal(UNLIMITED_FUNNEL_CONFIG.pricing.monthlyUsd, 29);
+  assert.equal(UNLIMITED_FUNNEL_CONFIG.pricing.concurrentStreamsPerSeat, 2);
+  assert.equal(UNLIMITED_FUNNEL_CONFIG.features.model1214Live, true);
+  assert.equal(UNLIMITED_FUNNEL_CONFIG.features.imageInputEnabled, true);
+  assert.equal(UNLIMITED_FUNNEL_CONFIG.models.standardId, 'deepseek-v4.1-flash-1214');
+  assert.equal(UNLIMITED_FUNNEL_CONFIG.models.standardName, 'DeepSeek V4.1 Flash 1214');
+  assert.equal(canonicalCatalogId('deepseek-v4.1-flash-1214'), 'deepseek-v4.1-flash-1214');
+
+  const liveSnapshot = JSON.parse(readFileSync(join(ROOT, 'src', 'data', 'live-snapshot.json'), 'utf8'));
+  const teeSlug = 'deepseek-v4.1-flash-1214-uncensored-tee';
+  assert.equal(isTeeModelId(teeSlug), true);
+  const teeRow = liveSnapshot.rateCard?.rows?.[teeSlug];
+  assert.equal(teeRow?.prompt_rate_per_mtok, 580000);
+  assert.equal(teeRow?.prompt_cache_hit_rate_per_mtok, 82000);
+  assert.equal(teeRow?.completion_rate_per_mtok, 1790000);
+  const teePrice = listPrice(liveSnapshot.rateCard, teeSlug);
+  assert.equal(teePrice?.prompt, '$0.58');
+  assert.equal(teePrice?.cached, '$0.082');
+  assert.equal(teePrice?.completion, '$1.79');
 });
 
 test('all 20 public HTML pages carry prerendered pinned coral banner with zero inline styles', () => {
