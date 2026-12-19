@@ -62,11 +62,14 @@ export function patchExportedDocsSeo(html, siteOrigin = SITE_ORIGIN) {
         `<meta data-mint-head property="og:image" content="${origin}/images/brand/og-card.jpg?v=3">`,
         `<meta data-mint-head property="og:image:width" content="1200">`,
         `<meta data-mint-head property="og:image:height" content="630">`,
-        `<meta data-mint-head property="og:image:alt" content="Malibu AI router and confidential compute documentation">`,
+        `<meta data-mint-head property="og:image:alt" content="Malibu: Uncensored AI. Routed on TEE.">`,
       );
     }
     if (!/name=["']twitter:image["']/i.test(out)) {
-      tags.push(`<meta data-mint-head name="twitter:image" content="${origin}/images/brand/og-card.jpg?v=3">`);
+      tags.push(
+        `<meta data-mint-head name="twitter:image" content="${origin}/images/brand/og-card.jpg?v=3">`,
+        `<meta data-mint-head name="twitter:image:alt" content="Malibu: Uncensored AI. Routed on TEE.">`,
+      );
     }
     if (!/name=["']twitter:site["']/i.test(out)) {
       tags.push(`<meta data-mint-head name="twitter:site" content="@malibuonbase">`);
