@@ -15,9 +15,19 @@ test('image input is on and every mention of it on the page is flag-gated and vi
   assert.equal(UNLIMITED_FUNNEL_CONFIG.features.imageInputEnabled, true);
   const body = html.slice(html.indexOf('<body'));
   const gated = [...body.matchAll(/<([a-z]+)[^<>]*\sdata-feature="imageInputEnabled"[^<>]*>/g)];
-  assert.equal(gated.length, 3, 'spec row, model card and FAQ');
+  assert.equal(gated.length, 2, 'spec row and FAQ');
   // Flag-gated, so turning the flag off hides them again; visible without JS while it is on.
   for (const m of gated) assert.doesNotMatch(m[0], /\shidden[\s>]/);
+  // Neither sits inside a statically hidden ancestor.
+  for (const m of gated) {
+    const before = body.slice(0, m.index);
+    const openHidden = [...before.matchAll(/<(article|section|div|ul|dl|details)\b[^<>]*\shidden[\s>]/g)].filter((h) => {
+      const tag = h[1];
+      const rest = before.slice(h.index);
+      return (rest.match(new RegExp(`<${tag}[\\s>]`, 'g')) || []).length > (rest.match(new RegExp(`</${tag}>`, 'g')) || []).length;
+    });
+    assert.equal(openHidden.length, 0, `gated copy at ${m.index} is inside a hidden block`);
+  }
   // Structured data in <head> cannot follow the flag, so the claim stays out of it.
   assert.doesNotMatch(html.slice(0, html.indexOf('<body')), /screenshot|image input/i);
 });
