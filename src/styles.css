@@ -2201,6 +2201,15 @@ html.holiday-hero-pending .home-hero-mascot {
   }
 }
 
+/* Phones: a full-screen hero with bottom-aligned copy leaves a big empty gap
+   under the nav, so size the hero to its content instead. */
+@media (max-width: 640px) {
+  .home-hero {
+    min-height: auto;
+    align-items: flex-start;
+  }
+}
+
 .hero-content {
   position: relative;
   z-index: 5;
