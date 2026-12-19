@@ -86,6 +86,7 @@
   <link rel="icon" href="/favicon.png" type="image/png" sizes="512x512" />
   <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
   <link rel="apple-touch-icon" href="/favicon-192.png" />
+  <script data-holiday-season>/* Holiday hero, decided before first paint. Same season as isHolidaySeason in src/holiday.mjs (tests keep them in step). */(function(){var d=new Date(),m=d.getMonth();if(m===11||(m===0&&d.getDate()<=6))document.documentElement.classList.add('holiday-hero-pending');})();</script>
   <link rel="stylesheet" href="/src/styles.css" />
 </head>
 <body class="has-news-banner">
@@ -143,6 +144,7 @@
     </picture>
     <div aria-hidden="true" class="home-hero-nocturne-veil"></div>
     <img class="home-hero-mascot" src="/images/brand/sea-lion-hero-neutral.webp" width="712" height="756" alt="" aria-hidden="true" decoding="async" fetchpriority="high" />
+    <script data-holiday-hero>/* Swap to the Santa-hat plate (HOLIDAY_MASCOT in src/holiday.mjs); the hero stays hidden until it has loaded, or falls back to the neutral sea lion on error. */(function(){var h=document.documentElement,i=document.querySelector('img.home-hero-mascot');if(!i||!h.classList.contains('holiday-hero-pending'))return;var n=i.getAttribute('src'),w=i.width,t=i.height,done=function(){i.onload=i.onerror=null;h.classList.remove('holiday-hero-pending');};i.onload=done;i.onerror=function(){i.onload=i.onerror=null;i.removeAttribute('data-holiday');i.width=w;i.height=t;i.src=n;done();};i.setAttribute('data-holiday','on');i.width=769;i.height=756;i.src='/images/brand/sea-lion-hero-christmas.webp';})();</script>
     <div aria-hidden="true" class="home-hero-bottom-fade"></div>
 
     <div class="hero-content" data-hero-content>
