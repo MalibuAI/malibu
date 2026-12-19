@@ -55,11 +55,9 @@ function loadConsoleKey(storage = globalThis.localStorage) {
 
 function formatTime(iso) {
   if (!iso) return '';
-  try {
-    return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  } catch {
-    return '';
-  }
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
 function roleLabel(msg) {

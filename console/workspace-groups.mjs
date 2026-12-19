@@ -20,7 +20,9 @@ export function groupOf(viewId) {
   return GROUP_OF[viewId] || null;
 }
 
-// The rail row a view lights up: its group, or the view itself.
+const RAIL_ALIAS = { support: 'tickets' };
+
+// The rail row a view lights up: its group, alias, or the view itself.
 export function railTarget(viewId) {
-  return groupOf(viewId) || viewId || 'chat';
+  return groupOf(viewId) || RAIL_ALIAS[viewId] || viewId || 'chat';
 }

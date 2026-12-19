@@ -18,16 +18,14 @@ export const CATEGORY_LABEL = Object.fromEntries(CATEGORIES);
 
 export function formatStamp(iso) {
   if (!iso) return '';
-  try {
-    return new Date(iso).toLocaleString([], {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  } catch {
-    return '';
-  }
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString([], {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 }
 
 export function formatRoleLabel(msg) {

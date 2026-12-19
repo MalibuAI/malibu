@@ -6,11 +6,13 @@ import { looksLikeSecret, redactSupportSecrets, REDACTED_MARKER } from '../src/s
 import { loadStoredVisitorThread, saveStoredVisitorThread } from '../src/support-chat-drawer.mjs';
 import {
   formatRoleLabel,
+  formatStamp,
   renderSignedOutTicketsHtml,
   renderTicketMessageHtml,
   renderTicketRowHtml,
   statusBadgeClass,
 } from '../console/views/tickets-helpers.mjs';
+import { railTarget } from '../console/workspace-groups.mjs';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -103,6 +105,15 @@ test('tickets and support routes are registered in workspace.js, vite.config.js,
     const html = await readFile(new URL(`../console/${dir}/index.html`, import.meta.url), 'utf8');
     assert.match(html, /params\.set\('view', 'tickets'\)/);
   }
+
+  assert.equal(railTarget('tickets'), 'tickets');
+  assert.equal(railTarget('support'), 'tickets');
+
+  const consoleCss = await readFile(new URL('../console/console.css', import.meta.url), 'utf8');
+  assert.ok(consoleCss.includes('@import url("../src/support-chat.css");'));
+
+  assert.equal(formatStamp('not-a-date'), '');
+  assert.equal(formatStamp(''), '');
 });
 
 test('support copy has zero em/en dashes and zero internal references or Wholesale Pass', async () => {
