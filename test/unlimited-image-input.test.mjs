@@ -6,6 +6,7 @@ import { UNLIMITED_FUNNEL_CONFIG, resolveUnlimitedFeatures } from '../src/unlimi
 import {
   renderUnlimitedOfferHtml,
   renderUnlimitedSignedOutCardHtml,
+  renderUnlimitedSignedOutPanelHtml,
   unlimitedImageInputNote,
 } from '../console/views/unlimited-subscription.mjs';
 
@@ -56,6 +57,10 @@ test('Console cards mention images only when the flag is on', () => {
   assert.match(unlimitedImageInputNote(), /screenshots and images/);
   assert.match(unlimitedImageInputNote({ imageInputEnabled: true }), /screenshots and images/);
   assert.match(renderUnlimitedSignedOutCardHtml(), /screenshots and images/);
+  // A resolved flag that is off (preview override) hides it on the signed-out surfaces too.
+  assert.doesNotMatch(renderUnlimitedSignedOutCardHtml({ imageInputEnabled: false }), /screenshot/);
+  assert.doesNotMatch(renderUnlimitedSignedOutPanelHtml({ features: { imageInputEnabled: false } }), /screenshot/);
+  assert.match(renderUnlimitedSignedOutPanelHtml(), /screenshots and images/);
   assert.doesNotMatch(renderUnlimitedOfferHtml({ kind: 'monthly', features: { imageInputEnabled: false } }), /screenshot/);
   assert.match(renderUnlimitedOfferHtml({ kind: 'monthly', features: { imageInputEnabled: true } }), /screenshots and images/);
 });

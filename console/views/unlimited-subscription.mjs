@@ -515,7 +515,7 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
  * Signed-out panel for ?plan=unlimited while card subscriptions are on.
  * Replaces the 30-day "consumed fee, manual renewal" wording.
  */
-export function renderUnlimitedSignedOutPanelHtml({ kind = 'monthly', seats = 1, note = '', nowMs = Date.now(), inAppBrowser = false } = {}) {
+export function renderUnlimitedSignedOutPanelHtml({ kind = 'monthly', seats = 1, note = '', nowMs = Date.now(), inAppBrowser = false, features = UNLIMITED_FUNNEL_CONFIG.features } = {}) {
   const k = kind === 'trial' || kind === 'annual' ? kind : 'monthly';
   const n = k === 'trial' ? 1 : clampSeats(seats);
   const d = buildRenewalDisclosure(k, n, nowMs);
@@ -532,7 +532,7 @@ export function renderUnlimitedSignedOutPanelHtml({ kind = 'monthly', seats = 1,
     </div>
     <div class="panel" style="margin-top:14px;">
       <div class="billing-col-head"><h2>What you get</h2><a href="/unlimited/" class="btn ghost sm">Plan details ↗</a></div>
-      <p class="hint" style="margin:0;">${esc(unlimitedStandardModel().name)} across ${n * PRICING.concurrentStreamsPerSeat} concurrent streams (${PRICING.concurrentStreamsPerSeat} per seat), no 5-hour or weekly resets. After ${formatUnits(PRICING.fairUseUnitsPerDay)} full-speed units in a rolling 24 hours, requests keep running in a paced slow lane instead of stopping or billing extra.${unlimitedImageInputNote()}</p>
+      <p class="hint" style="margin:0;">${esc(unlimitedStandardModel().name)} across ${n * PRICING.concurrentStreamsPerSeat} concurrent streams (${PRICING.concurrentStreamsPerSeat} per seat), no 5-hour or weekly resets. After ${formatUnits(PRICING.fairUseUnitsPerDay)} full-speed units in a rolling 24 hours, requests keep running in a paced slow lane instead of stopping or billing extra.${unlimitedImageInputNote(features)}</p>
       <div class="unl-terms">
         <p><strong>${esc(d.today)}</strong> ${esc(d.renewal)}</p>
         <p>${esc(d.cancel)}</p>
@@ -542,13 +542,13 @@ export function renderUnlimitedSignedOutPanelHtml({ kind = 'monthly', seats = 1,
 }
 
 /** Signed-out Unlimited card inside the general Plans preview. */
-export function renderUnlimitedSignedOutCardHtml() {
+export function renderUnlimitedSignedOutCardHtml(features = UNLIMITED_FUNNEL_CONFIG.features) {
   return `<div class="pass-unlimited-card" style="margin-top:12px;">
       <div class="pass-unlimited-top">
         <div>
           <div class="pass-unlimited-kicker">Flat-rate subscription · ${esc(unlimitedStandardModel().name)}</div>
           <div class="pass-unlimited-title-row"><strong>${esc(UNLIMITED_FUNNEL_CONFIG.brand.planName)}</strong></div>
-          <p class="pass-unlimited-sub">${PRICING.concurrentStreamsPerSeat} concurrent streams per seat, no 5-hour or weekly resets, and a paced slow lane after ${formatUnits(PRICING.fairUseUnitsPerDay)} full-speed units in a rolling 24 hours. Renews monthly until you cancel; cancel in 1 click.${unlimitedImageInputNote()} <a href="/unlimited/" class="pass-unlimited-link">Plan details ↗</a></p>
+          <p class="pass-unlimited-sub">${PRICING.concurrentStreamsPerSeat} concurrent streams per seat, no 5-hour or weekly resets, and a paced slow lane after ${formatUnits(PRICING.fairUseUnitsPerDay)} full-speed units in a rolling 24 hours. Renews monthly until you cancel; cancel in 1 click.${unlimitedImageInputNote(features)} <a href="/unlimited/" class="pass-unlimited-link">Plan details ↗</a></p>
         </div>
         <div class="pass-unlimited-action">
           <div class="pass-unlimited-price">${money(PRICING.monthlyUsd)}<span> / month per seat</span></div>
@@ -580,9 +580,9 @@ export function unlimitedSignedOutOptions(features = {}, search = '', { inAppBro
   const params = parseUnlimitedFunnelParams(search);
   const intent = resolveUnlimitedCheckoutIntent(params, features, null);
   return {
-    unlimitedCardHtml: renderUnlimitedSignedOutCardHtml(),
+    unlimitedCardHtml: renderUnlimitedSignedOutCardHtml({ ...UNLIMITED_FUNNEL_CONFIG.features, ...features }),
     ...(intent.kind === 'crypto' ? {} : {
-      unlimitedPanelHtml: renderUnlimitedSignedOutPanelHtml({ kind: intent.kind, seats: intent.seats, note: intent.note, inAppBrowser }),
+      unlimitedPanelHtml: renderUnlimitedSignedOutPanelHtml({ kind: intent.kind, seats: intent.seats, note: intent.note, inAppBrowser, features: { ...UNLIMITED_FUNNEL_CONFIG.features, ...features } }),
     }),
   };
 }
