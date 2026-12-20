@@ -70,7 +70,7 @@ test('visitor thread storage helper persists and clears anonymous thread safely'
   assert.equal(loadStoredVisitorThread(store), null);
 });
 
-test('tickets view escapes XSS payloads and renders safe status/role labels', () => {
+test('tickets view escapes XSS payloads and renders safe status/role labels', async () => {
   const row = renderTicketRowHtml({
     ticket_id: 'tkt_"><img src=x onerror=alert(1)>',
     category: 'api_error',
@@ -96,6 +96,18 @@ test('tickets view escapes XSS payloads and renders safe status/role labels', ()
   assert.equal(msg.includes('<b>Staff</b>'), false);
   assert.ok(msg.includes('&lt;svg onload=alert(1)&gt;hello&lt;/svg&gt;'));
   assert.equal(formatRoleLabel({ sender_role: 'user' }), 'You');
+  assert.equal(formatRoleLabel({ sender_role: 'approver' }), 'Malibu Support');
+  const approverMsg = renderTicketMessageHtml({
+    sender_role: 'approver',
+    body: 'Human follow-up.',
+    created_at: '2026-12-19T10:02:00Z',
+  }, esc);
+  assert.ok(approverMsg.includes('is-operator'));
+  assert.ok(approverMsg.includes('Malibu Support'));
+
+  const drawerSrc = await readFile(new URL('../src/support-chat-drawer.mjs', import.meta.url), 'utf8');
+  assert.match(drawerSrc, /sender_role === 'operator' \|\| msg\?\.sender_role === 'approver'/);
+  assert.match(drawerSrc, /msg\.sender_role === 'operator' \|\| msg\.sender_role === 'approver'/);
 
   const signedOut = renderSignedOutTicketsHtml(esc);
   assert.ok(signedOut.includes('Open live chat'));
