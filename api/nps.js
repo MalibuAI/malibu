@@ -10,6 +10,18 @@
 // recipient id, never an email address, so emails stay out of URLs and logs.
 // The sender stores rid -> email in Redis (nps:<campaign>:who:<rid>) so a
 // score of 0-6 can email the team an alert they can reply to directly.
+//
+// SENDER CONTRACT: the out-of-repo sender script (nps-survey/lib.mjs) must
+// match this file. Change both sides together; test/nps-api.test.mjs pins a
+// token the sender produced.
+//   token     n1.<base64url JSON {r, c, exp}>.<base64url HMAC-SHA256(secret,
+//             "malibu-nps-v1:" + payload)>, secret = NPS_TOKEN_SECRET (32+ chars)
+//   r (rid)   /^[A-Za-z0-9_-]{8,64}$/   c (campaign) /^[a-z0-9][a-z0-9-]{0,47}$/
+//   sender writes   nps:<c>:who:<rid> = email, EX <= 400 days, before mailing
+//   endpoint writes nps:<c>:r:<rid> (hash score/comment/ts), nps:<c>:responses
+//                   (zset rid by ms), nps:<c>:alerted:<rid>; all 400-day TTL
+// Alerts send from NPS_ALERT_FROM (falls back to RESEND_WAITLIST_FROM) to
+// NPS_ALERT_TO (comma-separated, default team@malibu.tech).
 
 const crypto = require('node:crypto');
 const { escapeHTML, readBoundedBody, readResendConfig, resendRequest, sendJSON } = require('./_waitlist-shared');
@@ -17,12 +29,14 @@ const { escapeHTML, readBoundedBody, readResendConfig, resendRequest, sendJSON }
 const TOKEN_VERSION = 'n1';
 const TOKEN_DOMAIN = 'malibu-nps-v1';
 const MAX_COMMENT_CHARS = 1000;
-const MAX_BODY_BYTES = 8192;
+// 1000 chars of CJK/emoji percent-encode to ~9 bytes each, plus the token.
+const MAX_BODY_BYTES = 16384;
+const MIN_SECRET_CHARS = 32;
 const RESPONSE_TTL_SECONDS = 400 * 86400;
 const ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 const CAMPAIGN_RE = /^[a-z0-9][a-z0-9-]{0,47}$/;
 const DETRACTOR_MAX = 6;
-const EMAIL_RE = /^[^\s@<>"',;]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
+const EMAIL_RE = /^[^\s@<>"`,;]{1,64}@[A-Za-z0-9.-]{1,190}\.(?:[A-Za-z]{2,24}|xn--[A-Za-z0-9-]{1,59})$/;
 
 function readNpsConfig(env = process.env) {
   const url = String((env && (env.KV_REST_API_URL || env.UPSTASH_REDIS_REST_URL)) || '')
@@ -31,11 +45,17 @@ function readNpsConfig(env = process.env) {
   const token = String((env && (env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN)) || '').trim();
   const resend = readResendConfig(env);
   return {
-    secret: String((env && env.NPS_TOKEN_SECRET) || '').trim(),
+    secret: (() => {
+      const v = String((env && env.NPS_TOKEN_SECRET) || '').trim();
+      return v.length >= MIN_SECRET_CHARS ? v : '';
+    })(),
     kv: url && token ? { url, token } : null,
     resendKey: resend.apiKey,
     alertFrom: String((env && env.NPS_ALERT_FROM) || resend.from).trim(),
-    alertTo: String((env && env.NPS_ALERT_TO) || 'team@malibu.tech').trim(),
+    alertTo: String((env && env.NPS_ALERT_TO) || 'team@malibu.tech')
+      .split(',')
+      .map((a) => a.trim())
+      .filter(Boolean),
   };
 }
 
@@ -81,8 +101,8 @@ function parseScore(raw) {
 
 function cleanComment(raw) {
   const s = String(raw == null ? '' : raw)
-    // Drop control chars except newline/tab.
-    .replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '')
+    // Drop control chars (except newline/tab), bidi overrides and zero-width chars.
+    .replace(/[\u0000-\u0008\u000B-\u001F\u007F\u200B-\u200F\u2028-\u202E\u2060-\u2069\uFEFF]/g, '')
     .trim();
   return Array.from(s).slice(0, MAX_COMMENT_CHARS).join('');
 }
@@ -176,28 +196,32 @@ async function kvPipeline(fetchImpl, kv, commands) {
 
 // Emails the team once per survey answer that scores 0-6. Never blocks or
 // fails the respondent's submission: a lost alert still shows up in the
-// weekly digest, which lists every detractor.
+// out-of-repo weekly digest, which lists every answer from the past week.
 async function alertDetractor(fetchImpl, cfg, { base, rid, campaign, email, score, comment }) {
-  if (!cfg.resendKey || !cfg.alertTo) return false;
+  if (!cfg.resendKey || !cfg.alertTo.length) return false;
   const claimed = await kvPipeline(fetchImpl, cfg.kv, [
     ['SET', `${base}:alerted:${rid}`, '1', 'NX', 'EX', String(RESPONSE_TTL_SECONDS)],
   ]);
   if (!claimed || claimed[0].result !== 'OK') return false;
   const who = EMAIL_RE.test(email) ? email : '';
+  // The customer's comment goes last, every line quoted with "> ", so it can
+  // never pass for one of the alert's own fields.
+  const quoted = comment ? comment.split('\n').map((l) => `> ${l}`).join('\n') : '> (no comment)';
   const text =
     `A paying buyer gave Malibu ${score}/10 in the NPS survey.\n\n` +
     `Customer: ${who || `unknown (survey id ${rid})`}\n` +
     `Score: ${score}/10\n` +
-    `Reason: ${comment || '(no comment)'}\n\n` +
-    (who ? 'Reply to this email to answer the customer directly.\n' : 'Look up the survey id in the local sent-log to find who it was.\n') +
-    `Campaign: ${campaign}\n`;
+    `Campaign: ${campaign}\n` +
+    (who ? 'Reply to this email to answer the customer directly.\n' : 'Look up the survey id in the sender log to find who it was.\n') +
+    `\nTheir reason, as typed by the customer:\n${quoted}\n`;
   try {
     const res = await resendRequest(fetchImpl, cfg.resendKey, '/emails', {
       method: 'POST',
       idempotencyKey: `nps-alert-${campaign}-${rid}`,
+      timeoutMs: 4000,
       body: {
         from: cfg.alertFrom,
-        to: [cfg.alertTo],
+        to: cfg.alertTo,
         ...(who ? { reply_to: who } : {}),
         subject: `NPS ${score}/10 from ${who || 'a paying buyer'}`,
         text,
@@ -231,7 +255,7 @@ function createNpsHandler(deps = {}) {
     const isGet = req.method === 'GET' || req.method === 'HEAD';
     const isPost = req.method === 'POST';
     if (!isGet && !isPost) {
-      res.setHeader('Allow', 'GET, POST');
+      res.setHeader('Allow', 'GET, HEAD, POST');
       sendJSON(res, 405, { error: { code: 'method_not_allowed', message: 'Use GET or POST.' } });
       return;
     }
@@ -253,8 +277,8 @@ function createNpsHandler(deps = {}) {
       return;
     }
 
-    const contentType = String((req.headers && req.headers['content-type']) || '').toLowerCase();
-    if (!contentType.includes('application/x-www-form-urlencoded')) {
+    const mime = String((req.headers && req.headers['content-type']) || '').split(';')[0].trim().toLowerCase();
+    if (mime !== 'application/x-www-form-urlencoded') {
       renderMessage(res, 415, 'Something went wrong', 'Please submit the form from the feedback page.');
       return;
     }
@@ -262,7 +286,11 @@ function createNpsHandler(deps = {}) {
     try {
       raw = await readBoundedBody(req, MAX_BODY_BYTES);
     } catch (err) {
-      renderMessage(res, err && err.statusCode === 413 ? 413 : 400, 'Something went wrong', 'Your feedback was too long to send. Please shorten it and try again.');
+      if (err && err.statusCode === 413) {
+        renderMessage(res, 413, 'Something went wrong', 'Your feedback was too long to send. Please shorten it and try again.');
+      } else {
+        renderMessage(res, 400, 'Something went wrong', 'Please try again, or just reply to the email.');
+      }
       return;
     }
     const body = parseFormBody(raw);
