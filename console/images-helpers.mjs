@@ -369,6 +369,7 @@ export function formatImageError(err) {
         showChargesLookup: false,
       };
     case 'media_billing_unsupported':
+    case 'routed_model_billing_unsupported':
       return {
         title: 'Image generation requires a prepaid balance or Malibu Plan.',
         detail: 'Guest demo sessions and free-tier keys cannot run billed image jobs.',
