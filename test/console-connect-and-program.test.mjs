@@ -192,6 +192,18 @@ test('app-integrations doc is registered and respects copy-guard and naming rule
   const apiJs = readFileSync(resolve(ROOT, 'console/api.js'), 'utf8');
   assert.equal(/\b(partner|partners|upstream|reseller|third-party|third parties|openrouter|chutes|phala|venice)\b/i.test(apiJs), false);
   assert.match(apiJs, /function throwGatewayError[\s\S]*?err\.status = r\.status;[\s\S]*?err\.code = gatewayErrorCode\(payload\);/);
+  for (const fn of [
+    'getMyPlan',
+    'syncStoredReferralIfNeeded',
+    'getAffiliateProgramMe',
+    'getAffiliateProgramSummary',
+    'getAffiliateProgramStatements',
+    'getAffiliateProgramTimeseries',
+  ]) {
+    assert.match(apiJs, new RegExp(`export async function ${fn}\\(`), `console/api.js missing export ${fn}`);
+  }
+  const authJs = readFileSync(resolve(ROOT, 'console/auth.js'), 'utf8');
+  assert.match(authJs, /export function savePendingPlan\(/, 'console/auth.js missing export savePendingPlan');
 
   const connectJs = readFileSync(resolve(ROOT, 'console/views/connect.js'), 'utf8');
   assert.match(connectJs, /data-connect-cta/);
