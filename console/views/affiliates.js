@@ -141,6 +141,8 @@ export function mount(root, { openAccount, toast, navigate }) {
   let programIntent = 'unlimited';
   let programGranularity = 'day';
   let programDays = 30;
+  let refreshSeq = 0;
+  let trendSeq = 0;
 
   const programPortalEl = el('program-portal');
 
@@ -378,6 +380,8 @@ export function mount(root, { openAccount, toast, navigate }) {
   }
 
   async function refreshProgramTrend(granularity, days) {
+    const seq = ++trendSeq;
+    const expectedRefresh = refreshSeq;
     programGranularity = granularity === 'week' ? 'week' : 'day';
     programDays = days;
     const wrap = programPortalEl?.querySelector('[data-program-trend-wrap]');
@@ -387,9 +391,17 @@ export function mount(root, { openAccount, toast, navigate }) {
     if (wrap) wrap.innerHTML = '<div class="empty">Loading activity…</div>';
     try {
       const ts = await getAffiliateProgramTimeseries({ granularity: programGranularity, days: programDays });
-      if (!closed && wrap) wrap.innerHTML = renderProgramTrendBody(ts?.buckets);
+      if (closed || seq !== trendSeq || expectedRefresh !== refreshSeq) return;
+      const liveWrap = programPortalEl?.querySelector('[data-program-trend-wrap]');
+      if (liveWrap) liveWrap.innerHTML = renderProgramTrendBody(ts?.buckets);
     } catch (err) {
-      if (!closed && wrap) wrap.innerHTML = `<div class="empty err">${esc(err?.message || 'Could not load activity.')}</div>`;
+      if (closed || seq !== trendSeq || expectedRefresh !== refreshSeq) return;
+      if (err?.status === 403 || err?.code === 'program_restricted_key') {
+        renderProgramRestrictedNotice();
+        return;
+      }
+      const liveWrap = programPortalEl?.querySelector('[data-program-trend-wrap]');
+      if (liveWrap) liveWrap.innerHTML = `<div class="empty err">${esc(err?.message || 'Could not load activity.')}</div>`;
     }
   }
 
@@ -497,11 +509,13 @@ export function mount(root, { openAccount, toast, navigate }) {
   }
 
   async function refresh() {
+    const seq = ++refreshSeq;
+    trendSeq += 1;
     const [dashRes, meRes] = await Promise.allSettled([
       getAffiliateDashboard(),
       getAffiliateProgramMe(),
     ]);
-    if (closed) return;
+    if (closed || seq !== refreshSeq) return;
 
     if (dashRes.status === 'fulfilled') {
       paintDashboard(dashRes.value);
@@ -539,9 +553,15 @@ export function mount(root, { openAccount, toast, navigate }) {
         getAffiliateProgramStatements(),
         getAffiliateProgramTimeseries({ granularity: programGranularity, days: programDays }),
       ]);
-      if (!closed) renderProgramPortal(me, summary, statements, timeseries);
+      if (closed || seq !== refreshSeq) return;
+      renderProgramPortal(me, summary, statements, timeseries);
     } catch (err) {
-      if (!closed && programPortalEl) {
+      if (closed || seq !== refreshSeq) return;
+      if (err?.status === 403 || err?.code === 'program_restricted_key') {
+        renderProgramRestrictedNotice();
+        return;
+      }
+      if (programPortalEl) {
         programPortalEl.innerHTML = `
           <div class="panel">
             <div class="billing-col-head">
