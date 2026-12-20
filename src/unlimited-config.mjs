@@ -15,6 +15,11 @@ import {
   UNLIMITED_MODEL_CHOICES,
   unlimitedPlanModel,
 } from './plans-data.mjs';
+import {
+  extractAttributionParams,
+  normalizeAttributionCode,
+  normalizeReferralSlug,
+} from './referral-attribution.mjs';
 
 export const UNLIMITED_FUNNEL_CONFIG = Object.freeze({
   brand: Object.freeze({
@@ -252,6 +257,13 @@ export function resolveCheckoutHref(mode = 'trial', opts = {}) {
   if (src) params.push(`src=${encodeURIComponent(src)}`);
   const seats = Math.floor(Number(opts.seats));
   if (Number.isFinite(seats) && seats > 1) params.push(`seats=${encodeURIComponent(String(seats))}`);
+  const fromSearch = opts.search ? extractAttributionParams(opts.search) : { ref: '', partner: '', promo: '' };
+  const ref = normalizeReferralSlug(opts.ref ?? '') || fromSearch.ref;
+  const partner = normalizeAttributionCode(opts.partner ?? '') || fromSearch.partner;
+  const promo = normalizeAttributionCode(opts.promo ?? '') || fromSearch.promo;
+  if (ref) params.push(`ref=${encodeURIComponent(ref)}`);
+  if (partner) params.push(`partner=${encodeURIComponent(partner)}`);
+  if (promo) params.push(`promo=${encodeURIComponent(promo)}`);
   if (!params.length) return base;
   return `${base}${base.includes('?') ? '&' : '?'}${params.join('&')}`;
 }

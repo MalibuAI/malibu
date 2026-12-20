@@ -575,6 +575,7 @@
   } from './api.js';
   import { modelDisplayName } from '../j/network-routability.mjs';
   import { canonicalCatalogId } from '../src/models-data.mjs';
+  import { captureFirstTouchReferral } from '../src/referral-attribution.mjs';
   import { extractLiveCapabilities, mediaModelKind, renderChatCapabilityBadgesHtml, summarizeFreePoolStatus } from './catalog-helpers.mjs';
   import { FREE_QUICKSTART_MODEL, renderInsufficientBalanceCtaHtml, renderQuotaExhaustedCtaHtml, renderRoutedBillingCtaHtml } from './keys-snippets.mjs';
   import { runAgentLoop } from './agent.js';
@@ -598,6 +599,11 @@
   import { renderToolCards, attachMessageActions, updateChatCrumb } from './ui/messages.js';
   import { initScroller } from './ui/scroller.js';
   import { addMarker, removeMarker } from './ui/markers.js';
+
+  // Capture first-touch ?ref= attribution immediately on Console load before
+  // checking auth mode so signed-out direct-to-console links persist it across
+  // OAuth and wallet sign-in.
+  captureFirstTouchReferral();
 
   const streamViewport = document.querySelector('[data-stream]');
   const stream = document.querySelector('[data-stream] .stream-inner');
@@ -948,6 +954,7 @@
     restored.set('auth', bootAuthParam);
     const qs = restored.toString();
     history.replaceState({}, '', qs ? `${location.pathname}?${qs}` : location.pathname);
+    captureFirstTouchReferral();
   }
 
   const workspace = createWorkspace({

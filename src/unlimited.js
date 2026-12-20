@@ -254,21 +254,21 @@ function initBillingToggle(visitSrc) {
     if (ctaEl) {
       const mode = effectiveCheckoutMode(annual ? 'annual' : 'trial', FEATURES);
       ctaEl.textContent = CTA_LABELS[mode].full;
-      ctaEl.href = resolveCheckoutHref(mode, { src: visitSrc, features: FEATURES });
+      ctaEl.href = resolveCheckoutHref(mode, { src: visitSrc, search: window.location.search, features: FEATURES });
     }
     if (skipEl) {
       skipEl.hidden = annual || !FEATURES.trialEnabled;
-      skipEl.href = resolveCheckoutHref('monthly', { src: visitSrc, features: FEATURES });
+      skipEl.href = resolveCheckoutHref('monthly', { src: visitSrc, search: window.location.search, features: FEATURES });
     }
   };
 
-  if (cryptoEl) cryptoEl.href = resolveCheckoutHref('crypto', { src: visitSrc, features: FEATURES });
-  if (proCtaEl) proCtaEl.href = resolveCheckoutHref('pro', { src: visitSrc, features: FEATURES });
+  if (cryptoEl) cryptoEl.href = resolveCheckoutHref('crypto', { src: visitSrc, search: window.location.search, features: FEATURES });
+  if (proCtaEl) proCtaEl.href = resolveCheckoutHref('pro', { src: visitSrc, search: window.location.search, features: FEATURES });
 
   document.querySelectorAll('[data-checkout-mode]').forEach((link) => {
     const asked = link.dataset.checkoutMode || 'trial';
     const mode = effectiveCheckoutMode(asked, FEATURES);
-    link.href = resolveCheckoutHref(mode, { src: visitSrc, features: FEATURES });
+    link.href = resolveCheckoutHref(mode, { src: visitSrc, search: window.location.search, features: FEATURES });
     if (mode !== asked && CTA_LABELS[mode]) {
       if (link.closest('.unl-hero-micro')) link.hidden = true;
     }
