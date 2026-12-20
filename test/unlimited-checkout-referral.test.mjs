@@ -145,6 +145,11 @@ test('console/auth.js rejects invalid and XSS values for ref, partner, and promo
     assert.equal(out.get('partner'), null, `partner should reject ${bad}`);
     assert.equal(out.get('promo'), null, `promo should reject ${bad}`);
   }
+  // Reserved referral slugs must also be dropped, matching src/referral-attribution.mjs.
+  for (const reserved of ['admin', 'console', 'billing', 'malibu']) {
+    const out = new URLSearchParams(extractPreservedReturnQuery(`?view=balance&ref=${reserved}`));
+    assert.equal(out.get('ref'), null, `ref should reject reserved slug ${reserved}`);
+  }
 });
 
 test('plans-page and unlimited-config forward valid ref/partner/promo without clobbering checkout params', () => {

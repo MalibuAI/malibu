@@ -954,6 +954,8 @@
     restored.set('auth', bootAuthParam);
     const qs = restored.toString();
     history.replaceState({}, '', qs ? `${location.pathname}?${qs}` : location.pathname);
+    // Idempotent first-touch capture: preserves any earlier referral and backfills
+    // restored ?ref= if storage was unavailable before OAuth redirect.
     captureFirstTouchReferral();
   }
 

@@ -26,13 +26,23 @@ const PRESERVED_RETURN_PARAMS = [
 // an OAuth authorization code (also ?code=, with digits) is never carried.
 const DEVICE_CODE_RE = /^[BCDFGHJKLMNPQRSTVWXZ]{4}-?[BCDFGHJKLMNPQRSTVWXZ]{4}$/;
 const VALID_PLAN_IDS = new Set(['starter', 'builder', 'pro', 'max', 'unlimited']);
+// Mirrors RESERVED_SLUGS in src/referral-attribution.mjs (console/auth.js stays
+// dependency-free so standalone data-URL ESM tests can import it directly).
+const RESERVED_REF_SLUGS = new Set([
+  'admin', 'api', 'app', 'affiliate', 'affiliates', 'auth', 'balance', 'billing',
+  'blog', 'cdn', 'console', 'dashboard', 'docs', 'ehbp', 'help', 'host', 'keys',
+  'login', 'logout', 'mail', 'malibu', 'models', 'network', 'null', 'oauth',
+  'pricing', 'privacy', 'root', 'settings', 'signup', 'status', 'support',
+  'team', 'terms', 'undefined', 'v1', 'wallet', 'www',
+]);
 
 export function normalizePlanId(raw) {
   const id = String(raw || '').trim().toLowerCase();
   return VALID_PLAN_IDS.has(id) ? id : '';
 }
 
-// Allowlists for the funnel params carried through sign-in. A value that does
+// Allowlists for the funnel params carried through sign-in. normalizeReturnParam
+// trims and lowercases raw values before calling each rule; any value that does
 // not match is dropped, never passed on.
 const RETURN_PARAM_RULES = {
   plan: (v) => normalizePlanId(v),
@@ -44,7 +54,7 @@ const RETURN_PARAM_RULES = {
   checkout: (v) => (v === 'success' || v === 'cancel' ? v : ''),
   go: (v) => (v === 'checkout' ? v : ''),
   intent: (v) => (v === 'payg' || v === 'plans' || v === 'unlimited' ? v : ''),
-  ref: (v) => (/^[a-z0-9][a-z0-9_-]{1,30}[a-z0-9]$/.test(v) && !v.includes('--') && !v.includes('__') ? v : ''),
+  ref: (v) => (/^[a-z0-9][a-z0-9_-]{1,30}[a-z0-9]$/.test(v) && !v.includes('--') && !v.includes('__') && !RESERVED_REF_SLUGS.has(v) ? v : ''),
   partner: (v) => (/^[a-z0-9][a-z0-9._-]{1,47}$/.test(v) ? v : ''),
   promo: (v) => (/^[a-z0-9][a-z0-9._-]{1,47}$/.test(v) ? v : ''),
 };
