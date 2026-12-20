@@ -7,6 +7,7 @@ import {
   formatBlendedUsd,
   formatCompactTokens,
 } from './plans-data.mjs';
+import { appendAttributionParams } from './referral-attribution.mjs';
 
 export {
   WHOLESALE_MODELS,
@@ -17,6 +18,17 @@ export {
   formatBlendedUsd,
   formatCompactTokens,
 };
+
+export function appendAttributionToBalanceHref(href, search = '') {
+  const raw = String(href || '');
+  if (!raw.startsWith('/console/balance/')) return raw;
+  return appendAttributionParams(raw, search);
+}
+
+export function buildPlanCheckoutHref(planId, search = '') {
+  const base = `/console/balance/?plan=${encodeURIComponent(String(planId || ''))}`;
+  return appendAttributionToBalanceHref(base, search);
+}
 
 function initCalculator() {
   const tierBtns = [...document.querySelectorAll('[data-calc-tier]')];
@@ -121,7 +133,8 @@ function initCalculator() {
       footnoteEl.textContent = `${mix} on ${res.model.name} (${res.model.apiId}). Credit-purchased plan tokens only; 100% of deposit stays spendable forever.`;
     }
     if (ctaEl) {
-      ctaEl.setAttribute('href', `/console/balance/?plan=${encodeURIComponent(res.tier.id)}`);
+      const search = typeof window !== 'undefined' ? window.location.search : '';
+      ctaEl.setAttribute('href', buildPlanCheckoutHref(res.tier.id, search));
       ctaEl.textContent = `Get ${res.tier.shortName} ($${res.budgetUsd}) →`;
     }
   };
@@ -153,5 +166,13 @@ function initCalculator() {
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  const pageSearch = window.location.search || '';
+  if (pageSearch) {
+    document.querySelectorAll('a[href^="/console/balance/"]').forEach((link) => {
+      const current = link.getAttribute('href');
+      const next = appendAttributionToBalanceHref(current, pageSearch);
+      if (next !== current) link.setAttribute('href', next);
+    });
+  }
   initCalculator();
 }

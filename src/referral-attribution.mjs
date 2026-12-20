@@ -4,6 +4,7 @@ export const REFERRAL_WINDOW_DAYS = 90;
 export const REFERRAL_WINDOW_MS = REFERRAL_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 
 const REFERRAL_CODE_RE = /^[a-z0-9][a-z0-9_-]{1,30}[a-z0-9]$/;
+const ATTRIBUTION_CODE_RE = /^[a-z0-9][a-z0-9._-]{1,47}$/;
 
 const RESERVED_SLUGS = new Set([
   'admin', 'api', 'app', 'affiliate', 'affiliates', 'auth', 'balance', 'billing',
@@ -19,6 +20,39 @@ export function normalizeReferralSlug(raw) {
   if (code.includes('--') || code.includes('__')) return '';
   if (RESERVED_SLUGS.has(code)) return '';
   return code;
+}
+
+export function normalizeAttributionCode(raw) {
+  const code = String(raw || '').trim().toLowerCase();
+  return ATTRIBUTION_CODE_RE.test(code) ? code : '';
+}
+
+export function extractAttributionParams(search = '') {
+  try {
+    const params = new URLSearchParams(String(search || ''));
+    return {
+      ref: normalizeReferralSlug(params.get('ref') || ''),
+      partner: normalizeAttributionCode(params.get('partner') || ''),
+      promo: normalizeAttributionCode(params.get('promo') || ''),
+    };
+  } catch {
+    return { ref: '', partner: '', promo: '' };
+  }
+}
+
+export function appendAttributionParams(href, search = '') {
+  const raw = String(href || '');
+  if (!raw) return raw;
+  const { ref, partner, promo } = extractAttributionParams(search);
+  if (!ref && !partner && !promo) return raw;
+  const qIdx = raw.indexOf('?');
+  const basePath = qIdx === -1 ? raw : raw.slice(0, qIdx);
+  const params = new URLSearchParams(qIdx === -1 ? '' : raw.slice(qIdx + 1));
+  if (ref && !params.has('ref')) params.set('ref', ref);
+  if (partner && !params.has('partner')) params.set('partner', partner);
+  if (promo && !params.has('promo')) params.set('promo', promo);
+  const qs = params.toString();
+  return qs ? `${basePath}?${qs}` : basePath;
 }
 
 export function extractRefFromSearch(search = '') {

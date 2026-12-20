@@ -591,7 +591,7 @@ test('go=checkout links open Stripe for exactly the plan clicked, and survive si
   for (const k of ['checkoutTrial', 'checkoutMonthly', 'checkoutAnnual']) assert.match(C.endpoints[k], /&go=checkout$/);
   assert.doesNotMatch(C.endpoints.checkoutCrypto, /go=checkout/);
   const auth = readFileSync(new URL('../console/auth.js', import.meta.url), 'utf8');
-  assert.match(auth, /'checkout', 'go',\n\];/);
+  assert.match(auth, /PRESERVED_RETURN_PARAMS = \[[\s\S]*?'checkout', 'go',[\s\S]*?\];/);
   assert.match(auth, /go: \(v\) => \(v === 'checkout' \? v : ''\),/);
   const balance = readFileSync(new URL('../console/views/balance.js', import.meta.url), 'utf8');
   const fn = balance.slice(balance.indexOf('function maybeAutoStartUnlimitedCheckout'), balance.indexOf('function scrollUnlimitedIntoView'));
