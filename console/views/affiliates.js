@@ -17,6 +17,7 @@ import {
   formatCreditsUsd,
   formatPlanBuyersSummary,
   normalizeTimeseriesRows,
+  sanitizeMalibuProgramUrl,
   statementStatusClass,
 } from './affiliates-program-helpers.mjs';
 import { readWalletAuthSession, formatShortAddress } from '../../src/wallet-auth.mjs';
@@ -211,11 +212,12 @@ export function mount(root, { openAccount, toast, navigate }) {
     const balanceDueCents = statements?.balance_due_cents ?? summary?.balance_due_cents ?? 0;
     const months = Array.isArray(statements?.months) ? statements.months : [];
 
+    const safeCode = encodeURIComponent(String(me.code || '').trim());
     const linkItems = [
-      ['Home', links.home || `https://malibu.tech/?ref=${encodeURIComponent(me.code)}`],
-      ['Unlimited', links.unlimited || `https://malibu.tech/unlimited/?ref=${encodeURIComponent(me.code)}`],
-      ['Plans', links.plans || `https://malibu.tech/plans/?ref=${encodeURIComponent(me.code)}`],
-      ['Balance', links.balance || `https://malibu.tech/console/balance/?ref=${encodeURIComponent(me.code)}`],
+      ['Home', sanitizeMalibuProgramUrl(links.home, `https://malibu.tech/?ref=${safeCode}`)],
+      ['Unlimited', sanitizeMalibuProgramUrl(links.unlimited, `https://malibu.tech/unlimited/?ref=${safeCode}`)],
+      ['Plans', sanitizeMalibuProgramUrl(links.plans, `https://malibu.tech/plans/?ref=${safeCode}`)],
+      ['Balance', sanitizeMalibuProgramUrl(links.balance, `https://malibu.tech/console/balance/?ref=${safeCode}`)],
     ];
 
     const deviceSnippet = buildDeviceAuthSnippet(me.code, programIntent);
@@ -420,6 +422,10 @@ export function mount(root, { openAccount, toast, navigate }) {
     if (trendBtn) {
       const [g, dStr] = String(trendBtn.dataset.programTrend || 'day:30').split(':');
       refreshProgramTrend(g, Number(dStr) || 30);
+      return;
+    }
+    if (e.target.closest('[data-program-retry]')) {
+      refresh();
     }
   });
 
@@ -508,7 +514,15 @@ export function mount(root, { openAccount, toast, navigate }) {
       if (err?.status === 403 || err?.code === 'program_restricted_key') {
         renderProgramRestrictedNotice();
       } else if (programPortalEl) {
-        programPortalEl.hidden = true;
+        programPortalEl.innerHTML = `
+          <div class="panel">
+            <div class="billing-col-head">
+              <h2>App Integration &amp; Revenue Share</h2>
+              <button class="btn ghost sm" type="button" data-program-retry>Retry</button>
+            </div>
+            <p class="hint err" style="margin:0;">${esc(err?.message || 'Could not load program status.')}</p>
+          </div>`;
+        programPortalEl.hidden = false;
       }
       return;
     }
@@ -528,7 +542,14 @@ export function mount(root, { openAccount, toast, navigate }) {
       if (!closed) renderProgramPortal(me, summary, statements, timeseries);
     } catch (err) {
       if (!closed && programPortalEl) {
-        programPortalEl.innerHTML = `<div class="panel"><h2>App Integration &amp; Revenue Share</h2><p class="hint err" style="margin:0;">${esc(err?.message || 'Could not load program stats.')}</p></div>`;
+        programPortalEl.innerHTML = `
+          <div class="panel">
+            <div class="billing-col-head">
+              <h2>App Integration &amp; Revenue Share</h2>
+              <button class="btn ghost sm" type="button" data-program-retry>Retry</button>
+            </div>
+            <p class="hint err" style="margin:0;">${esc(err?.message || 'Could not load program stats.')}</p>
+          </div>`;
         programPortalEl.hidden = false;
       }
     }

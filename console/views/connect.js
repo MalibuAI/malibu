@@ -212,16 +212,24 @@ export function mount(root, { navigate, esc, openSignIn, openAccount }) {
     if (pressed) pressed.textContent = decision === 'approve' ? 'Approving…' : 'Denying…';
     try {
       await decideDeviceAuthorization(state.request.user_code, decision);
-      let cta = null;
-      if (decision === 'approve') {
-        const planSummary = await getMyPlan().catch(() => null);
-        cta = buildPostConnectCta({
-          clientName: state.request?.client_name,
-          intent,
-          planSummary,
-        });
+      state = { step: 'done', decision, request: state.request, cta: null };
+      if (decision === 'approve' && alive) {
+        const reqRef = state.request;
+        getMyPlan()
+          .catch(() => null)
+          .then((planSummary) => {
+            if (!alive || state.step !== 'done' || state.decision !== 'approve' || state.request !== reqRef) return;
+            state = {
+              ...state,
+              cta: buildPostConnectCta({
+                clientName: reqRef?.client_name,
+                intent,
+                planSummary,
+              }),
+            };
+            render();
+          });
       }
-      state = { step: 'done', decision, request: state.request, cta };
     } catch (err) {
       if (err?.code === 'device_code_not_found') {
         state = { step: 'enter', code: '', error: err };

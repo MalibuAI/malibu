@@ -70,13 +70,33 @@ export function formatPlanBuyersSummary(planBuyersByTier) {
   return { rows, totalCount };
 }
 
+const MALIBU_ORIGIN = 'https://malibu.tech';
+
+export function sanitizeMalibuProgramUrl(raw, fallback = '') {
+  const candidate = String(raw ?? '').trim();
+  if (!candidate) return fallback;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol === 'https:' && parsed.origin === MALIBU_ORIGIN) {
+      return parsed.toString();
+    }
+  } catch { /* fall through */ }
+  return fallback;
+}
+
 export function buildDeviceAuthSnippet(code, intent = 'unlimited') {
   const cleanCode = String(code || 'YOUR_CODE').trim() || 'YOUR_CODE';
   const cleanIntent = intent === 'payg' || intent === 'plans' || intent === 'unlimited' ? intent : 'unlimited';
+  const payload = JSON.stringify({
+    client_name: 'my-app',
+    ref: cleanCode,
+    intent: cleanIntent,
+  });
+  const shellQuoted = payload.replace(/'/g, "'\\''");
   return [
     'curl -X POST https://api.malibu.tech/v1/auth/device/start \\',
     '  -H "Content-Type: application/json" \\',
-    `  -d '{"client_name":"my-app","ref":"${cleanCode}","intent":"${cleanIntent}"}'`,
+    `  -d '${shellQuoted}'`,
   ].join('\n');
 }
 

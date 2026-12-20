@@ -17,6 +17,7 @@ import {
   formatPlanBuyersSummary,
   formatPlanTierLabel,
   normalizeTimeseriesRows,
+  sanitizeMalibuProgramUrl,
   statementStatusClass,
 } from '../console/views/affiliates-program-helpers.mjs';
 import { UNLIMITED_PLAN } from '../src/plans-data.mjs';
@@ -137,6 +138,22 @@ test('affiliates-program-helpers format money, bps, tiers, snippets, and timeser
   assert.match(deviceSnippet, /https:\/\/api\.malibu\.tech\/v1\/auth\/device\/start/);
   assert.match(deviceSnippet, /"ref":"demo"/);
   assert.match(deviceSnippet, /"intent":"plans"/);
+
+  const injectedSnippet = buildDeviceAuthSnippet(`a'b"\\c`, 'unlimited');
+  assert.match(injectedSnippet, /"ref":"a'\\''b\\"\\\\c"/);
+
+  assert.equal(
+    sanitizeMalibuProgramUrl('https://malibu.tech/plans/?ref=demo', 'https://malibu.tech/plans/'),
+    'https://malibu.tech/plans/?ref=demo',
+  );
+  assert.equal(
+    sanitizeMalibuProgramUrl('https://evil.example/?ref=demo', 'https://malibu.tech/plans/'),
+    'https://malibu.tech/plans/',
+  );
+  assert.equal(
+    sanitizeMalibuProgramUrl('javascript:alert(1)', 'https://malibu.tech/'),
+    'https://malibu.tech/',
+  );
 
   const providerSnippet = buildProviderSnippet();
   assert.match(providerSnippet, /https:\/\/api\.malibu\.tech\/v1/);
