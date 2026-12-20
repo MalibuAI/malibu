@@ -32,7 +32,9 @@ export function formatStamp(iso) {
 export function formatRoleLabel(msg) {
   if (msg?.sender_role === 'user') return 'You';
   if (msg?.sender_label) return msg.sender_label;
-  return msg?.sender_role === 'operator' ? 'Malibu Support' : 'Malibu Support Agent';
+  return msg?.sender_role === 'operator' || msg?.sender_role === 'approver'
+    ? 'Malibu Support'
+    : 'Malibu Support Agent';
 }
 
 export function statusBadgeClass(status) {
@@ -70,7 +72,7 @@ export function renderTicketRowHtml(t, esc) {
 
 export function renderTicketMessageHtml(m, esc) {
   const isUser = m.sender_role === 'user';
-  const isOperator = m.sender_role === 'operator';
+  const isOperator = m.sender_role === 'operator' || m.sender_role === 'approver';
   return `
     <article class="ticket-msg ${isUser ? 'is-user' : 'is-staff'}${isOperator ? ' is-operator' : ''}">
       <div class="ticket-msg-meta">

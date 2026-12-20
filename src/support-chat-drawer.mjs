@@ -54,7 +54,9 @@ function formatTime(iso) {
 function roleLabel(msg) {
   if (msg?.sender_role === 'user') return 'You';
   if (msg?.sender_label) return msg.sender_label;
-  return msg?.sender_role === 'operator' ? 'Malibu Support' : 'Malibu Support Agent';
+  return msg?.sender_role === 'operator' || msg?.sender_role === 'approver'
+    ? 'Malibu Support'
+    : 'Malibu Support Agent';
 }
 
 function el(doc, tag, className, text) {
@@ -277,7 +279,7 @@ export function createSupportChatDrawer(options = {}) {
     } else {
       for (const msg of messages) {
         const isUser = msg.sender_role === 'user';
-        const isOperator = msg.sender_role === 'operator';
+        const isOperator = msg.sender_role === 'operator' || msg.sender_role === 'approver';
         const wrap = el(
           doc,
           'div',
