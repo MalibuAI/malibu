@@ -396,11 +396,11 @@ export function mount(root, { openAccount, toast, navigate }) {
       if (liveWrap) liveWrap.innerHTML = renderProgramTrendBody(ts?.buckets);
     } catch (err) {
       if (closed || seq !== trendSeq || expectedRefresh !== refreshSeq) return;
+      const liveWrap = programPortalEl?.querySelector('[data-program-trend-wrap]');
       if (err?.status === 403 || err?.code === 'program_restricted_key') {
-        renderProgramRestrictedNotice();
+        if (liveWrap) liveWrap.innerHTML = '<div class="empty">This API key has restrictions and cannot load activity trends. Use an unrestricted key.</div>';
         return;
       }
-      const liveWrap = programPortalEl?.querySelector('[data-program-trend-wrap]');
       if (liveWrap) liveWrap.innerHTML = `<div class="empty err">${esc(err?.message || 'Could not load activity.')}</div>`;
     }
   }

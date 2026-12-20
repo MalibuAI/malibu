@@ -118,23 +118,27 @@ export function mount(root, { navigate, esc, openSignIn, openAccount }) {
     return `<button class="${className}" type="button" data-go="${esc(action.view || 'balance')}">${esc(action.label)}</button>`;
   }
 
+  function renderCtaBox(cta) {
+    if (!cta || cta.ready) return '';
+    return `
+      <div class="connect-cta-box" style="margin-top:14px;">
+        <p class="hint" style="margin:0;">${esc(cta.body)}</p>
+        <div class="row" style="margin-top:12px;">
+          ${renderActionButton(cta.primaryAction, 'btn')}
+          ${renderActionButton(cta.secondaryAction, 'btn ghost')}
+        </div>
+      </div>`;
+  }
+
   function renderDone() {
     const name = esc(state.request?.client_name || 'The app');
     if (state.decision === 'approve') {
-      const cta = state.cta && !state.cta.ready ? state.cta : null;
       el.innerHTML = `
         <section class="panel connect-panel">
           <h2>Connected</h2>
           <p class="connect-lede">${name} will finish signing in within a few seconds. You can close this tab.</p>
           <p class="connect-lede">Its key is listed in API keys under the name “${name}”. Revoke it there to disconnect the app.</p>
-          ${cta ? `
-            <div class="connect-cta-box" style="margin-top:14px;">
-              <p class="hint" style="margin:0;">${esc(cta.body)}</p>
-              <div class="row" style="margin-top:12px;">
-                ${renderActionButton(cta.primaryAction, 'btn')}
-                ${renderActionButton(cta.secondaryAction, 'btn ghost')}
-              </div>
-            </div>` : ''}
+          <div data-connect-cta>${renderCtaBox(state.cta)}</div>
           <div class="row" style="margin-top:14px;">
             <button class="btn ghost" type="button" data-go="keys">Open API keys</button>
           </div>
@@ -219,15 +223,14 @@ export function mount(root, { navigate, esc, openSignIn, openAccount }) {
           .catch(() => null)
           .then((planSummary) => {
             if (!alive || state.step !== 'done' || state.decision !== 'approve' || state.request !== reqRef) return;
-            state = {
-              ...state,
-              cta: buildPostConnectCta({
-                clientName: reqRef?.client_name,
-                intent,
-                planSummary,
-              }),
-            };
-            render();
+            const cta = buildPostConnectCta({
+              clientName: reqRef?.client_name,
+              intent,
+              planSummary,
+            });
+            state = { ...state, cta };
+            const ctaSlot = el.querySelector('[data-connect-cta]');
+            if (ctaSlot) ctaSlot.innerHTML = renderCtaBox(cta);
           });
       }
     } catch (err) {

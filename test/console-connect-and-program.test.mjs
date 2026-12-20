@@ -191,4 +191,11 @@ test('app-integrations doc is registered and respects copy-guard and naming rule
 
   const apiJs = readFileSync(resolve(ROOT, 'console/api.js'), 'utf8');
   assert.equal(/\b(partner|partners|upstream|reseller|third-party|third parties|openrouter|chutes|phala|venice)\b/i.test(apiJs), false);
+  assert.match(apiJs, /function throwGatewayError[\s\S]*?err\.status = r\.status;[\s\S]*?err\.code = gatewayErrorCode\(payload\);/);
+
+  const connectJs = readFileSync(resolve(ROOT, 'console/views/connect.js'), 'utf8');
+  assert.match(connectJs, /data-connect-cta/);
+  const affiliatesJs = readFileSync(resolve(ROOT, 'console/views/affiliates.js'), 'utf8');
+  assert.match(affiliatesJs, /refreshSeq/);
+  assert.match(affiliatesJs, /trendSeq/);
 });
