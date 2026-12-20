@@ -101,6 +101,44 @@ export function registerGuideInDocsJson(docsJsonObj, slug) {
   return next;
 }
 
+export function parseInFlightSlugs(input) {
+  if (input === null || input === undefined) return [];
+  const rawItems = Array.isArray(input) || (typeof input === 'object' && typeof input[Symbol.iterator] === 'function')
+    ? Array.from(input)
+    : String(input).split(/[\s,]+/);
+  const slugs = new Set();
+  for (const item of rawItems) {
+    const s = String(item || '').trim();
+    if (/^[a-z0-9][a-z0-9-]{2,80}$/.test(s)) {
+      slugs.add(s);
+    }
+  }
+  return Array.from(slugs).sort();
+}
+
+export function collectInFlightSlugsFromPRs(prs, contentType = 'blog') {
+  if (!Array.isArray(prs) || !VALID_CONTENT_TYPES.has(contentType)) return [];
+  const branchRe = new RegExp(`^${contentType}-drip/([a-z0-9][a-z0-9-]{2,80})-[0-9]+$`);
+  const pathRe = contentType === 'blog'
+    ? /^blog\/posts\/([a-z0-9][a-z0-9-]{2,80})\.md$/
+    : (contentType === 'uncensored'
+      ? /^content\/uncensored\/([a-z0-9][a-z0-9-]{2,80})\.md$/
+      : /^docs\/guides\/([a-z0-9][a-z0-9-]{2,80})\.mdx$/);
+  const found = [];
+  for (const pr of prs) {
+    if (!pr || typeof pr !== 'object') continue;
+    const branchMatch = String(pr.headRefName || '').match(branchRe);
+    if (branchMatch) found.push(branchMatch[1]);
+    if (Array.isArray(pr.files)) {
+      for (const file of pr.files) {
+        const pathMatch = String(file?.path || '').match(pathRe);
+        if (pathMatch) found.push(pathMatch[1]);
+      }
+    }
+  }
+  return parseInFlightSlugs(found);
+}
+
 function listExistingSlugs(root, contentType) {
   const dir = contentType === 'blog'
     ? join(root, 'blog', 'posts')
@@ -135,8 +173,9 @@ export function readSnapshotContext(root) {
   }
 }
 
-function buildContextAndPrompts({ root, contentType, topicHint, todayIso }) {
-  const existingSlugs = listExistingSlugs(root, contentType);
+function buildContextAndPrompts({ root, contentType, topicHint, todayIso, inFlightSlugs = [] }) {
+  const openSlugs = parseInFlightSlugs(inFlightSlugs);
+  const existingSlugs = Array.from(new Set([...listExistingSlugs(root, contentType), ...openSlugs])).sort();
   const { modelsText } = readSnapshotContext(root);
 
   let extraContext = '';
@@ -213,6 +252,7 @@ function buildContextAndPrompts({ root, contentType, topicHint, todayIso }) {
     modeInstructions,
     topicHint ? `Operator topic hint: "${topicHint}". Use it if strong and non-duplicate (set topic_hint_used: true).` : 'Pick the highest-value non-duplicate topic for today.',
     `Existing slugs to avoid duplicating (${existingSlugs.length}): ${existingSlugs.join(', ') || '(none)'}`,
+    openSlugs.length > 0 ? `Slugs currently open in draft PRs (do NOT pick these): ${openSlugs.join(', ')}` : '',
     modelsText ? `Verified rate-card catalog entries:\n${modelsText}` : '',
     extraContext ? `Backlog context:\n${extraContext}` : '',
     exemplar ? `Reference exemplar (follow structure and frontmatter syntax closely):\n${exemplar}` : '',
@@ -285,6 +325,7 @@ export async function runDripGeneration({
   todayIso = new Date().toISOString().slice(0, 10),
   fetchImpl = fetch,
   runValidators = true,
+  inFlightSlugs = [],
 }) {
   if (!apiKey || !String(apiKey).trim()) {
     throw new Error('MALIBU_API_KEY is required for direct blog-drip generation.');
@@ -297,7 +338,15 @@ export async function runDripGeneration({
   const dripDir = join(root, '.drip');
   mkdirSync(dripDir, { recursive: true });
 
-  const { systemPrompt, userPrompt } = buildContextAndPrompts({ root, contentType, topicHint, todayIso });
+  const openSlugs = parseInFlightSlugs(inFlightSlugs);
+  const inFlightSet = new Set(openSlugs);
+  const { systemPrompt, userPrompt } = buildContextAndPrompts({
+    root,
+    contentType,
+    topicHint,
+    todayIso,
+    inFlightSlugs: openSlugs,
+  });
   const { rateRows } = readSnapshotContext(root);
   const messages = [
     { role: 'system', content: systemPrompt },
@@ -387,6 +436,9 @@ export async function runDripGeneration({
           ? join('content', 'uncensored', `${slug}.md`)
           : join('docs', 'guides', `${slug}.mdx`));
       targetPath = join(root, relTarget);
+      if (inFlightSet.has(slug)) {
+        throw new Error(`Slug "${slug}" already has an open draft PR; pick a unique slug or action="skip".`);
+      }
       if (existsSync(targetPath)) {
         throw new Error(`Target file already exists (${relTarget}); pick a unique slug or action="skip".`);
       }
@@ -470,6 +522,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     topicHint: process.env.TOPIC_HINT || '',
     baseUrl: process.env.MALIBU_BASE_URL || 'https://api.malibu.tech',
     maxTurns: Number(process.env.MAX_TURNS || 3),
+    inFlightSlugs: process.env.IN_FLIGHT_SLUGS || '',
   }).then(({ result }) => {
     console.log(`blog-drip-generate: ${result.action}${result.slug ? ` (${result.slug})` : ''}`);
   }).catch((err) => {

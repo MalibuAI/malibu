@@ -7,8 +7,10 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import {
+  collectInFlightSlugsFromPRs,
   estimateCostUsd,
   extractJsonObject,
+  parseInFlightSlugs,
   readSnapshotContext,
   registerGuideInDocsJson,
   runDripGeneration,
@@ -296,6 +298,91 @@ test('runDripGeneration supports skip outcome and guide docs.json registration',
       /Malibu API HTTP 502/,
     );
     assert.match(readFileSync(join(repo, '.drip', 'last-error.txt'), 'utf8'), /HTTP 502/);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+});
+
+test('parseInFlightSlugs and collectInFlightSlugsFromPRs filter and normalize slugs safely', () => {
+  assert.deepEqual(
+    parseInFlightSlugs(' zebra-post, alpha-post\nalpha-post ../evil x bad/slug valid-123 '),
+    ['alpha-post', 'valid-123', 'zebra-post'],
+  );
+  assert.deepEqual(parseInFlightSlugs(['beta-post', 'alpha-post', 'beta-post']), ['alpha-post', 'beta-post']);
+  assert.deepEqual(parseInFlightSlugs(''), []);
+  assert.deepEqual(parseInFlightSlugs(null), []);
+
+  const prs = [
+    {
+      headRefName: 'blog-drip/can-a-mac-run-llms-123456',
+      files: [{ path: 'blog/index.html' }, { path: 'blog/posts/second-blog-slug.md' }],
+    },
+    {
+      headRefName: 'uncensored-drip/uncensored-slug-999',
+      files: [{ path: 'content/uncensored/extra-uncensored.md' }],
+    },
+    {
+      headRefName: 'guide-drip/cline-setup-777',
+      files: [{ path: 'docs/guides/cursor-setup.mdx' }],
+    },
+    {
+      headRefName: 'feat/unrelated-change',
+      files: [{ path: 'src/app.js' }, { path: 'blog/posts/../escape.md' }],
+    },
+  ];
+
+  assert.deepEqual(collectInFlightSlugsFromPRs(prs, 'blog'), ['can-a-mac-run-llms', 'second-blog-slug']);
+  assert.deepEqual(collectInFlightSlugsFromPRs(prs, 'uncensored'), ['extra-uncensored', 'uncensored-slug']);
+  assert.deepEqual(collectInFlightSlugsFromPRs(prs, 'guide'), ['cline-setup', 'cursor-setup']);
+  assert.deepEqual(collectInFlightSlugsFromPRs(prs, 'unknown'), []);
+  assert.deepEqual(collectInFlightSlugsFromPRs(null, 'blog'), []);
+});
+
+test('runDripGeneration advertises and rejects in-flight open draft PR slugs', async () => {
+  const repo = makeTempRepo();
+  try {
+    let calls = 0;
+    let capturedPrompt = '';
+    const { result, targetPath } = await runDripGeneration({
+      root: repo,
+      apiKey: 'mp_test_key',
+      model: 'deepseek-v4.1-flash',
+      contentType: 'uncensored',
+      todayIso: '2026-12-20',
+      inFlightSlugs: ['already-open-draft'],
+      fetchImpl: async (_url, opts) => {
+        calls += 1;
+        const body = JSON.parse(opts.body);
+        if (calls === 1) {
+          capturedPrompt = body.messages.find((m) => m.role === 'user')?.content || '';
+        }
+        return {
+          ok: true,
+          async json() {
+            return {
+              usage: { prompt_tokens: 100, completion_tokens: 50 },
+              choices: [{
+                message: {
+                  content: JSON.stringify({
+                    action: 'post',
+                    slug: calls === 1 ? 'already-open-draft' : 'fresh-non-duplicate',
+                    title: 'Uncensored Fresh Guide Title',
+                    content: makeValidUncensoredMarkdown('2026-12-20'),
+                  }),
+                },
+              }],
+            };
+          },
+        };
+      },
+    });
+
+    assert.match(capturedPrompt, /already-open-draft/);
+    assert.match(capturedPrompt, /Slugs currently open in draft PRs/);
+    assert.equal(calls, 2);
+    assert.equal(result.slug, 'fresh-non-duplicate');
+    assert.ok(!existsSync(join(repo, 'content', 'uncensored', 'already-open-draft.md')));
+    assert.ok(existsSync(targetPath));
   } finally {
     rmSync(repo, { recursive: true, force: true });
   }

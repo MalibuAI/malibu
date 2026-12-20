@@ -199,6 +199,25 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Collect in-flight draft slugs
+        id: in_flight
+        if: needs.preflight.outputs.go == 'true' && needs.preflight.outputs.model != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONTENT_TYPE: ${{ github.event_name == 'workflow_dispatch' && inputs.content_type || 'blog' }}
+        run: |
+          set -uo pipefail
+          SLUGS=$(gh pr list --state open --limit 100 --json headRefName,files 2>/dev/null \
+            | node --input-type=module -e '
+                import { readFileSync } from "node:fs";
+                import { collectInFlightSlugsFromPRs } from "./scripts/blog-drip-generate.mjs";
+                let prs = [];
+                try { prs = JSON.parse(readFileSync(0, "utf8")); } catch {}
+                process.stdout.write(collectInFlightSlugsFromPRs(prs, process.env.CONTENT_TYPE || "blog").join(","));
+              ' || echo "")
+          echo "In-flight ${CONTENT_TYPE} slugs: ${SLUGS:-(none)}"
+          echo "slugs=${SLUGS}" >> "$GITHUB_OUTPUT"
+
       - name: Run content generator (Malibu API)
         id: generate
         if: needs.preflight.outputs.go == 'true' && needs.preflight.outputs.model != ''
@@ -209,6 +228,7 @@ jobs:
           MALIBU_MODEL: ${{ needs.preflight.outputs.model }}
           CONTENT_TYPE: ${{ github.event_name == 'workflow_dispatch' && inputs.content_type || 'blog' }}
           TOPIC_HINT: ${{ github.event_name == 'workflow_dispatch' && inputs.topic || '' }}
+          IN_FLIGHT_SLUGS: ${{ steps.in_flight.outputs.slugs }}
         run: node scripts/blog-drip-generate.mjs
 
       - name: Usage telemetry
@@ -326,6 +346,7 @@ jobs:
             echo "outcome=post"
             echo "action=post"
             echo "content_type=${CONTENT_TYPE}"
+            echo "slug=${SLUG}"
             echo "branch=${BRANCH}"
             echo "add_paths=${ADD_PATHS}"
             echo "also_edited=${ALSO}"
@@ -339,11 +360,34 @@ jobs:
           GH_TOKEN: ${{ secrets.DRIP_PAT || github.token }}
           BRANCH: ${{ steps.validate.outputs.branch }}
           CONTENT_TYPE: ${{ steps.validate.outputs.content_type }}
+          SLUG: ${{ steps.validate.outputs.slug }}
           ADD_PATHS: ${{ steps.validate.outputs.add_paths }}
           TITLE: ${{ steps.validate.outputs.title }}
         run: |
           set -uo pipefail
           echo "outcome=failed" >> "$GITHUB_OUTPUT"
+          if gh pr list --state open --limit 100 --json headRefName,files 2>/dev/null \
+            | node --input-type=module -e '
+                import { readFileSync } from "node:fs";
+                import { collectInFlightSlugsFromPRs } from "./scripts/blog-drip-generate.mjs";
+                let prs = [];
+                try { prs = JSON.parse(readFileSync(0, "utf8")); } catch {}
+                const slugs = collectInFlightSlugsFromPRs(prs, process.env.CONTENT_TYPE || "blog");
+                process.exit(slugs.includes(process.env.SLUG || "") ? 0 : 1);
+              '; then
+            echo "Skipping duplicate draft PR for in-flight slug '${SLUG}'."
+            node -e '
+              const fs = require("node:fs");
+              fs.mkdirSync(".drip", { recursive: true });
+              fs.writeFileSync(".drip/result.json", JSON.stringify({
+                action: "skip",
+                reason: `Open draft PR already exists for slug ${process.env.SLUG || ""}.`,
+                content_type: process.env.CONTENT_TYPE || "blog",
+              }, null, 2));
+            '
+            echo "outcome=skip" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           git config user.name "malibu-blog-drip"
           git config user.email "actions@users.noreply.github.com"
           git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
@@ -401,7 +445,7 @@ jobs:
       - name: Salvage drafted post on failure
         id: salvage
         # Fires on validate/assemble failure AND on a Claude-step failure, i.e. anything other than clean post or skip.
-        if: always() && steps.validate.outputs.outcome != 'skip' && steps.assemble.outputs.outcome != 'post'
+        if: always() && steps.validate.outputs.outcome != 'skip' && steps.assemble.outputs.outcome != 'post' && steps.assemble.outputs.outcome != 'skip'
         uses: actions/upload-artifact@v4
         with:
           name: blog-drip-salvage-${{ github.run_id }}
