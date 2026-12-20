@@ -655,11 +655,54 @@ export async function convertAffiliateToCredit(amount = '') {
   return j;
 }
 
-export async function syncStoredReferralIfNeeded() {
+export async function getAffiliateProgramMe() {
+  const r = await fetch(`${BASE}/v1/affiliate/program/me`, {
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  if (r.status === 404) return null;
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load affiliate program profile.');
+  return j;
+}
+
+export async function getAffiliateProgramSummary() {
+  const r = await fetch(`${BASE}/v1/affiliate/program/summary`, {
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load affiliate program summary.');
+  return j;
+}
+
+export async function getAffiliateProgramStatements(month = '') {
+  const m = String(month || '').trim();
+  const qs = m ? `?month=${encodeURIComponent(m)}` : '';
+  const r = await fetch(`${BASE}/v1/affiliate/program/statements${qs}`, {
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load affiliate program statements.');
+  return j;
+}
+
+export async function getAffiliateProgramTimeseries({ granularity = 'day', days = 30 } = {}) {
+  const g = granularity === 'week' ? 'week' : 'day';
+  const d = Math.max(1, Math.min(365, Number.isFinite(Number(days)) ? Math.round(Number(days)) : 30));
+  const qs = `?granularity=${encodeURIComponent(g)}&days=${encodeURIComponent(d)}`;
+  const r = await fetch(`${BASE}/v1/affiliate/program/timeseries${qs}`, {
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load affiliate program activity.');
+  return j;
+}
+
+export async function syncStoredReferralIfNeeded(source = 'console_sync') {
   captureFirstTouchReferral();
   if (!loadKey()) return null;
   const ref = readStoredReferral();
   if (!ref || ref.attributed) return null;
+  const cleanSource = typeof source === 'string' && source.trim() ? source.trim() : 'console_sync';
   try {
     const r = await fetch(`${BASE}/v1/affiliate/attribute`, {
       method: 'POST',
@@ -667,7 +710,7 @@ export async function syncStoredReferralIfNeeded() {
       body: JSON.stringify({
         code: ref.code,
         first_click_at: ref.firstClickAt,
-        source: 'console_sync',
+        source: cleanSource,
       }),
     });
     if (r.ok || r.status === 403 || r.status === 404) {

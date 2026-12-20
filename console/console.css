@@ -2747,6 +2747,36 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   .welcome-pool-note { justify-content: flex-start; }
 }
 
+/* Post-connect CTA & enrolled affiliate program portal */
+.connect-cta-box { padding: 16px; border-radius: 10px; background: #0C3A45; border: 1px solid rgba(96, 171, 154, 0.34); }
+
+.program-terms { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; font-variant-numeric: tabular-nums; }
+.program-term { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 8px; background: #0C3A45; border: 1px solid rgba(250, 251, 255, 0.08); }
+.program-term .lbl { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(250, 251, 255, 0.45); }
+.program-term strong, .program-term code { font-size: 13px; color: #FAFBFF; }
+.program-links-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.program-link-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 8px; background: #0C3A45; border: 1px solid rgba(250, 251, 255, 0.08); min-width: 0; }
+.program-link-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.program-link-meta .lbl { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(250, 251, 255, 0.45); }
+.program-link-meta code { font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: rgba(250, 251, 255, 0.88); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.program-snippet-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.program-snippet { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.program-snippet-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.program-snippet-head .lbl { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(250, 251, 255, 0.5); }
+.program-snippet .code-pre { margin: 0; font-size: 11px; white-space: pre; overflow-x: auto; }
+.program-intent-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.program-intent-tabs .tab { padding: 4px 9px; font-size: 11.5px; }
+.program-balance-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; font-variant-numeric: tabular-nums; }
+.program-bal-cell { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 8px; background: #0C3A45; border: 1px solid rgba(250, 251, 255, 0.08); }
+.program-bal-cell .lbl { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(250, 251, 255, 0.45); }
+.program-bal-cell strong { font-size: 18px; font-weight: 500; color: #FAFBFF; }
+.table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.program-table { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.program-period-cell { display: flex; flex-direction: column; gap: 4px; min-width: 96px; }
+.program-trend-bar { height: 4px; border-radius: 2px; background: rgba(250, 251, 255, 0.08); overflow: hidden; }
+.program-trend-bar span { display: block; height: 100%; background: #60AB9A; border-radius: 2px; }
+.program-kpi-grid .card .val { font-variant-numeric: tabular-nums; }
+
 /* Connect an app (device sign-in approval) */
 .connect-view { max-width: 560px; }
 .connect-panel h2 { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 8px; }

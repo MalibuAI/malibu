@@ -1,5 +1,8 @@
 // Pure helpers for the device sign-in approval view (SPEC-006 §6.6a,
 // RFC 8628). Kept free of DOM and fetch so node --test can cover them.
+import { UNLIMITED_PLAN } from '../../src/plans-data.mjs';
+
+const VALID_CONNECT_INTENTS = new Set(['payg', 'plans', 'unlimited']);
 
 // The gateway's user-code alphabet: no vowels (no words), no 0/O or 1/I.
 export const USER_CODE_ALPHABET = 'BCDFGHJKLMNPQRSTVWXZ';
@@ -122,4 +125,76 @@ export function deviceErrorView({ status, code, retryAfter } = {}) {
     return { kind: 'unavailable', title: 'Connecting apps is not available yet', body: 'Use an API key from API keys for now.' };
   }
   return { kind: 'retry', title: 'Something went wrong', body: 'Nothing was approved. Try again in a moment.' };
+}
+
+export function normalizeConnectIntent(raw) {
+  const val = String(raw ?? '').trim().toLowerCase();
+  return VALID_CONNECT_INTENTS.has(val) ? val : '';
+}
+
+export function intentFromSearch(search) {
+  try {
+    return normalizeConnectIntent(new URLSearchParams(search || '').get('intent') || '');
+  } catch {
+    return '';
+  }
+}
+
+export function buildPostConnectCta({ clientName = 'your app', intent = '', planSummary = null } = {}) {
+  const name = String(clientName || '').trim() || 'your app';
+  const normalizedIntent = normalizeConnectIntent(intent);
+  const summary = planSummary && !planSummary.unavailable ? planSummary : null;
+  const unlimitedActive = Boolean(summary?.unlimited?.active);
+  const planTier = summary?.active && summary?.subscription?.tier
+    ? String(summary.subscription.tier).trim().toLowerCase()
+    : '';
+  const hasBalance = Number(summary?.available_credits || 0) > 0
+    || Number(summary?.uncommitted_deposit_credits || 0) > 0;
+
+  let ready = false;
+  if (normalizedIntent === 'unlimited') {
+    ready = unlimitedActive;
+  } else if (normalizedIntent === 'plans') {
+    ready = Boolean(planTier) || unlimitedActive;
+  } else {
+    ready = unlimitedActive || Boolean(planTier) || hasBalance;
+  }
+
+  if (ready) {
+    return {
+      ready: true,
+      heading: `${name} is connected`,
+      body: `Your account is active and ready to run requests. You can close this tab and return to ${name}.`,
+      primaryAction: null,
+      secondaryAction: { label: 'Open API keys', view: 'keys' },
+    };
+  }
+
+  if (normalizedIntent === 'unlimited') {
+    return {
+      ready: false,
+      heading: `${name} is connected`,
+      body: `Activate the ${UNLIMITED_PLAN.name} ($${UNLIMITED_PLAN.priceUsd}/${UNLIMITED_PLAN.durationDays}d) to start coding with ${UNLIMITED_PLAN.modelName} across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent slots.`,
+      primaryAction: { label: `Activate ${UNLIMITED_PLAN.name}`, view: 'balance', plan: 'unlimited' },
+      secondaryAction: { label: 'Add PAYG balance instead', view: 'balance', plan: '' },
+    };
+  }
+
+  if (normalizedIntent === 'plans') {
+    return {
+      ready: false,
+      heading: `${name} is connected`,
+      body: 'Choose a Starter Plan, Builder Plan, Pro Plan, or Max Plan to unlock member rates while keeping 100% of your deposit as spendable credits.',
+      primaryAction: { label: 'Explore Malibu Plans', href: '/plans/' },
+      secondaryAction: { label: 'Open Balance in Console', view: 'balance', plan: '' },
+    };
+  }
+
+  return {
+    ready: false,
+    heading: `${name} is connected`,
+    body: 'Add balance with Base USDC, Tron USDT, or card so your app can send paid requests right away.',
+    primaryAction: { label: 'Add balance', view: 'balance', plan: '' },
+    secondaryAction: { label: 'Compare Malibu Plans', href: '/plans/' },
+  };
 }

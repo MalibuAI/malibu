@@ -1,0 +1,255 @@
+---
+title: App integrations & affiliates
+description: Connect users to Malibu with Device Auth, attach referral deep links, and query revenue share stats.
+icon: plug
+---
+
+Integrate Malibu into a CLI, desktop app, web app, or coding agent so users sign in through their browser, mint a revocable API key for their own account, and start making OpenAI- or Anthropic-compatible calls. If your account is enrolled in the affiliate program, you can also attach referral attribution and read aggregate sales stats over HTTP.
+
+## Flow overview
+
+1. Your app calls `POST /v1/auth/device/start` with `client_name`, optional `ref`, and optional `intent`.
+2. You display `user_code` and open `verification_uri_complete` (on `https://malibu.tech/console/connect`).
+3. The user signs in, reviews your app name and requesting network prefix, and clicks **Approve & connect**.
+4. Your app polls `POST /v1/auth/device/poll` until it receives a one-time `api_key` and optional `account_status` flags.
+5. Your app calls `https://api.malibu.tech/v1` (OpenAI SDK) or `https://api.malibu.tech` (Anthropic SDK) with that key.
+
+## Step 1: Start Device Auth
+
+Call `POST https://api.malibu.tech/v1/auth/device/start`. No authentication header is required.
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `client_name` | Yes | 1 to 64 characters (`a-z`, `0-9`, `.`, `_`, `-`), starting with a letter or digit. Shown on the approval screen. |
+| `ref` | No | Your referral code. Syntax-checked only and appended to `verification_uri_complete` so the browser captures first-touch attribution before login. |
+| `intent` | No | Optional post-connect CTA hint: `payg`, `plans`, or `unlimited`. |
+
+```bash
+curl -X POST https://api.malibu.tech/v1/auth/device/start \
+  -H "Content-Type: application/json" \
+  -d '{
+    "client_name": "my-coding-app",
+    "ref": "your-code",
+    "intent": "unlimited"
+  }'
+```
+
+Response (`200 OK`):
+
+```json
+{
+  "device_code": "mdc_...",
+  "user_code": "BCDF-GHJK",
+  "verification_uri": "https://malibu.tech/console/connect",
+  "verification_uri_complete": "https://malibu.tech/console/connect?code=BCDF-GHJK&ref=your-code&intent=unlimited",
+  "expires_in": 600,
+  "interval": 5
+}
+```
+
+Keep `device_code` in memory only. Show `user_code` to the user and open `verification_uri_complete` in their default browser (or print it for headless terminals).
+
+```js
+const startRes = await fetch("https://api.malibu.tech/v1/auth/device/start", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    client_name: "my-coding-app",
+    ref: "your-code",
+    intent: "unlimited",
+  }),
+});
+const auth = await startRes.json();
+console.log(`Open ${auth.verification_uri_complete} and confirm code ${auth.user_code}`);
+```
+
+## Step 2: Poll for the API key
+
+Poll `POST https://api.malibu.tech/v1/auth/device/poll` using `auth.interval` (default `5` seconds). Both JSON and `application/x-www-form-urlencoded` bodies are accepted.
+
+```bash
+curl -X POST https://api.malibu.tech/v1/auth/device/poll \
+  -H "Content-Type: application/json" \
+  -d '{"device_code": "mdc_..."}'
+```
+
+While waiting, the endpoint returns HTTP `400` with an RFC 8628 error code:
+
+| Error | Action |
+| --- | --- |
+| `authorization_pending` | Keep polling at `interval` seconds. |
+| `slow_down` | Increase your delay to the returned `interval` (or wait longer before retrying). |
+| `access_denied` | The user denied the request. Stop polling and show a retry option. |
+| `expired_token` | The 10-minute code expired. Start a new Device Auth flow. |
+| `invalid_grant` | The device code is unknown or was already collected. |
+
+Once approved, the winning poll receives HTTP `200 OK` exactly once:
+
+```json
+{
+  "access_token": "mp_...",
+  "token_type": "Bearer",
+  "api_key": "mp_...",
+  "key_id": "key_...",
+  "key_prefix": "mp_abcd1234",
+  "client_name": "my-coding-app",
+  "account_status": {
+    "funded": true,
+    "plan_tier": "",
+    "unlimited_active": true
+  }
+}
+```
+
+`account_status` is a best-effort, non-PII readiness object returned only on the winning poll. It is omitted if the lookup times out, so treat it as optional. Use `funded`, `plan_tier`, and `unlimited_active` to decide whether to launch straight into inference or link the user to funding or plan activation.
+
+Store `api_key` in your OS keychain or a `0600` config file. Never print it to stdout or logs.
+
+## Step 3: Call Malibu inference APIs
+
+Point any OpenAI-compatible client at `https://api.malibu.tech/v1`:
+
+```js
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  baseURL: "https://api.malibu.tech/v1",
+  apiKey: process.env.MALIBU_API_KEY,
+});
+
+const completion = await client.chat.completions.create({
+  model: "deepseek-v4.1-flash",
+  messages: [{ role: "user", content: "Summarize this diff." }],
+});
+```
+
+For Anthropic-compatible clients, set the base URL to `https://api.malibu.tech` and send requests to `/v1/messages`. Query `GET /v1/models` with the user's API key for the live callable model list.
+
+## Referral deep links and attribution
+
+Append `?ref=<code>` to any Malibu landing page or Console route:
+
+* Home: `https://malibu.tech/?ref=<code>`
+* Unlimited Plan: `https://malibu.tech/unlimited/?ref=<code>`
+* Malibu Plans: `https://malibu.tech/plans/?ref=<code>`
+* Balance: `https://malibu.tech/console/balance/?ref=<code>`
+
+Attribution rules:
+
+* First-touch attribution lasts 90 days across Malibu web routes and Device Auth connects.
+* When a user signs in after opening `verification_uri_complete` or any deep link, the Console syncs the stored referral code to their account.
+* Self-referrals and linked duplicate accounts are blocked automatically. Blocked attributions appear only as an aggregate count in `funnel.blocked`.
+
+## Program Stats API
+
+Accounts enrolled in the affiliate program can view their integration kit and monthly statements inside [Console Affiliates](https://malibu.tech/console/affiliates/) or query the same read-only endpoints programmatically.
+
+### Authentication and limits
+
+* Send `Authorization: Bearer <api_key>` using an **unrestricted** API key for the enrolled account.
+* Keys with model allowlists, budgets, spend alerts, or non-standard trust-tier limits return HTTP `403` with error code `program_restricted_key`.
+* Accounts that are not enrolled (or when the program feature is disabled) receive HTTP `404`.
+* Responses include `Cache-Control: no-store`.
+* Rate limits: `15` requests per minute and up to `2` concurrent requests per account.
+* All payloads return aggregate counts and totals only. No buyer emails, account IDs, or per-invoice IDs are exposed.
+
+### `GET /v1/affiliate/program/me`
+
+Returns enrollment terms, ready-to-use deep links, and live crypto PAYG rate metadata.
+
+```json
+{
+  "code": "your-code",
+  "enabled": true,
+  "unlimited_share_bps": 2000,
+  "attribution_term_days": 365,
+  "payable_after_days": 120,
+  "links": {
+    "home": "https://malibu.tech/?ref=your-code",
+    "unlimited": "https://malibu.tech/unlimited/?ref=your-code",
+    "plans": "https://malibu.tech/plans/?ref=your-code",
+    "balance": "https://malibu.tech/console/balance/?ref=your-code"
+  },
+  "payg": {
+    "enabled": true,
+    "starter_fleet_bps": 1000,
+    "starter_routed_bps": 500,
+    "tier_fleet_bps": 2000,
+    "tier_routed_bps": 1000,
+    "max_net_margin_share_bps": 5000,
+    "settlement_hold_days": 7
+  },
+  "created_at_utc": "2026-12-01T00:00:00Z"
+}
+```
+
+### `GET /v1/affiliate/program/summary`
+
+Returns lifetime funnel counts, crypto PAYG commission totals, Malibu Plans buyer counts by tier (`starter`, `builder`, `pro`, `max`), Unlimited Plan counts, and monthly balance totals in cents.
+
+```json
+{
+  "code": "your-code",
+  "generated_at_utc": "2026-12-20T09:00:00Z",
+  "payable_after_days": 120,
+  "funnel": {
+    "clicks": 1240,
+    "attributed": 86,
+    "blocked": 3,
+    "payg_buyers": 24,
+    "plan_buyers_by_tier": {
+      "starter": 8,
+      "builder": 6,
+      "pro": 2
+    },
+    "unlimited_trials": 5,
+    "unlimited_paid": 31,
+    "unlimited_active": 27
+  },
+  "payg_crypto": {
+    "buyers": 24,
+    "gross_credits": 420000000,
+    "commission_credits": 68000000,
+    "pending_credits": 12000000,
+    "available_credits": 36000000,
+    "paid_credits": 20000000
+  },
+  "open_cents": 12500,
+  "pending_cents": 24000,
+  "payable_cents": 8000,
+  "paid_cents": 15000,
+  "balance_due_cents": 8000,
+  "months": []
+}
+```
+
+Credit values (`*_credits`) use micro-USD (`1,000,000` credits = `$1.00`). Statement values (`*_cents`) use integer USD cents.
+
+### `GET /v1/affiliate/program/statements`
+
+Returns the authoritative monthly payout ledger. Pass optional `?month=YYYY-MM` to filter to one month while keeping the account-level summary totals.
+
+```bash
+curl "https://api.malibu.tech/v1/affiliate/program/statements?month=2026-12" \
+  -H "Authorization: Bearer $MALIBU_API_KEY"
+```
+
+Each entry in `months` includes `month`, `status` (`open`, `pending`, `payable`, or `paid`), `paid_invoices`, `gross_cents`, `share_cents`, `revocations`, `clawback_cents`, `net_share_cents`, `paid_cents`, optional `payout_reference`, and `payable_from_utc`.
+
+### `GET /v1/affiliate/program/timeseries`
+
+Returns UTC day or week buckets for trend charts. Query parameters:
+
+* `granularity`: `day` (default) or `week`
+* `days`: lookback window in days (default `30`)
+
+Each entry in `buckets` includes `period`, `clicks`, `attributed`, `unlimited_paid_invoices`, `unlimited_gross_cents`, `unlimited_share_cents`, `payg_crypto_gross_credits`, and `payg_crypto_commission_credits`.
+
+Timeseries buckets reflect net non-voided activity. Always use `/v1/affiliate/program/statements` as the authoritative payout ledger.
+
+## Related
+
+* [Get an API key](/getting-started/api-key)
+* [Using Malibu with the OpenAI SDK](/guides/openai-sdk)
+* [Coding agents & native pi provider](/guides/pi-provider)
+* [Console Affiliates](https://malibu.tech/console/affiliates/)
