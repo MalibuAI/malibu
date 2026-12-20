@@ -576,7 +576,7 @@
   import { modelDisplayName } from '../j/network-routability.mjs';
   import { canonicalCatalogId } from '../src/models-data.mjs';
   import { extractLiveCapabilities, mediaModelKind, renderChatCapabilityBadgesHtml, summarizeFreePoolStatus } from './catalog-helpers.mjs';
-  import { renderInsufficientBalanceCtaHtml, renderQuotaExhaustedCtaHtml } from './keys-snippets.mjs';
+  import { FREE_QUICKSTART_MODEL, renderInsufficientBalanceCtaHtml, renderQuotaExhaustedCtaHtml, renderRoutedBillingCtaHtml } from './keys-snippets.mjs';
   import { runAgentLoop } from './agent.js';
   import { savePendingPlan, startGitHubSignIn, startGoogleSignIn, takeReturnParams, takeSignInProvider } from './auth.js';
   import {
@@ -752,6 +752,18 @@
         kind: 'payment',
         msg: apiMsg || 'Balance or Malibu Plan limit reached.',
       };
+    }
+    if (
+      code === 'routed_model_billing_unsupported'
+      || code === 'routed_model_demo_forbidden'
+      || code === 'routed_model_wallet_session_forbidden'
+    ) {
+      const msg = code === 'routed_model_demo_forbidden'
+        ? 'This paid model requires a signed-in account with credits. Switch to GLM 5.3 Flash Uncensored to keep chatting for free.'
+        : (code === 'routed_model_wallet_session_forbidden'
+            ? 'This paid model requires prepaid credits or a Malibu Plan. Add credits in Billing or switch to a free model.'
+            : 'This paid model requires credits or a Malibu Plan. Your 1M/day free quota covers free models such as GLM 5.3 Flash Uncensored.');
+      return { kind: 'routed_billing', code, msg };
     }
     if (status === 401) {
       if (authMode() === 'key') {
@@ -1597,6 +1609,13 @@
     syncVisionUi();
   }
 
+  function findFreeChatModelOption() {
+    const options = [...(modelEl?.options || [])].filter((o) => !o.disabled);
+    return options.find((o) => canonicalCatalogId(o.value) === FREE_QUICKSTART_MODEL)
+      || options.find((o) => canonicalCatalogId(o.value) === 'llama-3.2-3b-instruct')
+      || null;
+  }
+
   async function refreshUsage({ userJustSaved = false } = {}) {
     if (authMode() !== 'key') {
       if (quotaBarEl) quotaBarEl.hidden = true;
@@ -2250,6 +2269,33 @@
         newChat.textContent = 'New chat →';
         newChat.addEventListener('click', () => document.querySelector('[data-new-chat]')?.click());
         textEl.appendChild(newChat);
+      } else if (kind === 'routed_billing') {
+        const freeOpt = findFreeChatModelOption();
+        const freeId = freeOpt?.value || FREE_QUICKSTART_MODEL;
+        const freeLabel = modelDisplayName(freeId);
+        textEl.innerHTML = renderRoutedBillingCtaHtml({
+          model: modelDisplayName(modelId),
+          code: errInfo.code,
+          freeModel: freeId,
+          freeModelLabel: freeLabel,
+          showFreeSwitch: Boolean(freeOpt),
+        });
+        textEl.querySelector('[data-routed-billing-link]')?.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          openBalanceWorkspace();
+        });
+        textEl.querySelector('[data-routed-signin-link]')?.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          openSignIn();
+        });
+        textEl.querySelector('[data-routed-switch-free]')?.addEventListener('click', () => {
+          if (!freeOpt) return;
+          modelEl.value = freeOpt.value;
+          updateModelPrice();
+          syncVisionUi();
+          updatePoolSlotsDisplay();
+          toast(`Switched to ${freeLabel} (free tier).`);
+        });
       } else if (kind === 'payment' || e?.status === 402 || e?.code === 'insufficient_balance') {
         textEl.innerHTML = renderInsufficientBalanceCtaHtml({ model: modelId });
       } else {

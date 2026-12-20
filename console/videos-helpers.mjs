@@ -251,6 +251,7 @@ export function formatVideoError(err) {
     case 'allowance_exhausted':
       return { ...base, title: 'Your plan allowance is used up for now.', detail: 'Wait for it to refill, or add prepaid credits to keep going.', showBillingCta: true };
     case 'media_billing_unsupported':
+    case 'routed_model_billing_unsupported':
       return { ...base, title: 'Video generation needs a prepaid balance or Malibu Plan.', detail: 'Demo sessions and accounts without a prepaid balance or Malibu Plan cannot run video jobs.', showBillingCta: true };
     case 'key_budget_exceeded':
       return { ...base, title: 'API key budget reached.', detail: 'Raise this key\'s spend budget in API keys, or switch to another key.', showKeysCta: true };

@@ -271,6 +271,42 @@ export function renderQuotaExhaustedCtaHtml({ msg = '', code = '' } = {}) {
   return `<div class="upgrade-402-box" data-quota-429 role="status"><div class="upgrade-402-title">${escapeHtmlText(title)}</div><p class="upgrade-402-copy">${escapeHtmlText(copy)}</p><div class="upgrade-402-actions"><a class="btn upgrade-402-cta" href="${BALANCE_PAGE_HREF}" data-quota-balance-link>Add credits in Billing →</a><a class="btn ghost" href="${STARTER_PLAN_HREF}" data-quota-starter-link>Starter Plan ($9)</a><a class="btn ghost" href="${PLANS_PAGE_HREF}" data-quota-plans-link>See plans</a></div></div>`;
 }
 
+export function renderRoutedBillingCtaHtml({
+  model = '',
+  code = 'routed_model_billing_unsupported',
+  freeModel = FREE_QUICKSTART_MODEL,
+  freeModelLabel = 'GLM 5.3 Flash Uncensored',
+  showFreeSwitch = true,
+} = {}) {
+  const safeCode = String(code || 'routed_model_billing_unsupported').trim() || 'routed_model_billing_unsupported';
+  const cleanModel = String(model || '').trim();
+  const cleanFreeModel = String(freeModel || FREE_QUICKSTART_MODEL).trim() || FREE_QUICKSTART_MODEL;
+  const cleanFreeLabel = String(freeModelLabel || 'GLM 5.3 Flash Uncensored').trim() || 'GLM 5.3 Flash Uncensored';
+  const escFreeLabel = escapeHtmlText(cleanFreeLabel);
+  const switchBtn = showFreeSwitch
+    ? `<button type="button" class="btn ghost" data-routed-switch-free data-free-model="${escapeHtmlText(cleanFreeModel)}">Switch to ${escFreeLabel}</button>`
+    : '';
+
+  let title;
+  let copy;
+  let primaryCta;
+  if (safeCode === 'routed_model_demo_forbidden') {
+    title = cleanModel ? `${cleanModel} requires a signed-in account with credits` : 'This paid model requires a signed-in account with credits';
+    copy = `Guest demo sessions only work on free models such as ${cleanFreeLabel}. Sign in and add credits or a Malibu Plan to use paid models.`;
+    primaryCta = `<button type="button" class="btn upgrade-402-cta" data-routed-signin-link>Sign in →</button>`;
+  } else if (safeCode === 'routed_model_wallet_session_forbidden') {
+    title = cleanModel ? `${cleanModel} requires prepaid credits or a plan` : 'This paid model requires prepaid credits or a plan';
+    copy = `Wallet sessions need a funded credit balance or active Malibu Plan to call paid models. Add credits in Billing or switch to ${cleanFreeLabel} for free.`;
+    primaryCta = `<a class="btn upgrade-402-cta" href="${BALANCE_PAGE_HREF}" data-routed-billing-link>Add credits in Billing →</a>`;
+  } else {
+    title = cleanModel ? `${cleanModel} requires credits or a plan` : 'This paid model requires credits or a plan';
+    copy = `Your 1M daily free quota applies to free models such as ${cleanFreeLabel}. Add pay-as-you-go credits or pick a Malibu Plan (Starter Plan $9 or Builder Plan $19) to unlock the full catalog.`;
+    primaryCta = `<a class="btn upgrade-402-cta" href="${BALANCE_PAGE_HREF}" data-routed-billing-link>Add credits in Billing →</a>`;
+  }
+
+  return `<div class="upgrade-402-box" data-routed-billing-403="${escapeHtmlText(safeCode)}" role="status"><div class="upgrade-402-title">${escapeHtmlText(title)}</div><p class="upgrade-402-copy">${escapeHtmlText(copy)}</p><div class="upgrade-402-actions">${primaryCta}${switchBtn}<a class="btn ghost" href="${PLANS_PAGE_HREF}">See plans</a></div></div>`;
+}
+
 export function formatPoolStatusStripHtml(poolSummary, { esc = escapeHtmlText } = {}) {
   if (!poolSummary?.available) return '';
   const focus = poolSummary.focus && Number(poolSummary.focus.totalSlots) > 0 ? poolSummary.focus : null;
@@ -312,6 +348,13 @@ export function formatKeyTestOutcome(result) {
     return {
       kind: 'payment',
       summary: (result.message || 'HTTP 402: Balance or Malibu Plan limit reached.') + (latency ? ` (${latency})` : '') + extra,
+      showPlansLink: true,
+    };
+  }
+  if (result.code === 'routed_model_billing_unsupported') {
+    return {
+      kind: 'payment',
+      summary: 'Paid model requires credits or a Malibu Plan (free 1M/day quota applies to free models).' + (latency ? ` (${latency})` : '') + extra,
       showPlansLink: true,
     };
   }
