@@ -79,6 +79,7 @@
           "guides/coding-agents-uncensored",
           "guides/freebuff-freemilk",
           "guides/pi-provider",
+          "guides/app-integrations",
           "guides/tool-calling-and-structured-output",
           "agentic/tool-calling",
           "agentic/structured-output",
