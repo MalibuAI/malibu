@@ -275,10 +275,14 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
 
   const indexHtml = read('index.html');
   assert.doesNotMatch(indexHtml, /Inside Malibu for Mac|Turn an idle Mac into supply|Have a Mac\? Earn credits|data-app-tour/);
-  assert.doesNotMatch(indexHtml, /id="sellers-market"|#sellers-market|sellers-(?:head|grid|card|step-num)|Earn from unused API capacity\./);
+  assert.doesNotMatch(indexHtml, /id="sellers-market"|#sellers-market|sellers-(?:head|grid|card|step-num)|Earn from unused API capacity\.|data-topo-mode="market"/);
+  assert.doesNotMatch(read('models/index.html'), /#sellers-market/);
+  assert.doesNotMatch(read('plans/index.html'), /#sellers-market/);
   assert.doesNotMatch(read('src/styles.css'), /sellers-(?:market|head|grid|card|step-num|foot-strip)/);
-  assert.doesNotMatch(read('src/home-router.mjs'), /Console Earn|market:\s*'API Key Market/);
-  assert.doesNotMatch(read('console/views/balance.js'), /data-open-earn/);
+  assert.doesNotMatch(read('src/home-router.mjs'), /Console Earn|market:\s*'API Key Market|TOPO_COPY\.market|data-topo-mode="market"/);
+  const balanceJs = read('console/views/balance.js');
+  assert.doesNotMatch(balanceJs, /data-open-earn/);
+  assert.match(balanceJs, /Existing Earn sellers can pause offers or withdraw at <a href="\/console\/earn\/">\/console\/earn\/<\/a>\./);
   assert.match(indexHtml, /How Malibu saves you money\./);
   assert.match(indexHtml, /Malibu routes your requests to competitively priced AI inference providers, automatically switching when a better price becomes available\./);
   assert.match(indexHtml, /href="\/docs\/network\/discovery-and-routing"[^>]*>How routing works →/);
