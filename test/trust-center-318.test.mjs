@@ -72,7 +72,10 @@ test('#318 /trust/ security center is truthful, CSP-clean, wired into build/verc
   const conflictingGlobalCsp = vercelCfg.headers.filter((h) => {
     if (h.source === '/trust' || h.source === '/trust/') return false;
     const hasCsp = h.headers?.some((x) => x.key === 'Content-Security-Policy');
-    return hasCsp && !h.source.startsWith('/j') && !h.source.startsWith('/verify');
+    // A literal path (no params, groups or wildcards) can only match itself,
+    // so it conflicts with /trust/ only if it is /trust/ (handled above).
+    const literalPath = /^\/[A-Za-z0-9/_.-]*$/.test(h.source);
+    return hasCsp && !literalPath && !h.source.startsWith('/j') && !h.source.startsWith('/verify');
   });
   assert.deepEqual(conflictingGlobalCsp, [], 'Global CSP rule must not conflict with /trust/');
   assert.equal(trustHtml.match(/<(form|video|audio)\b/i), null);

@@ -377,3 +377,12 @@ body.has-news-banner .plans-hero { padding-top: 152px; }
   .plans-tier-grid { grid-template-columns: 1fr; }
   .plans-icp { min-height: 0; }
 }
+
+/* Member tiers switched off (src/plans-page.mjs applyMemberTiersOff): class
+   display rules would otherwise win over the hidden attribute. */
+[data-member-tiers-only][hidden],
+[data-member-tiers-off][hidden],
+[data-tier-card][hidden] { display: none !important; }
+.plans-tiers-off { display: grid; gap: 10px; margin-top: 4px; }
+.plans-tiers-off p { margin: 0; }
+.plans-tiers-off a { color: var(--malibu-gold); text-decoration: underline; text-underline-offset: 3px; }

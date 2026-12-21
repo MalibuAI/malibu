@@ -115,15 +115,19 @@
     <div class="plans-container">
       <div class="plans-hero-head">
         <div class="plans-hero-label">Malibu Plans</div>
-        <h1 class="plans-hero-h1">Up to 12% off automatically. Credits never expire.</h1>
-        <p class="plans-hero-sub">
+        <h1 class="plans-hero-h1" data-member-tiers-off-text="Pay-as-you-go credits that never expire.">Up to 12% off automatically. Credits never expire.</h1>
+        <p class="plans-hero-sub" data-member-tiers-only>
           Paid deposits over the last <span id="member-window-days">30</span> days unlock member discounts across <span id="member-model-count">11</span> coding, uncensored, and frontier models. Nothing extra to buy, and every dollar stays in your credit balance forever. Want one flat price instead? See the <a href="/unlimited/" style="color:var(--malibu-gold);text-decoration:underline;text-underline-offset:3px;">Unlimited Plan</a>.
         </p>
+        <div class="plans-hero-sub plans-tiers-off" data-member-tiers-off hidden>
+          <p>Member discounts are not available right now. Usage bills at standard <a href="/models/">pay-as-you-go rates</a>, and every deposit stays in your credit balance as non-expiring universal credits.</p>
+          <p>Your balance and current billing options are in <a href="/console/balance/">Console Plans &amp; Billing</a>. Want one flat price instead? See the <a href="/unlimited/">Unlimited Plan</a>.</p>
+        </div>
       </div>
 
-      <div id="tiers" class="plans-tier-grid" aria-label="Malibu Plan tiers">
+      <div id="tiers" class="plans-tier-grid" aria-label="Malibu Plan tiers" data-member-tiers-only>
         <!-- STARTER -->
-        <article class="plans-tier-card">
+        <article class="plans-tier-card" data-tier-card="starter">
           <div class="plans-plate plans-plate--starter" aria-hidden="true"></div>
           <div class="plans-card-body">
             <div class="plans-card-head">
@@ -203,7 +207,7 @@
         </article>
 
         <!-- BUILDER (FEATURED) -->
-        <article class="plans-tier-card plans-tier-card--featured">
+        <article class="plans-tier-card plans-tier-card--featured" data-tier-card="builder">
           <div class="plans-plate plans-plate--builder" aria-hidden="true"></div>
           <div class="plans-card-body">
             <div class="plans-card-head">
@@ -284,7 +288,7 @@
         </article>
 
         <!-- PRO -->
-        <article class="plans-tier-card">
+        <article class="plans-tier-card" data-tier-card="pro">
           <div class="plans-plate plans-plate--pro" aria-hidden="true"></div>
           <div class="plans-card-body">
             <div class="plans-card-head">
@@ -364,7 +368,7 @@
         </article>
 
         <!-- MAX -->
-        <article class="plans-tier-card">
+        <article class="plans-tier-card" data-tier-card="max">
           <div class="plans-plate plans-plate--max" aria-hidden="true"></div>
           <div class="plans-card-body">
             <div class="plans-card-head">
@@ -444,7 +448,7 @@
         </article>
       </div>
 
-      <div class="plans-included-bar" aria-label="Not covered by member rates">
+      <div class="plans-included-bar" aria-label="Not covered by member rates" data-member-tiers-only>
         <div class="plans-included-copy">
           <span class="plans-included-kicker">Not covered by member rates</span>
           <span>Claude models, TEE routes, and every model not listed on the cards stay on standard PAYG.</span>
@@ -453,7 +457,7 @@
       </div>
 
       <!-- Unboxed 3-Column Hairline Proof Strip -->
-      <div class="plans-proof-strip" aria-label="Prepaid plan guarantees">
+      <div class="plans-proof-strip" aria-label="Prepaid plan guarantees" data-member-tiers-only>
         <div class="plans-proof-cell">
           <strong>Effective membership fee: $0</strong>
           <span>100% kept as credits · Never expires · Nothing extra to buy</span>
@@ -467,14 +471,14 @@
           <span>Top up via Stripe, Base, or Tron in Console Plans &amp; Billing. Promo and bonus credits do not count toward thresholds.</span>
         </div>
       </div>
-      <p class="plans-grid-footnote">
+      <p class="plans-grid-footnote" data-member-tiers-only>
         Members never pay more than live pay-as-you-go rates. Legacy deposit-plan subscribers keep the lower of their legacy fixed rate and their member rate per token class until expiry.
       </p>
     </div>
   </section>
 
   <!-- SECTION 2: SPLIT INTERACTIVE SAVINGS CALCULATOR -->
-  <section id="calculator" class="plans-section" aria-labelledby="calc-heading">
+  <section id="calculator" class="plans-section" aria-labelledby="calc-heading" data-member-tiers-only>
     <div class="plans-container">
       <div class="plans-section-head">
         <div class="plans-section-label">Member Savings Calculator</div>
@@ -486,7 +490,7 @@
         <div class="plans-calc-controls">
           <div>
             <span class="plans-field-label">1. Select Tier (30-day deposits)</span>
-            <div class="plans-pill-group" role="group" aria-label="Select Malibu Plan tier">
+            <div id="calc-tier-group" class="plans-pill-group" role="group" aria-label="Select Malibu Plan tier">
               <button type="button" data-calc-tier="starter" aria-pressed="false">$9 · Starter (5%)</button>
               <button type="button" data-calc-tier="builder" aria-pressed="true">$19 · Builder (8%)</button>
               <button type="button" data-calc-tier="pro" aria-pressed="false">$49 · Pro (10%)</button>
@@ -565,7 +569,7 @@
           </dl>
 
           <p id="calc-mix-footnote" class="plans-calc-footnote">
-            90% prompt / 10% completion, no cache hits on DeepSeek V4.1 Flash 1214 (deepseek/deepseek-v4.1-flash-1214). Live PAYG rate $0.099 / $0.395 per 1M. 100% of deposit stays spendable forever.
+            90% prompt / 10% completion, no cache hits on DeepSeek V4.1 Flash 1214 (deepseek/deepseek-v4.1-flash-1214). Dec 2026 published PAYG rate $0.099 / $0.395 per 1M. 100% of deposit stays spendable forever.
           </p>
 
           <a id="calc-activate-cta" href="/console/balance/?plan=builder" class="home-btn home-btn-primary plans-calc-cta">
@@ -624,7 +628,7 @@
   </section>
 
   <!-- SECTION 3: MEMBER RATE CARD TABLE (11 COVERED MODELS) -->
-  <section id="rate-card" class="plans-section" aria-labelledby="rates-heading">
+  <section id="rate-card" class="plans-section" aria-labelledby="rates-heading" data-member-tiers-only>
     <div class="plans-container">
       <div class="plans-section-head">
         <div class="plans-section-label">Member Rate Card · 11 Covered Models</div>
@@ -634,7 +638,7 @@
 
       <div class="plans-table-wrap">
         <table class="plans-rate-table">
-          <thead>
+          <thead id="member-rate-thead">
             <tr>
               <th scope="col">Model</th>
               <th scope="col">Malibu PAYG</th>
@@ -780,6 +784,7 @@
           </tbody>
         </table>
       </div>
+      <p id="member-rate-source" class="plans-table-note" aria-live="polite">Prices from the published December 2026 rate card. Billing always uses the live rate card.</p>
       <p class="plans-table-note">
         Claude models, TEE SKUs (including <code>deepseek-v4.1-flash-1214-uncensored-tee</code>), and models outside this list bill at standard PAYG (<a href="/models/">malibu.tech/models</a>). Member discounts apply on top of the live rate card, including cached input rates, and members never pay more than PAYG.
       </p>
@@ -787,7 +792,7 @@
   </section>
 
   <!-- SECTION 4: 2-COLUMN SPLIT FAQ + OPEN CLOSING BAR -->
-  <section id="faq" class="plans-section plans-section--deep" aria-labelledby="faq-heading">
+  <section id="faq" class="plans-section plans-section--deep" aria-labelledby="faq-heading" data-member-tiers-only>
     <div class="plans-container">
       <div class="plans-faq-grid">
         <div class="plans-faq-side">
