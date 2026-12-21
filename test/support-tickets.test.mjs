@@ -367,6 +367,41 @@ test('Console support chat mounts no floating button and opens via openConsoleSu
   assert.ok(drawerSrc.includes('not the AI chat playground'));
   assert.ok(drawerSrc.includes('Open AI Chat'));
 
+  // Verify signed-out banner renders a working "Open AI Chat" action navigating to /console.
+  const pubDoc = makeFakeDom();
+  const origPubCreate = pubDoc.createElement.bind(pubDoc);
+  pubDoc.createElement = (tag) => {
+    const node = origPubCreate(tag);
+    node.listeners = {};
+    node.addEventListener = (type, fn) => {
+      node.listeners[type] = node.listeners[type] || [];
+      node.listeners[type].push(fn);
+    };
+    return node;
+  };
+  const pubWin = {
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    location: { pathname: '/', href: '/' },
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+  };
+  const pubDrawer = createSupportChatDrawer({
+    win: pubWin,
+    doc: pubDoc,
+    getApiKey: () => '',
+    fetchImpl: async () => ({ ok: true, json: async () => ({}) }),
+  });
+  await pubDrawer.open();
+  const openAiChatBtn = findAll(pubDoc.body, (n) => n.textContent === 'Open AI Chat')[0];
+  assert.ok(openAiChatBtn, 'signed-out banner must render Open AI Chat button');
+  assert.ok(
+    findAll(pubDoc.body, (n) => String(n.textContent || '').includes('not the AI chat playground')).length > 0,
+    'empty state must clarify drawer is not the AI chat playground',
+  );
+  for (const fn of openAiChatBtn.listeners?.click || []) fn();
+  assert.equal(pubWin.location.href, '/console', 'Open AI Chat click must navigate to /console');
+  pubDrawer.close();
+
   const supportCss = await readFile(new URL('../src/support-chat.css', import.meta.url), 'utf8');
   assert.equal(supportCss.includes('.console-support-fab'), false);
 
