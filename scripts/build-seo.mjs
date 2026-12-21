@@ -920,7 +920,6 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
 }
 
 export function renderSeoPageHtml({ shellHtml, slug, meta, body, catalog }) {
-  const HUB_PRICING = getHubPricing(catalog);
   const isHub = slug === 'index';
   if (meta?.ctaHref) {
     assertSafeHref(meta.ctaHref, 'ctaHref');
@@ -986,7 +985,7 @@ export function renderSeoPageHtml({ shellHtml, slug, meta, body, catalog }) {
       <section class="seo-cta-box" aria-label="Get started on Malibu">
         <div class="seo-cta-copy">
           <h2>Run uncensored and TEE models over one API</h2>
-          <p>Start with ${HUB_PRICING.freeDailyTokens} free daily tokens on available Apple Silicon models, verify hardware TEE quotes at malibu.tech/verify, or fund non-expiring universal credits with Base USDC and x402.</p>
+          <p>Start with ${FREE_DAILY_TOKENS.toLocaleString('en-US')} free daily tokens on available Apple Silicon models, verify hardware TEE quotes at malibu.tech/verify, or fund non-expiring universal credits with Base USDC and x402.</p>
         </div>
         <div class="seo-cta-actions">
           <a href="/console/keys/" class="seo-btn-primary">Mint API key &rarr;</a>

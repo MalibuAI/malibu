@@ -13,7 +13,7 @@ import {
   unifiedModelMatchesFilter,
 } from '../src/models-data.mjs';
 import { buildModelFaqs, renderModelPageHtml } from '../scripts/build-seo-models.mjs';
-import { WHOLESALE_MODELS } from '../src/plans-data.mjs';
+import { MEMBER_TIERS, WHOLESALE_MODELS } from '../src/plans-data.mjs';
 import { OFFICIAL_MODEL_BENCHMARKS, resolvePriceComparison } from '../src/pricing-benchmarks.mjs';
 import {
   formatFlashTierSummary,
@@ -171,7 +171,7 @@ test('Console surfaces Plans & Billing, derived rates, official discounts, and W
   assert.match(modelsJs, /resolvePriceComparison/);
   assert.match(modelsJs, /value="discounted"/);
   assert.match(modelsJs, /vs Reference/);
-  assert.match(modelsJs, /View Plans \(up to 12% more off\)/);
+  assert.match(modelsJs, /View Plans \(5% to 12% off 11 models with a deposit\)/);
   // Delegated click handler on root ignores buttons inside clickable table rows and navigates [data-go].
   assert.match(modelsJs, /if \(row && !e\.target\.closest\('a, button'\)\)/);
   assert.match(modelsJs, /const go = e\.target\.closest\('\[data-go\]'\);[\s\S]*e\.stopPropagation\(\);/);
@@ -451,6 +451,28 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   assert.ok(indexHtml.includes(`up to ${flashCmp.discountPct}% below official API prices`));
   assert.equal(modelsHtml.includes(`${legacyInOffPct}%`), false);
   assert.equal(indexHtml.includes(`${legacyInOffPct}%`), false);
+  // Every hardcoded "up to N%" headline (static pages, runtime repaints and
+  // Console) must equal the computed DeepSeek V4.1 Flash discount.
+  const headlineFiles = [
+    'index.html',
+    'models/index.html',
+    'network/index.html',
+    'src/main.js',
+    'src/network.js',
+    'console/index.html',
+    'console/views/dashboard.js',
+  ];
+  let headlineCount = 0;
+  const maxMemberPct = Math.max(...MEMBER_TIERS.map((t) => t.discountPct));
+  for (const rel of headlineFiles) {
+    for (const m of read(rel).matchAll(/\bup to (\d+)% (?:off|cheaper|below|compared)/gi)) {
+      // "up to 12% off" is the Malibu Plans member discount, a separate claim.
+      if (Number(m[1]) === maxMemberPct) continue;
+      headlineCount += 1;
+      assert.equal(Number(m[1]), flashCmp.discountPct, `${rel}: "${m[0]}" must use the computed ${flashCmp.discountPct}%`);
+    }
+  }
+  assert.ok(headlineCount >= 10, `expected the headline figure in every surface, found ${headlineCount}`);
 
   // Verify SEO model page rendering guards against NaN and keeps -tee SKUs isolated.
   const shell = read('models/detail/index.html');
