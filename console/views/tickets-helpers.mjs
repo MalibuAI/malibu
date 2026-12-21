@@ -1,6 +1,6 @@
 export const CATEGORIES = [
   ['billing', 'Billing & Refunds'],
-  ['plans', 'Malibu Plans'],
+  ['plans', 'Pricing & Tiers'],
   ['api_error', 'API / Model Error'],
   ['account_keys', 'Account & Keys'],
   ['general', 'General'],

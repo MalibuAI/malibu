@@ -236,7 +236,7 @@ test('renderSignedOutHtml and renderPlanIncludedRowsHtml present clean tabular r
 
 test('Console Plans & Billing, Affiliates, Limits, Keys, and /plans/ uphold UX/leak/copy invariants', () => {
   const bal = read('console/views/balance.js');
-  assert.match(bal, /export const title = 'Plans & Billing';/);
+  assert.match(bal, /export const title = 'Pricing & Billing';/);
   assert.match(bal, /removeEventListener\('click', onSignedOutClick\)/);
   assert.match(bal, /removeEventListener\('click', onRootClick\)/);
   assert.match(bal, /data-pass-confirm-pay-actions/);
@@ -258,7 +258,7 @@ test('Console Plans & Billing, Affiliates, Limits, Keys, and /plans/ uphold UX/l
 
   const limits = read('console/views/limits.js');
   assert.match(limits, /Card, Base USDC, or Tron USDT/);
-  assert.match(limits, /Plans &amp; Billing/);
+  assert.match(limits, /Pricing &amp; Billing/);
 
   const keys = read('console/views/keys.js');
   assert.equal(keys.includes('Signed in badge above'), false);

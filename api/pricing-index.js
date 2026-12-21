@@ -1,7 +1,7 @@
 const { API_ORIGIN, loadCatalogInputs } = require('./_catalog');
 
 const SITE = 'https://malibu.tech';
-const PUBLIC_PLAN_NAMES = new Set(['Starter Plan', 'Builder Plan', 'Pro Plan', 'Max Plan']);
+const PUBLIC_PLAN_NAMES = new Set(['Starter', 'Builder', 'Pro', 'Max', 'Starter Plan', 'Builder Plan', 'Pro Plan', 'Max Plan']);
 
 function parseUsdNum(str) {
   if (!str) return null;

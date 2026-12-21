@@ -152,7 +152,7 @@ function unlimitedModelName(model) {
   return choice ? choice.name : UNLIMITED_PLAN.modelName;
 }
 
-export const title = 'Plans & Billing';
+export const title = 'Pricing & Billing';
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -360,12 +360,12 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
 
     <section class="panel wholesale-pass-panel" data-pass-panel hidden aria-labelledby="pass-title">
       <div class="billing-col-head">
-        <h2 id="pass-title">Malibu Plans</h2>
+        <h2 id="pass-title">Pricing</h2>
         <span class="badge" data-pass-badge>No active plan</span>
       </div>
       <div class="pass-meta-row" data-pass-meta>
         <div class="pass-meta-items">
-          <span data-pass-expiry>30-day Malibu Plan. Each activation, renewal, or upgrade commits a fresh qualifying deposit ($9/$19/$49/$149); 100% remains spendable as non-expiring universal credits.</span>
+          <span data-pass-expiry>30-day Member Tier. Paid deposits over the last 30 days ($9/$19/$49/$149) unlock automatic discounts; 100% remains spendable as non-expiring universal credits.</span>
           <span data-pass-bonus></span>
         </div>
         <div class="row" style="margin:0;">
@@ -375,9 +375,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       </div>
       <div data-member-legacy-slot></div>
       <div data-member-progress-slot></div>
-      <div class="pass-included-strip" data-pass-included-strip aria-label="Included in every Malibu Plan">
+      <div class="pass-included-strip" data-pass-included-strip aria-label="Included in every Member Tier">
         <div class="pass-included-head">
-          <strong>Included in every Malibu Plan</strong>
+          <strong>Included in every Member Tier</strong>
           <span>100% kept as non-expiring credits · USD per 1M in/out (Claude, GPT, Gemini, and -tee use published PAYG rates)</span>
         </div>
         <div class="pass-included-grid">
@@ -386,7 +386,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       </div>
       <div class="pass-tier-grid" data-pass-grid></div>
       <div class="pass-unlimited-wrap" data-unlimited-wrap></div>
-      <div class="pass-confirm-bar" data-pass-confirm hidden role="region" aria-label="Confirm Malibu Plan activation">
+      <div class="pass-confirm-bar" data-pass-confirm hidden role="region" aria-label="Confirm plan activation">
         <div class="pass-confirm-copy" data-pass-confirm-copy></div>
         <div class="pass-confirm-actions">
           <div class="pass-confirm-pay-actions" data-pass-confirm-pay-actions hidden></div>
@@ -1334,7 +1334,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     if (progressSlot) progressSlot.innerHTML = '';
     if (includedStrip) {
       includedStrip.innerHTML = `<div class="pass-included-head">
-        <strong>Included in every Malibu Plan</strong>
+        <strong>Included in every Member Tier</strong>
         <span>100% kept as non-expiring credits · USD per 1M in/out (Claude, GPT, Gemini, and -tee use published PAYG rates)</span>
       </div>
       <div class="pass-included-grid">
@@ -1354,11 +1354,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     }
 
     if (isActive && formattedDate) {
-      expiryEl.textContent = `Active 30-day Malibu Plan through ${formattedDate} (manual renewal, no auto-charge). Each deposited ${railsLabel} dollar can be committed to one 30-day plan; previously committed balance stays spendable forever.`;
+      expiryEl.textContent = `Active 30-day plan through ${formattedDate} (manual renewal, no auto-charge). Each deposited ${railsLabel} dollar can be committed to one 30-day plan; previously committed balance stays spendable forever.`;
     } else if (isActive) {
-      expiryEl.textContent = `Active 30-day Malibu Plan (manual renewal, no auto-charge). Each deposited ${railsLabel} dollar can be committed to one 30-day plan; previously committed balance stays spendable forever.`;
+      expiryEl.textContent = `Active 30-day plan (manual renewal, no auto-charge). Each deposited ${railsLabel} dollar can be committed to one 30-day plan; previously committed balance stays spendable forever.`;
     } else {
-      expiryEl.textContent = `30-day Malibu Plan (manual renewal, no auto-charge). Each deposited ${railsLabel} dollar can be committed to one 30-day plan ($9/$19/$49/$149) and 100% remains spendable forever as universal credits.`;
+      expiryEl.textContent = `30-day plan (manual renewal, no auto-charge). Each deposited ${railsLabel} dollar can be committed to one 30-day plan ($9/$19/$49/$149) and 100% remains spendable forever as universal credits.`;
     }
 
     bonusEl.textContent = `· Available new deposit for a plan: ${formatUsd(uncommittedUsd)}`;
@@ -2827,7 +2827,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
             const serverTierId = String(res?.subscription?.tier || '').trim().toLowerCase();
             const activeTierLabel = serverTierId
               ? (WHOLESALE_TIERS.find((t) => t.id === serverTierId)?.name || serverTierId)
-              : (tierObj?.name || 'Malibu Plan');
+              : (tierObj?.name || 'Member Tier');
             sayPass(`${activeTierLabel} active. 100% of your committed deposit remains spendable as non-expiring universal credits.`);
             toast?.(`${activeTierLabel} activated.`);
           }
@@ -2869,8 +2869,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           clearRequestedPlan();
           planInFlight = false;
           paintPlan(res);
-          sayPass('Auto-renew preference turned off. Your 30-day Malibu Plan stays active until period end and all credits never expire.');
-          toast?.('Malibu Plan auto-renew turned off.');
+          sayPass('Auto-renew preference turned off. Your legacy 30-day plan stays active until period end and all credits never expire.');
+          toast?.('Plan auto-renew turned off.');
           await refreshAll();
         })
         .catch((err) => {

@@ -181,7 +181,7 @@ export function buildRenewalDisclosure(kind, seats = 1, nowMs = Date.now(), prom
   const seatLabel = `${n} seat${n === 1 ? '' : 's'}`;
   const monthly = PRICING.monthlyUsd * n;
   const annual = PRICING.annualUsd * n;
-  const cancel = 'Cancel in 1 click under Plans & Billing in Console. The plan keeps working until the end of the time you paid for.';
+  const cancel = 'Cancel in 1 click under Pricing & Billing in Console. The plan keeps working until the end of the time you paid for.';
   const validPromo = promoValidation && promoValidation.valid === true
     && (promoValidation.mode === kind || !promoValidation.mode)
     && (!promoValidation.seats || Number(promoValidation.seats) === n);

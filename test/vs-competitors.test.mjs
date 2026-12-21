@@ -177,8 +177,8 @@ test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and al
   assert.ok(hasRatePair(llmsTxt.replace(/ in \/ /g, ' / '), dsTee), 'public/llms.txt missing dsTee rate');
   assert.ok(hasRatePair(llmsTxt.replace(/ in \/ /g, ' / '), kimiUnc), 'public/llms.txt missing kimiUnc rate');
   // Member tiers (5/8/10/12% off 11 covered models) replaced the legacy Tier 1 / Tier 2 plan rates.
-  assert.ok(llmsTxt.includes('Starter Plan ($9, 5% off)'), 'public/llms.txt missing Starter member discount');
-  assert.ok(llmsTxt.includes('Max Plan ($149, 12% off)'), 'public/llms.txt missing Max member discount');
+  assert.ok(llmsTxt.includes('Starter ($9, 5% off)'), 'public/llms.txt missing Starter member discount');
+  assert.ok(llmsTxt.includes('Max ($149, 12% off)'), 'public/llms.txt missing Max member discount');
   assert.ok(llmsTxt.includes('Covered models (11)'), 'public/llms.txt missing covered model list');
   // llms.txt tells agents the tier rules and covered IDs: keep them tied to plans-data.
   for (const t of MEMBER_TIERS) {
