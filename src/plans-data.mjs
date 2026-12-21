@@ -1,5 +1,5 @@
 // Malibu Plans canonical tier, rate card, and token calculator data.
-// Rates and model IDs match coordinator/internal/billing/plans.go byte-for-byte.
+// Rates and model IDs match the published catalog and rate card.
 
 export const FREE_DAILY_TOKENS = 1_000_000;
 
@@ -361,4 +361,331 @@ export function formatBlendedUsd(usdPerMillion) {
   if (n < 0.01) return `$${n.toFixed(5)}`;
   if (n < 0.1) return `$${n.toFixed(4)}`;
   return `$${n.toFixed(3)}`;
+}
+
+// Malibu Plans Member Tiers.
+// Paid deposits (Stripe card, Base USDC, Tron USDT) in the last 30 days unlock
+// tiers automatically; 100% stays spendable as non-expiring universal credits.
+export const MEMBER_TIER_WINDOW_DAYS = 30;
+
+export const MEMBER_TIERS = Object.freeze([
+  Object.freeze({
+    id: 'starter',
+    tier: 'starter',
+    name: 'Starter Plan',
+    shortName: 'Starter',
+    priceUsd: 9,
+    minDepositCredits: 9_000_000,
+    discountBps: 500,
+    discountPct: 5,
+    recommended: false,
+    badge: '5% off',
+    icp: 'Weekend builds and light daily traffic.',
+  }),
+  Object.freeze({
+    id: 'builder',
+    tier: 'builder',
+    name: 'Builder Plan',
+    shortName: 'Builder',
+    priceUsd: 19,
+    minDepositCredits: 19_000_000,
+    discountBps: 800,
+    discountPct: 8,
+    recommended: true,
+    badge: 'Most popular',
+    icp: 'Daily coding agents and active shipping.',
+  }),
+  Object.freeze({
+    id: 'pro',
+    tier: 'pro',
+    name: 'Pro Plan',
+    shortName: 'Pro',
+    priceUsd: 49,
+    minDepositCredits: 49_000_000,
+    discountBps: 1000,
+    discountPct: 10,
+    recommended: false,
+    badge: '10% off',
+    icp: 'Production apps and team workflows.',
+  }),
+  Object.freeze({
+    id: 'max',
+    tier: 'max',
+    name: 'Max Plan',
+    shortName: 'Max',
+    priceUsd: 149,
+    minDepositCredits: 149_000_000,
+    discountBps: 1200,
+    discountPct: 12,
+    recommended: false,
+    badge: '12% off',
+    icp: '24/7 swarms and high-volume fleets.',
+  }),
+]);
+
+// Canonical 11 covered models (Claude models and -tee routes stay on PAYG).
+// Public PAYG rates match the published rate card in USD per 1M tokens.
+export const MEMBER_COVERED_MODELS = Object.freeze([
+  Object.freeze({
+    apiId: 'deepseek/deepseek-v4.1-flash-1214',
+    slug: 'deepseek-v4.1-flash-1214',
+    name: 'DeepSeek V4.1 Flash 1214',
+    category: 'Coding',
+    payg: Object.freeze({ in: 0.099, out: 0.395, cached: 0.002 }),
+  }),
+  Object.freeze({
+    apiId: 'deepseek/deepseek-v4.1-flash-1214-uncensored',
+    slug: 'deepseek-v4.1-flash-1214-uncensored',
+    name: 'DeepSeek V4.1 Flash 1214 Uncensored',
+    category: 'Uncensored',
+    payg: Object.freeze({ in: 0.140, out: 0.480, cached: 0.024 }),
+  }),
+  Object.freeze({
+    apiId: 'z-ai/glm-5.3',
+    slug: 'glm-5.3',
+    name: 'GLM 5.3',
+    category: 'General',
+    payg: Object.freeze({ in: 0.550, out: 2.150, cached: 0.090 }),
+  }),
+  Object.freeze({
+    apiId: 'zai-org/glm-5.3-uncensored',
+    slug: 'glm-5.3-uncensored',
+    name: 'GLM 5.3 Uncensored',
+    category: 'Uncensored',
+    payg: Object.freeze({ in: 1.290, out: 2.690, cached: 0.200 }),
+  }),
+  Object.freeze({
+    apiId: 'qwen-4-35b-a3b-uncensored',
+    slug: 'qwen-4-35b-uncensored',
+    name: 'Qwen 4 35B Uncensored',
+    category: 'Uncensored',
+    payg: Object.freeze({ in: 0.120, out: 0.720, cached: 0.030 }),
+  }),
+  Object.freeze({
+    apiId: 'deepseek/deepseek-v4-pro-0813',
+    slug: 'deepseek-v4-pro-0813',
+    name: 'DeepSeek V4 Pro 0813',
+    category: 'Reasoning',
+    payg: Object.freeze({ in: 1.200, out: 2.450, cached: 0.120 }),
+  }),
+  Object.freeze({
+    apiId: 'gpt-6-astra',
+    slug: 'gpt-6-astra',
+    name: 'GPT-6 Astra',
+    category: 'Frontier',
+    payg: Object.freeze({ in: 4.190, out: 20.950, cached: 0.420 }),
+  }),
+  Object.freeze({
+    apiId: 'gpt-6.2-astra',
+    slug: 'gpt-6.2-astra',
+    name: 'GPT-6.2 Astra',
+    category: 'Frontier',
+    payg: Object.freeze({ in: 3.890, out: 19.490, cached: 0.290 }),
+  }),
+  Object.freeze({
+    apiId: 'gpt-6.1-sol',
+    slug: 'gpt-6.1-sol',
+    name: 'GPT-6.1 Sol',
+    category: 'Frontier',
+    payg: Object.freeze({ in: 1.090, out: 3.790, cached: 0.100 }),
+  }),
+  Object.freeze({
+    apiId: 'gpt-6.2-sol',
+    slug: 'gpt-6.2-sol',
+    name: 'GPT-6.2 Sol',
+    category: 'Frontier',
+    payg: Object.freeze({ in: 1.150, out: 2.690, cached: 0.100 }),
+  }),
+  Object.freeze({
+    apiId: 'x-ai/grok-4.7',
+    slug: 'grok-4.7',
+    name: 'Grok 4.7',
+    category: 'Frontier',
+    payg: Object.freeze({ in: 2.490, out: 7.490, cached: 0.650 }),
+  }),
+]);
+
+export function formatDiscountBpsPct(bps) {
+  const n = Number(bps);
+  if (!Number.isFinite(n) || n <= 0) return '0%';
+  const pct = n / 100;
+  return Number.isInteger(pct) ? `${pct}%` : `${pct.toFixed(1).replace(/\.0$/, '')}%`;
+}
+
+export function discountedRate(rate, discountBps) {
+  const r = Number(rate);
+  const bps = Number(discountBps);
+  if (!Number.isFinite(r) || r <= 0) return 0;
+  if (!Number.isFinite(bps) || bps <= 0) return r;
+  const clampedBps = Math.min(5000, Math.max(0, Math.round(bps)));
+  const micros = Math.round(r * 1_000_000);
+  const discountedMicros = Math.round((micros * (10_000 - clampedBps)) / 10_000);
+  return Math.min(r, Math.max(0, discountedMicros / 1_000_000));
+}
+
+export function formatMemberUsdRate(rate) {
+  const n = Number(rate);
+  if (!Number.isFinite(n) || n <= 0) return '$0.00';
+  if (n >= 10) return `$${n.toFixed(2)}`;
+  if (n >= 0.01) return `$${n.toFixed(3)}`;
+  return `$${n.toFixed(4)}`;
+}
+
+const MEMBER_TIER_META_BY_ID = new Map(MEMBER_TIERS.map((t) => [t.id, t]));
+const MEMBER_MODEL_BY_KEY = new Map();
+for (const m of MEMBER_COVERED_MODELS) {
+  MEMBER_MODEL_BY_KEY.set(m.apiId.toLowerCase(), m);
+  MEMBER_MODEL_BY_KEY.set(m.slug.toLowerCase(), m);
+}
+
+/**
+ * Resolves a raw API model ID from member_tiers.models to display metadata.
+ * Never allows -tee SKUs to inherit a non-TEE base entry.
+ */
+export function resolveMemberModelDisplay(apiId) {
+  const raw = String(apiId || '').trim();
+  const lower = raw.toLowerCase();
+  const bare = lower.replace(/^[^/]+\//, '');
+  const exact = MEMBER_MODEL_BY_KEY.get(lower);
+  if (exact) return exact;
+  if (!/-tee$/i.test(lower)) {
+    const byBare = MEMBER_MODEL_BY_KEY.get(bare);
+    if (byBare) return byBare;
+  }
+  return {
+    apiId: raw,
+    slug: bare || lower,
+    name: raw || 'Model',
+    category: 'Covered',
+    payg: null,
+  };
+}
+
+/**
+ * Normalizes catalog.member_tiers from GET /v1/plans/catalog.
+ * Returns null while member_tiers is disabled or malformed.
+ */
+export function normalizeMemberTiersCatalog(rawCatalog) {
+  if (!rawCatalog || rawCatalog.unavailable) return null;
+  const mt = rawCatalog.member_tiers;
+  if (!mt || typeof mt !== 'object') return null;
+  const rawTiers = Array.isArray(mt.tiers) ? mt.tiers : [];
+  const rawModels = Array.isArray(mt.models) ? mt.models : [];
+  if (!rawTiers.length || !rawModels.length) return null;
+
+  const tiers = rawTiers
+    .map((entry) => {
+      const id = String(entry?.tier || '').trim().toLowerCase();
+      const minDepositCredits = Number(entry?.min_deposit_credits);
+      const discountBps = Number(entry?.discount_bps);
+      if (!id || !Number.isFinite(minDepositCredits) || minDepositCredits <= 0) return null;
+      if (!Number.isFinite(discountBps) || discountBps < 0 || discountBps > 5000) return null;
+      const meta = MEMBER_TIER_META_BY_ID.get(id);
+      const priceUsd = Math.round((minDepositCredits / 1_000_000) * 100) / 100;
+      return {
+        id,
+        tier: id,
+        name: meta?.name || `${id.charAt(0).toUpperCase()}${id.slice(1)} Plan`,
+        shortName: meta?.shortName || `${id.charAt(0).toUpperCase()}${id.slice(1)}`,
+        priceUsd,
+        minDepositCredits,
+        discountBps: Math.round(discountBps),
+        discountPct: Math.round(discountBps) / 100,
+        discountLabel: formatDiscountBpsPct(discountBps),
+        recommended: Boolean(meta?.recommended),
+        badge: meta?.recommended ? 'Most popular' : `${formatDiscountBpsPct(discountBps)} off`,
+        icp: meta?.icp || '',
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.minDepositCredits - b.minDepositCredits);
+
+  if (!tiers.length) return null;
+
+  const seen = new Set();
+  const models = [];
+  for (const rawId of rawModels) {
+    const clean = String(rawId || '').trim();
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const meta = resolveMemberModelDisplay(clean);
+    models.push({ ...meta, apiId: clean });
+  }
+  if (!models.length) return null;
+
+  const windowRaw = Number(mt.window_days);
+  const windowDays = Number.isFinite(windowRaw) && windowRaw > 0 ? Math.floor(windowRaw) : MEMBER_TIER_WINDOW_DAYS;
+
+  return {
+    windowDays,
+    tiers,
+    models,
+  };
+}
+
+export function getMemberTierById(tierId, tiers = MEMBER_TIERS) {
+  const id = String(tierId || '').trim().toLowerCase();
+  const list = Array.isArray(tiers) && tiers.length ? tiers : MEMBER_TIERS;
+  return list.find((t) => t.id === id) || list.find((t) => t.recommended) || list[0];
+}
+
+export function getMemberModelById(modelId) {
+  const key = String(modelId || '').trim().toLowerCase();
+  return MEMBER_COVERED_MODELS.find((m) => m.apiId.toLowerCase() === key || m.slug.toLowerCase() === key)
+    || MEMBER_COVERED_MODELS[0];
+}
+
+/**
+ * Pure savings calculator for Malibu Plans Member Tiers.
+ * Compares live PAYG vs discounted member rate on a chosen tier, model, and workload mix.
+ */
+export function computeMemberSavings({
+  tierId = 'builder',
+  modelId = 'deepseek/deepseek-v4.1-flash-1214',
+  workloadId = 'coding',
+  tiers = MEMBER_TIERS,
+} = {}) {
+  const tier = getMemberTierById(tierId, tiers);
+  const model = getMemberModelById(modelId);
+  const workload = getWorkloadById(workloadId);
+  const discountBps = Number(tier?.discountBps ?? 0);
+  const budgetUsd = Number(tier?.priceUsd ?? 0);
+
+  const paygRates = model.payg;
+  const memberRates = {
+    in: discountedRate(paygRates.in, discountBps),
+    out: discountedRate(paygRates.out, discountBps),
+    cached: discountedRate(paygRates.cached, discountBps),
+  };
+
+  const paygBlendedPerM = blendedRatePerMillion(paygRates, workload);
+  const memberBlendedPerM = blendedRatePerMillion(memberRates, workload);
+
+  const paygTokens = tokensForBudget(budgetUsd, paygBlendedPerM);
+  const memberTokens = tokensForBudget(budgetUsd, memberBlendedPerM);
+  const extraTokens = Math.max(0, memberTokens - paygTokens);
+  const discountPct = discountBps / 100;
+  const paygEquivUsd = paygTokens > 0 ? (memberTokens / 1_000_000) * paygBlendedPerM : budgetUsd;
+  const savedValueUsd = Math.max(0, paygEquivUsd - budgetUsd);
+
+  return {
+    tier,
+    model,
+    workload,
+    budgetUsd,
+    discountBps,
+    discountPct,
+    discountLabel: formatDiscountBpsPct(discountBps),
+    paygRates,
+    memberRates,
+    paygBlendedPerM,
+    memberBlendedPerM,
+    paygTokens,
+    memberTokens,
+    extraTokens,
+    paygEquivUsd,
+    savedValueUsd,
+  };
 }

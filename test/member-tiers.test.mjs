@@ -1,0 +1,250 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import test from 'node:test';
+
+import {
+  MEMBER_COVERED_MODELS,
+  MEMBER_TIERS,
+  MEMBER_TIER_WINDOW_DAYS,
+  computeMemberSavings,
+  discountedRate,
+  formatDiscountBpsPct,
+  formatMemberUsdRate,
+  normalizeMemberTiersCatalog,
+  resolveMemberModelDisplay,
+} from '../src/plans-data.mjs';
+import {
+  computeMemberTierDepositUsd,
+  formatPlanSubscribeError,
+  isMemberTiersEnabled,
+  parseMemberTierStatus,
+  renderLegacyPlanNoticeHtml,
+  renderMemberTiersIncludedHtml,
+  renderMemberTiersProgressHtml,
+  renderSignedOutHtml,
+  resolvePlanDepositPrefill,
+} from '../console/views/balance-helpers.mjs';
+
+const ROOT = process.cwd();
+const LIVE_CATALOG = {
+  plans: [],
+  unlimited: { tier: 'unlimited', sales_enabled: true, sold_out: false },
+  member_tiers: {
+    window_days: 30,
+    tiers: [
+      { tier: 'starter', min_deposit_credits: 9_000_000, discount_bps: 500 },
+      { tier: 'builder', min_deposit_credits: 19_000_000, discount_bps: 800 },
+      { tier: 'pro', min_deposit_credits: 49_000_000, discount_bps: 1000 },
+      { tier: 'max', min_deposit_credits: 149_000_000, discount_bps: 1200 },
+    ],
+    models: [
+      'deepseek/deepseek-v4.1-flash-1214',
+      'deepseek/deepseek-v4.1-flash-1214-uncensored',
+      'z-ai/glm-5.3',
+      'zai-org/glm-5.3-uncensored',
+      'qwen-4-35b-a3b-uncensored',
+      'deepseek/deepseek-v4-pro-0813',
+      'gpt-6-astra',
+      'gpt-6.2-astra',
+      'gpt-6.1-sol',
+      'gpt-6.2-sol',
+      'x-ai/grok-4.7',
+    ],
+  },
+};
+
+test('MEMBER_TIERS and MEMBER_COVERED_MODELS match SPEC-005 contract and exclude Claude/-tee', () => {
+  assert.equal(MEMBER_TIER_WINDOW_DAYS, 30);
+  assert.deepEqual(
+    MEMBER_TIERS.map((t) => [t.id, t.minDepositCredits, t.discountBps]),
+    [
+      ['starter', 9_000_000, 500],
+      ['builder', 19_000_000, 800],
+      ['pro', 49_000_000, 1000],
+      ['max', 149_000_000, 1200],
+    ],
+  );
+  assert.equal(MEMBER_COVERED_MODELS.length, 11);
+  assert.deepEqual(
+    MEMBER_COVERED_MODELS.map((m) => m.apiId),
+    LIVE_CATALOG.member_tiers.models,
+  );
+  for (const m of MEMBER_COVERED_MODELS) {
+    assert.equal(/claude|anthropic/i.test(m.apiId), false, `Claude model must be excluded: ${m.apiId}`);
+    assert.equal(/-tee$/i.test(m.apiId), false, `TEE SKU must be excluded: ${m.apiId}`);
+    assert.ok(m.payg.in > 0 && m.payg.out > 0);
+  }
+  assert.equal(resolveMemberModelDisplay('deepseek/deepseek-v4.1-flash-1214-uncensored-tee').payg, null);
+  assert.equal(formatDiscountBpsPct(500), '5%');
+  assert.equal(formatDiscountBpsPct(1250), '12.5%');
+  assert.equal(discountedRate(1.0, 1200), 0.88);
+  assert.equal(formatMemberUsdRate(discountedRate(3.89, 1200)), '$3.423');
+});
+
+test('normalizeMemberTiersCatalog and isMemberTiersEnabled gate cleanly on catalog presence', () => {
+  assert.equal(normalizeMemberTiersCatalog(null), null);
+  assert.equal(normalizeMemberTiersCatalog({ unavailable: true }), null);
+  assert.equal(normalizeMemberTiersCatalog({ plans: [], unlimited: {} }), null);
+  assert.equal(normalizeMemberTiersCatalog({ member_tiers: { tiers: [], models: ['gpt-6-astra'] } }), null);
+  assert.equal(isMemberTiersEnabled({ plans: [] }), false);
+
+  assert.equal(isMemberTiersEnabled(LIVE_CATALOG), true);
+  const norm = normalizeMemberTiersCatalog(LIVE_CATALOG);
+  assert.equal(norm.windowDays, 30);
+  assert.equal(norm.tiers.length, 4);
+  assert.equal(norm.models.length, 11);
+  assert.equal(norm.models[0].name, 'DeepSeek V4.1 Flash 1214');
+});
+
+test('parseMemberTierStatus handles none, active builder shortfall, and max tiers', () => {
+  const disabled = parseMemberTierStatus({}, { plans: [] });
+  assert.equal(disabled.enabled, false);
+
+  const none = parseMemberTierStatus(
+    {
+      member: {
+        deposits_30d_credits: 4_500_000,
+        next_tier: 'starter',
+        next_tier_shortfall_credits: 4_500_000,
+        discount_bps: 0,
+        models: LIVE_CATALOG.member_tiers.models,
+      },
+    },
+    LIVE_CATALOG,
+  );
+  assert.equal(none.enabled, true);
+  assert.equal(none.tier, '');
+  assert.equal(none.deposits30dUsd, 4.5);
+  assert.equal(none.nextTier, 'starter');
+  assert.equal(none.nextTierShortfallUsd, 4.5);
+  assert.equal(none.progressPct, 50);
+  assert.equal(none.isMax, false);
+
+  const builder = parseMemberTierStatus(
+    {
+      member: {
+        tier: 'builder',
+        active_until_utc: '2027-01-20T00:00:00Z',
+        deposits_30d_credits: 25_000_000,
+        next_tier: 'pro',
+        next_tier_shortfall_credits: 24_000_000,
+        discount_bps: 800,
+        models: LIVE_CATALOG.member_tiers.models,
+      },
+    },
+    LIVE_CATALOG,
+  );
+  assert.equal(builder.tierLabel, 'Builder Plan');
+  assert.equal(builder.discountLabel, '8%');
+  assert.equal(builder.nextTierLabel, 'Pro Plan');
+  assert.equal(builder.nextTierShortfallUsd, 24);
+  assert.equal(builder.isMax, false);
+
+  const max = parseMemberTierStatus(
+    {
+      member: {
+        tier: 'max',
+        active_until_utc: '2027-01-20T00:00:00Z',
+        deposits_30d_credits: 150_000_000,
+        discount_bps: 1200,
+        models: LIVE_CATALOG.member_tiers.models,
+      },
+    },
+    LIVE_CATALOG,
+  );
+  assert.equal(max.isMax, true);
+  assert.equal(max.progressPct, 100);
+  assert.equal(max.discountLabel, '12%');
+
+  const proTier = builder.tiers.find((t) => t.id === 'pro');
+  assert.equal(computeMemberTierDepositUsd(proTier, 25_000_000), 24);
+  // Already-reached tier suggests a normal qualifying top-up (clamped to minTopupUsd) instead of the full tier price.
+  assert.equal(computeMemberTierDepositUsd(proTier, 49_000_000), 10);
+  const starterTier = builder.tiers.find((t) => t.id === 'starter');
+  assert.equal(computeMemberTierDepositUsd(starterTier, 9_000_000, { minReachedTopupUsd: 10 }), 9);
+  // Sub-minimum shortfall clamps Stripe card prefill to minTopupUsd while keeping exact Base USDC shortfall.
+  const subMin = resolvePlanDepositPrefill({ shortfallUsd: 0.5, stripeMeta: { minTopupUsd: 10, maxTopupUsd: 500 } });
+  assert.equal(subMin.depositAmount, '0.50');
+  assert.equal(subMin.stripeAmount, '10');
+  assert.equal(subMin.stripeClampedToMin, true);
+});
+
+test('member tier renderers, signed-out preview, legacy notice, and 410 handler are accurate and leak-free', () => {
+  const norm = normalizeMemberTiersCatalog(LIVE_CATALOG);
+  const status = parseMemberTierStatus(
+    {
+      member: {
+        tier: 'builder',
+        active_until_utc: '2027-01-20T00:00:00Z',
+        deposits_30d_credits: 20_000_000,
+        next_tier: 'pro',
+        next_tier_shortfall_credits: 29_000_000,
+        discount_bps: 800,
+        models: LIVE_CATALOG.member_tiers.models,
+      },
+    },
+    LIVE_CATALOG,
+  );
+
+  const progressHtml = renderMemberTiersProgressHtml(status);
+  assert.match(progressHtml, /\$20\.00 deposited in last 30 days/);
+  assert.match(progressHtml, /data-member-deposit-usd="29\.00"/);
+  assert.match(progressHtml, /Refunds and open or lost disputes/);
+  assert.equal(/[—–]/.test(progressHtml), false);
+
+  const includedHtml = renderMemberTiersIncludedHtml(status);
+  assert.match(includedHtml, /11 covered models \(Your rate \(-8%\)\)/);
+  assert.match(includedHtml, /Claude models, <code>-tee<\/code> routes/);
+  assert.match(includedHtml, /DeepSeek V4\.1 Flash 1214/);
+  assert.match(includedHtml, /Grok 4\.7/);
+  assert.equal(/[—–]/.test(includedHtml), false);
+
+  const legacyHtml = renderLegacyPlanNoticeHtml({
+    isActive: true,
+    activeTierId: 'builder',
+    sub: { tier: 'builder' },
+    formattedDate: '1/15/2027',
+  });
+  assert.match(legacyHtml, /Legacy Builder Plan active through 1\/15\/2027/);
+  assert.match(legacyHtml, /lower of your legacy fixed rate and your member rate per token class until expiry/);
+
+  const signedOutLive = renderSignedOutHtml('builder', undefined, { memberTiers: norm });
+  assert.match(signedOutLive, /Sign in to deposit for Builder Plan \(8% off\)/);
+  assert.match(signedOutLive, /11 covered models/);
+  assert.match(signedOutLive, /Unlimited Plan/);
+  assert.equal(/[—–]/.test(signedOutLive), false);
+  assert.equal(/Wholesale Pass/i.test(signedOutLive), false);
+
+  const err410 = formatPlanSubscribeError({
+    status: 410,
+    code: 'plans_replaced_by_member_tiers',
+    message: 'Replaced',
+  }, { id: 'starter', name: 'Starter Plan', priceUsd: 9 });
+  assert.equal(err410.clearPending, true);
+  assert.equal(err410.refreshCatalog, true);
+  assert.match(err410.message, /automatic member tiers/i);
+
+  const calc = computeMemberSavings({
+    tierId: 'max',
+    modelId: 'gpt-6.2-astra',
+    workloadId: 'coding',
+  });
+  assert.equal(calc.discountLabel, '12%');
+  assert.ok(calc.memberTokens > calc.paygTokens);
+  assert.ok(calc.savedValueUsd > 0);
+});
+
+test('balance.js declares closed and requestedPlanId in mount scope, avoids subscribePlan in member-tier mode, and keeps legacy cancel intact', () => {
+  const balanceJs = readFileSync(join(ROOT, 'console/views/balance.js'), 'utf8');
+  assert.match(balanceJs, /\blet closed = false;/);
+  assert.match(balanceJs, /\blet requestedPlanId = /);
+  assert.match(balanceJs, /if \(memberStatus\.enabled\)/);
+  assert.match(balanceJs, /data-member-deposit-usd=/);
+  assert.match(balanceJs, /Add funds \(restarts 30d\)/);
+  assert.match(balanceJs, /cancelBtn\.hidden = !\(isActive && autoRenew\)/);
+  assert.match(balanceJs, /if \(tierObj && tierObj\.id !== 'unlimited' && isMemberTiersEnabled\(lastPlanCatalog\)\)/);
+  assert.match(balanceJs, /if \(formatted\.refreshCatalog\)/);
+  const plansData = readFileSync(join(ROOT, 'src/plans-data.mjs'), 'utf8');
+  assert.doesNotMatch(plansData, /coordinator\/internal\/|billing\.routed_rate_card|SPEC-005/);
+});

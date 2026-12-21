@@ -50,7 +50,7 @@ import {
 import {
   alertBody, alertView, describeAlertResult, featureUnavailable, keysView, parseTopupParam,
 } from '../budget-alerts.mjs';
-import { UNLIMITED_MODEL_CHOICES, UNLIMITED_PLAN, WHOLESALE_TIERS } from '../../src/plans-data.mjs';
+import { UNLIMITED_MODEL_CHOICES, UNLIMITED_PLAN, WHOLESALE_TIERS, normalizeMemberTiersCatalog } from '../../src/plans-data.mjs';
 import { renderQRSvg } from '../../src/qr-svg.mjs';
 import {
   readWalletAuthSession,
@@ -98,6 +98,7 @@ import {
   applyStripeReturnPlanState,
   buildAutoRechargePatch,
   canWithdrawSummary,
+  computeMemberTierDepositUsd,
   describeAcceptedDepositRails,
   encodeErc20TransferCalldata,
   formatBaseDepositHint,
@@ -109,6 +110,11 @@ import {
   formatUsd,
   formatUsdAmount,
   getBaseHDMeta,
+  isMemberTiersEnabled,
+  parseMemberTierStatus,
+  renderLegacyPlanNoticeHtml,
+  renderMemberTiersIncludedHtml,
+  renderMemberTiersProgressHtml,
   renderPlanIncludedRowsHtml,
   renderSignedOutHtml,
   renderUnlimitedSpecsGridHtml,
@@ -258,10 +264,21 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
 
   if (!signedIn) {
     if (urlPlanId) savePendingPlan(urlPlanId);
+    let disposed = false;
     // With card subscriptions on, signed-out copy describes the subscription
     // (renewal terms included) instead of the 30-day balance activation.
     const signedOutOpts = unlimitedSignedOutOptions(currentUnlimitedFeatures(), window.location.search, { inAppBrowser });
-    root.innerHTML = renderSignedOutHtml(urlPlanId || peekPendingPlan(), undefined, signedOutOpts);
+    const targetPlan = urlPlanId || peekPendingPlan();
+    root.innerHTML = renderSignedOutHtml(targetPlan, undefined, signedOutOpts);
+    getPlansCatalog()
+      .then((catalog) => {
+        if (disposed) return;
+        const memberTiers = normalizeMemberTiersCatalog(catalog);
+        if (memberTiers) {
+          root.innerHTML = renderSignedOutHtml(targetPlan, undefined, { ...signedOutOpts, memberTiers });
+        }
+      })
+      .catch(() => { /* keep default signed-out preview if catalog fetch fails */ });
     const onSignedOutClick = (e) => {
       if (e.target.closest('[data-account]')) openAccount?.();
       const pre = e.target.closest('[data-prepaid]');
@@ -269,6 +286,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     };
     root.addEventListener('click', onSignedOutClick);
     return () => {
+      disposed = true;
       root.removeEventListener('click', onSignedOutClick);
     };
   }
@@ -339,7 +357,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           <button type="button" class="btn ghost sm" data-pass-cancel hidden>Turn off auto-renew</button>
         </div>
       </div>
-      <div class="pass-included-strip" aria-label="Included in every Malibu Plan">
+      <div data-member-legacy-slot></div>
+      <div data-member-progress-slot></div>
+      <div class="pass-included-strip" data-pass-included-strip aria-label="Included in every Malibu Plan">
         <div class="pass-included-head">
           <strong>Included in every Malibu Plan</strong>
           <span>100% kept as non-expiring credits · USD per 1M in/out (Claude, GPT, Gemini, and -tee use published PAYG rates)</span>
@@ -1124,6 +1144,12 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     if (!bar || !copy || !submitBtn || !cancelBtn) return;
 
     const tierObj = resolveTierObj(pendingConfirmTierId);
+    if (tierObj && tierObj.id !== 'unlimited' && isMemberTiersEnabled(lastPlanCatalog)) {
+      pendingConfirmTierId = '';
+      pendingIdempotencyKey = '';
+      bar.hidden = true;
+      return;
+    }
     const { uncommittedUsd } = parsePlanSummary(lastPlan);
     const shortfall = tierObj ? computeShortfallUsd(tierObj.priceUsd, uncommittedUsd) : 0;
     const mode = resolveConfirmBarMode({
@@ -1220,16 +1246,107 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     lastPlan = planData;
     panel.hidden = false;
 
+    const planSummary = parsePlanSummary(planData);
     const {
       activeTierId,
       isActive,
       formattedDate,
       autoRenew,
       uncommittedUsd,
-    } = parsePlanSummary(planData);
+    } = planSummary;
     const activeTier = WHOLESALE_TIERS.find((t) => t.id === activeTierId) || null;
+    const memberStatus = parseMemberTierStatus(planData, lastPlanCatalog);
 
+    const legacySlot = el('member-legacy-slot');
+    const progressSlot = el('member-progress-slot');
+    const includedStrip = el('pass-included-strip');
     const badge = el('pass-badge');
+    const expiryEl = el('pass-expiry');
+    const bonusEl = el('pass-bonus');
+    const cancelBtn = el('pass-cancel');
+    const grid = el('pass-grid');
+    const railsLabel = describeAcceptedDepositRails(lastBalance);
+
+    if (memberStatus.enabled) {
+      if (memberStatus.tierObj) {
+        badge.textContent = `${memberStatus.tierLabel} · ${memberStatus.discountLabel} off`;
+        badge.className = 'badge pro';
+      } else {
+        badge.textContent = 'No tier yet';
+        badge.className = 'badge';
+      }
+
+      expiryEl.textContent = `Automatic member discounts from paid deposits in the last ${memberStatus.windowDays} days (${railsLabel}). 100% stays spendable as non-expiring universal credits.`;
+      bonusEl.textContent = `· 30-day deposits: ${formatUsd(memberStatus.deposits30dUsd)}`;
+
+      if (legacySlot) {
+        legacySlot.innerHTML = renderLegacyPlanNoticeHtml(planSummary, esc);
+      }
+      if (progressSlot) {
+        progressSlot.innerHTML = renderMemberTiersProgressHtml(memberStatus, esc);
+      }
+      if (includedStrip) {
+        includedStrip.innerHTML = renderMemberTiersIncludedHtml(memberStatus, esc);
+      }
+
+      // Preserve POST /v1/plans/cancel for legacy pre-cutover subscribers with auto_renew enabled.
+      cancelBtn.hidden = !(isActive && autoRenew);
+      cancelBtn.disabled = planInFlight;
+
+      const currentRank = memberStatus.tierObj
+        ? memberStatus.tiers.findIndex((t) => t.id === memberStatus.tierObj.id)
+        : -1;
+      grid.innerHTML = memberStatus.tiers.map((tier, idx) => {
+        const isCurrent = Boolean(memberStatus.tierObj && tier.id === memberStatus.tierObj.id);
+        const reached = currentRank >= 0 && idx <= currentRank;
+        const requested = !isCurrent && requestedPlanId === tier.id;
+        const depositUsd = computeMemberTierDepositUsd(tier, memberStatus.deposits30dCredits, {
+          minReachedTopupUsd: stripeMeta?.enabled ? stripeMeta.minTopupUsd : 10,
+        });
+        const needsMore = tier.minDepositCredits > memberStatus.deposits30dCredits;
+        const badgeLabel = isCurrent
+          ? 'Active'
+          : reached
+            ? 'Reached'
+            : tier.badge;
+        const highlightBadge = isCurrent || (!reached && tier.recommended);
+        const ctaLabel = needsMore
+          ? `Deposit ${formatUsd(depositUsd, { minDecimals: Number.isInteger(depositUsd) ? 0 : 2, maxDecimals: 2 })}`
+          : 'Add funds (restarts 30d)';
+        const subText = needsMore
+          ? `${formatUsd(depositUsd, { minDecimals: Number.isInteger(depositUsd) ? 0 : 2, maxDecimals: 2 })} more in ${memberStatus.windowDays}d unlocks ${tier.discountLabel} off`
+          : `Unlocked · any qualifying deposit restarts ${memberStatus.windowDays}d lock`;
+        return `
+          <div class="pass-tier-card ${isCurrent ? 'is-active' : ''} ${reached && !isCurrent ? 'is-included' : ''} ${requested ? 'is-requested' : ''}">
+            <div class="pass-tier-head">
+              <strong>${esc(tier.shortName)}</strong>
+              <span class="badge ${highlightBadge ? 'pro' : ''}">${esc(badgeLabel)}</span>
+            </div>
+            <div class="pass-tier-price">$${esc(tier.priceUsd)}<span style="font-size:11px;color:rgba(250,251,255,0.55);font-weight:400;"> / ${esc(memberStatus.windowDays)}d</span></div>
+            <div class="pass-tier-tokens">${esc(tier.discountLabel)} off live PAYG on ${esc(memberStatus.models.length)} models</div>
+            <div class="pass-tier-rate">${esc(subText)}</div>
+            <div class="pass-tier-desc">$${esc(tier.priceUsd)} kept forever as universal credits</div>
+            <button type="button" class="btn ${reached ? 'ghost' : ''} sm" data-member-deposit-usd="${depositUsd.toFixed(2)}" data-member-deposit-tier="${esc(tier.id)}">${esc(ctaLabel)}</button>
+          </div>`;
+      }).join('');
+
+      paintUnlimitedCard(planData);
+      paintConfirmBar();
+      return;
+    }
+
+    if (legacySlot) legacySlot.innerHTML = '';
+    if (progressSlot) progressSlot.innerHTML = '';
+    if (includedStrip) {
+      includedStrip.innerHTML = `<div class="pass-included-head">
+        <strong>Included in every Malibu Plan</strong>
+        <span>100% kept as non-expiring credits · USD per 1M in/out (Claude, GPT, Gemini, and -tee use published PAYG rates)</span>
+      </div>
+      <div class="pass-included-grid">
+        ${renderPlanIncludedRowsHtml()}
+      </div>`;
+    }
+
     if (isActive && activeTier) {
       badge.textContent = `${activeTier.name} · Active`;
       badge.className = 'badge pro';
@@ -1241,8 +1358,6 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       badge.className = 'badge';
     }
 
-    const expiryEl = el('pass-expiry');
-    const railsLabel = describeAcceptedDepositRails(lastBalance);
     if (isActive && formattedDate) {
       expiryEl.textContent = `Active 30-day Malibu Plan through ${formattedDate} (manual renewal, no auto-charge). Each deposited ${railsLabel} dollar can be committed to one 30-day plan; previously committed balance stays spendable forever.`;
     } else if (isActive) {
@@ -1251,14 +1366,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       expiryEl.textContent = `30-day Malibu Plan (manual renewal, no auto-charge). Each deposited ${railsLabel} dollar can be committed to one 30-day plan ($9/$19/$49/$149) and 100% remains spendable forever as universal credits.`;
     }
 
-    const bonusEl = el('pass-bonus');
     bonusEl.textContent = `· Available new deposit for a plan: ${formatUsd(uncommittedUsd)}`;
 
-    const cancelBtn = el('pass-cancel');
     cancelBtn.hidden = !(isActive && autoRenew);
     cancelBtn.disabled = planInFlight;
 
-    const grid = el('pass-grid');
     const activePrice = activeTier?.priceUsd || 0;
     grid.innerHTML = WHOLESALE_TIERS.map((tier) => {
       const current = isActive && tier.id === activeTierId;
@@ -1985,7 +2097,30 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
             }
           }
         } else if (reqTier) {
-          if (isActive && reqTier.id === activeTierId) {
+          const memberStatus = parseMemberTierStatus(planRes.value, lastPlanCatalog);
+          if (memberStatus.enabled) {
+            const mTier = memberStatus.tiers.find((t) => t.id === reqTier.id);
+            if (mTier) {
+              const depositUsd = computeMemberTierDepositUsd(mTier, memberStatus.deposits30dCredits, {
+                minReachedTopupUsd: stripeMeta?.enabled ? stripeMeta.minTopupUsd : 10,
+              });
+              pendingConfirmTierId = '';
+              pendingIdempotencyKey = '';
+              const prefill = applyDepositPrefill(depositUsd);
+              const needsMore = mTier.minDepositCredits > memberStatus.deposits30dCredits;
+              const railsLabel = describeAcceptedDepositRails(lastBalance);
+              const clampNote = stripeMeta?.enabled && prefill.stripeClampedToMin
+                ? ` Card min is ${formatUsd(stripeMeta.minTopupUsd)}; Base USDC accepts ${formatUsd(depositUsd)}.`
+                : '';
+              sayPass(
+                needsMore
+                  ? `Prefilled ${formatUsd(depositUsd)} (${railsLabel}) below to unlock ${mTier.name} (${mTier.discountLabel} off ${memberStatus.models.length} models). 100% stays spendable as non-expiring credits.${clampNote}`
+                  : `${mTier.name} is already unlocked. Any qualifying deposit restarts your ${memberStatus.windowDays}-day lock; prefilled ${formatUsd(depositUsd)} below.${clampNote}`,
+              );
+              paintConfirmBar();
+              root.querySelector('#add-funds-title')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+            }
+          } else if (isActive && reqTier.id === activeTierId) {
             sayPass(`${reqTier.name} is already active on your account.`);
           } else if (isActive && activeTier && reqTier.priceUsd < activeTier.priceUsd) {
             sayPass(`${reqTier.name} is already included in your active ${activeTier.name}.`);
@@ -2589,10 +2724,39 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       withdrawInput.value = formatUsdAmount(lastSummary.total_withdrawable_usdc || 0);
       return;
     }
+    const memberDepBtn = e.target.closest('[data-member-deposit-usd]');
+    if (memberDepBtn) {
+      const usd = Number(memberDepBtn.dataset.memberDepositUsd);
+      const tierId = String(memberDepBtn.dataset.memberDepositTier || '').trim().toLowerCase();
+      if (Number.isFinite(usd) && usd > 0) {
+        const memberStatus = parseMemberTierStatus(lastPlan, lastPlanCatalog);
+        const mTier = memberStatus.tiers.find((t) => t.id === tierId);
+        const prefill = applyDepositPrefill(usd);
+        const railsLabel = describeAcceptedDepositRails(lastBalance);
+        const clampNote = stripeMeta?.enabled && prefill.stripeClampedToMin
+          ? ` Card min is ${formatUsd(stripeMeta.minTopupUsd)}; Base USDC accepts ${formatUsd(usd)}.`
+          : '';
+        sayPass(
+          mTier
+            ? `Prefilled ${formatUsd(usd)} (${railsLabel}) below for ${mTier.name} (${mTier.discountLabel} off ${memberStatus.models.length} models). Tier unlocks automatically once the deposit credits.${clampNote}`
+            : `Prefilled ${formatUsd(usd)} (${railsLabel}) below. Member tiers unlock automatically once the deposit credits.${clampNote}`,
+        );
+        root.querySelector('#add-funds-title')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+        if (activeDepositRail === DEPOSIT_RAIL_STRIPE) {
+          (root.querySelector('#stripe-amount') || el('stripe-checkout-btn'))?.focus?.({ preventScroll: true });
+        } else if (activeDepositRail === DEPOSIT_RAIL_TRON) {
+          (el('verify-tron-tx') || el('copy-tron'))?.focus?.({ preventScroll: true });
+        } else {
+          amountInput?.focus?.({ preventScroll: true });
+        }
+      }
+      return;
+    }
     const pickUpgradeBtn = e.target.closest('[data-upgrade-pick-starter], [data-upgrade-pick-builder]');
     if (pickUpgradeBtn) {
       const tierId = pickUpgradeBtn.hasAttribute('data-upgrade-pick-starter') ? 'starter' : 'builder';
-      const tierBtn = root.querySelector(`[data-pass-subscribe="${tierId}"]`);
+      const memberBtn = root.querySelector(`[data-member-deposit-tier="${tierId}"]`);
+      const tierBtn = memberBtn || root.querySelector(`[data-pass-subscribe="${tierId}"]`);
       const passPanel = el('pass-panel');
       if (passPanel && !passPanel.hidden) {
         passPanel.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
@@ -2677,7 +2841,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           }
           await refreshAll();
         })
-        .catch((err) => {
+        .catch(async (err) => {
           const { uncommittedUsd } = parsePlanSummary(lastPlan);
           const formatted = formatPlanSubscribeError(err, tierObj, lastBalance, uncommittedUsd);
           if (formatted.shortfallUsd > 0) {
@@ -2688,6 +2852,14 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
             pendingIdempotencyKey = '';
           }
           sayPass(formatted.message, true);
+          if (formatted.refreshCatalog) {
+            clearRequestedPlan();
+            planInFlight = false;
+            await refreshAll();
+            if (closed) return;
+            root.querySelector('#add-funds-title')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+            return;
+          }
           setPlanBusy(false);
         });
       return;
