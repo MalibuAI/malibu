@@ -669,7 +669,10 @@ export function computeMemberSavings({
   const discountBps = Number(tier?.discountBps ?? 0);
   const budgetUsd = Number(tier?.priceUsd ?? 0);
 
-  const baseRates = paygRates || model.payg || { in: 0, out: 0, cached: 0 };
+  const baseRates = paygRates || model.payg || null;
+  if (!baseRates || typeof baseRates !== 'object') {
+    throw new TypeError('computeMemberSavings requires paygRates');
+  }
   const memberRates = {
     in: discountedRate(baseRates.in, discountBps),
     out: discountedRate(baseRates.out, discountBps),

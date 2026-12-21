@@ -406,12 +406,15 @@ test('member tier renderers, signed-out preview, legacy notice, and 410 handler 
   assert.equal(calc.discountLabel, '12%');
   assert.ok(calc.memberTokens > calc.paygTokens);
   assert.ok(calc.savedValueUsd > 0);
+  assert.throws(() => computeMemberSavings({ tierId: 'starter', modelId: 'gpt-6.2-astra' }), TypeError);
 });
 
 test('balance.js declares el (data-attr helper), esc, lastPlanCatalog, closed, stripeMeta, and requestedPlanId in mount scope, avoids subscribePlan in member-tier mode, and keeps legacy cancel intact', () => {
   const balanceJs = readFileSync(join(ROOT, 'console/views/balance.js'), 'utf8');
   assert.match(balanceJs, /const el = \(name\) => root\.querySelector\(`\[data-\$\{name\}\]`\);/);
   assert.match(balanceJs, /\bfunction esc\(s\) \{\s*return String\(s \?\? ''\)\.replace\(\/\[&<>\"\]\/g/);
+  assert.match(balanceJs, /\bfunction paintConfirmBar\(\)/);
+  assert.match(balanceJs, /\bfunction paintUnlimitedCard\(planData\)/);
   assert.match(balanceJs, /\blet lastPlanCatalog = null;/);
   assert.match(balanceJs, /\blet closed = false;/);
   assert.match(balanceJs, /\blet stripeMeta = getStripeCardMeta\(null\);/);
