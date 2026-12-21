@@ -567,7 +567,9 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
       : MEMBER_TIERS;
     const normalizedMemberTiers = rawMemberTiers.map((t) => ({
       ...t,
-      discountLabel: t.discountLabel || formatDiscountBpsPct(t.discountBps),
+      discountLabel: typeof t.discountLabel === 'string' && t.discountLabel
+        ? t.discountLabel
+        : formatDiscountBpsPct(t.discountBps),
     }));
     const memberStatus = {
       enabled: true,
@@ -741,17 +743,21 @@ export function renderMemberTiersProgressHtml(status, escFn = escapeBalanceHtml)
   const maxTier = status.tiers?.[status.tiers.length - 1];
   const minPctLabel = status.tiers?.[0]?.discountLabel || '5%';
   const maxPctLabel = maxTier?.discountLabel || '12%';
+  const rawPct = Number(status.progressPct);
+  const safePct = Number.isFinite(rawPct) ? Math.min(100, Math.max(0, Math.round(rawPct))) : 0;
+  const rawShortfallUsd = Number(status.nextTierShortfallUsd);
+  const safeShortfallUsd = Number.isFinite(rawShortfallUsd) && rawShortfallUsd > 0 ? rawShortfallUsd : 0;
 
   let headline = '';
   let actionHtml = '';
   if (status.isMax) {
     headline = `Top tier unlocked (${status.discountLabel} off live PAYG${status.activeUntilDate ? ` through ${status.activeUntilDate}` : ''}).`;
-  } else if (status.nextTierObj && status.nextTierShortfallUsd > 0) {
-    const needLabel = formatUsd(status.nextTierShortfallUsd);
+  } else if (status.nextTierObj && safeShortfallUsd > 0) {
+    const needLabel = formatUsd(safeShortfallUsd);
     headline = status.tierObj
       ? `${status.tierLabel} (${status.discountLabel} off${status.activeUntilDate ? ` through ${status.activeUntilDate}` : ''}). Deposit ${needLabel} more to reach ${status.nextTierLabel} (${status.nextTierObj.discountLabel} off).`
       : `Deposit ${needLabel} within ${windowDays} days to unlock ${status.nextTierLabel} (${status.nextTierObj.discountLabel} off ${status.models.length} models).`;
-    actionHtml = `<button type="button" class="btn sm" data-member-deposit-usd="${status.nextTierShortfallUsd.toFixed(2)}" data-member-deposit-tier="${escFn(status.nextTierObj.id)}">Deposit ${escFn(needLabel)} for ${escFn(status.nextTierObj.shortName)}</button>`;
+    actionHtml = `<button type="button" class="btn sm" data-member-deposit-usd="${escFn(safeShortfallUsd.toFixed(2))}" data-member-deposit-tier="${escFn(status.nextTierObj.id)}">Deposit ${escFn(needLabel)} for ${escFn(status.nextTierObj.shortName)}</button>`;
   } else {
     headline = `Deposits in the last ${windowDays} days automatically unlock ${minPctLabel} to ${maxPctLabel} off ${status.models.length} covered models.`;
   }
@@ -764,8 +770,8 @@ export function renderMemberTiersProgressHtml(status, escFn = escapeBalanceHtml)
       </div>
       ${actionHtml}
     </div>
-    <div class="member-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${status.progressPct}" aria-label="Progress to next member tier">
-      <div class="member-progress-fill" style="width:${status.progressPct}%;"></div>
+    <div class="member-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${safePct}" aria-label="Progress to next member tier">
+      <div class="member-progress-fill" style="width:${safePct}%;"></div>
     </div>
     <p class="hint member-progress-note">Every paid deposit (Card, Base USDC, or Tron USDT) whose ${escFn(windowDays)}-day total meets or exceeds a threshold restarts the ${escFn(windowDays)}-day lock. Refunds and open or lost disputes remove that deposit from tier math. Promo credits do not count.</p>
   </div>`;

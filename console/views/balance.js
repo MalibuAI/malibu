@@ -2018,6 +2018,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         // balance-renewal bar for it (its card shows status and cancel).
         const unlHasCardSub = reqTier?.id === 'unlimited'
           && parseUnlimitedSubscription(planRes.value).hasSubscription;
+        const reqMemberStatus = requestedPlanId !== 'unlimited'
+          ? parseMemberTierStatus(planRes.value, lastPlanCatalog)
+          : null;
         if (unlCardFlow || unlHasCardSub) {
           // paintUnlimitedSubscriptionCard shows the offer (terms + checkout,
           // nothing charged until clicked) or, for a card subscriber, the
@@ -2073,8 +2076,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
               sayPass(`Review and confirm ${UNLIMITED_PLAN.name} (${formatPlanPrice(u.priceUsd)} / ${u.durationDays}d subscription fee) above.`);
             }
           }
-        } else if (requestedPlanId !== 'unlimited' && parseMemberTierStatus(planRes.value, lastPlanCatalog).enabled) {
-          const memberStatus = parseMemberTierStatus(planRes.value, lastPlanCatalog);
+        } else if (reqMemberStatus?.enabled) {
+          const memberStatus = reqMemberStatus;
           const mTier = memberStatus.tiers.find((t) => t.id === requestedPlanId);
           if (mTier) {
             const depositUsd = computeMemberTierDepositUsd(mTier, memberStatus.deposits30dCredits, {

@@ -254,6 +254,36 @@ test('member tier renderers, signed-out preview, legacy notice, and 410 handler 
   assert.match(signedOutNoLabel, /Starter Plan \(5% off\)/);
   assert.equal(/\bundefined\b/.test(signedOutNoLabel), false);
 
+  // Hostile markup and non-numeric values in caller-supplied tier metadata stay inert and escaped.
+  const hostileOut = renderSignedOutHtml('starter', undefined, {
+    memberTiers: {
+      windowDays: 30,
+      tiers: [{
+        id: 'starter',
+        name: '<img src=x onerror=alert(1)>',
+        shortName: '<b>Starter</b>',
+        priceUsd: 9,
+        discountBps: '500',
+        discountLabel: '<script>alert(1)</script>',
+        badge: '<svg onload=alert(1)>',
+      }],
+      models: norm.models,
+    },
+  });
+  assert.equal(hostileOut.includes('<img'), false);
+  assert.equal(hostileOut.includes('<script>'), false);
+  assert.equal(hostileOut.includes('<svg onload'), false);
+  assert.ok(hostileOut.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+
+  const hostileProgress = renderMemberTiersProgressHtml({
+    ...status,
+    progressPct: '100%;background:url(x)',
+    nextTierShortfallUsd: NaN,
+  });
+  assert.ok(hostileProgress.includes('aria-valuenow="0"'));
+  assert.ok(hostileProgress.includes('style="width:0%;"'));
+  assert.equal(hostileProgress.includes('background:url'), false);
+
   const err410 = formatPlanSubscribeError({
     status: 410,
     code: 'plans_replaced_by_member_tiers',
