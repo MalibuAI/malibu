@@ -39,7 +39,7 @@ import {
   renderHostFitResults,
 } from '../j/host-fit-render.mjs';
 import { DEFAULT_LIVE_MODELS_URL, DEFAULT_ROUTER_STATS_URL, mergeRouterStats } from '../src/network-router.mjs';
-import { loadRateCard } from '../src/rate-card-source.mjs';
+import { loadDisplayRateCard, memberDisplayNoteText } from '../src/member-display-prices.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SNAPSHOT_PATH = join(root, 'src', 'data', 'live-snapshot.json');
@@ -47,7 +47,7 @@ const API = 'https://api.malibu.tech';
 const FEEDS = {
   routability: `${API}/v1/stats/routability`,
   overview: `${API}/v1/stats/overview`,
-  rateCard: `${API}/v1/rate-card`, // read through loadRateCard (merged view first)
+  rateCard: `${API}/v1/rate-card`, // read through loadDisplayRateCard (merged view first, member prices applied)
 };
 const ROUTER_STATS_URL = process.env.VITE_MALIBU_ROUTER_STATS_URL || DEFAULT_ROUTER_STATS_URL;
 const LIVE_MODELS_URL = process.env.VITE_MALIBU_LIVE_MODELS_URL || DEFAULT_LIVE_MODELS_URL;
@@ -81,7 +81,7 @@ export async function loadLiveData({ timeoutMs = 15000, offline = process.env.MA
     if (!offline) {
       try {
         data[key] = key === 'rateCard'
-          ? await loadRateCard((u) => fetchJson(u, timeoutMs), API)
+          ? await loadDisplayRateCard((u) => fetchJson(u, timeoutMs), API)
           : await fetchJson(url, timeoutMs);
         sources[key] = 'live';
         continue;
@@ -269,6 +269,7 @@ export function transformLiveHtml(html, data) {
   out = replaceRegion(out, 'pricing-rows', renderPricingTable(routability, rateCard, routerStats, liveModels, telemetryStripRenderer(null)));
   out = replaceRegion(out, 'model-cards', renderModelCards(routability, rateCard, routerStats, liveModels, telemetryStripRenderer(null)));
   out = replaceRegion(out, 'models-asof', escapeHtml(asOfText(routability, sources.routability)));
+  out = replaceRegion(out, 'member-price-note', escapeHtml(memberDisplayNoteText(rateCard)));
   if (out.includes('<!--live:models-') || out.includes('<!--live:agent-cost-bar-->') || out.includes('<!--live:popular-models-->')) {
     const catalog = buildPricingCatalog({ routability, rateCard, routerStats, liveModels });
     const activeCount = catalog.filter((m) => m.status !== 'off').length;

@@ -13,7 +13,8 @@ import {
   snippetModelId,
 } from './models-data.mjs';
 import { applyTelemetry, fetchModelStats, telemetryStripRenderer } from './models-stats.mjs';
-import { isFallbackRateCard, loadRateCard } from './rate-card-source.mjs';
+import { loadDisplayRateCard, memberDisplayNoteText } from './member-display-prices.mjs';
+import { isFallbackRateCard } from './rate-card-source.mjs';
 
 const ROUTABILITY_URL = '/v1/stats/routability';
 const ROUTER_STATS_URL = '/v1/stats/router.json';
@@ -206,6 +207,7 @@ function readPricedModelsFromDom() {
       inRate,
       outRate,
       cacheRate,
+      memberPrice: row.dataset.memberPrice === 'true',
       consoleRoutable: row.dataset.live === 'true' && row.dataset.modality === 'text',
     };
   }).filter(Boolean);
@@ -270,7 +272,7 @@ function renderCostEstimator() {
 
   setText('[data-est-total]', fmtCurrency(totalCost));
   const cacheStr = model.cacheRate != null ? `${fmtRate(model.cacheRate)} cached` : 'standard input rate';
-  setText('[data-est-rate-line]', `${model.name} · ${fmtRate(model.inRate)}/1M in · ${fmtRate(model.outRate)}/1M out · ${cacheStr}`);
+  setText('[data-est-rate-line]', `${model.name} · ${fmtRate(model.inRate)}/1M in · ${fmtRate(model.outRate)}/1M out · ${cacheStr}${model.memberPrice ? ' *' : ''}`);
   setText('[data-est-uncached-cost]', fmtCurrency(uncachedCost));
   setText('[data-est-cached-cost]', fmtCurrency(cachedCost));
   setText('[data-est-output-cost]', fmtCurrency(outputCost));
@@ -303,7 +305,7 @@ async function refresh() {
   const [routRes, routerRes, cardRes, liveModelsRes] = await Promise.allSettled([
     getJson(ROUTABILITY_URL),
     getJson(ROUTER_STATS_URL),
-    rateCardCache && !isFallbackRateCard(rateCardCache) ? Promise.resolve(rateCardCache) : loadRateCard(getJson),
+    rateCardCache && !isFallbackRateCard(rateCardCache) ? Promise.resolve(rateCardCache) : loadDisplayRateCard(getJson),
     getJson(LIVE_MODELS_URL),
   ]);
 
@@ -327,6 +329,7 @@ async function refresh() {
   if (document.querySelector('[data-live-pricing-rows]') || document.querySelector('[data-live-model-cards]')) {
     applyModelsDirectoryFilters();
   }
+  if (rateCardCache) setText('[data-member-price-note]', memberDisplayNoteText(rateCardCache));
   setText('[data-live-models-asof]', 'Live from the routability, router, models, and pricing feeds. Updates every minute.');
 
   // Notify playground & cost estimator

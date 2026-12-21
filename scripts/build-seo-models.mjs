@@ -17,6 +17,8 @@ import {
   escapeHtml,
   formatPlanPillHtml,
   macFitLabel,
+  memberPriceMarkHtml,
+  memberPriceNoteText,
   mediaPriceText,
   mediaSnippets,
   modelFamilyBadge,
@@ -249,7 +251,7 @@ export function buildModelFaqs(item) {
   return [
     {
       q: `How much does ${item.name} cost on Malibu?`,
-      a: `${item.name} bills ${inPrice} per 1M input tokens and ${outPrice} per 1M output tokens.${planNote}`,
+      a: `${item.name} bills ${inPrice} per 1M input tokens and ${outPrice} per 1M output tokens${item.price?.memberDiscountBps ? ' at the top member tier' : ''}.${item.price?.memberDiscountBps && item.price?.payg ? ` Pay-as-you-go is ${item.price.payg.prompt} in and ${item.price.payg.completion} out.` : ''}${planNote}`,
     },
     {
       q: `How do I call ${item.name} using the OpenAI SDK?`,
@@ -291,7 +293,7 @@ function buildDescription(item) {
   const ctxTokens = item.liveCaps?.contextLength || item.maxContextTokens || 0;
   const ctxText = ctxTokens ? `${formatContextWindow(ctxTokens)} context, ` : '';
   const priceText = item.price?.prompt && item.price?.completion
-    ? `${item.price.prompt} in / ${item.price.completion} out per 1M tokens`
+    ? `${item.price.prompt} in / ${item.price.completion} out per 1M tokens${item.price.memberDiscountBps ? ' (member price)' : ''}`
     : 'published per-token pricing';
   const kindText = item.kind === 'uncensored' ? 'Uncensored AI model' : 'AI model';
   const teeText = item.tee ? ' inside a hardware-attested TEE enclave' : '';
@@ -492,7 +494,7 @@ function renderModelBodyHtml(item, allItems) {
       </div>
       <div class="model-detail-stat">
         <div class="model-detail-stat-lbl">Output / 1M</div>
-        <div class="model-detail-stat-val">${renderPriceValue(item.price?.completion, showRef ? cmp.officialCompletion : null, 'pricing-price-out')}</div>
+        <div class="model-detail-stat-val">${renderPriceValue(item.price?.completion, showRef ? cmp.officialCompletion : null, 'pricing-price-out')}${memberPriceMarkHtml(item.price)}</div>
         <div class="model-detail-stat-sub">${showRef && cmp.officialCompletion ? `vs ${escapeHtml(cmp.officialCompletion)} ${escapeHtml(cmp.benchmarkLabel)}` : 'Generated tokens'}</div>
       </div>
       <div class="model-detail-stat">
@@ -516,6 +518,7 @@ function renderModelBodyHtml(item, allItems) {
         <div class="model-detail-stat-sub">${escapeHtml(quotaSub)}</div>
       </div>
     </section>
+    ${memberPriceNoteText(item.price) ? `<p class="pricing-member-note">${escapeHtml(memberPriceNoteText(item.price))}</p>` : ''}
 
     ${plan ? `
     <section class="model-detail-section" aria-label="Malibu Plans member rates">
@@ -786,6 +789,7 @@ export function renderModelMarkdown(item, generatedAt = new Date().toISOString()
     `- Input per 1M tokens: ${item.price?.prompt || '-'}`,
     `- Output per 1M tokens: ${item.price?.completion || '-'}`,
     `- Cached input per 1M tokens: ${item.price?.cached || '-'}`,
+    ...(memberPriceNoteText(item.price) ? [`- Note: ${memberPriceNoteText(item.price).replace(/^\* /, '')}`] : []),
     `- Context window: ${ctxTokens ? formatContextWindow(ctxTokens) : '-'}`,
     `- Max output: ${maxOutTokens ? formatContextWindow(maxOutTokens) : '-'}`,
     `- Try in Console: ${SITE}${consoleTryHref(item)}`,

@@ -14,11 +14,13 @@ import {
   mediaSnippets,
   renderPublicCapabilityBadgesHtml,
   snippets,
+  memberPriceMarkHtml,
+  memberPriceNoteText,
 } from './models-data.mjs';
 import { resolvePriceComparison } from './pricing-benchmarks.mjs';
 import { formatContextWindow, formatMediaUsd, normalizeReasoningEfforts } from '../console/catalog-helpers.mjs';
 import { candidateSlugs, checkBundle, serviceSummary, formatUtc } from './model-verify.mjs';
-import { loadRateCard } from './rate-card-source.mjs';
+import { loadDisplayRateCard } from './member-display-prices.mjs';
 
 const ROUTABILITY_URL = '/v1/stats/routability';
 const ROUTER_STATS_URL = '/v1/stats/router.json';
@@ -397,7 +399,7 @@ function renderDetail(root, item, allItems) {
       </div>
       <div class="model-detail-stat">
         <div class="model-detail-stat-lbl">Output / 1M</div>
-        <div class="model-detail-stat-val">${renderPriceValue(item.price?.completion, showRef ? cmp.officialCompletion : null, 'pricing-price-out')}</div>
+        <div class="model-detail-stat-val">${renderPriceValue(item.price?.completion, showRef ? cmp.officialCompletion : null, 'pricing-price-out')}${memberPriceMarkHtml(item.price)}</div>
         <div class="model-detail-stat-sub">${showRef && cmp.officialCompletion ? `vs ${escapeHtml(cmp.officialCompletion)} ${escapeHtml(cmp.benchmarkLabel)}` : 'Generated tokens'}</div>
       </div>
       <div class="model-detail-stat">
@@ -421,6 +423,7 @@ function renderDetail(root, item, allItems) {
         <div class="model-detail-stat-sub">${escapeHtml(quotaSub)}</div>
       </div>
     </section>
+    ${memberPriceNoteText(item.price) ? `<p class="pricing-member-note">${escapeHtml(memberPriceNoteText(item.price))}</p>` : ''}
 
     <section class="model-detail-section" aria-label="One-line API integration">
       <h2>One-line API switch</h2>
@@ -705,7 +708,7 @@ async function init() {
   const [routability, routerStats, rateCard, liveModels] = await Promise.all([
     getJson(ROUTABILITY_URL).catch(() => null),
     getJson(ROUTER_STATS_URL).catch(() => null),
-    loadRateCard(getJson).catch(() => null),
+    loadDisplayRateCard(getJson).catch(() => null),
     getJson(LIVE_MODELS_URL).catch(() => null),
   ]);
 

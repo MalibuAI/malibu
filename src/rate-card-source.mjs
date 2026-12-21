@@ -21,6 +21,13 @@ export function isFallbackRateCard(card) {
   return Boolean(card && typeof card === 'object' && fallbackCards.has(card));
 }
 
+// Marks a card derived from a fallback card (or built without all of its
+// inputs) so callers that cache cards retry on the next poll.
+export function markFallbackRateCard(card) {
+  if (card && typeof card === 'object') fallbackCards.add(card);
+  return card;
+}
+
 // loadRateCard(getJson, base) returns the merged card, else the plain card.
 // getJson(url) must resolve to parsed JSON or throw.
 export async function loadRateCard(getJson, base = '') {

@@ -219,6 +219,15 @@ function usdPerMtok(credits, usdPerMillionCredits) {
   return (n * rate) / 1_000_000;
 }
 
+// fmtMemberUsd formats a top member tier price, rounded up (never shown
+// below what the member pays): cents from $1, else 3 significant digits.
+function fmtMemberUsd(value) {
+  if (value === null || !Number.isFinite(value) || value <= 0) return fmtUsd(value);
+  if (value >= 1) return `$${(Math.ceil(value * 100 - 1e-9) / 100).toFixed(2)}`;
+  const factor = 10 ** (2 - Math.floor(Math.log10(value)));
+  return fmtUsd(Number((Math.ceil(value * factor - 1e-9) / factor).toPrecision(3)));
+}
+
 function fmtUsd(value) {
   if (value === null) return null;
   if (value >= 0.01) {
@@ -652,16 +661,19 @@ export function listPrice(rateCard, slug) {
   }
   if (!row) return null;
   const scale = rateCard?.usd_per_million_credits;
+  const memberBps = Number(row.member_discount_bps);
+  const isMemberPrice = Number.isInteger(memberBps) && memberBps > 0;
+  const fmtPrice = isMemberPrice ? fmtMemberUsd : fmtUsd;
   const promptNum = usdPerMtok(row.prompt_rate_per_mtok, scale);
   const completionNum = usdPerMtok(row.completion_rate_per_mtok, scale);
-  const prompt = fmtUsd(promptNum);
-  const completion = fmtUsd(completionNum);
+  const prompt = fmtPrice(promptNum);
+  const completion = fmtPrice(completionNum);
   if (!prompt || !completion) return null;
 
   const out = { prompt, completion };
   if (row.prompt_cache_hit_rate_per_mtok != null) {
     const cachedNum = usdPerMtok(row.prompt_cache_hit_rate_per_mtok, scale);
-    const cached = fmtUsd(cachedNum);
+    const cached = fmtPrice(cachedNum);
     if (cached) out.cached = cached;
   }
 
@@ -696,7 +708,49 @@ export function listPrice(rateCard, slug) {
   if (Number.isFinite(discountPct) && discountPct > 0) {
     out.discountPct = Math.round(discountPct);
   }
+
+  // Top member tier price (src/member-display-prices.mjs): keep the
+  // pay-as-you-go rates for the hover text.
+  if (isMemberPrice) {
+    out.memberDiscountBps = memberBps;
+    const tier = String(rateCard?.member_display?.tier || '').trim();
+    if (tier) out.memberTier = tier;
+    const paygPrompt = fmtUsd(usdPerMtok(row.payg_prompt_rate_per_mtok, scale));
+    const paygCompletion = fmtUsd(usdPerMtok(row.payg_completion_rate_per_mtok, scale));
+    if (paygPrompt && paygCompletion) {
+      out.payg = { prompt: paygPrompt, completion: paygCompletion };
+      const paygCached = row.payg_prompt_cache_hit_rate_per_mtok != null
+        ? fmtUsd(usdPerMtok(row.payg_prompt_cache_hit_rate_per_mtok, scale))
+        : null;
+      if (paygCached) out.payg.cached = paygCached;
+    }
+  }
   return out;
+}
+
+// memberPriceNoteText is the one-line note under a single model's prices
+// (model pages), or '' for a pay-as-you-go price.
+export function memberPriceNoteText(price) {
+  const bps = price?.memberDiscountBps;
+  if (!Number.isInteger(bps) || bps <= 0) return '';
+  const tier = price.memberTier ? `${price.memberTier.charAt(0).toUpperCase()}${price.memberTier.slice(1)}` : 'Top tier';
+  const payg = price.payg
+    ? ` Pay-as-you-go: ${price.payg.prompt} in · ${price.payg.completion} out${price.payg.cached ? ` · ${price.payg.cached} cached` : ''} / 1M.`
+    : '';
+  return `* ${tier} member price: ${Number((bps / 100).toFixed(2))}% off pay-as-you-go.${payg}`;
+}
+
+// memberPriceMarkHtml is the small "*" after a price shown at the top member
+// tier; the note under the list explains it. Empty for any other price.
+export function memberPriceMarkHtml(price) {
+  const bps = price?.memberDiscountBps;
+  if (!Number.isInteger(bps) || bps <= 0) return '';
+  const pct = `${Number((bps / 100).toFixed(2))}%`;
+  const payg = price.payg
+    ? ` Pay-as-you-go: ${price.payg.prompt} in · ${price.payg.completion} out / 1M.`
+    : '';
+  const title = `Top member tier price, ${pct} off.${payg}`;
+  return `<span class="pricing-member-mark" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">*</span>`;
 }
 
 function num(value) {
@@ -1471,7 +1525,9 @@ function renderPricingRow(item, opts = {}) {
   const cmp = priceComparison || resolvePriceComparison(item.id, item.price, canonicalCatalogId);
   const showRef = cmp.discountPct > 0;
   const inputCell = formatPriceCell(item.price?.prompt, showRef ? cmp.officialPrompt : null);
-  const outputCell = formatPriceCell(item.price?.completion, showRef ? cmp.officialCompletion : null, 'pricing-price-out');
+  const outputPriceHtml = formatPriceCell(item.price?.completion, showRef ? cmp.officialCompletion : null, 'pricing-price-out');
+  const outputMark = memberPriceMarkHtml(item.price);
+  const outputCell = outputMark ? `<span class="pricing-member-priced">${outputPriceHtml}${outputMark}</span>` : outputPriceHtml;
   const cachedCell = formatPriceCell(item.price?.cached, showRef ? item.price?.originalCached : null);
   const discountCell = renderDiscountBadgeHtml(cmp, { greenBadgeOnly, fallbackLabel: fallbackDiscountLabel });
 
@@ -1514,6 +1570,7 @@ function renderPricingRow(item, opts = {}) {
     + ` data-price-in-num="${Number.isFinite(inNum) ? inNum : ''}"`
     + ` data-price-out-num="${Number.isFinite(outNum) ? outNum : ''}"`
     + ` data-price-cache-num="${Number.isFinite(cacheNum) ? cacheNum : ''}"`
+    + (item.price?.memberDiscountBps ? ' data-member-price="true"' : '')
     + ` data-discount="${cmp.discountPct || 0}"`
     + ` data-vol="${item.tokens24h || 0}"`
     + ` data-search="${escapeHtml(searchBlob)}">`
@@ -1626,6 +1683,7 @@ export function renderModelCards(routability, rateCard, routerStats = null, live
       ? `${showRef && cmp.officialPrompt && cmp.officialCompletion ? `<s class="pricing-price-orig">${escapeHtml(cmp.officialPrompt)} / ${escapeHtml(cmp.officialCompletion)}</s> ` : ''}`
         + `<span class="pricing-price-sale">${escapeHtml(item.price.prompt)} in · ${escapeHtml(item.price.completion)} out / 1M</span>`
         + (item.price?.cached ? ` · ${escapeHtml(item.price.cached)} cached` : '')
+        + memberPriceMarkHtml(item.price)
         + (cmp.discountPct > 0 ? ` <span class="pricing-discount-pill">-${cmp.discountPct}% vs ${escapeHtml(cmp.benchmarkLabel)}</span>` : '')
         + (cmp.planBest && cmp.planDiscountPct > 0 ? ` ${formatPlanPillHtml(cmp)}` : '')
       : escapeHtml(listPriceText(item.price, item));
@@ -1662,7 +1720,7 @@ export function renderModelCards(routability, rateCard, routerStats = null, live
         ? `<dt>Live slots</dt><dd>${escapeHtml(`${item.slotsFree ?? 0}/${item.slotsTotal} free`)}${ctx ? ` · ${escapeHtml(formatContextWindow(ctx))} ctx` : ''}</dd>`
         : '')
       + (typeof telemetryStrip === 'function' ? `<dt>24h speed</dt><dd>${telemetryStrip(item, 'model-card-telemetry')}</dd>` : '')
-      + `<dt>List price</dt><dd>${cardPriceHtml}</dd>`
+      + `<dt>${item.price?.memberDiscountBps ? 'Price' : 'List price'}</dt><dd>${cardPriceHtml}</dd>`
       + `<dt>Quota tier</dt><dd class="model-free">${escapeHtml(item.source === 'apple_silicon' ? '1M/day on Community pool (GitHub, wallet, email key, or $1+ deposit)' : 'Pay-as-you-go API rate')}</dd>`
       + `<dt>Capabilities</dt><dd>${renderPublicCapabilityBadgesHtml(item, { detailed: true })}</dd>`
       + '</dl>'
@@ -1736,6 +1794,7 @@ export function buildEstimatorModels(catalog = []) {
       inRate,
       outRate,
       cacheRate,
+      memberPrice: Number.isInteger(it.price.memberDiscountBps) && it.price.memberDiscountBps > 0,
       consoleRoutable: it.status === 'live' && it.modality === 'text',
     };
   }).filter(Boolean);
