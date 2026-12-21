@@ -331,13 +331,11 @@ async function refresh() {
     applyModelsDirectoryFilters();
   }
   // The note explains the "*": show it only next to a list that has one.
-  if (rateCardCache) {
-    const note = memberDisplayNoteText(rateCardCache);
-    document.querySelectorAll('[data-member-price-note]').forEach((el) => {
-      const scope = el.closest('section') || el.parentElement;
-      el.textContent = note && scope?.querySelector('.pricing-member-mark') ? note : '';
-    });
-  }
+  const note = rateCardCache ? memberDisplayNoteText(rateCardCache) : '';
+  document.querySelectorAll('[data-member-price-note]').forEach((el) => {
+    const scope = el.closest('section') || el.parentElement;
+    el.textContent = note && scope?.querySelector('.pricing-member-mark') ? note : '';
+  });
   setText('[data-live-models-asof]', 'Live from the routability, router, models, and pricing feeds. Updates every minute.');
 
   // Notify playground & cost estimator

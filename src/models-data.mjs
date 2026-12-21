@@ -232,7 +232,19 @@ function fmtMemberUsd(value, paygValue = null) {
     const factor = 10 ** (2 - Math.floor(Math.log10(value)));
     shown = Number((Math.ceil(value * factor - 1e-9) / factor).toPrecision(3));
   }
-  if (Number.isFinite(paygValue) && paygValue > 0 && shown >= paygValue) return fmtUsd(paygValue);
+  if (Number.isFinite(paygValue) && paygValue > 0 && shown >= paygValue) {
+    // Cap at the pay-as-you-go display, unless that display rounds below the
+    // member charge (possible only with a tiny discount).
+    const cap = fmtUsd(paygValue);
+    if (Number(cap.slice(1)) >= value) return cap;
+    // Otherwise add digits, rounding up, until the price fits between the
+    // member charge and the pay-as-you-go price.
+    for (let digits = 4; digits <= 8; digits += 1) {
+      const step = 10 ** (digits - 1 - Math.floor(Math.log10(value)));
+      const finer = Math.ceil(value * step - 1e-9) / step;
+      if (finer <= paygValue) return `$${Number(finer.toPrecision(digits))}`;
+    }
+  }
   if (shown >= 10) return `$${shown.toFixed(2)}`;
   if (shown >= 1) return `$${Number.isInteger(Math.round(shown * 1000) / 10) ? shown.toFixed(2) : shown.toFixed(3)}`;
   return fmtUsd(shown);
@@ -781,8 +793,9 @@ export function relatedMemberNoteHtml(items = []) {
   return price ? `<p class="pricing-member-note">${escapeHtml(memberPriceNoteText(price, { withPayg: false }))}</p>` : '';
 }
 
-// memberPriceMarkHtml is the small "*" after a price shown at the top member
-// tier; the note under the list explains it. Empty for any other price.
+// memberPriceMarkHtml is the small "*" on a model whose prices (input,
+// output and cached) are shown at the top member tier; the note under the
+// list explains it. Empty for any other price.
 export function memberPriceMarkHtml(price) {
   const bps = price?.memberDiscountBps;
   if (!Number.isInteger(bps) || bps <= 0) return '';
@@ -790,7 +803,7 @@ export function memberPriceMarkHtml(price) {
   const payg = price.payg
     ? ` Pay-as-you-go: ${price.payg.prompt} in · ${price.payg.completion} out / 1M.`
     : '';
-  const title = `Top member tier price, ${pct} off.${payg}`;
+  const title = `Top member tier prices, ${pct} off.${payg}`;
   return `<span class="pricing-member-mark" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">*</span>`;
 }
 
@@ -1566,9 +1579,7 @@ function renderPricingRow(item, opts = {}) {
   const cmp = priceComparison || resolvePriceComparison(item.id, item.price, canonicalCatalogId);
   const showRef = cmp.discountPct > 0;
   const inputCell = formatPriceCell(item.price?.prompt, showRef ? cmp.officialPrompt : null);
-  const outputPriceHtml = formatPriceCell(item.price?.completion, showRef ? cmp.officialCompletion : null, 'pricing-price-out');
-  const outputMark = memberPriceMarkHtml(item.price);
-  const outputCell = outputMark ? `<span class="pricing-member-priced">${outputPriceHtml}${outputMark}</span>` : outputPriceHtml;
+  const outputCell = formatPriceCell(item.price?.completion, showRef ? cmp.officialCompletion : null, 'pricing-price-out');
   const cachedCell = formatPriceCell(item.price?.cached, showRef ? item.price?.originalCached : null);
   const discountCell = renderDiscountBadgeHtml(cmp, { greenBadgeOnly, fallbackLabel: fallbackDiscountLabel });
 
@@ -1626,6 +1637,8 @@ function renderPricingRow(item, opts = {}) {
     + `<div class="pricing-model-stack">`
     + `<div class="pricing-model-top">`
     + `<a class="pricing-row-link" href="${escapeHtml(pageHref)}">${escapeHtml(item.name)}</a>`
+    // One "*" by the name marks every price in the row (input, output, cached).
+    + memberPriceMarkHtml(item.price)
     + `${liveDot}${shield}`
     + `</div>`
     + `<button type="button" class="pricing-id-copy" data-copy-id="${escapeHtml(item.id)}" aria-label="Copy model ID ${escapeHtml(item.id)}" title="Click to copy model ID">`

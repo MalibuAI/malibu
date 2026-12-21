@@ -117,7 +117,7 @@ test('the member list and tier discounts drive the prices with no code change', 
   assert.match(memberDisplayNoteText(deeper), /15% off pay-as-you-go/);
 });
 
-test('member model ids match case-insensitively and by canonical id', () => {
+test('member model ids match case-insensitively and ignore surrounding spaces', () => {
   const out = applyTopTierDisplayPrices(card(), catalog([' DeepSeek/DeepSeek-V4.1-Flash-1214 ']));
   assert.equal(out.rows[FLASH].member_discount_bps, 1200);
 });
@@ -305,8 +305,12 @@ test('a tiny discount never shows the member price above pay-as-you-go', () => {
   const rows = { [FLASH]: { prompt_rate_per_mtok: 100014, completion_rate_per_mtok: 100014 } };
   for (const bps of [1, 10, 30]) {
     const tiers = [{ tier: 'max', min_deposit_credits: 149_000_000, discount_bps: bps }];
-    const p = listPrice(applyTopTierDisplayPrices({ usd_per_million_credits: 1, rows }, catalog([FLASH], tiers)), FLASH);
-    assert.ok(Number(p.prompt.slice(1)) <= Number(p.payg.prompt.slice(1)), `${bps} bps: ${p.prompt} vs ${p.payg.prompt}`);
+    const shown = applyTopTierDisplayPrices({ usd_per_million_credits: 1, rows }, catalog([FLASH], tiers));
+    const p = listPrice(shown, FLASH);
+    const value = Number(p.prompt.slice(1));
+    // Between the member charge and the pay-as-you-go price, both exact.
+    assert.ok(value <= 100014 / 1_000_000, `${bps} bps: ${p.prompt} above pay-as-you-go`);
+    assert.ok(value >= shown.rows[FLASH].prompt_rate_per_mtok / 1_000_000, `${bps} bps: ${p.prompt} below the charge`);
   }
   // $1 to $10 shows 3 decimals, rounded up ($3.6872 charged); $10+ shows cents.
   const mid = { [FLASH]: { prompt_rate_per_mtok: 4_190_000, completion_rate_per_mtok: 20_950_000 } };
@@ -369,4 +373,43 @@ test('model pages: related tables carry their own note; SEO text stays pay-as-yo
   assert.match(md, /- Top member tier price per 1M tokens: \$0\.0872 in · \$0\.348 out/);
   const llms = renderLlmsFullTxt([member], '2026-12-21T00:00:00Z');
   assert.match(llms, /\| \$0\.099 \| \$0\.395 \|/);
+});
+
+test('homepage rows for live member models carry the mark by the model name, and the note follows', () => {
+  const routability = { models: [
+    { model_id: FLASH, state: 'live', routable_provider_count: 2, serving_capable_provider_count: 2 },
+    { model_id: 'anthropic/claude-opus-5.5', state: 'live', routable_provider_count: 1, serving_capable_provider_count: 1 },
+  ] };
+  const display = applyTopTierDisplayPrices(card(), catalog([FLASH]));
+  const rows = renderHomeModelRows(routability, display).split('<tr ').slice(1);
+  const member = rows.filter((r) => r.includes('data-member-price="true"'));
+  assert.equal(member.length, 1);
+  // The mark sits right after the model name, so it covers input, output and cached.
+  assert.match(member[0], /<\/a><span class="pricing-member-mark" title="Top member tier prices, 12% off\. Pay-as-you-go: \$0\.099 in · \$0\.395 out \/ 1M\."/);
+  for (const r of rows.filter((x) => !x.includes('data-member-price="true"'))) assert.doesNotMatch(r, /pricing-member-mark/);
+
+  const html = '<tbody data-live-home-models><!--live:home-models--><!--/live:home-models--></tbody><p class="pricing-member-note" data-member-price-note><!--live:member-price-note--><!--/live:member-price-note--></p>';
+  const out = transformLiveHtml(html, { routability, rateCard: card(), plansCatalog: catalog([FLASH]), overview: null });
+  assert.match(out, /pricing-member-mark/);
+  assert.match(out, /<!--live:member-price-note-->\* Max member price: 12% off pay-as-you-go with \$149\+ deposited in the last 30 days\.<!--\/live:member-price-note-->/);
+});
+
+test('model pages mark all three price stats for a member model', () => {
+  const src = readFileSync(new URL('../src/model-detail.mjs', import.meta.url), 'utf8');
+  const seo = readFileSync(new URL('../scripts/build-seo-models.mjs', import.meta.url), 'utf8');
+  for (const text of [src, seo]) {
+    assert.match(text, /officialPrompt : null\)\}\$\{memberPriceMarkHtml\(item\.price\)\}/);
+    assert.match(text, /'pricing-price-out'\)\}\$\{memberPriceMarkHtml\(item\.price\)\}/);
+    assert.match(text, /originalCached : null\)\}\$\{item\.price\?\.cached \? memberPriceMarkHtml\(item\.price\) : ''\}/);
+    assert.match(text, /\$\{escapeHtml\(r\.name\)\}<\/a>\$\{memberPriceMarkHtml\(r\.price\)\}/);
+  }
+});
+
+test('with a tiny discount the cap never shows below the member charge', () => {
+  const tiers = [{ tier: 'max', min_deposit_credits: 149_000_000, discount_bps: 1 }];
+  const rows = { [FLASH]: { prompt_rate_per_mtok: 10003, completion_rate_per_mtok: 1002 } };
+  const card1 = applyTopTierDisplayPrices({ usd_per_million_credits: 1, rows }, catalog([FLASH], tiers));
+  const p = listPrice(card1, FLASH);
+  assert.ok(Number(p.prompt.slice(1)) >= card1.rows[FLASH].prompt_rate_per_mtok / 1_000_000, p.prompt);
+  assert.ok(Number(p.completion.slice(1)) >= card1.rows[FLASH].completion_rate_per_mtok / 1_000_000, p.completion);
 });

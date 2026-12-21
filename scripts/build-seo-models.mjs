@@ -499,7 +499,7 @@ function renderModelBodyHtml(item, allItems) {
     <section class="model-detail-stats" aria-label="Token pricing and specifications">
       <div class="model-detail-stat">
         <div class="model-detail-stat-lbl">Input / 1M</div>
-        <div class="model-detail-stat-val">${renderPriceValue(item.price?.prompt, showRef ? cmp.officialPrompt : null)}</div>
+        <div class="model-detail-stat-val">${renderPriceValue(item.price?.prompt, showRef ? cmp.officialPrompt : null)}${memberPriceMarkHtml(item.price)}</div>
         <div class="model-detail-stat-sub">${showRef && cmp.officialPrompt ? `vs ${escapeHtml(cmp.officialPrompt)} ${escapeHtml(cmp.benchmarkLabel)}` : 'Standard prompt tokens'}</div>
       </div>
       <div class="model-detail-stat">
@@ -509,7 +509,7 @@ function renderModelBodyHtml(item, allItems) {
       </div>
       <div class="model-detail-stat">
         <div class="model-detail-stat-lbl">Cached Input / 1M</div>
-        <div class="model-detail-stat-val">${renderPriceValue(item.price?.cached, showRef ? item.price?.originalCached : null)}</div>
+        <div class="model-detail-stat-val">${renderPriceValue(item.price?.cached, showRef ? item.price?.originalCached : null)}${item.price?.cached ? memberPriceMarkHtml(item.price) : ''}</div>
         <div class="model-detail-stat-sub">Sticky conversation cache</div>
       </div>
       <div class="model-detail-stat">
@@ -616,13 +616,13 @@ function renderModelBodyHtml(item, allItems) {
                   <div class="pricing-model-cell-flex">
                     <span class="pricing-monogram" data-family="${escapeHtml(rBadge.family)}" aria-hidden="true">${escapeHtml(rBadge.letter)}</span>
                     <div class="pricing-model-stack">
-                      <a class="pricing-row-link" href="${escapeHtml(rHref)}">${escapeHtml(r.name)}</a>
+                      <a class="pricing-row-link" href="${escapeHtml(rHref)}">${escapeHtml(r.name)}</a>${memberPriceMarkHtml(r.price)}
                       <code class="pricing-id-code" style="font-size:11.5px;color:rgba(250,251,255,0.52);">${escapeHtml(r.id)}</code>
                     </div>
                   </div>
                 </td>
                 <td class="pricing-cell-num">${escapeHtml(r.price?.prompt || '-')}</td>
-                <td class="pricing-cell-num"><span class="pricing-member-priced"><span class="pricing-price-out">${escapeHtml(r.price?.completion || '-')}</span>${memberPriceMarkHtml(r.price)}</span></td>
+                <td class="pricing-cell-num"><span class="pricing-price-out">${escapeHtml(r.price?.completion || '-')}</span></td>
                 <td class="pricing-cell-meta">${escapeHtml(rPool)}</td>
                 <td class="pricing-cell-action"><a class="pricing-row-chevron" href="${escapeHtml(rHref)}" aria-label="View ${escapeHtml(r.name)}">›</a></td>
               </tr>`;
