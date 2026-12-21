@@ -15,7 +15,7 @@ None of these endpoints need an API key. All are served from `https://api.malibu
 | `GET /v1/stats/models` | Per-model speed, uptime, and prompt-cache hit rate over the last 24 hours |
 | `GET /v1/stats/providers` | The `providers` section of the routability snapshot |
 | `GET /v1/status` | Buyer-facing up/degraded status with per-model slot availability |
-| `GET /v1/rate-card` | The signed per-model rate card (`/v1/rate-card.sig` for the signature) |
+| `GET /v1/rate-card` | The signed per-model rate card for pool rows (`/v1/rate-card.sig` for the signature); `?include_routed=1` adds router, frontier and TEE rows |
 
 `GET /v1/network-stats` is a compatibility alias for the overview body. Prefer `/v1/stats/overview`.
 
@@ -164,7 +164,7 @@ Returns `status` (for example `up`), a `degraded` flag, coordinator health, pool
 GET https://api.malibu.tech/v1/rate-card
 ```
 
-See [Models → Rate card](/api/models#rate-card), [Pricing comparison](/guides/pricing-comparison), and [Model catalog](/operations/model-catalog).
+The plain path returns only the signed pool rows; add `?include_routed=1` for router, frontier and TEE rows. See [Models → Rate card](/api/models#rate-card), [Pricing comparison](/guides/pricing-comparison), and [Model catalog](/operations/model-catalog).
 
 ## Models you can call (authenticated)
 

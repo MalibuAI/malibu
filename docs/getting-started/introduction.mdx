@@ -31,7 +31,7 @@ Client / SDK / Agent     │
                               (routing · ledger · signed receipts)
 ```
 
-Buyers call `https://api.malibu.tech/v1/*` using standard OpenAI (`/v1/chat/completions`, `/v1/responses`) or Anthropic (`/v1/messages`) wire formats. Public router catalog: `GET https://api.malibu.tech/v1/stats/router.json`. Rate card: `GET https://api.malibu.tech/v1/rate-card`. Apple Silicon pool snapshot: `GET https://api.malibu.tech/v1/stats/overview`.
+Buyers call `https://api.malibu.tech/v1/*` using standard OpenAI (`/v1/chat/completions`, `/v1/responses`) or Anthropic (`/v1/messages`) wire formats. Public router catalog: `GET https://api.malibu.tech/v1/stats/router.json`. Rate card: `GET https://api.malibu.tech/v1/rate-card?include_routed=1` (all priced models; the plain path lists only the signed pool rows). Apple Silicon pool snapshot: `GET https://api.malibu.tech/v1/stats/overview`.
 
 ## Two-tier privacy model
 

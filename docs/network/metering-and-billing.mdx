@@ -48,7 +48,7 @@ The `default` row today:
 | Prompt, cache hit | 3,375                 | $0.003375         |
 | Completion        | 27,000                | $0.027            |
 
-Per-model rows override the default. Every row today has provider share **90%** (`9000` bps) and multiplier **1.0** (`1000000` ppm). Current rows: [`GET https://api.malibu.tech/v1/rate-card`](https://api.malibu.tech/v1/rate-card).
+Per-model rows override the default. Every row today has provider share **90%** (`9000` bps) and multiplier **1.0** (`1000000` ppm). Current rows: [`GET https://api.malibu.tech/v1/rate-card?include_routed=1`](https://api.malibu.tech/v1/rate-card?include_routed=1) (the plain path lists only the signed pool rows).
 
 ## Faults
 
@@ -121,7 +121,7 @@ Malibu offers two separate billing modes on the same API key:
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET https://api.malibu.tech/v1/rate-card` | Live per-model rate card (public) |
+| `GET https://api.malibu.tech/v1/rate-card` | Live per-model rate card (public): signed pool rows; add `?include_routed=1` for router, frontier and TEE rows |
 | `GET https://api.malibu.tech/v1/plans/catalog` | Live Malibu Plans catalog, member tiers (`member_tiers` when enabled), and Unlimited Plan availability (public) |
 | `GET https://api.malibu.tech/v1/plans/me` | Account member tier status (`member` when enabled), legacy plan state, Unlimited Plan status, and fair-use usage (bearer API key) |
 | `POST https://api.malibu.tech/v1/plans/subscribe` | Activate or manually renew the Unlimited Plan; returns `410 plans_replaced_by_member_tiers` for `starter`, `builder`, `pro`, `max` when member tiers are enabled (bearer API key) |
