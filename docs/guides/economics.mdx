@@ -4,7 +4,7 @@ description: What is live today (a 90/10 credit split on the public rate card, B
 icon: banknote
 ---
 
-> This page separates **what runs today** from **what the token launch is planned to change**. **Last reviewed:** 14 December 2026.
+> This page separates **what runs today** from **what the token launch is planned to change**. **Last reviewed:** 21 December 2026.
 
 Keep the two regimes in separate sentences. Do not mix them.
 
@@ -13,7 +13,7 @@ Keep the two regimes in separate sentences. Do not mix them.
 | **Marketplace credits** | **Live** | **90%** of gross credits on Apple Silicon routes (10% operator) | 1M free tokens/day on eligible standard models, then Base USDC balance or x402 pay-per-request | Base USDC deposits, withdrawals, and affiliate payouts are live; weekly provider settlement windows |
 | **Token flywheel (BME)** | **Planned** | **70%** of buyer USDC | $MALIBU + USDC (design) | 12% reserves / 18% buy-and-burn |
 
-Live numbers come from `GET https://api.malibu.tech/v1/rate-card`, which shows `provider_share_bps: 9000` on every row. For the formula, see [Payments & payouts](/guides/payments#what-a-provider-earns-per-request) and [Metering & billing](/network/metering-and-billing).
+Live numbers come from `GET https://api.malibu.tech/v1/rate-card?include_routed=1`, which shows `provider_share_bps: 9000` on every row. For the formula, see [Payments & payouts](/guides/payments#what-a-provider-earns-per-request) and [Metering & billing](/network/metering-and-billing).
 
 ## Live marketplace
 
@@ -64,7 +64,7 @@ Excerpt from `GET https://api.malibu.tech/v1/rate-card?include_routed=1` (`gener
 | `qwen3-coder-30b-a3b-instruct` | $0.1175 | $0.029375 | $0.235 |
 | `z-ai/glm-4.5-air` | $0.112 | $0.028 | $0.688 |
 
-The TEE row has no vendor prefix: `deepseek-v4.1-flash-1214-uncensored-tee` is its exact rate-card key and model id (since 2026-12-18; it replaced `deepseek/deepseek-v4.1-flash-uncensored-tee`).
+The TEE row has no vendor prefix: `deepseek-v4.1-flash-1214-uncensored-tee` is its exact rate-card key and model id (since 2026-12-18; use it instead of the older `deepseek/deepseek-v4.1-flash-uncensored-tee` key, which the card still prices separately).
 
 Router-backed models in `GET /v1/stats/router.json` stay routable independently of the Apple Silicon pool; MLX-only models depend on which Macs are online. See `/v1/models` (authenticated), the [Model catalog](/operations/model-catalog), and [Network status](/status). The **cached prompt** rate applies only to prefix-cache hits on a sticky follow-up turn; every other prompt token bills at the full prompt rate. See [Sticky conversations](/guides/sticky-conversations).
 

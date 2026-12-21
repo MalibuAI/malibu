@@ -9,13 +9,13 @@ icon: scale
 Savings depend on the model and route. Malibu is not uniformly cheaper on every row. This page shows live flagship PAYG router rates alongside a comparison of open-weight rows from the Malibu rate card against public commercial aggregator list prices.
 
 <Note>
-  Eligible standard models run against a **1,000,000 free tokens/day** quota first. After that, and on uncensored, TEE, and frontier models, PAYG requests bill at `GET /v1/rate-card` rates (matching `catalog/static/rate-card.json` in `MalibuAI/malibu-core`) via prepaid credits or x402 (`https://x402.malibu.tech`). Discounted Malibu Plans tier rates are published separately at [malibu.tech/plans](https://malibu.tech/plans) and returned by `GET https://api.malibu.tech/v1/plans` (`wholesale_rates` per tier). See [Payments & payouts](/guides/payments).
+  Eligible standard models run against a **1,000,000 free tokens/day** quota first. After that, and on uncensored, TEE, and frontier models, PAYG requests bill at `GET /v1/rate-card?include_routed=1` rates (the plain path and `catalog/static/rate-card.json` in `MalibuAI/malibu-core` hold only the signed pool rows) via prepaid credits or x402 (`https://x402.malibu.tech`). Discounted Malibu Plans tier rates are published separately at [malibu.tech/plans](https://malibu.tech/plans) and returned by `GET https://api.malibu.tech/v1/plans` (`wholesale_rates` per tier). See [Payments & payouts](/guides/payments).
 </Note>
 
 ## Live Malibu pricing
 
 ```
-GET https://api.malibu.tech/v1/rate-card
+GET https://api.malibu.tech/v1/rate-card?include_routed=1
 ```
 
 Rates are credits per million tokens, and `usd_per_million_credits` converts them to USD (`1.0`, so 1,000,000 credits = $1.00). For the full formula, see [Metering & billing](/network/metering-and-billing). For all 67 priced models, see [Model catalog](/operations/model-catalog) or [malibu.tech/models](https://malibu.tech/models).
@@ -78,14 +78,14 @@ The blend columns price **1M prompt + 0.5M completion** tokens.
 
 ## How to rerun the comparison
 
-1. Download `https://api.malibu.tech/v1/rate-card` and record `generated_at` and `version`.
+1. Download `https://api.malibu.tech/v1/rate-card?include_routed=1` and record `generated_at` and `version`.
 2. Download a public commercial aggregator's list prices and record the date.
 3. Convert Malibu credits: `usd_per_mtok = credits_per_mtok / 1e6 * usd_per_million_credits`.
 4. Compare the same token mix. If your agent replays context with a [sticky conversation tag](/guides/sticky-conversations), include `prompt_cache_hit_rate_per_mtok`.
 
 ## Default row (no model match)
 
-A request for a model with no matching rate-card row bills at the `default` row: **$0.0135 / $0.027** per 1M prompt/completion tokens (`$0.003375` cached prompt). Every cataloged model still carries its own explicit row on `/v1/rate-card`.
+A request for a model with no matching rate-card row bills at the `default` row: **$0.0135 / $0.027** per 1M prompt/completion tokens (`$0.003375` cached prompt). Every cataloged model still carries its own explicit row on `/v1/rate-card?include_routed=1`.
 
 ## Trade-offs to check alongside price
 

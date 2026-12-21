@@ -14,7 +14,7 @@ Malibu keeps six lists, each with its own job:
 | **Live model directory** | `GET https://api.malibu.tech/v1/models` (public, no auth required) | Live active models across NVIDIA TEE, Malibu Router, and Apple Silicon with capabilities, limits, and onboarding metadata |
 | **Routed & TEE catalog** | `GET https://api.malibu.tech/v1/stats/router.json` (public) | Unified uncensored + stock router models running on NVIDIA TEE confidential compute and Apple Silicon, with 24h volume |
 | **Warm Macs now** | `GET https://api.malibu.tech/v1/stats/routability` (public) | Models with at least one routable Apple Silicon Mac right now |
-| **Priced** | `GET https://api.malibu.tech/v1/rate-card` (public) | Billing rows. A row can be priced even when no Mac is serving it |
+| **Priced** | `GET https://api.malibu.tech/v1/rate-card?include_routed=1` (public; the plain path omits routed rows) | Billing rows. A row can be priced even when no Mac is serving it |
 | **Signed Mac catalog** | Signed catalog feed (fetched by providers, with a copy compiled into each release) | Exact MLX model artifacts (by SHA-256) that a Mac provider may serve for paid traffic, with RAM floors and benchmark gates |
 
 See the combined catalog in the browser at [malibu.tech/models](https://malibu.tech/models) (including NVIDIA TEE confidential routes and Apple Silicon MLX weights). Check `GET https://api.malibu.tech/v1/models`, `GET https://api.malibu.tech/v1/stats/router.json`, or `GET https://api.malibu.tech/v1/status` before depending on a specific ID in production.
@@ -74,13 +74,13 @@ Generated from `MalibuAI/malibu-core` (`catalog/dist/verified-models.json`). Lis
 
 The live rate card (`GET /v1/rate-card?include_routed=1`, `generated_at` **2026-12-20T03:06:22Z**, version `899c81dd906a`) lists **67 priced models** plus a `default` fallback row (`$0.0135` prompt / `$0.003375` cached prompt / `$0.027` completion per 1M tokens). Every row uses `usd_per_million_credits = 1.0` (1,000,000 credits = $1.00) and `provider_share_bps: 9000` (**90%** provider share on Apple Silicon routes).
 
-This table is a point-in-time snapshot of standard PAYG rates matching `catalog/static/rate-card.json` in `MalibuAI/malibu-core`. For live PAYG rates always read `GET https://api.malibu.tech/v1/rate-card` or [malibu.tech/models](https://malibu.tech/models/); for discounted Malibu Plans tier rates see [malibu.tech/plans](https://malibu.tech/plans/) or `GET https://api.malibu.tech/v1/plans` (`wholesale_rates` per tier).
+These tables are a point-in-time snapshot of that card. They list every priced model except the Dolphin build noted below and the older key `deepseek/deepseek-v4.1-flash-uncensored-tee` (still priced at `$0.45 / $1.79`; use `deepseek-v4.1-flash-1214-uncensored-tee`). The plain `GET /v1/rate-card` and `catalog/static/rate-card.json` in `MalibuAI/malibu-core` hold only the signed pool rows, so router, frontier and TEE rows need `?include_routed=1`. For live PAYG rates always read `GET https://api.malibu.tech/v1/rate-card?include_routed=1` or [malibu.tech/models](https://malibu.tech/models/); for discounted Malibu Plans tier rates see [malibu.tech/plans](https://malibu.tech/plans/) or `GET https://api.malibu.tech/v1/plans` (`wholesale_rates` per tier).
 
 Send the canonical model ID as `model`, for example `deepseek-v4.1-flash-uncensored` or `glm-5.3-flash-uncensored` (legacy rate-card aliases are also accepted).
 
 ### Uncensored & TEE router models
 
-Abliterated and uncensored builds under dedicated IDs, routed across NVIDIA TEE confidential compute and Apple Silicon providers. (One additional uncensored Dolphin Mistral 24B build priced at `$0.16 / $0.72` is listed directly in `GET /v1/rate-card`.)
+Abliterated and uncensored builds under dedicated IDs, routed across NVIDIA TEE confidential compute and Apple Silicon providers. (One additional uncensored Dolphin Mistral 24B build priced at `$0.16 / $0.72` is listed directly in `GET /v1/rate-card?include_routed=1`.)
 
 | Request / rate-card ID | USD / 1M prompt | USD / 1M cached prompt | USD / 1M completion |
 | --- | --- | --- | --- |
@@ -102,16 +102,28 @@ Stock commercial and flagship router models available through the same OpenAI-co
 
 | Request / rate-card ID | USD / 1M prompt | USD / 1M cached prompt | USD / 1M completion |
 | --- | --- | --- | --- |
+| `anthropic/claude-fable-5.1` | $7.95 | $0.20 | $39.75 |
 | `anthropic/claude-fable-5.2` | $6.35 | $0.16 | $31.75 |
 | `anthropic/claude-opus-5.5` | $2.64 | $0.14 | $13.20 |
+| `anthropic/claude-sonnet-5` | $1.59 | $0.16 | $7.95 |
 | `anthropic/claude-sonnet-5.5` | $1.59 | $0.08 | $7.97 |
+| `deepseek/deepseek-v4-pro` | $1.05 | $0.15 | $1.95 |
 | `deepseek/deepseek-v4-pro-0813` | $1.20 | $0.12 | $2.45 |
 | `deepseek/deepseek-v4.1-flash` | $0.042 | $0.0025 | $0.175 |
 | `deepseek/deepseek-v4.1-flash-1214` | $0.099 | $0.002 | $0.395 |
+| `gemini-4-argon` | $2.49 | $0.13 | $12.45 |
+| `gemini-4-carbon` | $2.49 | $0.15 | $12.49 |
 | `gemini-4-neon` | $1.86 | $0.095 | $9.30 |
+| `gpt-5.6-sol` | $3.65 | $0.37 | $18.25 |
+| `gpt-6-astra` | $4.19 | $0.42 | $20.95 |
+| `gpt-6.1-sol` | $1.09 | $0.10 | $3.79 |
 | `gpt-6.2-astra` | $3.89 | $0.29 | $19.49 |
+| `gpt-6.2-sol` | $1.15 | $0.10 | $2.69 |
 | `moonshotai/kimi-k3` | $1.99 | $0.25 | $9.95 |
 | `moonshotai/kimi-k3.1-pro` | $0.40 | $0.17 | $2.88 |
+| `moonshotai/kimi-k3.1-pro-highspeed` | $1.79 | $0.18 | $8.99 |
+| `x-ai/grok-4.7` | $2.49 | $0.65 | $7.49 |
+| `xiaomi/mimo-v2.6-pro` | $0.49 | $0.08 | $0.99 |
 | `z-ai/glm-5.2` | $0.75 | $0.13 | $2.39 |
 | `z-ai/glm-5.3` | $0.55 | $0.09 | $2.15 |
 
