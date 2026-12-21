@@ -1,0 +1,247 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import {
+  EEA_UK_CH_REGIONS,
+  GTM_CONTAINER_ID,
+  GTM_HEAD_SNIPPET,
+  injectGtmSnippets,
+  shouldInjectGtm,
+} from '../src/gtm-snippet.mjs';
+import {
+  AD_ATTRIBUTION_COOKIE_NAME,
+  AD_ATTRIBUTION_STORAGE_KEY,
+  AD_ATTRIBUTION_WINDOW_MS,
+  captureAdAttribution,
+  readStoredAdAttribution,
+} from '../src/ad-attribution.mjs';
+import {
+  DL_PENDING_PURCHASE_KEY,
+  DL_PURCHASES_KEY,
+  clearPendingPurchase,
+  consumePendingPurchaseAndTrack,
+  savePendingPurchase,
+  track,
+  trackAuthComplete,
+  trackBeginCheckout,
+  trackDirectPurchase,
+  trackPlanActivated,
+  unlimitedItemForMode,
+} from '../src/datalayer.mjs';
+
+function memoryStorage(initial = {}) {
+  const map = new Map(Object.entries(initial));
+  return {
+    getItem(k) { return map.has(k) ? map.get(k) : null; },
+    setItem(k, v) { map.set(k, String(v)); },
+    removeItem(k) { map.delete(k); },
+  };
+}
+
+function fakeDoc(initialCookie = '') {
+  const jar = new Map();
+  if (initialCookie) {
+    for (const part of initialCookie.split(';')) {
+      const idx = part.indexOf('=');
+      if (idx > 0) jar.set(part.slice(0, idx).trim(), part.slice(idx + 1).trim());
+    }
+  }
+  return {
+    get cookie() {
+      return [...jar.entries()].map(([k, v]) => `${k}=${v}`).join('; ');
+    },
+    set cookie(str) {
+      const first = String(str).split(';')[0];
+      const idx = first.indexOf('=');
+      if (idx > 0) jar.set(first.slice(0, idx).trim(), first.slice(idx + 1).trim());
+    },
+  };
+}
+
+test('shouldInjectGtm includes marketing pages and console/index.html only, excluding strict-CSP and stub routes', () => {
+  for (const allowed of [
+    '/index.html',
+    'index.html',
+    '/unlimited/index.html',
+    '/plans/index.html',
+    '/models/index.html',
+    '/models/detail/index.html',
+    '/uncensored/shell/index.html',
+    '/privacy/index.html',
+    '/blog/index.html',
+    '/blog/some-post/index.html',
+    '/vs/openrouter/index.html',
+    '/console/index.html',
+    '/Users/runner/work/malibu/malibu/console/index.html',
+    '/Users/runner/work/malibu/malibu/unlimited/index.html',
+  ]) {
+    assert.equal(shouldInjectGtm(allowed), true, `expected GTM on ${allowed}`);
+  }
+
+  for (const excluded of [
+    '/j/index.html',
+    'j/index.html',
+    '/verify/index.html',
+    '/trust/index.html',
+    '/console/auth/callback.html',
+    '/console/balance/index.html',
+    '/console/keys/index.html',
+    '/console/chat/index.html',
+    '/console/dashboard/index.html',
+    '/Users/runner/work/malibu/malibu/j/index.html',
+    '/Users/runner/work/malibu/malibu/console/balance/index.html',
+    '',
+  ]) {
+    assert.equal(shouldInjectGtm(excluded), false, `expected NO GTM on ${excluded}`);
+  }
+});
+
+test('injectGtmSnippets injects Consent Mode v2 default before gtm.js, reads stcm keys, and is idempotent', () => {
+  assert.equal(GTM_CONTAINER_ID, 'GTM-P5RGC2CV');
+  assert.ok(EEA_UK_CH_REGIONS.includes('LT'));
+  assert.ok(EEA_UK_CH_REGIONS.includes('GB'));
+  assert.ok(EEA_UK_CH_REGIONS.includes('CH'));
+  assert.ok(GTM_HEAD_SNIPPET.includes("localStorage.getItem('stcm.consent.analytics')"));
+  assert.ok(GTM_HEAD_SNIPPET.includes("localStorage.getItem('stcm.consent.marketing')"));
+  assert.equal(GTM_HEAD_SNIPPET.includes('setItem'), false, 'must never write stcm consent keys');
+  assert.ok(GTM_HEAD_SNIPPET.indexOf("gtag('consent','default'") < GTM_HEAD_SNIPPET.indexOf('gtm.js'));
+
+  const baseHtml = '<!doctype html><html><head><title>Test</title></head><body class="dark"><h1>Hi</h1></body></html>';
+  const injected = injectGtmSnippets(baseHtml, '/unlimited/index.html');
+  assert.ok(injected.includes(GTM_CONTAINER_ID));
+  assert.ok(injected.includes('https://www.googletagmanager.com/ns.html?id=GTM-P5RGC2CV'));
+  assert.equal(injectGtmSnippets(injected, '/unlimited/index.html'), injected, 'injection must be idempotent');
+
+  const proseHtml = '<!doctype html><html><head><title>Privacy</title></head><body><p>Uses GTM-P5RGC2CV.</p></body></html>';
+  const proseInjected = injectGtmSnippets(proseHtml, '/privacy/index.html');
+  assert.ok(proseInjected.includes('gtm.js'), 'prose mentioning container ID must still receive GTM loader');
+  assert.ok(proseInjected.includes('ns.html?id=GTM-P5RGC2CV'));
+  assert.equal(injectGtmSnippets(proseInjected, '/privacy/index.html'), proseInjected);
+
+  assert.equal(injectGtmSnippets(baseHtml, '/j/index.html'), baseHtml);
+  assert.equal(injectGtmSnippets(baseHtml, '/verify/index.html'), baseHtml);
+  assert.equal(injectGtmSnippets(baseHtml, '/trust/index.html'), baseHtml);
+  assert.equal(injectGtmSnippets(baseHtml, '/console/balance/index.html'), baseHtml);
+});
+
+test('captureAdAttribution captures UTM/click IDs, synthesizes _fbc, uses last-click-wins, and leaves malibu_ref untouched', () => {
+  const storage = memoryStorage({ 'malibu.referral.attribution': '{"code":"friend1"}' });
+  const doc = fakeDoc('_fbp=fb.1.1700000000.12345; malibu_ref=friend1|2026-12-01T00:00:00Z');
+  const t1 = 1_700_000_000_000;
+
+  const first = captureAdAttribution({
+    search: '?utm_source=google&utm_medium=cpc&utm_campaign=unl_trial&gclid=Cj0KCQ123&fbclid=fbclick99',
+    pathname: '/unlimited/',
+    nowMs: t1,
+    storage,
+    doc,
+    isHTTPS: true,
+  });
+
+  assert.equal(first.utm_source, 'google');
+  assert.equal(first.gclid, 'Cj0KCQ123');
+  assert.equal(first._fbp, 'fb.1.1700000000.12345');
+  assert.equal(first._fbc, `fb.1.${t1}.fbclick99`);
+  assert.equal(first.landing_path, '/unlimited/');
+  assert.ok(doc.cookie.includes(`${AD_ATTRIBUTION_COOKIE_NAME}=`));
+  assert.ok(doc.cookie.includes('malibu_ref=friend1|2026-12-01T00:00:00Z'));
+  assert.equal(storage.getItem('malibu.referral.attribution'), '{"code":"friend1"}');
+
+  // No incoming params preserves existing record.
+  const preserved = captureAdAttribution({
+    search: '',
+    pathname: '/plans/',
+    nowMs: t1 + 60_000,
+    storage,
+    doc,
+  });
+  assert.equal(preserved.gclid, 'Cj0KCQ123');
+
+  // New paid click wins (last-click-wins).
+  const second = captureAdAttribution({
+    search: '?utm_source=reddit&rdt_cid=rdt_abc',
+    pathname: '/unlimited/',
+    nowMs: t1 + 120_000,
+    storage,
+    doc,
+  });
+  assert.equal(second.utm_source, 'reddit');
+  assert.equal(second.rdt_cid, 'rdt_abc');
+  assert.equal(second.gclid, undefined);
+
+  // Expiry after 90 days.
+  const expired = readStoredAdAttribution({
+    storage,
+    cookieStr: '',
+    nowMs: t1 + 120_000 + AD_ATTRIBUTION_WINDOW_MS + 10_000,
+  });
+  assert.equal(expired, null);
+  assert.equal(storage.getItem(AD_ATTRIBUTION_STORAGE_KEY), null);
+});
+
+test('dataLayer helpers emit spec events, reset ecommerce, dedupe purchases, block page_view, and exclude PII', () => {
+  const win = { dataLayer: [] };
+  const storage = memoryStorage();
+
+  // Blocks page_view
+  assert.equal(track('page_view', { path: '/' }, { win }), false);
+  assert.equal(win.dataLayer.length, 0);
+
+  // sign_up & login
+  assert.equal(trackAuthComplete({ method: 'github', isNewAccount: true }, { win }), true);
+  assert.equal(trackAuthComplete({ method: 'wallet', isNewAccount: false }, { win }), true);
+  assert.deepEqual(win.dataLayer[0], { event: 'sign_up', method: 'github' });
+  assert.deepEqual(win.dataLayer[1], { event: 'login', method: 'wallet' });
+
+  // begin_checkout resets ecommerce
+  const trialItem = unlimitedItemForMode('trial', 1);
+  assert.equal(trialItem.item_id, 'unlimited_trial');
+  assert.equal(trialItem.price, 1);
+  trackBeginCheckout({
+    items: [trialItem],
+    value: 1,
+    billingCycle: 'monthly',
+    paymentType: 'stripe_card',
+    isTrial: true,
+  }, { win });
+  assert.deepEqual(win.dataLayer[2], { ecommerce: null });
+  assert.equal(win.dataLayer[3].event, 'begin_checkout');
+  assert.equal(win.dataLayer[3].ecommerce.value, 1);
+  assert.equal(win.dataLayer[3].is_trial, true);
+
+  // Pending Stripe purchase -> consume once -> deduped on replay
+  savePendingPurchase({
+    transactionId: 'cs_test_123',
+    items: [trialItem],
+    value: 1,
+    billingCycle: 'monthly',
+    paymentType: 'stripe_card',
+    isTrial: true,
+  }, { storage });
+  assert.ok(storage.getItem(DL_PENDING_PURCHASE_KEY));
+  assert.equal(consumePendingPurchaseAndTrack({ storage, win }), true);
+  assert.equal(storage.getItem(DL_PENDING_PURCHASE_KEY), null);
+  assert.deepEqual(win.dataLayer[4], { ecommerce: null });
+  assert.equal(win.dataLayer[5].event, 'purchase');
+  assert.equal(win.dataLayer[5].ecommerce.transaction_id, 'cs_test_123');
+
+  // Replaying same cs_test_123 is deduped
+  savePendingPurchase({ transactionId: 'cs_test_123', items: [trialItem], value: 1 }, { storage });
+  assert.equal(consumePendingPurchaseAndTrack({ storage, win }), false);
+
+  // Cancel clears pending purchase
+  savePendingPurchase({ transactionId: 'cs_cancel_1', itemId: 'balance_topup', value: 10 }, { storage });
+  clearPendingPurchase({ storage });
+  assert.equal(storage.getItem(DL_PENDING_PURCHASE_KEY), null);
+
+  // Direct crypto purchase uses intentId and dedupes
+  assert.equal(trackDirectPurchase({ transactionId: 'intent_42', value: 25, paymentType: 'crypto_base_usdc' }, { storage, win }), true);
+  assert.equal(trackDirectPurchase({ transactionId: 'intent_42', value: 25, paymentType: 'crypto_base_usdc' }, { storage, win }), false);
+  const trackedIds = JSON.parse(storage.getItem(DL_PURCHASES_KEY));
+  assert.deepEqual(trackedIds, ['cs_test_123', 'intent_42']);
+
+  // plan_activated
+  assert.equal(trackPlanActivated({ planId: 'unlimited', billingCycle: '30d', paymentType: 'balance', value: 29 }, { win }), true);
+  assert.equal(win.dataLayer[win.dataLayer.length - 1].event, 'plan_activated');
+  assert.equal(win.dataLayer[win.dataLayer.length - 1].plan_id, 'unlimited');
+});

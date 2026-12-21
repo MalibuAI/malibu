@@ -10,6 +10,7 @@ import {
   unlimitedOverageRateText,
 } from './unlimited-config.mjs';
 import { CTA_LABELS, flagCopy, standardSummary } from './unlimited-copy.mjs';
+import { captureAdAttribution } from './ad-attribution.mjs';
 
 const FEATURES = currentUnlimitedFeatures();
 
@@ -424,6 +425,7 @@ function initStickyBar() {
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  captureAdAttribution();
   const visitSrc = getVisitSource();
   applyFeatureFlags(FEATURES);
   initLiveSpeed();

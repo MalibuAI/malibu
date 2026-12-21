@@ -1,4 +1,5 @@
 import { authMode, ensureDemoToken, getRateCard, listModels, loadKey } from '../api.js';
+import { trackAuthComplete } from '../../src/datalayer.mjs';
 import { OAUTH_ORIGIN, authCallbackUrl, startGitHubSignIn, startGoogleSignIn } from '../auth.js';
 import { discoverWalletProviders, readWalletAuthSession, utf8ToHex } from '../../src/wallet-auth.mjs';
 import {
@@ -1678,6 +1679,7 @@ export function mount(root, { toast }) {
     state.step = 2;
     if (payoutBound) applyBoundPayoutAddress(wallet);
     trackEvent('earn_signin_wallet');
+    trackAuthComplete({ method: 'wallet', isNewAccount: false });
     toast?.(payoutBound ? 'Signed in. Payouts go to this wallet.' : 'Signed in with your wallet.');
     render();
     root.querySelector('.earn-card')?.focus();

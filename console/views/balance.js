@@ -66,6 +66,15 @@ import {
 } from '../auth.js';
 import { UNLIMITED_FUNNEL_CONFIG, currentUnlimitedFeatures } from '../../src/unlimited-config.mjs';
 import {
+  clearPendingPurchase,
+  consumePendingPurchaseAndTrack,
+  savePendingPurchase,
+  trackBeginCheckout,
+  trackDirectPurchase,
+  trackPlanActivated,
+  unlimitedItemForMode,
+} from '../../src/datalayer.mjs';
+import {
   UNLIMITED_RETURN_PATHS,
   unlimitedReturnUrl,
   clampSeats,
@@ -2232,6 +2241,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     });
 
     sayDeposit('Creating verified deposit intent…');
+    trackBeginCheckout({
+      itemId: 'balance_topup',
+      value: Number(amt),
+      paymentType: 'crypto_base_usdc',
+    });
     const intent = await createDepositIntent({
       mode: 'wallet',
       senderAddress: from,
@@ -2258,6 +2272,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       await new Promise((r) => setTimeout(r, attempt === 0 ? 2000 : 2500));
       const res = await submitDepositTx({ intentId: intent.id, txHash });
       if (!res.pending && res.status === 'credited') {
+        trackDirectPurchase({
+          transactionId: intent.id,
+          value: Number(res.credited_usdc ?? amt),
+          paymentType: 'crypto_base_usdc',
+        });
         const bonusNote = Number(res.referral_bonus_usdc || 0) > 0
           ? ` (+${formatUsd(res.referral_bonus_usdc)} first-deposit referral bonus!)`
           : '';
@@ -2435,6 +2454,23 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       }
       setUnlimitedBusy(true);
       sayPass('Opening secure checkout…');
+      const unlItem = unlimitedItemForMode(mode, seats);
+      const unlPromoCents = unlPromo?.result?.valid && (unlPromo.result.mode === mode || !unlPromo.result.mode)
+        ? Number(unlPromo.result.net_cents)
+        : NaN;
+      const unlValue = Number.isFinite(unlPromoCents) && unlPromoCents >= 0
+        ? Math.round(unlPromoCents) / 100
+        : (unlItem.price * unlItem.quantity);
+      const unlBillingCycle = mode === 'annual' ? 'annual' : 'monthly';
+      const unlIsTrial = mode === 'trial';
+      trackBeginCheckout({
+        items: [unlItem],
+        value: unlValue,
+        seats,
+        billingCycle: unlBillingCycle,
+        paymentType: 'stripe_card',
+        isTrial: unlIsTrial,
+      });
       createUnlimitedCheckout({
         mode,
         seats,
@@ -2448,6 +2484,17 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           if (closed) return;
           const url = res?.checkout_url || '';
           if (!isSafeStripeCheckoutUrl(url)) throw new Error('Checkout returned an unexpected link. Nothing was charged.');
+          if (res?.session_id) {
+            savePendingPurchase({
+              transactionId: res.session_id,
+              items: [unlItem],
+              value: unlValue,
+              seats,
+              billingCycle: unlBillingCycle,
+              paymentType: 'stripe_card',
+              isTrial: unlIsTrial,
+            });
+          }
           clearPendingPlan();
           window.location.assign(url);
         })
@@ -2820,6 +2867,12 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           clearRequestedPlan();
           planInFlight = false;
           paintPlan(res);
+          trackPlanActivated({
+            planId: tierId,
+            billingCycle: '30d',
+            paymentType: 'balance',
+            value: Number(tierObj?.priceUsd ?? res?.subscription?.price_usd ?? 0) || undefined,
+          });
           if (tierId === 'unlimited') {
             sayPass(`${UNLIMITED_PLAN.name} active on ${UNLIMITED_PLAN.modelName} (${tierObj.maxConcurrentSlots} concurrent slots).`);
             toast?.(`${UNLIMITED_PLAN.name} activated.`);
@@ -2929,6 +2982,14 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           ? ` (+${formatUsd(res.referral_bonus_usdc)} first-deposit referral bonus)`
           : '';
         sayDeposit(`Credited ${formatUsd(res.credited_usdc)} Base USDC${bonusNote}.`);
+        const basePurchaseId = (!useDedicated && activeAddressIntent?.id) || res.intent_id || res.deposit_id || res.id || '';
+        if (basePurchaseId) {
+          trackDirectPurchase({
+            transactionId: basePurchaseId,
+            value: Number(res.credited_usdc),
+            paymentType: 'crypto_base_usdc',
+          });
+        }
         toast?.(`Added ${formatUsd(res.credited_usdc)} Base USDC`);
         el('tx-hash').value = '';
         await refreshAll();
@@ -2961,6 +3022,14 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           ? ` (+${formatUsd(res.referral_bonus_usdc)} first-deposit referral bonus)`
           : '';
         sayTron(`Credited ${formatUsd(credited)} USDT${bonusNote}.`);
+        const tronPurchaseId = tronIntent?.id || res.intent_id || res.deposit_id || res.id || '';
+        if (tronPurchaseId) {
+          trackDirectPurchase({
+            transactionId: tronPurchaseId,
+            value: Number(credited),
+            paymentType: 'crypto_tron_usdt',
+          });
+        }
         toast?.(`Added ${formatUsd(credited)} USDT`);
         el('tron-tx-hash').value = '';
         await refreshAll();
@@ -3084,6 +3153,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       if (stripeCheckoutKey.split('|')[0] !== intentKey) {
         stripeCheckoutKey = `${intentKey}|${nextIdempotencyKey()}`;
       }
+      trackBeginCheckout({
+        itemId: 'balance_topup',
+        value: amountUsd,
+        paymentType: 'stripe_card',
+      });
       const res = await createStripeCheckout({
         amountUsd,
         savePaymentMethod: Boolean(stripeSavePmInput?.checked),
@@ -3093,6 +3167,14 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       if (closed) return;
       if (!isSafeStripeCheckoutUrl(res?.checkout_url)) {
         throw new Error('Stripe returned an invalid checkout link.');
+      }
+      if (res?.session_id) {
+        savePendingPurchase({
+          transactionId: res.session_id,
+          itemId: 'balance_topup',
+          value: amountUsd,
+          paymentType: 'stripe_card',
+        });
       }
       const planToKeep = pendingConfirmTierId || requestedPlanId;
       if (planToKeep) savePendingPlan(planToKeep);
@@ -3471,6 +3553,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       clearRequestedPlan,
     });
     if (stripeReturn === 'success') {
+      consumePendingPurchaseAndTrack();
       stripeSuccessPending = true;
       toast?.('Card payment received. Refreshing your balance and plan status…');
       const pollDelaysMs = [3000, 5000, 7000, 10000];
@@ -3498,6 +3581,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       };
       runStripePoll(0);
     } else if (stripeReturn === 'cancel') {
+      clearPendingPurchase();
       clearStripePollTimers();
       stripeSuccessPending = false;
       stripeSuccessTimedOut = false;
@@ -3516,12 +3600,14 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
     } catch {}
     if (unlParams.checkout === 'success') {
+      consumePendingPurchaseAndTrack();
       sayPass(UNLIMITED_CHECKOUT_SUCCESS_MESSAGE);
       toast?.('Unlimited Plan checkout complete.');
       unlReturnTimers = [3000, 8000, 15000].map((ms) => setTimeout(() => {
         if (!closed) refreshAll().catch(() => {});
       }, ms));
     } else {
+      clearPendingPurchase();
       sayPass('Checkout cancelled. Nothing was charged.');
     }
   }

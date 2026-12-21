@@ -1,0 +1,295 @@
+import { UNLIMITED_FUNNEL_CONFIG } from './unlimited-config.mjs';
+
+export const DL_PENDING_PURCHASE_KEY = 'malibu.dl.pending_purchase';
+export const DL_PURCHASES_KEY = 'malibu.dl.purchases';
+const MAX_TRACKED_PURCHASES = 50;
+
+const VALID_AUTH_METHODS = new Set(['github', 'google', 'wallet']);
+
+function omitEmpty(obj) {
+  const out = {};
+  for (const [k, v] of Object.entries(obj || {})) {
+    if (v === undefined || v === null || v === '') continue;
+    out[k] = v;
+  }
+  return out;
+}
+
+function getDataLayer(win = typeof window !== 'undefined' ? window : null) {
+  if (!win) return null;
+  if (!Array.isArray(win.dataLayer)) {
+    win.dataLayer = [];
+  }
+  return win.dataLayer;
+}
+
+function roundUsd(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0) return undefined;
+  return Math.round(n * 100) / 100;
+}
+
+export function buildCatalogItem(itemId, { price, quantity = 1 } = {}) {
+  const pricing = UNLIMITED_FUNNEL_CONFIG.pricing;
+  const qty = Math.max(1, Math.floor(Number(quantity) || 1));
+  switch (itemId) {
+    case 'unlimited_trial':
+      return {
+        item_id: 'unlimited_trial',
+        item_name: 'Unlimited Plan Trial (24h)',
+        price: roundUsd(price ?? pricing.trialUsd),
+        quantity: 1,
+      };
+    case 'unlimited_monthly':
+      return {
+        item_id: 'unlimited_monthly',
+        item_name: 'Unlimited Plan Monthly',
+        price: roundUsd(price ?? pricing.monthlyUsd),
+        quantity: qty,
+      };
+    case 'unlimited_annual':
+      return {
+        item_id: 'unlimited_annual',
+        item_name: 'Unlimited Plan Annual',
+        price: roundUsd(price ?? pricing.annualUsd),
+        quantity: qty,
+      };
+    case 'balance_topup':
+      return {
+        item_id: 'balance_topup',
+        item_name: 'Balance Top-up',
+        price: roundUsd(price),
+        quantity: 1,
+      };
+    default:
+      return omitEmpty({
+        item_id: String(itemId || 'unknown').slice(0, 64),
+        price: roundUsd(price),
+        quantity: qty,
+      });
+  }
+}
+
+export function unlimitedItemForMode(mode = 'monthly', seats = 1) {
+  const normalized = String(mode || 'monthly').toLowerCase();
+  if (normalized === 'trial') return buildCatalogItem('unlimited_trial');
+  if (normalized === 'annual') return buildCatalogItem('unlimited_annual', { quantity: seats });
+  return buildCatalogItem('unlimited_monthly', { quantity: seats });
+}
+
+/**
+ * Low-level dataLayer push helper.
+ * Clears ecommerce before every ecommerce push and omits empty optional keys.
+ * Never pushes page_view or PII.
+ */
+export function track(event, params = {}, { win = typeof window !== 'undefined' ? window : null } = {}) {
+  const eventName = String(event || '').trim();
+  if (!eventName || eventName === 'page_view') return false;
+  const dl = getDataLayer(win);
+  if (!dl) return false;
+
+  const cleaned = omitEmpty(params);
+  if (cleaned.ecommerce && typeof cleaned.ecommerce === 'object') {
+    const ecom = omitEmpty(cleaned.ecommerce);
+    if (Array.isArray(ecom.items)) {
+      ecom.items = ecom.items.map((item) => omitEmpty(item));
+    }
+    dl.push({ ecommerce: null });
+    dl.push({ event: eventName, ...cleaned, ecommerce: ecom });
+    return true;
+  }
+
+  dl.push({ event: eventName, ...cleaned });
+  return true;
+}
+
+export function trackAuthComplete({ method, isNewAccount = false } = {}, opts) {
+  const m = String(method || '').trim().toLowerCase();
+  const safeMethod = VALID_AUTH_METHODS.has(m) ? m : undefined;
+  return track(isNewAccount ? 'sign_up' : 'login', { method: safeMethod }, opts);
+}
+
+export function trackBeginCheckout({
+  itemId,
+  value,
+  currency = 'USD',
+  seats = 1,
+  billingCycle,
+  paymentType,
+  isTrial,
+  items,
+} = {}, opts) {
+  const resolvedItems = Array.isArray(items) && items.length
+    ? items
+    : [buildCatalogItem(itemId || 'balance_topup', { price: value, quantity: seats })];
+  const computedValue = value !== undefined
+    ? roundUsd(value)
+    : roundUsd(resolvedItems.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 1), 0));
+
+  return track('begin_checkout', {
+    payment_type: paymentType,
+    billing_cycle: billingCycle,
+    is_trial: typeof isTrial === 'boolean' ? isTrial : undefined,
+    ecommerce: {
+      currency,
+      value: computedValue,
+      items: resolvedItems,
+    },
+  }, opts);
+}
+
+function readPurchaseIds(storage) {
+  try {
+    const raw = storage?.getItem?.(DL_PURCHASES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string' && x) : [];
+  } catch {
+    return [];
+  }
+}
+
+function recordPurchaseId(transactionId, storage) {
+  const id = String(transactionId || '').trim();
+  if (!id) return false;
+  const ids = readPurchaseIds(storage);
+  if (ids.includes(id)) return false;
+  ids.push(id);
+  const trimmed = ids.slice(-MAX_TRACKED_PURCHASES);
+  try {
+    storage?.setItem?.(DL_PURCHASES_KEY, JSON.stringify(trimmed));
+  } catch {
+    // ignore storage errors
+  }
+  return true;
+}
+
+function hasTrackedPurchase(transactionId, storage) {
+  const id = String(transactionId || '').trim();
+  if (!id) return false;
+  return readPurchaseIds(storage).includes(id);
+}
+
+export function savePendingPurchase(payload = {}, {
+  storage = typeof localStorage !== 'undefined' ? localStorage : null,
+  nowMs = Date.now(),
+} = {}) {
+  const txId = String(payload.transactionId || payload.transaction_id || '').trim();
+  if (!txId) return null;
+  const resolvedItems = Array.isArray(payload.items) && payload.items.length
+    ? payload.items
+    : [buildCatalogItem(payload.itemId || 'balance_topup', { price: payload.value, quantity: payload.seats || 1 })];
+  const computedValue = payload.value !== undefined
+    ? roundUsd(payload.value)
+    : roundUsd(resolvedItems.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 1), 0));
+
+  const record = omitEmpty({
+    transaction_id: txId,
+    currency: payload.currency || 'USD',
+    value: computedValue,
+    payment_type: payload.paymentType || payload.payment_type || 'stripe_card',
+    billing_cycle: payload.billingCycle || payload.billing_cycle,
+    is_trial: typeof payload.isTrial === 'boolean' ? payload.isTrial : undefined,
+    items: resolvedItems,
+    saved_at_ms: Math.floor(nowMs),
+  });
+  try {
+    storage?.setItem?.(DL_PENDING_PURCHASE_KEY, JSON.stringify(record));
+  } catch {
+    // ignore storage errors
+  }
+  return record;
+}
+
+export function clearPendingPurchase({
+  storage = typeof localStorage !== 'undefined' ? localStorage : null,
+} = {}) {
+  try {
+    storage?.removeItem?.(DL_PENDING_PURCHASE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function consumePendingPurchaseAndTrack({
+  storage = typeof localStorage !== 'undefined' ? localStorage : null,
+  win = typeof window !== 'undefined' ? window : null,
+} = {}) {
+  let pending = null;
+  try {
+    const raw = storage?.getItem?.(DL_PENDING_PURCHASE_KEY);
+    if (raw) pending = JSON.parse(raw);
+  } catch {
+    pending = null;
+  }
+  clearPendingPurchase({ storage });
+  if (!pending || typeof pending !== 'object' || !pending.transaction_id) return false;
+  if (hasTrackedPurchase(pending.transaction_id, storage)) return false;
+
+  recordPurchaseId(pending.transaction_id, storage);
+  return track('purchase', {
+    payment_type: pending.payment_type,
+    billing_cycle: pending.billing_cycle,
+    is_trial: typeof pending.is_trial === 'boolean' ? pending.is_trial : undefined,
+    ecommerce: {
+      transaction_id: pending.transaction_id,
+      currency: pending.currency || 'USD',
+      value: roundUsd(pending.value),
+      items: pending.items,
+    },
+  }, { win });
+}
+
+/**
+ * Tracks a confirmed non-redirect purchase (e.g. HTTP 200 credited crypto deposit).
+ * Callers must pass an internal intent ID (never a wallet address or tx hash).
+ */
+export function trackDirectPurchase({
+  transactionId,
+  value,
+  currency = 'USD',
+  paymentType,
+  items,
+} = {}, {
+  storage = typeof localStorage !== 'undefined' ? localStorage : null,
+  win = typeof window !== 'undefined' ? window : null,
+} = {}) {
+  const txId = String(transactionId || '').trim();
+  if (!txId) return false;
+  if (hasTrackedPurchase(txId, storage)) return false;
+
+  const resolvedItems = Array.isArray(items) && items.length
+    ? items
+    : [buildCatalogItem('balance_topup', { price: value })];
+
+  recordPurchaseId(txId, storage);
+  return track('purchase', {
+    payment_type: paymentType,
+    ecommerce: {
+      transaction_id: txId,
+      currency,
+      value: roundUsd(value),
+      items: resolvedItems,
+    },
+  }, { win });
+}
+
+export function trackPlanActivated({
+  planId,
+  billingCycle,
+  paymentType,
+  value,
+  currency = 'USD',
+  seats = 1,
+} = {}, opts) {
+  const id = String(planId || '').trim().toLowerCase();
+  if (!id) return false;
+  return track('plan_activated', {
+    plan_id: id,
+    billing_cycle: billingCycle,
+    payment_type: paymentType,
+    seats: Math.max(1, Math.floor(Number(seats) || 1)),
+    currency,
+    value: roundUsd(value),
+  }, opts);
+}

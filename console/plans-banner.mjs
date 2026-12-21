@@ -7,6 +7,10 @@ export const PLANS_BANNER_COPY =
 export const PLANS_BANNER_STARTER_CTA_LABEL = 'Starter Plan ($9)';
 export const PLANS_BANNER_CTA_LABEL = 'Builder Plan ($19) →';
 export const PLANS_BANNER_SECONDARY_LABEL = 'See plans';
+export const PAST_DUE_BANNER_COPY =
+  'Your Unlimited Plan payment failed. Update your card to keep your 2 concurrent streams active.';
+export const PAST_DUE_BANNER_CTA_LABEL = 'Update card to keep Unlimited active →';
+export const PAST_DUE_FALLBACK_HREF = '/console/balance/?plan=unlimited';
 
 /** Returns whether the user has dismissed the Malibu Plans conversion banner. */
 export function isPlansBannerDismissed(storage = globalThis.localStorage) {
@@ -36,11 +40,29 @@ export function hasActiveWholesalePass(planData) {
   return Boolean(planData.active && (tier || planData.subscription));
 }
 
+/** Checks whether the /v1/plans/me payload reports an Unlimited card renewal in past_due or unpaid status. */
+export function hasPastDueUnlimited(planData) {
+  if (!planData || planData.unavailable) return false;
+  const status = String(planData?.unlimited?.subscription_status || '').trim().toLowerCase();
+  return status === 'past_due' || status === 'unpaid';
+}
+
 /** Determines whether the conversion banner should remain visible. */
 export function shouldShowPlansBanner({ dismissed = false, planData = null } = {}) {
   if (dismissed) return false;
+  if (hasPastDueUnlimited(planData)) return false;
   if (hasActiveWholesalePass(planData)) return false;
   return true;
+}
+
+/** Renders the non-dismissible Unlimited past_due alert banner HTML. */
+export function renderPastDueBannerHtml() {
+  return `<div class="plans-banner past-due-banner" data-past-due-banner role="alert" aria-live="polite">
+  <span class="plans-banner-copy">${PAST_DUE_BANNER_COPY}</span>
+  <span class="plans-banner-actions">
+    <button class="past-due-banner-cta" type="button" data-past-due-portal>${PAST_DUE_BANNER_CTA_LABEL}</button>
+  </span>
+</div>`;
 }
 
 /** Renders the compact 1-line Malibu Plans conversion banner HTML. */
@@ -112,6 +134,92 @@ export function mountPlansBanner(
       }
     } catch {
       // Fail open: keep banner visible when plan lookup fails or is unavailable.
+    } finally {
+      inFlight = false;
+    }
+  }
+
+  slotEl.addEventListener('click', onClick);
+  refresh();
+
+  const dispose = () => {
+    disposed = true;
+    slotEl.removeEventListener('click', onClick);
+  };
+  dispose.refresh = refresh;
+  return dispose;
+}
+
+/**
+ * Mounts the global non-dismissible Unlimited past_due alert banner into slotEl.
+ * Independent of promo banner dismissal state. Calls onUpdateCard when clicked
+ * (or falls back to /console/balance/?plan=unlimited).
+ */
+export function mountPastDueBanner(
+  slotEl,
+  {
+    isSignedIn = () => false,
+    fetchPlan = null,
+    onUpdateCard = null,
+  } = {},
+) {
+  if (!slotEl) {
+    const noop = () => {};
+    noop.refresh = () => {};
+    return noop;
+  }
+
+  let disposed = false;
+  let inFlight = false;
+  let actionBusy = false;
+
+  function hideBanner() {
+    if (slotEl.innerHTML !== '') slotEl.innerHTML = '';
+  }
+
+  function showBanner() {
+    if (!slotEl.querySelector?.('[data-past-due-banner]')) {
+      slotEl.innerHTML = renderPastDueBannerHtml();
+    }
+  }
+
+  async function onClick(e) {
+    const btn = e.target?.closest?.('[data-past-due-portal]');
+    if (!btn || actionBusy) return;
+    e.preventDefault();
+    actionBusy = true;
+    btn.disabled = true;
+    try {
+      if (typeof onUpdateCard === 'function') {
+        await onUpdateCard();
+      } else {
+        globalThis.location?.assign?.(PAST_DUE_FALLBACK_HREF);
+      }
+    } catch {
+      globalThis.location?.assign?.(PAST_DUE_FALLBACK_HREF);
+    } finally {
+      actionBusy = false;
+      if (!disposed) btn.disabled = false;
+    }
+  }
+
+  async function refresh() {
+    if (disposed || inFlight) return;
+    if (!isSignedIn?.() || typeof fetchPlan !== 'function') {
+      hideBanner();
+      return;
+    }
+    inFlight = true;
+    try {
+      const planData = await fetchPlan();
+      if (disposed) return;
+      if (hasPastDueUnlimited(planData)) {
+        showBanner();
+      } else {
+        hideBanner();
+      }
+    } catch {
+      // Fail closed on network errors: do not show a payment failure alert falsely.
     } finally {
       inFlight = false;
     }
