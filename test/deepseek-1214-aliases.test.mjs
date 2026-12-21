@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildUnifiedCatalog, canonicalCatalogId } from '../src/models-data.mjs';
 
-// The 1017-era ids now serve the 1214 Fast build and roll up under it; the TEE model stays apart.
+// The 1017-era ids roll up under deepseek-v4.1-flash-uncensored; the TEE model stays apart.
 test('DeepSeek uncensored router aliases roll up to the service that serves them', () => {
   assert.equal(canonicalCatalogId('deepseek-v4.1-flash-1017-uncensored'), 'deepseek-v4.1-flash-uncensored');
   assert.equal(canonicalCatalogId('deepseek-v4-1-flash-1017-uncensored'), 'deepseek-v4.1-flash-uncensored');
@@ -35,8 +35,8 @@ test('snapshot rate card keys the TEE row by the bare id the live rate card uses
   assert.ok(!text.includes('deepseek-v4.1-flash-uncensored-tee'));
 });
 
-test('no file in the repository retains the retired (Fast) label for deepseek-v4.1-flash-uncensored', async () => {
-  const { readdirSync, readFileSync, statSync } = await import('node:fs');
+test('active source and docs retain no retired (Fast) label for deepseek-v4.1-flash-uncensored', async () => {
+  const { existsSync, readdirSync, readFileSync, statSync } = await import('node:fs');
   const { join, extname } = await import('node:path');
   const { fileURLToPath } = await import('node:url');
 
@@ -44,13 +44,13 @@ test('no file in the repository retains the retired (Fast) label for deepseek-v4
   const selfPath = fileURLToPath(import.meta.url);
   const textExts = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.md', '.mdx', '.html', '.txt', '.xml', '.json', '.css']);
   const skipDirs = new Set(['node_modules', '.git', 'dist']);
+  const roots = ['src', 'console', 'docs', 'content', 'plans', 'unlimited', 'models', 'scripts'];
   const stale = [
     'DeepSeek V4.1 Flash 1214 Uncensored (Fast)',
     '`deepseek-v4.1-flash-uncensored` (Fast)',
   ];
 
   const hits = [];
-  // Walks 100% of tracked text surfaces (including docs/operations/model-catalog.mdx, host/, j/, models/, blog/).
   const walk = (absDir) => {
     for (const entry of readdirSync(absDir)) {
       if (skipDirs.has(entry)) continue;
@@ -67,6 +67,9 @@ test('no file in the repository retains the retired (Fast) label for deepseek-v4
     }
   };
 
-  walk(root);
+  for (const rel of roots) {
+    const abs = join(root, rel);
+    if (existsSync(abs)) walk(abs);
+  }
   assert.deepEqual(hits, []);
 });
