@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { buildPricingCatalog } from '../src/models-data.mjs';
-import { FREE_DAILY_TOKENS, MEMBER_TIERS, WHOLESALE_TIERS, discountedRate } from '../src/plans-data.mjs';
+import { FREE_DAILY_TOKENS, MEMBER_COVERED_MODELS, MEMBER_TIERS, WHOLESALE_TIERS, discountedRate } from '../src/plans-data.mjs';
 import { MEMBER_RATE_CARD_SNAPSHOT } from '../src/plans-page.mjs';
 
 // Member rate pair for a covered model and tier, derived from the rate-card
@@ -180,6 +180,18 @@ test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and al
   assert.ok(llmsTxt.includes('Starter Plan ($9, 5% off)'), 'public/llms.txt missing Starter member discount');
   assert.ok(llmsTxt.includes('Max Plan ($149, 12% off)'), 'public/llms.txt missing Max member discount');
   assert.ok(llmsTxt.includes('Covered models (11)'), 'public/llms.txt missing covered model list');
+  // llms.txt tells agents the tier rules and covered IDs: keep them tied to plans-data.
+  for (const t of MEMBER_TIERS) {
+    assert.ok(llmsTxt.includes(`${t.name} ($${t.priceUsd}, ${t.discountBps / 100}% off)`), `public/llms.txt missing ${t.name} terms`);
+  }
+  const llmsCovered = llmsTxt.match(/Covered models \((\d+)\): ([^\n]*?)\. Claude/);
+  assert.ok(llmsCovered, 'public/llms.txt covered model line has changed shape');
+  assert.equal(Number(llmsCovered[1]), MEMBER_COVERED_MODELS.length);
+  assert.deepEqual(
+    [...llmsCovered[2].matchAll(/`([^`]+)`/g)].map((m) => m[1]).sort(),
+    MEMBER_COVERED_MODELS.map((m) => m.slug).sort(),
+  );
+  assert.ok(llmsTxt.includes('`GET https://api.malibu.tech/v1/plans/catalog` (`member_tiers`)'), 'public/llms.txt missing live catalog pointer');
   assert.ok(llmsTxt.includes('$0.12/$0.72 vs $0.15/$0.56'), 'public/llms.txt missing Qwen vs DeepSeek PAYG comparison');
 
   const affHtml = readFileSync(join(ROOT, 'affiliate', 'index.html'), 'utf8');
@@ -222,6 +234,8 @@ test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and al
     /credits \+ Tier [12]\b/i,
     /\$0\.280 vs \$0\.485/,
     /\bBuilder Plan (?:output )?rates\b/,
+    /\bbuilder plan savings\b/i,
+    /\bfresh \$\d+ (?:Starter|Builder)/i,
     /-93% on Plans/,
     /\$0\.120\s*(?:in\s*)?\/\s*\$0\.480/,
     /\$0\.290?\s*(?:in\s*)?\/\s*\$1\.190?/,

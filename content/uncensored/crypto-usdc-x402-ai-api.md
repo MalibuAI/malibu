@@ -2,7 +2,7 @@
 title: USDC & x402 Uncensored AI API (No Credit Card)
 description: Fund non-expiring AI credits with zero-gas Base USDC or pay per request over HTTP 402 x402 for uncensored and frontier models without subscriptions.
 directAnswer: Malibu accepts gas-free Base USDC deposits into non-expiring universal account credits alongside accountless HTTP 402 pay-per-request inference over x402 at x402.malibu.tech/v1/chat/completions, giving developers and AI agents programmatic access without cards or monthly lock-in.
-updated: 2026-12-13
+updated: 2026-12-21
 verifiedAt: 2026-12-13
 breadcrumb: USDC & x402 API
 ctaLabel: Fund with Base USDC
