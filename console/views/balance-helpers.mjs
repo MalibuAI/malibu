@@ -6,6 +6,7 @@ import {
   WHOLESALE_MODELS,
   WHOLESALE_TIERS,
   formatDiscountBpsPct,
+  normalizeMemberTierList,
   normalizeMemberTiersCatalog,
   unlimitedPlanModel,
 } from '../../src/plans-data.mjs';
@@ -562,44 +563,8 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
     </div>`;
   const memberCatalog = opts.memberTiers || null;
   if (memberCatalog) {
-    const rawMemberTiers = Array.isArray(memberCatalog.tiers) && memberCatalog.tiers.length
-      ? memberCatalog.tiers
-      : MEMBER_TIERS;
-    const normalizedMemberTiers = rawMemberTiers
-      .map((t) => {
-        const idRaw = String(t?.id || t?.tier || '').trim().toLowerCase();
-        const safeId = /^[a-z0-9_-]+$/.test(idRaw) ? idRaw : '';
-        const bpsRaw = t?.discountBps;
-        const bpsNum = (bpsRaw === null || bpsRaw === undefined || bpsRaw === '') ? NaN : Number(bpsRaw);
-        const safeBps = Number.isFinite(bpsNum) && bpsNum >= 0 ? Math.round(bpsNum) : 0;
-        const discountLabel = typeof t?.discountLabel === 'string' && t.discountLabel
-          ? t.discountLabel
-          : formatDiscountBpsPct(safeBps);
-        const minCreditsNum = Number(t?.minDepositCredits);
-        const priceNum = Number(t?.priceUsd);
-        const safePriceUsd = Number.isFinite(minCreditsNum) && minCreditsNum > 0
-          ? Math.round((minCreditsNum / 1_000_000) * 100) / 100
-          : (Number.isFinite(priceNum) && priceNum >= 0 ? Math.round(priceNum * 100) / 100 : 0);
-        const safeMinCredits = Number.isFinite(minCreditsNum) && minCreditsNum > 0
-          ? minCreditsNum
-          : safePriceUsd * 1_000_000;
-        const fallbackName = safeId ? `${safeId.charAt(0).toUpperCase()}${safeId.slice(1)} Plan` : 'Member Plan';
-        const safeName = typeof t?.name === 'string' && t.name.trim() ? t.name : fallbackName;
-        const safeShortName = typeof t?.shortName === 'string' && t.shortName.trim() ? t.shortName : safeName;
-        const safeBadge = typeof t?.badge === 'string' && t.badge.trim() ? t.badge : `${discountLabel} off`;
-        return {
-          ...t,
-          id: safeId || t?.id || '',
-          name: safeName,
-          shortName: safeShortName,
-          badge: safeBadge,
-          priceUsd: safePriceUsd,
-          minDepositCredits: safeMinCredits,
-          discountBps: safeBps,
-          discountLabel,
-        };
-      })
-      .sort((a, b) => (a.minDepositCredits - b.minDepositCredits) || (a.discountBps - b.discountBps));
+    const parsedMemberTiers = normalizeMemberTierList(memberCatalog.tiers);
+    const normalizedMemberTiers = parsedMemberTiers.length ? parsedMemberTiers : MEMBER_TIERS;
     const memberStatus = {
       enabled: true,
       windowDays: memberCatalog.windowDays || MEMBER_TIER_WINDOW_DAYS,
@@ -792,9 +757,14 @@ export function renderMemberTiersProgressHtml(status, escFn = escapeBalanceHtml)
   if (!status?.enabled) return '';
   const depositsLabel = formatUsd(status.deposits30dUsd);
   const windowDays = status.windowDays || MEMBER_TIER_WINDOW_DAYS;
-  const maxTier = status.tiers?.[status.tiers.length - 1];
-  const minPctLabel = status.tiers?.[0]?.discountLabel || '5%';
-  const maxPctLabel = maxTier?.discountLabel || '12%';
+  const tiersSortedByBps = Array.isArray(status.tiers) && status.tiers.length
+    ? [...status.tiers].sort((a, b) => (Number(a.discountBps) || 0) - (Number(b.discountBps) || 0))
+    : [];
+  const minPctLabel = tiersSortedByBps[0]?.discountLabel || '';
+  const maxPctLabel = tiersSortedByBps[tiersSortedByBps.length - 1]?.discountLabel || '';
+  const rangeCopy = minPctLabel && maxPctLabel
+    ? (minPctLabel === maxPctLabel ? `${minPctLabel} off` : `${minPctLabel} to ${maxPctLabel} off`)
+    : 'member discounts on';
   const rawPct = Number(status.progressPct);
   const safePct = Number.isFinite(rawPct) ? Math.min(100, Math.max(0, Math.round(rawPct))) : 0;
   const rawShortfallUsd = Number(status.nextTierShortfallUsd);
@@ -811,7 +781,7 @@ export function renderMemberTiersProgressHtml(status, escFn = escapeBalanceHtml)
       : `Deposit ${needLabel} within ${windowDays} days to unlock ${status.nextTierLabel} (${status.nextTierObj.discountLabel} off ${status.models.length} models).`;
     actionHtml = `<button type="button" class="btn sm" data-member-deposit-usd="${escFn(safeShortfallUsd.toFixed(2))}" data-member-deposit-tier="${escFn(status.nextTierObj.id)}">Deposit ${escFn(needLabel)} for ${escFn(status.nextTierObj.shortName)}</button>`;
   } else {
-    headline = `Deposits in the last ${windowDays} days automatically unlock ${minPctLabel} to ${maxPctLabel} off ${status.models.length} covered models.`;
+    headline = `Deposits in the last ${windowDays} days automatically unlock ${rangeCopy} ${status.models.length} covered models.`;
   }
 
   return `<div class="member-progress-card" data-member-progress>
@@ -832,11 +802,15 @@ export function renderMemberTiersProgressHtml(status, escFn = escapeBalanceHtml)
 export function renderMemberTiersIncludedHtml(status, escFn = escapeBalanceHtml) {
   const models = Array.isArray(status?.models) ? status.models : [];
   const activeBps = Number(status?.discountBps || 0);
-  const maxBps = status?.tiers?.[status.tiers.length - 1]?.discountBps || 1200;
-  const colLabel = activeBps > 0 ? `Your discount: -${formatDiscountBpsPct(activeBps)}` : `Up to -${formatDiscountBpsPct(maxBps)} off live PAYG`;
+  const maxBps = Array.isArray(status?.tiers) && status.tiers.length
+    ? Math.max(0, ...status.tiers.map((t) => Number(t?.discountBps) || 0))
+    : 0;
+  const colLabel = activeBps > 0
+    ? `Your discount: -${formatDiscountBpsPct(activeBps)}`
+    : (maxBps > 0 ? `Up to -${formatDiscountBpsPct(maxBps)} off live PAYG` : 'Member discount on live PAYG');
   const badgeText = activeBps > 0
     ? `${formatDiscountBpsPct(activeBps)} off live PAYG`
-    : `Up to ${formatDiscountBpsPct(maxBps)} off live PAYG`;
+    : (maxBps > 0 ? `Up to ${formatDiscountBpsPct(maxBps)} off live PAYG` : 'Discounted PAYG');
 
   const chipsHtml = models.map((m) => `<div class="member-model-item">
       <span class="member-model-name">${escFn(m.name)}</span>

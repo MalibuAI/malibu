@@ -556,26 +556,36 @@ export function resolveMemberModelDisplay(apiId) {
 }
 
 /**
- * Normalizes catalog.member_tiers from GET /v1/plans/catalog.
- * Returns null while member_tiers is disabled or malformed.
+ * Normalizes a raw array of member tier entries from either server JSON
+ * (`tier`, `min_deposit_credits`, `discount_bps`) or normalized client objects
+ * (`id`, `minDepositCredits`, `discountBps`). Enforces id charset and bounds.
  */
-export function normalizeMemberTiersCatalog(rawCatalog) {
-  if (!rawCatalog || rawCatalog.unavailable) return null;
-  const mt = rawCatalog.member_tiers;
-  if (!mt || typeof mt !== 'object') return null;
-  const rawTiers = Array.isArray(mt.tiers) ? mt.tiers : [];
-  const rawModels = Array.isArray(mt.models) ? mt.models : [];
-  if (!rawTiers.length || !rawModels.length) return null;
-
-  const tiers = rawTiers
+export function normalizeMemberTierList(rawTiers) {
+  if (!Array.isArray(rawTiers)) return [];
+  return rawTiers
     .map((entry) => {
-      const id = String(entry?.tier || '').trim().toLowerCase();
-      const minDepositCredits = Number(entry?.min_deposit_credits);
-      const discountBps = Number(entry?.discount_bps);
+      const id = String(entry?.tier ?? entry?.id ?? '').trim().toLowerCase();
+      const rawCredits = entry?.min_deposit_credits ?? entry?.minDepositCredits;
+      const rawPrice = entry?.priceUsd;
+      const rawBps = entry?.discount_bps ?? entry?.discountBps;
+      const creditsFromField = (rawCredits === null || rawCredits === undefined || rawCredits === '')
+        ? NaN
+        : Number(rawCredits);
+      const priceNum = (rawPrice === null || rawPrice === undefined || rawPrice === '')
+        ? NaN
+        : Number(rawPrice);
+      const minDepositCredits = Number.isFinite(creditsFromField) && creditsFromField > 0
+        ? creditsFromField
+        : (Number.isFinite(priceNum) && priceNum > 0 ? Math.round(priceNum * 1_000_000) : NaN);
+      const discountBps = (rawBps === null || rawBps === undefined || rawBps === '')
+        ? NaN
+        : Number(rawBps);
       if (!/^[a-z0-9_-]+$/.test(id) || !Number.isFinite(minDepositCredits) || minDepositCredits <= 0) return null;
       if (!Number.isFinite(discountBps) || discountBps < 0 || discountBps > 5000) return null;
       const meta = MEMBER_TIER_META_BY_ID.get(id);
       const priceUsd = Math.round((minDepositCredits / 1_000_000) * 100) / 100;
+      const roundedBps = Math.round(discountBps);
+      const discountLabel = formatDiscountBpsPct(roundedBps);
       return {
         id,
         tier: id,
@@ -583,18 +593,29 @@ export function normalizeMemberTiersCatalog(rawCatalog) {
         shortName: meta?.shortName || `${id.charAt(0).toUpperCase()}${id.slice(1)}`,
         priceUsd,
         minDepositCredits,
-        discountBps: Math.round(discountBps),
-        discountPct: Math.round(discountBps) / 100,
-        discountLabel: formatDiscountBpsPct(discountBps),
+        discountBps: roundedBps,
+        discountPct: roundedBps / 100,
+        discountLabel,
         recommended: Boolean(meta?.recommended),
-        badge: meta?.recommended ? 'Most popular' : `${formatDiscountBpsPct(discountBps)} off`,
+        badge: meta?.recommended ? 'Most popular' : `${discountLabel} off`,
         icp: meta?.icp || '',
       };
     })
     .filter(Boolean)
-    .sort((a, b) => a.minDepositCredits - b.minDepositCredits);
+    .sort((a, b) => (a.minDepositCredits - b.minDepositCredits) || (a.discountBps - b.discountBps));
+}
 
-  if (!tiers.length) return null;
+/**
+ * Normalizes catalog.member_tiers from GET /v1/plans/catalog.
+ * Returns null while member_tiers is disabled or malformed.
+ */
+export function normalizeMemberTiersCatalog(rawCatalog) {
+  if (!rawCatalog || rawCatalog.unavailable) return null;
+  const mt = rawCatalog.member_tiers;
+  if (!mt || typeof mt !== 'object') return null;
+  const rawModels = Array.isArray(mt.models) ? mt.models : [];
+  const tiers = normalizeMemberTierList(mt.tiers);
+  if (!tiers.length || !rawModels.length) return null;
 
   const seen = new Set();
   const models = [];

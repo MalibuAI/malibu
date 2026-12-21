@@ -291,7 +291,8 @@ test('member tier renderers, signed-out preview, legacy notice, and 410 handler 
   assert.equal(hostileOut.includes('<img'), false);
   assert.equal(hostileOut.includes('<script>'), false);
   assert.equal(hostileOut.includes('<svg onload'), false);
-  assert.ok(hostileOut.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+  assert.ok(hostileOut.includes('Starter Plan'));
+  assert.ok(hostileOut.includes('5% off'));
 
   // Unsorted caller-supplied tiers and missing badge/shortName are normalized and sorted.
   const unsortedOut = renderSignedOutHtml('', undefined, {
@@ -306,8 +307,44 @@ test('member tier renderers, signed-out preview, legacy notice, and 410 handler 
   });
   assert.match(unsortedOut, /unlock 5% to 12% off 11 covered models/);
   assert.match(unsortedOut, /<span class="badge ">5% off<\/span>/);
-  assert.match(unsortedOut, /<strong>Starter Plan<\/strong>/);
+  assert.match(unsortedOut, /<strong>Starter<\/strong>/);
   assert.equal(unsortedOut.includes('undefined'), false);
+
+  // Empty tiers do not emit hardcoded 5% / 12% fallbacks, and hostile model names stay escaped.
+  const emptyTierProgress = renderMemberTiersProgressHtml({
+    ...status,
+    tier: '',
+    tierObj: null,
+    nextTier: '',
+    nextTierObj: null,
+    isMax: false,
+    tiers: [],
+  });
+  assert.equal(emptyTierProgress.includes('5%'), false);
+  assert.equal(emptyTierProgress.includes('12%'), false);
+
+  const hostileIncluded = renderMemberTiersIncludedHtml({
+    discountBps: 0,
+    tiers: [],
+    models: [{ name: '<img src=x onerror=alert(1)>', apiId: 'bad/model' }],
+  });
+  assert.equal(hostileIncluded.includes('<img'), false);
+  assert.ok(hostileIncluded.includes('&lt;img src=x onerror=alert(1)&gt;'));
+  assert.equal(hostileIncluded.includes('12%'), false);
+
+  // Out-of-bounds discountBps (>5000) and invalid tier IDs are rejected uniformly.
+  const boundedOut = renderSignedOutHtml('', undefined, {
+    memberTiers: {
+      windowDays: 30,
+      tiers: [
+        { id: 'bad<id>', minDepositCredits: 9_000_000, discountBps: 500 },
+        { id: 'custom', minDepositCredits: 10_000_000, discountBps: 9000 },
+      ],
+      models: norm.models,
+    },
+  });
+  assert.equal(boundedOut.includes('bad<id>'), false);
+  assert.equal(boundedOut.includes('90%'), false);
 
   // Non-numeric tier deposit inputs fall back safely to minReachedTopupUsd instead of NaN.
   assert.equal(computeMemberTierDepositUsd({ minDepositCredits: 'bad', priceUsd: NaN }, 'bad', { minReachedTopupUsd: 10 }), 10);
@@ -374,7 +411,7 @@ test('member tier renderers, signed-out preview, legacy notice, and 410 handler 
 test('balance.js declares el (data-attr helper), esc, lastPlanCatalog, closed, stripeMeta, and requestedPlanId in mount scope, avoids subscribePlan in member-tier mode, and keeps legacy cancel intact', () => {
   const balanceJs = readFileSync(join(ROOT, 'console/views/balance.js'), 'utf8');
   assert.match(balanceJs, /const el = \(name\) => root\.querySelector\(`\[data-\$\{name\}\]`\);/);
-  assert.match(balanceJs, /\bfunction esc\(/);
+  assert.match(balanceJs, /\bfunction esc\(s\) \{\s*return String\(s \?\? ''\)\.replace\(\/\[&<>\"\]\/g/);
   assert.match(balanceJs, /\blet lastPlanCatalog = null;/);
   assert.match(balanceJs, /\blet closed = false;/);
   assert.match(balanceJs, /\blet stripeMeta = getStripeCardMeta\(null\);/);
