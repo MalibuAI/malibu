@@ -34,7 +34,7 @@ Developers building uncensored chat frontends, security analysis tools, and auto
 ## Where DeepSeek V4.1 Flash Uncensored Wins
 
 - **Complex coding, static analysis & multi-step reasoning:** DeepSeek V4.1 checkpoints sustain stronger accuracy across structured tool invocations, diff generation, and multi-file defensive security audits.
-- **Member pricing on the non-Fast route:** `deepseek-v4.1-flash-uncensored` bills at standard pay-as-you-go, but its sibling `deepseek-v4.1-flash-1214-uncensored` is a Malibu Plans covered model: $9 to $149 deposited in 30 days takes 5% to 12% off its live rate, and 100% of the deposit stays as non-expiring universal credits.
+- **Member pricing on the 1214 sibling:** `deepseek-v4.1-flash-uncensored` bills at standard pay-as-you-go, while its sibling `deepseek-v4.1-flash-1214-uncensored` is a Malibu Plans covered model: $9 to $149 deposited in 30 days takes 5% to 12% off its live rate, and 100% of the deposit stays as non-expiring universal credits.
 - **Verifiable Intel TDX Privacy Option (`-tee`):** Switching the model string to the `deepseek-v4.1-flash-1214-uncensored-tee` SKU moves requests into RFC 9458 EHBP hardware enclaves inspectable at [malibu.tech/verify](/verify/). Community Apple Silicon pool routes like `glm-5.3-flash-uncensored` execute in operator Mac memory and should not receive regulated secrets.
 
 ## Live Uncensored Catalog Matrix

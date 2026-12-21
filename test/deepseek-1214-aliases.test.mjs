@@ -1,12 +1,22 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canonicalCatalogId } from '../src/models-data.mjs';
+import { buildUnifiedCatalog, canonicalCatalogId } from '../src/models-data.mjs';
 
 // The 1017-era ids now serve the 1214 Fast build and roll up under it; the TEE model stays apart.
 test('DeepSeek uncensored router aliases roll up to the service that serves them', () => {
   assert.equal(canonicalCatalogId('deepseek-v4.1-flash-1017-uncensored'), 'deepseek-v4.1-flash-uncensored');
   assert.equal(canonicalCatalogId('deepseek-v4-1-flash-1017-uncensored'), 'deepseek-v4.1-flash-uncensored');
   assert.equal(canonicalCatalogId('deepseek-v4.1-flash-1214-uncensored-tee'), 'deepseek-v4.1-flash-1214-uncensored-tee');
+
+  const catalog = buildUnifiedCatalog({
+    routerStats: {
+      models: [{ id: 'deepseek-v4.1-flash-uncensored', name: 'deepseek-v4.1-flash-uncensored', requests_24h: 10, tokens_24h: 1000 }],
+    },
+  });
+  const entry = catalog.find((m) => m.id === 'deepseek-v4.1-flash-uncensored');
+  assert.ok(entry, 'canonical entry must exist in unified catalog');
+  assert.equal(entry.name, 'DeepSeek V4.1 Flash Uncensored');
+  assert.doesNotMatch(entry.name, /\(Fast\)/i);
 });
 
 test('retired TEE ids resolve to the 1214 TEE SKU', () => {
