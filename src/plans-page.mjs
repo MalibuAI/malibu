@@ -303,6 +303,22 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       if (next !== current) link.setAttribute('href', next);
     });
   }
+  // Every tier covers the same models, so a "more models" toggle opens and
+  // closes the toggles of the cards in the same grid row, keeping that row the
+  // same height. Cards in other rows (2-column tablets, stacked phones) are
+  // left alone, so a tap never moves the card the reader is looking at.
+  // offsetTop ignores the featured card's translateY lift.
+  const modelToggles = [...document.querySelectorAll('details[data-models-more]')];
+  const rowOf = (toggle) => toggle.closest('.plans-tier-card')?.offsetTop ?? NaN;
+  modelToggles.forEach((toggle) => {
+    toggle.addEventListener('toggle', () => {
+      const row = rowOf(toggle);
+      modelToggles.forEach((other) => {
+        if (other === toggle || other.open === toggle.open) return;
+        if (Math.abs(rowOf(other) - row) < 2) other.open = toggle.open;
+      });
+    });
+  });
   const calc = initMemberCalculator();
   hydrateLiveMemberTiers(calc);
 }
