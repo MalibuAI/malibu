@@ -3,7 +3,7 @@ export const PLANS_BANNER_STARTER_HREF = '/console/balance/?plan=starter';
 export const PLANS_BANNER_BUILDER_HREF = '/console/balance/?plan=builder';
 export const PLANS_BANNER_PLANS_HREF = '/plans/';
 export const PLANS_BANNER_COPY =
-  'Uncensored, frontier, and coding models including GLM 5.3 Flash Uncensored and DeepSeek V4.1 Flash. Deposit $9 or $19, keep 100% as non-expiring credits.';
+  'Deposit $9 to $149 over 30 days to unlock 5% to 12% off 11 covered models automatically. 100% stays spendable as non-expiring credits.';
 export const PLANS_BANNER_STARTER_CTA_LABEL = 'Starter Plan ($9)';
 export const PLANS_BANNER_CTA_LABEL = 'Builder Plan ($19) →';
 export const PLANS_BANNER_SECONDARY_LABEL = 'See plans';
@@ -27,10 +27,11 @@ export function dismissPlansBanner(storage = globalThis.localStorage) {
   }
 }
 
-/** Checks whether the /v1/plans/me payload reports an active Malibu Plan. */
+/** Checks whether the /v1/plans/me payload reports an active Malibu Plan or member tier. */
 export function hasActiveWholesalePass(planData) {
   if (!planData || planData.unavailable) return false;
   if (planData?.unlimited?.active === true) return true;
+  if (String(planData?.member?.tier || '').trim()) return true;
   const tier = String(planData?.subscription?.tier || planData?.tier || '').trim().toLowerCase();
   return Boolean(planData.active && (tier || planData.subscription));
 }

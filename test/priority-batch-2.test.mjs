@@ -265,8 +265,9 @@ test('Console Activity filters errors/402 cleanly, aggregates per-model spend/to
 
   const callout402 = renderBalance402CalloutHtml(1);
   assert.ok(callout402.includes('/console/balance/?plan=builder'));
-  assert.ok(callout402.includes('Starter Plan ($9)'));
-  assert.ok(callout402.includes('Builder Plan ($19)'));
+  assert.ok(callout402.includes('Starter Plan'));
+  assert.ok(callout402.includes('Builder Plan'));
+  assert.ok(callout402.includes('5% to 12% off 11 covered models'));
   assert.equal(/[—–]/.test(callout402), false);
   assert.equal(/Wholesale Pass/i.test(callout402), false);
 });
@@ -296,9 +297,9 @@ test('Console Home and Billing contextual Malibu Plans upgrade prompt triggers o
   const homeHtml = renderUpgradePromptHtml(both, { surface: 'home' });
   assert.ok(homeHtml.includes('Starter Plan ($9)'));
   assert.ok(homeHtml.includes('Builder Plan ($19)'));
-  assert.ok(homeHtml.includes('uncensored, frontier, and coding models'));
-  assert.ok(homeHtml.includes('GLM 5.3 Flash Uncensored'));
-  assert.ok(homeHtml.includes('DeepSeek V4.1 Flash'));
+  assert.ok(homeHtml.includes('11 covered models'));
+  assert.ok(homeHtml.includes('GLM 5.3 Uncensored'));
+  assert.ok(homeHtml.includes('DeepSeek V4.1 Flash 1214'));
   assert.ok(homeHtml.includes('Pro Plan'));
   assert.ok(homeHtml.includes('Max Plan'));
   assert.ok(homeHtml.includes('non-expiring universal credits'));

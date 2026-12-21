@@ -63,7 +63,7 @@ export function renderUpgradePromptHtml(state, { surface = 'home', esc = escapeT
     headline = `${state.quotaPercent}% of your daily free quota is used.`;
   }
 
-  const body = 'Unlock uncensored, frontier, and coding models including GLM 5.3 Flash Uncensored and DeepSeek V4.1 Flash with Malibu Plans: Starter Plan ($9), Builder Plan ($19), Pro Plan, or Max Plan. 100% of your deposit stays spendable as non-expiring universal credits.';
+  const body = 'Deposit over 30 days to unlock automatic Malibu Plans discounts (5% Starter Plan at $9, 8% Builder Plan at $19, 10% Pro Plan at $49, 12% Max Plan at $149) on 11 covered models including GLM 5.3 Uncensored and DeepSeek V4.1 Flash 1214. 100% stays spendable as non-expiring universal credits.';
 
   const actions = surface === 'billing'
     ? `<button class="btn ghost sm" type="button" data-upgrade-pick-starter>Select Starter Plan ($9)</button>

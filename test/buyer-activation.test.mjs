@@ -90,10 +90,10 @@ test('sanitizeKeyErrorText redacts raw keys and 402 CTA links directly to /conso
   const cta = renderInsufficientBalanceCtaHtml({ model: 'openai/gpt-6.2-astra' });
   assert.ok(cta.includes(`href="${BUILDER_PLAN_HREF}"`));
   assert.ok(cta.includes('/console/balance/?plan=builder'));
-  assert.ok(cta.includes('Starter Plan $9'));
-  assert.ok(cta.includes('Builder Plan $19'));
+  assert.ok(cta.includes('Starter Plan, 5% off'));
+  assert.ok(cta.includes('Builder Plan, 8% off'));
   assert.ok(cta.includes('100% kept as non-expiring universal credits'));
-  assert.ok(cta.includes('Upgrade with Malibu Plans'));
+  assert.ok(cta.includes('Add credits (Malibu Plans)'));
   assert.equal(/[—–]/.test(cta), false);
   assert.equal(/Wholesale Pass/i.test(cta), false);
   assert.equal(FORBIDDEN_SUPPLIER.test(cta), false);

@@ -90,7 +90,7 @@ test('resolvePriceComparison computes official API benchmarks, live-rate guard, 
   assert.equal(qwen4.discountPct, 0);
   assert.equal(qwen4.planBest, true);
   assert.equal(qwen4.planBaseline, 'Malibu PAYG');
-  assert.equal(qwen4.planDiscountPct, 54);
+  assert.equal(qwen4.planDiscountPct, 12);
 
   // Guard: if Malibu rate >= benchmark, never emit a negative or misleading discount.
   const expensive = resolvePriceComparison(
@@ -122,16 +122,17 @@ test('resolvePriceComparison computes official API benchmarks, live-rate guard, 
   assert.equal(forcedNonTeeCanonical.planBest, false);
 });
 
-test('plans/index.html exposes included models and rates above the fold plus Savings column', () => {
+test('plans/index.html exposes included models and member tier discounts above the fold', () => {
   const html = read('plans/index.html');
   const aboveCalc = html.split('<section id="calculator"')[0];
   assert.match(aboveCalc, /Included on every Malibu Plan/);
-  assert.match(aboveCalc, /DeepSeek V4\.1 Flash \$0\.014 \/ \$0\.105/);
-  assert.match(aboveCalc, /-95% in \/ -91% out vs official/);
-  assert.match(html, /<th scope="col">Savings<\/th>/);
-  assert.match(html, /-95% in \/ -91% out vs Official/);
-  assert.match(html, /-15% in \/ -12% out vs Malibu PAYG/);
-  assert.match(html, /-32% in \/ -61% out vs Malibu PAYG/);
+  assert.match(aboveCalc, /5% off/);
+  assert.match(aboveCalc, /8% off/);
+  assert.match(aboveCalc, /10% off/);
+  assert.match(aboveCalc, /12% off/);
+  assert.match(aboveCalc, /11 covered models/);
+  assert.match(html, /Claude models and TEE routes stay on standard PAYG/);
+  assert.match(html, /<th scope="col" id="th-max" class="plans-col-max">Max \(12%\)<\/th>/);
 });
 
 test('Console surfaces Plans & Billing, derived rates, official discounts, and What you get overview', () => {
@@ -496,7 +497,7 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
 
   const qwenCard = renderModelCards({ models: [] }, qwenRateCard)
     .match(/<article[^>]*data-model-slug="qwen-4-35b-uncensored"[\s\S]*?<\/article>/)?.[0] || '';
-  assert.match(qwenCard, /-54% on Plans \(vs Malibu PAYG\)/);
+  assert.match(qwenCard, /-12% on Plans \(vs Malibu PAYG\)/);
   assert.doesNotMatch(qwenCard, /undefined|pricing-price-orig/);
 
   // -tee SKUs never inherit base-model reference prices, Plan pills, or the discounted filter.

@@ -2,7 +2,7 @@
 // Sources: public/announcements.json, vs/cloud-apis/index.html,
 // vs/boundless/index.html, vs/index.html, and
 // docs/guides/pricing-comparison.mdx.
-import { WHOLESALE_MODELS } from './plans-data.mjs';
+import { MEMBER_COVERED_MODELS, WHOLESALE_MODELS, discountedRate } from './plans-data.mjs';
 
 export const OFFICIAL_MODEL_BENCHMARKS = Object.freeze({
   'deepseek-v4.1-flash': { in: 0.30, out: 1.20, label: 'DeepSeek API' },
@@ -29,6 +29,12 @@ export const OFFICIAL_MODEL_BENCHMARKS = Object.freeze({
 });
 
 const WHOLESALE_BY_API_ID = new Map(WHOLESALE_MODELS.map((m) => [m.apiId, m]));
+const MEMBER_MODEL_BY_KEY = new Map();
+for (const m of MEMBER_COVERED_MODELS) {
+  MEMBER_MODEL_BY_KEY.set(m.apiId.toLowerCase(), m);
+  MEMBER_MODEL_BY_KEY.set(m.slug.toLowerCase(), m);
+}
+const MAX_MEMBER_DISCOUNT_BPS = 1200;
 
 export function parseUsdPrice(value) {
   if (value === null || value === undefined || value === '') return NaN;
@@ -117,7 +123,24 @@ export function resolvePriceComparison(slug, price, canonicalize = null) {
   let planBaseline = null;
   let planDiscountPct = 0;
 
-  if (planModel?.t2) {
+  const memberModel = lookupByKeys(MEMBER_MODEL_BY_KEY, raw, canonical, bare);
+  const hasLivePrice = Number.isFinite(curIn) && curIn > 0 && Number.isFinite(curOut) && curOut > 0;
+  if (memberModel && hasLivePrice) {
+    const baseIn = curIn;
+    const baseOut = curOut;
+    const bestIn = discountedRate(baseIn, MAX_MEMBER_DISCOUNT_BPS);
+    const bestOut = discountedRate(baseOut, MAX_MEMBER_DISCOUNT_BPS);
+    planBestPrompt = formatBenchmarkUsd(bestIn);
+    planBestCompletion = formatBenchmarkUsd(bestOut);
+    planTier = 'Max Plan';
+    if (bench?.in != null && bench?.out != null && bench.in > bestIn && bench.out > bestOut) {
+      planBaseline = bench.label || 'Official API';
+      planDiscountPct = calcBlendedSavingsPct(bench.in, bench.out, bestIn, bestOut);
+    } else {
+      planBaseline = 'Malibu PAYG';
+      planDiscountPct = Math.round(MAX_MEMBER_DISCOUNT_BPS / 100);
+    }
+  } else if (planModel?.t2) {
     planBestPrompt = formatBenchmarkUsd(planModel.t2.in);
     planBestCompletion = formatBenchmarkUsd(planModel.t2.out);
     planTier = 'Builder Plan';
@@ -135,7 +158,7 @@ export function resolvePriceComparison(slug, price, canonicalize = null) {
     officialCompletion,
     benchmarkLabel,
     discountPct,
-    planBest: Boolean(planModel?.t2),
+    planBest: Boolean((memberModel && hasLivePrice) || planModel?.t2),
     planBestPrompt,
     planBestCompletion,
     planTier,
