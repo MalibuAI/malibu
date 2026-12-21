@@ -58,7 +58,6 @@ export const UNLIMITED_PLAN = Object.freeze({
   modelName: UNLIMITED_MODEL.name,
   // Balance purchases only; the card subscription renews automatically.
   autoRenew: false,
-  betaCap: 50,
   // No monthly token cap. Past fairUseUnitsPerDay weighted units in a rolling
   // 24 hours, requests run in a slower lane (slowLaneStartUnitsPerHour, easing to
   // slowLaneFloorUnitsPerHour) until the rolling total drops back under it.
