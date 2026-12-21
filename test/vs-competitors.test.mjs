@@ -128,8 +128,8 @@ test('quoted Malibu rates and plan tiers on new /vs/ pages match derived catalog
 
   const featherlessHtml = readFileSync(join(ROOT, 'vs', 'featherless', 'index.html'), 'utf8');
   assert.ok(hasRatePair(featherlessHtml, dsTee), 'featherless missing dsTee rate');
-  assert.ok(featherlessHtml.includes(`$${starter.priceUsd} Starter Plan`), 'featherless missing Starter Plan price');
-  assert.ok(featherlessHtml.includes(`$${builder.priceUsd} Builder Plan`), 'featherless missing Builder Plan price');
+  assert.ok(featherlessHtml.includes(`$${starter.priceUsd} Starter`), 'featherless missing Starter price');
+  assert.ok(featherlessHtml.includes(`$${builder.priceUsd} Builder`), 'featherless missing Builder price');
   assert.match(featherlessHtml, /DeepSeek V4\.1 Flash 1214 Uncensored TEE/);
 
   const nanogptHtml = readFileSync(join(ROOT, 'vs', 'nanogpt', 'index.html'), 'utf8');
@@ -150,7 +150,7 @@ test('quoted Malibu rates and plan tiers on new /vs/ pages match derived catalog
   const caiHtml = readFileSync(join(ROOT, 'vs', 'character-ai-api', 'index.html'), 'utf8');
   assert.ok(hasRatePair(caiHtml, dsTee), 'character-ai-api missing dsTee rate');
   assert.ok(caiHtml.includes(`$${starter.priceUsd} Starter`), 'character-ai-api missing Starter price');
-  assert.ok(caiHtml.includes(`$${builder.priceUsd} Builder Plan`), 'character-ai-api missing Builder price');
+  assert.ok(caiHtml.includes(`$${builder.priceUsd} Builder`), 'character-ai-api missing Builder price');
   assert.match(caiHtml, /GLM 5\.3 Flash Uncensored/);
   assert.match(caiHtml, /DeepSeek V4\.1 Flash 1214 Uncensored TEE/);
 });

@@ -83,7 +83,7 @@ Rates below per 1M tokens are injected at build time from the live catalog rate 
 
 <!--live:uncensored-table-->
 
-Usage deducts from active [Malibu Plans](/plans/) allowances or Base USDC balance, and new accounts receive the documented free daily quota from [API keys](/console/keys/).
+Usage deducts from active [Member Tiers](/plans/) allowances or Base USDC balance, and new accounts receive the documented free daily quota from [API keys](/console/keys/).
 
 ## Verification and data handling
 
