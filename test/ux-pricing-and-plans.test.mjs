@@ -132,7 +132,7 @@ test('resolvePriceComparison computes official API benchmarks, live-rate guard, 
 test('plans/index.html exposes included models and member tier discounts above the fold', () => {
   const html = read('plans/index.html');
   const aboveCalc = html.split('<section id="calculator"')[0];
-  const cards = aboveCalc.match(/<article class="plans-tier-card[^"]*">[\s\S]*?<\/article>/g) || [];
+  const cards = aboveCalc.match(/<article class="plans-tier-card[^"]*"[^>]*>[\s\S]*?<\/article>/g) || [];
   assert.equal(cards.length, 4, 'four tier cards');
   const expectedNames = MEMBER_COVERED_MODELS.map((m) => m.name).sort();
   let firstCardOrder = null;
