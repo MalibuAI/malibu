@@ -8,6 +8,12 @@
 
 import { UNLIMITED_FUNNEL_CONFIG, unlimitedStandardModel } from '../../src/unlimited-config.mjs';
 import { UNLIMITED_PLAN } from '../../src/plans-data.mjs';
+import {
+  formatCentsUsd,
+  formatPromoError,
+  formatUnlimitedPromoSummary,
+  normalizePromoInput,
+} from './promo-helpers.mjs';
 
 /** One sentence on image input when the flag is on, else ''. Text from constants only. */
 export function unlimitedImageInputNote(features = UNLIMITED_FUNNEL_CONFIG.features) {
@@ -96,7 +102,8 @@ export function parseUnlimitedFunnelParams(search = '', { maxSeats = PRICING.max
   const checkoutRaw = get('checkout');
   const checkout = checkoutRaw === 'success' || checkoutRaw === 'cancel' ? checkoutRaw : '';
   const go = get('go') === 'checkout' ? 'checkout' : '';
-  return { plan, mode, billing, payment, seats, src, action, checkout, go };
+  const promo = normalizePromoInput(p.get('promo') || '');
+  return { plan, mode, billing, payment, seats, src, action, checkout, go, promo };
 }
 
 /**
@@ -169,12 +176,15 @@ export function resolveUnlimitedCheckoutIntent(params = {}, features = {}, statu
  * Plain-language renewal terms shown next to the checkout button. The text
  * names today's charge, the first renewal date and amount, and how to cancel.
  */
-export function buildRenewalDisclosure(kind, seats = 1, nowMs = Date.now()) {
+export function buildRenewalDisclosure(kind, seats = 1, nowMs = Date.now(), promoValidation = null) {
   const n = clampSeats(seats);
   const seatLabel = `${n} seat${n === 1 ? '' : 's'}`;
   const monthly = PRICING.monthlyUsd * n;
   const annual = PRICING.annualUsd * n;
   const cancel = 'Cancel in 1 click under Plans & Billing in Console. The plan keeps working until the end of the time you paid for.';
+  const validPromo = promoValidation && promoValidation.valid === true
+    && (promoValidation.mode === kind || !promoValidation.mode)
+    && (!promoValidation.seats || Number(promoValidation.seats) === n);
   if (kind === 'trial') {
     const renewIso = new Date(nowMs + PRICING.trialHours * 3_600_000).toISOString();
     return {
@@ -184,9 +194,31 @@ export function buildRenewalDisclosure(kind, seats = 1, nowMs = Date.now()) {
     };
   }
   if (kind === 'annual') {
+    if (validPromo) {
+      const firstUsd = formatCentsUsd(promoValidation.net_cents);
+      const savedUsd = formatCentsUsd(promoValidation.discount_cents);
+      const listUsd = formatCentsUsd(promoValidation.subtotal_cents);
+      const code = normalizePromoInput(promoValidation.code);
+      return {
+        today: `${firstUsd} today for 1 year (${seatLabel}, ${code} saves ${savedUsd} off ${listUsd}).`,
+        renewal: `Renews automatically every year at ${listUsd} until you cancel.`,
+        cancel,
+      };
+    }
     return {
       today: `${money(annual)} today for 1 year (${seatLabel}).`,
       renewal: `Renews automatically every year at ${money(annual)} until you cancel.`,
+      cancel,
+    };
+  }
+  if (validPromo) {
+    const firstUsd = formatCentsUsd(promoValidation.net_cents);
+    const savedUsd = formatCentsUsd(promoValidation.discount_cents);
+    const listUsd = formatCentsUsd(promoValidation.subtotal_cents);
+    const code = normalizePromoInput(promoValidation.code);
+    return {
+      today: `${firstUsd} today for 1 month (${seatLabel}, ${code} saves ${savedUsd} off ${listUsd}).`,
+      renewal: `Renews automatically every month at ${listUsd} until you cancel.`,
       cancel,
     };
   }
@@ -329,6 +361,7 @@ export function formatUnlimitedSubscriptionError(err, fallback) {
     case 'invalid_json':
       return 'Checkout could not start because of a Console error. Refresh the page and try again.';
     default:
+      if (code.startsWith('promo_')) return formatPromoError(err, fallback);
       return err?.message || fallback;
   }
 }
@@ -355,26 +388,64 @@ export function renderUnlimitedOfferHtml(state = {}) {
   const f = state.features || {};
   const kind = state.kind === 'annual' || state.kind === 'trial' ? state.kind : 'monthly';
   const seats = kind === 'trial' ? 1 : clampSeats(state.seats);
-  const d = buildRenewalDisclosure(kind, seats, state.nowMs ?? Date.now());
+  const promo = state.promo && typeof state.promo === 'object' ? state.promo : null;
+  const promoResult = promo?.result && promo.result.valid === true
+    && kind !== 'trial'
+    && (promo.result.mode === kind || !promo.result.mode)
+    && (!promo.result.seats || Number(promo.result.seats) === seats)
+    ? promo.result
+    : null;
+  const d = buildRenewalDisclosure(kind, seats, state.nowMs ?? Date.now(), promoResult);
   const priceMain = kind === 'annual'
-    ? `${money(PRICING.annualUsd * seats)}<span> / year</span>`
+    ? (promoResult
+      ? `<s class="unl-price-was">${esc(formatCentsUsd(promoResult.subtotal_cents))}</s> ${esc(formatCentsUsd(promoResult.net_cents))}<span> / first yr</span>`
+      : `${money(PRICING.annualUsd * seats)}<span> / year</span>`)
     : kind === 'trial'
       ? `${money(PRICING.trialUsd)}<span> for ${PRICING.trialHours}h, then ${money(PRICING.monthlyUsd)}/mo</span>`
-      : `${money(PRICING.monthlyUsd * seats)}<span> / month</span>`;
+      : (promoResult
+        ? `<s class="unl-price-was">${esc(formatCentsUsd(promoResult.subtotal_cents))}</s> ${esc(formatCentsUsd(promoResult.net_cents))}<span> / first mo</span>`
+        : `${money(PRICING.monthlyUsd * seats)}<span> / month</span>`);
   const blocked = Boolean(state.unavailableReason);
   const ctaLabel = kind === 'trial'
     ? `Start ${money(PRICING.trialUsd)} trial`
     : kind === 'annual'
-      ? `Subscribe (${money(PRICING.annualUsd * seats)}/yr)`
-      : `Subscribe (${money(PRICING.monthlyUsd * seats)}/mo)`;
+      ? (promoResult ? `Subscribe (${formatCentsUsd(promoResult.net_cents)} first yr)` : `Subscribe (${money(PRICING.annualUsd * seats)}/yr)`)
+      : (promoResult ? `Subscribe (${formatCentsUsd(promoResult.net_cents)} first mo)` : `Subscribe (${money(PRICING.monthlyUsd * seats)}/mo)`);
   const billingToggle = f.annualEnabled ? `<div class="unl-cycle" role="group" aria-label="Billing period">
-        <button type="button" class="unl-cycle-btn" data-unl-kind="${f.trialEnabled && state.trialEligible !== false ? 'trial' : 'monthly'}" aria-pressed="${kind !== 'annual'}">Monthly</button>
+        <button type="button" class="unl-cycle-btn" data-unl-kind="${f.trialEnabled && state.trialEligible !== false && !promo?.code ? 'trial' : 'monthly'}" aria-pressed="${kind !== 'annual'}">Monthly</button>
         <button type="button" class="unl-cycle-btn" data-unl-kind="annual" aria-pressed="${kind === 'annual'}">Annual · ${PRICING.annualMonthsFree} months free</button>
       </div>` : '';
   const altLinks = [];
   if (kind === 'trial') altLinks.push(`<button type="button" class="unl-link-btn" data-unl-kind="monthly">Skip the trial and start at ${money(PRICING.monthlyUsd)}/mo</button>`);
-  if (kind !== 'trial' && f.trialEnabled && state.trialEligible !== false) altLinks.push(`<button type="button" class="unl-link-btn" data-unl-kind="trial">Try a day for ${money(PRICING.trialUsd)} first</button>`);
+  if (kind !== 'trial' && f.trialEnabled && state.trialEligible !== false && !promo?.code) altLinks.push(`<button type="button" class="unl-link-btn" data-unl-kind="trial">Try a day for ${money(PRICING.trialUsd)} first</button>`);
   if (f.cryptoPayEnabled && !state.signInRequired) altLinks.push(`<button type="button" class="unl-link-btn" data-pass-subscribe="${esc(UNLIMITED_PLAN.id)}">Pay ${money(PRICING.monthlyUsd)} for 30 days from Base USDC / Tron USDT balance (no auto-renew)</button>`);
+
+  let promoHtml = '';
+  if (!state.signInRequired && promo) {
+    if (kind === 'trial') {
+      promoHtml = promo.code
+        ? `<p class="hint unl-promo-trial-note">Promo code <strong>${esc(promo.code)}</strong> applies to monthly or annual billing. <button type="button" class="unl-link-btn" data-unl-kind="monthly">Switch to Monthly</button></p>`
+        : `<p class="hint unl-promo-trial-note"><button type="button" class="unl-link-btn" data-unl-promo-toggle>Have a promo code? Use on Monthly or Annual</button></p>`;
+    } else if (!promo.open && !promo.code && !promo.error) {
+      promoHtml = `<div class="unl-promo-box"><button type="button" class="unl-link-btn" data-unl-promo-toggle>Have a promo code?</button></div>`;
+    } else {
+      const statusText = promo.checking
+        ? 'Checking code…'
+        : promo.error
+          ? promo.error
+          : promoResult
+            ? formatUnlimitedPromoSummary(promoResult, { mode: kind })
+            : '';
+      promoHtml = `<div class="unl-promo-box" data-unl-promo-box>
+        <div class="unl-promo-row">
+          <input type="text" class="unl-promo-input" data-unl-promo-input maxlength="32" autocomplete="off" spellcheck="false" value="${esc(promo.code || '')}" placeholder="PROMO CODE" aria-label="Unlimited promo code" ${state.busy ? 'disabled' : ''} />
+          <button type="button" class="btn ghost sm" data-unl-promo-apply ${state.busy || promo.checking ? 'disabled' : ''}>${promo.checking ? 'Checking…' : 'Apply'}</button>
+          ${(promo.code || promoResult || promo.error) ? `<button type="button" class="btn ghost sm" data-unl-promo-clear ${state.busy ? 'disabled' : ''}>Clear</button>` : ''}
+        </div>
+        ${statusText ? `<p class="hint unl-promo-status${promo.error ? ' err' : promoResult ? ' ok' : ''}" role="status">${esc(statusText)}</p>` : ''}
+      </div>`;
+    }
+  }
 
   return `<div class="pass-unlimited-card unl-offer ${state.highlighted ? 'is-requested' : ''}" data-unl-offer>
       <div class="pass-unlimited-top">
@@ -391,6 +462,7 @@ export function renderUnlimitedOfferHtml(state = {}) {
         ${billingToggle}
         ${kind === 'trial' ? '' : seatStepperHtml({ seats, disabled: state.busy })}
       </div>
+      ${promoHtml}
       <div class="unl-terms" data-unl-terms>
         <p><strong>${esc(d.today)}</strong> ${esc(d.renewal)}</p>
         <p>${esc(d.cancel)}</p>

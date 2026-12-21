@@ -29,6 +29,7 @@ import {
 
 import { dataUrlToBlob, firstStartFrameModel, startFrameProblem, stashStartFrame } from '../start-frame.mjs';
 import { extractVideoModels } from '../videos-helpers.mjs';
+import { STUDIO_BONUS_CLARITY_NOTE, formatStudioBalanceLabel, parseBalanceSplit } from './promo-helpers.mjs';
 
 export const title = 'Images';
 
@@ -158,6 +159,7 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
               <button type="button" class="btn" data-submit>Generate</button>
             </div>
           </div>
+          <p class="studio-bonus-note" data-bonus-clarity-note hidden>${esc(STUDIO_BONUS_CLARITY_NOTE)}</p>
 
           <div class="img-error-box" data-error-box hidden role="alert"></div>
         </section>
@@ -444,23 +446,38 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
   }
 
   async function refreshBalance() {
+    const goBtn = $('[data-go-balance]');
+    const noteEl = $('[data-bonus-clarity-note]');
     if (authMode() !== 'key') {
       balanceUsd = null;
       balanceLabelEl.textContent = authMode() === 'demo' ? 'Demo · Billing' : 'Sign in / Billing';
+      if (goBtn) goBtn.removeAttribute('title');
+      if (noteEl) noteEl.hidden = true;
       return;
     }
     try {
       const b = await getBalance();
       if (disposed) return;
-      const usd = Number(b?.balance_usd ?? b?.usd ?? b?.available_usd);
-      if (Number.isFinite(usd)) {
-        balanceUsd = usd;
-        balanceLabelEl.textContent = `Balance ${formatUsd(usd)}`;
+      const split = parseBalanceSplit(b);
+      if (split.known) {
+        balanceUsd = split.paidUsd;
+        balanceLabelEl.textContent = formatStudioBalanceLabel(b);
+        if (goBtn) {
+          if (split.bonusUsd > 0) goBtn.setAttribute('title', STUDIO_BONUS_CLARITY_NOTE);
+          else goBtn.removeAttribute('title');
+        }
+        if (noteEl) noteEl.hidden = !(split.bonusUsd > 0);
       } else {
         balanceLabelEl.textContent = 'Billing';
+        if (goBtn) goBtn.removeAttribute('title');
+        if (noteEl) noteEl.hidden = true;
       }
     } catch {
-      if (!disposed) balanceLabelEl.textContent = 'Billing';
+      if (!disposed) {
+        balanceLabelEl.textContent = 'Billing';
+        if (goBtn) goBtn.removeAttribute('title');
+        if (noteEl) noteEl.hidden = true;
+      }
     }
   }
 

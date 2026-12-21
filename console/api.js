@@ -449,12 +449,13 @@ async function postUnlimited(path, body, fallbackMessage, idempotencyKey = '') {
  * successUrl / cancelUrl must be https://malibu.tech/... (the API refuses any
  * other origin); omit them to get the API's /console/balance/ defaults.
  */
-export function createUnlimitedCheckout({ mode, seats = 1, src = '', successUrl = '', cancelUrl = '', idempotencyKey = '' }) {
+export function createUnlimitedCheckout({ mode, seats = 1, src = '', promoCode = '', successUrl = '', cancelUrl = '', idempotencyKey = '' }) {
   const referralCode = referralCodeForCheckout();
   return postUnlimited('checkout', {
     mode,
     seats: Number(seats) || 1,
     ...(src ? { src } : {}),
+    ...(promoCode ? { promo_code: promoCode } : {}),
     ...(referralCode ? { referral_code: referralCode } : {}),
     ...(successUrl ? { success_url: successUrl } : {}),
     ...(cancelUrl ? { cancel_url: cancelUrl } : {}),
@@ -548,17 +549,93 @@ export async function submitDepositTx({ rail = '', intentId = '', txHash, signat
 }
 
 // SPEC-052-R008: Opt-in Stripe card top-up and auto-recharge.
-export async function createStripeCheckout({ amountUsd, savePaymentMethod = false }) {
+export async function createStripeCheckout({ amountUsd, savePaymentMethod = false, promoCode = '', idempotencyKey = '' }) {
+  const key = String(idempotencyKey || '').trim();
+  const cleanPromo = String(promoCode || '').trim().toUpperCase();
   const r = await fetch(`${BASE}/v1/balance/stripe/checkout`, {
     method: 'POST',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      ...authHeaders(),
+      ...(key ? { 'Idempotency-Key': key } : {}),
+    },
     body: JSON.stringify({
       amount_usd: Number(amountUsd),
       save_payment_method: Boolean(savePaymentMethod),
+      ...(cleanPromo ? { promo_code: cleanPromo } : {}),
     }),
   });
   const j = await readJSON(r);
   if (!r.ok) throwGatewayError(r, j, 'Could not start Stripe Checkout.');
+  return j;
+}
+
+// Promo codes (Phase 1 Unlimited Stripe coupons + Phase 2 PAYG bonus credits).
+export async function validatePromoCode({
+  code,
+  appliesTo = 'unlimited',
+  mode = '',
+  seats = 1,
+  rail = '',
+  amountUsd = '',
+  amountCredits = null,
+} = {}) {
+  const body = {
+    code: String(code || '').trim().toUpperCase(),
+    applies_to: appliesTo,
+  };
+  if (appliesTo === 'unlimited') {
+    if (mode) body.mode = mode;
+    body.seats = Number(seats) || 1;
+  } else {
+    if (rail) body.rail = rail;
+    if (amountCredits != null && Number.isFinite(Number(amountCredits)) && Number(amountCredits) > 0) {
+      body.amount_credits = Math.floor(Number(amountCredits));
+    } else if (String(amountUsd || '').trim() !== '') {
+      body.amount_usd = String(amountUsd).trim();
+    }
+  }
+  const r = await fetch(`${BASE}/v1/promos/validate`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify(body),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not validate promo code.');
+  return j;
+}
+
+export async function claimCryptoPromo({ code, rail }) {
+  const r = await fetch(`${BASE}/v1/promos/claim`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({
+      code: String(code || '').trim().toUpperCase(),
+      rail: String(rail || '').trim().toLowerCase(),
+    }),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not activate promo code.');
+  return j;
+}
+
+export async function getActivePromos() {
+  const r = await fetch(`${BASE}/v1/promos/active`, {
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load active promos.');
+  return j;
+}
+
+export async function cancelCryptoPromoClaim(claimId) {
+  const r = await fetch(`${BASE}/v1/promos/claim/${encodeURIComponent(String(claimId || '').trim())}`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not cancel promo claim.');
   return j;
 }
 
