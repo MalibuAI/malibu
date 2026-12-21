@@ -892,7 +892,7 @@ export function renderLlmsFullTxt(models, generatedAt = new Date().toISOString()
     `- Qwen 4 35B vs. DeepSeek V4.1 Uncensored: ${SITE}/uncensored/qwen-4-35b-uncensored-vs-deepseek-v41-uncensored/`,
     `- Client Guides (SillyTavern, Janitor AI, OpenWebUI/LibreChat, Coding Agents, Freebuff & FreeMilk): ${SITE}/docs/guides/sillytavern`,
     '',
-    '## Member Tiers (Member Discounts)',
+    '## Member Tiers',
     'Paid deposits by card, Base USDC, or Tron USDT over the last 30 days set the tier automatically, with nothing to subscribe to. 100% of every deposit stays spendable as non-expiring universal credits across all Malibu models.',
     ...PUBLIC_PLANS.map((t) => `- **${t.name}** ($${t.priceUsd} deposited in 30 days): ${t.discountLabel} off live pay-as-you-go on the ${MEMBER_COVERED_MODELS.length} covered models.`),
     `- Covered models: ${MEMBER_COVERED_MODELS.map((m) => m.slug).join(', ')}. Claude models, TEE routes, and other models bill at standard pay-as-you-go.`,

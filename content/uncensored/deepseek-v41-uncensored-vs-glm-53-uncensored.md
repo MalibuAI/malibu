@@ -21,7 +21,7 @@ Developers building uncensored chat frontends, security analysis tools, and auto
 | --- | --- | --- | --- | --- |
 | **API Model ID** | `glm-5.3-flash-uncensored` | `deepseek-v4.1-flash-uncensored` | `deepseek-v4.1-flash-1214-uncensored-tee` | `glm-5.3-uncensored` |
 | **Standard PAYG (in / out per 1M)** | `$0.096 / $0.32` | `$0.15 / $0.56` | `$0.58 / $1.79` | `$1.29 / $2.69` |
-| **Member Tiers member discount ($9 to $149 deposited in 30 days)** | Not covered | Not covered | Not covered | 5% to 12% off |
+| **Member Tier discount ($9 to $149 deposited in 30 days)** | Not covered | Not covered | Not covered | 5% to 12% off |
 | **1M Free Daily Pool Eligible** | Yes (Apple Silicon pool) | Paid universal credits | Paid universal credits | Paid universal credits |
 | **Hardware Execution Tier** | Community Apple Silicon MLX | Malibu Router | Intel TDX / TEE enclave | Malibu Router |
 
@@ -34,7 +34,7 @@ Developers building uncensored chat frontends, security analysis tools, and auto
 ## Where DeepSeek V4.1 Flash 1214 Uncensored (Fast) Wins
 
 - **Complex coding, static analysis & multi-step reasoning:** DeepSeek V4.1 checkpoints sustain stronger accuracy across structured tool invocations, diff generation, and multi-file defensive security audits.
-- **Member pricing on the non-Fast route:** `deepseek-v4.1-flash-uncensored` (Fast) bills at standard pay-as-you-go, but its sibling `deepseek-v4.1-flash-1214-uncensored` is a Member Tiers covered model: $9 to $149 deposited in 30 days takes 5% to 12% off its live rate, and 100% of the deposit stays as non-expiring universal credits.
+- **Member pricing on the non-Fast route:** `deepseek-v4.1-flash-uncensored` (Fast) bills at standard pay-as-you-go, but its sibling `deepseek-v4.1-flash-1214-uncensored` is covered by Member Tiers: $9 to $149 deposited in 30 days takes 5% to 12% off its live rate, and 100% of the deposit stays as non-expiring universal credits.
 - **Verifiable Intel TDX Privacy Option (`-tee`):** Switching the model string to the `deepseek-v4.1-flash-1214-uncensored-tee` SKU moves requests into RFC 9458 EHBP hardware enclaves inspectable at [malibu.tech/verify](/verify/). Community Apple Silicon pool routes like `glm-5.3-flash-uncensored` execute in operator Mac memory and should not receive regulated secrets.
 
 ## Live Uncensored Catalog Matrix
