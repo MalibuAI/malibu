@@ -6,7 +6,7 @@ icon: image
 
 > `POST /v1/images/generations` and `POST /v1/images/edits`: OpenAI-shaped image generation and editing.
 
-Images come back inline as `b64_json`. Malibu stores no prompt, input image, mask or output for an image job. You are billed per delivered image from your prepaid balance or Malibu Plan; a job that fails or times out is refunded in full. Every request needs an API key. Demo sessions and accounts without a prepaid balance or Malibu Plan cannot run image jobs.
+Images come back inline as `b64_json`. Malibu stores no prompt, input image, mask or output for an image job. You are billed per delivered image from your prepaid balance; a job that fails or times out is refunded in full. Every request needs an API key. Demo sessions and accounts without a prepaid balance cannot run image jobs.
 
 You can also use the [Image Studio](https://malibu.tech/console/images) in Console.
 
@@ -71,7 +71,7 @@ An admitted job always runs to completion and is charged for the images it deliv
 | --- | --- | --- |
 | 400 | `image_request_rejected` | The prompt or image was rejected, for example by content policy. |
 | 400 | `image_edits_unsupported` | The model does not accept edits. |
-| 402 | `insufficient_balance` | Add credits or activate a Malibu Plan. |
+| 402 | `insufficient_balance` | Add credits in Pricing & Billing. |
 | 402 | `key_budget_exceeded` | The API key's spend budget is used up. |
 | 403 | `model_not_allowed_for_key` | The key's allowed models exclude this model. |
 | 404 | `image_model_not_found` | Unknown model, or no image model is enabled. |

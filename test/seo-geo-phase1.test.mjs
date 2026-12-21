@@ -106,7 +106,7 @@ test('renderModelPageHtml injects canonical, markdown alternate, escaped JSON-LD
   assert.match(liveHtml, /data-model-detail-root data-prerendered="true"/);
   assert.match(liveHtml, /"@type": "FAQPage"/);
   // The Fast route is not a member-covered model, so it shows no member-rate table.
-  assert.doesNotMatch(liveHtml, /Malibu Plans member rates/);
+  assert.doesNotMatch(liveHtml, /Member Tier rates|Malibu Plans member rates/);
   const coveredItem = {
     ...liveItem,
     id: 'deepseek-v4.1-flash-1214-uncensored',
@@ -119,7 +119,7 @@ test('renderModelPageHtml injects canonical, markdown alternate, escaped JSON-LD
     price: { prompt: '$0.14', completion: '$0.48', cached: '$0.024' },
   };
   const coveredHtml = renderModelPageHtml(shellHtml, coveredItem, [coveredItem]);
-  assert.match(coveredHtml, /Malibu Plans member rates/);
+  assert.match(coveredHtml, /Member Tier rates/);
   // Max Plan: 12% off $0.14 / $0.48.
   assert.match(coveredHtml, /Max \(\$149 in 30 days, 12% off\)<\/td><td class="pricing-cell-num">\$0\.123<\/td><td class="pricing-cell-num">\$0\.422</);
   assert.doesNotMatch(coveredHtml, /Tier [12]|\/ 30d\)/);
