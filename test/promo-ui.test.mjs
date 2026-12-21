@@ -279,6 +279,8 @@ test('source wiring covers /unlimited/, Console balance, Studio, and API helpers
   assert.match(balanceJs, /validateUnlPromo/);
   assert.match(balanceJs, /if \(!clean \|\| clean !== prevUnl\)/);
   assert.match(balanceJs, /if \(!clean \|\| clean !== prevPayg\)/);
+  assert.match(balanceJs, /syncSharedPromoCode\(clean\);\s*const myGen = \+\+unlPromo\.gen;/);
+  assert.match(balanceJs, /syncSharedPromoCode\(clean\);\s*const myGen = \+\+paygPromo\.gen;/);
   assert.match(balanceJs, /validatedCode === unlPromo\.code && validatedCode === liveUnlCode/);
   assert.match(balanceJs, /onPageShow[\s\S]{0,120}stripeCheckoutKey = ''/);
   assert.match(balanceJs, /paygPromo\.result\?\.valid === true && paygPromo\.result\?\.rail === DEPOSIT_RAIL_STRIPE[\s\S]{0,80}:\s*''/);

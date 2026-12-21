@@ -831,8 +831,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       if (!silent) repaintUnlimited();
       return null;
     }
-    const myGen = ++unlPromo.gen;
     syncSharedPromoCode(clean);
+    const myGen = ++unlPromo.gen;
     unlPromo.open = true;
     unlPromo.checking = true;
     unlPromo.error = '';
@@ -864,8 +864,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       syncPaygPromoUi();
       return;
     }
-    const myGen = ++paygPromo.gen;
     syncSharedPromoCode(clean);
+    const myGen = ++paygPromo.gen;
     paygPromo.open = true;
     paygPromo.checking = true;
     paygPromo.error = '';
