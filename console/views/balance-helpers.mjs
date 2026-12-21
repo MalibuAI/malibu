@@ -567,6 +567,8 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
       : MEMBER_TIERS;
     const normalizedMemberTiers = rawMemberTiers
       .map((t) => {
+        const idRaw = String(t?.id || t?.tier || '').trim().toLowerCase();
+        const safeId = /^[a-z0-9_-]+$/.test(idRaw) ? idRaw : '';
         const bpsRaw = t?.discountBps;
         const bpsNum = (bpsRaw === null || bpsRaw === undefined || bpsRaw === '') ? NaN : Number(bpsRaw);
         const safeBps = Number.isFinite(bpsNum) && bpsNum >= 0 ? Math.round(bpsNum) : 0;
@@ -575,18 +577,19 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
           : formatDiscountBpsPct(safeBps);
         const minCreditsNum = Number(t?.minDepositCredits);
         const priceNum = Number(t?.priceUsd);
-        const safePriceUsd = Number.isFinite(priceNum) && priceNum >= 0
-          ? priceNum
-          : (Number.isFinite(minCreditsNum) && minCreditsNum >= 0 ? Math.round(minCreditsNum / 1_000_000) : 0);
-        const safeMinCredits = Number.isFinite(minCreditsNum) && minCreditsNum >= 0
+        const safePriceUsd = Number.isFinite(minCreditsNum) && minCreditsNum > 0
+          ? Math.round((minCreditsNum / 1_000_000) * 100) / 100
+          : (Number.isFinite(priceNum) && priceNum >= 0 ? Math.round(priceNum * 100) / 100 : 0);
+        const safeMinCredits = Number.isFinite(minCreditsNum) && minCreditsNum > 0
           ? minCreditsNum
           : safePriceUsd * 1_000_000;
-        const fallbackName = t?.id ? `${String(t.id).charAt(0).toUpperCase()}${String(t.id).slice(1)} Plan` : 'Member Plan';
+        const fallbackName = safeId ? `${safeId.charAt(0).toUpperCase()}${safeId.slice(1)} Plan` : 'Member Plan';
         const safeName = typeof t?.name === 'string' && t.name.trim() ? t.name : fallbackName;
         const safeShortName = typeof t?.shortName === 'string' && t.shortName.trim() ? t.shortName : safeName;
         const safeBadge = typeof t?.badge === 'string' && t.badge.trim() ? t.badge : `${discountLabel} off`;
         return {
           ...t,
+          id: safeId || t?.id || '',
           name: safeName,
           shortName: safeShortName,
           badge: safeBadge,
@@ -609,21 +612,28 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
       deposits30dUsd: 0,
     };
     const mTier = requestedPlanId ? memberStatus.tiers.find((t) => t.id === requestedPlanId) : null;
+    const fmtTierUsd = (usd) => formatUsd(usd, { minDecimals: Number.isInteger(usd) ? 0 : 2, maxDecimals: 2 });
     const heading = mTier
       ? `Sign in to deposit for ${escapeBalanceHtml(mTier.name)} (${escapeBalanceHtml(mTier.discountLabel)} off)`
       : 'Sign in to add funds (Card, Base USDC, Tron USDT) or manage plans';
     const sortedByBps = [...memberStatus.tiers].sort((a, b) => a.discountBps - b.discountBps);
-    const minDiscountLabel = sortedByBps[0]?.discountLabel || '5%';
-    const maxDiscountLabel = sortedByBps[sortedByBps.length - 1]?.discountLabel || '12%';
+    const minDiscountLabel = sortedByBps[0]?.discountLabel || '';
+    const maxDiscountLabel = sortedByBps[sortedByBps.length - 1]?.discountLabel || '';
+    const rangeLabel = minDiscountLabel === maxDiscountLabel
+      ? minDiscountLabel
+      : `${minDiscountLabel} to ${maxDiscountLabel}`;
     const copy = mTier
-      ? `Sign in with GitHub or your crypto wallet to deposit $${escapeBalanceHtml(mTier.priceUsd)} by Card ($${STRIPE_DEFAULT_MIN_TOPUP_USD} min), Base USDC, or Tron USDT. Paid deposits over ${escapeBalanceHtml(memberStatus.windowDays)} days unlock ${escapeBalanceHtml(mTier.name)} automatically, and 100% stays spendable as non-expiring universal credits.`
-      : `Sign in with GitHub or your crypto wallet to fund with Card (Stripe), Base USDC, or Tron USDT. Deposits over ${escapeBalanceHtml(memberStatus.windowDays)} days unlock ${escapeBalanceHtml(minDiscountLabel)} to ${escapeBalanceHtml(maxDiscountLabel)} off ${escapeBalanceHtml(memberStatus.models.length)} covered models automatically.`;
-    const previewTiers = memberStatus.tiers.map((t) => `<div class="pass-tier-card ${t.id === requestedPlanId ? 'is-requested' : ''}">
+      ? `Sign in with GitHub or your crypto wallet to deposit ${escapeBalanceHtml(fmtTierUsd(mTier.priceUsd))} by Card ($${STRIPE_DEFAULT_MIN_TOPUP_USD} min), Base USDC, or Tron USDT. Paid deposits over ${escapeBalanceHtml(memberStatus.windowDays)} days unlock ${escapeBalanceHtml(mTier.name)} automatically, and 100% stays spendable as non-expiring universal credits.`
+      : `Sign in with GitHub or your crypto wallet to fund with Card (Stripe), Base USDC, or Tron USDT. Deposits over ${escapeBalanceHtml(memberStatus.windowDays)} days unlock ${escapeBalanceHtml(rangeLabel)} off ${escapeBalanceHtml(memberStatus.models.length)} covered models automatically.`;
+    const previewTiers = memberStatus.tiers.map((t) => {
+      const priceLabel = escapeBalanceHtml(fmtTierUsd(t.priceUsd));
+      return `<div class="pass-tier-card ${t.id === requestedPlanId ? 'is-requested' : ''}">
       <div class="pass-tier-head"><strong>${escapeBalanceHtml(t.shortName)}</strong><span class="badge ${t.recommended ? 'pro' : ''}">${escapeBalanceHtml(t.badge)}</span></div>
-      <div class="pass-tier-price">$${escapeBalanceHtml(t.priceUsd)}<span style="font-size:11px;color:rgba(250,251,255,0.55);font-weight:400;"> / ${escapeBalanceHtml(memberStatus.windowDays)}d</span></div>
+      <div class="pass-tier-price">${priceLabel}<span style="font-size:11px;color:rgba(250,251,255,0.55);font-weight:400;"> / ${escapeBalanceHtml(memberStatus.windowDays)}d</span></div>
       <div class="pass-tier-tokens">${escapeBalanceHtml(t.discountLabel)} off live PAYG on ${escapeBalanceHtml(memberStatus.models.length)} models</div>
-      <div class="pass-tier-desc">$${escapeBalanceHtml(t.priceUsd)} kept forever as credits</div>
-    </div>`).join('');
+      <div class="pass-tier-desc">${priceLabel} kept forever as credits</div>
+    </div>`;
+    }).join('');
     const plansPreview = `<div class="panel" style="margin-top:14px;">
       <div class="billing-col-head"><h2>What you get with Malibu Plans</h2><a href="/plans/" class="btn ghost sm">Compare rates ↗</a></div>
       <p class="hint" style="margin:0 0 10px;">Paid deposits (Stripe card, Base USDC, Tron USDT) over the last ${escapeBalanceHtml(memberStatus.windowDays)} days unlock Starter, Builder, Pro, or Max automatically. 100% stays spendable as non-expiring universal credits. Claude models and <code>-tee</code> routes stay on standard PAYG.</p>

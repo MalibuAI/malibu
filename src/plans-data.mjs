@@ -572,7 +572,7 @@ export function normalizeMemberTiersCatalog(rawCatalog) {
       const id = String(entry?.tier || '').trim().toLowerCase();
       const minDepositCredits = Number(entry?.min_deposit_credits);
       const discountBps = Number(entry?.discount_bps);
-      if (!id || !Number.isFinite(minDepositCredits) || minDepositCredits <= 0) return null;
+      if (!/^[a-z0-9_-]+$/.test(id) || !Number.isFinite(minDepositCredits) || minDepositCredits <= 0) return null;
       if (!Number.isFinite(discountBps) || discountBps < 0 || discountBps > 5000) return null;
       const meta = MEMBER_TIER_META_BY_ID.get(id);
       const priceUsd = Math.round((minDepositCredits / 1_000_000) * 100) / 100;

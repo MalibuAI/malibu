@@ -312,6 +312,27 @@ test('member tier renderers, signed-out preview, legacy notice, and 410 handler 
   // Non-numeric tier deposit inputs fall back safely to minReachedTopupUsd instead of NaN.
   assert.equal(computeMemberTierDepositUsd({ minDepositCredits: 'bad', priceUsd: NaN }, 'bad', { minReachedTopupUsd: 10 }), 10);
 
+  // Invalid tier id markup is rejected by normalizeMemberTiersCatalog.
+  const badTierCat = normalizeMemberTiersCatalog({
+    member_tiers: {
+      window_days: 30,
+      tiers: [{ tier: '<img src=x>', min_deposit_credits: 9_000_000, discount_bps: 500 }],
+      models: LIVE_CATALOG.member_tiers.models,
+    },
+  });
+  assert.equal(badTierCat, null);
+
+  // Single custom tier renders exact cent-rounded deposit without "X% to X%" range copy.
+  const singleOut = renderSignedOutHtml('', undefined, {
+    memberTiers: {
+      windowDays: 30,
+      tiers: [{ id: 'custom', minDepositCredits: 12_500_000, discountBps: 700 }],
+      models: norm.models,
+    },
+  });
+  assert.match(singleOut, /unlock 7% off 11 covered models/);
+  assert.ok(singleOut.includes('$12.50'));
+
   const hostileProgress = renderMemberTiersProgressHtml({
     ...status,
     progressPct: '100%;background:url(x)',
