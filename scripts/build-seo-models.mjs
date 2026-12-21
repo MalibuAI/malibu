@@ -18,6 +18,7 @@ import {
   formatPlanPillHtml,
   macFitLabel,
   memberPriceMarkHtml,
+  memberEligibilityText,
   memberPriceNoteText,
   paygPrice,
   relatedMemberNoteHtml,
@@ -236,7 +237,7 @@ export function buildModelFaqs(item) {
   const inPrice = listed?.prompt || 'published rate-card pricing';
   const outPrice = listed?.completion || 'published rate-card pricing';
   const memberNote = item.price?.memberDiscountBps
-    ? ` Top-tier members pay ${item.price.prompt} in and ${item.price.completion} out.`
+    ? ` Top-tier members${memberEligibilityText(item.price)} pay ${item.price.prompt} in and ${item.price.completion} out.`
     : '';
   const plan = planMatchFor(item);
   const planNote = plan
@@ -799,7 +800,7 @@ export function renderModelMarkdown(item, generatedAt = new Date().toISOString()
     `- Input per 1M tokens: ${paygPrice(item.price)?.prompt || '-'}`,
     `- Output per 1M tokens: ${paygPrice(item.price)?.completion || '-'}`,
     `- Cached input per 1M tokens: ${paygPrice(item.price)?.cached || '-'}`,
-    ...(item.price?.memberDiscountBps ? [`- Top member tier price per 1M tokens: ${item.price.prompt} in · ${item.price.completion} out${item.price.cached ? ` · ${item.price.cached} cached` : ''}`] : []),
+    ...(item.price?.memberDiscountBps ? [`- Top member tier price per 1M tokens${memberEligibilityText(item.price)}: ${item.price.prompt} in · ${item.price.completion} out${item.price.cached ? ` · ${item.price.cached} cached` : ''}`] : []),
     `- Context window: ${ctxTokens ? formatContextWindow(ctxTokens) : '-'}`,
     `- Max output: ${maxOutTokens ? formatContextWindow(maxOutTokens) : '-'}`,
     `- Try in Console: ${SITE}${consoleTryHref(item)}`,

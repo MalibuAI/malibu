@@ -367,12 +367,12 @@ test('model pages: related tables carry their own note; SEO text stays pay-as-yo
 
   const faq = buildModelFaqs(member).map((f) => f.a).join(' ');
   assert.match(faq, /bills \$0\.099 per 1M input tokens and \$0\.395 per 1M output tokens on pay-as-you-go\./);
-  assert.match(faq, /Top-tier members pay \$0\.0872 in and \$0\.348 out\./);
+  assert.match(faq, /Top-tier members with \$149\+ deposited in the last 30 days pay \$0\.0872 in and \$0\.348 out\./);
   assert.doesNotMatch(faq, /Under Malibu Plans/);
 
   const md = renderModelMarkdown(member, '2026-12-21T00:00:00Z');
   assert.match(md, /- Input per 1M tokens: \$0\.099/);
-  assert.match(md, /- Top member tier price per 1M tokens: \$0\.0872 in · \$0\.348 out/);
+  assert.match(md, /- Top member tier price per 1M tokens with \$149\+ deposited in the last 30 days: \$0\.0872 in · \$0\.348 out/);
   const llms = renderLlmsFullTxt([member], '2026-12-21T00:00:00Z');
   assert.match(llms, /\| \$0\.099 \| \$0\.395 \|/);
 });

@@ -783,7 +783,7 @@ export function paygPrice(price) {
 
 // memberEligibilityText is " with $149+ deposited in the last 30 days" for a
 // member price, or '' when the catalog gave no deposit.
-function memberEligibilityText(price) {
+export function memberEligibilityText(price) {
   const usd = price?.memberMinDepositUsd;
   if (!Number.isFinite(usd) || usd <= 0) return '';
   const label = Number.isInteger(usd) ? `$${usd}` : `$${usd.toFixed(2)}`;
