@@ -807,11 +807,11 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
     </div>
   </section>
 
-  <section class="uhub-section uhub-pricing" aria-label="Free quota and Malibu Plans">
+  <section class="uhub-section uhub-pricing" aria-label="Free quota and Member Tiers">
     <div class="uhub-container">
       <div class="uhub-section-head">
         <h2>Free daily quota and non-expiring credits</h2>
-        <p>Start free with ${HUB_PRICING.freeDailyShort} tokens/day. Deposit by card, Base USDC, or Tron USDT for up to ${HUB_PRICING.maxDiscount} off ${HUB_PRICING.coveredModels} with Malibu Plans, and keep 100% of every dollar forever.</p>
+        <p>Start free with ${HUB_PRICING.freeDailyShort} tokens/day. Deposit by card, Base USDC, or Tron USDT for up to ${HUB_PRICING.maxDiscount} off ${HUB_PRICING.coveredModels} with Member Tiers, and keep 100% of every dollar forever.</p>
       </div>
       <div class="uhub-plans-grid">
         <article class="uhub-plan-card">
@@ -830,7 +830,7 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
 
         <article class="uhub-plan-card">
           <div class="uhub-plan-head">
-            <h3>Starter Plan</h3>
+            <h3>Starter</h3>
           </div>
           <div class="uhub-plan-price">${HUB_PRICING.starterPrice}<span> deposited in 30 days</span></div>
           <p class="uhub-plan-sub">100% kept as non-expiring universal credits.</p>
@@ -839,12 +839,12 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
             <li>DeepSeek V4.1 Flash 1214 Uncensored at ${HUB_PRICING.starterMemberRate}</li>
             <li>Spend ${HUB_PRICING.starterPrice} across all Malibu models</li>
           </ul>
-          <a href="/console/balance/?plan=starter" class="seo-btn-ghost uhub-plan-cta">Get Starter Plan</a>
+          <a href="/console/balance/?plan=starter" class="seo-btn-ghost uhub-plan-cta">Deposit for Starter</a>
         </article>
 
         <article class="uhub-plan-card uhub-plan-card--featured">
           <div class="uhub-plan-head">
-            <h3>Builder Plan</h3>
+            <h3>Builder</h3>
             <span class="uhub-popular-badge">Most popular</span>
           </div>
           <div class="uhub-plan-price">${HUB_PRICING.builderPrice}<span> deposited in 30 days</span></div>
@@ -854,10 +854,10 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
             <li>DeepSeek V4.1 Flash 1214 Uncensored at ${HUB_PRICING.builderMemberRate}</li>
             <li>Spend ${HUB_PRICING.builderPrice} across all Malibu models</li>
           </ul>
-          <a href="/console/balance/?plan=builder" class="seo-btn-primary uhub-plan-cta">Get Builder Plan</a>
+          <a href="/console/balance/?plan=builder" class="seo-btn-primary uhub-plan-cta">Deposit for Builder</a>
         </article>
       </div>
-      <p class="uhub-plans-foot">Need higher volume? <a href="/plans/">Compare Pro (${HUB_PRICING.proPrice}) and Max (${HUB_PRICING.maxPrice}) Plans &rarr;</a> &middot; <a href="/uncensored/crypto-usdc-x402-ai-api/">Pay-per-request x402 &amp; Base USDC</a></p>
+      <p class="uhub-plans-foot">Need higher volume? <a href="/plans/">Compare Pro (${HUB_PRICING.proPrice}) and Max (${HUB_PRICING.maxPrice}) tiers &rarr;</a> &middot; <a href="/uncensored/crypto-usdc-x402-ai-api/">Pay-per-request x402 &amp; Base USDC</a></p>
     </div>
   </section>
 
@@ -900,7 +900,7 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
         <li>Zero email or card gate to start</li>
       </ul>
       <div class="uhub-close-actions">
-        <a href="/plans/" class="seo-btn-ghost">See Malibu Plans</a>
+        <a href="/plans/" class="seo-btn-ghost">See Pricing</a>
         <a href="/console/" class="seo-btn-primary">Start chatting free &rarr;</a>
       </div>
     </section>
@@ -989,7 +989,7 @@ export function renderSeoPageHtml({ shellHtml, slug, meta, body, catalog }) {
         </div>
         <div class="seo-cta-actions">
           <a href="/console/keys/" class="seo-btn-primary">Mint API key &rarr;</a>
-          <a href="/plans/" class="seo-btn-ghost">Compare Malibu Plans</a>
+          <a href="/plans/" class="seo-btn-ghost">See Pricing</a>
         </div>
       </section>
     </div>

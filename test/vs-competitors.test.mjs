@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
@@ -128,8 +128,8 @@ test('quoted Malibu rates and plan tiers on new /vs/ pages match derived catalog
 
   const featherlessHtml = readFileSync(join(ROOT, 'vs', 'featherless', 'index.html'), 'utf8');
   assert.ok(hasRatePair(featherlessHtml, dsTee), 'featherless missing dsTee rate');
-  assert.ok(featherlessHtml.includes(`$${starter.priceUsd} Starter Plan`), 'featherless missing Starter Plan price');
-  assert.ok(featherlessHtml.includes(`$${builder.priceUsd} Builder Plan`), 'featherless missing Builder Plan price');
+  assert.ok(featherlessHtml.includes(`$${starter.priceUsd} Starter`), 'featherless missing Starter price');
+  assert.ok(featherlessHtml.includes(`$${builder.priceUsd} Builder`), 'featherless missing Builder price');
   assert.match(featherlessHtml, /DeepSeek V4\.1 Flash 1214 Uncensored TEE/);
 
   const nanogptHtml = readFileSync(join(ROOT, 'vs', 'nanogpt', 'index.html'), 'utf8');
@@ -150,12 +150,12 @@ test('quoted Malibu rates and plan tiers on new /vs/ pages match derived catalog
   const caiHtml = readFileSync(join(ROOT, 'vs', 'character-ai-api', 'index.html'), 'utf8');
   assert.ok(hasRatePair(caiHtml, dsTee), 'character-ai-api missing dsTee rate');
   assert.ok(caiHtml.includes(`$${starter.priceUsd} Starter`), 'character-ai-api missing Starter price');
-  assert.ok(caiHtml.includes(`$${builder.priceUsd} Builder Plan`), 'character-ai-api missing Builder price');
+  assert.ok(caiHtml.includes(`$${builder.priceUsd} Builder`), 'character-ai-api missing Builder price');
   assert.match(caiHtml, /GLM 5\.3 Flash Uncensored/);
   assert.match(caiHtml, /DeepSeek V4\.1 Flash 1214 Uncensored TEE/);
 });
 
-test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and all /vs/ pages stay in sync with rate-card v312 and Malibu Plans', () => {
+test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and all /vs/ pages stay in sync with rate-card v312 and Member Tiers', () => {
   const snapshot = JSON.parse(readFileSync(join(ROOT, 'src', 'data', 'live-snapshot.json'), 'utf8'));
   const byId = new Map(buildPricingCatalog(snapshot).map((m) => [m.id, m]));
 
@@ -306,4 +306,26 @@ test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and al
 
   const nearAiHtml = readFileSync(join(ROOT, 'vs', 'near-ai', 'index.html'), 'utf8');
   assert.doesNotMatch(nearAiHtml, /Lower hardware TEE rate on Malibu|lower TEE rates/i, 'vs/near-ai must not claim lower TEE rate than NEAR AI');
+});
+
+test('/vs/ pages, uncensored content, and the hub template use Pricing and Member Tiers naming', () => {
+  const files = [
+    ...readdirSync(join(ROOT, 'vs'), { withFileTypes: true })
+      .filter((d) => d.isDirectory() && existsSync(join(ROOT, 'vs', d.name, 'index.html')))
+      .map((d) => join('vs', d.name, 'index.html')),
+    join('vs', 'index.html'),
+    ...readdirSync(join(ROOT, 'content', 'uncensored')).filter((f) => f.endsWith('.md')).map((f) => join('content', 'uncensored', f)),
+    join('scripts', 'build-seo.mjs'),
+  ];
+  // Intentionally scans every page in these folders, not only files a PR touches, so retired
+  // naming can't come back anywhere on the /vs/ or /uncensored/ surface. Only deposited credits
+  // never expire; Member Tiers last 30 days and grant a discount, not an allowance.
+  // The tier-name check stays case-sensitive so competitors' lowercase "plan" copy doesn't trip it.
+  const retiredNames = /Malibu Plans|\b(?:Starter|Builder|Pro|Max) Plan\b/;
+  const falseClaims = /non-expiring (?:Member Tiers?|Starter|Builder|Pro|Max|(?:\w+ )?plans?)\b|Member Tiers? allowances?|plans never expire/i;
+  for (const rel of files) {
+    const text = readFileSync(join(ROOT, rel), 'utf8');
+    assert.doesNotMatch(text, retiredNames, `${rel} uses retired plan naming`);
+    assert.doesNotMatch(text, falseClaims, `${rel} calls tiers or plans non-expiring, or tiers an allowance`);
+  }
 });
