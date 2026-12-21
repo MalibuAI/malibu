@@ -193,37 +193,88 @@ test('dataLayer helpers emit spec events, reset ecommerce, dedupe purchases, blo
   assert.deepEqual(win.dataLayer[0], { event: 'sign_up', method: 'github' });
   assert.deepEqual(win.dataLayer[1], { event: 'login', method: 'wallet' });
 
-  // begin_checkout resets ecommerce
+  // begin_checkout resets ecommerce and matches exact GTM spec schema
   const trialItem = unlimitedItemForMode('trial', 1);
-  assert.equal(trialItem.item_id, 'unlimited_trial');
-  assert.equal(trialItem.price, 1);
+  assert.deepEqual(trialItem, {
+    item_id: 'unlimited_trial',
+    item_name: 'Unlimited Plan - 1-day trial',
+    item_category: 'unlimited',
+    price: 1,
+    quantity: 1,
+  });
+  const monthlyItem = unlimitedItemForMode('monthly', 2);
+  assert.deepEqual(monthlyItem, {
+    item_id: 'unlimited_monthly',
+    item_name: 'Unlimited Plan - monthly',
+    item_category: 'unlimited',
+    price: 29,
+    quantity: 2,
+  });
+  const annualItem = unlimitedItemForMode('annual', 1);
+  assert.deepEqual(annualItem, {
+    item_id: 'unlimited_annual',
+    item_name: 'Unlimited Plan - annual',
+    item_category: 'unlimited',
+    price: 290,
+    quantity: 1,
+  });
+
   trackBeginCheckout({
     items: [trialItem],
     value: 1,
-    billingCycle: 'monthly',
-    paymentType: 'stripe_card',
-    isTrial: true,
+    paymentType: 'card',
   }, { win });
   assert.deepEqual(win.dataLayer[2], { ecommerce: null });
-  assert.equal(win.dataLayer[3].event, 'begin_checkout');
-  assert.equal(win.dataLayer[3].ecommerce.value, 1);
-  assert.equal(win.dataLayer[3].is_trial, true);
+  assert.deepEqual(win.dataLayer[3], {
+    event: 'begin_checkout',
+    payment_type: 'card',
+    ecommerce: {
+      currency: 'USD',
+      value: 1,
+      items: [trialItem],
+    },
+  });
+  assert.equal('billing_cycle' in win.dataLayer[3], false);
+  assert.equal('is_trial' in win.dataLayer[3], false);
+  assert.equal('coupon' in win.dataLayer[3].ecommerce, false);
 
-  // Pending Stripe purchase -> consume once -> deduped on replay
+  // Coupon included only when set
+  trackBeginCheckout({
+    items: [annualItem],
+    value: 260,
+    paymentType: 'card',
+    coupon: 'WELCOME',
+  }, { win });
+  assert.equal(win.dataLayer[5].ecommerce.coupon, 'WELCOME');
+
+  // Pending Stripe purchase -> saved_at ISO string -> consume once -> deduped on replay
   savePendingPurchase({
     transactionId: 'cs_test_123',
     items: [trialItem],
     value: 1,
-    billingCycle: 'monthly',
-    paymentType: 'stripe_card',
-    isTrial: true,
-  }, { storage });
-  assert.ok(storage.getItem(DL_PENDING_PURCHASE_KEY));
+    paymentType: 'card',
+    coupon: 'WELCOME',
+  }, { storage, nowMs: 1_700_000_000_000 });
+  const savedPending = JSON.parse(storage.getItem(DL_PENDING_PURCHASE_KEY));
+  assert.equal(savedPending.saved_at, '2023-11-14T22:13:20.000Z');
+  assert.equal(savedPending.payment_type, 'card');
+  assert.equal(savedPending.coupon, 'WELCOME');
   assert.equal(consumePendingPurchaseAndTrack({ storage, win }), true);
   assert.equal(storage.getItem(DL_PENDING_PURCHASE_KEY), null);
-  assert.deepEqual(win.dataLayer[4], { ecommerce: null });
-  assert.equal(win.dataLayer[5].event, 'purchase');
-  assert.equal(win.dataLayer[5].ecommerce.transaction_id, 'cs_test_123');
+  assert.deepEqual(win.dataLayer[6], { ecommerce: null });
+  assert.deepEqual(win.dataLayer[7], {
+    event: 'purchase',
+    payment_type: 'card',
+    ecommerce: {
+      transaction_id: 'cs_test_123',
+      currency: 'USD',
+      value: 1,
+      coupon: 'WELCOME',
+      items: [trialItem],
+    },
+  });
+  assert.equal('billing_cycle' in win.dataLayer[7], false);
+  assert.equal('is_trial' in win.dataLayer[7], false);
 
   // Replaying same cs_test_123 is deduped
   savePendingPurchase({ transactionId: 'cs_test_123', items: [trialItem], value: 1 }, { storage });
@@ -234,14 +285,45 @@ test('dataLayer helpers emit spec events, reset ecommerce, dedupe purchases, blo
   clearPendingPurchase({ storage });
   assert.equal(storage.getItem(DL_PENDING_PURCHASE_KEY), null);
 
-  // Direct crypto purchase uses intentId and dedupes
-  assert.equal(trackDirectPurchase({ transactionId: 'intent_42', value: 25, paymentType: 'crypto_base_usdc' }, { storage, win }), true);
-  assert.equal(trackDirectPurchase({ transactionId: 'intent_42', value: 25, paymentType: 'crypto_base_usdc' }, { storage, win }), false);
+  // Direct crypto purchase uses intentId, exact item_category/item_name, payment_type, and dedupes
+  assert.equal(trackDirectPurchase({ transactionId: 'intent_42', value: 25, paymentType: 'base_usdc' }, { storage, win }), true);
+  assert.equal(trackDirectPurchase({ transactionId: 'intent_42', value: 25, paymentType: 'base_usdc' }, { storage, win }), false);
+  assert.deepEqual(win.dataLayer[win.dataLayer.length - 1], {
+    event: 'purchase',
+    payment_type: 'base_usdc',
+    ecommerce: {
+      transaction_id: 'intent_42',
+      currency: 'USD',
+      value: 25,
+      items: [{
+        item_id: 'balance_topup',
+        item_name: 'Balance top-up',
+        item_category: 'balance',
+        price: 25,
+        quantity: 1,
+      }],
+    },
+  });
+  assert.equal(trackDirectPurchase({ transactionId: 'intent_99', value: 15, paymentType: 'tron_usdt' }, { storage, win }), true);
+  assert.equal(win.dataLayer[win.dataLayer.length - 1].payment_type, 'tron_usdt');
   const trackedIds = JSON.parse(storage.getItem(DL_PURCHASES_KEY));
-  assert.deepEqual(trackedIds, ['cs_test_123', 'intent_42']);
+  assert.deepEqual(trackedIds, ['cs_test_123', 'intent_42', 'intent_99']);
 
-  // plan_activated
-  assert.equal(trackPlanActivated({ planId: 'unlimited', billingCycle: '30d', paymentType: 'balance', value: 29 }, { win }), true);
-  assert.equal(win.dataLayer[win.dataLayer.length - 1].event, 'plan_activated');
-  assert.equal(win.dataLayer[win.dataLayer.length - 1].plan_id, 'unlimited');
+  // plan_activated includes plan_price + currency only when > 0, omits BOTH otherwise
+  assert.equal(trackPlanActivated({ planId: 'unlimited', paymentType: 'balance', planPrice: 29 }, { win }), true);
+  assert.deepEqual(win.dataLayer[win.dataLayer.length - 1], {
+    event: 'plan_activated',
+    plan_id: 'unlimited',
+    payment_type: 'balance',
+    plan_price: 29,
+    currency: 'USD',
+  });
+  assert.equal(trackPlanActivated({ planId: 'starter', paymentType: 'balance', planPrice: 0 }, { win }), true);
+  assert.deepEqual(win.dataLayer[win.dataLayer.length - 1], {
+    event: 'plan_activated',
+    plan_id: 'starter',
+    payment_type: 'balance',
+  });
+  assert.equal('plan_price' in win.dataLayer[win.dataLayer.length - 1], false);
+  assert.equal('currency' in win.dataLayer[win.dataLayer.length - 1], false);
 });

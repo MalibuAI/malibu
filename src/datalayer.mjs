@@ -29,6 +29,12 @@ function roundUsd(value) {
   return Math.round(n * 100) / 100;
 }
 
+function cleanCoupon(raw) {
+  if (raw == null) return undefined;
+  const s = String(raw).trim();
+  return s || undefined;
+}
+
 export function buildCatalogItem(itemId, { price, quantity = 1 } = {}) {
   const pricing = UNLIMITED_FUNNEL_CONFIG.pricing;
   const qty = Math.max(1, Math.floor(Number(quantity) || 1));
@@ -36,28 +42,32 @@ export function buildCatalogItem(itemId, { price, quantity = 1 } = {}) {
     case 'unlimited_trial':
       return {
         item_id: 'unlimited_trial',
-        item_name: 'Unlimited Plan Trial (24h)',
+        item_name: 'Unlimited Plan - 1-day trial',
+        item_category: 'unlimited',
         price: roundUsd(price ?? pricing.trialUsd),
         quantity: 1,
       };
     case 'unlimited_monthly':
       return {
         item_id: 'unlimited_monthly',
-        item_name: 'Unlimited Plan Monthly',
+        item_name: 'Unlimited Plan - monthly',
+        item_category: 'unlimited',
         price: roundUsd(price ?? pricing.monthlyUsd),
         quantity: qty,
       };
     case 'unlimited_annual':
       return {
         item_id: 'unlimited_annual',
-        item_name: 'Unlimited Plan Annual',
+        item_name: 'Unlimited Plan - annual',
+        item_category: 'unlimited',
         price: roundUsd(price ?? pricing.annualUsd),
         quantity: qty,
       };
     case 'balance_topup':
       return {
         item_id: 'balance_topup',
-        item_name: 'Balance Top-up',
+        item_name: 'Balance top-up',
+        item_category: 'balance',
         price: roundUsd(price),
         quantity: 1,
       };
@@ -114,9 +124,8 @@ export function trackBeginCheckout({
   value,
   currency = 'USD',
   seats = 1,
-  billingCycle,
   paymentType,
-  isTrial,
+  coupon,
   items,
 } = {}, opts) {
   const resolvedItems = Array.isArray(items) && items.length
@@ -128,13 +137,12 @@ export function trackBeginCheckout({
 
   return track('begin_checkout', {
     payment_type: paymentType,
-    billing_cycle: billingCycle,
-    is_trial: typeof isTrial === 'boolean' ? isTrial : undefined,
-    ecommerce: {
+    ecommerce: omitEmpty({
       currency,
       value: computedValue,
+      coupon: cleanCoupon(coupon),
       items: resolvedItems,
-    },
+    }),
   }, opts);
 }
 
@@ -185,13 +193,12 @@ export function savePendingPurchase(payload = {}, {
 
   const record = omitEmpty({
     transaction_id: txId,
+    payment_type: payload.paymentType || payload.payment_type || 'card',
     currency: payload.currency || 'USD',
     value: computedValue,
-    payment_type: payload.paymentType || payload.payment_type || 'stripe_card',
-    billing_cycle: payload.billingCycle || payload.billing_cycle,
-    is_trial: typeof payload.isTrial === 'boolean' ? payload.isTrial : undefined,
+    coupon: cleanCoupon(payload.coupon),
     items: resolvedItems,
-    saved_at_ms: Math.floor(nowMs),
+    saved_at: new Date(nowMs).toISOString(),
   });
   try {
     storage?.setItem?.(DL_PENDING_PURCHASE_KEY, JSON.stringify(record));
@@ -229,14 +236,13 @@ export function consumePendingPurchaseAndTrack({
   recordPurchaseId(pending.transaction_id, storage);
   return track('purchase', {
     payment_type: pending.payment_type,
-    billing_cycle: pending.billing_cycle,
-    is_trial: typeof pending.is_trial === 'boolean' ? pending.is_trial : undefined,
-    ecommerce: {
+    ecommerce: omitEmpty({
       transaction_id: pending.transaction_id,
       currency: pending.currency || 'USD',
       value: roundUsd(pending.value),
+      coupon: cleanCoupon(pending.coupon),
       items: pending.items,
-    },
+    }),
   }, { win });
 }
 
@@ -249,6 +255,7 @@ export function trackDirectPurchase({
   value,
   currency = 'USD',
   paymentType,
+  coupon,
   items,
 } = {}, {
   storage = typeof localStorage !== 'undefined' ? localStorage : null,
@@ -265,31 +272,30 @@ export function trackDirectPurchase({
   recordPurchaseId(txId, storage);
   return track('purchase', {
     payment_type: paymentType,
-    ecommerce: {
+    ecommerce: omitEmpty({
       transaction_id: txId,
       currency,
       value: roundUsd(value),
+      coupon: cleanCoupon(coupon),
       items: resolvedItems,
-    },
+    }),
   }, { win });
 }
 
 export function trackPlanActivated({
   planId,
-  billingCycle,
-  paymentType,
-  value,
+  paymentType = 'balance',
+  planPrice,
   currency = 'USD',
-  seats = 1,
 } = {}, opts) {
   const id = String(planId || '').trim().toLowerCase();
   if (!id) return false;
-  return track('plan_activated', {
+  const numericPrice = Number(planPrice);
+  const hasCharge = Number.isFinite(numericPrice) && numericPrice > 0;
+  const payload = {
     plan_id: id,
-    billing_cycle: billingCycle,
     payment_type: paymentType,
-    seats: Math.max(1, Math.floor(Number(seats) || 1)),
-    currency,
-    value: roundUsd(value),
-  }, opts);
+    ...(hasCharge ? { plan_price: roundUsd(numericPrice), currency } : {}),
+  };
+  return track('plan_activated', payload, opts);
 }

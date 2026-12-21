@@ -2244,7 +2244,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     trackBeginCheckout({
       itemId: 'balance_topup',
       value: Number(amt),
-      paymentType: 'crypto_base_usdc',
+      paymentType: 'base_usdc',
     });
     const intent = await createDepositIntent({
       mode: 'wallet',
@@ -2275,7 +2275,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         trackDirectPurchase({
           transactionId: intent.id,
           value: Number(res.credited_usdc ?? amt),
-          paymentType: 'crypto_base_usdc',
+          paymentType: 'base_usdc',
         });
         const bonusNote = Number(res.referral_bonus_usdc || 0) > 0
           ? ` (+${formatUsd(res.referral_bonus_usdc)} first-deposit referral bonus!)`
@@ -2461,15 +2461,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       const unlValue = Number.isFinite(unlPromoCents) && unlPromoCents >= 0
         ? Math.round(unlPromoCents) / 100
         : (unlItem.price * unlItem.quantity);
-      const unlBillingCycle = mode === 'annual' ? 'annual' : 'monthly';
-      const unlIsTrial = mode === 'trial';
       trackBeginCheckout({
         items: [unlItem],
         value: unlValue,
-        seats,
-        billingCycle: unlBillingCycle,
-        paymentType: 'stripe_card',
-        isTrial: unlIsTrial,
+        paymentType: 'card',
+        coupon: promoCode || undefined,
       });
       createUnlimitedCheckout({
         mode,
@@ -2489,10 +2485,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
               transactionId: res.session_id,
               items: [unlItem],
               value: unlValue,
-              seats,
-              billingCycle: unlBillingCycle,
-              paymentType: 'stripe_card',
-              isTrial: unlIsTrial,
+              paymentType: 'card',
+              coupon: promoCode || undefined,
             });
           }
           clearPendingPlan();
@@ -2867,11 +2861,13 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           clearRequestedPlan();
           planInFlight = false;
           paintPlan(res);
+          const chargedUsd = tierId === 'unlimited'
+            ? Number(tierObj?.priceUsd ?? UNLIMITED_PLAN.priceUsd ?? 0)
+            : 0;
           trackPlanActivated({
             planId: tierId,
-            billingCycle: '30d',
             paymentType: 'balance',
-            value: Number(tierObj?.priceUsd ?? res?.subscription?.price_usd ?? 0) || undefined,
+            planPrice: chargedUsd > 0 ? chargedUsd : undefined,
           });
           if (tierId === 'unlimited') {
             sayPass(`${UNLIMITED_PLAN.name} active on ${UNLIMITED_PLAN.modelName} (${tierObj.maxConcurrentSlots} concurrent slots).`);
@@ -2987,7 +2983,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           trackDirectPurchase({
             transactionId: basePurchaseId,
             value: Number(res.credited_usdc),
-            paymentType: 'crypto_base_usdc',
+            paymentType: 'base_usdc',
           });
         }
         toast?.(`Added ${formatUsd(res.credited_usdc)} Base USDC`);
@@ -3027,7 +3023,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           trackDirectPurchase({
             transactionId: tronPurchaseId,
             value: Number(credited),
-            paymentType: 'crypto_tron_usdt',
+            paymentType: 'tron_usdt',
           });
         }
         toast?.(`Added ${formatUsd(credited)} USDT`);
@@ -3156,7 +3152,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       trackBeginCheckout({
         itemId: 'balance_topup',
         value: amountUsd,
-        paymentType: 'stripe_card',
+        paymentType: 'card',
+        coupon: appliedPromo || undefined,
       });
       const res = await createStripeCheckout({
         amountUsd,
@@ -3173,7 +3170,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           transactionId: res.session_id,
           itemId: 'balance_topup',
           value: amountUsd,
-          paymentType: 'stripe_card',
+          paymentType: 'card',
+          coupon: appliedPromo || undefined,
         });
       }
       const planToKeep = pendingConfirmTierId || requestedPlanId;
