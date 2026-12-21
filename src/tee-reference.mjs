@@ -9,6 +9,7 @@
 export const MALIBU_CORE_REPO = 'MalibuAI/malibu-core';
 export const MALIBU_CORE_BRANCH = 'main';
 export const MALIBU_COMPOSE_PATH = 'deploy/tee/docker-compose.prod.yaml';
+export const MALIBU_STANDBY_COMPOSE_PATH = 'deploy/tee/docker-compose.standby.yaml';
 
 const HEX40_RE = /^[0-9a-f]{40}$/i;
 const HEX64_RE = /^[0-9a-f]{64}$/i;
@@ -130,20 +131,99 @@ export function parseComposeProdMetadata(yamlText) {
 }
 
 /**
+ * Extracts pinned gateway image metadata and replication role from
+ * `deploy/tee/docker-compose.standby.yaml`.
+ */
+export function parseComposeStandbyMetadata(yamlText) {
+  if (typeof yamlText !== 'string' || yamlText.length === 0) {
+    return null;
+  }
+
+  let pinState = null;
+  let section = null;
+  let service = null;
+  let replicationRole = null;
+
+  let gatewayImageDigest = null;
+  let gatewaySourceCommit = null;
+  let gatewayInputsId = null;
+
+  const lines = yamlText.split(/\r?\n/);
+  for (const rawLine of lines) {
+    const pinMatch = rawLine.match(/^x-malibu-pin-state:\s*([a-z0-9_-]+)\s*$/i);
+    if (pinMatch) {
+      pinState = pinMatch[1].toLowerCase();
+      continue;
+    }
+
+    const topSection = rawLine.match(/^([a-zA-Z0-9_-]+):\s*$/);
+    if (topSection) {
+      section = topSection[1];
+      service = null;
+      continue;
+    }
+
+    if (section !== 'services') continue;
+
+    const svcMatch = rawLine.match(/^  ([a-zA-Z0-9_-]+):\s*$/);
+    if (svcMatch) {
+      service = svcMatch[1];
+      continue;
+    }
+
+    if (service === 'gateway') {
+      const commitMatch = rawLine.match(/^\s+#\s*image-source-commit:\s*([0-9a-f]{40})\s*$/i);
+      if (commitMatch && !gatewaySourceCommit) {
+        gatewaySourceCommit = matchHex(commitMatch[1], HEX40_RE);
+        continue;
+      }
+      const inputsMatch = rawLine.match(/^\s+#\s*image-inputs-id:\s*([0-9a-f]{64})\s*$/i);
+      if (inputsMatch && !gatewayInputsId) {
+        gatewayInputsId = matchHex(inputsMatch[1], HEX64_RE);
+        continue;
+      }
+      const imgMatch = rawLine.match(/^\s+image:\s*(?:&[a-zA-Z0-9_-]+\s+)?ghcr\.io\/malibuai\/malibu-core-gateway@sha256:([0-9a-f]{64})\s*$/i);
+      if (imgMatch && !gatewayImageDigest) {
+        gatewayImageDigest = `sha256:${matchHex(imgMatch[1], HEX64_RE)}`;
+        continue;
+      }
+      const roleMatch = rawLine.match(/^\s+MACPROVIDER_GATEWAY_REPLICATION_ROLE:\s*["']?([a-z0-9_-]+)["']?\s*$/i);
+      if (roleMatch && !replicationRole) {
+        replicationRole = roleMatch[1].toLowerCase();
+        continue;
+      }
+    }
+  }
+
+  if (!gatewayImageDigest) {
+    return null;
+  }
+
+  return {
+    pin_state: pinState,
+    replication_role: replicationRole,
+    gateway_image_digest: gatewayImageDigest,
+    gateway_source_commit: gatewaySourceCommit,
+    gateway_inputs_id: gatewayInputsId,
+  };
+}
+
+/**
  * Builds the `verify_app_compose.py` command (run from a fresh clone of the
  * `MalibuAI/malibu-core` `main` tip, never from the deployed commit) that
  * checks a saved `app_compose.json` against reviewed, CI-green, pinned source
- * and prints its compose_hash. `--target prod` selects the production compose
- * rules; `-I -B` keeps the interpreter isolated and writes no bytecode. Needs
- * an authenticated `gh` (it checks the commit's CI run) and PyYAML.
+ * and prints its compose_hash. `target` selects `prod` (default) or `standby`;
+ * `-I -B` keeps the interpreter isolated and writes no bytecode. Needs an
+ * authenticated `gh` (it checks the commit's CI run) and PyYAML.
  */
-export function buildVerifyAppComposeCommand(commitSha) {
+export function buildVerifyAppComposeCommand(commitSha, target = 'prod') {
   const validSha = matchHex(commitSha, HEX40_RE);
+  const safeTarget = target === 'standby' ? 'standby' : 'prod';
   const base = [
     `git clone https://github.com/${MALIBU_CORE_REPO}.git`,
     'cd malibu-core',
     'git checkout --detach origin/main',
-    'python3 -I -B deploy/tee/verify_app_compose.py app_compose.json --target prod',
+    `python3 -I -B deploy/tee/verify_app_compose.py app_compose.json --target ${safeTarget}`,
   ].join(' && ');
   return validSha ? `${base} --commit ${validSha}` : base;
 }
@@ -196,6 +276,19 @@ export function crossCheckRelease(reference, live) {
     checks.push({ name: 'binary_zdr_proof_sha256', passed: true, detail: `live bundle == compose pin on main (${liveProof}); bundle field, not covered by report_data` });
   } else {
     checks.push({ name: 'binary_zdr_proof_sha256', passed: false, detail: `live bundle (${liveProof}) differs from compose pin on main (${composeProof}); main may be ahead of the deployed release` });
+  }
+  const standbyDigest = typeof reference.standby?.gateway_image_digest === 'string'
+    ? reference.standby.gateway_image_digest.trim().toLowerCase()
+    : '';
+  const prodDigest = typeof reference.gateway_image_digest === 'string'
+    ? reference.gateway_image_digest.trim().toLowerCase()
+    : '';
+  if (standbyDigest) {
+    if (prodDigest && standbyDigest === prodDigest) {
+      checks.push({ name: 'standby_gateway_pin_parity', passed: true, detail: `standby gateway image matches prod pin (${standbyDigest})` });
+    } else {
+      checks.push({ name: 'standby_gateway_pin_parity', passed: false, advisory: true, detail: `standby gateway image (${standbyDigest}) differs from prod pin (${prodDigest || 'missing'}); expected during a rolling deploy` });
+    }
   }
   return checks;
 }
