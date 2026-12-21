@@ -303,6 +303,16 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       if (next !== current) link.setAttribute('href', next);
     });
   }
+  // Every tier covers the same models, so the "more models" toggles open and
+  // close together and the cards keep the same height side by side.
+  const modelToggles = [...document.querySelectorAll('details[data-models-more]')];
+  modelToggles.forEach((toggle) => {
+    toggle.addEventListener('toggle', () => {
+      modelToggles.forEach((other) => {
+        if (other !== toggle && other.open !== toggle.open) other.open = toggle.open;
+      });
+    });
+  });
   const calc = initMemberCalculator();
   hydrateLiveMemberTiers(calc);
 }

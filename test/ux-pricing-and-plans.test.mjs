@@ -13,7 +13,7 @@ import {
   unifiedModelMatchesFilter,
 } from '../src/models-data.mjs';
 import { buildModelFaqs, renderModelPageHtml } from '../scripts/build-seo-models.mjs';
-import { WHOLESALE_MODELS } from '../src/plans-data.mjs';
+import { MEMBER_COVERED_MODELS, WHOLESALE_MODELS } from '../src/plans-data.mjs';
 import { OFFICIAL_MODEL_BENCHMARKS, resolvePriceComparison } from '../src/pricing-benchmarks.mjs';
 import {
   formatFlashTierSummary,
@@ -125,7 +125,10 @@ test('resolvePriceComparison computes official API benchmarks, live-rate guard, 
 test('plans/index.html exposes included models and member tier discounts above the fold', () => {
   const html = read('plans/index.html');
   const aboveCalc = html.split('<section id="calculator"')[0];
-  assert.match(aboveCalc, /Included on every Malibu Plan/);
+  const cardText = aboveCalc.replace(/<[^>]+>/g, '');
+  for (const model of MEMBER_COVERED_MODELS) {
+    assert.ok(cardText.includes(model.name), `tier cards list ${model.name}`);
+  }
   assert.match(aboveCalc, /5% off/);
   assert.match(aboveCalc, /8% off/);
   assert.match(aboveCalc, /10% off/);
