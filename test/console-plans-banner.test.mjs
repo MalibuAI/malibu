@@ -253,4 +253,28 @@ test('past_due alert banner is non-dismissible, hides promo banner, and triggers
   assert.equal(portalCalls, 1);
   assert.equal(fakeBtn.disabled, false);
   dispose();
+
+  // Stale fetch race: sign-out while fetchPlan is in flight must not render past_due banner.
+  slotHtml = '';
+  let signedIn = true;
+  let resolveStale;
+  const staleSlot = {
+    get innerHTML() { return slotHtml; },
+    set innerHTML(v) { slotHtml = String(v); },
+    querySelector(sel) {
+      return sel === '[data-past-due-banner]' && slotHtml.includes('data-past-due-banner') ? {} : null;
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  const disposeStale = mountPastDueBanner(staleSlot, {
+    isSignedIn: () => signedIn,
+    fetchPlan: () => new Promise((r) => { resolveStale = r; }),
+  });
+  signedIn = false;
+  await disposeStale.refresh();
+  resolveStale({ unlimited: { subscription_status: 'past_due' } });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(staleSlot.innerHTML, '', 'stale pre-sign-out response must not show past_due banner');
+  disposeStale();
 });

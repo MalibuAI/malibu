@@ -170,7 +170,7 @@ export function mountPastDueBanner(
   }
 
   let disposed = false;
-  let inFlight = false;
+  let gen = 0;
   let actionBusy = false;
 
   function hideBanner() {
@@ -204,15 +204,19 @@ export function mountPastDueBanner(
   }
 
   async function refresh() {
-    if (disposed || inFlight) return;
+    if (disposed) return;
+    const myGen = ++gen;
     if (!isSignedIn?.() || typeof fetchPlan !== 'function') {
       hideBanner();
       return;
     }
-    inFlight = true;
     try {
       const planData = await fetchPlan();
-      if (disposed) return;
+      if (disposed || myGen !== gen) return;
+      if (!isSignedIn?.()) {
+        hideBanner();
+        return;
+      }
       if (hasPastDueUnlimited(planData)) {
         showBanner();
       } else {
@@ -220,8 +224,6 @@ export function mountPastDueBanner(
       }
     } catch {
       // Fail closed on network errors: do not show a payment failure alert falsely.
-    } finally {
-      inFlight = false;
     }
   }
 
@@ -230,6 +232,7 @@ export function mountPastDueBanner(
 
   const dispose = () => {
     disposed = true;
+    gen += 1;
     slotEl.removeEventListener('click', onClick);
   };
   dispose.refresh = refresh;
