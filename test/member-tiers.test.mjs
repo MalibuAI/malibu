@@ -263,6 +263,15 @@ test('member tier renderers, signed-out preview, legacy notice, and 410 handler 
   assert.equal(err410.refreshCatalog, true);
   assert.match(err410.message, /automatic member tiers/i);
 
+  // Unrelated HTTP 410 errors must NOT trigger member-tiers copy or catalog refresh.
+  const other410 = formatPlanSubscribeError({
+    status: 410,
+    code: 'endpoint_retired',
+    message: 'Retired',
+  }, { id: 'unlimited', name: 'Unlimited Plan', priceUsd: 29 });
+  assert.equal(other410.refreshCatalog, undefined);
+  assert.equal(other410.message, 'Retired');
+
   const calc = computeMemberSavings({
     tierId: 'max',
     modelId: 'gpt-6.2-astra',
@@ -274,8 +283,9 @@ test('member tier renderers, signed-out preview, legacy notice, and 410 handler 
   assert.ok(calc.savedValueUsd > 0);
 });
 
-test('balance.js declares esc, lastPlanCatalog, closed, and requestedPlanId in mount scope, avoids subscribePlan in member-tier mode, and keeps legacy cancel intact', () => {
+test('balance.js declares el (data-attr helper), esc, lastPlanCatalog, closed, stripeMeta, and requestedPlanId in mount scope, avoids subscribePlan in member-tier mode, and keeps legacy cancel intact', () => {
   const balanceJs = readFileSync(join(ROOT, 'console/views/balance.js'), 'utf8');
+  assert.match(balanceJs, /const el = \(name\) => root\.querySelector\(`\[data-\$\{name\}\]`\);/);
   assert.match(balanceJs, /\bfunction esc\(/);
   assert.match(balanceJs, /\blet lastPlanCatalog = null;/);
   assert.match(balanceJs, /\blet closed = false;/);

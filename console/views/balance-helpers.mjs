@@ -1020,14 +1020,6 @@ export function formatPlanSubscribeError(err, planObj, balance = null, uncommitt
     case 'auto_renew_unsupported':
       return { shortfallUsd: 0, clearPending: true, message: 'An Unlimited Plan paid from your balance renews by hand. For automatic renewal, subscribe by card.' };
     default:
-      if (err?.status === 410) {
-        return {
-          shortfallUsd: 0,
-          clearPending: true,
-          refreshCatalog: true,
-          message: 'Malibu Plans are now automatic member tiers. Deposit in Add Funds below to unlock member discounts on covered models.',
-        };
-      }
       return { shortfallUsd: 0, clearPending: err?.status === 409, message: err?.message || `Could not activate ${planName}.` };
   }
 }

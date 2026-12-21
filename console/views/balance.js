@@ -95,6 +95,7 @@ import {
   DEPOSIT_RAIL_TRON,
   STRIPE_AUTO_RECHARGE_MAX_MONTHLY_CAP_USD,
   STRIPE_AUTO_RECHARGE_MIN_TRIGGER_USD,
+  STRIPE_DEFAULT_MIN_TOPUP_USD,
   applyStripeReturnPlanState,
   buildAutoRechargePatch,
   canWithdrawSummary,
@@ -1277,7 +1278,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         const reached = currentRank >= 0 && idx <= currentRank;
         const requested = !isCurrent && requestedPlanId === tier.id;
         const depositUsd = computeMemberTierDepositUsd(tier, memberStatus.deposits30dCredits, {
-          minReachedTopupUsd: stripeMeta?.enabled ? stripeMeta.minTopupUsd : 10,
+          minReachedTopupUsd: stripeMeta?.enabled ? stripeMeta.minTopupUsd : STRIPE_DEFAULT_MIN_TOPUP_USD,
         });
         const needsMore = tier.minDepositCredits > memberStatus.deposits30dCredits;
         const badgeLabel = isCurrent
@@ -2072,31 +2073,31 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
               sayPass(`Review and confirm ${UNLIMITED_PLAN.name} (${formatPlanPrice(u.priceUsd)} / ${u.durationDays}d subscription fee) above.`);
             }
           }
-        } else if (reqTier) {
+        } else if (requestedPlanId !== 'unlimited' && parseMemberTierStatus(planRes.value, lastPlanCatalog).enabled) {
           const memberStatus = parseMemberTierStatus(planRes.value, lastPlanCatalog);
-          if (memberStatus.enabled) {
-            const mTier = memberStatus.tiers.find((t) => t.id === reqTier.id);
-            if (mTier) {
-              const depositUsd = computeMemberTierDepositUsd(mTier, memberStatus.deposits30dCredits, {
-                minReachedTopupUsd: stripeMeta?.enabled ? stripeMeta.minTopupUsd : 10,
-              });
-              pendingConfirmTierId = '';
-              pendingIdempotencyKey = '';
-              const prefill = applyDepositPrefill(depositUsd);
-              const needsMore = mTier.minDepositCredits > memberStatus.deposits30dCredits;
-              const railsLabel = describeAcceptedDepositRails(lastBalance);
-              const clampNote = stripeMeta?.enabled && prefill.stripeClampedToMin
-                ? ` Card min is ${formatUsd(stripeMeta.minTopupUsd)}; Base USDC accepts ${formatUsd(depositUsd)}.`
-                : '';
-              sayPass(
-                needsMore
-                  ? `Prefilled ${formatUsd(depositUsd)} (${railsLabel}) below to unlock ${mTier.name} (${mTier.discountLabel} off ${memberStatus.models.length} models). 100% stays spendable as non-expiring credits.${clampNote}`
-                  : `${mTier.name} is already unlocked. A deposit that keeps your ${memberStatus.windowDays}-day total at $${mTier.priceUsd}+ restarts the lock; prefilled ${formatUsd(depositUsd)} below.${clampNote}`,
-              );
-              paintConfirmBar();
-              root.querySelector('#add-funds-title')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-            }
-          } else if (isActive && reqTier.id === activeTierId) {
+          const mTier = memberStatus.tiers.find((t) => t.id === requestedPlanId);
+          if (mTier) {
+            const depositUsd = computeMemberTierDepositUsd(mTier, memberStatus.deposits30dCredits, {
+              minReachedTopupUsd: stripeMeta?.enabled ? stripeMeta.minTopupUsd : STRIPE_DEFAULT_MIN_TOPUP_USD,
+            });
+            pendingConfirmTierId = '';
+            pendingIdempotencyKey = '';
+            const prefill = applyDepositPrefill(depositUsd);
+            const needsMore = mTier.minDepositCredits > memberStatus.deposits30dCredits;
+            const railsLabel = describeAcceptedDepositRails(lastBalance);
+            const clampNote = stripeMeta?.enabled && prefill.stripeClampedToMin
+              ? ` Card min is ${formatUsd(stripeMeta.minTopupUsd)}; Base USDC accepts ${formatUsd(depositUsd)}.`
+              : '';
+            sayPass(
+              needsMore
+                ? `Prefilled ${formatUsd(depositUsd)} (${railsLabel}) below to unlock ${mTier.name} (${mTier.discountLabel} off ${memberStatus.models.length} models). 100% stays spendable as non-expiring credits.${clampNote}`
+                : `${mTier.name} is already unlocked. A deposit that keeps your ${memberStatus.windowDays}-day total at $${mTier.priceUsd}+ restarts the lock; prefilled ${formatUsd(depositUsd)} below.${clampNote}`,
+            );
+            paintConfirmBar();
+            root.querySelector('#add-funds-title')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+          }
+        } else if (reqTier) {
+          if (isActive && reqTier.id === activeTierId) {
             sayPass(`${reqTier.name} is already active on your account.`);
           } else if (isActive && activeTier && reqTier.priceUsd < activeTier.priceUsd) {
             sayPass(`${reqTier.name} is already included in your active ${activeTier.name}.`);
