@@ -3037,3 +3037,200 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
     font-size: 16px;
   }
 }
+
+/* Promo codes: Unlimited offer card, PAYG rail bar, active crypto claim banner,
+ * pending Stripe Spend-to-Unlock grants, and Studio balance clarity. */
+.unl-price-was {
+  color: rgba(250, 251, 255, 0.45);
+  font-size: 0.72em;
+  font-weight: 500;
+  margin-right: 4px;
+}
+
+.unl-promo-box {
+  margin-top: 10px;
+}
+
+.unl-promo-row,
+.payg-promo-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.unl-promo-input,
+.payg-promo-input {
+  flex: 1 1 150px;
+  min-width: 0;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(250, 251, 255, 0.18);
+  background: #082830;
+  color: #FAFBFF;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.unl-promo-input:focus-visible,
+.payg-promo-input:focus-visible {
+  outline: 2px solid #FFC629;
+  outline-offset: 1px;
+  border-color: #FFC629;
+}
+
+.unl-promo-status {
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+
+.unl-promo-status.ok,
+.payg-promo-status.ok {
+  color: #60AB9A;
+}
+
+.unl-promo-status.err,
+.payg-promo-status.err {
+  color: #FFB3A6;
+}
+
+.unl-promo-trial-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+
+.payg-promo-bar {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(12, 58, 69, 0.42);
+  border: 1px solid rgba(250, 251, 255, 0.1);
+}
+
+.payg-promo-toggle {
+  font-size: 12.5px;
+}
+
+.payg-promo-status {
+  margin: 6px 0 0;
+  font-size: 12px;
+  min-height: 1.2em;
+}
+
+.promo-claim-banner {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(96, 171, 154, 0.12);
+  border: 1px solid rgba(96, 171, 154, 0.42);
+}
+
+.promo-claim-banner.is-expired {
+  background: rgba(255, 179, 166, 0.08);
+  border-color: rgba(255, 179, 166, 0.35);
+}
+
+.promo-claim-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.promo-claim-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #FAFBFF;
+}
+
+.promo-claim-rail {
+  font-size: 11.5px;
+  color: rgba(250, 251, 255, 0.65);
+}
+
+.promo-claim-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.promo-claim-ttl {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  color: #FFC629;
+  font-variant-numeric: tabular-nums;
+}
+
+.promo-claim-rule {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: rgba(250, 251, 255, 0.78);
+}
+
+.promo-other-rail-hint {
+  margin: 0 0 10px;
+  font-size: 12px;
+}
+
+.promo-pending-grants {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 198, 41, 0.08);
+  border: 1px solid rgba(255, 198, 41, 0.32);
+}
+
+.promo-pending-head {
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #FFC629;
+  margin-bottom: 6px;
+}
+
+.promo-grant-row + .promo-grant-row {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(250, 251, 255, 0.08);
+}
+
+.promo-grant-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12.5px;
+  color: #FAFBFF;
+}
+
+.studio-bonus-note {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: rgba(250, 251, 255, 0.7);
+}
+
+.unl-autocheckout-escape {
+  margin-top: 8px;
+  border: 0;
+  background: none;
+  color: #60AB9A;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.unl-autocheckout-escape:focus-visible {
+  outline: 2px solid #FFC629;
+  outline-offset: 3px;
+  border-radius: 4px;
+}

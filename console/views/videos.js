@@ -1,4 +1,5 @@
 import { formatMediaUsd } from '../catalog-helpers.mjs';
+import { STUDIO_BONUS_CLARITY_NOTE, formatStudioBalanceLabel, parseBalanceSplit } from './promo-helpers.mjs';
 import {
   authMode,
   cancelVideo,
@@ -128,6 +129,7 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
             <div class="img-cost-note" data-cost-note>Billed per second when the video completes.</div>
             <button type="button" class="btn" data-submit>Create video</button>
           </div>
+          <p class="studio-bonus-note" data-bonus-clarity-note hidden>${esc(STUDIO_BONUS_CLARITY_NOTE)}</p>
 
           <div class="img-error-box" data-error-box hidden role="alert"></div>
         </section>
@@ -634,17 +636,36 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
   }
 
   async function refreshBalance() {
+    const goBtn = $('[data-go-balance]');
+    const noteEl = $('[data-bonus-clarity-note]');
     if (!signedIn()) {
       balanceLabelEl.textContent = authMode() === 'demo' ? 'Demo · Billing' : 'Sign in / Billing';
+      if (goBtn) goBtn.removeAttribute('title');
+      if (noteEl) noteEl.hidden = true;
       return;
     }
     try {
       const b = await getBalance();
       if (disposed) return;
-      const usd = Number(b?.balance_usd ?? b?.usd ?? b?.available_usd);
-      balanceLabelEl.textContent = Number.isFinite(usd) ? `Balance ${formatUsd(usd)}` : 'Billing';
+      const split = parseBalanceSplit(b);
+      if (split.known) {
+        balanceLabelEl.textContent = formatStudioBalanceLabel(b);
+        if (goBtn) {
+          if (split.bonusUsd > 0) goBtn.setAttribute('title', STUDIO_BONUS_CLARITY_NOTE);
+          else goBtn.removeAttribute('title');
+        }
+        if (noteEl) noteEl.hidden = !(split.bonusUsd > 0);
+      } else {
+        balanceLabelEl.textContent = 'Billing';
+        if (goBtn) goBtn.removeAttribute('title');
+        if (noteEl) noteEl.hidden = true;
+      }
     } catch {
-      if (!disposed) balanceLabelEl.textContent = 'Billing';
+      if (!disposed) {
+        balanceLabelEl.textContent = 'Billing';
+        if (goBtn) goBtn.removeAttribute('title');
+        if (noteEl) noteEl.hidden = true;
+      }
     }
   }
 

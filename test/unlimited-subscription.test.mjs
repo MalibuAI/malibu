@@ -156,7 +156,7 @@ test('return paths must be relative paths under /console/', () => {
 test('parseUnlimitedFunnelParams reads the funnel query strictly', () => {
   const p = parseUnlimitedFunnelParams('?plan=unlimited&mode=trial&billing=annual&payment=crypto&seats=9&src=X_1&action=cancel-unlimited&checkout=success&go=checkout');
   assert.deepEqual(p, {
-    plan: 'unlimited', mode: 'trial', billing: 'annual', payment: 'crypto', seats: 2, src: 'x_1', action: 'cancel-unlimited', checkout: 'success', go: 'checkout',
+    plan: 'unlimited', mode: 'trial', billing: 'annual', payment: 'crypto', seats: 2, src: 'x_1', action: 'cancel-unlimited', checkout: 'success', go: 'checkout', promo: '',
   });
   const junk = parseUnlimitedFunnelParams('?plan=pro&mode=x&seats=-1&src=../../');
   assert.equal(junk.plan, '');

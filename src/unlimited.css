@@ -1647,3 +1647,94 @@ nav[data-nav-pill].unl-nav .nav-links a[aria-current="page"] {
 [data-model-live][hidden] {
   display: none !important;
 }
+
+/* Expandable promo code input on Unlimited Standard card. */
+.unl-promo-disclosure {
+  margin: 4px 0 10px;
+  font-size: 13px;
+  color: var(--unl-muted);
+}
+
+.unl-promo-disclosure summary {
+  cursor: pointer;
+  color: var(--unl-breeze);
+  width: fit-content;
+  user-select: none;
+  padding: 2px 0;
+}
+
+.unl-promo-disclosure summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.unl-promo-disclosure summary:focus-visible {
+  outline: 2px solid var(--unl-gold);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.unl-promo-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.unl-promo-input {
+  flex: 1 1 140px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--unl-line-strong);
+  background: var(--unl-code-bg);
+  color: var(--unl-ink);
+  font-family: var(--unl-mono);
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.unl-promo-input:focus-visible {
+  outline: 2px solid var(--unl-gold);
+  outline-offset: 1px;
+  border-color: var(--unl-gold);
+}
+
+.unl-promo-btn {
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 198, 41, 0.55);
+  background: rgba(255, 198, 41, 0.14);
+  color: var(--unl-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.unl-promo-btn:hover {
+  background: rgba(255, 198, 41, 0.24);
+}
+
+.unl-promo-btn--ghost {
+  border-color: var(--unl-line-strong);
+  background: transparent;
+  color: var(--unl-muted);
+}
+
+.unl-promo-btn:focus-visible {
+  outline: 2px solid var(--unl-gold);
+  outline-offset: 2px;
+}
+
+.unl-promo-status {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--unl-seafoam);
+  min-height: 1.2em;
+}
+
+.unl-promo-status.is-err {
+  color: #ffb3a6;
+}

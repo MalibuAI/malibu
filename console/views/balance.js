@@ -29,7 +29,24 @@ import {
   cancelUnlimitedSubscription,
   updateUnlimitedSeats,
   createUnlimitedPortalSession,
+  validatePromoCode,
+  claimCryptoPromo,
+  getActivePromos,
+  cancelCryptoPromoClaim,
 } from '../api.js';
+import {
+  STUDIO_BONUS_CLARITY_NOTE,
+  clearStoredPromoCode,
+  formatPaygPromoPreview,
+  formatPromoError,
+  normalizePromoInput,
+  renderCryptoClaimBannerHtml,
+  renderPendingStripeGrantsHtml,
+  resolveInitialPromoCode,
+  resolveStripeCheckoutPromo,
+  resolveUnlimitedCheckoutPromo,
+  saveStoredPromoCode,
+} from './promo-helpers.mjs';
 import {
   alertBody, alertView, describeAlertResult, featureUnavailable, keysView, parseTopupParam,
 } from '../budget-alerts.mjs';
@@ -268,7 +285,13 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     node.setAttribute('role', 'status');
     node.setAttribute('aria-live', 'polite');
     node.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0b1220;color:#fafbff;font:500 16px/1.5 system-ui,-apple-system,sans-serif;text-align:center;padding:24px;';
-    node.innerHTML = `<div style="width:28px;height:28px;border-radius:50%;border:3px solid rgba(250,251,255,0.2);border-top-color:#ff7a59;animation:unl-spin .8s linear infinite"></div><div>Opening secure checkout…</div><div style="font-size:13px;color:rgba(250,251,255,0.6)">${asked === 'trial' ? '$1 for 24 hours, then $29 a month' : asked === 'annual' ? '$290 a year' : '$29 a month'} · Stripe</div><style>@keyframes unl-spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.unl-autocheckout [style*=unl-spin]{animation:none}}</style>`;
+    const initialPromo = resolveInitialPromoCode({ search: window.location.search });
+    const subLabel = initialPromo && asked !== 'trial'
+      ? `Checking promo ${initialPromo}…`
+      : (asked === 'trial' ? '$1 for 24 hours, then $29 a month' : asked === 'annual' ? '$290 a year' : '$29 a month');
+    node.innerHTML = `<div style="width:28px;height:28px;border-radius:50%;border:3px solid rgba(250,251,255,0.2);border-top-color:#ff7a59;animation:unl-spin .8s linear infinite"></div><div>Opening secure checkout…</div><div data-autocheckout-sub style="font-size:13px;color:rgba(250,251,255,0.6)"></div><button type="button" class="unl-autocheckout-escape" data-autocheckout-promo>Have a promo code? Edit before paying</button><style>@keyframes unl-spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.unl-autocheckout [style*=unl-spin]{animation:none}}</style>`;
+    const subEl = node.querySelector('[data-autocheckout-sub]');
+    if (subEl) subEl.textContent = `${subLabel} · Stripe`;
     document.body.appendChild(node);
     return node;
   })();
@@ -351,6 +374,20 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           <button type="button" role="tab" aria-selected="false" class="deposit-rail-tab" data-rail-tab="tron_trc20">USDT (Tron)</button>
           <button type="button" role="tab" aria-selected="false" class="deposit-rail-tab" data-rail-tab="stripe_card">Card <span class="rail-soon-pill" data-stripe-soon-pill hidden>Coming soon</span></button>
         </div>
+
+        <div class="payg-promo-bar" data-payg-promo-bar>
+          <button type="button" class="unl-link-btn payg-promo-toggle" data-payg-promo-toggle>Have a promo code?</button>
+          <div data-payg-promo-controls hidden>
+            <div class="payg-promo-row">
+              <input type="text" class="payg-promo-input" data-payg-promo-input maxlength="32" autocomplete="off" spellcheck="false" placeholder="PROMO CODE" aria-label="Deposit promo code" />
+              <button type="button" class="btn ghost sm" data-payg-promo-apply>Activate claim</button>
+              <button type="button" class="btn ghost sm" data-payg-promo-clear hidden>Clear</button>
+            </div>
+            <p class="hint payg-promo-status" data-payg-promo-status role="status"></p>
+          </div>
+        </div>
+        <div data-promo-claim-slot></div>
+        <div data-promo-pending-grants-slot></div>
 
         <div data-rail-panel="base_usdc">
         <form data-deposit-form>
@@ -655,6 +692,234 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
   const amountInput = root.querySelector('#deposit-amount');
   const withdrawInput = root.querySelector('#withdraw-amount');
 
+  const initialStoredPromo = resolveInitialPromoCode({ search: window.location.search });
+  const unlPromo = {
+    code: initialStoredPromo,
+    open: Boolean(initialStoredPromo),
+    checking: false,
+    result: null,
+    error: '',
+    gen: 0,
+  };
+  const paygPromo = {
+    code: initialStoredPromo,
+    open: Boolean(initialStoredPromo),
+    checking: false,
+    result: null,
+    error: '',
+    gen: 0,
+  };
+  let activePromoClaims = [];
+  let pendingStripeGrants = [];
+  let activePromosGen = 0;
+  let promoClaimBusy = false;
+  let promoCountdownTimer = null;
+  let stripeCheckoutKey = '';
+
+  function clearPromoCountdownTimer() {
+    if (promoCountdownTimer) {
+      clearInterval(promoCountdownTimer);
+      promoCountdownTimer = null;
+    }
+  }
+
+  function sayPaygPromo(msg, kind = '') {
+    const statusEl = el('payg-promo-status');
+    if (!statusEl) return;
+    statusEl.textContent = msg || '';
+    statusEl.classList.toggle('err', kind === 'err');
+    statusEl.classList.toggle('ok', kind === 'ok');
+  }
+
+  function syncPaygPromoUi() {
+    const toggle = el('payg-promo-toggle');
+    const controls = el('payg-promo-controls');
+    const input = el('payg-promo-input');
+    const applyBtn = el('payg-promo-apply');
+    const clearBtn = el('payg-promo-clear');
+    const isStripe = activeDepositRail === DEPOSIT_RAIL_STRIPE;
+    const expanded = paygPromo.open || Boolean(paygPromo.code) || Boolean(paygPromo.error);
+    if (toggle) toggle.hidden = expanded;
+    if (controls) controls.hidden = !expanded;
+    if (input && document.activeElement !== input && input.value !== (paygPromo.code || '')) {
+      input.value = paygPromo.code || '';
+    }
+    if (applyBtn) {
+      applyBtn.disabled = paygPromo.checking || promoClaimBusy || (isStripe && !stripeMeta?.enabled);
+      applyBtn.textContent = paygPromo.checking ? 'Checking…' : (isStripe ? 'Apply' : 'Activate claim');
+    }
+    if (clearBtn) clearBtn.hidden = !(paygPromo.code || paygPromo.result || paygPromo.error);
+    if (paygPromo.checking) sayPaygPromo('Checking code…');
+    else if (paygPromo.error) sayPaygPromo(paygPromo.error, 'err');
+    else if (paygPromo.result) sayPaygPromo(formatPaygPromoPreview(paygPromo.result, activeDepositRail), 'ok');
+    else if (paygPromo.code && isStripe) sayPaygPromo(`Code ${paygPromo.code} saved (not applied yet). Click Apply to preview and include it in card checkout.`);
+    else sayPaygPromo('');
+  }
+
+  function paintActivePromos() {
+    const claimSlot = el('promo-claim-slot');
+    if (claimSlot) {
+      const nowMs = Date.now();
+      const railClaim = activePromoClaims.find((c) => c.rail === activeDepositRail);
+      const otherClaim = activePromoClaims.find((c) => c.rail !== activeDepositRail && (activeDepositRail === DEPOSIT_RAIL_BASE || activeDepositRail === DEPOSIT_RAIL_TRON));
+      let html = railClaim ? renderCryptoClaimBannerHtml(railClaim, { nowMs, busy: promoClaimBusy }) : '';
+      if (!railClaim && activeDepositRail === DEPOSIT_RAIL_STRIPE && activePromoClaims.length > 0) {
+        const first = activePromoClaims[0];
+        const railName = first.rail === 'tron_trc20' ? 'Tron USDT' : 'Base USDC';
+        html += `<p class="hint promo-other-rail-hint">Active claim <strong>${esc(first.promo_code)}</strong> is on ${railName}. <button type="button" class="unl-link-btn" data-switch-rail="${esc(first.rail)}">Switch to ${railName}</button></p>`;
+      } else if (otherClaim) {
+        const railName = otherClaim.rail === 'tron_trc20' ? 'Tron USDT' : 'Base USDC';
+        html += `<p class="hint promo-other-rail-hint">Also active on ${railName}: <strong>${esc(otherClaim.promo_code)}</strong>. <button type="button" class="unl-link-btn" data-switch-rail="${esc(otherClaim.rail)}">View</button></p>`;
+      }
+      claimSlot.innerHTML = html;
+    }
+    const grantsSlot = el('promo-pending-grants-slot');
+    if (grantsSlot) {
+      grantsSlot.innerHTML = renderPendingStripeGrantsHtml(pendingStripeGrants, { nowMs: Date.now() });
+    }
+    const hasTickingItems = activePromoClaims.length > 0
+      || pendingStripeGrants.some((g) => g && g.status === 'pending' && g.unlock_after_utc);
+    if (hasTickingItems && !promoCountdownTimer && !closed) {
+      promoCountdownTimer = setInterval(() => {
+        if (closed) {
+          clearPromoCountdownTimer();
+          return;
+        }
+        paintActivePromos();
+      }, 30_000);
+    } else if (!hasTickingItems) {
+      clearPromoCountdownTimer();
+    }
+  }
+
+  async function refreshActivePromos() {
+    if (authMode() !== 'key') return;
+    const myGen = ++activePromosGen;
+    try {
+      const data = await getActivePromos();
+      if (closed || myGen !== activePromosGen) return;
+      activePromoClaims = Array.isArray(data?.claims) ? data.claims : [];
+      pendingStripeGrants = Array.isArray(data?.pending_grants) ? data.pending_grants : [];
+      paintActivePromos();
+    } catch {
+      /* fail silent for keyless / unverified / pre-deploy accounts */
+    }
+  }
+
+  function syncSharedPromoCode(code) {
+    const clean = normalizePromoInput(code);
+    const prevUnl = unlPromo.code;
+    const prevPayg = paygPromo.code;
+    if (clean) saveStoredPromoCode(clean);
+    else clearStoredPromoCode();
+    unlPromo.code = clean;
+    paygPromo.code = clean;
+    if (!clean || clean !== prevUnl) {
+      unlPromo.gen += 1;
+      unlPromo.checking = false;
+      unlPromo.result = null;
+      unlPromo.error = '';
+    }
+    if (!clean || clean !== prevPayg) {
+      paygPromo.gen += 1;
+      paygPromo.checking = false;
+      paygPromo.result = null;
+      paygPromo.error = '';
+      stripeCheckoutKey = '';
+    }
+  }
+
+  async function validateUnlPromo({ code, mode, seats, silent = false } = {}) {
+    const clean = normalizePromoInput(code);
+    if (!clean) {
+      unlPromo.error = 'Enter a valid promo code (2 to 32 letters, numbers, hyphens, or underscores).';
+      unlPromo.result = null;
+      if (!silent) repaintUnlimited();
+      return null;
+    }
+    syncSharedPromoCode(clean);
+    const myGen = ++unlPromo.gen;
+    unlPromo.open = true;
+    unlPromo.checking = true;
+    unlPromo.error = '';
+    unlPromo.result = null;
+    if (!silent) repaintUnlimited();
+    try {
+      const res = await validatePromoCode({ code: clean, appliesTo: 'unlimited', mode, seats });
+      if (closed || myGen !== unlPromo.gen) return null;
+      unlPromo.result = res;
+      unlPromo.error = '';
+      unlPromo.checking = false;
+      if (!silent) repaintUnlimited();
+      return res;
+    } catch (err) {
+      if (closed || myGen !== unlPromo.gen) return null;
+      unlPromo.result = null;
+      unlPromo.error = formatPromoError(err, 'Could not apply promo code.');
+      unlPromo.checking = false;
+      if (!silent) repaintUnlimited();
+      return null;
+    }
+  }
+
+  async function applyPaygPromo(rawCode) {
+    const clean = normalizePromoInput(rawCode);
+    if (!clean) {
+      paygPromo.error = 'Enter a valid promo code (2 to 32 letters, numbers, hyphens, or underscores).';
+      paygPromo.result = null;
+      syncPaygPromoUi();
+      return;
+    }
+    syncSharedPromoCode(clean);
+    const myGen = ++paygPromo.gen;
+    paygPromo.open = true;
+    paygPromo.checking = true;
+    paygPromo.error = '';
+    paygPromo.result = null;
+    syncPaygPromoUi();
+    try {
+      if (activeDepositRail === DEPOSIT_RAIL_STRIPE) {
+        const amt = String(root.querySelector('#stripe-amount')?.value || '').trim();
+        const res = await validatePromoCode({
+          code: clean,
+          appliesTo: 'payg_topup',
+          rail: DEPOSIT_RAIL_STRIPE,
+          amountUsd: amt,
+        });
+        if (closed || myGen !== paygPromo.gen) return;
+        paygPromo.result = res ? { ...res, rail: res.rail || DEPOSIT_RAIL_STRIPE } : null;
+        paygPromo.checking = false;
+        syncPaygPromoUi();
+      } else {
+        const claim = await claimCryptoPromo({ code: clean, rail: activeDepositRail });
+        if (closed || myGen !== paygPromo.gen) return;
+        paygPromo.checking = false;
+        paygPromo.result = {
+          valid: true,
+          code: claim.promo_code || clean,
+          kind: claim.kind,
+          bonus_bps: claim.bonus_bps,
+          promo_bonus_credits: claim.promo_bonus_credits,
+          max_bonus_credits: claim.max_bonus_credits,
+          min_deposit_credits: claim.min_deposit_credits,
+        };
+        activePromoClaims = [
+          claim,
+          ...activePromoClaims.filter((c) => c.claim_id !== claim.claim_id && c.rail !== claim.rail),
+        ];
+        paintActivePromos();
+        syncPaygPromoUi();
+        toast?.(`Promo ${claim.promo_code || clean} activated.`);
+      }
+    } catch (err) {
+      if (closed || myGen !== paygPromo.gen) return;
+      paygPromo.checking = false;
+      paygPromo.result = null;
+      paygPromo.error = formatPromoError(err, 'Could not apply promo code.');
+      syncPaygPromoUi();
+    }
+  }
+
   let closed = false;
   // Unlimited card subscriptions. Everything below that reads unl* is inert
   // while unlFeatures.cardSubscriptionEnabled is false (today's production).
@@ -744,6 +1009,16 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     } catch {}
   }
 
+  function clearStaleStripePromoPreview() {
+    if (activeDepositRail !== DEPOSIT_RAIL_STRIPE || !paygPromo.result) return;
+    paygPromo.gen += 1;
+    paygPromo.checking = false;
+    paygPromo.result = null;
+    paygPromo.error = '';
+    stripeCheckoutKey = '';
+    syncPaygPromoUi();
+  }
+
   function applyDepositPrefill(usdAmount) {
     const prefill = resolvePlanDepositPrefill({ shortfallUsd: usdAmount, stripeMeta });
     if (!prefill.depositAmount) return prefill;
@@ -754,11 +1029,13 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     });
     const stripeEl = root.querySelector('#stripe-amount');
     if (stripeEl && prefill.stripeAmount) {
+      const changed = stripeEl.value !== prefill.stripeAmount;
       stripeEl.value = prefill.stripeAmount;
       const stripeNum = Number(prefill.stripeAmount);
       root.querySelectorAll('[data-stripe-preset]').forEach((c) => {
         c.classList.toggle('active', Number(c.dataset.stripePreset) === stripeNum);
       });
+      if (changed) clearStaleStripePromoPreview();
     }
     if (stripeMeta?.enabled && prefill.stripeClampedToMin) {
       sayStripe(`Minimum card top-up is ${formatUsd(stripeMeta.minTopupUsd)}.`);
@@ -1065,6 +1342,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       // of checkout; the gateway refuses it as well.
       signInRequired: unlimitedOfferNeedsSignIn(lastBalance),
       inAppBrowser,
+      promo: unlPromo,
     });
     if (requestedPlanId === 'unlimited' || unlParams.plan === 'unlimited') scrollUnlimitedIntoView('[data-unl-checkout]');
     maybeAutoStartUnlimitedCheckout(wrap, {
@@ -1092,6 +1370,17 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
     } catch { /* address bar update is best effort */ }
     if (decision === 'skip') { removeAutoCheckoutOverlay(); return; }
+    // When a promo code is present on go=checkout (URL or sessionStorage), never
+    // charge a $1 trial or auto-redirect before the buyer reviews the server-verified price.
+    const promoToCheck = unlParams.promo || unlPromo.code;
+    if (promoToCheck) {
+      const targetMode = decision === 'annual' ? 'annual' : 'monthly';
+      unlState.kind = targetMode;
+      unlPromo.open = true;
+      removeAutoCheckoutOverlay();
+      validateUnlPromo({ code: promoToCheck, mode: targetMode, seats: unlState.seats });
+      return;
+    }
     const btn = wrap.querySelector(`[data-unl-checkout="${decision}"]`);
     if (!btn || btn.disabled) { removeAutoCheckoutOverlay(); return; }
     btn.click();
@@ -1170,6 +1459,12 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
 
     el('credit-val').textContent = formatUsd(creditVal);
     el('usdc-val').textContent = formatUsd(usdcVal);
+    if (creditVal > 0) {
+      const allowanceHint = el('allowance-hint');
+      if (allowanceHint) {
+        allowanceHint.textContent = STUDIO_BONUS_CLARITY_NOTE;
+      }
+    }
     const usdcBadge = el('usdc-badge');
     if (usdcBadge) usdcBadge.textContent = describeAcceptedDepositRails(b);
     const retryBtn = el('retry-balance');
@@ -1462,6 +1757,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     if (next === DEPOSIT_RAIL_TRON) {
       ensureTronDepositAddress();
     }
+    syncPaygPromoUi();
+    paintActivePromos();
   }
 
   function paintSummary(sum) {
@@ -1606,9 +1903,13 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       const stake = stakeRes.value;
       const val = stake?.daily_tokens_limit ?? stake?.allowance ?? stake?.staked_amount;
       if (val != null) {
-        el('allowance-hint').textContent = `${formatTokenCount(val)} daily allowance tokens + promo credits spent before USDC.`;
+        const creditVal = Number(lastBalance?.credit_balance ?? 0);
+        el('allowance-hint').textContent = creditVal > 0
+          ? `${formatTokenCount(val)} daily tokens. ${STUDIO_BONUS_CLARITY_NOTE}`
+          : `${formatTokenCount(val)} daily allowance tokens + promo credits spent before USDC.`;
       }
     }
+    refreshActivePromos();
 
     if (planRes.status === 'fulfilled') {
       paintPlan(planRes.value);
@@ -1932,6 +2233,27 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       (openSignIn || openAccount)?.();
       return true;
     }
+    if (e.target.closest('[data-unl-promo-toggle]')) {
+      unlPromo.open = !unlPromo.open;
+      if (unlPromo.open && unlState.kind === 'trial') unlState.kind = 'monthly';
+      repaintUnlimited();
+      if (unlPromo.open) root.querySelector('[data-unl-promo-input]')?.focus?.();
+      return true;
+    }
+    if (e.target.closest('[data-unl-promo-apply]')) {
+      const input = root.querySelector('[data-unl-promo-input]');
+      const mode = unlState.kind === 'annual' ? 'annual' : 'monthly';
+      validateUnlPromo({ code: input?.value || unlPromo.code, mode, seats: unlState.seats });
+      return true;
+    }
+    if (e.target.closest('[data-unl-promo-clear]')) {
+      unlPromo.gen += 1;
+      unlPromo.checking = false;
+      syncSharedPromoCode('');
+      repaintUnlimited();
+      syncPaygPromoUi();
+      return true;
+    }
     const stepBtn = e.target.closest('[data-unl-seat-step]');
     if (stepBtn && !stepBtn.disabled) {
       const delta = Number(stepBtn.dataset.unlSeatStep) || 0;
@@ -1940,6 +2262,10 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         unlState.pendingSeats = clampSeats((unlState.pendingSeats ?? 1) + delta, seatMax);
       } else {
         unlState.seats = clampSeats(unlState.seats + delta);
+        if (unlPromo.code && unlPromo.result && unlState.kind !== 'trial') {
+          validateUnlPromo({ code: unlPromo.code, mode: unlState.kind === 'annual' ? 'annual' : 'monthly', seats: unlState.seats });
+          return true;
+        }
       }
       repaintUnlimited();
       return true;
@@ -1947,6 +2273,10 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     const kindBtn = e.target.closest('[data-unl-kind]');
     if (kindBtn && !unlState.busy) {
       unlState.kind = kindBtn.dataset.unlKind;
+      if (unlPromo.code && unlState.kind !== 'trial') {
+        validateUnlPromo({ code: unlPromo.code, mode: unlState.kind === 'annual' ? 'annual' : 'monthly', seats: unlState.seats });
+        return true;
+      }
       repaintUnlimited();
       return true;
     }
@@ -1954,9 +2284,21 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     if (checkoutBtn && !checkoutBtn.disabled && !unlState.busy) {
       const mode = checkoutBtn.dataset.unlCheckout;
       const seats = mode === 'trial' ? 1 : clampSeats(unlState.seats);
+      const liveUnlInput = root.querySelector('[data-unl-promo-input]');
+      const promoCheck = resolveUnlimitedCheckoutPromo({
+        mode,
+        seats,
+        promoState: unlPromo,
+        rawInput: liveUnlInput ? liveUnlInput.value : null,
+      });
+      if (!promoCheck.ok) {
+        sayPass(promoCheck.error, true);
+        return true;
+      }
+      const promoCode = promoCheck.promoCode;
       const successUrl = unlimitedReturnUrl(sanitizeConsoleReturnPath(UNLIMITED_RETURN_PATHS.checkoutSuccess));
       const cancelUrl = unlimitedReturnUrl(sanitizeConsoleReturnPath(UNLIMITED_RETURN_PATHS.checkoutCancel));
-      const intentKey = `${mode}:${seats}`;
+      const intentKey = `${mode}:${seats}:${promoCode}`;
       if (unlState.checkoutKey.split('|')[0] !== intentKey) {
         unlState.checkoutKey = `${intentKey}|${nextIdempotencyKey()}`;
       }
@@ -1966,6 +2308,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         mode,
         seats,
         src: unlParams.src,
+        promoCode,
         successUrl,
         cancelUrl,
         idempotencyKey: unlState.checkoutKey.split('|')[1],
@@ -2147,6 +2490,51 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       }
       return;
     }
+    if (e.target.closest('[data-payg-promo-toggle]')) {
+      paygPromo.open = true;
+      syncPaygPromoUi();
+      el('payg-promo-input')?.focus?.();
+      return;
+    }
+    if (e.target.closest('[data-payg-promo-apply]')) {
+      applyPaygPromo(el('payg-promo-input')?.value || paygPromo.code);
+      return;
+    }
+    if (e.target.closest('[data-payg-promo-clear]')) {
+      paygPromo.gen += 1;
+      paygPromo.checking = false;
+      stripeCheckoutKey = '';
+      syncSharedPromoCode('');
+      syncPaygPromoUi();
+      repaintUnlimited();
+      return;
+    }
+    const cancelClaimBtn = e.target.closest('[data-promo-cancel-claim]');
+    if (cancelClaimBtn && !promoClaimBusy) {
+      const claimId = cancelClaimBtn.dataset.promoCancelClaim;
+      promoClaimBusy = true;
+      paintActivePromos();
+      syncPaygPromoUi();
+      cancelCryptoPromoClaim(claimId)
+        .then(() => {
+          if (closed) return;
+          activePromoClaims = activePromoClaims.filter((c) => c.claim_id !== claimId);
+          paygPromo.result = null;
+          paygPromo.error = '';
+          toast?.('Pending promo claim cancelled.');
+        })
+        .catch((err) => {
+          if (closed) return;
+          sayPaygPromo(formatPromoError(err, 'Could not cancel promo claim.'), 'err');
+        })
+        .finally(() => {
+          if (closed) return;
+          promoClaimBusy = false;
+          paintActivePromos();
+          syncPaygPromoUi();
+        });
+      return;
+    }
     const railTab = e.target.closest('[data-rail-tab]');
     if (railTab) {
       selectDepositRail(railTab.dataset.railTab);
@@ -2160,8 +2548,10 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     const stripePreset = e.target.closest('[data-stripe-preset]');
     if (stripePreset) {
       const input = root.querySelector('#stripe-amount');
+      const changed = input && input.value !== stripePreset.dataset.stripePreset;
       if (input) input.value = stripePreset.dataset.stripePreset;
       root.querySelectorAll('[data-stripe-preset]').forEach((c) => c.classList.toggle('active', c === stripePreset));
+      if (changed) clearStaleStripePromoPreview();
       return;
     }
     const preset = e.target.closest('[data-preset]');
@@ -2488,6 +2878,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     root.querySelectorAll('[data-stripe-preset]').forEach((c) => {
       c.classList.toggle('active', Number(c.dataset.stripePreset) === v);
     });
+    clearStaleStripePromoPreview();
   });
 
   stripeForm?.addEventListener('submit', async (e) => {
@@ -2508,13 +2899,28 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       sayStripe(err.message, true);
       return;
     }
+    const stripePromoCheck = resolveStripeCheckoutPromo({
+      promoState: paygPromo,
+      rawInput: el('payg-promo-input')?.value ?? null,
+    });
+    if (!stripePromoCheck.ok) {
+      sayStripe(stripePromoCheck.error, true);
+      return;
+    }
+    const appliedPromo = stripePromoCheck.promoCode;
     stripeCheckoutBusy = true;
     paintStripeCardState();
     sayStripe('Opening Stripe Checkout…');
     try {
+      const intentKey = `${amountUsd}:${stripeSavePmInput?.checked ? 1 : 0}:${appliedPromo}`;
+      if (stripeCheckoutKey.split('|')[0] !== intentKey) {
+        stripeCheckoutKey = `${intentKey}|${nextIdempotencyKey()}`;
+      }
       const res = await createStripeCheckout({
         amountUsd,
         savePaymentMethod: Boolean(stripeSavePmInput?.checked),
+        promoCode: appliedPromo,
+        idempotencyKey: stripeCheckoutKey.split('|')[1],
       });
       if (closed) return;
       if (!isSafeStripeCheckoutUrl(res?.checkout_url)) {
@@ -2525,9 +2931,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       window.location.assign(res.checkout_url);
     } catch (err) {
       if (closed) return;
+      if (err?.status && err.status < 500) stripeCheckoutKey = '';
       stripeCheckoutBusy = false;
       paintStripeCardState();
-      sayStripe(formatStripeError(err, 'Could not start Stripe Checkout.'), true);
+      const errCode = String(err?.body?.error?.code || err?.code || '').toLowerCase();
+      sayStripe(errCode.startsWith('promo_') ? formatPromoError(err, 'Could not start Stripe Checkout.') : formatStripeError(err, 'Could not start Stripe Checkout.'), true);
     }
   });
 
@@ -2955,10 +3363,48 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
   const onPageShow = (e) => {
     if (!e.persisted || closed) return;
     if (unlState.busy) setUnlimitedBusy(false);
+    stripeCheckoutKey = '';
+    if (stripeCheckoutBusy) {
+      stripeCheckoutBusy = false;
+      paintStripeCardState();
+    }
     refreshAll().catch(() => {});
   };
   window.addEventListener('pageshow', onPageShow);
 
+  const onAutoCheckoutPromoClick = (e) => {
+    if (!e.target.closest('[data-autocheckout-promo]')) return;
+    unlState.autoCheckoutTried = true;
+    unlPromo.gen += 1;
+    unlPromo.checking = false;
+    const isAnnual = unlState.kind === 'annual' || unlParams.mode === 'annual' || unlParams.billing === 'annual';
+    unlState.kind = isAnnual ? 'annual' : 'monthly';
+    unlPromo.code = unlPromo.code || resolveInitialPromoCode({ search: window.location.search });
+    unlPromo.open = true;
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('go');
+      window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    } catch {}
+    removeAutoCheckoutOverlay();
+    repaintUnlimited();
+    root.querySelector('[data-unl-promo-input]')?.focus?.();
+  };
+  autoCheckoutOverlay?.addEventListener('click', onAutoCheckoutPromoClick);
+
+  const onRootKeyDown = (e) => {
+    if (e.key !== 'Enter') return;
+    if (e.target.matches?.('[data-unl-promo-input]')) {
+      e.preventDefault();
+      validateUnlPromo({ code: e.target.value, mode: unlState.kind === 'annual' ? 'annual' : 'monthly', seats: unlState.seats });
+    } else if (e.target.matches?.('[data-payg-promo-input]')) {
+      e.preventDefault();
+      applyPaygPromo(e.target.value);
+    }
+  };
+  root.addEventListener('keydown', onRootKeyDown);
+
+  syncPaygPromoUi();
   refreshAll();
   loadAlert();
 
@@ -2966,8 +3412,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     closed = true;
     removeAutoCheckoutOverlay();
     window.removeEventListener('pageshow', onPageShow);
+    autoCheckoutOverlay?.removeEventListener('click', onAutoCheckoutPromoClick);
     root.removeEventListener('click', onRootClick);
+    root.removeEventListener('keydown', onRootKeyDown);
     clearStripePollTimers();
+    clearPromoCountdownTimer();
     unlReturnTimers.forEach((t) => clearTimeout(t));
   };
 }
