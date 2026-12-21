@@ -656,6 +656,7 @@ test('/verify/ copy: no em dashes, no tier jargon, honest trust boundary, plain 
   for (const [name, text] of [['html', html], ['page js', js], ['summary js', summary]]) {
     assert.doesNotMatch(text, /—|&mdash;/, `em dash in ${name}`);
   }
+  assert.match(html, /<!--news-banner-->[\s\S]*?<!--\/news-banner-->/);
   const htmlWithoutBanner = html.replace(/<!--news-banner-->[\s\S]*?<!--\/news-banner-->/, '');
   assert.doesNotMatch(htmlWithoutBanner, /Tier\s*[123]|TIER/i);
   assert.doesNotMatch(html, /Public Verification Center/);
