@@ -33,7 +33,7 @@ export const RAW_AGENT_SNIPPETS = [
     label: 'curl',
     endpoint: '/v1/chat/completions',
     freeNote: 'Runs free inside your 1M tokens/day quota (GitHub, instant-signup key, active wallet, or $1+ deposited wallet) on GLM 5.3 Flash Uncensored.',
-    paidNote: 'Paid uncensored route: DeepSeek V4.1 Flash 1214 Uncensored (Fast). Billed from your non-expiring credit balance across all live models (Starter $9 or Builder $19).',
+    paidNote: 'Paid uncensored route: DeepSeek V4.1 Flash Uncensored. Billed from your non-expiring credit balance across all live models (Starter $9 or Builder $19).',
     codeForTier(tier) {
       const model = tier === 'paid' ? PAID_CURL_MODEL : FREE_QUICKSTART_MODEL;
       return [
@@ -86,7 +86,7 @@ export const RAW_AGENT_SNIPPETS = [
       const primary = tier === 'paid' ? CANONICAL_SNIPPET_MODELS.openCodePrimary : FREE_QUICKSTART_MODEL;
       const ordered = [
         [FREE_QUICKSTART_MODEL, 'GLM 5.3 Flash Uncensored'],
-        [PAID_CURL_MODEL, 'DeepSeek V4.1 Flash 1214 Uncensored (Fast)'],
+        [PAID_CURL_MODEL, 'DeepSeek V4.1 Flash Uncensored'],
         [CANONICAL_SNIPPET_MODELS.openCodePrimary, 'DeepSeek V4.1 Flash'],
         [CANONICAL_SNIPPET_MODELS.openCodeQwen, 'Qwen 4 35B A3B Uncensored'],
       ];
@@ -150,7 +150,7 @@ export const RAW_AGENT_SNIPPETS = [
     codeForTier(tier) {
       const list = [
         { id: FREE_QUICKSTART_MODEL, name: 'GLM 5.3 Flash Uncensored' },
-        { id: PAID_CURL_MODEL, name: 'DeepSeek V4.1 Flash 1214 Uncensored (Fast)' },
+        { id: PAID_CURL_MODEL, name: 'DeepSeek V4.1 Flash Uncensored' },
         { id: CANONICAL_SNIPPET_MODELS.openCodePrimary, name: 'DeepSeek V4.1 Flash' },
       ];
       if (tier === 'paid') list.unshift(list.splice(1, 1)[0]);

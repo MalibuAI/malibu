@@ -22,7 +22,7 @@ Malibu removes traditional card friction cleanly with two native Base USDC settl
 When you sign in to [Malibu Console](/console/) with a Phantom or EVM wallet, balances are stored natively in USD credits funded (and withdrawable) over Base USDC using gasless EIP-3009 `transferWithAuthorization`:
 
 - **No Expiration:** Credits deposited on December 13 stay valid next year across every model in the catalog.
-- **Universal Spend Across Every Tier:** Use the same balance on **DeepSeek V4.1 Flash 1214 Uncensored (Fast)**, **DeepSeek V4.1 Flash 1214 Uncensored TEE**, **GLM 5.3 Flash Uncensored**, **Kimi K3.1 Pro Uncensored**, and frontier models including Claude, GPT, and Gemini.
+- **Universal Spend Across Every Tier:** Use the same balance on **DeepSeek V4.1 Flash Uncensored**, **DeepSeek V4.1 Flash 1214 Uncensored TEE**, **GLM 5.3 Flash Uncensored**, **Kimi K3.1 Pro Uncensored**, and frontier models including Claude, GPT, and Gemini.
 - **No Subscription Waste:** You never pay monthly idle fees during weeks your agent isn't calling inference.
 
 If you run high volume on uncensored open-weight models, your Base USDC deposits also count toward **Malibu Plans**: paid deposits over the last 30 days take a member discount off live pay-as-you-go rates on 11 covered models, with nothing to subscribe to and your full deposit kept as credits:
@@ -31,7 +31,7 @@ If you run high volume on uncensored open-weight models, your Base USDC deposits
 - **Builder Plan ($19 deposited in 30 days):** 8% off (`deepseek-v4.1-flash-1214-uncensored` drops to **$0.129 in / $0.442 out** per 1M tokens; `qwen-4-35b-uncensored` drops to **$0.110 in / $0.662 out**) plus keeps **$19.00** in universal credits.
 - **Pro Plan ($49) & Max Plan ($149):** 10% and 12% off on the same 11 covered models, with $49 or $149 kept as non-expiring universal credits for continuous production swarms.
 
-`deepseek-v4.1-flash-uncensored` (Fast) and TEE routes are not covered and bill at standard pay-as-you-go.
+`deepseek-v4.1-flash-uncensored` and TEE routes are not covered and bill at standard pay-as-you-go.
 
 ## Mode 2: Accountless Pay-Per-Request Over HTTP 402 (`x402.malibu.tech`)
 
