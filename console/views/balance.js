@@ -43,6 +43,7 @@ import {
   renderCryptoClaimBannerHtml,
   renderPendingStripeGrantsHtml,
   resolveInitialPromoCode,
+  resolveUnlimitedCheckoutPromo,
   saveStoredPromoCode,
 } from './promo-helpers.mjs';
 import {
@@ -707,6 +708,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
   };
   let activePromoClaims = [];
   let pendingStripeGrants = [];
+  let activePromosGen = 0;
   let promoClaimBusy = false;
   let promoCountdownTimer = null;
   let stripeCheckoutKey = '';
@@ -789,9 +791,10 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
 
   async function refreshActivePromos() {
     if (authMode() !== 'key') return;
+    const myGen = ++activePromosGen;
     try {
       const data = await getActivePromos();
-      if (closed) return;
+      if (closed || myGen !== activePromosGen) return;
       activePromoClaims = Array.isArray(data?.claims) ? data.claims : [];
       pendingStripeGrants = Array.isArray(data?.pending_grants) ? data.pending_grants : [];
       paintActivePromos();
@@ -1364,14 +1367,15 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
     } catch { /* address bar update is best effort */ }
     if (decision === 'skip') { removeAutoCheckoutOverlay(); return; }
-    // When a promo code is present on go=checkout, never charge a $1 trial or
-    // auto-redirect before the buyer reviews the server-verified discounted price.
-    if (unlParams.promo) {
+    // When a promo code is present on go=checkout (URL or sessionStorage), never
+    // charge a $1 trial or auto-redirect before the buyer reviews the server-verified price.
+    const promoToCheck = unlParams.promo || unlPromo.code;
+    if (promoToCheck) {
       const targetMode = decision === 'annual' ? 'annual' : 'monthly';
       unlState.kind = targetMode;
       unlPromo.open = true;
       removeAutoCheckoutOverlay();
-      validateUnlPromo({ code: unlParams.promo, mode: targetMode, seats: unlState.seats });
+      validateUnlPromo({ code: promoToCheck, mode: targetMode, seats: unlState.seats });
       return;
     }
     const btn = wrap.querySelector(`[data-unl-checkout="${decision}"]`);
@@ -2278,11 +2282,17 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       const mode = checkoutBtn.dataset.unlCheckout;
       const seats = mode === 'trial' ? 1 : clampSeats(unlState.seats);
       const liveUnlInput = root.querySelector('[data-unl-promo-input]');
-      const liveUnlCode = liveUnlInput ? normalizePromoInput(liveUnlInput.value) : unlPromo.code;
-      const validatedCode = unlPromo.result?.valid === true ? normalizePromoInput(unlPromo.result.code) : '';
-      const promoCode = mode !== 'trial' && validatedCode && validatedCode === unlPromo.code && validatedCode === liveUnlCode
-        ? validatedCode
-        : '';
+      const promoCheck = resolveUnlimitedCheckoutPromo({
+        mode,
+        seats,
+        promoState: unlPromo,
+        rawInput: liveUnlInput ? liveUnlInput.value : null,
+      });
+      if (!promoCheck.ok) {
+        sayPass(promoCheck.error, true);
+        return true;
+      }
+      const promoCode = promoCheck.promoCode;
       const successUrl = unlimitedReturnUrl(sanitizeConsoleReturnPath(UNLIMITED_RETURN_PATHS.checkoutSuccess));
       const cancelUrl = unlimitedReturnUrl(sanitizeConsoleReturnPath(UNLIMITED_RETURN_PATHS.checkoutCancel));
       const intentKey = `${mode}:${seats}:${promoCode}`;

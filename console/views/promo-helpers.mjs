@@ -273,6 +273,30 @@ function fmtCompactUsd(n) {
   return `$${v.toFixed(2)}`;
 }
 
+export function resolveUnlimitedCheckoutPromo({ mode = 'monthly', seats = 1, promoState = null, rawInput = null } = {}) {
+  if (mode === 'trial') {
+    return { ok: true, promoCode: '', error: '' };
+  }
+  if (promoState?.checking) {
+    return { ok: false, promoCode: '', error: 'Wait for promo code validation to finish before subscribing.' };
+  }
+  const hasRawInput = rawInput != null;
+  const trimmedRaw = hasRawInput ? String(rawInput).trim() : '';
+  const targetRaw = hasRawInput ? trimmedRaw : String(promoState?.code || '').trim();
+  if (!targetRaw) {
+    return { ok: true, promoCode: '', error: '' };
+  }
+  const targetCode = normalizePromoInput(targetRaw);
+  const result = promoState?.result;
+  const validatedCode = result?.valid === true ? normalizePromoInput(result.code) : '';
+  const modeMatches = !result?.mode || result.mode === mode;
+  const seatsMatches = !result?.seats || Number(result.seats) === Number(seats);
+  if (!targetCode || !validatedCode || validatedCode !== targetCode || !modeMatches || !seatsMatches) {
+    return { ok: false, promoCode: '', error: 'Click Apply to validate your promo code, or Clear it before subscribing.' };
+  }
+  return { ok: true, promoCode: validatedCode, error: '' };
+}
+
 export function formatStudioBalanceLabel(balance) {
   const split = parseBalanceSplit(balance);
   if (!split.known) return '';

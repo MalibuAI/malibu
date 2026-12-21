@@ -18,6 +18,7 @@ import {
   renderCryptoClaimBannerHtml,
   renderPendingStripeGrantsHtml,
   resolveInitialPromoCode,
+  resolveUnlimitedCheckoutPromo,
   saveStoredPromoCode,
 } from '../console/views/promo-helpers.mjs';
 import {
@@ -247,6 +248,18 @@ test('resolveCheckoutHref emits, overrides, and clears promo cleanly with stripp
   assert.doesNotMatch(cleared, /promo=/);
 });
 
+test('resolveUnlimitedCheckoutPromo gates unapplied, checking, and mismatched codes', () => {
+  const validMonthly = { valid: true, code: 'SAVE10', mode: 'monthly', seats: 1 };
+  assert.deepEqual(resolveUnlimitedCheckoutPromo({ mode: 'trial', seats: 1, promoState: { code: 'SAVE10', checking: true }, rawInput: 'SAVE10' }), { ok: true, promoCode: '', error: '' });
+  assert.equal(resolveUnlimitedCheckoutPromo({ mode: 'monthly', seats: 1, promoState: { code: 'SAVE10', checking: true }, rawInput: 'SAVE10' }).ok, false);
+  assert.equal(resolveUnlimitedCheckoutPromo({ mode: 'monthly', seats: 1, promoState: { code: '', result: null }, rawInput: 'UNAPPLIED' }).ok, false);
+  assert.equal(resolveUnlimitedCheckoutPromo({ mode: 'annual', seats: 1, promoState: { code: 'SAVE10', result: validMonthly }, rawInput: 'SAVE10' }).ok, false);
+  assert.equal(resolveUnlimitedCheckoutPromo({ mode: 'monthly', seats: 2, promoState: { code: 'SAVE10', result: validMonthly }, rawInput: 'SAVE10' }).ok, false);
+  assert.deepEqual(resolveUnlimitedCheckoutPromo({ mode: 'monthly', seats: 1, promoState: { code: 'SAVE10', result: validMonthly }, rawInput: '   ' }), { ok: true, promoCode: '', error: '' });
+  assert.deepEqual(resolveUnlimitedCheckoutPromo({ mode: 'monthly', seats: 1, promoState: { code: 'SAVE10', result: validMonthly }, rawInput: 'save10' }), { ok: true, promoCode: 'SAVE10', error: '' });
+  assert.deepEqual(resolveUnlimitedCheckoutPromo({ mode: 'monthly', seats: 1, promoState: { code: 'SAVE10', result: validMonthly }, rawInput: null }), { ok: true, promoCode: 'SAVE10', error: '' });
+});
+
 test('source wiring covers /unlimited/, Console balance, Studio, and API helpers', () => {
   const unlHtml = read('unlimited/index.html');
   assert.match(unlHtml, /data-unl-promo-wrap/);
@@ -269,11 +282,13 @@ test('source wiring covers /unlimited/, Console balance, Studio, and API helpers
 
   const balanceJs = read('console/views/balance.js');
   assert.match(balanceJs, /data-autocheckout-promo/);
-  assert.match(balanceJs, /if \(unlParams\.promo\) \{[\s\S]{0,260}removeAutoCheckoutOverlay\(\);[\s\S]{0,160}validateUnlPromo\(/);
+  assert.match(balanceJs, /const promoToCheck = unlParams\.promo \|\| unlPromo\.code;/);
+  assert.match(balanceJs, /if \(promoToCheck\) \{[\s\S]{0,260}removeAutoCheckoutOverlay\(\);[\s\S]{0,160}validateUnlPromo\(/);
   assert.doesNotMatch(balanceJs, /promoBtn\.click\(\)/);
   assert.match(balanceJs, /data-payg-promo-bar/);
   assert.match(balanceJs, /data-promo-claim-slot/);
   assert.match(balanceJs, /data-promo-pending-grants-slot/);
+  assert.match(balanceJs, /activePromosGen/);
   assert.match(balanceJs, /clearStaleStripePromoPreview/);
   assert.match(balanceJs, /STUDIO_BONUS_CLARITY_NOTE/);
   assert.match(balanceJs, /validateUnlPromo/);
@@ -281,7 +296,7 @@ test('source wiring covers /unlimited/, Console balance, Studio, and API helpers
   assert.match(balanceJs, /if \(!clean \|\| clean !== prevPayg\)/);
   assert.match(balanceJs, /syncSharedPromoCode\(clean\);\s*const myGen = \+\+unlPromo\.gen;/);
   assert.match(balanceJs, /syncSharedPromoCode\(clean\);\s*const myGen = \+\+paygPromo\.gen;/);
-  assert.match(balanceJs, /validatedCode === unlPromo\.code && validatedCode === liveUnlCode/);
+  assert.match(balanceJs, /resolveUnlimitedCheckoutPromo\(/);
   assert.match(balanceJs, /onPageShow[\s\S]{0,120}stripeCheckoutKey = ''/);
   assert.match(balanceJs, /paygPromo\.result\?\.valid === true && paygPromo\.result\?\.rail === DEPOSIT_RAIL_STRIPE[\s\S]{0,80}:\s*''/);
   assert.match(balanceJs, /createStripeCheckout\(\{[\s\S]*?promoCode:[\s\S]*?idempotencyKey:/);
