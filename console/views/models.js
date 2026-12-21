@@ -31,6 +31,21 @@ export function parseUsdNum(value) {
   return Number.isFinite(n) ? n : Infinity;
 }
 
+export function compareDefaultModels(a, b) {
+  const kindDiff = (a?.kind === 'uncensored' ? 0 : 1) - (b?.kind === 'uncensored' ? 0 : 1);
+  if (kindDiff !== 0) return kindDiff;
+  const statusRank = (s) => (s === 'live' ? 0 : (s === 'busy' ? 1 : 2));
+  const statusDiff = statusRank(a?.status) - statusRank(b?.status);
+  if (statusDiff !== 0) return statusDiff;
+  const teeDiff = (a?.tee ? 0 : 1) - (b?.tee ? 0 : 1);
+  if (teeDiff !== 0) return teeDiff;
+  const volDiff = (Number(b?.tokens24h) || 0) - (Number(a?.tokens24h) || 0);
+  if (volDiff !== 0) return volDiff;
+  const ctxDiff = (Number(b?.maxContextTokens) || 0) - (Number(a?.maxContextTokens) || 0);
+  if (ctxDiff !== 0) return ctxDiff;
+  return String(a?.name || '').localeCompare(String(b?.name || ''));
+}
+
 function teeShieldSvg() {
   return '<span class="pricing-tee-shield" title="NVIDIA TEE attested" aria-label="NVIDIA TEE attested">'
     + '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
@@ -232,7 +247,9 @@ export function mount(root, { navigate, esc, toast }) {
       return capabilityKeywordsFor(it).some((kw) => kw.includes(q));
     });
 
-    if (activeSort !== 'default') {
+    if (activeSort === 'default') {
+      filtered.sort(compareDefaultModels);
+    } else {
       filtered.sort((a, b) => {
         if (activeSort === 'discount-desc') {
           return (cmpMap.get(b)?.discountPct || 0) - (cmpMap.get(a)?.discountPct || 0);

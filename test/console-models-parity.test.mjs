@@ -73,6 +73,28 @@ test('parseUsdNum sorts non-numeric price placeholders last instead of as 0', as
   assert.ok(parseUsdNum('$99.00') < parseUsdNum('N/A'));
 });
 
+test('compareDefaultModels orders uncensored before stock, live before busy, tee first, then 24h volume', () => {
+  const modelsSrc = read('console/views/models.js');
+  const match = modelsSrc.match(/export function compareDefaultModels\(a, b\) \{[\s\S]*?\n\}/);
+  assert.ok(match, 'compareDefaultModels helper not found in console/views/models.js');
+  const compareDefaultModels = Function(`${match[0].replace('export ', '')} return compareDefaultModels;`)();
+  const sample = [
+    { id: 'stock-live', name: 'Stock Live', kind: 'stock', status: 'live', tee: false, tokens24h: 9999 },
+    { id: 'unc-busy', name: 'Uncensored Busy', kind: 'uncensored', status: 'busy', tee: true, tokens24h: 9999 },
+    { id: 'unc-live-low', name: 'Uncensored Live Low', kind: 'uncensored', status: 'live', tee: false, tokens24h: 10 },
+    { id: 'unc-live-high', name: 'Uncensored Live High', kind: 'uncensored', status: 'live', tee: false, tokens24h: 500 },
+    { id: 'unc-live-tee', name: 'Uncensored Live TEE', kind: 'uncensored', status: 'live', tee: true, tokens24h: 1 },
+  ];
+  const ordered = [...sample].sort(compareDefaultModels).map((m) => m.id);
+  assert.deepEqual(ordered, [
+    'unc-live-tee',
+    'unc-live-high',
+    'unc-live-low',
+    'unc-busy',
+    'stock-live',
+  ]);
+});
+
 test('every model logo SVG referenced by modelFamilyLogo exists in public/', () => {
   const modelsData = read('src/models-data.mjs');
   const start = modelsData.indexOf('export function modelFamilyLogo');
