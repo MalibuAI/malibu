@@ -743,6 +743,13 @@ export function listPrice(rateCard, slug) {
     out.memberDiscountBps = memberBps;
     const tier = String(rateCard?.member_display?.tier || '').trim();
     if (tier) out.memberTier = tier;
+    // Who gets this price: the tier's deposit over the catalog's window.
+    const minDeposit = Number(rateCard?.member_display?.min_deposit_usd);
+    if (Number.isFinite(minDeposit) && minDeposit > 0) {
+      out.memberMinDepositUsd = minDeposit;
+      const days = Number(rateCard?.member_display?.window_days);
+      out.memberWindowDays = Number.isInteger(days) && days > 0 ? days : 30;
+    }
     const paygPrompt = fmtUsd(usdPerMtok(row.payg_prompt_rate_per_mtok, scale));
     const paygCompletion = fmtUsd(usdPerMtok(row.payg_completion_rate_per_mtok, scale));
     if (paygPrompt && paygCompletion) {
@@ -765,7 +772,7 @@ export function paygPrice(price) {
   // The comparison fields were computed from the member price; drop them so
   // the pay-as-you-go view recomputes its own.
   const {
-    memberDiscountBps, memberTier, payg, discountPct, originalPrompt, originalCompletion, originalCached, ...rest
+    memberDiscountBps, memberTier, memberMinDepositUsd, memberWindowDays, payg, discountPct, originalPrompt, originalCompletion, originalCached, ...rest
   } = price;
   if (!payg) return null;
   const out = { ...rest, prompt: payg.prompt, completion: payg.completion };
@@ -774,8 +781,18 @@ export function paygPrice(price) {
   return out;
 }
 
+// memberEligibilityText is " with $149+ deposited in the last 30 days" for a
+// member price, or '' when the catalog gave no deposit.
+function memberEligibilityText(price) {
+  const usd = price?.memberMinDepositUsd;
+  if (!Number.isFinite(usd) || usd <= 0) return '';
+  const label = Number.isInteger(usd) ? `$${usd}` : `$${usd.toFixed(2)}`;
+  return ` with ${label}+ deposited in the last ${price.memberWindowDays || 30} days`;
+}
+
 // memberPriceNoteText is the one-line note under a single model's prices
-// (model pages), or '' for a pay-as-you-go price.
+// (model pages), or '' for a pay-as-you-go price. It reads like the list note
+// (memberDisplayNoteText), including who gets the price.
 export function memberPriceNoteText(price, { withPayg = true } = {}) {
   const bps = price?.memberDiscountBps;
   if (!Number.isInteger(bps) || bps <= 0) return '';
@@ -783,7 +800,7 @@ export function memberPriceNoteText(price, { withPayg = true } = {}) {
   const payg = withPayg && price.payg
     ? ` Pay-as-you-go: ${price.payg.prompt} in · ${price.payg.completion} out${price.payg.cached ? ` · ${price.payg.cached} cached` : ''} / 1M.`
     : '';
-  return `* ${tier} member price: ${formatDiscountBpsPct(bps)} off pay-as-you-go.${payg}`;
+  return `* ${tier} member price: ${formatDiscountBpsPct(bps)} off pay-as-you-go${memberEligibilityText(price)}.${payg}`;
 }
 
 // relatedMemberNoteHtml is the note under a table of several models, or ''
@@ -803,7 +820,7 @@ export function memberPriceMarkHtml(price) {
   const payg = price.payg
     ? ` Pay-as-you-go: ${price.payg.prompt} in · ${price.payg.completion} out / 1M.`
     : '';
-  const title = `Top member tier prices, ${pct} off.${payg}`;
+  const title = `Top member tier prices, ${pct} off${memberEligibilityText(price)}.${payg}`;
   return `<span class="pricing-member-mark" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">*</span>`;
 }
 

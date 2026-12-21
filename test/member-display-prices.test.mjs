@@ -20,7 +20,9 @@ import {
   memberPriceMarkHtml,
   memberPriceNoteText,
   paygPrice,
+  renderAgentTokenCostBar,
   renderModelCards,
+  renderPopularModelsBar,
   renderPricingTable,
 } from '../src/models-data.mjs';
 import { resolvePriceComparison } from '../src/pricing-benchmarks.mjs';
@@ -201,8 +203,8 @@ test('prices show the member price with a quiet mark and pay-as-you-go on hover'
   const mark = memberPriceMarkHtml(price);
   assert.match(mark, /class="pricing-member-mark"/);
   assert.match(mark, /Pay-as-you-go: \$0\.099 in/);
-  assert.match(memberPriceNoteText(price), /^\* Max member price: 12% off pay-as-you-go\. Pay-as-you-go:/);
-  assert.equal(memberPriceNoteText(price, { withPayg: false }), '* Max member price: 12% off pay-as-you-go.');
+  assert.match(memberPriceNoteText(price), /^\* Max member price: 12% off pay-as-you-go with \$149\+ deposited in the last 30 days\. Pay-as-you-go:/);
+  assert.equal(memberPriceNoteText(price, { withPayg: false }), '* Max member price: 12% off pay-as-you-go with $149+ deposited in the last 30 days.');
 
   const payg = listPrice(out, 'anthropic/claude-opus-5.5');
   assert.equal(payg.memberDiscountBps, undefined);
@@ -360,7 +362,7 @@ test('model pages: related tables carry their own note; SEO text stays pay-as-yo
   const items = buildPricingCatalog({ rateCard: applyTopTierDisplayPrices(card(), catalog([FLASH])) });
   const member = items.find((it) => it.price?.memberDiscountBps);
   const other = items.find((it) => it.price && !it.price.memberDiscountBps);
-  assert.match(relatedMemberNoteHtml([other, member]), /^<p class="pricing-member-note">\* Max member price: 12% off pay-as-you-go\.<\/p>$/);
+  assert.match(relatedMemberNoteHtml([other, member]), /^<p class="pricing-member-note">\* Max member price: 12% off pay-as-you-go with \$149\+ deposited in the last 30 days\.<\/p>$/);
   assert.equal(relatedMemberNoteHtml([other]), '');
 
   const faq = buildModelFaqs(member).map((f) => f.a).join(' ');
@@ -385,7 +387,7 @@ test('homepage rows for live member models carry the mark by the model name, and
   const member = rows.filter((r) => r.includes('data-member-price="true"'));
   assert.equal(member.length, 1);
   // The mark sits right after the model name, so it covers input, output and cached.
-  assert.match(member[0], /<span class="pricing-model-name"><a [^>]+>[^<]+<\/a><span class="pricing-member-mark" title="Top member tier prices, 12% off\. Pay-as-you-go: \$0\.099 in · \$0\.395 out \/ 1M\."/);
+  assert.match(member[0], /<span class="pricing-model-name"><a [^>]+>[^<]+<\/a><span class="pricing-member-mark" title="Top member tier prices, 12% off with \$149\+ deposited in the last 30 days\. Pay-as-you-go: \$0\.099 in · \$0\.395 out \/ 1M\."/);
   for (const r of rows.filter((x) => !x.includes('data-member-price="true"'))) assert.doesNotMatch(r, /pricing-member-mark/);
 
   const html = '<tbody data-live-home-models><!--live:home-models--><!--/live:home-models--></tbody><p class="pricing-member-note" data-member-price-note><!--live:member-price-note--><!--/live:member-price-note--></p>';
@@ -412,4 +414,25 @@ test('with a tiny discount the cap never shows below the member charge', () => {
   const p = listPrice(card1, FLASH);
   assert.ok(Number(p.prompt.slice(1)) >= card1.rows[FLASH].prompt_rate_per_mtok / 1_000_000, p.prompt);
   assert.ok(Number(p.completion.slice(1)) >= card1.rows[FLASH].completion_rate_per_mtok / 1_000_000, p.completion);
+});
+
+test('the popular strip and agent cost bar render no member price', () => {
+  const plain = buildPricingCatalog({ rateCard: card() });
+  const display = buildPricingCatalog({ rateCard: applyTopTierDisplayPrices(card(), catalog([FLASH])) });
+  // Same rendered HTML with or without member tiers: both strips stay pay-as-you-go.
+  assert.equal(renderPopularModelsBar(display), renderPopularModelsBar(plain));
+  assert.equal(renderAgentTokenCostBar(display), renderAgentTokenCostBar(plain));
+  const member = listPrice(applyTopTierDisplayPrices(card(), catalog([FLASH])), FLASH);
+  for (const html of [renderPopularModelsBar(display), renderAgentTokenCostBar(display)]) {
+    assert.doesNotMatch(html, /pricing-member-mark/);
+    for (const v of [member.prompt, member.completion]) assert.equal(html.includes(`>${v}<`), false, v);
+  }
+});
+
+test('model page notes and the mark say who gets the member price', () => {
+  const price = listPrice(applyTopTierDisplayPrices(card(), catalog([FLASH])), FLASH);
+  assert.match(relatedMemberNoteHtml([{ price }]), /12% off pay-as-you-go with \$149\+ deposited in the last 30 days\./);
+  assert.match(memberPriceMarkHtml(price), /title="Top member tier prices, 12% off with \$149\+ deposited in the last 30 days\./);
+  const payg = paygPrice(price);
+  for (const k of ['memberMinDepositUsd', 'memberWindowDays']) assert.equal(k in payg, false, k);
 });

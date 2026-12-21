@@ -3,7 +3,7 @@
 // 2. OpenAI-compatible Router Playground + Tool Compatibility drawer (#developers)
 // 3. 3-stage Routing Topology inspector (#architecture)
 
-import { canonicalCatalogId, escapeHtml, renderSnippetPanels } from './models-data.mjs';
+import { canonicalCatalogId, escapeHtml, paygPrice, renderSnippetPanels } from './models-data.mjs';
 import { resolvePriceComparison } from './pricing-benchmarks.mjs';
 import LIVE_PROOF_CAPTURES from './data/live-proof-captures.json';
 
@@ -466,13 +466,12 @@ function initPlayground() {
           : 'Community open-weight host');
     }
     if (rateLabelEl) {
-      if (item?.price) {
-        const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
+      // The label has no member note nearby, so it shows pay-as-you-go.
+      const price = paygPrice(item?.price);
+      if (price) {
+        const cmp = resolvePriceComparison(item.id, price, canonicalCatalogId);
         const discText = cmp.discountPct > 0 ? ` · ${cmp.discountPct}% off ${cmp.benchmarkLabel}` : '';
-        // "*": top member tier price, explained by the note under the
-        // homepage model table (src/member-display-prices.mjs).
-        const memberMark = item.price.memberDiscountBps && item.status !== 'off' ? ' *' : '';
-        rateLabelEl.textContent = `${item.price.prompt} in · ${item.price.completion} out / 1M${memberMark}${discText}`;
+        rateLabelEl.textContent = `${price.prompt} in · ${price.completion} out / 1M${discText}`;
       } else {
         rateLabelEl.textContent = 'Discounted USD per 1M · 1M/day free tier';
       }
