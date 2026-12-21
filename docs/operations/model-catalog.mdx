@@ -70,9 +70,9 @@ Generated from `MalibuAI/malibu-core` (`catalog/dist/verified-models.json`). Lis
 | `zai-org/glm-5.3-uncensored` | Routed | 1.05M | 131.1K | Tools, JSON | `low`, `medium`, `high` | Probe-verified |
 {/* END VERIFIED_MODEL_CATALOG */}
 
-## Live priced catalog (15 December 2026)
+## Live priced catalog (20 December 2026)
 
-The live rate card (`generated_at` **2026-12-15T07:35:00Z**, version `1f0af2f0207a`) lists **54 priced models** plus a `default` fallback row (`$0.0135` prompt / `$0.003375` cached prompt / `$0.027` completion per 1M tokens). Every row uses `usd_per_million_credits = 1.0` (1,000,000 credits = $1.00) and `provider_share_bps: 9000` (**90%** provider share on Apple Silicon routes).
+The live rate card (`GET /v1/rate-card?include_routed=1`, `generated_at` **2026-12-20T03:06:22Z**, version `899c81dd906a`) lists **67 priced models** plus a `default` fallback row (`$0.0135` prompt / `$0.003375` cached prompt / `$0.027` completion per 1M tokens). Every row uses `usd_per_million_credits = 1.0` (1,000,000 credits = $1.00) and `provider_share_bps: 9000` (**90%** provider share on Apple Silicon routes).
 
 This table is a point-in-time snapshot of standard PAYG rates matching `catalog/static/rate-card.json` in `MalibuAI/malibu-core`. For live PAYG rates always read `GET https://api.malibu.tech/v1/rate-card` or [malibu.tech/models](https://malibu.tech/models/); for discounted Malibu Plans tier rates see [malibu.tech/plans](https://malibu.tech/plans/) or `GET https://api.malibu.tech/v1/plans` (`wholesale_rates` per tier).
 
@@ -85,16 +85,16 @@ Abliterated and uncensored builds under dedicated IDs, routed across NVIDIA TEE 
 | Request / rate-card ID | USD / 1M prompt | USD / 1M cached prompt | USD / 1M completion |
 | --- | --- | --- | --- |
 | `deepseek/deepseek-v4-flash-abliterated` | $0.12 | $0.024 | $0.48 |
-| `deepseek/deepseek-v4.1-flash-1214-uncensored` | $0.15 | $0.025 | $0.50 |
-| `deepseek/deepseek-v4.1-flash-uncensored` | $0.15 | $0.03 | $0.55 |
+| `deepseek/deepseek-v4.1-flash-1214-uncensored` | $0.14 | $0.024 | $0.48 |
+| `deepseek/deepseek-v4.1-flash-uncensored` | $0.15 | $0.03 | $0.56 |
 | `deepseek-v4.1-flash-1214-uncensored-tee` | $0.58 | $0.082 | $1.79 |
 | `minimaxai/minimax-m3.1-flash-abliterated` | $0.10 | $0.02 | $0.48 |
-| `moonshotai/kimi-k3.1-pro-uncensored` | $1.69 | $0.19 | $3.39 |
+| `moonshotai/kimi-k3.1-pro-uncensored` | $1.74 | $0.22 | $3.48 |
 | `openuncensored/inkling-2-mini-uncensored` | $0.09 | $0.015 | $0.42 |
 | `qwen-4-35b-a3b-uncensored` | $0.12 | $0.03 | $0.72 |
 | `qwen3.8-27b-uncensored` | $0.15 | $0.03 | $1.60 |
 | `zai-org/glm-5.3-flash-uncensored` | $0.096 | $0.024 | $0.32 |
-| `zai-org/glm-5.3-uncensored` | $1.25 | $0.19 | $3.15 |
+| `zai-org/glm-5.3-uncensored` | $1.29 | $0.20 | $2.69 |
 
 ### Frontier commercial router models
 
@@ -102,18 +102,18 @@ Stock commercial and flagship router models available through the same OpenAI-co
 
 | Request / rate-card ID | USD / 1M prompt | USD / 1M cached prompt | USD / 1M completion |
 | --- | --- | --- | --- |
-| `anthropic/claude-fable-5.2` | $6.19 | $0.16 | $30.95 |
+| `anthropic/claude-fable-5.2` | $6.35 | $0.16 | $31.75 |
 | `anthropic/claude-opus-5.5` | $2.64 | $0.14 | $13.20 |
-| `anthropic/claude-sonnet-5.5` | $1.59 | $0.08 | $7.95 |
-| `deepseek/deepseek-v4-pro-0813` | $1.29 | $0.10 | $2.59 |
-| `deepseek/deepseek-v4.1-flash` | $0.042 | $0.006 | $0.175 |
-| `deepseek/deepseek-v4.1-flash-1214` | $0.15 | $0.003 | $0.60 |
-| `gemini-4-neon` | $1.85 | $0.12 | $9.25 |
-| `gpt-6.2-astra` | $3.99 | $0.29 | $19.99 |
+| `anthropic/claude-sonnet-5.5` | $1.59 | $0.08 | $7.97 |
+| `deepseek/deepseek-v4-pro-0813` | $1.20 | $0.12 | $2.45 |
+| `deepseek/deepseek-v4.1-flash` | $0.042 | $0.0025 | $0.175 |
+| `deepseek/deepseek-v4.1-flash-1214` | $0.099 | $0.002 | $0.395 |
+| `gemini-4-neon` | $1.86 | $0.095 | $9.30 |
+| `gpt-6.2-astra` | $3.89 | $0.29 | $19.49 |
 | `moonshotai/kimi-k3` | $1.99 | $0.25 | $9.95 |
-| `moonshotai/kimi-k3.1-pro` | $0.45 | $0.17 | $2.95 |
-| `z-ai/glm-5.2` | $0.75 | $0.14 | $2.39 |
-| `z-ai/glm-5.3` | $0.60 | $0.09 | $2.25 |
+| `moonshotai/kimi-k3.1-pro` | $0.40 | $0.17 | $2.88 |
+| `z-ai/glm-5.2` | $0.75 | $0.13 | $2.39 |
+| `z-ai/glm-5.3` | $0.55 | $0.09 | $2.15 |
 
 ### Open-weight & Apple Silicon pool models
 
@@ -145,7 +145,7 @@ Open-weight models priced on the rate card, including MLX builds served by Apple
 | `qwen3.5-35b-a3b` | $0.12 | $0.03 | $0.80 |
 | `qwen3.6-27b` | $0.256 | $0.064 | $2.56 |
 | `qwen3.6-35b-a3b` | $0.08 | $0.02 | $0.72 |
-| `qwen3.8-27b` | $0.12 | $0.03 | $1.60 |
+| `qwen3.8-27b` | $0.075 | $0.019 | $1.42 |
 | `radixark/daisyrose-27b` | $0.12 | $0.03 | $1.584 |
 | `ricursiveai/ripple-65b-preview` | $0.068 | $0.017 | $0.136 |
 | `thinkingmachines/inkling-2-mini` | $0.06 | $0.015 | $0.24 |

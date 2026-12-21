@@ -4,7 +4,7 @@ description: Live Malibu router and rate-card pricing vs commercial aggregator l
 icon: scale
 ---
 
-> Evidence for buyer-cost claims in the [Litepaper](/litepaper). **Last reviewed:** 15 December 2026.
+> Evidence for buyer-cost claims in the [Litepaper](/litepaper). **Last reviewed:** 21 December 2026.
 
 Savings depend on the model and route. Malibu is not uniformly cheaper on every row. This page shows live flagship PAYG router rates alongside a comparison of open-weight rows from the Malibu rate card against public commercial aggregator list prices.
 
@@ -18,29 +18,29 @@ Savings depend on the model and route. Malibu is not uniformly cheaper on every 
 GET https://api.malibu.tech/v1/rate-card
 ```
 
-Rates are credits per million tokens, and `usd_per_million_credits` converts them to USD (`1.0`, so 1,000,000 credits = $1.00). For the full formula, see [Metering & billing](/network/metering-and-billing). For all 54 priced models, see [Model catalog](/operations/model-catalog) or [malibu.tech/models](https://malibu.tech/models).
+Rates are credits per million tokens, and `usd_per_million_credits` converts them to USD (`1.0`, so 1,000,000 credits = $1.00). For the full formula, see [Metering & billing](/network/metering-and-billing). For all 67 priced models, see [Model catalog](/operations/model-catalog) or [malibu.tech/models](https://malibu.tech/models).
 
-## Flagship router & frontier models (2026-12-15 rate card)
+## Flagship router & frontier models (2026-12-20 rate card)
 
-**Malibu card:** `generated_at` `2026-12-15T07:35:00Z`, `version` `1f0af2f0207a`.
+**Malibu card:** `GET /v1/rate-card?include_routed=1`, `generated_at` `2026-12-20T03:06:22Z`, `version` `899c81dd906a`.
 
 | Model ID | Route tier | Input ($/1M) | Cached input ($/1M) | Output ($/1M) |
 | --- | --- | --- | --- | --- |
-| `deepseek/deepseek-v4.1-flash` | Stock router | $0.042 | $0.006 | $0.175 |
-| `deepseek/deepseek-v4.1-flash-1214` | Stock router | $0.150 | $0.003 | $0.600 |
-| `deepseek/deepseek-v4.1-flash-1214-uncensored` | Uncensored router | $0.150 | $0.025 | $0.500 |
-| `deepseek/deepseek-v4.1-flash-uncensored` | Uncensored router | $0.150 | $0.030 | $0.550 |
+| `deepseek/deepseek-v4.1-flash` | Stock router | $0.042 | $0.0025 | $0.175 |
+| `deepseek/deepseek-v4.1-flash-1214` | Stock router | $0.099 | $0.002 | $0.395 |
+| `deepseek/deepseek-v4.1-flash-1214-uncensored` | Uncensored router | $0.140 | $0.024 | $0.480 |
+| `deepseek/deepseek-v4.1-flash-uncensored` | Uncensored router | $0.150 | $0.030 | $0.560 |
 | `deepseek-v4.1-flash-1214-uncensored-tee` | Uncensored NVIDIA TEE | $0.58 | $0.082 | $1.79 |
 | `zai-org/glm-5.3-flash-uncensored` | Uncensored router / MLX | $0.096 | $0.024 | $0.32 |
-| `zai-org/glm-5.3-uncensored` | Uncensored router | $1.25 | $0.19 | $3.15 |
-| `moonshotai/kimi-k3.1-pro-uncensored` | Uncensored router | $1.69 | $0.19 | $3.39 |
-| `anthropic/claude-sonnet-5.5` | Frontier commercial | $1.59 | $0.08 | $7.95 |
+| `zai-org/glm-5.3-uncensored` | Uncensored router | $1.29 | $0.20 | $2.69 |
+| `moonshotai/kimi-k3.1-pro-uncensored` | Uncensored router | $1.74 | $0.22 | $3.48 |
+| `anthropic/claude-sonnet-5.5` | Frontier commercial | $1.59 | $0.08 | $7.97 |
 | `anthropic/claude-opus-5.5` | Frontier commercial | $2.64 | $0.14 | $13.20 |
-| `anthropic/claude-fable-5.2` | Frontier commercial | $6.19 | $0.16 | $30.95 |
-| `gemini-4-neon` | Frontier commercial | $1.85 | $0.12 | $9.25 |
-| `gpt-6.2-astra` | Frontier commercial | $3.99 | $0.29 | $19.99 |
+| `anthropic/claude-fable-5.2` | Frontier commercial | $6.35 | $0.16 | $31.75 |
+| `gemini-4-neon` | Frontier commercial | $1.86 | $0.095 | $9.30 |
+| `gpt-6.2-astra` | Frontier commercial | $3.89 | $0.29 | $19.49 |
 
-Every figure above matches `GET https://api.malibu.tech/v1/rate-card` (`1f0af2f0207a`) digit-for-digit (`deepseek/deepseek-v4.1-flash-1214` carries `150000 / 3000 / 600000` credits per 1M = `$0.150 / $0.003 / $0.600` due to its 50x prefix-cache discount, matching [Model catalog](/operations/model-catalog)).
+Every figure above matches `GET https://api.malibu.tech/v1/rate-card?include_routed=1` (`899c81dd906a`, generated 2026-12-20) digit-for-digit (`deepseek/deepseek-v4.1-flash-1214` carries `99000 / 2000 / 395000` credits per 1M, matching [Model catalog](/operations/model-catalog)). Prices can change: check the endpoint before quoting a figure.
 
 ## Open-weight comparison against commercial aggregator list prices
 
