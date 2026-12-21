@@ -111,6 +111,7 @@ import {
   formatUsdAmount,
   getBaseHDMeta,
   isMemberTiersEnabled,
+  parseLegacyPlanSummary,
   parseMemberTierStatus,
   renderLegacyPlanNoticeHtml,
   renderMemberTiersIncludedHtml,
@@ -1064,32 +1065,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
   }
 
   function parsePlanSummary(planData) {
-    const sub = planData?.subscription || null;
-    const activeTierId = String(sub?.tier || '').toLowerCase();
-    const isActive = Boolean(planData?.active && activeTierId);
-    const expiresRaw = sub?.expires_at_utc || '';
-    const autoRenew = sub?.auto_renew === true;
-    const uncommittedCredits = Number(planData?.uncommitted_deposit_credits ?? 0);
-    const uncommittedUsd = Number.isFinite(uncommittedCredits) && uncommittedCredits > 0
-      ? uncommittedCredits / 1_000_000
-      : 0;
-    let formattedDate = '';
-    if (expiresRaw) {
-      const d = new Date(expiresRaw);
-      if (!Number.isNaN(d.getTime())) {
-        formattedDate = d.toLocaleDateString();
-      }
-    }
-    return {
-      sub,
-      activeTierId,
-      isActive,
-      expiresRaw,
-      formattedDate,
-      autoRenew,
-      uncommittedCredits,
-      uncommittedUsd,
-    };
+    return parseLegacyPlanSummary(planData);
   }
 
   function computeShortfallUsd(tierPriceUsd, uncommittedUsd) {

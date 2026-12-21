@@ -577,9 +577,11 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
     const heading = mTier
       ? `Sign in to deposit for ${escapeBalanceHtml(mTier.name)} (${escapeBalanceHtml(mTier.discountLabel)} off)`
       : 'Sign in to add funds (Card, Base USDC, Tron USDT) or manage plans';
+    const minDiscountLabel = memberStatus.tiers[0]?.discountLabel || '5%';
+    const maxDiscountLabel = memberStatus.tiers[memberStatus.tiers.length - 1]?.discountLabel || '12%';
     const copy = mTier
       ? `Sign in with GitHub or your crypto wallet to deposit $${escapeBalanceHtml(mTier.priceUsd)} by Card ($${STRIPE_DEFAULT_MIN_TOPUP_USD} min), Base USDC, or Tron USDT. Paid deposits over ${escapeBalanceHtml(memberStatus.windowDays)} days unlock ${escapeBalanceHtml(mTier.name)} automatically, and 100% stays spendable as non-expiring universal credits.`
-      : `Sign in with GitHub or your crypto wallet to fund with Card (Stripe), Base USDC, or Tron USDT. Deposits over ${escapeBalanceHtml(memberStatus.windowDays)} days unlock 5% to 12% off ${escapeBalanceHtml(memberStatus.models.length)} covered models automatically.`;
+      : `Sign in with GitHub or your crypto wallet to fund with Card (Stripe), Base USDC, or Tron USDT. Deposits over ${escapeBalanceHtml(memberStatus.windowDays)} days unlock ${escapeBalanceHtml(minDiscountLabel)} to ${escapeBalanceHtml(maxDiscountLabel)} off ${escapeBalanceHtml(memberStatus.models.length)} covered models automatically.`;
     const previewTiers = memberStatus.tiers.map((t) => `<div class="pass-tier-card ${t.id === requestedPlanId ? 'is-requested' : ''}">
       <div class="pass-tier-head"><strong>${escapeBalanceHtml(t.shortName)}</strong><span class="badge ${t.recommended ? 'pro' : ''}">${escapeBalanceHtml(t.badge)}</span></div>
       <div class="pass-tier-price">$${escapeBalanceHtml(t.priceUsd)}<span style="font-size:11px;color:rgba(250,251,255,0.55);font-weight:400;"> / ${escapeBalanceHtml(memberStatus.windowDays)}d</span></div>
@@ -666,8 +668,13 @@ export function parseMemberTierStatus(planData, catalog = null) {
   }
   const deposits30dCredits = Math.max(0, Number(m.deposits_30d_credits ?? 0) || 0);
   const deposits30dUsd = deposits30dCredits / 1_000_000;
-  const nextTierId = String(m.next_tier || '').trim().toLowerCase();
-  const nextTierObj = nextTierId ? normalized.tiers.find((t) => t.id === nextTierId) || null : null;
+  const highestTier = normalized.tiers[normalized.tiers.length - 1] || null;
+  const isMax = Boolean(tierObj && highestTier && tierObj.id === highestTier.id);
+  const nextTierIdRaw = String(m.next_tier || '').trim().toLowerCase();
+  const nextTierObj = isMax
+    ? null
+    : (nextTierIdRaw ? normalized.tiers.find((t) => t.id === nextTierIdRaw) || null : null);
+  const nextTierId = nextTierObj ? nextTierObj.id : '';
   const rawShortfall = Number(m.next_tier_shortfall_credits);
   const nextTierShortfallCredits = nextTierObj
     ? (Number.isFinite(rawShortfall) && rawShortfall >= 0
@@ -677,8 +684,6 @@ export function parseMemberTierStatus(planData, catalog = null) {
   const nextTierShortfallUsd = nextTierShortfallCredits > 0
     ? Math.max(0.01, Math.ceil((nextTierShortfallCredits / 1_000_000) * 100) / 100)
     : 0;
-  const highestTier = normalized.tiers[normalized.tiers.length - 1];
-  const isMax = Boolean(tierObj && (!nextTierObj || tierObj.id === highestTier?.id));
   const progressPct = isMax
     ? 100
     : nextTierObj && nextTierObj.minDepositCredits > 0
@@ -778,6 +783,35 @@ export function renderMemberTiersIncludedHtml(status, escFn = escapeBalanceHtml)
     <span>Applied automatically to live PAYG · Claude models, <code>-tee</code> routes, and unlisted models stay on standard PAYG</span>
   </div>
   <div class="member-model-grid" data-member-models-grid>${chipsHtml}</div>`;
+}
+
+export function parseLegacyPlanSummary(planData) {
+  const sub = planData?.subscription || null;
+  const activeTierId = String(sub?.tier || '').toLowerCase();
+  const isActive = Boolean(planData?.active && activeTierId);
+  const expiresRaw = sub?.expires_at_utc || '';
+  const autoRenew = sub?.auto_renew === true;
+  const uncommittedCredits = Number(planData?.uncommitted_deposit_credits ?? 0);
+  const uncommittedUsd = Number.isFinite(uncommittedCredits) && uncommittedCredits > 0
+    ? uncommittedCredits / 1_000_000
+    : 0;
+  let formattedDate = '';
+  if (expiresRaw) {
+    const d = new Date(expiresRaw);
+    if (!Number.isNaN(d.getTime())) {
+      formattedDate = d.toLocaleDateString();
+    }
+  }
+  return {
+    sub,
+    activeTierId,
+    isActive,
+    expiresRaw,
+    formattedDate,
+    autoRenew,
+    uncommittedCredits,
+    uncommittedUsd,
+  };
 }
 
 export function renderLegacyPlanNoticeHtml(planSummary, escFn = escapeBalanceHtml) {
@@ -958,7 +992,7 @@ export function formatPlanSubscribeError(err, planObj, balance = null, uncommitt
         shortfallUsd: 0,
         clearPending: true,
         refreshCatalog: true,
-        message: 'Malibu Plans are now automatic member tiers. Deposit in Add Funds below to unlock 5% to 12% off covered models.',
+        message: 'Malibu Plans are now automatic member tiers. Deposit in Add Funds below to unlock member discounts on covered models.',
       };
     case 'plan_sales_closed':
       return { shortfallUsd: 0, clearPending: true, message: 'Unlimited Plan sales are paused right now.' };
@@ -984,7 +1018,7 @@ export function formatPlanSubscribeError(err, planObj, balance = null, uncommitt
           shortfallUsd: 0,
           clearPending: true,
           refreshCatalog: true,
-          message: 'Malibu Plans are now automatic member tiers. Deposit in Add Funds below to unlock 5% to 12% off covered models.',
+          message: 'Malibu Plans are now automatic member tiers. Deposit in Add Funds below to unlock member discounts on covered models.',
         };
       }
       return { shortfallUsd: 0, clearPending: err?.status === 409, message: err?.message || `Could not activate ${planName}.` };

@@ -18,6 +18,7 @@ import {
   computeMemberTierDepositUsd,
   formatPlanSubscribeError,
   isMemberTiersEnabled,
+  parseLegacyPlanSummary,
   parseMemberTierStatus,
   renderLegacyPlanNoticeHtml,
   renderMemberTiersIncludedHtml,
@@ -141,6 +142,22 @@ test('parseMemberTierStatus handles none, active builder shortfall, and max tier
   assert.equal(builder.nextTierShortfallUsd, 24);
   assert.equal(builder.isMax, false);
 
+  // Missing or unknown next_tier on a non-top tier must NOT mark the account as max.
+  const proUnknownNext = parseMemberTierStatus(
+    {
+      member: {
+        tier: 'pro',
+        deposits_30d_credits: 50_000_000,
+        next_tier: 'future_tier',
+        discount_bps: 1000,
+        models: LIVE_CATALOG.member_tiers.models,
+      },
+    },
+    LIVE_CATALOG,
+  );
+  assert.equal(proUnknownNext.isMax, false);
+  assert.equal(proUnknownNext.nextTier, '');
+
   const max = parseMemberTierStatus(
     {
       member: {
@@ -202,20 +219,19 @@ test('member tier renderers, signed-out preview, legacy notice, and 410 handler 
   assert.equal(/\$0\.099|\$3\.890/.test(includedHtml), false, 'Console covered-model list must not display hardcoded PAYG dollar rates');
   assert.equal(/[—–]/.test(includedHtml), false);
 
-  const legacyHtml = renderLegacyPlanNoticeHtml({
-    isActive: true,
-    activeTierId: 'builder',
-    sub: { tier: 'builder', billing_mode: 'credit_deposit' },
-    formattedDate: '1/15/2027',
+  const legacySummary = parseLegacyPlanSummary({
+    active: true,
+    subscription: { tier: 'builder', billing_mode: 'credit_deposit', expires_at_utc: '2027-01-15T00:00:00Z', auto_renew: true },
   });
-  assert.match(legacyHtml, /Legacy Builder Plan active through 1\/15\/2027/);
+  const legacyHtml = renderLegacyPlanNoticeHtml(legacySummary);
+  assert.match(legacyHtml, /Legacy Builder Plan active through /);
   assert.match(legacyHtml, /lower of your legacy fixed rate and your member rate per token class until expiry/);
   assert.equal(
-    renderLegacyPlanNoticeHtml({ isActive: true, activeTierId: 'unlimited', sub: { tier: 'unlimited', billing_mode: 'subscription_fee' } }),
+    renderLegacyPlanNoticeHtml(parseLegacyPlanSummary({ active: true, subscription: { tier: 'unlimited', billing_mode: 'subscription_fee' } })),
     '',
   );
   assert.equal(
-    renderLegacyPlanNoticeHtml({ isActive: true, activeTierId: 'unknown', sub: { tier: 'unknown' } }),
+    renderLegacyPlanNoticeHtml(parseLegacyPlanSummary({ active: true, subscription: { tier: 'unknown' } })),
     '',
   );
 
@@ -251,6 +267,7 @@ test('balance.js declares esc, lastPlanCatalog, closed, and requestedPlanId in m
   assert.match(balanceJs, /\bfunction esc\(/);
   assert.match(balanceJs, /\blet lastPlanCatalog = null;/);
   assert.match(balanceJs, /\blet closed = false;/);
+  assert.match(balanceJs, /\blet stripeMeta = getStripeCardMeta\(null\);/);
   assert.match(balanceJs, /\blet requestedPlanId = /);
   assert.match(balanceJs, /if \(memberStatus\.enabled\)/);
   assert.match(balanceJs, /data-member-deposit-usd=/);
