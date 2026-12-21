@@ -481,10 +481,10 @@
         "provider_share_bps": 9000
       },
       "zai-org/glm-5.3-uncensored": {
-        "completion_rate_per_mtok": 3150000,
+        "completion_rate_per_mtok": 2690000,
         "global_multiplier_ppm": 1000000,
-        "prompt_cache_hit_rate_per_mtok": 190000,
-        "prompt_rate_per_mtok": 1250000,
+        "prompt_cache_hit_rate_per_mtok": 200000,
+        "prompt_rate_per_mtok": 1290000,
         "provider_share_bps": 9000
       }
     },

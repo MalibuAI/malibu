@@ -20,7 +20,7 @@ Developers building uncensored chat frontends, security analysis tools, and auto
 | Attribute | GLM 5.3 Flash Uncensored | DeepSeek V4.1 Flash 1214 Uncensored (Fast) | DeepSeek V4.1 Flash 1214 Uncensored TEE | GLM 5.3 Uncensored |
 | --- | --- | --- | --- | --- |
 | **API Model ID** | `glm-5.3-flash-uncensored` | `deepseek-v4.1-flash-uncensored` | `deepseek-v4.1-flash-1214-uncensored-tee` | `glm-5.3-uncensored` |
-| **Standard PAYG (in / out per 1M)** | `$0.096 / $0.32` | `$0.15 / $0.56` | `$0.58 / $1.79` | `$1.25 / $3.15` |
+| **Standard PAYG (in / out per 1M)** | `$0.096 / $0.32` | `$0.15 / $0.56` | `$0.58 / $1.79` | `$1.29 / $2.69` |
 | **Malibu Plans member discount ($9 to $149 deposited in 30 days)** | Not covered | Not covered | Not covered | 5% to 12% off |
 | **1M Free Daily Pool Eligible** | Yes (Apple Silicon pool) | Paid universal credits | Paid universal credits | Paid universal credits |
 | **Hardware Execution Tier** | Community Apple Silicon MLX | Malibu Router | Intel TDX / TEE enclave | Malibu Router |
