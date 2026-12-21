@@ -220,6 +220,9 @@ test('parseBalanceSplit and formatStudioBalanceLabel separate paid and bonus bal
   assert.deepEqual(parseBalanceSplit(null), { known: false, paidUsd: null, bonusUsd: 0 });
   assert.equal(formatStudioBalanceLabel({ usdc_available: 12.5, credit_balance: 0 }), 'Balance $12.50');
   assert.equal(formatStudioBalanceLabel({ usdc_available: 12.5, credit_balance: 4.25 }), 'Paid $12.50 · Bonus $4.25');
+  assert.equal(formatStudioBalanceLabel({ available: '5.000000', usdc_available: '0.000000', credit_balance: '5.000000' }), 'Paid $0.00 · Bonus $5.00');
+  assert.equal(formatStudioBalanceLabel({ available: '5.000000', credit_balance: '5.000000' }), 'Paid $0.00 · Bonus $5.00');
+  assert.equal(formatStudioBalanceLabel({ available: '15.000000', usdc_available: '10.000000', credit_balance: '5.000000' }), 'Paid $10.00 · Bonus $5.00');
   assert.equal(formatStudioBalanceLabel({ balance_usd: 7 }), 'Balance $7.00');
   assert.equal(STUDIO_BONUS_CLARITY_NOTE.includes('—'), false);
 });
@@ -244,7 +247,8 @@ test('source wiring covers /unlimited/, Console balance, Studio, and API helpers
 
   const balanceJs = read('console/views/balance.js');
   assert.match(balanceJs, /data-autocheckout-promo/);
-  assert.match(balanceJs, /autoCheckoutAborted/);
+  assert.match(balanceJs, /if \(unlParams\.promo\) \{[\s\S]{0,260}removeAutoCheckoutOverlay\(\);[\s\S]{0,160}validateUnlPromo\(/);
+  assert.doesNotMatch(balanceJs, /promoBtn\.click\(\)/);
   assert.match(balanceJs, /data-payg-promo-bar/);
   assert.match(balanceJs, /data-promo-claim-slot/);
   assert.match(balanceJs, /data-promo-pending-grants-slot/);

@@ -37,7 +37,6 @@ import {
 import {
   STUDIO_BONUS_CLARITY_NOTE,
   clearStoredPromoCode,
-  formatCentsUsd,
   formatPaygPromoPreview,
   formatPromoError,
   normalizePromoInput,
@@ -711,7 +710,6 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
   let promoClaimBusy = false;
   let promoCountdownTimer = null;
   let stripeCheckoutKey = '';
-  let autoCheckoutAborted = false;
 
   function clearPromoCountdownTimer() {
     if (promoCountdownTimer) {
@@ -1356,33 +1354,13 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     } catch { /* address bar update is best effort */ }
     if (decision === 'skip') { removeAutoCheckoutOverlay(); return; }
     // When a promo code is present on go=checkout, never charge a $1 trial or
-    // display a hardcoded list price before verifying the server-side discount.
+    // auto-redirect before the buyer reviews the server-verified discounted price.
     if (unlParams.promo) {
-      if (decision === 'trial') {
-        unlState.kind = 'monthly';
-        unlPromo.open = true;
-        removeAutoCheckoutOverlay();
-        validateUnlPromo({ code: unlParams.promo, mode: 'monthly', seats: unlState.seats });
-        return;
-      }
-      validateUnlPromo({ code: unlParams.promo, mode: decision, seats: unlState.seats, silent: true }).then((res) => {
-        if (closed || autoCheckoutAborted || !autoCheckoutOverlay?.isConnected) return;
-        if (!res) {
-          removeAutoCheckoutOverlay();
-          repaintUnlimited();
-          return;
-        }
-        const subEl = autoCheckoutOverlay?.querySelector?.('[data-autocheckout-sub]');
-        if (subEl) {
-          const unit = decision === 'annual' ? 'year' : 'month';
-          subEl.textContent = `${formatCentsUsd(res.net_cents)} today (${unlParams.promo} saves ${formatCentsUsd(res.discount_cents)}), then ${formatCentsUsd(res.subtotal_cents)}/${unit} · Stripe`;
-        }
-        repaintUnlimited();
-        const promoBtn = wrap.querySelector(`[data-unl-checkout="${decision}"]`);
-        if (autoCheckoutAborted || !autoCheckoutOverlay?.isConnected) return;
-        if (!promoBtn || promoBtn.disabled) { removeAutoCheckoutOverlay(); return; }
-        promoBtn.click();
-      });
+      const targetMode = decision === 'annual' ? 'annual' : 'monthly';
+      unlState.kind = targetMode;
+      unlPromo.open = true;
+      removeAutoCheckoutOverlay();
+      validateUnlPromo({ code: unlParams.promo, mode: targetMode, seats: unlState.seats });
       return;
     }
     const btn = wrap.querySelector(`[data-unl-checkout="${decision}"]`);
@@ -3356,7 +3334,6 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
 
   const onAutoCheckoutPromoClick = (e) => {
     if (!e.target.closest('[data-autocheckout-promo]')) return;
-    autoCheckoutAborted = true;
     unlState.autoCheckoutTried = true;
     unlPromo.gen += 1;
     unlPromo.checking = false;

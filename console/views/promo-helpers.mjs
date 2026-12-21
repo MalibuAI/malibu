@@ -235,18 +235,27 @@ export function parseBalanceSplit(balance) {
   if (!balance || typeof balance !== 'object') {
     return { known: false, paidUsd: null, bonusUsd: 0 };
   }
-  const paidRaw = balance.usdc_available ?? balance.available ?? balance.balance_usd ?? balance.usd ?? balance.available_usd;
   const bonusRaw = balance.credit_balance ?? 0;
-  const paidNum = Number(paidRaw);
   const bonusNum = Number(bonusRaw);
-  if (!Number.isFinite(paidNum)) {
-    return { known: false, paidUsd: null, bonusUsd: 0 };
+  const bonusUsd = Number.isFinite(bonusNum) && bonusNum > 0 ? bonusNum : 0;
+
+  // Prefer the exact server-separated paid-only balance field.
+  if (balance.usdc_available != null && balance.usdc_available !== '') {
+    const paidNum = Number(balance.usdc_available);
+    if (Number.isFinite(paidNum)) {
+      return { known: true, paidUsd: Math.max(0, paidNum), bonusUsd };
+    }
   }
-  return {
-    known: true,
-    paidUsd: Math.max(0, paidNum),
-    bonusUsd: Number.isFinite(bonusNum) && bonusNum > 0 ? bonusNum : 0,
-  };
+  // When only combined `available` or legacy single-number fields are present,
+  // subtract `credit_balance` so bonus credits are never double-counted into Paid.
+  const combinedRaw = balance.available ?? balance.balance_usd ?? balance.usd ?? balance.available_usd;
+  if (combinedRaw != null && combinedRaw !== '') {
+    const combinedNum = Number(combinedRaw);
+    if (Number.isFinite(combinedNum)) {
+      return { known: true, paidUsd: Math.max(0, combinedNum - bonusUsd), bonusUsd };
+    }
+  }
+  return { known: false, paidUsd: null, bonusUsd: 0 };
 }
 
 function fmtCompactUsd(n) {
