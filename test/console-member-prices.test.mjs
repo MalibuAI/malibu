@@ -22,9 +22,29 @@ test('Console models table marks member models by the name and adds the note', (
   assert.match(models, /getDisplayRateCard\(\)\.catch\(\(\) => null\)/);
   assert.doesNotMatch(models, /getRateCard\(/);
   assert.match(models, /<a class="c-model-link" href="\$\{esc\(pageHref\)\}">\$\{esc\(item\.name\)\}<\/a>\$\{memberPriceMarkHtml\(item\.price\)\}/);
-  assert.match(models, /memberNote = memberDisplayNoteText\(rateCard\)/);
+  assert.match(models, /memberNote = rateCard \? memberDisplayNoteText\(rateCard\) : '';/);
   assert.match(models, /filtered\.some\(\(it\) => it\.price\?\.memberDiscountBps\) \? `<p class="c-member-note">\$\{esc\(memberNote\)\}<\/p>`/);
   const css = read('console/console.css');
   assert.match(css, /\.pricing-member-mark \{/);
   assert.match(css, /\.c-member-note \{/);
+});
+
+test('a failed catalog or rate card leaves the Console table on pay-as-you-go with no note', async () => {
+  const { loadDisplayRateCard, memberDisplayNoteText } = await import('../src/member-display-prices.mjs');
+  const { listPrice } = await import('../src/models-data.mjs');
+  const FLASH = 'deepseek/deepseek-v4.1-flash-1214';
+  const rateCard = { usd_per_million_credits: 1, rows: { [FLASH]: { prompt_rate_per_mtok: 99000, completion_rate_per_mtok: 395000 } } };
+  const getJson = async (url) => {
+    if (url.includes('/v1/plans/catalog')) throw new Error('plans catalog 503');
+    return rateCard;
+  };
+  // The catalog fails: the plain card comes back, pay-as-you-go, no mark, no note.
+  const card = await loadDisplayRateCard(getJson, '/api/mp');
+  const price = listPrice(card, FLASH);
+  assert.equal(price.prompt, '$0.099');
+  assert.equal(price.memberDiscountBps, undefined);
+  assert.equal(memberDisplayNoteText(card), '');
+  // The rate card fails too: getDisplayRateCard().catch(() => null) gives null, and the helper is null-safe.
+  assert.equal(memberDisplayNoteText(null), '');
+  assert.equal(memberDisplayNoteText(undefined), '');
 });

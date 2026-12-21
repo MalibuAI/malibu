@@ -253,7 +253,7 @@ export function mount(root, { navigate, esc, toast }) {
           addVisionId(m.id || m.slug);
         }
       }
-      memberNote = memberDisplayNoteText(rateCard);
+      memberNote = rateCard ? memberDisplayNoteText(rateCard) : '';
       const baseItems = buildPricingCatalog({ routability, routerStats, rateCard });
       const items = enrichCatalogWithLiveModels(baseItems, modelsResp, canonicalCatalogId);
       const statusModels = Array.isArray(status?.models) ? status.models : [];
