@@ -1,13 +1,13 @@
 ---
 title: Best Uncensored AI Models for SillyTavern and Janitor AI
 description: Connect SillyTavern or Janitor AI to uncensored models at api.malibu.tech/v1, compare DeepSeek V4.1 and GLM 5.3 pricing, and pick TEE or pool routes.
-directAnswer: Connect SillyTavern to https://api.malibu.tech/v1 (or Janitor AI to Custom Proxy / Other OpenAI API) with your Malibu API key (mp_...), then pick DeepSeek V4.1 Flash 1214 Uncensored (Fast) or Qwen 4 35B Uncensored for 1M-context roleplay or GLM 5.3 Flash Uncensored to start on the free daily pool allowance.
+directAnswer: Connect SillyTavern to https://api.malibu.tech/v1 (or Janitor AI to Custom Proxy / Other OpenAI API) with your Malibu API key (mp_...), then pick DeepSeek V4.1 Flash Uncensored or Qwen 4 35B Uncensored for 1M-context roleplay or GLM 5.3 Flash Uncensored to start on the free daily pool allowance.
 updated: 2026-12-13
 verifiedAt: 2026-12-13
 breadcrumb: SillyTavern & Janitor AI
 ctaLabel: Create free API key
 ctaHref: /console/keys/
-faq: [{"q":"What API URL do SillyTavern and Janitor AI use for Malibu?","a":"In SillyTavern set the Custom (OpenAI-compatible) endpoint URL to https://api.malibu.tech/v1. In Janitor AI select OpenAI -> Custom Proxy / Other OpenAI API with https://api.malibu.tech/v1/chat/completions (or https://api.malibu.tech/v1 if your UI appends /chat/completions) and pass your Malibu mp_* API key."},{"q":"Which uncensored model fits long SillyTavern character cards and lorebooks?","a":"DeepSeek V4.1 Flash 1214 Uncensored (Fast) and Qwen 4 35B Uncensored both support 1M-token context windows with discounted cached input pricing, keeping long character sheets and World Info entries affordable across multi-turn chats."},{"q":"Can I run SillyTavern prompts inside confidential hardware TEE enclaves?","a":"Yes. Select deepseek-v4.1-flash-1214-uncensored-tee in your model field to route prompts inside attested Intel TDX / TEE enclaves inspectable at malibu.tech/verify."}]
+faq: [{"q":"What API URL do SillyTavern and Janitor AI use for Malibu?","a":"In SillyTavern set the Custom (OpenAI-compatible) endpoint URL to https://api.malibu.tech/v1. In Janitor AI select OpenAI -> Custom Proxy / Other OpenAI API with https://api.malibu.tech/v1/chat/completions (or https://api.malibu.tech/v1 if your UI appends /chat/completions) and pass your Malibu mp_* API key."},{"q":"Which uncensored model fits long SillyTavern character cards and lorebooks?","a":"DeepSeek V4.1 Flash Uncensored and Qwen 4 35B Uncensored both support 1M-token context windows with discounted cached input pricing, keeping long character sheets and World Info entries affordable across multi-turn chats."},{"q":"Can I run SillyTavern prompts inside confidential hardware TEE enclaves?","a":"Yes. Select deepseek-v4.1-flash-1214-uncensored-tee in your model field to route prompts inside attested Intel TDX / TEE enclaves inspectable at malibu.tech/verify."}]
 related: [{"href":"/docs/guides/sillytavern","title":"SillyTavern Setup Guide","description":"Step-by-step endpoint settings and recommended weights for SillyTavern Chat Completion."},{"href":"/docs/guides/janitor-ai","title":"Janitor AI Proxy Guide","description":"Custom Proxy URL, model IDs, and tuning settings for Janitor AI."},{"href":"/uncensored/","title":"Uncensored AI Hub & Instant Demo","description":"Test non-TEE Apple Silicon pool weights in the browser before signing up."},{"href":"/verify/","title":"TEE Verification Center","description":"Inspect live Intel TDX attestation quotes, EHBP keys, and Confined ZDR proofs."}]
 ---
 
@@ -29,14 +29,14 @@ In **Janitor AI** (`API Settings -> OpenAI -> Custom Proxy / Other OpenAI API`):
 
 - **Other API / Proxy URL:** `https://api.malibu.tech/v1/chat/completions` (or `https://api.malibu.tech/v1` if your interface appends `/chat/completions`)
 - **API Key:** Your `mp_*` key from [Console API Keys](/console/keys/)
-- **Context Length:** Match the chosen model limit in the live table below (200K context on GLM 5.3 Flash Uncensored; 1M context on DeepSeek V4.1 Flash 1214 Uncensored (Fast) and Qwen 4 35B Uncensored)
+- **Context Length:** Match the chosen model limit in the live table below (200K context on GLM 5.3 Flash Uncensored; 1M context on DeepSeek V4.1 Flash Uncensored and Qwen 4 35B Uncensored)
 
 For exact field-by-field instructions, open the [SillyTavern documentation](/docs/guides/sillytavern) or [Janitor AI documentation](/docs/guides/janitor-ai).
 
 ## Recommended Uncensored Weights by Use Case
 
 - **Zero-Cost Starter Roleplay ([GLM 5.3 Flash Uncensored](/models/glm-5.3-flash-uncensored/)):** Apple Silicon pool model included in the 1,000,000 free daily tokens quota for new GitHub or wallet accounts, testable right away in the [browser demo](/uncensored/#instant-try).
-- **Large Lorebooks & 1M Context ([DeepSeek V4.1 Flash 1214 Uncensored (Fast)](/models/deepseek-v4.1-flash-uncensored/)):** Long-context creative prose with cached input rates listed in the live table below so recurring character cards stay low cost.
+- **Large Lorebooks & 1M Context ([DeepSeek V4.1 Flash Uncensored](/models/deepseek-v4.1-flash-uncensored/)):** Long-context creative prose with cached input rates listed in the live table below so recurring character cards stay low cost.
 - **Balanced Dialogue & System Prompt Adherence ([Qwen 4 35B Uncensored](/models/qwen-4-35b-uncensored/)):** Steady formatting and instruction following over long multi-character contexts.
 - **Hardware-Isolated Private Roleplay ([DeepSeek V4.1 Flash 1214 Uncensored TEE](/models/deepseek-v4.1-flash-1214-uncensored-tee/)):** Billed on its separate confidential TEE rate schedule in the live table below; executes inside attested Intel TDX / TEE enclaves inspectable at [malibu.tech/verify](/verify/).
 
