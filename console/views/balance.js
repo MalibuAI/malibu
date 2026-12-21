@@ -772,7 +772,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     if (grantsSlot) {
       grantsSlot.innerHTML = renderPendingStripeGrantsHtml(pendingStripeGrants, { nowMs: Date.now() });
     }
-    if (activePromoClaims.length > 0 && !promoCountdownTimer && !closed) {
+    const hasTickingItems = activePromoClaims.length > 0
+      || pendingStripeGrants.some((g) => g && g.status === 'pending' && g.unlock_after_utc);
+    if (hasTickingItems && !promoCountdownTimer && !closed) {
       promoCountdownTimer = setInterval(() => {
         if (closed) {
           clearPromoCountdownTimer();
@@ -780,7 +782,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         }
         paintActivePromos();
       }, 30_000);
-    } else if (activePromoClaims.length === 0) {
+    } else if (!hasTickingItems) {
       clearPromoCountdownTimer();
     }
   }
@@ -870,7 +872,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           amountUsd: amt,
         });
         if (closed || myGen !== paygPromo.gen) return;
-        paygPromo.result = res;
+        paygPromo.result = res ? { ...res, rail: res.rail || DEPOSIT_RAIL_STRIPE } : null;
         paygPromo.checking = false;
         syncPaygPromoUi();
       } else {
