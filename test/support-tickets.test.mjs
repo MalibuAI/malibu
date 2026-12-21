@@ -361,6 +361,11 @@ test('Console support chat mounts no floating button and opens via openConsoleSu
   const ticketsSrc = await readFile(new URL('../console/views/tickets.js', import.meta.url), 'utf8');
   assert.match(ticketsSrc, /openConsoleSupportChat/);
   assert.equal(ticketsSrc.includes('data-console-support-fab'), false);
+  assert.ok(ticketsSrc.includes('Open Chat in the sidebar'));
+
+  const drawerSrc = await readFile(new URL('../src/support-chat-drawer.mjs', import.meta.url), 'utf8');
+  assert.ok(drawerSrc.includes('not the AI chat playground'));
+  assert.ok(drawerSrc.includes('Open AI Chat'));
 
   const supportCss = await readFile(new URL('../src/support-chat.css', import.meta.url), 'utf8');
   assert.equal(supportCss.includes('.console-support-fab'), false);

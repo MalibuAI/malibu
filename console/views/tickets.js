@@ -42,7 +42,7 @@ export function mount(root, { esc, toast, openSignIn, onAuthChanged }) {
 
   root.innerHTML = `
     <div class="home-top-bar">
-      <p class="sub">Our support agent replies first, reads your account status automatically, and pulls in a human whenever needed.</p>
+      <p class="sub">Support for billing, API errors, and account help. Looking to chat with AI models? Open Chat in the sidebar.</p>
       <div class="home-top-actions">
         <button class="btn ghost" type="button" data-open-support-chat>Quick chat</button>
         <button class="btn" type="button" data-new-ticket>New ticket</button>
