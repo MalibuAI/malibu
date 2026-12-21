@@ -9,6 +9,7 @@
 import { modelDisplayName } from '../j/network-routability.mjs';
 import { normalizeRouterModels } from './network-router.mjs';
 import { resolvePriceComparison } from './pricing-benchmarks.mjs';
+import { formatDiscountBpsPct } from './plans-data.mjs';
 import {
   extractLiveCapabilities,
   formatContextWindow,
@@ -219,13 +220,22 @@ function usdPerMtok(credits, usdPerMillionCredits) {
   return (n * rate) / 1_000_000;
 }
 
-// fmtMemberUsd formats a top member tier price, rounded up (never shown
-// below what the member pays): cents from $1, else 3 significant digits.
-function fmtMemberUsd(value) {
+// fmtMemberUsd formats a top member tier price, rounded up so it never shows
+// below what the member pays: cents from $10, 3 decimals from $1, else 3
+// significant digits. It never shows above the pay-as-you-go price either.
+function fmtMemberUsd(value, paygValue = null) {
   if (value === null || !Number.isFinite(value) || value <= 0) return fmtUsd(value);
-  if (value >= 1) return `$${(Math.ceil(value * 100 - 1e-9) / 100).toFixed(2)}`;
-  const factor = 10 ** (2 - Math.floor(Math.log10(value)));
-  return fmtUsd(Number((Math.ceil(value * factor - 1e-9) / factor).toPrecision(3)));
+  let shown;
+  if (value >= 10) shown = Math.ceil(value * 100 - 1e-9) / 100;
+  else if (value >= 1) shown = Math.ceil(value * 1000 - 1e-9) / 1000;
+  else {
+    const factor = 10 ** (2 - Math.floor(Math.log10(value)));
+    shown = Number((Math.ceil(value * factor - 1e-9) / factor).toPrecision(3));
+  }
+  if (Number.isFinite(paygValue) && paygValue > 0 && shown >= paygValue) return fmtUsd(paygValue);
+  if (shown >= 10) return `$${shown.toFixed(2)}`;
+  if (shown >= 1) return `$${Number.isInteger(Math.round(shown * 1000) / 10) ? shown.toFixed(2) : shown.toFixed(3)}`;
+  return fmtUsd(shown);
 }
 
 function fmtUsd(value) {
@@ -663,17 +673,19 @@ export function listPrice(rateCard, slug) {
   const scale = rateCard?.usd_per_million_credits;
   const memberBps = Number(row.member_discount_bps);
   const isMemberPrice = Number.isInteger(memberBps) && memberBps > 0;
-  const fmtPrice = isMemberPrice ? fmtMemberUsd : fmtUsd;
+  const fmtPrice = isMemberPrice
+    ? (value, paygCredits) => fmtMemberUsd(value, usdPerMtok(paygCredits, scale))
+    : fmtUsd;
   const promptNum = usdPerMtok(row.prompt_rate_per_mtok, scale);
   const completionNum = usdPerMtok(row.completion_rate_per_mtok, scale);
-  const prompt = fmtPrice(promptNum);
-  const completion = fmtPrice(completionNum);
+  const prompt = fmtPrice(promptNum, row.payg_prompt_rate_per_mtok);
+  const completion = fmtPrice(completionNum, row.payg_completion_rate_per_mtok);
   if (!prompt || !completion) return null;
 
   const out = { prompt, completion };
   if (row.prompt_cache_hit_rate_per_mtok != null) {
     const cachedNum = usdPerMtok(row.prompt_cache_hit_rate_per_mtok, scale);
-    const cached = fmtPrice(cachedNum);
+    const cached = fmtPrice(cachedNum, row.payg_prompt_cache_hit_rate_per_mtok);
     if (cached) out.cached = cached;
   }
 
@@ -738,7 +750,11 @@ export function listPrice(rateCard, slug) {
 // agent cost bar, the popular strip, .md and llms text).
 export function paygPrice(price) {
   if (!price || !price.memberDiscountBps) return price;
-  const { memberDiscountBps, memberTier, payg, ...rest } = price;
+  // The comparison fields were computed from the member price; drop them so
+  // the pay-as-you-go view recomputes its own.
+  const {
+    memberDiscountBps, memberTier, payg, discountPct, originalPrompt, originalCompletion, originalCached, ...rest
+  } = price;
   if (!payg) return null;
   const out = { ...rest, prompt: payg.prompt, completion: payg.completion };
   if (payg.cached) out.cached = payg.cached;
@@ -755,7 +771,14 @@ export function memberPriceNoteText(price, { withPayg = true } = {}) {
   const payg = withPayg && price.payg
     ? ` Pay-as-you-go: ${price.payg.prompt} in · ${price.payg.completion} out${price.payg.cached ? ` · ${price.payg.cached} cached` : ''} / 1M.`
     : '';
-  return `* ${tier} member price: ${Number((bps / 100).toFixed(2))}% off pay-as-you-go.${payg}`;
+  return `* ${tier} member price: ${formatDiscountBpsPct(bps)} off pay-as-you-go.${payg}`;
+}
+
+// relatedMemberNoteHtml is the note under a table of several models, or ''
+// when none of them shows a member price.
+export function relatedMemberNoteHtml(items = []) {
+  const price = (Array.isArray(items) ? items : []).find((it) => it?.price?.memberDiscountBps)?.price;
+  return price ? `<p class="pricing-member-note">${escapeHtml(memberPriceNoteText(price, { withPayg: false }))}</p>` : '';
 }
 
 // memberPriceMarkHtml is the small "*" after a price shown at the top member
@@ -763,7 +786,7 @@ export function memberPriceNoteText(price, { withPayg = true } = {}) {
 export function memberPriceMarkHtml(price) {
   const bps = price?.memberDiscountBps;
   if (!Number.isInteger(bps) || bps <= 0) return '';
-  const pct = `${Number((bps / 100).toFixed(2))}%`;
+  const pct = formatDiscountBpsPct(bps);
   const payg = price.payg
     ? ` Pay-as-you-go: ${price.payg.prompt} in · ${price.payg.completion} out / 1M.`
     : '';
@@ -1588,7 +1611,12 @@ function renderPricingRow(item, opts = {}) {
     + ` data-price-in-num="${Number.isFinite(inNum) ? inNum : ''}"`
     + ` data-price-out-num="${Number.isFinite(outNum) ? outNum : ''}"`
     + ` data-price-cache-num="${Number.isFinite(cacheNum) ? cacheNum : ''}"`
-    + (item.price?.memberDiscountBps ? ' data-member-price="true"' : '')
+    + (item.price?.memberDiscountBps
+      ? ' data-member-price="true"'
+        + ` data-payg-in-num="${escapeHtml(String(parseUsdNum(item.price.payg?.prompt)))}"`
+        + ` data-payg-out-num="${escapeHtml(String(parseUsdNum(item.price.payg?.completion)))}"`
+        + ` data-payg-cache-num="${item.price.payg?.cached ? escapeHtml(String(parseUsdNum(item.price.payg.cached))) : ''}"`
+      : '')
     + ` data-discount="${cmp.discountPct || 0}"`
     + ` data-vol="${item.tokens24h || 0}"`
     + ` data-search="${escapeHtml(searchBlob)}">`
@@ -1796,13 +1824,15 @@ export function buildEstimatorModels(catalog = []) {
   }
 
   return rawList.map((it) => {
-    if (!it?.id || !it.price?.prompt || !it.price?.completion) return null;
+    // The estimator is labelled pay-as-you-go: member models use their payg rates.
+    const price = paygPrice(it?.price);
+    if (!it?.id || !price?.prompt || !price?.completion) return null;
     const key = String(it.id).toLowerCase();
     if (duplicateIds.has(key)) return null;
-    const inRate = parseUsdNum(it.price.prompt);
-    const outRate = parseUsdNum(it.price.completion);
+    const inRate = parseUsdNum(price.prompt);
+    const outRate = parseUsdNum(price.completion);
     if (!Number.isFinite(inRate) || !Number.isFinite(outRate)) return null;
-    const parsedCache = it.price.cached != null ? parseUsdNum(it.price.cached) : null;
+    const parsedCache = price.cached != null ? parseUsdNum(price.cached) : null;
     const cacheRate = parsedCache != null && Number.isFinite(parsedCache) && parsedCache >= 0 ? parsedCache : null;
     return {
       id: it.id,
@@ -1812,7 +1842,6 @@ export function buildEstimatorModels(catalog = []) {
       inRate,
       outRate,
       cacheRate,
-      memberPrice: Number.isInteger(it.price.memberDiscountBps) && it.price.memberDiscountBps > 0,
       consoleRoutable: it.status === 'live' && it.modality === 'text',
     };
   }).filter(Boolean);

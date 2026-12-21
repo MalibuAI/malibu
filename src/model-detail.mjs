@@ -16,6 +16,8 @@ import {
   snippets,
   memberPriceMarkHtml,
   memberPriceNoteText,
+  paygPrice,
+  relatedMemberNoteHtml,
 } from './models-data.mjs';
 import { resolvePriceComparison } from './pricing-benchmarks.mjs';
 import { formatContextWindow, formatMediaUsd, normalizeReasoningEfforts } from '../console/catalog-helpers.mjs';
@@ -348,9 +350,11 @@ function renderDetail(root, item, allItems) {
   const prov = item.provenance;
   const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
   const showRef = cmp.discountPct > 0;
-  const inRate = parseUsdNum(item.price?.prompt);
-  const outRate = parseUsdNum(item.price?.completion);
-  const cacheRateRaw = parseUsdNum(item.price?.cached);
+  // The estimator is labelled pay-as-you-go: member models use payg rates.
+  const estPrice = paygPrice(item.price);
+  const inRate = parseUsdNum(estPrice?.prompt);
+  const outRate = parseUsdNum(estPrice?.completion);
+  const cacheRateRaw = parseUsdNum(estPrice?.cached);
   const cacheRate = Number.isFinite(cacheRateRaw) ? cacheRateRaw : inRate;
 
   const related = allItems
@@ -538,7 +542,7 @@ function renderDetail(root, item, allItems) {
               </tr>`;
             }).join('')}
           </tbody>
-        </table>${(() => { const mp = related.find((r) => r.price?.memberDiscountBps)?.price; return mp ? `<p class="pricing-member-note">${escapeHtml(memberPriceNoteText(mp, { withPayg: false }))}</p>` : ''; })()}
+        </table>${relatedMemberNoteHtml(related)}
       </div>
     </section>` : ''}
   `;

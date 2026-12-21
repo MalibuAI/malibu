@@ -16,8 +16,7 @@
 // pricing index, .md and llms text) and the committed snapshot keep the plain
 // card or read price.payg.
 
-import { canonicalCatalogId } from './models-data.mjs';
-import { normalizeMemberTiersCatalog } from './plans-data.mjs';
+import { formatDiscountBpsPct, normalizeMemberTiersCatalog } from './plans-data.mjs';
 import { isFallbackRateCard, loadRateCard, markFallbackRateCard } from './rate-card-source.mjs';
 
 // Same-origin path the site already forwards to the API (vercel.json and the
@@ -50,13 +49,15 @@ export function memberDisplayPolicy(plansCatalog) {
     if (!top || t.discountBps > top.discountBps) top = t;
   }
   if (!top) return null;
+  // Exact ids only: the coordinator's NormalizeModelKey keeps apart ids the
+  // site's canonicalCatalogId merges (TEE twins, vendor prefixes), so a
+  // looser match could show a member price on a model billed at
+  // pay-as-you-go. Member-list entries are rate-card keys.
   const keys = new Set();
   for (const m of live.models) {
     const raw = cleanModelKey(m.apiId);
     if (!raw || UNSAFE_KEYS.has(raw)) continue;
     keys.add(raw);
-    const canon = canonicalCatalogId(raw);
-    if (canon) keys.add(canon);
   }
   if (!keys.size) return null;
   return {
@@ -70,10 +71,7 @@ export function memberDisplayPolicy(plansCatalog) {
 
 function isMemberKey(rowKey, keys) {
   const raw = cleanModelKey(rowKey);
-  if (!raw || raw === 'default') return false;
-  if (keys.has(raw)) return true;
-  const canon = canonicalCatalogId(raw);
-  return Boolean(canon && keys.has(canon));
+  return Boolean(raw && raw !== 'default' && keys.has(raw));
 }
 
 // discountCredits keeps (10000 - bps)/10000 of a rate, rounding down and
@@ -94,6 +92,8 @@ export function discountCredits(rate, discountBps) {
 export function applyTopTierDisplayPrices(rateCard, plansCatalog) {
   const rows = rateCard?.rows;
   if (!rows || typeof rows !== 'object') return rateCard;
+  // Already a display card: never discount twice.
+  if (rateCard.member_tiers_live) return rateCard;
   const policy = memberDisplayPolicy(plansCatalog);
   if (!policy) return rateCard;
 
@@ -158,10 +158,6 @@ export async function loadDisplayRateCard(getJson, base = '', plansCatalogUrl = 
   return out;
 }
 
-function pctLabel(bps) {
-  return `${Number((bps / 100).toFixed(2))}%`;
-}
-
 function usdLabel(usd) {
   return Number.isInteger(usd) ? `$${usd}` : `$${usd.toFixed(2)}`;
 }
@@ -177,5 +173,5 @@ export function memberDisplayNoteText(rateCard) {
   const deposit = Number.isFinite(md.min_deposit_usd) && md.min_deposit_usd > 0
     ? ` with ${usdLabel(md.min_deposit_usd)}+ deposited in the last ${md.window_days || 30} days`
     : '';
-  return `* ${tier} member price: ${pctLabel(bps)} off pay-as-you-go${deposit}.`;
+  return `* ${tier} member price: ${formatDiscountBpsPct(bps)} off pay-as-you-go${deposit}.`;
 }

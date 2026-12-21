@@ -11,9 +11,12 @@ import {
 } from '../src/member-display-prices.mjs';
 import { isFallbackRateCard, RATE_CARD_MERGED_PATH } from '../src/rate-card-source.mjs';
 import {
+  buildEstimatorModels,
   buildPricingCatalog,
   computePopularModelCards,
   listPrice,
+  relatedMemberNoteHtml,
+  renderHomeModelRows,
   memberPriceMarkHtml,
   memberPriceNoteText,
   paygPrice,
@@ -22,6 +25,7 @@ import {
 } from '../src/models-data.mjs';
 import { resolvePriceComparison } from '../src/pricing-benchmarks.mjs';
 import { renderModelsItemListJsonLd, transformLiveHtml } from '../scripts/prerender-live.mjs';
+import { buildModelFaqs, renderLlmsFullTxt, renderModelMarkdown } from '../scripts/build-seo-models.mjs';
 
 const TIERS = [
   { tier: 'starter', min_deposit_credits: 9_000_000, discount_bps: 500 },
@@ -275,4 +279,94 @@ test('the prerender shows member prices and the note, and keeps JSON-LD on pay-a
   const ld = renderModelsItemListJsonLd(items);
   assert.ok(ld.includes('"price":"0.099"'));
   assert.ok(!ld.includes('"price":"0.0872"'));
+});
+
+test('member ids match rate-card keys exactly, never a twin or another vendor prefix', () => {
+  const base = card();
+  base.rows['deepseek/deepseek-v4.1-flash-uncensored-tee'] = { prompt_rate_per_mtok: 450000, completion_rate_per_mtok: 1790000 };
+  base.rows['deepseek/deepseek-v4.1-flash-1214-uncensored-tee'] = { prompt_rate_per_mtok: 580000, completion_rate_per_mtok: 1790000 };
+  base.rows['z-ai/glm-5.3'] = { prompt_rate_per_mtok: 550000, completion_rate_per_mtok: 2150000 };
+  base.rows['glm-5.3'] = { prompt_rate_per_mtok: 550000, completion_rate_per_mtok: 2150000 };
+  const out = applyTopTierDisplayPrices(base, catalog(['deepseek/deepseek-v4.1-flash-1214-uncensored-tee', 'zai-org/glm-5.3']));
+  assert.equal(out.rows['deepseek/deepseek-v4.1-flash-1214-uncensored-tee'].member_discount_bps, 1200);
+  assert.equal(out.rows['deepseek/deepseek-v4.1-flash-uncensored-tee'], base.rows['deepseek/deepseek-v4.1-flash-uncensored-tee']);
+  assert.equal(out.rows['z-ai/glm-5.3'], base.rows['z-ai/glm-5.3']);
+  assert.equal(out.rows['glm-5.3'], base.rows['glm-5.3']);
+});
+
+test('a display card is never discounted twice', () => {
+  const once = applyTopTierDisplayPrices(card(), catalog([FLASH]));
+  const twice = applyTopTierDisplayPrices(once, catalog([FLASH]));
+  assert.equal(twice, once);
+  assert.equal(twice.rows[FLASH].payg_prompt_rate_per_mtok, 99000);
+});
+
+test('a tiny discount never shows the member price above pay-as-you-go', () => {
+  const rows = { [FLASH]: { prompt_rate_per_mtok: 100014, completion_rate_per_mtok: 100014 } };
+  for (const bps of [1, 10, 30]) {
+    const tiers = [{ tier: 'max', min_deposit_credits: 149_000_000, discount_bps: bps }];
+    const p = listPrice(applyTopTierDisplayPrices({ usd_per_million_credits: 1, rows }, catalog([FLASH], tiers)), FLASH);
+    assert.ok(Number(p.prompt.slice(1)) <= Number(p.payg.prompt.slice(1)), `${bps} bps: ${p.prompt} vs ${p.payg.prompt}`);
+  }
+  // $1 to $10 shows 3 decimals, rounded up ($3.6872 charged); $10+ shows cents.
+  const mid = { [FLASH]: { prompt_rate_per_mtok: 4_190_000, completion_rate_per_mtok: 20_950_000 } };
+  const p = listPrice(applyTopTierDisplayPrices({ usd_per_million_credits: 1, rows: mid }, catalog([FLASH])), FLASH);
+  assert.equal(p.prompt, '$3.688');
+  assert.equal(p.completion, '$18.44');
+});
+
+test('paygPrice drops comparisons computed from the member price', () => {
+  const base = card();
+  Object.assign(base.rows[FLASH], { original_prompt_rate_per_mtok: 99000, original_completion_rate_per_mtok: 395000 });
+  const member = listPrice(applyTopTierDisplayPrices(base, catalog([FLASH])), FLASH);
+  assert.ok(member.discountPct > 0);
+  const listed = paygPrice(member);
+  assert.equal(listed.discountPct, undefined);
+  assert.equal(listed.originalPrompt, undefined);
+});
+
+test('estimators, labelled pay-as-you-go, use pay-as-you-go rates for member models', () => {
+  const items = buildPricingCatalog({ rateCard: applyTopTierDisplayPrices(card(), catalog([FLASH])) });
+  const est = buildEstimatorModels(items).find((m) => m.id === items.find((it) => it.price?.memberDiscountBps)?.id);
+  assert.ok(est);
+  assert.equal(est.inRate, 0.099);
+  assert.equal(est.outRate, 0.395);
+  assert.equal(est.cacheRate, 0.002);
+  const row = renderPricingTable(null, applyTopTierDisplayPrices(card(), catalog([FLASH])), null, null)
+    .split('<tr ').find((r) => r.includes('data-member-price="true"'));
+  assert.match(row, /data-payg-in-num="0\.099"/);
+  assert.match(row, /data-payg-out-num="0\.395"/);
+  assert.match(row, /data-payg-cache-num="0\.002"/);
+  const detail = readFileSync(new URL('../src/model-detail.mjs', import.meta.url), 'utf8');
+  assert.match(detail, /const estPrice = paygPrice\(item\.price\);/);
+});
+
+test('the note shows only next to a list with a mark, and the host preview gets plain prices', () => {
+  const html = '<tbody><!--live:home-models--><!--/live:home-models--></tbody><p><!--live:member-price-note--><!--/live:member-price-note--></p>';
+  // No routable rows on the homepage: no marks, so no note.
+  const empty = transformLiveHtml(html, { routability: {}, rateCard: card(), plansCatalog: catalog([FLASH]), overview: null });
+  assert.doesNotMatch(empty, /pricing-member-mark/);
+  assert.doesNotMatch(empty, /Max member price/);
+  assert.equal(renderHomeModelRows({}, applyTopTierDisplayPrices(card(), catalog([FLASH]))).includes('pricing-member-mark'), false);
+  const src = readFileSync(new URL('../scripts/prerender-live.mjs', import.meta.url), 'utf8');
+  assert.match(src, /rateCard: plainRateCard,/);
+});
+
+test('model pages: related tables carry their own note; SEO text stays pay-as-you-go', () => {
+  const items = buildPricingCatalog({ rateCard: applyTopTierDisplayPrices(card(), catalog([FLASH])) });
+  const member = items.find((it) => it.price?.memberDiscountBps);
+  const other = items.find((it) => it.price && !it.price.memberDiscountBps);
+  assert.match(relatedMemberNoteHtml([other, member]), /^<p class="pricing-member-note">\* Max member price: 12% off pay-as-you-go\.<\/p>$/);
+  assert.equal(relatedMemberNoteHtml([other]), '');
+
+  const faq = buildModelFaqs(member).map((f) => f.a).join(' ');
+  assert.match(faq, /bills \$0\.099 per 1M input tokens and \$0\.395 per 1M output tokens on pay-as-you-go\./);
+  assert.match(faq, /Top-tier members pay \$0\.0872 in and \$0\.348 out\./);
+  assert.doesNotMatch(faq, /Under Malibu Plans/);
+
+  const md = renderModelMarkdown(member, '2026-12-21T00:00:00Z');
+  assert.match(md, /- Input per 1M tokens: \$0\.099/);
+  assert.match(md, /- Top member tier price per 1M tokens: \$0\.0872 in · \$0\.348 out/);
+  const llms = renderLlmsFullTxt([member], '2026-12-21T00:00:00Z');
+  assert.match(llms, /\| \$0\.099 \| \$0\.395 \|/);
 });

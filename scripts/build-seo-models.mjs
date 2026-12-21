@@ -20,6 +20,7 @@ import {
   memberPriceMarkHtml,
   memberPriceNoteText,
   paygPrice,
+  relatedMemberNoteHtml,
   mediaPriceText,
   mediaSnippets,
   modelFamilyBadge,
@@ -627,7 +628,7 @@ function renderModelBodyHtml(item, allItems) {
               </tr>`;
             }).join('')}
           </tbody>
-        </table>${(() => { const mp = related.find((r) => r.price?.memberDiscountBps)?.price; return mp ? `<p class="pricing-member-note">${escapeHtml(memberPriceNoteText(mp, { withPayg: false }))}</p>` : ''; })()}
+        </table>${relatedMemberNoteHtml(related)}
       </div>
     </section>` : ''}
   `;

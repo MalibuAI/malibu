@@ -195,10 +195,12 @@ function fmtCurrency(amount) {
 function readPricedModelsFromDom() {
   const rows = [...document.querySelectorAll('[data-live-pricing-rows] .pricing-row')];
   return rows.map((row) => {
-    const inRate = Number(row.dataset.priceInNum);
-    const outRate = Number(row.dataset.priceOutNum);
+    // The estimator is labelled pay-as-you-go: member rows carry payg numbers.
+    const member = row.dataset.memberPrice === 'true';
+    const inRate = Number(member ? row.dataset.paygInNum : row.dataset.priceInNum);
+    const outRate = Number(member ? row.dataset.paygOutNum : row.dataset.priceOutNum);
     if (!Number.isFinite(inRate) || !Number.isFinite(outRate)) return null;
-    const rawCache = row.dataset.priceCacheNum;
+    const rawCache = member ? row.dataset.paygCacheNum : row.dataset.priceCacheNum;
     const cacheRate = rawCache !== '' && Number.isFinite(Number(rawCache)) ? Number(rawCache) : null;
     return {
       id: row.dataset.modelSlug || '',
@@ -207,7 +209,6 @@ function readPricedModelsFromDom() {
       inRate,
       outRate,
       cacheRate,
-      memberPrice: row.dataset.memberPrice === 'true',
       consoleRoutable: row.dataset.live === 'true' && row.dataset.modality === 'text',
     };
   }).filter(Boolean);
@@ -272,7 +273,7 @@ function renderCostEstimator() {
 
   setText('[data-est-total]', fmtCurrency(totalCost));
   const cacheStr = model.cacheRate != null ? `${fmtRate(model.cacheRate)} cached` : 'standard input rate';
-  setText('[data-est-rate-line]', `${model.name} · ${fmtRate(model.inRate)}/1M in · ${fmtRate(model.outRate)}/1M out · ${cacheStr}${model.memberPrice ? ' *' : ''}`);
+  setText('[data-est-rate-line]', `${model.name} · ${fmtRate(model.inRate)}/1M in · ${fmtRate(model.outRate)}/1M out · ${cacheStr}`);
   setText('[data-est-uncached-cost]', fmtCurrency(uncachedCost));
   setText('[data-est-cached-cost]', fmtCurrency(cachedCost));
   setText('[data-est-output-cost]', fmtCurrency(outputCost));
@@ -329,7 +330,14 @@ async function refresh() {
   if (document.querySelector('[data-live-pricing-rows]') || document.querySelector('[data-live-model-cards]')) {
     applyModelsDirectoryFilters();
   }
-  if (rateCardCache) setText('[data-member-price-note]', memberDisplayNoteText(rateCardCache));
+  // The note explains the "*": show it only next to a list that has one.
+  if (rateCardCache) {
+    const note = memberDisplayNoteText(rateCardCache);
+    document.querySelectorAll('[data-member-price-note]').forEach((el) => {
+      const scope = el.closest('section') || el.parentElement;
+      el.textContent = note && scope?.querySelector('.pricing-member-mark') ? note : '';
+    });
+  }
   setText('[data-live-models-asof]', 'Live from the routability, router, models, and pricing feeds. Updates every minute.');
 
   // Notify playground & cost estimator

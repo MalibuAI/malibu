@@ -278,7 +278,8 @@ export function transformLiveHtml(html, data) {
   out = replaceRegion(out, 'pricing-rows', renderPricingTable(routability, rateCard, routerStats, liveModels, telemetryStripRenderer(null)));
   out = replaceRegion(out, 'model-cards', renderModelCards(routability, rateCard, routerStats, liveModels, telemetryStripRenderer(null)));
   out = replaceRegion(out, 'models-asof', escapeHtml(asOfText(routability, sources.routability)));
-  out = replaceRegion(out, 'member-price-note', escapeHtml(memberDisplayNoteText(rateCard)));
+  // The note explains the "*": only on a page whose price list has one.
+  out = replaceRegion(out, 'member-price-note', out.includes('class="pricing-member-mark"') ? escapeHtml(memberDisplayNoteText(rateCard)) : '');
   if (out.includes('<!--live:models-') || out.includes('<!--live:agent-cost-bar-->') || out.includes('<!--live:popular-models-->')) {
     const catalog = buildPricingCatalog({ routability, rateCard, routerStats, liveModels });
     const activeCount = catalog.filter((m) => m.status !== 'off').length;
@@ -295,7 +296,8 @@ export function transformLiveHtml(html, data) {
   if (out.includes('<!--live:host-fit')) {
     const fit = evaluateHostCompatibility(HOST_DEFAULT_PROFILE, {
       catalog: data.hostCatalog || HOST_CATALOG,
-      rateCard,
+      // Provider earnings: the plain pay-as-you-go card.
+      rateCard: plainRateCard,
       routability,
     });
     out = replaceRegion(out, 'host-fit', renderHostFitResults(fit));
