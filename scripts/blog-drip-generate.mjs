@@ -207,7 +207,7 @@ function buildContextAndPrompts({ root, contentType, topicHint, todayIso, inFlig
     '- No em dashes (U+2014) or en dashes (U+2013); use colons, commas, parentheses, or ASCII hyphens.',
     '- No AI slop words: delve, tapestry, testament, landscape, paradigm, synergy, unlock, elevate, unleash, beacon, cornerstone, revolutionize, game-changer, game-changing, cutting-edge, state-of-the-art, next-generation, bleeding-edge, seamless, seamlessly, robust, leverage, utilize, holistic, groundbreaking, transformative.',
     '- No negative-parallelism cadence ("it\'s not just X, it\'s Y" or "not just X, but rather Y").',
-    '- Never mention streamvc, MacProvider (except HTTP header X-MacProvider-Conversation), docs-internal, local home paths, or "Wholesale Pass". Always write "Malibu Plans" (Starter Plan, Builder Plan, Pro Plan, Max Plan).',
+    '- Never mention streamvc, MacProvider (except HTTP header X-MacProvider-Conversation), docs-internal, local home paths, or "Wholesale Pass". Use "Pricing" for the umbrella, "Member Tiers" (Starter, Builder, Pro, Max) for deposit discounts, and "Unlimited Plan" for the flat-rate coding-agent plan.',
     '- Never cite competitor or supplier names from {upstream, reseller, venice, phala, chutes, openrouter} in prose.',
     '- Never fabricate network benchmarks, latency stats, or cluster sizes not present in the context below.',
   ].join('\n');
