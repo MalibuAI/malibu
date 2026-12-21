@@ -5,9 +5,7 @@ import {
   UNLIMITED_PLAN,
   WHOLESALE_MODELS,
   WHOLESALE_TIERS,
-  discountedRate,
   formatDiscountBpsPct,
-  formatMemberUsdRate,
   normalizeMemberTiersCatalog,
   unlimitedPlanModel,
 } from '../../src/plans-data.mjs';
@@ -765,25 +763,19 @@ export function renderMemberTiersIncludedHtml(status, escFn = escapeBalanceHtml)
   const models = Array.isArray(status?.models) ? status.models : [];
   const activeBps = Number(status?.discountBps || 0);
   const maxBps = status?.tiers?.[status.tiers.length - 1]?.discountBps || 1200;
-  const displayBps = activeBps > 0 ? activeBps : maxBps;
-  const colLabel = activeBps > 0 ? `Your rate (-${formatDiscountBpsPct(activeBps)})` : `Max (-${formatDiscountBpsPct(maxBps)})`;
+  const colLabel = activeBps > 0 ? `Your discount: -${formatDiscountBpsPct(activeBps)}` : `Up to -${formatDiscountBpsPct(maxBps)} off live PAYG`;
+  const badgeText = activeBps > 0
+    ? `${formatDiscountBpsPct(activeBps)} off live PAYG`
+    : `Up to ${formatDiscountBpsPct(maxBps)} off live PAYG`;
 
-  const chipsHtml = models.map((m) => {
-    const rateText = m.payg
-      ? `${formatMemberUsdRate(discountedRate(m.payg.in, displayBps))} / ${formatMemberUsdRate(discountedRate(m.payg.out, displayBps))}`
-      : `-${formatDiscountBpsPct(displayBps)} off PAYG`;
-    const paygText = m.payg
-      ? `${formatMemberUsdRate(m.payg.in)} / ${formatMemberUsdRate(m.payg.out)}`
-      : 'Live PAYG';
-    return `<div class="member-model-item">
+  const chipsHtml = models.map((m) => `<div class="member-model-item">
       <span class="member-model-name">${escFn(m.name)}</span>
-      <span class="member-model-rate"><strong>${escFn(rateText)}</strong> <span class="member-model-payg">PAYG ${escFn(paygText)}</span></span>
-    </div>`;
-  }).join('');
+      <span class="member-model-rate"><strong>${escFn(badgeText)}</strong></span>
+    </div>`).join('');
 
   return `<div class="pass-included-head">
     <strong>${escFn(models.length)} covered models (${escFn(colLabel)})</strong>
-    <span>USD per 1M in/out · Claude models, <code>-tee</code> routes, and unlisted models stay on standard PAYG</span>
+    <span>Applied automatically to live PAYG · Claude models, <code>-tee</code> routes, and unlisted models stay on standard PAYG</span>
   </div>
   <div class="member-model-grid" data-member-models-grid>${chipsHtml}</div>`;
 }

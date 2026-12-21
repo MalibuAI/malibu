@@ -424,7 +424,8 @@ export const MEMBER_TIERS = Object.freeze([
 ]);
 
 // Canonical 11 covered models (Claude models and -tee routes stay on PAYG).
-// Public PAYG rates match the published rate card in USD per 1M tokens.
+// The payg fields are Dec 2026 published rate-card snapshots used by the /plans/
+// savings estimator; live billing discounts apply directly to live PAYG rates.
 export const MEMBER_COVERED_MODELS = Object.freeze([
   Object.freeze({
     apiId: 'deepseek/deepseek-v4.1-flash-1214',

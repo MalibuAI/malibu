@@ -194,10 +194,12 @@ test('member tier renderers, signed-out preview, legacy notice, and 410 handler 
   assert.equal(/[—–]/.test(progressHtml), false);
 
   const includedHtml = renderMemberTiersIncludedHtml(status);
-  assert.match(includedHtml, /11 covered models \(Your rate \(-8%\)\)/);
+  assert.match(includedHtml, /11 covered models \(Your discount: -8%\)/);
+  assert.match(includedHtml, /8% off live PAYG/);
   assert.match(includedHtml, /Claude models, <code>-tee<\/code> routes/);
   assert.match(includedHtml, /DeepSeek V4\.1 Flash 1214/);
   assert.match(includedHtml, /Grok 4\.7/);
+  assert.equal(/\$0\.099|\$3\.890/.test(includedHtml), false, 'Console covered-model list must not display hardcoded PAYG dollar rates');
   assert.equal(/[—–]/.test(includedHtml), false);
 
   const legacyHtml = renderLegacyPlanNoticeHtml({
@@ -235,8 +237,10 @@ test('member tier renderers, signed-out preview, legacy notice, and 410 handler 
   assert.ok(calc.savedValueUsd > 0);
 });
 
-test('balance.js declares closed and requestedPlanId in mount scope, avoids subscribePlan in member-tier mode, and keeps legacy cancel intact', () => {
+test('balance.js declares esc, lastPlanCatalog, closed, and requestedPlanId in mount scope, avoids subscribePlan in member-tier mode, and keeps legacy cancel intact', () => {
   const balanceJs = readFileSync(join(ROOT, 'console/views/balance.js'), 'utf8');
+  assert.match(balanceJs, /\bfunction esc\(/);
+  assert.match(balanceJs, /\blet lastPlanCatalog = null;/);
   assert.match(balanceJs, /\blet closed = false;/);
   assert.match(balanceJs, /\blet requestedPlanId = /);
   assert.match(balanceJs, /if \(memberStatus\.enabled\)/);
