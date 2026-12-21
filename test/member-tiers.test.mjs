@@ -142,6 +142,24 @@ test('parseMemberTierStatus handles none, active builder shortfall, and max tier
   assert.equal(builder.nextTierShortfallUsd, 24);
   assert.equal(builder.isMax, false);
 
+  // Null discount_bps and null shortfall must be treated as missing (not coerced to 0).
+  const nullFields = parseMemberTierStatus(
+    {
+      member: {
+        tier: 'builder',
+        discount_bps: null,
+        deposits_30d_credits: 20_000_000,
+        next_tier: 'pro',
+        next_tier_shortfall_credits: null,
+      },
+    },
+    LIVE_CATALOG,
+  );
+  assert.equal(nullFields.discountBps, 800);
+  assert.equal(nullFields.discountLabel, '8%');
+  assert.equal(nullFields.nextTierShortfallCredits, 29_000_000);
+  assert.equal(nullFields.nextTierShortfallUsd, 29);
+
   // Missing or unknown next_tier on a non-top tier must NOT mark the account as max.
   const proUnknownNext = parseMemberTierStatus(
     {

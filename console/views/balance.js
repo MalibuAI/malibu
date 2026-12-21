@@ -277,7 +277,13 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         if (disposed) return;
         const memberTiers = normalizeMemberTiersCatalog(catalog);
         if (memberTiers) {
+          const activeAttr = root.contains(document.activeElement)
+            ? (document.activeElement.hasAttribute('data-account')
+              ? 'data-account'
+              : (document.activeElement.hasAttribute('data-prepaid') ? 'data-prepaid' : ''))
+            : '';
           root.innerHTML = renderSignedOutHtml(targetPlan, undefined, { ...signedOutOpts, memberTiers });
+          if (activeAttr) root.querySelector(`[${activeAttr}]`)?.focus?.();
         }
       })
       .catch(() => { /* keep default signed-out preview if catalog fetch fails */ });
@@ -1971,8 +1977,6 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     if (closed) return;
     if (catRes.status === 'fulfilled') {
       lastPlanCatalog = catRes.value;
-    } else {
-      lastPlanCatalog = null;
     }
     if (balRes.status === 'fulfilled') {
       paintBalance(balRes.value);
@@ -2835,8 +2839,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           sayPass(formatted.message, true);
           if (formatted.refreshCatalog) {
             clearRequestedPlan();
-            planInFlight = false;
-            await refreshAll();
+            try {
+              await refreshAll();
+            } finally {
+              if (!closed) setPlanBusy(false);
+            }
             if (closed) return;
             root.querySelector('#add-funds-title')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
             return;

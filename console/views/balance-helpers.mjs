@@ -665,9 +665,13 @@ export function parseMemberTierStatus(planData, catalog = null) {
   const m = planData?.member && typeof planData.member === 'object' ? planData.member : {};
   const tierId = String(m.tier || '').trim().toLowerCase();
   const tierObj = tierId ? normalized.tiers.find((t) => t.id === tierId) || null : null;
+  const rawDiscountBps = m.discount_bps;
+  const parsedDiscountBps = (rawDiscountBps === null || rawDiscountBps === undefined || rawDiscountBps === '')
+    ? NaN
+    : Number(rawDiscountBps);
   const discountBps = Math.max(
     0,
-    Number.isFinite(Number(m.discount_bps)) ? Math.round(Number(m.discount_bps)) : (tierObj?.discountBps || 0),
+    Number.isFinite(parsedDiscountBps) ? Math.round(parsedDiscountBps) : (tierObj?.discountBps || 0),
   );
   const activeUntilUtc = String(m.active_until_utc || '').trim();
   let activeUntilDate = '';
@@ -684,7 +688,10 @@ export function parseMemberTierStatus(planData, catalog = null) {
     ? null
     : (nextTierIdRaw ? normalized.tiers.find((t) => t.id === nextTierIdRaw) || null : null);
   const nextTierId = nextTierObj ? nextTierObj.id : '';
-  const rawShortfall = Number(m.next_tier_shortfall_credits);
+  const rawShortfallInput = m.next_tier_shortfall_credits;
+  const rawShortfall = (rawShortfallInput === null || rawShortfallInput === undefined || rawShortfallInput === '')
+    ? NaN
+    : Number(rawShortfallInput);
   const nextTierShortfallCredits = nextTierObj
     ? (Number.isFinite(rawShortfall) && rawShortfall >= 0
       ? rawShortfall
