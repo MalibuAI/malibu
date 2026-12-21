@@ -70,7 +70,7 @@
             "name": "Is the Unlimited Plan really unlimited?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. There are no 5-hour windows, no weekly lockouts, no monthly token cap, and you are never billed extra. Your 2 concurrent streams per seat are yours at any hour, all month. Past a daily fair-use allowance, requests keep running in a slower lane instead of stopping. What sets how much runs at once is your streams: 2 requests in parallel per seat."
+              "text": "Yes. There are no 5-hour windows, no weekly lockouts, no monthly token cap, and you are never billed extra. Your 2 concurrent streams per seat are yours at any hour, all month. Past a daily fair-use allowance, requests stay live in a lower-priority slower lane instead of cutting you off. What sets how much runs at once is your streams: 2 requests in parallel per seat."
             }
           },
           {
@@ -162,7 +162,7 @@
       </h1>
 
       <p class="unl-lede">
-        Flat-rate coding-agent access to <strong><span data-model-name>DeepSeek V4.1 Flash 1214</span></strong> across <strong>2 concurrent streams</strong> with no monthly token cap, no 5-hour or weekly lockouts and a tri-protocol OpenAI + Anthropic + Responses API<span data-feature="hostedSearchEnabled" hidden>, plus 50/day free web search</span>.
+        Direct API access to <strong><span data-model-name>DeepSeek V4.1 Flash 1214</span></strong> across <strong>2 concurrent streams</strong> with no app lock-in, no monthly token cap, and no 5-hour or weekly lockouts. Tri-protocol OpenAI + Anthropic + Responses API<span data-feature="hostedSearchEnabled" hidden>, plus 50/day free web search</span>.
       </p>
 
       <div class="unl-cta-row">
@@ -242,11 +242,11 @@
           </div>
           <div class="unl-spec-row">
             <dt>02 · concurrency</dt>
-            <dd><strong>2 concurrent agent streams</strong> included per $29 seat. No monthly token cap and never an overage bill.</dd>
+            <dd><strong>2 concurrent agent streams</strong> included per $29 seat. No monthly token cap, no 5-hour or weekly walls, and never an overage bill. Heavy days shift to a lower-priority slower lane instead of cutting you off.</dd>
           </div>
           <div class="unl-spec-row">
             <dt>03 · protocols</dt>
-            <dd>Tri-protocol (<code>/v1/chat/completions</code>, <code>/v1/messages</code>, <code>/v1/responses</code>)<span data-feature="wildcardAliasingEnabled" hidden> + opt-in wildcard model aliasing</span>.<span data-feature="imageInputEnabled"> Image input: PNG, JPEG, WebP and GIF.</span></dd>
+            <dd>Direct tri-protocol API (<code>/v1/chat/completions</code>, <code>/v1/messages</code>, <code>/v1/responses</code>) with no app lock-in<span data-feature="wildcardAliasingEnabled" hidden> + opt-in wildcard model aliasing</span>.<span data-feature="imageInputEnabled"> Image input: PNG, JPEG, WebP and GIF.</span></dd>
           </div>
           <div data-feature="hostedSearchEnabled" class="unl-spec-row" hidden>
             <dt>04 · built-in tools</dt>
@@ -254,7 +254,7 @@
           </div>
           <div class="unl-spec-row">
             <dt>05 · catalog &amp; privacy</dt>
-            <dd>Not part of the $29: the rest of the catalog, including uncensored models and hardware-attested <code>-tee</code> routes, works on the same API key and is billed pay-as-you-go.</dd>
+            <dd>Not part of the $29: the rest of the catalog, including instant uncensored models (no application) and hardware-attested <code>-tee</code> routes, works on the same API key and is billed pay-as-you-go.</dd>
           </div>
         </dl>
       </section>
@@ -545,10 +545,10 @@
           <ul class="unl-feature-list">
             <li><strong>2 concurrent agent streams</strong>, no monthly token cap</li>
             <li><span data-model-name>DeepSeek V4.1 Flash 1214</span>: no monthly token cap, no overage bill</li>
-            <li>Tri-protocol API<span data-feature="wildcardAliasingEnabled" hidden> + opt-in wildcard model aliasing</span></li>
+            <li>Direct tri-protocol API with no app lock-in<span data-feature="wildcardAliasingEnabled" hidden> + opt-in wildcard model aliasing</span></li>
             <li data-feature="hostedSearchEnabled" hidden>50/day free web search + BYOK Exa/Firecrawl/Context7</li>
             <li><span data-feature="accountMcpEnabled" hidden>Account MCP (<code>/mcp/account</code>) + </span><code>-tee</code> routes on the same key (pay-as-you-go)</li>
-            <li>Same-key PAYG access to the full catalog of frontier &amp; uncensored models</li>
+            <li>Same-key PAYG access to frontier and uncensored models (no application)</li>
           </ul>
           <details class="unl-promo-disclosure" data-unl-promo-wrap>
             <summary>Have a promo code?</summary>
@@ -608,7 +608,7 @@
         </details>
         <details name="unl-faq">
           <summary>Is the Unlimited Plan really unlimited?</summary>
-          <p>Yes. There are no 5-hour windows, no weekly lockouts, no monthly token cap, and you are never billed extra. Your 2 concurrent streams per seat are yours at any hour, all month. Past a daily fair-use allowance, requests keep running in a slower lane instead of stopping. What sets how much runs at once is your streams: 2 requests in parallel per seat.</p>
+          <p>Yes. There are no 5-hour windows, no weekly lockouts, no monthly token cap, and you are never billed extra. Your 2 concurrent streams per seat are yours at any hour, all month. Past a daily fair-use allowance, requests stay live in a lower-priority slower lane instead of cutting you off. What sets how much runs at once is your streams: 2 requests in parallel per seat.</p>
         </details>
         <details name="unl-faq">
           <summary>How do 2 concurrent streams work when running subagents?</summary>
