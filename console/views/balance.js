@@ -50,7 +50,7 @@ import {
 import {
   alertBody, alertView, describeAlertResult, featureUnavailable, keysView, parseTopupParam,
 } from '../budget-alerts.mjs';
-import { DEFAULT_MEMBER_TIERS_CATALOG, UNLIMITED_MODEL_CHOICES, UNLIMITED_PLAN, WHOLESALE_TIERS, normalizeMemberTiersCatalog } from '../../src/plans-data.mjs';
+import { DEFAULT_MEMBER_TIERS_CATALOG, UNLIMITED_MODEL_CHOICES, UNLIMITED_PLAN, WHOLESALE_TIERS, normalizeMemberTiersCatalog, resolveMemberCatalog } from '../../src/plans-data.mjs';
 import { renderQRSvg } from '../../src/qr-svg.mjs';
 import {
   readWalletAuthSession,
@@ -983,15 +983,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
   let lastSummary = null;
   let lastPlan = null;
   let lastPlanCatalog = null;
-  // Member-tier catalog: the live one when it carries member tiers, else the
-  // built-in default while /v1/plans/me reports member status (catalog 404,
-  // fetch failure, or an empty or malformed body), else whatever we have.
-  const memberCatalogFor = (planData) => {
-    if (normalizeMemberTiersCatalog(lastPlanCatalog)) return lastPlanCatalog;
-    const hasMember = Boolean(planData && typeof planData === 'object'
-      && planData.member && typeof planData.member === 'object');
-    return hasMember ? DEFAULT_MEMBER_TIERS_CATALOG : lastPlanCatalog;
-  };
+  const memberCatalogFor = (planData) => resolveMemberCatalog(lastPlanCatalog, planData);
   let lastUsage = null;
   let activeAddressIntent = null;
   let baseIntentLoading = false;

@@ -425,7 +425,7 @@ test('balance.js declares el (data-attr helper), esc, lastPlanCatalog, closed, s
   assert.match(balanceJs, /cancelBtn\.hidden = !\(isActive && autoRenew\)/);
   assert.match(balanceJs, /if \(tierObj && tierObj\.id !== 'unlimited' && isMemberTiersEnabled\(memberCatalogFor\(lastPlan\)\)\)/);
   // A failed catalog fetch falls back to the built-in member catalog only while /v1/plans/me reports member status.
-  assert.match(balanceJs, /if \(normalizeMemberTiersCatalog\(lastPlanCatalog\)\) return lastPlanCatalog;[\s\S]{0,200}planData\.member[\s\S]{0,120}return hasMember \? DEFAULT_MEMBER_TIERS_CATALOG : lastPlanCatalog;/);
+  assert.match(balanceJs, /const memberCatalogFor = \(planData\) => resolveMemberCatalog\(lastPlanCatalog, planData\);/);
   // Signed out, legacy plans come back only when the catalog lists them.
   assert.match(balanceJs, /if \(!memberTiers && !Array\.isArray\(catalog\.plans\)\) return;/);
   assert.doesNotMatch(balanceJs, /parseMemberTierStatus\([^,]+, lastPlanCatalog\)/);
@@ -455,19 +455,19 @@ test('signed-out Console billing paints built-in member tiers first, never the r
 });
 
 test('member catalog fallback keeps member tiers on a 404, empty or malformed catalog while /me reports member status', async () => {
-  const { DEFAULT_MEMBER_TIERS_CATALOG, normalizeMemberTiersCatalog } = await import('../src/plans-data.mjs');
-  // Mirrors memberCatalogFor in console/views/balance.js.
-  const memberCatalogFor = (lastPlanCatalog, planData) => {
-    if (normalizeMemberTiersCatalog(lastPlanCatalog)) return lastPlanCatalog;
-    const hasMember = Boolean(planData && typeof planData === 'object' && planData.member && typeof planData.member === 'object');
-    return hasMember ? DEFAULT_MEMBER_TIERS_CATALOG : lastPlanCatalog;
-  };
+  const { DEFAULT_MEMBER_TIERS_CATALOG, normalizeMemberTiersCatalog, resolveMemberCatalog } = await import('../src/plans-data.mjs');
   const me = { member: { tier: '', discount_bps: 0 } };
-  for (const broken of [null, { unavailable: true }, {}, { plans: 'oops' }]) {
-    assert.ok(normalizeMemberTiersCatalog(memberCatalogFor(broken, me)), `member tiers kept for ${JSON.stringify(broken)}`);
+  for (const broken of [null, { unavailable: true }, {}, { plans: 'oops' }, { member_tiers: [] }]) {
+    assert.equal(resolveMemberCatalog(broken, me), DEFAULT_MEMBER_TIERS_CATALOG, `member tiers kept for ${JSON.stringify(broken)}`);
   }
-  // Member tiers off: /me has no member field, so the legacy catalog is used as-is.
+  // A live catalog with member tiers is used as-is.
+  assert.equal(resolveMemberCatalog(DEFAULT_MEMBER_TIERS_CATALOG, {}), DEFAULT_MEMBER_TIERS_CATALOG);
+  // A catalog that lists legacy plans without member_tiers means member tiers
+  // are off: legacy mode, even if /me still carries a member object.
   const legacy = { plans: [{ tier: 'builder' }] };
-  assert.equal(memberCatalogFor(legacy, {}), legacy);
-  assert.equal(normalizeMemberTiersCatalog(memberCatalogFor(legacy, {})), null);
+  assert.equal(resolveMemberCatalog(legacy, me), legacy);
+  assert.equal(resolveMemberCatalog(legacy, {}), legacy);
+  assert.equal(normalizeMemberTiersCatalog(resolveMemberCatalog(legacy, me)), null);
+  // Broken catalog and no member status: nothing to fall back to.
+  assert.equal(resolveMemberCatalog({ unavailable: true }, {}).unavailable, true);
 });

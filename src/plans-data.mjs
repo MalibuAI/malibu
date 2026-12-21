@@ -626,6 +626,22 @@ export const DEFAULT_MEMBER_TIERS_CATALOG = Object.freeze({
 });
 
 /**
+ * Picks the catalog the Console uses for member-tier mode.
+ * - A live catalog with valid member_tiers wins.
+ * - A live catalog that lists legacy plans without member_tiers means member
+ *   tiers are off: it is returned as-is (legacy mode), whatever /me says.
+ * - Otherwise (catalog 404, fetch failure, empty or malformed body) the
+ *   built-in default is used while /v1/plans/me reports member status.
+ */
+export function resolveMemberCatalog(lastPlanCatalog, planData) {
+  if (normalizeMemberTiersCatalog(lastPlanCatalog)) return lastPlanCatalog;
+  if (lastPlanCatalog && Array.isArray(lastPlanCatalog.plans)) return lastPlanCatalog;
+  const hasMember = Boolean(planData && typeof planData === 'object'
+    && planData.member && typeof planData.member === 'object');
+  return hasMember ? DEFAULT_MEMBER_TIERS_CATALOG : lastPlanCatalog;
+}
+
+/**
  * Normalizes catalog.member_tiers from GET /v1/plans/catalog.
  * Returns null while member_tiers is disabled or malformed.
  */
