@@ -1283,9 +1283,12 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         const isCurrent = Boolean(memberStatus.tierObj && tier.id === memberStatus.tierObj.id);
         const reached = currentRank >= 0 && idx <= currentRank;
         const requested = !isCurrent && requestedPlanId === tier.id;
-        const depositUsd = computeMemberTierDepositUsd(tier, memberStatus.deposits30dCredits, {
+        const rawDepositUsd = computeMemberTierDepositUsd(tier, memberStatus.deposits30dCredits, {
           minReachedTopupUsd: stripeMeta?.enabled ? stripeMeta.minTopupUsd : STRIPE_DEFAULT_MIN_TOPUP_USD,
         });
+        const depositUsd = Number.isFinite(Number(rawDepositUsd)) && Number(rawDepositUsd) > 0
+          ? Number(rawDepositUsd)
+          : STRIPE_DEFAULT_MIN_TOPUP_USD;
         const needsMore = tier.minDepositCredits > memberStatus.deposits30dCredits;
         const badgeLabel = isCurrent
           ? 'Active'
@@ -1309,7 +1312,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
             <div class="pass-tier-tokens">${esc(tier.discountLabel)} off live PAYG on ${esc(memberStatus.models.length)} models</div>
             <div class="pass-tier-rate">${esc(subText)}</div>
             <div class="pass-tier-desc">$${esc(tier.priceUsd)} kept forever as universal credits</div>
-            <button type="button" class="btn ${reached ? 'ghost' : ''} sm" data-member-deposit-usd="${depositUsd.toFixed(2)}" data-member-deposit-tier="${esc(tier.id)}">${esc(ctaLabel)}</button>
+            <button type="button" class="btn ${reached ? 'ghost' : ''} sm" data-member-deposit-usd="${esc(depositUsd.toFixed(2))}" data-member-deposit-tier="${esc(tier.id)}">${esc(ctaLabel)}</button>
           </div>`;
       }).join('');
 

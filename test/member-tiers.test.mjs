@@ -293,6 +293,25 @@ test('member tier renderers, signed-out preview, legacy notice, and 410 handler 
   assert.equal(hostileOut.includes('<svg onload'), false);
   assert.ok(hostileOut.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
 
+  // Unsorted caller-supplied tiers and missing badge/shortName are normalized and sorted.
+  const unsortedOut = renderSignedOutHtml('', undefined, {
+    memberTiers: {
+      windowDays: 30,
+      tiers: [
+        { id: 'max', minDepositCredits: 149_000_000, priceUsd: 149, discountBps: 1200 },
+        { id: 'starter', minDepositCredits: 9_000_000, priceUsd: 9, discountBps: 500 },
+      ],
+      models: norm.models,
+    },
+  });
+  assert.match(unsortedOut, /unlock 5% to 12% off 11 covered models/);
+  assert.match(unsortedOut, /<span class="badge ">5% off<\/span>/);
+  assert.match(unsortedOut, /<strong>Starter Plan<\/strong>/);
+  assert.equal(unsortedOut.includes('undefined'), false);
+
+  // Non-numeric tier deposit inputs fall back safely to minReachedTopupUsd instead of NaN.
+  assert.equal(computeMemberTierDepositUsd({ minDepositCredits: 'bad', priceUsd: NaN }, 'bad', { minReachedTopupUsd: 10 }), 10);
+
   const hostileProgress = renderMemberTiersProgressHtml({
     ...status,
     progressPct: '100%;background:url(x)',

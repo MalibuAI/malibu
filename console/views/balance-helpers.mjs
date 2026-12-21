@@ -565,12 +565,38 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
     const rawMemberTiers = Array.isArray(memberCatalog.tiers) && memberCatalog.tiers.length
       ? memberCatalog.tiers
       : MEMBER_TIERS;
-    const normalizedMemberTiers = rawMemberTiers.map((t) => ({
-      ...t,
-      discountLabel: typeof t.discountLabel === 'string' && t.discountLabel
-        ? t.discountLabel
-        : formatDiscountBpsPct(t.discountBps),
-    }));
+    const normalizedMemberTiers = rawMemberTiers
+      .map((t) => {
+        const bpsRaw = t?.discountBps;
+        const bpsNum = (bpsRaw === null || bpsRaw === undefined || bpsRaw === '') ? NaN : Number(bpsRaw);
+        const safeBps = Number.isFinite(bpsNum) && bpsNum >= 0 ? Math.round(bpsNum) : 0;
+        const discountLabel = typeof t?.discountLabel === 'string' && t.discountLabel
+          ? t.discountLabel
+          : formatDiscountBpsPct(safeBps);
+        const minCreditsNum = Number(t?.minDepositCredits);
+        const priceNum = Number(t?.priceUsd);
+        const safePriceUsd = Number.isFinite(priceNum) && priceNum >= 0
+          ? priceNum
+          : (Number.isFinite(minCreditsNum) && minCreditsNum >= 0 ? Math.round(minCreditsNum / 1_000_000) : 0);
+        const safeMinCredits = Number.isFinite(minCreditsNum) && minCreditsNum >= 0
+          ? minCreditsNum
+          : safePriceUsd * 1_000_000;
+        const fallbackName = t?.id ? `${String(t.id).charAt(0).toUpperCase()}${String(t.id).slice(1)} Plan` : 'Member Plan';
+        const safeName = typeof t?.name === 'string' && t.name.trim() ? t.name : fallbackName;
+        const safeShortName = typeof t?.shortName === 'string' && t.shortName.trim() ? t.shortName : safeName;
+        const safeBadge = typeof t?.badge === 'string' && t.badge.trim() ? t.badge : `${discountLabel} off`;
+        return {
+          ...t,
+          name: safeName,
+          shortName: safeShortName,
+          badge: safeBadge,
+          priceUsd: safePriceUsd,
+          minDepositCredits: safeMinCredits,
+          discountBps: safeBps,
+          discountLabel,
+        };
+      })
+      .sort((a, b) => (a.minDepositCredits - b.minDepositCredits) || (a.discountBps - b.discountBps));
     const memberStatus = {
       enabled: true,
       windowDays: memberCatalog.windowDays || MEMBER_TIER_WINDOW_DAYS,
@@ -586,8 +612,9 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
     const heading = mTier
       ? `Sign in to deposit for ${escapeBalanceHtml(mTier.name)} (${escapeBalanceHtml(mTier.discountLabel)} off)`
       : 'Sign in to add funds (Card, Base USDC, Tron USDT) or manage plans';
-    const minDiscountLabel = memberStatus.tiers[0]?.discountLabel || '5%';
-    const maxDiscountLabel = memberStatus.tiers[memberStatus.tiers.length - 1]?.discountLabel || '12%';
+    const sortedByBps = [...memberStatus.tiers].sort((a, b) => a.discountBps - b.discountBps);
+    const minDiscountLabel = sortedByBps[0]?.discountLabel || '5%';
+    const maxDiscountLabel = sortedByBps[sortedByBps.length - 1]?.discountLabel || '12%';
     const copy = mTier
       ? `Sign in with GitHub or your crypto wallet to deposit $${escapeBalanceHtml(mTier.priceUsd)} by Card ($${STRIPE_DEFAULT_MIN_TOPUP_USD} min), Base USDC, or Tron USDT. Paid deposits over ${escapeBalanceHtml(memberStatus.windowDays)} days unlock ${escapeBalanceHtml(mTier.name)} automatically, and 100% stays spendable as non-expiring universal credits.`
       : `Sign in with GitHub or your crypto wallet to fund with Card (Stripe), Base USDC, or Tron USDT. Deposits over ${escapeBalanceHtml(memberStatus.windowDays)} days unlock ${escapeBalanceHtml(minDiscountLabel)} to ${escapeBalanceHtml(maxDiscountLabel)} off ${escapeBalanceHtml(memberStatus.models.length)} covered models automatically.`;
@@ -731,15 +758,23 @@ export function parseMemberTierStatus(planData, catalog = null) {
 }
 
 export function computeMemberTierDepositUsd(tierObj, deposits30dCredits = 0, { minReachedTopupUsd = STRIPE_DEFAULT_MIN_TOPUP_USD } = {}) {
-  const minCredits = Number(tierObj?.minDepositCredits ?? (Number(tierObj?.priceUsd || 0) * 1_000_000));
-  const cur = Math.max(0, Number(deposits30dCredits || 0));
+  const minTopupNum = Number(minReachedTopupUsd);
+  const minTopup = Number.isFinite(minTopupNum) && minTopupNum > 0
+    ? minTopupNum
+    : STRIPE_DEFAULT_MIN_TOPUP_USD;
+  const rawMinCredits = tierObj?.minDepositCredits;
+  const rawPrice = tierObj?.priceUsd;
+  const minCredits = Number.isFinite(Number(rawMinCredits)) && Number(rawMinCredits) > 0
+    ? Number(rawMinCredits)
+    : (Number.isFinite(Number(rawPrice)) && Number(rawPrice) > 0 ? Number(rawPrice) * 1_000_000 : NaN);
+  const curNum = Number(deposits30dCredits);
+  const cur = Number.isFinite(curNum) && curNum > 0 ? curNum : 0;
+  if (!Number.isFinite(minCredits)) return Math.round(minTopup * 100) / 100;
   const diff = minCredits - cur;
   if (diff > 0) return Math.max(0.01, Math.ceil((diff / 1_000_000) * 100) / 100);
-  const full = Number(tierObj?.priceUsd || minCredits / 1_000_000);
-  const minTopup = Number.isFinite(Number(minReachedTopupUsd)) && Number(minReachedTopupUsd) > 0
-    ? Number(minReachedTopupUsd)
-    : STRIPE_DEFAULT_MIN_TOPUP_USD;
-  const suggested = Number.isFinite(full) && full > 0 ? Math.min(full, minTopup) : minTopup;
+  const full = Number(rawPrice);
+  const safeFull = Number.isFinite(full) && full > 0 ? full : minCredits / 1_000_000;
+  const suggested = Number.isFinite(safeFull) && safeFull > 0 ? Math.min(safeFull, minTopup) : minTopup;
   return Math.round(suggested * 100) / 100;
 }
 
