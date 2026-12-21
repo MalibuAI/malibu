@@ -123,7 +123,11 @@ export function resolvePriceComparison(slug, price, canonicalize = null) {
   let planBaseline = null;
   let planDiscountPct = 0;
 
-  const memberModel = lookupByKeys(MEMBER_MODEL_BY_KEY, raw, canonical, bare);
+  // With member tiers live, the price lists show the live top member tier
+  // price (src/member-display-prices.mjs), so neither the hardcoded member
+  // offer nor the legacy plan rates are added on top.
+  const memberTiersLive = Boolean(price?.memberTiersLive);
+  const memberModel = memberTiersLive ? null : lookupByKeys(MEMBER_MODEL_BY_KEY, raw, canonical, bare);
   const hasLivePrice = Number.isFinite(curIn) && curIn > 0 && Number.isFinite(curOut) && curOut > 0;
   if (memberModel && hasLivePrice) {
     const baseIn = curIn;
@@ -140,7 +144,7 @@ export function resolvePriceComparison(slug, price, canonicalize = null) {
       planBaseline = 'Malibu PAYG';
       planDiscountPct = Math.round(MAX_MEMBER_DISCOUNT_BPS / 100);
     }
-  } else if (planModel?.t2) {
+  } else if (planModel?.t2 && !memberTiersLive) {
     planBestPrompt = formatBenchmarkUsd(planModel.t2.in);
     planBestCompletion = formatBenchmarkUsd(planModel.t2.out);
     planTier = 'Builder Plan';
@@ -158,7 +162,7 @@ export function resolvePriceComparison(slug, price, canonicalize = null) {
     officialCompletion,
     benchmarkLabel,
     discountPct,
-    planBest: Boolean((memberModel && hasLivePrice) || planModel?.t2),
+    planBest: Boolean((memberModel && hasLivePrice) || (planModel?.t2 && !memberTiersLive)),
     planBestPrompt,
     planBestCompletion,
     planTier,

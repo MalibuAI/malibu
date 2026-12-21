@@ -1,29 +1,32 @@
 // Display prices at the top member tier.
 //
-// Public price surfaces (the /models/ table and cards, the homepage rows, the
-// cost estimator and the model pages) show each member model at the price a
-// member on the highest tier pays. Everything comes from the live public
-// catalog, GET /v1/plans/catalog -> member_tiers:
+// Public model price lists (the /models/ table, cards and estimator, the
+// homepage rows and the model pages) show each member model at the price a
+// member on the highest tier pays, marked with a small "*" and explained by
+// one muted note. The member list and the tier discounts come from the live
+// public catalog, GET /v1/plans/catalog -> member_tiers, parsed by
+// normalizeMemberTiersCatalog (src/plans-data.mjs), so adding a model to the
+// member list, removing one, or changing a discount changes the prices the
+// pages refresh in the browser with no code change. Text built at deploy time
+// (prerendered HTML) follows on the next build. While member_tiers is missing
+// (tiers off) or the catalog can't be read, prices stay at pay-as-you-go.
 //
-//   { window_days, tiers: [{ tier, min_deposit_credits, discount_bps }], models: [...] }
-//
-// so adding a model to, or removing it from, the member list, or changing a
-// tier's discount, changes the displayed prices with no site release. While
-// member_tiers is missing (tiers switched off) or the catalog can't be read,
-// prices stay at pay-as-you-go.
-//
-// Only display surfaces use this. Billing views in the Console (activity,
-// dashboard, earnings) keep reading the plain card through loadRateCard.
+// The display card reuses the rate-card field names for member prices, so it
+// is for display only: billing views, machine-readable outputs (JSON-LD,
+// pricing index, .md and llms text) and the committed snapshot keep the plain
+// card or read price.payg.
 
 import { canonicalCatalogId } from './models-data.mjs';
+import { normalizeMemberTiersCatalog } from './plans-data.mjs';
 import { isFallbackRateCard, loadRateCard, markFallbackRateCard } from './rate-card-source.mjs';
 
-export const PLANS_CATALOG_PATH = '/v1/plans/catalog';
+// Same-origin path the site already forwards to the API (vercel.json and the
+// Vite dev proxy, "/api/mp/:path*"); scripts pass the full API URL.
+export const PLANS_CATALOG_BROWSER_URL = '/api/mp/v1/plans/catalog';
+export const PLANS_CATALOG_API_PATH = '/v1/plans/catalog';
 
-// Mirrors the coordinator's MaxMemberDiscountBps bound: a discount must leave
-// something to pay.
-const MAX_DISCOUNT_BPS = 9999;
 const CREDITS_PER_USD = 1_000_000;
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 const RATE_FIELDS = [
   'prompt_rate_per_mtok',
@@ -35,41 +38,34 @@ function cleanModelKey(value) {
   return typeof value === 'string' ? value.trim().toLowerCase() : '';
 }
 
-// topMemberTier returns the tier with the largest valid discount, or null.
-export function topMemberTier(memberTiers) {
-  const tiers = Array.isArray(memberTiers?.tiers) ? memberTiers.tiers : [];
-  let best = null;
-  for (const t of tiers) {
-    const bps = typeof t?.discount_bps === 'number' ? t.discount_bps : NaN;
-    const tier = typeof t?.tier === 'string' ? t.tier.trim() : '';
-    if (!tier || !Number.isInteger(bps) || bps < 1 || bps > MAX_DISCOUNT_BPS) continue;
-    if (!best || bps > best.discountBps) {
-      const minCredits = Number(t?.min_deposit_credits);
-      best = {
-        tier,
-        discountBps: bps,
-        minDepositUsd: Number.isFinite(minCredits) && minCredits > 0 ? minCredits / CREDITS_PER_USD : null,
-        windowDays: Number.isInteger(memberTiers?.window_days) && memberTiers.window_days > 0 ? memberTiers.window_days : null,
-      };
-    }
+// memberDisplayPolicy returns { tier, discountBps, minDepositUsd, windowDays,
+// keys } for the tier with the largest discount, or null while member tiers
+// are off or malformed.
+export function memberDisplayPolicy(plansCatalog) {
+  const live = normalizeMemberTiersCatalog(plansCatalog);
+  if (!live) return null;
+  let top = null;
+  for (const t of live.tiers) {
+    if (!(t.discountBps > 0)) continue;
+    if (!top || t.discountBps > top.discountBps) top = t;
   }
-  return best;
-}
-
-// memberModelKeys returns the set of lowercased and canonical ids of the
-// member models, so rate-card keys match the way the coordinator matches them
-// (raw key or normalized key).
-export function memberModelKeys(memberTiers) {
+  if (!top) return null;
   const keys = new Set();
-  const models = Array.isArray(memberTiers?.models) ? memberTiers.models : [];
-  for (const m of models) {
-    const raw = cleanModelKey(m);
-    if (!raw) continue;
+  for (const m of live.models) {
+    const raw = cleanModelKey(m.apiId);
+    if (!raw || UNSAFE_KEYS.has(raw)) continue;
     keys.add(raw);
     const canon = canonicalCatalogId(raw);
     if (canon) keys.add(canon);
   }
-  return keys;
+  if (!keys.size) return null;
+  return {
+    tier: top.id,
+    discountBps: top.discountBps,
+    minDepositUsd: top.minDepositCredits / CREDITS_PER_USD,
+    windowDays: live.windowDays,
+    keys,
+  };
 }
 
 function isMemberKey(rowKey, keys) {
@@ -91,64 +87,66 @@ export function discountCredits(rate, discountBps) {
 
 // applyTopTierDisplayPrices returns a copy of rateCard with every member
 // model's rates at the top tier's discount. Each discounted row keeps its
-// pay-as-you-go rates under payg_* and carries member_discount_bps; the card
-// carries member_display { tier, discount_bps, min_deposit_usd, window_days }.
-// With no member tiers, or no member model on the card, rateCard is returned
-// unchanged.
+// pay-as-you-go rates under payg_* and carries member_discount_bps. The card
+// carries member_tiers_live whenever member tiers are on, and member_display
+// { tier, discount_bps, min_deposit_usd, window_days } when at least one row
+// is discounted. With member tiers off, rateCard is returned unchanged.
 export function applyTopTierDisplayPrices(rateCard, plansCatalog) {
   const rows = rateCard?.rows;
   if (!rows || typeof rows !== 'object') return rateCard;
-  const memberTiers = plansCatalog?.member_tiers;
-  const top = topMemberTier(memberTiers);
-  if (!top) return rateCard;
-  const keys = memberModelKeys(memberTiers);
-  if (!keys.size) return rateCard;
+  const policy = memberDisplayPolicy(plansCatalog);
+  if (!policy) return rateCard;
 
   let changed = 0;
   const outRows = {};
   for (const [key, row] of Object.entries(rows)) {
-    if (!row || typeof row !== 'object' || !isMemberKey(key, keys)) {
+    if (UNSAFE_KEYS.has(key)) continue;
+    if (!row || typeof row !== 'object' || !isMemberKey(key, policy.keys)) {
       outRows[key] = row;
       continue;
     }
-    const next = { ...row, member_discount_bps: top.discountBps };
     const prompt = Number(row.prompt_rate_per_mtok);
+    const completion = Number(row.completion_rate_per_mtok);
+    // The coordinator skips the discount when either leg is free or unset.
+    if (!(prompt > 0) || !(completion > 0)) {
+      outRows[key] = row;
+      continue;
+    }
+    const next = { ...row, member_discount_bps: policy.discountBps };
     for (const field of RATE_FIELDS) {
       if (row[field] == null) continue;
       let base = Number(row[field]);
       if (!Number.isFinite(base)) continue;
       // The coordinator never bills a cache hit above the prompt rate.
-      if (field === 'prompt_cache_hit_rate_per_mtok' && Number.isFinite(prompt)) base = Math.min(base, prompt);
+      if (field === 'prompt_cache_hit_rate_per_mtok') base = Math.min(base, prompt);
       next[`payg_${field}`] = row[field];
-      next[field] = discountCredits(base, top.discountBps);
+      next[field] = discountCredits(base, policy.discountBps);
     }
     // A precomputed discount vs official prices no longer holds.
     delete next.discount_pct;
     outRows[key] = next;
     changed += 1;
   }
-  if (!changed) return rateCard;
-  return {
-    ...rateCard,
-    rows: outRows,
-    member_display: {
-      tier: top.tier,
-      discount_bps: top.discountBps,
-      min_deposit_usd: top.minDepositUsd,
-      window_days: top.windowDays,
-    },
-  };
+  const out = { ...rateCard, rows: outRows, member_tiers_live: true };
+  if (changed) {
+    out.member_display = {
+      tier: policy.tier,
+      discount_bps: policy.discountBps,
+      min_deposit_usd: policy.minDepositUsd,
+      window_days: policy.windowDays,
+    };
+  }
+  return out;
 }
 
 // loadDisplayRateCard reads the rate card (merged view first, as
-// loadRateCard) and the public plans catalog, and returns the card with
-// member models at the top tier's price. A plans catalog that can't be read
-// leaves pay-as-you-go prices and marks the card as a fallback, so callers
-// that cache it try again on the next poll.
-export async function loadDisplayRateCard(getJson, base = '') {
+// loadRateCard) and the public plans catalog, and returns the display card.
+// A plans catalog that can't be read leaves pay-as-you-go prices and marks
+// the card as a fallback, so callers that cache it try again on the next poll.
+export async function loadDisplayRateCard(getJson, base = '', plansCatalogUrl = PLANS_CATALOG_BROWSER_URL) {
   const [cardRes, plansRes] = await Promise.allSettled([
     loadRateCard(getJson, base),
-    getJson(`${base}${PLANS_CATALOG_PATH}`),
+    getJson(plansCatalogUrl),
   ]);
   if (cardRes.status === 'rejected') throw cardRes.reason;
   const card = cardRes.value;
@@ -168,17 +166,14 @@ function usdLabel(usd) {
   return Number.isInteger(usd) ? `$${usd}` : `$${usd.toFixed(2)}`;
 }
 
-function titleCase(s) {
-  return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
-}
-
 // memberDisplayNoteText is the one-line note under a price list, or '' when
 // no member price is shown.
 export function memberDisplayNoteText(rateCard) {
   const md = rateCard?.member_display;
   const bps = Number(md?.discount_bps);
   if (!md || !Number.isInteger(bps) || bps < 1) return '';
-  const tier = titleCase(String(md.tier || '').trim()) || 'Top tier';
+  const raw = String(md.tier || '').trim();
+  const tier = raw ? `${raw.charAt(0).toUpperCase()}${raw.slice(1)}` : 'Top tier';
   const deposit = Number.isFinite(md.min_deposit_usd) && md.min_deposit_usd > 0
     ? ` with ${usdLabel(md.min_deposit_usd)}+ deposited in the last ${md.window_days || 30} days`
     : '';

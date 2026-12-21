@@ -532,13 +532,13 @@ function renderDetail(root, item, allItems) {
                   </div>
                 </td>
                 <td class="pricing-cell-num">${escapeHtml(r.price?.prompt || '—')}</td>
-                <td class="pricing-cell-num"><span class="pricing-price-out">${escapeHtml(r.price?.completion || '—')}</span></td>
+                <td class="pricing-cell-num"><span class="pricing-member-priced"><span class="pricing-price-out">${escapeHtml(r.price?.completion || '—')}</span>${memberPriceMarkHtml(r.price)}</span></td>
                 <td class="pricing-cell-meta">${escapeHtml(rPool)}</td>
                 <td class="pricing-cell-action"><a class="pricing-row-chevron" href="${escapeHtml(rHref)}" aria-label="View ${escapeHtml(r.name)}">›</a></td>
               </tr>`;
             }).join('')}
           </tbody>
-        </table>
+        </table>${(() => { const mp = related.find((r) => r.price?.memberDiscountBps)?.price; return mp ? `<p class="pricing-member-note">${escapeHtml(memberPriceNoteText(mp, { withPayg: false }))}</p>` : ''; })()}
       </div>
     </section>` : ''}
   `;

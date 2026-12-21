@@ -19,6 +19,7 @@ import {
   macFitLabel,
   memberPriceMarkHtml,
   memberPriceNoteText,
+  paygPrice,
   mediaPriceText,
   mediaSnippets,
   modelFamilyBadge,
@@ -39,6 +40,7 @@ import {
   normalizeReasoningEfforts,
 } from '../console/catalog-helpers.mjs';
 import { loadLiveData } from './prerender-live.mjs';
+import { applyTopTierDisplayPrices } from '../src/member-display-prices.mjs';
 import { DOCS_EXCLUDED_TERM } from './sync-verified-catalog.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -110,6 +112,8 @@ function statusLabelFor(item) {
 }
 
 function planMatchFor(item) {
+  // Member tiers replace the legacy plan rates while they are live.
+  if (item?.price?.memberTiersLive) return null;
   const slug = modelPageSlug(item?.id || '');
   return PLAN_MODEL_BY_KEY.get(String(item?.id || '').toLowerCase())
     || PLAN_MODEL_BY_KEY.get(slug)
@@ -227,8 +231,12 @@ export function buildModelFaqs(item) {
   if (item?.mediaStudio) return buildMediaFaqs(item);
   const ctxTokens = item.liveCaps?.contextLength || item.maxContextTokens || 0;
   const ctxLabel = ctxTokens ? formatContextWindow(ctxTokens) : 'standard model context';
-  const inPrice = item.price?.prompt || 'published rate-card pricing';
-  const outPrice = item.price?.completion || 'published rate-card pricing';
+  const listed = paygPrice(item.price);
+  const inPrice = listed?.prompt || 'published rate-card pricing';
+  const outPrice = listed?.completion || 'published rate-card pricing';
+  const memberNote = item.price?.memberDiscountBps
+    ? ` Top-tier members pay ${item.price.prompt} in and ${item.price.completion} out.`
+    : '';
   const plan = planMatchFor(item);
   const planNote = plan
     ? ` Under Malibu Plans, ${item.name} also qualifies for Tier 1 ($${plan.t1.in.toFixed(3)}/$${plan.t1.out.toFixed(3)} per 1M tokens on ${TIER1_LABEL}) and Tier 2 ($${plan.t2.in.toFixed(3)}/$${plan.t2.out.toFixed(3)} per 1M tokens on ${TIER2_LABEL}).`
@@ -251,7 +259,7 @@ export function buildModelFaqs(item) {
   return [
     {
       q: `How much does ${item.name} cost on Malibu?`,
-      a: `${item.name} bills ${inPrice} per 1M input tokens and ${outPrice} per 1M output tokens${item.price?.memberDiscountBps ? ' at the top member tier' : ''}.${item.price?.memberDiscountBps && item.price?.payg ? ` Pay-as-you-go is ${item.price.payg.prompt} in and ${item.price.payg.completion} out.` : ''}${planNote}`,
+      a: `${item.name} bills ${inPrice} per 1M input tokens and ${outPrice} per 1M output tokens on pay-as-you-go.${memberNote}${planNote}`,
     },
     {
       q: `How do I call ${item.name} using the OpenAI SDK?`,
@@ -292,8 +300,9 @@ function buildDescription(item) {
   }
   const ctxTokens = item.liveCaps?.contextLength || item.maxContextTokens || 0;
   const ctxText = ctxTokens ? `${formatContextWindow(ctxTokens)} context, ` : '';
-  const priceText = item.price?.prompt && item.price?.completion
-    ? `${item.price.prompt} in / ${item.price.completion} out per 1M tokens${item.price.memberDiscountBps ? ' (member price)' : ''}`
+  const listed = paygPrice(item.price);
+  const priceText = listed?.prompt && listed?.completion
+    ? `${listed.prompt} in / ${listed.completion} out per 1M tokens`
     : 'published per-token pricing';
   const kindText = item.kind === 'uncensored' ? 'Uncensored AI model' : 'AI model';
   const teeText = item.tee ? ' inside a hardware-attested TEE enclave' : '';
@@ -612,13 +621,13 @@ function renderModelBodyHtml(item, allItems) {
                   </div>
                 </td>
                 <td class="pricing-cell-num">${escapeHtml(r.price?.prompt || '-')}</td>
-                <td class="pricing-cell-num"><span class="pricing-price-out">${escapeHtml(r.price?.completion || '-')}</span></td>
+                <td class="pricing-cell-num"><span class="pricing-member-priced"><span class="pricing-price-out">${escapeHtml(r.price?.completion || '-')}</span>${memberPriceMarkHtml(r.price)}</span></td>
                 <td class="pricing-cell-meta">${escapeHtml(rPool)}</td>
                 <td class="pricing-cell-action"><a class="pricing-row-chevron" href="${escapeHtml(rHref)}" aria-label="View ${escapeHtml(r.name)}">›</a></td>
               </tr>`;
             }).join('')}
           </tbody>
-        </table>
+        </table>${(() => { const mp = related.find((r) => r.price?.memberDiscountBps)?.price; return mp ? `<p class="pricing-member-note">${escapeHtml(memberPriceNoteText(mp, { withPayg: false }))}</p>` : ''; })()}
       </div>
     </section>` : ''}
   `;
@@ -786,10 +795,10 @@ export function renderModelMarkdown(item, generatedAt = new Date().toISOString()
     `- Type: ${item.kind === 'uncensored' ? 'Uncensored' : 'Stock'}`,
     `- Pool: ${poolLabelFor(item)}`,
     `- Status: ${statusLabelFor(item)}`,
-    `- Input per 1M tokens: ${item.price?.prompt || '-'}`,
-    `- Output per 1M tokens: ${item.price?.completion || '-'}`,
-    `- Cached input per 1M tokens: ${item.price?.cached || '-'}`,
-    ...(memberPriceNoteText(item.price) ? [`- Note: ${memberPriceNoteText(item.price).replace(/^\* /, '')}`] : []),
+    `- Input per 1M tokens: ${paygPrice(item.price)?.prompt || '-'}`,
+    `- Output per 1M tokens: ${paygPrice(item.price)?.completion || '-'}`,
+    `- Cached input per 1M tokens: ${paygPrice(item.price)?.cached || '-'}`,
+    ...(item.price?.memberDiscountBps ? [`- Top member tier price per 1M tokens: ${item.price.prompt} in · ${item.price.completion} out${item.price.cached ? ` · ${item.price.cached} cached` : ''}`] : []),
     `- Context window: ${ctxTokens ? formatContextWindow(ctxTokens) : '-'}`,
     `- Max output: ${maxOutTokens ? formatContextWindow(maxOutTokens) : '-'}`,
     `- Try in Console: ${SITE}${consoleTryHref(item)}`,
@@ -877,7 +886,7 @@ export function renderLlmsFullTxt(models, generatedAt = new Date().toISOString()
       return `| ${m.name} | \`${m.id}\` | ${typeLabel} | ${poolLabelFor(m)} | ${priceLabel} | - | - | ${m.canonicalUrl} |`;
     }
     const ctx = m.liveCaps?.contextLength || m.maxContextTokens || 0;
-    return `| ${m.name} | \`${m.id}\` | ${m.kind === 'uncensored' ? 'Uncensored' : 'Stock'} | ${poolLabelFor(m)} | ${m.price?.prompt || '-'} | ${m.price?.completion || '-'} | ${ctx ? formatContextWindow(ctx) : '-'} | ${m.canonicalUrl} |`;
+    return `| ${m.name} | \`${m.id}\` | ${m.kind === 'uncensored' ? 'Uncensored' : 'Stock'} | ${poolLabelFor(m)} | ${paygPrice(m.price)?.prompt || '-'} | ${paygPrice(m.price)?.completion || '-'} | ${ctx ? formatContextWindow(ctx) : '-'} | ${m.canonicalUrl} |`;
   });
 
   const suffix = '\n\n(Catalog truncated to stay under 100 KB. Full live list at https://malibu.tech/models/ and https://malibu.tech/pricing-index.json.)\n';
@@ -912,7 +921,9 @@ async function main() {
   }
   const shellHtml = readFileSync(shellPath, 'utf8');
   const data = await loadLiveData();
-  const catalog = buildPricingCatalog(data);
+  // Pages show member models at the top member tier price; text for
+  // search and agents (meta, FAQ, .md, llms) reads price.payg.
+  const catalog = buildPricingCatalog({ ...data, rateCard: applyTopTierDisplayPrices(data.rateCard, data.plansCatalog) });
   const models = selectSeoModels(catalog);
 
   if (models.length < MIN_CATALOG_COUNT) {

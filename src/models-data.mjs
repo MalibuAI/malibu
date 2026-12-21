@@ -709,6 +709,10 @@ export function listPrice(rateCard, slug) {
     out.discountPct = Math.round(discountPct);
   }
 
+  // Member tiers are live: the hardcoded plan offers in
+  // resolvePriceComparison step aside for the live member prices.
+  if (rateCard?.member_tiers_live) out.memberTiersLive = true;
+
   // Top member tier price (src/member-display-prices.mjs): keep the
   // pay-as-you-go rates for the hover text.
   if (isMemberPrice) {
@@ -728,13 +732,27 @@ export function listPrice(rateCard, slug) {
   return out;
 }
 
+// paygPrice returns the pay-as-you-go view of a price from listPrice: the
+// price itself for pay-as-you-go models, else its payg rates. For surfaces
+// that are labelled pay-as-you-go or carry no member mark (JSON-LD, the
+// agent cost bar, the popular strip, .md and llms text).
+export function paygPrice(price) {
+  if (!price || !price.memberDiscountBps) return price;
+  const { memberDiscountBps, memberTier, payg, ...rest } = price;
+  if (!payg) return null;
+  const out = { ...rest, prompt: payg.prompt, completion: payg.completion };
+  if (payg.cached) out.cached = payg.cached;
+  else delete out.cached;
+  return out;
+}
+
 // memberPriceNoteText is the one-line note under a single model's prices
 // (model pages), or '' for a pay-as-you-go price.
-export function memberPriceNoteText(price) {
+export function memberPriceNoteText(price, { withPayg = true } = {}) {
   const bps = price?.memberDiscountBps;
   if (!Number.isInteger(bps) || bps <= 0) return '';
   const tier = price.memberTier ? `${price.memberTier.charAt(0).toUpperCase()}${price.memberTier.slice(1)}` : 'Top tier';
-  const payg = price.payg
+  const payg = withPayg && price.payg
     ? ` Pay-as-you-go: ${price.payg.prompt} in · ${price.payg.completion} out${price.payg.cached ? ` · ${price.payg.cached} cached` : ''} / 1M.`
     : '';
   return `* ${tier} member price: ${Number((bps / 100).toFixed(2))}% off pay-as-you-go.${payg}`;
@@ -1842,10 +1860,12 @@ export function computeAgentTokenCostCards(catalog = []) {
     });
     if (matching.length !== 1) continue;
     const item = matching[0];
-    if (!item.price?.prompt || !item.price?.completion || item.price?.cached == null) continue;
-    const inRate = parseUsdNum(item.price.prompt);
-    const outRate = parseUsdNum(item.price.completion);
-    const cachedRate = parseUsdNum(item.price.cached);
+    // This bar is labelled "live PAYG rates".
+    const price = paygPrice(item.price);
+    if (!price?.prompt || !price?.completion || price?.cached == null) continue;
+    const inRate = parseUsdNum(price.prompt);
+    const outRate = parseUsdNum(price.completion);
+    const cachedRate = parseUsdNum(price.cached);
     if (!Number.isFinite(inRate) || !Number.isFinite(outRate) || !Number.isFinite(cachedRate) || cachedRate < 0) continue;
 
     const paygMix = (
@@ -1923,7 +1943,8 @@ export function computePopularModelCards(catalog = []) {
     });
     if (matching.length !== 1) continue;
     const item = matching[0];
-    const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
+    // The strip carries no member mark, so it compares pay-as-you-go.
+    const cmp = resolvePriceComparison(item.id, paygPrice(item.price), canonicalCatalogId);
     if (!(cmp.discountPct > 0)) continue;
     cards.push({
       id: item.id,

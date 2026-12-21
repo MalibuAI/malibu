@@ -469,7 +469,10 @@ function initPlayground() {
       if (item?.price) {
         const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
         const discText = cmp.discountPct > 0 ? ` · ${cmp.discountPct}% off ${cmp.benchmarkLabel}` : '';
-        rateLabelEl.textContent = `${item.price.prompt} in · ${item.price.completion} out / 1M${discText}`;
+        // "*": top member tier price, explained by the note under the
+        // homepage model table (src/member-display-prices.mjs).
+        const memberMark = item.price.memberDiscountBps ? ' *' : '';
+        rateLabelEl.textContent = `${item.price.prompt} in · ${item.price.completion} out / 1M${memberMark}${discText}`;
       } else {
         rateLabelEl.textContent = 'Discounted USD per 1M · 1M/day free tier';
       }
