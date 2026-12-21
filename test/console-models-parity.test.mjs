@@ -45,9 +45,32 @@ test('Console CSS defines exact /models/ surface, border, and typography colors'
     '.bcl-logo-img--lift',
     '.c-filter-pill[aria-pressed="true"]',
     '.c-pricing-table-wrap',
+    '.model-telemetry {',
+    '.model-telemetry .mt-val',
+    '.model-telemetry .mt-muted',
+    '.c-pricing-table .pricing-telemetry',
   ]) {
     assert.ok(css.includes(token), `console/console.css missing ${token}`);
   }
+});
+
+test('parseUsdNum sorts non-numeric price placeholders last instead of as 0', async () => {
+  const modelsSrc = read('console/views/models.js');
+  const match = modelsSrc.match(/export function parseUsdNum\(value\) \{[\s\S]*?\n\}/);
+  assert.ok(match, 'parseUsdNum helper not found in console/views/models.js');
+  const parseUsdNum = Function(`${match[0].replace('export ', '')} return parseUsdNum;`)();
+  assert.equal(parseUsdNum(''), Infinity);
+  assert.equal(parseUsdNum(null), Infinity);
+  assert.equal(parseUsdNum(undefined), Infinity);
+  assert.equal(parseUsdNum('-'), Infinity);
+  assert.equal(parseUsdNum('N/A'), Infinity);
+  assert.equal(parseUsdNum('TBA'), Infinity);
+  assert.equal(parseUsdNum('...'), Infinity);
+  assert.equal(parseUsdNum('$0'), 0);
+  assert.equal(parseUsdNum('$0.124'), 0.124);
+  assert.equal(parseUsdNum('$1,200.50'), 1200.5);
+  assert.ok(parseUsdNum('$0.12') < parseUsdNum('-'));
+  assert.ok(parseUsdNum('$99.00') < parseUsdNum('N/A'));
 });
 
 test('every model logo SVG referenced by modelFamilyLogo exists in public/', () => {

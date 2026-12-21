@@ -22,10 +22,12 @@ import { applyTelemetry, fetchModelStats, renderTelemetryStrip } from '../../src
 
 export const title = 'Models';
 
-function parseUsdNum(value) {
+export function parseUsdNum(value) {
   const raw = String(value ?? '').trim();
   if (!raw) return Infinity;
-  const n = Number(raw.replace(/[^0-9.]/g, ''));
+  const cleaned = raw.replace(/[^0-9.]/g, '');
+  if (!cleaned) return Infinity;
+  const n = Number(cleaned);
   return Number.isFinite(n) ? n : Infinity;
 }
 
