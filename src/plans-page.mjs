@@ -303,11 +303,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       if (next !== current) link.setAttribute('href', next);
     });
   }
-  // Every tier covers the same models, so the "more models" toggles open and
-  // close together and the cards keep the same height side by side.
+  // Every tier covers the same models, so while the cards sit side by side
+  // the "more models" toggles open and close together and the cards keep the
+  // same height. Stacked on phones (single column at 640px and below), each
+  // toggle stays on its own so tapping one never moves the cards above it.
   const modelToggles = [...document.querySelectorAll('details[data-models-more]')];
+  const cardsSideBySide = window.matchMedia('(min-width: 641px)');
   modelToggles.forEach((toggle) => {
     toggle.addEventListener('toggle', () => {
+      if (!cardsSideBySide.matches) return;
       modelToggles.forEach((other) => {
         if (other !== toggle && other.open !== toggle.open) other.open = toggle.open;
       });

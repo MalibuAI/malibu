@@ -125,9 +125,16 @@ test('resolvePriceComparison computes official API benchmarks, live-rate guard, 
 test('plans/index.html exposes included models and member tier discounts above the fold', () => {
   const html = read('plans/index.html');
   const aboveCalc = html.split('<section id="calculator"')[0];
-  const cardText = aboveCalc.replace(/<[^>]+>/g, '');
-  for (const model of MEMBER_COVERED_MODELS) {
-    assert.ok(cardText.includes(model.name), `tier cards list ${model.name}`);
+  const cards = aboveCalc.match(/<article class="plans-tier-card[^"]*">[\s\S]*?<\/article>/g) || [];
+  assert.equal(cards.length, 4, 'four tier cards');
+  const expectedNames = MEMBER_COVERED_MODELS.map((m) => m.name).sort();
+  for (const card of cards) {
+    const listed = [...card.matchAll(/<li>[\s\S]*?<span>([\s\S]*?)<\/span>\s*<\/li>/g)]
+      .map((m) => m[1].replace(/<[^>]+>/g, '').trim());
+    assert.deepEqual([...listed].sort(), expectedNames, 'each tier card lists exactly the covered models');
+    const visible = card.split('<details')[0].match(/<li>/g) || [];
+    const hidden = MEMBER_COVERED_MODELS.length - visible.length;
+    assert.ok(card.includes(`+ ${hidden} more covered models`), `toggle says + ${hidden} more covered models`);
   }
   assert.match(aboveCalc, /5% off/);
   assert.match(aboveCalc, /8% off/);
