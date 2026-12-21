@@ -503,11 +503,29 @@ function requirePlanEntry(list, id) {
  * Every price shown on the /uncensored/ hub, derived from src/plans-data.mjs
  * and the /plans/ member rate card snapshot (the same sources as /plans/) so
  * the funnel cannot drift from the rate card. The flagship Fast route is not a
- * member-covered model, so it is shown at pay-as-you-go; plan cards quote the
- * covered DeepSeek V4.1 Flash 1214 Uncensored member rate.
+ * member-covered model, so it is shown at its pay-as-you-go price from the live
+ * catalog (the same price its /models/ page shows), falling back to plans-data
+ * only when the catalog has no usable price; plan cards quote the covered
+ * DeepSeek V4.1 Flash 1214 Uncensored member rate.
  */
-export function getHubPricing() {
-  const flagship = requirePlanEntry(WHOLESALE_MODELS, 'deepseek-v4.1-flash-uncensored');
+function parseCatalogUsd(value) {
+  const text = String(value ?? '').trim();
+  if (!/^\$\d+(\.\d+)?$/.test(text)) return null;
+  const n = Number(text.slice(1));
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+export function hubFlagshipPayg(catalog, id = 'deepseek-v4.1-flash-uncensored') {
+  const slug = modelPageSlug(id);
+  const entry = (Array.isArray(catalog) ? catalog : []).find((m) => modelPageSlug(m?.id) === slug);
+  const payIn = parseCatalogUsd(entry?.price?.prompt);
+  const payOut = parseCatalogUsd(entry?.price?.completion);
+  if (payIn && payOut) return { in: payIn, out: payOut };
+  return requirePlanEntry(WHOLESALE_MODELS, id).payg;
+}
+
+export function getHubPricing(catalog = null) {
+  const flagshipPayg = hubFlagshipPayg(catalog);
   const [starter, builder, pro, max] = ['starter', 'builder', 'pro', 'max'].map((id) => requirePlanEntry(MEMBER_TIERS, id));
   const memberModelId = 'deepseek/deepseek-v4.1-flash-1214-uncensored';
   if (!MEMBER_COVERED_MODELS.some((m) => m.apiId === memberModelId)) {
@@ -523,8 +541,8 @@ export function getHubPricing() {
     coveredModels,
     starterBenefit: `${starter.discountLabel} off live pay-as-you-go on the ${coveredModels} for 30 days`,
     builderBenefit: `${builder.discountLabel} off live pay-as-you-go on the ${coveredModels} for 30 days`,
-    flagshipIn: formatHubRate(flagship.payg.in),
-    flagshipOut: formatHubRate(flagship.payg.out),
+    flagshipIn: formatHubRate(flagshipPayg.in),
+    flagshipOut: formatHubRate(flagshipPayg.out),
     starterMemberRate: memberRate(starter),
     builderMemberRate: memberRate(builder),
     starterPrice: `$${starter.priceUsd}`,
@@ -535,9 +553,9 @@ export function getHubPricing() {
   };
 }
 
-const HUB_PRICING = getHubPricing();
 
-const HUB_QUICKSTART_TABS = [
+function hubQuickstartTabs(HUB_PRICING) {
+  return [
   {
     id: 'curl',
     label: 'curl',
@@ -591,9 +609,11 @@ API Key: mp_your_key_here
 Model: glm-5.3-flash-uncensored (${HUB_PRICING.freeDailyShort} free tokens/day)
    or: deepseek-v4.1-flash-uncensored (${HUB_PRICING.flagshipIn}/${HUB_PRICING.flagshipOut} pay-as-you-go)`,
   },
-];
+  ];
+}
 
-function renderHubQuickstartHtml() {
+function renderHubQuickstartHtml(pricing) {
+  const HUB_QUICKSTART_TABS = hubQuickstartTabs(pricing);
   const buttonsHtml = HUB_QUICKSTART_TABS.map((t, idx) => `<button type="button" role="tab" class="uhub-tab-btn" id="uhub-tab-${attrEscape(t.id)}" aria-controls="uhub-panel-${attrEscape(t.id)}" aria-selected="${idx === 0 ? 'true' : 'false'}" tabindex="${idx === 0 ? '0' : '-1'}" data-uhub-tab="${attrEscape(t.id)}">${escapeHtml(t.label)}</button>`).join('');
   const panelsHtml = HUB_QUICKSTART_TABS.map((t, idx) => `<div role="tabpanel" class="uhub-tab-panel" id="uhub-panel-${attrEscape(t.id)}" aria-labelledby="uhub-tab-${attrEscape(t.id)}" data-uhub-panel="${attrEscape(t.id)}"${idx === 0 ? '' : ' hidden'}>
       <pre class="uhub-code"><code>${escapeHtml(t.code)}</code></pre>
@@ -691,13 +711,14 @@ export function hubFlagshipContext(catalog, id = 'deepseek-v4.1-flash-uncensored
 }
 
 function renderUncensoredHubHtml({ meta, catalog, body }) {
+  const HUB_PRICING = getHubPricing(catalog);
   const flagshipContext = hubFlagshipContext(catalog);
   for (const id of missingHubModelLinks(catalog)) {
     console.warn(`build-seo: "${id}" is not in the live catalog; /uncensored/ hub links /models/ instead of ${modelPageHref(id)}`);
   }
   const tryHtml = renderInstantTryHtml(catalog, { variant: 'hero' });
   const tableHtml = renderHubModelsTableHtml(catalog);
-  const quickstartHtml = renderHubQuickstartHtml();
+  const quickstartHtml = renderHubQuickstartHtml(HUB_PRICING);
   const faqHtml = renderHubFaqHtml(meta.faq);
 
   const relatedLinks = Array.isArray(meta.related)
@@ -899,6 +920,7 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
 }
 
 export function renderSeoPageHtml({ shellHtml, slug, meta, body, catalog }) {
+  const HUB_PRICING = getHubPricing(catalog);
   const isHub = slug === 'index';
   if (meta?.ctaHref) {
     assertSafeHref(meta.ctaHref, 'ctaHref');

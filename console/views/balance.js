@@ -50,7 +50,7 @@ import {
 import {
   alertBody, alertView, describeAlertResult, featureUnavailable, keysView, parseTopupParam,
 } from '../budget-alerts.mjs';
-import { UNLIMITED_MODEL_CHOICES, UNLIMITED_PLAN, WHOLESALE_TIERS, normalizeMemberTiersCatalog } from '../../src/plans-data.mjs';
+import { DEFAULT_MEMBER_TIERS_CATALOG, UNLIMITED_MODEL_CHOICES, UNLIMITED_PLAN, WHOLESALE_TIERS, normalizeMemberTiersCatalog } from '../../src/plans-data.mjs';
 import { renderQRSvg } from '../../src/qr-svg.mjs';
 import {
   readWalletAuthSession,
@@ -271,12 +271,18 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     // (renewal terms included) instead of the 30-day balance activation.
     const signedOutOpts = unlimitedSignedOutOptions(currentUnlimitedFeatures(), window.location.search, { inAppBrowser });
     const targetPlan = urlPlanId || peekPendingPlan();
-    root.innerHTML = renderSignedOutHtml(targetPlan, undefined, signedOutOpts);
+    // First paint shows the built-in member tiers; the live catalog then
+    // replaces them (or restores the legacy plans if member tiers are off).
+    root.innerHTML = renderSignedOutHtml(targetPlan, undefined, {
+      ...signedOutOpts,
+      memberTiers: normalizeMemberTiersCatalog(DEFAULT_MEMBER_TIERS_CATALOG),
+    });
     getPlansCatalog()
       .then((catalog) => {
         if (disposed) return;
+        if (!catalog || catalog.unavailable) return;
         const memberTiers = normalizeMemberTiersCatalog(catalog);
-        if (memberTiers) {
+        if (memberTiers || catalog) {
           const activeAttr = root.contains(document.activeElement)
             ? (document.activeElement.hasAttribute('data-account')
               ? 'data-account'
@@ -286,7 +292,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           if (activeAttr) root.querySelector(`[${activeAttr}]`)?.focus?.();
         }
       })
-      .catch(() => { /* keep default signed-out preview if catalog fetch fails */ });
+      .catch(() => { /* keep the built-in member-tier preview if the catalog fetch fails */ });
     const onSignedOutClick = (e) => {
       if (e.target.closest('[data-account]')) openAccount?.();
       const pre = e.target.closest('[data-prepaid]');
@@ -975,6 +981,12 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
   let lastSummary = null;
   let lastPlan = null;
   let lastPlanCatalog = null;
+  // Member-tier catalog: the live one, or the built-in default when the
+  // catalog fetch failed but /v1/plans/me still reports member status.
+  const memberCatalogFor = (planData) => lastPlanCatalog
+    || (planData && typeof planData === 'object' && planData.member && typeof planData.member === 'object'
+      ? DEFAULT_MEMBER_TIERS_CATALOG
+      : null);
   let lastUsage = null;
   let activeAddressIntent = null;
   let baseIntentLoading = false;
@@ -1127,7 +1139,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     if (!bar || !copy || !submitBtn || !cancelBtn) return;
 
     const tierObj = resolveTierObj(pendingConfirmTierId);
-    if (tierObj && tierObj.id !== 'unlimited' && isMemberTiersEnabled(lastPlanCatalog)) {
+    if (tierObj && tierObj.id !== 'unlimited' && isMemberTiersEnabled(memberCatalogFor(lastPlan))) {
       pendingConfirmTierId = '';
       pendingIdempotencyKey = '';
       bar.hidden = true;
@@ -1238,7 +1250,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       uncommittedUsd,
     } = planSummary;
     const activeTier = WHOLESALE_TIERS.find((t) => t.id === activeTierId) || null;
-    const memberStatus = parseMemberTierStatus(planData, lastPlanCatalog);
+    const memberStatus = parseMemberTierStatus(planData, memberCatalogFor(planData));
 
     const legacySlot = el('member-legacy-slot');
     const progressSlot = el('member-progress-slot');
@@ -2022,7 +2034,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           && !unlState.balanceIntent
           && !parseUnlimitedPlanSummary(planRes.value, lastPlanCatalog).active;
         const reqMemberStatus = requestedPlanId !== 'unlimited'
-          ? parseMemberTierStatus(planRes.value, lastPlanCatalog)
+          ? parseMemberTierStatus(planRes.value, memberCatalogFor(planRes.value))
           : null;
         // A card subscription renews through Stripe: never open the
         // balance-renewal bar for it (its card shows status and cancel).
@@ -2716,7 +2728,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       const usd = Number(memberDepBtn.dataset.memberDepositUsd);
       const tierId = String(memberDepBtn.dataset.memberDepositTier || '').trim().toLowerCase();
       if (Number.isFinite(usd) && usd > 0) {
-        const memberStatus = parseMemberTierStatus(lastPlan, lastPlanCatalog);
+        const memberStatus = parseMemberTierStatus(lastPlan, memberCatalogFor(lastPlan));
         const mTier = memberStatus.tiers.find((t) => t.id === tierId);
         const prefill = applyDepositPrefill(usd);
         const railsLabel = describeAcceptedDepositRails(lastBalance);

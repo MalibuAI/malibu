@@ -140,17 +140,6 @@ export function resolvePriceComparison(slug, price, canonicalize = null) {
       planBaseline = 'Malibu PAYG';
       planDiscountPct = Math.round(MAX_MEMBER_DISCOUNT_BPS / 100);
     }
-  } else if (planModel?.t2) {
-    planBestPrompt = formatBenchmarkUsd(planModel.t2.in);
-    planBestCompletion = formatBenchmarkUsd(planModel.t2.out);
-    planTier = 'Builder Plan';
-    if (bench?.in != null && bench?.out != null) {
-      planBaseline = bench.label || 'Official API';
-      planDiscountPct = calcBlendedSavingsPct(bench.in, bench.out, planModel.t2.in, planModel.t2.out);
-    } else if (planModel.payg?.in != null && planModel.payg?.out != null) {
-      planBaseline = 'Malibu PAYG';
-      planDiscountPct = calcBlendedSavingsPct(planModel.payg.in, planModel.payg.out, planModel.t2.in, planModel.t2.out);
-    }
   }
 
   return {
@@ -158,7 +147,7 @@ export function resolvePriceComparison(slug, price, canonicalize = null) {
     officialCompletion,
     benchmarkLabel,
     discountPct,
-    planBest: Boolean((memberModel && hasLivePrice) || planModel?.t2),
+    planBest: Boolean(memberModel && hasLivePrice),
     planBestPrompt,
     planBestCompletion,
     planTier,

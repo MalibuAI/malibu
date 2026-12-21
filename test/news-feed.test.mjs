@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -92,7 +93,16 @@ test('canonical public/news.json validates, includes Dec 19 updates, and stays s
   assert.equal(teePrice?.completion, '$1.79');
 });
 
-test('all 20 public HTML pages carry prerendered pinned coral banner with zero inline styles', () => {
+test('every committed HTML page with a prerendered news banner is in PUBLIC_HTML_PAGES', () => {
+  const tracked = execFileSync('git', ['ls-files', '*.html'], { cwd: ROOT, encoding: 'utf8' })
+    .split('\n')
+    .filter((rel) => rel && !rel.startsWith('dist/'));
+  const listed = new Set(PUBLIC_HTML_PAGES);
+  const missing = tracked.filter((rel) => readFileSync(join(ROOT, rel), 'utf8').includes('data-news-banner') && !listed.has(rel));
+  assert.deepEqual(missing, [], 'pages carrying the banner must be listed so news:sync and drift checks cover them');
+});
+
+test('all public HTML pages carry prerendered pinned coral banner with zero inline styles', () => {
   const feed = JSON.parse(readFileSync(join(ROOT, 'public', 'news.json'), 'utf8'));
   const pinned = selectWebBannerItems(feed)[0];
   assert.ok(pinned);

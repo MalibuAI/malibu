@@ -173,7 +173,7 @@
         "provider_share_bps": 9000
       },
       "deepseek/deepseek-v4.1-flash-uncensored": {
-        "completion_rate_per_mtok": 550000,
+        "completion_rate_per_mtok": 560000,
         "global_multiplier_ppm": 1000000,
         "prompt_cache_hit_rate_per_mtok": 30000,
         "prompt_rate_per_mtok": 150000,

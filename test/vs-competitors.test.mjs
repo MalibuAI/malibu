@@ -4,7 +4,31 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { buildPricingCatalog } from '../src/models-data.mjs';
-import { FREE_DAILY_TOKENS, WHOLESALE_TIERS } from '../src/plans-data.mjs';
+import { FREE_DAILY_TOKENS, MEMBER_TIERS, WHOLESALE_TIERS, discountedRate } from '../src/plans-data.mjs';
+import { MEMBER_RATE_CARD_SNAPSHOT } from '../src/plans-page.mjs';
+
+// Member rate pair for a covered model and tier, derived from the rate-card
+// snapshot and the tier discount, so a reprice fails every page that quotes it.
+function memberPair(apiId, tierId) {
+  const base = MEMBER_RATE_CARD_SNAPSHOT[apiId];
+  const tier = MEMBER_TIERS.find((t) => t.id === tierId);
+  assert.ok(base && tier, `unknown member pair ${apiId} ${tierId}`);
+  return [discountedRate(base.in, tier.discountBps), discountedRate(base.out, tier.discountBps)]
+    .map((n) => `$${n.toFixed(3)}`);
+}
+
+// Strips markdown/HTML decoration so "`$0.110` input / `$0.662` output",
+// "**$0.110 in / $0.662 out**" and "$0.110/$0.662" all read "$0.110/$0.662".
+function normalizeRates(text) {
+  return text
+    .replace(/<[^>]+>|[`*]/g, '')
+    .replace(/(\$\d+\.\d+)\s*(?:input|in)?\s*\/\s*(\$\d+\.\d+)/g, '$1/$2');
+}
+
+function assertMemberPair(text, rel, apiId, tierId) {
+  const [inRate, outRate] = memberPair(apiId, tierId);
+  assert.ok(normalizeRates(text).includes(`${inRate}/${outRate}`), `${rel} missing ${tierId} member rate ${inRate}/${outRate} for ${apiId}`);
+}
 
 const ROOT = process.cwd();
 const BANNED_SLOP_RE = /\b(delve|tapestry|testament|landscape|paradigm|synergy|unlock|elevate|unleash|beacon|cornerstone|revolutionize|game-changer|game-changing|cutting-edge|state-of-the-art|next-generation|bleeding-edge|seamless|seamlessly|robust|leverage|utilize|holistic|groundbreaking|transformative|supercharge|harness)\b/i;
@@ -113,7 +137,8 @@ test('quoted Malibu rates and plan tiers on new /vs/ pages match derived catalog
   assert.match(nanogptHtml, /GLM 5\.3 Flash Uncensored/);
   assert.match(nanogptHtml, /DeepSeek V4\.1 Flash 1214 Uncensored TEE/);
   // Builder member rate: 8% off Qwen 4 35B Uncensored PAYG ($0.12 / $0.72).
-  assert.ok(nanogptHtml.includes('$0.110/$0.662'), 'nanogpt missing Qwen 4 Builder member rate');
+  assertMemberPair(nanogptHtml, 'vs/nanogpt', 'qwen-4-35b-a3b-uncensored', 'builder');
+  assertMemberPair(nanogptHtml, 'vs/nanogpt', 'deepseek/deepseek-v4.1-flash-1214-uncensored', 'builder');
   assert.doesNotMatch(nanogptHtml, /\$0\.082\/\$0\.280/, 'nanogpt still quotes the legacy Qwen 4 Builder rate');
 
   const nearAiHtml = readFileSync(join(ROOT, 'vs', 'near-ai', 'index.html'), 'utf8');
@@ -155,7 +180,7 @@ test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and al
   assert.ok(llmsTxt.includes('Starter Plan ($9, 5% off)'), 'public/llms.txt missing Starter member discount');
   assert.ok(llmsTxt.includes('Max Plan ($149, 12% off)'), 'public/llms.txt missing Max member discount');
   assert.ok(llmsTxt.includes('Covered models (11)'), 'public/llms.txt missing covered model list');
-  assert.ok(llmsTxt.includes('$0.12/$0.72 vs $0.15/$0.55'), 'public/llms.txt missing Qwen vs DeepSeek PAYG comparison');
+  assert.ok(llmsTxt.includes('$0.12/$0.72 vs $0.15/$0.56'), 'public/llms.txt missing Qwen vs DeepSeek PAYG comparison');
 
   const affHtml = readFileSync(join(ROOT, 'affiliate', 'index.html'), 'utf8');
   assert.ok(hasRatePair(affHtml.replace(/ in \/ /g, ' / '), dsUnc), 'affiliate/index.html missing dsUnc rate');
@@ -165,6 +190,21 @@ test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and al
   assert.ok(uncHubMd.includes('5% to 12% off live pay-as-you-go rates on 11 covered models'), 'content/uncensored/index.md missing member discount summary');
   assert.doesNotMatch(uncHubMd, /\$0\.08 input|\$0\.42 output|\$0\.420/, 'content/uncensored/index.md has stale Builder rate');
 
+  // Every page that types a member rate is checked against the derived value.
+  const QWEN = 'qwen-4-35b-a3b-uncensored';
+  const DS1214U = 'deepseek/deepseek-v4.1-flash-1214-uncensored';
+  const DS1214 = 'deepseek/deepseek-v4.1-flash-1214';
+  const MEMBER_QUOTES = [
+    ['docs/guides/janitor-ai.mdx', [[QWEN, 'builder'], [DS1214U, 'builder']]],
+    ['docs/guides/freebuff-freemilk.mdx', [[DS1214, 'starter'], [DS1214, 'builder'], [DS1214U, 'starter'], [DS1214U, 'builder']]],
+    ['content/uncensored/crypto-usdc-x402-ai-api.md', [[DS1214U, 'starter'], [DS1214U, 'builder'], [QWEN, 'builder']]],
+    ['content/uncensored/qwen-4-35b-uncensored-vs-deepseek-v41-uncensored.md', [[QWEN, 'starter'], [QWEN, 'builder'], [QWEN, 'max']]],
+  ];
+  for (const [rel, pairs] of MEMBER_QUOTES) {
+    const text = readFileSync(join(ROOT, rel), 'utf8');
+    for (const [apiId, tierId] of pairs) assertMemberPair(text, rel, apiId, tierId);
+  }
+
   const STALE_PATTERNS = [
     // Legacy Tier 1 / Tier 2 plan rates retired by member tiers.
     /\$0\.014\s*(?:in\s*)?\/\s*\$0\.105/,
@@ -172,6 +212,14 @@ test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and al
     /\$0\.135\s*(?:in\s*)?\/\s*\$0\.510/,
     /\$0\.082\s*(?:in\s*)?\/\s*\$0\.280/,
     /\bTier [12] member rates?\b/,
+    // Retired plan wording ("Tier 1 ($9)", "Tier 2 ($19+) member rates", "credits + Tier 2").
+    // Confined ZDR Tier 1/2 and affiliate Tier 2 stay allowed.
+    /\bTier [12]\s*\(\$\d/,
+    /\bTier [12]\b[^.\n]{0,30}\bmember rates?\b/i,
+    /credits \+ Tier [12]\b/i,
+    /\$0\.280 vs \$0\.485/,
+    /\bBuilder Plan (?:output )?rates\b/,
+    /-93% on Plans/,
     /\$0\.120\s*(?:in\s*)?\/\s*\$0\.480/,
     /\$0\.290?\s*(?:in\s*)?\/\s*\$1\.190?/,
     /\$0\.40\s*(?:in\s*)?\/\s*\$1\.60/,
@@ -203,8 +251,12 @@ test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and al
     'content/uncensored/crypto-usdc-x402-ai-api.md',
     'content/uncensored/deepseek-v41-uncensored-vs-glm-53-uncensored.md',
     'content/uncensored/qwen-4-35b-uncensored-vs-deepseek-v41-uncensored.md',
+    'content/uncensored/free-uncensored-ai-api.md',
+    'content/uncensored/abliterated-vs-uncensored.md',
     'docs/guides/freebuff-freemilk.mdx',
     'docs/guides/pi-provider.mdx',
+    'docs/guides/janitor-ai.mdx',
+    'docs/guides/sillytavern.mdx',
   ];
 
   for (const rel of guardedFiles) {
