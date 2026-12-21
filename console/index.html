@@ -339,12 +339,14 @@
         <a href="/docs">Docs ↗</a>
         <a href="https://t.me/+r3xhuwhFO-00Yjdk" target="_blank" rel="noopener noreferrer" aria-label="Join the Malibu Telegram community">Telegram ↗</a>
         <a href="https://malibu.tech/docs/litepaper#the-token-flywheel">$MALIBU</a>
+        <a href="#cookie-settings">Cookies</a>
       </nav>
     </div>
   </aside>
 
   <!-- MAIN PANEL -->
   <section class="panel" data-panel>
+    <div data-past-due-banner-slot></div>
 
     <div class="panel-head" data-chat-head>
       <button type="button" class="rail-toggle" data-rail-toggle aria-label="Open menu" aria-controls="console-rail" aria-expanded="false">
@@ -500,7 +502,7 @@
       <div class="signin-alt">
         <button class="btn ghost signin-key-toggle" type="button" data-toggle-advanced>Paste an API key</button>
       </div>
-      <p class="signin-footnote"><a href="/privacy/" target="_blank" rel="noopener">Privacy</a> · <a href="/terms/" target="_blank" rel="noopener">Terms</a> · Community routes are operator-readable (non-TEE).</p>
+      <p class="signin-footnote"><a href="/privacy/" target="_blank" rel="noopener">Privacy</a> · <a href="/terms/" target="_blank" rel="noopener">Terms</a> · <a href="#cookie-settings">Cookie settings</a> · Community routes are operator-readable (non-TEE).</p>
     </div>
     <form data-advanced hidden onsubmit="return false;">
       <div data-saved-key hidden>
@@ -571,10 +573,15 @@
     checkQuotaAlert, estimateLocalSpendUsd, quotaPct, filterPoolModels, isModelAllowed,
     isInvalidLocalCredential, shouldClearInvalidKeyAfterUsageFailure,
     syncStoredReferralIfNeeded,
+    getMyPlan, createUnlimitedPortalSession,
   } from './api.js';
   import { modelDisplayName } from '../j/network-routability.mjs';
   import { canonicalCatalogId } from '../src/models-data.mjs';
   import { captureFirstTouchReferral } from '../src/referral-attribution.mjs';
+  import { captureAdAttribution } from '../src/ad-attribution.mjs';
+  import { trackAuthComplete } from '../src/datalayer.mjs';
+  import { mountPastDueBanner } from './plans-banner.mjs';
+  import { isSafeStripePortalUrl, unlimitedReturnUrl } from './views/unlimited-subscription.mjs';
   import { extractLiveCapabilities, mediaModelKind, renderChatCapabilityBadgesHtml, summarizeFreePoolStatus } from './catalog-helpers.mjs';
   import { FREE_QUICKSTART_MODEL, renderInsufficientBalanceCtaHtml, renderQuotaExhaustedCtaHtml, renderRoutedBillingCtaHtml } from './keys-snippets.mjs';
   import { runAgentLoop } from './agent.js';
@@ -603,6 +610,22 @@
   // checking auth mode so signed-out direct-to-console links persist it across
   // OAuth and wallet sign-in.
   captureFirstTouchReferral();
+  captureAdAttribution();
+
+  const pastDueBanner = mountPastDueBanner(document.querySelector('[data-past-due-banner-slot]'), {
+    isSignedIn: () => authMode() === 'key',
+    fetchPlan: getMyPlan,
+    onUpdateCard: async () => {
+      const res = await createUnlimitedPortalSession({
+        returnUrl: unlimitedReturnUrl('/console/balance/?plan=unlimited'),
+      });
+      if (isSafeStripePortalUrl(res?.portal_url)) {
+        window.location.assign(res.portal_url);
+        return;
+      }
+      window.location.assign('/console/balance/?plan=unlimited');
+    },
+  });
 
   const streamViewport = document.querySelector('[data-stream]');
   const stream = document.querySelector('[data-stream] .stream-inner');
@@ -708,6 +731,7 @@
       btn.classList.toggle('signed-in', mode === 'key');
       btn.title = mode === 'key' ? 'Account session' : 'Sign in';
     });
+    if (typeof pastDueBanner !== 'undefined') pastDueBanner.refresh();
     const wSession = readWalletAuthSession();
     const label = mode === 'key'
       ? (wSession ? formatShortAddress(wSession.address) : 'Signed in')
@@ -956,6 +980,7 @@
     // Idempotent first-touch capture: preserves any earlier referral and backfills
     // restored ?ref= if storage was unavailable before OAuth redirect.
     captureFirstTouchReferral();
+    captureAdAttribution();
   }
 
   const workspace = createWorkspace({
@@ -1324,6 +1349,7 @@
       onSaveKey: (k) => saveKey(k),
       onStatus: (msg, isErr) => setWalletStatus(msg, isErr),
       onSignedIn: (res) => {
+        trackAuthComplete({ method: 'wallet', isNewAccount: Boolean(res?.is_new_account) });
         refreshAuthBadge();
         syncAuthModal();
         renderSavedKey();
@@ -2467,6 +2493,13 @@
     refreshAuthBadge();
     closeSettings();
     const signedInProvider = takeSignInProvider() === 'google' ? 'Google' : 'GitHub';
+    let isNewAccount = false;
+    try {
+      const flag = sessionStorage.getItem('malibu_auth_is_new_account');
+      sessionStorage.removeItem('malibu_auth_is_new_account');
+      isNewAccount = flag === '1';
+    } catch {}
+    trackAuthComplete({ method: signedInProvider.toLowerCase(), isNewAccount });
     toast(`Signed in with ${signedInProvider}. Full quota unlocked.`);
     refreshStatus();
     refreshUsage();

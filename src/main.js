@@ -1,4 +1,7 @@
 import { countLiveModels, mergeRouterStats } from './network-router.mjs';
+import { captureAdAttribution } from './ad-attribution.mjs';
+
+captureAdAttribution();
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isTouch = matchMedia('(hover: none)').matches || matchMedia('(pointer: coarse)').matches;

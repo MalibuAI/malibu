@@ -271,24 +271,25 @@
         <li>To prevent fraud, abuse, and unauthorized activity</li>
         <li>To comply with applicable legal and regulatory obligations</li>
       </ul>
-      <p>Malibu does not use personal data for targeted advertising. Malibu does not use prompts or model outputs to train models.</p>
+      <p>Malibu does not sell personal data and does not use prompts or model outputs to train models. Conversion and campaign measurement via Google Ads and Meta is described in Section 06 below.</p>
 
       <h2><span class="n">06</span>Cookies and analytics</h2>
-      <p>The Services currently use only strictly necessary storage &mdash; such as session and API-key state on the console &mdash; required to keep you signed in and to operate features you have requested. We do not use cross-site analytics or advertising cookies.</p>
-      <p>If we introduce non-essential cookies or similar technologies in the future, we will update this section, provide notice, and (where required by applicable law) obtain your consent before setting them.</p>
-      <p>You may disable cookies through your browser settings. Certain features of the Services may not function properly if you do.</p>
+      <p>The Services use strictly necessary browser storage, such as session and API-key state on the console, to keep you signed in and run features you request. We also use first-party browser storage and cookies (for up to 90 days) to remember referral codes, campaign parameters (such as UTM tags and click identifiers), and pending checkout identifiers so purchases are credited accurately and never counted twice.</p>
+      <p>On our public website pages and the main console shell, we load Google Tag Manager (container <code>GTM-P5RGC2CV</code>) to measure sign-ups, checkout starts, purchases, and plan activations through Google Analytics 4, Google Ads, and Meta conversion measurement. We do not load tag manager, analytics, or advertising scripts on <code>/docs/</code>, <code>/verify/</code>, <code>/trust/</code>, <code>/j/</code>, OAuth callback pages, or console redirect stubs. We never send prompts, model outputs, API keys, email addresses, wallet addresses, or blockchain transaction hashes to analytics or advertising tags.</p>
+      <p>Through our cookie consent banner (shown across regions) and Google Consent Mode v2, analytics and advertising storage default to <strong>denied</strong> in the EEA, the UK, and Switzerland unless you have granted consent (<code>stcm.consent.analytics</code> / <code>stcm.consent.marketing</code>). Outside those regions, analytics and advertising storage default to granted unless opted out or unless your browser sends a Global Privacy Control (GPC) or Do Not Track signal (an explicit click on "Accept all" overrides that default). You can update your choice at any time via <a href="#cookie-settings">Cookie settings</a>, or clear cookies, block external tags, or disable storage in your browser settings.</p>
 
       <h2><span class="n">07</span>How we share information</h2>
       <p>Personal data may be disclosed:</p>
       <ul>
         <li>To <strong>Confidential TEE routes</strong> running inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing (backed by RFC 9458 EHBP and Confined ZDR Tier 1/2 proofs, live on Intel TDX at <code>api.malibu.tech</code> and verifiable at <a href="/verify/">malibu.tech/verify</a>).</li>
         <li>To <strong>Standard / Community Apple Silicon pool routes</strong> (clearly labeled per route). Community Apple Silicon nodes process prompt inputs and model outputs in host memory (not a hardware TEE) to generate and return results; node operators can technically observe prompts and outputs that route through their machine.</li>
-        <li>To service providers that support hosting, analytics, security, communications, or infrastructure</li>
-        <li>To professional advisors, including legal and accounting firms</li>
-        <li>To comply with applicable law, regulation, subpoena, or legal process</li>
-        <li>To protect the rights, safety, and integrity of Malibu, our contributors, users, or others</li>
+        <li>To service providers that support hosting, payments, security, communications, or infrastructure.</li>
+        <li>To measurement providers (Google Analytics 4, Google Ads, and Meta via Google Tag Manager <code>GTM-P5RGC2CV</code>) strictly for event-level conversion and campaign measurement, subject to your Consent Mode v2 preferences and without prompts, API keys, wallet addresses, or transaction hashes.</li>
+        <li>To professional advisors, including legal and accounting firms.</li>
+        <li>To comply with applicable law, regulation, subpoena, or legal process.</li>
+        <li>To protect the rights, safety, and integrity of Malibu, our contributors, users, or others.</li>
       </ul>
-      <p>Malibu does not sell personal data. Malibu does not share personal data for cross-context behavioral advertising.</p>
+      <p>Malibu does not sell personal data or sell prompts and model outputs. We do not send prompts, API keys, wallet addresses, or transaction hashes to advertising platforms.</p>
 
       <h2><span class="n">08</span>Data retention</h2>
       <p>We retain personal data only for as long as reasonably necessary to:</p>
@@ -422,19 +423,21 @@
       <p>Where processing is based on consent, you may withdraw your consent at any time. Where processing is based on legitimate interests, you may object under Article 21 GDPR; we will assess objections on a case-by-case basis in line with GDPR requirements.</p>
 
       <h2><span class="n">06</span>Cookies and similar technologies</h2>
-      <p>The Services currently use only strictly necessary storage &mdash; such as session and API-key state on the console &mdash; required to keep you signed in and to operate features you have requested. We do not use cross-site analytics or advertising cookies, and the Services do not currently display a consent banner because no consent is required for the storage in use.</p>
-      <p>If we introduce non-essential cookies or similar technologies in the future, we will provide notice and obtain your consent, where required by applicable law, before setting them. You may manage storage through your browser settings; certain features of the Services may not function properly if you do.</p>
+      <p>The Services use strictly necessary browser storage, such as session and API-key state on the console, to keep you signed in and operate features you request. We also use first-party browser storage and cookies (for up to 90 days) to remember referral codes, campaign parameters (such as UTM tags and click identifiers), and pending checkout identifiers so conversions are attributed accurately without double counting.</p>
+      <p>On our public website pages and the main console shell, we load Google Tag Manager (container <code>GTM-P5RGC2CV</code>) for conversion and usage measurement through Google Analytics 4, Google Ads, and Meta. No tag manager, analytics, or advertising scripts load on <code>/docs/</code>, <code>/verify/</code>, <code>/trust/</code>, <code>/j/</code>, OAuth callback pages, or console redirect stubs. We never send prompts, model outputs, API keys, email addresses, wallet addresses, or blockchain transaction hashes to analytics or advertising tags.</p>
+      <p>Our cookie consent banner is shown across regions. For visitors in the EEA, the UK, and Switzerland, Google Consent Mode v2 sets <code>analytics_storage</code>, <code>ad_storage</code>, <code>ad_user_data</code>, and <code>ad_personalization</code> to <strong>denied</strong> by default until you grant consent (<code>stcm.consent.analytics</code> / <code>stcm.consent.marketing</code>). Outside those regions, those signals default to granted unless opted out or unless your browser sends a Global Privacy Control (GPC) or Do Not Track signal (an explicit click on "Accept all" overrides that default). You can change your choice at any time via <a href="#cookie-settings">Cookie settings</a>, or manage or block cookies and storage through your browser settings.</p>
 
       <h2><span class="n">07</span>Data recipients</h2>
       <p>Personal data may be disclosed to:</p>
       <ul>
         <li><strong>Confidential TEE routes</strong> running inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing (backed by RFC 9458 EHBP and Confined ZDR Tier 1/2 proofs, live on Intel TDX at <code>api.malibu.tech</code> and verifiable at <a href="/verify/">malibu.tech/verify</a>)</li>
-        <li><strong>Standard / Community Apple Silicon pool routes</strong> (clearly labeled per route) &mdash; prompt inputs and model outputs are processed in host memory (not a hardware TEE) on the serving Mac in order to generate and return results</li>
-        <li>Infrastructure, hosting, analytics, and security service providers</li>
+        <li><strong>Standard / Community Apple Silicon pool routes</strong> (clearly labeled per route); prompt inputs and model outputs are processed in host memory (not a hardware TEE) on the serving Mac to generate and return results</li>
+        <li>Infrastructure, hosting, payments, security, and communications service providers</li>
+        <li>Measurement providers (Google Analytics 4, Google Ads, and Meta via Google Tag Manager <code>GTM-P5RGC2CV</code>) for event-level conversion and campaign measurement, subject to your Consent Mode v2 state in the EEA, the UK, and Switzerland and without prompts, API keys, wallet addresses, or transaction hashes</li>
         <li>Professional advisors, including legal and accounting firms</li>
         <li>Public authorities or regulators where required by law</li>
       </ul>
-      <p>Malibu does not sell personal data and does not engage in targeted advertising. Malibu does not use prompts or model outputs to train models.</p>
+      <p>Malibu does not sell personal data and does not use prompts or model outputs to train models.</p>
 
       <h2><span class="n">08</span>International data transfers</h2>
       <p>Personal data may be transferred to, stored in, or accessed from jurisdictions outside the European Union or European Economic Area that may not provide an equivalent level of data protection.</p>
