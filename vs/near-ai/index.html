@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#143A45" />
-  <meta name="description" content="Malibu vs. NEAR AI Cloud: compare Intel TDX and NVIDIA Confidential Compute TEE ($0.58/$1.79 TEE, $0.128/$0.485 Builder non-TEE vs $0.30/$1.20 on DeepSeek V4.1 Uncensored), RFC 9458 EHBP encryption, 1M free pool tokens/day, and native x402 Base USDC billing." />
+  <meta name="description" content="Malibu vs. NEAR AI Cloud: compare Intel TDX and NVIDIA Confidential Compute TEE ($0.58/$1.79 TEE, $0.150/$0.560 non-TEE vs $0.30/$1.20 on DeepSeek V4.1 Uncensored), RFC 9458 EHBP encryption, 1M free pool tokens/day, and native x402 Base USDC billing." />
 
   <link rel="canonical" href="https://malibu.tech/vs/near-ai/" />
 
@@ -156,7 +156,7 @@
         </div>
         <h1 class="vs-hero-h1">Malibu vs. <span>NEAR AI Cloud</span></h1>
         <p class="vs-hero-sub">
-          Both platforms execute confidential inference inside hardware-attested Intel TDX and NVIDIA TEEs. Malibu adds RFC 9458 EHBP end-to-end encrypted request bodies, formal Confined ZDR proofs at <a href="/verify/">/verify/</a>, 57% to 60% lower non-TEE Builder Plan rates on DeepSeek V4.1 Uncensored, 1,000,000 free daily pool tokens, and x402 Base USDC billing.
+          Both platforms execute confidential inference inside hardware-attested Intel TDX and NVIDIA TEEs. Malibu adds RFC 9458 EHBP end-to-end encrypted request bodies, formal Confined ZDR proofs at <a href="/verify/">/verify/</a>, 50% to 53% lower non-TEE pay-as-you-go rates on DeepSeek V4.1 Uncensored, 1,000,000 free daily pool tokens, and x402 Base USDC billing.
         </p>
         <div class="vs-hero-meta">Verified December 14, 2026 · Sources: malibu.tech/pricing-index.json &amp; cloud.near.ai</div>
         <div class="vs-hero-actions">
@@ -172,8 +172,8 @@
     <div class="vs-container">
       <div class="vs-proof-grid">
         <div class="vs-proof-cell">
-          <div class="vs-proof-metric">$0.128 / $0.485</div>
-          <p class="vs-proof-desc">DeepSeek V4.1 Flash 1214 Uncensored (Fast) Builder rate (and $0.58 / $1.79 on hardware TEE) vs. $0.30 / $1.20 on NEAR AI Cloud.</p>
+          <div class="vs-proof-metric">$0.150 / $0.560</div>
+          <p class="vs-proof-desc">DeepSeek V4.1 Flash 1214 Uncensored (Fast) pay-as-you-go rate (and $0.58 / $1.79 on hardware TEE) vs. $0.30 / $1.20 on NEAR AI Cloud.</p>
         </div>
         <div class="vs-proof-cell">
           <div class="vs-proof-metric">RFC 9458 EHBP</div>
@@ -232,13 +232,13 @@
               <td><span class="vs-pill vs-pill--neutral">NEAR lower on TEE; Malibu adds EHBP + Confined ZDR</span></td>
             </tr>
             <tr>
-              <td>DeepSeek V4.1 Flash 1214 Uncensored (Fast) (Standard / Builder)</td>
+              <td>DeepSeek V4.1 Flash 1214 Uncensored (Fast) (Standard)</td>
               <td class="vs-col-malibu">
-                <span class="vs-rate">$0.150 / $0.550 PAYG</span>
-                <span class="vs-rate-sub">Builder Plan ($19): $0.128 / $0.485 (1M context)</span>
+                <span class="vs-rate">$0.150 / $0.560 PAYG</span>
+                <span class="vs-rate-sub">1M context, paid from non-expiring credits</span>
               </td>
               <td>TEE rate only ($0.300 / $1.200)</td>
-              <td><span class="vs-pill vs-pill--win">57% to 60% lower on Builder Plan</span></td>
+              <td><span class="vs-pill vs-pill--win">50% to 53% lower pay-as-you-go</span></td>
             </tr>
             <tr>
               <td>GLM 5.3 Flash</td>
@@ -300,7 +300,7 @@
           <div class="vs-card-tag">02 · Transparent Tier Isolation</div>
           <h3 class="vs-card-title">Choose TEE isolation or lower-cost pool routes explicitly</h3>
           <p class="vs-card-body">
-            Malibu never blends TEE and non-TEE SKUs under one ambiguous ID. Confidential jobs use explicit <code>-tee</code> model IDs like <code>deepseek-v4.1-flash-1214-uncensored-tee</code> ($0.58/$1.79), while public/dev workloads can use standard routes ($0.128/$0.485 on Builder) or the 1M/day free pool.
+            Malibu never blends TEE and non-TEE SKUs under one ambiguous ID. Confidential jobs use explicit <code>-tee</code> model IDs like <code>deepseek-v4.1-flash-1214-uncensored-tee</code> ($0.58/$1.79), while public/dev workloads can use standard routes ($0.150/$0.560 pay-as-you-go) or the 1M/day free pool.
           </p>
           <div class="vs-card-stat">Zero hidden privacy downgrades</div>
         </article>
@@ -332,7 +332,7 @@
       <div class="vs-callout">
         <h3 class="vs-callout-title">Where NEAR AI Cloud fits</h3>
         <p class="vs-callout-body">
-          NEAR AI Cloud provides strong hardware TEE execution across 63 open-weight models, lower DeepSeek V4.1 Flash 1214 Uncensored TEE pricing ($0.30/$1.20 vs. $0.58/$1.79), slightly lower input pricing on GLM 5.3 Flash ($0.08 in vs. $0.096, though higher on output at $0.50 vs. $0.32), and deep integration within the NEAR ecosystem. If you want lower standard and Builder rates on DeepSeek V4.1 Flash 1214 Uncensored (Fast) ($0.128/$0.485), RFC 9458 EHBP payload binding, 1,000,000 free daily pool tokens, Anthropic SDK support, and native Base USDC x402 billing, Malibu fits cleanly.
+          NEAR AI Cloud provides strong hardware TEE execution across 63 open-weight models, lower DeepSeek V4.1 Flash 1214 Uncensored TEE pricing ($0.30/$1.20 vs. $0.58/$1.79), slightly lower input pricing on GLM 5.3 Flash ($0.08 in vs. $0.096, though higher on output at $0.50 vs. $0.32), and deep integration within the NEAR ecosystem. If you want lower standard rates on DeepSeek V4.1 Flash 1214 Uncensored (Fast) ($0.150/$0.560), RFC 9458 EHBP payload binding, 1,000,000 free daily pool tokens, Anthropic SDK support, and native Base USDC x402 billing, Malibu fits cleanly.
         </p>
       </div>
     </div>

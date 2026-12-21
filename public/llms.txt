@@ -7,7 +7,7 @@
 - [Models & Pricing](https://malibu.tech/models/): Uncensored (abliterated) and frontier models across text, code, reasoning, and tools, with published USD per-million-token rates and cached prompt discounts.
 - Highlighted uncensored & TEE routes:
   - `deepseek-v4.1-flash`: $0.042 in / $0.175 out per 1M tokens.
-  - `deepseek-v4.1-flash-uncensored`: $0.150 in / $0.550 out per 1M tokens.
+  - `deepseek-v4.1-flash-uncensored`: $0.150 in / $0.560 out per 1M tokens.
   - `deepseek-v4.1-flash-1214-uncensored-tee`: $0.58 in / $1.79 out per 1M tokens (hardware-attested TEE route).
   - `glm-5.3-flash-uncensored`: $0.096 in / $0.32 out per 1M tokens.
   - `kimi-k3.1-pro-uncensored`: $1.69 in / $3.39 out per 1M tokens.
@@ -39,10 +39,8 @@
 ## Malibu Plans
 
 - [Malibu Unlimited Plan](https://malibu.tech/unlimited/): Flat-rate DeepSeek V4.1 Flash 1214 coding-agent plan, $29 per seat per month (card subscription with a $1 24-hour trial, or $290 a year; or 30 days paid from a Base USDC or Tron USDT balance), 2 concurrent streams per seat. No monthly token cap; very heavy days run in a slower lane, never billed extra. Tri-protocol OpenAI + Anthropic + Responses API. It runs on standard API routes; -tee routes are available on the same key, billed pay-as-you-go.
-- [Malibu Plans](https://malibu.tech/plans/): 30-day Malibu Plans ($9 Starter Plan, $19 Builder Plan, $49 Pro Plan, $149 Max Plan). Each 30-day activation, renewal, or upgrade requires a fresh uncommitted Base USDC deposit equal to the tier price ($9 / $19 / $49 / $149), and 100% of that deposit remains spendable as non-expiring universal credits across all Malibu models. An already-committed unspent balance remains spendable forever on all models and does not renew a new 30-day plan.
-- Covered member rate scope: Tier 1 / Tier 2 member rates apply uncapped to prepaid spend on the 3 covered models (`deepseek-v4.1-flash`, `deepseek-v4.1-flash-uncensored`, `qwen-4-35b-uncensored`), including additional prepaid deposits spent on those 3 models while active. Claude, GPT, Gemini, TEE SKUs (`deepseek-v4.1-flash-1214-uncensored-tee`), and all other catalog models bill at Malibu's standard PAYG rate card (still 100% payable with universal credits).
-- Tier 1 (Starter Plan $9 / 30d): `deepseek-v4.1-flash` $0.016 in / $0.110 out, `deepseek-v4.1-flash-uncensored` $0.135 in / $0.510 out, `qwen-4-35b-uncensored` $0.095 in / $0.450 out per 1M tokens.
-- Tier 2 (Builder Plan $19 / 30d, Pro Plan $49 / 30d, Max Plan $149 / 30d): `deepseek-v4.1-flash` $0.014 in / $0.105 out, `deepseek-v4.1-flash-uncensored` $0.128 in / $0.485 out, `qwen-4-35b-uncensored` $0.082 in / $0.280 out per 1M tokens.
+- [Malibu Plans](https://malibu.tech/plans/): Member tiers for pay-as-you-go. Paid deposits by card, Base USDC, or Tron USDT over the last 30 days set the tier automatically: Starter Plan ($9, 5% off), Builder Plan ($19, 8% off), Pro Plan ($49, 10% off), Max Plan ($149, 12% off). The discount comes off live pay-as-you-go prices (input, cached input, and output), a reached tier stays active for 30 days, and there is nothing to subscribe to. 100% of every deposit remains spendable as non-expiring universal credits across all Malibu models. Promo, affiliate, and free credits do not count toward tiers.
+- Covered models (11): `deepseek-v4.1-flash-1214`, `deepseek-v4.1-flash-1214-uncensored`, `glm-5.3`, `glm-5.3-uncensored`, `qwen-4-35b-uncensored`, `deepseek-v4-pro-0813`, `gpt-6-astra`, `gpt-6.2-astra`, `gpt-6.1-sol`, `gpt-6.2-sol`, `grok-4.7`. Claude models, TEE SKUs (such as `deepseek-v4.1-flash-1214-uncensored-tee`), and all other catalog models bill at Malibu's standard pay-as-you-go rate card (still 100% payable with universal credits). Members never pay more than pay-as-you-go. Live tiers and covered models: `GET https://api.malibu.tech/v1/plans/catalog` (`member_tiers`).
 
 ## Privacy & TEE Architecture
 
@@ -79,8 +77,8 @@
 - [Free Uncensored AI API](https://malibu.tech/uncensored/free-uncensored-ai-api/): 1,000,000 free tokens per day with no credit card via instant signup and Apple Silicon warm pool routing.
 - [Private TEE Uncensored AI](https://malibu.tech/uncensored/private-tee-uncensored-ai/): Hardware Intel TDX and NVIDIA TEE verification vs non-TEE community routes vs local Mac execution.
 - [USDC & x402 Uncensored AI API](https://malibu.tech/uncensored/crypto-usdc-x402-ai-api/): Pay-per-request Base USDC via HTTP 402 and non-expiring universal credits without KYC or cards.
-- [DeepSeek V4.1 vs. GLM 5.3 Uncensored](https://malibu.tech/uncensored/deepseek-v41-uncensored-vs-glm-53-uncensored/): Free Apple Silicon pool eligibility, Builder Plan rates, and Intel TDX TEE routing comparison.
-- [Qwen 4 35B vs. DeepSeek V4.1 Uncensored](https://malibu.tech/uncensored/qwen-4-35b-uncensored-vs-deepseek-v41-uncensored/): Builder Plan output pricing ($0.280 vs $0.485 out per 1M) and workload trade-offs.
+- [DeepSeek V4.1 vs. GLM 5.3 Uncensored](https://malibu.tech/uncensored/deepseek-v41-uncensored-vs-glm-53-uncensored/): Free Apple Silicon pool eligibility, pay-as-you-go rates, and Intel TDX TEE routing comparison.
+- [Qwen 4 35B vs. DeepSeek V4.1 Uncensored](https://malibu.tech/uncensored/qwen-4-35b-uncensored-vs-deepseek-v41-uncensored/): Pay-as-you-go pricing ($0.12/$0.72 vs $0.15/$0.56 per 1M), Malibu Plans member discounts, and workload trade-offs.
 - [Client Integration Guides](https://malibu.tech/docs/guides/sillytavern): Setup guides for [SillyTavern](https://malibu.tech/docs/guides/sillytavern), [Janitor AI](https://malibu.tech/docs/guides/janitor-ai), [OpenWebUI & LibreChat](https://malibu.tech/docs/guides/openwebui-librechat), [Coding Agents](https://malibu.tech/docs/guides/coding-agents-uncensored), and [Freebuff & FreeMilk BYO provider](https://malibu.tech/docs/guides/freebuff-freemilk).
 
 ## Comparisons
@@ -93,7 +91,7 @@
 - [Malibu vs. OpenRouter](https://malibu.tech/vs/openrouter/): Zero deposit surcharge vs 5.5% card fee, 1M/day free uncensored pool access, Malibu Plans discounts, and hardware attestation.
 - [Malibu vs. Featherless AI](https://malibu.tech/vs/featherless/): 1M/day free API, unrestricted coding-agent support, 1M context windows, and non-expiring credits vs $25/mo human-chat-only concurrency limits.
 - [Malibu vs. NanoGPT](https://malibu.tech/vs/nanogpt/): 1M/day free API, hardware TEE verification, Anthropic SDK support, and HTTP 402 per-call settlement vs crypto-prepaid aggregation.
-- [Malibu vs. NEAR AI Cloud](https://malibu.tech/vs/near-ai/): RFC 9458 EHBP encryption, $0.58/$1.79 DeepSeek V4.1 Flash 1214 Uncensored TEE rate ($0.128/$0.485 non-TEE Builder Plan), Confined ZDR proofs, and 1M/day free pool tier.
+- [Malibu vs. NEAR AI Cloud](https://malibu.tech/vs/near-ai/): RFC 9458 EHBP encryption, $0.58/$1.79 DeepSeek V4.1 Flash 1214 Uncensored TEE rate, Confined ZDR proofs, and 1M/day free pool tier.
 - [Character.ai API Alternative](https://malibu.tech/vs/character-ai-api/): Official OpenAI and Anthropic API for character apps, SillyTavern, and Janitor AI with 1M free daily tokens and no platform filter walls.
 - [Malibu vs. Direct Cloud APIs](https://malibu.tech/vs/cloud-apis/): Claude and GPT savings, uncensored models, unified OpenAI and Anthropic endpoints, and zero card or KYC barriers.
 

@@ -260,7 +260,7 @@ test('all hardcoded /models/<slug>/ links, cited catalog prices, docs, and feed 
 
   // Reconcile cited per-1M token rates in guides directly against real live-snapshot buildPricingCatalog output.
   const expectedPrices = [
-    ['deepseek-v4.1-flash-uncensored', '$0.15', '$0.55'],
+    ['deepseek-v4.1-flash-uncensored', '$0.15', '$0.56'],
     ['deepseek-v4.1-flash-1214-uncensored-tee', '$0.58', '$1.79'],
     ['glm-5.3-flash-uncensored', '$0.096', '$0.32'],
     ['glm-5.3-uncensored', '$1.25', '$3.15'],
