@@ -199,7 +199,7 @@ test('Console surfaces Plans & Billing, derived rates, official discounts, and W
   assert.match(dashboardJs, /summarizeLiveModels/);
   assert.match(dashboardJs, /buildPaymentRailPills/);
   assert.match(dashboardJs, /console-quick-strip/);
-  assert.match(dashboardJs, /API Key Sellers Market/);
+  assert.doesNotMatch(dashboardJs, /API Key Sellers Market|Open Seller Earn|Sell API Keys/);
   assert.doesNotMatch(dashboardJs, /Enterprise Postpaid USD|Enterprise USD|Credit \/ Debit Card \(Stripe\) · Planned|USDT on Tron \(TRC-20\) · Soon/);
   assert.doesNotMatch(read('console/views/limits.js'), /postpaid enterprise limits|Enterprise USD/i);
 });
@@ -275,12 +275,7 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
 
   const indexHtml = read('index.html');
   assert.doesNotMatch(indexHtml, /Inside Malibu for Mac|Turn an idle Mac into supply|Have a Mac\? Earn credits|data-app-tour/);
-  assert.match(indexHtml, /id="sellers-market"/);
-  assert.match(indexHtml, /Earn from unused API capacity\./);
-  assert.match(indexHtml, /<span class="sellers-step-num">04<\/span>/);
-  assert.match(indexHtml, /Get paid in USDC/);
-  assert.match(indexHtml, /href="\/console\/"[^>]*>Start earning →/);
-  assert.match(indexHtml, /href="\/models\/"[^>]*>View live rates/);
+  assert.doesNotMatch(indexHtml, /id="sellers-market"|Earn from unused API capacity\./);
   assert.doesNotMatch(indexHtml, /class="sellers-foot-strip"/);
   assert.match(indexHtml, /How Malibu saves you money\./);
   assert.match(indexHtml, /Malibu routes your requests to competitively priced AI inference providers, automatically switching when a better price becomes available\./);
