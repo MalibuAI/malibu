@@ -71,13 +71,13 @@ module.exports = async function handler(req, res) {
       ghHeaders.Authorization = `Bearer ${ghToken}`;
     }
 
-    async function fetchLatestCommit(composePath) {
+    async function fetchLatestCommit(composePath, signal) {
       let sha = null;
       let date = null;
       try {
         const commitsUrl = `https://api.github.com/repos/${MALIBU_CORE_REPO}/commits?path=${encodeURIComponent(composePath)}&sha=${encodeURIComponent(MALIBU_CORE_BRANCH)}&per_page=1`;
         const commitsResp = await fetch(commitsUrl, {
-          signal: controller.signal,
+          signal,
           redirect: 'error',
           headers: ghHeaders,
         });
@@ -107,7 +107,7 @@ module.exports = async function handler(req, res) {
     // deploy/tee/docker-compose.prod.yaml. If the unauthenticated GitHub REST
     // API is rate-limited or unavailable, fall back to raw.githubusercontent.com
     // at `main` so compose pin metadata still loads cleanly.
-    const { sha: composeCommitSha, date: composeCommitDate } = await fetchLatestCommit(MALIBU_COMPOSE_PATH);
+    const { sha: composeCommitSha, date: composeCommitDate } = await fetchLatestCommit(MALIBU_COMPOSE_PATH, controller.signal);
 
     const ref = composeCommitSha || MALIBU_CORE_BRANCH;
     const rawUrl = `https://raw.githubusercontent.com/${MALIBU_CORE_REPO}/${ref}/${MALIBU_COMPOSE_PATH}`;
@@ -151,15 +151,21 @@ module.exports = async function handler(req, res) {
       : null;
     const composeFileUrl = `https://github.com/${MALIBU_CORE_REPO}/blob/${ref}/${MALIBU_COMPOSE_PATH}`;
 
+    // Prod fetch completed; release its timer before the optional standby lookup
+    // so a slow standby fetch can never abort or fail the prod response.
+    clearTimeout(timer);
+
     // Best-effort lookup of the standby compose used in rolling dual-compose
     // deployments. Missing or unreadable standby data never breaks prod output.
     let standby = null;
+    const standbyController = new AbortController();
+    const standbyTimer = setTimeout(() => standbyController.abort(), 4000);
     try {
-      const { sha: standbyCommitSha, date: standbyCommitDate } = await fetchLatestCommit(MALIBU_STANDBY_COMPOSE_PATH);
+      const { sha: standbyCommitSha, date: standbyCommitDate } = await fetchLatestCommit(MALIBU_STANDBY_COMPOSE_PATH, standbyController.signal);
       const standbyRef = standbyCommitSha || MALIBU_CORE_BRANCH;
       const standbyRawUrl = `https://raw.githubusercontent.com/${MALIBU_CORE_REPO}/${standbyRef}/${MALIBU_STANDBY_COMPOSE_PATH}`;
       const standbyResp = await fetch(standbyRawUrl, {
-        signal: controller.signal,
+        signal: standbyController.signal,
         redirect: 'error',
         headers: {
           Accept: 'text/plain',
@@ -188,6 +194,9 @@ module.exports = async function handler(req, res) {
       }
     } catch {
       standby = null;
+    } finally {
+      clearTimeout(standbyTimer);
+      standbyController.abort();
     }
 
     const authorizedComposeFiles = [

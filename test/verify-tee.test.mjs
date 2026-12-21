@@ -407,6 +407,33 @@ test('api/tee-reference includes standby metadata and authorized_compose_files',
     assert.equal(out.standby.replication_role, 'standby');
     assert.equal(out.authorized_compose_files.length, 2);
     assert.deepEqual(out.authorized_compose_files.map((x) => x.target), ['prod', 'standby']);
+
+    // Standby fetch failure/timeout never breaks prod output.
+    globalThis.fetch = async (url) => {
+      const s = String(url);
+      if (s.includes(MALIBU_STANDBY_COMPOSE_PATH) || s.includes(encodeURIComponent(MALIBU_STANDBY_COMPOSE_PATH))) {
+        const err = new Error('aborted');
+        err.name = 'AbortError';
+        throw err;
+      }
+      if (s.startsWith('https://api.github.com/')) {
+        return new Response(JSON.stringify([{
+          sha: prodSha,
+          commit: { committer: { date: '2026-12-21T00:00:00Z' } },
+        }]), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return new Response(SAMPLE_COMPOSE_PROD, { status: 200, headers: { 'content-type': 'text/plain' } });
+    };
+    payload = '';
+    await teeReferenceHandler({ method: 'GET' }, {
+      statusCode: 0,
+      setHeader() {},
+      end(p) { payload = p; },
+    });
+    const fallbackOut = JSON.parse(payload);
+    assert.equal(fallbackOut.status, 'OK');
+    assert.equal(fallbackOut.standby, null);
+    assert.equal(fallbackOut.authorized_compose_files.length, 1);
   } finally {
     globalThis.fetch = realFetch;
   }
@@ -646,11 +673,11 @@ test('release cross-check compares compose pins with the live quote and bundle',
   assert.ok(undeclared.every((c) => !c.passed && c.advisory));
   // The confinement comparison needs a DCAP-verified quote.
   assert.equal(crossCheckRelease(reference, { ...live, quoteVerified: false })[0].passed, false);
-  // Dual-compose standby gateway image pin parity check.
+  // Dual-compose standby gateway image pin parity check (mismatch is advisory during rolling deploys).
   const standbyOk = crossCheckRelease({ ...reference, standby: { gateway_image_digest: reference.gateway_image_digest } }, live);
   assert.ok(standbyOk.some((c) => c.name === 'standby_gateway_pin_parity' && c.passed));
   const standbyMismatch = crossCheckRelease({ ...reference, standby: { gateway_image_digest: `sha256:${'00'.repeat(32)}` } }, live);
-  assert.ok(standbyMismatch.some((c) => c.name === 'standby_gateway_pin_parity' && !c.passed));
+  assert.ok(standbyMismatch.some((c) => c.name === 'standby_gateway_pin_parity' && !c.passed && c.advisory === true));
 });
 
 test('badge and limitation text match what was actually verified', async () => {
