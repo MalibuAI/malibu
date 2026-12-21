@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { UNLIMITED_PLAN, WHOLESALE_TIERS } from '../src/plans-data.mjs';
@@ -223,19 +223,19 @@ test('parseUnlimitedPlanSummary normalizes live catalog flags, usage, and 7-day 
     ctaDisabled: true,
   });
   assert.deepEqual(resolveUnlimitedCardView({ active: false, hasCatalog: true, salesEnabled: true, soldOut: true, priceUsd: 25 }), {
-    badgeText: 'Sold out (50 max)',
+    badgeText: 'Sold out',
     badgeClass: '',
     ctaLabel: 'Sold out',
     ctaDisabled: true,
   });
   assert.deepEqual(resolveUnlimitedCardView({ active: false, hasCatalog: true, salesEnabled: true, soldOut: false, priceUsd: 25 }), {
-    badgeText: 'Beta open · 50 max',
+    badgeText: 'Open',
     badgeClass: 'pro',
     ctaLabel: 'Activate ($25 / 30d)',
     ctaDisabled: false,
   });
   assert.deepEqual(resolveUnlimitedCardView({ active: false, hasCatalog: true, salesEnabled: true, soldOut: false, priceUsd: 25 }, { planInFlight: true }), {
-    badgeText: 'Beta open · 50 max',
+    badgeText: 'Open',
     badgeClass: 'pro',
     ctaLabel: 'Activate ($25 / 30d)',
     ctaDisabled: true,
@@ -274,7 +274,7 @@ test('formatPlanSubscribeError maps Unlimited and Deposit error codes cleanly', 
   assert.match(customIns.message, /\$20\.00 more/);
 
   assert.match(formatPlanSubscribeError({ code: 'plan_sales_closed' }, UNLIMITED_PLAN).message, /paused/);
-  assert.match(formatPlanSubscribeError({ code: 'plan_sold_out' }, UNLIMITED_PLAN).message, /50-subscriber capacity/);
+  assert.match(formatPlanSubscribeError({ code: 'plan_sold_out' }, UNLIMITED_PLAN).message, /temporarily full/);
   assert.match(formatPlanSubscribeError({ code: 'plan_already_active' }, UNLIMITED_PLAN).message, /within 7 days/);
   assert.match(formatPlanSubscribeError({ code: 'auto_renew_unsupported' }, UNLIMITED_PLAN).message, /renews by hand.*subscribe by card/);
   assert.match(formatPlanSubscribeError({ code: 'plan_idempotency_conflict' }, UNLIMITED_PLAN).message, /conflicted/);
@@ -408,4 +408,31 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
   assert.equal(formatPlanPrice(25), '$25');
   assert.equal(formatPlanPrice(24.999999), '$25');
   assert.equal(formatPlanPrice(24.5), '$24.50');
+});
+
+test('no remaining betaCap references or retired 50-seat Unlimited cap copy across active surfaces', () => {
+  assert.equal('betaCap' in UNLIMITED_PLAN, false);
+  const skipDirs = new Set(['node_modules', '.git', 'dist']);
+  const textExt = /\.(?:js|mjs|ts|html|mdx|md|json)$/;
+  const copyRe = /\b50 max\b|50-subscriber|limited to 50 seats|\b50 seats\b|The Unlimited Plan beta is/i;
+  const walk = (dir) => {
+    const out = [];
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (skipDirs.has(entry.name)) continue;
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) out.push(...walk(full));
+      else if (textExt.test(entry.name)) out.push(full);
+    }
+    return out;
+  };
+  const copyDirs = new Set(['console', 'src', 'plans', 'unlimited', 'docs']);
+  for (const root of ['console', 'src', 'plans', 'unlimited', 'docs', 'scripts']) {
+    for (const file of walk(join(process.cwd(), root))) {
+      const content = readFileSync(file, 'utf8');
+      assert.equal(content.includes('betaCap'), false, `${file} must not reference betaCap`);
+      if (copyDirs.has(root)) {
+        assert.equal(copyRe.test(content), false, `${file} must not advertise the retired 50-seat beta cap`);
+      }
+    }
+  }
 });

@@ -334,7 +334,7 @@ export function formatUnlimitedSubscriptionError(err, fallback) {
     case 'plan_already_active':
       return 'You already have an active Unlimited Plan. Manage it below.';
     case 'plan_sold_out':
-      return 'The Unlimited Plan beta is full right now. Try again as seats open.';
+      return 'Unlimited Plan capacity is temporarily full right now. Try again shortly.';
     case 'plan_sales_closed':
       return 'Unlimited Plan sales are paused right now.';
     case 'mode_unavailable':
