@@ -25,7 +25,7 @@ export const UNLIMITED_FUNNEL_CONFIG = Object.freeze({
   brand: Object.freeze({
     name: 'Malibu',
     planName: 'Unlimited Plan',
-    plansFamilyName: 'Malibu Plans',
+    plansFamilyName: 'Member Tiers',
     logoMarkWhite: '/logo-mark-white.png',
     canonicalUrl: 'https://malibu.tech/unlimited/',
   }),

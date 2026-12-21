@@ -5,12 +5,12 @@
     {
       "id": "plans-up-to-12-off-2026-12-21",
       "date": "2026-12-21",
-      "title": "Malibu Plans now take up to 12% off automatically",
+      "title": "Member Tiers now take up to 12% off automatically",
       "summary": "Deposit $9 or more in 30 days by card, Base USDC, or Tron USDT and get 5% to 12% off live pay-as-you-go prices on 11 popular models. Nothing to subscribe to, and every credit stays yours with no expiry.",
       "badge": "PRICING",
-      "cta_label": "See Plans",
+      "cta_label": "See Pricing",
       "cta_url": "/plans/",
-      "banner_text": "Malibu Plans: deposit $9+ in 30 days for up to 12% off 11 popular models. No subscription, credits never expire",
+      "banner_text": "Member Tiers: deposit $9+ in 30 days for up to 12% off 11 popular models. No subscription, credits never expire",
       "pinned_banner": true,
       "surfaces": [
         "web_banner",
@@ -175,12 +175,12 @@
     {
       "id": "malibu-plans-live-2026-12-09",
       "date": "2026-12-09",
-      "title": "Malibu Plans are live: $9 Starter & $19 Builder",
+      "title": "Member Tiers are live: $9 Starter & $19 Builder",
       "summary": "$0 effective fee, and 100% of your Base USDC deposit stays as non-expiring universal credits across all Malibu models.",
       "badge": "NEW",
-      "cta_label": "See Plans",
+      "cta_label": "See Pricing",
       "cta_url": "/plans/",
-      "banner_text": "Malibu Plans are live: $9 Starter & $19 Builder ($0 effective fee, 100% stays as non-expiring credits across all Malibu models)",
+      "banner_text": "Member Tiers are live: $9 Starter & $19 Builder ($0 effective fee, 100% stays as non-expiring credits across all Malibu models)",
       "pinned_banner": false,
       "surfaces": [
         "web_banner",

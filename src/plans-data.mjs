@@ -69,7 +69,7 @@ export const UNLIMITED_PLAN = Object.freeze({
   fairUseWeights: Object.freeze({ cached: 0.005, uncached: 0.25, output: 1 }),
   newSignups: true,
   excludedVariants: unlimitedExcludedVariants(),
-  summary: `Flat-rate $${UNLIMITED_SEAT_PRICE_USD}/month per seat subscription fee for ${UNLIMITED_MODEL.name} coding-agent calls across 2 concurrent slots per seat. No monthly token cap; very heavy days run in a slower lane instead of stopping. Never billed extra for the covered model. Consumed on activation (does not stay as credits); card subscriptions renew automatically, balance purchases renew by hand; stackable with Starter to Max Malibu Plans.`,
+  summary: `Flat-rate $${UNLIMITED_SEAT_PRICE_USD}/month per seat subscription fee for ${UNLIMITED_MODEL.name} coding-agent calls across 2 concurrent slots per seat. No monthly token cap; very heavy days run in a slower lane instead of stopping. Never billed extra for the covered model. Consumed on activation (does not stay as credits); card subscriptions renew automatically, balance purchases renew by hand; stackable with Starter to Max Member Tiers.`,
 });
 
 // The /pilot/ waitlist now points at the launched plan on /unlimited/.
@@ -363,7 +363,7 @@ export function formatBlendedUsd(usdPerMillion) {
   return `$${n.toFixed(3)}`;
 }
 
-// Malibu Plans Member Tiers.
+// Member Tiers.
 // Paid deposits (Stripe card, Base USDC, Tron USDT) in the last 30 days unlock
 // tiers automatically; 100% stays spendable as non-expiring universal credits.
 export const MEMBER_TIER_WINDOW_DAYS = 30;
@@ -372,7 +372,7 @@ export const MEMBER_TIERS = Object.freeze([
   Object.freeze({
     id: 'starter',
     tier: 'starter',
-    name: 'Starter Plan',
+    name: 'Starter',
     shortName: 'Starter',
     priceUsd: 9,
     minDepositCredits: 9_000_000,
@@ -386,7 +386,7 @@ export const MEMBER_TIERS = Object.freeze([
   Object.freeze({
     id: 'builder',
     tier: 'builder',
-    name: 'Builder Plan',
+    name: 'Builder',
     shortName: 'Builder',
     priceUsd: 19,
     minDepositCredits: 19_000_000,
@@ -400,7 +400,7 @@ export const MEMBER_TIERS = Object.freeze([
   Object.freeze({
     id: 'pro',
     tier: 'pro',
-    name: 'Pro Plan',
+    name: 'Pro',
     shortName: 'Pro',
     priceUsd: 49,
     minDepositCredits: 49_000_000,
@@ -414,7 +414,7 @@ export const MEMBER_TIERS = Object.freeze([
   Object.freeze({
     id: 'max',
     tier: 'max',
-    name: 'Max Plan',
+    name: 'Max',
     shortName: 'Max',
     priceUsd: 149,
     minDepositCredits: 149_000_000,

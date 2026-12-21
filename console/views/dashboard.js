@@ -101,10 +101,10 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
   root.innerHTML = `
     <div data-plans-banner-slot></div>
     <div class="home-top-bar">
-      <p class="sub">Discounted router balance, 1M/day free tier on eligible accounts, Malibu Plans, and recent gateway requests.</p>
+      <p class="sub">Discounted router balance, 1M/day free tier on eligible accounts, Member Tiers, and recent gateway requests.</p>
       <div class="home-top-actions">
         <button class="btn ghost" type="button" data-go="keys">+ Create API key</button>
-        <button class="btn" type="button" data-go="balance">Plans &amp; Credits</button>
+        <button class="btn" type="button" data-go="balance">Pricing &amp; Credits</button>
       </div>
     </div>
     <div data-content class="empty">Loading…</div>`;
@@ -239,10 +239,10 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
             <button type="button" class="linkish" data-go="chat">Open Chat &amp; Agent →</button>
           </div>
           <div class="what-you-get-card">
-            <div class="lbl">Malibu Plans ($9 to $149)</div>
+            <div class="lbl">Member Tiers ($9 to $149)</div>
             <div class="val">100% kept</div>
             <div class="hint">Deposits stay spendable forever as credits. Or pick the flat-rate <a href="/unlimited/">Unlimited Plan</a>.</div>
-            <button type="button" class="linkish" data-go="balance">See Plans &amp; rates →</button>
+            <button type="button" class="linkish" data-go="balance">See Pricing &amp; rates →</button>
           </div>
         </div>
         <div class="panel">
@@ -335,7 +335,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
       el.innerHTML = `
         <div class="console-quick-strip" aria-label="Quick navigation across Malibu Console">
           <button type="button" class="quick-pill" data-go="models"><strong>Models</strong><span>Up to 86% off official</span></button>
-          <button type="button" class="quick-pill" data-go="balance"><strong>Malibu Plans</strong><span>$9-$149 · 100% credits kept</span></button>
+          <button type="button" class="quick-pill" data-go="balance"><strong>Member Tiers</strong><span>$9-$149 · 100% credits kept</span></button>
           <button type="button" class="quick-pill" data-go="keys"><strong>API Keys</strong><span>OpenAI &amp; Anthropic URL</span></button>
         </div>
         <div class="home-hero-grid">

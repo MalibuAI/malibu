@@ -29,10 +29,10 @@ OpenCode integrates with Malibu via `@ai-sdk/openai-compatible` in `opencode.jso
 }
 ```
 
-Export `MALIBU_API_KEY="mp_your_api_key_here"` and run `opencode`. Switch `"model"` to `"malibu/deepseek-v4.1-flash"` ([Malibu Plans](https://malibu.tech/plans/)) or `"malibu/deepseek-v4.1-flash-uncensored"` for heavier runs, or verify via [Chat Completions](/api/chat-completions).
+Export `MALIBU_API_KEY="mp_your_api_key_here"` and run `opencode`. Switch `"model"` to `"malibu/deepseek-v4.1-flash"` ([Member Tiers](https://malibu.tech/plans/)) or `"malibu/deepseek-v4.1-flash-uncensored"` for heavier runs, or verify via [Chat Completions](/api/chat-completions).
 
 ## Caching, billing, and gotchas
 
 - **Prefix caching:** DeepSeek V4.1 routes apply automatic prefix-cache discounts; check live PAYG and member rates on [malibu.tech/models](https://malibu.tech/models/) and [malibu.tech/plans](https://malibu.tech/plans/).
-- **Malibu Plans & PAYG:** Compare prepaid PAYG credits and recurring tiers on [malibu.tech/plans](https://malibu.tech/plans/).
+- **Member Tiers & PAYG:** Compare prepaid PAYG credits and recurring tiers on [malibu.tech/plans](https://malibu.tech/plans/).
 - **Confidential execution:** Use `malibu/deepseek-v4.1-flash-1214-uncensored-tee` for Intel TDX attestation ([Trust Center](https://malibu.tech/trust/)).

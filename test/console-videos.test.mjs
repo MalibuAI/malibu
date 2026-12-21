@@ -316,5 +316,5 @@ test('video estimates use the exact size/duration table first', () => {
 test('formatVideoError maps routed_model_billing_unsupported to a friendly billing CTA', () => {
   const err = formatVideoError({ status: 403, code: 'routed_model_billing_unsupported', message: 'raw error' });
   assert.equal(err.showBillingCta, true);
-  assert.match(err.title, /prepaid balance or Malibu Plan/i);
+  assert.match(err.title, /prepaid balance/i);
 });

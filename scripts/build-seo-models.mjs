@@ -264,7 +264,7 @@ export function buildModelFaqs(item) {
     : '';
   const plan = planMatchFor(item);
   const planNote = plan
-    ? ` Under Malibu Plans, ${item.name} is one of the ${MEMBER_COVERED_MODELS.length} covered models: paid deposits of ${PLAN_PRICE_RANGE} in the last 30 days take ${PLAN_DISCOUNT_RANGE} off its live pay-as-you-go rate.`
+    ? ` Under Member Tiers, ${item.name} is one of the ${MEMBER_COVERED_MODELS.length} covered models: paid deposits of ${PLAN_PRICE_RANGE} in the last 30 days take ${PLAN_DISCOUNT_RANGE} off its live pay-as-you-go rate.`
     : '';
 
   const privacyAnswer = item.tee
@@ -475,7 +475,7 @@ function renderModelBodyHtml(item, allItems) {
   const quotaTitle = item.source === 'apple_silicon' ? '1M/day Mac Pool' : 'Pay-As-You-Go';
   const quotaSub = item.source === 'apple_silicon'
     ? 'Free daily tokens with GitHub or wallet sign-in (subject to live slots), then USDC Base x402'
-    : 'Bills per million tokens via Base USDC, x402, or Malibu Plans';
+    : 'Bills per million tokens via Base USDC, x402, or Member Tiers';
   const plan = planMatchFor(item);
   const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
   const showRef = cmp.discountPct > 0;
@@ -555,9 +555,9 @@ function renderModelBodyHtml(item, allItems) {
     ${memberPriceNoteText(item.price) ? `<p class="pricing-member-note">${escapeHtml(memberPriceNoteText(item.price))}</p>` : ''}
 
     ${plan ? `
-    <section class="model-detail-section" aria-label="Malibu Plans member rates">
-      <h2>Malibu Plans member rates</h2>
-      <p class="hint" style="margin:0 0 12px;">Paid deposits of ${escapeHtml(PLAN_PRICE_RANGE)} over the last 30 days (card, Base USDC, or Tron USDT) take ${escapeHtml(PLAN_DISCOUNT_RANGE)} off the live pay-as-you-go rate on ${escapeHtml(item.name)}, with nothing to subscribe to. 100% of your deposit remains spendable as non-expiring universal credits across all models. <a href="/plans/">Compare Malibu Plans →</a></p>
+    <section class="model-detail-section" aria-label="Member Tier rates">
+      <h2>Member Tier rates</h2>
+      <p class="hint" style="margin:0 0 12px;">Paid deposits of ${escapeHtml(PLAN_PRICE_RANGE)} over the last 30 days (card, Base USDC, or Tron USDT) take ${escapeHtml(PLAN_DISCOUNT_RANGE)} off the live pay-as-you-go rate on ${escapeHtml(item.name)}, with nothing to subscribe to. 100% of your deposit remains spendable as non-expiring universal credits across all models. <a href="/plans/">See pricing →</a></p>
       <div class="pricing-table-wrap">
         <table class="pricing-table">
           <thead>
@@ -831,7 +831,7 @@ export function renderModelMarkdown(item, generatedAt = new Date().toISOString()
 
   if (plan) {
     lines.push(
-      '## Malibu Plans member rates',
+      '## Member Tier rates',
       '',
       '| Tier | Input / 1M | Output / 1M |',
       '| --- | ---: | ---: |',
@@ -892,7 +892,7 @@ export function renderLlmsFullTxt(models, generatedAt = new Date().toISOString()
     `- Qwen 4 35B vs. DeepSeek V4.1 Uncensored: ${SITE}/uncensored/qwen-4-35b-uncensored-vs-deepseek-v41-uncensored/`,
     `- Client Guides (SillyTavern, Janitor AI, OpenWebUI/LibreChat, Coding Agents, Freebuff & FreeMilk): ${SITE}/docs/guides/sillytavern`,
     '',
-    '## Malibu Plans (Member Discounts)',
+    '## Member Tiers (Member Discounts)',
     'Paid deposits by card, Base USDC, or Tron USDT over the last 30 days set the tier automatically, with nothing to subscribe to. 100% of every deposit stays spendable as non-expiring universal credits across all Malibu models.',
     ...PUBLIC_PLANS.map((t) => `- **${t.name}** ($${t.priceUsd} deposited in 30 days): ${t.discountLabel} off live pay-as-you-go on the ${MEMBER_COVERED_MODELS.length} covered models.`),
     `- Covered models: ${MEMBER_COVERED_MODELS.map((m) => m.slug).join(', ')}. Claude models, TEE routes, and other models bill at standard pay-as-you-go.`,

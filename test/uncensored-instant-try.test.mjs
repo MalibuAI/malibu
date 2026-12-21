@@ -542,7 +542,7 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
   assert.ok(hubHtml.includes(`DeepSeek V4.1 Flash 1214 Uncensored at ${pricing.starterMemberRate}`));
   assert.ok(hubHtml.includes(`DeepSeek V4.1 Flash 1214 Uncensored at ${pricing.builderMemberRate}`));
   assert.doesNotMatch(hubHtml, /Tier [12] rates|on Builder Plan/);
-  assert.ok(hubHtml.includes(`Compare Pro (${pricing.proPrice}) and Max (${pricing.maxPrice}) Plans`));
+  assert.ok(hubHtml.includes(`Compare Pro (${pricing.proPrice}) and Max (${pricing.maxPrice}) tiers`));
 
   // Hero starter chips must sit inside [data-instant-try]: initUncensoredTry binds them from that root.
   const heroSection = hubHtml.match(/<section id="instant-try"[\s\S]*?<\/section>/)?.[0] || '';
@@ -551,7 +551,7 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
 
   // FAQ copy in content/uncensored/index.md is plain text, so guard it against plans-data drift.
   const hubSource = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'content', 'uncensored', 'index.md'), 'utf8');
-  assert.ok(hubSource.includes(`Starter Plan (${pricing.starterPrice}), Builder Plan (${pricing.builderPrice}), Pro Plan (${pricing.proPrice}), and Max Plan (${pricing.maxPrice})`));
+  assert.ok(hubSource.includes(`Starter (${pricing.starterPrice}), Builder (${pricing.builderPrice}), Pro (${pricing.proPrice}), and Max (${pricing.maxPrice})`));
   assert.ok(hubSource.includes(`${pricing.freeDailyTokens} free tokens per UTC day`));
   assert.ok(hubHtml.includes(`${pricing.freeDailyShort} free tokens/day`));
   assert.doesNotMatch(hubHtml, /Hardware TEE routes|5-hour caps/);

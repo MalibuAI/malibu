@@ -136,9 +136,9 @@ test('parseMemberTierStatus handles none, active builder shortfall, and max tier
     },
     LIVE_CATALOG,
   );
-  assert.equal(builder.tierLabel, 'Builder Plan');
+  assert.equal(builder.tierLabel, 'Builder');
   assert.equal(builder.discountLabel, '8%');
-  assert.equal(builder.nextTierLabel, 'Pro Plan');
+  assert.equal(builder.nextTierLabel, 'Pro');
   assert.equal(builder.nextTierShortfallUsd, 24);
   assert.equal(builder.isMax, false);
 
@@ -254,7 +254,7 @@ test('member tier renderers, signed-out preview, legacy notice, and 410 handler 
   );
 
   const signedOutLive = renderSignedOutHtml('builder', undefined, { memberTiers: norm });
-  assert.match(signedOutLive, /Sign in to deposit for Builder Plan \(8% off\)/);
+  assert.match(signedOutLive, /Sign in to deposit for Builder \(8% off\)/);
   assert.match(signedOutLive, /11 covered models/);
   assert.match(signedOutLive, /Unlimited Plan/);
   assert.equal(/[—–]/.test(signedOutLive), false);
@@ -265,11 +265,11 @@ test('member tier renderers, signed-out preview, legacy notice, and 410 handler 
   const signedOutNoLabel = renderSignedOutHtml('starter', undefined, {
     memberTiers: {
       windowDays: 30,
-      tiers: [{ id: 'starter', name: 'Starter Plan', shortName: 'Starter', priceUsd: 9, discountBps: 500, badge: '5% off' }],
+      tiers: [{ id: 'starter', name: 'Starter', shortName: 'Starter', priceUsd: 9, discountBps: 500, badge: '5% off' }],
       models: norm.models,
     },
   });
-  assert.match(signedOutNoLabel, /Starter Plan \(5% off\)/);
+  assert.match(signedOutNoLabel, /Starter \(5% off\)/);
   assert.equal(/\bundefined\b/.test(signedOutNoLabel), false);
 
   // Hostile markup and non-numeric values in caller-supplied tier metadata stay inert and escaped.
@@ -291,7 +291,7 @@ test('member tier renderers, signed-out preview, legacy notice, and 410 handler 
   assert.equal(hostileOut.includes('<img'), false);
   assert.equal(hostileOut.includes('<script>'), false);
   assert.equal(hostileOut.includes('<svg onload'), false);
-  assert.ok(hostileOut.includes('Starter Plan'));
+  assert.ok(hostileOut.includes('Starter'));
   assert.ok(hostileOut.includes('5% off'));
 
   // Unsorted caller-supplied tiers and missing badge/shortName are normalized and sorted.
@@ -386,7 +386,7 @@ test('member tier renderers, signed-out preview, legacy notice, and 410 handler 
   }, { id: 'starter', name: 'Starter Plan', priceUsd: 9 });
   assert.equal(err410.clearPending, true);
   assert.equal(err410.refreshCatalog, true);
-  assert.match(err410.message, /automatic member tiers/i);
+  assert.match(err410.message, /Member Tiers unlock automatically/i);
 
   // Unrelated HTTP 410 errors must NOT trigger member-tiers copy or catalog refresh.
   const other410 = formatPlanSubscribeError({

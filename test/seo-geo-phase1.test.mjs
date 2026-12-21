@@ -119,9 +119,9 @@ test('renderModelPageHtml injects canonical, markdown alternate, escaped JSON-LD
     price: { prompt: '$0.14', completion: '$0.48', cached: '$0.024' },
   };
   const coveredHtml = renderModelPageHtml(shellHtml, coveredItem, [coveredItem]);
-  assert.match(coveredHtml, /Malibu Plans member rates/);
-  // Max Plan: 12% off $0.14 / $0.48.
-  assert.match(coveredHtml, /Max Plan \(\$149 in 30 days, 12% off\)<\/td><td class="pricing-cell-num">\$0\.123<\/td><td class="pricing-cell-num">\$0\.422</);
+  assert.match(coveredHtml, /Member Tier rates/);
+  // Max: 12% off $0.14 / $0.48.
+  assert.match(coveredHtml, /Max \(\$149 in 30 days, 12% off\)<\/td><td class="pricing-cell-num">\$0\.123<\/td><td class="pricing-cell-num">\$0\.422</);
   assert.doesNotMatch(coveredHtml, /Tier [12]|\/ 30d\)/);
   assert.doesNotMatch(liveHtml, /<meta name="robots" content="noindex/);
   assert.doesNotMatch(liveHtml, /\u2014|Wholesale Pass|streamvc|MacProvider/i);
@@ -157,7 +157,7 @@ test('renderLlmsFullTxt stays under 100 KB and excludes forbidden terms', () => 
   assert.match(txt, /https:\/\/malibu\.tech\/pricing-index\.json/);
   assert.match(txt, /https:\/\/malibu\.tech\/model-health\.json/);
   assert.match(txt, /deepseek-v4\.1-flash-uncensored/);
-  assert.match(txt, /Starter Plan.*Builder Plan.*Pro Plan.*Max Plan/s);
+  assert.match(txt, /Starter.*Builder.*Pro.*Max/s);
   assert.doesNotMatch(txt, /Wholesale Pass|streamvc|\bvenice\b/i);
 
   // Verify line-safe UTF-8 byte truncation when catalog exceeds 100 KB

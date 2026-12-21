@@ -1979,7 +1979,7 @@ export function renderAgentTokenCostBar(catalog = []) {
     + `<div class="pricing-eyebrow">WHAT 1M CODING-AGENT TOKENS COST</div>`
     + `<p class="agent-cost-lead">97% of all tokens cached, 2% uncached input, 1% output at live PAYG rates (<a href="#cost-estimator">Monthly Cost Estimator</a>).</p>`
     + `</div>`
-    + `<a href="/plans/" class="agent-cost-plans-link">See Malibu Plans (5% to 12% off) →</a>`
+    + `<a href="/plans/" class="agent-cost-plans-link">See Member Tiers (5% to 12% off) →</a>`
     + `</div>`
     + `<div class="agent-cost-grid">${cardsHtml}</div>`;
 }
