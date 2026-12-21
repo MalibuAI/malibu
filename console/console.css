@@ -1647,6 +1647,26 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   font-size: 10px;
   color: rgba(250, 251, 255, 0.58);
 }
+/* Top member tier price: a quiet "*" after the model name, explained by one
+   muted line under the table (src/member-display-prices.mjs). Same look as
+   .pricing-member-mark and .pricing-member-note in src/styles.css: keep them
+   in step. */
+.pricing-member-mark {
+  margin-left: 2px;
+  font-size: 11px;
+  color: rgba(250, 251, 255, 0.42);
+  cursor: help;
+  vertical-align: super;
+  line-height: 0;
+}
+
+.c-member-note {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: rgba(250, 251, 255, 0.46);
+}
+
 .c-plan-pill {
   display: inline-flex;
   align-items: center;
