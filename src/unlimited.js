@@ -268,7 +268,7 @@ function initBillingToggle(visitSrc) {
     if (promoStatus) {
       promoStatus.classList.remove('is-err');
       promoStatus.textContent = activePromo
-        ? `Code ${activePromo} will apply on monthly or annual checkout (not the $1 trial).`
+        ? `Code ${activePromo} will be checked at monthly or annual checkout (not the $1 trial).`
         : '';
     }
   };
@@ -331,9 +331,9 @@ function initBillingToggle(visitSrc) {
         codeStrong.textContent = activePromo;
         summaryEl.replaceChildren(
           priceStrong,
-          document.createTextNode(' minus promo '),
+          document.createTextNode(' with promo '),
           codeStrong,
-          document.createTextNode(' (verified at checkout). Cancel in 1 click anytime.'),
+          document.createTextNode(' (checked at checkout). Cancel in 1 click anytime.'),
         );
       }
     }

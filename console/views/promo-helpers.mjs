@@ -297,6 +297,25 @@ export function resolveUnlimitedCheckoutPromo({ mode = 'monthly', seats = 1, pro
   return { ok: true, promoCode: validatedCode, error: '' };
 }
 
+export function resolveStripeCheckoutPromo({ promoState = null, rawInput = null } = {}) {
+  if (promoState?.checking) {
+    return { ok: false, promoCode: '', error: 'Wait for promo code validation to finish before paying.' };
+  }
+  const hasRawInput = rawInput != null;
+  const trimmedRaw = hasRawInput ? String(rawInput).trim() : '';
+  const targetRaw = hasRawInput ? trimmedRaw : String(promoState?.code || '').trim();
+  if (!targetRaw) {
+    return { ok: true, promoCode: '', error: '' };
+  }
+  const targetCode = normalizePromoInput(targetRaw);
+  const result = promoState?.result;
+  const validatedCode = result?.valid === true ? normalizePromoInput(result.code) : '';
+  if (!targetCode || !validatedCode || result?.rail !== 'stripe_card' || validatedCode !== targetCode) {
+    return { ok: false, promoCode: '', error: 'Click Apply to validate your promo code for this amount, or Clear it before paying.' };
+  }
+  return { ok: true, promoCode: validatedCode, error: '' };
+}
+
 export function formatStudioBalanceLabel(balance) {
   const split = parseBalanceSplit(balance);
   if (!split.known) return '';

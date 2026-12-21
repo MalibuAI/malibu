@@ -8,6 +8,7 @@ import {
   PROMO_STORAGE_KEY,
   STUDIO_BONUS_CLARITY_NOTE,
   clearStoredPromoCode,
+  formatPaygBonusLabel,
   formatPaygPromoPreview,
   formatPromoError,
   formatRemainingCountdown,
@@ -18,6 +19,7 @@ import {
   renderCryptoClaimBannerHtml,
   renderPendingStripeGrantsHtml,
   resolveInitialPromoCode,
+  resolveStripeCheckoutPromo,
   resolveUnlimitedCheckoutPromo,
   saveStoredPromoCode,
 } from '../console/views/promo-helpers.mjs';
@@ -180,6 +182,7 @@ test('PAYG promo preview, countdown, crypto claim banner, and pending Stripe gra
     bonus_bps: 1250,
   }, 'base_usdc');
   assert.match(fracPreview, /\+12\.5% bonus credits/);
+  assert.equal(formatPaygBonusLabel({}), 'bonus credits');
 
   const stripePreview = formatPaygPromoPreview({
     valid: true,
@@ -260,6 +263,17 @@ test('resolveUnlimitedCheckoutPromo gates unapplied, checking, and mismatched co
   assert.deepEqual(resolveUnlimitedCheckoutPromo({ mode: 'monthly', seats: 1, promoState: { code: 'SAVE10', result: validMonthly }, rawInput: null }), { ok: true, promoCode: 'SAVE10', error: '' });
 });
 
+test('resolveStripeCheckoutPromo gates unapplied, checking, wrong-rail, and mismatched codes', () => {
+  const validStripe = { valid: true, code: 'CARD10', rail: 'stripe_card' };
+  const validBase = { valid: true, code: 'BASE10', rail: 'base_usdc' };
+  assert.deepEqual(resolveStripeCheckoutPromo({ promoState: { code: '', result: null }, rawInput: '   ' }), { ok: true, promoCode: '', error: '' });
+  assert.equal(resolveStripeCheckoutPromo({ promoState: { code: 'CARD10', checking: true }, rawInput: 'CARD10' }).ok, false);
+  assert.equal(resolveStripeCheckoutPromo({ promoState: { code: 'CARD10', result: null }, rawInput: 'CARD10' }).ok, false);
+  assert.equal(resolveStripeCheckoutPromo({ promoState: { code: 'BASE10', result: validBase }, rawInput: 'BASE10' }).ok, false);
+  assert.equal(resolveStripeCheckoutPromo({ promoState: { code: 'CARD10', result: validStripe }, rawInput: 'OTHER' }).ok, false);
+  assert.deepEqual(resolveStripeCheckoutPromo({ promoState: { code: 'CARD10', result: validStripe }, rawInput: 'card10' }), { ok: true, promoCode: 'CARD10', error: '' });
+});
+
 test('source wiring covers /unlimited/, Console balance, Studio, and API helpers', () => {
   const unlHtml = read('unlimited/index.html');
   assert.match(unlHtml, /data-unl-promo-wrap/);
@@ -297,8 +311,8 @@ test('source wiring covers /unlimited/, Console balance, Studio, and API helpers
   assert.match(balanceJs, /syncSharedPromoCode\(clean\);\s*const myGen = \+\+unlPromo\.gen;/);
   assert.match(balanceJs, /syncSharedPromoCode\(clean\);\s*const myGen = \+\+paygPromo\.gen;/);
   assert.match(balanceJs, /resolveUnlimitedCheckoutPromo\(/);
+  assert.match(balanceJs, /resolveStripeCheckoutPromo\(/);
   assert.match(balanceJs, /onPageShow[\s\S]{0,120}stripeCheckoutKey = ''/);
-  assert.match(balanceJs, /paygPromo\.result\?\.valid === true && paygPromo\.result\?\.rail === DEPOSIT_RAIL_STRIPE[\s\S]{0,80}:\s*''/);
   assert.match(balanceJs, /createStripeCheckout\(\{[\s\S]*?promoCode:[\s\S]*?idempotencyKey:/);
 
   for (const studioFile of ['console/views/images.js', 'console/views/videos.js']) {

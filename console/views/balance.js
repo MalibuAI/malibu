@@ -43,6 +43,7 @@ import {
   renderCryptoClaimBannerHtml,
   renderPendingStripeGrantsHtml,
   resolveInitialPromoCode,
+  resolveStripeCheckoutPromo,
   resolveUnlimitedCheckoutPromo,
   saveStoredPromoCode,
 } from './promo-helpers.mjs';
@@ -286,9 +287,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     node.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0b1220;color:#fafbff;font:500 16px/1.5 system-ui,-apple-system,sans-serif;text-align:center;padding:24px;';
     const initialPromo = resolveInitialPromoCode({ search: window.location.search });
     const subLabel = initialPromo && asked !== 'trial'
-      ? `Checking promo ${esc(initialPromo)}…`
+      ? `Checking promo ${initialPromo}…`
       : (asked === 'trial' ? '$1 for 24 hours, then $29 a month' : asked === 'annual' ? '$290 a year' : '$29 a month');
-    node.innerHTML = `<div style="width:28px;height:28px;border-radius:50%;border:3px solid rgba(250,251,255,0.2);border-top-color:#ff7a59;animation:unl-spin .8s linear infinite"></div><div>Opening secure checkout…</div><div data-autocheckout-sub style="font-size:13px;color:rgba(250,251,255,0.6)">${subLabel} · Stripe</div><button type="button" class="unl-autocheckout-escape" data-autocheckout-promo>Have a promo code? Edit before paying</button><style>@keyframes unl-spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.unl-autocheckout [style*=unl-spin]{animation:none}}</style>`;
+    node.innerHTML = `<div style="width:28px;height:28px;border-radius:50%;border:3px solid rgba(250,251,255,0.2);border-top-color:#ff7a59;animation:unl-spin .8s linear infinite"></div><div>Opening secure checkout…</div><div data-autocheckout-sub style="font-size:13px;color:rgba(250,251,255,0.6)"></div><button type="button" class="unl-autocheckout-escape" data-autocheckout-promo>Have a promo code? Edit before paying</button><style>@keyframes unl-spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.unl-autocheckout [style*=unl-spin]{animation:none}}</style>`;
+    const subEl = node.querySelector('[data-autocheckout-sub]');
+    if (subEl) subEl.textContent = `${subLabel} · Stripe`;
     document.body.appendChild(node);
     return node;
   })();
@@ -2896,13 +2899,19 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       sayStripe(err.message, true);
       return;
     }
+    const stripePromoCheck = resolveStripeCheckoutPromo({
+      promoState: paygPromo,
+      rawInput: el('payg-promo-input')?.value ?? null,
+    });
+    if (!stripePromoCheck.ok) {
+      sayStripe(stripePromoCheck.error, true);
+      return;
+    }
+    const appliedPromo = stripePromoCheck.promoCode;
     stripeCheckoutBusy = true;
     paintStripeCardState();
     sayStripe('Opening Stripe Checkout…');
     try {
-      const appliedPromo = paygPromo.result?.valid === true && paygPromo.result?.rail === DEPOSIT_RAIL_STRIPE
-        ? normalizePromoInput(paygPromo.result.code)
-        : '';
       const intentKey = `${amountUsd}:${stripeSavePmInput?.checked ? 1 : 0}:${appliedPromo}`;
       if (stripeCheckoutKey.split('|')[0] !== intentKey) {
         stripeCheckoutKey = `${intentKey}|${nextIdempotencyKey()}`;
