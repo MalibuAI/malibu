@@ -25,6 +25,7 @@ import { mediaModelsAuthHeaders } from './catalog-helpers.mjs';
 import { createSharedFetch, sessionCacheKey } from './shared-fetch.mjs';
 import { clearSellerSession } from './seller-session.mjs';
 import { loadRateCard } from '../src/rate-card-source.mjs';
+import { loadDisplayRateCard, memberDisplayNoteText } from '../src/member-display-prices.mjs';
 
 const BASE = '/api/mp';
 const sharedFetch = createSharedFetch();
@@ -809,6 +810,20 @@ export async function getRateCard() {
   });
 }
 
+// getDisplayRateCard is the rate card for price lists only: member models
+// at the top member tier price, like the public /models/ page
+// (src/member-display-prices.mjs). Spend estimates and limits keep
+// getRateCard (pay-as-you-go).
+export async function getDisplayRateCard() {
+  return sharedFetch('display-rate-card', async () => {
+    return loadDisplayRateCard(async (url) => {
+      const r = await fetch(url, { headers: { Accept: 'application/json' } });
+      if (!r.ok) throw new Error(`rate-card ${r.status}`);
+      return r.json();
+    }, BASE);
+  });
+}
+
 export async function exchangeHandoff(handoff) {
   const ref = readStoredReferral();
   const r = await fetch(`${BASE}/auth/handoff/exchange`, {
@@ -1069,7 +1084,21 @@ export function formatModelPrice(modelId, rateCard) {
   const out = creditsToUsd(row.completion_rate_per_mtok, usd);
   const inp = creditsToUsd(row.prompt_rate_per_mtok, usd);
   if (!out && !inp) return '';
-  return `${formatUsd(inp)}/${formatUsd(out)} per M`;
+  // "*": a top member tier price (display rate card); modelPriceTitle explains it.
+  const mark = Number(row.member_discount_bps) > 0 ? ' *' : '';
+  return `${formatUsd(inp)}/${formatUsd(out)} per M${mark}`;
+}
+
+// modelPriceTitle is the hover text for formatModelPrice: the member note for
+// a member price, else ''.
+export function modelPriceTitle(modelId, rateCard) {
+  const row = lookupModelRate(modelId, rateCard);
+  if (!row || !(Number(row.member_discount_bps) > 0)) return '';
+  const usd = rateCard?.usd_per_million_credits ?? 1;
+  const inp = creditsToUsd(row.payg_prompt_rate_per_mtok, usd);
+  const out = creditsToUsd(row.payg_completion_rate_per_mtok, usd);
+  const payg = inp && out ? ` Pay-as-you-go: ${formatUsd(inp)}/${formatUsd(out)} per M.` : '';
+  return `${memberDisplayNoteText(rateCard)}${payg}`;
 }
 
 export function isModelAllowed(modelId, settings = loadSettings()) {

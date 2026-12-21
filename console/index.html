@@ -565,10 +565,10 @@
 
 <script type="module">
   import {
-    getStatus, listModels, getUsage, getBalance, getRateCard, chatStream, loadKey, saveKey, saveDemoToken, authMode,
+    getStatus, listModels, getUsage, getBalance, getRateCard, getDisplayRateCard, chatStream, loadKey, saveKey, saveDemoToken, authMode,
     SESSION_CHANGED_EVENT,
     ensureDemoToken, createThreadId, loadThreads, upsertThread, getThread,
-    formatBillMeta, formatTokenCount, formatModelPrice, loadSettings, saveSettings,
+    formatBillMeta, formatTokenCount, formatModelPrice, modelPriceTitle, loadSettings, saveSettings,
     checkQuotaAlert, estimateLocalSpendUsd, quotaPct, filterPoolModels, isModelAllowed,
     isInvalidLocalCredential, shouldClearInvalidKeyAfterUsageFailure,
     syncStoredReferralIfNeeded,
@@ -681,6 +681,8 @@
   const crumbTitleEl = document.querySelector('[data-crumb-title]');
 
   let rateCard = null;
+  // Price label only: member models at the top member tier price.
+  let displayRateCard = null;
   let lastStatusPayload = null;
   let currentReceipt = '';
   let toolApprovalResolve = null;
@@ -1014,8 +1016,12 @@
   }
 
   function updateModelPrice() {
-    if (!rateCard || !modelEl.value) { modelPriceEl.textContent = ''; return; }
-    modelPriceEl.textContent = formatModelPrice(modelEl.value, rateCard);
+    const card = displayRateCard || rateCard;
+    if (!card || !modelEl.value) { modelPriceEl.textContent = ''; modelPriceEl.removeAttribute('title'); return; }
+    modelPriceEl.textContent = formatModelPrice(modelEl.value, card);
+    const title = modelPriceTitle(modelEl.value, card);
+    if (title) modelPriceEl.title = title;
+    else modelPriceEl.removeAttribute('title');
   }
 
   const MAX_PENDING_IMAGES = 4;
@@ -1917,6 +1923,7 @@
   refreshStatus();
   refreshUsage();
   getRateCard().then((rc) => { rateCard = rc; updateModelPrice(); }).catch(() => {});
+  getDisplayRateCard().then((rc) => { displayRateCard = rc; updateModelPrice(); }).catch(() => {});
   modelEl.addEventListener('change', () => {
     updateModelPrice();
     syncVisionUi();

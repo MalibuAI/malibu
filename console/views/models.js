@@ -1,4 +1,5 @@
-import { authMode, ensureDemoToken, getStatus, getRateCard, listModels } from '../api.js';
+import { authMode, ensureDemoToken, getStatus, getDisplayRateCard, listModels } from '../api.js';
+import { memberDisplayNoteText } from '../../src/member-display-prices.mjs';
 import {
   buildLiveModelsList,
   enrichCatalogWithLiveModels,
@@ -10,6 +11,7 @@ import {
   buildPricingCatalog,
   canonicalCatalogId,
   listPrice,
+  memberPriceMarkHtml,
   modelFamilyBadge,
   modelPageHref,
   unifiedModelMatchesFilter,
@@ -98,6 +100,9 @@ export function mount(root, { navigate, esc, toast }) {
     return `<span${extra ? ` style="${extra}"` : ''}>${esc(cur)}</span>`;
   }
 
+  // The note under the table that explains the "*" on member prices.
+  let memberNote = '';
+
   function draw() {
     const filtered = liveItems.filter((it) => {
       if (activeFilter === 'vision' && !isVisionModel(it)) return false;
@@ -174,7 +179,7 @@ export function mount(root, { navigate, esc, toast }) {
                     <span class="c-monogram" aria-hidden="true">${esc(badge.letter)}</span>
                     <div style="min-width:0;">
                       <div>
-                        <a class="c-model-link" href="${esc(pageHref)}">${esc(item.name)}</a>
+                        <a class="c-model-link" href="${esc(pageHref)}">${esc(item.name)}</a>${memberPriceMarkHtml(item.price)}
                       </div>
                       ${capBadges.length ? `<div class="c-cap-row">${capBadges.join('')}</div>` : ''}
                       <button type="button" class="c-id-copy" data-copy-id="${esc(item.id)}" title="Click to copy model ID">
@@ -196,7 +201,8 @@ export function mount(root, { navigate, esc, toast }) {
             }).join('')}
           </tbody>
         </table>
-      </div>`;
+      </div>
+      ${memberNote && filtered.some((it) => it.price?.memberDiscountBps) ? `<p class="c-member-note">${esc(memberNote)}</p>` : ''}`;
   }
 
   async function load() {
@@ -213,7 +219,7 @@ export function mount(root, { navigate, esc, toast }) {
       const [routability, routerStats, rateCard, status, modelsResp] = await Promise.all([
         fetch('/v1/stats/routability', { headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
         fetch('/v1/stats/router.json', { headers: { Accept: 'application/json' } }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-        getRateCard().catch(() => null),
+        getDisplayRateCard().catch(() => null),
         getStatus().catch(() => null),
         listModels().catch((err) => {
           modelsFetchErr = err || new Error('Could not load live models.');
@@ -247,6 +253,7 @@ export function mount(root, { navigate, esc, toast }) {
           addVisionId(m.id || m.slug);
         }
       }
+      memberNote = memberDisplayNoteText(rateCard);
       const baseItems = buildPricingCatalog({ routability, routerStats, rateCard });
       const items = enrichCatalogWithLiveModels(baseItems, modelsResp, canonicalCatalogId);
       const statusModels = Array.isArray(status?.models) ? status.models : [];
