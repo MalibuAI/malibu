@@ -273,6 +273,9 @@ test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and al
     'docs/guides/freebuff-freemilk.mdx',
     'docs/guides/pi-provider.mdx',
     'docs/guides/janitor-ai.mdx',
+    'docs/guides/economics.mdx',
+    'docs/guides/pricing-comparison.mdx',
+    'docs/operations/model-catalog.mdx',
     'docs/guides/sillytavern.mdx',
   ];
 
