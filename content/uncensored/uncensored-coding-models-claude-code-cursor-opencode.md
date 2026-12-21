@@ -83,7 +83,7 @@ Rates below per 1M tokens are injected at build time from the live catalog rate 
 
 <!--live:uncensored-table-->
 
-Usage is billed from your universal credit balance, at [Member Tier](/plans/) rates when a tier is active, and new accounts receive the documented free daily quota from [API keys](/console/keys/).
+Usage is billed from your universal credit balance, at [Member Tier](/plans/) rates on covered models when a tier is active, and new accounts receive the documented free daily quota from [API keys](/console/keys/).
 
 ## Verification and data handling
 

@@ -317,9 +317,15 @@ test('/vs/ pages, uncensored content, and the hub template use Pricing and Membe
     ...readdirSync(join(ROOT, 'content', 'uncensored')).filter((f) => f.endsWith('.md')).map((f) => join('content', 'uncensored', f)),
     join('scripts', 'build-seo.mjs'),
   ];
-  const banned = /Malibu Plans|\b(?:Starter|Builder|Pro|Max) Plan\b|non-expiring (?:Member Tier|Starter|Builder|Pro|Max)\b|Plans never expire/;
+  // Intentionally scans every page in these folders, not only files a PR touches, so retired
+  // naming can't come back anywhere on the /vs/ or /uncensored/ surface. Only deposited credits
+  // never expire; Member Tiers last 30 days and grant a discount, not an allowance.
+  // The tier-name check stays case-sensitive so competitors' lowercase "plan" copy doesn't trip it.
+  const retiredNames = /Malibu Plans|\b(?:Starter|Builder|Pro|Max) Plan\b/;
+  const falseClaims = /non-expiring (?:Member Tiers?|Starter|Builder|Pro|Max|(?:\w+ )?plans?)\b|Member Tiers? allowances?|plans never expire/i;
   for (const rel of files) {
     const text = readFileSync(join(ROOT, rel), 'utf8');
-    assert.doesNotMatch(text, banned, `${rel} uses retired plan naming`);
+    assert.doesNotMatch(text, retiredNames, `${rel} uses retired plan naming`);
+    assert.doesNotMatch(text, falseClaims, `${rel} calls tiers or plans non-expiring, or tiers an allowance`);
   }
 });
