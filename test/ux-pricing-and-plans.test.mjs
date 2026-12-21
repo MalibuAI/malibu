@@ -67,6 +67,7 @@ test('resolvePriceComparison computes official API benchmarks, live-rate guard, 
   assert.equal(gpt.officialPrompt, '$8.00');
   assert.equal(gpt.officialCompletion, '$40.00');
   assert.equal(gpt.discountPct, 50);
+  assert.equal(gpt.planTier, 'Max');
 
   const gemini = resolvePriceComparison(
     'google/gemini-4-neon',
