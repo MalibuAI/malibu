@@ -246,13 +246,21 @@ export function parseBalanceSplit(balance) {
       return { known: true, paidUsd: Math.max(0, paidNum), bonusUsd };
     }
   }
-  // When only combined `available` or legacy single-number fields are present,
-  // subtract `credit_balance` so bonus credits are never double-counted into Paid.
-  const combinedRaw = balance.available ?? balance.balance_usd ?? balance.usd ?? balance.available_usd;
-  if (combinedRaw != null && combinedRaw !== '') {
-    const combinedNum = Number(combinedRaw);
+  // When only combined `available` is present, subtract `credit_balance` so
+  // bonus credits are never double-counted into Paid.
+  if (balance.available != null && balance.available !== '') {
+    const combinedNum = Number(balance.available);
     if (Number.isFinite(combinedNum)) {
       return { known: true, paidUsd: Math.max(0, combinedNum - bonusUsd), bonusUsd };
+    }
+  }
+  // Legacy single-number fields have no guaranteed paid/bonus split contract;
+  // display them directly as Balance without subtracting `credit_balance`.
+  const legacyRaw = balance.balance_usd ?? balance.usd ?? balance.available_usd;
+  if (legacyRaw != null && legacyRaw !== '') {
+    const legacyNum = Number(legacyRaw);
+    if (Number.isFinite(legacyNum)) {
+      return { known: true, paidUsd: Math.max(0, legacyNum), bonusUsd: 0 };
     }
   }
   return { known: false, paidUsd: null, bonusUsd: 0 };

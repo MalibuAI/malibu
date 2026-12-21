@@ -225,6 +225,7 @@ test('parseBalanceSplit and formatStudioBalanceLabel separate paid and bonus bal
   assert.equal(formatStudioBalanceLabel({ available: '5.000000', credit_balance: '5.000000' }), 'Paid $0.00 · Bonus $5.00');
   assert.equal(formatStudioBalanceLabel({ available: '15.000000', usdc_available: '10.000000', credit_balance: '5.000000' }), 'Paid $10.00 · Bonus $5.00');
   assert.equal(formatStudioBalanceLabel({ balance_usd: 7 }), 'Balance $7.00');
+  assert.equal(formatStudioBalanceLabel({ balance_usd: 7, credit_balance: 2 }), 'Balance $7.00');
   assert.equal(STUDIO_BONUS_CLARITY_NOTE.includes('—'), false);
 });
 
@@ -266,6 +267,10 @@ test('source wiring covers /unlimited/, Console balance, Studio, and API helpers
   assert.match(balanceJs, /clearStaleStripePromoPreview/);
   assert.match(balanceJs, /STUDIO_BONUS_CLARITY_NOTE/);
   assert.match(balanceJs, /validateUnlPromo/);
+  assert.match(balanceJs, /if \(!clean \|\| clean !== prevUnl\)/);
+  assert.match(balanceJs, /if \(!clean \|\| clean !== prevPayg\)/);
+  assert.match(balanceJs, /validatedCode === unlPromo\.code && validatedCode === liveUnlCode/);
+  assert.match(balanceJs, /onPageShow[\s\S]{0,120}stripeCheckoutKey = ''/);
   assert.match(balanceJs, /paygPromo\.result\?\.valid === true && paygPromo\.result\?\.rail === DEPOSIT_RAIL_STRIPE[\s\S]{0,80}:\s*''/);
   assert.match(balanceJs, /createStripeCheckout\(\{[\s\S]*?promoCode:[\s\S]*?idempotencyKey:/);
 

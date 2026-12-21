@@ -802,15 +802,20 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
 
   function syncSharedPromoCode(code) {
     const clean = normalizePromoInput(code);
+    const prevUnl = unlPromo.code;
+    const prevPayg = paygPromo.code;
     if (clean) saveStoredPromoCode(clean);
     else clearStoredPromoCode();
     unlPromo.code = clean;
     paygPromo.code = clean;
-    if (!clean) {
+    if (!clean || clean !== prevUnl) {
       unlPromo.result = null;
       unlPromo.error = '';
+    }
+    if (!clean || clean !== prevPayg) {
       paygPromo.result = null;
       paygPromo.error = '';
+      stripeCheckoutKey = '';
     }
   }
 
@@ -2268,7 +2273,12 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     if (checkoutBtn && !checkoutBtn.disabled && !unlState.busy) {
       const mode = checkoutBtn.dataset.unlCheckout;
       const seats = mode === 'trial' ? 1 : clampSeats(unlState.seats);
-      const promoCode = mode !== 'trial' && unlPromo.result?.valid === true ? normalizePromoInput(unlPromo.result.code) : '';
+      const liveUnlInput = root.querySelector('[data-unl-promo-input]');
+      const liveUnlCode = liveUnlInput ? normalizePromoInput(liveUnlInput.value) : unlPromo.code;
+      const validatedCode = unlPromo.result?.valid === true ? normalizePromoInput(unlPromo.result.code) : '';
+      const promoCode = mode !== 'trial' && validatedCode && validatedCode === unlPromo.code && validatedCode === liveUnlCode
+        ? validatedCode
+        : '';
       const successUrl = unlimitedReturnUrl(sanitizeConsoleReturnPath(UNLIMITED_RETURN_PATHS.checkoutSuccess));
       const cancelUrl = unlimitedReturnUrl(sanitizeConsoleReturnPath(UNLIMITED_RETURN_PATHS.checkoutCancel));
       const intentKey = `${mode}:${seats}:${promoCode}`;
@@ -3330,6 +3340,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
   const onPageShow = (e) => {
     if (!e.persisted || closed) return;
     if (unlState.busy) setUnlimitedBusy(false);
+    stripeCheckoutKey = '';
+    if (stripeCheckoutBusy) {
+      stripeCheckoutBusy = false;
+      paintStripeCardState();
+    }
     refreshAll().catch(() => {});
   };
   window.addEventListener('pageshow', onPageShow);
