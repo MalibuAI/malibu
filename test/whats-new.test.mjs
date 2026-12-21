@@ -48,13 +48,13 @@ test('published news feed matches the default Console feed and stays public', ()
   assert.match(blob, /DeepSeek V4\.1 Flash 1214 Uncensored TEE is live/);
   assert.match(blob, /Google sign-in, device connect, and Earn USDC payouts/);
   assert.match(blob, /Zero-signup uncensored demo chat is live/);
-  assert.match(blob, /Malibu Plans now take up to 12% off automatically/);
+  assert.match(blob, /Member Tiers now take up to 12% off automatically/);
   assert.doesNotMatch(blob, /\$0\.014/);
-  assert.match(blob, /Malibu Plans are live/);
+  assert.match(blob, /Member Tiers are live/);
   assert.match(blob, /GLM-5\.3-Flash Uncensored/);
   assert.match(blob, /Qwen4-35B Uncensored/);
   assert.match(blob, /Base USDC/);
-  assert.ok(published.some((item) => item.cta === 'See Plans' && item.href === '/plans/'));
+  assert.ok(published.some((item) => item.cta === 'See Pricing' && item.href === '/plans/'));
   assert.ok(published.some((item) => item.cta === 'Try in Console' && item.href === '/console/'));
   assert.ok(published.some((item) => item.cta === 'Browse Models' && item.href === '/models/'));
   assert.ok(published.some((item) => item.cta === 'Start Earning' && item.href === '/affiliate/'));
@@ -144,7 +144,7 @@ test('router ids join the curated catalog card instead of adding a second one', 
       id: 'model-deepseek-v41-tee-2026-12',
       kind: 'model',
       date: '2026-12-08',
-      title: 'DeepSeek V4.1 Flash 1214 Uncensored (Fast)',
+      title: 'DeepSeek V4.1 Flash Uncensored',
       model_id: 'deepseek/deepseek-v4.1-flash-1214-uncensored-tee',
       pill: 'from $0.29 / 1M',
       href: '/console/?model=deepseek%2Fdeepseek-v4.1-flash-1214-uncensored-tee',

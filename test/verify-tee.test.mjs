@@ -656,7 +656,9 @@ test('/verify/ copy: no em dashes, no tier jargon, honest trust boundary, plain 
   for (const [name, text] of [['html', html], ['page js', js], ['summary js', summary]]) {
     assert.doesNotMatch(text, /—|&mdash;/, `em dash in ${name}`);
   }
-  assert.doesNotMatch(html, /Tier\s*[123]|TIER/i);
+  const htmlWithoutBannerText = html.replace(/<span class="news-banner-text" data-news-text>[^<]*<\/span>/, '');
+  assert.notEqual(htmlWithoutBannerText, html, 'verify/index.html should contain the news-banner-text span');
+  assert.doesNotMatch(htmlWithoutBannerText, /Tier\s*[123]|TIER/i);
   assert.doesNotMatch(html, /Public Verification Center/);
   assert.match(html, /<h1 class="verify-title">Verify Malibu&rsquo;s TEE<\/h1>/);
   for (const camel of ['NoPersistence', 'HPKEChannelBinding', 'SessionKVIsolation', 'ZeroizedLeavesNoPlaintextInRAM']) {

@@ -33,7 +33,7 @@ export const RAW_AGENT_SNIPPETS = [
     label: 'curl',
     endpoint: '/v1/chat/completions',
     freeNote: 'Runs free inside your 1M tokens/day quota (GitHub, instant-signup key, active wallet, or $1+ deposited wallet) on GLM 5.3 Flash Uncensored.',
-    paidNote: 'Paid uncensored route: DeepSeek V4.1 Flash 1214 Uncensored (Fast). Billed from your non-expiring credit balance across all live models (Starter $9 or Builder $19).',
+    paidNote: 'Paid uncensored route: DeepSeek V4.1 Flash Uncensored. Billed from your non-expiring credit balance across all live models (Starter $9 or Builder $19).',
     codeForTier(tier) {
       const model = tier === 'paid' ? PAID_CURL_MODEL : FREE_QUICKSTART_MODEL;
       return [
@@ -86,7 +86,7 @@ export const RAW_AGENT_SNIPPETS = [
       const primary = tier === 'paid' ? CANONICAL_SNIPPET_MODELS.openCodePrimary : FREE_QUICKSTART_MODEL;
       const ordered = [
         [FREE_QUICKSTART_MODEL, 'GLM 5.3 Flash Uncensored'],
-        [PAID_CURL_MODEL, 'DeepSeek V4.1 Flash 1214 Uncensored (Fast)'],
+        [PAID_CURL_MODEL, 'DeepSeek V4.1 Flash Uncensored'],
         [CANONICAL_SNIPPET_MODELS.openCodePrimary, 'DeepSeek V4.1 Flash'],
         [CANONICAL_SNIPPET_MODELS.openCodeQwen, 'Qwen 4 35B A3B Uncensored'],
       ];
@@ -150,7 +150,7 @@ export const RAW_AGENT_SNIPPETS = [
     codeForTier(tier) {
       const list = [
         { id: FREE_QUICKSTART_MODEL, name: 'GLM 5.3 Flash Uncensored' },
-        { id: PAID_CURL_MODEL, name: 'DeepSeek V4.1 Flash 1214 Uncensored (Fast)' },
+        { id: PAID_CURL_MODEL, name: 'DeepSeek V4.1 Flash Uncensored' },
         { id: CANONICAL_SNIPPET_MODELS.openCodePrimary, name: 'DeepSeek V4.1 Flash' },
       ];
       if (tier === 'paid') list.unshift(list.splice(1, 1)[0]);
@@ -254,10 +254,10 @@ export function renderInsufficientBalanceCtaHtml({ model = '' } = {}) {
   const modelLabel = model ? ` for <code>${escapeHtmlText(model)}</code>` : '';
   return `<div class="upgrade-402-box" data-upgrade-402 role="status">
   <div class="upgrade-402-title">Paid routed model requires credits${modelLabel}</div>
-  <p class="upgrade-402-copy">Deposit $9 (Starter Plan, 5% off) or $19 (Builder Plan, 8% off). 100% kept as non-expiring universal credits.</p>
+  <p class="upgrade-402-copy">Deposit $9 (Starter, 5% off) or $19 (Builder, 8% off). 100% kept as non-expiring universal credits.</p>
   <div class="upgrade-402-actions">
-    <a class="btn upgrade-402-cta" href="${BUILDER_PLAN_HREF}" data-upgrade-402-link>Add credits (Malibu Plans) →</a>
-    <a class="btn ghost" href="${PLANS_PAGE_HREF}">See plans</a>
+    <a class="btn upgrade-402-cta" href="${BUILDER_PLAN_HREF}" data-upgrade-402-link>Add credits (Member Tiers) →</a>
+    <a class="btn ghost" href="${PLANS_PAGE_HREF}">See pricing</a>
   </div>
 </div>`;
 }
@@ -267,8 +267,8 @@ export function renderQuotaExhaustedCtaHtml({ msg = '', code = '' } = {}) {
   const isRate = code === 'account_concurrency_exceeded' || code === 'account_request_rate_exceeded';
   const isFreeQuota = code === 'quota_exhausted' || code === 'provisional_quota_exceeded';
   const title = isFreeQuota ? 'Daily 1M free quota reached' : (isRate ? 'Free-tier concurrency or rate limit reached' : 'Rate or capacity limit reached');
-  const copy = msg || (isFreeQuota ? 'Deposit $9 (Starter Plan) or $19 (Builder Plan) to keep chatting. 100% stays spendable as non-expiring universal credits.' : 'Wait a moment to retry, or inspect your balance and account capacity in Billing.');
-  return `<div class="upgrade-402-box" data-quota-429 role="status"><div class="upgrade-402-title">${escapeHtmlText(title)}</div><p class="upgrade-402-copy">${escapeHtmlText(copy)}</p><div class="upgrade-402-actions"><a class="btn upgrade-402-cta" href="${BALANCE_PAGE_HREF}" data-quota-balance-link>Add credits in Billing →</a><a class="btn ghost" href="${STARTER_PLAN_HREF}" data-quota-starter-link>Starter Plan ($9)</a><a class="btn ghost" href="${PLANS_PAGE_HREF}" data-quota-plans-link>See plans</a></div></div>`;
+  const copy = msg || (isFreeQuota ? 'Deposit $9 (Starter) or $19 (Builder) to keep chatting. 100% stays spendable as non-expiring universal credits.' : 'Wait a moment to retry, or inspect your balance and account capacity in Pricing & Billing.');
+  return `<div class="upgrade-402-box" data-quota-429 role="status"><div class="upgrade-402-title">${escapeHtmlText(title)}</div><p class="upgrade-402-copy">${escapeHtmlText(copy)}</p><div class="upgrade-402-actions"><a class="btn upgrade-402-cta" href="${BALANCE_PAGE_HREF}" data-quota-balance-link>Add credits in Billing →</a><a class="btn ghost" href="${STARTER_PLAN_HREF}" data-quota-starter-link>Starter ($9)</a><a class="btn ghost" href="${PLANS_PAGE_HREF}" data-quota-plans-link>See pricing</a></div></div>`;
 }
 
 export function renderRoutedBillingCtaHtml({
@@ -292,19 +292,19 @@ export function renderRoutedBillingCtaHtml({
   let primaryCta;
   if (safeCode === 'routed_model_demo_forbidden') {
     title = cleanModel ? `${cleanModel} requires a signed-in account with credits` : 'This paid model requires a signed-in account with credits';
-    copy = `Guest demo sessions only work on free models such as ${cleanFreeLabel}. Sign in and add credits or a Malibu Plan to use paid models.`;
+    copy = `Guest demo sessions only work on free models such as ${cleanFreeLabel}. Sign in and add credits to use paid models.`;
     primaryCta = `<button type="button" class="btn upgrade-402-cta" data-routed-signin-link>Sign in →</button>`;
   } else if (safeCode === 'routed_model_wallet_session_forbidden') {
     title = cleanModel ? `${cleanModel} requires prepaid credits or a plan` : 'This paid model requires prepaid credits or a plan';
-    copy = `Wallet sessions need a funded credit balance or active Malibu Plan to call paid models. Add credits in Billing or switch to ${cleanFreeLabel} for free.`;
+    copy = `Wallet sessions need a funded credit balance to call paid models. Add credits in Pricing & Billing or switch to ${cleanFreeLabel} for free.`;
     primaryCta = `<a class="btn upgrade-402-cta" href="${BALANCE_PAGE_HREF}" data-routed-billing-link>Add credits in Billing →</a>`;
   } else {
     title = cleanModel ? `${cleanModel} requires credits or a plan` : 'This paid model requires credits or a plan';
-    copy = `Your 1M daily free quota applies to free models such as ${cleanFreeLabel}. Add pay-as-you-go credits or pick a Malibu Plan (Starter Plan $9 or Builder Plan $19) to unlock the full catalog.`;
+    copy = `Your 1M daily free quota applies to free models such as ${cleanFreeLabel}. Add pay-as-you-go credits or reach a Member Tier (Starter $9 or Builder $19) to unlock the full catalog.`;
     primaryCta = `<a class="btn upgrade-402-cta" href="${BALANCE_PAGE_HREF}" data-routed-billing-link>Add credits in Billing →</a>`;
   }
 
-  return `<div class="upgrade-402-box" data-routed-billing-403="${escapeHtmlText(safeCode)}" role="status"><div class="upgrade-402-title">${escapeHtmlText(title)}</div><p class="upgrade-402-copy">${escapeHtmlText(copy)}</p><div class="upgrade-402-actions">${primaryCta}${switchBtn}<a class="btn ghost" href="${PLANS_PAGE_HREF}">See plans</a></div></div>`;
+  return `<div class="upgrade-402-box" data-routed-billing-403="${escapeHtmlText(safeCode)}" role="status"><div class="upgrade-402-title">${escapeHtmlText(title)}</div><p class="upgrade-402-copy">${escapeHtmlText(copy)}</p><div class="upgrade-402-actions">${primaryCta}${switchBtn}<a class="btn ghost" href="${PLANS_PAGE_HREF}">See pricing</a></div></div>`;
 }
 
 export function formatPoolStatusStripHtml(poolSummary, { esc = escapeHtmlText } = {}) {
@@ -314,13 +314,13 @@ export function formatPoolStatusStripHtml(poolSummary, { esc = escapeHtmlText } 
   const totalFree = Number(poolSummary.freeSlots) || 0;
   const totalSlots = Number(poolSummary.totalSlots) || 0;
   if (!focus && totalSlots <= 0) {
-    return `<div class="keys-pool-strip" data-quickstart-pool-status role="status"><span class="keys-pool-dot" aria-hidden="true"></span><span class="keys-pool-text">${ready} ready node${ready === 1 ? '' : 's'} online. Funded credits route without free-queue waits across all live models.</span><a class="keys-pool-link" href="${STARTER_PLAN_HREF}">Starter Plan ($9) →</a></div>`;
+    return `<div class="keys-pool-strip" data-quickstart-pool-status role="status"><span class="keys-pool-dot" aria-hidden="true"></span><span class="keys-pool-text">${ready} ready node${ready === 1 ? '' : 's'} online. Funded credits route without free-queue waits across all live models.</span><a class="keys-pool-link" href="${STARTER_PLAN_HREF}">Starter ($9) →</a></div>`;
   }
   const busy = focus ? focus.freeSlots === 0 : (totalSlots > 0 && totalFree === 0);
   const modelText = focus && focus.totalSlots > 0 ? `${focus.name}: ${focus.freeSlots}/${focus.totalSlots} slots free` : `${totalFree}/${totalSlots} slots free`;
   const poolTail = totalSlots > 0 && focus && totalSlots !== focus.totalSlots ? ` (${totalFree}/${totalSlots} pool total across ${ready} ready node${ready === 1 ? '' : 's'})` : ` (${ready} ready node${ready === 1 ? '' : 's'})`;
   const priorityHint = busy ? 'Free queue is busy right now. Funded credits skip shared queues.' : 'Funded credits skip free-queue limits across all live models.';
-  return `<div class="keys-pool-strip${busy ? ' is-busy' : ''}" data-quickstart-pool-status role="status"><span class="keys-pool-dot${busy ? ' is-busy' : ''}" aria-hidden="true"></span><span class="keys-pool-text"><strong>Live free pool:</strong> ${esc(modelText)}${esc(poolTail)}. ${esc(priorityHint)}</span><a class="keys-pool-link" href="${STARTER_PLAN_HREF}">Starter Plan ($9) →</a></div>`;
+  return `<div class="keys-pool-strip${busy ? ' is-busy' : ''}" data-quickstart-pool-status role="status"><span class="keys-pool-dot${busy ? ' is-busy' : ''}" aria-hidden="true"></span><span class="keys-pool-text"><strong>Live free pool:</strong> ${esc(modelText)}${esc(poolTail)}. ${esc(priorityHint)}</span><a class="keys-pool-link" href="${STARTER_PLAN_HREF}">Starter ($9) →</a></div>`;
 }
 
 export function formatKeyTestOutcome(result) {
@@ -347,14 +347,14 @@ export function formatKeyTestOutcome(result) {
   if (result.status === 402 || result.code === 'insufficient_balance') {
     return {
       kind: 'payment',
-      summary: (result.message || 'HTTP 402: Balance or Malibu Plan limit reached.') + (latency ? ` (${latency})` : '') + extra,
+      summary: (result.message || 'HTTP 402: Balance or tier limit reached.') + (latency ? ` (${latency})` : '') + extra,
       showPlansLink: true,
     };
   }
   if (result.code === 'routed_model_billing_unsupported') {
     return {
       kind: 'payment',
-      summary: 'Paid model requires credits or a Malibu Plan (free 1M/day quota applies to free models).' + (latency ? ` (${latency})` : '') + extra,
+      summary: 'Paid model requires credits (free 1M/day quota applies to free models).' + (latency ? ` (${latency})` : '') + extra,
       showPlansLink: true,
     };
   }
@@ -421,7 +421,7 @@ export function mountAgentSnippetsPanel(
         </div>
         <div data-quickstart-pool-slot>${poolHtml}</div>
         <div class="keys-tabs" role="tablist" aria-label="Agent config snippets">${tabsHtml}</div>
-        <p class="hint" data-snippet-note style="margin:10px 0 8px;">${esc(noteText)}${activeTier === 'paid' ? ` <a class="linkish" href="${STARTER_PLAN_HREF}">Add $9 Starter Plan</a> or <a class="linkish" href="${BUILDER_PLAN_HREF}">$19 Builder Plan</a>.` : ''}</p>
+        <p class="hint" data-snippet-note style="margin:10px 0 8px;">${esc(noteText)}${activeTier === 'paid' ? ` <a class="linkish" href="${STARTER_PLAN_HREF}">Deposit $9 for Starter</a> or <a class="linkish" href="${BUILDER_PLAN_HREF}">$19 for Builder</a>.` : ''}</p>
         <pre class="code-pre" data-snippet-code></pre>
         <div class="row" style="margin-top:10px;align-items:center;gap:12px;">
           <button class="btn ghost" type="button" data-copy-snippet="${esc(active.id)}">Copy snippet</button>

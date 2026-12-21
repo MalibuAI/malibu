@@ -1,10 +1,10 @@
 const CANONICAL_PLAN_ORDER = ['starter', 'builder', 'pro', 'max'];
 
 const PLAN_TIER_LABELS = Object.freeze({
-  starter: 'Starter Plan',
-  builder: 'Builder Plan',
-  pro: 'Pro Plan',
-  max: 'Max Plan',
+  starter: 'Starter',
+  builder: 'Builder',
+  pro: 'Pro',
+  max: 'Max',
 });
 
 export function formatCentsUsd(cents) {

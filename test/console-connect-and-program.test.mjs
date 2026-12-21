@@ -84,7 +84,7 @@ test('buildPostConnectCta tailors guidance by intent and account readiness', () 
   });
   assert.equal(needsPlans.ready, false);
   assert.equal(needsPlans.primaryAction?.href, '/plans/');
-  assert.match(needsPlans.body, /Starter Plan.*Builder Plan.*Pro Plan.*Max Plan/);
+  assert.match(needsPlans.body, /Starter.*Builder.*Pro.*Max/);
 
   const readyPlans = buildPostConnectCta({
     clientName: 'studio',
@@ -121,17 +121,17 @@ test('affiliates-program-helpers format money, bps, tiers, snippets, and timeser
   assert.equal(formatBpsPct(1250), '12.5%');
   assert.equal(formatBpsPct(500), '5%');
 
-  assert.equal(formatPlanTierLabel('starter'), 'Starter Plan');
-  assert.equal(formatPlanTierLabel('builder'), 'Builder Plan');
-  assert.equal(formatPlanTierLabel('pro'), 'Pro Plan');
-  assert.equal(formatPlanTierLabel('max'), 'Max Plan');
+  assert.equal(formatPlanTierLabel('starter'), 'Starter');
+  assert.equal(formatPlanTierLabel('builder'), 'Builder');
+  assert.equal(formatPlanTierLabel('pro'), 'Pro');
+  assert.equal(formatPlanTierLabel('max'), 'Max');
   assert.equal(formatPlanTierLabel('custom'), 'Custom');
 
   const planSummary = formatPlanBuyersSummary({ max: 1, starter: 3, custom: 2, builder: 4 });
   assert.equal(planSummary.totalCount, 10);
   assert.deepEqual(
     planSummary.rows.map((r) => r.label),
-    ['Starter Plan', 'Builder Plan', 'Max Plan', 'Custom'],
+    ['Starter', 'Builder', 'Max', 'Custom'],
   );
 
   const deviceSnippet = buildDeviceAuthSnippet('demo', 'plans');

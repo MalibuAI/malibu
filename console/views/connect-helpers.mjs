@@ -184,8 +184,8 @@ export function buildPostConnectCta({ clientName = 'your app', intent = '', plan
     return {
       ready: false,
       heading: `${name} is connected`,
-      body: 'Choose a Starter Plan, Builder Plan, Pro Plan, or Max Plan to unlock member rates while keeping 100% of your deposit as spendable credits.',
-      primaryAction: { label: 'Explore Malibu Plans', href: '/plans/' },
+      body: 'Deposit over 30 days to unlock Starter, Builder, Pro, or Max Member Tiers while keeping 100% of your deposit as spendable credits.',
+      primaryAction: { label: 'Explore Pricing', href: '/plans/' },
       secondaryAction: { label: 'Open Balance in Console', view: 'balance', plan: '' },
     };
   }
@@ -195,6 +195,6 @@ export function buildPostConnectCta({ clientName = 'your app', intent = '', plan
     heading: `${name} is connected`,
     body: 'Add balance with Base USDC, Tron USDT, or card so your app can send paid requests right away.',
     primaryAction: { label: 'Add balance', view: 'balance', plan: '' },
-    secondaryAction: { label: 'Compare Malibu Plans', href: '/plans/' },
+    secondaryAction: { label: 'Compare Pricing', href: '/plans/' },
   };
 }

@@ -43,7 +43,7 @@ const SAMPLE_CATALOG = [
   },
   {
     id: 'deepseek-v4.1-flash-uncensored',
-    name: 'DeepSeek V4.1 Flash 1214 Uncensored (Fast)',
+    name: 'DeepSeek V4.1 Flash Uncensored',
     kind: 'uncensored',
     source: 'router',
     tee: false,
@@ -100,13 +100,13 @@ test('renderModelPageHtml injects canonical, markdown alternate, escaped JSON-LD
   const offItem = models[1];
 
   const liveHtml = renderModelPageHtml(shellHtml, liveItem, models);
-  assert.match(liveHtml, /<title>DeepSeek V4\.1 Flash 1214 Uncensored \(Fast\) · API &amp; Pricing · Malibu<\/title>/);
+  assert.match(liveHtml, /<title>DeepSeek V4\.1 Flash Uncensored · API &amp; Pricing · Malibu<\/title>/);
   assert.match(liveHtml, /<link rel="canonical" href="https:\/\/malibu\.tech\/models\/deepseek-v4\.1-flash-uncensored\/" \/>/);
   assert.match(liveHtml, /<link rel="alternate" type="text\/markdown" href="https:\/\/malibu\.tech\/models\/deepseek-v4\.1-flash-uncensored\.md" \/>/);
   assert.match(liveHtml, /data-model-detail-root data-prerendered="true"/);
   assert.match(liveHtml, /"@type": "FAQPage"/);
   // The Fast route is not a member-covered model, so it shows no member-rate table.
-  assert.doesNotMatch(liveHtml, /Malibu Plans member rates/);
+  assert.doesNotMatch(liveHtml, /Member Tier rates|Malibu Plans member rates/);
   const coveredItem = {
     ...liveItem,
     id: 'deepseek-v4.1-flash-1214-uncensored',
@@ -119,9 +119,9 @@ test('renderModelPageHtml injects canonical, markdown alternate, escaped JSON-LD
     price: { prompt: '$0.14', completion: '$0.48', cached: '$0.024' },
   };
   const coveredHtml = renderModelPageHtml(shellHtml, coveredItem, [coveredItem]);
-  assert.match(coveredHtml, /Malibu Plans member rates/);
+  assert.match(coveredHtml, /Member Tier rates/);
   // Max Plan: 12% off $0.14 / $0.48.
-  assert.match(coveredHtml, /Max Plan \(\$149 in 30 days, 12% off\)<\/td><td class="pricing-cell-num">\$0\.123<\/td><td class="pricing-cell-num">\$0\.422</);
+  assert.match(coveredHtml, /Max \(\$149 in 30 days, 12% off\)<\/td><td class="pricing-cell-num">\$0\.123<\/td><td class="pricing-cell-num">\$0\.422</);
   assert.doesNotMatch(coveredHtml, /Tier [12]|\/ 30d\)/);
   assert.doesNotMatch(liveHtml, /<meta name="robots" content="noindex/);
   assert.doesNotMatch(liveHtml, /\u2014|Wholesale Pass|streamvc|MacProvider/i);
@@ -157,7 +157,7 @@ test('renderLlmsFullTxt stays under 100 KB and excludes forbidden terms', () => 
   assert.match(txt, /https:\/\/malibu\.tech\/pricing-index\.json/);
   assert.match(txt, /https:\/\/malibu\.tech\/model-health\.json/);
   assert.match(txt, /deepseek-v4\.1-flash-uncensored/);
-  assert.match(txt, /Starter Plan.*Builder Plan.*Pro Plan.*Max Plan/s);
+  assert.match(txt, /Starter.*Builder.*Pro.*Max/s);
   assert.doesNotMatch(txt, /Wholesale Pass|streamvc|\bvenice\b/i);
 
   // Verify line-safe UTF-8 byte truncation when catalog exceeds 100 KB

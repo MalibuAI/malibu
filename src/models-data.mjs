@@ -313,12 +313,12 @@ const ROUTER_CANONICAL_ALIASES = Object.freeze({
   'deepseek/deepseek-v4.1-flash-1214-uncensored': { canonicalSlug: 'deepseek-v4.1-flash-1214-uncensored', name: 'DeepSeek V4.1 Flash 1214 Uncensored' },
   'deepseek-v4.1-flash-1214-uncensored': { canonicalSlug: 'deepseek-v4.1-flash-1214-uncensored', name: 'DeepSeek V4.1 Flash 1214 Uncensored' },
   'deepseek-v4-1-flash-1214-uncensored': { canonicalSlug: 'deepseek-v4.1-flash-1214-uncensored', name: 'DeepSeek V4.1 Flash 1214 Uncensored' },
-  'deepseek/deepseek-v4.1-flash-uncensored': { canonicalSlug: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash 1214 Uncensored (Fast)' },
-  'deepseek-v4.1-flash-uncensored': { canonicalSlug: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash 1214 Uncensored (Fast)' },
-  'deepseek-v4.1-flash-1017-uncensored': { canonicalSlug: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash 1214 Uncensored (Fast)' },
-  'deepseek-v4-1-flash-uncensored': { canonicalSlug: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash 1214 Uncensored (Fast)' },
-  'deepseek-v4-1-flash-1017-uncensored': { canonicalSlug: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash 1214 Uncensored (Fast)' },
-  'deepseek-v4.1-flash-abliterated': { canonicalSlug: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash 1214 Uncensored (Fast)' },
+  'deepseek/deepseek-v4.1-flash-uncensored': { canonicalSlug: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored' },
+  'deepseek-v4.1-flash-uncensored': { canonicalSlug: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored' },
+  'deepseek-v4.1-flash-1017-uncensored': { canonicalSlug: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored' },
+  'deepseek-v4-1-flash-uncensored': { canonicalSlug: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored' },
+  'deepseek-v4-1-flash-1017-uncensored': { canonicalSlug: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored' },
+  'deepseek-v4.1-flash-abliterated': { canonicalSlug: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored' },
   'deepseek/deepseek-v4.1-flash-1214-uncensored-tee': { canonicalSlug: 'deepseek-v4.1-flash-1214-uncensored-tee', name: 'DeepSeek V4.1 Flash 1214 Uncensored TEE' },
   // Retired ids of the TEE SKU (before the 1214 rename): stored activity rows and saved links still resolve.
   'deepseek/deepseek-v4.1-flash-uncensored-tee': { canonicalSlug: 'deepseek-v4.1-flash-1214-uncensored-tee', name: 'DeepSeek V4.1 Flash 1214 Uncensored TEE' },
@@ -1979,7 +1979,7 @@ export function renderAgentTokenCostBar(catalog = []) {
     + `<div class="pricing-eyebrow">WHAT 1M CODING-AGENT TOKENS COST</div>`
     + `<p class="agent-cost-lead">97% of all tokens cached, 2% uncached input, 1% output at live PAYG rates (<a href="#cost-estimator">Monthly Cost Estimator</a>).</p>`
     + `</div>`
-    + `<a href="/plans/" class="agent-cost-plans-link">See Malibu Plans (5% to 12% off) →</a>`
+    + `<a href="/plans/" class="agent-cost-plans-link">See Member Tiers (5% to 12% off) →</a>`
     + `</div>`
     + `<div class="agent-cost-grid">${cardsHtml}</div>`;
 }

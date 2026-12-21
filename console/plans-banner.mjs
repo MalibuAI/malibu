@@ -4,9 +4,9 @@ export const PLANS_BANNER_BUILDER_HREF = '/console/balance/?plan=builder';
 export const PLANS_BANNER_PLANS_HREF = '/plans/';
 export const PLANS_BANNER_COPY =
   'Deposit $9 to $149 over 30 days to unlock 5% to 12% off 11 covered models automatically. 100% stays spendable as non-expiring credits.';
-export const PLANS_BANNER_STARTER_CTA_LABEL = 'Starter Plan ($9)';
-export const PLANS_BANNER_CTA_LABEL = 'Builder Plan ($19) →';
-export const PLANS_BANNER_SECONDARY_LABEL = 'See plans';
+export const PLANS_BANNER_STARTER_CTA_LABEL = 'Starter ($9)';
+export const PLANS_BANNER_CTA_LABEL = 'Builder ($19) →';
+export const PLANS_BANNER_SECONDARY_LABEL = 'See pricing';
 export const PAST_DUE_BANNER_COPY =
   'Your Unlimited Plan payment failed. Update your card to keep your 2 concurrent streams active.';
 export const PAST_DUE_BANNER_CTA_LABEL = 'Update card to keep Unlimited active →';
@@ -67,13 +67,13 @@ export function renderPastDueBannerHtml() {
 
 /** Renders the compact 1-line Malibu Plans conversion banner HTML. */
 export function renderPlansBannerHtml() {
-  return `<div class="plans-banner" data-plans-banner role="region" aria-label="Malibu Plans offer">
+  return `<div class="plans-banner" data-plans-banner role="region" aria-label="Member Tiers offer">
   <span class="plans-banner-copy">${PLANS_BANNER_COPY}</span>
   <span class="plans-banner-actions">
     <a class="plans-banner-cta-starter" href="${PLANS_BANNER_STARTER_HREF}" data-plans-banner-starter>${PLANS_BANNER_STARTER_CTA_LABEL}</a>
     <a class="plans-banner-cta" href="${PLANS_BANNER_BUILDER_HREF}" data-plans-banner-cta>${PLANS_BANNER_CTA_LABEL}</a>
     <a class="plans-banner-secondary" href="${PLANS_BANNER_PLANS_HREF}" data-plans-banner-plans>${PLANS_BANNER_SECONDARY_LABEL}</a>
-    <button class="plans-banner-dismiss" type="button" data-plans-banner-dismiss aria-label="Dismiss Malibu Plans banner" title="Dismiss">&times;</button>
+    <button class="plans-banner-dismiss" type="button" data-plans-banner-dismiss aria-label="Dismiss Member Tiers banner" title="Dismiss">&times;</button>
   </span>
 </div>`;
 }

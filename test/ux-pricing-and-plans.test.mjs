@@ -67,6 +67,7 @@ test('resolvePriceComparison computes official API benchmarks, live-rate guard, 
   assert.equal(gpt.officialPrompt, '$8.00');
   assert.equal(gpt.officialCompletion, '$40.00');
   assert.equal(gpt.discountPct, 50);
+  assert.equal(gpt.planTier, 'Max');
 
   const gemini = resolvePriceComparison(
     'google/gemini-4-neon',
@@ -160,11 +161,11 @@ test('plans/index.html exposes included models and member tier discounts above t
 
 test('Console surfaces Plans & Billing, derived rates, official discounts, and What you get overview', () => {
   const consoleHtml = read('console/index.html');
-  assert.match(consoleHtml, /data-workspace="balance"[^>]*>.*Plans &amp; Billing<\/button>/);
+  assert.match(consoleHtml, /data-workspace="balance"[^>]*>.*Pricing &amp; Billing<\/button>/);
 
   const balanceJs = read('console/views/balance.js');
   assert.match(balanceJs, /pass-included-strip/);
-  assert.match(balanceJs, /Included in every Malibu Plan/);
+  assert.match(balanceJs, /Included in every Member Tier/);
   assert.match(balanceJs, /renderPlanIncludedRowsHtml\(\)/);
   assert.match(balanceJs, /formatFlashTierSummary\(tier\.rateTier\)/);
 
@@ -175,7 +176,7 @@ test('Console surfaces Plans & Billing, derived rates, official discounts, and W
   assert.match(includedRows, /-32% in \/ -61% out vs PAYG/);
 
   const signedOutDefault = renderSignedOutHtml('');
-  assert.match(signedOutDefault, /What you get with Malibu Plans/);
+  assert.match(signedOutDefault, /What you get with Member Tiers/);
   assert.match(signedOutDefault, /DeepSeek V4\.1 Flash/);
   assert.match(signedOutDefault, /-95% in \/ -91% out vs official/);
 
@@ -187,7 +188,7 @@ test('Console surfaces Plans & Billing, derived rates, official discounts, and W
   assert.match(modelsJs, /resolvePriceComparison/);
   assert.match(modelsJs, /data-dir-filter="discounted"/);
   assert.match(modelsJs, /vs Official prices/);
-  assert.match(modelsJs, /View Plans \(5% to 12% off 11 models with a deposit\)/);
+  assert.match(modelsJs, /View Pricing \(5% to 12% off 11 models with Member Tiers\)/);
   // Delegated click handler on root ignores buttons inside clickable table rows and navigates [data-go].
   assert.match(modelsJs, /if \(row && !e\.target\.closest\('a, button'\)\)/);
   assert.match(modelsJs, /const go = e\.target\.closest\('\[data-go\]'\);[\s\S]*e\.stopPropagation\(\);/);
@@ -321,7 +322,7 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
         { id: 'zai-org/glm-5.3', name: 'GLM 5.3', uncensored: false, tee: false, modality: 'text' },
         { id: 'moonshotai/kimi-k3', name: 'Kimi K3', uncensored: false, tee: false, modality: 'text' },
         { id: 'deepseek/deepseek-v4.1-flash-1214-uncensored-tee', name: 'DeepSeek V4.1 Flash 1214 Uncensored TEE', uncensored: true, tee: true, modality: 'text' },
-        { id: 'deepseek/deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash 1214 Uncensored (Fast)', uncensored: true, tee: false, modality: 'text' },
+        { id: 'deepseek/deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored', uncensored: true, tee: false, modality: 'text' },
         { id: 'deepseek/deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', uncensored: false, tee: false, modality: 'text' },
         { id: 'google/gemini-4-neon', name: 'Gemini 4 Neon', uncensored: false, tee: false, modality: 'text' },
         { id: 'anthropic/claude-sonnet-5.5', name: 'Claude Sonnet 5.5', uncensored: false, tee: false, modality: 'text' },
@@ -395,7 +396,7 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   assert.match(modelsHtml, />vs Official prices</);
   assert.match(modelsHtml, /<h1>Models &amp; pricing\.<\/h1>/);
   assert.match(modelsHtml, /data-live-popular-models/);
-  assert.match(modelsHtml, /class="pricing-tier-card pricing-tier-card--featured">[\s\S]*?Malibu Plans/);
+  assert.match(modelsHtml, /class="pricing-tier-card pricing-tier-card--featured">[\s\S]*?Member Tiers/);
   assert.match(modelsHtml, /Save on every request[\s\S]*Start for free[\s\S]*Pay less for repeated prompts[\s\S]*More control over your AI/);
   assert.match(modelsHtml, /href="\/docs\/guides\/pricing-comparison"/);
   assert.match(modelsHtml, /href="\/docs\/guides\/sticky-conversations"/);
@@ -510,7 +511,7 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   const seoHtml = renderModelPageHtml(shell, seoItem, [seoItem]);
   assert.doesNotMatch(seoHtml, /NaN/);
   // deepseek-v4.1-flash is not a member-covered model, so no legacy plan table renders.
-  assert.doesNotMatch(seoHtml, /Malibu Plans member rates|Tier [12]/);
+  assert.doesNotMatch(seoHtml, /Member Tier rates|Malibu Plans member rates|Tier [12]/);
 
   const teeHtml = renderModelPageHtml(shell, {
     id: 'deepseek-v4.1-flash-1214-uncensored-tee',

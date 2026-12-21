@@ -136,7 +136,7 @@ export function resolvePriceComparison(slug, price, canonicalize = null) {
     const bestOut = discountedRate(baseOut, MAX_MEMBER_DISCOUNT_BPS);
     planBestPrompt = formatBenchmarkUsd(bestIn);
     planBestCompletion = formatBenchmarkUsd(bestOut);
-    planTier = 'Max Plan';
+    planTier = 'Max';
     if (bench?.in != null && bench?.out != null && bench.in > bestIn && bench.out > bestOut) {
       planBaseline = bench.label || 'Official API';
       planDiscountPct = calcBlendedSavingsPct(bench.in, bench.out, bestIn, bestOut);

@@ -333,7 +333,7 @@ const nav = (menuId = 'site-nav-menu') => `<nav data-nav-pill aria-label="Primar
   <div data-nav-menu id="${menuId}" class="nav-menu">
     <div class="nav-links">
       <a href="/models/">Models</a>
-      <a href="/plans/">Plans</a>
+      <a href="/plans/">Pricing</a>
       <a href="/unlimited/">Unlimited</a>
       <a href="/affiliate/">Affiliate</a>
       <a href="/network/">Network</a>
@@ -364,7 +364,7 @@ const footer = () => `  <footer data-screen-label="Footer" class="site-footer">
           <div class="site-footer-col-title">Product</div>
           <div class="site-footer-links">
             <a href="/models/">Models</a>
-            <a href="/plans/">Plans</a>
+            <a href="/plans/">Pricing</a>
             <a href="/verify/">Verify</a>
             <a href="/console/">Console &amp; Chat</a>
             <a href="/console/keys/">API Keys</a>

@@ -379,7 +379,7 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
       <div class="img-error-title">${esc(info.title)}</div>
       <div class="img-error-detail">${esc(info.detail)}</div>
       <div class="row" style="margin-top:10px">
-        ${info.showBillingCta ? '<button type="button" class="btn sm" data-err-billing>Add credits or Malibu Plans</button>' : ''}
+        ${info.showBillingCta ? '<button type="button" class="btn sm" data-err-billing>Add credits in Pricing &amp; Billing</button>' : ''}
         ${info.showKeysCta ? '<button type="button" class="btn sm" data-err-keys>Manage API keys</button>' : ''}
         ${info.showChargesLookup ? '<button type="button" class="btn ghost sm" data-err-charges>Check media charges</button>' : ''}
         ${authMode() === 'anonymous' ? '<button type="button" class="btn ghost sm" data-err-signin>Sign in</button>' : ''}

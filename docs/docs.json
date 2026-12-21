@@ -23,7 +23,7 @@
   "navbar": {
     "links": [
       { "label": "Models", "href": "https://malibu.tech/models/" },
-      { "label": "Plans", "href": "https://malibu.tech/plans/" },
+      { "label": "Pricing", "href": "https://malibu.tech/plans/" },
       { "label": "Affiliate", "href": "https://malibu.tech/affiliate/" },
       { "label": "Network", "href": "https://malibu.tech/network/" },
       { "label": "Host", "href": "https://malibu.tech/host/" }

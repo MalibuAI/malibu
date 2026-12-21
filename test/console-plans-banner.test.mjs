@@ -96,7 +96,7 @@ test('banner markup includes exact ledger-accurate copy, links, dismiss control,
   const visibleText = html.replace(/<[^>]+>/g, ' ').replace(/&times;/g, '×').replace(/\s+/g, ' ').trim();
   assert.equal(
     visibleText,
-    'Deposit $9 to $149 over 30 days to unlock 5% to 12% off 11 covered models automatically. 100% stays spendable as non-expiring credits. Starter Plan ($9) Builder Plan ($19) → See plans ×',
+    'Deposit $9 to $149 over 30 days to unlock 5% to 12% off 11 covered models automatically. 100% stays spendable as non-expiring credits. Starter ($9) Builder ($19) → See pricing ×',
   );
 });
 

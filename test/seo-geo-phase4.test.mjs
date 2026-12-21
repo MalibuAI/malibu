@@ -67,7 +67,7 @@ test('normalizeRefCode and buildAffiliateSeoSnippets derive quota/plans/models c
   assert.match(teeSkipped.markdownSnippet, /including \[GLM 5\.3 Flash Uncensored\]/);
 
   const noPlans = buildAffiliateSeoSnippets('creator', { plans: [], catalog: [] });
-  assert.doesNotMatch(noPlans.markdownSnippet, /Infinity|Malibu Plans/);
+  assert.doesNotMatch(noPlans.markdownSnippet, /Infinity|Member Tiers|Malibu Plans/);
 
   const customDenom = buildAffiliateSeoSnippets('creator', {
     plans: [{ name: 'Starter Plan', priceUsd: 9, summary: 'Starter credits.' }],

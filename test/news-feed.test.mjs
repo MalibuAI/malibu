@@ -50,7 +50,7 @@ test('canonical public/news.json validates, includes Dec 19 updates, and stays s
   assert.equal(pinned.length, 1);
   assert.equal(pinned[0].cta_url, '/plans/');
   assert.match(pinned[0].banner_text, /up to 12% off 11 popular models/);
-  assert.match(pinned[0].banner_text, /Malibu Plans/);
+  assert.match(pinned[0].banner_text, /Member Tiers/);
   // The retired legacy Builder-rate banner must not come back.
   assert.equal(feed.items.some((i) => i.id === 'deepseek-v41-flash-plans-2026-12-09'), false);
   assert.equal(/\$0\.014/.test(JSON.stringify(feed)), false);
@@ -433,7 +433,7 @@ test('malibu-news CLI adds, promotes banner, validates, syncs HTML, and rejects 
     // Demote back to the Member Tiers pinned banner via `banner`.
     assert.equal(runCli(['banner', 'plans-up-to-12-off-2026-12-21', '--root', tempRoot], io), 0);
     const restoredIndex = readFileSync(join(tempRoot, 'index.html'), 'utf8');
-    assert.ok(restoredIndex.includes('Malibu Plans: deposit $9+ in 30 days for up to 12% off 11 popular models'));
+    assert.ok(restoredIndex.includes('Member Tiers: deposit $9+ in 30 days for up to 12% off 11 popular models'));
 
     // Sync helper idempotency check.
     const syncedOnce = syncBannerInHtml(restoredIndex, JSON.parse(readFileSync(join(tempRoot, 'public', 'news.json'), 'utf8')));

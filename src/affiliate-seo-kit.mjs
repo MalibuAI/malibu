@@ -3,7 +3,7 @@ import { FREE_DAILY_TOKENS, WHOLESALE_TIERS } from './plans-data.mjs';
 import { normalizeReferralSlug } from './referral-attribution.mjs';
 
 const SITE = 'https://malibu.tech';
-const PUBLIC_PLAN_NAMES = new Set(['Starter Plan', 'Builder Plan', 'Pro Plan', 'Max Plan']);
+const PUBLIC_TIER_NAMES = new Set(['Starter', 'Builder', 'Pro', 'Max', 'Starter Plan', 'Builder Plan', 'Pro Plan', 'Max Plan']);
 
 export function escapeAttrHtml(value) {
   return String(value ?? '')
@@ -48,7 +48,7 @@ export function buildAffiliateSeoSnippets(rawCode, { plans = WHOLESALE_TIERS, ca
     ? `${SITE}/models/${encodeURIComponent(featuredPoolModel.slug)}/${refQuery}`
     : modelsUrl;
   const publicPlans = (Array.isArray(plans) ? plans : []).filter(
-    (t) => PUBLIC_PLAN_NAMES.has(t?.name) && Number.isFinite(t.priceUsd),
+    (t) => PUBLIC_TIER_NAMES.has(t?.name) && Number.isFinite(t.priceUsd),
   );
 
   const htmlBadge = `<a href="${escapeAttrHtml(uncensoredUrl)}" target="_blank" rel="sponsored noopener noreferrer">Run Uncensored AI Models on Malibu (${freeQuotaFormatted} free daily tokens on eligible pool models)</a>`;
@@ -72,7 +72,7 @@ export function buildAffiliateSeoSnippets(rawCode, { plans = WHOLESALE_TIERS, ca
       hasSpendableCopy ? '100% spendable as non-expiring universal credits' : '',
     ].filter(Boolean);
     const planDetails = creditParts.length ? `${creditParts.join(', ')} ` : '';
-    lines.push(`- **Malibu Plans ($${minPlanUsd} to $${maxPlanUsd}):** ${planDetails}with automatic 5% to 12% off 11 covered models over 30 days ([compare plans](${plansUrl}))`);
+    lines.push(`- **Member Tiers ($${minPlanUsd} to $${maxPlanUsd}):** ${planDetails}with automatic 5% to 12% off 11 covered models over 30 days ([see pricing](${plansUrl}))`);
   }
 
   lines.push(`- **Live machine price feed:** [malibu.tech/pricing-index.json](${pricingFeedUrl})`);
