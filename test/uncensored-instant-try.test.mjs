@@ -558,8 +558,7 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
   assert.ok(hubHtml.includes(`<li>${pricing.starterBenefit}</li>`));
   assert.ok(hubHtml.includes(`<li>${pricing.builderBenefit}</li>`));
   assert.equal(pricing.starterBenefit, `${tier('starter').discountLabel} off live pay-as-you-go on the ${MEMBER_COVERED_MODELS.length} covered models for 30 days`);
-  // The hub copy itself (content/uncensored/index.md) is checked in the copy PR.
-  assert.ok(hubSource.length > 0);
+  assert.ok(hubSource.includes('5% to 12% off live pay-as-you-go rates on 11 covered models'));
 
   // Sub-guides preserve article layout
   const subHtml = renderSeoPageHtml({

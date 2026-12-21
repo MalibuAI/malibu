@@ -260,11 +260,13 @@ test('all hardcoded /models/<slug>/ links, cited catalog prices, docs, and feed 
 
   // Reconcile cited per-1M token rates in guides directly against real live-snapshot buildPricingCatalog output.
   const expectedPrices = [
-    ['deepseek-v4.1-flash-uncensored', '$0.15', '$0.55'],
+    ['deepseek-v4.1-flash-uncensored', '$0.15', '$0.56'],
+    ['deepseek-v4.1-flash-1214', '$0.099', '$0.395'],
+    ['deepseek-v4.1-flash-1214-uncensored', '$0.14', '$0.48'],
     ['deepseek-v4.1-flash-1214-uncensored-tee', '$0.58', '$1.79'],
     ['glm-5.3-flash-uncensored', '$0.096', '$0.32'],
-    ['glm-5.3-uncensored', '$1.25', '$3.15'],
-    ['kimi-k3.1-pro-uncensored', '$1.69', '$3.39'],
+    ['glm-5.3-uncensored', '$1.29', '$2.69'],
+    ['kimi-k3.1-pro-uncensored', '$1.74', '$3.48'],
     ['qwen-4-35b-uncensored', '$0.12', '$0.72'],
   ];
   for (const [slug, expectedIn, expectedOut] of expectedPrices) {

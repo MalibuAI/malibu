@@ -177,7 +177,7 @@
         </div>
         <div class="vs-proof-cell">
           <div class="vs-proof-metric">$0 effective fee</div>
-          <p class="vs-proof-desc">100% of your $19 Builder Plan deposit stays spendable forever as non-expiring credits + unlocks Tier 2 member rates.</p>
+          <p class="vs-proof-desc">100% of your $19 Builder Plan deposit stays spendable forever as non-expiring credits + 8% off 11 covered models for 30 days.</p>
         </div>
         <div class="vs-proof-cell">
           <div class="vs-proof-metric">Direct HTTPS URL</div>
@@ -223,19 +223,19 @@
               <td>Entry Paid (~$20)</td>
               <td class="vs-col-malibu">
                 <span class="vs-rate">Builder Plan $19 / 30d</span>
-                <span class="vs-rate-sub">100% of $19 stays spendable forever as non-expiring universal credits + unlocks Tier 2 member rates ($0.014/$0.105 DeepSeek V4.1 Flash, 823M tokens)</span>
+                <span class="vs-rate-sub">100% of $19 stays spendable forever as non-expiring universal credits + unlocks 8% off live pay-as-you-go on 11 popular models for 30 days</span>
               </td>
               <td>
                 <span class="vs-rate">Maple Pro $20/mo</span>
                 <span class="vs-rate-sub">$20 monthly usage balance that resets and expires each month</span>
               </td>
-              <td><span class="vs-pill vs-pill--win">Non-expiring credits + Tier 2</span></td>
+              <td><span class="vs-pill vs-pill--win">Non-expiring credits + 8% off</span></td>
             </tr>
             <tr>
               <td>Heavy &amp; Team Tiers</td>
               <td class="vs-col-malibu">
                 <span class="vs-rate">Pro Plan $49 / Max Plan $149 (30d)</span>
-                <span class="vs-rate-sub">Non-expiring universal credits + Tier 2 member rates up to 6.45B Flash tokens (Starter Plan $9 also available; $0 effective fee)</span>
+                <span class="vs-rate-sub">Non-expiring universal credits + 10% (Pro) or 12% (Max) off 11 covered models (Starter Plan $9 for 5% also available; $0 effective fee)</span>
               </td>
               <td>
                 <span class="vs-rate">Max $100/mo ($200 bal.) · Max+ $200/mo ($400 bal.)</span>
@@ -283,7 +283,7 @@
         </table>
       </div>
       <p class="vs-table-note">
-        Full Malibu rate card is public at <code>https://api.malibu.tech/v1/rate-card</code> and Malibu Plans rules are detailed at <a href="/plans/">malibu.tech/plans</a>. Maple AI plan tiers and <code>maple-proxy</code> requirements reflect public documentation on <code>maple.ai</code> and <code>MaplePrivacyLabs/Maple</code> (Malibu rates verified December 14, 2026; Maple AI checked December 9, 2026).
+        Full Malibu rate card is public at <code>https://api.malibu.tech/v1/rate-card?include_routed=1</code> and Malibu Plans rules are detailed at <a href="/plans/">malibu.tech/plans</a>. Maple AI plan tiers and <code>maple-proxy</code> requirements reflect public documentation on <code>maple.ai</code> and <code>MaplePrivacyLabs/Maple</code> (Malibu Plans terms and DeepSeek rates verified December 21, 2026, frontier model rates December 14, 2026; Maple AI checked December 9, 2026).
       </p>
     </div>
   </section>
@@ -310,7 +310,7 @@
           <div class="vs-card-tag">02 · Non-Expiring Credits</div>
           <h3 class="vs-card-title">$19 Builder Plan vs $20/mo expiring balance</h3>
           <p class="vs-card-body">
-            Maple Pro ($20/mo), Max ($100/mo for $200 balance), and Max+ ($200/mo for $400 balance) all reset unused monthly balances when the billing cycle ends. On Malibu's Builder ($19), Pro ($49), and Max ($149) 30-day plans, 100% of your deposit remains spendable forever as universal credits while unlocking Tier 2 member rates ($0.014/$0.105 DeepSeek V4.1 Flash, 823M to 6.45B Flash tokens).
+            Maple Pro ($20/mo), Max ($100/mo for $200 balance), and Max+ ($200/mo for $400 balance) all reset unused monthly balances when the billing cycle ends. On Malibu's Builder ($19), Pro ($49), and Max ($149) 30-day plans, 100% of your deposit remains spendable forever as universal credits, and deposits of $19 to $149 in 30 days take 8% to 12% off live pay-as-you-go prices on 11 popular models.
           </p>
           <div class="vs-card-stat">$0 effective membership fee · Unused credits never expire</div>
         </article>
@@ -356,7 +356,7 @@ export OPENAI_API_KEY="mp_your_key_here"
 
 # No daemon or proxy install needed; works anywhere HTTPS works:
 # glm-5.3-flash-uncensored (1M/day free)
-# deepseek-v4.1-flash ($0.014/$0.105 Tier 2)
+# deepseek-v4.1-flash ($0.042/$0.175)
 # claude-sonnet-5.5 ($1.59/$7.95)
 # gpt-6.2-astra ($3.99/$19.99)</code></pre>
         </div>
