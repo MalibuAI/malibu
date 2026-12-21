@@ -105,7 +105,24 @@ test('renderModelPageHtml injects canonical, markdown alternate, escaped JSON-LD
   assert.match(liveHtml, /<link rel="alternate" type="text\/markdown" href="https:\/\/malibu\.tech\/models\/deepseek-v4\.1-flash-uncensored\.md" \/>/);
   assert.match(liveHtml, /data-model-detail-root data-prerendered="true"/);
   assert.match(liveHtml, /"@type": "FAQPage"/);
-  assert.match(liveHtml, /Malibu Plans member rates/);
+  // The Fast route is not a member-covered model, so it shows no member-rate table.
+  assert.doesNotMatch(liveHtml, /Malibu Plans member rates/);
+  const coveredItem = {
+    ...liveItem,
+    id: 'deepseek-v4.1-flash-1214-uncensored',
+    slug: 'deepseek-v4.1-flash-1214-uncensored',
+    serveId: 'deepseek-v4.1-flash-1214-uncensored',
+    canonicalUrl: 'https://malibu.tech/models/deepseek-v4.1-flash-1214-uncensored/',
+    markdownUrl: 'https://malibu.tech/models/deepseek-v4.1-flash-1214-uncensored.md',
+    name: 'DeepSeek V4.1 Flash 1214 Uncensored',
+    tee: false,
+    price: { prompt: '$0.14', completion: '$0.48', cached: '$0.024' },
+  };
+  const coveredHtml = renderModelPageHtml(shellHtml, coveredItem, [coveredItem]);
+  assert.match(coveredHtml, /Malibu Plans member rates/);
+  // Max Plan: 12% off $0.14 / $0.48.
+  assert.match(coveredHtml, /Max Plan \(\$149 in 30 days, 12% off\)<\/td><td class="pricing-cell-num">\$0\.123<\/td><td class="pricing-cell-num">\$0\.422</);
+  assert.doesNotMatch(coveredHtml, /Tier [12]|\/ 30d\)/);
   assert.doesNotMatch(liveHtml, /<meta name="robots" content="noindex/);
   assert.doesNotMatch(liveHtml, /\u2014|Wholesale Pass|streamvc|MacProvider/i);
 

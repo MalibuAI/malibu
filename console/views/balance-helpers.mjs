@@ -807,7 +807,7 @@ export function renderMemberTiersIncludedHtml(status, escFn = escapeBalanceHtml)
     : 0;
   const colLabel = activeBps > 0
     ? `Your discount: -${formatDiscountBpsPct(activeBps)}`
-    : (maxBps > 0 ? `Up to -${formatDiscountBpsPct(maxBps)} off live PAYG` : 'Member discount on live PAYG');
+    : (maxBps > 0 ? `Up to ${formatDiscountBpsPct(maxBps)} off live PAYG` : 'Member discount on live PAYG');
   const badgeText = activeBps > 0
     ? `${formatDiscountBpsPct(activeBps)} off live PAYG`
     : (maxBps > 0 ? `Up to ${formatDiscountBpsPct(maxBps)} off live PAYG` : 'Discounted PAYG');

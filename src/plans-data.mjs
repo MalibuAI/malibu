@@ -215,7 +215,7 @@ export const WHOLESALE_MODELS = Object.freeze([
     id: 'deepseek-v4.1-flash-uncensored',
     name: 'DeepSeek V4.1 Uncensored',
     apiId: 'deepseek-v4.1-flash-uncensored',
-    payg: { in: 0.150, out: 0.550, cached: 0.030 },
+    payg: { in: 0.150, out: 0.560, cached: 0.030 },
     t1: { in: 0.135, out: 0.510, cached: 0.030 },
     t2: { in: 0.128, out: 0.485, cached: 0.030 },
     boundless: { in: 0.240, out: 0.960 },
@@ -603,6 +603,42 @@ export function normalizeMemberTierList(rawTiers) {
     })
     .filter(Boolean)
     .sort((a, b) => (a.minDepositCredits - b.minDepositCredits) || (a.discountBps - b.discountBps));
+}
+
+/**
+ * Built-in member_tiers catalog in the GET /v1/plans/catalog shape, from the
+ * frozen MEMBER_TIERS and MEMBER_COVERED_MODELS. The Console paints this before
+ * the live catalog arrives, and uses it when the catalog fetch fails while
+ * /v1/plans/me still reports member status, so buyers never see the retired
+ * Tier 1 / Tier 2 plans while member tiers are on. The live catalog always
+ * replaces it once fetched.
+ */
+export const DEFAULT_MEMBER_TIERS_CATALOG = Object.freeze({
+  member_tiers: Object.freeze({
+    window_days: MEMBER_TIER_WINDOW_DAYS,
+    tiers: Object.freeze(MEMBER_TIERS.map((t) => Object.freeze({
+      tier: t.id,
+      min_deposit_credits: t.minDepositCredits,
+      discount_bps: t.discountBps,
+    }))),
+    models: Object.freeze(MEMBER_COVERED_MODELS.map((m) => m.apiId)),
+  }),
+});
+
+/**
+ * Picks the catalog the Console uses for member-tier mode.
+ * - A live catalog with valid member_tiers wins.
+ * - A live catalog that lists legacy plans without member_tiers means member
+ *   tiers are off: it is returned as-is (legacy mode), whatever /me says.
+ * - Otherwise (catalog 404, fetch failure, empty or malformed body) the
+ *   built-in default is used while /v1/plans/me reports member status.
+ */
+export function resolveMemberCatalog(lastPlanCatalog, planData) {
+  if (normalizeMemberTiersCatalog(lastPlanCatalog)) return lastPlanCatalog;
+  if (lastPlanCatalog && Array.isArray(lastPlanCatalog.plans)) return lastPlanCatalog;
+  const hasMember = Boolean(planData && typeof planData === 'object'
+    && planData.member && typeof planData.member === 'object');
+  return hasMember ? DEFAULT_MEMBER_TIERS_CATALOG : lastPlanCatalog;
 }
 
 /**

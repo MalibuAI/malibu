@@ -423,8 +423,51 @@ test('balance.js declares el (data-attr helper), esc, lastPlanCatalog, closed, s
   assert.match(balanceJs, /data-member-deposit-usd=/);
   assert.match(balanceJs, /Add funds \(restarts 30d\)/);
   assert.match(balanceJs, /cancelBtn\.hidden = !\(isActive && autoRenew\)/);
-  assert.match(balanceJs, /if \(tierObj && tierObj\.id !== 'unlimited' && isMemberTiersEnabled\(lastPlanCatalog\)\)/);
+  assert.match(balanceJs, /if \(tierObj && tierObj\.id !== 'unlimited' && isMemberTiersEnabled\(memberCatalogFor\(lastPlan\)\)\)/);
+  // A failed catalog fetch falls back to the built-in member catalog only while /v1/plans/me reports member status.
+  assert.match(balanceJs, /const memberCatalogFor = \(planData\) => resolveMemberCatalog\(lastPlanCatalog, planData\);/);
+  // Signed out, legacy plans come back only when the catalog lists them.
+  assert.match(balanceJs, /if \(!memberTiers && !Array\.isArray\(catalog\.plans\)\) return;/);
+  assert.doesNotMatch(balanceJs, /parseMemberTierStatus\([^,]+, lastPlanCatalog\)/);
   assert.match(balanceJs, /if \(formatted\.refreshCatalog\)/);
   const plansData = readFileSync(join(ROOT, 'src/plans-data.mjs'), 'utf8');
   assert.doesNotMatch(plansData, /coordinator\/internal\/|billing\.routed_rate_card|SPEC-005/);
+});
+
+test('DEFAULT_MEMBER_TIERS_CATALOG normalizes to the built-in tiers and 11 covered models', async () => {
+  const { DEFAULT_MEMBER_TIERS_CATALOG, MEMBER_TIERS, MEMBER_COVERED_MODELS, normalizeMemberTiersCatalog } = await import('../src/plans-data.mjs');
+  const normalized = normalizeMemberTiersCatalog(DEFAULT_MEMBER_TIERS_CATALOG);
+  assert.ok(normalized);
+  assert.deepEqual(normalized.tiers.map((t) => [t.id, t.priceUsd, t.discountBps]), MEMBER_TIERS.map((t) => [t.id, t.priceUsd, t.discountBps]));
+  assert.deepEqual(normalized.models.map((m) => m.apiId), MEMBER_COVERED_MODELS.map((m) => m.apiId));
+  assert.equal(normalized.models.length, 11);
+});
+
+test('signed-out Console billing paints built-in member tiers first, never the retired Tier 2 plans', async () => {
+  const { readFileSync } = await import('node:fs');
+  const balanceJs = readFileSync(new URL('../console/views/balance.js', import.meta.url), 'utf8');
+  assert.match(balanceJs, /root\.innerHTML = renderSignedOutHtml\(targetPlan, undefined, \{\s*\.\.\.signedOutOpts,\s*memberTiers: normalizeMemberTiersCatalog\(DEFAULT_MEMBER_TIERS_CATALOG\),\s*\}\);/);
+  const { renderSignedOutHtml } = await import('../console/views/balance-helpers.mjs');
+  const { DEFAULT_MEMBER_TIERS_CATALOG, normalizeMemberTiersCatalog } = await import('../src/plans-data.mjs');
+  const html = renderSignedOutHtml('builder', undefined, { memberTiers: normalizeMemberTiersCatalog(DEFAULT_MEMBER_TIERS_CATALOG) });
+  assert.doesNotMatch(html, /\$0\.014|\$0\.105|Tier 2|on the 3 models/);
+  assert.match(html, /Builder/);
+});
+
+test('member catalog fallback keeps member tiers on a 404, empty or malformed catalog while /me reports member status', async () => {
+  const { DEFAULT_MEMBER_TIERS_CATALOG, normalizeMemberTiersCatalog, resolveMemberCatalog } = await import('../src/plans-data.mjs');
+  const me = { member: { tier: '', discount_bps: 0 } };
+  for (const broken of [null, { unavailable: true }, {}, { plans: 'oops' }, { member_tiers: [] }]) {
+    assert.equal(resolveMemberCatalog(broken, me), DEFAULT_MEMBER_TIERS_CATALOG, `member tiers kept for ${JSON.stringify(broken)}`);
+  }
+  // A live catalog with member tiers is used as-is.
+  assert.equal(resolveMemberCatalog(DEFAULT_MEMBER_TIERS_CATALOG, {}), DEFAULT_MEMBER_TIERS_CATALOG);
+  // A catalog that lists legacy plans without member_tiers means member tiers
+  // are off: legacy mode, even if /me still carries a member object.
+  const legacy = { plans: [{ tier: 'builder' }] };
+  assert.equal(resolveMemberCatalog(legacy, me), legacy);
+  assert.equal(resolveMemberCatalog(legacy, {}), legacy);
+  assert.equal(normalizeMemberTiersCatalog(resolveMemberCatalog(legacy, me)), null);
+  // Broken catalog and no member status: nothing to fall back to.
+  assert.equal(resolveMemberCatalog({ unavailable: true }, {}).unavailable, true);
 });
