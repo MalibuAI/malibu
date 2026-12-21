@@ -76,7 +76,7 @@ test('banner markup includes exact ledger-accurate copy, links, dismiss control,
   const html = renderPlansBannerHtml();
   assert.ok(html.includes(PLANS_BANNER_COPY));
   assert.ok(
-    html.includes('Uncensored, frontier, and coding models including GLM 5.3 Flash Uncensored and DeepSeek V4.1 Flash. Deposit $9 or $19, keep 100% as non-expiring credits.'),
+    html.includes('Deposit $9 to $149 over 30 days to unlock 5% to 12% off 11 covered models automatically. 100% stays spendable as non-expiring credits.'),
   );
   assert.ok(html.includes(`href="/console/balance/?plan=starter"`));
   assert.ok(html.includes(PLANS_BANNER_STARTER_CTA_LABEL));
@@ -91,7 +91,7 @@ test('banner markup includes exact ledger-accurate copy, links, dismiss control,
   const visibleText = html.replace(/<[^>]+>/g, ' ').replace(/&times;/g, '×').replace(/\s+/g, ' ').trim();
   assert.equal(
     visibleText,
-    'Uncensored, frontier, and coding models including GLM 5.3 Flash Uncensored and DeepSeek V4.1 Flash. Deposit $9 or $19, keep 100% as non-expiring credits. Starter Plan ($9) Builder Plan ($19) → See plans ×',
+    'Deposit $9 to $149 over 30 days to unlock 5% to 12% off 11 covered models automatically. 100% stays spendable as non-expiring credits. Starter Plan ($9) Builder Plan ($19) → See plans ×',
   );
 });
 
@@ -116,6 +116,7 @@ test('hasActiveWholesalePass and shouldShowPlansBanner handle active, inactive, 
   assert.equal(hasActiveWholesalePass({ active: false, subscription: null }), false);
   assert.equal(hasActiveWholesalePass({ active: true, subscription: { tier: 'builder' } }), true);
   assert.equal(hasActiveWholesalePass({ active: false, unlimited: { active: true } }), true);
+  assert.equal(hasActiveWholesalePass({ active: false, member: { tier: 'starter' } }), true);
 
   assert.equal(shouldShowPlansBanner({ dismissed: false, planData: null }), true);
   assert.equal(shouldShowPlansBanner({ dismissed: false, planData: { unavailable: true } }), true);

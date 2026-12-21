@@ -461,10 +461,10 @@ export function renderBalance402CalloutHtml(count402 = 0) {
     <div class="activity-402-callout" data-activity-402-callout role="status">
       <div class="activity-402-copy">
         <strong>${escapeText(prefix)}</strong>
-        <span>Activate Starter Plan ($9), Builder Plan ($19), Pro Plan, or Max Plan and keep 100% as non-expiring universal credits.</span>
+        <span>Deposit from $9 (Starter Plan) or $19 (Builder Plan) to keep 100% as non-expiring universal credits and unlock 5% to 12% off 11 covered models automatically (Pro Plan $49, Max Plan $149).</span>
       </div>
       <div class="activity-402-actions">
-        <a class="btn sm" href="/console/balance/?plan=builder">Activate Builder Plan ($19) →</a>
+        <a class="btn sm" href="/console/balance/?plan=builder">Deposit for Builder Plan ($19) →</a>
         <a class="btn ghost sm" href="/plans/">Compare plans</a>
       </div>
     </div>`;

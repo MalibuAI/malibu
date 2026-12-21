@@ -786,7 +786,7 @@
         const isFreeQuota = code === 'quota_exhausted' || code === 'provisional_quota_exceeded';
         const isRateOrConcurrency = code === 'account_concurrency_exceeded' || code === 'account_request_rate_exceeded';
         const msg = isFreeQuota
-          ? 'Daily free quota reached (or your account is in prepaid-only mode). Add credits from $9 (Starter Plan) or $19 (Builder Plan) for 100% spendable, non-expiring credits. Prepaid wallets also unlock the 1M/day free tier after any $1+ deposit.'
+          ? 'Daily free quota reached (or your account is in prepaid-only mode). Deposit from $9 (Starter Plan, 5% off) or $19 (Builder Plan, 8% off) for 100% spendable, non-expiring credits and automatic member discounts on 11 covered models. Prepaid wallets also unlock the 1M/day free tier after any $1+ deposit.'
           : (isRateOrConcurrency
               ? 'Free-tier concurrency or rate limit reached. Wait a moment to retry, or add credits for higher concurrency and priority routing.'
               : 'Rate or capacity limit reached. Wait a moment to retry, or open Billing to inspect your balance and capacity.');

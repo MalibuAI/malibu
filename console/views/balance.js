@@ -2021,13 +2021,13 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           && unlParams.payment !== 'crypto'
           && !unlState.balanceIntent
           && !parseUnlimitedPlanSummary(planRes.value, lastPlanCatalog).active;
+        const reqMemberStatus = requestedPlanId !== 'unlimited'
+          ? parseMemberTierStatus(planRes.value, lastPlanCatalog)
+          : null;
         // A card subscription renews through Stripe: never open the
         // balance-renewal bar for it (its card shows status and cancel).
         const unlHasCardSub = reqTier?.id === 'unlimited'
           && parseUnlimitedSubscription(planRes.value).hasSubscription;
-        const reqMemberStatus = requestedPlanId !== 'unlimited'
-          ? parseMemberTierStatus(planRes.value, lastPlanCatalog)
-          : null;
         if (unlCardFlow || unlHasCardSub) {
           // paintUnlimitedSubscriptionCard shows the offer (terms + checkout,
           // nothing charged until clicked) or, for a card subscriber, the

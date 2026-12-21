@@ -211,6 +211,22 @@ body.has-news-banner .plans-hero { padding-top: 152px; }
 }
 .plans-pill-group button:hover { border-color: rgba(250, 251, 255, 0.36); color: var(--ice-white); }
 .plans-pill-group button[aria-pressed="true"] { background: var(--sunset-coral); border-color: var(--sunset-coral); color: var(--ink-blue); font-weight: 600; }
+.plans-model-select {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(250, 251, 255, 0.2);
+  background: var(--ocean-night-deep);
+  color: var(--ice-white);
+  font-family: 'Hanken Grotesk', sans-serif;
+  font-size: 16px;
+}
+.plans-model-select:focus-visible { outline: 2px solid var(--malibu-gold); outline-offset: 2px; }
+.plans-model-link { color: var(--ice-white); text-decoration: none; }
+.plans-model-link:hover { color: var(--malibu-gold); text-decoration: underline; text-underline-offset: 2px; }
+.plans-rate-muted { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: rgba(250, 251, 255, 0.56); }
+.plans-rate-row-excluded td { background: rgba(250, 251, 255, 0.02); }
 
 .plans-calc-ledger {
   background: var(--ocean-night-deep); padding: clamp(24px, 3vw, 34px);
@@ -275,14 +291,16 @@ body.has-news-banner .plans-hero { padding-top: 152px; }
   font-size: 12.5px; font-weight: 600; color: var(--malibu-gold); text-align: right; white-space: nowrap;
 }
 .plans-rate-table thead th:first-child { text-align: left; }
-.plans-rate-table thead th.plans-col-t2 { box-shadow: inset 0 2px 0 var(--sunset-coral); color: var(--ice-white); }
+.plans-rate-table thead th.plans-col-t2,
+.plans-rate-table thead th.plans-col-max { box-shadow: inset 0 2px 0 var(--sunset-coral); color: var(--ice-white); }
 .plans-rate-table tbody td {
-  padding: 16px 20px; border-bottom: 1px solid rgba(250, 251, 255, 0.08);
-  font-size: 14px; color: var(--ice-white-82); text-align: right; vertical-align: top;
+  padding: 14px 16px; border-bottom: 1px solid rgba(250, 251, 255, 0.08);
+  font-size: 13.5px; color: var(--ice-white-82); text-align: right; vertical-align: top;
 }
 .plans-rate-table tbody td:first-child { text-align: left; color: var(--ice-white); }
 .plans-rate-table tbody tr:last-child td { border-bottom: none; }
-.plans-rate-table tbody td.plans-col-t2 { background: rgba(16, 29, 41, 0.55); color: var(--ice-white); font-weight: 600; }
+.plans-rate-table tbody td.plans-col-t2,
+.plans-rate-table tbody td.plans-col-max { background: rgba(16, 29, 41, 0.55); color: var(--ice-white); font-weight: 600; }
 .plans-rate { font-family: 'JetBrains Mono', monospace; font-size: 13px; white-space: nowrap; }
 .plans-rate-sub { display: block; font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: rgba(250, 251, 255, 0.56); margin-top: 3px; }
 .plans-rate-sub--sans { font-family: 'Hanken Grotesk', sans-serif; font-size: 12px; }

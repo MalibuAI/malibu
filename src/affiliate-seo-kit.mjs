@@ -72,7 +72,7 @@ export function buildAffiliateSeoSnippets(rawCode, { plans = WHOLESALE_TIERS, ca
       hasSpendableCopy ? '100% spendable as non-expiring universal credits' : '',
     ].filter(Boolean);
     const planDetails = creditParts.length ? `${creditParts.join(', ')} ` : '';
-    lines.push(`- **Malibu Plans ($${minPlanUsd} to $${maxPlanUsd}):** ${planDetails}([compare plans](${plansUrl}))`);
+    lines.push(`- **Malibu Plans ($${minPlanUsd} to $${maxPlanUsd}):** ${planDetails}with automatic 5% to 12% off 11 covered models over 30 days ([compare plans](${plansUrl}))`);
   }
 
   lines.push(`- **Live machine price feed:** [malibu.tech/pricing-index.json](${pricingFeedUrl})`);
