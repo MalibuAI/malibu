@@ -1364,6 +1364,104 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
+.member-progress-card {
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(16, 29, 41, 0.72);
+  border: 1px solid rgba(250, 251, 255, 0.12);
+}
+.member-progress-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  margin-bottom: 10px;
+}
+.member-progress-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+.member-progress-copy strong {
+  font-size: 14px;
+  color: #FAFBFF;
+  font-variant-numeric: tabular-nums;
+}
+.member-progress-copy span {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: rgba(250, 251, 255, 0.78);
+}
+.member-progress-track {
+  height: 7px;
+  border-radius: 9999px;
+  background: rgba(250, 251, 255, 0.1);
+  overflow: hidden;
+}
+.member-progress-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background: #F76B57;
+  transition: width 180ms ease;
+}
+.member-progress-note {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+.member-legacy-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(255, 198, 41, 0.1);
+  border: 1px solid rgba(255, 198, 41, 0.35);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: rgba(250, 251, 255, 0.88);
+}
+.member-legacy-notice strong {
+  color: #FFC629;
+}
+.member-model-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.member-model-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(250, 251, 255, 0.04);
+  border: 1px solid rgba(250, 251, 255, 0.08);
+  min-width: 0;
+}
+.member-model-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #FAFBFF;
+}
+.member-model-rate {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: #60AB9A;
+}
+.member-model-payg {
+  color: rgba(250, 251, 255, 0.56);
+}
 .pass-tier-card {
   display: flex;
   flex-direction: column;

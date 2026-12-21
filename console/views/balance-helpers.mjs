@@ -1,5 +1,15 @@
 // Pure helpers for Base USDC deposits, ABI encoding, and withdrawal calculations (#2709).
-import { UNLIMITED_PLAN, WHOLESALE_MODELS, WHOLESALE_TIERS, unlimitedPlanModel } from '../../src/plans-data.mjs';
+import {
+  MEMBER_TIERS,
+  MEMBER_TIER_WINDOW_DAYS,
+  UNLIMITED_PLAN,
+  WHOLESALE_MODELS,
+  WHOLESALE_TIERS,
+  formatDiscountBpsPct,
+  normalizeMemberTierList,
+  normalizeMemberTiersCatalog,
+  unlimitedPlanModel,
+} from '../../src/plans-data.mjs';
 import { OFFICIAL_MODEL_BENCHMARKS, formatBenchmarkUsd } from '../../src/pricing-benchmarks.mjs';
 
 export const BASE_CHAIN_ID = 8453;
@@ -537,18 +547,6 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
     </div>`;
     return `<div class="panel" style="margin-top:0;"><h2>Sign in to activate ${escapeBalanceHtml(UNLIMITED_PLAN.name)} ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d)</h2><p class="hint">Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to pay the $${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} monthly subscription fee by card (renews automatically, cancel in 1 click) or for 30 days from a Base USDC or Tron USDT balance (renew by hand) for flat-rate ${escapeBalanceHtml(UNLIMITED_PLAN.modelName)} across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent coding-agent slots (no monthly token cap, a slower lane on very heavy days; excludes ${exclHtml}). Consumed on activation, stackable with Starter to Max Malibu Plans.</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button></div></div>${unlimitedPreview}`;
   }
-  const tier = requestedPlanId ? (tiers || []).find((t) => t.id === requestedPlanId) : null;
-  const heading = tier ? `Sign in to activate ${escapeBalanceHtml(tier.name)} ($${escapeBalanceHtml(tier.priceUsd)})` : 'Sign in to add funds (Card, Base USDC, Tron USDT) or manage plans';
-  const copy = tier
-    ? `Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to fund $${escapeBalanceHtml(tier.priceUsd)} and activate ${escapeBalanceHtml(tier.name)} by Card ($${STRIPE_DEFAULT_MIN_TOPUP_USD} min), Base USDC, or Tron USDT. 100% stays spendable as non-expiring universal credits across all live models.`
-    : 'Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to fund with Card (Stripe), Base USDC, or Tron USDT, activate Malibu Plans, or withdraw earnings. Or create a keyless paid API key.';
-  const previewTiers = (tiers || []).map((t) => `<div class="pass-tier-card ${t.id === requestedPlanId ? 'is-requested' : ''}">
-      <div class="pass-tier-head"><strong>${escapeBalanceHtml(t.shortName)}</strong><span class="badge ${t.badge === 'Most Popular' ? 'pro' : ''}">${escapeBalanceHtml(t.badge || t.headlineTokens)}</span></div>
-      <div class="pass-tier-price">$${escapeBalanceHtml(t.priceUsd)}<span style="font-size:11px;color:rgba(250,251,255,0.55);font-weight:400;"> / 30d</span></div>
-      <div class="pass-tier-tokens">${escapeBalanceHtml(formatTierTokensLine(t))}</div>
-      <div class="pass-tier-rate">${escapeBalanceHtml(formatFlashTierSummary(t.rateTier))}</div>
-      <div class="pass-tier-desc">$${escapeBalanceHtml(t.creditsUsd)} kept forever as credits</div>
-    </div>`).join('');
   const unlimitedCard = opts.unlimitedCardHtml || `<div class="pass-unlimited-card" style="margin-top:12px;">
       <div class="pass-unlimited-top">
         <div>
@@ -563,6 +561,67 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
       </div>
       ${renderUnlimitedSpecsGridHtml()}
     </div>`;
+  const memberCatalog = opts.memberTiers || null;
+  if (memberCatalog) {
+    const parsedMemberTiers = normalizeMemberTierList(memberCatalog.tiers);
+    const normalizedMemberTiers = parsedMemberTiers.length ? parsedMemberTiers : MEMBER_TIERS;
+    const memberStatus = {
+      enabled: true,
+      windowDays: memberCatalog.windowDays || MEMBER_TIER_WINDOW_DAYS,
+      tiers: normalizedMemberTiers,
+      models: memberCatalog.models || [],
+      tier: '',
+      discountBps: 0,
+      discountLabel: '0%',
+      deposits30dCredits: 0,
+      deposits30dUsd: 0,
+    };
+    const mTier = requestedPlanId ? memberStatus.tiers.find((t) => t.id === requestedPlanId) : null;
+    const fmtTierUsd = (usd) => formatUsd(usd, { minDecimals: Number.isInteger(usd) ? 0 : 2, maxDecimals: 2 });
+    const heading = mTier
+      ? `Sign in to deposit for ${escapeBalanceHtml(mTier.name)} (${escapeBalanceHtml(mTier.discountLabel)} off)`
+      : 'Sign in to add funds (Card, Base USDC, Tron USDT) or manage plans';
+    const sortedByBps = [...memberStatus.tiers].sort((a, b) => a.discountBps - b.discountBps);
+    const minDiscountLabel = sortedByBps[0]?.discountLabel || '';
+    const maxDiscountLabel = sortedByBps[sortedByBps.length - 1]?.discountLabel || '';
+    const rangeLabel = minDiscountLabel === maxDiscountLabel
+      ? minDiscountLabel
+      : `${minDiscountLabel} to ${maxDiscountLabel}`;
+    const copy = mTier
+      ? `Sign in with GitHub or your crypto wallet to deposit ${escapeBalanceHtml(fmtTierUsd(mTier.priceUsd))} by Card ($${STRIPE_DEFAULT_MIN_TOPUP_USD} min), Base USDC, or Tron USDT. Paid deposits over ${escapeBalanceHtml(memberStatus.windowDays)} days unlock ${escapeBalanceHtml(mTier.name)} automatically, and 100% stays spendable as non-expiring universal credits.`
+      : `Sign in with GitHub or your crypto wallet to fund with Card (Stripe), Base USDC, or Tron USDT. Deposits over ${escapeBalanceHtml(memberStatus.windowDays)} days unlock ${escapeBalanceHtml(rangeLabel)} off ${escapeBalanceHtml(memberStatus.models.length)} covered models automatically.`;
+    const previewTiers = memberStatus.tiers.map((t) => {
+      const priceLabel = escapeBalanceHtml(fmtTierUsd(t.priceUsd));
+      return `<div class="pass-tier-card ${t.id === requestedPlanId ? 'is-requested' : ''}">
+      <div class="pass-tier-head"><strong>${escapeBalanceHtml(t.shortName)}</strong><span class="badge ${t.recommended ? 'pro' : ''}">${escapeBalanceHtml(t.badge)}</span></div>
+      <div class="pass-tier-price">${priceLabel}<span style="font-size:11px;color:rgba(250,251,255,0.55);font-weight:400;"> / ${escapeBalanceHtml(memberStatus.windowDays)}d</span></div>
+      <div class="pass-tier-tokens">${escapeBalanceHtml(t.discountLabel)} off live PAYG on ${escapeBalanceHtml(memberStatus.models.length)} models</div>
+      <div class="pass-tier-desc">${priceLabel} kept forever as credits</div>
+    </div>`;
+    }).join('');
+    const plansPreview = `<div class="panel" style="margin-top:14px;">
+      <div class="billing-col-head"><h2>What you get with Malibu Plans</h2><a href="/plans/" class="btn ghost sm">Compare rates ↗</a></div>
+      <p class="hint" style="margin:0 0 10px;">Paid deposits (Stripe card, Base USDC, Tron USDT) over the last ${escapeBalanceHtml(memberStatus.windowDays)} days unlock Starter, Builder, Pro, or Max automatically. 100% stays spendable as non-expiring universal credits. Claude models and <code>-tee</code> routes stay on standard PAYG.</p>
+      <div class="pass-included-strip">
+        ${renderMemberTiersIncludedHtml(memberStatus)}
+      </div>
+      <div class="pass-tier-grid" style="margin-top:12px;">${previewTiers}</div>
+      ${unlimitedCard}
+    </div>`;
+    return `<div class="panel" style="margin-top:0;"><h2>${heading}</h2><p class="hint">${copy}</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button><button class="btn ghost" type="button" data-prepaid>Create keyless paid key</button></div></div>${plansPreview}`;
+  }
+  const tier = requestedPlanId ? (tiers || []).find((t) => t.id === requestedPlanId) : null;
+  const heading = tier ? `Sign in to activate ${escapeBalanceHtml(tier.name)} ($${escapeBalanceHtml(tier.priceUsd)})` : 'Sign in to add funds (Card, Base USDC, Tron USDT) or manage plans';
+  const copy = tier
+    ? `Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to fund $${escapeBalanceHtml(tier.priceUsd)} and activate ${escapeBalanceHtml(tier.name)} by Card ($${STRIPE_DEFAULT_MIN_TOPUP_USD} min), Base USDC, or Tron USDT. 100% stays spendable as non-expiring universal credits across all live models.`
+    : 'Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to fund with Card (Stripe), Base USDC, or Tron USDT, activate Malibu Plans, or withdraw earnings. Or create a keyless paid API key.';
+  const previewTiers = (tiers || []).map((t) => `<div class="pass-tier-card ${t.id === requestedPlanId ? 'is-requested' : ''}">
+      <div class="pass-tier-head"><strong>${escapeBalanceHtml(t.shortName)}</strong><span class="badge ${t.badge === 'Most Popular' ? 'pro' : ''}">${escapeBalanceHtml(t.badge || t.headlineTokens)}</span></div>
+      <div class="pass-tier-price">$${escapeBalanceHtml(t.priceUsd)}<span style="font-size:11px;color:rgba(250,251,255,0.55);font-weight:400;"> / 30d</span></div>
+      <div class="pass-tier-tokens">${escapeBalanceHtml(formatTierTokensLine(t))}</div>
+      <div class="pass-tier-rate">${escapeBalanceHtml(formatFlashTierSummary(t.rateTier))}</div>
+      <div class="pass-tier-desc">$${escapeBalanceHtml(t.creditsUsd)} kept forever as credits</div>
+    </div>`).join('');
   const plansPreview = `<div class="panel" style="margin-top:14px;">
     <div class="billing-col-head"><h2>What you get with Malibu Plans</h2><a href="/plans/" class="btn ghost sm">Compare rates ↗</a></div>
     <p class="hint" style="margin:0 0 10px;">Every Malibu Plan (Starter, Builder, Pro, Max) keeps 100% of your deposit as non-expiring universal credits spendable across all catalog models. Member rates (USD per 1M in/out) apply for 30 days on the 3 models below; Claude, GPT, Gemini, and <code>-tee</code> models use their published PAYG rates.</p>
@@ -573,6 +632,238 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
     ${unlimitedCard}
   </div>`;
   return `<div class="panel" style="margin-top:0;"><h2>${heading}</h2><p class="hint">${copy}</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button><button class="btn ghost" type="button" data-prepaid>Create keyless paid key</button></div></div>${plansPreview}`;
+}
+
+export function isMemberTiersEnabled(catalog) {
+  return normalizeMemberTiersCatalog(catalog) !== null;
+}
+
+export function parseMemberTierStatus(planData, catalog = null) {
+  const normalized = normalizeMemberTiersCatalog(catalog);
+  if (!normalized) {
+    return {
+      enabled: false,
+      windowDays: MEMBER_TIER_WINDOW_DAYS,
+      tiers: [],
+      models: [],
+      tier: '',
+      tierObj: null,
+      tierLabel: '',
+      discountBps: 0,
+      discountLabel: '0%',
+      activeUntilUtc: '',
+      activeUntilDate: '',
+      deposits30dCredits: 0,
+      deposits30dUsd: 0,
+      nextTier: '',
+      nextTierObj: null,
+      nextTierLabel: '',
+      nextTierShortfallCredits: 0,
+      nextTierShortfallUsd: 0,
+      progressPct: 0,
+      isMax: false,
+    };
+  }
+  const m = planData?.member && typeof planData.member === 'object' ? planData.member : {};
+  const tierId = String(m.tier || '').trim().toLowerCase();
+  const tierObj = tierId ? normalized.tiers.find((t) => t.id === tierId) || null : null;
+  const rawDiscountBps = m.discount_bps;
+  const parsedDiscountBps = (rawDiscountBps === null || rawDiscountBps === undefined || rawDiscountBps === '')
+    ? NaN
+    : Number(rawDiscountBps);
+  const discountBps = Math.max(
+    0,
+    Number.isFinite(parsedDiscountBps) ? Math.round(parsedDiscountBps) : (tierObj?.discountBps || 0),
+  );
+  const activeUntilUtc = String(m.active_until_utc || '').trim();
+  let activeUntilDate = '';
+  if (activeUntilUtc) {
+    const d = new Date(activeUntilUtc);
+    if (!Number.isNaN(d.getTime())) activeUntilDate = d.toLocaleDateString();
+  }
+  const deposits30dCredits = Math.max(0, Number(m.deposits_30d_credits ?? 0) || 0);
+  const deposits30dUsd = deposits30dCredits / 1_000_000;
+  const highestTier = normalized.tiers[normalized.tiers.length - 1] || null;
+  const isMax = Boolean(tierObj && highestTier && tierObj.id === highestTier.id);
+  const nextTierIdRaw = String(m.next_tier || '').trim().toLowerCase();
+  const nextTierObj = isMax
+    ? null
+    : (nextTierIdRaw ? normalized.tiers.find((t) => t.id === nextTierIdRaw) || null : null);
+  const nextTierId = nextTierObj ? nextTierObj.id : '';
+  const rawShortfallInput = m.next_tier_shortfall_credits;
+  const rawShortfall = (rawShortfallInput === null || rawShortfallInput === undefined || rawShortfallInput === '')
+    ? NaN
+    : Number(rawShortfallInput);
+  const nextTierShortfallCredits = nextTierObj
+    ? (Number.isFinite(rawShortfall) && rawShortfall >= 0
+      ? rawShortfall
+      : Math.max(0, nextTierObj.minDepositCredits - deposits30dCredits))
+    : 0;
+  const nextTierShortfallUsd = nextTierShortfallCredits > 0
+    ? Math.max(0.01, Math.ceil((nextTierShortfallCredits / 1_000_000) * 100) / 100)
+    : 0;
+  const progressPct = isMax
+    ? 100
+    : nextTierObj && nextTierObj.minDepositCredits > 0
+      ? Math.min(100, Math.max(0, Math.round((deposits30dCredits / nextTierObj.minDepositCredits) * 100)))
+      : 0;
+
+  return {
+    enabled: true,
+    windowDays: normalized.windowDays,
+    tiers: normalized.tiers,
+    models: normalized.models,
+    tier: tierId,
+    tierObj,
+    tierLabel: tierObj?.name || (tierId ? `${tierId.charAt(0).toUpperCase()}${tierId.slice(1)} Plan` : ''),
+    discountBps,
+    discountLabel: formatDiscountBpsPct(discountBps),
+    activeUntilUtc,
+    activeUntilDate,
+    deposits30dCredits,
+    deposits30dUsd,
+    nextTier: nextTierId,
+    nextTierObj,
+    nextTierLabel: nextTierObj?.name || (nextTierId ? `${nextTierId.charAt(0).toUpperCase()}${nextTierId.slice(1)} Plan` : ''),
+    nextTierShortfallCredits,
+    nextTierShortfallUsd,
+    progressPct,
+    isMax,
+  };
+}
+
+export function computeMemberTierDepositUsd(tierObj, deposits30dCredits = 0, { minReachedTopupUsd = STRIPE_DEFAULT_MIN_TOPUP_USD } = {}) {
+  const minTopupNum = Number(minReachedTopupUsd);
+  const minTopup = Number.isFinite(minTopupNum) && minTopupNum > 0
+    ? minTopupNum
+    : STRIPE_DEFAULT_MIN_TOPUP_USD;
+  const rawMinCredits = tierObj?.minDepositCredits;
+  const rawPrice = tierObj?.priceUsd;
+  const minCredits = Number.isFinite(Number(rawMinCredits)) && Number(rawMinCredits) > 0
+    ? Number(rawMinCredits)
+    : (Number.isFinite(Number(rawPrice)) && Number(rawPrice) > 0 ? Number(rawPrice) * 1_000_000 : NaN);
+  const curNum = Number(deposits30dCredits);
+  const cur = Number.isFinite(curNum) && curNum > 0 ? curNum : 0;
+  if (!Number.isFinite(minCredits)) return Math.round(minTopup * 100) / 100;
+  const diff = minCredits - cur;
+  if (diff > 0) return Math.max(0.01, Math.ceil((diff / 1_000_000) * 100) / 100);
+  const full = Number(rawPrice);
+  const safeFull = Number.isFinite(full) && full > 0 ? full : minCredits / 1_000_000;
+  const suggested = Number.isFinite(safeFull) && safeFull > 0 ? Math.min(safeFull, minTopup) : minTopup;
+  return Math.round(suggested * 100) / 100;
+}
+
+export function renderMemberTiersProgressHtml(status, escFn = escapeBalanceHtml) {
+  if (!status?.enabled) return '';
+  const depositsLabel = formatUsd(status.deposits30dUsd);
+  const windowDays = status.windowDays || MEMBER_TIER_WINDOW_DAYS;
+  const tiersSortedByBps = Array.isArray(status.tiers) && status.tiers.length
+    ? [...status.tiers].sort((a, b) => (Number(a.discountBps) || 0) - (Number(b.discountBps) || 0))
+    : [];
+  const minPctLabel = tiersSortedByBps[0]?.discountLabel || '';
+  const maxPctLabel = tiersSortedByBps[tiersSortedByBps.length - 1]?.discountLabel || '';
+  const rangeCopy = minPctLabel && maxPctLabel
+    ? (minPctLabel === maxPctLabel ? `${minPctLabel} off` : `${minPctLabel} to ${maxPctLabel} off`)
+    : 'member discounts on';
+  const rawPct = Number(status.progressPct);
+  const safePct = Number.isFinite(rawPct) ? Math.min(100, Math.max(0, Math.round(rawPct))) : 0;
+  const rawShortfallUsd = Number(status.nextTierShortfallUsd);
+  const safeShortfallUsd = Number.isFinite(rawShortfallUsd) && rawShortfallUsd > 0 ? rawShortfallUsd : 0;
+
+  let headline = '';
+  let actionHtml = '';
+  if (status.isMax) {
+    headline = `Top tier unlocked (${status.discountLabel} off live PAYG${status.activeUntilDate ? ` through ${status.activeUntilDate}` : ''}).`;
+  } else if (status.nextTierObj && safeShortfallUsd > 0) {
+    const needLabel = formatUsd(safeShortfallUsd);
+    headline = status.tierObj
+      ? `${status.tierLabel} (${status.discountLabel} off${status.activeUntilDate ? ` through ${status.activeUntilDate}` : ''}). Deposit ${needLabel} more to reach ${status.nextTierLabel} (${status.nextTierObj.discountLabel} off).`
+      : `Deposit ${needLabel} within ${windowDays} days to unlock ${status.nextTierLabel} (${status.nextTierObj.discountLabel} off ${status.models.length} models).`;
+    actionHtml = `<button type="button" class="btn sm" data-member-deposit-usd="${escFn(safeShortfallUsd.toFixed(2))}" data-member-deposit-tier="${escFn(status.nextTierObj.id)}">Deposit ${escFn(needLabel)} for ${escFn(status.nextTierObj.shortName)}</button>`;
+  } else {
+    headline = `Deposits in the last ${windowDays} days automatically unlock ${rangeCopy} ${status.models.length} covered models.`;
+  }
+
+  return `<div class="member-progress-card" data-member-progress>
+    <div class="member-progress-head">
+      <div class="member-progress-copy">
+        <strong>${escFn(depositsLabel)} deposited in last ${escFn(windowDays)} days</strong>
+        <span>${escFn(headline)}</span>
+      </div>
+      ${actionHtml}
+    </div>
+    <div class="member-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${safePct}" aria-label="Progress to next member tier">
+      <div class="member-progress-fill" style="width:${safePct}%;"></div>
+    </div>
+    <p class="hint member-progress-note">Every paid deposit (Card, Base USDC, or Tron USDT) whose ${escFn(windowDays)}-day total meets or exceeds a threshold restarts the ${escFn(windowDays)}-day lock. Refunds and open or lost disputes remove that deposit from tier math. Promo credits do not count.</p>
+  </div>`;
+}
+
+export function renderMemberTiersIncludedHtml(status, escFn = escapeBalanceHtml) {
+  const models = Array.isArray(status?.models) ? status.models : [];
+  const activeBps = Number(status?.discountBps || 0);
+  const maxBps = Array.isArray(status?.tiers) && status.tiers.length
+    ? Math.max(0, ...status.tiers.map((t) => Number(t?.discountBps) || 0))
+    : 0;
+  const colLabel = activeBps > 0
+    ? `Your discount: -${formatDiscountBpsPct(activeBps)}`
+    : (maxBps > 0 ? `Up to -${formatDiscountBpsPct(maxBps)} off live PAYG` : 'Member discount on live PAYG');
+  const badgeText = activeBps > 0
+    ? `${formatDiscountBpsPct(activeBps)} off live PAYG`
+    : (maxBps > 0 ? `Up to ${formatDiscountBpsPct(maxBps)} off live PAYG` : 'Discounted PAYG');
+
+  const chipsHtml = models.map((m) => `<div class="member-model-item">
+      <span class="member-model-name">${escFn(m.name)}</span>
+      <span class="member-model-rate"><strong>${escFn(badgeText)}</strong></span>
+    </div>`).join('');
+
+  return `<div class="pass-included-head">
+    <strong>${escFn(models.length)} covered models (${escFn(colLabel)})</strong>
+    <span>Applied automatically to live PAYG · Claude models, <code>-tee</code> routes, and unlisted models stay on standard PAYG</span>
+  </div>
+  <div class="member-model-grid" data-member-models-grid>${chipsHtml}</div>`;
+}
+
+export function parseLegacyPlanSummary(planData) {
+  const sub = planData?.subscription || null;
+  const activeTierId = String(sub?.tier || '').toLowerCase();
+  const isActive = Boolean(planData?.active && activeTierId);
+  const expiresRaw = sub?.expires_at_utc || '';
+  const autoRenew = sub?.auto_renew === true;
+  const uncommittedCredits = Number(planData?.uncommitted_deposit_credits ?? 0);
+  const uncommittedUsd = Number.isFinite(uncommittedCredits) && uncommittedCredits > 0
+    ? uncommittedCredits / 1_000_000
+    : 0;
+  let formattedDate = '';
+  if (expiresRaw) {
+    const d = new Date(expiresRaw);
+    if (!Number.isNaN(d.getTime())) {
+      formattedDate = d.toLocaleDateString();
+    }
+  }
+  return {
+    sub,
+    activeTierId,
+    isActive,
+    expiresRaw,
+    formattedDate,
+    autoRenew,
+    uncommittedCredits,
+    uncommittedUsd,
+  };
+}
+
+export function renderLegacyPlanNoticeHtml(planSummary, escFn = escapeBalanceHtml) {
+  if (!planSummary?.isActive || !planSummary?.sub) return '';
+  const tierId = String(planSummary.activeTierId || '').toLowerCase();
+  if (!tierId || tierId === 'unlimited' || planSummary.sub.billing_mode === 'subscription_fee') return '';
+  const tierObj = WHOLESALE_TIERS.find((t) => t.id === tierId);
+  if (!tierObj) return '';
+  const expiryText = planSummary.formattedDate ? ` through ${planSummary.formattedDate}` : '';
+  return `<div class="member-legacy-notice" data-legacy-plan-notice role="status">
+    <strong>Legacy ${escFn(tierObj.name)} active${escFn(expiryText)}</strong>
+    <span>You keep the lower of your legacy fixed rate and your member rate per token class until expiry.</span>
+  </div>`;
 }
 
 export function parseUnlimitedPlanSummary(planData, catalog = null, nowMs = Date.now()) {
@@ -735,6 +1026,13 @@ export function formatPlanSubscribeError(err, planObj, balance = null, uncommitt
   }
 
   switch (code) {
+    case 'plans_replaced_by_member_tiers':
+      return {
+        shortfallUsd: 0,
+        clearPending: true,
+        refreshCatalog: true,
+        message: 'Malibu Plans are now automatic member tiers. Deposit in Add Funds below to unlock member discounts on covered models.',
+      };
     case 'plan_sales_closed':
       return { shortfallUsd: 0, clearPending: true, message: 'Unlimited Plan sales are paused right now.' };
     case 'plan_sold_out':
