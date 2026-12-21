@@ -68,7 +68,7 @@ export function mount(root, { navigate, esc, toast }) {
     <div class="home-top-bar">
       <p class="sub">Live models available to call right now, with token limits and discounted pricing vs reference rates. Click any ID to copy or click a row for specs.</p>
       <div class="home-top-actions">
-        <button class="btn ghost" type="button" data-go="balance">View Plans (up to 95% off)</button>
+        <button class="btn ghost" type="button" data-go="balance">View Plans (up to 12% more off)</button>
         <button class="btn" type="button" data-go="balance">+ Add credits</button>
       </div>
     </div>

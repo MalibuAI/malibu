@@ -39,9 +39,16 @@ test('resolvePriceComparison computes official API benchmarks, live-rate guard, 
   assert.equal(ds.benchmarkLabel, 'DeepSeek API');
   // (0.90 - 0.1295) / 0.90 = 85.6% -> 86%
   assert.equal(ds.discountPct, 86);
-  assert.equal(ds.planBest, true);
-  assert.equal(ds.planBaseline, 'DeepSeek API');
-  assert.equal(ds.planDiscountPct, 93);
+  // DeepSeek V4.1 Flash is not a member-covered model: no plan pill, no retired Tier 2 rate.
+  assert.equal(ds.planBest, false);
+  assert.equal(ds.planBestPrompt, null);
+  assert.equal(ds.planDiscountPct, 0);
+  const fast = resolvePriceComparison(
+    'deepseek/deepseek-v4.1-flash-uncensored',
+    { prompt: '$0.15', completion: '$0.56' },
+    canonicalCatalogId,
+  );
+  assert.equal(fast.planBest, false);
 
   const claude = resolvePriceComparison(
     'anthropic/claude-sonnet-5.5',
@@ -77,9 +84,9 @@ test('resolvePriceComparison computes official API benchmarks, live-rate guard, 
   );
   assert.equal(dsUncensored.officialPrompt, null);
   assert.equal(dsUncensored.discountPct, 0);
-  assert.equal(dsUncensored.planBest, true);
-  assert.equal(dsUncensored.planBaseline, 'Malibu PAYG');
-  assert.equal(dsUncensored.planDiscountPct, 13);
+  // The Fast route is not member-covered: no plan pill.
+  assert.equal(dsUncensored.planBest, false);
+  assert.equal(dsUncensored.planDiscountPct, 0);
 
   const qwen4 = resolvePriceComparison(
     'qwen-4-35b-uncensored',
@@ -148,7 +155,7 @@ test('Console surfaces Plans & Billing, derived rates, official discounts, and W
   assert.equal(formatFlashTierSummary('t2'), 'DeepSeek Flash $0.014/$0.105 (-95% in / -91% out vs official)');
   const includedRows = renderPlanIncludedRowsHtml();
   assert.match(includedRows, /-95% in \/ -91% out vs official/);
-  assert.match(includedRows, /-15% in \/ -12% out vs PAYG/);
+  assert.match(includedRows, /-15% in \/ -13% out vs PAYG/);
   assert.match(includedRows, /-32% in \/ -61% out vs PAYG/);
 
   const signedOutDefault = renderSignedOutHtml('');
@@ -164,7 +171,7 @@ test('Console surfaces Plans & Billing, derived rates, official discounts, and W
   assert.match(modelsJs, /resolvePriceComparison/);
   assert.match(modelsJs, /value="discounted"/);
   assert.match(modelsJs, /vs Reference/);
-  assert.match(modelsJs, /View Plans \(up to 95% off\)/);
+  assert.match(modelsJs, /View Plans \(up to 12% more off\)/);
   // Delegated click handler on root ignores buttons inside clickable table rows and navigates [data-go].
   assert.match(modelsJs, /if \(row && !e\.target\.closest\('a, button'\)\)/);
   assert.match(modelsJs, /const go = e\.target\.closest\('\[data-go\]'\);[\s\S]*e\.stopPropagation\(\);/);
@@ -245,7 +252,10 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   );
   assert.match(cards, /pricing-price-orig">\$0\.30 \/ \$1\.20<\/s>/);
   assert.match(cards, /-86% vs DeepSeek API/);
-  assert.match(cards, /-93% on Plans \(vs DeepSeek API\)/);
+  // DeepSeek V4.1 Flash is not a member-covered model, so its card carries no plan pill.
+  const dsCard = cards.match(/<article class="model-card" id="deepseek-v4-1-flash"[\s\S]*?<\/article>/)?.[0] || '';
+  assert.match(dsCard, /-86% vs DeepSeek API/);
+  assert.doesNotMatch(dsCard, /on Plans|pricing-plan-pill|-93%/);
 
   const indexHtml = read('index.html');
   assert.doesNotMatch(indexHtml, /Inside Malibu for Mac|Turn an idle Mac into supply|Have a Mac\? Earn credits|data-app-tour/);
@@ -433,10 +443,14 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
     { prompt: `$${flashPlan.payg.in.toFixed(3)}`, completion: `$${flashPlan.payg.out.toFixed(3)}` },
     canonicalCatalogId,
   );
-  const inOffPct = Math.round(((flashBench.in - flashPlan.t2.in) / flashBench.in) * 100);
+  // Member tiers replaced the legacy T2 rate, so the legacy T2 discount must not be advertised.
+  const legacyInOffPct = Math.round(((flashBench.in - flashPlan.t2.in) / flashBench.in) * 100);
   assert.ok(modelsHtml.includes(`Up to ${flashCmp.discountPct}% off`));
-  assert.ok(modelsHtml.includes(`Up to ${inOffPct}% off`));
-  assert.ok(indexHtml.includes(`up to -${inOffPct}% input`));
+  assert.ok(modelsHtml.includes(`Save up to ${flashCmp.discountPct}% compared to official API rates.`));
+  assert.ok(indexHtml.includes(`Up to ${flashCmp.discountPct}% cheaper tokens.`));
+  assert.ok(indexHtml.includes(`up to ${flashCmp.discountPct}% below official API prices`));
+  assert.equal(modelsHtml.includes(`${legacyInOffPct}%`), false);
+  assert.equal(indexHtml.includes(`${legacyInOffPct}%`), false);
 
   // Verify SEO model page rendering guards against NaN and keeps -tee SKUs isolated.
   const shell = read('models/detail/index.html');
@@ -456,7 +470,8 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   assert.ok(buildModelFaqs(seoItem).length >= 3);
   const seoHtml = renderModelPageHtml(shell, seoItem, [seoItem]);
   assert.doesNotMatch(seoHtml, /NaN/);
-  assert.match(seoHtml, /-93% vs DeepSeek API/);
+  // deepseek-v4.1-flash is not a member-covered model, so no legacy plan table renders.
+  assert.doesNotMatch(seoHtml, /Malibu Plans member rates|Tier [12]/);
 
   const teeHtml = renderModelPageHtml(shell, {
     id: 'deepseek-v4.1-flash-1214-uncensored-tee',

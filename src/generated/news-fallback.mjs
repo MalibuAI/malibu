@@ -2,8 +2,25 @@
 // Do not edit by hand; run `npm run news:sync` after modifying public/news.json.
 export const DEFAULT_NEWS_FEED = Object.freeze({
   "schema_version": 1,
-  "updated_at": "2026-12-19",
+  "updated_at": "2026-12-21",
   "items": [
+    {
+      "id": "plans-up-to-12-off-2026-12-21",
+      "date": "2026-12-21",
+      "title": "Malibu Plans now take up to 12% off automatically",
+      "summary": "Deposit $9 or more in 30 days by card, Base USDC, or Tron USDT and get 5% to 12% off live pay-as-you-go prices on 11 popular models. Nothing to subscribe to, and every credit stays yours with no expiry.",
+      "badge": "PRICING",
+      "cta_label": "See Plans",
+      "cta_url": "/plans/",
+      "banner_text": "Malibu Plans: deposit $9+ in 30 days for up to 12% off 11 popular models. No subscription, credits never expire",
+      "pinned_banner": true,
+      "surfaces": [
+        "web_banner",
+        "console",
+        "macos_app"
+      ],
+      "price_pill": "Up to 12% off"
+    },
     {
       "id": "support-chat-tickets-2026-12-19",
       "date": "2026-12-19",
@@ -156,23 +173,6 @@ export const DEFAULT_NEWS_FEED = Object.freeze({
         "macos_app"
       ],
       "price_pill": "Intel TDX"
-    },
-    {
-      "id": "deepseek-v41-flash-plans-2026-12-09",
-      "date": "2026-12-09",
-      "title": "DeepSeek V4.1 Flash at $0.014/$0.105 per 1M on Malibu Plans",
-      "summary": "Up to 95% off DeepSeek $0.30/$1.20 API, 24/7 on Malibu Plans: deposit $19 for Builder Plan and keep 100% as non-expiring universal credits.",
-      "badge": "PRICING",
-      "cta_label": "See Plans",
-      "cta_url": "/plans/",
-      "banner_text": "DeepSeek V4.1 Flash at $0.014/$0.105 per 1M (up to 95% off DeepSeek $0.30/$1.20 API, 24/7) on Malibu Plans: deposit $19, keep 100% as credits",
-      "pinned_banner": true,
-      "surfaces": [
-        "web_banner",
-        "console",
-        "macos_app"
-      ],
-      "price_pill": "$0.014 / 1M"
     },
     {
       "id": "malibu-plans-live-2026-12-09",

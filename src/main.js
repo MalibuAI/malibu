@@ -170,7 +170,7 @@ async function refreshLiveStats() {
       paintMetric('models_total_count', nfmt(totalModels));
       const splitSub = document.querySelector('[data-metric="models_split_sub"]');
       if (splitSub) {
-        splitSub.textContent = 'Up to 95% off on Plans · 1M/day free';
+        splitSub.textContent = 'Up to 86% off · 1M/day free';
       }
     }
 

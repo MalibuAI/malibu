@@ -35,7 +35,7 @@ import {
   parseUsdPrice,
   resolvePriceComparison,
 } from '../src/pricing-benchmarks.mjs';
-import { WHOLESALE_MODELS, WHOLESALE_TIERS } from '../src/plans-data.mjs';
+import { MEMBER_COVERED_MODELS, MEMBER_TIERS, discountedRate } from '../src/plans-data.mjs';
 import {
   formatContextWindow,
   formatMediaUsd,
@@ -49,24 +49,23 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://malibu.tech';
 const MIN_CATALOG_COUNT = 15;
 const MAX_LLMS_FULL_BYTES = 100 * 1024;
-const PUBLIC_PLAN_NAMES = new Set(['Starter Plan', 'Builder Plan', 'Pro Plan', 'Max Plan']);
-const PUBLIC_PLANS = WHOLESALE_TIERS.filter((t) => PUBLIC_PLAN_NAMES.has(t.name));
-const TIER1_PLAN = PUBLIC_PLANS.find((t) => t.rateTier === 't1') || PUBLIC_PLANS[0];
-const TIER2_PLANS = PUBLIC_PLANS.filter((t) => t.rateTier === 't2');
+// Malibu Plans are member tiers: paid deposits over the last 30 days take a
+// percentage off the live pay-as-you-go rate on the covered models.
+const PUBLIC_PLANS = MEMBER_TIERS;
 const PLAN_PRICE_RANGE = PUBLIC_PLANS.length
   ? `$${Math.min(...PUBLIC_PLANS.map((t) => t.priceUsd))} to $${Math.max(...PUBLIC_PLANS.map((t) => t.priceUsd))}`
   : '$9 to $149';
-const TIER1_LABEL = TIER1_PLAN ? `${TIER1_PLAN.name} ($${TIER1_PLAN.priceUsd} / 30d)` : 'Starter Plan';
-const TIER2_LABEL = TIER2_PLANS.length
-  ? `${TIER2_PLANS.map((t) => t.shortName).join(', ')} Plans ($${Math.min(...TIER2_PLANS.map((t) => t.priceUsd))} to $${Math.max(...TIER2_PLANS.map((t) => t.priceUsd))} / 30d)`
-  : 'Builder, Pro & Max Plans';
+const PLAN_DISCOUNT_RANGE = PUBLIC_PLANS.length
+  ? `${Math.min(...PUBLIC_PLANS.map((t) => t.discountPct))}% to ${Math.max(...PUBLIC_PLANS.map((t) => t.discountPct))}%`
+  : '5% to 12%';
+const planTierLabel = (t) => `${t.name} ($${t.priceUsd} in 30 days, ${t.discountLabel} off)`;
 // Align static SEO model pages and llms-full.txt with docs/operations/model-catalog.mdx.
 export const SEO_EXCLUDED_MODEL_RE = DOCS_EXCLUDED_TERM;
 
-const PLAN_MODEL_BY_KEY = new Map();
-for (const pm of WHOLESALE_MODELS) {
-  PLAN_MODEL_BY_KEY.set(pm.id.toLowerCase(), pm);
-  PLAN_MODEL_BY_KEY.set(pm.apiId.toLowerCase(), pm);
+const MEMBER_MODEL_KEYS = new Set();
+for (const m of MEMBER_COVERED_MODELS) {
+  MEMBER_MODEL_KEYS.add(m.slug.toLowerCase());
+  MEMBER_MODEL_KEYS.add(m.apiId.toLowerCase());
 }
 
 const jsonForScript = (obj) =>
@@ -113,13 +112,37 @@ function statusLabelFor(item) {
   return item.mediaStudio ? 'Not live right now' : 'Listed API rate';
 }
 
+function parseUsdRate(value) {
+  const n = Number(String(value ?? '').replace(/^\$/, ''));
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/**
+ * Member-tier pricing for a covered model, derived from its live
+ * pay-as-you-go price. TEE SKUs never inherit coverage from their base model.
+ */
 function planMatchFor(item) {
-  // Member tiers replace the legacy plan rates while they are live.
+  // With member tiers live the page already shows the top member tier price
+  // (src/member-display-prices.mjs), so no separate member table is added.
   if (item?.price?.memberTiersLive) return null;
-  const slug = modelPageSlug(item?.id || '');
-  return PLAN_MODEL_BY_KEY.get(String(item?.id || '').toLowerCase())
-    || PLAN_MODEL_BY_KEY.get(slug)
-    || null;
+  const id = String(item?.id || '').toLowerCase();
+  if (!id || /-tee$/.test(id) || item?.tee) return null;
+  const keys = [id, modelPageSlug(id), String(item?.serveId || '').toLowerCase()];
+  if (!keys.some((k) => k && MEMBER_MODEL_KEYS.has(k))) return null;
+  // Derive from pay-as-you-go, never from a member display price, so the
+  // discount is not applied twice when member tiers are live.
+  const payg = paygPrice(item?.price);
+  const payIn = parseUsdRate(payg?.prompt);
+  const payOut = parseUsdRate(payg?.completion);
+  if (!payIn || !payOut) return null;
+  return {
+    payg: { in: payIn, out: payOut },
+    tiers: PUBLIC_PLANS.map((t) => ({
+      label: planTierLabel(t),
+      in: discountedRate(payIn, t.discountBps),
+      out: discountedRate(payOut, t.discountBps),
+    })),
+  };
 }
 
 /**
@@ -241,7 +264,7 @@ export function buildModelFaqs(item) {
     : '';
   const plan = planMatchFor(item);
   const planNote = plan
-    ? ` Under Malibu Plans, ${item.name} also qualifies for Tier 1 ($${plan.t1.in.toFixed(3)}/$${plan.t1.out.toFixed(3)} per 1M tokens on ${TIER1_LABEL}) and Tier 2 ($${plan.t2.in.toFixed(3)}/$${plan.t2.out.toFixed(3)} per 1M tokens on ${TIER2_LABEL}).`
+    ? ` Under Malibu Plans, ${item.name} is one of the ${MEMBER_COVERED_MODELS.length} covered models: paid deposits of ${PLAN_PRICE_RANGE} in the last 30 days take ${PLAN_DISCOUNT_RANGE} off its live pay-as-you-go rate.`
     : '';
 
   const privacyAnswer = item.tee
@@ -534,7 +557,7 @@ function renderModelBodyHtml(item, allItems) {
     ${plan ? `
     <section class="model-detail-section" aria-label="Malibu Plans member rates">
       <h2>Malibu Plans member rates</h2>
-      <p class="hint" style="margin:0 0 12px;">Deposit ${escapeHtml(PLAN_PRICE_RANGE)} in Base USDC for 30 days of uncapped member pricing on ${escapeHtml(item.name)}. 100% of your deposit remains spendable as non-expiring universal credits across all models. <a href="/plans/">Compare Malibu Plans →</a></p>
+      <p class="hint" style="margin:0 0 12px;">Paid deposits of ${escapeHtml(PLAN_PRICE_RANGE)} over the last 30 days (card, Base USDC, or Tron USDT) take ${escapeHtml(PLAN_DISCOUNT_RANGE)} off the live pay-as-you-go rate on ${escapeHtml(item.name)}, with nothing to subscribe to. 100% of your deposit remains spendable as non-expiring universal credits across all models. <a href="/plans/">Compare Malibu Plans →</a></p>
       <div class="pricing-table-wrap">
         <table class="pricing-table">
           <thead>
@@ -548,8 +571,7 @@ function renderModelBodyHtml(item, allItems) {
           <tbody>
             ${showRef && cmp.officialPrompt && cmp.officialCompletion ? `<tr><td>${escapeHtml(cmp.benchmarkLabel || 'Official API')}</td><td class="pricing-cell-num"><s>${escapeHtml(cmp.officialPrompt)}</s></td><td class="pricing-cell-num"><s>${escapeHtml(cmp.officialCompletion)}</s></td><td class="pricing-cell-num"><span class="pricing-price-muted">Baseline</span></td></tr>` : ''}
             <tr><td>Standard PAYG</td><td class="pricing-cell-num">$${plan.payg.in.toFixed(3)}</td><td class="pricing-cell-num">$${plan.payg.out.toFixed(3)}</td><td class="pricing-cell-num">${formatPlanTierSavingsCell(plan.payg.in, plan.payg.out, plan.payg, cmp, showRef)}</td></tr>
-            <tr><td>${escapeHtml(TIER1_LABEL)}</td><td class="pricing-cell-num">$${plan.t1.in.toFixed(3)}</td><td class="pricing-cell-num">$${plan.t1.out.toFixed(3)}</td><td class="pricing-cell-num">${formatPlanTierSavingsCell(plan.t1.in, plan.t1.out, plan.payg, cmp, showRef)}</td></tr>
-            <tr><td>${escapeHtml(TIER2_LABEL)}</td><td class="pricing-cell-num">$${plan.t2.in.toFixed(3)}</td><td class="pricing-cell-num">$${plan.t2.out.toFixed(3)}</td><td class="pricing-cell-num">${formatPlanTierSavingsCell(plan.t2.in, plan.t2.out, plan.payg, cmp, showRef)}</td></tr>
+            ${plan.tiers.map((t) => `<tr><td>${escapeHtml(t.label)}</td><td class="pricing-cell-num">$${t.in.toFixed(3)}</td><td class="pricing-cell-num">$${t.out.toFixed(3)}</td><td class="pricing-cell-num">${formatPlanTierSavingsCell(t.in, t.out, plan.payg, cmp, showRef)}</td></tr>`).join('\n            ')}
           </tbody>
         </table>
       </div>
@@ -814,8 +836,7 @@ export function renderModelMarkdown(item, generatedAt = new Date().toISOString()
       '| Tier | Input / 1M | Output / 1M |',
       '| --- | ---: | ---: |',
       `| Standard PAYG | $${plan.payg.in.toFixed(3)} | $${plan.payg.out.toFixed(3)} |`,
-      `| ${TIER1_LABEL} | $${plan.t1.in.toFixed(3)} | $${plan.t1.out.toFixed(3)} |`,
-      `| ${TIER2_LABEL} | $${plan.t2.in.toFixed(3)} | $${plan.t2.out.toFixed(3)} |`,
+      ...plan.tiers.map((t) => `| ${t.label} | $${t.in.toFixed(3)} | $${t.out.toFixed(3)} |`),
       '',
     );
   }
@@ -871,9 +892,10 @@ export function renderLlmsFullTxt(models, generatedAt = new Date().toISOString()
     `- Qwen 4 35B vs. DeepSeek V4.1 Uncensored: ${SITE}/uncensored/qwen-4-35b-uncensored-vs-deepseek-v41-uncensored/`,
     `- Client Guides (SillyTavern, Janitor AI, OpenWebUI/LibreChat, Coding Agents, Freebuff & FreeMilk): ${SITE}/docs/guides/sillytavern`,
     '',
-    '## Malibu Plans (30-Day Member Rates)',
-    '100% of each Base USDC plan deposit stays spendable as non-expiring universal credits across all Malibu models.',
-    ...PUBLIC_PLANS.map((t) => `- **${t.name}** ($${t.priceUsd} / 30d): ${t.summary}`),
+    '## Malibu Plans (Member Discounts)',
+    'Paid deposits by card, Base USDC, or Tron USDT over the last 30 days set the tier automatically, with nothing to subscribe to. 100% of every deposit stays spendable as non-expiring universal credits across all Malibu models.',
+    ...PUBLIC_PLANS.map((t) => `- **${t.name}** ($${t.priceUsd} deposited in 30 days): ${t.discountLabel} off live pay-as-you-go on the ${MEMBER_COVERED_MODELS.length} covered models.`),
+    `- Covered models: ${MEMBER_COVERED_MODELS.map((m) => m.slug).join(', ')}. Claude models, TEE routes, and other models bill at standard pay-as-you-go.`,
     '',
   ];
 

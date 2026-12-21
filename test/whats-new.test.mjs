@@ -18,7 +18,7 @@ import {
   unreadIds,
 } from '../src/whats-new.mjs';
 
-const NOW = Date.parse('2026-12-19T12:00:00Z');
+const NOW = Date.parse('2026-12-21T12:00:00Z');
 
 function memoryStorage(initial = {}) {
   const data = { ...initial };
@@ -38,7 +38,7 @@ test('published news feed matches the default Console feed and stays public', ()
   assert.deepEqual(published, defaults);
   assert.deepEqual(fromNews, defaults);
   assert.equal(published.length, 14);
-  assert.equal(published[0].date, '2026-12-19');
+  assert.equal(published[0].date, '2026-12-21');
 
   const blob = JSON.stringify(raw);
   assert.equal(hasForbiddenTerms(blob), false);
@@ -48,7 +48,8 @@ test('published news feed matches the default Console feed and stays public', ()
   assert.match(blob, /DeepSeek V4\.1 Flash 1214 Uncensored TEE is live/);
   assert.match(blob, /Google sign-in, device connect, and Earn USDC payouts/);
   assert.match(blob, /Zero-signup uncensored demo chat is live/);
-  assert.match(blob, /DeepSeek V4\.1 Flash at \$0\.014\/\$0\.105/);
+  assert.match(blob, /Malibu Plans now take up to 12% off automatically/);
+  assert.doesNotMatch(blob, /\$0\.014/);
   assert.match(blob, /Malibu Plans are live/);
   assert.match(blob, /GLM-5\.3-Flash Uncensored/);
   assert.match(blob, /Qwen4-35B Uncensored/);

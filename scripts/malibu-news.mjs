@@ -4,7 +4,7 @@
  *
  * Single source of truth: public/news.json
  * Syncs:
- *   - Prerendered top coral banner across all 20 public HTML pages
+ *   - Prerendered top coral banner across every page in PUBLIC_HTML_PAGES
  *   - src/generated/news-fallback.mjs (offline/SSR runtime defaults)
  *   - public/announcements.json & public/whats-new.json (backwards-compat feeds)
  *
@@ -48,6 +48,13 @@ export const PUBLIC_HTML_PAGES = Object.freeze([
   'vs/boundless/index.html',
   'vs/cloud-apis/index.html',
   'vs/venice/index.html',
+  'vs/openrouter/index.html',
+  'vs/unrestrictable/index.html',
+  'vs/near-ai/index.html',
+  'vs/character-ai-api/index.html',
+  'vs/featherless/index.html',
+  'vs/nanogpt/index.html',
+  'uncensored/shell/index.html',
   'privacy/index.html',
   'terms/index.html',
   'trust/index.html',
