@@ -14,11 +14,15 @@ import {
   mediaSnippets,
   renderPublicCapabilityBadgesHtml,
   snippets,
+  memberPriceMarkHtml,
+  memberPriceNoteText,
+  paygPrice,
+  relatedMemberNoteHtml,
 } from './models-data.mjs';
 import { resolvePriceComparison } from './pricing-benchmarks.mjs';
 import { formatContextWindow, formatMediaUsd, normalizeReasoningEfforts } from '../console/catalog-helpers.mjs';
 import { candidateSlugs, checkBundle, serviceSummary, formatUtc } from './model-verify.mjs';
-import { loadRateCard } from './rate-card-source.mjs';
+import { loadDisplayRateCard } from './member-display-prices.mjs';
 
 const ROUTABILITY_URL = '/v1/stats/routability';
 const ROUTER_STATS_URL = '/v1/stats/router.json';
@@ -346,9 +350,11 @@ function renderDetail(root, item, allItems) {
   const prov = item.provenance;
   const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
   const showRef = cmp.discountPct > 0;
-  const inRate = parseUsdNum(item.price?.prompt);
-  const outRate = parseUsdNum(item.price?.completion);
-  const cacheRateRaw = parseUsdNum(item.price?.cached);
+  // The estimator is labelled pay-as-you-go: member models use payg rates.
+  const estPrice = paygPrice(item.price);
+  const inRate = parseUsdNum(estPrice?.prompt);
+  const outRate = parseUsdNum(estPrice?.completion);
+  const cacheRateRaw = parseUsdNum(estPrice?.cached);
   const cacheRate = Number.isFinite(cacheRateRaw) ? cacheRateRaw : inRate;
 
   const related = allItems
@@ -392,17 +398,17 @@ function renderDetail(root, item, allItems) {
     <section class="model-detail-stats" aria-label="Token pricing and specifications">
       <div class="model-detail-stat">
         <div class="model-detail-stat-lbl">Input / 1M</div>
-        <div class="model-detail-stat-val">${renderPriceValue(item.price?.prompt, showRef ? cmp.officialPrompt : null)}</div>
+        <div class="model-detail-stat-val">${renderPriceValue(item.price?.prompt, showRef ? cmp.officialPrompt : null)}${memberPriceMarkHtml(item.price)}</div>
         <div class="model-detail-stat-sub">${showRef && cmp.officialPrompt ? `vs ${escapeHtml(cmp.officialPrompt)} ${escapeHtml(cmp.benchmarkLabel)}` : 'Standard prompt tokens'}</div>
       </div>
       <div class="model-detail-stat">
         <div class="model-detail-stat-lbl">Output / 1M</div>
-        <div class="model-detail-stat-val">${renderPriceValue(item.price?.completion, showRef ? cmp.officialCompletion : null, 'pricing-price-out')}</div>
+        <div class="model-detail-stat-val">${renderPriceValue(item.price?.completion, showRef ? cmp.officialCompletion : null, 'pricing-price-out')}${memberPriceMarkHtml(item.price)}</div>
         <div class="model-detail-stat-sub">${showRef && cmp.officialCompletion ? `vs ${escapeHtml(cmp.officialCompletion)} ${escapeHtml(cmp.benchmarkLabel)}` : 'Generated tokens'}</div>
       </div>
       <div class="model-detail-stat">
         <div class="model-detail-stat-lbl">Cached Input / 1M</div>
-        <div class="model-detail-stat-val">${renderPriceValue(item.price?.cached, showRef ? item.price?.originalCached : null)}</div>
+        <div class="model-detail-stat-val">${renderPriceValue(item.price?.cached, showRef ? item.price?.originalCached : null)}${item.price?.cached ? memberPriceMarkHtml(item.price) : ''}</div>
         <div class="model-detail-stat-sub">With <code>X-MacProvider-Conversation</code></div>
       </div>
       <div class="model-detail-stat">
@@ -421,6 +427,7 @@ function renderDetail(root, item, allItems) {
         <div class="model-detail-stat-sub">${escapeHtml(quotaSub)}</div>
       </div>
     </section>
+    ${memberPriceNoteText(item.price) ? `<p class="pricing-member-note">${escapeHtml(memberPriceNoteText(item.price))}</p>` : ''}
 
     <section class="model-detail-section" aria-label="One-line API integration">
       <h2>One-line API switch</h2>
@@ -523,7 +530,7 @@ function renderDetail(root, item, allItems) {
                   <div class="pricing-model-cell-flex">
                     <span class="pricing-monogram" data-family="${escapeHtml(rBadge.family)}" aria-hidden="true">${escapeHtml(rBadge.letter)}</span>
                     <div class="pricing-model-stack">
-                      <a class="pricing-row-link" href="${escapeHtml(rHref)}">${escapeHtml(r.name)}</a>
+                      <span class="pricing-model-name"><a class="pricing-row-link" href="${escapeHtml(rHref)}">${escapeHtml(r.name)}</a>${memberPriceMarkHtml(r.price)}</span>
                       <code class="pricing-id-code" style="font-size:11.5px;color:rgba(250,251,255,0.52);">${escapeHtml(r.id)}</code>
                     </div>
                   </div>
@@ -535,7 +542,7 @@ function renderDetail(root, item, allItems) {
               </tr>`;
             }).join('')}
           </tbody>
-        </table>
+        </table>${relatedMemberNoteHtml(related)}
       </div>
     </section>` : ''}
   `;
@@ -705,7 +712,7 @@ async function init() {
   const [routability, routerStats, rateCard, liveModels] = await Promise.all([
     getJson(ROUTABILITY_URL).catch(() => null),
     getJson(ROUTER_STATS_URL).catch(() => null),
-    loadRateCard(getJson).catch(() => null),
+    loadDisplayRateCard(getJson).catch(() => null),
     getJson(LIVE_MODELS_URL).catch(() => null),
   ]);
 

@@ -13,7 +13,8 @@ import {
   snippetModelId,
 } from './models-data.mjs';
 import { applyTelemetry, fetchModelStats, telemetryStripRenderer } from './models-stats.mjs';
-import { isFallbackRateCard, loadRateCard } from './rate-card-source.mjs';
+import { loadDisplayRateCard, memberDisplayNoteText } from './member-display-prices.mjs';
+import { isFallbackRateCard } from './rate-card-source.mjs';
 
 const ROUTABILITY_URL = '/v1/stats/routability';
 const ROUTER_STATS_URL = '/v1/stats/router.json';
@@ -194,10 +195,12 @@ function fmtCurrency(amount) {
 function readPricedModelsFromDom() {
   const rows = [...document.querySelectorAll('[data-live-pricing-rows] .pricing-row')];
   return rows.map((row) => {
-    const inRate = Number(row.dataset.priceInNum);
-    const outRate = Number(row.dataset.priceOutNum);
+    // The estimator is labelled pay-as-you-go: member rows carry payg numbers.
+    const member = row.dataset.memberPrice === 'true';
+    const inRate = Number(member ? row.dataset.paygInNum : row.dataset.priceInNum);
+    const outRate = Number(member ? row.dataset.paygOutNum : row.dataset.priceOutNum);
     if (!Number.isFinite(inRate) || !Number.isFinite(outRate)) return null;
-    const rawCache = row.dataset.priceCacheNum;
+    const rawCache = member ? row.dataset.paygCacheNum : row.dataset.priceCacheNum;
     const cacheRate = rawCache !== '' && Number.isFinite(Number(rawCache)) ? Number(rawCache) : null;
     return {
       id: row.dataset.modelSlug || '',
@@ -303,7 +306,7 @@ async function refresh() {
   const [routRes, routerRes, cardRes, liveModelsRes] = await Promise.allSettled([
     getJson(ROUTABILITY_URL),
     getJson(ROUTER_STATS_URL),
-    rateCardCache && !isFallbackRateCard(rateCardCache) ? Promise.resolve(rateCardCache) : loadRateCard(getJson),
+    rateCardCache && !isFallbackRateCard(rateCardCache) ? Promise.resolve(rateCardCache) : loadDisplayRateCard(getJson),
     getJson(LIVE_MODELS_URL),
   ]);
 
@@ -327,6 +330,12 @@ async function refresh() {
   if (document.querySelector('[data-live-pricing-rows]') || document.querySelector('[data-live-model-cards]')) {
     applyModelsDirectoryFilters();
   }
+  // The note explains the "*": show it only next to a list that has one.
+  const note = rateCardCache ? memberDisplayNoteText(rateCardCache) : '';
+  document.querySelectorAll('[data-member-price-note]').forEach((el) => {
+    const scope = el.closest('section') || el.parentElement;
+    el.textContent = note && scope?.querySelector('.pricing-member-mark') ? note : '';
+  });
   setText('[data-live-models-asof]', 'Live from the routability, router, models, and pricing feeds. Updates every minute.');
 
   // Notify playground & cost estimator

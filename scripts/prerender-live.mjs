@@ -29,6 +29,7 @@ import {
   renderSnippetPanels,
   snippetModelId,
   escapeHtml,
+  paygPrice,
 } from '../src/models-data.mjs';
 import { telemetryStripRenderer } from '../src/models-stats.mjs';
 import { HOST_CATALOG, evaluateHostCompatibility } from '../j/host-compatibility.mjs';
@@ -39,6 +40,7 @@ import {
   renderHostFitResults,
 } from '../j/host-fit-render.mjs';
 import { DEFAULT_LIVE_MODELS_URL, DEFAULT_ROUTER_STATS_URL, mergeRouterStats } from '../src/network-router.mjs';
+import { applyTopTierDisplayPrices, memberDisplayNoteText, PLANS_CATALOG_API_PATH } from '../src/member-display-prices.mjs';
 import { loadRateCard } from '../src/rate-card-source.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -48,6 +50,9 @@ const FEEDS = {
   routability: `${API}/v1/stats/routability`,
   overview: `${API}/v1/stats/overview`,
   rateCard: `${API}/v1/rate-card`, // read through loadRateCard (merged view first)
+  // member_tiers drives the member prices on visible price lists
+  // (src/member-display-prices.mjs); the plain card stays in data.rateCard.
+  plansCatalog: `${API}${PLANS_CATALOG_API_PATH}`,
 };
 const ROUTER_STATS_URL = process.env.VITE_MALIBU_ROUTER_STATS_URL || DEFAULT_ROUTER_STATS_URL;
 const LIVE_MODELS_URL = process.env.VITE_MALIBU_LIVE_MODELS_URL || DEFAULT_LIVE_MODELS_URL;
@@ -199,8 +204,9 @@ export function renderModelsItemListJsonLd(catalog = []) {
     const availability = item.status === 'off'
       ? 'https://schema.org/OutOfStock'
       : 'https://schema.org/InStock';
-    const inUsd = item.price?.prompt ? Number(String(item.price.prompt).replace(/^\$/, '')) : NaN;
-    const outUsd = item.price?.completion ? Number(String(item.price.completion).replace(/^\$/, '')) : NaN;
+    const listed = paygPrice(item.price);
+    const inUsd = listed?.prompt ? Number(String(listed.prompt).replace(/^\$/, '')) : NaN;
+    const outUsd = listed?.completion ? Number(String(listed.completion).replace(/^\$/, '')) : NaN;
     const unitQty = { '@type': 'QuantitativeValue', value: 1000000, unitText: 'tokens' };
     const priceSpec = [];
     if (Number.isFinite(inUsd)) {
@@ -263,12 +269,17 @@ export function renderModelsItemListJsonLd(catalog = []) {
 
 export function transformLiveHtml(html, data) {
   if (!html.includes('<!--live:') && !html.includes('data-metric=')) return html;
-  const { routability, rateCard, overview, routerStats = null, liveModels = null, sources = {} } = data;
+  const { routability, rateCard: plainRateCard, overview, routerStats = null, liveModels = null, sources = {} } = data;
+  // Visible price lists show member models at the top member tier price;
+  // JSON-LD below keeps pay-as-you-go through price.payg.
+  const rateCard = applyTopTierDisplayPrices(plainRateCard, data.plansCatalog);
   let out = html;
   out = replaceRegion(out, 'home-models', renderHomeModelRows(routability, rateCard, routerStats, liveModels));
   out = replaceRegion(out, 'pricing-rows', renderPricingTable(routability, rateCard, routerStats, liveModels, telemetryStripRenderer(null)));
   out = replaceRegion(out, 'model-cards', renderModelCards(routability, rateCard, routerStats, liveModels, telemetryStripRenderer(null)));
   out = replaceRegion(out, 'models-asof', escapeHtml(asOfText(routability, sources.routability)));
+  // The note explains the "*": only on a page whose price list has one.
+  out = replaceRegion(out, 'member-price-note', out.includes('class="pricing-member-mark"') ? escapeHtml(memberDisplayNoteText(rateCard)) : '');
   if (out.includes('<!--live:models-') || out.includes('<!--live:agent-cost-bar-->') || out.includes('<!--live:popular-models-->')) {
     const catalog = buildPricingCatalog({ routability, rateCard, routerStats, liveModels });
     const activeCount = catalog.filter((m) => m.status !== 'off').length;
@@ -285,7 +296,8 @@ export function transformLiveHtml(html, data) {
   if (out.includes('<!--live:host-fit')) {
     const fit = evaluateHostCompatibility(HOST_DEFAULT_PROFILE, {
       catalog: data.hostCatalog || HOST_CATALOG,
-      rateCard,
+      // Provider earnings: the plain pay-as-you-go card.
+      rateCard: plainRateCard,
       routability,
     });
     out = replaceRegion(out, 'host-fit', renderHostFitResults(fit));
@@ -313,6 +325,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href && process.arg
     routability: data.routability,
     overview: data.overview,
     rateCard: data.rateCard,
+    ...(data.plansCatalog ? { plansCatalog: data.plansCatalog } : {}),
     ...(data.routerStats ? { routerStats: data.routerStats } : {}),
   };
   writeFileSync(SNAPSHOT_PATH, JSON.stringify(snapshot, null, 2) + '\n');
