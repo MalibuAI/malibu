@@ -562,10 +562,17 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
     </div>`;
   const memberCatalog = opts.memberTiers || null;
   if (memberCatalog) {
+    const rawMemberTiers = Array.isArray(memberCatalog.tiers) && memberCatalog.tiers.length
+      ? memberCatalog.tiers
+      : MEMBER_TIERS;
+    const normalizedMemberTiers = rawMemberTiers.map((t) => ({
+      ...t,
+      discountLabel: t.discountLabel || formatDiscountBpsPct(t.discountBps),
+    }));
     const memberStatus = {
       enabled: true,
       windowDays: memberCatalog.windowDays || MEMBER_TIER_WINDOW_DAYS,
-      tiers: memberCatalog.tiers || MEMBER_TIERS,
+      tiers: normalizedMemberTiers,
       models: memberCatalog.models || [],
       tier: '',
       discountBps: 0,
@@ -760,7 +767,7 @@ export function renderMemberTiersProgressHtml(status, escFn = escapeBalanceHtml)
     <div class="member-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${status.progressPct}" aria-label="Progress to next member tier">
       <div class="member-progress-fill" style="width:${status.progressPct}%;"></div>
     </div>
-    <p class="hint member-progress-note">Every qualifying deposit (Card, Base USDC, or Tron USDT) restarts your ${escFn(windowDays)}-day lock. Refunds and open or lost disputes remove that deposit from tier math. Promo credits do not count.</p>
+    <p class="hint member-progress-note">Every paid deposit (Card, Base USDC, or Tron USDT) whose ${escFn(windowDays)}-day total meets or exceeds a threshold restarts the ${escFn(windowDays)}-day lock. Refunds and open or lost disputes remove that deposit from tier math. Promo credits do not count.</p>
   </div>`;
 }
 

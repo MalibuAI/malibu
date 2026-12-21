@@ -241,6 +241,18 @@ test('member tier renderers, signed-out preview, legacy notice, and 410 handler 
   assert.match(signedOutLive, /Unlimited Plan/);
   assert.equal(/[—–]/.test(signedOutLive), false);
   assert.equal(/Wholesale Pass/i.test(signedOutLive), false);
+  assert.equal(/\bundefined\b/.test(signedOutLive), false);
+
+  // Even when a caller omits discountLabel on memberTiers entries, renderSignedOutHtml derives it from discountBps.
+  const signedOutNoLabel = renderSignedOutHtml('starter', undefined, {
+    memberTiers: {
+      windowDays: 30,
+      tiers: [{ id: 'starter', name: 'Starter Plan', shortName: 'Starter', priceUsd: 9, discountBps: 500, badge: '5% off' }],
+      models: norm.models,
+    },
+  });
+  assert.match(signedOutNoLabel, /Starter Plan \(5% off\)/);
+  assert.equal(/\bundefined\b/.test(signedOutNoLabel), false);
 
   const err410 = formatPlanSubscribeError({
     status: 410,

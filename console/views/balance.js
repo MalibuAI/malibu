@@ -1291,7 +1291,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           : 'Add funds (restarts 30d)';
         const subText = needsMore
           ? `${formatUsd(depositUsd, { minDecimals: Number.isInteger(depositUsd) ? 0 : 2, maxDecimals: 2 })} more in ${memberStatus.windowDays}d unlocks ${tier.discountLabel} off`
-          : `Unlocked · any qualifying deposit restarts ${memberStatus.windowDays}d lock`;
+          : `Unlocked · keeping ${memberStatus.windowDays}d total at $${tier.priceUsd}+ restarts lock`;
         return `
           <div class="pass-tier-card ${isCurrent ? 'is-active' : ''} ${reached && !isCurrent ? 'is-included' : ''} ${requested ? 'is-requested' : ''}">
             <div class="pass-tier-head">
@@ -2091,7 +2091,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
               sayPass(
                 needsMore
                   ? `Prefilled ${formatUsd(depositUsd)} (${railsLabel}) below to unlock ${mTier.name} (${mTier.discountLabel} off ${memberStatus.models.length} models). 100% stays spendable as non-expiring credits.${clampNote}`
-                  : `${mTier.name} is already unlocked. Any qualifying deposit restarts your ${memberStatus.windowDays}-day lock; prefilled ${formatUsd(depositUsd)} below.${clampNote}`,
+                  : `${mTier.name} is already unlocked. A deposit that keeps your ${memberStatus.windowDays}-day total at $${mTier.priceUsd}+ restarts the lock; prefilled ${formatUsd(depositUsd)} below.${clampNote}`,
               );
               paintConfirmBar();
               root.querySelector('#add-funds-title')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
@@ -2818,6 +2818,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           await refreshAll();
         })
         .catch(async (err) => {
+          if (closed) return;
           const { uncommittedUsd } = parsePlanSummary(lastPlan);
           const formatted = formatPlanSubscribeError(err, tierObj, lastBalance, uncommittedUsd);
           if (formatted.shortfallUsd > 0) {
