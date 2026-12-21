@@ -382,7 +382,7 @@ export async function getPlansCatalog() {
   });
   if (r.status === 404) return { unavailable: true };
   const j = await readJSON(r);
-  if (!r.ok) throwGatewayError(r, j, 'Could not load Malibu Plans catalog.');
+  if (!r.ok) throwGatewayError(r, j, 'Could not load pricing catalog.');
   return j;
 }
 
@@ -392,7 +392,7 @@ export async function getMyPlan() {
   });
   if (r.status === 404) return { unavailable: true };
   const j = await readJSON(r);
-  if (!r.ok) throwGatewayError(r, j, 'Could not load Malibu Plan status.');
+  if (!r.ok) throwGatewayError(r, j, 'Could not load tier status.');
   return j;
 }
 
@@ -411,7 +411,7 @@ export async function subscribePlan(tier, options = {}) {
     body: JSON.stringify({ tier, auto_renew: Boolean(autoRenew) }),
   });
   const j = await readJSON(r);
-  if (!r.ok) throwGatewayError(r, j, 'Could not activate Malibu Plan.');
+  if (!r.ok) throwGatewayError(r, j, 'Could not activate plan.');
   return j;
 }
 
@@ -422,7 +422,7 @@ export async function cancelPlanAutoRenew() {
     body: JSON.stringify({}),
   });
   const j = await readJSON(r);
-  if (!r.ok) throwGatewayError(r, j, 'Could not update Malibu Plan auto-renew.');
+  if (!r.ok) throwGatewayError(r, j, 'Could not update plan auto-renew.');
   return j;
 }
 

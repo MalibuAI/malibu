@@ -90,10 +90,10 @@ test('sanitizeKeyErrorText redacts raw keys and 402 CTA links directly to /conso
   const cta = renderInsufficientBalanceCtaHtml({ model: 'openai/gpt-6.2-astra' });
   assert.ok(cta.includes(`href="${BUILDER_PLAN_HREF}"`));
   assert.ok(cta.includes('/console/balance/?plan=builder'));
-  assert.ok(cta.includes('Starter Plan, 5% off'));
-  assert.ok(cta.includes('Builder Plan, 8% off'));
+  assert.ok(cta.includes('Starter, 5% off'));
+  assert.ok(cta.includes('Builder, 8% off'));
   assert.ok(cta.includes('100% kept as non-expiring universal credits'));
-  assert.ok(cta.includes('Add credits (Malibu Plans)'));
+  assert.ok(cta.includes('Add credits (Member Tiers)'));
   assert.equal(/[—–]/.test(cta), false);
   assert.equal(/Wholesale Pass/i.test(cta), false);
   assert.equal(FORBIDDEN_SUPPLIER.test(cta), false);
@@ -326,8 +326,8 @@ test('renderRoutedBillingCtaHtml renders friendly billing and free-model CTAs fo
   assert.ok(unsupported.includes('data-routed-billing-link'));
   assert.ok(unsupported.includes('data-routed-switch-free'));
   assert.ok(unsupported.includes(`data-free-model="${FREE_QUICKSTART_MODEL}"`));
-  assert.ok(unsupported.includes('Starter Plan $9'));
-  assert.ok(unsupported.includes('Builder Plan $19'));
+  assert.ok(unsupported.includes('Starter $9'));
+  assert.ok(unsupported.includes('Builder $19'));
   assert.ok(unsupported.includes(`href="${PLANS_PAGE_HREF}"`));
   assert.equal(/[—–]/.test(unsupported), false);
   assert.equal(/Wholesale Pass/i.test(unsupported), false);
@@ -371,7 +371,7 @@ test('renderRoutedBillingCtaHtml renders friendly billing and free-model CTAs fo
   });
   assert.equal(keyOutcome.kind, 'payment');
   assert.equal(keyOutcome.showPlansLink, true);
-  assert.ok(keyOutcome.summary.includes('Paid model requires credits or a Malibu Plan'));
+  assert.ok(keyOutcome.summary.includes('Paid model requires credits'));
   assert.ok(keyOutcome.summary.includes('(85ms)'));
 
   const consoleHtml = await readFile(new URL('../console/index.html', import.meta.url), 'utf8');

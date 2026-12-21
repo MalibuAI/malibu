@@ -63,18 +63,18 @@ export function renderUpgradePromptHtml(state, { surface = 'home', esc = escapeT
     headline = `${state.quotaPercent}% of your daily free quota is used.`;
   }
 
-  const body = 'Deposit over 30 days to unlock automatic Malibu Plans discounts (5% Starter Plan at $9, 8% Builder Plan at $19, 10% Pro Plan at $49, 12% Max Plan at $149) on 11 covered models including GLM 5.3 Uncensored and DeepSeek V4.1 Flash 1214. 100% stays spendable as non-expiring universal credits.';
+  const body = 'Deposit over 30 days to unlock automatic Member Tier discounts (5% Starter at $9, 8% Builder at $19, 10% Pro at $49, 12% Max at $149) on 11 covered models including GLM 5.3 Uncensored and DeepSeek V4.1 Flash 1214. 100% stays spendable as non-expiring universal credits.';
 
   const actions = surface === 'billing'
-    ? `<button class="btn ghost sm" type="button" data-upgrade-pick-starter>Select Starter Plan ($9)</button>
-       <button class="btn sm" type="button" data-upgrade-pick-builder>Select Builder Plan ($19)</button>
-       <a class="btn ghost sm" href="${UPGRADE_PLANS_HREF}">Compare plans</a>`
-    : `<a class="btn ghost sm" href="${UPGRADE_STARTER_HREF}" data-upgrade-starter-link>Starter Plan ($9) →</a>
-       <a class="btn sm" href="${UPGRADE_BUILDER_HREF}" data-upgrade-builder-link>Builder Plan ($19) →</a>
-       <a class="btn ghost sm" href="${UPGRADE_PLANS_HREF}">Compare plans</a>`;
+    ? `<button class="btn ghost sm" type="button" data-upgrade-pick-starter>Select Starter ($9)</button>
+       <button class="btn sm" type="button" data-upgrade-pick-builder>Select Builder ($19)</button>
+       <a class="btn ghost sm" href="${UPGRADE_PLANS_HREF}">See pricing</a>`
+    : `<a class="btn ghost sm" href="${UPGRADE_STARTER_HREF}" data-upgrade-starter-link>Starter ($9) →</a>
+       <a class="btn sm" href="${UPGRADE_BUILDER_HREF}" data-upgrade-builder-link>Builder ($19) →</a>
+       <a class="btn ghost sm" href="${UPGRADE_PLANS_HREF}">See pricing</a>`;
 
   return `
-    <div class="upgrade-callout" data-upgrade-prompt data-upgrade-reason="${esc(state.reason)}" role="region" aria-label="Malibu Plans upgrade prompt">
+    <div class="upgrade-callout" data-upgrade-prompt data-upgrade-reason="${esc(state.reason)}" role="region" aria-label="Member Tiers upgrade prompt">
       <div class="upgrade-callout-copy">
         <strong>${esc(headline)}</strong>
         <p>${esc(body)}</p>

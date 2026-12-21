@@ -136,7 +136,7 @@ export function mount(root, { navigate, esc, toast }) {
     <div class="home-top-bar">
       <p class="sub">Live models available to call right now, with discounted token pricing vs official APIs. Click any ID to copy or click a row for specs.</p>
       <div class="home-top-actions">
-        <button class="btn ghost" type="button" data-go="balance">View Plans (5% to 12% off 11 models with a deposit)</button>
+        <button class="btn ghost" type="button" data-go="balance">View Pricing (5% to 12% off 11 models with Member Tiers)</button>
         <button class="btn" type="button" data-go="balance">+ Add credits</button>
       </div>
     </div>

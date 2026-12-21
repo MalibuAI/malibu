@@ -289,7 +289,7 @@ export function mount(root, { openAccount, toast, navigate }) {
           <div class="hint">${Number(paygCrypto.buyers || 0).toLocaleString()} buyers · ${formatCreditsUsd(paygCrypto.pending_credits)} pending</div>
         </div>
         <div class="card">
-          <div class="lbl">Malibu Plans</div>
+          <div class="lbl">Member Tiers</div>
           <div class="val">${planBuyers.totalCount.toLocaleString()}</div>
           <div class="hint">${esc(planBreakdown)}</div>
         </div>

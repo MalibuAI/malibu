@@ -527,7 +527,7 @@ export function renderUnlimitedSpecsGridHtml({
       <div><dt>Covered model</dt><dd><strong>${escapeBalanceHtml(modelName)}</strong> (<code>${escapeBalanceHtml(safeModel)}</code>, standard speed). Excludes ${exclList}.</dd></div>
       <div><dt>Concurrency &amp; queue</dt><dd><strong>${escapeBalanceHtml(maxConcurrentSlots)} concurrent slots</strong>, no 5-hour or weekly resets. A 3rd request waits briefly; send <code>X-Wait-For-Slot: false</code> for HTTP 429.</dd></div>
       <div><dt>Allowance &amp; slow lane</dt><dd><strong>${escapeBalanceHtml(periodLabel)}</strong>. ${pastDaily}</dd></div>
-      <div><dt>Billing &amp; API key</dt><dd>${escapeBalanceHtml(formatPlanPrice(priceUsd))} per seat, consumed fee. Card subscription: renews automatically each month (or year), cancel in 1 click. Base USDC or Tron USDT balance: 30 days, renew by hand in the last 7 days. Works on your same API key with PAYG, <code>-tee</code>, 1M/day free models, and any Malibu Plan.</dd></div>
+      <div><dt>Billing &amp; API key</dt><dd>${escapeBalanceHtml(formatPlanPrice(priceUsd))} per seat, consumed fee. Card subscription: renews automatically each month (or year), cancel in 1 click. Base USDC or Tron USDT balance: 30 days, renew by hand in the last 7 days. Works on your same API key with PAYG, <code>-tee</code>, 1M/day free models, and any Member Tier.</dd></div>
     </dl>`;
 }
 
@@ -545,7 +545,7 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
       <p class="hint" style="margin:0;">Consumed subscription fee for flat-rate ${escapeBalanceHtml(UNLIMITED_PLAN.modelName)} across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent slots, built for Claude Code, Codex, Cline, Cursor, OpenCode, and Pi.</p>
       ${specsGrid}
     </div>`;
-    return `<div class="panel" style="margin-top:0;"><h2>Sign in to activate ${escapeBalanceHtml(UNLIMITED_PLAN.name)} ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d)</h2><p class="hint">Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to pay the $${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} monthly subscription fee by card (renews automatically, cancel in 1 click) or for 30 days from a Base USDC or Tron USDT balance (renew by hand) for flat-rate ${escapeBalanceHtml(UNLIMITED_PLAN.modelName)} across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent coding-agent slots (no monthly token cap, a slower lane on very heavy days; excludes ${exclHtml}). Consumed on activation, stackable with Starter to Max Malibu Plans.</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button></div></div>${unlimitedPreview}`;
+    return `<div class="panel" style="margin-top:0;"><h2>Sign in to activate ${escapeBalanceHtml(UNLIMITED_PLAN.name)} ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d)</h2><p class="hint">Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to pay the $${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} monthly subscription fee by card (renews automatically, cancel in 1 click) or for 30 days from a Base USDC or Tron USDT balance (renew by hand) for flat-rate ${escapeBalanceHtml(UNLIMITED_PLAN.modelName)} across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent coding-agent slots (no monthly token cap, a slower lane on very heavy days; excludes ${exclHtml}). Consumed on activation, stackable with Starter to Max Member Tiers.</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button></div></div>${unlimitedPreview}`;
   }
   const unlimitedCard = opts.unlimitedCardHtml || `<div class="pass-unlimited-card" style="margin-top:12px;">
       <div class="pass-unlimited-top">
@@ -600,7 +600,7 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
     </div>`;
     }).join('');
     const plansPreview = `<div class="panel" style="margin-top:14px;">
-      <div class="billing-col-head"><h2>What you get with Malibu Plans</h2><a href="/plans/" class="btn ghost sm">Compare rates ↗</a></div>
+      <div class="billing-col-head"><h2>What you get with Member Tiers</h2><a href="/plans/" class="btn ghost sm">Compare rates ↗</a></div>
       <p class="hint" style="margin:0 0 10px;">Paid deposits (Stripe card, Base USDC, Tron USDT) over the last ${escapeBalanceHtml(memberStatus.windowDays)} days unlock Starter, Builder, Pro, or Max automatically. 100% stays spendable as non-expiring universal credits. Claude models and <code>-tee</code> routes stay on standard PAYG.</p>
       <div class="pass-included-strip">
         ${renderMemberTiersIncludedHtml(memberStatus)}
@@ -614,7 +614,7 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
   const heading = tier ? `Sign in to activate ${escapeBalanceHtml(tier.name)} ($${escapeBalanceHtml(tier.priceUsd)})` : 'Sign in to add funds (Card, Base USDC, Tron USDT) or manage plans';
   const copy = tier
     ? `Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to fund $${escapeBalanceHtml(tier.priceUsd)} and activate ${escapeBalanceHtml(tier.name)} by Card ($${STRIPE_DEFAULT_MIN_TOPUP_USD} min), Base USDC, or Tron USDT. 100% stays spendable as non-expiring universal credits across all live models.`
-    : 'Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to fund with Card (Stripe), Base USDC, or Tron USDT, activate Malibu Plans, or withdraw earnings. Or create a keyless paid API key.';
+    : 'Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to fund with Card (Stripe), Base USDC, or Tron USDT, unlock Member Tiers, or withdraw earnings. Or create a keyless paid API key.';
   const previewTiers = (tiers || []).map((t) => `<div class="pass-tier-card ${t.id === requestedPlanId ? 'is-requested' : ''}">
       <div class="pass-tier-head"><strong>${escapeBalanceHtml(t.shortName)}</strong><span class="badge ${t.badge === 'Most Popular' ? 'pro' : ''}">${escapeBalanceHtml(t.badge || t.headlineTokens)}</span></div>
       <div class="pass-tier-price">$${escapeBalanceHtml(t.priceUsd)}<span style="font-size:11px;color:rgba(250,251,255,0.55);font-weight:400;"> / 30d</span></div>
@@ -623,8 +623,8 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
       <div class="pass-tier-desc">$${escapeBalanceHtml(t.creditsUsd)} kept forever as credits</div>
     </div>`).join('');
   const plansPreview = `<div class="panel" style="margin-top:14px;">
-    <div class="billing-col-head"><h2>What you get with Malibu Plans</h2><a href="/plans/" class="btn ghost sm">Compare rates ↗</a></div>
-    <p class="hint" style="margin:0 0 10px;">Every Malibu Plan (Starter, Builder, Pro, Max) keeps 100% of your deposit as non-expiring universal credits spendable across all catalog models. Member rates (USD per 1M in/out) apply for 30 days on the 3 models below; Claude, GPT, Gemini, and <code>-tee</code> models use their published PAYG rates.</p>
+    <div class="billing-col-head"><h2>What you get with Member Tiers</h2><a href="/plans/" class="btn ghost sm">Compare rates ↗</a></div>
+    <p class="hint" style="margin:0 0 10px;">Every Member Tier (Starter, Builder, Pro, Max) keeps 100% of your deposit as non-expiring universal credits spendable across all catalog models. Member rates (USD per 1M in/out) apply for 30 days on the 3 models below; Claude, GPT, Gemini, and <code>-tee</code> models use their published PAYG rates.</p>
     <div class="pass-included-strip">
       <div class="pass-included-grid">${renderPlanIncludedRowsHtml()}</div>
     </div>
@@ -999,7 +999,7 @@ export function resolveUnlimitedCardView(u, { planInFlight = false } = {}) {
 export function formatPlanSubscribeError(err, planObj, balance = null, uncommittedUsd = 0) {
   const code = String(err?.code || err?.body?.error?.code || '').trim().toLowerCase();
   const isUnlimited = planObj?.id === 'unlimited';
-  const planName = planObj?.name || (isUnlimited ? UNLIMITED_PLAN.name : 'Malibu Plan');
+  const planName = planObj?.name || (isUnlimited ? UNLIMITED_PLAN.name : 'Member Tier');
   const priceUsd = Number(planObj?.priceUsd || (isUnlimited ? UNLIMITED_PLAN.priceUsd : 0));
 
   if (err?.status === 402 || code === 'insufficient_deposit') {
@@ -1031,14 +1031,14 @@ export function formatPlanSubscribeError(err, planObj, balance = null, uncommitt
         shortfallUsd: 0,
         clearPending: true,
         refreshCatalog: true,
-        message: 'Malibu Plans are now automatic member tiers. Deposit in Add Funds below to unlock member discounts on covered models.',
+        message: 'Member Tiers unlock automatically from your 30-day deposits. Deposit in Add Funds below to unlock member discounts on covered models.',
       };
     case 'plan_sales_closed':
       return { shortfallUsd: 0, clearPending: true, message: 'Unlimited Plan sales are paused right now.' };
     case 'plan_sold_out':
       return { shortfallUsd: 0, clearPending: true, message: 'Unlimited Plan capacity is temporarily full right now. Try again shortly.' };
     case 'plan_downgrade_not_allowed':
-      return { shortfallUsd: 0, clearPending: true, message: 'Cannot downgrade while a higher Malibu Plan tier is active.' };
+      return { shortfallUsd: 0, clearPending: true, message: 'Cannot downgrade while a higher tier is active.' };
     case 'plan_already_active':
       return {
         shortfallUsd: 0,

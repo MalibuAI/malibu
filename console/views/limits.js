@@ -76,7 +76,7 @@ export function mount(root, { navigate, esc, openSignIn, openAccount, onAuthChan
           <h2>Need higher limits?</h2>
           <p class="hint" style="margin:0;">Fund your balance by Card (Stripe), USDC on Base (x402), or USDT on Tron (TRC-20) for overflow beyond free pool tokens.</p>
           <div class="nav-links">
-            <button type="button" class="linkish" data-go="balance">Plans &amp; Billing</button>
+            <button type="button" class="linkish" data-go="balance">Pricing &amp; Billing</button>
             <button type="button" class="linkish" data-go="keys">API keys</button>
           </div>
         </div>`;
