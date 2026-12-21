@@ -1645,7 +1645,7 @@ export function mount(root, { toast }) {
       const rec = saveSellerSession(minted);
       if (!rec) { failSignIn('seller_session_storage_blocked'); return; }
       sellerSession = rec;
-      finishSignIn(rec.wallet, rec.payoutBound, chosen.name);
+      finishSignIn(rec.wallet, rec.payoutBound, chosen.name, Boolean(minted?.is_new_account));
       await loadExistingOffers();
       if (!destroyed) render();
     } catch {
@@ -1670,7 +1670,7 @@ export function mount(root, { toast }) {
     });
   }
 
-  function finishSignIn(wallet, payoutBound, walletName = '') {
+  function finishSignIn(wallet, payoutBound, walletName = '', isNewAccount = false) {
     resetIdentity();
     Object.assign(state, { showSignIn: false, signInStep: 'idle', signInError: '', signInErrorMessage: '', signedIn: true, walletName });
     setAuthError('', '');
@@ -1679,7 +1679,7 @@ export function mount(root, { toast }) {
     state.step = 2;
     if (payoutBound) applyBoundPayoutAddress(wallet);
     trackEvent('earn_signin_wallet');
-    trackAuthComplete({ method: 'wallet', isNewAccount: Boolean(res?.is_new_account) });
+    trackAuthComplete({ method: 'wallet', isNewAccount: Boolean(isNewAccount) });
     toast?.(payoutBound ? 'Signed in. Payouts go to this wallet.' : 'Signed in with your wallet.');
     render();
     root.querySelector('.earn-card')?.focus();
