@@ -223,19 +223,19 @@ test('parseUnlimitedPlanSummary normalizes live catalog flags, usage, and 7-day 
     ctaDisabled: true,
   });
   assert.deepEqual(resolveUnlimitedCardView({ active: false, hasCatalog: true, salesEnabled: true, soldOut: true, priceUsd: 25 }), {
-    badgeText: 'Sold out (50 max)',
+    badgeText: 'Sold out',
     badgeClass: '',
     ctaLabel: 'Sold out',
     ctaDisabled: true,
   });
   assert.deepEqual(resolveUnlimitedCardView({ active: false, hasCatalog: true, salesEnabled: true, soldOut: false, priceUsd: 25 }), {
-    badgeText: 'Beta open · 50 max',
+    badgeText: 'Open',
     badgeClass: 'pro',
     ctaLabel: 'Activate ($25 / 30d)',
     ctaDisabled: false,
   });
   assert.deepEqual(resolveUnlimitedCardView({ active: false, hasCatalog: true, salesEnabled: true, soldOut: false, priceUsd: 25 }, { planInFlight: true }), {
-    badgeText: 'Beta open · 50 max',
+    badgeText: 'Open',
     badgeClass: 'pro',
     ctaLabel: 'Activate ($25 / 30d)',
     ctaDisabled: true,
@@ -274,7 +274,7 @@ test('formatPlanSubscribeError maps Unlimited and Deposit error codes cleanly', 
   assert.match(customIns.message, /\$20\.00 more/);
 
   assert.match(formatPlanSubscribeError({ code: 'plan_sales_closed' }, UNLIMITED_PLAN).message, /paused/);
-  assert.match(formatPlanSubscribeError({ code: 'plan_sold_out' }, UNLIMITED_PLAN).message, /50-subscriber capacity/);
+  assert.match(formatPlanSubscribeError({ code: 'plan_sold_out' }, UNLIMITED_PLAN).message, /temporarily full/);
   assert.match(formatPlanSubscribeError({ code: 'plan_already_active' }, UNLIMITED_PLAN).message, /within 7 days/);
   assert.match(formatPlanSubscribeError({ code: 'auto_renew_unsupported' }, UNLIMITED_PLAN).message, /renews by hand.*subscribe by card/);
   assert.match(formatPlanSubscribeError({ code: 'plan_idempotency_conflict' }, UNLIMITED_PLAN).message, /conflicted/);

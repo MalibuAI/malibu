@@ -551,7 +551,7 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
       <div class="pass-unlimited-top">
         <div>
           <div class="pass-unlimited-kicker">Flat-rate subscription fee · Consumed (not credits)</div>
-          <div class="pass-unlimited-title-row"><strong>${escapeBalanceHtml(UNLIMITED_PLAN.name)}</strong><span class="badge pro">Beta open · ${escapeBalanceHtml(UNLIMITED_PLAN.betaCap)} max</span></div>
+          <div class="pass-unlimited-title-row"><strong>${escapeBalanceHtml(UNLIMITED_PLAN.name)}</strong><span class="badge pro">Open</span></div>
           <p class="pass-unlimited-sub"><strong>No monthly token cap</strong> on <strong>${escapeBalanceHtml(UNLIMITED_PLAN.modelName)}</strong> across <strong>${UNLIMITED_PLAN.maxConcurrentSlots} concurrent slots</strong>: a slower lane on very heavy days instead of a lockout or overage bill. <a href="/plans/#unlimited" class="pass-unlimited-link">Full specs ↗</a></p>
         </div>
         <div class="pass-unlimited-action">
@@ -945,7 +945,7 @@ export function parseUnlimitedPlanSummary(planData, catalog = null, nowMs = Date
 }
 
 export function resolveUnlimitedCardView(u, { planInFlight = false } = {}) {
-  let badgeText = 'Beta open · 50 max';
+  let badgeText = 'Open';
   let badgeClass = 'pro';
   if (u.active) {
     if (u.fairUseExceeded || (u.fairUseDailyExceeded && !u.slowLane)) {
@@ -965,7 +965,7 @@ export function resolveUnlimitedCardView(u, { planInFlight = false } = {}) {
     badgeText = 'Sales paused';
     badgeClass = '';
   } else if (u.soldOut) {
-    badgeText = 'Sold out (50 max)';
+    badgeText = 'Sold out';
     badgeClass = '';
   }
 
@@ -1036,7 +1036,7 @@ export function formatPlanSubscribeError(err, planObj, balance = null, uncommitt
     case 'plan_sales_closed':
       return { shortfallUsd: 0, clearPending: true, message: 'Unlimited Plan sales are paused right now.' };
     case 'plan_sold_out':
-      return { shortfallUsd: 0, clearPending: true, message: 'The Unlimited Plan beta is currently at its 50-subscriber capacity. Try again as slots open.' };
+      return { shortfallUsd: 0, clearPending: true, message: 'Unlimited Plan capacity is temporarily full right now. Try again shortly.' };
     case 'plan_downgrade_not_allowed':
       return { shortfallUsd: 0, clearPending: true, message: 'Cannot downgrade while a higher Malibu Plan tier is active.' };
     case 'plan_already_active':

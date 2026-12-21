@@ -1435,7 +1435,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     let unavailableReason = '';
     if (!u.hasCatalog) unavailableReason = 'Unlimited Plan availability could not be checked. Refresh in a moment.';
     else if (!u.salesEnabled) unavailableReason = 'Unlimited Plan sales are paused right now.';
-    else if (u.soldOut) unavailableReason = 'The Unlimited Plan beta is full right now. Try again as seats open.';
+    else if (u.soldOut) unavailableReason = 'Unlimited Plan capacity is temporarily full right now. Try again shortly.';
     wrap.innerHTML = renderUnlimitedOfferHtml({
       kind,
       seats: unlState.seats,
@@ -2057,7 +2057,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           } else if (!u.salesEnabled) {
             sayPass('Unlimited Plan sales are paused right now.', true);
           } else if (!u.active && u.soldOut) {
-            sayPass('The Unlimited Plan beta is currently at its 50-subscriber capacity. Try again as slots open.', true);
+            sayPass('Unlimited Plan capacity is temporarily full right now. Try again shortly.', true);
           } else {
             const shortfall = computeShortfallUsd(u.priceUsd, uncommittedUsd);
             if (pendingConfirmTierId !== 'unlimited' || !pendingIdempotencyKey) {
