@@ -5,8 +5,15 @@
     <link>https://malibu.tech/blog/</link>
     <description>Engineering notes and network updates on uncensored AI routing, TEE confidential compute, and the Apple Silicon + NVIDIA fleet behind Malibu.</description>
     <language>en-us</language>
-    <lastBuildDate>Sat, 01 Aug 2026 00:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Mon, 21 Dec 2026 00:00:00 GMT</lastBuildDate>
     <atom:link href="https://malibu.tech/blog/feed.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Apple Silicon vs datacenter GPUs for inference, per watt</title>
+      <link>https://malibu.tech/blog/apple-silicon-vs-datacenter-gpus-inference-per-watt/</link>
+      <guid isPermaLink="true">https://malibu.tech/blog/apple-silicon-vs-datacenter-gpus-inference-per-watt/</guid>
+      <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+      <description>A per-watt comparison of Apple Silicon and datacenter GPUs for LLM inference, with the three different questions people keep collapsing into one, where each platform genuinely wins, and the utilization number that decides the argument.</description>
+    </item>
     <item>
       <title>Malibu&apos;s pre-beta is rolling out, one Mac at a time</title>
       <link>https://malibu.tech/blog/meet-the-first-providers/</link>
