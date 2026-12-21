@@ -22,7 +22,7 @@ function memberPair(apiId, tierId) {
 function normalizeRates(text) {
   return text
     .replace(/<[^>]+>|[`*]/g, '')
-    .replace(/(\$\d+\.\d+)\s*(?:input|in)?\s*\/\s*(\$\d+\.\d+)/g, '$1/$2');
+    .replace(/(\$\d+\.\d+)\s*(?:input|in)?\s*(?:\/|and)\s*(\$\d+\.\d+)/g, '$1/$2');
 }
 
 function assertMemberPair(text, rel, apiId, tierId) {
@@ -196,6 +196,9 @@ test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and al
   const DS1214 = 'deepseek/deepseek-v4.1-flash-1214';
   const MEMBER_QUOTES = [
     ['docs/guides/janitor-ai.mdx', [[QWEN, 'builder'], [DS1214U, 'builder']]],
+    ['vs/openrouter/index.html', [[DS1214, 'max'], [DS1214U, 'max']]],
+    ['vs/featherless/index.html', [[QWEN, 'builder']]],
+    ['content/uncensored/index.md', [[DS1214U, 'max']]],
     ['docs/guides/freebuff-freemilk.mdx', [[DS1214, 'starter'], [DS1214, 'builder'], [DS1214U, 'starter'], [DS1214U, 'builder']]],
     ['content/uncensored/crypto-usdc-x402-ai-api.md', [[DS1214U, 'starter'], [DS1214U, 'builder'], [QWEN, 'builder']]],
     ['content/uncensored/qwen-4-35b-uncensored-vs-deepseek-v41-uncensored.md', [[QWEN, 'starter'], [QWEN, 'builder'], [QWEN, 'max']]],

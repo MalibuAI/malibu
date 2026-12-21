@@ -281,16 +281,18 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       .then((catalog) => {
         if (disposed) return;
         if (!catalog || catalog.unavailable) return;
+        // Re-render with the live member tiers, or with the legacy plans only
+        // when the catalog clearly reports them (member tiers off). A 404,
+        // an empty or a malformed body keeps the built-in member tiers.
         const memberTiers = normalizeMemberTiersCatalog(catalog);
-        if (memberTiers || catalog) {
-          const activeAttr = root.contains(document.activeElement)
-            ? (document.activeElement.hasAttribute('data-account')
-              ? 'data-account'
-              : (document.activeElement.hasAttribute('data-prepaid') ? 'data-prepaid' : ''))
-            : '';
-          root.innerHTML = renderSignedOutHtml(targetPlan, undefined, { ...signedOutOpts, memberTiers });
-          if (activeAttr) root.querySelector(`[${activeAttr}]`)?.focus?.();
-        }
+        if (!memberTiers && !Array.isArray(catalog.plans)) return;
+        const activeAttr = root.contains(document.activeElement)
+          ? (document.activeElement.hasAttribute('data-account')
+            ? 'data-account'
+            : (document.activeElement.hasAttribute('data-prepaid') ? 'data-prepaid' : ''))
+          : '';
+        root.innerHTML = renderSignedOutHtml(targetPlan, undefined, { ...signedOutOpts, memberTiers });
+        if (activeAttr) root.querySelector(`[${activeAttr}]`)?.focus?.();
       })
       .catch(() => { /* keep the built-in member-tier preview if the catalog fetch fails */ });
     const onSignedOutClick = (e) => {
@@ -981,12 +983,15 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
   let lastSummary = null;
   let lastPlan = null;
   let lastPlanCatalog = null;
-  // Member-tier catalog: the live one, or the built-in default when the
-  // catalog fetch failed but /v1/plans/me still reports member status.
-  const memberCatalogFor = (planData) => lastPlanCatalog
-    || (planData && typeof planData === 'object' && planData.member && typeof planData.member === 'object'
-      ? DEFAULT_MEMBER_TIERS_CATALOG
-      : null);
+  // Member-tier catalog: the live one when it carries member tiers, else the
+  // built-in default while /v1/plans/me reports member status (catalog 404,
+  // fetch failure, or an empty or malformed body), else whatever we have.
+  const memberCatalogFor = (planData) => {
+    if (normalizeMemberTiersCatalog(lastPlanCatalog)) return lastPlanCatalog;
+    const hasMember = Boolean(planData && typeof planData === 'object'
+      && planData.member && typeof planData.member === 'object');
+    return hasMember ? DEFAULT_MEMBER_TIERS_CATALOG : lastPlanCatalog;
+  };
   let lastUsage = null;
   let activeAddressIntent = null;
   let baseIntentLoading = false;

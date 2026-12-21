@@ -521,6 +521,13 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
   // The Fast flagship is not member-covered, so the hub shows its pay-as-you-go rate.
   assert.equal(Number(pricing.flagshipIn.slice(1)), flagship.payg.in);
   assert.equal(Number(pricing.flagshipOut.slice(1)), flagship.payg.out);
+  // With a live catalog, the hub follows the catalog's Fast price, not plans-data.
+  const livePricing = getHubPricing([{ id: 'deepseek-v4.1-flash-uncensored', price: { prompt: '$0.17', completion: '$0.57' } }]);
+  assert.equal(livePricing.flagshipIn, '$0.17');
+  assert.equal(livePricing.flagshipOut, '$0.57');
+  // Unusable catalog prices fall back to plans-data.
+  const badPricing = getHubPricing([{ id: 'deepseek-v4.1-flash-uncensored', price: { prompt: 'Free', completion: '<b>' } }]);
+  assert.equal(Number(badPricing.flagshipOut.slice(1)), flagship.payg.out);
   // Plan cards quote the covered 1214 Uncensored model at the member discount.
   const memberPayg = MEMBER_RATE_CARD_SNAPSHOT['deepseek/deepseek-v4.1-flash-1214-uncensored'];
   const memberPair = (bps) => [memberPayg.in, memberPayg.out].map((r) => `$${discountedRate(r, bps).toFixed(3)}`).join(' / ');

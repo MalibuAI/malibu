@@ -561,9 +561,9 @@ test('deepseek-v4.1-flash-1214-uncensored-tee keeps its own TEE price and router
   assert.equal(ds1214Uncensored.source, 'router');
   assert.equal(ds1214Uncensored.kind, 'uncensored');
   assert.equal(ds1214Uncensored.tee, false);
-  assert.equal(ds1214Uncensored.price?.prompt, '$0.42');
-  assert.equal(ds1214Uncensored.price?.cached, '$0.018');
-  assert.equal(ds1214Uncensored.price?.completion, '$1.49');
+  assert.equal(ds1214Uncensored.price?.prompt, '$0.14');
+  assert.equal(ds1214Uncensored.price?.cached, '$0.024');
+  assert.equal(ds1214Uncensored.price?.completion, '$0.48');
   for (const alias of [
     'deepseek/deepseek-v4.1-flash-1214-uncensored',
     'deepseek-v4.1-flash-1214-uncensored',
@@ -571,7 +571,7 @@ test('deepseek-v4.1-flash-1214-uncensored-tee keeps its own TEE price and router
   ]) {
     assert.equal(canonicalCatalogId(alias), 'deepseek-v4.1-flash-1214-uncensored');
     assert.equal(findCatalogItemBySlug(snapshotCatalog, alias)?.id, 'deepseek-v4.1-flash-1214-uncensored');
-    assert.equal(listPrice(snapshot.rateCard, alias)?.prompt, '$0.42');
+    assert.equal(listPrice(snapshot.rateCard, alias)?.prompt, '$0.14');
   }
 });
 
