@@ -740,7 +740,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       input.value = paygPromo.code || '';
     }
     if (applyBtn) {
-      applyBtn.disabled = paygPromo.checking || promoClaimBusy || (isStripe && !stripeMeta.enabled);
+      applyBtn.disabled = paygPromo.checking || promoClaimBusy || (isStripe && !stripeMeta?.enabled);
       applyBtn.textContent = paygPromo.checking ? 'Checking…' : (isStripe ? 'Apply' : 'Activate claim');
     }
     if (clearBtn) clearBtn.hidden = !(paygPromo.code || paygPromo.result || paygPromo.error);
@@ -809,10 +809,14 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     unlPromo.code = clean;
     paygPromo.code = clean;
     if (!clean || clean !== prevUnl) {
+      unlPromo.gen += 1;
+      unlPromo.checking = false;
       unlPromo.result = null;
       unlPromo.error = '';
     }
     if (!clean || clean !== prevPayg) {
+      paygPromo.gen += 1;
+      paygPromo.checking = false;
       paygPromo.result = null;
       paygPromo.error = '';
       stripeCheckoutKey = '';

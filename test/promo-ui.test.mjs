@@ -172,6 +172,14 @@ test('PAYG promo preview, countdown, crypto claim banner, and pending Stripe gra
   }, 'base_usdc');
   assert.match(cryptoPreview, /BASE15 ready: \+15% bonus credits \(up to \$50\) on a deposit of \$20\+ in one transaction\./);
 
+  const fracPreview = formatPaygPromoPreview({
+    valid: true,
+    code: 'BASE125',
+    kind: 'bonus_percent',
+    bonus_bps: 1250,
+  }, 'base_usdc');
+  assert.match(fracPreview, /\+12\.5% bonus credits/);
+
   const stripePreview = formatPaygPromoPreview({
     valid: true,
     code: 'CARD10',
@@ -247,6 +255,8 @@ test('source wiring covers /unlimited/, Console balance, Studio, and API helpers
 
   const unlJs = read('src/unlimited.js');
   assert.match(unlJs, /baseSearchWithoutPromo/);
+  assert.match(unlJs, /if \(link === ctaEl\) return;/);
+  assert.match(unlJs, /link\.hidden = mode !== asked && Boolean\(CTA_LABELS\[mode\]\);/);
   assert.match(unlJs, /summaryEl\.replaceChildren\(/);
   assert.doesNotMatch(unlJs, /minus promo <strong>\$\{activePromo\}/);
 

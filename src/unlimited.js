@@ -297,14 +297,16 @@ function initBillingToggle(visitSrc) {
     if (proCtaEl) proCtaEl.href = resolveCheckoutHref('pro', hrefOpts());
 
     document.querySelectorAll('[data-checkout-mode]').forEach((link) => {
+      if (link === ctaEl) return;
       const asked = link.dataset.checkoutMode || 'trial';
       const preferred = activePromo && asked === 'trial' ? 'monthly' : asked;
       const mode = effectiveCheckoutMode(preferred, FEATURES);
       link.href = resolveCheckoutHref(mode, hrefOpts());
-      if (mode !== asked && !activePromo && CTA_LABELS[mode]) {
-        if (link.closest('.unl-hero-micro')) link.hidden = true;
+      if (link.closest('.unl-hero-micro')) {
+        link.hidden = mode !== asked && Boolean(CTA_LABELS[mode]);
+        return;
       }
-      if (CTA_LABELS[mode] && !link.closest('.unl-hero-micro')) {
+      if (CTA_LABELS[mode]) {
         const label = link.querySelector('[data-cta-label]') || link;
         label.textContent = CTA_LABELS[mode][link.classList.contains('unl-btn--small') ? 'short' : 'full'];
       }

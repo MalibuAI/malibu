@@ -140,7 +140,8 @@ export function formatUnlimitedPromoSummary(validation, { mode = 'monthly' } = {
 export function formatPaygBonusLabel(info = {}) {
   const kind = String(info.kind || '').toLowerCase();
   if (kind === 'bonus_percent' || Number(info.bonus_bps) > 0) {
-    const pct = Math.round((Number(info.bonus_bps) || 0) / 100);
+    const pctNum = (Number(info.bonus_bps) || 0) / 100;
+    const pct = Number.isInteger(pctNum) ? String(pctNum) : pctNum.toFixed(2).replace(/\.?0+$/, '');
     const cap = Number(info.max_bonus_credits) > 0 ? ` (up to ${formatCreditsUsd(info.max_bonus_credits)})` : '';
     return `+${pct}% bonus credits${cap}`;
   }
