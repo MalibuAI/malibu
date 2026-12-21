@@ -3,7 +3,7 @@ title: Uncensored AI Models & Developer API
 description: Compare uncensored and abliterated AI models on Malibu. Get 1M free API tokens/day, hardware Intel TDX privacy routes, and transparent pricing.
 directAnswer: Malibu routes open-weight uncensored and abliterated models (including DeepSeek V4.1 Flash 1214 Uncensored (Fast), GLM 5.3 Flash Uncensored, and Kimi K3.1 Pro Uncensored) over one OpenAI and Anthropic-compatible API at api.malibu.tech/v1, starting at 1,000,000 free tokens per day with optional Intel TDX TEE verification.
 updated: 2026-12-21
-verifiedAt: 2026-12-14
+verifiedAt: 2026-12-21
 breadcrumb: Hub
 ctaLabel: Get free API key
 ctaHref: /console/keys/

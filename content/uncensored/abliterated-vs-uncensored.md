@@ -3,7 +3,7 @@ title: Abliterated vs. Uncensored Models Explained
 description: Understand how abliterated AI models suppress refusal vectors orthogonally vs supervised fine-tuning, and which uncensored models hold up on code and reasoning.
 directAnswer: Abliterated models remove a model's learned refusal behavior by projecting out its linear refusal direction in activation space without re-training all weights, preserving reasoning and coding accuracy better than coarse fine-tunes while eliminating canned refusals.
 updated: 2026-12-21
-verifiedAt: 2026-12-13
+verifiedAt: 2026-12-21
 breadcrumb: Abliterated vs. Uncensored
 ctaLabel: Compare live models
 ctaHref: /models/

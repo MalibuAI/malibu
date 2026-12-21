@@ -3,7 +3,7 @@ title: DeepSeek V4.1 Flash 1214 Uncensored (Fast) vs. GLM 5.3 Uncensored
 description: Compare DeepSeek V4.1 Flash 1214 Uncensored (Fast) and GLM 5.3 Flash Uncensored pricing, 1M free pool eligibility, TEE options, and context limits on Malibu.
 directAnswer: Pick GLM 5.3 Flash Uncensored ($0.096/$0.32 per 1M, 1M free daily Apple Silicon pool eligible) for fast dialogue and prototyping, or DeepSeek V4.1 Flash 1214 Uncensored (Fast) ($0.15/$0.56 PAYG) for coding depth and optional Intel TDX TEE routing.
 updated: 2026-12-21
-verifiedAt: 2026-12-14
+verifiedAt: 2026-12-21
 breadcrumb: DeepSeek vs. GLM Uncensored
 ctaLabel: Compare in Console
 ctaHref: /console/keys/
