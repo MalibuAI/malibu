@@ -303,17 +303,19 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       if (next !== current) link.setAttribute('href', next);
     });
   }
-  // Every tier covers the same models, so while the cards sit side by side
-  // the "more models" toggles open and close together and the cards keep the
-  // same height. Stacked on phones (single column at 640px and below), each
-  // toggle stays on its own so tapping one never moves the cards above it.
+  // Every tier covers the same models, so a "more models" toggle opens and
+  // closes the toggles of the cards in the same grid row, keeping that row the
+  // same height. Cards in other rows (2-column tablets, stacked phones) are
+  // left alone, so a tap never moves the card the reader is looking at.
+  // offsetTop ignores the featured card's translateY lift.
   const modelToggles = [...document.querySelectorAll('details[data-models-more]')];
-  const cardsSideBySide = window.matchMedia('(min-width: 641px)');
+  const rowOf = (toggle) => toggle.closest('.plans-tier-card')?.offsetTop ?? NaN;
   modelToggles.forEach((toggle) => {
     toggle.addEventListener('toggle', () => {
-      if (!cardsSideBySide.matches) return;
+      const row = rowOf(toggle);
       modelToggles.forEach((other) => {
-        if (other !== toggle && other.open !== toggle.open) other.open = toggle.open;
+        if (other === toggle || other.open === toggle.open) return;
+        if (Math.abs(rowOf(other) - row) < 2) other.open = toggle.open;
       });
     });
   });

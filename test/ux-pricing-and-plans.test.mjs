@@ -128,11 +128,17 @@ test('plans/index.html exposes included models and member tier discounts above t
   const cards = aboveCalc.match(/<article class="plans-tier-card[^"]*">[\s\S]*?<\/article>/g) || [];
   assert.equal(cards.length, 4, 'four tier cards');
   const expectedNames = MEMBER_COVERED_MODELS.map((m) => m.name).sort();
+  let firstCardOrder = null;
   for (const card of cards) {
+    const itemCount = (card.match(/<li[\s>]/g) || []).length;
     const listed = [...card.matchAll(/<li>[\s\S]*?<span>([\s\S]*?)<\/span>\s*<\/li>/g)]
       .map((m) => m[1].replace(/<[^>]+>/g, '').trim());
+    assert.equal(itemCount, listed.length, 'every card list item is a plain model entry');
     assert.deepEqual([...listed].sort(), expectedNames, 'each tier card lists exactly the covered models');
-    const visible = card.split('<details')[0].match(/<li>/g) || [];
+    firstCardOrder ??= listed;
+    assert.deepEqual(listed, firstCardOrder, 'all tier cards list the models in the same order');
+    assert.ok(card.includes(`${MEMBER_COVERED_MODELS.length} covered models`), 'card states the covered model count');
+    const visible = card.split('<details')[0].match(/<li[\s>]/g) || [];
     const hidden = MEMBER_COVERED_MODELS.length - visible.length;
     assert.ok(card.includes(`+ ${hidden} more covered models`), `toggle says + ${hidden} more covered models`);
   }
