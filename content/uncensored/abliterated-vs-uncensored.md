@@ -41,7 +41,7 @@ Historically, community releases removed refusals using **Supervised Fine-Tuning
 
 On Malibu, both SFT-unaligned checkpoints and carefully abliterated models appear in the Uncensored catalog. Instead of forcing callers to guess quality or pricing from a raw repository tag, Malibu publishes exact model cards for every active SKU:
 
-- **DeepSeek V4.1 Flash 1214 Uncensored (Fast)** (`deepseek-v4.1-flash-uncensored`): Full 1M token context, tool calling support, $0.150 in / $0.550 out per 1M tokens at standard rates, or discounted down to **$0.128 in / $0.485 out** uncapped for 30 days on the $19 Builder Plan (with 100% of your deposit remaining spendable as universal credits).
+- **DeepSeek V4.1 Flash 1214 Uncensored (Fast)** (`deepseek-v4.1-flash-uncensored`): Full 1M token context, tool calling support, $0.150 in / $0.550 out per 1M tokens at standard pay-as-you-go rates, paid from non-expiring universal credits. Its sibling `deepseek-v4.1-flash-1214-uncensored` is a Malibu Plans covered model, 5% to 12% off for 30 days after $9 to $149 of deposits.
 - **DeepSeek V4.1 Flash 1214 Uncensored TEE** (`deepseek-v4.1-flash-1214-uncensored-tee`): Same uncensored reasoning profile routed exclusively inside hardware-attested Intel TDX / NVIDIA Confidential Compute enclaves ($0.58 in / $1.79 out per 1M tokens).
 - **GLM 5.3 Flash Uncensored** (`glm-5.3-flash-uncensored`): Fast general-purpose uncensored variant at $0.096 in / $0.32 out per 1M tokens, eligible for Apple Silicon pool routing and free-allowance exploration.
 - **Kimi K3.1 Pro Uncensored** (`kimi-k3.1-pro-uncensored`): Deeper synthesis and long-context reasoning at $1.69 in / $3.39 out per 1M tokens.

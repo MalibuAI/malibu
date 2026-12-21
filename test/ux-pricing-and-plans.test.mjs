@@ -164,7 +164,7 @@ test('Console surfaces Plans & Billing, derived rates, official discounts, and W
   assert.match(modelsJs, /resolvePriceComparison/);
   assert.match(modelsJs, /value="discounted"/);
   assert.match(modelsJs, /vs Reference/);
-  assert.match(modelsJs, /View Plans \(up to 95% off\)/);
+  assert.match(modelsJs, /View Plans \(up to 12% more off\)/);
   // Delegated click handler on root ignores buttons inside clickable table rows and navigates [data-go].
   assert.match(modelsJs, /if \(row && !e\.target\.closest\('a, button'\)\)/);
   assert.match(modelsJs, /const go = e\.target\.closest\('\[data-go\]'\);[\s\S]*e\.stopPropagation\(\);/);
@@ -433,10 +433,14 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
     { prompt: `$${flashPlan.payg.in.toFixed(3)}`, completion: `$${flashPlan.payg.out.toFixed(3)}` },
     canonicalCatalogId,
   );
-  const inOffPct = Math.round(((flashBench.in - flashPlan.t2.in) / flashBench.in) * 100);
+  // Member tiers replaced the legacy T2 rate, so the legacy T2 discount must not be advertised.
+  const legacyInOffPct = Math.round(((flashBench.in - flashPlan.t2.in) / flashBench.in) * 100);
   assert.ok(modelsHtml.includes(`Up to ${flashCmp.discountPct}% off`));
-  assert.ok(modelsHtml.includes(`Up to ${inOffPct}% off`));
-  assert.ok(indexHtml.includes(`up to -${inOffPct}% input`));
+  assert.ok(modelsHtml.includes(`Save up to ${flashCmp.discountPct}% compared to official API rates.`));
+  assert.ok(indexHtml.includes(`Up to ${flashCmp.discountPct}% cheaper tokens.`));
+  assert.ok(indexHtml.includes(`up to ${flashCmp.discountPct}% below official API prices`));
+  assert.equal(modelsHtml.includes(`${legacyInOffPct}%`), false);
+  assert.equal(indexHtml.includes(`${legacyInOffPct}%`), false);
 
   // Verify SEO model page rendering guards against NaN and keeps -tee SKUs isolated.
   const shell = read('models/detail/index.html');
@@ -456,7 +460,8 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   assert.ok(buildModelFaqs(seoItem).length >= 3);
   const seoHtml = renderModelPageHtml(shell, seoItem, [seoItem]);
   assert.doesNotMatch(seoHtml, /NaN/);
-  assert.match(seoHtml, /-93% vs DeepSeek API/);
+  // deepseek-v4.1-flash is not a member-covered model, so no legacy plan table renders.
+  assert.doesNotMatch(seoHtml, /Malibu Plans member rates|Tier [12]/);
 
   const teeHtml = renderModelPageHtml(shell, {
     id: 'deepseek-v4.1-flash-1214-uncensored-tee',

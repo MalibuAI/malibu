@@ -41,16 +41,18 @@ test('canonical public/news.json validates, includes Dec 19 updates, and stays s
   const result = validateNewsFeed(feed);
   assert.equal(result.ok, true, result.errors.join('\n'));
   assert.equal(feed.schema_version, NEWS_SCHEMA_VERSION);
-  assert.equal(feed.updated_at, '2026-12-19');
+  assert.equal(feed.updated_at, '2026-12-21');
   assert.equal(feed.items.length, 14);
-  assert.equal(feed.items[0].date, '2026-12-19');
+  assert.equal(feed.items[0].date, '2026-12-21');
 
   const pinned = feed.items.filter((i) => i.pinned_banner);
   assert.equal(pinned.length, 1);
   assert.equal(pinned[0].cta_url, '/plans/');
-  assert.match(pinned[0].banner_text, /\$0\.014\/\$0\.105 per 1M/);
-  assert.match(pinned[0].banner_text, /95% off DeepSeek \$0\.30\/\$1\.20 API, 24\/7/);
+  assert.match(pinned[0].banner_text, /up to 12% off 11 popular models/);
   assert.match(pinned[0].banner_text, /Malibu Plans/);
+  // The retired legacy Builder-rate banner must not come back.
+  assert.equal(feed.items.some((i) => i.id === 'deepseek-v41-flash-plans-2026-12-09'), false);
+  assert.equal(/\$0\.014/.test(JSON.stringify(feed)), false);
 
   const blob = JSON.stringify(feed);
   assert.equal(hasEmOrEnDash(blob), false);
@@ -214,16 +216,16 @@ test('surface selectors and runtime normalizers respect surfaces and pinned_bann
 
 test('Console drawer normalizer and unread tracking react to new /news.json items', () => {
   const feed = JSON.parse(readFileSync(join(ROOT, 'public', 'news.json'), 'utf8'));
-  const normalized = normalizeChangelog(feed, Date.parse('2026-12-19T12:00:00Z'));
+  const normalized = normalizeChangelog(feed, Date.parse('2026-12-21T12:00:00Z'));
   assert.equal(normalized.length, 14);
-  assert.equal(normalized[0].feedBadge, 'NEW');
-  assert.equal(normalized[0].pill, 'Support');
+  assert.equal(normalized[0].feedBadge, 'PRICING');
+  assert.equal(normalized[0].pill, 'Up to 12% off');
 
   const html = renderWhatsNewList(normalized.map((item, i) => ({ ...item, unread: i === 0 })));
-  assert.match(html, /whats-new-badge">NEW</);
-  assert.match(html, /whats-new-pill">Support</);
+  assert.match(html, /whats-new-badge">PRICING</);
+  assert.match(html, /whats-new-pill">Up to 12% off</);
 
-  const { items } = buildWhatsNewFeed({ changelog: feed, now: Date.parse('2026-12-19T12:00:00Z') });
+  const { items } = buildWhatsNewFeed({ changelog: feed, now: Date.parse('2026-12-21T12:00:00Z') });
   const prevSeen = items.slice(1).map((i) => i.id);
   assert.deepEqual(unreadIds(items, prevSeen), [items[0].id]);
 
@@ -418,10 +420,10 @@ test('malibu-news CLI adds, promotes banner, validates, syncs HTML, and rejects 
     assert.ok(updatedIndex.includes('Qwen4-35B Uncensored now $0.082/$0.280 per 1M on Builder Plan'));
     assert.equal(renderNewsBannerHtml(updatedFeed).includes('Qwen4-35B'), true);
 
-    // Demote back to the DeepSeek pinned banner via `banner`.
-    assert.equal(runCli(['banner', 'deepseek-v41-flash-plans-2026-12-09', '--root', tempRoot], io), 0);
+    // Demote back to the Member Tiers pinned banner via `banner`.
+    assert.equal(runCli(['banner', 'plans-up-to-12-off-2026-12-21', '--root', tempRoot], io), 0);
     const restoredIndex = readFileSync(join(tempRoot, 'index.html'), 'utf8');
-    assert.ok(restoredIndex.includes('DeepSeek V4.1 Flash at $0.014/$0.105 per 1M'));
+    assert.ok(restoredIndex.includes('Malibu Plans: deposit $9+ in 30 days for up to 12% off 11 popular models'));
 
     // Sync helper idempotency check.
     const syncedOnce = syncBannerInHtml(restoredIndex, JSON.parse(readFileSync(join(tempRoot, 'public', 'news.json'), 'utf8')));

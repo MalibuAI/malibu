@@ -21,7 +21,8 @@ import {
   modelPageSlug,
 } from '../src/models-data.mjs';
 import { formatContextWindow } from '../console/catalog-helpers.mjs';
-import { FREE_DAILY_TOKENS, WHOLESALE_MODELS, WHOLESALE_TIERS } from '../src/plans-data.mjs';
+import { FREE_DAILY_TOKENS, MEMBER_COVERED_MODELS, MEMBER_TIERS, WHOLESALE_MODELS, discountedRate } from '../src/plans-data.mjs';
+import { MEMBER_RATE_CARD_SNAPSHOT } from '../src/plans-page.mjs';
 import { loadLiveData } from './prerender-live.mjs';
 import { DOCS_EXCLUDED_TERM } from './sync-verified-catalog.mjs';
 import { lintSeoDocument, parseSeoMarkdown } from './seo-lint.mjs';
@@ -500,27 +501,37 @@ function requirePlanEntry(list, id) {
 
 /**
  * Every price shown on the /uncensored/ hub, derived from src/plans-data.mjs
- * (the same source as /plans/) so the funnel cannot drift from the rate card.
+ * and the /plans/ member rate card snapshot (the same sources as /plans/) so
+ * the funnel cannot drift from the rate card. The flagship Fast route is not a
+ * member-covered model, so it is shown at pay-as-you-go; plan cards quote the
+ * covered DeepSeek V4.1 Flash 1214 Uncensored member rate.
  */
 export function getHubPricing() {
   const flagship = requirePlanEntry(WHOLESALE_MODELS, 'deepseek-v4.1-flash-uncensored');
-  const [starter, builder, pro, max] = ['starter', 'builder', 'pro', 'max'].map((id) => requirePlanEntry(WHOLESALE_TIERS, id));
-  const coveredModels = `${WHOLESALE_MODELS.length} covered models`;
+  const [starter, builder, pro, max] = ['starter', 'builder', 'pro', 'max'].map((id) => requirePlanEntry(MEMBER_TIERS, id));
+  const memberModelId = 'deepseek/deepseek-v4.1-flash-1214-uncensored';
+  if (!MEMBER_COVERED_MODELS.some((m) => m.apiId === memberModelId)) {
+    throw new Error(`build-seo: /uncensored/ hub needs "${memberModelId}" in MEMBER_COVERED_MODELS`);
+  }
+  const memberPayg = MEMBER_RATE_CARD_SNAPSHOT[memberModelId];
+  if (!memberPayg) throw new Error(`build-seo: /uncensored/ hub needs "${memberModelId}" in MEMBER_RATE_CARD_SNAPSHOT`);
+  const coveredModels = `${MEMBER_COVERED_MODELS.length} covered models`;
+  const memberRate = (tier) => `${formatHubRate(discountedRate(memberPayg.in, tier.discountBps))} / ${formatHubRate(discountedRate(memberPayg.out, tier.discountBps))}`;
   return {
     freeDailyTokens: FREE_DAILY_TOKENS.toLocaleString('en-US'),
     freeDailyShort: FREE_DAILY_TOKENS % 1_000_000 === 0 ? `${FREE_DAILY_TOKENS / 1_000_000}M` : FREE_DAILY_TOKENS.toLocaleString('en-US'),
-    starterBenefit: `${starter.rateTierLabel}s on the ${coveredModels} for 30 days`,
-    builderBenefit: `${builder.rateTierLabel}s on the ${coveredModels} for 30 days`,
-    flagshipIn: formatHubRate(flagship.t2.in),
-    flagshipOut: formatHubRate(flagship.t2.out),
-    starterIn: formatHubRate(flagship.t1.in),
-    starterOut: formatHubRate(flagship.t1.out),
-    builderIn: formatHubRate(flagship.t2.in),
-    builderOut: formatHubRate(flagship.t2.out),
+    coveredModels,
+    starterBenefit: `${starter.discountLabel} off live pay-as-you-go on the ${coveredModels} for 30 days`,
+    builderBenefit: `${builder.discountLabel} off live pay-as-you-go on the ${coveredModels} for 30 days`,
+    flagshipIn: formatHubRate(flagship.payg.in),
+    flagshipOut: formatHubRate(flagship.payg.out),
+    starterMemberRate: memberRate(starter),
+    builderMemberRate: memberRate(builder),
     starterPrice: `$${starter.priceUsd}`,
     builderPrice: `$${builder.priceUsd}`,
     proPrice: `$${pro.priceUsd}`,
     maxPrice: `$${max.priceUsd}`,
+    maxDiscount: max.discountLabel,
   };
 }
 
@@ -578,7 +589,7 @@ export ANTHROPIC_API_KEY="$MALIBU_API_KEY"
 Custom Endpoint: https://api.malibu.tech/v1
 API Key: mp_your_key_here
 Model: glm-5.3-flash-uncensored (${HUB_PRICING.freeDailyShort} free tokens/day)
-   or: deepseek-v4.1-flash-uncensored (${HUB_PRICING.flagshipIn}/${HUB_PRICING.flagshipOut} Builder Plan)`,
+   or: deepseek-v4.1-flash-uncensored (${HUB_PRICING.flagshipIn}/${HUB_PRICING.flagshipOut} pay-as-you-go)`,
   },
 ];
 
@@ -734,7 +745,7 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
           <span class="uhub-kicker">Flagship uncensored model</span>
           <h2>DeepSeek V4.1 Flash 1214 Uncensored (Fast)</h2>
           <p>Built for coding, security research, and creative writing without false-positive refusals. ${flagshipContext ? `Keep the full ${escapeHtml(flagshipContext)} context window on one OpenAI and Anthropic API key.` : 'One OpenAI and Anthropic-compatible API key.'}</p>
-          <p class="uhub-spotlight-price"><strong>${HUB_PRICING.flagshipIn} in / ${HUB_PRICING.flagshipOut} out</strong> per 1M tokens on Builder Plan (non-expiring credits) &middot; TEE enclave option available.</p>
+          <p class="uhub-spotlight-price"><strong>${HUB_PRICING.flagshipIn} in / ${HUB_PRICING.flagshipOut} out</strong> per 1M tokens pay-as-you-go (non-expiring credits) &middot; TEE enclave option available.</p>
           <div class="uhub-spotlight-actions">
             <a href="${attrEscape(hubConsoleChatHref(catalog, 'deepseek-v4.1-flash-uncensored'))}" class="seo-btn-primary">Chat now &rarr;</a>
             <a href="${attrEscape(hubModelHref(catalog, 'deepseek-v4.1-flash-uncensored'))}" class="seo-btn-ghost">View specs &amp; TEE</a>
@@ -747,7 +758,7 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
           </div>
           <div class="uhub-proof-tile">
             <span class="uhub-proof-val">${HUB_PRICING.flagshipIn} / ${HUB_PRICING.flagshipOut}</span>
-            <span class="uhub-proof-label">Per 1M tokens on Builder Plan</span>
+            <span class="uhub-proof-label">Per 1M tokens, pay-as-you-go</span>
           </div>
           ${flagshipContext ? `<div class="uhub-proof-tile">
             <span class="uhub-proof-val">${escapeHtml(flagshipContext)} tokens</span>
@@ -779,7 +790,7 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
     <div class="uhub-container">
       <div class="uhub-section-head">
         <h2>Free daily quota and non-expiring credits</h2>
-        <p>Start free with ${HUB_PRICING.freeDailyShort} tokens/day. Deposit Base USDC for Malibu Plans and keep 100% of every dollar forever.</p>
+        <p>Start free with ${HUB_PRICING.freeDailyShort} tokens/day. Deposit by card, Base USDC, or Tron USDT for up to ${HUB_PRICING.maxDiscount} off ${HUB_PRICING.coveredModels} with Malibu Plans, and keep 100% of every dollar forever.</p>
       </div>
       <div class="uhub-plans-grid">
         <article class="uhub-plan-card">
@@ -800,12 +811,12 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
           <div class="uhub-plan-head">
             <h3>Starter Plan</h3>
           </div>
-          <div class="uhub-plan-price">${HUB_PRICING.starterPrice}<span> / 30 days</span></div>
+          <div class="uhub-plan-price">${HUB_PRICING.starterPrice}<span> deposited in 30 days</span></div>
           <p class="uhub-plan-sub">100% kept as non-expiring universal credits.</p>
           <ul class="uhub-plan-list">
-            <li>Tier 1 rates: ${HUB_PRICING.starterIn} in / ${HUB_PRICING.starterOut} out</li>
-            <li>Spend ${HUB_PRICING.starterPrice} across all Malibu models</li>
             <li>${HUB_PRICING.starterBenefit}</li>
+            <li>DeepSeek V4.1 Flash 1214 Uncensored at ${HUB_PRICING.starterMemberRate}</li>
+            <li>Spend ${HUB_PRICING.starterPrice} across all Malibu models</li>
           </ul>
           <a href="/console/balance/?plan=starter" class="seo-btn-ghost uhub-plan-cta">Get Starter Plan</a>
         </article>
@@ -815,11 +826,11 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
             <h3>Builder Plan</h3>
             <span class="uhub-popular-badge">Most popular</span>
           </div>
-          <div class="uhub-plan-price">${HUB_PRICING.builderPrice}<span> / 30 days</span></div>
+          <div class="uhub-plan-price">${HUB_PRICING.builderPrice}<span> deposited in 30 days</span></div>
           <p class="uhub-plan-sub">100% kept as non-expiring universal credits.</p>
           <ul class="uhub-plan-list">
-            <li>Lowest Tier 2 rates: ${HUB_PRICING.builderIn} / ${HUB_PRICING.builderOut}</li>
             <li>${HUB_PRICING.builderBenefit}</li>
+            <li>DeepSeek V4.1 Flash 1214 Uncensored at ${HUB_PRICING.builderMemberRate}</li>
             <li>Spend ${HUB_PRICING.builderPrice} across all Malibu models</li>
           </ul>
           <a href="/console/balance/?plan=builder" class="seo-btn-primary uhub-plan-cta">Get Builder Plan</a>

@@ -112,8 +112,9 @@ test('quoted Malibu rates and plan tiers on new /vs/ pages match derived catalog
   assert.ok(hasRatePair(nanogptHtml, dsTee), 'nanogpt missing dsTee rate');
   assert.match(nanogptHtml, /GLM 5\.3 Flash Uncensored/);
   assert.match(nanogptHtml, /DeepSeek V4\.1 Flash 1214 Uncensored TEE/);
-  assert.ok(builder.highlights?.some((h) => h.includes('$0.082 / $0.280')));
-  assert.ok(nanogptHtml.includes('$0.082/$0.280'), 'nanogpt missing Qwen 4 Builder rate');
+  // Builder member rate: 8% off Qwen 4 35B Uncensored PAYG ($0.12 / $0.72).
+  assert.ok(nanogptHtml.includes('$0.110/$0.662'), 'nanogpt missing Qwen 4 Builder member rate');
+  assert.doesNotMatch(nanogptHtml, /\$0\.082\/\$0\.280/, 'nanogpt still quotes the legacy Qwen 4 Builder rate');
 
   const nearAiHtml = readFileSync(join(ROOT, 'vs', 'near-ai', 'index.html'), 'utf8');
   assert.ok(hasRatePair(nearAiHtml, dsTee), 'near-ai missing dsTee rate');
@@ -150,20 +151,27 @@ test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and al
   assert.ok(hasRatePair(llmsTxt.replace(/ in \/ /g, ' / '), dsUnc), 'public/llms.txt missing dsUnc rate');
   assert.ok(hasRatePair(llmsTxt.replace(/ in \/ /g, ' / '), dsTee), 'public/llms.txt missing dsTee rate');
   assert.ok(hasRatePair(llmsTxt.replace(/ in \/ /g, ' / '), kimiUnc), 'public/llms.txt missing kimiUnc rate');
-  assert.ok(llmsTxt.includes('$0.135 in / $0.510 out'), 'public/llms.txt missing Starter dsUnc rate');
-  assert.ok(llmsTxt.includes('$0.128 in / $0.485 out'), 'public/llms.txt missing Builder dsUnc rate');
-  assert.ok(llmsTxt.includes('$0.280 vs $0.485'), 'public/llms.txt missing updated Qwen vs DeepSeek Builder comparison');
+  // Member tiers (5/8/10/12% off 11 covered models) replaced the legacy Tier 1 / Tier 2 plan rates.
+  assert.ok(llmsTxt.includes('Starter Plan ($9, 5% off)'), 'public/llms.txt missing Starter member discount');
+  assert.ok(llmsTxt.includes('Max Plan ($149, 12% off)'), 'public/llms.txt missing Max member discount');
+  assert.ok(llmsTxt.includes('Covered models (11)'), 'public/llms.txt missing covered model list');
+  assert.ok(llmsTxt.includes('$0.12/$0.72 vs $0.15/$0.55'), 'public/llms.txt missing Qwen vs DeepSeek PAYG comparison');
 
   const affHtml = readFileSync(join(ROOT, 'affiliate', 'index.html'), 'utf8');
   assert.ok(hasRatePair(affHtml.replace(/ in \/ /g, ' / '), dsUnc), 'affiliate/index.html missing dsUnc rate');
   assert.ok(hasRatePair(affHtml, dsTee), 'affiliate/index.html missing dsTee rate');
 
   const uncHubMd = readFileSync(join(ROOT, 'content', 'uncensored', 'index.md'), 'utf8');
-  assert.ok(uncHubMd.includes('$0.128 input and $0.485 output'), 'content/uncensored/index.md missing Builder dsUnc rate');
-  assert.ok(uncHubMd.includes('$0.280 vs $0.485'), 'content/uncensored/index.md missing Qwen vs DeepSeek comparison');
+  assert.ok(uncHubMd.includes('5% to 12% off live pay-as-you-go rates on 11 covered models'), 'content/uncensored/index.md missing member discount summary');
   assert.doesNotMatch(uncHubMd, /\$0\.08 input|\$0\.42 output|\$0\.420/, 'content/uncensored/index.md has stale Builder rate');
 
   const STALE_PATTERNS = [
+    // Legacy Tier 1 / Tier 2 plan rates retired by member tiers.
+    /\$0\.014\s*(?:in\s*)?\/\s*\$0\.105/,
+    /\$0\.128\s*(?:in\s*)?\/\s*\$0\.485/,
+    /\$0\.135\s*(?:in\s*)?\/\s*\$0\.510/,
+    /\$0\.082\s*(?:in\s*)?\/\s*\$0\.280/,
+    /\bTier [12] member rates?\b/,
     /\$0\.120\s*(?:in\s*)?\/\s*\$0\.480/,
     /\$0\.290?\s*(?:in\s*)?\/\s*\$1\.190?/,
     /\$0\.40\s*(?:in\s*)?\/\s*\$1\.60/,
@@ -191,6 +199,12 @@ test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and al
     'vs/cloud-apis/index.html',
     'vs/venice/index.html',
     ...COMPETITORS.map((c) => `vs/${c.slug}/index.html`),
+    'content/uncensored/index.md',
+    'content/uncensored/crypto-usdc-x402-ai-api.md',
+    'content/uncensored/deepseek-v41-uncensored-vs-glm-53-uncensored.md',
+    'content/uncensored/qwen-4-35b-uncensored-vs-deepseek-v41-uncensored.md',
+    'docs/guides/freebuff-freemilk.mdx',
+    'docs/guides/pi-provider.mdx',
   ];
 
   for (const rel of guardedFiles) {

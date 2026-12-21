@@ -16,7 +16,8 @@ import {
   hubModelHref,
   missingHubModelLinks,
 } from '../scripts/build-seo.mjs';
-import { FREE_DAILY_TOKENS, WHOLESALE_MODELS, WHOLESALE_TIERS } from '../src/plans-data.mjs';
+import { FREE_DAILY_TOKENS, MEMBER_COVERED_MODELS, MEMBER_TIERS, WHOLESALE_MODELS, discountedRate } from '../src/plans-data.mjs';
+import { MEMBER_RATE_CARD_SNAPSHOT } from '../src/plans-page.mjs';
 import { formatContextWindow } from '../console/catalog-helpers.mjs';
 import {
   classifyTryError,
@@ -515,20 +516,25 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
 
   // Hub prices come from src/plans-data.mjs (same source as /plans/), never hardcoded.
   const flagship = WHOLESALE_MODELS.find((m) => m.id === 'deepseek-v4.1-flash-uncensored');
-  const tier = (id) => WHOLESALE_TIERS.find((t) => t.id === id);
+  const tier = (id) => MEMBER_TIERS.find((t) => t.id === id);
   const pricing = getHubPricing();
-  assert.equal(Number(pricing.flagshipIn.slice(1)), flagship.t2.in);
-  assert.equal(Number(pricing.flagshipOut.slice(1)), flagship.t2.out);
-  assert.equal(Number(pricing.starterIn.slice(1)), flagship.t1.in);
-  assert.equal(Number(pricing.starterOut.slice(1)), flagship.t1.out);
+  // The Fast flagship is not member-covered, so the hub shows its pay-as-you-go rate.
+  assert.equal(Number(pricing.flagshipIn.slice(1)), flagship.payg.in);
+  assert.equal(Number(pricing.flagshipOut.slice(1)), flagship.payg.out);
+  // Plan cards quote the covered 1214 Uncensored model at the member discount.
+  const memberPayg = MEMBER_RATE_CARD_SNAPSHOT['deepseek/deepseek-v4.1-flash-1214-uncensored'];
+  const memberPair = (bps) => [memberPayg.in, memberPayg.out].map((r) => `$${discountedRate(r, bps).toFixed(3)}`).join(' / ');
+  assert.equal(pricing.starterMemberRate, memberPair(tier('starter').discountBps));
+  assert.equal(pricing.builderMemberRate, memberPair(tier('builder').discountBps));
   assert.equal(pricing.starterPrice, `$${tier('starter').priceUsd}`);
   assert.equal(pricing.builderPrice, `$${tier('builder').priceUsd}`);
   assert.equal(pricing.freeDailyTokens, FREE_DAILY_TOKENS.toLocaleString('en-US'));
   assert.ok(hubHtml.includes(`<strong>${pricing.flagshipIn} in / ${pricing.flagshipOut} out</strong>`));
   assert.ok(hubHtml.includes(`<div class="uhub-plan-price">${pricing.starterPrice}<span>`));
   assert.ok(hubHtml.includes(`<div class="uhub-plan-price">${pricing.builderPrice}<span>`));
-  assert.ok(hubHtml.includes(`Tier 1 rates: ${pricing.starterIn} in / ${pricing.starterOut} out`));
-  assert.ok(hubHtml.includes(`Lowest Tier 2 rates: ${pricing.builderIn} / ${pricing.builderOut}`));
+  assert.ok(hubHtml.includes(`DeepSeek V4.1 Flash 1214 Uncensored at ${pricing.starterMemberRate}`));
+  assert.ok(hubHtml.includes(`DeepSeek V4.1 Flash 1214 Uncensored at ${pricing.builderMemberRate}`));
+  assert.doesNotMatch(hubHtml, /Tier [12] rates|on Builder Plan/);
   assert.ok(hubHtml.includes(`Compare Pro (${pricing.proPrice}) and Max (${pricing.maxPrice}) Plans`));
 
   // Hero starter chips must sit inside [data-instant-try]: initUncensoredTry binds them from that root.
@@ -544,8 +550,8 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
   assert.doesNotMatch(hubHtml, /Hardware TEE routes|5-hour caps/);
   assert.ok(hubHtml.includes(`<li>${pricing.starterBenefit}</li>`));
   assert.ok(hubHtml.includes(`<li>${pricing.builderBenefit}</li>`));
-  assert.equal(pricing.starterBenefit, `${tier('starter').rateTierLabel}s on the ${WHOLESALE_MODELS.length} covered models for 30 days`);
-  assert.ok(hubSource.includes(`down to ${pricing.flagshipIn} input and ${pricing.flagshipOut} output per 1M on DeepSeek V4.1 Flash 1214 Uncensored (Fast)`));
+  assert.equal(pricing.starterBenefit, `${tier('starter').discountLabel} off live pay-as-you-go on the ${MEMBER_COVERED_MODELS.length} covered models for 30 days`);
+  assert.ok(hubSource.includes('5% to 12% off live pay-as-you-go rates on 11 covered models'));
 
   // Sub-guides preserve article layout
   const subHtml = renderSeoPageHtml({
