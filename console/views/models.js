@@ -428,12 +428,16 @@ export function mount(root, { navigate, esc, toast }) {
     if (loaded) draw();
   };
   const onKeydown = (e) => {
-    if (e.key === '/' && searchEl && document.activeElement !== searchEl) {
-      const tag = document.activeElement?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const active = document.activeElement;
+    if (e.key === '/' && searchEl && active !== searchEl) {
+      const tag = active?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || active?.isContentEditable) return;
+      if (document.querySelector('dialog[open], .modal-backdrop.open, [role="dialog"].open, [data-whats-new-root]:not([hidden])')) return;
+      if (active?.closest?.('[role="dialog"], dialog[open]')) return;
       e.preventDefault();
       searchEl.focus();
-    } else if (e.key === 'Escape' && document.activeElement === searchEl && searchQuery) {
+    } else if (e.key === 'Escape' && active === searchEl && searchQuery) {
       searchQuery = '';
       searchEl.value = '';
       syncControls();
