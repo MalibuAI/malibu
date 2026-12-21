@@ -49,4 +49,4 @@ Machine discovery endpoints are always public:
 
 ## Programmatic Setup in Existing Tools
 
-For balance-funded keys (`api.malibu.tech/v1`), connect with any standard client, and if you refer teams or open-source developers via [malibu.tech/affiliate/](/affiliate/), both parties benefit cleanly (referred accounts get +10% bonus credit up to $20 on their first deposit, and affiliates earn up to 20% commission paid out in Base USDC). Explore live rates on the [Uncensored AI Hub](/uncensored/) or pick your starting plan on [Member Tiers](/plans/).
+For balance-funded keys (`api.malibu.tech/v1`), connect with any standard client, and if you refer teams or open-source developers via [malibu.tech/affiliate/](/affiliate/), both parties benefit cleanly (referred accounts get +10% bonus credit up to $20 on their first deposit, and affiliates earn up to 20% commission paid out in Base USDC). Explore live rates on the [Uncensored AI Hub](/uncensored/) or compare [Member Tiers](/plans/).

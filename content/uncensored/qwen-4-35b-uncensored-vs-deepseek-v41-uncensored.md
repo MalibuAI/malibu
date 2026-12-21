@@ -17,7 +17,7 @@ related: [{"href":"/models/qwen-4-35b-uncensored/","title":"Qwen 4 35B Uncensore
 
 ## Verified Pricing Breakdown (Pay-As-You-Go vs. Member Tiers)
 
-Qwen 4 35B Uncensored is one of the 11 [Member Tiers](/plans/) covered models, so paid deposits over the last 30 days take a member discount off its live pay-as-you-go rate. DeepSeek V4.1 Flash Uncensored is not covered and always bills at pay-as-you-go.
+Qwen 4 35B Uncensored is one of the 11 models covered by [Member Tiers](/plans/), so paid deposits over the last 30 days take a member discount off its live pay-as-you-go rate. DeepSeek V4.1 Flash Uncensored is not covered and always bills at pay-as-you-go.
 
 | Deposited in last 30 days | Qwen 4 35B Uncensored (`qwen-4-35b-uncensored`) | DeepSeek V4.1 Flash Uncensored (`deepseek-v4.1-flash-uncensored`) |
 | --- | --- | --- |

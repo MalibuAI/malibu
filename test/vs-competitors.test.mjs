@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
@@ -155,7 +155,7 @@ test('quoted Malibu rates and plan tiers on new /vs/ pages match derived catalog
   assert.match(caiHtml, /DeepSeek V4\.1 Flash 1214 Uncensored TEE/);
 });
 
-test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and all /vs/ pages stay in sync with rate-card v312 and Malibu Plans', () => {
+test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and all /vs/ pages stay in sync with rate-card v312 and Member Tiers', () => {
   const snapshot = JSON.parse(readFileSync(join(ROOT, 'src', 'data', 'live-snapshot.json'), 'utf8'));
   const byId = new Map(buildPricingCatalog(snapshot).map((m) => [m.id, m]));
 
@@ -306,4 +306,20 @@ test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and al
 
   const nearAiHtml = readFileSync(join(ROOT, 'vs', 'near-ai', 'index.html'), 'utf8');
   assert.doesNotMatch(nearAiHtml, /Lower hardware TEE rate on Malibu|lower TEE rates/i, 'vs/near-ai must not claim lower TEE rate than NEAR AI');
+});
+
+test('/vs/ pages, uncensored content, and the hub template use Pricing and Member Tiers naming', () => {
+  const files = [
+    ...readdirSync(join(ROOT, 'vs'), { withFileTypes: true })
+      .filter((d) => d.isDirectory() && existsSync(join(ROOT, 'vs', d.name, 'index.html')))
+      .map((d) => join('vs', d.name, 'index.html')),
+    join('vs', 'index.html'),
+    ...readdirSync(join(ROOT, 'content', 'uncensored')).filter((f) => f.endsWith('.md')).map((f) => join('content', 'uncensored', f)),
+    join('scripts', 'build-seo.mjs'),
+  ];
+  const banned = /Malibu Plans|\b(?:Starter|Builder|Pro|Max) Plan\b|non-expiring (?:Member Tier|Starter|Builder|Pro|Max)\b|Plans never expire/;
+  for (const rel of files) {
+    const text = readFileSync(join(ROOT, rel), 'utf8');
+    assert.doesNotMatch(text, banned, `${rel} uses retired plan naming`);
+  }
 });
