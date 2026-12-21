@@ -564,13 +564,12 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         </div>
 
         <p class="hint" data-elig-desc style="margin:0 0 12px;">
-          Node and matured Affiliate USDC withdraw here; API key seller USDC withdraws in <button type="button" class="linkish" data-open-earn>Earn</button>.
+          Node and matured Affiliate USDC withdraw here.
         </p>
 
         <div class="withdraw-breakdown">
           <div class="wb-row"><span>Node earnings (ready)</span><strong data-node-ready>$0.00</strong></div>
           <div class="wb-row"><span>Affiliate USDC (cleared)</span><strong data-aff-ready>$0.00</strong></div>
-          <div class="wb-row"><span>API key seller USDC</span><button type="button" class="linkish" data-open-earn>Withdraw in Earn →</button></div>
           <div class="wb-row total"><span>Withdrawable</span><strong data-withdraw-max>$0.00</strong></div>
           <div class="wb-pending" data-withdraw-pending hidden></div>
         </div>
@@ -609,8 +608,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         <div class="spend-order-card">
           <div class="lbl">Which balance is spent first?</div>
           <p><strong>1. Credit / Allowance:</strong> +10% referral deposit bonuses, affiliate credit conversions, and daily quotas spend first and cannot be withdrawn.</p>
-          <p><strong>2. Deposited Base USDC:</strong> Covers overflow requests after credits are used. Earned Node &amp; Affiliate USDC can be withdrawn here via EIP-712; API key seller USDC withdraws from Earn.</p>
-          <p style="margin-bottom:0;display:flex;gap:14px;flex-wrap:wrap;"><button type="button" class="linkish" data-open-earn>Open Earn →</button><button type="button" class="linkish" data-open-affiliates>Open Referrals &amp; Affiliates →</button></p>
+          <p><strong>2. Deposited Base USDC:</strong> Covers overflow requests after credits are used. Earned Node &amp; Affiliate USDC can be withdrawn here via EIP-712.</p>
+          <p style="margin-bottom:0;display:flex;gap:14px;flex-wrap:wrap;"><button type="button" class="linkish" data-open-affiliates>Open Referrals &amp; Affiliates →</button></p>
+          <p class="hint" style="margin:8px 0 0;">Existing Earn sellers can pause offers or withdraw at <a href="/console/earn/">/console/earn/</a>.</p>
         </div>
 
         <div data-recent-withdrawals-wrap hidden style="margin-top:16px;">
@@ -1916,7 +1916,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     if (!payoutsEnabled) {
       desc.textContent = 'Base USDC withdrawal payouts are temporarily paused while automated settlement is offline. Your earned balance remains intact.';
     } else if (!eligible && affPending === 0) {
-      desc.innerHTML = 'Deposited inference USDC is non-withdrawable. Run an <a href="/host/">Apple Silicon or NVIDIA node</a> or <button type="button" class="linkish" data-open-affiliates>earn Affiliate USDC</button> to withdraw here, or <button type="button" class="linkish" data-open-earn>withdraw API key seller USDC in Earn</button>.';
+      desc.innerHTML = 'Deposited inference USDC is non-withdrawable. Run an <a href="/host/">Apple Silicon or NVIDIA node</a> or <button type="button" class="linkish" data-open-affiliates>earn Affiliate USDC</button> to withdraw here.';
     } else {
       desc.textContent = `Minimum withdrawal: ${formatUsd(sum.min_withdrawal_usdc || 10)} · Zero gas fees.`;
     }
@@ -2697,10 +2697,6 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     }
     if (e.target.closest('[data-open-affiliates]')) {
       navigate?.('affiliates');
-      return;
-    }
-    if (e.target.closest('[data-open-earn]')) {
-      navigate?.('earn');
       return;
     }
     if (e.target.closest('[data-copy-deposit]')) {

@@ -244,12 +244,6 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
             <div class="hint">Deposits stay spendable forever as credits. Or pick the flat-rate <a href="/unlimited/">Unlimited Plan</a>.</div>
             <button type="button" class="linkish" data-go="balance">See Plans &amp; rates →</button>
           </div>
-          <div class="what-you-get-card">
-            <div class="lbl">API Key Sellers Market</div>
-            <div class="val">Earn USDC</div>
-            <div class="hint">List spare lab keys or surplus cloud quota, set 50% to 95% rates, earn Base USDC.</div>
-            <button type="button" class="linkish" data-go="earn">Open Seller Earn →</button>
-          </div>
         </div>
         <div class="panel">
           <h2>Payment methods</h2>
@@ -343,7 +337,6 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
           <button type="button" class="quick-pill" data-go="models"><strong>Models</strong><span>Up to 86% off official</span></button>
           <button type="button" class="quick-pill" data-go="balance"><strong>Malibu Plans</strong><span>$9-$149 · 100% credits kept</span></button>
           <button type="button" class="quick-pill" data-go="keys"><strong>API Keys</strong><span>OpenAI &amp; Anthropic URL</span></button>
-          <button type="button" class="quick-pill" data-go="earn"><strong>Sell API Keys</strong><span>Earn Base USDC</span></button>
         </div>
         <div class="home-hero-grid">
           <div class="console-card">

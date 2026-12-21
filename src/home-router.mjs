@@ -591,8 +591,7 @@ function initPlayground() {
 // ---------------------------------------------------------------------------
 
 const TOPO_COPY = {
-  all: 'Multi-pool dispatch active: API calls route across competitive API key sellers, uncensored open-weight clusters, and hardware-attested NVIDIA TEE + Intel TDX enclaves.',
-  market: 'API Key Market route: Requests match verified seller API keys in Console Earn with automatic failover on rate limits.',
+  all: 'Multi-pool dispatch active: API calls route across routed frontier providers, uncensored open-weight clusters, and hardware-attested NVIDIA TEE + Intel TDX enclaves.',
   tee: 'TEE-attested route: Requests enter NVIDIA Confidential Computing GPU memory paired with Intel TDX CPU enclaves, isolating prompt execution from host operators.',
   uncensored: 'Uncensored & Discounted route: Requests target abliterated open weights or routed frontier models with live reference-price comparisons and Ed25519 receipts.',
 };

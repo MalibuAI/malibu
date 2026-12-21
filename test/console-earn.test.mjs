@@ -295,7 +295,7 @@ test('/console/earn/ deep-links to the earn view and is built', async () => {
   const config = await read('vite.config.js');
   assert.ok(config.includes("'console/earn/index.html'"));
   const sidebar = await read('console/index.html');
-  assert.match(sidebar, /data-workspace="earn"/);
+  assert.doesNotMatch(sidebar, /data-workspace="earn"/);
 });
 
 // ---- Rate card: exact USD payouts per 1M tokens --------------------------
