@@ -35,14 +35,13 @@ test('snapshot rate card keys the TEE row by the bare id the live rate card uses
   assert.ok(!text.includes('deepseek-v4.1-flash-uncensored-tee'));
 });
 
-test('no public surface retains the retired (Fast) label for deepseek-v4.1-flash-uncensored', async () => {
-  const { existsSync, readdirSync, readFileSync, statSync } = await import('node:fs');
+test('no file in the repository retains the retired (Fast) label for deepseek-v4.1-flash-uncensored', async () => {
+  const { readdirSync, readFileSync, statSync } = await import('node:fs');
   const { join, extname } = await import('node:path');
   const { fileURLToPath } = await import('node:url');
 
   const root = fileURLToPath(new URL('..', import.meta.url));
-  const scanDirs = ['src', 'content', 'docs', 'blog/posts', 'vs', 'affiliate', 'console', 'public'];
-  const scanFiles = ['index.html', 'models/index.html', 'SETUP.md'];
+  const selfPath = fileURLToPath(import.meta.url);
   const textExts = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.md', '.mdx', '.html', '.txt', '.xml', '.json', '.css']);
   const skipDirs = new Set(['node_modules', '.git', 'dist']);
   const stale = [
@@ -51,30 +50,23 @@ test('no public surface retains the retired (Fast) label for deepseek-v4.1-flash
   ];
 
   const hits = [];
-  const checkFile = (absPath) => {
-    if (!textExts.has(extname(absPath).toLowerCase())) return;
-    const body = readFileSync(absPath, 'utf8');
-    for (const s of stale) {
-      if (body.includes(s)) hits.push(`${absPath}: ${s}`);
-    }
-  };
+  // Walks 100% of tracked text surfaces (including docs/operations/model-catalog.mdx, host/, j/, models/, blog/).
   const walk = (absDir) => {
     for (const entry of readdirSync(absDir)) {
       if (skipDirs.has(entry)) continue;
       const full = join(absDir, entry);
+      if (full === selfPath) continue;
       const st = statSync(full);
       if (st.isDirectory()) walk(full);
-      else if (st.isFile()) checkFile(full);
+      else if (st.isFile() && textExts.has(extname(full).toLowerCase())) {
+        const body = readFileSync(full, 'utf8');
+        for (const s of stale) {
+          if (body.includes(s)) hits.push(`${full}: ${s}`);
+        }
+      }
     }
   };
 
-  for (const d of scanDirs) {
-    const abs = join(root, d);
-    if (existsSync(abs)) walk(abs);
-  }
-  for (const f of scanFiles) {
-    const abs = join(root, f);
-    if (existsSync(abs)) checkFile(abs);
-  }
+  walk(root);
   assert.deepEqual(hits, []);
 });
