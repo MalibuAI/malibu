@@ -1636,9 +1636,9 @@ function renderPricingRow(item, opts = {}) {
     + monogramHtml
     + `<div class="pricing-model-stack">`
     + `<div class="pricing-model-top">`
-    + `<a class="pricing-row-link" href="${escapeHtml(pageHref)}">${escapeHtml(item.name)}</a>`
-    // One "*" by the name marks every price in the row (input, output, cached).
-    + memberPriceMarkHtml(item.price)
+    // One "*" by the name marks every price in the row (input, output, cached);
+    // the wrapper keeps it on the name's last line.
+    + `<span class="pricing-model-name"><a class="pricing-row-link" href="${escapeHtml(pageHref)}">${escapeHtml(item.name)}</a>${memberPriceMarkHtml(item.price)}</span>`
     + `${liveDot}${shield}`
     + `</div>`
     + `<button type="button" class="pricing-id-copy" data-copy-id="${escapeHtml(item.id)}" aria-label="Copy model ID ${escapeHtml(item.id)}" title="Click to copy model ID">`

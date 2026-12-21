@@ -530,7 +530,7 @@ function renderDetail(root, item, allItems) {
                   <div class="pricing-model-cell-flex">
                     <span class="pricing-monogram" data-family="${escapeHtml(rBadge.family)}" aria-hidden="true">${escapeHtml(rBadge.letter)}</span>
                     <div class="pricing-model-stack">
-                      <a class="pricing-row-link" href="${escapeHtml(rHref)}">${escapeHtml(r.name)}</a>${memberPriceMarkHtml(r.price)}
+                      <span class="pricing-model-name"><a class="pricing-row-link" href="${escapeHtml(rHref)}">${escapeHtml(r.name)}</a>${memberPriceMarkHtml(r.price)}</span>
                       <code class="pricing-id-code" style="font-size:11.5px;color:rgba(250,251,255,0.52);">${escapeHtml(r.id)}</code>
                     </div>
                   </div>

@@ -385,7 +385,7 @@ test('homepage rows for live member models carry the mark by the model name, and
   const member = rows.filter((r) => r.includes('data-member-price="true"'));
   assert.equal(member.length, 1);
   // The mark sits right after the model name, so it covers input, output and cached.
-  assert.match(member[0], /<\/a><span class="pricing-member-mark" title="Top member tier prices, 12% off\. Pay-as-you-go: \$0\.099 in · \$0\.395 out \/ 1M\."/);
+  assert.match(member[0], /<span class="pricing-model-name"><a [^>]+>[^<]+<\/a><span class="pricing-member-mark" title="Top member tier prices, 12% off\. Pay-as-you-go: \$0\.099 in · \$0\.395 out \/ 1M\."/);
   for (const r of rows.filter((x) => !x.includes('data-member-price="true"'))) assert.doesNotMatch(r, /pricing-member-mark/);
 
   const html = '<tbody data-live-home-models><!--live:home-models--><!--/live:home-models--></tbody><p class="pricing-member-note" data-member-price-note><!--live:member-price-note--><!--/live:member-price-note--></p>';
@@ -401,7 +401,7 @@ test('model pages mark all three price stats for a member model', () => {
     assert.match(text, /officialPrompt : null\)\}\$\{memberPriceMarkHtml\(item\.price\)\}/);
     assert.match(text, /'pricing-price-out'\)\}\$\{memberPriceMarkHtml\(item\.price\)\}/);
     assert.match(text, /originalCached : null\)\}\$\{item\.price\?\.cached \? memberPriceMarkHtml\(item\.price\) : ''\}/);
-    assert.match(text, /\$\{escapeHtml\(r\.name\)\}<\/a>\$\{memberPriceMarkHtml\(r\.price\)\}/);
+    assert.match(text, /<span class="pricing-model-name"><a class="pricing-row-link" href="\$\{escapeHtml\(rHref\)\}">\$\{escapeHtml\(r\.name\)\}<\/a>\$\{memberPriceMarkHtml\(r\.price\)\}<\/span>/);
   }
 });
 

@@ -5362,8 +5362,14 @@ body.has-news-banner .legal-hero {
   white-space: nowrap;
 }
 
-/* Top member tier price: a quiet "*" after the price, explained by one muted
-   line under the list (src/member-display-prices.mjs). */
+/* Top member tier price: a quiet "*" after the model name in tables (after
+   the price on model page stats), explained by one muted line under the list
+   (src/member-display-prices.mjs). The name wrapper keeps the "*" inline, as a
+   superscript glued to the name's last word, inside flex rows and columns. */
+.pricing-model-name {
+  min-width: 0;
+}
+
 .pricing-member-mark {
   margin-left: 2px;
   font-size: 11px;

@@ -471,7 +471,7 @@ function initPlayground() {
         const discText = cmp.discountPct > 0 ? ` · ${cmp.discountPct}% off ${cmp.benchmarkLabel}` : '';
         // "*": top member tier price, explained by the note under the
         // homepage model table (src/member-display-prices.mjs).
-        const memberMark = item.price.memberDiscountBps ? ' *' : '';
+        const memberMark = item.price.memberDiscountBps && item.status !== 'off' ? ' *' : '';
         rateLabelEl.textContent = `${item.price.prompt} in · ${item.price.completion} out / 1M${memberMark}${discText}`;
       } else {
         rateLabelEl.textContent = 'Discounted USD per 1M · 1M/day free tier';
