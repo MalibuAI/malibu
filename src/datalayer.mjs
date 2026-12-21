@@ -218,9 +218,21 @@ export function clearPendingPurchase({
   }
 }
 
+const PENDING_PURCHASE_TTL_MS = 24 * 60 * 60 * 1000;
+
+function isSafeTransactionId(id) {
+  const s = String(id || '').trim();
+  if (!s) return false;
+  // Reject EVM addresses/tx hashes (0x + 40..64 hex) and 64-hex Tron tx hashes.
+  if (/^0x[0-9a-fA-F]{40,64}$/.test(s)) return false;
+  if (/^[0-9a-fA-F]{64}$/.test(s)) return false;
+  return true;
+}
+
 export function consumePendingPurchaseAndTrack({
   storage = typeof localStorage !== 'undefined' ? localStorage : null,
   win = typeof window !== 'undefined' ? window : null,
+  nowMs = Date.now(),
 } = {}) {
   let pending = null;
   try {
@@ -229,12 +241,25 @@ export function consumePendingPurchaseAndTrack({
   } catch {
     pending = null;
   }
-  clearPendingPurchase({ storage });
-  if (!pending || typeof pending !== 'object' || !pending.transaction_id) return false;
-  if (hasTrackedPurchase(pending.transaction_id, storage)) return false;
+  if (!pending || typeof pending !== 'object' || !pending.transaction_id) {
+    clearPendingPurchase({ storage });
+    return false;
+  }
+  const savedAtMs = pending.saved_at ? Date.parse(pending.saved_at) : NaN;
+  if (Number.isFinite(savedAtMs) && nowMs - savedAtMs > PENDING_PURCHASE_TTL_MS) {
+    clearPendingPurchase({ storage });
+    return false;
+  }
+  if (!isSafeTransactionId(pending.transaction_id)) {
+    clearPendingPurchase({ storage });
+    return false;
+  }
+  if (hasTrackedPurchase(pending.transaction_id, storage)) {
+    clearPendingPurchase({ storage });
+    return false;
+  }
 
-  recordPurchaseId(pending.transaction_id, storage);
-  return track('purchase', {
+  const ok = track('purchase', {
     payment_type: pending.payment_type,
     ecommerce: omitEmpty({
       transaction_id: pending.transaction_id,
@@ -244,6 +269,11 @@ export function consumePendingPurchaseAndTrack({
       items: pending.items,
     }),
   }, { win });
+  if (ok) {
+    recordPurchaseId(pending.transaction_id, storage);
+    clearPendingPurchase({ storage });
+  }
+  return ok;
 }
 
 /**
@@ -262,15 +292,14 @@ export function trackDirectPurchase({
   win = typeof window !== 'undefined' ? window : null,
 } = {}) {
   const txId = String(transactionId || '').trim();
-  if (!txId) return false;
+  if (!isSafeTransactionId(txId)) return false;
   if (hasTrackedPurchase(txId, storage)) return false;
 
   const resolvedItems = Array.isArray(items) && items.length
     ? items
     : [buildCatalogItem('balance_topup', { price: value })];
 
-  recordPurchaseId(txId, storage);
-  return track('purchase', {
+  const ok = track('purchase', {
     payment_type: paymentType,
     ecommerce: omitEmpty({
       transaction_id: txId,
@@ -280,6 +309,10 @@ export function trackDirectPurchase({
       items: resolvedItems,
     }),
   }, { win });
+  if (ok) {
+    recordPurchaseId(txId, storage);
+  }
+  return ok;
 }
 
 export function trackPlanActivated({

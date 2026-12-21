@@ -2978,7 +2978,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           ? ` (+${formatUsd(res.referral_bonus_usdc)} first-deposit referral bonus)`
           : '';
         sayDeposit(`Credited ${formatUsd(res.credited_usdc)} Base USDC${bonusNote}.`);
-        const basePurchaseId = (!useDedicated && activeAddressIntent?.id) || res.intent_id || res.deposit_id || res.id || '';
+        const basePurchaseId = (!useDedicated && activeAddressIntent?.id) || res.intent_id || '';
         if (basePurchaseId) {
           trackDirectPurchase({
             transactionId: basePurchaseId,
@@ -3018,7 +3018,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           ? ` (+${formatUsd(res.referral_bonus_usdc)} first-deposit referral bonus)`
           : '';
         sayTron(`Credited ${formatUsd(credited)} USDT${bonusNote}.`);
-        const tronPurchaseId = tronIntent?.id || res.intent_id || res.deposit_id || res.id || '';
+        const tronPurchaseId = tronIntent?.id || res.intent_id || '';
         if (tronPurchaseId) {
           trackDirectPurchase({
             transactionId: tronPurchaseId,

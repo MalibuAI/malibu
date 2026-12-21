@@ -1348,7 +1348,7 @@
       onSaveKey: (k) => saveKey(k),
       onStatus: (msg, isErr) => setWalletStatus(msg, isErr),
       onSignedIn: (res) => {
-        trackAuthComplete({ method: 'wallet', isNewAccount: false });
+        trackAuthComplete({ method: 'wallet', isNewAccount: Boolean(res?.is_new_account) });
         refreshAuthBadge();
         syncAuthModal();
         renderSavedKey();
@@ -2492,7 +2492,13 @@
     refreshAuthBadge();
     closeSettings();
     const signedInProvider = takeSignInProvider() === 'google' ? 'Google' : 'GitHub';
-    trackAuthComplete({ method: signedInProvider.toLowerCase(), isNewAccount: false });
+    let isNewAccount = false;
+    try {
+      const flag = sessionStorage.getItem('malibu_auth_is_new_account');
+      sessionStorage.removeItem('malibu_auth_is_new_account');
+      isNewAccount = flag === '1';
+    } catch {}
+    trackAuthComplete({ method: signedInProvider.toLowerCase(), isNewAccount });
     toast(`Signed in with ${signedInProvider}. Full quota unlocked.`);
     refreshStatus();
     refreshUsage();

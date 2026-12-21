@@ -104,7 +104,9 @@ test('injectGtmSnippets injects Consent Mode v2 default before gtm.js, reads stc
   assert.ok(EEA_UK_CH_REGIONS.includes('GB'));
   assert.ok(EEA_UK_CH_REGIONS.includes('CH'));
   assert.ok(GTM_HEAD_SNIPPET.includes("localStorage.getItem('stcm.consent.analytics')"));
-  assert.ok(GTM_HEAD_SNIPPET.includes("localStorage.getItem('stcm.consent.marketing')"));
+  assert.equal(GTM_HEAD_SNIPPET.includes("localStorage.getItem('stcm.consent.marketing')"), true);
+  assert.ok(GTM_HEAD_SNIPPET.includes('navigator.globalPrivacyControl===true'));
+  assert.ok(GTM_HEAD_SNIPPET.includes("navigator.doNotTrack==='1'"));
   assert.equal(GTM_HEAD_SNIPPET.includes('setItem'), false, 'must never write stcm consent keys');
   assert.ok(GTM_HEAD_SNIPPET.indexOf("gtag('consent','default'") < GTM_HEAD_SNIPPET.indexOf('gtm.js'));
 
@@ -261,7 +263,7 @@ test('dataLayer helpers emit spec events, reset ecommerce, dedupe purchases, blo
   assert.equal(savedPending.saved_at, '2023-11-14T22:13:20.000Z');
   assert.equal(savedPending.payment_type, 'card');
   assert.equal(savedPending.coupon, 'WELCOME');
-  assert.equal(consumePendingPurchaseAndTrack({ storage, win }), true);
+  assert.equal(consumePendingPurchaseAndTrack({ storage, win, nowMs: 1_700_000_060_000 }), true);
   assert.equal(storage.getItem(DL_PENDING_PURCHASE_KEY), null);
   assert.deepEqual(win.dataLayer[6], { ecommerce: null });
   assert.deepEqual(win.dataLayer[7], {
@@ -328,4 +330,35 @@ test('dataLayer helpers emit spec events, reset ecommerce, dedupe purchases, blo
   });
   assert.equal('plan_price' in win.dataLayer[win.dataLayer.length - 1], false);
   assert.equal('currency' in win.dataLayer[win.dataLayer.length - 1], false);
+});
+
+test('purchase tracking preserves pending/dedupe state on failed push, enforces 24h TTL, and rejects tx hashes', () => {
+  const storage = memoryStorage();
+  const win = { dataLayer: [] };
+  const t0 = 1_700_000_000_000;
+
+  // Failed track (no window) leaves pending purchase intact and un-deduped.
+  savePendingPurchase({ transactionId: 'cs_retry_1', itemId: 'balance_topup', value: 10 }, { storage, nowMs: t0 });
+  assert.equal(consumePendingPurchaseAndTrack({ storage, win: null, nowMs: t0 + 1000 }), false);
+  assert.ok(storage.getItem(DL_PENDING_PURCHASE_KEY), 'pending purchase must stay until track succeeds');
+  assert.equal(storage.getItem(DL_PURCHASES_KEY), null, 'dedupe set must not record failed push');
+
+  // Subsequent successful call pushes, clears pending, and records dedupe ID.
+  assert.equal(consumePendingPurchaseAndTrack({ storage, win, nowMs: t0 + 2000 }), true);
+  assert.equal(storage.getItem(DL_PENDING_PURCHASE_KEY), null);
+  assert.deepEqual(JSON.parse(storage.getItem(DL_PURCHASES_KEY)), ['cs_retry_1']);
+
+  // Expired pending purchase (>24h) is cleared without emitting purchase.
+  savePendingPurchase({ transactionId: 'cs_stale_1', itemId: 'balance_topup', value: 10 }, { storage, nowMs: t0 });
+  const lenBefore = win.dataLayer.length;
+  assert.equal(consumePendingPurchaseAndTrack({ storage, win, nowMs: t0 + 25 * 60 * 60 * 1000 }), false);
+  assert.equal(storage.getItem(DL_PENDING_PURCHASE_KEY), null);
+  assert.equal(win.dataLayer.length, lenBefore);
+
+  // Direct purchase rejects EVM 0x hashes/addresses and 64-hex Tron tx hashes.
+  assert.equal(trackDirectPurchase({ transactionId: '0x' + 'a'.repeat(64), value: 10, paymentType: 'base_usdc' }, { storage, win }), false);
+  assert.equal(trackDirectPurchase({ transactionId: '0x' + 'b'.repeat(40), value: 10, paymentType: 'base_usdc' }, { storage, win }), false);
+  assert.equal(trackDirectPurchase({ transactionId: 'c'.repeat(64), value: 10, paymentType: 'tron_usdt' }, { storage, win }), false);
+  assert.equal(trackDirectPurchase({ transactionId: 'intent_safe_1', value: 10, paymentType: 'base_usdc' }, { storage, win: null }), false);
+  assert.equal(trackDirectPurchase({ transactionId: 'intent_safe_1', value: 10, paymentType: 'base_usdc' }, { storage, win }), true);
 });

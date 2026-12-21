@@ -1679,7 +1679,7 @@ export function mount(root, { toast }) {
     state.step = 2;
     if (payoutBound) applyBoundPayoutAddress(wallet);
     trackEvent('earn_signin_wallet');
-    trackAuthComplete({ method: 'wallet', isNewAccount: false });
+    trackAuthComplete({ method: 'wallet', isNewAccount: Boolean(res?.is_new_account) });
     toast?.(payoutBound ? 'Signed in. Payouts go to this wallet.' : 'Signed in with your wallet.');
     render();
     root.querySelector('.earn-card')?.focus();
