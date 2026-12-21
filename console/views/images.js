@@ -43,7 +43,6 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
   // Model selected before Edit switched to an edit-capable one; Generate
   // restores it. Cleared when the user picks a model by hand.
   let modelBeforeEdit = '';
-  let balanceUsd = null;
   let modelsLoaded = false;
   let modelsError = '';
   let running = false;
@@ -449,7 +448,6 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
     const goBtn = $('[data-go-balance]');
     const noteEl = $('[data-bonus-clarity-note]');
     if (authMode() !== 'key') {
-      balanceUsd = null;
       balanceLabelEl.textContent = authMode() === 'demo' ? 'Demo · Billing' : 'Sign in / Billing';
       if (goBtn) goBtn.removeAttribute('title');
       if (noteEl) noteEl.hidden = true;
@@ -460,7 +458,6 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
       if (disposed) return;
       const split = parseBalanceSplit(b);
       if (split.known) {
-        balanceUsd = split.paidUsd + split.bonusUsd;
         balanceLabelEl.textContent = formatStudioBalanceLabel(b);
         if (goBtn) {
           if (split.bonusUsd > 0) goBtn.setAttribute('title', STUDIO_BONUS_CLARITY_NOTE);

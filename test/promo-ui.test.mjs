@@ -25,6 +25,7 @@ import {
   parseUnlimitedFunnelParams,
   renderUnlimitedOfferHtml,
 } from '../console/views/unlimited-subscription.mjs';
+import { resolveCheckoutHref } from '../src/unlimited-config.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -225,6 +226,16 @@ test('parseBalanceSplit and formatStudioBalanceLabel separate paid and bonus bal
   assert.equal(formatStudioBalanceLabel({ available: '15.000000', usdc_available: '10.000000', credit_balance: '5.000000' }), 'Paid $10.00 · Bonus $5.00');
   assert.equal(formatStudioBalanceLabel({ balance_usd: 7 }), 'Balance $7.00');
   assert.equal(STUDIO_BONUS_CLARITY_NOTE.includes('—'), false);
+});
+
+test('resolveCheckoutHref emits, overrides, and clears promo cleanly with stripped search', () => {
+  const withPromo = resolveCheckoutHref('monthly', { search: '?ref=PARTNER1', promo: 'SAVE20' });
+  assert.match(withPromo, /ref=partner1/);
+  assert.match(withPromo, /promo=save20/);
+
+  const cleared = resolveCheckoutHref('monthly', { search: '?ref=PARTNER1' });
+  assert.match(cleared, /ref=partner1/);
+  assert.doesNotMatch(cleared, /promo=/);
 });
 
 test('source wiring covers /unlimited/, Console balance, Studio, and API helpers', () => {
