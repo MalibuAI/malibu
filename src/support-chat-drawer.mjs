@@ -214,7 +214,11 @@ export function createSupportChatDrawer(options = {}) {
       });
     } else {
       renderBanner({
-        text: 'Ask anything about Malibu. No login required.',
+        text: 'Malibu Support (billing, API, account help). Looking for AI Chat?',
+        actionLabel: 'Open AI Chat',
+        onAction: () => {
+          win.location.href = '/console';
+        },
       });
     }
   }
@@ -258,7 +262,7 @@ export function createSupportChatDrawer(options = {}) {
           doc,
           'p',
           '',
-          'Questions about models, pricing, or an API error? Our support agent replies first and brings in a human when needed.',
+          'Need help with plans, billing, or an API error? This is Malibu Support, not the AI chat playground. Our support agent replies first and brings in a human when needed.',
         ),
       );
       const chips = el(doc, 'div', 'support-drawer-chips');
@@ -638,7 +642,7 @@ export function createSupportChatDrawer(options = {}) {
     inputEl = doc.createElement('textarea');
     inputEl.className = 'support-drawer-input';
     inputEl.rows = 1;
-    inputEl.placeholder = 'Ask a question...';
+    inputEl.placeholder = 'Describe your billing, API, or account question...';
     inputEl.setAttribute('aria-label', 'Message Malibu Support');
     inputEl.addEventListener('input', () => {
       syncDefaultBanner();
