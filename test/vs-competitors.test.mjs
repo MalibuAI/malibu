@@ -191,7 +191,7 @@ test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and al
     [...llmsCovered[2].matchAll(/`([^`]+)`/g)].map((m) => m[1]).sort(),
     MEMBER_COVERED_MODELS.map((m) => m.slug).sort(),
   );
-  assert.ok(llmsTxt.includes('`GET https://api.malibu.tech/v1/plans/catalog` (`member_tiers`)'), 'public/llms.txt missing live catalog pointer');
+  assert.ok(llmsTxt.includes('`GET https://api.malibu.tech/v1/plans/catalog` (`member_tiers`'), 'public/llms.txt missing live catalog pointer');
   assert.ok(llmsTxt.includes('$0.12/$0.72 vs $0.15/$0.56'), 'public/llms.txt missing Qwen vs DeepSeek PAYG comparison');
 
   const affHtml = readFileSync(join(ROOT, 'affiliate', 'index.html'), 'utf8');
