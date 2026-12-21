@@ -2698,10 +2698,6 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       navigate?.('affiliates');
       return;
     }
-    if (e.target.closest('[data-open-earn]')) {
-      navigate?.('earn');
-      return;
-    }
     if (e.target.closest('[data-copy-deposit]')) {
       copyText(el('deposit-address').textContent.trim(), el('copy-deposit'));
       return;
