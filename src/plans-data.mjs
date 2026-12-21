@@ -424,85 +424,74 @@ export const MEMBER_TIERS = Object.freeze([
 ]);
 
 // Canonical 11 covered models (Claude models and -tee routes stay on PAYG).
-// The payg fields are Dec 2026 published rate-card snapshots used by the /plans/
-// savings estimator; live billing discounts apply directly to live PAYG rates.
+// Live PAYG rates are owned by the server rate card; member discounts apply
+// directly to those live rates without duplicating dollar prices in Console.
 export const MEMBER_COVERED_MODELS = Object.freeze([
   Object.freeze({
     apiId: 'deepseek/deepseek-v4.1-flash-1214',
     slug: 'deepseek-v4.1-flash-1214',
     name: 'DeepSeek V4.1 Flash 1214',
     category: 'Coding',
-    payg: Object.freeze({ in: 0.099, out: 0.395, cached: 0.002 }),
   }),
   Object.freeze({
     apiId: 'deepseek/deepseek-v4.1-flash-1214-uncensored',
     slug: 'deepseek-v4.1-flash-1214-uncensored',
     name: 'DeepSeek V4.1 Flash 1214 Uncensored',
     category: 'Uncensored',
-    payg: Object.freeze({ in: 0.140, out: 0.480, cached: 0.024 }),
   }),
   Object.freeze({
     apiId: 'z-ai/glm-5.3',
     slug: 'glm-5.3',
     name: 'GLM 5.3',
     category: 'General',
-    payg: Object.freeze({ in: 0.550, out: 2.150, cached: 0.090 }),
   }),
   Object.freeze({
     apiId: 'zai-org/glm-5.3-uncensored',
     slug: 'glm-5.3-uncensored',
     name: 'GLM 5.3 Uncensored',
     category: 'Uncensored',
-    payg: Object.freeze({ in: 1.290, out: 2.690, cached: 0.200 }),
   }),
   Object.freeze({
     apiId: 'qwen-4-35b-a3b-uncensored',
     slug: 'qwen-4-35b-uncensored',
     name: 'Qwen 4 35B Uncensored',
     category: 'Uncensored',
-    payg: Object.freeze({ in: 0.120, out: 0.720, cached: 0.030 }),
   }),
   Object.freeze({
     apiId: 'deepseek/deepseek-v4-pro-0813',
     slug: 'deepseek-v4-pro-0813',
     name: 'DeepSeek V4 Pro 0813',
     category: 'Reasoning',
-    payg: Object.freeze({ in: 1.200, out: 2.450, cached: 0.120 }),
   }),
   Object.freeze({
     apiId: 'gpt-6-astra',
     slug: 'gpt-6-astra',
     name: 'GPT-6 Astra',
     category: 'Frontier',
-    payg: Object.freeze({ in: 4.190, out: 20.950, cached: 0.420 }),
   }),
   Object.freeze({
     apiId: 'gpt-6.2-astra',
     slug: 'gpt-6.2-astra',
     name: 'GPT-6.2 Astra',
     category: 'Frontier',
-    payg: Object.freeze({ in: 3.890, out: 19.490, cached: 0.290 }),
   }),
   Object.freeze({
     apiId: 'gpt-6.1-sol',
     slug: 'gpt-6.1-sol',
     name: 'GPT-6.1 Sol',
     category: 'Frontier',
-    payg: Object.freeze({ in: 1.090, out: 3.790, cached: 0.100 }),
   }),
   Object.freeze({
     apiId: 'gpt-6.2-sol',
     slug: 'gpt-6.2-sol',
     name: 'GPT-6.2 Sol',
     category: 'Frontier',
-    payg: Object.freeze({ in: 1.150, out: 2.690, cached: 0.100 }),
   }),
   Object.freeze({
     apiId: 'x-ai/grok-4.7',
     slug: 'grok-4.7',
     name: 'Grok 4.7',
     category: 'Frontier',
-    payg: Object.freeze({ in: 2.490, out: 7.490, cached: 0.650 }),
   }),
 ]);
 
@@ -640,13 +629,14 @@ export function getMemberModelById(modelId) {
 
 /**
  * Pure savings calculator for Malibu Plans Member Tiers.
- * Compares live PAYG vs discounted member rate on a chosen tier, model, and workload mix.
+ * Compares supplied PAYG rates vs discounted member rates for a tier and workload mix.
  */
 export function computeMemberSavings({
   tierId = 'builder',
   modelId = 'deepseek/deepseek-v4.1-flash-1214',
   workloadId = 'coding',
   tiers = MEMBER_TIERS,
+  paygRates = null,
 } = {}) {
   const tier = getMemberTierById(tierId, tiers);
   const model = getMemberModelById(modelId);
@@ -654,14 +644,14 @@ export function computeMemberSavings({
   const discountBps = Number(tier?.discountBps ?? 0);
   const budgetUsd = Number(tier?.priceUsd ?? 0);
 
-  const paygRates = model.payg;
+  const baseRates = paygRates || model.payg || { in: 0, out: 0, cached: 0 };
   const memberRates = {
-    in: discountedRate(paygRates.in, discountBps),
-    out: discountedRate(paygRates.out, discountBps),
-    cached: discountedRate(paygRates.cached, discountBps),
+    in: discountedRate(baseRates.in, discountBps),
+    out: discountedRate(baseRates.out, discountBps),
+    cached: discountedRate(baseRates.cached, discountBps),
   };
 
-  const paygBlendedPerM = blendedRatePerMillion(paygRates, workload);
+  const paygBlendedPerM = blendedRatePerMillion(baseRates, workload);
   const memberBlendedPerM = blendedRatePerMillion(memberRates, workload);
 
   const paygTokens = tokensForBudget(budgetUsd, paygBlendedPerM);
@@ -679,7 +669,7 @@ export function computeMemberSavings({
     discountBps,
     discountPct,
     discountLabel: formatDiscountBpsPct(discountBps),
-    paygRates,
+    paygRates: baseRates,
     memberRates,
     paygBlendedPerM,
     memberBlendedPerM,

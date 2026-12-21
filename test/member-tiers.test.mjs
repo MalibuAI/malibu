@@ -54,7 +54,7 @@ const LIVE_CATALOG = {
   },
 };
 
-test('MEMBER_TIERS and MEMBER_COVERED_MODELS match SPEC-005 contract and exclude Claude/-tee', () => {
+test('MEMBER_TIERS and MEMBER_COVERED_MODELS define the four tiers, 11 covered models, and exclude Claude/-tee', () => {
   assert.equal(MEMBER_TIER_WINDOW_DAYS, 30);
   assert.deepEqual(
     MEMBER_TIERS.map((t) => [t.id, t.minDepositCredits, t.discountBps]),
@@ -73,7 +73,7 @@ test('MEMBER_TIERS and MEMBER_COVERED_MODELS match SPEC-005 contract and exclude
   for (const m of MEMBER_COVERED_MODELS) {
     assert.equal(/claude|anthropic/i.test(m.apiId), false, `Claude model must be excluded: ${m.apiId}`);
     assert.equal(/-tee$/i.test(m.apiId), false, `TEE SKU must be excluded: ${m.apiId}`);
-    assert.ok(m.payg.in > 0 && m.payg.out > 0);
+    assert.equal('payg' in m, false, `Hardcoded PAYG rate must not live in MEMBER_COVERED_MODELS: ${m.apiId}`);
   }
   assert.equal(resolveMemberModelDisplay('deepseek/deepseek-v4.1-flash-1214-uncensored-tee').payg, null);
   assert.equal(formatDiscountBpsPct(500), '5%');
@@ -205,11 +205,19 @@ test('member tier renderers, signed-out preview, legacy notice, and 410 handler 
   const legacyHtml = renderLegacyPlanNoticeHtml({
     isActive: true,
     activeTierId: 'builder',
-    sub: { tier: 'builder' },
+    sub: { tier: 'builder', billing_mode: 'credit_deposit' },
     formattedDate: '1/15/2027',
   });
   assert.match(legacyHtml, /Legacy Builder Plan active through 1\/15\/2027/);
   assert.match(legacyHtml, /lower of your legacy fixed rate and your member rate per token class until expiry/);
+  assert.equal(
+    renderLegacyPlanNoticeHtml({ isActive: true, activeTierId: 'unlimited', sub: { tier: 'unlimited', billing_mode: 'subscription_fee' } }),
+    '',
+  );
+  assert.equal(
+    renderLegacyPlanNoticeHtml({ isActive: true, activeTierId: 'unknown', sub: { tier: 'unknown' } }),
+    '',
+  );
 
   const signedOutLive = renderSignedOutHtml('builder', undefined, { memberTiers: norm });
   assert.match(signedOutLive, /Sign in to deposit for Builder Plan \(8% off\)/);
@@ -231,6 +239,7 @@ test('member tier renderers, signed-out preview, legacy notice, and 410 handler 
     tierId: 'max',
     modelId: 'gpt-6.2-astra',
     workloadId: 'coding',
+    paygRates: { in: 3.89, out: 19.49, cached: 0.29 },
   });
   assert.equal(calc.discountLabel, '12%');
   assert.ok(calc.memberTokens > calc.paygTokens);

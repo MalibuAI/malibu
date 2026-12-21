@@ -783,11 +783,12 @@ export function renderMemberTiersIncludedHtml(status, escFn = escapeBalanceHtml)
 export function renderLegacyPlanNoticeHtml(planSummary, escFn = escapeBalanceHtml) {
   if (!planSummary?.isActive || !planSummary?.sub) return '';
   const tierId = String(planSummary.activeTierId || '').toLowerCase();
+  if (!tierId || tierId === 'unlimited' || planSummary.sub.billing_mode === 'subscription_fee') return '';
   const tierObj = WHOLESALE_TIERS.find((t) => t.id === tierId);
-  const name = tierObj?.name || `${tierId.charAt(0).toUpperCase()}${tierId.slice(1)} Plan`;
+  if (!tierObj) return '';
   const expiryText = planSummary.formattedDate ? ` through ${planSummary.formattedDate}` : '';
   return `<div class="member-legacy-notice" data-legacy-plan-notice role="status">
-    <strong>Legacy ${escFn(name)} active${escFn(expiryText)}</strong>
+    <strong>Legacy ${escFn(tierObj.name)} active${escFn(expiryText)}</strong>
     <span>You keep the lower of your legacy fixed rate and your member rate per token class until expiry.</span>
   </div>`;
 }
