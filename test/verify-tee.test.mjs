@@ -9,7 +9,9 @@ import {
   bytesToHex,
 } from '../src/verify-tee.mjs';
 import {
+  MALIBU_STANDBY_COMPOSE_PATH,
   parseComposeProdMetadata,
+  parseComposeStandbyMetadata,
   buildVerifyAppComposeCommand,
 } from '../src/tee-reference.mjs';
 
@@ -342,6 +344,74 @@ test('parseComposeProdMetadata and buildVerifyAppComposeCommand parse valid inpu
   assert.doesNotMatch(buildVerifyAppComposeCommand('not-a-sha; rm -rf /'), /--commit/);
 });
 
+const SAMPLE_COMPOSE_STANDBY = `
+x-malibu-pin-state: pinned
+services:
+  gateway:
+    # image-source-commit: 8c99f7004e182ece71fd171d6e97c3e0f2a73d6a
+    # image-inputs-id: 61c75da4597871c0a36d8bf641afa726706a2ca825dc4e9aef100536b8a4b65e
+    image: &gateway_image ghcr.io/malibuai/malibu-core-gateway@sha256:a3c1810fe76ff0a4295ba550e284f568a791ea5fb738b2de26f7b702a30d9227
+    environment:
+      MACPROVIDER_GATEWAY_REPLICATION_ROLE: "standby"
+`;
+
+test('parseComposeStandbyMetadata and dual-compose verify command', () => {
+  const parsed = parseComposeStandbyMetadata(SAMPLE_COMPOSE_STANDBY);
+  assert.deepEqual(parsed, {
+    pin_state: 'pinned',
+    replication_role: 'standby',
+    gateway_image_digest: 'sha256:a3c1810fe76ff0a4295ba550e284f568a791ea5fb738b2de26f7b702a30d9227',
+    gateway_source_commit: '8c99f7004e182ece71fd171d6e97c3e0f2a73d6a',
+    gateway_inputs_id: '61c75da4597871c0a36d8bf641afa726706a2ca825dc4e9aef100536b8a4b65e',
+  });
+  assert.equal(parseComposeStandbyMetadata('services:\n  gateway:\n    image: unpinned:latest\n'), null);
+  assert.match(
+    buildVerifyAppComposeCommand('d878c58b24cfca7e54a8c393289b98c687800b94', 'standby'),
+    /python3 -I -B deploy\/tee\/verify_app_compose\.py app_compose\.json --target standby --commit d878c58b24cfca7e54a8c393289b98c687800b94$/,
+  );
+  assert.match(buildVerifyAppComposeCommand(null, 'other'), /--target prod$/);
+});
+
+test('api/tee-reference includes standby metadata and authorized_compose_files', async () => {
+  const realFetch = globalThis.fetch;
+  const prodSha = 'd878c58b24cfca7e54a8c393289b98c687800b94';
+  const standbySha = '1111111111111111111111111111111111111111';
+  const expectedStandbySha256 = crypto.createHash('sha256').update(SAMPLE_COMPOSE_STANDBY, 'utf8').digest('hex');
+
+  try {
+    globalThis.fetch = async (url) => {
+      const s = String(url);
+      if (s.startsWith('https://api.github.com/')) {
+        const isStandby = s.includes(encodeURIComponent(MALIBU_STANDBY_COMPOSE_PATH));
+        return new Response(JSON.stringify([{
+          sha: isStandby ? standbySha : prodSha,
+          commit: { committer: { date: '2026-12-21T00:00:00Z' } },
+        }]), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      if (s.includes(MALIBU_STANDBY_COMPOSE_PATH)) {
+        return new Response(SAMPLE_COMPOSE_STANDBY, { status: 200, headers: { 'content-type': 'text/plain' } });
+      }
+      return new Response(SAMPLE_COMPOSE_PROD, { status: 200, headers: { 'content-type': 'text/plain' } });
+    };
+    let payload = '';
+    await teeReferenceHandler({ method: 'GET' }, {
+      statusCode: 0,
+      setHeader() {},
+      end(p) { payload = p; },
+    });
+    const out = JSON.parse(payload);
+    assert.equal(out.status, 'OK');
+    assert.equal(out.standby.compose_path, MALIBU_STANDBY_COMPOSE_PATH);
+    assert.equal(out.standby.compose_commit_sha, standbySha);
+    assert.equal(out.standby.compose_file_sha256, expectedStandbySha256);
+    assert.equal(out.standby.replication_role, 'standby');
+    assert.equal(out.authorized_compose_files.length, 2);
+    assert.deepEqual(out.authorized_compose_files.map((x) => x.target), ['prod', 'standby']);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
 test('api/tee-reference rejects non-GET methods with 405', async () => {
   const headers = {};
   let body = '';
@@ -576,6 +646,11 @@ test('release cross-check compares compose pins with the live quote and bundle',
   assert.ok(undeclared.every((c) => !c.passed && c.advisory));
   // The confinement comparison needs a DCAP-verified quote.
   assert.equal(crossCheckRelease(reference, { ...live, quoteVerified: false })[0].passed, false);
+  // Dual-compose standby gateway image pin parity check.
+  const standbyOk = crossCheckRelease({ ...reference, standby: { gateway_image_digest: reference.gateway_image_digest } }, live);
+  assert.ok(standbyOk.some((c) => c.name === 'standby_gateway_pin_parity' && c.passed));
+  const standbyMismatch = crossCheckRelease({ ...reference, standby: { gateway_image_digest: `sha256:${'00'.repeat(32)}` } }, live);
+  assert.ok(standbyMismatch.some((c) => c.name === 'standby_gateway_pin_parity' && !c.passed));
 });
 
 test('badge and limitation text match what was actually verified', async () => {
