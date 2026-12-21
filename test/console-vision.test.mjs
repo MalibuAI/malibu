@@ -49,6 +49,6 @@ test('console index includes vision error mappings, white JPEG canvas fill, load
 
 test('models view excludes image-generation modality from vision-chat badge/filter', () => {
   assert.doesNotMatch(modelsViewSource, /modality === 'image'/);
-  assert.match(modelsViewSource, /<option value="vision">Vision<\/option>/);
+  assert.match(modelsViewSource, /data-dir-filter="vision"[^>]*>Vision/);
   assert.match(modelsViewSource, /ensureDemoToken\(\)/);
 });

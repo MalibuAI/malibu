@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import test from 'node:test';
+
+const ROOT = new URL('../', import.meta.url).pathname;
+const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
+
+test('Console models view uses /models/ family logos, status dot, TEE shield, pills, and white prices', () => {
+  const modelsJs = read('console/views/models.js');
+  assert.match(modelsJs, /modelFamilyLogo/);
+  assert.match(modelsJs, /bcl-logo-img--lift/);
+  assert.match(modelsJs, /pricing-monogram--logo/);
+  assert.match(modelsJs, /pricing-monogram-img/);
+  assert.match(modelsJs, /pricing-live-dot/);
+  assert.match(modelsJs, /pricing-tee-shield/);
+  assert.match(modelsJs, /pricing-discount-pill/);
+  assert.match(modelsJs, /pricing-neutral-pill/);
+  assert.match(modelsJs, /pricing-price-orig/);
+  assert.match(modelsJs, /pricing-price-sale/);
+  assert.match(modelsJs, /pricing-price-main/);
+  assert.match(modelsJs, /pricing-id-copy/);
+  assert.match(modelsJs, /copy-icon-stack/);
+  assert.match(modelsJs, /pricing-telemetry/);
+  assert.match(modelsJs, /c-models-controls/);
+  assert.match(modelsJs, /c-pricing-table-wrap/);
+  assert.match(modelsJs, /vs Official prices/);
+  // Output column must render white (#FAFBFF via .pricing-price-main), never inline yellow.
+  assert.doesNotMatch(modelsJs, /color:\s*#FFC629/i);
+  assert.doesNotMatch(modelsJs, /fmtPrice\(item\.price\?\.completion,[^)]*'color:/);
+});
+
+test('Console CSS defines exact /models/ surface, border, and typography colors', () => {
+  const css = read('console/console.css');
+  for (const token of [
+    '#103A45',
+    '#0B313A',
+    '#0A2F38',
+    'rgba(255, 224, 220, 0.56)',
+    '#60AB9A',
+    '#87CEB5',
+    '#FAFBFF',
+    '#143A45',
+    '.pricing-monogram--logo',
+    '.bcl-logo-img--lift',
+    '.c-filter-pill[aria-pressed="true"]',
+    '.c-pricing-table-wrap',
+  ]) {
+    assert.ok(css.includes(token), `console/console.css missing ${token}`);
+  }
+});
+
+test('every model logo SVG referenced by modelFamilyLogo exists in public/', () => {
+  const modelsData = read('src/models-data.mjs');
+  const start = modelsData.indexOf('export function modelFamilyLogo');
+  assert.ok(start > 0, 'modelFamilyLogo not found in src/models-data.mjs');
+  const end = modelsData.indexOf('\n}', start);
+  const block = modelsData.slice(start, end);
+  const srcs = [...block.matchAll(/src:\s*'(\/images\/logos\/models\/[^']+)'/g)].map((m) => m[1]);
+  assert.ok(srcs.length >= 10, `expected >= 10 model logo paths, got ${srcs.length}`);
+  for (const src of srcs) {
+    const filePath = join(ROOT, 'public', src);
+    assert.ok(existsSync(filePath), `missing logo asset: public${src}`);
+  }
+});

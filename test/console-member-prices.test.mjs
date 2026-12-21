@@ -21,9 +21,9 @@ test('Console models table marks member models by the name and adds the note', (
   const models = read('console/views/models.js');
   assert.match(models, /getDisplayRateCard\(\)\.catch\(\(\) => null\)/);
   assert.doesNotMatch(models, /getRateCard\(/);
-  assert.match(models, /<a class="c-model-link" href="\$\{esc\(pageHref\)\}">\$\{esc\(item\.name\)\}<\/a>\$\{memberPriceMarkHtml\(item\.price\)\}/);
+  assert.match(models, /<a class="pricing-row-link" href="\$\{esc\(pageHref\)\}"[^>]*>\$\{esc\(item\.name\)\}<\/a>\$\{memberPriceMarkHtml\(item\.price\)\}/);
   assert.match(models, /memberNote = rateCard \? memberDisplayNoteText\(rateCard\) : '';/);
-  assert.match(models, /filtered\.some\(\(it\) => it\.price\?\.memberDiscountBps\) \? `<p class="c-member-note">\$\{esc\(memberNote\)\}<\/p>`/);
+  assert.match(models, /const showNote = Boolean\(memberNote && filtered\.some\(\(it\) => it\.price\?\.memberDiscountBps\)\);/);
   const css = read('console/console.css');
   assert.match(css, /\.pricing-member-mark \{/);
   assert.match(css, /\.c-member-note \{/);
