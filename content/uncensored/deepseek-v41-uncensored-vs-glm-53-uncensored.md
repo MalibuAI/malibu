@@ -29,7 +29,7 @@ Developers building uncensored chat frontends, security analysis tools, and auto
 
 - **Zero-cost prototyping and daily chat:** Because `glm-5.3-flash-uncensored` runs on Malibu's Apple Silicon warm pool, eligible GitHub OAuth, wallet, and instant-signup accounts can test up to **1,000,000 tokens/day** before funding Base USDC credits.
 - **Fast roleplay and conversational apps (SillyTavern, Janitor AI):** Lower output cost (`$0.32` vs `$0.56` at PAYG) and snappy streaming cadence fit character dialogue, interactive storytelling, and moderation classification pipelines cleanly.
-- **Lower standard PAYG floor:** Without activating a Malibu Plan, GLM 5.3 Flash Uncensored saves 36% on input tokens and 42% on output tokens relative to standard DeepSeek V4.1 Flash 1214 Uncensored (Fast) rates.
+- **Lower standard PAYG floor:** Without activating a Malibu Plan, GLM 5.3 Flash Uncensored saves 36% on input tokens and 43% on output tokens relative to standard DeepSeek V4.1 Flash 1214 Uncensored (Fast) rates.
 
 ## Where DeepSeek V4.1 Flash 1214 Uncensored (Fast) Wins
 

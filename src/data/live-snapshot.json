@@ -159,10 +159,10 @@
         "provider_share_bps": 9000
       },
       "deepseek/deepseek-v4.1-flash-1214": {
-        "completion_rate_per_mtok": 600000,
+        "completion_rate_per_mtok": 395000,
         "global_multiplier_ppm": 1000000,
-        "prompt_cache_hit_rate_per_mtok": 3000,
-        "prompt_rate_per_mtok": 150000,
+        "prompt_cache_hit_rate_per_mtok": 2000,
+        "prompt_rate_per_mtok": 99000,
         "provider_share_bps": 9000
       },
       "deepseek/deepseek-v4.1-flash-1214-uncensored": {
