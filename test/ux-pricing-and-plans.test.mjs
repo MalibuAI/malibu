@@ -511,7 +511,7 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   const seoHtml = renderModelPageHtml(shell, seoItem, [seoItem]);
   assert.doesNotMatch(seoHtml, /NaN/);
   // deepseek-v4.1-flash is not a member-covered model, so no legacy plan table renders.
-  assert.doesNotMatch(seoHtml, /Malibu Plans member rates|Tier [12]/);
+  assert.doesNotMatch(seoHtml, /Member Tier rates|Malibu Plans member rates|Tier [12]/);
 
   const teeHtml = renderModelPageHtml(shell, {
     id: 'deepseek-v4.1-flash-1214-uncensored-tee',

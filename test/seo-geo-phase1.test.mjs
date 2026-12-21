@@ -106,7 +106,7 @@ test('renderModelPageHtml injects canonical, markdown alternate, escaped JSON-LD
   assert.match(liveHtml, /data-model-detail-root data-prerendered="true"/);
   assert.match(liveHtml, /"@type": "FAQPage"/);
   // The Fast route is not a member-covered model, so it shows no member-rate table.
-  assert.doesNotMatch(liveHtml, /Malibu Plans member rates/);
+  assert.doesNotMatch(liveHtml, /Member Tier rates|Malibu Plans member rates/);
   const coveredItem = {
     ...liveItem,
     id: 'deepseek-v4.1-flash-1214-uncensored',
