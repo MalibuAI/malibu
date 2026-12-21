@@ -8,7 +8,7 @@ const FAST_POLL_WINDOW_MS = 120000;
 
 const QUICK_PROMPTS = [
   'How do I connect Claude Code?',
-  'Which Malibu Plan fits me?',
+  'How do Member Tiers and Unlimited work?',
   'My API request failed',
 ];
 
