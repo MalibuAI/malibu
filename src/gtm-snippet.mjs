@@ -12,7 +12,7 @@ function normalizeRelPath(rawPath = '') {
   if (!p) return '';
   p = p.replace(/^\.\//, '');
   // Strip Vite absolute filename prefixes if present.
-  const marker = p.match(/(?:^|\/)((?:console|j|verify|trust|blog|vs|models|uncensored|unlimited|plans|host|affiliate|pilot|network|privacy|terms)\/.*|index\.html)$/i);
+  const marker = p.match(/(?:^|\/)((?:console|j|verify|trust|docs|blog|vs|models|uncensored|unlimited|plans|host|affiliate|pilot|network|privacy|terms)\/.*|index\.html)$/i);
   if (marker) {
     p = marker[1];
   } else {
@@ -29,7 +29,7 @@ function normalizeRelPath(rawPath = '') {
 export function shouldInjectGtm(rawPath = '') {
   const rel = normalizeRelPath(rawPath);
   if (!rel) return false;
-  if (/^(?:j|verify|trust)(?:\/|$)/.test(rel)) return false;
+  if (/^(?:j|verify|trust|docs)(?:\/|$)/.test(rel)) return false;
   if (rel === 'console/auth/callback.html') return false;
   if (/^console\/[^/]+\//.test(rel)) return false;
   return true;

@@ -81,6 +81,8 @@ test('shouldInjectGtm includes marketing pages and console/index.html only, excl
   for (const excluded of [
     '/j/index.html',
     'j/index.html',
+    '/docs/index.html',
+    'docs/getting-started/introduction.html',
     '/verify/index.html',
     '/trust/index.html',
     '/console/auth/callback.html',
