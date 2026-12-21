@@ -30,9 +30,10 @@ assets.
 Malibu has exactly two user surfaces. Keep each feature on one of them.
 
 - **`malibu.tech/console` (this repo) is the single Buyer & API surface.** It
-  owns billing and credits (USDC/USDT, Malibu Plans), API keys and budgets,
+  owns billing and credits (USDC/USDT, Card, Member Tiers, Unlimited Plan), API keys and budgets,
   activity and spend debugging, the full model catalog, agent snippets and
   migration pills, and cloud chat and the image and video studios.
+  Public pricing naming uses **Pricing** as the umbrella (nav/footer/Console `Pricing & Billing`, keeping the `/plans/` URL), **Member Tiers** (`Starter`, `Builder`, `Pro`, `Max`), and **Unlimited Plan**.
 - **`Malibu.app` (`MalibuAI/malibu-apple`) owns only native macOS features:**
   menu bar and local Mac node control, 1-click local Connected Apps config
   writing, and optional local offline chat.
