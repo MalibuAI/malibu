@@ -38,16 +38,19 @@ export function shouldInjectGtm(rawPath = '') {
 const REGION_ARRAY_LITERAL = JSON.stringify(EEA_UK_CH_REGIONS);
 
 // Consent Mode v2 & security note:
-// - console/index.html loads GTM-P5RGC2CV solely to emit zero-PII dataLayer
-//   conversion events (sign_up, login, begin_checkout, purchase, plan_activated).
-//   Keep GTM-P5RGC2CV restricted to standard conversion tags (no Custom HTML /
-//   DOM-scraping tags) and verify its CMP banner fires gtag('consent','update')
-//   within wait_for_update: 500 on every page that loads GTM.
+// - GTM-P5RGC2CV hosts the SRI-pinned Silktide Consent Manager v2.0.1 banner
+//   across regions (reopened via #cookie-settings) and fires
+//   gtag('consent','update',...) within wait_for_update: 500. No Custom JS
+//   or DOM scraping runs; console/index.html loads GTM solely to emit zero-PII
+//   dataLayer conversion events (sign_up, login, begin_checkout, purchase,
+//   plan_activated).
 // - Stored stcm.consent.* values are normalized across true/1/granted and
 //   false/0/denied (case-insensitive). Outside EEA/UK/CH, Global Privacy Control
-//   (GPC) and Do Not Track default consent to denied unless explicitly granted.
+//   (GPC) and Do Not Track are read in a separate try block so a localStorage
+//   failure never disables them, and default consent to denied unless the
+//   visitor explicitly granted consent.
 export const GTM_HEAD_SNIPPET = `<!-- Google Tag Manager (Consent Mode v2 default before loader) -->
-<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}(function(){var norm=function(v){v=(v||'').toLowerCase().trim();if(v==='true'||v==='1'||v==='granted')return true;if(v==='false'||v==='0'||v==='denied')return false;return null;};var a=null,m=null,gpc=false;try{a=norm(localStorage.getItem('stcm.consent.analytics'));m=norm(localStorage.getItem('stcm.consent.marketing'));gpc=navigator.globalPrivacyControl===true||navigator.doNotTrack==='1';}catch(e){}var eea=${REGION_ARRAY_LITERAL};gtag('consent','default',{analytics_storage:a===true?'granted':'denied',ad_storage:m===true?'granted':'denied',ad_user_data:m===true?'granted':'denied',ad_personalization:m===true?'granted':'denied',functionality_storage:'denied',personalization_storage:'denied',security_storage:'granted',wait_for_update:500,region:eea});gtag('consent','default',{analytics_storage:(a===false||(gpc&&a!==true))?'denied':'granted',ad_storage:(m===false||(gpc&&m!==true))?'denied':'granted',ad_user_data:(m===false||(gpc&&m!==true))?'denied':'granted',ad_personalization:(m===false||(gpc&&m!==true))?'denied':'granted',functionality_storage:'denied',personalization_storage:'denied',security_storage:'granted'});})();(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','${GTM_CONTAINER_ID}');</script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}(function(){var norm=function(v){v=(v||'').toLowerCase().trim();if(v==='true'||v==='1'||v==='granted')return true;if(v==='false'||v==='0'||v==='denied')return false;return null;};var a=null,m=null,gpc=false;try{a=norm(localStorage.getItem('stcm.consent.analytics'));m=norm(localStorage.getItem('stcm.consent.marketing'));}catch(e){}try{gpc=navigator.globalPrivacyControl===true||navigator.doNotTrack==='1';}catch(e){}var eea=${REGION_ARRAY_LITERAL};gtag('consent','default',{analytics_storage:a===true?'granted':'denied',ad_storage:m===true?'granted':'denied',ad_user_data:m===true?'granted':'denied',ad_personalization:m===true?'granted':'denied',functionality_storage:'denied',personalization_storage:'denied',security_storage:'granted',wait_for_update:500,region:eea});gtag('consent','default',{analytics_storage:(a===false||(gpc&&a!==true))?'denied':'granted',ad_storage:(m===false||(gpc&&m!==true))?'denied':'granted',ad_user_data:(m===false||(gpc&&m!==true))?'denied':'granted',ad_personalization:(m===false||(gpc&&m!==true))?'denied':'granted',functionality_storage:'denied',personalization_storage:'denied',security_storage:'granted'});})();(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','${GTM_CONTAINER_ID}');</script>
 <!-- End Google Tag Manager -->`;
 
 export const GTM_BODY_NOSCRIPT = `<!-- Google Tag Manager (noscript) -->

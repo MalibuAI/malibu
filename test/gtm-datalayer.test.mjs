@@ -107,6 +107,7 @@ test('injectGtmSnippets injects Consent Mode v2 default before gtm.js, reads stc
   assert.equal(GTM_HEAD_SNIPPET.includes("localStorage.getItem('stcm.consent.marketing')"), true);
   assert.ok(GTM_HEAD_SNIPPET.includes('navigator.globalPrivacyControl===true'));
   assert.ok(GTM_HEAD_SNIPPET.includes("navigator.doNotTrack==='1'"));
+  assert.ok(GTM_HEAD_SNIPPET.includes("catch(e){}try{gpc="), 'GPC/DNT must be read in its own try block separate from localStorage');
   assert.ok(GTM_HEAD_SNIPPET.includes("v==='granted'") && GTM_HEAD_SNIPPET.includes("v==='denied'"));
   assert.equal(GTM_HEAD_SNIPPET.includes('setItem'), false, 'must never write stcm consent keys');
   assert.ok(GTM_HEAD_SNIPPET.indexOf("gtag('consent','default'") < GTM_HEAD_SNIPPET.indexOf('gtm.js'));
