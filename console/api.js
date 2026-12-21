@@ -25,6 +25,7 @@ import { mediaModelsAuthHeaders } from './catalog-helpers.mjs';
 import { createSharedFetch, sessionCacheKey } from './shared-fetch.mjs';
 import { clearSellerSession } from './seller-session.mjs';
 import { loadRateCard } from '../src/rate-card-source.mjs';
+import { loadDisplayRateCard } from '../src/member-display-prices.mjs';
 
 const BASE = '/api/mp';
 const sharedFetch = createSharedFetch();
@@ -802,6 +803,21 @@ export async function syncStoredReferralIfNeeded(source = 'console_sync') {
 export async function getRateCard() {
   return sharedFetch('rate-card', async () => {
     return loadRateCard(async (url) => {
+      const r = await fetch(url, { headers: { Accept: 'application/json' } });
+      if (!r.ok) throw new Error(`rate-card ${r.status}`);
+      return r.json();
+    }, BASE);
+  });
+}
+
+// getDisplayRateCard is the rate card for the models table only: member
+// models at the top member tier price, like the public /models/ page
+// (src/member-display-prices.mjs), with the "*" note under the table. Labels
+// with no note nearby (the chat model picker), spend estimates and limits
+// keep getRateCard (pay-as-you-go), like the homepage playground label.
+export async function getDisplayRateCard() {
+  return sharedFetch('display-rate-card', async () => {
+    return loadDisplayRateCard(async (url) => {
       const r = await fetch(url, { headers: { Accept: 'application/json' } });
       if (!r.ok) throw new Error(`rate-card ${r.status}`);
       return r.json();
