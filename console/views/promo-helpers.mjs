@@ -7,7 +7,7 @@ export const PROMO_STORAGE_KEY = 'malibu.console.promo_code';
 const PROMO_CODE_RE = /^[A-Z0-9][A-Z0-9_-]{1,31}$/;
 
 export const STUDIO_BONUS_CLARITY_NOTE =
-  'Bonus credits apply to standard routed and media models. Crypto-only media models use crypto deposit balance.';
+  'Bonus credits apply to standard routed and media models. Crypto-only media, Malibu Plans, and Fleet use paid balance.';
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({

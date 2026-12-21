@@ -232,6 +232,8 @@ test('source wiring covers /unlimited/, Console balance, Studio, and API helpers
 
   const unlJs = read('src/unlimited.js');
   assert.match(unlJs, /baseSearchWithoutPromo/);
+  assert.match(unlJs, /summaryEl\.replaceChildren\(/);
+  assert.doesNotMatch(unlJs, /minus promo <strong>\$\{activePromo\}/);
 
   const apiJs = read('console/api.js');
   assert.match(apiJs, /export async function validatePromoCode/);
@@ -242,11 +244,14 @@ test('source wiring covers /unlimited/, Console balance, Studio, and API helpers
 
   const balanceJs = read('console/views/balance.js');
   assert.match(balanceJs, /data-autocheckout-promo/);
+  assert.match(balanceJs, /autoCheckoutAborted/);
   assert.match(balanceJs, /data-payg-promo-bar/);
   assert.match(balanceJs, /data-promo-claim-slot/);
   assert.match(balanceJs, /data-promo-pending-grants-slot/);
   assert.match(balanceJs, /clearStaleStripePromoPreview/);
+  assert.match(balanceJs, /STUDIO_BONUS_CLARITY_NOTE/);
   assert.match(balanceJs, /validateUnlPromo/);
+  assert.match(balanceJs, /paygPromo\.result\?\.valid === true && paygPromo\.result\?\.rail === DEPOSIT_RAIL_STRIPE[\s\S]{0,80}:\s*''/);
   assert.match(balanceJs, /createStripeCheckout\(\{[\s\S]*?promoCode:[\s\S]*?idempotencyKey:/);
 
   for (const studioFile of ['console/views/images.js', 'console/views/videos.js']) {

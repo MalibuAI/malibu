@@ -460,7 +460,7 @@ export function mount(root, { navigate, esc, toast, openSignIn }) {
       if (disposed) return;
       const split = parseBalanceSplit(b);
       if (split.known) {
-        balanceUsd = split.paidUsd;
+        balanceUsd = split.paidUsd + split.bonusUsd;
         balanceLabelEl.textContent = formatStudioBalanceLabel(b);
         if (goBtn) {
           if (split.bonusUsd > 0) goBtn.setAttribute('title', STUDIO_BONUS_CLARITY_NOTE);

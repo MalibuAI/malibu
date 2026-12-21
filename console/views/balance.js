@@ -35,6 +35,7 @@ import {
   cancelCryptoPromoClaim,
 } from '../api.js';
 import {
+  STUDIO_BONUS_CLARITY_NOTE,
   clearStoredPromoCode,
   formatCentsUsd,
   formatPaygPromoPreview,
@@ -710,6 +711,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
   let promoClaimBusy = false;
   let promoCountdownTimer = null;
   let stripeCheckoutKey = '';
+  let autoCheckoutAborted = false;
 
   function clearPromoCountdownTimer() {
     if (promoCountdownTimer) {
@@ -747,7 +749,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     if (paygPromo.checking) sayPaygPromo('Checking code…');
     else if (paygPromo.error) sayPaygPromo(paygPromo.error, 'err');
     else if (paygPromo.result) sayPaygPromo(formatPaygPromoPreview(paygPromo.result, activeDepositRail), 'ok');
-    else if (paygPromo.code && isStripe) sayPaygPromo(`Code ${paygPromo.code} saved. Click Apply to check bonus for this amount.`);
+    else if (paygPromo.code && isStripe) sayPaygPromo(`Code ${paygPromo.code} saved (not applied yet). Click Apply to preview and include it in card checkout.`);
     else sayPaygPromo('');
   }
 
@@ -1364,7 +1366,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         return;
       }
       validateUnlPromo({ code: unlParams.promo, mode: decision, seats: unlState.seats, silent: true }).then((res) => {
-        if (closed) return;
+        if (closed || autoCheckoutAborted || !autoCheckoutOverlay?.isConnected) return;
         if (!res) {
           removeAutoCheckoutOverlay();
           repaintUnlimited();
@@ -1377,6 +1379,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         }
         repaintUnlimited();
         const promoBtn = wrap.querySelector(`[data-unl-checkout="${decision}"]`);
+        if (autoCheckoutAborted || !autoCheckoutOverlay?.isConnected) return;
         if (!promoBtn || promoBtn.disabled) { removeAutoCheckoutOverlay(); return; }
         promoBtn.click();
       });
@@ -1463,7 +1466,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     if (creditVal > 0) {
       const allowanceHint = el('allowance-hint');
       if (allowanceHint) {
-        allowanceHint.textContent = 'Bonus credits apply to standard routed and media models. Crypto-only media, Malibu Plans, and Fleet use paid balance.';
+        allowanceHint.textContent = STUDIO_BONUS_CLARITY_NOTE;
       }
     }
     const usdcBadge = el('usdc-badge');
@@ -1906,7 +1909,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       if (val != null) {
         const creditVal = Number(lastBalance?.credit_balance ?? 0);
         el('allowance-hint').textContent = creditVal > 0
-          ? `${formatTokenCount(val)} daily tokens. Bonus credits apply to standard routed and media models; crypto-only media and plans use paid balance.`
+          ? `${formatTokenCount(val)} daily tokens. ${STUDIO_BONUS_CLARITY_NOTE}`
           : `${formatTokenCount(val)} daily allowance tokens + promo credits spent before USDC.`;
       }
     }
@@ -2895,7 +2898,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     try {
       const appliedPromo = paygPromo.result?.valid === true && paygPromo.result?.rail === DEPOSIT_RAIL_STRIPE
         ? normalizePromoInput(paygPromo.result.code)
-        : (paygPromo.code ? normalizePromoInput(paygPromo.code) : '');
+        : '';
       const intentKey = `${amountUsd}:${stripeSavePmInput?.checked ? 1 : 0}:${appliedPromo}`;
       if (stripeCheckoutKey.split('|')[0] !== intentKey) {
         stripeCheckoutKey = `${intentKey}|${nextIdempotencyKey()}`;
@@ -3353,6 +3356,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
 
   const onAutoCheckoutPromoClick = (e) => {
     if (!e.target.closest('[data-autocheckout-promo]')) return;
+    autoCheckoutAborted = true;
     unlState.autoCheckoutTried = true;
     unlPromo.gen += 1;
     unlPromo.checking = false;

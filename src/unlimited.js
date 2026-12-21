@@ -323,9 +323,16 @@ function initBillingToggle(visitSrc) {
     if (summaryEl) {
       summaryEl.innerHTML = standardSummary(annual ? 'annual' : 'monthly', FEATURES);
       if (activePromo) {
-        summaryEl.innerHTML = annual
-          ? `<strong>$${pricing.annualUsd}/yr</strong> minus promo <strong>${activePromo}</strong> (verified at checkout). Cancel in 1 click anytime.`
-          : `<strong>$${pricing.monthlyUsd}/mo</strong> minus promo <strong>${activePromo}</strong> (verified at checkout). Cancel in 1 click anytime.`;
+        const priceStrong = document.createElement('strong');
+        priceStrong.textContent = annual ? `$${pricing.annualUsd}/yr` : `$${pricing.monthlyUsd}/mo`;
+        const codeStrong = document.createElement('strong');
+        codeStrong.textContent = activePromo;
+        summaryEl.replaceChildren(
+          priceStrong,
+          document.createTextNode(' minus promo '),
+          codeStrong,
+          document.createTextNode(' (verified at checkout). Cancel in 1 click anytime.'),
+        );
       }
     }
     if (ctaEl) {
