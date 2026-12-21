@@ -13,6 +13,7 @@ import {
   listPrice,
   memberPriceMarkHtml,
   modelFamilyBadge,
+  modelFamilyLogo,
   modelPageHref,
   unifiedModelMatchesFilter,
 } from '../../src/models-data.mjs';
@@ -21,13 +22,54 @@ import { applyTelemetry, fetchModelStats, renderTelemetryStrip } from '../../src
 
 export const title = 'Models';
 
+export function parseUsdNum(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return Infinity;
+  const cleaned = raw.replace(/[^0-9.]/g, '');
+  if (!cleaned) return Infinity;
+  const n = Number(cleaned);
+  return Number.isFinite(n) ? n : Infinity;
+}
+
+export function compareDefaultModels(a, b) {
+  const kindDiff = (a?.kind === 'uncensored' ? 0 : 1) - (b?.kind === 'uncensored' ? 0 : 1);
+  if (kindDiff !== 0) return kindDiff;
+  const statusRank = (s) => (s === 'live' ? 0 : (s === 'busy' ? 1 : 2));
+  const statusDiff = statusRank(a?.status) - statusRank(b?.status);
+  if (statusDiff !== 0) return statusDiff;
+  const teeDiff = (a?.tee ? 0 : 1) - (b?.tee ? 0 : 1);
+  if (teeDiff !== 0) return teeDiff;
+  const volDiff = (Number(b?.tokens24h) || 0) - (Number(a?.tokens24h) || 0);
+  if (volDiff !== 0) return volDiff;
+  const ctxDiff = (Number(b?.maxContextTokens) || 0) - (Number(a?.maxContextTokens) || 0);
+  if (ctxDiff !== 0) return ctxDiff;
+  return String(a?.name || '').localeCompare(String(b?.name || ''));
+}
+
+function teeShieldSvg() {
+  return '<span class="pricing-tee-shield" title="NVIDIA TEE attested" aria-label="NVIDIA TEE attested">'
+    + '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    + '<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><polyline points="9 12 11 14 15 10"/>'
+    + '</svg></span>';
+}
+
+function copyIconSvg() {
+  return '<span class="copy-icon-stack" aria-hidden="true">'
+    + '<svg class="icon-copy" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="9" height="9" rx="1.6"/><path d="M3 11H2.6A1.6 1.6 0 0 1 1 9.4V2.6A1.6 1.6 0 0 1 2.6 1h6.8A1.6 1.6 0 0 1 11 2.6V3"/></svg>'
+    + '<svg class="icon-check" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5L6.5 12L13 4.5"/></svg>'
+    + '</span>';
+}
+
 export function mount(root, { navigate, esc, toast }) {
   let activeFilter = 'all';
+  let activeSort = 'default';
   let searchQuery = '';
   let liveItems = [];
   let loaded = false;
   let modelStats = null;
   let disposed = false;
+  // The note under the table that explains the "*" on member prices.
+  let memberNote = '';
   const visionIds = new Set();
 
   function isVisionModel(item) {
@@ -66,143 +108,242 @@ export function mount(root, { navigate, esc, toast }) {
     return item?.capabilities?.reasoning === true;
   }
 
+  function capabilityKeywordsFor(item) {
+    const kws = [];
+    if (isVisionModel(item)) kws.push('vision');
+    if (hasTools(item)) kws.push('tools');
+    if (hasCustomTools(item)) kws.push('custom tools');
+    if (hasReasoning(item)) kws.push('reasoning');
+    return kws;
+  }
+
+  function modelSpecsTitle(item) {
+    const parts = [];
+    if (item.maxContextTokens) parts.push(`Context: ${formatContextWindow(item.maxContextTokens)}`);
+    if (item.maxOutputTokens) parts.push(`Max output: ${formatContextWindow(item.maxOutputTokens)}`);
+    const caps = [];
+    if (isVisionModel(item)) caps.push('Vision');
+    if (hasTools(item)) caps.push('Tools');
+    if (hasCustomTools(item)) caps.push('Custom tools');
+    const efforts = reasoningEffortsFor(item);
+    if (efforts.length) caps.push(formatReasoningEffortsLabel(efforts));
+    else if (hasReasoning(item)) caps.push('Reasoning');
+    if (caps.length) parts.push(caps.join(', '));
+    return parts.join(' | ');
+  }
+
   root.innerHTML = `
     <div class="home-top-bar">
-      <p class="sub">Live models available to call right now, with token limits and discounted pricing vs reference rates. Click any ID to copy or click a row for specs.</p>
+      <p class="sub">Live models available to call right now, with discounted token pricing vs official APIs. Click any ID to copy or click a row for specs.</p>
       <div class="home-top-actions">
         <button class="btn ghost" type="button" data-go="balance">View Plans (5% to 12% off 11 models with a deposit)</button>
         <button class="btn" type="button" data-go="balance">+ Add credits</button>
       </div>
     </div>
-    <div class="filter-bar">
-      <input type="search" data-search placeholder="Search model name or API ID…" aria-label="Search models" />
-      <select data-filter aria-label="Model filter">
-        <option value="all">All live models</option>
-        <option value="discounted">Discounted vs Reference</option>
-        <option value="uncensored">Uncensored only</option>
-        <option value="tee">TEE Attested</option>
-        <option value="router">Malibu Router / TEE (API)</option>
-        <option value="apple_silicon">Community Pool (Console + API)</option>
-        <option value="vision">Vision</option>
-        <option value="tools">Tools</option>
-        <option value="reasoning">Reasoning</option>
-      </select>
+    <div class="c-models-controls">
+      <div class="c-models-controls-top">
+        <div class="c-models-search-wrap">
+          <label for="c-model-search" class="sr-only">Search models by name, Request ID, weights repo, or license</label>
+          <input id="c-model-search" type="search" data-search placeholder="Search model name, Request ID, weights repo, or license..." autocomplete="off" spellcheck="false" />
+          <button type="button" class="c-models-search-clear" data-search-clear hidden aria-label="Clear search">Clear</button>
+        </div>
+        <div class="c-models-controls-right">
+          <label for="c-model-sort" class="sr-only">Sort models</label>
+          <select id="c-model-sort" class="c-models-sort-select" data-model-sort>
+            <option value="default">Sort: Uncensored &amp; live first</option>
+            <option value="discount-desc">Sort: Biggest discount</option>
+            <option value="price-asc">Sort: Lowest output price</option>
+            <option value="price-in-asc">Sort: Lowest input price</option>
+            <option value="vol-desc">Sort: Highest 24h volume</option>
+          </select>
+        </div>
+      </div>
+      <div class="c-models-filter-bar" role="group" aria-label="Filter models">
+        <button type="button" class="c-filter-pill" data-dir-filter="all" aria-pressed="true">All <span data-dir-count="all">0</span></button>
+        <button type="button" class="c-filter-pill" data-dir-filter="discounted" aria-pressed="false">Discounted <span data-dir-count="discounted">0</span></button>
+        <button type="button" class="c-filter-pill" data-dir-filter="uncensored" aria-pressed="false">Uncensored <span data-dir-count="uncensored">0</span></button>
+        <button type="button" class="c-filter-pill" data-dir-filter="tee" aria-pressed="false">TEE Attested <span data-dir-count="tee">0</span></button>
+        <button type="button" class="c-filter-pill" data-dir-filter="router" aria-pressed="false">Malibu Router <span data-dir-count="router">0</span></button>
+        <button type="button" class="c-filter-pill" data-dir-filter="apple_silicon" aria-pressed="false">Community Pool <span data-dir-count="apple_silicon">0</span></button>
+        <button type="button" class="c-filter-pill" data-dir-filter="vision" aria-pressed="false">Vision <span data-dir-count="vision">0</span></button>
+        <button type="button" class="c-filter-pill" data-dir-filter="tools" aria-pressed="false">Tools <span data-dir-count="tools">0</span></button>
+        <button type="button" class="c-filter-pill" data-dir-filter="reasoning" aria-pressed="false">Reasoning <span data-dir-count="reasoning">0</span></button>
+      </div>
     </div>
-    <div data-content class="empty">Loading live models and pricing…</div>`;
+    <div data-content class="c-models-empty">Loading live models and pricing...</div>
+    <p class="c-member-note" data-member-price-note hidden></p>`;
 
   const el = root.querySelector('[data-content]');
+  const noteEl = root.querySelector('[data-member-price-note]');
   const searchEl = root.querySelector('[data-search]');
-  const filterEl = root.querySelector('[data-filter]');
+  const clearBtn = root.querySelector('[data-search-clear]');
+  const sortEl = root.querySelector('[data-model-sort]');
+  const filterBtns = [...root.querySelectorAll('[data-dir-filter]')];
 
-  function fmtPrice(cur, orig, extra = '') {
-    if (!cur) return '<span style="color:rgba(250,251,255,0.42);">-</span>';
-    if (orig) return `<s class="c-orig-price">${esc(orig)}</s><span class="c-sale-price">${esc(cur)}</span>`;
-    return `<span${extra ? ` style="${extra}"` : ''}>${esc(cur)}</span>`;
+  function syncControls() {
+    for (const btn of filterBtns) {
+      btn.setAttribute('aria-pressed', btn.dataset.dirFilter === activeFilter ? 'true' : 'false');
+    }
+    if (clearBtn) {
+      clearBtn.hidden = !searchQuery;
+    }
   }
 
-  // The note under the table that explains the "*" on member prices.
-  let memberNote = '';
+  function updateCounts(items, cmpMap) {
+    const counts = {
+      all: 0,
+      discounted: 0,
+      uncensored: 0,
+      tee: 0,
+      router: 0,
+      apple_silicon: 0,
+      vision: 0,
+      tools: 0,
+      reasoning: 0,
+    };
+    for (const it of items) {
+      counts.all += 1;
+      const cmp = cmpMap.get(it);
+      if (cmp && cmp.discountPct > 0) counts.discounted += 1;
+      if (it.kind === 'uncensored') counts.uncensored += 1;
+      if (it.tee) counts.tee += 1;
+      if (it.source === 'router') counts.router += 1;
+      if (it.source === 'apple_silicon') counts.apple_silicon += 1;
+      if (isVisionModel(it)) counts.vision += 1;
+      if (hasTools(it)) counts.tools += 1;
+      if (hasReasoning(it)) counts.reasoning += 1;
+    }
+    for (const [key, val] of Object.entries(counts)) {
+      const span = root.querySelector(`[data-dir-count="${key}"]`);
+      if (span) span.textContent = String(val);
+    }
+  }
+
+  function fmtPrice(cur, orig) {
+    if (!cur) return '<span class="pricing-price-muted">-</span>';
+    if (orig) return `<span class="pricing-price-pair"><s class="pricing-price-orig">${esc(orig)}</s><span class="pricing-price-sale">${esc(cur)}</span></span>`;
+    return `<span class="pricing-price-main">${esc(cur)}</span>`;
+  }
 
   function draw() {
+    syncControls();
+    const cmpMap = new Map();
+    for (const it of liveItems) {
+      cmpMap.set(it, resolvePriceComparison(it.id, it.price, canonicalCatalogId));
+    }
+    updateCounts(liveItems, cmpMap);
+
+    const q = searchQuery.trim().toLowerCase();
     const filtered = liveItems.filter((it) => {
+      const cmp = cmpMap.get(it);
       if (activeFilter === 'vision' && !isVisionModel(it)) return false;
       if (activeFilter === 'tools' && !hasTools(it)) return false;
       if (activeFilter === 'reasoning' && !hasReasoning(it)) return false;
-      if (activeFilter === 'discounted' && !(resolvePriceComparison(it.id, it.price, canonicalCatalogId).discountPct > 0)) return false;
+      if (activeFilter === 'discounted' && !(cmp && cmp.discountPct > 0)) return false;
       const baseFilter = ['vision', 'tools', 'reasoning', 'discounted'].includes(activeFilter) ? 'all' : activeFilter;
-      return unifiedModelMatchesFilter(it, baseFilter, searchQuery, false);
+      if (!unifiedModelMatchesFilter(it, baseFilter, '', false)) return false;
+      if (!q) return true;
+      if (unifiedModelMatchesFilter(it, baseFilter, searchQuery, false)) return true;
+      return capabilityKeywordsFor(it).some((kw) => kw.includes(q));
     });
+
+    if (activeSort === 'default') {
+      filtered.sort(compareDefaultModels);
+    } else {
+      filtered.sort((a, b) => {
+        if (activeSort === 'discount-desc') {
+          return (cmpMap.get(b)?.discountPct || 0) - (cmpMap.get(a)?.discountPct || 0);
+        }
+        if (activeSort === 'price-asc') {
+          return parseUsdNum(a.price?.completion) - parseUsdNum(b.price?.completion);
+        }
+        if (activeSort === 'price-in-asc') {
+          return parseUsdNum(a.price?.prompt) - parseUsdNum(b.price?.prompt);
+        }
+        if (activeSort === 'vol-desc') {
+          return (Number(b.tokens24h) || 0) - (Number(a.tokens24h) || 0);
+        }
+        return 0;
+      });
+    }
+
     if (!filtered.length) {
-      el.className = 'empty';
+      el.className = 'c-models-empty';
       el.innerHTML = liveItems.length
-        ? '<p>No live models match that filter.</p>'
+        ? '<p>No live models match your current filter or search query.</p><button type="button" class="btn ghost" data-reset-model-filters>Reset filters</button>'
         : '<p>No live models are available right now.</p>';
+      if (noteEl) {
+        noteEl.textContent = '';
+        noteEl.hidden = true;
+      }
       return;
     }
 
-    const countLabel = `${filtered.length} live ${filtered.length === 1 ? 'model' : 'models'}`;
-
-    el.className = 'panel';
+    el.className = 'c-pricing-table-wrap';
     el.innerHTML = `
-      <div class="models-results-row" style="margin-bottom:10px;">
-        <span class="hint" style="margin:0;">Showing <strong>${countLabel}</strong> ready to use · click a row for specs, or click an ID to copy</span>
-        <span class="models-unit-label">USD per 1M tokens</span>
-      </div>
-      <div class="table-scroll">
-        <table class="table">
-          <thead>
-            <tr>
-              <th>Model</th>
-              <th style="text-align:right;">Input</th>
-              <th style="text-align:right;">Output</th>
-              <th style="text-align:right;">Cached input</th>
-              <th style="text-align:right;">Context</th>
-              <th style="text-align:right;">Max output</th>
-              <th style="text-align:right;">vs Reference</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            ${filtered.map((item) => {
-              const badge = modelFamilyBadge(item);
-              const pageHref = modelPageHref(item);
-              const ctxLabel = item.maxContextTokens ? formatContextWindow(item.maxContextTokens) : '-';
-              const maxOutLabel = item.maxOutputTokens ? formatContextWindow(item.maxOutputTokens) : '-';
-              const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
-              const planTitle = cmp.planBaseline ? `View Malibu Plans (-${cmp.planDiscountPct}% vs ${cmp.planBaseline})` : 'View Malibu Plans';
-              const planBtnHtml = cmp.planBest && cmp.planDiscountPct > 0
-                ? `<button type="button" class="c-plan-pill" data-go="balance" title="${esc(planTitle)}">-${cmp.planDiscountPct}% Plan${cmp.discountPct === 0 && cmp.planBaseline ? ` (${esc(cmp.planBaseline)})` : ''}</button>`
-                : '';
-              const discountHtml = cmp.discountPct > 0
-                ? `<div class="c-discount-stack"><span class="c-discount-badge">-${cmp.discountPct}%</span><span class="c-discount-sub">vs ${esc(cmp.benchmarkLabel)}</span>${planBtnHtml}</div>`
-                : (planBtnHtml
-                  ? `<div class="c-discount-stack">${planBtnHtml}</div>`
-                  : '<span style="color:rgba(250,251,255,0.42);">-</span>');
-              const capBadges = [];
-              if (isVisionModel(item)) {
-                capBadges.push('<span class="c-badge-vision" title="Supports image attachments">Vision</span>');
-              }
-              if (hasTools(item)) {
-                capBadges.push('<span class="c-badge-cap" title="Supports function tool calls">Tools</span>');
-              }
-              if (hasCustomTools(item)) {
-                capBadges.push('<span class="c-badge-cap c-badge-custom-tools" title="Supports native type=custom tool passthrough">Custom tools</span>');
-              }
-              const efforts = reasoningEffortsFor(item);
-              if (efforts.length) {
-                const effortsTitle = `Supported reasoning_effort values: ${efforts.join(', ')}`;
-                capBadges.push(`<span class="c-badge-cap c-badge-reasoning" title="${esc(effortsTitle)}">${esc(formatReasoningEffortsLabel(efforts))}</span>`);
-              }
-              return `<tr class="c-model-row" data-model-href="${esc(pageHref)}">
-                <td>
-                  <div class="c-model-flex">
-                    <span class="c-monogram" aria-hidden="true">${esc(badge.letter)}</span>
-                    <div style="min-width:0;">
-                      <div>
-                        <a class="c-model-link" href="${esc(pageHref)}">${esc(item.name)}</a>${memberPriceMarkHtml(item.price)}
-                      </div>
-                      ${capBadges.length ? `<div class="c-cap-row">${capBadges.join('')}</div>` : ''}
-                      <button type="button" class="c-id-copy" data-copy-id="${esc(item.id)}" title="Click to copy model ID">
-                        <span>${esc(item.id)}</span>
-                        <span class="c-copy-ico" aria-hidden="true">⧉</span>
-                      </button>
-                      ${renderTelemetryStrip(item, modelStats, 'c-telemetry')}
+      <table class="c-pricing-table" aria-label="Live models and discounted per-million-token pricing vs official APIs">
+        <thead>
+          <tr>
+            <th scope="col">Model</th>
+            <th scope="col" class="pricing-th-num">Input / 1M</th>
+            <th scope="col" class="pricing-th-num">Output / 1M</th>
+            <th scope="col" class="pricing-th-num">Cached input</th>
+            <th scope="col" class="pricing-th-num">vs Official prices</th>
+            <th scope="col" class="pricing-th-action"><span class="sr-only">Details</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          ${filtered.map((item) => {
+            const badge = modelFamilyBadge(item);
+            const logo = modelFamilyLogo(item);
+            const monogramHtml = logo
+              ? `<span class="pricing-monogram pricing-monogram--logo" data-family="${esc(badge.family)}" aria-hidden="true"><img class="pricing-monogram-img${logo.lift ? ' bcl-logo-img--lift' : ''}" src="${esc(logo.src)}" alt="" width="18" height="18" loading="lazy" decoding="async" /></span>`
+              : `<span class="pricing-monogram" data-family="${esc(badge.family)}" aria-hidden="true">${esc(badge.letter)}</span>`;
+            const pageHref = modelPageHref(item);
+            const cmp = cmpMap.get(item) || resolvePriceComparison(item.id, item.price, canonicalCatalogId);
+            const showRef = cmp.discountPct > 0;
+            const fallbackLabel = item.tee ? 'NVIDIA TEE' : (item.kind === 'uncensored' ? 'Uncensored' : 'Direct rate');
+            const discountHtml = showRef
+              ? `<div class="pricing-discount-stack"><span class="pricing-discount-pill" title="vs ${esc(cmp.benchmarkLabel)}">-${cmp.discountPct}%</span></div>`
+              : `<div class="pricing-discount-stack"><span class="pricing-neutral-pill">${esc(fallbackLabel)}</span></div>`;
+            const liveDot = item.status === 'live'
+              ? '<span class="pricing-live-dot" title="Live now" aria-label="Live now"></span>'
+              : (item.status === 'busy'
+                ? '<span class="pricing-busy-dot" title="Slots busy" aria-label="Slots busy"></span>'
+                : '');
+            const shield = item.tee ? teeShieldSvg() : '';
+            const specsTitle = modelSpecsTitle(item);
+            return `<tr class="c-model-row pricing-row" data-model-href="${esc(pageHref)}">
+              <td class="pricing-cell-model" data-label="Model">
+                <div class="pricing-model-cell-flex">
+                  ${monogramHtml}
+                  <div class="pricing-model-stack">
+                    <div class="pricing-model-top">
+                      <span class="pricing-model-name"><a class="pricing-row-link" href="${esc(pageHref)}"${specsTitle ? ` title="${esc(specsTitle)}"` : ''}>${esc(item.name)}</a>${memberPriceMarkHtml(item.price)}</span>
+                      ${liveDot}${shield}
                     </div>
+                    <button type="button" class="pricing-id-copy" data-copy-id="${esc(item.id)}" aria-label="Copy model ID ${esc(item.id)}" title="Click to copy model ID">
+                      <code class="pricing-id-code">${esc(item.id)}</code>${copyIconSvg()}<span class="pricing-copied-tag" aria-hidden="true">Copied</span>
+                    </button>
+                    ${renderTelemetryStrip(item, modelStats, 'pricing-telemetry')}
                   </div>
-                </td>
-                <td class="mono-cell" style="text-align:right;">${fmtPrice(item.price?.prompt, cmp.officialPrompt)}</td>
-                <td class="mono-cell" style="text-align:right;">${fmtPrice(item.price?.completion, cmp.officialCompletion, 'color:#FFC629;')}</td>
-                <td class="mono-cell" style="text-align:right;">${fmtPrice(item.price?.cached, item.price?.originalCached)}</td>
-                <td class="mono-cell" style="text-align:right;">${esc(ctxLabel)}</td>
-                <td class="mono-cell" style="text-align:right;">${esc(maxOutLabel)}</td>
-                <td class="mono-cell" style="text-align:right;">${discountHtml}</td>
-                <td style="text-align:right;"><a class="c-chevron" href="${esc(pageHref)}" aria-label="View ${esc(item.name)}">›</a></td>
-              </tr>`;
-            }).join('')}
-          </tbody>
-        </table>
-      </div>
-      ${memberNote && filtered.some((it) => it.price?.memberDiscountBps) ? `<p class="c-member-note">${esc(memberNote)}</p>` : ''}`;
+                </div>
+              </td>
+              <td class="pricing-cell-num" data-label="Input / 1M">${fmtPrice(item.price?.prompt, showRef ? cmp.officialPrompt : null)}</td>
+              <td class="pricing-cell-num" data-label="Output / 1M">${fmtPrice(item.price?.completion, showRef ? cmp.officialCompletion : null)}</td>
+              <td class="pricing-cell-num" data-label="Cached input">${fmtPrice(item.price?.cached, showRef ? item.price?.originalCached : null)}</td>
+              <td class="pricing-cell-num pricing-cell-discount" data-label="vs Official prices">${discountHtml}</td>
+              <td class="pricing-cell-action"><a class="pricing-row-chevron" href="${esc(pageHref)}" aria-label="View ${esc(item.name)} details">›</a></td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>`;
+
+    if (noteEl) {
+      const showNote = Boolean(memberNote && filtered.some((it) => it.price?.memberDiscountBps));
+      noteEl.textContent = showNote ? memberNote : '';
+      noteEl.hidden = !showNote;
+    }
   }
 
   async function load() {
@@ -287,26 +428,80 @@ export function mount(root, { navigate, esc, toast }) {
       draw();
     } catch (e) {
       if (disposed) return;
-      el.className = 'empty err';
+      el.className = 'c-models-empty err';
       el.innerHTML = `<p>${esc(e?.message || 'Could not load live models.')}</p><p style="margin-top:10px;"><button type="button" class="linkish" data-retry-models>Retry</button></p>`;
+      if (noteEl) {
+        noteEl.textContent = '';
+        noteEl.hidden = true;
+      }
     }
   }
 
   const onSearch = () => {
     searchQuery = searchEl.value || '';
+    syncControls();
     if (loaded) draw();
   };
-  const onFilter = () => {
-    activeFilter = filterEl.value || 'all';
+  const onSort = () => {
+    activeSort = sortEl?.value || 'default';
     if (loaded) draw();
+  };
+  const onKeydown = (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const active = document.activeElement;
+    if (e.key === '/' && searchEl && active !== searchEl) {
+      const tag = active?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || active?.isContentEditable) return;
+      if (document.querySelector('dialog[open], .modal-backdrop.open, [role="dialog"].open, [data-whats-new-root]:not([hidden])')) return;
+      if (active?.closest?.('[role="dialog"], dialog[open]')) return;
+      e.preventDefault();
+      searchEl.focus();
+    } else if (e.key === 'Escape' && active === searchEl && searchQuery) {
+      searchQuery = '';
+      searchEl.value = '';
+      syncControls();
+      if (loaded) draw();
+    }
   };
   const onClick = (e) => {
     const retryBtn = e.target.closest('[data-retry-models]');
     if (retryBtn) {
       e.preventDefault();
-      el.className = 'empty';
-      el.textContent = 'Loading live models and pricing…';
+      el.className = 'c-models-empty';
+      el.textContent = 'Loading live models and pricing...';
       load();
+      return;
+    }
+    const filterBtn = e.target.closest('[data-dir-filter]');
+    if (filterBtn) {
+      e.preventDefault();
+      activeFilter = filterBtn.dataset.dirFilter || 'all';
+      syncControls();
+      if (loaded) draw();
+      return;
+    }
+    const clearSearchBtn = e.target.closest('[data-search-clear]');
+    if (clearSearchBtn) {
+      e.preventDefault();
+      searchQuery = '';
+      if (searchEl) {
+        searchEl.value = '';
+        searchEl.focus();
+      }
+      syncControls();
+      if (loaded) draw();
+      return;
+    }
+    const resetBtn = e.target.closest('[data-reset-model-filters]');
+    if (resetBtn) {
+      e.preventDefault();
+      activeFilter = 'all';
+      activeSort = 'default';
+      searchQuery = '';
+      if (searchEl) searchEl.value = '';
+      if (sortEl) sortEl.value = 'default';
+      syncControls();
+      if (loaded) draw();
       return;
     }
     const copyBtn = e.target.closest('[data-copy-id]');
@@ -326,7 +521,12 @@ export function mount(root, { navigate, esc, toast }) {
     }
     const row = e.target.closest('tr[data-model-href]');
     if (row && !e.target.closest('a, button')) {
-      window.location.assign(row.dataset.modelHref);
+      const selection = window.getSelection?.();
+      if (selection && String(selection).trim().length > 0) return;
+      const href = row.dataset.modelHref;
+      if (!href) return;
+      if (e.metaKey || e.ctrlKey) window.open(href, '_blank', 'noopener');
+      else window.location.assign(href);
       return;
     }
     const go = e.target.closest('[data-go]');
@@ -338,14 +538,16 @@ export function mount(root, { navigate, esc, toast }) {
   };
 
   searchEl.addEventListener('input', onSearch);
-  filterEl.addEventListener('change', onFilter);
+  sortEl?.addEventListener('change', onSort);
+  document.addEventListener('keydown', onKeydown);
   root.addEventListener('click', onClick);
   load();
 
   return () => {
     disposed = true;
     searchEl.removeEventListener('input', onSearch);
-    filterEl.removeEventListener('change', onFilter);
+    sortEl?.removeEventListener('change', onSort);
+    document.removeEventListener('keydown', onKeydown);
     root.removeEventListener('click', onClick);
   };
 }

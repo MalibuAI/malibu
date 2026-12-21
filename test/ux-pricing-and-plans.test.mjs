@@ -185,8 +185,8 @@ test('Console surfaces Plans & Billing, derived rates, official discounts, and W
 
   const modelsJs = read('console/views/models.js');
   assert.match(modelsJs, /resolvePriceComparison/);
-  assert.match(modelsJs, /value="discounted"/);
-  assert.match(modelsJs, /vs Reference/);
+  assert.match(modelsJs, /data-dir-filter="discounted"/);
+  assert.match(modelsJs, /vs Official prices/);
   assert.match(modelsJs, /View Plans \(5% to 12% off 11 models with a deposit\)/);
   // Delegated click handler on root ignores buttons inside clickable table rows and navigates [data-go].
   assert.match(modelsJs, /if \(row && !e\.target\.closest\('a, button'\)\)/);
