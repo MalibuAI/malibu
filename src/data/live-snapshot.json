@@ -278,10 +278,10 @@
         "provider_share_bps": 9000
       },
       "moonshotai/kimi-k3.1-pro-uncensored": {
-        "completion_rate_per_mtok": 3390000,
+        "completion_rate_per_mtok": 3480000,
         "global_multiplier_ppm": 1000000,
-        "prompt_cache_hit_rate_per_mtok": 190000,
-        "prompt_rate_per_mtok": 1690000,
+        "prompt_cache_hit_rate_per_mtok": 220000,
+        "prompt_rate_per_mtok": 1740000,
         "provider_share_bps": 9000
       },
       "nemotron-3-nano-30b-a3b": {

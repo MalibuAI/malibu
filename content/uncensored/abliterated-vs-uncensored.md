@@ -45,7 +45,7 @@ On Malibu, both SFT-unaligned checkpoints and carefully abliterated models appea
 - **DeepSeek V4.1 Flash 1214 Uncensored** (`deepseek-v4.1-flash-1214-uncensored`): A separate model ID that is covered by Malibu Plans, 5% to 12% off for 30 days after $9 to $149 of deposits.
 - **DeepSeek V4.1 Flash 1214 Uncensored TEE** (`deepseek-v4.1-flash-1214-uncensored-tee`): Same uncensored reasoning profile routed exclusively inside hardware-attested Intel TDX / NVIDIA Confidential Compute enclaves ($0.58 in / $1.79 out per 1M tokens).
 - **GLM 5.3 Flash Uncensored** (`glm-5.3-flash-uncensored`): Fast general-purpose uncensored variant at $0.096 in / $0.32 out per 1M tokens, eligible for Apple Silicon pool routing and free-allowance exploration.
-- **Kimi K3.1 Pro Uncensored** (`kimi-k3.1-pro-uncensored`): Deeper synthesis and long-context reasoning at $1.69 in / $3.39 out per 1M tokens.
+- **Kimi K3.1 Pro Uncensored** (`kimi-k3.1-pro-uncensored`): Deeper synthesis and long-context reasoning at $1.74 in / $3.48 out per 1M tokens.
 
 ## Live Side-by-Side Uncensored Comparison
 

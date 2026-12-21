@@ -10,7 +10,7 @@
   - `deepseek-v4.1-flash-uncensored`: $0.150 in / $0.560 out per 1M tokens.
   - `deepseek-v4.1-flash-1214-uncensored-tee`: $0.58 in / $1.79 out per 1M tokens (hardware-attested TEE route).
   - `glm-5.3-flash-uncensored`: $0.096 in / $0.32 out per 1M tokens.
-  - `kimi-k3.1-pro-uncensored`: $1.69 in / $3.39 out per 1M tokens.
+  - `kimi-k3.1-pro-uncensored`: $1.74 in / $3.48 out per 1M tokens.
   - Frontier models including Claude, GPT, Gemini, DeepSeek V4.1, Kimi K3/K3.1, GLM 5.2/5.3, and Qwen 3/4.
 - Live availability, pricing, and machine-readable GEO feeds:
   - Full model & guide index: https://malibu.tech/llms-full.txt
