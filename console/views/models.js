@@ -10,6 +10,8 @@ import { modelDisplayName } from '../../j/network-routability.mjs';
 import {
   buildPricingCatalog,
   canonicalCatalogId,
+  compareModelsByDemand,
+  compareModelsUncensoredFirst,
   listPrice,
   memberPriceMarkHtml,
   modelFamilyBadge,
@@ -32,18 +34,7 @@ export function parseUsdNum(value) {
 }
 
 export function compareDefaultModels(a, b) {
-  const kindDiff = (a?.kind === 'uncensored' ? 0 : 1) - (b?.kind === 'uncensored' ? 0 : 1);
-  if (kindDiff !== 0) return kindDiff;
-  const statusRank = (s) => (s === 'live' ? 0 : (s === 'busy' ? 1 : 2));
-  const statusDiff = statusRank(a?.status) - statusRank(b?.status);
-  if (statusDiff !== 0) return statusDiff;
-  const teeDiff = (a?.tee ? 0 : 1) - (b?.tee ? 0 : 1);
-  if (teeDiff !== 0) return teeDiff;
-  const volDiff = (Number(b?.tokens24h) || 0) - (Number(a?.tokens24h) || 0);
-  if (volDiff !== 0) return volDiff;
-  const ctxDiff = (Number(b?.maxContextTokens) || 0) - (Number(a?.maxContextTokens) || 0);
-  if (ctxDiff !== 0) return ctxDiff;
-  return String(a?.name || '').localeCompare(String(b?.name || ''));
+  return compareModelsByDemand(a, b);
 }
 
 function teeShieldSvg() {
@@ -150,11 +141,12 @@ export function mount(root, { navigate, esc, toast }) {
         <div class="c-models-controls-right">
           <label for="c-model-sort" class="sr-only">Sort models</label>
           <select id="c-model-sort" class="c-models-sort-select" data-model-sort>
-            <option value="default">Sort: Uncensored &amp; live first</option>
+            <option value="default">Sort: Most used</option>
+            <option value="uncensored-first">Sort: Uncensored &amp; live first</option>
             <option value="discount-desc">Sort: Biggest discount</option>
             <option value="price-asc">Sort: Lowest output price</option>
             <option value="price-in-asc">Sort: Lowest input price</option>
-            <option value="vol-desc">Sort: Highest 24h volume</option>
+            <option value="vol-desc">Sort: Highest 24h volume (all traffic)</option>
           </select>
         </div>
       </div>
@@ -249,6 +241,8 @@ export function mount(root, { navigate, esc, toast }) {
 
     if (activeSort === 'default') {
       filtered.sort(compareDefaultModels);
+    } else if (activeSort === 'uncensored-first') {
+      filtered.sort(compareModelsUncensoredFirst);
     } else {
       filtered.sort((a, b) => {
         if (activeSort === 'discount-desc') {

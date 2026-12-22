@@ -279,17 +279,28 @@ export function buildLiveModelsList({
       maxOutputTokens: caps.maxOutputTokens || matched?.maxOutputTokens || 0,
       vision: caps.vision,
       liveCaps: caps,
+      demandRank: matched?.demandRank ?? null,
       price,
     });
   }
 
+  const statusRank = (s) => (s === 'live' ? 0 : s === 'busy' ? 1 : 2);
+  const posRank = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? Math.trunc(n) : null;
+  };
   out.sort((a, b) => {
+    const statusDiff = statusRank(a.status) - statusRank(b.status);
+    if (statusDiff !== 0) return statusDiff;
+    const ra = posRank(a.demandRank);
+    const rb = posRank(b.demandRank);
+    if (ra != null || rb != null) {
+      if (ra == null) return 1;
+      if (rb == null) return -1;
+      if (ra !== rb) return ra - rb;
+    }
     const kindDiff = (a.kind === 'uncensored' ? 0 : 1) - (b.kind === 'uncensored' ? 0 : 1);
     if (kindDiff !== 0) return kindDiff;
-    const teeDiff = (a.tee ? 0 : 1) - (b.tee ? 0 : 1);
-    if (teeDiff !== 0) return teeDiff;
-    const volDiff = (b.tokens24h || 0) - (a.tokens24h || 0);
-    if (volDiff !== 0) return volDiff;
     const ctxDiff = (b.maxContextTokens || 0) - (a.maxContextTokens || 0);
     if (ctxDiff !== 0) return ctxDiff;
     return String(a.name || '').localeCompare(String(b.name || ''));

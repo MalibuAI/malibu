@@ -23,8 +23,9 @@ export function normalizeRouterModels(models) {
   for (const item of models) {
     if (!item || typeof item !== 'object') continue;
     const id = typeof item.id === 'string' ? item.id.trim() : '';
-    if (!id || seen.has(id)) continue;
-    seen.add(id);
+    const seenKey = id.toLowerCase();
+    if (!id || seen.has(seenKey)) continue;
+    seen.add(seenKey);
     const name = typeof item.name === 'string' && item.name.trim() ? item.name.trim() : id;
     const modality = ALLOWED_MODALITIES.has(item.modality) ? item.modality : 'text';
     const entry = {
@@ -38,6 +39,8 @@ export function normalizeRouterModels(models) {
       tokens_total: nonNegativeInt(item.tokens_total),
       requests_total: nonNegativeInt(item.requests_total),
     };
+    const demandRank = nonNegativeInt(item.demand_rank);
+    if (demandRank > 0) entry.demand_rank = demandRank;
     const ctxLen = nonNegativeInt(item.context_length ?? item.max_context_tokens);
     const maxOut = nonNegativeInt(item.max_output_tokens);
     if (ctxLen > 0) entry.context_length = ctxLen;

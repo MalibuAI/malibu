@@ -15,6 +15,7 @@ import {
   formatMemberUsdRate,
   normalizeMemberTiersCatalog,
 } from './plans-data.mjs';
+import { buildDemandRankMap, canonicalCatalogId } from './models-data.mjs';
 import { appendAttributionParams } from './referral-attribution.mjs';
 
 export {
@@ -205,25 +206,44 @@ function initMemberCalculator(liveTiers = null) {
   };
 }
 
-function hydrateRateTable(live) {
-  const tbody = document.getElementById('member-rate-tbody');
-  if (!tbody || !live?.models?.length || !live?.tiers?.length) return;
-  const byId = new Map(live.tiers.map((t) => [t.id, t]));
+export function sortMemberModelsByDemand(models, routerStats = null) {
+  const list = Array.isArray(models) ? models : [];
+  if (!list.length) return [];
+  const rankMap = buildDemandRankMap(routerStats);
+  if (!rankMap.size) return [...list];
+  const lookupRank = (m) => {
+    const candidates = [m?.apiId, m?.slug];
+    for (const c of candidates) {
+      const raw = String(c || '').trim().toLowerCase();
+      if (!raw) continue;
+      if (rankMap.has(raw)) return rankMap.get(raw);
+      const canon = String(canonicalCatalogId(raw) || '').trim().toLowerCase();
+      if (canon && rankMap.has(canon)) return rankMap.get(canon);
+    }
+    return null;
+  };
+  return list
+    .map((m, idx) => ({ m, idx, rank: lookupRank(m) }))
+    .sort((a, b) => {
+      if (a.rank != null || b.rank != null) {
+        if (a.rank == null) return 1;
+        if (b.rank == null) return -1;
+        if (a.rank !== b.rank) return a.rank - b.rank;
+      }
+      return a.idx - b.idx;
+    })
+    .map((x) => x.m);
+}
+
+export function renderMemberRateRowsHtml(models, tiers = MEMBER_TIERS, routerStats = null) {
+  const list = sortMemberModelsByDemand(models, routerStats);
+  const byId = new Map((Array.isArray(tiers) ? tiers : MEMBER_TIERS).map((t) => [t.id, t]));
   const starter = byId.get('starter') || MEMBER_TIERS[0];
   const builder = byId.get('builder') || MEMBER_TIERS[1];
   const pro = byId.get('pro') || MEMBER_TIERS[2];
   const max = byId.get('max') || MEMBER_TIERS[3];
 
-  const setTh = (id, text) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = text;
-  };
-  setTh('th-starter', `Starter (${formatDiscountBpsPct(starter.discountBps)})`);
-  setTh('th-builder', `Builder (${formatDiscountBpsPct(builder.discountBps)})`);
-  setTh('th-pro', `Pro (${formatDiscountBpsPct(pro.discountBps)})`);
-  setTh('th-max', `Max (${formatDiscountBpsPct(max.discountBps)})`);
-
-  const rowsHtml = live.models.map((m) => {
+  const rowsHtml = list.map((m) => {
     const payg = m.payg || MEMBER_RATE_CARD_SNAPSHOT[m.apiId] || null;
     if (!payg) {
       return `<tr>
@@ -264,14 +284,56 @@ function hydrateRateTable(live) {
     <td class="plans-col-max"><span class="plans-rate-muted">PAYG</span></td>
   </tr>`;
 
-  tbody.innerHTML = `${rowsHtml}${claudeRow}`;
+  return `${rowsHtml}${claudeRow}`;
+}
+
+function hydrateRateTable(live, routerStats = null) {
+  const tbody = document.getElementById('member-rate-tbody');
+  if (!tbody || !live?.models?.length || !live?.tiers?.length) return;
+  const byId = new Map(live.tiers.map((t) => [t.id, t]));
+  const starter = byId.get('starter') || MEMBER_TIERS[0];
+  const builder = byId.get('builder') || MEMBER_TIERS[1];
+  const pro = byId.get('pro') || MEMBER_TIERS[2];
+  const max = byId.get('max') || MEMBER_TIERS[3];
+
+  const setTh = (id, text) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  };
+  setTh('th-starter', `Starter (${formatDiscountBpsPct(starter.discountBps)})`);
+  setTh('th-builder', `Builder (${formatDiscountBpsPct(builder.discountBps)})`);
+  setTh('th-pro', `Pro (${formatDiscountBpsPct(pro.discountBps)})`);
+  setTh('th-max', `Max (${formatDiscountBpsPct(max.discountBps)})`);
+
+  tbody.innerHTML = renderMemberRateRowsHtml(live.models, live.tiers, routerStats);
+}
+
+function reorderCalculatorSelect(models, routerStats = null) {
+  const select = document.getElementById('calc-model-select');
+  if (!select || !Array.isArray(models) || !models.length) return;
+  const sorted = sortMemberModelsByDemand(models, routerStats);
+  if (!sorted.length) return;
+  const optionsByValue = new Map([...select.options].map((opt) => [opt.value, opt]));
+  const currentVal = select.value;
+  for (const m of sorted) {
+    const opt = optionsByValue.get(m.apiId);
+    if (opt) select.appendChild(opt);
+  }
+  if (currentVal && optionsByValue.has(currentVal)) {
+    select.value = currentVal;
+  }
 }
 
 async function hydrateLiveMemberTiers(calc) {
   try {
-    const res = await fetch('/api/mp/v1/plans/catalog', { headers: { Accept: 'application/json' } });
-    if (!res.ok) return;
-    const data = await res.json();
+    const [catalogRes, routerStats] = await Promise.all([
+      fetch('/api/mp/v1/plans/catalog', { headers: { Accept: 'application/json' } }),
+      fetch('/v1/stats/router.json', { headers: { Accept: 'application/json' } })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+    ]);
+    if (!catalogRes.ok) return;
+    const data = await catalogRes.json();
     const live = normalizeMemberTiersCatalog(data);
     if (!live) return;
 
@@ -287,7 +349,8 @@ async function hydrateLiveMemberTiers(calc) {
       if (minEl) minEl.textContent = `$${t.priceUsd}`;
     }
 
-    hydrateRateTable(live);
+    hydrateRateTable(live, routerStats);
+    reorderCalculatorSelect(live.models, routerStats);
     calc?.updateTiers(live.tiers);
   } catch {
     // Keep SSR Member Tiers view if the live catalog cannot be fetched.

@@ -352,6 +352,8 @@ const ROUTER_CANONICAL_ALIASES = Object.freeze({
   'z-ai/glm-5.3': { canonicalSlug: 'glm-5.3', name: 'GLM 5.3' },
   'glm-5.3': { canonicalSlug: 'glm-5.3', name: 'GLM 5.3' },
   'z-ai/glm-5.2': { canonicalSlug: 'glm-5.2', name: 'GLM 5.2' },
+  'zai-org-glm-5-2': { canonicalSlug: 'glm-5.2', name: 'GLM 5.2' },
+  'glm-5-2': { canonicalSlug: 'glm-5.2', name: 'GLM 5.2' },
   'glm-5.2': { canonicalSlug: 'glm-5.2', name: 'GLM 5.2' },
   'z-ai/glm-4.5-air': { canonicalSlug: 'glm-4.5-air', name: 'GLM 4.5 Air' },
   'moonshotai/kimi-k3.1-pro-uncensored': { canonicalSlug: 'kimi-k3.1-pro-uncensored', name: 'Kimi K3.1 Pro Uncensored' },
@@ -934,6 +936,77 @@ export function enrichPublicCatalogWithLiveModels(items, liveModels) {
   });
 }
 
+function positiveIntOrNull(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.trunc(n) : null;
+}
+
+function minPositiveRank(a, b) {
+  const na = positiveIntOrNull(a);
+  const nb = positiveIntOrNull(b);
+  if (na != null && nb != null) return Math.min(na, nb);
+  return na ?? nb ?? null;
+}
+
+export function buildDemandRankMap(routerStats) {
+  const map = new Map();
+  const routerModels = normalizeRouterModels(routerStats?.models);
+  for (const rm of routerModels) {
+    const rank = positiveIntOrNull(rm?.demand_rank);
+    if (rank == null) continue;
+    const rawKey = String(rm.id || '').trim().toLowerCase();
+    if (!rawKey) continue;
+    const alias = ROUTER_CANONICAL_ALIASES[rawKey];
+    const canonicalSlug = alias ? alias.canonicalSlug : (canonicalCatalogId(rm.id) || rm.id);
+    const canonKey = String(canonicalSlug || '').trim().toLowerCase();
+    map.set(rawKey, minPositiveRank(map.get(rawKey), rank));
+    if (canonKey) {
+      map.set(canonKey, minPositiveRank(map.get(canonKey), rank));
+    }
+  }
+  return map;
+}
+
+export function compareModelsByDemand(a, b) {
+  const statusRank = (s) => (s === 'live' ? 0 : s === 'busy' ? 1 : 2);
+  const statusDiff = statusRank(a?.status) - statusRank(b?.status);
+  if (statusDiff !== 0) return statusDiff;
+  const ra = positiveIntOrNull(a?.demandRank ?? a?.demand_rank);
+  const rb = positiveIntOrNull(b?.demandRank ?? b?.demand_rank);
+  if (ra != null || rb != null) {
+    if (ra == null) return 1;
+    if (rb == null) return -1;
+    if (ra !== rb) return ra - rb;
+  }
+  // Never fall back to tokens24h (which includes Unlimited volume).
+  const kindDiff = (a?.kind === 'uncensored' ? 0 : 1) - (b?.kind === 'uncensored' ? 0 : 1);
+  if (kindDiff !== 0) return kindDiff;
+  const recDiff = homeRecognizableRank(a) - homeRecognizableRank(b);
+  if (recDiff !== 0) return recDiff;
+  const ctxDiff = (Number(b?.maxContextTokens) || 0) - (Number(a?.maxContextTokens) || 0);
+  if (ctxDiff !== 0) return ctxDiff;
+  const ramDiff = (Number(b?.minRamGb) || 0) - (Number(a?.minRamGb) || 0);
+  if (ramDiff !== 0) return ramDiff;
+  return String(a?.name || '').localeCompare(String(b?.name || ''));
+}
+
+export function compareModelsUncensoredFirst(a, b) {
+  const kindDiff = (a?.kind === 'uncensored' ? 0 : 1) - (b?.kind === 'uncensored' ? 0 : 1);
+  if (kindDiff !== 0) return kindDiff;
+  const statusRank = (s) => (s === 'live' ? 0 : s === 'busy' ? 1 : 2);
+  const statusDiff = statusRank(a?.status) - statusRank(b?.status);
+  if (statusDiff !== 0) return statusDiff;
+  const teeDiff = (a?.tee ? 0 : 1) - (b?.tee ? 0 : 1);
+  if (teeDiff !== 0) return teeDiff;
+  const volDiff = (Number(b?.tokens24h) || 0) - (Number(a?.tokens24h) || 0);
+  if (volDiff !== 0) return volDiff;
+  const ctxDiff = (Number(b?.maxContextTokens) || 0) - (Number(a?.maxContextTokens) || 0);
+  if (ctxDiff !== 0) return ctxDiff;
+  const ramDiff = (Number(b?.minRamGb) || 0) - (Number(a?.minRamGb) || 0);
+  if (ramDiff !== 0) return ramDiff;
+  return String(a?.name || '').localeCompare(String(b?.name || ''));
+}
+
 // Unified model directory combining live Apple Silicon routability, signed MLX
 // catalog entries, live Malibu Router / NVIDIA TEE endpoints, and live /v1/models
 // capability metadata.
@@ -942,7 +1015,14 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, liveMo
   const seenSlugs = new Set();
   const mergedRouterIds = new Set();
   const routerModels = normalizeRouterModels(routerStats?.models);
-  const routerById = new Map(routerModels.map((m) => [m.id.toLowerCase(), m]));
+  const routerById = new Map();
+  for (const rm of routerModels) {
+    const rawKey = rm.id.toLowerCase();
+    if (!routerById.has(rawKey)) routerById.set(rawKey, rm);
+    const alias = ROUTER_CANONICAL_ALIASES[rawKey];
+    const canonKey = (alias ? alias.canonicalSlug : (canonicalCatalogId(rm.id) || rm.id)).toLowerCase();
+    if (!routerById.has(canonKey)) routerById.set(canonKey, rm);
+  }
   const hasLiveModelsFeed = liveModels != null && (Array.isArray(liveModels) || Array.isArray(liveModels?.data));
   const liveList = Array.isArray(liveModels?.data) ? liveModels.data : (Array.isArray(liveModels) ? liveModels : []);
   const liveTextList = liveList.filter((e) => e && typeof e === 'object' && String(e.id || '').trim() && !mediaModelKind(e));
@@ -972,6 +1052,7 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, liveMo
       slotsFree: null,
       slotsTotal: null,
       maxContextTokens: null,
+      demandRank: null,
       tokens24h: 0,
       requests24h: 0,
       minRamGb: null,
@@ -1007,7 +1088,7 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, liveMo
     }, live);
   }
 
-  // 1. Live Apple Silicon models from routability (sorted uncensored & live first)
+  // 1. Live Apple Silicon models from routability
   const liveApple = liveModelsFromRoutability(routability);
   for (const row of liveApple) {
     const entry = row.entry;
@@ -1015,7 +1096,7 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, liveMo
     const key = slug.toLowerCase();
     seenSlugs.add(key);
     const kind = entry?.kind || (/uncensored|abliterated/i.test(slug) ? 'uncensored' : 'stock');
-    const rMatch = routerById.get(key);
+    const rMatch = routerById.get(key) || routerById.get((canonicalCatalogId(slug) || slug).toLowerCase());
     if (rMatch) mergedRouterIds.add(rMatch.id.toLowerCase());
     items.push({
       id: slug,
@@ -1032,6 +1113,7 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, liveMo
       slotsFree: row.slotsFree,
       slotsTotal: row.slotsTotal,
       maxContextTokens: row.maxContextTokens,
+      demandRank: minPositiveRank(rMatch?.demand_rank, null),
       tokens24h: rMatch?.tokens_24h || 0,
       requests24h: rMatch?.requests_24h || 0,
       minRamGb: entry?.minRamGb ?? null,
@@ -1055,6 +1137,7 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, liveMo
       if (existing) {
         existing.tokens24h += rm.tokens_24h || 0;
         existing.requests24h += rm.requests_24h || 0;
+        existing.demandRank = minPositiveRank(existing.demandRank, rm.demand_rank);
         existing.tee = existing.tee || Boolean(rm.tee);
       }
       continue;
@@ -1093,6 +1176,7 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, liveMo
       maxOutputTokens: rmCaps?.maxOutputTokens || null,
       vision: Boolean(rmCaps?.vision),
       liveCaps: rmCaps,
+      demandRank: positiveIntOrNull(rm.demand_rank),
       tokens24h: rm.tokens_24h || 0,
       requests24h: rm.requests_24h || 0,
       minRamGb: null,
@@ -1127,6 +1211,7 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, liveMo
         slotsFree: null,
         slotsTotal: null,
         maxContextTokens: null,
+        demandRank: null,
         tokens24h: 0,
         requests24h: 0,
         minRamGb: entry.minRamGb,
@@ -1177,6 +1262,7 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, liveMo
       maxOutputTokens: caps.maxOutputTokens || null,
       vision: caps.vision,
       liveCaps: caps,
+      demandRank: null,
       tokens24h: 0,
       requests24h: 0,
       minRamGb: catEntry?.minRamGb ?? null,
@@ -1193,21 +1279,7 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, liveMo
   const enriched = enrichPublicCatalogWithLiveModels(items, liveModels);
   const finalItems = includeOffline ? enriched : enriched.filter((it) => it.status !== 'off');
 
-  // Sort: live uncensored first, then live stock, then busy, then off; TEE / higher 24h volume / larger RAM tie-break
-  const statusRank = (s) => (s === 'live' ? 0 : s === 'busy' ? 1 : 2);
-  finalItems.sort((a, b) => {
-    const kindDiff = (a.kind === 'uncensored' ? 0 : 1) - (b.kind === 'uncensored' ? 0 : 1);
-    if (kindDiff !== 0) return kindDiff;
-    const statusDiff = statusRank(a.status) - statusRank(b.status);
-    if (statusDiff !== 0) return statusDiff;
-    const teeDiff = (a.tee ? 0 : 1) - (b.tee ? 0 : 1);
-    if (teeDiff !== 0) return teeDiff;
-    const volDiff = (b.tokens24h || 0) - (a.tokens24h || 0);
-    if (volDiff !== 0) return volDiff;
-    const ramDiff = (b.minRamGb ?? 0) - (a.minRamGb ?? 0);
-    if (ramDiff !== 0) return ramDiff;
-    return a.name.localeCompare(b.name);
-  });
+  finalItems.sort(compareModelsByDemand);
 
   return finalItems;
 }
@@ -1266,6 +1338,7 @@ export function buildPricingCatalog({ routability, routerStats, rateCard, liveMo
       slotsFree: null,
       slotsTotal: null,
       maxContextTokens: null,
+      demandRank: null,
       tokens24h: 0,
       requests24h: 0,
       minRamGb: null,
@@ -1285,20 +1358,7 @@ export function buildPricingCatalog({ routability, routerStats, rateCard, liveMo
   // Media studio models are listed with or without a published price.
   const pricedItems = enrichedItems.filter((it) => it.price != null || it.mediaStudio);
 
-  const statusRank = (s) => (s === 'live' ? 0 : s === 'busy' ? 1 : 2);
-  pricedItems.sort((a, b) => {
-    const kindDiff = (a.kind === 'uncensored' ? 0 : 1) - (b.kind === 'uncensored' ? 0 : 1);
-    if (kindDiff !== 0) return kindDiff;
-    const statusDiff = statusRank(a.status) - statusRank(b.status);
-    if (statusDiff !== 0) return statusDiff;
-    const teeDiff = (a.tee ? 0 : 1) - (b.tee ? 0 : 1);
-    if (teeDiff !== 0) return teeDiff;
-    const volDiff = (b.tokens24h || 0) - (a.tokens24h || 0);
-    if (volDiff !== 0) return volDiff;
-    const ramDiff = (b.minRamGb ?? 0) - (a.minRamGb ?? 0);
-    if (ramDiff !== 0) return ramDiff;
-    return a.name.localeCompare(b.name);
-  });
+  pricedItems.sort(compareModelsByDemand);
 
   return pricedItems;
 }
@@ -1591,6 +1651,7 @@ function renderPricingRow(item, opts = {}) {
     fallbackDiscountLabel = '',
     extraDiscountLabel = '',
     neutralCatalogDot = false,
+    defaultOrder = null,
   } = opts;
 
   const pageHref = modelPageHref(item);
@@ -1661,6 +1722,7 @@ function renderPricingRow(item, opts = {}) {
       : '')
     + ` data-discount="${cmp.discountPct || 0}"`
     + ` data-vol="${item.tokens24h || 0}"`
+    + (defaultOrder != null ? ` data-default-order="${defaultOrder}"` : '')
     + ` data-search="${escapeHtml(searchBlob)}">`
     + `<td class="pricing-cell-model" data-label="Model">`
     + `<div class="pricing-model-cell-flex">`
@@ -1729,7 +1791,7 @@ export function renderHomeModelRows(routability, rateCard, routerStats = null, l
   const allLive = buildUnifiedCatalog({ routability, routerStats, rateCard, liveModels, includeOffline: false });
   const hasPricedRows = allLive.some((it) => it.price != null || it.mediaStudio);
   const rows = [...(hasPricedRows ? allLive.filter((it) => it.price != null || it.mediaStudio) : allLive)]
-    .sort((a, b) => homeRecognizableRank(a) - homeRecognizableRank(b));
+    .sort(compareModelsByDemand);
   if (!rows.length) {
     return '<tr class="home-models-empty-row"><td colspan="6" class="home-models-empty-cell">No model is taking network requests at this moment. Inspect <a href="/models/">the full model catalog</a> or <a href="/network/">live network status</a>.</td></tr>';
   }
@@ -1752,7 +1814,7 @@ function copyIconSvg() {
 // module free of a cycle with models-stats.mjs.
 export function renderModelCards(routability, rateCard, routerStats = null, liveModels = null, telemetryStrip = null) {
   const items = buildPricingCatalog({ routability, routerStats, rateCard, liveModels });
-  return items.map((item) => {
+  return items.map((item, idx) => {
     const consoleHref = consoleTryHref(item);
     const isTextModel = (item.modality || 'text') === 'text';
     const privacyText = item.source === 'router'
@@ -1797,6 +1859,7 @@ export function renderModelCards(routability, rateCard, routerStats = null, live
       + ` data-price-in="${priceInAttr}"`
       + ` data-discount="${cmp.discountPct || 0}"`
       + ` data-vol="${item.tokens24h || 0}"`
+      + ` data-default-order="${idx}"`
       + ` data-search="${escapeHtml(searchBlob)}">`
       + `<header class="model-card-head"><div><h3 class="model-card-title"><a class="pricing-row-link" href="${escapeHtml(pageHref)}">${escapeHtml(item.name)}</a></h3><div class="model-badges">${routeBadgesHtml(item)}</div></div></header>`
       + `<p class="model-summary">${escapeHtml(item.summary)}</p>`
@@ -1830,7 +1893,7 @@ export function renderModelCards(routability, rateCard, routerStats = null, live
 
 export function renderPricingTable(routability, rateCard, routerStats = null, liveModels = null, telemetryStrip = null) {
   const items = buildPricingCatalog({ routability, routerStats, rateCard, liveModels });
-  return items.map((item) => renderPricingRow(item, {
+  return items.map((item, idx) => renderPricingRow(item, {
     rowClass: 'pricing-row',
     includeDetails: false,
     includeCapabilities: false,
@@ -1839,6 +1902,7 @@ export function renderPricingTable(routability, rateCard, routerStats = null, li
     discountLabel: 'vs Official prices',
     greenBadgeOnly: true,
     neutralCatalogDot: true,
+    defaultOrder: idx,
     fallbackDiscountLabel: item.tee ? 'NVIDIA TEE' : (item.kind === 'uncensored' ? 'Uncensored' : 'Direct rate'),
   })).join('');
 }

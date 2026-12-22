@@ -4,10 +4,13 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
+  buildDemandRankMap,
   buildEstimatorModels,
   buildPricingCatalog,
   buildUnifiedCatalog,
   canonicalCatalogId,
+  compareModelsByDemand,
+  compareModelsUncensoredFirst,
   findCatalogItemBySlug,
   isConsoleRoutable,
   liveModelsFromRoutability,
@@ -662,4 +665,48 @@ test('truthful liveModels gating, clean GPT/Claude/Gemini/Grok/Seedance names & 
   assert.deepEqual(modelFamilyBadge('grok-4.7'), { letter: 'X', family: 'xai' });
   assert.deepEqual(modelFamilyBadge('mimo-v2.6-pro'), { letter: 'M', family: 'xiaomi' });
   assert.deepEqual(modelFamilyBadge('seedance-2.5'), { letter: 'V', family: 'video' });
+});
+
+test('buildDemandRankMap canonicalizes aliases, compareModelsByDemand avoids tokens24h fallback, and directory stamps data-default-order', () => {
+  const rankMap = buildDemandRankMap({
+    models: [
+      { id: 'zai-org-glm-5-2', name: 'GLM 5 2', demand_rank: 4 },
+      { id: 'z-ai/glm-5.2', name: 'GLM 5.2', demand_rank: 2 },
+      { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5 5', demand_rank: 1 },
+      { id: 'qwen-4-35b-a3b-abliterated', name: 'Qwen 4 35B A3B Abliterated', demand_rank: 3 },
+      { id: 'gpt-6.2-astra', name: 'GPT-6.2 Astra', demand_rank: 0 },
+    ],
+  });
+  assert.equal(rankMap.get('glm-5.2'), 2);
+  assert.equal(rankMap.get('zai-org-glm-5-2'), 4);
+  assert.equal(rankMap.get('claude-sonnet-5.5'), 1);
+  assert.equal(rankMap.get('qwen-4-35b-uncensored'), 3);
+  assert.equal(rankMap.has('gpt-6.2-astra'), false);
+
+  const items = [
+    { id: 'a', name: 'Alpha', status: 'live', kind: 'stock', tee: false, tokens24h: 999999, demandRank: null },
+    { id: 'b', name: 'Beta', status: 'live', kind: 'uncensored', tee: true, tokens24h: 1, demandRank: 2 },
+    { id: 'c', name: 'Gamma', status: 'live', kind: 'stock', tee: false, tokens24h: 1, demandRank: 1 },
+  ];
+  assert.deepEqual([...items].sort(compareModelsByDemand).map((m) => m.id), ['c', 'b', 'a']);
+  assert.deepEqual([...items].sort(compareModelsUncensoredFirst).map((m) => m.id), ['b', 'a', 'c']);
+
+  const routerStats = {
+    models: [
+      { id: 'zai-org-glm-5-2', name: 'GLM 5 2', modality: 'text', uncensored: false, tee: false, demand_rank: 3, tokens_24h: 10 },
+      { id: 'z-ai/glm-5.2', name: 'GLM 5.2', modality: 'text', uncensored: false, tee: false, demand_rank: 1, tokens_24h: 20 },
+      { id: 'deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash 1214', modality: 'text', uncensored: false, tee: false, demand_rank: 2, tokens_24h: 500000 },
+    ],
+  };
+  const merged = buildUnifiedCatalog({ routability: { models: [] }, routerStats, rateCard: RATE_CARD, includeOffline: false });
+  assert.equal(merged.find((m) => m.id === 'glm-5.2')?.demandRank, 1);
+  assert.equal(merged.find((m) => m.id === 'glm-5.2')?.tokens24h, 30);
+  assert.equal(merged[0].id, 'glm-5.2');
+  assert.equal(merged[1].id, 'deepseek-v4.1-flash-1214');
+
+  const tableHtml = renderPricingTable({ models: [] }, RATE_CARD, routerStats);
+  assert.match(tableHtml, /data-default-order="0"/);
+  assert.match(tableHtml, /data-default-order="1"/);
+  const cardsHtml = renderModelCards({ models: [] }, RATE_CARD, routerStats);
+  assert.match(cardsHtml, /data-default-order="0"/);
 });

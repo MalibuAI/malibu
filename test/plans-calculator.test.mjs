@@ -10,6 +10,8 @@ import {
   computeTokenPower,
   formatBlendedUsd,
   formatCompactTokens,
+  renderMemberRateRowsHtml,
+  sortMemberModelsByDemand,
 } from '../src/plans-page.mjs';
 
 test('exact rate card and model ID parity with billing rate table', () => {
@@ -230,6 +232,33 @@ test('uncensored legacy plan models remain flagged as no open-access market rate
   assert.deepEqual(closed, ['deepseek-v4.1-flash-uncensored', 'qwen4-35b-uncensored']);
   const flash = WHOLESALE_MODELS.find((m) => m.id === 'deepseek-v4.1-flash');
   assert.notEqual(flash.openMarket, false);
+});
+
+test('sortMemberModelsByDemand and renderMemberRateRowsHtml follow demand_rank with excluded row pinned last', async () => {
+  const { MEMBER_COVERED_MODELS, MEMBER_TIERS } = await import('../src/plans-data.mjs');
+  const routerStats = {
+    models: [
+      { id: 'qwen-4-35b-a3b-abliterated', demand_rank: 1 },
+      { id: 'z-ai/glm-5.3', demand_rank: 2 },
+      { id: 'deepseek-v4.1-flash-1214-uncensored', demand_rank: 3 },
+      { id: 'grok-4-7', demand_rank: 4 },
+    ],
+  };
+  const sorted = sortMemberModelsByDemand(MEMBER_COVERED_MODELS, routerStats);
+  assert.deepEqual(sorted.slice(0, 4).map((m) => m.slug), [
+    'qwen-4-35b-uncensored',
+    'glm-5.3',
+    'deepseek-v4.1-flash-1214-uncensored',
+    'grok-4.7',
+  ]);
+  assert.equal(sorted.length, MEMBER_COVERED_MODELS.length);
+
+  const html = renderMemberRateRowsHtml(MEMBER_COVERED_MODELS, MEMBER_TIERS, routerStats);
+  const qwenPos = html.indexOf('qwen-4-35b-uncensored');
+  const glmPos = html.indexOf('/models/glm-5.3/');
+  const excludedPos = html.indexOf('plans-rate-row-excluded');
+  assert.ok(qwenPos >= 0 && qwenPos < glmPos && glmPos < excludedPos);
+  assert.ok(html.lastIndexOf('<tr') === html.lastIndexOf('<tr class="plans-rate-row-excluded"'));
 });
 
 test('cache-aware legacy plan math matches agent cache mixes', async () => {

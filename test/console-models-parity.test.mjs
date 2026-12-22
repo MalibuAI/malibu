@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
+import { compareModelsByDemand } from '../src/models-data.mjs';
 
 const ROOT = new URL('../', import.meta.url).pathname;
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
@@ -73,25 +74,37 @@ test('parseUsdNum sorts non-numeric price placeholders last instead of as 0', as
   assert.ok(parseUsdNum('$99.00') < parseUsdNum('N/A'));
 });
 
-test('compareDefaultModels orders uncensored before stock, live before busy, tee first, then 24h volume', () => {
+test('compareDefaultModels delegates to compareModelsByDemand (live -> busy -> off, demandRank asc, no tokens24h fallback)', () => {
   const modelsSrc = read('console/views/models.js');
-  const match = modelsSrc.match(/export function compareDefaultModels\(a, b\) \{[\s\S]*?\n\}/);
-  assert.ok(match, 'compareDefaultModels helper not found in console/views/models.js');
-  const compareDefaultModels = Function(`${match[0].replace('export ', '')} return compareDefaultModels;`)();
+  assert.match(modelsSrc, /import \{[\s\S]*?compareModelsByDemand[\s\S]*?compareModelsUncensoredFirst[\s\S]*?\} from '\.\.\/\.\.\/src\/models-data\.mjs';/);
+  assert.match(modelsSrc, /export function compareDefaultModels\(a, b\) \{\s*return compareModelsByDemand\(a, b\);\s*\}/);
+  assert.match(modelsSrc, /<option value="default">Sort: Most used<\/option>/);
+  assert.match(modelsSrc, /<option value="uncensored-first">Sort: Uncensored &amp; live first<\/option>/);
+  assert.match(modelsSrc, /<option value="vol-desc">Sort: Highest 24h volume \(all traffic\)<\/option>/);
   const sample = [
-    { id: 'stock-live', name: 'Stock Live', kind: 'stock', status: 'live', tee: false, tokens24h: 9999 },
-    { id: 'unc-busy', name: 'Uncensored Busy', kind: 'uncensored', status: 'busy', tee: true, tokens24h: 9999 },
-    { id: 'unc-live-low', name: 'Uncensored Live Low', kind: 'uncensored', status: 'live', tee: false, tokens24h: 10 },
-    { id: 'unc-live-high', name: 'Uncensored Live High', kind: 'uncensored', status: 'live', tee: false, tokens24h: 500 },
-    { id: 'unc-live-tee', name: 'Uncensored Live TEE', kind: 'uncensored', status: 'live', tee: true, tokens24h: 1 },
+    { id: 'unc-busy', name: 'Uncensored Busy', kind: 'uncensored', status: 'busy', tee: true, demandRank: 1, tokens24h: 999999 },
+    { id: 'stock-unranked-high-vol', name: 'Stock Unranked High Vol', kind: 'stock', status: 'live', tee: false, tokens24h: 999999 },
+    { id: 'unc-unranked-low-vol', name: 'Uncensored Unranked', kind: 'uncensored', status: 'live', tee: false, tokens24h: 1 },
+    { id: 'unc-live-tee-rank2', name: 'Uncensored Live TEE Rank 2', kind: 'uncensored', status: 'live', tee: true, demandRank: 2, tokens24h: 50000 },
+    { id: 'stock-live-rank1', name: 'Stock Live Rank 1', kind: 'stock', status: 'live', tee: false, demandRank: 1, tokens24h: 10 },
   ];
-  const ordered = [...sample].sort(compareDefaultModels).map((m) => m.id);
+  const ordered = [...sample].sort(compareModelsByDemand).map((m) => m.id);
   assert.deepEqual(ordered, [
-    'unc-live-tee',
-    'unc-live-high',
-    'unc-live-low',
+    'stock-live-rank1',
+    'unc-live-tee-rank2',
+    'unc-unranked-low-vol',
+    'stock-unranked-high-vol',
     'unc-busy',
-    'stock-live',
+  ]);
+  const unranked = [
+    { id: 'gpt-high-24h', name: 'GPT-6.2 Astra', kind: 'stock', status: 'live', tee: false, tokens24h: 900000 },
+    { id: 'claude-low-24h', name: 'Claude Sonnet 5.5', kind: 'stock', status: 'live', tee: false, tokens24h: 10 },
+    { id: 'gpt-mid-24h', name: 'GPT-6 Astra', kind: 'stock', status: 'live', tee: false, tokens24h: 500 },
+  ];
+  assert.deepEqual([...unranked].sort(compareModelsByDemand).map((m) => m.id), [
+    'gpt-mid-24h',
+    'gpt-high-24h',
+    'claude-low-24h',
   ]);
 });
 
