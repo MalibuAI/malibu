@@ -91,7 +91,7 @@ export function mount(root, { openAccount, toast, navigate }) {
       <div class="card"><div class="lbl">Link clicks</div><div class="val" data-clicks>—</div><div class="hint">Verified ?ref visits</div></div>
       <div class="card"><div class="lbl">Attributed signups</div><div class="val" data-signups>—</div><div class="hint">90-day first-touch</div></div>
       <div class="card"><div class="lbl">Pending (7d hold)</div><div class="val" data-pending>—</div><div class="hint">Clears after 7 days</div></div>
-      <div class="card"><div class="lbl">Available USDC</div><div class="val" data-available>—</div><div class="hint">Withdrawable on Base</div></div>
+      <div class="card"><div class="lbl">Available USDC</div><div class="val" data-available>—</div><div class="hint">Convert to credit (+10%)</div></div>
     </div>
 
     <div class="panel">
@@ -103,8 +103,7 @@ export function mount(root, { openAccount, toast, navigate }) {
         Convert cleared commissions into Malibu inference credit for a <strong>+10% bonus</strong>. USDC withdrawals are paused; your balance stays in your account.
       </p>
       <div class="row">
-        <button class="btn" type="button" data-withdraw-usdc>Withdraw Base USDC</button>
-        <button class="btn ghost" type="button" data-convert-credit disabled>Convert to Credit (+10%)</button>
+        <button class="btn" type="button" data-convert-credit disabled>Convert to Credit (+10%)</button>
       </div>
       ${readWalletAuthSession()?.chain === 'evm'
         ? `<div class="wallet-prefill-note" data-evm-payout-banner>
