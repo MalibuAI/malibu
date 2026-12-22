@@ -31,6 +31,7 @@ import {
   snippets,
 } from '../src/models-data.mjs';
 import {
+  deepseekComparisonHtml,
   calcBlendedSavingsPct,
   parseUsdPrice,
   resolvePriceComparison,
@@ -175,7 +176,7 @@ function formatPlanTierSavingsCell(tierIn, tierOut, payg, cmp, showRef = false) 
   if (showRef && Number.isFinite(offIn) && Number.isFinite(offOut)) {
     const pct = calcBlendedSavingsPct(offIn, offOut, tierIn, tierOut);
     return pct > 0
-      ? `<span class="pricing-discount-pill">-${pct}% vs ${escapeHtml(cmp.benchmarkLabel || 'Official')}</span>`
+      ? `<span class="pricing-discount-pill">-${pct}% vs ${escapeHtml(cmp.benchmarkBasis || 'Official')}</span>`
       : '<span class="pricing-price-muted">-</span>';
   }
   const pct = calcBlendedSavingsPct(payg.in, payg.out, tierIn, tierOut);
@@ -498,7 +499,7 @@ function renderModelBodyHtml(item, allItems) {
               <span class="payg-pill">${escapeHtml(poolLabel)}</span>
               ${item.kind === 'uncensored' ? '<span class="model-kind" data-kind="uncensored">Uncensored</span>' : '<span class="model-kind" data-kind="stock">Stock</span>'}
               ${item.tee ? '<span class="payg-pill">TEE Attested</span>' : ''}
-              ${cmp.discountPct > 0 ? `<span class="pricing-discount-pill">-${cmp.discountPct}% vs ${escapeHtml(cmp.benchmarkLabel)}</span>` : ''}
+              ${cmp.discountPct > 0 ? `<span class="pricing-discount-pill">-${cmp.discountPct}% vs ${escapeHtml(cmp.benchmarkBasis)}</span>` : ''}
               ${cmp.planBest && cmp.planDiscountPct > 0 ? formatPlanPillHtml(cmp) : ''}
             </div>
             <h1>${escapeHtml(item.name)}</h1>
@@ -553,6 +554,7 @@ function renderModelBodyHtml(item, allItems) {
       </div>
     </section>
     ${memberPriceNoteText(item.price) ? `<p class="pricing-member-note">${escapeHtml(memberPriceNoteText(item.price))}</p>` : ''}
+    ${deepseekComparisonHtml(item)}
 
     ${plan ? `
     <section class="model-detail-section" aria-label="Member Tier rates">

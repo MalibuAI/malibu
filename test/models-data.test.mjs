@@ -451,9 +451,9 @@ test('pricing catalog and /models/ page surface real USD pricing without linking
     },
   };
   const dsTable = renderPricingTable({ models: [] }, dsRateCard, null);
-  assert.match(dsTable, /pricing-price-orig">\$0\.30<\/s>/);
-  assert.match(dsTable, /pricing-price-orig">\$1\.20<\/s>/);
-  assert.match(dsTable, /pricing-discount-pill">-86%<\/span>/);
+  assert.match(dsTable, /pricing-price-orig">\$0\.15<\/s>/);
+  assert.match(dsTable, /pricing-price-orig">\$0\.60<\/s>/);
+  assert.match(dsTable, /pricing-discount-pill">-71%<\/span>/);
   assert.doesNotMatch(dsTable, /pricing-plan-pill|pricing-discount-sub/);
 });
 

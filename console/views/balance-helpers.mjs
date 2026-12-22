@@ -447,7 +447,7 @@ export function formatFlashTierSummary(rateTier) {
   const bench = OFFICIAL_MODEL_BENCHMARKS[flash.id];
   const inPct = pctOff(bench?.in, r.in);
   const outPct = pctOff(bench?.out, r.out);
-  const pctLabel = inPct > 0 && outPct > 0 ? `(-${inPct}% in / -${outPct}% out vs official)` : '';
+  const pctLabel = inPct > 0 && outPct > 0 ? `(-${inPct}% in / -${outPct}% out vs ${bench.peak ? 'DeepSeek off-peak' : 'official'})` : '';
   return `DeepSeek Flash $${r.in.toFixed(3)}/$${r.out.toFixed(3)}${pctLabel ? ` ${pctLabel}` : ''}`;
 }
 
@@ -475,9 +475,9 @@ export function renderPlanIncludedRowsHtml() {
     const inPct = pctOff(refIn, m.t2.in);
     const outPct = pctOff(refOut, m.t2.out);
     const origHtml = hasBench
-      ? ` <s class="c-orig-price" title="Official API rate">${escapeBalanceHtml(formatBenchmarkUsd(bench.in))}/${escapeBalanceHtml(formatBenchmarkUsd(bench.out))}</s>`
+      ? ` <s class="c-orig-price" title="${escapeBalanceHtml(bench.basis || 'Official API rate')}">${escapeBalanceHtml(formatBenchmarkUsd(bench.in))}/${escapeBalanceHtml(formatBenchmarkUsd(bench.out))}</s>`
       : '';
-    const refLabel = hasBench ? 'official' : 'PAYG';
+    const refLabel = hasBench ? (bench.peak ? 'DeepSeek off-peak' : 'official') : 'PAYG';
     const badgeText = (hasBench || hasPayg)
       ? (inPct > 0 && outPct > 0
         ? `-${inPct}% in / -${outPct}% out vs ${refLabel}`

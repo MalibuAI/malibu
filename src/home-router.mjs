@@ -470,7 +470,7 @@ function initPlayground() {
       const price = paygPrice(item?.price);
       if (price) {
         const cmp = resolvePriceComparison(item.id, price, canonicalCatalogId);
-        const discText = cmp.discountPct > 0 ? ` · ${cmp.discountPct}% off ${cmp.benchmarkLabel}` : '';
+        const discText = cmp.discountPct > 0 ? ` · ${cmp.discountPct}% off ${cmp.benchmarkBasis}` : '';
         rateLabelEl.textContent = `${price.prompt} in · ${price.completion} out / 1M${discText}`;
       } else {
         rateLabelEl.textContent = 'Discounted USD per 1M · 1M/day free tier';

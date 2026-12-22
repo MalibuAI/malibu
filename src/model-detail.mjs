@@ -19,7 +19,7 @@ import {
   paygPrice,
   relatedMemberNoteHtml,
 } from './models-data.mjs';
-import { resolvePriceComparison } from './pricing-benchmarks.mjs';
+import { deepseekComparisonHtml, resolvePriceComparison } from './pricing-benchmarks.mjs';
 import { formatContextWindow, formatMediaUsd, normalizeReasoningEfforts } from '../console/catalog-helpers.mjs';
 import { candidateSlugs, checkBundle, serviceSummary, formatUtc } from './model-verify.mjs';
 import { loadDisplayRateCard } from './member-display-prices.mjs';
@@ -373,7 +373,7 @@ function renderDetail(root, item, allItems) {
               <span class="payg-pill">${escapeHtml(poolLabel)}</span>
               ${item.kind === 'uncensored' ? '<span class="model-kind" data-kind="uncensored">Uncensored</span>' : '<span class="model-kind" data-kind="stock">Stock</span>'}
               ${item.tee ? '<span class="payg-pill">TEE Attested</span>' : ''}
-              ${cmp.discountPct > 0 ? `<span class="pricing-discount-pill">-${cmp.discountPct}% vs ${escapeHtml(cmp.benchmarkLabel)}</span>` : ''}
+              ${cmp.discountPct > 0 ? `<span class="pricing-discount-pill">-${cmp.discountPct}% vs ${escapeHtml(cmp.benchmarkBasis)}</span>` : ''}
               ${cmp.planBest && cmp.planDiscountPct > 0 ? formatPlanPillHtml(cmp) : ''}
             </div>
             <h1>${escapeHtml(item.name)}</h1>
@@ -428,6 +428,7 @@ function renderDetail(root, item, allItems) {
       </div>
     </section>
     ${memberPriceNoteText(item.price) ? `<p class="pricing-member-note">${escapeHtml(memberPriceNoteText(item.price))}</p>` : ''}
+    ${deepseekComparisonHtml(item)}
 
     <section class="model-detail-section" aria-label="One-line API integration">
       <h2>One-line API switch</h2>
