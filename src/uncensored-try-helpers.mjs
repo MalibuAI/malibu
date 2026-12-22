@@ -153,6 +153,7 @@ function appendMessageElement(doc, logEl, role, initialText) {
   const body = doc.createElement('div');
   body.className = 'seo-try-msg-body';
   body.textContent = initialText || '';
+  if (role === 'user') body.dataset.conversation = ''; // never translated on /zh/
 
   wrap.appendChild(label);
   wrap.appendChild(body);
@@ -343,6 +344,7 @@ export function initUncensoredTry({
             setStatus('Streaming response...');
           }
           assembled += ev.text;
+          assistantBody.dataset.conversation = '';
           assistantBody.textContent = assembled;
           logEl.scrollTop = logEl.scrollHeight;
         } else if (ev.type === 'done') {
@@ -355,6 +357,7 @@ export function initUncensoredTry({
         ? '(Model spent its reply budget on internal reasoning before answering. Try a shorter prompt or open Console Chat.)'
         : '(No text output returned.)';
       const renderedReply = finalReply || fallbackReply;
+      if (finalReply) assistantBody.dataset.conversation = '';
       assistantBody.textContent = renderedReply;
       pushTurnHistory(prompt, renderedReply);
 
@@ -377,7 +380,10 @@ export function initUncensoredTry({
         setStatus('Stopped.');
       } else {
         const info = classifyTryError(err, { usedSavedKey: keyPresent, hasSavedKey: savedKey });
-        if (assistantBody) assistantBody.textContent = info.message;
+        if (assistantBody) {
+          delete assistantBody.dataset.conversation;
+          assistantBody.textContent = info.message;
+        }
         setStatus(info.message, true);
         if (info.showUpgradeCta && upgradeCtaEl) {
           upgradeCtaEl.dataset.highlight = 'true';

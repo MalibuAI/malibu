@@ -1,11 +1,11 @@
 /**
- * Writes the Simplified Chinese pages (/zh/, /zh/plans/, /zh/unlimited/) into
+ * Writes the Simplified Chinese pages (ZH_PAGES in src/zh/translate.mjs) into
  * dist/ from the built English pages, and adds the language link and hreflang
- * tags to both versions. Runs after `vite build`; nothing is committed.
+ * tags to both versions. Runs after `vite build` and `seo:pages`; nothing is committed.
  *
  * Text lives in src/zh/text.json. A new or reworded English block shows in
  * English until it gets an entry, and this script lists it.
- * It edits the built English pages too, so each run needs a fresh `vite build`.
+ * It edits the built English pages too, so each run needs a fresh `npm run build`.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -52,6 +52,7 @@ export function buildZhPage(html, page, dict = ZH_TEXT, onMissing = null) {
     else if (name === 'og:url') el.attribs.content = SITE + ZH_PAGES[page];
   }
   for (const el of find((node) => node.name === 'link' && node.attribs.rel === 'canonical')) el.attribs.href = SITE + ZH_PAGES[page];
+  for (const el of find((node) => node.name === 'link' && node.attribs.type === 'text/markdown')) el.attribs.hreflang = 'en';
   // Structured data stays with the English page it describes.
   for (const el of find((node) => node.name === 'script' && node.attribs.type === 'application/ld+json')) DomUtils.removeElement(el);
 
@@ -75,7 +76,7 @@ export function buildZhPage(html, page, dict = ZH_TEXT, onMissing = null) {
 }
 
 function decodeEntities(value) {
-  const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', middot: '·', rarr: '→', larr: '←', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', hellip: '…', times: '×', copy: '©', infin: '∞' };
+  const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', middot: '·', rarr: '→', larr: '←', uarr: '↑', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', hellip: '…', times: '×', copy: '©', infin: '∞' };
   return value
     .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
     .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
@@ -87,7 +88,7 @@ function main() {
   for (const page of Object.keys(ZH_PAGES)) {
     const file = join(ROOT, 'dist', page, 'index.html');
     const html = readFileSync(file, 'utf8');
-    if (html.includes('data-lang-switch')) throw new Error(`${page} already has language links; run vite build first`);
+    if (html.includes('data-lang-switch')) throw new Error(`${page} already has language links; run npm run build first`);
     const out = join(ROOT, 'dist', ZH_PAGES[page], 'index.html');
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, addLanguageLinks(buildZhPage(html, page, ZH_TEXT, (key) => missing.add(key)), page, { zh: true }));

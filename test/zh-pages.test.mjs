@@ -4,12 +4,27 @@ import test from 'node:test';
 import { parseDocument, DomUtils } from 'htmlparser2';
 
 import { addLanguageLinks, buildZhPage, ZH_TEXT } from '../scripts/build-zh.mjs';
+import { renderSeoPageHtml } from '../scripts/build-seo.mjs';
+import { parseSeoMarkdown } from '../scripts/seo-lint.mjs';
 import { CORE_ROUTES } from '../scripts/build-sitemaps.mjs';
 import { RUNTIME_TEXT } from './zh-runtime-text.mjs';
 import { textKey, translateText, zhHref, ZH_PAGES } from '../src/zh/translate.mjs';
 
+const source = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+// /uncensored/ is compiled from Markdown and the live catalog, so render it here.
+const uncensoredPage = (catalog) => renderSeoPageHtml({
+  shellHtml: source('uncensored/shell/index.html'), slug: 'index', catalog, ...parseSeoMarkdown(source('content/uncensored/index.md')),
+});
+const demoModel = {
+  id: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', kind: 'uncensored', source: 'apple_silicon',
+  price: { prompt: '$0.10', completion: '$0.32' },
+};
+const flagship = {
+  id: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored', kind: 'uncensored', source: 'router',
+  status: 'live', maxContextTokens: 1_000_000, price: { prompt: '$0.15', completion: '$0.56' },
+};
 const english = Object.fromEntries(Object.keys(ZH_PAGES).map((page) => [
-  page, readFileSync(new URL(`..${page}index.html`, import.meta.url), 'utf8'),
+  page, page === '/uncensored/' ? uncensoredPage([{ ...demoModel, status: 'live' }, flagship]) : source(`${page.slice(1)}index.html`),
 ]));
 const amounts = (html) => {
   const doc = parseDocument(html);
@@ -47,6 +62,26 @@ for (const page of Object.keys(ZH_PAGES)) {
   });
 }
 
+test('/zh/uncensored/ has Chinese when models are busy, offline or missing', () => {
+  const missing = new Set();
+  for (const catalog of [[], [{ ...demoModel, status: 'busy' }], [{ ...flagship, maxContextTokens: 262_144 }]]) {
+    buildZhPage(uncensoredPage(catalog), '/uncensored/', ZH_TEXT, (key) => missing.add(key));
+  }
+  assert.deepEqual([...missing], [], 'add these to src/zh/text.json');
+});
+
+test('the demo chat: hint and sample prompts are Chinese, messages stay as written', () => {
+  const zh = buildZhPage(english['/uncensored/'], '/uncensored/');
+  assert.match(zh, /<textarea[^>]* placeholder="输入任何问题……"/);
+  assert.match(zh, /<link rel="alternate" type="text\/markdown"[^>]* hreflang="en"/);
+  const prompts = [...zh.matchAll(/data-try-prompt="([^"]*)"/g)].map((m) => m[1]);
+  assert.equal(prompts.length, 4);
+  for (const prompt of prompts) assert.match(prompt, /^用中文/);
+  const page = (attr) => buildZhPage(`<html><head></head><body><div${attr}>Stop</div><div class="site-footer-bottom"></div></body></html>`, '/uncensored/');
+  assert.match(page(''), /<div>停止<\/div>/);
+  assert.match(page(' data-conversation=""'), />Stop<\/div>/);
+});
+
 test('every translation keeps the numbers and elements of its English text', () => {
   const slots = (text) => (text.match(/\{\d+\}|\[\d+\]/g) || []).sort();
   for (const [en, zh] of Object.entries(ZH_TEXT)) {
@@ -64,6 +99,8 @@ test('text the page scripts write later has Chinese too', () => {
 test('links to translated pages stay in Chinese; other links are unchanged', () => {
   assert.equal(zhHref('/plans/#calculator'), '/zh/plans/#calculator');
   assert.equal(zhHref('/?utm=1'), '/zh/?utm=1');
+  assert.equal(zhHref('/uncensored/#instant-try'), '/zh/uncensored/#instant-try');
+  assert.equal(zhHref('/uncensored/what-is-uncensored-ai/'), null);
   assert.equal(zhHref('/console/keys'), null);
   assert.equal(zhHref('https://malibu.tech/plans/'), null);
   assert.equal(textKey('$29 for 24h').key, '${0} for {1}h');

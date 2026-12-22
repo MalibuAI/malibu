@@ -290,6 +290,33 @@ test('console/api.js exports demo token minting, AbortSignal support, and status
   }
 });
 
+test('the demo chat marks what the visitor and the model wrote, not its own notices', async () => {
+  const ask = async (streamFn) => {
+    const dom = makeFakeDom();
+    initUncensoredTry({ doc: dom.doc, streamFn });
+    dom.chip1.dispatchEvent({ type: 'click' });
+    await new Promise((r) => setTimeout(r, 15));
+    return dom.logEl.children.map((message) => message.children[1]);
+  };
+  const marked = (body) => 'conversation' in body.dataset;
+
+  // "Stop" is also a button label with a Chinese entry.
+  const [prompt, reply] = await ask(async function* () { yield { type: 'delta', text: 'Stop' }; yield { type: 'done', content: 'Stop' }; });
+  assert.equal(reply.textContent, 'Stop');
+  assert.ok(marked(prompt) && marked(reply));
+
+  const [, streaming] = await ask(async function* () { yield { type: 'delta', text: 'Stop' }; await new Promise(() => {}); });
+  assert.ok(marked(streaming), 'marked while the reply is still streaming');
+
+  const [, thinking] = await ask(async function* () { yield { type: 'reasoning', text: 'x' }; await new Promise(() => {}); });
+  assert.equal(thinking.textContent, 'Thinking...');
+  assert.ok(!marked(thinking));
+
+  const [, failed] = await ask(async function* () { yield { type: 'delta', text: 'Stop' }; throw new Error('cut'); });
+  assert.match(failed.textContent, /^Request failed/);
+  assert.ok(!marked(failed));
+});
+
 test('initUncensoredTry stays lazy on load, uses the demo session instead of a saved API key without consent, supports abort, and highlights CTA on quota error', async () => {
   let streamCalls = 0;
   const dom = makeFakeDom({ withOptions: false });

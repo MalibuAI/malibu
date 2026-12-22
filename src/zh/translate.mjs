@@ -9,10 +9,10 @@
  * scripts/build-zh.mjs runs this over the built HTML, and src/zh/runtime.mjs
  * runs it in the browser for text that page scripts write later.
  */
-export const ZH_PAGES = Object.freeze({ '/': '/zh/', '/plans/': '/zh/plans/', '/unlimited/': '/zh/unlimited/' });
+export const ZH_PAGES = Object.freeze({ '/': '/zh/', '/plans/': '/zh/plans/', '/unlimited/': '/zh/unlimited/', '/uncensored/': '/zh/uncensored/' });
 
-const SKIP_TAGS = new Set(['script', 'style', 'svg', 'code', 'pre', 'noscript', 'textarea']);
-const TEXT_ATTRS = ['aria-label', 'title', 'alt', 'placeholder', 'data-label'];
+const SKIP_TAGS = new Set(['script', 'style', 'svg', 'code', 'pre', 'noscript']);
+const TEXT_ATTRS = ['aria-label', 'title', 'alt', 'placeholder', 'data-label', 'data-try-prompt'];
 // Wording that carries a model name, so new models need no new entry.
 const PATTERNS = [
   [/^Copy model ID (.+)$/, '复制模型 ID $1'],
@@ -20,6 +20,11 @@ const PATTERNS = [
   [/^Code (.+) will be checked at monthly or annual checkout \(not the (\$\{\d+\}) trial\)\.$/, '优惠码 $1 将在月付或年付结账时验证（不适用于 $2 试用）。'],
   [/^(.+?) on (.+ \(.+\))\. (Live|Published) PAYG rate (.+) per (\{\d+\}M)\. (\{\d+\}%) of deposit stays spendable forever\.$/,
     (_, mix, model, source, rate, unit, kept, dict) => `${dict[mix] ?? mix}，模型：${model}。${source === 'Live' ? '实时' : '公布的'}按量付费价为每 ${unit} ${rate}。充值金额的 ${kept} 永久可用。`],
+  // Demo chat result line: any of first-token time, token count and speed.
+  [/^(No visible reply returned \()?((?:First token \{\d+\}m?s|\{\d+\} (?:output )?tokens|\{\d+\} tok\/s)(?: \| (?:\{\d+\} (?:output )?tokens|\{\d+\} tok\/s))*)(?:\)\.)?$/, (_, empty, stats) => {
+    const zh = stats.replace(/First token (\{\d+\}m?s)/, '首个 Token $1').replace(/(\{\d+\}) output tokens/, '输出 $1 Token').replace(/(\{\d+\}) tokens/, '$1 Token');
+    return empty ? `没有返回可见的回复（${zh}）。` : zh;
+  }],
 ];
 // Names, IDs, units and paths that read the same in both languages.
 const KEEP = [
@@ -59,20 +64,23 @@ export function translateText(text, dict, onMissing = null) {
 }
 
 export function zhHref(href) {
-  const match = /^(\/(?:plans\/|unlimited\/)?)([?#].*)?$/.exec(String(href || ''));
-  return match ? ZH_PAGES[match[1]] + (match[2] || '') : null;
+  const match = /^(\/[^?#]*)([?#].*)?$/.exec(String(href || ''));
+  return match && Object.hasOwn(ZH_PAGES, match[1]) ? ZH_PAGES[match[1]] + (match[2] || '') : null;
 }
 
 /** `dom` hides the difference between the browser DOM and the build's parser. */
 export function translateTree(root, dict, dom, onMissing = null) {
   const visit = (el) => {
-    if (SKIP_TAGS.has(dom.tag(el)) || dom.attr(el, 'translate') === 'no') return;
+    const tag = dom.tag(el);
+    // Chat messages are the visitor's and the model's own words.
+    if (SKIP_TAGS.has(tag) || dom.attr(el, 'translate') === 'no' || dom.attr(el, 'data-conversation') !== null) return;
     for (const name of TEXT_ATTRS) {
       const value = dom.attr(el, name);
       const next = value ? translateText(value, dict, onMissing) : null;
       if (next !== null && next !== value) dom.setAttr(el, name, next);
     }
-    if (dom.tag(el) === 'a' && dom.attr(el, 'data-lang-switch') === null) {
+    if (tag === 'textarea') return; // its attributes are page text, its value is not
+    if (tag === 'a' && dom.attr(el, 'data-lang-switch') === null) {
       const next = zhHref(dom.attr(el, 'href'));
       if (next) dom.setAttr(el, 'href', next);
     }
