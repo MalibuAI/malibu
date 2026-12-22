@@ -78,6 +78,7 @@ These return `400` with `code: "unsupported_parameter"` and a `param` naming the
 * `background: true`.
 * `truncation` other than `"disabled"`.
 * `response_format`. Use `text.format` instead.
+* A non-empty `provider` field. See [OpenRouter `provider` preferences](/api/chat-completions#openrouter-provider-preferences).
 
 Image, file, or audio input items, and built-in tool call items (web search, file search, computer use, code interpreter, MCP), are also rejected, but with `400 invalid_request` and `param: null`.
 

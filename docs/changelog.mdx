@@ -8,6 +8,10 @@ icon: list
 
 ## December 2026
 
+### OpenRouter `provider` field is refused (22 December 2026)
+
+- **Remove `provider` from request bodies.** `POST /v1/chat/completions`, `POST /v1/responses`, and `POST /v1/messages` return `400 unsupported_parameter` for a non-empty top-level `provider` field, before anything is charged. It used to be ignored without an error. See [OpenRouter `provider` preferences](/api/chat-completions#openrouter-provider-preferences).
+
 ### Ordered `models` fallback array and `X-Malibu-Sort` header (13 December 2026)
 
 - **Ordered `models` fallback arrays across buyer endpoints.** `POST /v1/chat/completions`, `POST /v1/responses`, and `POST /v1/messages` accept `models: [...]` (`1` to `5` candidate model IDs) with pre-stream failover before response bytes or charges commit.
