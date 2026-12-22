@@ -18,6 +18,7 @@ import {
 } from '../scripts/submit-indexnow.mjs';
 import { loadLiveData } from '../scripts/prerender-live.mjs';
 import { buildPricingCatalog } from '../src/models-data.mjs';
+import { UNLIMITED_PLAN } from '../src/plans-data.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -85,6 +86,18 @@ test('model FAQs omit Stripe card top-up and llms-full.txt states indexed and ac
       noindex: true,
       price: { prompt: '$0.10', completion: '$0.20' },
     },
+    {
+      id: 'live-noindex-model',
+      slug: 'live-noindex-model',
+      canonicalUrl: 'https://malibu.tech/models/live-noindex-model/',
+      name: 'Live Noindex Model',
+      kind: 'stock',
+      source: 'router',
+      status: 'live',
+      tee: false,
+      noindex: true,
+      price: { prompt: '$0.10', completion: '$0.20' },
+    },
   ];
 
   const faqs = buildModelFaqs(sampleModels[0]);
@@ -92,7 +105,7 @@ test('model FAQs omit Stripe card top-up and llms-full.txt states indexed and ac
   assert.doesNotMatch(serialized, /Stripe card top-up/i);
 
   const llms = renderLlmsFullTxt(sampleModels, '2026-12-13T00:00:00.000Z');
-  assert.match(llms, /1 indexed model pages \(1 active routes\) out of 2 total listed SKUs/);
+  assert.match(llms, /1 indexed model pages \(2 active routes\) out of 3 total listed SKUs/);
   assert.match(llms, /## Malibu Unlimited Plan/);
   assert.match(llms, /## Privacy, TEE & Verification/);
   assert.match(llms, /## Comparisons/);
@@ -100,14 +113,18 @@ test('model FAQs omit Stripe card top-up and llms-full.txt states indexed and ac
   assert.match(llms, /\$0\.082/);
   assert.ok(llms.includes('https://malibu.tech/models/deepseek-v4.1-flash-1214-uncensored-tee.md'));
   assert.ok(!llms.includes('offline-model.md'));
+  assert.ok(!llms.includes('live-noindex-model.md'));
   assert.doesNotMatch(llms, /lifetime commission/i);
   assert.doesNotMatch(llms, /earn 90%/i);
+
+  assert.ok(typeof UNLIMITED_PLAN.name === 'string' && UNLIMITED_PLAN.name.length > 0);
+  assert.ok(typeof UNLIMITED_PLAN.summary === 'string' && UNLIMITED_PLAN.summary.length > 0);
+  assert.ok(llms.includes(UNLIMITED_PLAN.name) && llms.includes(UNLIMITED_PLAN.summary));
+  assert.ok(!llms.includes('undefined'));
 
   const md = renderModelMarkdown(sampleModels[0], '2026-12-13T00:00:00.000Z');
   assert.ok(md.includes('# DeepSeek V4.1 Flash 1214 Uncensored TEE'));
   assert.ok(md.includes('deepseek-v4.1-flash-1214-uncensored-tee'));
-  const generatorSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'build-seo-models.mjs'), 'utf8');
-  assert.match(generatorSrc, /if \(!item\.noindex\)\s*\{\s*writeFileSync\(join\(distDir, 'models', `\$\{item\.slug\}\.md`\), renderModelMarkdown/);
 });
 
 test('buildSitemapSets emits real per-page <lastmod> where available and IndexNow helper aligns with key file', () => {
