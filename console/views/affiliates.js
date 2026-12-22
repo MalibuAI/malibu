@@ -103,7 +103,7 @@ export function mount(root, { openAccount, toast, navigate }) {
         Convert cleared commissions into Malibu inference credit for a <strong>+10% bonus</strong>. USDC withdrawals are paused; your balance stays in your account.
       </p>
       <div class="row">
-        <button class="btn" type="button" data-withdraw-usdc>Withdraw Base USDC</button>
+        <button class="btn" type="button" data-withdraw-usdc>View USDC balance</button>
         <button class="btn ghost" type="button" data-convert-credit disabled>Convert to Credit (+10%)</button>
       </div>
       ${readWalletAuthSession()?.chain === 'evm'
