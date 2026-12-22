@@ -121,7 +121,7 @@ test('balance.js gates the offer on the account and keeps the plan through sign-
   // Keyless PAYG is unchanged: the general signed-out panel and the agent-key
   // card still offer the keyless key.
   assert.match(renderSignedOutHtml(''), /data-prepaid/);
-  assert.match(bal, /data-prepaid>Create a separate keyless Base USDC key/);
+  assert.match(bal, /data-prepaid>\$\{CREATE_KEY_LABEL\}/);
 });
 
 test('the API refusal maps to sign-in copy', () => {

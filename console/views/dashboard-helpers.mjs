@@ -156,7 +156,7 @@ export function buildPaymentRailPills({
       { label: 'Card (Stripe)', cls: '' },
       { label: 'USDC (Base)', cls: '' },
       { label: 'USDT (Tron)', cls: '' },
-      { label: 'Keyless Prepaid API', cls: '' },
+      { label: 'No sign-in, pay as you go', cls: '' },
     ];
   }
   const pills = [{ label: '● USDC (Base)', cls: 'live' }];

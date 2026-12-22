@@ -357,7 +357,7 @@ export function formatUnlimitedSubscriptionError(err, fallback) {
     case 'stripe_account_frozen':
       return 'Card billing is paused on this account while a payment dispute is open.';
     case 'unlimited_sign_in_required':
-      return 'Sign in with GitHub, Google, or a crypto wallet to subscribe. Keyless and instant-signup keys cannot buy the Unlimited Plan because a lost key cannot be recovered.';
+      return 'Sign in with GitHub, Google, or a crypto wallet to subscribe. Keys created without signing in cannot buy the Unlimited Plan, because a lost key cannot be recovered.';
     case 'plan_not_found':
       return 'No card subscription was found on this account. Refresh the page.';
     case 'billing_portal_unavailable':

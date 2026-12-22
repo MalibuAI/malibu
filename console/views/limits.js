@@ -34,7 +34,7 @@ export function mount(root, { navigate, esc, openSignIn, openAccount, onAuthChan
           <h2>Sign in to inspect your account rate limits</h2>
           <p class="hint">Authenticated accounts see exact concurrency, per-second request rate, and daily free quota reset time.</p>
           <div class="row">
-            <button class="btn" type="button" data-signin>Sign in (GitHub or Wallet)</button>
+            <button class="btn" type="button" data-signin>Sign in</button>
             <button class="btn ghost" type="button" data-go="balance">View Payment Methods</button>
           </div>
         </div>`;

@@ -279,7 +279,7 @@ const KEY_POLICY_ERROR_MESSAGES = {
   invalid_budget_interval: 'Budget reset interval must be none, daily, weekly, or monthly.',
   invalid_webhook_url: 'Webhook URL must be https:// on port 443 with a public host name, no credentials, and no fragment.',
   invalid_spend_alert: 'Spend alert thresholds must be up to 10 whole percentages between 1 and 100.',
-  key_budget_locked: 'This API key has safety controls, so it cannot change key policies or other keys. Sign in with GitHub or a wallet to manage them.',
+  key_budget_locked: 'This API key has safety controls, so it cannot change key policies or other keys. Sign in with Google, GitHub or a wallet to manage them.',
   key_budgets_unavailable: 'Key safety controls are temporarily unavailable. Retry shortly.',
   api_key_not_found: 'API key was not found or has already been revoked.',
 };

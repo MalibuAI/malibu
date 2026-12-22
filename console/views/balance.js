@@ -34,6 +34,7 @@ import {
   getActivePromos,
   cancelCryptoPromoClaim,
 } from '../api.js';
+import { CREATE_KEY_LABEL, createNoLoginKey } from '../no-login-key.mjs';
 import {
   STUDIO_BONUS_CLARITY_NOTE,
   clearStoredPromoCode,
@@ -260,16 +261,15 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     const keepPlanView = !signedIn && Boolean(urlPlanId || peekPendingPlan());
     btn.disabled = true;
     try {
-      const res = await createPrepaidAccount();
-      const apiKey = res?.api_key || res?.key || '';
-      if (!apiKey || !saveKey(apiKey)) {
-        throw new Error('Could not save prepaid API key.');
+      const choice = await createNoLoginKey({ create: createPrepaidAccount, save: saveKey, hasCurrentKey: signedIn });
+      if (choice === 'keep') {
+        btn.disabled = false;
+        return;
       }
       onAuthChanged?.();
-      toast?.('Keyless paid API key created and saved.');
       navigate?.(keepPlanView ? 'balance' : 'keys');
     } catch (err) {
-      toast?.(err?.message || 'Could not create prepaid account.', 'error');
+      toast?.(err?.message || 'Could not create an API key.', 'error');
       btn.disabled = false;
     }
   }
@@ -495,7 +495,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           <div class="need-usdc-body">
             <p><strong>1. From Coinbase:</strong> Choose <em>Send → USDC</em> and select <strong>Base</strong> as the network (zero Coinbase withdrawal fee).</p>
             <p><strong>2. From another wallet / exchange:</strong> Bridge USDC to Base, or keep API keys funded via your 1-click browser wallet above.</p>
-            <p><strong>3. Isolated agent key:</strong> <button type="button" class="linkish" data-prepaid>Create a separate keyless Base USDC key</button>.</p>
+            <p><strong>3. Isolated agent key:</strong> <button type="button" class="linkish" data-prepaid>${CREATE_KEY_LABEL}</button>. It starts a separate, empty account.</p>
           </div>
         </details>
         </div>
@@ -545,7 +545,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
               <strong>Card billing paused</strong>
               <span data-stripe-frozen-copy>Card top-ups are suspended while a payment dispute is open.</span>
             </div>
-            <p class="hint" data-stripe-locked-hint hidden>This key has a spending budget, so it cannot start card top-ups. Sign in with GitHub or a wallet to add funds by card.</p>
+            <p class="hint" data-stripe-locked-hint hidden>This key has a spending budget, so it cannot start card top-ups. Sign in with Google, GitHub or a wallet to add funds by card.</p>
 
             <form data-stripe-form>
               <div class="preset-chips" data-stripe-presets role="group" aria-label="Quick card top-up amounts"></div>
@@ -652,7 +652,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         <span data-ar-circuit-copy>Auto-recharge paused automatically after card charge failures. Update your card with a new top-up and re-enable when ready.</span>
       </div>
 
-      <p class="hint" data-ar-locked-hint hidden>This key has a spending budget, so it can view auto-recharge settings but cannot change them. Sign in with GitHub or a wallet to manage auto-recharge.</p>
+      <p class="hint" data-ar-locked-hint hidden>This key has a spending budget, so it can view auto-recharge settings but cannot change them. Sign in with Google, GitHub or a wallet to manage auto-recharge.</p>
 
       <div class="ar-summary-bar" data-ar-summary>
         <span data-ar-card-summary>No saved card yet. Complete a card top-up with &ldquo;Save card for auto-recharge&rdquo; checked first.</span>
@@ -694,7 +694,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         <span class="badge" data-alert-badge>Off</span>
       </div>
       <p class="hint">Malibu posts a signed <code>balance.low</code> webhook when your available balance drops below the threshold: once per drop, and at most once an hour. <a class="linkish" href="/docs/guides/payments#low-balance-alerts">Webhook format and signature →</a></p>
-      <p class="hint" data-alert-locked hidden>This key has a budget, so it can see this alert but not change or test it. Sign in with GitHub or a wallet to manage it.</p>
+      <p class="hint" data-alert-locked hidden>This key has a budget, so it can see this alert but not change or test it. Sign in with Google, GitHub or a wallet to manage it.</p>
       <form data-alert-form>
         <div class="field">
           <label for="alert-threshold">Alert below (USDC)</label>

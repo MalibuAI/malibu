@@ -10,6 +10,7 @@ import {
   normalizeMemberTiersCatalog,
   unlimitedPlanModel,
 } from '../../src/plans-data.mjs';
+import { CREATE_KEY_LABEL } from '../no-login-key.mjs';
 import { OFFICIAL_MODEL_BENCHMARKS, formatBenchmarkUsd } from '../../src/pricing-benchmarks.mjs';
 
 export const BASE_CHAIN_ID = 8453;
@@ -371,7 +372,7 @@ export function formatStripeError(err, fallback = 'Card payment request failed.'
   const code = String(err?.body?.error?.code || err?.code || '').trim().toLowerCase();
   switch (code) {
     case 'key_budget_locked':
-      return 'This API key has a spending budget, so it cannot start card top-ups or change auto-recharge. Sign in with GitHub or a wallet to manage billing.';
+      return 'This API key has a spending budget, so it cannot start card top-ups or change auto-recharge. Sign in with Google, GitHub or a wallet to manage billing.';
     case 'stripe_account_frozen':
       return 'Card top-ups and auto-recharge are paused while a payment dispute or clawback balance is open.';
     case 'no_payment_method':
@@ -545,7 +546,7 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
       <p class="hint" style="margin:0;">Consumed subscription fee for flat-rate ${escapeBalanceHtml(UNLIMITED_PLAN.modelName)} across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent slots, built for Claude Code, Codex, Cline, Cursor, OpenCode, and Pi.</p>
       ${specsGrid}
     </div>`;
-    return `<div class="panel" style="margin-top:0;"><h2>Sign in to activate ${escapeBalanceHtml(UNLIMITED_PLAN.name)} ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d)</h2><p class="hint">Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to pay the $${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} monthly subscription fee by card (renews automatically, cancel in 1 click) or for 30 days from a Base USDC or Tron USDT balance (renew by hand) for flat-rate ${escapeBalanceHtml(UNLIMITED_PLAN.modelName)} across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent coding-agent slots (no monthly token cap, a slower lane on very heavy days; excludes ${exclHtml}). Consumed on activation, stackable with Starter to Max Member Tiers.</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button></div></div>${unlimitedPreview}`;
+    return `<div class="panel" style="margin-top:0;"><h2>Sign in to activate ${escapeBalanceHtml(UNLIMITED_PLAN.name)} ($${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} / ${UNLIMITED_PLAN.durationDays}d)</h2><p class="hint">Sign in with Google, GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to pay the $${escapeBalanceHtml(UNLIMITED_PLAN.priceUsd)} monthly subscription fee by card (renews automatically, cancel in 1 click) or for 30 days from a Base USDC or Tron USDT balance (renew by hand) for flat-rate ${escapeBalanceHtml(UNLIMITED_PLAN.modelName)} across ${UNLIMITED_PLAN.maxConcurrentSlots} concurrent coding-agent slots (no monthly token cap, a slower lane on very heavy days; excludes ${exclHtml}). Consumed on activation, stackable with Starter to Max Member Tiers.</p><div class="row"><button class="btn" type="button" data-account>Sign in</button></div></div>${unlimitedPreview}`;
   }
   const unlimitedCard = opts.unlimitedCardHtml || `<div class="pass-unlimited-card" style="margin-top:12px;">
       <div class="pass-unlimited-top">
@@ -588,8 +589,8 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
       ? minDiscountLabel
       : `${minDiscountLabel} to ${maxDiscountLabel}`;
     const copy = mTier
-      ? `Sign in with GitHub or your crypto wallet to deposit ${escapeBalanceHtml(fmtTierUsd(mTier.priceUsd))} by Card ($${STRIPE_DEFAULT_MIN_TOPUP_USD} min), Base USDC, or Tron USDT. Paid deposits over ${escapeBalanceHtml(memberStatus.windowDays)} days unlock ${escapeBalanceHtml(mTier.name)} automatically, and 100% stays spendable as non-expiring universal credits.`
-      : `Sign in with GitHub or your crypto wallet to fund with Card (Stripe), Base USDC, or Tron USDT. Deposits over ${escapeBalanceHtml(memberStatus.windowDays)} days unlock ${escapeBalanceHtml(rangeLabel)} off ${escapeBalanceHtml(memberStatus.models.length)} covered models automatically.`;
+      ? `Sign in with Google, GitHub or your crypto wallet to deposit ${escapeBalanceHtml(fmtTierUsd(mTier.priceUsd))} by Card ($${STRIPE_DEFAULT_MIN_TOPUP_USD} min), Base USDC, or Tron USDT. Paid deposits over ${escapeBalanceHtml(memberStatus.windowDays)} days unlock ${escapeBalanceHtml(mTier.name)} automatically, and 100% stays spendable as non-expiring universal credits.`
+      : `Sign in with Google, GitHub or your crypto wallet to fund with Card (Stripe), Base USDC, or Tron USDT. Deposits over ${escapeBalanceHtml(memberStatus.windowDays)} days unlock ${escapeBalanceHtml(rangeLabel)} off ${escapeBalanceHtml(memberStatus.models.length)} covered models automatically.`;
     const previewTiers = memberStatus.tiers.map((t) => {
       const priceLabel = escapeBalanceHtml(fmtTierUsd(t.priceUsd));
       return `<div class="pass-tier-card ${t.id === requestedPlanId ? 'is-requested' : ''}">
@@ -608,13 +609,13 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
       <div class="pass-tier-grid" style="margin-top:12px;">${previewTiers}</div>
       ${unlimitedCard}
     </div>`;
-    return `<div class="panel" style="margin-top:0;"><h2>${heading}</h2><p class="hint">${copy}</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button><button class="btn ghost" type="button" data-prepaid>Create keyless paid key</button></div></div>${plansPreview}`;
+    return `<div class="panel" style="margin-top:0;"><h2>${heading}</h2><p class="hint">${copy}</p><div class="row"><button class="btn" type="button" data-account>Sign in</button><button class="btn ghost" type="button" data-prepaid>${CREATE_KEY_LABEL}</button></div></div>${plansPreview}`;
   }
   const tier = requestedPlanId ? (tiers || []).find((t) => t.id === requestedPlanId) : null;
   const heading = tier ? `Sign in to activate ${escapeBalanceHtml(tier.name)} ($${escapeBalanceHtml(tier.priceUsd)})` : 'Sign in to add funds (Card, Base USDC, Tron USDT) or manage plans';
   const copy = tier
-    ? `Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to fund $${escapeBalanceHtml(tier.priceUsd)} and activate ${escapeBalanceHtml(tier.name)} by Card ($${STRIPE_DEFAULT_MIN_TOPUP_USD} min), Base USDC, or Tron USDT. 100% stays spendable as non-expiring universal credits across all live models.`
-    : 'Sign in with GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to fund with Card (Stripe), Base USDC, or Tron USDT, unlock Member Tiers, or withdraw earnings. Or create a keyless paid API key.';
+    ? `Sign in with Google, GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to fund $${escapeBalanceHtml(tier.priceUsd)} and activate ${escapeBalanceHtml(tier.name)} by Card ($${STRIPE_DEFAULT_MIN_TOPUP_USD} min), Base USDC, or Tron USDT. 100% stays spendable as non-expiring universal credits across all live models.`
+    : 'Sign in with Google, GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to fund with Card (Stripe), Base USDC, or Tron USDT, unlock Member Tiers, or withdraw earnings. Or create an API key without signing in: pay as you go, but it cannot be recovered if you lose it.';
   const previewTiers = (tiers || []).map((t) => `<div class="pass-tier-card ${t.id === requestedPlanId ? 'is-requested' : ''}">
       <div class="pass-tier-head"><strong>${escapeBalanceHtml(t.shortName)}</strong><span class="badge ${t.badge === 'Most Popular' ? 'pro' : ''}">${escapeBalanceHtml(t.badge || t.headlineTokens)}</span></div>
       <div class="pass-tier-price">$${escapeBalanceHtml(t.priceUsd)}<span style="font-size:11px;color:rgba(250,251,255,0.55);font-weight:400;"> / 30d</span></div>
@@ -631,7 +632,7 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
     <div class="pass-tier-grid" style="margin-top:12px;">${previewTiers}</div>
     ${unlimitedCard}
   </div>`;
-  return `<div class="panel" style="margin-top:0;"><h2>${heading}</h2><p class="hint">${copy}</p><div class="row"><button class="btn" type="button" data-account>Sign in (GitHub or Wallet)</button><button class="btn ghost" type="button" data-prepaid>Create keyless paid key</button></div></div>${plansPreview}`;
+  return `<div class="panel" style="margin-top:0;"><h2>${heading}</h2><p class="hint">${copy}</p><div class="row"><button class="btn" type="button" data-account>Sign in</button><button class="btn ghost" type="button" data-prepaid>${CREATE_KEY_LABEL}</button></div></div>${plansPreview}`;
 }
 
 export function isMemberTiersEnabled(catalog) {

@@ -129,7 +129,7 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
     el.innerHTML = `
       <p>${esc(copy.title)}</p>
       <p class="hint">${esc(copy.hint)}</p>
-      <button class="btn" type="button" data-signin>Sign in (GitHub or Wallet)</button>
+      <button class="btn" type="button" data-signin>Sign in</button>
       <p style="margin-top:16px;"><button type="button" class="linkish" data-action="chat">Return to chat</button> or paste a key via the account menu in the bottom-left.</p>`;
     bindNoKeyActions();
   }
@@ -139,12 +139,12 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
     el.innerHTML = `
       <p class="err">${esc(copy.title)}</p>
       <p class="hint">${esc(copy.hint)}</p>
-      <button class="btn" type="button" data-signin>Sign in (GitHub or Wallet)</button>
+      <button class="btn" type="button" data-signin>Sign in</button>
       <p style="margin-top:16px;"><button type="button" class="linkish" data-action="chat">Return to chat</button></p>`;
     bindNoKeyActions();
   }
 
-  const LOCKED_REASON = 'Locked because this API key has a spending budget, model allowlist, or spend-alert webhook. Sign in with GitHub or a wallet to manage policies or other keys.';
+  const LOCKED_REASON = 'Locked because this API key has a spending budget, model allowlist, or spend-alert webhook. Sign in with Google, GitHub or a wallet to manage policies or other keys.';
 
   function normalizeCatalogOptions(modelsResp, currentAllowed) {
     const ids = new Set();
@@ -395,13 +395,13 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
           <button class="btn ghost" type="button" data-mint>Sign in to mint key</button>
         </div>
         ${kv.locked
-          ? '<p class="hint" data-key-locked-hint style="margin-top:8px;">This key has safety controls (budget, model allowlist, or webhook), so rotating keys, changing policies, and revoking other keys are disabled. Sign in with GitHub or a wallet to manage them.</p>'
+          ? '<p class="hint" data-key-locked-hint style="margin-top:8px;">This key has safety controls (budget, model allowlist, or webhook), so rotating keys, changing policies, and revoking other keys are disabled. Sign in with Google, GitHub or a wallet to manage them.</p>'
           : '<p class="hint" style="margin-top:8px;">Rotating issues a new key and revokes the one used for this request.</p>'}`;
       if (keys.length) {
         html += '<div class="panel" style="margin-top:20px;"><h2>Account keys</h2>';
         if (kv.budgets) {
           html += kv.locked
-            ? '<p class="hint">This key has active safety controls, so it cannot change policies or revoke other keys. Sign in with GitHub or a wallet to manage them.</p>'
+            ? '<p class="hint">This key has active safety controls, so it cannot change policies or revoke other keys. Sign in with Google, GitHub or a wallet to manage them.</p>'
             : '<p class="hint">Configure USDC budgets with optional UTC daily/weekly/monthly resets, canonical model allowlists, and once-per-period spend-alert webhooks. Requests over budget fail with <code>key_budget_exceeded</code>; disallowed models fail with <code>model_not_allowed_for_key</code>. Keys with safety controls cannot be rotated.</p>';
         }
         for (const k of keys) {

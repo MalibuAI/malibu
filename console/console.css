@@ -3996,3 +3996,15 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
     transition: none;
   }
 }
+
+/* Save-your-key dialog (console/no-login-key.mjs) */
+dialog.key-once { width: min(460px, 92vw); color: #FAFBFF; }
+dialog.key-once::backdrop { background: rgba(15, 27, 38, 0.72); backdrop-filter: blur(4px); }
+dialog.key-once .key-box { margin: 0; }
+dialog.key-once .key-box code { user-select: all; }
+dialog.key-once .actions { margin-top: 12px; }
+dialog.key-once .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+dialog.key-once .key-once-status { min-height: 20px; margin: 8px 0; }
+dialog.key-once .key-once-check { display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 0; font-family: inherit; font-size: 14px; letter-spacing: normal; text-transform: none; color: #FAFBFF; cursor: pointer; }
+dialog.key-once .key-once-check input { width: 18px; height: 18px; margin: 0; padding: 0; flex: none; accent-color: #F76B57; }
+dialog.key-once .key-once-foot { margin: 16px 0 0; }
