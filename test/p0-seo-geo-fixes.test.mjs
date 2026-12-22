@@ -71,7 +71,7 @@ test('model FAQs omit Stripe card top-up and llms-full.txt states indexed and ac
       status: 'live',
       tee: true,
       noindex: false,
-      price: { prompt: '$0.29', completion: '$1.19' },
+      price: { prompt: '$0.29', completion: '$1.19', cached: '$0.082' },
     },
     {
       id: 'offline-model',
@@ -93,6 +93,11 @@ test('model FAQs omit Stripe card top-up and llms-full.txt states indexed and ac
 
   const llms = renderLlmsFullTxt(sampleModels, '2026-12-13T00:00:00.000Z');
   assert.match(llms, /1 indexed model pages \(1 active routes\) out of 2 total listed SKUs/);
+  assert.match(llms, /## Malibu Unlimited Plan/);
+  assert.match(llms, /## Privacy, TEE & Verification/);
+  assert.match(llms, /## Comparisons/);
+  assert.match(llms, /Cached \/ 1M/);
+  assert.match(llms, /\$0\.082/);
 });
 
 test('buildSitemapSets emits real per-page <lastmod> where available and IndexNow helper aligns with key file', () => {

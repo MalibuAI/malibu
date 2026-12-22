@@ -6,24 +6,29 @@
 
 - [Models & Pricing](https://malibu.tech/models/): Uncensored (abliterated) and frontier models across text, code, reasoning, and tools, with published USD per-million-token rates and cached prompt discounts.
 - Highlighted uncensored & TEE routes:
+  - `deepseek-v4.1-flash-1214`: $0.099 in / $0.395 out ($0.002 cached) per 1M tokens.
+  - `deepseek-v4.1-flash-1214-uncensored`: $0.14 in / $0.48 out ($0.024 cached) per 1M tokens.
+  - `deepseek-v4.1-flash-1214-uncensored-tee`: $0.58 in / $1.79 out ($0.082 cached) per 1M tokens (hardware-attested TEE route).
+  - `glm-5.3-flash-uncensored`: $0.096 in / $0.32 out ($0.024 cached) per 1M tokens (free daily pool eligible).
+  - `qwen-4-35b-uncensored`: $0.12 in / $0.72 out ($0.03 cached) per 1M tokens.
+  - `glm-5.3-uncensored`: $1.29 in / $2.69 out ($0.20 cached) per 1M tokens.
+  - `kimi-k3.1-pro-uncensored`: $1.74 in / $3.48 out ($0.22 cached) per 1M tokens.
+  - `deepseek-v4.1-flash-uncensored`: $0.150 in / $0.560 out ($0.03 cached) per 1M tokens.
   - `deepseek-v4.1-flash`: $0.042 in / $0.175 out per 1M tokens.
-  - `deepseek-v4.1-flash-uncensored`: $0.150 in / $0.560 out per 1M tokens.
-  - `deepseek-v4.1-flash-1214-uncensored-tee`: $0.58 in / $1.79 out per 1M tokens (hardware-attested TEE route).
-  - `glm-5.3-flash-uncensored`: $0.096 in / $0.32 out per 1M tokens.
-  - `kimi-k3.1-pro-uncensored`: $1.74 in / $3.48 out per 1M tokens.
   - Frontier models including Claude, GPT, Gemini, DeepSeek V4.1, Kimi K3/K3.1, GLM 5.2/5.3, and Qwen 3/4.
 - Live availability, pricing, and machine-readable GEO feeds:
   - Full model & guide index: https://malibu.tech/llms-full.txt
   - Public rate card: https://api.malibu.tech/v1/rate-card (no key; 1,000,000 credits = $1 USD).
   - Normalized price index: https://malibu.tech/pricing-index.json (CSV: https://malibu.tech/pricing-index.csv).
   - Live model health & capabilities: https://malibu.tech/model-health.json (and https://api.malibu.tech/v1/models).
+  - Live per-model latency & tok/s telemetry: https://api.malibu.tech/v1/speed (no key).
   - OpenAPI 3.1 specification: https://malibu.tech/openapi.json.
   - Live Apple Silicon warm pool: https://api.malibu.tech/v1/stats/models (no key).
 
 ## Use it
 
 - [Console & Chat](https://malibu.tech/console/): Web chat, Agent mode, Billing, API keys, and Affiliate dashboard. Sign in in 1 click with a Phantom or EVM wallet, or with GitHub.
-- [API Keys](https://malibu.tech/console/keys/): Mint `mp_*` keys for the OpenAI-compatible API (`base_url = https://api.malibu.tech/v1`) and Anthropic Messages facade (`ANTHROPIC_BASE_URL = https://api.malibu.tech`). Works with Claude Code, Hermes Agent (`hermes plugins install malibu`), Codex, Cline, Roo Code, Cursor, and OpenAI SDKs.
+- [API Keys](https://malibu.tech/console/keys/): Mint `mp_*` keys for the OpenAI-compatible API (`base_url = https://api.malibu.tech/v1`) and Anthropic Messages facade (`ANTHROPIC_BASE_URL = https://api.malibu.tech`). Works with Claude Code, Hermes Agent (`hermes plugins install malibu`), OpenCode, Codex, Cline, Continue, Cursor, Vercel AI SDK (`@malibu-ai/ai-sdk-provider`), SillyTavern (https://github.com/malibu-integrations/sillytavern-malibu), and OpenAI/Anthropic SDKs.
 - [Hermes Agent integration guide](https://malibu.tech/docs/integrations/hermes): Official plugin catalog provider (`hermes --provider malibu`).
 - [OpenAI SDK guide](https://malibu.tech/docs/guides/openai-sdk): Python and TypeScript examples, streaming, and tool calls.
 - [Download for Mac](https://malibu.tech/host/): Malibu for Mac runs local AI privately on Apple Silicon and lets eligible Macs join the community pool.
@@ -33,7 +38,7 @@
 ## Pricing & Payments
 
 - Free daily allowance: 1,000,000 free tokens per day (input + output, UTC reset) on available standard Apple Silicon pool models, no card required.
-- Pay-as-you-go API: Zero subscriptions or monthly minimums. Fund and withdraw prepaid balances in USD via USDC on Base (0 gas via EIP-3009) at https://malibu.tech/console/?view=balance, or pay per request without an account over x402.
+- Pay-as-you-go API: Zero subscriptions or monthly minimums. Fund prepaid balances in USD by card, Base USDC (0 gas via EIP-3009), or Tron USDT at https://malibu.tech/console/?view=balance (withdrawals in Base USDC), or pay per request without an account over x402.
 - [x402 pay-per-request](https://x402.malibu.tech/llms.txt): Pay per call in USDC on Base via HTTP 402 at https://x402.malibu.tech/v1/chat/completions. Discovery: https://x402.malibu.tech/.well-known/x402
 
 ## Pricing (Member Tiers & Unlimited Plan)
