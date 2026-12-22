@@ -429,7 +429,7 @@ test('no remaining betaCap references or retired 50-seat Unlimited cap copy acro
   assert.equal('betaCap' in UNLIMITED_PLAN, false);
   const skipDirs = new Set(['node_modules', '.git', 'dist']);
   const textExt = /\.(?:js|mjs|ts|html|mdx|md|json)$/;
-  const copyRe = /\b50 max\b|50-subscriber|limited to 50 seats|\b50 seats\b|The Unlimited Plan beta is/i;
+  const copyRe = /\b50 max\b|50-subscriber|limited to 50 seats|\b50 seats\b|The Unlimited Plan beta is|up to 2 seats|\b2-seat\b|\$58\/mo|stackable to 2\b/i;
   const walk = (dir) => {
     const out = [];
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -440,13 +440,13 @@ test('no remaining betaCap references or retired 50-seat Unlimited cap copy acro
     }
     return out;
   };
-  const copyDirs = new Set(['console', 'src', 'plans', 'unlimited', 'docs']);
-  for (const root of ['console', 'src', 'plans', 'unlimited', 'docs', 'scripts']) {
+  const copyDirs = new Set(['console', 'src', 'plans', 'unlimited', 'docs', 'vs', 'content', 'public']);
+  for (const root of ['console', 'src', 'plans', 'unlimited', 'docs', 'vs', 'content', 'public', 'scripts']) {
     for (const file of walk(join(process.cwd(), root))) {
       const content = readFileSync(file, 'utf8');
       assert.equal(content.includes('betaCap'), false, `${file} must not reference betaCap`);
       if (copyDirs.has(root)) {
-        assert.equal(copyRe.test(content), false, `${file} must not advertise the retired 50-seat beta cap`);
+        assert.equal(copyRe.test(content), false, `${file} must not advertise a retired 50-seat beta cap or 2-seat Unlimited cap`);
       }
     }
   }
