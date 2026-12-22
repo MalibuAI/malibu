@@ -235,6 +235,47 @@ export function sortMemberModelsByDemand(models, routerStats = null) {
     .map((x) => x.m);
 }
 
+const MODEL_CHECK_SVG = '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8.5 L6.5 11.5 L12.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+function formatTierCardModelName(name) {
+  const safe = escapeText(name);
+  return safe.replace(/^(GPT-\d+(?:\.\d+)?)\b/, '<span class="plans-nowrap">$1</span>');
+}
+
+export function renderTierCardModelsSectionHtml(models, routerStats = null) {
+  const sorted = sortMemberModelsByDemand(models, routerStats);
+  if (!sorted.length) return '';
+  const top = sorted.slice(0, 4);
+  const rest = sorted.slice(4);
+  const renderItems = (items) => items.map((m) => `<li>
+                ${MODEL_CHECK_SVG}
+                <span>${formatTierCardModelName(m.name)}</span>
+              </li>`).join('\n              ');
+  const topHtml = `<ul class="plans-card-list plans-card-list--models" aria-label="Top covered models">
+              ${renderItems(top)}
+            </ul>`;
+  if (!rest.length) return topHtml;
+  return `${topHtml}
+            <details class="plans-models-more" data-models-more>
+              <summary><span class="plans-models-more-closed">+ ${rest.length} more covered models</span><span class="plans-models-more-open">Show fewer models</span><svg class="plans-models-more-chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 4.5 L6 7.5 L9 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+              <ul class="plans-card-list plans-card-list--models" aria-label="More covered models">
+                ${renderItems(rest)}
+              </ul>
+            </details>`;
+}
+
+export function renderCalcModelOptionsHtml(models, routerStats = null) {
+  const sorted = sortMemberModelsByDemand(models, routerStats);
+  if (!sorted.length) return '';
+  return sorted.map((m) => {
+    const payg = m.payg || MEMBER_RATE_CARD_SNAPSHOT[m.apiId] || null;
+    const label = payg
+      ? `${m.name} (${formatMemberUsdRate(payg.in)} / ${formatMemberUsdRate(payg.out)})`
+      : m.name;
+    return `<option value="${escapeText(m.apiId)}">${escapeText(label)}</option>`;
+  }).join('\n              ');
+}
+
 export function renderMemberRateRowsHtml(models, tiers = MEMBER_TIERS, routerStats = null) {
   const list = sortMemberModelsByDemand(models, routerStats);
   const byId = new Map((Array.isArray(tiers) ? tiers : MEMBER_TIERS).map((t) => [t.id, t]));
@@ -325,10 +366,44 @@ function reorderCalculatorSelect(models, routerStats = null) {
   }
 }
 
+function bindTierCardModelToggles() {
+  // Every tier covers the same models, so a "more models" toggle opens and
+  // closes the toggles of the cards in the same grid row, keeping that row the
+  // same height. Cards in other rows (2-column tablets, stacked phones) are
+  // left alone, so a tap never moves the card the reader is looking at.
+  // offsetTop ignores the featured card's translateY lift.
+  const rowOf = (toggle) => toggle.closest('.plans-tier-card')?.offsetTop ?? NaN;
+  document.querySelectorAll('details[data-models-more]').forEach((toggle) => {
+    if (toggle.dataset.toggleBound) return;
+    toggle.dataset.toggleBound = '1';
+    toggle.addEventListener('toggle', () => {
+      const row = rowOf(toggle);
+      document.querySelectorAll('details[data-models-more]').forEach((other) => {
+        if (other === toggle || other.open === toggle.open) return;
+        if (Math.abs(rowOf(other) - row) < 2) other.open = toggle.open;
+      });
+    });
+  });
+}
+
+function hydrateTierCardLists(models, routerStats = null) {
+  if (!Array.isArray(models) || !models.length) return;
+  const html = renderTierCardModelsSectionHtml(models, routerStats);
+  if (!html) return;
+  const regions = document.querySelectorAll('[data-tier-models-region]');
+  if (!regions.length) return;
+  regions.forEach((region) => {
+    const wasOpen = Boolean(region.querySelector('details[data-models-more]')?.open);
+    region.innerHTML = html;
+    if (wasOpen) {
+      const nextDetails = region.querySelector('details[data-models-more]');
+      if (nextDetails) nextDetails.open = true;
+    }
+  });
+  bindTierCardModelToggles();
+}
+
 async function hydrateLiveMemberTiers(calc) {
-  const routerPromise = fetch('/v1/stats/router.json', { headers: { Accept: 'application/json' } })
-    .then((r) => (r.ok ? r.json() : null))
-    .catch(() => null);
   try {
     const catalogRes = await fetch('/api/mp/v1/plans/catalog', { headers: { Accept: 'application/json' } });
     if (!catalogRes.ok) return;
@@ -350,15 +425,20 @@ async function hydrateLiveMemberTiers(calc) {
 
     const initialOrder = live.models.map((m) => m.apiId).join(',');
     hydrateRateTable(live, null);
+    hydrateTierCardLists(live.models, null);
     calc?.updateTiers(live.tiers);
 
-    routerPromise.then((routerStats) => {
-      if (!routerStats) return;
-      const nextOrder = sortMemberModelsByDemand(live.models, routerStats).map((m) => m.apiId).join(',');
-      if (nextOrder === initialOrder) return;
-      hydrateRateTable(live, routerStats);
-      reorderCalculatorSelect(live.models, routerStats);
-    });
+    fetch('/v1/stats/router.json', { headers: { Accept: 'application/json' } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((routerStats) => {
+        if (!routerStats) return;
+        const nextOrder = sortMemberModelsByDemand(live.models, routerStats).map((m) => m.apiId).join(',');
+        if (nextOrder === initialOrder) return;
+        hydrateRateTable(live, routerStats);
+        hydrateTierCardLists(live.models, routerStats);
+        reorderCalculatorSelect(live.models, routerStats);
+      })
+      .catch(() => {});
   } catch {
     // Keep SSR Member Tiers view if the live catalog cannot be fetched.
   }
@@ -373,22 +453,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       if (next !== current) link.setAttribute('href', next);
     });
   }
-  // Every tier covers the same models, so a "more models" toggle opens and
-  // closes the toggles of the cards in the same grid row, keeping that row the
-  // same height. Cards in other rows (2-column tablets, stacked phones) are
-  // left alone, so a tap never moves the card the reader is looking at.
-  // offsetTop ignores the featured card's translateY lift.
-  const modelToggles = [...document.querySelectorAll('details[data-models-more]')];
-  const rowOf = (toggle) => toggle.closest('.plans-tier-card')?.offsetTop ?? NaN;
-  modelToggles.forEach((toggle) => {
-    toggle.addEventListener('toggle', () => {
-      const row = rowOf(toggle);
-      modelToggles.forEach((other) => {
-        if (other === toggle || other.open === toggle.open) return;
-        if (Math.abs(rowOf(other) - row) < 2) other.open = toggle.open;
-      });
-    });
-  });
+  bindTierCardModelToggles();
   const calc = initMemberCalculator();
   hydrateLiveMemberTiers(calc);
 }

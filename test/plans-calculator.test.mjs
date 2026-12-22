@@ -270,6 +270,52 @@ test('sortMemberModelsByDemand and renderMemberRateRowsHtml follow demand_rank w
   assert.equal(plansPageSrc.includes('models-data.mjs'), false);
 });
 
+test('transformLiveHtml aligns all 4 tier cards, calculator select, and rate table on /plans/ to demand_rank', async () => {
+  const { transformLiveHtml } = await import('../scripts/prerender-live.mjs');
+  const html = readFileSync(join(process.cwd(), 'plans/index.html'), 'utf8');
+  const routerStats = {
+    models: [
+      { id: 'x-ai/grok-4.7', demand_rank: 1 },
+      { id: 'z-ai/glm-5.3', demand_rank: 2 },
+    ],
+  };
+  const out = transformLiveHtml(html, {
+    routability: { generated_at: '2026-12-22T00:00:00Z', models: [] },
+    rateCard: { models: [] },
+    overview: {},
+    routerStats,
+    plansCatalog: null,
+  });
+
+  // 1) All 4 tier card regions place Grok 4.7 first and GLM 5.3 second.
+  const cardRegions = [...out.matchAll(/<!--live:member-tier-models-->([\s\S]*?)<!--\/live:member-tier-models-->/g)];
+  assert.equal(cardRegions.length, 4, 'Expected 4 tier card model regions');
+  for (const [, region] of cardRegions) {
+    const names = [...region.matchAll(/<li>[\s\S]*?<span>([\s\S]*?)<\/span>\s*<\/li>/g)].map((m) => m[1].replace(/<[^>]+>/g, '').trim());
+    assert.equal(names[0], 'Grok 4.7');
+    assert.equal(names[1], 'GLM 5.3');
+    assert.equal(names.length, 11);
+  }
+
+  // 2) Calculator select options place Grok 4.7 first and GLM 5.3 second.
+  const selectMatch = out.match(/<!--live:member-calc-options-->([\s\S]*?)<!--\/live:member-calc-options-->/);
+  assert.ok(selectMatch, 'Expected member-calc-options region');
+  const optionVals = [...selectMatch[1].matchAll(/<option value="([^"]+)">/g)].map((m) => m[1]);
+  assert.equal(optionVals[0], 'x-ai/grok-4.7');
+  assert.equal(optionVals[1], 'z-ai/glm-5.3');
+  assert.equal(optionVals.length, 11);
+
+  // 3) Rate table tbody places Grok 4.7 first, GLM 5.3 second, and Claude/TEE excluded row last.
+  const tbodyMatch = out.match(/<!--live:member-rate-rows-->([\s\S]*?)<!--\/live:member-rate-rows-->/);
+  assert.ok(tbodyMatch, 'Expected member-rate-rows region');
+  const tbody = tbodyMatch[1];
+  const grokPos = tbody.indexOf('/models/grok-4.7/');
+  const glmPos = tbody.indexOf('/models/glm-5.3/');
+  const excludedPos = tbody.indexOf('plans-rate-row-excluded');
+  assert.ok(grokPos >= 0 && grokPos < glmPos && glmPos < excludedPos);
+  assert.ok(tbody.lastIndexOf('<tr') === tbody.lastIndexOf('<tr class="plans-rate-row-excluded"'));
+});
+
 test('cache-aware legacy plan math matches agent cache mixes', async () => {
   const { computeCachedTokenRange, AGENT_CACHE_MIXES } = await import('../src/plans-data.mjs');
   assert.deepEqual({ ...AGENT_CACHE_MIXES.low }, { promptPct: 0.97, completionPct: 0.03, cachedPct: 0.95 });

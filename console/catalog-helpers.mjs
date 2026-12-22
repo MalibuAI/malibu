@@ -2,6 +2,9 @@
  * Pure helpers for reading live model limits, capabilities, and reasoning
  * efforts directly from GET /v1/models in Console Models and Console Chat.
  */
+import { positiveIntOrNull } from '../src/demand-rank.mjs';
+
+export { positiveIntOrNull };
 
 export const CANONICAL_REASONING_EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 
@@ -202,11 +205,6 @@ export function mediaModelsAuthHeaders(key) {
   const k = String(key || '').trim();
   if (!k || k.startsWith(WALLET_SESSION_PREFIX)) return {};
   return { Authorization: `Bearer ${k}` };
-}
-
-export function positiveIntOrNull(value) {
-  const n = Number(value);
-  return Number.isFinite(n) && n > 0 ? Math.trunc(n) : null;
 }
 
 export function homeRecognizableRank(item) {
