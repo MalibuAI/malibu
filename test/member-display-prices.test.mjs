@@ -491,13 +491,14 @@ test('comparison pages fill member model rates from the live card, with the mark
 });
 
 test('comparison pages work out savings from the live price', () => {
-  const page = (kind, id = FLASH, vs = '0.20/0.80') => `<!--live:${kind}:${id}:${vs}-->9<!--/live:${kind}-->%`;
-  const pct = (html) => html.replace(/<!--[\s\S]*?-->/g, '');
+  const page = (kind, id = FLASH, vs = '0.20/0.80') => `<!--live:${kind}:${id}:${vs}-->9%<!--/live:${kind}-->`;
+  const pct = (html) => html.replace(/<!--[\s\S]*?-->|<[^>]+>/g, '');
   const data = { rateCard: card(), routability: { models: [] }, overview: {} };
   const tiersOn = { ...data, plansCatalog: { member_tiers: { window_days: 30, tiers: TIERS, models: [FLASH] } } };
   const tiersOff = { ...data, plansCatalog: {} };
   // $0.0872 / $0.348 and $0.099 / $0.395 against $0.20 / $0.80.
-  assert.equal(pct(transformLiveHtml(page('model-savings'), tiersOn)), '56%');
+  assert.equal(pct(transformLiveHtml(page('model-savings'), tiersOn)), '56%*');
+  assert.match(transformLiveHtml(page('model-savings'), tiersOn), /56%<span class="pricing-member-mark"/);
   assert.equal(pct(transformLiveHtml(page('model-savings'), tiersOff)), '50%');
   // The smaller saving counts, a dearer price is 0%, and no rate keeps the fallback.
   assert.equal(pct(transformLiveHtml(page('model-savings', FLASH, '0.20/0.50'), tiersOff)), '21%');

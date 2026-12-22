@@ -162,16 +162,18 @@ function replaceModelRates(html, rateCard) {
 }
 
 // <!--live:model-savings:MODEL_ID:IN/OUT-->fallback<!--/live:model-savings--> is
-// how many percent the shown price is below another price (USD per 1M in / out):
-// the smaller of the two savings, rounded down, so the claim holds for both.
-// Use it on pages with the member note. The fallback stays when the model has no
+// how far the shown price is below another price (USD per 1M in / out), such as
+// "57%", with the "*" when it is a member price: the smaller of the two savings,
+// rounded down, so the claim holds for both. Use it on pages with the member note. The fallback stays when the model has no
 // rate.
 function replaceModelSavings(html, rateCard) {
   return html.replace(/(<!--live:model-savings:([\w./-]+):([\d.]+)\/([\d.]+)-->)([\s\S]*?)(<!--\/live:model-savings-->)/g, (_, open, id, input, output, fallback, close) => {
     const price = listPrice(rateCard, id);
     const usd = (value) => Number.parseFloat(String(value ?? '').replace(/[$,]/g, ''));
     const saved = Math.min(1 - usd(price?.prompt) / Number(input), 1 - usd(price?.completion) / Number(output));
-    const content = Number.isFinite(saved) ? Math.max(0, Math.floor(saved * 100 + 1e-9)) : fallback;
+    const content = Number.isFinite(saved)
+      ? `${Math.max(0, Math.floor(saved * 100 + 1e-9))}%${memberPriceMarkHtml(price)}`
+      : fallback;
     return `${open}${content}${close}`;
   });
 }
