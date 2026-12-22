@@ -35,7 +35,7 @@ import {
   parseUsdPrice,
   resolvePriceComparison,
 } from '../src/pricing-benchmarks.mjs';
-import { MEMBER_COVERED_MODELS, MEMBER_TIERS, discountedRate } from '../src/plans-data.mjs';
+import { MEMBER_COVERED_MODELS, MEMBER_TIERS, UNLIMITED_PLAN, discountedRate } from '../src/plans-data.mjs';
 import {
   formatContextWindow,
   formatMediaUsd,
@@ -898,7 +898,7 @@ export function renderLlmsFullTxt(models, generatedAt = new Date().toISOString()
     `- Client Guides (SillyTavern, Janitor AI, OpenWebUI/LibreChat, Coding Agents, Freebuff & FreeMilk): ${SITE}/docs/guides/sillytavern`,
     '',
     '## Malibu Unlimited Plan',
-    `Flat-rate DeepSeek V4.1 Flash 1214 coding-agent plan (${SITE}/unlimited/): $29/seat/month (card subscription with $1 24-hour trial, $290/year, or 30 days from Base USDC or Tron USDT balance), 2 concurrent streams per seat. No monthly token cap; very heavy days run in a slower lane, never billed extra. Tri-protocol OpenAI + Anthropic + Responses API. Standard API routes are included; -tee routes bill pay-as-you-go on the same key.`,
+    `- [${UNLIMITED_PLAN.name}](${SITE}/unlimited/): ${UNLIMITED_PLAN.summary}`,
     '',
     '## Member Tiers',
     'Paid deposits by card, Base USDC, or Tron USDT over the last 30 days set the tier automatically, with nothing to subscribe to. 100% of every deposit stays spendable as non-expiring universal credits across all Malibu models.',
@@ -906,9 +906,9 @@ export function renderLlmsFullTxt(models, generatedAt = new Date().toISOString()
     `- Covered models: ${MEMBER_COVERED_MODELS.map((m) => m.slug).join(', ')}. Claude models, TEE routes, and other models bill at standard pay-as-you-go.`,
     '',
     '## Privacy, TEE & Verification',
-    `- Hardware-attested private routes use RFC 9458 EHBP (\`DHKEM(X25519, HKDF-SHA256)\` + \`AES-256-GCM\`) with 64-byte Intel TDX v4/v5 \`report_data\` channel binding (\`SHA256(ohttp-keys) || confinement_hash\`).`,
-    '- Confined ZDR Tier 1 (RAM-only ephemeral HPKE keys, Go `clear()` zeroization, strict-ZDR cache/store stripping, Linux seccomp-bpf + Landlock ABI v1-v3 + `prctl`, macOS Seatbelt) and Confined ZDR Tier 2 (exhaustive BFS formal state-machine proofs + reproducible Go Linux builds) are open source across `MalibuAI/malibu-core` and `MalibuAI/malibu-apple`.',
-    `- Verify live attestation in your browser at ${SITE}/verify/ or fetch \`GET ${API_BASE_URL}/ehbp/attestation\`.`,
+    '- Hardware-attested private routes use RFC 9458 EHBP and Intel TDX attestation with Confined ZDR proofs.',
+    `- Verify live enclave attestation at ${SITE}/verify/ or query \`GET ${API_BASE_URL}/ehbp/attestation\`.`,
+    `- Architecture and formal proofs: ${SITE}/docs/network/confined-zdr and ${SITE}/docs/network/router-and-tee.`,
     '',
     '## Quickstart',
     `- Instant free API key (1,000,000 tokens/day, no card): \`POST ${API_BASE_URL}/signup/instant\``,
@@ -922,52 +922,48 @@ export function renderLlmsFullTxt(models, generatedAt = new Date().toISOString()
     '',
     '## Comparisons',
     `- [Compare Malibu overview](${SITE}/vs/)`,
-    `- [Malibu vs. Maple AI](${SITE}/vs/maple/): 1M free API tokens/day, non-expiring universal credits, direct HTTPS OpenAI compatibility with no local proxy binary, and uncensored plus frontier models.`,
-    `- [Malibu vs. Boundless](${SITE}/vs/boundless/): Head-to-head per-million-token pricing, instant uncensored access, and hardware TEE privacy.`,
-    `- [Malibu vs. Venice AI](${SITE}/vs/venice/): Free daily quota, pure PAYG uncensored and frontier pricing, Intel TDX and NVIDIA TEE privacy, and native x402 Base USDC billing.`,
-    `- [Malibu vs. Unrestrictable](${SITE}/vs/unrestrictable/): 1M free API tokens/day, lower Flash uncensored rates, Intel TDX TEE verification, and native x402 Base USDC settlement.`,
-    `- [Malibu vs. OpenRouter](${SITE}/vs/openrouter/): Zero deposit surcharge vs 5.5% card fee, 1M/day free uncensored pool access, Member Tier discounts, and hardware attestation.`,
-    `- [Malibu vs. Featherless AI](${SITE}/vs/featherless/): 1M/day free API, unrestricted coding-agent support, 1M context windows, and non-expiring credits.`,
-    `- [Malibu vs. NanoGPT](${SITE}/vs/nanogpt/): 1M/day free API, hardware TEE verification, Anthropic SDK support, and HTTP 402 per-call settlement.`,
-    `- [Malibu vs. NEAR AI Cloud](${SITE}/vs/near-ai/): RFC 9458 EHBP encryption, $0.58/$1.79 DeepSeek V4.1 Flash 1214 Uncensored TEE rate, Confined ZDR proofs, and 1M/day free pool tier.`,
-    `- [Character.ai API Alternative](${SITE}/vs/character-ai-api/): Official OpenAI and Anthropic API for character apps, SillyTavern, and Janitor AI with 1M free daily tokens.`,
-    `- [Malibu vs. Direct Cloud APIs](${SITE}/vs/cloud-apis/): Claude and GPT savings, uncensored models, unified OpenAI and Anthropic endpoints, and zero card or KYC barriers.`,
+    `- [Malibu vs. Maple AI](${SITE}/vs/maple/)`,
+    `- [Malibu vs. Boundless](${SITE}/vs/boundless/)`,
+    `- [Malibu vs. Venice AI](${SITE}/vs/venice/)`,
+    `- [Malibu vs. Unrestrictable](${SITE}/vs/unrestrictable/)`,
+    `- [Malibu vs. OpenRouter](${SITE}/vs/openrouter/)`,
+    `- [Malibu vs. Featherless AI](${SITE}/vs/featherless/)`,
+    `- [Malibu vs. NanoGPT](${SITE}/vs/nanogpt/)`,
+    `- [Malibu vs. NEAR AI Cloud](${SITE}/vs/near-ai/)`,
+    `- [Character.ai API Alternative](${SITE}/vs/character-ai-api/)`,
+    `- [Malibu vs. Direct Cloud APIs](${SITE}/vs/cloud-apis/)`,
     '',
     '## Affiliate Program',
-    `- Earn up to 20% lifetime commission in USD (paid in Base USDC with 0 gas, $10 minimum payout, or convert to API credit for +10% bonus) on settled paid usage from referred accounts (${SITE}/affiliate/).`,
-    '- Referred users receive +10% bonus inference credit (up to $20) on their first deposit.',
-    '- 90-day first-touch attribution, 7-day clearing hold, automatic upgrade from Starter (10% Fleet / 5% Routed) to Tier 2 (20% Fleet / 10% Routed) at 5 active paying referrals.',
+    `- Referral commission terms on settled referred usage: ${SITE}/affiliate/.`,
     '',
     '## Network & Node Operators',
-    `- [Network telemetry](${SITE}/network/): Live tokens routed, 24h volume, active models, warm Apple Silicon capacity, and Season 1 Genesis Nodes leaderboard.`,
-    `- [Host a Mac](${SITE}/host/): Serve verified open-weight MLX models from an Apple Silicon Mac (32 GB+ unified memory, macOS 27+) and earn 90% of billed inference credits with Base USDC payouts.`,
+    `- Live network telemetry: ${SITE}/network/.`,
+    `- Apple Silicon node operator docs and payout terms: ${SITE}/host/.`,
     '',
     '## Docs & References',
     `- [Documentation](${SITE}/docs): Getting started, API reference, and integration guides.`,
-    `- [Confined ZDR & EHBP](${SITE}/docs/network/confined-zdr): RFC 9458 EHBP body encryption, OS confinement (Linux seccomp/Landlock, macOS Seatbelt), formal BFS proofs, and /verify/.`,
-    `- [Router & TEE](${SITE}/docs/network/router-and-tee): Architecture of the Malibu router and TEE confidential compute paths.`,
-    `- [Model catalog](${SITE}/docs/operations/model-catalog): Signed catalog rows with RAM floors and published rates.`,
-    `- [Litepaper](${SITE}/docs/litepaper): Technical and economic design.`,
+    `- [Confined ZDR & EHBP](${SITE}/docs/network/confined-zdr)`,
+    `- [Router & TEE](${SITE}/docs/network/router-and-tee)`,
+    `- [Model catalog](${SITE}/docs/operations/model-catalog)`,
+    `- [Litepaper](${SITE}/docs/litepaper)`,
     `- [Blog RSS](${SITE}/blog/feed.xml) and [Sitemap](${SITE}/sitemap.xml).`,
-    '',
-    '## Machine-Readable Model Specs (.md)',
-    ...active.map((m) => `- \`${m.id}\`: ${SITE}/models/${m.slug}.md`),
     '',
   ];
 
   const tableHeader = [
-    '| Name | Model ID | Type | Pool | Input / 1M or Unit | Output / 1M | Cached / 1M | Context | Page |',
-    '| --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- |',
+    '| Name | Model ID | Type | Pool | Input / 1M or Unit | Output / 1M | Cached / 1M | Context | Page | Markdown |',
+    '| --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- | --- |',
   ];
   const rowLines = active.map((m) => {
+    const mdUrl = `${SITE}/models/${m.slug}.md`;
     if (m.mediaStudio) {
       const typeLabel = m.modality === 'video' ? 'Video' : 'Image';
       const priceLabel = m.mediaPrice ? mediaPriceText(m.mediaPrice) : '-';
-      return `| ${m.name} | \`${m.id}\` | ${typeLabel} | ${poolLabelFor(m)} | ${priceLabel} | - | - | - | ${m.canonicalUrl} |`;
+      return `| ${m.name} | \`${m.id}\` | ${typeLabel} | ${poolLabelFor(m)} | ${priceLabel} | - | - | - | ${m.canonicalUrl} | ${mdUrl} |`;
     }
     const ctx = m.liveCaps?.contextLength || m.maxContextTokens || 0;
     const p = paygPrice(m.price);
-    return `| ${m.name} | \`${m.id}\` | ${m.kind === 'uncensored' ? 'Uncensored' : 'Stock'} | ${poolLabelFor(m)} | ${p?.prompt || '-'} | ${p?.completion || '-'} | ${p?.cached || '-'} | ${ctx ? formatContextWindow(ctx) : '-'} | ${m.canonicalUrl} |`;
+    return `| ${m.name} | \`${m.id}\` | ${m.kind === 'uncensored' ? 'Uncensored' : 'Stock'} | ${poolLabelFor(m)} | ${p?.prompt || '-'} | ${p?.completion || '-'} | ${p?.cached || '-'} | ${ctx ? formatContextWindow(ctx) : '-'} | ${m.canonicalUrl} | ${mdUrl} |`;
   });
 
   const suffix = '\n\n(Catalog truncated to stay under 100 KB. Full live list at https://malibu.tech/models/ and https://malibu.tech/pricing-index.json.)\n';

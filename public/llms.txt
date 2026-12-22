@@ -14,7 +14,7 @@
   - `glm-5.3-uncensored`: $1.29 in / $2.69 out ($0.20 cached) per 1M tokens.
   - `kimi-k3.1-pro-uncensored`: $1.74 in / $3.48 out ($0.22 cached) per 1M tokens.
   - `deepseek-v4.1-flash-uncensored`: $0.150 in / $0.560 out ($0.03 cached) per 1M tokens.
-  - `deepseek-v4.1-flash`: $0.042 in / $0.175 out per 1M tokens.
+  - `deepseek-v4.1-flash`: $0.042 in / $0.175 out ($0.006 cached) per 1M tokens.
   - Frontier models including Claude, GPT, Gemini, DeepSeek V4.1, Kimi K3/K3.1, GLM 5.2/5.3, and Qwen 3/4.
 - Live availability, pricing, and machine-readable GEO feeds:
   - Full model & guide index: https://malibu.tech/llms-full.txt

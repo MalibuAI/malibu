@@ -98,6 +98,10 @@ test('model FAQs omit Stripe card top-up and llms-full.txt states indexed and ac
   assert.match(llms, /## Comparisons/);
   assert.match(llms, /Cached \/ 1M/);
   assert.match(llms, /\$0\.082/);
+  assert.ok(llms.includes('https://malibu.tech/models/deepseek-v4.1-flash-1214-uncensored-tee.md'));
+  assert.ok(!llms.includes('offline-model.md'));
+  assert.doesNotMatch(llms, /lifetime commission/i);
+  assert.doesNotMatch(llms, /earn 90%/i);
 });
 
 test('buildSitemapSets emits real per-page <lastmod> where available and IndexNow helper aligns with key file', () => {
