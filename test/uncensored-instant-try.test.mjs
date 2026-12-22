@@ -574,6 +574,11 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
     [...coveredList.matchAll(/<li><a href="[^"]+">([^<]+)<\/a><\/li>/g)].map((m) => m[1]).sort(),
     MEMBER_COVERED_MODELS.map((m) => m.name).sort(),
   );
+  // Uncensored models come first, and each group holds the right models.
+  const groups = [...coveredList.matchAll(/<h4>([^<]+)<\/h4>\s*<ul>([\s\S]*?)<\/ul>/g)]
+    .map(([, title, list]) => [title, [...list.matchAll(/">([^<]+)<\/a>/g)].map((m) => m[1])]);
+  const named = (uncensored) => MEMBER_COVERED_MODELS.filter((m) => /Uncensored/.test(m.name) === uncensored).map((m) => m.name);
+  assert.deepEqual(groups, [['Uncensored', named(true)], ['Other covered models', named(false)]]);
   assert.match(coveredList, /^<div id="covered-models"[^>]* popover[ >]/);
   assert.match(coveredList, /<button[^>]*popovertarget="covered-models" popovertargetaction="hide" aria-label="Close">/);
   assert.match(coveredList, /including DeepSeek V4\.1 Flash Uncensored and TEE routes, stay at standard/);

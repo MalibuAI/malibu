@@ -464,7 +464,7 @@ function renderCoveredModelsPopover(catalog, coveredModels) {
   const groups = [
     ['Uncensored', MEMBER_COVERED_MODELS.filter(isUncensored)],
     ['Other covered models', MEMBER_COVERED_MODELS.filter((m) => !isUncensored(m))],
-  ];
+  ].filter(([, models]) => models.length);
   return `<div id="covered-models" class="uhub-covered" popover role="dialog" aria-labelledby="covered-models-title">
         <div class="uhub-covered-head">
           <h3 id="covered-models-title">${coveredModels}</h3>
