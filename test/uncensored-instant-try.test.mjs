@@ -6,7 +6,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  renderHubModelsTableHtml,
+  renderUncensoredTableHtml,
   renderInstantTryHtml,
   renderSeoPageHtml,
   compileSeoPages,
@@ -465,7 +465,7 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
   ];
 
   // Hub table filters out busy and off rows when live rows exist
-  const hubTable = renderHubModelsTableHtml(catalog);
+  const hubTable = renderUncensoredTableHtml(catalog);
   assert.match(hubTable, /data-live-uncensored-table="true"/);
   assert.match(hubTable, /GLM 5\.3 Flash Uncensored/);
   assert.match(hubTable, /DeepSeek V4\.1 Flash 1214 Uncensored TEE/);
@@ -511,7 +511,7 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
 
   // Model-name links in the hub table resolve to real /models/<slug>/ pages, never "undefined".
   assert.doesNotMatch(hubHtml, /href="undefined"/);
-  assert.match(hubTable, /class="uhub-model-link" href="\/models\/glm-5\.3-flash-uncensored\/"/);
+  assert.match(hubTable, /class="pricing-row-link" href="\/models\/glm-5\.3-flash-uncensored\/"/);
 
   // Hub prices come from src/plans-data.mjs (same source as /plans/), never hardcoded.
   const flagship = WHOLESALE_MODELS.find((m) => m.id === 'deepseek-v4.1-flash-uncensored');
@@ -628,23 +628,22 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
 });
 
 test('hub models table never lists offline models under the "online and ready" claim', () => {
-  const html = renderHubModelsTableHtml([
+  const html = renderUncensoredTableHtml([
     { id: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', kind: 'uncensored', source: 'apple_silicon', status: 'busy' },
     { id: 'kimi-k3.1-pro-uncensored', name: 'Kimi K3.1 Pro Uncensored', kind: 'uncensored', source: 'router', status: 'off' },
   ]);
   assert.ok(html.includes('No uncensored models are live right now'));
-  assert.ok(renderHubModelsTableHtml([]).includes('list unavailable'));
+  assert.ok(renderUncensoredTableHtml([]).includes('list unavailable'));
   assert.equal(html.includes('GLM 5.3 Flash Uncensored'), false);
-  assert.equal(html.includes('Try &rarr;'), false);
 });
 
 test('hub "Free 1M/day" badge only marks free-pool (Apple Silicon, live, text) models', () => {
-  const html = renderHubModelsTableHtml([
+  const html = renderUncensoredTableHtml([
     { id: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', kind: 'uncensored', source: 'apple_silicon', modality: 'text', status: 'live' },
     { id: 'pool-image-uncensored', name: 'Pool Image Uncensored', kind: 'uncensored', source: 'apple_silicon', modality: 'image', status: 'live' },
     { id: 'kimi-k3.1-pro-uncensored', name: 'Kimi K3.1 Pro Uncensored', kind: 'uncensored', source: 'router', modality: 'text', status: 'live' },
   ]);
-  const rowFor = (name) => html.split('<tr>').find((r) => r.includes(name)) || '';
+  const rowFor = (name) => html.split('<tr ').find((r) => r.includes(name)) || '';
   assert.match(rowFor('GLM 5.3 Flash Uncensored'), /Free 1M\/day/);
   assert.doesNotMatch(rowFor('Pool Image Uncensored'), /Free 1M\/day/);
   assert.doesNotMatch(rowFor('Kimi K3.1 Pro Uncensored'), /Free 1M\/day/);
@@ -663,11 +662,10 @@ test('hub model links fall back to /models/ when the model is not in the catalog
   );
 });
 
-test('spotlight Console deep link uses the catalog entry id, matching the live table', () => {
+test('spotlight Console deep link uses the catalog entry id', () => {
   const catalog = [{ id: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored', kind: 'uncensored', source: 'router', status: 'live' }];
   const href = hubConsoleChatHref(catalog, 'deepseek-v4.1-flash-uncensored');
   assert.equal(href, '/console/?model=deepseek-v4.1-flash-uncensored');
-  assert.ok(renderHubModelsTableHtml(catalog).includes(`href="${href}"`));
   assert.equal(
     hubConsoleChatHref([{ id: 'deepseek/deepseek-v4.1-flash-uncensored' }], 'deepseek-v4.1-flash-uncensored'),
     '/console/?model=deepseek%2Fdeepseek-v4.1-flash-uncensored',

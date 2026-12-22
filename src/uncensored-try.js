@@ -1,7 +1,13 @@
+import { bindCopyButtons, bindRowNavigation } from './pricing-row-actions.mjs';
+
 const boot = async () => {
   if (typeof document === 'undefined') return null;
   const hasTry = Boolean(document.querySelector('[data-instant-try]'));
   const hasTabs = Boolean(document.querySelector('[data-uhub-tabs]'));
+  if (document.querySelector('[data-live-uncensored-table]')) {
+    bindCopyButtons();
+    bindRowNavigation();
+  }
   if (!hasTry && !hasTabs) {
     return null;
   }

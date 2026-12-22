@@ -49,7 +49,7 @@ On Malibu, both SFT-unaligned checkpoints and carefully abliterated models appea
 
 ## Live Side-by-Side Uncensored Comparison
 
-The matrix below reflects active uncensored models served right now, including their hardware isolation tier and context window:
+The matrix below reflects active uncensored models served right now, with input, output and cached input prices:
 
 <!--live:uncensored-table-->
 

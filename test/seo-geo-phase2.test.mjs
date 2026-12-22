@@ -7,7 +7,7 @@ import test from 'node:test';
 import { buildPricingCatalog, findCatalogItemBySlug, modelPageHref } from '../src/models-data.mjs';
 import { WHOLESALE_TIERS } from '../src/plans-data.mjs';
 import { lintAllSeoDocs, lintSeoDocument } from '../scripts/seo-lint.mjs';
-import { compileSeoPages, renderLiveUncensoredTableHtml, renderLiveUncensoredTableMarkdown, renderSeoPageHtml } from '../scripts/build-seo.mjs';
+import { compileSeoPages, renderUncensoredTableHtml, renderLiveUncensoredTableMarkdown, renderSeoPageHtml } from '../scripts/build-seo.mjs';
 import { writeSitemaps } from '../scripts/build-sitemaps.mjs';
 import { renderLlmsFullTxt } from '../scripts/build-seo-models.mjs';
 
@@ -199,8 +199,8 @@ test('compileSeoPages renders all 8 HTML + .md twins, live tables, JSON-LD, and 
     assert.ok(existsSync(join(distDir, 'uncensored', 'what-is-uncensored-ai', 'index.html')));
     assert.ok(existsSync(join(distDir, 'uncensored', 'what-is-uncensored-ai.md')));
 
-    const tableOnly = renderLiveUncensoredTableHtml(SAMPLE_CATALOG);
-    assert.match(tableOnly, /Intel TDX \/ TEE/);
+    const tableOnly = renderUncensoredTableHtml(SAMPLE_CATALOG.map((m) => ({ ...m, status: 'live' })));
+    assert.match(tableOnly, /NVIDIA TEE/);
     assert.doesNotMatch(tableOnly, /venice/i);
 
     const { sets } = writeSitemaps({

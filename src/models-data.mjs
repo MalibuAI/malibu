@@ -1687,6 +1687,29 @@ function homeRecognizableRank(item) {
   return 4;
 }
 
+// renderHomeModelRow is one row of the homepage model table (6 columns: model,
+// input, output, cached input, vs official prices, link). The /uncensored/
+// pages use the same row.
+export function renderHomeModelRow(item, { fallbackDiscountLabel = '' } = {}) {
+  const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
+  const filterTags = [
+    item.source,
+    item.kind,
+    item.modality,
+    item.tee ? 'tee' : '',
+    cmp.discountPct > 0 ? 'discounted' : '',
+  ].filter(Boolean).join(' ');
+  return renderPricingRow(item, {
+    rowClass: 'pricing-row home-model-row',
+    includeDetails: false,
+    filterTags,
+    discountLabel: 'vs Official prices',
+    greenBadgeOnly: true,
+    priceComparison: cmp,
+    fallbackDiscountLabel: fallbackDiscountLabel || (item.tee ? 'NVIDIA TEE' : (item.kind === 'uncensored' ? 'Uncensored' : 'Direct rate')),
+  });
+}
+
 export function renderHomeModelRows(routability, rateCard, routerStats = null, liveModels = null) {
   const allLive = buildUnifiedCatalog({ routability, routerStats, rateCard, liveModels, includeOffline: false });
   const hasPricedRows = allLive.some((it) => it.price != null || it.mediaStudio);
@@ -1695,25 +1718,7 @@ export function renderHomeModelRows(routability, rateCard, routerStats = null, l
   if (!rows.length) {
     return '<tr class="home-models-empty-row"><td colspan="6" class="home-models-empty-cell">No model is taking network requests at this moment. Inspect <a href="/models/">the full model catalog</a> or <a href="/network/">live network status</a>.</td></tr>';
   }
-  return rows.map((item) => {
-    const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
-    const filterTags = [
-      item.source,
-      item.kind,
-      item.modality,
-      item.tee ? 'tee' : '',
-      cmp.discountPct > 0 ? 'discounted' : '',
-    ].filter(Boolean).join(' ');
-    return renderPricingRow(item, {
-      rowClass: 'pricing-row home-model-row',
-      includeDetails: false,
-      filterTags,
-      discountLabel: 'vs Official prices',
-      greenBadgeOnly: true,
-      priceComparison: cmp,
-      fallbackDiscountLabel: item.tee ? 'NVIDIA TEE' : (item.kind === 'uncensored' ? 'Uncensored' : 'Direct rate'),
-    });
-  }).join('');
+  return rows.map((item) => renderHomeModelRow(item)).join('');
 }
 
 function hfLink(repo) {
