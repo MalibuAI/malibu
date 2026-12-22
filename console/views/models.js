@@ -389,7 +389,7 @@ export function mount(root, { navigate, esc, toast }) {
         }
       }
       memberNote = rateCard ? memberDisplayNoteText(rateCard) : '';
-      const baseItems = buildPricingCatalog({ routability, routerStats, rateCard });
+      const baseItems = buildPricingCatalog({ routability, routerStats, rateCard, liveModels: modelsResp });
       const items = enrichCatalogWithLiveModels(baseItems, modelsResp, canonicalCatalogId);
       const statusModels = Array.isArray(status?.models) ? status.models : [];
       const statusMap = new Map(statusModels.map((m) => [String(m?.id || '').toLowerCase(), m]));
@@ -407,6 +407,7 @@ export function mount(root, { navigate, esc, toast }) {
         canonicalize: canonicalCatalogId,
         modelDisplayName,
         allowCatalogFallback: false,
+        routerStats,
         lookupPrice: (entry) => {
           const candidates = [entry.id, ...(Array.isArray(entry.aliases) ? entry.aliases : [])]
             .map((c) => (c == null ? '' : String(c).trim()))

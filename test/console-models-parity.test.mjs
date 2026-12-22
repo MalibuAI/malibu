@@ -160,3 +160,33 @@ test('buildLiveModelsList preserves demandRank from buildPricingCatalog and orde
     ],
   );
 });
+
+test('buildLiveModelsList resolves demandRank from routerStats for uncataloged live entries and isolates -tee', () => {
+  const routerStats = {
+    models: [
+      { id: 'deepseek/deepseek-v4-1-flash-1214-uncensored', name: 'DS 1214 Uncensored', modality: 'text', uncensored: true, tee: false, demand_rank: 1 },
+      { id: 'x-ai/grok-4-7', name: 'Grok 4.7', modality: 'text', uncensored: false, tee: false, demand_rank: 2 },
+      { id: 'custom/new-live-tee', name: 'New Live TEE', modality: 'text', uncensored: false, tee: true, demand_rank: 3 },
+    ],
+  };
+  const live = buildLiveModelsList({
+    modelsResp: {
+      data: [
+        { id: 'deepseek-v4.1-flash-1214-uncensored-tee', available: true },
+        { id: 'custom/new-live-tee', available: true },
+        { id: 'grok-4.7-alias', aliases: ['x-ai/grok-4-7'], available: true },
+      ],
+    },
+    enrichedPricedItems: [],
+    canonicalize: canonicalCatalogId,
+    routerStats,
+  });
+  const byId = new Map(live.map((m) => [m.id, m.demandRank]));
+  assert.equal(byId.get('grok-4.7-alias'), 2);
+  assert.equal(byId.get('custom/new-live-tee'), 3);
+  assert.equal(byId.get('deepseek-v4.1-flash-1214-uncensored-tee'), null, 'non-TEE demand_rank must never leak onto a -tee SKU');
+  assert.deepEqual(
+    live.map((m) => m.id),
+    ['grok-4.7-alias', 'custom/new-live-tee', 'deepseek-v4.1-flash-1214-uncensored-tee'],
+  );
+});

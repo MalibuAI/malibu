@@ -2,7 +2,13 @@
  * Pure helpers for reading live model limits, capabilities, and reasoning
  * efforts directly from GET /v1/models in Console Models and Console Chat.
  */
-import { positiveIntOrNull } from '../src/demand-rank.mjs';
+import {
+  buildDemandRankMap,
+  isTeeModelId,
+  minPositiveRank,
+  normalizeDemandKey,
+  positiveIntOrNull,
+} from '../src/demand-rank.mjs';
 
 export { positiveIntOrNull };
 
@@ -275,6 +281,7 @@ export function buildLiveModelsList({
   modelDisplayName = (s) => s,
   lookupPrice = null,
   allowCatalogFallback = true,
+  routerStats = null,
 } = {}) {
   const fallbackLive = () => (Array.isArray(enrichedPricedItems) ? enrichedPricedItems : []).filter((it) => it.status !== 'off');
   const sourceArray = Array.isArray(modelsResp)
@@ -292,6 +299,23 @@ export function buildLiveModelsList({
       if (k && !pricedByKey.has(k)) pricedByKey.set(k, item);
     }
   }
+  const rankMap = routerStats ? buildDemandRankMap(routerStats, { canonicalize }) : null;
+  const resolveFallbackDemandRank = (candidates, entryIsTee) => {
+    if (!rankMap || !rankMap.size) return null;
+    let best = null;
+    for (const raw of candidates) {
+      const k = String(raw || '').trim().toLowerCase();
+      if (!k) continue;
+      if (isTeeModelId(k) === entryIsTee && rankMap.has(k)) {
+        best = minPositiveRank(best, rankMap.get(k));
+      }
+      const norm = normalizeDemandKey(k);
+      if (norm && isTeeModelId(norm) === entryIsTee && rankMap.has(norm)) {
+        best = minPositiveRank(best, rankMap.get(norm));
+      }
+    }
+    return best;
+  };
 
   const out = [];
   const seen = new Set();
@@ -336,7 +360,7 @@ export function buildLiveModelsList({
       maxOutputTokens: caps.maxOutputTokens || matched?.maxOutputTokens || 0,
       vision: caps.vision,
       liveCaps: caps,
-      demandRank: matched?.demandRank ?? null,
+      demandRank: positiveIntOrNull(matched?.demandRank) ?? resolveFallbackDemandRank(lookupKeys, Boolean(tee)),
       price,
     });
   }

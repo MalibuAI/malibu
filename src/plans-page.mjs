@@ -403,6 +403,22 @@ function hydrateTierCardLists(models, routerStats = null) {
   bindTierCardModelToggles();
 }
 
+function orderModelsLikeSsr(models) {
+  const list = Array.isArray(models) ? models : [];
+  if (!list.length || typeof document === 'undefined') return { ordered: [...list], sameSet: false };
+  const ssrIds = [...document.querySelectorAll('#member-rate-tbody tr:not(.plans-rate-row-excluded) .plans-rate-sub')]
+    .map((el) => String(el.textContent || '').trim())
+    .filter(Boolean);
+  if (!ssrIds.length) return { ordered: [...list], sameSet: false };
+  const ssrIndex = new Map(ssrIds.map((id, idx) => [id, idx]));
+  const ordered = list
+    .map((m, idx) => ({ m, idx, ssrPos: ssrIndex.has(m.apiId) ? ssrIndex.get(m.apiId) : Infinity }))
+    .sort((a, b) => (a.ssrPos !== b.ssrPos ? a.ssrPos - b.ssrPos : a.idx - b.idx))
+    .map((x) => x.m);
+  const sameSet = ssrIds.length === list.length && ordered.every((m, idx) => m.apiId === ssrIds[idx]);
+  return { ordered, sameSet };
+}
+
 async function hydrateLiveMemberTiers(calc) {
   try {
     const catalogRes = await fetch('/api/mp/v1/plans/catalog', { headers: { Accept: 'application/json' } });
@@ -423,9 +439,12 @@ async function hydrateLiveMemberTiers(calc) {
       if (minEl) minEl.textContent = `$${t.priceUsd}`;
     }
 
-    const initialOrder = live.models.map((m) => m.apiId).join(',');
-    hydrateRateTable(live, null);
-    hydrateTierCardLists(live.models, null);
+    const { ordered: ssrOrdered, sameSet } = orderModelsLikeSsr(live.models);
+    const currentOrder = ssrOrdered.map((m) => m.apiId).join(',');
+    hydrateRateTable({ ...live, models: ssrOrdered }, null);
+    if (!sameSet) {
+      hydrateTierCardLists(ssrOrdered, null);
+    }
     calc?.updateTiers(live.tiers);
 
     fetch('/v1/stats/router.json', { headers: { Accept: 'application/json' } })
@@ -433,7 +452,7 @@ async function hydrateLiveMemberTiers(calc) {
       .then((routerStats) => {
         if (!routerStats) return;
         const nextOrder = sortMemberModelsByDemand(live.models, routerStats).map((m) => m.apiId).join(',');
-        if (nextOrder === initialOrder) return;
+        if (nextOrder === currentOrder) return;
         hydrateRateTable(live, routerStats);
         hydrateTierCardLists(live.models, routerStats);
         reorderCalculatorSelect(live.models, routerStats);

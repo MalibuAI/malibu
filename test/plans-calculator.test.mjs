@@ -316,6 +316,42 @@ test('transformLiveHtml aligns all 4 tier cards, calculator select, and rate tab
   assert.ok(tbody.lastIndexOf('<tr') === tbody.lastIndexOf('<tr class="plans-rate-row-excluded"'));
 });
 
+test('sortMemberModelsByDemand resolves realistic router.json IDs for all 11 covered models', async () => {
+  const { MEMBER_COVERED_MODELS } = await import('../src/plans-data.mjs');
+  const routerStats = {
+    models: [
+      { id: 'gpt-6-astra', demand_rank: 1 },
+      { id: 'gpt-6-1-sol', demand_rank: 2 },
+      { id: 'gpt-6-2-sol', demand_rank: 3 },
+      { id: 'deepseek/deepseek-v4-pro-0813', demand_rank: 4 },
+      { id: 'x-ai/grok-4-7', demand_rank: 5 },
+      { id: 'gpt-6-2-astra', demand_rank: 6 },
+      { id: 'zai-org/glm-5-3-abliterated', demand_rank: 7 },
+      { id: 'qwen-4-35b-a3b-abliterated', demand_rank: 8 },
+      { id: 'z-ai/glm-5-3', demand_rank: 9 },
+      { id: 'deepseek/deepseek-v4-1-flash-1214', demand_rank: 10 },
+      { id: 'deepseek/deepseek-v4-1-flash-1214-abliterated', demand_rank: 11 },
+    ],
+  };
+  const sorted = sortMemberModelsByDemand(MEMBER_COVERED_MODELS, routerStats);
+  assert.deepEqual(
+    sorted.map((m) => m.apiId),
+    [
+      'gpt-6-astra',
+      'gpt-6.1-sol',
+      'gpt-6.2-sol',
+      'deepseek/deepseek-v4-pro-0813',
+      'x-ai/grok-4.7',
+      'gpt-6.2-astra',
+      'zai-org/glm-5.3-uncensored',
+      'qwen-4-35b-a3b-uncensored',
+      'z-ai/glm-5.3',
+      'deepseek/deepseek-v4.1-flash-1214',
+      'deepseek/deepseek-v4.1-flash-1214-uncensored',
+    ],
+  );
+});
+
 test('cache-aware legacy plan math matches agent cache mixes', async () => {
   const { computeCachedTokenRange, AGENT_CACHE_MIXES } = await import('../src/plans-data.mjs');
   assert.deepEqual({ ...AGENT_CACHE_MIXES.low }, { promptPct: 0.97, completionPct: 0.03, cachedPct: 0.95 });
