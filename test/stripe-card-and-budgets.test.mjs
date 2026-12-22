@@ -16,6 +16,8 @@ import {
   getStripeCardMeta,
   stripeRailBadge,
   cardPaymentsDisabledCopy,
+  autoRechargePanelVisible,
+  autoRechargeCardsOffNotice,
   getStripePresetAmounts,
   isSafeStripeCheckoutUrl,
   isStripeRailEnabled,
@@ -73,7 +75,7 @@ test('getStripeCardMeta parses backend bounds, freeze state, and safe defaults',
       autoRechargeSupported: true,
       disputeFrozen: true,
       accountDisabled: false,
-    accountFrozen: false,
+      accountFrozen: false,
       clawbackOwedUsd: 42.25,
     },
   );
@@ -185,11 +187,28 @@ test('an account limited to crypto shows cards as not available, never as coming
   const src = fs.readFileSync(path.join(rootDir, 'console/views/balance.js'), 'utf8');
   assert.match(src, /stripeSoonPill\.hidden = stripeMeta\.enabled \|\| stripeMeta\.accountDisabled/);
   assert.match(src, /stripeMeta\.accountDisabled \? cardPaymentsDisabledCopy\(stripeMeta\) : stripeSoonText/);
-  assert.match(src, /else if \(stripeMeta\.accountDisabled\) unavailableReason = /);
+  assert.match(src, /unlimitedCheckoutUnavailableReason\(u, \{ cardsDisabled: stripeMeta\.accountDisabled \}\)/);
   assert.match(cardPaymentsDisabledCopy(meta), /Top up with USDC/);
   const owing = getStripeCardMeta({ card_payments_disabled: true, stripe_clawback_owed_usd: '20.000000' });
   assert.match(cardPaymentsDisabledCopy(getStripeCardMeta({ card_payments_disabled: true, account_frozen: true })), /Contact support/);
   assert.match(cardPaymentsDisabledCopy(owing), /cannot be spent.*\$20\.00.*Contact support/);
+});
+
+test('auto-recharge with cards off can only be turned off', () => {
+  const off = getStripeCardMeta({ card_payments_disabled: true });
+  const live = getStripeCardMeta({ deposit_rails: [DEPOSIT_RAIL_STRIPE] });
+  const none = getStripeCardMeta({ deposit_rails: [DEPOSIT_RAIL_BASE] });
+  assert.equal(autoRechargePanelVisible(off, { enabled: true }), true);
+  assert.equal(autoRechargePanelVisible(off, { enabled: false }), false);
+  assert.equal(autoRechargePanelVisible(live, { enabled: false }), true);
+  assert.equal(autoRechargePanelVisible(live, { unavailable: true }), false);
+  assert.equal(autoRechargePanelVisible(none, { enabled: true }), false);
+  assert.match(autoRechargeCardsOffNotice(off, { enabled: true }), /paused\. Untick it/);
+  assert.doesNotMatch(autoRechargeCardsOffNotice(off, { enabled: true, editable: false }), /Untick/);
+  assert.equal(autoRechargeCardsOffNotice(off, { enabled: false }), '');
+  assert.equal(autoRechargeCardsOffNotice(live, { enabled: true }), '');
+  assert.deepEqual(buildAutoRechargePatch({ enabled: false, triggerUsd: '', rechargeUsd: '' }, off), { enabled: false });
+  assert.throws(() => buildAutoRechargePatch({ enabled: true }, off), /not available for this account/);
 });
 
 test('formatStripeError maps all SPEC-052-R008 error codes clearly', () => {

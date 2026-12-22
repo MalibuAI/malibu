@@ -22,6 +22,7 @@ import {
   parseUnlimitedFunnelParams,
   parseUnlimitedSubscription,
   renderUnlimitedOfferHtml,
+  unlimitedCheckoutUnavailableReason,
   unlimitedAutoCheckoutDecision,
   renderUnlimitedSubscriptionHtml,
   unlimitedRailPill,
@@ -255,14 +256,21 @@ test('offer card shows terms, the right CTA, and the balance option', () => {
   assert.doesNotMatch(renderUnlimitedOfferHtml({ kind: 'monthly', features: ALL_ON, note: '<img src=x>' }), /<img/);
 });
 
-test('an unavailable card checkout keeps paying from the balance and never auto-starts', () => {
-  const html = renderUnlimitedOfferHtml({ kind: 'monthly', features: ALL_ON, unavailableReason: 'Card payments are not available for this account.' });
+test('an account with cards off can pay from the balance, and ?go=checkout never starts a card checkout', () => {
+  const open = { hasCatalog: true, salesEnabled: true, soldOut: false };
+  const blockedReason = unlimitedCheckoutUnavailableReason(open, { cardsDisabled: true });
+  assert.match(blockedReason, /Card payments are not available/);
+  assert.equal(unlimitedCheckoutUnavailableReason(open, { cardsDisabled: false }), '');
+  assert.match(unlimitedCheckoutUnavailableReason({ ...open, salesEnabled: false }, { cardsDisabled: true }), /paused/);
+  const html = renderUnlimitedOfferHtml({ kind: 'monthly', features: ALL_ON, unavailableReason: blockedReason });
   assert.match(html, /data-unl-checkout="monthly" disabled/);
   const pay = html.match(/<button[^>]*data-pass-subscribe="unlimited"[^>]*>/)?.[0];
   assert.ok(pay, 'pay-from-balance button is shown');
   assert.doesNotMatch(pay, /disabled/);
-  const go = { params: { go: 'checkout', billing: 'monthly' }, planData: {}, sub: { trialEligible: true }, intentKind: 'monthly', catalogKnown: true };
-  assert.equal(unlimitedAutoCheckoutDecision({ ...go, blocked: true }), 'skip');
+  const go = { params: { go: 'checkout', plan: 'unlimited', billing: 'monthly' }, planData: {}, sub: { trialEligible: true }, intentKind: 'monthly', catalogKnown: true };
+  const decide = (cardsDisabled) => unlimitedAutoCheckoutDecision({ ...go, blocked: Boolean(unlimitedCheckoutUnavailableReason(open, { cardsDisabled })) });
+  assert.equal(decide(false), 'monthly');
+  assert.equal(decide(true), 'skip');
 });
 
 test('subscription card has seat stepper, lane meter, UTC reset, cancel and portal', () => {
