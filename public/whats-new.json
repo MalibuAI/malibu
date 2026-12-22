@@ -147,10 +147,10 @@
       "id": "affiliate-base-usdc-2026-12-09",
       "kind": "feature",
       "date": "2026-12-09",
-      "title": "Earn up to 20% lifetime commission in Base USDC",
-      "summary": "Share your referral link to earn up to 20% lifetime commission in Base USDC, plus a +10% first-deposit credit bonus for referrals.",
+      "title": "Earn up to 20% lifetime commission in USD",
+      "summary": "Share your referral link to earn up to 20% lifetime commission in USD, plus a +10% first-deposit credit bonus for referrals.",
       "badge": "UPGRADE",
-      "pill": "20% Base USDC",
+      "pill": "20% commission",
       "cta": "Start Earning",
       "href": "/affiliate/"
     }

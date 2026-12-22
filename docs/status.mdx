@@ -24,7 +24,7 @@ Status labels: **Live** runs in production for users; a note in parentheses, suc
 | Console & auth | **Live** | [malibu.tech/console](https://malibu.tech/console): **1-click Phantom (Solana) / EVM wallet sign-in** and **GitHub sign-in**, API keys, chat, agent tools, stop control |
 | Agent and CLI sign-in | **Live** | `POST /v1/auth/device/start` returns a link and a code; after you approve it at `malibu.tech/console/connect`, `POST /v1/auth/device/poll` returns a new API key once. See [Agent setup](https://malibu.tech/SETUP.md) and [App integrations](/guides/app-integrations) |
 | Instant email signup | **Not available** | `POST /v1/signup/instant` is turned off. Use agent and CLI sign-in instead |
-| Buyer billing (Base USDC & x402) | **Live** | 1M free tokens/day per account, followed by pay-as-you-go **Base USDC deposits and withdrawals** in the console or programmatic **x402** top-ups (`POST /v1/balance/topup`). Card checkout is not live. See [Get an API key](/getting-started/api-key) |
+| Buyer billing (card, Base USDC, Tron USDT & x402) | **Live** | 1M free tokens/day per account, followed by pay-as-you-go **card, Base USDC, or Tron USDT deposits** in the console or programmatic **x402** top-ups (`POST /v1/balance/topup`). See [Get an API key](/getting-started/api-key) |
 | Affiliate program | **Live** | Referral and revenue-share links at [malibu.tech/affiliate/](https://malibu.tech/affiliate/) |
 | Receipt status lookup | **Live** | `GET /v1/receipts/{request_id}` (Bearer, requesting account only): Apple Silicon metadata and settlement outcome, no prompt or output. See [Signed receipts](/guides/receipts) |
 | Sticky conversations | **Live** | `X-MacProvider-Conversation` sets a preference (not a guarantee) for the provider that served earlier turns, for up to 1,800 s. Only sticky hits bill at the cache-hit rate. `DELETE /v1/sticky` clears sticky state. See [Sticky conversations](/guides/sticky-conversations) |
@@ -81,7 +81,7 @@ Status labels: **Live** runs in production for users; a note in parentheses, suc
 | Offline receipt verification | **Pending** | Offline verification of current v0.3 receipts is pending a verifier update. See [Receipt verifier](/cli/malibu-verify) |
 | Provider credit share | **Live** | **90%** provider / 10% operator on every rate-card row. See [Economics](/guides/economics) |
 | Payout wallet registration | **Live** | Add a payout address in the Malibu dashboard. Registering does not send funds |
-| Provider USDC-on-Base payouts | **Off (planned for public beta)** | Provider payout pipeline is built but switched off in pre-beta (buyer Base USDC deposits & withdrawals are live). See [Payments & payouts](/guides/payments) |
+| Provider USDC-on-Base payouts | **Off (planned for public beta)** | Provider payout pipeline is built but switched off in pre-beta (buyer Base USDC deposits are live). See [Payments & payouts](/guides/payments) |
 | Off-chain reward ledger | **Preview** | A $MALIBU reward ledger for verified work, shown in the provider dashboard. Not withdrawable and not a token |
 | Wholesale account traffic | **Live (wholesale accounts)** | Selected enterprise accounts send traffic under postpaid invoicing |
 
@@ -98,7 +98,7 @@ Status labels: **Live** runs in production for users; a note in parentheses, suc
 
 ## Economics — today vs launch
 
-**Today:** buyers get **1,000,000 free tokens/day**, then pay as they go via Base USDC deposits (with live withdrawals) or x402. Community Apple Silicon providers accrue **90%** of gross credits; operator retains 10%. **Provider USDC-on-Base payout is off** and planned for public beta. Details: [Economics](/guides/economics), [Payments & payouts](/guides/payments).
+**Today:** buyers get **1,000,000 free tokens/day**, then pay as they go via card, Base USDC, or Tron USDT deposits, or x402. Community Apple Silicon providers accrue **90%** of gross credits; operator retains 10%. **Provider USDC-on-Base payout is off** and planned for public beta. Details: [Economics](/guides/economics), [Payments & payouts](/guides/payments).
 
 **At token launch (planned):** buyer USDC splits **70%** provider / **12%** reserves / **18%** market-buy-and-burn. Described in the Litepaper flywheel section; not active in production billing.
 

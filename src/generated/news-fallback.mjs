@@ -227,19 +227,19 @@ export const DEFAULT_NEWS_FEED = Object.freeze({
     {
       "id": "affiliate-base-usdc-2026-12-09",
       "date": "2026-12-09",
-      "title": "Earn up to 20% lifetime commission in Base USDC",
-      "summary": "Share your referral link to earn up to 20% lifetime commission in Base USDC, plus a +10% first-deposit credit bonus for referrals.",
+      "title": "Earn up to 20% lifetime commission in USD",
+      "summary": "Share your referral link to earn up to 20% lifetime commission in USD, plus a +10% first-deposit credit bonus for referrals.",
       "badge": "UPGRADE",
       "cta_label": "Start Earning",
       "cta_url": "/affiliate/",
-      "banner_text": "Earn up to 20% lifetime commission in Base USDC (+10% first-deposit bonus for referrals)",
+      "banner_text": "Earn up to 20% lifetime commission in USD (+10% first-deposit bonus for referrals)",
       "pinned_banner": false,
       "surfaces": [
         "web_banner",
         "console",
         "macos_app"
       ],
-      "price_pill": "20% Base USDC"
+      "price_pill": "20% commission"
     }
   ]
 });
