@@ -574,6 +574,8 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
     [...coveredList.matchAll(/<li><a href="[^"]+">([^<]+)<\/a><\/li>/g)].map((m) => m[1]).sort(),
     MEMBER_COVERED_MODELS.map((m) => m.name).sort(),
   );
+  assert.match(coveredList, /^<div id="covered-models"[^>]* popover[ >]/);
+  assert.match(coveredList, /<button[^>]*popovertarget="covered-models" popovertargetaction="hide" aria-label="Close">/);
   assert.match(coveredList, /including DeepSeek V4\.1 Flash Uncensored and TEE routes, stay at standard/);
   assert.ok(!MEMBER_COVERED_MODELS.some((m) => m.slug === flagship.id || /-tee$/.test(m.slug)));
   assert.equal((hubHtml.match(/uhub-plan-card--featured/g) || []).length, 1);
@@ -692,13 +694,14 @@ test('hub "Free 1M/day" badge only marks free-pool (Apple Silicon, live, text) m
 });
 
 test('hub model links fall back to /models/ when the model is not in the catalog (including empty)', () => {
-  assert.deepEqual(missingHubModelLinks([]), ['deepseek-v4.1-flash-uncensored', 'glm-5.3-flash-uncensored', 'kimi-k3.1-pro-uncensored']);
+  assert.deepEqual(missingHubModelLinks([]), ['deepseek-v4.1-flash-uncensored', 'glm-5.3-flash-uncensored', 'kimi-k3.1-pro-uncensored', ...MEMBER_COVERED_MODELS.map((m) => m.slug)]);
   assert.equal(hubModelHref([], 'kimi-k3.1-pro-uncensored'), '/models/');
   assert.equal(hubModelHref([{ id: 'moonshotai/kimi-k3.1-pro-uncensored' }], 'kimi-k3.1-pro-uncensored'), '/models/kimi-k3.1-pro-uncensored/');
   assert.deepEqual(
     missingHubModelLinks([
       { id: 'deepseek-v4.1-flash-uncensored' },
       { id: 'zai-org/glm-5.3-flash-uncensored' },
+      ...MEMBER_COVERED_MODELS.map((m) => ({ id: m.slug })),
     ]),
     ['kimi-k3.1-pro-uncensored'],
   );
@@ -726,6 +729,9 @@ test('spotlight context tile comes from the catalog entry and is omitted without
   const withCtx = render([{ id: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek', kind: 'uncensored', source: 'router', status: 'live', maxContextTokens: 262_144 }]);
   assert.ok(withCtx.includes(`Keep the full ${formatContextWindow(262_144)} context window`));
   assert.doesNotMatch(withCtx, /full 1M context/);
+  // Covered models in the catalog link to their own page from the popover.
+  const covered = render(MEMBER_COVERED_MODELS.map((m) => ({ id: m.slug, name: m.name })));
+  for (const m of MEMBER_COVERED_MODELS) assert.ok(covered.includes(`<li><a href="/models/${m.slug}/">${m.name}</a></li>`));
   const noCtx = render([]);
   assert.doesNotMatch(noCtx, /context window on one/);
 });

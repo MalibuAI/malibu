@@ -463,7 +463,7 @@ function renderCoveredModelsPopover(catalog, coveredModels) {
   const isUncensored = (m) => m.category === 'Uncensored';
   const groups = [
     ['Uncensored', MEMBER_COVERED_MODELS.filter(isUncensored)],
-    ['Coding and frontier', MEMBER_COVERED_MODELS.filter((m) => !isUncensored(m))],
+    ['Other covered models', MEMBER_COVERED_MODELS.filter((m) => !isUncensored(m))],
   ];
   return `<div id="covered-models" class="uhub-covered" popover role="dialog" aria-labelledby="covered-models-title">
         <div class="uhub-covered-head">
@@ -694,7 +694,12 @@ export function renderHubGuideHtml(body, summaries = {}) {
   </section>`;
 }
 
-const HUB_LINKED_MODEL_IDS = ['deepseek-v4.1-flash-uncensored', 'glm-5.3-flash-uncensored', 'kimi-k3.1-pro-uncensored'];
+const HUB_LINKED_MODEL_IDS = [
+  'deepseek-v4.1-flash-uncensored',
+  'glm-5.3-flash-uncensored',
+  'kimi-k3.1-pro-uncensored',
+  ...MEMBER_COVERED_MODELS.map((m) => m.slug),
+];
 
 function catalogSlugSet(catalog) {
   return new Set((Array.isArray(catalog) ? catalog : []).map((m) => modelPageSlug(m?.id)).filter(Boolean));
