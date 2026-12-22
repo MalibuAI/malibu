@@ -12,7 +12,10 @@ import {
   AD_ATTRIBUTION_COOKIE_NAME,
   AD_ATTRIBUTION_STORAGE_KEY,
   AD_ATTRIBUTION_WINDOW_MS,
+  MARKETING_CONSENT_STORAGE_KEY,
+  adAttributionForCheckout,
   captureAdAttribution,
+  readMarketingConsent,
   readStoredAdAttribution,
 } from '../src/ad-attribution.mjs';
 import {
@@ -183,6 +186,122 @@ test('captureAdAttribution captures UTM/click IDs, synthesizes _fbc, uses last-c
   });
   assert.equal(expired, null);
   assert.equal(storage.getItem(AD_ATTRIBUTION_STORAGE_KEY), null);
+});
+
+function toArguments() {
+  return arguments;
+}
+
+test('readMarketingConsent fails closed, normalizes stored flags, and falls back to dataLayer updates', () => {
+  assert.equal(readMarketingConsent({ storage: memoryStorage(), dataLayer: [] }), false);
+  assert.equal(readMarketingConsent({ storage: null, dataLayer: null }), false);
+
+  for (const granted of ['true', 'TRUE', ' 1 ', 'Granted']) {
+    assert.equal(
+      readMarketingConsent({ storage: memoryStorage({ [MARKETING_CONSENT_STORAGE_KEY]: granted }), dataLayer: [] }),
+      true,
+      `expected true for ${granted}`,
+    );
+  }
+  for (const denied of ['false', 'FALSE', ' 0 ', 'Denied']) {
+    assert.equal(
+      readMarketingConsent({ storage: memoryStorage({ [MARKETING_CONSENT_STORAGE_KEY]: denied }), dataLayer: [] }),
+      false,
+      `expected false for ${denied}`,
+    );
+  }
+
+  // Falls back to Consent Mode v2 Arguments entries in dataLayer when storage is empty.
+  const dlGrant = [toArguments('consent', 'update', { ad_storage: 'granted', ad_user_data: 'granted' })];
+  assert.equal(readMarketingConsent({ storage: memoryStorage(), dataLayer: dlGrant }), true);
+
+  // Storage read error also falls through to dataLayer.
+  const throwingStorage = { getItem() { throw new Error('blocked'); } };
+  assert.equal(readMarketingConsent({ storage: throwingStorage, dataLayer: dlGrant }), true);
+
+  // Latest update wins and either ad_storage or ad_user_data denied revokes consent.
+  const dlDenied = [
+    toArguments('consent', 'update', { ad_storage: 'granted', ad_user_data: 'granted' }),
+    toArguments('consent', 'update', { ad_storage: 'granted', ad_user_data: 'denied' }),
+  ];
+  assert.equal(readMarketingConsent({ storage: memoryStorage(), dataLayer: dlDenied }), false);
+
+  const dlRegrant = [
+    ...dlDenied,
+    ['consent', 'update', { ad_storage: 'granted' }],
+  ];
+  assert.equal(readMarketingConsent({ storage: memoryStorage(), dataLayer: dlRegrant }), true);
+
+  // Explicit stored false overrides a dataLayer grant.
+  assert.equal(
+    readMarketingConsent({ storage: memoryStorage({ [MARKETING_CONSENT_STORAGE_KEY]: 'false' }), dataLayer: dlGrant }),
+    false,
+  );
+});
+
+test('adAttributionForCheckout enforces consent and emits only canonical Coordinator keys', () => {
+  const ALLOWED_KEYS = new Set([
+    'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term',
+    'gclid', 'wbraid', 'gbraid', 'fbclid', 'rdt_cid', 'twclid',
+    'fbp', 'fbc', 'landing_path', 'clicked_at_ms', 'marketing_consent',
+  ]);
+  const t1 = 1_700_000_000_000;
+  const storage = memoryStorage();
+  const doc = fakeDoc('_fbp=fb.1.1700000000.12345; _fbc=fb.1.1700000000.fbclick99');
+
+  captureAdAttribution({
+    search: '?utm_source=google&utm_medium=cpc&utm_campaign=unl&utm_content=ad1&utm_term=ai&gclid=g123&wbraid=w1&gbraid=gb1&fbclid=fb1&rdt_cid=r1&twclid=t1',
+    pathname: '/unlimited/',
+    nowMs: t1,
+    storage,
+    doc,
+    isHTTPS: true,
+  });
+
+  // Unset consent: fail closed, explicit marketing_consent: false, zero tracking fields.
+  assert.deepEqual(
+    adAttributionForCheckout({ storage, cookieStr: doc.cookie, dataLayer: [], nowMs: t1 + 1000 }),
+    { marketing_consent: false },
+  );
+
+  // Explicitly denied consent: same minimal withdrawal payload.
+  storage.setItem(MARKETING_CONSENT_STORAGE_KEY, 'false');
+  assert.deepEqual(
+    adAttributionForCheckout({ storage, cookieStr: doc.cookie, dataLayer: [], nowMs: t1 + 1000 }),
+    { marketing_consent: false },
+  );
+
+  // Granted consent: sends stored fields with canonical fbp/fbc (never _fbp/_fbc).
+  storage.setItem(MARKETING_CONSENT_STORAGE_KEY, 'true');
+  const payload = adAttributionForCheckout({ storage, cookieStr: doc.cookie, dataLayer: [], nowMs: t1 + 1000 });
+  assert.equal(payload.marketing_consent, true);
+  assert.equal(payload.gclid, 'g123');
+  assert.equal(payload.wbraid, 'w1');
+  assert.equal(payload.gbraid, 'gb1');
+  assert.equal(payload.utm_source, 'google');
+  assert.equal(payload.fbp, 'fb.1.1700000000.12345');
+  assert.equal(payload.fbc, `fb.1.${t1}.fb1`);
+  assert.equal('_fbp' in payload, false);
+  assert.equal('_fbc' in payload, false);
+  assert.equal(payload.landing_path, '/unlimited/');
+  assert.equal(payload.clicked_at_ms, t1);
+  for (const key of Object.keys(payload)) {
+    assert.ok(ALLOWED_KEYS.has(key), `unexpected checkout attribution key: ${key}`);
+  }
+
+  // Granted consent with no stored UTM record still picks up live _fbp/_fbc cookies.
+  const emptyStorage = memoryStorage({ [MARKETING_CONSENT_STORAGE_KEY]: 'granted' });
+  const cookieOnly = adAttributionForCheckout({
+    storage: emptyStorage,
+    cookieStr: '_fbp=fb.1.1700000000.live; _fbc=fb.1.1700000000.liveclick',
+    dataLayer: [],
+    nowMs: t1 + 1000,
+  });
+  assert.deepEqual(cookieOnly, {
+    marketing_consent: true,
+    fbp: 'fb.1.1700000000.live',
+    fbc: 'fb.1.1700000000.liveclick',
+  });
 });
 
 test('dataLayer helpers emit spec events, reset ecommerce, dedupe purchases, block page_view, and exclude PII', () => {

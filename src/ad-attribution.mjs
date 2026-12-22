@@ -1,5 +1,6 @@
 export const AD_ATTRIBUTION_STORAGE_KEY = 'malibu.ad.attribution';
 export const AD_ATTRIBUTION_COOKIE_NAME = 'malibu_ad_attr';
+export const MARKETING_CONSENT_STORAGE_KEY = 'stcm.consent.marketing';
 export const AD_ATTRIBUTION_WINDOW_DAYS = 90;
 export const AD_ATTRIBUTION_WINDOW_MS = AD_ATTRIBUTION_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 
@@ -191,6 +192,70 @@ export function captureAdAttribution({
   return persistAdAttribution(record, { storage, doc, isHTTPS });
 }
 
-export function adAttributionForCheckout(opts = {}) {
-  return readStoredAdAttribution(opts);
+function normalizeConsentFlag(raw) {
+  const v = String(raw ?? '').trim().toLowerCase();
+  if (v === 'true' || v === '1' || v === 'granted') return true;
+  if (v === 'false' || v === '0' || v === 'denied') return false;
+  return null;
+}
+
+/**
+ * Resolves explicit marketing consent (fail-closed). Checks stored Silktide
+ * choice first, then falls back to Consent Mode v2 `consent`/`update` entries
+ * in `dataLayer` (handling both Arrays and `Arguments` objects).
+ */
+export function readMarketingConsent({
+  storage = typeof localStorage !== 'undefined' ? localStorage : null,
+  dataLayer = typeof window !== 'undefined' ? window.dataLayer : null,
+} = {}) {
+  try {
+    const stored = normalizeConsentFlag(storage?.getItem?.(MARKETING_CONSENT_STORAGE_KEY));
+    if (stored === true || stored === false) return stored;
+  } catch {
+    // ignore storage read errors and fall through to dataLayer
+  }
+  if (dataLayer && typeof dataLayer.length === 'number') {
+    let dlConsent = null;
+    for (let i = 0; i < dataLayer.length; i += 1) {
+      const entry = dataLayer[i];
+      if (!entry || entry[0] !== 'consent' || entry[1] !== 'update' || !entry[2] || typeof entry[2] !== 'object') {
+        continue;
+      }
+      const adStorage = normalizeConsentFlag(entry[2].ad_storage);
+      const adUserData = normalizeConsentFlag(entry[2].ad_user_data);
+      if (adStorage === false || adUserData === false) {
+        dlConsent = false;
+      } else if (adStorage === true && (entry[2].ad_user_data === undefined || adUserData === true)) {
+        dlConsent = true;
+      }
+    }
+    if (dlConsent !== null) return dlConsent;
+  }
+  return false;
+}
+
+export function adAttributionForCheckout({
+  storage = typeof localStorage !== 'undefined' ? localStorage : null,
+  cookieStr = typeof document !== 'undefined' ? document.cookie : '',
+  dataLayer = typeof window !== 'undefined' ? window.dataLayer : null,
+  nowMs = Date.now(),
+} = {}) {
+  const marketingConsent = readMarketingConsent({ storage, dataLayer });
+  if (!marketingConsent) {
+    return { marketing_consent: false };
+  }
+  const stored = readStoredAdAttribution({ storage, cookieStr, nowMs });
+  const fbp = stored?._fbp || sanitizeValue(readCookieValue(cookieStr, '_fbp'));
+  const fbc = stored?._fbc || sanitizeValue(readCookieValue(cookieStr, '_fbc'));
+  const out = { marketing_consent: true };
+  for (const key of AD_PARAM_KEYS) {
+    if (stored?.[key]) out[key] = stored[key];
+  }
+  if (fbp) out.fbp = fbp;
+  if (fbc) out.fbc = fbc;
+  if (stored?.landing_path) out.landing_path = stored.landing_path;
+  if (Number.isFinite(stored?.clicked_at_ms) && stored.clicked_at_ms > 0) {
+    out.clicked_at_ms = Math.floor(stored.clicked_at_ms);
+  }
+  return out;
 }

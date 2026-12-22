@@ -21,6 +21,7 @@ import {
   readStoredReferral,
   referralCodeForCheckout,
 } from '../src/referral-attribution.mjs';
+import { adAttributionForCheckout } from '../src/ad-attribution.mjs';
 import { mediaModelsAuthHeaders } from './catalog-helpers.mjs';
 import { createSharedFetch, sessionCacheKey } from './shared-fetch.mjs';
 import { clearSellerSession } from './seller-session.mjs';
@@ -452,12 +453,14 @@ async function postUnlimited(path, body, fallbackMessage, idempotencyKey = '') {
  */
 export function createUnlimitedCheckout({ mode, seats = 1, src = '', promoCode = '', successUrl = '', cancelUrl = '', idempotencyKey = '' }) {
   const referralCode = referralCodeForCheckout();
+  const attribution = adAttributionForCheckout();
   return postUnlimited('checkout', {
     mode,
     seats: Number(seats) || 1,
     ...(src ? { src } : {}),
     ...(promoCode ? { promo_code: promoCode } : {}),
     ...(referralCode ? { referral_code: referralCode } : {}),
+    ...(attribution ? { attribution } : {}),
     ...(successUrl ? { success_url: successUrl } : {}),
     ...(cancelUrl ? { cancel_url: cancelUrl } : {}),
   }, 'Could not start Unlimited Plan checkout.', idempotencyKey);

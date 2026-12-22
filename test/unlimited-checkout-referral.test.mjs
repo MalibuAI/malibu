@@ -58,6 +58,13 @@ test('Console Unlimited checkout passes referral_code from the first-touch refer
   assert.match(fn, /\.\.\.\(referralCode \? \{ referral_code: referralCode \} : \{\}\)/);
 });
 
+test('Console Unlimited checkout forwards ad attribution and consent under the attribution key', () => {
+  const api = readFileSync(new URL('../console/api.js', import.meta.url), 'utf8');
+  const fn = api.slice(api.indexOf('export function createUnlimitedCheckout'), api.indexOf('export function cancelUnlimitedSubscription'));
+  assert.match(fn, /const attribution = adAttributionForCheckout\(\);/);
+  assert.match(fn, /\.\.\.\(attribution \? \{ attribution \} : \{\}\)/);
+});
+
 test('console/index.html captures first-touch referral before checking signed-in auth mode', () => {
   const html = readFileSync(new URL('../console/index.html', import.meta.url), 'utf8');
   const captureIdx = html.indexOf('captureFirstTouchReferral();');
