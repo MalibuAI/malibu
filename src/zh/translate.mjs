@@ -18,8 +18,8 @@ const PATTERNS = [
   [/^Copy model ID (.+)$/, '复制模型 ID $1'],
   [/^View (.+) details$/, '查看 $1 详情'],
   [/^Code (.+) will be checked at monthly or annual checkout \(not the (\$\{\d+\}) trial\)\.$/, '优惠码 $1 将在月付或年付结账时验证（不适用于 $2 试用）。'],
-  [/^(.+?) on (.+ \(.+\))\. Live PAYG rate (.+) per (\{\d+\}M)\. (\{\d+\}%) of deposit stays spendable forever\.$/,
-    (_, mix, model, rate, unit, kept, dict) => `${dict[mix] ?? mix}，模型：${model}。实时按量付费价为每 ${unit} ${rate}。充值金额的 ${kept} 永久可用。`],
+  [/^(.+?) on (.+ \(.+\))\. (Live|Published) PAYG rate (.+) per (\{\d+\}M)\. (\{\d+\}%) of deposit stays spendable forever\.$/,
+    (_, mix, model, source, rate, unit, kept, dict) => `${dict[mix] ?? mix}，模型：${model}。${source === 'Live' ? '实时' : '公布的'}按量付费价为每 ${unit} ${rate}。充值金额的 ${kept} 永久可用。`],
 ];
 // Names, IDs, units and paths that read the same in both languages.
 const KEEP = [

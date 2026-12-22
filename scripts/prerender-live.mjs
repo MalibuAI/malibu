@@ -48,6 +48,7 @@ import { DEFAULT_MEMBER_TIERS_CATALOG, normalizeMemberTiersCatalog } from '../sr
 import {
   renderCalcModelOptionsHtml,
   renderMemberRateRowsHtml,
+  withLivePayg,
   renderTierCardModelsSectionHtml,
 } from '../src/plans-page.mjs';
 import { loadRateCard } from '../src/rate-card-source.mjs';
@@ -325,9 +326,10 @@ export function transformLiveHtml(html, data) {
     const livePlans = normalizeMemberTiersCatalog(data.plansCatalog)
       || normalizeMemberTiersCatalog(DEFAULT_MEMBER_TIERS_CATALOG);
     if (livePlans?.models?.length && livePlans?.tiers?.length) {
-      out = replaceRegion(out, 'member-rate-rows', renderMemberRateRowsHtml(livePlans.models, livePlans.tiers, routerStats));
+      const pricedModels = withLivePayg(livePlans.models, plainRateCard);
+      out = replaceRegion(out, 'member-rate-rows', renderMemberRateRowsHtml(pricedModels, livePlans.tiers, routerStats));
       out = replaceRegion(out, 'member-tier-models', renderTierCardModelsSectionHtml(livePlans.models, routerStats));
-      out = replaceRegion(out, 'member-calc-options', renderCalcModelOptionsHtml(livePlans.models, routerStats));
+      out = replaceRegion(out, 'member-calc-options', renderCalcModelOptionsHtml(pricedModels, routerStats));
     }
   }
   out = replaceModelRates(out, rateCard);
