@@ -87,9 +87,15 @@ function itemMatchesDirectoryState(el) {
 }
 
 function sortDirectoryElements(container, list) {
+  const fallbackIdx = new Map(list.map((el, i) => [el, i]));
+  const orderOf = (el) => {
+    const raw = el.dataset.defaultOrder;
+    const parsed = raw !== undefined && raw !== '' ? Number(raw) : NaN;
+    return Number.isFinite(parsed) ? parsed : (fallbackIdx.get(el) ?? 99999);
+  };
   const sorted = [...list].sort((a, b) => {
     if (modelsState.sort === 'default') {
-      return Number(a.dataset.defaultOrder ?? 99999) - Number(b.dataset.defaultOrder ?? 99999);
+      return orderOf(a) - orderOf(b);
     }
     if (modelsState.sort === 'uncensored-first') {
       const kindDiff = (a.dataset.kind === 'uncensored' ? 0 : 1) - (b.dataset.kind === 'uncensored' ? 0 : 1);

@@ -11,15 +11,21 @@ import { normalizeRouterModels } from './network-router.mjs';
 import { resolvePriceComparison } from './pricing-benchmarks.mjs';
 import { formatDiscountBpsPct } from './plans-data.mjs';
 import {
+  compareModelsByDemand,
+  compareModelsUncensoredFirst,
   extractLiveCapabilities,
   formatContextWindow,
   formatMediaUsd,
   formatReasoningEffortsLabel,
+  homeRecognizableRank,
   indexLiveModels,
   lookupLiveModel,
   mediaModelKind,
   normalizeReasoningEfforts,
+  positiveIntOrNull,
 } from '../console/catalog-helpers.mjs';
+
+export { compareModelsByDemand, compareModelsUncensoredFirst };
 
 export const API_BASE_URL = 'https://api.malibu.tech/v1';
 export const FREE_TIER_TOKENS_PER_DAY = 1000000;
@@ -936,11 +942,6 @@ export function enrichPublicCatalogWithLiveModels(items, liveModels) {
   });
 }
 
-function positiveIntOrNull(value) {
-  const n = Number(value);
-  return Number.isFinite(n) && n > 0 ? Math.trunc(n) : null;
-}
-
 function minPositiveRank(a, b) {
   const na = positiveIntOrNull(a);
   const nb = positiveIntOrNull(b);
@@ -966,46 +967,6 @@ export function buildDemandRankMap(routerStats) {
     }
   }
   return map;
-}
-
-export function compareModelsByDemand(a, b) {
-  const statusRank = (s) => (s === 'live' ? 0 : s === 'busy' ? 1 : 2);
-  const statusDiff = statusRank(a?.status) - statusRank(b?.status);
-  if (statusDiff !== 0) return statusDiff;
-  const ra = positiveIntOrNull(a?.demandRank ?? a?.demand_rank);
-  const rb = positiveIntOrNull(b?.demandRank ?? b?.demand_rank);
-  if (ra != null || rb != null) {
-    if (ra == null) return 1;
-    if (rb == null) return -1;
-    if (ra !== rb) return ra - rb;
-  }
-  // Never fall back to tokens24h (which includes Unlimited volume).
-  const kindDiff = (a?.kind === 'uncensored' ? 0 : 1) - (b?.kind === 'uncensored' ? 0 : 1);
-  if (kindDiff !== 0) return kindDiff;
-  const recDiff = homeRecognizableRank(a) - homeRecognizableRank(b);
-  if (recDiff !== 0) return recDiff;
-  const ctxDiff = (Number(b?.maxContextTokens) || 0) - (Number(a?.maxContextTokens) || 0);
-  if (ctxDiff !== 0) return ctxDiff;
-  const ramDiff = (Number(b?.minRamGb) || 0) - (Number(a?.minRamGb) || 0);
-  if (ramDiff !== 0) return ramDiff;
-  return String(a?.name || '').localeCompare(String(b?.name || ''));
-}
-
-export function compareModelsUncensoredFirst(a, b) {
-  const kindDiff = (a?.kind === 'uncensored' ? 0 : 1) - (b?.kind === 'uncensored' ? 0 : 1);
-  if (kindDiff !== 0) return kindDiff;
-  const statusRank = (s) => (s === 'live' ? 0 : s === 'busy' ? 1 : 2);
-  const statusDiff = statusRank(a?.status) - statusRank(b?.status);
-  if (statusDiff !== 0) return statusDiff;
-  const teeDiff = (a?.tee ? 0 : 1) - (b?.tee ? 0 : 1);
-  if (teeDiff !== 0) return teeDiff;
-  const volDiff = (Number(b?.tokens24h) || 0) - (Number(a?.tokens24h) || 0);
-  if (volDiff !== 0) return volDiff;
-  const ctxDiff = (Number(b?.maxContextTokens) || 0) - (Number(a?.maxContextTokens) || 0);
-  if (ctxDiff !== 0) return ctxDiff;
-  const ramDiff = (Number(b?.minRamGb) || 0) - (Number(a?.minRamGb) || 0);
-  if (ramDiff !== 0) return ramDiff;
-  return String(a?.name || '').localeCompare(String(b?.name || ''));
 }
 
 // Unified model directory combining live Apple Silicon routability, signed MLX
@@ -1763,24 +1724,10 @@ function renderPricingRow(item, opts = {}) {
     + `</tr>`;
 }
 
-function homeRecognizableRank(item) {
-  const hay = `${item?.id || ''} ${item?.name || ''}`.toLowerCase();
-  if (/(?:^|[\s/-])(openai|gpt|o[134])(?:\b|[-.])/.test(hay)) {
-    return (hay.includes('gpt-oss') || (item?.modality && item.modality !== 'text')) ? 0.5 : 0;
-  }
-  if (/(?:^|[\s/-])(anthropic|claude)(?:\b|[-.])/.test(hay)) return 1;
-  if (/(?:^|[\s/-])gemini(?:\b|[-.])/.test(hay)) return 2;
-  if (/(?:^|[\s/-])deepseek(?:\b|[-.])/.test(hay)) {
-    if (item?.tee || /-tee$/i.test(String(item?.id || ''))) return 3.75;
-    return item?.kind === 'uncensored' ? 3.5 : 3;
-  }
-  return 4;
-}
-
 // renderHomeModelRow is one row of the homepage model table (6 columns: model,
 // input, output, cached input, vs official prices, link). The /uncensored/
 // pages use the same row; badgeLabel adds a pill there, beside any discount.
-export function renderHomeModelRow(item, { badgeLabel = '' } = {}) {
+export function renderHomeModelRow(item, { badgeLabel = '', defaultOrder = null } = {}) {
   const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
   const filterTags = [
     item.source,
@@ -1798,6 +1745,7 @@ export function renderHomeModelRow(item, { badgeLabel = '' } = {}) {
     priceComparison: cmp,
     extraDiscountLabel: badgeLabel,
     fallbackDiscountLabel: badgeLabel || (item.tee ? 'NVIDIA TEE' : (item.kind === 'uncensored' ? 'Uncensored' : 'Direct rate')),
+    defaultOrder,
   });
 }
 
@@ -1809,7 +1757,7 @@ export function renderHomeModelRows(routability, rateCard, routerStats = null, l
   if (!rows.length) {
     return '<tr class="home-models-empty-row"><td colspan="6" class="home-models-empty-cell">No model is taking network requests at this moment. Inspect <a href="/models/">the full model catalog</a> or <a href="/network/">live network status</a>.</td></tr>';
   }
-  return rows.map((item) => renderHomeModelRow(item)).join('');
+  return rows.map((item, idx) => renderHomeModelRow(item, { defaultOrder: idx })).join('');
 }
 
 function hfLink(repo) {

@@ -204,6 +204,65 @@ export function mediaModelsAuthHeaders(key) {
   return { Authorization: `Bearer ${k}` };
 }
 
+export function positiveIntOrNull(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.trunc(n) : null;
+}
+
+export function homeRecognizableRank(item) {
+  const hay = `${item?.id || ''} ${item?.name || ''}`.toLowerCase();
+  if (/(?:^|[\s/-])(openai|gpt|o[134])(?:\b|[-.])/.test(hay)) {
+    return (hay.includes('gpt-oss') || (item?.modality && item.modality !== 'text')) ? 0.5 : 0;
+  }
+  if (/(?:^|[\s/-])(anthropic|claude)(?:\b|[-.])/.test(hay)) return 1;
+  if (/(?:^|[\s/-])gemini(?:\b|[-.])/.test(hay)) return 2;
+  if (/(?:^|[\s/-])deepseek(?:\b|[-.])/.test(hay)) {
+    if (item?.tee || /-tee$/i.test(String(item?.id || ''))) return 3.75;
+    return item?.kind === 'uncensored' ? 3.5 : 3;
+  }
+  return 4;
+}
+
+export function compareModelsByDemand(a, b) {
+  const statusRank = (s) => (s === 'live' ? 0 : s === 'busy' ? 1 : 2);
+  const statusDiff = statusRank(a?.status) - statusRank(b?.status);
+  if (statusDiff !== 0) return statusDiff;
+  const ra = positiveIntOrNull(a?.demandRank ?? a?.demand_rank);
+  const rb = positiveIntOrNull(b?.demandRank ?? b?.demand_rank);
+  if (ra != null || rb != null) {
+    if (ra == null) return 1;
+    if (rb == null) return -1;
+    if (ra !== rb) return ra - rb;
+  }
+  // Never fall back to tokens24h (which includes Unlimited volume).
+  const kindDiff = (a?.kind === 'uncensored' ? 0 : 1) - (b?.kind === 'uncensored' ? 0 : 1);
+  if (kindDiff !== 0) return kindDiff;
+  const recDiff = homeRecognizableRank(a) - homeRecognizableRank(b);
+  if (recDiff !== 0) return recDiff;
+  const ctxDiff = (Number(b?.maxContextTokens) || 0) - (Number(a?.maxContextTokens) || 0);
+  if (ctxDiff !== 0) return ctxDiff;
+  const ramDiff = (Number(b?.minRamGb) || 0) - (Number(a?.minRamGb) || 0);
+  if (ramDiff !== 0) return ramDiff;
+  return String(a?.name || '').localeCompare(String(b?.name || ''));
+}
+
+export function compareModelsUncensoredFirst(a, b) {
+  const kindDiff = (a?.kind === 'uncensored' ? 0 : 1) - (b?.kind === 'uncensored' ? 0 : 1);
+  if (kindDiff !== 0) return kindDiff;
+  const statusRank = (s) => (s === 'live' ? 0 : s === 'busy' ? 1 : 2);
+  const statusDiff = statusRank(a?.status) - statusRank(b?.status);
+  if (statusDiff !== 0) return statusDiff;
+  const teeDiff = (a?.tee ? 0 : 1) - (b?.tee ? 0 : 1);
+  if (teeDiff !== 0) return teeDiff;
+  const volDiff = (Number(b?.tokens24h) || 0) - (Number(a?.tokens24h) || 0);
+  if (volDiff !== 0) return volDiff;
+  const ctxDiff = (Number(b?.maxContextTokens) || 0) - (Number(a?.maxContextTokens) || 0);
+  if (ctxDiff !== 0) return ctxDiff;
+  const ramDiff = (Number(b?.minRamGb) || 0) - (Number(a?.minRamGb) || 0);
+  if (ramDiff !== 0) return ramDiff;
+  return String(a?.name || '').localeCompare(String(b?.name || ''));
+}
+
 /**
  * Builds the Console Models live list from GET /v1/models (only callable
  * models, never emitting offline catalog rows), enriched with pricing and
@@ -284,27 +343,7 @@ export function buildLiveModelsList({
     });
   }
 
-  const statusRank = (s) => (s === 'live' ? 0 : s === 'busy' ? 1 : 2);
-  const posRank = (v) => {
-    const n = Number(v);
-    return Number.isFinite(n) && n > 0 ? Math.trunc(n) : null;
-  };
-  out.sort((a, b) => {
-    const statusDiff = statusRank(a.status) - statusRank(b.status);
-    if (statusDiff !== 0) return statusDiff;
-    const ra = posRank(a.demandRank);
-    const rb = posRank(b.demandRank);
-    if (ra != null || rb != null) {
-      if (ra == null) return 1;
-      if (rb == null) return -1;
-      if (ra !== rb) return ra - rb;
-    }
-    const kindDiff = (a.kind === 'uncensored' ? 0 : 1) - (b.kind === 'uncensored' ? 0 : 1);
-    if (kindDiff !== 0) return kindDiff;
-    const ctxDiff = (b.maxContextTokens || 0) - (a.maxContextTokens || 0);
-    if (ctxDiff !== 0) return ctxDiff;
-    return String(a.name || '').localeCompare(String(b.name || ''));
-  });
+  out.sort(compareModelsByDemand);
 
   return out;
 }
