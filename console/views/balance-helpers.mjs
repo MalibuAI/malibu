@@ -250,7 +250,8 @@ export function stripeRailBadge(meta) {
 }
 
 export function getStripeCardMeta(balance) {
-  const enabled = isStripeRailEnabled(balance);
+  const accountDisabled = balance?.card_payments_disabled === true;
+  const enabled = isStripeRailEnabled(balance) && !accountDisabled;
   const desc = balance?.stripe_card || {};
   const minRaw = Number(desc.min_topup_usd);
   const minTopupUsd = Number.isFinite(minRaw) && minRaw > 0 ? Math.round(minRaw * 100) / 100 : STRIPE_DEFAULT_MIN_TOPUP_USD;
@@ -266,7 +267,7 @@ export function getStripeCardMeta(balance) {
     autoRechargeSupported: desc.auto_recharge_supported !== false,
     disputeFrozen: Boolean(balance?.stripe_dispute_frozen),
     // Card payments are off for this account; crypto top-ups still work.
-    accountDisabled: balance?.card_payments_disabled === true,
+    accountDisabled,
     accountFrozen: balance?.account_frozen === true,
     clawbackOwedUsd,
   };

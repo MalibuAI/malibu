@@ -178,6 +178,8 @@ test('an account limited to crypto shows cards as not available, never as coming
   assert.equal(meta.enabled, false);
   assert.equal(meta.accountDisabled, true);
   assert.equal(stripeRailBadge(meta), 'Card · Not available');
+  // The flag wins even if the card rail is still listed.
+  assert.equal(getStripeCardMeta({ deposit_rails: [DEPOSIT_RAIL_STRIPE], card_payments_disabled: true }).enabled, false);
   assert.equal(stripeRailBadge(getStripeCardMeta({ deposit_rails: [DEPOSIT_RAIL_BASE] })), 'Card · Coming soon');
   assert.equal(stripeRailBadge(getStripeCardMeta({ deposit_rails: [DEPOSIT_RAIL_STRIPE] })), 'Card · Stripe');
   const src = fs.readFileSync(path.join(rootDir, 'console/views/balance.js'), 'utf8');

@@ -22,6 +22,7 @@ import {
   parseUnlimitedFunnelParams,
   parseUnlimitedSubscription,
   renderUnlimitedOfferHtml,
+  unlimitedAutoCheckoutDecision,
   renderUnlimitedSubscriptionHtml,
   unlimitedRailPill,
   unlimitedBillingContext,
@@ -252,6 +253,16 @@ test('offer card shows terms, the right CTA, and the balance option', () => {
   const paused = renderUnlimitedOfferHtml({ kind: 'monthly', features: ALL_ON, unavailableReason: 'Sales paused' });
   assert.match(paused, /data-unl-checkout="monthly" disabled/);
   assert.doesNotMatch(renderUnlimitedOfferHtml({ kind: 'monthly', features: ALL_ON, note: '<img src=x>' }), /<img/);
+});
+
+test('an unavailable card checkout keeps paying from the balance and never auto-starts', () => {
+  const html = renderUnlimitedOfferHtml({ kind: 'monthly', features: ALL_ON, unavailableReason: 'Card payments are not available for this account.' });
+  assert.match(html, /data-unl-checkout="monthly" disabled/);
+  const pay = html.match(/<button[^>]*data-pass-subscribe="unlimited"[^>]*>/)?.[0];
+  assert.ok(pay, 'pay-from-balance button is shown');
+  assert.doesNotMatch(pay, /disabled/);
+  const go = { params: { go: 'checkout', billing: 'monthly' }, planData: {}, sub: { trialEligible: true }, intentKind: 'monthly', catalogKnown: true };
+  assert.equal(unlimitedAutoCheckoutDecision({ ...go, blocked: true }), 'skip');
 });
 
 test('subscription card has seat stepper, lane meter, UTC reset, cancel and portal', () => {
