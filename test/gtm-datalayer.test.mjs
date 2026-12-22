@@ -219,18 +219,45 @@ test('readMarketingConsent fails closed, normalizes stored flags, and falls back
   const throwingStorage = { getItem() { throw new Error('blocked'); } };
   assert.equal(readMarketingConsent({ storage: throwingStorage, dataLayer: dlGrant }), true);
 
-  // Latest update wins and either ad_storage or ad_user_data denied revokes consent.
+  // Latest update merges per field: partial ad_storage grant must not clear ad_user_data denial.
   const dlDenied = [
     toArguments('consent', 'update', { ad_storage: 'granted', ad_user_data: 'granted' }),
     toArguments('consent', 'update', { ad_storage: 'granted', ad_user_data: 'denied' }),
   ];
   assert.equal(readMarketingConsent({ storage: memoryStorage(), dataLayer: dlDenied }), false);
 
-  const dlRegrant = [
+  const dlPartialGrant = [
     ...dlDenied,
     ['consent', 'update', { ad_storage: 'granted' }],
   ];
+  assert.equal(readMarketingConsent({ storage: memoryStorage(), dataLayer: dlPartialGrant }), false);
+
+  // Only ad_storage without ad_user_data also stays fail-closed.
+  assert.equal(
+    readMarketingConsent({ storage: memoryStorage(), dataLayer: [['consent', 'update', { ad_storage: 'granted' }]] }),
+    false,
+  );
+
+  // Full grant across merged updates enables consent.
+  const dlRegrant = [
+    ...dlDenied,
+    ['consent', 'update', { ad_user_data: 'granted' }],
+  ];
   assert.equal(readMarketingConsent({ storage: memoryStorage(), dataLayer: dlRegrant }), true);
+
+  // Blocked global localStorage/document getters never throw during checkout attribution lookup.
+  const origLS = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const origDoc = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  try {
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('SecurityError'); } });
+    Object.defineProperty(globalThis, 'document', { configurable: true, get() { throw new Error('SecurityError'); } });
+    assert.deepEqual(adAttributionForCheckout({ dataLayer: [] }), { marketing_consent: false });
+  } finally {
+    if (origLS) Object.defineProperty(globalThis, 'localStorage', origLS);
+    else delete globalThis.localStorage;
+    if (origDoc) Object.defineProperty(globalThis, 'document', origDoc);
+    else delete globalThis.document;
+  }
 
   // Explicit stored false overrides a dataLayer grant.
   assert.equal(
