@@ -72,6 +72,10 @@ import {
 
 export const title = 'Earn';
 
+// Earn takes no new keys. Existing sellers keep the dashboard, to pause or
+// remove offers and withdraw. Set to false to bring the onboarding steps back.
+export const LISTINGS_CLOSED = true;
+
 const API_BASE = '/api/mp/v1/seller';
 const TIMER_KEY = 'malibu.earn.started_at';
 const SOUND_KEY = 'malibu.earn.sound';
@@ -277,6 +281,7 @@ function ensureStyles() {
 .earn-shell{--e-card:var(--ocean-night-deep,#0C3A45);--e-bg:var(--ocean-night,#143A45);--e-coral:var(--sunset-coral,#F76B57);--e-gold:var(--malibu-gold,#FFC629);--e-sea:var(--seafoam-teal,#60AB9A);--e-ink:var(--ink-blue,#101D29);--e-w:var(--ice-white,#FAFBFF);--e-w82:var(--ice-white-82);--e-w72:rgba(250,251,255,.76);--e-w18:var(--ice-white-18);--e-w12:var(--ice-white-12);font-family:'Hanken Grotesk',system-ui,sans-serif;color:var(--e-w);max-width:1080px;margin:0 auto}
 .earn-mono{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;font-variant-numeric:tabular-nums}
 .earn-layout{display:grid;grid-template-columns:280px minmax(0,760px);gap:28px;align-items:start}
+.earn-layout.is-closed{grid-template-columns:minmax(0,760px);justify-content:center}
 .earn-rail,.earn-card{background:var(--e-card);border:1px solid var(--e-w12);border-radius:24px}
 .earn-rail{padding:24px 20px;position:sticky;top:16px}
 .earn-rail-brand{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:20px}
@@ -540,6 +545,7 @@ export function mount(root, { toast }) {
     notListedError: '',
     liveCheckError: '',
     liveCheckErrorCode: '',
+    sellerCheck: 'pending', // pending | none | found | failed: does this account have offers or earnings?
     offers: [],
     offerBusyId: '',
     offerActionError: null, // { offerId, code, message }
@@ -620,9 +626,35 @@ export function mount(root, { toast }) {
     if (sellerSession?.payoutBound) applyBoundPayoutAddress(sellerSession.wallet);
     if (!destroyed) render();
 
-    await loadRateCard();
-    await loadExistingOffers();
+    if (LISTINGS_CLOSED) {
+      // Nothing is priced here, so the account check does not wait for prices.
+      await loadExistingOffers();
+      if (!destroyed) render();
+      await loadRateCard();
+    } else {
+      await loadRateCard();
+      await loadExistingOffers();
+    }
     if (!destroyed) render();
+  }
+
+  // While listings are closed, a seller whose offers are all removed still
+  // needs the dashboard to withdraw what is left.
+  async function checkRemainingBalance(gen) {
+    const res = await fetch(`${API_BASE}/earnings`, { headers: authHeaders() });
+    const err = res.ok ? null : await readApiError(res);
+    const e = res.ok ? await res.json() : null;
+    if (gen !== sessionGen || destroyed) return;
+    if (!e) {
+      state.sellerCheck = 'failed';
+      if (isAuthErrorCode(err.code)) setAuthError(err.code, err.message);
+      return;
+    }
+    const sold = ['total_earned_usdc', 'available_usdc', 'pending_usdc', 'in_flight_usdc', 'paid_usdc'].some((k) => Number(e[k]) > 0);
+    if (!sold) { state.sellerCheck = 'none'; return; }
+    state.sellerCheck = 'found';
+    state.step = 7;
+    await refreshLiveDashboard();
   }
 
   // A seller with offers goes straight to the Live screen. Replies for a
@@ -630,11 +662,13 @@ export function mount(root, { toast }) {
   async function loadExistingOffers() {
     if (!state.previewMode && !state.marketNotOpen && hasSellerAuth()) {
       const gen = sessionGen;
+      state.sellerCheck = 'pending';
       try {
         const res = await fetch(`${API_BASE}/offers`, { headers: authHeaders() });
         if (!res.ok) {
           const err = await readApiError(res);
           if (gen !== sessionGen) return;
+          state.sellerCheck = 'failed';
           if (isAuthErrorCode(err.code)) setAuthError(err.code, err.message);
         } else {
           const data = await res.json();
@@ -643,12 +677,20 @@ export function mount(root, { toast }) {
           applyBoundPayoutAddress(data.payout_address);
           if (Array.isArray(data.offers) && data.offers.length > 0) {
             state.offers = data.offers;
+            state.sellerCheck = 'found';
             state.step = 7;
             for (let i = 1; i <= 6; i++) markStepDone(i);
             await refreshLiveDashboard();
+          } else if (LISTINGS_CLOSED) {
+            await checkRemainingBalance(gen);
           }
         }
-      } catch { /* stay on onboarding */ }
+      } catch {
+        // Stay on onboarding, or say the check failed while listings are closed.
+        if (gen === sessionGen && state.sellerCheck === 'pending') state.sellerCheck = 'failed';
+      }
+    } else {
+      state.sellerCheck = state.marketNotOpen ? 'failed' : 'none';
     }
   }
 
@@ -1662,7 +1704,7 @@ export function mount(root, { toast }) {
     Object.assign(state, {
       payoutAddress: '', payoutLocked: false, walletAddress: '', walletId: '', walletName: '',
       showWalletPicker: false, pickerLoading: false, evmShortcut: null, walletPickerDismissedShortcut: false,
-      offers: [], paidCount: null, healthLog: [],
+      sellerCheck: 'pending', offers: [], paidCount: null, healthLog: [],
       earnings: { available_usdc: 0, paid_usdc: 0, total_earned_usdc: null, recent_requests: 0, today_earned_usd: 0, today_cap_usd: 25, today_cap_unlimited: false, feed: [] },
       payouts: { available_usdc: 0, in_flight_usdc: 0, paid_usdc: 0, history: [] },
       discoverState: 'idle', discoveredModels: [], selectedModels: new Set(), liveCheckState: 'idle',
@@ -1824,6 +1866,29 @@ export function mount(root, { toast }) {
       'Listing is invite-only for now',
       'Invited partners can add keys below. If your account is not on the partner list yet, key checks will be refused; existing offers can still be paused and earnings withdrawn.',
     );
+  }
+
+  // Every step before the Live screen, while listings are closed.
+  function renderClosed() {
+    const home = '<a class="earn-btn-ghost" href="/console/" style="text-decoration:none;">Back to Console</a>';
+    const intro = '<h1 class="earn-h1">Earn is closed</h1><p class="earn-body">We are not accepting new API keys.</p>';
+    if (!state.signedIn) {
+      return `${intro}
+        <p class="earn-body">Already selling on Malibu? Sign in to pause or remove your offers and withdraw your earnings.</p>
+        ${renderErrorBox(state.authErrorCode, state.authErrorMessage)}
+        <div class="earn-actions"><button type="button" class="earn-btn" data-action="signin">Seller sign in</button>${home}</div>`;
+    }
+    if (state.sellerCheck === 'pending') {
+      return `${intro}<p class="earn-help" role="status">Checking this account for offers and earnings…</p><div class="earn-actions">${home}</div>`;
+    }
+    if (state.sellerCheck === 'failed') {
+      return `${intro}
+        ${renderErrorBox(state.authErrorCode, state.authErrorMessage) || renderNotice('We could not check your seller account', 'Reload the page to try again. Your offers and earnings are not affected.')}
+        <div class="earn-actions">${home}</div>`;
+    }
+    return `${intro}
+      <p class="earn-body">This account has no offers or earnings. If you sold with another account or wallet, sign out and sign in with that one.</p>
+      <div class="earn-actions">${home}</div>`;
   }
 
   // Before sign-in: marketing-style summary without provider names or percentages.
@@ -2331,6 +2396,7 @@ export function mount(root, { toast }) {
       <span class="earn-status"><span class="earn-dot ${header[0]}"></span> ${header[1]}</span>
       <div class="earn-live-total earn-mono">${formatUSD(totalEarned, totalEarned >= 1 ? 2 : 4)}</div>
       <p class="earn-body" style="margin-bottom:16px;">Earned so far · <span class="earn-mono">${esc(recentRequestsLabel(e.recent_requests))}</span> recent paid requests · <span class="earn-mono">${esc(capText)}</span></p>
+      ${LISTINGS_CLOSED ? renderNotice('Earn is closed to new keys', 'You can still pause or remove your offers and withdraw your earnings here.') : ''}
       ${acct.frozen ? renderFrozenBanner() : ''}
       ${state.earningsNotOpen ? renderNotice('Earnings are not available right now', 'Your balance is safe. This page refreshes every 10 seconds.') : ''}
       ${renderErrorBox(state.authErrorCode, state.authErrorMessage)}
@@ -2388,7 +2454,7 @@ export function mount(root, { toast }) {
           ${counts ? `<span class="earn-help" style="margin:0;">${esc(counts)}</span>` : ''}
         </div>
         ${state.offers.length === 0
-          ? '<p class="earn-help" style="margin:0;">No offers yet. Add a key to list one.</p>'
+          ? `<p class="earn-help" style="margin:0;">${LISTINGS_CLOSED ? 'You have no offers.' : 'No offers yet. Add a key to list one.'}</p>`
           : `<ul class="earn-offer-list">${state.offers.map(renderOfferRow).join('')}</ul>`}
         ${state.offers.some((o) => o.healthy === false && o.status === OFFER_STATUS.ACTIVE)
           ? `<div style="margin-top:12px;"><button type="button" class="earn-btn-ghost" data-action="toggle-health-log" aria-expanded="${state.showHealthLog}">${state.showHealthLog ? 'Hide health log' : 'View health log'}</button></div>` : ''}
@@ -2427,11 +2493,11 @@ export function mount(root, { toast }) {
               <span class="earn-money">+${formatUSD(r.seller_earned_usd, 4)}</span></li>`).join('')}</ul>`}
       </div>
 
-      <div class="earn-actions">
+      ${LISTINGS_CLOSED ? '' : `<div class="earn-actions">
         <button type="button" class="earn-btn-ghost" data-action="edit-price">Price and cap for new offers</button>
         <button type="button" class="earn-btn-ghost" data-action="add-offer" ${atOfferLimit ? 'aria-disabled="true"' : ''}>Add another offer</button>
         ${atOfferLimit ? `<span class="earn-reason">${MAX_ACTIVE_OFFERS} offers is the most one account can list.</span>` : ''}
-      </div>`;
+      </div>`}`;
   }
 
   // Shown whenever simulated data is on screen (local and Vercel previews only).
@@ -2480,7 +2546,7 @@ export function mount(root, { toast }) {
     return `
       <div class="earn-modal-back" data-signin-backdrop>
         <div class="earn-modal earn-signin" role="dialog" aria-modal="true" aria-labelledby="earn-signin-title" aria-describedby="earn-signin-desc">
-          <h3 id="earn-signin-title" class="earn-signin-title">Sign in to sell</h3>
+          <h3 id="earn-signin-title" class="earn-signin-title">${LISTINGS_CLOSED ? 'Seller sign in' : 'Sign in to sell'}</h3>
           <p id="earn-signin-desc" class="earn-body" style="margin-bottom:18px;">${consoleOnly
             ? 'You sell with your Malibu Console account. Sign in with Google or GitHub again to continue.'
             : 'Sign in with a wallet, Google, or GitHub. They are separate seller accounts: offers and earnings stay with the one you list them under.'}</p>
@@ -2505,10 +2571,10 @@ export function mount(root, { toast }) {
               <button type="button" class="earn-btn-ghost" data-action="signin-google" ${busy ? 'aria-disabled="true"' : ''}>Sign in with Google</button>
               <button type="button" class="earn-btn-ghost" data-action="signin-github" ${busy ? 'aria-disabled="true"' : ''}>Sign in with GitHub</button>
             </div>
-            <p class="earn-help">Uses your Malibu Console account. You lock a payout wallet in step 4.</p>
+            <p class="earn-help">Uses your Malibu Console account.${LISTINGS_CLOSED ? '' : ' You lock a payout wallet in step 4.'}</p>
           </div>
           ${err ? renderErrorBox(err, state.signInErrorMessage || errorMessage(err)) : ''}
-          <details class="earn-cli">
+          ${LISTINGS_CLOSED ? '' : `<details class="earn-cli">
             <summary>CLI or agent: get a seller key with a wallet</summary>
             <p class="earn-help">No browser needed. Ask for a challenge, sign its <span class="earn-mono">message</span> with <span class="earn-mono">personal_sign</span> (EIP-191), then trade the signature for an <span class="earn-mono">ml_seller_</span> key:</p>
             <pre class="earn-mono">POST https://api.malibu.tech/v1/seller/auth/challenge
@@ -2517,7 +2583,7 @@ export function mount(root, { toast }) {
 POST https://api.malibu.tech/v1/seller/auth/keys
 {"address":"0xYOUR_WALLET","nonce":"NONCE","signature":"0xSIGNATURE"}</pre>
             <p class="earn-help">Send the returned <span class="earn-mono">api_key</span> as <span class="earn-mono">Authorization: Bearer</span> on <span class="earn-mono">/v1/seller/*</span> only. It cannot call models.</p>
-          </details>
+          </details>`}
           <div class="earn-actions" style="margin-top:18px;"><button type="button" class="earn-btn-ghost" data-action="signin-close">Not now</button></div>
         </div>
       </div>`;
@@ -2542,6 +2608,11 @@ POST https://api.malibu.tech/v1/seller/auth/keys
 
   const RENDERERS = [renderStep1, renderStep2, renderStep3, renderStep4, renderStep5, renderStep6, renderStep7];
 
+  function renderScreen() {
+    if (LISTINGS_CLOSED && state.step !== 7) return renderClosed();
+    return (RENDERERS[state.step - 1] || renderStep2)();
+  }
+
   let lastStep = 0;
   function render() {
     if (destroyed) return; // late async results never touch the next view
@@ -2556,9 +2627,9 @@ POST https://api.malibu.tech/v1/seller/auth/keys
     root.innerHTML = `
       <div class="earn-shell">
         ${renderPreviewBanner()}
-        <div class="earn-layout">
-          ${renderRail()}
-          <section class="earn-card${entering ? ' is-entering' : ''}" tabindex="-1" aria-label="Step ${state.step} of 7">${renderSessionRow()}${(RENDERERS[state.step - 1] || renderStep2)()}</section>
+        <div class="earn-layout${LISTINGS_CLOSED ? ' is-closed' : ''}">
+          ${LISTINGS_CLOSED ? '' : renderRail()}
+          <section class="earn-card${entering ? ' is-entering' : ''}" tabindex="-1" aria-label="${LISTINGS_CLOSED ? 'Earn' : `Step ${state.step} of 7`}">${renderSessionRow()}${renderScreen()}</section>
         </div>
         ${renderPreviewBar()}
         ${renderRemoveModal()}
@@ -3207,6 +3278,7 @@ POST https://api.malibu.tech/v1/seller/auth/keys
     const form = e.target.closest('[data-form="discover"]');
     if (!form) return;
     e.preventDefault();
+    if (LISTINGS_CLOSED) return;
     if (!acksGiven() || state.discoverState === 'checking' || state.offers.length >= MAX_ACTIVE_OFFERS) return;
     const inp = form.querySelector('#earn-api-key');
     const rawKey = inp ? inp.value : '';

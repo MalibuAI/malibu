@@ -284,6 +284,20 @@ test('the Earn view signs only the bind challenge and has no dashes in copy', as
   assert.match(js, /inviteOnlyNotice\(\)/);
 });
 
+test('while listings are closed, no onboarding step or key form can render', async () => {
+  const js = await read('console/views/earn.js');
+  assert.match(js, /^export const LISTINGS_CLOSED = true;$/m);
+  assert.match(js, /if \(LISTINGS_CLOSED && state\.step !== 7\) return renderClosed\(\);/);
+  assert.match(js, /\$\{renderSessionRow\(\)\}\$\{renderScreen\(\)\}/);
+  assert.match(js, /e\.preventDefault\(\);\n\s*if \(LISTINGS_CLOSED\) return;/);
+  const closed = js.slice(js.indexOf('function renderClosed()'), js.indexOf('// Before sign-in: marketing-style summary'));
+  assert.match(closed, /Earn is closed/);
+  assert.match(closed, /data-action="signin"/);
+  assert.doesNotMatch(closed, /data-form|earn-api-key|to-step-2/);
+  // A seller with no offers left still reaches the dashboard to withdraw.
+  assert.match(js, /else if \(LISTINGS_CLOSED\) \{\n\s*await checkRemainingBalance\(gen\);/);
+});
+
 test('/console/earn/ deep-links to the earn view and is built', async () => {
   const html = await read('console/earn/index.html');
   assert.match(html, /url=\/console\/\?view=earn"/);
