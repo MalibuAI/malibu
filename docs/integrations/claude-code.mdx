@@ -33,6 +33,8 @@ if [ -z "$key" ]; then
   exit 1
 fi
 model=glm-5.3-flash-uncensored
+# The model's context_length from https://api.malibu.tech/v1/models
+context=200000
 unset ANTHROPIC_API_KEY CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX
 export ANTHROPIC_BASE_URL=https://api.malibu.tech
 export ANTHROPIC_AUTH_TOKEN="$key"
@@ -42,8 +44,8 @@ export ANTHROPIC_DEFAULT_SONNET_MODEL="$model"
 export ANTHROPIC_DEFAULT_HAIKU_MODEL="$model"
 export ANTHROPIC_SMALL_FAST_MODEL="$model"
 export CLAUDE_CODE_SUBAGENT_MODEL="$model"
-# The model's context_length from https://api.malibu.tech/v1/models
-export CLAUDE_CODE_MAX_CONTEXT_TOKENS=200000
+export CLAUDE_CODE_MAX_CONTEXT_TOKENS="$context"
+export CLAUDE_CODE_AUTO_COMPACT_WINDOW="$context"
 exec claude "$@"
 EOF
 chmod 755 ~/.local/bin/claude-malibu
@@ -51,7 +53,7 @@ chmod 755 ~/.local/bin/claude-malibu
 
 3. Run `claude-malibu`. Any arguments go to `claude`, such as `claude-malibu -p "Say hi"`. If the command is not found, add `export PATH="$HOME/.local/bin:$PATH"` to your shell startup file and open a new terminal.
 
-To use another model, change `model` and set `CLAUDE_CODE_MAX_CONTEXT_TOKENS` to that model's `context_length` from [`GET /v1/models`](https://api.malibu.tech/v1/models). Claude Code assumes 1M tokens for a model it does not know, so a smaller model needs this value for long sessions to compact in time.
+To use another model, change `model` and set `context` to that model's `context_length` from [`GET /v1/models`](https://api.malibu.tech/v1/models). Claude Code can assume 1M tokens for a model that has less here, so long sessions need this value to compact in time.
 
 <Note>
 Values under `env` in `~/.claude/settings.json` override the launcher. If `claude-malibu` does not reach Malibu, remove any `ANTHROPIC_` entries there.

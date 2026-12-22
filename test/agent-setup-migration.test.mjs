@@ -150,7 +150,7 @@ function claudeLauncher(md) {
   assert.ok(text, 'launcher found');
   return text[0].replace(new RegExp(`^${text[1]}`, 'gm'), '');
 }
-const fillLauncher = (s) => s.replace('model=MODEL', 'model=glm-5.3-flash-uncensored').replace('=CONTEXT', '=200000');
+const fillLauncher = (s) => s.replace('model=MODEL', 'model=glm-5.3-flash-uncensored').replace('context=CONTEXT', 'context=200000');
 
 test('claude-malibu launcher keeps the key out of the file and the normal claude setup alone', async (t) => {
   const script = fillLauncher(claudeLauncher(await read('public/SETUP.md')));
@@ -186,6 +186,7 @@ test('claude-malibu launcher keeps the key out of the file and the normal claude
     `ANTHROPIC_DEFAULT_SONNET_MODEL=${m}`,
     `ANTHROPIC_MODEL=${m}`,
     `ANTHROPIC_SMALL_FAST_MODEL=${m}`,
+    'CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000',
     'CLAUDE_CODE_MAX_CONTEXT_TOKENS=200000',
     `CLAUDE_CODE_SUBAGENT_MODEL=${m}`,
     'arg=-p',

@@ -155,6 +155,8 @@ and never write the key itself into any file other than
        exit 1
      fi
      model=MODEL
+     # The model's context_length from https://api.malibu.tech/v1/models
+     context=CONTEXT
      unset ANTHROPIC_API_KEY CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX
      export ANTHROPIC_BASE_URL=https://api.malibu.tech
      export ANTHROPIC_AUTH_TOKEN="$key"
@@ -164,8 +166,8 @@ and never write the key itself into any file other than
      export ANTHROPIC_DEFAULT_HAIKU_MODEL="$model"
      export ANTHROPIC_SMALL_FAST_MODEL="$model"
      export CLAUDE_CODE_SUBAGENT_MODEL="$model"
-     # The model's context_length from https://api.malibu.tech/v1/models
-     export CLAUDE_CODE_MAX_CONTEXT_TOKENS=CONTEXT
+     export CLAUDE_CODE_MAX_CONTEXT_TOKENS="$context"
+     export CLAUDE_CODE_AUTO_COMPACT_WINDOW="$context"
      exec claude "$@"
 
      If the file already exists and contains api.malibu.tech, change only its

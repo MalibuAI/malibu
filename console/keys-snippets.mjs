@@ -57,8 +57,8 @@ export const RAW_AGENT_SNIPPETS = [
         'export ANTHROPIC_AUTH_TOKEN="$MALIBU_API_KEY"',
         `export ANTHROPIC_MODEL="${model}"`,
         `export ANTHROPIC_SMALL_FAST_MODEL="${FREE_QUICKSTART_MODEL}"`,
-        // Claude Code assumes 1M tokens for models it does not know; the free model has 200K.
-        ...(tier === 'paid' ? [] : ['export CLAUDE_CODE_MAX_CONTEXT_TOKENS=200000']),
+        // Both snippet models have 200K here, but Claude Code assumes 1M for them.
+        'export CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000',
         'claude',
       ].join('\n');
     },
