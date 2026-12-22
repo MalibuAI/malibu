@@ -4,14 +4,15 @@ import { readFileSync } from 'node:fs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
-test('only the Console models table reads the member display rate card', () => {
+test('Console price displays read the member display rate card, spend estimates do not', () => {
   const api = read('console/api.js');
   assert.match(api, /export async function getDisplayRateCard\(\)[\s\S]*?loadDisplayRateCard\(/);
   assert.match(api, /export async function getRateCard\(\)[\s\S]*?loadRateCard\(/);
-  // The chat picker label has no note nearby: it stays pay-as-you-go with no
-  // "*", like the homepage playground label. Spend estimates stay on it too.
+  // The chat picker shows the member price with the "*" and a visible
+  // note on who gets it, and falls back to pay-as-you-go. Spend estimates stay pay-as-you-go.
   const index = read('console/index.html');
-  assert.doesNotMatch(index, /getDisplayRateCard/);
+  assert.match(index, /listPrice\(displayRateCard, modelEl\.value\)/);
+  assert.match(index, /per M\$\{memberPriceMarkHtml\(price\)\}<span class="price-note">/);
   assert.match(index, /formatModelPrice\(modelEl\.value, rateCard\)/);
   assert.match(index, /estimateLocalSpendUsd\(30, rateCard\)/);
   assert.doesNotMatch(api, /member_discount_bps/);
@@ -47,4 +48,9 @@ test('a failed catalog or rate card leaves the Console table on pay-as-you-go wi
   // The rate card fails too: getDisplayRateCard().catch(() => null) gives null, and the helper is null-safe.
   assert.equal(memberDisplayNoteText(null), '');
   assert.equal(memberDisplayNoteText(undefined), '');
+});
+
+test('on phones the picker note wraps under the price and takes no width from the model select', () => {
+  const html = readFileSync(new URL('../console/index.html', import.meta.url), 'utf8');
+  assert.match(html, /@media \(max-width: 820px\) \{\s*\.model-pick:not\(\.effort-pick\) \{ height: auto;[^}]*\}\s*\.model-pick \.price-note \{ width: 0; min-width: 100%; white-space: normal;/);
 });

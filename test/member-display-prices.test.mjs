@@ -16,16 +16,18 @@ import {
   computePopularModelCards,
   listPrice,
   relatedMemberNoteHtml,
+  renderHomeModelRow,
   renderHomeModelRows,
   memberPriceMarkHtml,
   memberPriceNoteText,
+  memberPriceShortNoteText,
   paygPrice,
   renderAgentTokenCostBar,
   renderModelCards,
   renderPopularModelsBar,
   renderPricingTable,
 } from '../src/models-data.mjs';
-import { resolvePriceComparison } from '../src/pricing-benchmarks.mjs';
+import { OFFICIAL_MODEL_BENCHMARKS, resolvePriceComparison } from '../src/pricing-benchmarks.mjs';
 import { renderModelsItemListJsonLd, transformLiveHtml } from '../scripts/prerender-live.mjs';
 import { buildModelFaqs, renderLlmsFullTxt, renderModelMarkdown } from '../scripts/build-seo-models.mjs';
 
@@ -435,4 +437,134 @@ test('model page notes and the mark say who gets the member price', () => {
   assert.match(memberPriceMarkHtml(price), /title="Top member tier prices, 12% off with \$149\+ deposited in the last 30 days\./);
   const payg = paygPrice(price);
   for (const k of ['memberMinDepositUsd', 'memberWindowDays']) assert.equal(k in payg, false, k);
+});
+
+test('/uncensored/ table shows member models at the top tier price with the mark and note', async () => {
+  const {
+    hubFlagshipPayg, renderUncensoredTableHtml, renderLiveUncensoredTableMarkdown,
+  } = await import('../scripts/build-seo.mjs');
+  const MEMBER = 'deepseek/deepseek-v4.1-flash-1214-uncensored';
+  const PLAIN = 'deepseek/deepseek-v4.1-flash-uncensored';
+  const plain = {
+    usd_per_million_credits: 1,
+    rows: {
+      [MEMBER]: { prompt_rate_per_mtok: 140000, prompt_cache_hit_rate_per_mtok: 24000, completion_rate_per_mtok: 480000 },
+      [PLAIN]: { prompt_rate_per_mtok: 150000, completion_rate_per_mtok: 560000 },
+    },
+  };
+  const catalogFor = (rateCard) => [MEMBER, PLAIN].map((key) => {
+    const id = key.split('/')[1];
+    return { id, name: id, kind: 'uncensored', source: 'router', status: 'live', price: listPrice(rateCard, key) };
+  });
+  const live = catalogFor(applyTopTierDisplayPrices(plain, { member_tiers: { window_days: 30, tiers: TIERS, models: [MEMBER] } }));
+  const html = renderUncensoredTableHtml(live);
+  assert.match(html, /\$0\.124/);
+  assert.match(html, /\$0\.423/);
+  assert.match(html, /\$0\.15</);
+  assert.equal(html.match(/class="pricing-member-mark"/g).length, 1);
+  assert.match(html, /class="pricing-member-note">\* Max member price: 12% off pay-as-you-go with \$149\+ deposited in the last 30 days\.</);
+  // Same rows as the homepage table, with cached input.
+  assert.match(html, /<th scope="col" class="pricing-th-num">Cached input<\/th>/);
+  assert.match(html, /data-label="Cached input"><span class="pricing-price-main">\$0\.0212</);
+  for (const item of live) assert.ok(html.includes(renderHomeModelRow(item)));
+  // Member tiers off: pay-as-you-go, no mark, no note.
+  const off = renderUncensoredTableHtml(catalogFor(plain));
+  assert.match(off, /\$0\.14</);
+  assert.doesNotMatch(off, /pricing-member-/);
+  // Markdown twins and prices labelled pay-as-you-go keep pay-as-you-go.
+  assert.match(renderLiveUncensoredTableMarkdown(live), /\| \$0\.14 \| \$0\.48 \|/);
+  assert.deepEqual(hubFlagshipPayg(live, 'deepseek-v4.1-flash-1214-uncensored'), { in: 0.14, out: 0.48 });
+});
+
+test('comparison pages fill member model rates from the live card, with the mark and note', () => {
+  const page = `<b><!--live:model-rate:${FLASH}-->$1 / $2<!--/live:model-rate:${FLASH}--></b>`
+    + '<i><!--live:model-rate:no-such-model-->$3 / $4<!--/live:model-rate:no-such-model--></i>'
+    + '<p><!--live:member-price-note--><!--/live:member-price-note--></p>';
+  const data = { rateCard: card(), routability: { models: [] }, overview: {} };
+  const on = transformLiveHtml(page, { ...data, plansCatalog: { member_tiers: { window_days: 30, tiers: TIERS, models: [FLASH] } } });
+  assert.match(on, /\$0\.0872 \/ \$0\.348<span class="pricing-member-mark"/);
+  assert.match(on, /\$3 \/ \$4/);
+  assert.match(on, /\* Max member price: 12% off/);
+  const off = transformLiveHtml(page, { ...data, plansCatalog: {} });
+  assert.match(off, /\$0\.099 \/ \$0\.395</);
+  assert.doesNotMatch(off, /pricing-member-mark|Max member price/);
+});
+
+test('comparison pages work out savings from the live price', () => {
+  const page = (kind, id = FLASH, vs = '0.20/0.80') => `<!--live:${kind}:${id}:${vs}-->9%<!--/live:${kind}-->`;
+  const pct = (html) => html.replace(/<!--[\s\S]*?-->|<[^>]+>/g, '');
+  const data = { rateCard: card(), routability: { models: [] }, overview: {} };
+  const tiersOn = { ...data, plansCatalog: { member_tiers: { window_days: 30, tiers: TIERS, models: [FLASH] } } };
+  const tiersOff = { ...data, plansCatalog: {} };
+  // $0.0872 / $0.348 and $0.099 / $0.395 against $0.20 / $0.80.
+  assert.equal(pct(transformLiveHtml(page('model-savings'), tiersOn)), '56%*');
+  assert.match(transformLiveHtml(page('model-savings'), tiersOn), /56%<span class="pricing-member-mark"/);
+  assert.equal(pct(transformLiveHtml(page('model-savings'), tiersOff)), '50%');
+  // The smaller saving counts, a dearer price is 0%, and no rate keeps the fallback.
+  assert.equal(pct(transformLiveHtml(page('model-savings', FLASH, '0.20/0.50'), tiersOff)), '21%');
+  assert.equal(pct(transformLiveHtml(page('model-savings', FLASH, '0.01/0.80'), tiersOff)), '0%');
+  assert.equal(pct(transformLiveHtml(page('model-savings', 'no-such-model'), tiersOff)), '9%');
+  // A free or half-missing rate never reads "100%".
+  for (const broken of [{ prompt_rate_per_mtok: 0, completion_rate_per_mtok: 0 }, { prompt_rate_per_mtok: 0 }]) {
+    const odd = card();
+    odd.rows[FLASH] = { ...odd.rows[FLASH], ...broken };
+    assert.equal(pct(transformLiveHtml(page('model-savings'), { ...tiersOff, rateCard: odd })), '9%');
+  }
+});
+
+test('no /vs/ page types a Claude price or saving by hand', () => {
+  for (const slug of ['', 'boundless/', 'cloud-apis/', 'maple/', 'venice/']) {
+    const html = readFileSync(new URL(`../vs/${slug}index.html`, import.meta.url), 'utf8');
+    assert.match(html, /<!--live:model-rate:claude-sonnet-5\.5-->/);
+    const typed = html.replace(/<!--live:(model-(?:rate|savings))[\s\S]*?<!--\/live:\1[^>]*-->/g, '');
+    // $2.00 / $10.00 is the official Sonnet price in the competitor column.
+    assert.doesNotMatch(typed, /Claude (?:Sonnet|Opus|Fable) 5\.\d[^<$]{0,12}\$(?!2\.00 \/ \$10\.00)\d/, `vs/${slug} types a Claude rate`);
+    for (const [row] of typed.matchAll(/<tr>[\s\S]*?<\/tr>/g)) {
+      if (!/<td[^>]*>\s*(?:<strong>)?Claude (?:Sonnet|Opus|Fable)/.test(row)) continue;
+      assert.doesNotMatch(row, /vs-col-malibu(?:(?!<\/td>)[\s\S])*?<span class="vs-rate">\$/, `vs/${slug} types a Claude rate`);
+      assert.doesNotMatch(row, /vs-pill--win">\s*(?:<span>)?\d+%/, `vs/${slug} types a Claude saving`);
+    }
+  }
+});
+
+test('savings on comparison pages use the official price the rest of the site uses', () => {
+  let found = 0;
+  for (const slug of ['boundless', 'cloud-apis', 'venice']) {
+    const html = readFileSync(new URL(`../vs/${slug}/index.html`, import.meta.url), 'utf8');
+    for (const [, id, input, output] of html.matchAll(/<!--live:model-savings:([\w./-]+):([\d.]+)\/([\d.]+)-->/g)) {
+      const official = OFFICIAL_MODEL_BENCHMARKS[id];
+      assert.deepEqual([Number(input), Number(output)], [official.in, official.out], `vs/${slug} ${id}`);
+      found += 1;
+    }
+  }
+  assert.ok(found > 0);
+});
+
+test('a TEE row keeps its TEE mark with and without a discount', () => {
+  const row = { id: 'x-tee', name: 'X TEE', tee: true, status: 'live', modality: 'text', kind: 'uncensored' };
+  const plain = renderHomeModelRow({ ...row, price: { prompt: '$1.00', completion: '$2.00' } });
+  const cut = renderHomeModelRow({ ...row, price: { prompt: '$1.00', completion: '$2.00', originalPrompt: '$2.00', originalCompletion: '$4.00', discountPct: 50 } });
+  assert.match(cut, /pricing-discount-pill/);
+  for (const html of [plain, cut]) assert.match(html, /class="pricing-tee-shield"[^>]*aria-label="NVIDIA TEE attested"/);
+});
+
+test('no /vs/ page types a GPT-6.2 Astra price by hand', () => {
+  for (const slug of ['boundless', 'cloud-apis', 'maple', 'venice']) {
+    const html = readFileSync(new URL(`../vs/${slug}/index.html`, import.meta.url), 'utf8');
+    assert.match(html, /<!--live:model-rate:gpt-6\.2-astra-->/);
+    const typed = html.replace(/<!--live:model-rate:[\s\S]*?<!--\/live:model-rate:[^>]*-->/g, '');
+    assert.doesNotMatch(typed, /\$3\.\d+\s*\/\s*\$1[79]\.\d+/, `vs/${slug} types a GPT-6.2 Astra rate`);
+    assert.doesNotMatch(html, /50%\+/, `vs/${slug} types a GPT-6.2 Astra saving`);
+    // A typed lower bound next to a live upper bound could read "21% to 15%".
+    assert.doesNotMatch(html, /\d% to <!--live:model-savings/, `vs/${slug} mixes a typed and a live bound`);
+    // The member "*" is markup, so it stays out of code samples people copy.
+    assert.doesNotMatch(html, /<pre>(?:(?!<\/pre>)[\s\S])*<!--live:model-rate/, `vs/${slug} has a live rate in a code sample`);
+    assert.match(html, /<!--live:member-price-note-->/, `vs/${slug} has no member note`);
+  }
+});
+
+test('the short member note says the discount and who gets it', () => {
+  const live = applyTopTierDisplayPrices(card(), { member_tiers: { window_days: 30, tiers: TIERS, models: [FLASH] } });
+  assert.equal(memberPriceShortNoteText(listPrice(live, FLASH)), '* 12% off with $149+ deposited in 30 days');
+  assert.equal(memberPriceShortNoteText(listPrice(card(), FLASH)), '');
 });

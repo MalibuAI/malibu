@@ -29,8 +29,11 @@ import {
   renderSnippetPanels,
   snippetModelId,
   escapeHtml,
+  listPrice,
+  memberPriceMarkHtml,
   paygPrice,
 } from '../src/models-data.mjs';
+import { parseUsdPrice } from '../src/pricing-benchmarks.mjs';
 import { telemetryStripRenderer } from '../src/models-stats.mjs';
 import { HOST_CATALOG, evaluateHostCompatibility } from '../j/host-compatibility.mjs';
 import { loadLiveHostCatalog } from '../api/_host-catalog-loader.mjs';
@@ -144,6 +147,36 @@ export async function loadLiveData({ timeoutMs = 15000, offline = process.env.MA
 function replaceRegion(html, name, content) {
   const re = new RegExp(`(<!--live:${name}-->)[\\s\\S]*?(<!--/live:${name}-->)`, 'g');
   return html.replace(re, (_, open, close) => `${open}${content}${close}`);
+}
+
+// <!--live:model-rate:MODEL_ID-->fallback<!--/live:model-rate:MODEL_ID--> is one
+// model's "in / out" price, with the "*" on a member price. The fallback stays
+// when the model has no rate.
+function replaceModelRates(html, rateCard) {
+  return html.replace(/(<!--live:model-rate:([\w./-]+)-->)([\s\S]*?)(<!--\/live:model-rate:\2-->)/g, (_, open, id, fallback, close) => {
+    const price = listPrice(rateCard, id);
+    const content = price
+      ? `${escapeHtml(price.prompt)} / ${escapeHtml(price.completion)}${memberPriceMarkHtml(price)}`
+      : fallback;
+    return `${open}${content}${close}`;
+  });
+}
+
+// <!--live:model-savings:MODEL_ID:IN/OUT-->fallback<!--/live:model-savings--> is
+// how far the shown price is below another price (USD per 1M in / out), such as
+// "57%", with the "*" when it is a member price: the smaller of the two savings,
+// rounded down, so the claim holds for both. Use it on pages with the member
+// note. The fallback stays when the model has no rate or a rate of zero.
+function replaceModelSavings(html, rateCard) {
+  return html.replace(/(<!--live:model-savings:([\w./-]+):([\d.]+)\/([\d.]+)-->)([\s\S]*?)(<!--\/live:model-savings-->)/g, (_, open, id, input, output, fallback, close) => {
+    const price = listPrice(rateCard, id);
+    const [priceIn, priceOut] = [parseUsdPrice(price?.prompt), parseUsdPrice(price?.completion)];
+    const saved = Math.min(1 - priceIn / Number(input), 1 - priceOut / Number(output));
+    const content = priceIn > 0 && priceOut > 0 && Number.isFinite(saved)
+      ? `${Math.max(0, Math.floor(saved * 100 + 1e-9))}%${memberPriceMarkHtml(price)}`
+      : fallback;
+    return `${open}${content}${close}`;
+  });
 }
 
 // Same compact format as nfmt() in src/network.js.
@@ -278,6 +311,8 @@ export function transformLiveHtml(html, data) {
   out = replaceRegion(out, 'pricing-rows', renderPricingTable(routability, rateCard, routerStats, liveModels, telemetryStripRenderer(null)));
   out = replaceRegion(out, 'model-cards', renderModelCards(routability, rateCard, routerStats, liveModels, telemetryStripRenderer(null)));
   out = replaceRegion(out, 'models-asof', escapeHtml(asOfText(routability, sources.routability)));
+  out = replaceModelRates(out, rateCard);
+  out = replaceModelSavings(out, rateCard);
   // The note explains the "*": only on a page whose price list has one.
   out = replaceRegion(out, 'member-price-note', out.includes('class="pricing-member-mark"') ? escapeHtml(memberDisplayNoteText(rateCard)) : '');
   if (out.includes('<!--live:models-') || out.includes('<!--live:agent-cost-bar-->') || out.includes('<!--live:popular-models-->')) {

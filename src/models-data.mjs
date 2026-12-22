@@ -810,6 +810,18 @@ export function relatedMemberNoteHtml(items = []) {
   return price ? `<p class="pricing-member-note">${escapeHtml(memberPriceNoteText(price, { withPayg: false }))}</p>` : '';
 }
 
+// memberPriceShortNoteText is the note for a single price label with little
+// room (the Console chat picker), or '' for a pay-as-you-go price.
+export function memberPriceShortNoteText(price) {
+  const bps = price?.memberDiscountBps;
+  if (!Number.isInteger(bps) || bps <= 0) return '';
+  const usd = price.memberMinDepositUsd;
+  const who = Number.isFinite(usd) && usd > 0
+    ? `with $${Number.isInteger(usd) ? usd : usd.toFixed(2)}+ deposited in ${price.memberWindowDays || 30} days`
+    : 'on the top member tier';
+  return `* ${formatDiscountBpsPct(bps)} off ${who}`;
+}
+
 // memberPriceMarkHtml is the small "*" on a model whose prices (input,
 // output and cached) are shown at the top member tier; the note under the
 // list explains it. Empty for any other price.
@@ -1539,10 +1551,11 @@ export function formatPlanPillHtml(cmp) {
   return `<a class="pricing-plan-pill" href="/plans/">-${cmp.planDiscountPct}% on Plans${suffix}</a>`;
 }
 
-function renderDiscountBadgeHtml(cmp, { greenBadgeOnly = false, fallbackLabel = '' } = {}) {
+function renderDiscountBadgeHtml(cmp, { greenBadgeOnly = false, fallbackLabel = '', extraLabel = '' } = {}) {
   if (greenBadgeOnly) {
     if (cmp.discountPct > 0) {
-      return `<div class="pricing-discount-stack"><span class="pricing-discount-pill">-${cmp.discountPct}%</span></div>`;
+      const extra = extraLabel ? `<span class="pricing-neutral-pill">${escapeHtml(extraLabel)}</span>` : '';
+      return `<div class="pricing-discount-stack"><span class="pricing-discount-pill">-${cmp.discountPct}%</span>${extra}</div>`;
     }
     if (fallbackLabel) {
       return `<div class="pricing-discount-stack"><span class="pricing-neutral-pill">${escapeHtml(fallbackLabel)}</span></div>`;
@@ -1576,6 +1589,7 @@ function renderPricingRow(item, opts = {}) {
     greenBadgeOnly = false,
     priceComparison = null,
     fallbackDiscountLabel = '',
+    extraDiscountLabel = '',
     neutralCatalogDot = false,
   } = opts;
 
@@ -1598,7 +1612,7 @@ function renderPricingRow(item, opts = {}) {
   const inputCell = formatPriceCell(item.price?.prompt, showRef ? cmp.officialPrompt : null);
   const outputCell = formatPriceCell(item.price?.completion, showRef ? cmp.officialCompletion : null, 'pricing-price-out');
   const cachedCell = formatPriceCell(item.price?.cached, showRef ? item.price?.originalCached : null);
-  const discountCell = renderDiscountBadgeHtml(cmp, { greenBadgeOnly, fallbackLabel: fallbackDiscountLabel });
+  const discountCell = renderDiscountBadgeHtml(cmp, { greenBadgeOnly, fallbackLabel: fallbackDiscountLabel, extraLabel: extraDiscountLabel });
 
   const liveDot = item.status === 'live'
     ? '<span class="pricing-live-dot" title="Live now" aria-label="Live now"></span>'
@@ -1687,6 +1701,30 @@ function homeRecognizableRank(item) {
   return 4;
 }
 
+// renderHomeModelRow is one row of the homepage model table (6 columns: model,
+// input, output, cached input, vs official prices, link). The /uncensored/
+// pages use the same row; badgeLabel adds a pill there, beside any discount.
+export function renderHomeModelRow(item, { badgeLabel = '' } = {}) {
+  const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
+  const filterTags = [
+    item.source,
+    item.kind,
+    item.modality,
+    item.tee ? 'tee' : '',
+    cmp.discountPct > 0 ? 'discounted' : '',
+  ].filter(Boolean).join(' ');
+  return renderPricingRow(item, {
+    rowClass: 'pricing-row home-model-row',
+    includeDetails: false,
+    filterTags,
+    discountLabel: 'vs Official prices',
+    greenBadgeOnly: true,
+    priceComparison: cmp,
+    extraDiscountLabel: badgeLabel,
+    fallbackDiscountLabel: badgeLabel || (item.tee ? 'NVIDIA TEE' : (item.kind === 'uncensored' ? 'Uncensored' : 'Direct rate')),
+  });
+}
+
 export function renderHomeModelRows(routability, rateCard, routerStats = null, liveModels = null) {
   const allLive = buildUnifiedCatalog({ routability, routerStats, rateCard, liveModels, includeOffline: false });
   const hasPricedRows = allLive.some((it) => it.price != null || it.mediaStudio);
@@ -1695,25 +1733,7 @@ export function renderHomeModelRows(routability, rateCard, routerStats = null, l
   if (!rows.length) {
     return '<tr class="home-models-empty-row"><td colspan="6" class="home-models-empty-cell">No model is taking network requests at this moment. Inspect <a href="/models/">the full model catalog</a> or <a href="/network/">live network status</a>.</td></tr>';
   }
-  return rows.map((item) => {
-    const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
-    const filterTags = [
-      item.source,
-      item.kind,
-      item.modality,
-      item.tee ? 'tee' : '',
-      cmp.discountPct > 0 ? 'discounted' : '',
-    ].filter(Boolean).join(' ');
-    return renderPricingRow(item, {
-      rowClass: 'pricing-row home-model-row',
-      includeDetails: false,
-      filterTags,
-      discountLabel: 'vs Official prices',
-      greenBadgeOnly: true,
-      priceComparison: cmp,
-      fallbackDiscountLabel: item.tee ? 'NVIDIA TEE' : (item.kind === 'uncensored' ? 'Uncensored' : 'Direct rate'),
-    });
-  }).join('');
+  return rows.map((item) => renderHomeModelRow(item)).join('');
 }
 
 function hfLink(repo) {

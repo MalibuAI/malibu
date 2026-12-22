@@ -1,10 +1,11 @@
 // Display prices at the top member tier.
 //
-// Public model price lists (the /models/ table, cards and estimator, the
-// homepage rows and the model pages) show each member model at the price a
-// member on the highest tier pays, marked with a small "*" and explained by
-// one muted note. The member list and the tier discounts come from the live
-// public catalog, GET /v1/plans/catalog -> member_tiers, parsed by
+// Public model price lists (the /models/ table and cards, the homepage rows,
+// the model pages, /uncensored/ and /vs/) and the Console models table and
+// chat picker show each member model at the price a member on the highest tier
+// pays, marked with a small "*" and explained by a muted note. The /models/
+// estimator stays at pay-as-you-go.
+// The member list and the tier discounts come from the live public catalog, GET /v1/plans/catalog -> member_tiers, parsed by
 // normalizeMemberTiersCatalog (src/plans-data.mjs), so adding a model to the
 // member list, removing one, or changing a discount changes the prices the
 // pages refresh in the browser with no code change. Text built at deploy time

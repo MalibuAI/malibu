@@ -261,8 +261,7 @@
   background: rgba(10, 31, 38, 0.72);
 }
 
-.seo-article table,
-.seo-table {
+.seo-article table {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.93rem;
@@ -270,16 +269,13 @@
 }
 
 .seo-article th,
-.seo-article td,
-.seo-table th,
-.seo-table td {
+.seo-article td {
   padding: 12px 14px;
   text-align: left;
   border-bottom: 1px solid rgba(250, 251, 255, 0.09);
 }
 
-.seo-article th,
-.seo-table th {
+.seo-article th {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-size: 11px;
   font-weight: 600;
@@ -289,30 +285,57 @@
   background: rgba(12, 41, 51, 0.9);
 }
 
-.seo-article tbody tr:hover,
-.seo-table tbody tr:hover {
+.seo-article tbody tr:hover {
   background: rgba(75, 184, 208, 0.07);
 }
 
-.seo-article tbody tr:last-child td,
-.seo-table tbody tr:last-child td {
+.seo-article tbody tr:last-child td {
   border-bottom: 0;
 }
 
-.seo-status-badge {
-  display: inline-block;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 11px;
-  font-weight: 600;
-  background: rgba(75, 184, 208, 0.16);
-  color: #9EE8F7;
+/* The homepage pricing table inside an article: undo the article's link, code
+   and note styles so rows look the same as on the homepage. */
+.seo-article .seo-pricing-wrap a {
+  color: inherit;
+  text-decoration: none;
 }
 
-.seo-status-badge--tee {
-  background: rgba(255, 198, 41, 0.16);
-  color: #FFE082;
+.seo-article .seo-pricing-wrap .pricing-row-link:hover {
+  text-decoration: underline;
+}
+
+.seo-article .seo-pricing-wrap code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.seo-pricing-wrap .pricing-discount-stack {
+  align-items: flex-end;
+}
+
+/* Just above the stacked phone layout the six columns are a few pixels too wide. */
+@media (min-width: 821px) and (max-width: 860px) {
+  .seo-pricing-wrap .pricing-table--home th,
+  .seo-pricing-wrap .pricing-table--home td {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+}
+
+/* Six columns need more room than the 78ch text column: use the container width. */
+.seo-article .seo-pricing-wrap {
+  width: min(1040px, calc(100vw - 40px));
+  line-height: 1.4;
+}
+
+.seo-article .seo-pricing-wrap .pricing-th-num,
+.seo-article .seo-pricing-wrap .pricing-cell-num {
+  text-align: right;
+}
+
+.seo-article .pricing-member-note {
+  margin: 10px 0 1.5rem;
 }
 
 .seo-section-block {
@@ -1096,63 +1119,6 @@ html:has([data-uncensored-hub]) nav[data-nav-pill] {
   font-size: 0.84rem;
   line-height: 1.4;
   color: rgba(250, 251, 255, 0.7);
-}
-
-.uhub-table-wrap {
-  margin: 0;
-}
-
-.uhub-table th.uhub-num,
-.uhub-table td.uhub-num {
-  text-align: right;
-  white-space: nowrap;
-}
-
-.uhub-model-link {
-  display: inline-block;
-  font-weight: 600;
-  color: var(--ice-white, #FAFBFF);
-  text-decoration: none;
-}
-
-.uhub-model-link:hover {
-  color: var(--ocean-breeze, #4BB8D0);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.uhub-model-id {
-  display: block;
-  margin-top: 3px;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 12px;
-  color: rgba(250, 251, 255, 0.56);
-}
-
-.uhub-badge--free {
-  background: rgba(75, 184, 208, 0.2);
-  color: #B9EEFA;
-}
-
-.uhub-out-price {
-  display: inline-block;
-  margin-right: 12px;
-}
-
-.uhub-try-row {
-  display: inline-block;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(250, 251, 255, 0.08);
-  color: var(--ice-white, #FAFBFF);
-  font-size: 12px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.uhub-try-row:hover {
-  background: var(--sunset-coral, #F76B57);
-  color: #0D1F26;
 }
 
 .uhub-plans-grid {
