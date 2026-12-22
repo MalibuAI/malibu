@@ -16,8 +16,7 @@ import {
   hubModelHref,
   missingHubModelLinks,
 } from '../scripts/build-seo.mjs';
-import { FREE_DAILY_TOKENS, MEMBER_COVERED_MODELS, MEMBER_TIERS, WHOLESALE_MODELS, discountedRate } from '../src/plans-data.mjs';
-import { MEMBER_RATE_CARD_SNAPSHOT } from '../src/plans-page.mjs';
+import { FREE_DAILY_TOKENS, MEMBER_COVERED_MODELS, MEMBER_TIERS, WHOLESALE_MODELS } from '../src/plans-data.mjs';
 import { formatContextWindow } from '../console/catalog-helpers.mjs';
 import {
   classifyTryError,
@@ -528,19 +527,15 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
   // Unusable catalog prices fall back to plans-data.
   const badPricing = getHubPricing([{ id: 'deepseek-v4.1-flash-uncensored', price: { prompt: 'Free', completion: '<b>' } }]);
   assert.equal(Number(badPricing.flagshipOut.slice(1)), flagship.payg.out);
-  // Plan cards quote the covered 1214 Uncensored model at the member discount.
-  const memberPayg = MEMBER_RATE_CARD_SNAPSHOT['deepseek/deepseek-v4.1-flash-1214-uncensored'];
-  const memberPair = (bps) => [memberPayg.in, memberPayg.out].map((r) => `$${discountedRate(r, bps).toFixed(3)}`).join(' / ');
-  assert.equal(pricing.starterMemberRate, memberPair(tier('starter').discountBps));
-  assert.equal(pricing.builderMemberRate, memberPair(tier('builder').discountBps));
   assert.equal(pricing.starterPrice, `$${tier('starter').priceUsd}`);
   assert.equal(pricing.builderPrice, `$${tier('builder').priceUsd}`);
   assert.equal(pricing.freeDailyTokens, FREE_DAILY_TOKENS.toLocaleString('en-US'));
   assert.ok(hubHtml.includes(`<strong>${pricing.flagshipIn} in / ${pricing.flagshipOut} out</strong>`));
   assert.ok(hubHtml.includes(`<div class="uhub-plan-price">${pricing.starterPrice}<span>`));
   assert.ok(hubHtml.includes(`<div class="uhub-plan-price">${pricing.builderPrice}<span>`));
-  assert.ok(hubHtml.includes(`DeepSeek V4.1 Flash 1214 Uncensored at ${pricing.starterMemberRate}`));
-  assert.ok(hubHtml.includes(`DeepSeek V4.1 Flash 1214 Uncensored at ${pricing.builderMemberRate}`));
+  // Tier cards carry no model prices; they say credits never expire.
+  assert.equal((hubHtml.match(/<li>Credits never expire<\/li>/g) || []).length, 2);
+  assert.doesNotMatch(hubHtml, /1214 Uncensored at \$/);
   assert.doesNotMatch(hubHtml, /Tier [12] rates|on Builder Plan/);
   assert.ok(hubHtml.includes(`Compare Pro (${pricing.proPrice}) and Max (${pricing.maxPrice}) tiers`));
 

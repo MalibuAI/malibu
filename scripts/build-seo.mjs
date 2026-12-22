@@ -24,8 +24,7 @@ import {
   relatedMemberNoteHtml,
 } from '../src/models-data.mjs';
 import { formatContextWindow } from '../console/catalog-helpers.mjs';
-import { FREE_DAILY_TOKENS, MEMBER_COVERED_MODELS, MEMBER_TIERS, WHOLESALE_MODELS, discountedRate } from '../src/plans-data.mjs';
-import { MEMBER_RATE_CARD_SNAPSHOT } from '../src/plans-page.mjs';
+import { FREE_DAILY_TOKENS, MEMBER_COVERED_MODELS, MEMBER_TIERS, WHOLESALE_MODELS } from '../src/plans-data.mjs';
 import { applyTopTierDisplayPrices } from '../src/member-display-prices.mjs';
 import { loadLiveData } from './prerender-live.mjs';
 import { DOCS_EXCLUDED_TERM } from './sync-verified-catalog.mjs';
@@ -508,13 +507,11 @@ function requirePlanEntry(list, id) {
 }
 
 /**
- * Every price shown on the /uncensored/ hub, derived from src/plans-data.mjs
- * and the /plans/ member rate card snapshot (the same sources as /plans/) so
- * the funnel cannot drift from the rate card. The flagship Fast route is not a
+ * Tier deposits, discounts and the flagship price on the /uncensored/ hub,
+ * derived from src/plans-data.mjs so the funnel cannot drift. The flagship Fast route is not a
  * member-covered model, so it is shown at its pay-as-you-go price from the live
  * catalog (the same price its /models/ page shows), falling back to plans-data
- * only when the catalog has no usable price; plan cards quote the covered
- * DeepSeek V4.1 Flash 1214 Uncensored member rate.
+ * only when the catalog has no usable price. Tier cards show no model prices.
  */
 function parseCatalogUsd(value) {
   const text = String(value ?? '').trim();
@@ -536,14 +533,7 @@ export function hubFlagshipPayg(catalog, id = 'deepseek-v4.1-flash-uncensored') 
 export function getHubPricing(catalog = null) {
   const flagshipPayg = hubFlagshipPayg(catalog);
   const [starter, builder, pro, max] = ['starter', 'builder', 'pro', 'max'].map((id) => requirePlanEntry(MEMBER_TIERS, id));
-  const memberModelId = 'deepseek/deepseek-v4.1-flash-1214-uncensored';
-  if (!MEMBER_COVERED_MODELS.some((m) => m.apiId === memberModelId)) {
-    throw new Error(`build-seo: /uncensored/ hub needs "${memberModelId}" in MEMBER_COVERED_MODELS`);
-  }
-  const memberPayg = MEMBER_RATE_CARD_SNAPSHOT[memberModelId];
-  if (!memberPayg) throw new Error(`build-seo: /uncensored/ hub needs "${memberModelId}" in MEMBER_RATE_CARD_SNAPSHOT`);
   const coveredModels = `${MEMBER_COVERED_MODELS.length} covered models`;
-  const memberRate = (tier) => `${formatHubRate(discountedRate(memberPayg.in, tier.discountBps))} / ${formatHubRate(discountedRate(memberPayg.out, tier.discountBps))}`;
   return {
     freeDailyTokens: FREE_DAILY_TOKENS.toLocaleString('en-US'),
     freeDailyShort: FREE_DAILY_TOKENS % 1_000_000 === 0 ? `${FREE_DAILY_TOKENS / 1_000_000}M` : FREE_DAILY_TOKENS.toLocaleString('en-US'),
@@ -552,8 +542,6 @@ export function getHubPricing(catalog = null) {
     builderBenefit: `${builder.discountLabel} off live pay-as-you-go on the ${coveredModels} for 30 days`,
     flagshipIn: formatHubRate(flagshipPayg.in),
     flagshipOut: formatHubRate(flagshipPayg.out),
-    starterMemberRate: memberRate(starter),
-    builderMemberRate: memberRate(builder),
     starterPrice: `$${starter.priceUsd}`,
     builderPrice: `$${builder.priceUsd}`,
     proPrice: `$${pro.priceUsd}`,
@@ -842,10 +830,10 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
             <h3>Starter</h3>
           </div>
           <div class="uhub-plan-price">${HUB_PRICING.starterPrice}<span> deposited in 30 days</span></div>
-          <p class="uhub-plan-sub">100% kept as non-expiring universal credits.</p>
+          <p class="uhub-plan-sub">100% kept as universal credits.</p>
           <ul class="uhub-plan-list">
             <li>${HUB_PRICING.starterBenefit}</li>
-            <li>DeepSeek V4.1 Flash 1214 Uncensored at ${HUB_PRICING.starterMemberRate}</li>
+            <li>Credits never expire</li>
             <li>Spend ${HUB_PRICING.starterPrice} across all Malibu models</li>
           </ul>
           <a href="/console/balance/?plan=starter" class="seo-btn-ghost uhub-plan-cta">Deposit for Starter</a>
@@ -857,10 +845,10 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
             <span class="uhub-popular-badge">Most popular</span>
           </div>
           <div class="uhub-plan-price">${HUB_PRICING.builderPrice}<span> deposited in 30 days</span></div>
-          <p class="uhub-plan-sub">100% kept as non-expiring universal credits.</p>
+          <p class="uhub-plan-sub">100% kept as universal credits.</p>
           <ul class="uhub-plan-list">
             <li>${HUB_PRICING.builderBenefit}</li>
-            <li>DeepSeek V4.1 Flash 1214 Uncensored at ${HUB_PRICING.builderMemberRate}</li>
+            <li>Credits never expire</li>
             <li>Spend ${HUB_PRICING.builderPrice} across all Malibu models</li>
           </ul>
           <a href="/console/balance/?plan=builder" class="seo-btn-primary uhub-plan-cta">Deposit for Builder</a>
