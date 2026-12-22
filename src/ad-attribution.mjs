@@ -1,5 +1,6 @@
 export const AD_ATTRIBUTION_STORAGE_KEY = 'malibu.ad.attribution';
 export const AD_ATTRIBUTION_COOKIE_NAME = 'malibu_ad_attr';
+export const MARKETING_CONSENT_STORAGE_KEY = 'stcm.consent.marketing';
 export const AD_ATTRIBUTION_WINDOW_DAYS = 90;
 export const AD_ATTRIBUTION_WINDOW_MS = AD_ATTRIBUTION_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 
@@ -191,6 +192,97 @@ export function captureAdAttribution({
   return persistAdAttribution(record, { storage, doc, isHTTPS });
 }
 
-export function adAttributionForCheckout(opts = {}) {
-  return readStoredAdAttribution(opts);
+function normalizeConsentFlag(raw) {
+  const v = String(raw ?? '').trim().toLowerCase();
+  if (v === 'true' || v === '1' || v === 'granted') return true;
+  if (v === 'false' || v === '0' || v === 'denied') return false;
+  return null;
+}
+
+function safeLocalStorage() {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+function safeDocumentCookie() {
+  try {
+    return typeof document !== 'undefined' ? document.cookie : '';
+  } catch {
+    return '';
+  }
+}
+
+function safeDataLayer() {
+  try {
+    return typeof window !== 'undefined' ? window.dataLayer : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolves explicit marketing consent (fail-closed). Checks stored Silktide
+ * choice first, then merges Consent Mode v2 `consent`/`update` entries in
+ * `dataLayer` (handling both Arrays and `Arguments` objects).
+ */
+export function readMarketingConsent({ storage, dataLayer } = {}) {
+  const resolvedStorage = storage === undefined ? safeLocalStorage() : storage;
+  const resolvedDataLayer = dataLayer === undefined ? safeDataLayer() : dataLayer;
+  try {
+    const stored = normalizeConsentFlag(resolvedStorage?.getItem?.(MARKETING_CONSENT_STORAGE_KEY));
+    if (stored === true || stored === false) return stored;
+  } catch {
+    // ignore storage read errors and fall through to dataLayer
+  }
+  if (resolvedDataLayer && typeof resolvedDataLayer.length === 'number') {
+    let adStorage = null;
+    let adUserData = null;
+    for (let i = 0; i < resolvedDataLayer.length; i += 1) {
+      const entry = resolvedDataLayer[i];
+      if (!entry || entry[0] !== 'consent' || entry[1] !== 'update' || !entry[2] || typeof entry[2] !== 'object') {
+        continue;
+      }
+      const nextStorage = normalizeConsentFlag(entry[2].ad_storage);
+      const nextUserData = normalizeConsentFlag(entry[2].ad_user_data);
+      if (nextStorage !== null) adStorage = nextStorage;
+      if (nextUserData !== null) adUserData = nextUserData;
+    }
+    if (adStorage === false || adUserData === false) return false;
+    if (adStorage === true && adUserData === true) return true;
+  }
+  return false;
+}
+
+export function adAttributionForCheckout({ storage, cookieStr, dataLayer, nowMs = Date.now() } = {}) {
+  const resolvedStorage = storage === undefined ? safeLocalStorage() : storage;
+  const resolvedCookieStr = cookieStr === undefined ? safeDocumentCookie() : cookieStr;
+  const resolvedDataLayer = dataLayer === undefined ? safeDataLayer() : dataLayer;
+  const marketingConsent = readMarketingConsent({
+    storage: resolvedStorage,
+    dataLayer: resolvedDataLayer,
+  });
+  if (!marketingConsent) {
+    return { marketing_consent: false };
+  }
+  const stored = readStoredAdAttribution({
+    storage: resolvedStorage,
+    cookieStr: resolvedCookieStr,
+    nowMs,
+  });
+  const fbp = stored?._fbp || sanitizeValue(readCookieValue(resolvedCookieStr, '_fbp'));
+  const fbc = stored?._fbc || sanitizeValue(readCookieValue(resolvedCookieStr, '_fbc'));
+  const out = { marketing_consent: true };
+  for (const key of AD_PARAM_KEYS) {
+    if (stored?.[key]) out[key] = stored[key];
+  }
+  if (fbp) out.fbp = fbp;
+  if (fbc) out.fbc = fbc;
+  if (stored?.landing_path) out.landing_path = stored.landing_path;
+  if (Number.isFinite(stored?.clicked_at_ms) && stored.clicked_at_ms > 0) {
+    out.clicked_at_ms = Math.floor(stored.clicked_at_ms);
+  }
+  return out;
 }
