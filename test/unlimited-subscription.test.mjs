@@ -23,6 +23,7 @@ import {
   parseUnlimitedSubscription,
   renderUnlimitedOfferHtml,
   renderUnlimitedSubscriptionHtml,
+  unlimitedRailPill,
   unlimitedBillingContext,
   resolveUnlimitedCheckoutIntent,
 } from '../console/views/unlimited-subscription.mjs';
@@ -460,6 +461,33 @@ test('an existing Unlimited plan leads Plans & Billing and explains the balance'
   const card = renderUnlimitedSubscriptionHtml({ sub: parseUnlimitedSubscription({ unlimited: { active: true, trial_active: true, subscription_mode: 'trial', subscription_status: 'trialing' } }) });
   assert.match(card, /Trial · Active/);
   assert.match(card, /Call model <code>deepseek-v4\.1-flash-1214<\/code>/);
+});
+
+test('the sidebar names the Unlimited plan and unpaid plans get no deposit offer', async () => {
+  const { evaluateUpgradePromptState } = await import('../console/views/upgrade-prompt.mjs');
+  const plan = (unlimited) => ({ active: false, unlimited });
+  const trial = plan({ active: true, trial_active: true, subscription_mode: 'trial', subscription_status: 'trialing' });
+  const paid = plan({ active: true, subscription_mode: 'monthly', subscription_status: 'active' });
+  const failed = plan({ active: false, subscription_mode: 'trial', subscription_status: 'past_due' });
+  const pending = plan({ active: false, subscription_mode: 'trial', subscription_status: 'active' });
+  const none = plan({ active: false });
+  const ended = plan({ active: false, subscription_mode: 'monthly', subscription_status: 'canceled' });
+
+  const pill = unlimitedRailPill(trial, '$0.00');
+  assert.deepEqual([pill.label, pill.value, pill.sub], ['Plan', 'Unlimited', 'Trial active · Balance $0.00']);
+  assert.equal(unlimitedRailPill(paid).sub, 'Active');
+  assert.equal(unlimitedRailPill(plan({ active: true })).value, 'Unlimited');
+  assert.match(unlimitedRailPill(failed).sub, /^Payment failed/);
+  assert.match(unlimitedRailPill(pending).sub, /^Payment pending/);
+  for (const other of [none, ended, null, { unavailable: true }]) assert.equal(unlimitedRailPill(other, '$5.00'), null);
+
+  const prompt = (planData) => evaluateUpgradePromptState({ availableUsd: 0, quotaPercent: 95, dailyTokensLimit: 1_000_000, planData });
+  for (const p of [failed, pending, trial, paid]) assert.equal(prompt(p).show, false);
+  for (const p of [none, ended, null]) assert.equal(prompt(p).show, true);
+
+  const html = read('console/index.html');
+  assert.match(html, /fetchPlan: fetchPlanForRail/);
+  assert.match(html, /import \{[^}]*unlimitedRailPill[^}]*\} from '\.\/views\/unlimited-subscription\.mjs'/);
 });
 
 test('signed-out copy follows card subscriptions when they are on', async () => {

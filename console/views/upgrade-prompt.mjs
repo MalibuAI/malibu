@@ -3,6 +3,7 @@
  * free-quota (>= 80%) states on Console Home and Console Billing.
  */
 import { hasActiveWholesalePass } from '../plans-banner.mjs';
+import { hasUnpaidUnlimited } from './unlimited-subscription.mjs';
 
 export const LOW_BALANCE_THRESHOLD_USD = 2;
 export const HIGH_QUOTA_THRESHOLD_PCT = 80;
@@ -28,6 +29,11 @@ export function evaluateUpgradePromptState({
 } = {}) {
   if (hasActiveWholesalePass(planData)) {
     return { show: false, lowBalance: false, highQuota: false, reason: 'active_plan' };
+  }
+  // A deposit does not restart an unpaid Unlimited plan, so do not offer one
+  // next to the payment notice.
+  if (hasUnpaidUnlimited(planData)) {
+    return { show: false, lowBalance: false, highQuota: false, reason: 'unlimited_unpaid' };
   }
   const availNum = (availableUsd === '' || availableUsd == null || typeof availableUsd === 'boolean')
     ? NaN
