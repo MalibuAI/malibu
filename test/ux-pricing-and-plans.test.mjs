@@ -677,5 +677,6 @@ test('DeepSeek comparison names off-peak and peak prices and shows cached input'
     const copy = read(page).replace(/<h1 class="hero-title">.*?<\/h1>/, '');
     assert.doesNotMatch(copy, /86% (off|below|cheaper|compared|against)/, page);
   }
-  for (const page of ['index.html', 'models/index.html']) assert.match(read(page), /DeepSeek savings compare against its off-peak, uncached API price\./, page);
+  assert.match(read('models/index.html'), /DeepSeek savings compare against its off-peak, uncached API price\./);
+  assert.ok(read('index.html').includes("The headline compares against DeepSeek's peak price; other DeepSeek savings compare against its off-peak price, both uncached."));
 });
