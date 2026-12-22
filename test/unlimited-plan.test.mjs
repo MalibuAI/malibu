@@ -391,7 +391,7 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
   for (const snippet of [
     '8M weighted full-speed units',
     '1x output and reasoning, 0.25x uncached input, 0.005x cached input',
-    '2 seats ($58/mo)',
+    '5 seats ($145/mo)',
     '400k to 200k units/hr per seat',
     'Retry-After',
     'X-Should-Retry: true',

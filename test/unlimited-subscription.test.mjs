@@ -163,14 +163,14 @@ test('return paths must be relative paths under /console/', () => {
 test('parseUnlimitedFunnelParams reads the funnel query strictly', () => {
   const p = parseUnlimitedFunnelParams('?plan=unlimited&mode=trial&billing=annual&payment=crypto&seats=9&src=X_1&action=cancel-unlimited&checkout=success&go=checkout');
   assert.deepEqual(p, {
-    plan: 'unlimited', mode: 'trial', billing: 'annual', payment: 'crypto', seats: 2, src: 'x_1', action: 'cancel-unlimited', checkout: 'success', go: 'checkout', promo: '',
+    plan: 'unlimited', mode: 'trial', billing: 'annual', payment: 'crypto', seats: 5, src: 'x_1', action: 'cancel-unlimited', checkout: 'success', go: 'checkout', promo: '',
   });
   const junk = parseUnlimitedFunnelParams('?plan=pro&mode=x&seats=-1&src=../../');
   assert.equal(junk.plan, '');
   assert.equal(junk.mode, '');
   assert.equal(junk.seats, 1);
   assert.equal(junk.src, '');
-  assert.equal(clampSeats(5), 2);
+  assert.equal(clampSeats(9), 5);
 });
 
 test('checkout intent applies flags and trial eligibility', () => {
@@ -343,8 +343,12 @@ test('offer card shows terms, the right CTA, and the balance option', () => {
 
   const monthly = renderUnlimitedOfferHtml({ kind: 'monthly', seats: 2, features: { ...ALL_ON, annualEnabled: false } });
   assert.match(monthly, /Subscribe \(\$58\/mo\)/);
-  assert.match(monthly, /data-unl-seat-step="1"[^>]*disabled/, 'at max seats the + button is disabled');
+  assert.doesNotMatch(monthly, /data-unl-seat-step="1"[^>]*disabled/, 'below max seats the + button is enabled');
   assert.doesNotMatch(monthly, /data-unl-kind="annual"/);
+
+  const maxed = renderUnlimitedOfferHtml({ kind: 'monthly', seats: 5, features: { ...ALL_ON, annualEnabled: false } });
+  assert.match(maxed, /Subscribe \(\$145\/mo\)/);
+  assert.match(maxed, /data-unl-seat-step="1"[^>]*disabled/, 'at max seats the + button is disabled');
 
   const paused = renderUnlimitedOfferHtml({ kind: 'monthly', features: ALL_ON, unavailableReason: 'Sales paused' });
   assert.match(paused, /data-unl-checkout="monthly" disabled/);
@@ -864,11 +868,11 @@ test('pay-from-balance keeps the deposit-then-confirm flow when card checkout is
 test('an account with more seats than the funnel sells shows no unprompted change', async () => {
   const { renderUnlimitedSubscriptionHtml, parseUnlimitedSubscription } = await import('../console/views/unlimited-subscription.mjs');
   const sub = parseUnlimitedSubscription({
-    unlimited: { active: true, billing_mode: 'card_subscription', subscription_status: 'active', subscription_seats: 3, subscription_interval: 'month', renewal_date_utc: '2027-01-15T00:00:00Z' },
+    unlimited: { active: true, billing_mode: 'card_subscription', subscription_status: 'active', subscription_seats: 6, subscription_interval: 'month', renewal_date_utc: '2027-01-15T00:00:00Z' },
   });
-  assert.equal(sub.seats, 3);
+  assert.equal(sub.seats, 6);
   const html = renderUnlimitedSubscriptionHtml({ sub, pendingSeats: null, busy: false, features: { cardSubscriptionEnabled: true } });
-  assert.doesNotMatch(html, /Change to 2 seats/);
+  assert.doesNotMatch(html, /Change to 5 seats/);
   assert.doesNotMatch(html, /data-unl-seats-save(?![^>]*\bdisabled\b)[^>]*>/);
   const balance = read('console/views/balance.js');
   assert.match(balance, /clampSeats\(\(unlState\.pendingSeats \?\? 1\) \+ delta, seatMax\)/);
@@ -998,8 +1002,8 @@ test('Console Unlimited cards render exact 24h allowance, slow-lane pace, seat c
     assert.equal(/\bNaN\b|\bundefined\b/.test(html), false, `${label} must not contain NaN or undefined`);
     assert.equal(/[—–]/.test(html), false, `${label} must not contain em/en dashes`);
     for (const snippet of [
-      '2 seats',
-      '$58/mo',
+      '5 seats',
+      '$145/mo',
       '8M weighted full-speed units',
       '1x output and reasoning, 0.25x uncached input, 0.005x cached input',
       '400k to 200k units/hr per seat',
@@ -1008,4 +1012,10 @@ test('Console Unlimited cards render exact 24h allowance, slow-lane pace, seat c
       assert.ok(html.includes(snippet), `${label} must include ${snippet}`);
     }
   }
+  const five = renderUnlimitedSignedOutPanelHtml({ kind: 'monthly', seats: 5, features: UNLIMITED_FUNNEL_CONFIG.features });
+  assert.match(five, /\$145 a month/);
+  assert.match(five, /10 concurrent streams/);
+  const { clampSeats } = await import('../console/views/unlimited-subscription.mjs');
+  assert.equal(clampSeats(5), 5);
+  assert.equal(clampSeats(6), 5);
 });
