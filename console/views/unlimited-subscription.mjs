@@ -249,9 +249,9 @@ export function parseUnlimitedSubscription(planData, nowMs = Date.now()) {
   // only the status says whether the trial is still running.
   const trialActive = Boolean(raw.trial_active) || status === 'trialing';
   const pastDue = status === 'past_due' || status === 'unpaid';
-  // The period is over and the renewal is not paid: failed (pastDue) or still
-  // processing (Stripe already reports the subscription as active).
-  const unpaid = !trialActive && ((pastDue && !raw.active) || (status === 'active' && raw.active === false));
+  // A live subscription without a paid period: the payment failed (pastDue) or
+  // is not in yet (Stripe can already report the subscription as active).
+  const unpaid = hasSubscription && !trialActive && (pastDue ? !raw.active : raw.active === false);
   const trialEligibleKnown = typeof raw.trial_eligible === 'boolean';
   const renewalIso = String(raw.renewal_date_utc || raw.paid_through_utc || raw.period_end_utc || '').trim();
   const resetIso = String(raw.daily_reset_utc || '').trim();
@@ -263,7 +263,7 @@ export function parseUnlimitedSubscription(planData, nowMs = Date.now()) {
     pastDue,
     unpaid,
     trialActive,
-    trialEnded: mode === 'trial' && !trialActive,
+    trialEnded: mode === 'trial' && !trialActive && status !== 'incomplete',
     trialEndsIso: String(raw.trial_ends_utc || '').trim(),
     trialEligible: trialEligibleKnown ? raw.trial_eligible : null,
     cancelAtPeriodEnd: Boolean(raw.cancel_at_period_end),
@@ -542,7 +542,9 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
   if (sub.unpaid) {
     // The stored renewal date is the end of the unpaid month: never show it.
     rows.push(sub.trialEnded ? ['Trial', 'Ended'] : ['Plan', 'Paused until paid']);
-    rows.push(sub.cancelAtPeriodEnd ? ['Renewal', 'Off'] : ['Payment due', `${money(sub.priceUsd)}/${unit}`]);
+    if (sub.cancelAtPeriodEnd) rows.push(['Renewal', 'Off']);
+    else if (sub.status === 'incomplete') rows.push(['Payment', 'Not completed']);
+    else rows.push(['Payment due', `${money(sub.priceUsd)}/${unit}`]);
   } else if (sub.trialActive && !sub.cancelAtPeriodEnd) {
     rows.push(['Trial ends', formatUtc(sub.trialEndsIso || sub.renewalIso) || '—']);
     rows.push(['Then', `${money(sub.priceUsd)}/${unit}, charged automatically`]);
@@ -573,7 +575,11 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
   const over = sub.trialEnded ? 'Your trial has ended' : 'Your paid period has ended';
   const bill = `${money(sub.priceUsd)} payment`;
   let notice = '';
-  if (sub.unpaid && sub.pastDue) {
+  if (sub.unpaid && sub.status === 'incomplete') {
+    notice = 'Your first payment is not complete, so the plan has not started.';
+  } else if (sub.unpaid && sub.cancelAtPeriodEnd) {
+    notice = `${over} and the ${bill} ${sub.pastDue ? 'failed' : 'has not cleared'}. The plan is paused and renewal is off.`;
+  } else if (sub.unpaid && sub.pastDue) {
     notice = `${over} and the ${bill} failed, so the plan is paused. Update your card in the billing portal. The plan restarts once the payment goes through.`;
   } else if (sub.unpaid) {
     notice = `${over} and the ${bill} has not cleared yet, so the plan is paused. It restarts once the payment clears. Some banks take about a day.`;

@@ -382,10 +382,18 @@ test('an ended trial with an unpaid renewal never shows a future trial end', () 
     assert.doesNotMatch(html, /Trial ends|Renews|charged automatically|Jan 21, 2027|data-unl-lane/);
   }
 
-  const canceling = card({ subscription_status: 'active', cancel_at_period_end: true });
-  assert.match(canceling, /Payment pending/);
-  assert.match(canceling, /<dt>Renewal<\/dt><dd>Off<\/dd>/);
-  assert.doesNotMatch(canceling, /Cancels at period end/);
+  for (const [status, badge] of [['active', /Payment pending/], ['past_due', /Payment failed/]]) {
+    const canceling = card({ subscription_status: status, cancel_at_period_end: true });
+    assert.match(canceling, badge);
+    assert.match(canceling, /<dt>Renewal<\/dt><dd>Off<\/dd>/);
+    assert.match(canceling, /paused and renewal is off/);
+    assert.doesNotMatch(canceling, /Cancels at period end|restarts/);
+  }
+  const paused = card({ subscription_status: 'paused' });
+  assert.match(paused, /<dt>Trial<\/dt><dd>Ended<\/dd>/);
+  const incomplete = card({ subscription_status: 'incomplete' });
+  assert.match(incomplete, /has not started/);
+  for (const html of [paused, incomplete]) assert.doesNotMatch(html, /Renews|Jan 21, 2027/);
 
   // A failed monthly renewal is paused too, without trial wording.
   const monthly = card({ subscription_status: 'past_due', subscription_mode: 'monthly' });
