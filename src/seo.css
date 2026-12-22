@@ -1121,16 +1121,37 @@ html:has([data-uncensored-hub]) nav[data-nav-pill] {
   color: rgba(250, 251, 255, 0.7);
 }
 
+.uhub-proof-tile--free {
+  background: linear-gradient(160deg, rgba(247, 107, 87, 0.24) 0%, rgba(7, 20, 26, 0.9) 75%);
+  border-color: rgba(247, 107, 87, 0.62);
+}
+
+.uhub-proof-tile--free:hover {
+  border-color: #F76B57;
+}
+
+.uhub-proof-tile--free .uhub-popular-badge {
+  align-self: flex-start;
+}
+
+.uhub-proof-tile--free .uhub-proof-val {
+  font-size: 1.7rem;
+}
+
+.uhub-proof-tile--free .uhub-proof-label {
+  color: var(--ice-white, #FAFBFF);
+}
+
 .uhub-plans-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
 }
 
 .uhub-plan-card {
   display: flex;
   flex-direction: column;
-  padding: 26px 24px;
+  padding: 26px 20px;
   border-radius: 18px;
   background: rgba(10, 31, 38, 0.78);
   border: 1px solid rgba(250, 251, 255, 0.14);
@@ -1176,9 +1197,19 @@ html:has([data-uncensored-hub]) nav[data-nav-pill] {
 }
 
 .uhub-plan-price span {
+  display: block;
+  margin-top: 2px;
+  letter-spacing: 0;
   font-size: 0.95rem;
   font-weight: 500;
   color: rgba(250, 251, 255, 0.68);
+}
+
+.uhub-plan-discount {
+  margin: 0 0 10px;
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--ocean-breeze, #4BB8D0);
 }
 
 .uhub-plan-sub {
@@ -1198,9 +1229,15 @@ html:has([data-uncensored-hub]) nav[data-nav-pill] {
   color: rgba(250, 251, 255, 0.88);
 }
 
+.uhub-plan-list li {
+  position: relative;
+  padding-left: 22px;
+}
+
 .uhub-plan-list li::before {
   content: "\2713";
-  margin-right: 8px;
+  position: absolute;
+  left: 0;
   color: var(--ocean-breeze, #4BB8D0);
   font-weight: 700;
 }
@@ -1210,6 +1247,28 @@ html:has([data-uncensored-hub]) nav[data-nav-pill] {
   justify-content: center;
   width: 100%;
   text-decoration: none;
+}
+
+.uhub-free-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-top: 16px;
+  padding: 16px 20px;
+  border-radius: 14px;
+  border: 1px solid rgba(250, 251, 255, 0.14);
+}
+
+.uhub-free-row p {
+  margin: 0;
+  font-size: 0.95rem;
+  color: rgba(250, 251, 255, 0.78);
+}
+
+.uhub-free-row strong {
+  color: var(--ice-white, #FAFBFF);
 }
 
 .uhub-plans-foot {
@@ -1561,9 +1620,14 @@ html:has([data-uncensored-hub]) nav[data-nav-pill] {
   color: var(--ice-white, #FAFBFF);
 }
 
+@media (max-width: 1080px) {
+  .uhub-plans-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 920px) {
   .uhub-spotlight-card,
-  .uhub-plans-grid,
   .uhub-caps-grid,
   .uhub-close {
     grid-template-columns: 1fr;
@@ -1571,6 +1635,7 @@ html:has([data-uncensored-hub]) nav[data-nav-pill] {
 }
 
 @media (max-width: 720px) {
+  .uhub-plans-grid,
   .uhub-guide-grid {
     grid-template-columns: minmax(0, 1fr);
   }
