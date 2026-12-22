@@ -512,6 +512,21 @@ test('comparison pages work out savings from the live price', () => {
   }
 });
 
+test('no /vs/ page types a Claude price or saving by hand', () => {
+  for (const slug of ['', 'boundless/', 'cloud-apis/', 'maple/', 'venice/']) {
+    const html = readFileSync(new URL(`../vs/${slug}index.html`, import.meta.url), 'utf8');
+    assert.match(html, /<!--live:model-rate:claude-sonnet-5\.5-->/);
+    const typed = html.replace(/<!--live:(model-(?:rate|savings))[\s\S]*?<!--\/live:\1[^>]*-->/g, '');
+    // $2.00 / $10.00 is the official Sonnet price in the competitor column.
+    assert.doesNotMatch(typed, /Claude (?:Sonnet|Opus|Fable) 5\.\d[^<$]{0,12}\$(?!2\.00 \/ \$10\.00)\d/, `vs/${slug} types a Claude rate`);
+    for (const [row] of typed.matchAll(/<tr>[\s\S]*?<\/tr>/g)) {
+      if (!/<td[^>]*>\s*(?:<strong>)?Claude (?:Sonnet|Opus|Fable)/.test(row)) continue;
+      assert.doesNotMatch(row, /vs-col-malibu(?:(?!<\/td>)[\s\S])*?<span class="vs-rate">\$/, `vs/${slug} types a Claude rate`);
+      assert.doesNotMatch(row, /vs-pill--win">\s*(?:<span>)?\d+%/, `vs/${slug} types a Claude saving`);
+    }
+  }
+});
+
 test('savings on comparison pages use the official price the rest of the site uses', () => {
   let found = 0;
   for (const slug of ['boundless', 'cloud-apis', 'venice']) {
