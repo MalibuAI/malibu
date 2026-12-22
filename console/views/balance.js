@@ -89,6 +89,7 @@ import {
   UNLIMITED_CHECKOUT_SUCCESS_MESSAGE,
   isInAppBrowser,
   unlimitedOfferNeedsSignIn,
+  unlimitedBillingContext,
   unlimitedCardMode,
   unlimitedSignedOutOptions,
   renderUnlimitedSubscriptionHtml,
@@ -346,6 +347,10 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
   }
 
   root.innerHTML = `
+    <section class="unlimited-top" data-unlimited-top aria-label="Your Unlimited Plan" hidden>
+      <p class="hint" data-unlimited-top-status role="status"></p>
+    </section>
+
     <div class="balance-strip" data-balance-strip>
       <div class="card balance-card">
         <div class="balance-card-head">
@@ -1115,6 +1120,16 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     target.textContent = msg || '';
     target.classList.toggle('err', isErr);
   };
+  // Messages about an existing Unlimited plan belong next to its card, which
+  // sits at the top of the page.
+  const sayUnlimited = (msg, isErr = false) => {
+    const top = el('unlimited-top');
+    if (!top || top.hidden) { sayPass(msg, isErr); return; }
+    const target = el('unlimited-top-status');
+    target.textContent = msg || '';
+    target.classList.toggle('err', isErr);
+  };
+
   const sayPass = (msg, isErr = false) => {
     const target = el('pass-status');
     if (!target) return;
@@ -1237,15 +1252,50 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     }
   }
 
+  function currentUnlimitedContext() {
+    if (!lastPlan) return unlimitedBillingContext();
+    return unlimitedBillingContext({
+      sub: parseUnlimitedSubscription(lastPlan),
+      legacy: parseUnlimitedPlanSummary(lastPlan, lastPlanCatalog),
+    });
+  }
+
+  // An existing Unlimited plan comes first on the page, so a $0.00 balance
+  // does not read as a failed purchase. Without one the offer stays in Pricing.
+  function placeUnlimitedCard(pinTop) {
+    const top = el('unlimited-top');
+    const wrap = el('unlimited-wrap');
+    if (!top || !wrap) return;
+    top.hidden = !pinTop;
+    if (pinTop && wrap.parentElement !== top) top.prepend(wrap);
+    else if (!pinTop && wrap.parentElement === top) el('pass-confirm').before(wrap);
+  }
+
+  function paintUsdcHint() {
+    const hint = el('usdc-hint');
+    if (!hint) return;
+    const heldVal = Number(lastBalance?.held ?? 0);
+    const unlHint = currentUnlimitedContext().balanceHint;
+    if (heldVal > 0) {
+      hint.textContent = `${formatUsd(heldVal)} held in-flight · ${unlHint || 'Spent after credits.'}`;
+    } else {
+      hint.textContent = unlHint || 'Spent in order: credit, then paid balance.';
+    }
+  }
+
   function paintPlan(planData) {
     const panel = el('pass-panel');
     if (!panel) return;
     if (!planData || planData.unavailable) {
       panel.hidden = true;
+      if (el('unlimited-top')) el('unlimited-top').hidden = true;
       return;
     }
     lastPlan = planData;
     panel.hidden = false;
+    const unlContext = currentUnlimitedContext();
+    placeUnlimitedCard(unlContext.pinTop);
+    paintUsdcHint();
 
     const planSummary = parsePlanSummary(planData);
     const {
@@ -1273,11 +1323,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         badge.textContent = `${memberStatus.tierLabel} · ${memberStatus.discountLabel} off`;
         badge.className = 'badge pro';
       } else {
-        badge.textContent = 'No tier yet';
+        badge.textContent = unlContext.noTierBadge || 'No tier yet';
         badge.className = 'badge';
       }
 
-      expiryEl.textContent = `Automatic member discounts from paid deposits in the last ${memberStatus.windowDays} days (${railsLabel}). 100% stays spendable as non-expiring universal credits.`;
+      expiryEl.textContent = `${memberStatus.tierObj ? '' : unlContext.noTierNote}Automatic member discounts from paid deposits in the last ${memberStatus.windowDays} days (${railsLabel}). 100% stays spendable as non-expiring universal credits.`;
       bonusEl.textContent = `· 30-day deposits: ${formatUsd(memberStatus.deposits30dUsd)}`;
 
       if (legacySlot) {
@@ -1358,7 +1408,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       badge.textContent = `${activeTierId} · Active`;
       badge.className = 'badge pro';
     } else {
-      badge.textContent = 'No active plan';
+      badge.textContent = unlContext.noTierBadge || 'No active plan';
       badge.className = 'badge';
     }
 
@@ -1367,7 +1417,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     } else if (isActive) {
       expiryEl.textContent = `Active 30-day plan (manual renewal, no auto-charge). Each deposited ${railsLabel} dollar can be committed to one 30-day plan; previously committed balance stays spendable forever.`;
     } else {
-      expiryEl.textContent = `30-day plan (manual renewal, no auto-charge). Each deposited ${railsLabel} dollar can be committed to one 30-day plan ($9/$19/$49/$149) and 100% remains spendable forever as universal credits.`;
+      expiryEl.textContent = `${unlContext.noTierNote}30-day plan (manual renewal, no auto-charge). Each deposited ${railsLabel} dollar can be committed to one 30-day plan ($9/$19/$49/$149) and 100% remains spendable forever as universal credits.`;
     }
 
     bonusEl.textContent = `· Available new deposit for a plan: ${formatUsd(uncommittedUsd)}`;
@@ -1571,7 +1621,6 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     lastBalance = b;
     const creditVal = Number(b.credit_balance ?? 0);
     const usdcVal = Number(b.usdc_available ?? b.available ?? 0);
-    const heldVal = Number(b.held ?? 0);
 
     el('credit-val').textContent = formatUsd(creditVal);
     el('usdc-val').textContent = formatUsd(usdcVal);
@@ -1586,11 +1635,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     const retryBtn = el('retry-balance');
     if (retryBtn) retryBtn.hidden = true;
 
-    if (heldVal > 0) {
-      el('usdc-hint').textContent = `${formatUsd(heldVal)} held in-flight · Spent after credits.`;
-    } else {
-      el('usdc-hint').textContent = 'Spent in order: credit, then paid balance.';
-    }
+    paintUsdcHint();
 
     el('x402-pay').hidden = !b.payments_open;
     paintBaseDepositAddressBox(b, activeAddressIntent);
@@ -2510,7 +2555,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         unlState.seatsKey = `${seats}|${nextIdempotencyKey()}`;
       }
       setUnlimitedBusy(true);
-      sayPass(`Changing to ${seats} seat${seats === 1 ? '' : 's'}…`);
+      sayUnlimited(`Changing to ${seats} seat${seats === 1 ? '' : 's'}…`);
       updateUnlimitedSeats(seats, { idempotencyKey: unlState.seatsKey.split('|')[1] })
         .then(async (res) => {
           if (closed) return;
@@ -2519,7 +2564,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           unlState.busy = false;
           const label = `${seats} seat${seats === 1 ? '' : 's'}`;
           const status = String(res?.seats_status || '');
-          sayPass({
+          sayUnlimited({
             applied: `Seats updated to ${seats}.`,
             pending_payment: `Change to ${label} is waiting for the prorated payment. The seat is added once it is paid.`,
             scheduled: `Change to ${label} takes effect at your next renewal. This period keeps its current seats.`,
@@ -2541,7 +2586,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           // (network error or 5xx), so a retry is deduplicated; a definite
           // answer gets a fresh key next time.
           if (err?.status && err.status < 500) unlState.seatsKey = '';
-          sayPass(formatUnlimitedSubscriptionError(err, 'Could not change seats.'), true);
+          sayUnlimited(formatUnlimitedSubscriptionError(err, 'Could not change seats.'), true);
           setUnlimitedBusy(false);
         });
       return true;
@@ -2549,7 +2594,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     const cancelBtn = e.target.closest('[data-unl-cancel]');
     if (cancelBtn && !cancelBtn.disabled && !unlState.busy) {
       setUnlimitedBusy(true);
-      sayPass('Cancelling renewal…');
+      sayUnlimited('Cancelling renewal…');
       cancelUnlimitedSubscription()
         .then(async (res) => {
           if (closed) return;
@@ -2558,7 +2603,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           const endIso = String(res?.unlimited?.renewal_date_utc || res?.renewal_date_utc || '')
             || parseUnlimitedSubscription(lastPlan).renewalIso;
           const endLabel = formatUtc(endIso);
-          sayPass(endLabel
+          sayUnlimited(endLabel
             ? `Renewal cancelled. No further charges; the plan keeps working until ${endLabel}.`
             : 'Renewal cancelled. No further charges; the plan keeps working until the end of the paid period.');
           toast?.('Unlimited Plan renewal cancelled.');
@@ -2570,7 +2615,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         })
         .catch((err) => {
           if (closed) return;
-          sayPass(formatUnlimitedSubscriptionError(err, 'Could not cancel. Try again or use the billing portal.'), true);
+          sayUnlimited(formatUnlimitedSubscriptionError(err, 'Could not cancel. Try again or use the billing portal.'), true);
           setUnlimitedBusy(false);
         });
       return true;
@@ -2578,7 +2623,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     const portalBtn = e.target.closest('[data-unl-portal]');
     if (portalBtn && !portalBtn.disabled && !unlState.busy) {
       setUnlimitedBusy(true);
-      sayPass('Opening the billing portal…');
+      sayUnlimited('Opening the billing portal…');
       createUnlimitedPortalSession({ returnUrl: unlimitedReturnUrl(sanitizeConsoleReturnPath(UNLIMITED_RETURN_PATHS.portal)) })
         .then((res) => {
           if (closed) return;
@@ -2588,7 +2633,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         })
         .catch((err) => {
           if (closed) return;
-          sayPass(formatUnlimitedSubscriptionError(err, 'Could not open the billing portal.'), true);
+          sayUnlimited(formatUnlimitedSubscriptionError(err, 'Could not open the billing portal.'), true);
           setUnlimitedBusy(false);
         });
       return true;

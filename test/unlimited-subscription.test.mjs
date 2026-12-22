@@ -23,6 +23,7 @@ import {
   parseUnlimitedSubscription,
   renderUnlimitedOfferHtml,
   renderUnlimitedSubscriptionHtml,
+  unlimitedBillingContext,
   resolveUnlimitedCheckoutIntent,
 } from '../console/views/unlimited-subscription.mjs';
 
@@ -415,6 +416,36 @@ test('an ended trial with an unpaid renewal never shows a future trial end', () 
   const paid = card({ active: true, subscription_status: 'active', subscription_mode: 'monthly' });
   assert.match(paid, /<dt>Renews<\/dt><dd>Jan 21, 2027/);
   assert.doesNotMatch(paid, /Trial|Payment/);
+});
+
+test('an existing Unlimited plan leads Plans & Billing and explains the balance', () => {
+  const ctx = (raw, legacy = {}) => unlimitedBillingContext({ sub: parseUnlimitedSubscription({ unlimited: raw }), legacy });
+  for (const raw of [
+    { active: true, trial_active: true, subscription_mode: 'trial', subscription_status: 'trialing' },
+    { active: true, subscription_mode: 'monthly', subscription_status: 'active' },
+    { active: true, subscription_mode: 'monthly', subscription_status: 'active', lane: 'slow' },
+  ]) {
+    const c = ctx(raw);
+    assert.equal(c.pinTop, true);
+    assert.match(c.balanceHint, /does not use this balance/);
+    assert.equal(c.noTierBadge, 'No tier (optional)');
+    assert.match(c.noTierNote, /Your Unlimited plan is active/);
+  }
+  // A plan paid from balance is an existing plan too.
+  assert.equal(ctx({}, { active: true }).pinTop, true);
+  // Unpaid: still first, but never called active.
+  const unpaid = ctx({ active: false, subscription_mode: 'trial', subscription_status: 'past_due' });
+  assert.deepEqual(unpaid, { pinTop: true, running: false, balanceHint: '', noTierBadge: '', noTierNote: '' });
+  // Past the allowance on pay-as-you-go: the balance is used, so no hint.
+  assert.equal(ctx({ active: true, subscription_status: 'active', lane: 'metered' }).balanceHint, '');
+  // No plan, or an ended one: the page stays as it was.
+  for (const raw of [{}, { active: false, subscription_status: 'canceled', subscription_mode: 'monthly' }]) {
+    assert.deepEqual(ctx(raw), { pinTop: false, running: false, balanceHint: '', noTierBadge: '', noTierNote: '' });
+  }
+
+  const card = renderUnlimitedSubscriptionHtml({ sub: parseUnlimitedSubscription({ unlimited: { active: true, trial_active: true, subscription_mode: 'trial', subscription_status: 'trialing' } }) });
+  assert.match(card, /Trial · Active/);
+  assert.match(card, /Call model <code>deepseek-v4\.1-flash-1214<\/code>/);
 });
 
 test('signed-out copy follows card subscriptions when they are on', async () => {
