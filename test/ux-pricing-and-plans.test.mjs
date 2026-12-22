@@ -665,6 +665,9 @@ test('DeepSeek comparison names off-peak and peak prices and shows cached input'
     'off-peak $0.60 -71%', 'peak $1.20 -85%',
   ]);
   assert.equal(deepseekComparisonHtml({ id: 'claude-sonnet-5.5', price }), '');
+  for (const id of ['deepseek-v4.1-flash-1214-uncensored-tee', 'deepseek-v4.1-flash-uncensored', 'deepseek-v4.1-flash-1214']) {
+    assert.equal(deepseekComparisonHtml({ id, price }), '', `${id} does not inherit the comparison`);
+  }
   assert.equal(deepseekComparisonHtml({ id: 'deepseek-v4.1-flash', price: { ...price, cached: null } }), '', 'needs every live price');
   for (const page of ['index.html', 'models/index.html', 'network/index.html', 'console/index.html', 'console/views/dashboard.js', 'src/main.js', 'src/network.js']) {
     assert.doesNotMatch(read(page), /86% (off|below|cheaper|compared|against)/, page);
