@@ -100,8 +100,12 @@ function initTimeline() {
   let rafId = 0;
   let t0 = null;
 
+  const shown = new Map();
   const setState = (el, text, cls) => {
-    if (el.textContent !== text) el.textContent = text;
+    // Compared with the last text written, not the page: /zh/ translates it.
+    if (shown.get(el) === text) return;
+    shown.set(el, text);
+    el.textContent = text;
     el.className = `unl-tl-state${cls ? ` ${cls}` : ''}`;
   };
 

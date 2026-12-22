@@ -343,3 +343,9 @@ html.is-holiday .brand-lockup:hover .brand-hat { transform: rotate(-4deg) transl
 @media (prefers-reduced-motion: reduce) {
   html.is-holiday .brand-hat { transition: none; }
 }
+
+/* Chinese headings break at punctuation and spaces, not inside a word. */
+html:lang(zh) :is(h1, h2, h3) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
