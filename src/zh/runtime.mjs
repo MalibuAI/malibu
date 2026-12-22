@@ -19,7 +19,7 @@ const dom = {
 };
 
 // Support messages are a conversation, not page text.
-const SKIP = '[data-support-chat], .support-chat, .support-chat-drawer, script, style, svg, code, pre, textarea, [translate="no"]';
+const SKIP = '[data-support-chat], .support-chat, .support-chat-drawer, script, style, svg, code, pre, textarea, [translate="no"], [data-conversation]';
 
 export function startZhRuntime(root = document.body) {
   const translate = (el) => {
