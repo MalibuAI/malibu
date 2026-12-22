@@ -567,6 +567,22 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
     assert.ok(hubHtml.includes(`<li>${t.discountLabel} off live pay-as-you-go on the ${MEMBER_COVERED_MODELS.length} covered models for 30 days</li>`));
     assert.ok(hubHtml.includes(`href="/console/balance/?plan=${t.id}"`));
   }
+  // "11 covered models" opens a list naming every covered model, and says the flagship is not one.
+  assert.match(hubHtml, new RegExp(`<button[^>]*popovertarget="covered-models"[^>]*>${MEMBER_COVERED_MODELS.length} covered models</button>`));
+  const coveredList = hubHtml.match(/<div id="covered-models"[\s\S]*?<\/div>\s*<div class="uhub-plans-grid">/)?.[0] || '';
+  assert.deepEqual(
+    [...coveredList.matchAll(/<li><a href="[^"]+">([^<]+)<\/a><\/li>/g)].map((m) => m[1]).sort(),
+    MEMBER_COVERED_MODELS.map((m) => m.name).sort(),
+  );
+  // Uncensored models come first, and each group holds the right models.
+  const groups = [...coveredList.matchAll(/<h4>([^<]+)<\/h4>\s*<ul>([\s\S]*?)<\/ul>/g)]
+    .map(([, title, list]) => [title, [...list.matchAll(/">([^<]+)<\/a>/g)].map((m) => m[1])]);
+  const named = (uncensored) => MEMBER_COVERED_MODELS.filter((m) => /Uncensored/.test(m.name) === uncensored).map((m) => m.name);
+  assert.deepEqual(groups, [['Uncensored', named(true)], ['Other covered models', named(false)]]);
+  assert.match(coveredList, /^<div id="covered-models"[^>]* popover[ >]/);
+  assert.match(coveredList, /<button[^>]*popovertarget="covered-models" popovertargetaction="hide" aria-label="Close">/);
+  assert.match(coveredList, /including DeepSeek V4\.1 Flash Uncensored and TEE routes, stay at standard/);
+  assert.ok(!MEMBER_COVERED_MODELS.some((m) => m.slug === flagship.id || /-tee$/.test(m.slug)));
   assert.equal((hubHtml.match(/uhub-plan-card--featured/g) || []).length, 1);
   assert.match(hubHtml, /uhub-plan-card--featured">\s*<div class="uhub-plan-head">\s*<h3>Pro<\/h3>/);
   assert.match(hubHtml, /class="uhub-free-row"[\s\S]*?href="\/console\/keys\/"/);
@@ -683,13 +699,14 @@ test('hub "Free 1M/day" badge only marks free-pool (Apple Silicon, live, text) m
 });
 
 test('hub model links fall back to /models/ when the model is not in the catalog (including empty)', () => {
-  assert.deepEqual(missingHubModelLinks([]), ['deepseek-v4.1-flash-uncensored', 'glm-5.3-flash-uncensored', 'kimi-k3.1-pro-uncensored']);
+  assert.deepEqual(missingHubModelLinks([]), ['deepseek-v4.1-flash-uncensored', 'glm-5.3-flash-uncensored', 'kimi-k3.1-pro-uncensored', ...MEMBER_COVERED_MODELS.map((m) => m.slug)]);
   assert.equal(hubModelHref([], 'kimi-k3.1-pro-uncensored'), '/models/');
   assert.equal(hubModelHref([{ id: 'moonshotai/kimi-k3.1-pro-uncensored' }], 'kimi-k3.1-pro-uncensored'), '/models/kimi-k3.1-pro-uncensored/');
   assert.deepEqual(
     missingHubModelLinks([
       { id: 'deepseek-v4.1-flash-uncensored' },
       { id: 'zai-org/glm-5.3-flash-uncensored' },
+      ...MEMBER_COVERED_MODELS.map((m) => ({ id: m.slug })),
     ]),
     ['kimi-k3.1-pro-uncensored'],
   );
@@ -717,6 +734,9 @@ test('spotlight context tile comes from the catalog entry and is omitted without
   const withCtx = render([{ id: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek', kind: 'uncensored', source: 'router', status: 'live', maxContextTokens: 262_144 }]);
   assert.ok(withCtx.includes(`Keep the full ${formatContextWindow(262_144)} context window`));
   assert.doesNotMatch(withCtx, /full 1M context/);
+  // Covered models in the catalog link to their own page from the popover.
+  const covered = render(MEMBER_COVERED_MODELS.map((m) => ({ id: m.slug, name: m.name })));
+  for (const m of MEMBER_COVERED_MODELS) assert.ok(covered.includes(`<li><a href="/models/${m.slug}/">${m.name}</a></li>`));
   const noCtx = render([]);
   assert.doesNotMatch(noCtx, /context window on one/);
 });
