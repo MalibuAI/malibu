@@ -10,10 +10,13 @@ const vercel = JSON.parse(readFileSync(resolve(process.cwd(), 'vercel.json'), 'u
 const CATCH_ALL_SOURCE = '/(.*)';
 const catchAll = vercel.headers.find((rule) => rule.source === CATCH_ALL_SOURCE);
 
-test('every path gets X-Content-Type-Options: nosniff', () => {
+test('every path gets nosniff and cannot be framed by other sites', () => {
   assert.ok(catchAll, `expected a site-wide ${CATCH_ALL_SOURCE} header rule`);
   assert.deepEqual(Object.keys(catchAll).sort(), ['headers', 'source'], 'the site-wide rule must not be narrowed by has/missing');
-  assert.deepEqual(catchAll.headers, [{ key: 'X-Content-Type-Options', value: 'nosniff' }]);
+  assert.deepEqual(catchAll.headers, [
+    { key: 'X-Content-Type-Options', value: 'nosniff' },
+    { key: 'X-Frame-Options', value: 'DENY' },
+  ]);
   assert.equal(vercel.headers.some((rule) => rule.source === '/:path*'), false, "use '/(.*)', not '/:path*', for site-wide headers");
 });
 

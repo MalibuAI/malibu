@@ -300,7 +300,7 @@ test('transformLiveHtml aligns all 4 tier cards, calculator select, and rate tab
   // 2) Calculator select options place Grok 4.7 first and GLM 5.3 second.
   const selectMatch = out.match(/<!--live:member-calc-options-->([\s\S]*?)<!--\/live:member-calc-options-->/);
   assert.ok(selectMatch, 'Expected member-calc-options region');
-  const optionVals = [...selectMatch[1].matchAll(/<option value="([^"]+)">/g)].map((m) => m[1]);
+  const optionVals = [...selectMatch[1].matchAll(/<option value="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(optionVals[0], 'x-ai/grok-4.7');
   assert.equal(optionVals[1], 'z-ai/glm-5.3');
   assert.equal(optionVals.length, 11);
@@ -388,4 +388,39 @@ test('console plan cards show the cache-aware range with the zero-cache floor', 
   const builder = WHOLESALE_TIERS.find((t) => t.id === 'builder');
   assert.equal(formatTierTokensLine(builder), '3.27B to 5.06B Flash tokens with caching · 823M without');
   assert.equal(formatTierTokensLine({ headlineTokens: '1B' }), '1B Flash tokens');
+});
+
+const LIVE_CARD = {
+  usd_per_million_credits: 1,
+  rows: {
+    'z-ai/glm-5.3': { prompt_rate_per_mtok: 600000, completion_rate_per_mtok: 2200000, prompt_cache_hit_rate_per_mtok: 700000 },
+    'x-ai/grok-4.7': { prompt_rate_per_mtok: 0, completion_rate_per_mtok: 7490000 },
+  },
+};
+
+test('withLivePayg prices models from the live rate card and never keeps an old price for a missing row', async () => {
+  const { withLivePayg, renderMemberRateRowsHtml: rows } = await import('../src/plans-page.mjs');
+  const { MEMBER_COVERED_MODELS } = await import('../src/plans-data.mjs');
+  const priced = new Map(withLivePayg(MEMBER_COVERED_MODELS, LIVE_CARD).map((m) => [m.apiId, m.payg]));
+  assert.deepEqual(priced.get('z-ai/glm-5.3'), { in: 0.6, out: 2.2, cached: 0.6 }, 'cache hits never cost more than the prompt rate');
+  assert.equal(priced.get('x-ai/grok-4.7'), null, 'a free or unset leg is not a price');
+  assert.equal(priced.get('gpt-6-astra'), null);
+
+  const html = rows(withLivePayg(MEMBER_COVERED_MODELS, LIVE_CARD));
+  assert.match(html, /\$0\.600 \/ \$2\.200/);
+  assert.doesNotMatch(html, /\$4\.190/, 'a model missing from the live card must not show the fallback price');
+
+  for (const card of [null, {}, { rows: {} }, { ...LIVE_CARD, usd_per_million_credits: 0 }]) {
+    assert.equal(withLivePayg(MEMBER_COVERED_MODELS, card), MEMBER_COVERED_MODELS);
+  }
+});
+
+test('the build writes live prices into the /plans/ table and calculator options', async () => {
+  const { transformLiveHtml } = await import('../scripts/prerender-live.mjs');
+  const out = transformLiveHtml(readFileSync(join(process.cwd(), 'plans/index.html'), 'utf8'), {
+    routability: { generated_at: '2026-12-22T00:00:00Z', models: [] }, rateCard: LIVE_CARD, overview: {}, plansCatalog: null,
+  });
+  const region = (name) => out.split(`<!--live:${name}-->`)[1].split(`<!--/live:${name}-->`)[0];
+  assert.match(region('member-rate-rows'), /\$0\.600 \/ \$2\.200/);
+  assert.match(region('member-calc-options'), /<option value="z-ai\/glm-5\.3" data-payg="0\.6,2\.2,0\.6">GLM 5\.3 \(\$0\.600 \/ \$2\.200\)</);
 });

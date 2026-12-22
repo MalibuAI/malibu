@@ -16,6 +16,7 @@ import {
   normalizeMemberTiersCatalog,
 } from './plans-data.mjs';
 import { buildDemandRankMap, normalizeDemandKey } from './demand-rank.mjs';
+import { loadRateCard } from './rate-card-source.mjs';
 import { appendAttributionParams } from './referral-attribution.mjs';
 
 export {
@@ -36,8 +37,9 @@ export {
   normalizeMemberTiersCatalog,
 };
 
-// Dec 2026 published PAYG rate snapshot (USD per 1M tokens) for the /plans/
-// estimator and SSR table; live billing applies your tier discount to current PAYG rates.
+// Dec 2026 published PAYG rate snapshot (USD per 1M tokens). Last fallback for
+// the /plans/ table and calculator: the build and the page both read the live
+// rate card first (withLivePayg). Billing always uses the live rate card.
 export const MEMBER_RATE_CARD_SNAPSHOT = Object.freeze({
   'deepseek/deepseek-v4.1-flash-1214': Object.freeze({ in: 0.099, out: 0.395, cached: 0.002 }),
   'deepseek/deepseek-v4.1-flash-1214-uncensored': Object.freeze({ in: 0.140, out: 0.480, cached: 0.024 }),
@@ -51,6 +53,32 @@ export const MEMBER_RATE_CARD_SNAPSHOT = Object.freeze({
   'gpt-6.2-sol': Object.freeze({ in: 1.150, out: 2.690, cached: 0.100 }),
   'x-ai/grok-4.7': Object.freeze({ in: 2.490, out: 7.490, cached: 0.650 }),
 });
+
+// withLivePayg(models, rateCard) sets payg { in, out, cached } on each model
+// from the pay-as-you-go rate card (credits per 1M tokens). A model without a
+// usable row gets payg: null and shows no price, never an old one. Without a
+// usable card the models are returned unchanged and keep the fallback prices.
+export function withLivePayg(models, rateCard) {
+  const rows = rateCard?.rows;
+  const scale = Number(rateCard?.usd_per_million_credits ?? 1);
+  if (!rows || typeof rows !== 'object' || !Object.keys(rows).length || !(scale > 0)) return models;
+  const usd = (credits) => (credits == null ? NaN : (Number(credits) * scale) / 1e6);
+  return models.map((m) => {
+    const row = Object.hasOwn(rows, m.apiId) ? rows[m.apiId] : null;
+    const prompt = usd(row?.prompt_rate_per_mtok);
+    const completion = usd(row?.completion_rate_per_mtok);
+    if (!(prompt > 0 && prompt < Infinity) || !(completion > 0 && completion < Infinity)) return { ...m, payg: null };
+    // The coordinator never bills a cache hit above the prompt rate.
+    const hit = usd(row.prompt_cache_hit_rate_per_mtok);
+    const cached = hit >= 0 ? Math.min(hit, prompt) : prompt;
+    return { ...m, payg: { in: prompt, out: completion, cached } };
+  });
+}
+
+// null means "the live card has no price"; undefined means "not looked up".
+function paygFor(m) {
+  return m.payg === undefined ? (MEMBER_RATE_CARD_SNAPSHOT[m.apiId] || null) : m.payg;
+}
 
 export function appendAttributionToBalanceHref(href, search = '') {
   const raw = String(href || '');
@@ -93,6 +121,8 @@ function initMemberCalculator(liveTiers = null) {
   const ctaEl = document.getElementById('calc-activate-cta');
 
   let tiers = Array.isArray(liveTiers) && liveTiers.length ? liveTiers : MEMBER_TIERS;
+  let liveRates = new Map();
+  const builtRates = readBuiltRates(modelSelect);
   let state = {
     tierId: 'builder',
     workloadId: 'coding',
@@ -115,7 +145,10 @@ function initMemberCalculator(liveTiers = null) {
   };
 
   const render = () => {
-    const paygRates = MEMBER_RATE_CARD_SNAPSHOT[state.modelId]
+    const live = liveRates.get(state.modelId);
+    const paygRates = live
+      || builtRates.get(state.modelId)
+      || MEMBER_RATE_CARD_SNAPSHOT[state.modelId]
       || MEMBER_RATE_CARD_SNAPSHOT['deepseek/deepseek-v4.1-flash-1214'];
     const res = computeMemberSavings({ ...state, tiers, paygRates });
     if (memberTokensEl) memberTokensEl.textContent = `${formatCompactTokens(res.memberTokens)} tokens`;
@@ -151,7 +184,7 @@ function initMemberCalculator(liveTiers = null) {
       const mix = res.workload.cachedPct
         ? `${res.workload.mixText}`
         : `${promptPct}% prompt / ${completionPct}% completion, no cache hits`;
-      footnoteEl.textContent = `${mix} on ${res.model.name} (${res.model.apiId}). Live PAYG rate ${formatMemberUsdRate(res.paygRates.in)} / ${formatMemberUsdRate(res.paygRates.out)} per 1M. 100% of deposit stays spendable forever.`;
+      footnoteEl.textContent = `${mix} on ${res.model.name} (${res.model.apiId}). ${live ? 'Live' : 'Published'} PAYG rate ${formatMemberUsdRate(res.paygRates.in)} / ${formatMemberUsdRate(res.paygRates.out)} per 1M. 100% of deposit stays spendable forever.`;
     }
     if (ctaEl) {
       const search = typeof window !== 'undefined' ? window.location.search : '';
@@ -203,7 +236,36 @@ function initMemberCalculator(liveTiers = null) {
         render();
       }
     },
+    updateRates(models) {
+      liveRates = new Map(models.filter((m) => m.payg).map((m) => [m.apiId, m.payg]));
+      for (const m of models) {
+        const opt = [...(modelSelect?.options || [])].find((o) => o.value === m.apiId);
+        if (opt) opt.textContent = calcModelLabel(m);
+      }
+      render();
+    },
   };
+}
+
+// Prices the build wrote into the model picker: newer than the snapshot in
+// this file, used when the live rate card cannot be fetched.
+function readBuiltRates(select) {
+  const out = new Map();
+  for (const opt of select?.options || []) {
+    const [prompt, completion, cached] = String(opt.dataset.payg || '').split(',').map(Number);
+    if (prompt > 0 && completion > 0 && cached >= 0) out.set(opt.value, { in: prompt, out: completion, cached });
+  }
+  return out;
+}
+
+function withBuiltPayg(models) {
+  const built = readBuiltRates(document.getElementById('calc-model-select'));
+  return models.map((m) => (built.has(m.apiId) ? { ...m, payg: built.get(m.apiId) } : m));
+}
+
+function calcModelLabel(m) {
+  const payg = paygFor(m);
+  return payg ? `${m.name} (${formatMemberUsdRate(payg.in)} / ${formatMemberUsdRate(payg.out)})` : m.name;
 }
 
 export function sortMemberModelsByDemand(models, routerStats = null) {
@@ -268,11 +330,9 @@ export function renderCalcModelOptionsHtml(models, routerStats = null) {
   const sorted = sortMemberModelsByDemand(models, routerStats);
   if (!sorted.length) return '';
   return sorted.map((m) => {
-    const payg = m.payg || MEMBER_RATE_CARD_SNAPSHOT[m.apiId] || null;
-    const label = payg
-      ? `${m.name} (${formatMemberUsdRate(payg.in)} / ${formatMemberUsdRate(payg.out)})`
-      : m.name;
-    return `<option value="${escapeText(m.apiId)}">${escapeText(label)}</option>`;
+    const payg = paygFor(m);
+    const data = payg ? ` data-payg="${payg.in},${payg.out},${payg.cached}"` : '';
+    return `<option value="${escapeText(m.apiId)}"${data}>${escapeText(calcModelLabel(m))}</option>`;
   }).join('\n              ');
 }
 
@@ -285,7 +345,7 @@ export function renderMemberRateRowsHtml(models, tiers = MEMBER_TIERS, routerSta
   const max = byId.get('max') || MEMBER_TIERS[3];
 
   const rowsHtml = list.map((m) => {
-    const payg = m.payg || MEMBER_RATE_CARD_SNAPSHOT[m.apiId] || null;
+    const payg = paygFor(m);
     if (!payg) {
       return `<tr>
         <td>
@@ -421,11 +481,21 @@ function orderModelsLikeSsr(models) {
 
 async function hydrateLiveMemberTiers(calc) {
   try {
-    const catalogRes = await fetch('/api/mp/v1/plans/catalog', { headers: { Accept: 'application/json' } });
-    if (!catalogRes.ok) return;
-    const data = await catalogRes.json();
-    const live = normalizeMemberTiersCatalog(data);
-    if (!live) return;
+    const getJson = async (url) => {
+      const res = await fetch(url, { headers: { Accept: 'application/json' } });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    };
+    const [data, rateCard] = await Promise.all([
+      getJson('/api/mp/v1/plans/catalog').catch(() => null),
+      loadRateCard(getJson, '/api/mp').catch(() => null),
+    ]);
+    const catalog = normalizeMemberTiersCatalog(data);
+    if (!catalog && !rateCard) return;
+    const base = catalog || { models: MEMBER_COVERED_MODELS, tiers: MEMBER_TIERS, windowDays: MEMBER_TIER_WINDOW_DAYS };
+    const priced = withLivePayg(base.models, rateCard);
+    const hasLiveRates = priced !== base.models;
+    const live = { ...base, models: hasLiveRates ? priced : withBuiltPayg(base.models) };
 
     const countEl = document.getElementById('member-model-count');
     if (countEl) countEl.textContent = String(live.models.length);
@@ -446,6 +516,7 @@ async function hydrateLiveMemberTiers(calc) {
       hydrateTierCardLists(ssrOrdered, null);
     }
     calc?.updateTiers(live.tiers);
+    if (hasLiveRates) calc?.updateRates(live.models);
 
     fetch('/v1/stats/router.json', { headers: { Accept: 'application/json' } })
       .then((r) => (r.ok ? r.json() : null))
