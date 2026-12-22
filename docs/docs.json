@@ -109,6 +109,8 @@
           "integrations/librechat",
           "integrations/lobechat",
           "integrations/chatbox",
+          "integrations/new-api",
+          "integrations/new-api-zh",
           "integrations/vercel-ai-gateway"
         ]
       },

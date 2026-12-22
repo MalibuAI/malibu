@@ -17,7 +17,8 @@ const blocks = (html) => {
 };
 
 export const RUNTIME_TEXT = [
-  ...Object.values(WORKLOAD_PRESETS).map((w) => `${w.mixText} on GLM 5.3 (z-ai/glm-5.3). Live PAYG rate $1 / $2 per 1M. 100% of deposit stays spendable forever.`),
+  'Live PAYG',
+  ...Object.values(WORKLOAD_PRESETS).flatMap((w) => ['Live', 'Published'].map((source) => `${w.mixText} on GLM 5.3 (z-ai/glm-5.3). ${source} PAYG rate $1 / $2 per 1M. 100% of deposit stays spendable forever.`)),
   ...Object.values(CTA_LABELS).flatMap((label) => [label.full, label.short]),
   ...flags.flatMap((f) => [
     ...['hero-micro', 'pricing-intro', 'closing', 'sticky', 'std-summary'].map((key) => flagCopy(key, f)),

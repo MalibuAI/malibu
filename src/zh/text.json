@@ -225,6 +225,7 @@
   "Malibu PAYG": "Malibu 按量付费",
   "Claude models & TEE routes": "Claude 模型与 TEE 路由",
   "Excluded from member discounts": "不享受会员优惠",
+  "Live PAYG": "实时按量付费价",
   "Standard PAYG": "标准按量付费",
   "PAYG": "按量付费",
   "Claude models, TEE SKUs (including [0]), and models outside this list bill at standard PAYG ([1]). Member discounts apply on top of the live rate card, including cached input rates, and members never pay more than PAYG.": "Claude 模型、TEE 型号（包括 [0]）以及未在此列表中的模型，均按标准按量付费价计费（[1]）。会员优惠在实时价目表的基础上计算，包括缓存输入价格，会员支付的价格绝不会高于按量付费价。",
