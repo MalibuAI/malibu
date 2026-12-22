@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 
 import {
@@ -73,9 +77,11 @@ test('migration panel switches tabs, escapes labels, and copies the new config l
   Object.defineProperty(globalThis.navigator, 'clipboard', { value: prevClipboard, configurable: true });
 });
 
-test('SETUP.md gives one prompt that signs up through the instant endpoint without printing the key', async () => {
+test('SETUP.md gives one prompt that signs in with the device flow without printing the key', async () => {
   const md = await read('public/SETUP.md');
-  assert.match(md, /POST https:\/\/api\.malibu\.tech\/v1\/signup\/instant/);
+  assert.match(md, /POST https:\/\/api\.malibu\.tech\/v1\/auth\/device\/start/);
+  assert.match(md, /POST https:\/\/api\.malibu\.tech\/v1\/auth\/device\/poll/);
+  assert.doesNotMatch(md, /signup\/instant|email_sign_in_required/, 'instant signup is off');
   for (const agent of ['claude-code', 'cursor', 'codex', 'pi', 'opencode', 'hermes', 'other']) {
     assert.ok(md.includes(agent), `lists agent ${agent}`);
   }
@@ -84,8 +90,7 @@ test('SETUP.md gives one prompt that signs up through the instant endpoint witho
   }
   assert.equal((md.match(/```text/g) || []).length, 1, 'exactly one copy-paste prompt');
   assert.match(md, /hermes plugins install malibu/);
-  assert.match(md, /email_sign_in_required/);
-  assert.match(md, /curl -sS -o reply\.json/, 'signup reply goes to a file, not the transcript');
+  assert.match(md, /curl -sS --max-time \d+ -o reply\.json/, 'the reply with the key goes to a file, not the transcript');
   assert.match(md, /umask 077/);
   assert.match(md, /1,000,000 free tokens per day/);
   assert.doesNotMatch(md, /mp_[A-Za-z0-9_-]{8,}/);
@@ -94,7 +99,7 @@ test('SETUP.md gives one prompt that signs up through the instant endpoint witho
 
 test('agent setup card links SETUP.md on the landing page, console, and llms.txt', async () => {
   assert.equal(AGENT_SETUP_HREF, '/SETUP.md');
-  assert.match(renderAgentSetupCardHtml(), /15-second Agent Setup \(No Browser\)/);
+  assert.match(renderAgentSetupCardHtml(), /Set up your coding agent/);
   assert.match(renderAgentSetupCardHtml(), /href="\/SETUP\.md"/);
   assert.match(await read('index.html'), /data-copy-setup-prompt[\s\S]*https:\/\/malibu\.tech\/SETUP\.md/);
   assert.match(await read('public/llms.txt'), /https:\/\/malibu\.tech\/SETUP\.md/);
@@ -113,15 +118,14 @@ test('copy button text drops removed lines and diff markers', () => {
 
 test('SETUP.md keeps the key out of the transcript and the shell', async () => {
   const setup = await read('public/SETUP.md');
-  // The email is only ever passed as a printf argument, never spliced into JSON.
-  assert.match(setup, /printf '\{"email":"%s","agent":"%s"\}' 'MY_EMAIL' 'MY_AGENT' > body\.json/);
-  assert.doesNotMatch(setup, /-d '\{"email"/);
+  // The device code can collect the key, so it is sent from a file and never printed.
+  assert.match(setup, /--data-binary @device\.json/);
+  assert.doesNotMatch(setup, /cat (device|reply)\.json/);
   // umask is scoped to a subshell, and an existing key is never overwritten.
   assert.match(setup, /\( umask 077/);
-  assert.match(setup, /if \[ -e api_key \] \|\| \[ -e reply\.json \]; then echo "api_key already exists"; exit 3; fi/);
-  // The reply is printed only with the key redacted, and then deleted.
-  assert.match(setup, /"\(api_key\|key_prefix\)".*"\(hidden\)"/);
-  assert.match(setup, /rm -f body\.json reply\.json/);
+  assert.match(setup, /if \[ -e api_key \]; then echo "api_key already exists"; exit 3; fi/);
+  // The reply with the key is deleted once the key is saved.
+  assert.match(setup, /rm -f reply\.json; echo "approved, key saved"/);
   // Every keyed request reads the file inline instead of relying on a shell variable.
   for (const line of setup.split('\n').filter((l) => /Authorization: Bearer/.test(l))) {
     assert.match(line, /\$\(cat ~\/\.config\/malibu\/api_key\)/, line);
@@ -132,6 +136,98 @@ test('SETUP.md keeps the key out of the transcript and the shell', async () => {
   assert.match(setup, /never read any file in ~\/\.config\/malibu\//);
   assert.match(setup, /alias codex-malibu=/);
   assert.doesNotMatch(setup, /^\s*export (ANTHROPIC|OPENAI)_/m);
-  assert.match(setup, /only credential/);
-  assert.match(setup, /Paste an API key/);
+  assert.match(setup, /revoke it/);
 });
+
+// Runs the prompt's own shell against a stub curl, in every shell an agent is
+// likely to use, so the commands people paste are the commands tested.
+function promptCommand(md, step) {
+  const from = md.indexOf(`\n${step}. `);
+  const start = md.indexOf('\n   ( umask 077', from);
+  const end = md.indexOf('\n   )\n', start);
+  assert.ok(from > 0 && start > from && end > start, `step ${step} has a command`);
+  return md.slice(start, end + 6).replace(/^ {3}/gm, '');
+}
+
+const STUB_CURL = `#!/bin/sh
+out=; url=; data=
+while [ $# -gt 0 ]; do
+  case "$1" in -o) out=$2; shift ;; http*) url=$1 ;; --data-binary) data=$2; shift ;; esac
+  shift
+done
+case "$url" in
+  */start) printf '%s' '{"device_code":"mdc_SECRET","user_code":"BCDF-GHJK","verification_uri":"https://malibu.tech/console/connect","verification_uri_complete":"https://malibu.tech/console/connect?code=BCDF-GHJK"}' > "$out"; printf 200 ;;
+  */poll)
+    [ "$(cat "\${data#@}")" = '{"device_code":"mdc_SECRET"}' ] || { printf '{"error":"invalid_request"}' > "$out"; printf 400; exit; }
+    n=$(cat "$STUB_DIR/n" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" > "$STUB_DIR/n"
+    reply=$(sed -n "\${n}p" "$STUB_DIR/replies"); [ -n "$reply" ] || reply='400 {"error":"authorization_pending","interval":5}'
+    if [ "$reply" = down ]; then printf 000; exit 7; fi
+    printf '%s' "\${reply#* }" > "$out"; printf '%s' "\${reply%% *}" ;;
+esac
+`;
+
+for (const shell of ['/bin/sh', '/bin/bash', '/bin/zsh'].filter((s) => existsSync(s))) {
+  test(`SETUP.md sign-in commands work in ${shell}`, async (t) => {
+    const md = await read('public/SETUP.md');
+    const run = (replies) => {
+      const home = mkdtempSync(join(tmpdir(), 'malibu-setup-'));
+      t.after(() => rmSync(home, { recursive: true, force: true }));
+      const bin = join(home, 'bin');
+      mkdirSync(bin);
+      writeFileSync(join(bin, 'curl'), STUB_CURL, { mode: 0o755 });
+      writeFileSync(join(bin, 'sleep'), '#!/bin/sh\n', { mode: 0o755 });
+      writeFileSync(join(home, 'replies'), `${replies.join('\n')}\n`);
+      const env = { HOME: home, STUB_DIR: home, PATH: `${bin}:/usr/bin:/bin` };
+      const dir = join(home, '.config', 'malibu');
+      const exec = (step) => {
+        const r = spawnSync(shell, ['-c', promptCommand(md, step)], { env, encoding: 'utf8' });
+        return { code: r.status, out: r.stdout + r.stderr };
+      };
+      return { exec, dir };
+    };
+    const ok = '200 {"access_token":"mp_testkey","api_key":"mp_testkey","key_id":"k"}';
+
+    const good = run(['400 {"error":"authorization_pending","interval":5}', 'down', '400 {"error":"slow_down","interval":10}', ok]);
+    const start = good.exec(1);
+    assert.match(start.out, /HTTP 200\nLink: https:\/\/malibu\.tech\/console\/connect\?code=BCDF-GHJK\nCode: BCDF-GHJK\n$/);
+    assert.doesNotMatch(start.out, /mdc_/);
+    const poll = good.exec(2);
+    assert.match(poll.out, /approved, key saved\n$/);
+    assert.doesNotMatch(poll.out, /mp_|mdc_/);
+    assert.equal(readFileSync(join(good.dir, 'api_key'), 'utf8').trim(), 'mp_testkey');
+    assert.equal(statSync(join(good.dir, 'api_key')).mode & 0o777, 0o600);
+    assert.deepEqual(readdirSync(good.dir), ['api_key']);
+    assert.equal(good.exec(1).code, 3, 'never overwrites a saved key');
+    assert.equal(good.exec(2).code, 3);
+
+    const waiting = run([]);
+    waiting.exec(1);
+    assert.match(waiting.exec(2).out, /still waiting/);
+    assert.deepEqual(readdirSync(waiting.dir), ['device.json'], 'step 2 can be run again');
+
+    // A killed run can leave files behind: stale codes are dropped, a possible key is kept.
+    const stale = run([ok]);
+    mkdirSync(stale.dir, { recursive: true });
+    writeFileSync(join(stale.dir, 'device.json'), '{"device_code":"mdc_OLD"}');
+    writeFileSync(join(stale.dir, 'start.json'), '{"device_code":"mdc_OLD"}');
+    writeFileSync(join(stale.dir, 'reply.json'), '{"error":"authorization_pending"}');
+    assert.match(stale.exec(1).out, /HTTP 200/);
+    assert.match(stale.exec(2).out, /approved, key saved/);
+
+    const offline = run(Array(15).fill('down'));
+    offline.exec(1);
+    assert.match(offline.exec(2).out, /still waiting \(last HTTP 000\)/);
+
+    const denied = run(['400 {"error":"access_denied"}']);
+    denied.exec(1);
+    assert.match(denied.exec(2).out, /^access_denied\n$/);
+    assert.deepEqual(readdirSync(denied.dir), []);
+
+    const odd = run(['200 {"unexpected":true}']);
+    odd.exec(1);
+    assert.equal(odd.exec(2).code, 4);
+    assert.deepEqual(readdirSync(odd.dir), ['reply.json'], 'the one-time reply is kept');
+    assert.match(odd.exec(1).out, /^unfinished reply\n$/);
+    assert.deepEqual(readdirSync(odd.dir), ['reply.json']);
+  });
+}

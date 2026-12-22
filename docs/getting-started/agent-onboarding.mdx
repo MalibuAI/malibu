@@ -18,14 +18,16 @@ Paste this:
 Read https://get.malibu.tech/skill.md and connect my project to Malibu's API at https://api.malibu.tech/v1.
 ```
 
-## Sign up without a browser
+## Let your agent sign in
 
-[`https://malibu.tech/SETUP.md`](https://malibu.tech/SETUP.md) has one prompt for Claude Code, Cursor, Codex, Pi, OpenCode, or Hermes. The agent asks for your email, calls `POST https://api.malibu.tech/v1/signup/instant`, stores the returned key in `~/.config/malibu/api_key` without printing it, and writes its own provider config. It needs a macOS or Linux shell (WSL on Windows).
+[`https://malibu.tech/SETUP.md`](https://malibu.tech/SETUP.md) has one prompt for Claude Code, Cursor, Codex, Pi, OpenCode, or Hermes. The agent shows you a link and a code. You sign in and approve it in your browser, and the agent stores its new key in `~/.config/malibu/api_key` without printing it and writes its own provider config. It needs a macOS or Linux shell (WSL on Windows).
 
-* The key comes with 1,000,000 free tokens per day on the Apple Silicon pool models. No card.
-* The key is the account's only credential: there is no password or email sign-in, and a lost key cannot be recovered. Open [malibu.tech/console/keys/](https://malibu.tech/console/keys/) and choose **Paste an API key** to manage it or add balance.
-* An email that already has an account, including one created with GitHub, gets HTTP 409 `email_sign_in_required` and no key.
-* New keys run at 2 concurrent requests and 2 new requests per second until the account has a balance.
+* Google and GitHub accounts get 1,000,000 free tokens per day on the Apple Silicon pool models. Wallets that are active on-chain, or have a $1+ deposit, get the same. No card.
+* Codes expire after 10 minutes. Approve only a code you just asked for.
+* The key belongs to your account. Revoke it or add balance at [malibu.tech/console/keys/](https://malibu.tech/console/keys/).
+* On the free allowance, an account runs up to 2 requests at a time.
+
+Building your own app? Use the same flow: [App integrations](/guides/app-integrations).
 
 ## Switch from another gateway
 
@@ -42,7 +44,7 @@ The [API keys page](https://malibu.tech/console/keys/) shows the change for each
 
 For API buyers and agent builders, the skill configures your client directly against `https://api.malibu.tech/v1`:
 
-* **Auth:** Use an API key from [malibu.tech/console/keys/](https://malibu.tech/console/keys/) (GitHub sign-in or active/funded Phantom/EVM wallet for 1M free tokens/day) or mint a headless prepaid key via x402 (`POST /v1/balance/account`).
+* **Auth:** Use an API key from [malibu.tech/console/keys/](https://malibu.tech/console/keys/) (Google or GitHub sign-in, or active/funded Phantom/EVM wallet for 1M free tokens/day) or mint a headless prepaid key via x402 (`POST /v1/balance/account`).
 * **OpenAI SDK:** Point `base_url` at `https://api.malibu.tech/v1` for `/v1/chat/completions` and `/v1/responses`.
 * **Anthropic SDK:** Point `base_url` at `https://api.malibu.tech` for `/v1/messages` (supports live Claude models as well as uncensored and open-weight models).
 * **Model discovery:** Query `GET /v1/models` (authenticated) for live callable models, or `GET /v1/stats/router.json` (public) for router stats across Confidential TEE, frontier, and Apple Silicon pools.

@@ -808,7 +808,7 @@
           msg: 'Your API key was rejected (HTTP 401). Paste or mint a working key.',
         };
       }
-      return { kind: 'quota', signedIn: false, code, msg: 'Quota used. Sign in with GitHub, an active wallet, or an instant email API key to unlock the 1M/day free quota.' };
+      return { kind: 'quota', signedIn: false, code, msg: 'Quota used. Sign in with Google, GitHub, or an active wallet to unlock the 1M/day free quota.' };
     }
     if (status === 429) {
       const isSignedIn = authMode() === 'key' || Boolean(readWalletAuthSession());
@@ -822,7 +822,7 @@
               : 'Rate or capacity limit reached. Wait a moment to retry, or open Billing to inspect your balance and capacity.');
         return { kind: 'quota', signedIn: true, code, msg };
       }
-      return { kind: 'quota', signedIn: false, code, msg: 'Quota used. Sign in with GitHub, an active wallet, or an instant email API key to unlock the 1M/day free quota.' };
+      return { kind: 'quota', signedIn: false, code, msg: 'Quota used. Sign in with Google, GitHub, or an active wallet to unlock the 1M/day free quota.' };
     }
     if (code === 'unsupported_media' || code === 'unsupported_content_shape') {
       return {

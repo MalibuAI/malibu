@@ -67,7 +67,7 @@ test('public/openapi.json is valid OpenAPI 3.1.0, linked in llms.txt, and blog-d
   const openapi = JSON.parse(readFileSync(join(ROOT, 'public', 'openapi.json'), 'utf8'));
   assert.equal(openapi.openapi, '3.1.0');
   assert.equal(openapi.servers[0].url, 'https://api.malibu.tech');
-  for (const p of ['/v1/models', '/v1/chat/completions', '/v1/messages', '/v1/signup/instant', '/v1/rate-card', '/v1/stats/models', '/v1/stats/routability']) {
+  for (const p of ['/v1/models', '/v1/chat/completions', '/v1/messages', '/v1/auth/device/start', '/v1/auth/device/poll', '/v1/rate-card', '/v1/stats/models', '/v1/stats/routability']) {
     assert.ok(openapi.paths[p], `Missing OpenAPI path ${p}`);
   }
 

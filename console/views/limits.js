@@ -27,7 +27,7 @@ export function mount(root, { navigate, esc, openSignIn, openAccount, onAuthChan
       el.innerHTML = `
         <div class="grid">
           <div class="card"><div class="lbl">Anonymous guest</div><div class="val">Demo rate</div><div class="hint">Short session limit per IP</div></div>
-          <div class="card"><div class="lbl">Eligible free tier</div><div class="val">1M/day</div><div class="hint">GitHub, instant email keys, active wallets, or $1+ deposit on GLM 5.3 Flash Uncensored</div></div>
+          <div class="card"><div class="lbl">Eligible free tier</div><div class="val">1M/day</div><div class="hint">Google, GitHub, active wallets, or $1+ deposit on GLM 5.3 Flash Uncensored</div></div>
           <div class="card"><div class="lbl">Paid balance</div><div class="val">Pay-As-You-Go</div><div class="hint">No daily cap while funded by Card, Base USDC, or Tron USDT</div></div>
         </div>
         <div class="panel">

@@ -21,7 +21,7 @@
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "description": "Malibu API key (`mp_...`) minted at https://malibu.tech/console/keys/ or via POST /v1/signup/instant."
+        "description": "Malibu API key (`mp_...`) minted at https://malibu.tech/console/keys/ or through agent sign-in (POST /v1/auth/device/start)."
       },
       "xApiKey": {
         "type": "apiKey",
@@ -96,26 +96,135 @@
         }
       }
     },
-    "/v1/signup/instant": {
+    "/v1/auth/device/start": {
       "post": {
-        "summary": "Create instant key with free daily pool allowance",
-        "description": "Unauthenticated programmatic account and API key onboarding without a credit card.",
+        "summary": "Start agent or CLI sign-in",
+        "description": "Unauthenticated. Returns a link and a short code the user approves in the browser (RFC 8628 device flow). No credit card.",
         "security": [],
         "requestBody": {
-          "required": false,
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
+                "required": [
+                  "client_name"
+                ],
                 "properties": {
-                  "referral_code": { "type": "string" }
+                  "client_name": {
+                    "type": "string",
+                    "description": "1 to 64 characters: a-z, 0-9, '.', '_' or '-'. Shown on the approval page."
+                  }
                 }
               }
             }
           }
         },
         "responses": {
-          "200": { "description": "Returns newly issued `mp_...` key credentials and starter quota summary." }
+          "200": {
+            "description": "Sign-in started. Keep `device_code` private; show the user the link and `user_code`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "device_code": {
+                      "type": "string"
+                    },
+                    "user_code": {
+                      "type": "string"
+                    },
+                    "verification_uri": {
+                      "type": "string"
+                    },
+                    "verification_uri_complete": {
+                      "type": "string"
+                    },
+                    "expires_in": {
+                      "type": "integer",
+                      "description": "Seconds until the code expires."
+                    },
+                    "interval": {
+                      "type": "integer",
+                      "description": "Minimum seconds between polls."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many sign-in requests. Retry after `Retry-After` seconds."
+          }
+        }
+      }
+    },
+    "/v1/auth/device/poll": {
+      "post": {
+        "summary": "Collect the API key after approval",
+        "description": "Unauthenticated. Poll every `interval` seconds. Returns a new API key exactly once after the user approves.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "device_code"
+                ],
+                "properties": {
+                  "device_code": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Approved. The `mp_...` key is returned once.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "api_key": {
+                      "type": "string"
+                    },
+                    "key_id": {
+                      "type": "string"
+                    },
+                    "key_prefix": {
+                      "type": "string"
+                    },
+                    "client_name": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not ready or finished: `authorization_pending`, `slow_down`, `access_denied`, `expired_token` or `invalid_grant`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "interval": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
