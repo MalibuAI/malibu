@@ -5,6 +5,7 @@
  *
  * Text lives in src/zh/text.json. A new or reworded English block shows in
  * English until it gets an entry, and this script lists it.
+ * It edits the built English pages too, so each run needs a fresh `vite build`.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -39,7 +40,7 @@ export function buildZhPage(html, page, dict = ZH_TEXT, onMissing = null) {
   const doc = parseDocument(html, { decodeEntities: false });
   const find = (test) => DomUtils.findAll(test, doc.children);
   const decode = (value) => value.replace(/&amp;/g, '&');
-  const encode = (value) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  const encode = (value) => value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
   find((el) => el.name === 'html')[0].attribs.lang = 'zh-CN';
   for (const el of find((node) => node.name === 'meta')) {

@@ -68,3 +68,12 @@ test('links to translated pages stay in Chinese; other links are unchanged', () 
   assert.equal(zhHref('https://malibu.tech/plans/'), null);
   assert.equal(textKey('$29 for 24h').key, '${0} for {1}h');
 });
+
+test('escaped text and attributes stay escaped after translation', () => {
+  const page = '<html><head><title>x</title></head><body><p title="Input &lt;b&gt; &quot;q&quot; &amp;amp;">Output &lt;i&gt; &amp;lt;</p></body></html>';
+  const dict = { 'Input <b> "q" &amp;': '输入 <b> "q" &amp;', 'Output <i> &lt;': '输出 <i> &lt;' };
+  assert.match(
+    buildZhPage(page, '/', dict),
+    /<p title="输入 &lt;b&gt; &quot;q&quot; &amp;amp;">输出 &lt;i&gt; &amp;lt;<\/p>/,
+  );
+});
