@@ -70,10 +70,14 @@ test('links to translated pages stay in Chinese; other links are unchanged', () 
 });
 
 test('escaped text and attributes stay escaped after translation', () => {
-  const page = '<html><head><title>x</title></head><body><p title="Input &lt;b&gt; &quot;q&quot; &amp;amp;">Output &lt;i&gt; &amp;lt;</p></body></html>';
+  const page = '<html><head><title>x</title></head><body><p title="Input &lt;b&gt; &quot;q&quot; &amp;amp;">Output &lt;i&gt; &amp;lt;</p><div class="site-footer-bottom"></div></body></html>';
   const dict = { 'Input <b> "q" &amp;': '输入 <b> "q" &amp;', 'Output <i> &lt;': '输出 <i> &lt;' };
   assert.match(
     buildZhPage(page, '/', dict),
     /<p title="输入 &lt;b&gt; &quot;q&quot; &amp;amp;">输出 &lt;i&gt; &amp;lt;<\/p>/,
   );
+});
+
+test('the build stops if a page has no place for the English-terms notice', () => {
+  assert.throws(() => buildZhPage('<html><head></head><body></body></html>', '/'), /English terms apply/);
 });

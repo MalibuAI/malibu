@@ -68,10 +68,9 @@ export function buildZhPage(html, page, dict = ZH_TEXT, onMissing = null) {
 
   const footer = find((el) => el.attribs?.class?.split(' ').includes('site-footer-bottom'))[0];
   let out = DomUtils.getOuterHTML(doc, { decodeEntities: false, encodeEntities: false });
-  if (footer) {
-    const open = DomUtils.getOuterHTML(footer, { decodeEntities: false, encodeEntities: false });
-    out = out.replace(open, () => `<p class="pricing-footnote" data-zh-notice>${NOTICE.replace('PAGE', page)}</p>\n${open}`);
-  }
+  const open = footer && DomUtils.getOuterHTML(footer, { decodeEntities: false, encodeEntities: false });
+  if (!open || !out.includes(open)) throw new Error(`${page}: no footer to hold the notice that English terms apply`);
+  out = out.replace(open, () => `<p class="pricing-footnote" data-zh-notice>${NOTICE.replace('PAGE', page)}</p>\n${open}`);
   return out;
 }
 
