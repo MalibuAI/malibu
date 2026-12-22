@@ -494,11 +494,14 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   const legacyInOffPct = Math.round(((flashBench.in - flashPlan.t2.in) / flashBench.in) * 100);
   assert.ok(modelsHtml.includes(`Up to ${flashCmp.discountPct}% off`));
   assert.ok(modelsHtml.includes(`Save up to ${flashCmp.discountPct}% compared to official API rates.`));
-  assert.ok(indexHtml.includes(`Up to ${flashCmp.discountPct}% cheaper tokens.`));
+  // The homepage headline compares V4.1 Flash input with DeepSeek's peak input price.
+  const peakInOffPct = Math.round((1 - flashPlan.payg.in / flashBench.peak.in) * 100);
+  const heroTitle = `<h1 class="hero-title">One API. Up to ${peakInOffPct}% cheaper tokens.</h1>`;
+  assert.ok(indexHtml.includes(heroTitle));
   assert.ok(indexHtml.includes(`up to ${flashCmp.discountPct}% below the official off-peak API price`));
   assert.equal(modelsHtml.includes(`${legacyInOffPct}%`), false);
   assert.equal(indexHtml.includes(`${legacyInOffPct}%`), false);
-  // Every hardcoded "up to N%" headline (static pages, runtime repaints and
+  // Every other hardcoded "up to N%" claim (static pages, runtime repaints and
   // Console) must equal the computed DeepSeek V4.1 Flash discount.
   const headlineFiles = [
     'index.html',
@@ -512,14 +515,14 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   let headlineCount = 0;
   const maxMemberPct = Math.max(...MEMBER_TIERS.map((t) => t.discountPct));
   for (const rel of headlineFiles) {
-    for (const m of read(rel).matchAll(/\bup to (\d+)% (?:off|cheaper|below|compared)/gi)) {
+    for (const m of read(rel).replace(heroTitle, '').matchAll(/\bup to (\d+)% (?:off|cheaper|below|compared)/gi)) {
       // "up to 12% off" is the Malibu Plans member discount, a separate claim.
       if (Number(m[1]) === maxMemberPct) continue;
       headlineCount += 1;
       assert.equal(Number(m[1]), flashCmp.discountPct, `${rel}: "${m[0]}" must use the computed ${flashCmp.discountPct}%`);
     }
   }
-  assert.ok(headlineCount >= 10, `expected the headline figure in every surface, found ${headlineCount}`);
+  assert.ok(headlineCount >= 9, `expected the headline figure in every surface, found ${headlineCount}`);
 
   // Verify SEO model page rendering guards against NaN and keeps -tee SKUs isolated.
   const shell = read('models/detail/index.html');
@@ -670,7 +673,9 @@ test('DeepSeek comparison names off-peak and peak prices and shows cached input'
   }
   assert.equal(deepseekComparisonHtml({ id: 'deepseek-v4.1-flash', price: { ...price, cached: null } }), '', 'needs every live price');
   for (const page of ['index.html', 'models/index.html', 'network/index.html', 'console/index.html', 'console/views/dashboard.js', 'src/main.js', 'src/network.js']) {
-    assert.doesNotMatch(read(page), /86% (off|below|cheaper|compared|against)/, page);
+    // The homepage headline is the one claim measured against the peak price.
+    const copy = read(page).replace(/<h1 class="hero-title">.*?<\/h1>/, '');
+    assert.doesNotMatch(copy, /86% (off|below|cheaper|compared|against)/, page);
   }
   for (const page of ['index.html', 'models/index.html']) assert.match(read(page), /DeepSeek savings compare against its off-peak, uncached API price\./, page);
 });
