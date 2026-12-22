@@ -533,7 +533,7 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
   let badgeText = 'Active';
   let badgeClass = 'pro';
   if (sub.pastDue) { badgeText = 'Payment failed'; badgeClass = ''; }
-  else if (sub.unpaid) { badgeText = 'Payment pending'; badgeClass = ''; }
+  else if (sub.unpaid) { badgeText = sub.status === 'paused' ? 'Paused' : 'Payment pending'; badgeClass = ''; }
   else if (sub.cancelAtPeriodEnd) { badgeText = 'Cancels at period end'; badgeClass = ''; }
   else if (sub.trialActive) { badgeText = 'Trial'; }
 
@@ -577,6 +577,8 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
   let notice = '';
   if (sub.unpaid && sub.status === 'incomplete') {
     notice = 'Your first payment is not complete, so the plan has not started.';
+  } else if (sub.unpaid && sub.status === 'paused') {
+    notice = `${over} and no payment was made, so the plan is paused. Check your card in the billing portal.`;
   } else if (sub.unpaid && sub.cancelAtPeriodEnd) {
     notice = `${over} and the ${bill} ${sub.pastDue ? 'failed' : 'has not cleared'}. The plan is paused and renewal is off.`;
   } else if (sub.unpaid && sub.pastDue) {

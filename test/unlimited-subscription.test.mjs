@@ -391,6 +391,15 @@ test('an ended trial with an unpaid renewal never shows a future trial end', () 
   }
   const paused = card({ subscription_status: 'paused' });
   assert.match(paused, /<dt>Trial<\/dt><dd>Ended<\/dd>/);
+  assert.match(paused, />Paused<\/span>/);
+  assert.match(paused, /no payment was made, so the plan is paused/);
+  assert.doesNotMatch(paused, /Payment pending|restarts|about a day/);
+  // Ended subscriptions never reach this card: the page shows the offer instead.
+  for (const status of ['canceled', 'incomplete_expired']) {
+    const ended = parseUnlimitedSubscription({ unlimited: { active: false, subscription_mode: 'trial', subscription_status: status } });
+    assert.equal(ended.hasSubscription, false);
+    assert.equal(ended.unpaid, false);
+  }
   const incomplete = card({ subscription_status: 'incomplete' });
   assert.match(incomplete, /has not started/);
   for (const html of [paused, incomplete]) assert.doesNotMatch(html, /Renews|Jan 21, 2027/);
