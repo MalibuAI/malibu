@@ -252,7 +252,7 @@
           <li>For models that are not served inside this enclave, tee-router forwards the decrypted request over TLS to the model&rsquo;s inference endpoint, which runs outside this enclave. That endpoint is set per deployment and is not measured.</li>
           <li>The gateway stores billing and API-key metadata, not prompts, in <code>gateway.db</code> on the VM&rsquo;s KMS-encrypted disk.</li>
           <li>TCB level and PCK revocation are not checked against Intel PCS.</li>
-          <li>Landlock, <code>prctl</code> hardening and macOS Seatbelt protect Malibu provider nodes (Linux and Apple Silicon). They are not part of this enclave.</li>
+          <li>Linux provider nodes can turn on Landlock and <code>prctl</code> hardening. It is not part of this enclave. Macs in the community pool do not run in an OS sandbox.</li>
         </ul>
       </div>
     </div>

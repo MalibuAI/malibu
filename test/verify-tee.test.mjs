@@ -777,8 +777,10 @@ test('/verify/ copy: no em dashes, no tier jargon, honest trust boundary, plain 
   assert.match(css, /\.verify-grid-2 \{ display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
   // The TD policy sentence appears once at most in the page.
   assert.ok((html.match(/no reserved TD-under-debug attribute bits/g) || []).length <= 1);
-  // Trust boundary: no Landlock/Seatbelt/prctl claimed inside the enclave; disclose what leaves it.
-  assert.match(html, /Landlock, <code>prctl<\/code> hardening and macOS Seatbelt protect Malibu provider nodes[^<]*They are not part of this enclave/);
+  // Trust boundary: no Landlock/prctl claimed inside the enclave; disclose what leaves it.
+  assert.match(html, /Linux provider nodes can turn on Landlock and <code>prctl<\/code> hardening\. It is not part of this enclave/);
+  // The macOS Seatbelt profile exists in malibu-apple but no launcher uses it.
+  assert.doesNotMatch(html, /Seatbelt/);
   assert.match(html, /forwards the decrypted request over TLS to the model&rsquo;s inference endpoint, which runs outside this enclave/);
   assert.match(html, /<code>gateway\.db<\/code>/);
   // Each RTMR input has its own label.
