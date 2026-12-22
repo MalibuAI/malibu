@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { compareModelsByDemand } from '../src/models-data.mjs';
+import { buildLiveModelsList, compareModelsByDemand } from '../console/catalog-helpers.mjs';
+import { buildPricingCatalog, canonicalCatalogId } from '../src/models-data.mjs';
 
 const ROOT = new URL('../', import.meta.url).pathname;
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
@@ -120,4 +121,42 @@ test('every model logo SVG referenced by modelFamilyLogo exists in public/', () 
     const filePath = join(ROOT, 'public', src);
     assert.ok(existsSync(filePath), `missing logo asset: public${src}`);
   }
+});
+
+test('buildLiveModelsList preserves demandRank from buildPricingCatalog and orders by demand_rank', () => {
+  const routerStats = {
+    models: [
+      { id: 'deepseek-v4.1-flash-1214-uncensored-tee', name: 'DeepSeek V4.1 Flash 1214 Uncensored TEE', modality: 'text', uncensored: true, tee: true, demand_rank: 3, tokens_24h: 10 },
+      { id: 'deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash 1214', modality: 'text', uncensored: false, tee: false, demand_rank: 1, tokens_24h: 5 },
+      { id: 'z-ai/glm-5.3', name: 'GLM 5.3', modality: 'text', uncensored: false, tee: false, demand_rank: 2, tokens_24h: 999999 },
+    ],
+  };
+  const rateCard = {
+    usd_per_million_credits: 1,
+    rows: {
+      'deepseek/deepseek-v4.1-flash-1214': { prompt_rate_per_mtok: 99000, completion_rate_per_mtok: 395000 },
+      'z-ai/glm-5.3': { prompt_rate_per_mtok: 550000, completion_rate_per_mtok: 2150000 },
+      'deepseek/deepseek-v4.1-flash-1214-uncensored-tee': { prompt_rate_per_mtok: 580000, completion_rate_per_mtok: 1790000 },
+    },
+  };
+  const priced = buildPricingCatalog({ routability: { models: [] }, routerStats, rateCard });
+  const live = buildLiveModelsList({
+    modelsResp: {
+      data: [
+        { id: 'deepseek-v4.1-flash-1214-uncensored-tee', available: true },
+        { id: 'glm-5.3', available: true },
+        { id: 'deepseek-v4.1-flash-1214', available: true },
+      ],
+    },
+    enrichedPricedItems: priced,
+    canonicalize: canonicalCatalogId,
+  });
+  assert.deepEqual(
+    live.map((m) => [m.id, m.demandRank]),
+    [
+      ['deepseek-v4.1-flash-1214', 1],
+      ['glm-5.3', 2],
+      ['deepseek-v4.1-flash-1214-uncensored-tee', 3],
+    ],
+  );
 });

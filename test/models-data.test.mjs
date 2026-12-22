@@ -709,6 +709,10 @@ test('buildDemandRankMap canonicalizes aliases, compareModelsByDemand avoids tok
   assert.match(tableHtml, /data-default-order="1"/);
   const cardsHtml = renderModelCards({ models: [] }, RATE_CARD, routerStats);
   assert.match(cardsHtml, /data-default-order="0"/);
+  for (const attr of ['data-default-order=', 'data-kind=', 'data-live=', 'data-tee=', 'data-vol=', 'data-ram=', 'data-model-name=']) {
+    assert.ok(tableHtml.includes(attr), `renderPricingTable missing ${attr}`);
+    assert.ok(cardsHtml.includes(attr), `renderModelCards missing ${attr}`);
+  }
 
   // TEE isolation: -tee and non-TEE SKUs must never share or overwrite each other's demandRank.
   const teeIsolationStats = {

@@ -326,13 +326,11 @@ function reorderCalculatorSelect(models, routerStats = null) {
 }
 
 async function hydrateLiveMemberTiers(calc) {
+  const routerPromise = fetch('/v1/stats/router.json', { headers: { Accept: 'application/json' } })
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
   try {
-    const [catalogRes, routerStats] = await Promise.all([
-      fetch('/api/mp/v1/plans/catalog', { headers: { Accept: 'application/json' } }),
-      fetch('/v1/stats/router.json', { headers: { Accept: 'application/json' } })
-        .then((r) => (r.ok ? r.json() : null))
-        .catch(() => null),
-    ]);
+    const catalogRes = await fetch('/api/mp/v1/plans/catalog', { headers: { Accept: 'application/json' } });
     if (!catalogRes.ok) return;
     const data = await catalogRes.json();
     const live = normalizeMemberTiersCatalog(data);
@@ -350,9 +348,14 @@ async function hydrateLiveMemberTiers(calc) {
       if (minEl) minEl.textContent = `$${t.priceUsd}`;
     }
 
-    hydrateRateTable(live, routerStats);
-    reorderCalculatorSelect(live.models, routerStats);
+    hydrateRateTable(live, null);
     calc?.updateTiers(live.tiers);
+
+    routerPromise.then((routerStats) => {
+      if (!routerStats) return;
+      hydrateRateTable(live, routerStats);
+      reorderCalculatorSelect(live.models, routerStats);
+    });
   } catch {
     // Keep SSR Member Tiers view if the live catalog cannot be fetched.
   }
