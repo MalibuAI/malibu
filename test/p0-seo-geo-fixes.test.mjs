@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { rewriteDocsLocalOrigin } from '../scripts/build-docs.mjs';
-import { buildModelFaqs, renderLlmsFullTxt } from '../scripts/build-seo-models.mjs';
+import { buildModelFaqs, renderLlmsFullTxt, renderModelMarkdown } from '../scripts/build-seo-models.mjs';
 import { buildSitemapSets, renderUrlset, writeSitemaps } from '../scripts/build-sitemaps.mjs';
 import { compileSeoPages } from '../scripts/build-seo.mjs';
 import {
@@ -102,6 +102,12 @@ test('model FAQs omit Stripe card top-up and llms-full.txt states indexed and ac
   assert.ok(!llms.includes('offline-model.md'));
   assert.doesNotMatch(llms, /lifetime commission/i);
   assert.doesNotMatch(llms, /earn 90%/i);
+
+  const md = renderModelMarkdown(sampleModels[0], '2026-12-13T00:00:00.000Z');
+  assert.ok(md.includes('# DeepSeek V4.1 Flash 1214 Uncensored TEE'));
+  assert.ok(md.includes('deepseek-v4.1-flash-1214-uncensored-tee'));
+  const generatorSrc = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'build-seo-models.mjs'), 'utf8');
+  assert.match(generatorSrc, /if \(!item\.noindex\)\s*\{\s*writeFileSync\(join\(distDir, 'models', `\$\{item\.slug\}\.md`\), renderModelMarkdown/);
 });
 
 test('buildSitemapSets emits real per-page <lastmod> where available and IndexNow helper aligns with key file', () => {
