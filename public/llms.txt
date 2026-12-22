@@ -101,6 +101,7 @@
 - [Character.ai API Alternative](https://malibu.tech/vs/character-ai-api/): Official OpenAI and Anthropic API for character apps, SillyTavern, and Janitor AI with 1M free daily tokens and no platform filter walls.
 - [Malibu vs. Direct Cloud APIs](https://malibu.tech/vs/cloud-apis/): Claude and GPT savings, uncensored models, unified OpenAI and Anthropic endpoints, and zero card or KYC barriers.
 - [Malibu vs. OpenScale](https://malibu.tech/vs/openscale/): One key for Unlimited ($29/mo, 2 streams) plus 50+ models including Claude, GPT, Gemini, and Intel TDX TEE routes vs 19 open-weight IDs, separate plan/PAYG keys, and default 30-day body retention.
+- [Malibu vs. Baudwell](https://malibu.tech/vs/baudwell/): Malibu Unlimited Plan ($29/mo, 2 concurrent streams of DeepSeek V4.1 Flash 1214, plus 50+ PAYG models on one key) vs Baudwell Standard ($25/mo per stream on 1017).
 
 ## Feeds
 

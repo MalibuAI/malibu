@@ -42,6 +42,7 @@ const COMPETITORS = [
   { slug: 'near-ai', name: 'NEAR AI Cloud' },
   { slug: 'character-ai-api', name: 'Character.ai' },
   { slug: 'openscale', name: 'OpenScale', verifiedDate: 'Verified December 22, 2026' },
+  { slug: 'baudwell', name: 'Baudwell', verifiedDate: 'Verified December 22, 2026' },
 ];
 
 function fmtUsdVariants(raw) {
@@ -169,6 +170,14 @@ test('quoted Malibu rates and plan tiers on new /vs/ pages match derived catalog
   assert.ok(hasRatePair(openscaleHtml, glmLarge), 'openscale missing glm-5.3-uncensored rate');
   assert.ok(hasRatePair(openscaleHtml, byId.get('kimi-k3.1-pro-uncensored')), 'openscale missing kimi-k3.1-pro-uncensored rate');
   assert.ok(hasRatePair(openscaleHtml, byId.get('qwen-4-35b-uncensored')), 'openscale missing qwen-4-35b-uncensored rate');
+
+  const baudwellHtml = readFileSync(join(ROOT, 'vs', 'baudwell', 'index.html'), 'utf8');
+  assert.ok(baudwellHtml.includes('$29'), 'baudwell missing $29 Unlimited price');
+  assert.ok(baudwellHtml.includes('$25'), 'baudwell missing $25 Baudwell price');
+  assert.ok(baudwellHtml.includes('2 concurrent'), 'baudwell missing 2 concurrent streams');
+  assert.ok(baudwellHtml.includes('deepseek-v4.1-flash-1214'), 'baudwell missing 1214 model ID');
+  assert.ok(baudwellHtml.includes('197.1'), 'baudwell missing Malibu speed metric');
+  assert.ok(baudwellHtml.includes('93.4'), 'baudwell missing Baudwell speed metric');
 });
 
 test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and all /vs/ pages stay in sync with rate-card v312 and Member Tiers', () => {

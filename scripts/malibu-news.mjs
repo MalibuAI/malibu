@@ -55,6 +55,7 @@ export const PUBLIC_HTML_PAGES = Object.freeze([
   'vs/featherless/index.html',
   'vs/nanogpt/index.html',
   'vs/openscale/index.html',
+  'vs/baudwell/index.html',
   'uncensored/shell/index.html',
   'privacy/index.html',
   'terms/index.html',
