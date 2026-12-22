@@ -4,14 +4,15 @@ import { readFileSync } from 'node:fs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
-test('only the Console models table reads the member display rate card', () => {
+test('Console price displays read the member display rate card, spend estimates do not', () => {
   const api = read('console/api.js');
   assert.match(api, /export async function getDisplayRateCard\(\)[\s\S]*?loadDisplayRateCard\(/);
   assert.match(api, /export async function getRateCard\(\)[\s\S]*?loadRateCard\(/);
-  // The chat picker label has no note nearby: it stays pay-as-you-go with no
-  // "*", like the homepage playground label. Spend estimates stay on it too.
+  // The chat picker shows the member price with the "*" (hover text explains
+  // it) and falls back to pay-as-you-go. Spend estimates stay pay-as-you-go.
   const index = read('console/index.html');
-  assert.doesNotMatch(index, /getDisplayRateCard/);
+  assert.match(index, /listPrice\(displayRateCard, modelEl\.value\)/);
+  assert.match(index, /per M\$\{memberPriceMarkHtml\(price\)\}/);
   assert.match(index, /formatModelPrice\(modelEl\.value, rateCard\)/);
   assert.match(index, /estimateLocalSpendUsd\(30, rateCard\)/);
   assert.doesNotMatch(api, /member_discount_bps/);

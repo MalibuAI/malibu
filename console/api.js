@@ -810,11 +810,10 @@ export async function getRateCard() {
   });
 }
 
-// getDisplayRateCard is the rate card for the models table only: member
-// models at the top member tier price, like the public /models/ page
-// (src/member-display-prices.mjs), with the "*" note under the table. Labels
-// with no note nearby (the chat model picker), spend estimates and limits
-// keep getRateCard (pay-as-you-go), like the homepage playground label.
+// getDisplayRateCard is the rate card for shown prices only (the models table
+// and the chat model picker): member models at the top member tier price, like
+// the public /models/ page (src/member-display-prices.mjs). Spend estimates
+// and limits keep getRateCard (pay-as-you-go).
 export async function getDisplayRateCard() {
   return sharedFetch('display-rate-card', async () => {
     return loadDisplayRateCard(async (url) => {

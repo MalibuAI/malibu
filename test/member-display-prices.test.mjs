@@ -436,3 +436,52 @@ test('model page notes and the mark say who gets the member price', () => {
   const payg = paygPrice(price);
   for (const k of ['memberMinDepositUsd', 'memberWindowDays']) assert.equal(k in payg, false, k);
 });
+
+test('/uncensored/ tables show member models at the top tier price with the mark and note', async () => {
+  const {
+    hubFlagshipPayg, renderHubModelsTableHtml, renderLiveUncensoredTableHtml, renderLiveUncensoredTableMarkdown,
+  } = await import('../scripts/build-seo.mjs');
+  const MEMBER = 'deepseek/deepseek-v4.1-flash-1214-uncensored';
+  const PLAIN = 'deepseek/deepseek-v4.1-flash-uncensored';
+  const plain = {
+    usd_per_million_credits: 1,
+    rows: {
+      [MEMBER]: { prompt_rate_per_mtok: 140000, completion_rate_per_mtok: 480000 },
+      [PLAIN]: { prompt_rate_per_mtok: 150000, completion_rate_per_mtok: 560000 },
+    },
+  };
+  const catalogFor = (rateCard) => [MEMBER, PLAIN].map((key) => {
+    const id = key.split('/')[1];
+    return { id, name: id, kind: 'uncensored', source: 'router', status: 'live', price: listPrice(rateCard, key) };
+  });
+  const live = catalogFor(applyTopTierDisplayPrices(plain, { member_tiers: { window_days: 30, tiers: TIERS, models: [MEMBER] } }));
+  for (const render of [renderHubModelsTableHtml, renderLiveUncensoredTableHtml]) {
+    const html = render(live);
+    assert.match(html, /\$0\.124/);
+    assert.match(html, /\$0\.423/);
+    assert.match(html, /\$0\.15</);
+    assert.equal(html.match(/class="pricing-member-mark"/g).length, 1);
+    assert.match(html, /class="pricing-member-note">\* Max member price: 12% off pay-as-you-go with \$149\+ deposited in the last 30 days\.</);
+    // Member tiers off: pay-as-you-go, no mark, no note.
+    const off = render(catalogFor(plain));
+    assert.match(off, /\$0\.14</);
+    assert.doesNotMatch(off, /pricing-member-/);
+  }
+  // Markdown twins and prices labelled pay-as-you-go keep pay-as-you-go.
+  assert.match(renderLiveUncensoredTableMarkdown(live), /\| \$0\.14 \| \$0\.48 \|/);
+  assert.deepEqual(hubFlagshipPayg(live, 'deepseek-v4.1-flash-1214-uncensored'), { in: 0.14, out: 0.48 });
+});
+
+test('comparison pages fill member model rates from the live card, with the mark and note', () => {
+  const page = `<b><!--live:model-rate:${FLASH}-->$1 / $2<!--/live:model-rate:${FLASH}--></b>`
+    + '<i><!--live:model-rate:no-such-model-->$3 / $4<!--/live:model-rate:no-such-model--></i>'
+    + '<p><!--live:member-price-note--><!--/live:member-price-note--></p>';
+  const data = { rateCard: card(), routability: { models: [] }, overview: {} };
+  const on = transformLiveHtml(page, { ...data, plansCatalog: { member_tiers: { window_days: 30, tiers: TIERS, models: [FLASH] } } });
+  assert.match(on, /\$0\.0872 \/ \$0\.348<span class="pricing-member-mark"/);
+  assert.match(on, /\$3 \/ \$4/);
+  assert.match(on, /\* Max member price: 12% off/);
+  const off = transformLiveHtml(page, { ...data, plansCatalog: {} });
+  assert.match(off, /\$0\.099 \/ \$0\.395</);
+  assert.doesNotMatch(off, /pricing-member-mark|Max member price/);
+});

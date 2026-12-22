@@ -29,6 +29,8 @@ import {
   renderSnippetPanels,
   snippetModelId,
   escapeHtml,
+  listPrice,
+  memberPriceMarkHtml,
   paygPrice,
 } from '../src/models-data.mjs';
 import { telemetryStripRenderer } from '../src/models-stats.mjs';
@@ -144,6 +146,19 @@ export async function loadLiveData({ timeoutMs = 15000, offline = process.env.MA
 function replaceRegion(html, name, content) {
   const re = new RegExp(`(<!--live:${name}-->)[\\s\\S]*?(<!--/live:${name}-->)`, 'g');
   return html.replace(re, (_, open, close) => `${open}${content}${close}`);
+}
+
+// <!--live:model-rate:MODEL_ID-->fallback<!--/live:model-rate:MODEL_ID--> is one
+// model's "in / out" price, with the "*" on a member price. The fallback stays
+// when the model has no rate.
+function replaceModelRates(html, rateCard) {
+  return html.replace(/(<!--live:model-rate:([\w./-]+)-->)([\s\S]*?)(<!--\/live:model-rate:\2-->)/g, (_, open, id, fallback, close) => {
+    const price = listPrice(rateCard, id);
+    const content = price
+      ? `${escapeHtml(price.prompt)} / ${escapeHtml(price.completion)}${memberPriceMarkHtml(price)}`
+      : fallback;
+    return `${open}${content}${close}`;
+  });
 }
 
 // Same compact format as nfmt() in src/network.js.
@@ -278,6 +293,7 @@ export function transformLiveHtml(html, data) {
   out = replaceRegion(out, 'pricing-rows', renderPricingTable(routability, rateCard, routerStats, liveModels, telemetryStripRenderer(null)));
   out = replaceRegion(out, 'model-cards', renderModelCards(routability, rateCard, routerStats, liveModels, telemetryStripRenderer(null)));
   out = replaceRegion(out, 'models-asof', escapeHtml(asOfText(routability, sources.routability)));
+  out = replaceModelRates(out, rateCard);
   // The note explains the "*": only on a page whose price list has one.
   out = replaceRegion(out, 'member-price-note', out.includes('class="pricing-member-mark"') ? escapeHtml(memberDisplayNoteText(rateCard)) : '');
   if (out.includes('<!--live:models-') || out.includes('<!--live:agent-cost-bar-->') || out.includes('<!--live:popular-models-->')) {

@@ -18,11 +18,15 @@ import {
   escapeHtml,
   isConsoleRoutable,
   modelPageHref,
+  memberPriceMarkHtml,
   modelPageSlug,
+  paygPrice,
+  relatedMemberNoteHtml,
 } from '../src/models-data.mjs';
 import { formatContextWindow } from '../console/catalog-helpers.mjs';
 import { FREE_DAILY_TOKENS, MEMBER_COVERED_MODELS, MEMBER_TIERS, WHOLESALE_MODELS, discountedRate } from '../src/plans-data.mjs';
 import { MEMBER_RATE_CARD_SNAPSHOT } from '../src/plans-page.mjs';
+import { applyTopTierDisplayPrices } from '../src/member-display-prices.mjs';
 import { loadLiveData } from './prerender-live.mjs';
 import { DOCS_EXCLUDED_TERM } from './sync-verified-catalog.mjs';
 import { lintSeoDocument, parseSeoMarkdown } from './seo-lint.mjs';
@@ -103,6 +107,7 @@ export function selectUncensoredCatalogRows(catalog) {
 
 /**
  * Renders a GFM Markdown table for <!--live:uncensored-table--> in .md twins.
+ * Machine-readable text keeps pay-as-you-go prices (paygPrice).
  */
 export function renderLiveUncensoredTableMarkdown(catalog) {
   const rows = selectUncensoredCatalogRows(catalog);
@@ -117,13 +122,15 @@ export function renderLiveUncensoredTableMarkdown(catalog) {
     const privacy = m.tee ? 'Intel TDX / TEE' : (m.source === 'apple_silicon' ? 'Apple Silicon MLX' : 'Malibu Router');
     const ctx = m.liveCaps?.contextLength || m.maxContextTokens || 0;
     const url = `${SITE}${m.href}`;
-    return `| ${mdCell(m.name)} | \`${mdCell(m.id)}\` | ${privacy} | ${mdCell(m.price?.prompt)} | ${mdCell(m.price?.completion)} | ${mdCell(ctx ? formatContextWindow(ctx) : '-')} | ${mdCell(url)} |`;
+    const price = paygPrice(m.price);
+    return `| ${mdCell(m.name)} | \`${mdCell(m.id)}\` | ${privacy} | ${mdCell(price?.prompt)} | ${mdCell(price?.completion)} | ${mdCell(ctx ? formatContextWindow(ctx) : '-')} | ${mdCell(url)} |`;
   });
   return [...header, ...body].join('\n');
 }
 
 /**
  * Renders an accessible responsive HTML table for <!--live:uncensored-table-->.
+ * Member models show the top member tier price with a "*" and one note, like /models/.
  */
 export function renderLiveUncensoredTableHtml(catalog) {
   const rows = selectUncensoredCatalogRows(catalog);
@@ -143,7 +150,7 @@ export function renderLiveUncensoredTableHtml(catalog) {
         ? 'Slots busy'
         : (m.status === 'off' ? 'Offline' : 'Listed API'));
     return `<tr>
-      <td><a href="${attrEscape(m.href)}"><strong>${escapeHtml(m.name)}</strong></a></td>
+      <td><a href="${attrEscape(m.href)}"><strong>${escapeHtml(m.name)}</strong></a>${memberPriceMarkHtml(m.price)}</td>
       <td><code>${escapeHtml(m.id)}</code></td>
       <td>${privacy}</td>
       <td>${escapeHtml(m.price?.prompt || '-')}</td>
@@ -170,7 +177,7 @@ export function renderLiveUncensoredTableHtml(catalog) {
       ${bodyRows}
     </tbody>
   </table>
-</div>`;
+</div>${relatedMemberNoteHtml(rows)}`;
 }
 
 const INSTANT_TRY_STARTERS = [
@@ -437,6 +444,7 @@ function expandLiveDirectivesHtml(bodyWithoutTitle, liveBlocks) {
  * Renders a 4-column buyer-focused live table for the /uncensored/ landing hub.
  * Lists only rows with status 'live' at build time (the section copy says only models online then are listed);
  * with no live rows it renders a pointer to /models/ for live status instead.
+ * Member models show the top member tier price with a "*" and one note, like /models/.
  */
 export function renderHubModelsTableHtml(catalog) {
   const allRows = selectUncensoredCatalogRows(catalog);
@@ -459,7 +467,7 @@ export function renderHubModelsTableHtml(catalog) {
     const chatHref = `/console/?model=${encodeURIComponent(m.id)}`;
     return `<tr>
       <td>
-        <a class="uhub-model-link" href="${attrEscape(m.href)}">${escapeHtml(m.name)}</a>
+        <span class="pricing-model-name"><a class="uhub-model-link" href="${attrEscape(m.href)}">${escapeHtml(m.name)}</a>${memberPriceMarkHtml(m.price)}</span>
         <code class="uhub-model-id">${escapeHtml(m.id)}</code>
       </td>
       <td>${tierBadge}</td>
@@ -485,7 +493,7 @@ export function renderHubModelsTableHtml(catalog) {
       ${bodyRows}
     </tbody>
   </table>
-</div>`;
+</div>${relatedMemberNoteHtml(rows)}`;
 }
 
 /** Rate with at least 2 decimals, trailing zero trimmed: 0.080 -> $0.08, 0.095 -> $0.095. */
@@ -518,8 +526,9 @@ function parseCatalogUsd(value) {
 export function hubFlagshipPayg(catalog, id = 'deepseek-v4.1-flash-uncensored') {
   const slug = modelPageSlug(id);
   const entry = (Array.isArray(catalog) ? catalog : []).find((m) => modelPageSlug(m?.id) === slug);
-  const payIn = parseCatalogUsd(entry?.price?.prompt);
-  const payOut = parseCatalogUsd(entry?.price?.completion);
+  const price = paygPrice(entry?.price);
+  const payIn = parseCatalogUsd(price?.prompt);
+  const payOut = parseCatalogUsd(price?.completion);
   if (payIn && payOut) return { in: payIn, out: payOut };
   return requirePlanEntry(WHOLESALE_MODELS, id).payg;
 }
@@ -1133,7 +1142,8 @@ export function compileSeoPages({
 
 async function main() {
   const data = await loadLiveData();
-  const catalog = buildPricingCatalog(data);
+  // Visible tables show member models at the top member tier price, like /models/.
+  const catalog = buildPricingCatalog({ ...data, rateCard: applyTopTierDisplayPrices(data.rateCard, data.plansCatalog) });
   if (catalog.length < 15) {
     throw new Error(`Circuit breaker: only ${catalog.length} models in catalog (minimum 15 required).`);
   }

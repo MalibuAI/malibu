@@ -566,7 +566,7 @@
 
 <script type="module">
   import {
-    getStatus, listModels, getUsage, getBalance, getRateCard, chatStream, loadKey, saveKey, saveDemoToken, authMode,
+    getStatus, listModels, getUsage, getBalance, getRateCard, getDisplayRateCard, chatStream, loadKey, saveKey, saveDemoToken, authMode,
     SESSION_CHANGED_EVENT,
     ensureDemoToken, createThreadId, loadThreads, upsertThread, getThread,
     formatBillMeta, formatTokenCount, formatModelPrice, loadSettings, saveSettings,
@@ -576,7 +576,7 @@
     getMyPlan, createUnlimitedPortalSession,
   } from './api.js';
   import { modelDisplayName } from '../j/network-routability.mjs';
-  import { canonicalCatalogId } from '../src/models-data.mjs';
+  import { canonicalCatalogId, listPrice, memberPriceMarkHtml } from '../src/models-data.mjs';
   import { captureFirstTouchReferral } from '../src/referral-attribution.mjs';
   import { captureAdAttribution } from '../src/ad-attribution.mjs';
   import { trackAuthComplete } from '../src/datalayer.mjs';
@@ -703,6 +703,7 @@
   const crumbTitleEl = document.querySelector('[data-crumb-title]');
 
   let rateCard = null;
+  let displayRateCard = null; // picker label only, never spend
   let lastStatusPayload = null;
   let currentReceipt = '';
   let toolApprovalResolve = null;
@@ -1039,6 +1040,13 @@
 
   function updateModelPrice() {
     if (!rateCard || !modelEl.value) { modelPriceEl.textContent = ''; return; }
+    // Member models show the top member tier price with the "*" (hover text says
+    // who gets it), like every price list. Spend estimates keep rateCard.
+    const price = displayRateCard ? listPrice(displayRateCard, modelEl.value) : null;
+    if (price?.memberDiscountBps) {
+      modelPriceEl.innerHTML = `${escapeHtml(price.prompt)}/${escapeHtml(price.completion)} per M${memberPriceMarkHtml(price)}`;
+      return;
+    }
     modelPriceEl.textContent = formatModelPrice(modelEl.value, rateCard);
   }
 
@@ -1942,6 +1950,7 @@
   refreshStatus();
   refreshUsage();
   getRateCard().then((rc) => { rateCard = rc; updateModelPrice(); }).catch(() => {});
+  getDisplayRateCard().then((rc) => { displayRateCard = rc; updateModelPrice(); }).catch(() => {});
   modelEl.addEventListener('change', () => {
     updateModelPrice();
     syncVisionUi();
