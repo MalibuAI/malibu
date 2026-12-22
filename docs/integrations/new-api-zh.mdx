@@ -1,0 +1,90 @@
+---
+title: 在 New API 中接入 Malibu
+sidebarTitle: New API（中文）
+description: 在 New API 中将 Malibu 添加为 OpenAI 类型渠道：API 地址不带 /v1，获取实时模型列表，并发送测试请求。
+icon: waypoints
+---
+
+English: [Using Malibu with New API](/integrations/new-api)
+
+[New API](https://github.com/QuantumNous/new-api) 是可自行部署的模型网关，可以把多家模型服务集中到一个地址。只需添加一个 **OpenAI** 类型的 Malibu 渠道，你的用户就能通过你的网关调用 Malibu 的模型。
+
+## 添加渠道
+
+1. 在 [控制台的 API Keys 页面](https://malibu.tech/console/keys/) 创建密钥。
+2. 在 New API 中打开 **渠道**，点击 **创建渠道**。
+3. 提供商选择 **OpenAI**。
+4. 填写表单：
+
+   | 字段 | 填写内容 |
+   |---|---|
+   | 名称 | `Malibu` |
+   | API 地址 | `https://api.malibu.tech` |
+   | API 密钥 | 你的 `mp_*` 密钥 |
+
+5. 在 **模型** 中点击 **从上游获取**，选择你想提供的模型。
+6. 点击 **创建渠道**。
+
+<Warning>
+  API 地址不要带 `/v1`，末尾也不要加斜杠。New API 会自动添加 `/v1`，填写 `https://api.malibu.tech/v1` 会返回 `404`。
+</Warning>
+
+## 模型 ID
+
+可以先从下面这些模型开始。完整的实时列表见 [`GET /v1/models`](/api/models)。
+
+| 模型 ID | 适用场景 |
+|---|---|
+| `deepseek-v4.1-flash-1214` | 低成本对话和编程 |
+| `deepseek-v4.1-flash-1214-uncensored` | 无审查对话和角色扮演 |
+| `glm-5.3` | 编程和智能体 |
+| `glm-5.3-uncensored` | 无审查的编程和智能体 |
+| `deepseek-v4.1-flash-1214-uncensored-tee` | 在硬件 TEE 中运行的无审查对话 |
+
+列表中还有图像和视频模型。它们使用[单独的接口](/api/images)，请不要放进对话渠道。
+
+如果想用自己的名称提供模型，请在渠道中添加 **模型映射**，并把该名称也加入 **模型**：
+
+```json theme={null}
+{
+  "my-flash": "deepseek-v4.1-flash-1214"
+}
+```
+
+## 设置价格
+
+在 New API 中打开 **系统设置**，在 **模型定价** 中为每个模型设置价格。请在测试之前完成：默认情况下，New API 会拒绝未设置价格的模型请求。如果使用了模型映射，也要为你自己的名称设置价格。
+
+## 发送测试请求
+
+先在 **渠道** 页面测试该渠道，再通过你的网关发送请求。请使用你的 New API 地址和在 New API 中创建的令牌，不要使用 Malibu 密钥：
+
+```bash theme={null}
+curl https://your-new-api.example.com/v1/chat/completions \
+  -H "Authorization: Bearer YOUR_NEW_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "deepseek-v4.1-flash-1214",
+    "messages": [{"role": "user", "content": "你好"}]
+  }'
+```
+
+## 计费
+
+- **请使用按量付费。** [Member Tiers](https://malibu.tech/plans/) 根据你最近 30 天的充值金额，为指定模型提供 5% 至 12% 的折扣。
+- **不要使用 Unlimited Plan 账户。** 每个 Unlimited 席位仅供一人自用。
+
+## 常见错误
+
+| 错误 | 检查内容 |
+|---|---|
+| 模型价格未配置 | 在 New API 中为该模型设置价格。 |
+| `401` `invalid_api_key` | 渠道密钥有误。 |
+| `402` `insufficient_balance` | Malibu 余额不足，请[充值](https://malibu.tech/console/balance)。 |
+| `403` `api_key_revoked` | 渠道密钥已被撤销，请创建新密钥。 |
+| `404` `not_found` | API 地址以 `/v1` 结尾，请将其删除。 |
+| `404` `model_not_found` | 模型 ID 不在实时列表中，请重新获取模型。 |
+
+## 大批量转售
+
+打算把 Malibu 转售给你自己的用户？请先联系我们：[team@malibu.tech](mailto:team@malibu.tech) 或 [Telegram](https://t.me/+r3xhuwhFO-00Yjdk)。请告诉我们你需要哪些模型，以及预计每月的用量。
