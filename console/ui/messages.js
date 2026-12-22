@@ -13,7 +13,9 @@ export function renderToolCards(container, toolCalls, { showDots = true, variant
     card.className = 'tool-card';
     card.open = true;
     const summary = document.createElement('summary');
-    summary.innerHTML = `${icon('wrench')}<span class="tool-name">${name}</span>${icon('chevronDown', 10)}`;
+    // The name comes from the model's tool call, so it is set as text, never as HTML.
+    summary.innerHTML = `${icon('wrench')}<span class="tool-name"></span>${icon('chevronDown', 10)}`;
+    summary.querySelector('.tool-name').textContent = String(name);
     const pre = document.createElement('pre');
     pre.className = 'tool-args';
     try {
