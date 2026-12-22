@@ -1,0 +1,89 @@
+---
+title: Using Malibu with New API
+description: Add Malibu as an OpenAI-type channel in New API. Use the base URL without /v1, fetch the live model list, and send a test request.
+icon: waypoints
+---
+
+中文版：[在 New API 中接入 Malibu](/integrations/new-api-zh)
+
+[New API](https://github.com/QuantumNous/new-api) is a self-hosted gateway that puts several model providers behind one address. Add Malibu as one **OpenAI** channel and your users can call its models through your gateway.
+
+## Add the channel
+
+1. Create a key in [Console API Keys](https://malibu.tech/console/keys/).
+2. In New API, open **Channels** and select **Create Channel**.
+3. Choose **OpenAI** as the provider.
+4. Fill in the form:
+
+   | Field | Value |
+   |---|---|
+   | Name | `Malibu` |
+   | Base URL | `https://api.malibu.tech` |
+   | API Key | Your `mp_*` key |
+
+5. Under **Models**, select **Fetch from Upstream** and pick the ones you want to offer.
+6. Select **Create Channel**.
+
+<Warning>
+  Enter the base URL without `/v1` and without a trailing slash. New API adds `/v1` itself, so `https://api.malibu.tech/v1` returns `404`.
+</Warning>
+
+## Model IDs
+
+Some IDs to start with. [`GET /v1/models`](/api/models) has the full live list.
+
+| Model ID | Use it for |
+|---|---|
+| `deepseek-v4.1-flash-1214` | Low-cost chat and coding |
+| `deepseek-v4.1-flash-1214-uncensored` | Uncensored chat and roleplay |
+| `glm-5.3` | Coding and agents |
+| `glm-5.3-uncensored` | Uncensored coding and agents |
+| `deepseek-v4.1-flash-1214-uncensored-tee` | Uncensored chat inside a hardware TEE |
+
+The list also has image and video models. They use [separate endpoints](/api/images), so leave them out of a chat channel.
+
+To offer a model under your own name, add a **Model Mapping** to the channel, and add your name to **Models** too:
+
+```json theme={null}
+{
+  "my-flash": "deepseek-v4.1-flash-1214"
+}
+```
+
+## Set your prices
+
+In New API, open **System Settings** and set a price for each model under **Model Pricing**. Do this before you test: by default, New API refuses requests for a model that has no price. If you use Model Mapping, price your own name too.
+
+## Send a test request
+
+Test the channel from the **Channels** page, then send a request through your gateway. Use your New API address and a token you created in New API, not your Malibu key:
+
+```bash theme={null}
+curl https://your-new-api.example.com/v1/chat/completions \
+  -H "Authorization: Bearer YOUR_NEW_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "deepseek-v4.1-flash-1214",
+    "messages": [{"role": "user", "content": "Say hi"}]
+  }'
+```
+
+## Billing
+
+- **Use pay-as-you-go.** [Member Tiers](https://malibu.tech/plans/) take 5% to 12% off covered models, based on your deposits in the last 30 days.
+- **Don't use an Unlimited Plan account.** Each Unlimited seat is for one person's own use.
+
+## Common errors
+
+| Error | What to check |
+|---|---|
+| Model price not configured | Set a price for the model in New API. |
+| `401` `invalid_api_key` | The channel key is wrong. |
+| `402` `insufficient_balance` | Your Malibu balance is too low. [Add funds](https://malibu.tech/console/balance). |
+| `403` `api_key_revoked` | The channel key was revoked. Create a new one. |
+| `404` `not_found` | The base URL ends in `/v1`. Remove it. |
+| `404` `model_not_found` | The model ID isn't in the live list. Fetch the models again. |
+
+## Reselling at volume
+
+Planning to resell Malibu to your own users? Talk to us first: [team@malibu.tech](mailto:team@malibu.tech) or [Telegram](https://t.me/+r3xhuwhFO-00Yjdk). Tell us which models you need and how much you expect to use each month.
