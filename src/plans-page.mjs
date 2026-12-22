@@ -15,7 +15,7 @@ import {
   formatMemberUsdRate,
   normalizeMemberTiersCatalog,
 } from './plans-data.mjs';
-import { buildDemandRankMap, canonicalCatalogId } from './models-data.mjs';
+import { buildDemandRankMap, normalizeDemandKey } from './demand-rank.mjs';
 import { appendAttributionParams } from './referral-attribution.mjs';
 
 export {
@@ -217,8 +217,8 @@ export function sortMemberModelsByDemand(models, routerStats = null) {
       const raw = String(c || '').trim().toLowerCase();
       if (!raw) continue;
       if (rankMap.has(raw)) return rankMap.get(raw);
-      const canon = String(canonicalCatalogId(raw) || '').trim().toLowerCase();
-      if (canon && rankMap.has(canon)) return rankMap.get(canon);
+      const norm = normalizeDemandKey(raw);
+      if (norm && rankMap.has(norm)) return rankMap.get(norm);
     }
     return null;
   };
@@ -348,11 +348,14 @@ async function hydrateLiveMemberTiers(calc) {
       if (minEl) minEl.textContent = `$${t.priceUsd}`;
     }
 
+    const initialOrder = live.models.map((m) => m.apiId).join(',');
     hydrateRateTable(live, null);
     calc?.updateTiers(live.tiers);
 
     routerPromise.then((routerStats) => {
       if (!routerStats) return;
+      const nextOrder = sortMemberModelsByDemand(live.models, routerStats).map((m) => m.apiId).join(',');
+      if (nextOrder === initialOrder) return;
       hydrateRateTable(live, routerStats);
       reorderCalculatorSelect(live.models, routerStats);
     });

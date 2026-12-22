@@ -259,6 +259,15 @@ test('sortMemberModelsByDemand and renderMemberRateRowsHtml follow demand_rank w
   const excludedPos = html.indexOf('plans-rate-row-excluded');
   assert.ok(qwenPos >= 0 && qwenPos < glmPos && glmPos < excludedPos);
   assert.ok(html.lastIndexOf('<tr') === html.lastIndexOf('<tr class="plans-rate-row-excluded"'));
+
+  // Null routerStats preserves the original order cleanly.
+  assert.deepEqual(
+    sortMemberModelsByDemand(MEMBER_COVERED_MODELS, null).map((m) => m.apiId),
+    MEMBER_COVERED_MODELS.map((m) => m.apiId),
+  );
+  // Keep /plans/ bundle lightweight and cycle-free: never import models-data.mjs.
+  const plansPageSrc = readFileSync(join(process.cwd(), 'src/plans-page.mjs'), 'utf8');
+  assert.equal(plansPageSrc.includes('models-data.mjs'), false);
 });
 
 test('cache-aware legacy plan math matches agent cache mixes', async () => {

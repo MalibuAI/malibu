@@ -8,6 +8,7 @@
 
 import { modelDisplayName } from '../j/network-routability.mjs';
 import { normalizeRouterModels } from './network-router.mjs';
+import { buildDemandRankMap as buildDemandRankMapBase, minPositiveRank } from './demand-rank.mjs';
 import { resolvePriceComparison } from './pricing-benchmarks.mjs';
 import { formatDiscountBpsPct } from './plans-data.mjs';
 import {
@@ -942,31 +943,11 @@ export function enrichPublicCatalogWithLiveModels(items, liveModels) {
   });
 }
 
-function minPositiveRank(a, b) {
-  const na = positiveIntOrNull(a);
-  const nb = positiveIntOrNull(b);
-  if (na != null && nb != null) return Math.min(na, nb);
-  return na ?? nb ?? null;
-}
-
 export function buildDemandRankMap(routerStats) {
-  const map = new Map();
-  const routerModels = normalizeRouterModels(routerStats?.models);
-  for (const rm of routerModels) {
-    const rank = positiveIntOrNull(rm?.demand_rank);
-    if (rank == null) continue;
-    const rawKey = String(rm.id || '').trim().toLowerCase();
-    if (!rawKey) continue;
-    const rawIsTee = Boolean(rm.tee) || isTeeModelId(rm.id);
-    const alias = ROUTER_CANONICAL_ALIASES[rawKey];
-    const canonicalSlug = alias ? alias.canonicalSlug : (canonicalCatalogId(rm.id) || rm.id);
-    const canonKey = String(canonicalSlug || '').trim().toLowerCase();
-    map.set(rawKey, minPositiveRank(map.get(rawKey), rank));
-    if (canonKey && isTeeModelId(canonKey) === rawIsTee) {
-      map.set(canonKey, minPositiveRank(map.get(canonKey), rank));
-    }
-  }
-  return map;
+  return buildDemandRankMapBase(routerStats, {
+    canonicalize: canonicalCatalogId,
+    aliases: ROUTER_CANONICAL_ALIASES,
+  });
 }
 
 // Unified model directory combining live Apple Silicon routability, signed MLX

@@ -86,6 +86,7 @@ function itemMatchesDirectoryState(el) {
   return hay.includes(q);
 }
 
+// renderPricingTable and renderModelCards stamp data-default-order on SSR and every live refresh.
 function sortDirectoryElements(container, list) {
   const fallbackIdx = new Map(list.map((el, i) => [el, i]));
   const orderOf = (el) => {
