@@ -163,7 +163,8 @@ export function mount(root, { navigate, esc, toast }) {
       </div>
     </div>
     <div data-content class="c-models-empty">Loading live models and pricing...</div>
-    <p class="c-member-note" data-member-price-note hidden></p>`;
+    <p class="c-member-note" data-member-price-note hidden></p>
+    <p class="c-member-note">DeepSeek savings compare against its off-peak, uncached API price.</p>`;
 
   const el = root.querySelector('[data-content]');
   const noteEl = root.querySelector('[data-member-price-note]');
@@ -298,7 +299,7 @@ export function mount(root, { navigate, esc, toast }) {
             const showRef = cmp.discountPct > 0;
             const fallbackLabel = item.tee ? 'NVIDIA TEE' : (item.kind === 'uncensored' ? 'Uncensored' : 'Direct rate');
             const discountHtml = showRef
-              ? `<div class="pricing-discount-stack"><span class="pricing-discount-pill" title="vs ${esc(cmp.benchmarkLabel)}">-${cmp.discountPct}%</span></div>`
+              ? `<div class="pricing-discount-stack"><span class="pricing-discount-pill" title="vs ${esc(cmp.benchmarkBasis)}">-${cmp.discountPct}%</span></div>`
               : `<div class="pricing-discount-stack"><span class="pricing-neutral-pill">${esc(fallbackLabel)}</span></div>`;
             const liveDot = item.status === 'live'
               ? '<span class="pricing-live-dot" title="Live now" aria-label="Live now"></span>'

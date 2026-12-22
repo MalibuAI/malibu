@@ -1582,7 +1582,7 @@ function renderDiscountBadgeHtml(cmp, { greenBadgeOnly = false, fallbackLabel = 
     const planLink = cmp.planDiscountPct && cmp.planDiscountPct > cmp.discountPct
       ? formatPlanPillHtml(cmp)
       : '';
-    return `<div class="pricing-discount-stack"><span class="pricing-discount-pill">-${cmp.discountPct}%</span><span class="pricing-discount-sub">vs ${escapeHtml(cmp.benchmarkLabel)}</span>${planLink}</div>`;
+    return `<div class="pricing-discount-stack"><span class="pricing-discount-pill">-${cmp.discountPct}%</span><span class="pricing-discount-sub">vs ${escapeHtml(cmp.benchmarkBasis)}</span>${planLink}</div>`;
   }
   if (cmp.planBest && cmp.planDiscountPct > 0) {
     const planRatesHtml = cmp.planBestPrompt && cmp.planBestCompletion
@@ -1785,7 +1785,7 @@ export function renderModelCards(routability, rateCard, routerStats = null, live
         + `<span class="pricing-price-sale">${escapeHtml(item.price.prompt)} in · ${escapeHtml(item.price.completion)} out / 1M</span>`
         + (item.price?.cached ? ` · ${escapeHtml(item.price.cached)} cached` : '')
         + memberPriceMarkHtml(item.price)
-        + (cmp.discountPct > 0 ? ` <span class="pricing-discount-pill">-${cmp.discountPct}% vs ${escapeHtml(cmp.benchmarkLabel)}</span>` : '')
+        + (cmp.discountPct > 0 ? ` <span class="pricing-discount-pill">-${cmp.discountPct}% vs ${escapeHtml(cmp.benchmarkBasis)}</span>` : '')
         + (cmp.planBest && cmp.planDiscountPct > 0 ? ` ${formatPlanPillHtml(cmp)}` : '')
       : escapeHtml(listPriceText(item.price, item));
 
