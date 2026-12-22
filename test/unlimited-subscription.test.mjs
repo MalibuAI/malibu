@@ -418,7 +418,8 @@ test('an ended trial with an unpaid renewal never shows a future trial end', () 
   assert.doesNotMatch(paid, /Trial|Payment/);
 });
 
-test('an existing Unlimited plan leads Plans & Billing and explains the balance', () => {
+test('an existing Unlimited plan leads Plans & Billing and explains the balance', async () => {
+  const { parseUnlimitedPlanSummary } = await import('../console/views/balance-helpers.mjs');
   const ctx = (raw, legacy = {}) => unlimitedBillingContext({ sub: parseUnlimitedSubscription({ unlimited: raw }), legacy });
   for (const raw of [
     { active: true, trial_active: true, subscription_mode: 'trial', subscription_status: 'trialing' },
@@ -438,6 +439,19 @@ test('an existing Unlimited plan leads Plans & Billing and explains the balance'
   assert.deepEqual(unpaid, { pinTop: true, running: false, balanceHint: '', noTierBadge: '', noTierNote: '' });
   // Past the allowance on pay-as-you-go: the balance is used, so no hint.
   assert.equal(ctx({ active: true, subscription_status: 'active', lane: 'metered' }).balanceHint, '');
+  // Same for a plan paid from balance, read by the page's own parser.
+  const fromBalance = (over) => {
+    const raw = { active: true, fair_use_units_per_day: 100, ...over };
+    return unlimitedBillingContext({ sub: parseUnlimitedSubscription({ unlimited: raw }), legacy: parseUnlimitedPlanSummary({ unlimited: raw }) });
+  };
+  assert.match(fromBalance({}).balanceHint, /does not use this balance/);
+  assert.match(fromBalance({ fair_use_daily_exceeded: true, slow_lane: true }).balanceHint, /does not use this balance/);
+  assert.equal(fromBalance({ fair_use_daily_exceeded: true }).balanceHint, '');
+  assert.equal(fromBalance({ fair_use_exceeded: true }).balanceHint, '');
+  // A failed refresh keeps the pinned card on screen.
+  const page = read('console/views/balance.js');
+  const start = page.indexOf('function paintPlan(planData)');
+  assert.doesNotMatch(page.slice(start, page.indexOf('lastPlan = planData', start)), /unlimited-top/);
   // No plan, or an ended one: the page stays as it was.
   for (const raw of [{}, { active: false, subscription_status: 'canceled', subscription_mode: 'monthly' }]) {
     assert.deepEqual(ctx(raw), { pinTop: false, running: false, balanceHint: '', noTierBadge: '', noTierNote: '' });

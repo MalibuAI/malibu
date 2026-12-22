@@ -1268,7 +1268,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     if (!top || !wrap) return;
     top.hidden = !pinTop;
     if (pinTop && wrap.parentElement !== top) top.prepend(wrap);
-    else if (!pinTop && wrap.parentElement === top) el('pass-confirm').before(wrap);
+    else if (!pinTop && wrap.parentElement === top) el('pass-confirm')?.before(wrap);
   }
 
   function paintUsdcHint() {
@@ -1288,7 +1288,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     if (!panel) return;
     if (!planData || planData.unavailable) {
       panel.hidden = true;
-      if (el('unlimited-top')) el('unlimited-top').hidden = true;
+      // A card already pinned to the top stays: a failed refresh must not look
+      // like the plan is gone.
       return;
     }
     lastPlan = planData;
