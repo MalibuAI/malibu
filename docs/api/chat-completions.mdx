@@ -88,6 +88,14 @@ Pass `models` (1 to 5 IDs) for pre-stream failover before bytes or charges commi
 }
 ```
 
+### OpenRouter `provider` preferences
+
+Malibu does not support OpenRouter's top-level `provider` object (`order`, `only`, `data_collection`, `zdr`, and so on). A request with a non-empty `provider` returns `400 unsupported_parameter` with `param: "provider"`, and nothing is charged. Malibu used to ignore the field, so a preference could look applied when it was not.
+
+If your client was set up for OpenRouter, remove `provider` from its request body or extra parameters. Use `models` for fallback between models. In place of `sort`, send `X-Malibu-Sort` with `latency`, `throughput`, or `price` (`price` only orders the models you list). The other settings, including `order`, `only`, `data_collection`, and `zdr`, have no replacement in the request body.
+
+[`/v1/responses`](/api/responses) and [`/v1/messages`](/api/messages) refuse `provider` too. Errors from `/v1/messages` have no `param`.
+
 ## Reasoning and `max_tokens`
 
 `max_tokens` caps everything the model generates, reasoning included. Reasoning text comes back in a separate field (for example `reasoning_content`), and its tokens count in `usage.completion_tokens`. This matches OpenAI, where `max_completion_tokens` also includes reasoning tokens, and you can send `max_completion_tokens` instead of `max_tokens`.
@@ -198,7 +206,7 @@ Honor `retryable`. When it is `true`, the same request can succeed later without
 
 | Status | Common `code` values                                                                                      |
 | ------ | --------------------------------------------------------------------------------------------------------- |
-| 400    | `invalid_request`, `max_tokens_exceeded`, `n_must_be_1`, `unsupported_content_shape`, `invalid_conversation_tag`, `invalid_sort_header`, `privacy_mode_unsatisfied`, `ambiguous_credentials` |
+| 400    | `invalid_request`, `max_tokens_exceeded`, `n_must_be_1`, `unsupported_content_shape`, `invalid_conversation_tag`, `invalid_sort_header`, `privacy_mode_unsatisfied`, `unsupported_parameter`, `ambiguous_credentials` |
 | 401    | `missing_bearer_token`, `invalid_api_key`                                                                 |
 | 402    | `insufficient_balance`: add funds or lower `max_tokens` |
 | 403    | `api_key_revoked`, `account_blocked`                                                                      |
