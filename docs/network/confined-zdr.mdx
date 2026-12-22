@@ -41,10 +41,10 @@ EHBP encrypts HTTP request and streaming/non-streaming response bodies using **R
 
 ## 4. Provider-node sandboxes (not part of the enclave)
 
-These protect Malibu provider nodes. They do not run inside the Intel TDX VM.
+These are for Malibu provider nodes. They do not run inside the Intel TDX VM.
 
-- **Linux nodes:** pure-Go `prctl(PR_SET_DUMPABLE=0, PR_SET_NO_NEW_PRIVS=1)` and Linux Landlock ABI v1 to v3 (`REFER`, `TRUNCATE`) across OS threads.
-- **Apple Silicon nodes:** Default-deny Seatbelt (`sandbox-exec`) profile (`malibu-engine.sb`) with read-only pinned `MODEL_DIR`, socket-vnode-only writes inside `SOCKET_DIR` (`(require-all (subpath (param "SOCKET_DIR")) (vnode-type SOCKET))`), loopback-only HTTP bind/inbound, and an S-expression AST profile validator backed by live `/usr/bin/sandbox-exec` negative tests.
+- **Linux nodes:** Optional, turned on with `--zdr-confinement`: pure-Go `prctl(PR_SET_DUMPABLE=0, PR_SET_NO_NEW_PRIVS=1)` and Linux Landlock ABI v1 to v3 (`REFER`, `TRUNCATE`) across OS threads.
+- **Apple Silicon nodes:** Not sandboxed today. `MalibuAI/malibu-apple` contains a Seatbelt (`sandbox-exec`) profile intended for `malibu-engine`, but the provider does not run under it.
 
 ## 5. Zero data retention model
 
