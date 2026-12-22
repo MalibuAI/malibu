@@ -48,6 +48,7 @@ test('getStripeCardMeta parses backend bounds, freeze state, and safe defaults',
     autoRechargeSupported: true,
     disputeFrozen: false,
     accountDisabled: false,
+    accountFrozen: false,
     clawbackOwedUsd: 0,
   });
 
@@ -72,6 +73,7 @@ test('getStripeCardMeta parses backend bounds, freeze state, and safe defaults',
       autoRechargeSupported: true,
       disputeFrozen: true,
       accountDisabled: false,
+    accountFrozen: false,
       clawbackOwedUsd: 42.25,
     },
   );
@@ -184,6 +186,7 @@ test('an account limited to crypto shows cards as not available, never as coming
   assert.match(src, /else if \(stripeMeta\.accountDisabled\) unavailableReason = /);
   assert.match(cardPaymentsDisabledCopy(meta), /Top up with USDC/);
   const owing = getStripeCardMeta({ card_payments_disabled: true, stripe_clawback_owed_usd: '20.000000' });
+  assert.match(cardPaymentsDisabledCopy(getStripeCardMeta({ card_payments_disabled: true, account_frozen: true })), /Contact support/);
   assert.match(cardPaymentsDisabledCopy(owing), /cannot be spent.*\$20\.00.*Contact support/);
 });
 

@@ -133,7 +133,6 @@ import {
   renderUnlimitedSpecsGridHtml,
   getStripeCardMeta,
   stripeRailBadge,
-  CARD_PAYMENTS_DISABLED_COPY,
   cardPaymentsDisabledCopy,
   getStripePresetAmounts,
   getTronDepositMeta,
@@ -1662,7 +1661,10 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     const tronEnabled = isTronRailEnabled(b);
     const cardsWereDisabled = stripeMeta.accountDisabled;
     stripeMeta = getStripeCardMeta(b);
-    if (stripeMeta.accountDisabled !== cardsWereDisabled) repaintUnlimited();
+    if (stripeMeta.accountDisabled !== cardsWereDisabled) {
+      repaintUnlimited();
+      arLoaded = false; // reload: the badge and notice depend on the block
+    }
     const railTabs = el('rail-tabs');
     if (railTabs) railTabs.hidden = false;
     const tronTab = root.querySelector('[data-rail-tab="tron_trc20"]');
@@ -3395,7 +3397,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     e.preventDefault();
     if (arBusy || !arState.ready || currentKeyLocked || isAutoRechargeFrozen()) return;
     if (stripeMeta.accountDisabled && arEnabledInput?.checked) {
-      sayAr(CARD_PAYMENTS_DISABLED_COPY, true);
+      sayAr(cardPaymentsDisabledCopy(stripeMeta), true);
       return;
     }
     let patch;
