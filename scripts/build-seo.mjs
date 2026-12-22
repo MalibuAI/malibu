@@ -400,7 +400,7 @@ export function renderUncensoredTableHtml(catalog) {
   let bodyRows;
   if (rows.length) {
     bodyRows = rows.map((m) => renderHomeModelRow(m, {
-      fallbackDiscountLabel: isConsoleRoutable(m) ? 'Free 1M/day' : '',
+      badgeLabel: isConsoleRoutable(m) ? 'Free 1M/day' : '',
     })).join('\n');
   } else {
     const emptyCopy = allRows.length

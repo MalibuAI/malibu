@@ -20,6 +20,7 @@ import {
   renderHomeModelRows,
   memberPriceMarkHtml,
   memberPriceNoteText,
+  memberPriceShortNoteText,
   paygPrice,
   renderAgentTokenCostBar,
   renderModelCards,
@@ -487,4 +488,18 @@ test('comparison pages fill member model rates from the live card, with the mark
   const off = transformLiveHtml(page, { ...data, plansCatalog: {} });
   assert.match(off, /\$0\.099 \/ \$0\.395</);
   assert.doesNotMatch(off, /pricing-member-mark|Max member price/);
+});
+
+test('no /vs/ page types a GPT-6.2 Astra price by hand', () => {
+  for (const slug of ['boundless', 'cloud-apis', 'maple', 'venice']) {
+    const html = readFileSync(new URL(`../vs/${slug}/index.html`, import.meta.url), 'utf8');
+    assert.match(html, /<!--live:model-rate:gpt-6\.2-astra-->/);
+    assert.doesNotMatch(html, /\$3\.99|\$19\.99/);
+  }
+});
+
+test('the short member note says the discount and who gets it', () => {
+  const live = applyTopTierDisplayPrices(card(), { member_tiers: { window_days: 30, tiers: TIERS, models: [FLASH] } });
+  assert.equal(memberPriceShortNoteText(listPrice(live, FLASH)), '* 12% off with $149+ in 30 days');
+  assert.equal(memberPriceShortNoteText(listPrice(card(), FLASH)), '');
 });

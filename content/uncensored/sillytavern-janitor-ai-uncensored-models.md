@@ -29,7 +29,7 @@ In **Janitor AI** (`API Settings -> OpenAI -> Custom Proxy / Other OpenAI API`):
 
 - **Other API / Proxy URL:** `https://api.malibu.tech/v1/chat/completions` (or `https://api.malibu.tech/v1` if your interface appends `/chat/completions`)
 - **API Key:** Your `mp_*` key from [Console API Keys](/console/keys/)
-- **Context Length:** Match the chosen model limit in the live table below (200K context on GLM 5.3 Flash Uncensored; 1M context on DeepSeek V4.1 Flash Uncensored and Qwen 4 35B Uncensored)
+- **Context Length:** Match the chosen model limit on its model page (200K context on GLM 5.3 Flash Uncensored; 1M context on DeepSeek V4.1 Flash Uncensored and Qwen 4 35B Uncensored)
 
 For exact field-by-field instructions, open the [SillyTavern documentation](/docs/guides/sillytavern) or [Janitor AI documentation](/docs/guides/janitor-ai).
 

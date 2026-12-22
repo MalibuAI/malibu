@@ -261,8 +261,7 @@
   background: rgba(10, 31, 38, 0.72);
 }
 
-.seo-article table,
-.seo-table {
+.seo-article table {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.93rem;
@@ -270,16 +269,13 @@
 }
 
 .seo-article th,
-.seo-article td,
-.seo-table th,
-.seo-table td {
+.seo-article td {
   padding: 12px 14px;
   text-align: left;
   border-bottom: 1px solid rgba(250, 251, 255, 0.09);
 }
 
-.seo-article th,
-.seo-table th {
+.seo-article th {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-size: 11px;
   font-weight: 600;
@@ -289,13 +285,11 @@
   background: rgba(12, 41, 51, 0.9);
 }
 
-.seo-article tbody tr:hover,
-.seo-table tbody tr:hover {
+.seo-article tbody tr:hover {
   background: rgba(75, 184, 208, 0.07);
 }
 
-.seo-article tbody tr:last-child td,
-.seo-table tbody tr:last-child td {
+.seo-article tbody tr:last-child td {
   border-bottom: 0;
 }
 
@@ -314,6 +308,15 @@
   padding: 0;
   border: 0;
   background: transparent;
+}
+
+/* Just above the stacked phone layout the six columns are a few pixels too wide. */
+@media (min-width: 821px) and (max-width: 860px) {
+  .seo-pricing-wrap .pricing-table--home th,
+  .seo-pricing-wrap .pricing-table--home td {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
 }
 
 /* Six columns need more room than the 78ch text column: use the container width. */

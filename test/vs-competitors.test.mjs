@@ -202,6 +202,9 @@ test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and al
   assert.ok(uncHubMd.includes('5% to 12% off live pay-as-you-go rates on 11 covered models'), 'content/uncensored/index.md missing member discount summary');
   assert.doesNotMatch(uncHubMd, /\$0\.08 input|\$0\.42 output|\$0\.420/, 'content/uncensored/index.md has stale Builder rate');
 
+  // The hub's live table shows member prices, so its FAQ types none that could disagree with it.
+  assert.doesNotMatch(uncHubMd, /\$[\d.]+ input and \$[\d.]+ output per 1M on [^.]*with (?:Starter|Builder|Pro|Max)/, 'content/uncensored/index.md types a member rate');
+
   // Every page that types a member rate is checked against the derived value.
   const QWEN = 'qwen-4-35b-a3b-uncensored';
   const DS1214U = 'deepseek/deepseek-v4.1-flash-1214-uncensored';
@@ -210,7 +213,6 @@ test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and al
     ['docs/guides/janitor-ai.mdx', [[QWEN, 'builder'], [DS1214U, 'builder']]],
     ['vs/openrouter/index.html', [[DS1214, 'max'], [DS1214U, 'max']]],
     ['vs/featherless/index.html', [[QWEN, 'builder']]],
-    ['content/uncensored/index.md', [[DS1214U, 'max']]],
     ['docs/guides/freebuff-freemilk.mdx', [[DS1214, 'starter'], [DS1214, 'builder'], [DS1214U, 'starter'], [DS1214U, 'builder']]],
     ['content/uncensored/crypto-usdc-x402-ai-api.md', [[DS1214U, 'starter'], [DS1214U, 'builder'], [QWEN, 'builder']]],
     ['content/uncensored/qwen-4-35b-uncensored-vs-deepseek-v41-uncensored.md', [[QWEN, 'starter'], [QWEN, 'builder'], [QWEN, 'max']]],

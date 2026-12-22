@@ -170,6 +170,7 @@
     .modal-backdrop { position: fixed; inset: 0; background: rgba(15,27,38,0.72); display: none; align-items: center; justify-content: center; z-index: 50; backdrop-filter: blur(4px); }
     .modal-backdrop.open { display: flex; }
     .model-pick .price { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: rgba(255,198,41,0.75); margin-left: 6px; white-space: nowrap; flex-shrink: 0; }
+    .model-pick .price-note { display: block; margin-top: 1px; font-family: 'Hanken Grotesk', sans-serif; font-size: 10px; color: rgba(250, 251, 255, 0.62); }
     .receipt-link { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; color: #FFC629; }
     .receipt-link:hover { color: #FAFBFF; }
     .receipt-pre { background: #0C3A45; border: 1px solid rgba(250, 251, 255,0.10); border-radius: 8px; padding: 12px; font-family: 'JetBrains Mono', monospace; font-size: 11px; word-break: break-all; max-height: 200px; overflow: auto; color: rgba(250, 251, 255,0.88); }
@@ -576,7 +577,7 @@
     getMyPlan, createUnlimitedPortalSession,
   } from './api.js';
   import { modelDisplayName } from '../j/network-routability.mjs';
-  import { canonicalCatalogId, listPrice, memberPriceMarkHtml } from '../src/models-data.mjs';
+  import { canonicalCatalogId, listPrice, memberPriceMarkHtml, memberPriceShortNoteText } from '../src/models-data.mjs';
   import { captureFirstTouchReferral } from '../src/referral-attribution.mjs';
   import { captureAdAttribution } from '../src/ad-attribution.mjs';
   import { trackAuthComplete } from '../src/datalayer.mjs';
@@ -1040,11 +1041,11 @@
 
   function updateModelPrice() {
     if (!rateCard || !modelEl.value) { modelPriceEl.textContent = ''; return; }
-    // Member models show the top member tier price with the "*" (hover text says
-    // who gets it), like every price list. Spend estimates keep rateCard.
+    // Member models show the top member tier price with the "*" and a short
+    // visible note on who gets it, like every price list. Spend estimates keep rateCard.
     const price = displayRateCard ? listPrice(displayRateCard, modelEl.value) : null;
     if (price?.memberDiscountBps) {
-      modelPriceEl.innerHTML = `${escapeHtml(price.prompt)}/${escapeHtml(price.completion)} per M${memberPriceMarkHtml(price)}`;
+      modelPriceEl.innerHTML = `${escapeHtml(price.prompt)}/${escapeHtml(price.completion)} per M${memberPriceMarkHtml(price)}<span class="price-note">${escapeHtml(memberPriceShortNoteText(price))}</span>`;
       return;
     }
     modelPriceEl.textContent = formatModelPrice(modelEl.value, rateCard);

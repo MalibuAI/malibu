@@ -639,7 +639,7 @@ test('hub models table never lists offline models under the "online and ready" c
 
 test('hub "Free 1M/day" badge only marks free-pool (Apple Silicon, live, text) models', () => {
   const html = renderUncensoredTableHtml([
-    { id: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', kind: 'uncensored', source: 'apple_silicon', modality: 'text', status: 'live' },
+    { id: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', kind: 'uncensored', source: 'apple_silicon', modality: 'text', status: 'live', price: { prompt: '$0.096', completion: '$0.32' } },
     { id: 'pool-image-uncensored', name: 'Pool Image Uncensored', kind: 'uncensored', source: 'apple_silicon', modality: 'image', status: 'live' },
     { id: 'kimi-k3.1-pro-uncensored', name: 'Kimi K3.1 Pro Uncensored', kind: 'uncensored', source: 'router', modality: 'text', status: 'live' },
   ]);
