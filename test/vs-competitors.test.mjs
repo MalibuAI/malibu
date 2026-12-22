@@ -1,10 +1,35 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 
 import { buildPricingCatalog } from '../src/models-data.mjs';
-import { FREE_DAILY_TOKENS, WHOLESALE_TIERS } from '../src/plans-data.mjs';
+import { FREE_DAILY_TOKENS, MEMBER_COVERED_MODELS, MEMBER_TIERS, UNLIMITED_MODEL_CHOICES, UNLIMITED_PLAN, WHOLESALE_TIERS, discountedRate } from '../src/plans-data.mjs';
+import { MEMBER_RATE_CARD_SNAPSHOT } from '../src/plans-page.mjs';
+import { UNLIMITED_FUNNEL_CONFIG } from '../src/unlimited-config.mjs';
+
+// Member rate pair for a covered model and tier, derived from the rate-card
+// snapshot and the tier discount, so a reprice fails every page that quotes it.
+function memberPair(apiId, tierId) {
+  const base = MEMBER_RATE_CARD_SNAPSHOT[apiId];
+  const tier = MEMBER_TIERS.find((t) => t.id === tierId);
+  assert.ok(base && tier, `unknown member pair ${apiId} ${tierId}`);
+  return [discountedRate(base.in, tier.discountBps), discountedRate(base.out, tier.discountBps)]
+    .map((n) => `$${n.toFixed(3)}`);
+}
+
+// Strips markdown/HTML decoration so "`$0.110` input / `$0.662` output",
+// "**$0.110 in / $0.662 out**" and "$0.110/$0.662" all read "$0.110/$0.662".
+function normalizeRates(text) {
+  return text
+    .replace(/<[^>]+>|[`*]/g, '')
+    .replace(/(\$\d+\.\d+)\s*(?:input|in)?\s*(?:\/|and)\s*(\$\d+\.\d+)/g, '$1/$2');
+}
+
+function assertMemberPair(text, rel, apiId, tierId) {
+  const [inRate, outRate] = memberPair(apiId, tierId);
+  assert.ok(normalizeRates(text).includes(`${inRate}/${outRate}`), `${rel} missing ${tierId} member rate ${inRate}/${outRate} for ${apiId}`);
+}
 
 const ROOT = process.cwd();
 const BANNED_SLOP_RE = /\b(delve|tapestry|testament|landscape|paradigm|synergy|unlock|elevate|unleash|beacon|cornerstone|revolutionize|game-changer|game-changing|cutting-edge|state-of-the-art|next-generation|bleeding-edge|seamless|seamlessly|robust|leverage|utilize|holistic|groundbreaking|transformative|supercharge|harness)\b/i;
@@ -17,6 +42,8 @@ const COMPETITORS = [
   { slug: 'nanogpt', name: 'NanoGPT' },
   { slug: 'near-ai', name: 'NEAR AI Cloud' },
   { slug: 'character-ai-api', name: 'Character.ai' },
+  { slug: 'openscale', name: 'OpenScale', verifiedDate: 'Verified December 22, 2026' },
+  { slug: 'baudwell', name: 'Baudwell', verifiedDate: 'Verified December 22, 2026' },
 ];
 
 function fmtUsdVariants(raw) {
@@ -59,12 +86,13 @@ test('new /vs/ competitor comparison pages meet SEO, JSON-LD, vite/sitemap emiss
   assert.ok(existsSync(join(ROOT, 'content', 'uncensored', 'crypto-usdc-x402-ai-api.md')), 'content/uncensored/crypto-usdc-x402-ai-api.md missing');
   assert.ok(existsSync(join(ROOT, 'api', 'pricing-index.js')), 'api/pricing-index.js missing');
 
-  for (const { slug, name } of COMPETITORS) {
+  for (const { slug, name, verifiedDate } of COMPETITORS) {
     const html = readFileSync(join(ROOT, 'vs', slug, 'index.html'), 'utf8');
     assert.ok(html.includes(`href="https://malibu.tech/vs/${slug}/"`), `${slug}: missing canonical`);
     assert.ok(html.includes(`"@type": "WebPage"`), `${slug}: missing WebPage JSON-LD`);
     assert.ok(html.includes(`"@type": "BreadcrumbList"`), `${slug}: missing BreadcrumbList JSON-LD`);
-    assert.ok(html.includes('Verified December 14, 2026'), `${slug}: missing Verified December 14, 2026`);
+    const expectedDate = verifiedDate ?? 'Verified December 14, 2026';
+    assert.ok(html.includes(expectedDate), `${slug}: missing ${expectedDate}`);
     assert.ok(html.includes(name), `${slug}: missing competitor name ${name}`);
     assert.doesNotMatch(html, /href="\/vs\/"\s+aria-current="page"/, `${slug}: footer /vs/ link should not carry aria-current`);
     assert.doesNotMatch(html, /[\u2014\u2013\u2018\u2019\u201C\u201D]|Wholesale Pass/i, `${slug}: contains forbidden punctuation or Wholesale Pass`);
@@ -82,7 +110,7 @@ test('quoted Malibu rates and plan tiers on new /vs/ pages match derived catalog
 
   const glmFlash = byId.get('glm-5.3-flash-uncensored');
   const dsUnc = byId.get('deepseek-v4.1-flash-uncensored');
-  const dsTee = byId.get('deepseek-v4.1-flash-uncensored-tee');
+  const dsTee = byId.get('deepseek-v4.1-flash-1214-uncensored-tee');
   const glmLarge = byId.get('glm-5.3-uncensored');
   assert.ok(glmFlash && dsUnc && dsTee && glmLarge);
 
@@ -95,7 +123,7 @@ test('quoted Malibu rates and plan tiers on new /vs/ pages match derived catalog
   assert.ok(hasRatePair(unrestrictableHtml, dsUnc), 'unrestrictable missing dsUnc rate');
   assert.ok(hasRatePair(unrestrictableHtml, dsTee), 'unrestrictable missing dsTee rate');
   assert.ok(hasRatePair(unrestrictableHtml, glmLarge), 'unrestrictable missing glmLarge rate');
-  assert.match(unrestrictableHtml, /DeepSeek V4\.1 Flash Uncensored TEE/);
+  assert.match(unrestrictableHtml, /DeepSeek V4\.1 Flash 1214 Uncensored TEE/);
 
   const openrouterHtml = readFileSync(join(ROOT, 'vs', 'openrouter', 'index.html'), 'utf8');
   assert.ok(hasRatePair(openrouterHtml, dsTee), 'openrouter missing dsTee rate');
@@ -104,37 +132,85 @@ test('quoted Malibu rates and plan tiers on new /vs/ pages match derived catalog
 
   const featherlessHtml = readFileSync(join(ROOT, 'vs', 'featherless', 'index.html'), 'utf8');
   assert.ok(hasRatePair(featherlessHtml, dsTee), 'featherless missing dsTee rate');
-  assert.ok(featherlessHtml.includes(`$${starter.priceUsd} Starter Plan`), 'featherless missing Starter Plan price');
-  assert.ok(featherlessHtml.includes(`$${builder.priceUsd} Builder Plan`), 'featherless missing Builder Plan price');
-  assert.match(featherlessHtml, /DeepSeek V4\.1 Flash Uncensored TEE/);
+  assert.ok(featherlessHtml.includes(`$${starter.priceUsd} Starter`), 'featherless missing Starter price');
+  assert.ok(featherlessHtml.includes(`$${builder.priceUsd} Builder`), 'featherless missing Builder price');
+  assert.match(featherlessHtml, /DeepSeek V4\.1 Flash 1214 Uncensored TEE/);
 
   const nanogptHtml = readFileSync(join(ROOT, 'vs', 'nanogpt', 'index.html'), 'utf8');
   assert.ok(hasRatePair(nanogptHtml, dsTee), 'nanogpt missing dsTee rate');
   assert.match(nanogptHtml, /GLM 5\.3 Flash Uncensored/);
-  assert.match(nanogptHtml, /DeepSeek V4\.1 Flash Uncensored TEE/);
-  assert.ok(builder.highlights?.some((h) => h.includes('$0.082 / $0.280')));
-  assert.ok(nanogptHtml.includes('$0.082/$0.280'), 'nanogpt missing Qwen 4 Builder rate');
+  assert.match(nanogptHtml, /DeepSeek V4\.1 Flash 1214 Uncensored TEE/);
+  // Builder member rate: 8% off Qwen 4 35B Uncensored PAYG ($0.12 / $0.72).
+  assertMemberPair(nanogptHtml, 'vs/nanogpt', 'qwen-4-35b-a3b-uncensored', 'builder');
+  assertMemberPair(nanogptHtml, 'vs/nanogpt', 'deepseek/deepseek-v4.1-flash-1214-uncensored', 'builder');
+  assert.doesNotMatch(nanogptHtml, /\$0\.082\/\$0\.280/, 'nanogpt still quotes the legacy Qwen 4 Builder rate');
 
   const nearAiHtml = readFileSync(join(ROOT, 'vs', 'near-ai', 'index.html'), 'utf8');
   assert.ok(hasRatePair(nearAiHtml, dsTee), 'near-ai missing dsTee rate');
   assert.ok(hasRatePair(nearAiHtml, dsUnc), 'near-ai missing dsUnc rate');
   assert.ok(hasRatePair(nearAiHtml, glmFlash), 'near-ai missing glmFlash rate');
-  assert.match(nearAiHtml, /DeepSeek V4\.1 Flash Uncensored TEE/);
+  assert.match(nearAiHtml, /DeepSeek V4\.1 Flash 1214 Uncensored TEE/);
 
   const caiHtml = readFileSync(join(ROOT, 'vs', 'character-ai-api', 'index.html'), 'utf8');
   assert.ok(hasRatePair(caiHtml, dsTee), 'character-ai-api missing dsTee rate');
   assert.ok(caiHtml.includes(`$${starter.priceUsd} Starter`), 'character-ai-api missing Starter price');
-  assert.ok(caiHtml.includes(`$${builder.priceUsd} Builder Plan`), 'character-ai-api missing Builder price');
+  assert.ok(caiHtml.includes(`$${builder.priceUsd} Builder`), 'character-ai-api missing Builder price');
   assert.match(caiHtml, /GLM 5\.3 Flash Uncensored/);
-  assert.match(caiHtml, /DeepSeek V4\.1 Flash Uncensored TEE/);
+  assert.match(caiHtml, /DeepSeek V4\.1 Flash 1214 Uncensored TEE/);
+
+  const openscaleHtml = readFileSync(join(ROOT, 'vs', 'openscale', 'index.html'), 'utf8');
+  assert.ok(openscaleHtml.includes(`$${UNLIMITED_PLAN.priceUsd}`), 'openscale missing derived Unlimited price');
+  assert.ok(openscaleHtml.includes(`${UNLIMITED_PLAN.maxConcurrentSlots} concurrent`), 'openscale missing derived concurrent streams');
+  assert.ok(openscaleHtml.includes(`up to ${UNLIMITED_PLAN.maxSeats} seats`), 'openscale missing derived max seats');
+  assert.ok(openscaleHtml.includes(UNLIMITED_PLAN.model), 'openscale missing derived Unlimited model ID');
+  assert.ok(hasRatePair(openscaleHtml, glmFlash), 'openscale missing glm-5.3-flash-uncensored rate');
+  assert.ok(hasRatePair(openscaleHtml, byId.get('glm-5.3-flash')), 'openscale missing glm-5.3-flash rate');
+  assert.ok(hasRatePair(openscaleHtml, byId.get('deepseek-v4.1-flash-1214')), 'openscale missing deepseek-v4.1-flash-1214 rate');
+  assert.ok(hasRatePair(openscaleHtml, byId.get('deepseek-v4.1-flash-1214-uncensored')), 'openscale missing deepseek-v4.1-flash-1214-uncensored rate');
+  assert.ok(hasRatePair(openscaleHtml, dsTee), 'openscale missing dsTee rate');
+  assert.ok(hasRatePair(openscaleHtml, glmLarge), 'openscale missing glm-5.3-uncensored rate');
+  assert.ok(hasRatePair(openscaleHtml, byId.get('kimi-k3.1-pro-uncensored')), 'openscale missing kimi-k3.1-pro-uncensored rate');
+  assert.ok(hasRatePair(openscaleHtml, byId.get('qwen-4-35b-uncensored')), 'openscale missing qwen-4-35b-uncensored rate');
+
+  const baudwellHtml = readFileSync(join(ROOT, 'vs', 'baudwell', 'index.html'), 'utf8');
+  const perStream = (UNLIMITED_PLAN.priceUsd / UNLIMITED_PLAN.maxConcurrentSlots).toFixed(2);
+  const baudwellMonthlyPerStream = 25;
+  const baudwellTwoStreams = baudwellMonthlyPerStream * 2;
+  const savingsTwoStreams = baudwellTwoStreams - UNLIMITED_PLAN.priceUsd;
+  const { annualUsd, trialUsd, trialHours } = UNLIMITED_FUNNEL_CONFIG.pricing;
+  assert.ok(baudwellHtml.includes(`$${UNLIMITED_PLAN.priceUsd}`), 'baudwell missing derived Unlimited price');
+  assert.ok(baudwellHtml.includes(`$${perStream}`), `baudwell missing derived per-stream rate $${perStream}`);
+  assert.ok(baudwellHtml.includes(`${UNLIMITED_PLAN.maxConcurrentSlots} concurrent`), 'baudwell missing derived concurrent streams');
+  assert.ok(baudwellHtml.includes(`up to ${UNLIMITED_PLAN.maxSeats} seats`), 'baudwell missing derived max seats');
+  assert.ok(baudwellHtml.includes(`$${savingsTwoStreams}/mo`), `baudwell missing derived 2-stream savings $${savingsTwoStreams}/mo`);
+  assert.ok(baudwellHtml.includes(`$${baudwellTwoStreams}`), `baudwell missing derived Baudwell 2-stream price $${baudwellTwoStreams}`);
+  assert.ok(baudwellHtml.includes(`$${annualUsd}/yr`), `baudwell missing derived annual price $${annualUsd}/yr`);
+  assert.ok(baudwellHtml.includes(`$${trialUsd} ${trialHours}h`), `baudwell missing derived trial $${trialUsd} ${trialHours}h`);
+  assert.ok(baudwellHtml.includes(UNLIMITED_PLAN.model), 'baudwell missing derived Unlimited model ID');
+  assert.ok(hasRatePair(baudwellHtml, dsTee), 'baudwell missing dsTee rate');
+  const kimiPro = byId.get('kimi-k3.1-pro');
+  assert.ok(kimiPro && kimiPro.status === 'live', 'kimi-k3.1-pro must be live in catalog');
+  assert.ok(baudwellHtml.includes(`/models/${kimiPro.slug || kimiPro.id}/`), 'baudwell missing live kimi-k3.1-pro model link');
+  assert.ok(baudwellHtml.includes('$25 / stream'), 'baudwell missing anchored $25 / stream Baudwell price');
+  assert.ok(baudwellHtml.includes('93.4'), 'baudwell missing Baudwell speed metric');
+  assert.ok(existsSync(join(ROOT, 'vs', 'boundless', 'index.html')), 'sibling route /vs/boundless/ missing');
+  assert.ok(existsSync(join(ROOT, 'vs', 'openrouter', 'index.html')), 'sibling route /vs/openrouter/ missing');
+  const faqLd = [...baudwellHtml.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
+    .map((m) => JSON.parse(m[1]))
+    .find((obj) => obj['@type'] === 'FAQPage');
+  assert.ok(faqLd, 'baudwell missing FAQPage JSON-LD');
+  const faqText = JSON.stringify(faqLd);
+  assert.ok(faqText.includes(`$${UNLIMITED_PLAN.priceUsd}`), 'baudwell FAQPage JSON-LD missing derived Unlimited price');
+  assert.ok(faqText.includes(`${UNLIMITED_PLAN.maxConcurrentSlots} concurrent`), 'baudwell FAQPage JSON-LD missing derived concurrent streams');
+  assert.ok(faqText.includes(`$${perStream}`), 'baudwell FAQPage JSON-LD missing derived per-stream rate');
 });
 
-test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and all /vs/ pages stay in sync with rate-card v312 and Malibu Plans', () => {
+test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and all /vs/ pages stay in sync with rate-card v312 and Member Tiers', () => {
   const snapshot = JSON.parse(readFileSync(join(ROOT, 'src', 'data', 'live-snapshot.json'), 'utf8'));
   const byId = new Map(buildPricingCatalog(snapshot).map((m) => [m.id, m]));
 
   const dsUnc = byId.get('deepseek-v4.1-flash-uncensored');
-  const dsTee = byId.get('deepseek-v4.1-flash-uncensored-tee');
+  const dsTee = byId.get('deepseek-v4.1-flash-1214-uncensored-tee');
   const kimiUnc = byId.get('kimi-k3.1-pro-uncensored');
   const sonnet = byId.get('claude-sonnet-5.5');
   const opus = byId.get('claude-opus-5.5');
@@ -150,20 +226,95 @@ test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and al
   assert.ok(hasRatePair(llmsTxt.replace(/ in \/ /g, ' / '), dsUnc), 'public/llms.txt missing dsUnc rate');
   assert.ok(hasRatePair(llmsTxt.replace(/ in \/ /g, ' / '), dsTee), 'public/llms.txt missing dsTee rate');
   assert.ok(hasRatePair(llmsTxt.replace(/ in \/ /g, ' / '), kimiUnc), 'public/llms.txt missing kimiUnc rate');
-  assert.ok(llmsTxt.includes('$0.135 in / $0.510 out'), 'public/llms.txt missing Starter dsUnc rate');
-  assert.ok(llmsTxt.includes('$0.128 in / $0.485 out'), 'public/llms.txt missing Builder dsUnc rate');
-  assert.ok(llmsTxt.includes('$0.280 vs $0.485'), 'public/llms.txt missing updated Qwen vs DeepSeek Builder comparison');
+  // Every highlighted model line must match catalog input/output/cached rates (including TEE vs non-TEE separation).
+  for (const id of [
+    'deepseek-v4.1-flash-1214',
+    'deepseek-v4.1-flash-1214-uncensored',
+    'deepseek-v4.1-flash-1214-uncensored-tee',
+    'glm-5.3-flash-uncensored',
+    'qwen-4-35b-uncensored',
+    'glm-5.3-uncensored',
+    'kimi-k3.1-pro-uncensored',
+    'deepseek-v4.1-flash-uncensored',
+    'deepseek-v4.1-flash',
+  ]) {
+    const model = byId.get(id);
+    assert.ok(model, `missing ${id} in snapshot catalog`);
+    const prefix = `- \`${id}\`:`;
+    const line = llmsTxt.split('\n').find((l) => l.trimStart().startsWith(prefix));
+    assert.ok(line, `public/llms.txt missing highlight line for ${id}`);
+    assert.ok(hasRatePair(line.replace(/ in \/ /g, ' / '), model), `public/llms.txt mismatch for ${id}`);
+    assert.ok(line.includes(`(${model.price.cached} cached)`), `public/llms.txt cached rate mismatch for ${id}`);
+  }
+  // Cross-check deepseek-v4.1-flash-1214 cached rate against UNLIMITED_MODEL_CHOICES (mirrors live pricing-index.json).
+  const ds1214Line = llmsTxt.split('\n').find((l) => l.trimStart().startsWith('- `deepseek-v4.1-flash-1214`:'));
+  assert.ok(
+    ds1214Line && ds1214Line.includes(`($${UNLIMITED_MODEL_CHOICES.live1214.payg.cached} cached)`),
+    `public/llms.txt deepseek-v4.1-flash-1214 cached rate must match UNLIMITED_MODEL_CHOICES.live1214.payg.cached ($${UNLIMITED_MODEL_CHOICES.live1214.payg.cached})`,
+  );
+  // Member tiers (5/8/10/12% off 11 covered models) replaced the legacy Tier 1 / Tier 2 plan rates.
+  assert.ok(llmsTxt.includes('Starter ($9, 5% off)'), 'public/llms.txt missing Starter member discount');
+  assert.ok(llmsTxt.includes('Max ($149, 12% off)'), 'public/llms.txt missing Max member discount');
+  assert.ok(llmsTxt.includes('Covered models (11)'), 'public/llms.txt missing covered model list');
+  // llms.txt tells agents the tier rules and covered IDs: keep them tied to plans-data.
+  for (const t of MEMBER_TIERS) {
+    assert.ok(llmsTxt.includes(`${t.name} ($${t.priceUsd}, ${t.discountBps / 100}% off)`), `public/llms.txt missing ${t.name} terms`);
+  }
+  const llmsCovered = llmsTxt.match(/Covered models \((\d+)\): ([^\n]*?)\. Claude/);
+  assert.ok(llmsCovered, 'public/llms.txt covered model line has changed shape');
+  assert.equal(Number(llmsCovered[1]), MEMBER_COVERED_MODELS.length);
+  assert.deepEqual(
+    [...llmsCovered[2].matchAll(/`([^`]+)`/g)].map((m) => m[1]).sort(),
+    MEMBER_COVERED_MODELS.map((m) => m.slug).sort(),
+  );
+  assert.ok(llmsTxt.includes('`GET https://api.malibu.tech/v1/plans/catalog` (`member_tiers`'), 'public/llms.txt missing live catalog pointer');
+  assert.ok(llmsTxt.includes('$0.12/$0.72 vs $0.15/$0.56'), 'public/llms.txt missing Qwen vs DeepSeek PAYG comparison');
 
   const affHtml = readFileSync(join(ROOT, 'affiliate', 'index.html'), 'utf8');
   assert.ok(hasRatePair(affHtml.replace(/ in \/ /g, ' / '), dsUnc), 'affiliate/index.html missing dsUnc rate');
   assert.ok(hasRatePair(affHtml, dsTee), 'affiliate/index.html missing dsTee rate');
 
   const uncHubMd = readFileSync(join(ROOT, 'content', 'uncensored', 'index.md'), 'utf8');
-  assert.ok(uncHubMd.includes('$0.128 input and $0.485 output'), 'content/uncensored/index.md missing Builder dsUnc rate');
-  assert.ok(uncHubMd.includes('$0.280 vs $0.485'), 'content/uncensored/index.md missing Qwen vs DeepSeek comparison');
+  assert.ok(uncHubMd.includes('5% to 12% off live pay-as-you-go rates on 11 covered models'), 'content/uncensored/index.md missing member discount summary');
   assert.doesNotMatch(uncHubMd, /\$0\.08 input|\$0\.42 output|\$0\.420/, 'content/uncensored/index.md has stale Builder rate');
 
+  // The hub's live table shows member prices, so its FAQ types none that could disagree with it.
+  assert.doesNotMatch(uncHubMd, /\$[\d.]+ input and \$[\d.]+ output per 1M on [^.]*with (?:Starter|Builder|Pro|Max)/, 'content/uncensored/index.md types a member rate');
+
+  // Every page that types a member rate is checked against the derived value.
+  const QWEN = 'qwen-4-35b-a3b-uncensored';
+  const DS1214U = 'deepseek/deepseek-v4.1-flash-1214-uncensored';
+  const DS1214 = 'deepseek/deepseek-v4.1-flash-1214';
+  const MEMBER_QUOTES = [
+    ['docs/guides/janitor-ai.mdx', [[QWEN, 'builder'], [DS1214U, 'builder']]],
+    ['vs/openrouter/index.html', [[DS1214, 'max'], [DS1214U, 'max']]],
+    ['vs/featherless/index.html', [[QWEN, 'builder']]],
+    ['docs/guides/freebuff-freemilk.mdx', [[DS1214, 'starter'], [DS1214, 'builder'], [DS1214U, 'starter'], [DS1214U, 'builder']]],
+    ['content/uncensored/crypto-usdc-x402-ai-api.md', [[DS1214U, 'starter'], [DS1214U, 'builder'], [QWEN, 'builder']]],
+    ['content/uncensored/qwen-4-35b-uncensored-vs-deepseek-v41-uncensored.md', [[QWEN, 'starter'], [QWEN, 'builder'], [QWEN, 'max']]],
+  ];
+  for (const [rel, pairs] of MEMBER_QUOTES) {
+    const text = readFileSync(join(ROOT, rel), 'utf8');
+    for (const [apiId, tierId] of pairs) assertMemberPair(text, rel, apiId, tierId);
+  }
+
   const STALE_PATTERNS = [
+    // Legacy Tier 1 / Tier 2 plan rates retired by member tiers.
+    /\$0\.014\s*(?:in\s*)?\/\s*\$0\.105/,
+    /\$0\.128\s*(?:in\s*)?\/\s*\$0\.485/,
+    /\$0\.135\s*(?:in\s*)?\/\s*\$0\.510/,
+    /\$0\.082\s*(?:in\s*)?\/\s*\$0\.280/,
+    /\bTier [12] member rates?\b/,
+    // Retired plan wording ("Tier 1 ($9)", "Tier 2 ($19+) member rates", "credits + Tier 2").
+    // Confined ZDR Tier 1/2 and affiliate Tier 2 stay allowed.
+    /\bTier [12]\s*\(\$\d/,
+    /\bTier [12]\b[^.\n]{0,30}\bmember rates?\b/i,
+    /credits \+ Tier [12]\b/i,
+    /\$0\.280 vs \$0\.485/,
+    /\bBuilder Plan (?:output )?rates\b/,
+    /\bbuilder plan savings\b/i,
+    /\bfresh \$\d+ (?:Starter|Builder)/i,
+    /-93% on Plans/,
     /\$0\.120\s*(?:in\s*)?\/\s*\$0\.480/,
     /\$0\.290?\s*(?:in\s*)?\/\s*\$1\.190?/,
     /\$0\.40\s*(?:in\s*)?\/\s*\$1\.60/,
@@ -191,6 +342,19 @@ test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and al
     'vs/cloud-apis/index.html',
     'vs/venice/index.html',
     ...COMPETITORS.map((c) => `vs/${c.slug}/index.html`),
+    'content/uncensored/index.md',
+    'content/uncensored/crypto-usdc-x402-ai-api.md',
+    'content/uncensored/deepseek-v41-uncensored-vs-glm-53-uncensored.md',
+    'content/uncensored/qwen-4-35b-uncensored-vs-deepseek-v41-uncensored.md',
+    'content/uncensored/free-uncensored-ai-api.md',
+    'content/uncensored/abliterated-vs-uncensored.md',
+    'docs/guides/freebuff-freemilk.mdx',
+    'docs/guides/pi-provider.mdx',
+    'docs/guides/janitor-ai.mdx',
+    'docs/guides/economics.mdx',
+    'docs/guides/pricing-comparison.mdx',
+    'docs/operations/model-catalog.mdx',
+    'docs/guides/sillytavern.mdx',
   ];
 
   for (const rel of guardedFiles) {
@@ -220,4 +384,26 @@ test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and al
 
   const nearAiHtml = readFileSync(join(ROOT, 'vs', 'near-ai', 'index.html'), 'utf8');
   assert.doesNotMatch(nearAiHtml, /Lower hardware TEE rate on Malibu|lower TEE rates/i, 'vs/near-ai must not claim lower TEE rate than NEAR AI');
+});
+
+test('/vs/ pages, uncensored content, and the hub template use Pricing and Member Tiers naming', () => {
+  const files = [
+    ...readdirSync(join(ROOT, 'vs'), { withFileTypes: true })
+      .filter((d) => d.isDirectory() && existsSync(join(ROOT, 'vs', d.name, 'index.html')))
+      .map((d) => join('vs', d.name, 'index.html')),
+    join('vs', 'index.html'),
+    ...readdirSync(join(ROOT, 'content', 'uncensored')).filter((f) => f.endsWith('.md')).map((f) => join('content', 'uncensored', f)),
+    join('scripts', 'build-seo.mjs'),
+  ];
+  // Intentionally scans every page in these folders, not only files a PR touches, so retired
+  // naming can't come back anywhere on the /vs/ or /uncensored/ surface. Only deposited credits
+  // never expire; Member Tiers last 30 days and grant a discount, not an allowance.
+  // The tier-name check stays case-sensitive so competitors' lowercase "plan" copy doesn't trip it.
+  const retiredNames = /Malibu Plans|\b(?:Starter|Builder|Pro|Max) Plan\b/;
+  const falseClaims = /non-expiring (?:Member Tiers?|Starter|Builder|Pro|Max|(?:\w+ )?plans?)\b|Member Tiers? allowances?|plans never expire/i;
+  for (const rel of files) {
+    const text = readFileSync(join(ROOT, rel), 'utf8');
+    assert.doesNotMatch(text, retiredNames, `${rel} uses retired plan naming`);
+    assert.doesNotMatch(text, falseClaims, `${rel} calls tiers or plans non-expiring, or tiers an allowance`);
+  }
 });

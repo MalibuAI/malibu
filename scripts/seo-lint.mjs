@@ -165,7 +165,7 @@ export function lintSeoDocument({ filePath, content, nowMs = Date.now(), checkFr
     issues.push({ rule: 'ascii-quotes', message: 'Smart curly quotes are banned; use straight ASCII quotes.' });
   }
   if (WHOLESALE_PASS_RE.test(content)) {
-    issues.push({ rule: 'brand-naming', message: 'Banned phrase "Wholesale Pass"; always use "Malibu Plans" (Starter, Builder, Pro, Max Plan).' });
+    issues.push({ rule: 'brand-naming', message: 'Banned phrase "Wholesale Pass"; use "Member Tiers" (Starter, Builder, Pro, Max) and "Unlimited Plan" under "Pricing".' });
   }
   if (INTERNAL_LEAK_RE.test(content)) {
     issues.push({ rule: 'internal-leak', message: 'Internal term detected (streamvc / docs-internal / local home path).' });

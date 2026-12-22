@@ -53,7 +53,8 @@ test('/console/balance/?topup=<amount> and ?plan=<tier> are read and preserved a
   assert.match(consoleHtml, /takeReturnParams/);
   assert.match(consoleHtml, /savePendingPlan/);
   assert.match(consoleHtml, /function escapeHtml\(/);
-  assert.match(consoleHtml, /summary\.focus && Number\(summary\.focus\.totalSlots\) > 0/);
+  assert.match(consoleHtml, /Number\(summary\.flagship\.totalSlots\) > 0/);
+  assert.match(consoleHtml, /Number\(summary\.selected\.totalSlots\) > 0/);
 
   const { renderSignedOutHtml } = await import('../console/views/balance-helpers.mjs');
   const starterSignedOut = renderSignedOutHtml('starter');

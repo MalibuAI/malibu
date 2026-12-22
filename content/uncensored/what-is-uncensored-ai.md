@@ -40,7 +40,7 @@ Running an unfiltered model on an opaque hosted API creates an obvious contradic
 
 Malibu addresses this at the routing layer rather than hiding behind vague "zero logging" marketing claims:
 
-- **Confidential Hardware TEE Routes:** SKUs like DeepSeek V4.1 Flash Uncensored TEE run inside Intel TDX / NVIDIA Confidential Compute enclaves using RFC 9458 EHBP request body encryption and Confined ZDR OS sandboxing, verifiable live at [malibu.tech/verify](/verify/).
+- **Confidential Hardware TEE Routes:** SKUs like DeepSeek V4.1 Flash 1214 Uncensored TEE run inside Intel TDX / NVIDIA Confidential Compute enclaves using RFC 9458 EHBP request body encryption and Confined ZDR OS sandboxing, verifiable live at [malibu.tech/verify](/verify/).
 - **Standard Apple Silicon Pool Routes:** Cost-efficient MLX pool routes (including free-allowance SKUs like GLM 5.3 Flash Uncensored) execute in operator Mac memory and are clearly marked as non-TEE routes in our catalog and [Privacy Policy](/privacy/).
 - **Direct OpenAI & Anthropic Endpoints:** Call models directly at `https://api.malibu.tech/v1` with standard SDKs or pay per call over x402 without installing local binaries.
 

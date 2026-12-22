@@ -11,12 +11,16 @@
   <meta property="og:description" content="Check the Intel TDX quote, HPKE key binding, pinned measurements and event log of api.malibu.tech in your browser or from the CLI." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://malibu.tech/verify/" />
-  <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+  <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg?v=4" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Malibu: Unlimited tokens. $29 a month." />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@malibuonbase" />
   <meta name="twitter:title" content="Verify Malibu&rsquo;s TEE" />
   <meta name="twitter:description" content="Check the Intel TDX quote, HPKE key binding, pinned measurements and event log of api.malibu.tech in your browser or from the CLI." />
-  <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+  <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg?v=4" />
+  <meta name="twitter:image:alt" content="Malibu: Unlimited tokens. $29 a month." />
   <title>Verify Malibu's TEE · Malibu</title>
   <script type="application/ld+json">
   {
@@ -54,10 +58,10 @@
 <a href="#main-content" class="skip-link">Skip to content</a>
 
 <!--news-banner-->
-<div class="news-banner" role="region" aria-label="Site announcements" data-news-banner data-news-id="deepseek-v41-flash-plans-2026-12-09">
+<div class="news-banner" role="region" aria-label="Site announcements" data-news-banner data-news-id="plans-up-to-12-off-2026-12-21">
   <a class="news-banner-link" data-news-link href="/plans/">
     <span class="news-banner-badge" data-news-badge>PRICING</span>
-    <span class="news-banner-text" data-news-text>DeepSeek V4.1 Flash at $0.014/$0.105 per 1M (up to 95% off DeepSeek $0.30/$1.20 API, 24/7) on Malibu Plans: deposit $19, keep 100% as credits</span>
+    <span class="news-banner-text" data-news-text>Member Tiers: deposit $9+ in 30 days for up to 12% off 11 popular models. No subscription, credits never expire</span>
     <svg class="news-banner-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.25 2.5 L7.75 6 L4.25 9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </a>
   <div class="news-banner-controls">
@@ -80,7 +84,7 @@
   <div data-nav-menu id="site-nav-menu" class="nav-menu">
     <div class="nav-links">
       <a href="/models/">Models</a>
-      <a href="/plans/">Plans</a>
+      <a href="/plans/">Pricing</a>
       <a href="/unlimited/">Unlimited</a>
       <a href="/affiliate/">Affiliate</a>
       <a href="/network/">Network</a>
@@ -179,7 +183,7 @@
       </div>
     </div>
     <p class="verify-summary">
-      dstack measures <code>app_compose.json</code> into <code>RTMR3</code> as a <code>compose-hash</code> event. The live check replays the event log to the quoted <code>RTMR3</code>, reads that <code>compose_hash</code>, and rebuilds <code>MRCONFIGID</code> from the same measured values. To tie the hash to reviewed source, run <code>verify_app_compose.py</code> on the deployed <code>app_compose.json</code>.
+      dstack measures <code>app_compose.json</code> into <code>RTMR3</code> as a <code>compose-hash</code> event. The live check replays the event log to the quoted <code>RTMR3</code>, reads that <code>compose_hash</code>, and rebuilds <code>MRCONFIGID</code> from the same measured values. During rolling gateway deploys, the app authorizes two reviewed compose files on <code>main</code>: <code>docker-compose.prod.yaml</code> for the serving primary and <code>docker-compose.standby.yaml</code> for the warm standby replica (which holds no public port). To tie either hash to reviewed source, run <code>verify_app_compose.py</code> on the deployed <code>app_compose.json</code>.
     </p>
     <h3 class="verify-subhead">Measured by the live quote</h3>
     <div class="verify-kv-grid">
@@ -219,6 +223,11 @@
     <div class="verify-code-box">
       <code id="compose-cmd-text">git clone https://github.com/MalibuAI/malibu-core.git &amp;&amp; cd malibu-core &amp;&amp; git checkout --detach origin/main &amp;&amp; python3 -I -B deploy/tee/verify_app_compose.py app_compose.json --target prod</code>
       <button id="copy-compose-cmd-btn" type="button" class="verify-btn">Copy</button>
+    </div>
+    <p class="verify-summary">To check a standby replica&rsquo;s <code>app_compose.json</code> instead, use <code>--target standby</code>.</p>
+    <div class="verify-code-box">
+      <code id="compose-standby-cmd-text">git clone https://github.com/MalibuAI/malibu-core.git &amp;&amp; cd malibu-core &amp;&amp; git checkout --detach origin/main &amp;&amp; python3 -I -B deploy/tee/verify_app_compose.py app_compose.json --target standby</code>
+      <button id="copy-compose-standby-cmd-btn" type="button" class="verify-btn">Copy</button>
     </div>
   </section>
 
@@ -353,7 +362,7 @@ go run ./cmd/macprovider-verify tee --url https://api.malibu.tech --json</code><
           <div class="site-footer-col-title">Product</div>
           <div class="site-footer-links">
             <a href="/models/">Models</a>
-            <a href="/plans/">Plans</a>
+            <a href="/plans/">Pricing</a>
             <a href="/verify/" aria-current="page">Verify</a>
             <a href="/console/">Console &amp; Chat</a>
             <a href="/console/keys/">API Keys</a>
@@ -381,7 +390,10 @@ go run ./cmd/macprovider-verify tee --url https://api.malibu.tech --json</code><
                 <span>@malibuonbase</span>
               </a>
               <a href="https://t.me/+r3xhuwhFO-00Yjdk" target="_blank" rel="noopener noreferrer">Telegram</a>
-              <a href="https://github.com/MalibuAI/malibu" target="_blank" rel="noopener">GitHub</a>
+              <a href="https://www.trustpilot.com/review/malibu.tech" target="_blank" rel="noopener noreferrer">Trustpilot</a>
+              <a href="https://github.com/MalibuAI/malibu" target="_blank" rel="noopener noreferrer">GitHub</a>
+              <a href="https://www.instagram.com/askmalibu/" target="_blank" rel="me noopener">Instagram</a>
+              <a href="https://www.threads.com/@askmalibu" target="_blank" rel="me noopener">Threads</a>
               <a href="mailto:team@malibu.tech">Contact</a>
             </div>
           </div>

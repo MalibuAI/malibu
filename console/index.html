@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Malibu Console: discounted AI router, uncensored open-weight models, NVIDIA TEE enclaves, Malibu Plans, and API key sellers market." />
+  <meta name="description" content="Malibu Console: discounted AI router, uncensored open-weight models, NVIDIA TEE enclaves, Member Tiers, and Unlimited Plan." />
   <title>Malibu · Console</title>
   <meta name="theme-color" content="#143A45" />
   <link rel="canonical" href="https://malibu.tech/console/" />
@@ -170,6 +170,12 @@
     .modal-backdrop { position: fixed; inset: 0; background: rgba(15,27,38,0.72); display: none; align-items: center; justify-content: center; z-index: 50; backdrop-filter: blur(4px); }
     .modal-backdrop.open { display: flex; }
     .model-pick .price { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: rgba(255,198,41,0.75); margin-left: 6px; white-space: nowrap; flex-shrink: 0; }
+    .model-pick .price-note { display: block; margin-top: 1px; font-family: 'Hanken Grotesk', sans-serif; font-size: 10px; color: rgba(250, 251, 255, 0.62); }
+    /* On phones the note wraps under the price, so it takes no width from the model select. */
+    @media (max-width: 820px) {
+      .model-pick:not(.effort-pick) { height: auto; min-height: 36px; padding-block: 5px; }
+      .model-pick .price-note { width: 0; min-width: 100%; white-space: normal; line-height: 1.25; }
+    }
     .receipt-link { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; color: #FFC629; }
     .receipt-link:hover { color: #FAFBFF; }
     .receipt-pre { background: #0C3A45; border: 1px solid rgba(250, 251, 255,0.10); border-radius: 8px; padding: 12px; font-family: 'JetBrains Mono', monospace; font-size: 11px; word-break: break-all; max-height: 200px; overflow: auto; color: rgba(250, 251, 255,0.88); }
@@ -307,8 +313,8 @@
         <button class="item" type="button" data-workspace="studio"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="10" height="9" rx="1.4"/><circle cx="5.1" cy="5.5" r="1"/><path d="M2.5 10 L5.8 7.2 L8 9 L9.8 7.6 L11.5 10"/></svg> Studio</button>
         <button class="item" type="button" data-workspace="keys"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4.8" cy="7" r="2.3"/><path d="M7.1 7 H12 M10 7 V9 M12 7 V9"/></svg> API keys</button>
         <button class="item" type="button" data-workspace="usage"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 7 H4 L5.8 3 L8.2 11 L10 7 H12.5"/></svg> Usage</button>
-        <button class="item" type="button" data-workspace="balance"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4 H12 V11 H2 Z M2 4 L9 2 V4 M9 7.5 H12"/></svg> Plans &amp; Billing</button>
-        <button class="item" type="button" data-workspace="earn"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="M7 4.2 V9.8 M5.2 6.2 C5.2 5.4 6 5 7 5 C8 5 8.8 5.4 8.8 6.2 C8.8 7 8 7.2 7 7.4 C6 7.6 5.2 7.9 5.2 8.7 C5.2 9.4 6 9.8 7 9.8 C8 9.8 8.8 9.4 8.8 8.7"/></svg> Earn</button>
+        <button class="item" type="button" data-workspace="balance"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4 H12 V11 H2 Z M2 4 L9 2 V4 M9 7.5 H12"/></svg> Pricing &amp; Billing</button>
+        <button class="item" type="button" data-workspace="tickets"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.2 H12 V9.4 H5.4 L2.4 11.8 V9.4 H2 Z"/></svg> Support</button>
       </nav>
 
       <div class="rail-section" data-recent-section hidden>
@@ -321,10 +327,10 @@
     <div class="rail-footer">
       <button type="button" class="rail-balance-pill" data-workspace="balance" data-rail-nav-ignore aria-label="Balance, open Billing">
         <div class="rbp-row">
-          <span class="rbp-lbl">Balance</span>
+          <span class="rbp-lbl" data-rail-label>Balance</span>
           <span class="rbp-val" data-rail-balance>Pay-As-You-Go</span>
         </div>
-        <div class="rbp-sub" data-rail-quota>1M/day free quota · Up to 95% off</div>
+        <div class="rbp-sub" data-rail-quota>1M/day free quota · Up to 71% off</div>
       </button>
       <div class="rail-account-row">
         <button type="button" class="rail-account-btn" data-open-settings>
@@ -339,12 +345,14 @@
         <a href="/docs">Docs ↗</a>
         <a href="https://t.me/+r3xhuwhFO-00Yjdk" target="_blank" rel="noopener noreferrer" aria-label="Join the Malibu Telegram community">Telegram ↗</a>
         <a href="https://malibu.tech/docs/litepaper#the-token-flywheel">$MALIBU</a>
+        <a href="#cookie-settings">Cookies</a>
       </nav>
     </div>
   </aside>
 
   <!-- MAIN PANEL -->
   <section class="panel" data-panel>
+    <div data-past-due-banner-slot></div>
 
     <div class="panel-head" data-chat-head>
       <button type="button" class="rail-toggle" data-rail-toggle aria-label="Open menu" aria-controls="console-rail" aria-expanded="false">
@@ -368,7 +376,6 @@
         <button type="button" data-mode="agent">Agent<span class="mode-ext"> · tools &amp; code</span></button>
       </div>
       <div class="status">
-        <span><span class="dot" data-pool-dot></span> <span data-live-nodes class="skeleton-pulse">checking pool…</span></span>
         <span class="pool-slots-pill" data-pool-slots hidden></span>
         <span class="activity-header" data-activity-header hidden>
           <span class="activity-dots sm" aria-hidden="true"><span></span><span></span><span></span></span>
@@ -391,7 +398,6 @@
       </button>
       <span class="ws-title" data-workspace-title>Home</span>
       <div class="ws-head-actions">
-        <span class="status ws-head-status"><span><span class="dot" data-pool-dot></span> <span data-live-nodes class="skeleton-pulse">checking pool…</span></span></span>
         <button type="button" class="ws-close" data-close-workspace>Chat →</button>
         <button class="settings-btn" data-open-settings type="button" title="Sign in">
           <span class="auth-dot"></span>
@@ -502,7 +508,7 @@
       <div class="signin-alt">
         <button class="btn ghost signin-key-toggle" type="button" data-toggle-advanced>Paste an API key</button>
       </div>
-      <p class="signin-footnote"><a href="/privacy/" target="_blank" rel="noopener">Privacy</a> · <a href="/terms/" target="_blank" rel="noopener">Terms</a> · Community routes are operator-readable (non-TEE).</p>
+      <p class="signin-footnote"><a href="/privacy/" target="_blank" rel="noopener">Privacy</a> · <a href="/terms/" target="_blank" rel="noopener">Terms</a> · <a href="#cookie-settings">Cookie settings</a> · Community routes are operator-readable (non-TEE).</p>
     </div>
     <form data-advanced hidden onsubmit="return false;">
       <div data-saved-key hidden>
@@ -566,18 +572,24 @@
 
 <script type="module">
   import {
-    getStatus, listModels, getUsage, getBalance, getRateCard, chatStream, loadKey, saveKey, saveDemoToken, authMode,
+    getStatus, listModels, getUsage, getBalance, getRateCard, getDisplayRateCard, chatStream, loadKey, saveKey, saveDemoToken, authMode,
     SESSION_CHANGED_EVENT,
     ensureDemoToken, createThreadId, loadThreads, upsertThread, getThread,
     formatBillMeta, formatTokenCount, formatModelPrice, loadSettings, saveSettings,
     checkQuotaAlert, estimateLocalSpendUsd, quotaPct, filterPoolModels, isModelAllowed,
-    isInvalidLocalCredential, fetchNetworkOverview, shouldClearInvalidKeyAfterUsageFailure,
+    isInvalidLocalCredential, shouldClearInvalidKeyAfterUsageFailure,
     syncStoredReferralIfNeeded,
+    getMyPlan, createUnlimitedPortalSession,
   } from './api.js';
   import { modelDisplayName } from '../j/network-routability.mjs';
-  import { canonicalCatalogId } from '../src/models-data.mjs';
+  import { canonicalCatalogId, listPrice, memberPriceMarkHtml, memberPriceShortNoteText } from '../src/models-data.mjs';
+  import { captureFirstTouchReferral } from '../src/referral-attribution.mjs';
+  import { captureAdAttribution } from '../src/ad-attribution.mjs';
+  import { trackAuthComplete } from '../src/datalayer.mjs';
+  import { mountPastDueBanner } from './plans-banner.mjs';
+  import { isSafeStripePortalUrl, unlimitedRailPill, unlimitedReturnUrl } from './views/unlimited-subscription.mjs';
   import { extractLiveCapabilities, mediaModelKind, renderChatCapabilityBadgesHtml, summarizeFreePoolStatus } from './catalog-helpers.mjs';
-  import { renderInsufficientBalanceCtaHtml, renderQuotaExhaustedCtaHtml } from './keys-snippets.mjs';
+  import { FREE_QUICKSTART_MODEL, renderInsufficientBalanceCtaHtml, renderQuotaExhaustedCtaHtml, renderRoutedBillingCtaHtml } from './keys-snippets.mjs';
   import { runAgentLoop } from './agent.js';
   import { savePendingPlan, startGitHubSignIn, startGoogleSignIn, takeReturnParams, takeSignInProvider } from './auth.js';
   import {
@@ -600,6 +612,45 @@
   import { initScroller } from './ui/scroller.js';
   import { addMarker, removeMarker } from './ui/markers.js';
 
+  // Capture first-touch ?ref= attribution immediately on Console load before
+  // checking auth mode so signed-out direct-to-console links persist it across
+  // OAuth and wallet sign-in.
+  captureFirstTouchReferral();
+  captureAdAttribution();
+
+  // Sidebar pill state for the key in use. The plan comes from the past-due
+  // banner's own request, so the pill adds no API call.
+  const rail = { key: loadKey(), plan: null, balanceText: '', quotaText: '' };
+  function syncRailKey() {
+    const key = loadKey();
+    if (key !== rail.key) Object.assign(rail, { key, plan: null, balanceText: '', quotaText: '' });
+    return key;
+  }
+  async function fetchPlanForRail() {
+    const forKey = loadKey();
+    const plan = await getMyPlan();
+    if (syncRailKey() === forKey && !plan?.unavailable) {
+      rail.plan = plan;
+      paintRailPill();
+    }
+    return plan;
+  }
+
+  const pastDueBanner = mountPastDueBanner(document.querySelector('[data-past-due-banner-slot]'), {
+    isSignedIn: () => authMode() === 'key',
+    fetchPlan: fetchPlanForRail,
+    onUpdateCard: async () => {
+      const res = await createUnlimitedPortalSession({
+        returnUrl: unlimitedReturnUrl('/console/balance/?plan=unlimited'),
+      });
+      if (isSafeStripePortalUrl(res?.portal_url)) {
+        window.location.assign(res.portal_url);
+        return;
+      }
+      window.location.assign('/console/balance/?plan=unlimited');
+    },
+  });
+
   const streamViewport = document.querySelector('[data-stream]');
   const stream = document.querySelector('[data-stream] .stream-inner');
   const scroller = initScroller(streamViewport, document.querySelector('[data-scroll-jump]'));
@@ -608,13 +659,13 @@
   const submit = document.querySelector('[data-submit]');
   const modelEl = document.querySelector('[data-model]');
   const railModelsEl = document.querySelector('[data-rail-models]');
-  const liveNodesEls = document.querySelectorAll('[data-live-nodes]');
   const poolSlotsEl = document.querySelector('[data-pool-slots]');
-  const poolDotEls = document.querySelectorAll('[data-pool-dot]');
   const authLabelEls = document.querySelectorAll('[data-auth-label]');
   const settingsBtns = document.querySelectorAll('[data-open-settings]');
   const railBalanceEl = document.querySelector('[data-rail-balance]');
   const railQuotaEl = document.querySelector('[data-rail-quota]');
+  const railLabelEl = document.querySelector('[data-rail-label]');
+  const railPillEl = document.querySelector('.rail-balance-pill');
   const railAccountEl = document.querySelector('[data-rail-account]');
   const railAccountBtn = document.querySelector('.rail-account-btn');
   const modalEl = document.querySelector('[data-modal]');
@@ -678,6 +729,7 @@
   const crumbTitleEl = document.querySelector('[data-crumb-title]');
 
   let rateCard = null;
+  let displayRateCard = null; // picker label only, never spend
   let lastStatusPayload = null;
   let currentReceipt = '';
   let toolApprovalResolve = null;
@@ -699,6 +751,21 @@
     toast._t = setTimeout(() => toastEl.classList.remove('show'), 3200);
   }
 
+  function paintRailPill() {
+    syncRailKey();
+    const signedIn = authMode() === 'key';
+    const pill = (signedIn && unlimitedRailPill(rail.plan, rail.balanceText)) || {
+      label: 'Balance',
+      value: signedIn && rail.balanceText ? `${rail.balanceText} USDC` : 'Pay-As-You-Go',
+      sub: (signedIn && rail.quotaText) || '1M/day free Mac pool quota',
+      ariaLabel: 'Balance, open Billing',
+    };
+    if (railLabelEl) railLabelEl.textContent = pill.label;
+    if (railBalanceEl) railBalanceEl.textContent = pill.value;
+    if (railQuotaEl) railQuotaEl.textContent = pill.sub;
+    railPillEl?.setAttribute('aria-label', pill.ariaLabel);
+  }
+
   window.addEventListener(SESSION_CHANGED_EVENT, () => refreshAuthBadge());
   function refreshAuthBadge() {
     const mode = authMode();
@@ -706,6 +773,7 @@
       btn.classList.toggle('signed-in', mode === 'key');
       btn.title = mode === 'key' ? 'Account session' : 'Sign in';
     });
+    if (typeof pastDueBanner !== 'undefined') pastDueBanner.refresh();
     const wSession = readWalletAuthSession();
     const label = mode === 'key'
       ? (wSession ? formatShortAddress(wSession.address) : 'Signed in')
@@ -720,12 +788,8 @@
             : (k ? `Key · ${k.slice(0, 7)}…${k.slice(-4)}` : 'Signed in'))
         : (mode === 'demo' ? 'Demo session · Sign in' : 'Guest · Sign in');
     }
-    if (mode !== 'key') {
-      if (railBalanceEl) railBalanceEl.textContent = 'Pay-As-You-Go';
-      if (railQuotaEl) railQuotaEl.textContent = '1M/day free Mac pool quota';
-    } else {
-      syncStoredReferralIfNeeded();
-    }
+    paintRailPill();
+    if (mode === 'key') syncStoredReferralIfNeeded();
   }
 
   function formatChatError(e) {
@@ -753,8 +817,20 @@
       } catch { /* ignore malformed body */ }
       return {
         kind: 'payment',
-        msg: apiMsg || 'Balance or Malibu Plan limit reached.',
+        msg: apiMsg || 'Balance or tier limit reached.',
       };
+    }
+    if (
+      code === 'routed_model_billing_unsupported'
+      || code === 'routed_model_demo_forbidden'
+      || code === 'routed_model_wallet_session_forbidden'
+    ) {
+      const msg = code === 'routed_model_demo_forbidden'
+        ? 'This paid model requires a signed-in account with credits. Switch to GLM 5.3 Flash Uncensored to keep chatting for free.'
+        : (code === 'routed_model_wallet_session_forbidden'
+            ? 'This paid model requires prepaid credits or a Member Tier. Add credits in Pricing & Billing or switch to a free model.'
+            : 'This paid model requires credits or a Member Tier. Your 1M/day free quota covers free models such as GLM 5.3 Flash Uncensored.');
+      return { kind: 'routed_billing', code, msg };
     }
     if (status === 401) {
       if (authMode() === 'key') {
@@ -763,7 +839,7 @@
           msg: 'Your API key was rejected (HTTP 401). Paste or mint a working key.',
         };
       }
-      return { kind: 'quota', signedIn: false, code, msg: 'Quota used. Sign in with GitHub, an active wallet, or an instant email API key to unlock the 1M/day free quota.' };
+      return { kind: 'quota', signedIn: false, code, msg: 'Quota used. Sign in with Google, GitHub, or an active wallet to unlock the 1M/day free quota.' };
     }
     if (status === 429) {
       const isSignedIn = authMode() === 'key' || Boolean(readWalletAuthSession());
@@ -771,13 +847,13 @@
         const isFreeQuota = code === 'quota_exhausted' || code === 'provisional_quota_exceeded';
         const isRateOrConcurrency = code === 'account_concurrency_exceeded' || code === 'account_request_rate_exceeded';
         const msg = isFreeQuota
-          ? 'Daily free quota reached (or your account is in prepaid-only mode). Add credits from $9 (Starter Plan) or $19 (Builder Plan) for 100% spendable, non-expiring credits. Prepaid wallets also unlock the 1M/day free tier after any $1+ deposit.'
+          ? 'Daily free quota reached (or your account is in prepaid-only mode). Deposit from $9 (Starter, 5% off) or $19 (Builder, 8% off) for 100% spendable, non-expiring credits and automatic member discounts on 11 covered models. Prepaid wallets also unlock the 1M/day free tier after any $1+ deposit.'
           : (isRateOrConcurrency
               ? 'Free-tier concurrency or rate limit reached. Wait a moment to retry, or add credits for higher concurrency and priority routing.'
               : 'Rate or capacity limit reached. Wait a moment to retry, or open Billing to inspect your balance and capacity.');
         return { kind: 'quota', signedIn: true, code, msg };
       }
-      return { kind: 'quota', signedIn: false, code, msg: 'Quota used. Sign in with GitHub, an active wallet, or an instant email API key to unlock the 1M/day free quota.' };
+      return { kind: 'quota', signedIn: false, code, msg: 'Quota used. Sign in with Google, GitHub, or an active wallet to unlock the 1M/day free quota.' };
     }
     if (code === 'unsupported_media' || code === 'unsupported_content_shape') {
       return {
@@ -939,6 +1015,10 @@
     restored.set('auth', bootAuthParam);
     const qs = restored.toString();
     history.replaceState({}, '', qs ? `${location.pathname}?${qs}` : location.pathname);
+    // Idempotent first-touch capture: preserves any earlier referral and backfills
+    // restored ?ref= if storage was unavailable before OAuth redirect.
+    captureFirstTouchReferral();
+    captureAdAttribution();
   }
 
   const workspace = createWorkspace({
@@ -966,9 +1046,27 @@
         modelEl.value = id;
         updateModelPrice();
         syncVisionUi();
+        updatePoolSlotsDisplay();
       }
     },
   });
+
+  import('../src/support-chat-drawer.mjs')
+    .then(({ initConsoleSupportChat }) => {
+      initConsoleSupportChat({
+        getApiKey: loadKey,
+        onOpenTickets: (ticketId) => {
+          if (ticketId) {
+            const params = new URLSearchParams(location.search);
+            params.set('view', 'tickets');
+            params.set('ticket', ticketId);
+            history.replaceState({}, '', `${location.pathname}?${params.toString()}`);
+          }
+          workspace.open('tickets');
+        },
+      });
+    })
+    .catch((err) => console.warn('[malibu-support] chat drawer init failed', err));
 
   function openReceipt(receipt) {
     if (!receipt) return;
@@ -979,6 +1077,13 @@
 
   function updateModelPrice() {
     if (!rateCard || !modelEl.value) { modelPriceEl.textContent = ''; return; }
+    // Member models show the top member tier price with the "*" and a short
+    // visible note on who gets it, like every price list. Spend estimates keep rateCard.
+    const price = displayRateCard ? listPrice(displayRateCard, modelEl.value) : null;
+    if (price?.memberDiscountBps) {
+      modelPriceEl.innerHTML = `${escapeHtml(price.prompt)}/${escapeHtml(price.completion)} per M${memberPriceMarkHtml(price)}<span class="price-note">${escapeHtml(memberPriceShortNoteText(price))}</span>`;
+      return;
+    }
     modelPriceEl.textContent = formatModelPrice(modelEl.value, rateCard);
   }
 
@@ -1289,6 +1394,7 @@
       onSaveKey: (k) => saveKey(k),
       onStatus: (msg, isErr) => setWalletStatus(msg, isErr),
       onSignedIn: (res) => {
+        trackAuthComplete({ method: 'wallet', isNewAccount: Boolean(res?.is_new_account) });
         refreshAuthBadge();
         syncAuthModal();
         renderSavedKey();
@@ -1435,14 +1541,6 @@
   if (q || demoParam === 'agent') grow();
   input.addEventListener('input', grow);
 
-  function setPoolDot(kind) {
-    poolDotEls.forEach((el) => {
-      el.classList.remove('warn', 'bad');
-      if (kind === 'warn') el.classList.add('warn');
-      if (kind === 'bad') el.classList.add('bad');
-    });
-  }
-
   function openBalanceWorkspace(planId = '') {
     const nextUrl = new URL(location.href);
     if (planId) {
@@ -1460,41 +1558,53 @@
       displayName: modelDisplayName,
     });
     const welcomeNoteEl = stream.querySelector('[data-welcome-pool-note]');
-    const focus = summary.focus && Number(summary.focus.totalSlots) > 0 ? summary.focus : null;
-    if (!summary.available || (!focus && summary.totalSlots <= 0)) {
-      for (const node of [poolSlotsEl, welcomeNoteEl]) {
-        if (!node) continue;
-        node.textContent = '';
-        node.hidden = true;
-        node.classList.remove('is-busy');
-      }
-      return;
-    }
-
-    const activeFree = focus ? focus.freeSlots : summary.freeSlots;
-    const activeTotal = focus ? focus.totalSlots : summary.totalSlots;
-    const busy = activeFree === 0;
-    const compactText = `${activeFree}/${activeTotal} free slots`;
+    const selectedId = String(modelEl.value || '').trim();
+    const selectedCanon = selectedId ? String(canonicalCatalogId(selectedId) || selectedId).trim().toLowerCase() : '';
+    const activeModelName = selectedId ? modelDisplayName(selectedId) : 'GLM 5.3 Flash Uncensored';
+    const isFreeFlagship = !selectedCanon || selectedCanon === 'glm-5.3-flash-uncensored';
+    const flagshipFocus = summary.flagship
+      && summary.flagship.canonicalId === 'glm-5.3-flash-uncensored'
+      && Number(summary.flagship.totalSlots) > 0
+      ? summary.flagship
+      : null;
+    const selectedFocus = summary.selected && Number(summary.selected.totalSlots) > 0
+      ? summary.selected
+      : null;
+    const pillFocus = selectedFocus || (isFreeFlagship ? flagshipFocus : null);
 
     if (poolSlotsEl) {
-      poolSlotsEl.textContent = compactText;
-      poolSlotsEl.title = focus
-        ? `Free pool: ${focus.name} (${compactText}). Funded credits skip shared free queues.`
-        : 'Live free Mac pool concurrency slots. Funded credits skip shared free queues.';
-      poolSlotsEl.classList.toggle('is-busy', busy);
-      poolSlotsEl.hidden = false;
+      if (summary.available && pillFocus) {
+        const busy = pillFocus.freeSlots === 0;
+        const compactText = `${pillFocus.freeSlots}/${pillFocus.totalSlots} free slots`;
+        poolSlotsEl.textContent = compactText;
+        poolSlotsEl.title = `Free pool: ${pillFocus.name} (${compactText}). Funded credits skip shared free queues.`;
+        poolSlotsEl.classList.toggle('is-busy', busy);
+        poolSlotsEl.hidden = false;
+      } else {
+        poolSlotsEl.textContent = '';
+        poolSlotsEl.hidden = true;
+        poolSlotsEl.classList.remove('is-busy');
+      }
     }
 
     if (welcomeNoteEl) {
-      const slotHeadline = focus
-        ? `Free pool (${focus.name}): ${activeFree}/${activeTotal} slots free`
-        : `Free pool: ${activeFree}/${activeTotal} slots free across ${summary.readyProviders} ready node${summary.readyProviders === 1 ? '' : 's'}`;
-      const statusCopy = busy
-        ? 'Shared free queue is busy right now. Funded credits skip queues.'
-        : '1M/day free Mac pool, or add credits from $9 for priority across all live models.';
+      let busy = false;
+      let slotHeadline;
+      let statusCopy;
+      if (isFreeFlagship) {
+        busy = Boolean(flagshipFocus && flagshipFocus.freeSlots === 0);
+        const slotTag = flagshipFocus ? ` (${flagshipFocus.freeSlots}/${flagshipFocus.totalSlots} free slots)` : '';
+        slotHeadline = `Chatting with GLM 5.3 Flash Uncensored${slotTag}`;
+        statusCopy = busy
+          ? '1M free tokens/day (free slots busy right now; add credits from $9 for priority).'
+          : '1M free tokens/day, or add credits from $9 for priority across all live models.';
+      } else {
+        slotHeadline = `Chatting with ${activeModelName}`;
+        statusCopy = '1M free tokens/day applies to GLM 5.3 Flash Uncensored. Credits cover all live models.';
+      }
       welcomeNoteEl.innerHTML = `<span class="welcome-pool-dot${busy ? ' is-busy' : ''}" aria-hidden="true"></span>`
         + `<span class="welcome-pool-copy"><strong>${escapeHtml(slotHeadline)}</strong> · ${escapeHtml(statusCopy)}</span>`
-        + `<button type="button" class="welcome-pool-cta" data-welcome-billing>${busy ? 'Bypass queue ($9+)' : 'Starter Plan ($9)'}</button>`;
+        + `<button type="button" class="welcome-pool-cta" data-welcome-billing>${busy ? 'Bypass queue ($9+)' : 'Starter ($9)'}</button>`;
       welcomeNoteEl.classList.toggle('is-busy', busy);
       welcomeNoteEl.hidden = false;
       welcomeNoteEl.querySelector('[data-welcome-billing]')?.addEventListener('click', () => openBalanceWorkspace('starter'));
@@ -1551,6 +1661,7 @@
           modelEl.value = m.id;
           updateModelPrice();
           syncVisionUi();
+          updatePoolSlotsDisplay();
         });
         railModelsEl.appendChild(item);
       }
@@ -1568,7 +1679,8 @@
       const preferred = settings.defaultModel;
       if (preferred && [...modelEl.options].some((o) => o.value === preferred && !o.disabled)) modelEl.value = preferred;
       else {
-        const first = [...modelEl.options].find((o) => !o.disabled);
+        const flagshipOpt = [...modelEl.options].find((o) => !o.disabled && String(canonicalCatalogId(o.value) || o.value).trim().toLowerCase() === 'glm-5.3-flash-uncensored');
+        const first = flagshipOpt || [...modelEl.options].find((o) => !o.disabled);
         if (first) modelEl.value = first.value;
       }
     }
@@ -1576,11 +1688,19 @@
     syncVisionUi();
   }
 
+  function findFreeChatModelOption() {
+    const options = [...(modelEl?.options || [])].filter((o) => !o.disabled);
+    return options.find((o) => canonicalCatalogId(o.value) === FREE_QUICKSTART_MODEL)
+      || options.find((o) => canonicalCatalogId(o.value) === 'llama-3.2-3b-instruct')
+      || null;
+  }
+
   async function refreshUsage({ userJustSaved = false } = {}) {
     if (authMode() !== 'key') {
       if (quotaBarEl) quotaBarEl.hidden = true;
       return;
     }
+    const usageKey = loadKey();
     try {
       const u = await getUsage();
       const q = u?.quota || {};
@@ -1592,17 +1712,16 @@
       if (quotaBarEl) quotaBarEl.hidden = limit <= 0;
       if (quotaFillEl) quotaFillEl.style.width = pct.toFixed(1) + '%';
       if (quotaLabelEl) quotaLabelEl.textContent = `${formatTokenCount(remaining)} left`;
-      if (railQuotaEl) {
-        railQuotaEl.textContent = limit > 0
+      if (syncRailKey() === usageKey) {
+        rail.quotaText = limit > 0
           ? `${formatTokenCount(remaining)} / ${formatTokenCount(limit)} Mac quota`
           : 'Pay-As-You-Go USDC account';
-      }
-      if (railBalanceEl) {
+        paintRailPill();
         getBalance().then((bal) => {
           const avail = Number(bal?.available);
-          if (Number.isFinite(avail) && railBalanceEl) {
-            railBalanceEl.textContent = `$${avail.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} USDC`;
-          }
+          if (!Number.isFinite(avail) || syncRailKey() !== usageKey) return;
+          rail.balanceText = `$${avail.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
+          paintRailPill();
         }).catch(() => {});
       }
       const alert = checkQuotaAlert(u);
@@ -1630,26 +1749,19 @@
       lastStatusPayload = s;
       googleOAuthEnabled = Boolean(s?.auth?.google);
       updateModalProviderCopy();
-      const ready = s?.pool?.ready ?? 0;
-      const total = s?.pool?.total_providers ?? 0;
-      const modelCount = Array.isArray(s?.models) ? s.models.length : 0;
-      let label;
-      if (s?.status === 'idle' && total > 0) label = `${total} node${total === 1 ? '' : 's'} · warming up`;
-      else if (s?.degraded) label = `${total || ready} node${(total || ready) === 1 ? '' : 's'} · ${ready} ready (degraded)`;
-      else if (ready > 0) label = `${total || ready} node${(total || ready) === 1 ? '' : 's'} · ${ready} ready`;
-      else if (total > 0) label = `${total} node${total === 1 ? '' : 's'} · ${modelCount} model${modelCount === 1 ? '' : 's'}`;
-      else label = 'pool idle';
-      liveNodesEls.forEach((el) => {
-        el.textContent = label;
-        el.classList.remove('skeleton-pulse');
-      });
-      setPoolDot(ready > 0 ? 'ok' : (total > 0 ? 'warn' : 'bad'));
       updatePoolSlotsDisplay();
       const statusModels = Array.isArray(s?.models) ? s.models : [];
       if (authMode() !== 'key') await ensureDemoToken().catch(() => null);
       const catalog = await listModels().catch(() => null);
       if (Array.isArray(catalog?.data) && catalog.data.length) {
-        const byId = new Map(statusModels.map((m) => [m.id, { ...m }]));
+        const statusByCanon = new Map();
+        for (const sm of statusModels) {
+          if (!sm?.id) continue;
+          const canon = String(canonicalCatalogId(sm.id) || sm.id).trim().toLowerCase();
+          if (!statusByCanon.has(canon)) statusByCanon.set(canon, sm);
+        }
+        const merged = [];
+        const seenCanon = new Set();
         for (const rm of catalog.data) {
           if (!rm?.id) continue;
           const mediaKind = mediaModelKind(rm);
@@ -1657,22 +1769,19 @@
             mediaModelViews.set(rm.id, mediaKind === 'video' ? 'videos' : 'images');
             continue;
           }
-          const prev = byId.get(rm.id);
-          byId.set(rm.id, prev ? {
-            ...prev,
-            available: rm.available === undefined ? prev.available : (prev.available !== false && rm.available !== false),
-            context_length: rm.context_length ?? prev.context_length,
-            max_output_tokens: rm.max_output_tokens ?? prev.max_output_tokens,
-            capabilities: rm.capabilities || prev.capabilities,
-          } : {
+          const canon = String(canonicalCatalogId(rm.id) || rm.id).trim().toLowerCase();
+          if (seenCanon.has(canon)) continue;
+          seenCanon.add(canon);
+          const sm = statusByCanon.get(canon);
+          merged.push({
+            ...(sm || {}),
             id: rm.id,
             available: rm.available !== false,
-            context_length: rm.context_length,
-            max_output_tokens: rm.max_output_tokens,
-            capabilities: rm.capabilities || {},
+            context_length: rm.context_length ?? sm?.context_length,
+            max_output_tokens: rm.max_output_tokens ?? sm?.max_output_tokens,
+            capabilities: rm.capabilities || sm?.capabilities || {},
           });
         }
-        const merged = [...byId.values()];
         if (merged.length) populateModels(merged);
       } else if (statusModels.length) {
         populateModels(statusModels);
@@ -1680,13 +1789,6 @@
       updatePoolSlotsDisplay();
     } catch {
       lastStatusPayload = null;
-      const overview = await fetchNetworkOverview().catch(() => null);
-      const nodes = Number(overview?.network?.nodes_online) || 0;
-      liveNodesEls.forEach((el) => {
-        el.textContent = nodes > 0 ? `${nodes} node${nodes === 1 ? '' : 's'} · gateway unreachable` : 'pool offline';
-        el.classList.remove('skeleton-pulse');
-      });
-      setPoolDot(nodes > 0 ? 'warn' : 'bad');
       updatePoolSlotsDisplay();
     }
   }
@@ -1885,6 +1987,7 @@
   refreshStatus();
   refreshUsage();
   getRateCard().then((rc) => { rateCard = rc; updateModelPrice(); }).catch(() => {});
+  getDisplayRateCard().then((rc) => { displayRateCard = rc; updateModelPrice(); }).catch(() => {});
   modelEl.addEventListener('change', () => {
     updateModelPrice();
     syncVisionUi();
@@ -2246,6 +2349,33 @@
         newChat.textContent = 'New chat →';
         newChat.addEventListener('click', () => document.querySelector('[data-new-chat]')?.click());
         textEl.appendChild(newChat);
+      } else if (kind === 'routed_billing') {
+        const freeOpt = findFreeChatModelOption();
+        const freeId = freeOpt?.value || FREE_QUICKSTART_MODEL;
+        const freeLabel = modelDisplayName(freeId);
+        textEl.innerHTML = renderRoutedBillingCtaHtml({
+          model: modelDisplayName(modelId),
+          code: errInfo.code,
+          freeModel: freeId,
+          freeModelLabel: freeLabel,
+          showFreeSwitch: Boolean(freeOpt),
+        });
+        textEl.querySelector('[data-routed-billing-link]')?.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          openBalanceWorkspace();
+        });
+        textEl.querySelector('[data-routed-signin-link]')?.addEventListener('click', (ev) => {
+          ev.preventDefault();
+          openSignIn();
+        });
+        textEl.querySelector('[data-routed-switch-free]')?.addEventListener('click', () => {
+          if (!freeOpt) return;
+          modelEl.value = freeOpt.value;
+          updateModelPrice();
+          syncVisionUi();
+          updatePoolSlotsDisplay();
+          toast(`Switched to ${freeLabel} (free tier).`);
+        });
       } else if (kind === 'payment' || e?.status === 402 || e?.code === 'insufficient_balance') {
         textEl.innerHTML = renderInsufficientBalanceCtaHtml({ model: modelId });
       } else {
@@ -2409,6 +2539,13 @@
     refreshAuthBadge();
     closeSettings();
     const signedInProvider = takeSignInProvider() === 'google' ? 'Google' : 'GitHub';
+    let isNewAccount = false;
+    try {
+      const flag = sessionStorage.getItem('malibu_auth_is_new_account');
+      sessionStorage.removeItem('malibu_auth_is_new_account');
+      isNewAccount = flag === '1';
+    } catch {}
+    trackAuthComplete({ method: signedInProvider.toLowerCase(), isNewAccount });
     toast(`Signed in with ${signedInProvider}. Full quota unlocked.`);
     refreshStatus();
     refreshUsage();

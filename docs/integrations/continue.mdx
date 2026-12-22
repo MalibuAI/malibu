@@ -13,8 +13,8 @@ schema: v1
 models:
   - { name: GLM 5.3 Flash Uncensored, provider: openai, model: glm-5.3-flash-uncensored, apiBase: https://api.malibu.tech/v1, apiKey: mp_your_api_key_here, roles: [chat, edit, apply] }
   - { name: DeepSeek V4.1 Flash, provider: openai, model: deepseek-v4.1-flash, apiBase: https://api.malibu.tech/v1, apiKey: mp_your_api_key_here, roles: [chat, edit] }
-  - { name: DeepSeek V4.1 Flash 1214 Uncensored (Fast), provider: openai, model: deepseek-v4.1-flash-uncensored, apiBase: https://api.malibu.tech/v1, apiKey: mp_your_api_key_here, roles: [chat, edit] }
-  - { name: DeepSeek V4.1 Flash Uncensored TEE, provider: openai, model: deepseek-v4.1-flash-uncensored-tee, apiBase: https://api.malibu.tech/v1, apiKey: mp_your_api_key_here, roles: [chat, edit] }
+  - { name: DeepSeek V4.1 Flash Uncensored, provider: openai, model: deepseek-v4.1-flash-uncensored, apiBase: https://api.malibu.tech/v1, apiKey: mp_your_api_key_here, roles: [chat, edit] }
+  - { name: DeepSeek V4.1 Flash 1214 Uncensored TEE, provider: openai, model: deepseek-v4.1-flash-1214-uncensored-tee, apiBase: https://api.malibu.tech/v1, apiKey: mp_your_api_key_here, roles: [chat, edit] }
 ```
 
-Keep `/v1` in `apiBase`, test via [Chat Completions](/api/chat-completions), and use `deepseek-v4.1-flash-uncensored-tee` for enclave isolation ([Trust Center](https://malibu.tech/trust/)).
+Keep `/v1` in `apiBase`, test via [Chat Completions](/api/chat-completions), and use `deepseek-v4.1-flash-1214-uncensored-tee` for enclave isolation ([Trust Center](https://malibu.tech/trust/)).

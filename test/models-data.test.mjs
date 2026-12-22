@@ -4,10 +4,13 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
+  buildDemandRankMap,
   buildEstimatorModels,
   buildPricingCatalog,
   buildUnifiedCatalog,
   canonicalCatalogId,
+  compareModelsByDemand,
+  compareModelsUncensoredFirst,
   findCatalogItemBySlug,
   isConsoleRoutable,
   liveModelsFromRoutability,
@@ -448,18 +451,18 @@ test('pricing catalog and /models/ page surface real USD pricing without linking
     },
   };
   const dsTable = renderPricingTable({ models: [] }, dsRateCard, null);
-  assert.match(dsTable, /pricing-price-orig">\$0\.30<\/s>/);
-  assert.match(dsTable, /pricing-price-orig">\$1\.20<\/s>/);
-  assert.match(dsTable, /pricing-discount-pill">-86%<\/span>/);
+  assert.match(dsTable, /pricing-price-orig">\$0\.15<\/s>/);
+  assert.match(dsTable, /pricing-price-orig">\$0\.60<\/s>/);
+  assert.match(dsTable, /pricing-discount-pill">-71%<\/span>/);
   assert.doesNotMatch(dsTable, /pricing-plan-pill|pricing-discount-sub/);
 });
 
-test('deepseek-v4.1-flash-uncensored-tee keeps its own TEE price and router models are classified as router', () => {
+test('deepseek-v4.1-flash-1214-uncensored-tee keeps its own TEE price and router models are classified as router', () => {
   const liveLikeCard = {
     usd_per_million_credits: 1,
     rows: {
       'deepseek/deepseek-v4.1-flash-uncensored': { prompt_rate_per_mtok: 120000, completion_rate_per_mtok: 480000, prompt_cache_hit_rate_per_mtok: 30000 },
-      'deepseek/deepseek-v4.1-flash-uncensored-tee': { prompt_rate_per_mtok: 290000, completion_rate_per_mtok: 1190000, prompt_cache_hit_rate_per_mtok: 29000 },
+      'deepseek/deepseek-v4.1-flash-1214-uncensored-tee': { prompt_rate_per_mtok: 290000, completion_rate_per_mtok: 1190000, prompt_cache_hit_rate_per_mtok: 29000 },
       'anthropic/claude-sonnet-5.5': { prompt_rate_per_mtok: 1200000, completion_rate_per_mtok: 6000000 },
       'gpt-6.2-astra': { prompt_rate_per_mtok: 3990000, completion_rate_per_mtok: 19990000 },
       'gemini-4-neon': { prompt_rate_per_mtok: 1850000, completion_rate_per_mtok: 9250000 },
@@ -468,12 +471,12 @@ test('deepseek-v4.1-flash-uncensored-tee keeps its own TEE price and router mode
     },
   };
 
-  assert.deepEqual(listPrice(liveLikeCard, 'deepseek-v4.1-flash-uncensored-tee'), {
+  assert.deepEqual(listPrice(liveLikeCard, 'deepseek-v4.1-flash-1214-uncensored-tee'), {
     prompt: '$0.29',
     completion: '$1.19',
     cached: '$0.029',
   });
-  assert.deepEqual(listPrice(liveLikeCard, 'deepseek/deepseek-v4.1-flash-uncensored-tee'), {
+  assert.deepEqual(listPrice(liveLikeCard, 'deepseek/deepseek-v4.1-flash-1214-uncensored-tee'), {
     prompt: '$0.29',
     completion: '$1.19',
     cached: '$0.029',
@@ -486,7 +489,7 @@ test('deepseek-v4.1-flash-uncensored-tee keeps its own TEE price and router mode
 
   const catalog = buildPricingCatalog({ routability: { models: [] }, routerStats: null, rateCard: liveLikeCard });
   for (const id of [
-    'deepseek-v4.1-flash-uncensored-tee',
+    'deepseek-v4.1-flash-1214-uncensored-tee',
     'claude-sonnet-5.5',
     'gpt-6.2-astra',
     'gemini-4-neon',
@@ -497,7 +500,7 @@ test('deepseek-v4.1-flash-uncensored-tee keeps its own TEE price and router mode
     assert.ok(item, `missing ${id}`);
     assert.equal(item.source, 'router', `${id} must be classified as router`);
   }
-  const teeItem = catalog.find((it) => it.id === 'deepseek-v4.1-flash-uncensored-tee');
+  const teeItem = catalog.find((it) => it.id === 'deepseek-v4.1-flash-1214-uncensored-tee');
   assert.equal(teeItem.tee, true);
   assert.equal(teeItem.price.prompt, '$0.29');
   assert.equal(teeItem.price.completion, '$1.19');
@@ -561,9 +564,9 @@ test('deepseek-v4.1-flash-uncensored-tee keeps its own TEE price and router mode
   assert.equal(ds1214Uncensored.source, 'router');
   assert.equal(ds1214Uncensored.kind, 'uncensored');
   assert.equal(ds1214Uncensored.tee, false);
-  assert.equal(ds1214Uncensored.price?.prompt, '$0.42');
-  assert.equal(ds1214Uncensored.price?.cached, '$0.018');
-  assert.equal(ds1214Uncensored.price?.completion, '$1.49');
+  assert.equal(ds1214Uncensored.price?.prompt, '$0.14');
+  assert.equal(ds1214Uncensored.price?.cached, '$0.024');
+  assert.equal(ds1214Uncensored.price?.completion, '$0.48');
   for (const alias of [
     'deepseek/deepseek-v4.1-flash-1214-uncensored',
     'deepseek-v4.1-flash-1214-uncensored',
@@ -571,7 +574,7 @@ test('deepseek-v4.1-flash-uncensored-tee keeps its own TEE price and router mode
   ]) {
     assert.equal(canonicalCatalogId(alias), 'deepseek-v4.1-flash-1214-uncensored');
     assert.equal(findCatalogItemBySlug(snapshotCatalog, alias)?.id, 'deepseek-v4.1-flash-1214-uncensored');
-    assert.equal(listPrice(snapshot.rateCard, alias)?.prompt, '$0.42');
+    assert.equal(listPrice(snapshot.rateCard, alias)?.prompt, '$0.14');
   }
 });
 
@@ -662,4 +665,81 @@ test('truthful liveModels gating, clean GPT/Claude/Gemini/Grok/Seedance names & 
   assert.deepEqual(modelFamilyBadge('grok-4.7'), { letter: 'X', family: 'xai' });
   assert.deepEqual(modelFamilyBadge('mimo-v2.6-pro'), { letter: 'M', family: 'xiaomi' });
   assert.deepEqual(modelFamilyBadge('seedance-2.5'), { letter: 'V', family: 'video' });
+});
+
+test('buildDemandRankMap canonicalizes aliases, compareModelsByDemand avoids tokens24h fallback, and directory stamps data-default-order', () => {
+  const rankMap = buildDemandRankMap({
+    models: [
+      { id: 'zai-org-glm-5-2', name: 'GLM 5 2', demand_rank: 4 },
+      { id: 'z-ai/glm-5.2', name: 'GLM 5.2', demand_rank: 2 },
+      { id: 'claude-sonnet-5-5', name: 'Claude Sonnet 5 5', demand_rank: 1 },
+      { id: 'qwen-4-35b-a3b-abliterated', name: 'Qwen 4 35B A3B Abliterated', demand_rank: 3 },
+      { id: 'gpt-6.2-astra', name: 'GPT-6.2 Astra', demand_rank: 0 },
+    ],
+  });
+  assert.equal(rankMap.get('glm-5.2'), 2);
+  assert.equal(rankMap.get('zai-org-glm-5-2'), 4);
+  assert.equal(rankMap.get('claude-sonnet-5.5'), 1);
+  assert.equal(rankMap.get('qwen-4-35b-uncensored'), 3);
+  assert.equal(rankMap.has('gpt-6.2-astra'), false);
+
+  const items = [
+    { id: 'a', name: 'Alpha', status: 'live', kind: 'stock', tee: false, tokens24h: 999999, demandRank: null },
+    { id: 'b', name: 'Beta', status: 'live', kind: 'uncensored', tee: true, tokens24h: 1, demandRank: 2 },
+    { id: 'c', name: 'Gamma', status: 'live', kind: 'stock', tee: false, tokens24h: 1, demandRank: 1 },
+  ];
+  assert.deepEqual([...items].sort(compareModelsByDemand).map((m) => m.id), ['c', 'b', 'a']);
+  assert.deepEqual([...items].sort(compareModelsUncensoredFirst).map((m) => m.id), ['b', 'a', 'c']);
+
+  const routerStats = {
+    models: [
+      { id: 'zai-org-glm-5-2', name: 'GLM 5 2', modality: 'text', uncensored: false, tee: false, demand_rank: 3, tokens_24h: 10 },
+      { id: 'z-ai/glm-5.2', name: 'GLM 5.2', modality: 'text', uncensored: false, tee: false, demand_rank: 1, tokens_24h: 20 },
+      { id: 'deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash 1214', modality: 'text', uncensored: false, tee: false, demand_rank: 2, tokens_24h: 500000 },
+    ],
+  };
+  const merged = buildUnifiedCatalog({ routability: { models: [] }, routerStats, rateCard: RATE_CARD, includeOffline: false });
+  assert.equal(merged.find((m) => m.id === 'glm-5.2')?.demandRank, 1);
+  assert.equal(merged.find((m) => m.id === 'glm-5.2')?.tokens24h, 30);
+  assert.equal(merged[0].id, 'glm-5.2');
+  assert.equal(merged[1].id, 'deepseek-v4.1-flash-1214');
+
+  const tableHtml = renderPricingTable({ models: [] }, RATE_CARD, routerStats);
+  assert.match(tableHtml, /data-default-order="0"/);
+  assert.match(tableHtml, /data-default-order="1"/);
+  const cardsHtml = renderModelCards({ models: [] }, RATE_CARD, routerStats);
+  assert.match(cardsHtml, /data-default-order="0"/);
+  for (const attr of ['data-default-order=', 'data-kind=', 'data-live=', 'data-tee=', 'data-vol=', 'data-ram=', 'data-model-name=']) {
+    assert.ok(tableHtml.includes(attr), `renderPricingTable missing ${attr}`);
+    assert.ok(cardsHtml.includes(attr), `renderModelCards missing ${attr}`);
+  }
+
+  // TEE isolation: -tee and non-TEE SKUs must never share or overwrite each other's demandRank.
+  const teeIsolationStats = {
+    models: [
+      { id: 'deepseek-v4.1-flash-1214-uncensored-tee', name: 'DeepSeek V4.1 Flash 1214 Uncensored TEE', modality: 'text', uncensored: true, tee: true, demand_rank: 5, tokens_24h: 10 },
+      { id: 'deepseek-v4.1-flash-1214-uncensored', name: 'DeepSeek V4.1 Flash 1214 Uncensored', modality: 'text', uncensored: true, tee: false, demand_rank: 1, tokens_24h: 20 },
+    ],
+  };
+  const teeMap = buildDemandRankMap(teeIsolationStats);
+  assert.equal(teeMap.get('deepseek-v4.1-flash-1214-uncensored'), 1);
+  assert.equal(teeMap.get('deepseek-v4.1-flash-1214-uncensored-tee'), 5);
+  const teeCatalog = buildUnifiedCatalog({ routability: { models: [] }, routerStats: teeIsolationStats, rateCard: RATE_CARD, includeOffline: false });
+  assert.equal(teeCatalog.find((m) => m.id === 'deepseek-v4.1-flash-1214-uncensored')?.demandRank, 1);
+  assert.equal(teeCatalog.find((m) => m.id === 'deepseek-v4.1-flash-1214-uncensored-tee')?.demandRank, 5);
+
+  // Apple Silicon Step 1 gets the minimum demandRank across all matching router aliases regardless of array order.
+  const appleRoutability = {
+    models: [
+      { model_id: 'Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2', state: 'operational', routable_provider_count: 1, serving_capable_provider_count: 1 },
+    ],
+  };
+  const appleAliasStats = {
+    models: [
+      { id: 'glm-5-3-flash-uncensored', name: 'GLM 5 3 Flash Uncensored', modality: 'text', uncensored: true, tee: false, demand_rank: 5, tokens_24h: 10 },
+      { id: 'zai-org/glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', modality: 'text', uncensored: true, tee: false, demand_rank: 2, tokens_24h: 20 },
+    ],
+  };
+  const appleCatalog = buildUnifiedCatalog({ routability: appleRoutability, routerStats: appleAliasStats, rateCard: RATE_CARD, includeOffline: false });
+  assert.equal(appleCatalog.find((m) => m.id === 'glm-5.3-flash-uncensored')?.demandRank, 2);
 });

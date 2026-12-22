@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { rewriteDocsLocalOrigin } from '../scripts/build-docs.mjs';
-import { buildModelFaqs, renderLlmsFullTxt } from '../scripts/build-seo-models.mjs';
+import { buildModelFaqs, renderLlmsFullTxt, renderModelMarkdown } from '../scripts/build-seo-models.mjs';
 import { buildSitemapSets, renderUrlset, writeSitemaps } from '../scripts/build-sitemaps.mjs';
 import { compileSeoPages } from '../scripts/build-seo.mjs';
 import {
@@ -18,6 +18,7 @@ import {
 } from '../scripts/submit-indexnow.mjs';
 import { loadLiveData } from '../scripts/prerender-live.mjs';
 import { buildPricingCatalog } from '../src/models-data.mjs';
+import { UNLIMITED_PLAN } from '../src/plans-data.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -43,7 +44,7 @@ test('rewriteDocsLocalOrigin eliminates https://local. canonicals without matchi
 test('pricing-index and model-health reconcile active_models_count and total_models_count', () => {
   const catalog = [
     { id: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', kind: 'uncensored', source: 'apple_silicon', status: 'live', tee: false, price: { prompt: '$0.10', completion: '$0.30' } },
-    { id: 'deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek V4.1 TEE', kind: 'uncensored', source: 'router', status: 'live', tee: true, price: { prompt: '$0.29', completion: '$1.19' } },
+    { id: 'deepseek-v4.1-flash-1214-uncensored-tee', name: 'DeepSeek V4.1 TEE', kind: 'uncensored', source: 'router', status: 'live', tee: true, price: { prompt: '$0.29', completion: '$1.19' } },
     { id: 'archived-sku', name: 'Archived SKU', kind: 'stock', source: 'apple_silicon', status: 'off', tee: false, price: { prompt: '$0.10', completion: '$0.20' } },
   ];
   const slugFn = (id) => id;
@@ -62,16 +63,16 @@ test('pricing-index and model-health reconcile active_models_count and total_mod
 test('model FAQs omit Stripe card top-up and llms-full.txt states indexed and active route counts', () => {
   const sampleModels = [
     {
-      id: 'deepseek-v4.1-flash-uncensored-tee',
-      slug: 'deepseek-v4.1-flash-uncensored-tee',
-      canonicalUrl: 'https://malibu.tech/models/deepseek-v4.1-flash-uncensored-tee/',
-      name: 'DeepSeek V4.1 Flash Uncensored TEE',
+      id: 'deepseek-v4.1-flash-1214-uncensored-tee',
+      slug: 'deepseek-v4.1-flash-1214-uncensored-tee',
+      canonicalUrl: 'https://malibu.tech/models/deepseek-v4.1-flash-1214-uncensored-tee/',
+      name: 'DeepSeek V4.1 Flash 1214 Uncensored TEE',
       kind: 'uncensored',
       source: 'router',
       status: 'live',
       tee: true,
       noindex: false,
-      price: { prompt: '$0.29', completion: '$1.19' },
+      price: { prompt: '$0.29', completion: '$1.19', cached: '$0.082' },
     },
     {
       id: 'offline-model',
@@ -85,6 +86,33 @@ test('model FAQs omit Stripe card top-up and llms-full.txt states indexed and ac
       noindex: true,
       price: { prompt: '$0.10', completion: '$0.20' },
     },
+    {
+      id: 'live-noindex-model',
+      slug: 'live-noindex-model',
+      canonicalUrl: 'https://malibu.tech/models/live-noindex-model/',
+      name: 'Live Noindex Model',
+      kind: 'stock',
+      source: 'router',
+      status: 'live',
+      tee: false,
+      noindex: true,
+      price: { prompt: '$0.10', completion: '$0.20' },
+    },
+    {
+      id: 'gpt-image-2',
+      slug: 'gpt-image-2',
+      canonicalUrl: 'https://malibu.tech/models/gpt-image-2/',
+      name: 'GPT Image 2',
+      kind: 'stock',
+      source: 'router',
+      status: 'live',
+      tee: false,
+      noindex: false,
+      mediaStudio: true,
+      modality: 'image',
+      mediaPrice: { minUsd: 0.02, unit: 'image' },
+      mediaCaps: { sizes: ['1024x1024'], qualities: ['low', 'medium', 'high'] },
+    },
   ];
 
   const faqs = buildModelFaqs(sampleModels[0]);
@@ -92,7 +120,69 @@ test('model FAQs omit Stripe card top-up and llms-full.txt states indexed and ac
   assert.doesNotMatch(serialized, /Stripe card top-up/i);
 
   const llms = renderLlmsFullTxt(sampleModels, '2026-12-13T00:00:00.000Z');
-  assert.match(llms, /1 indexed model pages \(1 active routes\) out of 2 total listed SKUs/);
+  assert.match(llms, /2 indexed model pages \(3 active routes\) out of 4 total listed SKUs/);
+  assert.match(llms, /## Malibu Unlimited Plan/);
+  assert.match(llms, /## Privacy, TEE & Verification/);
+  assert.match(llms, /## Comparisons/);
+  assert.match(llms, /Cached \/ 1M/);
+  assert.match(llms, /\$0\.082/);
+  assert.ok(llms.includes('https://malibu.tech/models/deepseek-v4.1-flash-1214-uncensored-tee.md'));
+  assert.ok(llms.includes('https://malibu.tech/models/gpt-image-2.md'));
+  assert.ok(!llms.includes('offline-model.md'));
+  assert.ok(!llms.includes('live-noindex-model.md'));
+  assert.doesNotMatch(llms, /lifetime commission/i);
+  assert.doesNotMatch(llms, /earn 90%/i);
+
+  assert.ok(typeof UNLIMITED_PLAN.name === 'string' && UNLIMITED_PLAN.name.length > 0);
+  assert.ok(typeof UNLIMITED_PLAN.summary === 'string' && UNLIMITED_PLAN.summary.length > 0);
+  assert.ok(llms.includes(UNLIMITED_PLAN.name) && llms.includes(UNLIMITED_PLAN.summary));
+  assert.ok(!llms.includes('undefined'));
+
+  const md = renderModelMarkdown(sampleModels[0], '2026-12-13T00:00:00.000Z');
+  assert.ok(md.includes('# DeepSeek V4.1 Flash 1214 Uncensored TEE'));
+  assert.ok(md.includes('deepseek-v4.1-flash-1214-uncensored-tee'));
+
+  const mediaMd = renderModelMarkdown(sampleModels[3], '2026-12-13T00:00:00.000Z');
+  assert.ok(mediaMd.includes('# GPT Image 2'));
+  assert.ok(mediaMd.includes('gpt-image-2'));
+  assert.ok(!mediaMd.includes('undefined'));
+
+  // Every internal malibu.tech URL in the llms-full.txt header sections must resolve to a repo source file.
+  const headerPart = llms.split('## Active Models')[0];
+  const skipExact = new Set([
+    '/blog/feed.xml',
+    '/sitemap.xml',
+    '/pricing-index.json',
+    '/pricing-index.csv',
+    '/model-health.json',
+    '/openapi.json',
+    '/llms.txt',
+    '/llms-full.txt',
+  ]);
+  const urls = [...new Set([...headerPart.matchAll(/https:\/\/malibu\.tech(\/[^\s)\],`>]*)/g)].map((m) => m[1].replace(/[.,;:]+$/, '')))];
+  assert.ok(urls.length >= 15, `expected >= 15 internal header URLs, got ${urls.length}`);
+  for (const path of urls) {
+    if (skipExact.has(path)) continue;
+    if (/^\/models\/[^/]+\.md$/.test(path) || /^\/models\/[^/]+\/$/.test(path)) continue;
+    const trimmed = path.replace(/^\/+|\/+$/g, '');
+    let ok = false;
+    if (!trimmed) {
+      ok = existsSync(join(ROOT, 'index.html'));
+    } else if (trimmed === 'docs') {
+      ok = existsSync(join(ROOT, 'docs', 'index.mdx')) || existsSync(join(ROOT, 'docs', 'docs.json'));
+    } else if (trimmed.startsWith('docs/')) {
+      const sub = trimmed.slice('docs/'.length);
+      ok = existsSync(join(ROOT, 'docs', `${sub}.mdx`)) || existsSync(join(ROOT, 'docs', sub, 'index.mdx'));
+    } else if (trimmed === 'uncensored') {
+      ok = existsSync(join(ROOT, 'content', 'uncensored', 'index.md'));
+    } else if (trimmed.startsWith('uncensored/')) {
+      const slug = trimmed.slice('uncensored/'.length);
+      ok = existsSync(join(ROOT, 'content', 'uncensored', `${slug}.md`));
+    } else {
+      ok = existsSync(join(ROOT, trimmed, 'index.html')) || existsSync(join(ROOT, 'public', trimmed));
+    }
+    assert.ok(ok, `llms-full.txt header URL https://malibu.tech${path} does not resolve to a repo source file`);
+  }
 });
 
 test('buildSitemapSets emits real per-page <lastmod> where available and IndexNow helper aligns with key file', () => {
@@ -163,9 +253,9 @@ test('sillytavern-janitor-ai guide links resolve against real docs pages and sna
   assert.ok(byId.get('deepseek-v4.1-flash-uncensored')?.price?.cached);
   assert.ok((byId.get('qwen-4-35b-uncensored')?.liveCaps?.contextLength || 0) >= 1000000);
   assert.ok(byId.get('qwen-4-35b-uncensored')?.price?.cached);
-  assert.ok(byId.get('deepseek-v4.1-flash-uncensored-tee')?.tee);
-  assert.ok((byId.get('deepseek-v4.1-flash-uncensored-tee')?.liveCaps?.contextLength || 0) >= 1000000);
-  assert.ok(byId.get('deepseek-v4.1-flash-uncensored-tee')?.price?.cached);
+  assert.ok(byId.get('deepseek-v4.1-flash-1214-uncensored-tee')?.tee);
+  assert.ok((byId.get('deepseek-v4.1-flash-1214-uncensored-tee')?.liveCaps?.contextLength || 0) >= 1000000);
+  assert.ok(byId.get('deepseek-v4.1-flash-1214-uncensored-tee')?.price?.cached);
 
   const shellHtml = readFileSync(join(ROOT, 'uncensored', 'shell', 'index.html'), 'utf8');
   const tmpDist = mkdtempSync(join(tmpdir(), 'malibu-guide-links-'));

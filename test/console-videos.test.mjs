@@ -312,3 +312,9 @@ test('video estimates use the exact size/duration table first', () => {
   assert.equal(estimateVideoCostUsd(m, 10, '720x1280'), 0.7, 'falls back to the per-size rate');
   assert.equal(estimateVideoCostUsd(m, 5, '640x480'), null, 'an unpriced size is no estimate');
 });
+
+test('formatVideoError maps routed_model_billing_unsupported to a friendly billing CTA', () => {
+  const err = formatVideoError({ status: 403, code: 'routed_model_billing_unsupported', message: 'raw error' });
+  assert.equal(err.showBillingCta, true);
+  assert.match(err.title, /prepaid balance/i);
+});

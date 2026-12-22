@@ -1,17 +1,17 @@
 ---
 title: Payments & payouts
-description: Base USDC deposits and withdrawals, x402 pay-per-request, free daily quota, affiliate commissions, and provider credits.
+description: Base USDC deposits, x402 pay-per-request, free daily quota, affiliate commissions, and provider credits.
 icon: wallet
 ---
 
-> Base USDC deposits and withdrawals, x402 pay-per-request and top-ups, free daily quota, affiliate commissions, and provider credits. **Last reviewed:** 10 December 2026.
+> Base USDC deposits, x402 pay-per-request and top-ups, free daily quota, affiliate commissions, and provider credits. **Last reviewed:** 22 December 2026.
 
 ## Buyer payments
 
 Malibu supports three ways to pay for API inference:
 
 * **Free daily quota:** every API account gets **1,000,000 free tokens/day** on eligible standard models.
-* **Prepaid Base USDC:** deposit USDC on Base from the [console](https://malibu.tech/console) via 1-click browser wallet or your Base USDC deposit address (when your account shows a dedicated Base deposit address, any USDC amount at or above the displayed minimum from an exchange or personal wallet credits after on-chain confirmation; otherwise follow the exact deposit hint shown in Console). Both **Base USDC deposits and withdrawals** are live. Check your balance at `GET https://api.malibu.tech/v1/balance`.
+* **Prepaid balance:** add funds by card, Base USDC, or Tron USDT in the [console](https://malibu.tech/console). For Base USDC, use a 1-click browser wallet or your Base USDC deposit address (when your account shows a dedicated Base deposit address, any USDC amount at or above the displayed minimum from an exchange or personal wallet credits after on-chain confirmation; otherwise follow the exact deposit hint shown in Console). Unused balances do not expire but cannot be withdrawn; see the [Terms](https://malibu.tech/terms/#earlier-deposits) for deposits made under the earlier Terms. Check your balance at `GET https://api.malibu.tech/v1/balance`.
 * **x402 pay-per-request:** send requests to `https://x402.malibu.tech` and pay per request in Base USDC using the x402 HTTP payment protocol, with no account balance or API key required.
 
 ## Top up from code (x402, EIP-3009)
@@ -26,7 +26,7 @@ Each authorization moves USDC once; sign a new one, with a new nonce, for each t
 
 ## Affiliate program
 
-Refer buyers through [malibu.tech/affiliate](https://malibu.tech/affiliate/) and earn up to **20% lifetime commission** in USD on referred spend, paid in **Base USDC**.
+Refer buyers through [malibu.tech/affiliate](https://malibu.tech/affiliate/) and earn up to **20% lifetime commission** in USD on referred spend. Convert cleared earnings to API credit for a 10% bonus; USDC withdrawals are paused.
 
 ## Provider credits and payouts
 
@@ -49,7 +49,7 @@ providerCredits = grossCredits × providerShareBps ÷ 10,000
 operatorCredits = grossCredits − providerCredits
 ```
 
-The rates are **credits per million tokens**, and they come from the model's row on the public rate card, [`GET https://api.malibu.tech/v1/rate-card`](https://api.malibu.tech/v1/rate-card). A model without its own row uses the `default` row (`13,500` prompt / `3,375` cached prompt / `27,000` completion credits per Mtok, or `$0.0135 / $0.003375 / $0.027`). `globalMultiplierPpm` is `1000000` (1.0×) on every row today.
+The rates are **credits per million tokens**, and they come from the model's row on the public rate card, [`GET https://api.malibu.tech/v1/rate-card?include_routed=1`](https://api.malibu.tech/v1/rate-card?include_routed=1) (the plain path lists only the signed pool rows, so look up router, frontier and TEE models there). A model without its own row uses the `default` row (`13,500` prompt / `3,375` cached prompt / `27,000` completion credits per Mtok, or `$0.0135 / $0.003375 / $0.027`). `globalMultiplierPpm` is `1000000` (1.0×) on every row today.
 
 **Units:** the card's `usd_per_million_credits` is `1.0`, so 1,000,000 credits = $1.00 and 1 credit = $0.000001. A rate of `120000` credits per Mtok means $0.12 per million tokens. Per-model prices in USD: [Model catalog](/operations/model-catalog) and [Economics → live rate card](/guides/economics#live-rate-card).
 
@@ -78,7 +78,7 @@ Production runs verified-model settlement in **enforce** mode. A billed row coun
 
 * **Payout wallet:** register or update your Base payout address in the Malibu app or console.
 * **Provider settlement windows:** USDC on Base settles in weekly windows starting Monday 00:00 UTC. The minimum payout is 500,000 credits ($0.50); smaller balances roll into the next window. See [Metering & billing](/network/metering-and-billing).
-* **Buyer withdrawals and affiliate payouts:** unused buyer USDC balances and affiliate commissions withdraw on Base.
+* **Affiliate commissions:** accrue in USD and can be converted to API credits. USDC withdrawals on Base are paused.
 
 ## Checking your balance
 

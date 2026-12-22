@@ -156,10 +156,17 @@
       fail('This sign-in was not started in this tab, or your browser blocks site data. No key was created.');
     } else {
       try {
-        const { api_key: apiKey } = await exchangeHandoff(handoff);
+        const { api_key: apiKey, is_new_account: isNewAccount } = await exchangeHandoff(handoff);
         if (!apiKey || !saveKey(apiKey)) {
           throw new Error('Could not save API key in this browser.');
         }
+        try {
+          if (typeof isNewAccount === 'boolean') {
+            sessionStorage.setItem('malibu_auth_is_new_account', isNewAccount ? '1' : '0');
+          } else {
+            sessionStorage.removeItem('malibu_auth_is_new_account');
+          }
+        } catch {}
         // A ticket belongs to the account just signed in; drop any older one.
         clearBindTicket();
         if (signInTicket) saveBindTicket(signInTicket);

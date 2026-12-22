@@ -43,14 +43,14 @@ test('transformLiveHtml pre-renders /models/ ItemList JSON-LD and live summary c
 
   const multiList = renderModelsItemListJsonLd([
     { id: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Uncensored', status: 'live', price: { prompt: '$0.096', completion: '$0.32' } },
-    { id: 'deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek V4.1 TEE', status: 'live', price: { prompt: '$0.29', completion: '$1.19' } },
+    { id: 'deepseek-v4.1-flash-1214-uncensored-tee', name: 'DeepSeek V4.1 TEE', status: 'live', price: { prompt: '$0.29', completion: '$1.19' } },
     { id: 'unpriced-model', name: 'Unpriced', status: 'live', price: null },
     { id: 'archived-model', name: 'Archived', status: 'off', price: { prompt: '$0.10', completion: '$0.20' } },
   ]);
   const multiParsed = JSON.parse(multiList.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
   assert.equal(multiParsed.numberOfItems, 4);
   assert.equal(multiParsed.itemListElement[0].item.url, 'https://malibu.tech/models/deepseek-v4.1-flash-uncensored/');
-  assert.equal(multiParsed.itemListElement[1].item.url, 'https://malibu.tech/models/deepseek-v4.1-flash-uncensored-tee/');
+  assert.equal(multiParsed.itemListElement[1].item.url, 'https://malibu.tech/models/deepseek-v4.1-flash-1214-uncensored-tee/');
   assert.equal(multiParsed.itemListElement[1].item.offers.availability, 'https://schema.org/InStock');
   assert.deepEqual(
     multiParsed.itemListElement[1].item.offers.priceSpecification.map((s) => s.price),
@@ -67,7 +67,7 @@ test('public/openapi.json is valid OpenAPI 3.1.0, linked in llms.txt, and blog-d
   const openapi = JSON.parse(readFileSync(join(ROOT, 'public', 'openapi.json'), 'utf8'));
   assert.equal(openapi.openapi, '3.1.0');
   assert.equal(openapi.servers[0].url, 'https://api.malibu.tech');
-  for (const p of ['/v1/models', '/v1/chat/completions', '/v1/messages', '/v1/signup/instant', '/v1/rate-card', '/v1/stats/models', '/v1/stats/routability']) {
+  for (const p of ['/v1/models', '/v1/chat/completions', '/v1/messages', '/v1/auth/device/start', '/v1/auth/device/poll', '/v1/rate-card', '/v1/stats/models', '/v1/stats/routability']) {
     assert.ok(openapi.paths[p], `Missing OpenAPI path ${p}`);
   }
 

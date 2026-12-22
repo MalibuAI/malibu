@@ -333,7 +333,7 @@ const nav = (menuId = 'site-nav-menu') => `<nav data-nav-pill aria-label="Primar
   <div data-nav-menu id="${menuId}" class="nav-menu">
     <div class="nav-links">
       <a href="/models/">Models</a>
-      <a href="/plans/">Plans</a>
+      <a href="/plans/">Pricing</a>
       <a href="/unlimited/">Unlimited</a>
       <a href="/affiliate/">Affiliate</a>
       <a href="/network/">Network</a>
@@ -364,7 +364,7 @@ const footer = () => `  <footer data-screen-label="Footer" class="site-footer">
           <div class="site-footer-col-title">Product</div>
           <div class="site-footer-links">
             <a href="/models/">Models</a>
-            <a href="/plans/">Plans</a>
+            <a href="/plans/">Pricing</a>
             <a href="/verify/">Verify</a>
             <a href="/console/">Console &amp; Chat</a>
             <a href="/console/keys/">API Keys</a>
@@ -392,7 +392,10 @@ const footer = () => `  <footer data-screen-label="Footer" class="site-footer">
                 <span>@malibuonbase</span>
               </a>
               <a href="https://t.me/+r3xhuwhFO-00Yjdk" target="_blank" rel="noopener noreferrer">Telegram</a>
-              <a href="https://github.com/MalibuAI/malibu" target="_blank" rel="noopener">GitHub</a>
+              <a href="https://www.trustpilot.com/review/malibu.tech" target="_blank" rel="noopener noreferrer">Trustpilot</a>
+              <a href="https://github.com/MalibuAI/malibu" target="_blank" rel="noopener noreferrer">GitHub</a>
+              <a href="https://www.instagram.com/askmalibu/" target="_blank" rel="me noopener">Instagram</a>
+              <a href="https://www.threads.com/@askmalibu" target="_blank" rel="me noopener">Threads</a>
               <a href="mailto:team@malibu.tech">Contact</a>
             </div>
           </div>
@@ -758,15 +761,16 @@ function renderIndex(posts) {
   <meta property="og:description" content="Writing from the Malibu team — notes on uncensored AI routing, TEE confidential compute, and open-weight models." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="${SITE}/blog/" />
-  <meta property="og:image" content="${SITE}/images/brand/og-card.jpg?v=2" />
+  <meta property="og:image" content="${SITE}/images/brand/og-card.jpg?v=4" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Malibu — uncensored AI models router on TEE" />
+  <meta property="og:image:alt" content="Malibu: Unlimited tokens. $29 a month." />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@malibuonbase" />
   <meta name="twitter:title" content="Malibu · Blog" />
   <meta name="twitter:description" content="Writing from the Malibu team — notes on uncensored AI routing, TEE confidential compute, and open-weight models." />
-  <meta name="twitter:image" content="${SITE}/images/brand/og-card.jpg?v=2" />
+  <meta name="twitter:image" content="${SITE}/images/brand/og-card.jpg?v=4" />
+  <meta name="twitter:image:alt" content="Malibu: Unlimited tokens. $29 a month." />
   <title>Malibu Blog · Uncensored AI routing, TEE, and Apple Silicon</title>
 ${HEAD_ASSETS}
 ${indexJsonLd(posts)}

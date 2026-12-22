@@ -2,8 +2,110 @@
 // Do not edit by hand; run `npm run news:sync` after modifying public/news.json.
 export const DEFAULT_NEWS_FEED = Object.freeze({
   "schema_version": 1,
-  "updated_at": "2026-12-13",
+  "updated_at": "2026-12-21",
   "items": [
+    {
+      "id": "plans-up-to-12-off-2026-12-21",
+      "date": "2026-12-21",
+      "title": "Member Tiers now take up to 12% off automatically",
+      "summary": "Deposit $9 or more in 30 days by card, Base USDC, or Tron USDT and get 5% to 12% off live pay-as-you-go prices on 11 popular models. Nothing to subscribe to, and every credit stays yours with no expiry.",
+      "badge": "PRICING",
+      "cta_label": "See Pricing",
+      "cta_url": "/plans/",
+      "banner_text": "Member Tiers: deposit $9+ in 30 days for up to 12% off 11 popular models. No subscription, credits never expire",
+      "pinned_banner": true,
+      "surfaces": [
+        "web_banner",
+        "console",
+        "macos_app"
+      ],
+      "price_pill": "Up to 12% off"
+    },
+    {
+      "id": "support-chat-tickets-2026-12-19",
+      "date": "2026-12-19",
+      "title": "First-party support chat and Console tickets",
+      "summary": "Message Malibu support directly from any page or track active and resolved tickets inside Console without leaving your account.",
+      "badge": "NEW",
+      "cta_label": "Open Tickets",
+      "cta_url": "/console/tickets/",
+      "banner_text": "Live first-party support chat and Console ticket tracking are now available",
+      "pinned_banner": false,
+      "surfaces": [
+        "web_banner",
+        "console",
+        "macos_app"
+      ],
+      "price_pill": "Support"
+    },
+    {
+      "id": "deepseek-1214-vision-2026-12-19",
+      "date": "2026-12-19",
+      "title": "Image input support for DeepSeek V4.1 Flash 1214",
+      "summary": "Send screenshots, diagrams, and images directly to DeepSeek V4.1 Flash 1214 over the API and in Console.",
+      "badge": "MODEL",
+      "cta_label": "Browse Models",
+      "cta_url": "/models/",
+      "banner_text": "DeepSeek V4.1 Flash 1214 now accepts image inputs over the API and Console",
+      "pinned_banner": false,
+      "surfaces": [
+        "web_banner",
+        "console",
+        "macos_app"
+      ],
+      "price_pill": "Vision"
+    },
+    {
+      "id": "unlimited-plan-1214-2026-12-18",
+      "date": "2026-12-18",
+      "title": "Malibu Unlimited Plan is live at $29 for 30 days",
+      "summary": "Run DeepSeek V4.1 Flash 1214 across 2 concurrent coding-agent streams with no monthly token cap over OpenAI, Anthropic, and Responses APIs.",
+      "badge": "PRICING",
+      "cta_label": "See Unlimited",
+      "cta_url": "/unlimited/",
+      "banner_text": "Malibu Unlimited Plan: DeepSeek V4.1 Flash 1214 across 2 agent streams for $29 / 30 days",
+      "pinned_banner": false,
+      "surfaces": [
+        "web_banner",
+        "console",
+        "macos_app"
+      ],
+      "price_pill": "$29 / 30 days"
+    },
+    {
+      "id": "deepseek-1214-uncensored-tee-2026-12-18",
+      "date": "2026-12-18",
+      "title": "DeepSeek V4.1 Flash 1214 Uncensored TEE is live",
+      "summary": "Upgraded to the 1214 build with hardware-attested Intel TDX isolation and zero data retention at $0.58 input, $0.082 cached, and $1.79 output per 1M tokens.",
+      "badge": "MODEL",
+      "cta_label": "Browse Models",
+      "cta_url": "/models/",
+      "banner_text": "DeepSeek V4.1 Flash 1214 Uncensored TEE is live at $0.58 / $1.79 per 1M",
+      "pinned_banner": false,
+      "surfaces": [
+        "web_banner",
+        "console",
+        "macos_app"
+      ],
+      "price_pill": "$0.58 / 1M"
+    },
+    {
+      "id": "console-google-signin-device-connect-2026-12-18",
+      "date": "2026-12-18",
+      "title": "Google sign-in, device connect, and Earn USDC payouts",
+      "summary": "Sign in to Console with Google, approve CLI device logins at malibu.tech/console/connect, and choose USDC on Base or API credits on Earn.",
+      "badge": "UPGRADE",
+      "cta_label": "Open Console",
+      "cta_url": "/console/",
+      "banner_text": "Sign in to Console with Google and approve CLI logins at /console/connect",
+      "pinned_banner": false,
+      "surfaces": [
+        "web_banner",
+        "console",
+        "macos_app"
+      ],
+      "price_pill": "Console"
+    },
     {
       "id": "instant-uncensored-demo-2026-12-13",
       "date": "2026-12-13",
@@ -73,31 +175,14 @@ export const DEFAULT_NEWS_FEED = Object.freeze({
       "price_pill": "Intel TDX"
     },
     {
-      "id": "deepseek-v41-flash-plans-2026-12-09",
-      "date": "2026-12-09",
-      "title": "DeepSeek V4.1 Flash at $0.014/$0.105 per 1M on Malibu Plans",
-      "summary": "Up to 95% off DeepSeek $0.30/$1.20 API, 24/7 on Malibu Plans: deposit $19 for Builder Plan and keep 100% as non-expiring universal credits.",
-      "badge": "PRICING",
-      "cta_label": "See Plans",
-      "cta_url": "/plans/",
-      "banner_text": "DeepSeek V4.1 Flash at $0.014/$0.105 per 1M (up to 95% off DeepSeek $0.30/$1.20 API, 24/7) on Malibu Plans: deposit $19, keep 100% as credits",
-      "pinned_banner": true,
-      "surfaces": [
-        "web_banner",
-        "console",
-        "macos_app"
-      ],
-      "price_pill": "$0.014 / 1M"
-    },
-    {
       "id": "malibu-plans-live-2026-12-09",
       "date": "2026-12-09",
-      "title": "Malibu Plans are live: $9 Starter & $19 Builder",
+      "title": "Member Tiers are live: $9 Starter & $19 Builder",
       "summary": "$0 effective fee, and 100% of your Base USDC deposit stays as non-expiring universal credits across all Malibu models.",
       "badge": "NEW",
-      "cta_label": "See Plans",
+      "cta_label": "See Pricing",
       "cta_url": "/plans/",
-      "banner_text": "Malibu Plans are live: $9 Starter & $19 Builder ($0 effective fee, 100% stays as non-expiring credits across all Malibu models)",
+      "banner_text": "Member Tiers are live: $9 Starter & $19 Builder ($0 effective fee, 100% stays as non-expiring credits across all Malibu models)",
       "pinned_banner": false,
       "surfaces": [
         "web_banner",
@@ -142,19 +227,19 @@ export const DEFAULT_NEWS_FEED = Object.freeze({
     {
       "id": "affiliate-base-usdc-2026-12-09",
       "date": "2026-12-09",
-      "title": "Earn up to 20% lifetime commission in Base USDC",
-      "summary": "Share your referral link to earn up to 20% lifetime commission in Base USDC, plus a +10% first-deposit credit bonus for referrals.",
+      "title": "Earn up to 20% lifetime commission in USD",
+      "summary": "Share your referral link to earn up to 20% lifetime commission in USD, plus a +10% first-deposit credit bonus for referrals.",
       "badge": "UPGRADE",
       "cta_label": "Start Earning",
       "cta_url": "/affiliate/",
-      "banner_text": "Earn up to 20% lifetime commission in Base USDC (+10% first-deposit bonus for referrals)",
+      "banner_text": "Earn up to 20% lifetime commission in USD (+10% first-deposit bonus for referrals)",
       "pinned_banner": false,
       "surfaces": [
         "web_banner",
         "console",
         "macos_app"
       ],
-      "price_pill": "20% Base USDC"
+      "price_pill": "20% commission"
     }
   ]
 });

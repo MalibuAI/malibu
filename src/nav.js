@@ -8,6 +8,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   initNewsBanner();
   initCommunityDock();
   initHoliday();
+  if (document.documentElement.lang === 'zh-CN') {
+    import('./zh/runtime.mjs').then(({ startZhRuntime }) => startZhRuntime());
+  }
 
   /** Mobile nav toggle for marketing pages */
   document.querySelectorAll('[data-nav-pill]').forEach((nav) => {

@@ -59,7 +59,7 @@ test('normalizeRefCode and buildAffiliateSeoSnippets derive quota/plans/models c
 
   const teeSkipped = buildAffiliateSeoSnippets('creator', {
     catalog: [
-      { slug: 'deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek V4.1 TEE', kind: 'uncensored' },
+      { slug: 'deepseek-v4.1-flash-1214-uncensored-tee', name: 'DeepSeek V4.1 TEE', kind: 'uncensored' },
       { slug: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', kind: 'uncensored' },
     ],
   });
@@ -67,7 +67,7 @@ test('normalizeRefCode and buildAffiliateSeoSnippets derive quota/plans/models c
   assert.match(teeSkipped.markdownSnippet, /including \[GLM 5\.3 Flash Uncensored\]/);
 
   const noPlans = buildAffiliateSeoSnippets('creator', { plans: [], catalog: [] });
-  assert.doesNotMatch(noPlans.markdownSnippet, /Infinity|Malibu Plans/);
+  assert.doesNotMatch(noPlans.markdownSnippet, /Infinity|Member Tiers|Malibu Plans/);
 
   const customDenom = buildAffiliateSeoSnippets('creator', {
     plans: [{ name: 'Starter Plan', priceUsd: 9, summary: 'Starter credits.' }],

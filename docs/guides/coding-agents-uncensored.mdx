@@ -23,13 +23,13 @@ Pick a dedicated integration page for exact config files, canonical model IDs, a
 
 ## Zero-touch agent bootstrap (`SETUP.md`)
 
-To let a local agent mint its own `mp_*` key (including 1,000,000 free tokens/day on eligible standard Apple Silicon pool models) and write its own configuration without a browser, instruct the agent to read:
+To let a local agent get its own `mp_*` key and write its own configuration, instruct the agent to read:
 
 ```text theme={null}
 https://malibu.tech/SETUP.md
 ```
 
-The setup spec uses `POST https://api.malibu.tech/v1/signup/instant` and supports Claude Code, Cursor, Codex, Pi, OpenCode, and Hermes.
+The agent shows a link and a code, and you approve it in your browser. Eligible accounts get 1,000,000 free tokens/day on standard Apple Silicon pool models. The prompt supports Claude Code, Cursor, Codex, Pi, OpenCode, and Hermes.
 
 ## Claude Code (`ANTHROPIC_BASE_URL`)
 
@@ -41,7 +41,7 @@ export ANTHROPIC_API_KEY="$MALIBU_API_KEY"
 claude --model deepseek-v4.1-flash-uncensored
 ```
 
-For proprietary repositories or vulnerability assessments that must remain inside a hardware enclave, swap `--model` to `deepseek-v4.1-flash-uncensored-tee` and inspect live attestation at [malibu.tech/verify](https://malibu.tech/verify/).
+For proprietary repositories or vulnerability assessments that must remain inside a hardware enclave, swap `--model` to `deepseek-v4.1-flash-1214-uncensored-tee` and inspect live attestation at [malibu.tech/verify](https://malibu.tech/verify/).
 
 ## Codex, Cline, Roo Code & OpenCode (`OPENAI_BASE_URL`)
 
@@ -56,4 +56,4 @@ export OPENAI_API_KEY="$MALIBU_API_KEY"
 - **Cline / Roo Code:** Select **OpenAI Compatible** provider, set Base URL `https://api.malibu.tech/v1`, paste your `mp_*` key, and select any uncensored or frontier SKU from `/v1/models`.
 - **OpenCode:** Configure an OpenAI-compatible provider entry pointing at `https://api.malibu.tech/v1` with tool calling enabled.
 
-All listed uncensored checkpoints (`deepseek-v4.1-flash-uncensored`, `deepseek-v4.1-flash-uncensored-tee`, `glm-5.3-flash-uncensored`, `kimi-k3.1-pro-uncensored`, `qwen-4-35b-uncensored`) support OpenAI tool calls and structured outputs. Confirm live `tools` and context flags anytime via [model-health.json](https://malibu.tech/model-health.json) or inspect pricing at [Uncensored AI Hub](https://malibu.tech/uncensored/).
+All listed uncensored checkpoints (`deepseek-v4.1-flash-uncensored`, `deepseek-v4.1-flash-1214-uncensored-tee`, `glm-5.3-flash-uncensored`, `kimi-k3.1-pro-uncensored`, `qwen-4-35b-uncensored`) support OpenAI tool calls and structured outputs. Confirm live `tools` and context flags anytime via [model-health.json](https://malibu.tech/model-health.json) or inspect pricing at [Uncensored AI Hub](https://malibu.tech/uncensored/).

@@ -59,20 +59,23 @@ export function patchExportedDocsSeo(html, siteOrigin = SITE_ORIGIN) {
     const tags = [];
     if (!/property=["']og:image["']/i.test(out)) {
       tags.push(
-        `<meta data-mint-head property="og:image" content="${origin}/images/brand/og-card.jpg?v=2">`,
+        `<meta data-mint-head property="og:image" content="${origin}/images/brand/og-card.jpg?v=4">`,
         `<meta data-mint-head property="og:image:width" content="1200">`,
         `<meta data-mint-head property="og:image:height" content="630">`,
-        `<meta data-mint-head property="og:image:alt" content="Malibu AI router and confidential compute documentation">`,
+        `<meta data-mint-head property="og:image:alt" content="Malibu: Unlimited tokens. $29 a month.">`,
       );
     }
     if (!/name=["']twitter:image["']/i.test(out)) {
-      tags.push(`<meta data-mint-head name="twitter:image" content="${origin}/images/brand/og-card.jpg?v=2">`);
+      tags.push(
+        `<meta data-mint-head name="twitter:image" content="${origin}/images/brand/og-card.jpg?v=4">`,
+        `<meta data-mint-head name="twitter:image:alt" content="Malibu: Unlimited tokens. $29 a month.">`,
+      );
     }
     if (!/name=["']twitter:site["']/i.test(out)) {
       tags.push(`<meta data-mint-head name="twitter:site" content="@malibuonbase">`);
     }
     if (tags.length) {
-      out = out.replace(/<\/head>/i, `${tags.join('')}</head>`);
+      out = out.replace(/<\/head>/i, () => `${tags.join('')}</head>`);
     }
   }
   return out;

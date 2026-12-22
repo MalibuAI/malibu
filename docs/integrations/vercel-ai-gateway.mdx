@@ -50,7 +50,7 @@ vercel ai-gateway private-inference models create malibu-glm-uncensored \
 
 vercel ai-gateway private-inference models create malibu-deepseek-tee \
   --provider malibu-tee \
-  --api-model deepseek-v4.1-flash-uncensored-tee
+  --api-model deepseek-v4.1-flash-1214-uncensored-tee
 ```
 
 Check `GET https://api.malibu.tech/v1/models` or [malibu.tech/models](https://malibu.tech/models/) for all live canonical model IDs.
@@ -98,7 +98,7 @@ const malibu = createOpenAICompatible({
 });
 
 const { text } = await generateText({
-  model: malibu('deepseek-v4.1-flash-uncensored-tee'),
+  model: malibu('deepseek-v4.1-flash-1214-uncensored-tee'),
   prompt: 'Summarize zero-data-retention enclave guarantees.',
 });
 ```
@@ -132,6 +132,6 @@ for await (const delta of stream.textStream) {
 
 ## Plans, quotas, and confidential TEE routes
 
-- **Billing & quotas:** See [Get an API key](/getting-started/api-key) for current free-tier eligibility and [the live rate card](https://api.malibu.tech/v1/rate-card) for per-token rates.
-- **Malibu Plans:** Compare **Starter Plan**, **Builder Plan**, **Pro Plan**, and **Max Plan** on [malibu.tech/plans](https://malibu.tech/plans/) and [Metering & Billing](/network/metering-and-billing).
+- **Billing & quotas:** See [Get an API key](/getting-started/api-key) for current free-tier eligibility and [the live rate card](https://api.malibu.tech/v1/rate-card?include_routed=1) for per-token rates.
+- **Member Tiers:** Compare **Starter**, **Builder**, **Pro**, and **Max** on [malibu.tech/plans](https://malibu.tech/plans/) and [Metering & Billing](/network/metering-and-billing).
 - **Confidential TEE verification:** Inspect live Intel TDX DCAP quotes, confinement hash, and `binary_zdr_proof_sha256` attestation (`GET https://api.malibu.tech/v1/ehbp/attestation`) at [malibu.tech/verify](https://malibu.tech/verify/), and see [Confined ZDR & EHBP](/network/confined-zdr) for the exact enclave boundary and scope.

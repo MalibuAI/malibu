@@ -355,7 +355,7 @@ export function formatImageError(err) {
     case 'allowance_exhausted':
       return {
         title: 'Insufficient balance or quota for image generation.',
-        detail: 'Add prepaid credits or activate a Malibu Plan to generate images.',
+        detail: 'Add prepaid credits in Pricing & Billing to generate images.',
         showBillingCta: true,
         showKeysCta: false,
         showChargesLookup: false,
@@ -369,8 +369,9 @@ export function formatImageError(err) {
         showChargesLookup: false,
       };
     case 'media_billing_unsupported':
+    case 'routed_model_billing_unsupported':
       return {
-        title: 'Image generation requires a prepaid balance or Malibu Plan.',
+        title: 'Image generation requires a prepaid balance.',
         detail: 'Guest demo sessions and free-tier keys cannot run billed image jobs.',
         showBillingCta: true,
         showChargesLookup: false,

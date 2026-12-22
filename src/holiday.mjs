@@ -1,6 +1,6 @@
 /**
- * Seasonal holiday layer for marketing pages: a Santa hat on the brand mark
- * and light snowfall. Runs only from Dec 1 through Jan 6 (visitor's local
+ * Seasonal holiday layer for marketing pages: a Santa hat on the brand mark,
+ * the Santa-hat sea lion as the homepage hero, and light snowfall. Runs only from Dec 1 through Jan 6 (visitor's local
  * time), so it switches itself off without a follow-up deploy.
  * Styles live in src/brand.css under `html.is-holiday`.
  */
@@ -18,6 +18,51 @@ export function isHolidaySeason(now = new Date()) {
   return month === 11 || (month === 0 && day <= 6);
 }
 
+// Mirrored in the inline scripts in index.html; test/holiday.test.mjs keeps them in step.
+export const HOLIDAY_MASCOT = {
+  src: '/images/brand/sea-lion-hero-christmas.webp',
+  width: 769,
+  height: 756,
+};
+
+// Set on <html> by the inline season script in index.html's <head>.
+export const HERO_PENDING_CLASS = 'holiday-hero-pending';
+
+function revealHero(doc) {
+  doc.documentElement?.classList?.remove(HERO_PENDING_CLASS);
+}
+
+/**
+ * Fallback swap of the homepage hero sea lion for the Santa-hat plate.
+ * Inline scripts in index.html normally hide the hero, set the plate before
+ * first paint and mark data-holiday, so this only runs if they did not. The
+ * plate is loaded first and swapped in once it has loaded; if it fails, the
+ * neutral sea lion stays. Either way the hero is revealed again.
+ */
+export function swapHeroMascot(doc = document, ImageCtor = globalThis.Image) {
+  const img = doc.querySelector('img.home-hero-mascot');
+  if (!img || img.dataset.holiday) return;
+  if (typeof ImageCtor !== 'function') {
+    revealHero(doc);
+    return;
+  }
+  img.dataset.holiday = 'pending';
+  const next = new ImageCtor();
+  next.decoding = 'async';
+  next.onload = () => {
+    img.width = HOLIDAY_MASCOT.width;
+    img.height = HOLIDAY_MASCOT.height;
+    img.src = HOLIDAY_MASCOT.src;
+    img.dataset.holiday = 'on';
+    revealHero(doc);
+  };
+  next.onerror = () => {
+    delete img.dataset.holiday;
+    revealHero(doc);
+  };
+  next.src = HOLIDAY_MASCOT.src;
+}
+
 function addHats() {
   document.querySelectorAll('.brand-lockup .brand-mark-circle').forEach((mark) => {
     const lockup = mark.closest('.brand-lockup');
@@ -30,6 +75,9 @@ function startSnow() {
   const canvas = document.createElement('canvas');
   canvas.className = 'holiday-snow';
   canvas.setAttribute('aria-hidden', 'true');
+  // Size it inline too: pages without brand.css would otherwise lay the canvas out at its
+  // device-pixel size (2x the viewport on retina phones) and make the page scroll sideways.
+  canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:60';
   document.body.appendChild(canvas);
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -99,9 +147,15 @@ function startSnow() {
 }
 
 export function initHoliday(now = new Date()) {
-  if (typeof document === 'undefined' || !isHolidaySeason(now)) return;
+  if (typeof document === 'undefined') return;
+  if (!isHolidaySeason(now)) {
+    // A load that straddles midnight into Jan 7 can leave the hero hidden.
+    revealHero(document);
+    return;
+  }
   document.documentElement.classList.add('is-holiday');
   addHats();
+  swapHeroMascot();
   const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   if (!reduceMotion) startSnow();
 }

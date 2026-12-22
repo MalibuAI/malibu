@@ -1,4 +1,7 @@
 import { countLiveModels, mergeRouterStats } from './network-router.mjs';
+import { captureAdAttribution } from './ad-attribution.mjs';
+
+captureAdAttribution();
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isTouch = matchMedia('(hover: none)').matches || matchMedia('(pointer: coarse)').matches;
@@ -170,7 +173,7 @@ async function refreshLiveStats() {
       paintMetric('models_total_count', nfmt(totalModels));
       const splitSub = document.querySelector('[data-metric="models_split_sub"]');
       if (splitSub) {
-        splitSub.textContent = 'Up to 95% off on Plans · 1M/day free';
+        splitSub.textContent = 'Up to 71% off · 1M/day free';
       }
     }
 

@@ -1,5 +1,6 @@
 // Browser refresh for the prerendered unified model ledger, /models/ directory,
 // filter/search/sort controls, Request ID copy buttons, and developer snippets.
+import { bindCopyButtons, bindRowNavigation } from './pricing-row-actions.mjs';
 import {
   buildEstimatorModels,
   buildPricingCatalog,
@@ -13,10 +14,11 @@ import {
   snippetModelId,
 } from './models-data.mjs';
 import { applyTelemetry, fetchModelStats, telemetryStripRenderer } from './models-stats.mjs';
+import { loadDisplayRateCard, memberDisplayNoteText } from './member-display-prices.mjs';
+import { isFallbackRateCard } from './rate-card-source.mjs';
 
 const ROUTABILITY_URL = '/v1/stats/routability';
 const ROUTER_STATS_URL = '/v1/stats/router.json';
-const RATE_CARD_URL = '/v1/rate-card';
 const LIVE_MODELS_URL = '/v1/models';
 const POLL_MS = 60000;
 
@@ -84,9 +86,34 @@ function itemMatchesDirectoryState(el) {
   return hay.includes(q);
 }
 
+// renderPricingTable and renderModelCards stamp data-default-order on SSR and every live refresh.
 function sortDirectoryElements(container, list) {
-  if (modelsState.sort === 'default') return;
+  const fallbackIdx = new Map(list.map((el, i) => [el, i]));
+  const orderOf = (el) => {
+    const raw = el.dataset.defaultOrder;
+    const parsed = raw !== undefined && raw !== '' ? Number(raw) : NaN;
+    return Number.isFinite(parsed) ? parsed : (fallbackIdx.get(el) ?? 99999);
+  };
   const sorted = [...list].sort((a, b) => {
+    if (modelsState.sort === 'default') {
+      return orderOf(a) - orderOf(b);
+    }
+    if (modelsState.sort === 'uncensored-first') {
+      const kindDiff = (a.dataset.kind === 'uncensored' ? 0 : 1) - (b.dataset.kind === 'uncensored' ? 0 : 1);
+      if (kindDiff !== 0) return kindDiff;
+      const liveDiff = (a.dataset.live === 'true' ? 0 : 1) - (b.dataset.live === 'true' ? 0 : 1);
+      if (liveDiff !== 0) return liveDiff;
+      const teeDiff = (a.dataset.tee === 'true' ? 0 : 1) - (b.dataset.tee === 'true' ? 0 : 1);
+      if (teeDiff !== 0) return teeDiff;
+      const volDiff = Number(b.dataset.vol || 0) - Number(a.dataset.vol || 0);
+      if (volDiff !== 0) return volDiff;
+      const ramA = Number(a.dataset.ram);
+      const ramB = Number(b.dataset.ram);
+      const ramNormA = Number.isFinite(ramA) && ramA < 99999 ? ramA : 0;
+      const ramNormB = Number.isFinite(ramB) && ramB < 99999 ? ramB : 0;
+      if (ramNormB !== ramNormA) return ramNormB - ramNormA;
+      return String(a.dataset.modelName || '').localeCompare(String(b.dataset.modelName || ''));
+    }
     if (modelsState.sort === 'discount-desc') return Number(b.dataset.discount || 0) - Number(a.dataset.discount || 0);
     if (modelsState.sort === 'ram-asc') return Number(a.dataset.ram) - Number(b.dataset.ram);
     if (modelsState.sort === 'price-asc') return Number(a.dataset.price) - Number(b.dataset.price);
@@ -194,10 +221,12 @@ function fmtCurrency(amount) {
 function readPricedModelsFromDom() {
   const rows = [...document.querySelectorAll('[data-live-pricing-rows] .pricing-row')];
   return rows.map((row) => {
-    const inRate = Number(row.dataset.priceInNum);
-    const outRate = Number(row.dataset.priceOutNum);
+    // The estimator is labelled pay-as-you-go: member rows carry payg numbers.
+    const member = row.dataset.memberPrice === 'true';
+    const inRate = Number(member ? row.dataset.paygInNum : row.dataset.priceInNum);
+    const outRate = Number(member ? row.dataset.paygOutNum : row.dataset.priceOutNum);
     if (!Number.isFinite(inRate) || !Number.isFinite(outRate)) return null;
-    const rawCache = row.dataset.priceCacheNum;
+    const rawCache = member ? row.dataset.paygCacheNum : row.dataset.priceCacheNum;
     const cacheRate = rawCache !== '' && Number.isFinite(Number(rawCache)) ? Number(rawCache) : null;
     return {
       id: row.dataset.modelSlug || '',
@@ -303,7 +332,7 @@ async function refresh() {
   const [routRes, routerRes, cardRes, liveModelsRes] = await Promise.allSettled([
     getJson(ROUTABILITY_URL),
     getJson(ROUTER_STATS_URL),
-    rateCardCache ? Promise.resolve(rateCardCache) : getJson(RATE_CARD_URL),
+    rateCardCache && !isFallbackRateCard(rateCardCache) ? Promise.resolve(rateCardCache) : loadDisplayRateCard(getJson),
     getJson(LIVE_MODELS_URL),
   ]);
 
@@ -327,6 +356,12 @@ async function refresh() {
   if (document.querySelector('[data-live-pricing-rows]') || document.querySelector('[data-live-model-cards]')) {
     applyModelsDirectoryFilters();
   }
+  // The note explains the "*": show it only next to a list that has one.
+  const note = rateCardCache ? memberDisplayNoteText(rateCardCache) : '';
+  document.querySelectorAll('[data-member-price-note]').forEach((el) => {
+    const scope = el.closest('section') || el.parentElement;
+    el.textContent = note && scope?.querySelector('.pricing-member-mark') ? note : '';
+  });
   setText('[data-live-models-asof]', 'Live from the routability, router, models, and pricing feeds. Updates every minute.');
 
   // Notify playground & cost estimator
@@ -447,51 +482,6 @@ function bindModelsDirectoryControls() {
 
   syncButtons();
   applyModelsDirectoryFilters();
-}
-
-function bindCopyButtons() {
-  document.addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-copy-id]');
-    if (!btn) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const value = btn.getAttribute('data-copy-id');
-    if (!value) return;
-    const label = btn.querySelector('.copy-label');
-    if (label && !btn.dataset.copyOrigLabel) {
-      btn.dataset.copyOrigLabel = label.textContent || 'Copy model ID';
-    }
-    try {
-      await navigator.clipboard.writeText(value);
-    } catch {
-      const ta = document.createElement('textarea');
-      ta.value = value;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      ta.remove();
-    }
-    btn.classList.add('is-copied');
-    if (label) label.textContent = 'Copied';
-    setTimeout(() => {
-      btn.classList.remove('is-copied');
-      if (label) label.textContent = btn.dataset.copyOrigLabel || 'Copy model ID';
-    }, 1600);
-  });
-}
-
-function bindRowNavigation() {
-  document.addEventListener('click', (e) => {
-    const row = e.target.closest('tr[data-model-href]');
-    if (!row) return;
-    if (e.target.closest('a, button, [data-copy-id], input, select')) return;
-    const selection = window.getSelection?.();
-    if (selection && String(selection).trim().length > 0) return;
-    const href = row.dataset.modelHref;
-    if (!href) return;
-    if (e.metaKey || e.ctrlKey) window.open(href, '_blank', 'noopener');
-    else window.location.assign(href);
-  });
 }
 
 function initCostEstimator() {

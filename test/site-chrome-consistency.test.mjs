@@ -30,16 +30,24 @@ const PUBLIC_PAGES = [
   'vs/nanogpt/index.html',
   'vs/near-ai/index.html',
   'vs/character-ai-api/index.html',
+  'vs/openscale/index.html',
+  'vs/baudwell/index.html',
   'privacy/index.html',
   'terms/index.html',
   'trust/index.html',
 ];
 
+// Pages with the standard nav and footer but their own hero: nav and footer checked, hero imagery not.
+const OWN_HERO_PAGES = [
+  'uncensored/shell/index.html',
+];
+
 const TELEGRAM_URL = 'https://t.me/+r3xhuwhFO-00Yjdk';
+const TRUSTPILOT_URL = 'https://www.trustpilot.com/review/malibu.tech';
 
 const EXPECTED_NAV_LINKS = [
   ['/models/', 'Models'],
-  ['/plans/', 'Plans'],
+  ['/plans/', 'Pricing'],
   ['/unlimited/', 'Unlimited'],
   ['/affiliate/', 'Affiliate'],
   ['/network/', 'Network'],
@@ -62,12 +70,26 @@ const EXPECTED_FOOTER_HREFS = [
   '/vs/',
   'https://x.com/malibuonbase',
   TELEGRAM_URL,
+  TRUSTPILOT_URL,
   'https://github.com/MalibuAI/malibu',
+  'https://www.instagram.com/askmalibu/',
+  'https://www.threads.com/@askmalibu',
   'mailto:team@malibu.tech',
   '/trust/',
   '/privacy/',
   '/terms/',
 ];
+
+// Pages with their own nav and hero that still use the shared footer: checked for footer drift only.
+// /unlimited/ also lists itself under Product, right after Plans (only that page does; see #388).
+const AFTER_PLANS = EXPECTED_FOOTER_HREFS.indexOf('/plans/') + 1;
+const FOOTER_ONLY_PAGES = {
+  'unlimited/index.html': [
+    ...EXPECTED_FOOTER_HREFS.slice(0, AFTER_PLANS),
+    '/unlimited/',
+    ...EXPECTED_FOOTER_HREFS.slice(AFTER_PLANS),
+  ],
+};
 
 function extractLinks(fragment) {
   return Array.from(fragment.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)).map(
@@ -76,7 +98,7 @@ function extractLinks(fragment) {
 }
 
 test('all public HTML pages share canonical 6-link floating pill nav and Pacific Night footer', () => {
-  for (const rel of PUBLIC_PAGES) {
+  for (const rel of [...PUBLIC_PAGES, ...OWN_HERO_PAGES]) {
     const html = readFileSync(resolve(ROOT, rel), 'utf8');
 
     const navMatch = html.match(/<nav data-nav-pill\b[\s\S]*?<\/nav>/);
@@ -92,26 +114,46 @@ test('all public HTML pages share canonical 6-link floating pill nav and Pacific
     assert.equal(ctaMatch[1], '/console/keys/', `${rel} .nav-cta must point to /console/keys/`);
     assert.equal(ctaMatch[2].replace(/<[^>]+>/g, '').trim(), 'Get API key', `${rel} .nav-cta text drift`);
 
-    const footerMatch = html.match(/<footer\b[^>]*class="site-footer"[\s\S]*?<\/footer>/);
-    assert.ok(footerMatch, `${rel} missing canonical .site-footer`);
-    const footerHtml = footerMatch[0];
-    assert.ok(footerHtml.includes('/images/brand/footer-pacific-night.png'), `${rel} footer missing Pacific Night photo`);
-    assert.ok(footerHtml.includes('© 2026 Malibu. All rights reserved.'), `${rel} footer missing © 2026 copyright`);
-    assert.equal(
-      (footerHtml.match(/<div\b/g) || []).length,
-      (footerHtml.match(/<\/div>/g) || []).length,
-      `${rel} footer has unbalanced <div> tags`,
-    );
-    assert.equal(
-      (footerHtml.match(/<div class="site-footer-links">/g) || []).length,
-      4,
-      `${rel} footer must have exactly 4 .site-footer-links columns (no duplicate nested div)`,
-    );
-
-    const footerHrefs = extractLinks(footerHtml).map(([href]) => href);
-    assert.deepEqual(footerHrefs, EXPECTED_FOOTER_HREFS, `${rel} footer links mismatch or duplicate`);
+    assertCanonicalFooter(rel, html);
   }
 });
+
+test('pages with their own nav still share the canonical Pacific Night footer', () => {
+  for (const [rel, expectedHrefs] of Object.entries(FOOTER_ONLY_PAGES)) {
+    assertCanonicalFooter(rel, readFileSync(resolve(ROOT, rel), 'utf8'), expectedHrefs);
+  }
+});
+
+function assertCanonicalFooter(rel, html, expectedHrefs = EXPECTED_FOOTER_HREFS) {
+  const footerMatch = html.match(/<footer\b[^>]*class="site-footer"[\s\S]*?<\/footer>/);
+  assert.ok(footerMatch, `${rel} missing canonical .site-footer`);
+  const footerHtml = footerMatch[0];
+  assert.ok(footerHtml.includes('/images/brand/footer-pacific-night.png'), `${rel} footer missing Pacific Night photo`);
+  assert.ok(footerHtml.includes('© 2026 Malibu. All rights reserved.'), `${rel} footer missing © 2026 copyright`);
+  assert.equal(
+    (footerHtml.match(/<div\b/g) || []).length,
+    (footerHtml.match(/<\/div>/g) || []).length,
+    `${rel} footer has unbalanced <div> tags`,
+  );
+  assert.equal(
+    (footerHtml.match(/<div class="site-footer-links">/g) || []).length,
+    4,
+    `${rel} footer must have exactly 4 .site-footer-links columns (no duplicate nested div)`,
+  );
+
+  const footerHrefs = extractLinks(footerHtml).map(([href]) => href);
+  assert.deepEqual(footerHrefs, expectedHrefs, `${rel} footer links mismatch or duplicate`);
+
+  // Outbound footer links open in a new tab without an opener or a referrer (the X link keeps
+  // rel="me" for profile verification and only needs noopener).
+  for (const [tag] of footerHtml.matchAll(/<a\b[^>]*target="_blank"[^>]*>/g)) {
+    const relAttr = (tag.match(/\brel="([^"]*)"/) || [, ''])[1].split(/\s+/);
+    assert.ok(relAttr.includes('noopener'), `${rel} footer link missing rel=noopener: ${tag}`);
+    if (!relAttr.includes('me')) {
+      assert.ok(relAttr.includes('noreferrer'), `${rel} footer link missing rel=noreferrer: ${tag}`);
+    }
+  }
+}
 
 test('verify/index.html and trust/index.html contain zero inline style attributes for strict CSP compatibility', () => {
   for (const rel of ['verify/index.html', 'trust/index.html']) {
@@ -131,8 +173,10 @@ test('docs/docs.json aligns dark default, nav links w/ Plans+Network, Get API ke
   assert.equal(docsJson.appearance?.default, 'dark');
   assert.equal(docsJson.navbar?.primary?.label, 'Get API key');
   const labels = (docsJson.navbar?.links || []).map((l) => l.label);
-  assert.deepEqual(labels, ['Models', 'Plans', 'Affiliate', 'Network', 'Host']);
+  assert.deepEqual(labels, ['Models', 'Pricing', 'Affiliate', 'Network', 'Host']);
   assert.equal(docsJson.footer?.socials?.x, 'https://x.com/malibuonbase');
+  assert.equal(docsJson.footer?.socials?.instagram, 'https://www.instagram.com/askmalibu/');
+  assert.equal(docsJson.footer?.socials?.threads, 'https://www.threads.com/@askmalibu');
   assert.equal(docsJson.footer?.socials?.telegram, TELEGRAM_URL);
 });
 

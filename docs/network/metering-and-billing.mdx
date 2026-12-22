@@ -1,12 +1,12 @@
 ---
 title: Metering & billing
-description: How requests turn into credits, how buyers pay with Base USDC or x402, and how settlement and affiliate commissions work.
+description: How requests turn into credits, how buyers pay by card, Base USDC, Tron USDT, or x402, and how settlement and affiliate commissions work.
 icon: coins
 ---
 
-> How requests turn into credits, how buyers pay with Base USDC or x402, and how settlement and affiliate commissions work.
+> How requests turn into credits, how buyers pay by card, Base USDC, Tron USDT, or x402, and how settlement and affiliate commissions work.
 
-Every billed request writes one ledger row with two credit amounts: `providerCredits` and `operatorCredits` (network revenue). Eligible accounts get **1,000,000 free tokens/day** on standard Apple Silicon models, then pay from a prepaid **Base USDC** balance (with live deposits and withdrawals) or per request via **x402**. Affiliates earn up to **20% lifetime commission** in USD, paid in Base USDC.
+Every billed request writes one ledger row with two credit amounts: `providerCredits` and `operatorCredits` (network revenue). Eligible accounts get **1,000,000 free tokens/day** on standard Apple Silicon models, then pay from a prepaid balance (card, Base USDC, or Tron USDT) or per request via **x402**. Affiliates earn up to **20% lifetime commission** in USD.
 
 ## Credit formula
 
@@ -48,7 +48,7 @@ The `default` row today:
 | Prompt, cache hit | 3,375                 | $0.003375         |
 | Completion        | 27,000                | $0.027            |
 
-Per-model rows override the default. Every row today has provider share **90%** (`9000` bps) and multiplier **1.0** (`1000000` ppm). Current rows: [`GET https://api.malibu.tech/v1/rate-card`](https://api.malibu.tech/v1/rate-card).
+Per-model rows override the default. Every row today has provider share **90%** (`9000` bps) and multiplier **1.0** (`1000000` ppm). Current rows: [`GET https://api.malibu.tech/v1/rate-card?include_routed=1`](https://api.malibu.tech/v1/rate-card?include_routed=1) (the plain path lists only the signed pool rows).
 
 ## Faults
 
@@ -95,34 +95,36 @@ Full detail: [Operations → Verified model settlement](/operations/verified-mod
 
 ## Buyer quota and payment rails
 
-* **Free daily quota:** GitHub accounts, instant-signup accounts, active wallets (established Ethereum mainnet, Base, or Solana history or balance), and wallets with any $1+ real deposit get **1,000,000 free tokens/day** on eligible standard models. Brand-new empty wallets and keyless prepaid accounts start with `0` daily free tokens until funded.
-* **Prepaid Base USDC:** after the free daily quota (or on uncensored, TEE, and frontier models outside the free tier), requests bill against the account's prepaid Base USDC balance. Both Base USDC deposits and withdrawals are live in the [console](https://malibu.tech/console). `GET https://api.malibu.tech/v1/balance` returns that balance.
+* **Free daily quota:** Google and GitHub accounts, active wallets (established Ethereum mainnet, Base, or Solana history or balance), and wallets with any $1+ real deposit get **1,000,000 free tokens/day** on eligible standard models. Brand-new empty wallets and accounts created without signing in start with `0` daily free tokens until funded.
+* **Prepaid balance:** after the free daily quota (or on uncensored, TEE, and frontier models outside the free tier), requests bill against the account's prepaid balance, funded by card, Base USDC, or Tron USDT. Deposit in the [console](https://malibu.tech/console). `GET https://api.malibu.tech/v1/balance` returns that balance.
 * **x402 pay-per-request:** agents and HTTP clients can pay per request with USDC on Base via `https://x402.malibu.tech` without an account balance or API key.
-* **Affiliate commissions:** referrers earn up to **20% lifetime commission** in USD on referred buyer spend, paid in Base USDC via [malibu.tech/affiliate](https://malibu.tech/affiliate/).
+* **Affiliate commissions:** referrers earn up to **20% lifetime commission** in USD on referred buyer spend via [malibu.tech/affiliate](https://malibu.tech/affiliate/). Convert cleared earnings to API credit for a 10% bonus; USDC withdrawals are paused.
 
 The gateway reserves tokens when a request starts and settles the reservation against actual usage. `GET https://api.malibu.tech/v1/usage` returns today's quota window (`daily_tokens_used`, `daily_tokens_reserved`, `daily_tokens_remaining`, `daily_tokens_limit`), your API keys, and the settlement disclosure.
 
-## Malibu Plans vs Unlimited Plan
+## Pricing: Member Tiers vs Unlimited Plan
 
 Malibu offers two separate billing modes on the same API key:
 
-* **Malibu Plans (`billing_mode: credit_deposit`):** `Starter` (`$9`), `Builder` (`$19`), `Pro` (`$49`), and `Max` (`$149`) commit a fresh paid deposit for 30 days of Tier 1 or Tier 2 member rates on `deepseek-v4.1-flash`, `deepseek-v4.1-flash-uncensored`, and `qwen-4-35b-uncensored`. 100% of the deposit remains spendable as non-expiring universal credits across all models.
-* **[Unlimited Plan](https://malibu.tech/unlimited/) (`billing_mode: subscription_fee`):** `$29` per seat per month, covers flat-rate requests on **DeepSeek V4.1 Flash 1214** (`deepseek-v4.1-flash-1214`, excluding `-uncensored`, `-tee`, and `:fast`) across **2 concurrent in-flight slots** per seat, within the fair-use limits below. There are two ways to pay. A **card subscription** (Stripe) renews automatically every month at `$29` per seat or every year at `$290` per seat, can start with a `$1` 24-hour trial (one per card and account) that renews at `$29`/month unless cancelled, and is cancelled in 1 click under Plans & Billing in Console (it keeps working until the paid period ends). A **balance purchase** debits `$29` per seat from your uncommitted paid balance (Base USDC or Tron USDT) for 30 days, does not auto-renew, and is renewed by hand within 7 days of expiry. Either way the fee is consumed on purchase and the plan can be held alongside any Starter to Max Malibu Plan. Every other model on the same key bills at its normal rate.
+* **Member Tiers:** Paid deposits via Stripe card, Base USDC, or Tron USDT in the last 30 days automatically unlock member discounts on 11 covered models: **Starter** (`$9`, 5% off), **Builder** (`$19`, 8% off), **Pro** (`$49`, 10% off), and **Max** (`$149`, 12% off). 100% of every deposit stays spendable as non-expiring universal credits across all models. Every qualifying deposit whose 30-day total meets or exceeds a threshold restarts the 30-day lock; refunds and open or lost disputes remove that deposit from tier math. Promo, affiliate, and free credits do not count toward thresholds.
+  * **Covered models (11):** `deepseek/deepseek-v4.1-flash-1214`, `deepseek/deepseek-v4.1-flash-1214-uncensored`, `z-ai/glm-5.3`, `zai-org/glm-5.3-uncensored`, `qwen-4-35b-a3b-uncensored`, `deepseek/deepseek-v4-pro-0813`, `gpt-6-astra`, `gpt-6.2-astra`, `gpt-6.1-sol`, `gpt-6.2-sol`, and `x-ai/grok-4.7`. Claude models, `-tee` routes, and unlisted models stay on standard PAYG.
+  * **Legacy plans:** Pre-cutover deposit-plan subscribers keep the lower of their legacy fixed rate and their member rate per token class until expiry, and `POST /v1/plans/cancel` remains available if `auto_renew` is on. Once member tiers are enabled, `POST /v1/plans/subscribe` returns HTTP `410` (`plans_replaced_by_member_tiers`) for `starter`, `builder`, `pro`, and `max` (`unlimited` is unaffected; unknown tiers return HTTP `400` `invalid_plan_tier`).
+* **[Unlimited Plan](https://malibu.tech/unlimited/) (`billing_mode: subscription_fee`):** `$29` per seat per month, covers flat-rate requests on **DeepSeek V4.1 Flash 1214** (`deepseek-v4.1-flash-1214`, excluding `-uncensored`, `-tee`, and `:fast`) across **2 concurrent in-flight slots** per seat, within the fair-use limits below. There are two ways to pay. A **card subscription** (Stripe) renews automatically every month at `$29` per seat or every year at `$290` per seat, can start with a `$1` 24-hour trial (one per card and account) that renews at `$29`/month unless cancelled, and is cancelled in 1 click under Pricing & Billing in Console (it keeps working until the paid period ends). A **balance purchase** debits `$29` per seat from your uncommitted paid balance (Base USDC or Tron USDT) for 30 days, does not auto-renew, and is renewed by hand within 7 days of expiry. Either way the fee is consumed on purchase and the plan can be held alongside any Starter to Max Member Tier. Every other model on the same key bills at its normal rate.
 * **Concurrency & capacity controls:** By default, a third concurrent Unlimited request waits briefly for a slot; send `X-Wait-For-Slot: false` to fail fast with HTTP `429` (`plan_slots_busy`). If low-cost Unlimited capacity is temporarily unavailable, requests return HTTP `503` (`unlimited_capacity_unavailable`) cleanly rather than silently billing higher rates. There is no monthly token cap. On very heavy days covered calls keep running in a slow lane instead of stopping. Slow-lane calls are never billed extra; one that cannot start within about two minutes returns HTTP `429` (`plan_slow_lane_paced`) with `Retry-After`. `GET /v1/plans/me` reports `fair_use_units_24h`, `slow_lane`, `slow_lane_units_per_hour`, and `next_admit_utc`.
 
 ## Settlement cadence
 
 * **Provider settlement:** the coordinator runs weekly settlement windows starting Monday 00:00 UTC (7-day window). The minimum payout threshold is 500,000 credits ($0.50), and smaller balances roll into the next window. Verified Apple Silicon provider credits accrue on the ledger and settle in Base USDC.
-* **Buyer deposits & withdrawals:** send Base USDC via 1-click browser wallet or your Console Base deposit address (when your account displays a dedicated per-account Base deposit address, any USDC amount at or above the displayed minimum credits after on-chain confirmation); unused buyer balances and affiliate earnings can be withdrawn in Base USDC.
+* **Buyer deposits & affiliate earnings:** send Base USDC via 1-click browser wallet or your Console Base deposit address (when your account displays a dedicated per-account Base deposit address, any USDC amount at or above the displayed minimum credits after on-chain confirmation); affiliate earnings accrue in USD and can be converted to API credits; USDC withdrawals are paused. Unused buyer balances do not expire but cannot be withdrawn; see the [Terms](https://malibu.tech/terms/#earlier-deposits) for deposits made under the earlier Terms.
 
 ## Endpoints
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET https://api.malibu.tech/v1/rate-card` | Live per-model rate card (public) |
-| `GET https://api.malibu.tech/v1/plans/catalog` | Live Malibu Plans catalog and Unlimited Plan availability (public) |
-| `GET https://api.malibu.tech/v1/plans/me` | Active Malibu Plan, Unlimited Plan status, and fair-use usage (bearer API key) |
-| `POST https://api.malibu.tech/v1/plans/subscribe` | Activate or manually renew a Malibu Plan or Unlimited Plan (bearer API key) |
+| `GET https://api.malibu.tech/v1/rate-card` | Live per-model rate card (public): signed pool rows; add `?include_routed=1` for router, frontier and TEE rows |
+| `GET https://api.malibu.tech/v1/plans/catalog` | Live Pricing catalog, Member Tiers (`member_tiers` when enabled), and Unlimited Plan availability (public) |
+| `GET https://api.malibu.tech/v1/plans/me` | Account member tier status (`member` when enabled), legacy plan state, Unlimited Plan status, and fair-use usage (bearer API key) |
+| `POST https://api.malibu.tech/v1/plans/subscribe` | Activate or manually renew the Unlimited Plan; returns `410 plans_replaced_by_member_tiers` for `starter`, `builder`, `pro`, `max` when member tiers are enabled (bearer API key) |
 | `GET https://api.malibu.tech/v1/usage` | Buyer's daily token quota and keys (bearer API key) |
 | `GET https://api.malibu.tech/v1/keys` | List account API keys, budgets, UTC intervals, and allowlists (bearer API key) |
 | `PATCH https://api.malibu.tech/v1/keys/{key_id}` | Update key budgets, UTC reset intervals, model allowlists, and spend-alert webhooks (bearer API key) |

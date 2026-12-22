@@ -17,6 +17,7 @@ import {
   renderFallbackSortSnippet,
   renderInsufficientBalanceCtaHtml,
   renderQuotaExhaustedCtaHtml,
+  renderRoutedBillingCtaHtml,
   sanitizeKeyErrorText,
 } from '../console/keys-snippets.mjs';
 import {
@@ -89,10 +90,10 @@ test('sanitizeKeyErrorText redacts raw keys and 402 CTA links directly to /conso
   const cta = renderInsufficientBalanceCtaHtml({ model: 'openai/gpt-6.2-astra' });
   assert.ok(cta.includes(`href="${BUILDER_PLAN_HREF}"`));
   assert.ok(cta.includes('/console/balance/?plan=builder'));
-  assert.ok(cta.includes('Starter Plan $9'));
-  assert.ok(cta.includes('Builder Plan $19'));
+  assert.ok(cta.includes('Starter, 5% off'));
+  assert.ok(cta.includes('Builder, 8% off'));
   assert.ok(cta.includes('100% kept as non-expiring universal credits'));
-  assert.ok(cta.includes('Upgrade with Malibu Plans'));
+  assert.ok(cta.includes('Add credits (Member Tiers)'));
   assert.equal(/[—–]/.test(cta), false);
   assert.equal(/Wholesale Pass/i.test(cta), false);
   assert.equal(FORBIDDEN_SUPPLIER.test(cta), false);
@@ -240,6 +241,9 @@ test('first-call quickstart and key smoke test use a free Apple Silicon pool mod
   }
   assert.ok(Boolean(CANONICAL_SNIPPET_MODELS.claudeCode));
   assert.ok(renderAgentSnippet('claude-code', { tier: 'paid' }).includes(`ANTHROPIC_MODEL="${CANONICAL_SNIPPET_MODELS.claudeCode}"`));
+  // Both models have a 200K window here; Claude Code assumes 1M for them.
+  assert.ok(renderAgentSnippet('claude-code').includes('CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000'));
+  assert.ok(renderAgentSnippet('claude-code', { tier: 'paid' }).includes('CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000'));
   assert.ok(renderAgentSnippet('claude-code', { tier: 'paid' }).includes(`ANTHROPIC_SMALL_FAST_MODEL="${FREE_QUICKSTART_MODEL}"`));
   assert.ok(renderAgentSnippet('codex-cli', { tier: 'paid' }).includes('codex -m "gpt-6.2-astra"'));
   assert.ok(renderAgentSnippet('curl-free', { tier: 'paid' }).includes('deepseek-v4.1-flash-uncensored'));
@@ -271,7 +275,7 @@ test('fallback models array and X-Malibu-Sort presets and pool slot status rende
     assert.equal(/[—–]/.test(preset.code + preset.note), false, `em/en dash in preset ${preset.id}`);
   }
   const privCode = renderFallbackSortSnippet('sort-privacy', { apiKey: 'mp_abc"123' });
-  assert.ok(privCode.includes('X-Malibu-Sort: privacy') && privCode.includes('"deepseek-v4.1-flash-uncensored-tee"') && privCode.includes('Bearer mp_abc\\"123"'));
+  assert.ok(privCode.includes('X-Malibu-Sort: privacy') && privCode.includes('"deepseek-v4.1-flash-1214-uncensored-tee"') && privCode.includes('Bearer mp_abc\\"123"'));
   const busySummary = summarizeFreePoolStatus({ status: 'ok', pool: { ready: 2, total_providers: 3 }, models: [{ id: 'zai-org/glm-5.3-flash-uncensored', slots_free: 0, total_slots: 2 }, { id: 'qwen/qwen3-8b', slots_free: 1, total_slots: 2 }] }, { selectedModelId: 'zai-org/glm-5.3-flash-uncensored' });
   assert.equal(busySummary.available, true);
   assert.equal(busySummary.freeSlots, 1);
@@ -298,8 +302,8 @@ test('fallback models array and X-Malibu-Sort presets and pool slot status rende
   const snap = JSON.parse(await readFile(new URL('../src/data/live-snapshot.json', import.meta.url), 'utf8'));
   assert.equal(canonicalCatalogId('deepseek-v4.1-flash-uncensored'), 'deepseek-v4.1-flash-uncensored');
   assert.ok(listPrice(snap.rateCard, 'deepseek-v4.1-flash-uncensored'));
-  assert.equal(isTeeModelId('deepseek-v4.1-flash-uncensored-tee'), true);
-  assert.ok(listPrice(snap.rateCard, 'deepseek-v4.1-flash-uncensored-tee'));
+  assert.equal(isTeeModelId('deepseek-v4.1-flash-1214-uncensored-tee'), true);
+  assert.ok(listPrice(snap.rateCard, 'deepseek-v4.1-flash-1214-uncensored-tee'));
 
   const [keysSrc, agentDocsSrc, snippetsSrc] = await Promise.all([
     readFile(new URL('../console/views/keys.js', import.meta.url), 'utf8'),
@@ -311,4 +315,72 @@ test('fallback models array and X-Malibu-Sort presets and pool slot status rende
   assert.match(keysSrc, /poolStatusLoaded/);
   assert.match(snippetsSrc, /\[data-quickstart-pool-slot\]/);
   assert.match(agentDocsSrc, /mountFallbackSortPanel/);
+});
+
+test('renderRoutedBillingCtaHtml renders friendly billing and free-model CTAs for routed 403 codes', async () => {
+  const unsupported = renderRoutedBillingCtaHtml({
+    model: 'DeepSeek V4.1 Flash 1214',
+    code: 'routed_model_billing_unsupported',
+  });
+  assert.ok(unsupported.includes('data-routed-billing-403="routed_model_billing_unsupported"'));
+  assert.ok(unsupported.includes('DeepSeek V4.1 Flash 1214 requires credits or a plan'));
+  assert.ok(unsupported.includes('1M daily free quota applies to free models'));
+  assert.ok(unsupported.includes(`href="${BALANCE_PAGE_HREF}"`));
+  assert.ok(unsupported.includes('data-routed-billing-link'));
+  assert.ok(unsupported.includes('data-routed-switch-free'));
+  assert.ok(unsupported.includes(`data-free-model="${FREE_QUICKSTART_MODEL}"`));
+  assert.ok(unsupported.includes('Starter $9'));
+  assert.ok(unsupported.includes('Builder $19'));
+  assert.ok(unsupported.includes(`href="${PLANS_PAGE_HREF}"`));
+  assert.equal(/[—–]/.test(unsupported), false);
+  assert.equal(/Wholesale Pass/i.test(unsupported), false);
+
+  const demo = renderRoutedBillingCtaHtml({
+    model: 'DeepSeek V4.1 Flash 1214',
+    code: 'routed_model_demo_forbidden',
+  });
+  assert.ok(demo.includes('data-routed-billing-403="routed_model_demo_forbidden"'));
+  assert.ok(demo.includes('requires a signed-in account with credits'));
+  assert.ok(demo.includes('data-routed-signin-link'));
+  assert.ok(demo.includes('data-routed-switch-free'));
+  assert.equal(/[—–]/.test(demo), false);
+
+  const wallet = renderRoutedBillingCtaHtml({
+    model: 'DeepSeek V4.1 Flash 1214',
+    code: 'routed_model_wallet_session_forbidden',
+  });
+  assert.ok(wallet.includes('data-routed-billing-403="routed_model_wallet_session_forbidden"'));
+  assert.ok(wallet.includes('Wallet sessions need a funded credit balance'));
+  assert.ok(wallet.includes('data-routed-billing-link'));
+  assert.equal(/[—–]/.test(wallet), false);
+
+  const noSwitch = renderRoutedBillingCtaHtml({
+    model: '<img src=x onerror=alert(1)>',
+    code: 'routed_model_billing_unsupported',
+    freeModelLabel: '<b>Free</b>',
+    showFreeSwitch: false,
+  });
+  assert.equal(noSwitch.includes('data-routed-switch-free'), false);
+  assert.equal(noSwitch.includes('<img'), false);
+  assert.ok(noSwitch.includes('&lt;img src=x onerror=alert(1)&gt;'));
+  assert.ok(noSwitch.includes('&lt;b&gt;Free&lt;/b&gt;'));
+
+  const keyOutcome = formatKeyTestOutcome({
+    ok: false,
+    status: 403,
+    code: 'routed_model_billing_unsupported',
+    message: 'Account billing mode is unsupported on routed models',
+    latencyMs: 85,
+  });
+  assert.equal(keyOutcome.kind, 'payment');
+  assert.equal(keyOutcome.showPlansLink, true);
+  assert.ok(keyOutcome.summary.includes('Paid model requires credits'));
+  assert.ok(keyOutcome.summary.includes('(85ms)'));
+
+  const consoleHtml = await readFile(new URL('../console/index.html', import.meta.url), 'utf8');
+  assert.match(consoleHtml, /renderRoutedBillingCtaHtml/);
+  assert.match(consoleHtml, /routed_model_billing_unsupported/);
+  assert.match(consoleHtml, /routed_model_demo_forbidden/);
+  assert.match(consoleHtml, /routed_model_wallet_session_forbidden/);
+  assert.match(consoleHtml, /data-routed-switch-free/);
 });

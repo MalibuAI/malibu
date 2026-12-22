@@ -2,10 +2,20 @@
 // Sources: public/announcements.json, vs/cloud-apis/index.html,
 // vs/boundless/index.html, vs/index.html, and
 // docs/guides/pricing-comparison.mdx.
-import { WHOLESALE_MODELS } from './plans-data.mjs';
+import { MEMBER_COVERED_MODELS, WHOLESALE_MODELS, discountedRate } from './plans-data.mjs';
 
+// DeepSeek charges half price outside its peak hours, which is most of the week,
+// so savings are measured against the off-peak, uncached price.
+// Checked 2026-12-22: https://api-docs.deepseek.com/quick_start/pricing
 export const OFFICIAL_MODEL_BENCHMARKS = Object.freeze({
-  'deepseek-v4.1-flash': { in: 0.30, out: 1.20, label: 'DeepSeek API' },
+  'deepseek-v4.1-flash': {
+    in: 0.15,
+    out: 0.60,
+    cached: 0.003,
+    label: 'DeepSeek API off-peak',
+    basis: 'DeepSeek API, off-peak, uncached',
+    peak: { in: 0.30, out: 1.20, cached: 0.006 },
+  },
   'claude-sonnet-5.5': { in: 2.00, out: 10.00, label: 'Official API' },
   'claude-opus-5.5': { in: 4.00, out: 20.00, label: 'Official API' },
   'claude-fable-5.2': { in: 8.00, out: 40.00, label: 'Official API' },
@@ -29,6 +39,12 @@ export const OFFICIAL_MODEL_BENCHMARKS = Object.freeze({
 });
 
 const WHOLESALE_BY_API_ID = new Map(WHOLESALE_MODELS.map((m) => [m.apiId, m]));
+const MEMBER_MODEL_BY_KEY = new Map();
+for (const m of MEMBER_COVERED_MODELS) {
+  MEMBER_MODEL_BY_KEY.set(m.apiId.toLowerCase(), m);
+  MEMBER_MODEL_BY_KEY.set(m.slug.toLowerCase(), m);
+}
+const MAX_MEMBER_DISCOUNT_BPS = 1200;
 
 export function parseUsdPrice(value) {
   if (value === null || value === undefined || value === '') return NaN;
@@ -91,6 +107,7 @@ export function resolvePriceComparison(slug, price, canonicalize = null) {
   let officialPrompt = price?.originalPrompt || null;
   let officialCompletion = price?.originalCompletion || null;
   let benchmarkLabel = (officialPrompt || officialCompletion) ? 'List rate' : null;
+  let benchmarkBasis = benchmarkLabel;
   let discountPct = Number.isFinite(Number(price?.discountPct)) && Number(price.discountPct) > 0
     ? Math.round(Number(price.discountPct))
     : 0;
@@ -100,6 +117,7 @@ export function resolvePriceComparison(slug, price, canonicalize = null) {
       officialPrompt = formatBenchmarkUsd(bench.in);
       officialCompletion = formatBenchmarkUsd(bench.out);
       benchmarkLabel = bench.label || 'Official API';
+      benchmarkBasis = bench.basis || benchmarkLabel;
       discountPct = calcBlendedSavingsPct(bench.in, bench.out, curIn, curOut);
     }
   } else if (discountPct <= 0 && officialPrompt && officialCompletion && Number.isFinite(curIn) && Number.isFinite(curOut)) {
@@ -117,16 +135,26 @@ export function resolvePriceComparison(slug, price, canonicalize = null) {
   let planBaseline = null;
   let planDiscountPct = 0;
 
-  if (planModel?.t2) {
-    planBestPrompt = formatBenchmarkUsd(planModel.t2.in);
-    planBestCompletion = formatBenchmarkUsd(planModel.t2.out);
-    planTier = 'Builder Plan';
-    if (bench?.in != null && bench?.out != null) {
+  // With member tiers live, the price lists show the live top member tier
+  // price (src/member-display-prices.mjs), so neither the hardcoded member
+  // offer nor the legacy plan rates are added on top.
+  const memberTiersLive = Boolean(price?.memberTiersLive);
+  const memberModel = memberTiersLive ? null : lookupByKeys(MEMBER_MODEL_BY_KEY, raw, canonical, bare);
+  const hasLivePrice = Number.isFinite(curIn) && curIn > 0 && Number.isFinite(curOut) && curOut > 0;
+  if (memberModel && hasLivePrice) {
+    const baseIn = curIn;
+    const baseOut = curOut;
+    const bestIn = discountedRate(baseIn, MAX_MEMBER_DISCOUNT_BPS);
+    const bestOut = discountedRate(baseOut, MAX_MEMBER_DISCOUNT_BPS);
+    planBestPrompt = formatBenchmarkUsd(bestIn);
+    planBestCompletion = formatBenchmarkUsd(bestOut);
+    planTier = 'Max';
+    if (bench?.in != null && bench?.out != null && bench.in > bestIn && bench.out > bestOut) {
       planBaseline = bench.label || 'Official API';
-      planDiscountPct = calcBlendedSavingsPct(bench.in, bench.out, planModel.t2.in, planModel.t2.out);
-    } else if (planModel.payg?.in != null && planModel.payg?.out != null) {
+      planDiscountPct = calcBlendedSavingsPct(bench.in, bench.out, bestIn, bestOut);
+    } else {
       planBaseline = 'Malibu PAYG';
-      planDiscountPct = calcBlendedSavingsPct(planModel.payg.in, planModel.payg.out, planModel.t2.in, planModel.t2.out);
+      planDiscountPct = Math.round(MAX_MEMBER_DISCOUNT_BPS / 100);
     }
   }
 
@@ -134,12 +162,52 @@ export function resolvePriceComparison(slug, price, canonicalize = null) {
     officialPrompt,
     officialCompletion,
     benchmarkLabel,
+    benchmarkBasis,
     discountPct,
-    planBest: Boolean(planModel?.t2),
+    planBest: Boolean(memberModel && hasLivePrice),
     planBestPrompt,
     planBestCompletion,
     planTier,
     planBaseline,
     planDiscountPct,
   };
+}
+
+/**
+ * Per-token comparison with DeepSeek's off-peak and peak prices, including
+ * cached input. Empty for models without a peak price or a full live price.
+ */
+export function deepseekComparisonHtml(item) {
+  const bench = OFFICIAL_MODEL_BENCHMARKS[String(item?.id || '').toLowerCase().replace(/^deepseek\//, '')];
+  if (!bench?.peak) return '';
+  const rows = [
+    ['Input, uncached', item.price?.prompt, bench.in, bench.peak.in],
+    ['Input, cached', item.price?.cached, bench.cached, bench.peak.cached],
+    ['Output', item.price?.completion, bench.out, bench.peak.out],
+  ].map(([label, live, offPeak, peak]) => ({ label, now: parseUsdPrice(live), offPeak, peak }));
+  if (rows.some((row) => !(row.now > 0))) return '';
+  const cell = (ref, now) => {
+    const pct = Math.round((1 - now / ref) * 100);
+    return `<span>${formatBenchmarkUsd(ref)}${pct > 0 ? ` <span class="pricing-discount-pill">-${pct}%</span>` : ''}</span>`;
+  };
+  return `
+    <section class="model-detail-section" aria-label="Price compared with the DeepSeek API">
+      <h2>Compared with the DeepSeek API</h2>
+      <p class="hint" style="margin:0 0 12px;">USD per 1M tokens. DeepSeek charges peak prices from 01:00 to 04:00 and 06:00 to 10:00 UTC, Monday to Friday, except Chinese public holidays. All other hours are off-peak. <a href="https://api-docs.deepseek.com/quick_start/pricing" target="_blank" rel="noopener" style="color:#FFC629;">DeepSeek prices</a>, checked December 22, 2026.</p>
+      <div class="pricing-table-wrap">
+        <table class="pricing-table">
+          <thead>
+            <tr>
+              <th scope="col">Tokens</th>
+              <th scope="col" class="pricing-th-num">Malibu</th>
+              <th scope="col" class="pricing-th-num">DeepSeek off-peak</th>
+              <th scope="col" class="pricing-th-num">DeepSeek peak</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map((row) => `<tr class="pricing-row" style="cursor:default;"><td class="pricing-cell-model">${row.label}</td><td class="pricing-cell-num" data-label="Malibu">${formatBenchmarkUsd(row.now)}</td><td class="pricing-cell-num" data-label="DeepSeek off-peak">${cell(row.offPeak, row.now)}</td><td class="pricing-cell-num" data-label="DeepSeek peak">${cell(row.peak, row.now)}</td></tr>`).join('\n            ')}
+          </tbody>
+        </table>
+      </div>
+    </section>`;
 }

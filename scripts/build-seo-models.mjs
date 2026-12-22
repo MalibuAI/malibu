@@ -17,6 +17,11 @@ import {
   escapeHtml,
   formatPlanPillHtml,
   macFitLabel,
+  memberPriceMarkHtml,
+  memberEligibilityText,
+  memberPriceNoteText,
+  paygPrice,
+  relatedMemberNoteHtml,
   mediaPriceText,
   mediaSnippets,
   modelFamilyBadge,
@@ -26,41 +31,42 @@ import {
   snippets,
 } from '../src/models-data.mjs';
 import {
+  deepseekComparisonHtml,
   calcBlendedSavingsPct,
   parseUsdPrice,
   resolvePriceComparison,
 } from '../src/pricing-benchmarks.mjs';
-import { WHOLESALE_MODELS, WHOLESALE_TIERS } from '../src/plans-data.mjs';
+import { MEMBER_COVERED_MODELS, MEMBER_TIERS, UNLIMITED_PLAN, discountedRate } from '../src/plans-data.mjs';
 import {
   formatContextWindow,
   formatMediaUsd,
   normalizeReasoningEfforts,
 } from '../console/catalog-helpers.mjs';
 import { loadLiveData } from './prerender-live.mjs';
+import { applyTopTierDisplayPrices } from '../src/member-display-prices.mjs';
 import { DOCS_EXCLUDED_TERM } from './sync-verified-catalog.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://malibu.tech';
 const MIN_CATALOG_COUNT = 15;
 const MAX_LLMS_FULL_BYTES = 100 * 1024;
-const PUBLIC_PLAN_NAMES = new Set(['Starter Plan', 'Builder Plan', 'Pro Plan', 'Max Plan']);
-const PUBLIC_PLANS = WHOLESALE_TIERS.filter((t) => PUBLIC_PLAN_NAMES.has(t.name));
-const TIER1_PLAN = PUBLIC_PLANS.find((t) => t.rateTier === 't1') || PUBLIC_PLANS[0];
-const TIER2_PLANS = PUBLIC_PLANS.filter((t) => t.rateTier === 't2');
+// Malibu Plans are member tiers: paid deposits over the last 30 days take a
+// percentage off the live pay-as-you-go rate on the covered models.
+const PUBLIC_PLANS = MEMBER_TIERS;
 const PLAN_PRICE_RANGE = PUBLIC_PLANS.length
   ? `$${Math.min(...PUBLIC_PLANS.map((t) => t.priceUsd))} to $${Math.max(...PUBLIC_PLANS.map((t) => t.priceUsd))}`
   : '$9 to $149';
-const TIER1_LABEL = TIER1_PLAN ? `${TIER1_PLAN.name} ($${TIER1_PLAN.priceUsd} / 30d)` : 'Starter Plan';
-const TIER2_LABEL = TIER2_PLANS.length
-  ? `${TIER2_PLANS.map((t) => t.shortName).join(', ')} Plans ($${Math.min(...TIER2_PLANS.map((t) => t.priceUsd))} to $${Math.max(...TIER2_PLANS.map((t) => t.priceUsd))} / 30d)`
-  : 'Builder, Pro & Max Plans';
+const PLAN_DISCOUNT_RANGE = PUBLIC_PLANS.length
+  ? `${Math.min(...PUBLIC_PLANS.map((t) => t.discountPct))}% to ${Math.max(...PUBLIC_PLANS.map((t) => t.discountPct))}%`
+  : '5% to 12%';
+const planTierLabel = (t) => `${t.name} ($${t.priceUsd} in 30 days, ${t.discountLabel} off)`;
 // Align static SEO model pages and llms-full.txt with docs/operations/model-catalog.mdx.
 export const SEO_EXCLUDED_MODEL_RE = DOCS_EXCLUDED_TERM;
 
-const PLAN_MODEL_BY_KEY = new Map();
-for (const pm of WHOLESALE_MODELS) {
-  PLAN_MODEL_BY_KEY.set(pm.id.toLowerCase(), pm);
-  PLAN_MODEL_BY_KEY.set(pm.apiId.toLowerCase(), pm);
+const MEMBER_MODEL_KEYS = new Set();
+for (const m of MEMBER_COVERED_MODELS) {
+  MEMBER_MODEL_KEYS.add(m.slug.toLowerCase());
+  MEMBER_MODEL_KEYS.add(m.apiId.toLowerCase());
 }
 
 const jsonForScript = (obj) =>
@@ -107,11 +113,37 @@ function statusLabelFor(item) {
   return item.mediaStudio ? 'Not live right now' : 'Listed API rate';
 }
 
+function parseUsdRate(value) {
+  const n = Number(String(value ?? '').replace(/^\$/, ''));
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/**
+ * Member-tier pricing for a covered model, derived from its live
+ * pay-as-you-go price. TEE SKUs never inherit coverage from their base model.
+ */
 function planMatchFor(item) {
-  const slug = modelPageSlug(item?.id || '');
-  return PLAN_MODEL_BY_KEY.get(String(item?.id || '').toLowerCase())
-    || PLAN_MODEL_BY_KEY.get(slug)
-    || null;
+  // With member tiers live the page already shows the top member tier price
+  // (src/member-display-prices.mjs), so no separate member table is added.
+  if (item?.price?.memberTiersLive) return null;
+  const id = String(item?.id || '').toLowerCase();
+  if (!id || /-tee$/.test(id) || item?.tee) return null;
+  const keys = [id, modelPageSlug(id), String(item?.serveId || '').toLowerCase()];
+  if (!keys.some((k) => k && MEMBER_MODEL_KEYS.has(k))) return null;
+  // Derive from pay-as-you-go, never from a member display price, so the
+  // discount is not applied twice when member tiers are live.
+  const payg = paygPrice(item?.price);
+  const payIn = parseUsdRate(payg?.prompt);
+  const payOut = parseUsdRate(payg?.completion);
+  if (!payIn || !payOut) return null;
+  return {
+    payg: { in: payIn, out: payOut },
+    tiers: PUBLIC_PLANS.map((t) => ({
+      label: planTierLabel(t),
+      in: discountedRate(payIn, t.discountBps),
+      out: discountedRate(payOut, t.discountBps),
+    })),
+  };
 }
 
 /**
@@ -144,7 +176,7 @@ function formatPlanTierSavingsCell(tierIn, tierOut, payg, cmp, showRef = false) 
   if (showRef && Number.isFinite(offIn) && Number.isFinite(offOut)) {
     const pct = calcBlendedSavingsPct(offIn, offOut, tierIn, tierOut);
     return pct > 0
-      ? `<span class="pricing-discount-pill">-${pct}% vs ${escapeHtml(cmp.benchmarkLabel || 'Official')}</span>`
+      ? `<span class="pricing-discount-pill">-${pct}% vs ${escapeHtml(cmp.benchmarkBasis || 'Official')}</span>`
       : '<span class="pricing-price-muted">-</span>';
   }
   const pct = calcBlendedSavingsPct(payg.in, payg.out, tierIn, tierOut);
@@ -225,11 +257,15 @@ export function buildModelFaqs(item) {
   if (item?.mediaStudio) return buildMediaFaqs(item);
   const ctxTokens = item.liveCaps?.contextLength || item.maxContextTokens || 0;
   const ctxLabel = ctxTokens ? formatContextWindow(ctxTokens) : 'standard model context';
-  const inPrice = item.price?.prompt || 'published rate-card pricing';
-  const outPrice = item.price?.completion || 'published rate-card pricing';
+  const listed = paygPrice(item.price);
+  const inPrice = listed?.prompt || 'published rate-card pricing';
+  const outPrice = listed?.completion || 'published rate-card pricing';
+  const memberNote = item.price?.memberDiscountBps
+    ? ` Top-tier members${memberEligibilityText(item.price)} pay ${item.price.prompt} in and ${item.price.completion} out.`
+    : '';
   const plan = planMatchFor(item);
   const planNote = plan
-    ? ` Under Malibu Plans, ${item.name} also qualifies for Tier 1 ($${plan.t1.in.toFixed(3)}/$${plan.t1.out.toFixed(3)} per 1M tokens on ${TIER1_LABEL}) and Tier 2 ($${plan.t2.in.toFixed(3)}/$${plan.t2.out.toFixed(3)} per 1M tokens on ${TIER2_LABEL}).`
+    ? ` Under Member Tiers, ${item.name} is one of the ${MEMBER_COVERED_MODELS.length} covered models: paid deposits of ${PLAN_PRICE_RANGE} in the last 30 days take ${PLAN_DISCOUNT_RANGE} off its live pay-as-you-go rate.`
     : '';
 
   const privacyAnswer = item.tee
@@ -249,7 +285,7 @@ export function buildModelFaqs(item) {
   return [
     {
       q: `How much does ${item.name} cost on Malibu?`,
-      a: `${item.name} bills ${inPrice} per 1M input tokens and ${outPrice} per 1M output tokens.${planNote}`,
+      a: `${item.name} bills ${inPrice} per 1M input tokens and ${outPrice} per 1M output tokens on pay-as-you-go.${memberNote}${planNote}`,
     },
     {
       q: `How do I call ${item.name} using the OpenAI SDK?`,
@@ -290,8 +326,9 @@ function buildDescription(item) {
   }
   const ctxTokens = item.liveCaps?.contextLength || item.maxContextTokens || 0;
   const ctxText = ctxTokens ? `${formatContextWindow(ctxTokens)} context, ` : '';
-  const priceText = item.price?.prompt && item.price?.completion
-    ? `${item.price.prompt} in / ${item.price.completion} out per 1M tokens`
+  const listed = paygPrice(item.price);
+  const priceText = listed?.prompt && listed?.completion
+    ? `${listed.prompt} in / ${listed.completion} out per 1M tokens`
     : 'published per-token pricing';
   const kindText = item.kind === 'uncensored' ? 'Uncensored AI model' : 'AI model';
   const teeText = item.tee ? ' inside a hardware-attested TEE enclave' : '';
@@ -439,7 +476,7 @@ function renderModelBodyHtml(item, allItems) {
   const quotaTitle = item.source === 'apple_silicon' ? '1M/day Mac Pool' : 'Pay-As-You-Go';
   const quotaSub = item.source === 'apple_silicon'
     ? 'Free daily tokens with GitHub or wallet sign-in (subject to live slots), then USDC Base x402'
-    : 'Bills per million tokens via Base USDC, x402, or Malibu Plans';
+    : 'Bills per million tokens via Base USDC, x402, or Member Tiers';
   const plan = planMatchFor(item);
   const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
   const showRef = cmp.discountPct > 0;
@@ -462,7 +499,7 @@ function renderModelBodyHtml(item, allItems) {
               <span class="payg-pill">${escapeHtml(poolLabel)}</span>
               ${item.kind === 'uncensored' ? '<span class="model-kind" data-kind="uncensored">Uncensored</span>' : '<span class="model-kind" data-kind="stock">Stock</span>'}
               ${item.tee ? '<span class="payg-pill">TEE Attested</span>' : ''}
-              ${cmp.discountPct > 0 ? `<span class="pricing-discount-pill">-${cmp.discountPct}% vs ${escapeHtml(cmp.benchmarkLabel)}</span>` : ''}
+              ${cmp.discountPct > 0 ? `<span class="pricing-discount-pill">-${cmp.discountPct}% vs ${escapeHtml(cmp.benchmarkBasis)}</span>` : ''}
               ${cmp.planBest && cmp.planDiscountPct > 0 ? formatPlanPillHtml(cmp) : ''}
             </div>
             <h1>${escapeHtml(item.name)}</h1>
@@ -487,17 +524,17 @@ function renderModelBodyHtml(item, allItems) {
     <section class="model-detail-stats" aria-label="Token pricing and specifications">
       <div class="model-detail-stat">
         <div class="model-detail-stat-lbl">Input / 1M</div>
-        <div class="model-detail-stat-val">${renderPriceValue(item.price?.prompt, showRef ? cmp.officialPrompt : null)}</div>
+        <div class="model-detail-stat-val">${renderPriceValue(item.price?.prompt, showRef ? cmp.officialPrompt : null)}${memberPriceMarkHtml(item.price)}</div>
         <div class="model-detail-stat-sub">${showRef && cmp.officialPrompt ? `vs ${escapeHtml(cmp.officialPrompt)} ${escapeHtml(cmp.benchmarkLabel)}` : 'Standard prompt tokens'}</div>
       </div>
       <div class="model-detail-stat">
         <div class="model-detail-stat-lbl">Output / 1M</div>
-        <div class="model-detail-stat-val">${renderPriceValue(item.price?.completion, showRef ? cmp.officialCompletion : null, 'pricing-price-out')}</div>
+        <div class="model-detail-stat-val">${renderPriceValue(item.price?.completion, showRef ? cmp.officialCompletion : null, 'pricing-price-out')}${memberPriceMarkHtml(item.price)}</div>
         <div class="model-detail-stat-sub">${showRef && cmp.officialCompletion ? `vs ${escapeHtml(cmp.officialCompletion)} ${escapeHtml(cmp.benchmarkLabel)}` : 'Generated tokens'}</div>
       </div>
       <div class="model-detail-stat">
         <div class="model-detail-stat-lbl">Cached Input / 1M</div>
-        <div class="model-detail-stat-val">${renderPriceValue(item.price?.cached, showRef ? item.price?.originalCached : null)}</div>
+        <div class="model-detail-stat-val">${renderPriceValue(item.price?.cached, showRef ? item.price?.originalCached : null)}${item.price?.cached ? memberPriceMarkHtml(item.price) : ''}</div>
         <div class="model-detail-stat-sub">Sticky conversation cache</div>
       </div>
       <div class="model-detail-stat">
@@ -516,11 +553,13 @@ function renderModelBodyHtml(item, allItems) {
         <div class="model-detail-stat-sub">${escapeHtml(quotaSub)}</div>
       </div>
     </section>
+    ${memberPriceNoteText(item.price) ? `<p class="pricing-member-note">${escapeHtml(memberPriceNoteText(item.price))}</p>` : ''}
+    ${deepseekComparisonHtml(item)}
 
     ${plan ? `
-    <section class="model-detail-section" aria-label="Malibu Plans member rates">
-      <h2>Malibu Plans member rates</h2>
-      <p class="hint" style="margin:0 0 12px;">Deposit ${escapeHtml(PLAN_PRICE_RANGE)} in Base USDC for 30 days of uncapped member pricing on ${escapeHtml(item.name)}. 100% of your deposit remains spendable as non-expiring universal credits across all models. <a href="/plans/">Compare Malibu Plans →</a></p>
+    <section class="model-detail-section" aria-label="Member Tier rates">
+      <h2>Member Tier rates</h2>
+      <p class="hint" style="margin:0 0 12px;">Paid deposits of ${escapeHtml(PLAN_PRICE_RANGE)} over the last 30 days (card, Base USDC, or Tron USDT) take ${escapeHtml(PLAN_DISCOUNT_RANGE)} off the live pay-as-you-go rate on ${escapeHtml(item.name)}, with nothing to subscribe to. 100% of your deposit remains spendable as non-expiring universal credits across all models. <a href="/plans/">See pricing →</a></p>
       <div class="pricing-table-wrap">
         <table class="pricing-table">
           <thead>
@@ -534,8 +573,7 @@ function renderModelBodyHtml(item, allItems) {
           <tbody>
             ${showRef && cmp.officialPrompt && cmp.officialCompletion ? `<tr><td>${escapeHtml(cmp.benchmarkLabel || 'Official API')}</td><td class="pricing-cell-num"><s>${escapeHtml(cmp.officialPrompt)}</s></td><td class="pricing-cell-num"><s>${escapeHtml(cmp.officialCompletion)}</s></td><td class="pricing-cell-num"><span class="pricing-price-muted">Baseline</span></td></tr>` : ''}
             <tr><td>Standard PAYG</td><td class="pricing-cell-num">$${plan.payg.in.toFixed(3)}</td><td class="pricing-cell-num">$${plan.payg.out.toFixed(3)}</td><td class="pricing-cell-num">${formatPlanTierSavingsCell(plan.payg.in, plan.payg.out, plan.payg, cmp, showRef)}</td></tr>
-            <tr><td>${escapeHtml(TIER1_LABEL)}</td><td class="pricing-cell-num">$${plan.t1.in.toFixed(3)}</td><td class="pricing-cell-num">$${plan.t1.out.toFixed(3)}</td><td class="pricing-cell-num">${formatPlanTierSavingsCell(plan.t1.in, plan.t1.out, plan.payg, cmp, showRef)}</td></tr>
-            <tr><td>${escapeHtml(TIER2_LABEL)}</td><td class="pricing-cell-num">$${plan.t2.in.toFixed(3)}</td><td class="pricing-cell-num">$${plan.t2.out.toFixed(3)}</td><td class="pricing-cell-num">${formatPlanTierSavingsCell(plan.t2.in, plan.t2.out, plan.payg, cmp, showRef)}</td></tr>
+            ${plan.tiers.map((t) => `<tr><td>${escapeHtml(t.label)}</td><td class="pricing-cell-num">$${t.in.toFixed(3)}</td><td class="pricing-cell-num">$${t.out.toFixed(3)}</td><td class="pricing-cell-num">${formatPlanTierSavingsCell(t.in, t.out, plan.payg, cmp, showRef)}</td></tr>`).join('\n            ')}
           </tbody>
         </table>
       </div>
@@ -603,7 +641,7 @@ function renderModelBodyHtml(item, allItems) {
                   <div class="pricing-model-cell-flex">
                     <span class="pricing-monogram" data-family="${escapeHtml(rBadge.family)}" aria-hidden="true">${escapeHtml(rBadge.letter)}</span>
                     <div class="pricing-model-stack">
-                      <a class="pricing-row-link" href="${escapeHtml(rHref)}">${escapeHtml(r.name)}</a>
+                      <span class="pricing-model-name"><a class="pricing-row-link" href="${escapeHtml(rHref)}">${escapeHtml(r.name)}</a>${memberPriceMarkHtml(r.price)}</span>
                       <code class="pricing-id-code" style="font-size:11.5px;color:rgba(250,251,255,0.52);">${escapeHtml(r.id)}</code>
                     </div>
                   </div>
@@ -615,7 +653,7 @@ function renderModelBodyHtml(item, allItems) {
               </tr>`;
             }).join('')}
           </tbody>
-        </table>
+        </table>${relatedMemberNoteHtml(related)}
       </div>
     </section>` : ''}
   `;
@@ -783,9 +821,10 @@ export function renderModelMarkdown(item, generatedAt = new Date().toISOString()
     `- Type: ${item.kind === 'uncensored' ? 'Uncensored' : 'Stock'}`,
     `- Pool: ${poolLabelFor(item)}`,
     `- Status: ${statusLabelFor(item)}`,
-    `- Input per 1M tokens: ${item.price?.prompt || '-'}`,
-    `- Output per 1M tokens: ${item.price?.completion || '-'}`,
-    `- Cached input per 1M tokens: ${item.price?.cached || '-'}`,
+    `- Input per 1M tokens: ${paygPrice(item.price)?.prompt || '-'}`,
+    `- Output per 1M tokens: ${paygPrice(item.price)?.completion || '-'}`,
+    `- Cached input per 1M tokens: ${paygPrice(item.price)?.cached || '-'}`,
+    ...(item.price?.memberDiscountBps ? [`- Top member tier price per 1M tokens${memberEligibilityText(item.price)}: ${item.price.prompt} in · ${item.price.completion} out${item.price.cached ? ` · ${item.price.cached} cached` : ''}`] : []),
     `- Context window: ${ctxTokens ? formatContextWindow(ctxTokens) : '-'}`,
     `- Max output: ${maxOutTokens ? formatContextWindow(maxOutTokens) : '-'}`,
     `- Try in Console: ${SITE}${consoleTryHref(item)}`,
@@ -794,13 +833,12 @@ export function renderModelMarkdown(item, generatedAt = new Date().toISOString()
 
   if (plan) {
     lines.push(
-      '## Malibu Plans member rates',
+      '## Member Tier rates',
       '',
       '| Tier | Input / 1M | Output / 1M |',
       '| --- | ---: | ---: |',
       `| Standard PAYG | $${plan.payg.in.toFixed(3)} | $${plan.payg.out.toFixed(3)} |`,
-      `| ${TIER1_LABEL} | $${plan.t1.in.toFixed(3)} | $${plan.t1.out.toFixed(3)} |`,
-      `| ${TIER2_LABEL} | $${plan.t2.in.toFixed(3)} | $${plan.t2.out.toFixed(3)} |`,
+      ...plan.tiers.map((t) => `| ${t.label} | $${t.in.toFixed(3)} | $${t.out.toFixed(3)} |`),
       '',
     );
   }
@@ -840,10 +878,15 @@ export function renderLlmsFullTxt(models, generatedAt = new Date().toISOString()
     '## Core Endpoints & Feeds',
     '- Base URL (OpenAI SDK): `https://api.malibu.tech/v1`',
     '- Base URL (Anthropic Messages): `https://api.malibu.tech`',
-    `- Instant agent key signup (1M free tokens/day): \`POST ${API_BASE_URL}/signup/instant\``,
+    `- Agent and CLI sign-in (user approves a code in the browser): \`POST ${API_BASE_URL}/auth/device/start\`, then \`POST ${API_BASE_URL}/auth/device/poll\``,
     `- Machine price index (JSON): ${SITE}/pricing-index.json`,
     `- Machine price index (CSV): ${SITE}/pricing-index.csv`,
+    `- Public rate card (no key; 1,000,000 credits = $1 USD): ${API_BASE_URL}/rate-card`,
+    `- Live per-model latency & tok/s telemetry (no key): ${API_BASE_URL}/speed`,
     `- Live model health & capabilities (JSON): ${SITE}/model-health.json`,
+    `- OpenAPI 3.1 specification: ${SITE}/openapi.json`,
+    `- Compact LLM summary: ${SITE}/llms.txt`,
+    `- Documentation: ${SITE}/docs`,
     `- Public TEE verification center: ${SITE}/verify/`,
     `- Agent setup guide: ${SITE}/SETUP.md`,
     `- Uncensored AI Hub: ${SITE}/uncensored/`,
@@ -856,24 +899,73 @@ export function renderLlmsFullTxt(models, generatedAt = new Date().toISOString()
     `- Qwen 4 35B vs. DeepSeek V4.1 Uncensored: ${SITE}/uncensored/qwen-4-35b-uncensored-vs-deepseek-v41-uncensored/`,
     `- Client Guides (SillyTavern, Janitor AI, OpenWebUI/LibreChat, Coding Agents, Freebuff & FreeMilk): ${SITE}/docs/guides/sillytavern`,
     '',
-    '## Malibu Plans (30-Day Member Rates)',
-    '100% of each Base USDC plan deposit stays spendable as non-expiring universal credits across all Malibu models.',
-    ...PUBLIC_PLANS.map((t) => `- **${t.name}** ($${t.priceUsd} / 30d): ${t.summary}`),
+    '## Malibu Unlimited Plan',
+    `- [${UNLIMITED_PLAN.name}](${SITE}/unlimited/): ${UNLIMITED_PLAN.summary}`,
+    '',
+    '## Member Tiers',
+    'Paid deposits by card, Base USDC, or Tron USDT over the last 30 days set the tier automatically, with nothing to subscribe to. 100% of every deposit stays spendable as non-expiring universal credits across all Malibu models.',
+    ...PUBLIC_PLANS.map((t) => `- **${t.name}** ($${t.priceUsd} deposited in 30 days): ${t.discountLabel} off live pay-as-you-go on the ${MEMBER_COVERED_MODELS.length} covered models.`),
+    `- Covered models: ${MEMBER_COVERED_MODELS.map((m) => m.slug).join(', ')}. Claude models, TEE routes, and other models bill at standard pay-as-you-go.`,
+    '',
+    '## Privacy, TEE & Verification',
+    '- Hardware-attested private routes use EHBP (RFC 9458 HPKE body encryption) and Intel TDX attestation with Confined ZDR proofs.',
+    `- Verify live enclave attestation at ${SITE}/verify/ or query \`GET ${API_BASE_URL}/ehbp/attestation\`.`,
+    `- Architecture and formal proofs: ${SITE}/docs/network/confined-zdr and ${SITE}/docs/network/router-and-tee.`,
+    '',
+    '## Quickstart',
+    `- API key for an agent or CLI (user approves a code in the browser, no card): \`POST ${API_BASE_URL}/auth/device/start\`, then \`POST ${API_BASE_URL}/auth/device/poll\``,
+    `- Anthropic Messages base URL: \`https://api.malibu.tech\``,
+    '```bash',
+    `curl ${API_BASE_URL}/chat/completions \\`,
+    '  -H "Authorization: Bearer $MALIBU_API_KEY" \\',
+    '  -H "Content-Type: application/json" \\',
+    '  -d \'{"model":"deepseek-v4.1-flash-1214","messages":[{"role":"user","content":"Hello"}]}\'',
+    '```',
+    '',
+    '## Comparisons',
+    `- [Compare Malibu overview](${SITE}/vs/)`,
+    `- [Malibu vs. Maple AI](${SITE}/vs/maple/)`,
+    `- [Malibu vs. Boundless](${SITE}/vs/boundless/)`,
+    `- [Malibu vs. Venice AI](${SITE}/vs/venice/)`,
+    `- [Malibu vs. Unrestrictable](${SITE}/vs/unrestrictable/)`,
+    `- [Malibu vs. OpenRouter](${SITE}/vs/openrouter/)`,
+    `- [Malibu vs. Featherless AI](${SITE}/vs/featherless/)`,
+    `- [Malibu vs. NanoGPT](${SITE}/vs/nanogpt/)`,
+    `- [Malibu vs. NEAR AI Cloud](${SITE}/vs/near-ai/)`,
+    `- [Character.ai API Alternative](${SITE}/vs/character-ai-api/)`,
+    `- [Malibu vs. Direct Cloud APIs](${SITE}/vs/cloud-apis/)`,
+    '',
+    '## Affiliate Program',
+    `- Referral commission terms on settled referred usage: ${SITE}/affiliate/.`,
+    '',
+    '## Network & Node Operators',
+    `- Live network telemetry: ${SITE}/network/.`,
+    `- Apple Silicon node operator docs and payout terms: ${SITE}/host/.`,
+    '',
+    '## Docs & References',
+    `- [Documentation](${SITE}/docs): Getting started, API reference, and integration guides.`,
+    `- [Confined ZDR & EHBP](${SITE}/docs/network/confined-zdr)`,
+    `- [Router & TEE](${SITE}/docs/network/router-and-tee)`,
+    `- [Model catalog](${SITE}/docs/operations/model-catalog)`,
+    `- [Litepaper](${SITE}/docs/litepaper)`,
+    `- [Blog RSS](${SITE}/blog/feed.xml) and [Sitemap](${SITE}/sitemap.xml).`,
     '',
   ];
 
   const tableHeader = [
-    '| Name | Model ID | Type | Pool | Input / 1M or Unit | Output / 1M | Context | Page |',
-    '| --- | --- | --- | --- | ---: | ---: | ---: | --- |',
+    '| Name | Model ID | Type | Pool | Input / 1M or Unit | Output / 1M | Cached / 1M | Context | Page | Markdown |',
+    '| --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- | --- |',
   ];
   const rowLines = active.map((m) => {
+    const mdUrl = `${SITE}/models/${m.slug}.md`;
     if (m.mediaStudio) {
       const typeLabel = m.modality === 'video' ? 'Video' : 'Image';
       const priceLabel = m.mediaPrice ? mediaPriceText(m.mediaPrice) : '-';
-      return `| ${m.name} | \`${m.id}\` | ${typeLabel} | ${poolLabelFor(m)} | ${priceLabel} | - | - | ${m.canonicalUrl} |`;
+      return `| ${m.name} | \`${m.id}\` | ${typeLabel} | ${poolLabelFor(m)} | ${priceLabel} | - | - | - | ${m.canonicalUrl} | ${mdUrl} |`;
     }
     const ctx = m.liveCaps?.contextLength || m.maxContextTokens || 0;
-    return `| ${m.name} | \`${m.id}\` | ${m.kind === 'uncensored' ? 'Uncensored' : 'Stock'} | ${poolLabelFor(m)} | ${m.price?.prompt || '-'} | ${m.price?.completion || '-'} | ${ctx ? formatContextWindow(ctx) : '-'} | ${m.canonicalUrl} |`;
+    const p = paygPrice(m.price);
+    return `| ${m.name} | \`${m.id}\` | ${m.kind === 'uncensored' ? 'Uncensored' : 'Stock'} | ${poolLabelFor(m)} | ${p?.prompt || '-'} | ${p?.completion || '-'} | ${p?.cached || '-'} | ${ctx ? formatContextWindow(ctx) : '-'} | ${m.canonicalUrl} | ${mdUrl} |`;
   });
 
   const suffix = '\n\n(Catalog truncated to stay under 100 KB. Full live list at https://malibu.tech/models/ and https://malibu.tech/pricing-index.json.)\n';
@@ -908,7 +1000,9 @@ async function main() {
   }
   const shellHtml = readFileSync(shellPath, 'utf8');
   const data = await loadLiveData();
-  const catalog = buildPricingCatalog(data);
+  // Pages show member models at the top member tier price; text for
+  // search and agents (meta, FAQ, .md, llms) reads price.payg.
+  const catalog = buildPricingCatalog({ ...data, rateCard: applyTopTierDisplayPrices(data.rateCard, data.plansCatalog) });
   const models = selectSeoModels(catalog);
 
   if (models.length < MIN_CATALOG_COUNT) {

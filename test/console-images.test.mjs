@@ -216,3 +216,9 @@ test('image estimates follow the gateway size/quality price table', () => {
   assert.equal(estimateImageCostUsd(m, 1, { size: '1536x1024', quality: 'high' }), null);
   assert.equal(estimateImageCostUsd(m, 1, { size: '1024x1536', quality: 'low' }), null);
 });
+
+test('formatImageError maps routed_model_billing_unsupported to a friendly billing CTA', () => {
+  const err = formatImageError({ status: 403, code: 'routed_model_billing_unsupported', message: 'raw error' });
+  assert.equal(err.showBillingCta, true);
+  assert.match(err.title, /prepaid balance/i);
+});

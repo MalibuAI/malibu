@@ -19,13 +19,16 @@ import {
   captureFirstTouchReferral,
   markReferralAttributed,
   readStoredReferral,
+  referralCodeForCheckout,
 } from '../src/referral-attribution.mjs';
+import { adAttributionForCheckout } from '../src/ad-attribution.mjs';
 import { mediaModelsAuthHeaders } from './catalog-helpers.mjs';
 import { createSharedFetch, sessionCacheKey } from './shared-fetch.mjs';
 import { clearSellerSession } from './seller-session.mjs';
+import { loadRateCard } from '../src/rate-card-source.mjs';
+import { loadDisplayRateCard } from '../src/member-display-prices.mjs';
 
 const BASE = '/api/mp';
-const RATE_CARD_URL = `${BASE}/v1/rate-card`;
 const sharedFetch = createSharedFetch();
 const KEY_STORAGE = 'malibu.mp.key';
 const DEMO_STORAGE = 'malibu.demo.token';
@@ -287,6 +290,75 @@ export async function getActivity({ window = '24h', status = 'all', model = '', 
   return j;
 }
 
+// First-party Support Tickets & Chat (/v1/tickets*).
+export async function listTickets({ status = '' } = {}) {
+  const qs = status ? `?status=${encodeURIComponent(status)}` : '';
+  const r = await fetch(`${BASE}/v1/tickets${qs}`, {
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load support tickets.');
+  return j;
+}
+
+export async function getTicket(ticketId) {
+  const r = await fetch(`${BASE}/v1/tickets/${encodeURIComponent(ticketId)}`, {
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load ticket.');
+  return j;
+}
+
+export async function createTicket({ channel = 'console_ticket', category = 'general', subject = '', message = '', request_id = '', source_page = '/console/tickets/' } = {}) {
+  const r = await fetch(`${BASE}/v1/tickets`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ channel, category, subject, message, request_id, source_page }),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not create ticket.');
+  return j;
+}
+
+export async function postTicketMessage(ticketId, message) {
+  const r = await fetch(`${BASE}/v1/tickets/${encodeURIComponent(ticketId)}/messages`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ message }),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not send reply.');
+  return j;
+}
+
+export async function closeTicket(ticketId) {
+  const r = await fetch(`${BASE}/v1/tickets/${encodeURIComponent(ticketId)}/close`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({}),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not close ticket.');
+  return j;
+}
+
+export async function claimVisitorTicket(ticketId, visitorToken) {
+  const r = await fetch(`${BASE}/v1/tickets/claim`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'X-Support-Visitor-Token': visitorToken,
+      ...authHeaders(),
+    },
+    body: JSON.stringify({ ticket_id: ticketId }),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not link chat to your account.');
+  return j;
+}
+
 export async function getBalance() {
   const r = await fetch(`${BASE}/v1/balance`, {
     headers: { Accept: 'application/json', ...authHeaders() },
@@ -311,7 +383,7 @@ export async function getPlansCatalog() {
   });
   if (r.status === 404) return { unavailable: true };
   const j = await readJSON(r);
-  if (!r.ok) throwGatewayError(r, j, 'Could not load Malibu Plans catalog.');
+  if (!r.ok) throwGatewayError(r, j, 'Could not load pricing catalog.');
   return j;
 }
 
@@ -321,7 +393,7 @@ export async function getMyPlan() {
   });
   if (r.status === 404) return { unavailable: true };
   const j = await readJSON(r);
-  if (!r.ok) throwGatewayError(r, j, 'Could not load Malibu Plan status.');
+  if (!r.ok) throwGatewayError(r, j, 'Could not load tier status.');
   return j;
 }
 
@@ -340,7 +412,7 @@ export async function subscribePlan(tier, options = {}) {
     body: JSON.stringify({ tier, auto_renew: Boolean(autoRenew) }),
   });
   const j = await readJSON(r);
-  if (!r.ok) throwGatewayError(r, j, 'Could not activate Malibu Plan.');
+  if (!r.ok) throwGatewayError(r, j, 'Could not activate plan.');
   return j;
 }
 
@@ -351,7 +423,7 @@ export async function cancelPlanAutoRenew() {
     body: JSON.stringify({}),
   });
   const j = await readJSON(r);
-  if (!r.ok) throwGatewayError(r, j, 'Could not update Malibu Plan auto-renew.');
+  if (!r.ok) throwGatewayError(r, j, 'Could not update plan auto-renew.');
   return j;
 }
 
@@ -379,11 +451,16 @@ async function postUnlimited(path, body, fallbackMessage, idempotencyKey = '') {
  * successUrl / cancelUrl must be https://malibu.tech/... (the API refuses any
  * other origin); omit them to get the API's /console/balance/ defaults.
  */
-export function createUnlimitedCheckout({ mode, seats = 1, src = '', successUrl = '', cancelUrl = '', idempotencyKey = '' }) {
+export function createUnlimitedCheckout({ mode, seats = 1, src = '', promoCode = '', successUrl = '', cancelUrl = '', idempotencyKey = '' }) {
+  const referralCode = referralCodeForCheckout();
+  const attribution = adAttributionForCheckout();
   return postUnlimited('checkout', {
     mode,
     seats: Number(seats) || 1,
     ...(src ? { src } : {}),
+    ...(promoCode ? { promo_code: promoCode } : {}),
+    ...(referralCode ? { referral_code: referralCode } : {}),
+    ...(attribution ? { attribution } : {}),
     ...(successUrl ? { success_url: successUrl } : {}),
     ...(cancelUrl ? { cancel_url: cancelUrl } : {}),
   }, 'Could not start Unlimited Plan checkout.', idempotencyKey);
@@ -476,17 +553,93 @@ export async function submitDepositTx({ rail = '', intentId = '', txHash, signat
 }
 
 // SPEC-052-R008: Opt-in Stripe card top-up and auto-recharge.
-export async function createStripeCheckout({ amountUsd, savePaymentMethod = false }) {
+export async function createStripeCheckout({ amountUsd, savePaymentMethod = false, promoCode = '', idempotencyKey = '' }) {
+  const key = String(idempotencyKey || '').trim();
+  const cleanPromo = String(promoCode || '').trim().toUpperCase();
   const r = await fetch(`${BASE}/v1/balance/stripe/checkout`, {
     method: 'POST',
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      ...authHeaders(),
+      ...(key ? { 'Idempotency-Key': key } : {}),
+    },
     body: JSON.stringify({
       amount_usd: Number(amountUsd),
       save_payment_method: Boolean(savePaymentMethod),
+      ...(cleanPromo ? { promo_code: cleanPromo } : {}),
     }),
   });
   const j = await readJSON(r);
   if (!r.ok) throwGatewayError(r, j, 'Could not start Stripe Checkout.');
+  return j;
+}
+
+// Promo codes (Phase 1 Unlimited Stripe coupons + Phase 2 PAYG bonus credits).
+export async function validatePromoCode({
+  code,
+  appliesTo = 'unlimited',
+  mode = '',
+  seats = 1,
+  rail = '',
+  amountUsd = '',
+  amountCredits = null,
+} = {}) {
+  const body = {
+    code: String(code || '').trim().toUpperCase(),
+    applies_to: appliesTo,
+  };
+  if (appliesTo === 'unlimited') {
+    if (mode) body.mode = mode;
+    body.seats = Number(seats) || 1;
+  } else {
+    if (rail) body.rail = rail;
+    if (amountCredits != null && Number.isFinite(Number(amountCredits)) && Number(amountCredits) > 0) {
+      body.amount_credits = Math.floor(Number(amountCredits));
+    } else if (String(amountUsd || '').trim() !== '') {
+      body.amount_usd = String(amountUsd).trim();
+    }
+  }
+  const r = await fetch(`${BASE}/v1/promos/validate`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify(body),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not validate promo code.');
+  return j;
+}
+
+export async function claimCryptoPromo({ code, rail }) {
+  const r = await fetch(`${BASE}/v1/promos/claim`, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({
+      code: String(code || '').trim().toUpperCase(),
+      rail: String(rail || '').trim().toLowerCase(),
+    }),
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not activate promo code.');
+  return j;
+}
+
+export async function getActivePromos() {
+  const r = await fetch(`${BASE}/v1/promos/active`, {
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load active promos.');
+  return j;
+}
+
+export async function cancelCryptoPromoClaim(claimId) {
+  const r = await fetch(`${BASE}/v1/promos/claim/${encodeURIComponent(String(claimId || '').trim())}`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not cancel promo claim.');
   return j;
 }
 
@@ -583,11 +736,54 @@ export async function convertAffiliateToCredit(amount = '') {
   return j;
 }
 
-export async function syncStoredReferralIfNeeded() {
+export async function getAffiliateProgramMe() {
+  const r = await fetch(`${BASE}/v1/affiliate/program/me`, {
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  if (r.status === 404) return null;
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load affiliate program profile.');
+  return j;
+}
+
+export async function getAffiliateProgramSummary() {
+  const r = await fetch(`${BASE}/v1/affiliate/program/summary`, {
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load affiliate program summary.');
+  return j;
+}
+
+export async function getAffiliateProgramStatements(month = '') {
+  const m = String(month || '').trim();
+  const qs = m ? `?month=${encodeURIComponent(m)}` : '';
+  const r = await fetch(`${BASE}/v1/affiliate/program/statements${qs}`, {
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load affiliate program statements.');
+  return j;
+}
+
+export async function getAffiliateProgramTimeseries({ granularity = 'day', days = 30 } = {}) {
+  const g = granularity === 'week' ? 'week' : 'day';
+  const d = Math.max(1, Math.min(365, Number.isFinite(Number(days)) ? Math.round(Number(days)) : 30));
+  const qs = `?granularity=${encodeURIComponent(g)}&days=${encodeURIComponent(d)}`;
+  const r = await fetch(`${BASE}/v1/affiliate/program/timeseries${qs}`, {
+    headers: { Accept: 'application/json', ...authHeaders() },
+  });
+  const j = await readJSON(r);
+  if (!r.ok) throwGatewayError(r, j, 'Could not load affiliate program activity.');
+  return j;
+}
+
+export async function syncStoredReferralIfNeeded(source = 'console_sync') {
   captureFirstTouchReferral();
   if (!loadKey()) return null;
   const ref = readStoredReferral();
   if (!ref || ref.attributed) return null;
+  const cleanSource = typeof source === 'string' && source.trim() ? source.trim() : 'console_sync';
   try {
     const r = await fetch(`${BASE}/v1/affiliate/attribute`, {
       method: 'POST',
@@ -595,7 +791,7 @@ export async function syncStoredReferralIfNeeded() {
       body: JSON.stringify({
         code: ref.code,
         first_click_at: ref.firstClickAt,
-        source: 'console_sync',
+        source: cleanSource,
       }),
     });
     if (r.ok || r.status === 403 || r.status === 404) {
@@ -609,9 +805,25 @@ export async function syncStoredReferralIfNeeded() {
 
 export async function getRateCard() {
   return sharedFetch('rate-card', async () => {
-    const r = await fetch(RATE_CARD_URL, { headers: { Accept: 'application/json' } });
-    if (!r.ok) throw new Error(`rate-card ${r.status}`);
-    return r.json();
+    return loadRateCard(async (url) => {
+      const r = await fetch(url, { headers: { Accept: 'application/json' } });
+      if (!r.ok) throw new Error(`rate-card ${r.status}`);
+      return r.json();
+    }, BASE);
+  });
+}
+
+// getDisplayRateCard is the rate card for shown prices only (the models table
+// and the chat model picker): member models at the top member tier price, like
+// the public /models/ page (src/member-display-prices.mjs). Spend estimates
+// and limits keep getRateCard (pay-as-you-go).
+export async function getDisplayRateCard() {
+  return sharedFetch('display-rate-card', async () => {
+    return loadDisplayRateCard(async (url) => {
+      const r = await fetch(url, { headers: { Accept: 'application/json' } });
+      if (!r.ok) throw new Error(`rate-card ${r.status}`);
+      return r.json();
+    }, BASE);
   });
 }
 
@@ -946,7 +1158,7 @@ export function inferPlan(usage) {
   const tier = Number(usage?.capacity?.tier) || 0;
   if (tier >= 1) return { id: 'capacity', label: 'Capacity tier', hint: 'Signup paused on network' };
   if (limit === 0 || usage?.billing_class === 'prepaid') {
-    return { id: 'prepaid', label: 'Prepaid USDC', hint: 'Pay-as-you-go balance (deposit $1+ on a wallet, or use GitHub, an instant email key, or an active wallet for 1M free tokens/day)' };
+    return { id: 'prepaid', label: 'Prepaid USDC', hint: 'Pay-as-you-go balance (deposit $1+ on a wallet, or use Google, GitHub, or an active wallet for 1M free tokens/day)' };
   }
   if (limit > 1000000) return { id: 'pro', label: 'Pro', hint: `${formatTokenCount(limit)} tokens/day` };
   return { id: 'free', label: 'Free', hint: `${formatTokenCount(limit)} tokens/day` };

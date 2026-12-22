@@ -1,19 +1,19 @@
 # Malibu agent setup
 
 Paste the prompt below into Claude Code, Cursor, Codex, Pi, OpenCode, or Hermes.
-Your agent asks for your email, creates a Malibu account, and writes its own
-provider config. No browser, no card. It needs a macOS or Linux shell (on
-Windows, run the agent inside WSL).
+Your agent shows you a link and a code. You sign in and approve in your browser,
+and the agent saves its own API key and writes its own provider config. No card.
+It needs a macOS or Linux shell (on Windows, run the agent inside WSL).
 
-You get an API key with 1,000,000 free tokens per day on the community Apple
-Silicon pool models. Pool requests are served by admitted community Macs that
-process prompts in host memory; they are not a hardware TEE. Paid models and
-the Confidential TEE routes need a balance, which you can add later in the
-Console.
+Google and GitHub accounts get 1,000,000 free tokens per day on the community
+Apple Silicon pool models. Wallet accounts get the same allowance if the wallet
+is already active on-chain, or after a deposit of $1 or more. Pool requests are
+served by admitted community Macs that process prompts in host memory; they are
+not a hardware TEE. Paid models and the Confidential TEE routes need a balance,
+which you can add in the Console.
 
-The API key is the account's only credential. There is no password and no
-email sign-in, and a lost key cannot be recovered. To use the Console, open
-https://malibu.tech/console/keys/ and choose "Paste an API key".
+The key belongs to your account. You can see it, revoke it, or create another
+one at https://malibu.tech/console/keys/.
 
 ## The prompt
 
@@ -23,51 +23,98 @@ print the API key, never read any file in ~/.config/malibu/ into this chat,
 and never write the key itself into any file other than
 ~/.config/malibu/api_key.
 
-1. Ask me for my email address and wait for my answer. Do not guess one. If it
-   contains anything other than letters, digits, and . _ % + - @, stop and ask
-   me to type it again.
-
-2. Create the account. Replace MY_EMAIL with my email and MY_AGENT with one of:
-   claude-code, cursor, codex, pi, opencode, hermes, other. Run it as one
-   command. It prints the HTTP status and the reply with the key hidden.
+1. Start a sign-in. Replace MY_AGENT with one of: claude-code, cursor, codex,
+   pi, opencode, hermes, other. Run it as one command. It prints a link and a
+   code, never the key.
 
    ( umask 077
      mkdir -p ~/.config/malibu && cd ~/.config/malibu || exit 1
-     if [ -e api_key ] || [ -e reply.json ]; then echo "api_key already exists"; exit 3; fi
-     printf '{"email":"%s","agent":"%s"}' 'MY_EMAIL' 'MY_AGENT' > body.json
-     code=$(curl -sS -o reply.json -w '%{http_code}' \
-       -X POST https://api.malibu.tech/v1/signup/instant \
-       -H 'Content-Type: application/json' --data-binary @body.json)
-     echo "HTTP $code"
-     if [ "$code" = 201 ]; then
-       sed -nE 's/.*"api_key"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' reply.json > api_key
-       if [ ! -s api_key ]; then
-         rm -f api_key body.json
-         echo "key not saved; the reply is kept in ~/.config/malibu/reply.json"
-         exit 4
-       fi
+     if [ -e api_key ]; then echo "api_key already exists"; exit 3; fi
+     if [ -s reply.json ] && ! grep -q '"error"' reply.json; then echo "unfinished reply"; exit 6; fi
+     rm -f start.json device.json reply.json
+     http=$(curl -sS --max-time 30 -o start.json -w '%{http_code}' \
+       -X POST https://api.malibu.tech/v1/auth/device/start \
+       -H 'Content-Type: application/json' \
+       -d '{"client_name":"MY_AGENT"}')
+     echo "HTTP $http"
+     if [ "$http" = 200 ]; then
+       echo >> start.json
+       sed -nE 's/.*"device_code"[[:space:]]*:[[:space:]]*"([^"]+)".*/{"device_code":"\1"}/p' start.json > device.json
+       sed -nE 's/.*"verification_uri_complete"[[:space:]]*:[[:space:]]*"([^"]+)".*/Link: \1/p' start.json
+       sed -nE 's/.*"user_code"[[:space:]]*:[[:space:]]*"([^"]+)".*/Code: \1/p' start.json
+     elif [ -f start.json ]; then
+       cat start.json
      fi
-     [ -f reply.json ] && sed -E 's/"(api_key|key_prefix)"[[:space:]]*:[[:space:]]*"[^"]*"/"\1":"(hidden)"/g' reply.json
-     rm -f body.json reply.json
+     rm -f start.json
    )
 
-   - HTTP 201: go to step 3.
-   - "key not saved": stop. Tell me to move the key out of
-     ~/.config/malibu/reply.json into ~/.config/malibu/api_key myself. Do not
-     open the file.
+   - HTTP 200: show me the link and the code. Tell me to open the link, sign in,
+     check that the code matches, and approve within 10 minutes. Then go
+     straight to step 2; do not wait for me to reply.
    - "api_key already exists": stop. Tell me a key is already saved and ask
      whether to keep it (go to step 3) or move it aside myself first.
-   - HTTP 409 (email_sign_in_required): this email already has a Malibu
-     account. No new key was made. Stop and tell me to use my existing key, or
-     to open https://malibu.tech/console/keys/ and sign in the way I signed up.
-   - HTTP 429 (signup_rate_limited): stop and tell me to try again tomorrow.
+   - "unfinished reply": stop. Tell me ~/.config/malibu/reply.json may hold a key
+     from an earlier sign-in. Ask me to check it myself: move the key into
+     ~/.config/malibu/api_key if there is one, then delete reply.json. Do not
+     open the file.
+   - HTTP 429 or 503: stop and tell me to try again in a few minutes.
    - HTTP 000, or no HTTP line at all: the network request or the file write
      failed. If you run in a sandbox, ask me to allow network access and
-     writes to ~/.config/malibu, then run step 2 once more. Otherwise stop and
+     writes to ~/.config/malibu, then run step 1 once more. Otherwise stop and
      tell me.
    - Anything else: tell me error.code and error.message from the printed
      reply, then stop.
-   Do not run step 2 again after a 201.
+
+2. Collect the key. This waits up to about 90 seconds for my approval. Run it as
+   one command.
+
+   ( umask 077
+     cd ~/.config/malibu || exit 1
+     if [ -e api_key ]; then echo "api_key already exists"; exit 3; fi
+     if [ -s reply.json ] && ! grep -q '"error"' reply.json; then echo "unfinished reply"; exit 6; fi
+     if [ ! -s device.json ]; then echo "no sign-in started"; exit 1; fi
+     n=0
+     while [ "$n" -lt 15 ]; do
+       n=$((n + 1)); sleep 6
+       http=$(curl -sS --max-time 20 -o reply.json -w '%{http_code}' \
+         -X POST https://api.malibu.tech/v1/auth/device/poll \
+         -H 'Content-Type: application/json' --data-binary @device.json)
+       if [ "$http" = 200 ]; then
+         rm -f device.json
+         sed -nE 's/.*"api_key"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' reply.json > api_key
+         if [ ! -s api_key ]; then
+           rm -f api_key
+           echo "key not saved; the reply is kept in ~/.config/malibu/reply.json"
+           exit 4
+         fi
+         rm -f reply.json; echo "approved, key saved"; exit 0
+       fi
+       err=$(sed -nE 's/.*"error"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' reply.json 2>/dev/null)
+       rm -f reply.json
+       case "$err" in
+         access_denied|expired_token|invalid_grant) rm -f device.json; echo "$err"; exit 5 ;;
+         slow_down) sleep 6 ;;
+       esac
+     done
+     echo "still waiting (last HTTP $http)"
+   )
+
+   - "approved, key saved": go to step 3.
+   - "still waiting (last HTTP 000)": the network request failed. Handle it like
+     HTTP 000 in step 1, but run step 2 again, not step 1.
+   - "still waiting" with any other status: show me the link and the code again
+     and run step 2 once more. If it still says this, stop and ask me to tell you
+     when I have approved, then run step 2 again.
+   - access_denied: stop. Tell me the sign-in was denied.
+   - expired_token: tell me the code expired and ask whether to start again from
+     step 1.
+   - invalid_grant or "no sign-in started": ask whether to start again from
+     step 1. If I already approved, tell me to revoke the unused key at
+     https://malibu.tech/console/keys/.
+   - "key not saved": stop. Tell me to move the key out of
+     ~/.config/malibu/reply.json into ~/.config/malibu/api_key myself. Do not
+     open the file.
+   - "api_key already exists" or "unfinished reply": handle it as in step 1.
 
 3. Make the key available to new shells. Add this exact line, with the single
    quotes, to the startup file of my login shell (~/.zshrc for zsh; for bash,
@@ -79,8 +126,9 @@ and never write the key itself into any file other than
    Your shell may not keep variables between commands, so every command below
    reads the key from the file itself.
 
-4. Pick a model. Use default_model from the printed reply if it has one.
-   Otherwise list the models and take the first id:
+4. Pick a model. List the models and use glm-5.3-flash-uncensored if it is in the
+   list, because the free daily allowance covers it. Otherwise ask me which one
+   to use:
 
    curl -sS https://api.malibu.tech/v1/models \
      -H "Authorization: Bearer $(cat ~/.config/malibu/api_key)"
@@ -88,13 +136,51 @@ and never write the key itself into any file other than
 5. Configure yourself. Always use https://api.malibu.tech/v1 as the base URL.
    Reference the key through $MALIBU_API_KEY or the file, never the raw key.
    Merge into existing config files and keep my other providers.
-   Write the alias lines below with your file-editing tool, exactly as shown
-   with MODEL replaced, not with echo, and skip any alias the startup file
-   already defines.
-   - Claude Code: do not change my global environment. Add this alias to the
-     same startup file, then tell me to open a new terminal and run
-     claude-malibu. It keeps any Anthropic key I already have away from Malibu:
-     alias claude-malibu='env -u ANTHROPIC_API_KEY ANTHROPIC_BASE_URL=https://api.malibu.tech ANTHROPIC_AUTH_TOKEN="$MALIBU_API_KEY" ANTHROPIC_MODEL=MODEL ANTHROPIC_DEFAULT_OPUS_MODEL=MODEL ANTHROPIC_DEFAULT_SONNET_MODEL=MODEL ANTHROPIC_DEFAULT_HAIKU_MODEL=MODEL ANTHROPIC_SMALL_FAST_MODEL=MODEL claude'
+   Write the lines and files below with your file-editing tool, exactly as shown
+   with MODEL replaced, not with echo, and skip any codex-malibu alias the
+   startup file already defines.
+   - Claude Code: create a separate claude-malibu command and leave my normal
+     claude command alone. Never export ANTHROPIC_ variables in a startup file
+     and never edit ~/.claude/settings.json.
+     Write this file as ~/.local/bin/claude-malibu, without the indentation.
+     Replace MODEL with the model id and CONTEXT with that model's
+     context_length from step 4 (digits only). Then run
+     chmod 755 ~/.local/bin/claude-malibu
+
+     #!/bin/sh
+     # Claude Code on Malibu. The normal claude command is not changed.
+     key=$(cat "$HOME/.config/malibu/api_key" 2>/dev/null)
+     if [ -z "$key" ]; then
+       echo "claude-malibu: no API key in ~/.config/malibu/api_key" >&2
+       exit 1
+     fi
+     model=MODEL
+     # The model's context_length from https://api.malibu.tech/v1/models
+     context=CONTEXT
+     unset ANTHROPIC_API_KEY CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX
+     export ANTHROPIC_BASE_URL=https://api.malibu.tech
+     export ANTHROPIC_AUTH_TOKEN="$key"
+     export ANTHROPIC_MODEL="$model"
+     export ANTHROPIC_DEFAULT_OPUS_MODEL="$model"
+     export ANTHROPIC_DEFAULT_SONNET_MODEL="$model"
+     export ANTHROPIC_DEFAULT_HAIKU_MODEL="$model"
+     export ANTHROPIC_SMALL_FAST_MODEL="$model"
+     export CLAUDE_CODE_SUBAGENT_MODEL="$model"
+     export CLAUDE_CODE_MAX_CONTEXT_TOKENS="$context"
+     export CLAUDE_CODE_AUTO_COMPACT_WINDOW="$context"
+     exec claude "$@"
+
+     If the file already exists and contains api.malibu.tech, change only its
+     model and context lines. If it exists without that, leave it and tell me.
+     Then check three things:
+     - If my startup file defines a claude-malibu alias, ask me before you
+       remove it. The alias would hide the new command.
+     - If ~/.local/bin is not on my PATH, add this line to my startup file:
+       export PATH="$HOME/.local/bin:$PATH"
+     - Run grep -cE 'ANTHROPIC_|CLAUDE_CODE_' ~/.claude/settings.json and do not
+       print the file. If the count is above 0, tell me that settings in that
+       file can override claude-malibu.
+     Tell me to open a new terminal and run claude-malibu.
    - Codex: add this alias to the same startup file, then tell me to open a
      new terminal and run codex-malibu:
      alias codex-malibu='OPENAI_BASE_URL=https://api.malibu.tech/v1 OPENAI_API_KEY="$MALIBU_API_KEY" codex -m MODEL'
@@ -104,7 +190,7 @@ and never write the key itself into any file other than
      models entry for the model id.
    - Pi: add a "malibu" provider to ~/.pi/agent/models.json with baseUrl
      https://api.malibu.tech/v1, api "openai-completions", apiKey
-     "MALIBU_API_KEY", and a models entry for the model id.
+     "$MALIBU_API_KEY", and a models entry for the model id.
    - Hermes: on Hermes >= 0.22.5, run `hermes plugins install malibu`, keep
      MALIBU_API_KEY loaded from ~/.config/malibu/api_key (never inline the raw
      key into files), and launch `hermes --provider malibu` (or select Malibu
@@ -129,28 +215,28 @@ and never write the key itself into any file other than
      most three times, and update the config from step 5.
    - 401: stop and tell me. Do not print or inspect the key file.
 
-7. Tell me the files you changed and the model you configured. Remind me that
-   ~/.config/malibu/api_key is my only credential and that I should back it
-   up, and that I can manage the key or add balance at
-   https://malibu.tech/console/keys/ with "Paste an API key".
+7. Tell me the files you changed and the model you configured. Remind me that the
+   key is in ~/.config/malibu/api_key, and that I can revoke it or add balance at
+   https://malibu.tech/console/keys/ after signing in the same way.
 ```
 
-## What the signup endpoint does
+## What the sign-in does
 
-`POST https://api.malibu.tech/v1/signup/instant` takes
-`{"email": "...", "agent": "..."}` and returns a live, revocable API key.
+It is the OAuth device flow (RFC 8628). `POST /v1/auth/device/start` returns a
+link and a short code. `POST /v1/auth/device/poll` returns a new API key once,
+after you approve the code at https://malibu.tech/console/connect.
 
-- It never returns a key for an email that already has an account, including
-  one created with GitHub. Use the existing account instead.
-- Each IP address gets up to 3 signups per day, shared with GitHub signup.
-  Further limits apply per network and per email. Disposable inbox domains are
-  refused.
-- New keys run at 2 concurrent requests and 2 new requests per second until the
-  account has a balance.
-- The email is not verified and is not linked to GitHub or wallet sign-in.
+- Approve only a code you just asked for, and only if it matches the one your
+  agent shows. The key it creates can spend your balance.
+- Codes expire after 10 minutes.
+- On the free allowance, an account runs up to 2 requests at a time. Adding a
+  balance lifts that limit.
+
+To build this into your own app, see
+https://malibu.tech/docs/guides/app-integrations.
 
 ## Already have a key?
 
-Skip the signup and point any OpenAI-compatible client at
+Skip the sign-in and point any OpenAI-compatible client at
 `https://api.malibu.tech/v1` with your `mp_` key. Per-agent snippets are at
 https://malibu.tech/console/keys/.

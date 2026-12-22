@@ -11,10 +11,15 @@ import {
   PLANS_BANNER_SECONDARY_LABEL,
   PLANS_BANNER_STARTER_CTA_LABEL,
   PLANS_BANNER_STARTER_HREF,
+  PAST_DUE_BANNER_COPY,
+  PAST_DUE_BANNER_CTA_LABEL,
   dismissPlansBanner,
   hasActiveWholesalePass,
+  hasPastDueUnlimited,
   isPlansBannerDismissed,
+  mountPastDueBanner,
   mountPlansBanner,
+  renderPastDueBannerHtml,
   renderPlansBannerHtml,
   shouldShowPlansBanner,
 } from '../console/plans-banner.mjs';
@@ -76,7 +81,7 @@ test('banner markup includes exact ledger-accurate copy, links, dismiss control,
   const html = renderPlansBannerHtml();
   assert.ok(html.includes(PLANS_BANNER_COPY));
   assert.ok(
-    html.includes('Uncensored, frontier, and coding models including GLM 5.3 Flash Uncensored and DeepSeek V4.1 Flash. Deposit $9 or $19, keep 100% as non-expiring credits.'),
+    html.includes('Deposit $9 to $149 over 30 days to unlock 5% to 12% off 11 covered models automatically. 100% stays spendable as non-expiring credits.'),
   );
   assert.ok(html.includes(`href="/console/balance/?plan=starter"`));
   assert.ok(html.includes(PLANS_BANNER_STARTER_CTA_LABEL));
@@ -91,7 +96,7 @@ test('banner markup includes exact ledger-accurate copy, links, dismiss control,
   const visibleText = html.replace(/<[^>]+>/g, ' ').replace(/&times;/g, '×').replace(/\s+/g, ' ').trim();
   assert.equal(
     visibleText,
-    'Uncensored, frontier, and coding models including GLM 5.3 Flash Uncensored and DeepSeek V4.1 Flash. Deposit $9 or $19, keep 100% as non-expiring credits. Starter Plan ($9) Builder Plan ($19) → See plans ×',
+    'Deposit $9 to $149 over 30 days to unlock 5% to 12% off 11 covered models automatically. 100% stays spendable as non-expiring credits. Starter ($9) Builder ($19) → See pricing ×',
   );
 });
 
@@ -116,6 +121,7 @@ test('hasActiveWholesalePass and shouldShowPlansBanner handle active, inactive, 
   assert.equal(hasActiveWholesalePass({ active: false, subscription: null }), false);
   assert.equal(hasActiveWholesalePass({ active: true, subscription: { tier: 'builder' } }), true);
   assert.equal(hasActiveWholesalePass({ active: false, unlimited: { active: true } }), true);
+  assert.equal(hasActiveWholesalePass({ active: false, member: { tier: 'starter' } }), true);
 
   assert.equal(shouldShowPlansBanner({ dismissed: false, planData: null }), true);
   assert.equal(shouldShowPlansBanner({ dismissed: false, planData: { unavailable: true } }), true);
@@ -194,4 +200,81 @@ test('Home (dashboard.js), API Keys (keys.js), CSS, and module sources integrate
   assert.ok(keysSrc.indexOf('data-plans-banner-slot') < keysSrc.indexOf('<p class="sub">'));
 
   assert.match(cssSrc, /\.plans-banner\s*\{[^}]*background:\s*#0A2F38/s);
+  assert.match(cssSrc, /\.past-due-banner-cta\s*\{[^}]*background:\s*#F76B57/s);
+});
+
+test('past_due alert banner is non-dismissible, hides promo banner, and triggers portal callback', async () => {
+  assert.equal(hasPastDueUnlimited(null), false);
+  assert.equal(hasPastDueUnlimited({ unavailable: true, unlimited: { subscription_status: 'past_due' } }), false);
+  assert.equal(hasPastDueUnlimited({ unlimited: { subscription_status: 'active' } }), false);
+  assert.equal(hasPastDueUnlimited({ unlimited: { subscription_status: 'past_due' } }), true);
+  assert.equal(hasPastDueUnlimited({ unlimited: { subscription_status: 'unpaid' } }), true);
+  assert.equal(shouldShowPlansBanner({ dismissed: false, planData: { unlimited: { subscription_status: 'past_due' } } }), false);
+
+  const html = renderPastDueBannerHtml();
+  assert.ok(html.includes(PAST_DUE_BANNER_COPY));
+  assert.ok(html.includes(PAST_DUE_BANNER_CTA_LABEL));
+  assert.equal(html.includes('data-plans-banner-dismiss'), false, 'past_due banner must not be dismissible');
+  assert.equal(html.match(/[—–]/), null, 'past_due banner must not contain em/en dashes');
+
+  const listeners = new Map();
+  let slotHtml = '';
+  const slot = {
+    get innerHTML() { return slotHtml; },
+    set innerHTML(v) { slotHtml = String(v); },
+    querySelector(sel) {
+      return sel === '[data-past-due-banner]' && slotHtml.includes('data-past-due-banner') ? {} : null;
+    },
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type).add(fn);
+    },
+    removeEventListener(type, fn) {
+      listeners.get(type)?.delete(fn);
+    },
+  };
+
+  let portalCalls = 0;
+  const dispose = mountPastDueBanner(slot, {
+    isSignedIn: () => true,
+    fetchPlan: async () => ({ unlimited: { subscription_status: 'past_due' } }),
+    onUpdateCard: async () => { portalCalls += 1; },
+  });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.ok(slot.innerHTML.includes('data-past-due-banner'));
+
+  const fakeBtn = { disabled: false };
+  for (const fn of listeners.get('click') || []) {
+    await fn({
+      preventDefault() {},
+      target: { closest(sel) { return sel === '[data-past-due-portal]' ? fakeBtn : null; } },
+    });
+  }
+  assert.equal(portalCalls, 1);
+  assert.equal(fakeBtn.disabled, false);
+  dispose();
+
+  // Stale fetch race: sign-out while fetchPlan is in flight must not render past_due banner.
+  slotHtml = '';
+  let signedIn = true;
+  let resolveStale;
+  const staleSlot = {
+    get innerHTML() { return slotHtml; },
+    set innerHTML(v) { slotHtml = String(v); },
+    querySelector(sel) {
+      return sel === '[data-past-due-banner]' && slotHtml.includes('data-past-due-banner') ? {} : null;
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  const disposeStale = mountPastDueBanner(staleSlot, {
+    isSignedIn: () => signedIn,
+    fetchPlan: () => new Promise((r) => { resolveStale = r; }),
+  });
+  signedIn = false;
+  await disposeStale.refresh();
+  resolveStale({ unlimited: { subscription_status: 'past_due' } });
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(staleSlot.innerHTML, '', 'stale pre-sign-out response must not show past_due banner');
+  disposeStale();
 });

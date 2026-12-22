@@ -72,21 +72,11 @@ em, i { font-style: normal; }
 .skip-link:focus { inset-block-start: 16px; }
 
 @keyframes blink { 0%,60%,100% { opacity: 0.4; } 30% { opacity: 1; } }
-@keyframes sunPulse { 0%,100% { opacity: 0.62; transform: scale(1); } 50% { opacity: 0.92; transform: scale(1.04); } }
-@keyframes sunDrift { 0%,100% { transform: translate3d(-10px, 2px, 0); } 50% { transform: translate3d(10px, -3px, 0); } }
-@keyframes skyShift { 0%,100% { opacity: 0.45; } 50% { opacity: 0.78; } }
-@keyframes leakDrift { 0%,100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.7; } 50% { transform: translate3d(-30px, 12px, 0) scale(1.08); opacity: 1; } }
 @keyframes grainScroll { 0% { transform: translate3d(0,0,0); } 25% { transform: translate3d(-12px, 6px, 0); } 50% { transform: translate3d(8px, -8px, 0); } 75% { transform: translate3d(-6px, 12px, 0); } 100% { transform: translate3d(0,0,0); } }
 @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 @keyframes heroFadeUp { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes pillPulse { 0%,100% { opacity: 0.55; } 50% { opacity: 1; } }
 @keyframes streamCursor { 0%,100% { opacity: 0; } 50% { opacity: 1; } }
-
-[data-hero-video] { will-change: transform; transition: transform 700ms cubic-bezier(.2,.7,.3,1); }
-
-@media (prefers-reduced-motion: reduce) {
-  [data-hero-video] { display: none; }
-}
 
 [data-hero-content] > * {
   opacity: 1;
@@ -2005,7 +1995,7 @@ nav[data-nav-pill] .nav-cta:active { transform: scale(0.97); }
   margin: 14px 0 0;
   font-size: 12px;
   line-height: 1.5;
-  color: rgba(250, 251, 255, 0.50);
+  color: rgba(250, 251, 255, 0.62);
 }
 .pricing-footnote a {
   color: rgba(250, 251, 255, 0.72);
@@ -2128,10 +2118,104 @@ nav[data-nav-pill] .nav-links a { white-space: nowrap; }
   position: relative;
   overflow: hidden;
   min-height: 100svh;
-  background: #143A45;
+  background: #05090D;
   color: #FAFBFF;
   display: flex;
   align-items: flex-end;
+}
+
+.home-hero-nocturne-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 52% 62% at 74% 52%, rgba(247, 107, 87, 0.14) 0%, rgba(20, 58, 69, 0.14) 44%, transparent 74%),
+    linear-gradient(104deg, rgba(5, 9, 13, 0.96) 0%, rgba(5, 9, 13, 0.88) 46%, rgba(5, 9, 13, 0.68) 100%);
+}
+
+.home-hero-mascot {
+  position: absolute;
+  right: max(0px, calc(50% - 680px));
+  bottom: 0;
+  z-index: 2;
+  height: min(84svh, 740px);
+  width: auto;
+  max-width: min(44vw, 600px);
+  object-fit: contain;
+  object-position: right bottom;
+  pointer-events: none;
+  user-select: none;
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.92) 18%, #000 32%, #000 84%, transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.92) 18%, #000 32%, #000 84%, transparent 100%);
+  animation: mascotBreath 8s ease-in-out infinite;
+}
+
+/* Holiday season: hide the hero sea lion until the Santa-hat plate has loaded
+   (inline scripts in index.html), so the neutral one is never painted first. */
+html.holiday-hero-pending .home-hero-mascot {
+  opacity: 0;
+}
+
+@keyframes mascotBreath {
+  0%, 100% { transform: scale(1) translateY(0); }
+  50% { transform: scale(1.015) translateY(-2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-hero-mascot { animation: none; }
+}
+
+.home-hero-bottom-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 180px;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent 0%, rgba(12, 34, 44, 0.55) 68%, var(--ocean-night) 100%);
+}
+
+.home-hero--nocturne .hero-content {
+  padding-right: clamp(360px, 46vw, 580px);
+}
+
+@media (max-width: 1080px) {
+  .home-hero-mascot {
+    right: -10%;
+    height: min(60svh, 460px);
+    max-width: 82vw;
+    opacity: 0.38;
+    -webkit-mask-image:
+      linear-gradient(to top, rgba(0, 0, 0, 0.92) 32%, transparent 96%),
+      linear-gradient(to right, transparent 0%, #000 22%, #000 84%, transparent 100%);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(to top, rgba(0, 0, 0, 0.92) 32%, transparent 96%),
+      linear-gradient(to right, transparent 0%, #000 22%, #000 84%, transparent 100%);
+    mask-composite: intersect;
+  }
+  .home-hero--nocturne .hero-content {
+    padding-right: clamp(24px, 5vw, 64px);
+  }
+}
+
+/* Phones: a full-screen hero with bottom-aligned copy leaves a big empty gap
+   under the nav, so size the hero to its content instead. */
+@media (max-width: 640px) {
+  .home-hero {
+    min-height: auto;
+    align-items: flex-start;
+  }
+  /* The hero's bottom padding plus the next section's top padding read as
+     one ~150px gap on phones; trim both so the copy flows into #proof. */
+  .home-hero .hero-content {
+    padding-bottom: 40px;
+  }
+  .home-hero + .home-strip {
+    padding-top: 48px;
+  }
 }
 
 .hero-content {
@@ -2141,17 +2225,6 @@ nav[data-nav-pill] .nav-links a { white-space: nowrap; }
   max-width: 1240px;
   margin: 0 auto;
   padding: 128px clamp(24px, 5vw, 64px) clamp(48px, 8vh, 84px);
-}
-
-.hero-wordmark {
-  font-family: 'Hanken Grotesk', sans-serif;
-  font-weight: 500;
-  font-size: clamp(38px, 4.2vw, 54px);
-  line-height: 1;
-  letter-spacing: -0.03em;
-  color: #FAFBFF;
-  margin: 0 0 14px;
-  text-shadow: 0 4px 24px rgba(12, 58, 69, 0.85);
 }
 
 .hero-title {
@@ -3955,92 +4028,6 @@ nav[data-nav-pill] .nav-links a { white-space: nowrap; }
   text-decoration: underline;
 }
 
-/* API Key Sellers Market (#sellers-market) */
-.sellers-head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 20px;
-  flex-wrap: wrap;
-}
-
-.sellers-head h2 {
-  margin-bottom: 10px;
-}
-
-.sellers-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.sellers-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-  margin-top: 26px;
-}
-
-.sellers-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 20px;
-  border-radius: 16px;
-  background: #0C3A45;
-  border: 1px solid rgba(250, 251, 255, 0.12);
-}
-
-.sellers-step-num {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #FFC629;
-}
-
-.sellers-card h3 {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 600;
-  color: #FAFBFF;
-}
-
-.sellers-card p {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.5;
-  color: rgba(250, 251, 255, 0.78);
-}
-
-.sellers-foot-strip {
-  margin-top: 18px;
-  padding: 14px 18px;
-  border-radius: 14px;
-  border: 1px solid rgba(250, 251, 255, 0.12);
-  background: rgba(12, 58, 69, 0.56);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 20px;
-  flex-wrap: wrap;
-  font-size: 13.5px;
-  color: rgba(250, 251, 255, 0.82);
-}
-
-@media (max-width: 960px) {
-  .sellers-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 580px) {
-  .sellers-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* Workloads & Host Slab */
 .work-host-split {
   display: grid;
@@ -5287,6 +5274,34 @@ body.has-news-banner .legal-hero {
   font-weight: 600;
   color: #FAFBFF;
   white-space: nowrap;
+}
+
+/* Top member tier price: a quiet "*" after the model name in tables (after
+   the price on model page stats), explained by one muted line under the list
+   (src/member-display-prices.mjs). The name wrapper keeps the "*" inline, as a
+   superscript glued to the name's last word, inside flex rows and columns. */
+.pricing-model-name {
+  min-width: 0;
+}
+
+.pricing-member-mark {
+  margin-left: 2px;
+  font-size: 11px;
+  color: rgba(250, 251, 255, 0.42);
+  cursor: help;
+  vertical-align: super;
+  line-height: 0;
+}
+
+.pricing-member-note {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: rgba(250, 251, 255, 0.62);
+}
+
+.pricing-member-note:empty {
+  display: none;
 }
 
 .pricing-discount-sale {
@@ -7910,6 +7925,7 @@ body.has-news-banner .legal-hero {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 5px;
+  max-width: 100%;
 }
 
 .model-card .pub-cap-list,
@@ -7940,6 +7956,14 @@ body.has-news-banner .legal-hero {
   line-height: 1.35;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+  max-width: 100%;
+}
+
+/* A pill wider than its row (e.g. "Reasoning (none/low/medium/high/xhigh)" on a phone) wraps inside itself. */
+.pub-cap-pill--reasoning,
+.pub-cap-pill--custom {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .pub-cap-pill--ctx {

@@ -29,7 +29,11 @@ import {
   renderSnippetPanels,
   snippetModelId,
   escapeHtml,
+  listPrice,
+  memberPriceMarkHtml,
+  paygPrice,
 } from '../src/models-data.mjs';
+import { parseUsdPrice } from '../src/pricing-benchmarks.mjs';
 import { telemetryStripRenderer } from '../src/models-stats.mjs';
 import { HOST_CATALOG, evaluateHostCompatibility } from '../j/host-compatibility.mjs';
 import { loadLiveHostCatalog } from '../api/_host-catalog-loader.mjs';
@@ -39,6 +43,15 @@ import {
   renderHostFitResults,
 } from '../j/host-fit-render.mjs';
 import { DEFAULT_LIVE_MODELS_URL, DEFAULT_ROUTER_STATS_URL, mergeRouterStats } from '../src/network-router.mjs';
+import { applyTopTierDisplayPrices, memberDisplayNoteText, PLANS_CATALOG_API_PATH } from '../src/member-display-prices.mjs';
+import { DEFAULT_MEMBER_TIERS_CATALOG, normalizeMemberTiersCatalog } from '../src/plans-data.mjs';
+import {
+  renderCalcModelOptionsHtml,
+  renderMemberRateRowsHtml,
+  withLivePayg,
+  renderTierCardModelsSectionHtml,
+} from '../src/plans-page.mjs';
+import { loadRateCard } from '../src/rate-card-source.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SNAPSHOT_PATH = join(root, 'src', 'data', 'live-snapshot.json');
@@ -46,7 +59,10 @@ const API = 'https://api.malibu.tech';
 const FEEDS = {
   routability: `${API}/v1/stats/routability`,
   overview: `${API}/v1/stats/overview`,
-  rateCard: `${API}/v1/rate-card`,
+  rateCard: `${API}/v1/rate-card`, // read through loadRateCard (merged view first)
+  // member_tiers drives the member prices on visible price lists
+  // (src/member-display-prices.mjs); the plain card stays in data.rateCard.
+  plansCatalog: `${API}${PLANS_CATALOG_API_PATH}`,
 };
 const ROUTER_STATS_URL = process.env.VITE_MALIBU_ROUTER_STATS_URL || DEFAULT_ROUTER_STATS_URL;
 const LIVE_MODELS_URL = process.env.VITE_MALIBU_LIVE_MODELS_URL || DEFAULT_LIVE_MODELS_URL;
@@ -79,7 +95,9 @@ export async function loadLiveData({ timeoutMs = 15000, offline = process.env.MA
   for (const [key, url] of Object.entries(FEEDS)) {
     if (!offline) {
       try {
-        data[key] = await fetchJson(url, timeoutMs);
+        data[key] = key === 'rateCard'
+          ? await loadRateCard((u) => fetchJson(u, timeoutMs), API)
+          : await fetchJson(url, timeoutMs);
         sources[key] = 'live';
         continue;
       } catch (err) {
@@ -136,6 +154,36 @@ export async function loadLiveData({ timeoutMs = 15000, offline = process.env.MA
 function replaceRegion(html, name, content) {
   const re = new RegExp(`(<!--live:${name}-->)[\\s\\S]*?(<!--/live:${name}-->)`, 'g');
   return html.replace(re, (_, open, close) => `${open}${content}${close}`);
+}
+
+// <!--live:model-rate:MODEL_ID-->fallback<!--/live:model-rate:MODEL_ID--> is one
+// model's "in / out" price, with the "*" on a member price. The fallback stays
+// when the model has no rate.
+function replaceModelRates(html, rateCard) {
+  return html.replace(/(<!--live:model-rate:([\w./-]+)-->)([\s\S]*?)(<!--\/live:model-rate:\2-->)/g, (_, open, id, fallback, close) => {
+    const price = listPrice(rateCard, id);
+    const content = price
+      ? `${escapeHtml(price.prompt)} / ${escapeHtml(price.completion)}${memberPriceMarkHtml(price)}`
+      : fallback;
+    return `${open}${content}${close}`;
+  });
+}
+
+// <!--live:model-savings:MODEL_ID:IN/OUT-->fallback<!--/live:model-savings--> is
+// how far the shown price is below another price (USD per 1M in / out), such as
+// "57%", with the "*" when it is a member price: the smaller of the two savings,
+// rounded down, so the claim holds for both. Use it on pages with the member
+// note. The fallback stays when the model has no rate or a rate of zero.
+function replaceModelSavings(html, rateCard) {
+  return html.replace(/(<!--live:model-savings:([\w./-]+):([\d.]+)\/([\d.]+)-->)([\s\S]*?)(<!--\/live:model-savings-->)/g, (_, open, id, input, output, fallback, close) => {
+    const price = listPrice(rateCard, id);
+    const [priceIn, priceOut] = [parseUsdPrice(price?.prompt), parseUsdPrice(price?.completion)];
+    const saved = Math.min(1 - priceIn / Number(input), 1 - priceOut / Number(output));
+    const content = priceIn > 0 && priceOut > 0 && Number.isFinite(saved)
+      ? `${Math.max(0, Math.floor(saved * 100 + 1e-9))}%${memberPriceMarkHtml(price)}`
+      : fallback;
+    return `${open}${content}${close}`;
+  });
 }
 
 // Same compact format as nfmt() in src/network.js.
@@ -196,8 +244,9 @@ export function renderModelsItemListJsonLd(catalog = []) {
     const availability = item.status === 'off'
       ? 'https://schema.org/OutOfStock'
       : 'https://schema.org/InStock';
-    const inUsd = item.price?.prompt ? Number(String(item.price.prompt).replace(/^\$/, '')) : NaN;
-    const outUsd = item.price?.completion ? Number(String(item.price.completion).replace(/^\$/, '')) : NaN;
+    const listed = paygPrice(item.price);
+    const inUsd = listed?.prompt ? Number(String(listed.prompt).replace(/^\$/, '')) : NaN;
+    const outUsd = listed?.completion ? Number(String(listed.completion).replace(/^\$/, '')) : NaN;
     const unitQty = { '@type': 'QuantitativeValue', value: 1000000, unitText: 'tokens' };
     const priceSpec = [];
     if (Number.isFinite(inUsd)) {
@@ -260,12 +309,33 @@ export function renderModelsItemListJsonLd(catalog = []) {
 
 export function transformLiveHtml(html, data) {
   if (!html.includes('<!--live:') && !html.includes('data-metric=')) return html;
-  const { routability, rateCard, overview, routerStats = null, liveModels = null, sources = {} } = data;
+  const { routability, rateCard: plainRateCard, overview, routerStats = null, liveModels = null, sources = {} } = data;
+  // Visible price lists show member models at the top member tier price;
+  // JSON-LD below keeps pay-as-you-go through price.payg.
+  const rateCard = applyTopTierDisplayPrices(plainRateCard, data.plansCatalog);
   let out = html;
   out = replaceRegion(out, 'home-models', renderHomeModelRows(routability, rateCard, routerStats, liveModels));
   out = replaceRegion(out, 'pricing-rows', renderPricingTable(routability, rateCard, routerStats, liveModels, telemetryStripRenderer(null)));
   out = replaceRegion(out, 'model-cards', renderModelCards(routability, rateCard, routerStats, liveModels, telemetryStripRenderer(null)));
   out = replaceRegion(out, 'models-asof', escapeHtml(asOfText(routability, sources.routability)));
+  if (
+    out.includes('<!--live:member-rate-rows-->')
+    || out.includes('<!--live:member-tier-models-->')
+    || out.includes('<!--live:member-calc-options-->')
+  ) {
+    const livePlans = normalizeMemberTiersCatalog(data.plansCatalog)
+      || normalizeMemberTiersCatalog(DEFAULT_MEMBER_TIERS_CATALOG);
+    if (livePlans?.models?.length && livePlans?.tiers?.length) {
+      const pricedModels = withLivePayg(livePlans.models, plainRateCard);
+      out = replaceRegion(out, 'member-rate-rows', renderMemberRateRowsHtml(pricedModels, livePlans.tiers, routerStats));
+      out = replaceRegion(out, 'member-tier-models', renderTierCardModelsSectionHtml(livePlans.models, routerStats));
+      out = replaceRegion(out, 'member-calc-options', renderCalcModelOptionsHtml(pricedModels, routerStats));
+    }
+  }
+  out = replaceModelRates(out, rateCard);
+  out = replaceModelSavings(out, rateCard);
+  // The note explains the "*": only on a page whose price list has one.
+  out = replaceRegion(out, 'member-price-note', out.includes('class="pricing-member-mark"') ? escapeHtml(memberDisplayNoteText(rateCard)) : '');
   if (out.includes('<!--live:models-') || out.includes('<!--live:agent-cost-bar-->') || out.includes('<!--live:popular-models-->')) {
     const catalog = buildPricingCatalog({ routability, rateCard, routerStats, liveModels });
     const activeCount = catalog.filter((m) => m.status !== 'off').length;
@@ -282,7 +352,8 @@ export function transformLiveHtml(html, data) {
   if (out.includes('<!--live:host-fit')) {
     const fit = evaluateHostCompatibility(HOST_DEFAULT_PROFILE, {
       catalog: data.hostCatalog || HOST_CATALOG,
-      rateCard,
+      // Provider earnings: the plain pay-as-you-go card.
+      rateCard: plainRateCard,
       routability,
     });
     out = replaceRegion(out, 'host-fit', renderHostFitResults(fit));
@@ -310,6 +381,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href && process.arg
     routability: data.routability,
     overview: data.overview,
     rateCard: data.rateCard,
+    ...(data.plansCatalog ? { plansCatalog: data.plansCatalog } : {}),
     ...(data.routerStats ? { routerStats: data.routerStats } : {}),
   };
   writeFileSync(SNAPSHOT_PATH, JSON.stringify(snapshot, null, 2) + '\n');

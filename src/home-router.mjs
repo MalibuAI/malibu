@@ -3,7 +3,7 @@
 // 2. OpenAI-compatible Router Playground + Tool Compatibility drawer (#developers)
 // 3. 3-stage Routing Topology inspector (#architecture)
 
-import { canonicalCatalogId, escapeHtml, renderSnippetPanels } from './models-data.mjs';
+import { canonicalCatalogId, escapeHtml, paygPrice, renderSnippetPanels } from './models-data.mjs';
 import { resolvePriceComparison } from './pricing-benchmarks.mjs';
 import LIVE_PROOF_CAPTURES from './data/live-proof-captures.json';
 
@@ -466,10 +466,12 @@ function initPlayground() {
           : 'Community open-weight host');
     }
     if (rateLabelEl) {
-      if (item?.price) {
-        const cmp = resolvePriceComparison(item.id, item.price, canonicalCatalogId);
-        const discText = cmp.discountPct > 0 ? ` · ${cmp.discountPct}% off ${cmp.benchmarkLabel}` : '';
-        rateLabelEl.textContent = `${item.price.prompt} in · ${item.price.completion} out / 1M${discText}`;
+      // The label has no member note nearby, so it shows pay-as-you-go.
+      const price = paygPrice(item?.price);
+      if (price) {
+        const cmp = resolvePriceComparison(item.id, price, canonicalCatalogId);
+        const discText = cmp.discountPct > 0 ? ` · ${cmp.discountPct}% off ${cmp.benchmarkBasis}` : '';
+        rateLabelEl.textContent = `${price.prompt} in · ${price.completion} out / 1M${discText}`;
       } else {
         rateLabelEl.textContent = 'Discounted USD per 1M · 1M/day free tier';
       }
@@ -589,8 +591,7 @@ function initPlayground() {
 // ---------------------------------------------------------------------------
 
 const TOPO_COPY = {
-  all: 'Multi-pool dispatch active: API calls route across competitive API key sellers, uncensored open-weight clusters, and hardware-attested NVIDIA TEE + Intel TDX enclaves.',
-  market: 'API Key Market route: Requests match verified seller API keys in Console Earn with automatic failover on rate limits.',
+  all: 'Multi-pool dispatch active: API calls route across routed frontier providers, uncensored open-weight clusters, and hardware-attested NVIDIA TEE + Intel TDX enclaves.',
   tee: 'TEE-attested route: Requests enter NVIDIA Confidential Computing GPU memory paired with Intel TDX CPU enclaves, isolating prompt execution from host operators.',
   uncensored: 'Uncensored & Discounted route: Requests target abliterated open weights or routed frontier models with live reference-price comparisons and Ed25519 receipts.',
 };
