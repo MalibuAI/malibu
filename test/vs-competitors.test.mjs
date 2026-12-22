@@ -172,11 +172,13 @@ test('quoted Malibu rates and plan tiers on new /vs/ pages match derived catalog
   assert.ok(hasRatePair(openscaleHtml, byId.get('qwen-4-35b-uncensored')), 'openscale missing qwen-4-35b-uncensored rate');
 
   const baudwellHtml = readFileSync(join(ROOT, 'vs', 'baudwell', 'index.html'), 'utf8');
-  assert.ok(baudwellHtml.includes('$29'), 'baudwell missing $29 Unlimited price');
+  assert.ok(baudwellHtml.includes(`$${UNLIMITED_PLAN.priceUsd}`), 'baudwell missing derived Unlimited price');
+  assert.ok(baudwellHtml.includes(`${UNLIMITED_PLAN.maxConcurrentSlots} concurrent`), 'baudwell missing derived concurrent streams');
+  assert.ok(baudwellHtml.includes(`up to ${UNLIMITED_PLAN.maxSeats} seats`), 'baudwell missing derived max seats');
+  assert.ok(baudwellHtml.includes(UNLIMITED_PLAN.model), 'baudwell missing derived Unlimited model ID');
+  assert.ok(hasRatePair(baudwellHtml, dsTee), 'baudwell missing dsTee rate');
+  assert.ok(baudwellHtml.includes('/models/kimi-k3.1-pro/'), 'baudwell missing kimi-k3.1-pro model link');
   assert.ok(baudwellHtml.includes('$25'), 'baudwell missing $25 Baudwell price');
-  assert.ok(baudwellHtml.includes('2 concurrent'), 'baudwell missing 2 concurrent streams');
-  assert.ok(baudwellHtml.includes('deepseek-v4.1-flash-1214'), 'baudwell missing 1214 model ID');
-  assert.ok(baudwellHtml.includes('197.1'), 'baudwell missing Malibu speed metric');
   assert.ok(baudwellHtml.includes('93.4'), 'baudwell missing Baudwell speed metric');
 });
 
