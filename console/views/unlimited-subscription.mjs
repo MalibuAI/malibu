@@ -245,6 +245,13 @@ export function parseUnlimitedSubscription(planData, nowMs = Date.now()) {
   const mode = String(raw.subscription_mode || '').trim().toLowerCase();
   const interval = mode === 'annual' ? 'year' : 'month';
   const lane = String(raw.lane || '').trim().toLowerCase();
+  // subscription_mode stays 'trial' until the first monthly invoice is paid, so
+  // only the status says whether the trial is still running.
+  const trialActive = Boolean(raw.trial_active) || status === 'trialing';
+  const pastDue = status === 'past_due' || status === 'unpaid';
+  // The period is over and the renewal is not paid: failed (pastDue) or still
+  // processing (Stripe already reports the subscription as active).
+  const unpaid = !trialActive && ((pastDue && !raw.active) || (status === 'active' && raw.active === false));
   const trialEligibleKnown = typeof raw.trial_eligible === 'boolean';
   const renewalIso = String(raw.renewal_date_utc || raw.paid_through_utc || raw.period_end_utc || '').trim();
   const resetIso = String(raw.daily_reset_utc || '').trim();
@@ -253,8 +260,10 @@ export function parseUnlimitedSubscription(planData, nowMs = Date.now()) {
     hasSubscription,
     status,
     active: Boolean(raw.active),
-    pastDue: status === 'past_due' || status === 'unpaid',
-    trialActive: Boolean(raw.trial_active) || status === 'trialing' || mode === 'trial',
+    pastDue,
+    unpaid,
+    trialActive,
+    trialEnded: mode === 'trial' && !trialActive,
     trialEndsIso: String(raw.trial_ends_utc || '').trim(),
     trialEligible: trialEligibleKnown ? raw.trial_eligible : null,
     cancelAtPeriodEnd: Boolean(raw.cancel_at_period_end),
@@ -525,11 +534,16 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
   let badgeClass = 'pro';
   if (sub.pastDue) { badgeText = 'Payment failed'; badgeClass = ''; }
   else if (sub.cancelAtPeriodEnd) { badgeText = 'Cancels at period end'; badgeClass = ''; }
+  else if (sub.unpaid) { badgeText = 'Payment pending'; badgeClass = ''; }
   else if (sub.trialActive) { badgeText = 'Trial'; }
 
   const renewDate = formatUtc(sub.renewalIso);
   const rows = [];
-  if (sub.trialActive && !sub.cancelAtPeriodEnd) {
+  if (sub.unpaid) {
+    // The stored renewal date is the end of the unpaid month: never show it.
+    rows.push(sub.trialEnded ? ['Trial', 'Ended'] : ['Plan', 'Paused until paid']);
+    rows.push(sub.cancelAtPeriodEnd ? ['Renewal', 'Off'] : ['Payment due', `${money(sub.priceUsd)}/${unit}`]);
+  } else if (sub.trialActive && !sub.cancelAtPeriodEnd) {
     rows.push(['Trial ends', formatUtc(sub.trialEndsIso || sub.renewalIso) || '—']);
     rows.push(['Then', `${money(sub.priceUsd)}/${unit}, charged automatically`]);
   } else if (sub.cancelAtPeriodEnd) {
@@ -541,9 +555,11 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
   }
   rows.push(['Seats', `${sub.seats} · ${sub.streams} concurrent streams`]);
 
-  const seatLocked = state.busy || sub.cancelAtPeriodEnd || sub.trialActive || sub.pastDue;
+  const seatLocked = state.busy || sub.cancelAtPeriodEnd || sub.trialActive || sub.pastDue || sub.unpaid;
   const seatHint = sub.trialActive
     ? 'Seats can change once the trial converts.'
+    : sub.unpaid
+    ? 'Seats can change once the payment goes through.'
     : sub.cancelAtPeriodEnd
       ? 'Seats are fixed while the plan is set to end.'
       : seatsChanged
@@ -554,12 +570,23 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
           ? `${sub.entitledSeats} seat${sub.entitledSeats === 1 ? '' : 's'} until the next renewal, then ${sub.seats}.`
           : `${money(seatUnit)}/${unit} per seat, ${PRICING.concurrentStreamsPerSeat} streams each.`;
 
+  const over = sub.trialEnded ? 'Your trial has ended' : 'Your paid period has ended';
+  const bill = `${money(sub.priceUsd)} payment`;
+  let notice = '';
+  if (sub.unpaid && sub.pastDue) {
+    notice = `${over} and the ${bill} failed, so the plan is paused. Update your card in the billing portal. The plan restarts once the payment goes through.`;
+  } else if (sub.unpaid) {
+    notice = `${over} and the ${bill} has not cleared yet, so the plan is paused. It restarts once the payment clears. Some banks take about a day.`;
+  } else if (sub.pastDue) {
+    notice = 'Your last payment failed. Update the card in the billing portal to keep the plan.';
+  }
+
   return `<div class="pass-unlimited-card is-active unl-sub ${state.highlightCancel ? 'is-requested' : ''}" data-unl-sub>
       <div class="pass-unlimited-top">
         <div>
           <div class="pass-unlimited-kicker">Your subscription · ${esc(unlimitedStandardModel().name)}</div>
           <div class="pass-unlimited-title-row"><strong>${esc(UNLIMITED_FUNNEL_CONFIG.brand.planName)}</strong><span class="badge ${badgeClass}">${esc(badgeText)}</span></div>
-          ${sub.pastDue ? '<p class="pass-unlimited-sub unl-warn">Your last payment failed. Update the card in the billing portal to keep the plan.</p>' : ''}
+          ${notice ? `<p class="pass-unlimited-sub unl-warn">${esc(notice)}</p>` : ''}
         </div>
         <div class="pass-unlimited-action">
           <div class="pass-unlimited-price">${money(sub.priceUsd)}<span> / ${sub.interval === 'year' ? 'year' : 'month'}</span></div>
@@ -568,7 +595,7 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
       <dl class="unl-sub-rows">
         ${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}
       </dl>
-      ${laneMeterHtml(sub)}
+      ${sub.unpaid ? '' : laneMeterHtml(sub)}
       <div class="unl-sub-seats">
         ${seatStepperHtml({ seats: pending, max: seatMax, disabled: seatLocked })}
         ${seatsChanged && !seatLocked ? `<button type="button" class="btn sm" data-unl-seats-save>Change to ${pending} seat${pending === 1 ? '' : 's'}</button>` : ''}
@@ -579,7 +606,7 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
         <button type="button" class="btn ghost sm" data-unl-portal ${state.busy ? 'disabled' : ''}>Billing portal ↗</button>
         ${sub.cancelAtPeriodEnd ? '' : `<button type="button" class="btn ghost sm unl-cancel-btn" data-unl-cancel ${state.busy ? 'disabled' : ''}>Cancel plan</button>`}
       </div>
-      ${state.highlightCancel && !sub.cancelAtPeriodEnd ? `<p class="hint">One click cancels renewal. The plan keeps working until ${esc(renewDate || 'the end of the paid period')}.</p>` : ''}
+      ${state.highlightCancel && !sub.cancelAtPeriodEnd ? `<p class="hint">One click cancels renewal.${sub.unpaid ? '' : ` The plan keeps working until ${esc(renewDate || 'the end of the paid period')}.`}</p>` : ''}
     </div>`;
 }
 
