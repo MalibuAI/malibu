@@ -171,6 +171,11 @@
     .modal-backdrop.open { display: flex; }
     .model-pick .price { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: rgba(255,198,41,0.75); margin-left: 6px; white-space: nowrap; flex-shrink: 0; }
     .model-pick .price-note { display: block; margin-top: 1px; font-family: 'Hanken Grotesk', sans-serif; font-size: 10px; color: rgba(250, 251, 255, 0.62); }
+    /* On phones the note wraps under the price, so it takes no width from the model select. */
+    @media (max-width: 820px) {
+      .model-pick:not(.effort-pick) { height: auto; min-height: 36px; padding-block: 5px; }
+      .model-pick .price-note { width: 0; min-width: 100%; white-space: normal; line-height: 1.25; }
+    }
     .receipt-link { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; color: #FFC629; }
     .receipt-link:hover { color: #FAFBFF; }
     .receipt-pre { background: #0C3A45; border: 1px solid rgba(250, 251, 255,0.10); border-radius: 8px; padding: 12px; font-family: 'JetBrains Mono', monospace; font-size: 11px; word-break: break-all; max-height: 200px; overflow: auto; color: rgba(250, 251, 255,0.88); }

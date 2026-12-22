@@ -49,3 +49,8 @@ test('a failed catalog or rate card leaves the Console table on pay-as-you-go wi
   assert.equal(memberDisplayNoteText(null), '');
   assert.equal(memberDisplayNoteText(undefined), '');
 });
+
+test('on phones the picker note wraps under the price and takes no width from the model select', () => {
+  const html = readFileSync(new URL('../console/index.html', import.meta.url), 'utf8');
+  assert.match(html, /@media \(max-width: 820px\) \{\s*\.model-pick:not\(\.effort-pick\) \{ height: auto;[^}]*\}\s*\.model-pick \.price-note \{ width: 0; min-width: 100%; white-space: normal;/);
+});
