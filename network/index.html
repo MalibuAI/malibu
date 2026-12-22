@@ -466,12 +466,11 @@
             <div class="net-chart-eyebrow">Genesis Nodes · 2× Season 1 Weight</div>
             <h2>Join the network in 60 seconds</h2>
             <p class="net-genesis-sub">
-              Apple Silicon 8 GB+ (32 GB+ recommended) or NVIDIA 16 GB+ VRAM. Earn 90% of billed credits and lock a permanent 2× slot.
+              Apple Silicon Mac with 8 GB+ memory (32 GB+ recommended). Earn 90% of billed credits and lock a permanent 2× slot.
             </p>
           </div>
           <div class="net-join-tabs" role="tablist" aria-label="Choose setup method">
             <button type="button" class="net-join-tab" role="tab" data-genesis-setup-tab="apple" aria-selected="true">Mac (2 lines)</button>
-            <button type="button" class="net-join-tab" role="tab" data-genesis-setup-tab="nvidia" aria-selected="false">NVIDIA (Linux)</button>
             <button type="button" class="net-join-tab" role="tab" data-genesis-setup-tab="agent" aria-selected="false">Give to your agent</button>
           </div>
         </div>
@@ -494,38 +493,20 @@ malibu serve</code></pre>
           </div>
         </div>
 
-        <div class="net-join-panel net-join-panel--launchpad" data-genesis-setup-panel="nvidia" hidden>
-          <div class="net-join-code-card">
-            <div class="net-join-code-head">
-              <span>Terminal · Linux / WSL2 NVIDIA (16 GB+ VRAM)</span>
-              <button type="button" class="net-copy-btn" data-genesis-copy data-copy-target="#genesis-nvidia-cmd">Copy command</button>
-            </div>
-            <pre id="genesis-nvidia-cmd" class="net-join-pre"><code>llama-server -m /models/qwen3-14b-q4_k_m.gguf --host 127.0.0.1 --port 8080
-malibu-connector -coordinator https://coordinator.malibu.tech -token-file ~/.malibu/provider.token -engine http://127.0.0.1:8080</code></pre>
-          </div>
-          <div class="net-launchpad-foot">
-            <div class="net-join-actions">
-              <a href="/console/" class="net-btn-primary">Mint node token &amp; bind wallet →</a>
-              <a href="https://malibu.tech/docs" class="net-btn-secondary">Node docs →</a>
-            </div>
-            <span class="net-launchpad-hint">Works with llama-server, TensorFold, and vLLM on loopback.</span>
-          </div>
-        </div>
-
         <div class="net-join-panel net-join-panel--launchpad" data-genesis-setup-panel="agent" hidden>
           <div class="net-join-code-card net-join-code-card--agent">
             <div class="net-join-code-head">
               <span>Prompt · Claude Code, Codex, Cursor, or Antigravity</span>
               <button type="button" class="net-copy-btn net-copy-btn--coral" data-genesis-copy data-copy-target="#genesis-agent-prompt">Copy prompt</button>
             </div>
-            <pre id="genesis-agent-prompt" class="net-join-pre net-join-pre--wrap"><code>Set up this machine as a Malibu Season 1 Genesis Node. Detect whether this host is Apple Silicon (8 GB+) or Linux NVIDIA (16 GB+ VRAM), install Malibu via https://get.malibu.tech/install.sh (or malibu-connector for NVIDIA), and guide me through binding my Base USDC payout wallet at https://malibu.tech/console.</code></pre>
+            <pre id="genesis-agent-prompt" class="net-join-pre net-join-pre--wrap"><code>Set up this Mac as a Malibu Season 1 Genesis Node. Check that it is Apple Silicon with 8 GB+ memory and stop if it is not. Install Malibu via https://get.malibu.tech/install.sh, and guide me through binding my Base USDC payout wallet at https://malibu.tech/console.</code></pre>
           </div>
           <div class="net-launchpad-foot">
             <div class="net-join-actions">
               <button type="button" class="net-btn-primary" data-genesis-copy data-copy-target="#genesis-agent-prompt">Copy prompt for your agent</button>
               <a href="/console/" class="net-btn-secondary">Open Console →</a>
             </div>
-            <span class="net-launchpad-hint">Paste into any coding agent. Works on macOS and Linux.</span>
+            <span class="net-launchpad-hint">Paste into any coding agent on your Mac.</span>
           </div>
         </div>
       </div>

@@ -300,12 +300,12 @@ test('network/index.html renders Genesis leaderboard & onboarding without forbid
   assert.match(html, /data-genesis-my-node/);
   assert.match(html, /genesis-s1-v4/);
   assert.match(html, /25–150 pts/);
-  assert.match(html, /Apple Silicon 8 GB\+ \(32 GB\+ recommended\) or NVIDIA 16 GB\+ VRAM/);
+  assert.match(html, /Apple Silicon Mac with 8 GB\+ memory \(32 GB\+ recommended\)/);
   assert.match(html, /data-genesis-setup-tab="apple"/);
-  assert.match(html, /data-genesis-setup-tab="nvidia"/);
+  // No Linux/NVIDIA program is published, so the page must not offer that setup.
+  assert.doesNotMatch(html, /data-genesis-setup-(tab|panel)="nvidia"/);
   assert.match(html, /data-genesis-setup-tab="agent"/);
-  assert.match(html, /malibu-connector/);
-  assert.match(html, /https:\/\/coordinator\.malibu\.tech/);
+  assert.doesNotMatch(html, /malibu-connector/);
   const allowedCliCmd = 'go run ./cmd/macprovider-verify tee --url https://api.malibu.tech --json';
   assert.equal(html.split(allowedCliCmd).length - 1, 1, 'Expected single Verify CLI command in network/index.html');
   const htmlSanitized = html.replace(allowedCliCmd, '');
