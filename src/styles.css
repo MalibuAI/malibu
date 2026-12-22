@@ -1995,7 +1995,7 @@ nav[data-nav-pill] .nav-cta:active { transform: scale(0.97); }
   margin: 14px 0 0;
   font-size: 12px;
   line-height: 1.5;
-  color: rgba(250, 251, 255, 0.50);
+  color: rgba(250, 251, 255, 0.62);
 }
 .pricing-footnote a {
   color: rgba(250, 251, 255, 0.72);
@@ -5297,7 +5297,7 @@ body.has-news-banner .legal-hero {
   margin: 10px 0 0;
   font-size: 12px;
   line-height: 1.5;
-  color: rgba(250, 251, 255, 0.46);
+  color: rgba(250, 251, 255, 0.62);
 }
 
 .pricing-member-note:empty {
