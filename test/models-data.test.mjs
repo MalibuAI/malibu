@@ -709,4 +709,33 @@ test('buildDemandRankMap canonicalizes aliases, compareModelsByDemand avoids tok
   assert.match(tableHtml, /data-default-order="1"/);
   const cardsHtml = renderModelCards({ models: [] }, RATE_CARD, routerStats);
   assert.match(cardsHtml, /data-default-order="0"/);
+
+  // TEE isolation: -tee and non-TEE SKUs must never share or overwrite each other's demandRank.
+  const teeIsolationStats = {
+    models: [
+      { id: 'deepseek-v4.1-flash-1214-uncensored-tee', name: 'DeepSeek V4.1 Flash 1214 Uncensored TEE', modality: 'text', uncensored: true, tee: true, demand_rank: 5, tokens_24h: 10 },
+      { id: 'deepseek-v4.1-flash-1214-uncensored', name: 'DeepSeek V4.1 Flash 1214 Uncensored', modality: 'text', uncensored: true, tee: false, demand_rank: 1, tokens_24h: 20 },
+    ],
+  };
+  const teeMap = buildDemandRankMap(teeIsolationStats);
+  assert.equal(teeMap.get('deepseek-v4.1-flash-1214-uncensored'), 1);
+  assert.equal(teeMap.get('deepseek-v4.1-flash-1214-uncensored-tee'), 5);
+  const teeCatalog = buildUnifiedCatalog({ routability: { models: [] }, routerStats: teeIsolationStats, rateCard: RATE_CARD, includeOffline: false });
+  assert.equal(teeCatalog.find((m) => m.id === 'deepseek-v4.1-flash-1214-uncensored')?.demandRank, 1);
+  assert.equal(teeCatalog.find((m) => m.id === 'deepseek-v4.1-flash-1214-uncensored-tee')?.demandRank, 5);
+
+  // Apple Silicon Step 1 gets the minimum demandRank across all matching router aliases regardless of array order.
+  const appleRoutability = {
+    models: [
+      { model_id: 'Solstice-AI/GLM-5.3-Flash-UNCENSORED-mlx-oQ4e-DFlash2', state: 'operational', routable_provider_count: 1, serving_capable_provider_count: 1 },
+    ],
+  };
+  const appleAliasStats = {
+    models: [
+      { id: 'glm-5-3-flash-uncensored', name: 'GLM 5 3 Flash Uncensored', modality: 'text', uncensored: true, tee: false, demand_rank: 5, tokens_24h: 10 },
+      { id: 'zai-org/glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', modality: 'text', uncensored: true, tee: false, demand_rank: 2, tokens_24h: 20 },
+    ],
+  };
+  const appleCatalog = buildUnifiedCatalog({ routability: appleRoutability, routerStats: appleAliasStats, rateCard: RATE_CARD, includeOffline: false });
+  assert.equal(appleCatalog.find((m) => m.id === 'glm-5.3-flash-uncensored')?.demandRank, 2);
 });

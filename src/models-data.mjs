@@ -956,11 +956,12 @@ export function buildDemandRankMap(routerStats) {
     if (rank == null) continue;
     const rawKey = String(rm.id || '').trim().toLowerCase();
     if (!rawKey) continue;
+    const rawIsTee = Boolean(rm.tee) || isTeeModelId(rm.id);
     const alias = ROUTER_CANONICAL_ALIASES[rawKey];
     const canonicalSlug = alias ? alias.canonicalSlug : (canonicalCatalogId(rm.id) || rm.id);
     const canonKey = String(canonicalSlug || '').trim().toLowerCase();
     map.set(rawKey, minPositiveRank(map.get(rawKey), rank));
-    if (canonKey) {
+    if (canonKey && isTeeModelId(canonKey) === rawIsTee) {
       map.set(canonKey, minPositiveRank(map.get(canonKey), rank));
     }
   }
@@ -1015,13 +1016,17 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, liveMo
   const seenSlugs = new Set();
   const mergedRouterIds = new Set();
   const routerModels = normalizeRouterModels(routerStats?.models);
+  const demandRankByKey = buildDemandRankMap(routerStats);
   const routerById = new Map();
   for (const rm of routerModels) {
     const rawKey = rm.id.toLowerCase();
+    const rawIsTee = Boolean(rm.tee) || isTeeModelId(rm.id);
     if (!routerById.has(rawKey)) routerById.set(rawKey, rm);
     const alias = ROUTER_CANONICAL_ALIASES[rawKey];
     const canonKey = (alias ? alias.canonicalSlug : (canonicalCatalogId(rm.id) || rm.id)).toLowerCase();
-    if (!routerById.has(canonKey)) routerById.set(canonKey, rm);
+    if (isTeeModelId(canonKey) === rawIsTee && !routerById.has(canonKey)) {
+      routerById.set(canonKey, rm);
+    }
   }
   const hasLiveModelsFeed = liveModels != null && (Array.isArray(liveModels) || Array.isArray(liveModels?.data));
   const liveList = Array.isArray(liveModels?.data) ? liveModels.data : (Array.isArray(liveModels) ? liveModels : []);
@@ -1096,8 +1101,17 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, liveMo
     const key = slug.toLowerCase();
     seenSlugs.add(key);
     const kind = entry?.kind || (/uncensored|abliterated/i.test(slug) ? 'uncensored' : 'stock');
-    const rMatch = routerById.get(key) || routerById.get((canonicalCatalogId(slug) || slug).toLowerCase());
+    const slugIsTee = isTeeModelId(slug);
+    const canonKey = (canonicalCatalogId(slug) || slug).toLowerCase();
+    const candidateMatch = routerById.get(key) || (isTeeModelId(canonKey) === slugIsTee ? routerById.get(canonKey) : null);
+    const rMatch = candidateMatch && (Boolean(candidateMatch.tee) || isTeeModelId(candidateMatch.id)) === slugIsTee
+      ? candidateMatch
+      : null;
     if (rMatch) mergedRouterIds.add(rMatch.id.toLowerCase());
+    const appleDemandRank = minPositiveRank(
+      demandRankByKey.get(key),
+      isTeeModelId(canonKey) === slugIsTee ? demandRankByKey.get(canonKey) : null,
+    );
     items.push({
       id: slug,
       serveId: row.modelId,
@@ -1113,7 +1127,7 @@ export function buildUnifiedCatalog({ routability, routerStats, rateCard, liveMo
       slotsFree: row.slotsFree,
       slotsTotal: row.slotsTotal,
       maxContextTokens: row.maxContextTokens,
-      demandRank: minPositiveRank(rMatch?.demand_rank, null),
+      demandRank: appleDemandRank,
       tokens24h: rMatch?.tokens_24h || 0,
       requests24h: rMatch?.requests_24h || 0,
       minRamGb: entry?.minRamGb ?? null,

@@ -311,6 +311,7 @@ function hydrateRateTable(live, routerStats = null) {
 function reorderCalculatorSelect(models, routerStats = null) {
   const select = document.getElementById('calc-model-select');
   if (!select || !Array.isArray(models) || !models.length) return;
+  if (document.activeElement === select) return;
   const sorted = sortMemberModelsByDemand(models, routerStats);
   if (!sorted.length) return;
   const optionsByValue = new Map([...select.options].map((opt) => [opt.value, opt]));
