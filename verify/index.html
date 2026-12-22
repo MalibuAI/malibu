@@ -241,7 +241,7 @@
         <ul>
           <li>TDX encrypts the VM&rsquo;s memory; the host cannot read it.</li>
           <li>The HPKE private key is generated in RAM and never written to disk. <code>report_data</code> binds its public key.</li>
-          <li>EHBP requests are decrypted only inside the VM, by tee-router.</li>
+          <li>EHBP requests to TEE models are decrypted only inside the VM, by tee-router. For models served by community Macs, the Mac decrypts them.</li>
           <li>tee-router runs under a default-deny Linux seccomp-bpf profile, read-only root and no capabilities. Its hash is the confinement hash.</li>
           <li>tee-router is a reproducible Go build that passed the CI binary ZDR gate; the gate&rsquo;s proof digest is <code>binary_zdr_proof_sha256</code>.</li>
         </ul>
