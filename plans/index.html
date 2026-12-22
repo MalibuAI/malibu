@@ -582,7 +582,7 @@
       <div class="plans-section-head">
         <div class="plans-section-label">Unlimited Plan</div>
         <h2 id="unlimited-heading" class="plans-h2">One flat price. No token cap.</h2>
-        <p class="plans-lead">$29 a month per seat by card (renews automatically, cancel in 1 click; $290 a year), or 30 days from a Base USDC or Tron USDT balance, for DeepSeek V4.1 Flash 1214 with no monthly token cap. On very heavy days requests keep running in a slower lane instead of stopping or billing overages.</p>
+        <p class="plans-lead">$29 a month per seat by card (renews automatically, cancel in 1 click; $290 a year), stackable up to 2 seats ($58/mo) on one account, or 30 days from a Base USDC or Tron USDT balance, for DeepSeek V4.1 Flash 1214 with no monthly token cap. Each seat includes 8M weighted full-speed units per rolling 24 hours, then moves to a server-side queued slow lane instead of locking you out or billing overages.</p>
       </div>
 
       <div class="plans-unlimited-card">
@@ -607,16 +607,16 @@
             <dd><strong>DeepSeek V4.1 Flash 1214</strong> (<code>deepseek-v4.1-flash-1214</code>) at full speed.</dd>
           </div>
           <div>
-            <dt>Token cap</dt>
-            <dd>No monthly token cap and no 5-hour or weekly resets.</dd>
+            <dt>24h full-speed allowance</dt>
+            <dd>8M weighted full-speed units per rolling 24 hours per seat (1x output and reasoning, 0.25x uncached input, 0.005x cached input). No monthly token cap and no 5-hour or weekly resets.</dd>
           </div>
           <div>
-            <dt>Very heavy days</dt>
-            <dd>A slower lane instead of a lockout. Your agent keeps running, a paced request may wait or get HTTP 429 with <code>Retry-After</code>, and there are no overage charges.</dd>
+            <dt>Slow lane</dt>
+            <dd>Server-side slow-lane queueing at 400k to 200k units/hr per seat instead of a lockout or overage bill. When heavy sustained MAX-reasoning load exceeds the buffer, requests return a retryable HTTP 429 with <code>Retry-After</code> and <code>X-Should-Retry: true</code>.</dd>
           </div>
           <div>
             <dt>Concurrency</dt>
-            <dd>2 concurrent agent streams per seat, up to 2 seats per account. The same API key keeps pay-as-you-go access to every other model.</dd>
+            <dd>2 concurrent agent streams per seat, stackable up to 2 seats ($58/mo) on one account. The same API key keeps pay-as-you-go access to every other model.</dd>
           </div>
         </dl>
       </div>

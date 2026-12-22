@@ -452,7 +452,7 @@ export function renderUnlimitedOfferHtml(state = {}) {
         <div>
           <div class="pass-unlimited-kicker">Flat-rate subscription · ${esc(unlimitedStandardModel().name)}</div>
           <div class="pass-unlimited-title-row"><strong>${esc(UNLIMITED_FUNNEL_CONFIG.brand.planName)}</strong></div>
-          <p class="pass-unlimited-sub">${PRICING.concurrentStreamsPerSeat} concurrent streams per seat, no 5-hour or weekly resets. After ${formatUnits(PRICING.fairUseUnitsPerDay)} full-speed units in a rolling 24 hours, requests keep running in a paced slow lane instead of stopping or billing extra.${unlimitedImageInputNote({ ...UNLIMITED_FUNNEL_CONFIG.features, ...f })} <a href="/unlimited/" class="pass-unlimited-link">Plan details ↗</a></p>
+          <p class="pass-unlimited-sub">${PRICING.concurrentStreamsPerSeat} concurrent streams per seat, stackable up to ${PRICING.maxSeats} seats (${money(PRICING.monthlyUsd * PRICING.maxSeats)}/mo) on one account, with no 5-hour or weekly resets. Each seat includes ${formatUnits(PRICING.fairUseUnitsPerDay)} weighted full-speed units per rolling 24 hours (1x output and reasoning, 0.25x uncached input, 0.005x cached input), then runs in a server-side queued slow lane (${formatUnits(PRICING.slowLaneStartUnitsPerHour)} to ${formatUnits(PRICING.slowLaneFloorUnitsPerHour)} units/hr per seat) with retryable HTTP 429 (Retry-After + X-Should-Retry: true) if heavy sustained MAX-reasoning load exceeds the buffer.${unlimitedImageInputNote({ ...UNLIMITED_FUNNEL_CONFIG.features, ...f })} <a href="/unlimited/" class="pass-unlimited-link">Plan details ↗</a></p>
         </div>
         <div class="pass-unlimited-action">
           <div class="pass-unlimited-price">${priceMain}</div>
@@ -604,7 +604,7 @@ export function renderUnlimitedSignedOutPanelHtml({ kind = 'monthly', seats = 1,
     </div>
     <div class="panel" style="margin-top:14px;">
       <div class="billing-col-head"><h2>What you get</h2><a href="/unlimited/" class="btn ghost sm">Plan details ↗</a></div>
-      <p class="hint" style="margin:0;">${esc(unlimitedStandardModel().name)} across ${n * PRICING.concurrentStreamsPerSeat} concurrent streams (${PRICING.concurrentStreamsPerSeat} per seat), no 5-hour or weekly resets. After ${formatUnits(PRICING.fairUseUnitsPerDay)} full-speed units in a rolling 24 hours, requests keep running in a paced slow lane instead of stopping or billing extra.${unlimitedImageInputNote(features)}</p>
+      <p class="hint" style="margin:0;">${esc(unlimitedStandardModel().name)} across ${n * PRICING.concurrentStreamsPerSeat} concurrent streams (${PRICING.concurrentStreamsPerSeat} per seat, stackable up to ${PRICING.maxSeats} seats / ${money(PRICING.monthlyUsd * PRICING.maxSeats)}/mo on one account), with no 5-hour or weekly resets. Each seat includes ${formatUnits(PRICING.fairUseUnitsPerDay)} weighted full-speed units per rolling 24 hours (1x output and reasoning, 0.25x uncached input, 0.005x cached input), then runs in a server-side queued slow lane (${formatUnits(PRICING.slowLaneStartUnitsPerHour)} to ${formatUnits(PRICING.slowLaneFloorUnitsPerHour)} units/hr per seat) with retryable HTTP 429 (Retry-After + X-Should-Retry: true) when heavy sustained MAX-reasoning load exceeds the buffer.${unlimitedImageInputNote(features)}</p>
       <div class="unl-terms">
         <p><strong>${esc(d.today)}</strong> ${esc(d.renewal)}</p>
         <p>${esc(d.cancel)}</p>
@@ -620,7 +620,7 @@ export function renderUnlimitedSignedOutCardHtml(features = UNLIMITED_FUNNEL_CON
         <div>
           <div class="pass-unlimited-kicker">Flat-rate subscription · ${esc(unlimitedStandardModel().name)}</div>
           <div class="pass-unlimited-title-row"><strong>${esc(UNLIMITED_FUNNEL_CONFIG.brand.planName)}</strong></div>
-          <p class="pass-unlimited-sub">${PRICING.concurrentStreamsPerSeat} concurrent streams per seat, no 5-hour or weekly resets, and a paced slow lane after ${formatUnits(PRICING.fairUseUnitsPerDay)} full-speed units in a rolling 24 hours. Renews monthly until you cancel; cancel in 1 click.${unlimitedImageInputNote(features)} <a href="/unlimited/" class="pass-unlimited-link">Plan details ↗</a></p>
+          <p class="pass-unlimited-sub">${PRICING.concurrentStreamsPerSeat} concurrent streams per seat (stackable up to ${PRICING.maxSeats} seats, ${money(PRICING.monthlyUsd * PRICING.maxSeats)}/mo), ${formatUnits(PRICING.fairUseUnitsPerDay)} weighted full-speed units per rolling 24 hours per seat (1x output and reasoning, 0.25x uncached input, 0.005x cached input), and a server-side queued slow lane (${formatUnits(PRICING.slowLaneStartUnitsPerHour)} to ${formatUnits(PRICING.slowLaneFloorUnitsPerHour)} units/hr per seat) with retryable HTTP 429 (Retry-After + X-Should-Retry: true) when heavy sustained MAX-reasoning load exceeds the buffer. Renews monthly until you cancel; cancel in 1 click.${unlimitedImageInputNote(features)} <a href="/unlimited/" class="pass-unlimited-link">Plan details ↗</a></p>
         </div>
         <div class="pass-unlimited-action">
           <div class="pass-unlimited-price">${money(PRICING.monthlyUsd)}<span> / month per seat</span></div>

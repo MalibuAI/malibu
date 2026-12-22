@@ -68,7 +68,7 @@ export const UNLIMITED_PLAN = Object.freeze({
   fairUseWeights: Object.freeze({ cached: 0.005, uncached: 0.25, output: 1 }),
   newSignups: true,
   excludedVariants: unlimitedExcludedVariants(),
-  summary: `Flat-rate $${UNLIMITED_SEAT_PRICE_USD}/month per seat subscription fee for ${UNLIMITED_MODEL.name} coding-agent calls across 2 concurrent slots per seat. No monthly token cap; very heavy days run in a slower lane instead of stopping. Never billed extra for the covered model. Consumed on activation (does not stay as credits); card subscriptions renew automatically, balance purchases renew by hand; stackable with Starter to Max Member Tiers.`,
+  summary: `Flat-rate $${UNLIMITED_SEAT_PRICE_USD}/month per seat subscription fee (stackable up to 2 seats, $${UNLIMITED_SEAT_PRICE_USD * 2}/mo, on one account) for ${UNLIMITED_MODEL.name} coding-agent calls across 2 concurrent slots per seat. Includes 8M weighted full-speed units per rolling 24 hours per seat (1x output and reasoning, 0.25x uncached input, 0.005x cached input) with no monthly token cap; past that allowance, requests queue server-side in a slower lane (400k to 200k units/hr per seat) and return a retryable HTTP 429 (Retry-After + X-Should-Retry: true) when heavy sustained MAX-reasoning load exceeds the buffer. Never billed extra for the covered model. Consumed on activation (does not stay as credits); card subscriptions renew automatically, balance purchases renew by hand; stackable with Starter to Max Member Tiers.`,
 });
 
 // The /pilot/ waitlist now points at the launched plan on /unlimited/.
