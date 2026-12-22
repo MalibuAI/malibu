@@ -58,7 +58,7 @@
 
 ## Affiliate Program
 
-- [Affiliate Program](https://malibu.tech/affiliate/): Earn up to 20% lifetime commission in USD (paid in Base USDC with 0 gas, $10 minimum payout, or convert to API credit for +10% bonus) on settled paid usage from referred accounts.
+- [Affiliate Program](https://malibu.tech/affiliate/): Earn up to 20% lifetime commission in USD (convert to API credit for a +10% bonus; USDC withdrawals are paused) on settled paid usage from referred accounts.
 - Referred users receive +10% bonus inference credit (up to $20) on their first deposit.
 - 90-day first-touch attribution, 7-day clearing hold, automatic upgrade from Starter (10% Fleet / 5% Routed) to Tier 2 (20% Fleet / 10% Routed) at 5 active paying referrals.
 

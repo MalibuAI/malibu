@@ -32,7 +32,7 @@ export function mount(root, { openAccount, toast, navigate }) {
   if (authMode() !== 'key') {
     root.innerHTML = `
       <div class="panel" style="margin-top:0;">
-        <h2>Earn Base USDC on every referral</h2>
+        <h2>Earn on every referral</h2>
         <p class="hint">Sign in with Phantom, MetaMask, Rabby, Coinbase Wallet, or GitHub to generate your instant referral link (<code>malibu.tech/?ref=…</code>). Earn 10% Fleet / 5% Routed on Starter, or unlock 20% Fleet / 10% Routed + custom vanity links at 5 active paying referrals.</p>
         <div class="row">
           <button class="btn" type="button" data-account>Sign in with Wallet or GitHub</button>
@@ -49,7 +49,7 @@ export function mount(root, { openAccount, toast, navigate }) {
   }
 
   root.innerHTML = `
-    <p class="sub">Share your link. Referred developers get <strong>+10% bonus inference credit</strong> (up to $20) on their first Base USDC deposit; you earn lifetime Base USDC revshare on their paid API spend.</p>
+    <p class="sub">Share your link. Referred developers get <strong>+10% bonus inference credit</strong> (up to $20) on their first Base USDC deposit; you earn a lifetime share of their paid API spend.</p>
 
     <div class="panel" style="margin-top:0;">
       <div class="billing-col-head">
@@ -100,7 +100,7 @@ export function mount(root, { openAccount, toast, navigate }) {
         <span class="hint" data-lifetime-earned>Lifetime earned: $0.00</span>
       </div>
       <p class="hint" style="margin:0 0 12px;">
-        Withdraw cleared commissions to your Base wallet (minimum $10 USDC, $0 gas) or convert instantly into Malibu inference credit for a <strong>+10% bonus</strong>.
+        Convert cleared commissions into Malibu inference credit for a <strong>+10% bonus</strong>. USDC withdrawals are paused; your balance stays in your account.
       </p>
       <div class="row">
         <button class="btn" type="button" data-withdraw-usdc>Withdraw Base USDC</button>
@@ -477,7 +477,7 @@ export function mount(root, { openAccount, toast, navigate }) {
 
     const rows = d.ledger || [];
     if (!rows.length) {
-      el('ledger-wrap').innerHTML = '<div class="empty">No paid commissions yet. Share your link to start accruing Base USDC.</div>';
+      el('ledger-wrap').innerHTML = '<div class="empty">No paid commissions yet. Share your link to start earning.</div>';
     } else {
       el('ledger-wrap').innerHTML = `
         <table class="table">

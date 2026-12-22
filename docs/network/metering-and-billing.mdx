@@ -6,7 +6,7 @@ icon: coins
 
 > How requests turn into credits, how buyers pay with Base USDC or x402, and how settlement and affiliate commissions work.
 
-Every billed request writes one ledger row with two credit amounts: `providerCredits` and `operatorCredits` (network revenue). Eligible accounts get **1,000,000 free tokens/day** on standard Apple Silicon models, then pay from a prepaid balance (card, Base USDC, or Tron USDT) or per request via **x402**. Affiliates earn up to **20% lifetime commission** in USD, paid in Base USDC.
+Every billed request writes one ledger row with two credit amounts: `providerCredits` and `operatorCredits` (network revenue). Eligible accounts get **1,000,000 free tokens/day** on standard Apple Silicon models, then pay from a prepaid balance (card, Base USDC, or Tron USDT) or per request via **x402**. Affiliates earn up to **20% lifetime commission** in USD.
 
 ## Credit formula
 
@@ -98,7 +98,7 @@ Full detail: [Operations → Verified model settlement](/operations/verified-mod
 * **Free daily quota:** Google and GitHub accounts, active wallets (established Ethereum mainnet, Base, or Solana history or balance), and wallets with any $1+ real deposit get **1,000,000 free tokens/day** on eligible standard models. Brand-new empty wallets and accounts created without signing in start with `0` daily free tokens until funded.
 * **Prepaid balance:** after the free daily quota (or on uncensored, TEE, and frontier models outside the free tier), requests bill against the account's prepaid balance, funded by card, Base USDC, or Tron USDT. Deposit in the [console](https://malibu.tech/console). `GET https://api.malibu.tech/v1/balance` returns that balance.
 * **x402 pay-per-request:** agents and HTTP clients can pay per request with USDC on Base via `https://x402.malibu.tech` without an account balance or API key.
-* **Affiliate commissions:** referrers earn up to **20% lifetime commission** in USD on referred buyer spend, paid in Base USDC via [malibu.tech/affiliate](https://malibu.tech/affiliate/).
+* **Affiliate commissions:** referrers earn up to **20% lifetime commission** in USD on referred buyer spend via [malibu.tech/affiliate](https://malibu.tech/affiliate/). Convert cleared earnings to API credit for a 10% bonus; USDC withdrawals are paused.
 
 The gateway reserves tokens when a request starts and settles the reservation against actual usage. `GET https://api.malibu.tech/v1/usage` returns today's quota window (`daily_tokens_used`, `daily_tokens_reserved`, `daily_tokens_remaining`, `daily_tokens_limit`), your API keys, and the settlement disclosure.
 

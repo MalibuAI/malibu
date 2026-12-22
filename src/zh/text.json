@@ -529,5 +529,5 @@
   "Member Tiers are live: ${0} Starter & ${1} Builder (${2} effective fee, {3}% stays as non-expiring credits across all Malibu models)": "会员等级已上线：${0} Starter 和 ${1} Builder（实际会员费 ${2}，{3}% 保留为永不过期的额度，适用于全部 Malibu 模型）",
   "{0}M free tokens/day on GLM-{1}-Flash Uncensored (no card required)": "GLM-{1}-Flash Uncensored 每天免费 {0}M Token（无需银行卡）",
   "DeepSeek V{0} Flash Uncensored & Qwen{1}-{2}B Uncensored on Intel TDX & NVIDIA TEEs": "DeepSeek V{0} Flash Uncensored 与 Qwen{1}-{2}B Uncensored 已在 Intel TDX 和 NVIDIA TEE 上运行",
-  "Earn up to {0}% lifetime commission in Base USDC (+{1}% first-deposit bonus for referrals)": "最高可获 {0}% 终身佣金，以 Base USDC 支付（被推荐人首次充值另享 {1}% 奖励）"
+  "Earn up to {0}% lifetime commission in USD (+{1}% first-deposit bonus for referrals)": "最高可获 {0}% 终身佣金，以美元计算（被推荐人首次充值另享 {1}% 奖励）"
 }

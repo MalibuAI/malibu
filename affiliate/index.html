@@ -35,7 +35,7 @@
     "@type": "WebPage",
     "name": "Malibu Affiliate Program",
     "url": "https://malibu.tech/affiliate/",
-    "description": "Earn up to 20% lifetime commission in Base USDC by referring developers to Malibu's OpenAI-compatible TEE inference router.",
+    "description": "Earn up to 20% lifetime commission in USD by referring developers to Malibu's OpenAI-compatible TEE inference router.",
     "isPartOf": {
       "@type": "WebSite",
       "name": "Malibu",
@@ -170,7 +170,7 @@
             </button>
             <div class="aff-link-console-foot">
               <p class="aff-link-console-meta">
-                Track live clicks, attribution, and cleared payouts in the <a href="/console/?view=affiliates">Affiliate Console →</a>
+                Track live clicks, attribution, and cleared earnings in the <a href="/console/?view=affiliates">Affiliate Console →</a>
               </p>
               <button id="aff-wallet-signout" type="button" class="aff-link-signout" hidden>Disconnect</button>
             </div>
@@ -193,8 +193,8 @@
           <p class="aff-proof-desc">Commissions accrue strictly on settled deposits. Free 1M daily tokens and bonus credits pay $0.</p>
         </div>
         <div class="aff-proof-cell">
-          <div class="aff-proof-metric">$10 minimum payout</div>
-          <p class="aff-proof-desc">Withdraw cleared earnings anytime (settled in USDC on Base, 0 gas), or convert to API credit for +10%.</p>
+          <div class="aff-proof-metric">+10% as API credit</div>
+          <p class="aff-proof-desc">Convert cleared earnings to API credit anytime for a +10% bonus. USDC withdrawals are paused; your balance stays yours.</p>
         </div>
         <div class="aff-proof-cell">
           <div class="aff-proof-metric">7-day clearing hold</div>
@@ -360,10 +360,10 @@
             </li>
             <li class="aff-tier-row">
               <span class="aff-tier-row-label">Payout rail</span>
-              <span class="aff-tier-row-val">Base USDC (0 gas)</span>
+              <span class="aff-tier-row-val">API credit (+10%) · USDC paused</span>
             </li>
             <li class="aff-tier-row">
-              <span class="aff-tier-row-label">Minimum payout</span>
+              <span class="aff-tier-row-label">Minimum USDC payout</span>
               <span class="aff-tier-row-val aff-tier-row-val--mono">$10 USDC</span>
             </li>
             <li class="aff-tier-row">
@@ -400,10 +400,10 @@
             </li>
             <li class="aff-tier-row">
               <span class="aff-tier-row-label">Payout rail</span>
-              <span class="aff-tier-row-val">Base USDC (0 gas)</span>
+              <span class="aff-tier-row-val">API credit (+10%) · USDC paused</span>
             </li>
             <li class="aff-tier-row">
-              <span class="aff-tier-row-label">Minimum payout</span>
+              <span class="aff-tier-row-label">Minimum USDC payout</span>
               <span class="aff-tier-row-val aff-tier-row-val--mono">$10 USDC</span>
             </li>
             <li class="aff-tier-row">
@@ -422,7 +422,7 @@
       <div class="aff-section-head">
         <div class="aff-kicker">Benchmark</div>
         <h2 id="comp-heading" class="aff-h2">How Malibu compares to other AI inference platforms</h2>
-        <p class="aff-lead">Most AI routers pay nothing, lock rewards to non-withdrawable credits, or exclude private TEE models from commissions.</p>
+        <p class="aff-lead">Most AI routers pay nothing or exclude private TEE models from commissions.</p>
       </div>
 
       <div class="aff-comp-wrap">
@@ -446,7 +446,7 @@
               </td>
               <td>10%–20% Fleet · 5%–10% Routed</td>
               <td>Lifetime of account</td>
-              <td>USD (USDC on Base, 0 gas) or +10% credit</td>
+              <td>API credit (+10%); USDC withdrawals paused</td>
               <td>None (Starter instant; Tier 2 at 5)</td>
             </tr>
             <tr>
@@ -504,8 +504,8 @@
         </div>
         <div class="aff-step-card">
           <div class="aff-step-num">03</div>
-          <h3 class="aff-step-title">Withdraw or convert</h3>
-          <p class="aff-step-body">Claim cleared payouts directly (settled in USDC on Base, 0 gas), or convert to credit for a +10% bonus.</p>
+          <h3 class="aff-step-title">Convert your earnings</h3>
+          <p class="aff-step-body">Convert cleared earnings to API credit for a +10% bonus. USDC withdrawals on Base are paused.</p>
         </div>
       </div>
     </div>
@@ -586,7 +586,7 @@
             <span>How are self-referrals prevented?</span>
             <svg class="aff-faq-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6 L8 10 L12 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </summary>
-          <p class="aff-faq-answer">Self-referrals are blocked automatically by matching account IDs, verified emails, GitHub identities, and funding/payout wallet addresses, backed by the 7-day settlement hold before commissions become withdrawable.</p>
+          <p class="aff-faq-answer">Self-referrals are blocked automatically by matching account IDs, verified emails, GitHub identities, and funding/payout wallet addresses, backed by the 7-day settlement hold before commissions clear.</p>
         </details>
 
         <details class="aff-faq-item">
@@ -602,7 +602,7 @@
             <span>How do withdrawals and +10% API credit conversions work?</span>
             <svg class="aff-faq-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6 L8 10 L12 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </summary>
-          <p class="aff-faq-answer">Once your cleared commission balance reaches $10 USDC, withdraw directly to any Base wallet from the Affiliate Console with zero gas fees, or convert any cleared amount into Malibu API inference credit at a +10% bonus.</p>
+          <p class="aff-faq-answer">You can convert any cleared amount into Malibu API credit at a +10% bonus in the Affiliate Console. USDC withdrawals to a Base wallet are paused for now, and your cleared balance stays in your account until they reopen. The minimum withdrawal will be $10 USDC.</p>
         </details>
       </div>
     </div>
@@ -632,7 +632,7 @@
           "name": "How are self-referrals prevented?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Self-referrals are blocked automatically by matching account IDs, verified emails, GitHub identities, and funding/payout wallet addresses, backed by the 7-day settlement hold before commissions become withdrawable."
+            "text": "Self-referrals are blocked automatically by matching account IDs, verified emails, GitHub identities, and funding/payout wallet addresses, backed by the 7-day settlement hold before commissions clear."
           }
         },
         {
@@ -648,7 +648,7 @@
           "name": "How do withdrawals and +10% API credit conversions work?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Once your cleared commission balance reaches $10 USDC, withdraw directly to any Base wallet from the Affiliate Console with zero gas fees, or convert any cleared amount into Malibu API inference credit at a +10% bonus."
+            "text": "You can convert any cleared amount into Malibu API credit at a +10% bonus in the Affiliate Console. USDC withdrawals to a Base wallet are paused for now, and your cleared balance stays in your account until they reopen. The minimum withdrawal will be $10 USDC."
           }
         }
       ]
