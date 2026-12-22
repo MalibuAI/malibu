@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import {
   EEA_UK_CH_REGIONS,
@@ -509,4 +513,19 @@ test('purchase tracking preserves pending/dedupe state on failed push, enforces 
   assert.equal(trackDirectPurchase({ transactionId: 'c'.repeat(64), value: 10, paymentType: 'tron_usdt' }, { storage, win }), false);
   assert.equal(trackDirectPurchase({ transactionId: 'intent_safe_1', value: 10, paymentType: 'base_usdc' }, { storage, win: null }), false);
   assert.equal(trackDirectPurchase({ transactionId: 'intent_safe_1', value: 10, paymentType: 'base_usdc' }, { storage, win }), true);
+});
+
+test('every page that hides the cookie icon keeps a link that reopens cookie settings', () => {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const pages = execFileSync('git', ['ls-files', '*.html'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
+  let checked = 0;
+  for (const page of pages) {
+    const html = readFileSync(join(root, page), 'utf8');
+    const out = injectGtmSnippets(html, page);
+    // Pages without GTM have no banner; redirect stubs leave at once.
+    if (out === html || /http-equiv="refresh"/i.test(html)) continue;
+    assert.ok(out.includes('href="#cookie-settings"'), `${page} has no Cookie settings link`);
+    checked += 1;
+  }
+  assert.ok(checked > 20, `only ${checked} pages checked`);
 });
