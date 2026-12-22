@@ -10,6 +10,7 @@ import {
   unlimitedOverageRateText,
 } from './unlimited-config.mjs';
 import { CTA_LABELS, flagCopy, standardSummary } from './unlimited-copy.mjs';
+import { captureAdAttribution } from './ad-attribution.mjs';
 
 const FEATURES = currentUnlimitedFeatures();
 
@@ -99,8 +100,12 @@ function initTimeline() {
   let rafId = 0;
   let t0 = null;
 
+  const shown = new Map();
   const setState = (el, text, cls) => {
-    if (el.textContent !== text) el.textContent = text;
+    // Compared with the last text written, not the page: /zh/ translates it.
+    if (shown.get(el) === text) return;
+    shown.set(el, text);
+    el.textContent = text;
     el.className = `unl-tl-state${cls ? ` ${cls}` : ''}`;
   };
 
@@ -239,45 +244,151 @@ function initBillingToggle(visitSrc) {
   const skipEl = document.getElementById('unl-std-skip');
   const cryptoEl = document.getElementById('unl-std-crypto');
   const proCtaEl = document.getElementById('unl-pro-cta');
+  const promoWrap = document.querySelector('[data-unl-promo-wrap]');
+  const promoInput = document.querySelector('[data-unl-promo-input]');
+  const promoApply = document.querySelector('[data-unl-promo-apply]');
+  const promoClear = document.querySelector('[data-unl-promo-clear]');
+  const promoStatus = document.querySelector('[data-unl-promo-status]');
 
   const { pricing } = UNLIMITED_FUNNEL_CONFIG;
+  const PROMO_RE = /^[A-Z0-9][A-Z0-9_-]{1,31}$/;
+  const normPromo = (raw) => {
+    const v = String(raw || '').trim().toUpperCase();
+    return PROMO_RE.test(v) ? v : '';
+  };
+
+  let currentCycle = 'monthly';
+  let activePromo = (() => {
+    try {
+      return normPromo(new URLSearchParams(window.location.search).get('promo'));
+    } catch {
+      return '';
+    }
+  })();
+
+  const syncPromoUi = () => {
+    if (promoInput && activePromo && !promoInput.value) promoInput.value = activePromo;
+    if (promoClear) promoClear.hidden = !activePromo;
+    if (promoWrap && activePromo) promoWrap.open = true;
+    if (promoStatus) {
+      promoStatus.classList.remove('is-err');
+      promoStatus.textContent = activePromo
+        ? `Code ${activePromo} will be checked at monthly or annual checkout (not the $1 trial).`
+        : '';
+    }
+  };
+
+  const baseSearchWithoutPromo = (() => {
+    try {
+      const p = new URLSearchParams(window.location.search);
+      p.delete('promo');
+      const s = p.toString();
+      return s ? `?${s}` : '';
+    } catch {
+      return window.location.search;
+    }
+  })();
+
+  const hrefOpts = (extra = {}) => ({
+    src: visitSrc,
+    search: baseSearchWithoutPromo,
+    features: FEATURES,
+    ...(activePromo ? { promo: activePromo } : {}),
+    ...extra,
+  });
+
+  const syncAllLinks = () => {
+    if (cryptoEl) cryptoEl.href = resolveCheckoutHref('crypto', hrefOpts());
+    if (proCtaEl) proCtaEl.href = resolveCheckoutHref('pro', hrefOpts());
+
+    document.querySelectorAll('[data-checkout-mode]').forEach((link) => {
+      if (link === ctaEl) return;
+      const asked = link.dataset.checkoutMode || 'trial';
+      const preferred = activePromo && asked === 'trial' ? 'monthly' : asked;
+      const mode = effectiveCheckoutMode(preferred, FEATURES);
+      link.href = resolveCheckoutHref(mode, hrefOpts());
+      if (link.closest('.unl-hero-micro')) {
+        link.hidden = mode !== asked && Boolean(CTA_LABELS[mode]);
+        return;
+      }
+      if (CTA_LABELS[mode]) {
+        const label = link.querySelector('[data-cta-label]') || link;
+        label.textContent = CTA_LABELS[mode][link.classList.contains('unl-btn--small') ? 'short' : 'full'];
+      }
+    });
+  };
 
   const applyCycle = (cycle) => {
-    const annual = cycle === 'annual' && FEATURES.annualEnabled;
+    currentCycle = cycle === 'annual' ? 'annual' : 'monthly';
+    const annual = currentCycle === 'annual' && FEATURES.annualEnabled;
     toggleBtns.forEach((btn) => {
       btn.setAttribute('aria-pressed', btn.dataset.billingCycle === cycle ? 'true' : 'false');
     });
 
     if (priceEl) priceEl.textContent = annual ? `$${pricing.annualUsd}` : `$${pricing.monthlyUsd}`;
     if (unitEl) unitEl.textContent = annual ? `/year (${pricing.annualMonthsFree} months free)` : '/month';
-    if (summaryEl) summaryEl.innerHTML = standardSummary(annual ? 'annual' : 'monthly', FEATURES);
+    if (summaryEl) {
+      summaryEl.innerHTML = standardSummary(annual ? 'annual' : 'monthly', FEATURES);
+      if (activePromo) {
+        const priceStrong = document.createElement('strong');
+        priceStrong.textContent = annual ? `$${pricing.annualUsd}/yr` : `$${pricing.monthlyUsd}/mo`;
+        const codeStrong = document.createElement('strong');
+        codeStrong.textContent = activePromo;
+        summaryEl.replaceChildren(
+          priceStrong,
+          document.createTextNode(' with promo '),
+          codeStrong,
+          document.createTextNode(' (checked at checkout). Cancel in 1 click anytime.'),
+        );
+      }
+    }
     if (ctaEl) {
-      const mode = effectiveCheckoutMode(annual ? 'annual' : 'trial', FEATURES);
+      const desired = annual ? 'annual' : (activePromo ? 'monthly' : 'trial');
+      const mode = effectiveCheckoutMode(desired, FEATURES);
       ctaEl.textContent = CTA_LABELS[mode].full;
-      ctaEl.href = resolveCheckoutHref(mode, { src: visitSrc, features: FEATURES });
+      ctaEl.href = resolveCheckoutHref(mode, hrefOpts());
     }
     if (skipEl) {
-      skipEl.hidden = annual || !FEATURES.trialEnabled;
-      skipEl.href = resolveCheckoutHref('monthly', { src: visitSrc, features: FEATURES });
+      skipEl.hidden = annual || !FEATURES.trialEnabled || Boolean(activePromo);
+      skipEl.href = resolveCheckoutHref('monthly', hrefOpts());
     }
+    syncAllLinks();
   };
 
-  if (cryptoEl) cryptoEl.href = resolveCheckoutHref('crypto', { src: visitSrc, features: FEATURES });
-  if (proCtaEl) proCtaEl.href = resolveCheckoutHref('pro', { src: visitSrc, features: FEATURES });
+  const submitPromo = () => {
+    const raw = String(promoInput?.value || '').trim();
+    if (!raw) {
+      activePromo = '';
+      syncPromoUi();
+      applyCycle(currentCycle);
+      return;
+    }
+    const clean = normPromo(raw);
+    if (!clean) {
+      if (promoStatus) {
+        promoStatus.classList.add('is-err');
+        promoStatus.textContent = 'Enter 2 to 32 letters, numbers, hyphens, or underscores.';
+      }
+      return;
+    }
+    activePromo = clean;
+    if (promoInput) promoInput.value = clean;
+    syncPromoUi();
+    applyCycle(currentCycle);
+  };
 
-  document.querySelectorAll('[data-checkout-mode]').forEach((link) => {
-    const asked = link.dataset.checkoutMode || 'trial';
-    const mode = effectiveCheckoutMode(asked, FEATURES);
-    link.href = resolveCheckoutHref(mode, { src: visitSrc, features: FEATURES });
-    if (mode !== asked && CTA_LABELS[mode]) {
-      if (link.closest('.unl-hero-micro')) link.hidden = true;
+  promoApply?.addEventListener('click', submitPromo);
+  promoInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      submitPromo();
     }
-    // The static label is the shipped-flags one; set the label for the flow
-    // this link really opens.
-    if (CTA_LABELS[mode] && !link.closest('.unl-hero-micro')) {
-      const label = link.querySelector('[data-cta-label]') || link;
-      label.textContent = CTA_LABELS[mode][link.classList.contains('unl-btn--small') ? 'short' : 'full'];
-    }
+  });
+  promoClear?.addEventListener('click', () => {
+    activePromo = '';
+    if (promoInput) promoInput.value = '';
+    syncPromoUi();
+    applyCycle(currentCycle);
   });
 
   toggleBtns.forEach((btn) => {
@@ -286,6 +397,7 @@ function initBillingToggle(visitSrc) {
     });
   });
 
+  syncPromoUi();
   applyCycle('monthly');
 }
 
@@ -317,6 +429,7 @@ function initStickyBar() {
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  captureAdAttribution();
   const visitSrc = getVisitSource();
   applyFeatureFlags(FEATURES);
   initLiveSpeed();

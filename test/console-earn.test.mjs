@@ -295,7 +295,7 @@ test('/console/earn/ deep-links to the earn view and is built', async () => {
   const config = await read('vite.config.js');
   assert.ok(config.includes("'console/earn/index.html'"));
   const sidebar = await read('console/index.html');
-  assert.match(sidebar, /data-workspace="earn"/);
+  assert.doesNotMatch(sidebar, /data-workspace="earn"/);
 });
 
 // ---- Rate card: exact USD payouts per 1M tokens --------------------------
@@ -984,9 +984,13 @@ test('the timer starts at sign-in and sound is on by default', async () => {
   assert.match(js, /Celebration sound \$\{on \? 'on' : 'off'\}/);
 });
 
-test('the Mac pool chip is hidden on Earn', async () => {
+test('the legacy Mac pool node chip is removed from Console headers', async () => {
+  const html = await read('console/index.html');
+  assert.equal(html.includes('ws-head-status'), false);
+  assert.equal(html.includes('data-live-nodes'), false);
+  assert.equal(html.includes('data-pool-dot'), false);
   const css = await read('console/console.css');
-  assert.match(css, /\.panel\[data-workspace-view="earn"\] \.ws-head-status \{ display: none; \}/);
+  assert.equal(css.includes('.ws-head-status'), false);
   const ws = await read('console/workspace.js');
   assert.match(ws, /panelEl\.dataset\.workspaceView = viewId;/);
   assert.match(ws, /delete panelEl\.dataset\.workspaceView;/);

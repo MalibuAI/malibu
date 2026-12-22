@@ -35,7 +35,7 @@ const LIVE = {
       cache_hit_rate_pct: 0,
       sample_count_24h: 7,
     },
-    'deepseek-v4.1-flash-uncensored-tee': {
+    'deepseek-v4.1-flash-1214-uncensored-tee': {
       ttft_p50_ms: null,
       ttft_p95_ms: null,
       decode_tok_per_s_p50: null,
@@ -115,7 +115,7 @@ test('telemetryFor matches strictly by canonical public ID and keeps TEE separat
   assert.equal(telemetryFor(s, 'glm-5.3-flash').sampleCount24h, 1240);
   assert.equal(telemetryFor(s, { id: 'GLM-5.3-Flash' }).sampleCount24h, 1240);
   assert.equal(telemetryFor(s, 'deepseek-v4.1-flash-uncensored').sampleCount24h, 7);
-  assert.equal(telemetryFor(s, 'deepseek-v4.1-flash-uncensored-tee').sampleCount24h, 3);
+  assert.equal(telemetryFor(s, 'deepseek-v4.1-flash-1214-uncensored-tee').sampleCount24h, 3);
   // A sibling model never borrows another's numbers.
   assert.equal(telemetryFor(s, 'glm-5.3-flash-uncensored'), null);
   assert.equal(telemetryFor(s, 'glm-5.3'), null);
@@ -127,11 +127,11 @@ test('vendor-prefixed and legacy alias keys canonicalise onto the catalog ID', (
   const s = parseModelStats({
     models: {
       'deepseek/deepseek-v4.1-flash-uncensored': { uptime_24h_pct: 98, sample_count_24h: 20 },
-      'deepseek/deepseek-v4.1-flash-uncensored-tee': { uptime_24h_pct: 97, sample_count_24h: 9 },
+      'deepseek/deepseek-v4.1-flash-1214-uncensored-tee': { uptime_24h_pct: 97, sample_count_24h: 9 },
     },
   });
   assert.equal(telemetryFor(s, 'deepseek-v4.1-flash-uncensored').uptime24hPct, 98);
-  assert.equal(telemetryFor(s, 'deepseek-v4.1-flash-uncensored-tee').uptime24hPct, 97);
+  assert.equal(telemetryFor(s, 'deepseek-v4.1-flash-1214-uncensored-tee').uptime24hPct, 97);
 });
 
 test('formatTelemetry: live, partial (below percentile threshold), warming, none', () => {
@@ -151,7 +151,7 @@ test('formatTelemetry: live, partial (below percentile threshold), warming, none
   assert.equal(partial.uptime, '100%');
   assert.equal(partial.cache, '0%');
 
-  assert.equal(formatTelemetry(telemetryFor(s, 'deepseek-v4.1-flash-uncensored-tee')).state, 'warming');
+  assert.equal(formatTelemetry(telemetryFor(s, 'deepseek-v4.1-flash-1214-uncensored-tee')).state, 'warming');
   assert.equal(formatTelemetry(null).state, 'none');
   assert.equal(formatTelemetry(undefined).ttft, '—');
 });
@@ -167,7 +167,7 @@ test('renderTelemetryInner shows numbers, Warming, or a dash', () => {
   assert.match(live, /38\.5<\/span> tok\/s/);
   assert.match(live, /99\.7%<\/span> uptime/);
   assert.match(live, /41\.2%<\/span> cache/);
-  assert.match(renderTelemetryInner(telemetryFor(s, 'deepseek-v4.1-flash-uncensored-tee')), />Warming</);
+  assert.match(renderTelemetryInner(telemetryFor(s, 'deepseek-v4.1-flash-1214-uncensored-tee')), />Warming</);
   assert.match(renderTelemetryInner(null), />—</);
 });
 
@@ -220,7 +220,7 @@ test('/models/ table and cards render a telemetry strip per row', () => {
   const stats = parseModelStats(LIVE);
   const table = renderPricingTable(null, null, null, null, telemetryStripRenderer(stats));
   assert.match(table, /data-telemetry-for="deepseek-v4\.1-flash-uncensored" data-telemetry-state="live"/);
-  assert.match(table, /data-telemetry-for="deepseek-v4\.1-flash-uncensored-tee" data-telemetry-state="warming"/);
+  assert.match(table, /data-telemetry-for="deepseek-v4\.1-flash-1214-uncensored-tee" data-telemetry-state="warming"/);
   assert.match(table, /data-telemetry-for="glm-5\.3-uncensored" data-telemetry-state="none"/);
   const cards = renderModelCards(null, null, null, null, telemetryStripRenderer(stats));
   assert.match(cards, /<dt>24h speed<\/dt>/);

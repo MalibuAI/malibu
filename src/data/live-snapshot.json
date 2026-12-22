@@ -159,31 +159,31 @@
         "provider_share_bps": 9000
       },
       "deepseek/deepseek-v4.1-flash-1214": {
-        "completion_rate_per_mtok": 600000,
+        "completion_rate_per_mtok": 395000,
         "global_multiplier_ppm": 1000000,
-        "prompt_cache_hit_rate_per_mtok": 3000,
-        "prompt_rate_per_mtok": 150000,
+        "prompt_cache_hit_rate_per_mtok": 2000,
+        "prompt_rate_per_mtok": 99000,
         "provider_share_bps": 9000
       },
       "deepseek/deepseek-v4.1-flash-1214-uncensored": {
-        "completion_rate_per_mtok": 1490000,
+        "completion_rate_per_mtok": 480000,
         "global_multiplier_ppm": 1000000,
-        "prompt_cache_hit_rate_per_mtok": 18000,
-        "prompt_rate_per_mtok": 420000,
+        "prompt_cache_hit_rate_per_mtok": 24000,
+        "prompt_rate_per_mtok": 140000,
         "provider_share_bps": 9000
       },
       "deepseek/deepseek-v4.1-flash-uncensored": {
-        "completion_rate_per_mtok": 550000,
+        "completion_rate_per_mtok": 560000,
         "global_multiplier_ppm": 1000000,
         "prompt_cache_hit_rate_per_mtok": 30000,
         "prompt_rate_per_mtok": 150000,
         "provider_share_bps": 9000
       },
-      "deepseek/deepseek-v4.1-flash-uncensored-tee": {
+      "deepseek-v4.1-flash-1214-uncensored-tee": {
         "completion_rate_per_mtok": 1790000,
         "global_multiplier_ppm": 1000000,
-        "prompt_cache_hit_rate_per_mtok": 60000,
-        "prompt_rate_per_mtok": 450000,
+        "prompt_cache_hit_rate_per_mtok": 82000,
+        "prompt_rate_per_mtok": 580000,
         "provider_share_bps": 9000
       },
       "default": {
@@ -278,10 +278,10 @@
         "provider_share_bps": 9000
       },
       "moonshotai/kimi-k3.1-pro-uncensored": {
-        "completion_rate_per_mtok": 3390000,
+        "completion_rate_per_mtok": 3480000,
         "global_multiplier_ppm": 1000000,
-        "prompt_cache_hit_rate_per_mtok": 190000,
-        "prompt_rate_per_mtok": 1690000,
+        "prompt_cache_hit_rate_per_mtok": 220000,
+        "prompt_rate_per_mtok": 1740000,
         "provider_share_bps": 9000
       },
       "nemotron-3-nano-30b-a3b": {
@@ -481,10 +481,10 @@
         "provider_share_bps": 9000
       },
       "zai-org/glm-5.3-uncensored": {
-        "completion_rate_per_mtok": 3150000,
+        "completion_rate_per_mtok": 2690000,
         "global_multiplier_ppm": 1000000,
-        "prompt_cache_hit_rate_per_mtok": 190000,
-        "prompt_rate_per_mtok": 1250000,
+        "prompt_cache_hit_rate_per_mtok": 200000,
+        "prompt_rate_per_mtok": 1290000,
         "provider_share_bps": 9000
       }
     },
@@ -1061,8 +1061,8 @@
         "requests_total": 0
       },
       {
-        "id": "deepseek-v4.1-flash-uncensored-tee",
-        "name": "DeepSeek V4.1 Flash Uncensored TEE",
+        "id": "deepseek-v4.1-flash-1214-uncensored-tee",
+        "name": "DeepSeek V4.1 Flash 1214 Uncensored TEE",
         "modality": "text",
         "uncensored": true,
         "tee": true,
@@ -1725,8 +1725,8 @@
           "receipts": []
         },
         {
-          "service_slug": "deepseek-v4.1-flash-uncensored-tee",
-          "model_family": "deepseek-v4.1-flash-1017-uncensored",
+          "service_slug": "deepseek-v4.1-flash-1214-uncensored-tee",
+          "model_family": "deepseek-v4.1-flash-1214-uncensored",
           "status": "UNVERIFIED",
           "verified_routes": 0,
           "failing_routes": 0,

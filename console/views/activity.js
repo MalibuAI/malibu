@@ -177,7 +177,7 @@ export function mount(root, { navigate, esc, toast, openSignIn, openAccount, onA
       keySelectEl.title = 'This key has safety controls and can inspect only its own requests.';
       keyFilter = lockedKeyId;
       keyScopeHintEl.hidden = false;
-      keyScopeHintEl.textContent = 'Scoped view: this restricted key can inspect only its own requests. Sign in with GitHub or a wallet to inspect all keys.';
+      keyScopeHintEl.textContent = 'Scoped view: this restricted key can inspect only its own requests. Sign in with Google, GitHub or a wallet to inspect all keys.';
     } else {
       keySelectEl.disabled = false;
       keySelectEl.title = '';

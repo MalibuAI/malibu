@@ -1,10 +1,18 @@
 // Connect an app: approve or deny a device sign-in code (RFC 8628,
 // SPEC-006 §6.6a). The app shows a code and a link to this page; the buyer
 // checks the request and approves it, and the app receives its own API key.
-import { authMode, lookupDeviceAuthorization, decideDeviceAuthorization } from '../api.js';
 import {
-  normalizeUserCode, formatCodeInput, codeFromSearch, formatCountdown,
-  formatRequestedAgo, deviceErrorView,
+  authMode,
+  lookupDeviceAuthorization,
+  decideDeviceAuthorization,
+  getMyPlan,
+  syncStoredReferralIfNeeded,
+} from '../api.js';
+import { savePendingPlan } from '../auth.js';
+import { captureFirstTouchReferral } from '../../src/referral-attribution.mjs';
+import {
+  normalizeUserCode, formatCodeInput, codeFromSearch, intentFromSearch,
+  buildPostConnectCta, formatCountdown, formatRequestedAgo, deviceErrorView,
 } from './connect-helpers.mjs';
 
 export const title = 'Connect an app';
@@ -17,6 +25,11 @@ function clearCodeParam() {
 }
 
 export function mount(root, { navigate, esc, openSignIn, openAccount }) {
+  captureFirstTouchReferral();
+  if (authMode() === 'key') {
+    syncStoredReferralIfNeeded('connect').catch(() => {});
+  }
+  const intent = intentFromSearch(location.search);
   let timer = null;
   let busy = false;
   let alive = true;
@@ -94,6 +107,29 @@ export function mount(root, { navigate, esc, openSignIn, openAccount }) {
       </section>`;
   }
 
+  function renderActionButton(action, className) {
+    if (!action) return '';
+    if (action.href) {
+      return `<a class="${className}" href="${esc(action.href)}">${esc(action.label)}</a>`;
+    }
+    if (action.plan) {
+      return `<button class="${className}" type="button" data-cta-plan="${esc(action.plan)}" data-go="${esc(action.view || 'balance')}">${esc(action.label)}</button>`;
+    }
+    return `<button class="${className}" type="button" data-go="${esc(action.view || 'balance')}">${esc(action.label)}</button>`;
+  }
+
+  function renderCtaBox(cta) {
+    if (!cta || cta.ready) return '';
+    return `
+      <div class="connect-cta-box" style="margin-top:14px;">
+        <p class="hint" style="margin:0;">${esc(cta.body)}</p>
+        <div class="row" style="margin-top:12px;">
+          ${renderActionButton(cta.primaryAction, 'btn')}
+          ${renderActionButton(cta.secondaryAction, 'btn ghost')}
+        </div>
+      </div>`;
+  }
+
   function renderDone() {
     const name = esc(state.request?.client_name || 'The app');
     if (state.decision === 'approve') {
@@ -102,7 +138,8 @@ export function mount(root, { navigate, esc, openSignIn, openAccount }) {
           <h2>Connected</h2>
           <p class="connect-lede">${name} will finish signing in within a few seconds. You can close this tab.</p>
           <p class="connect-lede">Its key is listed in API keys under the name “${name}”. Revoke it there to disconnect the app.</p>
-          <div class="row">
+          <div data-connect-cta>${renderCtaBox(state.cta)}</div>
+          <div class="row" style="margin-top:14px;">
             <button class="btn ghost" type="button" data-go="keys">Open API keys</button>
           </div>
         </section>`;
@@ -179,7 +216,23 @@ export function mount(root, { navigate, esc, openSignIn, openAccount }) {
     if (pressed) pressed.textContent = decision === 'approve' ? 'Approving…' : 'Denying…';
     try {
       await decideDeviceAuthorization(state.request.user_code, decision);
-      state = { step: 'done', decision, request: state.request };
+      state = { step: 'done', decision, request: state.request, cta: null };
+      if (decision === 'approve' && alive) {
+        const reqRef = state.request;
+        getMyPlan()
+          .catch(() => null)
+          .then((planSummary) => {
+            if (!alive || state.step !== 'done' || state.decision !== 'approve' || state.request !== reqRef) return;
+            const cta = buildPostConnectCta({
+              clientName: reqRef?.client_name,
+              intent,
+              planSummary,
+            });
+            state = { ...state, cta };
+            const ctaSlot = el.querySelector('[data-connect-cta]');
+            if (ctaSlot) ctaSlot.innerHTML = renderCtaBox(cta);
+          });
+      }
     } catch (err) {
       if (err?.code === 'device_code_not_found') {
         state = { step: 'enter', code: '', error: err };
@@ -201,6 +254,7 @@ export function mount(root, { navigate, esc, openSignIn, openAccount }) {
     const go = e.target.closest('[data-go]');
     if (go) {
       e.preventDefault();
+      if (go.dataset.ctaPlan) savePendingPlan(go.dataset.ctaPlan);
       navigate(go.dataset.go);
       return;
     }

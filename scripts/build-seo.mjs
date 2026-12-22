@@ -19,9 +19,13 @@ import {
   isConsoleRoutable,
   modelPageHref,
   modelPageSlug,
+  paygPrice,
+  relatedMemberNoteHtml,
+  renderHomeModelRow,
 } from '../src/models-data.mjs';
 import { formatContextWindow } from '../console/catalog-helpers.mjs';
-import { FREE_DAILY_TOKENS, WHOLESALE_MODELS, WHOLESALE_TIERS } from '../src/plans-data.mjs';
+import { FREE_DAILY_TOKENS, MEMBER_COVERED_MODELS, MEMBER_TIERS, WHOLESALE_MODELS } from '../src/plans-data.mjs';
+import { applyTopTierDisplayPrices } from '../src/member-display-prices.mjs';
 import { loadLiveData } from './prerender-live.mjs';
 import { DOCS_EXCLUDED_TERM } from './sync-verified-catalog.mjs';
 import { lintSeoDocument, parseSeoMarkdown } from './seo-lint.mjs';
@@ -102,6 +106,7 @@ export function selectUncensoredCatalogRows(catalog) {
 
 /**
  * Renders a GFM Markdown table for <!--live:uncensored-table--> in .md twins.
+ * Machine-readable text keeps pay-as-you-go prices (paygPrice).
  */
 export function renderLiveUncensoredTableMarkdown(catalog) {
   const rows = selectUncensoredCatalogRows(catalog);
@@ -116,60 +121,10 @@ export function renderLiveUncensoredTableMarkdown(catalog) {
     const privacy = m.tee ? 'Intel TDX / TEE' : (m.source === 'apple_silicon' ? 'Apple Silicon MLX' : 'Malibu Router');
     const ctx = m.liveCaps?.contextLength || m.maxContextTokens || 0;
     const url = `${SITE}${m.href}`;
-    return `| ${mdCell(m.name)} | \`${mdCell(m.id)}\` | ${privacy} | ${mdCell(m.price?.prompt)} | ${mdCell(m.price?.completion)} | ${mdCell(ctx ? formatContextWindow(ctx) : '-')} | ${mdCell(url)} |`;
+    const price = paygPrice(m.price);
+    return `| ${mdCell(m.name)} | \`${mdCell(m.id)}\` | ${privacy} | ${mdCell(price?.prompt)} | ${mdCell(price?.completion)} | ${mdCell(ctx ? formatContextWindow(ctx) : '-')} | ${mdCell(url)} |`;
   });
   return [...header, ...body].join('\n');
-}
-
-/**
- * Renders an accessible responsive HTML table for <!--live:uncensored-table-->.
- */
-export function renderLiveUncensoredTableHtml(catalog) {
-  const rows = selectUncensoredCatalogRows(catalog);
-  if (!rows.length) {
-    return '<div class="seo-table-wrap"><table class="seo-table"><thead><tr><th>Model</th><th>API ID</th><th>Privacy Route</th><th>Input / 1M</th><th>Output / 1M</th><th>Context</th><th>Status</th></tr></thead><tbody><tr><td colspan="7">Live uncensored models list unavailable; see <a href="/models/">malibu.tech/models/</a>.</td></tr></tbody></table></div>';
-  }
-  const bodyRows = rows.map((m) => {
-    const privacy = m.tee
-      ? '<span class="seo-status-badge seo-status-badge--tee">Intel TDX / TEE</span>'
-      : (m.source === 'apple_silicon'
-        ? '<span class="seo-status-badge">Apple Silicon MLX</span>'
-        : '<span class="seo-status-badge">Malibu Router</span>');
-    const ctx = m.liveCaps?.contextLength || m.maxContextTokens || 0;
-    const statusLabel = m.status === 'live'
-      ? 'Live now'
-      : (m.status === 'busy'
-        ? 'Slots busy'
-        : (m.status === 'off' ? 'Offline' : 'Listed API'));
-    return `<tr>
-      <td><a href="${attrEscape(m.href)}"><strong>${escapeHtml(m.name)}</strong></a></td>
-      <td><code>${escapeHtml(m.id)}</code></td>
-      <td>${privacy}</td>
-      <td>${escapeHtml(m.price?.prompt || '-')}</td>
-      <td>${escapeHtml(m.price?.completion || '-')}</td>
-      <td>${ctx ? escapeHtml(formatContextWindow(ctx)) : '-'}</td>
-      <td>${escapeHtml(statusLabel)}</td>
-    </tr>`;
-  }).join('\n');
-
-  return `<div class="seo-table-wrap" data-live-uncensored-table="true">
-  <table class="seo-table">
-    <thead>
-      <tr>
-        <th>Model</th>
-        <th>API ID</th>
-        <th>Privacy Route</th>
-        <th>Input / 1M</th>
-        <th>Output / 1M</th>
-        <th>Context</th>
-        <th>Status</th>
-      </tr>
-    </thead>
-    <tbody>
-      ${bodyRows}
-    </tbody>
-  </table>
-</div>`;
 }
 
 const INSTANT_TRY_STARTERS = [
@@ -421,7 +376,10 @@ function expandLiveDirectivesHtml(bodyWithoutTitle, liveBlocks) {
       replacements.push({ marker, html: directives[i].html });
     }
   }
-  let sanitized = sanitizeHtml(marked.parse(source), SANITIZE_OPTIONS);
+  // Markdown tables come out bare; put each in the scrolling .seo-table-wrap so a wide
+  // comparison table scrolls inside its box on phones instead of being cut off.
+  let sanitized = sanitizeHtml(marked.parse(source), SANITIZE_OPTIONS)
+    .replace(/<table>([\s\S]*?)<\/table>/g, '<div class="seo-table-wrap"><table>$1</table></div>');
   for (const { marker, html } of replacements) {
     const wrappedRe = new RegExp(`<p>\\s*${marker}\\s*</p>|${marker}`, 'g');
     sanitized = sanitized.replace(wrappedRe, () => html);
@@ -430,63 +388,67 @@ function expandLiveDirectivesHtml(bodyWithoutTitle, liveBlocks) {
 }
 
 /**
- * Renders a 4-column buyer-focused live table for the /uncensored/ landing hub.
- * Lists only rows with status 'live' at build time (the section copy says only models online then are listed);
+ * Renders the live uncensored models table for the /uncensored/ hub and guides
+ * (<!--live:uncensored-table-->), with the same columns and rows as the homepage table.
+ * Lists only rows with status 'live' at build time (the page copy says only models online then are listed);
  * with no live rows it renders a pointer to /models/ for live status instead.
  */
-export function renderHubModelsTableHtml(catalog) {
+export function renderUncensoredTableHtml(catalog) {
   const allRows = selectUncensoredCatalogRows(catalog);
-  // Only live rows: the section copy promises every listed model is online.
   const rows = allRows.filter((m) => m.status === 'live');
 
-  if (!rows.length) {
+  let bodyRows;
+  if (rows.length) {
+    bodyRows = rows.map((m) => renderHomeModelRow(m, {
+      badgeLabel: isConsoleRoutable(m) ? 'Free 1M/day' : '',
+    })).join('\n');
+  } else {
     const emptyCopy = allRows.length
       ? 'No uncensored models are live right now (all are busy or offline); check live status at'
       : 'Live uncensored models list unavailable; see';
-    return `<div class="seo-table-wrap uhub-table-wrap" data-live-uncensored-table="true"><table class="seo-table uhub-table"><thead><tr><th>Model</th><th>Tier</th><th class="uhub-num">Input / 1M</th><th class="uhub-num">Output / 1M</th></tr></thead><tbody><tr><td colspan="4">${emptyCopy} <a href="/models/">malibu.tech/models/</a>.</td></tr></tbody></table></div>`;
+    bodyRows = `<tr><td colspan="6">${emptyCopy} <a href="/models/">malibu.tech/models/</a>.</td></tr>`;
   }
 
-  const bodyRows = rows.map((m) => {
-    const tierBadge = m.tee
-      ? '<span class="seo-status-badge seo-status-badge--tee">Intel TDX / TEE</span>'
-      : (isConsoleRoutable(m)
-        ? '<span class="seo-status-badge uhub-badge--free">Free 1M/day</span>'
-        : '<span class="seo-status-badge">Uncensored</span>');
-    const chatHref = `/console/?model=${encodeURIComponent(m.id)}`;
-    return `<tr>
-      <td>
-        <a class="uhub-model-link" href="${attrEscape(m.href)}">${escapeHtml(m.name)}</a>
-        <code class="uhub-model-id">${escapeHtml(m.id)}</code>
-      </td>
-      <td>${tierBadge}</td>
-      <td class="uhub-num">${escapeHtml(m.price?.prompt || '-')}</td>
-      <td class="uhub-num">
-        <span class="uhub-out-price">${escapeHtml(m.price?.completion || '-')}</span>
-        <a class="uhub-try-row" href="${attrEscape(chatHref)}">Try &rarr;</a>
-      </td>
-    </tr>`;
-  }).join('\n');
-
-  return `<div class="seo-table-wrap uhub-table-wrap" data-live-uncensored-table="true">
-  <table class="seo-table uhub-table">
+  return `<div class="pricing-table-wrap seo-pricing-wrap" data-live-uncensored-table="true">
+  <table class="pricing-table pricing-table--home" aria-label="Live uncensored models and per-million-token pricing vs official APIs">
     <thead>
       <tr>
-        <th>Model</th>
-        <th>Tier</th>
-        <th class="uhub-num">Input / 1M</th>
-        <th class="uhub-num">Output / 1M</th>
+        <th scope="col">Model</th>
+        <th scope="col" class="pricing-th-num">Input / 1M</th>
+        <th scope="col" class="pricing-th-num">Output / 1M</th>
+        <th scope="col" class="pricing-th-num">Cached input</th>
+        <th scope="col" class="pricing-th-num">vs Official prices</th>
+        <th scope="col" class="pricing-th-action"><span class="sr-only">Details</span></th>
       </tr>
     </thead>
     <tbody>
       ${bodyRows}
     </tbody>
   </table>
-</div>`;
+</div>${relatedMemberNoteHtml(rows)}`;
 }
 
 /** Rate with at least 2 decimals, trailing zero trimmed: 0.080 -> $0.08, 0.095 -> $0.095. */
 function formatHubRate(n) {
   return `$${Number(n).toFixed(3).replace(/(\.\d\d)0$/, '$1')}`;
+}
+
+function renderHubTierCards({ tiers, coveredModels }) {
+  return tiers.map((tier) => `<article class="uhub-plan-card${tier.featured ? ' uhub-plan-card--featured' : ''}">
+          <div class="uhub-plan-head">
+            <h3>${tier.name}</h3>${tier.featured ? `
+            <span class="uhub-popular-badge">Recommended</span>` : ''}
+          </div>
+          <div class="uhub-plan-price">${tier.price}<span>deposited in 30 days</span></div>
+          <p class="uhub-plan-discount">${tier.discount} off</p>
+          <p class="uhub-plan-sub">${tier.icp}</p>
+          <ul class="uhub-plan-list">
+            <li>${tier.discount} off live pay-as-you-go on the ${coveredModels} for 30 days</li>
+            <li>${tier.price} in credits for all Malibu models</li>
+            <li>Credits never expire</li>
+          </ul>
+          <a href="/console/balance/?plan=${tier.id}" class="${tier.featured ? 'seo-btn-primary' : 'seo-btn-ghost'} uhub-plan-cta">Deposit ${tier.price} for ${tier.name}</a>
+        </article>`).join('\n        ');
 }
 
 function requirePlanEntry(list, id) {
@@ -496,34 +458,66 @@ function requirePlanEntry(list, id) {
 }
 
 /**
- * Every price shown on the /uncensored/ hub, derived from src/plans-data.mjs
- * (the same source as /plans/) so the funnel cannot drift from the rate card.
+ * Tier deposits, discounts and the flagship price on the /uncensored/ hub,
+ * derived from src/plans-data.mjs so the funnel cannot drift. The flagship Fast route is not a
+ * member-covered model, so it is shown at its pay-as-you-go price from the live
+ * catalog (the same price its /models/ page shows), falling back to plans-data
+ * only when the catalog has no usable price. Tier cards show no model prices.
  */
-export function getHubPricing() {
-  const flagship = requirePlanEntry(WHOLESALE_MODELS, 'deepseek-v4.1-flash-uncensored');
-  const [starter, builder, pro, max] = ['starter', 'builder', 'pro', 'max'].map((id) => requirePlanEntry(WHOLESALE_TIERS, id));
-  const coveredModels = `${WHOLESALE_MODELS.length} covered models`;
+function parseCatalogUsd(value) {
+  const text = String(value ?? '').trim();
+  if (!/^\$\d+(\.\d+)?$/.test(text)) return null;
+  const n = Number(text.slice(1));
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+export function hubFlagshipPayg(catalog, id = 'deepseek-v4.1-flash-uncensored') {
+  const slug = modelPageSlug(id);
+  const entry = (Array.isArray(catalog) ? catalog : []).find((m) => modelPageSlug(m?.id) === slug);
+  const price = paygPrice(entry?.price);
+  const payIn = parseCatalogUsd(price?.prompt);
+  const payOut = parseCatalogUsd(price?.completion);
+  if (payIn && payOut) return { in: payIn, out: payOut };
+  return requirePlanEntry(WHOLESALE_MODELS, id).payg;
+}
+
+// Paid tiers on the hub run largest first with Pro highlighted, so the bigger
+// deposits lead on desktop and stay on top when the cards stack on mobile.
+const HUB_TIER_ORDER = Object.freeze(['max', 'pro', 'builder', 'starter']);
+const HUB_FEATURED_TIER = 'pro';
+
+export function getHubPricing(catalog = null) {
+  const flagshipPayg = hubFlagshipPayg(catalog);
+  const [starter, builder, pro, max] = ['starter', 'builder', 'pro', 'max'].map((id) => requirePlanEntry(MEMBER_TIERS, id));
+  const coveredModels = `${MEMBER_COVERED_MODELS.length} covered models`;
   return {
     freeDailyTokens: FREE_DAILY_TOKENS.toLocaleString('en-US'),
     freeDailyShort: FREE_DAILY_TOKENS % 1_000_000 === 0 ? `${FREE_DAILY_TOKENS / 1_000_000}M` : FREE_DAILY_TOKENS.toLocaleString('en-US'),
-    starterBenefit: `${starter.rateTierLabel}s on the ${coveredModels} for 30 days`,
-    builderBenefit: `${builder.rateTierLabel}s on the ${coveredModels} for 30 days`,
-    flagshipIn: formatHubRate(flagship.t2.in),
-    flagshipOut: formatHubRate(flagship.t2.out),
-    starterIn: formatHubRate(flagship.t1.in),
-    starterOut: formatHubRate(flagship.t1.out),
-    builderIn: formatHubRate(flagship.t2.in),
-    builderOut: formatHubRate(flagship.t2.out),
+    coveredModels,
+    tiers: HUB_TIER_ORDER.map((id) => {
+      const tier = requirePlanEntry(MEMBER_TIERS, id);
+      return {
+        id,
+        name: tier.name,
+        price: `$${tier.priceUsd}`,
+        icp: tier.icp,
+        discount: tier.discountLabel,
+        featured: id === HUB_FEATURED_TIER,
+      };
+    }),
+    flagshipIn: formatHubRate(flagshipPayg.in),
+    flagshipOut: formatHubRate(flagshipPayg.out),
     starterPrice: `$${starter.priceUsd}`,
     builderPrice: `$${builder.priceUsd}`,
     proPrice: `$${pro.priceUsd}`,
     maxPrice: `$${max.priceUsd}`,
+    maxDiscount: max.discountLabel,
   };
 }
 
-const HUB_PRICING = getHubPricing();
 
-const HUB_QUICKSTART_TABS = [
+function hubQuickstartTabs(HUB_PRICING) {
+  return [
   {
     id: 'curl',
     label: 'curl',
@@ -575,11 +569,13 @@ export ANTHROPIC_API_KEY="$MALIBU_API_KEY"
 Custom Endpoint: https://api.malibu.tech/v1
 API Key: mp_your_key_here
 Model: glm-5.3-flash-uncensored (${HUB_PRICING.freeDailyShort} free tokens/day)
-   or: deepseek-v4.1-flash-uncensored (${HUB_PRICING.flagshipIn}/${HUB_PRICING.flagshipOut} Builder Plan)`,
+   or: deepseek-v4.1-flash-uncensored (${HUB_PRICING.flagshipIn}/${HUB_PRICING.flagshipOut} pay-as-you-go)`,
   },
-];
+  ];
+}
 
-function renderHubQuickstartHtml() {
+function renderHubQuickstartHtml(pricing) {
+  const HUB_QUICKSTART_TABS = hubQuickstartTabs(pricing);
   const buttonsHtml = HUB_QUICKSTART_TABS.map((t, idx) => `<button type="button" role="tab" class="uhub-tab-btn" id="uhub-tab-${attrEscape(t.id)}" aria-controls="uhub-panel-${attrEscape(t.id)}" aria-selected="${idx === 0 ? 'true' : 'false'}" tabindex="${idx === 0 ? '0' : '-1'}" data-uhub-tab="${attrEscape(t.id)}">${escapeHtml(t.label)}</button>`).join('');
   const panelsHtml = HUB_QUICKSTART_TABS.map((t, idx) => `<div role="tabpanel" class="uhub-tab-panel" id="uhub-panel-${attrEscape(t.id)}" aria-labelledby="uhub-tab-${attrEscape(t.id)}" data-uhub-panel="${attrEscape(t.id)}"${idx === 0 ? '' : ' hidden'}>
       <pre class="uhub-code"><code>${escapeHtml(t.code)}</code></pre>
@@ -594,6 +590,8 @@ function renderHubQuickstartHtml() {
 </div>`;
 }
 
+const HUB_CHEVRON_SVG = '<svg class="uhub-faq-chevron" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6 L8 10 L12 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
 function renderHubFaqHtml(faqList) {
   if (!Array.isArray(faqList) || !faqList.length) return '';
   const items = faqList.map((item, idx) => {
@@ -606,7 +604,7 @@ function renderHubFaqHtml(faqList) {
           ${category}
           <span class="uhub-faq-q">${escapeHtml(item.q)}</span>
         </span>
-        <svg class="uhub-faq-chevron" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6 L8 10 L12 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        ${HUB_CHEVRON_SVG}
       </summary>
       <p class="uhub-faq-a">${escapeHtml(item.a)}</p>
     </details>`;
@@ -622,21 +620,49 @@ function renderHubFaqHtml(faqList) {
 }
 
 /**
- * Renders content/uncensored/index.md prose as an on-page guide below the funnel.
+ * Renders content/uncensored/index.md prose below the funnel as one expandable card
+ * per "## " section. `summaries` maps a heading to the line shown while its card is closed.
  * The funnel already shows the live demo and table, so their directives become jump links.
  */
-export function renderHubGuideHtml(body) {
+export function renderHubGuideHtml(body, summaries = {}) {
   const bodyWithoutTitle = String(body || '').replace(/^\s*#\s+[^\n]+\r?\n+/, '');
   if (!bodyWithoutTitle.trim()) return '';
   const guideHtml = expandLiveDirectivesHtml(bodyWithoutTitle, {
     instantTry: '<p><a href="#instant-try">Jump to the instant demo &uarr;</a></p>',
     uncensoredTable: '<p><a href="#live-models">Jump to the live models table &uarr;</a></p>',
   });
+  // [text before the first heading, heading 1, content 1, heading 2, content 2, ...]
+  const [intro, ...parts] = guideHtml.split(/<h2[^>]*>([\s\S]*?)<\/h2>/);
+  const unused = new Set(Object.keys(summaries).map((heading) => escapeHtml(heading)));
+  const cards = [];
+  for (let i = 0; i < parts.length; i += 2) {
+    const heading = parts[i];
+    const summary = Object.entries(summaries).find(([key]) => escapeHtml(key) === heading)?.[1];
+    unused.delete(heading);
+    cards.push(`<details class="uhub-guide-card">
+          <summary class="uhub-guide-summary">
+            <span class="uhub-guide-summary-main">
+              <h3>${heading}</h3>
+              ${summary ? `<span class="uhub-guide-teaser">${escapeHtml(summary)}</span>` : ''}
+            </span>
+            ${HUB_CHEVRON_SVG}
+          </summary>
+          <div class="seo-article uhub-guide-body">${parts[i + 1]}</div>
+        </details>`);
+  }
+  if (unused.size) {
+    throw new Error(`build-seo: guideSummaries has no matching section for: ${[...unused].join(', ')}`);
+  }
   return `<section class="uhub-section uhub-guide" aria-label="Uncensored AI guide">
     <div class="uhub-container">
-      <article class="seo-article">
-        ${guideHtml}
-      </article>
+      <div class="uhub-section-head">
+        <h2>Uncensored API guide</h2>
+        <p>Open a topic for the details.</p>
+      </div>
+      ${intro.trim() ? `<div class="seo-article uhub-guide-intro">${intro}</div>` : ''}
+      ${cards.length ? `<div class="uhub-guide-grid">
+        ${cards.join('\n        ')}
+      </div>` : ''}
     </div>
   </section>`;
 }
@@ -677,13 +703,14 @@ export function hubFlagshipContext(catalog, id = 'deepseek-v4.1-flash-uncensored
 }
 
 function renderUncensoredHubHtml({ meta, catalog, body }) {
+  const HUB_PRICING = getHubPricing(catalog);
   const flagshipContext = hubFlagshipContext(catalog);
   for (const id of missingHubModelLinks(catalog)) {
     console.warn(`build-seo: "${id}" is not in the live catalog; /uncensored/ hub links /models/ instead of ${modelPageHref(id)}`);
   }
   const tryHtml = renderInstantTryHtml(catalog, { variant: 'hero' });
-  const tableHtml = renderHubModelsTableHtml(catalog);
-  const quickstartHtml = renderHubQuickstartHtml();
+  const tableHtml = renderUncensoredTableHtml(catalog);
+  const quickstartHtml = renderHubQuickstartHtml(HUB_PRICING);
   const faqHtml = renderHubFaqHtml(meta.faq);
 
   const relatedLinks = Array.isArray(meta.related)
@@ -729,22 +756,23 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
       <div class="uhub-spotlight-card">
         <div class="uhub-spotlight-copy">
           <span class="uhub-kicker">Flagship uncensored model</span>
-          <h2>DeepSeek V4.1 Flash 1214 Uncensored (Fast)</h2>
+          <h2>DeepSeek V4.1 Flash Uncensored</h2>
           <p>Built for coding, security research, and creative writing without false-positive refusals. ${flagshipContext ? `Keep the full ${escapeHtml(flagshipContext)} context window on one OpenAI and Anthropic API key.` : 'One OpenAI and Anthropic-compatible API key.'}</p>
-          <p class="uhub-spotlight-price"><strong>${HUB_PRICING.flagshipIn} in / ${HUB_PRICING.flagshipOut} out</strong> per 1M tokens on Builder Plan (non-expiring credits) &middot; TEE enclave option available.</p>
+          <p class="uhub-spotlight-price"><strong>${HUB_PRICING.flagshipIn} in / ${HUB_PRICING.flagshipOut} out</strong> per 1M tokens pay-as-you-go (non-expiring credits) &middot; TEE enclave option available.</p>
           <div class="uhub-spotlight-actions">
             <a href="${attrEscape(hubConsoleChatHref(catalog, 'deepseek-v4.1-flash-uncensored'))}" class="seo-btn-primary">Chat now &rarr;</a>
             <a href="${attrEscape(hubModelHref(catalog, 'deepseek-v4.1-flash-uncensored'))}" class="seo-btn-ghost">View specs &amp; TEE</a>
           </div>
         </div>
         <div class="uhub-proof-grid">
-          <div class="uhub-proof-tile">
+          <a class="uhub-proof-tile uhub-proof-tile--link uhub-proof-tile--free" href="/console/keys/">
+            <span class="uhub-popular-badge">Free</span>
             <span class="uhub-proof-val">${HUB_PRICING.freeDailyTokens}</span>
-            <span class="uhub-proof-label">Free tokens / UTC day (no card)</span>
-          </div>
+            <span class="uhub-proof-label">Free tokens every UTC day, no card &rarr;</span>
+          </a>
           <div class="uhub-proof-tile">
             <span class="uhub-proof-val">${HUB_PRICING.flagshipIn} / ${HUB_PRICING.flagshipOut}</span>
-            <span class="uhub-proof-label">Per 1M tokens on Builder Plan</span>
+            <span class="uhub-proof-label">Per 1M tokens, pay-as-you-go</span>
           </div>
           ${flagshipContext ? `<div class="uhub-proof-tile">
             <span class="uhub-proof-val">${escapeHtml(flagshipContext)} tokens</span>
@@ -772,57 +800,20 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
     </div>
   </section>
 
-  <section class="uhub-section uhub-pricing" aria-label="Free quota and Malibu Plans">
+  <section class="uhub-section uhub-pricing" aria-label="Free quota and Member Tiers">
     <div class="uhub-container">
       <div class="uhub-section-head">
-        <h2>Free daily quota and non-expiring credits</h2>
-        <p>Start free with ${HUB_PRICING.freeDailyShort} tokens/day. Deposit Base USDC for Malibu Plans and keep 100% of every dollar forever.</p>
+        <h2>Deposit more, save up to ${HUB_PRICING.maxDiscount}</h2>
+        <p>Your deposits over 30 days set your Member Tier and your discount on ${HUB_PRICING.coveredModels}. Every dollar stays yours as credits that never expire. Pay by card, Base USDC, or Tron USDT.</p>
       </div>
       <div class="uhub-plans-grid">
-        <article class="uhub-plan-card">
-          <div class="uhub-plan-head">
-            <h3>Free</h3>
-          </div>
-          <div class="uhub-plan-price">$0<span> / day</span></div>
-          <p class="uhub-plan-sub">${HUB_PRICING.freeDailyTokens} free tokens every day, no card required.</p>
-          <ul class="uhub-plan-list">
-            <li>Instant browser chat and API key</li>
-            <li>Free uncensored models included</li>
-            <li>OpenAI and Anthropic compatible</li>
-          </ul>
-          <a href="/console/keys/" class="seo-btn-ghost uhub-plan-cta">Start free</a>
-        </article>
-
-        <article class="uhub-plan-card">
-          <div class="uhub-plan-head">
-            <h3>Starter Plan</h3>
-          </div>
-          <div class="uhub-plan-price">${HUB_PRICING.starterPrice}<span> / 30 days</span></div>
-          <p class="uhub-plan-sub">100% kept as non-expiring universal credits.</p>
-          <ul class="uhub-plan-list">
-            <li>Tier 1 rates: ${HUB_PRICING.starterIn} in / ${HUB_PRICING.starterOut} out</li>
-            <li>Spend ${HUB_PRICING.starterPrice} across all Malibu models</li>
-            <li>${HUB_PRICING.starterBenefit}</li>
-          </ul>
-          <a href="/console/balance/?plan=starter" class="seo-btn-ghost uhub-plan-cta">Get Starter Plan</a>
-        </article>
-
-        <article class="uhub-plan-card uhub-plan-card--featured">
-          <div class="uhub-plan-head">
-            <h3>Builder Plan</h3>
-            <span class="uhub-popular-badge">Most popular</span>
-          </div>
-          <div class="uhub-plan-price">${HUB_PRICING.builderPrice}<span> / 30 days</span></div>
-          <p class="uhub-plan-sub">100% kept as non-expiring universal credits.</p>
-          <ul class="uhub-plan-list">
-            <li>Lowest Tier 2 rates: ${HUB_PRICING.builderIn} / ${HUB_PRICING.builderOut}</li>
-            <li>${HUB_PRICING.builderBenefit}</li>
-            <li>Spend ${HUB_PRICING.builderPrice} across all Malibu models</li>
-          </ul>
-          <a href="/console/balance/?plan=builder" class="seo-btn-primary uhub-plan-cta">Get Builder Plan</a>
-        </article>
+        ${renderHubTierCards(HUB_PRICING)}
       </div>
-      <p class="uhub-plans-foot">Need higher volume? <a href="/plans/">Compare Pro (${HUB_PRICING.proPrice}) and Max (${HUB_PRICING.maxPrice}) Plans &rarr;</a> &middot; <a href="/uncensored/crypto-usdc-x402-ai-api/">Pay-per-request x402 &amp; Base USDC</a></p>
+      <div class="uhub-free-row">
+        <p><strong>Not ready to deposit?</strong> Get ${HUB_PRICING.freeDailyTokens} free tokens every day, no card required.</p>
+        <a href="/console/keys/" class="seo-btn-ghost">Start free</a>
+      </div>
+      <p class="uhub-plans-foot"><a href="/plans/">Compare all tiers &rarr;</a> &middot; <a href="/uncensored/crypto-usdc-x402-ai-api/">Pay-per-request x402 &amp; Base USDC</a></p>
     </div>
   </section>
 
@@ -849,7 +840,7 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
     </div>
   </section>
 
-  ${renderHubGuideHtml(body)}
+  ${renderHubGuideHtml(body, meta.guideSummaries)}
 
   <div class="uhub-container">
     ${faqHtml}
@@ -865,7 +856,7 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
         <li>Zero email or card gate to start</li>
       </ul>
       <div class="uhub-close-actions">
-        <a href="/plans/" class="seo-btn-ghost">See Malibu Plans</a>
+        <a href="/plans/" class="seo-btn-ghost">See Pricing</a>
         <a href="/console/" class="seo-btn-primary">Start chatting free &rarr;</a>
       </div>
     </section>
@@ -897,7 +888,7 @@ export function renderSeoPageHtml({ shellHtml, slug, meta, body, catalog }) {
   if (isHub) {
     mainInner = renderUncensoredHubHtml({ meta: meta || {}, catalog, body });
   } else {
-    const tableHtml = renderLiveUncensoredTableHtml(catalog);
+    const tableHtml = renderUncensoredTableHtml(catalog);
     const tryHtml = renderInstantTryHtml(catalog);
     const bodyWithoutTitle = String(body || '').replace(/^\s*#\s+[^\n]+\r?\n+/, '');
     const finalArticleHtml = expandLiveDirectivesHtml(bodyWithoutTitle, {
@@ -950,11 +941,11 @@ export function renderSeoPageHtml({ shellHtml, slug, meta, body, catalog }) {
       <section class="seo-cta-box" aria-label="Get started on Malibu">
         <div class="seo-cta-copy">
           <h2>Run uncensored and TEE models over one API</h2>
-          <p>Start with ${HUB_PRICING.freeDailyTokens} free daily tokens on available Apple Silicon models, verify hardware TEE quotes at malibu.tech/verify, or fund non-expiring universal credits with Base USDC and x402.</p>
+          <p>Start with ${FREE_DAILY_TOKENS.toLocaleString('en-US')} free daily tokens on available Apple Silicon models, verify hardware TEE quotes at malibu.tech/verify, or fund non-expiring universal credits with Base USDC and x402.</p>
         </div>
         <div class="seo-cta-actions">
           <a href="/console/keys/" class="seo-btn-primary">Mint API key &rarr;</a>
-          <a href="/plans/" class="seo-btn-ghost">Compare Malibu Plans</a>
+          <a href="/plans/" class="seo-btn-ghost">See Pricing</a>
         </div>
       </section>
     </div>
@@ -968,16 +959,18 @@ export function renderSeoPageHtml({ shellHtml, slug, meta, body, catalog }) {
   <meta property="og:url" content="${attrEscape(canonicalUrl)}" />
   <meta property="og:title" content="${attrEscape(pageTitle)}" />
   <meta property="og:description" content="${attrEscape(meta.description)}" />
-  <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+  <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg?v=4" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Malibu: Unlimited tokens. $29 a month." />
   <meta property="og:locale" content="en_US" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@malibuonbase" />
   <meta name="twitter:creator" content="@malibuonbase" />
   <meta name="twitter:title" content="${attrEscape(pageTitle)}" />
   <meta name="twitter:description" content="${attrEscape(meta.description)}" />
-  <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+  <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg?v=4" />
+  <meta name="twitter:image:alt" content="Malibu: Unlimited tokens. $29 a month." />
   ${buildJsonLdScripts({ meta, canonicalUrl, isHub })}`;
 
   let html = String(shellHtml || '')
@@ -1096,7 +1089,8 @@ export function compileSeoPages({
 
 async function main() {
   const data = await loadLiveData();
-  const catalog = buildPricingCatalog(data);
+  // Visible tables show member models at the top member tier price, like /models/.
+  const catalog = buildPricingCatalog({ ...data, rateCard: applyTopTierDisplayPrices(data.rateCard, data.plansCatalog) });
   if (catalog.length < 15) {
     throw new Error(`Circuit breaker: only ${catalog.length} models in catalog (minimum 15 required).`);
   }

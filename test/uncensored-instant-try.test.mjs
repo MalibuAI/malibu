@@ -6,7 +6,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  renderHubModelsTableHtml,
+  renderUncensoredTableHtml,
   renderInstantTryHtml,
   renderSeoPageHtml,
   compileSeoPages,
@@ -16,7 +16,7 @@ import {
   hubModelHref,
   missingHubModelLinks,
 } from '../scripts/build-seo.mjs';
-import { FREE_DAILY_TOKENS, WHOLESALE_MODELS, WHOLESALE_TIERS } from '../src/plans-data.mjs';
+import { FREE_DAILY_TOKENS, MEMBER_COVERED_MODELS, MEMBER_TIERS, WHOLESALE_MODELS } from '../src/plans-data.mjs';
 import { formatContextWindow } from '../console/catalog-helpers.mjs';
 import {
   classifyTryError,
@@ -161,7 +161,7 @@ test('selectDemoPoolModels requires explicit apple_silicon source and excludes t
     routerStats: {
       models: [
         { id: 'glm-5.3-uncensored', name: 'GLM 5.3 Uncensored', tee: false },
-        { id: 'deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek TEE', tee: true },
+        { id: 'deepseek-v4.1-flash-1214-uncensored-tee', name: 'DeepSeek TEE', tee: true },
       ],
     },
     rateCard: {
@@ -436,8 +436,8 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
       price: { prompt: '$0.096', completion: '$0.32' },
     },
     {
-      id: 'deepseek-v4.1-flash-uncensored-tee',
-      name: 'DeepSeek V4.1 Flash Uncensored TEE',
+      id: 'deepseek-v4.1-flash-1214-uncensored-tee',
+      name: 'DeepSeek V4.1 Flash 1214 Uncensored TEE',
       kind: 'uncensored',
       source: 'router',
       status: 'live',
@@ -465,10 +465,10 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
   ];
 
   // Hub table filters out busy and off rows when live rows exist
-  const hubTable = renderHubModelsTableHtml(catalog);
+  const hubTable = renderUncensoredTableHtml(catalog);
   assert.match(hubTable, /data-live-uncensored-table="true"/);
   assert.match(hubTable, /GLM 5\.3 Flash Uncensored/);
-  assert.match(hubTable, /DeepSeek V4\.1 Flash Uncensored TEE/);
+  assert.match(hubTable, /DeepSeek V4\.1 Flash 1214 Uncensored TEE/);
   assert.doesNotMatch(hubTable, /Busy Pool Model|Offline Pool Model/);
 
   const hubHtml = renderSeoPageHtml({
@@ -501,7 +501,7 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
 
   // Markdown body renders as an on-page guide; live directives become jump links, not duplicate widgets.
   assert.match(hubHtml, /class="uhub-section uhub-guide"/);
-  assert.match(hubHtml, /<h2[^>]*>Guide Heading<\/h2>/);
+  assert.match(hubHtml, /<details class="uhub-guide-card">[\s\S]*?<h3>Guide Heading<\/h3>/);
   assert.match(hubHtml, /Guide prose\./);
   assert.match(hubHtml, /href="#instant-try"/);
   assert.match(hubHtml, /href="#live-models"/);
@@ -511,25 +511,42 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
 
   // Model-name links in the hub table resolve to real /models/<slug>/ pages, never "undefined".
   assert.doesNotMatch(hubHtml, /href="undefined"/);
-  assert.match(hubTable, /class="uhub-model-link" href="\/models\/glm-5\.3-flash-uncensored\/"/);
+  assert.match(hubTable, /class="pricing-row-link" href="\/models\/glm-5\.3-flash-uncensored\/"/);
 
   // Hub prices come from src/plans-data.mjs (same source as /plans/), never hardcoded.
   const flagship = WHOLESALE_MODELS.find((m) => m.id === 'deepseek-v4.1-flash-uncensored');
-  const tier = (id) => WHOLESALE_TIERS.find((t) => t.id === id);
+  const tier = (id) => MEMBER_TIERS.find((t) => t.id === id);
   const pricing = getHubPricing();
-  assert.equal(Number(pricing.flagshipIn.slice(1)), flagship.t2.in);
-  assert.equal(Number(pricing.flagshipOut.slice(1)), flagship.t2.out);
-  assert.equal(Number(pricing.starterIn.slice(1)), flagship.t1.in);
-  assert.equal(Number(pricing.starterOut.slice(1)), flagship.t1.out);
+  // The Fast flagship is not member-covered, so the hub shows its pay-as-you-go rate.
+  assert.equal(Number(pricing.flagshipIn.slice(1)), flagship.payg.in);
+  assert.equal(Number(pricing.flagshipOut.slice(1)), flagship.payg.out);
+  // With a live catalog, the hub follows the catalog's Fast price, not plans-data.
+  const livePricing = getHubPricing([{ id: 'deepseek-v4.1-flash-uncensored', price: { prompt: '$0.17', completion: '$0.57' } }]);
+  assert.equal(livePricing.flagshipIn, '$0.17');
+  assert.equal(livePricing.flagshipOut, '$0.57');
+  // Unusable catalog prices fall back to plans-data.
+  const badPricing = getHubPricing([{ id: 'deepseek-v4.1-flash-uncensored', price: { prompt: 'Free', completion: '<b>' } }]);
+  assert.equal(Number(badPricing.flagshipOut.slice(1)), flagship.payg.out);
   assert.equal(pricing.starterPrice, `$${tier('starter').priceUsd}`);
   assert.equal(pricing.builderPrice, `$${tier('builder').priceUsd}`);
   assert.equal(pricing.freeDailyTokens, FREE_DAILY_TOKENS.toLocaleString('en-US'));
   assert.ok(hubHtml.includes(`<strong>${pricing.flagshipIn} in / ${pricing.flagshipOut} out</strong>`));
-  assert.ok(hubHtml.includes(`<div class="uhub-plan-price">${pricing.starterPrice}<span>`));
-  assert.ok(hubHtml.includes(`<div class="uhub-plan-price">${pricing.builderPrice}<span>`));
-  assert.ok(hubHtml.includes(`Tier 1 rates: ${pricing.starterIn} in / ${pricing.starterOut} out`));
-  assert.ok(hubHtml.includes(`Lowest Tier 2 rates: ${pricing.builderIn} / ${pricing.builderOut}`));
-  assert.ok(hubHtml.includes(`Compare Pro (${pricing.proPrice}) and Max (${pricing.maxPrice}) Plans`));
+  // Every Member Tier has a card, largest deposit first, with only Pro highlighted.
+  assert.deepEqual(
+    [...hubHtml.matchAll(/<div class="uhub-plan-price">(\$\d+)<span>/g)].map((m) => m[1]),
+    [...MEMBER_TIERS].sort((a, b) => b.priceUsd - a.priceUsd).map((t) => `$${t.priceUsd}`),
+  );
+  for (const t of MEMBER_TIERS) {
+    assert.ok(hubHtml.includes(`<li>${t.discountLabel} off live pay-as-you-go on the ${MEMBER_COVERED_MODELS.length} covered models for 30 days</li>`));
+    assert.ok(hubHtml.includes(`href="/console/balance/?plan=${t.id}"`));
+  }
+  assert.equal((hubHtml.match(/uhub-plan-card--featured/g) || []).length, 1);
+  assert.match(hubHtml, /uhub-plan-card--featured">\s*<div class="uhub-plan-head">\s*<h3>Pro<\/h3>/);
+  assert.match(hubHtml, /class="uhub-free-row"[\s\S]*?href="\/console\/keys\/"/);
+  // Tier cards carry no model prices; they say credits never expire.
+  assert.equal((hubHtml.match(/<li>Credits never expire<\/li>/g) || []).length, MEMBER_TIERS.length);
+  assert.doesNotMatch(hubHtml, /1214 Uncensored at \$/);
+  assert.doesNotMatch(hubHtml, /Tier [12] rates|on Builder Plan/);
 
   // Hero starter chips must sit inside [data-instant-try]: initUncensoredTry binds them from that root.
   const heroSection = hubHtml.match(/<section id="instant-try"[\s\S]*?<\/section>/)?.[0] || '';
@@ -538,14 +555,11 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
 
   // FAQ copy in content/uncensored/index.md is plain text, so guard it against plans-data drift.
   const hubSource = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'content', 'uncensored', 'index.md'), 'utf8');
-  assert.ok(hubSource.includes(`Starter Plan (${pricing.starterPrice}), Builder Plan (${pricing.builderPrice}), Pro Plan (${pricing.proPrice}), and Max Plan (${pricing.maxPrice})`));
+  assert.ok(hubSource.includes(`Starter (${pricing.starterPrice}), Builder (${pricing.builderPrice}), Pro (${pricing.proPrice}), and Max (${pricing.maxPrice})`));
   assert.ok(hubSource.includes(`${pricing.freeDailyTokens} free tokens per UTC day`));
   assert.ok(hubHtml.includes(`${pricing.freeDailyShort} free tokens/day`));
   assert.doesNotMatch(hubHtml, /Hardware TEE routes|5-hour caps/);
-  assert.ok(hubHtml.includes(`<li>${pricing.starterBenefit}</li>`));
-  assert.ok(hubHtml.includes(`<li>${pricing.builderBenefit}</li>`));
-  assert.equal(pricing.starterBenefit, `${tier('starter').rateTierLabel}s on the ${WHOLESALE_MODELS.length} covered models for 30 days`);
-  assert.ok(hubSource.includes(`down to ${pricing.flagshipIn} input and ${pricing.flagshipOut} output per 1M on DeepSeek V4.1 Flash 1214 Uncensored (Fast)`));
+  assert.ok(hubSource.includes('5% to 12% off live pay-as-you-go rates on 11 covered models'));
 
   // Sub-guides preserve article layout
   const subHtml = renderSeoPageHtml({
@@ -620,23 +634,22 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
 });
 
 test('hub models table never lists offline models under the "online and ready" claim', () => {
-  const html = renderHubModelsTableHtml([
+  const html = renderUncensoredTableHtml([
     { id: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', kind: 'uncensored', source: 'apple_silicon', status: 'busy' },
     { id: 'kimi-k3.1-pro-uncensored', name: 'Kimi K3.1 Pro Uncensored', kind: 'uncensored', source: 'router', status: 'off' },
   ]);
   assert.ok(html.includes('No uncensored models are live right now'));
-  assert.ok(renderHubModelsTableHtml([]).includes('list unavailable'));
+  assert.ok(renderUncensoredTableHtml([]).includes('list unavailable'));
   assert.equal(html.includes('GLM 5.3 Flash Uncensored'), false);
-  assert.equal(html.includes('Try &rarr;'), false);
 });
 
 test('hub "Free 1M/day" badge only marks free-pool (Apple Silicon, live, text) models', () => {
-  const html = renderHubModelsTableHtml([
-    { id: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', kind: 'uncensored', source: 'apple_silicon', modality: 'text', status: 'live' },
+  const html = renderUncensoredTableHtml([
+    { id: 'glm-5.3-flash-uncensored', name: 'GLM 5.3 Flash Uncensored', kind: 'uncensored', source: 'apple_silicon', modality: 'text', status: 'live', price: { prompt: '$0.096', completion: '$0.32' } },
     { id: 'pool-image-uncensored', name: 'Pool Image Uncensored', kind: 'uncensored', source: 'apple_silicon', modality: 'image', status: 'live' },
     { id: 'kimi-k3.1-pro-uncensored', name: 'Kimi K3.1 Pro Uncensored', kind: 'uncensored', source: 'router', modality: 'text', status: 'live' },
   ]);
-  const rowFor = (name) => html.split('<tr>').find((r) => r.includes(name)) || '';
+  const rowFor = (name) => html.split('<tr ').find((r) => r.includes(name)) || '';
   assert.match(rowFor('GLM 5.3 Flash Uncensored'), /Free 1M\/day/);
   assert.doesNotMatch(rowFor('Pool Image Uncensored'), /Free 1M\/day/);
   assert.doesNotMatch(rowFor('Kimi K3.1 Pro Uncensored'), /Free 1M\/day/);
@@ -655,11 +668,10 @@ test('hub model links fall back to /models/ when the model is not in the catalog
   );
 });
 
-test('spotlight Console deep link uses the catalog entry id, matching the live table', () => {
-  const catalog = [{ id: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash 1214 Uncensored (Fast)', kind: 'uncensored', source: 'router', status: 'live' }];
+test('spotlight Console deep link uses the catalog entry id', () => {
+  const catalog = [{ id: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored', kind: 'uncensored', source: 'router', status: 'live' }];
   const href = hubConsoleChatHref(catalog, 'deepseek-v4.1-flash-uncensored');
   assert.equal(href, '/console/?model=deepseek-v4.1-flash-uncensored');
-  assert.ok(renderHubModelsTableHtml(catalog).includes(`href="${href}"`));
   assert.equal(
     hubConsoleChatHref([{ id: 'deepseek/deepseek-v4.1-flash-uncensored' }], 'deepseek-v4.1-flash-uncensored'),
     '/console/?model=deepseek%2Fdeepseek-v4.1-flash-uncensored',

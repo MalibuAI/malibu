@@ -71,7 +71,7 @@ test('mergeRouterStats adds routed totals, 24h velocity, models count, and merge
       elapsed_seconds: 21_600,
     },
     models: [
-      { id: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash 1214 Uncensored (Fast)', modality: 'text', uncensored: true, tee: false, tokens_24h: 400_000_000, requests_24h: 1_800 },
+      { id: 'deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored', modality: 'text', uncensored: true, tee: false, tokens_24h: 400_000_000, requests_24h: 1_800 },
       { id: 'seedance-2.5', name: 'Seedance 2.5', modality: 'video', uncensored: false, tee: false, tokens_24h: 0, requests_24h: 12 },
     ],
     daily_90d: {
@@ -183,4 +183,22 @@ test('countLiveModels filters offline/unknown Mac and router entries and falls b
     router,
   });
   assert.deepEqual(noHealth, { total: 4, macCount: 2, routerCount: 2 });
+});
+
+test('normalizeRouterModels passes through positive integer demand_rank and dedupes case-insensitively', () => {
+  const models = normalizeRouterModels([
+    { id: 'DeepSeek-V4.1-Flash', name: 'DeepSeek V4.1 Flash', demand_rank: 2, tokens_24h: 100 },
+    { id: 'deepseek-v4.1-flash', name: 'Duplicate Lowercase', demand_rank: 1, tokens_24h: 999 },
+    { id: 'glm-5.3', name: 'GLM 5.3', demand_rank: 0 },
+    { id: 'gpt-6.2-astra', name: 'GPT-6.2 Astra', demand_rank: -3 },
+    { id: 'gemini-4-neon', name: 'Gemini 4 Neon', demand_rank: 'not-a-number' },
+    { id: 'kimi-k3', name: 'Kimi K3', demand_rank: 3.9 },
+  ]);
+  assert.equal(models.length, 5);
+  assert.equal(models[0].id, 'DeepSeek-V4.1-Flash');
+  assert.equal(models[0].demand_rank, 2);
+  assert.equal('demand_rank' in models[1], false);
+  assert.equal('demand_rank' in models[2], false);
+  assert.equal('demand_rank' in models[3], false);
+  assert.equal(models[4].demand_rank, 3);
 });

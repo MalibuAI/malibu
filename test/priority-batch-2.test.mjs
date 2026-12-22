@@ -41,7 +41,7 @@ const SAMPLE_RATE_CARD = {
       completion_rate_per_mtok: 480000,
       prompt_cache_hit_rate_per_mtok: 30000,
     },
-    'deepseek/deepseek-v4.1-flash-uncensored-tee': {
+    'deepseek/deepseek-v4.1-flash-1214-uncensored-tee': {
       prompt_rate_per_mtok: 290000,
       completion_rate_per_mtok: 1190000,
       prompt_cache_hit_rate_per_mtok: 29000,
@@ -80,7 +80,7 @@ const SAMPLE_LIVE_MODELS = {
       },
     },
     {
-      id: 'deepseek/deepseek-v4.1-flash-uncensored-tee',
+      id: 'deepseek/deepseek-v4.1-flash-1214-uncensored-tee',
       owned_by: 'deepseek',
       available: true,
       context_length: 524288,
@@ -118,7 +118,7 @@ test('public /models/ catalog enriches live context_length, max_output_tokens, c
 
   // -tee SKU must keep its own pricing AND its own live metadata (never collapsed onto non-TEE)
   const nonTee = catalog.find((m) => m.id === 'deepseek-v4.1-flash-uncensored');
-  const tee = catalog.find((m) => m.id === 'deepseek-v4.1-flash-uncensored-tee');
+  const tee = catalog.find((m) => m.id === 'deepseek-v4.1-flash-1214-uncensored-tee');
   assert.ok(nonTee && tee);
   assert.equal(nonTee.tee, false);
   assert.equal(tee.tee, true);
@@ -139,7 +139,7 @@ test('public /models/ catalog enriches live context_length, max_output_tokens, c
   const tableHtml = renderPricingTable({ models: [] }, SAMPLE_RATE_CARD, null, SAMPLE_LIVE_MODELS);
   assert.match(tableHtml, /data-copy-id="gpt-6\.2-astra"/);
   assert.match(tableHtml, /data-model-href="\/models\/gpt-6\.2-astra\/"/);
-  assert.match(tableHtml, /data-model-href="\/models\/deepseek-v4\.1-flash-uncensored-tee\/"/);
+  assert.match(tableHtml, /data-model-href="\/models\/deepseek-v4\.1-flash-1214-uncensored-tee\/"/);
   assert.match(tableHtml, /pricing-live-dot/);
   assert.doesNotMatch(tableHtml, /pricing-cell-caps|Try in Console/);
 
@@ -154,12 +154,12 @@ test('public /models/ catalog enriches live context_length, max_output_tokens, c
   assert.match(cardsHtml, /Copy model ID/);
   assert.match(cardsHtml, /Try in Console →/);
 
-  assert.equal(consoleTryHref('deepseek-v4.1-flash-uncensored-tee'), '/console/?model=deepseek-v4.1-flash-uncensored-tee');
+  assert.equal(consoleTryHref('deepseek-v4.1-flash-1214-uncensored-tee'), '/console/?model=deepseek-v4.1-flash-1214-uncensored-tee');
 });
 
 test('public /models/ handles missing live /v1/models gracefully and escapes XSS payloads', () => {
   const fallbackTable = renderPricingTable({ models: [] }, SAMPLE_RATE_CARD, null, null);
-  assert.match(fallbackTable, /DeepSeek V4\.1 Flash Uncensored TEE/);
+  assert.match(fallbackTable, /DeepSeek V4\.1 Flash 1214 Uncensored TEE/);
   assert.match(fallbackTable, /\$0\.29/);
 
   const xssHtml = renderPublicCapabilityBadgesHtml({
@@ -265,8 +265,9 @@ test('Console Activity filters errors/402 cleanly, aggregates per-model spend/to
 
   const callout402 = renderBalance402CalloutHtml(1);
   assert.ok(callout402.includes('/console/balance/?plan=builder'));
-  assert.ok(callout402.includes('Starter Plan ($9)'));
-  assert.ok(callout402.includes('Builder Plan ($19)'));
+  assert.ok(callout402.includes('Starter'));
+  assert.ok(callout402.includes('Builder'));
+  assert.ok(callout402.includes('5% to 12% off 11 covered models'));
   assert.equal(/[—–]/.test(callout402), false);
   assert.equal(/Wholesale Pass/i.test(callout402), false);
 });
@@ -294,13 +295,13 @@ test('Console Home and Billing contextual Malibu Plans upgrade prompt triggers o
   assert.equal(both.reason, 'both');
 
   const homeHtml = renderUpgradePromptHtml(both, { surface: 'home' });
-  assert.ok(homeHtml.includes('Starter Plan ($9)'));
-  assert.ok(homeHtml.includes('Builder Plan ($19)'));
-  assert.ok(homeHtml.includes('uncensored, frontier, and coding models'));
-  assert.ok(homeHtml.includes('GLM 5.3 Flash Uncensored'));
-  assert.ok(homeHtml.includes('DeepSeek V4.1 Flash'));
-  assert.ok(homeHtml.includes('Pro Plan'));
-  assert.ok(homeHtml.includes('Max Plan'));
+  assert.ok(homeHtml.includes('Starter ($9)'));
+  assert.ok(homeHtml.includes('Builder ($19)'));
+  assert.ok(homeHtml.includes('11 covered models'));
+  assert.ok(homeHtml.includes('GLM 5.3 Uncensored'));
+  assert.ok(homeHtml.includes('DeepSeek V4.1 Flash 1214'));
+  assert.ok(homeHtml.includes('Pro'));
+  assert.ok(homeHtml.includes('Max'));
   assert.ok(homeHtml.includes('non-expiring universal credits'));
   assert.ok(homeHtml.includes('/console/balance/?plan=starter'));
   assert.ok(homeHtml.includes('/console/balance/?plan=builder'));

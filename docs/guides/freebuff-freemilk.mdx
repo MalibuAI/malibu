@@ -20,10 +20,10 @@ A new key comes with 1,000,000 free tokens per day (input + output, reset at 00:
 ## Step 1: Get a key
 
 1. Open [malibu.tech/console/keys](https://malibu.tech/console/keys).
-2. Sign in with GitHub or a wallet, then create a key.
+2. Sign in with Google, GitHub, or a wallet, then create a key.
 3. Copy the `mp_*` key. It is shown once, so save it right away.
 
-No GitHub or wallet? The instant email signup in [SETUP.md](https://malibu.tech/SETUP.md) issues a key with the same free allowance.
+Setting up a coding agent? The prompt in [SETUP.md](https://malibu.tech/SETUP.md) lets it get its own key after you approve a code in your browser.
 
 Check that the key works before you paste it into the agent:
 
@@ -93,18 +93,20 @@ Both models support OpenAI tool calls and structured output, which agent loops d
 
 Add funds in [Console -> Balance](https://malibu.tech/console/balance/) by card (Stripe Checkout), USDC on Base, or USDT on Tron (TRC-20). Prepaid balances do not expire and pay for every model in the catalog, including Claude, GPT, and Gemini.
 
-For steady coding agent use, pick a [Malibu Plan](https://malibu.tech/plans/): either a 100%-credits-kept plan (Starter Plan `$9` or Builder Plan `$19`, shown below; Pro Plan `$49` and Max Plan `$149` share Builder's Tier 2 rates) for discounted rates on covered DeepSeek and Qwen models. For one flat price, pick the [Unlimited Plan](https://malibu.tech/unlimited/) (`$29` per 30 days on `deepseek-v4.1-flash-1214` with no monthly token cap, 50 seats).
+For steady coding agent use, use [Member Tiers](https://malibu.tech/plans/): deposit `$9` or more in 30 days and 100% stays as credits while you get 5% to 12% off live pay-as-you-go prices on 11 covered models (Starter `$9` and Builder `$19` shown below; Pro `$49` is 10% off and Max `$149` is 12% off). For one flat price, pick the [Unlimited Plan](https://malibu.tech/unlimited/) (`$29` per 30 days on `deepseek-v4.1-flash-1214` with no monthly token cap).
 
-| Malibu Plan | Fresh deposit / 30d | `deepseek-v4.1-flash` per 1M (in / out) | `deepseek-v4.1-flash-uncensored` per 1M (in / out) |
+| Member Tier | Deposited in 30 days | `deepseek-v4.1-flash-1214` per 1M (in / out) | `deepseek-v4.1-flash-1214-uncensored` per 1M (in / out) |
 | --- | --- | --- | --- |
-| Starter Plan | $9 (kept as credits) | $0.016 / $0.110 | $0.135 / $0.510 |
-| Builder Plan | $19 (kept as credits) | $0.014 / $0.105 | $0.128 / $0.485 |
+| Starter (5% off) | $9 (kept as credits) | $0.094 / $0.375 | $0.133 / $0.456 |
+| Builder (8% off) | $19 (kept as credits) | $0.091 / $0.363 | $0.129 / $0.442 |
 
-Starter, Builder, Pro, and Max Plans commit a fresh deposit equal to the plan price, and 100% of that deposit stays in your balance as non-expiring universal credits. Models outside a plan bill at the standard [rate card](https://api.malibu.tech/v1/rate-card) from your prepaid credits.
+The Fast route `deepseek-v4.1-flash-uncensored` from Step 3 is not a covered model and always bills at pay-as-you-go. For the member rate, use `deepseek-v4.1-flash-1214-uncensored` in the `/byok add` command instead.
+
+Paid deposits by card, Base USDC, or Tron USDT over the last 30 days set your plan automatically, with nothing to subscribe to, and 100% of every deposit stays in your balance as non-expiring universal credits. Models outside the 11 covered models bill at the standard [rate card](https://api.malibu.tech/v1/rate-card?include_routed=1) from your prepaid credits.
 
 ## Privacy
 
-Free pool requests are served by admitted community Macs that process prompts in host memory. They are not a hardware TEE. For code that must stay inside an enclave, switch the model to `deepseek-v4.1-flash-uncensored-tee`, which runs on Intel TDX. You can check the live attestation in your browser at [malibu.tech/verify](https://malibu.tech/verify/), and read how retention is confined in [Confined ZDR & EHBP](/network/confined-zdr).
+Free pool requests are served by admitted community Macs that process prompts in host memory. They are not a hardware TEE. For code that must stay inside an enclave, switch the model to `deepseek-v4.1-flash-1214-uncensored-tee`, which runs on Intel TDX. You can check the live attestation in your browser at [malibu.tech/verify](https://malibu.tech/verify/), and read how retention is confined in [Confined ZDR & EHBP](/network/confined-zdr).
 
 ## Troubleshooting
 

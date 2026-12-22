@@ -44,7 +44,7 @@ const SAMPLE_ROWS = [
     request_id: 'req_routed_2',
     created_at: '2026-12-12T10:50:00Z',
     kind: 'text',
-    model: 'deepseek-v4.1-flash-uncensored-tee',
+    model: 'deepseek-v4.1-flash-1214-uncensored-tee',
     key_id: 'key_2',
     key_prefix: 'mp_live_cd34',
     ttft_ms: null,

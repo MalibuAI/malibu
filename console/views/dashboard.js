@@ -1,25 +1,23 @@
 import {
-  getUsage, getBalance, getStake, getStatus, getRateCard, getMyPlan, createPrepaidAccount,
+  getUsage, getBalance, getStatus, getRateCard, getMyPlan, createPrepaidAccount,
   listModels, authMode, saveKey, isInvalidLocalCredential,
   formatTokenCount, formatMicroUsd, estimateUsageRowUsd,
   aggregateLocalUsage, inferPlan, quotaPct, fetchNetworkOverview,
 } from '../api.js';
+import { CREATE_KEY_LABEL, createNoLoginKey } from '../no-login-key.mjs';
 import { invalidLocalKeyRecovery, clearFailedRecovery } from '../credential-state.mjs';
 import { mountPlansBanner } from '../plans-banner.mjs';
 import { evaluateUpgradePromptState, renderUpgradePromptHtml } from './upgrade-prompt.mjs';
 import { modelDisplayName } from '../../j/network-routability.mjs';
-import { buildChartSeries, buildPaymentRailPills, reqTimestamp, summarizeLiveModels } from './dashboard-helpers.mjs';
+import {
+  buildChartSeries, buildPaymentRailPills, formatAxisLabel, reqTimestamp, summarizeLiveModels, usageDayNote,
+} from './dashboard-helpers.mjs';
 import { isTronRailEnabled, getStripeCardMeta } from './balance-helpers.mjs';
 
 export const title = 'Home';
 
-function formatAxisLabel(ts, windowKey) {
-  const d = new Date(ts);
-  if (windowKey === 'today') return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
-}
 
-function renderSvgChart({ buckets, start, now }, windowKey, metric) {
+function renderSvgChart({ buckets, start, end, usedTimeseries }, windowKey, metric) {
   const w = 560;
   const h = 132;
   const padX = 8;
@@ -58,9 +56,9 @@ function renderSvgChart({ buckets, start, now }, windowKey, metric) {
         <text x="${w - padX}" y="${padY - 2}" text-anchor="end" fill="rgba(250,251,255,0.45)" font-family="JetBrains Mono, monospace" font-size="9.5">${topTick}</text>
       </svg>
       <div class="chart-axis-labels">
-        <span>${formatAxisLabel(start, windowKey)}</span>
-        <span>${formatAxisLabel((start + now) / 2, windowKey)}</span>
-        <span>${formatAxisLabel(now, windowKey)}</span>
+        <span>${formatAxisLabel(start, windowKey, { utcDays: usedTimeseries })}</span>
+        <span>${formatAxisLabel((start + end) / 2, windowKey, { utcDays: usedTimeseries })}</span>
+        <span>${formatAxisLabel(end, windowKey, { utcDays: usedTimeseries })}</span>
       </div>
     </div>`;
 }
@@ -101,10 +99,10 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
   root.innerHTML = `
     <div data-plans-banner-slot></div>
     <div class="home-top-bar">
-      <p class="sub">Discounted router balance, 1M/day free tier on eligible accounts, Malibu Plans, and recent gateway requests.</p>
+      <p class="sub">Discounted router balance, 1M/day free tier on eligible accounts, Member Tiers, and recent gateway requests.</p>
       <div class="home-top-actions">
         <button class="btn ghost" type="button" data-go="keys">+ Create API key</button>
-        <button class="btn" type="button" data-go="balance">Plans &amp; Credits</button>
+        <button class="btn" type="button" data-go="balance">Pricing &amp; Credits</button>
       </div>
     </div>
     <div data-content class="empty">Loading…</div>`;
@@ -119,23 +117,17 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
   async function handlePrepaidCreate(btn) {
     btn.disabled = true;
     try {
-      const res = await createPrepaidAccount();
-      const apiKey = res?.api_key || res?.key || '';
-      if (!apiKey) {
-        toast?.('Prepaid account created — inspect API keys or Billing.', 'error');
-        btn.disabled = false;
-        return;
-      }
-      if (!saveKey(apiKey)) {
-        toast?.('Could not store API key in this browser.', 'error');
+      const choice = await createNoLoginKey({
+        create: createPrepaidAccount, save: saveKey, hasCurrentKey: authMode() === 'key',
+      });
+      if (choice === 'keep') {
         btn.disabled = false;
         return;
       }
       onAuthChanged?.();
-      toast?.('Keyless USDC account created and saved on this device. Back up your key in API keys.');
       await render();
     } catch (e) {
-      toast?.(e?.message || 'Could not create keyless prepaid account.', 'error');
+      toast?.(e?.message || 'Could not create an API key.', 'error');
       btn.disabled = false;
     }
   }
@@ -217,17 +209,17 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         <div class="auth-banner">
           <div>
             <h2>Sign in or fund a Pay-As-You-Go account</h2>
-            <p>Sign in with ${oauthProviders}, or an active Phantom / EVM wallet (or mint an instant email API key) to unlock <strong>1,000,000 free tokens/day</strong> on eligible free-tier models (no card, no KYC). Brand-new empty wallets start in prepaid mode and unlock the 1M/day tier after any $1+ deposit, or you can create a keyless USDC prepaid API account for pay-per-token routing.</p>
+            <p>Sign in with ${oauthProviders}, or an active Phantom / EVM wallet to unlock <strong>1,000,000 free tokens/day</strong> on eligible free-tier models (no card, no KYC). Brand-new empty wallets start in prepaid mode and unlock the 1M/day tier after any $1+ deposit, or you can create an API key without signing in and pay as you go. That key can't be recovered if you lose it.</p>
           </div>
           <div class="row" style="margin-top:0;">
             <button class="btn" type="button" data-action="signin">Sign in</button>
-            <button class="btn ghost" type="button" data-action="prepaid">Create keyless USDC key</button>
+            <button class="btn ghost" type="button" data-action="prepaid">${CREATE_KEY_LABEL}</button>
             <button class="btn ghost" type="button" data-go="chat">Open Chat →</button>
           </div>
         </div>
         <div class="what-you-get-grid" aria-label="What you get on Malibu">
           <div class="what-you-get-card">
-            <div class="lbl">Up to 95% cheaper tokens</div>
+            <div class="lbl">Up to 71% cheaper tokens</div>
             <div class="val">All live models</div>
             <div class="hint">DeepSeek V4.1 Flash, Claude, GPT, and Gemini below official API rates.</div>
             <button type="button" class="linkish" data-go="models">Compare model discounts →</button>
@@ -239,16 +231,10 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
             <button type="button" class="linkish" data-go="chat">Open Chat &amp; Agent →</button>
           </div>
           <div class="what-you-get-card">
-            <div class="lbl">Malibu Plans ($9 to $149)</div>
+            <div class="lbl">Member Tiers ($9 to $149)</div>
             <div class="val">100% kept</div>
             <div class="hint">Deposits stay spendable forever as credits. Or pick the flat-rate <a href="/unlimited/">Unlimited Plan</a>.</div>
-            <button type="button" class="linkish" data-go="balance">See Plans &amp; rates →</button>
-          </div>
-          <div class="what-you-get-card">
-            <div class="lbl">API Key Sellers Market</div>
-            <div class="val">Earn USDC</div>
-            <div class="hint">List spare lab keys or surplus cloud quota, set 50% to 95% rates, earn Base USDC.</div>
-            <button type="button" class="linkish" data-go="earn">Open Seller Earn →</button>
+            <button type="button" class="linkish" data-go="balance">See Pricing &amp; rates →</button>
           </div>
         </div>
         <div class="panel">
@@ -265,10 +251,9 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
     }
 
     try {
-      const [usage, balance, stake, rateCard, planData] = await Promise.all([
+      const [usage, balance, rateCard, planData] = await Promise.all([
         getUsage(period),
         getBalance().catch(() => null),
-        getStake().catch(() => null),
         getRateCard().catch(() => null),
         getMyPlan().catch(() => null),
       ]);
@@ -312,6 +297,8 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         { estimateRowUsd: estimateUsageRowUsd },
       );
 
+      const dayNote = usageDayNote(series, period);
+
       const avail = Number(balance?.available);
       const creditBal = Number(balance?.credit_balance);
       const totalAvailUsd = Number.isFinite(avail)
@@ -325,7 +312,6 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         isTronEnabled: isTronRailEnabled,
         getStripeMeta: getStripeCardMeta,
       });
-      const stakeAllowance = stake?.daily_tokens_limit ?? stake?.allowance ?? stake?.daily_allowance ?? null;
       const upgradeState = evaluateUpgradePromptState({
         availableUsd: totalAvailUsd,
         quotaPercent: pct,
@@ -342,10 +328,9 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
       el.className = '';
       el.innerHTML = `
         <div class="console-quick-strip" aria-label="Quick navigation across Malibu Console">
-          <button type="button" class="quick-pill" data-go="models"><strong>Models</strong><span>Up to 95% off official</span></button>
-          <button type="button" class="quick-pill" data-go="balance"><strong>Malibu Plans</strong><span>$9-$149 · 100% credits kept</span></button>
+          <button type="button" class="quick-pill" data-go="models"><strong>Models</strong><span>Up to 71% off official</span></button>
+          <button type="button" class="quick-pill" data-go="balance"><strong>Member Tiers</strong><span>$9-$149 · 100% credits kept</span></button>
           <button type="button" class="quick-pill" data-go="keys"><strong>API Keys</strong><span>OpenAI &amp; Anthropic URL</span></button>
-          <button type="button" class="quick-pill" data-go="earn"><strong>Sell API Keys</strong><span>Earn Base USDC</span></button>
         </div>
         <div class="home-hero-grid">
           <div class="console-card">
@@ -370,7 +355,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
             ${renderSvgChart(series, period, metric)}
             <p class="hint" style="margin:8px 0 0;font-size:11.5px;">${series.usedTimeseries
               ? 'Aggregates all gateway requests in your selected window (14d max retention).'
-              : 'Timeline plots the latest gateway requests (up to 20 rows, 14d max retention); model totals aggregate your full selected window.'}</p>
+              : 'Timeline plots the latest gateway requests (up to 20 rows, 14d max retention); model totals aggregate your full selected window.'}${dayNote ? ` ${esc(dayNote)}` : ''}</p>
             ${renderModelSummary(models, rateCard)}
           </div>
 
@@ -396,15 +381,14 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
 
             <div class="quota-well">
               <div class="quota-well-head">
-                <span>Daily Free Quota (${esc(usage?.billing_class || q.billing_class || plan.label)})</span>
+                <span>Daily Free Quota</span>
                 <strong>${limit > 0 ? `${formatTokenCount(remaining)} left` : 'Prepaid ledger'}</strong>
               </div>
               ${limit > 0 ? `
               <div class="bar-track" style="margin:8px 0 6px;"><div class="bar-fill ${pct >= 80 ? 'warn' : ''}" style="width:${pct.toFixed(1)}%"></div></div>
-              <div class="hint" style="font-size:11.5px;margin:0;">${formatTokenCount(used + reserved)} of ${formatTokenCount(limit)} daily tokens · applies to eligible free-tier pool models.</div>
+              <div class="hint" style="font-size:11.5px;margin:0;">${formatTokenCount(used + reserved)} of ${formatTokenCount(limit)} daily tokens · applies to GLM 5.3 Flash Uncensored.</div>
               ` : `
               <div class="hint" style="font-size:11.5px;margin:6px 0 0;">Pay-as-you-go accounts bill strictly from your credit balance with zero daily free grant.</div>`}
-              ${stakeAllowance != null ? `<div class="hint" style="font-size:11.5px;margin:6px 0 0;color:#FFC629;">$MALIBU stake allowance: +${formatTokenCount(Number(stakeAllowance) || 0)}/day</div>` : ''}
             </div>
 
             ${upgradePromptHtml}

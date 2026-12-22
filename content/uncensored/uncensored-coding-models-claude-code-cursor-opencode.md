@@ -33,7 +33,7 @@ Every coding agent needs reliable tool-calling output, clear diff formatting, an
 - **`glm-5.3-flash-uncensored`**: Alternate uncensored family with strong instruction following for patch proposals, repository migrations, and code review comments, also testable in the [browser demo](/uncensored/#instant-try).
 - **`qwen-4-35b-uncensored`**: Balanced dialogue and structured formatting across multi-turn agent loops and specification-heavy tasks.
 - **`kimi-k3.1-pro-uncensored`**: Higher-capacity reasoning option when tackling complex architectural changes or cross-module refactors.
-- **`deepseek-v4.1-flash-uncensored-tee`**: Billed on its separate confidential TEE rate schedule in the live table below; executes inside attested Intel TDX enclaves for proprietary source code.
+- **`deepseek-v4.1-flash-1214-uncensored-tee`**: Billed on its separate confidential TEE rate schedule in the live table below; executes inside attested Intel TDX enclaves for proprietary source code.
 
 ## Cursor setup
 
@@ -83,7 +83,7 @@ Rates below per 1M tokens are injected at build time from the live catalog rate 
 
 <!--live:uncensored-table-->
 
-Usage deducts from active [Malibu Plans](/plans/) allowances or Base USDC balance, and new accounts receive the documented free daily quota from [API keys](/console/keys/).
+Usage is billed from your universal credit balance, at [Member Tier](/plans/) rates on covered models when a tier is active, and new accounts receive the documented free daily quota from [API keys](/console/keys/).
 
 ## Verification and data handling
 

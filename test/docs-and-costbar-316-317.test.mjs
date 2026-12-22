@@ -46,7 +46,7 @@ test('#316 dedicated integration docs cover all 15 tools, docs.json nav, Cursor 
     const content = readFileSync(abs, 'utf8');
     assert.ok(content.includes('https://api.malibu.tech'), `${rel} missing api.malibu.tech endpoint`);
     assert.ok(content.includes('glm-5.3-flash-uncensored'), `${rel} missing canonical free default model ID`);
-    assert.ok(content.includes('deepseek-v4.1-flash-uncensored-tee'), `${rel} missing TEE model ID`);
+    assert.ok(content.includes('deepseek-v4.1-flash-1214-uncensored-tee'), `${rel} missing TEE model ID`);
     const navSlug = rel.replace(/^docs\//, '').replace(/\.mdx$/, '');
     assert.equal(allNavPages.has(navSlug), true, `${navSlug} not wired into docs/docs.json`);
   }
@@ -101,7 +101,7 @@ test('#317 97/2/1 agent cost strip computes dynamic live costs, excludes qwen-4-
       'deepseek-v4.1-flash',
       'glm-5.3-flash-uncensored',
       'deepseek-v4.1-flash-uncensored',
-      'deepseek-v4.1-flash-uncensored-tee',
+      'deepseek-v4.1-flash-1214-uncensored-tee',
     ],
   );
   assert.equal(cards.some((c) => c.id.includes('qwen')), false);
@@ -134,7 +134,7 @@ test('#317 97/2/1 agent cost strip computes dynamic live costs, excludes qwen-4-
       price: { prompt: '$0.01', completion: '$0.02', cached: '$0.001' },
     },
     {
-      id: 'deepseek-v4.1-flash-uncensored-tee',
+      id: 'deepseek-v4.1-flash-1214-uncensored-tee',
       name: 'Spoofed Non-TEE Over TEE ID',
       tee: false,
       price: { prompt: '$0.01', completion: '$0.02', cached: '$0.001' },
@@ -151,9 +151,9 @@ test('#317 97/2/1 agent cost strip computes dynamic live costs, excludes qwen-4-
   const nonTeeUncensored = spoofedCards.find((c) => c.id === 'deepseek-v4.1-flash-uncensored');
   assert.ok(nonTeeUncensored && nonTeeUncensored.tee === false);
   assert.equal(nonTeeUncensored.paygMix, cards.find((c) => c.id === 'deepseek-v4.1-flash-uncensored').paygMix);
-  const teeCard = spoofedCards.find((c) => c.id === 'deepseek-v4.1-flash-uncensored-tee');
+  const teeCard = spoofedCards.find((c) => c.id === 'deepseek-v4.1-flash-1214-uncensored-tee');
   assert.ok(teeCard && teeCard.tee === true);
-  assert.equal(teeCard.paygMix, cards.find((c) => c.id === 'deepseek-v4.1-flash-uncensored-tee').paygMix);
+  assert.equal(teeCard.paygMix, cards.find((c) => c.id === 'deepseek-v4.1-flash-1214-uncensored-tee').paygMix);
   assert.equal(
     spoofedCards.some((c) => c.id === 'deepseek-v4.1-flash'),
     false,
@@ -185,7 +185,7 @@ test('#317 97/2/1 agent cost strip computes dynamic live costs, excludes qwen-4-
     ['claude-opus-5.5', 'Claude Opus 5.5', '34% off', 'claude.svg'],
     ['gpt-6.2-astra', 'GPT 6.2 Astra', '50% off', 'openai.svg'],
     ['gemini-4-neon', 'Gemini 4 Neon', '38% off', 'gemini.svg'],
-    ['deepseek-v4.1-flash', 'DeepSeek V4.1 Flash', '86% off', 'deepseek.svg'],
+    ['deepseek-v4.1-flash', 'DeepSeek V4.1 Flash', '71% off', 'deepseek.svg'],
   ]) {
     assert.ok(popularHtml.includes(`href="/models/${slug}/"`), `popular strip missing ${slug} link`);
     assert.ok(popularHtml.includes(label), `popular strip missing ${label}`);
@@ -207,11 +207,11 @@ test('#317 97/2/1 agent cost strip computes dynamic live costs, excludes qwen-4-
 
   const estModels = buildEstimatorModels(catalog);
   const dsUncensored = estModels.find((m) => m.id === 'deepseek-v4.1-flash-uncensored');
-  const dsTee = estModels.find((m) => m.id === 'deepseek-v4.1-flash-uncensored-tee');
+  const dsTee = estModels.find((m) => m.id === 'deepseek-v4.1-flash-1214-uncensored-tee');
   assert.ok(dsUncensored && dsUncensored.tee === false, 'Estimator must expose non-TEE deepseek-v4.1-flash-uncensored');
-  assert.ok(dsTee && dsTee.tee === true, 'Estimator must expose TEE deepseek-v4.1-flash-uncensored-tee');
+  assert.ok(dsTee && dsTee.tee === true, 'Estimator must expose TEE deepseek-v4.1-flash-1214-uncensored-tee');
   assert.equal(dsUncensored.cacheRate, cards.find((c) => c.id === 'deepseek-v4.1-flash-uncensored').cachedRate);
-  assert.equal(dsTee.cacheRate, cards.find((c) => c.id === 'deepseek-v4.1-flash-uncensored-tee').cachedRate);
+  assert.equal(dsTee.cacheRate, cards.find((c) => c.id === 'deepseek-v4.1-flash-1214-uncensored-tee').cachedRate);
 
   const est97 = computeEstimatorCost(dsUncensored, { inputM: 10, outputM: 1, cachePct: 97 });
   assert.ok(Math.abs(est97.cachedInM - 9.7) < 1e-9);

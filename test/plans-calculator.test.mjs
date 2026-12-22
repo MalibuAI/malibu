@@ -10,6 +10,8 @@ import {
   computeTokenPower,
   formatBlendedUsd,
   formatCompactTokens,
+  renderMemberRateRowsHtml,
+  sortMemberModelsByDemand,
 } from '../src/plans-page.mjs';
 
 test('exact rate card and model ID parity with billing rate table', () => {
@@ -25,7 +27,7 @@ test('exact rate card and model ID parity with billing rate table', () => {
   assert.deepEqual(byApiId['deepseek-v4.1-flash'].t1, { in: 0.016, out: 0.110, cached: 0.0025 });
   assert.deepEqual(byApiId['deepseek-v4.1-flash'].t2, { in: 0.014, out: 0.105, cached: 0.0025 });
 
-  assert.deepEqual(byApiId['deepseek-v4.1-flash-uncensored'].payg, { in: 0.150, out: 0.550, cached: 0.030 });
+  assert.deepEqual(byApiId['deepseek-v4.1-flash-uncensored'].payg, { in: 0.150, out: 0.560, cached: 0.030 });
   assert.deepEqual(byApiId['deepseek-v4.1-flash-uncensored'].t1, { in: 0.135, out: 0.510, cached: 0.030 });
   assert.deepEqual(byApiId['deepseek-v4.1-flash-uncensored'].t2, { in: 0.128, out: 0.485, cached: 0.030 });
 
@@ -139,10 +141,14 @@ test('standard 3:1 chat (75% prompt / 25% completion) token counts across all mo
   assert.ok(proQwen.multiplier > 1.2);
 });
 
-test('tiers, models, workloads, and SSR calculator parity invariants hold', () => {
+test('tiers, models, workloads, and SSR calculator parity invariants hold', async () => {
+  const { MEMBER_COVERED_MODELS, MEMBER_TIERS, computeMemberSavings } = await import('../src/plans-data.mjs');
+  const { MEMBER_RATE_CARD_SNAPSHOT } = await import('../src/plans-page.mjs');
   assert.equal(WHOLESALE_TIERS.length, 4);
   assert.deepEqual(WHOLESALE_TIERS.map((t) => t.priceUsd), [9, 19, 49, 149]);
-  assert.equal(WHOLESALE_MODELS.length, 3);
+  assert.equal(MEMBER_TIERS.length, 4);
+  assert.deepEqual(MEMBER_TIERS.map((t) => t.discountBps), [500, 800, 1000, 1200]);
+  assert.equal(MEMBER_COVERED_MODELS.length, 11);
   for (const w of Object.values(WORKLOAD_PRESETS)) {
     assert.ok(Math.abs(w.promptPct + w.completionPct - 1) < 1e-9);
   }
@@ -150,30 +156,24 @@ test('tiers, models, workloads, and SSR calculator parity invariants hold', () =
     Math.abs(blendedRatePerMillion({ in: 0.1, out: 0.4 }, WORKLOAD_PRESETS.standard) - 0.175) < 1e-12,
   );
 
-  // Verify static SSR numbers in plans/index.html match initial computeTokenPower() output (zero hydration flash).
+  // Verify static SSR numbers in plans/index.html match initial computeMemberSavings() output (zero hydration flash).
   const html = readFileSync(join(process.cwd(), 'plans/index.html'), 'utf8');
-  const initial = computeTokenPower({
+  const initial = computeMemberSavings({
     tierId: 'builder',
-    modelId: 'deepseek-v4.1-flash',
+    modelId: 'deepseek/deepseek-v4.1-flash-1214',
     workloadId: 'coding',
+    paygRates: MEMBER_RATE_CARD_SNAPSHOT['deepseek/deepseek-v4.1-flash-1214'],
   });
-  assert.ok(html.includes(`${formatCompactTokens(initial.malibuTokens)} tokens`));
-  assert.ok(html.includes(`${formatCompactTokens(initial.boundlessTokens)} tokens`));
-  assert.ok(html.includes(`${initial.multiplier.toFixed(1)}x more tokens on Malibu`));
-  assert.ok(html.includes(`${formatBlendedUsd(initial.malibuBlendedPerM)} / 1M blended`));
-  assert.ok(html.includes(`${formatBlendedUsd(initial.boundlessBlendedPerM)} / 1M blended`));
+  assert.ok(html.includes(`${formatCompactTokens(initial.memberTokens)} tokens`));
+  assert.ok(html.includes(`${formatCompactTokens(initial.paygTokens)} tokens`));
+  assert.ok(html.includes(`${initial.discountLabel} off live PAYG`));
+  assert.ok(html.includes(`${formatBlendedUsd(initial.memberBlendedPerM)} / 1M blended`));
+  assert.ok(html.includes(`${formatBlendedUsd(initial.paygBlendedPerM)} / 1M blended`));
   assert.ok(html.includes(`$${initial.budgetUsd} non-expiring universal credits`));
-  assert.ok(html.includes(`$${Math.round(initial.boundlessEquivUsd)} worth at market PAYG for $${initial.budgetUsd}`));
-  assert.ok(html.includes('$257 worth at market PAYG for $19'));
-  assert.ok(html.includes(`${formatCompactTokens(initial.paygTokens)} tokens (${formatBlendedUsd(initial.paygBlendedPerM)} / 1M blended)`));
-  assert.ok(!html.includes('+30.0M'));
-  assert.ok(!html.includes('853M total tokens'));
-  assert.ok(!html.includes('1M/day free pool'));
-  assert.ok(!html.includes('every Base USDC top-up'));
-  assert.ok(!html.includes('all open-weight models'));
-  assert.ok(html.includes('qwen-4-35b-uncensored'));
-  assert.ok(html.includes('deepseek-v4.1-flash-uncensored-tee'));
-  assert.ok(!html.includes('qwen/qwen4-35b-a3b-uncensored'));
+  assert.ok(html.includes(`$${initial.paygEquivUsd.toFixed(2)} of tokens for $${initial.budgetUsd}`));
+  assert.ok(html.includes(`+${formatCompactTokens(initial.extraTokens)} extra tokens (+$${initial.savedValueUsd.toFixed(2)} value)`));
+  assert.ok(html.includes('qwen-4-35b-a3b-uncensored'));
+  assert.ok(html.includes('deepseek-v4.1-flash-1214-uncensored-tee'));
 
   // Verify zero em/en dashes in plans/index.html and src/plans-page.mjs.
   assert.equal(html.match(/[—–]/), null, 'Found em/en dash in plans/index.html');
@@ -187,31 +187,27 @@ test('tiers, models, workloads, and SSR calculator parity invariants hold', () =
   const headSection = html.split('</head>')[0];
   assert.equal(headSection.match(/boundless|wholesale/i), null, 'Found "Boundless" or "Wholesale" in plans/index.html <head>');
 
-  // Verify CRO mental accounting flip, Builder risk-reversal microcopy, and progressive disclosure of API slugs.
+  // Verify CRO mental accounting flip and progressive disclosure of API slugs.
   assert.ok(html.includes('Effective membership fee: $0'));
-  assert.ok(html.includes('100% kept as credits · Never expires · Auto-renew optional'));
-  assert.ok(!html.includes('Extra top-ups also bill at Tier 2 while active'));
+  assert.ok(html.includes('100% kept as credits · Never expires · Nothing extra to buy'));
   const heroSection = html.split('<section id="calculator"')[0];
-  for (const slug of [
-    'deepseek-v4.1-flash',
-    'deepseek-v4.1-flash-uncensored',
-    'qwen-4-35b-uncensored',
-    'deepseek-v4.1-flash-uncensored-tee',
-  ]) {
-    assert.ok(!heroSection.includes(slug), `Raw API slug "${slug}" should not appear in hero/cards`);
+  for (const m of MEMBER_COVERED_MODELS) {
+    assert.ok(!heroSection.includes(m.apiId), `Raw API slug "${m.apiId}" should not appear in hero/cards`);
+    assert.ok(html.includes(m.apiId), `Expected covered model "${m.apiId}" in plans/index.html`);
   }
 
   // Verify /plans/ routes all tier CTAs cleanly to /console/balance/?plan=<id> without direct POST subscribe.
-  for (const tier of WHOLESALE_TIERS) {
+  for (const tier of MEMBER_TIERS) {
     assert.ok(html.includes(`/console/balance/?plan=${tier.id}`));
   }
   assert.ok(!pageJs.includes('/v1/plans/subscribe'));
 
-  // Verify console balance handles server-returned tier and 409 idempotency conflicts.
+  // Verify console balance handles server-returned tier, 409 conflicts, and 410 plans_replaced_by_member_tiers.
   const balanceJs = readFileSync(join(process.cwd(), 'console/views/balance.js'), 'utf8');
   const balanceHelpersJs = readFileSync(join(process.cwd(), 'console/views/balance-helpers.mjs'), 'utf8');
   assert.ok(balanceJs.includes('res?.subscription?.tier'));
   assert.ok(balanceHelpersJs.includes('plan_idempotency_conflict') && balanceJs.includes('formatPlanSubscribeError'));
+  assert.ok(balanceHelpersJs.includes('plans_replaced_by_member_tiers'));
 });
 
 test('Malibu Plans page and modules contain zero forbidden supplier terms', () => {
@@ -231,29 +227,139 @@ test('Malibu Plans page and modules contain zero forbidden supplier terms', () =
   }
 });
 
-test('uncensored plan models have no open-access market rate', () => {
+test('uncensored legacy plan models remain flagged as no open-access market rate', () => {
   const closed = WHOLESALE_MODELS.filter((m) => m.openMarket === false).map((m) => m.id).sort();
   assert.deepEqual(closed, ['deepseek-v4.1-flash-uncensored', 'qwen4-35b-uncensored']);
   const flash = WHOLESALE_MODELS.find((m) => m.id === 'deepseek-v4.1-flash');
   assert.notEqual(flash.openMarket, false);
-  const pageJs = readFileSync(join(process.cwd(), 'src/plans-page.mjs'), 'utf8');
-  assert.ok(pageJs.includes('No open-access PAYG rate for this uncensored model'));
-  assert.ok(pageJs.includes('Instant uncensored access, no application'));
-  const html = readFileSync(join(process.cwd(), 'plans/index.html'), 'utf8');
-  assert.equal(html.match(/No open-access PAYG<\/span>/g)?.length, 2);
 });
 
-test('cache-aware plan headlines match the agent cache mixes at member rates', async () => {
+test('sortMemberModelsByDemand and renderMemberRateRowsHtml follow demand_rank with excluded row pinned last', async () => {
+  const { MEMBER_COVERED_MODELS, MEMBER_TIERS } = await import('../src/plans-data.mjs');
+  const routerStats = {
+    models: [
+      { id: 'qwen-4-35b-a3b-abliterated', demand_rank: 1 },
+      { id: 'z-ai/glm-5.3', demand_rank: 2 },
+      { id: 'deepseek-v4.1-flash-1214-uncensored', demand_rank: 3 },
+      { id: 'grok-4-7', demand_rank: 4 },
+    ],
+  };
+  const sorted = sortMemberModelsByDemand(MEMBER_COVERED_MODELS, routerStats);
+  assert.deepEqual(sorted.slice(0, 4).map((m) => m.slug), [
+    'qwen-4-35b-uncensored',
+    'glm-5.3',
+    'deepseek-v4.1-flash-1214-uncensored',
+    'grok-4.7',
+  ]);
+  assert.equal(sorted.length, MEMBER_COVERED_MODELS.length);
+
+  const html = renderMemberRateRowsHtml(MEMBER_COVERED_MODELS, MEMBER_TIERS, routerStats);
+  const qwenPos = html.indexOf('qwen-4-35b-uncensored');
+  const glmPos = html.indexOf('/models/glm-5.3/');
+  const excludedPos = html.indexOf('plans-rate-row-excluded');
+  assert.ok(qwenPos >= 0 && qwenPos < glmPos && glmPos < excludedPos);
+  assert.ok(html.lastIndexOf('<tr') === html.lastIndexOf('<tr class="plans-rate-row-excluded"'));
+
+  // Null routerStats preserves the original order cleanly.
+  assert.deepEqual(
+    sortMemberModelsByDemand(MEMBER_COVERED_MODELS, null).map((m) => m.apiId),
+    MEMBER_COVERED_MODELS.map((m) => m.apiId),
+  );
+  // Keep /plans/ bundle lightweight and cycle-free: never import models-data.mjs.
+  const plansPageSrc = readFileSync(join(process.cwd(), 'src/plans-page.mjs'), 'utf8');
+  assert.equal(plansPageSrc.includes('models-data.mjs'), false);
+});
+
+test('transformLiveHtml aligns all 4 tier cards, calculator select, and rate table on /plans/ to demand_rank', async () => {
+  const { transformLiveHtml } = await import('../scripts/prerender-live.mjs');
+  const html = readFileSync(join(process.cwd(), 'plans/index.html'), 'utf8');
+  const routerStats = {
+    models: [
+      { id: 'x-ai/grok-4.7', demand_rank: 1 },
+      { id: 'z-ai/glm-5.3', demand_rank: 2 },
+    ],
+  };
+  const out = transformLiveHtml(html, {
+    routability: { generated_at: '2026-12-22T00:00:00Z', models: [] },
+    rateCard: { models: [] },
+    overview: {},
+    routerStats,
+    plansCatalog: null,
+  });
+
+  // 1) All 4 tier card regions place Grok 4.7 first and GLM 5.3 second.
+  const cardRegions = [...out.matchAll(/<!--live:member-tier-models-->([\s\S]*?)<!--\/live:member-tier-models-->/g)];
+  assert.equal(cardRegions.length, 4, 'Expected 4 tier card model regions');
+  for (const [, region] of cardRegions) {
+    const names = [...region.matchAll(/<li>[\s\S]*?<span>([\s\S]*?)<\/span>\s*<\/li>/g)].map((m) => m[1].replace(/<[^>]+>/g, '').trim());
+    assert.equal(names[0], 'Grok 4.7');
+    assert.equal(names[1], 'GLM 5.3');
+    assert.equal(names.length, 11);
+  }
+
+  // 2) Calculator select options place Grok 4.7 first and GLM 5.3 second.
+  const selectMatch = out.match(/<!--live:member-calc-options-->([\s\S]*?)<!--\/live:member-calc-options-->/);
+  assert.ok(selectMatch, 'Expected member-calc-options region');
+  const optionVals = [...selectMatch[1].matchAll(/<option value="([^"]+)">/g)].map((m) => m[1]);
+  assert.equal(optionVals[0], 'x-ai/grok-4.7');
+  assert.equal(optionVals[1], 'z-ai/glm-5.3');
+  assert.equal(optionVals.length, 11);
+
+  // 3) Rate table tbody places Grok 4.7 first, GLM 5.3 second, and Claude/TEE excluded row last.
+  const tbodyMatch = out.match(/<!--live:member-rate-rows-->([\s\S]*?)<!--\/live:member-rate-rows-->/);
+  assert.ok(tbodyMatch, 'Expected member-rate-rows region');
+  const tbody = tbodyMatch[1];
+  const grokPos = tbody.indexOf('/models/grok-4.7/');
+  const glmPos = tbody.indexOf('/models/glm-5.3/');
+  const excludedPos = tbody.indexOf('plans-rate-row-excluded');
+  assert.ok(grokPos >= 0 && grokPos < glmPos && glmPos < excludedPos);
+  assert.ok(tbody.lastIndexOf('<tr') === tbody.lastIndexOf('<tr class="plans-rate-row-excluded"'));
+});
+
+test('sortMemberModelsByDemand resolves realistic router.json IDs for all 11 covered models', async () => {
+  const { MEMBER_COVERED_MODELS } = await import('../src/plans-data.mjs');
+  const routerStats = {
+    models: [
+      { id: 'gpt-6-astra', demand_rank: 1 },
+      { id: 'gpt-6-1-sol', demand_rank: 2 },
+      { id: 'gpt-6-2-sol', demand_rank: 3 },
+      { id: 'deepseek/deepseek-v4-pro-0813', demand_rank: 4 },
+      { id: 'x-ai/grok-4-7', demand_rank: 5 },
+      { id: 'gpt-6-2-astra', demand_rank: 6 },
+      { id: 'zai-org/glm-5-3-abliterated', demand_rank: 7 },
+      { id: 'qwen-4-35b-a3b-abliterated', demand_rank: 8 },
+      { id: 'z-ai/glm-5-3', demand_rank: 9 },
+      { id: 'deepseek/deepseek-v4-1-flash-1214', demand_rank: 10 },
+      { id: 'deepseek/deepseek-v4-1-flash-1214-abliterated', demand_rank: 11 },
+    ],
+  };
+  const sorted = sortMemberModelsByDemand(MEMBER_COVERED_MODELS, routerStats);
+  assert.deepEqual(
+    sorted.map((m) => m.apiId),
+    [
+      'gpt-6-astra',
+      'gpt-6.1-sol',
+      'gpt-6.2-sol',
+      'deepseek/deepseek-v4-pro-0813',
+      'x-ai/grok-4.7',
+      'gpt-6.2-astra',
+      'zai-org/glm-5.3-uncensored',
+      'qwen-4-35b-a3b-uncensored',
+      'z-ai/glm-5.3',
+      'deepseek/deepseek-v4.1-flash-1214',
+      'deepseek/deepseek-v4.1-flash-1214-uncensored',
+    ],
+  );
+});
+
+test('cache-aware legacy plan math matches agent cache mixes', async () => {
   const { computeCachedTokenRange, AGENT_CACHE_MIXES } = await import('../src/plans-data.mjs');
   assert.deepEqual({ ...AGENT_CACHE_MIXES.low }, { promptPct: 0.97, completionPct: 0.03, cachedPct: 0.95 });
   assert.deepEqual({ ...AGENT_CACHE_MIXES.high }, { promptPct: 0.99, completionPct: 0.01, cachedPct: 0.97 });
-  const html = readFileSync(join(process.cwd(), 'plans/index.html'), 'utf8');
   for (const tier of WHOLESALE_TIERS) {
     const { low, high } = computeCachedTokenRange(tier.id);
     const expected = `${formatCompactTokens(low)} to ${formatCompactTokens(high)}`;
     assert.equal(tier.headlineTokensCached, expected, `${tier.id} cached headline`);
-    assert.ok(html.includes(`${expected}<span class="plans-eq-unit">tokens*</span>`), `${tier.id} card shows ${expected}`);
-    assert.ok(html.includes(`${tier.headlineTokens} with zero caching`), `${tier.id} card keeps zero-cache floor`);
     assert.ok(high > low && low > computeTokenPower({ tierId: tier.id }).malibuTokens);
   }
   assert.equal(WHOLESALE_TIERS.find((t) => t.id === 'builder').headlineTokensCached, '3.27B to 5.06B');

@@ -66,7 +66,7 @@ These four lists are different:
 | --- | --- |
 | `GET https://api.malibu.tech/v1/stats/router.json` | Unified router models across NVIDIA TEE confidential compute, commercial routes, and Apple Silicon |
 | `GET https://api.malibu.tech/v1/models` (bearer) / `GET /v1/stats/routability` | Models with **at least one routable Apple Silicon provider right now** |
-| `GET https://api.malibu.tech/v1/rate-card` | Models the network **will bill** (signed pricing rows) |
+| `GET https://api.malibu.tech/v1/rate-card` | Models the network **will bill** (signed pool pricing rows; `?include_routed=1` adds router, frontier and TEE rows) |
 | Signed catalog feed | Models Apple Silicon providers **may load** (hash, RAM tier, benchmark gates) |
 
 Router-backed models remain routable independently of the Apple Silicon pool. An MLX-only model with a rate-card row needs at least one warm routable Mac before it can serve requests.

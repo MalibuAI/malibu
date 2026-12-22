@@ -11,15 +11,16 @@
   <meta property="og:url" content="https://malibu.tech/models/" />
   <meta property="og:title" content="Malibu · Models, Official Price Comparisons &amp; Discounts" />
   <meta property="og:description" content="Compare Malibu token pricing and percentage savings against official APIs across uncensored open weights, discounted frontier models, and NVIDIA TEE enclaves." />
-  <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+  <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg?v=4" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Malibu uncensored and private AI router on Intel TDX and NVIDIA TEE" />
+  <meta property="og:image:alt" content="Malibu: Unlimited tokens. $29 a month." />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@malibuonbase" />
   <meta name="twitter:title" content="Malibu · Models &amp; Official Price Comparisons" />
   <meta name="twitter:description" content="Pay-as-you-go per-token pricing and official API discount comparisons across uncensored and frontier models on Malibu." />
-  <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+  <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg?v=4" />
+  <meta name="twitter:image:alt" content="Malibu: Unlimited tokens. $29 a month." />
   <title>Malibu · Models &amp; Pricing</title>
   <!--live:models-jsonld--><!--/live:models-jsonld-->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -36,10 +37,10 @@
 <a href="#main-content" class="skip-link">Skip to content</a>
 
 <!--news-banner-->
-<div class="news-banner" role="region" aria-label="Site announcements" data-news-banner data-news-id="deepseek-v41-flash-plans-2026-12-09">
+<div class="news-banner" role="region" aria-label="Site announcements" data-news-banner data-news-id="plans-up-to-12-off-2026-12-21">
   <a class="news-banner-link" data-news-link href="/plans/">
     <span class="news-banner-badge" data-news-badge>PRICING</span>
-    <span class="news-banner-text" data-news-text>DeepSeek V4.1 Flash at $0.014/$0.105 per 1M (up to 95% off DeepSeek $0.30/$1.20 API, 24/7) on Malibu Plans: deposit $19, keep 100% as credits</span>
+    <span class="news-banner-text" data-news-text>Member Tiers: deposit $9+ in 30 days for up to 12% off 11 popular models. No subscription, credits never expire</span>
     <svg class="news-banner-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.25 2.5 L7.75 6 L4.25 9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </a>
   <div class="news-banner-controls">
@@ -62,7 +63,7 @@
   <div data-nav-menu id="site-nav-menu" class="nav-menu">
     <div class="nav-links">
       <a href="/models/" aria-current="page">Models</a>
-      <a href="/plans/">Plans</a>
+      <a href="/plans/">Pricing</a>
       <a href="/unlimited/">Unlimited</a>
       <a href="/affiliate/">Affiliate</a>
       <a href="/network/">Network</a>
@@ -90,9 +91,9 @@
 <main id="main-content" class="models-page">
   <div class="pricing-eyebrow">MODELS &amp; OFFICIAL API DISCOUNTS</div>
   <h1>Models &amp; pricing.</h1>
-  <p class="lede">Compare token prices across Claude, GPT, Gemini, DeepSeek and more. Save up to 95% compared to official API rates.</p>
+  <p class="lede">Compare token prices across Claude, GPT, Gemini, DeepSeek and more. Save up to 71% compared to official API rates.</p>
 
-  <section class="pricing-tiers" aria-label="Plans and pricing tiers">
+  <section class="pricing-tiers" aria-label="Pricing options">
     <article class="pricing-tier-card">
       <div class="pricing-tier-kicker">Free</div>
       <div class="pricing-tier-price">1M tokens/day</div>
@@ -101,15 +102,15 @@
     </article>
     <article class="pricing-tier-card">
       <div class="pricing-tier-kicker">Pay as you go</div>
-      <div class="pricing-tier-price">Up to 86% off</div>
+      <div class="pricing-tier-price">Up to 71% off</div>
       <p class="pricing-tier-desc">Pay only for what you use. No minimum spend or subscription.</p>
       <a href="/console/?view=balance" class="home-btn home-btn-ghost">Add credits →</a>
     </article>
     <article class="pricing-tier-card pricing-tier-card--featured">
-      <div class="pricing-tier-kicker">Malibu Plans</div>
-      <div class="pricing-tier-price">Up to 95% off</div>
-      <p class="pricing-tier-desc">Unlock lower rates from $9. Keep 100% of your deposit as non-expiring credits.</p>
-      <a href="/plans/" class="home-btn home-btn-primary">Compare plans →</a>
+      <div class="pricing-tier-kicker">Member Tiers</div>
+      <div class="pricing-tier-price">Up to 12% more off</div>
+      <p class="pricing-tier-desc">Deposit $9 or more in 30 days for 5% to 12% off 11 popular models. Keep 100% of your deposit as non-expiring credits.</p>
+      <a href="/plans/" class="home-btn home-btn-primary">See pricing →</a>
     </article>
   </section>
 
@@ -126,11 +127,12 @@
         <div class="models-controls-right">
           <label for="model-sort" class="sr-only">Sort models</label>
           <select id="model-sort" class="models-sort-select" data-model-sort>
-            <option value="default">Sort: Uncensored &amp; live first</option>
+            <option value="default">Sort: Most used</option>
+            <option value="uncensored-first">Sort: Uncensored &amp; live first</option>
             <option value="discount-desc">Sort: Biggest discount</option>
             <option value="price-asc">Sort: Lowest output price</option>
             <option value="price-in-asc">Sort: Lowest input price</option>
-            <option value="vol-desc">Sort: Highest 24h volume</option>
+            <option value="vol-desc">Sort: Highest 24h volume (all traffic)</option>
           </select>
         </div>
       </div>
@@ -162,6 +164,8 @@
         <tbody data-live-pricing-rows aria-live="polite"><!--live:pricing-rows--><!--/live:pricing-rows--></tbody>
       </table>
     </div>
+    <p class="pricing-member-note" data-member-price-note><!--live:member-price-note--><!--/live:member-price-note--></p>
+    <p class="pricing-member-note">DeepSeek savings compare against its off-peak, uncached API price.</p>
 
     <div class="models-empty" data-models-empty hidden>
       <p>No models match your current filter or search query.</p>
@@ -241,9 +245,9 @@
           </span>
           <h2>Save on every request</h2>
         </div>
-        <p>Access leading AI models at discounted rates. Save up to 95% on selected models with Malibu Plans.</p>
+        <p>Access leading AI models at discounted rates. Save up to 71% against official API prices, and up to 12% more on 11 popular models with Member Tiers.</p>
         <div class="models-note-links">
-          <a class="models-note-link" href="/plans/">Malibu Plans →</a>
+          <a class="models-note-link" href="/plans/">Pricing &amp; Member Tiers →</a>
           <a class="models-note-link" href="/docs/guides/pricing-comparison">Pricing docs →</a>
         </div>
       </article>
@@ -311,7 +315,7 @@
           <div class="site-footer-col-title">Product</div>
           <div class="site-footer-links">
             <a href="/models/" aria-current="page">Models</a>
-            <a href="/plans/">Plans</a>
+            <a href="/plans/">Pricing</a>
             <a href="/verify/">Verify</a>
             <a href="/console/">Console &amp; Chat</a>
             <a href="/console/keys/">API Keys</a>
@@ -339,7 +343,10 @@
                 <span>@malibuonbase</span>
               </a>
               <a href="https://t.me/+r3xhuwhFO-00Yjdk" target="_blank" rel="noopener noreferrer">Telegram</a>
-              <a href="https://github.com/MalibuAI/malibu" target="_blank" rel="noopener">GitHub</a>
+              <a href="https://www.trustpilot.com/review/malibu.tech" target="_blank" rel="noopener noreferrer">Trustpilot</a>
+              <a href="https://github.com/MalibuAI/malibu" target="_blank" rel="noopener noreferrer">GitHub</a>
+              <a href="https://www.instagram.com/askmalibu/" target="_blank" rel="me noopener">Instagram</a>
+              <a href="https://www.threads.com/@askmalibu" target="_blank" rel="me noopener">Threads</a>
               <a href="mailto:team@malibu.tech">Contact</a>
             </div>
           </div>

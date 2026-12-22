@@ -15,12 +15,17 @@ import {
   UNLIMITED_MODEL_CHOICES,
   unlimitedPlanModel,
 } from './plans-data.mjs';
+import {
+  extractAttributionParams,
+  normalizeAttributionCode,
+  normalizeReferralSlug,
+} from './referral-attribution.mjs';
 
 export const UNLIMITED_FUNNEL_CONFIG = Object.freeze({
   brand: Object.freeze({
     name: 'Malibu',
     planName: 'Unlimited Plan',
-    plansFamilyName: 'Malibu Plans',
+    plansFamilyName: 'Member Tiers',
     logoMarkWhite: '/logo-mark-white.png',
     canonicalUrl: 'https://malibu.tech/unlimited/',
   }),
@@ -79,6 +84,10 @@ export const UNLIMITED_FUNNEL_CONFIG = Object.freeze({
     // variants and overage rates switch with it. Off: the page and Console
     // name the model sold today, and nothing says "live".
     model1214Live: UNLIMITED_MODEL_1214_LIVE,
+    // Image input on the Unlimited model (screenshots, diagrams). On: the
+    // page and Console say so. Turn off to hide that copy again (the page
+    // script sets hidden on every [data-feature] node whose flag is off).
+    imageInputEnabled: true,
     // Wave 2.
     proTierEnabled: false,
     wildcardAliasingEnabled: false,
@@ -248,6 +257,13 @@ export function resolveCheckoutHref(mode = 'trial', opts = {}) {
   if (src) params.push(`src=${encodeURIComponent(src)}`);
   const seats = Math.floor(Number(opts.seats));
   if (Number.isFinite(seats) && seats > 1) params.push(`seats=${encodeURIComponent(String(seats))}`);
+  const fromSearch = opts.search ? extractAttributionParams(opts.search) : { ref: '', partner: '', promo: '' };
+  const ref = normalizeReferralSlug(opts.ref ?? '') || fromSearch.ref;
+  const partner = normalizeAttributionCode(opts.partner ?? '') || fromSearch.partner;
+  const promo = normalizeAttributionCode(opts.promo ?? '') || fromSearch.promo;
+  if (ref) params.push(`ref=${encodeURIComponent(ref)}`);
+  if (partner) params.push(`partner=${encodeURIComponent(partner)}`);
+  if (promo) params.push(`promo=${encodeURIComponent(promo)}`);
   if (!params.length) return base;
   return `${base}${base.includes('?') ? '&' : '?'}${params.join('&')}`;
 }

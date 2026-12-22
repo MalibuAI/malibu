@@ -56,7 +56,7 @@ Malibu does **not** publish a cross-tier inference TPS table on `/docs`. What ex
 
 - **Console bill line** — client-measured decode tok/s for a single stream (not network-wide).
 - **Public stats** — `GET https://api.malibu.tech/v1/stats/overview` has volume, pool size, estimated capacity and utilization, plus network-wide tokens per minute over the last 30 minutes (`timeseries.tpm_30m`). There is no per-provider tokens/sec figure.
-- **Pricing** — [`GET https://api.malibu.tech/v1/rate-card`](https://api.malibu.tech/v1/rate-card)
+- **Pricing** — [`GET https://api.malibu.tech/v1/rate-card?include_routed=1`](https://api.malibu.tech/v1/rate-card?include_routed=1)
 
 Routing picks any eligible provider, so single-request latency varies with which Mac serves you. When a hardware-tier TPS table ships, it will appear here with model, context length, and date.
 

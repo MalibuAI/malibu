@@ -69,7 +69,7 @@ test('sync-verified-catalog normalizes both verified-models.json and live /v1/mo
   const livePayload = {
     data: [
       {
-        id: 'deepseek/deepseek-v4.1-flash-uncensored-tee',
+        id: 'deepseek/deepseek-v4.1-flash-1214-uncensored-tee',
         routed: true,
         context_length: 1048576,
         max_output_tokens: 131072,

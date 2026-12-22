@@ -100,8 +100,25 @@ export function createChatLoader(options = {}) {
 
   let state = 'idle'; // idle | loading | ready | failed
 
-  return function openChat() {
-    if (!config.CHAT_ENABLED || !config.CHAT_SITE_ID || config.CHAT_PROVIDER !== 'crisp' || !win || !doc) {
+  return function openChat(triggerEl = null) {
+    if (!config.CHAT_ENABLED || !win || !doc) {
+      openFallback(config.TELEGRAM_URL);
+      return false;
+    }
+
+    if (config.CHAT_PROVIDER === 'malibu') {
+      const loader = options.openMalibuChat ?? (() =>
+        import('./support-chat-drawer.mjs').then((mod) => mod.openSupportChatDrawer({ win, doc, triggerEl })));
+      Promise.resolve()
+        .then(() => loader(triggerEl))
+        .then((opened) => {
+          if (opened === false) openFallback(config.TELEGRAM_URL);
+        })
+        .catch(() => openFallback(config.TELEGRAM_URL));
+      return true;
+    }
+
+    if (!config.CHAT_SITE_ID || config.CHAT_PROVIDER !== 'crisp') {
       openFallback(config.TELEGRAM_URL);
       return false;
     }
@@ -224,6 +241,7 @@ export function initCommunityDock(options = {}) {
     config,
     timeoutMs: options.timeoutMs,
     openFallback: options.openFallback,
+    openMalibuChat: options.openMalibuChat,
     onPopupBlocked: () => {
       const isMobile = Boolean(win.matchMedia?.('(max-width: 639px)')?.matches);
       if (isMobile) {
@@ -261,7 +279,7 @@ export function initCommunityDock(options = {}) {
   root.querySelectorAll('[data-community-chat]').forEach((btn) => {
     btn.addEventListener('click', () => {
       setSheetOpen(false);
-      openChat();
+      openChat(btn);
     });
   });
 

@@ -13,8 +13,8 @@ import {
   unifiedModelMatchesFilter,
 } from '../src/models-data.mjs';
 import { buildModelFaqs, renderModelPageHtml } from '../scripts/build-seo-models.mjs';
-import { WHOLESALE_MODELS } from '../src/plans-data.mjs';
-import { OFFICIAL_MODEL_BENCHMARKS, resolvePriceComparison } from '../src/pricing-benchmarks.mjs';
+import { MEMBER_COVERED_MODELS, MEMBER_TIERS, WHOLESALE_MODELS } from '../src/plans-data.mjs';
+import { OFFICIAL_MODEL_BENCHMARKS, deepseekComparisonHtml, resolvePriceComparison } from '../src/pricing-benchmarks.mjs';
 import {
   formatFlashTierSummary,
   renderPlanIncludedRowsHtml,
@@ -34,14 +34,21 @@ test('resolvePriceComparison computes official API benchmarks, live-rate guard, 
     { prompt: '$0.042', completion: '$0.175', cached: '$0.006' },
     canonicalCatalogId,
   );
-  assert.equal(ds.officialPrompt, '$0.30');
-  assert.equal(ds.officialCompletion, '$1.20');
-  assert.equal(ds.benchmarkLabel, 'DeepSeek API');
-  // (0.90 - 0.1295) / 0.90 = 85.6% -> 86%
-  assert.equal(ds.discountPct, 86);
-  assert.equal(ds.planBest, true);
-  assert.equal(ds.planBaseline, 'DeepSeek API');
-  assert.equal(ds.planDiscountPct, 93);
+  assert.equal(ds.officialPrompt, '$0.15');
+  assert.equal(ds.officialCompletion, '$0.60');
+  assert.equal(ds.benchmarkLabel, 'DeepSeek API off-peak');
+  // (0.45 - 0.1295) / 0.45 = 71.2% -> 71%
+  assert.equal(ds.discountPct, 71);
+  // DeepSeek V4.1 Flash is not a member-covered model: no plan pill, no retired Tier 2 rate.
+  assert.equal(ds.planBest, false);
+  assert.equal(ds.planBestPrompt, null);
+  assert.equal(ds.planDiscountPct, 0);
+  const fast = resolvePriceComparison(
+    'deepseek/deepseek-v4.1-flash-uncensored',
+    { prompt: '$0.15', completion: '$0.56' },
+    canonicalCatalogId,
+  );
+  assert.equal(fast.planBest, false);
 
   const claude = resolvePriceComparison(
     'anthropic/claude-sonnet-5.5',
@@ -60,6 +67,7 @@ test('resolvePriceComparison computes official API benchmarks, live-rate guard, 
   assert.equal(gpt.officialPrompt, '$8.00');
   assert.equal(gpt.officialCompletion, '$40.00');
   assert.equal(gpt.discountPct, 50);
+  assert.equal(gpt.planTier, 'Max');
 
   const gemini = resolvePriceComparison(
     'google/gemini-4-neon',
@@ -77,9 +85,9 @@ test('resolvePriceComparison computes official API benchmarks, live-rate guard, 
   );
   assert.equal(dsUncensored.officialPrompt, null);
   assert.equal(dsUncensored.discountPct, 0);
-  assert.equal(dsUncensored.planBest, true);
-  assert.equal(dsUncensored.planBaseline, 'Malibu PAYG');
-  assert.equal(dsUncensored.planDiscountPct, 13);
+  // The Fast route is not member-covered: no plan pill.
+  assert.equal(dsUncensored.planBest, false);
+  assert.equal(dsUncensored.planDiscountPct, 0);
 
   const qwen4 = resolvePriceComparison(
     'qwen-4-35b-uncensored',
@@ -90,7 +98,7 @@ test('resolvePriceComparison computes official API benchmarks, live-rate guard, 
   assert.equal(qwen4.discountPct, 0);
   assert.equal(qwen4.planBest, true);
   assert.equal(qwen4.planBaseline, 'Malibu PAYG');
-  assert.equal(qwen4.planDiscountPct, 54);
+  assert.equal(qwen4.planDiscountPct, 12);
 
   // Guard: if Malibu rate >= benchmark, never emit a negative or misleading discount.
   const expensive = resolvePriceComparison(
@@ -103,7 +111,7 @@ test('resolvePriceComparison computes official API benchmarks, live-rate guard, 
 
   // Guard: -tee SKUs must remain isolated and never inherit base model benchmarks or Plan discounts.
   const teeDs = resolvePriceComparison(
-    'deepseek/deepseek-v4.1-flash-uncensored-tee',
+    'deepseek/deepseek-v4.1-flash-1214-uncensored-tee',
     { prompt: '$0.28', completion: '$1.19' },
     canonicalCatalogId,
   );
@@ -114,7 +122,7 @@ test('resolvePriceComparison computes official API benchmarks, live-rate guard, 
 
   // Even with a naive canonicalizer that strips -tee, lookupBenchmark refuses cross-TEE inheritance.
   const forcedNonTeeCanonical = resolvePriceComparison(
-    'deepseek-v4.1-flash-uncensored-tee',
+    'deepseek-v4.1-flash-1214-uncensored-tee',
     { prompt: '$0.28', completion: '$1.19' },
     (s) => s.replace(/-tee$/, ''),
   );
@@ -122,38 +130,55 @@ test('resolvePriceComparison computes official API benchmarks, live-rate guard, 
   assert.equal(forcedNonTeeCanonical.planBest, false);
 });
 
-test('plans/index.html exposes included models and rates above the fold plus Savings column', () => {
+test('plans/index.html exposes included models and member tier discounts above the fold', () => {
   const html = read('plans/index.html');
   const aboveCalc = html.split('<section id="calculator"')[0];
-  assert.match(aboveCalc, /Included on every Malibu Plan/);
-  assert.match(aboveCalc, /DeepSeek V4\.1 Flash \$0\.014 \/ \$0\.105/);
-  assert.match(aboveCalc, /-95% in \/ -91% out vs official/);
-  assert.match(html, /<th scope="col">Savings<\/th>/);
-  assert.match(html, /-95% in \/ -91% out vs Official/);
-  assert.match(html, /-15% in \/ -12% out vs Malibu PAYG/);
-  assert.match(html, /-32% in \/ -61% out vs Malibu PAYG/);
+  const cards = aboveCalc.match(/<article class="plans-tier-card[^"]*">[\s\S]*?<\/article>/g) || [];
+  assert.equal(cards.length, 4, 'four tier cards');
+  const expectedNames = MEMBER_COVERED_MODELS.map((m) => m.name).sort();
+  let firstCardOrder = null;
+  for (const card of cards) {
+    const itemCount = (card.match(/<li[\s>]/g) || []).length;
+    const listed = [...card.matchAll(/<li>[\s\S]*?<span>([\s\S]*?)<\/span>\s*<\/li>/g)]
+      .map((m) => m[1].replace(/<[^>]+>/g, '').trim());
+    assert.equal(itemCount, listed.length, 'every card list item is a plain model entry');
+    assert.deepEqual([...listed].sort(), expectedNames, 'each tier card lists exactly the covered models');
+    firstCardOrder ??= listed;
+    assert.deepEqual(listed, firstCardOrder, 'all tier cards list the models in the same order');
+    assert.ok(card.includes(`${MEMBER_COVERED_MODELS.length} covered models`), 'card states the covered model count');
+    const visible = card.split('<details')[0].match(/<li[\s>]/g) || [];
+    const hidden = MEMBER_COVERED_MODELS.length - visible.length;
+    assert.ok(card.includes(`+ ${hidden} more covered models`), `toggle says + ${hidden} more covered models`);
+  }
+  assert.match(aboveCalc, /5% off/);
+  assert.match(aboveCalc, /8% off/);
+  assert.match(aboveCalc, /10% off/);
+  assert.match(aboveCalc, /12% off/);
+  assert.match(aboveCalc, /11 covered models/);
+  assert.match(html, /Claude models and TEE routes stay on standard PAYG/);
+  assert.match(html, /<th scope="col" id="th-max" class="plans-col-max">Max \(12%\)<\/th>/);
 });
 
 test('Console surfaces Plans & Billing, derived rates, official discounts, and What you get overview', () => {
   const consoleHtml = read('console/index.html');
-  assert.match(consoleHtml, /data-workspace="balance"[^>]*>.*Plans &amp; Billing<\/button>/);
+  assert.match(consoleHtml, /data-workspace="balance"[^>]*>.*Pricing &amp; Billing<\/button>/);
 
   const balanceJs = read('console/views/balance.js');
   assert.match(balanceJs, /pass-included-strip/);
-  assert.match(balanceJs, /Included in every Malibu Plan/);
+  assert.match(balanceJs, /Included in every Member Tier/);
   assert.match(balanceJs, /renderPlanIncludedRowsHtml\(\)/);
   assert.match(balanceJs, /formatFlashTierSummary\(tier\.rateTier\)/);
 
-  assert.equal(formatFlashTierSummary('t2'), 'DeepSeek Flash $0.014/$0.105 (-95% in / -91% out vs official)');
+  assert.equal(formatFlashTierSummary('t2'), 'DeepSeek Flash $0.014/$0.105 (-91% in / -83% out vs DeepSeek off-peak)');
   const includedRows = renderPlanIncludedRowsHtml();
-  assert.match(includedRows, /-95% in \/ -91% out vs official/);
-  assert.match(includedRows, /-15% in \/ -12% out vs PAYG/);
+  assert.match(includedRows, /-91% in \/ -83% out vs DeepSeek off-peak/);
+  assert.match(includedRows, /-15% in \/ -13% out vs PAYG/);
   assert.match(includedRows, /-32% in \/ -61% out vs PAYG/);
 
   const signedOutDefault = renderSignedOutHtml('');
-  assert.match(signedOutDefault, /What you get with Malibu Plans/);
+  assert.match(signedOutDefault, /What you get with Member Tiers/);
   assert.match(signedOutDefault, /DeepSeek V4\.1 Flash/);
-  assert.match(signedOutDefault, /-95% in \/ -91% out vs official/);
+  assert.match(signedOutDefault, /-91% in \/ -83% out vs DeepSeek off-peak/);
 
   const signedOutUnlimited = renderSignedOutHtml('unlimited');
   assert.match(signedOutUnlimited, /Sign in to activate Unlimited Plan \(\$29 \/ 30d\)/);
@@ -161,9 +186,9 @@ test('Console surfaces Plans & Billing, derived rates, official discounts, and W
 
   const modelsJs = read('console/views/models.js');
   assert.match(modelsJs, /resolvePriceComparison/);
-  assert.match(modelsJs, /value="discounted"/);
-  assert.match(modelsJs, /vs Reference/);
-  assert.match(modelsJs, /View Plans \(up to 95% off\)/);
+  assert.match(modelsJs, /data-dir-filter="discounted"/);
+  assert.match(modelsJs, /vs Official prices/);
+  assert.match(modelsJs, /View Pricing \(5% to 12% off 11 models with Member Tiers\)/);
   // Delegated click handler on root ignores buttons inside clickable table rows and navigates [data-go].
   assert.match(modelsJs, /if \(row && !e\.target\.closest\('a, button'\)\)/);
   assert.match(modelsJs, /const go = e\.target\.closest\('\[data-go\]'\);[\s\S]*e\.stopPropagation\(\);/);
@@ -175,7 +200,7 @@ test('Console surfaces Plans & Billing, derived rates, official discounts, and W
   assert.match(dashboardJs, /summarizeLiveModels/);
   assert.match(dashboardJs, /buildPaymentRailPills/);
   assert.match(dashboardJs, /console-quick-strip/);
-  assert.match(dashboardJs, /API Key Sellers Market/);
+  assert.doesNotMatch(dashboardJs, /API Key Sellers Market|Open Seller Earn|Sell API Keys/);
   assert.doesNotMatch(dashboardJs, /Enterprise Postpaid USD|Enterprise USD|Credit \/ Debit Card \(Stripe\) · Planned|USDT on Tron \(TRC-20\) · Soon/);
   assert.doesNotMatch(read('console/views/limits.js'), /postpaid enterprise limits|Enterprise USD/i);
 });
@@ -186,7 +211,7 @@ test('summarizeLiveModels deduplicates /v1/models ids, excludes -tee from uncens
       { id: 'glm-5.3-flash-uncensored' },
       { id: 'GLM-5.3-Flash-Uncensored' },
       { id: 'deepseek-v4.1-flash-uncensored' },
-      { id: 'deepseek-v4.1-flash-uncensored-tee' },
+      { id: 'deepseek-v4.1-flash-1214-uncensored-tee' },
       { id: 'claude-sonnet-5.5' },
     ],
   };
@@ -242,19 +267,23 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
       },
     },
   );
-  assert.match(cards, /pricing-price-orig">\$0\.30 \/ \$1\.20<\/s>/);
-  assert.match(cards, /-86% vs DeepSeek API/);
-  assert.match(cards, /-93% on Plans \(vs DeepSeek API\)/);
+  assert.match(cards, /pricing-price-orig">\$0\.15 \/ \$0\.60<\/s>/);
+  assert.match(cards, /-71% vs DeepSeek API, off-peak, uncached/);
+  // DeepSeek V4.1 Flash is not a member-covered model, so its card carries no plan pill.
+  const dsCard = cards.match(/<article class="model-card" id="deepseek-v4-1-flash"[\s\S]*?<\/article>/)?.[0] || '';
+  assert.match(dsCard, /-71% vs DeepSeek API, off-peak, uncached/);
+  assert.doesNotMatch(dsCard, /on Plans|pricing-plan-pill|-93%/);
 
   const indexHtml = read('index.html');
   assert.doesNotMatch(indexHtml, /Inside Malibu for Mac|Turn an idle Mac into supply|Have a Mac\? Earn credits|data-app-tour/);
-  assert.match(indexHtml, /id="sellers-market"/);
-  assert.match(indexHtml, /Earn from unused API capacity\./);
-  assert.match(indexHtml, /<span class="sellers-step-num">04<\/span>/);
-  assert.match(indexHtml, /Get paid in USDC/);
-  assert.match(indexHtml, /href="\/console\/"[^>]*>Start earning →/);
-  assert.match(indexHtml, /href="\/models\/"[^>]*>View live rates/);
-  assert.doesNotMatch(indexHtml, /class="sellers-foot-strip"/);
+  assert.doesNotMatch(indexHtml, /id="sellers-market"|#sellers-market|sellers-(?:head|grid|card|step-num)|Earn from unused API capacity\.|data-topo-mode="market"/);
+  assert.doesNotMatch(read('models/index.html'), /#sellers-market/);
+  assert.doesNotMatch(read('plans/index.html'), /#sellers-market/);
+  assert.doesNotMatch(read('src/styles.css'), /sellers-(?:market|head|grid|card|step-num|foot-strip)/);
+  assert.doesNotMatch(read('src/home-router.mjs'), /Console Earn|market:\s*'API Key Market|TOPO_COPY\.market|data-topo-mode="market"/);
+  const balanceJs = read('console/views/balance.js');
+  assert.doesNotMatch(balanceJs, /data-open-earn/);
+  assert.match(balanceJs, /Existing Earn sellers can pause offers or withdraw at <a href="\/console\/earn\/">\/console\/earn\/<\/a>\./);
   assert.match(indexHtml, /How Malibu saves you money\./);
   assert.match(indexHtml, /Malibu routes your requests to competitively priced AI inference providers, automatically switching when a better price becomes available\./);
   assert.match(indexHtml, /href="\/docs\/network\/discovery-and-routing"[^>]*>How routing works →/);
@@ -273,14 +302,14 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   assert.doesNotMatch(indexHtml, /class="payg-strip"|data-live-models-asof|class="home-asof"/);
   assert.ok(indexHtml.indexOf('id="proof"') < indexHtml.indexOf('id="manifesto"'));
 
-  const homeRecognizableHtml = renderHomeModelRows(
+  const homeDemandHtml = renderHomeModelRows(
     { models: [] },
     {
       usd_per_million_credits: 1,
       rows: {
         'zai-org/glm-5.3': { prompt_rate_per_mtok: 600000, completion_rate_per_mtok: 2250000 },
         'moonshotai/kimi-k3': { prompt_rate_per_mtok: 1990000, completion_rate_per_mtok: 9950000 },
-        'deepseek/deepseek-v4.1-flash-uncensored-tee': { prompt_rate_per_mtok: 450000, completion_rate_per_mtok: 1790000 },
+        'deepseek/deepseek-v4.1-flash-1214-uncensored-tee': { prompt_rate_per_mtok: 580000, completion_rate_per_mtok: 1790000 },
         'deepseek/deepseek-v4.1-flash-uncensored': { prompt_rate_per_mtok: 150000, completion_rate_per_mtok: 550000 },
         'deepseek/deepseek-v4.1-flash': { prompt_rate_per_mtok: 42000, completion_rate_per_mtok: 175000 },
         'google/gemini-4-neon': { prompt_rate_per_mtok: 1200000, completion_rate_per_mtok: 4500000 },
@@ -290,32 +319,59 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
     },
     {
       models: [
-        { id: 'zai-org/glm-5.3', name: 'GLM 5.3', uncensored: false, tee: false, modality: 'text' },
-        { id: 'moonshotai/kimi-k3', name: 'Kimi K3', uncensored: false, tee: false, modality: 'text' },
-        { id: 'deepseek/deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek V4.1 Flash Uncensored TEE', uncensored: true, tee: true, modality: 'text' },
-        { id: 'deepseek/deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash 1214 Uncensored (Fast)', uncensored: true, tee: false, modality: 'text' },
-        { id: 'deepseek/deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', uncensored: false, tee: false, modality: 'text' },
-        { id: 'google/gemini-4-neon', name: 'Gemini 4 Neon', uncensored: false, tee: false, modality: 'text' },
-        { id: 'anthropic/claude-sonnet-5.5', name: 'Claude Sonnet 5.5', uncensored: false, tee: false, modality: 'text' },
-        { id: 'openai/gpt-6.2-astra', name: 'Gpt 6.2 Astra', uncensored: false, tee: false, modality: 'text' },
+        { id: 'zai-org/glm-5.3', name: 'GLM 5.3', uncensored: false, tee: false, modality: 'text', demand_rank: 3, tokens_24h: 10 },
+        { id: 'moonshotai/kimi-k3', name: 'Kimi K3', uncensored: false, tee: false, modality: 'text', tokens_24h: 999999 },
+        { id: 'deepseek/deepseek-v4.1-flash-1214-uncensored-tee', name: 'DeepSeek V4.1 Flash 1214 Uncensored TEE', uncensored: true, tee: true, modality: 'text', demand_rank: 5, tokens_24h: 1 },
+        { id: 'deepseek/deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored', uncensored: true, tee: false, modality: 'text', demand_rank: 1, tokens_24h: 1 },
+        { id: 'deepseek/deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', uncensored: false, tee: false, modality: 'text', demand_rank: 2, tokens_24h: 999999999 },
+        { id: 'google/gemini-4-neon', name: 'Gemini 4 Neon', uncensored: false, tee: false, modality: 'text', demand_rank: 4, tokens_24h: 50 },
+        { id: 'anthropic/claude-sonnet-5.5', name: 'Claude Sonnet 5.5', uncensored: false, tee: false, modality: 'text', tokens_24h: 1 },
+        { id: 'openai/gpt-6.2-astra', name: 'Gpt 6.2 Astra', uncensored: false, tee: false, modality: 'text', tokens_24h: 1 },
       ],
     },
   );
-  const gptIdx = homeRecognizableHtml.indexOf('data-model-slug="gpt-6.2-astra"');
-  const claudeIdx = homeRecognizableHtml.indexOf('data-model-slug="claude-sonnet-5.5"');
-  const geminiIdx = homeRecognizableHtml.indexOf('data-model-slug="gemini-4-neon"');
-  const dsIdx = homeRecognizableHtml.indexOf('data-model-slug="deepseek-v4.1-flash"');
-  const glmIdx = homeRecognizableHtml.indexOf('data-model-slug="glm-5.3"');
-  assert.ok(gptIdx >= 0 && gptIdx < claudeIdx && claudeIdx < geminiIdx && geminiIdx < dsIdx && dsIdx < glmIdx);
-  assert.match(homeRecognizableHtml, /data-label="vs Official prices"/);
-  assert.match(homeRecognizableHtml, /pricing-discount-pill">-89%</);
-  assert.match(homeRecognizableHtml, /pricing-discount-pill">-25%</);
-  assert.match(homeRecognizableHtml, /pricing-discount-pill">-67%</);
-  assert.match(homeRecognizableHtml, /pricing-discount-pill">-86%</);
-  assert.match(homeRecognizableHtml, /pricing-neutral-pill">NVIDIA TEE</);
-  assert.match(homeRecognizableHtml, /pricing-neutral-pill">Uncensored</);
-  assert.match(homeRecognizableHtml, /pricing-neutral-pill">Direct rate</);
-  assert.doesNotMatch(homeRecognizableHtml, /pricing-plan-pill|pricing-discount-sub|pricing-price-muted">-<\/span><\/td>/);
+  const dsUncIdx = homeDemandHtml.indexOf('data-model-slug="deepseek-v4.1-flash-uncensored"');
+  const dsIdx = homeDemandHtml.indexOf('data-model-slug="deepseek-v4.1-flash"');
+  const glmIdx = homeDemandHtml.indexOf('data-model-slug="glm-5.3"');
+  const geminiIdx = homeDemandHtml.indexOf('data-model-slug="gemini-4-neon"');
+  const teeIdx = homeDemandHtml.indexOf('data-model-slug="deepseek-v4.1-flash-1214-uncensored-tee"');
+  const gptIdx = homeDemandHtml.indexOf('data-model-slug="gpt-6.2-astra"');
+  const claudeIdx = homeDemandHtml.indexOf('data-model-slug="claude-sonnet-5.5"');
+  const kimiIdx = homeDemandHtml.indexOf('data-model-slug="kimi-k3"');
+  assert.ok(dsUncIdx >= 0 && dsUncIdx < dsIdx && dsIdx < glmIdx && glmIdx < geminiIdx && geminiIdx < teeIdx);
+  // Unranked models follow ranked models in fallback order (GPT -> Claude -> other), ignoring tokens_24h.
+  assert.ok(teeIdx < gptIdx && gptIdx < claudeIdx && claudeIdx < kimiIdx);
+  assert.match(homeDemandHtml, /data-label="vs Official prices"/);
+  assert.match(homeDemandHtml, /pricing-discount-pill">-89%</);
+  assert.match(homeDemandHtml, /pricing-discount-pill">-25%</);
+  assert.match(homeDemandHtml, /pricing-discount-pill">-67%</);
+  assert.match(homeDemandHtml, /pricing-discount-pill">-71%</);
+  assert.match(homeDemandHtml, /pricing-neutral-pill">NVIDIA TEE</);
+  assert.match(homeDemandHtml, /pricing-neutral-pill">Uncensored</);
+  assert.match(homeDemandHtml, /pricing-neutral-pill">Direct rate</);
+  assert.doesNotMatch(homeDemandHtml, /pricing-plan-pill|pricing-discount-sub|pricing-price-muted">-<\/span><\/td>/);
+
+  // When demand_rank is absent altogether, fallback never uses tokens_24h (which includes Unlimited).
+  const homeFallbackHtml = renderHomeModelRows(
+    { models: [] },
+    {
+      usd_per_million_credits: 1,
+      rows: {
+        'deepseek/deepseek-v4.1-flash-1214': { prompt_rate_per_mtok: 99000, completion_rate_per_mtok: 395000 },
+        'openai/gpt-6.2-astra': { prompt_rate_per_mtok: 900000, completion_rate_per_mtok: 4500000 },
+        'anthropic/claude-sonnet-5.5': { prompt_rate_per_mtok: 1500000, completion_rate_per_mtok: 7500000 },
+      },
+    },
+    {
+      models: [
+        { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash 1214', uncensored: false, tee: false, modality: 'text', tokens_24h: 9_000_000_000 },
+        { id: 'anthropic/claude-sonnet-5.5', name: 'Claude Sonnet 5.5', uncensored: false, tee: false, modality: 'text', tokens_24h: 10 },
+        { id: 'openai/gpt-6.2-astra', name: 'GPT-6.2 Astra', uncensored: false, tee: false, modality: 'text', tokens_24h: 1 },
+      ],
+    },
+  );
+  assert.ok(homeFallbackHtml.indexOf('data-model-slug="gpt-6.2-astra"') < homeFallbackHtml.indexOf('data-model-slug="claude-sonnet-5.5"'));
+  assert.ok(homeFallbackHtml.indexOf('data-model-slug="claude-sonnet-5.5"') < homeFallbackHtml.indexOf('data-model-slug="deepseek-v4.1-flash-1214"'));
 
   const logoPaths = [...new Set([...indexHtml.matchAll(/src="(\/images\/logos\/[^"]+\.svg)"/g)].map((m) => m[1]))];
   assert.equal(logoPaths.length, 21);
@@ -367,7 +423,7 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   assert.match(modelsHtml, />vs Official prices</);
   assert.match(modelsHtml, /<h1>Models &amp; pricing\.<\/h1>/);
   assert.match(modelsHtml, /data-live-popular-models/);
-  assert.match(modelsHtml, /class="pricing-tier-card pricing-tier-card--featured">[\s\S]*?Malibu Plans/);
+  assert.match(modelsHtml, /class="pricing-tier-card pricing-tier-card--featured">[\s\S]*?Member Tiers/);
   assert.match(modelsHtml, /Save on every request[\s\S]*Start for free[\s\S]*Pay less for repeated prompts[\s\S]*More control over your AI/);
   assert.match(modelsHtml, /href="\/docs\/guides\/pricing-comparison"/);
   assert.match(modelsHtml, /href="\/docs\/guides\/sticky-conversations"/);
@@ -395,15 +451,17 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   const dirThCount = (dirHead.match(/<th\b/g) || []).length;
   const dirTableHtml = renderPricingTable({ models: [] }, sampleRateCard, sampleRouterStats);
   const dirFirstRow = dirTableHtml.match(/<tr[^>]*data-model-href=[\s\S]*?<\/tr>/)?.[0] || '';
+  const dirOfflineRow = dirTableHtml.match(/<tr[^>]*data-live="false"[\s\S]*?<\/tr>/)?.[0] || '';
   const dirLiveRow = dirTableHtml.match(/<tr[^>]*data-model-slug="deepseek-v4\.1-flash"[\s\S]*?<\/tr>/)?.[0] || '';
   const dirTdCount = (dirFirstRow.match(/<td\b/g) || []).length;
   assert.equal(dirThCount, 6);
   assert.equal(dirTdCount, dirThCount);
-  assert.match(dirFirstRow, /pricing-catalog-dot" aria-hidden="true"/);
+  assert.match(dirFirstRow, /pricing-live-dot" title="Live now"/);
+  assert.match(dirOfflineRow, /pricing-catalog-dot" aria-hidden="true"/);
   assert.match(dirLiveRow, /pricing-live-dot" title="Live now"/);
   assert.match(dirFirstRow, /pricing-monogram--logo[\s\S]*?<img class="pricing-monogram-img"/);
   assert.match(homeFirstRow, /pricing-monogram--logo[\s\S]*?<img class="pricing-monogram-img"/);
-  assert.doesNotMatch(dirFirstRow, /pricing-live-dot|title="Live now"|pricing-plan-pill|pricing-discount-sub|pricing-cell-caps|Try in Console/);
+  assert.doesNotMatch(dirOfflineRow, /pricing-live-dot|title="Live now"|pricing-plan-pill|pricing-discount-sub|pricing-cell-caps|Try in Console/);
 
   for (const slug of [
     'claude-opus-5.5', 'gpt-6.2-astra', 'gemini-4-neon', 'gemma-4-26b-a4b-it',
@@ -432,10 +490,36 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
     { prompt: `$${flashPlan.payg.in.toFixed(3)}`, completion: `$${flashPlan.payg.out.toFixed(3)}` },
     canonicalCatalogId,
   );
-  const inOffPct = Math.round(((flashBench.in - flashPlan.t2.in) / flashBench.in) * 100);
+  // Member tiers replaced the legacy T2 rate, so the legacy T2 discount must not be advertised.
+  const legacyInOffPct = Math.round(((flashBench.in - flashPlan.t2.in) / flashBench.in) * 100);
   assert.ok(modelsHtml.includes(`Up to ${flashCmp.discountPct}% off`));
-  assert.ok(modelsHtml.includes(`Up to ${inOffPct}% off`));
-  assert.ok(indexHtml.includes(`up to -${inOffPct}% input`));
+  assert.ok(modelsHtml.includes(`Save up to ${flashCmp.discountPct}% compared to official API rates.`));
+  assert.ok(indexHtml.includes(`Up to ${flashCmp.discountPct}% cheaper tokens.`));
+  assert.ok(indexHtml.includes(`up to ${flashCmp.discountPct}% below the official off-peak API price`));
+  assert.equal(modelsHtml.includes(`${legacyInOffPct}%`), false);
+  assert.equal(indexHtml.includes(`${legacyInOffPct}%`), false);
+  // Every hardcoded "up to N%" headline (static pages, runtime repaints and
+  // Console) must equal the computed DeepSeek V4.1 Flash discount.
+  const headlineFiles = [
+    'index.html',
+    'models/index.html',
+    'network/index.html',
+    'src/main.js',
+    'src/network.js',
+    'console/index.html',
+    'console/views/dashboard.js',
+  ];
+  let headlineCount = 0;
+  const maxMemberPct = Math.max(...MEMBER_TIERS.map((t) => t.discountPct));
+  for (const rel of headlineFiles) {
+    for (const m of read(rel).matchAll(/\bup to (\d+)% (?:off|cheaper|below|compared)/gi)) {
+      // "up to 12% off" is the Malibu Plans member discount, a separate claim.
+      if (Number(m[1]) === maxMemberPct) continue;
+      headlineCount += 1;
+      assert.equal(Number(m[1]), flashCmp.discountPct, `${rel}: "${m[0]}" must use the computed ${flashCmp.discountPct}%`);
+    }
+  }
+  assert.ok(headlineCount >= 10, `expected the headline figure in every surface, found ${headlineCount}`);
 
   // Verify SEO model page rendering guards against NaN and keeps -tee SKUs isolated.
   const shell = read('models/detail/index.html');
@@ -455,22 +539,23 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   assert.ok(buildModelFaqs(seoItem).length >= 3);
   const seoHtml = renderModelPageHtml(shell, seoItem, [seoItem]);
   assert.doesNotMatch(seoHtml, /NaN/);
-  assert.match(seoHtml, /-93% vs DeepSeek API/);
+  // deepseek-v4.1-flash is not a member-covered model, so no legacy plan table renders.
+  assert.doesNotMatch(seoHtml, /Member Tier rates|Malibu Plans member rates|Tier [12]/);
 
   const teeHtml = renderModelPageHtml(shell, {
-    id: 'deepseek-v4.1-flash-uncensored-tee',
-    slug: 'deepseek-v4.1-flash-uncensored-tee',
-    canonicalUrl: 'https://malibu.tech/models/deepseek-v4.1-flash-uncensored-tee/',
-    markdownUrl: 'https://malibu.tech/models/deepseek-v4.1-flash-uncensored-tee.md',
-    name: 'DeepSeek V4.1 Flash Uncensored TEE',
+    id: 'deepseek-v4.1-flash-1214-uncensored-tee',
+    slug: 'deepseek-v4.1-flash-1214-uncensored-tee',
+    canonicalUrl: 'https://malibu.tech/models/deepseek-v4.1-flash-1214-uncensored-tee/',
+    markdownUrl: 'https://malibu.tech/models/deepseek-v4.1-flash-1214-uncensored-tee.md',
+    name: 'DeepSeek V4.1 Flash 1214 Uncensored TEE',
     kind: 'uncensored',
     source: 'router',
     status: 'live',
     tee: true,
     modality: 'text',
-    price: { prompt: '$0.45', completion: '$1.79' },
+    price: { prompt: '$0.58', completion: '$1.79' },
   }, [seoItem]);
-  assert.doesNotMatch(teeHtml, /pricing-price-orig|DeepSeek API|Baseline|-93%|-86%|on Plans/);
+  assert.doesNotMatch(teeHtml, /pricing-price-orig|DeepSeek API|Baseline|-93%|-86%|-71%|on Plans/);
 
   // Non-discounted rows/cards never emit a reference strikethrough.
   const aboveBenchHtml = renderModelCards(
@@ -496,30 +581,30 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
 
   const qwenCard = renderModelCards({ models: [] }, qwenRateCard)
     .match(/<article[^>]*data-model-slug="qwen-4-35b-uncensored"[\s\S]*?<\/article>/)?.[0] || '';
-  assert.match(qwenCard, /-54% on Plans \(vs Malibu PAYG\)/);
+  assert.match(qwenCard, /-12% on Plans \(vs Malibu PAYG\)/);
   assert.doesNotMatch(qwenCard, /undefined|pricing-price-orig/);
 
   // -tee SKUs never inherit base-model reference prices, Plan pills, or the discounted filter.
   const teeRouterStats = {
-    models: [{ id: 'deepseek/deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek V4.1 Flash Uncensored TEE', uncensored: true, tee: true, modality: 'text' }],
+    models: [{ id: 'deepseek/deepseek-v4.1-flash-1214-uncensored-tee', name: 'DeepSeek V4.1 Flash 1214 Uncensored TEE', uncensored: true, tee: true, modality: 'text' }],
   };
   const teeRateCard = {
     usd_per_million_credits: 1,
-    rows: { 'deepseek/deepseek-v4.1-flash-uncensored-tee': { prompt_rate_per_mtok: 450000, completion_rate_per_mtok: 1790000 } },
+    rows: { 'deepseek/deepseek-v4.1-flash-1214-uncensored-tee': { prompt_rate_per_mtok: 580000, completion_rate_per_mtok: 1790000 } },
   };
   const teeHomeRow = renderHomeModelRows({ models: [] }, teeRateCard, teeRouterStats)
-    .match(/<tr[^>]*data-model-slug="deepseek-v4\.1-flash-uncensored-tee"[\s\S]*?<\/tr>/)?.[0] || '';
+    .match(/<tr[^>]*data-model-slug="deepseek-v4\.1-flash-1214-uncensored-tee"[\s\S]*?<\/tr>/)?.[0] || '';
   const teeTableRow = renderPricingTable({ models: [] }, teeRateCard, teeRouterStats)
-    .match(/<tr[^>]*data-model-slug="deepseek-v4\.1-flash-uncensored-tee"[\s\S]*?<\/tr>/)?.[0] || '';
+    .match(/<tr[^>]*data-model-slug="deepseek-v4\.1-flash-1214-uncensored-tee"[\s\S]*?<\/tr>/)?.[0] || '';
   const teeCardHtml = renderModelCards({ models: [] }, teeRateCard, teeRouterStats)
-    .match(/<article[^>]*data-model-slug="deepseek-v4\.1-flash-uncensored-tee"[\s\S]*?<\/article>/)?.[0] || '';
+    .match(/<article[^>]*data-model-slug="deepseek-v4\.1-flash-1214-uncensored-tee"[\s\S]*?<\/article>/)?.[0] || '';
   for (const snippet of [teeHomeRow, teeTableRow, teeCardHtml]) {
     assert.ok(snippet.length > 0);
     assert.doesNotMatch(snippet, /pricing-price-orig|pricing-discount-pill|pricing-plan-pill|on Plans/);
   }
   assert.equal(
     unifiedModelMatchesFilter(
-      { id: 'deepseek-v4.1-flash-uncensored-tee', name: 'DeepSeek V4.1 Flash Uncensored TEE', source: 'router', kind: 'uncensored', tee: true, modality: 'text', status: 'live', price: { prompt: '$0.45', completion: '$1.79' } },
+      { id: 'deepseek-v4.1-flash-1214-uncensored-tee', name: 'DeepSeek V4.1 Flash 1214 Uncensored TEE', source: 'router', kind: 'uncensored', tee: true, modality: 'text', status: 'live', price: { prompt: '$0.58', completion: '$1.79' } },
       'discounted',
     ),
     false,
@@ -568,4 +653,24 @@ test('all modified public and console files stay free of em/en dashes, Wholesale
       }
     }
   }
+});
+
+test('DeepSeek comparison names off-peak and peak prices and shows cached input', async () => {
+  const price = { prompt: '$0.042', completion: '$0.175', cached: '$0.0025' };
+  const html = deepseekComparisonHtml({ id: 'deepseek-v4.1-flash', price });
+  const cells = [...html.matchAll(/data-label="DeepSeek (off-peak|peak)"><span>([^<]+) <span class="pricing-discount-pill">([^<]+)</g)].map((m) => m.slice(1).join(' '));
+  assert.deepEqual(cells, [
+    'off-peak $0.15 -72%', 'peak $0.30 -86%',
+    'off-peak $0.003 -17%', 'peak $0.006 -58%',
+    'off-peak $0.60 -71%', 'peak $1.20 -85%',
+  ]);
+  assert.equal(deepseekComparisonHtml({ id: 'claude-sonnet-5.5', price }), '');
+  for (const id of ['deepseek-v4.1-flash-1214-uncensored-tee', 'deepseek-v4.1-flash-uncensored', 'deepseek-v4.1-flash-1214']) {
+    assert.equal(deepseekComparisonHtml({ id, price }), '', `${id} does not inherit the comparison`);
+  }
+  assert.equal(deepseekComparisonHtml({ id: 'deepseek-v4.1-flash', price: { ...price, cached: null } }), '', 'needs every live price');
+  for (const page of ['index.html', 'models/index.html', 'network/index.html', 'console/index.html', 'console/views/dashboard.js', 'src/main.js', 'src/network.js']) {
+    assert.doesNotMatch(read(page), /86% (off|below|cheaper|compared|against)/, page);
+  }
+  for (const page of ['index.html', 'models/index.html']) assert.match(read(page), /DeepSeek savings compare against its off-peak, uncached API price\./, page);
 });

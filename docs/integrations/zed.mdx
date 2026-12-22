@@ -15,8 +15,8 @@ Add a `Malibu` provider under `language_models.openai_compatible` in `~/.config/
         "available_models": [
           { "name": "glm-5.3-flash-uncensored", "display_name": "GLM 5.3 Flash Uncensored", "max_tokens": 200000, "max_output_tokens": 65536, "capabilities": { "tools": true, "images": false, "parallel_tool_calls": true, "chat_completions": true } },
           { "name": "deepseek-v4.1-flash", "display_name": "DeepSeek V4.1 Flash", "max_tokens": 1048576, "max_output_tokens": 131072, "capabilities": { "tools": true, "images": true, "parallel_tool_calls": true, "chat_completions": true } },
-          { "name": "deepseek-v4.1-flash-uncensored", "display_name": "DeepSeek V4.1 Flash 1214 Uncensored (Fast)", "max_tokens": 1048576, "max_output_tokens": 131072, "capabilities": { "tools": true, "images": true, "parallel_tool_calls": true, "chat_completions": true } },
-          { "name": "deepseek-v4.1-flash-uncensored-tee", "display_name": "DeepSeek V4.1 Flash Uncensored TEE", "max_tokens": 1048576, "max_output_tokens": 131072, "capabilities": { "tools": true, "images": true, "parallel_tool_calls": true, "chat_completions": true } }
+          { "name": "deepseek-v4.1-flash-uncensored", "display_name": "DeepSeek V4.1 Flash Uncensored", "max_tokens": 1048576, "max_output_tokens": 131072, "capabilities": { "tools": true, "images": true, "parallel_tool_calls": true, "chat_completions": true } },
+          { "name": "deepseek-v4.1-flash-1214-uncensored-tee", "display_name": "DeepSeek V4.1 Flash 1214 Uncensored TEE", "max_tokens": 1048576, "max_output_tokens": 131072, "capabilities": { "tools": true, "images": true, "parallel_tool_calls": true, "chat_completions": true } }
         ]
       }
     }
@@ -26,5 +26,5 @@ Add a `Malibu` provider under `language_models.openai_compatible` in `~/.config/
 
 Export `export OPENAI_API_KEY="$MALIBU_API_KEY"` (or paste into Zed Assistant settings) and verify via [Chat Completions](/api/chat-completions).
 
-- Keep `"tools": true` and `"api_url": "https://api.malibu.tech/v1"` exact. Pick `deepseek-v4.1-flash-uncensored-tee` for enclave isolation ([Verify Center](https://malibu.tech/verify/)).
+- Keep `"tools": true` and `"api_url": "https://api.malibu.tech/v1"` exact. Pick `deepseek-v4.1-flash-1214-uncensored-tee` for enclave isolation ([Verify Center](https://malibu.tech/verify/)).
 - Query `GET https://api.malibu.tech/v1/models` to cross-check live context/output token limits (`max_context_tokens`, `max_output_tokens`) and vision (`vision`) capabilities.

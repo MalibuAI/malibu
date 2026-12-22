@@ -11,15 +11,16 @@
   <meta property="og:url" content="https://malibu.tech/network/" />
   <meta property="og:title" content="Malibu · Network stats" />
   <meta property="og:description" content="Live view of the Malibu router on TEE across Apple Silicon and NVIDIA nodes. Routed tokens, 24h run-rate, live models, and daily growth." />
-  <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+  <meta property="og:image" content="https://malibu.tech/images/brand/og-card.jpg?v=4" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Malibu uncensored and private AI router on Intel TDX and NVIDIA TEE" />
+  <meta property="og:image:alt" content="Malibu: Unlimited tokens. $29 a month." />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@malibuonbase" />
   <meta name="twitter:title" content="Malibu · Network stats" />
   <meta name="twitter:description" content="Live view of the Malibu router on TEE across Apple Silicon and NVIDIA nodes. Routed tokens, 24h run-rate, live models, and daily growth." />
-  <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg?v=2" />
+  <meta name="twitter:image" content="https://malibu.tech/images/brand/og-card.jpg?v=4" />
+  <meta name="twitter:image:alt" content="Malibu: Unlimited tokens. $29 a month." />
   <title>Malibu · Network</title>
   <script type="application/ld+json">
   {
@@ -57,10 +58,10 @@
 <a href="#main-content" class="skip-link">Skip to content</a>
 
 <!--news-banner-->
-<div class="news-banner" role="region" aria-label="Site announcements" data-news-banner data-news-id="deepseek-v41-flash-plans-2026-12-09">
+<div class="news-banner" role="region" aria-label="Site announcements" data-news-banner data-news-id="plans-up-to-12-off-2026-12-21">
   <a class="news-banner-link" data-news-link href="/plans/">
     <span class="news-banner-badge" data-news-badge>PRICING</span>
-    <span class="news-banner-text" data-news-text>DeepSeek V4.1 Flash at $0.014/$0.105 per 1M (up to 95% off DeepSeek $0.30/$1.20 API, 24/7) on Malibu Plans: deposit $19, keep 100% as credits</span>
+    <span class="news-banner-text" data-news-text>Member Tiers: deposit $9+ in 30 days for up to 12% off 11 popular models. No subscription, credits never expire</span>
     <svg class="news-banner-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.25 2.5 L7.75 6 L4.25 9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </a>
   <div class="news-banner-controls">
@@ -84,7 +85,7 @@
   <div data-nav-menu id="site-nav-menu" class="nav-menu">
     <div class="nav-links">
       <a href="/models/">Models</a>
-      <a href="/plans/">Plans</a>
+      <a href="/plans/">Pricing</a>
       <a href="/unlimited/">Unlimited</a>
       <a href="/affiliate/">Affiliate</a>
       <a href="/network/" aria-current="page">Network</a>
@@ -175,7 +176,7 @@
         <div class="net-counter" data-accent="aqua">
           <div class="net-counter-label">Models live</div>
           <div class="net-counter-value" data-metric="models_total_count">—</div>
-          <div class="net-counter-sub" data-metric="models_split_sub">Up to 95% off on Plans · 1M/day free</div>
+          <div class="net-counter-sub" data-metric="models_split_sub">Up to 71% off · 1M/day free</div>
         </div>
         <div class="net-counter" data-accent="cream">
           <div class="net-counter-label">Requests routed</div>
@@ -465,12 +466,11 @@
             <div class="net-chart-eyebrow">Genesis Nodes · 2× Season 1 Weight</div>
             <h2>Join the network in 60 seconds</h2>
             <p class="net-genesis-sub">
-              Apple Silicon 8 GB+ (32 GB+ recommended) or NVIDIA 16 GB+ VRAM. Earn 90% of billed credits and lock a permanent 2× slot.
+              Apple Silicon Mac with 8 GB+ memory (32 GB+ recommended). Earn 90% of billed credits and lock a permanent 2× slot.
             </p>
           </div>
           <div class="net-join-tabs" role="tablist" aria-label="Choose setup method">
             <button type="button" class="net-join-tab" role="tab" data-genesis-setup-tab="apple" aria-selected="true">Mac (2 lines)</button>
-            <button type="button" class="net-join-tab" role="tab" data-genesis-setup-tab="nvidia" aria-selected="false">NVIDIA (Linux)</button>
             <button type="button" class="net-join-tab" role="tab" data-genesis-setup-tab="agent" aria-selected="false">Give to your agent</button>
           </div>
         </div>
@@ -493,38 +493,20 @@ malibu serve</code></pre>
           </div>
         </div>
 
-        <div class="net-join-panel net-join-panel--launchpad" data-genesis-setup-panel="nvidia" hidden>
-          <div class="net-join-code-card">
-            <div class="net-join-code-head">
-              <span>Terminal · Linux / WSL2 NVIDIA (16 GB+ VRAM)</span>
-              <button type="button" class="net-copy-btn" data-genesis-copy data-copy-target="#genesis-nvidia-cmd">Copy command</button>
-            </div>
-            <pre id="genesis-nvidia-cmd" class="net-join-pre"><code>llama-server -m /models/qwen3-14b-q4_k_m.gguf --host 127.0.0.1 --port 8080
-malibu-connector -coordinator https://coordinator.malibu.tech -token-file ~/.malibu/provider.token -engine http://127.0.0.1:8080</code></pre>
-          </div>
-          <div class="net-launchpad-foot">
-            <div class="net-join-actions">
-              <a href="/console/" class="net-btn-primary">Mint node token &amp; bind wallet →</a>
-              <a href="https://malibu.tech/docs" class="net-btn-secondary">Node docs →</a>
-            </div>
-            <span class="net-launchpad-hint">Works with llama-server, TensorFold, and vLLM on loopback.</span>
-          </div>
-        </div>
-
         <div class="net-join-panel net-join-panel--launchpad" data-genesis-setup-panel="agent" hidden>
           <div class="net-join-code-card net-join-code-card--agent">
             <div class="net-join-code-head">
               <span>Prompt · Claude Code, Codex, Cursor, or Antigravity</span>
               <button type="button" class="net-copy-btn net-copy-btn--coral" data-genesis-copy data-copy-target="#genesis-agent-prompt">Copy prompt</button>
             </div>
-            <pre id="genesis-agent-prompt" class="net-join-pre net-join-pre--wrap"><code>Set up this machine as a Malibu Season 1 Genesis Node. Detect whether this host is Apple Silicon (8 GB+) or Linux NVIDIA (16 GB+ VRAM), install Malibu via https://get.malibu.tech/install.sh (or malibu-connector for NVIDIA), and guide me through binding my Base USDC payout wallet at https://malibu.tech/console.</code></pre>
+            <pre id="genesis-agent-prompt" class="net-join-pre net-join-pre--wrap"><code>Set up this Mac as a Malibu Season 1 Genesis Node. Check that it is Apple Silicon with 8 GB+ memory and stop if it is not. Install Malibu via https://get.malibu.tech/install.sh, and guide me through binding my Base USDC payout wallet at https://malibu.tech/console.</code></pre>
           </div>
           <div class="net-launchpad-foot">
             <div class="net-join-actions">
               <button type="button" class="net-btn-primary" data-genesis-copy data-copy-target="#genesis-agent-prompt">Copy prompt for your agent</button>
               <a href="/console/" class="net-btn-secondary">Open Console →</a>
             </div>
-            <span class="net-launchpad-hint">Paste into any coding agent. Works on macOS and Linux.</span>
+            <span class="net-launchpad-hint">Paste into any coding agent on your Mac.</span>
           </div>
         </div>
       </div>
@@ -943,7 +925,7 @@ go run ./cmd/macprovider-verify tee --url https://api.malibu.tech --json</code><
           <div class="site-footer-col-title">Product</div>
           <div class="site-footer-links">
             <a href="/models/">Models</a>
-            <a href="/plans/">Plans</a>
+            <a href="/plans/">Pricing</a>
             <a href="/verify/">Verify</a>
             <a href="/console/">Console &amp; Chat</a>
             <a href="/console/keys/">API Keys</a>
@@ -971,7 +953,10 @@ go run ./cmd/macprovider-verify tee --url https://api.malibu.tech --json</code><
                 <span>@malibuonbase</span>
               </a>
               <a href="https://t.me/+r3xhuwhFO-00Yjdk" target="_blank" rel="noopener noreferrer">Telegram</a>
-              <a href="https://github.com/MalibuAI/malibu" target="_blank" rel="noopener">GitHub</a>
+              <a href="https://www.trustpilot.com/review/malibu.tech" target="_blank" rel="noopener noreferrer">Trustpilot</a>
+              <a href="https://github.com/MalibuAI/malibu" target="_blank" rel="noopener noreferrer">GitHub</a>
+              <a href="https://www.instagram.com/askmalibu/" target="_blank" rel="me noopener">Instagram</a>
+              <a href="https://www.threads.com/@askmalibu" target="_blank" rel="me noopener">Threads</a>
               <a href="mailto:team@malibu.tech">Contact</a>
             </div>
           </div>

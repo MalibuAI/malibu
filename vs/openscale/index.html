@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#143A45" />
+  <meta name="description" content="Malibu vs. OpenScale (openscale.so): verified December 2026 comparison of Unlimited coding-agent plans, single-key access to 50+ models vs 19, PAYG rates, default data retention vs Intel TDX TEE, and free daily tokens." />
+
+  <link rel="canonical" href="https://malibu.tech/vs/openscale/" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Malibu" />
+  <meta property="og:url" content="https://malibu.tech/vs/openscale/" />
+  <meta property="og:title" content="Malibu vs. OpenScale · 50+ Models &amp; TEE vs 19 Open-Weight IDs" />
+  <meta property="og:description" content="Verified head-to-head comparison of Malibu and OpenScale across Unlimited plans, one-key multi-model routing, PAYG pricing, ZDR and Intel TDX TEE, and payment rails." />
+  <meta property="og:image" content="https://malibu.tech/images/brand/og-unlimited.jpg?v=4" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Malibu: Unlimited tokens. $29 a month." />
+  <meta property="og:locale" content="en_US" />
+
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@malibuonbase" />
+  <meta name="twitter:creator" content="@malibuonbase" />
+  <meta name="twitter:title" content="Malibu vs. OpenScale · Coding-Agent &amp; API Comparison" />
+  <meta name="twitter:description" content="Verified December 2026 comparison: one API key for Unlimited + 50+ models, default ZDR with Intel TDX TEE, and 1M free tokens/day vs OpenScale." />
+  <meta name="twitter:image" content="https://malibu.tech/images/brand/og-unlimited.jpg?v=4" />
+  <meta name="twitter:image:alt" content="Malibu: Unlimited tokens. $29 a month." />
+
+  <title>Malibu vs. OpenScale · DeepSeek V4.1 Flash &amp; API Comparison · Malibu</title>
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "Malibu vs. OpenScale",
+    "url": "https://malibu.tech/vs/openscale/",
+    "dateModified": "2026-12-22",
+    "description": "Verified head-to-head comparison of Malibu and OpenScale across Unlimited coding-agent plans, API key architecture, model catalog, overlapping PAYG rates, data retention, Intel TDX TEE, and payments.",
+    "isPartOf": {
+      "@type": "WebSite",
+      "name": "Malibu",
+      "url": "https://malibu.tech/"
+    }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How do Malibu Unlimited and OpenScale Unlimited compare at $29/mo?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Both start at $29/mo for 2 concurrent DeepSeek V4.1 Flash 1214 streams with no monthly token cap. Malibu runs your Unlimited Plan and 50+ pay-as-you-go models (including Claude, GPT, Gemini, uncensored, and TEE routes) on one API key. OpenScale issues a separate plan key for Unlimited and requires a pay-as-you-go key for other models, while offering larger 4, 8, and 16-agent tiers and a 1/5th-price first week."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does OpenScale offer zero data retention by default?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. Per OpenScale's data-retention docs, accounts created from December 7, 2026 default to Private, which stores encrypted request and response bodies for 30 days. Zero data retention requires manually switching to Private + ZDR in Settings, and OpenScale does not offer hardware TEE attestation. Malibu routes ZDR and offers hardware-attested Intel TDX and NVIDIA TEE routes verifiable at /verify/."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Which platform is cheaper on pay-as-you-go open-weight models?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "It depends on the model and cache hit rate. On December 22, 2026, Malibu is cheaper on GLM 5.3 Flash ($0.096 / $0.32 vs $0.12 / $0.40), GLM 5.3 Flash Uncensored ($0.096 / $0.32 vs $0.12 / $0.50), and DeepSeek V4.1 Flash 1214 cached input ($0.002 vs $0.003 per 1M). OpenScale is cheaper on uncached DeepSeek V4.1 Flash 1214 ($0.06 / $0.24 vs $0.099 / $0.395), GLM 5.3 Abliterated, Kimi K3.1 Pro Abliterated, and Qwen4 35B Abliterated. Malibu also offers 1M free tokens per day and zero-fee crypto top-ups."
+        }
+      }
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      { "@type": "ListItem", "position": 1, "name": "Malibu", "item": "https://malibu.tech/" },
+      { "@type": "ListItem", "position": 2, "name": "Compare", "item": "https://malibu.tech/vs/" },
+      { "@type": "ListItem", "position": 3, "name": "Malibu vs. OpenScale", "item": "https://malibu.tech/vs/openscale/" }
+    ]
+  }
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" href="/favicon.png" type="image/png" sizes="512x512" />
+  <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
+  <link rel="apple-touch-icon" href="/favicon-192.png" />
+  <link rel="stylesheet" href="/src/styles.css" />
+  <link rel="stylesheet" href="/src/vs.css" />
+</head>
+<body class="has-news-banner">
+
+<a href="#main-content" class="skip-link">Skip to content</a>
+
+<!--news-banner-->
+<div class="news-banner" role="region" aria-label="Site announcements" data-news-banner data-news-id="plans-up-to-12-off-2026-12-21">
+  <a class="news-banner-link" data-news-link href="/plans/">
+    <span class="news-banner-badge" data-news-badge>PRICING</span>
+    <span class="news-banner-text" data-news-text>Member Tiers: deposit $9+ in 30 days for up to 12% off 11 popular models. No subscription, credits never expire</span>
+    <svg class="news-banner-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M4.25 2.5 L7.75 6 L4.25 9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+  <div class="news-banner-controls">
+    <button type="button" class="news-banner-next" data-news-next aria-label="Next announcement">›</button>
+    <button type="button" class="news-banner-close" data-news-close aria-label="Dismiss announcement">×</button>
+  </div>
+</div>
+<!--/news-banner-->
+
+<nav data-nav-pill aria-label="Primary navigation">
+  <a href="/" class="brand-lockup" aria-label="Malibu home">
+    <span class="brand-mark-circle">
+      <img src="/logo-mark.png" width="28" height="28" alt="" aria-hidden="true" />
+    </span>
+    <span class="brand-wordmark">Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span></span>
+  </a>
+  <button type="button" data-nav-toggle aria-expanded="false" aria-controls="site-nav-menu" aria-label="Menu" class="nav-toggle">
+    <svg width="18" height="14" viewBox="0 0 18 14" fill="none" aria-hidden="true"><path d="M1 1 H17 M1 7 H17 M1 13 H17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+  </button>
+  <div data-nav-menu id="site-nav-menu" class="nav-menu">
+    <div class="nav-links">
+      <a href="/models/">Models</a>
+      <a href="/plans/">Pricing</a>
+      <a href="/unlimited/">Unlimited</a>
+      <a href="/affiliate/">Affiliate</a>
+      <a href="/network/">Network</a>
+      <a href="https://malibu.tech/docs">Docs</a>
+    </div>
+    <a href="/console/keys/" class="nav-cta">
+      Get API key
+      <svg width="11" height="8" viewBox="0 0 14 10" fill="none" aria-hidden="true"><path d="M1 5 H13 M9 1 L13 5 L9 9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </a>
+  </div>
+</nav>
+
+<main id="main-content" class="vs-main">
+
+  <!-- HERO -->
+  <section class="vs-hero">
+    <div class="vs-hero-media" aria-hidden="true">
+      <picture>
+        <source srcset="/images/brand/hero-malibu-bay.avif" type="image/avif" />
+        <source srcset="/images/brand/hero-malibu-bay.webp" type="image/webp" />
+        <img src="/images/brand/hero-malibu-bay.png" alt="" />
+      </picture>
+    </div>
+    <div class="vs-hero-scrim" aria-hidden="true"></div>
+    <div class="section-grain" aria-hidden="true"></div>
+
+    <div class="vs-container">
+      <div class="vs-hero-inner">
+        <div class="vs-breadcrumb">
+          <a href="/vs/">Compare</a>
+          <span class="vs-breadcrumb-sep">/</span>
+          <span>OpenScale</span>
+        </div>
+        <h1 class="vs-hero-h1">Malibu vs. <span>OpenScale</span></h1>
+        <p class="vs-hero-sub">
+          Both offer a $29/mo flat-rate DeepSeek V4.1 Flash 1214 plan for 2 concurrent agents over OpenAI, Anthropic, and Responses endpoints. Malibu pairs that with 50+ models (including Claude, GPT, Gemini, and TEE routes) on one API key, 1M free tokens/day, and 0-fee crypto rails, while OpenScale focuses on 19 open-weight IDs, larger 4-to-16 agent tiers, Batch, and serverless GPUs.
+        </p>
+        <div class="vs-hero-meta">Verified December 22, 2026 · Malibu (malibu.tech) vs. OpenScale (openscale.so)</div>
+        <div class="vs-hero-actions">
+          <a href="/unlimited/" class="vs-btn-primary">See Malibu Unlimited →</a>
+          <a href="#comparison-table" class="vs-btn-ghost">Jump to comparison table ↓</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4-COLUMN PROOF STRIP -->
+  <section class="vs-proof-band" aria-label="Key differences vs OpenScale">
+    <div class="vs-container">
+      <div class="vs-proof-grid">
+        <div class="vs-proof-cell">
+          <div class="vs-proof-metric">50+ vs 19 models</div>
+          <p class="vs-proof-desc">One API key covers Claude, GPT, Gemini, Kimi, uncensored, and TEE models vs OpenScale's 19 open-weight model IDs.</p>
+        </div>
+        <div class="vs-proof-cell">
+          <div class="vs-proof-metric">One key: Unlimited + PAYG</div>
+          <p class="vs-proof-desc">$29/mo (2 concurrent streams of deepseek-v4.1-flash-1214) and PAYG models share one key vs separate keys on OpenScale.</p>
+        </div>
+        <div class="vs-proof-cell">
+          <div class="vs-proof-metric">ZDR + Intel TDX TEE</div>
+          <p class="vs-proof-desc">Hardware-attested TEE routes verifiable at /verify/ vs OpenScale's default 30-day Private body retention.</p>
+        </div>
+        <div class="vs-proof-cell">
+          <div class="vs-proof-metric">1M free/day + crypto</div>
+          <p class="vs-proof-desc">1,000,000 free tokens/day (no card) plus Base USDC (0 gas), Tron USDT, and x402 vs OpenScale card top-up fees.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HEAD-TO-HEAD COMPARISON TABLE -->
+  <section id="comparison-table" class="vs-section" aria-labelledby="table-heading">
+    <div class="vs-container">
+      <div class="vs-section-head">
+        <div class="vs-kicker">Verified Comparison · 2026-12-22</div>
+        <h2 id="table-heading" class="vs-h2">Malibu vs. OpenScale</h2>
+        <p class="vs-lead">All numbers come from public docs and live endpoints checked on December 22, 2026. Where OpenScale is cheaper or offers more, we show it plainly.</p>
+      </div>
+
+      <div class="vs-table-wrap">
+        <table class="vs-table">
+          <thead>
+            <tr>
+              <th scope="col">Feature</th>
+              <th scope="col" class="vs-col-malibu">Malibu</th>
+              <th scope="col">OpenScale</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Unlimited coding-agent plan</td>
+              <td class="vs-col-malibu">
+                <span class="vs-rate">$29 / seat / month</span>
+                <span class="vs-rate-sub">2 concurrent streams of <code>deepseek-v4.1-flash-1214</code>, stackable up to 2 seats, $1 24h card trial, $290/yr, or 30d via Base USDC / Tron USDT</span>
+              </td>
+              <td>
+                <span class="vs-rate">Lite $29/mo to Crew $239/mo</span>
+                <span class="vs-rate-sub">2, 4, 8, or 16 concurrent agents; 1/5th-price first week ($6 to $48); lower-priority extra agent slots</span>
+              </td>
+            </tr>
+            <tr>
+              <td>API key architecture</td>
+              <td class="vs-col-malibu">
+                <span class="vs-rate">Single unified key</span>
+                <span class="vs-rate-sub">Unlimited Plan and all 50+ PAYG models work on the same key</span>
+              </td>
+              <td>
+                <span class="vs-rate">Separate keys required</span>
+                <span class="vs-rate-sub">Plan keys cover DeepSeek V4.1 Flash only; other models and fast mode need a separate PAYG key</span>
+              </td>
+            </tr>
+            <tr>
+              <td>Model catalog</td>
+              <td class="vs-col-malibu">
+                <span class="vs-rate">50+ models</span>
+                <span class="vs-rate-sub">Claude, GPT, Gemini, DeepSeek, GLM, Kimi, Qwen, uncensored, and hardware TEE routes</span>
+              </td>
+              <td>
+                <span class="vs-rate">19 open-weight IDs</span>
+                <span class="vs-rate-sub">12 base models plus pinned and <code>:fast</code> variants; no Claude, GPT, or Gemini</span>
+              </td>
+            </tr>
+            <tr>
+              <td>GLM 5.3 Flash (in / out)</td>
+              <td class="vs-col-malibu">
+                <span class="vs-rate">$0.096 / $0.32</span>
+                <span class="vs-rate-sub"><code>glm-5.3-flash</code>, $0.024 cached (20% cheaper input and output)</span>
+              </td>
+              <td>
+                <span class="vs-rate">$0.12 / $0.40</span>
+                <span class="vs-rate-sub"><code>z-ai/glm-5.3-flash</code>, $0.024 cached</span>
+              </td>
+            </tr>
+            <tr>
+              <td>GLM 5.3 Flash Uncensored (in / out)</td>
+              <td class="vs-col-malibu">
+                <span class="vs-rate">$0.096 / $0.32</span>
+                <span class="vs-rate-sub"><code>glm-5.3-flash-uncensored</code>, $0.024 cached (20% cheaper input, 36% cheaper output)</span>
+              </td>
+              <td>
+                <span class="vs-rate">$0.12 / $0.50</span>
+                <span class="vs-rate-sub"><code>z-ai/glm-5.3-flash-abliterated</code>, $0.025 cached</span>
+              </td>
+            </tr>
+            <tr>
+              <td>DeepSeek V4.1 Flash 1214 PAYG</td>
+              <td class="vs-col-malibu">
+                <span class="vs-rate">$0.099 / $0.395</span>
+                <span class="vs-rate-sub"><code>deepseek-v4.1-flash-1214</code>, $0.002 cached (33% cheaper cached input)</span>
+              </td>
+              <td>
+                <span class="vs-rate">$0.06 / $0.24</span>
+                <span class="vs-rate-sub"><code>deepseek/deepseek-v4.1-flash</code>, $0.003 cached (cheaper uncached input/output)</span>
+              </td>
+            </tr>
+            <tr>
+              <td>Other abliterated PAYG &amp; Kimi</td>
+              <td class="vs-col-malibu">
+                <span class="vs-rate">Member Tiers: 5% to 12% off 11 models</span>
+                <span class="vs-rate-sub"><code>deepseek-v4.1-flash-1214-uncensored</code> $0.14 / $0.48 · <code>glm-5.3-uncensored</code> $1.29 / $2.69 · <code>kimi-k3.1-pro-uncensored</code> $1.74 / $3.48 · <code>qwen-4-35b-uncensored</code> $0.12 / $0.72 · <code>kimi-k3.1-pro</code> at <a href="/models/kimi-k3.1-pro/">/models/kimi-k3.1-pro/</a></span>
+              </td>
+              <td>
+                <span class="vs-rate">Lower uncached list rates</span>
+                <span class="vs-rate-sub"><code>deepseek-v4.1-flash-abliterated</code> $0.12 / $0.45 · <code>glm-5.3-abliterated</code> $1.00 / $2.00 · <code>kimi-k3.1-pro-abliterated</code> $1.50 / $3.00 · <code>qwen4-35b-abliterated</code> $0.05 / $0.16 · <code>kimi-k3.1-pro</code> $0.30 / $9.00</span>
+              </td>
+            </tr>
+            <tr>
+              <td>Privacy &amp; data retention</td>
+              <td class="vs-col-malibu">
+                <span class="vs-rate">ZDR + Intel TDX &amp; NVIDIA TEE</span>
+                <span class="vs-rate-sub">Verifiable at <a href="/verify/">/verify/</a>; <code>deepseek-v4.1-flash-1214-uncensored-tee</code> ($0.58 / $1.79) on same key</span>
+              </td>
+              <td>
+                <span class="vs-rate">30-day Private default</span>
+                <span class="vs-rate-sub">Encrypted bodies stored 30 days on accounts from Dec 7, 2026; manual Private + ZDR opt-in; no hardware TEE</span>
+              </td>
+            </tr>
+            <tr>
+              <td>Free tier &amp; payments</td>
+              <td class="vs-col-malibu">
+                <span class="vs-rate">1M free tokens/day (no card)</span>
+                <span class="vs-rate-sub">Card, Base USDC (0 gas), Tron USDT, and x402; deposited credits never expire</span>
+              </td>
+              <td>
+                <span class="vs-rate">Signup credit + top-up match</span>
+                <span class="vs-rate-sub">Up to $100 first-top-up match within 7 days; card fee applies ($10 credit costs $11.11); no daily free tier or crypto</span>
+              </td>
+            </tr>
+            <tr>
+              <td>Batch &amp; dedicated GPUs</td>
+              <td class="vs-col-malibu">
+                <span class="vs-rate">Real-time API + local Mac app</span>
+                <span class="vs-rate-sub">Optional community Apple Silicon pool; no Batch API or serverless GPU rentals</span>
+              </td>
+              <td>
+                <span class="vs-rate">Batch, Forge &amp; Serverless GPUs</span>
+                <span class="vs-rate-sub">24h Batch API, <code>:fast</code> mode, Forge ($25/mo+, up to 800 RPM), and RTX 5090 from $0.66/hr</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="vs-table-note">
+        Sources checked December 22, 2026: <code>malibu.tech/pricing-index.json</code>, <code>malibu.tech/unlimited/</code>, <code>openscale.so/pricing</code>, <code>openscale.so/plans</code>, <code>openscale.so/unlimited</code>, <code>openscale.so/docs/models.md</code>, and <code>openscale.so/docs/data-retention.md</code>.
+      </p>
+    </div>
+  </section>
+
+  <!-- 4 DECISIVE DIFFERENCES -->
+  <section class="vs-section vs-section--tight-top" aria-labelledby="diff-heading">
+    <div class="vs-container">
+      <div class="vs-section-head">
+        <div class="vs-kicker">Four Key Differences</div>
+        <h2 id="diff-heading" class="vs-h2">Where Malibu pulls ahead</h2>
+      </div>
+
+      <div class="vs-grid-2">
+        <article class="vs-card">
+          <div class="vs-card-tag">01 · Catalog Breadth &amp; One Key</div>
+          <h3 class="vs-card-title">50+ frontier, uncensored, and TEE models on one key</h3>
+          <p class="vs-card-body">
+            Run your Unlimited coding-agent loop on DeepSeek V4.1 Flash 1214, then switch to Claude, GPT, Gemini, Kimi, or hardware TEE routes without juggling a second API key or vendor billing account.
+          </p>
+          <div class="vs-card-stat">OpenScale serves 19 open-weight IDs and splits plan vs PAYG keys</div>
+        </article>
+
+        <article class="vs-card">
+          <div class="vs-card-tag">02 · Lower GLM &amp; Cache Pricing</div>
+          <h3 class="vs-card-title">Cheaper GLM 5.3 Flash and DeepSeek cached input</h3>
+          <p class="vs-card-body">
+            GLM 5.3 Flash Uncensored is $0.096 / $0.32 on Malibu vs $0.12 / $0.50 on OpenScale (36% lower output), and standard GLM 5.3 Flash is 20% cheaper on input and output. On DeepSeek V4.1 Flash 1214 PAYG, cached input is $0.002 vs $0.003 per 1M.
+          </p>
+          <div class="vs-card-stat">Plus 5% to 12% Member Tier discounts on 11 popular models</div>
+        </article>
+
+        <article class="vs-card">
+          <div class="vs-card-tag">03 · Verifiable Privacy</div>
+          <h3 class="vs-card-title">ZDR routing plus Intel TDX and NVIDIA TEE</h3>
+          <p class="vs-card-body">
+            Malibu pairs zero-retention routing with hardware-attested Intel TDX and NVIDIA TEE enclaves verifiable in the browser at <code>/verify/</code>. OpenScale defaults new accounts (from December 7, 2026) to storing encrypted request and response bodies for 30 days until you opt into Private + ZDR.
+          </p>
+          <div class="vs-card-stat">No manual opt-out required for ZDR or TEE verification</div>
+        </article>
+
+        <article class="vs-card">
+          <div class="vs-card-tag">04 · Free Quota &amp; Payment Rails</div>
+          <h3 class="vs-card-title">1M free tokens/day plus 0-fee crypto billing</h3>
+          <p class="vs-card-body">
+            Test Malibu with 1,000,000 free tokens every day (no card needed). Fund non-expiring universal credits by card, Base USDC (0 gas via EIP-3009), Tron USDT, or pay per call over x402. OpenScale adds a card fee ($11.11 for $10 in credit) and does not offer crypto rails.
+          </p>
+          <div class="vs-card-stat">Recurring daily free tier with zero card processing surcharge</div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- HONEST FIT CALLOUT -->
+  <section class="vs-section vs-section--tight-top">
+    <div class="vs-container">
+      <div class="vs-callout">
+        <h3 class="vs-callout-title">Where OpenScale fits</h3>
+        <p class="vs-callout-body">
+          OpenScale is a strong option if you want lower uncached pay-as-you-go rates on DeepSeek V4.1 Flash 1214 ($0.06 / $0.24 vs $0.099 / $0.395), GLM 5.3 Abliterated, Kimi K3.1 Pro Abliterated, or Qwen4 35B Abliterated, or if you need its <code>:fast</code> mode. It also leads if you need 4, 8, or 16 concurrent Unlimited agents with lower-priority extra slots, a 1/5th-price first week, Forge bonus-credit plans (up to 800 RPM), a 24-hour Batch API, serverless GPU endpoints (from $0.66/hr RTX 5090), or the up-to-$100 first-top-up match within 7 days.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FREQUENTLY ASKED QUESTIONS -->
+  <section class="vs-section vs-section--tight-top vs-faq" aria-labelledby="vs-faq-heading">
+    <div class="vs-container">
+      <h2 id="vs-faq-heading" class="vs-faq-heading">Frequently asked questions</h2>
+      <div class="vs-faq-list">
+        <details class="vs-faq-item" open>
+          <summary><span>How do Malibu Unlimited and OpenScale Unlimited compare at $29/mo?</span></summary>
+          <p class="vs-faq-answer">Both start at $29/mo for 2 concurrent DeepSeek V4.1 Flash 1214 streams with no monthly token cap. Malibu runs your Unlimited Plan and 50+ pay-as-you-go models (including Claude, GPT, Gemini, uncensored, and TEE routes) on one API key. OpenScale issues a separate plan key for Unlimited and requires a pay-as-you-go key for other models, while offering larger 4, 8, and 16-agent tiers and a 1/5th-price first week.</p>
+        </details>
+        <details class="vs-faq-item">
+          <summary><span>Does OpenScale offer zero data retention by default?</span></summary>
+          <p class="vs-faq-answer">No. Per OpenScale's data-retention docs, accounts created from December 7, 2026 default to Private, which stores encrypted request and response bodies for 30 days. Zero data retention requires manually switching to Private + ZDR in Settings, and OpenScale does not offer hardware TEE attestation. Malibu routes ZDR and offers hardware-attested Intel TDX and NVIDIA TEE routes verifiable at /verify/.</p>
+        </details>
+        <details class="vs-faq-item">
+          <summary><span>Which platform is cheaper on pay-as-you-go open-weight models?</span></summary>
+          <p class="vs-faq-answer">It depends on the model and cache hit rate. On December 22, 2026, Malibu is cheaper on GLM 5.3 Flash ($0.096 / $0.32 vs $0.12 / $0.40), GLM 5.3 Flash Uncensored ($0.096 / $0.32 vs $0.12 / $0.50), and DeepSeek V4.1 Flash 1214 cached input ($0.002 vs $0.003 per 1M). OpenScale is cheaper on uncached DeepSeek V4.1 Flash 1214 ($0.06 / $0.24 vs $0.099 / $0.395), GLM 5.3 Abliterated, Kimi K3.1 Pro Abliterated, and Qwen4 35B Abliterated. Malibu also offers 1M free tokens per day and zero-fee crypto top-ups.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- SIBLING COMPARISONS -->
+  <section class="vs-section vs-section--tight-top" aria-label="More comparisons">
+    <div class="vs-container">
+      <div class="vs-siblings">
+        <a href="/vs/" class="vs-sibling-link">← All comparisons</a>
+        <a href="/vs/boundless/" class="vs-sibling-link">Malibu vs. Boundless →</a>
+        <a href="/vs/openrouter/" class="vs-sibling-link">Malibu vs. OpenRouter →</a>
+        <a href="/vs/venice/" class="vs-sibling-link">Malibu vs. Venice AI →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- CLOSING CTA -->
+  <section class="vs-section vs-section--tight-top">
+    <div class="vs-container">
+      <div class="vs-cta-box">
+        <div class="vs-cta-copy">
+          <h2>Run Unlimited + 50+ models on one API key</h2>
+          <p>Try Malibu Unlimited for $1 for 24 hours, or test 1M free tokens per day at <code>https://api.malibu.tech/v1</code>.</p>
+        </div>
+        <div class="vs-cta-actions">
+          <a href="/unlimited/" class="vs-btn-primary">See Unlimited Plan →</a>
+          <a href="/console/keys/" class="vs-btn-ghost">Get API key</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CANONICAL PACIFIC-NIGHT FOOTER -->
+  <footer data-screen-label="Footer" class="site-footer">
+    <picture>
+      <source srcset="/images/brand/footer-pacific-night.avif" type="image/avif" />
+      <source srcset="/images/brand/footer-pacific-night.webp" type="image/webp" />
+      <img aria-hidden="true" src="/images/brand/footer-pacific-night.png" alt="" class="site-footer-media" />
+    </picture>
+    <div aria-hidden="true" class="site-footer-scrim"></div>
+    <div class="site-footer-inner">
+      <div class="site-footer-mark-wrap">
+        <div class="site-footer-mark">
+          Malibu<span class="brand-period brand-period--square" aria-hidden="true"></span>
+        </div>
+      </div>
+      <div class="site-footer-grid">
+        <div>
+          <div class="site-footer-col-title">Product</div>
+          <div class="site-footer-links">
+            <a href="/models/">Models</a>
+            <a href="/plans/">Pricing</a>
+            <a href="/verify/">Verify</a>
+            <a href="/console/">Console &amp; Chat</a>
+            <a href="/console/keys/">API Keys</a>
+            <a href="/host/">Host a Mac</a>
+            <a href="/network/">Network</a>
+            <a href="/affiliate/">Affiliate Program</a>
+          </div>
+        </div>
+        <div class="site-footer-col-group">
+          <div>
+            <div class="site-footer-col-title">Learn</div>
+            <div class="site-footer-links">
+            <a href="https://malibu.tech/docs">Docs</a>
+            <a href="https://malibu.tech/docs/network/router-and-tee">Router &amp; TEE</a>
+            <a href="https://malibu.tech/docs/litepaper">Litepaper</a>
+            <a href="/blog/">Blog</a>
+            <a href="/vs/">Compare</a>
+            </div>
+          </div>
+          <div>
+            <div class="site-footer-col-title">Social</div>
+            <div class="site-footer-links">
+              <a href="https://x.com/malibuonbase" target="_blank" rel="me noopener" class="site-footer-social-x">
+                <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231L18.244 2.25zm-1.161 17.52h1.833L7.084 4.126H5.117l11.966 15.644z"/></svg>
+                <span>@malibuonbase</span>
+              </a>
+              <a href="https://t.me/+r3xhuwhFO-00Yjdk" target="_blank" rel="noopener noreferrer">Telegram</a>
+              <a href="https://www.trustpilot.com/review/malibu.tech" target="_blank" rel="noopener noreferrer">Trustpilot</a>
+              <a href="https://github.com/MalibuAI/malibu" target="_blank" rel="noopener noreferrer">GitHub</a>
+              <a href="https://www.instagram.com/askmalibu/" target="_blank" rel="me noopener">Instagram</a>
+              <a href="https://www.threads.com/@askmalibu" target="_blank" rel="me noopener">Threads</a>
+              <a href="mailto:team@malibu.tech">Contact</a>
+            </div>
+          </div>
+          <div>
+            <div class="site-footer-col-title">Legal</div>
+            <div class="site-footer-links">
+            <a href="/trust/">Trust Center</a>
+            <a href="/privacy/">Privacy Policy</a>
+            <a href="/terms/">Terms of Service</a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="site-footer-bottom">
+        <div>© 2026 Malibu. All rights reserved.</div>
+        <div>Built on the coast</div>
+      </div>
+    </div>
+  </footer>
+</main>
+
+<script type="module" src="/src/nav.js"></script>
+</body>
+</html>

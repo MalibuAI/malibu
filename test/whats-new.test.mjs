@@ -18,7 +18,7 @@ import {
   unreadIds,
 } from '../src/whats-new.mjs';
 
-const NOW = Date.parse('2026-12-13T12:00:00Z');
+const NOW = Date.parse('2026-12-21T12:00:00Z');
 
 function memoryStorage(initial = {}) {
   const data = { ...initial };
@@ -37,18 +37,24 @@ test('published news feed matches the default Console feed and stays public', ()
   const defaults = normalizeChangelog(DEFAULT_WHATS_NEW, NOW);
   assert.deepEqual(published, defaults);
   assert.deepEqual(fromNews, defaults);
-  assert.equal(published.length, 9);
-  assert.equal(published[0].date, '2026-12-13');
+  assert.equal(published.length, 14);
+  assert.equal(published[0].date, '2026-12-21');
 
   const blob = JSON.stringify(raw);
   assert.equal(hasForbiddenTerms(blob), false);
+  assert.match(blob, /First-party support chat and Console tickets/);
+  assert.match(blob, /Image input support for DeepSeek V4\.1 Flash 1214/);
+  assert.match(blob, /Malibu Unlimited Plan is live at \$29 for 30 days/);
+  assert.match(blob, /DeepSeek V4\.1 Flash 1214 Uncensored TEE is live/);
+  assert.match(blob, /Google sign-in, device connect, and Earn USDC payouts/);
   assert.match(blob, /Zero-signup uncensored demo chat is live/);
-  assert.match(blob, /DeepSeek V4\.1 Flash at \$0\.014\/\$0\.105/);
-  assert.match(blob, /Malibu Plans are live/);
+  assert.match(blob, /Member Tiers now take up to 12% off automatically/);
+  assert.doesNotMatch(blob, /\$0\.014/);
+  assert.match(blob, /Member Tiers are live/);
   assert.match(blob, /GLM-5\.3-Flash Uncensored/);
   assert.match(blob, /Qwen4-35B Uncensored/);
   assert.match(blob, /Base USDC/);
-  assert.ok(published.some((item) => item.cta === 'See Plans' && item.href === '/plans/'));
+  assert.ok(published.some((item) => item.cta === 'See Pricing' && item.href === '/plans/'));
   assert.ok(published.some((item) => item.cta === 'Try in Console' && item.href === '/console/'));
   assert.ok(published.some((item) => item.cta === 'Browse Models' && item.href === '/models/'));
   assert.ok(published.some((item) => item.cta === 'Start Earning' && item.href === '/affiliate/'));
@@ -138,21 +144,21 @@ test('router ids join the curated catalog card instead of adding a second one', 
       id: 'model-deepseek-v41-tee-2026-12',
       kind: 'model',
       date: '2026-12-08',
-      title: 'DeepSeek V4.1 Flash 1214 Uncensored (Fast)',
-      model_id: 'deepseek/deepseek-v4.1-flash-uncensored-tee',
+      title: 'DeepSeek V4.1 Flash Uncensored',
+      model_id: 'deepseek/deepseek-v4.1-flash-1214-uncensored-tee',
       pill: 'from $0.29 / 1M',
-      href: '/console/?model=deepseek%2Fdeepseek-v4.1-flash-uncensored-tee',
+      href: '/console/?model=deepseek%2Fdeepseek-v4.1-flash-1214-uncensored-tee',
       cta: 'Try it',
     }],
     routerModels: [{
-      id: 'deepseek-v4.1-flash-uncensored-tee',
-      name: 'DeepSeek V4.1 Flash Uncensored TEE',
-      aliases: ['deepseek/deepseek-v4.1-flash-uncensored-tee'],
+      id: 'deepseek-v4.1-flash-1214-uncensored-tee',
+      name: 'DeepSeek V4.1 Flash 1214 Uncensored TEE',
+      aliases: ['deepseek/deepseek-v4.1-flash-1214-uncensored-tee'],
     }],
     rateCard: {
       usd_per_million_credits: 1,
       rows: {
-        'deepseek/deepseek-v4.1-flash-uncensored-tee': {
+        'deepseek/deepseek-v4.1-flash-1214-uncensored-tee': {
           prompt_rate_per_mtok: 200000,
           completion_rate_per_mtok: 800000,
         },

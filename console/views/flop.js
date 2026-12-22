@@ -37,7 +37,7 @@ export function mount(root, { openAccount, openSignIn, toast, navigate }) {
       </div>
       <div class="panel">
         <h2>Upgrade to <code>malibu-node</code> (10× + 2× Genesis Slot)</h2>
-        <p class="hint">Run native Malibu inference on Apple Silicon (8 GB+ unified memory) or NVIDIA GPU (16 GB+ VRAM) for <strong>10× active FLOP points</strong> and a permanent <strong>2× Season 1 Genesis Slot</strong> ($250 Base USDC Sprint).</p>
+        <p class="hint">Run native Malibu inference on an Apple Silicon Mac (8 GB+ unified memory) for <strong>10× active FLOP points</strong> and a permanent <strong>2× Season 1 Genesis Slot</strong> ($250 Base USDC Sprint).</p>
         <div class="row">
           <a class="btn ghost" href="/host/">Check Mac compatibility &amp; install →</a>
           <a class="btn ghost" href="/network/#join-genesis">View node setup →</a>
@@ -74,11 +74,11 @@ export function mount(root, { openAccount, openSignIn, toast, navigate }) {
         <span class="badge">10× Active Points</span>
       </div>
       <p class="hint" style="margin:0 0 12px;">
-        Move beyond testnet indexing: run <code>malibu-node</code> on Apple Silicon or NVIDIA GPU for <strong>10× active points</strong> plus a permanent <strong>2× Season 1 Genesis Slot</strong> ($250 Base USDC Sprint).
+        Move beyond testnet indexing: run <code>malibu-node</code> on an Apple Silicon Mac for <strong>10× active points</strong> plus a permanent <strong>2× Season 1 Genesis Slot</strong> ($250 Base USDC Sprint).
       </p>
       <div class="row">
         <a class="btn" href="/host/">Upgrade on /host/ →</a>
-        <a class="btn ghost" href="/network/#join-genesis">Apple Silicon &amp; NVIDIA setup →</a>
+        <a class="btn ghost" href="/network/#join-genesis">Apple Silicon setup →</a>
       </div>
     </div>
 

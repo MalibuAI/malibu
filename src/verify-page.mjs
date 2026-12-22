@@ -11,6 +11,7 @@ import {
   crossCheckRelease,
   MALIBU_CORE_REPO,
   MALIBU_COMPOSE_PATH,
+  MALIBU_STANDBY_COMPOSE_PATH,
 } from './tee-reference.mjs';
 import { summarizeVerification, limitationLines, BADGE } from './verify-summary.mjs';
 
@@ -319,6 +320,7 @@ async function loadReleaseProvenance() {
   const fieldsEl = document.getElementById('release-compose-fields');
   const metaEl = document.getElementById('release-provenance-meta');
   const cmdEl = document.getElementById('compose-cmd-text');
+  const standbyCmdEl = document.getElementById('compose-standby-cmd-text');
   if (!fieldsEl) return;
   reference = null;
 
@@ -338,20 +340,21 @@ async function loadReleaseProvenance() {
     reference = data;
 
     if (metaEl) {
-      const parts = [MALIBU_CORE_REPO, MALIBU_COMPOSE_PATH];
+      const parts = [MALIBU_CORE_REPO, data.standby ? 'prod and standby compose' : MALIBU_COMPOSE_PATH];
       if (data.compose_commit_date) parts.push(`updated ${new Date(data.compose_commit_date).toLocaleDateString()}`);
       metaEl.textContent = parts.join(' · ');
     }
     if (cmdEl) cmdEl.textContent = buildVerifyAppComposeCommand();
+    if (standbyCmdEl) standbyCmdEl.textContent = buildVerifyAppComposeCommand(null, 'standby');
 
     const rows = [
       [
-        'Commit that last changed it',
+        'Commit that last changed prod compose',
         data.compose_commit_sha && data.compose_commit_url
           ? makeGitHubLink(data.compose_commit_url, data.compose_commit_sha)
           : makeGitHubLink(data.compose_file_url || fallbackComposeUrl, `${MALIBU_COMPOSE_PATH} on main`),
       ],
-      ['Compose file', makeGitHubLink(data.compose_file_url || fallbackComposeUrl, `${MALIBU_COMPOSE_PATH} (${data.pin_state || 'unpinned'})`)],
+      ['Prod compose file', makeGitHubLink(data.compose_file_url || fallbackComposeUrl, `${MALIBU_COMPOSE_PATH} (${data.pin_state || 'unpinned'})`)],
       ['docker-compose.prod.yaml SHA-256 (not compose_hash)', data.compose_file_sha256 || NOT_REPORTED],
       ['Gateway image', data.gateway_image_digest || NOT_REPORTED],
       ['tee-router image', data.tee_router_image_digest || NOT_REPORTED],
@@ -361,6 +364,25 @@ async function loadReleaseProvenance() {
     }
     rows.push(['TEE_ROUTER_CONFINEMENT_HASH', data.confinement_hash || 'not declared']);
     rows.push(['TEE_ROUTER_BINARY_ZDR_PROOF_SHA256', data.binary_zdr_proof_sha256 || 'not declared']);
+    if (data.standby) {
+      const s = data.standby;
+      const fallbackStandbyUrl = `${GITHUB_REPO_PREFIX}blob/main/${MALIBU_STANDBY_COMPOSE_PATH}`;
+      rows.push([
+        'Standby compose file',
+        makeGitHubLink(s.compose_file_url || fallbackStandbyUrl, `${MALIBU_STANDBY_COMPOSE_PATH} (${s.pin_state || 'unpinned'})`),
+      ]);
+      rows.push([
+        'docker-compose.standby.yaml SHA-256 (not compose_hash)',
+        s.compose_file_sha256 || NOT_REPORTED,
+      ]);
+      rows.push(['Standby gateway image', s.gateway_image_digest || NOT_REPORTED]);
+      rows.push([
+        'Commit that last changed standby compose',
+        s.compose_commit_sha && s.compose_commit_url
+          ? makeGitHubLink(s.compose_commit_url, s.compose_commit_sha)
+          : makeGitHubLink(s.compose_file_url || fallbackStandbyUrl, `${MALIBU_STANDBY_COMPOSE_PATH} on main`),
+      ]);
+    }
     renderKVFields(fieldsEl, rows);
   } catch {
     renderKVFields(fieldsEl, [
@@ -523,6 +545,7 @@ wirePinReference();
 wireCopyButton('copy-cli-btn', 'cli-cmd-text');
 wireCopyButton('copy-sdk-btn', 'sdk-cmd-text');
 wireCopyButton('copy-compose-cmd-btn', 'compose-cmd-text');
+wireCopyButton('copy-compose-standby-cmd-btn', 'compose-standby-cmd-text');
 wireCopyButton('copy-live-rtmr3-btn', 'live-release-rtmr3');
 wireCopyButton('copy-live-compose-hash-btn', 'live-release-compose-hash');
 refreshAll();

@@ -4,43 +4,43 @@ description: Live Malibu router and rate-card pricing vs commercial aggregator l
 icon: scale
 ---
 
-> Evidence for buyer-cost claims in the [Litepaper](/litepaper). **Last reviewed:** 15 December 2026.
+> Evidence for buyer-cost claims in the [Litepaper](/litepaper). **Last reviewed:** 21 December 2026.
 
 Savings depend on the model and route. Malibu is not uniformly cheaper on every row. This page shows live flagship PAYG router rates alongside a comparison of open-weight rows from the Malibu rate card against public commercial aggregator list prices.
 
 <Note>
-  Eligible standard models run against a **1,000,000 free tokens/day** quota first. After that, and on uncensored, TEE, and frontier models, PAYG requests bill at `GET /v1/rate-card` rates (matching `catalog/static/rate-card.json` in `MalibuAI/malibu-core`) via prepaid credits or x402 (`https://x402.malibu.tech`). Discounted Malibu Plans tier rates are published separately at [malibu.tech/plans](https://malibu.tech/plans) and returned by `GET https://api.malibu.tech/v1/plans` (`wholesale_rates` per tier). See [Payments & payouts](/guides/payments).
+  Eligible standard models run against a **1,000,000 free tokens/day** quota first. After that, and on uncensored, TEE, and frontier models, PAYG requests bill at `GET /v1/rate-card?include_routed=1` rates (the plain path and `catalog/static/rate-card.json` in `MalibuAI/malibu-core` hold only the signed pool rows) via prepaid credits or x402 (`https://x402.malibu.tech`). Discounted Member Tier rates are published separately at [malibu.tech/plans](https://malibu.tech/plans) and returned by `GET https://api.malibu.tech/v1/plans` (`wholesale_rates` per tier). See [Payments & payouts](/guides/payments).
 </Note>
 
 ## Live Malibu pricing
 
 ```
-GET https://api.malibu.tech/v1/rate-card
+GET https://api.malibu.tech/v1/rate-card?include_routed=1
 ```
 
-Rates are credits per million tokens, and `usd_per_million_credits` converts them to USD (`1.0`, so 1,000,000 credits = $1.00). For the full formula, see [Metering & billing](/network/metering-and-billing). For all 54 priced models, see [Model catalog](/operations/model-catalog) or [malibu.tech/models](https://malibu.tech/models).
+Rates are credits per million tokens, and `usd_per_million_credits` converts them to USD (`1.0`, so 1,000,000 credits = $1.00). For the full formula, see [Metering & billing](/network/metering-and-billing). For all 67 priced models, see [Model catalog](/operations/model-catalog) or [malibu.tech/models](https://malibu.tech/models).
 
-## Flagship router & frontier models (2026-12-15 rate card)
+## Flagship router & frontier models (2026-12-20 rate card)
 
-**Malibu card:** `generated_at` `2026-12-15T07:35:00Z`, `version` `1f0af2f0207a`.
+**Malibu card:** `GET /v1/rate-card?include_routed=1`, `generated_at` `2026-12-20T03:06:22Z`, `version` `899c81dd906a`.
 
 | Model ID | Route tier | Input ($/1M) | Cached input ($/1M) | Output ($/1M) |
 | --- | --- | --- | --- | --- |
-| `deepseek/deepseek-v4.1-flash` | Stock router | $0.042 | $0.006 | $0.175 |
-| `deepseek/deepseek-v4.1-flash-1214` | Stock router | $0.150 | $0.003 | $0.600 |
-| `deepseek/deepseek-v4.1-flash-1214-uncensored` | Uncensored router | $0.150 | $0.025 | $0.500 |
-| `deepseek/deepseek-v4.1-flash-uncensored` | Uncensored router | $0.150 | $0.030 | $0.550 |
-| `deepseek/deepseek-v4.1-flash-uncensored-tee` | Uncensored NVIDIA TEE | $0.45 | $0.06 | $1.79 |
+| `deepseek/deepseek-v4.1-flash` | Stock router | $0.042 | $0.0025 | $0.175 |
+| `deepseek/deepseek-v4.1-flash-1214` | Stock router | $0.099 | $0.002 | $0.395 |
+| `deepseek/deepseek-v4.1-flash-1214-uncensored` | Uncensored router | $0.140 | $0.024 | $0.480 |
+| `deepseek/deepseek-v4.1-flash-uncensored` | Uncensored router | $0.150 | $0.030 | $0.560 |
+| `deepseek-v4.1-flash-1214-uncensored-tee` | Uncensored NVIDIA TEE | $0.58 | $0.082 | $1.79 |
 | `zai-org/glm-5.3-flash-uncensored` | Uncensored router / MLX | $0.096 | $0.024 | $0.32 |
-| `zai-org/glm-5.3-uncensored` | Uncensored router | $1.25 | $0.19 | $3.15 |
-| `moonshotai/kimi-k3.1-pro-uncensored` | Uncensored router | $1.69 | $0.19 | $3.39 |
-| `anthropic/claude-sonnet-5.5` | Frontier commercial | $1.59 | $0.08 | $7.95 |
+| `zai-org/glm-5.3-uncensored` | Uncensored router | $1.29 | $0.20 | $2.69 |
+| `moonshotai/kimi-k3.1-pro-uncensored` | Uncensored router | $1.74 | $0.22 | $3.48 |
+| `anthropic/claude-sonnet-5.5` | Frontier commercial | $1.59 | $0.08 | $7.97 |
 | `anthropic/claude-opus-5.5` | Frontier commercial | $2.64 | $0.14 | $13.20 |
-| `anthropic/claude-fable-5.2` | Frontier commercial | $6.19 | $0.16 | $30.95 |
-| `gemini-4-neon` | Frontier commercial | $1.85 | $0.12 | $9.25 |
-| `gpt-6.2-astra` | Frontier commercial | $3.99 | $0.29 | $19.99 |
+| `anthropic/claude-fable-5.2` | Frontier commercial | $6.35 | $0.16 | $31.75 |
+| `gemini-4-neon` | Frontier commercial | $1.86 | $0.095 | $9.30 |
+| `gpt-6.2-astra` | Frontier commercial | $3.89 | $0.29 | $19.49 |
 
-Every figure above matches `GET https://api.malibu.tech/v1/rate-card` (`1f0af2f0207a`) digit-for-digit (`deepseek/deepseek-v4.1-flash-1214` carries `150000 / 3000 / 600000` credits per 1M = `$0.150 / $0.003 / $0.600` due to its 50x prefix-cache discount, matching [Model catalog](/operations/model-catalog)).
+Every figure above matches `GET https://api.malibu.tech/v1/rate-card?include_routed=1` (`899c81dd906a`, generated 2026-12-20) digit-for-digit (`deepseek/deepseek-v4.1-flash-1214` carries `99000 / 2000 / 395000` credits per 1M, matching [Model catalog](/operations/model-catalog)). Prices can change: check the endpoint before quoting a figure.
 
 ## Open-weight comparison against commercial aggregator list prices
 
@@ -78,20 +78,20 @@ The blend columns price **1M prompt + 0.5M completion** tokens.
 
 ## How to rerun the comparison
 
-1. Download `https://api.malibu.tech/v1/rate-card` and record `generated_at` and `version`.
+1. Download `https://api.malibu.tech/v1/rate-card?include_routed=1` and record `generated_at` and `version`.
 2. Download a public commercial aggregator's list prices and record the date.
 3. Convert Malibu credits: `usd_per_mtok = credits_per_mtok / 1e6 * usd_per_million_credits`.
 4. Compare the same token mix. If your agent replays context with a [sticky conversation tag](/guides/sticky-conversations), include `prompt_cache_hit_rate_per_mtok`.
 
 ## Default row (no model match)
 
-A request for a model with no matching rate-card row bills at the `default` row: **$0.0135 / $0.027** per 1M prompt/completion tokens (`$0.003375` cached prompt). Every cataloged model still carries its own explicit row on `/v1/rate-card`.
+A request for a model with no matching rate-card row bills at the `default` row: **$0.0135 / $0.027** per 1M prompt/completion tokens (`$0.003375` cached prompt). Every cataloged model still carries its own explicit row on `/v1/rate-card?include_routed=1`.
 
 ## Trade-offs to check alongside price
 
 - **MLX-only supply.** Router-backed models stay online independently of the Mac pool, while MLX-only models require at least one routable Apple Silicon provider.
 - **Per-model variance.** In the table above, 13 of 18 open-weight rows undercut the aggregator list snapshot, while 5 rows (`DeepSeek V4 Flash`, `Qwen3 32B`, `Gemma 4 26B A4B`, `Llama 3.1 8B`, and `GLM-5.3-Flash`) sit above it.
-- **Confidential compute.** Use `-tee` routes (such as `deepseek/deepseek-v4.1-flash-uncensored-tee`) when you need hardware-backed NVIDIA TEE confidential compute. Non-TEE Apple Silicon routes do not run inside a GPU TEE. See [Router & TEE](/network/router-and-tee).
+- **Confidential compute.** Use `-tee` routes (such as `deepseek-v4.1-flash-1214-uncensored-tee`) when you need hardware-backed NVIDIA TEE confidential compute. Non-TEE Apple Silicon routes do not run inside a GPU TEE. See [Router & TEE](/network/router-and-tee).
 
 ## Related
 

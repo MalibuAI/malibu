@@ -3,6 +3,7 @@
  * free-quota (>= 80%) states on Console Home and Console Billing.
  */
 import { hasActiveWholesalePass } from '../plans-banner.mjs';
+import { hasUnpaidUnlimited } from './unlimited-subscription.mjs';
 
 export const LOW_BALANCE_THRESHOLD_USD = 2;
 export const HIGH_QUOTA_THRESHOLD_PCT = 80;
@@ -28,6 +29,11 @@ export function evaluateUpgradePromptState({
 } = {}) {
   if (hasActiveWholesalePass(planData)) {
     return { show: false, lowBalance: false, highQuota: false, reason: 'active_plan' };
+  }
+  // A deposit does not restart an unpaid Unlimited plan, so do not offer one
+  // next to the payment notice.
+  if (hasUnpaidUnlimited(planData)) {
+    return { show: false, lowBalance: false, highQuota: false, reason: 'unlimited_unpaid' };
   }
   const availNum = (availableUsd === '' || availableUsd == null || typeof availableUsd === 'boolean')
     ? NaN
@@ -63,18 +69,18 @@ export function renderUpgradePromptHtml(state, { surface = 'home', esc = escapeT
     headline = `${state.quotaPercent}% of your daily free quota is used.`;
   }
 
-  const body = 'Unlock uncensored, frontier, and coding models including GLM 5.3 Flash Uncensored and DeepSeek V4.1 Flash with Malibu Plans: Starter Plan ($9), Builder Plan ($19), Pro Plan, or Max Plan. 100% of your deposit stays spendable as non-expiring universal credits.';
+  const body = 'Deposit over 30 days to unlock automatic Member Tier discounts (5% Starter at $9, 8% Builder at $19, 10% Pro at $49, 12% Max at $149) on 11 covered models including GLM 5.3 Uncensored and DeepSeek V4.1 Flash 1214. 100% stays spendable as non-expiring universal credits.';
 
   const actions = surface === 'billing'
-    ? `<button class="btn ghost sm" type="button" data-upgrade-pick-starter>Select Starter Plan ($9)</button>
-       <button class="btn sm" type="button" data-upgrade-pick-builder>Select Builder Plan ($19)</button>
-       <a class="btn ghost sm" href="${UPGRADE_PLANS_HREF}">Compare plans</a>`
-    : `<a class="btn ghost sm" href="${UPGRADE_STARTER_HREF}" data-upgrade-starter-link>Starter Plan ($9) →</a>
-       <a class="btn sm" href="${UPGRADE_BUILDER_HREF}" data-upgrade-builder-link>Builder Plan ($19) →</a>
-       <a class="btn ghost sm" href="${UPGRADE_PLANS_HREF}">Compare plans</a>`;
+    ? `<button class="btn ghost sm" type="button" data-upgrade-pick-starter>Select Starter ($9)</button>
+       <button class="btn sm" type="button" data-upgrade-pick-builder>Select Builder ($19)</button>
+       <a class="btn ghost sm" href="${UPGRADE_PLANS_HREF}">See pricing</a>`
+    : `<a class="btn ghost sm" href="${UPGRADE_STARTER_HREF}" data-upgrade-starter-link>Starter ($9) →</a>
+       <a class="btn sm" href="${UPGRADE_BUILDER_HREF}" data-upgrade-builder-link>Builder ($19) →</a>
+       <a class="btn ghost sm" href="${UPGRADE_PLANS_HREF}">See pricing</a>`;
 
   return `
-    <div class="upgrade-callout" data-upgrade-prompt data-upgrade-reason="${esc(state.reason)}" role="region" aria-label="Malibu Plans upgrade prompt">
+    <div class="upgrade-callout" data-upgrade-prompt data-upgrade-reason="${esc(state.reason)}" role="region" aria-label="Member Tiers upgrade prompt">
       <div class="upgrade-callout-copy">
         <strong>${esc(headline)}</strong>
         <p>${esc(body)}</p>
