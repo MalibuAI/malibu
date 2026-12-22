@@ -138,6 +138,14 @@
         "pages": ["status", "roadmap", "changelog"]
       },
       {
+        "group": "Brand",
+        "pages": [
+          "brand/brand-kit",
+          "brand/logo",
+          "brand/colors-and-typography"
+        ]
+      },
+      {
         "group": "Compute Supply & Legacy Mac Nodes",
         "pages": [
           "getting-started/download-malibu",
