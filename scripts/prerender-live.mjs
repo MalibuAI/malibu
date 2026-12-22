@@ -164,14 +164,13 @@ function replaceModelRates(html, rateCard) {
 // <!--live:model-savings:MODEL_ID:IN/OUT-->fallback<!--/live:model-savings--> is
 // how many percent the shown price is below another price (USD per 1M in / out):
 // the smaller of the two savings, rounded down, so the claim holds for both.
-// live:model-savings-payg compares the pay-as-you-go price, for copy with no
-// member note. The fallback stays when the model has no rate.
+// Use it on pages with the member note. The fallback stays when the model has no
+// rate.
 function replaceModelSavings(html, rateCard) {
-  return html.replace(/(<!--live:(model-savings(?:-payg)?):([\w./-]+):([\d.]+)\/([\d.]+)-->)([\s\S]*?)(<!--\/live:\2-->)/g, (_, open, kind, id, input, output, fallback, close) => {
+  return html.replace(/(<!--live:model-savings:([\w./-]+):([\d.]+)\/([\d.]+)-->)([\s\S]*?)(<!--\/live:model-savings-->)/g, (_, open, id, input, output, fallback, close) => {
     const price = listPrice(rateCard, id);
-    const from = kind === 'model-savings-payg' ? paygPrice(price) : price;
     const usd = (value) => Number.parseFloat(String(value ?? '').replace(/[$,]/g, ''));
-    const saved = Math.min(1 - usd(from?.prompt) / Number(input), 1 - usd(from?.completion) / Number(output));
+    const saved = Math.min(1 - usd(price?.prompt) / Number(input), 1 - usd(price?.completion) / Number(output));
     const content = Number.isFinite(saved) ? Math.max(0, Math.floor(saved * 100 + 1e-9)) : fallback;
     return `${open}${content}${close}`;
   });

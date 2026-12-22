@@ -498,7 +498,6 @@ test('comparison pages work out savings from the live price', () => {
   const tiersOff = { ...data, plansCatalog: {} };
   // $0.0872 / $0.348 and $0.099 / $0.395 against $0.20 / $0.80.
   assert.equal(pct(transformLiveHtml(page('model-savings'), tiersOn)), '56%');
-  assert.equal(pct(transformLiveHtml(page('model-savings-payg'), tiersOn)), '50%');
   assert.equal(pct(transformLiveHtml(page('model-savings'), tiersOff)), '50%');
   // The smaller saving counts, a dearer price is 0%, and no rate keeps the fallback.
   assert.equal(pct(transformLiveHtml(page('model-savings', FLASH, '0.20/0.50'), tiersOff)), '21%');
@@ -513,6 +512,11 @@ test('no /vs/ page types a GPT-6.2 Astra price by hand', () => {
     const typed = html.replace(/<!--live:model-rate:[\s\S]*?<!--\/live:model-rate:[^>]*-->/g, '');
     assert.doesNotMatch(typed, /\$3\.\d+\s*\/\s*\$1[79]\.\d+/, `vs/${slug} types a GPT-6.2 Astra rate`);
     assert.doesNotMatch(html, /50%\+/, `vs/${slug} types a GPT-6.2 Astra saving`);
+    // A typed lower bound next to a live upper bound could read "21% to 15%".
+    assert.doesNotMatch(html, /\d% to <!--live:model-savings/, `vs/${slug} mixes a typed and a live bound`);
+    // The member "*" is markup, so it stays out of code samples people copy.
+    assert.doesNotMatch(html, /<pre>(?:(?!<\/pre>)[\s\S])*<!--live:model-rate/, `vs/${slug} has a live rate in a code sample`);
+    assert.match(html, /<!--live:member-price-note-->/, `vs/${slug} has no member note`);
   }
 });
 
