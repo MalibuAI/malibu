@@ -54,6 +54,7 @@ export const PUBLIC_HTML_PAGES = Object.freeze([
   'vs/character-ai-api/index.html',
   'vs/featherless/index.html',
   'vs/nanogpt/index.html',
+  'vs/openscale/index.html',
   'uncensored/shell/index.html',
   'privacy/index.html',
   'terms/index.html',

@@ -30,6 +30,7 @@ const PUBLIC_PAGES = [
   'vs/nanogpt/index.html',
   'vs/near-ai/index.html',
   'vs/character-ai-api/index.html',
+  'vs/openscale/index.html',
   'privacy/index.html',
   'terms/index.html',
   'trust/index.html',

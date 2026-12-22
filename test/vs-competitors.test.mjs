@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { buildPricingCatalog } from '../src/models-data.mjs';
-import { FREE_DAILY_TOKENS, MEMBER_COVERED_MODELS, MEMBER_TIERS, UNLIMITED_MODEL_CHOICES, WHOLESALE_TIERS, discountedRate } from '../src/plans-data.mjs';
+import { FREE_DAILY_TOKENS, MEMBER_COVERED_MODELS, MEMBER_TIERS, UNLIMITED_MODEL_CHOICES, UNLIMITED_PLAN, WHOLESALE_TIERS, discountedRate } from '../src/plans-data.mjs';
 import { MEMBER_RATE_CARD_SNAPSHOT } from '../src/plans-page.mjs';
 
 // Member rate pair for a covered model and tier, derived from the rate-card
@@ -41,6 +41,7 @@ const COMPETITORS = [
   { slug: 'nanogpt', name: 'NanoGPT' },
   { slug: 'near-ai', name: 'NEAR AI Cloud' },
   { slug: 'character-ai-api', name: 'Character.ai' },
+  { slug: 'openscale', name: 'OpenScale', verifiedDate: 'Verified December 22, 2026' },
 ];
 
 function fmtUsdVariants(raw) {
@@ -83,12 +84,13 @@ test('new /vs/ competitor comparison pages meet SEO, JSON-LD, vite/sitemap emiss
   assert.ok(existsSync(join(ROOT, 'content', 'uncensored', 'crypto-usdc-x402-ai-api.md')), 'content/uncensored/crypto-usdc-x402-ai-api.md missing');
   assert.ok(existsSync(join(ROOT, 'api', 'pricing-index.js')), 'api/pricing-index.js missing');
 
-  for (const { slug, name } of COMPETITORS) {
+  for (const { slug, name, verifiedDate } of COMPETITORS) {
     const html = readFileSync(join(ROOT, 'vs', slug, 'index.html'), 'utf8');
     assert.ok(html.includes(`href="https://malibu.tech/vs/${slug}/"`), `${slug}: missing canonical`);
     assert.ok(html.includes(`"@type": "WebPage"`), `${slug}: missing WebPage JSON-LD`);
     assert.ok(html.includes(`"@type": "BreadcrumbList"`), `${slug}: missing BreadcrumbList JSON-LD`);
-    assert.ok(html.includes('Verified December 14, 2026'), `${slug}: missing Verified December 14, 2026`);
+    const expectedDate = verifiedDate ?? 'Verified December 14, 2026';
+    assert.ok(html.includes(expectedDate), `${slug}: missing ${expectedDate}`);
     assert.ok(html.includes(name), `${slug}: missing competitor name ${name}`);
     assert.doesNotMatch(html, /href="\/vs\/"\s+aria-current="page"/, `${slug}: footer /vs/ link should not carry aria-current`);
     assert.doesNotMatch(html, /[\u2014\u2013\u2018\u2019\u201C\u201D]|Wholesale Pass/i, `${slug}: contains forbidden punctuation or Wholesale Pass`);
@@ -153,6 +155,20 @@ test('quoted Malibu rates and plan tiers on new /vs/ pages match derived catalog
   assert.ok(caiHtml.includes(`$${builder.priceUsd} Builder`), 'character-ai-api missing Builder price');
   assert.match(caiHtml, /GLM 5\.3 Flash Uncensored/);
   assert.match(caiHtml, /DeepSeek V4\.1 Flash 1214 Uncensored TEE/);
+
+  const openscaleHtml = readFileSync(join(ROOT, 'vs', 'openscale', 'index.html'), 'utf8');
+  assert.ok(openscaleHtml.includes(`$${UNLIMITED_PLAN.priceUsd}`), 'openscale missing derived Unlimited price');
+  assert.ok(openscaleHtml.includes(`${UNLIMITED_PLAN.maxConcurrentSlots} concurrent`), 'openscale missing derived concurrent streams');
+  assert.ok(openscaleHtml.includes(`up to ${UNLIMITED_PLAN.maxSeats} seats`), 'openscale missing derived max seats');
+  assert.ok(openscaleHtml.includes(UNLIMITED_PLAN.model), 'openscale missing derived Unlimited model ID');
+  assert.ok(hasRatePair(openscaleHtml, glmFlash), 'openscale missing glm-5.3-flash-uncensored rate');
+  assert.ok(hasRatePair(openscaleHtml, byId.get('glm-5.3-flash')), 'openscale missing glm-5.3-flash rate');
+  assert.ok(hasRatePair(openscaleHtml, byId.get('deepseek-v4.1-flash-1214')), 'openscale missing deepseek-v4.1-flash-1214 rate');
+  assert.ok(hasRatePair(openscaleHtml, byId.get('deepseek-v4.1-flash-1214-uncensored')), 'openscale missing deepseek-v4.1-flash-1214-uncensored rate');
+  assert.ok(hasRatePair(openscaleHtml, dsTee), 'openscale missing dsTee rate');
+  assert.ok(hasRatePair(openscaleHtml, glmLarge), 'openscale missing glm-5.3-uncensored rate');
+  assert.ok(hasRatePair(openscaleHtml, byId.get('kimi-k3.1-pro-uncensored')), 'openscale missing kimi-k3.1-pro-uncensored rate');
+  assert.ok(hasRatePair(openscaleHtml, byId.get('qwen-4-35b-uncensored')), 'openscale missing qwen-4-35b-uncensored rate');
 });
 
 test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and all /vs/ pages stay in sync with rate-card v312 and Member Tiers', () => {

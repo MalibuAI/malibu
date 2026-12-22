@@ -100,6 +100,7 @@
 - [Malibu vs. NEAR AI Cloud](https://malibu.tech/vs/near-ai/): RFC 9458 EHBP encryption, $0.58/$1.79 DeepSeek V4.1 Flash 1214 Uncensored TEE rate, Confined ZDR proofs, and 1M/day free pool tier.
 - [Character.ai API Alternative](https://malibu.tech/vs/character-ai-api/): Official OpenAI and Anthropic API for character apps, SillyTavern, and Janitor AI with 1M free daily tokens and no platform filter walls.
 - [Malibu vs. Direct Cloud APIs](https://malibu.tech/vs/cloud-apis/): Claude and GPT savings, uncensored models, unified OpenAI and Anthropic endpoints, and zero card or KYC barriers.
+- [Malibu vs. OpenScale](https://malibu.tech/vs/openscale/): One key for Unlimited ($29/mo, 2 streams) plus 50+ models including Claude, GPT, Gemini, and Intel TDX TEE routes vs 19 open-weight IDs, separate plan/PAYG keys, and default 30-day body retention.
 
 ## Feeds
 
