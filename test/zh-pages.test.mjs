@@ -73,6 +73,7 @@ test('/zh/uncensored/ has Chinese when models are busy, offline or missing', () 
 test('the demo chat: hint and sample prompts are Chinese, messages stay as written', () => {
   const zh = buildZhPage(english['/uncensored/'], '/uncensored/');
   assert.match(zh, /<textarea[^>]* placeholder="输入任何问题……"/);
+  assert.match(zh, /<link rel="alternate" type="text\/markdown"[^>]* hreflang="en"/);
   const prompts = [...zh.matchAll(/data-try-prompt="([^"]*)"/g)].map((m) => m[1]);
   assert.equal(prompts.length, 4);
   for (const prompt of prompts) assert.match(prompt, /^用中文/);

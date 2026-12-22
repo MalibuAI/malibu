@@ -52,6 +52,7 @@ export function buildZhPage(html, page, dict = ZH_TEXT, onMissing = null) {
     else if (name === 'og:url') el.attribs.content = SITE + ZH_PAGES[page];
   }
   for (const el of find((node) => node.name === 'link' && node.attribs.rel === 'canonical')) el.attribs.href = SITE + ZH_PAGES[page];
+  for (const el of find((node) => node.name === 'link' && node.attribs.type === 'text/markdown')) el.attribs.hreflang = 'en';
   // Structured data stays with the English page it describes.
   for (const el of find((node) => node.name === 'script' && node.attribs.type === 'application/ld+json')) DomUtils.removeElement(el);
 

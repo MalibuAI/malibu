@@ -287,7 +287,7 @@
   "[0] included per ${0} seat. No monthly token cap, no {1}-hour or weekly walls, and never an overage bill. Heavy days shift to a paced slower lane instead of cutting you off.": "每个 ${0} 席位包含 [0]。无每月 Token 上限，没有 {1} 小时或每周限制，绝无超额账单。用量很大的日子会转入限速的慢速通道，而不是中断服务。",
   "{0} concurrent agent streams": "{0} 路 Agent 并发",
   "{0} · protocols": "{0} · 协议",
-  "Direct tri-protocol API ([0], [1], [2]) with no app lock-in[3].[4]": "直接支持三种 API 协议（[0]、​[1]、​[2]），不绑定任何应用[3]。[4]",
+  "Direct tri-protocol API ([0], [1], [2]) with no app lock-in[3].[4]": "直接支持三种 API 协议（[0]、\u200b[1]、\u200b[2]），不绑定任何应用[3]。[4]",
   "+ opt-in wildcard model aliasing": "，可选开启通配模型别名",
   "Image input: PNG, JPEG, WebP and GIF.": "支持图片输入：PNG、JPEG、WebP 和 GIF。",
   "{0} · built-in tools": "{0} · 内置工具",

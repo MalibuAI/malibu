@@ -11,7 +11,7 @@
  */
 export const ZH_PAGES = Object.freeze({ '/': '/zh/', '/plans/': '/zh/plans/', '/unlimited/': '/zh/unlimited/', '/uncensored/': '/zh/uncensored/' });
 
-const SKIP_TAGS = new Set(['script', 'style', 'svg', 'code', 'pre', 'noscript', 'textarea']);
+const SKIP_TAGS = new Set(['script', 'style', 'svg', 'code', 'pre', 'noscript']);
 const TEXT_ATTRS = ['aria-label', 'title', 'alt', 'placeholder', 'data-label', 'data-try-prompt'];
 // Wording that carries a model name, so new models need no new entry.
 const PATTERNS = [
@@ -73,7 +73,7 @@ export function translateTree(root, dict, dom, onMissing = null) {
   const visit = (el) => {
     const tag = dom.tag(el);
     // Chat messages are the visitor's and the model's own words.
-    if ((SKIP_TAGS.has(tag) && tag !== 'textarea') || dom.attr(el, 'translate') === 'no' || dom.attr(el, 'data-conversation') !== null) return;
+    if (SKIP_TAGS.has(tag) || dom.attr(el, 'translate') === 'no' || dom.attr(el, 'data-conversation') !== null) return;
     for (const name of TEXT_ATTRS) {
       const value = dom.attr(el, name);
       const next = value ? translateText(value, dict, onMissing) : null;
