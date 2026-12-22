@@ -399,6 +399,7 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
   ]) {
     assert.ok(unlimitedSection.includes(snippet), `plans/index.html #unlimited must include ${snippet}`);
   }
+  assert.equal(/up to 2 seats|\$58\/mo/i.test(unlimitedSection), false, 'plans/index.html #unlimited must not retain stale 2-seat cap copy');
   assert.ok(balanceJs.includes('u.totalTokens'));
   assert.ok(balanceJs.includes('u.cacheHitPct'));
 
