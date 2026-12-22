@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
+import { buildLiveModelsList, compareModelsByDemand } from '../console/catalog-helpers.mjs';
+import { buildPricingCatalog, canonicalCatalogId } from '../src/models-data.mjs';
 
 const ROOT = new URL('../', import.meta.url).pathname;
 const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
@@ -73,25 +75,37 @@ test('parseUsdNum sorts non-numeric price placeholders last instead of as 0', as
   assert.ok(parseUsdNum('$99.00') < parseUsdNum('N/A'));
 });
 
-test('compareDefaultModels orders uncensored before stock, live before busy, tee first, then 24h volume', () => {
+test('compareDefaultModels delegates to compareModelsByDemand (live -> busy -> off, demandRank asc, no tokens24h fallback)', () => {
   const modelsSrc = read('console/views/models.js');
-  const match = modelsSrc.match(/export function compareDefaultModels\(a, b\) \{[\s\S]*?\n\}/);
-  assert.ok(match, 'compareDefaultModels helper not found in console/views/models.js');
-  const compareDefaultModels = Function(`${match[0].replace('export ', '')} return compareDefaultModels;`)();
+  assert.match(modelsSrc, /import \{[\s\S]*?compareModelsByDemand[\s\S]*?compareModelsUncensoredFirst[\s\S]*?\} from '\.\.\/\.\.\/src\/models-data\.mjs';/);
+  assert.match(modelsSrc, /export function compareDefaultModels\(a, b\) \{\s*return compareModelsByDemand\(a, b\);\s*\}/);
+  assert.match(modelsSrc, /<option value="default">Sort: Most used<\/option>/);
+  assert.match(modelsSrc, /<option value="uncensored-first">Sort: Uncensored &amp; live first<\/option>/);
+  assert.match(modelsSrc, /<option value="vol-desc">Sort: Highest 24h volume \(all traffic\)<\/option>/);
   const sample = [
-    { id: 'stock-live', name: 'Stock Live', kind: 'stock', status: 'live', tee: false, tokens24h: 9999 },
-    { id: 'unc-busy', name: 'Uncensored Busy', kind: 'uncensored', status: 'busy', tee: true, tokens24h: 9999 },
-    { id: 'unc-live-low', name: 'Uncensored Live Low', kind: 'uncensored', status: 'live', tee: false, tokens24h: 10 },
-    { id: 'unc-live-high', name: 'Uncensored Live High', kind: 'uncensored', status: 'live', tee: false, tokens24h: 500 },
-    { id: 'unc-live-tee', name: 'Uncensored Live TEE', kind: 'uncensored', status: 'live', tee: true, tokens24h: 1 },
+    { id: 'unc-busy', name: 'Uncensored Busy', kind: 'uncensored', status: 'busy', tee: true, demandRank: 1, tokens24h: 999999 },
+    { id: 'stock-unranked-high-vol', name: 'Stock Unranked High Vol', kind: 'stock', status: 'live', tee: false, tokens24h: 999999 },
+    { id: 'unc-unranked-low-vol', name: 'Uncensored Unranked', kind: 'uncensored', status: 'live', tee: false, tokens24h: 1 },
+    { id: 'unc-live-tee-rank2', name: 'Uncensored Live TEE Rank 2', kind: 'uncensored', status: 'live', tee: true, demandRank: 2, tokens24h: 50000 },
+    { id: 'stock-live-rank1', name: 'Stock Live Rank 1', kind: 'stock', status: 'live', tee: false, demandRank: 1, tokens24h: 10 },
   ];
-  const ordered = [...sample].sort(compareDefaultModels).map((m) => m.id);
+  const ordered = [...sample].sort(compareModelsByDemand).map((m) => m.id);
   assert.deepEqual(ordered, [
-    'unc-live-tee',
-    'unc-live-high',
-    'unc-live-low',
+    'stock-live-rank1',
+    'unc-live-tee-rank2',
+    'unc-unranked-low-vol',
+    'stock-unranked-high-vol',
     'unc-busy',
-    'stock-live',
+  ]);
+  const unranked = [
+    { id: 'gpt-high-24h', name: 'GPT-6.2 Astra', kind: 'stock', status: 'live', tee: false, tokens24h: 900000 },
+    { id: 'claude-low-24h', name: 'Claude Sonnet 5.5', kind: 'stock', status: 'live', tee: false, tokens24h: 10 },
+    { id: 'gpt-mid-24h', name: 'GPT-6 Astra', kind: 'stock', status: 'live', tee: false, tokens24h: 500 },
+  ];
+  assert.deepEqual([...unranked].sort(compareModelsByDemand).map((m) => m.id), [
+    'gpt-mid-24h',
+    'gpt-high-24h',
+    'claude-low-24h',
   ]);
 });
 
@@ -107,4 +121,72 @@ test('every model logo SVG referenced by modelFamilyLogo exists in public/', () 
     const filePath = join(ROOT, 'public', src);
     assert.ok(existsSync(filePath), `missing logo asset: public${src}`);
   }
+});
+
+test('buildLiveModelsList preserves demandRank from buildPricingCatalog and orders by demand_rank', () => {
+  const routerStats = {
+    models: [
+      { id: 'deepseek-v4.1-flash-1214-uncensored-tee', name: 'DeepSeek V4.1 Flash 1214 Uncensored TEE', modality: 'text', uncensored: true, tee: true, demand_rank: 3, tokens_24h: 10 },
+      { id: 'deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash 1214', modality: 'text', uncensored: false, tee: false, demand_rank: 1, tokens_24h: 5 },
+      { id: 'z-ai/glm-5.3', name: 'GLM 5.3', modality: 'text', uncensored: false, tee: false, demand_rank: 2, tokens_24h: 999999 },
+    ],
+  };
+  const rateCard = {
+    usd_per_million_credits: 1,
+    rows: {
+      'deepseek/deepseek-v4.1-flash-1214': { prompt_rate_per_mtok: 99000, completion_rate_per_mtok: 395000 },
+      'z-ai/glm-5.3': { prompt_rate_per_mtok: 550000, completion_rate_per_mtok: 2150000 },
+      'deepseek/deepseek-v4.1-flash-1214-uncensored-tee': { prompt_rate_per_mtok: 580000, completion_rate_per_mtok: 1790000 },
+    },
+  };
+  const priced = buildPricingCatalog({ routability: { models: [] }, routerStats, rateCard });
+  const live = buildLiveModelsList({
+    modelsResp: {
+      data: [
+        { id: 'deepseek-v4.1-flash-1214-uncensored-tee', available: true },
+        { id: 'glm-5.3', available: true },
+        { id: 'deepseek-v4.1-flash-1214', available: true },
+      ],
+    },
+    enrichedPricedItems: priced,
+    canonicalize: canonicalCatalogId,
+  });
+  assert.deepEqual(
+    live.map((m) => [m.id, m.demandRank]),
+    [
+      ['deepseek-v4.1-flash-1214', 1],
+      ['glm-5.3', 2],
+      ['deepseek-v4.1-flash-1214-uncensored-tee', 3],
+    ],
+  );
+});
+
+test('buildLiveModelsList resolves demandRank from routerStats for uncataloged live entries and isolates -tee', () => {
+  const routerStats = {
+    models: [
+      { id: 'deepseek/deepseek-v4-1-flash-1214-uncensored', name: 'DS 1214 Uncensored', modality: 'text', uncensored: true, tee: false, demand_rank: 1 },
+      { id: 'x-ai/grok-4-7', name: 'Grok 4.7', modality: 'text', uncensored: false, tee: false, demand_rank: 2 },
+      { id: 'custom/new-live-tee', name: 'New Live TEE', modality: 'text', uncensored: false, tee: true, demand_rank: 3 },
+    ],
+  };
+  const live = buildLiveModelsList({
+    modelsResp: {
+      data: [
+        { id: 'deepseek-v4.1-flash-1214-uncensored-tee', available: true },
+        { id: 'custom/new-live-tee', available: true },
+        { id: 'grok-4.7-alias', aliases: ['x-ai/grok-4-7'], available: true },
+      ],
+    },
+    enrichedPricedItems: [],
+    canonicalize: canonicalCatalogId,
+    routerStats,
+  });
+  const byId = new Map(live.map((m) => [m.id, m.demandRank]));
+  assert.equal(byId.get('grok-4.7-alias'), 2);
+  assert.equal(byId.get('custom/new-live-tee'), 3);
+  assert.equal(byId.get('deepseek-v4.1-flash-1214-uncensored-tee'), null, 'non-TEE demand_rank must never leak onto a -tee SKU');
+  assert.deepEqual(
+    live.map((m) => m.id),
+    ['grok-4.7-alias', 'custom/new-live-tee', 'deepseek-v4.1-flash-1214-uncensored-tee'],
+  );
 });

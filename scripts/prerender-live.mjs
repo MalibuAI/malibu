@@ -44,6 +44,12 @@ import {
 } from '../j/host-fit-render.mjs';
 import { DEFAULT_LIVE_MODELS_URL, DEFAULT_ROUTER_STATS_URL, mergeRouterStats } from '../src/network-router.mjs';
 import { applyTopTierDisplayPrices, memberDisplayNoteText, PLANS_CATALOG_API_PATH } from '../src/member-display-prices.mjs';
+import { DEFAULT_MEMBER_TIERS_CATALOG, normalizeMemberTiersCatalog } from '../src/plans-data.mjs';
+import {
+  renderCalcModelOptionsHtml,
+  renderMemberRateRowsHtml,
+  renderTierCardModelsSectionHtml,
+} from '../src/plans-page.mjs';
 import { loadRateCard } from '../src/rate-card-source.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -311,6 +317,19 @@ export function transformLiveHtml(html, data) {
   out = replaceRegion(out, 'pricing-rows', renderPricingTable(routability, rateCard, routerStats, liveModels, telemetryStripRenderer(null)));
   out = replaceRegion(out, 'model-cards', renderModelCards(routability, rateCard, routerStats, liveModels, telemetryStripRenderer(null)));
   out = replaceRegion(out, 'models-asof', escapeHtml(asOfText(routability, sources.routability)));
+  if (
+    out.includes('<!--live:member-rate-rows-->')
+    || out.includes('<!--live:member-tier-models-->')
+    || out.includes('<!--live:member-calc-options-->')
+  ) {
+    const livePlans = normalizeMemberTiersCatalog(data.plansCatalog)
+      || normalizeMemberTiersCatalog(DEFAULT_MEMBER_TIERS_CATALOG);
+    if (livePlans?.models?.length && livePlans?.tiers?.length) {
+      out = replaceRegion(out, 'member-rate-rows', renderMemberRateRowsHtml(livePlans.models, livePlans.tiers, routerStats));
+      out = replaceRegion(out, 'member-tier-models', renderTierCardModelsSectionHtml(livePlans.models, routerStats));
+      out = replaceRegion(out, 'member-calc-options', renderCalcModelOptionsHtml(livePlans.models, routerStats));
+    }
+  }
   out = replaceModelRates(out, rateCard);
   out = replaceModelSavings(out, rateCard);
   // The note explains the "*": only on a page whose price list has one.

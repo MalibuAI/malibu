@@ -302,7 +302,7 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   assert.doesNotMatch(indexHtml, /class="payg-strip"|data-live-models-asof|class="home-asof"/);
   assert.ok(indexHtml.indexOf('id="proof"') < indexHtml.indexOf('id="manifesto"'));
 
-  const homeRecognizableHtml = renderHomeModelRows(
+  const homeDemandHtml = renderHomeModelRows(
     { models: [] },
     {
       usd_per_million_credits: 1,
@@ -319,32 +319,59 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
     },
     {
       models: [
-        { id: 'zai-org/glm-5.3', name: 'GLM 5.3', uncensored: false, tee: false, modality: 'text' },
-        { id: 'moonshotai/kimi-k3', name: 'Kimi K3', uncensored: false, tee: false, modality: 'text' },
-        { id: 'deepseek/deepseek-v4.1-flash-1214-uncensored-tee', name: 'DeepSeek V4.1 Flash 1214 Uncensored TEE', uncensored: true, tee: true, modality: 'text' },
-        { id: 'deepseek/deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored', uncensored: true, tee: false, modality: 'text' },
-        { id: 'deepseek/deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', uncensored: false, tee: false, modality: 'text' },
-        { id: 'google/gemini-4-neon', name: 'Gemini 4 Neon', uncensored: false, tee: false, modality: 'text' },
-        { id: 'anthropic/claude-sonnet-5.5', name: 'Claude Sonnet 5.5', uncensored: false, tee: false, modality: 'text' },
-        { id: 'openai/gpt-6.2-astra', name: 'Gpt 6.2 Astra', uncensored: false, tee: false, modality: 'text' },
+        { id: 'zai-org/glm-5.3', name: 'GLM 5.3', uncensored: false, tee: false, modality: 'text', demand_rank: 3, tokens_24h: 10 },
+        { id: 'moonshotai/kimi-k3', name: 'Kimi K3', uncensored: false, tee: false, modality: 'text', tokens_24h: 999999 },
+        { id: 'deepseek/deepseek-v4.1-flash-1214-uncensored-tee', name: 'DeepSeek V4.1 Flash 1214 Uncensored TEE', uncensored: true, tee: true, modality: 'text', demand_rank: 5, tokens_24h: 1 },
+        { id: 'deepseek/deepseek-v4.1-flash-uncensored', name: 'DeepSeek V4.1 Flash Uncensored', uncensored: true, tee: false, modality: 'text', demand_rank: 1, tokens_24h: 1 },
+        { id: 'deepseek/deepseek-v4.1-flash', name: 'DeepSeek V4.1 Flash', uncensored: false, tee: false, modality: 'text', demand_rank: 2, tokens_24h: 999999999 },
+        { id: 'google/gemini-4-neon', name: 'Gemini 4 Neon', uncensored: false, tee: false, modality: 'text', demand_rank: 4, tokens_24h: 50 },
+        { id: 'anthropic/claude-sonnet-5.5', name: 'Claude Sonnet 5.5', uncensored: false, tee: false, modality: 'text', tokens_24h: 1 },
+        { id: 'openai/gpt-6.2-astra', name: 'Gpt 6.2 Astra', uncensored: false, tee: false, modality: 'text', tokens_24h: 1 },
       ],
     },
   );
-  const gptIdx = homeRecognizableHtml.indexOf('data-model-slug="gpt-6.2-astra"');
-  const claudeIdx = homeRecognizableHtml.indexOf('data-model-slug="claude-sonnet-5.5"');
-  const geminiIdx = homeRecognizableHtml.indexOf('data-model-slug="gemini-4-neon"');
-  const dsIdx = homeRecognizableHtml.indexOf('data-model-slug="deepseek-v4.1-flash"');
-  const glmIdx = homeRecognizableHtml.indexOf('data-model-slug="glm-5.3"');
-  assert.ok(gptIdx >= 0 && gptIdx < claudeIdx && claudeIdx < geminiIdx && geminiIdx < dsIdx && dsIdx < glmIdx);
-  assert.match(homeRecognizableHtml, /data-label="vs Official prices"/);
-  assert.match(homeRecognizableHtml, /pricing-discount-pill">-89%</);
-  assert.match(homeRecognizableHtml, /pricing-discount-pill">-25%</);
-  assert.match(homeRecognizableHtml, /pricing-discount-pill">-67%</);
-  assert.match(homeRecognizableHtml, /pricing-discount-pill">-86%</);
-  assert.match(homeRecognizableHtml, /pricing-neutral-pill">NVIDIA TEE</);
-  assert.match(homeRecognizableHtml, /pricing-neutral-pill">Uncensored</);
-  assert.match(homeRecognizableHtml, /pricing-neutral-pill">Direct rate</);
-  assert.doesNotMatch(homeRecognizableHtml, /pricing-plan-pill|pricing-discount-sub|pricing-price-muted">-<\/span><\/td>/);
+  const dsUncIdx = homeDemandHtml.indexOf('data-model-slug="deepseek-v4.1-flash-uncensored"');
+  const dsIdx = homeDemandHtml.indexOf('data-model-slug="deepseek-v4.1-flash"');
+  const glmIdx = homeDemandHtml.indexOf('data-model-slug="glm-5.3"');
+  const geminiIdx = homeDemandHtml.indexOf('data-model-slug="gemini-4-neon"');
+  const teeIdx = homeDemandHtml.indexOf('data-model-slug="deepseek-v4.1-flash-1214-uncensored-tee"');
+  const gptIdx = homeDemandHtml.indexOf('data-model-slug="gpt-6.2-astra"');
+  const claudeIdx = homeDemandHtml.indexOf('data-model-slug="claude-sonnet-5.5"');
+  const kimiIdx = homeDemandHtml.indexOf('data-model-slug="kimi-k3"');
+  assert.ok(dsUncIdx >= 0 && dsUncIdx < dsIdx && dsIdx < glmIdx && glmIdx < geminiIdx && geminiIdx < teeIdx);
+  // Unranked models follow ranked models in fallback order (GPT -> Claude -> other), ignoring tokens_24h.
+  assert.ok(teeIdx < gptIdx && gptIdx < claudeIdx && claudeIdx < kimiIdx);
+  assert.match(homeDemandHtml, /data-label="vs Official prices"/);
+  assert.match(homeDemandHtml, /pricing-discount-pill">-89%</);
+  assert.match(homeDemandHtml, /pricing-discount-pill">-25%</);
+  assert.match(homeDemandHtml, /pricing-discount-pill">-67%</);
+  assert.match(homeDemandHtml, /pricing-discount-pill">-86%</);
+  assert.match(homeDemandHtml, /pricing-neutral-pill">NVIDIA TEE</);
+  assert.match(homeDemandHtml, /pricing-neutral-pill">Uncensored</);
+  assert.match(homeDemandHtml, /pricing-neutral-pill">Direct rate</);
+  assert.doesNotMatch(homeDemandHtml, /pricing-plan-pill|pricing-discount-sub|pricing-price-muted">-<\/span><\/td>/);
+
+  // When demand_rank is absent altogether, fallback never uses tokens_24h (which includes Unlimited).
+  const homeFallbackHtml = renderHomeModelRows(
+    { models: [] },
+    {
+      usd_per_million_credits: 1,
+      rows: {
+        'deepseek/deepseek-v4.1-flash-1214': { prompt_rate_per_mtok: 99000, completion_rate_per_mtok: 395000 },
+        'openai/gpt-6.2-astra': { prompt_rate_per_mtok: 900000, completion_rate_per_mtok: 4500000 },
+        'anthropic/claude-sonnet-5.5': { prompt_rate_per_mtok: 1500000, completion_rate_per_mtok: 7500000 },
+      },
+    },
+    {
+      models: [
+        { id: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash 1214', uncensored: false, tee: false, modality: 'text', tokens_24h: 9_000_000_000 },
+        { id: 'anthropic/claude-sonnet-5.5', name: 'Claude Sonnet 5.5', uncensored: false, tee: false, modality: 'text', tokens_24h: 10 },
+        { id: 'openai/gpt-6.2-astra', name: 'GPT-6.2 Astra', uncensored: false, tee: false, modality: 'text', tokens_24h: 1 },
+      ],
+    },
+  );
+  assert.ok(homeFallbackHtml.indexOf('data-model-slug="gpt-6.2-astra"') < homeFallbackHtml.indexOf('data-model-slug="claude-sonnet-5.5"'));
+  assert.ok(homeFallbackHtml.indexOf('data-model-slug="claude-sonnet-5.5"') < homeFallbackHtml.indexOf('data-model-slug="deepseek-v4.1-flash-1214"'));
 
   const logoPaths = [...new Set([...indexHtml.matchAll(/src="(\/images\/logos\/[^"]+\.svg)"/g)].map((m) => m[1]))];
   assert.equal(logoPaths.length, 21);
@@ -424,15 +451,17 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   const dirThCount = (dirHead.match(/<th\b/g) || []).length;
   const dirTableHtml = renderPricingTable({ models: [] }, sampleRateCard, sampleRouterStats);
   const dirFirstRow = dirTableHtml.match(/<tr[^>]*data-model-href=[\s\S]*?<\/tr>/)?.[0] || '';
+  const dirOfflineRow = dirTableHtml.match(/<tr[^>]*data-live="false"[\s\S]*?<\/tr>/)?.[0] || '';
   const dirLiveRow = dirTableHtml.match(/<tr[^>]*data-model-slug="deepseek-v4\.1-flash"[\s\S]*?<\/tr>/)?.[0] || '';
   const dirTdCount = (dirFirstRow.match(/<td\b/g) || []).length;
   assert.equal(dirThCount, 6);
   assert.equal(dirTdCount, dirThCount);
-  assert.match(dirFirstRow, /pricing-catalog-dot" aria-hidden="true"/);
+  assert.match(dirFirstRow, /pricing-live-dot" title="Live now"/);
+  assert.match(dirOfflineRow, /pricing-catalog-dot" aria-hidden="true"/);
   assert.match(dirLiveRow, /pricing-live-dot" title="Live now"/);
   assert.match(dirFirstRow, /pricing-monogram--logo[\s\S]*?<img class="pricing-monogram-img"/);
   assert.match(homeFirstRow, /pricing-monogram--logo[\s\S]*?<img class="pricing-monogram-img"/);
-  assert.doesNotMatch(dirFirstRow, /pricing-live-dot|title="Live now"|pricing-plan-pill|pricing-discount-sub|pricing-cell-caps|Try in Console/);
+  assert.doesNotMatch(dirOfflineRow, /pricing-live-dot|title="Live now"|pricing-plan-pill|pricing-discount-sub|pricing-cell-caps|Try in Console/);
 
   for (const slug of [
     'claude-opus-5.5', 'gpt-6.2-astra', 'gemini-4-neon', 'gemma-4-26b-a4b-it',

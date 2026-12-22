@@ -86,9 +86,34 @@ function itemMatchesDirectoryState(el) {
   return hay.includes(q);
 }
 
+// renderPricingTable and renderModelCards stamp data-default-order on SSR and every live refresh.
 function sortDirectoryElements(container, list) {
-  if (modelsState.sort === 'default') return;
+  const fallbackIdx = new Map(list.map((el, i) => [el, i]));
+  const orderOf = (el) => {
+    const raw = el.dataset.defaultOrder;
+    const parsed = raw !== undefined && raw !== '' ? Number(raw) : NaN;
+    return Number.isFinite(parsed) ? parsed : (fallbackIdx.get(el) ?? 99999);
+  };
   const sorted = [...list].sort((a, b) => {
+    if (modelsState.sort === 'default') {
+      return orderOf(a) - orderOf(b);
+    }
+    if (modelsState.sort === 'uncensored-first') {
+      const kindDiff = (a.dataset.kind === 'uncensored' ? 0 : 1) - (b.dataset.kind === 'uncensored' ? 0 : 1);
+      if (kindDiff !== 0) return kindDiff;
+      const liveDiff = (a.dataset.live === 'true' ? 0 : 1) - (b.dataset.live === 'true' ? 0 : 1);
+      if (liveDiff !== 0) return liveDiff;
+      const teeDiff = (a.dataset.tee === 'true' ? 0 : 1) - (b.dataset.tee === 'true' ? 0 : 1);
+      if (teeDiff !== 0) return teeDiff;
+      const volDiff = Number(b.dataset.vol || 0) - Number(a.dataset.vol || 0);
+      if (volDiff !== 0) return volDiff;
+      const ramA = Number(a.dataset.ram);
+      const ramB = Number(b.dataset.ram);
+      const ramNormA = Number.isFinite(ramA) && ramA < 99999 ? ramA : 0;
+      const ramNormB = Number.isFinite(ramB) && ramB < 99999 ? ramB : 0;
+      if (ramNormB !== ramNormA) return ramNormB - ramNormA;
+      return String(a.dataset.modelName || '').localeCompare(String(b.dataset.modelName || ''));
+    }
     if (modelsState.sort === 'discount-desc') return Number(b.dataset.discount || 0) - Number(a.dataset.discount || 0);
     if (modelsState.sort === 'ram-asc') return Number(a.dataset.ram) - Number(b.dataset.ram);
     if (modelsState.sort === 'price-asc') return Number(a.dataset.price) - Number(b.dataset.price);

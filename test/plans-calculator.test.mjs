@@ -10,6 +10,8 @@ import {
   computeTokenPower,
   formatBlendedUsd,
   formatCompactTokens,
+  renderMemberRateRowsHtml,
+  sortMemberModelsByDemand,
 } from '../src/plans-page.mjs';
 
 test('exact rate card and model ID parity with billing rate table', () => {
@@ -230,6 +232,124 @@ test('uncensored legacy plan models remain flagged as no open-access market rate
   assert.deepEqual(closed, ['deepseek-v4.1-flash-uncensored', 'qwen4-35b-uncensored']);
   const flash = WHOLESALE_MODELS.find((m) => m.id === 'deepseek-v4.1-flash');
   assert.notEqual(flash.openMarket, false);
+});
+
+test('sortMemberModelsByDemand and renderMemberRateRowsHtml follow demand_rank with excluded row pinned last', async () => {
+  const { MEMBER_COVERED_MODELS, MEMBER_TIERS } = await import('../src/plans-data.mjs');
+  const routerStats = {
+    models: [
+      { id: 'qwen-4-35b-a3b-abliterated', demand_rank: 1 },
+      { id: 'z-ai/glm-5.3', demand_rank: 2 },
+      { id: 'deepseek-v4.1-flash-1214-uncensored', demand_rank: 3 },
+      { id: 'grok-4-7', demand_rank: 4 },
+    ],
+  };
+  const sorted = sortMemberModelsByDemand(MEMBER_COVERED_MODELS, routerStats);
+  assert.deepEqual(sorted.slice(0, 4).map((m) => m.slug), [
+    'qwen-4-35b-uncensored',
+    'glm-5.3',
+    'deepseek-v4.1-flash-1214-uncensored',
+    'grok-4.7',
+  ]);
+  assert.equal(sorted.length, MEMBER_COVERED_MODELS.length);
+
+  const html = renderMemberRateRowsHtml(MEMBER_COVERED_MODELS, MEMBER_TIERS, routerStats);
+  const qwenPos = html.indexOf('qwen-4-35b-uncensored');
+  const glmPos = html.indexOf('/models/glm-5.3/');
+  const excludedPos = html.indexOf('plans-rate-row-excluded');
+  assert.ok(qwenPos >= 0 && qwenPos < glmPos && glmPos < excludedPos);
+  assert.ok(html.lastIndexOf('<tr') === html.lastIndexOf('<tr class="plans-rate-row-excluded"'));
+
+  // Null routerStats preserves the original order cleanly.
+  assert.deepEqual(
+    sortMemberModelsByDemand(MEMBER_COVERED_MODELS, null).map((m) => m.apiId),
+    MEMBER_COVERED_MODELS.map((m) => m.apiId),
+  );
+  // Keep /plans/ bundle lightweight and cycle-free: never import models-data.mjs.
+  const plansPageSrc = readFileSync(join(process.cwd(), 'src/plans-page.mjs'), 'utf8');
+  assert.equal(plansPageSrc.includes('models-data.mjs'), false);
+});
+
+test('transformLiveHtml aligns all 4 tier cards, calculator select, and rate table on /plans/ to demand_rank', async () => {
+  const { transformLiveHtml } = await import('../scripts/prerender-live.mjs');
+  const html = readFileSync(join(process.cwd(), 'plans/index.html'), 'utf8');
+  const routerStats = {
+    models: [
+      { id: 'x-ai/grok-4.7', demand_rank: 1 },
+      { id: 'z-ai/glm-5.3', demand_rank: 2 },
+    ],
+  };
+  const out = transformLiveHtml(html, {
+    routability: { generated_at: '2026-12-22T00:00:00Z', models: [] },
+    rateCard: { models: [] },
+    overview: {},
+    routerStats,
+    plansCatalog: null,
+  });
+
+  // 1) All 4 tier card regions place Grok 4.7 first and GLM 5.3 second.
+  const cardRegions = [...out.matchAll(/<!--live:member-tier-models-->([\s\S]*?)<!--\/live:member-tier-models-->/g)];
+  assert.equal(cardRegions.length, 4, 'Expected 4 tier card model regions');
+  for (const [, region] of cardRegions) {
+    const names = [...region.matchAll(/<li>[\s\S]*?<span>([\s\S]*?)<\/span>\s*<\/li>/g)].map((m) => m[1].replace(/<[^>]+>/g, '').trim());
+    assert.equal(names[0], 'Grok 4.7');
+    assert.equal(names[1], 'GLM 5.3');
+    assert.equal(names.length, 11);
+  }
+
+  // 2) Calculator select options place Grok 4.7 first and GLM 5.3 second.
+  const selectMatch = out.match(/<!--live:member-calc-options-->([\s\S]*?)<!--\/live:member-calc-options-->/);
+  assert.ok(selectMatch, 'Expected member-calc-options region');
+  const optionVals = [...selectMatch[1].matchAll(/<option value="([^"]+)">/g)].map((m) => m[1]);
+  assert.equal(optionVals[0], 'x-ai/grok-4.7');
+  assert.equal(optionVals[1], 'z-ai/glm-5.3');
+  assert.equal(optionVals.length, 11);
+
+  // 3) Rate table tbody places Grok 4.7 first, GLM 5.3 second, and Claude/TEE excluded row last.
+  const tbodyMatch = out.match(/<!--live:member-rate-rows-->([\s\S]*?)<!--\/live:member-rate-rows-->/);
+  assert.ok(tbodyMatch, 'Expected member-rate-rows region');
+  const tbody = tbodyMatch[1];
+  const grokPos = tbody.indexOf('/models/grok-4.7/');
+  const glmPos = tbody.indexOf('/models/glm-5.3/');
+  const excludedPos = tbody.indexOf('plans-rate-row-excluded');
+  assert.ok(grokPos >= 0 && grokPos < glmPos && glmPos < excludedPos);
+  assert.ok(tbody.lastIndexOf('<tr') === tbody.lastIndexOf('<tr class="plans-rate-row-excluded"'));
+});
+
+test('sortMemberModelsByDemand resolves realistic router.json IDs for all 11 covered models', async () => {
+  const { MEMBER_COVERED_MODELS } = await import('../src/plans-data.mjs');
+  const routerStats = {
+    models: [
+      { id: 'gpt-6-astra', demand_rank: 1 },
+      { id: 'gpt-6-1-sol', demand_rank: 2 },
+      { id: 'gpt-6-2-sol', demand_rank: 3 },
+      { id: 'deepseek/deepseek-v4-pro-0813', demand_rank: 4 },
+      { id: 'x-ai/grok-4-7', demand_rank: 5 },
+      { id: 'gpt-6-2-astra', demand_rank: 6 },
+      { id: 'zai-org/glm-5-3-abliterated', demand_rank: 7 },
+      { id: 'qwen-4-35b-a3b-abliterated', demand_rank: 8 },
+      { id: 'z-ai/glm-5-3', demand_rank: 9 },
+      { id: 'deepseek/deepseek-v4-1-flash-1214', demand_rank: 10 },
+      { id: 'deepseek/deepseek-v4-1-flash-1214-abliterated', demand_rank: 11 },
+    ],
+  };
+  const sorted = sortMemberModelsByDemand(MEMBER_COVERED_MODELS, routerStats);
+  assert.deepEqual(
+    sorted.map((m) => m.apiId),
+    [
+      'gpt-6-astra',
+      'gpt-6.1-sol',
+      'gpt-6.2-sol',
+      'deepseek/deepseek-v4-pro-0813',
+      'x-ai/grok-4.7',
+      'gpt-6.2-astra',
+      'zai-org/glm-5.3-uncensored',
+      'qwen-4-35b-a3b-uncensored',
+      'z-ai/glm-5.3',
+      'deepseek/deepseek-v4.1-flash-1214',
+      'deepseek/deepseek-v4.1-flash-1214-uncensored',
+    ],
+  );
 });
 
 test('cache-aware legacy plan math matches agent cache mixes', async () => {

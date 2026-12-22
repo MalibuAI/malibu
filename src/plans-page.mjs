@@ -15,6 +15,7 @@ import {
   formatMemberUsdRate,
   normalizeMemberTiersCatalog,
 } from './plans-data.mjs';
+import { buildDemandRankMap, normalizeDemandKey } from './demand-rank.mjs';
 import { appendAttributionParams } from './referral-attribution.mjs';
 
 export {
@@ -205,25 +206,85 @@ function initMemberCalculator(liveTiers = null) {
   };
 }
 
-function hydrateRateTable(live) {
-  const tbody = document.getElementById('member-rate-tbody');
-  if (!tbody || !live?.models?.length || !live?.tiers?.length) return;
-  const byId = new Map(live.tiers.map((t) => [t.id, t]));
+export function sortMemberModelsByDemand(models, routerStats = null) {
+  const list = Array.isArray(models) ? models : [];
+  if (!list.length) return [];
+  const rankMap = buildDemandRankMap(routerStats);
+  if (!rankMap.size) return [...list];
+  const lookupRank = (m) => {
+    const candidates = [m?.apiId, m?.slug];
+    for (const c of candidates) {
+      const raw = String(c || '').trim().toLowerCase();
+      if (!raw) continue;
+      if (rankMap.has(raw)) return rankMap.get(raw);
+      const norm = normalizeDemandKey(raw);
+      if (norm && rankMap.has(norm)) return rankMap.get(norm);
+    }
+    return null;
+  };
+  return list
+    .map((m, idx) => ({ m, idx, rank: lookupRank(m) }))
+    .sort((a, b) => {
+      if (a.rank != null || b.rank != null) {
+        if (a.rank == null) return 1;
+        if (b.rank == null) return -1;
+        if (a.rank !== b.rank) return a.rank - b.rank;
+      }
+      return a.idx - b.idx;
+    })
+    .map((x) => x.m);
+}
+
+const MODEL_CHECK_SVG = '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8.5 L6.5 11.5 L12.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+function formatTierCardModelName(name) {
+  const safe = escapeText(name);
+  return safe.replace(/^(GPT-\d+(?:\.\d+)?)\b/, '<span class="plans-nowrap">$1</span>');
+}
+
+export function renderTierCardModelsSectionHtml(models, routerStats = null) {
+  const sorted = sortMemberModelsByDemand(models, routerStats);
+  if (!sorted.length) return '';
+  const top = sorted.slice(0, 4);
+  const rest = sorted.slice(4);
+  const renderItems = (items) => items.map((m) => `<li>
+                ${MODEL_CHECK_SVG}
+                <span>${formatTierCardModelName(m.name)}</span>
+              </li>`).join('\n              ');
+  const topHtml = `<ul class="plans-card-list plans-card-list--models" aria-label="Top covered models">
+              ${renderItems(top)}
+            </ul>`;
+  if (!rest.length) return topHtml;
+  return `${topHtml}
+            <details class="plans-models-more" data-models-more>
+              <summary><span class="plans-models-more-closed">+ ${rest.length} more covered models</span><span class="plans-models-more-open">Show fewer models</span><svg class="plans-models-more-chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M3 4.5 L6 7.5 L9 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+              <ul class="plans-card-list plans-card-list--models" aria-label="More covered models">
+                ${renderItems(rest)}
+              </ul>
+            </details>`;
+}
+
+export function renderCalcModelOptionsHtml(models, routerStats = null) {
+  const sorted = sortMemberModelsByDemand(models, routerStats);
+  if (!sorted.length) return '';
+  return sorted.map((m) => {
+    const payg = m.payg || MEMBER_RATE_CARD_SNAPSHOT[m.apiId] || null;
+    const label = payg
+      ? `${m.name} (${formatMemberUsdRate(payg.in)} / ${formatMemberUsdRate(payg.out)})`
+      : m.name;
+    return `<option value="${escapeText(m.apiId)}">${escapeText(label)}</option>`;
+  }).join('\n              ');
+}
+
+export function renderMemberRateRowsHtml(models, tiers = MEMBER_TIERS, routerStats = null) {
+  const list = sortMemberModelsByDemand(models, routerStats);
+  const byId = new Map((Array.isArray(tiers) ? tiers : MEMBER_TIERS).map((t) => [t.id, t]));
   const starter = byId.get('starter') || MEMBER_TIERS[0];
   const builder = byId.get('builder') || MEMBER_TIERS[1];
   const pro = byId.get('pro') || MEMBER_TIERS[2];
   const max = byId.get('max') || MEMBER_TIERS[3];
 
-  const setTh = (id, text) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = text;
-  };
-  setTh('th-starter', `Starter (${formatDiscountBpsPct(starter.discountBps)})`);
-  setTh('th-builder', `Builder (${formatDiscountBpsPct(builder.discountBps)})`);
-  setTh('th-pro', `Pro (${formatDiscountBpsPct(pro.discountBps)})`);
-  setTh('th-max', `Max (${formatDiscountBpsPct(max.discountBps)})`);
-
-  const rowsHtml = live.models.map((m) => {
+  const rowsHtml = list.map((m) => {
     const payg = m.payg || MEMBER_RATE_CARD_SNAPSHOT[m.apiId] || null;
     if (!payg) {
       return `<tr>
@@ -264,14 +325,105 @@ function hydrateRateTable(live) {
     <td class="plans-col-max"><span class="plans-rate-muted">PAYG</span></td>
   </tr>`;
 
-  tbody.innerHTML = `${rowsHtml}${claudeRow}`;
+  return `${rowsHtml}${claudeRow}`;
+}
+
+function hydrateRateTable(live, routerStats = null) {
+  const tbody = document.getElementById('member-rate-tbody');
+  if (!tbody || !live?.models?.length || !live?.tiers?.length) return;
+  const byId = new Map(live.tiers.map((t) => [t.id, t]));
+  const starter = byId.get('starter') || MEMBER_TIERS[0];
+  const builder = byId.get('builder') || MEMBER_TIERS[1];
+  const pro = byId.get('pro') || MEMBER_TIERS[2];
+  const max = byId.get('max') || MEMBER_TIERS[3];
+
+  const setTh = (id, text) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  };
+  setTh('th-starter', `Starter (${formatDiscountBpsPct(starter.discountBps)})`);
+  setTh('th-builder', `Builder (${formatDiscountBpsPct(builder.discountBps)})`);
+  setTh('th-pro', `Pro (${formatDiscountBpsPct(pro.discountBps)})`);
+  setTh('th-max', `Max (${formatDiscountBpsPct(max.discountBps)})`);
+
+  tbody.innerHTML = renderMemberRateRowsHtml(live.models, live.tiers, routerStats);
+}
+
+function reorderCalculatorSelect(models, routerStats = null) {
+  const select = document.getElementById('calc-model-select');
+  if (!select || !Array.isArray(models) || !models.length) return;
+  if (document.activeElement === select) return;
+  const sorted = sortMemberModelsByDemand(models, routerStats);
+  if (!sorted.length) return;
+  const optionsByValue = new Map([...select.options].map((opt) => [opt.value, opt]));
+  const currentVal = select.value;
+  for (const m of sorted) {
+    const opt = optionsByValue.get(m.apiId);
+    if (opt) select.appendChild(opt);
+  }
+  if (currentVal && optionsByValue.has(currentVal)) {
+    select.value = currentVal;
+  }
+}
+
+function bindTierCardModelToggles() {
+  // Every tier covers the same models, so a "more models" toggle opens and
+  // closes the toggles of the cards in the same grid row, keeping that row the
+  // same height. Cards in other rows (2-column tablets, stacked phones) are
+  // left alone, so a tap never moves the card the reader is looking at.
+  // offsetTop ignores the featured card's translateY lift.
+  const rowOf = (toggle) => toggle.closest('.plans-tier-card')?.offsetTop ?? NaN;
+  document.querySelectorAll('details[data-models-more]').forEach((toggle) => {
+    if (toggle.dataset.toggleBound) return;
+    toggle.dataset.toggleBound = '1';
+    toggle.addEventListener('toggle', () => {
+      const row = rowOf(toggle);
+      document.querySelectorAll('details[data-models-more]').forEach((other) => {
+        if (other === toggle || other.open === toggle.open) return;
+        if (Math.abs(rowOf(other) - row) < 2) other.open = toggle.open;
+      });
+    });
+  });
+}
+
+function hydrateTierCardLists(models, routerStats = null) {
+  if (!Array.isArray(models) || !models.length) return;
+  const html = renderTierCardModelsSectionHtml(models, routerStats);
+  if (!html) return;
+  const regions = document.querySelectorAll('[data-tier-models-region]');
+  if (!regions.length) return;
+  regions.forEach((region) => {
+    const wasOpen = Boolean(region.querySelector('details[data-models-more]')?.open);
+    region.innerHTML = html;
+    if (wasOpen) {
+      const nextDetails = region.querySelector('details[data-models-more]');
+      if (nextDetails) nextDetails.open = true;
+    }
+  });
+  bindTierCardModelToggles();
+}
+
+function orderModelsLikeSsr(models) {
+  const list = Array.isArray(models) ? models : [];
+  if (!list.length || typeof document === 'undefined') return { ordered: [...list], sameSet: false };
+  const ssrIds = [...document.querySelectorAll('#member-rate-tbody tr:not(.plans-rate-row-excluded) .plans-rate-sub')]
+    .map((el) => String(el.textContent || '').trim())
+    .filter(Boolean);
+  if (!ssrIds.length) return { ordered: [...list], sameSet: false };
+  const ssrIndex = new Map(ssrIds.map((id, idx) => [id, idx]));
+  const ordered = list
+    .map((m, idx) => ({ m, idx, ssrPos: ssrIndex.has(m.apiId) ? ssrIndex.get(m.apiId) : Infinity }))
+    .sort((a, b) => (a.ssrPos !== b.ssrPos ? a.ssrPos - b.ssrPos : a.idx - b.idx))
+    .map((x) => x.m);
+  const sameSet = ssrIds.length === list.length && ordered.every((m, idx) => m.apiId === ssrIds[idx]);
+  return { ordered, sameSet };
 }
 
 async function hydrateLiveMemberTiers(calc) {
   try {
-    const res = await fetch('/api/mp/v1/plans/catalog', { headers: { Accept: 'application/json' } });
-    if (!res.ok) return;
-    const data = await res.json();
+    const catalogRes = await fetch('/api/mp/v1/plans/catalog', { headers: { Accept: 'application/json' } });
+    if (!catalogRes.ok) return;
+    const data = await catalogRes.json();
     const live = normalizeMemberTiersCatalog(data);
     if (!live) return;
 
@@ -287,8 +439,25 @@ async function hydrateLiveMemberTiers(calc) {
       if (minEl) minEl.textContent = `$${t.priceUsd}`;
     }
 
-    hydrateRateTable(live);
+    const { ordered: ssrOrdered, sameSet } = orderModelsLikeSsr(live.models);
+    const currentOrder = ssrOrdered.map((m) => m.apiId).join(',');
+    hydrateRateTable({ ...live, models: ssrOrdered }, null);
+    if (!sameSet) {
+      hydrateTierCardLists(ssrOrdered, null);
+    }
     calc?.updateTiers(live.tiers);
+
+    fetch('/v1/stats/router.json', { headers: { Accept: 'application/json' } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((routerStats) => {
+        if (!routerStats) return;
+        const nextOrder = sortMemberModelsByDemand(live.models, routerStats).map((m) => m.apiId).join(',');
+        if (nextOrder === currentOrder) return;
+        hydrateRateTable(live, routerStats);
+        hydrateTierCardLists(live.models, routerStats);
+        reorderCalculatorSelect(live.models, routerStats);
+      })
+      .catch(() => {});
   } catch {
     // Keep SSR Member Tiers view if the live catalog cannot be fetched.
   }
@@ -303,22 +472,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       if (next !== current) link.setAttribute('href', next);
     });
   }
-  // Every tier covers the same models, so a "more models" toggle opens and
-  // closes the toggles of the cards in the same grid row, keeping that row the
-  // same height. Cards in other rows (2-column tablets, stacked phones) are
-  // left alone, so a tap never moves the card the reader is looking at.
-  // offsetTop ignores the featured card's translateY lift.
-  const modelToggles = [...document.querySelectorAll('details[data-models-more]')];
-  const rowOf = (toggle) => toggle.closest('.plans-tier-card')?.offsetTop ?? NaN;
-  modelToggles.forEach((toggle) => {
-    toggle.addEventListener('toggle', () => {
-      const row = rowOf(toggle);
-      modelToggles.forEach((other) => {
-        if (other === toggle || other.open === toggle.open) return;
-        if (Math.abs(rowOf(other) - row) < 2) other.open = toggle.open;
-      });
-    });
-  });
+  bindTierCardModelToggles();
   const calc = initMemberCalculator();
   hydrateLiveMemberTiers(calc);
 }
