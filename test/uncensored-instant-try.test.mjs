@@ -567,6 +567,15 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
     assert.ok(hubHtml.includes(`<li>${t.discountLabel} off live pay-as-you-go on the ${MEMBER_COVERED_MODELS.length} covered models for 30 days</li>`));
     assert.ok(hubHtml.includes(`href="/console/balance/?plan=${t.id}"`));
   }
+  // "11 covered models" opens a list naming every covered model, and says the flagship is not one.
+  assert.match(hubHtml, new RegExp(`<button[^>]*popovertarget="covered-models"[^>]*>${MEMBER_COVERED_MODELS.length} covered models</button>`));
+  const coveredList = hubHtml.match(/<div id="covered-models"[\s\S]*?<\/div>\s*<div class="uhub-plans-grid">/)?.[0] || '';
+  assert.deepEqual(
+    [...coveredList.matchAll(/<li><a href="[^"]+">([^<]+)<\/a><\/li>/g)].map((m) => m[1]).sort(),
+    MEMBER_COVERED_MODELS.map((m) => m.name).sort(),
+  );
+  assert.match(coveredList, /including DeepSeek V4\.1 Flash Uncensored and TEE routes, stay at standard/);
+  assert.ok(!MEMBER_COVERED_MODELS.some((m) => m.slug === flagship.id || /-tee$/.test(m.slug)));
   assert.equal((hubHtml.match(/uhub-plan-card--featured/g) || []).length, 1);
   assert.match(hubHtml, /uhub-plan-card--featured">\s*<div class="uhub-plan-head">\s*<h3>Pro<\/h3>/);
   assert.match(hubHtml, /class="uhub-free-row"[\s\S]*?href="\/console\/keys\/"/);

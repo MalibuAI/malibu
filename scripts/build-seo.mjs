@@ -451,6 +451,33 @@ function renderHubTierCards({ tiers, coveredModels }) {
         </article>`).join('\n        ');
 }
 
+/**
+ * "11 covered models" as a button that opens the full list in a native popover
+ * (no script). Uncensored models lead because this is the uncensored hub.
+ */
+function renderCoveredModelsButton(label) {
+  return `<button type="button" class="uhub-covered-btn" popovertarget="covered-models" aria-haspopup="dialog">${label}</button>`;
+}
+
+function renderCoveredModelsPopover(catalog, coveredModels) {
+  const isUncensored = (m) => m.category === 'Uncensored';
+  const groups = [
+    ['Uncensored', MEMBER_COVERED_MODELS.filter(isUncensored)],
+    ['Coding and frontier', MEMBER_COVERED_MODELS.filter((m) => !isUncensored(m))],
+  ];
+  return `<div id="covered-models" class="uhub-covered" popover role="dialog" aria-labelledby="covered-models-title">
+        <div class="uhub-covered-head">
+          <h3 id="covered-models-title">${coveredModels}</h3>
+          <button type="button" class="uhub-covered-close" popovertarget="covered-models" popovertargetaction="hide" aria-label="Close">&times;</button>
+        </div>
+        ${groups.map(([title, models]) => `<h4>${title}</h4>
+        <ul>
+          ${models.map((m) => `<li><a href="${attrEscape(hubModelHref(catalog, m.slug))}">${escapeHtml(m.name)}</a></li>`).join('\n          ')}
+        </ul>`).join('\n        ')}
+        <p>All other models, including DeepSeek V4.1 Flash Uncensored and TEE routes, stay at standard pay-as-you-go rates.</p>
+      </div>`;
+}
+
 function requirePlanEntry(list, id) {
   const entry = list.find((item) => item.id === id);
   if (!entry) throw new Error(`build-seo: /uncensored/ hub needs "${id}" in src/plans-data.mjs`);
@@ -804,8 +831,9 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
     <div class="uhub-container">
       <div class="uhub-section-head">
         <h2>Deposit more, save up to ${HUB_PRICING.maxDiscount}</h2>
-        <p>Your deposits over 30 days set your Member Tier and your discount on ${HUB_PRICING.coveredModels}. Every dollar stays yours as credits that never expire. Pay by card, Base USDC, or Tron USDT.</p>
+        <p>Your deposits over 30 days set your Member Tier and your discount on ${renderCoveredModelsButton(HUB_PRICING.coveredModels)}. Every dollar stays yours as credits that never expire. Pay by card, Base USDC, or Tron USDT.</p>
       </div>
+      ${renderCoveredModelsPopover(catalog, HUB_PRICING.coveredModels)}
       <div class="uhub-plans-grid">
         ${renderHubTierCards(HUB_PRICING)}
       </div>
