@@ -490,16 +490,34 @@ test('comparison pages fill member model rates from the live card, with the mark
   assert.doesNotMatch(off, /pricing-member-mark|Max member price/);
 });
 
+test('comparison pages work out savings from the live price', () => {
+  const page = (kind, id = FLASH, vs = '0.20/0.80') => `<!--live:${kind}:${id}:${vs}-->9<!--/live:${kind}-->%`;
+  const pct = (html) => html.replace(/<!--[\s\S]*?-->/g, '');
+  const data = { rateCard: card(), routability: { models: [] }, overview: {} };
+  const tiersOn = { ...data, plansCatalog: { member_tiers: { window_days: 30, tiers: TIERS, models: [FLASH] } } };
+  const tiersOff = { ...data, plansCatalog: {} };
+  // $0.0872 / $0.348 and $0.099 / $0.395 against $0.20 / $0.80.
+  assert.equal(pct(transformLiveHtml(page('model-savings'), tiersOn)), '56%');
+  assert.equal(pct(transformLiveHtml(page('model-savings-payg'), tiersOn)), '50%');
+  assert.equal(pct(transformLiveHtml(page('model-savings'), tiersOff)), '50%');
+  // The smaller saving counts, a dearer price is 0%, and no rate keeps the fallback.
+  assert.equal(pct(transformLiveHtml(page('model-savings', FLASH, '0.20/0.50'), tiersOff)), '21%');
+  assert.equal(pct(transformLiveHtml(page('model-savings', FLASH, '0.01/0.80'), tiersOff)), '0%');
+  assert.equal(pct(transformLiveHtml(page('model-savings', 'no-such-model'), tiersOff)), '9%');
+});
+
 test('no /vs/ page types a GPT-6.2 Astra price by hand', () => {
   for (const slug of ['boundless', 'cloud-apis', 'maple', 'venice']) {
     const html = readFileSync(new URL(`../vs/${slug}/index.html`, import.meta.url), 'utf8');
     assert.match(html, /<!--live:model-rate:gpt-6\.2-astra-->/);
-    assert.doesNotMatch(html, /\$3\.99|\$19\.99/);
+    const typed = html.replace(/<!--live:model-rate:[\s\S]*?<!--\/live:model-rate:[^>]*-->/g, '');
+    assert.doesNotMatch(typed, /\$3\.\d+\s*\/\s*\$1[79]\.\d+/, `vs/${slug} types a GPT-6.2 Astra rate`);
+    assert.doesNotMatch(html, /50%\+/, `vs/${slug} types a GPT-6.2 Astra saving`);
   }
 });
 
 test('the short member note says the discount and who gets it', () => {
   const live = applyTopTierDisplayPrices(card(), { member_tiers: { window_days: 30, tiers: TIERS, models: [FLASH] } });
-  assert.equal(memberPriceShortNoteText(listPrice(live, FLASH)), '* 12% off with $149+ in 30 days');
+  assert.equal(memberPriceShortNoteText(listPrice(live, FLASH)), '* 12% off with $149+ deposited in 30 days');
   assert.equal(memberPriceShortNoteText(listPrice(card(), FLASH)), '');
 });

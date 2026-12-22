@@ -161,6 +161,22 @@ function replaceModelRates(html, rateCard) {
   });
 }
 
+// <!--live:model-savings:MODEL_ID:IN/OUT-->fallback<!--/live:model-savings--> is
+// how many percent the shown price is below another price (USD per 1M in / out):
+// the smaller of the two savings, rounded down, so the claim holds for both.
+// live:model-savings-payg compares the pay-as-you-go price, for copy with no
+// member note. The fallback stays when the model has no rate.
+function replaceModelSavings(html, rateCard) {
+  return html.replace(/(<!--live:(model-savings(?:-payg)?):([\w./-]+):([\d.]+)\/([\d.]+)-->)([\s\S]*?)(<!--\/live:\2-->)/g, (_, open, kind, id, input, output, fallback, close) => {
+    const price = listPrice(rateCard, id);
+    const from = kind === 'model-savings-payg' ? paygPrice(price) : price;
+    const usd = (value) => Number.parseFloat(String(value ?? '').replace(/[$,]/g, ''));
+    const saved = Math.min(1 - usd(from?.prompt) / Number(input), 1 - usd(from?.completion) / Number(output));
+    const content = Number.isFinite(saved) ? Math.max(0, Math.floor(saved * 100 + 1e-9)) : fallback;
+    return `${open}${content}${close}`;
+  });
+}
+
 // Same compact format as nfmt() in src/network.js.
 function nfmt(n) {
   if (n === null || n === undefined || n === '') return '—';
@@ -294,6 +310,7 @@ export function transformLiveHtml(html, data) {
   out = replaceRegion(out, 'model-cards', renderModelCards(routability, rateCard, routerStats, liveModels, telemetryStripRenderer(null)));
   out = replaceRegion(out, 'models-asof', escapeHtml(asOfText(routability, sources.routability)));
   out = replaceModelRates(out, rateCard);
+  out = replaceModelSavings(out, rateCard);
   // The note explains the "*": only on a page whose price list has one.
   out = replaceRegion(out, 'member-price-note', out.includes('class="pricing-member-mark"') ? escapeHtml(memberDisplayNoteText(rateCard)) : '');
   if (out.includes('<!--live:models-') || out.includes('<!--live:agent-cost-bar-->') || out.includes('<!--live:popular-models-->')) {

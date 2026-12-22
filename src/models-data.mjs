@@ -817,7 +817,7 @@ export function memberPriceShortNoteText(price) {
   if (!Number.isInteger(bps) || bps <= 0) return '';
   const usd = price.memberMinDepositUsd;
   const who = Number.isFinite(usd) && usd > 0
-    ? `with $${Number.isInteger(usd) ? usd : usd.toFixed(2)}+ in ${price.memberWindowDays || 30} days`
+    ? `with $${Number.isInteger(usd) ? usd : usd.toFixed(2)}+ deposited in ${price.memberWindowDays || 30} days`
     : 'on the top member tier';
   return `* ${formatDiscountBpsPct(bps)} off ${who}`;
 }
