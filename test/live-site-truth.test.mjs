@@ -142,7 +142,7 @@ test('validateRepoClaims blocks stale free-tier claims across docs and console',
 });
 
 test('the withdrawal rule flags promises, not the statement that balances cannot be withdrawn', () => {
-  for (const claim of ['Base USDC deposits and withdrawals', 'deposits &amp; withdrawals', 'Withdraw unused Base USDC anytime']) {
+  for (const claim of ['Base USDC deposits and withdrawals', 'deposits &amp; withdrawals', 'Withdraw unused Base USDC anytime', 'credits funded (and withdrawable) over Base USDC']) {
     assert.equal(findStaleClaimViolations('docs/x.mdx', claim)[0]?.ruleId, 'buyer-withdrawals', claim);
   }
   assert.deepEqual(findStaleClaimViolations('docs/x.mdx', 'Unused balances do not expire but cannot be withdrawn.'), []);

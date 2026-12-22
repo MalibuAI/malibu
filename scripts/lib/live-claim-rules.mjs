@@ -21,7 +21,7 @@ export const STALE_LIVE_CLAIM_RULES = [
   },
   {
     id: 'buyer-withdrawals',
-    pattern: /deposits (?:and|&(?:amp;)?) withdrawals|withdraw unused|unused (?:prepaid |buyer )?balances can be withdrawn/i,
+    pattern: /deposits (?:and|&(?:amp;)?) withdrawals|\(and withdrawable\)|withdraw unused|unused (?:prepaid |buyer )?balances can be withdrawn/i,
     message: 'Do not claim buyers can withdraw balances: unused balances cannot be withdrawn (see /terms/)',
   },
   {
