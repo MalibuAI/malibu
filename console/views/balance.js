@@ -1268,7 +1268,10 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     if (!top || !wrap) return;
     top.hidden = !pinTop;
     if (pinTop && wrap.parentElement !== top) top.prepend(wrap);
-    else if (!pinTop && wrap.parentElement === top) el('pass-confirm')?.before(wrap);
+    else if (!pinTop && wrap.parentElement === top) {
+      el('pass-confirm').before(wrap);
+      el('unlimited-top-status').textContent = '';
+    }
   }
 
   function paintUsdcHint() {
