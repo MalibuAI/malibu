@@ -6,6 +6,7 @@ import test from 'node:test';
 import { buildPricingCatalog } from '../src/models-data.mjs';
 import { FREE_DAILY_TOKENS, MEMBER_COVERED_MODELS, MEMBER_TIERS, UNLIMITED_MODEL_CHOICES, UNLIMITED_PLAN, WHOLESALE_TIERS, discountedRate } from '../src/plans-data.mjs';
 import { MEMBER_RATE_CARD_SNAPSHOT } from '../src/plans-page.mjs';
+import { UNLIMITED_FUNNEL_CONFIG } from '../src/unlimited-config.mjs';
 
 // Member rate pair for a covered model and tier, derived from the rate-card
 // snapshot and the tier discount, so a reprice fails every page that quotes it.
@@ -172,14 +173,26 @@ test('quoted Malibu rates and plan tiers on new /vs/ pages match derived catalog
   assert.ok(hasRatePair(openscaleHtml, byId.get('qwen-4-35b-uncensored')), 'openscale missing qwen-4-35b-uncensored rate');
 
   const baudwellHtml = readFileSync(join(ROOT, 'vs', 'baudwell', 'index.html'), 'utf8');
+  const perStream = (UNLIMITED_PLAN.priceUsd / UNLIMITED_PLAN.maxConcurrentSlots).toFixed(2);
+  const baudwellMonthlyPerStream = 25;
+  const baudwellTwoStreams = baudwellMonthlyPerStream * UNLIMITED_PLAN.maxConcurrentSlots;
+  const savingsTwoStreams = baudwellTwoStreams - UNLIMITED_PLAN.priceUsd;
+  const { annualUsd, trialUsd, trialHours } = UNLIMITED_FUNNEL_CONFIG.pricing;
   assert.ok(baudwellHtml.includes(`$${UNLIMITED_PLAN.priceUsd}`), 'baudwell missing derived Unlimited price');
+  assert.ok(baudwellHtml.includes(`$${perStream}`), `baudwell missing derived per-stream rate $${perStream}`);
   assert.ok(baudwellHtml.includes(`${UNLIMITED_PLAN.maxConcurrentSlots} concurrent`), 'baudwell missing derived concurrent streams');
   assert.ok(baudwellHtml.includes(`up to ${UNLIMITED_PLAN.maxSeats} seats`), 'baudwell missing derived max seats');
+  assert.ok(baudwellHtml.includes(`$${savingsTwoStreams}/mo`), `baudwell missing derived 2-stream savings $${savingsTwoStreams}/mo`);
+  assert.ok(baudwellHtml.includes(`$${baudwellTwoStreams}`), `baudwell missing derived Baudwell 2-stream price $${baudwellTwoStreams}`);
+  assert.ok(baudwellHtml.includes(`$${annualUsd}/yr`), `baudwell missing derived annual price $${annualUsd}/yr`);
+  assert.ok(baudwellHtml.includes(`$${trialUsd} ${trialHours}h`), `baudwell missing derived trial $${trialUsd} ${trialHours}h`);
   assert.ok(baudwellHtml.includes(UNLIMITED_PLAN.model), 'baudwell missing derived Unlimited model ID');
   assert.ok(hasRatePair(baudwellHtml, dsTee), 'baudwell missing dsTee rate');
   assert.ok(baudwellHtml.includes('/models/kimi-k3.1-pro/'), 'baudwell missing kimi-k3.1-pro model link');
-  assert.ok(baudwellHtml.includes('$25'), 'baudwell missing $25 Baudwell price');
+  assert.ok(baudwellHtml.includes('$25 / stream'), 'baudwell missing anchored $25 / stream Baudwell price');
   assert.ok(baudwellHtml.includes('93.4'), 'baudwell missing Baudwell speed metric');
+  assert.ok(existsSync(join(ROOT, 'vs', 'boundless', 'index.html')), 'sibling route /vs/boundless/ missing');
+  assert.ok(existsSync(join(ROOT, 'vs', 'openrouter', 'index.html')), 'sibling route /vs/openrouter/ missing');
 });
 
 test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and all /vs/ pages stay in sync with rate-card v312 and Member Tiers', () => {
