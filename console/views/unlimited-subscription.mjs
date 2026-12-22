@@ -700,6 +700,36 @@ export function unlimitedBillingContext({ sub = {}, legacy = {} } = {}) {
 }
 
 /**
+ * True when an Unlimited card subscription has no paid period: the payment
+ * failed or has not cleared.
+ */
+export function hasUnpaidUnlimited(planData) {
+  if (!planData || planData.unavailable) return false;
+  return parseUnlimitedSubscription(planData).unpaid;
+}
+
+/**
+ * Sidebar pill for an account with an Unlimited plan, or null for everyone
+ * else (the usual balance pill). balanceText is '' until it has loaded.
+ */
+export function unlimitedRailPill(planData, balanceText = '') {
+  if (!planData || planData.unavailable) return null;
+  const sub = parseUnlimitedSubscription(planData);
+  if (!sub.hasSubscription && !sub.active) return null;
+  let status = 'Active';
+  if (sub.pastDue) status = 'Payment failed';
+  else if (sub.status === 'paused') status = 'Paused';
+  else if (sub.unpaid) status = 'Payment pending';
+  else if (sub.trialActive) status = 'Trial active';
+  return {
+    label: 'Plan',
+    value: 'Unlimited',
+    sub: balanceText ? `${status} · Balance ${balanceText}` : status,
+    ariaLabel: `Unlimited Plan, ${status.toLowerCase()}, open Billing`,
+  };
+}
+
+/**
  * Options for renderSignedOutHtml. Empty while cardSubscriptionEnabled is
  * off, so the signed-out page renders exactly as it does today.
  */

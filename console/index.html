@@ -327,7 +327,7 @@
     <div class="rail-footer">
       <button type="button" class="rail-balance-pill" data-workspace="balance" data-rail-nav-ignore aria-label="Balance, open Billing">
         <div class="rbp-row">
-          <span class="rbp-lbl">Balance</span>
+          <span class="rbp-lbl" data-rail-label>Balance</span>
           <span class="rbp-val" data-rail-balance>Pay-As-You-Go</span>
         </div>
         <div class="rbp-sub" data-rail-quota>1M/day free quota · Up to 86% off</div>
@@ -587,7 +587,7 @@
   import { captureAdAttribution } from '../src/ad-attribution.mjs';
   import { trackAuthComplete } from '../src/datalayer.mjs';
   import { mountPastDueBanner } from './plans-banner.mjs';
-  import { isSafeStripePortalUrl, unlimitedReturnUrl } from './views/unlimited-subscription.mjs';
+  import { isSafeStripePortalUrl, unlimitedRailPill, unlimitedReturnUrl } from './views/unlimited-subscription.mjs';
   import { extractLiveCapabilities, mediaModelKind, renderChatCapabilityBadgesHtml, summarizeFreePoolStatus } from './catalog-helpers.mjs';
   import { FREE_QUICKSTART_MODEL, renderInsufficientBalanceCtaHtml, renderQuotaExhaustedCtaHtml, renderRoutedBillingCtaHtml } from './keys-snippets.mjs';
   import { runAgentLoop } from './agent.js';
@@ -618,9 +618,27 @@
   captureFirstTouchReferral();
   captureAdAttribution();
 
+  // Sidebar pill state for the key in use. The plan comes from the past-due
+  // banner's own request, so the pill adds no API call.
+  const rail = { key: loadKey(), plan: null, balanceText: '', quotaText: '' };
+  function syncRailKey() {
+    const key = loadKey();
+    if (key !== rail.key) Object.assign(rail, { key, plan: null, balanceText: '', quotaText: '' });
+    return key;
+  }
+  async function fetchPlanForRail() {
+    const forKey = loadKey();
+    const plan = await getMyPlan();
+    if (syncRailKey() === forKey && !plan?.unavailable) {
+      rail.plan = plan;
+      paintRailPill();
+    }
+    return plan;
+  }
+
   const pastDueBanner = mountPastDueBanner(document.querySelector('[data-past-due-banner-slot]'), {
     isSignedIn: () => authMode() === 'key',
-    fetchPlan: getMyPlan,
+    fetchPlan: fetchPlanForRail,
     onUpdateCard: async () => {
       const res = await createUnlimitedPortalSession({
         returnUrl: unlimitedReturnUrl('/console/balance/?plan=unlimited'),
@@ -646,6 +664,8 @@
   const settingsBtns = document.querySelectorAll('[data-open-settings]');
   const railBalanceEl = document.querySelector('[data-rail-balance]');
   const railQuotaEl = document.querySelector('[data-rail-quota]');
+  const railLabelEl = document.querySelector('[data-rail-label]');
+  const railPillEl = document.querySelector('.rail-balance-pill');
   const railAccountEl = document.querySelector('[data-rail-account]');
   const railAccountBtn = document.querySelector('.rail-account-btn');
   const modalEl = document.querySelector('[data-modal]');
@@ -731,6 +751,21 @@
     toast._t = setTimeout(() => toastEl.classList.remove('show'), 3200);
   }
 
+  function paintRailPill() {
+    syncRailKey();
+    const signedIn = authMode() === 'key';
+    const pill = (signedIn && unlimitedRailPill(rail.plan, rail.balanceText)) || {
+      label: 'Balance',
+      value: signedIn && rail.balanceText ? `${rail.balanceText} USDC` : 'Pay-As-You-Go',
+      sub: (signedIn && rail.quotaText) || '1M/day free Mac pool quota',
+      ariaLabel: 'Balance, open Billing',
+    };
+    if (railLabelEl) railLabelEl.textContent = pill.label;
+    if (railBalanceEl) railBalanceEl.textContent = pill.value;
+    if (railQuotaEl) railQuotaEl.textContent = pill.sub;
+    railPillEl?.setAttribute('aria-label', pill.ariaLabel);
+  }
+
   window.addEventListener(SESSION_CHANGED_EVENT, () => refreshAuthBadge());
   function refreshAuthBadge() {
     const mode = authMode();
@@ -753,12 +788,8 @@
             : (k ? `Key · ${k.slice(0, 7)}…${k.slice(-4)}` : 'Signed in'))
         : (mode === 'demo' ? 'Demo session · Sign in' : 'Guest · Sign in');
     }
-    if (mode !== 'key') {
-      if (railBalanceEl) railBalanceEl.textContent = 'Pay-As-You-Go';
-      if (railQuotaEl) railQuotaEl.textContent = '1M/day free Mac pool quota';
-    } else {
-      syncStoredReferralIfNeeded();
-    }
+    paintRailPill();
+    if (mode === 'key') syncStoredReferralIfNeeded();
   }
 
   function formatChatError(e) {
@@ -1669,6 +1700,7 @@
       if (quotaBarEl) quotaBarEl.hidden = true;
       return;
     }
+    const usageKey = loadKey();
     try {
       const u = await getUsage();
       const q = u?.quota || {};
@@ -1680,17 +1712,16 @@
       if (quotaBarEl) quotaBarEl.hidden = limit <= 0;
       if (quotaFillEl) quotaFillEl.style.width = pct.toFixed(1) + '%';
       if (quotaLabelEl) quotaLabelEl.textContent = `${formatTokenCount(remaining)} left`;
-      if (railQuotaEl) {
-        railQuotaEl.textContent = limit > 0
+      if (syncRailKey() === usageKey) {
+        rail.quotaText = limit > 0
           ? `${formatTokenCount(remaining)} / ${formatTokenCount(limit)} Mac quota`
           : 'Pay-As-You-Go USDC account';
-      }
-      if (railBalanceEl) {
+        paintRailPill();
         getBalance().then((bal) => {
           const avail = Number(bal?.available);
-          if (Number.isFinite(avail) && railBalanceEl) {
-            railBalanceEl.textContent = `$${avail.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} USDC`;
-          }
+          if (!Number.isFinite(avail) || syncRailKey() !== usageKey) return;
+          rail.balanceText = `$${avail.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
+          paintRailPill();
         }).catch(() => {});
       }
       const alert = checkQuotaAlert(u);
