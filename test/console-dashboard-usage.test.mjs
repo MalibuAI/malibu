@@ -4,7 +4,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { rolldown } from 'rolldown';
 
-import { buildChartSeries, reqTimestamp } from '../console/views/dashboard-helpers.mjs';
+import { buildChartSeries, formatAxisLabel, reqTimestamp, usageDayNote } from '../console/views/dashboard-helpers.mjs';
 
 const RATE_CARD = {
   usd_per_million_credits: 1,
@@ -330,4 +330,36 @@ test('dashboard.js mounts and renders signed-in Home view with populated recent_
     dispose?.();
     Object.assign(globalThis, savedGlobals);
   }
+});
+
+test('chart labels line up with the plotted points in every time zone (#345)', () => {
+  const labels = (now, windowKey, timeZone, call) => {
+    const s = buildChartSeries({ timeseries: [{ bucket_start: call, requests: 1 }] }, windowKey, 'requests', null, { nowMs: Date.parse(now) });
+    const x = s.buckets.findIndex((b) => b.value > 0) / (s.buckets.length - 1);
+    // The time the axis implies at the point is the time of the call itself.
+    assert.equal(s.start + x * (s.end - s.start), Date.parse(call));
+    return [s.start, (s.start + s.end) / 2, s.end]
+      .map((t) => formatAxisLabel(t, windowKey, { utcDays: s.usedTimeseries, timeZone, locale: 'en-GB' }));
+  };
+  const now = '2026-12-15T14:41:00Z';
+  const call = '2026-12-15T14:00:00Z';
+  assert.deepEqual(labels(now, 'today', 'Europe/London', call), ['00:00', '11:30', '23:00']);
+  assert.deepEqual(labels(now, 'today', 'America/New_York', call), ['19:00', '06:30', '18:00']);
+  assert.deepEqual(labels(now, 'today', 'Asia/Kolkata', call), ['05:30', '17:00', '04:30']);
+  // Daily buckets keep their UTC date everywhere.
+  for (const tz of ['Europe/London', 'America/New_York', 'Asia/Tokyo']) {
+    assert.deepEqual(labels(now, '7d', tz, '2026-12-15T00:00:00Z'), ['9 Dec', '12 Dec', '15 Dec']);
+    assert.deepEqual(labels(now, '30d', tz, '2026-12-15T00:00:00Z').filter((_, i) => i !== 1), ['16 Nov', '15 Dec']);
+  }
+});
+
+test('the usage note explains UTC days only where they differ from local days', () => {
+  const today = { start: Date.parse('2026-12-15T00:00:00Z'), usedTimeseries: true };
+  const note = (windowKey, timeZone, s = today) => usageDayNote(s, windowKey, { timeZone, locale: 'en-GB' });
+  assert.equal(note('today', 'Europe/London'), '');
+  assert.equal(note('today', 'America/New_York'), 'Days run on UTC, so Today starts at 19:00 your time.');
+  assert.equal(note('today', 'Asia/Tokyo'), 'Days run on UTC, so Today starts at 09:00 your time.');
+  assert.equal(note('7d', 'America/New_York'), 'Days run on UTC.');
+  assert.equal(note('today', 'Europe/London', { ...today, start: Date.parse('2026-07-15T00:00:00Z') }), 'Days run on UTC, so Today starts at 01:00 your time.');
+  assert.equal(note('today', 'America/New_York', { ...today, usedTimeseries: false }), '');
 });

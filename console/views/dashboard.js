@@ -8,18 +8,15 @@ import { invalidLocalKeyRecovery, clearFailedRecovery } from '../credential-stat
 import { mountPlansBanner } from '../plans-banner.mjs';
 import { evaluateUpgradePromptState, renderUpgradePromptHtml } from './upgrade-prompt.mjs';
 import { modelDisplayName } from '../../j/network-routability.mjs';
-import { buildChartSeries, buildPaymentRailPills, reqTimestamp, summarizeLiveModels } from './dashboard-helpers.mjs';
+import {
+  buildChartSeries, buildPaymentRailPills, formatAxisLabel, reqTimestamp, summarizeLiveModels, usageDayNote,
+} from './dashboard-helpers.mjs';
 import { isTronRailEnabled, getStripeCardMeta } from './balance-helpers.mjs';
 
 export const title = 'Home';
 
-function formatAxisLabel(ts, windowKey) {
-  const d = new Date(ts);
-  if (windowKey === 'today') return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
-}
 
-function renderSvgChart({ buckets, start, now }, windowKey, metric) {
+function renderSvgChart({ buckets, start, end, usedTimeseries }, windowKey, metric) {
   const w = 560;
   const h = 132;
   const padX = 8;
@@ -58,9 +55,9 @@ function renderSvgChart({ buckets, start, now }, windowKey, metric) {
         <text x="${w - padX}" y="${padY - 2}" text-anchor="end" fill="rgba(250,251,255,0.45)" font-family="JetBrains Mono, monospace" font-size="9.5">${topTick}</text>
       </svg>
       <div class="chart-axis-labels">
-        <span>${formatAxisLabel(start, windowKey)}</span>
-        <span>${formatAxisLabel((start + now) / 2, windowKey)}</span>
-        <span>${formatAxisLabel(now, windowKey)}</span>
+        <span>${formatAxisLabel(start, windowKey, { utcDays: usedTimeseries })}</span>
+        <span>${formatAxisLabel((start + end) / 2, windowKey, { utcDays: usedTimeseries })}</span>
+        <span>${formatAxisLabel(end, windowKey, { utcDays: usedTimeseries })}</span>
       </div>
     </div>`;
 }
@@ -305,6 +302,8 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         { estimateRowUsd: estimateUsageRowUsd },
       );
 
+      const dayNote = usageDayNote(series, period);
+
       const avail = Number(balance?.available);
       const creditBal = Number(balance?.credit_balance);
       const totalAvailUsd = Number.isFinite(avail)
@@ -361,7 +360,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
             ${renderSvgChart(series, period, metric)}
             <p class="hint" style="margin:8px 0 0;font-size:11.5px;">${series.usedTimeseries
               ? 'Aggregates all gateway requests in your selected window (14d max retention).'
-              : 'Timeline plots the latest gateway requests (up to 20 rows, 14d max retention); model totals aggregate your full selected window.'}</p>
+              : 'Timeline plots the latest gateway requests (up to 20 rows, 14d max retention); model totals aggregate your full selected window.'}${dayNote ? ` ${esc(dayNote)}` : ''}</p>
             ${renderModelSummary(models, rateCard)}
           </div>
 

@@ -64,7 +64,8 @@ export function buildChartSeries(source, windowKey, metric, rateCard, { nowMs = 
         buckets[idx].value += estimateBucketSpendUsd(b, rateCard, estimateRowUsd);
       }
     }
-    return { buckets, start, now: nowMs, usedTimeseries: true };
+    // Each point sits at its bucket start, so the axis ends at the last bucket.
+    return { buckets, start, end: start + (bucketCount - 1) * step, usedTimeseries: true };
   }
 
   const bucketCount = windowKey === 'today' ? 12 : (windowKey === '7d' ? 7 : 10);
@@ -92,7 +93,28 @@ export function buildChartSeries(source, windowKey, metric, rateCard, { nowMs = 
       buckets[idx].value += cost != null && Number.isFinite(cost) ? cost : 0;
     }
   }
-  return { buckets, start, now: nowMs, usedTimeseries: false };
+  return { buckets, start, end: nowMs, usedTimeseries: false };
+}
+
+/**
+ * Axis label for a chart position. Hours show in the viewer's time zone. The
+ * gateway's daily buckets are UTC days, so their dates are read in UTC: local
+ * dates would show the day before anywhere west of UTC.
+ */
+export function formatAxisLabel(ts, windowKey, { utcDays = false, timeZone, locale } = {}) {
+  const d = new Date(ts);
+  if (windowKey === 'today') return d.toLocaleTimeString(locale || [], { hour: '2-digit', minute: '2-digit', timeZone });
+  return d.toLocaleDateString(locale || [], { month: 'short', day: 'numeric', timeZone: utcDays ? 'UTC' : timeZone });
+}
+
+/** Says that chart days run on UTC. Empty when the viewer's clock matches UTC. */
+export function usageDayNote({ start, usedTimeseries }, windowKey, { timeZone, locale } = {}) {
+  if (!usedTimeseries) return '';
+  const clock = (tz) => new Date(start).toLocaleString('en-US', { timeZone: tz });
+  if (clock(timeZone) === clock('UTC')) return '';
+  if (windowKey !== 'today') return 'Days run on UTC.';
+  const at = new Date(start).toLocaleTimeString(locale || [], { hour: '2-digit', minute: '2-digit', timeZone });
+  return `Days run on UTC, so Today starts at ${at} your time.`;
 }
 
 /**
