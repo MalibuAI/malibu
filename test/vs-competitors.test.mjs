@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { buildPricingCatalog } from '../src/models-data.mjs';
-import { FREE_DAILY_TOKENS, MEMBER_COVERED_MODELS, MEMBER_TIERS, WHOLESALE_TIERS, discountedRate } from '../src/plans-data.mjs';
+import { FREE_DAILY_TOKENS, MEMBER_COVERED_MODELS, MEMBER_TIERS, UNLIMITED_MODEL_CHOICES, WHOLESALE_TIERS, discountedRate } from '../src/plans-data.mjs';
 import { MEMBER_RATE_CARD_SNAPSHOT } from '../src/plans-page.mjs';
 
 // Member rate pair for a covered model and tier, derived from the rate-card
@@ -196,6 +196,12 @@ test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and al
     assert.ok(hasRatePair(line.replace(/ in \/ /g, ' / '), model), `public/llms.txt mismatch for ${id}`);
     assert.ok(line.includes(`(${model.price.cached} cached)`), `public/llms.txt cached rate mismatch for ${id}`);
   }
+  // Cross-check deepseek-v4.1-flash-1214 cached rate against UNLIMITED_MODEL_CHOICES (mirrors live pricing-index.json).
+  const ds1214Line = llmsTxt.split('\n').find((l) => l.trimStart().startsWith('- `deepseek-v4.1-flash-1214`:'));
+  assert.ok(
+    ds1214Line && ds1214Line.includes(`($${UNLIMITED_MODEL_CHOICES.live1214.payg.cached} cached)`),
+    `public/llms.txt deepseek-v4.1-flash-1214 cached rate must match UNLIMITED_MODEL_CHOICES.live1214.payg.cached ($${UNLIMITED_MODEL_CHOICES.live1214.payg.cached})`,
+  );
   // Member tiers (5/8/10/12% off 11 covered models) replaced the legacy Tier 1 / Tier 2 plan rates.
   assert.ok(llmsTxt.includes('Starter ($9, 5% off)'), 'public/llms.txt missing Starter member discount');
   assert.ok(llmsTxt.includes('Max ($149, 12% off)'), 'public/llms.txt missing Max member discount');

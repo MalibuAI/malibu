@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -146,6 +146,43 @@ test('model FAQs omit Stripe card top-up and llms-full.txt states indexed and ac
   assert.ok(mediaMd.includes('# GPT Image 2'));
   assert.ok(mediaMd.includes('gpt-image-2'));
   assert.ok(!mediaMd.includes('undefined'));
+
+  // Every internal malibu.tech URL in the llms-full.txt header sections must resolve to a repo source file.
+  const headerPart = llms.split('## Active Models')[0];
+  const skipExact = new Set([
+    '/blog/feed.xml',
+    '/sitemap.xml',
+    '/pricing-index.json',
+    '/pricing-index.csv',
+    '/model-health.json',
+    '/openapi.json',
+    '/llms.txt',
+    '/llms-full.txt',
+  ]);
+  const urls = [...new Set([...headerPart.matchAll(/https:\/\/malibu\.tech(\/[^\s)\],`>]*)/g)].map((m) => m[1].replace(/[.,;:]+$/, '')))];
+  assert.ok(urls.length >= 15, `expected >= 15 internal header URLs, got ${urls.length}`);
+  for (const path of urls) {
+    if (skipExact.has(path)) continue;
+    if (/^\/models\/[^/]+\.md$/.test(path) || /^\/models\/[^/]+\/$/.test(path)) continue;
+    const trimmed = path.replace(/^\/+|\/+$/g, '');
+    let ok = false;
+    if (!trimmed) {
+      ok = existsSync(join(ROOT, 'index.html'));
+    } else if (trimmed === 'docs') {
+      ok = existsSync(join(ROOT, 'docs', 'index.mdx')) || existsSync(join(ROOT, 'docs', 'docs.json'));
+    } else if (trimmed.startsWith('docs/')) {
+      const sub = trimmed.slice('docs/'.length);
+      ok = existsSync(join(ROOT, 'docs', `${sub}.mdx`)) || existsSync(join(ROOT, 'docs', sub, 'index.mdx'));
+    } else if (trimmed === 'uncensored') {
+      ok = existsSync(join(ROOT, 'content', 'uncensored', 'index.md'));
+    } else if (trimmed.startsWith('uncensored/')) {
+      const slug = trimmed.slice('uncensored/'.length);
+      ok = existsSync(join(ROOT, 'content', 'uncensored', `${slug}.md`));
+    } else {
+      ok = existsSync(join(ROOT, trimmed, 'index.html')) || existsSync(join(ROOT, 'public', trimmed));
+    }
+    assert.ok(ok, `llms-full.txt header URL https://malibu.tech${path} does not resolve to a repo source file`);
+  }
 });
 
 test('buildSitemapSets emits real per-page <lastmod> where available and IndexNow helper aligns with key file', () => {

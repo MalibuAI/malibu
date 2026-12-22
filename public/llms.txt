@@ -5,8 +5,11 @@
 ## Models
 
 - [Models & Pricing](https://malibu.tech/models/): Uncensored (abliterated) and frontier models across text, code, reasoning, and tools, with published USD per-million-token rates and cached prompt discounts.
-- Highlighted uncensored & TEE routes:
+- Highlighted flagship & coding routes:
   - `deepseek-v4.1-flash-1214`: $0.099 in / $0.395 out ($0.002 cached) per 1M tokens.
+  - `deepseek-v4.1-flash`: $0.042 in / $0.175 out ($0.006 cached) per 1M tokens.
+  - Frontier models including Claude, GPT, Gemini, DeepSeek V4.1, Kimi K3/K3.1, GLM 5.2/5.3, and Qwen 3/4.
+- Highlighted uncensored & TEE routes:
   - `deepseek-v4.1-flash-1214-uncensored`: $0.14 in / $0.48 out ($0.024 cached) per 1M tokens.
   - `deepseek-v4.1-flash-1214-uncensored-tee`: $0.58 in / $1.79 out ($0.082 cached) per 1M tokens (hardware-attested TEE route).
   - `glm-5.3-flash-uncensored`: $0.096 in / $0.32 out ($0.024 cached) per 1M tokens (free daily pool eligible).
@@ -14,8 +17,6 @@
   - `glm-5.3-uncensored`: $1.29 in / $2.69 out ($0.20 cached) per 1M tokens.
   - `kimi-k3.1-pro-uncensored`: $1.74 in / $3.48 out ($0.22 cached) per 1M tokens.
   - `deepseek-v4.1-flash-uncensored`: $0.150 in / $0.560 out ($0.03 cached) per 1M tokens.
-  - `deepseek-v4.1-flash`: $0.042 in / $0.175 out ($0.006 cached) per 1M tokens.
-  - Frontier models including Claude, GPT, Gemini, DeepSeek V4.1, Kimi K3/K3.1, GLM 5.2/5.3, and Qwen 3/4.
 - Live availability, pricing, and machine-readable GEO feeds:
   - Full model & guide index: https://malibu.tech/llms-full.txt
   - Public rate card: https://api.malibu.tech/v1/rate-card (no key; 1,000,000 credits = $1 USD).
