@@ -9,7 +9,8 @@ const root = resolve(__dirname, '..');
 const publicDir = resolve(root, 'public');
 const docsDir = resolve(root, 'docs');
 
-const faviconSrc = '/Users/augstar/.cursor/projects/Users-augstar-projects-malibu/assets/Screenshot_2026-07-16_at_10.47.44-9058afbb-7b52-42c6-9fb3-eeb01b244c11.png';
+// Usage: node scripts/extract-brand-assets.mjs <path-to-brandbook-export.png>
+const faviconSrc = process.argv[2];
 
 /** Center-crop the sun lockup from the brandbook export (521×294). */
 async function cropBrandIcon(input, size) {
@@ -26,6 +27,10 @@ async function cropBrandIcon(input, size) {
 }
 
 async function main() {
+  if (!faviconSrc) {
+    console.error('Usage: node scripts/extract-brand-assets.mjs <path-to-brandbook-export.png>');
+    process.exit(1);
+  }
   for (const [name, size] of [
     ['favicon.png', 512],
     ['favicon-192.png', 192],
