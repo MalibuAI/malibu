@@ -175,7 +175,7 @@ test('quoted Malibu rates and plan tiers on new /vs/ pages match derived catalog
   const baudwellHtml = readFileSync(join(ROOT, 'vs', 'baudwell', 'index.html'), 'utf8');
   const perStream = (UNLIMITED_PLAN.priceUsd / UNLIMITED_PLAN.maxConcurrentSlots).toFixed(2);
   const baudwellMonthlyPerStream = 25;
-  const baudwellTwoStreams = baudwellMonthlyPerStream * UNLIMITED_PLAN.maxConcurrentSlots;
+  const baudwellTwoStreams = baudwellMonthlyPerStream * 2;
   const savingsTwoStreams = baudwellTwoStreams - UNLIMITED_PLAN.priceUsd;
   const { annualUsd, trialUsd, trialHours } = UNLIMITED_FUNNEL_CONFIG.pricing;
   assert.ok(baudwellHtml.includes(`$${UNLIMITED_PLAN.priceUsd}`), 'baudwell missing derived Unlimited price');
@@ -188,11 +188,21 @@ test('quoted Malibu rates and plan tiers on new /vs/ pages match derived catalog
   assert.ok(baudwellHtml.includes(`$${trialUsd} ${trialHours}h`), `baudwell missing derived trial $${trialUsd} ${trialHours}h`);
   assert.ok(baudwellHtml.includes(UNLIMITED_PLAN.model), 'baudwell missing derived Unlimited model ID');
   assert.ok(hasRatePair(baudwellHtml, dsTee), 'baudwell missing dsTee rate');
-  assert.ok(baudwellHtml.includes('/models/kimi-k3.1-pro/'), 'baudwell missing kimi-k3.1-pro model link');
+  const kimiPro = byId.get('kimi-k3.1-pro');
+  assert.ok(kimiPro && kimiPro.status === 'live', 'kimi-k3.1-pro must be live in catalog');
+  assert.ok(baudwellHtml.includes(`/models/${kimiPro.slug || kimiPro.id}/`), 'baudwell missing live kimi-k3.1-pro model link');
   assert.ok(baudwellHtml.includes('$25 / stream'), 'baudwell missing anchored $25 / stream Baudwell price');
   assert.ok(baudwellHtml.includes('93.4'), 'baudwell missing Baudwell speed metric');
   assert.ok(existsSync(join(ROOT, 'vs', 'boundless', 'index.html')), 'sibling route /vs/boundless/ missing');
   assert.ok(existsSync(join(ROOT, 'vs', 'openrouter', 'index.html')), 'sibling route /vs/openrouter/ missing');
+  const faqLd = [...baudwellHtml.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)]
+    .map((m) => JSON.parse(m[1]))
+    .find((obj) => obj['@type'] === 'FAQPage');
+  assert.ok(faqLd, 'baudwell missing FAQPage JSON-LD');
+  const faqText = JSON.stringify(faqLd);
+  assert.ok(faqText.includes(`$${UNLIMITED_PLAN.priceUsd}`), 'baudwell FAQPage JSON-LD missing derived Unlimited price');
+  assert.ok(faqText.includes(`${UNLIMITED_PLAN.maxConcurrentSlots} concurrent`), 'baudwell FAQPage JSON-LD missing derived concurrent streams');
+  assert.ok(faqText.includes(`$${perStream}`), 'baudwell FAQPage JSON-LD missing derived per-stream rate');
 });
 
 test('public/llms.txt, affiliate/index.html, content/uncensored/index.md, and all /vs/ pages stay in sync with rate-card v312 and Member Tiers', () => {
