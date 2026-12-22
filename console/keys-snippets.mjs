@@ -32,7 +32,7 @@ export const RAW_AGENT_SNIPPETS = [
     id: 'curl-free',
     label: 'curl',
     endpoint: '/v1/chat/completions',
-    freeNote: 'Runs free inside your 1M tokens/day quota (GitHub, instant-signup key, active wallet, or $1+ deposited wallet) on GLM 5.3 Flash Uncensored.',
+    freeNote: 'Runs free inside your 1M tokens/day quota (Google, GitHub, active wallet, or $1+ deposited wallet) on GLM 5.3 Flash Uncensored.',
     paidNote: 'Paid uncensored route: DeepSeek V4.1 Flash Uncensored. Billed from your non-expiring credit balance across all live models (Starter $9 or Builder $19).',
     codeForTier(tier) {
       const model = tier === 'paid' ? PAID_CURL_MODEL : FREE_QUICKSTART_MODEL;
@@ -676,11 +676,11 @@ export function migrationNewLines(code) {
 
 export const AGENT_SETUP_HREF = '/SETUP.md';
 
-/** Static HTML for the "15-second Agent Setup (No Browser)" card. */
+/** Static HTML for the agent setup card. */
 export function renderAgentSetupCardHtml() {
   return `<div class="panel keys-quickstart" data-agent-setup-card style="margin-top:20px;">
-  <h2 style="margin-bottom:4px;">15-second Agent Setup (No Browser)</h2>
-  <p class="hint" style="margin:0 0 10px;">Paste one prompt into Claude Code, Cursor, Codex, Pi, OpenCode, or Hermes. The agent asks for your email, gets a key with 1M free tokens a day, and writes its own config. No card. Needs a macOS or Linux shell.</p>
+  <h2 style="margin-bottom:4px;">Set up your coding agent</h2>
+  <p class="hint" style="margin:0 0 10px;">Paste one prompt into Claude Code, Cursor, Codex, Pi, OpenCode, or Hermes. The agent shows a link and a code, you approve it in your browser, and it saves its key and writes its own config. No card. Needs a macOS or Linux shell.</p>
   <a class="btn ghost" href="${AGENT_SETUP_HREF}" data-agent-setup-link>Open SETUP.md</a>
 </div>`;
 }

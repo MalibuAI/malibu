@@ -33,7 +33,7 @@
 - [Hermes Agent integration guide](https://malibu.tech/docs/integrations/hermes): Official plugin catalog provider (`hermes --provider malibu`).
 - [OpenAI SDK guide](https://malibu.tech/docs/guides/openai-sdk): Python and TypeScript examples, streaming, and tool calls.
 - [Download for Mac](https://malibu.tech/host/): Malibu for Mac runs local AI privately on Apple Silicon and lets eligible Macs join the community pool.
-- [Agent setup without a browser](https://malibu.tech/SETUP.md): One prompt for Claude Code, Cursor, Codex, Pi, OpenCode, or Hermes. The agent asks for an email, calls `POST https://api.malibu.tech/v1/signup/instant`, gets a key with 1,000,000 free tokens per day (no card), and writes its own provider config.
+- [Agent setup](https://malibu.tech/SETUP.md): One prompt for Claude Code, Cursor, Codex, Pi, OpenCode, or Hermes. The agent calls `POST https://api.malibu.tech/v1/auth/device/start`, shows the user a link and a code to approve in the browser, then collects its own API key from `POST /v1/auth/device/poll` and writes its own provider config. No card.
 - [Agent-readable onboarding](https://get.malibu.tech/skill.md): Point a coding agent here to connect apps to `api.malibu.tech` or manage a provider node.
 
 ## Pricing & Payments
@@ -80,7 +80,7 @@
 - [Uncensored AI Models Hub](https://malibu.tech/uncensored/): Live uncensored catalog, pricing comparison, privacy route differences, and API setup.
 - [What Is Uncensored AI?](https://malibu.tech/uncensored/what-is-uncensored-ai/): Uncensored vs base vs aligned open-weight models and acceptable use policies.
 - [Abliterated vs. Uncensored Models](https://malibu.tech/uncensored/abliterated-vs-uncensored/): How orthogonal direction ablation changes refusal geometry vs fine-tuning, and verified model behavior.
-- [Free Uncensored AI API](https://malibu.tech/uncensored/free-uncensored-ai-api/): 1,000,000 free tokens per day with no credit card via instant signup and Apple Silicon warm pool routing.
+- [Free Uncensored AI API](https://malibu.tech/uncensored/free-uncensored-ai-api/): 1,000,000 free tokens per day with no credit card for eligible Google, GitHub, and wallet accounts, on the Apple Silicon warm pool.
 - [Private TEE Uncensored AI](https://malibu.tech/uncensored/private-tee-uncensored-ai/): Hardware Intel TDX and NVIDIA TEE verification vs non-TEE community routes vs local Mac execution.
 - [USDC & x402 Uncensored AI API](https://malibu.tech/uncensored/crypto-usdc-x402-ai-api/): Pay-per-request Base USDC via HTTP 402 and non-expiring universal credits without KYC or cards.
 - [DeepSeek V4.1 vs. GLM 5.3 Uncensored](https://malibu.tech/uncensored/deepseek-v41-uncensored-vs-glm-53-uncensored/): Free Apple Silicon pool eligibility, pay-as-you-go rates, and Intel TDX TEE routing comparison.
