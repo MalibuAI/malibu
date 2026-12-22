@@ -433,6 +433,24 @@ function formatHubRate(n) {
   return `$${Number(n).toFixed(3).replace(/(\.\d\d)0$/, '$1')}`;
 }
 
+function renderHubTierCards({ tiers, coveredModels }) {
+  return tiers.map((tier) => `<article class="uhub-plan-card${tier.featured ? ' uhub-plan-card--featured' : ''}">
+          <div class="uhub-plan-head">
+            <h3>${tier.name}</h3>${tier.featured ? `
+            <span class="uhub-popular-badge">Recommended</span>` : ''}
+          </div>
+          <div class="uhub-plan-price">${tier.price}<span>deposited in 30 days</span></div>
+          <p class="uhub-plan-discount">${tier.discount} off</p>
+          <p class="uhub-plan-sub">${tier.icp}</p>
+          <ul class="uhub-plan-list">
+            <li>${tier.discount} off live pay-as-you-go on the ${coveredModels} for 30 days</li>
+            <li>${tier.price} in credits for all Malibu models</li>
+            <li>Credits never expire</li>
+          </ul>
+          <a href="/console/balance/?plan=${tier.id}" class="${tier.featured ? 'seo-btn-primary' : 'seo-btn-ghost'} uhub-plan-cta">Deposit ${tier.price} for ${tier.name}</a>
+        </article>`).join('\n        ');
+}
+
 function requirePlanEntry(list, id) {
   const entry = list.find((item) => item.id === id);
   if (!entry) throw new Error(`build-seo: /uncensored/ hub needs "${id}" in src/plans-data.mjs`);
@@ -463,6 +481,11 @@ export function hubFlagshipPayg(catalog, id = 'deepseek-v4.1-flash-uncensored') 
   return requirePlanEntry(WHOLESALE_MODELS, id).payg;
 }
 
+// Paid tiers on the hub run largest first with Pro highlighted, so the bigger
+// deposits lead on desktop and stay on top when the cards stack on mobile.
+const HUB_TIER_ORDER = Object.freeze(['max', 'pro', 'builder', 'starter']);
+const HUB_FEATURED_TIER = 'pro';
+
 export function getHubPricing(catalog = null) {
   const flagshipPayg = hubFlagshipPayg(catalog);
   const [starter, builder, pro, max] = ['starter', 'builder', 'pro', 'max'].map((id) => requirePlanEntry(MEMBER_TIERS, id));
@@ -471,8 +494,17 @@ export function getHubPricing(catalog = null) {
     freeDailyTokens: FREE_DAILY_TOKENS.toLocaleString('en-US'),
     freeDailyShort: FREE_DAILY_TOKENS % 1_000_000 === 0 ? `${FREE_DAILY_TOKENS / 1_000_000}M` : FREE_DAILY_TOKENS.toLocaleString('en-US'),
     coveredModels,
-    starterBenefit: `${starter.discountLabel} off live pay-as-you-go on the ${coveredModels} for 30 days`,
-    builderBenefit: `${builder.discountLabel} off live pay-as-you-go on the ${coveredModels} for 30 days`,
+    tiers: HUB_TIER_ORDER.map((id) => {
+      const tier = requirePlanEntry(MEMBER_TIERS, id);
+      return {
+        id,
+        name: tier.name,
+        price: `$${tier.priceUsd}`,
+        icp: tier.icp,
+        discount: tier.discountLabel,
+        featured: id === HUB_FEATURED_TIER,
+      };
+    }),
     flagshipIn: formatHubRate(flagshipPayg.in),
     flagshipOut: formatHubRate(flagshipPayg.out),
     starterPrice: `$${starter.priceUsd}`,
@@ -733,10 +765,11 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
           </div>
         </div>
         <div class="uhub-proof-grid">
-          <div class="uhub-proof-tile">
+          <a class="uhub-proof-tile uhub-proof-tile--link uhub-proof-tile--free" href="/console/keys/">
+            <span class="uhub-popular-badge">Free</span>
             <span class="uhub-proof-val">${HUB_PRICING.freeDailyTokens}</span>
-            <span class="uhub-proof-label">Free tokens / UTC day (no card)</span>
-          </div>
+            <span class="uhub-proof-label">Free tokens every UTC day, no card &rarr;</span>
+          </a>
           <div class="uhub-proof-tile">
             <span class="uhub-proof-val">${HUB_PRICING.flagshipIn} / ${HUB_PRICING.flagshipOut}</span>
             <span class="uhub-proof-label">Per 1M tokens, pay-as-you-go</span>
@@ -770,54 +803,17 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
   <section class="uhub-section uhub-pricing" aria-label="Free quota and Member Tiers">
     <div class="uhub-container">
       <div class="uhub-section-head">
-        <h2>Free daily quota and non-expiring credits</h2>
-        <p>Start free with ${HUB_PRICING.freeDailyShort} tokens/day. Deposit by card, Base USDC, or Tron USDT for up to ${HUB_PRICING.maxDiscount} off ${HUB_PRICING.coveredModels} with Member Tiers, and keep 100% of every dollar forever.</p>
+        <h2>Deposit more, save up to ${HUB_PRICING.maxDiscount}</h2>
+        <p>Your deposits over 30 days set your Member Tier and your discount on ${HUB_PRICING.coveredModels}. Every dollar stays yours as credits that never expire. Pay by card, Base USDC, or Tron USDT.</p>
       </div>
       <div class="uhub-plans-grid">
-        <article class="uhub-plan-card">
-          <div class="uhub-plan-head">
-            <h3>Free</h3>
-          </div>
-          <div class="uhub-plan-price">$0<span> / day</span></div>
-          <p class="uhub-plan-sub">${HUB_PRICING.freeDailyTokens} free tokens every day, no card required.</p>
-          <ul class="uhub-plan-list">
-            <li>Instant browser chat and API key</li>
-            <li>Free uncensored models included</li>
-            <li>OpenAI and Anthropic compatible</li>
-          </ul>
-          <a href="/console/keys/" class="seo-btn-ghost uhub-plan-cta">Start free</a>
-        </article>
-
-        <article class="uhub-plan-card">
-          <div class="uhub-plan-head">
-            <h3>Starter</h3>
-          </div>
-          <div class="uhub-plan-price">${HUB_PRICING.starterPrice}<span> deposited in 30 days</span></div>
-          <p class="uhub-plan-sub">100% kept as universal credits.</p>
-          <ul class="uhub-plan-list">
-            <li>${HUB_PRICING.starterBenefit}</li>
-            <li>Credits never expire</li>
-            <li>Spend ${HUB_PRICING.starterPrice} across all Malibu models</li>
-          </ul>
-          <a href="/console/balance/?plan=starter" class="seo-btn-ghost uhub-plan-cta">Deposit for Starter</a>
-        </article>
-
-        <article class="uhub-plan-card uhub-plan-card--featured">
-          <div class="uhub-plan-head">
-            <h3>Builder</h3>
-            <span class="uhub-popular-badge">Most popular</span>
-          </div>
-          <div class="uhub-plan-price">${HUB_PRICING.builderPrice}<span> deposited in 30 days</span></div>
-          <p class="uhub-plan-sub">100% kept as universal credits.</p>
-          <ul class="uhub-plan-list">
-            <li>${HUB_PRICING.builderBenefit}</li>
-            <li>Credits never expire</li>
-            <li>Spend ${HUB_PRICING.builderPrice} across all Malibu models</li>
-          </ul>
-          <a href="/console/balance/?plan=builder" class="seo-btn-primary uhub-plan-cta">Deposit for Builder</a>
-        </article>
+        ${renderHubTierCards(HUB_PRICING)}
       </div>
-      <p class="uhub-plans-foot">Need higher volume? <a href="/plans/">Compare Pro (${HUB_PRICING.proPrice}) and Max (${HUB_PRICING.maxPrice}) tiers &rarr;</a> &middot; <a href="/uncensored/crypto-usdc-x402-ai-api/">Pay-per-request x402 &amp; Base USDC</a></p>
+      <div class="uhub-free-row">
+        <p><strong>Not ready to deposit?</strong> Get ${HUB_PRICING.freeDailyTokens} free tokens every day, no card required.</p>
+        <a href="/console/keys/" class="seo-btn-ghost">Start free</a>
+      </div>
+      <p class="uhub-plans-foot"><a href="/plans/">Compare all tiers &rarr;</a> &middot; <a href="/uncensored/crypto-usdc-x402-ai-api/">Pay-per-request x402 &amp; Base USDC</a></p>
     </div>
   </section>
 

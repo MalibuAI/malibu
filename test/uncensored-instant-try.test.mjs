@@ -531,13 +531,22 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
   assert.equal(pricing.builderPrice, `$${tier('builder').priceUsd}`);
   assert.equal(pricing.freeDailyTokens, FREE_DAILY_TOKENS.toLocaleString('en-US'));
   assert.ok(hubHtml.includes(`<strong>${pricing.flagshipIn} in / ${pricing.flagshipOut} out</strong>`));
-  assert.ok(hubHtml.includes(`<div class="uhub-plan-price">${pricing.starterPrice}<span>`));
-  assert.ok(hubHtml.includes(`<div class="uhub-plan-price">${pricing.builderPrice}<span>`));
+  // Every Member Tier has a card, largest deposit first, with only Pro highlighted.
+  assert.deepEqual(
+    [...hubHtml.matchAll(/<div class="uhub-plan-price">(\$\d+)<span>/g)].map((m) => m[1]),
+    [...MEMBER_TIERS].sort((a, b) => b.priceUsd - a.priceUsd).map((t) => `$${t.priceUsd}`),
+  );
+  for (const t of MEMBER_TIERS) {
+    assert.ok(hubHtml.includes(`<li>${t.discountLabel} off live pay-as-you-go on the ${MEMBER_COVERED_MODELS.length} covered models for 30 days</li>`));
+    assert.ok(hubHtml.includes(`href="/console/balance/?plan=${t.id}"`));
+  }
+  assert.equal((hubHtml.match(/uhub-plan-card--featured/g) || []).length, 1);
+  assert.match(hubHtml, /uhub-plan-card--featured">\s*<div class="uhub-plan-head">\s*<h3>Pro<\/h3>/);
+  assert.match(hubHtml, /class="uhub-free-row"[\s\S]*?href="\/console\/keys\/"/);
   // Tier cards carry no model prices; they say credits never expire.
-  assert.equal((hubHtml.match(/<li>Credits never expire<\/li>/g) || []).length, 2);
+  assert.equal((hubHtml.match(/<li>Credits never expire<\/li>/g) || []).length, MEMBER_TIERS.length);
   assert.doesNotMatch(hubHtml, /1214 Uncensored at \$/);
   assert.doesNotMatch(hubHtml, /Tier [12] rates|on Builder Plan/);
-  assert.ok(hubHtml.includes(`Compare Pro (${pricing.proPrice}) and Max (${pricing.maxPrice}) tiers`));
 
   // Hero starter chips must sit inside [data-instant-try]: initUncensoredTry binds them from that root.
   const heroSection = hubHtml.match(/<section id="instant-try"[\s\S]*?<\/section>/)?.[0] || '';
@@ -550,9 +559,6 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
   assert.ok(hubSource.includes(`${pricing.freeDailyTokens} free tokens per UTC day`));
   assert.ok(hubHtml.includes(`${pricing.freeDailyShort} free tokens/day`));
   assert.doesNotMatch(hubHtml, /Hardware TEE routes|5-hour caps/);
-  assert.ok(hubHtml.includes(`<li>${pricing.starterBenefit}</li>`));
-  assert.ok(hubHtml.includes(`<li>${pricing.builderBenefit}</li>`));
-  assert.equal(pricing.starterBenefit, `${tier('starter').discountLabel} off live pay-as-you-go on the ${MEMBER_COVERED_MODELS.length} covered models for 30 days`);
   assert.ok(hubSource.includes('5% to 12% off live pay-as-you-go rates on 11 covered models'));
 
   // Sub-guides preserve article layout
