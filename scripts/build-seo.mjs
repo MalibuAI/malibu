@@ -558,6 +558,8 @@ function renderHubQuickstartHtml(pricing) {
 </div>`;
 }
 
+const HUB_CHEVRON_SVG = '<svg class="uhub-faq-chevron" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6 L8 10 L12 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
 function renderHubFaqHtml(faqList) {
   if (!Array.isArray(faqList) || !faqList.length) return '';
   const items = faqList.map((item, idx) => {
@@ -570,7 +572,7 @@ function renderHubFaqHtml(faqList) {
           ${category}
           <span class="uhub-faq-q">${escapeHtml(item.q)}</span>
         </span>
-        <svg class="uhub-faq-chevron" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 6 L8 10 L12 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        ${HUB_CHEVRON_SVG}
       </summary>
       <p class="uhub-faq-a">${escapeHtml(item.a)}</p>
     </details>`;
@@ -586,21 +588,49 @@ function renderHubFaqHtml(faqList) {
 }
 
 /**
- * Renders content/uncensored/index.md prose as an on-page guide below the funnel.
+ * Renders content/uncensored/index.md prose below the funnel as one expandable card
+ * per "## " section. `summaries` maps a heading to the line shown while its card is closed.
  * The funnel already shows the live demo and table, so their directives become jump links.
  */
-export function renderHubGuideHtml(body) {
+export function renderHubGuideHtml(body, summaries = {}) {
   const bodyWithoutTitle = String(body || '').replace(/^\s*#\s+[^\n]+\r?\n+/, '');
   if (!bodyWithoutTitle.trim()) return '';
   const guideHtml = expandLiveDirectivesHtml(bodyWithoutTitle, {
     instantTry: '<p><a href="#instant-try">Jump to the instant demo &uarr;</a></p>',
     uncensoredTable: '<p><a href="#live-models">Jump to the live models table &uarr;</a></p>',
   });
+  // [text before the first heading, heading 1, content 1, heading 2, content 2, ...]
+  const [intro, ...parts] = guideHtml.split(/<h2[^>]*>([\s\S]*?)<\/h2>/);
+  const unused = new Set(Object.keys(summaries).map((heading) => escapeHtml(heading)));
+  const cards = [];
+  for (let i = 0; i < parts.length; i += 2) {
+    const heading = parts[i];
+    const summary = Object.entries(summaries).find(([key]) => escapeHtml(key) === heading)?.[1];
+    unused.delete(heading);
+    cards.push(`<details class="uhub-guide-card">
+          <summary class="uhub-guide-summary">
+            <span class="uhub-guide-summary-main">
+              <h3>${heading}</h3>
+              ${summary ? `<span class="uhub-guide-teaser">${escapeHtml(summary)}</span>` : ''}
+            </span>
+            ${HUB_CHEVRON_SVG}
+          </summary>
+          <div class="seo-article uhub-guide-body">${parts[i + 1]}</div>
+        </details>`);
+  }
+  if (unused.size) {
+    throw new Error(`build-seo: guideSummaries has no matching section for: ${[...unused].join(', ')}`);
+  }
   return `<section class="uhub-section uhub-guide" aria-label="Uncensored AI guide">
     <div class="uhub-container">
-      <article class="seo-article">
-        ${guideHtml}
-      </article>
+      <div class="uhub-section-head">
+        <h2>Uncensored API guide</h2>
+        <p>Open a topic for the details.</p>
+      </div>
+      ${intro.trim() ? `<div class="seo-article uhub-guide-intro">${intro}</div>` : ''}
+      ${cards.length ? `<div class="uhub-guide-grid">
+        ${cards.join('\n        ')}
+      </div>` : ''}
     </div>
   </section>`;
 }
@@ -814,7 +844,7 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
     </div>
   </section>
 
-  ${renderHubGuideHtml(body)}
+  ${renderHubGuideHtml(body, meta.guideSummaries)}
 
   <div class="uhub-container">
     ${faqHtml}

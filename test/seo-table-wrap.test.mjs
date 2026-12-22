@@ -34,3 +34,15 @@ test('live-block substitutions are not touched by the table wrapper', () => {
   assert.ok(html.includes('<a href="#live-models">'));
   assert.equal(count(html, /seo-table-wrap/g), 0);
 });
+
+test('the hub guide folds each section into a closed card with its summary line', () => {
+  const md = '# T\n\nIntro.\n\n## Cost & Credits\n\nCost text.\n\n## Policy\n\nPolicy text.\n';
+  const html = renderHubGuideHtml(md, { 'Cost & Credits': 'Free < paid.' });
+  assert.equal(count(html, /<details class="uhub-guide-card">/g), 2);
+  assert.doesNotMatch(html, /<details[^>]* open/);
+  assert.match(html, /<h3>Cost &amp; Credits<\/h3>\s*<span class="uhub-guide-teaser">Free &lt; paid\.<\/span>/);
+  assert.match(html, /Intro\.[\s\S]*Cost text\.[\s\S]*<h3>Policy<\/h3>[\s\S]*Policy text\./);
+  assert.equal(count(html, /uhub-guide-teaser/g), 1);
+  // A summary whose section was renamed fails the build instead of vanishing.
+  assert.throws(() => renderHubGuideHtml(md, { Polices: 'x' }), /no matching section/);
+});

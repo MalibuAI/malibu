@@ -1342,6 +1342,77 @@ html:has([data-uncensored-hub]) nav[data-nav-pill] {
   color: #DDF7FC;
 }
 
+.uhub-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+.uhub-guide-card {
+  min-width: 0;
+  border-radius: 16px;
+  background: rgba(10, 31, 38, 0.72);
+  border: 1px solid rgba(250, 251, 255, 0.12);
+}
+
+.uhub-guide-card:hover,
+.uhub-guide-card[open] {
+  border-color: rgba(75, 184, 208, 0.42);
+}
+
+.uhub-guide-summary {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 22px;
+  border-radius: 16px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.uhub-guide-summary::-webkit-details-marker {
+  display: none;
+}
+
+.uhub-guide-summary h3 {
+  margin: 0 0 6px;
+  font-size: 1.08rem;
+  line-height: 1.35;
+  color: var(--ice-white, #FAFBFF);
+}
+
+.uhub-guide-teaser {
+  display: block;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: rgba(250, 251, 255, 0.76);
+}
+
+.uhub-guide-summary .uhub-faq-chevron {
+  margin-top: 4px;
+}
+
+.uhub-guide-card[open] .uhub-faq-chevron {
+  transform: rotate(180deg);
+}
+
+.uhub-guide-body {
+  max-width: none;
+  padding: 0 22px 20px;
+  font-size: 0.94rem;
+  line-height: 1.62;
+}
+
+.uhub-guide-body > :last-child {
+  margin-bottom: 0;
+}
+
+.uhub-guide-intro {
+  max-width: none;
+}
+
 .uhub-faq-list {
   display: grid;
   gap: 10px;
@@ -1500,6 +1571,10 @@ html:has([data-uncensored-hub]) nav[data-nav-pill] {
 }
 
 @media (max-width: 720px) {
+  .uhub-guide-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .uhub-container {
     width: min(1080px, calc(100% - 28px));
   }

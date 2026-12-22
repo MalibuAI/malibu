@@ -501,7 +501,7 @@ test('/uncensored/ hub renders conversion funnel while sub-guides keep article l
 
   // Markdown body renders as an on-page guide; live directives become jump links, not duplicate widgets.
   assert.match(hubHtml, /class="uhub-section uhub-guide"/);
-  assert.match(hubHtml, /<h2[^>]*>Guide Heading<\/h2>/);
+  assert.match(hubHtml, /<details class="uhub-guide-card">[\s\S]*?<h3>Guide Heading<\/h3>/);
   assert.match(hubHtml, /Guide prose\./);
   assert.match(hubHtml, /href="#instant-try"/);
   assert.match(hubHtml, /href="#live-models"/);
