@@ -1925,7 +1925,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     if (!payoutsEnabled) {
       desc.textContent = 'Base USDC withdrawal payouts are temporarily paused while automated settlement is offline. Your earned balance remains intact.';
     } else if (!eligible && affPending === 0) {
-      desc.innerHTML = 'Deposited inference USDC is non-withdrawable. Run an <a href="/host/">Apple Silicon or NVIDIA node</a> or <button type="button" class="linkish" data-open-affiliates>earn Affiliate USDC</button> to withdraw here.';
+      desc.innerHTML = 'Deposited inference USDC is non-withdrawable. Run an <a href="/host/">Apple Silicon node</a> or <button type="button" class="linkish" data-open-affiliates>earn Affiliate USDC</button> to withdraw here.';
     } else {
       desc.textContent = `Minimum withdrawal: ${formatUsd(sum.min_withdrawal_usdc || 10)} · Zero gas fees.`;
     }
