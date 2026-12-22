@@ -399,6 +399,7 @@ const LIVE_CARD = {
 };
 
 test('withLivePayg prices models from the live rate card and never keeps an old price for a missing row', async () => {
+  const { markFallbackRateCard } = await import('../src/rate-card-source.mjs');
   const { withLivePayg, renderMemberRateRowsHtml: rows } = await import('../src/plans-page.mjs');
   const { MEMBER_COVERED_MODELS } = await import('../src/plans-data.mjs');
   const priced = new Map(withLivePayg(MEMBER_COVERED_MODELS, LIVE_CARD).map((m) => [m.apiId, m.payg]));
@@ -410,7 +411,13 @@ test('withLivePayg prices models from the live rate card and never keeps an old 
   assert.match(html, /\$0\.600 \/ \$2\.200/);
   assert.doesNotMatch(html, /\$4\.190/, 'a model missing from the live card must not show the fallback price');
 
-  for (const card of [null, {}, { rows: {} }, { ...LIVE_CARD, usd_per_million_credits: 0 }]) {
+  // The plain fallback card lists no routed models: those keep their price.
+  const partial = withLivePayg(MEMBER_COVERED_MODELS, markFallbackRateCard({ ...LIVE_CARD }));
+  assert.equal(partial.find((m) => m.apiId === 'z-ai/glm-5.3').payg.in, 0.6);
+  assert.equal(partial.find((m) => m.apiId === 'gpt-6-astra').payg, undefined);
+
+  const unrelated = { rows: { 'some/other-model': LIVE_CARD.rows['z-ai/glm-5.3'] } };
+  for (const card of [null, {}, { rows: {} }, unrelated, { ...LIVE_CARD, usd_per_million_credits: 0 }]) {
     assert.equal(withLivePayg(MEMBER_COVERED_MODELS, card), MEMBER_COVERED_MODELS);
   }
 });

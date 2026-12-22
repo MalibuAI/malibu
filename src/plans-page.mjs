@@ -16,7 +16,7 @@ import {
   normalizeMemberTiersCatalog,
 } from './plans-data.mjs';
 import { buildDemandRankMap, normalizeDemandKey } from './demand-rank.mjs';
-import { loadRateCard } from './rate-card-source.mjs';
+import { isFallbackRateCard, loadRateCard } from './rate-card-source.mjs';
 import { appendAttributionParams } from './referral-attribution.mjs';
 
 export {
@@ -55,24 +55,27 @@ export const MEMBER_RATE_CARD_SNAPSHOT = Object.freeze({
 });
 
 // withLivePayg(models, rateCard) sets payg { in, out, cached } on each model
-// from the pay-as-you-go rate card (credits per 1M tokens). A model without a
-// usable row gets payg: null and shows no price, never an old one. Without a
-// usable card the models are returned unchanged and keep the fallback prices.
+// and paygLive from the pay-as-you-go rate card (credits per 1M tokens). A
+// model without a usable row gets payg: null and shows no price in the table.
+// The plain fallback card has no routed rows, so there a missing model keeps
+// its price. A card that prices none of the models returns them unchanged.
 export function withLivePayg(models, rateCard) {
   const rows = rateCard?.rows;
   const scale = Number(rateCard?.usd_per_million_credits ?? 1);
   if (!rows || typeof rows !== 'object' || !Object.keys(rows).length || !(scale > 0)) return models;
   const usd = (credits) => (credits == null ? NaN : (Number(credits) * scale) / 1e6);
-  return models.map((m) => {
+  const partial = isFallbackRateCard(rateCard);
+  const priced = models.map((m) => {
     const row = Object.hasOwn(rows, m.apiId) ? rows[m.apiId] : null;
     const prompt = usd(row?.prompt_rate_per_mtok);
     const completion = usd(row?.completion_rate_per_mtok);
-    if (!(prompt > 0 && prompt < Infinity) || !(completion > 0 && completion < Infinity)) return { ...m, payg: null };
+    if (!(prompt > 0 && prompt < Infinity) || !(completion > 0 && completion < Infinity)) return partial ? m : { ...m, payg: null };
     // The coordinator never bills a cache hit above the prompt rate.
     const hit = usd(row.prompt_cache_hit_rate_per_mtok);
     const cached = hit >= 0 ? Math.min(hit, prompt) : prompt;
-    return { ...m, payg: { in: prompt, out: completion, cached } };
+    return { ...m, payg: { in: prompt, out: completion, cached }, paygLive: true };
   });
+  return priced.some((m) => m.paygLive) ? priced : models;
 }
 
 // null means "the live card has no price"; undefined means "not looked up".
@@ -237,7 +240,7 @@ function initMemberCalculator(liveTiers = null) {
       }
     },
     updateRates(models) {
-      liveRates = new Map(models.filter((m) => m.payg).map((m) => [m.apiId, m.payg]));
+      liveRates = new Map(models.filter((m) => m.paygLive).map((m) => [m.apiId, m.payg]));
       for (const m of models) {
         const opt = [...(modelSelect?.options || [])].find((o) => o.value === m.apiId);
         if (opt) opt.textContent = calcModelLabel(m);
@@ -491,11 +494,11 @@ async function hydrateLiveMemberTiers(calc) {
       loadRateCard(getJson, '/api/mp').catch(() => null),
     ]);
     const catalog = normalizeMemberTiersCatalog(data);
-    if (!catalog && !rateCard) return;
-    const base = catalog || { models: MEMBER_COVERED_MODELS, tiers: MEMBER_TIERS, windowDays: MEMBER_TIER_WINDOW_DAYS };
-    const priced = withLivePayg(base.models, rateCard);
-    const hasLiveRates = priced !== base.models;
-    const live = { ...base, models: hasLiveRates ? priced : withBuiltPayg(base.models) };
+    const models = withLivePayg(withBuiltPayg(catalog?.models || MEMBER_COVERED_MODELS), rateCard);
+    calc?.updateRates(models);
+    // Without the live catalog, keep the tiers and models the build wrote.
+    if (!catalog) return;
+    const live = { ...catalog, models };
 
     const countEl = document.getElementById('member-model-count');
     if (countEl) countEl.textContent = String(live.models.length);
@@ -516,7 +519,6 @@ async function hydrateLiveMemberTiers(calc) {
       hydrateTierCardLists(ssrOrdered, null);
     }
     calc?.updateTiers(live.tiers);
-    if (hasLiveRates) calc?.updateRates(live.models);
 
     fetch('/v1/stats/router.json', { headers: { Accept: 'application/json' } })
       .then((r) => (r.ok ? r.json() : null))
