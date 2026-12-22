@@ -1,17 +1,17 @@
 ---
 title: Payments & payouts
-description: Base USDC deposits and withdrawals, x402 pay-per-request, free daily quota, affiliate commissions, and provider credits.
+description: Base USDC deposits, x402 pay-per-request, free daily quota, affiliate commissions, and provider credits.
 icon: wallet
 ---
 
-> Base USDC deposits and withdrawals, x402 pay-per-request and top-ups, free daily quota, affiliate commissions, and provider credits. **Last reviewed:** 10 December 2026.
+> Base USDC deposits, x402 pay-per-request and top-ups, free daily quota, affiliate commissions, and provider credits. **Last reviewed:** 22 December 2026.
 
 ## Buyer payments
 
 Malibu supports three ways to pay for API inference:
 
 * **Free daily quota:** every API account gets **1,000,000 free tokens/day** on eligible standard models.
-* **Prepaid Base USDC:** deposit USDC on Base from the [console](https://malibu.tech/console) via 1-click browser wallet or your Base USDC deposit address (when your account shows a dedicated Base deposit address, any USDC amount at or above the displayed minimum from an exchange or personal wallet credits after on-chain confirmation; otherwise follow the exact deposit hint shown in Console). Both **Base USDC deposits and withdrawals** are live. Check your balance at `GET https://api.malibu.tech/v1/balance`.
+* **Prepaid balance:** add funds by card, Base USDC, or Tron USDT in the [console](https://malibu.tech/console). For Base USDC, use a 1-click browser wallet or your Base USDC deposit address (when your account shows a dedicated Base deposit address, any USDC amount at or above the displayed minimum from an exchange or personal wallet credits after on-chain confirmation; otherwise follow the exact deposit hint shown in Console). Unused balances do not expire but cannot be withdrawn; see the [Terms](https://malibu.tech/terms/#earlier-deposits) for deposits made under the earlier Terms. Check your balance at `GET https://api.malibu.tech/v1/balance`.
 * **x402 pay-per-request:** send requests to `https://x402.malibu.tech` and pay per request in Base USDC using the x402 HTTP payment protocol, with no account balance or API key required.
 
 ## Top up from code (x402, EIP-3009)
@@ -78,7 +78,7 @@ Production runs verified-model settlement in **enforce** mode. A billed row coun
 
 * **Payout wallet:** register or update your Base payout address in the Malibu app or console.
 * **Provider settlement windows:** USDC on Base settles in weekly windows starting Monday 00:00 UTC. The minimum payout is 500,000 credits ($0.50); smaller balances roll into the next window. See [Metering & billing](/network/metering-and-billing).
-* **Buyer withdrawals and affiliate payouts:** unused buyer USDC balances and affiliate commissions withdraw on Base.
+* **Affiliate commissions:** accrue in USD and can be converted to API credits. USDC withdrawals on Base are paused.
 
 ## Checking your balance
 

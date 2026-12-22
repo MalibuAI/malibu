@@ -20,9 +20,9 @@ export const STALE_LIVE_CLAIM_RULES = [
     message: 'Prepaid USDC inferPlan hint must not claim unconditional 1M free tokens/day',
   },
   {
-    id: 'no-withdrawals',
-    pattern: /a balance can't be withdrawn/i,
-    message: 'Stale billing claim "A balance can\'t be withdrawn" — Base USDC withdrawals are live',
+    id: 'buyer-withdrawals',
+    pattern: /deposits (?:and|&(?:amp;)?) withdrawals|withdraw unused|unused (?:prepaid |buyer )?balances can be withdrawn/i,
+    message: 'Do not claim buyers can withdraw balances: unused balances cannot be withdrawn (see /terms/)',
   },
   {
     id: 'wrong-host-stats-404',

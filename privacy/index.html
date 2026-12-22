@@ -155,8 +155,8 @@
         How Malibu collects, uses, and protects personal data across malibu.tech, the console, the provider app, and community channels.
       </p>
       <div class="legal-meta">
-        <div><strong>Last updated</strong> December 16, 2026</div>
-        <div><strong>Effective</strong> December 16, 2026</div>
+        <div><strong>Last updated</strong> December 22, 2026</div>
+        <div><strong>Effective</strong> December 22, 2026</div>
       </div>
       <div class="region-tabs" role="tablist" aria-label="Policy region">
         <button type="button" role="tab" id="tab-global" aria-selected="true" aria-controls="region-global" data-region-tab="global">Global</button>
@@ -182,7 +182,7 @@
 
       <h2><span class="n">02</span>Important notice regarding blockchain technology</h2>
       <div class="legal-callout"><strong>Transactions conducted on public blockchain networks are public, immutable, and irreversible.</strong></div>
-      <p>When you interact with the Services &mdash; for example by funding or withdrawing prepaid credits in Base USDC, paying per request via x402, receiving Affiliate payouts in Base USDC, verifying an inference receipt on-chain, or (once on-chain emission is live) receiving $MALIBU rewards as a provider &mdash; certain information may be recorded on a public blockchain, including:</p>
+      <p>When you interact with the Services &mdash; for example by funding prepaid credits in Base USDC or Tron USDT, paying per request via x402, receiving Affiliate payouts in Base USDC, verifying an inference receipt on-chain, or (once on-chain emission is live) receiving $MALIBU rewards as a provider &mdash; certain information may be recorded on a public blockchain, including:</p>
       <ul>
         <li>Wallet addresses and public blockchain identifiers</li>
         <li>Transaction hashes, receipts, and related metadata</li>
@@ -197,7 +197,7 @@
       <ul>
         <li>Email address or other contact information you choose to provide</li>
         <li>Content you submit through forms, email, support requests, or community platforms</li>
-        <li>Authentication information when you sign in to the console &mdash; either GitHub account information (such as username, email address, and avatar) via GitHub OAuth, or your public wallet address and cryptographic sign-in signature via 1-click Phantom (Solana) or EVM wallet sign-in</li>
+        <li>Authentication information when you sign in to the console &mdash; account information from GitHub (such as username, email address, and avatar) or Google (such as name and email address) when you sign in with them, or your public wallet address and cryptographic sign-in signature via 1-click Phantom (Solana) or EVM wallet sign-in</li>
         <li>Community usernames, profile information, or other content you voluntarily disclose in Malibu-administered forums</li>
       </ul>
 
@@ -212,12 +212,13 @@
       <h3>(c) Service usage information</h3>
       <p>For buyers, we may process:</p>
       <ul>
-        <li>API keys, daily-quota consumption, usage history, prepaid USD-denominated credit balances, Base USDC deposit and withdrawal history, x402 pay-per-request settlement records, and Affiliate referral and Base USDC payout records</li>
+        <li>API keys, daily-quota consumption, usage history, prepaid USD-denominated credit balances, card, Base USDC, and Tron USDT payment history (for cards, the payment status and a card identifier from our card payment processor that we use to prevent repeat trials and fraud, never the full card number), x402 pay-per-request settlement records, and Affiliate referral and Base USDC payout records</li>
         <li>Prompt routing metadata (such as the model requested, token counts, response latency, and provider assignment)</li>
         <li>Prompt inputs and model outputs, processed according to the route tier you select:
           <ul>
             <li><strong>Confidential TEE routes:</strong> Run inside hardware-attested <strong>Intel TDX and NVIDIA Confidential Compute TEEs</strong> with zero-data-retention routing. RFC 9458 EHBP body encryption and Confined ZDR Tier 1/2 (OS sandboxing, RAM zeroization, formal BFS proofs) are live on Intel TDX at <code>api.malibu.tech</code> and verifiable at <a href="/verify/">malibu.tech/verify</a>.</li>
             <li><strong>Standard / Community Apple Silicon pool routes:</strong> Clearly labeled per route in the model directory and console. Prompt content flows through Malibu&rsquo;s gateway and coordinator in default mode (or encrypted between client and provider under opt-in <code>operator_constrained_beta_v1</code> via <code>relay-blind-client</code> or <code>malibu-privacy-proxy</code>), and is processed in host memory (not a hardware TEE) by the serving community Apple Silicon node (see Sections 07 and 08).</li>
+            <li><strong>Routed models:</strong> Router models without <code>-tee</code> in their ID. Prompts and outputs are sent over TLS to outside inference hosts that generate the response. Malibu does not store them in its databases; those hosts apply their own retention practices.</li>
           </ul>
         </li>
         <li>Console session state, feature usage, and support interactions</li>
@@ -251,7 +252,7 @@
       <ul>
         <li>Government-issued identification numbers</li>
         <li>Social Security numbers</li>
-        <li>Payment card or bank account information</li>
+        <li>Full payment card numbers or bank account information</li>
         <li>Biometric identifiers</li>
         <li>Precise geolocation data</li>
         <li>Health or medical information</li>
@@ -262,7 +263,7 @@
       <p>We use personal data for the following purposes:</p>
       <ul>
         <li>To operate, maintain, and improve the Services</li>
-        <li>To route inference requests, meter usage, and settle payments across live billing rails &mdash; including free daily quotas, prepaid USD-denominated credit balances (funded and withdrawn via Base USDC), x402 pay-per-request payments, Affiliate Base USDC payouts, and verified provider settlements</li>
+        <li>To route inference requests, meter usage, and settle payments across live billing rails &mdash; including free daily quotas, prepaid USD-denominated credit balances (funded by card, Base USDC, or Tron USDT), x402 pay-per-request payments, Affiliate Base USDC payouts, and verified provider settlements</li>
         <li>To distribute $MALIBU rewards to providers once on-chain $MALIBU emission is live (currently planned; not yet in production)</li>
         <li>To respond to inquiries and communications</li>
         <li>If you join a waitlist, such as the Malibu Unlimited pilot at malibu.tech/pilot, to store your email address and signup time, send one confirmation email, and email you when the pilot opens; every email has a one-click unsubscribe link</li>
@@ -283,6 +284,7 @@
       <ul>
         <li>To <strong>Confidential TEE routes</strong> running inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing (backed by RFC 9458 EHBP and Confined ZDR Tier 1/2 proofs, live on Intel TDX at <code>api.malibu.tech</code> and verifiable at <a href="/verify/">malibu.tech/verify</a>).</li>
         <li>To <strong>Standard / Community Apple Silicon pool routes</strong> (clearly labeled per route). Community Apple Silicon nodes process prompt inputs and model outputs in host memory (not a hardware TEE) to generate and return results; node operators can technically observe prompts and outputs that route through their machine.</li>
+        <li>To <strong>outside inference hosts</strong> for routed models (router models without <code>-tee</code> in their ID). They receive the prompt over TLS, generate the response, and apply their own retention practices.</li>
         <li>To service providers that support hosting, payments, security, communications, or infrastructure.</li>
         <li>To measurement providers (Google Analytics 4, Google Ads, and Meta via Google Tag Manager <code>GTM-P5RGC2CV</code>) strictly for event-level conversion and campaign measurement, subject to your Consent Mode v2 preferences and without prompts, API keys, wallet addresses, or transaction hashes.</li>
         <li>To professional advisors, including legal and accounting firms.</li>
@@ -377,7 +379,7 @@
 
       <h2><span class="n">03</span>Important notice regarding blockchain technology</h2>
       <div class="legal-callout"><strong>Transactions conducted on public blockchain networks are public, immutable, and irreversible.</strong></div>
-      <p>When you interact with the Services &mdash; for example by funding or withdrawing prepaid credits in Base USDC, paying per request via x402, receiving Affiliate payouts in Base USDC, verifying an inference receipt on-chain, or (once on-chain emission is live) receiving $MALIBU rewards as a provider &mdash; certain information may be recorded on a public blockchain, including:</p>
+      <p>When you interact with the Services &mdash; for example by funding prepaid credits in Base USDC or Tron USDT, paying per request via x402, receiving Affiliate payouts in Base USDC, verifying an inference receipt on-chain, or (once on-chain emission is live) receiving $MALIBU rewards as a provider &mdash; certain information may be recorded on a public blockchain, including:</p>
       <ul>
         <li>Wallet addresses and public blockchain identifiers</li>
         <li>Transaction hashes, receipts, and related metadata</li>
@@ -390,12 +392,12 @@
       <p>Depending on how you interact with the Services, Malibu may process the following categories of personal data:</p>
       <ul>
         <li>Contact information voluntarily provided by you, such as an email address</li>
-        <li>Authentication information when you sign in to the console &mdash; GitHub account information (username, email address, avatar) via GitHub OAuth, or your public wallet address and cryptographic sign-in signature via 1-click Phantom (Solana) or EVM wallet sign-in</li>
+        <li>Authentication information when you sign in to the console &mdash; account information from GitHub (username, email address, avatar) or Google (name, email address) when you sign in with them, or your public wallet address and cryptographic sign-in signature via 1-click Phantom (Solana) or EVM wallet sign-in</li>
         <li>Communications and correspondence submitted to Malibu</li>
         <li>Public wallet addresses and other blockchain identifiers you connect to the Services</li>
-        <li>API keys, daily-quota consumption, usage history, prepaid USD-denominated credit balances, Base USDC deposit and withdrawal history, x402 pay-per-request settlement records, and Affiliate referral and Base USDC payout records</li>
+        <li>API keys, daily-quota consumption, usage history, prepaid USD-denominated credit balances, card, Base USDC, and Tron USDT payment history (for cards, the payment status and a card identifier from our card payment processor that we use to prevent repeat trials and fraud, never the full card number), x402 pay-per-request settlement records, and Affiliate referral and Base USDC payout records</li>
         <li>Prompt routing metadata (model requested, token counts, response latency, provider assignment)</li>
-        <li>Prompt inputs and model outputs, processed according to the route tier you select: <strong>Confidential TEE routes</strong> run inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing (backed by RFC 9458 EHBP and Confined ZDR Tier 1/2 proofs, live on Intel TDX at <code>api.malibu.tech</code> and verifiable at <a href="/verify/">malibu.tech/verify</a>); <strong>Standard / Community Apple Silicon pool routes</strong> (clearly labeled per route) process prompts in host memory (not a hardware TEE) on the serving community Mac, with opt-in <code>operator_constrained_beta_v1</code> hiding transit content from the gateway and coordinator (see Section 07)</li>
+        <li>Prompt inputs and model outputs, processed according to the route tier you select: <strong>Confidential TEE routes</strong> run inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing (backed by RFC 9458 EHBP and Confined ZDR Tier 1/2 proofs, live on Intel TDX at <code>api.malibu.tech</code> and verifiable at <a href="/verify/">malibu.tech/verify</a>); <strong>Standard / Community Apple Silicon pool routes</strong> (clearly labeled per route) process prompts in host memory (not a hardware TEE) on the serving community Mac, with opt-in <code>operator_constrained_beta_v1</code> hiding transit content from the gateway and coordinator (see Section 07); <strong>Routed models</strong> (router models without <code>-tee</code> in their ID) are sent over TLS to outside inference hosts that generate the response</li>
         <li>Node telemetry from the provider app, including hardware and OS characteristics, uptime, latency, and throughput</li>
         <li>Technical data, including IP address, browser type and version, operating system, device identifiers, access times, and usage logs</li>
       </ul>
@@ -411,7 +413,7 @@
         </thead>
         <tbody>
           <tr><td>Operation and maintenance of the Services, including delivery of inference requests between buyers and providers</td><td>Legitimate interests (Art. 6(1)(f))</td><td>Operating a functional inference marketplace</td></tr>
-          <tr><td>Metering usage and settling payments across live billing rails (free daily quota, prepaid USD-denominated credits via Base USDC deposits and withdrawals, x402 pay-per-request, Affiliate Base USDC payouts, and verified provider settlement)</td><td>Contract (Art. 6(1)(b)) where you are a buyer, affiliate, or provider; otherwise legitimate interests (Art. 6(1)(f))</td><td>Ensuring accurate billing, affiliate payouts, and provider settlements</td></tr>
+          <tr><td>Metering usage and settling payments across live billing rails (free daily quota, prepaid USD-denominated credits funded by card, Base USDC, or Tron USDT, x402 pay-per-request, Affiliate Base USDC payouts, and verified provider settlement)</td><td>Contract (Art. 6(1)(b)) where you are a buyer, affiliate, or provider; otherwise legitimate interests (Art. 6(1)(f))</td><td>Ensuring accurate billing, affiliate payouts, and provider settlements</td></tr>
           <tr><td>Distribution of $MALIBU rewards to providers, when on-chain emission becomes available (currently planned)</td><td>Legitimate interests (Art. 6(1)(f))</td><td>Aligning provider incentives with the health and growth of the network</td></tr>
           <tr><td>Responding to inquiries and communications</td><td>Consent (Art. 6(1)(a)) where you initiate contact; otherwise legitimate interests (Art. 6(1)(f))</td><td>Providing support and responding to users who contact us</td></tr>
           <tr><td>Waitlists you join, such as the Malibu Unlimited pilot: storing your email address and signup time, one confirmation email, and an email when the pilot opens, with a one-click unsubscribe link in every email</td><td>Consent (Art. 6(1)(a))</td><td>&mdash;</td></tr>
@@ -432,6 +434,7 @@
       <ul>
         <li><strong>Confidential TEE routes</strong> running inside hardware-attested Intel TDX and NVIDIA Confidential Compute TEEs with zero-data-retention routing (backed by RFC 9458 EHBP and Confined ZDR Tier 1/2 proofs, live on Intel TDX at <code>api.malibu.tech</code> and verifiable at <a href="/verify/">malibu.tech/verify</a>)</li>
         <li><strong>Standard / Community Apple Silicon pool routes</strong> (clearly labeled per route); prompt inputs and model outputs are processed in host memory (not a hardware TEE) on the serving Mac to generate and return results</li>
+        <li><strong>Outside inference hosts</strong> for routed models (router models without <code>-tee</code> in their ID); prompt inputs and model outputs are sent over TLS so the host can generate the response, and the host applies its own retention practices</li>
         <li>Infrastructure, hosting, payments, security, and communications service providers</li>
         <li>Measurement providers (Google Analytics 4, Google Ads, and Meta via Google Tag Manager <code>GTM-P5RGC2CV</code>) for event-level conversion and campaign measurement, subject to your Consent Mode v2 state in the EEA, the UK, and Switzerland and without prompts, API keys, wallet addresses, or transaction hashes</li>
         <li>Professional advisors, including legal and accounting firms</li>
