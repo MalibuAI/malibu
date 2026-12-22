@@ -906,7 +906,7 @@ export function renderLlmsFullTxt(models, generatedAt = new Date().toISOString()
     `- Covered models: ${MEMBER_COVERED_MODELS.map((m) => m.slug).join(', ')}. Claude models, TEE routes, and other models bill at standard pay-as-you-go.`,
     '',
     '## Privacy, TEE & Verification',
-    '- Hardware-attested private routes use RFC 9458 EHBP and Intel TDX attestation with Confined ZDR proofs.',
+    '- Hardware-attested private routes use EHBP (RFC 9458 HPKE body encryption) and Intel TDX attestation with Confined ZDR proofs.',
     `- Verify live enclave attestation at ${SITE}/verify/ or query \`GET ${API_BASE_URL}/ehbp/attestation\`.`,
     `- Architecture and formal proofs: ${SITE}/docs/network/confined-zdr and ${SITE}/docs/network/router-and-tee.`,
     '',
