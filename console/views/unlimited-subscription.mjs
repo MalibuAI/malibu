@@ -535,7 +535,7 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
   if (sub.pastDue) { badgeText = 'Payment failed'; badgeClass = ''; }
   else if (sub.unpaid) { badgeText = sub.status === 'paused' ? 'Paused' : 'Payment pending'; badgeClass = ''; }
   else if (sub.cancelAtPeriodEnd) { badgeText = 'Cancels at period end'; badgeClass = ''; }
-  else if (sub.trialActive) { badgeText = 'Trial'; }
+  else if (sub.trialActive) { badgeText = 'Trial · Active'; }
 
   const renewDate = formatUtc(sub.renewalIso);
   const rows = [];
@@ -609,7 +609,7 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
         ${seatsChanged && !seatLocked ? `<button type="button" class="btn sm" data-unl-seats-save>Change to ${pending} seat${pending === 1 ? '' : 's'}</button>` : ''}
         <p class="hint">${esc(seatHint)}</p>
       </div>
-      <p class="hint" data-unl-key-home>Your API key is in <a href="/console/keys/">Console \u2192 Keys</a>. Sign in with the same GitHub, Google, or wallet login on any browser to get it.</p>
+      <p class="hint" data-unl-key-home>${sub.unpaid ? '' : `Call model <code>${esc(unlimitedStandardModel().id)}</code>. `}Your API key is in <a href="/console/keys/">Console \u2192 Keys</a>. Sign in with the same GitHub, Google, or wallet login on any browser to get it.</p>
       <div class="unl-sub-actions">
         <button type="button" class="btn ghost sm" data-unl-portal ${state.busy ? 'disabled' : ''}>Billing portal ↗</button>
         ${sub.cancelAtPeriodEnd ? '' : `<button type="button" class="btn ghost sm unl-cancel-btn" data-unl-cancel ${state.busy ? 'disabled' : ''}>Cancel plan</button>`}
@@ -676,6 +676,27 @@ export function unlimitedCardMode({ features = {}, sub = {}, legacyActive = fals
   if (legacyActive) return 'legacy';
   if (params.payment === 'crypto' && !chosenKind) return 'legacy';
   return 'offer';
+}
+
+/**
+ * How an existing Unlimited plan changes the rest of Plans & Billing.
+ * sub: parseUnlimitedSubscription(); legacy: parseUnlimitedPlanSummary().
+ * pinTop shows the plan card first (also while a payment is due); the other
+ * fields are empty unless the plan is running, so everyone else sees the
+ * usual copy.
+ */
+export function unlimitedBillingContext({ sub = {}, legacy = {} } = {}) {
+  const pinTop = Boolean(sub.hasSubscription || legacy.active);
+  const running = pinTop && !sub.unpaid && Boolean(sub.active || legacy.active);
+  // Past the allowance, covered requests do bill from the balance.
+  const billsBalance = Boolean(sub.metered || legacy.fairUseExceeded || (legacy.fairUseDailyExceeded && !legacy.slowLane && !sub.slowLane));
+  return {
+    pinTop,
+    running,
+    balanceHint: running && !billsBalance ? 'Your Unlimited plan does not use this balance. It pays for other models.' : '',
+    noTierBadge: running ? 'No tier (optional)' : '',
+    noTierNote: running ? 'Your Unlimited plan is active. Member Tiers are an optional extra for other models. ' : '',
+  };
 }
 
 /**
