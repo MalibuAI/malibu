@@ -5,7 +5,8 @@
 import { MEMBER_COVERED_MODELS, WHOLESALE_MODELS, discountedRate } from './plans-data.mjs';
 
 // DeepSeek charges half price outside its peak hours, which is most of the week,
-// so savings are measured against the off-peak, uncached price.
+// so savings are measured against the off-peak, uncached price. The homepage
+// headline is the one exception: it uses the peak price, and its footnote says so.
 // Checked 2026-12-22: https://api-docs.deepseek.com/quick_start/pricing
 export const OFFICIAL_MODEL_BENCHMARKS = Object.freeze({
   'deepseek-v4.1-flash': {

@@ -66,7 +66,7 @@
   "No live models match that filter right now. [0].": "当前没有符合该筛选条件的在线模型。[0]。",
   "View the full catalog": "查看完整目录",
   "View all models and pricing →": "查看全部模型与价格 →",
-  "Deposit over {0} days with [0] for automatic member discounts on covered models ({1}% kept as non-expiring credits); table savings vary by model. DeepSeek savings compare against its off-peak, uncached API price.": "{0} 天内充值即可通过 [0] 自动享受适用模型的会员优惠（{1}% 保留为永不过期的额度）；表中节省幅度因模型而异。DeepSeek 的节省幅度以其非高峰时段、未命中缓存的 API 价格为基准。",
+  "Deposit over {0} days with [0] for automatic member discounts on covered models ({1}% kept as non-expiring credits); table savings vary by model. The headline compares against DeepSeek's peak price; other DeepSeek savings compare against its off-peak price, both uncached.": "{0} 天内充值即可通过 [0] 自动享受适用模型的会员优惠（{1}% 保留为永不过期的额度）；表中节省幅度因模型而异。标题中的节省幅度以 DeepSeek 高峰时段价格为基准，其他 DeepSeek 节省幅度以其非高峰时段价格为基准，均按未命中缓存的价格计算。",
   "Member Tiers": "会员等级",
   "Build and code for less.": "开发与编程，花费更少。",
   "API integration": "API 接入",
