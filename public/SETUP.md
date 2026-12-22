@@ -136,13 +136,49 @@ and never write the key itself into any file other than
 5. Configure yourself. Always use https://api.malibu.tech/v1 as the base URL.
    Reference the key through $MALIBU_API_KEY or the file, never the raw key.
    Merge into existing config files and keep my other providers.
-   Write the alias lines below with your file-editing tool, exactly as shown
-   with MODEL replaced, not with echo, and skip any alias the startup file
-   already defines.
-   - Claude Code: do not change my global environment. Add this alias to the
-     same startup file, then tell me to open a new terminal and run
-     claude-malibu. It keeps any Anthropic key I already have away from Malibu:
-     alias claude-malibu='env -u ANTHROPIC_API_KEY ANTHROPIC_BASE_URL=https://api.malibu.tech ANTHROPIC_AUTH_TOKEN="$MALIBU_API_KEY" ANTHROPIC_MODEL=MODEL ANTHROPIC_DEFAULT_OPUS_MODEL=MODEL ANTHROPIC_DEFAULT_SONNET_MODEL=MODEL ANTHROPIC_DEFAULT_HAIKU_MODEL=MODEL ANTHROPIC_SMALL_FAST_MODEL=MODEL claude'
+   Write the lines and files below with your file-editing tool, exactly as shown
+   with MODEL replaced, not with echo, and skip any codex-malibu alias the
+   startup file already defines.
+   - Claude Code: create a separate claude-malibu command and leave my normal
+     claude command alone. Never export ANTHROPIC_ variables in a startup file
+     and never edit ~/.claude/settings.json.
+     Write this file as ~/.local/bin/claude-malibu, without the indentation.
+     Replace MODEL with the model id and CONTEXT with that model's
+     context_length from step 4 (digits only). Then run
+     chmod 755 ~/.local/bin/claude-malibu
+
+     #!/bin/sh
+     # Claude Code on Malibu. The normal claude command is not changed.
+     key=$(cat "$HOME/.config/malibu/api_key" 2>/dev/null)
+     if [ -z "$key" ]; then
+       echo "claude-malibu: no API key in ~/.config/malibu/api_key" >&2
+       exit 1
+     fi
+     model=MODEL
+     unset ANTHROPIC_API_KEY CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX
+     export ANTHROPIC_BASE_URL=https://api.malibu.tech
+     export ANTHROPIC_AUTH_TOKEN="$key"
+     export ANTHROPIC_MODEL="$model"
+     export ANTHROPIC_DEFAULT_OPUS_MODEL="$model"
+     export ANTHROPIC_DEFAULT_SONNET_MODEL="$model"
+     export ANTHROPIC_DEFAULT_HAIKU_MODEL="$model"
+     export ANTHROPIC_SMALL_FAST_MODEL="$model"
+     export CLAUDE_CODE_SUBAGENT_MODEL="$model"
+     # The model's context_length from https://api.malibu.tech/v1/models
+     export CLAUDE_CODE_MAX_CONTEXT_TOKENS=CONTEXT
+     exec claude "$@"
+
+     If the file already exists and contains api.malibu.tech, change only its
+     model and context lines. If it exists without that, leave it and tell me.
+     Then check three things:
+     - If my startup file defines a claude-malibu alias, ask me before you
+       remove it. The alias would hide the new command.
+     - If ~/.local/bin is not on my PATH, add this line to my startup file:
+       export PATH="$HOME/.local/bin:$PATH"
+     - Run grep -cE 'ANTHROPIC_|CLAUDE_CODE_' ~/.claude/settings.json and do not
+       print the file. If the count is above 0, tell me that settings in that
+       file can override claude-malibu.
+     Tell me to open a new terminal and run claude-malibu.
    - Codex: add this alias to the same startup file, then tell me to open a
      new terminal and run codex-malibu:
      alias codex-malibu='OPENAI_BASE_URL=https://api.malibu.tech/v1 OPENAI_API_KEY="$MALIBU_API_KEY" codex -m MODEL'

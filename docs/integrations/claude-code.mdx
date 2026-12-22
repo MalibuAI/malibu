@@ -4,21 +4,58 @@ description: Point Claude Code at api.malibu.tech (/v1/messages) for free 1M/day
 icon: terminal
 ---
 
-Malibu exposes a native Anthropic Messages facade at `https://api.malibu.tech` (without `/v1` in `ANTHROPIC_BASE_URL`). Paste `https://malibu.tech/SETUP.md` into Claude Code for automatic setup, or export your shell vars below.
+Malibu exposes a native Anthropic Messages facade at `https://api.malibu.tech` (without `/v1` in `ANTHROPIC_BASE_URL`).
+
+The setup below adds a separate `claude-malibu` command. Your normal `claude` command and its settings stay as they are.
+
+## Automatic setup
+
+Paste `https://malibu.tech/SETUP.md` into Claude Code. It signs you in, saves your key, and creates the `claude-malibu` command.
+
+## Manual setup
+
+1. Save an API key from the [Console](https://malibu.tech/console/keys/). Run this, paste the key, press Enter, then press Ctrl+D:
 
 ```bash theme={null}
-export ANTHROPIC_BASE_URL="https://api.malibu.tech"
-export ANTHROPIC_AUTH_TOKEN="$MALIBU_API_KEY"
-export ANTHROPIC_MODEL="glm-5.3-flash-uncensored"
-export ANTHROPIC_SMALL_FAST_MODEL="glm-5.3-flash-uncensored"
-claude
+mkdir -p ~/.config/malibu && (umask 077; cat > ~/.config/malibu/api_key)
 ```
 
-Or add an isolated `~/.zshrc` alias:
+2. Create the launcher:
 
 ```bash theme={null}
-alias claude-malibu='env -u ANTHROPIC_API_KEY ANTHROPIC_BASE_URL=https://api.malibu.tech ANTHROPIC_AUTH_TOKEN="$MALIBU_API_KEY" ANTHROPIC_MODEL=deepseek-v4.1-flash-uncensored ANTHROPIC_SMALL_FAST_MODEL=glm-5.3-flash-uncensored claude'
+mkdir -p ~/.local/bin
+cat > ~/.local/bin/claude-malibu <<'EOF'
+#!/bin/sh
+# Claude Code on Malibu. The normal claude command is not changed.
+key=$(cat "$HOME/.config/malibu/api_key" 2>/dev/null)
+if [ -z "$key" ]; then
+  echo "claude-malibu: no API key in ~/.config/malibu/api_key" >&2
+  exit 1
+fi
+model=glm-5.3-flash-uncensored
+unset ANTHROPIC_API_KEY CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX
+export ANTHROPIC_BASE_URL=https://api.malibu.tech
+export ANTHROPIC_AUTH_TOKEN="$key"
+export ANTHROPIC_MODEL="$model"
+export ANTHROPIC_DEFAULT_OPUS_MODEL="$model"
+export ANTHROPIC_DEFAULT_SONNET_MODEL="$model"
+export ANTHROPIC_DEFAULT_HAIKU_MODEL="$model"
+export ANTHROPIC_SMALL_FAST_MODEL="$model"
+export CLAUDE_CODE_SUBAGENT_MODEL="$model"
+# The model's context_length from https://api.malibu.tech/v1/models
+export CLAUDE_CODE_MAX_CONTEXT_TOKENS=200000
+exec claude "$@"
+EOF
+chmod 755 ~/.local/bin/claude-malibu
 ```
+
+3. Run `claude-malibu`. Any arguments go to `claude`, such as `claude-malibu -p "Say hi"`. If the command is not found, add `export PATH="$HOME/.local/bin:$PATH"` to your shell startup file and open a new terminal.
+
+To use another model, change `model` and set `CLAUDE_CODE_MAX_CONTEXT_TOKENS` to that model's `context_length` from [`GET /v1/models`](https://api.malibu.tech/v1/models). Claude Code assumes 1M tokens for a model it does not know, so a smaller model needs this value for long sessions to compact in time.
+
+<Note>
+Values under `env` in `~/.claude/settings.json` override the launcher. If `claude-malibu` does not reach Malibu, remove any `ANTHROPIC_` entries there.
+</Note>
 
 ## Smoke test & models
 
@@ -30,4 +67,4 @@ curl -sS https://api.malibu.tech/v1/messages -H "x-api-key: $MALIBU_API_KEY" -H 
 - `glm-5.3-flash-uncensored`: 1M free tokens/day (eligible accounts).
 - `deepseek-v4.1-flash`: High-cache coding runs ([Member Tiers](https://malibu.tech/plans/)).
 - `deepseek-v4.1-flash-uncensored` (plus any frontier coding model listed on [Models](https://malibu.tech/models/)): Paid uncensored and frontier coding routes.
-- `deepseek-v4.1-flash-1214-uncensored-tee`: Hardware Intel TDX TEE ([Verify Center](https://malibu.tech/verify/), [Trust Center](https://malibu.tech/trust/)). Keep `/v1` off `ANTHROPIC_BASE_URL` and unset `ANTHROPIC_API_KEY` when using `ANTHROPIC_AUTH_TOKEN`.
+- `deepseek-v4.1-flash-1214-uncensored-tee`: Hardware Intel TDX TEE ([Verify Center](https://malibu.tech/verify/), [Trust Center](https://malibu.tech/trust/)).

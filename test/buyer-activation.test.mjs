@@ -241,6 +241,9 @@ test('first-call quickstart and key smoke test use a free Apple Silicon pool mod
   }
   assert.ok(Boolean(CANONICAL_SNIPPET_MODELS.claudeCode));
   assert.ok(renderAgentSnippet('claude-code', { tier: 'paid' }).includes(`ANTHROPIC_MODEL="${CANONICAL_SNIPPET_MODELS.claudeCode}"`));
+  // The free model has a 200K window; Claude Code assumes 1M for models it does not know.
+  assert.ok(renderAgentSnippet('claude-code').includes('CLAUDE_CODE_MAX_CONTEXT_TOKENS=200000'));
+  assert.ok(!renderAgentSnippet('claude-code', { tier: 'paid' }).includes('CLAUDE_CODE_MAX_CONTEXT_TOKENS'));
   assert.ok(renderAgentSnippet('claude-code', { tier: 'paid' }).includes(`ANTHROPIC_SMALL_FAST_MODEL="${FREE_QUICKSTART_MODEL}"`));
   assert.ok(renderAgentSnippet('codex-cli', { tier: 'paid' }).includes('codex -m "gpt-6.2-astra"'));
   assert.ok(renderAgentSnippet('curl-free', { tier: 'paid' }).includes('deepseek-v4.1-flash-uncensored'));

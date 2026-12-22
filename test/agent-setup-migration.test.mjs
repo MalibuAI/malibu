@@ -130,13 +130,68 @@ test('SETUP.md keeps the key out of the transcript and the shell', async () => {
   for (const line of setup.split('\n').filter((l) => /Authorization: Bearer/.test(l))) {
     assert.match(line, /\$\(cat ~\/\.config\/malibu\/api_key\)/, line);
   }
-  // Claude Code and Codex get scoped aliases, not global provider overrides.
-  assert.match(setup, /alias claude-malibu='env -u ANTHROPIC_API_KEY /);
+  // Claude Code gets its own command and Codex a scoped alias, not global provider overrides.
+  assert.doesNotMatch(setup, /alias claude-malibu=/);
+  assert.match(setup, /never edit ~\/\.claude\/settings\.json/);
   assert.match(setup, /key not saved; the reply is kept/);
   assert.match(setup, /never read any file in ~\/\.config\/malibu\//);
   assert.match(setup, /alias codex-malibu=/);
-  assert.doesNotMatch(setup, /^\s*export (ANTHROPIC|OPENAI)_/m);
+  // The only exports are inside the launcher, which sets them for one command.
+  const outside = setup.replace(/^( *)#!\/bin\/sh\n[\s\S]*?^\1exec claude "\$@"\n/m, '');
+  assert.notEqual(outside, setup);
+  assert.doesNotMatch(outside, /^\s*export (ANTHROPIC|OPENAI|CLAUDE_CODE)_/m);
   assert.match(setup, /revoke it/);
+});
+
+// The setup prompt and the docs carry the same launcher. MODEL and CONTEXT are
+// placeholders in the prompt and filled in on the docs page.
+function claudeLauncher(md) {
+  const text = md.match(/^( *)#!\/bin\/sh\n[\s\S]*?^\1exec claude "\$@"\n/m);
+  assert.ok(text, 'launcher found');
+  return text[0].replace(new RegExp(`^${text[1]}`, 'gm'), '');
+}
+const fillLauncher = (s) => s.replace('model=MODEL', 'model=glm-5.3-flash-uncensored').replace('=CONTEXT', '=200000');
+
+test('claude-malibu launcher keeps the key out of the file and the normal claude setup alone', async (t) => {
+  const script = fillLauncher(claudeLauncher(await read('public/SETUP.md')));
+  assert.equal(claudeLauncher(await read('docs/integrations/claude-code.mdx')), script, 'docs and SETUP.md match');
+  assert.doesNotMatch(script, /mp_|MODEL$|CONTEXT$/m);
+  assert.match(await read('public/llms.txt'), /`claude-malibu`/);
+
+  const home = mkdtempSync(join(tmpdir(), 'malibu-launcher-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const bin = join(home, 'bin');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'claude-malibu'), script, { mode: 0o755 });
+  writeFileSync(join(bin, 'claude'), '#!/bin/sh\nenv | grep -E "^(ANTHROPIC|CLAUDE_CODE)_" | sort\nfor a in "$@"; do echo "arg=$a"; done\nexit 7\n', { mode: 0o755 });
+  const run = (...args) => spawnSync(join(bin, 'claude-malibu'), args, {
+    encoding: 'utf8',
+    env: { HOME: home, PATH: `${bin}:/usr/bin:/bin`, ANTHROPIC_API_KEY: 'sk-own', CLAUDE_CODE_USE_BEDROCK: '1', ANTHROPIC_MODEL: 'own' },
+  });
+
+  const noKey = run();
+  assert.equal(noKey.status, 1);
+  assert.match(noKey.stderr, /no API key in ~\/\.config\/malibu\/api_key/);
+  assert.equal(noKey.stdout, '', 'claude is not started without a key');
+
+  mkdirSync(join(home, '.config', 'malibu'), { recursive: true });
+  writeFileSync(join(home, '.config', 'malibu', 'api_key'), 'mp_testkey\n');
+  const ok = run('-p', 'two words');
+  const m = 'glm-5.3-flash-uncensored';
+  assert.deepEqual(ok.stdout.trim().split('\n'), [
+    'ANTHROPIC_AUTH_TOKEN=mp_testkey',
+    'ANTHROPIC_BASE_URL=https://api.malibu.tech',
+    `ANTHROPIC_DEFAULT_HAIKU_MODEL=${m}`,
+    `ANTHROPIC_DEFAULT_OPUS_MODEL=${m}`,
+    `ANTHROPIC_DEFAULT_SONNET_MODEL=${m}`,
+    `ANTHROPIC_MODEL=${m}`,
+    `ANTHROPIC_SMALL_FAST_MODEL=${m}`,
+    'CLAUDE_CODE_MAX_CONTEXT_TOKENS=200000',
+    `CLAUDE_CODE_SUBAGENT_MODEL=${m}`,
+    'arg=-p',
+    'arg=two words',
+  ]);
+  assert.equal(ok.status, 7, 'the exit code of claude is kept');
 });
 
 // Runs the prompt's own shell against a stub curl, in every shell an agent is
