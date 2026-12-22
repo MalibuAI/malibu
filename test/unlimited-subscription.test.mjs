@@ -653,3 +653,31 @@ test('go=checkout covers the Console with an opening-checkout screen until Strip
   assert.match(balance, /if \(unlState\.scrolled \|\| \(autoCheckoutOverlay && autoCheckoutOverlay\.isConnected\)\) return;/);
   assert.match(balance, /closed = true;\n\s*removeAutoCheckoutOverlay\(\);/);
 });
+
+test('Console Unlimited cards render exact 24h allowance, slow-lane pace, seat cap, and 429 retry headers without NaN', async () => {
+  const { renderUnlimitedOfferHtml, renderUnlimitedSignedOutPanelHtml, renderUnlimitedSignedOutCardHtml } = await import(
+    '../console/views/unlimited-subscription.mjs'
+  );
+  const { UNLIMITED_FUNNEL_CONFIG } = await import('../src/unlimited-config.mjs');
+  const offerHtml = renderUnlimitedOfferHtml({ kind: 'monthly', seats: 1, features: UNLIMITED_FUNNEL_CONFIG.features });
+  const gateHtml = renderUnlimitedSignedOutPanelHtml({ kind: 'monthly', seats: 1, features: UNLIMITED_FUNNEL_CONFIG.features });
+  const signedOutHtml = renderUnlimitedSignedOutCardHtml(UNLIMITED_FUNNEL_CONFIG.features);
+  for (const [label, html] of [
+    ['offer', offerHtml],
+    ['signInGate', gateHtml],
+    ['signedOut', signedOutHtml],
+  ]) {
+    assert.equal(/\bNaN\b|\bundefined\b/.test(html), false, `${label} must not contain NaN or undefined`);
+    assert.equal(/[—–]/.test(html), false, `${label} must not contain em/en dashes`);
+    for (const snippet of [
+      '2 seats',
+      '$58/mo',
+      '8M weighted full-speed units',
+      '1x output and reasoning, 0.25x uncached input, 0.005x cached input',
+      '400k to 200k units/hr per seat',
+      'Retry-After + X-Should-Retry: true',
+    ]) {
+      assert.ok(html.includes(snippet), `${label} must include ${snippet}`);
+    }
+  }
+});

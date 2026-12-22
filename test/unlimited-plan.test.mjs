@@ -368,8 +368,11 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
     assert.equal(/deposit plan/i.test(text), false, `${label} must not use forbidden term Deposit Plan`);
   }
   assert.equal(/deposit plan/i.test(plansDataJs), false, 'src/plans-data.mjs must not use forbidden term Deposit Plan');
-  assert.equal(/8M|200M to 400M|output-equivalent/.test(UNLIMITED_PLAN.summary), false);
-  assert.ok(UNLIMITED_PLAN.summary.includes('No monthly token cap'));
+  assert.ok(UNLIMITED_PLAN.summary.includes('8M weighted full-speed units'));
+  assert.ok(UNLIMITED_PLAN.summary.includes('400k to 200k units/hr'));
+  assert.ok(UNLIMITED_PLAN.summary.includes('X-Should-Retry: true'));
+  assert.equal(/200M to 400M|output-equivalent/.test(UNLIMITED_PLAN.summary), false);
+  assert.ok(UNLIMITED_PLAN.summary.includes('no monthly token cap'));
   assert.ok(UNLIMITED_PLAN.summary.includes('slower lane'));
   assert.equal(UNLIMITED_PLAN.summary.includes('4.5B to 6.8B+'), false);
   assert.equal(UNLIMITED_PLAN.summary.includes('0.125x'), false);
@@ -384,7 +387,18 @@ test('plans/index.html, docs, and console expose Unlimited Plan accurately witho
   const rateCardIdx = html.indexOf('id="rate-card"');
   assert.ok(unlimitedIdx !== -1 && rateCardIdx > unlimitedIdx, 'plans/index.html must contain #unlimited followed by #rate-card');
   const unlimitedSection = html.slice(unlimitedIdx, rateCardIdx);
-  assert.equal(unlimitedSection.includes('—'), false, 'Unlimited section must not contain em dashes');
+  assert.equal(/[—–]/.test(unlimitedSection), false, 'Unlimited section must not contain em/en dashes');
+  for (const snippet of [
+    '8M weighted full-speed units',
+    '1x output and reasoning, 0.25x uncached input, 0.005x cached input',
+    '2 seats ($58/mo)',
+    '400k to 200k units/hr per seat',
+    'Retry-After',
+    'X-Should-Retry: true',
+    'DeepSeek V4.1 Flash 1214',
+  ]) {
+    assert.ok(unlimitedSection.includes(snippet), `plans/index.html #unlimited must include ${snippet}`);
+  }
   assert.ok(balanceJs.includes('u.totalTokens'));
   assert.ok(balanceJs.includes('u.cacheHitPct'));
 

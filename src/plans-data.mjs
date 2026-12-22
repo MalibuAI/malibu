@@ -44,6 +44,17 @@ export function unlimitedExcludedVariants(model1214Live = UNLIMITED_MODEL_1214_L
 }
 
 const UNLIMITED_MODEL = unlimitedPlanModel();
+const UNLIMITED_MAX_SEATS = 2;
+const UNLIMITED_FAIR_USE_UNITS_PER_DAY = 8_000_000;
+const UNLIMITED_SLOW_LANE_START_UNITS_PER_HOUR = 400_000;
+const UNLIMITED_SLOW_LANE_FLOOR_UNITS_PER_HOUR = 200_000;
+const UNLIMITED_FAIR_USE_WEIGHTS = Object.freeze({ cached: 0.005, uncached: 0.25, output: 1 });
+
+function formatCompactUnits(n) {
+  if (n >= 1_000_000 && n % 1_000_000 === 0) return `${n / 1_000_000}M`;
+  if (n >= 1_000 && n % 1_000 === 0) return `${n / 1_000}k`;
+  return String(n);
+}
 
 export const UNLIMITED_PLAN = Object.freeze({
   id: 'unlimited',
@@ -54,6 +65,7 @@ export const UNLIMITED_PLAN = Object.freeze({
   priceCredits: UNLIMITED_SEAT_PRICE_USD * 1_000_000,
   durationDays: 30,
   maxConcurrentSlots: 2,
+  maxSeats: UNLIMITED_MAX_SEATS,
   model: UNLIMITED_MODEL.id,
   modelName: UNLIMITED_MODEL.name,
   // Balance purchases only; the card subscription renews automatically.
@@ -62,13 +74,13 @@ export const UNLIMITED_PLAN = Object.freeze({
   // 24 hours, requests run in a slower lane (slowLaneStartUnitsPerHour, easing to
   // slowLaneFloorUnitsPerHour) until the rolling total drops back under it.
   fairUseUnitsPerPeriod: 0,
-  fairUseUnitsPerDay: 8_000_000,
-  slowLaneStartUnitsPerHour: 400_000,
-  slowLaneFloorUnitsPerHour: 200_000,
-  fairUseWeights: Object.freeze({ cached: 0.005, uncached: 0.25, output: 1 }),
+  fairUseUnitsPerDay: UNLIMITED_FAIR_USE_UNITS_PER_DAY,
+  slowLaneStartUnitsPerHour: UNLIMITED_SLOW_LANE_START_UNITS_PER_HOUR,
+  slowLaneFloorUnitsPerHour: UNLIMITED_SLOW_LANE_FLOOR_UNITS_PER_HOUR,
+  fairUseWeights: UNLIMITED_FAIR_USE_WEIGHTS,
   newSignups: true,
   excludedVariants: unlimitedExcludedVariants(),
-  summary: `Flat-rate $${UNLIMITED_SEAT_PRICE_USD}/month per seat subscription fee for ${UNLIMITED_MODEL.name} coding-agent calls across 2 concurrent slots per seat. No monthly token cap; very heavy days run in a slower lane instead of stopping. Never billed extra for the covered model. Consumed on activation (does not stay as credits); card subscriptions renew automatically, balance purchases renew by hand; stackable with Starter to Max Member Tiers.`,
+  summary: `Flat-rate $${UNLIMITED_SEAT_PRICE_USD}/month per seat subscription fee (stackable up to ${UNLIMITED_MAX_SEATS} seats, $${UNLIMITED_SEAT_PRICE_USD * UNLIMITED_MAX_SEATS}/mo, on one account) for ${UNLIMITED_MODEL.name} coding-agent calls across 2 concurrent slots per seat. Includes ${formatCompactUnits(UNLIMITED_FAIR_USE_UNITS_PER_DAY)} weighted full-speed units per rolling 24 hours per seat (${UNLIMITED_FAIR_USE_WEIGHTS.output}x output and reasoning, ${UNLIMITED_FAIR_USE_WEIGHTS.uncached}x uncached input, ${UNLIMITED_FAIR_USE_WEIGHTS.cached}x cached input) with no monthly token cap; past that allowance, requests queue server-side in a slower lane (${formatCompactUnits(UNLIMITED_SLOW_LANE_START_UNITS_PER_HOUR)} to ${formatCompactUnits(UNLIMITED_SLOW_LANE_FLOOR_UNITS_PER_HOUR)} units/hr per seat) and return a retryable HTTP 429 (Retry-After + X-Should-Retry: true) when heavy sustained MAX-reasoning load exceeds the buffer. Never billed extra for the covered model. Consumed on activation (does not stay as credits); card subscriptions renew automatically, balance purchases renew by hand; stackable with Starter to Max Member Tiers.`,
 });
 
 // The /pilot/ waitlist now points at the launched plan on /unlimited/.
