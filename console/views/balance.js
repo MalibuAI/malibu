@@ -3263,6 +3263,12 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     return Boolean(d?.disputeFrozen || d?.clawbackOwedUsd > 0 || stripeMeta.disputeFrozen || stripeMeta.clawbackOwedUsd > 0);
   }
 
+  // Repainted when the key's lock state arrives, which can be after the settings.
+  function paintCardsOffNotice() {
+    const notice = autoRechargeCardsOffNotice(stripeMeta, { enabled: arState.data?.enabled, editable: !currentKeyLocked && !isAutoRechargeFrozen() });
+    if (notice) sayAr(notice);
+  }
+
   function showAutoRechargePanel() {
     el('auto-recharge-panel').hidden = !autoRechargePanelVisible(stripeMeta, { enabled: arState.data?.enabled, unavailable: arUnavailable });
   }
@@ -3354,15 +3360,15 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       monthlySummary.textContent = `${formatUsd(v.monthlySpentUsd)} of ${formatUsd(v.monthlyCapUsd)} monthly cap used${periodSuffix}`;
     }
 
-    const cardsOffNotice = autoRechargeCardsOffNotice(stripeMeta, { enabled: v.enabled, editable: !currentKeyLocked && !isAutoRechargeFrozen() });
-    if (cardsOffNotice) {
-      sayAr(cardsOffNotice);
-    } else if (v.lastRechargedAt) {
+    if (v.lastRechargedAt) {
       sayAr(`Last auto-recharge: ${new Date(v.lastRechargedAt).toLocaleString()}.`);
     } else {
       sayAr('');
     }
+    paintCardsOffNotice();
     syncAutoRechargeControls();
+    // Also after a save: with cards off, the panel closes once it is off.
+    showAutoRechargePanel();
   }
 
   async function loadAutoRecharge() {
@@ -3373,7 +3379,6 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       if (closed) return;
       arLoaded = true;
       paintAutoRecharge(payload);
-      showAutoRechargePanel();
     } catch (err) {
       if (closed) return;
       if (featureUnavailable(err)) {
@@ -3487,6 +3492,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       if (closed) return;
       currentKeyLocked = keysView(keys).locked;
       paintStripeCardState();
+      paintCardsOffNotice();
       syncAutoRechargeControls();
       paintAlert(payload, currentKeyLocked);
       el('alert-panel').hidden = false;
@@ -3496,6 +3502,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       if (closed) return;
       currentKeyLocked = keysView(keys).locked;
       paintStripeCardState();
+      paintCardsOffNotice();
       syncAutoRechargeControls();
       if (featureUnavailable(err)) return;
       alertState = { ready: false, locked: false, hasUrl: false };

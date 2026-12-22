@@ -195,6 +195,9 @@ test('an account limited to crypto shows cards as not available, never as coming
 });
 
 test('auto-recharge with cards off can only be turned off', () => {
+  // Every paint, after a load or a save, decides again whether the panel shows.
+  const paint = fs.readFileSync(path.join(rootDir, 'console/views/balance.js'), 'utf8').match(/function paintAutoRecharge\(payload\) \{[\s\S]*?\n  \}\n/)[0];
+  assert.match(paint, /paintCardsOffNotice\(\);[\s\S]*showAutoRechargePanel\(\);\n  \}\n$/);
   const off = getStripeCardMeta({ card_payments_disabled: true });
   const live = getStripeCardMeta({ deposit_rails: [DEPOSIT_RAIL_STRIPE] });
   const none = getStripeCardMeta({ deposit_rails: [DEPOSIT_RAIL_BASE] });
