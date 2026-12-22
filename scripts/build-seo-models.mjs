@@ -35,7 +35,7 @@ import {
   parseUsdPrice,
   resolvePriceComparison,
 } from '../src/pricing-benchmarks.mjs';
-import { MEMBER_COVERED_MODELS, MEMBER_TIERS, discountedRate } from '../src/plans-data.mjs';
+import { MEMBER_COVERED_MODELS, MEMBER_TIERS, UNLIMITED_PLAN, discountedRate } from '../src/plans-data.mjs';
 import {
   formatContextWindow,
   formatMediaUsd,
@@ -879,7 +879,12 @@ export function renderLlmsFullTxt(models, generatedAt = new Date().toISOString()
     `- Instant agent key signup (1M free tokens/day): \`POST ${API_BASE_URL}/signup/instant\``,
     `- Machine price index (JSON): ${SITE}/pricing-index.json`,
     `- Machine price index (CSV): ${SITE}/pricing-index.csv`,
+    `- Public rate card (no key; 1,000,000 credits = $1 USD): ${API_BASE_URL}/rate-card`,
+    `- Live per-model latency & tok/s telemetry (no key): ${API_BASE_URL}/speed`,
     `- Live model health & capabilities (JSON): ${SITE}/model-health.json`,
+    `- OpenAPI 3.1 specification: ${SITE}/openapi.json`,
+    `- Compact LLM summary: ${SITE}/llms.txt`,
+    `- Documentation: ${SITE}/docs`,
     `- Public TEE verification center: ${SITE}/verify/`,
     `- Agent setup guide: ${SITE}/SETUP.md`,
     `- Uncensored AI Hub: ${SITE}/uncensored/`,
@@ -892,25 +897,73 @@ export function renderLlmsFullTxt(models, generatedAt = new Date().toISOString()
     `- Qwen 4 35B vs. DeepSeek V4.1 Uncensored: ${SITE}/uncensored/qwen-4-35b-uncensored-vs-deepseek-v41-uncensored/`,
     `- Client Guides (SillyTavern, Janitor AI, OpenWebUI/LibreChat, Coding Agents, Freebuff & FreeMilk): ${SITE}/docs/guides/sillytavern`,
     '',
+    '## Malibu Unlimited Plan',
+    `- [${UNLIMITED_PLAN.name}](${SITE}/unlimited/): ${UNLIMITED_PLAN.summary}`,
+    '',
     '## Member Tiers',
     'Paid deposits by card, Base USDC, or Tron USDT over the last 30 days set the tier automatically, with nothing to subscribe to. 100% of every deposit stays spendable as non-expiring universal credits across all Malibu models.',
     ...PUBLIC_PLANS.map((t) => `- **${t.name}** ($${t.priceUsd} deposited in 30 days): ${t.discountLabel} off live pay-as-you-go on the ${MEMBER_COVERED_MODELS.length} covered models.`),
     `- Covered models: ${MEMBER_COVERED_MODELS.map((m) => m.slug).join(', ')}. Claude models, TEE routes, and other models bill at standard pay-as-you-go.`,
     '',
+    '## Privacy, TEE & Verification',
+    '- Hardware-attested private routes use EHBP (RFC 9458 HPKE body encryption) and Intel TDX attestation with Confined ZDR proofs.',
+    `- Verify live enclave attestation at ${SITE}/verify/ or query \`GET ${API_BASE_URL}/ehbp/attestation\`.`,
+    `- Architecture and formal proofs: ${SITE}/docs/network/confined-zdr and ${SITE}/docs/network/router-and-tee.`,
+    '',
+    '## Quickstart',
+    `- Instant free API key (1,000,000 tokens/day, no card): \`POST ${API_BASE_URL}/signup/instant\``,
+    `- Anthropic Messages base URL: \`https://api.malibu.tech\``,
+    '```bash',
+    `curl ${API_BASE_URL}/chat/completions \\`,
+    '  -H "Authorization: Bearer $MALIBU_API_KEY" \\',
+    '  -H "Content-Type: application/json" \\',
+    '  -d \'{"model":"deepseek-v4.1-flash-1214","messages":[{"role":"user","content":"Hello"}]}\'',
+    '```',
+    '',
+    '## Comparisons',
+    `- [Compare Malibu overview](${SITE}/vs/)`,
+    `- [Malibu vs. Maple AI](${SITE}/vs/maple/)`,
+    `- [Malibu vs. Boundless](${SITE}/vs/boundless/)`,
+    `- [Malibu vs. Venice AI](${SITE}/vs/venice/)`,
+    `- [Malibu vs. Unrestrictable](${SITE}/vs/unrestrictable/)`,
+    `- [Malibu vs. OpenRouter](${SITE}/vs/openrouter/)`,
+    `- [Malibu vs. Featherless AI](${SITE}/vs/featherless/)`,
+    `- [Malibu vs. NanoGPT](${SITE}/vs/nanogpt/)`,
+    `- [Malibu vs. NEAR AI Cloud](${SITE}/vs/near-ai/)`,
+    `- [Character.ai API Alternative](${SITE}/vs/character-ai-api/)`,
+    `- [Malibu vs. Direct Cloud APIs](${SITE}/vs/cloud-apis/)`,
+    '',
+    '## Affiliate Program',
+    `- Referral commission terms on settled referred usage: ${SITE}/affiliate/.`,
+    '',
+    '## Network & Node Operators',
+    `- Live network telemetry: ${SITE}/network/.`,
+    `- Apple Silicon node operator docs and payout terms: ${SITE}/host/.`,
+    '',
+    '## Docs & References',
+    `- [Documentation](${SITE}/docs): Getting started, API reference, and integration guides.`,
+    `- [Confined ZDR & EHBP](${SITE}/docs/network/confined-zdr)`,
+    `- [Router & TEE](${SITE}/docs/network/router-and-tee)`,
+    `- [Model catalog](${SITE}/docs/operations/model-catalog)`,
+    `- [Litepaper](${SITE}/docs/litepaper)`,
+    `- [Blog RSS](${SITE}/blog/feed.xml) and [Sitemap](${SITE}/sitemap.xml).`,
+    '',
   ];
 
   const tableHeader = [
-    '| Name | Model ID | Type | Pool | Input / 1M or Unit | Output / 1M | Context | Page |',
-    '| --- | --- | --- | --- | ---: | ---: | ---: | --- |',
+    '| Name | Model ID | Type | Pool | Input / 1M or Unit | Output / 1M | Cached / 1M | Context | Page | Markdown |',
+    '| --- | --- | --- | --- | ---: | ---: | ---: | ---: | --- | --- |',
   ];
   const rowLines = active.map((m) => {
+    const mdUrl = `${SITE}/models/${m.slug}.md`;
     if (m.mediaStudio) {
       const typeLabel = m.modality === 'video' ? 'Video' : 'Image';
       const priceLabel = m.mediaPrice ? mediaPriceText(m.mediaPrice) : '-';
-      return `| ${m.name} | \`${m.id}\` | ${typeLabel} | ${poolLabelFor(m)} | ${priceLabel} | - | - | ${m.canonicalUrl} |`;
+      return `| ${m.name} | \`${m.id}\` | ${typeLabel} | ${poolLabelFor(m)} | ${priceLabel} | - | - | - | ${m.canonicalUrl} | ${mdUrl} |`;
     }
     const ctx = m.liveCaps?.contextLength || m.maxContextTokens || 0;
-    return `| ${m.name} | \`${m.id}\` | ${m.kind === 'uncensored' ? 'Uncensored' : 'Stock'} | ${poolLabelFor(m)} | ${paygPrice(m.price)?.prompt || '-'} | ${paygPrice(m.price)?.completion || '-'} | ${ctx ? formatContextWindow(ctx) : '-'} | ${m.canonicalUrl} |`;
+    const p = paygPrice(m.price);
+    return `| ${m.name} | \`${m.id}\` | ${m.kind === 'uncensored' ? 'Uncensored' : 'Stock'} | ${poolLabelFor(m)} | ${p?.prompt || '-'} | ${p?.completion || '-'} | ${p?.cached || '-'} | ${ctx ? formatContextWindow(ctx) : '-'} | ${m.canonicalUrl} | ${mdUrl} |`;
   });
 
   const suffix = '\n\n(Catalog truncated to stay under 100 KB. Full live list at https://malibu.tech/models/ and https://malibu.tech/pricing-index.json.)\n';
