@@ -235,6 +235,14 @@ export function isStripeRailEnabled(balance) {
 
 export const CARD_PAYMENTS_DISABLED_COPY = 'Card payments are not available for this account. Top up with USDC on Base or USDT on Tron (TRC-20) instead.';
 
+/** Copy for the closed Card rail: an account that cannot spend is not told to top up. */
+export function cardPaymentsDisabledCopy(meta) {
+  const owed = Number(meta?.clawbackOwedUsd) || 0;
+  if (!meta?.disputeFrozen && !(owed > 0)) return CARD_PAYMENTS_DISABLED_COPY;
+  const owedText = owed > 0 ? ` Outstanding clawback balance: ${formatUsd(owed)}.` : '';
+  return `Card payments are not available for this account, and its balance cannot be spent while a payment dispute or refund is unsettled.${owedText} Contact support before you top up with crypto.`;
+}
+
 /** Badge for the Card rail in the add-funds panel. */
 export function stripeRailBadge(meta) {
   if (meta?.accountDisabled) return 'Card · Not available';

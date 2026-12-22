@@ -15,6 +15,7 @@ import {
   formatStripeError,
   getStripeCardMeta,
   stripeRailBadge,
+  cardPaymentsDisabledCopy,
   getStripePresetAmounts,
   isSafeStripeCheckoutUrl,
   isStripeRailEnabled,
@@ -179,7 +180,11 @@ test('an account limited to crypto shows cards as not available, never as coming
   assert.equal(stripeRailBadge(getStripeCardMeta({ deposit_rails: [DEPOSIT_RAIL_STRIPE] })), 'Card · Stripe');
   const src = fs.readFileSync(path.join(rootDir, 'console/views/balance.js'), 'utf8');
   assert.match(src, /stripeSoonPill\.hidden = stripeMeta\.enabled \|\| stripeMeta\.accountDisabled/);
-  assert.match(src, /el\('stripe-soon-copy'\)\.textContent = CARD_PAYMENTS_DISABLED_COPY/);
+  assert.match(src, /stripeMeta\.accountDisabled \? cardPaymentsDisabledCopy\(stripeMeta\) : stripeSoonText/);
+  assert.match(src, /else if \(stripeMeta\.accountDisabled\) unavailableReason = /);
+  assert.match(cardPaymentsDisabledCopy(meta), /Top up with USDC/);
+  const owing = getStripeCardMeta({ card_payments_disabled: true, stripe_clawback_owed_usd: '20.000000' });
+  assert.match(cardPaymentsDisabledCopy(owing), /cannot be spent.*\$20\.00.*Contact support/);
 });
 
 test('formatStripeError maps all SPEC-052-R008 error codes clearly', () => {
