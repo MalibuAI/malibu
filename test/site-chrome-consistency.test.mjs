@@ -31,6 +31,7 @@ const PUBLIC_PAGES = [
   'vs/near-ai/index.html',
   'vs/character-ai-api/index.html',
   'vs/openscale/index.html',
+  'vs/baudwell/index.html',
   'privacy/index.html',
   'terms/index.html',
   'trust/index.html',
