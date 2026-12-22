@@ -533,8 +533,8 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
   let badgeText = 'Active';
   let badgeClass = 'pro';
   if (sub.pastDue) { badgeText = 'Payment failed'; badgeClass = ''; }
-  else if (sub.cancelAtPeriodEnd) { badgeText = 'Cancels at period end'; badgeClass = ''; }
   else if (sub.unpaid) { badgeText = 'Payment pending'; badgeClass = ''; }
+  else if (sub.cancelAtPeriodEnd) { badgeText = 'Cancels at period end'; badgeClass = ''; }
   else if (sub.trialActive) { badgeText = 'Trial'; }
 
   const renewDate = formatUtc(sub.renewalIso);

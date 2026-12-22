@@ -382,6 +382,11 @@ test('an ended trial with an unpaid renewal never shows a future trial end', () 
     assert.doesNotMatch(html, /Trial ends|Renews|charged automatically|Jan 21, 2027|data-unl-lane/);
   }
 
+  const canceling = card({ subscription_status: 'active', cancel_at_period_end: true });
+  assert.match(canceling, /Payment pending/);
+  assert.match(canceling, /<dt>Renewal<\/dt><dd>Off<\/dd>/);
+  assert.doesNotMatch(canceling, /Cancels at period end/);
+
   // A failed monthly renewal is paused too, without trial wording.
   const monthly = card({ subscription_status: 'past_due', subscription_mode: 'monthly' });
   assert.match(monthly, /Your paid period has ended/);
