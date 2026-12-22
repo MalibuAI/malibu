@@ -347,7 +347,9 @@ test('Console matches the PR 2B card API shapes', async () => {
   assert.match(html, /bill at pay-as-you-go rates/);
   assert.match(html, /2 seats until the next renewal, then 1/);
   assert.equal(parseUnlimitedSubscription({ unlimited: { lane: 'slow' } }).slowLane, true);
-  assert.equal(parseUnlimitedSubscription({ unlimited: { subscription_status: 'active', subscription_mode: 'trial' } }).trialActive, true);
+  // The mode stays 'trial' until the first monthly invoice is paid; only the status decides.
+  assert.equal(parseUnlimitedSubscription({ unlimited: { subscription_status: 'active', subscription_mode: 'trial' } }).trialActive, false);
+  assert.equal(parseUnlimitedSubscription({ unlimited: { subscription_status: 'trialing', subscription_mode: 'trial' } }).trialActive, true);
 
   // Seat copy: more seats now (prorated), fewer from next renewal.
   const one = parseUnlimitedSubscription({ unlimited: { active: true, subscription_status: 'active', subscription_seats: 1, agents: 1 } });
@@ -360,6 +362,59 @@ test('Console matches the PR 2B card API shapes', async () => {
     const msg = formatUnlimitedSubscriptionError({ body: { error: { code } }, message: 'RAW' }, 'x');
     assert.notEqual(msg, 'RAW', `${code} should map to Console copy`);
   }
+});
+
+test('an ended trial with an unpaid renewal never shows a future trial end', () => {
+  const card = (over) => renderUnlimitedSubscriptionHtml({ highlightCancel: true, sub: parseUnlimitedSubscription({ unlimited: {
+    active: false, trial_active: false, subscription_mode: 'trial', subscription_seats: 1, agents: 1,
+    renewal_date_utc: '2027-01-21T08:02:06Z', ...over,
+  } }) });
+
+  const failed = card({ subscription_status: 'past_due' });
+  assert.match(failed, /Payment failed/);
+  assert.match(failed, /Your trial has ended and the \$29 payment failed/);
+  const pending = card({ subscription_status: 'active' });
+  assert.match(pending, /Payment pending/);
+  assert.match(pending, /has not cleared yet/);
+  for (const html of [failed, pending]) {
+    assert.match(html, /<dt>Trial<\/dt><dd>Ended<\/dd>/);
+    assert.match(html, /<dt>Payment due<\/dt><dd>\$29\/mo<\/dd>/);
+    assert.doesNotMatch(html, /Trial ends|Renews|charged automatically|Jan 21, 2027|data-unl-lane/);
+  }
+
+  for (const [status, badge] of [['active', /Payment pending/], ['past_due', /Payment failed/]]) {
+    const canceling = card({ subscription_status: status, cancel_at_period_end: true });
+    assert.match(canceling, badge);
+    assert.match(canceling, /<dt>Renewal<\/dt><dd>Off<\/dd>/);
+    assert.match(canceling, /paused and renewal is off/);
+    assert.doesNotMatch(canceling, /Cancels at period end|restarts/);
+  }
+  const paused = card({ subscription_status: 'paused' });
+  assert.match(paused, /<dt>Trial<\/dt><dd>Ended<\/dd>/);
+  assert.match(paused, />Paused<\/span>/);
+  assert.match(paused, /no payment was made, so the plan is paused/);
+  assert.doesNotMatch(paused, /Payment pending|restarts|about a day/);
+  // Ended subscriptions never reach this card: the page shows the offer instead.
+  for (const status of ['canceled', 'incomplete_expired']) {
+    const ended = parseUnlimitedSubscription({ unlimited: { active: false, subscription_mode: 'trial', subscription_status: status } });
+    assert.equal(ended.hasSubscription, false);
+    assert.equal(ended.unpaid, false);
+  }
+  const incomplete = card({ subscription_status: 'incomplete' });
+  assert.match(incomplete, /has not started/);
+  for (const html of [paused, incomplete]) assert.doesNotMatch(html, /Renews|Jan 21, 2027/);
+
+  // A failed monthly renewal is paused too, without trial wording.
+  const monthly = card({ subscription_status: 'past_due', subscription_mode: 'monthly' });
+  assert.match(monthly, /Your paid period has ended/);
+  assert.doesNotMatch(monthly, /trial|Jan 21, 2027/i);
+
+  // Unchanged: a running trial, and a paid month.
+  const trial = card({ active: true, trial_active: true, subscription_status: 'trialing', trial_ends_utc: '2026-12-23T08:02:06Z' });
+  assert.match(trial, /<dt>Trial ends<\/dt><dd>Dec 23, 2026/);
+  const paid = card({ active: true, subscription_status: 'active', subscription_mode: 'monthly' });
+  assert.match(paid, /<dt>Renews<\/dt><dd>Jan 21, 2027/);
+  assert.doesNotMatch(paid, /Trial|Payment/);
 });
 
 test('signed-out copy follows card subscriptions when they are on', async () => {
