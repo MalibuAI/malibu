@@ -27,7 +27,7 @@ import {
   renderPopularModelsBar,
   renderPricingTable,
 } from '../src/models-data.mjs';
-import { resolvePriceComparison } from '../src/pricing-benchmarks.mjs';
+import { OFFICIAL_MODEL_BENCHMARKS, resolvePriceComparison } from '../src/pricing-benchmarks.mjs';
 import { renderModelsItemListJsonLd, transformLiveHtml } from '../scripts/prerender-live.mjs';
 import { buildModelFaqs, renderLlmsFullTxt, renderModelMarkdown } from '../scripts/build-seo-models.mjs';
 
@@ -504,6 +504,33 @@ test('comparison pages work out savings from the live price', () => {
   assert.equal(pct(transformLiveHtml(page('model-savings', FLASH, '0.20/0.50'), tiersOff)), '21%');
   assert.equal(pct(transformLiveHtml(page('model-savings', FLASH, '0.01/0.80'), tiersOff)), '0%');
   assert.equal(pct(transformLiveHtml(page('model-savings', 'no-such-model'), tiersOff)), '9%');
+  // A free or half-missing rate never reads "100%".
+  for (const broken of [{ prompt_rate_per_mtok: 0, completion_rate_per_mtok: 0 }, { prompt_rate_per_mtok: 0 }]) {
+    const odd = card();
+    odd.rows[FLASH] = { ...odd.rows[FLASH], ...broken };
+    assert.equal(pct(transformLiveHtml(page('model-savings'), { ...tiersOff, rateCard: odd })), '9%');
+  }
+});
+
+test('savings on comparison pages use the official price the rest of the site uses', () => {
+  let found = 0;
+  for (const slug of ['boundless', 'cloud-apis', 'venice']) {
+    const html = readFileSync(new URL(`../vs/${slug}/index.html`, import.meta.url), 'utf8');
+    for (const [, id, input, output] of html.matchAll(/<!--live:model-savings:([\w./-]+):([\d.]+)\/([\d.]+)-->/g)) {
+      const official = OFFICIAL_MODEL_BENCHMARKS[id];
+      assert.deepEqual([Number(input), Number(output)], [official.in, official.out], `vs/${slug} ${id}`);
+      found += 1;
+    }
+  }
+  assert.ok(found > 0);
+});
+
+test('a TEE row keeps its TEE mark with and without a discount', () => {
+  const row = { id: 'x-tee', name: 'X TEE', tee: true, status: 'live', modality: 'text', kind: 'uncensored' };
+  const plain = renderHomeModelRow({ ...row, price: { prompt: '$1.00', completion: '$2.00' } });
+  const cut = renderHomeModelRow({ ...row, price: { prompt: '$1.00', completion: '$2.00', originalPrompt: '$2.00', originalCompletion: '$4.00', discountPct: 50 } });
+  assert.match(cut, /pricing-discount-pill/);
+  for (const html of [plain, cut]) assert.match(html, /class="pricing-tee-shield"[^>]*aria-label="NVIDIA TEE attested"/);
 });
 
 test('no /vs/ page types a GPT-6.2 Astra price by hand', () => {
