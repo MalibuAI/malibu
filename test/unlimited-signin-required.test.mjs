@@ -196,3 +196,13 @@ test('a realistic /v1/balance body drives the offer card swap', () => {
     assert.doesNotMatch(html, /data-unl-signin/, JSON.stringify(b));
   }
 });
+
+test('every checkout panel states the seat rules and links the Terms section', () => {
+  const offers = ['trial', 'monthly', 'annual'].flatMap((kind) => [
+    renderUnlimitedOfferHtml({ kind, features: ALL_ON }),
+    renderUnlimitedSignedOutPanelHtml({ kind }),
+  ]);
+  for (const html of offers) {
+    assert.match(html, /<p data-unl-rules>Each seat is for one person[^<]*No reselling[^<]* <a href="\/terms\/#unlimited"/);
+  }
+});

@@ -19,7 +19,7 @@ Malibu removes traditional card friction cleanly with two native Base USDC settl
 
 ## Mode 1: Non-Expiring Prepaid Balances via Base USDC (0 Gas)
 
-When you sign in to [Malibu Console](/console/) with a Phantom or EVM wallet, balances are stored natively in USD credits funded (and withdrawable) over Base USDC using gasless EIP-3009 `transferWithAuthorization`:
+When you sign in to [Malibu Console](/console/) with a Phantom or EVM wallet, balances are stored natively in USD credits funded over Base USDC using gasless EIP-3009 `transferWithAuthorization`:
 
 - **No Expiration:** Credits deposited on December 13 stay valid next year across every model in the catalog.
 - **Universal Spend Across Every Tier:** Use the same balance on **DeepSeek V4.1 Flash Uncensored**, **DeepSeek V4.1 Flash 1214 Uncensored TEE**, **GLM 5.3 Flash Uncensored**, **Kimi K3.1 Pro Uncensored**, and frontier models including Claude, GPT, and Gemini.
