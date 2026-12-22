@@ -360,7 +360,7 @@ test('Console matches the PR 2B card API shapes', async () => {
   assert.match(renderUnlimitedSubscriptionHtml({ sub: two, pendingSeats: 1 }), /from your next renewal/);
 
   for (const code of ['plan_already_active', 'plan_sold_out', 'plan_sales_closed', 'mode_unavailable', 'plan_checkout_unavailable',
-    'seats_unavailable_in_trial', 'stripe_account_frozen', 'plan_not_found', 'billing_portal_unavailable', 'invalid_redirect_url']) {
+    'seats_unavailable_in_trial', 'stripe_account_frozen', 'card_payments_disabled', 'plan_not_found', 'billing_portal_unavailable', 'invalid_redirect_url']) {
     const msg = formatUnlimitedSubscriptionError({ body: { error: { code } }, message: 'RAW' }, 'x');
     assert.notEqual(msg, 'RAW', `${code} should map to Console copy`);
   }

@@ -354,6 +354,8 @@ export function formatUnlimitedSubscriptionError(err, fallback) {
       return 'Seats can change once the trial converts to the monthly plan.';
     case 'invalid_seats':
       return `Choose between 1 and ${PRICING.maxSeats} seats.`;
+    case 'card_payments_disabled':
+      return 'Card payments are not available for this account. Top up with crypto, then pay from your balance.';
     case 'stripe_account_frozen':
       return 'Card billing is paused on this account while a payment dispute is open.';
     case 'unlimited_sign_in_required':

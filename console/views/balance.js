@@ -132,6 +132,8 @@ import {
   renderSignedOutHtml,
   renderUnlimitedSpecsGridHtml,
   getStripeCardMeta,
+  stripeRailBadge,
+  CARD_PAYMENTS_DISABLED_COPY,
   getStripePresetAmounts,
   getTronDepositMeta,
   isBaseHDRailEnabled,
@@ -531,9 +533,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           <div class="stripe-coming-soon" data-stripe-coming-soon>
             <div class="stripe-coming-soon-head">
               <span class="stripe-coming-soon-title">Card top-up &amp; auto-recharge</span>
-              <span class="badge soon">Coming soon</span>
+              <span class="badge soon" data-stripe-soon-badge>Coming soon</span>
             </div>
-            <p>Credit and debit card top-ups via Stripe Checkout, plus optional off-session auto-recharge, are rolling out soon. In the meantime, top up with USDC on Base or USDT on Tron (TRC-20).</p>
+            <p data-stripe-soon-copy>Credit and debit card top-ups via Stripe Checkout, plus optional off-session auto-recharge, are rolling out soon. In the meantime, top up with USDC on Base or USDT on Tron (TRC-20).</p>
             <div class="row" style="margin:0;">
               <button type="button" class="btn ghost sm" data-switch-rail="base_usdc">Use USDC (Base)</button>
               <button type="button" class="btn ghost sm" data-switch-rail="tron_trc20" data-switch-tron-btn hidden>Use USDT (Tron TRC-20)</button>
@@ -1663,7 +1665,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     const switchTronBtn = el('switch-tron-btn');
     if (switchTronBtn) switchTronBtn.hidden = !tronEnabled;
     const stripeSoonPill = el('stripe-soon-pill');
-    if (stripeSoonPill) stripeSoonPill.hidden = stripeMeta.enabled;
+    if (stripeSoonPill) stripeSoonPill.hidden = stripeMeta.enabled || stripeMeta.accountDisabled;
 
     if (!tronEnabled && activeDepositRail === DEPOSIT_RAIL_TRON) {
       selectDepositRail(DEPOSIT_RAIL_BASE);
@@ -1684,7 +1686,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     }
     if (activeDepositRail === DEPOSIT_RAIL_STRIPE) {
       const badge = el('add-funds-badge');
-      if (badge) badge.textContent = stripeMeta.enabled ? 'Card · Stripe' : 'Card · Coming soon';
+      if (badge) badge.textContent = stripeRailBadge(stripeMeta);
     }
     paintConfirmBar();
   }
@@ -1702,6 +1704,10 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     if (!comingSoon || !liveWrap) return;
     comingSoon.hidden = stripeMeta.enabled;
     liveWrap.hidden = !stripeMeta.enabled;
+    if (stripeMeta.accountDisabled) {
+      el('stripe-soon-badge').textContent = 'Not available';
+      el('stripe-soon-copy').textContent = CARD_PAYMENTS_DISABLED_COPY;
+    }
     if (!stripeMeta.enabled) return;
 
     const stripeAmountInput = root.querySelector('#stripe-amount');
@@ -1914,7 +1920,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       if (next === DEPOSIT_RAIL_TRON) {
         badge.textContent = 'USDT · Tron TRC-20';
       } else if (next === DEPOSIT_RAIL_STRIPE) {
-        badge.textContent = stripeMeta.enabled ? 'Card · Stripe' : 'Card · Coming soon';
+        badge.textContent = stripeRailBadge(stripeMeta);
       } else {
         badge.textContent = 'USDC · Base';
       }

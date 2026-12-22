@@ -14,6 +14,7 @@ import {
   describeAcceptedDepositRails,
   formatStripeError,
   getStripeCardMeta,
+  stripeRailBadge,
   getStripePresetAmounts,
   isSafeStripeCheckoutUrl,
   isStripeRailEnabled,
@@ -45,6 +46,7 @@ test('getStripeCardMeta parses backend bounds, freeze state, and safe defaults',
     maxTopupUsd: 500,
     autoRechargeSupported: true,
     disputeFrozen: false,
+    accountDisabled: false,
     clawbackOwedUsd: 0,
   });
 
@@ -68,6 +70,7 @@ test('getStripeCardMeta parses backend bounds, freeze state, and safe defaults',
       maxTopupUsd: 750.5,
       autoRechargeSupported: true,
       disputeFrozen: true,
+      accountDisabled: false,
       clawbackOwedUsd: 42.25,
     },
   );
@@ -167,10 +170,23 @@ test('parseStripeReturnParam and isSafeStripeCheckoutUrl guard query params and 
   assert.equal(isSafeStripeCheckoutUrl(''), false);
 });
 
+test('an account limited to crypto shows cards as not available, never as coming soon', () => {
+  const meta = getStripeCardMeta({ deposit_rails: [DEPOSIT_RAIL_BASE, DEPOSIT_RAIL_TRON], card_payments_disabled: true });
+  assert.equal(meta.enabled, false);
+  assert.equal(meta.accountDisabled, true);
+  assert.equal(stripeRailBadge(meta), 'Card · Not available');
+  assert.equal(stripeRailBadge(getStripeCardMeta({ deposit_rails: [DEPOSIT_RAIL_BASE] })), 'Card · Coming soon');
+  assert.equal(stripeRailBadge(getStripeCardMeta({ deposit_rails: [DEPOSIT_RAIL_STRIPE] })), 'Card · Stripe');
+  const src = fs.readFileSync(path.join(rootDir, 'console/views/balance.js'), 'utf8');
+  assert.match(src, /stripeSoonPill\.hidden = stripeMeta\.enabled \|\| stripeMeta\.accountDisabled/);
+  assert.match(src, /el\('stripe-soon-copy'\)\.textContent = CARD_PAYMENTS_DISABLED_COPY/);
+});
+
 test('formatStripeError maps all SPEC-052-R008 error codes clearly', () => {
   const codes = [
     'key_budget_locked',
     'stripe_account_frozen',
+    'card_payments_disabled',
     'no_payment_method',
     'invalid_amount',
     'invalid_auto_recharge',

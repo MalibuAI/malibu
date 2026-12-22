@@ -233,6 +233,14 @@ export function isStripeRailEnabled(balance) {
   return Array.isArray(balance.deposit_rails) && balance.deposit_rails.includes(DEPOSIT_RAIL_STRIPE);
 }
 
+export const CARD_PAYMENTS_DISABLED_COPY = 'Card payments are not available for this account. Top up with USDC on Base or USDT on Tron (TRC-20) instead.';
+
+/** Badge for the Card rail in the add-funds panel. */
+export function stripeRailBadge(meta) {
+  if (meta?.accountDisabled) return 'Card · Not available';
+  return meta?.enabled ? 'Card · Stripe' : 'Card · Coming soon';
+}
+
 export function getStripeCardMeta(balance) {
   const enabled = isStripeRailEnabled(balance);
   const desc = balance?.stripe_card || {};
@@ -249,6 +257,8 @@ export function getStripeCardMeta(balance) {
     maxTopupUsd,
     autoRechargeSupported: desc.auto_recharge_supported !== false,
     disputeFrozen: Boolean(balance?.stripe_dispute_frozen),
+    // Card payments are off for this account; crypto top-ups still work.
+    accountDisabled: balance?.card_payments_disabled === true,
     clawbackOwedUsd,
   };
 }
@@ -375,6 +385,8 @@ export function formatStripeError(err, fallback = 'Card payment request failed.'
       return 'This API key has a spending budget, so it cannot start card top-ups or change auto-recharge. Sign in with Google, GitHub or a wallet to manage billing.';
     case 'stripe_account_frozen':
       return 'Card top-ups and auto-recharge are paused while a payment dispute or clawback balance is open.';
+    case 'card_payments_disabled':
+      return CARD_PAYMENTS_DISABLED_COPY;
     case 'no_payment_method':
       return 'Complete a card top-up with "Save card for auto-recharge" checked before turning on auto-recharge.';
     case 'invalid_amount':
