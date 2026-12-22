@@ -22,6 +22,8 @@ import {
   parseUnlimitedFunnelParams,
   parseUnlimitedSubscription,
   renderUnlimitedOfferHtml,
+  unlimitedCheckoutUnavailableReason,
+  unlimitedAutoCheckoutDecision,
   renderUnlimitedSubscriptionHtml,
   unlimitedRailPill,
   unlimitedBillingContext,
@@ -254,6 +256,23 @@ test('offer card shows terms, the right CTA, and the balance option', () => {
   assert.doesNotMatch(renderUnlimitedOfferHtml({ kind: 'monthly', features: ALL_ON, note: '<img src=x>' }), /<img/);
 });
 
+test('an account with cards off can pay from the balance, and ?go=checkout never starts a card checkout', () => {
+  const open = { hasCatalog: true, salesEnabled: true, soldOut: false };
+  const blockedReason = unlimitedCheckoutUnavailableReason(open, { cardsDisabled: true });
+  assert.match(blockedReason, /Card payments are not available/);
+  assert.equal(unlimitedCheckoutUnavailableReason(open, { cardsDisabled: false }), '');
+  assert.match(unlimitedCheckoutUnavailableReason({ ...open, salesEnabled: false }, { cardsDisabled: true }), /paused/);
+  const html = renderUnlimitedOfferHtml({ kind: 'monthly', features: ALL_ON, unavailableReason: blockedReason });
+  assert.match(html, /data-unl-checkout="monthly" disabled/);
+  const pay = html.match(/<button[^>]*data-pass-subscribe="unlimited"[^>]*>/)?.[0];
+  assert.ok(pay, 'pay-from-balance button is shown');
+  assert.doesNotMatch(pay, /disabled/);
+  const go = { params: { go: 'checkout', plan: 'unlimited', billing: 'monthly' }, planData: {}, sub: { trialEligible: true }, intentKind: 'monthly', catalogKnown: true };
+  const decide = (cardsDisabled) => unlimitedAutoCheckoutDecision({ ...go, blocked: Boolean(unlimitedCheckoutUnavailableReason(open, { cardsDisabled })) });
+  assert.equal(decide(false), 'monthly');
+  assert.equal(decide(true), 'skip');
+});
+
 test('subscription card has seat stepper, lane meter, UTC reset, cancel and portal', () => {
   const now = Date.parse('2026-12-17T10:00:00Z');
   const sub = parseUnlimitedSubscription({
@@ -360,7 +379,7 @@ test('Console matches the PR 2B card API shapes', async () => {
   assert.match(renderUnlimitedSubscriptionHtml({ sub: two, pendingSeats: 1 }), /from your next renewal/);
 
   for (const code of ['plan_already_active', 'plan_sold_out', 'plan_sales_closed', 'mode_unavailable', 'plan_checkout_unavailable',
-    'seats_unavailable_in_trial', 'stripe_account_frozen', 'plan_not_found', 'billing_portal_unavailable', 'invalid_redirect_url']) {
+    'seats_unavailable_in_trial', 'stripe_account_frozen', 'card_payments_disabled', 'plan_not_found', 'billing_portal_unavailable', 'invalid_redirect_url']) {
     const msg = formatUnlimitedSubscriptionError({ body: { error: { code } }, message: 'RAW' }, 'x');
     assert.notEqual(msg, 'RAW', `${code} should map to Console copy`);
   }

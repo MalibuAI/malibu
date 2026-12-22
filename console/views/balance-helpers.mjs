@@ -229,8 +229,24 @@ export function getTronDepositMeta(balance, intent = null) {
 }
 
 export function isStripeRailEnabled(balance) {
-  if (!balance || typeof balance !== 'object') return false;
+  if (!balance || typeof balance !== 'object' || balance.card_payments_disabled === true) return false;
   return Array.isArray(balance.deposit_rails) && balance.deposit_rails.includes(DEPOSIT_RAIL_STRIPE);
+}
+
+export const CARD_PAYMENTS_DISABLED_COPY = 'Card payments are not available for this account. Top up with USDC on Base or USDT on Tron (TRC-20) instead.';
+
+/** Copy for the closed Card rail: an account that cannot spend is not told to top up. */
+export function cardPaymentsDisabledCopy(meta) {
+  const owed = Number(meta?.clawbackOwedUsd) || 0;
+  if (!meta?.disputeFrozen && !meta?.accountFrozen && !(owed > 0)) return CARD_PAYMENTS_DISABLED_COPY;
+  const owedText = owed > 0 ? ` Outstanding clawback balance: ${formatUsd(owed)}.` : '';
+  return `Card payments are not available for this account, and its balance cannot be spent while the account is under payment review.${owedText} Contact support before you top up with crypto.`;
+}
+
+/** Badge for the Card rail in the add-funds panel. */
+export function stripeRailBadge(meta) {
+  if (meta?.accountDisabled) return 'Card · Not available';
+  return meta?.enabled ? 'Card · Stripe' : 'Card · Coming soon';
 }
 
 export function getStripeCardMeta(balance) {
@@ -249,6 +265,9 @@ export function getStripeCardMeta(balance) {
     maxTopupUsd,
     autoRechargeSupported: desc.auto_recharge_supported !== false,
     disputeFrozen: Boolean(balance?.stripe_dispute_frozen),
+    // Card payments are off for this account; crypto top-ups still work.
+    accountDisabled: balance?.card_payments_disabled === true,
+    accountFrozen: balance?.account_frozen === true,
     clawbackOwedUsd,
   };
 }
@@ -319,7 +338,27 @@ export function normalizeAutoRechargeView(payload, meta = {}) {
   };
 }
 
+/**
+ * With cards off for the account the panel only shows while auto-recharge is
+ * on, so the buyer can turn it off before card payments could return.
+ */
+export function autoRechargePanelVisible(meta, { enabled = false, unavailable = false } = {}) {
+  if (unavailable || !meta?.autoRechargeSupported) return false;
+  return Boolean(meta.enabled || (meta.accountDisabled && enabled));
+}
+
+/** Status line while cards are off for the account; '' when it does not apply. */
+export function autoRechargeCardsOffNotice(meta, { enabled = false, editable = true } = {}) {
+  if (!meta?.accountDisabled || !enabled) return '';
+  return `Card payments are not available for this account, so auto-recharge is paused.${editable ? ' Untick it and save to turn it off for good.' : ''}`;
+}
+
 export function buildAutoRechargePatch({ enabled, triggerUsd, rechargeUsd, monthlyCapUsd }, meta = {}) {
+  if (meta.accountDisabled) {
+    // Cards are off for the account: it can only be turned off, amounts unchanged.
+    if (enabled) throw new Error(cardPaymentsDisabledCopy(meta));
+    return { enabled: false };
+  }
   const minUsd = Number.isFinite(Number(meta.minTopupUsd)) && Number(meta.minTopupUsd) > 0
     ? Number(meta.minTopupUsd)
     : STRIPE_DEFAULT_MIN_TOPUP_USD;
@@ -375,6 +414,8 @@ export function formatStripeError(err, fallback = 'Card payment request failed.'
       return 'This API key has a spending budget, so it cannot start card top-ups or change auto-recharge. Sign in with Google, GitHub or a wallet to manage billing.';
     case 'stripe_account_frozen':
       return 'Card top-ups and auto-recharge are paused while a payment dispute or clawback balance is open.';
+    case 'card_payments_disabled':
+      return 'Card payments are not available for this account.';
     case 'no_payment_method':
       return 'Complete a card top-up with "Save card for auto-recharge" checked before turning on auto-recharge.';
     case 'invalid_amount':

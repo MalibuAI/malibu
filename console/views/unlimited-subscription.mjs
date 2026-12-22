@@ -138,6 +138,18 @@ export function unlimitedAutoCheckoutDecision({
   return asked;
 }
 
+/**
+ * Why Unlimited card checkout is off, or ''. It disables the card button and
+ * ?go=checkout; paying from the balance is separate.
+ */
+export function unlimitedCheckoutUnavailableReason({ hasCatalog, salesEnabled, soldOut } = {}, { cardsDisabled = false } = {}) {
+  if (!hasCatalog) return 'Unlimited Plan availability could not be checked. Refresh in a moment.';
+  if (!salesEnabled) return 'Unlimited Plan sales are paused right now.';
+  if (soldOut) return 'Unlimited Plan capacity is temporarily full right now. Try again shortly.';
+  if (cardsDisabled) return 'Card payments are not available for this account.';
+  return '';
+}
+
 /** Funnel params that balance.js removes from the URL once handled. */
 export const UNLIMITED_FUNNEL_PARAM_KEYS = Object.freeze(['billing', 'payment', 'seats', 'src', 'action', 'checkout', 'go']);
 
@@ -362,6 +374,8 @@ export function formatUnlimitedSubscriptionError(err, fallback) {
       return 'Seats can change once the trial converts to the monthly plan.';
     case 'invalid_seats':
       return `Choose between 1 and ${PRICING.maxSeats} seats.`;
+    case 'card_payments_disabled':
+      return 'Card payments are not available for this account. Crypto top-ups still work.';
     case 'stripe_account_frozen':
       return 'Card billing is paused on this account while a payment dispute is open.';
     case 'unlimited_sign_in_required':

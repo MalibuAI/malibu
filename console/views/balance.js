@@ -80,6 +80,7 @@ import {
   unlimitedReturnUrl,
   clampSeats,
   formatUnlimitedSubscriptionError,
+  unlimitedCheckoutUnavailableReason,
   formatUtc,
   isSafeStripePortalUrl,
   parseUnlimitedFunnelParams,
@@ -132,6 +133,10 @@ import {
   renderSignedOutHtml,
   renderUnlimitedSpecsGridHtml,
   getStripeCardMeta,
+  stripeRailBadge,
+  cardPaymentsDisabledCopy,
+  autoRechargePanelVisible,
+  autoRechargeCardsOffNotice,
   getStripePresetAmounts,
   getTronDepositMeta,
   isBaseHDRailEnabled,
@@ -531,9 +536,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           <div class="stripe-coming-soon" data-stripe-coming-soon>
             <div class="stripe-coming-soon-head">
               <span class="stripe-coming-soon-title">Card top-up &amp; auto-recharge</span>
-              <span class="badge soon">Coming soon</span>
+              <span class="badge soon" data-stripe-soon-badge>Coming soon</span>
             </div>
-            <p>Credit and debit card top-ups via Stripe Checkout, plus optional off-session auto-recharge, are rolling out soon. In the meantime, top up with USDC on Base or USDT on Tron (TRC-20).</p>
+            <p data-stripe-soon-copy>Credit and debit card top-ups via Stripe Checkout, plus optional off-session auto-recharge, are rolling out soon. In the meantime, top up with USDC on Base or USDT on Tron (TRC-20).</p>
             <div class="row" style="margin:0;">
               <button type="button" class="btn ghost sm" data-switch-rail="base_usdc">Use USDC (Base)</button>
               <button type="button" class="btn ghost sm" data-switch-rail="tron_trc20" data-switch-tron-btn hidden>Use USDT (Tron TRC-20)</button>
@@ -1007,6 +1012,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
   let tronIntent = null;
   let tronIntentLoading = false;
   let stripeMeta = getStripeCardMeta(null);
+  let stripeSoonText = '';
   let stripeCheckoutBusy = false;
   let currentKeyLocked = false;
   let arState = { ready: false, data: null };
@@ -1495,10 +1501,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     }
     const intent = resolveUnlimitedCheckoutIntent(unlParams, unlFeatures, sub);
     const kind = unlState.kind || (intent.kind === 'crypto' || intent.kind === 'legacy' ? 'monthly' : intent.kind);
-    let unavailableReason = '';
-    if (!u.hasCatalog) unavailableReason = 'Unlimited Plan availability could not be checked. Refresh in a moment.';
-    else if (!u.salesEnabled) unavailableReason = 'Unlimited Plan sales are paused right now.';
-    else if (u.soldOut) unavailableReason = 'Unlimited Plan capacity is temporarily full right now. Try again shortly.';
+    const unavailableReason = unlimitedCheckoutUnavailableReason(u, { cardsDisabled: stripeMeta.accountDisabled });
     wrap.innerHTML = renderUnlimitedOfferHtml({
       kind,
       seats: unlState.seats,
@@ -1655,7 +1658,12 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     }
 
     const tronEnabled = isTronRailEnabled(b);
+    const cardsWereDisabled = stripeMeta.accountDisabled;
     stripeMeta = getStripeCardMeta(b);
+    if (stripeMeta.accountDisabled !== cardsWereDisabled) {
+      repaintUnlimited();
+      arLoaded = false; // reload: the badge and notice depend on the block
+    }
     const railTabs = el('rail-tabs');
     if (railTabs) railTabs.hidden = false;
     const tronTab = root.querySelector('[data-rail-tab="tron_trc20"]');
@@ -1663,7 +1671,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     const switchTronBtn = el('switch-tron-btn');
     if (switchTronBtn) switchTronBtn.hidden = !tronEnabled;
     const stripeSoonPill = el('stripe-soon-pill');
-    if (stripeSoonPill) stripeSoonPill.hidden = stripeMeta.enabled;
+    if (stripeSoonPill) stripeSoonPill.hidden = stripeMeta.enabled || stripeMeta.accountDisabled;
 
     if (!tronEnabled && activeDepositRail === DEPOSIT_RAIL_TRON) {
       selectDepositRail(DEPOSIT_RAIL_BASE);
@@ -1672,19 +1680,17 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       updateTronCopy(b, tronIntent);
     }
     paintStripeCardState();
-    if (stripeMeta.enabled && stripeMeta.autoRechargeSupported && !arUnavailable) {
-      el('auto-recharge-panel').hidden = false;
+    showAutoRechargePanel();
+    if ((stripeMeta.enabled || stripeMeta.accountDisabled) && stripeMeta.autoRechargeSupported && !arUnavailable) {
       if (!arLoaded && !arLoading) {
         loadAutoRecharge();
       } else {
         syncAutoRechargeControls();
       }
-    } else {
-      el('auto-recharge-panel').hidden = true;
     }
     if (activeDepositRail === DEPOSIT_RAIL_STRIPE) {
       const badge = el('add-funds-badge');
-      if (badge) badge.textContent = stripeMeta.enabled ? 'Card · Stripe' : 'Card · Coming soon';
+      if (badge) badge.textContent = stripeRailBadge(stripeMeta);
     }
     paintConfirmBar();
   }
@@ -1702,6 +1708,10 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     if (!comingSoon || !liveWrap) return;
     comingSoon.hidden = stripeMeta.enabled;
     liveWrap.hidden = !stripeMeta.enabled;
+    const soonCopy = el('stripe-soon-copy');
+    if (!stripeSoonText) stripeSoonText = soonCopy.textContent;
+    el('stripe-soon-badge').textContent = stripeMeta.accountDisabled ? 'Not available' : 'Coming soon';
+    soonCopy.textContent = stripeMeta.accountDisabled ? cardPaymentsDisabledCopy(stripeMeta) : stripeSoonText;
     if (!stripeMeta.enabled) return;
 
     const stripeAmountInput = root.querySelector('#stripe-amount');
@@ -1914,7 +1924,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       if (next === DEPOSIT_RAIL_TRON) {
         badge.textContent = 'USDT · Tron TRC-20';
       } else if (next === DEPOSIT_RAIL_STRIPE) {
-        badge.textContent = stripeMeta.enabled ? 'Card · Stripe' : 'Card · Coming soon';
+        badge.textContent = stripeRailBadge(stripeMeta);
       } else {
         badge.textContent = 'USDC · Base';
       }
@@ -3253,13 +3263,23 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     return Boolean(d?.disputeFrozen || d?.clawbackOwedUsd > 0 || stripeMeta.disputeFrozen || stripeMeta.clawbackOwedUsd > 0);
   }
 
+  // Repainted when the key's lock state arrives, which can be after the settings.
+  function paintCardsOffNotice() {
+    const notice = autoRechargeCardsOffNotice(stripeMeta, { enabled: arState.data?.enabled, editable: !currentKeyLocked && !isAutoRechargeFrozen() });
+    if (notice) sayAr(notice);
+  }
+
+  function showAutoRechargePanel() {
+    el('auto-recharge-panel').hidden = !autoRechargePanelVisible(stripeMeta, { enabled: arState.data?.enabled, unavailable: arUnavailable });
+  }
+
   function syncAutoRechargeControls() {
     const d = arState.data;
     const frozen = isAutoRechargeFrozen();
     const editable = arState.ready && !currentKeyLocked && !arBusy && !frozen;
     if (arForm) {
       for (const c of arForm.querySelectorAll('input, button')) {
-        c.disabled = !editable;
+        c.disabled = !editable || (stripeMeta.accountDisabled && c.type === 'number');
       }
     }
     if (arEnabledInput) {
@@ -3285,6 +3305,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       if (frozen) {
         badge.textContent = 'Paused (Dispute)';
         badge.className = 'badge err';
+      } else if (stripeMeta.accountDisabled && v.enabled) {
+        badge.textContent = 'Paused (Cards off)';
+        badge.className = 'badge';
       } else if (v.circuitOpen) {
         badge.textContent = 'Paused (Declined)';
         badge.className = 'badge';
@@ -3342,11 +3365,14 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     } else {
       sayAr('');
     }
+    paintCardsOffNotice();
     syncAutoRechargeControls();
+    // Also after a save: with cards off, the panel closes once it is off.
+    showAutoRechargePanel();
   }
 
   async function loadAutoRecharge() {
-    if (!stripeMeta.enabled || !stripeMeta.autoRechargeSupported || arLoading || arUnavailable) return;
+    if (!(stripeMeta.enabled || stripeMeta.accountDisabled) || !stripeMeta.autoRechargeSupported || arLoading || arUnavailable) return;
     arLoading = true;
     try {
       const payload = await getAutoRecharge();
@@ -3466,6 +3492,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       if (closed) return;
       currentKeyLocked = keysView(keys).locked;
       paintStripeCardState();
+      paintCardsOffNotice();
       syncAutoRechargeControls();
       paintAlert(payload, currentKeyLocked);
       el('alert-panel').hidden = false;
@@ -3475,6 +3502,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       if (closed) return;
       currentKeyLocked = keysView(keys).locked;
       paintStripeCardState();
+      paintCardsOffNotice();
       syncAutoRechargeControls();
       if (featureUnavailable(err)) return;
       alertState = { ready: false, locked: false, hasUrl: false };
