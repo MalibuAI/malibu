@@ -4,6 +4,7 @@ import {
   formatTokenCount, formatMicroUsd, estimateUsageRowUsd,
   aggregateLocalUsage, inferPlan, quotaPct, fetchNetworkOverview,
 } from '../api.js';
+import { CREATE_KEY_LABEL, createNoLoginKey } from '../no-login-key.mjs';
 import { invalidLocalKeyRecovery, clearFailedRecovery } from '../credential-state.mjs';
 import { mountPlansBanner } from '../plans-banner.mjs';
 import { evaluateUpgradePromptState, renderUpgradePromptHtml } from './upgrade-prompt.mjs';
@@ -116,23 +117,17 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
   async function handlePrepaidCreate(btn) {
     btn.disabled = true;
     try {
-      const res = await createPrepaidAccount();
-      const apiKey = res?.api_key || res?.key || '';
-      if (!apiKey) {
-        toast?.('Prepaid account created — inspect API keys or Billing.', 'error');
-        btn.disabled = false;
-        return;
-      }
-      if (!saveKey(apiKey)) {
-        toast?.('Could not store API key in this browser.', 'error');
+      const choice = await createNoLoginKey({
+        create: createPrepaidAccount, save: saveKey, hasCurrentKey: authMode() === 'key',
+      });
+      if (choice === 'keep') {
         btn.disabled = false;
         return;
       }
       onAuthChanged?.();
-      toast?.('Keyless USDC account created and saved on this device. Back up your key in API keys.');
       await render();
     } catch (e) {
-      toast?.(e?.message || 'Could not create keyless prepaid account.', 'error');
+      toast?.(e?.message || 'Could not create an API key.', 'error');
       btn.disabled = false;
     }
   }
@@ -214,11 +209,11 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         <div class="auth-banner">
           <div>
             <h2>Sign in or fund a Pay-As-You-Go account</h2>
-            <p>Sign in with ${oauthProviders}, or an active Phantom / EVM wallet to unlock <strong>1,000,000 free tokens/day</strong> on eligible free-tier models (no card, no KYC). Brand-new empty wallets start in prepaid mode and unlock the 1M/day tier after any $1+ deposit, or you can create a keyless USDC prepaid API account for pay-per-token routing.</p>
+            <p>Sign in with ${oauthProviders}, or an active Phantom / EVM wallet to unlock <strong>1,000,000 free tokens/day</strong> on eligible free-tier models (no card, no KYC). Brand-new empty wallets start in prepaid mode and unlock the 1M/day tier after any $1+ deposit, or you can create an API key without signing in and pay as you go. That key can't be recovered if you lose it.</p>
           </div>
           <div class="row" style="margin-top:0;">
             <button class="btn" type="button" data-action="signin">Sign in</button>
-            <button class="btn ghost" type="button" data-action="prepaid">Create keyless USDC key</button>
+            <button class="btn ghost" type="button" data-action="prepaid">${CREATE_KEY_LABEL}</button>
             <button class="btn ghost" type="button" data-go="chat">Open Chat →</button>
           </div>
         </div>

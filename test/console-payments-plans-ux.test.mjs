@@ -203,7 +203,7 @@ test('renderSignedOutHtml and renderPlanIncludedRowsHtml present clean tabular r
 
   const defaultHtml = renderSignedOutHtml('');
   assert.match(defaultHtml, /Card \(Stripe\), Base USDC, or Tron USDT/);
-  assert.match(defaultHtml, /Create keyless paid key/);
+  assert.match(defaultHtml, /Create API key without signing in/);
   assert.match(defaultHtml, /Most Popular/);
   assert.match(defaultHtml, /Flash tokens/);
   // The signed-out preview sells the launched $29 plan with its real limits.

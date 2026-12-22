@@ -50,7 +50,7 @@ export function renderSignedOutTicketsHtml(esc) {
       <h2>Support and Tickets</h2>
       <p class="hint">Sign in to open account-linked tickets, attach a recent request ID, and keep your full support history here. If you just have a quick question before signing in, open the live chat drawer in the bottom-right corner.</p>
       <div class="row">
-        <button class="btn" type="button" data-signin>Sign in (GitHub or Wallet)</button>
+        <button class="btn" type="button" data-signin>Sign in</button>
         <button class="btn ghost" type="button" data-open-support-chat>Open live chat</button>
       </div>
     </div>`;
