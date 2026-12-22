@@ -516,9 +516,12 @@ test('no /vs/ page types a Claude price or saving by hand', () => {
   for (const slug of ['', 'boundless/', 'cloud-apis/', 'maple/', 'venice/']) {
     const html = readFileSync(new URL(`../vs/${slug}index.html`, import.meta.url), 'utf8');
     assert.match(html, /<!--live:model-rate:claude-sonnet-5\.5-->/);
+    // A live rate can gain the member "*", so the page needs the note and no PAYG label beside it.
+    assert.match(html, /<!--live:member-price-note-->/, `vs/${slug} is missing the member note`);
+    assert.doesNotMatch(html, /<!--\/live:model-(?:rate:[\w./-]+|savings)-->(?:<\/span>\s*<span class="vs-rate-sub">|[^<]*)PAYG/, `vs/${slug} labels a live rate PAYG`);
     const typed = html.replace(/<!--live:(model-(?:rate|savings))[\s\S]*?<!--\/live:\1[^>]*-->/g, '');
     // $2.00 / $10.00 is the official Sonnet price in the competitor column.
-    assert.doesNotMatch(typed, /Claude (?:Sonnet|Opus|Fable) 5\.\d[^<$]{0,12}\$(?!2\.00 \/ \$10\.00)\d/, `vs/${slug} types a Claude rate`);
+    assert.doesNotMatch(typed, /(?:Sonnet|Opus|Fable)[ -]5\.\d[^<$]{0,12}\$(?!2\.00 \/ \$10\.00)\d/i, `vs/${slug} types a Claude rate`);
     for (const [row] of typed.matchAll(/<tr>[\s\S]*?<\/tr>/g)) {
       if (!/<td[^>]*>\s*(?:<strong>)?Claude (?:Sonnet|Opus|Fable)/.test(row)) continue;
       assert.doesNotMatch(row, /vs-col-malibu(?:(?!<\/td>)[\s\S])*?<span class="vs-rate">\$/, `vs/${slug} types a Claude rate`);
