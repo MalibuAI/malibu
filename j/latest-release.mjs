@@ -8,8 +8,10 @@
 // CLI-only Latest: since v1.8.329 the CLI releases (vX.Y.Z) no longer carry a
 // Malibu-vX.Y.Z.dmg; Malibu.app ships separately as app-vX.Y.Z releases. A
 // Latest with no DMG asset at all is therefore "no newer verified DMG", not a
-// broken release: resolveLatestMalibuRelease throws an error carrying
-// LATEST_RELEASE_NO_DMG, the prebuild keeps the pin, and
+// broken release: once the release itself is an immutable published vX.Y.Z
+// tag, resolveLatestMalibuRelease throws an error carrying
+// LATEST_RELEASE_NO_DMG (a non-vX.Y.Z Latest, e.g. app-v*, carries
+// LATEST_RELEASE_NOT_MALIBU_TAG), the prebuild keeps the pin, and
 // resolvePublicMalibuRelease serves the pinned release after running the same
 // immutable/digest/checksum/provenance binding on it (plus an exact match on the
 // committed pin tag, URL and DMG digest). A Latest that carries some DMG but
@@ -39,6 +41,15 @@ export const PINNED_RELEASE_API_URL =
   `https://api.github.com/repos/${REPO}/releases/tags/${MALIBU_RELEASE_TAG}`;
 // Error code for a Latest release that carries no .dmg asset at all (CLI-only).
 export const LATEST_RELEASE_NO_DMG = 'LATEST_RELEASE_NO_DMG';
+// Error code for a Latest whose tag is not a CLI vX.Y.Z tag (e.g. app-vX.Y.Z).
+export const LATEST_RELEASE_NOT_MALIBU_TAG = 'LATEST_RELEASE_NOT_MALIBU_TAG';
+const KEEP_PIN_CODES = new Set([LATEST_RELEASE_NO_DMG, LATEST_RELEASE_NOT_MALIBU_TAG]);
+
+// True for a Latest that is not broken but simply offers no DMG the site can
+// verify; callers keep the verified pin for these and fail closed otherwise.
+export function isKeepPinLatestError(error) {
+  return KEEP_PIN_CODES.has(error?.code);
+}
 
 const CHECKSUM_ASSET = 'checksums.txt';
 const CHECKSUM_SIG_ASSET = 'checksums.txt.sig';
@@ -159,7 +170,7 @@ function assetMap(release) {
   return assets;
 }
 
-export function bindLatestMalibuRelease(release, checksumText, provenance) {
+function assertImmutablePublishedTag(release) {
   const tag = release?.tag_name;
   if (
     typeof tag !== 'string'
@@ -172,6 +183,11 @@ export function bindLatestMalibuRelease(release, checksumText, provenance) {
   ) {
     throw new Error('latest-release is not an immutable published Malibu tag');
   }
+  return tag;
+}
+
+export function bindLatestMalibuRelease(release, checksumText, provenance) {
+  const tag = assertImmutablePublishedTag(release);
 
   const dmgAsset = dmgNameForTag(tag);
   const assets = assetMap(release);
@@ -236,9 +252,16 @@ async function resolveMalibuReleaseFrom(apiURL, fetchImpl) {
   const release = decodeJSON(releaseBytes, 'release');
   const tag = release?.tag_name;
   if (typeof tag !== 'string' || !TAG_RE.test(tag)) {
-    throw new Error('latest-release tag is not a Malibu version');
+    // Not a CLI vX.Y.Z tag (for example an app-vX.Y.Z release marked Latest):
+    // nothing here the site can verify, so callers keep the pin.
+    const error = new Error('latest-release tag is not a Malibu version');
+    error.code = LATEST_RELEASE_NOT_MALIBU_TAG;
+    throw error;
   }
   const assets = assetMap(release);
+  // Release-level binding runs before the CLI-only check, so a mutable, draft
+  // or prerelease Latest still fails closed even when it carries no DMG.
+  assertImmutablePublishedTag(release);
   if (!hasAnyDmgAsset(assets)) {
     // CLI-only release: nothing here for the download button. Callers decide
     // whether to keep the pin; nothing about this release is trusted.
@@ -327,13 +350,14 @@ export async function resolvePinnedMalibuRelease(fetchImpl = fetch) {
 }
 
 // What /api/malibu-release serves: GitHub Latest when it carries a verified
-// DMG, otherwise (CLI-only Latest) the verified fallback pin. Every other
-// Latest failure still propagates so the endpoint fails closed.
+// DMG, otherwise (an immutable CLI-only Latest, or a Latest whose tag is not a
+// CLI vX.Y.Z tag) the verified fallback pin. Every other Latest failure still
+// propagates so the endpoint fails closed.
 export async function resolvePublicMalibuRelease(fetchImpl = fetch) {
   try {
     return await resolveLatestMalibuRelease(fetchImpl);
   } catch (error) {
-    if (error?.code !== LATEST_RELEASE_NO_DMG) throw error;
+    if (!isKeepPinLatestError(error)) throw error;
     return resolvePinnedMalibuRelease(fetchImpl);
   }
 }

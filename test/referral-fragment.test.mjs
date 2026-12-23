@@ -506,6 +506,18 @@ test('verifyReferralDownload keeps the pin byte gate when GitHub Latest is CLI-o
   assert.equal(seen.some((href) => href.startsWith(cliOnly.base)), false);
 });
 
+test('verifyReferralDownload fail-closes when a CLI-only Latest is not immutable', async () => {
+  const mutable = bindableLatest('v1.8.999');
+  mutable.release.assets = mutable.release.assets.filter((a) => !a.name.endsWith('.dmg'));
+  mutable.release.immutable = false;
+  const { fetchImpl, seen } = mockLatestFetch(mutable);
+  await assert.rejects(
+    () => verifyReferralDownload(fetchImpl),
+    /latest-release is not an immutable published Malibu tag/,
+  );
+  assert.equal(seen.some((href) => href.includes('/releases/tags/v1.8.328')), false);
+});
+
 test('verifyReferralDownload still fail-closes when Latest carries a DMG under an unexpected name', async () => {
   const odd = bindableLatest('v1.8.999');
   const dmg = odd.release.assets.find((a) => a.name.endsWith('.dmg'));

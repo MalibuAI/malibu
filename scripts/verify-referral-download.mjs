@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
 import {
-  LATEST_RELEASE_NO_DMG,
+  isKeepPinLatestError,
   resolveLatestMalibuRelease,
 } from '../j/latest-release.mjs';
 import {
@@ -112,9 +112,10 @@ function decodeJSON(bytes, label) {
 }
 
 function isUnresolvedLatestError(error) {
-  // A CLI-only Latest (no .dmg asset at all, the normal shape since v1.8.329)
-  // is "no newer verified DMG": keep the pin and run the full pin gate below.
-  if (error?.code === LATEST_RELEASE_NO_DMG) return true;
+  // An immutable CLI-only Latest (no .dmg asset at all, the normal shape since
+  // v1.8.329) or a non-vX.Y.Z Latest is "no newer verified DMG": keep the pin
+  // and run the full pin gate below.
+  if (isKeepPinLatestError(error)) return true;
   const message = error instanceof Error ? error.message : String(error);
   return (
     message.startsWith('latest-release request failed')

@@ -339,7 +339,7 @@ function cliOnlyLatestJSON(tag = CLI_ONLY_TAG) {
   };
 }
 
-function pinnedFixture({ dmgSHA = SIGNED_DMG_SHA } = {}) {
+function pinnedFixture({ dmgSHA = SIGNED_DMG_SHA, checksums = SIGNED_CHECKSUMS } = {}) {
   const provenance = JSON.stringify({
     schema_version: 1,
     repository: 'MalibuAI/malibu-apple',
@@ -359,7 +359,7 @@ function pinnedFixture({ dmgSHA = SIGNED_DMG_SHA } = {}) {
       {
         name: 'checksums.txt',
         browser_download_url: PIN_BASE + 'checksums.txt',
-        digest: `sha256:${sha256(SIGNED_CHECKSUMS)}`,
+        digest: `sha256:${sha256(checksums)}`,
       },
       {
         name: 'checksums.txt.sig',
@@ -373,7 +373,7 @@ function pinnedFixture({ dmgSHA = SIGNED_DMG_SHA } = {}) {
       },
     ],
   };
-  return { release, provenance };
+  return { release, provenance, checksums };
 }
 
 function cliOnlyThenPinFetch({ latest = cliOnlyLatestJSON(), pinned = pinnedFixture() } = {}) {
@@ -383,7 +383,7 @@ function cliOnlyThenPinFetch({ latest = cliOnlyLatestJSON(), pinned = pinnedFixt
     seen.push(href);
     if (href === LATEST_RELEASE_API_URL) return fakeResponse(href, JSON.stringify(latest));
     if (href === PINNED_RELEASE_API_URL) return fakeResponse(href, JSON.stringify(pinned.release));
-    if (href === PIN_BASE + 'checksums.txt') return fakeResponse(href, SIGNED_CHECKSUMS, 'text/plain');
+    if (href === PIN_BASE + 'checksums.txt') return fakeResponse(href, pinned.checksums, 'text/plain');
     if (href === PIN_BASE + 'checksums.txt.sig') {
       return fakeResponse(href, new Uint8Array(PIN_SIG_BYTES), 'application/octet-stream');
     }
@@ -445,11 +445,49 @@ test('resolvePublicMalibuRelease serves the verified pin when Latest has no DMG'
 });
 
 test('resolvePublicMalibuRelease refuses a pin that drifted from the committed digest', async () => {
-  const { fetchImpl } = cliOnlyThenPinFetch({ pinned: pinnedFixture({ dmgSHA: 'c'.repeat(64) }) });
+  // Internally consistent release (checksums + provenance bind the new digest),
+  // so only the exact-match guard against the committed pin can refuse it.
+  const driftSHA = 'c'.repeat(64);
+  const { fetchImpl } = cliOnlyThenPinFetch({
+    pinned: pinnedFixture({ dmgSHA: driftSHA, checksums: `${driftSHA}  ${PIN_DMG}\n` }),
+  });
   await assert.rejects(
     () => resolvePublicMalibuRelease(fetchImpl),
-    /checksum list does not bind the public DMG|committed fallback pin/,
+    /^Error: pinned release does not match the committed fallback pin$/,
   );
+});
+
+test('a mutable CLI-only Latest fails closed instead of falling back to the pin', async () => {
+  const mutable = cliOnlyLatestJSON();
+  mutable.immutable = false;
+  const { fetchImpl, seen } = cliOnlyThenPinFetch({ latest: mutable });
+  await assert.rejects(
+    () => resolvePublicMalibuRelease(fetchImpl),
+    (error) => error.code === undefined
+      && /latest-release is not an immutable published Malibu tag/.test(error.message),
+  );
+  assert.deepEqual(seen, [LATEST_RELEASE_API_URL]);
+});
+
+test('resolvePublicMalibuRelease serves the verified pin when an app-v* release is Latest', async () => {
+  const appLatest = {
+    tag_name: 'app-v1.9.1',
+    draft: false,
+    prerelease: false,
+    immutable: true,
+    target_commitish: COMMIT,
+    assets: [{
+      name: 'Malibu-app-v1.9.1.dmg',
+      browser_download_url:
+        'https://github.com/MalibuAI/malibu-apple/releases/download/app-v1.9.1/Malibu-app-v1.9.1.dmg',
+      digest: `sha256:${DMG_SHA}`,
+    }],
+  };
+  const { fetchImpl, seen } = cliOnlyThenPinFetch({ latest: appLatest });
+  const release = await resolvePublicMalibuRelease(fetchImpl);
+  assert.equal(release.tag, MALIBU_RELEASE_TAG);
+  assert.equal(release.sha256, SIGNED_DMG_SHA);
+  assert.equal(seen.some((href) => href.includes('/app-v1.9.1/')), false);
 });
 
 test('resolvePublicMalibuRelease keeps failing closed for other Latest failures', async () => {
