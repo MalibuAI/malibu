@@ -265,6 +265,10 @@ function readExplicitStoredMarketingConsent(storage) {
  * Fetches whether explicit opt-in marketing consent is required for the
  * visitor's country. Caches valid responses per page load and fails closed
  * (`true`) on errors or timeouts without poisoning the cache.
+ *
+ * When an explicit stored choice (`stcm.consent.marketing`) already exists,
+ * skips the network call and resolves to `cachedOptInRequired` (`null` if no
+ * fetch has run yet).
  */
 export function prefetchConsentRegion({
   storage,
@@ -274,7 +278,7 @@ export function prefetchConsentRegion({
 } = {}) {
   const resolvedStorage = storage === undefined ? safeLocalStorage() : storage;
   if (readExplicitStoredMarketingConsent(resolvedStorage) !== null) {
-    return Promise.resolve(cachedOptInRequired ?? true);
+    return Promise.resolve(cachedOptInRequired);
   }
   if (cachedOptInRequired !== null) {
     return Promise.resolve(cachedOptInRequired);
@@ -324,8 +328,8 @@ export function prefetchConsentRegion({
   return promise;
 }
 
-export function ensureMarketingConsentRegion(opts) {
-  return prefetchConsentRegion(opts);
+export function ensureMarketingConsentRegion({ timeoutMs = 800, ...rest } = {}) {
+  return prefetchConsentRegion({ timeoutMs, ...rest });
 }
 
 /**

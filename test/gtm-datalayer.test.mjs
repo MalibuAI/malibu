@@ -601,13 +601,13 @@ test('prefetchConsentRegion and ensureMarketingConsentRegion cache valid values 
   resetConsentRegionCache();
   let calls = 0;
 
-  // Skips fetch when explicit stored consent already exists.
+  // Skips fetch when explicit stored consent already exists (returns null before any fetch).
   const stored = memoryStorage({ [MARKETING_CONSENT_STORAGE_KEY]: 'true' });
   const skipped = await prefetchConsentRegion({
     storage: stored,
     fetchFn: async () => { calls += 1; return { ok: true, json: async () => ({ opt_in_required: false }) }; },
   });
-  assert.equal(skipped, true);
+  assert.equal(skipped, null);
   assert.equal(calls, 0);
 
   // HTTP 500, network error, and malformed JSON fail closed without caching.
@@ -652,6 +652,7 @@ test('prefetchConsentRegion and ensureMarketingConsentRegion cache valid values 
 });
 
 test('api/consent-region classifies EEA/UK/CH and unknown countries as opt-in and sets no-store headers', async () => {
+  assert.deepEqual(consentRegionHandler.EEA_UK_CH_REGIONS, EEA_UK_CH_REGIONS);
   const callApi = async (method, countryHeader) => {
     const headers = {};
     let body = '';
