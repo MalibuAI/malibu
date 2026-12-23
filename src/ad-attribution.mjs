@@ -1,8 +1,17 @@
 export const AD_ATTRIBUTION_STORAGE_KEY = 'malibu.ad.attribution';
 export const AD_ATTRIBUTION_COOKIE_NAME = 'malibu_ad_attr';
 export const MARKETING_CONSENT_STORAGE_KEY = 'stcm.consent.marketing';
+export const CONSENT_REGION_ENDPOINT = '/api/consent-region';
 export const AD_ATTRIBUTION_WINDOW_DAYS = 90;
 export const AD_ATTRIBUTION_WINDOW_MS = AD_ATTRIBUTION_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+
+let cachedOptInRequired = null;
+let inFlightConsentRegion = null;
+
+export function resetConsentRegionCache() {
+  cachedOptInRequired = null;
+  inFlightConsentRegion = null;
+}
 
 const AD_PARAM_KEYS = Object.freeze([
   'utm_source',
@@ -223,20 +232,120 @@ function safeDataLayer() {
   }
 }
 
-/**
- * Resolves explicit marketing consent (fail-closed). Checks stored Silktide
- * choice first, then merges Consent Mode v2 `consent`/`update` entries in
- * `dataLayer` (handling both Arrays and `Arguments` objects).
- */
-export function readMarketingConsent({ storage, dataLayer } = {}) {
-  const resolvedStorage = storage === undefined ? safeLocalStorage() : storage;
-  const resolvedDataLayer = dataLayer === undefined ? safeDataLayer() : dataLayer;
+function safeNavigator() {
   try {
-    const stored = normalizeConsentFlag(resolvedStorage?.getItem?.(MARKETING_CONSENT_STORAGE_KEY));
+    return typeof navigator !== 'undefined' ? navigator : null;
+  } catch {
+    return null;
+  }
+}
+
+function readGlobalPrivacyOptOut(navigatorObj) {
+  try {
+    const nav = navigatorObj === undefined ? safeNavigator() : navigatorObj;
+    if (!nav) return false;
+    return nav.globalPrivacyControl === true || nav.doNotTrack === '1';
+  } catch {
+    // Fail closed if reading privacy signals throws.
+    return true;
+  }
+}
+
+function readExplicitStoredMarketingConsent(storage) {
+  try {
+    const stored = normalizeConsentFlag(storage?.getItem?.(MARKETING_CONSENT_STORAGE_KEY));
     if (stored === true || stored === false) return stored;
   } catch {
-    // ignore storage read errors and fall through to dataLayer
+    // ignore storage read errors
   }
+  return null;
+}
+
+/**
+ * Fetches whether explicit opt-in marketing consent is required for the
+ * visitor's country. Caches valid responses per page load and fails closed
+ * (`true`) on errors or timeouts without poisoning the cache.
+ *
+ * When an explicit stored choice (`stcm.consent.marketing`) already exists,
+ * skips the network call and resolves to `cachedOptInRequired` (`null` if no
+ * fetch has run yet).
+ */
+export function prefetchConsentRegion({
+  storage,
+  fetchFn,
+  endpoint = CONSENT_REGION_ENDPOINT,
+  timeoutMs = 1500,
+} = {}) {
+  const resolvedStorage = storage === undefined ? safeLocalStorage() : storage;
+  if (readExplicitStoredMarketingConsent(resolvedStorage) !== null) {
+    return Promise.resolve(cachedOptInRequired);
+  }
+  if (cachedOptInRequired !== null) {
+    return Promise.resolve(cachedOptInRequired);
+  }
+  const useDefaultFlight = fetchFn === undefined && endpoint === CONSENT_REGION_ENDPOINT;
+  if (useDefaultFlight && inFlightConsentRegion) {
+    return inFlightConsentRegion;
+  }
+  const resolvedFetch = fetchFn === undefined ? (typeof fetch === 'function' ? fetch : null) : fetchFn;
+  if (!resolvedFetch) {
+    return Promise.resolve(true);
+  }
+
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  let timer = null;
+  if (controller && Number.isFinite(timeoutMs) && timeoutMs > 0) {
+    timer = setTimeout(() => {
+      try { controller.abort(); } catch {}
+    }, timeoutMs);
+  }
+
+  const promise = Promise.resolve()
+    .then(() => resolvedFetch(endpoint, {
+      method: 'GET',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      ...(controller ? { signal: controller.signal } : {}),
+    }))
+    .then(async (res) => {
+      if (!res?.ok) return true;
+      const data = await res.json();
+      if (typeof data?.opt_in_required !== 'boolean') return true;
+      cachedOptInRequired = data.opt_in_required;
+      return data.opt_in_required;
+    })
+    .catch(() => true)
+    .finally(() => {
+      if (timer !== null) clearTimeout(timer);
+      if (useDefaultFlight && inFlightConsentRegion === promise) {
+        inFlightConsentRegion = null;
+      }
+    });
+
+  if (useDefaultFlight) {
+    inFlightConsentRegion = promise;
+  }
+  return promise;
+}
+
+export function ensureMarketingConsentRegion({ timeoutMs = 800, ...rest } = {}) {
+  return prefetchConsentRegion({ timeoutMs, ...rest });
+}
+
+/**
+ * Resolves marketing consent matching Consent Mode v2 in `<head>` and `/privacy/`:
+ * 1. Explicit stored Silktide choice (`stcm.consent.marketing`) always wins.
+ * 2. Explicit Consent Mode v2 `consent`/`update` entries in `dataLayer` merge
+ *    cumulatively across `ad_storage` and `ad_user_data`.
+ * 3. With no explicit choice, opt-in regions (EEA/UK/CH or unknown region) fail
+ *    closed (`false`); opt-out regions allow consent unless GPC or DNT is set.
+ */
+export function readMarketingConsent({ storage, dataLayer, navigatorObj, optInRequired } = {}) {
+  const resolvedStorage = storage === undefined ? safeLocalStorage() : storage;
+  const resolvedDataLayer = dataLayer === undefined ? safeDataLayer() : dataLayer;
+  const stored = readExplicitStoredMarketingConsent(resolvedStorage);
+  if (stored === true || stored === false) return stored;
+
   if (resolvedDataLayer && typeof resolvedDataLayer.length === 'number') {
     let adStorage = null;
     let adUserData = null;
@@ -253,16 +362,30 @@ export function readMarketingConsent({ storage, dataLayer } = {}) {
     if (adStorage === false || adUserData === false) return false;
     if (adStorage === true && adUserData === true) return true;
   }
-  return false;
+
+  const resolvedOptIn = typeof optInRequired === 'boolean'
+    ? optInRequired
+    : (cachedOptInRequired === false ? false : true);
+  if (resolvedOptIn) return false;
+  return !readGlobalPrivacyOptOut(navigatorObj);
 }
 
-export function adAttributionForCheckout({ storage, cookieStr, dataLayer, nowMs = Date.now() } = {}) {
+export function adAttributionForCheckout({
+  storage,
+  cookieStr,
+  dataLayer,
+  navigatorObj,
+  optInRequired,
+  nowMs = Date.now(),
+} = {}) {
   const resolvedStorage = storage === undefined ? safeLocalStorage() : storage;
   const resolvedCookieStr = cookieStr === undefined ? safeDocumentCookie() : cookieStr;
   const resolvedDataLayer = dataLayer === undefined ? safeDataLayer() : dataLayer;
   const marketingConsent = readMarketingConsent({
     storage: resolvedStorage,
     dataLayer: resolvedDataLayer,
+    navigatorObj,
+    optInRequired,
   });
   if (!marketingConsent) {
     return { marketing_consent: false };

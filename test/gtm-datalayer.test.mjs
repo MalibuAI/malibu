@@ -16,12 +16,17 @@ import {
   AD_ATTRIBUTION_COOKIE_NAME,
   AD_ATTRIBUTION_STORAGE_KEY,
   AD_ATTRIBUTION_WINDOW_MS,
+  CONSENT_REGION_ENDPOINT,
   MARKETING_CONSENT_STORAGE_KEY,
   adAttributionForCheckout,
   captureAdAttribution,
+  ensureMarketingConsentRegion,
+  prefetchConsentRegion,
   readMarketingConsent,
   readStoredAdAttribution,
+  resetConsentRegionCache,
 } from '../src/ad-attribution.mjs';
+import consentRegionHandler from '../api/consent-region.js';
 import {
   DL_PENDING_PURCHASE_KEY,
   DL_PURCHASES_KEY,
@@ -528,4 +533,168 @@ test('every page that hides the cookie icon keeps a link that reopens cookie set
     checked += 1;
   }
   assert.ok(checked > 20, `only ${checked} pages checked`);
+});
+
+test('readMarketingConsent and adAttributionForCheckout apply region defaults matching <head> and /privacy/', () => {
+  resetConsentRegionCache();
+  const empty = memoryStorage();
+  const t1 = 1_700_000_000_000;
+  const doc = fakeDoc('');
+  const gpcOn = { globalPrivacyControl: true, doNotTrack: '0' };
+  const dntOn = { globalPrivacyControl: false, doNotTrack: '1' };
+  const noOptOut = { globalPrivacyControl: false, doNotTrack: '0' };
+  const throwingNav = {};
+  Object.defineProperty(throwingNav, 'globalPrivacyControl', { get() { throw new Error('blocked'); } });
+
+  // Opt-in region (EEA/UK/CH) or unknown/uncached region stays fail-closed.
+  assert.equal(readMarketingConsent({ storage: empty, dataLayer: [], navigatorObj: noOptOut, optInRequired: true }), false);
+  assert.equal(readMarketingConsent({ storage: empty, dataLayer: [], navigatorObj: noOptOut }), false);
+
+  // Opt-out region (US/SG/IN) grants by default when no choice and no GPC/DNT.
+  assert.equal(readMarketingConsent({ storage: empty, dataLayer: [], navigatorObj: noOptOut, optInRequired: false }), true);
+  assert.equal(readMarketingConsent({ storage: empty, dataLayer: [], navigatorObj: gpcOn, optInRequired: false }), false);
+  assert.equal(readMarketingConsent({ storage: empty, dataLayer: [], navigatorObj: dntOn, optInRequired: false }), false);
+  assert.equal(readMarketingConsent({ storage: empty, dataLayer: [], navigatorObj: throwingNav, optInRequired: false }), false);
+
+  // Explicit banner choice always overrides region default and GPC/DNT.
+  const explicitGrant = memoryStorage({ [MARKETING_CONSENT_STORAGE_KEY]: 'true' });
+  assert.equal(readMarketingConsent({ storage: explicitGrant, dataLayer: [], navigatorObj: gpcOn, optInRequired: false }), true);
+  assert.equal(readMarketingConsent({ storage: explicitGrant, dataLayer: [], navigatorObj: dntOn, optInRequired: true }), true);
+  const explicitDeny = memoryStorage({ [MARKETING_CONSENT_STORAGE_KEY]: 'false' });
+  assert.equal(readMarketingConsent({ storage: explicitDeny, dataLayer: [], navigatorObj: noOptOut, optInRequired: false }), false);
+
+  // Explicit dataLayer denial overrides opt-out region default.
+  const dlDeny = [toArguments('consent', 'update', { ad_storage: 'granted', ad_user_data: 'denied' })];
+  assert.equal(readMarketingConsent({ storage: empty, dataLayer: dlDeny, navigatorObj: noOptOut, optInRequired: false }), false);
+
+  // Checkout attribution captures gclid in opt-out regions without banner click,
+  // and suppresses it in opt-in regions or when GPC/DNT is set.
+  captureAdAttribution({
+    search: '?utm_source=google&gclid=g_us_123',
+    pathname: '/unlimited/',
+    nowMs: t1,
+    storage: empty,
+    doc,
+    isHTTPS: true,
+  });
+  const usPayload = adAttributionForCheckout({
+    storage: empty,
+    cookieStr: doc.cookie,
+    dataLayer: [],
+    navigatorObj: noOptOut,
+    optInRequired: false,
+    nowMs: t1 + 1000,
+  });
+  assert.equal(usPayload.marketing_consent, true);
+  assert.equal(usPayload.gclid, 'g_us_123');
+  assert.deepEqual(
+    adAttributionForCheckout({ storage: empty, cookieStr: doc.cookie, dataLayer: [], navigatorObj: noOptOut, optInRequired: true, nowMs: t1 + 1000 }),
+    { marketing_consent: false },
+  );
+  assert.deepEqual(
+    adAttributionForCheckout({ storage: empty, cookieStr: doc.cookie, dataLayer: [], navigatorObj: gpcOn, optInRequired: false, nowMs: t1 + 1000 }),
+    { marketing_consent: false },
+  );
+});
+
+test('prefetchConsentRegion and ensureMarketingConsentRegion cache valid values and fail closed without poisoning cache', async () => {
+  resetConsentRegionCache();
+  let calls = 0;
+
+  // Skips fetch when explicit stored consent already exists (returns null before any fetch).
+  const stored = memoryStorage({ [MARKETING_CONSENT_STORAGE_KEY]: 'true' });
+  const skipped = await prefetchConsentRegion({
+    storage: stored,
+    fetchFn: async () => { calls += 1; return { ok: true, json: async () => ({ opt_in_required: false }) }; },
+  });
+  assert.equal(skipped, null);
+  assert.equal(calls, 0);
+
+  // HTTP 500, network error, and malformed JSON fail closed without caching.
+  const empty = memoryStorage();
+  assert.equal(await ensureMarketingConsentRegion({
+    storage: empty,
+    fetchFn: async () => { calls += 1; return { ok: false, status: 500, json: async () => ({ opt_in_required: false }) }; },
+  }), true);
+  assert.equal(await ensureMarketingConsentRegion({
+    storage: empty,
+    fetchFn: async () => { calls += 1; throw new Error('offline'); },
+  }), true);
+  assert.equal(await ensureMarketingConsentRegion({
+    storage: empty,
+    fetchFn: async () => { calls += 1; return { ok: true, json: async () => ({ opt_in_required: 'no' }) }; },
+  }), true);
+  assert.equal(calls, 3);
+  assert.equal(readMarketingConsent({ storage: empty, dataLayer: [], navigatorObj: { globalPrivacyControl: false, doNotTrack: '0' } }), false);
+
+  // Timeout aborts and fails closed without poisoning cache.
+  assert.equal(await ensureMarketingConsentRegion({
+    storage: empty,
+    timeoutMs: 15,
+    fetchFn: (_url, opts) => new Promise((_resolve, reject) => {
+      opts.signal.addEventListener('abort', () => reject(new Error('aborted')));
+    }),
+  }), true);
+
+  // Valid response caches opt_in_required: false and avoids duplicate fetches.
+  let okCalls = 0;
+  const fetchOk = async (url, opts) => {
+    okCalls += 1;
+    assert.equal(url, CONSENT_REGION_ENDPOINT);
+    assert.equal(opts.cache, 'no-store');
+    return { ok: true, json: async () => ({ opt_in_required: false }) };
+  };
+  assert.equal(await prefetchConsentRegion({ storage: empty, fetchFn: fetchOk }), false);
+  assert.equal(await ensureMarketingConsentRegion({ storage: empty, fetchFn: fetchOk }), false);
+  assert.equal(okCalls, 1);
+  assert.equal(readMarketingConsent({ storage: empty, dataLayer: [], navigatorObj: { globalPrivacyControl: false, doNotTrack: '0' } }), true);
+  resetConsentRegionCache();
+});
+
+test('api/consent-region classifies EEA/UK/CH and unknown countries as opt-in and sets no-store headers', async () => {
+  assert.deepEqual(consentRegionHandler.EEA_UK_CH_REGIONS, EEA_UK_CH_REGIONS);
+  const callApi = async (method, countryHeader) => {
+    const headers = {};
+    let body = '';
+    const res = {
+      statusCode: 0,
+      setHeader(k, v) { headers[k.toLowerCase()] = v; },
+      end(chunk = '') { body = chunk; },
+    };
+    const req = {
+      method,
+      headers: countryHeader === undefined ? {} : { 'x-vercel-ip-country': countryHeader },
+    };
+    await consentRegionHandler(req, res);
+    return { statusCode: res.statusCode, headers, body };
+  };
+
+  for (const cc of ['US', 'us', 'SG', 'IN', 'CA', 'AU']) {
+    const r = await callApi('GET', cc);
+    assert.equal(r.statusCode, 200);
+    assert.deepEqual(JSON.parse(r.body), { opt_in_required: false }, `expected false for ${cc}`);
+    assert.equal(r.headers['cache-control'], 'private, no-store');
+    assert.equal(r.headers['vercel-cdn-cache-control'], 'no-store');
+    assert.equal(r.headers.vary, 'x-vercel-ip-country');
+  }
+
+  for (const cc of EEA_UK_CH_REGIONS) {
+    const r = await callApi('GET', cc);
+    assert.equal(r.statusCode, 200);
+    assert.deepEqual(JSON.parse(r.body), { opt_in_required: true }, `expected true for ${cc}`);
+  }
+
+  for (const cc of [undefined, '', 'XX', 'T1', 'USA', '12', ['DE', 'US']]) {
+    const r = await callApi('GET', cc);
+    assert.equal(r.statusCode, 200);
+    assert.deepEqual(JSON.parse(r.body), { opt_in_required: true }, `expected fail-closed true for ${String(cc)}`);
+  }
+
+  const headRes = await callApi('HEAD', 'US');
+  assert.equal(headRes.statusCode, 200);
+  assert.equal(headRes.body, '');
+
+  const postRes = await callApi('POST', 'US');
+  assert.equal(postRes.statusCode, 405);
+  assert.equal(postRes.headers.allow, 'GET, HEAD');
 });
