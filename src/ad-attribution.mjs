@@ -328,7 +328,7 @@ export function prefetchConsentRegion({
   return promise;
 }
 
-export function ensureMarketingConsentRegion({ timeoutMs = 800, ...rest } = {}) {
+export function ensureMarketingConsentRegion({ timeoutMs = 1500, ...rest } = {}) {
   return prefetchConsentRegion({ timeoutMs, ...rest });
 }
 

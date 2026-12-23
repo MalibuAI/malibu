@@ -26,7 +26,11 @@ import {
   readStoredAdAttribution,
   resetConsentRegionCache,
 } from '../src/ad-attribution.mjs';
-import consentRegionHandler from '../api/consent-region.js';
+import consentRegionHandler, {
+  config as consentRegionConfig,
+  EEA_UK_CH_REGIONS as apiRegions,
+  isOptInRequiredForCountry,
+} from '../api/consent-region.mjs';
 import {
   DL_PENDING_PURCHASE_KEY,
   DL_PURCHASES_KEY,
@@ -652,21 +656,22 @@ test('prefetchConsentRegion and ensureMarketingConsentRegion cache valid values 
 });
 
 test('api/consent-region classifies EEA/UK/CH and unknown countries as opt-in and sets no-store headers', async () => {
-  assert.deepEqual(consentRegionHandler.EEA_UK_CH_REGIONS, EEA_UK_CH_REGIONS);
+  assert.equal(consentRegionConfig.runtime, 'edge');
+  assert.strictEqual(apiRegions, EEA_UK_CH_REGIONS);
+
   const callApi = async (method, countryHeader) => {
-    const headers = {};
-    let body = '';
-    const res = {
-      statusCode: 0,
-      setHeader(k, v) { headers[k.toLowerCase()] = v; },
-      end(chunk = '') { body = chunk; },
-    };
-    const req = {
+    const reqHeaders = new Headers();
+    if (countryHeader !== undefined) {
+      reqHeaders.set('x-vercel-ip-country', countryHeader);
+    }
+    const req = new Request('https://malibu.tech/api/consent-region', {
       method,
-      headers: countryHeader === undefined ? {} : { 'x-vercel-ip-country': countryHeader },
-    };
-    await consentRegionHandler(req, res);
-    return { statusCode: res.statusCode, headers, body };
+      headers: reqHeaders,
+    });
+    const res = await consentRegionHandler(req);
+    const body = await res.text();
+    const headers = Object.fromEntries(res.headers.entries());
+    return { statusCode: res.status, headers, body };
   };
 
   for (const cc of ['US', 'us', 'SG', 'IN', 'CA', 'AU']) {
@@ -684,11 +689,13 @@ test('api/consent-region classifies EEA/UK/CH and unknown countries as opt-in an
     assert.deepEqual(JSON.parse(r.body), { opt_in_required: true }, `expected true for ${cc}`);
   }
 
-  for (const cc of [undefined, '', 'XX', 'T1', 'USA', '12', ['DE', 'US']]) {
+  for (const cc of [undefined, '', 'XX', 'T1', 'USA', '12', 'DE, US']) {
     const r = await callApi('GET', cc);
     assert.equal(r.statusCode, 200);
     assert.deepEqual(JSON.parse(r.body), { opt_in_required: true }, `expected fail-closed true for ${String(cc)}`);
   }
+
+  assert.equal(isOptInRequiredForCountry(['DE', 'US']), true);
 
   const headRes = await callApi('HEAD', 'US');
   assert.equal(headRes.statusCode, 200);
