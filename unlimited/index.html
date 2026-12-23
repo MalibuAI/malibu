@@ -250,7 +250,7 @@
           </div>
           <div class="unl-spec-row">
             <dt>02 · concurrency</dt>
-            <dd><strong>2 concurrent agent streams</strong> included per $29 seat. No monthly token cap, no 5-hour or weekly walls, and never an overage bill. Heavy days shift to a paced slower lane instead of cutting you off.</dd>
+            <dd><strong>2 concurrent agent streams</strong> and <strong>8M weighted full-speed units</strong> per rolling 24 hours per $29 seat (1x output and reasoning, 0.25x uncached input, 0.005x cached input). Stack multiple seats on one account and the same API key for more full-speed allowance and concurrency. Past the 24h full-speed allowance, requests move to a server-side queued slow lane (400k to 200k units/hr per seat, with retryable HTTP 429 and <code>Retry-After</code> when sustained MAX-reasoning load exceeds the buffer) with no monthly token cap or overage bills.</dd>
           </div>
           <div class="unl-spec-row">
             <dt>03 · protocols</dt>
