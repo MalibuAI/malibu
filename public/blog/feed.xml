@@ -5,8 +5,15 @@
     <link>https://malibu.tech/blog/</link>
     <description>Engineering notes and network updates on uncensored AI routing, TEE confidential compute, and the Apple Silicon + NVIDIA fleet behind Malibu.</description>
     <language>en-us</language>
-    <lastBuildDate>Sat, 01 Aug 2026 00:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Wed, 23 Dec 2026 00:00:00 GMT</lastBuildDate>
     <atom:link href="https://malibu.tech/blog/feed.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Can a Mac run a large language model? The memory math</title>
+      <link>https://malibu.tech/blog/can-a-mac-run-large-language-models/</link>
+      <guid isPermaLink="true">https://malibu.tech/blog/can-a-mac-run-large-language-models/</guid>
+      <pubDate>Wed, 23 Dec 2026 00:00:00 GMT</pubDate>
+      <description>A Mac can serve a 100B-class open model today. The limit is unified memory and bandwidth, not compute. Here is the arithmetic, and where Apple Silicon honestly loses.</description>
+    </item>
     <item>
       <title>Malibu&apos;s pre-beta is rolling out, one Mac at a time</title>
       <link>https://malibu.tech/blog/meet-the-first-providers/</link>
