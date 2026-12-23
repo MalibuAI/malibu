@@ -32,6 +32,11 @@ test('Console seat hint clarifies seats stack on the same account and API key', 
     renewal_date_utc: '2027-01-20T00:00:00Z',
   });
   const html = renderUnlimitedSubscriptionHtml({ sub, pendingSeats: 1 });
-  assert.ok(html.includes('stackable on this account and API key'));
-  assert.equal(/[\u2014\u2013]/.test(src.match(/stackable on this account and API key[^\n]*/)?.[0] || ''), false);
+  assert.ok(
+    html.includes('2 streams and 8M full-speed units/24h each), stackable on this account and API key.'),
+    `unexpected rendered seat hint in: ${html.slice(0, 600)}`,
+  );
+  const lineMatch = src.match(/[^\n]*stackable on this account and API key[^\n]*/);
+  assert.ok(lineMatch, 'expected seat hint line in source');
+  assert.equal(/[\u2014\u2013]/.test(lineMatch[0]), false, 'seat hint line must not contain em/en dashes');
 });
