@@ -593,7 +593,7 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
           : `New total ${money(seatUnit * pending)}/${unit} from your next renewal. This period keeps its current seats.`)
         : sub.entitledSeats !== sub.seats
           ? `${sub.entitledSeats} seat${sub.entitledSeats === 1 ? '' : 's'} until the next renewal, then ${sub.seats}.`
-          : `${money(seatUnit)}/${unit} per seat, ${PRICING.concurrentStreamsPerSeat} streams each.`;
+          : `${money(seatUnit)}/${unit} per seat (${PRICING.concurrentStreamsPerSeat} streams and ${formatUnits(PRICING.fairUseUnitsPerDay)} full-speed units/24h each), stackable on this account and API key.`;
 
   const over = sub.trialEnded ? 'Your trial has ended' : 'Your paid period has ended';
   const bill = `${money(sub.priceUsd)} payment`;
