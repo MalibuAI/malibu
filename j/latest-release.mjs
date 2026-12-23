@@ -4,13 +4,41 @@
 // to that same tag. The fallback pin in release.mjs is only used when this
 // resolution fails (no-JS first paint, GitHub down, or a release that is not
 // yet immutable). Node-only — do not import this module from the landing pages.
+//
+// CLI-only Latest: since v1.8.329 the CLI releases (vX.Y.Z) no longer carry a
+// Malibu-vX.Y.Z.dmg; Malibu.app ships separately as app-vX.Y.Z releases. A
+// Latest with no DMG asset at all is therefore "no newer verified DMG", not a
+// broken release: resolveLatestMalibuRelease throws an error carrying
+// LATEST_RELEASE_NO_DMG, the prebuild keeps the pin, and
+// resolvePublicMalibuRelease serves the pinned release after running the same
+// immutable/digest/checksum/provenance binding on it (plus an exact match on the
+// committed pin tag, URL and DMG digest). A Latest that carries some DMG but
+// not the expected one still fails closed.
+//
+// app-vX.Y.Z releases are deliberately NOT resolved here. They ship
+// Malibu-app-vX.Y.Z.dmg with a plain .dmg.sha256, candidate-manifest.json and
+// appcast.xml, but no checksums.txt.sig signed by the release key committed in
+// release-signature.mjs and no release-provenance.json, so neither this module
+// nor the browser re-check in release.mjs could verify them. Serving them needs
+// a release-side signed checksum list + provenance (or an equivalent signature
+// the site can pin) first; until then the v1.8.328 pin stays the download.
 
 import { createHash } from 'node:crypto';
+
+import {
+  MALIBU_DMG_SHA256,
+  MALIBU_DOWNLOAD_URL,
+  MALIBU_RELEASE_TAG,
+} from './release.mjs';
 
 const REPO = 'MalibuAI/malibu-apple';
 const ALLOWED_REPOS = new Set(['Augustas11/macprovider', 'MalibuAI/malibu-apple']);
 export const LATEST_RELEASE_API_URL =
   `https://api.github.com/repos/${REPO}/releases/latest`;
+export const PINNED_RELEASE_API_URL =
+  `https://api.github.com/repos/${REPO}/releases/tags/${MALIBU_RELEASE_TAG}`;
+// Error code for a Latest release that carries no .dmg asset at all (CLI-only).
+export const LATEST_RELEASE_NO_DMG = 'LATEST_RELEASE_NO_DMG';
 
 const CHECKSUM_ASSET = 'checksums.txt';
 const CHECKSUM_SIG_ASSET = 'checksums.txt.sig';
@@ -190,10 +218,17 @@ export function bindLatestMalibuRelease(release, checksumText, provenance) {
   };
 }
 
-export async function resolveLatestMalibuRelease(fetchImpl = fetch) {
+function hasAnyDmgAsset(assets) {
+  for (const name of assets.keys()) {
+    if (typeof name === 'string' && name.toLowerCase().endsWith('.dmg')) return true;
+  }
+  return false;
+}
+
+async function resolveMalibuReleaseFrom(apiURL, fetchImpl) {
   const releaseBytes = await fetchBounded(
     fetchImpl,
-    LATEST_RELEASE_API_URL,
+    apiURL,
     TRUSTED_API_HOSTS,
     256 * 1024,
     'application/vnd.github+json',
@@ -204,6 +239,13 @@ export async function resolveLatestMalibuRelease(fetchImpl = fetch) {
     throw new Error('latest-release tag is not a Malibu version');
   }
   const assets = assetMap(release);
+  if (!hasAnyDmgAsset(assets)) {
+    // CLI-only release: nothing here for the download button. Callers decide
+    // whether to keep the pin; nothing about this release is trusted.
+    const error = new Error(`latest-release ${tag} carries no Malibu DMG`);
+    error.code = LATEST_RELEASE_NO_DMG;
+    throw error;
+  }
   const base = resolveReleaseBase(tag, assets);
   const checksumMeta = assets.get(CHECKSUM_ASSET);
   const checksumSigMeta = assets.get(CHECKSUM_SIG_ASSET);
@@ -263,4 +305,35 @@ export async function resolveLatestMalibuRelease(fetchImpl = fetch) {
     checksums,
     checksumsSig: Buffer.from(checksumSigBytes).toString('base64'),
   };
+}
+
+export async function resolveLatestMalibuRelease(fetchImpl = fetch) {
+  return resolveMalibuReleaseFrom(LATEST_RELEASE_API_URL, fetchImpl);
+}
+
+// The committed fallback pin, resolved through the same binding as Latest so
+// /api/malibu-release can hand the browser its signed checksum list. Anything
+// other than the exact committed tag, URL and DMG digest is refused.
+export async function resolvePinnedMalibuRelease(fetchImpl = fetch) {
+  const pinned = await resolveMalibuReleaseFrom(PINNED_RELEASE_API_URL, fetchImpl);
+  if (
+    pinned.tag !== MALIBU_RELEASE_TAG
+    || pinned.url !== MALIBU_DOWNLOAD_URL
+    || pinned.sha256 !== MALIBU_DMG_SHA256
+  ) {
+    throw new Error('pinned release does not match the committed fallback pin');
+  }
+  return pinned;
+}
+
+// What /api/malibu-release serves: GitHub Latest when it carries a verified
+// DMG, otherwise (CLI-only Latest) the verified fallback pin. Every other
+// Latest failure still propagates so the endpoint fails closed.
+export async function resolvePublicMalibuRelease(fetchImpl = fetch) {
+  try {
+    return await resolveLatestMalibuRelease(fetchImpl);
+  } catch (error) {
+    if (error?.code !== LATEST_RELEASE_NO_DMG) throw error;
+    return resolvePinnedMalibuRelease(fetchImpl);
+  }
 }

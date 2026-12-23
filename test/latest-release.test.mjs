@@ -1,13 +1,21 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import test from 'node:test';
 
 import {
   bindLatestMalibuRelease,
   LATEST_RELEASE_API_URL,
+  LATEST_RELEASE_NO_DMG,
+  PINNED_RELEASE_API_URL,
   resolveLatestMalibuRelease,
+  resolvePublicMalibuRelease,
 } from '../j/latest-release.mjs';
+import {
+  signedDmgSha256,
+  verifyReleaseChecksumsSignature,
+} from '../j/release-signature.mjs';
 import {
   fallbackMalibuRelease,
   githubMalibuDownloadUrl,
@@ -299,4 +307,206 @@ test('loadPublicMalibuRelease falls back to the pin on dishonest, unsigned, or d
       globalThis.fetch = original;
     }
   }
+});
+
+// --- CLI-only Latest (no DMG asset), the release shape since v1.8.329 ---
+
+const CLI_ONLY_TAG = 'v1.8.400';
+const PIN_BASE = `https://github.com/MalibuAI/malibu-apple/releases/download/${SIGNED_TAG}/`;
+const PIN_DMG = `Malibu-${SIGNED_TAG}.dmg`;
+const PIN_COMMIT = '2815e2ec4ba8b99f283d95eeb16fbe77d98d1cfd';
+const PIN_SIG_BYTES = Buffer.from(SIGNED_CHECKSUMS_SIG, 'base64');
+
+function cliOnlyLatestJSON(tag = CLI_ONLY_TAG) {
+  const base = `https://github.com/MalibuAI/malibu-apple/releases/download/${tag}/`;
+  const asset = (name, body) => ({
+    name,
+    browser_download_url: base + name,
+    digest: `sha256:${sha256(body)}`,
+  });
+  return {
+    tag_name: tag,
+    draft: false,
+    prerelease: false,
+    immutable: true,
+    target_commitish: COMMIT,
+    assets: [
+      asset('checksums.txt', 'cli checksums'),
+      asset('checksums.txt.sig', 'cli sig'),
+      asset('release-provenance.json', '{}'),
+      asset(`macprovider-cli-${tag}-darwin-arm64.tar.gz`, 'cli'),
+    ],
+  };
+}
+
+function pinnedFixture({ dmgSHA = SIGNED_DMG_SHA } = {}) {
+  const provenance = JSON.stringify({
+    schema_version: 1,
+    repository: 'MalibuAI/malibu-apple',
+    commit: PIN_COMMIT,
+    tag: SIGNED_TAG,
+    prerelease: false,
+    assets: { [PIN_DMG]: dmgSHA },
+  });
+  const release = {
+    tag_name: SIGNED_TAG,
+    draft: false,
+    prerelease: false,
+    immutable: true,
+    target_commitish: PIN_COMMIT,
+    assets: [
+      { name: PIN_DMG, browser_download_url: PIN_BASE + PIN_DMG, digest: `sha256:${dmgSHA}` },
+      {
+        name: 'checksums.txt',
+        browser_download_url: PIN_BASE + 'checksums.txt',
+        digest: `sha256:${sha256(SIGNED_CHECKSUMS)}`,
+      },
+      {
+        name: 'checksums.txt.sig',
+        browser_download_url: PIN_BASE + 'checksums.txt.sig',
+        digest: `sha256:${createHash('sha256').update(PIN_SIG_BYTES).digest('hex')}`,
+      },
+      {
+        name: 'release-provenance.json',
+        browser_download_url: PIN_BASE + 'release-provenance.json',
+        digest: `sha256:${sha256(provenance)}`,
+      },
+    ],
+  };
+  return { release, provenance };
+}
+
+function cliOnlyThenPinFetch({ latest = cliOnlyLatestJSON(), pinned = pinnedFixture() } = {}) {
+  const seen = [];
+  const fetchImpl = async (url) => {
+    const href = String(url);
+    seen.push(href);
+    if (href === LATEST_RELEASE_API_URL) return fakeResponse(href, JSON.stringify(latest));
+    if (href === PINNED_RELEASE_API_URL) return fakeResponse(href, JSON.stringify(pinned.release));
+    if (href === PIN_BASE + 'checksums.txt') return fakeResponse(href, SIGNED_CHECKSUMS, 'text/plain');
+    if (href === PIN_BASE + 'checksums.txt.sig') {
+      return fakeResponse(href, new Uint8Array(PIN_SIG_BYTES), 'application/octet-stream');
+    }
+    if (href === PIN_BASE + 'release-provenance.json') return fakeResponse(href, pinned.provenance);
+    throw new Error(`unexpected fetch ${href}`);
+  };
+  return { fetchImpl, seen };
+}
+
+test('resolveLatestMalibuRelease flags a CLI-only Latest without a DMG and fetches nothing else', async () => {
+  const { fetchImpl, seen } = cliOnlyThenPinFetch();
+  await assert.rejects(
+    () => resolveLatestMalibuRelease(fetchImpl),
+    (error) => error.code === LATEST_RELEASE_NO_DMG
+      && /latest-release v1\.8\.400 carries no Malibu DMG/.test(error.message),
+  );
+  assert.deepEqual(seen, [LATEST_RELEASE_API_URL]);
+});
+
+test('a Latest that carries an unexpected DMG still fails closed, not as CLI-only', async () => {
+  const latest = cliOnlyLatestJSON();
+  const base = `https://github.com/MalibuAI/malibu-apple/releases/download/${CLI_ONLY_TAG}/`;
+  latest.assets.push({
+    name: 'Malibu-app-v1.9.1.dmg',
+    browser_download_url: base + 'Malibu-app-v1.9.1.dmg',
+    digest: `sha256:${DMG_SHA}`,
+  });
+  const fetchImpl = async (url) => {
+    const href = String(url);
+    if (href === LATEST_RELEASE_API_URL) return fakeResponse(href, JSON.stringify(latest));
+    if (href.endsWith('/checksums.txt')) {
+      return fakeResponse(href, 'cli checksums', 'text/plain');
+    }
+    if (href.endsWith('/checksums.txt.sig')) {
+      return fakeResponse(href, 'cli sig', 'application/octet-stream');
+    }
+    if (href.endsWith('/release-provenance.json')) return fakeResponse(href, '{}');
+    throw new Error(`unexpected fetch ${href}`);
+  };
+  await assert.rejects(
+    () => resolvePublicMalibuRelease(fetchImpl),
+    (error) => error.code !== LATEST_RELEASE_NO_DMG
+      && /latest-release is missing Malibu-v1\.8\.400\.dmg/.test(error.message),
+  );
+});
+
+test('resolvePublicMalibuRelease serves the verified pin when Latest has no DMG', async () => {
+  const { fetchImpl, seen } = cliOnlyThenPinFetch();
+  const release = await resolvePublicMalibuRelease(fetchImpl);
+  assert.equal(release.tag, MALIBU_RELEASE_TAG);
+  assert.equal(release.url, MALIBU_DOWNLOAD_URL);
+  assert.equal(release.sha256, SIGNED_DMG_SHA);
+  assert.equal(isAcceptedMalibuDownload(release), true);
+  // The browser re-check in release.mjs accepts exactly this payload.
+  assert.equal(await verifyReleaseChecksumsSignature(release.checksums, release.checksumsSig), true);
+  assert.equal(signedDmgSha256(release.checksums, release.tag), release.sha256);
+  assert.equal(seen.includes(PINNED_RELEASE_API_URL), true);
+  assert.equal(seen.some((href) => href.endsWith(`/${PIN_DMG}`)), false);
+});
+
+test('resolvePublicMalibuRelease refuses a pin that drifted from the committed digest', async () => {
+  const { fetchImpl } = cliOnlyThenPinFetch({ pinned: pinnedFixture({ dmgSHA: 'c'.repeat(64) }) });
+  await assert.rejects(
+    () => resolvePublicMalibuRelease(fetchImpl),
+    /checksum list does not bind the public DMG|committed fallback pin/,
+  );
+});
+
+test('resolvePublicMalibuRelease keeps failing closed for other Latest failures', async () => {
+  const latest = latestReleaseJSON({ immutable: false });
+  const seen = [];
+  const fetchImpl = async (url) => {
+    const href = String(url);
+    seen.push(href);
+    if (href === LATEST_RELEASE_API_URL) return fakeResponse(href, JSON.stringify(latest));
+    if (href.endsWith('/checksums.txt.sig')) {
+      return fakeResponse(href, CHECKSUM_SIG, 'application/octet-stream');
+    }
+    if (href.endsWith('/checksums.txt')) return fakeResponse(href, CHECKSUM_TEXT, 'text/plain');
+    if (href.endsWith('/release-provenance.json')) {
+      return fakeResponse(href, JSON.stringify(PROVENANCE));
+    }
+    throw new Error(`unexpected fetch ${href}`);
+  };
+  await assert.rejects(
+    () => resolvePublicMalibuRelease(fetchImpl),
+    /latest-release is not an immutable published Malibu tag/,
+  );
+  assert.equal(seen.includes(PINNED_RELEASE_API_URL), false);
+});
+
+async function callReleaseAPI(fetchImpl) {
+  const handler = createRequire(import.meta.url)('../api/malibu-release.js');
+  const headers = {};
+  const res = {
+    statusCode: 0,
+    body: '',
+    setHeader(name, value) { headers[name.toLowerCase()] = value; },
+    end(body) { this.body = body; },
+  };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = fetchImpl;
+  try {
+    await handler({ method: 'GET' }, res);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  return { status: res.statusCode, headers, body: JSON.parse(res.body) };
+}
+
+test('/api/malibu-release serves the verified pin instead of 502 when Latest has no DMG', async () => {
+  const { fetchImpl } = cliOnlyThenPinFetch();
+  const { status, body, headers } = await callReleaseAPI(fetchImpl);
+  assert.equal(status, 200);
+  assert.equal(body.tag, MALIBU_RELEASE_TAG);
+  assert.equal(body.url, MALIBU_DOWNLOAD_URL);
+  assert.equal(body.sha256, SIGNED_DMG_SHA);
+  assert.equal(body.checksums, SIGNED_CHECKSUMS);
+  assert.match(headers['cache-control'], /s-maxage=300/);
+
+  const failing = await callReleaseAPI(async () => {
+    throw new Error('latest-release request failed: HTTP 502');
+  });
+  assert.equal(failing.status, 502);
+  assert.deepEqual(failing.body, { error: 'release_unavailable' });
 });
