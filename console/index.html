@@ -584,7 +584,7 @@
   import { modelDisplayName } from '../j/network-routability.mjs';
   import { canonicalCatalogId, listPrice, memberPriceMarkHtml, memberPriceShortNoteText } from '../src/models-data.mjs';
   import { captureFirstTouchReferral } from '../src/referral-attribution.mjs';
-  import { captureAdAttribution } from '../src/ad-attribution.mjs';
+  import { captureAdAttribution, prefetchConsentRegion } from '../src/ad-attribution.mjs';
   import { trackAuthComplete } from '../src/datalayer.mjs';
   import { mountPastDueBanner } from './plans-banner.mjs';
   import { isSafeStripePortalUrl, unlimitedRailPill, unlimitedReturnUrl } from './views/unlimited-subscription.mjs';
@@ -617,6 +617,7 @@
   // OAuth and wallet sign-in.
   captureFirstTouchReferral();
   captureAdAttribution();
+  prefetchConsentRegion();
 
   // Sidebar pill state for the key in use. The plan comes from the past-due
   // banner's own request, so the pill adds no API call.
