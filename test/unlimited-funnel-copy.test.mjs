@@ -6,16 +6,31 @@ import {
   parseUnlimitedSubscription,
   renderUnlimitedSubscriptionHtml,
 } from '../console/views/unlimited-subscription.mjs';
+import { UNLIMITED_FUNNEL_CONFIG } from '../src/unlimited-config.mjs';
 
-test('/unlimited/ concurrency spec includes exact weighted unit math, slow lane, and seat stacking copy', async () => {
+test('/unlimited/ concurrency spec matches /plans/ and UNLIMITED_FUNNEL_CONFIG pricing', async () => {
   const html = await readFile(new URL('../unlimited/index.html', import.meta.url), 'utf8');
+  const plansHtml = await readFile(new URL('../plans/index.html', import.meta.url), 'utf8');
+  const p = UNLIMITED_FUNNEL_CONFIG.pricing;
+  assert.equal(p.fairUseUnitsPerDay, 8_000_000);
+  assert.equal(p.slowLaneStartUnitsPerHour, 400_000);
+  assert.equal(p.slowLaneFloorUnitsPerHour, 200_000);
+  assert.equal(p.concurrentStreamsPerSeat, 2);
+
   const start = html.indexOf('02 · concurrency');
   assert.ok(start > 0, 'missing 02 · concurrency section');
   const snippet = html.slice(start, start + 900);
-  assert.ok(snippet.includes('8M weighted full-speed units'));
-  assert.ok(snippet.includes('0.005x'));
-  assert.ok(snippet.includes('400k to 200k'));
-  assert.ok(snippet.includes('Retry-After'));
+  for (const phrase of [
+    '8M weighted full-speed units',
+    '1x output and reasoning',
+    '0.25x uncached input',
+    '0.005x cached input',
+    '400k to 200k units/hr per seat',
+    'Retry-After',
+  ]) {
+    assert.ok(snippet.includes(phrase), `unlimited/index.html missing: ${phrase}`);
+    assert.ok(plansHtml.includes(phrase), `plans/index.html missing: ${phrase}`);
+  }
   assert.ok(snippet.includes('Stack multiple seats on one account'));
   assert.equal(/[\u2014\u2013]/.test(snippet), false, 'updated section must not contain em/en dashes');
 });
