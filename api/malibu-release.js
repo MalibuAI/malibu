@@ -14,9 +14,11 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const { resolveLatestMalibuRelease } = await import('../j/latest-release.mjs');
+    const { resolvePublicMalibuRelease } = await import('../j/latest-release.mjs');
     const { isAcceptedMalibuDownload } = await import('../j/release.mjs');
-    const release = await resolveLatestMalibuRelease();
+    // GitHub Latest when it carries a verified DMG; the verified fallback pin
+    // when Latest is a CLI-only release without one.
+    const release = await resolvePublicMalibuRelease();
     if (!isAcceptedMalibuDownload(release)) {
       throw new Error('resolved release failed public download checks');
     }

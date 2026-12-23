@@ -3,7 +3,10 @@
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
-import { resolveLatestMalibuRelease } from '../j/latest-release.mjs';
+import {
+  isKeepPinLatestError,
+  resolveLatestMalibuRelease,
+} from '../j/latest-release.mjs';
 import {
   isTagAtLeast,
   MALIBU_DMG_SHA256,
@@ -109,6 +112,10 @@ function decodeJSON(bytes, label) {
 }
 
 function isUnresolvedLatestError(error) {
+  // An immutable CLI-only Latest (no .dmg asset at all, the normal shape since
+  // v1.8.329) or a non-vX.Y.Z Latest is "no newer verified DMG": keep the pin
+  // and run the full pin gate below.
+  if (isKeepPinLatestError(error)) return true;
   const message = error instanceof Error ? error.message : String(error);
   return (
     message.startsWith('latest-release request failed')
@@ -231,7 +238,7 @@ export async function verifyReferralDownload(fetchImpl = fetch, options = {}) {
     latest = await resolveLatestMalibuRelease(fetchImpl);
   } catch (error) {
     // Pin remains the deploy authority when Latest cannot be resolved (GitHub
-    // outage, non-Malibu latest pointer). Fail closed when Latest resolves to a
+    // outage, non-Malibu latest pointer, CLI-only Latest without a DMG). Fail closed when Latest resolves to a
     // Malibu release tag that is missing assets, not immutable, or fails
     // digest/provenance validation. Log the message only — never headers or
     // tokens.

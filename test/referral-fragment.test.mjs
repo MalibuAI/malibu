@@ -492,6 +492,45 @@ test('verifyReferralDownload keeps the pin byte gate when GitHub Latest cannot r
   assert.equal(sawPinTag, true);
 });
 
+test('verifyReferralDownload keeps the pin byte gate when GitHub Latest is CLI-only without a DMG', async () => {
+  const cliOnly = bindableLatest('v1.8.999');
+  cliOnly.release.assets = cliOnly.release.assets.filter((a) => !a.name.endsWith('.dmg'));
+  let sawPinTag = false;
+  const { fetchImpl, seen } = mockLatestFetch(cliOnly, () => {
+    sawPinTag = true;
+    throw new Error('pin probe');
+  });
+  await assert.rejects(() => verifyReferralDownload(fetchImpl), /pin probe/);
+  assert.equal(sawPinTag, true);
+  // Nothing from the CLI-only release is fetched or trusted.
+  assert.equal(seen.some((href) => href.startsWith(cliOnly.base)), false);
+});
+
+test('verifyReferralDownload fail-closes when a CLI-only Latest is not immutable', async () => {
+  const mutable = bindableLatest('v1.8.999');
+  mutable.release.assets = mutable.release.assets.filter((a) => !a.name.endsWith('.dmg'));
+  mutable.release.immutable = false;
+  const { fetchImpl, seen } = mockLatestFetch(mutable);
+  await assert.rejects(
+    () => verifyReferralDownload(fetchImpl),
+    /latest-release is not an immutable published Malibu tag/,
+  );
+  assert.equal(seen.some((href) => href.includes('/releases/tags/v1.8.328')), false);
+});
+
+test('verifyReferralDownload still fail-closes when Latest carries a DMG under an unexpected name', async () => {
+  const odd = bindableLatest('v1.8.999');
+  const dmg = odd.release.assets.find((a) => a.name.endsWith('.dmg'));
+  dmg.name = 'Malibu-app-v1.9.1.dmg';
+  dmg.browser_download_url = odd.base + dmg.name;
+  const { fetchImpl, seen } = mockLatestFetch(odd);
+  await assert.rejects(
+    () => verifyReferralDownload(fetchImpl),
+    /latest-release is missing Malibu-v1\.8\.999\.dmg/,
+  );
+  assert.equal(seen.some((href) => href.includes('/releases/tags/v1.8.328')), false);
+});
+
 test('host download button, version, and digest all serve the pinned release', async () => {
   const [host, releaseSource] = await Promise.all([
     readFile(new URL('../host/index.html', import.meta.url), 'utf8'),
