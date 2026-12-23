@@ -287,11 +287,33 @@ test('subscription card has seat stepper, lane meter, UTC reset, cancel and port
   assert.match(html, /data-unl-seats-save/);
   assert.match(html, /Slow lane, paced to 200k units an hour/);
   assert.match(html, /next request admitted 10:02 UTC/);
-  assert.match(html, /full speed resets 00:00 UTC/);
+  assert.match(html, /full speed returns 00:00 UTC/);
   assert.match(html, /data-unl-cancel/);
   assert.match(html, /data-unl-portal/);
   assert.match(html, /Jan 17, 2027, 10:00 UTC/);
   assert.match(html, /One click cancels renewal/);
+
+  const fastSub = parseUnlimitedSubscription({
+    unlimited: {
+      active: true, agents: 1, subscription_status: 'active', renewal_date_utc: '2027-01-17T10:00:00Z',
+      lane: 'fast', fair_use_units_24h: 6_600_000, fair_use_units_per_day: 8_000_000, slow_lane: false,
+      daily_reset_utc: '2026-12-18T06:00:00Z',
+    },
+  }, now);
+  const fastHtml = renderUnlimitedSubscriptionHtml({ sub: fastSub });
+  assert.match(fastHtml, /Fast lane/);
+  assert.match(fastHtml, /next hourly usage rolls off 06:00 UTC/);
+  assert.doesNotMatch(fastHtml, /full speed (resets|returns)/);
+
+  const meteredSub = parseUnlimitedSubscription({
+    unlimited: {
+      active: true, agents: 1, subscription_status: 'active', renewal_date_utc: '2027-01-17T10:00:00Z',
+      lane: 'metered', fair_use_units_24h: 8_000_000, fair_use_units_per_day: 8_000_000,
+      daily_reset_utc: '2026-12-18T00:00:00Z',
+    },
+  }, now);
+  const meteredHtml = renderUnlimitedSubscriptionHtml({ sub: meteredSub });
+  assert.match(meteredHtml, /full speed returns 00:00 UTC/);
 
   const ending = renderUnlimitedSubscriptionHtml({ sub: { ...sub, cancelAtPeriodEnd: true } });
   assert.doesNotMatch(ending, /data-unl-cancel/);

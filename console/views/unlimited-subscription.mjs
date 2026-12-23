@@ -525,7 +525,10 @@ function laneMeterHtml(sub) {
     : 'Full speed';
   const when = [];
   if (sub.slowLane && sub.nextAdmitIso) when.push(`next request admitted ${formatUtcClock(sub.nextAdmitIso)}`);
-  if (sub.resetIso) when.push(`full speed resets ${formatUtcClock(sub.resetIso)}`);
+  if (sub.resetIso) {
+    const resetLabel = sub.slowLane || sub.metered ? 'full speed returns' : 'next hourly usage rolls off';
+    when.push(`${resetLabel} ${formatUtcClock(sub.resetIso)}`);
+  }
   return `<div class="unl-lane ${sub.slowLane || sub.metered ? 'is-slow' : ''}" data-unl-lane>
       <div class="unl-lane-head">
         <strong>${esc(status)}</strong>
