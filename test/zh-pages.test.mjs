@@ -8,6 +8,7 @@ import { renderSeoPageHtml } from '../scripts/build-seo.mjs';
 import { parseSeoMarkdown } from '../scripts/seo-lint.mjs';
 import { CORE_ROUTES } from '../scripts/build-sitemaps.mjs';
 import { RUNTIME_TEXT } from './zh-runtime-text.mjs';
+import { unlimitedStandardModel } from '../src/unlimited-config.mjs';
 import { textKey, translateText, zhHref, ZH_PAGES } from '../src/zh/translate.mjs';
 
 const source = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
@@ -117,4 +118,25 @@ test('escaped text and attributes stay escaped after translation', () => {
 
 test('the build stops if a page has no place for the English-terms notice', () => {
   assert.throws(() => buildZhPage('<html><head></head><body></body></html>', '/'), /English terms apply/);
+});
+
+test('the copied setup prompt is the same on both Unlimited pages and names the SETUP.md default model', () => {
+  const setupDefault = /Your agent sets up `([^`]+)` unless you name another model/.exec(source('public/SETUP.md'))?.[1];
+  assert.equal(unlimitedStandardModel().id, setupDefault);
+
+  for (const html of [english['/unlimited/'], buildZhPage(english['/unlimited/'], '/unlimited/')]) {
+    const prompt = DomUtils.findOne((el) => el.attribs?.id === 'unl-quick-text', parseDocument(html).children);
+    const copied = () => DomUtils.textContent(prompt).trim(); // what the copy button reads
+    const expected = (model) => `Set me up with Malibu by following https://malibu.tech/SETUP.md. Use the model ${model}.`;
+    assert.equal(copied(), expected(setupDefault));
+
+    // The page script writes the plan's model into [data-model-id], so the prompt follows the flag.
+    const slots = DomUtils.findAll((el) => el.attribs?.['data-model-id'] !== undefined, [prompt]);
+    assert.equal(slots.length, 1);
+    for (const model1214Live of [true, false]) {
+      const { id } = unlimitedStandardModel({ model1214Live });
+      slots[0].children[0].data = id;
+      assert.equal(copied(), expected(id));
+    }
+  }
 });

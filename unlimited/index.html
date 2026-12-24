@@ -480,46 +480,85 @@
     <!-- SECTION 8: INTERACTIVE SETUP SECTION -->
     <section id="setup" class="unl-section" aria-labelledby="setup-heading">
       <div class="unl-sec-head unl-sec-head--center">
-        <p class="unl-kicker">Setup in 30 seconds</p>
+        <p class="unl-kicker">Agent setup in about 90 seconds</p>
         <h2 id="setup-heading" class="unl-h2">One prompt, then work as usual.</h2>
         <p class="unl-body">
-          Pick your coding agent and API protocol, paste the prompt, and let the agent configure itself while keeping your key safely inside <code>$MALIBU_API_KEY</code> or <code>~/.config/malibu/api_key</code>.
+          Paste it into Claude Code, Codex, OpenCode, Pi or Hermes. Your agent gets its own API key and sets itself up. In Cursor, your agent gets the key and tells you which settings to enter.
         </p>
       </div>
 
-      <div class="unl-term" aria-label="Interactive agent setup prompt">
-        <div class="unl-term-top">
-          <div class="unl-tabs" role="tablist" aria-label="Coding agent">
-            <button type="button" class="unl-tab" role="tab" aria-selected="true" aria-controls="unl-snippet" data-setup-tool="claude-code">Claude Code</button>
-            <button type="button" class="unl-tab" role="tab" aria-selected="false" aria-controls="unl-snippet" data-setup-tool="opencode">OpenCode</button>
-            <button type="button" class="unl-tab" role="tab" aria-selected="false" aria-controls="unl-snippet" data-setup-tool="codex">Codex</button>
-            <button type="button" class="unl-tab" role="tab" aria-selected="false" aria-controls="unl-snippet" data-setup-tool="cline">Cline</button>
-            <button type="button" class="unl-tab" role="tab" aria-selected="false" aria-controls="unl-snippet" data-setup-tool="roo-code">Roo Code</button>
-            <button type="button" class="unl-tab" role="tab" aria-selected="false" aria-controls="unl-snippet" data-setup-tool="pi">Pi</button>
-            <button type="button" class="unl-tab" role="tab" aria-selected="false" aria-controls="unl-snippet" data-setup-tool="hermes">Hermes</button>
-            <button type="button" class="unl-tab" role="tab" aria-selected="false" aria-controls="unl-snippet" data-setup-tool="other">Other tools</button>
+      <div class="unl-quick">
+        <div class="unl-quick-main">
+          <div class="unl-quick-prompt">
+            <p id="unl-quick-text" translate="no">Set me up with Malibu by following https://malibu.tech/SETUP.md. Use the model <span data-model-id>deepseek-v4.1-flash-1214</span>.</p>
+            <button type="button" id="unl-quick-copy" class="unl-btn unl-btn--primary">Copy prompt</button>
           </div>
+          <ol class="unl-quick-steps">
+            <li>
+              <strong>Paste the prompt</strong>
+              <span>Works on macOS and Linux. On Windows, run your agent inside WSL.</span>
+            </li>
+            <li>
+              <strong>Approve the sign-in</strong>
+              <span>Your agent shows a link and a code. Check that the code matches, then approve.</span>
+            </li>
+            <li>
+              <strong>Start Unlimited</strong>
+              <span data-copy="hero-micro">$1 for 24h, then $29/mo · cancel in 1 click anytime</span>
+              <span>Then tell your agent to run its check again.</span>
+            </li>
+          </ol>
         </div>
-
-        <div class="unl-proto-bar">
-          <div class="unl-proto-group" role="group" aria-label="API protocol">
-            <button type="button" class="unl-proto-btn" data-setup-proto="messages" aria-pressed="true">/v1/messages</button>
-            <button type="button" class="unl-proto-btn" data-setup-proto="chat" aria-pressed="false">/v1/chat/completions</button>
-            <button type="button" class="unl-proto-btn" data-setup-proto="responses" aria-pressed="false">/v1/responses</button>
+        <figure class="unl-quick-video">
+          <div class="unl-quick-frame">
+            <video id="unl-quick-player" controls playsinline preload="none" width="1920" height="1080" poster="/images/unlimited/one-prompt-setup.webp" aria-label="Codex setting up Malibu from one prompt">
+              <source src="/images/unlimited/one-prompt-setup.mp4" type="video/mp4" />
+            </video>
+            <button type="button" id="unl-quick-play" class="unl-quick-play" aria-label="Play the setup video" hidden></button>
           </div>
-          <div class="unl-plan-pick" role="group" aria-label="Plan model" data-feature="proTierEnabled" hidden>
-            <button type="button" class="unl-proto-btn" data-setup-plan="standard" aria-pressed="true">Standard ($29)</button>
-            <button type="button" class="unl-proto-btn" data-setup-plan="pro" aria-pressed="false">Pro (Kimi)</button>
-          </div>
-        </div>
-
-        <pre id="unl-snippet" role="tabpanel"></pre>
-
-        <div class="unl-term-foot">
-          <span>Your existing provider profiles stay intact. Keys never touch git.</span>
-          <button type="button" id="unl-copy-btn" class="unl-btn unl-btn--primary unl-btn--small">Copy prompt</button>
-        </div>
+          <figcaption>A real setup in Codex, sped up. 27 seconds.</figcaption>
+        </figure>
       </div>
+
+      <details class="unl-manual" id="unl-manual">
+        <summary>Manual setup, Cline, Roo Code and other tools</summary>
+        <p class="unl-body">
+          <a href="/console/keys/">Create an API key</a> if you don't have one. Pick your tool and API protocol, then paste the longer prompt. It reads your key from <code>$MALIBU_API_KEY</code> or <code>~/.config/malibu/api_key</code>.
+        </p>
+        <div class="unl-term" aria-label="Interactive agent setup prompt">
+          <div class="unl-term-top">
+            <div class="unl-tabs" role="tablist" aria-label="Coding agent">
+              <button type="button" class="unl-tab" role="tab" aria-selected="true" aria-controls="unl-snippet" data-setup-tool="claude-code">Claude Code</button>
+              <button type="button" class="unl-tab" role="tab" aria-selected="false" aria-controls="unl-snippet" data-setup-tool="opencode">OpenCode</button>
+              <button type="button" class="unl-tab" role="tab" aria-selected="false" aria-controls="unl-snippet" data-setup-tool="codex">Codex</button>
+              <button type="button" class="unl-tab" role="tab" aria-selected="false" aria-controls="unl-snippet" data-setup-tool="cline">Cline</button>
+              <button type="button" class="unl-tab" role="tab" aria-selected="false" aria-controls="unl-snippet" data-setup-tool="roo-code">Roo Code</button>
+              <button type="button" class="unl-tab" role="tab" aria-selected="false" aria-controls="unl-snippet" data-setup-tool="pi">Pi</button>
+              <button type="button" class="unl-tab" role="tab" aria-selected="false" aria-controls="unl-snippet" data-setup-tool="hermes">Hermes</button>
+              <button type="button" class="unl-tab" role="tab" aria-selected="false" aria-controls="unl-snippet" data-setup-tool="other">Other tools</button>
+            </div>
+          </div>
+
+          <div class="unl-proto-bar">
+            <div class="unl-proto-group" role="group" aria-label="API protocol">
+              <button type="button" class="unl-proto-btn" data-setup-proto="messages" aria-pressed="true">/v1/messages</button>
+              <button type="button" class="unl-proto-btn" data-setup-proto="chat" aria-pressed="false">/v1/chat/completions</button>
+              <button type="button" class="unl-proto-btn" data-setup-proto="responses" aria-pressed="false">/v1/responses</button>
+            </div>
+            <div class="unl-plan-pick" role="group" aria-label="Plan model" data-feature="proTierEnabled" hidden>
+              <button type="button" class="unl-proto-btn" data-setup-plan="standard" aria-pressed="true">Standard ($29)</button>
+              <button type="button" class="unl-proto-btn" data-setup-plan="pro" aria-pressed="false">Pro (Kimi)</button>
+            </div>
+          </div>
+
+          <pre id="unl-snippet" role="tabpanel"></pre>
+
+          <div class="unl-term-foot">
+            <span>Your existing provider profiles stay intact. Keys never touch git.</span>
+            <button type="button" id="unl-copy-btn" class="unl-btn unl-btn--primary unl-btn--small">Copy prompt</button>
+          </div>
+        </div>
+      </details>
     </section>
 
     <!-- SECTION 9: PRICING CARDS -->
