@@ -382,6 +382,8 @@ export function formatUnlimitedSubscriptionError(err, fallback) {
       return 'Sign in with GitHub, Google, or a crypto wallet to subscribe. Keys created without signing in cannot buy the Unlimited Plan, because a lost key cannot be recovered.';
     case 'plan_not_found':
       return 'No card subscription was found on this account. Refresh the page.';
+    case 'plan_not_resumable':
+      return 'Renewal cannot be turned back on for this plan. Refresh the page to see its latest status.';
     case 'billing_portal_unavailable':
       return 'The billing portal is available after your first card payment.';
     case 'stripe_upstream_error':
@@ -598,6 +600,11 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
           ? `${sub.entitledSeats} seat${sub.entitledSeats === 1 ? '' : 's'} until the next renewal, then ${sub.seats}.`
           : `${money(seatUnit)}/${unit} per seat (${PRICING.concurrentStreamsPerSeat} streams and ${formatUnits(PRICING.fairUseUnitsPerDay)} full-speed units/24h each), stackable on this account and API key.`;
 
+  // Resuming agrees to a later charge, so the terms sit next to the button.
+  // An unpaid period has nothing to resume (the API refuses it too).
+  const canResume = sub.cancelAtPeriodEnd && !sub.unpaid && !sub.pastDue;
+  const resumeTerms = `Turn renewal back on to keep the plan. Nothing is charged today. ${money(sub.priceUsd)} is charged to your saved card ${renewDate ? `on ${renewDate}` : 'at the end of this period'} and every ${sub.interval} after, until you cancel.`;
+
   const over = sub.trialEnded ? 'Your trial has ended' : 'Your paid period has ended';
   const bill = `${money(sub.priceUsd)} payment`;
   let notice = '';
@@ -637,9 +644,11 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
       </div>
       <p class="hint" data-unl-key-home>${sub.unpaid ? '' : `Call model <code>${esc(unlimitedStandardModel().id)}</code>. `}Your API key is in <a href="/console/keys/">Console \u2192 Keys</a>. Sign in with the same GitHub, Google, or wallet login on any browser to get it.</p>
       <div class="unl-sub-actions">
+        ${canResume ? `<button type="button" class="btn sm" data-unl-resume ${state.busy ? 'disabled' : ''}>Turn renewal back on</button>` : ''}
         <button type="button" class="btn ghost sm" data-unl-portal ${state.busy ? 'disabled' : ''}>Billing portal ↗</button>
         ${sub.cancelAtPeriodEnd ? '' : `<button type="button" class="btn ghost sm unl-cancel-btn" data-unl-cancel ${state.busy ? 'disabled' : ''}>Cancel plan</button>`}
       </div>
+      ${canResume ? `<p class="hint">${esc(resumeTerms)}</p>` : ''}
       ${state.highlightCancel && !sub.cancelAtPeriodEnd ? `<p class="hint">One click cancels renewal.${sub.unpaid ? '' : ` The plan keeps working until ${esc(renewDate || 'the end of the paid period')}.`}</p>` : ''}
     </div>`;
 }

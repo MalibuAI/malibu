@@ -319,6 +319,13 @@ test('subscription card has seat stepper, lane meter, UTC reset, cancel and port
   assert.doesNotMatch(ending, /data-unl-cancel/);
   assert.match(ending, /Cancels at period end/);
   assert.match(ending, /Off, no further charges/);
+  assert.match(ending, /data-unl-resume/);
+  assert.match(ending, /Nothing is charged today\. \$29 is charged to your saved card on Jan 17, 2027, 10:00 UTC and every month after, until you cancel\./);
+  assert.doesNotMatch(html, /data-unl-resume/, 'a renewing plan has nothing to resume');
+  for (const state of [{ unpaid: true }, { pastDue: true }]) {
+    assert.doesNotMatch(renderUnlimitedSubscriptionHtml({ sub: { ...sub, cancelAtPeriodEnd: true, ...state } }), /data-unl-resume/);
+  }
+  assert.match(renderUnlimitedSubscriptionHtml({ sub: { ...sub, cancelAtPeriodEnd: true }, busy: true }), /data-unl-resume disabled/);
 });
 
 test('portal links must be Stripe billing portal URLs; error codes map to plain messages', () => {
@@ -333,7 +340,7 @@ test('balance.js calls the subscription endpoints only behind cardSubscriptionEn
   const src = read('console/views/balance.js');
   const handler = src.slice(src.indexOf('function handleUnlimitedClick'), src.indexOf('const onRootClick'));
   assert.match(handler, /^function handleUnlimitedClick\(e\) \{\n\s+if \(!unlFeatures\.cardSubscriptionEnabled\) return false;/);
-  for (const fn of ['createUnlimitedCheckout(', 'cancelUnlimitedSubscription(', 'updateUnlimitedSeats(', 'createUnlimitedPortalSession(']) {
+  for (const fn of ['createUnlimitedCheckout(', 'cancelUnlimitedSubscription(', 'resumeUnlimitedSubscription(', 'updateUnlimitedSeats(', 'createUnlimitedPortalSession(']) {
     const outside = src.replace(handler, '');
     assert.equal(outside.includes(fn), false, `${fn} must only be called inside handleUnlimitedClick`);
   }
@@ -341,7 +348,7 @@ test('balance.js calls the subscription endpoints only behind cardSubscriptionEn
   assert.match(src, /function paintUnlimitedSubscriptionCard\(planData, wrap\) \{\n\s+if \(!unlFeatures\.cardSubscriptionEnabled\) return false;/);
 
   const api = read('console/api.js');
-  for (const path of ['checkout', 'cancel', 'seats', 'portal']) {
+  for (const path of ['checkout', 'cancel', 'resume', 'seats', 'portal']) {
     assert.match(api, new RegExp(`postUnlimited\\('${path}'`));
   }
   assert.match(api, /\/v1\/plans\/unlimited\/\$\{path\}/);
@@ -613,7 +620,7 @@ test('with cardSubscriptionEnabled off, Plans & Billing renders exactly as befor
   assert.match(bal, /const signedOutOpts = unlimitedSignedOutOptions\(currentUnlimitedFeatures\(\), window\.location\.search, \{ inAppBrowser \}\);/);
   const handler = bal.slice(bal.indexOf('function handleUnlimitedClick'), bal.indexOf('const onRootClick'));
   const thens = handler.match(/\.then\((async )?\(res\) => \{\n\s+if \(closed\) return;/g) || [];
-  assert.equal(thens.length, 4, 'checkout, seats, cancel and portal success paths check closed');
+  assert.equal(thens.length, 5, 'checkout, seats, cancel, resume and portal success paths check closed');
 });
 
 test('checkout mode resolution is idempotent, so a CTA resolved once keeps its URL', () => {
@@ -632,9 +639,9 @@ test('checkout mode resolution is idempotent, so a CTA resolved once keeps its U
   assert.equal(resolveCheckoutHref('crypto', { features: cardOn }), '/console/balance/?plan=unlimited');
 });
 
-test('a failed refresh after a successful seat change or cancel is not reported as a failure', () => {
+test('a failed refresh after a successful seat change, cancel or resume is not reported as a failure', () => {
   const balance = read('console/views/balance.js');
-  for (const [start, end] of [['updateUnlimitedSeats(seats', 'Could not change seats.'], ['cancelUnlimitedSubscription()', 'Could not cancel.']]) {
+  for (const [start, end] of [['updateUnlimitedSeats(seats', 'Could not change seats.'], ['cancelUnlimitedSubscription()', 'Could not cancel.'], ['resumeUnlimitedSubscription()', 'Could not turn renewal back on.']]) {
     const block = balance.slice(balance.indexOf(start), balance.indexOf(end));
     assert.match(block, /try \{[^}]*await refreshAll\(\);\s*\} catch \{/, start);
   }

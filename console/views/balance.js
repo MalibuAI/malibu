@@ -27,6 +27,7 @@ import {
   listApiKeys,
   createUnlimitedCheckout,
   cancelUnlimitedSubscription,
+  resumeUnlimitedSubscription,
   updateUnlimitedSeats,
   createUnlimitedPortalSession,
   validatePromoCode,
@@ -2630,6 +2631,32 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         .catch((err) => {
           if (closed) return;
           sayUnlimited(formatUnlimitedSubscriptionError(err, 'Could not cancel. Try again or use the billing portal.'), true);
+          setUnlimitedBusy(false);
+        });
+      return true;
+    }
+    const resumeBtn = e.target.closest('[data-unl-resume]');
+    if (resumeBtn && !resumeBtn.disabled && !unlState.busy) {
+      setUnlimitedBusy(true);
+      sayUnlimited('Turning renewal back on…');
+      resumeUnlimitedSubscription()
+        .then(async (res) => {
+          if (closed) return;
+          unlState.busy = false;
+          const renewLabel = formatUtc(parseUnlimitedSubscription(res).renewalIso || parseUnlimitedSubscription(lastPlan).renewalIso);
+          sayUnlimited(renewLabel
+            ? `Renewal is back on. Nothing was charged today; the plan renews on ${renewLabel}.`
+            : 'Renewal is back on. Nothing was charged today.');
+          toast?.('Unlimited Plan renewal is back on.');
+          try {
+            await refreshAll();
+          } catch {
+            if (!closed) toast?.('Renewal is back on. Reload to see the latest plan details.');
+          }
+        })
+        .catch((err) => {
+          if (closed) return;
+          sayUnlimited(formatUnlimitedSubscriptionError(err, 'Could not turn renewal back on. Try again or use the billing portal.'), true);
           setUnlimitedBusy(false);
         });
       return true;
