@@ -99,7 +99,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
   root.innerHTML = `
     <div data-plans-banner-slot></div>
     <div class="home-top-bar">
-      <p class="sub">Discounted router balance, 1M/day free tier on eligible accounts, Member Tiers, and recent gateway requests.</p>
+      <p class="sub">Unlimited Plan, router balance, Member Tiers, and recent gateway requests.</p>
       <div class="home-top-actions">
         <button class="btn ghost" type="button" data-go="keys">+ Create API key</button>
         <button class="btn" type="button" data-go="balance">Pricing &amp; Credits</button>
@@ -210,7 +210,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         <div class="auth-banner">
           <div>
             <h2>Sign in or fund a Pay-As-You-Go account</h2>
-            <p>Sign in with ${oauthProviders}, or an active Phantom / EVM wallet to unlock <strong>1,000,000 free tokens/day</strong> on eligible free-tier models (no card, no KYC). Brand-new empty wallets start in prepaid mode and unlock the 1M/day tier after any $1+ deposit, or you can create an API key without signing in and pay as you go. That key can't be recovered if you lose it.</p>
+            <p>Sign in with ${oauthProviders}, or a Phantom / EVM wallet, then start the <a href="/unlimited/">Unlimited Plan</a> for flat-rate DeepSeek V4.1 Flash 1214 or add a balance for every live model. You can also create an API key without signing in and pay as you go. That key can't be recovered if you lose it.</p>
           </div>
           <div class="row" style="margin-top:0;">
             <button class="btn" type="button" data-action="signin">Sign in</button>
@@ -220,9 +220,9 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         </div>
         <div class="what-you-get-grid" aria-label="What you get on Malibu">
           <div class="what-you-get-card">
-            <div class="lbl">Up to 71% cheaper tokens</div>
+            <div class="lbl">Up to 86% cheaper tokens</div>
             <div class="val">All live models</div>
-            <div class="hint">DeepSeek V4.1 Flash, Claude, GPT, and Gemini below official API rates.</div>
+            <div class="hint">86% is DeepSeek V4.1 Flash against its peak API price. Claude, GPT, and Gemini are also below official rates.</div>
             <button type="button" class="linkish" data-go="models">Compare model discounts →</button>
           </div>
           <div class="what-you-get-card">
@@ -326,7 +326,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
       el.className = '';
       el.innerHTML = `
         <div class="console-quick-strip" aria-label="Quick navigation across Malibu Console">
-          <button type="button" class="quick-pill" data-go="models"><strong>Models</strong><span>Up to 71% off official</span></button>
+          <button type="button" class="quick-pill" data-go="models"><strong>Models</strong><span>Up to 86% off DeepSeek peak</span></button>
           <button type="button" class="quick-pill" data-go="balance"><strong>Member Tiers</strong><span>$9-$149 · 100% credits kept</span></button>
           <button type="button" class="quick-pill" data-go="keys"><strong>API Keys</strong><span>OpenAI &amp; Anthropic URL</span></button>
         </div>

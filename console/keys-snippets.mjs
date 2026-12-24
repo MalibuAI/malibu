@@ -4,6 +4,7 @@
  * Agent Docs, and Console Chat. All model IDs are canonical IDs from the
  * live /v1/models catalog. Static AGENT_SNIPPETS always use placeholders.
  */
+import { UNLIMITED_PLAN } from '../src/plans-data.mjs';
 
 export const BUILDER_PLAN_HREF = '/console/balance/?plan=builder';
 export const PLANS_PAGE_HREF = '/plans/';
@@ -24,8 +25,26 @@ export const CANONICAL_SNIPPET_MODELS = {
 
 export const STARTER_PLAN_HREF = '/console/balance/?plan=starter';
 export const BALANCE_PAGE_HREF = '/console/balance/';
+export const UNLIMITED_PAGE_HREF = '/unlimited/';
 export const FREE_QUICKSTART_MODEL = CANONICAL_SNIPPET_MODELS.freeCurl;
 const PAID_CURL_MODEL = 'deepseek-v4.1-flash-uncensored';
+const UNLIMITED_MODEL = UNLIMITED_PLAN.model;
+const UNLIMITED_MODEL_CONTEXT = 1048576;
+
+// The quickstart opens on 'unlimited', the model the Unlimited Plan covers.
+const normalizeTier = (tier, fallback = 'free') => (['unlimited', 'paid', 'free'].includes(tier) ? tier : fallback);
+const TIER_LABELS = { unlimited: UNLIMITED_PLAN.modelName, paid: 'Paid Credits', free: 'Free pool' };
+function modelForTier(tier, paidModel) {
+  if (tier === 'paid') return paidModel;
+  return tier === 'unlimited' ? UNLIMITED_MODEL : FREE_QUICKSTART_MODEL;
+}
+// Where each unlimited-tier config goes, for tools that need a file or a setting.
+const UNLIMITED_SETUP_HINTS = {
+  opencode: 'Save as opencode.json in your project or ~/.config/opencode/opencode.json. ',
+  cursor: 'Enable Override OpenAI Base URL and add the model. ',
+  cline: 'Select OpenAI Compatible in Cline provider settings. ',
+  pi: 'Add Malibu as an OpenAI-compatible provider for Pi. ',
+};
 
 export const RAW_AGENT_SNIPPETS = [
   {
@@ -35,7 +54,7 @@ export const RAW_AGENT_SNIPPETS = [
     freeNote: 'Runs free inside your 1M tokens/day quota (Google, GitHub, active wallet, or $1+ deposited wallet) on GLM 5.3 Flash Uncensored.',
     paidNote: 'Paid uncensored route: DeepSeek V4.1 Flash Uncensored. Billed from your non-expiring credit balance across all live models (Starter $9 or Builder $19).',
     codeForTier(tier) {
-      const model = tier === 'paid' ? PAID_CURL_MODEL : FREE_QUICKSTART_MODEL;
+      const model = modelForTier(tier, PAID_CURL_MODEL);
       return [
         'curl https://api.malibu.tech/v1/chat/completions \\',
         '  -H "Authorization: Bearer $MALIBU_API_KEY" \\',
@@ -51,14 +70,14 @@ export const RAW_AGENT_SNIPPETS = [
     freeNote: 'Free 1M/day default: sets both ANTHROPIC_MODEL and ANTHROPIC_SMALL_FAST_MODEL to glm-5.3-flash-uncensored so background checks stay free.',
     paidNote: 'Paid frontier route: bills from your credit balance while ANTHROPIC_SMALL_FAST_MODEL stays free on glm-5.3-flash-uncensored via https://api.malibu.tech.',
     codeForTier(tier) {
-      const model = tier === 'paid' ? CANONICAL_SNIPPET_MODELS.claudeCode : FREE_QUICKSTART_MODEL;
+      const model = modelForTier(tier, CANONICAL_SNIPPET_MODELS.claudeCode);
       return [
         'export ANTHROPIC_BASE_URL="https://api.malibu.tech"',
         'export ANTHROPIC_AUTH_TOKEN="$MALIBU_API_KEY"',
         `export ANTHROPIC_MODEL="${model}"`,
-        `export ANTHROPIC_SMALL_FAST_MODEL="${FREE_QUICKSTART_MODEL}"`,
-        // Both snippet models have 200K here, but Claude Code assumes 1M for them.
-        'export CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000',
+        `export ANTHROPIC_SMALL_FAST_MODEL="${tier === 'unlimited' ? model : FREE_QUICKSTART_MODEL}"`,
+        // The free and paid snippet models have 200K here, but Claude Code assumes 1M for them.
+        `export CLAUDE_CODE_AUTO_COMPACT_WINDOW=${tier === 'unlimited' ? UNLIMITED_MODEL_CONTEXT : 200000}`,
         'claude',
       ].join('\n');
     },
@@ -70,7 +89,7 @@ export const RAW_AGENT_SNIPPETS = [
     freeNote: 'Free 1M/day default: runs Codex CLI on glm-5.3-flash-uncensored via https://api.malibu.tech/v1.',
     paidNote: 'Paid model: GPT-6.2 Astra bills from your credit balance via https://api.malibu.tech/v1.',
     codeForTier(tier) {
-      const model = tier === 'paid' ? CANONICAL_SNIPPET_MODELS.codex : FREE_QUICKSTART_MODEL;
+      const model = modelForTier(tier, CANONICAL_SNIPPET_MODELS.codex);
       return [
         'export OPENAI_BASE_URL="https://api.malibu.tech/v1"',
         'export OPENAI_API_KEY="$MALIBU_API_KEY"',
@@ -85,7 +104,7 @@ export const RAW_AGENT_SNIPPETS = [
     freeNote: 'Save as opencode.json in your project or ~/.config/opencode/opencode.json. Defaults to free glm-5.3-flash-uncensored.',
     paidNote: 'Save as opencode.json in your project or ~/.config/opencode/opencode.json. Defaults to paid deepseek-v4.1-flash.',
     codeForTier(tier) {
-      const primary = tier === 'paid' ? CANONICAL_SNIPPET_MODELS.openCodePrimary : FREE_QUICKSTART_MODEL;
+      const primary = modelForTier(tier, CANONICAL_SNIPPET_MODELS.openCodePrimary);
       const ordered = [
         [FREE_QUICKSTART_MODEL, 'GLM 5.3 Flash Uncensored'],
         [PAID_CURL_MODEL, 'DeepSeek V4.1 Flash Uncensored'],
@@ -93,6 +112,7 @@ export const RAW_AGENT_SNIPPETS = [
         [CANONICAL_SNIPPET_MODELS.openCodeQwen, 'Qwen 4 35B A3B Uncensored'],
       ];
       if (tier === 'paid') ordered.unshift(ordered.splice(2, 1)[0]);
+      if (tier === 'unlimited') ordered.unshift([UNLIMITED_MODEL, UNLIMITED_PLAN.modelName]);
       return JSON.stringify(
         {
           $schema: 'https://opencode.ai/config.json',
@@ -118,7 +138,7 @@ export const RAW_AGENT_SNIPPETS = [
     freeNote: 'Enable Override OpenAI Base URL and add free glm-5.3-flash-uncensored. For Malibu-routed Claude models in Cursor, prefix with anthropic/ (for example anthropic/claude-sonnet-5.5 or anthropic/claude-opus-5.5) so Cursor does not bypass Malibu for official Anthropic APIs.',
     paidNote: 'Enable Override OpenAI Base URL and add paid deepseek-v4.1-flash-uncensored (or any ID from GET /v1/models). For Malibu-routed Claude models, prefix with anthropic/ (for example anthropic/claude-sonnet-5.5 or anthropic/claude-opus-5.5) so Cursor routes through Malibu instead of official Anthropic APIs.',
     codeForTier(tier) {
-      const model = tier === 'paid' ? PAID_CURL_MODEL : FREE_QUICKSTART_MODEL;
+      const model = modelForTier(tier, PAID_CURL_MODEL);
       return [
         'OpenAI Base URL: https://api.malibu.tech/v1',
         'OpenAI API Key:  $MALIBU_API_KEY',
@@ -134,7 +154,7 @@ export const RAW_AGENT_SNIPPETS = [
     freeNote: 'Select OpenAI Compatible in Cline provider settings. Defaults to free glm-5.3-flash-uncensored.',
     paidNote: 'Select OpenAI Compatible in Cline provider settings. Uses paid deepseek-v4.1-flash.',
     codeForTier(tier) {
-      const model = tier === 'paid' ? CANONICAL_SNIPPET_MODELS.cline : FREE_QUICKSTART_MODEL;
+      const model = modelForTier(tier, CANONICAL_SNIPPET_MODELS.cline);
       return [
         'API Provider: OpenAI Compatible',
         'Base URL:     https://api.malibu.tech/v1',
@@ -156,6 +176,7 @@ export const RAW_AGENT_SNIPPETS = [
         { id: CANONICAL_SNIPPET_MODELS.openCodePrimary, name: 'DeepSeek V4.1 Flash' },
       ];
       if (tier === 'paid') list.unshift(list.splice(1, 1)[0]);
+      if (tier === 'unlimited') list.unshift({ id: UNLIMITED_MODEL, name: UNLIMITED_PLAN.modelName });
       return JSON.stringify(
         {
           providers: {
@@ -202,12 +223,11 @@ function escapeShellDoubleQuoted(value) {
 /**
  * Renders a coding-agent snippet, pre-filling the active session key when
  * provided (with safe escaping) and falling back to $MALIBU_API_KEY otherwise.
- * Defaults to tier='free' (glm-5.3-flash-uncensored) so new users get instant
- * HTTP 200 responses before adding credits.
+ * Tiers: 'unlimited' (the Unlimited Plan model), 'paid', or 'free' when omitted.
  */
 export function renderAgentSnippet(snippetId, { apiKey = '', tier = 'free' } = {}) {
   const snippet = AGENT_SNIPPETS.find((s) => s.id === snippetId) || AGENT_SNIPPETS[0];
-  const selectedTier = tier === 'paid' ? 'paid' : 'free';
+  const selectedTier = normalizeTier(tier);
   const rawCode = typeof snippet.codeForTier === 'function' ? snippet.codeForTier(selectedTier) : snippet.code;
   const key = normalizeSessionKey(apiKey);
   if (!key) return rawCode;
@@ -269,8 +289,8 @@ export function renderQuotaExhaustedCtaHtml({ msg = '', code = '' } = {}) {
   const isRate = code === 'account_concurrency_exceeded' || code === 'account_request_rate_exceeded';
   const isFreeQuota = code === 'quota_exhausted' || code === 'provisional_quota_exceeded';
   const title = isFreeQuota ? 'Daily 1M free quota reached' : (isRate ? 'Free-tier concurrency or rate limit reached' : 'Rate or capacity limit reached');
-  const copy = msg || (isFreeQuota ? 'Deposit $9 (Starter) or $19 (Builder) to keep chatting. 100% stays spendable as non-expiring universal credits.' : 'Wait a moment to retry, or inspect your balance and account capacity in Pricing & Billing.');
-  return `<div class="upgrade-402-box" data-quota-429 role="status"><div class="upgrade-402-title">${escapeHtmlText(title)}</div><p class="upgrade-402-copy">${escapeHtmlText(copy)}</p><div class="upgrade-402-actions"><a class="btn upgrade-402-cta" href="${BALANCE_PAGE_HREF}" data-quota-balance-link>Add credits in Billing →</a><a class="btn ghost" href="${STARTER_PLAN_HREF}" data-quota-starter-link>Starter ($9)</a><a class="btn ghost" href="${PLANS_PAGE_HREF}" data-quota-plans-link>See pricing</a></div></div>`;
+  const copy = msg || (isFreeQuota ? `The Unlimited Plan covers ${UNLIMITED_PLAN.modelName} for $${UNLIMITED_PLAN.priceUsd} a month. Or deposit $9 (Starter) or $19 (Builder): 100% stays spendable as non-expiring universal credits.` : 'Wait a moment to retry, or inspect your balance and account capacity in Pricing & Billing.');
+  return `<div class="upgrade-402-box" data-quota-429 role="status"><div class="upgrade-402-title">${escapeHtmlText(title)}</div><p class="upgrade-402-copy">${escapeHtmlText(copy)}</p><div class="upgrade-402-actions">${isFreeQuota ? `<a class="btn upgrade-402-cta" href="${UNLIMITED_PAGE_HREF}" data-quota-unlimited-link>See Unlimited →</a>` : ''}<a class="btn ${isFreeQuota ? 'ghost' : 'upgrade-402-cta'}" href="${BALANCE_PAGE_HREF}" data-quota-balance-link>Add credits in Billing →</a><a class="btn ghost" href="${STARTER_PLAN_HREF}" data-quota-starter-link>Starter ($9)</a><a class="btn ghost" href="${PLANS_PAGE_HREF}" data-quota-plans-link>See pricing</a></div></div>`;
 }
 
 export function renderRoutedBillingCtaHtml({
@@ -302,8 +322,8 @@ export function renderRoutedBillingCtaHtml({
     primaryCta = `<a class="btn upgrade-402-cta" href="${BALANCE_PAGE_HREF}" data-routed-billing-link>Add credits in Billing →</a>`;
   } else {
     title = cleanModel ? `${cleanModel} requires credits or a plan` : 'This paid model requires credits or a plan';
-    copy = `Your 1M daily free quota applies to free models such as ${cleanFreeLabel}. Add pay-as-you-go credits or reach a Member Tier (Starter $9 or Builder $19) to unlock the full catalog.`;
-    primaryCta = `<a class="btn upgrade-402-cta" href="${BALANCE_PAGE_HREF}" data-routed-billing-link>Add credits in Billing →</a>`;
+    copy = `The Unlimited Plan covers ${UNLIMITED_PLAN.modelName} for $${UNLIMITED_PLAN.priceUsd} a month. For every other paid model, add pay-as-you-go credits or reach a Member Tier (Starter $9 or Builder $19).`;
+    primaryCta = `<a class="btn upgrade-402-cta" href="${UNLIMITED_PAGE_HREF}" data-routed-unlimited-link>See Unlimited →</a><a class="btn ghost" href="${BALANCE_PAGE_HREF}" data-routed-billing-link>Add credits in Billing →</a>`;
   }
 
   return `<div class="upgrade-402-box" data-routed-billing-403="${escapeHtmlText(safeCode)}" role="status"><div class="upgrade-402-title">${escapeHtmlText(title)}</div><p class="upgrade-402-copy">${escapeHtmlText(copy)}</p><div class="upgrade-402-actions">${primaryCta}${switchBtn}<a class="btn ghost" href="${PLANS_PAGE_HREF}">See pricing</a></div></div>`;
@@ -379,12 +399,12 @@ export function mountAgentSnippetsPanel(
     esc = escapeHtmlText,
     toast = null,
     defaultId = AGENT_SNIPPETS[0].id,
-    defaultTier = 'free',
+    defaultTier = 'unlimited',
   } = {},
 ) {
   if (!containerEl) return () => {};
   let activeId = AGENT_SNIPPETS.some((s) => s.id === defaultId) ? defaultId : AGENT_SNIPPETS[0].id;
-  let activeTier = defaultTier === 'paid' ? 'paid' : 'free';
+  let activeTier = normalizeTier(defaultTier, 'unlimited');
   let currentPoolSummary = getPoolStatus?.() || null;
 
   function render() {
@@ -394,10 +414,11 @@ export function mountAgentSnippetsPanel(
     const keyHint = key
       ? 'Pre-filled with your current session key. Never commit raw keys to git.'
       : 'Using $MALIBU_API_KEY placeholder. Sign in or paste a key to pre-fill.';
-    const noteText = activeTier === 'paid'
-      ? (active.paidNote || active.note)
-      : (active.freeNote || active.note);
-    const poolHtml = formatPoolStatusStripHtml(currentPoolSummary, { esc });
+    const noteText = activeTier === 'unlimited'
+      ? `${UNLIMITED_SETUP_HINTS[active.id] || ''}Uses ${UNLIMITED_PLAN.modelName}, which the Unlimited Plan covers for $${UNLIMITED_PLAN.priceUsd} a month. You can also pay as you go from a balance.`
+      : ((activeTier === 'paid' ? active.paidNote : active.freeNote) || active.note);
+    const poolHtml = activeTier === 'free' ? formatPoolStatusStripHtml(currentPoolSummary, { esc }) : '';
+    const tierBtnHtml = (tier, labelHtml) => `<button type="button" class="quickstart-tier-btn${activeTier === tier ? ' active' : ''}" data-quickstart-tier="${tier}" aria-pressed="${activeTier === tier ? 'true' : 'false'}">${labelHtml}</button>`;
 
     const tabsHtml = AGENT_SNIPPETS.map((s) => `
       <button type="button" class="keys-tab${s.id === active.id ? ' active' : ''}" data-snippet-tab="${esc(s.id)}" role="tab" aria-selected="${s.id === active.id ? 'true' : 'false'}">
@@ -409,21 +430,18 @@ export function mountAgentSnippetsPanel(
         <div class="keys-quickstart-head">
           <div>
             <h2 style="margin-bottom:4px;">First API call in 10 seconds</h2>
-            <p class="hint" style="margin:0;">Start on free 1M/day (<code>${esc(FREE_QUICKSTART_MODEL)}</code>) for an instant 200 OK, or switch to Paid Credits for all live frontier and uncensored models.</p>
+            <p class="hint" style="margin:0;">Start on ${esc(UNLIMITED_PLAN.modelName)} with the Unlimited Plan, or switch to Paid Credits for all live frontier and uncensored models.</p>
           </div>
           <span class="keys-endpoint-pill" data-snippet-endpoint>${esc(active.endpoint)}</span>
         </div>
         <div class="quickstart-tier-row" role="group" aria-label="Quickstart model tier">
-          <button type="button" class="quickstart-tier-btn${activeTier === 'free' ? ' active' : ''}" data-quickstart-tier="free" aria-pressed="${activeTier === 'free' ? 'true' : 'false'}">
-            Free 1M/day (<code>${esc(FREE_QUICKSTART_MODEL)}</code>)
-          </button>
-          <button type="button" class="quickstart-tier-btn${activeTier === 'paid' ? ' active' : ''}" data-quickstart-tier="paid" aria-pressed="${activeTier === 'paid' ? 'true' : 'false'}">
-            Paid Credits (all live models)
-          </button>
+          ${tierBtnHtml('unlimited', `Unlimited Plan (<code>${esc(UNLIMITED_MODEL)}</code>)`)}
+          ${tierBtnHtml('paid', 'Paid Credits (all live models)')}
+          ${tierBtnHtml('free', 'Free pool (limited)')}
         </div>
         <div data-quickstart-pool-slot>${poolHtml}</div>
         <div class="keys-tabs" role="tablist" aria-label="Agent config snippets">${tabsHtml}</div>
-        <p class="hint" data-snippet-note style="margin:10px 0 8px;">${esc(noteText)}${activeTier === 'paid' ? ` <a class="linkish" href="${STARTER_PLAN_HREF}">Deposit $9 for Starter</a> or <a class="linkish" href="${BUILDER_PLAN_HREF}">$19 for Builder</a>.` : ''}</p>
+        <p class="hint" data-snippet-note style="margin:10px 0 8px;">${esc(noteText)}${activeTier === 'paid' ? ` <a class="linkish" href="${STARTER_PLAN_HREF}">Deposit $9 for Starter</a> or <a class="linkish" href="${BUILDER_PLAN_HREF}">$19 for Builder</a>.` : ''}${activeTier === 'unlimited' ? ` <a class="linkish" href="${UNLIMITED_PAGE_HREF}">See Unlimited</a>.` : ''}</p>
         <pre class="code-pre" data-snippet-code></pre>
         <div class="row" style="margin-top:10px;align-items:center;gap:12px;">
           <button class="btn ghost" type="button" data-copy-snippet="${esc(active.id)}">Copy snippet</button>
@@ -439,7 +457,7 @@ export function mountAgentSnippetsPanel(
     const tierBtn = e.target?.closest?.('[data-quickstart-tier]');
     if (tierBtn) {
       e.preventDefault();
-      activeTier = tierBtn.dataset.quickstartTier === 'paid' ? 'paid' : 'free';
+      activeTier = normalizeTier(tierBtn.dataset.quickstartTier, activeTier);
       render();
       return;
     }
@@ -457,7 +475,7 @@ export function mountAgentSnippetsPanel(
       const text = renderAgentSnippet(snippet.id, { apiKey: getApiKey?.(), tier: activeTier });
       await copyTextWithToast(
         text,
-        `${snippet.label} (${activeTier === 'paid' ? 'Paid Credits' : 'Free 1M/day'}) snippet copied.`,
+        `${snippet.label} (${TIER_LABELS[activeTier]}) snippet copied.`,
         'Could not copy snippet.',
         toast,
       );
@@ -474,7 +492,7 @@ export function mountAgentSnippetsPanel(
   dispose.setPoolStatus = (summary) => {
     currentPoolSummary = summary || null;
     const slot = containerEl.querySelector?.('[data-quickstart-pool-slot]');
-    if (slot) slot.innerHTML = formatPoolStatusStripHtml(currentPoolSummary, { esc });
+    if (slot) slot.innerHTML = activeTier === 'free' ? formatPoolStatusStripHtml(currentPoolSummary, { esc }) : '';
     else render();
   };
   return dispose;
@@ -682,7 +700,7 @@ export const AGENT_SETUP_HREF = '/SETUP.md';
 export function renderAgentSetupCardHtml() {
   return `<div class="panel keys-quickstart" data-agent-setup-card style="margin-top:20px;">
   <h2 style="margin-bottom:4px;">Set up your coding agent</h2>
-  <p class="hint" style="margin:0 0 10px;">Paste one prompt into Claude Code, Cursor, Codex, Pi, OpenCode, or Hermes. The agent shows a link and a code, you approve it in your browser, and it saves its key and writes its own config. No card. Needs a macOS or Linux shell.</p>
+  <p class="hint" style="margin:0 0 10px;">Paste one prompt into Claude Code, Cursor, Codex, Pi, OpenCode, or Hermes. The agent shows a link and a code, you approve it in your browser, and it saves its key and writes its own config. It uses deepseek-v4.1-flash-1214 unless you name another model, so you need the Unlimited Plan or a balance. Needs a macOS or Linux shell.</p>
   <a class="btn ghost" href="${AGENT_SETUP_HREF}" data-agent-setup-link>Open SETUP.md</a>
 </div>`;
 }

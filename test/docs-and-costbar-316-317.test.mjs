@@ -185,7 +185,7 @@ test('#317 97/2/1 agent cost strip computes dynamic live costs, excludes qwen-4-
     ['claude-opus-5.5', 'Claude Opus 5.5', '34% off', 'claude.svg'],
     ['gpt-6.2-astra', 'GPT 6.2 Astra', '50% off', 'openai.svg'],
     ['gemini-4-neon', 'Gemini 4 Neon', '38% off', 'gemini.svg'],
-    ['deepseek-v4.1-flash', 'DeepSeek V4.1 Flash', '71% off', 'deepseek.svg'],
+    ['deepseek-v4.1-flash', 'DeepSeek V4.1 Flash', '86% off', 'deepseek.svg'],
   ]) {
     assert.ok(popularHtml.includes(`href="/models/${slug}/"`), `popular strip missing ${slug} link`);
     assert.ok(popularHtml.includes(label), `popular strip missing ${label}`);

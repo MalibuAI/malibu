@@ -2,19 +2,15 @@
 
 Paste the prompt below into Claude Code, Cursor, Codex, Pi, OpenCode, or Hermes.
 Your agent shows you a link and a code. You sign in and approve in your browser,
-and the agent saves its own API key and writes its own provider config. No card.
+and the agent saves its own API key and writes its own provider config.
 It needs a macOS or Linux shell (on Windows, run the agent inside WSL).
 
-Google and GitHub accounts get 1,000,000 free tokens per day on the community
-Apple Silicon pool models. Wallet accounts get the same allowance if the wallet
-is already active on-chain, or after a deposit of $1 or more. Pool requests are
-served by admitted community Macs that process prompts in host memory; they are
-not a hardware TEE. Paid models and the Confidential TEE routes need a balance,
-which you can add in the Console. The Unlimited Plan covers
-`deepseek-v4.1-flash-1214` for a flat monthly price.
-
-To use a specific model, name it when you paste the prompt. If it needs a plan
-or a balance, your agent stops and tells you where to add one.
+Your agent sets up `deepseek-v4.1-flash-1214` unless you name another model. The
+Unlimited Plan covers `deepseek-v4.1-flash-1214` for a flat monthly price: start
+it at https://malibu.tech/unlimited/, before or during setup. You can also add a
+balance in the Console and pay as you go, which covers the other paid models
+too. If your account has neither, your agent stops and tells you where to add
+one.
 
 The key belongs to your account. You can see it, revoke it, or create another
 one at https://malibu.tech/console/keys/.
@@ -132,8 +128,8 @@ and never write the key itself into any file other than
 
 4. Pick a model from the list this command prints. If I named a model, use
    exactly that one; if it is not in the list, ask me which one to use. If I did
-   not name one, use glm-5.3-flash-uncensored if it is in the list, because the
-   free daily allowance covers it. Otherwise ask me which one to use. It must be
+   not name one, use deepseek-v4.1-flash-1214 if it is in the list, because the
+   Unlimited Plan covers it. Otherwise ask me which one to use. It must be
    a chat model, not an image, video, audio or embedding model, and its id may
    contain only letters, digits and . _ : / - characters:
 
@@ -230,12 +226,11 @@ and never write the key itself into any file other than
      Stop and wait for my answer. Do not switch models on your own, and never
      start a trial or pay for me. Tell me which files you changed, that setup is
      not finished, and my choices:
-     - Only if the model is deepseek-v4.1-flash-1214: start the Unlimited Plan
-       at https://malibu.tech/unlimited/ ($1 for the first 24 hours, one trial
-       per account and card, then $29 a month until I cancel).
+     - Start the Unlimited Plan at https://malibu.tech/unlimited/ ($1 for the
+       first 24 hours, one trial per account and card, then $29 a month until I
+       cancel). It covers only deepseek-v4.1-flash-1214. If the model is a
+       different one, say that I would also switch to that model.
      - Add a balance at https://malibu.tech/console/balance/ and pay as I go.
-     - Use glm-5.3-flash-uncensored instead, if my account has the free daily
-       allowance.
      Remind me to pay from the account that owns this key. That account lists
      the key at https://malibu.tech/console/keys/.
      When I say I have paid, run this step again. If it fails the same way, wait
@@ -245,8 +240,10 @@ and never write the key itself into any file other than
      If I choose another model, update the config from step 5 first, including
      its context length, then run this step again.
    - HTTP 429 with quota_exhausted: stop. Tell me the free daily allowance is
-     used up or not active on this account, and that I can wait for the daily
-     reset or add a balance at https://malibu.tech/console/balance/.
+     used up or not active on this account. My choices are the Unlimited Plan
+     at https://malibu.tech/unlimited/, which covers only
+     deepseek-v4.1-flash-1214, a balance at
+     https://malibu.tech/console/balance/, or waiting for the daily reset.
    - HTTP 401: stop and tell me. Do not print or inspect the key file.
    - Anything else: tell me the HTTP status and the error code, then stop.
 
@@ -265,8 +262,9 @@ after you approve the code at https://malibu.tech/console/connect.
 - Approve only a code you just asked for, and only if it matches the one your
   agent shows. The key it creates can spend your balance.
 - Codes expire after 10 minutes.
-- On the free allowance, an account runs up to 2 requests at a time. Adding a
-  balance lifts that limit.
+- The sign-in itself needs no card.
+- Models on the community Apple Silicon pool are served by admitted community
+  Macs that process prompts in host memory; they are not a hardware TEE.
 
 To build this into your own app, see
 https://malibu.tech/docs/guides/app-integrations.

@@ -13,6 +13,7 @@ import {
   STARTER_PLAN_HREF,
   formatKeyTestOutcome,
   formatPoolStatusStripHtml,
+  mountAgentSnippetsPanel,
   renderAgentSnippet,
   renderFallbackSortSnippet,
   renderInsufficientBalanceCtaHtml,
@@ -226,7 +227,23 @@ test('touched Console activation files have zero em/en dashes, zero Wholesale Pa
   assert.doesNotMatch(modelsSrc, /Full Catalog/);
 });
 
-test('first-call quickstart and key smoke test use a free Apple Silicon pool model', async () => {
+test('quickstart opens on the Unlimited Plan model for every tool', async () => {
+  for (const snippet of AGENT_SNIPPETS) {
+    const code = renderAgentSnippet(snippet.id, { tier: 'unlimited' });
+    assert.ok(code.includes('deepseek-v4.1-flash-1214'), `${snippet.id} unlimited tier`);
+  }
+  const claude = renderAgentSnippet('claude-code', { tier: 'unlimited' });
+  assert.ok(claude.includes('ANTHROPIC_SMALL_FAST_MODEL="deepseek-v4.1-flash-1214"'), 'background calls stay on the plan');
+  assert.ok(claude.includes('CLAUDE_CODE_AUTO_COMPACT_WINDOW=1048576'));
+  assert.equal(JSON.parse(renderAgentSnippet('opencode', { tier: 'unlimited' })).model, 'malibu/deepseek-v4.1-flash-1214');
+  const el = { innerHTML: '', addEventListener() {}, removeEventListener() {}, querySelector: () => null };
+  mountAgentSnippetsPanel(el);
+  assert.match(el.innerHTML, /quickstart-tier-btn active" data-quickstart-tier="unlimited"/);
+  assert.match(el.innerHTML, /href="\/unlimited\/"/);
+  assert.doesNotMatch(el.innerHTML, /1M\/day/);
+});
+
+test('free tier snippets and key smoke test use a free Apple Silicon pool model', async () => {
   assert.equal(FREE_QUICKSTART_MODEL, 'glm-5.3-flash-uncensored');
   assert.equal(CANONICAL_SNIPPET_MODELS.smokeTest, 'glm-5.3-flash-uncensored');
   assert.equal(CANONICAL_SNIPPET_MODELS.freeCurl, CANONICAL_SNIPPET_MODELS.smokeTest);
@@ -324,7 +341,8 @@ test('renderRoutedBillingCtaHtml renders friendly billing and free-model CTAs fo
   });
   assert.ok(unsupported.includes('data-routed-billing-403="routed_model_billing_unsupported"'));
   assert.ok(unsupported.includes('DeepSeek V4.1 Flash 1214 requires credits or a plan'));
-  assert.ok(unsupported.includes('1M daily free quota applies to free models'));
+  assert.ok(unsupported.includes('The Unlimited Plan covers DeepSeek V4.1 Flash 1214'));
+  assert.ok(unsupported.includes('href="/unlimited/"'));
   assert.ok(unsupported.includes(`href="${BALANCE_PAGE_HREF}"`));
   assert.ok(unsupported.includes('data-routed-billing-link'));
   assert.ok(unsupported.includes('data-routed-switch-free'));
@@ -363,7 +381,9 @@ test('renderRoutedBillingCtaHtml renders friendly billing and free-model CTAs fo
   assert.equal(noSwitch.includes('data-routed-switch-free'), false);
   assert.equal(noSwitch.includes('<img'), false);
   assert.ok(noSwitch.includes('&lt;img src=x onerror=alert(1)&gt;'));
-  assert.ok(noSwitch.includes('&lt;b&gt;Free&lt;/b&gt;'));
+  assert.equal(noSwitch.includes('<b>'), false);
+  const withSwitch = renderRoutedBillingCtaHtml({ freeModelLabel: '<b>Free</b>' });
+  assert.ok(withSwitch.includes('Switch to &lt;b&gt;Free&lt;/b&gt;'));
 
   const keyOutcome = formatKeyTestOutcome({
     ok: false,

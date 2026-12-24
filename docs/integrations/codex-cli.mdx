@@ -1,6 +1,6 @@
 ---
 title: Using Malibu with Codex CLI
-description: Configure Codex CLI with api.malibu.tech/v1 for free glm-5.3-flash-uncensored, DeepSeek V4.1 Flash, and TEE routes.
+description: Configure Codex CLI with api.malibu.tech/v1 for DeepSeek V4.1 Flash 1214 on the Unlimited Plan, frontier models, and TEE routes.
 icon: terminal
 ---
 
@@ -8,18 +8,18 @@ Codex CLI connects over `/v1/responses` and `/v1/chat/completions` at `https://a
 
 ## Zero-touch setup (`SETUP.md`)
 
-Paste `https://malibu.tech/SETUP.md` into Codex CLI to mint an `mp_*` key (1M free tokens/day on community pool models for eligible accounts) and save an alias.
+Paste `https://malibu.tech/SETUP.md` into Codex CLI to mint an `mp_*` key and save an alias. It uses `deepseek-v4.1-flash-1214` unless you name another model.
 
 ## Shell setup
 
 ```bash theme={null}
 export OPENAI_BASE_URL="https://api.malibu.tech/v1"
 export OPENAI_API_KEY="$MALIBU_API_KEY"
-codex -m "glm-5.3-flash-uncensored"
-# Or paid routes: codex -m "gpt-6.2-astra" | codex -m "deepseek-v4.1-flash-uncensored"
+codex -m "deepseek-v4.1-flash-1214"
+# Or other paid routes: codex -m "gpt-6.2-astra" | codex -m "deepseek-v4.1-flash-uncensored"
 ```
 
-Or define `alias codex-malibu='OPENAI_BASE_URL=https://api.malibu.tech/v1 OPENAI_API_KEY="$MALIBU_API_KEY" codex -m glm-5.3-flash-uncensored'` in `~/.zshrc`.
+Or define `alias codex-malibu='OPENAI_BASE_URL=https://api.malibu.tech/v1 OPENAI_API_KEY="$MALIBU_API_KEY" codex -m deepseek-v4.1-flash-1214'` in `~/.zshrc`.
 
 ## Smoke test & models
 
@@ -29,6 +29,7 @@ curl -sS https://api.malibu.tech/v1/responses \
   -d '{"model":"glm-5.3-flash-uncensored","input":"Reply OK"}'
 ```
 
+- `deepseek-v4.1-flash-1214`: covered by the [Unlimited Plan](https://malibu.tech/unlimited/), or pay as you go.
 - `glm-5.3-flash-uncensored`: 1M free tokens/day (eligible accounts).
 - `deepseek-v4.1-flash`: Flagship coding route; compare live PAYG and member rates on [malibu.tech/plans](https://malibu.tech/plans/).
 - `deepseek-v4.1-flash-uncensored` & `gpt-6.2-astra`: Paid uncensored and frontier coding routes.

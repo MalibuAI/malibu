@@ -331,7 +331,7 @@
           <span class="rbp-lbl" data-rail-label>Balance</span>
           <span class="rbp-val" data-rail-balance>Pay-As-You-Go</span>
         </div>
-        <div class="rbp-sub" data-rail-quota>1M/day free quota · Up to 71% off</div>
+        <div class="rbp-sub" data-rail-quota>Up to 86% off DeepSeek peak price</div>
       </button>
       <div class="rail-account-row">
         <button type="button" class="rail-account-btn" data-open-settings>
@@ -761,7 +761,7 @@
     const pill = (signedIn && unlimitedRailPill(rail.plan, rail.balanceText)) || {
       label: 'Balance',
       value: signedIn && rail.balanceText ? `${rail.balanceText} USDC` : 'Pay-As-You-Go',
-      sub: (signedIn && rail.quotaText) || '1M/day free Mac pool quota',
+      sub: (signedIn && rail.quotaText) || 'Up to 86% off DeepSeek peak price',
       ariaLabel: 'Balance, open Billing',
     };
     if (railLabelEl) railLabelEl.textContent = pill.label;
@@ -841,7 +841,7 @@
         ? 'This paid model requires a signed-in account with credits. Switch to GLM 5.3 Flash Uncensored to keep chatting for free.'
         : (code === 'routed_model_wallet_session_forbidden'
             ? 'This paid model requires prepaid credits or a Member Tier. Add credits in Pricing & Billing or switch to a free model.'
-            : 'This paid model requires credits or a Member Tier. Your 1M/day free quota covers free models such as GLM 5.3 Flash Uncensored.');
+            : 'This paid model requires credits or a plan. The Unlimited Plan covers DeepSeek V4.1 Flash 1214. Credits cover every live model.');
       return { kind: 'routed_billing', code, msg };
     }
     if (status === 401) {
@@ -851,7 +851,7 @@
           msg: 'Your API key was rejected (HTTP 401). Paste or mint a working key.',
         };
       }
-      return { kind: 'quota', signedIn: false, code, msg: 'Quota used. Sign in with Google, GitHub, or an active wallet to unlock the 1M/day free quota.' };
+      return { kind: 'quota', signedIn: false, code, msg: 'Guest quota used. Sign in with Google, GitHub, or a wallet to keep going. The Unlimited Plan covers DeepSeek V4.1 Flash 1214.' };
     }
     if (status === 429) {
       const isSignedIn = authMode() === 'key' || Boolean(readWalletAuthSession());
@@ -859,13 +859,13 @@
         const isFreeQuota = code === 'quota_exhausted' || code === 'provisional_quota_exceeded';
         const isRateOrConcurrency = code === 'account_concurrency_exceeded' || code === 'account_request_rate_exceeded';
         const msg = isFreeQuota
-          ? 'Daily free quota reached (or your account is in prepaid-only mode). Deposit from $9 (Starter, 5% off) or $19 (Builder, 8% off) for 100% spendable, non-expiring credits and automatic member discounts on 11 covered models. Prepaid wallets also unlock the 1M/day free tier after any $1+ deposit.'
+          ? 'Daily free quota reached (or your account is in prepaid-only mode). The Unlimited Plan covers DeepSeek V4.1 Flash 1214 for a flat monthly price. Or deposit from $9 (Starter, 5% off) or $19 (Builder, 8% off) for 100% spendable, non-expiring credits and automatic member discounts on 11 covered models.'
           : (isRateOrConcurrency
               ? 'Free-tier concurrency or rate limit reached. Wait a moment to retry, or add credits for higher concurrency and priority routing.'
               : 'Rate or capacity limit reached. Wait a moment to retry, or open Billing to inspect your balance and capacity.');
         return { kind: 'quota', signedIn: true, code, msg };
       }
-      return { kind: 'quota', signedIn: false, code, msg: 'Quota used. Sign in with Google, GitHub, or an active wallet to unlock the 1M/day free quota.' };
+      return { kind: 'quota', signedIn: false, code, msg: 'Guest quota used. Sign in with Google, GitHub, or a wallet to keep going. The Unlimited Plan covers DeepSeek V4.1 Flash 1214.' };
     }
     if (code === 'unsupported_media' || code === 'unsupported_content_shape') {
       return {
@@ -1614,11 +1614,11 @@
         const slotTag = flagshipFocus ? ` (${flagshipFocus.freeSlots}/${flagshipFocus.totalSlots} free slots)` : '';
         slotHeadline = `Chatting with GLM 5.3 Flash Uncensored${slotTag}`;
         statusCopy = busy
-          ? '1M free tokens/day (free slots busy right now; add credits from $9 for priority).'
-          : '1M free tokens/day, or add credits from $9 for priority across all live models.';
+          ? 'Free slots are busy right now. Add credits from $9 for priority, or use DeepSeek V4.1 Flash 1214 on the Unlimited Plan.'
+          : 'Shared free pool with limited slots. For steady use, pick DeepSeek V4.1 Flash 1214 on the Unlimited Plan or add credits from $9.';
       } else {
         slotHeadline = `Chatting with ${activeModelName}`;
-        statusCopy = '1M free tokens/day applies to GLM 5.3 Flash Uncensored. Credits cover all live models.';
+        statusCopy = 'The Unlimited Plan covers DeepSeek V4.1 Flash 1214. Credits cover all live models.';
       }
       welcomeNoteEl.innerHTML = `<span class="welcome-pool-dot${busy ? ' is-busy' : ''}" aria-hidden="true"></span>`
         + `<span class="welcome-pool-copy"><strong>${escapeHtml(slotHeadline)}</strong> · ${escapeHtml(statusCopy)}</span>`

@@ -173,7 +173,7 @@ async function refreshLiveStats() {
       paintMetric('models_total_count', nfmt(totalModels));
       const splitSub = document.querySelector('[data-metric="models_split_sub"]');
       if (splitSub) {
-        splitSub.textContent = 'Up to 71% off · 1M/day free';
+        splitSub.textContent = 'Up to 86% off DeepSeek peak price';
       }
     }
 

@@ -1,6 +1,6 @@
 ---
 title: Using Malibu with Hermes Agent
-description: Install the official Malibu plugin in Hermes Agent (hermes plugins install malibu) for free 1M/day glm-5.3-flash-uncensored, DeepSeek V4.1 Flash, Intel TDX TEE, and frontier models via api.malibu.tech/v1.
+description: Install the official Malibu plugin in Hermes Agent (hermes plugins install malibu) for DeepSeek V4.1 Flash 1214 on the Unlimited Plan, Intel TDX TEE, and frontier models via api.malibu.tech/v1.
 icon: terminal
 ---
 
@@ -26,6 +26,7 @@ hermes plugins install https://github.com/malibu-integrations/hermes-malibu
 
 The `malibu` provider connects to `https://api.malibu.tech/v1` and reads live context windows, max output limits, and supported reasoning efforts from `GET /v1/models` (cached 10 minutes per base URL and key):
 
+- `deepseek-v4.1-flash-1214`: covered by the [Unlimited Plan](https://malibu.tech/unlimited/), or pay as you go.
 - `glm-5.3-flash-uncensored`: 1M free tokens/day on eligible accounts, no card required.
 - `deepseek-v4.1-flash`: High-cache coding runs at the lowest pay-as-you-go rate. [Member Tiers](https://malibu.tech/plans/) take 5% to 12% off the `deepseek-v4.1-flash-1214` IDs instead.
 - `deepseek-v4.1-flash-uncensored`: Uncensored reasoning and coding over standard PAYG credits.
