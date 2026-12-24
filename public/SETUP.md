@@ -10,7 +10,11 @@ Apple Silicon pool models. Wallet accounts get the same allowance if the wallet
 is already active on-chain, or after a deposit of $1 or more. Pool requests are
 served by admitted community Macs that process prompts in host memory; they are
 not a hardware TEE. Paid models and the Confidential TEE routes need a balance,
-which you can add in the Console.
+which you can add in the Console. The Unlimited Plan covers
+`deepseek-v4.1-flash-1214` for a flat monthly price.
+
+To use a specific model, name it when you paste the prompt. If it needs a plan
+or a balance, your agent stops and tells you where to add one.
 
 The key belongs to your account. You can see it, revoke it, or create another
 one at https://malibu.tech/console/keys/.
@@ -126,9 +130,10 @@ and never write the key itself into any file other than
    Your shell may not keep variables between commands, so every command below
    reads the key from the file itself.
 
-4. Pick a model. List the models and use glm-5.3-flash-uncensored if it is in the
-   list, because the free daily allowance covers it. Otherwise ask me which one
-   to use:
+4. Pick a model from the list this command prints. If I named a model, use
+   exactly that one; if it is not in the list, ask me which one to use. If I did
+   not name one, use glm-5.3-flash-uncensored if it is in the list, because the
+   free daily allowance covers it. Otherwise ask me which one to use:
 
    curl -sS https://api.malibu.tech/v1/models \
      -H "Authorization: Bearer $(cat ~/.config/malibu/api_key)"
@@ -203,17 +208,33 @@ and never write the key itself into any file other than
      model IDs with `anthropic/` (such as `anthropic/claude-sonnet-5.5`) so
      Cursor routes them to Malibu instead of official Anthropic APIs.
 
-6. Test it with one short request and report only the HTTP status and model:
+6. Test it with one short request. This prints only the HTTP status and, if the
+   request failed, the error code:
 
-   curl -sS -o /dev/null -w '%{http_code}\n' https://api.malibu.tech/v1/chat/completions \
+   curl -sS --max-time 60 -w '\nHTTP %{http_code}\n' https://api.malibu.tech/v1/chat/completions \
      -H "Authorization: Bearer $(cat ~/.config/malibu/api_key)" \
      -H "Content-Type: application/json" \
-     -d '{"model":"MODEL","messages":[{"role":"user","content":"Say ok"}],"max_tokens":8}'
+     -d '{"model":"MODEL","messages":[{"role":"user","content":"Say ok"}],"max_tokens":8}' |
+     sed -nE -e 's/.*"code"[[:space:]]*:[[:space:]]*"([^"]+)".*/Error: \1/p' -e '/^HTTP [0-9]+$/p'
 
-   - 200: done.
-   - 402: that model needs a balance. Try the next model id from step 4, at
-     most three times, and update the config from step 5.
-   - 401: stop and tell me. Do not print or inspect the key file.
+   - HTTP 200: done. Go to step 7.
+   - HTTP 402 with key_budget_exceeded: stop. Tell me this key has reached its
+     spending budget and that I can raise it at
+     https://malibu.tech/console/keys/.
+   - Any other HTTP 402: the key works, but my account has no plan or balance
+     that covers this model. Stop and wait for my answer. Do not switch models
+     on your own, and never start a trial or pay for me. Tell me my choices:
+     - Only if the model is deepseek-v4.1-flash-1214: start the Unlimited Plan
+       at https://malibu.tech/unlimited/ ($1 for the first 24 hours, one trial
+       per account and card, then $29 a month until I cancel).
+     - Add a balance at https://malibu.tech/console/balance/ and pay as I go.
+     - Use glm-5.3-flash-uncensored on the free daily allowance instead.
+     Remind me to sign in with the same account I approved in step 1. When I
+     say I have paid, run this step again. If I choose another model, update the
+     config from step 5 first, including its context length, then run this step
+     again.
+   - HTTP 401: stop and tell me. Do not print or inspect the key file.
+   - Anything else: tell me the HTTP status and the error code, then stop.
 
 7. Tell me the files you changed and the model you configured. Remind me that the
    key is in ~/.config/malibu/api_key, and that I can revoke it or add balance at

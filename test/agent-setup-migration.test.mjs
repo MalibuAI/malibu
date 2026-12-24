@@ -13,6 +13,7 @@ import {
   mountGatewayMigrationPanel,
   renderAgentSetupCardHtml,
 } from '../console/keys-snippets.mjs';
+import { UNLIMITED_PLAN } from '../src/plans-data.mjs';
 
 const root = new URL('..', import.meta.url);
 const read = (path) => readFile(new URL(path, root), 'utf8');
@@ -222,7 +223,34 @@ case "$url" in
 esac
 `;
 
+test('SETUP.md keeps the model the user named and stops for payment on a 402', async () => {
+  const setup = (await read('public/SETUP.md')).replace(/\s+/g, ' ');
+  assert.match(setup, /If I named a model, use exactly that one/);
+  assert.match(setup, /Do not switch models on your own, and never start a trial or pay for me/);
+  assert.doesNotMatch(setup, /Try the next model id/);
+  assert.match(setup, /https:\/\/malibu\.tech\/console\/balance\//);
+  // The offer follows the plan data, so a new price or covered model fails here.
+  assert.ok(setup.includes(`Only if the model is ${UNLIMITED_PLAN.model}: start the Unlimited Plan at https://malibu.tech/unlimited/`));
+  assert.ok(setup.includes(`then $${UNLIMITED_PLAN.priceUsd} a month until I cancel`));
+});
+
 for (const shell of ['/bin/sh', '/bin/bash', '/bin/zsh'].filter((s) => existsSync(s))) {
+  test(`SETUP.md test request prints only the status and error code in ${shell}`, async () => {
+    const md = await read('public/SETUP.md');
+    const command = md.match(/^ {3}curl [^\n]*\/v1\/chat\/completions[\s\S]*?\n\n/m)?.[0];
+    assert.ok(command, 'step 6 has a command');
+    // A shell function stands in for curl; the reply is already in its output format.
+    const run = (body, status) => spawnSync(shell, ['-c', `curl() { printf '%s\\nHTTP %s\\n' "$BODY" "$STATUS"; }\n${command}`], {
+      encoding: 'utf8',
+      env: { HOME: '/nonexistent', PATH: '/usr/bin:/bin', BODY: body, STATUS: status },
+    }).stdout;
+    assert.match(command, /-w '\\nHTTP %\{http_code\}\\n'/);
+    assert.equal(run('{"choices":[{"message":{"content":"ok"}}]}', '200'), 'HTTP 200\n');
+    assert.equal(run('{"error":{"message":"m","type":"insufficient_quota","code":"insufficient_balance"}}', '402'), 'Error: insufficient_balance\nHTTP 402\n');
+    assert.equal(run('{"error":{"code": "key_budget_exceeded","type":"insufficient_quota"}}', '402'), 'Error: key_budget_exceeded\nHTTP 402\n');
+    assert.equal(run('', '000'), 'HTTP 000\n');
+  });
+
   test(`SETUP.md sign-in commands work in ${shell}`, async (t) => {
     const md = await read('public/SETUP.md');
     const run = (replies) => {
