@@ -2423,7 +2423,7 @@
           toast(`Switched to ${freeLabel} (free tier).`);
         });
       } else if (kind === 'payment' || e?.status === 402 || e?.code === 'insufficient_balance') {
-        textEl.innerHTML = renderInsufficientBalanceCtaHtml({ model: modelId });
+        textEl.innerHTML = renderInsufficientBalanceCtaHtml({ model: modelId, modelId: canonicalCatalogId(modelId), unlimited: currentUnlimitedChatState() });
       } else {
         textEl.textContent = msg;
       }

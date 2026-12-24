@@ -294,6 +294,14 @@ test('chat errors offer Unlimited only to accounts without it and only where it 
   assert.match(routed('claude-opus-5.5', 'offer'), /covers only DeepSeek/);
   for (const state of ['covered', '']) assert.doesNotMatch(routed(UNLIMITED_PLAN.model, state), /Unlimited/);
 
+  const credits = (modelId, unlimited) => renderInsufficientBalanceCtaHtml({ model: 'X', modelId, unlimited });
+  assert.equal(primary(credits(UNLIMITED_PLAN.model, 'offer')), 'See Unlimited →');
+  assert.equal(primary(credits('claude-opus-5.5', 'offer')), 'Add credits (Member Tiers) →');
+  assert.doesNotMatch(credits(UNLIMITED_PLAN.model, 'covered'), /Unlimited/);
+  // No switch sentence without a switch button, and prepaid-only accounts get a reason.
+  assert.doesNotMatch(quota('covered', false), /Switch to/);
+  for (const state of ['offer', 'covered', '']) assert.match(quota(state), /may also be prepaid-only/);
+
   // The state follows the account's plan; an unknown plan never gets an offer.
   assert.equal(unlimitedChatState(null, { signedIn: true }), '');
   assert.equal(unlimitedChatState({ unavailable: true }, { signedIn: true }), '');

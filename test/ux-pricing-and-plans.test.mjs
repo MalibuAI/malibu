@@ -676,4 +676,5 @@ test('DeepSeek comparison names off-peak and peak prices and shows cached input'
   }
   assert.match(read('models/index.html'), /DeepSeek savings compare against its peak, uncached API price\./);
   assert.ok(read('index.html').includes("DeepSeek savings compare against its peak, uncached API price."));
+  for (const page of ['index.html', 'models/index.html', 'console/views/models.js']) assert.ok(read(page).includes("The 86% compares our DeepSeek V4.1 Flash with the peak price of DeepSeek's V4.1 Flash 1214."), page);
 });

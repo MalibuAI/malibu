@@ -275,13 +275,14 @@ export function sanitizeKeyErrorText(message, rawKey = '') {
  * Renders an inline HTTP 402 upgrade CTA linking directly to
  * /console/balance/?plan=builder with official Malibu Plans copy.
  */
-export function renderInsufficientBalanceCtaHtml({ model = '' } = {}) {
+export function renderInsufficientBalanceCtaHtml({ model = '', modelId = '', unlimited = '' } = {}) {
+  const planFirst = unlimited === 'offer' && modelId === UNLIMITED_PLAN.model;
   const modelLabel = model ? ` for <code>${escapeHtmlText(model)}</code>` : '';
   return `<div class="upgrade-402-box" data-upgrade-402 role="status">
   <div class="upgrade-402-title">Paid routed model requires credits${modelLabel}</div>
-  <p class="upgrade-402-copy">Deposit $9 (Starter, 5% off) or $19 (Builder, 8% off). 100% kept as non-expiring universal credits.</p>
+  <p class="upgrade-402-copy">${planFirst ? `The Unlimited Plan covers this model for $${UNLIMITED_PLAN.priceUsd} a month. ` : ''}Deposit $9 (Starter, 5% off) or $19 (Builder, 8% off). 100% kept as non-expiring universal credits.</p>
   <div class="upgrade-402-actions">
-    <a class="btn upgrade-402-cta" href="${BUILDER_PLAN_HREF}" data-upgrade-402-link>Add credits (Member Tiers) →</a>
+    ${planFirst ? `<a class="btn upgrade-402-cta" href="${UNLIMITED_PAGE_HREF}" data-upgrade-402-unlimited-link>See Unlimited →</a>` : ''}<a class="btn ${planFirst ? 'ghost' : 'upgrade-402-cta'}" href="${BUILDER_PLAN_HREF}" data-upgrade-402-link>Add credits (Member Tiers) →</a>
     <a class="btn ghost" href="${PLANS_PAGE_HREF}">See pricing</a>
   </div>
 </div>`;
@@ -300,8 +301,8 @@ export function renderQuotaExhaustedCtaHtml({ msg = '', code = '', unlimited = '
   const switchToPlan = isFreeQuota && unlimited === 'covered' && showPlanSwitch;
   const quotaLead = offer
     ? `The Unlimited Plan covers ${UNLIMITED_PLAN.modelName} for $${UNLIMITED_PLAN.priceUsd} a month. `
-    : (isFreeQuota && unlimited === 'covered' ? `Your Unlimited Plan covers ${UNLIMITED_PLAN.modelName}. Switch to it to keep going. ` : '');
-  const copy = msg || (isFreeQuota ? `${quotaLead}${quotaLead ? 'For other models, deposit' : 'Deposit'} $9 (Starter) or $19 (Builder): 100% stays spendable as non-expiring universal credits.` : 'Wait a moment to retry, or inspect your balance and account capacity in Pricing & Billing.');
+    : (switchToPlan ? `Your Unlimited Plan covers ${UNLIMITED_PLAN.modelName}. Switch to it to keep going. ` : '');
+  const copy = msg || (isFreeQuota ? `Your account may also be prepaid-only. ${quotaLead}${quotaLead ? 'For other models, deposit' : 'Deposit'} $9 (Starter) or $19 (Builder): 100% stays spendable as non-expiring universal credits.` : 'Wait a moment to retry, or inspect your balance and account capacity in Pricing & Billing.');
   return `<div class="upgrade-402-box" data-quota-429 role="status"><div class="upgrade-402-title">${escapeHtmlText(title)}</div><p class="upgrade-402-copy">${escapeHtmlText(copy)}</p><div class="upgrade-402-actions">${offer ? `<a class="btn upgrade-402-cta" href="${UNLIMITED_PAGE_HREF}" data-quota-unlimited-link>See Unlimited →</a>` : ''}${switchToPlan ? `<button type="button" class="btn upgrade-402-cta" data-quota-switch-plan>Switch to ${escapeHtmlText(UNLIMITED_PLAN.modelName)}</button>` : ''}<a class="btn ${offer || switchToPlan ? 'ghost' : 'upgrade-402-cta'}" href="${BALANCE_PAGE_HREF}" data-quota-balance-link>Add credits in Billing →</a><a class="btn ghost" href="${STARTER_PLAN_HREF}" data-quota-starter-link>Starter ($9)</a><a class="btn ghost" href="${PLANS_PAGE_HREF}" data-quota-plans-link>See pricing</a></div></div>`;
 }
 
