@@ -114,6 +114,7 @@ import {
   applyStripeReturnPlanState,
   buildAutoRechargePatch,
   canWithdrawSummary,
+  hasWithdrawActivity,
   computeMemberTierDepositUsd,
   describeAcceptedDepositRails,
   encodeErc20TransferCalldata,
@@ -578,10 +579,13 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         </div>
       </section>
 
-      <!-- RIGHT COLUMN: WITHDRAW USDC (APPLE/NVIDIA NODES + AFFILIATE USDC) -->
-      <section class="panel billing-col" aria-labelledby="withdraw-title">
+      <!-- RIGHT COLUMN: WITHDRAW USDC (NODES + AFFILIATES, WHEN RELEVANT) AND SPEND ORDER -->
+      <div class="billing-side">
+      <p class="hint billing-side-error" data-payout-load-error role="status"></p>
+      <!-- Hidden until hasWithdrawActivity passes or the user opens it. -->
+      <section class="panel billing-col" aria-labelledby="withdraw-title" data-withdraw-panel hidden>
         <div class="billing-col-head">
-          <h2 id="withdraw-title">Withdraw USDC</h2>
+          <h2 id="withdraw-title" tabindex="-1">Withdraw USDC</h2>
           <span class="badge" data-elig-badge>Checking eligibility…</span>
         </div>
 
@@ -597,7 +601,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         </div>
 
         <form data-withdraw-form>
-          <div class="field" style="margin-top:14px;">
+          <div class="field" style="margin-top:14px;" data-payouts-only>
             <label for="withdraw-amount">Amount to withdraw (USDC)</label>
             <div class="input-with-max">
               <input id="withdraw-amount" type="number" inputmode="decimal" min="1" step="0.01" placeholder="10.00" />
@@ -605,7 +609,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
             </div>
           </div>
 
-          <div class="field">
+          <div class="field" style="margin-top:14px;">
             <label>To wallet · Base</label>
             <div class="key-box address-readout" data-bound-wallet-box>
               <code data-bound-wallet>No Base wallet bound yet</code>
@@ -616,30 +620,36 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
             </div>
           </div>
 
-          <div class="fee-arrival-note">
+          <div class="fee-arrival-note" data-payouts-only>
             <span>✓ Network fee’s on us</span>
             <span>· Base USDC arrives in ~5s once processed</span>
           </div>
 
-          <div class="row" style="margin-top:12px;">
+          <div class="row" style="margin-top:12px;" data-payouts-only>
             <button class="btn" type="submit" data-review-withdraw disabled>Review withdrawal</button>
           </div>
           <p class="hint" data-withdraw-status role="status" style="min-height:1.4em;margin-top:8px;"></p>
         </form>
-
-        <div class="spend-order-card">
-          <div class="lbl">Which balance is spent first?</div>
-          <p><strong>1. Credit / Allowance:</strong> +10% referral deposit bonuses, affiliate credit conversions, and daily quotas spend first and cannot be withdrawn.</p>
-          <p><strong>2. Deposited Base USDC:</strong> Covers overflow requests after credits are used. Earned Node &amp; Affiliate USDC can be withdrawn here via EIP-712.</p>
-          <p style="margin-bottom:0;display:flex;gap:14px;flex-wrap:wrap;"><button type="button" class="linkish" data-open-affiliates>Open Referrals &amp; Affiliates →</button></p>
-          <p class="hint" style="margin:8px 0 0;">Existing Earn sellers can pause offers or withdraw at <a href="/console/earn/">/console/earn/</a>.</p>
-        </div>
 
         <div data-recent-withdrawals-wrap hidden style="margin-top:16px;">
           <div class="lbl" style="margin-bottom:6px;">Recent Base USDC withdrawals</div>
           <div data-recent-withdrawals></div>
         </div>
       </section>
+
+      <section class="panel billing-col" aria-labelledby="spend-order-title">
+        <div class="billing-col-head">
+          <h2 id="spend-order-title">Which balance is spent first?</h2>
+        </div>
+        <div class="spend-order-copy">
+          <p><strong>1. Credit / Allowance:</strong> +10% referral deposit bonuses, affiliate credit conversions, and daily quotas spend first and cannot be withdrawn.</p>
+          <p><strong>2. Deposited Base USDC:</strong> Covers overflow requests after credits are used.</p>
+          <p><button type="button" class="linkish" data-open-affiliates>Open Referrals &amp; Affiliates →</button></p>
+          <p class="hint">Existing Earn sellers can pause offers or withdraw at <a href="/console/earn/">/console/earn/</a>.</p>
+          <p class="hint" data-show-withdraw-row hidden>Host a node or earn commissions, but don't see your earnings here? <button type="button" class="linkish" data-show-withdraw>Show withdrawals</button></p>
+        </div>
+      </section>
+      </div>
     </div>
 
     <!-- AUTO-RECHARGE (SPEC-052-R008); gated on deposit_rails.includes('stripe_card') -->
@@ -1004,6 +1014,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   let unlReturnTimers = [];
   let lastBalance = null;
   let lastSummary = null;
+  // Stays true once shown: a later summary can miss a node without an error.
+  let withdrawShown = false;
   let lastPlan = null;
   let lastPlanCatalog = null;
   const memberCatalogFor = (planData) => resolveMemberCatalog(lastPlanCatalog, planData);
@@ -1956,8 +1968,17 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     paintActivePromos();
   }
 
+  function syncWithdrawPanel() {
+    el('withdraw-panel').hidden = !withdrawShown;
+    el('show-withdraw-row').hidden = withdrawShown || !lastSummary;
+  }
+
   function paintSummary(sum) {
     lastSummary = sum;
+    const hasActivity = hasWithdrawActivity(sum);
+    if (hasActivity) withdrawShown = true;
+    syncWithdrawPanel();
+    el('payout-load-error').textContent = '';
     const nodeReady = Number(sum.node_withdrawable_usdc || 0);
     const affReady = Number(sum.affiliate_available_usdc || 0);
     const totalReady = Number(sum.total_withdrawable_usdc || 0);
@@ -2001,7 +2022,10 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     }
 
     const payoutsEnabled = sum.payouts_enabled !== false;
-    if (!payoutsEnabled) {
+    root.querySelectorAll('[data-payouts-only]').forEach((node) => { node.hidden = !payoutsEnabled; });
+    if (!hasActivity) {
+      desc.textContent = 'We could not find a node or affiliate earnings on this account. If you host a node or expect a payout, contact Support.';
+    } else if (!payoutsEnabled) {
       desc.textContent = 'Base USDC withdrawal payouts are temporarily paused while automated settlement is offline. Your earned balance remains intact.';
     } else if (!eligible && affPending === 0) {
       desc.innerHTML = 'Deposited inference USDC is non-withdrawable. Run an <a href="/host/">Apple Silicon node</a> or <button type="button" class="linkish" data-open-affiliates>earn Affiliate USDC</button> to withdraw here.';
@@ -2091,7 +2115,10 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     if (usageRes.status === 'fulfilled') lastUsage = usageRes.value;
 
     if (sumRes.status === 'fulfilled') paintSummary(sumRes.value);
-    else sayWithdraw(sumRes.reason?.message || 'Could not load payout eligibility.', true);
+    else {
+      // The withdraw card may be hidden, so report the failure outside it.
+      el('payout-load-error').textContent = `Could not check for withdrawable earnings. ${sumRes.reason?.message || 'Reload to try again.'}`;
+    }
 
     if (stakeRes.status === 'fulfilled') {
       const stake = stakeRes.value;
@@ -2856,6 +2883,12 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     }
     if (e.target.closest('[data-prepaid]')) {
       handleCreatePrepaid(e.target.closest('[data-prepaid]'));
+      return;
+    }
+    if (e.target.closest('[data-show-withdraw]')) {
+      withdrawShown = true;
+      syncWithdrawPanel();
+      root.querySelector('#withdraw-title').focus();
       return;
     }
     if (e.target.closest('[data-open-affiliates]')) {
