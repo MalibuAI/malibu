@@ -1540,6 +1540,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       note: unlState.kind ? '' : intent.note,
       features: unlFeatures,
       trialEligible: sub.trialEligible,
+      trialCardRefused: sub.trialCardRefused,
       busy: unlState.busy,
       highlighted: requestedPlanId === 'unlimited' || unlParams.plan === 'unlimited',
       unavailableReason,
@@ -3764,6 +3765,19 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     }
   })();
 
+  // Stripe's notice of a refused trial card can land after the buyer is back,
+  // so look again twice. A repaint would drop a promo code being typed.
+  let refusedCardTimers = [];
+  const stopRefusedCardChecks = () => refusedCardTimers.forEach((t) => clearTimeout(t));
+  function checkForRefusedTrialCard() {
+    stopRefusedCardChecks();
+    refusedCardTimers = [3000, 8000].map((ms) => setTimeout(() => {
+      const promoInput = el('unlimited-wrap')?.querySelector('[data-unl-promo-input]');
+      const typing = promoInput && (promoInput === document.activeElement || promoInput.value !== (unlPromo.code || ''));
+      if (!closed && !unlState.busy && !typing) refreshAll().catch(() => {});
+    }, ms));
+  }
+
   // ---- ?checkout=success / ?checkout=cancel from Unlimited Stripe Checkout ----
   if (unlFeatures.cardSubscriptionEnabled && unlParams.checkout) {
     try {
@@ -3781,6 +3795,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     } else {
       clearPendingPurchase();
       sayPass('Checkout cancelled. Nothing was charged.');
+      checkForRefusedTrialCard();
     }
   }
 
@@ -3795,6 +3810,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       paintStripeCardState();
     }
     refreshAll().catch(() => {});
+    // Only a page restored after leaving it gets here (e.persisted above).
+    checkForRefusedTrialCard();
   };
   window.addEventListener('pageshow', onPageShow);
 
@@ -3844,5 +3861,6 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     clearStripePollTimers();
     clearPromoCountdownTimer();
     unlReturnTimers.forEach((t) => clearTimeout(t));
+    stopRefusedCardChecks();
   };
 }
