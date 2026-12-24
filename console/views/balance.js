@@ -26,6 +26,7 @@ import {
   testBalanceAlert,
   listApiKeys,
   createUnlimitedCheckout,
+  loadKey,
   cancelUnlimitedSubscription,
   resumeUnlimitedSubscription,
   updateUnlimitedSeats,
@@ -97,6 +98,7 @@ import {
   unlimitedSignedOutOptions,
   renderUnlimitedSubscriptionHtml,
   resolveUnlimitedCheckoutIntent,
+  unlimitedOfferPinned,
 } from './unlimited-subscription.mjs';
 import {
   BASE_CHAIN_HEX,
@@ -253,7 +255,7 @@ function detectInAppBrowser() {
   }
 }
 
-export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, navigate }) {
+export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoaded, toast, navigate }) {
   const signedIn = authMode() === 'key';
   const inAppBrowser = detectInAppBrowser();
   const urlPlanId = (() => {
@@ -353,7 +355,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
   }
 
   root.innerHTML = `
-    <section class="unlimited-top" data-unlimited-top aria-label="Your Unlimited Plan" hidden>
+    <section class="unlimited-top" data-unlimited-top aria-label="Unlimited Plan" hidden>
       <p class="hint" data-unlimited-top-status role="status"></p>
     </section>
 
@@ -992,6 +994,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     busy: false,
     highlightCancel: unlParams.action === 'cancel-unlimited',
     scrolled: false,
+    offerPinned: unlimitedOfferPinned(unlParams, unlFeatures),
     checkoutKey: '',
     seatsKey: '',
     // Set when the buyer picks pay-from-balance, so the pending-plan flow
@@ -1268,7 +1271,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
   }
 
   // An existing Unlimited plan comes first on the page, so a $0.00 balance
-  // does not read as a failed purchase. Without one the offer stays in Pricing.
+  // does not read as a failed purchase. Without one the offer stays in Pricing,
+  // unless the visitor followed a link to it.
   function placeUnlimitedCard(pinTop) {
     const top = el('unlimited-top');
     const wrap = el('unlimited-wrap');
@@ -1279,6 +1283,18 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       el('pass-confirm').before(wrap);
       el('unlimited-top-status').textContent = '';
     }
+  }
+
+  // Paying from the balance is confirmed in Pricing. A card at the top of the
+  // page would leave that step off screen, so bring the buyer to it.
+  function showUnlimitedConfirmBar() {
+    unlState.offerPinned = false;
+    placeUnlimitedCard(currentUnlimitedContext().pinTop);
+    const bar = el('pass-confirm');
+    if (!bar || bar.hidden) return;
+    bar.tabIndex = -1;
+    bar.focus?.({ preventScroll: true });
+    bar.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
   }
 
   function paintUsdcHint() {
@@ -1293,7 +1309,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     }
   }
 
-  function paintPlan(planData) {
+  function paintPlan(planData, forKey = loadKey()) {
     const panel = el('pass-panel');
     if (!panel) return;
     if (!planData || planData.unavailable) {
@@ -1302,10 +1318,13 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       // like the plan is gone.
       return;
     }
+    // The sidebar names the plan or offers it, so it follows every new answer
+    // for the key in use.
+    if (planData !== lastPlan && forKey === loadKey()) onPlanLoaded?.(planData);
     lastPlan = planData;
     panel.hidden = false;
     const unlContext = currentUnlimitedContext();
-    placeUnlimitedCard(unlContext.pinTop);
+    placeUnlimitedCard(unlContext.pinTop || unlState.offerPinned);
     paintUsdcHint();
 
     const planSummary = parsePlanSummary(planData);
@@ -2047,6 +2066,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
 
   async function refreshAll() {
     const reqGen = planRequestGen;
+    const reqKey = loadKey();
     const [balRes, sumRes, stakeRes, planRes, usageRes, catRes] = await Promise.allSettled([
       getBalance(),
       getPayoutSummary(),
@@ -2086,7 +2106,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     refreshActivePromos();
 
     if (planRes.status === 'fulfilled') {
-      paintPlan(planRes.value);
+      paintPlan(planRes.value, reqKey);
       if (reqGen === planRequestGen && requestedPlanId && !planRes.value?.unavailable) {
         const reqTier = requestedPlanId === 'unlimited'
           ? UNLIMITED_PLAN
@@ -2502,7 +2522,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         rawInput: liveUnlInput ? liveUnlInput.value : null,
       });
       if (!promoCheck.ok) {
-        sayPass(promoCheck.error, true);
+        sayUnlimited(promoCheck.error, true);
         return true;
       }
       const promoCode = promoCheck.promoCode;
@@ -2513,7 +2533,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         unlState.checkoutKey = `${intentKey}|${nextIdempotencyKey()}`;
       }
       setUnlimitedBusy(true);
-      sayPass('Opening secure checkout…');
+      sayUnlimited('Opening secure checkout…');
       const unlItem = unlimitedItemForMode(mode, seats);
       const unlPromoCents = unlPromo?.result?.valid && (unlPromo.result.mode === mode || !unlPromo.result.mode)
         ? Number(unlPromo.result.net_cents)
@@ -2558,7 +2578,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           // exist, so a retry reuses the key and the server deduplicates it.
           if (err?.status && err.status < 500) unlState.checkoutKey = '';
           removeAutoCheckoutOverlay();
-          sayPass(formatUnlimitedSubscriptionError(err, 'Could not start checkout.'), true);
+          sayUnlimited(formatUnlimitedSubscriptionError(err, 'Could not start checkout.'), true);
           setUnlimitedBusy(false);
         });
       return true;
@@ -2931,6 +2951,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         sayPass('');
       }
       paintConfirmBar();
+      if (tierId === UNLIMITED_PLAN.id) showUnlimitedConfirmBar();
       return;
     }
     const confirmCancelBtn = e.target.closest('[data-pass-confirm-cancel]');

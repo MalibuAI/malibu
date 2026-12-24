@@ -606,7 +606,7 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
 
   // Resuming agrees to a later charge, so the terms sit next to the button.
   // An unpaid period has nothing to resume (the API refuses it too).
-  const canResume = sub.cancelAtPeriodEnd && !sub.unpaid && !sub.pastDue && !sub.renewalPassed;
+  const canResume = canResumeUnlimited(sub);
   const resumeTerms = `Turn renewal back on to keep the plan. Nothing is charged now. ${money(sub.priceUsd)} is charged to your saved card ${renewDate ? `on ${renewDate}` : 'at the end of this period'} and every ${sub.interval} after, until you cancel.`;
 
   const over = sub.trialEnded ? 'Your trial has ended' : 'Your paid period has ended';
@@ -746,6 +746,71 @@ export function unlimitedBillingContext({ sub = {}, legacy = {} } = {}) {
 export function hasUnpaidUnlimited(planData) {
   if (!planData || planData.unavailable) return false;
   return parseUnlimitedSubscription(planData).unpaid;
+}
+
+/** True when "Turn renewal back on" applies to a parseUnlimitedSubscription() result. */
+export function canResumeUnlimited(sub = {}) {
+  return Boolean(sub.cancelAtPeriodEnd && !sub.unpaid && !sub.pastDue && !sub.renewalPassed);
+}
+
+/**
+ * Whether Billing opens with the Unlimited offer at the top: only for links
+ * that ask for it. Paying from the balance continues in Pricing, and a buyer
+ * back from Stripe is waiting for the plan, not for another offer.
+ */
+export function unlimitedOfferPinned(params = {}, features = {}) {
+  return Boolean(features.cardSubscriptionEnabled) && params.plan === 'unlimited'
+    && params.payment !== 'crypto' && params.checkout !== 'success';
+}
+
+/**
+ * Which Unlimited message fits an account outside Billing:
+ * - 'renewal-off': the plan is running and ends at the period end.
+ * - 'none': a running plan that renews, or a payment problem (those have
+ *   their own notices).
+ * - 'ended': the trial or plan is over (trialEnded says which).
+ * - 'trial': the $1 trial is open to this visitor.
+ * - 'monthly': no trial, or the account state could not be loaded.
+ */
+export function unlimitedOfferState(planData, { signedIn = false, features = UNLIMITED_FUNNEL_CONFIG.features, nowMs = Date.now() } = {}) {
+  const base = { trialEnded: false, trialActive: false, endsIso: '' };
+  if (!signedIn) return { ...base, kind: features.trialEnabled ? 'trial' : 'monthly' };
+  // Not known yet: do not offer the plan to someone who may already have it.
+  if (!planData || planData.unavailable) return { ...base, kind: 'none' };
+  const sub = parseUnlimitedSubscription(planData, nowMs);
+  if (sub.hasSubscription || sub.active) {
+    return sub.hasSubscription && sub.active && canResumeUnlimited(sub)
+      ? { ...base, kind: 'renewal-off', trialActive: sub.trialActive, endsIso: sub.renewalIso }
+      : { ...base, kind: 'none' };
+  }
+  if (sub.status === 'canceled') {
+    // The API also reports 'canceled' when the first payment never went
+    // through. An account that can still take the trial never had one, so do
+    // not tell it that something ended.
+    if (sub.trialEligible !== true) return { ...base, kind: 'ended', trialEnded: sub.trialEnded };
+    if (!sub.trialEnded) return { ...base, kind: 'monthly' };
+  }
+  return { ...base, kind: features.trialEnabled && sub.trialEligible === true ? 'trial' : 'monthly' };
+}
+
+/** True when an unlimitedOfferState() result is an offer to buy the plan. */
+export function isUnlimitedPurchaseOffer({ kind } = {}) {
+  return kind === 'trial' || kind === 'monthly' || kind === 'ended';
+}
+
+/**
+ * Sidebar link for accounts without the plan, or null. A signed-in account
+ * gets it only once its plan has loaded, so a subscriber never sees it.
+ */
+export function unlimitedRailOffer(planData, { signedIn = false, features = UNLIMITED_FUNNEL_CONFIG.features } = {}) {
+  if (!features.cardSubscriptionEnabled) return null;
+  const state = unlimitedOfferState(planData, { signedIn, features });
+  if (!isUnlimitedPurchaseOffer(state)) return null;
+  return {
+    label: `Unlimited \u00b7 ${money(PRICING.monthlyUsd)}/mo`,
+    // Same choice as the banner. No go=checkout: Billing shows the terms first.
+    href: `/console/balance/?plan=unlimited&${state.kind === 'trial' ? 'mode=trial' : 'billing=monthly'}&src=console-sidebar`,
+  };
 }
 
 /**

@@ -297,12 +297,9 @@ test('Console Home and Billing contextual Malibu Plans upgrade prompt triggers o
   const homeHtml = renderUpgradePromptHtml(both, { surface: 'home' });
   assert.ok(homeHtml.includes('Starter ($9)'));
   assert.ok(homeHtml.includes('Builder ($19)'));
-  assert.ok(homeHtml.includes('11 covered models'));
-  assert.ok(homeHtml.includes('GLM 5.3 Uncensored'));
-  assert.ok(homeHtml.includes('DeepSeek V4.1 Flash 1214'));
-  assert.ok(homeHtml.includes('Pro'));
-  assert.ok(homeHtml.includes('Max'));
-  assert.ok(homeHtml.includes('non-expiring universal credits'));
+  assert.ok(homeHtml.includes('Add credits for any model, or get DeepSeek V4.1 Flash 1214 for a flat $29/month with no monthly token cap.'));
+  assert.match(homeHtml, /<a class="btn sm" href="\/console\/balance\/\?plan=unlimited&billing=monthly&src=console-low-balance" data-upgrade-unlimited-link>Get Unlimited, \$29\/mo<\/a>/);
+  assert.equal(homeHtml.match(/class="btn sm"/g).length, 1, 'one primary button');
   assert.ok(homeHtml.includes('/console/balance/?plan=starter'));
   assert.ok(homeHtml.includes('/console/balance/?plan=builder'));
   assert.ok(homeHtml.includes('data-upgrade-starter-link'));
@@ -313,6 +310,21 @@ test('Console Home and Billing contextual Malibu Plans upgrade prompt triggers o
   const billingHtml = renderUpgradePromptHtml(lowBal, { surface: 'billing' });
   assert.ok(billingHtml.includes('data-upgrade-pick-starter'));
   assert.ok(billingHtml.includes('data-upgrade-pick-builder'));
+  assert.ok(billingHtml.includes('data-upgrade-unlimited-link'));
+
+  // No Unlimited offer while the plan is unknown, or while a new
+  // subscription waits for its first payment to register.
+  for (const planData of [null, { unavailable: true }, { unlimited: { active: false, subscription_status: 'trialing' } }]) {
+    const unknown = evaluateUpgradePromptState({ availableUsd: 0.4, planData });
+    assert.equal(unknown.show, true);
+    assert.doesNotMatch(renderUpgradePromptHtml(unknown), /Unlimited, /);
+  }
+
+  // Card subscriptions off: deposits only, as before.
+  const depositHtml = renderUpgradePromptHtml(both, { surface: 'home', features: { cardSubscriptionEnabled: false } });
+  assert.ok(depositHtml.includes('11 covered models including GLM 5.3 Uncensored'));
+  assert.ok(depositHtml.includes('non-expiring universal credits'));
+  assert.doesNotMatch(depositHtml, /Unlimited/);
   assert.equal(/[—–]/.test(billingHtml), false);
 });
 

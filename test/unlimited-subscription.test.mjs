@@ -549,6 +549,49 @@ test('the sidebar names the Unlimited plan and unpaid plans get no deposit offer
   assert.match(html, /import \{[^}]*unlimitedRailPill[^}]*\} from '\.\/views\/unlimited-subscription\.mjs'/);
 });
 
+test('the sidebar offers Unlimited only to accounts known not to have it', async () => {
+  const { unlimitedRailOffer } = await import('../console/views/unlimited-subscription.mjs');
+  const offer = (unlimited) => unlimitedRailOffer({ unlimited }, { signedIn: true });
+  const link = { label: 'Unlimited · $29/mo', href: '/console/balance/?plan=unlimited&billing=monthly&src=console-sidebar' };
+  const trialLink = { ...link, href: '/console/balance/?plan=unlimited&mode=trial&src=console-sidebar' };
+
+  assert.deepEqual(unlimitedRailOffer(null, { signedIn: false }), trialLink);
+  assert.deepEqual(offer({ active: false, trial_eligible: true }), trialLink);
+  assert.deepEqual(offer({ active: false, trial_eligible: false }), link);
+  assert.deepEqual(offer({ active: false, subscription_status: 'canceled', subscription_mode: 'trial' }), link);
+  assert.deepEqual(unlimitedRailOffer({ member: { tier: 'pro' }, unlimited: { active: false } }, { signedIn: true }), link);
+
+  for (const planData of [null, { unavailable: true }]) assert.equal(unlimitedRailOffer(planData, { signedIn: true }), null);
+  assert.equal(offer({ active: true, subscription_status: 'active' }), null);
+  assert.equal(offer({ active: true, subscription_status: 'active', cancel_at_period_end: true, renewal_date_utc: '2999-01-01T00:00:00Z' }), null);
+  assert.equal(offer({ active: false, subscription_status: 'past_due' }), null);
+  assert.equal(unlimitedRailOffer(null, { signedIn: false, features: { cardSubscriptionEnabled: false } }), null);
+
+  const html = read('console/index.html');
+  assert.match(html, /<a class="rail-unlimited"[^>]* data-rail-unlimited hidden><\/a>/);
+  assert.match(html, /unlimitedRailOffer\(rail\.plan, \{ signedIn/);
+
+  // A link to the offer lands on it: the card is pinned to the top of Billing,
+  // and its checkout messages show next to it.
+  const balance = read('console/views/balance.js');
+  assert.match(balance, /placeUnlimitedCard\(unlContext\.pinTop \|\| unlState\.offerPinned\)/);
+  assert.match(balance, /sayUnlimited\('Opening secure checkout…'\)/);
+  const { parseUnlimitedFunnelParams, unlimitedOfferPinned } = await import('../console/views/unlimited-subscription.mjs');
+  const pinned = (search, features = { cardSubscriptionEnabled: true }) => unlimitedOfferPinned(parseUnlimitedFunnelParams(search), features);
+  assert.equal(pinned('?plan=unlimited&billing=monthly'), true);
+  assert.equal(pinned('?plan=unlimited&checkout=cancel'), true);
+  for (const search of ['', '?plan=starter', '?plan=unlimited&payment=crypto', '?plan=unlimited&checkout=success']) assert.equal(pinned(search), false, search);
+  assert.equal(pinned('?plan=unlimited', { cardSubscriptionEnabled: false }), false);
+
+  // Billing hands each new plan answer to the sidebar, so a purchase removes
+  // the offer without a reload.
+  assert.match(balance, /if \(planData !== lastPlan && forKey === loadKey\(\)\) onPlanLoaded\?\.\(planData\);/);
+  // Paying from the balance brings the confirm step into view once painted.
+  assert.match(balance, /paintConfirmBar\(\);\n\s*if \(tierId === UNLIMITED_PLAN\.id\) showUnlimitedConfirmBar\(\);/);
+  assert.match(read('console/workspace.js'), /onAuthChanged,\n\s*onPlanLoaded,\n\s*selectModel/);
+  assert.match(html, /onPlanLoaded: \(plan\) => \{\n\s*syncRailKey\(\);\n\s*rail\.plan = plan;\n\s*paintRailPill\(\);/);
+});
+
 test('signed-out copy follows card subscriptions when they are on', async () => {
   const mod = await import('../console/views/unlimited-subscription.mjs');
   const { renderSignedOutHtml } = await import('../console/views/balance-helpers.mjs');
@@ -836,7 +879,7 @@ test('go=checkout covers the Console with an opening-checkout screen until Strip
   assert.match(balance, /const autoCheckoutOverlay = \(\(\) => \{\n\s*const asked = unlimitedAutoCheckoutKind\(parseUnlimitedFunnelParams\(window\.location\.search\)\);/);
   assert.ok(balance.indexOf('const autoCheckoutOverlay') < balance.indexOf('<div class="balance-strip" data-balance-strip>'));
   assert.match(balance, /if \(decision === 'skip'\) \{ removeAutoCheckoutOverlay\(\); return; \}/);
-  assert.match(balance, /removeAutoCheckoutOverlay\(\);\n\s*sayPass\(formatUnlimitedSubscriptionError\(err, 'Could not start checkout\.'\), true\);/);
+  assert.match(balance, /removeAutoCheckoutOverlay\(\);\n\s*sayUnlimited\(formatUnlimitedSubscriptionError\(err, 'Could not start checkout\.'\), true\);/);
   assert.match(balance, /if \(unlState\.scrolled \|\| \(autoCheckoutOverlay && autoCheckoutOverlay\.isConnected\)\) return;/);
   assert.match(balance, /closed = true;\n\s*removeAutoCheckoutOverlay\(\);/);
 });

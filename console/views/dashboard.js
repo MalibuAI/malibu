@@ -1,5 +1,5 @@
 import {
-  getUsage, getBalance, getStatus, getRateCard, getMyPlan, createPrepaidAccount,
+  getUsage, getBalance, getStatus, getRateCard, getMyPlan, loadKey, createPrepaidAccount,
   listModels, authMode, saveKey, isInvalidLocalCredential,
   formatTokenCount, formatMicroUsd, estimateUsageRowUsd,
   aggregateLocalUsage, inferPlan, quotaPct, fetchNetworkOverview,
@@ -112,6 +112,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
   const disposeBanner = mountPlansBanner(bannerSlot, {
     isSignedIn: () => authMode() === 'key',
     fetchPlan: getMyPlan,
+    getKey: loadKey,
   });
 
   async function handlePrepaidCreate(btn) {
@@ -318,11 +319,8 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         dailyTokensLimit: limit,
         planData,
       });
-      if (upgradeState.show && bannerSlot) {
-        bannerSlot.innerHTML = '';
-      } else if (!upgradeState.show) {
-        disposeBanner.refresh();
-      }
+      if (upgradeState.show) disposeBanner.suppress();
+      else disposeBanner.refresh();
       const upgradePromptHtml = renderUpgradePromptHtml(upgradeState, { surface: 'home', esc });
 
       el.className = '';
