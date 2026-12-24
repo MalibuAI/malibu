@@ -106,7 +106,7 @@ export function mount(root, { openAccount, toast, navigate }) {
         <button class="btn" type="button" data-convert-credit disabled>Convert to Credit (+10%)</button>
       </div>
       ${readWalletAuthSession()?.chain === 'evm'
-        ? `<div class="wallet-prefill-note" data-evm-payout-banner>
+        ? `<div class="wallet-prefill-note" data-evm-payout-banner hidden>
             <span>Signed in with EVM wallet <code>${esc(formatShortAddress(readWalletAuthSession().address))}</code> (ready for 1-click Base payout binding).</span>
             <button class="btn ghost sm" type="button" data-withdraw-usdc>Bind payout wallet →</button>
           </div>`
@@ -466,6 +466,10 @@ export function mount(root, { openAccount, toast, navigate }) {
     el('pending').textContent = formatUsd(d.pending_usdc || 0);
     el('available').textContent = formatUsd(d.available_usdc || 0);
     el('lifetime-earned').textContent = `Lifetime earned: ${formatUsd(d.lifetime_earned_usdc || 0)}`;
+
+    // The button opens the Billing withdraw card, which only shows with a balance.
+    const payoutBanner = el('evm-payout-banner');
+    if (payoutBanner) payoutBanner.hidden = !(Number(d.available_usdc || 0) > 0 || Number(d.pending_usdc || 0) > 0);
 
     const convertBtn = el('convert-credit');
     const availCredits = Number(d.available_credits || 0);

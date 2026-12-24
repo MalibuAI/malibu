@@ -107,6 +107,17 @@ export function canWithdrawSummary(summary) {
   return Boolean(summary.node_provider_eligible || Number(summary.affiliate_available_credits || 0) > 0);
 }
 
+// Whether the account has anything to show in the Withdraw USDC card: a node,
+// a ready or pending balance, or a past withdrawal.
+export function hasWithdrawActivity(summary) {
+  if (!summary) return false;
+  return canWithdrawSummary(summary)
+    || Number(summary.total_withdrawable_usdc || 0) > 0
+    || Number(summary.node_pending_usdc || 0) > 0
+    || Number(summary.affiliate_pending_usdc || 0) > 0
+    || (summary.recent_withdrawals || []).length > 0;
+}
+
 export function isBaseHDRailEnabled(balance, intent = null) {
   return Boolean(intent?.dedicated_address || balance?.base_hd?.enabled);
 }

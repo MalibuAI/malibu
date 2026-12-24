@@ -114,6 +114,7 @@ import {
   applyStripeReturnPlanState,
   buildAutoRechargePatch,
   canWithdrawSummary,
+  hasWithdrawActivity,
   computeMemberTierDepositUsd,
   describeAcceptedDepositRails,
   encodeErc20TransferCalldata,
@@ -579,7 +580,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       </section>
 
       <!-- RIGHT COLUMN: WITHDRAW USDC (APPLE/NVIDIA NODES + AFFILIATE USDC) -->
-      <section class="panel billing-col" aria-labelledby="withdraw-title">
+      <div class="billing-side">
+      <!-- Hidden until paintSummary finds a node, a balance or a past withdrawal. -->
+      <section class="panel billing-col" aria-labelledby="withdraw-title" data-withdraw-panel hidden>
         <div class="billing-col-head">
           <h2 id="withdraw-title">Withdraw USDC</h2>
           <span class="badge" data-elig-badge>Checking eligibility…</span>
@@ -597,7 +600,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         </div>
 
         <form data-withdraw-form>
-          <div class="field" style="margin-top:14px;">
+          <div class="field" style="margin-top:14px;" data-payouts-only>
             <label for="withdraw-amount">Amount to withdraw (USDC)</label>
             <div class="input-with-max">
               <input id="withdraw-amount" type="number" inputmode="decimal" min="1" step="0.01" placeholder="10.00" />
@@ -605,7 +608,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
             </div>
           </div>
 
-          <div class="field">
+          <div class="field" style="margin-top:14px;">
             <label>To wallet · Base</label>
             <div class="key-box address-readout" data-bound-wallet-box>
               <code data-bound-wallet>No Base wallet bound yet</code>
@@ -616,30 +619,36 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
             </div>
           </div>
 
-          <div class="fee-arrival-note">
+          <div class="fee-arrival-note" data-payouts-only>
             <span>✓ Network fee’s on us</span>
             <span>· Base USDC arrives in ~5s once processed</span>
           </div>
 
-          <div class="row" style="margin-top:12px;">
+          <div class="row" style="margin-top:12px;" data-payouts-only>
             <button class="btn" type="submit" data-review-withdraw disabled>Review withdrawal</button>
           </div>
           <p class="hint" data-withdraw-status role="status" style="min-height:1.4em;margin-top:8px;"></p>
         </form>
-
-        <div class="spend-order-card">
-          <div class="lbl">Which balance is spent first?</div>
-          <p><strong>1. Credit / Allowance:</strong> +10% referral deposit bonuses, affiliate credit conversions, and daily quotas spend first and cannot be withdrawn.</p>
-          <p><strong>2. Deposited Base USDC:</strong> Covers overflow requests after credits are used. Earned Node &amp; Affiliate USDC can be withdrawn here via EIP-712.</p>
-          <p style="margin-bottom:0;display:flex;gap:14px;flex-wrap:wrap;"><button type="button" class="linkish" data-open-affiliates>Open Referrals &amp; Affiliates →</button></p>
-          <p class="hint" style="margin:8px 0 0;">Existing Earn sellers can pause offers or withdraw at <a href="/console/earn/">/console/earn/</a>.</p>
-        </div>
 
         <div data-recent-withdrawals-wrap hidden style="margin-top:16px;">
           <div class="lbl" style="margin-bottom:6px;">Recent Base USDC withdrawals</div>
           <div data-recent-withdrawals></div>
         </div>
       </section>
+
+      <section class="panel billing-col" aria-labelledby="spend-order-title">
+        <div class="billing-col-head">
+          <h2 id="spend-order-title">Which balance is spent first?</h2>
+        </div>
+        <div class="spend-order-copy">
+          <p><strong>1. Credit / Allowance:</strong> +10% referral deposit bonuses, affiliate credit conversions, and daily quotas spend first and cannot be withdrawn.</p>
+          <p><strong>2. Deposited Base USDC:</strong> Covers overflow requests after credits are used.</p>
+          <p><button type="button" class="linkish" data-open-affiliates>Open Referrals &amp; Affiliates →</button></p>
+          <p class="hint">Existing Earn sellers can pause offers or withdraw at <a href="/console/earn/">/console/earn/</a>.</p>
+          <p class="hint err" data-payout-load-error role="status" hidden></p>
+        </div>
+      </section>
+      </div>
     </div>
 
     <!-- AUTO-RECHARGE (SPEC-052-R008); gated on deposit_rails.includes('stripe_card') -->
@@ -1958,6 +1967,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
 
   function paintSummary(sum) {
     lastSummary = sum;
+    el('withdraw-panel').hidden = !hasWithdrawActivity(sum);
+    el('payout-load-error').hidden = true;
     const nodeReady = Number(sum.node_withdrawable_usdc || 0);
     const affReady = Number(sum.affiliate_available_usdc || 0);
     const totalReady = Number(sum.total_withdrawable_usdc || 0);
@@ -2001,6 +2012,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     }
 
     const payoutsEnabled = sum.payouts_enabled !== false;
+    root.querySelectorAll('[data-payouts-only]').forEach((node) => { node.hidden = !payoutsEnabled; });
     if (!payoutsEnabled) {
       desc.textContent = 'Base USDC withdrawal payouts are temporarily paused while automated settlement is offline. Your earned balance remains intact.';
     } else if (!eligible && affPending === 0) {
@@ -2091,7 +2103,12 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     if (usageRes.status === 'fulfilled') lastUsage = usageRes.value;
 
     if (sumRes.status === 'fulfilled') paintSummary(sumRes.value);
-    else sayWithdraw(sumRes.reason?.message || 'Could not load payout eligibility.', true);
+    else {
+      // The withdraw card may be hidden, so report the failure outside it.
+      const errLine = el('payout-load-error');
+      errLine.textContent = `Could not check for withdrawable earnings. ${sumRes.reason?.message || 'Reload to try again.'}`;
+      errLine.hidden = false;
+    }
 
     if (stakeRes.status === 'fulfilled') {
       const stake = stakeRes.value;
