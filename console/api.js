@@ -473,6 +473,11 @@ export function cancelUnlimitedSubscription() {
   return postUnlimited('cancel', {}, 'Could not cancel the Unlimited Plan.');
 }
 
+/** Clears cancel_at_period_end so the plan renews again; same response as cancel. */
+export function resumeUnlimitedSubscription() {
+  return postUnlimited('resume', {}, 'Could not turn renewal back on.');
+}
+
 /**
  * Seat change. More seats: charged prorated now, applied once paid. Fewer
  * seats: from the next renewal. Returns { seats_status, plans }.

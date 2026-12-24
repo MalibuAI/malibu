@@ -115,6 +115,7 @@ export const UNLIMITED_FUNNEL_CONFIG = Object.freeze({
     cancelPlan: '/console/balance/?action=cancel-unlimited',
     apiCheckout: '/v1/plans/unlimited/checkout',
     apiCancel: '/v1/plans/unlimited/cancel',
+    apiResume: '/v1/plans/unlimited/resume',
     apiSeats: '/v1/plans/unlimited/seats',
     apiPortal: '/v1/plans/unlimited/portal',
     apiPlanStatus: '/v1/plans/me',

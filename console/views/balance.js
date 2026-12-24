@@ -27,6 +27,7 @@ import {
   listApiKeys,
   createUnlimitedCheckout,
   cancelUnlimitedSubscription,
+  resumeUnlimitedSubscription,
   updateUnlimitedSeats,
   createUnlimitedPortalSession,
   validatePromoCode,
@@ -2631,6 +2632,48 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           if (closed) return;
           sayUnlimited(formatUnlimitedSubscriptionError(err, 'Could not cancel. Try again or use the billing portal.'), true);
           setUnlimitedBusy(false);
+        });
+      return true;
+    }
+    const resumeBtn = e.target.closest('[data-unl-resume]');
+    if (resumeBtn && !resumeBtn.disabled && !unlState.busy) {
+      setUnlimitedBusy(true);
+      sayUnlimited('Turning renewal back on…');
+      resumeUnlimitedSubscription()
+        .then(async (res) => {
+          if (closed) return;
+          unlState.busy = false;
+          unlState.highlightCancel = false;
+          // Paint the answer itself first: a failed refresh keeps the old card.
+          paintPlan(res);
+          const after = parseUnlimitedSubscription(res);
+          if (!after.hasSubscription || after.cancelAtPeriodEnd) {
+            sayUnlimited('Renewal is still off. Refresh the page to see the latest plan details.', true);
+          } else {
+            const renewLabel = formatUtc(after.renewalIso);
+            sayUnlimited(renewLabel
+              ? `Renewal is back on. Nothing was charged just now; the plan renews on ${renewLabel}.`
+              : 'Renewal is back on. Nothing was charged just now.');
+            toast?.('Unlimited Plan renewal is back on.');
+          }
+          try {
+            await refreshAll();
+          } catch {
+            if (!closed) toast?.('Reload to see the latest plan details.');
+          }
+        })
+        .catch(async (err) => {
+          if (closed) return;
+          // After a network error or 5xx the change may have been applied, and
+          // it leads to a later charge: never say it failed.
+          const unknown = !(err?.status && err.status < 500);
+          sayUnlimited(unknown
+            ? 'Could not confirm the change. Renewal may be on: check the status here again in a minute, or try again.'
+            : formatUnlimitedSubscriptionError(err, 'Could not turn renewal back on. Try again or use the billing portal.'), true);
+          setUnlimitedBusy(false);
+          try {
+            await refreshAll();
+          } catch { /* the message above stands */ }
         });
       return true;
     }
