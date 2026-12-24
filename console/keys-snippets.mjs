@@ -29,7 +29,6 @@ export const UNLIMITED_PAGE_HREF = '/unlimited/';
 export const FREE_QUICKSTART_MODEL = CANONICAL_SNIPPET_MODELS.freeCurl;
 const PAID_CURL_MODEL = 'deepseek-v4.1-flash-uncensored';
 const UNLIMITED_MODEL = UNLIMITED_PLAN.model;
-const UNLIMITED_MODEL_CONTEXT = 1048576;
 
 // The quickstart opens on 'unlimited', the model the Unlimited Plan covers.
 const normalizeTier = (tier, fallback = 'free') => (['unlimited', 'paid', 'free'].includes(tier) ? tier : fallback);
@@ -76,8 +75,12 @@ export const RAW_AGENT_SNIPPETS = [
         'export ANTHROPIC_AUTH_TOKEN="$MALIBU_API_KEY"',
         `export ANTHROPIC_MODEL="${model}"`,
         `export ANTHROPIC_SMALL_FAST_MODEL="${tier === 'unlimited' ? model : FREE_QUICKSTART_MODEL}"`,
+        // Without these, /model aliases and subagents call Claude models the plan does not cover.
+        ...(tier === 'unlimited'
+          ? ['ANTHROPIC_DEFAULT_OPUS_MODEL', 'ANTHROPIC_DEFAULT_SONNET_MODEL', 'ANTHROPIC_DEFAULT_HAIKU_MODEL', 'CLAUDE_CODE_SUBAGENT_MODEL'].map((name) => `export ${name}="${model}"`)
+          : []),
         // The free and paid snippet models have 200K here, but Claude Code assumes 1M for them.
-        `export CLAUDE_CODE_AUTO_COMPACT_WINDOW=${tier === 'unlimited' ? UNLIMITED_MODEL_CONTEXT : 200000}`,
+        `export CLAUDE_CODE_AUTO_COMPACT_WINDOW=${tier === 'unlimited' ? UNLIMITED_PLAN.contextLength : 200000}`,
         'claude',
       ].join('\n');
     },
@@ -284,13 +287,22 @@ export function renderInsufficientBalanceCtaHtml({ model = '' } = {}) {
 </div>`;
 }
 
-export function renderQuotaExhaustedCtaHtml({ msg = '', code = '' } = {}) {
+/**
+ * `unlimited` is unlimitedChatState(): 'offer' may sell the plan, 'covered'
+ * points a subscriber at the model the plan covers, '' says nothing about it.
+ */
+export function renderQuotaExhaustedCtaHtml({ msg = '', code = '', unlimited = '', showPlanSwitch = false } = {}) {
   if (code === 'insufficient_balance') return renderInsufficientBalanceCtaHtml();
   const isRate = code === 'account_concurrency_exceeded' || code === 'account_request_rate_exceeded';
   const isFreeQuota = code === 'quota_exhausted' || code === 'provisional_quota_exceeded';
   const title = isFreeQuota ? 'Daily 1M free quota reached' : (isRate ? 'Free-tier concurrency or rate limit reached' : 'Rate or capacity limit reached');
-  const copy = msg || (isFreeQuota ? `The Unlimited Plan covers ${UNLIMITED_PLAN.modelName} for $${UNLIMITED_PLAN.priceUsd} a month. Or deposit $9 (Starter) or $19 (Builder): 100% stays spendable as non-expiring universal credits.` : 'Wait a moment to retry, or inspect your balance and account capacity in Pricing & Billing.');
-  return `<div class="upgrade-402-box" data-quota-429 role="status"><div class="upgrade-402-title">${escapeHtmlText(title)}</div><p class="upgrade-402-copy">${escapeHtmlText(copy)}</p><div class="upgrade-402-actions">${isFreeQuota ? `<a class="btn upgrade-402-cta" href="${UNLIMITED_PAGE_HREF}" data-quota-unlimited-link>See Unlimited →</a>` : ''}<a class="btn ${isFreeQuota ? 'ghost' : 'upgrade-402-cta'}" href="${BALANCE_PAGE_HREF}" data-quota-balance-link>Add credits in Billing →</a><a class="btn ghost" href="${STARTER_PLAN_HREF}" data-quota-starter-link>Starter ($9)</a><a class="btn ghost" href="${PLANS_PAGE_HREF}" data-quota-plans-link>See pricing</a></div></div>`;
+  const offer = isFreeQuota && unlimited === 'offer';
+  const switchToPlan = isFreeQuota && unlimited === 'covered' && showPlanSwitch;
+  const quotaLead = offer
+    ? `The Unlimited Plan covers ${UNLIMITED_PLAN.modelName} for $${UNLIMITED_PLAN.priceUsd} a month. `
+    : (isFreeQuota && unlimited === 'covered' ? `Your Unlimited Plan covers ${UNLIMITED_PLAN.modelName}. Switch to it to keep going. ` : '');
+  const copy = msg || (isFreeQuota ? `${quotaLead}${quotaLead ? 'For other models, deposit' : 'Deposit'} $9 (Starter) or $19 (Builder): 100% stays spendable as non-expiring universal credits.` : 'Wait a moment to retry, or inspect your balance and account capacity in Pricing & Billing.');
+  return `<div class="upgrade-402-box" data-quota-429 role="status"><div class="upgrade-402-title">${escapeHtmlText(title)}</div><p class="upgrade-402-copy">${escapeHtmlText(copy)}</p><div class="upgrade-402-actions">${offer ? `<a class="btn upgrade-402-cta" href="${UNLIMITED_PAGE_HREF}" data-quota-unlimited-link>See Unlimited →</a>` : ''}${switchToPlan ? `<button type="button" class="btn upgrade-402-cta" data-quota-switch-plan>Switch to ${escapeHtmlText(UNLIMITED_PLAN.modelName)}</button>` : ''}<a class="btn ${offer || switchToPlan ? 'ghost' : 'upgrade-402-cta'}" href="${BALANCE_PAGE_HREF}" data-quota-balance-link>Add credits in Billing →</a><a class="btn ghost" href="${STARTER_PLAN_HREF}" data-quota-starter-link>Starter ($9)</a><a class="btn ghost" href="${PLANS_PAGE_HREF}" data-quota-plans-link>See pricing</a></div></div>`;
 }
 
 export function renderRoutedBillingCtaHtml({
@@ -299,6 +311,8 @@ export function renderRoutedBillingCtaHtml({
   freeModel = FREE_QUICKSTART_MODEL,
   freeModelLabel = 'GLM 5.3 Flash Uncensored',
   showFreeSwitch = true,
+  modelId = '',
+  unlimited = '',
 } = {}) {
   const safeCode = String(code || 'routed_model_billing_unsupported').trim() || 'routed_model_billing_unsupported';
   const cleanModel = String(model || '').trim();
@@ -322,8 +336,16 @@ export function renderRoutedBillingCtaHtml({
     primaryCta = `<a class="btn upgrade-402-cta" href="${BALANCE_PAGE_HREF}" data-routed-billing-link>Add credits in Billing →</a>`;
   } else {
     title = cleanModel ? `${cleanModel} requires credits or a plan` : 'This paid model requires credits or a plan';
-    copy = `The Unlimited Plan covers ${UNLIMITED_PLAN.modelName} for $${UNLIMITED_PLAN.priceUsd} a month. For every other paid model, add pay-as-you-go credits or reach a Member Tier (Starter $9 or Builder $19).`;
-    primaryCta = `<a class="btn upgrade-402-cta" href="${UNLIMITED_PAGE_HREF}" data-routed-unlimited-link>See Unlimited →</a><a class="btn ghost" href="${BALANCE_PAGE_HREF}" data-routed-billing-link>Add credits in Billing →</a>`;
+    // Lead with the plan only when it unlocks the model that was refused.
+    const offer = unlimited === 'offer';
+    const planFirst = offer && modelId === UNLIMITED_PLAN.model;
+    const credits = 'add pay-as-you-go credits or reach a Member Tier (Starter $9 or Builder $19)';
+    copy = planFirst
+      ? `The Unlimited Plan covers this model for $${UNLIMITED_PLAN.priceUsd} a month. Or ${credits}.`
+      : `To use this model, ${credits}.${offer ? ` The Unlimited Plan covers only ${UNLIMITED_PLAN.modelName}.` : ''}`;
+    const planCta = offer ? `<a class="btn ${planFirst ? 'upgrade-402-cta' : 'ghost'}" href="${UNLIMITED_PAGE_HREF}" data-routed-unlimited-link>See Unlimited →</a>` : '';
+    const creditsCta = `<a class="btn ${planFirst ? 'ghost' : 'upgrade-402-cta'}" href="${BALANCE_PAGE_HREF}" data-routed-billing-link>Add credits in Billing →</a>`;
+    primaryCta = planFirst ? planCta + creditsCta : creditsCta + planCta;
   }
 
   return `<div class="upgrade-402-box" data-routed-billing-403="${escapeHtmlText(safeCode)}" role="status"><div class="upgrade-402-title">${escapeHtmlText(title)}</div><p class="upgrade-402-copy">${escapeHtmlText(copy)}</p><div class="upgrade-402-actions">${primaryCta}${switchBtn}<a class="btn ghost" href="${PLANS_PAGE_HREF}">See pricing</a></div></div>`;
@@ -700,7 +722,7 @@ export const AGENT_SETUP_HREF = '/SETUP.md';
 export function renderAgentSetupCardHtml() {
   return `<div class="panel keys-quickstart" data-agent-setup-card style="margin-top:20px;">
   <h2 style="margin-bottom:4px;">Set up your coding agent</h2>
-  <p class="hint" style="margin:0 0 10px;">Paste one prompt into Claude Code, Cursor, Codex, Pi, OpenCode, or Hermes. The agent shows a link and a code, you approve it in your browser, and it saves its key and writes its own config. It uses deepseek-v4.1-flash-1214 unless you name another model, so you need the Unlimited Plan or a balance. Needs a macOS or Linux shell.</p>
+  <p class="hint" style="margin:0 0 10px;">Paste one prompt into Claude Code, Cursor, Codex, Pi, OpenCode, or Hermes. The agent shows a link and a code, you approve it in your browser, and it saves its key and writes its own config. It uses ${UNLIMITED_PLAN.model} unless you name another model, so you need the Unlimited Plan or a balance. Needs a macOS or Linux shell.</p>
   <a class="btn ghost" href="${AGENT_SETUP_HREF}" data-agent-setup-link>Open SETUP.md</a>
 </div>`;
 }

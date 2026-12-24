@@ -192,7 +192,7 @@ test('renderSignedOutHtml and renderPlanIncludedRowsHtml present clean tabular r
   const included = renderPlanIncludedRowsHtml();
   assert.match(included, /class="pass-included-row is-head"/);
   assert.match(included, />Starter<\/span><span>Builder\+<\/span><span>PAYG<\/span><span>Savings<\/span>/);
-  assert.match(included, /<s class="c-orig-price"[^>]*>/);
+  assert.doesNotMatch(included, /DeepSeek (off-)?peak|c-orig-price/);
   assert.equal(/per 1M in\/out/.test(included), false);
   assert.equal(/Official\s+Official/i.test(included), false);
   for (const m of WHOLESALE_MODELS) {

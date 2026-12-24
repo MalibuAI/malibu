@@ -68,6 +68,8 @@ export const UNLIMITED_PLAN = Object.freeze({
   maxSeats: UNLIMITED_MAX_SEATS,
   model: UNLIMITED_MODEL.id,
   modelName: UNLIMITED_MODEL.name,
+  // context_length of the model in GET /v1/models.
+  contextLength: 1_048_576,
   // Balance purchases only; the card subscription renews automatically.
   autoRenew: false,
   // No monthly token cap. Past fairUseUnitsPerDay weighted units in a rolling

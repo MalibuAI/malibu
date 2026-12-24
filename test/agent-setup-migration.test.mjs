@@ -247,6 +247,15 @@ test('SETUP.md keeps the model the user named and stops for payment', async () =
   assert.ok(setup.includes('Start the Unlimited Plan at https://malibu.tech/unlimited/'));
   assert.ok(setup.includes(`It covers only ${UNLIMITED_PLAN.model}.`));
   assert.ok(setup.includes(`then $${UNLIMITED_PLAN.priceUsd} a month until I cancel`));
+  // The spending rule covers the whole prompt, and the default route is disclosed.
+  assert.match(setup, /Never start a trial, buy a plan or pay for me, and never switch models on your own\. 1\. Start a sign-in/);
+  assert.match(setup, /send your prompts over TLS to outside inference hosts/);
+  assert.match(setup, /billed to my balance unless the Unlimited Plan is active/);
+  // The models page sells the same trial and price, without a feature gate.
+  const models = await read('models/index.html');
+  const trialCopy = `$${trialUsd} for the first ${trialHours} hours, one trial per account and card.`;
+  assert.equal(models.split(trialCopy).length - 1, resolveUnlimitedFeatures().trialEnabled ? 2 : 0);
+  assert.ok(models.includes(`$${UNLIMITED_PLAN.priceUsd}/month`) && models.includes(`$${UNLIMITED_PLAN.priceUsd} a month`));
 });
 
 for (const shell of ['/bin/sh', '/bin/bash', '/bin/zsh'].filter((s) => existsSync(s))) {

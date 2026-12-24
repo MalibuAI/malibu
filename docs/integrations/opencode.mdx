@@ -1,10 +1,10 @@
 ---
 title: Using Malibu with OpenCode
-description: Configure OpenCode (opencode.json) to route DeepSeek V4.1 Flash, glm-5.3-flash-uncensored, and TEE models through api.malibu.tech/v1.
+description: Configure OpenCode (opencode.json) to route DeepSeek V4.1 Flash 1214, glm-5.3-flash-uncensored, and TEE models through api.malibu.tech/v1.
 icon: terminal
 ---
 
-OpenCode integrates with Malibu via `@ai-sdk/openai-compatible` in `opencode.json`. Paste `https://malibu.tech/SETUP.md` into OpenCode for automatic setup, or copy the config below.
+OpenCode integrates with Malibu via `@ai-sdk/openai-compatible` in `opencode.json`. Paste `https://malibu.tech/SETUP.md` into OpenCode for automatic setup, or copy the config below. Both use `deepseek-v4.1-flash-1214`, which needs the [Unlimited Plan](https://malibu.tech/unlimited/) or a [balance](https://malibu.tech/console/balance/).
 
 ## `opencode.json`
 
@@ -17,6 +17,7 @@ OpenCode integrates with Malibu via `@ai-sdk/openai-compatible` in `opencode.jso
       "name": "Malibu",
       "options": { "baseURL": "https://api.malibu.tech/v1", "apiKey": "{env:MALIBU_API_KEY}" },
       "models": {
+        "deepseek-v4.1-flash-1214": { "name": "DeepSeek V4.1 Flash 1214" },
         "glm-5.3-flash-uncensored": { "name": "GLM 5.3 Flash Uncensored" },
         "deepseek-v4.1-flash": { "name": "DeepSeek V4.1 Flash" },
         "deepseek-v4.1-flash-uncensored": { "name": "DeepSeek V4.1 Flash Uncensored" },
@@ -25,11 +26,11 @@ OpenCode integrates with Malibu via `@ai-sdk/openai-compatible` in `opencode.jso
       }
     }
   },
-  "model": "malibu/glm-5.3-flash-uncensored"
+  "model": "malibu/deepseek-v4.1-flash-1214"
 }
 ```
 
-Export `MALIBU_API_KEY="mp_your_api_key_here"` and run `opencode`. Switch `"model"` to `"malibu/deepseek-v4.1-flash"` ([Member Tiers](https://malibu.tech/plans/)) or `"malibu/deepseek-v4.1-flash-uncensored"` for heavier runs, or verify via [Chat Completions](/api/chat-completions).
+Export `MALIBU_API_KEY="mp_your_api_key_here"` and run `opencode`. Switch `"model"` to `"malibu/glm-5.3-flash-uncensored"` for the free pool, or `"malibu/deepseek-v4.1-flash"` or `"malibu/deepseek-v4.1-flash-uncensored"` for heavier runs, or verify via [Chat Completions](/api/chat-completions).
 
 ## Caching, billing, and gotchas
 

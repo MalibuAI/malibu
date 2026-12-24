@@ -28,6 +28,8 @@ import {
   renderChatCapabilityBadgesHtml,
   summarizeFreePoolStatus,
 } from '../console/catalog-helpers.mjs';
+import { unlimitedChatState } from '../console/views/unlimited-subscription.mjs';
+import { UNLIMITED_PLAN } from '../src/plans-data.mjs';
 import { MODEL_CATALOG, canonicalCatalogId, isTeeModelId, listPrice, unifiedModelMatchesFilter } from '../src/models-data.mjs';
 
 const FORBIDDEN_SUPPLIER = /\b(partner|partners|upstream|reseller|third-party|third parties|openrouter|chutes|phala|venice)\b/i;
@@ -269,6 +271,37 @@ test('free tier snippets and key smoke test use a free Apple Silicon pool model'
   assert.match(apiSrc, /export async function testApiKey\(\{ model = CANONICAL_SNIPPET_MODELS\.smokeTest,/);
 });
 
+test('the Unlimited Claude Code snippet keeps every model call on the plan model', () => {
+  const code = renderAgentSnippet('claude-code', { tier: 'unlimited' });
+  for (const name of ['ANTHROPIC_MODEL', 'ANTHROPIC_SMALL_FAST_MODEL', 'ANTHROPIC_DEFAULT_OPUS_MODEL', 'ANTHROPIC_DEFAULT_SONNET_MODEL', 'ANTHROPIC_DEFAULT_HAIKU_MODEL', 'CLAUDE_CODE_SUBAGENT_MODEL']) {
+    assert.ok(code.includes(`export ${name}="${UNLIMITED_PLAN.model}"`), name);
+  }
+});
+
+test('chat errors offer Unlimited only to accounts without it and only where it helps', () => {
+  const primary = (html) => html.match(/<(?:a|button)[^>]*class="btn upgrade-402-cta"[^>]*>([^<]*)</)?.[1];
+  const quota = (unlimited, showPlanSwitch = true) => renderQuotaExhaustedCtaHtml({ code: 'quota_exhausted', unlimited, showPlanSwitch });
+  assert.equal(primary(quota('offer')), 'See Unlimited →');
+  assert.match(quota('offer'), /data-quota-unlimited-link/);
+  assert.equal(primary(quota('covered')), `Switch to ${UNLIMITED_PLAN.modelName}`);
+  assert.equal(primary(quota('covered', false)), 'Add credits in Billing →');
+  assert.equal(primary(quota('')), 'Add credits in Billing →');
+  for (const state of ['covered', '']) assert.doesNotMatch(quota(state), /See Unlimited/);
+
+  const routed = (modelId, unlimited) => renderRoutedBillingCtaHtml({ model: 'X', modelId, unlimited });
+  assert.equal(primary(routed(UNLIMITED_PLAN.model, 'offer')), 'See Unlimited →');
+  assert.equal(primary(routed('claude-opus-5.5', 'offer')), 'Add credits in Billing →');
+  assert.match(routed('claude-opus-5.5', 'offer'), /covers only DeepSeek/);
+  for (const state of ['covered', '']) assert.doesNotMatch(routed(UNLIMITED_PLAN.model, state), /Unlimited/);
+
+  // The state follows the account's plan; an unknown plan never gets an offer.
+  assert.equal(unlimitedChatState(null, { signedIn: true }), '');
+  assert.equal(unlimitedChatState({ unavailable: true }, { signedIn: true }), '');
+  assert.equal(unlimitedChatState({ unlimited: { active: true, subscription_status: 'active' } }, { signedIn: true }), 'covered');
+  assert.equal(unlimitedChatState({ unlimited: { active: false, subscription_status: 'past_due' } }, { signedIn: true }), '');
+  assert.equal(unlimitedChatState({ unlimited: {} }, { signedIn: true }), 'offer');
+});
+
 test('signed-in 429 chat quota recovery renders Billing/Plans CTAs without looping back to sign-in', async () => {
   const dailyCta = renderQuotaExhaustedCtaHtml({ code: 'quota_exhausted' });
   for (const needle of [`href="${BALANCE_PAGE_HREF}"`, `href="${STARTER_PLAN_HREF}"`, `href="${PLANS_PAGE_HREF}"`, 'Daily 1M free quota reached']) {
@@ -338,10 +371,12 @@ test('renderRoutedBillingCtaHtml renders friendly billing and free-model CTAs fo
   const unsupported = renderRoutedBillingCtaHtml({
     model: 'DeepSeek V4.1 Flash 1214',
     code: 'routed_model_billing_unsupported',
+    modelId: UNLIMITED_PLAN.model,
+    unlimited: 'offer',
   });
   assert.ok(unsupported.includes('data-routed-billing-403="routed_model_billing_unsupported"'));
   assert.ok(unsupported.includes('DeepSeek V4.1 Flash 1214 requires credits or a plan'));
-  assert.ok(unsupported.includes('The Unlimited Plan covers DeepSeek V4.1 Flash 1214'));
+  assert.ok(unsupported.includes('The Unlimited Plan covers this model for $29 a month'));
   assert.ok(unsupported.includes('href="/unlimited/"'));
   assert.ok(unsupported.includes(`href="${BALANCE_PAGE_HREF}"`));
   assert.ok(unsupported.includes('data-routed-billing-link'));

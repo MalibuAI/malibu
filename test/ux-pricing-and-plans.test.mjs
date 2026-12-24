@@ -169,16 +169,16 @@ test('Console surfaces Plans & Billing, derived rates, official discounts, and W
   assert.match(balanceJs, /renderPlanIncludedRowsHtml\(\)/);
   assert.match(balanceJs, /formatFlashTierSummary\(tier\.rateTier\)/);
 
-  assert.equal(formatFlashTierSummary('t2'), 'DeepSeek Flash $0.014/$0.105 (-95% in / -91% out vs DeepSeek peak)');
+  assert.equal(formatFlashTierSummary('t2'), 'DeepSeek Flash $0.014/$0.105 (-67% in / -40% out vs PAYG)');
   const includedRows = renderPlanIncludedRowsHtml();
-  assert.match(includedRows, /-95% in \/ -91% out vs DeepSeek peak/);
+  assert.match(includedRows, /-67% in \/ -40% out vs PAYG/);
   assert.match(includedRows, /-15% in \/ -13% out vs PAYG/);
   assert.match(includedRows, /-32% in \/ -61% out vs PAYG/);
 
   const signedOutDefault = renderSignedOutHtml('');
   assert.match(signedOutDefault, /What you get with Member Tiers/);
   assert.match(signedOutDefault, /DeepSeek V4\.1 Flash/);
-  assert.match(signedOutDefault, /-95% in \/ -91% out vs DeepSeek peak/);
+  assert.match(signedOutDefault, /-67% in \/ -40% out vs PAYG/);
 
   const signedOutUnlimited = renderSignedOutHtml('unlimited');
   assert.match(signedOutUnlimited, /Sign in to activate Unlimited Plan \(\$29 \/ 30d\)/);

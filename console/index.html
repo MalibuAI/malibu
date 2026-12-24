@@ -589,8 +589,9 @@
   import { currentUnlimitedFeatures } from '../src/unlimited-config.mjs';
   import { trackAuthComplete } from '../src/datalayer.mjs';
   import { mountPastDueBanner } from './plans-banner.mjs';
-  import { isSafeStripePortalUrl, unlimitedRailOffer, unlimitedRailPill, unlimitedReturnUrl } from './views/unlimited-subscription.mjs';
+  import { isSafeStripePortalUrl, unlimitedChatState, unlimitedRailOffer, unlimitedRailPill, unlimitedReturnUrl } from './views/unlimited-subscription.mjs';
   import { extractLiveCapabilities, mediaModelKind, renderChatCapabilityBadgesHtml, summarizeFreePoolStatus } from './catalog-helpers.mjs';
+  import { UNLIMITED_PLAN } from '../src/plans-data.mjs';
   import { FREE_QUICKSTART_MODEL, renderInsufficientBalanceCtaHtml, renderQuotaExhaustedCtaHtml, renderRoutedBillingCtaHtml } from './keys-snippets.mjs';
   import { runAgentLoop } from './agent.js';
   import { savePendingPlan, startGitHubSignIn, startGoogleSignIn, takeReturnParams, takeSignInProvider } from './auth.js';
@@ -841,7 +842,7 @@
         ? 'This paid model requires a signed-in account with credits. Switch to GLM 5.3 Flash Uncensored to keep chatting for free.'
         : (code === 'routed_model_wallet_session_forbidden'
             ? 'This paid model requires prepaid credits or a Member Tier. Add credits in Pricing & Billing or switch to a free model.'
-            : 'This paid model requires credits or a plan. The Unlimited Plan covers DeepSeek V4.1 Flash 1214. Credits cover every live model.');
+            : 'This paid model requires credits or a plan that covers it.');
       return { kind: 'routed_billing', code, msg };
     }
     if (status === 401) {
@@ -851,7 +852,7 @@
           msg: 'Your API key was rejected (HTTP 401). Paste or mint a working key.',
         };
       }
-      return { kind: 'quota', signedIn: false, code, msg: 'Guest quota used. Sign in with Google, GitHub, or a wallet to keep going. The Unlimited Plan covers DeepSeek V4.1 Flash 1214.' };
+      return { kind: 'quota', signedIn: false, code, msg: 'Guest quota used. Sign in with Google, GitHub, or an active wallet to keep going.' };
     }
     if (status === 429) {
       const isSignedIn = authMode() === 'key' || Boolean(readWalletAuthSession());
@@ -859,13 +860,13 @@
         const isFreeQuota = code === 'quota_exhausted' || code === 'provisional_quota_exceeded';
         const isRateOrConcurrency = code === 'account_concurrency_exceeded' || code === 'account_request_rate_exceeded';
         const msg = isFreeQuota
-          ? 'Daily free quota reached (or your account is in prepaid-only mode). The Unlimited Plan covers DeepSeek V4.1 Flash 1214 for a flat monthly price. Or deposit from $9 (Starter, 5% off) or $19 (Builder, 8% off) for 100% spendable, non-expiring credits and automatic member discounts on 11 covered models.'
+          ? 'Daily free quota reached (or your account is in prepaid-only mode).'
           : (isRateOrConcurrency
               ? 'Free-tier concurrency or rate limit reached. Wait a moment to retry, or add credits for higher concurrency and priority routing.'
               : 'Rate or capacity limit reached. Wait a moment to retry, or open Billing to inspect your balance and capacity.');
         return { kind: 'quota', signedIn: true, code, msg };
       }
-      return { kind: 'quota', signedIn: false, code, msg: 'Guest quota used. Sign in with Google, GitHub, or a wallet to keep going. The Unlimited Plan covers DeepSeek V4.1 Flash 1214.' };
+      return { kind: 'quota', signedIn: false, code, msg: 'Guest quota used. Sign in with Google, GitHub, or an active wallet to keep going.' };
     }
     if (code === 'unsupported_media' || code === 'unsupported_content_shape') {
       return {
@@ -1706,6 +1707,15 @@
     syncVisionUi();
   }
 
+  function findPlanChatModelOption() {
+    return [...(modelEl?.options || [])].find((o) => !o.disabled && canonicalCatalogId(o.value) === UNLIMITED_PLAN.model) || null;
+  }
+
+  function currentUnlimitedChatState() {
+    const signedIn = authMode() === 'key' || Boolean(readWalletAuthSession());
+    return unlimitedChatState(rail.plan, { signedIn, features: currentUnlimitedFeatures() });
+  }
+
   function findFreeChatModelOption() {
     const options = [...(modelEl?.options || [])].filter((o) => !o.disabled);
     return options.find((o) => canonicalCatalogId(o.value) === FREE_QUICKSTART_MODEL)
@@ -2329,7 +2339,23 @@
       textEl.innerHTML = '';
       if (kind === 'quota') {
         if (errInfo.signedIn || authMode() === 'key' || Boolean(readWalletAuthSession())) {
-          textEl.innerHTML = renderQuotaExhaustedCtaHtml({ msg, code: errInfo.code });
+          const planOpt = findPlanChatModelOption();
+          const isFreeQuota = errInfo.code === 'quota_exhausted' || errInfo.code === 'provisional_quota_exceeded';
+          textEl.innerHTML = renderQuotaExhaustedCtaHtml({
+            // The free-quota box writes its own copy from the plan state.
+            msg: isFreeQuota ? '' : msg,
+            code: errInfo.code,
+            unlimited: currentUnlimitedChatState(),
+            showPlanSwitch: Boolean(planOpt),
+          });
+          textEl.querySelector('[data-quota-switch-plan]')?.addEventListener('click', () => {
+            if (!planOpt) return;
+            modelEl.value = planOpt.value;
+            updateModelPrice();
+            syncVisionUi();
+            updatePoolSlotsDisplay();
+            toast(`Switched to ${UNLIMITED_PLAN.modelName}.`);
+          });
           textEl.querySelector('[data-quota-balance-link]')?.addEventListener('click', (ev) => {
             ev.preventDefault();
             openBalanceWorkspace();
@@ -2373,6 +2399,8 @@
         const freeLabel = modelDisplayName(freeId);
         textEl.innerHTML = renderRoutedBillingCtaHtml({
           model: modelDisplayName(modelId),
+          modelId: canonicalCatalogId(modelId),
+          unlimited: currentUnlimitedChatState(),
           code: errInfo.code,
           freeModel: freeId,
           freeModelLabel: freeLabel,

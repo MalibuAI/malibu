@@ -7,10 +7,14 @@ It needs a macOS or Linux shell (on Windows, run the agent inside WSL).
 
 Your agent sets up `deepseek-v4.1-flash-1214` unless you name another model. The
 Unlimited Plan covers `deepseek-v4.1-flash-1214` for a flat monthly price: start
-it at https://malibu.tech/unlimited/, before or during setup. You can also add a
+it yourself at https://malibu.tech/unlimited/, before or during setup. You can also add a
 balance in the Console and pay as you go, which covers the other paid models
 too. If your account has neither, your agent stops and tells you where to add
 one.
+
+`deepseek-v4.1-flash-1214` and other routed models without `-tee` in the name
+send your prompts over TLS to outside inference hosts, which apply their own
+retention. For hardware-isolated inference, name a `-tee` model (pay as you go).
 
 The key belongs to your account. You can see it, revoke it, or create another
 one at https://malibu.tech/console/keys/.
@@ -21,7 +25,8 @@ one at https://malibu.tech/console/keys/.
 Set me up with Malibu as a model provider. Follow these steps exactly. Never
 print the API key, never read any file in ~/.config/malibu/ into this chat,
 and never write the key itself into any file other than
-~/.config/malibu/api_key.
+~/.config/malibu/api_key. Never start a trial, buy a plan or pay for me, and
+never switch models on your own.
 
 1. Start a sign-in. Replace MY_AGENT with one of: claude-code, cursor, codex,
    pi, opencode, hermes, other. Run it as one command. It prints a link and a
@@ -131,7 +136,9 @@ and never write the key itself into any file other than
    not name one, use deepseek-v4.1-flash-1214 if it is in the list, because the
    Unlimited Plan covers it. Otherwise ask me which one to use. It must be
    a chat model, not an image, video, audio or embedding model, and its id may
-   contain only letters, digits and . _ : / - characters:
+   contain only letters, digits and . _ : / - characters. If I did not name a
+   model and you are already set up for Malibu with a different one, ask me
+   before you replace it:
 
    curl -sS https://api.malibu.tech/v1/models \
      -H "Authorization: Bearer $(cat ~/.config/malibu/api_key)"
@@ -243,12 +250,15 @@ and never write the key itself into any file other than
      used up or not active on this account. My choices are the Unlimited Plan
      at https://malibu.tech/unlimited/, which covers only
      deepseek-v4.1-flash-1214, a balance at
-     https://malibu.tech/console/balance/, or waiting for the daily reset.
+     https://malibu.tech/console/balance/, or waiting for the daily reset. Wait
+     for my answer.
    - HTTP 401: stop and tell me. Do not print or inspect the key file.
    - Anything else: tell me the HTTP status and the error code, then stop.
 
-7. Tell me the files you changed and the model you configured. Remind me that the
-   key is in ~/.config/malibu/api_key, that I can revoke it at
+7. Tell me the files you changed and the model you configured. Tell me that use
+   is billed to my balance unless the Unlimited Plan is active on this account
+   and covers this model. Remind me that the key is in
+   ~/.config/malibu/api_key, that I can revoke it at
    https://malibu.tech/console/keys/, and that I can add a balance at
    https://malibu.tech/console/balance/.
 ```
