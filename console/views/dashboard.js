@@ -220,9 +220,9 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         </div>
         <div class="what-you-get-grid" aria-label="What you get on Malibu">
           <div class="what-you-get-card">
-            <div class="lbl">Up to 86% cheaper tokens</div>
+            <div class="lbl">Up to 71% cheaper tokens</div>
             <div class="val">All live models</div>
-            <div class="hint">86% is DeepSeek V4.1 Flash against its peak API price. Claude, GPT, and Gemini are also below official rates.</div>
+            <div class="hint">DeepSeek V4.1 Flash, Claude, GPT, and Gemini below official API rates.</div>
             <button type="button" class="linkish" data-go="models">Compare model discounts →</button>
           </div>
           <div class="what-you-get-card">
@@ -326,7 +326,7 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
       el.className = '';
       el.innerHTML = `
         <div class="console-quick-strip" aria-label="Quick navigation across Malibu Console">
-          <button type="button" class="quick-pill" data-go="models"><strong>Models</strong><span>Up to 86% off DeepSeek peak</span></button>
+          <button type="button" class="quick-pill" data-go="models"><strong>Models</strong><span>Up to 71% off official</span></button>
           <button type="button" class="quick-pill" data-go="balance"><strong>Member Tiers</strong><span>$9-$149 · 100% credits kept</span></button>
           <button type="button" class="quick-pill" data-go="keys"><strong>API Keys</strong><span>OpenAI &amp; Anthropic URL</span></button>
         </div>

@@ -331,7 +331,7 @@
           <span class="rbp-lbl" data-rail-label>Balance</span>
           <span class="rbp-val" data-rail-balance>Pay-As-You-Go</span>
         </div>
-        <div class="rbp-sub" data-rail-quota>Up to 86% off DeepSeek peak price</div>
+        <div class="rbp-sub" data-rail-quota>1M/day free quota · Up to 71% off</div>
       </button>
       <div class="rail-account-row">
         <button type="button" class="rail-account-btn" data-open-settings>
@@ -762,7 +762,7 @@
     const pill = (signedIn && unlimitedRailPill(rail.plan, rail.balanceText)) || {
       label: 'Balance',
       value: signedIn && rail.balanceText ? `${rail.balanceText} USDC` : 'Pay-As-You-Go',
-      sub: (signedIn && rail.quotaText) || 'Up to 86% off DeepSeek peak price',
+      sub: (signedIn && rail.quotaText) || '1M/day free Mac pool quota',
       ariaLabel: 'Balance, open Billing',
     };
     if (railLabelEl) railLabelEl.textContent = pill.label;

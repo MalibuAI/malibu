@@ -164,7 +164,7 @@ export function mount(root, { navigate, esc, toast }) {
     </div>
     <div data-content class="c-models-empty">Loading live models and pricing...</div>
     <p class="c-member-note" data-member-price-note hidden></p>
-    <p class="c-member-note">DeepSeek savings compare against its peak, uncached API price. Its off-peak price is half that. The 86% compares our DeepSeek V4.1 Flash with the peak price of DeepSeek's V4.1 Flash 1214.</p>`;
+    <p class="c-member-note">DeepSeek savings compare against its off-peak, uncached API price.</p>`;
 
   const el = root.querySelector('[data-content]');
   const noteEl = root.querySelector('[data-member-price-note]');

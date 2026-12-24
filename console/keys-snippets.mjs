@@ -280,7 +280,7 @@ export function renderInsufficientBalanceCtaHtml({ model = '', modelId = '', unl
   const modelLabel = model ? ` for <code>${escapeHtmlText(model)}</code>` : '';
   return `<div class="upgrade-402-box" data-upgrade-402 role="status">
   <div class="upgrade-402-title">Paid routed model requires credits${modelLabel}</div>
-  <p class="upgrade-402-copy">${planFirst ? `The Unlimited Plan covers this model for $${UNLIMITED_PLAN.priceUsd} a month. ` : ''}Deposit $9 (Starter, 5% off) or $19 (Builder, 8% off). 100% kept as non-expiring universal credits.</p>
+  <p class="upgrade-402-copy">${planFirst ? `The Unlimited Plan covers this model for $${UNLIMITED_PLAN.priceUsd} a month. Or deposit` : 'Deposit'} $9 (Starter, 5% off) or $19 (Builder, 8% off). 100% kept as non-expiring universal credits.</p>
   <div class="upgrade-402-actions">
     ${planFirst ? `<a class="btn upgrade-402-cta" href="${UNLIMITED_PAGE_HREF}" data-upgrade-402-unlimited-link>See Unlimited →</a>` : ''}<a class="btn ${planFirst ? 'ghost' : 'upgrade-402-cta'}" href="${BUILDER_PLAN_HREF}" data-upgrade-402-link>Add credits (Member Tiers) →</a>
     <a class="btn ghost" href="${PLANS_PAGE_HREF}">See pricing</a>

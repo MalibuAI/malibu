@@ -4,19 +4,18 @@
 // docs/guides/pricing-comparison.mdx.
 import { MEMBER_COVERED_MODELS, WHOLESALE_MODELS, discountedRate } from './plans-data.mjs';
 
-// One basis for every DeepSeek saving on the site: the peak, uncached price, always
-// named next to the figure or in the page's footnote. DeepSeek charges half price
-// outside its peak hours, which is most of the week, so the model page also shows
-// the off-peak price side by side (deepseekComparisonHtml).
+// DeepSeek charges half price outside its peak hours, which is most of the week,
+// so savings are measured against the off-peak, uncached price. The homepage
+// headline is the one exception: it uses the peak price, and its footnote says so.
 // Checked 2026-12-22: https://api-docs.deepseek.com/quick_start/pricing
 export const OFFICIAL_MODEL_BENCHMARKS = Object.freeze({
   'deepseek-v4.1-flash': {
-    in: 0.30,
-    out: 1.20,
-    cached: 0.006,
-    label: 'DeepSeek API peak',
-    basis: 'DeepSeek API, peak, uncached',
-    offPeak: { in: 0.15, out: 0.60, cached: 0.003 },
+    in: 0.15,
+    out: 0.60,
+    cached: 0.003,
+    label: 'DeepSeek API off-peak',
+    basis: 'DeepSeek API, off-peak, uncached',
+    peak: { in: 0.30, out: 1.20, cached: 0.006 },
   },
   'claude-sonnet-5.5': { in: 2.00, out: 10.00, label: 'Official API' },
   'claude-opus-5.5': { in: 4.00, out: 20.00, label: 'Official API' },
@@ -177,15 +176,15 @@ export function resolvePriceComparison(slug, price, canonicalize = null) {
 
 /**
  * Per-token comparison with DeepSeek's off-peak and peak prices, including
- * cached input. Empty for models without an off-peak price or a full live price.
+ * cached input. Empty for models without a peak price or a full live price.
  */
 export function deepseekComparisonHtml(item) {
   const bench = OFFICIAL_MODEL_BENCHMARKS[String(item?.id || '').toLowerCase().replace(/^deepseek\//, '')];
-  if (!bench?.offPeak) return '';
+  if (!bench?.peak) return '';
   const rows = [
-    ['Input, uncached', item.price?.prompt, bench.offPeak.in, bench.in],
-    ['Input, cached', item.price?.cached, bench.offPeak.cached, bench.cached],
-    ['Output', item.price?.completion, bench.offPeak.out, bench.out],
+    ['Input, uncached', item.price?.prompt, bench.in, bench.peak.in],
+    ['Input, cached', item.price?.cached, bench.cached, bench.peak.cached],
+    ['Output', item.price?.completion, bench.out, bench.peak.out],
   ].map(([label, live, offPeak, peak]) => ({ label, now: parseUsdPrice(live), offPeak, peak }));
   if (rows.some((row) => !(row.now > 0))) return '';
   const cell = (ref, now) => {

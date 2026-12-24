@@ -11,6 +11,7 @@ import {
   unlimitedPlanModel,
 } from '../../src/plans-data.mjs';
 import { CREATE_KEY_LABEL } from '../no-login-key.mjs';
+import { OFFICIAL_MODEL_BENCHMARKS, formatBenchmarkUsd } from '../../src/pricing-benchmarks.mjs';
 
 export const BASE_CHAIN_ID = 8453;
 export const BASE_CHAIN_HEX = '0x2105';
@@ -485,9 +486,10 @@ export function formatTierTokensLine(tier) {
 export function formatFlashTierSummary(rateTier) {
   const flash = WHOLESALE_MODELS[0];
   const r = rateTier === 't1' ? flash.t1 : flash.t2;
-  const inPct = pctOff(flash.payg.in, r.in);
-  const outPct = pctOff(flash.payg.out, r.out);
-  const pctLabel = inPct > 0 && outPct > 0 ? `(-${inPct}% in / -${outPct}% out vs PAYG)` : '';
+  const bench = OFFICIAL_MODEL_BENCHMARKS[flash.id];
+  const inPct = pctOff(bench?.in, r.in);
+  const outPct = pctOff(bench?.out, r.out);
+  const pctLabel = inPct > 0 && outPct > 0 ? `(-${inPct}% in / -${outPct}% out vs ${bench.peak ? 'DeepSeek off-peak' : 'official'})` : '';
   return `DeepSeek Flash $${r.in.toFixed(3)}/$${r.out.toFixed(3)}${pctLabel ? ` ${pctLabel}` : ''}`;
 }
 
@@ -508,12 +510,24 @@ export function renderPlanIncludedRowsHtml() {
     const t1 = `$${m.t1.in.toFixed(3)} / $${m.t1.out.toFixed(3)}`;
     const t2 = `$${m.t2.in.toFixed(3)} / $${m.t2.out.toFixed(3)}`;
     const hasPayg = Boolean(m?.payg && m.payg.in != null && m.payg.out != null);
-    const inPct = pctOff(m.payg?.in, m.t2.in);
-    const outPct = pctOff(m.payg?.out, m.t2.out);
-    const badgeText = hasPayg
-      ? (inPct > 0 && outPct > 0 ? `-${inPct}% in / -${outPct}% out vs PAYG` : `-${outPct}% out vs PAYG`)
+    const bench = m.openMarket === false ? null : OFFICIAL_MODEL_BENCHMARKS[m.id];
+    const hasBench = Boolean(bench && bench.in != null && bench.out != null);
+    const refIn = hasBench ? bench.in : (hasPayg ? m.payg.in : m.t2.in);
+    const refOut = hasBench ? bench.out : (hasPayg ? m.payg.out : m.t2.out);
+    const inPct = pctOff(refIn, m.t2.in);
+    const outPct = pctOff(refOut, m.t2.out);
+    const origHtml = hasBench
+      ? ` <s class="c-orig-price" title="${escapeBalanceHtml(bench.basis || 'Official API rate')}">${escapeBalanceHtml(formatBenchmarkUsd(bench.in))}/${escapeBalanceHtml(formatBenchmarkUsd(bench.out))}</s>`
       : '';
-    const paygVal = hasPayg ? `$${m.payg.in.toFixed(3)} / $${m.payg.out.toFixed(3)}` : 'n/a';
+    const refLabel = hasBench ? (bench.peak ? 'DeepSeek off-peak' : 'official') : 'PAYG';
+    const badgeText = (hasBench || hasPayg)
+      ? (inPct > 0 && outPct > 0
+        ? `-${inPct}% in / -${outPct}% out vs ${refLabel}`
+        : `-${outPct}% out vs ${refLabel}`)
+      : '';
+    const paygVal = hasPayg
+      ? `$${m.payg.in.toFixed(3)} / $${m.payg.out.toFixed(3)}${origHtml}`
+      : 'n/a';
     const badgeHtml = badgeText ? `<span class="c-discount-badge">${escapeBalanceHtml(badgeText)}</span>` : '';
     return `<div class="pass-included-row"><strong class="pass-included-model">${escapeBalanceHtml(m.name)}</strong><span class="pass-rate-cell" data-label="Starter">${t1}</span><span class="pass-rate-cell is-accent" data-label="Builder+">${t2}</span><span class="pass-rate-cell is-muted" data-label="PAYG">${paygVal}</span><span class="pass-included-savings" data-label="Savings">${badgeHtml}</span></div>`;
   }).join('');
