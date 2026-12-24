@@ -6,7 +6,7 @@
 // src/unlimited-config.mjs. With the flag off, Console keeps today's 30-day
 // balance activation exactly as it was.
 
-import { UNLIMITED_FUNNEL_CONFIG, unlimitedStandardModel } from '../../src/unlimited-config.mjs';
+import { UNLIMITED_FUNNEL_CONFIG, resolveCheckoutHref, unlimitedStandardModel } from '../../src/unlimited-config.mjs';
 import { UNLIMITED_PLAN } from '../../src/plans-data.mjs';
 import {
   formatCentsUsd,
@@ -746,6 +746,47 @@ export function unlimitedBillingContext({ sub = {}, legacy = {} } = {}) {
 export function hasUnpaidUnlimited(planData) {
   if (!planData || planData.unavailable) return false;
   return parseUnlimitedSubscription(planData).unpaid;
+}
+
+/**
+ * Which Unlimited message fits an account outside Billing:
+ * - 'renewal-off': the plan is running and ends at the period end.
+ * - 'none': a running plan that renews, or a payment problem (those have
+ *   their own notices).
+ * - 'ended': a card subscription ran and is over (trialEnded says which kind).
+ * - 'trial': the $1 trial is open to this visitor.
+ * - 'monthly': no trial, or the account state could not be loaded.
+ */
+export function unlimitedOfferState(planData, { signedIn = false, features = UNLIMITED_FUNNEL_CONFIG.features, nowMs = Date.now() } = {}) {
+  const base = { trialEnded: false, trialActive: false, endsIso: '' };
+  if (!signedIn) return { ...base, kind: features.trialEnabled ? 'trial' : 'monthly' };
+  if (!planData || planData.unavailable) return { ...base, kind: 'monthly' };
+  const sub = parseUnlimitedSubscription(planData, nowMs);
+  if (sub.hasSubscription || sub.active) {
+    const resumable = sub.hasSubscription && sub.active && sub.cancelAtPeriodEnd
+      && !sub.unpaid && !sub.pastDue && !sub.renewalPassed;
+    return resumable
+      ? { ...base, kind: 'renewal-off', trialActive: sub.trialActive, endsIso: sub.renewalIso }
+      : { ...base, kind: 'none' };
+  }
+  // incomplete_expired never started, so only 'canceled' counts as ended.
+  if (sub.status === 'canceled') return { ...base, kind: 'ended', trialEnded: sub.trialEnded };
+  return { ...base, kind: features.trialEnabled && sub.trialEligible === true ? 'trial' : 'monthly' };
+}
+
+/**
+ * Sidebar link for accounts without the plan, or null. A signed-in account
+ * gets it only once its plan has loaded, so a subscriber never sees it.
+ */
+export function unlimitedRailOffer(planData, { signedIn = false, features = UNLIMITED_FUNNEL_CONFIG.features } = {}) {
+  if (!features.cardSubscriptionEnabled) return null;
+  if (signedIn && (!planData || planData.unavailable)) return null;
+  const { kind } = unlimitedOfferState(planData, { signedIn, features });
+  if (kind === 'none' || kind === 'renewal-off') return null;
+  return {
+    label: `Unlimited \u00b7 ${money(PRICING.monthlyUsd)}/mo`,
+    href: resolveCheckoutHref('balance', { src: 'console-sidebar' }),
+  };
 }
 
 /**

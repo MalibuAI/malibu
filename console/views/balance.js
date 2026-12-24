@@ -353,7 +353,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
   }
 
   root.innerHTML = `
-    <section class="unlimited-top" data-unlimited-top aria-label="Your Unlimited Plan" hidden>
+    <section class="unlimited-top" data-unlimited-top aria-label="Unlimited Plan" hidden>
       <p class="hint" data-unlimited-top-status role="status"></p>
     </section>
 
@@ -1268,7 +1268,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
   }
 
   // An existing Unlimited plan comes first on the page, so a $0.00 balance
-  // does not read as a failed purchase. Without one the offer stays in Pricing.
+  // does not read as a failed purchase. Without one the offer stays in Pricing,
+  // unless the visitor followed a link to it.
   function placeUnlimitedCard(pinTop) {
     const top = el('unlimited-top');
     const wrap = el('unlimited-wrap');
@@ -1305,7 +1306,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     lastPlan = planData;
     panel.hidden = false;
     const unlContext = currentUnlimitedContext();
-    placeUnlimitedCard(unlContext.pinTop);
+    // Links that ask for Unlimited land on its offer. Paying from the balance
+    // continues in Pricing (confirm bar), so the card stays there.
+    const askedForOffer = unlFeatures.cardSubscriptionEnabled && unlParams.plan === 'unlimited'
+      && unlParams.payment !== 'crypto' && !unlState.balanceIntent;
+    placeUnlimitedCard(unlContext.pinTop || askedForOffer);
     paintUsdcHint();
 
     const planSummary = parsePlanSummary(planData);
@@ -2502,7 +2507,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         rawInput: liveUnlInput ? liveUnlInput.value : null,
       });
       if (!promoCheck.ok) {
-        sayPass(promoCheck.error, true);
+        sayUnlimited(promoCheck.error, true);
         return true;
       }
       const promoCode = promoCheck.promoCode;
@@ -2513,7 +2518,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         unlState.checkoutKey = `${intentKey}|${nextIdempotencyKey()}`;
       }
       setUnlimitedBusy(true);
-      sayPass('Opening secure checkout…');
+      sayUnlimited('Opening secure checkout…');
       const unlItem = unlimitedItemForMode(mode, seats);
       const unlPromoCents = unlPromo?.result?.valid && (unlPromo.result.mode === mode || !unlPromo.result.mode)
         ? Number(unlPromo.result.net_cents)
@@ -2558,7 +2563,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
           // exist, so a retry reuses the key and the server deduplicates it.
           if (err?.status && err.status < 500) unlState.checkoutKey = '';
           removeAutoCheckoutOverlay();
-          sayPass(formatUnlimitedSubscriptionError(err, 'Could not start checkout.'), true);
+          sayUnlimited(formatUnlimitedSubscriptionError(err, 'Could not start checkout.'), true);
           setUnlimitedBusy(false);
         });
       return true;

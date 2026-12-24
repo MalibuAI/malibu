@@ -325,6 +325,7 @@
     </div>
 
     <div class="rail-footer">
+      <a class="rail-unlimited" href="/console/balance/?plan=unlimited" data-rail-unlimited hidden></a>
       <button type="button" class="rail-balance-pill" data-workspace="balance" data-rail-nav-ignore aria-label="Balance, open Billing">
         <div class="rbp-row">
           <span class="rbp-lbl" data-rail-label>Balance</span>
@@ -585,9 +586,10 @@
   import { canonicalCatalogId, listPrice, memberPriceMarkHtml, memberPriceShortNoteText } from '../src/models-data.mjs';
   import { captureFirstTouchReferral } from '../src/referral-attribution.mjs';
   import { captureAdAttribution, prefetchConsentRegion } from '../src/ad-attribution.mjs';
+  import { currentUnlimitedFeatures } from '../src/unlimited-config.mjs';
   import { trackAuthComplete } from '../src/datalayer.mjs';
   import { mountPastDueBanner } from './plans-banner.mjs';
-  import { isSafeStripePortalUrl, unlimitedRailPill, unlimitedReturnUrl } from './views/unlimited-subscription.mjs';
+  import { isSafeStripePortalUrl, unlimitedRailOffer, unlimitedRailPill, unlimitedReturnUrl } from './views/unlimited-subscription.mjs';
   import { extractLiveCapabilities, mediaModelKind, renderChatCapabilityBadgesHtml, summarizeFreePoolStatus } from './catalog-helpers.mjs';
   import { FREE_QUICKSTART_MODEL, renderInsufficientBalanceCtaHtml, renderQuotaExhaustedCtaHtml, renderRoutedBillingCtaHtml } from './keys-snippets.mjs';
   import { runAgentLoop } from './agent.js';
@@ -667,6 +669,7 @@
   const railQuotaEl = document.querySelector('[data-rail-quota]');
   const railLabelEl = document.querySelector('[data-rail-label]');
   const railPillEl = document.querySelector('.rail-balance-pill');
+  const railUnlimitedEl = document.querySelector('[data-rail-unlimited]');
   const railAccountEl = document.querySelector('[data-rail-account]');
   const railAccountBtn = document.querySelector('.rail-account-btn');
   const modalEl = document.querySelector('[data-modal]');
@@ -765,6 +768,14 @@
     if (railBalanceEl) railBalanceEl.textContent = pill.value;
     if (railQuotaEl) railQuotaEl.textContent = pill.sub;
     railPillEl?.setAttribute('aria-label', pill.ariaLabel);
+    if (railUnlimitedEl) {
+      const offer = unlimitedRailOffer(rail.plan, { signedIn, features: currentUnlimitedFeatures() });
+      railUnlimitedEl.hidden = !offer;
+      if (offer) {
+        railUnlimitedEl.textContent = offer.label;
+        railUnlimitedEl.href = offer.href;
+      }
+    }
   }
 
   window.addEventListener(SESSION_CHANGED_EVENT, () => refreshAuthBadge());

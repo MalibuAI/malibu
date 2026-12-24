@@ -21,8 +21,19 @@ import {
   mountPlansBanner,
   renderPastDueBannerHtml,
   renderPlansBannerHtml,
-  shouldShowPlansBanner,
+  renderUnlimitedBannerHtml,
+  resolvePlansBanner,
+  UNLIMITED_BANNER_HREFS,
 } from '../console/plans-banner.mjs';
+
+import { UNLIMITED_FUNNEL_CONFIG } from '../src/unlimited-config.mjs';
+
+const CARD_OFF = { ...UNLIMITED_FUNNEL_CONFIG.features, cardSubscriptionEnabled: false };
+const visibleText = (html) => html.replace(/<[^>]+>/g, ' ').replace(/&times;/g, '×').replace(/\s+/g, ' ').trim();
+const tick = () => new Promise((r) => setTimeout(r, 0));
+const kindOf = (planData, opts = {}) => resolvePlansBanner(planData, { signedIn: true, ...opts })?.id ?? null;
+const FUTURE = '2027-01-19T21:39:49Z';
+const NOW = Date.parse('2026-12-24T00:00:00Z');
 
 const FORBIDDEN = /\b(partner|partners|upstream|reseller|third-party|third parties)\b/i;
 
@@ -93,9 +104,8 @@ test('banner markup includes exact ledger-accurate copy, links, dismiss control,
 
   assert.equal(html.match(/[—–]/), null, 'Banner HTML must not contain em/en dashes');
   assert.equal(FORBIDDEN.test(html), false, 'Banner HTML must not contain forbidden terms');
-  const visibleText = html.replace(/<[^>]+>/g, ' ').replace(/&times;/g, '×').replace(/\s+/g, ' ').trim();
   assert.equal(
-    visibleText,
+    visibleText(html),
     'Deposit $9 to $149 over 30 days to unlock 5% to 12% off 11 covered models automatically. 100% stays spendable as non-expiring credits. Starter ($9) Builder ($19) → See pricing ×',
   );
 });
@@ -115,69 +125,122 @@ test('dismiss storage key persists and handles failing storage safely', () => {
   assert.equal(dismissPlansBanner(brokenStorage), false);
 });
 
-test('hasActiveWholesalePass and shouldShowPlansBanner handle active, inactive, unavailable, and dismissed states', () => {
+test('each account state gets its own banner', () => {
   assert.equal(hasActiveWholesalePass(null), false);
   assert.equal(hasActiveWholesalePass({ unavailable: true }), false);
-  assert.equal(hasActiveWholesalePass({ active: false, subscription: null }), false);
   assert.equal(hasActiveWholesalePass({ active: true, subscription: { tier: 'builder' } }), true);
   assert.equal(hasActiveWholesalePass({ active: false, unlimited: { active: true } }), true);
   assert.equal(hasActiveWholesalePass({ active: false, member: { tier: 'starter' } }), true);
 
-  assert.equal(shouldShowPlansBanner({ dismissed: false, planData: null }), true);
-  assert.equal(shouldShowPlansBanner({ dismissed: false, planData: { unavailable: true } }), true);
-  assert.equal(shouldShowPlansBanner({ dismissed: false, planData: { active: false } }), true);
-  assert.equal(shouldShowPlansBanner({ dismissed: true, planData: { active: false } }), false);
-  assert.equal(shouldShowPlansBanner({ dismissed: false, planData: { active: true, subscription: { tier: 'starter' } } }), false);
-  assert.equal(shouldShowPlansBanner({ dismissed: false, planData: { active: false, unlimited: { active: true } } }), false);
+  // Offers.
+  assert.equal(resolvePlansBanner(null, { signedIn: false }).id, 'trial');
+  assert.equal(kindOf({ unlimited: { active: false, trial_eligible: true } }), 'trial');
+  assert.equal(kindOf({ unlimited: { active: false, trial_eligible: false } }), 'monthly');
+  assert.equal(kindOf({ unavailable: true }), 'monthly');
+  assert.equal(kindOf(null), 'monthly');
+  assert.equal(kindOf({ unlimited: { active: false, subscription_status: 'canceled', subscription_mode: 'trial' } }), 'ended');
+  // A checkout that was never paid is not a plan that ended.
+  assert.equal(kindOf({ unlimited: { active: false, subscription_status: 'incomplete_expired', subscription_mode: 'trial', trial_eligible: true } }), 'trial');
+
+  // No banner.
+  assert.equal(kindOf({ unlimited: { active: true, subscription_status: 'active' } }), null);
+  assert.equal(kindOf({ unlimited: { active: true } }), null, 'plan paid from the balance');
+  assert.equal(kindOf({ unlimited: { active: false, subscription_status: 'past_due' } }), null);
+  assert.equal(kindOf({ unlimited: { active: false, subscription_status: 'active' } }), null, 'payment pending');
+  assert.equal(kindOf({ member: { tier: 'starter' }, unlimited: { active: false, trial_eligible: true } }), null);
+
+  // Renewal off: shown to members too, never once the period is over or unpaid.
+  const off = { active: true, subscription_status: 'active', cancel_at_period_end: true, renewal_date_utc: FUTURE };
+  assert.equal(kindOf({ unlimited: off }, { nowMs: NOW }), `renewal-off:${FUTURE}`);
+  assert.equal(kindOf({ member: { tier: 'pro' }, unlimited: off }, { nowMs: NOW }), `renewal-off:${FUTURE}`);
+  assert.equal(kindOf({ unlimited: off }, { nowMs: Date.parse(FUTURE) + 1 }), null);
+  assert.equal(kindOf({ unlimited: { ...off, active: false } }, { nowMs: NOW }), null);
+
+  // Flags: no trial offer while trials are off, the deposit banner while cards are off.
+  const noTrial = { ...UNLIMITED_FUNNEL_CONFIG.features, trialEnabled: false };
+  assert.equal(resolvePlansBanner(null, { features: noTrial }).id, 'monthly');
+  assert.equal(resolvePlansBanner(null, { features: CARD_OFF }).html, renderPlansBannerHtml());
+  assert.equal(resolvePlansBanner({ member: { tier: 'pro' } }, { signedIn: true, features: CARD_OFF }), null);
 });
 
-test('mountPlansBanner renders immediately (fail-open), hides on active pass or dismiss, and cleans up listener', async () => {
-  // 1. Active Wholesale Pass hides banner asynchronously after non-blocking initial render
-  const slotActive = createSlotStub();
-  const storage1 = memoryStorage();
-  let resolvePlan;
-  const planPromise = new Promise((r) => { resolvePlan = r; });
+test('Unlimited banner copy, buttons, and links', () => {
+  const offer = 'DeepSeek V4.1 Flash 1214 for $29/month, no monthly token cap.';
+  const payg = 'Or pay as you go, with 5% to 12% off';
+  const cases = [
+    [{ kind: 'trial' }, `Unlimited: ${offer} Try it for $1 for 24 hours, then it renews at $29/month unless you cancel. Start $1 trial ${payg} ×`, UNLIMITED_BANNER_HREFS.trial],
+    [{ kind: 'monthly' }, `Unlimited: ${offer} Get Unlimited, $29/mo ${payg} ×`, UNLIMITED_BANNER_HREFS.monthly],
+    [{ kind: 'ended', trialEnded: true }, `Your Unlimited trial has ended. Keep ${offer} Continue for $29/mo ${payg} ×`, UNLIMITED_BANNER_HREFS.monthly],
+    [{ kind: 'ended' }, `Your Unlimited plan has ended. Get back ${offer} Continue for $29/mo ${payg} ×`, UNLIMITED_BANNER_HREFS.monthly],
+    [{ kind: 'renewal-off', endsIso: FUTURE }, 'Your Unlimited plan ends on Jan 19, 2027 UTC and will not renew. Turn renewal back on ×', UNLIMITED_BANNER_HREFS.manage],
+    [{ kind: 'renewal-off', endsIso: FUTURE, trialActive: true }, 'Your Unlimited trial ends on Jan 19, 2027, 21:39 UTC and will not renew. Turn renewal back on ×', UNLIMITED_BANNER_HREFS.manage],
+    [{ kind: 'renewal-off', endsIso: 'bad' }, 'Your Unlimited plan ends at the end of this period and will not renew. Turn renewal back on ×', UNLIMITED_BANNER_HREFS.manage],
+  ];
+  for (const [state, text, href] of cases) {
+    const html = renderUnlimitedBannerHtml(state);
+    assert.equal(visibleText(html), text);
+    assert.ok(html.includes(`href="${href}"`));
+    assert.equal(html.match(/[—–]/), null);
+    assert.equal(FORBIDDEN.test(html), false);
+  }
+  // The renewal terms are read on Billing first, so nothing opens Stripe directly.
+  for (const href of Object.values(UNLIMITED_BANNER_HREFS)) assert.doesNotMatch(href, /go=checkout/);
+});
 
-  const dispose1 = mountPlansBanner(slotActive, {
-    isSignedIn: () => true,
-    fetchPlan: () => planPromise,
-    storage: storage1,
-  });
+test('mountPlansBanner waits for the plan, dismisses per offer, and cleans up', async () => {
+  const ended = { unlimited: { active: false, subscription_status: 'canceled', subscription_mode: 'trial' } };
+  const mount = (slot, storage, fetchPlan, signedIn = true) => mountPlansBanner(slot, { isSignedIn: () => signedIn, fetchPlan, storage });
 
-  // Visible immediately before getMyPlan() resolves
-  assert.ok(slotActive.innerHTML.includes('data-plans-banner'));
-  resolvePlan({ active: true, subscription: { tier: 'builder' } });
-  await new Promise((r) => setTimeout(r, 0));
-  assert.equal(slotActive.innerHTML, '');
-  dispose1();
-  assert.equal(slotActive.listenerCount('click'), 0);
+  // Signed out: shows at once, without a plan request.
+  const outSlot = createSlotStub();
+  mount(outSlot, memoryStorage(), () => assert.fail('no plan request when signed out'), false);
+  assert.match(outSlot.innerHTML, /data-unlimited-banner="trial"/);
 
-  // 2. Plan fetch rejection fails open (keeps banner visible) and dismiss persists to storage
-  const slotFailOpen = createSlotStub();
-  const storage2 = memoryStorage();
-  const dispose2 = mountPlansBanner(slotFailOpen, {
-    isSignedIn: () => true,
-    fetchPlan: () => Promise.reject(new Error('network error')),
-    storage: storage2,
-  });
-  await new Promise((r) => setTimeout(r, 0));
-  assert.ok(slotFailOpen.innerHTML.includes('/console/balance/?plan=builder'));
-  assert.equal(slotFailOpen.clickDismiss(), true);
-  assert.equal(slotFailOpen.innerHTML, '');
-  assert.equal(storage2.getItem('malibu_plans_banner_dismissed_v1'), '1');
-  dispose2();
+  // Signed in: nothing until the plan is known, so a subscriber sees no offer.
+  const slot = createSlotStub();
+  const storage = memoryStorage({ [PLANS_BANNER_DISMISSED_KEY]: '1' });
+  let plan = { unlimited: { active: true, subscription_status: 'active' } };
+  const dispose = mount(slot, storage, () => Promise.resolve(plan));
+  assert.equal(slot.innerHTML, '');
+  await tick();
+  assert.equal(slot.innerHTML, '');
 
-  // 3. Previously dismissed stays hidden on subsequent mount without calling fetchPlan
-  const slotDismissed = createSlotStub();
-  let fetchCalled = false;
-  const dispose3 = mountPlansBanner(slotDismissed, {
-    isSignedIn: () => true,
-    fetchPlan: () => { fetchCalled = true; return Promise.resolve({ active: false }); },
-    storage: storage2,
-  });
-  assert.equal(slotDismissed.innerHTML, '');
-  assert.equal(fetchCalled, false);
-  dispose3();
+  // The old deposit-banner dismissal does not hide the new offer.
+  plan = ended;
+  await dispose.refresh();
+  assert.match(slot.innerHTML, /data-unlimited-banner="ended"/);
+
+  // suppress() wins over a request in flight; refresh() brings it back.
+  const pending = dispose.refresh();
+  dispose.suppress();
+  await pending;
+  assert.equal(slot.innerHTML, '');
+  await dispose.refresh();
+  assert.match(slot.innerHTML, /data-unlimited-banner="ended"/);
+
+  // Dismissing one offer keeps it hidden but leaves other messages alone.
+  assert.equal(slot.clickDismiss(), true);
+  assert.equal(slot.innerHTML, '');
+  await dispose.refresh();
+  assert.equal(slot.innerHTML, '');
+  plan = { unlimited: { active: true, subscription_status: 'active', cancel_at_period_end: true, renewal_date_utc: new Date(Date.now() + 86_400_000).toISOString() } };
+  await dispose.refresh();
+  assert.match(slot.innerHTML, /data-unlimited-banner="renewal-off"/);
+  dispose();
+  assert.equal(slot.listenerCount('click'), 0);
+
+  // A failed plan request shows the plain monthly offer, and a later failure
+  // keeps what is on screen.
+  const failSlot = createSlotStub();
+  let answer = () => Promise.reject(new Error('network error'));
+  const disposeFail = mount(failSlot, memoryStorage(), () => answer());
+  await tick();
+  assert.match(failSlot.innerHTML, /data-unlimited-banner="monthly"/);
+  answer = () => Promise.resolve(ended);
+  await disposeFail.refresh();
+  answer = () => Promise.reject(new Error('network error'));
+  await disposeFail.refresh();
+  assert.match(failSlot.innerHTML, /data-unlimited-banner="ended"/);
+  disposeFail();
 });
 
 test('Home (dashboard.js), API Keys (keys.js), CSS, and module sources integrate banner cleanly without forbidden terms', async () => {
@@ -209,7 +272,7 @@ test('past_due alert banner is non-dismissible, hides promo banner, and triggers
   assert.equal(hasPastDueUnlimited({ unlimited: { subscription_status: 'active' } }), false);
   assert.equal(hasPastDueUnlimited({ unlimited: { subscription_status: 'past_due' } }), true);
   assert.equal(hasPastDueUnlimited({ unlimited: { subscription_status: 'unpaid' } }), true);
-  assert.equal(shouldShowPlansBanner({ dismissed: false, planData: { unlimited: { subscription_status: 'past_due' } } }), false);
+  assert.equal(resolvePlansBanner({ unlimited: { subscription_status: 'past_due' } }, { signedIn: true }), null);
 
   const html = renderPastDueBannerHtml();
   assert.ok(html.includes(PAST_DUE_BANNER_COPY));

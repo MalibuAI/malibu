@@ -318,11 +318,8 @@ export function mount(root, { navigate, esc, toast, openAccount, openSignIn, onA
         dailyTokensLimit: limit,
         planData,
       });
-      if (upgradeState.show && bannerSlot) {
-        bannerSlot.innerHTML = '';
-      } else if (!upgradeState.show) {
-        disposeBanner.refresh();
-      }
+      if (upgradeState.show) disposeBanner.suppress();
+      else disposeBanner.refresh();
       const upgradePromptHtml = renderUpgradePromptHtml(upgradeState, { surface: 'home', esc });
 
       el.className = '';

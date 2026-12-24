@@ -204,6 +204,22 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   border-color: rgba(255, 198, 41, 0.45);
   background: rgba(12, 58, 69, 0.9);
 }
+.rail-unlimited {
+  display: block;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 198, 41, 0.42);
+  background: rgba(255, 198, 41, 0.12);
+  color: #FFC629;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.rail-unlimited[hidden] { display: none; }
+.rail-unlimited:hover { background: rgba(255, 198, 41, 0.22); border-color: rgba(255, 198, 41, 0.72); }
+.rail-unlimited:focus-visible { outline: 2px solid #FFC629; outline-offset: 2px; }
 .rbp-row {
   display: flex;
   align-items: baseline;
@@ -418,6 +434,9 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
     width: 100%;
     justify-content: flex-start;
   }
+  /* The close button keeps the corner instead of wrapping to its own row. */
+  [data-plans-banner] { position: relative; padding-right: 40px; }
+  .plans-banner-dismiss { position: absolute; top: 6px; right: 6px; }
 }
 
 .auth-banner {
