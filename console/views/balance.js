@@ -1528,6 +1528,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       note: unlState.kind ? '' : intent.note,
       features: unlFeatures,
       trialEligible: sub.trialEligible,
+      trialCardRefused: sub.trialCardRefused,
       busy: unlState.busy,
       highlighted: requestedPlanId === 'unlimited' || unlParams.plan === 'unlimited',
       unavailableReason,
@@ -3748,6 +3749,10 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     } else {
       clearPendingPurchase();
       sayPass('Checkout cancelled. Nothing was charged.');
+      // Stripe's notice of a refused trial card can land after the buyer does.
+      unlReturnTimers = [3000, 8000].map((ms) => setTimeout(() => {
+        if (!closed && !unlState.busy) refreshAll().catch(() => {});
+      }, ms));
     }
   }
 
