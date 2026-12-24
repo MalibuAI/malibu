@@ -3732,6 +3732,17 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     }
   })();
 
+  // Stripe's notice of a refused trial card can land after the buyer is back,
+  // so look again twice. A repaint would drop a promo code being typed.
+  function checkForRefusedTrialCard() {
+    unlReturnTimers.forEach((t) => clearTimeout(t));
+    unlReturnTimers = [3000, 8000].map((ms) => setTimeout(() => {
+      const promoInput = el('unlimited-wrap')?.querySelector('[data-unl-promo-input]');
+      const typing = promoInput && (promoInput === document.activeElement || promoInput.value !== (unlPromo.code || ''));
+      if (!closed && !unlState.busy && !typing) refreshAll().catch(() => {});
+    }, ms));
+  }
+
   // ---- ?checkout=success / ?checkout=cancel from Unlimited Stripe Checkout ----
   if (unlFeatures.cardSubscriptionEnabled && unlParams.checkout) {
     try {
@@ -3749,10 +3760,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     } else {
       clearPendingPurchase();
       sayPass('Checkout cancelled. Nothing was charged.');
-      // Stripe's notice of a refused trial card can land after the buyer does.
-      unlReturnTimers = [3000, 8000].map((ms) => setTimeout(() => {
-        if (!closed && !unlState.busy) refreshAll().catch(() => {});
-      }, ms));
+      checkForRefusedTrialCard();
     }
   }
 
@@ -3767,6 +3775,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       paintStripeCardState();
     }
     refreshAll().catch(() => {});
+    checkForRefusedTrialCard();
   };
   window.addEventListener('pageshow', onPageShow);
 
