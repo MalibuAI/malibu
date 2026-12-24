@@ -424,7 +424,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       <p class="hint" data-pass-status role="status" style="min-height:1.4em;margin-top:8px;"></p>
     </section>
 
-    <div class="billing-two-col">
+    <p class="hint billing-payout-error" data-payout-load-error role="status"></p>
+    <div class="billing-two-col is-single" data-billing-cols>
       <!-- LEFT COLUMN: ADD FUNDS -->
       <section class="panel billing-col" aria-labelledby="add-funds-title">
         <div class="billing-col-head">
@@ -583,9 +584,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         </div>
       </section>
 
-      <!-- RIGHT COLUMN: WITHDRAW USDC (NODES + AFFILIATES, WHEN RELEVANT) AND SPEND ORDER -->
-      <div class="billing-side">
-      <p class="hint billing-side-error" data-payout-load-error role="status"></p>
+      <!-- RIGHT COLUMN: WITHDRAW USDC (NODES + AFFILIATES, WHEN RELEVANT) -->
       <!-- Hidden until hasWithdrawActivity passes or the user opens it. -->
       <section class="panel billing-col" aria-labelledby="withdraw-title" data-withdraw-panel hidden>
         <div class="billing-col-head">
@@ -640,21 +639,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
           <div data-recent-withdrawals></div>
         </div>
       </section>
-
-      <section class="panel billing-col" aria-labelledby="spend-order-title">
-        <div class="billing-col-head">
-          <h2 id="spend-order-title">Which balance is spent first?</h2>
-        </div>
-        <div class="spend-order-copy">
-          <p><strong>1. Credit / Allowance:</strong> +10% referral deposit bonuses, affiliate credit conversions, and daily quotas spend first and cannot be withdrawn.</p>
-          <p><strong>2. Deposited Base USDC:</strong> Covers overflow requests after credits are used.</p>
-          <p><button type="button" class="linkish" data-open-affiliates>Open Referrals &amp; Affiliates →</button></p>
-          <p class="hint">Existing Earn sellers can pause offers or withdraw at <a href="/console/earn/">/console/earn/</a>.</p>
-          <p class="hint" data-show-withdraw-row hidden>Host a node or earn commissions, but don't see your earnings here? <button type="button" class="linkish" data-show-withdraw>Show withdrawals</button></p>
-        </div>
-      </section>
-      </div>
     </div>
+    <p class="hint billing-host-links"><span data-show-withdraw-row hidden>Host a node or earn commissions? <button type="button" class="linkish" data-show-withdraw>Show withdrawals</button> · </span>Existing Earn seller? <a href="/console/earn/">Open Earn</a></p>
 
     <!-- AUTO-RECHARGE (SPEC-052-R008); gated on deposit_rails.includes('stripe_card') -->
     <section class="panel" data-auto-recharge-panel hidden aria-labelledby="ar-title">
@@ -1985,6 +1971,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
 
   function syncWithdrawPanel() {
     el('withdraw-panel').hidden = !withdrawShown;
+    el('billing-cols').classList.toggle('is-single', !withdrawShown);
     el('show-withdraw-row').hidden = withdrawShown || !lastSummary;
   }
 
@@ -2007,6 +1994,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     const pendingParts = [];
     if (nodePending > 0) pendingParts.push(`${formatUsd(nodePending)} node pending`);
     if (affPending > 0) pendingParts.push(`${formatUsd(affPending)} affiliate in 7-day hold`);
+    const unverified = Number(sum.unverified_node_count || 0);
+    if (unverified > 0) {
+      const held = Number(sum.unverified_node_ready_usdc || 0) + Number(sum.unverified_node_pending_usdc || 0);
+      pendingParts.push(`${formatUsd(held)} on ${unverified} node${unverified === 1 ? '' : 's'} awaiting a hardware check`);
+    }
     if (pendingParts.length) {
       el('withdraw-pending').textContent = `Pending: ${pendingParts.join(' · ')}`;
       el('withdraw-pending').hidden = false;

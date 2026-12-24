@@ -121,6 +121,7 @@ export function hasWithdrawActivity(summary) {
     || Number(summary.total_withdrawable_usdc || 0) > 0
     || Number(summary.node_pending_usdc || 0) > 0
     || Number(summary.affiliate_pending_usdc || 0) > 0
+    || Number(summary.unverified_node_count || 0) > 0
     || Boolean(summary.bound_wallet?.wallet_address)
     || (summary.recent_withdrawals || []).length > 0;
 }

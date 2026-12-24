@@ -1074,18 +1074,11 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   font-size: 12.5px;
   color: #60AB9A;
 }
-.billing-side { min-width: 0; }
-.billing-side .billing-col:not([hidden]) + .billing-col { margin-top: 16px !important; }
-.billing-side-error { margin: 0; color: #F76B57; }
-.billing-side-error:not(:empty) { margin-bottom: 12px; }
+.billing-two-col.is-single { grid-template-columns: minmax(0, 1fr); }
+.billing-payout-error { margin: 0; color: #F76B57; }
+.billing-payout-error:not(:empty) { margin-top: 16px; }
+.billing-host-links { margin: 10px 2px 0; }
 #withdraw-title:focus { outline: none; }
-.spend-order-copy {
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: rgba(250, 251, 255, 0.75);
-}
-.spend-order-copy p { margin: 0 0 6px; }
-.spend-order-copy p:last-child { margin-bottom: 0; }
 
 .ref-link-row {
   display: flex;

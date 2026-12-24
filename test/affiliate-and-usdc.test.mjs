@@ -136,6 +136,7 @@ test('Withdraw card shows only for accounts with a node, a balance, a bound wall
     { node_pending_usdc: '1.000000' },
     { affiliate_pending_usdc: '1.000000' },
     { recent_withdrawals: [{ status: 'completed' }] },
+    { unverified_node_count: 1 },
     { bound_wallet: { wallet_address: '0x742d35Cc6634C0532925a3b844Bc9e7595f2bD6e' } },
   ]) assert.equal(hasWithdrawActivity({ ...none, ...patch }), true, JSON.stringify(patch));
 
@@ -147,7 +148,9 @@ test('Withdraw card shows only for accounts with a node, a balance, a bound wall
   assert.match(balanceJs, /el\('show-withdraw-row'\)\.hidden = withdrawShown \|\| !lastSummary;/);
   assert.equal(balanceJs.match(/data-payouts-only>/g)?.length, 3);
   assert.match(balanceJs, /\[data-payouts-only\]'\)\.forEach\(\(node\) => \{ node\.hidden = !payoutsEnabled; \}\)/);
-  assert.match(balanceJs, /id="spend-order-title"/);
+  assert.match(balanceJs, /classList\.toggle\('is-single', !withdrawShown\)/);
+  assert.match(balanceJs, /if \(hasActivity\) withdrawShown = true;/);
+  assert.doesNotMatch(balanceJs, /Which balance is spent first/);
   assert.match(balanceJs, /el\('payout-load-error'\)\.textContent = `Could not check/);
 });
 
