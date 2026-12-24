@@ -15,6 +15,7 @@ import {
 import { encodeQRMatrix, renderQRSvg } from '../src/qr-svg.mjs';
 import {
   canWithdrawSummary,
+  hasAffiliatePayoutBalance,
   hasWithdrawActivity,
   encodeErc20TransferCalldata,
   formatUsd,
@@ -118,7 +119,7 @@ test('USDC transfer ABI encoding and withdrawal eligibility helpers', () => {
   assert.equal(canWithdrawSummary({ node_provider_eligible: false, affiliate_available_credits: 0 }), false);
 });
 
-test('Withdraw card shows only for accounts with a node, a balance or a past withdrawal', () => {
+test('Withdraw card shows only for accounts with a node, a balance, a bound wallet or a past withdrawal', () => {
   const root = resolve(import.meta.dirname, '..');
   const none = {
     payouts_enabled: false, node_provider_eligible: false, affiliate_available_credits: 0,
@@ -135,11 +136,28 @@ test('Withdraw card shows only for accounts with a node, a balance or a past wit
     { node_pending_usdc: '1.000000' },
     { affiliate_pending_usdc: '1.000000' },
     { recent_withdrawals: [{ status: 'completed' }] },
+    { bound_wallet: { wallet_address: '0x742d35Cc6634C0532925a3b844Bc9e7595f2bD6e' } },
   ]) assert.equal(hasWithdrawActivity({ ...none, ...patch }), true, JSON.stringify(patch));
 
   const balanceJs = readFileSync(resolve(root, 'console/views/balance.js'), 'utf8');
   assert.match(balanceJs, /data-withdraw-panel hidden>/);
-  assert.match(balanceJs, /el\('withdraw-panel'\)\.hidden = !hasWithdrawActivity\(sum\)/);
+  assert.match(balanceJs, /el\('withdraw-panel'\)\.hidden = !withdrawShown;/);
+  // Owners the summary misses can still open the card.
+  assert.match(balanceJs, /data-show-withdraw>Show withdrawals</);
+  assert.match(balanceJs, /el\('show-withdraw-row'\)\.hidden = withdrawShown \|\| !lastSummary;/);
+  assert.equal(balanceJs.match(/data-payouts-only>/g)?.length, 3);
+  assert.match(balanceJs, /\[data-payouts-only\]'\)\.forEach\(\(node\) => \{ node\.hidden = !payoutsEnabled; \}\)/);
+  assert.match(balanceJs, /id="spend-order-title"/);
+  assert.match(balanceJs, /el\('payout-load-error'\)\.textContent = `Could not check/);
+});
+
+test('Affiliate payout banner shows only with a ready or pending commission', () => {
+  assert.equal(hasAffiliatePayoutBalance(null), false);
+  assert.equal(hasAffiliatePayoutBalance({ available_usdc: '0.000000', pending_usdc: '0.000000' }), false);
+  assert.equal(hasAffiliatePayoutBalance({ available_usdc: '0.100000', pending_usdc: '0.000000' }), true);
+  assert.equal(hasAffiliatePayoutBalance({ available_usdc: '0.000000', pending_usdc: '0.100000' }), true);
+  const affiliatesJs = readFileSync(resolve(import.meta.dirname, '..', 'console/views/affiliates.js'), 'utf8');
+  assert.match(affiliatesJs, /payoutBanner\.hidden = !hasAffiliatePayoutBalance\(d\)/);
 });
 
 test('Affiliate projection math computes Starter vs Partner rates and +10% credit bonus', () => {

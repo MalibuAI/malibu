@@ -8,7 +8,7 @@ import {
   getAffiliateProgramSummary,
   getAffiliateProgramTimeseries,
 } from '../api.js';
-import { formatUsd } from './balance-helpers.mjs';
+import { formatUsd, hasAffiliatePayoutBalance } from './balance-helpers.mjs';
 import {
   buildDeviceAuthSnippet,
   buildProviderSnippet,
@@ -469,7 +469,7 @@ export function mount(root, { openAccount, toast, navigate }) {
 
     // The button opens the Billing withdraw card, which only shows with a balance.
     const payoutBanner = el('evm-payout-banner');
-    if (payoutBanner) payoutBanner.hidden = !(Number(d.available_usdc || 0) > 0 || Number(d.pending_usdc || 0) > 0);
+    if (payoutBanner) payoutBanner.hidden = !hasAffiliatePayoutBalance(d);
 
     const convertBtn = el('convert-credit');
     const availCredits = Number(d.available_credits || 0);

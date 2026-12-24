@@ -579,12 +579,13 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         </div>
       </section>
 
-      <!-- RIGHT COLUMN: WITHDRAW USDC (APPLE/NVIDIA NODES + AFFILIATE USDC) -->
+      <!-- RIGHT COLUMN: WITHDRAW USDC (NODES + AFFILIATES, WHEN RELEVANT) AND SPEND ORDER -->
       <div class="billing-side">
-      <!-- Hidden until paintSummary finds a node, a balance or a past withdrawal. -->
+      <p class="hint billing-side-error" data-payout-load-error role="status"></p>
+      <!-- Hidden until hasWithdrawActivity passes or the user opens it. -->
       <section class="panel billing-col" aria-labelledby="withdraw-title" data-withdraw-panel hidden>
         <div class="billing-col-head">
-          <h2 id="withdraw-title">Withdraw USDC</h2>
+          <h2 id="withdraw-title" tabindex="-1">Withdraw USDC</h2>
           <span class="badge" data-elig-badge>Checking eligibility…</span>
         </div>
 
@@ -645,7 +646,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
           <p><strong>2. Deposited Base USDC:</strong> Covers overflow requests after credits are used.</p>
           <p><button type="button" class="linkish" data-open-affiliates>Open Referrals &amp; Affiliates →</button></p>
           <p class="hint">Existing Earn sellers can pause offers or withdraw at <a href="/console/earn/">/console/earn/</a>.</p>
-          <p class="hint err" data-payout-load-error role="status" hidden></p>
+          <p class="hint" data-show-withdraw-row hidden>Host a node or earn commissions, but don't see your earnings here? <button type="button" class="linkish" data-show-withdraw>Show withdrawals</button></p>
         </div>
       </section>
       </div>
@@ -1013,6 +1014,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   let unlReturnTimers = [];
   let lastBalance = null;
   let lastSummary = null;
+  // Stays true once shown: a later summary can miss a node without an error.
+  let withdrawShown = false;
   let lastPlan = null;
   let lastPlanCatalog = null;
   const memberCatalogFor = (planData) => resolveMemberCatalog(lastPlanCatalog, planData);
@@ -1965,10 +1968,17 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     paintActivePromos();
   }
 
+  function syncWithdrawPanel() {
+    el('withdraw-panel').hidden = !withdrawShown;
+    el('show-withdraw-row').hidden = withdrawShown || !lastSummary;
+  }
+
   function paintSummary(sum) {
     lastSummary = sum;
-    el('withdraw-panel').hidden = !hasWithdrawActivity(sum);
-    el('payout-load-error').hidden = true;
+    const hasActivity = hasWithdrawActivity(sum);
+    if (hasActivity) withdrawShown = true;
+    syncWithdrawPanel();
+    el('payout-load-error').textContent = '';
     const nodeReady = Number(sum.node_withdrawable_usdc || 0);
     const affReady = Number(sum.affiliate_available_usdc || 0);
     const totalReady = Number(sum.total_withdrawable_usdc || 0);
@@ -2013,7 +2023,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
 
     const payoutsEnabled = sum.payouts_enabled !== false;
     root.querySelectorAll('[data-payouts-only]').forEach((node) => { node.hidden = !payoutsEnabled; });
-    if (!payoutsEnabled) {
+    if (!hasActivity) {
+      desc.textContent = 'We could not find a node or affiliate earnings on this account. If you host a node or expect a payout, contact Support.';
+    } else if (!payoutsEnabled) {
       desc.textContent = 'Base USDC withdrawal payouts are temporarily paused while automated settlement is offline. Your earned balance remains intact.';
     } else if (!eligible && affPending === 0) {
       desc.innerHTML = 'Deposited inference USDC is non-withdrawable. Run an <a href="/host/">Apple Silicon node</a> or <button type="button" class="linkish" data-open-affiliates>earn Affiliate USDC</button> to withdraw here.';
@@ -2105,9 +2117,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     if (sumRes.status === 'fulfilled') paintSummary(sumRes.value);
     else {
       // The withdraw card may be hidden, so report the failure outside it.
-      const errLine = el('payout-load-error');
-      errLine.textContent = `Could not check for withdrawable earnings. ${sumRes.reason?.message || 'Reload to try again.'}`;
-      errLine.hidden = false;
+      el('payout-load-error').textContent = `Could not check for withdrawable earnings. ${sumRes.reason?.message || 'Reload to try again.'}`;
     }
 
     if (stakeRes.status === 'fulfilled') {
@@ -2873,6 +2883,12 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     }
     if (e.target.closest('[data-prepaid]')) {
       handleCreatePrepaid(e.target.closest('[data-prepaid]'));
+      return;
+    }
+    if (e.target.closest('[data-show-withdraw]')) {
+      withdrawShown = true;
+      syncWithdrawPanel();
+      root.querySelector('#withdraw-title').focus();
       return;
     }
     if (e.target.closest('[data-open-affiliates]')) {

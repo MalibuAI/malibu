@@ -1074,7 +1074,11 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   font-size: 12.5px;
   color: #60AB9A;
 }
-.billing-side { display: grid; gap: 16px; min-width: 0; }
+.billing-side { min-width: 0; }
+.billing-side .billing-col:not([hidden]) + .billing-col { margin-top: 16px !important; }
+.billing-side-error { margin: 0; color: #F76B57; }
+.billing-side-error:not(:empty) { margin-bottom: 12px; }
+#withdraw-title:focus { outline: none; }
 .spend-order-copy {
   font-size: 12.5px;
   line-height: 1.5;
@@ -1082,7 +1086,6 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 }
 .spend-order-copy p { margin: 0 0 6px; }
 .spend-order-copy p:last-child { margin-bottom: 0; }
-.spend-order-copy .err { color: #F76B57; }
 
 .ref-link-row {
   display: flex;
