@@ -317,8 +317,8 @@ test('Console Home and Billing contextual Malibu Plans upgrade prompt triggers o
 
   // Card subscriptions off: deposits only, as before.
   const depositHtml = renderUpgradePromptHtml(both, { surface: 'home', features: { cardSubscriptionEnabled: false } });
-  assert.ok(depositHtml.includes('11 covered models including GLM 5.3 Uncensored'));
-  assert.ok(depositHtml.includes('non-expiring universal credits'));
+  assert.ok(depositHtml.includes('<p>Add credits for any model. $25 unlocks 8% off member models for 30 days. Credits never expire.</p>'));
+  assert.match(depositHtml, /<a class="btn sm" href="\/console\/balance\/\?topup=25"/);
   assert.doesNotMatch(depositHtml, /Unlimited/);
   assert.equal(/[—–]/.test(billingHtml), false);
 });

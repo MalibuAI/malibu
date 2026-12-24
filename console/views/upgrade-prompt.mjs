@@ -75,9 +75,10 @@ export function renderUpgradePromptHtml(state, { surface = 'home', esc = escapeT
 
   const unlimitedOn = Boolean(features.cardSubscriptionEnabled && state.offerUnlimited);
   const priceUsd = UNLIMITED_FUNNEL_CONFIG.pricing.monthlyUsd;
-  const body = unlimitedOn
-    ? `Add credits for any model, or get ${unlimitedStandardModel(features).name} for a flat $${priceUsd}/month with no monthly token cap. $${SUGGESTED_TOPUP_USD} unlocks ${SUGGESTED_TOPUP_BENEFIT}`
-    : 'Deposit over 30 days to unlock automatic Member Tier discounts (5% Starter at $9, 8% Builder at $19, 10% Pro at $49, 12% Max at $149) on 11 covered models including GLM 5.3 Uncensored and DeepSeek V4.1 Flash 1214. 100% stays spendable as non-expiring universal credits.';
+  const lead = unlimitedOn
+    ? `Add credits for any model, or get ${unlimitedStandardModel(features).name} for a flat $${priceUsd}/month with no monthly token cap.`
+    : 'Add credits for any model.';
+  const body = `${lead} $${SUGGESTED_TOPUP_USD} unlocks ${SUGGESTED_TOPUP_BENEFIT}`;
 
   const unlimitedCta = unlimitedOn
     ? `<a class="btn sm" href="${UPGRADE_UNLIMITED_HREF}" data-upgrade-unlimited-link>Get Unlimited, $${priceUsd}/mo</a>

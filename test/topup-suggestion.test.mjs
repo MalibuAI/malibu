@@ -25,6 +25,11 @@ test('API key page and chat open the suggested top-up, not a $9 deposit', async 
   assert.match(chat, /data-quota-topup-link[\s\S]{0,120}openBalanceWorkspace\('', SUGGESTED_TOPUP_USD\)/);
   assert.match(chat, /data-welcome-billing\]'\)\?\.addEventListener\('click', \(\) => openBalanceWorkspace\('', SUGGESTED_TOPUP_USD\)\)/);
   assert.doesNotMatch(chat, /Starter \(\$9\)|Bypass queue/);
+  // Opening Billing always rebuilds the view, so ?topup= is read on every open.
+  const workspace = await readFile(new URL('../console/workspace.js', import.meta.url), 'utf8');
+  const open = workspace.slice(workspace.indexOf('  function open(viewId) {'), workspace.indexOf('cleanup = mod.mount(workspaceContentEl'));
+  assert.match(open, /workspaceContentEl\.innerHTML = ''/);
+  assert.doesNotMatch(open, /activeView === viewId|viewId === activeView/);
   const balance = await readFile(new URL('../console/views/balance.js', import.meta.url), 'utf8');
   assert.match(balance, /\[data-upgrade-pick-topup\]'\)\) \{\s*showTopup\(SUGGESTED_TOPUP_USD\)/);
 });
