@@ -423,6 +423,9 @@ test('Console matches the PR 2B card API shapes', async () => {
     const msg = formatUnlimitedSubscriptionError({ body: { error: { code } }, message: 'RAW' }, 'x');
     assert.notEqual(msg, 'RAW', `${code} should map to Console copy`);
   }
+  const paused = formatUnlimitedSubscriptionError({ body: { error: { code: 'card_payments_paused', message: 'Pay again after 2026-12-25 14:05 UTC. x' } } }, 'x');
+  assert.match(paused, /paused\. You can pay by card again after Dec 2[56], 2026/);
+  assert.match(paused, /top up with crypto and pay from your balance/);
 });
 
 test('an ended trial with an unpaid renewal never shows a future trial end', () => {

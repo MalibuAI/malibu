@@ -407,6 +407,20 @@ export function isSafeStripeCheckoutUrl(rawUrl) {
   }
 }
 
+/**
+ * Copy for `card_payments_paused`: too many card payments failed. The API message
+ * carries the end of the pause in UTC; the buyer sees it in local time.
+ */
+export function cardPaymentsPausedCopy(err) {
+  const raw = String(err?.body?.error?.message || err?.message || '');
+  const m = raw.match(/\b(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) UTC\b/);
+  const until = m ? new Date(`${m[1]}T${m[2]}:00Z`) : null;
+  const when = until && !Number.isNaN(until.getTime())
+    ? `after ${until.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}`
+    : 'within 24 hours';
+  return `Too many card payments failed, so new card payments are paused. You can pay by card again ${when}.`;
+}
+
 export function formatStripeError(err, fallback = 'Card payment request failed.') {
   const code = String(err?.body?.error?.code || err?.code || '').trim().toLowerCase();
   switch (code) {
@@ -416,6 +430,8 @@ export function formatStripeError(err, fallback = 'Card payment request failed.'
       return 'Card top-ups and auto-recharge are paused while a payment dispute or clawback balance is open.';
     case 'card_payments_disabled':
       return 'Card payments are not available for this account.';
+    case 'card_payments_paused':
+      return `${cardPaymentsPausedCopy(err)} Crypto top-ups still work.`;
     case 'no_payment_method':
       return 'Complete a card top-up with "Save card for auto-recharge" checked before turning on auto-recharge.';
     case 'invalid_amount':
