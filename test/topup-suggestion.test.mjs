@@ -23,6 +23,8 @@ test('API key page and chat open the suggested top-up, not a $9 deposit', async 
   assert.match(snippets, /<a class="linkish" href="\$\{SUGGESTED_TOPUP_HREF\}">/);
   const chat = await readFile(new URL('../console/index.html', import.meta.url), 'utf8');
   assert.match(chat, /data-quota-topup-link[\s\S]{0,120}openBalanceWorkspace\('', SUGGESTED_TOPUP_USD\)/);
+  assert.match(chat, /data-welcome-billing\]'\)\?\.addEventListener\('click', \(\) => openBalanceWorkspace\('', SUGGESTED_TOPUP_USD\)\)/);
+  assert.doesNotMatch(chat, /Starter \(\$9\)|Bypass queue/);
   const balance = await readFile(new URL('../console/views/balance.js', import.meta.url), 'utf8');
   assert.match(balance, /\[data-upgrade-pick-topup\]'\)\) \{\s*showTopup\(SUGGESTED_TOPUP_USD\)/);
 });

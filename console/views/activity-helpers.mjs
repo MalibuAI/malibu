@@ -2,6 +2,7 @@
  * Pure filtering, status classification, summary, CSV export, and per-model
  * aggregation helpers for Console Activity (/v1/activity Request Inspector).
  */
+import { SUGGESTED_TOPUP_BENEFIT, SUGGESTED_TOPUP_HREF, SUGGESTED_TOPUP_LABEL, SUGGESTED_TOPUP_USD } from '../topup-suggestion.mjs';
 
 function escapeText(value) {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
@@ -461,10 +462,10 @@ export function renderBalance402CalloutHtml(count402 = 0) {
     <div class="activity-402-callout" data-activity-402-callout role="status">
       <div class="activity-402-copy">
         <strong>${escapeText(prefix)}</strong>
-        <span>Deposit from $9 (Starter) or $19 (Builder) to keep 100% as non-expiring universal credits and unlock 5% to 12% off 11 covered models automatically (Pro $49, Max $149).</span>
+        <span>Add $${SUGGESTED_TOPUP_USD} to get ${SUGGESTED_TOPUP_BENEFIT}</span>
       </div>
       <div class="activity-402-actions">
-        <a class="btn sm" href="/console/balance/?plan=builder">Deposit for Builder ($19) →</a>
+        <a class="btn sm" href="${SUGGESTED_TOPUP_HREF}">${SUGGESTED_TOPUP_LABEL} →</a>
         <a class="btn ghost sm" href="/plans/">See pricing</a>
       </div>
     </div>`;

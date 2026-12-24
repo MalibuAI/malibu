@@ -593,7 +593,7 @@
   import { extractLiveCapabilities, mediaModelKind, renderChatCapabilityBadgesHtml, summarizeFreePoolStatus } from './catalog-helpers.mjs';
   import { UNLIMITED_PLAN } from '../src/plans-data.mjs';
   import { FREE_QUICKSTART_MODEL, renderInsufficientBalanceCtaHtml, renderQuotaExhaustedCtaHtml, renderRoutedBillingCtaHtml } from './keys-snippets.mjs';
-  import { SUGGESTED_TOPUP_USD } from './topup-suggestion.mjs';
+  import { SUGGESTED_TOPUP_LABEL, SUGGESTED_TOPUP_USD } from './topup-suggestion.mjs';
   import { runAgentLoop } from './agent.js';
   import { savePendingPlan, startGitHubSignIn, startGoogleSignIn, takeReturnParams, takeSignInProvider } from './auth.js';
   import {
@@ -1625,10 +1625,10 @@
       }
       welcomeNoteEl.innerHTML = `<span class="welcome-pool-dot${busy ? ' is-busy' : ''}" aria-hidden="true"></span>`
         + `<span class="welcome-pool-copy"><strong>${escapeHtml(slotHeadline)}</strong> · ${escapeHtml(statusCopy)}</span>`
-        + `<button type="button" class="welcome-pool-cta" data-welcome-billing>${busy ? 'Bypass queue ($9+)' : 'Starter ($9)'}</button>`;
+        + `<button type="button" class="welcome-pool-cta" data-welcome-billing>${busy ? `Skip the queue: ${SUGGESTED_TOPUP_LABEL.toLowerCase()}` : SUGGESTED_TOPUP_LABEL}</button>`;
       welcomeNoteEl.classList.toggle('is-busy', busy);
       welcomeNoteEl.hidden = false;
-      welcomeNoteEl.querySelector('[data-welcome-billing]')?.addEventListener('click', () => openBalanceWorkspace('starter'));
+      welcomeNoteEl.querySelector('[data-welcome-billing]')?.addEventListener('click', () => openBalanceWorkspace('', SUGGESTED_TOPUP_USD));
     }
   }
 

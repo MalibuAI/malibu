@@ -5,7 +5,6 @@ import test from 'node:test';
 import {
   AGENT_SNIPPETS,
   BALANCE_PAGE_HREF,
-  BUILDER_PLAN_HREF,
   CANONICAL_SNIPPET_MODELS,
   FALLBACK_SORT_PRESETS,
   FREE_QUICKSTART_MODEL,
@@ -83,7 +82,7 @@ test('renderAgentSnippet pre-fills active session key safely and falls back to $
   }
 });
 
-test('sanitizeKeyErrorText redacts raw keys and 402 CTA links directly to /console/balance/?plan=builder', () => {
+test('sanitizeKeyErrorText redacts raw keys and 402 CTA opens the suggested top-up', () => {
   const secret = 'mp_test_secret_9876543210';
   const cleaned = sanitizeKeyErrorText(`Bearer ${secret} failed (mp_other_123456789)`, secret);
   assert.ok(!cleaned.includes(secret));
@@ -91,12 +90,9 @@ test('sanitizeKeyErrorText redacts raw keys and 402 CTA links directly to /conso
   assert.ok(cleaned.includes('[redacted]'));
 
   const cta = renderInsufficientBalanceCtaHtml({ model: 'openai/gpt-6.2-astra' });
-  assert.ok(cta.includes(`href="${BUILDER_PLAN_HREF}"`));
-  assert.ok(cta.includes('/console/balance/?plan=builder'));
-  assert.ok(cta.includes('Starter, 5% off'));
-  assert.ok(cta.includes('Builder, 8% off'));
-  assert.ok(cta.includes('100% kept as non-expiring universal credits'));
-  assert.ok(cta.includes('Add credits (Member Tiers)'));
+  assert.ok(cta.includes(`href="${SUGGESTED_TOPUP_HREF}" data-upgrade-402-link>Add $25 →</a>`));
+  assert.ok(cta.includes('Add $25 to get 8% off member models for 30 days. Credits never expire.'));
+  assert.doesNotMatch(cta, /\$9|\$19/);
   assert.equal(/[—–]/.test(cta), false);
   assert.equal(/Wholesale Pass/i.test(cta), false);
   assert.equal(FORBIDDEN_SUPPLIER.test(cta), false);
@@ -296,7 +292,7 @@ test('chat errors offer Unlimited only to accounts without it and only where it 
 
   const credits = (modelId, unlimited) => renderInsufficientBalanceCtaHtml({ model: 'X', modelId, unlimited });
   assert.equal(primary(credits(UNLIMITED_PLAN.model, 'offer')), 'See Unlimited →');
-  assert.equal(primary(credits('claude-opus-5.5', 'offer')), 'Add credits (Member Tiers) →');
+  assert.equal(primary(credits('claude-opus-5.5', 'offer')), 'Add $25 →');
   assert.doesNotMatch(credits(UNLIMITED_PLAN.model, 'covered'), /Unlimited/);
   // No switch sentence without a switch button, and prepaid-only accounts get a reason.
   assert.doesNotMatch(quota('covered', false), /Switch to/);

@@ -7,7 +7,6 @@
 import { UNLIMITED_PLAN } from '../src/plans-data.mjs';
 import { SUGGESTED_TOPUP_BENEFIT, SUGGESTED_TOPUP_HREF, SUGGESTED_TOPUP_LABEL, SUGGESTED_TOPUP_USD } from './topup-suggestion.mjs';
 
-export const BUILDER_PLAN_HREF = '/console/balance/?plan=builder';
 export const PLANS_PAGE_HREF = '/plans/';
 
 export const CANONICAL_SNIPPET_MODELS = {
@@ -273,16 +272,16 @@ export function sanitizeKeyErrorText(message, rawKey = '') {
 
 /**
  * Renders an inline HTTP 402 upgrade CTA linking directly to
- * /console/balance/?plan=builder with official Malibu Plans copy.
+ * Add Funds with the suggested top-up filled in.
  */
 export function renderInsufficientBalanceCtaHtml({ model = '', modelId = '', unlimited = '' } = {}) {
   const planFirst = unlimited === 'offer' && modelId === UNLIMITED_PLAN.model;
   const modelLabel = model ? ` for <code>${escapeHtmlText(model)}</code>` : '';
   return `<div class="upgrade-402-box" data-upgrade-402 role="status">
   <div class="upgrade-402-title">Paid routed model requires credits${modelLabel}</div>
-  <p class="upgrade-402-copy">${planFirst ? `The Unlimited Plan covers this model for $${UNLIMITED_PLAN.priceUsd} a month. Or deposit` : 'Deposit'} $9 (Starter, 5% off) or $19 (Builder, 8% off). 100% kept as non-expiring universal credits.</p>
+  <p class="upgrade-402-copy">${planFirst ? `The Unlimited Plan covers this model for $${UNLIMITED_PLAN.priceUsd} a month. Or add` : 'Add'} $${SUGGESTED_TOPUP_USD} to get ${SUGGESTED_TOPUP_BENEFIT}</p>
   <div class="upgrade-402-actions">
-    ${planFirst ? `<a class="btn upgrade-402-cta" href="${UNLIMITED_PAGE_HREF}" data-upgrade-402-unlimited-link>See Unlimited →</a>` : ''}<a class="btn ${planFirst ? 'ghost' : 'upgrade-402-cta'}" href="${BUILDER_PLAN_HREF}" data-upgrade-402-link>Add credits (Member Tiers) →</a>
+    ${planFirst ? `<a class="btn upgrade-402-cta" href="${UNLIMITED_PAGE_HREF}" data-upgrade-402-unlimited-link>See Unlimited →</a>` : ''}<a class="btn ${planFirst ? 'ghost' : 'upgrade-402-cta'}" href="${SUGGESTED_TOPUP_HREF}" data-upgrade-402-link>${SUGGESTED_TOPUP_LABEL} →</a>
     <a class="btn ghost" href="${PLANS_PAGE_HREF}">See pricing</a>
   </div>
 </div>`;

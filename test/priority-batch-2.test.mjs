@@ -264,10 +264,9 @@ test('Console Activity filters errors/402 cleanly, aggregates per-model spend/to
   assert.ok(html.includes('2 err'));
 
   const callout402 = renderBalance402CalloutHtml(1);
-  assert.ok(callout402.includes('/console/balance/?plan=builder'));
-  assert.ok(callout402.includes('Starter'));
-  assert.ok(callout402.includes('Builder'));
-  assert.ok(callout402.includes('5% to 12% off 11 covered models'));
+  assert.ok(callout402.includes('<a class="btn sm" href="/console/balance/?topup=25">Add $25 →</a>'));
+  assert.ok(callout402.includes('Add $25 to get 8% off member models for 30 days. Credits never expire.'));
+  assert.doesNotMatch(callout402, /\$9|\$19/);
   assert.equal(/[—–]/.test(callout402), false);
   assert.equal(/Wholesale Pass/i.test(callout402), false);
 });
