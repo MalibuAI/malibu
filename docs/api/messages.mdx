@@ -94,4 +94,4 @@ Errors use Anthropic's envelope, extended with Malibu's `code` and `retryable` f
 }
 ```
 
-Streaming errors arrive as an SSE `event: error` frame with the same object. The status codes and `code` values match [Chat completions → Errors](/api/chat-completions#errors).
+Streaming errors arrive as an SSE `event: error` frame with the same object. The status codes and `code` values match [Chat completions → Errors](/api/chat-completions#errors). `gateway_busy` comes back with the Anthropic type `overloaded_error`.

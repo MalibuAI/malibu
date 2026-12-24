@@ -207,7 +207,7 @@ Honor `retryable`. When it is `true`, the same request can succeed later without
 | 413    | `request_too_large`                                                                                       |
 | 429    | `quota_exhausted` (daily token quota), `account_request_rate_exceeded`, `account_concurrency_exceeded`, `provisional_quota_exceeded` (every eligible provider is a provisional provider that has used its quota) |
 | 502    | `upstream_provider_error`, `invalid_provider_response` (retryable)                                        |
-| 503    | `no_provider_available` (the model is known but no slot freed within the short queue window), `public_api_paused` |
+| 503    | `no_provider_available` (the model is known but no slot freed within the short queue window), `public_api_paused`, `gateway_busy` (retryable: the gateway is holding too many request bodies at once; retry after `Retry-After`) |
 | 504    | `provider_timeout`                                                                                        |
 
 Streaming errors after headers are sent arrive as an SSE `data:` frame that holds the same error object, followed by `data: [DONE]`.
