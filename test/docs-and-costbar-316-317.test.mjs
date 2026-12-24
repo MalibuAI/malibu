@@ -34,6 +34,17 @@ const TOOL_INTEGRATION_PAGES = [
   'docs/integrations/chatbox.mdx',
 ];
 
+test('Claude Code and Codex docs show the setup video, and its files ship with the site', () => {
+  for (const rel of ['docs/integrations/claude-code.mdx', 'docs/integrations/codex-cli.mdx']) {
+    const video = /<video[\s\S]*?\/>/.exec(readFileSync(resolve(ROOT, rel), 'utf8'))?.[0];
+    assert.ok(video, `${rel} missing the setup video`);
+    assert.ok(video.includes('preload="none"'), `${rel} must not load the video before play`);
+    const files = [...video.matchAll(/(?:src|poster)="https:\/\/malibu\.tech(\/images\/[^"]+)"/g)];
+    assert.equal(files.length, 2, `${rel} needs a video and a poster`);
+    for (const [, path] of files) assert.ok(existsSync(resolve(ROOT, `public${path}`)), `${rel} links missing ${path}`);
+  }
+});
+
 test('#316 dedicated integration docs cover all 15 tools, docs.json nav, Cursor anthropic/ note, and hero SETUP.md button', () => {
   const docsJson = JSON.parse(readFileSync(resolve(ROOT, 'docs/docs.json'), 'utf8'));
   const allNavPages = new Set(
