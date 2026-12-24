@@ -267,8 +267,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       return '';
     }
   })();
+  // A top-up link without a plan replaces a plan chosen earlier.
+  const urlTopup = parseTopupParam(window.location.search);
+  if (urlTopup && !urlPlanId) clearPendingPlan();
   async function handleCreatePrepaid(btn) {
-    const keepPlanView = !signedIn && Boolean(urlPlanId || peekPendingPlan());
+    const keepBalanceView = !signedIn && Boolean(urlTopup || urlPlanId || peekPendingPlan());
     btn.disabled = true;
     try {
       const choice = await createNoLoginKey({ create: createPrepaidAccount, save: saveKey, hasCurrentKey: signedIn });
@@ -277,7 +280,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         return;
       }
       onAuthChanged?.();
-      navigate?.(keepPlanView ? 'balance' : 'keys');
+      navigate?.(keepBalanceView ? 'balance' : 'keys');
     } catch (err) {
       toast?.(err?.message || 'Could not create an API key.', 'error');
       btn.disabled = false;
@@ -1121,7 +1124,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
   function showTopup(usdAmount) {
     applyDepositPrefill(usdAmount);
     root.querySelector('#add-funds-title')?.closest('section')?.scrollIntoView({ block: 'start' });
-    const field = activeDepositRail === DEPOSIT_RAIL_STRIPE ? root.querySelector('#stripe-amount') : amountInput;
+    const field = activeDepositRail === DEPOSIT_RAIL_STRIPE
+      ? root.querySelector('#stripe-amount')
+      : (activeDepositRail === DEPOSIT_RAIL_TRON ? (el('verify-tron-tx') || el('copy-tron')) : amountInput);
     field?.focus({ preventScroll: true });
   }
 

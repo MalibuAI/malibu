@@ -595,7 +595,7 @@
   import { FREE_QUICKSTART_MODEL, renderInsufficientBalanceCtaHtml, renderQuotaExhaustedCtaHtml, renderRoutedBillingCtaHtml } from './keys-snippets.mjs';
   import { SUGGESTED_TOPUP_LABEL, SUGGESTED_TOPUP_USD } from './topup-suggestion.mjs';
   import { runAgentLoop } from './agent.js';
-  import { savePendingPlan, startGitHubSignIn, startGoogleSignIn, takeReturnParams, takeSignInProvider } from './auth.js';
+  import { clearPendingPlan, savePendingPlan, startGitHubSignIn, startGoogleSignIn, takeReturnParams, takeSignInProvider } from './auth.js';
   import {
     mountWalletSignInButtons,
     readWalletAuthSession,
@@ -1567,7 +1567,14 @@
       savePendingPlan(planId);
       nextUrl.searchParams.set('plan', planId);
     }
-    if (topupUsd) nextUrl.searchParams.set('topup', String(topupUsd));
+    if (topupUsd) {
+      // The top-up replaces a plan (and its checkout options) chosen earlier.
+      if (nextUrl.searchParams.has('plan')) {
+        for (const key of ['plan', 'mode', 'billing', 'payment', 'seats', 'go', 'checkout', 'action']) nextUrl.searchParams.delete(key);
+      }
+      clearPendingPlan();
+      nextUrl.searchParams.set('topup', String(topupUsd));
+    }
     history.replaceState({}, '', `${nextUrl.pathname}${nextUrl.search}`);
     workspace.open('balance');
   }

@@ -159,7 +159,8 @@ export function takeReturnParams() {
   if (view && !params.get('view')) params.set('view', view);
   if (!params.get('plan')) {
     const pending = takePendingPlan();
-    if (pending) {
+    // A top-up link is the newer choice: an earlier plan does not come back.
+    if (pending && !params.get('topup')) {
       params.set('plan', pending);
       if (!params.get('view')) params.set('view', 'balance');
     }
