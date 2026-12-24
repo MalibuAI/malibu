@@ -288,6 +288,7 @@ export function parseUnlimitedSubscription(planData, nowMs = Date.now()) {
     trialEligible: trialEligibleKnown ? raw.trial_eligible : null,
     cancelAtPeriodEnd: Boolean(raw.cancel_at_period_end),
     renewalIso,
+    renewalPassed: Date.parse(renewalIso) <= nowMs,
     interval,
     seats,
     entitledSeats,
@@ -382,6 +383,9 @@ export function formatUnlimitedSubscriptionError(err, fallback) {
       return 'Sign in with GitHub, Google, or a crypto wallet to subscribe. Keys created without signing in cannot buy the Unlimited Plan, because a lost key cannot be recovered.';
     case 'plan_not_found':
       return 'No card subscription was found on this account. Refresh the page.';
+    case 'not_found':
+      // The API does not serve this route (yet): its text says nothing useful.
+      return fallback;
     case 'plan_not_resumable':
       return 'Renewal cannot be turned back on for this plan. Refresh the page to see its latest status.';
     case 'billing_portal_unavailable':
@@ -602,8 +606,8 @@ export function renderUnlimitedSubscriptionHtml(state = {}) {
 
   // Resuming agrees to a later charge, so the terms sit next to the button.
   // An unpaid period has nothing to resume (the API refuses it too).
-  const canResume = sub.cancelAtPeriodEnd && !sub.unpaid && !sub.pastDue;
-  const resumeTerms = `Turn renewal back on to keep the plan. Nothing is charged today. ${money(sub.priceUsd)} is charged to your saved card ${renewDate ? `on ${renewDate}` : 'at the end of this period'} and every ${sub.interval} after, until you cancel.`;
+  const canResume = sub.cancelAtPeriodEnd && !sub.unpaid && !sub.pastDue && !sub.renewalPassed;
+  const resumeTerms = `Turn renewal back on to keep the plan. Nothing is charged now. ${money(sub.priceUsd)} is charged to your saved card ${renewDate ? `on ${renewDate}` : 'at the end of this period'} and every ${sub.interval} after, until you cancel.`;
 
   const over = sub.trialEnded ? 'Your trial has ended' : 'Your paid period has ended';
   const bill = `${money(sub.priceUsd)} payment`;
