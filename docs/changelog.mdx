@@ -8,6 +8,11 @@ icon: list
 
 ## December 2026
 
+### `gateway_busy` and 24-hour usage breakdowns (24 December 2026)
+
+- **New retryable `503 gateway_busy`.** The gateway caps the request bodies all in-flight requests hold at once. A chat, Responses, Messages or image request that does not fit is refused with `503 gateway_busy`, `retryable: true`, `Retry-After: 1` and `Connection: close`, and is not charged. On `/v1/messages` its type is `overloaded_error`. A request alone on the gateway always fits, so a body within the size limit is never refused for good.
+- **`/v1/usage` breakdowns cover 24 hours.** The gateway now keeps per-request records for 24 hours by default (was 72). `GET /v1/usage?window=7d` and `?window=30d` start at that limit and return two daily buckets, the first covering only part of its day. Daily quota numbers are unchanged. See [Usage object](/api/usage-object).
+
 ### Ordered `models` fallback array and `X-Malibu-Sort` header (13 December 2026)
 
 - **Ordered `models` fallback arrays across buyer endpoints.** `POST /v1/chat/completions`, `POST /v1/responses`, and `POST /v1/messages` accept `models: [...]` (`1` to `5` candidate model IDs) with pre-stream failover before response bytes or charges commit.
