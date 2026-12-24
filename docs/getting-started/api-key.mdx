@@ -25,7 +25,7 @@ You can also mint a headless key programmatically with x402 (`POST /v1/balance/a
 
 Manage per-key spending limits, model allowlists, and alert webhooks in [malibu.tech/console/keys/](https://malibu.tech/console/keys/) or via `GET /v1/keys` and `PATCH /v1/keys/{key_id}`:
 
-* **Spending budgets & UTC reset windows:** Cap a key's total spend (`none`) or set automatic UTC rollovers (`daily`, `weekly`, `monthly`). Over-budget calls fail with `403 key_budget_exceeded`.
+* **Spending budgets & UTC reset windows:** Cap a key's total spend (`none`) or set automatic UTC rollovers (`daily`, `weekly`, `monthly`). Over-budget calls fail with `402 key_budget_exceeded`.
 * **Canonical model allowlists (`allowed_models`):** Restrict a key to up to 50 canonical public model IDs. Disallowed models fail with `403 model_not_allowed_for_key`.
 * **Spend-alert webhooks:** Configure an HTTPS webhook on port 443 with percentage thresholds (`1` to `100`) and a one-time HMAC signing secret delivered when configured or rotated.
 

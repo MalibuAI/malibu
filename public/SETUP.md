@@ -133,7 +133,9 @@ and never write the key itself into any file other than
 4. Pick a model from the list this command prints. If I named a model, use
    exactly that one; if it is not in the list, ask me which one to use. If I did
    not name one, use glm-5.3-flash-uncensored if it is in the list, because the
-   free daily allowance covers it. Otherwise ask me which one to use:
+   free daily allowance covers it. Otherwise ask me which one to use. It must be
+   a chat model, not an image, video, audio or embedding model, and its id may
+   contain only letters, digits and . _ : / - characters:
 
    curl -sS https://api.malibu.tech/v1/models \
      -H "Authorization: Bearer $(cat ~/.config/malibu/api_key)"
@@ -142,8 +144,7 @@ and never write the key itself into any file other than
    Reference the key through $MALIBU_API_KEY or the file, never the raw key.
    Merge into existing config files and keep my other providers.
    Write the lines and files below with your file-editing tool, exactly as shown
-   with MODEL replaced, not with echo, and skip any codex-malibu alias the
-   startup file already defines.
+   with MODEL replaced, not with echo.
    - Claude Code: create a separate claude-malibu command and leave my normal
      claude command alone. Never export ANTHROPIC_ variables in a startup file
      and never edit ~/.claude/settings.json.
@@ -189,6 +190,9 @@ and never write the key itself into any file other than
    - Codex: add this alias to the same startup file, then tell me to open a
      new terminal and run codex-malibu:
      alias codex-malibu='OPENAI_BASE_URL=https://api.malibu.tech/v1 OPENAI_API_KEY="$MALIBU_API_KEY" codex -m MODEL'
+     If the file already defines codex-malibu and that line contains
+     api.malibu.tech, change only the model after -m. If it does not, leave it
+     and tell me.
    - OpenCode: add a "malibu" provider to ~/.config/opencode/opencode.json with
      npm "@ai-sdk/openai-compatible", options.baseURL
      https://api.malibu.tech/v1, options.apiKey "{env:MALIBU_API_KEY}", and a
@@ -215,30 +219,41 @@ and never write the key itself into any file other than
      -H "Authorization: Bearer $(cat ~/.config/malibu/api_key)" \
      -H "Content-Type: application/json" \
      -d '{"model":"MODEL","messages":[{"role":"user","content":"Say ok"}],"max_tokens":8}' |
-     sed -nE -e 's/.*"code"[[:space:]]*:[[:space:]]*"([^"]+)".*/Error: \1/p' -e '/^HTTP [0-9]+$/p'
+     sed -nE -e 's/.*"code"[[:space:]]*:[[:space:]]*"([A-Za-z0-9_.-]{1,64})".*/Error: \1/p' -e '/^HTTP [0-9]+$/p'
 
    - HTTP 200: done. Go to step 7.
    - HTTP 402 with key_budget_exceeded: stop. Tell me this key has reached its
      spending budget and that I can raise it at
      https://malibu.tech/console/keys/.
-   - Any other HTTP 402: the key works, but my account has no plan or balance
-     that covers this model. Stop and wait for my answer. Do not switch models
-     on your own, and never start a trial or pay for me. Tell me my choices:
+   - Any other HTTP 402, or HTTP 403 with routed_model_billing_unsupported: the
+     key works, but my account has no plan or balance that covers this model.
+     Stop and wait for my answer. Do not switch models on your own, and never
+     start a trial or pay for me. Tell me which files you changed, that setup is
+     not finished, and my choices:
      - Only if the model is deepseek-v4.1-flash-1214: start the Unlimited Plan
        at https://malibu.tech/unlimited/ ($1 for the first 24 hours, one trial
        per account and card, then $29 a month until I cancel).
      - Add a balance at https://malibu.tech/console/balance/ and pay as I go.
-     - Use glm-5.3-flash-uncensored on the free daily allowance instead.
-     Remind me to sign in with the same account I approved in step 1. When I
-     say I have paid, run this step again. If I choose another model, update the
-     config from step 5 first, including its context length, then run this step
-     again.
+     - Use glm-5.3-flash-uncensored instead, if my account has the free daily
+       allowance.
+     Remind me to pay from the account that owns this key. That account lists
+     the key at https://malibu.tech/console/keys/.
+     When I say I have paid, run this step again. If it fails the same way, wait
+     a minute and run it once more. If it still fails, do not suggest paying
+     again: ask me to check that the plan or balance shows on the account that
+     owns this key.
+     If I choose another model, update the config from step 5 first, including
+     its context length, then run this step again.
+   - HTTP 429 with quota_exhausted: stop. Tell me the free daily allowance is
+     used up or not active on this account, and that I can wait for the daily
+     reset or add a balance at https://malibu.tech/console/balance/.
    - HTTP 401: stop and tell me. Do not print or inspect the key file.
    - Anything else: tell me the HTTP status and the error code, then stop.
 
 7. Tell me the files you changed and the model you configured. Remind me that the
-   key is in ~/.config/malibu/api_key, and that I can revoke it or add balance at
-   https://malibu.tech/console/keys/ after signing in the same way.
+   key is in ~/.config/malibu/api_key, that I can revoke it at
+   https://malibu.tech/console/keys/, and that I can add a balance at
+   https://malibu.tech/console/balance/.
 ```
 
 ## What the sign-in does
