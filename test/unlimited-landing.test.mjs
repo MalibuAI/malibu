@@ -121,7 +121,7 @@ test('unlimited/index.html meets brand, funnel, and no-slop gates', () => {
   assert.ok(unlHtml.includes('/SETUP.md'));
 
   // One-prompt setup comes first; the per-tool picker sits in the manual block.
-  assert.match(unlHtml, /id="unl-quick-text" translate="no">Set me up with Malibu by following https:\/\/malibu\.tech\/SETUP\.md\. Use the model deepseek-v4\.1-flash-1214\.</);
+  assert.match(unlHtml, /id="unl-quick-text" translate="no">Set me up with Malibu by following https:\/\/malibu\.tech\/SETUP\.md\. Use the model <span data-model-id>deepseek-v4\.1-flash-1214<\/span>\.</);
   assert.ok(unlHtml.indexOf('id="unl-quick-text"') < unlHtml.indexOf('id="unl-manual"'));
   assert.ok(unlHtml.indexOf('id="unl-manual"') < unlHtml.indexOf('id="unl-snippet"'));
   assert.match(unlHtml, /<video id="unl-quick-player"[^>]*preload="none"/);

@@ -480,17 +480,17 @@
     <!-- SECTION 8: INTERACTIVE SETUP SECTION -->
     <section id="setup" class="unl-section" aria-labelledby="setup-heading">
       <div class="unl-sec-head unl-sec-head--center">
-        <p class="unl-kicker">Setup in about 90 seconds</p>
+        <p class="unl-kicker">Agent setup in about 90 seconds</p>
         <h2 id="setup-heading" class="unl-h2">One prompt, then work as usual.</h2>
         <p class="unl-body">
-          Paste it into Claude Code, Codex, Cursor, OpenCode, Pi or Hermes. Your agent gets its own API key and sets itself up.
+          Paste it into Claude Code, Codex, OpenCode, Pi or Hermes. Your agent gets its own API key and sets itself up. In Cursor, your agent gets the key and tells you which settings to enter.
         </p>
       </div>
 
       <div class="unl-quick">
         <div class="unl-quick-main">
           <div class="unl-quick-prompt">
-            <p id="unl-quick-text" translate="no">Set me up with Malibu by following https://malibu.tech/SETUP.md. Use the model deepseek-v4.1-flash-1214.</p>
+            <p id="unl-quick-text" translate="no">Set me up with Malibu by following https://malibu.tech/SETUP.md. Use the model <span data-model-id>deepseek-v4.1-flash-1214</span>.</p>
             <button type="button" id="unl-quick-copy" class="unl-btn unl-btn--primary">Copy prompt</button>
           </div>
           <ol class="unl-quick-steps">
@@ -523,7 +523,7 @@
       <details class="unl-manual" id="unl-manual">
         <summary>Manual setup, Cline, Roo Code and other tools</summary>
         <p class="unl-body">
-          Already have an API key? Pick your tool and API protocol, then paste the longer prompt. It reads your key from <code>$MALIBU_API_KEY</code> or <code>~/.config/malibu/api_key</code>.
+          <a href="/console/keys/">Create an API key</a> if you don't have one. Pick your tool and API protocol, then paste the longer prompt. It reads your key from <code>$MALIBU_API_KEY</code> or <code>~/.config/malibu/api_key</code>.
         </p>
         <div class="unl-term" aria-label="Interactive agent setup prompt">
           <div class="unl-term-top">
