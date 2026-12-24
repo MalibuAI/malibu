@@ -1,6 +1,6 @@
 ---
 title: Using Malibu with Claude Code
-description: Point Claude Code at api.malibu.tech (/v1/messages) for free 1M/day glm-5.3-flash-uncensored, discounted Claude and DeepSeek, and Intel TDX TEE routes.
+description: Point Claude Code at api.malibu.tech (/v1/messages) for DeepSeek V4.1 Flash 1214 on the Unlimited Plan, discounted Claude and DeepSeek, and Intel TDX TEE routes.
 icon: terminal
 ---
 
@@ -10,7 +10,7 @@ The setup below adds a separate `claude-malibu` command. Your normal `claude` co
 
 ## Automatic setup
 
-Paste `https://malibu.tech/SETUP.md` into Claude Code. It signs you in, saves your key, and creates the `claude-malibu` command.
+Paste `https://malibu.tech/SETUP.md` into Claude Code. It signs you in, saves your key, and creates the `claude-malibu` command. It uses `deepseek-v4.1-flash-1214` unless you name another model, so your account needs the [Unlimited Plan](https://malibu.tech/unlimited/) or a [balance](https://malibu.tech/console/balance/).
 
 ## Manual setup
 
@@ -32,9 +32,9 @@ if [ -z "$key" ]; then
   echo "claude-malibu: no API key in ~/.config/malibu/api_key" >&2
   exit 1
 fi
-model=glm-5.3-flash-uncensored
+model=deepseek-v4.1-flash-1214
 # The model's context_length from https://api.malibu.tech/v1/models
-context=200000
+context=1048576
 unset ANTHROPIC_API_KEY CLAUDE_CODE_USE_BEDROCK CLAUDE_CODE_USE_VERTEX
 export ANTHROPIC_BASE_URL=https://api.malibu.tech
 export ANTHROPIC_AUTH_TOKEN="$key"
@@ -63,9 +63,10 @@ Values under `env` in `~/.claude/settings.json` override the launcher. If `claud
 
 ```bash theme={null}
 curl -sS https://api.malibu.tech/v1/messages -H "x-api-key: $MALIBU_API_KEY" -H "anthropic-version: 2023-06-01" -H "Content-Type: application/json" \
-  -d '{"model":"glm-5.3-flash-uncensored","max_tokens":32,"messages":[{"role":"user","content":"Reply OK"}]}'
+  -d '{"model":"deepseek-v4.1-flash-1214","max_tokens":32,"messages":[{"role":"user","content":"Reply OK"}]}'
 ```
 
+- `deepseek-v4.1-flash-1214`: Covered by the [Unlimited Plan](https://malibu.tech/unlimited/), or pay as you go.
 - `glm-5.3-flash-uncensored`: 1M free tokens/day (eligible accounts).
 - `deepseek-v4.1-flash`: High-cache coding runs ([Member Tiers](https://malibu.tech/plans/)).
 - `deepseek-v4.1-flash-uncensored` (plus any frontier coding model listed on [Models](https://malibu.tech/models/)): Paid uncensored and frontier coding routes.

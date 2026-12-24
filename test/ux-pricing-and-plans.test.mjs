@@ -424,7 +424,7 @@ test('renderModelCards, index.html, models/index.html, and build-seo-models expo
   assert.match(modelsHtml, /<h1>Models &amp; pricing\.<\/h1>/);
   assert.match(modelsHtml, /data-live-popular-models/);
   assert.match(modelsHtml, /class="pricing-tier-card pricing-tier-card--featured">[\s\S]*?Member Tiers/);
-  assert.match(modelsHtml, /Save on every request[\s\S]*Start for free[\s\S]*Pay less for repeated prompts[\s\S]*More control over your AI/);
+  assert.match(modelsHtml, /Save on every request[\s\S]*Start with Unlimited[\s\S]*Pay less for repeated prompts[\s\S]*More control over your AI/);
   assert.match(modelsHtml, /href="\/docs\/guides\/pricing-comparison"/);
   assert.match(modelsHtml, /href="\/docs\/guides\/sticky-conversations"/);
   assert.match(modelsHtml, /href="\/docs\/network\/router-and-tee"/);

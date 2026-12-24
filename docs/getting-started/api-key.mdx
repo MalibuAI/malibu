@@ -1,6 +1,6 @@
 ---
 title: Get an API key
-description: OpenAI- and Anthropic-compatible router endpoint. GitHub or wallet sign-in, 1M free tokens/day on eligible accounts, and Base USDC or x402 billing.
+description: OpenAI- and Anthropic-compatible router endpoint. Google, GitHub, or wallet sign-in, with the Unlimited Plan or a pay-as-you-go balance.
 icon: key
 ---
 
@@ -9,7 +9,7 @@ icon: key
 Call Malibu at `https://api.malibu.tech/v1` with any OpenAI or Anthropic SDK. Sign in to the console with a **1-click Phantom (Solana) or EVM wallet** or with **GitHub**:
 
 <Card title="Get your API key" icon="key" href="https://malibu.tech/console/keys/" color="#FF6E5B">
-  GitHub or Phantom / EVM wallet sign-in · 1M free tokens/day on eligible accounts · No credit card
+  Google, GitHub, or Phantom / EVM wallet sign-in · Unlimited Plan or pay as you go
 </Card>
 
 ## How keys are issued
@@ -33,7 +33,7 @@ Restricted keys cannot raise their own limits, inspect other keys' activity, or 
 
 ## First request
 
-Malibu routes uncensored, TEE, frontier, and Apple Silicon models. Call `client.models.list()` (`GET /v1/models`) to inspect live callable IDs.
+Malibu routes uncensored, TEE, frontier, and Apple Silicon models. Call `client.models.list()` (`GET /v1/models`) to inspect live callable IDs. The examples use `deepseek-v4.1-flash-1214`, covered by the [Unlimited Plan](https://malibu.tech/unlimited/), or pay as you go from a [balance](https://malibu.tech/console/balance/).
 
 ```python theme={null}
 from openai import OpenAI
@@ -44,7 +44,7 @@ client = OpenAI(
 )
 
 response = client.chat.completions.create(
-    model="glm-5.3-flash-uncensored",
+    model="deepseek-v4.1-flash-1214",
     messages=[{"role": "user", "content": "Hello"}],
 )
 print(response.choices[0].message.content)
@@ -56,7 +56,7 @@ With curl:
 curl https://api.malibu.tech/v1/chat/completions \
   -H "Authorization: Bearer $MALIBU_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"model": "glm-5.3-flash-uncensored", "messages": [{"role": "user", "content": "Hello"}]}'
+  -d '{"model": "deepseek-v4.1-flash-1214", "messages": [{"role": "user", "content": "Hello"}]}'
 ```
 
 TypeScript:

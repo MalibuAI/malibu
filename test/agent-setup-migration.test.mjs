@@ -94,7 +94,6 @@ test('SETUP.md gives one prompt that signs in with the device flow without print
   assert.match(md, /hermes plugins install malibu/);
   assert.match(md, /curl -sS --max-time \d+ -o reply\.json/, 'the reply with the key goes to a file, not the transcript');
   assert.match(md, /umask 077/);
-  assert.match(md, /1,000,000 free tokens per day/);
   assert.doesNotMatch(md, /mp_[A-Za-z0-9_-]{8,}/);
   assert.doesNotMatch(md, /streamvc|macprovider/i);
 });
@@ -152,7 +151,7 @@ function claudeLauncher(md) {
   assert.ok(text, 'launcher found');
   return text[0].replace(new RegExp(`^${text[1]}`, 'gm'), '');
 }
-const fillLauncher = (s) => s.replace('model=MODEL', 'model=glm-5.3-flash-uncensored').replace('context=CONTEXT', 'context=200000');
+const fillLauncher = (s) => s.replace('model=MODEL', `model=${UNLIMITED_PLAN.model}`).replace('context=CONTEXT', 'context=1048576');
 
 test('claude-malibu launcher keeps the key out of the file and the normal claude setup alone', async (t) => {
   const script = fillLauncher(claudeLauncher(await read('public/SETUP.md')));
@@ -179,7 +178,7 @@ test('claude-malibu launcher keeps the key out of the file and the normal claude
   mkdirSync(join(home, '.config', 'malibu'), { recursive: true });
   writeFileSync(join(home, '.config', 'malibu', 'api_key'), 'mp_testkey\n');
   const ok = run('-p', 'two words');
-  const m = 'glm-5.3-flash-uncensored';
+  const m = UNLIMITED_PLAN.model;
   assert.deepEqual(ok.stdout.trim().split('\n'), [
     'ANTHROPIC_AUTH_TOKEN=mp_testkey',
     'ANTHROPIC_BASE_URL=https://api.malibu.tech',
@@ -188,8 +187,8 @@ test('claude-malibu launcher keeps the key out of the file and the normal claude
     `ANTHROPIC_DEFAULT_SONNET_MODEL=${m}`,
     `ANTHROPIC_MODEL=${m}`,
     `ANTHROPIC_SMALL_FAST_MODEL=${m}`,
-    'CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000',
-    'CLAUDE_CODE_MAX_CONTEXT_TOKENS=200000',
+    'CLAUDE_CODE_AUTO_COMPACT_WINDOW=1048576',
+    'CLAUDE_CODE_MAX_CONTEXT_TOKENS=1048576',
     `CLAUDE_CODE_SUBAGENT_MODEL=${m}`,
     'arg=-p',
     'arg=two words',
@@ -227,6 +226,10 @@ esac
 test('SETUP.md keeps the model the user named and stops for payment', async () => {
   const setup = (await read('public/SETUP.md')).replace(/\s+/g, ' ');
   assert.match(setup, /If I named a model, use exactly that one/);
+  // The default is the model the Unlimited Plan covers, never the free pool model:
+  // when no Mac serves it, it is a paid route and an account without a balance gets a 403.
+  assert.ok(setup.includes(`If I did not name one, use ${UNLIMITED_PLAN.model} if it is in the list`));
+  assert.doesNotMatch(setup, /glm-5\.3-flash-uncensored|1,000,000 free tokens/);
   assert.match(setup, /Do not switch models on your own, and never start a trial or pay for me/);
   assert.doesNotMatch(setup, /Try the next model id/);
   assert.match(setup, /https:\/\/malibu\.tech\/console\/balance\//);
@@ -241,8 +244,18 @@ test('SETUP.md keeps the model the user named and stops for payment', async () =
   const { trialUsd, trialHours } = UNLIMITED_FUNNEL_CONFIG.pricing;
   assert.equal(setup.includes(`($${trialUsd} for the first ${trialHours} hours, one trial per account and card,`), resolveUnlimitedFeatures().trialEnabled);
   assert.ok(setup.includes(`The Unlimited Plan covers \`${UNLIMITED_PLAN.model}\``));
-  assert.ok(setup.includes(`Only if the model is ${UNLIMITED_PLAN.model}: start the Unlimited Plan at https://malibu.tech/unlimited/`));
+  assert.ok(setup.includes('Start the Unlimited Plan at https://malibu.tech/unlimited/'));
+  assert.ok(setup.includes(`It covers only ${UNLIMITED_PLAN.model}.`));
   assert.ok(setup.includes(`then $${UNLIMITED_PLAN.priceUsd} a month until I cancel`));
+  // The spending rule covers the whole prompt, and the default route is disclosed.
+  assert.match(setup, /Never start a trial, buy a plan or pay for me, and never switch models on your own\. 1\. Start a sign-in/);
+  assert.match(setup, /send your prompts over TLS to outside inference hosts/);
+  assert.match(setup, /billed to my balance unless the Unlimited Plan is active/);
+  // The models page sells the same trial and price, without a feature gate.
+  const models = await read('models/index.html');
+  const trialCopy = `$${trialUsd} for the first ${trialHours} hours, one trial per account and card.`;
+  assert.equal(models.split(trialCopy).length - 1, resolveUnlimitedFeatures().trialEnabled ? 2 : 0);
+  assert.ok(models.includes(`$${UNLIMITED_PLAN.priceUsd}/month`) && models.includes(`$${UNLIMITED_PLAN.priceUsd} a month`));
 });
 
 for (const shell of ['/bin/sh', '/bin/bash', '/bin/zsh'].filter((s) => existsSync(s))) {

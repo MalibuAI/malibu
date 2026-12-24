@@ -13,6 +13,7 @@ import {
   STARTER_PLAN_HREF,
   formatKeyTestOutcome,
   formatPoolStatusStripHtml,
+  mountAgentSnippetsPanel,
   renderAgentSnippet,
   renderFallbackSortSnippet,
   renderInsufficientBalanceCtaHtml,
@@ -27,6 +28,8 @@ import {
   renderChatCapabilityBadgesHtml,
   summarizeFreePoolStatus,
 } from '../console/catalog-helpers.mjs';
+import { unlimitedChatState } from '../console/views/unlimited-subscription.mjs';
+import { UNLIMITED_PLAN } from '../src/plans-data.mjs';
 import { MODEL_CATALOG, canonicalCatalogId, isTeeModelId, listPrice, unifiedModelMatchesFilter } from '../src/models-data.mjs';
 
 const FORBIDDEN_SUPPLIER = /\b(partner|partners|upstream|reseller|third-party|third parties|openrouter|chutes|phala|venice)\b/i;
@@ -226,7 +229,23 @@ test('touched Console activation files have zero em/en dashes, zero Wholesale Pa
   assert.doesNotMatch(modelsSrc, /Full Catalog/);
 });
 
-test('first-call quickstart and key smoke test use a free Apple Silicon pool model', async () => {
+test('quickstart opens on the Unlimited Plan model for every tool', async () => {
+  for (const snippet of AGENT_SNIPPETS) {
+    const code = renderAgentSnippet(snippet.id, { tier: 'unlimited' });
+    assert.ok(code.includes('deepseek-v4.1-flash-1214'), `${snippet.id} unlimited tier`);
+  }
+  const claude = renderAgentSnippet('claude-code', { tier: 'unlimited' });
+  assert.ok(claude.includes('ANTHROPIC_SMALL_FAST_MODEL="deepseek-v4.1-flash-1214"'), 'background calls stay on the plan');
+  assert.ok(claude.includes('CLAUDE_CODE_AUTO_COMPACT_WINDOW=1048576'));
+  assert.equal(JSON.parse(renderAgentSnippet('opencode', { tier: 'unlimited' })).model, 'malibu/deepseek-v4.1-flash-1214');
+  const el = { innerHTML: '', addEventListener() {}, removeEventListener() {}, querySelector: () => null };
+  mountAgentSnippetsPanel(el);
+  assert.match(el.innerHTML, /quickstart-tier-btn active" data-quickstart-tier="unlimited"/);
+  assert.match(el.innerHTML, /href="\/unlimited\/"/);
+  assert.doesNotMatch(el.innerHTML, /1M\/day/);
+});
+
+test('free tier snippets and key smoke test use a free Apple Silicon pool model', async () => {
   assert.equal(FREE_QUICKSTART_MODEL, 'glm-5.3-flash-uncensored');
   assert.equal(CANONICAL_SNIPPET_MODELS.smokeTest, 'glm-5.3-flash-uncensored');
   assert.equal(CANONICAL_SNIPPET_MODELS.freeCurl, CANONICAL_SNIPPET_MODELS.smokeTest);
@@ -250,6 +269,45 @@ test('first-call quickstart and key smoke test use a free Apple Silicon pool mod
   assert.equal(/\$\d+\.\d{2,3}\/\$\d+\.\d{2,3}/.test(AGENT_SNIPPETS.find((s) => s.id === 'curl-free')?.paidNote || ''), false);
   const apiSrc = await readFile(new URL('../console/api.js', import.meta.url), 'utf8');
   assert.match(apiSrc, /export async function testApiKey\(\{ model = CANONICAL_SNIPPET_MODELS\.smokeTest,/);
+});
+
+test('the Unlimited Claude Code snippet keeps every model call on the plan model', () => {
+  const code = renderAgentSnippet('claude-code', { tier: 'unlimited' });
+  for (const name of ['ANTHROPIC_MODEL', 'ANTHROPIC_SMALL_FAST_MODEL', 'ANTHROPIC_DEFAULT_OPUS_MODEL', 'ANTHROPIC_DEFAULT_SONNET_MODEL', 'ANTHROPIC_DEFAULT_HAIKU_MODEL', 'CLAUDE_CODE_SUBAGENT_MODEL']) {
+    assert.ok(code.includes(`export ${name}="${UNLIMITED_PLAN.model}"`), name);
+  }
+});
+
+test('chat errors offer Unlimited only to accounts without it and only where it helps', () => {
+  const primary = (html) => html.match(/<(?:a|button)[^>]*class="btn upgrade-402-cta"[^>]*>([^<]*)</)?.[1];
+  const quota = (unlimited, showPlanSwitch = true) => renderQuotaExhaustedCtaHtml({ code: 'quota_exhausted', unlimited, showPlanSwitch });
+  assert.equal(primary(quota('offer')), 'See Unlimited →');
+  assert.match(quota('offer'), /data-quota-unlimited-link/);
+  assert.equal(primary(quota('covered')), `Switch to ${UNLIMITED_PLAN.modelName}`);
+  assert.equal(primary(quota('covered', false)), 'Add credits in Billing →');
+  assert.equal(primary(quota('')), 'Add credits in Billing →');
+  for (const state of ['covered', '']) assert.doesNotMatch(quota(state), /See Unlimited/);
+
+  const routed = (modelId, unlimited) => renderRoutedBillingCtaHtml({ model: 'X', modelId, unlimited });
+  assert.equal(primary(routed(UNLIMITED_PLAN.model, 'offer')), 'See Unlimited →');
+  assert.equal(primary(routed('claude-opus-5.5', 'offer')), 'Add credits in Billing →');
+  assert.match(routed('claude-opus-5.5', 'offer'), /covers only DeepSeek/);
+  for (const state of ['covered', '']) assert.doesNotMatch(routed(UNLIMITED_PLAN.model, state), /Unlimited/);
+
+  const credits = (modelId, unlimited) => renderInsufficientBalanceCtaHtml({ model: 'X', modelId, unlimited });
+  assert.equal(primary(credits(UNLIMITED_PLAN.model, 'offer')), 'See Unlimited →');
+  assert.equal(primary(credits('claude-opus-5.5', 'offer')), 'Add credits (Member Tiers) →');
+  assert.doesNotMatch(credits(UNLIMITED_PLAN.model, 'covered'), /Unlimited/);
+  // No switch sentence without a switch button, and prepaid-only accounts get a reason.
+  assert.doesNotMatch(quota('covered', false), /Switch to/);
+  for (const state of ['offer', 'covered', '']) assert.match(quota(state), /may also be prepaid-only/);
+
+  // The state follows the account's plan; an unknown plan never gets an offer.
+  assert.equal(unlimitedChatState(null, { signedIn: true }), '');
+  assert.equal(unlimitedChatState({ unavailable: true }, { signedIn: true }), '');
+  assert.equal(unlimitedChatState({ unlimited: { active: true, subscription_status: 'active' } }, { signedIn: true }), 'covered');
+  assert.equal(unlimitedChatState({ unlimited: { active: false, subscription_status: 'past_due' } }, { signedIn: true }), '');
+  assert.equal(unlimitedChatState({ unlimited: {} }, { signedIn: true }), 'offer');
 });
 
 test('signed-in 429 chat quota recovery renders Billing/Plans CTAs without looping back to sign-in', async () => {
@@ -321,10 +379,13 @@ test('renderRoutedBillingCtaHtml renders friendly billing and free-model CTAs fo
   const unsupported = renderRoutedBillingCtaHtml({
     model: 'DeepSeek V4.1 Flash 1214',
     code: 'routed_model_billing_unsupported',
+    modelId: UNLIMITED_PLAN.model,
+    unlimited: 'offer',
   });
   assert.ok(unsupported.includes('data-routed-billing-403="routed_model_billing_unsupported"'));
   assert.ok(unsupported.includes('DeepSeek V4.1 Flash 1214 requires credits or a plan'));
-  assert.ok(unsupported.includes('1M daily free quota applies to free models'));
+  assert.ok(unsupported.includes('The Unlimited Plan covers this model for $29 a month'));
+  assert.ok(unsupported.includes('href="/unlimited/"'));
   assert.ok(unsupported.includes(`href="${BALANCE_PAGE_HREF}"`));
   assert.ok(unsupported.includes('data-routed-billing-link'));
   assert.ok(unsupported.includes('data-routed-switch-free'));
@@ -363,7 +424,9 @@ test('renderRoutedBillingCtaHtml renders friendly billing and free-model CTAs fo
   assert.equal(noSwitch.includes('data-routed-switch-free'), false);
   assert.equal(noSwitch.includes('<img'), false);
   assert.ok(noSwitch.includes('&lt;img src=x onerror=alert(1)&gt;'));
-  assert.ok(noSwitch.includes('&lt;b&gt;Free&lt;/b&gt;'));
+  assert.equal(noSwitch.includes('<b>'), false);
+  const withSwitch = renderRoutedBillingCtaHtml({ freeModelLabel: '<b>Free</b>' });
+  assert.ok(withSwitch.includes('Switch to &lt;b&gt;Free&lt;/b&gt;'));
 
   const keyOutcome = formatKeyTestOutcome({
     ok: false,

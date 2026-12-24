@@ -799,6 +799,17 @@ export function isUnlimitedPurchaseOffer({ kind } = {}) {
 }
 
 /**
+ * What a chat error may say about the plan: 'offer' to sell it, 'covered' for
+ * an account that has it, '' while the plan is unknown or needs payment.
+ */
+export function unlimitedChatState(planData, { signedIn = false, features = UNLIMITED_FUNNEL_CONFIG.features, nowMs = Date.now() } = {}) {
+  if (isUnlimitedPurchaseOffer(unlimitedOfferState(planData, { signedIn, features, nowMs }))) return 'offer';
+  if (!signedIn || !planData || planData.unavailable) return '';
+  const sub = parseUnlimitedSubscription(planData, nowMs);
+  return sub.active && !sub.unpaid ? 'covered' : '';
+}
+
+/**
  * Sidebar link for accounts without the plan, or null. A signed-in account
  * gets it only once its plan has loaded, so a subscriber never sees it.
  */
