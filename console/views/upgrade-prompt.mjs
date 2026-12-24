@@ -4,12 +4,11 @@
  */
 import { UNLIMITED_FUNNEL_CONFIG, currentUnlimitedFeatures, unlimitedStandardModel } from '../../src/unlimited-config.mjs';
 import { hasActiveWholesalePass } from '../plans-banner.mjs';
+import { SUGGESTED_TOPUP_BENEFIT, SUGGESTED_TOPUP_HREF, SUGGESTED_TOPUP_LABEL, SUGGESTED_TOPUP_USD } from '../topup-suggestion.mjs';
 import { hasUnpaidUnlimited, isUnlimitedPurchaseOffer, unlimitedOfferState } from './unlimited-subscription.mjs';
 
 export const LOW_BALANCE_THRESHOLD_USD = 2;
 export const HIGH_QUOTA_THRESHOLD_PCT = 80;
-export const UPGRADE_STARTER_HREF = '/console/balance/?plan=starter';
-export const UPGRADE_BUILDER_HREF = '/console/balance/?plan=builder';
 export const UPGRADE_PLANS_HREF = '/plans/';
 export const UPGRADE_UNLIMITED_HREF = '/console/balance/?plan=unlimited&billing=monthly&src=console-low-balance';
 
@@ -77,21 +76,19 @@ export function renderUpgradePromptHtml(state, { surface = 'home', esc = escapeT
   const unlimitedOn = Boolean(features.cardSubscriptionEnabled && state.offerUnlimited);
   const priceUsd = UNLIMITED_FUNNEL_CONFIG.pricing.monthlyUsd;
   const body = unlimitedOn
-    ? `Add credits for any model, or get ${unlimitedStandardModel(features).name} for a flat $${priceUsd}/month with no monthly token cap.`
+    ? `Add credits for any model, or get ${unlimitedStandardModel(features).name} for a flat $${priceUsd}/month with no monthly token cap. $${SUGGESTED_TOPUP_USD} unlocks ${SUGGESTED_TOPUP_BENEFIT}`
     : 'Deposit over 30 days to unlock automatic Member Tier discounts (5% Starter at $9, 8% Builder at $19, 10% Pro at $49, 12% Max at $149) on 11 covered models including GLM 5.3 Uncensored and DeepSeek V4.1 Flash 1214. 100% stays spendable as non-expiring universal credits.';
 
   const unlimitedCta = unlimitedOn
     ? `<a class="btn sm" href="${UPGRADE_UNLIMITED_HREF}" data-upgrade-unlimited-link>Get Unlimited, $${priceUsd}/mo</a>
        `
     : '';
-  // One primary button: Unlimited when it is offered, Builder otherwise.
-  const builderClass = unlimitedOn ? 'btn ghost sm' : 'btn sm';
+  // One primary button: Unlimited when it is offered, the top-up otherwise.
+  const topupClass = unlimitedOn ? 'btn ghost sm' : 'btn sm';
   const actions = surface === 'billing'
-    ? `<button class="btn ghost sm" type="button" data-upgrade-pick-starter>Select Starter ($9)</button>
-       <button class="${builderClass}" type="button" data-upgrade-pick-builder>Select Builder ($19)</button>
+    ? `<button class="${topupClass}" type="button" data-upgrade-pick-topup>${SUGGESTED_TOPUP_LABEL}</button>
        <a class="btn ghost sm" href="${UPGRADE_PLANS_HREF}">See pricing</a>`
-    : `<a class="btn ghost sm" href="${UPGRADE_STARTER_HREF}" data-upgrade-starter-link>Starter ($9) →</a>
-       <a class="${builderClass}" href="${UPGRADE_BUILDER_HREF}" data-upgrade-builder-link>Builder ($19) →</a>
+    : `<a class="${topupClass}" href="${SUGGESTED_TOPUP_HREF}" data-upgrade-topup-link>${SUGGESTED_TOPUP_LABEL} →</a>
        <a class="btn ghost sm" href="${UPGRADE_PLANS_HREF}">See pricing</a>`;
 
   return `

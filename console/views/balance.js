@@ -162,6 +162,7 @@ import {
   validateStripeTopupAmount,
 } from './balance-helpers.mjs';
 import { evaluateUpgradePromptState, renderUpgradePromptHtml } from './upgrade-prompt.mjs';
+import { SUGGESTED_TOPUP_USD } from '../topup-suggestion.mjs';
 
 // The model the account's current Unlimited period covers. A period bought
 // before the 1214 switch keeps its model until it renews.
@@ -1102,6 +1103,14 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       sayStripe(`Minimum card top-up is ${formatUsd(stripeMeta.minTopupUsd)}.`);
     }
     return prefill;
+  }
+
+  // Prefills Add Funds with an amount and brings it into view.
+  function showTopup(usdAmount) {
+    applyDepositPrefill(usdAmount);
+    root.querySelector('#add-funds-title')?.closest('section')?.scrollIntoView({ block: 'start' });
+    const field = activeDepositRail === DEPOSIT_RAIL_STRIPE ? root.querySelector('#stripe-amount') : amountInput;
+    field?.focus({ preventScroll: true });
   }
 
   function parsePlanSummary(planData) {
@@ -2907,20 +2916,8 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       }
       return;
     }
-    const pickUpgradeBtn = e.target.closest('[data-upgrade-pick-starter], [data-upgrade-pick-builder]');
-    if (pickUpgradeBtn) {
-      const tierId = pickUpgradeBtn.hasAttribute('data-upgrade-pick-starter') ? 'starter' : 'builder';
-      const memberBtn = root.querySelector(`[data-member-deposit-tier="${tierId}"]`);
-      const tierBtn = memberBtn || root.querySelector(`[data-pass-subscribe="${tierId}"]`);
-      const passPanel = el('pass-panel');
-      if (passPanel && !passPanel.hidden) {
-        passPanel.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
-      }
-      if (tierBtn && !tierBtn.disabled) {
-        tierBtn.click();
-      } else {
-        window.location.assign('/plans/');
-      }
+    if (e.target.closest('[data-upgrade-pick-topup]')) {
+      showTopup(SUGGESTED_TOPUP_USD);
       return;
     }
     const subBtn = e.target.closest('[data-pass-subscribe]');
@@ -3668,11 +3665,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
       }
     } catch {}
-    if (!amount) return;
-    applyDepositPrefill(Number(amount));
-    const panel = root.querySelector('#add-funds-title')?.closest('section');
-    panel?.scrollIntoView({ block: 'start' });
-    amountInput.focus({ preventScroll: true });
+    if (amount) showTopup(Number(amount));
   })();
 
   // ---- ?stripe=success / ?stripe=cancel return query params ----

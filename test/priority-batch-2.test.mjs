@@ -295,21 +295,17 @@ test('Console Home and Billing contextual Malibu Plans upgrade prompt triggers o
   assert.equal(both.reason, 'both');
 
   const homeHtml = renderUpgradePromptHtml(both, { surface: 'home' });
-  assert.ok(homeHtml.includes('Starter ($9)'));
-  assert.ok(homeHtml.includes('Builder ($19)'));
-  assert.ok(homeHtml.includes('Add credits for any model, or get DeepSeek V4.1 Flash 1214 for a flat $29/month with no monthly token cap.'));
+  assert.ok(homeHtml.includes('<a class="btn ghost sm" href="/console/balance/?topup=25" data-upgrade-topup-link>Add $25 →</a>'));
+  assert.doesNotMatch(homeHtml, /\$9|\$19/);
+  assert.ok(homeHtml.includes('Add credits for any model, or get DeepSeek V4.1 Flash 1214 for a flat $29/month with no monthly token cap. $25 unlocks 8% off member models for 30 days. Credits never expire.'));
   assert.match(homeHtml, /<a class="btn sm" href="\/console\/balance\/\?plan=unlimited&billing=monthly&src=console-low-balance" data-upgrade-unlimited-link>Get Unlimited, \$29\/mo<\/a>/);
   assert.equal(homeHtml.match(/class="btn sm"/g).length, 1, 'one primary button');
-  assert.ok(homeHtml.includes('/console/balance/?plan=starter'));
-  assert.ok(homeHtml.includes('/console/balance/?plan=builder'));
-  assert.ok(homeHtml.includes('data-upgrade-starter-link'));
   assert.equal(/[—–]/.test(homeHtml), false);
   assert.equal(/Wholesale Pass/i.test(homeHtml), false);
   assert.equal(FORBIDDEN_SUPPLIER.test(homeHtml), false);
 
   const billingHtml = renderUpgradePromptHtml(lowBal, { surface: 'billing' });
-  assert.ok(billingHtml.includes('data-upgrade-pick-starter'));
-  assert.ok(billingHtml.includes('data-upgrade-pick-builder'));
+  assert.ok(billingHtml.includes('data-upgrade-pick-topup>Add $25</button>'));
   assert.ok(billingHtml.includes('data-upgrade-unlimited-link'));
 
   // No Unlimited offer while the plan is unknown, or while a new
