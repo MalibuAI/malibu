@@ -142,6 +142,51 @@ function initTimeline() {
   }).observe(box);
 }
 
+/** Copies getText() on click, or selects the text in `source` when the clipboard is blocked. */
+function bindCopyButton(btn, source, getText) {
+  if (!btn || !source) return;
+  const select = () => {
+    const range = document.createRange();
+    range.selectNodeContents(source);
+    const sel = window.getSelection();
+    if (sel) {
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+    btn.textContent = 'Selected';
+  };
+  btn.addEventListener('click', () => {
+    if (typeof navigator.clipboard?.writeText !== 'function') {
+      select();
+      return;
+    }
+    navigator.clipboard.writeText(getText()).then(() => {
+      btn.textContent = 'Copied';
+      setTimeout(() => {
+        btn.textContent = 'Copy prompt';
+      }, 1600);
+    }, select);
+  });
+}
+
+function initQuickSetup() {
+  const text = document.getElementById('unl-quick-text');
+  bindCopyButton(document.getElementById('unl-quick-copy'), text, () => text.textContent.trim());
+
+  // One play button until the first click; the native controls take over after.
+  const video = document.getElementById('unl-quick-player');
+  const play = document.getElementById('unl-quick-play');
+  if (!video || !play) return;
+  video.controls = false;
+  play.hidden = false;
+  play.addEventListener('click', () => {
+    play.hidden = true;
+    video.controls = true;
+    video.focus();
+    video.play().catch(() => {});
+  });
+}
+
 function initSetupTerminal() {
   const pre = document.getElementById('unl-snippet');
   const tabBtns = Array.from(document.querySelectorAll('[data-setup-tool]'));
@@ -199,40 +244,18 @@ function initSetupTerminal() {
     activeTool = match.id;
     activeProto = match.defaultProtocol;
     render();
-    const section = document.getElementById('setup');
-    if (section) section.scrollIntoView();
+    const manual = document.getElementById('unl-manual');
+    if (manual) {
+      manual.open = true;
+      manual.scrollIntoView();
+    }
     return true;
   };
 
   if (!applyHash()) render();
   window.addEventListener('hashchange', applyHash);
 
-  if (copyBtn) {
-    copyBtn.addEventListener('click', () => {
-      const text = buildAgentSetupPrompt(activeTool, activeProto, activePlan, FEATURES);
-      const done = () => {
-        copyBtn.textContent = 'Copied';
-        setTimeout(() => {
-          copyBtn.textContent = 'Copy prompt';
-        }, 1600);
-      };
-      const fallback = () => {
-        const range = document.createRange();
-        range.selectNodeContents(pre);
-        const sel = window.getSelection();
-        if (sel) {
-          sel.removeAllRanges();
-          sel.addRange(range);
-        }
-        copyBtn.textContent = 'Selected';
-      };
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        navigator.clipboard.writeText(text).then(done, fallback);
-      } else {
-        fallback();
-      }
-    });
-  }
+  bindCopyButton(copyBtn, pre, () => buildAgentSetupPrompt(activeTool, activeProto, activePlan, FEATURES));
 }
 
 function initBillingToggle(visitSrc) {
@@ -434,6 +457,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   applyFeatureFlags(FEATURES);
   initLiveSpeed();
   initTimeline();
+  initQuickSetup();
   initSetupTerminal();
   initBillingToggle(visitSrc);
   initStickyBar();
