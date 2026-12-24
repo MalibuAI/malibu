@@ -136,8 +136,9 @@ test('each account state gets its own banner', () => {
   assert.equal(resolvePlansBanner(null, { signedIn: false }).id, 'trial');
   assert.equal(kindOf({ unlimited: { active: false, trial_eligible: true } }), 'trial');
   assert.equal(kindOf({ unlimited: { active: false, trial_eligible: false } }), 'monthly');
-  assert.equal(kindOf({ unavailable: true }), 'monthly');
-  assert.equal(kindOf(null), 'monthly');
+  // Plan unknown: no offer to someone who may already have it.
+  assert.equal(kindOf({ unavailable: true }), null);
+  assert.equal(kindOf(null), null);
   assert.equal(kindOf({ unlimited: { active: false, subscription_status: 'canceled', subscription_mode: 'trial' } }), 'ended');
   assert.equal(kindOf({ unlimited: { active: false, subscription_status: 'canceled', subscription_mode: 'trial', trial_eligible: false } }), 'ended');
   // The API reports a first payment that never went through as canceled too.
@@ -232,13 +233,13 @@ test('mountPlansBanner waits for the plan, dismisses per offer, and cleans up', 
   dispose();
   assert.equal(slot.listenerCount('click'), 0);
 
-  // A failed plan request shows the plain monthly offer, and a later failure
-  // keeps what is on screen.
+  // No offer while the plan could not load; a later failure keeps what is on
+  // screen.
   const failSlot = createSlotStub();
   let answer = () => Promise.reject(new Error('network error'));
   const disposeFail = mount(failSlot, memoryStorage(), () => answer());
   await tick();
-  assert.match(failSlot.innerHTML, /data-unlimited-banner="monthly"/);
+  assert.equal(failSlot.innerHTML, '');
   answer = () => Promise.resolve(ended);
   await disposeFail.refresh();
   answer = () => Promise.reject(new Error('network error'));
@@ -262,7 +263,18 @@ test('mountPlansBanner waits for the plan, dismisses per offer, and cleans up', 
   key = 'key-b';
   reply = () => Promise.reject(new Error('network error'));
   await disposeSub.refresh();
-  assert.match(subSlot.innerHTML, /data-unlimited-banner="monthly"/);
+  assert.equal(subSlot.innerHTML, '');
+
+  // The key changes while a plan request is in flight: the old account's
+  // answer is dropped and the new account is asked.
+  let answerOld;
+  reply = () => new Promise((resolve) => { answerOld = resolve; });
+  const inFlight = disposeSub.refresh();
+  key = 'key-c';
+  reply = () => Promise.resolve(ended);
+  answerOld(plan);
+  await inFlight;
+  assert.match(subSlot.innerHTML, /data-unlimited-banner="ended"/);
   disposeSub();
 });
 

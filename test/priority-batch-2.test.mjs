@@ -312,8 +312,9 @@ test('Console Home and Billing contextual Malibu Plans upgrade prompt triggers o
   assert.ok(billingHtml.includes('data-upgrade-pick-builder'));
   assert.ok(billingHtml.includes('data-upgrade-unlimited-link'));
 
-  // Plan could not load: no Unlimited offer to someone who may already have it.
-  for (const planData of [null, { unavailable: true }]) {
+  // No Unlimited offer while the plan is unknown, or while a new
+  // subscription waits for its first payment to register.
+  for (const planData of [null, { unavailable: true }, { unlimited: { active: false, subscription_status: 'trialing' } }]) {
     const unknown = evaluateUpgradePromptState({ availableUsd: 0.4, planData });
     assert.equal(unknown.show, true);
     assert.doesNotMatch(renderUpgradePromptHtml(unknown), /Unlimited, /);

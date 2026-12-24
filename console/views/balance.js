@@ -26,6 +26,7 @@ import {
   testBalanceAlert,
   listApiKeys,
   createUnlimitedCheckout,
+  loadKey,
   cancelUnlimitedSubscription,
   resumeUnlimitedSubscription,
   updateUnlimitedSeats,
@@ -1308,7 +1309,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     }
   }
 
-  function paintPlan(planData) {
+  function paintPlan(planData, forKey = loadKey()) {
     const panel = el('pass-panel');
     if (!panel) return;
     if (!planData || planData.unavailable) {
@@ -1317,8 +1318,9 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       // like the plan is gone.
       return;
     }
-    // The sidebar names the plan or offers it, so it follows every new answer.
-    if (planData !== lastPlan) onPlanLoaded?.(planData);
+    // The sidebar names the plan or offers it, so it follows every new answer
+    // for the key in use.
+    if (planData !== lastPlan && forKey === loadKey()) onPlanLoaded?.(planData);
     lastPlan = planData;
     panel.hidden = false;
     const unlContext = currentUnlimitedContext();
@@ -2064,6 +2066,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
 
   async function refreshAll() {
     const reqGen = planRequestGen;
+    const reqKey = loadKey();
     const [balRes, sumRes, stakeRes, planRes, usageRes, catRes] = await Promise.allSettled([
       getBalance(),
       getPayoutSummary(),
@@ -2103,7 +2106,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     refreshActivePromos();
 
     if (planRes.status === 'fulfilled') {
-      paintPlan(planRes.value);
+      paintPlan(planRes.value, reqKey);
       if (reqGen === planRequestGen && requestedPlanId && !planRes.value?.unavailable) {
         const reqTier = requestedPlanId === 'unlimited'
           ? UNLIMITED_PLAN

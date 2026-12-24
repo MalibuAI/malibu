@@ -4,7 +4,7 @@
  */
 import { UNLIMITED_FUNNEL_CONFIG, currentUnlimitedFeatures, unlimitedStandardModel } from '../../src/unlimited-config.mjs';
 import { hasActiveWholesalePass } from '../plans-banner.mjs';
-import { hasUnpaidUnlimited } from './unlimited-subscription.mjs';
+import { hasUnpaidUnlimited, isUnlimitedPurchaseOffer, unlimitedOfferState } from './unlimited-subscription.mjs';
 
 export const LOW_BALANCE_THRESHOLD_USD = 2;
 export const HIGH_QUOTA_THRESHOLD_PCT = 80;
@@ -55,9 +55,9 @@ export function evaluateUpgradePromptState({
     highQuota,
     availableUsd: lowBalance ? Math.max(0, availNum) : null,
     quotaPercent: highQuota ? Math.min(100, Math.round(pctNum)) : 0,
-    // Only offer Unlimited when the plan is known, so a subscriber whose plan
-    // could not load is not told to buy it.
-    offerUnlimited: Boolean(planData && !planData.unavailable),
+    // Same rule as the banner and sidebar: never to a subscriber, or while the
+    // plan is unknown. The prompt only shows for signed-in accounts.
+    offerUnlimited: isUnlimitedPurchaseOffer(unlimitedOfferState(planData, { signedIn: true })),
     reason: lowBalance && highQuota ? 'both' : (lowBalance ? 'low_balance' : 'high_quota'),
   };
 }

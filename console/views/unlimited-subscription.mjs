@@ -6,7 +6,7 @@
 // src/unlimited-config.mjs. With the flag off, Console keeps today's 30-day
 // balance activation exactly as it was.
 
-import { UNLIMITED_FUNNEL_CONFIG, resolveCheckoutHref, unlimitedStandardModel } from '../../src/unlimited-config.mjs';
+import { UNLIMITED_FUNNEL_CONFIG, unlimitedStandardModel } from '../../src/unlimited-config.mjs';
 import { UNLIMITED_PLAN } from '../../src/plans-data.mjs';
 import {
   formatCentsUsd,
@@ -775,7 +775,8 @@ export function unlimitedOfferPinned(params = {}, features = {}) {
 export function unlimitedOfferState(planData, { signedIn = false, features = UNLIMITED_FUNNEL_CONFIG.features, nowMs = Date.now() } = {}) {
   const base = { trialEnded: false, trialActive: false, endsIso: '' };
   if (!signedIn) return { ...base, kind: features.trialEnabled ? 'trial' : 'monthly' };
-  if (!planData || planData.unavailable) return { ...base, kind: 'monthly' };
+  // Not known yet: do not offer the plan to someone who may already have it.
+  if (!planData || planData.unavailable) return { ...base, kind: 'none' };
   const sub = parseUnlimitedSubscription(planData, nowMs);
   if (sub.hasSubscription || sub.active) {
     return sub.hasSubscription && sub.active && canResumeUnlimited(sub)
@@ -792,18 +793,23 @@ export function unlimitedOfferState(planData, { signedIn = false, features = UNL
   return { ...base, kind: features.trialEnabled && sub.trialEligible === true ? 'trial' : 'monthly' };
 }
 
+/** True when an unlimitedOfferState() result is an offer to buy the plan. */
+export function isUnlimitedPurchaseOffer({ kind } = {}) {
+  return kind === 'trial' || kind === 'monthly' || kind === 'ended';
+}
+
 /**
  * Sidebar link for accounts without the plan, or null. A signed-in account
  * gets it only once its plan has loaded, so a subscriber never sees it.
  */
 export function unlimitedRailOffer(planData, { signedIn = false, features = UNLIMITED_FUNNEL_CONFIG.features } = {}) {
   if (!features.cardSubscriptionEnabled) return null;
-  if (signedIn && (!planData || planData.unavailable)) return null;
-  const { kind } = unlimitedOfferState(planData, { signedIn, features });
-  if (kind === 'none' || kind === 'renewal-off') return null;
+  const state = unlimitedOfferState(planData, { signedIn, features });
+  if (!isUnlimitedPurchaseOffer(state)) return null;
   return {
     label: `Unlimited \u00b7 ${money(PRICING.monthlyUsd)}/mo`,
-    href: resolveCheckoutHref('balance', { src: 'console-sidebar' }),
+    // Same choice as the banner. No go=checkout: Billing shows the terms first.
+    href: `/console/balance/?plan=unlimited&${state.kind === 'trial' ? 'mode=trial' : 'billing=monthly'}&src=console-sidebar`,
   };
 }
 

@@ -141,9 +141,9 @@ export function renderPlansBannerHtml() {
 /**
  * Mounts the dismissible plan banner into slotEl. The offer depends on the
  * account, so a signed-in visitor sees nothing until getMyPlan() answers. If
- * it fails, the last answer for the same key (getKey) stays; without one the
- * plain monthly offer shows. dispose.suppress() hides the banner while the
- * page shows its own prompt, until dispose.refresh().
+ * it fails, the last answer for the same key (getKey) stays; without one there
+ * is no Unlimited offer. dispose.suppress() hides the banner while the page
+ * shows its own prompt, until dispose.refresh().
  */
 export function mountPlansBanner(
   slotEl,
@@ -202,12 +202,17 @@ export function mountPlansBanner(
     if (signedIn && typeof fetchPlan === 'function') {
       try {
         planData = await fetchPlan();
-        if (planData && !planData.unavailable && key === getKey()) known = { key, planData };
       } catch {
         planData = null;
       }
       if (disposed || myGen !== gen) return;
-      if (!planData || planData.unavailable) planData = known?.planData ?? planData;
+      // The key changed while waiting, so this answer is another account's.
+      if (key !== getKey()) {
+        await refresh();
+        return;
+      }
+      if (planData && !planData.unavailable) known = { key, planData };
+      else planData = known?.planData ?? planData;
     }
     paint(resolvePlansBanner(planData, { signedIn, features }));
   }

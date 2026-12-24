@@ -552,10 +552,12 @@ test('the sidebar names the Unlimited plan and unpaid plans get no deposit offer
 test('the sidebar offers Unlimited only to accounts known not to have it', async () => {
   const { unlimitedRailOffer } = await import('../console/views/unlimited-subscription.mjs');
   const offer = (unlimited) => unlimitedRailOffer({ unlimited }, { signedIn: true });
-  const link = { label: 'Unlimited · $29/mo', href: '/console/balance/?plan=unlimited&src=console-sidebar' };
+  const link = { label: 'Unlimited · $29/mo', href: '/console/balance/?plan=unlimited&billing=monthly&src=console-sidebar' };
+  const trialLink = { ...link, href: '/console/balance/?plan=unlimited&mode=trial&src=console-sidebar' };
 
-  assert.deepEqual(unlimitedRailOffer(null, { signedIn: false }), link);
-  assert.deepEqual(offer({ active: false, trial_eligible: true }), link);
+  assert.deepEqual(unlimitedRailOffer(null, { signedIn: false }), trialLink);
+  assert.deepEqual(offer({ active: false, trial_eligible: true }), trialLink);
+  assert.deepEqual(offer({ active: false, trial_eligible: false }), link);
   assert.deepEqual(offer({ active: false, subscription_status: 'canceled', subscription_mode: 'trial' }), link);
   assert.deepEqual(unlimitedRailOffer({ member: { tier: 'pro' }, unlimited: { active: false } }, { signedIn: true }), link);
 
@@ -583,7 +585,9 @@ test('the sidebar offers Unlimited only to accounts known not to have it', async
 
   // Billing hands each new plan answer to the sidebar, so a purchase removes
   // the offer without a reload.
-  assert.match(balance, /if \(planData !== lastPlan\) onPlanLoaded\?\.\(planData\);/);
+  assert.match(balance, /if \(planData !== lastPlan && forKey === loadKey\(\)\) onPlanLoaded\?\.\(planData\);/);
+  // Paying from the balance brings the confirm step into view once painted.
+  assert.match(balance, /paintConfirmBar\(\);\n\s*if \(tierId === UNLIMITED_PLAN\.id\) showUnlimitedConfirmBar\(\);/);
   assert.match(read('console/workspace.js'), /onAuthChanged,\n\s*onPlanLoaded,\n\s*selectModel/);
   assert.match(html, /onPlanLoaded: \(plan\) => \{\n\s*syncRailKey\(\);\n\s*rail\.plan = plan;\n\s*paintRailPill\(\);/);
 });
