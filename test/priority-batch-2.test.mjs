@@ -312,6 +312,13 @@ test('Console Home and Billing contextual Malibu Plans upgrade prompt triggers o
   assert.ok(billingHtml.includes('data-upgrade-pick-builder'));
   assert.ok(billingHtml.includes('data-upgrade-unlimited-link'));
 
+  // Plan could not load: no Unlimited offer to someone who may already have it.
+  for (const planData of [null, { unavailable: true }]) {
+    const unknown = evaluateUpgradePromptState({ availableUsd: 0.4, planData });
+    assert.equal(unknown.show, true);
+    assert.doesNotMatch(renderUpgradePromptHtml(unknown), /Unlimited, /);
+  }
+
   // Card subscriptions off: deposits only, as before.
   const depositHtml = renderUpgradePromptHtml(both, { surface: 'home', features: { cardSubscriptionEnabled: false } });
   assert.ok(depositHtml.includes('11 covered models including GLM 5.3 Uncensored'));

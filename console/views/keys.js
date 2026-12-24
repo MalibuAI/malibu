@@ -63,6 +63,7 @@ export function mount(root, { navigate, esc, toast, onAuthChanged, openSignIn })
   const disposeBanner = mountPlansBanner(root.querySelector('[data-plans-banner-slot]'), {
     isSignedIn: () => authMode() === 'key',
     fetchPlan: getMyPlan,
+    getKey: loadKey,
   });
   const disposeQuickstart = mountAgentSnippetsPanel(quickstartSlot, {
     getApiKey: loadKey,

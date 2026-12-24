@@ -1053,6 +1053,12 @@
       refreshStatus();
       refreshUsage();
     },
+    // A plan bought, changed or ended in Billing shows in the sidebar at once.
+    onPlanLoaded: (plan) => {
+      syncRailKey();
+      rail.plan = plan;
+      paintRailPill();
+    },
     onSelectModel: (id) => {
       if (id && [...modelEl.options].some((o) => o.value === id && !o.disabled)) {
         modelEl.value = id;

@@ -55,6 +55,9 @@ export function evaluateUpgradePromptState({
     highQuota,
     availableUsd: lowBalance ? Math.max(0, availNum) : null,
     quotaPercent: highQuota ? Math.min(100, Math.round(pctNum)) : 0,
+    // Only offer Unlimited when the plan is known, so a subscriber whose plan
+    // could not load is not told to buy it.
+    offerUnlimited: Boolean(planData && !planData.unavailable),
     reason: lowBalance && highQuota ? 'both' : (lowBalance ? 'low_balance' : 'high_quota'),
   };
 }
@@ -71,7 +74,7 @@ export function renderUpgradePromptHtml(state, { surface = 'home', esc = escapeT
     headline = `${state.quotaPercent}% of your daily free quota is used.`;
   }
 
-  const unlimitedOn = Boolean(features.cardSubscriptionEnabled);
+  const unlimitedOn = Boolean(features.cardSubscriptionEnabled && state.offerUnlimited);
   const priceUsd = UNLIMITED_FUNNEL_CONFIG.pricing.monthlyUsd;
   const body = unlimitedOn
     ? `Add credits for any model, or get ${unlimitedStandardModel(features).name} for a flat $${priceUsd}/month with no monthly token cap.`

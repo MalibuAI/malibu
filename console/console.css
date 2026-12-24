@@ -369,6 +369,7 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   white-space: nowrap;
   text-decoration: none;
 }
+.plans-banner-note { display: block; margin-top: 2px; white-space: normal; }
 .plans-banner-secondary:hover {
   color: #FAFBFF;
   text-decoration: underline;

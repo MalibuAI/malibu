@@ -139,8 +139,12 @@ test('each account state gets its own banner', () => {
   assert.equal(kindOf({ unavailable: true }), 'monthly');
   assert.equal(kindOf(null), 'monthly');
   assert.equal(kindOf({ unlimited: { active: false, subscription_status: 'canceled', subscription_mode: 'trial' } }), 'ended');
-  // A checkout that was never paid is not a plan that ended.
-  assert.equal(kindOf({ unlimited: { active: false, subscription_status: 'incomplete_expired', subscription_mode: 'trial', trial_eligible: true } }), 'trial');
+  assert.equal(kindOf({ unlimited: { active: false, subscription_status: 'canceled', subscription_mode: 'trial', trial_eligible: false } }), 'ended');
+  // The API reports a first payment that never went through as canceled too.
+  // The account can still take the trial, so nothing ended.
+  const neverPaid = (mode) => ({ unlimited: { active: false, subscription_status: 'canceled', subscription_mode: mode, trial_eligible: true } });
+  assert.equal(kindOf(neverPaid('trial')), 'trial');
+  assert.equal(kindOf(neverPaid('monthly')), 'monthly');
 
   // No banner.
   assert.equal(kindOf({ unlimited: { active: true, subscription_status: 'active' } }), null);
@@ -151,8 +155,8 @@ test('each account state gets its own banner', () => {
 
   // Renewal off: shown to members too, never once the period is over or unpaid.
   const off = { active: true, subscription_status: 'active', cancel_at_period_end: true, renewal_date_utc: FUTURE };
-  assert.equal(kindOf({ unlimited: off }, { nowMs: NOW }), `renewal-off:${FUTURE}`);
-  assert.equal(kindOf({ member: { tier: 'pro' }, unlimited: off }, { nowMs: NOW }), `renewal-off:${FUTURE}`);
+  assert.equal(kindOf({ unlimited: off }, { nowMs: NOW }), `renewal-off:${Date.parse(FUTURE)}`);
+  assert.equal(kindOf({ member: { tier: 'pro' }, unlimited: off }, { nowMs: NOW }), `renewal-off:${Date.parse(FUTURE)}`);
   assert.equal(kindOf({ unlimited: off }, { nowMs: Date.parse(FUTURE) + 1 }), null);
   assert.equal(kindOf({ unlimited: { ...off, active: false } }, { nowMs: NOW }), null);
 
@@ -165,12 +169,12 @@ test('each account state gets its own banner', () => {
 
 test('Unlimited banner copy, buttons, and links', () => {
   const offer = 'DeepSeek V4.1 Flash 1214 for $29/month, no monthly token cap.';
-  const payg = 'Or pay as you go, with 5% to 12% off';
+  const payg = 'Or pay as you go: deposit $9 or more in 30 days for 5% to 12% off 11 models';
   const cases = [
-    [{ kind: 'trial' }, `Unlimited: ${offer} Try it for $1 for 24 hours, then it renews at $29/month unless you cancel. Start $1 trial ${payg} ×`, UNLIMITED_BANNER_HREFS.trial],
-    [{ kind: 'monthly' }, `Unlimited: ${offer} Get Unlimited, $29/mo ${payg} ×`, UNLIMITED_BANNER_HREFS.monthly],
-    [{ kind: 'ended', trialEnded: true }, `Your Unlimited trial has ended. Keep ${offer} Continue for $29/mo ${payg} ×`, UNLIMITED_BANNER_HREFS.monthly],
-    [{ kind: 'ended' }, `Your Unlimited plan has ended. Get back ${offer} Continue for $29/mo ${payg} ×`, UNLIMITED_BANNER_HREFS.monthly],
+    [{ kind: 'trial' }, `Unlimited: ${offer} Try it for $1 for 24 hours, then it renews at $29/month unless you cancel. ${payg} Start $1 trial ×`, UNLIMITED_BANNER_HREFS.trial],
+    [{ kind: 'monthly' }, `Unlimited: ${offer} ${payg} Get Unlimited, $29/mo ×`, UNLIMITED_BANNER_HREFS.monthly],
+    [{ kind: 'ended', trialEnded: true }, `Your Unlimited trial has ended. Keep ${offer} ${payg} Continue for $29/mo ×`, UNLIMITED_BANNER_HREFS.monthly],
+    [{ kind: 'ended' }, `Your Unlimited plan has ended. Get back ${offer} ${payg} Continue for $29/mo ×`, UNLIMITED_BANNER_HREFS.monthly],
     [{ kind: 'renewal-off', endsIso: FUTURE }, 'Your Unlimited plan ends on Jan 19, 2027 UTC and will not renew. Turn renewal back on ×', UNLIMITED_BANNER_HREFS.manage],
     [{ kind: 'renewal-off', endsIso: FUTURE, trialActive: true }, 'Your Unlimited trial ends on Jan 19, 2027, 21:39 UTC and will not renew. Turn renewal back on ×', UNLIMITED_BANNER_HREFS.manage],
     [{ kind: 'renewal-off', endsIso: 'bad' }, 'Your Unlimited plan ends at the end of this period and will not renew. Turn renewal back on ×', UNLIMITED_BANNER_HREFS.manage],
@@ -241,6 +245,25 @@ test('mountPlansBanner waits for the plan, dismisses per offer, and cleans up', 
   await disposeFail.refresh();
   assert.match(failSlot.innerHTML, /data-unlimited-banner="ended"/);
   disposeFail();
+
+  // A subscriber keeps "no banner" through a failed poll, and a new key never
+  // inherits the last account's answer.
+  const subSlot = createSlotStub();
+  let key = 'key-a';
+  let reply = () => Promise.resolve({ unlimited: { active: true, subscription_status: 'active' } });
+  const disposeSub = mountPlansBanner(subSlot, { isSignedIn: () => true, fetchPlan: () => reply(), getKey: () => key, storage: memoryStorage() });
+  await tick();
+  reply = () => Promise.reject(new Error('network error'));
+  await disposeSub.refresh();
+  assert.equal(subSlot.innerHTML, '');
+  reply = () => Promise.resolve(plan);
+  await disposeSub.refresh();
+  assert.match(subSlot.innerHTML, /data-unlimited-banner="renewal-off"/);
+  key = 'key-b';
+  reply = () => Promise.reject(new Error('network error'));
+  await disposeSub.refresh();
+  assert.match(subSlot.innerHTML, /data-unlimited-banner="monthly"/);
+  disposeSub();
 });
 
 test('Home (dashboard.js), API Keys (keys.js), CSS, and module sources integrate banner cleanly without forbidden terms', async () => {

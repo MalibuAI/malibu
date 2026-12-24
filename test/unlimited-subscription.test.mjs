@@ -572,8 +572,20 @@ test('the sidebar offers Unlimited only to accounts known not to have it', async
   // A link to the offer lands on it: the card is pinned to the top of Billing,
   // and its checkout messages show next to it.
   const balance = read('console/views/balance.js');
-  assert.match(balance, /placeUnlimitedCard\(unlContext\.pinTop \|\| askedForOffer\)/);
+  assert.match(balance, /placeUnlimitedCard\(unlContext\.pinTop \|\| unlState\.offerPinned\)/);
   assert.match(balance, /sayUnlimited\('Opening secure checkout…'\)/);
+  const { parseUnlimitedFunnelParams, unlimitedOfferPinned } = await import('../console/views/unlimited-subscription.mjs');
+  const pinned = (search, features = { cardSubscriptionEnabled: true }) => unlimitedOfferPinned(parseUnlimitedFunnelParams(search), features);
+  assert.equal(pinned('?plan=unlimited&billing=monthly'), true);
+  assert.equal(pinned('?plan=unlimited&checkout=cancel'), true);
+  for (const search of ['', '?plan=starter', '?plan=unlimited&payment=crypto', '?plan=unlimited&checkout=success']) assert.equal(pinned(search), false, search);
+  assert.equal(pinned('?plan=unlimited', { cardSubscriptionEnabled: false }), false);
+
+  // Billing hands each new plan answer to the sidebar, so a purchase removes
+  // the offer without a reload.
+  assert.match(balance, /if \(planData !== lastPlan\) onPlanLoaded\?\.\(planData\);/);
+  assert.match(read('console/workspace.js'), /onAuthChanged,\n\s*onPlanLoaded,\n\s*selectModel/);
+  assert.match(html, /onPlanLoaded: \(plan\) => \{\n\s*syncRailKey\(\);\n\s*rail\.plan = plan;\n\s*paintRailPill\(\);/);
 });
 
 test('signed-out copy follows card subscriptions when they are on', async () => {

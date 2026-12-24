@@ -15,7 +15,7 @@ export const PAST_DUE_BANNER_COPY =
 export const PAST_DUE_BANNER_CTA_LABEL = 'Update card to keep Unlimited active →';
 export const PAST_DUE_FALLBACK_HREF = '/console/balance/?plan=unlimited';
 
-export const UNLIMITED_BANNER_PAYG_LABEL = 'Or pay as you go, with 5% to 12% off';
+export const UNLIMITED_BANNER_PAYG_LABEL = 'Or pay as you go: deposit $9 or more in 30 days for 5% to 12% off 11 models';
 // These open the plan card on Billing, not ?go=checkout: the renewal terms are
 // read there before Stripe opens.
 export const UNLIMITED_BANNER_HREFS = Object.freeze({
@@ -78,7 +78,7 @@ export function resolvePlansBanner(planData, { signedIn = false, features = curr
   if (state.kind === 'none') return null;
   const html = renderUnlimitedBannerHtml(state, features);
   // The end date is in the id, so a later period's notice shows again.
-  if (state.kind === 'renewal-off') return { id: `renewal-off:${state.endsIso}`, html };
+  if (state.kind === 'renewal-off') return { id: `renewal-off:${Date.parse(state.endsIso) || 'unknown'}`, html };
   return hasActiveWholesalePass(planData) ? null : { id: state.kind, html };
 }
 
@@ -104,12 +104,12 @@ export function renderUnlimitedBannerHtml({ kind, trialEnded = false, trialActiv
     cta = `Start $${trialUsd} trial`;
     href = UNLIMITED_BANNER_HREFS.trial;
   }
-  const payg = kind === 'renewal-off' ? '' : `
-    <a class="plans-banner-secondary" href="${PLANS_BANNER_PLANS_HREF}" data-plans-banner-plans>${UNLIMITED_BANNER_PAYG_LABEL}</a>`;
+  const payg = kind === 'renewal-off' ? ''
+    : ` <a class="plans-banner-secondary plans-banner-note" href="${PLANS_BANNER_PLANS_HREF}" data-plans-banner-plans>${UNLIMITED_BANNER_PAYG_LABEL}</a>`;
   return `<div class="plans-banner" data-plans-banner data-unlimited-banner="${kind}" role="region" aria-label="Unlimited Plan">
-  <span class="plans-banner-copy">${copy}</span>
+  <span class="plans-banner-copy">${copy}${payg}</span>
   <span class="plans-banner-actions">
-    <a class="plans-banner-cta-starter" href="${href}" data-unlimited-banner-cta>${cta}</a>${payg}
+    <a class="plans-banner-cta-starter" href="${href}" data-unlimited-banner-cta>${cta}</a>
     <button class="plans-banner-dismiss" type="button" data-plans-banner-dismiss aria-label="Dismiss Unlimited Plan banner" title="Dismiss">&times;</button>
   </span>
 </div>`;
@@ -140,15 +140,17 @@ export function renderPlansBannerHtml() {
 
 /**
  * Mounts the dismissible plan banner into slotEl. The offer depends on the
- * account, so a signed-in visitor sees nothing until getMyPlan() answers; if
- * it fails, the plain monthly offer shows. dispose.suppress() hides the banner
- * while the page shows its own prompt, until dispose.refresh().
+ * account, so a signed-in visitor sees nothing until getMyPlan() answers. If
+ * it fails, the last answer for the same key (getKey) stays; without one the
+ * plain monthly offer shows. dispose.suppress() hides the banner while the
+ * page shows its own prompt, until dispose.refresh().
  */
 export function mountPlansBanner(
   slotEl,
   {
     isSignedIn = () => false,
     fetchPlan = null,
+    getKey = () => '',
     storage = globalThis.localStorage,
     features = currentUnlimitedFeatures(),
   } = {},
@@ -163,6 +165,8 @@ export function mountPlansBanner(
   let disposed = false;
   let gen = 0;
   let shownId = null;
+  // The last plan answer and the key it belongs to.
+  let known = null;
 
   function paint(banner) {
     if (!banner || isPlansBannerDismissed(storage, banner.id)) {
@@ -189,17 +193,21 @@ export function mountPlansBanner(
     if (disposed) return;
     const myGen = ++gen;
     const signedIn = Boolean(isSignedIn?.());
+    const key = getKey();
+    if (known && known.key !== key) {
+      known = null;
+      paint(null);
+    }
     let planData = null;
     if (signedIn && typeof fetchPlan === 'function') {
-      let failed = false;
       try {
         planData = await fetchPlan();
+        if (planData && !planData.unavailable && key === getKey()) known = { key, planData };
       } catch {
-        failed = true;
+        planData = null;
       }
       if (disposed || myGen !== gen) return;
-      // A failed refresh keeps the banner that is already there.
-      if (failed && shownId !== null) return;
+      if (!planData || planData.unavailable) planData = known?.planData ?? planData;
     }
     paint(resolvePlansBanner(planData, { signedIn, features }));
   }

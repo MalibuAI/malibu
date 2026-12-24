@@ -57,6 +57,7 @@ export function createWorkspace({
   openAccount,
   openSignIn,
   onAuthChanged,
+  onPlanLoaded,
   onSelectModel,
 }) {
   let activeView = null;
@@ -164,6 +165,7 @@ export function createWorkspace({
       openAccount,
       openSignIn,
       onAuthChanged,
+      onPlanLoaded,
       selectModel: onSelectModel,
     });
   }

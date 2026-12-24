@@ -97,6 +97,7 @@ import {
   unlimitedSignedOutOptions,
   renderUnlimitedSubscriptionHtml,
   resolveUnlimitedCheckoutIntent,
+  unlimitedOfferPinned,
 } from './unlimited-subscription.mjs';
 import {
   BASE_CHAIN_HEX,
@@ -253,7 +254,7 @@ function detectInAppBrowser() {
   }
 }
 
-export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, navigate }) {
+export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoaded, toast, navigate }) {
   const signedIn = authMode() === 'key';
   const inAppBrowser = detectInAppBrowser();
   const urlPlanId = (() => {
@@ -992,6 +993,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     busy: false,
     highlightCancel: unlParams.action === 'cancel-unlimited',
     scrolled: false,
+    offerPinned: unlimitedOfferPinned(unlParams, unlFeatures),
     checkoutKey: '',
     seatsKey: '',
     // Set when the buyer picks pay-from-balance, so the pending-plan flow
@@ -1282,6 +1284,18 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
     }
   }
 
+  // Paying from the balance is confirmed in Pricing. A card at the top of the
+  // page would leave that step off screen, so bring the buyer to it.
+  function showUnlimitedConfirmBar() {
+    unlState.offerPinned = false;
+    placeUnlimitedCard(currentUnlimitedContext().pinTop);
+    const bar = el('pass-confirm');
+    if (!bar || bar.hidden) return;
+    bar.tabIndex = -1;
+    bar.focus?.({ preventScroll: true });
+    bar.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+  }
+
   function paintUsdcHint() {
     const hint = el('usdc-hint');
     if (!hint) return;
@@ -1303,14 +1317,12 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
       // like the plan is gone.
       return;
     }
+    // The sidebar names the plan or offers it, so it follows every new answer.
+    if (planData !== lastPlan) onPlanLoaded?.(planData);
     lastPlan = planData;
     panel.hidden = false;
     const unlContext = currentUnlimitedContext();
-    // Links that ask for Unlimited land on its offer. Paying from the balance
-    // continues in Pricing (confirm bar), so the card stays there.
-    const askedForOffer = unlFeatures.cardSubscriptionEnabled && unlParams.plan === 'unlimited'
-      && unlParams.payment !== 'crypto' && !unlState.balanceIntent;
-    placeUnlimitedCard(unlContext.pinTop || askedForOffer);
+    placeUnlimitedCard(unlContext.pinTop || unlState.offerPinned);
     paintUsdcHint();
 
     const planSummary = parsePlanSummary(planData);
@@ -2936,6 +2948,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, toast, nav
         sayPass('');
       }
       paintConfirmBar();
+      if (tierId === UNLIMITED_PLAN.id) showUnlimitedConfirmBar();
       return;
     }
     const confirmCancelBtn = e.target.closest('[data-pass-confirm-cancel]');
