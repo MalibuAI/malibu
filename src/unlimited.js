@@ -145,6 +145,13 @@ function initTimeline() {
 /** Copies getText() on click, or selects the text in `source` when the clipboard is blocked. */
 function bindCopyButton(btn, source, getText) {
   if (!btn || !source) return;
+  const label = btn.textContent;
+  const flash = (text) => {
+    btn.textContent = text;
+    setTimeout(() => {
+      btn.textContent = label;
+    }, 1600);
+  };
   const select = () => {
     const range = document.createRange();
     range.selectNodeContents(source);
@@ -153,19 +160,14 @@ function bindCopyButton(btn, source, getText) {
       sel.removeAllRanges();
       sel.addRange(range);
     }
-    btn.textContent = 'Selected';
+    flash('Selected');
   };
   btn.addEventListener('click', () => {
     if (typeof navigator.clipboard?.writeText !== 'function') {
       select();
       return;
     }
-    navigator.clipboard.writeText(getText()).then(() => {
-      btn.textContent = 'Copied';
-      setTimeout(() => {
-        btn.textContent = 'Copy prompt';
-      }, 1600);
-    }, select);
+    navigator.clipboard.writeText(getText()).then(() => flash('Copied'), select);
   });
 }
 
