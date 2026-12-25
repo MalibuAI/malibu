@@ -135,14 +135,16 @@ git branch -vv
 gh pr list --head "$(git branch --show-current)" --state all
 ```
 
-`main` is protected: every commit on `main` needs a `pr-reviewer` success for a
-pull request, so every change lands by PR, and the rule applies to admins too.
+`main` is protected: every commit on `main` needs a `pr-reviewer` success and a
+`test-and-build` success for a pull request, so every change lands by PR, and the
+rule applies to admins too.
 
 Auto-merge only when:
 
 - the required `pr-reviewer` commit status is `SUCCESS` (the status is the
   gate; the `reviewer: ready` label is informational), and
   `gh pr view <num> --comments` shows no unaddressed bot findings;
+- the required `test-and-build` check is `SUCCESS`;
 - the 4-lane audit (Code, Security, Architect, Adversarial) is 0 CRITICAL /
   HIGH / MEDIUM. Run all 4 lanes in Round 1; any lane reporting 0 CRITICAL /
   HIGH / MEDIUM is cleared and skipped in subsequent rounds, so follow-up
@@ -178,14 +180,14 @@ After merge, delete the remote branch and sync local `main`.
   - **Break-glass** (admin only; reviewer outage, diff too large or refused, unreviewable binary file,
     hidden-Unicode false alarm, or a false positive that survives a forced re-review): review the head commit by
     hand, disable auto-merge on every other open PR (`gh pr list --json number,autoMergeRequest`, then
-    `gh pr merge <n> --disable-auto`), remove the check, merge with
-    `gh pr merge <num> --squash --match-head-commit <reviewed sha>`, and restore the check immediately even if the
+    `gh pr merge <n> --disable-auto`), remove only the `pr-reviewer` check, merge with
+    `gh pr merge <num> --squash --match-head-commit <reviewed sha>`, and restore it immediately even if the
     merge fails; record the event privately. Fixes for live vulnerabilities also use this path rather than waiting
     for a public bot review.
-    `gh api -X PATCH repos/MalibuAI/malibu/branches/main/protection/required_status_checks --input - <<< '{"strict":false,"checks":[]}'`
+    `gh api -X PATCH repos/MalibuAI/malibu/branches/main/protection/required_status_checks --input - <<< '{"strict":false,"checks":[{"context":"test-and-build","app_id":15368}]}'`
     then after the merge
-    `gh api -X PATCH repos/MalibuAI/malibu/branches/main/protection/required_status_checks --input - <<< '{"strict":false,"checks":[{"context":"pr-reviewer","app_id":15368}]}'`
-    and confirm with `gh api repos/MalibuAI/malibu/branches/main/protection/required_status_checks`.
+    `gh api -X PATCH repos/MalibuAI/malibu/branches/main/protection/required_status_checks --input - <<< '{"strict":false,"checks":[{"context":"pr-reviewer","app_id":15368},{"context":"test-and-build","app_id":15368}]}'`
+    and confirm that `gh api repos/MalibuAI/malibu/branches/main/protection/required_status_checks` lists both checks.
   - Never cancel `PR Review Request` or `PR Reviewer` runs.
 
 ## Verification
