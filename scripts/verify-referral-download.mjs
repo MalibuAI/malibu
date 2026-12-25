@@ -1,319 +1,158 @@
 #!/usr/bin/env node
+// Production build gate for the Malibu.app download (runs as `prebuild`).
+//
+// 1. Verify the reviewed pin: the exact app release, commit and asset digests
+//    below, plus every check in verifyAppRelease (DMG bytes, .sha256, candidate
+//    manifest, Sparkle signature). Failure stops the build, as before.
+// 2. Follow (opt-in, MALIBU_APP_RELEASE_FOLLOW=on): look for a newer published
+//    app-v* release and run the same checks on it, minus the reviewed digests.
+//    If one passes, j/release-pin.mjs is rewritten to it for this build. If
+//    none passes, or GitHub is slow or down (FOLLOW_TIMEOUT_MS), the build keeps
+//    the reviewed pin and logs why: a bad app release never breaks a build.
+//    Off by default because an app release's signature does not bind its tag
+//    (see j/latest-release.mjs) and a followed build no longer matches its
+//    commit. Without it, moving the download is a reviewed bump of
+//    j/release-pin.mjs, ACCEPTED_* below and the host page's first paint.
 
-import { createHash } from 'node:crypto';
-import { pathToFileURL } from 'node:url';
+import { writeFile } from 'node:fs/promises';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
-  isKeepPinLatestError,
-  resolveLatestMalibuRelease,
+  appReleaseAssetNames,
+  appReleaseDownloadBase,
+  errorMessage,
+  fetchAppRelease,
+  resolveNewestAppRelease,
+  verifyAppRelease,
 } from '../j/latest-release.mjs';
 import {
+  isAcceptedMalibuDownload,
   isTagAtLeast,
   MALIBU_DMG_SHA256,
-  MALIBU_DOWNLOAD_URL,
+  MALIBU_RELEASE_COMMIT,
   MALIBU_RELEASE_TAG,
 } from '../j/release.mjs';
-import {
-  signedDmgSha256,
-  verifyReleaseChecksumsSignature,
-} from '../j/release-signature.mjs';
 
-const TAG = MALIBU_RELEASE_TAG;
-const VERSION = TAG.replace(/^v/, '');
-const DMG_ASSET = `Malibu-v${VERSION}.dmg`;
-const CHECKSUM_ASSET = 'checksums.txt';
-// The runtime latest path (j/latest-release.mjs) now requires the signed
-// checksum list, so the pinned release must ship it too — otherwise a release
-// could pass this build gate while /api/malibu-release rejects it.
-const CHECKSUM_SIG_ASSET = 'checksums.txt.sig';
-const PROVENANCE_ASSET = 'release-provenance.json';
-const ALLOWED_PROVENANCE_REPOS = new Set([
-  'Augustas11/macprovider',
-  'MalibuAI/malibu-apple',
-]);
-const RELEASE_API_URL =
-  `https://api.github.com/repos/MalibuAI/malibu-apple/releases/tags/${TAG}`;
-const GITHUB_DOWNLOAD_BASE =
-  `https://github.com/MalibuAI/malibu-apple/releases/download/${TAG}/`;
-const REQUIRED_ASSETS = [DMG_ASSET, CHECKSUM_ASSET, CHECKSUM_SIG_ASSET, PROVENANCE_ASSET];
-const ACCEPTED_SOURCE_COMMIT = '2815e2ec4ba8b99f283d95eeb16fbe77d98d1cfd';
-const ACCEPTED_ASSET_SHA256 = Object.freeze({
-  [DMG_ASSET]: 'e2fe10c1f3ba4548b07e63497a4ee2d6afb9bb9ed880cc4c5661bb34e228b147',
-  [CHECKSUM_ASSET]: '9739195dfaeb5e64ae3380daa7fa97146db03516d78f9daeff70e76fe9b08a1f',
-  [CHECKSUM_SIG_ASSET]: 'c7b49e6d4e49d5574972679127b1330b2529d87e64c0fcd217e8939fd3fd1619',
-  [PROVENANCE_ASSET]: '8643dc7b9146e9046aca6a43d86b4f1d46e7dc8a6294cd869b349be87db893c2',
+// The reviewed pin. Bump together with j/release-pin.mjs.
+export const ACCEPTED_TAG = 'app-v1.9.2';
+export const ACCEPTED_SOURCE_COMMIT = '9e675ffef500bc7464366fecf553b579a6baac15';
+const NAMES = appReleaseAssetNames(ACCEPTED_TAG);
+export const ACCEPTED_ASSET_SHA256 = Object.freeze({
+  [NAMES.dmg]: 'e638bcdf8404087be2975a3baddceffa9f2f8b1982c119044f71c37508a69b24',
+  [NAMES.sha256]: '0b955340bcab5b0466e5eba82f1aeee00696a25184004a4d6559db6bfe8b1111',
+  [NAMES.manifest]: 'c32b386aea0215d5cb04d5098d002264ece676224983d17816fe8b4dd78639c4',
+  [NAMES.appcast]: '66e5268bfa28e349f98aa3d43bbc75bc9cf180554ef5cc0a8a3c634a02a35c5e',
 });
-const ACCEPTED_DOWNLOAD_URL = GITHUB_DOWNLOAD_BASE + DMG_ASSET;
-const TRUSTED_API_HOSTS = new Set(['api.github.com']);
-const TRUSTED_DOWNLOAD_HOSTS = new Set([
-  'github.com',
-  'release-assets.githubusercontent.com',
-]);
 
-function sha256Hex(bytes) {
-  return createHash('sha256').update(bytes).digest('hex');
-}
+export const FOLLOW_TIMEOUT_MS = 120_000;
+export const PIN_TIMEOUT_MS = 300_000;
 
-async function fetchBounded(fetchImpl, url, allowedHosts, maxBytes, accept) {
-  const response = await fetchImpl(url, {
-    method: 'GET',
-    redirect: 'follow',
-    cache: 'no-store',
-    credentials: 'omit',
-    referrerPolicy: 'no-referrer',
-    headers: {
-      Accept: accept,
-      'User-Agent': 'malibu-vercel-release-gate',
-    },
-  });
-  const finalURL = new URL(response.url || url);
-  const declaredLength = response.headers.get('content-length');
-  if (
-    !response.ok
-    || finalURL.protocol !== 'https:'
-    || !allowedHosts.has(finalURL.hostname)
-    || (declaredLength !== null
-      && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > maxBytes))
-  ) {
-    throw new Error(`release gate request failed for ${url}: HTTP ${response.status}`);
-  }
+export const RELEASE_PIN_PATH = fileURLToPath(new URL('../j/release-pin.mjs', import.meta.url));
 
-  const reader = response.body?.getReader?.();
-  if (!reader) throw new Error(`release gate response has no body for ${url}`);
-  const chunks = [];
-  let total = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (!(value instanceof Uint8Array) || total + value.byteLength > maxBytes) {
-      await reader.cancel();
-      throw new Error(`release gate response exceeded ${maxBytes} bytes for ${url}`);
-    }
-    total += value.byteLength;
-    chunks.push(value);
-  }
-  if (total === 0) throw new Error(`release gate response is empty for ${url}`);
-
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return bytes;
-}
-
-function decodeJSON(bytes, label) {
-  try {
-    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
-  } catch {
-    throw new Error(`release gate received invalid ${label} JSON`);
-  }
-}
-
-function isUnresolvedLatestError(error) {
-  // An immutable CLI-only Latest (no .dmg asset at all, the normal shape since
-  // v1.8.329) or a non-vX.Y.Z Latest is "no newer verified DMG": keep the pin
-  // and run the full pin gate below.
-  if (isKeepPinLatestError(error)) return true;
-  const message = error instanceof Error ? error.message : String(error);
-  return (
-    message.startsWith('latest-release request failed')
-    || message.startsWith('latest-release response ')
-    || message === 'latest-release received invalid release JSON'
-    || message === 'latest-release tag is not a Malibu version'
-    || !(error instanceof Error)
-    || !message.startsWith('latest-release ')
-  );
-}
-
-// MALIBU_RELEASE_TAG is the minimum trusted fallback floor for no-JS first
-// paint and outages. /host and /j upgrade at runtime via /api/malibu-release,
-// which enforces isTagAtLeast + ECDSA signature verification on checksums.txt.
-//
-// - Older tag (< floor): fail closed (anti-downgrade).
-// - Exact match (=== floor): pass and continue to full pin verification.
-// - Newer tag (> floor): cryptographically verify checksums.txt +
-//   checksums.txt.sig against the committed release public key and confirm the
-//   signed checksum list binds the DMG digest. Pass if valid; fail closed
-//   otherwise.
-export async function verifyResolvedLatest(
-  latest,
-  {
-    floorTag = MALIBU_RELEASE_TAG,
-    verifySignature = verifyReleaseChecksumsSignature,
-  } = {},
-) {
-  const resolvedTag = latest?.tag;
-  if (typeof resolvedTag !== 'string' || !isTagAtLeast(resolvedTag, floorTag)) {
-    throw new Error(
-      `resolved GitHub Latest ${resolvedTag} is older than fallback pin ${floorTag}; refusing downgrade`,
-    );
-  }
-
-  if (resolvedTag === floorTag) {
-    return { status: 'matched', tag: resolvedTag };
-  }
-
-  if (
-    typeof latest.checksums !== 'string'
-    || typeof latest.checksumsSig !== 'string'
-    || typeof latest.sha256 !== 'string'
-  ) {
-    throw new Error(
-      `newer GitHub Latest ${resolvedTag} is missing signed checksum data`,
-    );
-  }
-
-  const signatureValid = await verifySignature(latest.checksums, latest.checksumsSig);
-  if (!signatureValid) {
-    throw new Error(
-      `newer GitHub Latest ${resolvedTag} failed checksum signature verification`,
-    );
-  }
-
-  const signedSha = signedDmgSha256(latest.checksums, resolvedTag);
-  if (!signedSha || signedSha !== latest.sha256) {
-    throw new Error(
-      `newer GitHub Latest ${resolvedTag} signed checksums do not bind DMG digest`,
-    );
-  }
-
-  console.log(
-    `GitHub Latest ${resolvedTag} is newer than fallback pin ${floorTag} and passed cryptographic signature verification; continuing with fallback pin gate.`,
-  );
-  return { status: 'newer-signed', tag: resolvedTag, sha256: signedSha };
+// True when j/release-pin.mjs (as loaded) is the reviewed pin. Tests hold the
+// committed file to this; the build may have rewritten it to a newer release.
+export function releasePinMatchesReviewedPin() {
+  return MALIBU_RELEASE_TAG === ACCEPTED_TAG
+    && MALIBU_RELEASE_COMMIT === ACCEPTED_SOURCE_COMMIT
+    && MALIBU_DMG_SHA256 === ACCEPTED_ASSET_SHA256[NAMES.dmg];
 }
 
 export function validateReferralRelease(release) {
   if (
-    MALIBU_DOWNLOAD_URL !== ACCEPTED_DOWNLOAD_URL
-    || MALIBU_RELEASE_TAG !== TAG
-    || MALIBU_DMG_SHA256 !== ACCEPTED_ASSET_SHA256[DMG_ASSET]
-  ) {
-    throw new Error('Malibu landing download URL drifted from the release gate');
-  }
-  if (
-    release?.tag_name !== TAG
-    || release?.draft !== false
-    || release?.prerelease !== false
-    || release?.immutable !== true
+    release?.tag_name !== ACCEPTED_TAG
     || release?.target_commitish !== ACCEPTED_SOURCE_COMMIT
     || !Array.isArray(release?.assets)
   ) {
     throw new Error('Malibu release does not match the accepted immutable source');
   }
-
-  const assets = new Map(release.assets.map((asset) => [asset?.name, asset]));
-  if (
-    assets.size !== release.assets.length
-    || REQUIRED_ASSETS.some((name) => !assets.has(name))
-  ) {
-    throw new Error('Malibu immutable release assets are missing or ambiguous');
-  }
-  for (const name of REQUIRED_ASSETS) {
-    const asset = assets.get(name);
+  const base = appReleaseDownloadBase(ACCEPTED_TAG);
+  for (const [name, digest] of Object.entries(ACCEPTED_ASSET_SHA256)) {
+    const matches = release.assets.filter((asset) => asset?.name === name);
     if (
-      asset.browser_download_url !== GITHUB_DOWNLOAD_BASE + name
-      || asset.digest !== `sha256:${ACCEPTED_ASSET_SHA256[name]}`
+      matches.length !== 1
+      || matches[0].browser_download_url !== base + name
+      || matches[0].digest !== `sha256:${digest}`
     ) {
       throw new Error(`Malibu immutable release digest is not accepted for ${name}`);
     }
   }
-  return assets;
 }
 
-function verifyAssetDigest(name, bytes, assets) {
-  const actual = sha256Hex(bytes);
-  const expected = assets.get(name).digest.slice('sha256:'.length);
-  if (actual !== expected) {
-    throw new Error(`Malibu immutable release digest mismatch for ${name}`);
+export async function verifyPinnedRelease(fetchImpl = fetch, options = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.pinTimeoutMs ?? PIN_TIMEOUT_MS);
+  let verified;
+  try {
+    const release = await fetchAppRelease(ACCEPTED_TAG, fetchImpl, controller.signal);
+    validateReferralRelease(release);
+    verified = await verifyAppRelease(release, fetchImpl, {
+      ...options,
+      expectedTag: ACCEPTED_TAG,
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timer);
   }
-  return actual;
+  if (verified.sha256 !== ACCEPTED_ASSET_SHA256[NAMES.dmg]) {
+    throw new Error('Malibu pinned release does not match the reviewed DMG');
+  }
+  return verified;
+}
+
+// The newest verified app release above the reviewed pin, or null. Never
+// throws: any failure is logged and the reviewed pin stays.
+export async function followNewestAppRelease(fetchImpl = fetch, options = {}) {
+  const log = options.log ?? console.warn;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? FOLLOW_TIMEOUT_MS);
+  try {
+    const newer = await resolveNewestAppRelease(ACCEPTED_TAG, fetchImpl, {
+      ...options,
+      log,
+      signal: controller.signal,
+    });
+    if (newer === null) return null;
+    if (
+      !isAcceptedMalibuDownload(newer)
+      || !isTagAtLeast(newer.tag, ACCEPTED_TAG)
+      || newer.tag === ACCEPTED_TAG
+      || !/^[0-9a-f]{40}$/.test(newer.commit)
+    ) {
+      throw new Error(`app-release ${newer.tag} failed public download checks`);
+    }
+    return newer;
+  } catch (error) {
+    try {
+      log(`Newer Malibu app release not used; keeping ${ACCEPTED_TAG}: ${errorMessage(error)}`);
+    } catch {
+      // Logging must not break the build either.
+    }
+    return null;
+  } finally {
+    clearTimeout(timer);
+    controller.abort();
+  }
+}
+
+export function renderReleasePin(release) {
+  if (!isAcceptedMalibuDownload(release) || !/^[0-9a-f]{40}$/.test(release.commit)) {
+    throw new Error('refusing to write an unverified release pin');
+  }
+  return `// Written by scripts/verify-referral-download.mjs for this production build
+// after the release passed every check in verifyAppRelease. The committed copy
+// of this file is the reviewed pin.
+export const MALIBU_RELEASE_TAG = '${release.tag}';
+export const MALIBU_DMG_SHA256 =
+  '${release.sha256}';
+export const MALIBU_RELEASE_COMMIT = '${release.commit}';
+`;
 }
 
 export async function verifyReferralDownload(fetchImpl = fetch, options = {}) {
-  let latest = null;
-  try {
-    latest = await resolveLatestMalibuRelease(fetchImpl);
-  } catch (error) {
-    // Pin remains the deploy authority when Latest cannot be resolved (GitHub
-    // outage, non-Malibu latest pointer, CLI-only Latest without a DMG). Fail closed when Latest resolves to a
-    // Malibu release tag that is missing assets, not immutable, or fails
-    // digest/provenance validation. Log the message only — never headers or
-    // tokens.
-    if (!isUnresolvedLatestError(error)) {
-      throw error;
-    }
-    const message = error instanceof Error ? error.message : String(error);
-    console.warn(`GitHub Latest unresolved; keeping pin: ${message}`);
-  }
-  if (latest !== null) {
-    await verifyResolvedLatest(latest, options);
-  }
-
-  const releaseBytes = await fetchBounded(
-    fetchImpl,
-    RELEASE_API_URL,
-    TRUSTED_API_HOSTS,
-    128 * 1024,
-    'application/vnd.github+json',
-  );
-  const release = decodeJSON(releaseBytes, 'release');
-  const assets = validateReferralRelease(release);
-
-  const [dmgBytes, checksumBytes, checksumSigBytes, provenanceBytes] = await Promise.all([
-    fetchBounded(
-      fetchImpl,
-      MALIBU_DOWNLOAD_URL,
-      TRUSTED_DOWNLOAD_HOSTS,
-      256 * 1024 * 1024,
-      'application/octet-stream',
-    ),
-    fetchBounded(
-      fetchImpl,
-      GITHUB_DOWNLOAD_BASE + CHECKSUM_ASSET,
-      TRUSTED_DOWNLOAD_HOSTS,
-      128 * 1024,
-      'text/plain',
-    ),
-    fetchBounded(
-      fetchImpl,
-      GITHUB_DOWNLOAD_BASE + CHECKSUM_SIG_ASSET,
-      TRUSTED_DOWNLOAD_HOSTS,
-      8 * 1024,
-      'application/octet-stream',
-    ),
-    fetchBounded(
-      fetchImpl,
-      GITHUB_DOWNLOAD_BASE + PROVENANCE_ASSET,
-      TRUSTED_DOWNLOAD_HOSTS,
-      128 * 1024,
-      'application/json',
-    ),
-  ]);
-
-  const dmgSHA = verifyAssetDigest(DMG_ASSET, dmgBytes, assets);
-  verifyAssetDigest(CHECKSUM_ASSET, checksumBytes, assets);
-  verifyAssetDigest(CHECKSUM_SIG_ASSET, checksumSigBytes, assets);
-  verifyAssetDigest(PROVENANCE_ASSET, provenanceBytes, assets);
-
-  const checksum = new TextDecoder('utf-8', { fatal: true }).decode(checksumBytes);
-  if (!checksum.trimEnd().split('\n').includes(`${dmgSHA}  ${DMG_ASSET}`)) {
-    throw new Error('Malibu checksum list does not bind the public DMG');
-  }
-
-  const provenance = decodeJSON(provenanceBytes, 'release provenance');
-  if (
-    provenance.schema_version !== 1
-    || !ALLOWED_PROVENANCE_REPOS.has(provenance.repository)
-    || provenance.commit !== release.target_commitish
-    || provenance.tag !== TAG
-    || provenance.prerelease !== false
-    || provenance.assets?.[DMG_ASSET] !== dmgSHA
-  ) {
-    throw new Error('Malibu release provenance does not bind the expected release');
-  }
+  const pinned = await verifyPinnedRelease(fetchImpl, options);
+  if (options.follow !== true) return { served: pinned, followed: false };
+  const newer = await followNewestAppRelease(fetchImpl, options);
+  return newer ? { served: newer, followed: true } : { served: pinned, followed: false };
 }
 
 async function main() {
@@ -321,8 +160,14 @@ async function main() {
     console.log('Skipping public referral-download gate outside Vercel production.');
     return;
   }
-  await verifyReferralDownload();
-  console.log('Verified immutable signed Malibu release before production build.');
+  const follow = process.env.MALIBU_APP_RELEASE_FOLLOW === 'on';
+  const { served, followed } = await verifyReferralDownload(fetch, { follow });
+  if (followed) {
+    await writeFile(RELEASE_PIN_PATH, renderReleasePin(served));
+    console.log(`Verified newer Malibu app release ${served.tag}; serving it for this build.`);
+  } else {
+    console.log(`Verified Malibu app release ${served.tag}; serving the reviewed pin.`);
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

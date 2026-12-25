@@ -1,110 +1,111 @@
-// Resolve the current GitHub Latest Malibu DMG at request time. The bytes
-// always come from an immutable per-tag GitHub asset, never a mutable
-// latest.dmg blob. Checksums + provenance bind the digest the page advertises
-// to that same tag. The fallback pin in release.mjs is only used when this
-// resolution fails (no-JS first paint, GitHub down, or a release that is not
-// yet immutable). Node-only — do not import this module from the landing pages.
+// Find and verify Malibu.app releases (app-vX.Y.Z in MalibuAI/malibu-apple).
+// Node-only: the production build gate uses it. Do not import it from pages.
 //
-// CLI-only Latest: since v1.8.329 the CLI releases (vX.Y.Z) no longer carry a
-// Malibu-vX.Y.Z.dmg; Malibu.app ships separately as app-vX.Y.Z releases. A
-// Latest with no DMG asset at all is therefore "no newer verified DMG", not a
-// broken release: once the release itself is an immutable published vX.Y.Z
-// tag, resolveLatestMalibuRelease throws an error carrying
-// LATEST_RELEASE_NO_DMG (a non-vX.Y.Z Latest, e.g. app-v*, carries
-// LATEST_RELEASE_NOT_MALIBU_TAG), the prebuild keeps the pin, and
-// resolvePublicMalibuRelease serves the pinned release after running the same
-// immutable/digest/checksum/provenance binding on it (plus an exact match on the
-// committed pin tag, URL and DMG digest). A Latest that carries some DMG but
-// not the expected one still fails closed.
+// An app release ships Malibu-app-vX.Y.Z.dmg, Malibu-app-vX.Y.Z.dmg.sha256,
+// candidate-manifest.json and appcast.xml. verifyAppRelease accepts one only
+// when all of these hold:
+// - the GitHub release is published, not a prerelease, immutable, and built
+//   from a full commit SHA;
+// - each asset has the expected download URL and a GitHub sha256 digest, and
+//   the bytes downloaded match that digest (the DMG included);
+// - the .dmg.sha256 file and the candidate manifest name the same DMG digest,
+//   tag, version and commit, with notarization accepted and stapling validated;
+// - the appcast's Sparkle EdDSA signature verifies over the DMG bytes against
+//   the Sparkle public key Malibu.app ships (SPARKLE_PUBLIC_KEYS_BASE64).
+// The last check is the release-side signature. The private key is a secret of
+// malibu-apple's protected production-release environment, so release-write
+// access alone cannot sign a new DMG.
 //
-// app-vX.Y.Z releases are deliberately NOT resolved here. They ship
-// Malibu-app-vX.Y.Z.dmg with a plain .dmg.sha256, candidate-manifest.json and
-// appcast.xml, but no checksums.txt.sig signed by the release key committed in
-// release-signature.mjs and no release-provenance.json, so neither this module
-// nor the browser re-check in release.mjs could verify them. Serving them needs
-// a release-side signed checksum list + provenance (or an equivalent signature
-// the site can pin) first; until then the v1.8.328 pin stays the download.
+// Known gap: that signature covers only the DMG bytes, not the tag or version.
+// Someone who can create releases could republish an older signed DMG under a
+// higher tag and it would pass. This is why following newer releases is opt-in
+// (scripts/verify-referral-download.mjs); the reviewed pin is checked against
+// exact digests and has no such gap.
 
-import { createHash } from 'node:crypto';
-
-import {
-  MALIBU_DMG_SHA256,
-  MALIBU_DOWNLOAD_URL,
-  MALIBU_RELEASE_TAG,
-} from './release.mjs';
+import { createHash, createPublicKey, verify as verifySignature } from 'node:crypto';
 
 const REPO = 'MalibuAI/malibu-apple';
-const ALLOWED_REPOS = new Set(['Augustas11/macprovider', 'MalibuAI/malibu-apple']);
-export const LATEST_RELEASE_API_URL =
-  `https://api.github.com/repos/${REPO}/releases/latest`;
-export const PINNED_RELEASE_API_URL =
-  `https://api.github.com/repos/${REPO}/releases/tags/${MALIBU_RELEASE_TAG}`;
-// Error code for a Latest release that carries no .dmg asset at all (CLI-only).
-export const LATEST_RELEASE_NO_DMG = 'LATEST_RELEASE_NO_DMG';
-// Error code for a Latest whose tag is not a CLI vX.Y.Z tag (e.g. app-vX.Y.Z).
-export const LATEST_RELEASE_NOT_MALIBU_TAG = 'LATEST_RELEASE_NOT_MALIBU_TAG';
-const KEEP_PIN_CODES = new Set([LATEST_RELEASE_NO_DMG, LATEST_RELEASE_NOT_MALIBU_TAG]);
-
-// True for a Latest that is not broken but simply offers no DMG the site can
-// verify; callers keep the verified pin for these and fail closed otherwise.
-export function isKeepPinLatestError(error) {
-  return KEEP_PIN_CODES.has(error?.code);
+export const APP_TAG_REFS_API_URL =
+  `https://api.github.com/repos/${REPO}/git/matching-refs/tags/app-v`;
+export function appReleaseApiUrl(tag) {
+  return `https://api.github.com/repos/${REPO}/releases/tags/${tag}`;
 }
 
-const CHECKSUM_ASSET = 'checksums.txt';
-const CHECKSUM_SIG_ASSET = 'checksums.txt.sig';
-const PROVENANCE_ASSET = 'release-provenance.json';
-const TAG_RE = /^v\d+\.\d+\.\d+$/;
+// SUPublicEDKey from Malibu.app's Info.plist (MalibuAI/malibu-apple,
+// phase3-binary/app/project.yml). A list so a Sparkle key rotation can overlap.
+export const SPARKLE_PUBLIC_KEYS_BASE64 = Object.freeze([
+  'JkTDWnRJfOI3YIlpfJKvasWkxb0O1j/7ObGYiIA7big=',
+]);
+
+const TAG_RE = /^app-v(\d+)\.(\d+)\.(\d+)$/;
 const SHA256_RE = /^[0-9a-f]{64}$/;
+const COMMIT_RE = /^[0-9a-f]{40}$/;
+const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
+const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
+const MAX_DMG_BYTES = 256 * 1024 * 1024;
+// How many newer published releases to verify before keeping the pin.
+const MAX_CANDIDATES = 5;
+// How many newer tags to look at in all, published or not.
+const MAX_TAGS = 50;
 const TRUSTED_API_HOSTS = new Set(['api.github.com']);
 const TRUSTED_DOWNLOAD_HOSTS = new Set([
   'github.com',
   'release-assets.githubusercontent.com',
 ]);
 
-function githubDownloadBase(tag, repo = REPO) {
-  return `https://github.com/${repo}/releases/download/${tag}/`;
+export function appReleaseAssetNames(tag) {
+  const dmg = `Malibu-${tag}.dmg`;
+  return {
+    dmg,
+    sha256: `${dmg}.sha256`,
+    manifest: 'candidate-manifest.json',
+    appcast: 'appcast.xml',
+  };
 }
 
-function resolveReleaseBase(tag, assets) {
-  for (const candidateRepo of ALLOWED_REPOS) {
-    const candidateBase = githubDownloadBase(tag, candidateRepo);
-    const dmgAsset = dmgNameForTag(tag);
-    if (assets.get(dmgAsset)?.browser_download_url === candidateBase + dmgAsset) {
-      return candidateBase;
-    }
+export function appReleaseDownloadBase(tag) {
+  return `https://github.com/${REPO}/releases/download/${tag}/`;
+}
+
+function parseTag(tag) {
+  const match = typeof tag === 'string' ? TAG_RE.exec(tag) : null;
+  return match ? match.slice(1).map((part) => BigInt(part)) : null;
+}
+
+export function compareAppTags(a, b) {
+  const x = parseTag(a);
+  const y = parseTag(b);
+  if (!x || !y) throw new Error('not an app release tag');
+  for (let i = 0; i < 3; i += 1) {
+    if (x[i] !== y[i]) return x[i] > y[i] ? 1 : -1;
   }
-  return githubDownloadBase(tag);
-}
-
-function dmgNameForTag(tag) {
-  return `Malibu-${tag}.dmg`;
+  return 0;
 }
 
 function sha256Hex(bytes) {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
-function decodeJSON(bytes, label) {
-  try {
-    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
-  } catch {
-    throw new Error(`latest-release received invalid ${label} JSON`);
-  }
-}
-
 function decodeUTF8(bytes, label) {
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   } catch {
-    throw new Error(`latest-release received invalid ${label} text`);
+    throw new Error(`app-release received invalid ${label} text`);
+  }
+}
+
+function decodeJSON(bytes, label) {
+  try {
+    return JSON.parse(decodeUTF8(bytes, label));
+  } catch {
+    throw new Error(`app-release received invalid ${label} JSON`);
   }
 }
 
 function githubHeaders(accept) {
   const headers = {
     Accept: accept,
-    'User-Agent': 'malibu-tech-latest-release',
+    'User-Agent': 'malibu-tech-app-release',
   };
   const token = process.env.MALIBU_GITHUB_TOKEN
     || process.env.GITHUB_TOKEN
@@ -113,15 +114,30 @@ function githubHeaders(accept) {
   return headers;
 }
 
-async function fetchBounded(fetchImpl, url, allowedHosts, maxBytes, accept) {
-  const response = await fetchImpl(url, {
+// Reject as soon as `signal` aborts, even if `promise` never settles.
+function untilAborted(promise, signal) {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.reject(new Error('app-release request aborted'));
+  return new Promise((resolve, reject) => {
+    const onAbort = () => reject(new Error('app-release request aborted'));
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (value) => { signal.removeEventListener('abort', onAbort); resolve(value); },
+      (error) => { signal.removeEventListener('abort', onAbort); reject(error); },
+    );
+  });
+}
+
+export async function fetchBounded(fetchImpl, url, allowedHosts, maxBytes, accept, signal) {
+  const response = await untilAborted(Promise.resolve().then(() => fetchImpl(url, {
     method: 'GET',
     redirect: 'follow',
     cache: 'no-store',
     credentials: 'omit',
     referrerPolicy: 'no-referrer',
     headers: githubHeaders(accept),
-  });
+    signal,
+  })), signal);
   const finalURL = new URL(response.url || url);
   const declaredLength = response.headers.get('content-length');
   if (
@@ -131,24 +147,33 @@ async function fetchBounded(fetchImpl, url, allowedHosts, maxBytes, accept) {
     || (declaredLength !== null
       && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > maxBytes))
   ) {
-    throw new Error(`latest-release request failed for ${url}: HTTP ${response.status}`);
+    const error = new Error(`app-release request failed for ${url}: HTTP ${response.status}`);
+    error.status = response.status;
+    throw error;
   }
 
   const reader = response.body?.getReader?.();
-  if (!reader) throw new Error(`latest-release response has no body for ${url}`);
+  if (!reader) throw new Error(`app-release response has no body for ${url}`);
   const chunks = [];
   let total = 0;
   while (true) {
-    const { done, value } = await reader.read();
+    let chunk;
+    try {
+      chunk = await untilAborted(reader.read(), signal);
+    } catch (error) {
+      reader.cancel().catch(() => {});
+      throw error;
+    }
+    const { done, value } = chunk;
     if (done) break;
     if (!(value instanceof Uint8Array) || total + value.byteLength > maxBytes) {
-      await reader.cancel();
-      throw new Error(`latest-release response exceeded ${maxBytes} bytes for ${url}`);
+      reader.cancel().catch(() => {});
+      throw new Error(`app-release response exceeded ${maxBytes} bytes for ${url}`);
     }
     total += value.byteLength;
     chunks.push(value);
   }
-  if (total === 0) throw new Error(`latest-release response is empty for ${url}`);
+  if (total === 0) throw new Error(`app-release response is empty for ${url}`);
 
   const bytes = new Uint8Array(total);
   let offset = 0;
@@ -159,205 +184,246 @@ async function fetchBounded(fetchImpl, url, allowedHosts, maxBytes, accept) {
   return bytes;
 }
 
-function assetMap(release) {
-  if (!Array.isArray(release?.assets)) {
-    throw new Error('latest-release assets are missing');
-  }
-  const assets = new Map(release.assets.map((asset) => [asset?.name, asset]));
-  if (assets.size !== release.assets.length) {
-    throw new Error('latest-release assets are ambiguous');
-  }
-  return assets;
-}
-
-function assertImmutablePublishedTag(release) {
+// Release-level checks that need no downloads. Returns the parsed facts the
+// byte checks bind against.
+export function bindAppRelease(release, expectedTag = release?.tag_name) {
   const tag = release?.tag_name;
   if (
     typeof tag !== 'string'
-    || !TAG_RE.test(tag)
+    || tag !== expectedTag
+    || !parseTag(tag)
     || release.draft !== false
     || release.prerelease !== false
     || release.immutable !== true
     || typeof release.target_commitish !== 'string'
-    || !/^[0-9a-f]{40}$/.test(release.target_commitish)
+    || !COMMIT_RE.test(release.target_commitish)
+    || !Array.isArray(release.assets)
   ) {
-    throw new Error('latest-release is not an immutable published Malibu tag');
+    throw new Error(`app-release ${tag} is not an immutable published app release`);
   }
-  return tag;
-}
-
-export function bindLatestMalibuRelease(release, checksumText, provenance) {
-  const tag = assertImmutablePublishedTag(release);
-
-  const dmgAsset = dmgNameForTag(tag);
-  const assets = assetMap(release);
-  const base = resolveReleaseBase(tag, assets);
-  for (const name of [dmgAsset, CHECKSUM_ASSET, PROVENANCE_ASSET]) {
-    if (!assets.has(name)) {
-      throw new Error(`latest-release is missing ${name}`);
-    }
+  const assets = new Map(release.assets.map((asset) => [asset?.name, asset]));
+  if (assets.size !== release.assets.length) {
+    throw new Error(`app-release ${tag} assets are ambiguous`);
+  }
+  const names = appReleaseAssetNames(tag);
+  const base = appReleaseDownloadBase(tag);
+  const digests = {};
+  for (const name of Object.values(names)) {
     const asset = assets.get(name);
-    const digest = typeof asset.digest === 'string' && asset.digest.startsWith('sha256:')
+    const digest = typeof asset?.digest === 'string' && asset.digest.startsWith('sha256:')
       ? asset.digest.slice('sha256:'.length)
       : '';
-    if (
-      asset.browser_download_url !== base + name
-      || !SHA256_RE.test(digest)
-    ) {
-      throw new Error(`latest-release digest is not accepted for ${name}`);
+    if (!asset || asset.browser_download_url !== base + name || !SHA256_RE.test(digest)) {
+      throw new Error(`app-release ${tag} is missing a digest-bound ${name}`);
     }
+    digests[name] = digest;
   }
-
-  const dmgSHA = assets.get(dmgAsset).digest.slice('sha256:'.length);
-  if (
-    typeof checksumText !== 'string'
-    || !checksumText.trimEnd().split('\n').includes(`${dmgSHA}  ${dmgAsset}`)
-  ) {
-    throw new Error('latest-release checksum list does not bind the public DMG');
+  const dmgSize = assets.get(names.dmg).size;
+  if (!Number.isSafeInteger(dmgSize) || dmgSize <= 0 || dmgSize > MAX_DMG_BYTES) {
+    throw new Error(`app-release ${tag} DMG size is not accepted`);
   }
-  if (
-    provenance?.schema_version !== 1
-    || !ALLOWED_REPOS.has(provenance.repository)
-    || provenance.commit !== release.target_commitish
-    || provenance.tag !== tag
-    || provenance.prerelease !== false
-    || provenance.assets?.[dmgAsset] !== dmgSHA
-  ) {
-    throw new Error('latest-release provenance does not bind the expected release');
-  }
-
   return {
     tag,
-    sha256: dmgSHA,
-    url: base + dmgAsset,
+    version: tag.slice('app-v'.length),
     commit: release.target_commitish,
+    base,
+    names,
+    digests,
+    dmgSize,
   };
 }
 
-function hasAnyDmgAsset(assets) {
-  for (const name of assets.keys()) {
-    if (typeof name === 'string' && name.toLowerCase().endsWith('.dmg')) return true;
+// Pull the single enclosure out of a one-item Sparkle appcast.
+export function parseAppcast(text) {
+  const items = text.match(/<item>/g) || [];
+  const enclosures = text.match(/<enclosure\s[^>]*>/g) || [];
+  if (items.length !== 1 || enclosures.length !== 1) {
+    throw new Error('app-release appcast must carry exactly one item');
+  }
+  const enclosure = enclosures[0];
+  const attr = (name) => {
+    const found = enclosure.match(new RegExp(`\\s${name}="([^"]*)"`, 'g')) || [];
+    if (found.length !== 1) return null;
+    return /="([^"]*)"$/.exec(found[0])[1];
+  };
+  const versions = text.match(/<sparkle:shortVersionString>([^<]*)<\/sparkle:shortVersionString>/g) || [];
+  return {
+    shortVersion: versions.length === 1
+      ? /<sparkle:shortVersionString>([^<]*)</.exec(versions[0])[1]
+      : null,
+    length: attr('length'),
+    edSignature: attr('sparkle:edSignature'),
+  };
+}
+
+export function verifySparkleSignature(dmgBytes, signatureBase64, keys = SPARKLE_PUBLIC_KEYS_BASE64) {
+  if (typeof signatureBase64 !== 'string' || !BASE64_RE.test(signatureBase64)) return false;
+  const signature = Buffer.from(signatureBase64, 'base64');
+  if (signature.length !== 64) return false;
+  for (const keyBase64 of keys) {
+    const raw = Buffer.from(keyBase64, 'base64');
+    if (raw.length !== 32) continue;
+    const key = createPublicKey({
+      key: Buffer.concat([ED25519_SPKI_PREFIX, raw]),
+      format: 'der',
+      type: 'spki',
+    });
+    try {
+      if (verifySignature(null, dmgBytes, key, signature)) return true;
+    } catch {
+      // A malformed signature never verifies.
+    }
   }
   return false;
 }
 
-async function resolveMalibuReleaseFrom(apiURL, fetchImpl) {
-  const releaseBytes = await fetchBounded(
-    fetchImpl,
-    apiURL,
-    TRUSTED_API_HOSTS,
-    256 * 1024,
-    'application/vnd.github+json',
-  );
-  const release = decodeJSON(releaseBytes, 'release');
-  const tag = release?.tag_name;
-  if (typeof tag !== 'string' || !TAG_RE.test(tag)) {
-    // Not a CLI vX.Y.Z tag (for example an app-vX.Y.Z release marked Latest):
-    // nothing here the site can verify, so callers keep the pin.
-    const error = new Error('latest-release tag is not a Malibu version');
-    error.code = LATEST_RELEASE_NOT_MALIBU_TAG;
-    throw error;
+function checkDigest(bound, name, bytes) {
+  if (sha256Hex(bytes) !== bound.digests[name]) {
+    throw new Error(`app-release ${bound.tag} digest mismatch for ${name}`);
   }
-  const assets = assetMap(release);
-  // Release-level binding runs before the CLI-only check, so a mutable, draft
-  // or prerelease Latest still fails closed even when it carries no DMG.
-  assertImmutablePublishedTag(release);
-  if (!hasAnyDmgAsset(assets)) {
-    // CLI-only release: nothing here for the download button. Callers decide
-    // whether to keep the pin; nothing about this release is trusted.
-    const error = new Error(`latest-release ${tag} carries no Malibu DMG`);
-    error.code = LATEST_RELEASE_NO_DMG;
-    throw error;
+}
+
+// Byte-level checks over the small assets and the DMG itself.
+export function bindAppReleaseBytes(bound, files, { sparkleKeys } = {}) {
+  const { tag, version, commit, names, digests, dmgSize } = bound;
+  for (const name of Object.values(names)) checkDigest(bound, name, files[name]);
+  const dmgSha = digests[names.dmg];
+
+  if (files[names.dmg].byteLength !== dmgSize) {
+    throw new Error(`app-release ${tag} DMG size does not match the release`);
   }
-  const base = resolveReleaseBase(tag, assets);
-  const checksumMeta = assets.get(CHECKSUM_ASSET);
-  const checksumSigMeta = assets.get(CHECKSUM_SIG_ASSET);
-  const provenanceMeta = assets.get(PROVENANCE_ASSET);
-  if (!checksumMeta || !checksumSigMeta || !provenanceMeta) {
-    throw new Error('latest-release is missing checksums, signature, or provenance');
+  const shaLine = decodeUTF8(files[names.sha256], 'sha256').trimEnd();
+  if (shaLine !== `${dmgSha}  ${names.dmg}`) {
+    throw new Error(`app-release ${tag} .sha256 file does not bind the DMG`);
   }
 
-  const [checksumBytes, checksumSigBytes, provenanceBytes] = await Promise.all([
-    fetchBounded(
-      fetchImpl,
-      base + CHECKSUM_ASSET,
-      TRUSTED_DOWNLOAD_HOSTS,
-      128 * 1024,
-      'text/plain',
-    ),
-    fetchBounded(
-      fetchImpl,
-      base + CHECKSUM_SIG_ASSET,
-      TRUSTED_DOWNLOAD_HOSTS,
-      8 * 1024,
-      'application/octet-stream',
-    ),
-    fetchBounded(
-      fetchImpl,
-      base + PROVENANCE_ASSET,
-      TRUSTED_DOWNLOAD_HOSTS,
-      128 * 1024,
-      'application/json',
-    ),
-  ]);
-
-  const checksumSHA = sha256Hex(checksumBytes);
-  const checksumSigSHA = sha256Hex(checksumSigBytes);
-  const provenanceSHA = sha256Hex(provenanceBytes);
-  if (checksumMeta.digest !== `sha256:${checksumSHA}`) {
-    throw new Error('latest-release checksum list digest mismatch');
-  }
-  if (checksumSigMeta.digest !== `sha256:${checksumSigSHA}`) {
-    throw new Error('latest-release checksum signature digest mismatch');
-  }
-  if (provenanceMeta.digest !== `sha256:${provenanceSHA}`) {
-    throw new Error('latest-release provenance digest mismatch');
+  const manifest = decodeJSON(files[names.manifest], 'manifest');
+  if (
+    manifest?.schema_version !== 1
+    || manifest.repository !== REPO
+    || manifest.bundle_identifier !== 'tech.malibu.app'
+    || manifest.tag !== tag
+    || manifest.malibu_version !== version
+    || manifest.source_commit !== commit
+    || manifest.dmg_asset !== names.dmg
+    || manifest.dmg_sha256 !== dmgSha
+    || manifest.notarization !== 'accepted'
+    || manifest.stapling !== 'validated'
+  ) {
+    throw new Error(`app-release ${tag} candidate manifest does not bind the release`);
   }
 
-  const checksums = decodeUTF8(checksumBytes, 'checksums');
-  const bound = bindLatestMalibuRelease(
-    release,
-    checksums,
-    decodeJSON(provenanceBytes, 'provenance'),
-  );
-  // Pass the signed checksum list and its detached signature through to the
-  // browser, which re-verifies them against the committed release public key
-  // (see j/release-signature.mjs) rather than trusting this endpoint.
+  const appcast = parseAppcast(decodeUTF8(files[names.appcast], 'appcast'));
+  if (appcast.shortVersion !== version || appcast.length !== String(dmgSize)) {
+    throw new Error(`app-release ${tag} appcast does not describe the DMG`);
+  }
+  if (!verifySparkleSignature(files[names.dmg], appcast.edSignature, sparkleKeys)) {
+    throw new Error(`app-release ${tag} Sparkle signature does not verify over the DMG`);
+  }
+
   return {
-    ...bound,
-    checksums,
-    checksumsSig: Buffer.from(checksumSigBytes).toString('base64'),
+    tag,
+    url: bound.base + names.dmg,
+    sha256: dmgSha,
+    commit,
   };
 }
 
-export async function resolveLatestMalibuRelease(fetchImpl = fetch) {
-  return resolveMalibuReleaseFrom(LATEST_RELEASE_API_URL, fetchImpl);
+export async function fetchAppRelease(tag, fetchImpl = fetch, signal) {
+  const bytes = await fetchBounded(
+    fetchImpl,
+    appReleaseApiUrl(tag),
+    TRUSTED_API_HOSTS,
+    256 * 1024,
+    'application/vnd.github+json',
+    signal,
+  );
+  return decodeJSON(bytes, 'release');
 }
 
-// The committed fallback pin, resolved through the same binding as Latest so
-// /api/malibu-release can hand the browser its signed checksum list. Anything
-// other than the exact committed tag, URL and DMG digest is refused.
-export async function resolvePinnedMalibuRelease(fetchImpl = fetch) {
-  const pinned = await resolveMalibuReleaseFrom(PINNED_RELEASE_API_URL, fetchImpl);
-  if (
-    pinned.tag !== MALIBU_RELEASE_TAG
-    || pinned.url !== MALIBU_DOWNLOAD_URL
-    || pinned.sha256 !== MALIBU_DMG_SHA256
-  ) {
-    throw new Error('pinned release does not match the committed fallback pin');
-  }
-  return pinned;
-}
-
-// What /api/malibu-release serves: GitHub Latest when it carries a verified
-// DMG, otherwise (an immutable CLI-only Latest, or a Latest whose tag is not a
-// CLI vX.Y.Z tag) the verified fallback pin. Every other Latest failure still
-// propagates so the endpoint fails closed.
-export async function resolvePublicMalibuRelease(fetchImpl = fetch) {
+export async function verifyAppRelease(release, fetchImpl = fetch, options = {}) {
+  const bound = bindAppRelease(release, options.expectedTag ?? release?.tag_name);
+  const { names, base } = bound;
+  // One failed download cancels the others instead of leaving them running.
+  const controller = new AbortController();
+  const onOuterAbort = () => controller.abort();
+  options.signal?.addEventListener('abort', onOuterAbort, { once: true });
+  if (options.signal?.aborted) controller.abort();
+  const get = (name, maxBytes, accept) => fetchBounded(
+    fetchImpl, base + name, TRUSTED_DOWNLOAD_HOSTS, maxBytes, accept, controller.signal,
+  ).catch((error) => { controller.abort(); throw error; });
+  let dmg, sha256, manifest, appcast;
   try {
-    return await resolveLatestMalibuRelease(fetchImpl);
-  } catch (error) {
-    if (!isKeepPinLatestError(error)) throw error;
-    return resolvePinnedMalibuRelease(fetchImpl);
+    [dmg, sha256, manifest, appcast] = await Promise.all([
+      get(names.dmg, MAX_DMG_BYTES, 'application/octet-stream'),
+      get(names.sha256, 4 * 1024, 'text/plain'),
+      get(names.manifest, 64 * 1024, 'application/json'),
+      get(names.appcast, 64 * 1024, 'application/xml'),
+    ]);
+  } finally {
+    options.signal?.removeEventListener('abort', onOuterAbort);
+  }
+  return bindAppReleaseBytes(bound, {
+    [names.dmg]: dmg,
+    [names.sha256]: sha256,
+    [names.manifest]: manifest,
+    [names.appcast]: appcast,
+  }, options);
+}
+
+// app-v* tags newer than `floorTag`, newest first.
+export async function listNewerAppTags(floorTag, fetchImpl = fetch, signal) {
+  const bytes = await fetchBounded(
+    fetchImpl,
+    APP_TAG_REFS_API_URL,
+    TRUSTED_API_HOSTS,
+    512 * 1024,
+    'application/vnd.github+json',
+    signal,
+  );
+  const refs = decodeJSON(bytes, 'tag refs');
+  if (!Array.isArray(refs)) throw new Error('app-release tag refs are not a list');
+  const tags = refs
+    .map((ref) => (typeof ref?.ref === 'string' ? ref.ref.replace(/^refs\/tags\//, '') : ''))
+    .filter((tag) => parseTag(tag) && compareAppTags(tag, floorTag) > 0);
+  return [...new Set(tags)].sort((a, b) => compareAppTags(b, a));
+}
+
+// The newest app release above `floorTag` that passes verifyAppRelease, or
+// null when none does. Tags without a published release (404, draft or
+// prerelease) are skipped. A published release that fails verification is
+// logged and the next older one is tried, up to MAX_CANDIDATES of them.
+export async function resolveNewestAppRelease(floorTag, fetchImpl = fetch, options = {}) {
+  const log = options.log ?? (() => {});
+  const tags = await listNewerAppTags(floorTag, fetchImpl, options.signal);
+  let attempts = 0;
+  for (const tag of tags.slice(0, MAX_TAGS)) {
+    if (attempts >= MAX_CANDIDATES) break;
+    let release;
+    try {
+      release = await fetchAppRelease(tag, fetchImpl, options.signal);
+    } catch (error) {
+      if (error?.status === 404) continue;
+      throw error;
+    }
+    if (release?.draft === true || release?.prerelease === true) continue;
+    attempts += 1;
+    try {
+      return await verifyAppRelease(release, fetchImpl, { ...options, expectedTag: tag });
+    } catch (error) {
+      if (options.signal?.aborted) throw error;
+      log(`Skipping ${tag}: ${errorMessage(error)}`);
+    }
+  }
+  return null;
+}
+
+// A printable message for any thrown value; never throws itself.
+export function errorMessage(error) {
+  try {
+    if (error instanceof Error && typeof error.message === 'string') return error.message;
+    return typeof error === 'string' ? error : 'unknown error';
+  } catch {
+    return 'unknown error';
   }
 }
