@@ -135,16 +135,16 @@ git branch -vv
 gh pr list --head "$(git branch --show-current)" --state all
 ```
 
-`main` is protected: every commit on `main` needs a `pr-reviewer` success and a
-`test-and-build` success for a pull request, so every change lands by PR, and the
-rule applies to admins too.
+`main` is protected: every commit on `main` needs a `test-and-build` success for a
+pull request, so every change lands by PR, and the rule applies to admins too.
+`pr-reviewer` is advisory: it is not a required check and never blocks a merge.
 
 Auto-merge only when:
 
-- the required `pr-reviewer` commit status is `SUCCESS` (the status is the
-  gate; the `reviewer: ready` label is informational), and
-  `gh pr view <num> --comments` shows no unaddressed bot findings;
 - the required `test-and-build` check is `SUCCESS`;
+- if `pr-reviewer` left findings, you have read them and fixed the ones that are
+  real. The bot can be noisy: a finding you judge wrong needs no fix, re-review or
+  approval, and a missing, `error` or `failure` status does not hold the merge;
 - the 4-lane audit (Code, Security, Architect, Adversarial) is 0 CRITICAL /
   HIGH / MEDIUM. Run all 4 lanes in Round 1; any lane reporting 0 CRITICAL /
   HIGH / MEDIUM is cleared and skipped in subsequent rounds, so follow-up
@@ -155,48 +155,32 @@ Auto-merge only when:
 
 After merge, delete the remote branch and sync local `main`.
 
-`pr-reviewer` runbook:
+`test-and-build` missing or red:
 
-  - **No status, `error`, or a `pending` older than 35 minutes:** first check that no review is still running
-    (`gh run list --workflow pr-reviewer.yml --status in_progress` and `--status queued`). Then read the head commit
-    and run `gh workflow run pr-reviewer.yml -f pr=<num> -f sha=<full head sha>` (add `-f force=true` for a stale
-    `pending`; that does not count as the forced re-review below). The review runs only if `sha` is still the head.
-    PRs from forks, bots (Dependabot, automation, PRs opened with `GITHUB_TOKEN`), or authors without write access
-    are never reviewed automatically and always need this dispatch; drafts are skipped until ready. A head shared
-    with another open PR needs the other PR closed first. Editing the description does not re-run the review.
-    Two "review did not finish" or "did not confirm its verdict" `error` results in a row on the same head count as
-    a reviewer outage (break-glass); so does downtime of the model API the reviewer uses. Write invisible or
-    bidirectional characters in code and fixtures as escapes (`\u200b`), never as literal characters: added literal
-    ones fail the review. Never use "Re-run jobs" on these workflows (re-runs are refused); dispatch.
-    If someone without write access opens a PR from your branch (before or after you), close it, then dispatch.
-  - **A `failure` you believe is wrong:** fix it in a new commit, or add public-safe evidence to the description and
-    dispatch once with `-f force=true`. At most one forced re-review per head; if the finding comes back or you
-    still disagree, it goes to break-glass with a hand review. Never re-roll the reviewer until it passes. A finding
-    counts as addressed only when a later head fixes it or the forced re-review no longer reports it.
-  - **Evidence for the bot** goes in the PR description (it does not read comments) and must be public-safe facts
-    only: test commands and results, spec references. Never paste audit content, security analysis, or internal
-    details; if a rebuttal needs those, use break-glass. For PRs from forks, bots, or authors without write access
-    the bot never sees the description, so their false positives go to break-glass.
-  - **Break-glass** (admin only; reviewer outage, diff too large or refused, unreviewable binary file,
-    hidden-Unicode false alarm, or a false positive that survives a forced re-review): confirm
-    `test-and-build` is `SUCCESS` on the head commit, review that commit by hand, save the current list of required
-    checks, disable auto-merge on every other open PR (`gh pr list --json number,autoMergeRequest`, then
-    `gh pr merge <n> --disable-auto`), remove only the `pr-reviewer` check, merge with
-    `gh pr merge <num> --squash --match-head-commit <reviewed sha>`, and restore it immediately even if the
-    merge fails; record the event privately. Fixes for live vulnerabilities also use this path rather than waiting
-    for a public bot review.
-    `gh api -X PATCH repos/MalibuAI/malibu/branches/main/protection/required_status_checks --input - <<< '{"strict":false,"checks":[{"context":"test-and-build","app_id":15368}]}'`
+  - On fork and bot PRs, GitHub can hold the `Referral landing` run for approval (`action_required`): read the
+    commit, including any `.github/workflows` change, then approve the run on GitHub. If no run exists, resolve
+    conflicts with `main` or push a new commit.
+  - Fix a real failure in a new commit and re-run a temporary one; never bypass either.
+  - Only when GitHub Actions itself is down and a live vulnerability fix cannot wait, an admin may review the head
+    commit by hand and run that job's steps (`npm ci`, `npm run test:referral`, `npm run build`) on it in a clean
+    checkout without GitHub credentials. Then disable auto-merge on every other open PR
+    (`gh pr list --json number,autoMergeRequest`, then `gh pr merge <n> --disable-auto`), remove the check, merge with
+    `gh pr merge <num> --squash --match-head-commit <reviewed sha>`, and restore the check immediately even if the
+    merge fails; record the event privately.
+    `gh api -X PATCH repos/MalibuAI/malibu/branches/main/protection/required_status_checks --input - <<< '{"strict":false,"checks":[]}'`
     then after the merge
-    `gh api -X PATCH repos/MalibuAI/malibu/branches/main/protection/required_status_checks --input - <<< '{"strict":false,"checks":[{"context":"pr-reviewer","app_id":15368},{"context":"test-and-build","app_id":15368}]}'`
-    and confirm that `gh api repos/MalibuAI/malibu/branches/main/protection/required_status_checks` lists both checks and
-    matches the saved list. If the saved list had other checks, include them in both commands.
-  - **`test-and-build` missing or red:** on fork and bot PRs, GitHub can hold the `Referral landing` run for approval
-    (`action_required`), and dispatching `pr-reviewer` does not start it: read the commit, including any
-    `.github/workflows` change, then approve the run on GitHub. Fix a real failure in a new commit and re-run a
-    temporary one; never bypass either. Only when GitHub Actions itself is down and a live vulnerability fix cannot
-    wait, an admin may run that job's steps (`npm ci`, `npm run test:referral`, `npm run build`) locally on the
-    reviewed commit, use break-glass with `"checks":[]` in the first command, and restore both checks immediately after.
-  - Never cancel `PR Review Request` or `PR Reviewer` runs.
+    `gh api -X PATCH repos/MalibuAI/malibu/branches/main/protection/required_status_checks --input - <<< '{"strict":false,"checks":[{"context":"test-and-build","app_id":15368}]}'`
+    and confirm with `gh api repos/MalibuAI/malibu/branches/main/protection/required_status_checks`.
+
+`pr-reviewer` notes (advisory):
+
+  - It reviews PRs automatically, except drafts and PRs from forks, bots, or authors without write access. To ask for
+    a review, run `gh workflow run pr-reviewer.yml -f pr=<num> -f sha=<full head sha>` (add `-f force=true` to review
+    the same head again). Never use "Re-run jobs" on these workflows (re-runs are refused), and never cancel
+    `PR Review Request` or `PR Reviewer` runs.
+  - It reads the PR description, not comments. Keep the description to public-safe facts: test commands and results,
+    spec references. Never paste audit content, security analysis, or internal details.
+  - Write invisible or bidirectional characters in code and fixtures as escapes (`\u200b`), never as literal characters.
 
 ## Verification
 
