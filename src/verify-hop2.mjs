@@ -340,7 +340,7 @@ export async function verifyHop2Evidence(raw, expectedDigest, sources = {}, opts
       fail('nvidia_nras', `NVIDIA GPU attestation failed: ${err?.message || err}`);
     }
     result.gpus = nras.gpus;
-    pass('nvidia_nras', `${nras.gpus.length} GPU token(s) and the overall token: ES384 signatures to the pinned NVIDIA root key, root CRL, issuer, times, eat_nonce == N, submods digests, per-GPU claims`);
+    pass('nvidia_nras', `${nras.gpus.length} GPU token(s) plus the overall one, with ES384 signatures chained to the pinned NVIDIA root key, root CRL, issuer, times, eat_nonce == N, submods digests, per-GPU claims`);
 
     // Pins (none published yet).
     result.measurements_pinned = measurementsPinned(pins, m.mrtd, rtmr, env.policy_sha256);
