@@ -69,6 +69,14 @@ test('Console CSS defines Direction A technical tokens and /models/ structural p
   }
 });
 
+test('console.css uses the page-dimming colour only behind dialogs', () => {
+  const rules = read('console/console.css').match(/[^{}]+\{[^{}]*var\(--color-backdrop\)[^{}]*\}/g) || [];
+  assert.ok(rules.length > 0);
+  for (const rule of rules) {
+    assert.match(rule.split('{')[0], /::backdrop\s*$/, `--color-backdrop is a dialog scrim, not a surface: ${rule.trim()}`);
+  }
+});
+
 test('parseUsdNum sorts non-numeric price placeholders last instead of as 0', async () => {
   const modelsSrc = read('console/views/models.js');
   const match = modelsSrc.match(/export function parseUsdNum\(value\) \{[\s\S]*?\n\}/);

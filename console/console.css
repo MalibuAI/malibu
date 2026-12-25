@@ -2198,7 +2198,7 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: var(--color-backdrop);
+  background: var(--color-surface);
   border: 1px solid var(--color-line-strong);
   color: var(--color-ink);
   font-size: 11px;
@@ -2380,7 +2380,7 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   justify-content: space-between;
   gap: 8px;
   border: 1px solid var(--color-line);
-  background: var(--color-backdrop);
+  background: var(--color-inset);
   color: var(--color-ink-2);
 }
 .key-test-result.is-ok {
@@ -2443,7 +2443,7 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 .scope-toggle {
   display: inline-flex;
   align-items: center;
-  background: var(--color-backdrop);
+  background: var(--color-surface-subtle);
   border: 1px solid var(--color-line);
   border-radius: 9px;
   padding: 2px;
@@ -2698,7 +2698,7 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   margin-top: 10px;
   padding: 12px;
   border-radius: 10px;
-  background: var(--color-backdrop);
+  background: var(--color-surface-subtle);
   border: 1px solid var(--color-line);
 }
 .key-inline-form input[type="text"],
@@ -2901,7 +2901,7 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 
 /* Free-tier quickstart selector, live pool slot indicators, and 429 inline focus styling */
 .quickstart-tier-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.quickstart-tier-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--color-line); background: var(--color-backdrop); color: var(--color-ink-2); font-size: 12.5px; font-weight: 500; cursor: pointer; transition: border-color 140ms ease, background 140ms ease, color 140ms ease; }
+.quickstart-tier-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--color-line); background: var(--color-surface-subtle); color: var(--color-ink-2); font-size: 12.5px; font-weight: 500; cursor: pointer; transition: border-color 140ms ease, background 140ms ease, color 140ms ease; }
 .quickstart-tier-btn:hover { border-color: var(--color-line-strong); color: var(--color-ink); }
 .quickstart-tier-btn.active { background: var(--color-positive-tint); border-color: var(--color-positive-line); color: var(--color-ink); font-weight: 600; }
 .quickstart-tier-btn code { font-family: var(--font-mono); font-size: 11px; color: var(--color-warning); }
