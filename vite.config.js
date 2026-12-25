@@ -157,15 +157,12 @@ export default defineConfig({
             return;
           }
           try {
-            const { resolveLatestMalibuRelease } = await import(
-              pathToFileURL(resolve(__dirname, 'j/latest-release.mjs')).href
-            );
-            const { isAcceptedMalibuDownload } = await import(
+            const { fallbackMalibuRelease, isAcceptedMalibuDownload } = await import(
               pathToFileURL(resolve(__dirname, 'j/release.mjs')).href
             );
-            const release = await resolveLatestMalibuRelease();
+            const release = fallbackMalibuRelease();
             if (!isAcceptedMalibuDownload(release)) {
-              throw new Error('resolved release failed public download checks');
+              throw new Error('pinned release failed public download checks');
             }
             res.statusCode = 200;
             res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -174,8 +171,6 @@ export default defineConfig({
               tag: release.tag,
               url: release.url,
               sha256: release.sha256,
-              checksums: release.checksums,
-              checksumsSig: release.checksumsSig,
             }));
           } catch {
             res.statusCode = 502;
