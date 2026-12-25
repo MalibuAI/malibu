@@ -2,7 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { parseTopupParam } from '../console/budget-alerts.mjs';
-import { STRIPE_PRESET_AMOUNTS } from '../console/views/balance-helpers.mjs';
+import {
+  STRIPE_PRESET_AMOUNTS,
+  parseMemberTierStatus,
+  renderMemberTiersProgressHtml,
+} from '../console/views/balance-helpers.mjs';
+import { MEMBER_COVERED_MODELS, MEMBER_TIERS } from '../src/plans-data.mjs';
 import {
   SUGGESTED_TOPUP_BENEFIT,
   SUGGESTED_TOPUP_HREF,
@@ -15,6 +20,38 @@ test('the suggested top-up is a card preset, opens prefilled and states the tier
   assert.equal(parseTopupParam(new URL(SUGGESTED_TOPUP_HREF, 'https://malibu.tech').search), '25');
   assert.equal(SUGGESTED_TOPUP_TIER.id, 'builder');
   assert.equal(SUGGESTED_TOPUP_BENEFIT, '8% off member models for 30 days. Credits never expire.');
+});
+
+test('the member tier card offers the exact amounts for the next two tiers', () => {
+  const catalog = {
+    member_tiers: {
+      window_days: 30,
+      tiers: MEMBER_TIERS.map((t) => ({ tier: t.id, min_deposit_credits: t.minDepositCredits, discount_bps: t.discountBps })),
+      models: MEMBER_COVERED_MODELS.map((m) => m.apiId),
+    },
+  };
+  const card = (tier, usd) => {
+    const next = MEMBER_TIERS.find((t) => t.priceUsd > usd);
+    return renderMemberTiersProgressHtml(parseMemberTierStatus({
+      member: {
+        tier,
+        deposits_30d_credits: usd * 1_000_000,
+        next_tier: next.id,
+        next_tier_shortfall_credits: (next.priceUsd - usd) * 1_000_000,
+      },
+    }, catalog));
+  };
+  const empty = card('', 0);
+  assert.match(empty, /<span>Deposit \$9 to get 5% off, or \$19 to get 8% off 11 models for 30 days\.<\/span>/);
+  assert.match(empty, /class="btn ghost sm" data-member-deposit-usd="9\.00" data-member-deposit-tier="starter">Starter: add \$9</);
+  assert.match(empty, /class="btn sm" data-member-deposit-usd="19\.00" data-member-deposit-tier="builder">Builder: add \$19</);
+  // Earlier deposits count toward both amounts.
+  assert.match(card('', 5), /Deposit \$4 more to get 5% off, or \$14 more to get 8% off/);
+  assert.match(card('starter', 9), /Deposit \$10 more to get 8% off, or \$40 more to get 10% off/);
+  // Only Max is left after Pro.
+  const pro = card('pro', 49);
+  assert.match(pro, /Deposit \$100 more to get 12% off 11 models/);
+  assert.equal(pro.match(/data-member-deposit-usd=/g).length, 1);
 });
 
 test('API key page and chat open the suggested top-up, not a $9 deposit', async () => {
