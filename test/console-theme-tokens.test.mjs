@@ -126,3 +126,29 @@ test('QR deposit frame stays white across dark and light modes', async () => {
   assert.doesNotMatch(lightBlock, /--color-qr-surface:/);
   assert.match(css, /\.qr-frame\s*\{[^}]*background:\s*var\(--color-qr-surface\);/s);
 });
+
+test('theme-swapped tokens are not paired with fixed fills', async () => {
+  const [css, html] = await Promise.all([
+    read('console/console.css'),
+    read('console/index.html'),
+  ]);
+  const htmlStyle = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+  const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = [...strip(`${css}\n${htmlStyle}`).matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .map(([, selector, body]) => ({ selector: selector.trim(), body }));
+
+  for (const { selector, body } of rules) {
+    // --color-on-accent is white in light mode, so it is unreadable on a fixed light fill.
+    if (/(?:^|[;\s])color:\s*var\(--color-on-accent\)/.test(body)) {
+      assert.doesNotMatch(body, /background(?:-color)?:\s*#/, `${selector} puts --color-on-accent on a fixed fill`);
+    }
+  }
+
+  const google = rules.filter(({ selector }) => /\.btn\.google(?::hover)?$/.test(selector));
+  assert.equal(google.length, 2);
+  for (const { selector, body } of google) {
+    const bg = body.match(/background:\s*(#[0-9a-f]{6})/i)[1];
+    const fg = body.match(/(?:^|[;\s])color:\s*(#[0-9a-f]{6})/i)[1];
+    assert.ok(contrastRatio(fg, bg) >= 4.5, `${selector} label fails AA`);
+  }
+});
