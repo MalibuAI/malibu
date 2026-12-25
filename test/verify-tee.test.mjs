@@ -344,6 +344,45 @@ test('parseComposeProdMetadata and buildVerifyAppComposeCommand parse valid inpu
   assert.doesNotMatch(buildVerifyAppComposeCommand('not-a-sha; rm -rf /'), /--commit/);
 });
 
+const SAMPLE_COMPOSE_PROD_ATTESTED = `
+name: malibu-tee-prod
+x-malibu-pin-state: pinned
+services:
+  gateway:
+    # image-source-commit: 102cbce593ed0a777c45302a017eaf15e496f603
+    # image-inputs-id: e8497bbc980614ccef2fd81f5b947c315159566fed6e42e746a44392b57de1ca
+    image: &gateway_image ghcr.io/malibuai/malibu-core-gateway@sha256:1177ed8caf8077c8d8368f6e63f3c98ed438ccf7e033f835be5d04133da2be10
+  tee-router:
+    # attested-core-commit: 102cbce593ed0a777c45302a017eaf15e496f603
+    # attested-overlay-commit: 3390127472d79b3deda42c69266d2a1e7347dd3b
+    image: ghcr.io/malibuai/malibu-core-tee-router-attested@sha256:d11257ae5895e8b3e4ae5a2b6a19694f7df54c65c67d33c004d081ed1e9a444e
+    environment:
+      TEE_ROUTER_UPSTREAM_POLICY_SHA256: "bfe1c9f702531369e22f8ac2a30aa378b9e5d2383994c1d4c8636e3e54873ddb"
+      TEE_ROUTER_CONFINEMENT_HASH: c01ac14c46d0058f8e4dfedd410f307f70db977216c51ec5fd372205103648ce
+      TEE_ROUTER_BINARY_ZDR_PROOF_SHA256: 10ec8eff454f5f4b2b90c1951e0404f5aa4099abcabac8a1ef285695805256a0
+`;
+
+test('parseComposeProdMetadata parses attested tee-router images and keeps legacy compatibility', () => {
+  const parsed = parseComposeProdMetadata(SAMPLE_COMPOSE_PROD_ATTESTED);
+  assert.deepEqual(parsed, {
+    pin_state: 'pinned',
+    gateway_image_digest: 'sha256:1177ed8caf8077c8d8368f6e63f3c98ed438ccf7e033f835be5d04133da2be10',
+    gateway_source_commit: '102cbce593ed0a777c45302a017eaf15e496f603',
+    gateway_inputs_id: 'e8497bbc980614ccef2fd81f5b947c315159566fed6e42e746a44392b57de1ca',
+    tee_router_image_digest: 'sha256:d11257ae5895e8b3e4ae5a2b6a19694f7df54c65c67d33c004d081ed1e9a444e',
+    tee_router_source_commit: '102cbce593ed0a777c45302a017eaf15e496f603',
+    tee_router_inputs_id: null,
+    confinement_hash: 'c01ac14c46d0058f8e4dfedd410f307f70db977216c51ec5fd372205103648ce',
+    binary_zdr_proof_sha256: '10ec8eff454f5f4b2b90c1951e0404f5aa4099abcabac8a1ef285695805256a0',
+  });
+  assert.equal(
+    parseComposeProdMetadata(
+      SAMPLE_COMPOSE_PROD_ATTESTED.replace('malibu-core-tee-router-attested', 'malibu-core-tee-router-other'),
+    ),
+    null,
+  );
+});
+
 const SAMPLE_COMPOSE_STANDBY = `
 x-malibu-pin-state: pinned
 services:
