@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 import { verifyDCAPQuoteWithRoot, parseRoot } from '../src/tdx-dcap-core.mjs';
-import { verifyHop2Evidence, HOP2_STATUS } from '../src/verify-hop2.mjs';
+import { verifyHop2EvidenceWithTrust, HOP2_STATUS } from '../src/verify-hop2.mjs';
 import { parseReceipt, compareReceipt, receiptUncheckedFields } from '../src/verify-hop2-receipt.mjs';
 import { NOW, makeEvidence, makeIntel, makeNvidia, GPU_CLAIMS } from './hop2-synthetic.mjs';
 
@@ -11,17 +11,14 @@ const intel = await makeIntel();
 const nvidia = await makeNvidia();
 const testRoot = await parseRoot(intel.rootDER);
 const evidence = () => makeEvidence({ intel, nvidia });
-const run = (ev) => verifyHop2Evidence(ev.raw, ev.digest, {
+const run = (ev) => verifyHop2EvidenceWithTrust(ev.raw, ev.digest, {
   jwks: ev.nvidia.jwks,
   nrasRootCRL: ev.nvidia.rootCRL,
   collateral: async () => ev.collateral,
-}, {
-  nowMs: NOW,
-  trustForTesting: {
-    dcapVerify: (raw, nowMs) => verifyDCAPQuoteWithRoot(raw, testRoot, nowMs),
-    intelRootDER: ev.intel.rootDER,
-    nrasRootKeysHex: ev.nvidia.rootKeysHex,
-  },
+}, { nowMs: NOW }, {
+  dcapVerify: (raw, nowMs) => verifyDCAPQuoteWithRoot(raw, testRoot, nowMs),
+  intelRootDER: ev.intel.rootDER,
+  nrasRootKeysHex: ev.nvidia.rootKeysHex,
 });
 
 // ---------------------------------------------------------------------------
