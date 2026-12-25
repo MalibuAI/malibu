@@ -201,3 +201,15 @@ test('non-GET is refused', async () => {
   await handler({ method: 'POST', url: '/api/tee-collateral?source=nvidia', headers: {} }, res);
   assert.equal(res.statusCode, 405);
 });
+
+test('a full rate-limit table drops the oldest windows, not every live limit', async () => {
+  reset();
+  useClock();
+  const doc = (i) => `2001:db8::${i.toString(16)}`; // IPv6 documentation range
+  for (let i = 0; i < 10000; i++) await call('?source=nvidia', doc(i));
+  for (let i = 0; i < 31; i++) await call('?source=nvidia', '198.51.100.9');
+  assert.equal((await call('?source=nvidia', '198.51.100.9')).statusCode, 429);
+  // More new addresses evict the oldest windows; the newer limited one stays limited.
+  for (let i = 10000; i < 10100; i++) await call('?source=nvidia', doc(i));
+  assert.equal((await call('?source=nvidia', '198.51.100.9')).statusCode, 429);
+});

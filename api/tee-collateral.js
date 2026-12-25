@@ -151,21 +151,34 @@ function cached(key, load, { fresh = false } = {}) {
   return p;
 }
 
+// The client address. On Vercel the edge overwrites x-real-ip and
+// x-forwarded-for with the address it saw (a client cannot set them), so
+// x-real-ip is trusted here. Off Vercel these headers may be client-set: the
+// per-IP limit is then advisory, and upstream fetches stay bounded by the
+// cache, the shared in-flight fetch and the fresh=1 throttle, not by it.
 function clientIP(req) {
   const h = req.headers || {};
   const real = typeof h['x-real-ip'] === 'string' ? h['x-real-ip'].trim() : '';
-  if (real) return real;
+  if (real) return real.slice(0, 64);
   const fwd = typeof h['x-forwarded-for'] === 'string' ? h['x-forwarded-for'].split(',')[0].trim() : '';
-  return fwd || req.socket?.remoteAddress || 'unknown';
+  return (fwd || req.socket?.remoteAddress || 'unknown').slice(0, 64);
 }
 
-/** A fixed-window per-IP limit, kept in this instance's memory. */
+/**
+ * A fixed-window per-IP limit, kept in this instance's memory. When the table
+ * is full, expired windows go first, then the oldest; live limits are never
+ * all reset at once.
+ */
 function rateLimited(ip, now = Date.now()) {
   let h = hits.get(ip);
   if (!h || now - h.start >= RATE_WINDOW_MS) {
-    if (!h && hits.size >= MAX_TRACKED_IPS) {
+    hits.delete(ip);
+    if (hits.size >= MAX_TRACKED_IPS) {
       for (const [k, v] of hits) if (now - v.start >= RATE_WINDOW_MS) hits.delete(k);
-      if (hits.size >= MAX_TRACKED_IPS) hits.clear();
+      for (const k of hits.keys()) {
+        if (hits.size < MAX_TRACKED_IPS) break;
+        hits.delete(k);
+      }
     }
     h = { start: now, count: 0 };
     hits.set(ip, h);
