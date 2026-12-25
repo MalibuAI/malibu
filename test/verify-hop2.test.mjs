@@ -235,10 +235,11 @@ test('NRAS token rules', async () => {
 
 test('an unknown kid or a stale root CRL leaves Hop 2 incomplete and flags NVIDIA sources stale', async () => {
   const stale = await makeNvidia({ crlNextUpdate: NOW - 24 * 3600 * 1000 });
-  for (const ev of [await evidence({ gpuJwtOpts: { kid: 'unknown-kid' } }), await makeEvidence({ intel, nvidia: stale })]) {
+  for (const [ev, unknownKid] of [[await evidence({ gpuJwtOpts: { kid: 'unknown-kid' } }), true], [await makeEvidence({ intel, nvidia: stale }), undefined]]) {
     const r = await run(ev);
     assert.equal(r.status, HOP2_STATUS.INCOMPLETE, JSON.stringify(r.checks));
     assert.equal(r.nvidia_stale, true);
+    assert.equal(r.nvidia_unknown_kid, unknownKid);
   }
   const forged = await run(await evidence({ gpuJwtOpts: { key: await keyPair('P-384') } }));
   assertInvalid(forged, 'nvidia_nras', /signature verification failed/);

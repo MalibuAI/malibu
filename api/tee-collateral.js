@@ -13,9 +13,10 @@
 //   GET /api/tee-collateral?source=nvidia[&fresh=1]
 //
 // Only these parameters are accepted, each once; a valid request in another
-// order is redirected to the canonical query. `fresh=1` skips this
-// instance's cache (the page asks for it once when NVIDIA's keys or CRL
-// look stale) and is never cached downstream.
+// order is redirected to the canonical query. `fresh=1` asks this instance
+// for a new upstream copy (the page asks once when NVIDIA's keys or CRL look
+// stale); it is honoured at most once per key per minute, shares any fetch
+// in flight, and is never cached downstream.
 
 const INTEL_PCS = 'https://api.trustedservices.intel.com';
 const INTEL_ROOT_CRL = 'https://certificates.trustedservices.intel.com/IntelSGXRootCA.der';
@@ -36,14 +37,17 @@ const FAIL_TTL_MS = 30 * 1000;
 const RATE_WINDOW_MS = 60 * 1000;
 const RATE_MAX = 30; // requests per IP per window, per instance
 const MAX_TRACKED_IPS = 10000;
+const MAX_CACHE_ENTRIES = 512;
+const FRESH_MIN_AGE_MS = 60 * 1000;
 
 // Successful answers are cached briefly downstream; revocation lists are
 // re-read at least hourly. Failures are cached for 30 seconds.
 const CACHE_OK = 'public, max-age=300, s-maxage=3600';
 const CACHE_FAIL = 'public, max-age=30, s-maxage=30';
 
-const cache = new Map(); // key -> { until, value } | { until, error }
+const cache = new Map(); // key -> { until, fetchedAt, value } | { until, error }
 const inflight = new Map(); // key -> Promise
+const lastFresh = new Map(); // key -> when its last fresh fetch started
 const hits = new Map(); // ip -> { start, count }
 
 async function readBounded(resp, maxBytes) {
@@ -91,19 +95,53 @@ async function get(url, maxBytes, header) {
   }
 }
 
-/** One cached, coalesced fetch per key: successes for OK_TTL_MS, failures for FAIL_TTL_MS. */
+function remember(key, entry) {
+  cache.delete(key); // re-insert so Map order is oldest-written first
+  if (cache.size >= MAX_CACHE_ENTRIES) {
+    const now = Date.now();
+    for (const [k, v] of cache) if (v.until <= now) cache.delete(k);
+    for (const k of cache.keys()) {
+      if (cache.size < MAX_CACHE_ENTRIES) break;
+      cache.delete(k);
+    }
+  }
+  cache.set(key, entry);
+}
+
+/**
+ * One cached, coalesced fetch per key: successes for OK_TTL_MS, failures for
+ * FAIL_TTL_MS. Every request for a key shares one in-flight fetch.
+ *
+ * `fresh` asks for a new upstream copy, but is honoured only when the cached
+ * copy is at least FRESH_MIN_AGE_MS old and no other fresh fetch for the key
+ * started in that window; otherwise it is an ordinary request. A failed fresh
+ * fetch never replaces a good cached copy (that copy is answered instead) and
+ * is not cached itself.
+ */
 function cached(key, load, { fresh = false } = {}) {
   const now = Date.now();
   const hit = cache.get(key);
-  if (!fresh && hit && hit.until > now) return hit.error ? Promise.reject(hit.error) : Promise.resolve(hit.value);
-  if (!fresh && inflight.has(key)) return inflight.get(key);
+  const live = hit && hit.until > now ? hit : null;
+  if (inflight.has(key)) return inflight.get(key);
+  if (fresh) {
+    const recentCopy = hit?.value !== undefined && now - hit.fetchedAt < FRESH_MIN_AGE_MS;
+    const recentFresh = now - (lastFresh.get(key) ?? -Infinity) < FRESH_MIN_AGE_MS;
+    if (recentCopy || recentFresh) fresh = false;
+  }
+  if (!fresh && live) return live.error ? Promise.reject(live.error) : Promise.resolve(live.value);
+  if (fresh) lastFresh.set(key, now);
   const p = load().then(
     (value) => {
-      cache.set(key, { until: Date.now() + OK_TTL_MS, value });
+      remember(key, { until: Date.now() + OK_TTL_MS, fetchedAt: Date.now(), value });
       return value;
     },
     (error) => {
-      cache.set(key, { until: Date.now() + FAIL_TTL_MS, error });
+      if (fresh) {
+        const good = cache.get(key);
+        if (good?.value !== undefined && good.until > Date.now()) return good.value;
+        throw error;
+      }
+      remember(key, { until: Date.now() + FAIL_TTL_MS, error });
       throw error;
     },
   ).finally(() => {
@@ -216,7 +254,7 @@ async function handler(req, res) {
   if (q.error) return send(400, { error: 'invalid_request', detail: q.error });
   if (q.raw !== q.canonical) {
     res.statusCode = 308;
-    res.setHeader('Location', `${url.pathname}?${q.canonical}`);
+    res.setHeader('Location', `/api/tee-collateral?${q.canonical}`);
     res.setHeader('Cache-Control', 'public, max-age=3600');
     return res.end();
   }
@@ -234,8 +272,10 @@ async function handler(req, res) {
 
 module.exports = handler;
 // Tests only: clear this instance's caches and counters.
+module.exports._cacheSizeForTests = () => cache.size;
 module.exports._resetForTests = () => {
   cache.clear();
   inflight.clear();
+  lastFresh.clear();
   hits.clear();
 };

@@ -6,8 +6,8 @@ import { verifyDCAPQuoteWithRoot, parseRoot } from '../src/tdx-dcap-core.mjs';
 import { verifyHop2EvidenceWithTrust, HOP2_STATUS } from '../src/verify-hop2.mjs';
 import { parseReceipt, compareReceipt, receiptUncheckedFields, COMPARED_HOP2_FIELDS, UNCHECKED_HOP2_FIELDS } from '../src/verify-hop2-receipt.mjs';
 import { parseEvidenceDigest, parseEvidenceParam, verifyURLFor } from '../src/verify-hop2-link.mjs';
-import { badgeFor, receiptRowView } from '../src/verify-hop2-view.mjs';
-import { NOW, makeEvidence, makeIntel, makeNvidia, GPU_CLAIMS } from './hop2-synthetic.mjs';
+import { badgeFor, receiptRowView, verifyWithNvidiaRetry } from '../src/verify-hop2-view.mjs';
+import { NOW, makeEvidence, makeIntel, makeNvidia, keyPair, GPU_CLAIMS } from './hop2-synthetic.mjs';
 
 const intel = await makeIntel();
 const nvidia = await makeNvidia();
@@ -140,7 +140,6 @@ test('badges never say plain verified while software is unpinned, and mark histo
   assert.deepEqual(badgeFor({ status: S.INVALID, as_of_evidence_time: true }), ['VERIFICATION FAILED', 'is-fail']);
 });
 
-
 test('the page passes fixed literal options to the verifier', () => {
   const page = fs.readFileSync(new URL('../src/verify-hop2-page.mjs', import.meta.url), 'utf8');
   const calls = page.match(/verifyHop2Evidence\([^;]*\)/g) || [];
@@ -148,3 +147,66 @@ test('the page passes fixed literal options to the verifier', () => {
   for (const c of calls) assert.match(c, /\{ nowMs: Date\.now\(\), asOfEvidenceTime: (?:true|false|asOf) \}/);
 });
 
+
+test('an NVIDIA signing key still unknown after a fresh copy gets its own non-green badge', async () => {
+  const ev = await makeEvidence({ intel, nvidia, gpuJwtOpts: { kid: 'unknown-kid' } });
+  const fetched = [];
+  const sources = async (fresh) => {
+    fetched.push(fresh);
+    return { jwks: ev.nvidia.jwks, nrasRootCRL: ev.nvidia.rootCRL };
+  };
+  const r = await verifyWithNvidiaRetry((nv) => run({ ...ev, nvidia: { ...ev.nvidia, jwks: nv.jwks, rootCRL: nv.nrasRootCRL } }), sources);
+  assert.deepEqual(fetched, [false, true]);
+  assert.equal(r.status, HOP2_STATUS.INCOMPLETE);
+  assert.equal(r.nvidia_key_unknown, true);
+  assert.deepEqual(badgeFor(r), ['NOT VERIFIED · NVIDIA SIGNING KEY UNKNOWN', 'is-fail']);
+  assert.match(r.claims.join(' '), /not in NVIDIA’s published signing keys/);
+  // A fresh copy that cannot be fetched is a source outage, not an unknown key.
+  const outage = await verifyWithNvidiaRetry(
+    (nv) => run({ ...ev, nvidia: { ...ev.nvidia, jwks: nv.jwks, rootCRL: nv.nrasRootCRL } }),
+    async (fresh) => (fresh ? { jwks: null, nrasRootCRL: null } : { jwks: ev.nvidia.jwks, nrasRootCRL: ev.nvidia.rootCRL }),
+  );
+  assert.equal(outage.nvidia_key_unknown, undefined);
+  assert.deepEqual(badgeFor(outage), ['NOT VERIFIED · SOURCE UNAVAILABLE', 'is-warn']);
+  // A bad signature stays INVALID, without a retry.
+  const forged = await makeEvidence({ intel, nvidia, gpuJwtOpts: { key: await keyPair('P-384') } });
+  const seen = [];
+  const bad = await verifyWithNvidiaRetry(() => run(forged), async (f) => { seen.push(f); return {}; });
+  assert.deepEqual(seen, [false]);
+  assert.equal(bad.status, HOP2_STATUS.INVALID);
+  assert.deepEqual(badgeFor(bad), ['VERIFICATION FAILED', 'is-fail']);
+});
+
+test('a key found in the fresh copy verifies; a result that is not stale is not retried', async () => {
+  const ev = await evidence();
+  const seen = [];
+  const ok = await verifyWithNvidiaRetry(() => run(ev), async (f) => { seen.push(f); return {}; });
+  assert.deepEqual(seen, [false]);
+  assert.equal(ok.status, HOP2_STATUS.VERIFIED);
+  const unknown = await makeEvidence({ intel, nvidia, gpuJwtOpts: { kid: 'unknown-kid' } });
+  let n = 0;
+  const healed = await verifyWithNvidiaRetry(() => (n++ === 0 ? run(unknown) : run(ev)), async () => ({ jwks: ev.nvidia.jwks }));
+  assert.equal(n, 2);
+  assert.equal(healed.status, HOP2_STATUS.VERIFIED);
+  assert.equal(healed.nvidia_key_unknown, undefined);
+});
+
+test('the Hop-2 card is the same on /verify and /network, and asks for an API key only on /verify', () => {
+  const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  const verifyHtml = read('verify/index.html');
+  const networkHtml = read('network/index.html');
+  const KEY_BLOCK = /<!-- hop2-key:start -->[\s\S]*?<!-- hop2-key:end -->/g;
+  const keyBlocks = (html) => html.match(KEY_BLOCK) || [];
+  assert.equal(keyBlocks(verifyHtml).length, 1);
+  assert.match(keyBlocks(verifyHtml)[0], /id="hop2-api-key"[^>]*type="password"/);
+  assert.equal((verifyHtml.match(/hop2-api-key/g) || []).length, keyBlocks(verifyHtml)[0].match(/hop2-api-key/g).length, 'the key input lives only in the marked block');
+  assert.equal(keyBlocks(networkHtml).length, 1);
+  assert.doesNotMatch(networkHtml, /hop2-api-key|type="password"/);
+  assert.match(keyBlocks(networkHtml)[0], /href="\/verify\/#hop2"/);
+  const card = (html) => {
+    const m = html.replace(KEY_BLOCK, '').match(/<section class="verify-card" id="hop2"[\s\S]*?<\/section>/);
+    assert.ok(m, 'hop2 card present');
+    return m[0].replace(/\s+/g, ' ').trim();
+  };
+  assert.equal(card(networkHtml), card(verifyHtml));
+});

@@ -4,7 +4,7 @@
 import { verifyHop2Evidence, HOP2_STATUS, MAX_EVIDENCE_BYTES } from './verify-hop2.mjs';
 import { parseEvidenceDigest, parseEvidenceParam, EVIDENCE_PATH_PREFIX } from './verify-hop2-link.mjs';
 import { parseReceipt, compareReceipt, receiptUncheckedFields } from './verify-hop2-receipt.mjs';
-import { badgeFor, receiptRowView } from './verify-hop2-view.mjs';
+import { badgeFor, receiptRowView, verifyWithNvidiaRetry } from './verify-hop2-view.mjs';
 
 const API_ORIGIN = 'https://api.malibu.tech';
 const RELAY = '/api/tee-collateral';
@@ -261,11 +261,10 @@ async function onSubmit(ev) {
       setSummary(`Could not read the evidence: ${err?.message || err}.`);
       return;
     }
-    let result = await verifyHop2Evidence(raw, digest, { ...(await nvidiaSources()), collateral: intelCollateral }, { nowMs: Date.now(), asOfEvidenceTime: asOf });
-    if (result.nvidia_stale) {
-      // An unknown kid or an out-of-window root CRL may be a stale cached copy: check once more with fresh ones.
-      result = await verifyHop2Evidence(raw, digest, { ...(await nvidiaSources(true)), collateral: intelCollateral }, { nowMs: Date.now(), asOfEvidenceTime: asOf });
-    }
+    const result = await verifyWithNvidiaRetry(
+      async (nvidia) => verifyHop2Evidence(raw, digest, { ...nvidia, collateral: intelCollateral }, { nowMs: Date.now(), asOfEvidenceTime: asOf }),
+      nvidiaSources,
+    );
     if (pasted && !file && result.checks[0]?.name === 'evidence_digest' && !result.checks[0].passed) {
       result.reasons.push('pasted text must be the exact bytes served; choosing the downloaded file avoids copy changes');
     }

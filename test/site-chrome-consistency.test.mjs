@@ -219,15 +219,9 @@ test('network Verify tab stays synced with verify/index.html cards & pins, has u
   const extractCards = (html) =>
     (html.match(/<section class="verify-card"[\s\S]*?<\/section>/g) || [])
       .map((s) => s.replace(/\s+/g, ' ').trim());
-  // The Hop-2 card asks for an API key only on /verify (its CSP); /network
-  // links there instead. That one marked block may differ.
+  // The Hop-2 card's marked API-key block may differ between the pages
+  // (checked in test/verify-hop2-page.test.mjs).
   const KEY_BLOCK = /<!-- hop2-key:start -->[\s\S]*?<!-- hop2-key:end -->/g;
-  const keyBlocks = (html) => html.match(KEY_BLOCK) || [];
-  assert.equal(keyBlocks(verifyHtml).length, 1);
-  assert.match(keyBlocks(verifyHtml)[0], /id="hop2-api-key"/);
-  assert.equal(keyBlocks(networkHtml).length, 1);
-  assert.doesNotMatch(networkHtml, /hop2-api-key|type="password"/);
-  assert.match(keyBlocks(networkHtml)[0], /href="\/verify\/#hop2"/);
   const vCards = extractCards(verifyHtml.replace(KEY_BLOCK, ''));
   const nCards = extractCards(networkHtml.replace(KEY_BLOCK, ''));
   assert.equal(vCards.length, 9, 'Expected 9 verify-card sections in verify/index.html');

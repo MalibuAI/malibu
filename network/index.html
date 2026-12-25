@@ -636,7 +636,7 @@ malibu serve</code></pre>
           </div>
         </div>
         <p class="verify-summary">
-          dstack measures <code>app_compose.json</code> into <code>RTMR3</code> as a <code>compose-hash</code> event. The live check replays the event log to the quoted <code>RTMR3</code>, reads that <code>compose_hash</code>, and rebuilds <code>MRCONFIGID</code> from the same measured values. To tie the hash to reviewed source, run <code>verify_app_compose.py</code> on the deployed <code>app_compose.json</code>.
+          dstack measures <code>app_compose.json</code> into <code>RTMR3</code> as a <code>compose-hash</code> event. The live check replays the event log to the quoted <code>RTMR3</code>, reads that <code>compose_hash</code>, and rebuilds <code>MRCONFIGID</code> from the same measured values. During rolling gateway deploys, the app authorizes two reviewed compose files on <code>main</code>: <code>docker-compose.prod.yaml</code> for the serving primary and <code>docker-compose.standby.yaml</code> for the warm standby replica (which holds no public port). To tie either hash to reviewed source, run <code>verify_app_compose.py</code> on the deployed <code>app_compose.json</code>.
         </p>
         <h3 class="verify-subhead">Measured by the live quote</h3>
         <div class="verify-kv-grid">
@@ -676,6 +676,11 @@ malibu serve</code></pre>
         <div class="verify-code-box">
           <code id="compose-cmd-text">git clone https://github.com/MalibuAI/malibu-core.git &amp;&amp; cd malibu-core &amp;&amp; git checkout --detach origin/main &amp;&amp; python3 -I -B deploy/tee/verify_app_compose.py app_compose.json --target prod</code>
           <button id="copy-compose-cmd-btn" type="button" class="verify-btn">Copy</button>
+        </div>
+        <p class="verify-summary">To check a standby replica&rsquo;s <code>app_compose.json</code> instead, use <code>--target standby</code>.</p>
+        <div class="verify-code-box">
+          <code id="compose-standby-cmd-text">git clone https://github.com/MalibuAI/malibu-core.git &amp;&amp; cd malibu-core &amp;&amp; git checkout --detach origin/main &amp;&amp; python3 -I -B deploy/tee/verify_app_compose.py app_compose.json --target standby</code>
+          <button id="copy-compose-standby-cmd-btn" type="button" class="verify-btn">Copy</button>
         </div>
       </section>
 
