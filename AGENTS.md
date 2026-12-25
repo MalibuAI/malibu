@@ -142,9 +142,12 @@ pull request, so every change lands by PR, and the rule applies to admins too.
 Auto-merge only when:
 
 - the required `test-and-build` check is `SUCCESS`;
-- if `pr-reviewer` left findings, you have read them and fixed the ones that are
-  real. The bot can be noisy: a finding you judge wrong needs no fix, re-review or
-  approval, and a missing, `error` or `failure` status does not hold the merge;
+- you have read any bot findings (`gh pr view <num> --comments`) and fixed the ones
+  that are real. If `pr-reviewer` is still running, give it up to 5 minutes. The bot
+  can be noisy: a finding you judge wrong needs no fix, re-review or approval, and a
+  missing, `error` or `failure` status does not hold the merge. If it says content
+  was not reviewed (diff too large, binary file, hidden Unicode), check that content
+  by hand in the audit;
 - the 4-lane audit (Code, Security, Architect, Adversarial) is 0 CRITICAL /
   HIGH / MEDIUM. Run all 4 lanes in Round 1; any lane reporting 0 CRITICAL /
   HIGH / MEDIUM is cleared and skipped in subsequent rounds, so follow-up
@@ -163,20 +166,23 @@ After merge, delete the remote branch and sync local `main`.
   - Fix a real failure in a new commit and re-run a temporary one; never bypass either.
   - Only when GitHub Actions itself is down and a live vulnerability fix cannot wait, an admin may review the head
     commit by hand and run that job's steps (`npm ci`, `npm run test:referral`, `npm run build`) on it in a clean
-    checkout without GitHub credentials. Then disable auto-merge on every other open PR
-    (`gh pr list --json number,autoMergeRequest`, then `gh pr merge <n> --disable-auto`), remove the check, merge with
-    `gh pr merge <num> --squash --match-head-commit <reviewed sha>`, and restore the check immediately even if the
-    merge fails; record the event privately.
+    checkout without GitHub credentials. Then save the current list of required checks, disable auto-merge on every
+    other open PR (`gh pr list --json number,autoMergeRequest`, then `gh pr merge <n> --disable-auto`), remove the
+    check, merge with `gh pr merge <num> --squash --match-head-commit <reviewed sha>`, and restore the check
+    immediately even if the merge fails; record the event privately. The commands below assume `test-and-build` is the
+    only required check: keep any other saved check in both.
     `gh api -X PATCH repos/MalibuAI/malibu/branches/main/protection/required_status_checks --input - <<< '{"strict":false,"checks":[]}'`
     then after the merge
     `gh api -X PATCH repos/MalibuAI/malibu/branches/main/protection/required_status_checks --input - <<< '{"strict":false,"checks":[{"context":"test-and-build","app_id":15368}]}'`
-    and confirm with `gh api repos/MalibuAI/malibu/branches/main/protection/required_status_checks`.
+    and confirm that `gh api repos/MalibuAI/malibu/branches/main/protection/required_status_checks` lists
+    `test-and-build` and every other saved check.
 
 `pr-reviewer` notes (advisory):
 
   - It reviews PRs automatically, except drafts and PRs from forks, bots, or authors without write access. To ask for
-    a review, run `gh workflow run pr-reviewer.yml -f pr=<num> -f sha=<full head sha>` (add `-f force=true` to review
-    the same head again). Never use "Re-run jobs" on these workflows (re-runs are refused), and never cancel
+    a review, mark a draft ready first; otherwise read the head commit, then run
+    `gh workflow run pr-reviewer.yml -f pr=<num> -f sha=<full head sha>` (add `-f force=true` to review the same head
+    again). Never use "Re-run jobs" on these workflows (re-runs are refused), and never cancel
     `PR Review Request` or `PR Reviewer` runs.
   - It reads the PR description, not comments. Keep the description to public-safe facts: test commands and results,
     spec references. Never paste audit content, security analysis, or internal details.

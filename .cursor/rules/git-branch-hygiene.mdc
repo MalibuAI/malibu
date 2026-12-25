@@ -29,15 +29,12 @@ gh pr list --head "$(git branch --show-current)" --state all
 5. **After PR merge** — delete remote branch; `git checkout main && git pull`.
 6. **Verify gh auth** — `gh repo view MalibuAI/malibu` must succeed before push.
 
-## Auto-merge PRs
+## Merging PRs
 
-Once all required CI checks are green, **merge automatically** — do not wait for "merge it" or "ship it".
+Green CI is not enough to merge. Follow "Auto-merge only when" in `AGENTS.md`: every condition there must hold, including the 4-lane audit at 0 CRITICAL / HIGH / MEDIUM on the current head commit.
 
-1. After opening or pushing a PR, poll checks: `gh pr checks <number>`
-2. When all required checks pass: `gh pr merge <number> --squash --delete-branch`
-3. Sync local: `git checkout main && git pull origin main`
-
-Hold off only if: CI is failing, checks are pending, the user explicitly asked not to merge, or there are unresolved merge conflicts.
+1. Merge the audited commit only: `gh pr merge <number> --squash --match-head-commit <audited sha>`
+2. Delete the remote branch and sync local: `git checkout main && git pull origin main`
 
 ## Recovery from wrong branch
 
