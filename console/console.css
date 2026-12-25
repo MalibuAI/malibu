@@ -10,8 +10,7 @@
 :root[data-theme="light"] { color-scheme: light; }
 select { color-scheme: inherit; }
 .brand-wordmark { font-family: var(--font-sans); font-weight: 600; letter-spacing: -0.02em; color: var(--color-ink); }
-select option,
-select optgroup { background-color: var(--color-inset); color: var(--color-ink); }
+select option, select optgroup { background-color: var(--color-inset); color: var(--color-ink); }
 select option:disabled { background-color: var(--color-inset); color: var(--color-ink-3); }
 
 html, body { margin: 0; background: var(--color-canvas); color: var(--color-ink); font-family: var(--font-sans); min-height: 100vh; }
@@ -222,7 +221,7 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   transition: border-color 140ms ease, background 140ms ease;
 }
 .rail-unlimited[hidden] { display: none; }
-.rail-unlimited:hover { background: var(--color-warning-tint); border-color: var(--color-warning-line); }
+.rail-unlimited:hover { background: var(--color-warning-tint); border-color: var(--color-warning); filter: brightness(1.06); }
 .rail-unlimited:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .rbp-row {
   display: flex;
@@ -290,7 +289,7 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 }
 .rail-account-btn.signed-in .auth-dot {
   background: var(--color-positive);
-  box-shadow: 0 0 6px var(--color-positive-tint);
+  box-shadow: 0 0 6px var(--color-positive-line);
 }
 .rbp-acct {
   flex: 1;
@@ -354,7 +353,7 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   flex-wrap: wrap;
 }
 .plans-banner-cta-starter { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--color-warning-line); background: var(--color-warning-tint); color: var(--color-warning); font-size: 12px; font-weight: 600; white-space: nowrap; text-decoration: none; font-variant-numeric: tabular-nums; transition: background 140ms ease, border-color 140ms ease, color 140ms ease; }
-.plans-banner-cta-starter:hover { background: var(--color-warning-tint); border-color: var(--color-warning-line); color: var(--color-warning); }
+.plans-banner-cta-starter:hover { background: var(--color-warning-tint); border-color: var(--color-warning); color: var(--color-warning); filter: brightness(1.06); }
 .plans-banner-cta {
   color: var(--color-accent);
   font-weight: 600;
@@ -982,7 +981,7 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 .qr-frame {
   flex: 0 0 auto;
   padding: 8px;
-  background: var(--color-ink);
+  background: var(--color-qr-surface);
   border-radius: 10px;
   display: inline-flex;
   align-items: center;
@@ -1731,7 +1730,8 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 }
 .c-plan-pill:hover {
   background: var(--color-warning-tint);
-  border-color: var(--color-warning-line);
+  border-color: var(--color-warning);
+  filter: brightness(1.06);
 }
 .what-you-get-grid {
   display: grid;
@@ -2010,7 +2010,7 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
   padding: 7px 12px;
   border-radius: 8px;
 }
-.unl-cycle-btn[aria-pressed="true"] { background: var(--color-surface); color: var(--color-ink); box-shadow: inset 0 0 0 1px var(--color-warning-tint); }
+.unl-cycle-btn[aria-pressed="true"] { background: var(--color-surface); color: var(--color-ink); box-shadow: inset 0 0 0 1px var(--color-warning-line); }
 .unl-seats { display: inline-flex; align-items: center; gap: 8px; }
 .unl-seats-lbl {
   font-family: var(--font-mono);
@@ -2121,7 +2121,7 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 .unl-cancel-btn { color: var(--color-accent); }
 /* ?action=cancel-unlimited: point at the subscription card and its Cancel button. */
 .pass-unlimited-card.unl-sub.is-requested { border-color: var(--color-warning-line); }
-.pass-unlimited-card.unl-sub.is-requested .unl-cancel-btn { box-shadow: 0 0 0 1px var(--color-accent-tint); }
+.pass-unlimited-card.unl-sub.is-requested .unl-cancel-btn { box-shadow: 0 0 0 1px var(--color-accent-line); }
 @media (max-width: 720px) {
   .unl-sub-rows { grid-template-columns: 1fr; }
 }
@@ -2907,7 +2907,7 @@ h1 { margin: 14px 0 6px; font-weight: 500; font-size: 32px; letter-spacing: -0.0
 .keys-pool-dot.is-busy, .welcome-pool-dot.is-busy { background: var(--color-accent); }
 .keys-pool-text { flex: 1 1 240px; min-width: 0; }
 .keys-pool-link { font-weight: 600; color: var(--color-accent); white-space: nowrap; text-decoration: none; font-variant-numeric: tabular-nums; }
-.keys-pool-link:hover { text-decoration: underline; color: var(--color-accent); }
+.keys-pool-link:hover { text-decoration: underline; color: var(--color-accent-hover); }
 .pool-slots-pill { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; background: var(--color-positive-tint); border: 1px solid var(--color-positive-line); color: var(--color-positive); font-family: var(--font-mono); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pool-slots-pill.is-busy { background: var(--color-accent-tint); border-color: var(--color-accent-line); color: var(--color-accent); }
 .welcome-pool-note { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px; max-width: 680px; margin: 6px auto 0; padding: 8px 14px; border-radius: 10px; background: var(--color-inset); border: 1px solid var(--color-line); font-size: 12.5px; line-height: 1.45; color: var(--color-ink-2); font-variant-numeric: tabular-nums; }

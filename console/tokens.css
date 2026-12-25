@@ -37,6 +37,7 @@
   --color-ink-3: #8298ac;
 
   /* Semantic roles */
+  --color-qr-surface: #ffffff;
   --color-accent: var(--mb-coral);
   --color-accent-hover: var(--mb-coral-hover);
   --color-accent-tint: rgba(247, 107, 87, 0.16);

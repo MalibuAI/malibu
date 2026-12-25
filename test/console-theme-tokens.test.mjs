@@ -118,3 +118,11 @@ test('public src/brand.css preserves coastal brand primitives for marketing page
   assert.match(brand, /--ocean-night:\s*#143A45;/);
   assert.match(brand, /--radius-pill:\s*9999px;/);
 });
+
+test('QR deposit frame stays white across dark and light modes', async () => {
+  const [tokens, css] = await Promise.all([read('console/tokens.css'), read('console/console.css')]);
+  const lightBlock = tokens.match(/:root\[data-theme="light"\]\s*\{([\s\S]*?)\n\}/)?.[1] || '';
+  assert.match(tokens, /--color-qr-surface:\s*#ffffff;/i);
+  assert.doesNotMatch(lightBlock, /--color-qr-surface:/);
+  assert.match(css, /\.qr-frame\s*\{[^}]*background:\s*var\(--color-qr-surface\);/s);
+});

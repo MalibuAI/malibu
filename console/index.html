@@ -78,9 +78,9 @@
     .model-pick select { background: transparent; border: 0; color: inherit; font-family: inherit; font-size: inherit; outline: 0; -webkit-appearance: none; -moz-appearance: none; appearance: none; padding-right: 0; min-width: 0; max-width: 225px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .model-pick select::-ms-expand { display: none; }
     .status { margin-left: auto; display: inline-flex; align-items: center; gap: 14px; height: 36px; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-ink-3); flex: 0 1 auto; min-width: 0; white-space: nowrap; }
-    .status .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--color-positive); box-shadow: 0 0 8px var(--color-positive-tint); animation: dotPulse 2.4s ease-in-out infinite; }
-    .status .dot.warn { background: var(--color-warning); box-shadow: 0 0 8px var(--color-warning-tint); }
-    .status .dot.bad { background: var(--color-accent); box-shadow: 0 0 8px var(--color-accent-tint); animation: none; opacity: 1; }
+    .status .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--color-positive); box-shadow: 0 0 8px var(--color-positive-line); animation: dotPulse 2.4s ease-in-out infinite; }
+    .status .dot.warn { background: var(--color-warning); box-shadow: 0 0 8px var(--color-warning-line); }
+    .status .dot.bad { background: var(--color-accent); box-shadow: 0 0 8px var(--color-accent-line); animation: none; opacity: 1; }
     .quota-bar { display: inline-flex; align-items: center; gap: 8px; min-width: 140px; }
     .quota-bar .track { flex: 1; height: 4px; width: 72px; background: var(--color-hover); border-radius: 2px; overflow: hidden; }
     .quota-bar .fill { height: 100%; background: var(--color-warning); border-radius: 2px; transition: width 300ms ease; }
@@ -163,7 +163,7 @@
     .settings-btn { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; background: var(--color-chip-soft); border: 1px solid var(--color-line); border-radius: 8px; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-ink-2); flex-shrink: 0; }
     .settings-btn:hover { background: var(--color-hover); color: var(--color-ink); }
     .settings-btn .auth-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--color-warning); }
-    .settings-btn.signed-in .auth-dot { background: var(--color-positive); box-shadow: 0 0 6px var(--color-positive-tint); }
+    .settings-btn.signed-in .auth-dot { background: var(--color-positive); box-shadow: 0 0 6px var(--color-positive-line); }
 
     .modal-backdrop { position: fixed; inset: 0; background: var(--color-backdrop); display: none; align-items: center; justify-content: center; z-index: 50; backdrop-filter: blur(4px); }
     .modal-backdrop.open { display: flex; }
