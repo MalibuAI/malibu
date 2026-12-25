@@ -14,6 +14,7 @@ import {
   formatUnlimitedPromoSummary,
   normalizePromoInput,
 } from './promo-helpers.mjs';
+import { cardPaymentsPausedCopy } from './balance-helpers.mjs';
 
 /** One sentence on image input when the flag is on, else ''. Text from constants only. */
 export function unlimitedImageInputNote(features = UNLIMITED_FUNNEL_CONFIG.features) {
@@ -381,6 +382,8 @@ export function formatUnlimitedSubscriptionError(err, fallback) {
       return `Choose between 1 and ${PRICING.maxSeats} seats.`;
     case 'card_payments_disabled':
       return 'Card payments are not available for this account. Crypto top-ups still work.';
+    case 'card_payments_paused':
+      return `${cardPaymentsPausedCopy(err)} To start now, top up with crypto and pay from your balance.`;
     case 'stripe_account_frozen':
       return 'Card billing is paused on this account while a payment dispute is open.';
     case 'unlimited_sign_in_required':
