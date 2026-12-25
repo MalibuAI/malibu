@@ -47,7 +47,7 @@
     "policy_sha256": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
   },
   "kind": "summary",
-  "note": "Summary of checks run on this device. Re-check it from the evidence digest at verify_url.",
+  "note": "Summary of checks run on this iPhone. Re-check it from the evidence digest at verify_url.",
   "schema": "malibu.verifiable-receipt.v1",
   "verify_url": "https://malibu.tech/verify/?evidence=sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 }

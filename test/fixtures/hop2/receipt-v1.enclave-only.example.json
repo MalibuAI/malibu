@@ -1,5 +1,5 @@
 {
-  "claims": "Sealed on this device to a Malibu enclave this device verified. The model’s machine was not verified for this reply.",
+  "claims": "Sealed on this iPhone to a Malibu enclave this iPhone verified. The model’s machine was not verified for this reply.",
   "hop1": {
     "app_id": "1111111111111111111111111111111111111111",
     "checked_at": "2026-12-25T11:58:00Z",
@@ -17,7 +17,7 @@
   },
   "hop2": null,
   "kind": "summary",
-  "note": "Summary of checks run on this device. No Hop-2 evidence was verified for this reply.",
+  "note": "Summary of checks run on this iPhone. No Hop-2 evidence was verified for this reply.",
   "schema": "malibu.verifiable-receipt.v1",
   "verify_url": null
 }

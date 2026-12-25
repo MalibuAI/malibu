@@ -1,26 +1,14 @@
 // "Model machine (Hop 2)" card on /verify: checks a Hop-2 evidence bundle in
 // the browser (src/verify-hop2.mjs) from a deep link, a pasted digest, a
 // pasted or uploaded evidence file, or a pasted app receipt summary.
-import {
-  verifyHop2Evidence,
-  parseEvidenceDigest,
-  parseEvidenceParam,
-  HOP2_STATUS,
-  MAX_EVIDENCE_BYTES,
-  EVIDENCE_PATH_PREFIX,
-} from './verify-hop2.mjs';
+import { verifyHop2Evidence, HOP2_STATUS, MAX_EVIDENCE_BYTES } from './verify-hop2.mjs';
+import { parseEvidenceDigest, parseEvidenceParam, EVIDENCE_PATH_PREFIX } from './verify-hop2-link.mjs';
 import { parseReceipt, compareReceipt, receiptUncheckedFields } from './verify-hop2-receipt.mjs';
+import { badgeFor, receiptRowView } from './verify-hop2-view.mjs';
 
 const API_ORIGIN = 'https://api.malibu.tech';
 const RELAY = '/api/tee-collateral';
 const MAX_RELAY_BYTES = 8 * 1024 * 1024;
-
-const BADGES = {
-  [HOP2_STATUS.VERIFIED]: ['HOP 2 VERIFIED', 'is-pass'],
-  [HOP2_STATUS.PARTIAL]: ['PARTIAL · INTEL PATCH LEVEL NOT CHECKED', 'is-warn'],
-  [HOP2_STATUS.INCOMPLETE]: ['NOT VERIFIED · SOURCE UNAVAILABLE', 'is-warn'],
-  [HOP2_STATUS.INVALID]: ['VERIFICATION FAILED', 'is-fail'],
-};
 
 const $ = (id) => document.getElementById(id);
 
@@ -61,7 +49,7 @@ function kv(pairs) {
 function checkRow(c) {
   const state = c.passed ? 'is-pass' : c.advisory ? 'is-warn' : 'is-fail';
   const row = el('div', `verify-check-row ${state}`);
-  row.appendChild(el('span', 'verify-check-pill', c.passed ? 'PASS' : c.advisory ? 'NOT CHECKED' : 'FAIL'));
+  row.appendChild(el('span', 'verify-check-pill', c.pill || (c.passed ? 'PASS' : c.advisory ? 'NOT CHECKED' : 'FAIL')));
   row.appendChild(el('span', 'verify-check-name', c.name));
   row.appendChild(el('span', 'verify-check-detail', c.detail || ''));
   return row;
@@ -136,8 +124,8 @@ async function relay(query) {
 }
 
 /** NVIDIA's JWKS and root CRL, through the same-origin relay (checked here, not trusted). */
-async function nvidiaSources() {
-  const d = await relay('source=nvidia');
+async function nvidiaSources(fresh = false) {
+  const d = await relay(fresh ? 'source=nvidia&fresh=1' : 'source=nvidia');
   try {
     return d ? { jwks: b64(d.jwks_base64), nrasRootCRL: b64(d.root_crl_base64) } : { jwks: null, nrasRootCRL: null };
   } catch {
@@ -165,13 +153,14 @@ async function intelCollateral(fmspc, ca) {
 
 let receipt = null;
 
-function renderResult(r) {
+function renderResult(r, source) {
   const out = $('hop2-output');
   if (!out) return;
   out.replaceChildren();
-  const [text, cls] = BADGES[r.status] || BADGES[HOP2_STATUS.INVALID];
+  const [text, cls] = badgeFor(r);
   setBadge(text, cls);
-  setSummary(r.status === HOP2_STATUS.INVALID ? `Verification failed: ${r.reasons.join('; ')}` : 'Checked in your browser with Web Crypto. What this proves, and no more:');
+  const from = source ? ` Evidence from ${source}.` : '';
+  setSummary(r.status === HOP2_STATUS.INVALID ? `Verification failed: ${r.reasons.join('; ')}.${from}` : `Checked in your browser with Web Crypto.${from} What this proves, and no more:`);
 
   const claims = el('ul', 'verify-steps');
   for (const line of r.claims || []) claims.appendChild(el('li', '', line));
@@ -214,10 +203,8 @@ function renderResult(r) {
   if (receipt?.digest && receipt.digest === r.evidence_sha256) {
     const cmp = compareReceipt(receipt.receipt, r);
     if (cmp.length) {
-      out.appendChild(el('div', 'verify-subhead', 'Receipt claims against this evidence'));
-      for (const row of cmp) {
-        out.appendChild(checkRow({ name: row.field, passed: row.match, detail: row.match ? 'matches the verified evidence' : `receipt says ${JSON.stringify(row.claimed)}, evidence shows ${JSON.stringify(row.verified)}` }));
-      }
+      out.appendChild(el('div', 'verify-subhead', r.status === HOP2_STATUS.VERIFIED ? 'Receipt claims against this evidence' : 'Receipt claims against this evidence (not fully verified)'));
+      for (const row of cmp) out.appendChild(checkRow({ name: row.field, ...receiptRowView(row, r.status) }));
     }
     out.appendChild(el('div', 'verify-subhead', 'Receipt fields not verified here'));
     const ul = el('ul', 'verify-steps');
@@ -250,17 +237,23 @@ async function onSubmit(ev) {
   out?.replaceChildren();
   try {
     let raw;
+    let source;
     try {
       if (file) {
         if (file.size > MAX_EVIDENCE_BYTES) throw new Error('the file is larger than 1 MiB');
         raw = new Uint8Array(await file.arrayBuffer());
+        source = `the chosen file (${file.name})`;
       } else if (pasted) {
         raw = new TextEncoder().encode(pasted);
+        source = 'the pasted JSON';
       } else if (apiKey) {
         raw = await fetchEvidence(digest, apiKey);
+        source = 'api.malibu.tech';
       } else {
         setBadge('NEEDS THE EVIDENCE', 'is-warn');
-        setSummary('The evidence endpoint needs a Malibu API key. Enter your key, or download the evidence with the command below and choose the file.');
+        setSummary($('hop2-api-key')
+          ? 'The evidence endpoint needs a Malibu API key. Enter your key, or download the evidence with the command below and choose the file.'
+          : 'Choose the downloaded evidence file or paste it, or open malibu.tech/verify to fetch it with a Malibu API key.');
         return;
       }
     } catch (err) {
@@ -268,12 +261,15 @@ async function onSubmit(ev) {
       setSummary(`Could not read the evidence: ${err?.message || err}.`);
       return;
     }
-    const sources = { ...(await nvidiaSources()), collateral: intelCollateral };
-    const result = await verifyHop2Evidence(raw, digest, sources, { nowMs: Date.now(), asOfEvidenceTime: asOf });
+    let result = await verifyHop2Evidence(raw, digest, { ...(await nvidiaSources()), collateral: intelCollateral }, { nowMs: Date.now(), asOfEvidenceTime: asOf });
+    if (result.nvidia_stale) {
+      // An unknown kid or an out-of-window root CRL may be a stale cached copy: check once more with fresh ones.
+      result = await verifyHop2Evidence(raw, digest, { ...(await nvidiaSources(true)), collateral: intelCollateral }, { nowMs: Date.now(), asOfEvidenceTime: asOf });
+    }
     if (pasted && !file && result.checks[0]?.name === 'evidence_digest' && !result.checks[0].passed) {
       result.reasons.push('pasted text must be the exact bytes served; choosing the downloaded file avoids copy changes');
     }
-    renderResult(result);
+    renderResult(result, source);
   } finally {
     running = false;
     if (btn) btn.disabled = false;
@@ -315,13 +311,24 @@ function init() {
   if (link.digest) {
     $('hop2-digest').value = `sha256:${link.digest}`;
     setBadge('EVIDENCE LINKED', 'is-pending');
-    setSummary('This link names one evidence bundle. Enter your Malibu API key, or download it with the command below and choose the file, then verify.');
+    setSummary($('hop2-api-key')
+      ? 'This link names one evidence bundle. Enter your Malibu API key, or download it with the command below and choose the file, then verify.'
+      : 'This link names one evidence bundle. Download it with the command below and choose the file, or open malibu.tech/verify to fetch it with a Malibu API key.');
   } else if (link.error) {
     setBadge('BAD LINK', 'is-fail');
     setSummary(link.error);
   }
   updateCurl();
   form.addEventListener('submit', onSubmit);
+  // One evidence source at a time: choosing a file clears pasted JSON and vice versa.
+  const fileInput = $('hop2-evidence-file');
+  const textInput = $('hop2-evidence-text');
+  fileInput?.addEventListener('change', () => {
+    if (fileInput.files?.length && textInput) textInput.value = '';
+  });
+  textInput?.addEventListener('input', () => {
+    if (textInput.value && fileInput) fileInput.value = '';
+  });
   $('hop2-digest')?.addEventListener('input', updateCurl);
   $('hop2-receipt-btn')?.addEventListener('click', () => {
     onReceipt();

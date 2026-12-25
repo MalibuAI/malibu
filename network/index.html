@@ -554,9 +554,9 @@ malibu serve</code></pre>
         <form id="hop2-form" class="verify-form">
           <label for="hop2-digest">Evidence digest</label>
           <input id="hop2-digest" type="text" placeholder="sha256:&lt;64 lowercase hex&gt;" autocomplete="off" spellcheck="false" />
-          <label for="hop2-api-key">Malibu API key (the evidence endpoint needs one)</label>
-          <input id="hop2-api-key" type="password" autocomplete="off" spellcheck="false" />
-          <p class="verify-note">The key is sent only to api.malibu.tech, in an Authorization header. It stays in this tab&rsquo;s memory and is never stored or put in the address. To keep it out of the browser, download the evidence with the command below and choose the file instead.</p>
+          <!-- hop2-key:start -->
+          <p class="verify-note">Fetching the evidence needs a Malibu API key: use <a href="/verify/#hop2">malibu.tech/verify</a> for that, or download the evidence with the command below and choose the file here.</p>
+          <!-- hop2-key:end -->
           <label for="hop2-evidence-file">Or choose the downloaded evidence file</label>
           <input id="hop2-evidence-file" type="file" accept="application/json,.json" />
           <label for="hop2-evidence-text">Or paste the evidence JSON (must be the exact bytes served)</label>
@@ -580,7 +580,7 @@ malibu serve</code></pre>
           </div>
           <div id="hop2-receipt-output" aria-live="polite"></div>
         </details>
-        <p class="verify-note">Collateral from Intel and NVIDIA is relayed by malibu.tech/api/tee-collateral because those services do not allow browser requests; every signature in it is checked here against Intel&rsquo;s and NVIDIA&rsquo;s pinned root keys, so the relay is not trusted.</p>
+        <p class="verify-note">Collateral from Intel and NVIDIA is relayed by malibu.tech/api/tee-collateral because those services do not allow browser requests; every signature in it is checked here against Intel&rsquo;s and NVIDIA&rsquo;s pinned root keys. The relay cannot forge a result, but it can withhold one: then the card says what was not checked.</p>
         <div id="hop2-output" class="verify-manual-output" aria-live="polite"></div>
       </section>
 

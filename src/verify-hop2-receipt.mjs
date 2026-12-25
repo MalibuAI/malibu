@@ -1,7 +1,8 @@
 // Verifiable receipt v1: the summary a Malibu app copies from a reply. Only
 // the Hop-2 evidence digest is used to verify anything; every other field
 // is a claim by the device that wrote the receipt.
-import { HOP2_STATUS, verifyURLFor, parseISOTime, isObj } from './verify-hop2.mjs';
+import { HOP2_STATUS, parseISOTime, isObj } from './verify-hop2.mjs';
+import { verifyURLFor } from './verify-hop2-link.mjs';
 
 export const RECEIPT_SCHEMA = 'malibu.verifiable-receipt.v1';
 
@@ -38,13 +39,16 @@ export function parseReceipt(text) {
 }
 
 /**
- * Compares a receipt's Hop-2 claims with a verified result. Each row is
+ * Compares a receipt's Hop-2 claims with a result, only when the result is
+ * VERIFIED or PARTIAL (rows against a PARTIAL result are not fully
+ * verified; the page labels them so). Each row is
  * { field, claimed, verified, match }; fields this page cannot check are
  * listed by receiptUncheckedFields.
  */
 export function compareReceipt(receipt, result) {
   const h = receipt?.hop2;
-  if (!isObj(h) || !result || result.status === HOP2_STATUS.INVALID || !result.gpu_host) return [];
+  if (!isObj(h) || !result || !result.gpu_host) return [];
+  if (result.status !== HOP2_STATUS.VERIFIED && result.status !== HOP2_STATUS.PARTIAL) return [];
   const rows = [];
   const add = (field, claimed, verified) => rows.push({ field, claimed, verified, match: JSON.stringify(claimed) === JSON.stringify(verified) });
   add('hop2.layout', h.layout, result.layout);
@@ -55,8 +59,8 @@ export function compareReceipt(receipt, result) {
   add('hop2.gpus_bound_to_host', h.gpus_bound_to_host, result.gpus_bound_to_host);
   add('hop2.gpu_host_measurements_pinned', h.gpu_host_measurements_pinned, result.measurements_pinned);
   add('hop2.image_digest_pinned', h.image_digest_pinned, result.image_digest_pinned);
-  add('hop2.evidence_verified_at', isoOrRaw(h.evidence_verified_at), result.verified_at);
-  add('hop2.evidence_expires_at', isoOrRaw(h.evidence_expires_at), result.expires_at);
+  add('hop2.evidence_verified_at', wholeSecond(h.evidence_verified_at), wholeSecond(result.verified_at));
+  add('hop2.evidence_expires_at', wholeSecond(h.evidence_expires_at), wholeSecond(result.expires_at));
   if (Array.isArray(result.gpus)) {
     add('hop2.gpu_count', h.gpu_count, result.gpus.length);
     add('hop2.gpus', Array.isArray(h.gpus) ? h.gpus.map(gpuKey) : h.gpus, result.gpus.map((g) => gpuKey({ name: g.name, hwmodel: g.hwModel, driver: g.driver, measres: g.measres, dbgstat: g.dbgstat, secboot: g.secboot })));
@@ -64,9 +68,20 @@ export function compareReceipt(receipt, result) {
   return rows;
 }
 
-function isoOrRaw(v) {
+/** The fields compareReceipt checks; with receiptUncheckedFields they cover every hop2 key a v1 receipt writes. */
+export const COMPARED_HOP2_FIELDS = Object.freeze([
+  'layout', 'policy_sha256', 'gpu_host_mrtd', 'gpu_host_rtmr', 'image_digest_reported', 'gpus_bound_to_host',
+  'gpu_host_measurements_pinned', 'image_digest_pinned', 'evidence_verified_at', 'evidence_expires_at', 'gpu_count', 'gpus',
+]);
+export const UNCHECKED_HOP2_FIELDS = Object.freeze(['gpu_host_intel_tcb_status', 'gpu_host_intel_advisory_ids']);
+
+/**
+ * ISO time at whole-second precision (the evidence may carry nanoseconds,
+ * the app writes whole seconds), else the raw value.
+ */
+function wholeSecond(v) {
   const t = parseISOTime(v);
-  return Number.isNaN(t) ? v : new Date(t).toISOString();
+  return Number.isNaN(t) ? v : new Date(Math.floor(t / 1000) * 1000).toISOString().replace('.000Z', 'Z');
 }
 
 function gpuKey(g) {

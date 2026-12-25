@@ -4,29 +4,68 @@ import fs from 'node:fs';
 
 import { verifyDCAPQuoteWithRoot, parseRoot } from '../src/tdx-dcap-core.mjs';
 import { verifyHop2EvidenceWithTrust, HOP2_STATUS } from '../src/verify-hop2.mjs';
-import { parseReceipt, compareReceipt, receiptUncheckedFields } from '../src/verify-hop2-receipt.mjs';
+import { parseReceipt, compareReceipt, receiptUncheckedFields, COMPARED_HOP2_FIELDS, UNCHECKED_HOP2_FIELDS } from '../src/verify-hop2-receipt.mjs';
+import { parseEvidenceDigest, parseEvidenceParam, verifyURLFor } from '../src/verify-hop2-link.mjs';
+import { badgeFor, receiptRowView } from '../src/verify-hop2-view.mjs';
 import { NOW, makeEvidence, makeIntel, makeNvidia, GPU_CLAIMS } from './hop2-synthetic.mjs';
 
 const intel = await makeIntel();
 const nvidia = await makeNvidia();
 const testRoot = await parseRoot(intel.rootDER);
 const evidence = () => makeEvidence({ intel, nvidia });
-const run = (ev) => verifyHop2EvidenceWithTrust(ev.raw, ev.digest, {
+const run = (ev, collateral = ev.collateral) => verifyHop2EvidenceWithTrust(ev.raw, ev.digest, {
   jwks: ev.nvidia.jwks,
   nrasRootCRL: ev.nvidia.rootCRL,
-  collateral: async () => ev.collateral,
+  collateral: async () => collateral,
 }, { nowMs: NOW }, {
   dcapVerify: (raw, nowMs) => verifyDCAPQuoteWithRoot(raw, testRoot, nowMs),
   intelRootDER: ev.intel.rootDER,
   nrasRootKeysHex: ev.nvidia.rootKeysHex,
 });
 
-// ---------------------------------------------------------------------------
-// Receipts
-// ---------------------------------------------------------------------------
+test('evidence digests are exactly sha256:<64 lowercase hex>', () => {
+  const h = 'ab'.repeat(32);
+  assert.equal(parseEvidenceDigest(`sha256:${h}`), h);
+  for (const bad of [h, `sha256:${h.toUpperCase()}`, `SHA256:${h}`, `sha256:${h}0`, `sha256:${h.slice(2)}`, ` sha256:${h}`, `sha256:${h}\n`, `sha256:${'g'.repeat(64)}`, null, 42]) {
+    assert.equal(parseEvidenceDigest(bad), null, String(bad));
+  }
+});
 
-const RECEIPT = JSON.parse(fs.readFileSync(new URL('./fixtures/hop2/receipt-v1.synthetic.json', import.meta.url), 'utf8'));
-const RECEIPT_ENCLAVE_ONLY = fs.readFileSync(new URL('./fixtures/hop2/receipt-v1.enclave-only.synthetic.json', import.meta.url), 'utf8');
+test('deep link ?evidence= is read once and strictly', () => {
+  const h = 'cd'.repeat(32);
+  assert.deepEqual(parseEvidenceParam(`?evidence=sha256:${h}`), { digest: h });
+  assert.deepEqual(parseEvidenceParam(`?evidence=sha256%3A${h}`), { digest: h });
+  assert.deepEqual(parseEvidenceParam(''), {});
+  assert.ok(parseEvidenceParam(`?evidence=sha256:${h}&evidence=sha256:${h}`).error);
+  assert.ok(parseEvidenceParam(`?evidence=${h}`).error);
+  assert.ok(parseEvidenceParam(`?evidence=sha256:${h.toUpperCase()}`).error);
+  assert.equal(verifyURLFor(h), `https://malibu.tech/verify/?evidence=sha256:${h}`);
+  assert.equal(verifyURLFor('xyz'), null);
+});
+
+const FIXTURE = (f) => fs.readFileSync(new URL(`./fixtures/hop2/${f}`, import.meta.url), 'utf8');
+const RECEIPT = JSON.parse(FIXTURE('receipt-v1.example.json'));
+const RECEIPT_ENCLAVE_ONLY = FIXTURE('receipt-v1.enclave-only.example.json');
+
+test('the shared app receipt vectors parse, and record their source', () => {
+  assert.match(FIXTURE('SOURCE'), /malibu-ios[\s\S]*449825078bbd0293271a8b3d297140d74774bbba/);
+  const full = parseReceipt(FIXTURE('receipt-v1.example.json'));
+  assert.equal(full.digest, 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
+  assert.deepEqual(full.problems, []);
+  const enclaveOnly = parseReceipt(RECEIPT_ENCLAVE_ONLY);
+  assert.equal(enclaveOnly.digest, null);
+  assert.deepEqual(enclaveOnly.problems, []);
+});
+
+test('receipt key sets: both vectors share the v1 keys, and every hop2 key is compared or listed as unchecked', () => {
+  const enclaveOnly = JSON.parse(RECEIPT_ENCLAVE_ONLY);
+  const keys = (o) => Object.keys(o).sort();
+  assert.deepEqual(keys(RECEIPT), ['claims', 'hop1', 'hop2', 'kind', 'note', 'schema', 'verify_url']);
+  assert.deepEqual(keys(enclaveOnly), keys(RECEIPT));
+  assert.deepEqual(keys(enclaveOnly.hop1), keys(RECEIPT.hop1));
+  const covered = [...COMPARED_HOP2_FIELDS, ...UNCHECKED_HOP2_FIELDS, 'evidence_sha256'].sort();
+  assert.deepEqual(keys(RECEIPT.hop2), covered);
+});
 
 test('receipt with Hop 2 yields its evidence digest; other fields stay claims', () => {
   const p = parseReceipt(JSON.stringify(RECEIPT));
@@ -72,14 +111,35 @@ test('receipt claims are compared with the verified evidence', async () => {
   const rows = compareReceipt(receipt, r);
   assert.ok(rows.length >= 10);
   assert.deepEqual(rows.filter((x) => !x.match).map((x) => x.field), []);
+  // Go emits fractional (up to nanosecond) times and the app whole seconds: compared at whole seconds.
+  const frac = (iso) => iso.replace(/(\.\d+)?Z$/, '.123456789Z');
+  const nano = compareReceipt({ ...receipt, hop2: { ...receipt.hop2, evidence_verified_at: frac(r.verified_at) } }, r);
+  assert.deepEqual(nano.filter((x) => !x.match).map((x) => x.field), []);
+  const offBySecond = new Date(Date.parse(r.verified_at) + 1000).toISOString();
+  assert.deepEqual(compareReceipt({ ...receipt, hop2: { ...receipt.hop2, evidence_verified_at: offBySecond } }, r).filter((x) => !x.match).map((x) => x.field), ['hop2.evidence_verified_at']);
   const lying = compareReceipt({ ...receipt, hop2: { ...receipt.hop2, layout: 'workload', gpus_bound_to_host: true } }, r);
   assert.deepEqual(lying.filter((x) => !x.match).map((x) => x.field), ['hop2.layout', 'hop2.gpus_bound_to_host']);
   assert.deepEqual(compareReceipt(receipt, { status: HOP2_STATUS.INVALID }), []);
+  assert.deepEqual(compareReceipt(receipt, { ...r, status: HOP2_STATUS.INCOMPLETE }), []);
+  // Against a PARTIAL result rows are compared but never shown as a green pass.
+  const partial = await run(ev, null);
+  assert.equal(partial.status, HOP2_STATUS.PARTIAL);
+  const prow = compareReceipt(receipt, partial).find((x) => x.field === 'hop2.layout');
+  assert.equal(prow.match, true);
+  assert.deepEqual(receiptRowView(prow, partial.status), { passed: false, advisory: true, pill: 'MATCHES', detail: 'matches the evidence (not fully verified)' });
+  assert.equal(receiptRowView(prow, HOP2_STATUS.VERIFIED).passed, true);
 });
 
-// ---------------------------------------------------------------------------
-// Page wiring
-// ---------------------------------------------------------------------------
+test('badges never say plain verified while software is unpinned, and mark historical checks', () => {
+  const S = HOP2_STATUS;
+  assert.deepEqual(badgeFor({ status: S.VERIFIED, measurements_pinned: false }), ['GENUINE HARDWARE · SOFTWARE NOT PINNED', 'is-pass']);
+  assert.deepEqual(badgeFor({ status: S.VERIFIED, measurements_pinned: true }), ['HOP 2 VERIFIED', 'is-pass']);
+  assert.match(badgeFor({ status: S.PARTIAL })[0], /PCK REVOCATION AND PATCH LEVEL NOT CHECKED/);
+  assert.equal(badgeFor({ status: S.PARTIAL })[1], 'is-warn');
+  assert.match(badgeFor({ status: S.VERIFIED, as_of_evidence_time: true })[0], /\(HISTORICAL\)$/);
+  assert.deepEqual(badgeFor({ status: S.INVALID, as_of_evidence_time: true }), ['VERIFICATION FAILED', 'is-fail']);
+});
+
 
 test('the page passes fixed literal options to the verifier', () => {
   const page = fs.readFileSync(new URL('../src/verify-hop2-page.mjs', import.meta.url), 'utf8');
