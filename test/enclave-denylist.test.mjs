@@ -51,8 +51,12 @@ test('vercel serves both files without rewrites or redirects', () => {
     assert.ok(!/^\/(\(\.\*\)|:[a-zA-Z]+\*)/.test(r.source), `catch-all ${r.source} would catch the deny list`);
     if (r.source.startsWith('/.well-known/')) assert.ok(!/[:(*]/.test(r.source), `pattern ${r.source} under /.well-known`);
   }
-  const sigHeaders = cfg.headers.find((h) => h.source === `/.well-known/${SIG_NAME}`);
-  assert.ok(sigHeaders?.headers.some((h) => h.key === 'Content-Type' && h.value === 'application/octet-stream'));
+  const headersFor = (name) => cfg.headers.find((h) => h.source === `/.well-known/${name}`)?.headers || [];
+  for (const [name, type] of [[LIST_NAME, 'application/json'], [SIG_NAME, 'application/octet-stream']]) {
+    const hs = headersFor(name);
+    assert.ok(hs.some((h) => h.key === 'Content-Type' && h.value === type), `${name} Content-Type`);
+    assert.ok(hs.some((h) => h.key === 'Cache-Control' && /max-age=300/.test(h.value)), `${name} Cache-Control`);
+  }
 });
 
 test('first list is version 2 with nothing revoked; next run carries revocations forward', () => {
