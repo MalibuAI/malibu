@@ -5,12 +5,10 @@ import test from 'node:test';
 import {
   AGENT_SNIPPETS,
   BALANCE_PAGE_HREF,
-  BUILDER_PLAN_HREF,
   CANONICAL_SNIPPET_MODELS,
   FALLBACK_SORT_PRESETS,
   FREE_QUICKSTART_MODEL,
   PLANS_PAGE_HREF,
-  STARTER_PLAN_HREF,
   formatKeyTestOutcome,
   formatPoolStatusStripHtml,
   mountAgentSnippetsPanel,
@@ -21,6 +19,7 @@ import {
   renderRoutedBillingCtaHtml,
   sanitizeKeyErrorText,
 } from '../console/keys-snippets.mjs';
+import { SUGGESTED_TOPUP_HREF } from '../console/topup-suggestion.mjs';
 import {
   buildLiveModelsList,
   extractLiveCapabilities,
@@ -83,7 +82,7 @@ test('renderAgentSnippet pre-fills active session key safely and falls back to $
   }
 });
 
-test('sanitizeKeyErrorText redacts raw keys and 402 CTA links directly to /console/balance/?plan=builder', () => {
+test('sanitizeKeyErrorText redacts raw keys and 402 CTA opens the suggested top-up', () => {
   const secret = 'mp_test_secret_9876543210';
   const cleaned = sanitizeKeyErrorText(`Bearer ${secret} failed (mp_other_123456789)`, secret);
   assert.ok(!cleaned.includes(secret));
@@ -91,12 +90,9 @@ test('sanitizeKeyErrorText redacts raw keys and 402 CTA links directly to /conso
   assert.ok(cleaned.includes('[redacted]'));
 
   const cta = renderInsufficientBalanceCtaHtml({ model: 'openai/gpt-6.2-astra' });
-  assert.ok(cta.includes(`href="${BUILDER_PLAN_HREF}"`));
-  assert.ok(cta.includes('/console/balance/?plan=builder'));
-  assert.ok(cta.includes('Starter, 5% off'));
-  assert.ok(cta.includes('Builder, 8% off'));
-  assert.ok(cta.includes('100% kept as non-expiring universal credits'));
-  assert.ok(cta.includes('Add credits (Member Tiers)'));
+  assert.ok(cta.includes(`href="${SUGGESTED_TOPUP_HREF}" data-upgrade-402-link>Add $25 →</a>`));
+  assert.ok(cta.includes('Add $25 to get 8% off member models for 30 days. Credits never expire.'));
+  assert.doesNotMatch(cta, /\$9|\$19/);
   assert.equal(/[—–]/.test(cta), false);
   assert.equal(/Wholesale Pass/i.test(cta), false);
   assert.equal(FORBIDDEN_SUPPLIER.test(cta), false);
@@ -296,7 +292,7 @@ test('chat errors offer Unlimited only to accounts without it and only where it 
 
   const credits = (modelId, unlimited) => renderInsufficientBalanceCtaHtml({ model: 'X', modelId, unlimited });
   assert.equal(primary(credits(UNLIMITED_PLAN.model, 'offer')), 'See Unlimited →');
-  assert.equal(primary(credits('claude-opus-5.5', 'offer')), 'Add credits (Member Tiers) →');
+  assert.equal(primary(credits('claude-opus-5.5', 'offer')), 'Add $25 →');
   assert.doesNotMatch(credits(UNLIMITED_PLAN.model, 'covered'), /Unlimited/);
   // No switch sentence without a switch button, and prepaid-only accounts get a reason.
   assert.doesNotMatch(quota('covered', false), /Switch to/);
@@ -312,7 +308,7 @@ test('chat errors offer Unlimited only to accounts without it and only where it 
 
 test('signed-in 429 chat quota recovery renders Billing/Plans CTAs without looping back to sign-in', async () => {
   const dailyCta = renderQuotaExhaustedCtaHtml({ code: 'quota_exhausted' });
-  for (const needle of [`href="${BALANCE_PAGE_HREF}"`, `href="${STARTER_PLAN_HREF}"`, `href="${PLANS_PAGE_HREF}"`, 'Daily 1M free quota reached']) {
+  for (const needle of [`href="${BALANCE_PAGE_HREF}"`, `href="${SUGGESTED_TOPUP_HREF}" data-quota-topup-link>Add $25<`, `href="${PLANS_PAGE_HREF}"`, 'Daily 1M free quota reached']) {
     assert.ok(dailyCta.includes(needle));
   }
   assert.equal(/[—–]|Wholesale Pass/i.test(dailyCta) || FORBIDDEN_SUPPLIER.test(dailyCta), false);
@@ -340,7 +336,7 @@ test('fallback models array and X-Malibu-Sort presets and pool slot status rende
   assert.equal(busySummary.totalSlots, 4);
   assert.equal(busySummary.focus.freeSlots, 0);
   const busyStrip = formatPoolStatusStripHtml(busySummary);
-  assert.ok(busyStrip.includes('0/2 slots free') && busyStrip.includes('is-busy') && busyStrip.includes(STARTER_PLAN_HREF));
+  assert.ok(busyStrip.includes('0/2 slots free') && busyStrip.includes('is-busy') && busyStrip.includes(`href="${SUGGESTED_TOPUP_HREF}">Add $25 →<`));
   const noSlot = summarizeFreePoolStatus({ status: 'up', pool: { ready: 2, total_providers: 3 }, models: [{ id: 'zai-org/glm-5.3-flash-uncensored', slots_free: 4 }] }, { selectedModelId: 'glm-5.3-flash-uncensored' });
   assert.equal(noSlot.totalSlots, 0);
   assert.equal(noSlot.freeSlots, 0);

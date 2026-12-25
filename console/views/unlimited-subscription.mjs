@@ -287,6 +287,8 @@ export function parseUnlimitedSubscription(planData, nowMs = Date.now()) {
     trialEnded: mode === 'trial' && !trialActive && status !== 'incomplete',
     trialEndsIso: String(raw.trial_ends_utc || '').trim(),
     trialEligible: trialEligibleKnown ? raw.trial_eligible : null,
+    // Set for an hour after Stripe refused a trial payment on a used card.
+    trialCardRefused: Boolean(raw.trial_card_refused_utc),
     cancelAtPeriodEnd: Boolean(raw.cancel_at_period_end),
     renewalIso,
     renewalPassed: Date.parse(renewalIso) <= nowMs,
@@ -351,6 +353,8 @@ export function isInAppBrowser(userAgent = '') {
 export const UNLIMITED_IN_APP_BROWSER_HINT = 'You are in an app\u2019s built-in browser, which can lose your sign-in. Open this page in Safari or Chrome before you pay.';
 
 export const UNLIMITED_CHECKOUT_SUCCESS_MESSAGE = 'Checkout complete. Your Unlimited Plan turns on once Stripe confirms the payment, usually within a few seconds; refresh this page if it has not appeared. Your API key is in Console \u2192 Keys, tied to the GitHub, Google or wallet sign-in you used, so you can sign in on any browser to get it.';
+
+export const UNLIMITED_TRIAL_CARD_REFUSED_MESSAGE = 'This card was already used for a trial. You can start the monthly plan or top up.';
 
 function inAppHintHtml(show) {
   return show ? `<p class="hint unl-warn" data-unl-inapp>${esc(UNLIMITED_IN_APP_BROWSER_HINT)}</p>` : '';
@@ -420,7 +424,7 @@ function seatStepperHtml({ seats, min = 1, max = PRICING.maxSeats, disabled = fa
 /**
  * The buy card while the account has no card subscription.
  * state: { kind, seats, note, features, busy, highlighted, unavailableReason,
- *          signInRequired, inAppBrowser }
+ *          signInRequired, inAppBrowser, trialCardRefused }
  * signInRequired (a key with no recoverable login) swaps every way to pay for
  * a "Sign in to subscribe" button.
  */
@@ -516,6 +520,7 @@ export function renderUnlimitedOfferHtml(state = {}) {
         <button type="button" class="btn" data-unl-checkout="${esc(kind)}" ${state.busy || blocked ? 'disabled' : ''}>${esc(ctaLabel)}</button>
         <span class="unl-offer-secure">Secure checkout by Stripe</span>
       </div>`}
+      ${state.trialCardRefused ? `<p class="hint unl-warn" role="status" data-unl-card-refused>${esc(UNLIMITED_TRIAL_CARD_REFUSED_MESSAGE)}</p>` : ''}
       ${blocked ? `<p class="hint unl-warn">${esc(state.unavailableReason)}</p>` : ''}
       ${inAppHintHtml(state.inAppBrowser)}
       ${altLinks.length && !state.signInRequired ? `<div class="unl-alt">${altLinks.join('')}</div>` : ''}

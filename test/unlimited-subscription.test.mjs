@@ -235,6 +235,21 @@ test('parseUnlimitedSubscription reads the extended /v1/plans/me fields', () => 
   assert.equal(parseUnlimitedSubscription({}).trialEligible, null);
 });
 
+test('the offer says why when Stripe refused a used trial card', () => {
+  const refused = parseUnlimitedSubscription({ unlimited: { trial_eligible: true, trial_card_refused_utc: '2026-12-24T10:00:00Z' } });
+  assert.equal(refused.trialCardRefused, true);
+  const offer = { seats: 1, features: ALL_ON, trialEligible: true };
+  for (const kind of ['trial', 'monthly']) {
+    const html = renderUnlimitedOfferHtml({ ...offer, kind, trialCardRefused: refused.trialCardRefused });
+    assert.match(html, /This card was already used for a trial\. You can start the monthly plan or top up\./);
+  }
+  const plain = parseUnlimitedSubscription({ unlimited: { trial_eligible: true } });
+  assert.equal(plain.trialCardRefused, false);
+  assert.doesNotMatch(renderUnlimitedOfferHtml({ ...offer, kind: 'trial', trialCardRefused: plain.trialCardRefused }), /data-unl-card-refused/);
+  const bal = readFileSync(new URL('../console/views/balance.js', import.meta.url), 'utf8');
+  assert.match(bal, /trialCardRefused: sub\.trialCardRefused,/);
+});
+
 test('offer card shows terms, the right CTA, and the balance option', () => {
   const html = renderUnlimitedOfferHtml({ kind: 'trial', seats: 2, features: ALL_ON, nowMs: Date.parse('2026-12-17T10:00:00Z') });
   assert.match(html, /data-unl-checkout="trial"/);

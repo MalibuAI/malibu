@@ -107,6 +107,25 @@ export function canWithdrawSummary(summary) {
   return Boolean(summary.node_provider_eligible || Number(summary.affiliate_available_credits || 0) > 0);
 }
 
+// Whether an affiliate dashboard has a ready or pending commission. Any account
+// that passes also passes hasWithdrawActivity.
+export function hasAffiliatePayoutBalance(dashboard) {
+  return Number(dashboard?.available_usdc || 0) > 0 || Number(dashboard?.pending_usdc || 0) > 0;
+}
+
+// Whether the account has anything to show in the Withdraw USDC card: a node,
+// a ready or pending balance, a bound payout wallet, or a past withdrawal.
+export function hasWithdrawActivity(summary) {
+  if (!summary) return false;
+  return canWithdrawSummary(summary)
+    || Number(summary.total_withdrawable_usdc || 0) > 0
+    || Number(summary.node_pending_usdc || 0) > 0
+    || Number(summary.affiliate_pending_usdc || 0) > 0
+    || Number(summary.unverified_node_count || 0) > 0
+    || Boolean(summary.bound_wallet?.wallet_address)
+    || (summary.recent_withdrawals || []).length > 0;
+}
+
 export function isBaseHDRailEnabled(balance, intent = null) {
   return Boolean(intent?.dedicated_address || balance?.base_hd?.enabled);
 }
