@@ -1,0 +1,51 @@
+name: Verify Hop 2
+
+# The Hop-2 (GPU host) evidence verifier for /verify: library, collateral
+# relay and page. Every test file must run and pass; none may be skipped.
+
+on:
+  pull_request:
+    paths:
+      - "src/hop2-*.mjs"
+      - "src/verify-hop2*.mjs"
+      - "src/tdx-dcap*.mjs"
+      - "api/tee-collateral.js"
+      - "test/verify-hop2*.test.mjs"
+      - "test/hop2-synthetic.mjs"
+      - "test/fixtures/hop2/**"
+      - ".github/workflows/verify-hop2.yml"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hop2:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+      - name: Hop-2 tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(test/verify-hop2*.test.mjs)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::no Hop-2 test files found"
+            exit 1
+          fi
+          node --test --test-reporter=tap "${files[@]}" | tee "$RUNNER_TEMP/node-test.log"
+          # The TAP summary (only Node's final summary prints these lines):
+          # some passed; none failed, cancelled, skipped or todo.
+          for k in fail cancelled skipped todo; do
+            [ "$(grep -Ec "^# $k " "$RUNNER_TEMP/node-test.log")" = 1 ]
+            grep -Eq "^# $k 0$" "$RUNNER_TEMP/node-test.log"
+          done
+          grep -Eq '^# pass [1-9][0-9]*$' "$RUNNER_TEMP/node-test.log"
