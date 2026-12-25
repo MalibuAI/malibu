@@ -315,7 +315,39 @@ test('followNewestAppRelease keeps the pin when the newest release is missing or
 
   const bad = makeAppRelease('app-v1.9.3', { manifest: { notarization: 'rejected' } });
   assert.equal(await followNewestAppRelease(fakeGitHub([bad]).fetchImpl, { ...KEYS, log }), null);
-  assert.match(logs.at(-1), /keeping app-v1\.9\.2: .*candidate manifest/);
+  assert.match(logs.join('\n'), /Skipping app-v1\.9\.3: .*candidate manifest/);
+
+  // A bad newest release does not hide a good older one above the pin.
+  const good4 = makeAppRelease('app-v1.9.4');
+  const bad5 = makeAppRelease('app-v1.9.5', { signer: OTHER_SPARKLE.privateKey });
+  assert.equal(
+    (await followNewestAppRelease(fakeGitHub([good4, bad5]).fetchImpl, { ...KEYS, log })).tag,
+    'app-v1.9.4',
+  );
+
+  // Tags without a release do not use up the candidate budget.
+  const strays = ['app-v1.9.10', 'app-v1.9.11', 'app-v1.9.12', 'app-v1.9.13', 'app-v1.9.14', 'app-v1.9.15'];
+  const behindStrays = fakeGitHub([good4], [...strays, 'app-v1.9.4']);
+  assert.equal((await followNewestAppRelease(behindStrays.fetchImpl, { ...KEYS, log })).tag, 'app-v1.9.4');
+
+  // A GitHub request that never answers, or a body that stalls, times out.
+  const hang = async () => new Promise(() => {});
+  assert.equal(await followNewestAppRelease(hang, { ...KEYS, log, timeoutMs: 50 }), null);
+  assert.match(logs.at(-1), /aborted/);
+  const stall = async (url) => ({
+    ok: true,
+    status: 200,
+    url,
+    headers: new Headers(),
+    body: { getReader: () => ({ read: () => new Promise(() => {}), cancel: async () => {} }) },
+  });
+  assert.equal(await followNewestAppRelease(stall, { ...KEYS, log, timeoutMs: 50 }), null);
+
+  // Odd thrown values and a throwing logger still keep the pin.
+  const weird = async () => { throw Object.create(null); };
+  assert.equal(await followNewestAppRelease(weird, { ...KEYS, log }), null);
+  const throwingLog = () => { throw new Error('log failed'); };
+  assert.equal(await followNewestAppRelease(weird, { ...KEYS, log: throwingLog }), null);
 
   const mutable = makeAppRelease('app-v1.9.3', { release: { immutable: false } });
   assert.equal(await followNewestAppRelease(fakeGitHub([mutable]).fetchImpl, { ...KEYS, log }), null);
@@ -354,10 +386,19 @@ test('the build gate requires the exact reviewed pin before following', async ()
   }
 
   // A pinned release whose digests are not the reviewed ones stops the build,
-  // and nothing newer is looked at.
+  // and nothing newer is looked at, even with following on.
   const { fetchImpl, seen } = fakeGitHub([fixture, makeAppRelease('app-v1.9.3')]);
-  await assert.rejects(() => verifyReferralDownload(fetchImpl, KEYS), /digest is not accepted/);
+  await assert.rejects(
+    () => verifyReferralDownload(fetchImpl, { ...KEYS, follow: true }),
+    /digest is not accepted/,
+  );
   assert.equal(seen.includes(APP_TAG_REFS_API_URL), false);
+
+  // A pin request that never answers fails the build instead of hanging.
+  await assert.rejects(
+    () => verifyReferralDownload(async () => new Promise(() => {}), { ...KEYS, pinTimeoutMs: 50 }),
+    /aborted/,
+  );
 });
 
 test('renderReleasePin writes an importable pin and refuses unverified values', async () => {

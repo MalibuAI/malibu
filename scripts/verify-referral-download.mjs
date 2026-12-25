@@ -4,11 +4,15 @@
 // 1. Verify the reviewed pin: the exact app release, commit and asset digests
 //    below, plus every check in verifyAppRelease (DMG bytes, .sha256, candidate
 //    manifest, Sparkle signature). Failure stops the build, as before.
-// 2. Follow: look for a newer published app-v* release and run the same checks
-//    on it. If one passes, j/release-pin.mjs is rewritten to it for this build.
-//    If none exists, or the newest one is missing or fails any check, the build
-//    keeps the reviewed pin and logs why. A bad app release never breaks a
-//    production build. Set MALIBU_APP_RELEASE_FOLLOW=off to hold the reviewed pin.
+// 2. Follow (opt-in, MALIBU_APP_RELEASE_FOLLOW=on): look for a newer published
+//    app-v* release and run the same checks on it, minus the reviewed digests.
+//    If one passes, j/release-pin.mjs is rewritten to it for this build. If
+//    none passes, or GitHub is slow or down (FOLLOW_TIMEOUT_MS), the build keeps
+//    the reviewed pin and logs why: a bad app release never breaks a build.
+//    Off by default because an app release's signature does not bind its tag
+//    (see j/latest-release.mjs) and a followed build no longer matches its
+//    commit. Without it, moving the download is a reviewed bump of
+//    j/release-pin.mjs, ACCEPTED_* below and the host page's first paint.
 
 import { writeFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -16,6 +20,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   appReleaseAssetNames,
   appReleaseDownloadBase,
+  errorMessage,
   fetchAppRelease,
   resolveNewestAppRelease,
   verifyAppRelease,
@@ -38,6 +43,9 @@ export const ACCEPTED_ASSET_SHA256 = Object.freeze({
   [NAMES.manifest]: 'c32b386aea0215d5cb04d5098d002264ece676224983d17816fe8b4dd78639c4',
   [NAMES.appcast]: '66e5268bfa28e349f98aa3d43bbc75bc9cf180554ef5cc0a8a3c634a02a35c5e',
 });
+
+export const FOLLOW_TIMEOUT_MS = 120_000;
+export const PIN_TIMEOUT_MS = 300_000;
 
 export const RELEASE_PIN_PATH = fileURLToPath(new URL('../j/release-pin.mjs', import.meta.url));
 
@@ -71,12 +79,20 @@ export function validateReferralRelease(release) {
 }
 
 export async function verifyPinnedRelease(fetchImpl = fetch, options = {}) {
-  const release = await fetchAppRelease(ACCEPTED_TAG, fetchImpl);
-  validateReferralRelease(release);
-  const verified = await verifyAppRelease(release, fetchImpl, {
-    ...options,
-    expectedTag: ACCEPTED_TAG,
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.pinTimeoutMs ?? PIN_TIMEOUT_MS);
+  let verified;
+  try {
+    const release = await fetchAppRelease(ACCEPTED_TAG, fetchImpl, controller.signal);
+    validateReferralRelease(release);
+    verified = await verifyAppRelease(release, fetchImpl, {
+      ...options,
+      expectedTag: ACCEPTED_TAG,
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
   if (verified.sha256 !== ACCEPTED_ASSET_SHA256[NAMES.dmg]) {
     throw new Error('Malibu pinned release does not match the reviewed DMG');
   }
@@ -87,8 +103,14 @@ export async function verifyPinnedRelease(fetchImpl = fetch, options = {}) {
 // throws: any failure is logged and the reviewed pin stays.
 export async function followNewestAppRelease(fetchImpl = fetch, options = {}) {
   const log = options.log ?? console.warn;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? FOLLOW_TIMEOUT_MS);
   try {
-    const newer = await resolveNewestAppRelease(ACCEPTED_TAG, fetchImpl, options);
+    const newer = await resolveNewestAppRelease(ACCEPTED_TAG, fetchImpl, {
+      ...options,
+      log,
+      signal: controller.signal,
+    });
     if (newer === null) return null;
     if (
       !isAcceptedMalibuDownload(newer)
@@ -100,9 +122,15 @@ export async function followNewestAppRelease(fetchImpl = fetch, options = {}) {
     }
     return newer;
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    log(`Newer Malibu app release not used; keeping ${ACCEPTED_TAG}: ${message}`);
+    try {
+      log(`Newer Malibu app release not used; keeping ${ACCEPTED_TAG}: ${errorMessage(error)}`);
+    } catch {
+      // Logging must not break the build either.
+    }
     return null;
+  } finally {
+    clearTimeout(timer);
+    controller.abort();
   }
 }
 
@@ -122,7 +150,7 @@ export const MALIBU_RELEASE_COMMIT = '${release.commit}';
 
 export async function verifyReferralDownload(fetchImpl = fetch, options = {}) {
   const pinned = await verifyPinnedRelease(fetchImpl, options);
-  if (options.follow === false) return { served: pinned, followed: false };
+  if (options.follow !== true) return { served: pinned, followed: false };
   const newer = await followNewestAppRelease(fetchImpl, options);
   return newer ? { served: newer, followed: true } : { served: pinned, followed: false };
 }
@@ -132,7 +160,7 @@ async function main() {
     console.log('Skipping public referral-download gate outside Vercel production.');
     return;
   }
-  const follow = process.env.MALIBU_APP_RELEASE_FOLLOW !== 'off';
+  const follow = process.env.MALIBU_APP_RELEASE_FOLLOW === 'on';
   const { served, followed } = await verifyReferralDownload(fetch, { follow });
   if (followed) {
     await writeFile(RELEASE_PIN_PATH, renderReleasePin(served));

@@ -4,9 +4,9 @@
 // Malibu.app ships as its own app-vX.Y.Z releases (Malibu-app-vX.Y.Z.dmg); the
 // CLI vX.Y.Z releases no longer carry a DMG. The production build
 // (scripts/verify-referral-download.mjs) verifies the committed pin byte for
-// byte, then moves the pin to the newest published app-v* release when that
-// release passes the same checks. A missing or bad app release leaves the
-// committed pin in place, so it can never break a production build.
+// byte. With MALIBU_APP_RELEASE_FOLLOW=on it then moves the pin to the newest
+// published app-v* release that passes the same checks; a missing or bad app
+// release leaves the committed pin in place and never breaks the build.
 //
 // The browser trusts only what was built into the bundle: it does not upgrade
 // from the API at run time, because app releases carry no signature it could

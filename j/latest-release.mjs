@@ -12,8 +12,15 @@
 //   tag, version and commit, with notarization accepted and stapling validated;
 // - the appcast's Sparkle EdDSA signature verifies over the DMG bytes against
 //   the Sparkle public key Malibu.app ships (SPARKLE_PUBLIC_KEYS_BASE64).
-// The last check is the release-side signature: the key is held offline by the
-// app release pipeline, so the GitHub API alone cannot vouch for a DMG.
+// The last check is the release-side signature. The private key is a secret of
+// malibu-apple's protected production-release environment, so release-write
+// access alone cannot sign a new DMG.
+//
+// Known gap: that signature covers only the DMG bytes, not the tag or version.
+// Someone who can create releases could republish an older signed DMG under a
+// higher tag and it would pass. This is why following newer releases is opt-in
+// (scripts/verify-referral-download.mjs); the reviewed pin is checked against
+// exact digests and has no such gap.
 
 import { createHash, createPublicKey, verify as verifySignature } from 'node:crypto';
 
@@ -36,8 +43,10 @@ const COMMIT_RE = /^[0-9a-f]{40}$/;
 const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
 const MAX_DMG_BYTES = 256 * 1024 * 1024;
-// How many newer tags to try before keeping the pin.
+// How many newer published releases to verify before keeping the pin.
 const MAX_CANDIDATES = 5;
+// How many newer tags to look at in all, published or not.
+const MAX_TAGS = 50;
 const TRUSTED_API_HOSTS = new Set(['api.github.com']);
 const TRUSTED_DOWNLOAD_HOSTS = new Set([
   'github.com',
@@ -105,15 +114,30 @@ function githubHeaders(accept) {
   return headers;
 }
 
-export async function fetchBounded(fetchImpl, url, allowedHosts, maxBytes, accept) {
-  const response = await fetchImpl(url, {
+// Reject as soon as `signal` aborts, even if `promise` never settles.
+function untilAborted(promise, signal) {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.reject(new Error('app-release request aborted'));
+  return new Promise((resolve, reject) => {
+    const onAbort = () => reject(new Error('app-release request aborted'));
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (value) => { signal.removeEventListener('abort', onAbort); resolve(value); },
+      (error) => { signal.removeEventListener('abort', onAbort); reject(error); },
+    );
+  });
+}
+
+export async function fetchBounded(fetchImpl, url, allowedHosts, maxBytes, accept, signal) {
+  const response = await untilAborted(Promise.resolve().then(() => fetchImpl(url, {
     method: 'GET',
     redirect: 'follow',
     cache: 'no-store',
     credentials: 'omit',
     referrerPolicy: 'no-referrer',
     headers: githubHeaders(accept),
-  });
+    signal,
+  })), signal);
   const finalURL = new URL(response.url || url);
   const declaredLength = response.headers.get('content-length');
   if (
@@ -133,10 +157,17 @@ export async function fetchBounded(fetchImpl, url, allowedHosts, maxBytes, accep
   const chunks = [];
   let total = 0;
   while (true) {
-    const { done, value } = await reader.read();
+    let chunk;
+    try {
+      chunk = await untilAborted(reader.read(), signal);
+    } catch (error) {
+      reader.cancel().catch(() => {});
+      throw error;
+    }
+    const { done, value } = chunk;
     if (done) break;
     if (!(value instanceof Uint8Array) || total + value.byteLength > maxBytes) {
-      await reader.cancel();
+      reader.cancel().catch(() => {});
       throw new Error(`app-release response exceeded ${maxBytes} bytes for ${url}`);
     }
     total += value.byteLength;
@@ -298,13 +329,14 @@ export function bindAppReleaseBytes(bound, files, { sparkleKeys } = {}) {
   };
 }
 
-export async function fetchAppRelease(tag, fetchImpl = fetch) {
+export async function fetchAppRelease(tag, fetchImpl = fetch, signal) {
   const bytes = await fetchBounded(
     fetchImpl,
     appReleaseApiUrl(tag),
     TRUSTED_API_HOSTS,
     256 * 1024,
     'application/vnd.github+json',
+    signal,
   );
   return decodeJSON(bytes, 'release');
 }
@@ -312,12 +344,25 @@ export async function fetchAppRelease(tag, fetchImpl = fetch) {
 export async function verifyAppRelease(release, fetchImpl = fetch, options = {}) {
   const bound = bindAppRelease(release, options.expectedTag ?? release?.tag_name);
   const { names, base } = bound;
-  const [dmg, sha256, manifest, appcast] = await Promise.all([
-    fetchBounded(fetchImpl, base + names.dmg, TRUSTED_DOWNLOAD_HOSTS, MAX_DMG_BYTES, 'application/octet-stream'),
-    fetchBounded(fetchImpl, base + names.sha256, TRUSTED_DOWNLOAD_HOSTS, 4 * 1024, 'text/plain'),
-    fetchBounded(fetchImpl, base + names.manifest, TRUSTED_DOWNLOAD_HOSTS, 64 * 1024, 'application/json'),
-    fetchBounded(fetchImpl, base + names.appcast, TRUSTED_DOWNLOAD_HOSTS, 64 * 1024, 'application/xml'),
-  ]);
+  // One failed download cancels the others instead of leaving them running.
+  const controller = new AbortController();
+  const onOuterAbort = () => controller.abort();
+  options.signal?.addEventListener('abort', onOuterAbort, { once: true });
+  if (options.signal?.aborted) controller.abort();
+  const get = (name, maxBytes, accept) => fetchBounded(
+    fetchImpl, base + name, TRUSTED_DOWNLOAD_HOSTS, maxBytes, accept, controller.signal,
+  ).catch((error) => { controller.abort(); throw error; });
+  let dmg, sha256, manifest, appcast;
+  try {
+    [dmg, sha256, manifest, appcast] = await Promise.all([
+      get(names.dmg, MAX_DMG_BYTES, 'application/octet-stream'),
+      get(names.sha256, 4 * 1024, 'text/plain'),
+      get(names.manifest, 64 * 1024, 'application/json'),
+      get(names.appcast, 64 * 1024, 'application/xml'),
+    ]);
+  } finally {
+    options.signal?.removeEventListener('abort', onOuterAbort);
+  }
   return bindAppReleaseBytes(bound, {
     [names.dmg]: dmg,
     [names.sha256]: sha256,
@@ -327,13 +372,14 @@ export async function verifyAppRelease(release, fetchImpl = fetch, options = {})
 }
 
 // app-v* tags newer than `floorTag`, newest first.
-export async function listNewerAppTags(floorTag, fetchImpl = fetch) {
+export async function listNewerAppTags(floorTag, fetchImpl = fetch, signal) {
   const bytes = await fetchBounded(
     fetchImpl,
     APP_TAG_REFS_API_URL,
     TRUSTED_API_HOSTS,
     512 * 1024,
     'application/vnd.github+json',
+    signal,
   );
   const refs = decodeJSON(bytes, 'tag refs');
   if (!Array.isArray(refs)) throw new Error('app-release tag refs are not a list');
@@ -344,21 +390,40 @@ export async function listNewerAppTags(floorTag, fetchImpl = fetch) {
 }
 
 // The newest app release above `floorTag` that passes verifyAppRelease, or
-// null when there is none. Tags without a published release (404) are skipped;
-// any other failure, including a release that fails verification, throws so the
-// caller can log it and keep the pin.
+// null when none does. Tags without a published release (404, draft or
+// prerelease) are skipped. A published release that fails verification is
+// logged and the next older one is tried, up to MAX_CANDIDATES of them.
 export async function resolveNewestAppRelease(floorTag, fetchImpl = fetch, options = {}) {
-  const tags = await listNewerAppTags(floorTag, fetchImpl);
-  for (const tag of tags.slice(0, MAX_CANDIDATES)) {
+  const log = options.log ?? (() => {});
+  const tags = await listNewerAppTags(floorTag, fetchImpl, options.signal);
+  let attempts = 0;
+  for (const tag of tags.slice(0, MAX_TAGS)) {
+    if (attempts >= MAX_CANDIDATES) break;
     let release;
     try {
-      release = await fetchAppRelease(tag, fetchImpl);
+      release = await fetchAppRelease(tag, fetchImpl, options.signal);
     } catch (error) {
       if (error?.status === 404) continue;
       throw error;
     }
     if (release?.draft === true || release?.prerelease === true) continue;
-    return verifyAppRelease(release, fetchImpl, { ...options, expectedTag: tag });
+    attempts += 1;
+    try {
+      return await verifyAppRelease(release, fetchImpl, { ...options, expectedTag: tag });
+    } catch (error) {
+      if (options.signal?.aborted) throw error;
+      log(`Skipping ${tag}: ${errorMessage(error)}`);
+    }
   }
   return null;
+}
+
+// A printable message for any thrown value; never throws itself.
+export function errorMessage(error) {
+  try {
+    if (error instanceof Error && typeof error.message === 'string') return error.message;
+    return typeof error === 'string' ? error : 'unknown error';
+  } catch {
+    return 'unknown error';
+  }
 }
