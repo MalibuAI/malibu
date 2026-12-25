@@ -297,8 +297,8 @@ test('Home (dashboard.js), API Keys (keys.js), CSS, and module sources integrate
   assert.match(keysSrc, /getMyPlan/);
   assert.ok(keysSrc.indexOf('data-plans-banner-slot') < keysSrc.indexOf('<p class="sub">'));
 
-  assert.match(cssSrc, /\.plans-banner\s*\{[^}]*background:\s*#0A2F38/s);
-  assert.match(cssSrc, /\.past-due-banner-cta\s*\{[^}]*background:\s*#F76B57/s);
+  assert.match(cssSrc, /\.plans-banner\s*\{[^}]*background:\s*var\(--color-(?:surface|inset)\)/s);
+  assert.match(cssSrc, /\.past-due-banner-cta\s*\{[^}]*background:\s*var\(--color-accent\)[^}]*color:\s*var\(--color-on-accent\)/s);
 });
 
 test('past_due alert banner is non-dismissible, hides promo banner, and triggers portal callback', async () => {

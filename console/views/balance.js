@@ -345,12 +345,12 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
     node.className = 'unl-autocheckout';
     node.setAttribute('role', 'status');
     node.setAttribute('aria-live', 'polite');
-    node.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#0b1220;color:#fafbff;font:500 16px/1.5 system-ui,-apple-system,sans-serif;text-align:center;padding:24px;';
+    node.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--color-canvas);color:var(--color-ink);font:500 16px/1.5 var(--font-sans);text-align:center;padding:24px;';
     const initialPromo = resolveInitialPromoCode({ search: window.location.search });
     const subLabel = initialPromo && asked !== 'trial'
       ? `Checking promo ${initialPromo}…`
       : (asked === 'trial' ? '$1 for 24 hours, then $29 a month' : asked === 'annual' ? '$290 a year' : '$29 a month');
-    node.innerHTML = `<div style="width:28px;height:28px;border-radius:50%;border:3px solid rgba(250,251,255,0.2);border-top-color:#ff7a59;animation:unl-spin .8s linear infinite"></div><div>Opening secure checkout…</div><div data-autocheckout-sub style="font-size:13px;color:rgba(250,251,255,0.6)"></div><button type="button" class="unl-autocheckout-escape" data-autocheckout-promo>Have a promo code? Edit before paying</button><style>@keyframes unl-spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.unl-autocheckout [style*=unl-spin]{animation:none}}</style>`;
+    node.innerHTML = `<div style="width:28px;height:28px;border-radius:50%;border:3px solid var(--color-line-strong);border-top-color:var(--color-accent);animation:unl-spin .8s linear infinite"></div><div>Opening secure checkout…</div><div data-autocheckout-sub style="font-size:13px;color:var(--color-ink-3)"></div><button type="button" class="unl-autocheckout-escape" data-autocheckout-promo>Have a promo code? Edit before paying</button><style>@keyframes unl-spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.unl-autocheckout [style*=unl-spin]{animation:none}}</style>`;
     const subEl = node.querySelector('[data-autocheckout-sub]');
     if (subEl) subEl.textContent = `${subLabel} · Stripe`;
     document.body.appendChild(node);
@@ -1422,7 +1422,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
               <strong>${esc(tier.shortName)}</strong>
               <span class="badge ${highlightBadge ? 'pro' : ''}">${esc(badgeLabel)}</span>
             </div>
-            <div class="pass-tier-price">$${esc(tier.priceUsd)}<span style="font-size:11px;color:rgba(250,251,255,0.55);font-weight:400;"> / ${esc(memberStatus.windowDays)}d</span></div>
+            <div class="pass-tier-price">$${esc(tier.priceUsd)}<span style="font-size:11px;color:var(--color-ink-3);font-weight:400;"> / ${esc(memberStatus.windowDays)}d</span></div>
             <div class="pass-tier-tokens">${esc(tier.discountLabel)} off live PAYG on ${esc(memberStatus.models.length)} models</div>
             <div class="pass-tier-rate">${esc(subText)}</div>
             <div class="pass-tier-desc">$${esc(tier.priceUsd)} kept forever as universal credits</div>
@@ -1497,7 +1497,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
             <strong>${esc(tier.shortName)}</strong>
             <span class="badge ${highlightBadge ? 'pro' : ''}">${esc(badgeLabel)}</span>
           </div>
-          <div class="pass-tier-price">$${tier.priceUsd}<span style="font-size:11px;color:rgba(250,251,255,0.55);font-weight:400;"> / 30d</span></div>
+          <div class="pass-tier-price">$${tier.priceUsd}<span style="font-size:11px;color:var(--color-ink-3);font-weight:400;"> / 30d</span></div>
           <div class="pass-tier-tokens">${esc(formatTierTokensLine(tier))}</div>
           <div class="pass-tier-rate">${esc(flashSummary)}</div>
           <div class="pass-tier-desc">$${tier.creditsUsd} non-expiring universal credits · ${esc(tier.rateTierLabel)}</div>
@@ -1632,11 +1632,11 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
         ${u.fairUseDailyLimit > 0 ? `<div><span>Rolling 24h full speed</span><strong>${esc(u.fairUseDailyPct)}% used (${esc(formatTokenCount(u.fairUseUnits24h))} / ${esc(formatTokenCount(u.fairUseDailyLimit))} eq.)</strong></div>` : ''}
       </div>
       ${u.slowLane && !u.fairUseExceeded
-        ? `<p class="hint" style="margin:8px 0 0;color:#FFC629;">Slow lane: the rolling 24-hour full-speed allowance is used up. Covered requests keep running free${u.slowLaneUnitsPerHour > 0 ? ` at about ${esc(formatTokenCount(u.slowLaneUnitsPerHour))} eq. units per hour` : ''}; a paced request may wait or get HTTP 429 with Retry-After. Full speed returns as usage ages out of the 24h window.</p>`
+        ? `<p class="hint" style="margin:8px 0 0;color:var(--color-warning);">Slow lane: the rolling 24-hour full-speed allowance is used up. Covered requests keep running free${u.slowLaneUnitsPerHour > 0 ? ` at about ${esc(formatTokenCount(u.slowLaneUnitsPerHour))} eq. units per hour` : ''}; a paced request may wait or get HTTP 429 with Retry-After. Full speed returns as usage ages out of the 24h window.</p>`
         : (u.fairUseExceeded || u.fairUseDailyExceeded)
         ? (u.fairUseDailyExceeded && (u.fairUseLimit === 0 || u.fairUseUnits < u.fairUseLimit)
-            ? '<p class="hint" style="margin:8px 0 0;color:#FFC629;">Rolling 24-hour allowance reached. Covered requests continue at standard PAYG rates until usage ages out of the 24h window.</p>'
-            : '<p class="hint" style="margin:8px 0 0;color:#FFC629;">Fair-use allowance reached for this period. Covered requests continue at standard PAYG rates until your next period.</p>')
+            ? '<p class="hint" style="margin:8px 0 0;color:var(--color-warning);">Rolling 24-hour allowance reached. Covered requests continue at standard PAYG rates until usage ages out of the 24h window.</p>'
+            : '<p class="hint" style="margin:8px 0 0;color:var(--color-warning);">Fair-use allowance reached for this period. Covered requests continue at standard PAYG rates until your next period.</p>')
         : '<p class="hint" style="margin:8px 0 0;">Send <code>X-Wait-For-Slot: false</code> to fail fast with HTTP 429 when both slots are busy. Normal renewal opens 7 days before expiry.</p>'}
       ${specsGridHtml}`
       : specsGridHtml;
@@ -3262,7 +3262,7 @@ export function mount(root, { openAccount, openSignIn, onAuthChanged, onPlanLoad
       <div class="wb-row"><span>Withdraw amount</span><strong>${formatUsd(amt)} USDC</strong></div>
       <div class="wb-row"><span>Network</span><strong>Base (Chain ID 8453)</strong></div>
       <div class="wb-row"><span>To wallet</span><code>${esc(lastSummary.bound_wallet.wallet_address)}</code></div>
-      <div class="wb-row"><span>Network fee</span><strong style="color:#60AB9A;">$0.00 (On us)</strong></div>
+      <div class="wb-row"><span>Network fee</span><strong style="color:var(--color-positive);">$0.00 (On us)</strong></div>
       <div class="wb-row total"><span>You receive</span><strong>${formatUsd(amt)} Base USDC</strong></div>
     `;
     el('withdraw-modal').hidden = false;

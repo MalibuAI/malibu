@@ -32,17 +32,30 @@ test('Console models view uses /models/ family logos, status dot, TEE shield, pi
   assert.doesNotMatch(modelsJs, /fmtPrice\(item\.price\?\.completion,[^)]*'color:/);
 });
 
-test('Console CSS defines exact /models/ surface, border, and typography colors', () => {
+test('Console CSS defines Direction A technical tokens and /models/ structural parity classes', () => {
   const css = read('console/console.css');
+  const tokens = read('console/tokens.css');
+  assert.ok(css.includes('@import url("./tokens.css");'), 'console/console.css must import ./tokens.css');
   for (const token of [
-    '#103A45',
-    '#0B313A',
-    '#0A2F38',
-    'rgba(255, 224, 220, 0.56)',
-    '#60AB9A',
-    '#87CEB5',
-    '#FAFBFF',
-    '#143A45',
+    '--color-canvas: #0b1117;',
+    '--color-surface: #111922;',
+    '--color-line: #22303e;',
+    '--color-ink: #f2f6fa;',
+    '--color-positive: var(--mb-emerald-bright);',
+    ':root[data-theme="light"]',
+    '--color-canvas: #f6f9fb;',
+    '--color-surface: #ffffff;',
+  ]) {
+    assert.ok(tokens.includes(token), `console/tokens.css missing ${token}`);
+  }
+  for (const retired of ['#143A45', '#0C3A45', '#0A2F38', '#103A45']) {
+    assert.equal(css.toLowerCase().includes(retired.toLowerCase()), false, `console/console.css still contains retired ${retired}`);
+  }
+  for (const selector of [
+    'var(--color-surface)',
+    'var(--color-line)',
+    'var(--color-ink)',
+    'var(--color-positive)',
     '.pricing-monogram--logo',
     '.bcl-logo-img--lift',
     '.c-filter-pill[aria-pressed="true"]',
@@ -52,7 +65,7 @@ test('Console CSS defines exact /models/ surface, border, and typography colors'
     '.model-telemetry .mt-muted',
     '.c-pricing-table .pricing-telemetry',
   ]) {
-    assert.ok(css.includes(token), `console/console.css missing ${token}`);
+    assert.ok(css.includes(selector), `console/console.css missing ${selector}`);
   }
 });
 

@@ -672,7 +672,7 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
       const priceLabel = escapeBalanceHtml(fmtTierUsd(t.priceUsd));
       return `<div class="pass-tier-card ${t.id === requestedPlanId ? 'is-requested' : ''}">
       <div class="pass-tier-head"><strong>${escapeBalanceHtml(t.shortName)}</strong><span class="badge ${t.recommended ? 'pro' : ''}">${escapeBalanceHtml(t.badge)}</span></div>
-      <div class="pass-tier-price">${priceLabel}<span style="font-size:11px;color:rgba(250,251,255,0.55);font-weight:400;"> / ${escapeBalanceHtml(memberStatus.windowDays)}d</span></div>
+      <div class="pass-tier-price">${priceLabel}<span style="font-size:11px;color:var(--color-ink-3);font-weight:400;"> / ${escapeBalanceHtml(memberStatus.windowDays)}d</span></div>
       <div class="pass-tier-tokens">${escapeBalanceHtml(t.discountLabel)} off live PAYG on ${escapeBalanceHtml(memberStatus.models.length)} models</div>
       <div class="pass-tier-desc">${priceLabel} kept forever as credits</div>
     </div>`;
@@ -695,7 +695,7 @@ export function renderSignedOutHtml(requestedPlanId = '', tiers = WHOLESALE_TIER
     : 'Sign in with Google, GitHub or your crypto wallet (Phantom, MetaMask, Rabby, Coinbase Wallet) to fund with Card (Stripe), Base USDC, or Tron USDT, unlock Member Tiers, or withdraw earnings. Or create an API key without signing in: pay as you go, but it cannot be recovered if you lose it.';
   const previewTiers = (tiers || []).map((t) => `<div class="pass-tier-card ${t.id === requestedPlanId ? 'is-requested' : ''}">
       <div class="pass-tier-head"><strong>${escapeBalanceHtml(t.shortName)}</strong><span class="badge ${t.badge === 'Most Popular' ? 'pro' : ''}">${escapeBalanceHtml(t.badge || t.headlineTokens)}</span></div>
-      <div class="pass-tier-price">$${escapeBalanceHtml(t.priceUsd)}<span style="font-size:11px;color:rgba(250,251,255,0.55);font-weight:400;"> / 30d</span></div>
+      <div class="pass-tier-price">$${escapeBalanceHtml(t.priceUsd)}<span style="font-size:11px;color:var(--color-ink-3);font-weight:400;"> / 30d</span></div>
       <div class="pass-tier-tokens">${escapeBalanceHtml(formatTierTokensLine(t))}</div>
       <div class="pass-tier-rate">${escapeBalanceHtml(formatFlashTierSummary(t.rateTier))}</div>
       <div class="pass-tier-desc">$${escapeBalanceHtml(t.creditsUsd)} kept forever as credits</div>

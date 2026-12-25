@@ -1,0 +1,176 @@
+@import "@fontsource-variable/geist";
+
+/* Malibu shared technical design tokens — Direction A (Cool Ink Technical).
+ * Dark is the default; :root[data-theme="light"] swaps the same roles for light mode.
+ * Kept separate from src/brand.css so public coastal/marketing pages stay untouched. */
+:root {
+  color-scheme: dark;
+
+  /* Malibu brand primitives */
+  --mb-coral: #f76b57;
+  --mb-coral-hover: #ff8472;
+  --mb-gold: #ffc629;
+  --mb-ocean-night: #143a45;
+  --mb-ocean-breeze: #4bbbd0;
+  --mb-ice: #f4f5f7;
+  --mb-emerald: #22c55e;
+  --mb-emerald-bright: #34d399;
+  --mb-danger: #f05252;
+
+  /* Neutral cool-ink ramp */
+  --color-canvas: #0b1117;
+  --color-surface: #111922;
+  --color-surface-subtle: #0e151d;
+  --color-inset: #080d12;
+  --color-tint: #151f2b;
+  --color-hover: #17222e;
+  --color-hover-2: #1f2d3c;
+
+  /* Solid 1px hairline borders */
+  --color-line: #22303e;
+  --color-line-strong: #314457;
+  --color-line-soft: #1a2531;
+
+  /* Ink ramp (WCAG AA+ on canvas/surface/hover) */
+  --color-ink: #f2f6fa;
+  --color-ink-2: #9db0c2;
+  --color-ink-3: #8298ac;
+
+  /* Semantic roles */
+  --color-accent: var(--mb-coral);
+  --color-accent-hover: var(--mb-coral-hover);
+  --color-accent-tint: rgba(247, 107, 87, 0.16);
+  --color-accent-line: rgba(247, 107, 87, 0.42);
+  --color-on-accent: #0b1117;
+
+  --color-positive: var(--mb-emerald-bright);
+  --color-positive-tint: rgba(52, 211, 153, 0.14);
+  --color-positive-line: rgba(52, 211, 153, 0.34);
+
+  --color-warning: var(--mb-gold);
+  --color-warning-tint: rgba(255, 198, 41, 0.14);
+  --color-warning-line: rgba(255, 198, 41, 0.38);
+
+  --color-danger: var(--mb-danger);
+  --color-danger-tint: rgba(240, 82, 82, 0.16);
+  --color-danger-line: rgba(240, 82, 82, 0.42);
+
+  --color-info: var(--mb-ocean-breeze);
+  --color-info-bg: var(--mb-ocean-night);
+  --color-info-tint: rgba(75, 187, 208, 0.14);
+  --color-info-line: rgba(75, 187, 208, 0.36);
+
+  --color-ready: var(--mb-emerald);
+  --color-free: var(--mb-emerald-bright);
+  --color-free-tint: rgba(52, 211, 153, 0.12);
+  --color-free-line: rgba(52, 211, 153, 0.32);
+  --color-free-wash: rgba(52, 211, 153, 0.045);
+
+  /* Overlays & chrome */
+  --color-header-bg: rgba(11, 17, 23, 0.94);
+  --color-backdrop: rgba(6, 10, 15, 0.78);
+  --color-chip: rgba(242, 246, 250, 0.07);
+  --color-chip-soft: rgba(242, 246, 250, 0.04);
+  --color-dash: rgba(242, 246, 250, 0.22);
+  --color-dash-soft: rgba(242, 246, 250, 0.12);
+  --color-logo-ring: rgba(242, 246, 250, 0.22);
+  --color-code: #e2e8f0;
+  --color-checked: #4ade80;
+  --color-selection: rgba(247, 107, 87, 0.28);
+  --shadow-pop: 0 0.75rem 2rem rgba(0, 0, 0, 0.52);
+  --shadow-drawer: -24px 0 48px rgba(0, 0, 0, 0.48);
+
+  /* Typography */
+  --font-sans: "Geist Variable", Geist, ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Radii */
+  --radius-badge: 6px;
+  --radius-control: 8px;
+  --radius-panel: 10px;
+  --radius-code: 10px;
+  --radius-pill: 999px;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --color-canvas: #f6f9fb;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f0f5f8;
+  --color-inset: #edf2f6;
+  --color-tint: #e8eff4;
+  --color-hover: #e6edf3;
+  --color-hover-2: #dce6ee;
+
+  --color-line: #d6e0e8;
+  --color-line-strong: #bccad6;
+  --color-line-soft: #e3ebf1;
+
+  --color-ink: #0f1b26;
+  --color-ink-2: #3e5163;
+  --color-ink-3: #526577;
+
+  --color-accent: #ba3c28;
+  --color-accent-hover: #9e3120;
+  --color-accent-tint: rgba(186, 60, 40, 0.10);
+  --color-accent-line: rgba(186, 60, 40, 0.36);
+  --color-on-accent: #ffffff;
+
+  --color-positive: #047857;
+  --color-positive-tint: rgba(4, 120, 87, 0.10);
+  --color-positive-line: rgba(4, 120, 87, 0.34);
+
+  --color-warning: #8a5a00;
+  --color-warning-tint: rgba(255, 198, 41, 0.20);
+  --color-warning-line: rgba(138, 90, 0, 0.36);
+
+  --color-danger: #c81e1e;
+  --color-danger-tint: rgba(200, 30, 30, 0.10);
+  --color-danger-line: rgba(200, 30, 30, 0.36);
+
+  --color-info: #0b6b7c;
+  --color-info-bg: #e2f1f4;
+  --color-info-tint: rgba(11, 107, 124, 0.10);
+  --color-info-line: rgba(11, 107, 124, 0.32);
+
+  --color-ready: #059669;
+  --color-free: #047857;
+  --color-free-tint: rgba(4, 120, 87, 0.10);
+  --color-free-line: rgba(5, 150, 105, 0.38);
+  --color-free-wash: rgba(4, 120, 87, 0.045);
+
+  --color-header-bg: rgba(246, 249, 251, 0.92);
+  --color-backdrop: rgba(15, 27, 38, 0.38);
+  --color-chip: rgba(15, 27, 38, 0.06);
+  --color-chip-soft: rgba(15, 27, 38, 0.035);
+  --color-dash: rgba(15, 27, 38, 0.28);
+  --color-dash-soft: rgba(15, 27, 38, 0.16);
+  --color-logo-ring: rgba(15, 27, 38, 0.14);
+  --color-code: #15222e;
+  --color-checked: #047857;
+  --color-selection: rgba(186, 60, 40, 0.18);
+  --shadow-drawer: -24px 0 48px rgba(15, 27, 38, 0.14);
+  --shadow-pop: 0 0.75rem 2rem rgba(15, 27, 38, 0.14);
+}
+
+/* Official Malibu sunburst mark swap for dark vs light surfaces */
+.brand-mark-dark {
+  display: block;
+  width: 29px;
+  height: 14px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.brand-mark-light {
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+[data-theme="light"] .brand-mark-dark { display: none; }
+:root:not([data-theme="light"]) .brand-mark-light { display: none; }
