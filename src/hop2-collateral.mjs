@@ -221,6 +221,8 @@ function parseJSONBytes(bytes) {
  * end-entity certificate (KeyUsage with digitalSignature, not a CA) issued by
  * the pinned root, current, and not on the root CRL. Returns the member's bytes.
  */
+// Intel issues the TCB Signing certificate directly from the SGX Root CA (no
+// intermediate), so the signer must be issued by the pinned root itself.
 async function signedBody(body, member, chainPEM, root, rootCRL, nowMs, what) {
   const raw = rawTopLevelMember(body, member);
   const sigRaw = rawTopLevelMember(body, 'signature');

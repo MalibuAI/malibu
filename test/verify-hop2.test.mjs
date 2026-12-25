@@ -327,7 +327,9 @@ test('both PCK parsers agree on the synthetic PCK leaf and CA', async () => {
   const inputs = quoteTCBInputs(parseTDXQuote(ev.quote));
   assert.equal(inputs.pck.fmspc, PLATFORM.fmspc);
   for (const [ours, der] of [[inputs.pckLeaf, intel.leafDER], [inputs.pckCA, intel.caDER]]) {
-    assert.equal(pckFieldsAgree(ours, parsePCKCert(der)), true);
+    const core = parsePCKCert(der);
+    for (const k of ['subjectCN', 'isCA', 'subject', 'issuer', 'tbs', 'point', 'notBefore', 'notAfter', 'hasSGXExt']) assert.notEqual(core[k], undefined, k);
+    assert.equal(pckFieldsAgree(ours, core), true);
   }
   assert.equal(pckFieldsAgree(inputs.pckLeaf, parsePCKCert(intel.caDER)), false);
 });

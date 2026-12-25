@@ -25,10 +25,10 @@ jobs:
   hop2:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
       - name: Hop-2 tests
@@ -42,9 +42,10 @@ jobs:
             exit 1
           fi
           node --test --test-reporter=tap "${files[@]}" | tee "$RUNNER_TEMP/node-test.log"
-          # The final TAP summary: some passed; none failed, cancelled, skipped or todo.
-          tail -n 9 "$RUNNER_TEMP/node-test.log" > "$RUNNER_TEMP/node-summary.log"
+          # The TAP summary (only Node's final summary prints these lines):
+          # some passed; none failed, cancelled, skipped or todo.
           for k in fail cancelled skipped todo; do
-            grep -Eq "^# $k 0$" "$RUNNER_TEMP/node-summary.log"
+            [ "$(grep -Ec "^# $k " "$RUNNER_TEMP/node-test.log")" = 1 ]
+            grep -Eq "^# $k 0$" "$RUNNER_TEMP/node-test.log"
           done
-          grep -Eq '^# pass [1-9][0-9]*$' "$RUNNER_TEMP/node-summary.log"
+          grep -Eq '^# pass [1-9][0-9]*$' "$RUNNER_TEMP/node-test.log"
