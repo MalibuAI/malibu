@@ -779,6 +779,8 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
         <a href="/verify/">Hardware TEE privacy</a>
         <span aria-hidden="true">&middot;</span>
         <a href="https://malibu.tech/docs">OpenAI &amp; Anthropic API</a>
+        <span aria-hidden="true">&middot;</span>
+        <a href="/uncensored/crypto-usdc-x402-ai-api/">Pay by card, USDT (Tron) or USDC (Base)</a>
       </div>
     </div>
   </section>
@@ -846,7 +848,7 @@ function renderUncensoredHubHtml({ meta, catalog, body }) {
         <p><strong>Not ready to deposit?</strong> Get ${HUB_PRICING.freeDailyTokens} free tokens every day, no card required.</p>
         <a href="/console/keys/" class="seo-btn-ghost">Start free</a>
       </div>
-      <p class="uhub-plans-foot"><a href="/plans/">Compare all tiers &rarr;</a> &middot; <a href="/uncensored/crypto-usdc-x402-ai-api/">Pay-per-request x402 &amp; Base USDC</a></p>
+      <p class="uhub-plans-foot"><a href="/plans/">Compare all tiers &rarr;</a> &middot; <a href="/uncensored/crypto-usdc-x402-ai-api/">How to pay with USDT, USDC or x402</a></p>
     </div>
   </section>
 
